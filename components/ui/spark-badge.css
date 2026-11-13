@@ -1,0 +1,64 @@
+/**
+ * Host + iframe styles for <SparkBadge />.
+ * Paste this into your global stylesheet (e.g. app/globals.css or src/index.css)
+ * — the component ships no CSS of its own and relies on the `.spark-badge`
+ * class plus the `data-state` attribute it sets.
+ */
+
+.spark-badge {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #05070d;
+  isolation: isolate;
+}
+
+.spark-badge__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.spark-badge__frame.is-ready {
+  opacity: 1;
+}
+
+/* Loading shimmer shown until the iframe reports `onLoad`. */
+.spark-badge[data-state="loading"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.02) 30%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.02) 70%
+  );
+  background-size: 200% 100%;
+  animation: spark-badge-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Paused state: component unmounts the iframe when off-screen or tab hidden. */
+.spark-badge[data-state="paused"] {
+  background: #05070d;
+}
+
+@keyframes spark-badge-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-badge[data-state="loading"]::after { animation: none; }
+  .spark-badge__frame { transition: none; }
+}
+
+/*! rev bfb5bbb0d2d82f9f */

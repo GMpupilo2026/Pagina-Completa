@@ -178,8 +178,9 @@ for (const P of PAGINAS) {
       ok("y que el torneo terminó, no «No aparece en el pareo» ni una mesa", /El torneo terminó, a 3 rondas/.test(tarjeta) && !/pareo|Mesa \d/.test(tarjeta), tarjeta);
       await p.click("#buscador-resultados li [data-rondas]");
       const rondas = await p.evaluate(() => document.querySelector("#buscador-resultados .cac-jugador-rondas").innerText);
-      ok("«Sus rondas»: las tres, del cuadro cruzado y con rivales de su torneo, con el rendimiento", (rondas.match(/Ronda \d/g) || []).length === 3
-        && rondas.includes("Ronda 1 · blancas · ganó a " + P.rival) && /Rendimiento: \d+/.test(rondas), rondas);
+      const primera = await p.evaluate(() => [...document.querySelectorAll("#buscador-resultados .cac-jugador-rondas tbody tr")].map((tr) => tr.innerText.replace(/\s+/g, " ").trim()));
+      ok("«Sus rondas»: las tres, del cuadro cruzado y con rivales de su torneo, con el rendimiento", primera.length === 3
+        && /^R1 blancas/.test(primera[0]) && primera[0].includes(P.rival) && /Ganó/.test(primera[0]) && /Rendimiento: \d+/.test(rondas), JSON.stringify(primera) + rondas);
       await p.fill("#buscador-nombre", P.ausente);
       await p.waitForFunction((q) => new RegExp(q.split(" ")[0], "i").test(document.getElementById("buscador-resultados").innerText), P.ausente);
       await p.click("#buscador-resultados li [data-rondas]");

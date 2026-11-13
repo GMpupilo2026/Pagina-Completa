@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema Metropolitano 2026</title>
+<meta name="claude:search" content="Tema para celular del torneo de ajedrez Metropolitano 2026: fondos de pantalla de inicio y de bloqueo con hojas tropicales y el logo, y treinta íconos de aplicaciones en los colores del torneo. Se baja cada imagen o el paquete completo y trae el paso a paso para ponerlo en un Motorola Moto G Play.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festivo y ordenado, como la portada de las bases del torneo.
+   IDEA: el cartel del Metropolitano: hojas tropicales sobre azul marino.
+   PICTURE: la vista previa del celular con el tema puesto, grande arriba.
+   COLOUR and TYPE: marino #1d134d, fucsia #d01c58, amarillo #f5b000; Quicksand.
+   LAYOUT: una columna; fondos en carrusel, íconos en cuadrícula, pasos numerados. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120b33);--ink:light-dark(#1d134d,#f1eefc);--sub:light-dark(#4b4470,#c9c3e6);--card:light-dark(#f4f2fb,#1d134d);--line:light-dark(#dcd7ef,#33296b);--acc:light-dark(#b0164a,#ff7aa6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Quicksand,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1100px;margin:0 auto}
+header{background:#1d134d;color:#fff}
+header .band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:32px;align-items:center}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h2{font-size:28px;line-height:1.1;margin:0 0 14px}
+header p{color:#e4e0f7;margin:0 0 18px;max-width:60ch}
+.cel{width:100%;max-width:300px;border-radius:36px;border:10px solid #0b0720;box-shadow:0 18px 40px rgba(0,0,0,.45);display:block;justify-self:center}
+button,.btn{font:700 16px Quicksand,sans-serif;min-height:44px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;background:#f5b000;color:#1d134d;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+button.sec{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,.btn:focus-visible{outline:3px solid #ff7aa6;outline-offset:3px}
+.nota{font-size:14px;color:var(--sub);margin-top:8px}
+header .nota{color:#c9c3e6}
+.fila{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.fondo{flex:0 0 170px;scroll-snap-align:start;text-align:center}
+.fondo img{width:170px;aspect-ratio:9/20;object-fit:cover;border-radius:18px;display:block;border:1px solid var(--line)}
+.fondo b{display:block;font-size:14px;margin:8px 0 6px}
+.iconos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:18px 10px}
+.icono{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--ink);font-size:14px;padding:6px;min-height:auto}
+.icono img{width:72px;height:72px}
+ol{padding-left:1.4em;margin:0}
+ol li{margin:0 0 10px}
+.paso{background:var(--card);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+.paso h3{margin:0 0 10px;font-size:19px}
+#aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d134d;color:#fff;padding:12px 18px;border-radius:12px;max-width:92vw;display:none;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+@media(max-width:640px){header .band{grid-template-columns:1fr}.cel{max-width:240px}}
+</style>
+</head>
+<body>
+<header><div class="band">
+  <div>
+    <h1>El Metropolitano 2026 en todo tu celular</h1>
+    <p>Fondos de pantalla de inicio y de bloqueo con las hojas y el logo del torneo, y 31 íconos en los colores de cada torneo: A, B, U14 y Blitz.</p>
+    <button id="todo" type="button">⬇ Bajar todo (zip, 13 MB)</button>
+    <p class="nota" id="nota-todo">7 fondos de 1440 × 3200 y 31 íconos de 512 × 512, en PNG.</p>
+  </div>
+  <img class="cel" src="muestras/vista-previa.jpg" alt="Vista previa de la pantalla de inicio con el fondo azul marino, las hojas tropicales y los íconos de colores">
+</div></header>
+
+<section class="band" aria-labelledby="t-fondos">
+  <h2 id="t-fondos">Fondos de pantalla</h2>
+  <div class="fila" id="fondos"></div>
+  <p class="nota">El 02 es para la pantalla de bloqueo: deja arriba el espacio del reloj.</p>
+</section>
+
+<section class="band" aria-labelledby="t-iconos">
+  <h2 id="t-iconos">Íconos</h2>
+  <p class="nota" style="margin-top:-6px">Toca uno para bajarlo.</p>
+  <div class="iconos" id="iconos"></div>
+</section>
+
+<section class="band" aria-labelledby="t-pasos">
+  <h2 id="t-pasos">Cómo ponerlo en el Moto G Play 2024</h2>
+  <div class="paso"><h3>1. Los fondos</h3><ol>
+    <li>Baja el <b>01</b> (inicio) y el <b>02</b> (bloqueo). Quedan en la carpeta <b>Download</b>.</li>
+    <li>En la pantalla de inicio, deja el dedo apretado en un espacio vacío → <b>Fondo de pantalla y estilo</b>.</li>
+    <li>Toca <b>Cambiar fondo de pantalla</b> → <b>Mis fotos</b> → <b>Download</b> → escoge el <b>01</b>.</li>
+    <li>Toca <b>✓</b> (o <b>Establecer fondo de pantalla</b>) → <b>Pantalla principal</b>.</li>
+    <li>Repite con el <b>02</b> y escoge <b>Pantalla de bloqueo</b>.</li>
+  </ol><p class="nota">La pantalla del Moto mide 720 × 1600: la misma forma que los fondos, así que caben enteros, sin recortarse.</p></div>
+  <div class="paso"><h3>2. Los colores en todo el celular</h3><ol>
+    <li>Vuelve a <b>Fondo de pantalla y estilo</b>.</li>
+    <li>En <b>Colores del fondo de pantalla</b>, escoge el que tiene azul marino con amarillo (o el fucsia).</li>
+    <li>Deja <b>apagado</b> «Íconos temáticos», para que no les cambie el color a los íconos del torneo.</li>
+  </ol><p class="nota">Así el panel de arriba, el teclado, los Ajustes y las aplicaciones de Google toman los colores del torneo. Más opciones (letra y forma de los íconos) en la app <b>Moto</b> → <b>Personalizar</b>.</p></div>
+  <div class="paso"><h3>3. Los íconos</h3><p class="nota" style="margin-top:0">La pantalla de inicio del Moto no deja cambiar el dibujo de cada app; para eso se instala otra pantalla de inicio, gratis.</p><ol>
+    <li>Abre <b>Play Store</b>, busca <b>Nova Launcher</b> → <b>Instalar</b> → <b>Abrir</b>.</li>
+    <li>Ve a <b>Ajustes</b> → <b>Aplicaciones</b> → <b>Apps predeterminadas</b> → <b>App de pantalla principal</b> → <b>Nova Launcher</b>.</li>
+    <li>En la pantalla de inicio, deja el dedo apretado en una app (por ejemplo, Teléfono) → <b>Editar</b> (el lápiz).</li>
+    <li>Toca el dibujo del ícono → <b>Apps de galería</b> → <b>Fotos</b> o <b>Archivos</b> → <b>Download</b> → <b>telefono.png</b>.</li>
+    <li>Toca <b>Listo</b> y repite con cada app que quieras cambiar.</li>
+  </ol><p class="nota">Si bajaste el zip: ábrelo con <b>Files de Google</b> y toca <b>Extraer</b>. Para volver a la pantalla de antes, en el paso 2 escoge otra vez <b>Moto App Launcher</b>.</p></div>
+</section>
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const FONDOS=[["01-inicio-marino","01 · Inicio marino"],["02-bloqueo-marino","02 · Bloqueo marino"],["03-claro-blanco","03 · Claro"],["04-torneo-A-azul","04 · Torneo A"],["05-torneo-B-verde","05 · Torneo B"],["06-torneo-U14-fucsia","06 · U14"],["07-blitz-azul","07 · Blitz"]];
+const ICONOS=[["telefono","Teléfono"],["mensajes","Mensajes"],["whatsapp","WhatsApp"],["camara","Cámara"],["galeria","Galería"],["internet","Internet"],["ajustes","Ajustes"],["calendario","Calendario"],["reloj","Reloj"],["contactos","Contactos"],["correo","Correo"],["mapas","Mapas"],["videos","Videos"],["tienda","Tienda"],["calculadora","Calculadora"],["notas","Notas"],["musica","Música"],["archivos","Archivos"],["nube","Drive / nube"],["videollamada","Videollamada"],["torneos","Torneos"],["redes","Redes"],["banco","Banco"],["grabadora","Grabadora"],["clima","Clima"],["linterna","Linterna"],["descargas","Descargas"],["ajedrez","Ajedrez Integral"],["lichess","Lichess"],["chesscom","Chess.com"],["pareo","Pareo Integral"]];
+const $=s=>document.querySelector(s);
+$("#fondos").innerHTML=FONDOS.map(([f,n])=>`<div class="fondo"><img src="muestras/${f}.jpg" alt="Fondo ${n}" loading="lazy"><b>${n}</b><button class="sec bajar" type="button" data-ruta="fondos/${f}.png" data-nombre="metropolitano-${f}.png">⬇ Bajar</button></div>`).join("");
+$("#iconos").innerHTML=ICONOS.map(([f,n])=>`<button class="icono bajar" type="button" data-ruta="iconos/${f}.png" data-nombre="${f}.png" aria-label="Bajar el ícono ${n}"><img src="iconos/${f}.png" alt="" loading="lazy">${n}</button>`).join("");
+let t;const avisar=m=>{const a=$("#aviso");a.textContent=m;a.style.display="block";clearTimeout(t);t=setTimeout(()=>a.style.display="none",4000)};
+let dl;const listo=(window.claude&&claude.use)?claude.use("downloads").then(d=>dl=d).catch(()=>null):Promise.resolve(null);
+const errorDe=err=>{const c=err&&err.code;return c==="declined"?"No se bajó.":c==="rate_limited"?"Espera un momento y vuelve a tocar.":c==="host_unavailable"?"La app de Claude no guarda archivos: abre esta página en Chrome.":"No se pudo bajar. Vuelve a intentarlo."};
+$("#todo").addEventListener("click",async()=>{
+  if(!dl)await listo;
+  if(!dl||!window.JSZip){avisar("Aquí no se puede bajar: abre esta página en el navegador del celular.");return}
+  const b=$("#todo");b.disabled=true;
+  try{
+    const z=new JSZip();const todos=[...FONDOS.map(([f])=>"fondos/"+f+".png"),...ICONOS.map(([f])=>"iconos/"+f+".png")];
+    let n=0;
+    for(const r of todos){const x=await fetch(r);if(!x.ok)throw{code:"red"};z.file(r,await x.blob());n++;$("#nota-todo").textContent="Juntando "+n+" de "+todos.length+"…"}
+    const blob=await z.generateAsync({type:"blob",compression:"STORE"});
+    $("#nota-todo").textContent="7 fondos de 1440 × 3200 y 31 íconos de 512 × 512, en PNG.";
+    await dl.save({filename:"tema-metropolitano-2026.zip",data:blob});
+    avisar("Listo: el zip quedó en Descargas.");
+  }catch(err){avisar(errorDe(err))}finally{b.disabled=false}
+});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest(".bajar");if(!b)return;
+  if(!dl)await listo;
+  if(!dl){avisar("Aquí no se puede bajar: abre esta página en el navegador del celular.");return}
+  try{
+    avisar("Preparando "+b.dataset.nombre+"…");
+    const r=await fetch(b.dataset.ruta);if(!r.ok)throw{code:"red"};
+    await dl.save({filename:b.dataset.nombre,data:await r.blob()});
+    avisar("Listo: "+b.dataset.nombre+" quedó en Descargas.");
+  }catch(err){
+    avisar(errorDe(err));
+  }
+});
+}
+</script>
+</body>
+</html>

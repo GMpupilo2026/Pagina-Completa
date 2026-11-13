@@ -2523,6 +2523,56 @@ body.pi-sorteo-abierto { overflow: hidden; }
    no cambia de color, así que el contraste es el de siempre. */
 .pi-tabla tr.tp-seguido > td:first-child { box-shadow: inset 4px 0 0 rgb(var(--c-accent-500)); }
 .pi-tabla tr.tp-seguido > td { font-weight: 600; }
+/* torneos-pareo.html: las mesas de una ronda. Blancas y negras se miran
+   alrededor del resultado, centrado en una píldora. */
+.tp-tabla-ronda { font-size: 0.95rem; }
+.tp-tabla-ronda th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(var(--c-brand-500)); padding-top: 0.25rem; padding-bottom: 0.6rem; }
+.dark .tp-tabla-ronda th { color: rgb(var(--c-brand-300)); }
+.tp-tabla-ronda td { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+.tp-tabla-ronda tbody tr:nth-child(even) { background: rgb(var(--c-brand-50) / 0.7); }
+.tp-tabla-ronda tbody tr:hover { background: rgb(var(--c-brand-100) / 0.6); }
+.dark .tp-tabla-ronda tbody tr:nth-child(even) { background: rgb(var(--c-brand-800) / 0.35); }
+.dark .tp-tabla-ronda tbody tr:hover { background: rgb(var(--c-brand-800) / 0.7); }
+.tp-tabla-ronda tbody tr:last-child td { border-bottom: 0; }
+.tp-tabla-ronda .tp-mesa { width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.tp-mesa-n { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem; height: 1.9rem; padding: 0 0.4rem; border-radius: 999px;
+  background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-800)); font-weight: 700; font-size: 0.85rem; }
+.dark .tp-mesa-n { background: rgb(var(--c-brand-800)); color: #fff; }
+.tp-tabla-ronda .tp-lado { width: 42%; font-weight: 600; }
+.tp-tabla-ronda .tp-blancas { text-align: right; }
+.tp-tabla-ronda .tp-negras { text-align: left; }
+.tp-tabla-ronda .tp-res { width: 7.5rem; text-align: center; white-space: nowrap; }
+.tp-pieza { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; vertical-align: -0.05rem; border: 1.5px solid rgb(var(--c-brand-700)); }
+.tp-pieza-b { background: #fff; margin-left: 0.55rem; }
+.tp-pieza-n { background: rgb(var(--c-brand-900)); margin-right: 0.55rem; }
+.dark .tp-pieza { border-color: rgb(var(--c-brand-300)); }
+.tp-res-pill { display: inline-block; min-width: 5.5rem; padding: 0.2rem 0.75rem; border-radius: 999px; font-variant-numeric: tabular-nums; font-size: 0.85rem; font-weight: 700; }
+.tp-res-pill.es-final { background: rgb(var(--c-brand-800)); color: #fff; }
+.tp-res-pill.es-jugando { background: rgb(var(--c-accent-500) / 0.18); color: rgb(var(--c-brand-800)); font-weight: 600; font-style: italic; }
+.tp-res-pill.es-libre { background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-700)); font-weight: 600; }
+.dark .tp-res-pill.es-final { background: #fff; color: rgb(var(--c-brand-900)); }
+.dark .tp-res-pill.es-jugando { color: #fff; }
+.dark .tp-res-pill.es-libre { background: rgb(var(--c-brand-800)); color: rgb(var(--c-brand-100)); }
+/* En el celular cada mesa es un bloque: blancas arriba, negras abajo y el
+   resultado a la derecha. */
+@media (max-width: 640px) {
+  .tp-tabla-ronda thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tp-tabla-ronda, .tp-tabla-ronda tbody { display: block; }
+  .tp-tabla-ronda tbody tr { display: grid; grid-template-columns: 2.4rem 1fr auto; grid-template-areas: "m b r" "m n r" "m p p";
+    column-gap: 0.6rem; row-gap: 0.15rem; align-items: center; padding: 0.65rem 0.4rem; border-bottom: 1px solid rgb(var(--c-brand-100)); }
+  .dark .tp-tabla-ronda tbody tr { border-bottom-color: rgb(var(--c-brand-700)); }
+  .tp-tabla-ronda tbody tr:last-child { border-bottom: 0; }
+  .tp-tabla-ronda tbody td { display: block; padding: 0; border: 0; width: auto !important; min-width: 0; }
+  .tp-tabla-ronda tbody td:empty { display: none; }
+  .tp-tabla-ronda td.tp-mesa { grid-area: m; }
+  .tp-tabla-ronda td.tp-blancas { grid-area: b; text-align: left; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 0.45rem; }
+  .tp-tabla-ronda td.tp-negras { grid-area: n; display: flex; align-items: center; gap: 0.45rem; }
+  .tp-tabla-ronda td.tp-res { grid-area: r; }
+  .tp-tabla-ronda td:last-child:not(.tp-negras) { grid-area: p; margin-top: 0.35rem; }
+  .tp-pieza { margin: 0 !important; flex: none; }
+  .tp-res-pill { min-width: 4.5rem; padding: 0.2rem 0.6rem; }
+}
+@media print { .tp-tabla-ronda tbody tr { background: none !important; } .tp-res-pill { background: none !important; color: #000 !important; } }
 /* torneos-pareo.html: la lista de torneos, por día, en filas con columnas
    (fecha, nombre y lugar, y los datos con su etiqueta escrita arriba). Un
    evento con varios torneos es una fila que se despliega. Los textos van en

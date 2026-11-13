@@ -1,0 +1,441 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sitio-jdn",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8798",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/jdn-pz-inscritos"
+      ],
+      "port": 8798
+    },
+    {
+      "name": "sitio",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8777
+    },
+    {
+      "name": "prueba-voz",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "prueba-voz/servidor.mjs"
+      ],
+      "port": 8790
+    },
+    {
+      "name": "sitio-voz",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/clase-voz"
+      ],
+      "port": 8777
+    },
+    {
+      "name": "sitio-asignados",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa-asignados"
+      ],
+      "port": 8797,
+      "autoPort": false
+    },
+    {
+      "name": "sitio-mesa-eventos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8802",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/mesa-eventos"
+      ],
+      "port": 8802
+    },
+    {
+      "name": "prep-rivales",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/angul/AppData/Local/Temp/claude/c0c6fb1c86a72c25/0b68c336-28d1-4c8a-96a3-caeb60156df0/scratchpad/servidor-prep.js"
+      ],
+      "port": 8811
+    },
+    {
+      "name": "rival-profe",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8813",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/rival-profe"
+      ],
+      "port": 8813,
+      "autoPort": false
+    },
+    {
+      "name": "pareo-aspecto",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8815",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/pareo-aspecto"
+      ],
+      "port": 8815,
+      "autoPort": false
+    },
+    {
+      "name": "main-ref",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8816",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/main-ref"
+      ],
+      "port": 8816,
+      "autoPort": false
+    },
+    {
+      "name": "coords-adentro",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8817",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/coords-adentro"
+      ],
+      "port": 8817,
+      "autoPort": false
+    },
+    {
+      "name": "torneos-alumbra",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8818",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/torneos-alumbra"
+      ],
+      "port": 8818,
+      "autoPort": false
+    },
+    {
+      "name": "pantalla-hotel",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8819",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/pantalla-hotel"
+      ],
+      "port": 8819,
+      "autoPort": false
+    },
+    {
+      "name": "aula-casos-reales",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8837",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/aula-casos-reales"
+      ],
+      "port": 8837,
+      "autoPort": false
+    },
+    {
+      "name": "campeones-cierre",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8840",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/campeones-cierre"
+      ],
+      "port": 8840,
+      "autoPort": false
+    },
+    {
+      "name": "formacion-sesion6",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8845",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/formacion-sesion6-evento"
+      ],
+      "port": 8845,
+      "autoPort": false
+    },
+    {
+      "name": "coordenadas-plataforma",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8861",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/coordenadas-adentro"
+      ],
+      "port": 8861,
+      "autoPort": false
+    },
+    {
+      "name": "jdn-ficha",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8862",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/jdn-trayectoria"
+      ],
+      "port": 8862,
+      "autoPort": false
+    },
+    {
+      "name": "jdn-2027",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8863",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/jdn-2027-fecha"
+      ],
+      "port": 8863,
+      "autoPort": false
+    },
+    {
+      "name": "gafete-metro",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8864",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/gafete-metro-horizontal"
+      ],
+      "port": 8864,
+      "autoPort": false
+    },
+    {
+      "name": "bot-maestro",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8866",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/bot-maestro"
+      ],
+      "port": 8866,
+      "autoPort": false
+    },
+    {
+      "name": "caldeloco",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8870",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/AppData/Local/Temp/claude/s/209509705059/scratchpad/doble-ejercito"
+      ],
+      "port": 8870,
+      "autoPort": false
+    },
+    {
+      "name": "caldeloco-sitio",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8871",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/caldeloco"
+      ],
+      "port": 8871,
+      "autoPort": false
+    },
+    {
+      "name": "aviso-costo",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8872",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/pc-worktrees/aviso-costo"
+      ],
+      "port": 8872,
+      "autoPort": false
+    },
+    {
+      "name": "metro-que-falta",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8873",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/pc-worktrees/metro-dato-que-falta"
+      ],
+      "port": 8873,
+      "autoPort": false
+    },
+    {
+      "name": "ajedrez-dado",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8811",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/ajedrez-dado"
+      ],
+      "port": 8811
+    },
+    {
+      "name": "festival-ab",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8874",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/pc-worktrees/festival-a-b"
+      ],
+      "port": 8874,
+      "autoPort": false
+    },
+    {
+      "name": "albergue-extra",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8875",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/pc-worktrees/albergue-especiales"
+      ],
+      "port": 8875,
+      "autoPort": false
+    },
+    {
+      "name": "metro-congresillo",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8876",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/pc-worktrees/metro-congresillo"
+      ],
+      "port": 8876,
+      "autoPort": false
+    }
+  ]
+}

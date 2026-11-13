@@ -1,0 +1,78 @@
+:root {
+  --fondo: #ffffff;
+  --texto: #1a1a1a;
+  --suave: #4a4a4a;      /* 8,9:1 sobre blanco */
+  --borde: #6b6b6b;
+  --boton: #0b4f8a;      /* 8,4:1 con texto blanco */
+  --boton-texto: #ffffff;
+  --activo: #0b6b3a;     /* 6,6:1 con texto blanco */
+  --foco: #b35c00;      /* 4,7:1 sobre blanco */
+  --anuncio: #eef4fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #121417;
+    --texto: #f0f0f0;
+    --suave: #c8c8c8;    /* 11:1 sobre el fondo */
+    --borde: #9a9a9a;
+    --boton: #8cc4ff;    /* 9,6:1 con texto oscuro */
+    --boton-texto: #0b1a2a;
+    --activo: #7fe0a8;    /* 11:1 con texto oscuro */
+    --foco: #ffb35c;
+    --anuncio: #1c2733;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 1.125rem/1.5 system-ui, sans-serif;
+}
+main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.6rem; }
+.nota { color: var(--suave); font-size: 1rem; }
+.anuncios {
+  min-height: 1.5em;
+  padding: .5rem .75rem;
+  background: var(--anuncio);
+  border-left: 4px solid var(--boton);
+  font-weight: 600;
+}
+label { display: inline-block; margin-right: 1rem; }
+input[type="text"], input:not([type]) {
+  font: inherit;
+  padding: .4rem .5rem;
+  border: 2px solid var(--borde);
+  border-radius: .4rem;
+  background: var(--fondo);
+  color: var(--texto);
+  min-width: 16rem;
+  max-width: 100%;
+}
+fieldset { border: 2px solid var(--borde); border-radius: .4rem; margin: 0 0 1rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: .55rem .9rem;
+  margin: .25rem .25rem .25rem 0;
+  border: 2px solid transparent;
+  border-radius: .5rem;
+  background: var(--boton);
+  color: var(--boton-texto);
+  cursor: pointer;
+}
+button[aria-pressed="true"] { background: var(--activo); }
+button:disabled { opacity: .6; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
+.botones { display: flex; flex-wrap: wrap; }
+#lista-alumnos { padding-left: 1.2rem; }
+#lista-alumnos li { margin: .4rem 0; }
+kbd {
+  border: 1px solid var(--borde);
+  border-radius: .25rem;
+  padding: 0 .3rem;
+  font-family: inherit;
+}
+
+/*! rev bfb5bbb0d2d82f9f */

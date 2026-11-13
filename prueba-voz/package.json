@@ -1,0 +1,12 @@
+{
+  "name": "prueba-voz",
+  "private": true,
+  "description": "Fase 0 de la llamada de voz propia: prueba local, fuera del sitio.",
+  "scripts": {
+    "start": "node servidor.mjs"
+  },
+  "dependencies": {
+    "livekit-client": "2.23.0",
+    "livekit-server-sdk": "2.19.2"
+  }
+}

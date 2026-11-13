@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba reloj</title>
+<style>body{font-family:system-ui;margin:0;padding:16px;background:#f3f4f8}.dark body{background:#0f1320}</style></head><body>
+<section id="reloj-tarjeta" hidden style="max-width:820px;margin:auto;background:#fff;border:2px solid #f5b400;border-radius:12px;padding:12px">
+<h2>⏱️ Reloj de práctica</h2><div id="reloj-host"></div></section>
+<script>
+var isTeacher=false, esObservador=false, boardOwnerId="profe", myGameStateId=1, avisos=[];
+function anunciarALaClase(t,c,x){avisos.push([t,c,x]);}
+</script>
+<script src="clase-reloj.js"></script>
+<script>pintarReloj({id:"prueba-1",control:{modo:"fischer",base:900,inc:10,dly:0,mv:40,add:0}});</script>
+</body></html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

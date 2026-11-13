@@ -38,7 +38,8 @@
             if (room.status === "finished") {
                 const fin = room.variant_state && room.variant_state.fin;
                 const resultText = room.result === "draw" ? SalaJuego.textoTablas(fin && fin.motivo) : (room.result === "white" ? nameFor(room.white_id) + " ganó con blancas." : nameFor(room.black_id) + " ganó con negras.");
-                setStatus("Partida terminada — " + resultText);
+                const comioRey = room.result !== "draw" && fin && fin.motivo === "rey" ? " Se comió el rey." : "";
+                setStatus("Partida terminada — " + resultText + comioRey);
             } else if (waitingToStart) {
                 if (!myColor) setStatus("Esperando a que " + nameFor(room.white_id) + " y " + nameFor(room.black_id) + " confirmen que están listos…");
                 else if (myReady) setStatus("Ya confirmaste que estás listo — esperando a " + nameFor(myColor === "w" ? room.black_id : room.white_id) + "…");
@@ -211,7 +212,7 @@
             if (info.gameOver) {
                 patch.status = "finished";
                 patch.result = info.result;
-                if (info.result === "draw" && info.motivo) patch.variant_state.fin = { motivo: info.motivo };
+                if (info.motivo) patch.variant_state.fin = { motivo: info.motivo };
             }
             await pushState(patch);
             jugadaEnVuelo = false;

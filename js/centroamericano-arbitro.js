@@ -1668,7 +1668,9 @@
 
     function pintarCabecera() {
         const r = rapido();
-        $("titulo-torneo").textContent = (estado.categoria ? estado.categoria + " " + estado.rama : estado.torneo) + (r && estado.categoria ? (r === "blitz" ? " · Blitz" : " · Rápido") : "");
+        // El nombre del torneo va en el medio de la franja; debajo de «Mis mesas», la categoría (si el torneo tiene).
+        $("torneo-centro").textContent = estado.torneo || "";
+        $("titulo-torneo").textContent = estado.categoria ? estado.categoria + " " + estado.rama + (r ? (r === "blitz" ? " · Blitz" : " · Rápido") : "") : "";
         // Modo rápido: sin control de tiempos (no se anotan en el Rápido ni en el Blitz) y la regla con sus minutos.
         document.body.dataset.ritmo = r || "clasico";
         $("regla-minutos").textContent = textoMinutos();
@@ -1717,7 +1719,7 @@
         $("nombre-caja").hidden = nombrado;
     }
 
-    // «Todas las mesas» (el pizote): la organización lo habilita o deshabilita por enlace. Deshabilitado, el botón queda apagado y sin la pista
+    // «Todas las mesas» (el logo de la derecha): la organización lo habilita o deshabilita por enlace. Deshabilitado, el botón queda apagado y sin la pista
     // (la función también lo rechaza: esto solo lo esconde).
     function pintarTodasMesas(si) {
         const b = $("ver-todas-mesas");

@@ -1,0 +1,78 @@
+/* Pareo para DGT: cuatro maneras de ver la misma página. Lo decide el
+ * atributo data-vista de <body>, que pone js/pareo-dgt-vistas.js. Solo
+ * cambia lo que se pinta: ninguna opción cambia lo que se configura.
+ *
+ *   completa  lo de siempre (sin reglas: todo visible)
+ *   paso      una sección a la vez, con Anterior y Siguiente
+ *   sala      solo lo del día del torneo: estado, tableros, avisos y lo último
+ *   resumen   cada sección en una línea; se abre la que haga falta
+ */
+
+/* Por defecto, los elementos de cada vista quedan ocultos. */
+#vista-paso,
+#vista-estado,
+.vista-linea,
+.vista-abrir {
+    display: none;
+}
+
+.vista-opcion:has(input:checked) {
+    font-weight: 700;
+    border-color: currentColor;
+}
+
+h2[tabindex="-1"]:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+/* paso: una sola sección, la del paso actual. */
+body[data-vista="paso"] #vista-paso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+body[data-vista="paso"] [data-seccion] {
+    display: none;
+}
+
+body[data-vista="paso"] [data-seccion].vista-paso-actual {
+    display: block;
+}
+
+/* sala: lo que se usa mientras se juega. */
+body[data-vista="sala"] #vista-estado {
+    display: block;
+}
+
+body[data-vista="sala"] [data-seccion]:not([data-seccion="vigilar"]):not([data-seccion="directo"]):not([data-seccion="bitacora"]) {
+    display: none;
+}
+
+body[data-vista="sala"] .vista-intro,
+body[data-vista="sala"] [data-seccion="directo"] details {
+    display: none;
+}
+
+body[data-vista="sala"] #bitacora > li:not(:nth-last-child(-n+6)) {
+    display: none;
+}
+
+/* resumen: cada sección trae su línea de estado y un botón para abrirla. */
+body[data-vista="resumen"] .vista-linea {
+    display: block;
+}
+
+body[data-vista="resumen"] .vista-abrir {
+    display: inline-block;
+}
+
+body[data-vista="resumen"] [data-seccion]:not(.vista-abierta) > :not(h2):not(.vista-linea):not(.vista-abrir) {
+    display: none;
+}
+
+/*! rev bfb5bbb0d2d82f9f */
