@@ -1,0 +1,202 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sitio-jdn",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8798",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/jdn-pz-inscritos"
+      ],
+      "port": 8798
+    },
+    {
+      "name": "sitio",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8777
+    },
+    {
+      "name": "prueba-voz",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "prueba-voz/servidor.mjs"
+      ],
+      "port": 8790
+    },
+    {
+      "name": "sitio-voz",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/clase-voz"
+      ],
+      "port": 8777
+    },
+    {
+      "name": "sitio-asignados",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa-asignados"
+      ],
+      "port": 8797,
+      "autoPort": false
+    },
+    {
+      "name": "sitio-mesa-eventos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8796",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/angul/Pagina-Completa/.claude/worktrees/mesa-eventos"
+      ],
+      "port": 8796
+    },
+    {
+      "name": "prep-rivales",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/angul/AppData/Local/Temp/claude/c0c6fb1c86a72c25/0b68c336-28d1-4c8a-96a3-caeb60156df0/scratchpad/servidor-prep.js"
+      ],
+      "port": 8811
+    },
+    {
+      "name": "rival-profe",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8813",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/rival-profe"
+      ],
+      "port": 8813,
+      "autoPort": false
+    },
+    {
+      "name": "pareo-aspecto",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8815",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/pareo-aspecto"
+      ],
+      "port": 8815,
+      "autoPort": false
+    },
+    {
+      "name": "main-ref",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8816",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/main-ref"
+      ],
+      "port": 8816,
+      "autoPort": false
+    },
+    {
+      "name": "coords-adentro",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8817",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/coords-adentro"
+      ],
+      "port": 8817,
+      "autoPort": false
+    },
+    {
+      "name": "torneos-alumbra",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8818",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/torneos-alumbra"
+      ],
+      "port": 8818,
+      "autoPort": false
+    },
+    {
+      "name": "pantalla-hotel",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8819",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/pantalla-hotel"
+      ],
+      "port": 8819,
+      "autoPort": false
+    },
+    {
+      "name": "aula-casos-reales",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-3",
+        "-m",
+        "http.server",
+        "8837",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "E:/pc-worktrees/aula-casos-reales"
+      ],
+      "port": 8837,
+      "autoPort": false
+    }
+  ]
+}

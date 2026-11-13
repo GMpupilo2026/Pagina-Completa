@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba de voz de la clase</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+  <h1>Prueba: la voz de la clase</h1>
+  <p class="nota">Prueba local, fuera del sitio. Sirve para medir si la voz se oye bien,
+    si los atajos chocan con el lector de pantalla y si el lector y la llamada se pisan.</p>
+
+  <!-- Una sola región viva para todo lo que pasa en la llamada. -->
+  <p id="anuncios" role="status" aria-live="polite" class="anuncios"></p>
+
+  <section aria-labelledby="t-entrar" id="entrar">
+    <h2 id="t-entrar">Entrar</h2>
+    <form id="form-entrar">
+      <p>
+        <label for="nombre">Tu nombre</label>
+        <input id="nombre" name="nombre" autocomplete="off" maxlength="40" required>
+      </p>
+      <fieldset>
+        <legend>Entras como</legend>
+        <label><input type="radio" name="rol" value="alumno" checked> Alumno</label>
+        <label><input type="radio" name="rol" value="profe"> Profe</label>
+      </fieldset>
+      <p>
+        <label for="sala">Sala</label>
+        <input id="sala" name="sala" value="clase-de-prueba" maxlength="40">
+      </p>
+      <button type="submit" id="btn-entrar">Entrar a la llamada</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="t-llamada" id="llamada" hidden>
+    <h2 id="t-llamada">En la llamada</h2>
+    <div class="botones">
+      <button type="button" id="btn-mic" aria-pressed="false">Micrófono apagado</button>
+      <button type="button" id="btn-mano" aria-pressed="false">Levantar la mano</button>
+      <button type="button" id="btn-quien">Quién está</button>
+      <button type="button" id="btn-habla">Quién habla</button>
+      <button type="button" id="btn-salir">Salir de la llamada</button>
+    </div>
+
+    <p>
+      <label for="comando">Escribe un comando</label>
+      <input id="comando" autocomplete="off" aria-describedby="comando-ayuda">
+      <span id="comando-ayuda" class="nota">micrófono, mano, quién está, quién habla o salir; y Enter.</span>
+    </p>
+
+    <h3>Atajos</h3>
+    <ul id="atajos">
+      <li><kbd>Alt</kbd> + <kbd>M</kbd>: micrófono</li>
+      <li><kbd>Alt</kbd> + <kbd>Y</kbd>: levantar o bajar la mano</li>
+      <li><kbd>Alt</kbd> + <kbd>Q</kbd>: quién está</li>
+      <li><kbd>Alt</kbd> + <kbd>W</kbd>: quién habla</li>
+      <li><kbd>Alt</kbd> + <kbd>X</kbd>: salir de la llamada</li>
+    </ul>
+
+    <section aria-labelledby="t-profe" id="panel-profe" hidden>
+      <h3 id="t-profe">Panel del profe</h3>
+      <button type="button" id="btn-silenciar-todos">Quitarles la palabra a todos</button>
+      <ul id="lista-alumnos" aria-label="Alumnos en la llamada"></ul>
+    </section>
+
+    <section aria-labelledby="t-jugada">
+      <h3 id="t-jugada">Anuncio de jugada mientras hablan</h3>
+      <p class="nota">Simula el anuncio del tablero, para oír si la voz del profe lo tapa.</p>
+      <p>
+        <label for="jugada">Jugada que se anuncia</label>
+        <input id="jugada" value="Caballo blanco de gustav 1 a felix 3">
+      </p>
+      <p><label><input type="checkbox" id="bajar" checked> Bajar el volumen de la llamada mientras se anuncia</label></p>
+      <button type="button" id="btn-jugada">Anunciar la jugada</button>
+    </section>
+
+    <section aria-labelledby="t-calidad">
+      <h3 id="t-calidad">Calidad y consumo</h3>
+      <p id="calidad" aria-live="off">Midiendo…</p>
+    </section>
+
+    <!-- LiveKit pone acá los audios de los demás. -->
+    <div id="audios" hidden></div>
+  </section>
+
+  <section aria-labelledby="t-opciones">
+    <h2 id="t-opciones">Opciones</h2>
+    <p><label><input type="checkbox" id="decir"> Decir los anuncios en voz alta (para quien no usa lector de pantalla)</label></p>
+    <p><label><input type="checkbox" id="sonidos" checked> Sonidos al entrar, salir y levantar la mano</label></p>
+  </section>
+</main>
+<script src="livekit-client.umd.js"></script>
+<script src="voz.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

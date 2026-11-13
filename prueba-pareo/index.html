@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulación · Pareo Integral nuevo</title>
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<header class="sitio">
+  <div class="sitio-in">
+    <span class="logo"><span aria-hidden="true">♞</span> Ajedrez <b>Integral</b></span>
+    <span class="sim-etiqueta">Simulación: nada de esto toca Pareo de verdad</span>
+  </div>
+</header>
+
+<div id="app" class="app"></div>
+
+<button type="button" id="abrir-decisiones" class="abrir-decisiones" aria-expanded="false" aria-controls="decisiones">
+  <span aria-hidden="true">⚙️</span> Decidir los cambios <span id="cuenta-mejoras" class="pildora"></span>
+</button>
+
+<aside id="decisiones" class="decisiones" aria-labelledby="dec-titulo" hidden>
+  <div class="dec-cab">
+    <h2 id="dec-titulo">Decide qué cambios aplicar</h2>
+    <button type="button" id="cerrar-decisiones" class="x" aria-label="Cerrar el panel">✕</button>
+  </div>
+  <p class="dec-ayuda">Prende o apaga cada mejora y mira cómo cambia la pantalla. «Ver dónde» te lleva al lugar.</p>
+
+  <fieldset class="dec-etapa">
+    <legend>Momento del torneo</legend>
+    <label><input type="radio" name="etapa" value="antes"> Antes de la ronda 1</label>
+    <label><input type="radio" name="etapa" value="jugando"> Ronda en juego (faltan resultados)</label>
+    <label><input type="radio" name="etapa" value="completa"> Ronda completa</label>
+    <label><input type="radio" name="etapa" value="terminado"> Torneo terminado</label>
+  </fieldset>
+
+  <div class="dec-todo">
+    <button type="button" id="todo-nuevo" class="btn btn-sec">Todo nuevo</button>
+    <button type="button" id="todo-hoy" class="btn btn-sec">Todo como hoy</button>
+  </div>
+
+  <ol id="lista-mejoras" class="lista-mejoras"></ol>
+
+  <div class="dec-resumen">
+    <h3>Tu elección</h3>
+    <p id="resumen-eleccion"></p>
+    <button type="button" id="copiar-eleccion" class="btn btn-pri">Copiar mi elección</button>
+    <p class="dec-nota">«Todo como hoy» es un parecido al Pareo actual, no una copia exacta. Para comparar, abre <a href="../pareo.html" target="_blank" rel="noopener">el Pareo de verdad</a>.</p>
+  </div>
+</aside>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+<dialog id="dialogo" class="dialogo" aria-labelledby="dialogo-titulo">
+  <h2 id="dialogo-titulo"></h2>
+  <p id="dialogo-texto"></p>
+  <div class="dialogo-botones">
+    <button type="button" id="dialogo-si" class="btn btn-peligro"></button>
+    <button type="button" id="dialogo-no" class="btn btn-sec"></button>
+  </div>
+</dialog>
+
+<script src="sim.js"></script>
+</body>
+</html>

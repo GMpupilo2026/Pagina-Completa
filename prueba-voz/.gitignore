@@ -1,0 +1,3 @@
+# La clave de LiveKit vive solo en esta computadora.
+.env
+node_modules/
