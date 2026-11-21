@@ -3168,7 +3168,11 @@ async function pruebaMasDelPanel(browser) {
   let c = await cuenta(r.page);
   igual("en el celular van de a dos por fila", c.cols, 2);
   igual("y sin la descripción, que el nombre ya dice a dónde lleva", c.desc.every((v) => !v), true);
-  cierto("el grupo entero mide menos de 300 px (" + c.alto + " px, con " + c.n + " tarjetas)", c.alto < 300);
+  /* Se mide por fila y no con un tope fijo: lo que se cuida es que sean
+     tarjetas CHICAS (una grande mide casi una pantalla), no cuántas hay. Con
+     la «Ayuda» son siete, cuatro filas de a dos: 332 px. */
+  const filas = Math.ceil(c.n / 2);
+  cierto("el grupo entero mide menos de 90 px por fila (" + c.alto + " px, con " + c.n + " tarjetas en " + filas + " filas)", c.alto < 90 * filas);
   await r.ctx.close();
   r = await panel(browser, [ALUMNA, PROFE], "u-ana", null, datosAlumna(false));
   c = await cuenta(r.page);
