@@ -138,6 +138,7 @@ window.ProgresoUsuario = (function () {
     { clave: "entreno_mates_solved",             fusion: "unionObjeto" },
     { clave: "entreno_tactica_solved",           fusion: "unionObjeto" },
     { clave: "entreno_temas_solved",             fusion: "unionObjeto" },
+    { clave: "entreno_temas_extra_v1",           fusion: "maxPorClave" },   // tema → extras del banco grande (las tandas de 100)
     { clave: "f100:progreso",                    fusion: "unionObjeto" },   // Los 100 finales
     { clave: "entreno_practicas_v1",             fusion: "maxPorClave" },   // serie → estrellas
     { clave: "entreno_desafios_v2",              fusion: "maxPorClave" },
