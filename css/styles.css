@@ -3103,7 +3103,8 @@ body.pi-sorteo-abierto { overflow: hidden; }
    Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
    de la franja y --color-n el del número (de la misma lista; de entrada, el
    mismo), --letra-n la letra del número (de css/fuentes.css) y --escala-n
-   cuánto del tamaño automático (0,7 a 1,15), --fondo el del cartel (blanco o
+   cuánto del tamaño automático (0,7 a 1,15), --color-cat el de la categoría
+   (de la misma lista; de entrada, el de la franja), --fondo el del cartel (blanco o
    un tono claro: cada color sobre cada fondo pasa AA), con un tope de alto (54cqh
    encima de «MESA», 64cqh al lado) para que «Muy grande» no pise la franja
    ni el pie: blanco sobre
@@ -3129,11 +3130,12 @@ body.pi-sorteo-abierto { overflow: hidden; }
   .pi-numero-n { font-size: min(calc(min(56cqh, 32cqw) * var(--escala-n, 1)), 64cqh); }
 }
 .pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
-.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
+.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color-cat, var(--color)); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
 .pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
 /* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
 .pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: var(--fondo, #fff); border: 1px solid #bcccdc; }
 .pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
+.pi-numeros-muestra-cat { margin-left: auto; font-weight: 700; font-size: 0.95rem; color: var(--color-cat, var(--color)); }
 .pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: calc(2.6rem * var(--escala-n, 1)); line-height: 1; color: var(--color-n, var(--color)); }
 @media print {
   /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de

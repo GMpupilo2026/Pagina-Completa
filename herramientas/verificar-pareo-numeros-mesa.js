@@ -92,6 +92,7 @@ async function imprimirCon(page, porHoja, opciones) {
   if (opciones && opciones.letra) await page.selectOption("#pi-numeros-letra", opciones.letra);
   if (opciones && opciones.tamano) await page.selectOption("#pi-numeros-tamano", opciones.tamano);
   if (opciones && opciones.fondo) await page.selectOption("#pi-numeros-fondo", opciones.fondo);
+  if (opciones && opciones.colorCat !== undefined) await page.selectOption("#pi-numeros-color-cat", opciones.colorCat);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -203,7 +204,18 @@ async function pruebaEvento(browser) {
   await page.waitForSelector(dialogo);
   ok(await page.isChecked("#pi-numeros-categoria"), "un evento con varios torneos: con la categoría de entrada");
   ok(/logo de PRUEBA ORGANIZACIÓN/.test(await page.textContent("#pi-numeros-logo")), "dice que va el logo de la organización");
+  // El color de la categoría.
+  igual("el color de la categoría: «el mismo de la franja» de entrada, y el mismo juego de colores",
+    [await page.inputValue("#pi-numeros-color-cat"), await page.$$eval("#pi-numeros-color-cat option", (l) => l.length), await page.isDisabled("#pi-numeros-color-cat")], ["", 6, false]);
+  ok(await P.vis(page, ".pi-numeros-muestra-cat") && (await page.textContent(".pi-numeros-muestra-cat")) === "U12", "la muestra trae la categoría de la primera mesa");
+  await page.setChecked("#pi-numeros-categoria", false);
+  igual("sin categoría, la muestra no la trae y su color se apaga", [await P.vis(page, ".pi-numeros-muestra-cat"), await page.isDisabled("#pi-numeros-color-cat")], [false, true]);
+  await page.setChecked("#pi-numeros-categoria", true);
+  await page.selectOption("#pi-numeros-color-cat", "#7f1d1d");
+  igual("al elegir un color, la muestra lo toma", await page.$eval(".pi-numeros-muestra-cat", (n) => getComputedStyle(n).color), "rgb(127, 29, 29)");
   await imprimirCon(page, 8);
+  igual("la categoría sale de ese color, y «MESA» sigue con el de la franja",
+    [await page.$eval(".pi-numero-cat", (n) => getComputedStyle(n).color), await page.$eval(".pi-numero-mesa", (n) => getComputedStyle(n).color)], ["rgb(127, 29, 29)", "rgb(16, 42, 67)"]);
   // U12: 6 jugadores → mesas 1-3; U16: 3 jugadores desde la 4 → 4 y 5.
   igual("las mesas de todo el evento, con el número de la sala", await page.$$eval(".pi-numero", (l) => l.map((x) => x.dataset.numero)), ["1", "2", "3", "4", "5"]);
   igual("con la categoría de cada mesa", [await page.textContent('[data-numero="2"] .pi-numero-cat'), await page.textContent('[data-numero="5"] .pi-numero-cat')], ["U12", "U16"]);
@@ -217,6 +229,8 @@ async function pruebaEvento(browser) {
   await page.click('[data-ficha="archivos"]');
   await page.waitForSelector("#pi-sala-numeros");
   await page.click("#pi-sala-numeros");
+  await page.waitForSelector(dialogo);
+  igual("el color de la categoría queda guardado", await page.inputValue("#pi-numeros-color-cat"), "#7f1d1d");
   await imprimirCon(page, 4, { categoria: false });
   igual("también desde «Las mesas de la sala», y la categoría se puede quitar", [await page.$$eval(".pi-numero", (l) => l.length), await page.$$eval(".pi-numero-cat", (l) => l.map((x) => x.textContent).join(""))], [5, ""]);
   ok(!errores.length, "sin errores en la página", errores.join(" | "));

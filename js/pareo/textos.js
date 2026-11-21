@@ -826,6 +826,7 @@
     numerosColorN: ["Color del número", "Number color"],
     numerosColorNIgual: ["El mismo de la franja", "Same as the band"],
     numerosLetra: ["Letra del número", "Number font"],
+    numerosColorCat: ["Color de la categoría", "Category color"],
     numerosLetras: ["Clásica (Merriweather)|Moderna (Inter)|Muy legible (Atkinson Hyperlegible)|Elegante (Cinzel)|Redonda (Quicksand)|Infantil (Comic Neue)", "Classic (Merriweather)|Modern (Inter)|Highly legible (Atkinson Hyperlegible)|Elegant (Cinzel)|Rounded (Quicksand)|Playful (Comic Neue)"],
     numerosTamano: ["Tamaño del número", "Number size"],
     numerosTamanos: ["Pequeño|Mediano|Grande (el de siempre)|Muy grande", "Small|Medium|Large (default)|Extra large"],

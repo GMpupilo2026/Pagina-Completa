@@ -5334,6 +5334,11 @@ encuentre su mesa al entrar**, de lejos.
   de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
   también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
   siguen con el de la franja. Queda guardado con lo demás.
+- **El color de la categoría** se elige igual que el del número (lo pidió el
+  dueño el mismo 21/11): de entrada el de la franja, si no uno de la misma
+  lista (`--color-cat`). Sin «Escribir la categoría abajo», el campo se apaga
+  y la muestra no la trae; con ella, la muestra pone la categoría de la
+  primera mesa. «MESA» sigue con el color de la franja.
 - **La letra del número** también se elige (lo pidió el dueño el mismo
   21/11), **solo de las que el sitio trae consigo** (`css/fuentes.css`, todas
   con negrita): Merriweather (la de siempre), Inter, Atkinson Hyperlegible,
