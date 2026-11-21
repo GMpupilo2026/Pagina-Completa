@@ -245,7 +245,11 @@ async function abrir(browser, grabaciones, { ancho = 1300, rutas, extra } = {}) 
 }
 const reproductor = (page) => page.frames().find((f) => /youtube-nocookie/.test(f.url()));
 async function abrirCine(page, sesion) {
-  await page.click(`[data-grabacion]:has-text("${sesion}")`);
+  // Una sesión en varias partes es UNA ficha con un botón por parte
+  // ([data-parte]), no una tarjeta por parte: «Sesión IV · Parte 2» abre el
+  // botón de la parte 2 (ver «Una sesión en partes» en paneles.md).
+  const parte = / · Parte (\d)$/.exec(sesion);
+  await page.click(parte ? `[data-grabacion][data-parte="${parte[1]}"]` : `[data-grabacion]:has-text("${sesion}")`);
   await page.waitForFunction(() => { const g = document.getElementById("grabacion-cine-guia"); return g && !g.hidden; }, null, { timeout: 6000 }).catch(() => {});
   await page.waitForTimeout(300);
 }
