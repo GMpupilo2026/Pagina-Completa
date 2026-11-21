@@ -17761,6 +17761,25 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   abrir la página se ofrece seguirla; si no estaba anotada, se pega su FEN o
   su PGN («Empezar desde otra posición») y la numeración sigue la del FEN
   («4. Ag5», no «1. Ag5»).
+- **La cuadrícula sigue al tablero sola, sin esperar a que esté quieto**
+  (21/11: probando, un roce al tablero lo dejó sin leer). Con un corrimiento
+  chico cambiaban menos de 10 casillas: no se intentaba nada, se avisaba
+  una jugada ilegal que nadie hizo y la cámara quedaba trabada, porque
+  `revisar` solo corre con una lectura quieta NUEVA. Ahora, con dos
+  lecturas iguales que no calzan con la partida en 3 casillas o más (cada
+  1,2 s como mucho), `seguirTablero` corre las esquinas a las líneas
+  (`DetectarTablero.seguir`: `ajustar` sin probar correrlo una casilla
+  entera, que en plena partida tienta y lee todo corrido) y se queda con la
+  cuadrícula nueva solo si con ella se leen al menos 56 casillas de la
+  partida anotada y 2 más que con la de antes: una mano encima o una
+  jugada a medias no la corren. Un corrimiento de un cuarto de casilla o
+  más se dice («El tablero se corrió…»); uno menor se arregla callado. No
+  corre mientras se busca el tablero. No recalibra los colores (eso lo hace
+  `luzNueva`). Si se corrió mucho y ni eso ni `recuperar` alcanzan,
+  `buscarSolo` busca el tablero en toda la imagen y calibra con la partida;
+  recién si no aparece pide «Buscar el tablero». Lo cuenta
+  `gastoCamara().seguidas`, y lo prueba `verificar-camara-tablero.js` con
+  un roce sin jugada, un giro de 4° con jugada y un golpe grande.
 - **Dos tableros con un celular, opcional y apagado por omisión** (lo pidió
   el dueño: «siempre dando prioridad a que sea 1 para más confianza»). La
   casilla «Leer también un segundo tablero» lo dice al lado: lo más confiable

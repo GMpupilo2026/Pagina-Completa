@@ -5408,6 +5408,20 @@ país, y que el diseño aprobado sobreviva a recargar la página y viaje en su
 archivo. Se rompieron a propósito la cuenta del código y el tamaño de la
 placa del QR, y saltaron los dos.
 
+## El encabezado del panel, en el celular
+
+En `clases.html`, lo de la derecha del saludo (el rol, «Ver como», la campana,
+Contraseña y Cerrar sesión) iba en una fila que no partía. En un celular de
+360 px, a quien da clase «Cerrar sesión» se le salía de la pantalla, y a quien
+administra también «Ver como» y Contraseña (lleva el selector de más); la
+página quedaba más ancha que la pantalla y se podía arrastrar de lado. A la
+alumna le cabía, por eso no se había visto. Desde el 21/11/2026 esa fila
+parte en renglones (`flex-wrap`, con `max-w-full`). Lo revisa
+`pruebaEncabezadoCelular` de `verificar-panel.js` a 360 y 320 px, con los
+tres roles: mide el ancho de la página y el borde de cada control, no la
+clase. Se corrió antes del arreglo y falló en los cuatro casos de profesora
+y administración.
+
 ## El panel jornada: el del alumno, con pestañas (en prueba)
 
 Desde el 18/11/2026, **solo para las cuentas anotadas** en `vistas_en_prueba`
