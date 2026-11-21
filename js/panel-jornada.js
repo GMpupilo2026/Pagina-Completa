@@ -610,19 +610,34 @@
         return ul;
     }
 
-    /* La ilustración del banner: un tablero en perspectiva con dos piezas
-       (cada pestaña las suyas), hecha para el sitio (no es la de ninguna otra
-       página). Es adorno: va con aria-hidden y no lleva nada que se tenga que
-       leer. */
+    /* La ilustración del banner: un tablero con dos piezas (cada pestaña las
+       suyas), hecha para el sitio (no es la de ninguna otra página). Tiene
+       volumen —el canto del tablero, la sombra de cada pieza y un borde
+       oscuro detrás de cada figura— y se mueve: el tablero flota, las piezas
+       suben y bajan a destiempo y el conjunto se mece (css/panel-jornada.css,
+       «La ilustración»; quieto con «reducir movimiento»). Es adorno: va con
+       aria-hidden y no lleva nada que se tenga que leer. */
+    const FUENTE_PIEZAS = "'Segoe UI Symbol','Noto Sans Symbols 2','DejaVu Sans',serif";
+    const piezaDe = (clase, x, y, tam, figura, relleno, borde, grosor) =>
+        '<ellipse class="jornada-il-pie" cx="' + x + '" cy="' + (y + 3) + '" rx="' + Math.round(tam * 0.3) + '" ry="' + Math.round(tam * 0.09) + '" fill="#000" opacity=".28"/>' +
+        '<g class="jornada-il-pieza ' + clase + '">' +
+        // El «canto» de la figura: la misma, oscura y corrida, detrás.
+        '<text x="' + (x + 2.5) + '" y="' + (y + 2.5) + '" font-size="' + tam + '" text-anchor="middle" fill="#061f25" opacity=".55" font-family="' + FUENTE_PIEZAS + '">' + figura + '</text>' +
+        '<text x="' + x + '" y="' + y + '" font-size="' + tam + '" text-anchor="middle" fill="' + relleno + '" stroke="' + borde + '" stroke-width="' + grosor + '" font-family="' + FUENTE_PIEZAS + '">' + figura + '</text></g>';
     const ilustracion = (blanca, negra) => '<svg viewBox="0 0 260 170" aria-hidden="true" focusable="false">' +
-        '<ellipse cx="130" cy="150" rx="118" ry="14" fill="#000" opacity=".18"/>' +
+        '<ellipse class="jornada-il-sombra" cx="130" cy="156" rx="112" ry="12" fill="#000" opacity=".2"/>' +
+        '<g class="jornada-il-tablero">' +
+        // El canto: las dos caras que se ven de un tablero con grosor.
+        '<polygon points="36.7,92 130,138.7 130,150.7 36.7,104" fill="#082a31"/>' +
+        '<polygon points="223.3,92 130,138.7 130,150.7 223.3,104" fill="#0c3a43"/>' +
         '<g transform="translate(130 92) scale(1 .5) rotate(45)">' +
         [0, 1, 2, 3, 4, 5].map((f) => [0, 1, 2, 3, 4, 5].map((c) =>
             '<rect x="' + (c * 22 - 66) + '" y="' + (f * 22 - 66) + '" width="22" height="22" fill="' + ((f + c) % 2 ? "#0f3f48" : "#e9f3f5") + '"/>').join("")).join("") +
         '<rect x="-66" y="-66" width="132" height="132" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>' +
-        '<text x="104" y="96" font-size="74" text-anchor="middle" fill="#fff" stroke="#092d35" stroke-width="2" font-family="\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'DejaVu Sans\',serif">' + blanca + '</text>' +
-        '<text x="172" y="104" font-size="52" text-anchor="middle" fill="#092d35" stroke="#fff" stroke-width="1.5" font-family="\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'DejaVu Sans\',serif">' + negra + '</text>' +
-        '<circle cx="214" cy="30" r="5" fill="#f3aabb"/><circle cx="36" cy="44" r="3.5" fill="#fff" opacity=".7"/><circle cx="226" cy="64" r="2.5" fill="#fff" opacity=".7"/>' +
+        piezaDe("jornada-il-pieza-a", 104, 96, 74, blanca, "#fff", "#092d35", 2) +
+        piezaDe("jornada-il-pieza-b", 172, 104, 52, negra, "#092d35", "#fff", 1.5) +
+        '</g>' +
+        '<circle class="jornada-il-chispa" cx="214" cy="30" r="5" fill="#f3aabb"/><circle class="jornada-il-chispa" cx="36" cy="44" r="3.5" fill="#fff" opacity=".7"/><circle class="jornada-il-chispa" cx="226" cy="64" r="2.5" fill="#fff" opacity=".7"/>' +
         '</svg>';
 
     // Los atajos del banner: lo que más se usa, a un toque.

@@ -5563,6 +5563,16 @@ el sitio, con una sola cuenta.
   sala. **Volvió a Inicio, y solo ahí, el 20/11/2026**: en Entrenar salía en
   la portada y encima de cada sección, y al dueño le estorbaba («que solo
   al inicio del perfil»).
+- **La ilustración del banner, con volumen y en movimiento** (pedido del
+  dueño el 21/11/2026: «que se vea en 3D y se mueva»). El volumen va
+  dibujado en el SVG (`ilustracion()` en `js/panel-jornada.js`): el canto del
+  tablero, la sombra de cada pieza y un borde oscuro detrás de cada figura.
+  El movimiento es CSS (`css/panel-jornada.css`, «La ilustración»): el
+  conjunto se mece en perspectiva (`rotateY`/`rotateX`), el tablero flota y
+  las piezas suben y bajan a destiempo. Solo `transform` y `opacity`, solo
+  con `prefers-reduced-motion: no-preference`; quien pide menos movimiento
+  la ve quieta e igual de completa. Sigue siendo adorno (`aria-hidden`). Es
+  la misma en los tres paneles (alumno, docente y administración).
 - **Las animaciones** (pedido del dueño el 19/11/2026). Son cuatro, todas
   en `css/panel-jornada.css` («Las animaciones») y `js/panel-jornada.js`
   (`animarEntrada`, `contar`):

@@ -634,6 +634,33 @@ async function pruebaAnimaciones(browser) {
   await b.ctx.close();
 }
 
+async function pruebaIlustracion(browser) {
+  console.log("\nLa ilustración del banner: con volumen, se mueve, y quieta si se pide menos movimiento");
+  const medir = () => {
+    const d = document.querySelector("#jornada-clase .jornada-clase-dibujo");
+    const anim = (q) => getComputedStyle(d.querySelector(q)).animationName;
+    return { canto: d.querySelectorAll("svg polygon").length, pies: d.querySelectorAll(".jornada-il-pie").length,
+             adorno: d.querySelector("svg").getAttribute("aria-hidden"), ve: d.checkVisibility(),
+             anim: [anim("svg"), anim(".jornada-il-tablero"), anim(".jornada-il-pieza-a"), anim(".jornada-il-pieza-b")] };
+  };
+  const a = await abrir(browser, ALUMNO, ANOTADO(ALUMNO.id), { viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference" });
+  igual("el tablero tiene canto, cada pieza su sombra, y todo es adorno", await a.page.evaluate(medir),
+    { canto: 2, pies: 2, adorno: "true", ve: true, anim: ["jornada-il-mecer", "jornada-il-flotar", "jornada-il-saltar", "jornada-il-saltar"] });
+  const dos = await a.page.evaluate(async () => {
+    const p = document.querySelector("#jornada-clase .jornada-il-pieza-a");
+    const y = () => p.getBoundingClientRect().top;
+    const y0 = y();
+    await new Promise((r) => setTimeout(r, 700));
+    return Math.abs(y() - y0) > 0.5;
+  });
+  igual("la pieza se mueve de verdad", dos, true);
+  await a.ctx.close();
+  const b = await abrir(browser, ALUMNO, ANOTADO(ALUMNO.id), { viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  igual("con «reducir movimiento», quieta y completa", await b.page.evaluate(medir),
+    { canto: 2, pies: 2, adorno: "true", ve: true, anim: ["none", "none", "none", "none"] });
+  await b.ctx.close();
+}
+
 async function pruebaPublicas(browser) {
   console.log("\nLas páginas públicas (el Inicio del sitio) no llevan el tema jornada");
   for (const [previo, esperado] of [[null, null], ["bosque", "bosque"]]) {
@@ -661,7 +688,7 @@ async function pruebaHash(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
-    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash]) await p(browser);
+    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaIlustracion, pruebaPublicas, pruebaHash]) await p(browser);
   } finally {
     await browser.close();
   }

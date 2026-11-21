@@ -272,6 +272,37 @@ body.jornada .jornada-clase-boton { background: rgb(var(--c-accent-500)); color:
 .jornada-clase-atajos a:focus-visible, .jornada-clase-atajos button:focus-visible, .jornada-clase-boton2:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .jornada-clase-dibujo { display: none; position: relative; }
 .jornada-clase-dibujo svg { width: 100%; height: auto; display: block; }
+/* ---- La ilustración: con volumen y en movimiento (pedido del dueño el
+   21/11/2026) ----
+   El volumen va dibujado (el canto del tablero y la sombra de cada pieza,
+   js/panel-jornada.js). El movimiento es de aquí y es adorno: el conjunto se
+   mece en perspectiva, el tablero flota y las piezas suben y bajan a
+   destiempo. Solo con prefers-reduced-motion: no-preference; quien pide menos
+   movimiento la ve quieta, igual de completa. Solo se anima transform y
+   opacity, sobre un SVG que no lleva texto ni nada que se toque. */
+.jornada-clase-dibujo { perspective: 700px; }
+.jornada-clase-dibujo svg { overflow: visible; }
+.jornada-il-tablero, .jornada-il-pieza, .jornada-il-sombra, .jornada-il-pie, .jornada-il-chispa { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes jornada-il-mecer {
+        from { transform: rotateY(-14deg) rotateX(5deg); }
+        to { transform: rotateY(14deg) rotateX(-2deg); }
+    }
+    @keyframes jornada-il-flotar { from { transform: translateY(2px); } to { transform: translateY(-6px); } }
+    @keyframes jornada-il-saltar { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+    @keyframes jornada-il-pie { from { transform: scale(1); opacity: .28; } to { transform: scale(.72); opacity: .14; } }
+    @keyframes jornada-il-sombra { from { transform: scale(1); opacity: .22; } to { transform: scale(.88); opacity: .13; } }
+    @keyframes jornada-il-chispa { from { transform: translateY(0) scale(1); opacity: .9; } to { transform: translateY(-7px) scale(.6); opacity: .35; } }
+    .jornada-clase-dibujo svg { animation: jornada-il-mecer 7s ease-in-out infinite alternate; transform-style: preserve-3d; }
+    .jornada-il-tablero { animation: jornada-il-flotar 3.5s ease-in-out infinite alternate; }
+    .jornada-il-sombra { animation: jornada-il-sombra 3.5s ease-in-out infinite alternate; }
+    .jornada-il-pieza-a { animation: jornada-il-saltar 1.6s ease-in-out infinite alternate; }
+    .jornada-il-pieza-b { animation: jornada-il-saltar 1.6s ease-in-out -.8s infinite alternate; }
+    .jornada-il-pie { animation: jornada-il-pie 1.6s ease-in-out infinite alternate; }
+    .jornada-il-pieza-a + .jornada-il-pie { animation-delay: -.8s; }
+    .jornada-il-chispa { animation: jornada-il-chispa 2.4s ease-in-out infinite alternate; }
+    .jornada-il-chispa:nth-of-type(2n) { animation-delay: -1.2s; }
+}
 @media (min-width: 900px) {
     body.jornada .jornada-clase { grid-template-columns: minmax(0, 1fr) 15rem; }
     .jornada-clase-dibujo { display: block; }
