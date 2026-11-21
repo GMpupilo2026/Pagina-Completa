@@ -155,7 +155,7 @@ const medios = m.RivalProfeMedios;
 const enDisco = (dir, ext) => (fs.existsSync(path.join(RAIZ, dir)) ? fs.readdirSync(path.join(RAIZ, dir)).filter((f) => f.endsWith(ext)).map((f) => f.slice(0, -ext.length)).sort() : []);
 ok("la lista de grabaciones es la de audio/rival-profe", JSON.stringify(medios.voces.slice().sort()) === JSON.stringify(enDisco("audio/rival-profe", ".mp3")), { lista: medios.voces, disco: enDisco("audio/rival-profe", ".mp3") });
 ok("cada grabación es de una frase que existe", medios.voces.every((v) => ids.includes(v)), medios.voces.filter((v) => !ids.includes(v)));
-["oscar", "pame", "karina"].forEach((p) => {
+["oscar", "pame", "karina", "sebas"].forEach((p) => {
   const lista = (medios.cuadros[p] || []).slice().sort();
   ok(`los cuadros de ${p} en la lista son los de img/avatar-profe-${p}/cuadros`, JSON.stringify(lista) === JSON.stringify(enDisco(`img/avatar-profe-${p}/cuadros`, ".webp")));
   ok(`cada cuadro de ${p} es <cara>-ojos o <cara>-boca de una cara que existe`, lista.every((c) => { const x = /^(.+)-(ojos|boca)$/.exec(c); return x && caras.has(x[1]); }), lista);
@@ -166,7 +166,72 @@ ok("la voz del sitio no vuelve a leer el globo del profe", /closest\("\[data-voz
 ok("con «reducir movimiento» la cara no se mece al hablar", /prefers-reduced-motion: reduce[\s\S]*rival-hablando[\s\S]*animation: none/.test(leer("css/rival-profe.css")));
 ok("la voz de la profe Pame no usa las grabaciones del profe", /PROFE_ACTUAL === "oscar" \? MEDIOS\.voces/.test(leer("js/rival-profe.js")));
 
-console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien.");
-process.exit(fallos ? 1 : 0);
+console.log("El profe Sebas de rival");
+{
+  // El módulo del avatar, con lo que la página tendría guardado y su dirección.
+  const avatarCon = (uid, busqueda) => {
+    const datos = uid ? { "sb-proyecto-auth-token": JSON.stringify({ user: { id: uid } }) } : {};
+    const w = { localStorage: { get length() { return Object.keys(datos).length; }, key: (i) => Object.keys(datos)[i], getItem: (k) => (k in datos ? datos[k] : null) },
+      location: { search: busqueda || "" } };
+    new Function("window", leer("js/avatar-profe-oscar.js"))(w);
+    return w.AvatarProfeOscar;
+  };
+  const SEBAS = Object.keys(avatarCon().PROFE_DE_PROFESOR).find((k) => avatarCon().PROFE_DE_PROFESOR[k] === "sebas");
+  ok("el profe Sebas se ve a sí mismo de rival; otra cuenta, al profe de su academia",
+    avatarCon(SEBAS).profeDelRival() === "sebas" && avatarCon("otra-cuenta").profeDelRival() === "oscar" && avatarCon().profeDelRival() === "oscar");
+  ok("«?profe=sebas» lo cambia para probarlo, y un profe que no existe no cambia nada",
+    avatarCon("otra-cuenta", "?profe=sebas").profeDelRival() === "sebas" && avatarCon("otra-cuenta", "?profe=nadie").profeDelRival() === "oscar"
+    && avatarCon("otra-cuenta", "?profe=constructor").profeDelRival() === "oscar");
+  const js = leer("js/rival-profe.js"), css = leer("css/rival-profe.css");
+  ok("el rival pinta al profe que toca (dibujo, texto y nombre), no al de la academia",
+    /profeDelRival\(\)/.test(js) && /rutaDe\(PROFE_ACTUAL, id\)/.test(js) && /porIdDe\(PROFE_ACTUAL, id\)/.test(js) && /PROFES\[PROFE_ACTUAL\]\.nombre/.test(js));
+  const usadas = [...new Set(Object.values(R.FRASES).flat().map((f) => f.cara))];
+  const conOjos = usadas.filter((c) => (medios.cuadros.sebas || []).includes(c + "-ojos"));
+  ok("casi todas las caras que usa el rival parpadean con el profe Sebas", conOjos.length >= usadas.length - 4, usadas.filter((c) => !conOjos.includes(c)));
+  ok("y más de la mitad abre la boca", usadas.filter((c) => (medios.cuadros.sebas || []).includes(c + "-boca")).length > usadas.length / 2);
+  ok("su cabeza va más cerca: cada cara que usa el rival tiene dónde empieza el pelo",
+    medios.acercar && medios.acercar.sebas > 250 && usadas.every((c) => typeof (medios.arriba.sebas || {})[c] === "number" && medios.arriba.sebas[c] < 30),
+    usadas.filter((c) => typeof (medios.arriba.sebas || {})[c] !== "number"));
+  ok("los demás profes siguen con el encuadre de siempre", !("oscar" in medios.acercar) && !("oscar" in medios.arriba));
+  ok("la hoja de estilos usa ese acercamiento", /var\(--rival-alto, 250\)/.test(css) && /var\(--rival-sube, 0\)/.test(css) && /--rival-alto/.test(js) && /--rival-sube/.test(js));
+  ok("el profe se fija antes de crear el panel (un alumno suyo llega por la base)", /if \(toca\.profe !== PROFE_ACTUAL\) fijarProfe\(toca\.profe\);[\s\S]*crearPanel\(\)/.test(js));
+  const prog = leer("herramientas/rival-profe-cuadros.py");
+  ok("los cuadros del profe Sebas los dibuja el mismo programa", /"sebas": \{/.test(prog) && /herramientas\/avatar-profe-sebas\/cuadros\//.test(leer(".gitignore")));
+}
+
+// A quién le sale: con una base de mentira que contesta `es_mi_profesor` y
+// `vistas_en_prueba`.
+(async () => {
+  console.log("A quién le sale el rival");
+  const SEBAS = Object.keys(w.AvatarProfeOscar.PROFE_DE_PROFESOR).find((k) => w.AvatarProfeOscar.PROFE_DE_PROFESOR[k] === "sebas");
+  const rivalCon = async ({ uid, profesores = [], enPrueba = false, falla = false }) => {
+    const llamadas = [];
+    const sb = {
+      auth: { getSession: async () => ({ data: { session: uid ? { user: { id: uid } } : null } }) },
+      rpc: async (nombre, args) => { llamadas.push([nombre, args]); if (falla) throw new Error("sin red"); return { data: nombre === "es_mi_profesor" && profesores.includes(args.p_profe), error: null }; },
+      from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: enPrueba ? { vista: "rival_profe" } : null, error: null }) }; return q; },
+    };
+    const datos = uid ? { "sb-proyecto-auth-token": JSON.stringify({ user: { id: uid } }) } : {};
+    const ww = { sb, localStorage: { get length() { return Object.keys(datos).length; }, key: (i) => Object.keys(datos)[i], getItem: (k) => (k in datos ? datos[k] : null) } };
+    new Function("window", leer("js/avatar-profe-oscar.js"))(ww);
+    // readyState "loading": el módulo no arranca solo, y aquí se llama a mano.
+    new Function("window", "document", "AvatarProfeOscar", leer("js/rival-profe.js"))(ww, { readyState: "loading", getElementById: () => null, addEventListener() {} }, ww.AvatarProfeOscar);
+    return { toca: await ww.RivalProfe.corresponde(), llamadas };
+  };
+  const alumno = await rivalCon({ uid: "alumno-de-sebas", profesores: [SEBAS] });
+  ok("a un alumno del profe Sebas le sale, con él de rival", JSON.stringify(alumno.toca) === JSON.stringify({ profe: "sebas" }), alumno.toca);
+  ok("lo pregunta a la base por el id del profesor", JSON.stringify(alumno.llamadas[0]) === JSON.stringify(["es_mi_profesor", { p_profe: SEBAS }]), alumno.llamadas);
+  ok("al profe Sebas también, sin preguntar nada", JSON.stringify(await rivalCon({ uid: SEBAS })) === JSON.stringify({ toca: { profe: "sebas" }, llamadas: [] }));
+  ok("a un alumno de otro profesor no le sale", (await rivalCon({ uid: "otro", profesores: ["otro-profe"] })).toca === null);
+  ok("una cuenta de la prueba sigue viendo al profe de su academia", JSON.stringify((await rivalCon({ uid: "oscarov", enPrueba: true })).toca) === JSON.stringify({ profe: "oscar" }));
+  ok("si la pregunta falla, no le sale (y la prueba sigue valiendo)",
+    (await rivalCon({ uid: "otro", falla: true })).toca === null && JSON.stringify((await rivalCon({ uid: "oscarov", enPrueba: true, falla: true })).toca) === JSON.stringify({ profe: "oscar" }));
+  ok("sin sesión, a nadie", (await rivalCon({})).toca === null);
+  ok("la función que contesta existe en la base y la puede llamar quien tiene sesión",
+    /funcion\s+es_mi_profesor\(p_profe uuid\)\s+definer\s+anon=false\s+auth=true/.test(leer("supabase/esquema/inventario-academia.txt")));
+
+  console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien.");
+  process.exit(fallos ? 1 : 0);
+})();
 
 /*! rev bfb5bbb0d2d82f9f */

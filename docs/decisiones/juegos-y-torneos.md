@@ -301,6 +301,39 @@ dibujo, ni voz, ni frases): se tomó la receta.
   no en toda la figura porque el trofeo de «campeones» o una mano levantada
   corrían el centro y la cara quedaba cortada. Los cuadros de ojos y boca miden
   igual que su cara, así que usan el mismo encuadre.
+- **El profe Sebas también está animado** (pedido del 21/11/2026: «hacer el
+  avatar de Sebas animado también, como el bot de Oscar»). Sus cuadros los
+  dibuja el mismo programa: `CARAS` de `rival-profe-cuadros.py` tiene ahora
+  una tabla por profe, con sus 20 caras medidas a mano. Lleva lentes: el marco
+  de arriba vuelve solo, porque el programa repone lo oscuro que viene de
+  encima del ojo (lo que hacía con la ceja). «tiempo» no parpadea (mira hacia
+  abajo y el parche se salía del lente). No tiene grabaciones: habla con la
+  voz del navegador y la boca queda abierta lo que dura la frase.
+- **Su cabeza va más cerca.** En sus dibujos la cabeza es el 22 % del alto
+  (en los del profe Oscar, el 40 %): con el mismo encuadre la cara salía a
+  medio tamaño y la boca no se notaba. `ACERCAR` de `rival-profe-medios.py`
+  hace la imagen más alta (400 % de la caja en vez de 250) y `arriba` la sube
+  hasta donde empieza el pelo, que no es siempre el borde (el trofeo, el
+  bombillo). El pelo se busca por su castaño oscuro; en «campeones» se midió a
+  mano (`A_MANO`), porque las sombras del trofeo son del mismo color. Los
+  otros profes no cambian.
+- **Al profe Sebas y a sus alumnos les sale el rival, con él** (el dueño:
+  «que también les salga a sus alumnos»). Es la primera vez que el rival sale
+  fuera de la prueba: `corresponde()` de `js/rival-profe.js` deja pasar a las
+  cuentas de `vistas_en_prueba`, como antes, y además al profesor con avatar
+  propio (`PROFE_DE_PROFESOR`) y a quien lo tenga de profesor. **Eso lo
+  contesta la base**, `es_mi_profesor(p_profe)`, y no una lista de alumnos en
+  la página: un alumno nuevo suyo lo ve sin anotarlo en ningún lado, y el que
+  deja de ser su alumno deja de verlo. Comprobado en la base impersonando a un
+  alumno suyo (`true`) y a uno de otro profesor (`false`); el día del cambio
+  eran 52 alumnos.
+- **El profe se fija antes de crear el panel** (`fijarProfe()`): la página
+  arranca con el de la academia, que se sabe al cargar, y si la base dice que
+  es alumno del profe Sebas se cambian el dibujo, los cuadros y el encuadre
+  antes de pintar nada. Si la pregunta falla, no le sale el rival (no se le
+  muestra el del profe Oscar por error).
+- `bot.html?profe=sebas` cambia el dibujo para una cuenta de la prueba que
+  quiera verlo (`AvatarProfeOscar.profeDelRival()`): solo cambia el dibujo.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.

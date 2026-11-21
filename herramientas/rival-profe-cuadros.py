@@ -2,8 +2,8 @@
 """Los cuadros para animar la cara del profe rival: ojos cerrados (parpadeo) y
 boca abierta (habla), sacados de los dibujos originales de cada cara.
 
-Lee herramientas/avatar-profe-<profe>/originales/<cara>.png (oscar, pame y
-karina) y escribe .../cuadros/<cara>-ojos.png y <cara>-boca.png, del
+Lee herramientas/avatar-profe-<profe>/originales/<cara>.png (oscar, pame,
+karina y sebas) y escribe .../cuadros/<cara>-ojos.png y <cara>-boca.png, del
 mismo tamaño que el original y cambiando SOLO los ojos o la boca (si algo se
 corre, la cara salta al alternar). Esos PNG no van a git (pesan 32 MB y salen
 iguales cada vez): los corre herramientas/rival-profe-medios.py antes de
@@ -112,6 +112,34 @@ CARAS = {
         "excelente":       dict(ojos=[(427, 275)], separacion=110),
         "campeones":       dict(ojos=[(279, 416)], separacion=110),
         "no-puede-ser":    dict(ojos=[(241, 216), (351, 176)]),
+    },
+    # El profe Sebas: sus dibujos son más chicos (unos 105 px entre los ojos,
+    # contra 210 del profe Oscar) y lleva lentes: el marco de arriba vuelve con
+    # la ceja, que es lo oscuro que viene de encima del ojo. Casi todas sus
+    # sonrisas son de labios cerrados; «atencion» sí lleva boca (la tiene cerrada).
+    "sebas": {
+        "mmm":             dict(ojos=[(170, 196), (272, 219)], boca=(202, 309, "labios", 80)),
+        "pobrecillo":      dict(ojos=[(185, 248), (295, 233)], boca=(252, 354, "labios", 87)),
+        "esa-vara":        dict(ojos=[(288, 212), (383, 197)], boca=(348, 295, "labios", 80)),
+        "burlon":          dict(ojos=[(200, 224), (312, 234)], boca=(242, 324, "labios", 90)),
+        "brazos-cruzados": dict(ojos=[(186, 220), (288, 220)], boca=(236, 317, "labios", 100)),
+        "wow":             dict(ojos=[(205, 240), (320, 240)]),
+        "atencion":        dict(ojos=[(230, 231), (337, 231)], boca=(282, 339, "labios", 70)),
+        "vagabundo":       dict(ojos=[(181, 215), (293, 205)], boca=(248, 312, "labios", 100)),
+        "idea":            dict(ojos=[(256, 388), (356, 391)], boca=(304, 492, "dientes", 70)),
+        "esa-no-es":       dict(ojos=[(213, 232), (321, 231)], boca=(266, 336, "labios", 78)),
+        "casi":            dict(ojos=[(249, 242)], separacion=115, boca=(312, 343, "labios", 100)),
+        "bien-hecho":      dict(ojos=[(280, 222), (385, 222)], boca=(331, 320, "labios", 75)),
+        "tu-puedes":       dict(ojos=[(208, 225), (309, 225)], boca=(259, 325, "labios", 90)),
+        # «tiempo» no parpadea: mira hacia abajo, con los lentes de lado, y el
+        # parche del ojo derecho se salía del lente.
+        "te-toca":         dict(ojos=[(186, 232), (296, 231)], boca=(241, 334, "labios", 100)),
+        "que-jugadon":     dict(ojos=[(506, 258), (596, 258)]),
+        "muy-bien":        dict(ojos=[(249, 243)], separacion=122, boca=(304, 347, "labios", 110)),
+        "hola":            dict(ojos=[(361, 238), (471, 243)], boca=(411, 346, "dientes", 80)),
+        "felicidades":     dict(ojos=[(291, 205), (391, 205)], boca=(330, 295, "labios", 85)),
+        "excelente":       dict(ojos=[(520, 373), (633, 358)]),
+        "campeones":       dict(ojos=[(175, 450), (255, 450)]),
     },
 }
 
@@ -358,7 +386,9 @@ def hacer(profe, caras):
         ojos = datos.get("ojos", [])
         d = abs(ojos[1][0] - ojos[0][0]) if len(ojos) == 2 else datos.get("separacion", 210)
         if ojos:
-            (cerrar_ojos if profe == "oscar" else cerrar_ojos_ajustado)(im, ojos, d).save(DESTINO / f"{cara}-ojos.png", optimize=True)
+            # El profe Sebas va con el de siempre: con lentes, es el que repone el
+            # marco de arriba (lo oscuro que viene de encima del ojo).
+            (cerrar_ojos if profe in ("oscar", "sebas") else cerrar_ojos_ajustado)(im, ojos, d).save(DESTINO / f"{cara}-ojos.png", optimize=True)
             hechos += 1
         if "boca" in datos:
             abrir_boca(im, *datos["boca"]).save(DESTINO / f"{cara}-boca.png", optimize=True)
