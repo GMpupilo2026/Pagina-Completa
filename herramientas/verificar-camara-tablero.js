@@ -561,20 +561,42 @@ async function esperarJugadas(p, n) {
     j.move("Nc6"); await foto(pb, j.fen(), CORRIDA); await esperarJugadas(pb, 4);
     igual("y sigue anotando sin perder nada", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6");
 
-    // Un golpe grande: el tablero queda en otro lado de la foto.
-    const LEJOS = TABLEROS["visto de lado (un trapecio)"];
+    // Un roce al tablero, sin jugada: se corre un tercio de casilla y solo
+    // unas pocas casillas dejan de calzar (antes: «jugada ilegal» y trabado).
+    const seguidas = async () => (await pb.evaluate(() => window.gastoCamara())).seguidas;
+    const ROCE = CORRIDA.map(([x, y]) => [x + 16, y - 10]);
+    let antesRoce = await seguidas();
+    await foto(pb, j.fen(), ROCE);
+    await pb.waitForFunction((n) => window.gastoCamara().seguidas > n, antesRoce, { timeout: 10000 }).catch(() => {});
+    igual("si el tablero se corre un poco, la cuadrícula lo sigue sola, sin avisar una jugada ilegal",
+      [(await seguidas()) > antesRoce, (await aviso(pb)).includes("ilegal"), await jugadasDe(pb)], [true, false, "1. e4 e5 2. Cf3 Cc6"]);
+    // Y girado unos grados a la vez que se juega: la jugada se anota igual.
+    const cx = ROCE.reduce((s, p) => s + p[0], 0) / 4, cy = ROCE.reduce((s, p) => s + p[1], 0) / 4;
+    const g = 4 * Math.PI / 180, GIRADO = ROCE.map(([x, y]) => [cx + (x - cx) * Math.cos(g) - (y - cy) * Math.sin(g), cy + (x - cx) * Math.sin(g) + (y - cy) * Math.cos(g)]);
     j.move("Bc4");
+    await foto(pb, j.fen(), GIRADO);
+    await esperarJugadas(pb, 5);
+    igual("si el tablero gira un poco mientras se juega, sigue y anota la jugada", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4");
+
+    // Un golpe grande: el tablero queda en otro lado de la foto. Se busca solo.
+    const LEJOS = TABLEROS["visto de lado (un trapecio)"];
+    j.move("Nf6");
     await foto(pb, j.fen(), LEJOS);
-    await esperarAviso(pb, /cámara se movió/, 15000);
-    igual("si se corre mucho, dice qué hacer sin perder lo anotado", (await aviso(pb)).startsWith("Parece que la cámara se movió"), true);
+    await esperarAviso(pb, /encontré el tablero otra vez|Toca «Buscar el tablero»/, 60000);
+    igual("si se corre mucho, busca el tablero solo y sigue con la partida", (await aviso(pb)).startsWith("La cámara se movió: encontré el tablero otra vez"), true);
+    await esperarJugadas(pb, 6);
+    igual("y anota la jugada que se hizo mientras", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6");
+    // Con la imagen tapada no hay tablero que encontrar: dice qué hacer, sin perder nada.
+    await foto(pb, j.fen(), [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    await esperarAviso(pb, /Toca «Buscar el tablero»|encontré el tablero otra vez/, 60000);
+    igual("si no lo encuentra, dice qué hacer sin perder lo anotado",
+      [(await aviso(pb)).startsWith("Parece que la cámara se movió. Toca «Buscar el tablero»"), await jugadasDe(pb)], [true, "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6"]);
+    await foto(pb, j.fen(), LEJOS);
     await pb.click("#btn-buscar");
     await esperarAviso(pb, /Encontré|No encontré/, 60000);
     await pb.click("#btn-seguir");
     await esperarAviso(pb, /sigo con la partida|no se ve/);
-    igual("«Buscar el tablero» y «Seguir con esta partida» siguen con las mismas jugadas", [(await aviso(pb)).startsWith("Listo, sigo con la partida"), (await jugadasDe(pb)).startsWith("1. e4 e5 2. Cf3 Cc6")], [true, true]);
-    await esperarJugadas(pb, 5);
-    j.move("Nf6"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 6);
-    igual("y las jugadas siguientes se anotan", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6");
+    igual("«Buscar el tablero» y «Seguir con esta partida» siguen con las mismas jugadas", [(await aviso(pb)).startsWith("Listo, sigo con la partida"), await jugadasDe(pb)], [true, "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6"]);
 
     // La página se recarga: la partida estaba guardada en el celular.
     await pb.reload({ waitUntil: "load" });
