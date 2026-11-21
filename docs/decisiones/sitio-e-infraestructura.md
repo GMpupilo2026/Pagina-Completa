@@ -2047,6 +2047,37 @@ todas las filas) de 21 respuestas —7 cuentas, alumnos y profesores, con y sin
 - `panel_profesor()` (87 ms con la base tranquila) se midió y se dejó: se pide
   una vez por panel de profesor, pocas veces por hora.
 
+### Los resúmenes del mes, de una sola vez y no clase por clase
+
+Migración `20261121224429`. Ya con el arreglo de arriba, `resumen_del_mes()` y
+`ventajas_perdidas_del_mes()` seguían entre lo que más tiempo de base gastaba
+(222 y 284 ms de promedio, picos de 4 s). La causa: llamaban a
+`resumen_de_la_clase()` / `ventajas_perdidas()` **una vez por clase**, y como
+son `SECURITY INVOKER`, cada llamada volvía a calcular desde cero las
+subconsultas de las políticas de RLS de seis tablas (`my_profile`, la lista de
+alumnos, coordinación…) para diez o veinte filas de datos.
+
+- **La lógica vive ahora en una versión para varias clases**
+  (`resumen_de_las_clases(uuid[])`, `ventajas_perdidas_de_las_clases(uuid[])`):
+  una consulta para todo el mes, y la RLS se calcula una vez. Las de una clase
+  son esa misma función con un arreglo de un elemento, así que la lógica sigue
+  en un solo lugar. Siguen `SECURITY INVOKER`.
+- **El profe que juega en su propia clase se excluye con `LEFT JOIN`**, no con
+  `JOIN`: antes era un `select created_by` suelto que, con la clase invisible
+  por RLS, daba NULL y no excluía a nadie. Con `JOIN`, una clase invisible se
+  habría llevado todas sus filas.
+- **`ventajas_perdidas_del_mes()` elegía las clases del alumno recorriendo
+  todas las `practice_sessions` visibles**, con `es_mi_profesor()` fila por
+  fila (~0,35 ms cada una), para quedarse con unas pocas. Ahora las busca por
+  llave: `s.id = any (array(select session_id … de mis partidas))`. Un
+  `in (select …)` o un CTE `materialized` NO bastan: el planificador sigue
+  eligiendo el recorrido (medido, mismo tiempo).
+- **Comprobado impersonando, antes de aplicar** (transacción que se deshizo):
+  104 respuestas con huella idéntica (4 profesores y 6 alumnos, con y sin
+  `p_profesor`, más las de una clase). Profesor con 16 clases: resumen de 136 a
+  39 ms, ventajas de 108 a 20 ms. Alumnos: resumen igual, ventajas de 95-130 a
+  5-41 ms.
+
 ### Lo que falta, y es lo más grande
 
 **Realtime** (`realtime.list_changes`) es, con diferencia, lo que más tiempo de
