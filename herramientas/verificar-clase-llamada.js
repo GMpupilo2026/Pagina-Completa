@@ -41,9 +41,9 @@ const si = (cond, m) => (cond ? bien(m) : mal(m));
 
 console.log("=== Los enganches de la clase ===");
 {
-  const sesion = leer("js/sesion.js");
-  const darTurno = (sesion.match(/async function darTurno\([\s\S]*?\n        }\n/) || [""])[0];
-  const terminar = (sesion.match(/async function terminarElegido\([\s\S]*?\n        }\n/) || [""])[0];
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
+  const darTurno = (sesion.match(/\n( *)async function darTurno\([\s\S]*?\n\1}\n/) || [""])[0];
+  const terminar = (sesion.match(/\n( *)async function terminarElegido\([\s\S]*?\n\1}\n/) || [""])[0];
   si(/llamada\.sincronizar\(\)/.test(darTurno), "darTurno() acomoda la llamada (puede hablar quien recibe el turno)");
   si(/llamada\.sincronizar\(\)/.test(terminar), "terminarElegido() acomoda la llamada (se le apaga el micrófono)");
   si(/ClaseLlamada\.montar\(/.test(sesion), "sesion.js monta la llamada");
@@ -57,7 +57,7 @@ console.log("=== Los enganches de la clase ===");
   si(/storage\.from\("clase-grabaciones"\)\.upload\(ruta, blob/.test(montaje) && /rpc\("guardar_parte_grabacion"/.test(montaje), "cada parte se sube al almacenamiento privado y se anota con guardar_parte_grabacion()");
   si(/const ruta = profile\.id \+ "\/" \+ clase \+ "\/"/.test(montaje), "…en la carpeta del profe y de ESA clase (la que traía la parte, no la abierta de ahora)");
   si(/update\(\{ llamada_modo: modo \}\)/.test(montaje), "quién puede hablar lo guarda el profe en game_state.llamada_modo");
-  const aplicar = (sesion.match(/function applyGameStateRow\(row\) \{[\s\S]*?\n        }\n/) || [""])[0];
+  const aplicar = (sesion.match(/\n( *)function applyGameStateRow\(row\) \{[\s\S]*?\n\1}\n/) || [""])[0];
   si(/llamadaSesion = row\.llamada_sesion/.test(aplicar) && /llamada\.estado\(llamadaAbierta\(\), llamadaModo, llamadaGrabando, llamadaGrupos\)/.test(aplicar) && /llamadaModo = row\.llamada_modo/.test(aplicar) && /llamadaGrabando = Boolean\(row\.llamada_grabando\)/.test(aplicar), "cada cambio de game_state le dice a la caja si la llamada está abierta (al alumno le aparece y desaparece solo)");
   si(/llamadaSesion === currentOpenSessionId/.test(sesion), "…y abierta es SOLO en la clase de ahora (la de ayer no cuenta)");
   const sacar = (leer("js/clase-sacar.js").match(/async function sacarDeLaClase\([\s\S]*?\n}\n/) || [""])[0];
@@ -139,7 +139,7 @@ console.log("\n=== Las cabeceras y la privacidad ===");
     "al escucharla, el tablero sigue a la grabación (también al saltar a otro minuto)");
   const seguir = (rep.match(/function seguirGrabacion\(marcas, t\)\{[\s\S]*?\n\}/) || [""])[0];
   si(/visor-grabacion-decir'\)\.checked/.test(seguir) && /if \(decir\) \{ mirar\(n\); return; \}/.test(seguir), "…y dice las jugadas solo si se marcó «Decir las jugadas mientras escucho»");
-  si(/p_marcas: marcas && marcas\.length \? marcas : null/.test(leer("js/sesion.js")), "las marcas viajan con la parte a guardar_parte_grabacion()");
+  si(/p_marcas: marcas && marcas\.length \? marcas : null/.test(require("./lib/codigo-de-pagina").leerCodigo("sesion.html")), "las marcas viajan con la parte a guardar_parte_grabacion()");
   const repHtml = leer("repasar-clases.html");
   si(repHtml.indexOf('src="js/reporte-transcribir.js"') > 0 && repHtml.indexOf('src="js/reporte-transcribir.js"') < repHtml.indexOf('src="js/repasar-clases.js"'), "«Repasar mis clases» carga la transcripción en el navegador (la misma de Reportes) antes que su código");
   const limp = leer("supabase/functions/clase-grabaciones-limpiar/index.ts");
@@ -151,16 +151,16 @@ console.log("\n=== Las cabeceras y la privacidad ===");
 
 console.log("\n=== Lo del 18/11: temas, fila de manos y minutos ===");
 {
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   const montaje = (sesion.match(/if \(window\.ClaseLlamada[\s\S]*?\n            }\n/) || [""])[0];
   si(/tema: temaDeLaClase,/.test(montaje), "la grabación pregunta de qué va la clase (temaDeLaClase)");
-  const tema = (sesion.match(/function temaDeLaClase\(\) \{[\s\S]*?\n        }\n/) || [""])[0];
+  const tema = (sesion.match(/\n( *)function temaDeLaClase\(\) \{[\s\S]*?\n\1}\n/) || [""])[0];
   si(["presentacionActual", "formacionActual", "tandaActual", "calentamientoActual", "estadoPensar", "board.startFen"].every((x) => tema.includes(x)),
     "…y los temas salen solos de la diapositiva, la práctica, la tanda, el calentamiento, el tiempo para pensar y la posición nueva");
   si(/rpc\("sumar_segundos_hablados", \{ p_clase: clase, p_segundos: tanda \}\)/.test(montaje) && /from\("llamada_participacion"\)/.test(montaje),
     "los minutos hablados se guardan con sumar_segundos_hablados() y se leen de llamada_participacion");
   // El lugar en la fila: la función tal cual está en sesion.js.
-  const fnFila = (sesion.match(/function lugarEnLaFilaDeManos\(alumnos, yo\) \{[\s\S]*?\n        }\n/) || [""])[0];
+  const fnFila = (sesion.match(/\n( *)function lugarEnLaFilaDeManos\(alumnos, yo\) \{[\s\S]*?\n\1}\n/) || [""])[0];
   let lugar = null;
   try { lugar = new Function(fnFila + "; return lugarEnLaFilaDeManos;")(); } catch (e) { lugar = null; }
   if (lugar) {
@@ -217,7 +217,7 @@ console.log("\n=== Lo del 18/11 (2): micrófono, señal, grupos y resumen ===");
   si(/voiceIsolation: true/.test(ll) && /noiseSuppression: true/.test(ll), "el navegador quita el ruido de la casa: supresión de ruido y aislar la voz");
   si(/switchActiveDevice\("audioinput"/.test(ll) && /CLAVE_MIC/.test(ll), "se elige el micrófono (se recuerda) y se cambia dentro de la llamada");
   si(/webAudioMix: espacial \? \{ audioContext: ctxVoces \} : false/.test(ll) && /createStereoPanner/.test(ll), "las voces en su lugar van por WebAudio solo si se pidieron");
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   si(/llamada_grabando: Boolean\(abrirla\), llamada_grupos: null/.test(sesion), "abrir o terminar la llamada la deja sin grupos");
   si(/llamada\.estado\(llamadaAbierta\(\), llamadaModo, llamadaGrabando, llamadaGrupos\)/.test(sesion), "…y los grupos le llegan a la llamada con el estado de la clase");
   const rep = leer("js/repasar-clases.js");
@@ -242,7 +242,7 @@ console.log("\n=== Lo del 19/11: reacciones, pregunta, marcas y avisos ===");
   si(/v_hora timestamptz := now\(\)/.test(sql) && /coalesce\(yo is not null and exists/.test(sql) && /c\.ended_at is null/.test(sql),
     "…la hora la pone la base, y solo marca quien está en una clase abierta (coalesce)");
   si(/revoke execute on function public\.marcar_momento_de_clase\(uuid\) from public, anon/.test(sql), "…y la función no es de public ni anon");
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   si(/reaccion: reaccionPresencia \|\| undefined/.test(sesion) && /pregunta_si_no: preguntaPresencia \|\| undefined/.test(sesion) && /revisarReaccionesYPregunta\(state\)/.test(sesion),
     "las reacciones y la pregunta de sí o no van por la presencia de la clase (no se guardan)");
   si(/rpc\("marcar_momento_de_clase", \{ p_clase: currentOpenSessionId \}\)/.test(sesion), "«Marcar este momento» llama a marcar_momento_de_clase() con la clase abierta");
@@ -265,8 +265,8 @@ console.log("\n=== Lo del 19/11: reacciones, pregunta, marcas y avisos ===");
 
 console.log("\n=== Lo del 19/11 (2): quién habla, turnos, sala de espera, batería y el mes ===");
 {
-  const sesion = leer("js/sesion.js");
-  const plan = (sesion.match(/function planDelTurno\(e, ahora, esElProfe, yo\) \{[\s\S]*?\n        }\n/) || [""])[0];
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
+  const plan = (sesion.match(/\n( *)function planDelTurno\(e, ahora, esElProfe, yo\) \{[\s\S]*?\n\1}\n/) || [""])[0];
   let planDelTurno = null;
   try { planDelTurno = new Function(plan + "; return planDelTurno;")(); } catch (e) { planDelTurno = null; }
   if (planDelTurno) {
@@ -310,7 +310,7 @@ console.log("\n=== Lo del 19/11 (3): tonos, guía, primera vez, práctica y qui�
   si(/if \(!volTonos\) return;/.test(ll) && /0\.12 \* volTonos/.test(ll) && /if \(!conVibracion\) return;/.test(ll), "los tonos se bajan, se suben o se apagan, y la vibración aparte");
   si(/localStorage\.getItem\(CLAVE_PRIMERA\) !== "1"/.test(ll) && /reconectando !== true && esPrimeraVez\(\)/.test(ll), "la explicación de la primera vez sale una sola vez por aparato (y no al volver solo)");
   si(/quizasNoVolvio\(p\)/.test(ll) && /yaVolvio\(p\)/.test(ll) && /}, 60000\)\);/.test(ll), "quien sale y no vuelve en un minuto se le dice al profe (y si vuelve, no)");
-  si(/llamar_a: llamarA \|\| undefined/.test(leer("js/sesion.js")), "«Avisarle» va por la presencia de la clase");
+  si(/llamar_a: llamarA \|\| undefined/.test(require("./lib/codigo-de-pagina").leerCodigo("sesion.html")), "«Avisarle» va por la presencia de la clase");
 }
 
 console.log("\n=== Lo del 19/11 (4): ronda, en privado, jugada por voz y concentración ===");
@@ -359,7 +359,7 @@ console.log("\n=== Lo del 19/11 (4): ronda, en privado, jugada por voz y concent
   si(/src="js\/reporte-transcribir\.js"/.test(leer("sesion.html")) && /ReporteTranscribir\.transcribir\(/.test(ll), "la jugada por voz usa el Whisper del aparato (el audio no sale de acá)");
   si(/setTrackSubscriptionPermissions\(false, \[\{ participantIdentity: p\.identity, allowAll: true \}\]\)/.test(ll) && /new Set\(privadoCon \? \[\] : pistasDeAudio\(\)\)/.test(ll),
     "en privado: el servidor de LiveKit deja oír al profe solo a ese alumno, y la grabación queda en silencio");
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   si(/await darTurno\(id, "profe"\);/.test(sesion) && /!onlineStudents\.has\(rondaDeVoz\.ids\[rondaDeVoz\.i\]\)/.test(sesion) && /rondaDeVozTermino = true;/.test(sesion),
     "la ronda pasa por todos, salta a quien se desconectó y se cierra sola al terminar (el turno queda como del profe)");
   si(/privado: privadoPresencia \|\| undefined/.test(sesion) && /input\.form\.requestSubmit\(\)/.test(sesion), "lo privado va por la presencia, y la jugada dicha entra al cuadro como si se escribiera");

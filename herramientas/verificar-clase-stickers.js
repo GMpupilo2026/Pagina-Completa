@@ -144,7 +144,7 @@ function pruebaCatalogo() {
     ["sebas", "oscar", "pame", "sebas"]);
   igual("porIdDe: el dibujo con el texto de ese profe", [A.porIdDe("sebas", "mmm").alt, A.porIdDe("nadie", "hola").alt, A.porIdDe("sebas", "no-existe")],
     ["El profe Sebas pensativo, con la mano en la barbilla", "El profe Oscar saludando con la mano", null]);
-  const sesionJs = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+  const sesionJs = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   igual("sesion.js le dice a los stickers de qué profe es la clase, al mandarlos y al verlos",
     [(sesionJs.match(/profe: profeDeLosStickers\(\)/g) || []).length, /profeDeProfesor\(boardOwnerId\)/.test(sesionJs)], [2, true]);
 
