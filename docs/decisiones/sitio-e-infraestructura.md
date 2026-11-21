@@ -974,6 +974,35 @@ ninguna página cargue dos veces el mismo script y que la hoja de fuentes no
 frene el pintado. `verificar-vendor.js` vigila además que nadie vuelva a pedir
 chess.js a un CDN.
 
+## De `herramientas/` solo se publica lo que pide una página
+
+El worker sirve todo el directorio salvo lo de `.assetsignore`, y
+`herramientas/` no se puede excluir entera: el navegador pide
+`herramientas/cursos/catalogo.json` (armador de planes, tienda) y
+`herramientas/torneos-universitarios/*.js` (cenfotec, utn, tacho, jdn-pz). Así
+que se excluye por partes, y cada carpeta nueva quedaba abierta sin que nadie
+lo notara. La auditoría del 21/11/2026 encontró que se podían bajar, con solo
+escribir la dirección (todos daban 200 en el sitio publicado):
+
+- las fuentes de los ocho cursos de pago (`herramientas/cursos/*.json`), que
+  dejaban sin efecto el candado de `cursos/protegido/`;
+- el banco del examen de rango con la solución de cada ítem
+  (`herramientas/rangos/banco.sql`), el mismo caso que
+  `js/diagnostico-items.js`;
+- el SQL que retrata la base (`inventario-esquema.sql`, `arbitros-cr/`,
+  `jdn-comites/`, `universidades/`), por la misma razón que `supabase/`;
+- las grabaciones originales del rival del profe, los datos de trabajo de los
+  generadores y un paquete de Python (`pglite-…whl`) que había entrado sin
+  querer en la raíz (se borró del repositorio).
+
+Los cursos van uno por uno en `.assetsignore`, y no con `!catalogo.json`, para
+no depender de que el despliegue entienda la negación (no hay cómo probarlo en
+la máquina). **`verificar-herramientas-publicadas.js`** aplica `.assetsignore`
+a lo que git conoce y falla si algo de `herramientas/` queda publicado sin
+estar en su lista `PERMITIDOS`: un curso nuevo, o una carpeta nueva de datos,
+hace saltar el CI hasta que se excluya. También comprueba que lo que piden las
+páginas siga publicado.
+
 ## Las páginas se enmarcan solo dentro del sitio
 
 `_headers` decía `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna

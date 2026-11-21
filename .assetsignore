@@ -78,6 +78,40 @@ herramientas/revistas-arbitraje
 # de herramientas/cursos/ que el navegador SÍ pide es catalogo.json (el armador
 # de planes, la tienda), que no cae en este patrón.
 herramientas/cursos/formacion-ajedrez*.json
+# Y las fuentes de los cursos de pago (las clases enteras, con sus partidas y
+# ejercicios): las leen los generadores del disco, y lo que ve quien compró el
+# curso lo sirve el worker desde cursos/protegido/ con el candado. Publicadas
+# acá, el candado no servía de nada: estuvieron abiertas hasta el 21/11/2026.
+# Van una por una (y no con «!catalogo.json») para no depender de que el
+# despliegue entienda la negación; verificar-herramientas-publicadas.js falla
+# si un curso nuevo no está en esta lista.
+herramientas/cursos/arbitro-nacional.json
+herramientas/cursos/cambiar-o-no-cambiar.json
+herramientas/cursos/estrategia-en-el-final.json
+herramientas/cursos/ganar-con-poco.json
+herramientas/cursos/ganar-con-poco-partidas.json
+herramientas/cursos/ideas-que-ganan-partidas.json
+herramientas/cursos/los-cimientos-del-ajedrez.json
+herramientas/cursos/rompe-el-estancamiento.json
+
+# El resto de herramientas/ que tampoco pide ninguna página: el banco del
+# examen de rango CON la solución de cada ítem (herramientas/rangos/banco.sql,
+# el mismo caso que js/diagnostico-items.js), el SQL que retrata la base (por
+# la misma razón que supabase/), las grabaciones originales del rival del
+# profe (la página sirve audio/rival-profe/) y los datos de trabajo de los
+# generadores. De herramientas/ el navegador solo pide cursos/catalogo.json y
+# torneos-universitarios/*.js: verificar-herramientas-publicadas.js lo revisa.
+herramientas/*.sql
+herramientas/*.json
+herramientas/*.txt
+herramientas/rangos
+herramientas/arbitros-cr
+herramientas/jdn-comites
+herramientas/jdn-proyeccion
+herramientas/libros
+herramientas/proyectos
+herramientas/rival-profe
+herramientas/universidades
 
 # El estado local de `wrangler dev`: no es del sitio.
 .wrangler
