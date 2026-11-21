@@ -2348,6 +2348,8 @@
                     if (torneo) torneo = { ...torneo, inscrito: inscrito.has(torneo.id) };
                 }
             } catch (e) { return; }
+            // Sin uno de su profe, el de Pareo Integral (ver torneoPareoAbierto).
+            if (!torneo) torneo = await torneoPareoAbierto();
             /* Lo mismo, para la sala «Competir» del panel jornada
                (js/panel-jornada.js, marcarCompetir): una sola consulta para
                las dos. Se deja guardado además de avisar, porque el panel
@@ -2368,11 +2370,44 @@
             if (retos) chip("retos", "Te retaron: " + retos + (retos === 1 ? " reto sin contestar" : " retos sin contestar"), true);
             if (torneo) {
                 const nombre = String(torneo.name || "").trim() || "un torneo";
-                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso" : "Inscripción abierta: «" + nombre + "»", false);
+                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso"
+                    : "Inscripción abierta" + (torneo.pareo ? " en Pareo Integral" : "") + ": «" + nombre + "»", false);
             }
             // Un torneo esperando que se inscriba también enciende el borde: la
             // frase sola, entre las demás tarjetas, se pasaba de largo.
             if (retos || (torneo && !torneo.inscrito)) a.classList.add("ring-2", "ring-accent-500");
+        }
+
+        /* Un torneo de Pareo Integral con la inscripción abierta, de un
+           organizador VERIFICADO (lo eligió Óscar el 21/11/2026: los de Pareo
+           son públicos para todo el país, y con todos la sala alumbraría
+           siempre y dejaría de decir nada). La lista la arma la base, igual
+           que en torneos-pareo.html (pareo_lista con p_abierta y
+           p_verificado), y la hora de cierre la mira InscripcionEvento.estado,
+           el mismo módulo de esa página: se carga solo si hay alguno, para no
+           sumarle 36 KB al panel de todos. La inscripción de Pareo no pide
+           cuenta, así que no hay forma de saber si ya se inscribió: alumbra
+           mientras esté abierta. Si algo falla, null: sin aviso, nunca un
+           error en el panel. */
+        async function torneoPareoAbierto() {
+            try {
+                const { data, error } = await sb.rpc("pareo_lista", { p_parte: "proximos", p_desde: 0, p_cuantos: 10, p_abierta: true, p_verificado: true });
+                const filas = (!error && data && Array.isArray(data.filas)) ? data.filas.filter((x) => x && x.id && x.inscripcion) : [];
+                if (!filas.length) return null;
+                if (!window.InscripcionEvento) {
+                    await new Promise((listo, mal) => {
+                        const s = document.createElement("script");
+                        s.src = "js/inscripcion-evento.js";
+                        s.onload = listo; s.onerror = mal;
+                        document.head.appendChild(s);
+                    });
+                }
+                const IE = window.InscripcionEvento;
+                const x = filas.find((f) => IE.estado(IE.desdePublicado(f.inscripcion)).abierta);
+                if (!x) return null;
+                return { id: x.id, name: String(x.nombre || x.evento || "").trim(), pareo: true, inscrito: false,
+                         href: "torneos-pareo.html#t=" + encodeURIComponent(x.id) };
+            } catch (e) { return null; }
         }
 
         /* ---------- Los retos de ejercicios que esperan ----------

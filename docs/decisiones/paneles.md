@@ -235,6 +235,17 @@ lista, y el resto se acomoda solo.
   al armarse por si la consulta contestó antes. «¡Inscríbete!» va a 1,3rem: a
   1,8rem medía 161 px y la sala deja 130, y se cortaba. Lo revisa
   `verificar-panel-jornada.js` (abierta, inscrito y sin torneo).
+  **También con los de Pareo Integral**, pero solo de **organizadores
+  verificados** (lo eligió Óscar el mismo día): los de Pareo son públicos para
+  todo el país, y con todos la sala alumbraría siempre. Si no hay uno de su
+  profe, `torneoPareoAbierto()` pide `pareo_lista` con `p_abierta` y
+  `p_verificado` —la misma lista que arma la base para `torneos-pareo.html`—
+  y la hora de cierre la mira `InscripcionEvento.estado`, el módulo de esa
+  página, que se carga **solo si hay alguno** (36 KB que el panel de todos no
+  necesita). La sala dice «en Pareo Integral» y lleva directo a
+  `torneos-pareo.html#t=…`, donde está el formulario. Como la inscripción de
+  Pareo no pide cuenta, no hay cómo saber si ya se inscribió: alumbra mientras
+  esté abierta. El de su profe va primero: es el que lo espera a él.
 - **El final del panel, en tarjetas chicas.** «Tu cuenta» (Configuración,
   Informes, Logros, justificar una ausencia y la encuesta) no se usa todos los
   días y eran tres filas de tarjetas grandes al final. Al alumno le van en

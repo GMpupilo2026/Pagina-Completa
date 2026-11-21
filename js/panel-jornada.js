@@ -679,7 +679,8 @@
     }
 
     /* La sala «Competir» alumbra cuando un torneo de su profe espera que se
-       inscriba: los torneos se llenan en pocos días, y un atajo fijo
+       inscriba, o uno de Pareo Integral de un organizador verificado tiene la
+       inscripción abierta (torneoPareoAbierto en js/clases.js): los torneos se llenan en pocos días, y un atajo fijo
        («Torneos · Retos y partidas en vivo») no avisaba de nada. La consulta
        es la de las tarjetas del panel (avisosDeCompetir en js/clases.js, que
        deja el resultado en window.AvisoCompetir y avisa con «competir:aviso»):
@@ -693,10 +694,13 @@
             const grande = a.querySelector(".jornada-sala-grande");
             const det = a.querySelector(".jornada-sala-det");
             delete a.dataset.alumbra;
+            // Uno de Pareo Integral se inscribe en su página, no en Competir:
+            // la sala lleva directo ahí (es lo de «entran más rápido»).
+            if (a.tagName === "A") a.href = t && t.pareo && !t.inscrito ? t.href : SALAS.competir.href;
             if (t && !t.inscrito) {
-                a.dataset.alumbra = "inscripcion";
+                a.dataset.alumbra = t.pareo ? "pareo" : "inscripcion";
                 grande.textContent = "¡Inscríbete!";
-                det.textContent = "«" + nombre.slice(0, 40) + "» espera jugadores";
+                det.textContent = "«" + nombre.slice(0, 40) + "»" + (t.pareo ? " en Pareo Integral" : " espera jugadores");
             } else if (t && t.inscrito) {
                 det.textContent = "Juegas «" + nombre.slice(0, 40) + "»";
             } else if (aviso.retos) {

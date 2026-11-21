@@ -507,6 +507,23 @@ async function pruebaCompetirAlumbra(browser) {
 
   const nada = await mirar({ tournaments: [], tournament_registrations: [] });
   igual("sin torneo: el atajo de siempre, quieto", [nada.alumbra, nada.grande, nada.det, nada.borde], [null, "Torneos", "Retos y partidas en vivo", false]);
+
+  // Pareo Integral: solo organizadores verificados, y la hora de cierre cuenta.
+  const enUnMes = new Date(Date.now() + 30 * 86400000).toLocaleString("sv-SE", { timeZone: "America/Costa_Rica" }).slice(0, 10);
+  const pareo = (inscripcion) => ({ tournaments: [], tournament_registrations: [], rpc: { pareo_lista: { filas: [{ id: "p1", nombre: "Abierto de Pérez Zeledón", fecha: enUnMes, inscripcion }], grupos: 1, torneos: 1 } } });
+  const { ctx, page } = await abrir(browser, ALUMNO, Object.assign(ANOTADO(ALUMNO.id), pareo({ abierta: true, hasta: enUnMes })), { viewport: { width: 1366, height: 900 } }, "#jugar");
+  await page.waitForTimeout(1200);
+  const p = await page.evaluate(() => {
+    const a = document.querySelector('.jornada-cabecera .jornada-sala[data-sala="competir"]');
+    const pedido = (window.__consultas || []).find((c) => c && c.tabla === "pareo_lista");
+    return { alumbra: a.dataset.alumbra || null, det: a.querySelector(".jornada-sala-det").textContent, href: a.getAttribute("href"),
+             verificado: !!(pedido && pedido.args && pedido.args.p_verificado && pedido.args.p_abierta) };
+  });
+  await ctx.close();
+  igual("Pareo abierto: alumbra y lleva directo al torneo", [p.alumbra, p.det, p.href], ["pareo", "«Abierto de Pérez Zeledón» en Pareo Integral", "torneos-pareo.html#t=p1"]);
+  cierto("y pide solo los de organizadores verificados con inscripción abierta", p.verificado);
+  const cerrado = await mirar(pareo({ abierta: true, cierre: "2020-01-01T10:00" }));
+  igual("Pareo con la hora de cierre ya pasada: no alumbra", [cerrado.alumbra, cerrado.grande], [null, "Torneos"]);
 }
 
 (async () => {
