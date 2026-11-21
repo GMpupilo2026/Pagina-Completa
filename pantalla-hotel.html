@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Pantalla del Hotel del Sur — Ajedrez Integral</title>
+    <meta name="description" content="Pantalla para los televisores del Hotel del Sur: el pareo, los resultados y la clasificación en vivo de la Eliminatoria JDN de Pérez Zeledón 2026.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/pantalla-hotel.css">
+</head>
+<body class="ph">
+    <!-- Pantalla para los televisores del Hotel del Sur (js/pantalla-hotel.js).
+         Los datos, de Pareo Integral (js/torneo-pareo-datos.js), con la
+         configuración de la página del torneo (js/jdn-pz.js): una sola copia. -->
+    <header class="ph-barra">
+        <img class="ph-logo-hotel" src="img/hotel-del-sur/logo-blanco.png" alt="Hotel del Sur" width="900" height="491">
+        <div class="ph-titulo">
+            <p class="ph-evento">Eliminatoria Cantonal JDN · Pérez Zeledón 2026</p>
+            <h1 id="ph-seccion" class="ph-seccion">Bienvenidos</h1>
+        </div>
+        <p id="ph-reloj" class="ph-reloj" aria-label="Hora de Costa Rica"></p>
+    </header>
+    <main id="ph-contenido" class="ph-contenido" aria-live="off"></main>
+    <div id="ph-vivo" class="ph-vivo" hidden></div>
+    <footer class="ph-pie">
+        <div class="ph-aliados">
+            <img src="img/hotel-del-sur/logo-color.png" alt="Hotel del Sur" width="300" height="150" class="ph-aliado ph-aliado-ancho">
+            <img src="img/adapz/logo.jpg" alt="Asociación Deportiva de Ajedrez de Pérez Zeledón" class="ph-aliado">
+            <img src="img/adapz/ccdr-pz.jpg" alt="CCDR Pérez Zeledón" class="ph-aliado">
+            <img src="img/logo-marca.png" alt="Ajedrez Integral" class="ph-aliado ph-aliado-ancho">
+        </div>
+        <p class="ph-celular">Sigue los resultados en tu celular:<br><strong>ajedrez-integral.com/jdn-pz-2026.html</strong></p>
+        <div id="ph-qr" class="ph-qr" aria-hidden="true"></div>
+        <div id="ph-puntos" class="ph-puntos" aria-hidden="true"></div>
+    </footer>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/jdn-pz.js"></script>
+    <script src="js/pareo/torneo.js"></script>
+    <script src="js/pareo/desempates.js"></script>
+    <script src="js/torneo-pareo-datos.js"></script>
+    <script src="js/vendor/qrcode.js"></script>
+    <script src="js/qr-svg.js"></script>
+    <script src="js/pantalla-hotel.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->
