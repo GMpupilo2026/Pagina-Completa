@@ -457,6 +457,35 @@ function pintarSelectorDesde(){
    - «Desde el más fácil» (0) recorre el tema entero en orden, como siempre.
    - Sin conexión, o si el banco no tiene nada de ese tema a esa altura (los
      mates con nombre casi no pasan de 2000), sigue como antes. */
+/* Otros 100, y después otros 100: con el tema completo, los del banco van en
+   TANDAS de 100 con su propio avance («Tanda 2 · 37/100»), para que siempre
+   haya qué hacer y se vea cuánto se lleva. Cuántos extras lleva cada tema se
+   guarda aparte (entreno_temas_extra_v1, tema → cantidad; va a la cuenta con
+   js/progreso-usuario.js): la lista de resueltos no dice de qué tema fue cada
+   uno. La tanda 1 es el tema; los extras hechos antes de completarlo ya
+   cuentan para la 2. */
+const CLAVE_EXTRA = 'entreno_temas_extra_v1';
+const POR_TANDA = 100;
+function extrasDe(theme){
+  try{ return Number((JSON.parse(localStorage.getItem(CLAVE_EXTRA) || '{}') || {})[theme]) || 0; }catch(e){ return 0; }
+}
+function sumarExtra(theme){
+  try{
+    const o = JSON.parse(localStorage.getItem(CLAVE_EXTRA) || '{}') || {};
+    o[theme] = (Number(o[theme]) || 0) + 1;
+    localStorage.setItem(CLAVE_EXTRA, JSON.stringify(o));
+    return o[theme];
+  }catch(e){ return 0; }
+}
+function temaCompleto(theme){ return idsOf(theme).length > 0 && solvedCountFor(theme) >= idsOf(theme).length; }
+function conBancoGrande(theme){ return !!window.BancoGrande && temaConRating(theme); }
+/* En qué tanda va y cuántos lleva de ella. */
+function tandaDe(theme){
+  const n = extrasDe(theme);
+  return { numero: Math.floor(n / POR_TANDA) + 2, hechos: n % POR_TANDA, total: n };
+}
+let tandaRecienCompleta = false;   // el último extra cerró una tanda de 100: se festeja
+
 let extraActual = null;      // { tema, id }: el ejercicio del banco que está en pantalla
 const extraCola = {};        // tema -> { nivel, ids }: lo que ya se trajo y falta hacer
 let pedidoSiguiente = 0;     // para descartar una respuesta que llega tarde
@@ -503,12 +532,20 @@ async function extraDelBanco(theme){
 }
 /* Pone en pantalla el ejercicio que sigue en el tema abierto: uno del tema
    en el tramo, si no uno del banco, y si no lo de siempre. */
-async function ponerSiguiente(desde){
+async function ponerSiguiente(desde, avisar){
   const theme = currentTheme;
   const turno = ++pedidoSiguiente;
   extraActual = null;
-  const conBanco = window.BancoGrande && temaConRating(theme);
-  const todoResuelto = solvedCountFor(theme) >= idsOf(theme).length;
+  const conBanco = conBancoGrande(theme);
+  const todoResuelto = temaCompleto(theme);
+  // Terminó el tema «desde el más fácil»: los otros 100 van a su altura (la
+  // que le conviene o, si no se sabe, la del medio del tema), no desde cero.
+  if(conBanco && todoResuelto && !nivelDesde){
+    const ids = idsOf(theme);
+    const medio = DATA.puzzles[ids[Math.floor(ids.length / 2)]];
+    nivelDesde = nivelSugerido() || escalonDe((medio && medio.rating) || 0) || DESDE_OPCIONES[1];
+    pintarSelectorDesde();
+  }
   if(!conBanco || (!nivelDesde && !todoResuelto)){
     if(todoResuelto){ finishTheme(); return; }
     currentIndex = siguienteIndice(theme, desde);
@@ -524,8 +561,9 @@ async function ponerSiguiente(desde){
   if(id){ extraActual = { tema: theme, id }; loadPuzzle(); return; }
   if(todoResuelto){
     finishTheme();
-    document.getElementById('celebration-stats').textContent +=
-      ' No se encontraron más ejercicios de este tema a esa dificultad: prueba con otra, o revisa tu conexión.';
+    // Solo si lo pidió (el botón o el selector): al abrir el tema, el festejo de siempre.
+    if(avisar) document.getElementById('celebration-stats').textContent =
+      'No se encontraron más ejercicios de este tema a esa dificultad: prueba con otra, o revisa tu conexión.';
     return;
   }
   currentIndex = siguienteIndice(theme, desde);
@@ -591,6 +629,8 @@ function buildThemes(){
       if(!seen.has(t.key)){ seen.add(t.key); totalThemes++; ids.forEach((id) => allIds.add(id)); }
       if(!ids.length) return;
       vistos.add(t.key);
+      // Con el tema completo sigue la tanda de 100 adicionales del banco grande.
+      const tanda = done >= ids.length && conBancoGrande(t.key) ? tandaDe(t.key) : null;
       const card = document.createElement('article');
       card.className = 'theme' + (done >= ids.length ? ' done' : '');
       card.innerHTML = `
@@ -598,8 +638,8 @@ function buildThemes(){
         <p>${t.desc}</p>
         <div class="bar" role="progressbar" aria-label="Progreso en ${t.name}" aria-valuemin="0" aria-valuemax="${ids.length}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / ids.length)}%"></i></div>
         <div class="acts">
-          <button type="button" class="tbtn" data-theme="${t.key}">${done === 0 ? 'Resolver' : (done >= ids.length ? 'Repasar' : 'Continuar')}<span class="sr-only"> ${t.name} (${g.title})</span></button>
-          <span class="left">${done >= ids.length ? 'completo ✓' : `faltan ${ids.length - done}`}</span>
+          <button type="button" class="tbtn" data-theme="${t.key}">${done === 0 ? 'Resolver' : (tanda ? `Otros ${POR_TANDA}` : done >= ids.length ? 'Repasar' : 'Continuar')}<span class="sr-only"> ${t.name} (${g.title})</span></button>
+          <span class="left">${tanda ? `completo ✓ · tanda ${tanda.numero}: ${tanda.hechos}/${POR_TANDA}` : done >= ids.length ? 'completo ✓' : `faltan ${ids.length - done}`}</span>
         </div>`;
       card.querySelector('button').addEventListener('click', () => openTheme(t.key));
       grid.appendChild(card);
@@ -698,10 +738,13 @@ function openTheme(key){
   try{ localStorage.setItem('entreno_temas_last', key); }catch(e){}
   pintarSelectorDesde();
   extraActual = null;
-  if(solvedCountFor(key) >= idsOf(key).length){
+  if(temaCompleto(key) && !conBancoGrande(key)){
     currentIndex = 0;
     finishTheme();
   } else {
+    // Con el tema completo sigue en los otros 100 del banco (si el banco no
+    // contesta, ponerSiguiente() muestra el festejo de siempre).
+    if(temaCompleto(key)) currentIndex = 0;
     ponerSiguiente(0);
   }
   window.scrollTo({ top: 0 });
@@ -734,7 +777,16 @@ function updateProgressBar(){
   const total = idsOf(currentTheme).length;
   const done = solvedCountFor(currentTheme);
   document.getElementById('progress-fill').style.width = (total ? Math.round(100 * done / total) : 0) + '%';
-  document.getElementById('progress-label').textContent = extraActual && extraActual.tema === currentTheme
+  const enExtra = extraActual && extraActual.tema === currentTheme;
+  if(enExtra && temaCompleto(currentTheme)){
+    // El tema ya está: la barra es la de la tanda de 100 adicionales.
+    const t = tandaDe(currentTheme);
+    document.getElementById('progress-fill').style.width = t.hechos + '%';
+    document.getElementById('progress-label').textContent =
+      `Tanda ${t.numero} · ${t.hechos}/${POR_TANDA} adicionales · a tu nivel, del banco de Lichess`;
+    return;
+  }
+  document.getElementById('progress-label').textContent = enExtra
     ? `${done}/${total} resueltos del tema · ejercicio extra a tu nivel, del banco de Lichess`
     : `${done}/${total} resueltos · ejercicio ${currentIndex + 1} de ${total}`;
 }
@@ -1028,6 +1080,11 @@ function finishPuzzle(){
     { tema: enRepaso() ? (RepasoFallados.leer(CLAVE_REPASO)[id] || {}).tema : temaDeOrigen });
   if(!alreadySolved && !enRepaso()){
     markSolved(id);
+    // Uno del banco suma a la tanda de 100 adicionales de su tema.
+    if(puzzle.banco && !enDelDia()){
+      const n = sumarExtra(currentTheme);
+      tandaRecienCompleta = n > 0 && n % POR_TANDA === 0 && temaCompleto(currentTheme);
+    }
     /* Informes tiene una columna de Táctica aparte de la de Ejercicios por tema.
        Al traerse los 148 ejercicios acá, si todo se apuntara como 'temas' esa
        columna se quedaría congelada en el número del día de la mudanza — y eso
@@ -1083,7 +1140,9 @@ function pasarAlSiguiente(){
   // El que acaba de resolver era el último del tema: se festeja una vez. Si
   // venía haciendo extras del banco (el tema ya estaba completo), sigue.
   const eraExtra = !!(extraActual && extraActual.tema === currentTheme);
-  if(!eraExtra && solvedCountFor(currentTheme) >= idsOf(currentTheme).length){ finishTheme(); return; }
+  if(!eraExtra && temaCompleto(currentTheme)){ finishTheme(); return; }
+  // Cerró una tanda de 100 adicionales: se festeja, y sigue la próxima.
+  if(eraExtra && tandaRecienCompleta){ tandaRecienCompleta = false; terminarTanda(); return; }
   const desde = buscarDesdeElPrincipio ? 0 : currentIndex + 1;
   buscarDesdeElPrincipio = false;
   // Devuelve la promesa: si hay que ir al banco, el ejercicio llega después.
@@ -1097,12 +1156,27 @@ function finishTheme(){
   document.getElementById('celebration-replay-btn').style.display = '';
   const total = idsOf(currentTheme).length;
   const info = THEME_INFO[currentTheme] || { name: currentTheme };
+  const sigue = conBancoGrande(currentTheme);
   document.getElementById('celebration-stats').textContent =
-    `Resolviste los ${total} ejercicios de ${info.name}.`;
+    `Resolviste los ${total} ejercicios de ${info.name}.` + (sigue ? ` Ahora tienes otros ${POR_TANDA}, a tu nivel.` : '');
   // Con el tema completo quedan los del banco grande, a su altura.
-  document.getElementById('celebration-mas-btn').style.display =
-    window.BancoGrande && temaConRating(currentTheme) ? '' : 'none';
+  document.getElementById('celebration-mas-btn').style.display = sigue ? '' : 'none';
   updateProgressBar();
+}
+/* Una tanda de 100 adicionales terminada: el mismo festejo, y a la siguiente. */
+function terminarTanda(){
+  extraActual = null;
+  const t = tandaDe(currentTheme);
+  const info = THEME_INFO[currentTheme] || { name: currentTheme };
+  document.getElementById('play-area').style.display = 'none';
+  document.getElementById('celebration').style.display = 'block';
+  document.getElementById('celebration-title').textContent = `¡Tanda ${t.numero - 1} completa!`;
+  document.getElementById('celebration-replay-btn').style.display = 'none';
+  document.getElementById('celebration-mas-btn').style.display = '';
+  document.getElementById('celebration-stats').textContent =
+    `Resolviste otros ${POR_TANDA} ejercicios de ${info.name}, a tu nivel: ya llevas ${idsOf(currentTheme).length + t.total} en este tema. Tienes otros ${POR_TANDA} esperando.`;
+  document.getElementById('progress-fill').style.width = '100%';
+  document.getElementById('progress-label').textContent = `Tanda ${t.numero - 1} · ${POR_TANDA}/${POR_TANDA} adicionales`;
 }
 
 /* Las pistas, por etapas (js/ejercicio-tablero.js). En un grupo que mezcla
@@ -1166,7 +1240,7 @@ document.getElementById('nivel-desde').addEventListener('change', (e) => {
   document.getElementById('nivel-ajuste').hidden = true;
   try{ localStorage.setItem(CLAVE_DESDE, String(nivelDesde)); }catch(err){}
   // Con el tema completo también: a esa altura siguen los del banco grande.
-  ponerSiguiente(0);
+  ponerSiguiente(0, true);
 });
 document.getElementById('celebration-replay-btn').addEventListener('click', () => {
   extraActual = null;
@@ -1174,9 +1248,7 @@ document.getElementById('celebration-replay-btn').addEventListener('click', () =
   loadPuzzle();
 });
 document.getElementById('celebration-mas-btn').addEventListener('click', () => {
-  // Sin dificultad elegida, a la que le conviene; si no se sabe, desde 600.
-  if(!nivelDesde){ nivelDesde = nivelSugerido() || DESDE_OPCIONES[1]; pintarSelectorDesde(); }
-  ponerSiguiente(0);
+  ponerSiguiente(0, true);
 });
 document.getElementById('celebration-back-btn').addEventListener('click', () => {
   // Del reto se vuelve a la lista de retos, que es donde se ve quién ganó.

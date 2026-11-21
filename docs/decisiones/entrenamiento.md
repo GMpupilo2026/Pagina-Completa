@@ -4105,8 +4105,22 @@ encima del suyo.
   los que llevan `banco` y ese `theme` (migración `20261121134200`). La página
   no trae del banco uno que ya esté en `temas.json`, así que no se cuenta dos
   veces.
-- **Con el tema completo**, el festejo ofrece «Más ejercicios a mi nivel», y
-  cambiar la dificultad en el selector también trae del banco.
+- **Con el tema completo vienen otros 100, y después otros 100**: para que
+  siempre haya qué hacer. Los del banco van en tandas de 100 con su propio
+  avance («Tanda 2 · 37/100 adicionales»; la tanda 1 es el tema). El festejo
+  de tema completo dice «Ahora tienes otros 100, a tu nivel» con el botón
+  «Seguir con otros 100»; al cerrar cada tanda se festeja («¡Tanda 2
+  completa!») y sigue la próxima. En la lista, la tarjeta dice «completo ✓ ·
+  tanda 2: 37/100» y su botón «Otros 100», que va directo al ejercicio (el
+  festejo solo sale al terminar, o si el banco no contesta).
+  - Cuántos extras lleva cada tema se guarda en `entreno_temas_extra_v1`
+    (tema → cantidad) y va a la cuenta con `js/progreso-usuario.js` (el mayor
+    de cada tema): la lista de resueltos no dice de qué tema fue cada uno.
+  - Los extras hechos antes de completar el tema ya cuentan para la tanda 2.
+  - Quien terminó el tema «desde el más fácil» no arranca los otros 100 desde
+    cero: van a la altura que le conviene o, si no se sabe, a la del medio
+    del tema.
+  - Cambiar la dificultad en el selector también trae del banco.
 - **Uno del banco que costó entra a «Repasar fallados»** como cualquiera. Como
   no está en `temas.json`, al cargar la página se vuelve a traer por su id
   (`BancoGrande.porId`), o la cola lo daría por inexistente.

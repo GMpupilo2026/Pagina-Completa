@@ -16,6 +16,9 @@
        public.tareas_con_avance para contarlo en la tarea);
      · el siguiente es otro del banco, no el mismo, y nunca la fila corrupta;
      · con el banco vacío (o sin conexión) sigue como antes, con uno del tema;
+     · con el tema completo vienen otros 100 en tandas («Tanda 2 · 37/100»):
+       la cuenta se guarda por tema, la tarjeta de la lista lo dice, abrir el
+       tema va directo al que sigue y al cerrar los 100 se festeja la tanda;
      · mientras al tema le queden ejercicios en el tramo, no se pide nada;
      · uno del banco que quedó en «Repasar fallados» se vuelve a traer;
      · el nivel sale del rating táctico cuando ya se asentó (20 ejercicios).
@@ -157,23 +160,93 @@ const sinNadaArriba = (page) => page.evaluate(() => {
       await ctx.close();
     }
 
-    console.log("\n=== Con el tema completo, «Más ejercicios a mi nivel» ===");
+    console.log("\n=== Con el tema completo: otros 100, y después otros 100 ===");
     {
-      const tablas = { "rpc:ejercicios_a_mi_nivel": [FILAS[2]] };
-      const { page, ctx, errores } = await abrir(browser, "/entreno/temas.html", tablas, { entreno_temas_desde: "2200" });
-      await page.waitForFunction(() => typeof DATA !== "undefined" && DATA && document.getElementById("themes-view").checkVisibility(), null, { timeout: 20000 });
-      await page.evaluate(() => { idsOf("fork").forEach((id) => markSolved(id)); openTheme("fork"); });
-      igual("festeja el tema completo", await page.evaluate(() => document.getElementById("celebration").checkVisibility()), "true");
-      igual("y ofrece seguir", await page.evaluate(() => document.getElementById("celebration-mas-btn").checkVisibility()), "true");
+      const tablas = { "rpc:ejercicios_a_mi_nivel": FILAS };
+      // «Desde el más fácil»: el tema se recorre entero, en orden.
+      const { page, ctx, errores } = await abrir(browser, "/entreno/temas.html", tablas, { entreno_temas_desde: "0" });
+      const enLista = () => page.waitForFunction(() => typeof DATA !== "undefined" && DATA && document.getElementById("themes-view").checkVisibility(), null, { timeout: 20000 });
+      await enLista();
+
+      // El último del tema: el festejo dice que hay otros 100 y ofrece seguir.
+      await page.evaluate(() => { idsOf("fork").slice(1).forEach((id) => markSolved(id)); openTheme("fork"); });
+      await enTema(page);
+      await page.evaluate(() => { missedThisPuzzle = false; usedHintThisPuzzle = false; finishPuzzle(); return pasarAlSiguiente(); });
+      igual("al completar el tema, festeja", await page.evaluate(() => [document.getElementById("celebration").checkVisibility(), document.getElementById("celebration-title").textContent]), [true, "¡Tema completo!"]);
+      igual("y dice que hay otros 100", await page.evaluate(() => document.getElementById("celebration-stats").textContent),
+        "Resolviste los 100 ejercicios de Ataque doble. Ahora tienes otros 100, a tu nivel.");
+      igual("el botón dice lo que hace", await page.evaluate(() => { const b = document.getElementById("celebration-mas-btn"); return [b.checkVisibility(), b.textContent]; }), [true, "Seguir con otros 100"]);
       await page.click("#celebration-mas-btn");
       await enTema(page);
-      igual("el botón trae uno del banco", await page.evaluate(() => [currentId(), document.getElementById("play-area").checkVisibility()]), ["05EbJ", true]);
+      igual("el botón trae uno del banco", await page.evaluate(() => [currentId(), document.getElementById("play-area").checkVisibility()]), ["06Vhm", true]);
+      igual("la barra es la de la tanda 2", await page.evaluate(() => document.getElementById("progress-label").textContent),
+        "Tanda 2 · 0/100 adicionales · a tu nivel, del banco de Lichess");
+
+      await page.evaluate(() => { missedThisPuzzle = false; usedHintThisPuzzle = false; finishPuzzle(); return pasarAlSiguiente(); });
+      await enTema(page);
+      igual("resolver uno suma a la tanda", await page.evaluate(() => [extrasDe("fork"), document.getElementById("progress-label").textContent]),
+        [1, "Tanda 2 · 1/100 adicionales · a tu nivel, del banco de Lichess"]);
+      igual("y queda guardado por tema", await page.evaluate(() => localStorage.getItem("entreno_temas_extra_v1")), '{"fork":1}');
+
+      // La lista: el tema completo ofrece los otros 100 y dice por dónde va.
+      await page.evaluate(() => showThemes(false));
+      igual("la tarjeta del tema ofrece los otros 100", await page.evaluate(() => {
+        const b = document.querySelector('.tbtn[data-theme="fork"]'); const c = b.closest("article");
+        return [b.firstChild.textContent, c.querySelector(".left").textContent];
+      }), ["Otros 100", "completo ✓ · tanda 2: 1/100"]);
+      // Abrirlo va directo al ejercicio, sin pasar por el festejo. (El que
+      // quedó en pantalla sin resolver ya salió de la tanda traída: sigue el otro.)
+      await page.evaluate(() => openTheme("fork"));
+      await enTema(page);
+      igual("abrir el tema completo va directo al que sigue", await page.evaluate(() => [currentId(), document.getElementById("celebration").checkVisibility()]), ["05EbJ", false]);
+
+      // El ejercicio 100 de la tanda: se festeja y empieza la siguiente.
+      await page.evaluate(() => {
+        localStorage.setItem("entreno_temas_extra_v1", JSON.stringify({ fork: 99 }));
+        missedThisPuzzle = false; usedHintThisPuzzle = false; finishPuzzle(); return pasarAlSiguiente();
+      });
+      igual("al cerrar los 100, festeja la tanda", await page.evaluate(() => [document.getElementById("celebration").checkVisibility(), document.getElementById("celebration-title").textContent]), [true, "¡Tanda 2 completa!"]);
+      igual("dice cuántos lleva y que hay más", await page.evaluate(() => document.getElementById("celebration-stats").textContent),
+        "Resolviste otros 100 ejercicios de Ataque doble, a tu nivel: ya llevas 200 en este tema. Tienes otros 100 esperando.");
+      igual("ahí no se ofrece «volver a empezar»", await page.evaluate(() => document.getElementById("celebration-replay-btn").checkVisibility()), "false");
+      await page.click("#celebration-mas-btn");
+      await enTema(page);
+      igual("y sigue la tanda 3", await page.evaluate(() => [currentId(), document.getElementById("progress-label").textContent]),
+        ["03wPS", "Tanda 3 · 0/100 adicionales · a tu nivel, del banco de Lichess"]);
+
       igual("un tema de la casa (sin dificultad) no lo ofrece", await page.evaluate(() => {
         idsOf("ultima-linea").forEach((id) => markSolved(id)); openTheme("ultima-linea");
-        return document.getElementById("celebration-mas-btn").checkVisibility();
-      }), "false");
+        return [document.getElementById("celebration").checkVisibility(), document.getElementById("celebration-mas-btn").checkVisibility(),
+          document.getElementById("celebration-stats").textContent.includes("otros 100")];
+      }), [true, false, false]);
       igual("sin errores en la página", errores.join(" | ") || "ninguno", "ninguno");
       await ctx.close();
+    }
+
+    console.log("\n=== Tema completo «desde el más fácil» y banco vacío ===");
+    {
+      // Terminó el tema sin elegir dificultad: los otros 100 no arrancan de cero.
+      let r = await abrir(browser, "/entreno/temas.html", { "rpc:ejercicios_a_mi_nivel": FILAS }, {});
+      await r.page.waitForFunction(() => typeof DATA !== "undefined" && DATA && document.getElementById("themes-view").checkVisibility(), null, { timeout: 20000 });
+      await r.page.evaluate(() => { idsOf("fork").forEach((id) => markSolved(id)); openTheme("fork"); });
+      await enTema(r.page);
+      igual("sin dificultad elegida, los otros 100 van a la altura del medio del tema",
+        await r.page.evaluate(() => { const ids = idsOf("fork"); return nivelDesde === escalonDe(DATA.puzzles[ids[50]].rating) && nivelDesde > 0; }), "true");
+      await r.ctx.close();
+
+      // Sin banco (o sin conexión), el tema completo se festeja como siempre.
+      r = await abrir(browser, "/entreno/temas.html", {}, { entreno_temas_desde: "1400" });
+      await r.page.waitForFunction(() => typeof DATA !== "undefined" && DATA && document.getElementById("themes-view").checkVisibility(), null, { timeout: 20000 });
+      await r.page.evaluate(() => { idsOf("fork").forEach((id) => markSolved(id)); openTheme("fork"); });
+      await r.page.waitForFunction(() => document.getElementById("celebration").checkVisibility(), null, { timeout: 10000 });
+      igual("con el banco vacío, abrir el tema completo lo festeja", await r.page.evaluate(() => document.getElementById("celebration-title").textContent), "¡Tema completo!");
+      igual("«Volver a empezar el tema» sigue ahí", await r.page.evaluate(() => document.getElementById("celebration-replay-btn").checkVisibility()), "true");
+      await r.page.click("#celebration-mas-btn");
+      await r.page.waitForFunction(() => /No se encontraron/.test(document.getElementById("celebration-stats").textContent), null, { timeout: 10000 });
+      igual("y si pide más y no hay, lo dice", await r.page.evaluate(() => document.getElementById("celebration-stats").textContent),
+        "No se encontraron más ejercicios de este tema a esa dificultad: prueba con otra, o revisa tu conexión.");
+      igual("sin errores en la página", r.errores.join(" | ") || "ninguno", "ninguno");
+      await r.ctx.close();
     }
 
     console.log("\n=== Uno del banco que costó vuelve en «Repasar fallados» ===");
