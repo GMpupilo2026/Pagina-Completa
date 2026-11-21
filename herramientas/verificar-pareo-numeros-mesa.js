@@ -88,6 +88,7 @@ async function imprimirCon(page, porHoja, opciones) {
   await page.selectOption("#pi-numeros-por-hoja", String(porHoja));
   if (opciones && opciones.categoria !== undefined) await page.setChecked("#pi-numeros-categoria", opciones.categoria);
   if (opciones && opciones.color) await page.selectOption("#pi-numeros-color", opciones.color);
+  if (opciones && opciones.colorN !== undefined) await page.selectOption("#pi-numeros-color-n", opciones.colorN);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -125,6 +126,7 @@ async function pruebaTorneoSolo(browser) {
   igual("arriba el logo de Ajedrez Integral, y no otra vez abajo", [await page.$eval(".pi-numero-logo", (i) => i.getAttribute("src")), await page.$$eval(".pi-numero-ai", (l) => l.length)], ["img/marca-agua-ajedrez-integral.png", 0]);
   igual("con el nombre del torneo arriba y sin categoría", [await page.textContent(".pi-numero-titulo"), await page.textContent(".pi-numero-cat")], ["PRUEBA ELIMINATORIA – U12", ""]);
   igual("con el color elegido", await page.$eval(".pi-numero-cab", (n) => getComputedStyle(n).backgroundColor), "rgb(22, 101, 52)");
+  igual("y el número, de entrada, del mismo color que la franja", await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).color), "rgb(22, 101, 52)");
   const dos = await medirImpresion(page);
   igual("al imprimir: se ven los 4, dos por hoja", [dos.visibles, dos.porHoja], [4, [2, 2]]);
   ok(dos.entra, "el número entra en su cartel");
@@ -135,10 +137,14 @@ async function pruebaTorneoSolo(browser) {
   // Uno por hoja contra doce por hoja: el número crece con el cartel.
   await page.click("#pi-numeros-mesa-antes");
   igual("recuerda lo que se eligió la vez anterior", [await page.inputValue("#pi-numeros-por-hoja"), await page.inputValue("#pi-numeros-color")], ["2", colores[2]]);
-  await imprimirCon(page, 1);
+  const coloresN = await page.$$eval("#pi-numeros-color-n option", (l) => l.map((x) => x.value));
+  igual("el color del número: «el mismo de la franja» de entrada, y los mismos colores (AA sobre blanco)", [await page.inputValue("#pi-numeros-color-n"), coloresN], ["", [""].concat(colores)]);
+  await imprimirCon(page, 1, { colorN: colores[3] });
+  igual("con otro color para el número, el número cambia y la franja no", [await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).color), await page.$eval(".pi-numero-cab", (n) => getComputedStyle(n).backgroundColor)], ["rgb(127, 29, 29)", "rgb(22, 101, 52)"]);
   const uno = await medirImpresion(page);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.click("#pi-numeros-mesa-antes");
+  igual("y también lo recuerda", await page.inputValue("#pi-numeros-color-n"), colores[3]);
   await imprimirCon(page, 12);
   const doce = await medirImpresion(page);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));

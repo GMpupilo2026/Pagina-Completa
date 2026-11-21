@@ -5330,6 +5330,10 @@ encuentre su mesa al entrar**, de lejos.
 - **El color de la franja** se elige de cinco (`NUMEROS_COLORES`): blanco
   sobre cada uno y cada uno sobre blanco pasan AA (el peor, 6,7). La raya
   dorada es adorno, sin texto.
+- **El color del número** se elige aparte (lo pidió el dueño el mismo 21/11):
+  de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
+  también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
+  siguen con el de la franja. Queda guardado con lo demás.
 - La impresión espera a que carguen los logos: si no, el primero podía salir
   en blanco.
 

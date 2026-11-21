@@ -823,6 +823,8 @@
     numerosPorHoja: ["¿Cuántos por hoja?", "How many per sheet?"],
     numerosCategoria: ["Escribir la categoría abajo", "Write the category at the bottom"],
     numerosColor: ["Color de la franja", "Band color"],
+    numerosColorN: ["Color del número", "Number color"],
+    numerosColorNIgual: ["El mismo de la franja", "Same as the band"],
     numerosCuenta: ["Salen {n} números en {h} hojas carta.", "{n} numbers on {h} letter sheets."],
     numerosCuentaUna: ["Salen {n} números en 1 hoja carta.", "{n} numbers on 1 letter sheet."],
     numerosLogoOrg: ["Arriba va el logo de {o}.", "The {o} logo goes at the top."],
