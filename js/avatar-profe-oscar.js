@@ -94,6 +94,9 @@
     oscar: { carpeta: "img/avatar-profe-oscar", nombre: "El profe Oscar" },
     pame: { carpeta: "img/avatar-profe-pame", nombre: "La profe Pame" },
     karina: { carpeta: "img/avatar-profe-karina", nombre: "La profe Karina" },
+    // Todavía sin academia en PROFE_DE_ACADEMIA: los dibujos están, y los
+    // toma quien los pida con rutaDe("sebas", …).
+    sebas: { carpeta: "img/avatar-profe-sebas", nombre: "El profe Sebas" },
   };
   const PROFE_DE_ACADEMIA = {
     "9b224c6b-c9aa-403c-bb20-2aeb897cc8d4": "pame",     // CCDR POCOCI
@@ -114,6 +117,12 @@
       ensenando: "La profe Karina enseñándole ajedrez a una niña",
       "lo-lograron": "La profe Karina aplaudiendo entre confeti",
       "esa-no-es": "La profe Karina diciendo que no con la mano",
+    },
+    sebas: {
+      mmm: "El profe Sebas pensativo, con la mano en la barbilla",
+      arbitro: "El profe Sebas de árbitro, con su gafete y una tabla de planillas",
+      "lo-lograron": "El profe Sebas aplaudiendo entre confeti",
+      "te-toca": "El profe Sebas señalando al frente",
     },
   };
 
@@ -145,7 +154,9 @@
     if (!PROFES[profe] || profe === "oscar") return a.alt;
     const nombre = PROFES[profe].nombre;   // «La profe Pame»
     return (ALT_PROPIO[profe] || {})[a.id]
-      || a.alt.replace("El profe Oscar", nombre).replace("del profe Oscar", "de " + nombre.charAt(0).toLowerCase() + nombre.slice(1));
+      || a.alt.replace("El profe Oscar", nombre)
+        // «de la profe Pame», pero «del profe Sebas» (de + el).
+        .replace("del profe Oscar", /^El /.test(nombre) ? "del " + nombre.slice(3) : "de " + nombre.charAt(0).toLowerCase() + nombre.slice(1));
   };
   const conSuAlt = (a) => (a ? Object.assign({}, a, { alt: altDe(a, PROFE) }) : null);
 

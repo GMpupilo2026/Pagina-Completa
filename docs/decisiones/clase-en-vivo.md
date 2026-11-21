@@ -6082,6 +6082,46 @@ profe Pame para CCDR POCOCI.
 - **En la página del torneo** la ve todo el que entra, con o sin sesión:
   ver «La profe Karina ayuda en la página» en `juegos-y-torneos.md`.
 
+### El profe Sebas: su avatar, todavía sin academia
+
+Pedido del dueño el 21/11/2026: «crear el avatar del profe Sebas», desde sus
+fotos. Están los dibujos y su lugar en la lista; **falta decir qué academia lo
+ve** (su línea en `PROFE_DE_ACADEMIA`), así que hoy no le sale a nadie por la
+academia: solo a quien lo pida con `rutaDe("sebas", …)`.
+
+- **Los mismos 44 dibujos**, en `herramientas/avatar-profe-sebas/originales/`
+  (sin publicar) e `img/avatar-profe-sebas/`. Hechos con la generación de
+  imágenes de Canva: pelo castaño ondulado y despeinado, lentes de marco
+  negro arriba y transparente abajo, ojos verde avellana, polo azul marino con
+  el logo blanco en el pecho, pantalón negro y tenis negros de lona.
+- **La cara costó cinco intentos, y la aprobó el dueño.** Las tres primeras
+  salieron genéricas y aniñadas (ojos grandes y redondos, cachetes): se
+  juzgaron en la miniatura de Canva, que no deja ver la cara. Lo que sirvió:
+  una foto de frente y bien iluminada como referencia principal, describir
+  los rasgos uno por uno y **mirar el dibujo de cerca antes de mostrarlo**
+  (pegándolo agrandado en un borrador de Canva que se descarta).
+- **Las demás poses salen de la pose base aprobada**, como única imagen de
+  referencia y con el mismo texto del personaje en cada pedido: así no cambia
+  de cara de un dibujo a otro. Quedaron en el diseño de Canva «Avatar profe
+  Sebas — originales», en hojas de varias poses a tamaño nativo (una página
+  de Canva no pasa de 25 millones de píxeles), que se exportan y se cortan.
+- **El fondo** se quita con un relleno desde el borde, y además los huecos
+  blancos encerrados (entre el brazo y el cuerpo), que ese relleno no
+  alcanza. El logo de la camisa también es un blanco encerrado: se distingue
+  porque lo rodea la camisa y no toca piel.
+- **Los tableros**: se pidieron vacíos (el mural, con la mano fuera; la
+  pantalla, en blanco) y en los dos se pegó la Italiana (1.e4 e5 2.Cf3 Cc6
+  3.Ac4 Ac5, comprobada con chess.js) dibujada con
+  `herramientas/lib/tablero-svg.js`. En la primera versión del mural la mano
+  tapaba f3, justo donde va el caballo: se volvió a pedir. «jugando» y
+  «ensenando» son de adorno.
+- **El texto alternativo**: `altDe()` ya sabe decir «del profe Sebas» (antes
+  armaba «de » + el nombre, que con un profe daba «de el profe»). Lo suyo en
+  `ALT_PROPIO`: no tiene barba («mmm») y de árbitro lleva tabla de planillas.
+- **Cuando tenga academia**: su línea en `PROFE_DE_ACADEMIA` y revisar
+  `js/profe-ayuda.js`, que hasta hoy solo habló con profesoras.
+- Lo revisa `verificar-clase-stickers.js` («Los otros profes»).
+
 ### La profe Pame ayuda en el panel
 
 El dueño pidió el «¿Te ayudo?» del Centroamericano (`js/centroamericano-profe.js`)

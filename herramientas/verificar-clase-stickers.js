@@ -96,12 +96,15 @@ function pruebaCatalogo() {
   igual("cada academia apunta a un profe que existe",
     Object.values(A.PROFE_DE_ACADEMIA).filter((p) => !A.PROFES[p]), []);
   for (const profe of Object.keys(A.PROFES).filter((p) => p !== "oscar")) {
-    igual("el texto de " + A.PROFES[profe].nombre.replace(/^La/, "la") + " no nombra al profe Oscar",
+    igual("el texto de " + A.PROFES[profe].nombre.replace(/^La/, "la").replace(/^El/, "el") + " no nombra al profe Oscar",
       A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => /Oscar|barba/.test(t)), []);
-    igual("y dice su nombre", A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => t.indexOf(A.PROFES[profe].nombre.replace(/^La /, "")) < 0), []);
+    igual("y dice su nombre", A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => t.indexOf(A.PROFES[profe].nombre.replace(/^(La|El) /, "")) < 0), []);
   }
   igual("rutaDe: el dibujo de un profe sin mirar la academia", [A.rutaDe("karina", "hola"), A.rutaDe("nadie", "hola")],
     ["img/avatar-profe-karina/hola.webp", "img/avatar-profe-oscar/hola.webp"]);
+  igual("el profe Sebas: «El profe Sebas…» y «del profe Sebas», no «de el profe»",
+    [A.altDe(A.LISTA.find((a) => a.id === "hola"), "sebas"), A.altDe(A.LISTA.find((a) => a.id === "cara"), "sebas"), A.rutaDe("sebas", "cara")],
+    ["El profe Sebas saludando con la mano", "La cara del profe Sebas sonriendo", "img/avatar-profe-sebas/cara.webp"]);
 
   console.log("\n=== Quién ve a qué profe ===");
   const POCOCI = Object.keys(A.PROFE_DE_ACADEMIA).find((k) => A.PROFE_DE_ACADEMIA[k] === "pame");
