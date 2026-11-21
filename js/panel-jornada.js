@@ -10,7 +10,7 @@
    Solo lo ven las cuentas anotadas en la tabla vistas_en_prueba con
    «panel_jornada» (se anotan desde SQL; cada quien lee solo sus filas). A los
    demás este archivo no les hace nada. Tampoco se aplica:
-   - a quien no es alumno (el panel docente tiene otros grupos),
+   - a quien administra (su panel es otro) ni a un árbitro,
    - al panel adaptado (alumno ciego): ese ya es corto y está pensado para el
      lector de pantalla, y unas pestañas le agregarían pasos,
    - en «Ver como»: quien administra mira con SU sesión, que no está anotada.
@@ -22,12 +22,18 @@
    renderTiles() repinta la grilla. Lo que no está en el mapa no se marca y se
    ve en todas las pestañas: algo nuevo en el panel nunca queda escondido.
 
+   Quien da clase (role «profesor», sin administrar) tiene su propia versión,
+   con el mismo mecanismo y otro mapa: Inicio (abrir la clase, lo urgente, sus
+   números), Alumnos, Clases, Recursos y Cuenta. Ver «DOCENTE», abajo.
+   Mientras mira el panel de un alumno («Ver como») no se le aplica: lo que
+   está viendo es el panel de esa persona, que no está en la prueba.
+
    Ver «El panel jornada: el del alumno, con pestañas» en
    docs/decisiones/paneles.md. Lo revisa verificar-panel-jornada.js. */
 (function () {
     "use strict";
 
-    const PESTANAS = [
+    const PESTANAS_ALUMNO = [
         { id: "inicio", nombre: "Inicio", icono: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>' },
         { id: "clases", nombre: "Clases", icono: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/>' },
         { id: "entrenar", nombre: "Entrenar", icono: '<path d="M8 21h8M9 21l1-6M15 21l-1-6M7 15h10M9 15c-1-3 0-5 3-8 3 3 4 5 3 8"/><circle cx="12" cy="4" r="1.5"/>' },
@@ -38,7 +44,7 @@
     /* Las secciones fijas de clases.html, por id. Una puede vivir en dos
        pestañas («inicio clases»): la clase en vivo es lo de hoy y es también
        de Clases. */
-    const SECCIONES = {
+    const SECCIONES_ALUMNO = {
         "instalar-app": "inicio",
         "fondo-region": "inicio",
         "lado-alumno-card": "inicio",
@@ -59,7 +65,7 @@
     };
 
     // Los grupos de tarjetas, por su título (el de TILE_GROUPS en clases.js).
-    const GRUPOS = {
+    const GRUPOS_ALUMNO = {
         "Clase en vivo": "inicio clases",
         "Lo que te pone tu profesor": "inicio",
         "Estudiar": "entrenar",
@@ -80,7 +86,7 @@
        una fila de botones arriba de la pestaña. Un `grupo` deja a la vista
        solo ese grupo de tarjetas (y lo abre si está plegado); un `enlace` lleva
        a otra página. */
-    const SUBSECCIONES = {
+    const SUBSECCIONES_ALUMNO = {
         entrenar: [
             { grupo: "Estudiar", nombre: "Estudiar" },
             { grupo: "Aprender", nombre: "Aprender" },
@@ -94,6 +100,66 @@
             { enlace: "plan-rival.html", nombre: "Preparar a un rival" }
         ]
     };
+
+    /* ---------- DOCENTE: el panel de quien da clase, con pestañas ----------
+       Pedido del dueño el 21/11/2026. Mismo mecanismo, otro mapa: los grupos
+       son los de PANEL_DOCENTE en clases.js (por su título) y las secciones,
+       las que ese panel muestra a quien da clase. No trae salas ni gráficos:
+       sus números ya están en «Tus números» (#progreso-profe), con sus datos
+       reales, y aquí no se hace ninguna consulta nueva. Lo que no esté en el
+       mapa (un grupo nuevo, «Otras» no: va en Cuenta) se ve en todas las
+       pestañas. */
+    const DOCENTE = {
+        PESTANAS: [
+            { id: "inicio", nombre: "Inicio", icono: PESTANAS_ALUMNO[0].icono },
+            { id: "alumnos", nombre: "Alumnos", icono: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c1-3.5 3.5-5.5 7-5.5s6 2 7 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5c2.3.3 3.8 1.8 4.5 4.5"/>' },
+            { id: "clases", nombre: "Clases", icono: PESTANAS_ALUMNO[1].icono },
+            { id: "recursos", nombre: "Recursos", icono: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>' },
+            { id: "cuenta", nombre: "Cuenta", icono: PESTANAS_ALUMNO[4].icono }
+        ],
+        SECCIONES: {
+            "instalar-app": "inicio",
+            "fondo-region": "inicio",
+            "jornada-inicio": "inicio",
+            "lado-alumno-card": "inicio",
+            // Abrir y cerrar la clase es lo de hoy y es también de Clases.
+            "session-status-card": "inicio clases",
+            "urgente-panel": "inicio",
+            "progreso-profe": "inicio",
+            "progreso-supervisor": "inicio",
+            "favoritas": "inicio",
+            "mas-usado": "inicio",
+            "aviso-alumnos": "alumnos",
+            "lo-que-costo": "alumnos",
+            "calendario-taller": "clases",
+            "horas-taller": "clases",
+            "registro-clases": "clases"
+        },
+        GRUPOS: {
+            "Clase en vivo": "inicio clases",
+            "Tus alumnos": "alumnos",
+            "Coordinación": "alumnos",
+            "Tus clases": "clases",
+            "Aprender": "recursos",
+            "Jugar y competir": "recursos",
+            "Herramientas": "recursos",
+            "Herramientas de arbitraje": "recursos",
+            "Tu cuenta": "cuenta",
+            "Otras": "cuenta"
+        },
+        SUBSECCIONES: {},
+        // Los atajos del banner: cada uno abre su pestaña.
+        ATAJOS: [
+            { nombre: "Tus alumnos", ir: "alumnos" },
+            { nombre: "Tus clases", ir: "clases" },
+            { nombre: "Recursos", ir: "recursos" },
+            { nombre: "Tu cuenta", ir: "cuenta" }
+        ]
+    };
+
+    // Los cuatro mapas en uso: los del alumno, o los de quien da clase (armar()).
+    let PESTANAS = PESTANAS_ALUMNO, SECCIONES = SECCIONES_ALUMNO, GRUPOS = GRUPOS_ALUMNO, SUBSECCIONES = SUBSECCIONES_ALUMNO;
+    let modo = null; // "alumno" o "docente", cuando ya se armó
 
     // Lo que pasa a Perfil aunque viva dentro de «Tus clases».
     const A_PERFIL = ["puntos-ajedrez", "puntos-mes"];
@@ -313,18 +379,24 @@
         });
     }
 
-    function armar() {
+    function armar(como) {
         const app = document.getElementById("app");
         const contenedor = app && app.firstElementChild;
         if (!contenedor || document.querySelector(".jornada-nav")) return;
+        const docente = como === "docente";
+        if (docente) { PESTANAS = DOCENTE.PESTANAS; SECCIONES = DOCENTE.SECCIONES; GRUPOS = DOCENTE.GRUPOS; SUBSECCIONES = DOCENTE.SUBSECCIONES; }
+        modo = docente ? "docente" : "alumno";
+        window.PanelJornada.modo = modo;
 
-        // Perfil: un lugar propio para los puntos, que vivían dentro de «Tus clases».
-        const perfil = document.createElement("section");
-        perfil.id = "jornada-perfil";
-        perfil.setAttribute("aria-label", "Tus puntos");
-        A_PERFIL.forEach((id) => { const el = document.getElementById(id); if (el) perfil.appendChild(el); });
         const grilla = document.getElementById("tile-grid");
-        if (grilla) grilla.before(perfil);
+        if (!docente) {
+            // Perfil: un lugar propio para los puntos, que vivían dentro de «Tus clases».
+            const perfil = document.createElement("section");
+            perfil.id = "jornada-perfil";
+            perfil.setAttribute("aria-label", "Tus puntos");
+            A_PERFIL.forEach((id) => { const el = document.getElementById(id); if (el) perfil.appendChild(el); });
+            if (grilla) grilla.before(perfil);
+        }
 
         // El título de la pestaña: solo para el lector de pantalla y el foco al cambiar.
         const titulo = document.createElement("h2");
@@ -336,7 +408,7 @@
 
         // «Tus clases» se abre solo: en esta forma es lo que hay en la pestaña Clases.
         const tusClases = document.getElementById("tus-clases");
-        if (tusClases) tusClases.open = true;
+        if (tusClases && !docente) tusClases.open = true;
 
         const marco = document.createElement("div");
         marco.className = "jornada-marco";
@@ -346,12 +418,16 @@
         // Las filas de secciones del celular, justo debajo del buscador, y el Inicio nuevo.
         const buscador = document.getElementById("buscar-panel");
         const ancla = buscador ? buscador.nextSibling : titulo.nextSibling;
-        armarFilas(contenedor, ancla);
-        armarInicio(contenedor, ancla);
-        armarCabeceras(contenedor, ancla);
-        armarPortada();
+        if (docente) armarInicioDocente(contenedor, ancla);
+        else {
+            armarFilas(contenedor, ancla);
+            armarInicio(contenedor, ancla);
+            armarCabeceras(contenedor, ancla);
+            armarPortada();
+        }
 
         document.body.classList.add("jornada");
+        document.body.classList.toggle("jornada-docente", docente);
         activo = true;
         marcar();
 
@@ -534,6 +610,45 @@
         caja.append(izq, der);
         contenedor.insertBefore(caja, antes);
         llenarInicio();
+    }
+
+    /* El Inicio de quien da clase: solo el banner (el saludo y un atajo a cada
+       pestaña). Debajo quedan, tal cual, abrir la clase, lo urgente y «Tus
+       números», que el panel ya pinta con sus datos. */
+    function armarInicioDocente(contenedor, antes) {
+        const caja = el("section", "jornada-cabecera");
+        caja.id = "jornada-inicio";
+        caja.setAttribute("aria-labelledby", "jornada-docente-titulo");
+        const banner = el("div", "jornada-clase");
+        banner.id = "jornada-clase";
+        const texto = el("div", "jornada-clase-texto");
+        const titulo = el("h3", "jornada-clase-titulo", "Tu jornada de clases");
+        titulo.id = "jornada-docente-titulo";
+        const atajos = el("ul", "jornada-clase-atajos");
+        atajos.setAttribute("aria-label", "Atajos");
+        DOCENTE.ATAJOS.forEach((x) => {
+            const li = el("li");
+            const b = el("button", null, x.nombre);
+            b.type = "button";
+            b.addEventListener("click", () => ir(x.ir, true));
+            li.appendChild(b);
+            atajos.appendChild(li);
+        });
+        const nombreEl = document.getElementById("welcome-name");
+        const botones = el("div", "jornada-clase-botones");
+        const buscar = el("button", "jornada-clase-boton2", "Buscar");
+        buscar.type = "button";
+        buscar.addEventListener("click", () => { const c = document.getElementById("buscar-panel-campo"); if (c) c.focus(); });
+        botones.appendChild(buscar);
+        texto.append(
+            el("span", "jornada-clase-marca", "Academia Ajedrez Integral"), titulo,
+            el("p", "jornada-clase-linea", "Abre tu clase, mira lo urgente y encuentra a tus alumnos, en un solo lugar."),
+            atajos, el("p", "jornada-clase-saludo", saludoDeHoy(nombreEl ? nombreEl.textContent.trim() : "")), botones);
+        const dibujo = el("div", "jornada-clase-dibujo");
+        dibujo.innerHTML = ilustracion("♖", "♚");
+        banner.append(texto, dibujo);
+        caja.appendChild(banner);
+        contenedor.insertBefore(caja, antes);
     }
 
     // Los gráficos de la lista `ids`; `prefijo` hace únicos los id de sus títulos.
@@ -1007,11 +1122,19 @@
         if (!uid) return false;
         const [vista, perfil] = await Promise.all([
             sb.from("vistas_en_prueba").select("vista").eq("profile_id", uid).eq("vista", "panel_jornada").maybeSingle(),
-            sb.from("profiles").select("role").eq("id", uid).maybeSingle()
+            sb.from("profiles").select("id, role, is_admin, es_supervisor").eq("id", uid).maybeSingle()
         ]);
         // Si la base no contestó, no se sabe: null (y el tema no se toca).
         if (!vista || vista.error || !perfil || perfil.error) return null;
-        return !!(vista.data && perfil.data && perfil.data.role === "alumno");
+        if (!vista.data || !perfil.data) return false;
+        if (perfil.data.role === "alumno") return "alumno";
+        // Quien da clase y no administra: el panel docente con pestañas.
+        if (perfil.data.role !== "profesor" || perfil.data.is_admin) return false;
+        /* Mirando el panel de un alumno («Ver como»), lo que se pinta es el
+           panel de esa persona: sin pestañas, y con el tema como esté. */
+        let mirando = false;
+        try { mirando = !!(window.ModoVista && window.ModoVista.personaDe(perfil.data)) || new URLSearchParams(location.search).has("ver_como"); } catch (e) { /* sin almacenamiento */ }
+        return mirando ? "mirando" : "docente";
     }
 
     /* El aspecto del panel jornada en TODO el sitio: el tema «jornada» de
@@ -1060,14 +1183,14 @@
     cuandoSeVeaElPanel(async () => {
         const enPrueba = await pedido;
         if (enPrueba === null) return;
-        // El panel adaptado (alumno ciego) y el panel docente se quedan como están.
+        // El panel adaptado (alumno ciego) se queda como está.
         const adaptado = !!document.getElementById("panel-adaptado-nota");
-        temaDeLaPrueba(enPrueba && !adaptado);
-        if (!enPrueba || adaptado) return;
-        armar();
+        temaDeLaPrueba(!!enPrueba && !adaptado);
+        if (!enPrueba || enPrueba === "mirando" || adaptado) return;
+        armar(enPrueba);
     });
 
-    window.PanelJornada = { ir, PESTANAS, SECCIONES, GRUPOS, SUBSECCIONES, temaDeLaPrueba };
+    window.PanelJornada = { ir, PESTANAS: PESTANAS_ALUMNO, SECCIONES: SECCIONES_ALUMNO, GRUPOS: GRUPOS_ALUMNO, SUBSECCIONES: SUBSECCIONES_ALUMNO, DOCENTE, modo: null, temaDeLaPrueba };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

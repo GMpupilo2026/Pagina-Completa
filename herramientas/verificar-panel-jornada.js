@@ -2,8 +2,10 @@
    repartido en cinco pestañas, solo para las cuentas de vistas_en_prueba.
 
    Lo que se rompería callado:
-   - que a una cuenta que NO está anotada se le cambie el panel (o a una
-     profesora que sí lo está: el panel docente tiene otros grupos);
+   - que a una cuenta que NO está anotada se le cambie el panel;
+   - que a quien da clase le toquen las pestañas del alumno en vez de las
+     suyas (Inicio, Alumnos, Clases, Recursos, Cuenta), o que se le apliquen
+     mientras mira el panel de un alumno («Ver como»);
    - que una sección quede en la pestaña equivocada o escondida en todas;
    - que buscar no destape lo de las otras pestañas (el resultado no se vería);
    - que los puntos no lleguen a Perfil;
@@ -25,6 +27,7 @@ const BASE = process.env.BASE_URL || "http://localhost:8777";
 const ALUMNO = { id: "u-oscarov", role: "alumno", is_admin: false, es_coordinador: false, full_name: "Oscarov", email: "o@x.cr", grupo: "SJ" };
 const PROFE = { id: "u-profe", role: "profesor", is_admin: false, es_coordinador: false, full_name: "Karina Rojas", email: "karina@x.cr", grupo: null,
                 invitaciones_max: 10, invitaciones_usadas: 3 };
+const CLAVE_PERSONA = "ver_como_persona_v1"; // la de js/modo-vista.js
 const ANOTADO = (id) => ({ vistas_en_prueba: [{ profile_id: id, vista: "panel_jornada" }] });
 
 let fallos = 0;
@@ -79,11 +82,82 @@ async function pruebaSinAnotar(browser) {
   await ctx.close();
 }
 
-async function pruebaProfesoraAnotada(browser) {
-  console.log("\nUna profesora anotada sigue con su panel (las pestañas son del alumno)");
-  const { ctx, page } = await abrir(browser, PROFE, ANOTADO(PROFE.id));
-  igual("sin barra de pestañas", await page.$$eval(".jornada-nav", (n) => n.length), 0);
+async function pruebaDocente(browser) {
+  console.log("\nUna profesora anotada: su panel, con sus cinco pestañas");
+  const { ctx, page, errores } = await abrir(browser, PROFE, ANOTADO(PROFE.id), { viewport: { width: 1280, height: 900 } });
+  igual("las pestañas", await page.$$eval(".jornada-nav button[data-pestana]", (b) => b.map((x) => x.textContent.trim())),
+    ["Inicio", "Alumnos", "Clases", "Recursos", "Cuenta"]);
+  igual("el módulo dice que es el panel docente", await page.evaluate(() => [window.PanelJornada.modo, document.body.classList.contains("jornada-docente")]), ["docente", true]);
+  igual("abre en Inicio", await page.$eval(".jornada-nav button[aria-current='page']", (b) => b.textContent.trim()), "Inicio");
+  igual("nada del Inicio del alumno (ni salas, ni gráficos, ni Perfil)",
+    await page.evaluate(() => [document.querySelectorAll(".jornada-sala").length, document.querySelectorAll(".jornada-grafico").length, !!document.getElementById("jornada-perfil")]), [0, 0, false]);
+
+  const ver = () => page.evaluate(() => {
+    const ve = (el) => !!el && el.checkVisibility();
+    const r = { ids: {}, grupos: {} };
+    ["session-status-card", "progreso-profe", "registro-clases", "jornada-inicio", "buscar-panel"].forEach((id) => {
+      const el = document.getElementById(id);
+      r.ids[id] = el ? (el.dataset.jornada || "-") + (ve(el) ? ":ve" : ":no") : "falta";
+    });
+    document.querySelectorAll("#tile-grid > section").forEach((s) => {
+      const h = s.querySelector("h2");
+      r.grupos[((h && (h.dataset.titulo || h.textContent)) || "").trim()] = (s.dataset.jornada || "-") + (ve(s) ? ":ve" : ":no");
+    });
+    return r;
+  });
+  let v = await ver();
+  igual("todo grupo del panel docente tiene su pestaña", Object.entries(v.grupos).filter(([, x]) => x.startsWith("-")).map(([t]) => t), []);
+  cierto("hay grupos que repartir (" + Object.keys(v.grupos).join(", ") + ")", Object.keys(v.grupos).length >= 4);
+  igual("en Inicio: el banner, abrir la clase y «Tus números»", [v.ids["jornada-inicio"], v.ids["session-status-card"], v.ids["progreso-profe"]], ["inicio:ve", "inicio clases:ve", "inicio:ve"]);
+  igual("en Inicio no se ven «Tus alumnos» ni el registro de clases", [v.grupos["Tus alumnos"], v.ids["registro-clases"]], ["alumnos:no", "clases:no"]);
+  igual("el buscador (sin pestaña) se ve", v.ids["buscar-panel"], "-:ve");
+  const banner = await page.evaluate(() => {
+    const c = document.getElementById("jornada-clase");
+    return { saludo: c.querySelector(".jornada-clase-saludo").textContent, atajos: Array.from(c.querySelectorAll(".jornada-clase-atajos button")).map((x) => x.textContent) };
+  });
+  cierto("el banner saluda con la hora y la fecha de Costa Rica", /^Buen(os días|as tardes|as noches), Karina\. /.test(banner.saludo), banner.saludo);
+  igual("y sus atajos llevan a las otras pestañas", banner.atajos, ["Tus alumnos", "Tus clases", "Recursos", "Tu cuenta"]);
+
+  await page.click(".jornada-nav button[data-pestana='alumnos']");
+  v = await ver();
+  igual("en Alumnos se ve «Tus alumnos»", v.grupos["Tus alumnos"], "alumnos:ve");
+  igual("y no «Tus números» ni «Tus clases»", [v.ids["progreso-profe"], v.grupos["Tus clases"]], ["inicio:no", "clases:no"]);
+  igual("el foco va al título de la pestaña", await page.evaluate(() => document.activeElement && document.activeElement.id + "=" + document.activeElement.textContent), "jornada-titulo=Alumnos");
+
+  await page.click(".jornada-nav button[data-pestana='clases']");
+  v = await ver();
+  igual("en Clases: «Tus clases», el registro y abrir la clase", [v.grupos["Tus clases"], v.ids["registro-clases"], v.ids["session-status-card"]], ["clases:ve", "clases:ve", "inicio clases:ve"]);
+
+  await page.click(".jornada-nav button[data-pestana='cuenta']");
+  v = await ver();
+  igual("en Cuenta se ve «Tu cuenta»", v.grupos["Tu cuenta"], "cuenta:ve");
+
+  await page.fill("#buscar-panel-campo", "tareas");
+  await page.waitForTimeout(250);
+  v = await ver();
+  igual("al buscar se ve lo de otra pestaña", v.grupos["Tus alumnos"].endsWith(":ve"), true);
+  await page.fill("#buscar-panel-campo", "");
+  igual("sin errores", errores, []);
   await ctx.close();
+
+  console.log("\nLa misma profesora, en el celular y mirando el panel de un alumno");
+  const c = await abrir(browser, PROFE, ANOTADO(PROFE.id), { viewport: { width: 360, height: 740 } });
+  const barra = await c.page.evaluate(() => {
+    const nav = document.querySelector(".jornada-nav");
+    const r = nav.getBoundingClientRect();
+    const desborda = Array.from(nav.querySelectorAll("button[data-pestana]")).filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim());
+    return { fija: getComputedStyle(nav).position, abajo: Math.round(r.bottom) === window.innerHeight, desborda, dentro: Math.round(r.right) <= window.innerWidth };
+  });
+  igual("la barra va fija abajo, entra en la pantalla y ningún nombre se corta", barra, { fija: "fixed", abajo: true, desborda: [], dentro: true });
+  await c.ctx.close();
+
+  // «Ver como»: lo que se pinta es el panel de esa persona, sin pestañas.
+  const persona = JSON.stringify({ id: "u-alumna", nombre: "Una alumna", es_coordinador: false, tipo: "alumno", de: PROFE.id });
+  const conAlumna = Object.assign(ANOTADO(PROFE.id), { rpc: { alumnos_del_profesor_con_nombre: [{ id: "u-alumna", full_name: "Una alumna" }] } });
+  const m = await abrir(browser, PROFE, conAlumna, {}, "", { [CLAVE_PERSONA]: persona });
+  igual("(se está mirando a la alumna: el panel lleva su nombre)", await m.page.$eval("#welcome-name", (e) => e.textContent), "Una");
+  igual("mirando el panel de un alumno, sin pestañas", await m.page.$$eval(".jornada-nav", (n) => n.length), 0);
+  await m.ctx.close();
 }
 
 async function pruebaPestanas(browser) {
@@ -474,7 +548,7 @@ async function pruebaHash(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
-    for (const p of [pruebaSinAnotar, pruebaProfesoraAnotada, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash]) await p(browser);
+    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash]) await p(browser);
   } finally {
     await browser.close();
   }

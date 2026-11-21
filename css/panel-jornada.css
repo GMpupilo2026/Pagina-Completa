@@ -1,5 +1,5 @@
-/* El panel jornada (js/panel-jornada.js): el panel del alumno repartido en
-   cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
+/* El panel jornada (js/panel-jornada.js): el panel del alumno —y el de
+   quien da clase, con su propio mapa— repartido en cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
    que a quien no está en la prueba esta hoja no le cambia nada.
    Los colores salen de las variables del tema (--c-brand-*, --c-accent-*),
    así que siguen al tema de plataforma elegido y al modo oscuro. Contraste

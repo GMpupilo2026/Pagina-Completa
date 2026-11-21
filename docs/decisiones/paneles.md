@@ -5255,9 +5255,10 @@ migración `20261121064012`, con las dos vistas de Oscarov: `panel_jornada` y
 `rival_profe`. Es una foto del grupo de ese día: quien entre después a SJ se
 anota con otro insert igual. No es la academia «CCDR San José» entera: sus dos
 alumnos del grupo «ciegos», el de ADAPZ y el que no tiene grupo no se
-anotaron. La cuenta «Profe Oscar», profesor, lleva solo `rival_profe`,
-migración `20261121064524`: el panel jornada no se aplica a quien no es
-alumno). Es la forma del panel del alumno de
+anotaron. La cuenta «Profe Oscar», profesor, lleva `rival_profe`
+(migración `20261121064524`) y `panel_jornada` (`20261121080928`), que a
+quien da clase le enciende la versión docente: ver «El panel docente, con
+pestañas», abajo). Es la forma del panel del alumno de
 Chessgora llevada a `clases.html`: lo de hoy primero y el resto repartido en
 pestañas, en vez de una sola página con seis grupos de tarjetas que en el
 celular mide varias pantallas aunque se plieguen. Antes se probó como
@@ -5314,10 +5315,33 @@ el sitio, con una sola cuenta.
 - **Lector de pantalla.** La barra es un `<nav>` con botones, y la pestaña
   abierta lleva `aria-current="page"` además de su fondo. Al cambiar de
   pestaña el foco va a un título escondido con el nombre de la pestaña.
-- **Dónde no se aplica**: a quien no es alumno (el panel docente tiene otros
-  grupos), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
+- **Dónde no se aplica**: a quien administra ni a un árbitro (quien da clase
+  tiene su versión, abajo), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
   lector, y las pestañas le agregarían pasos) y en «Ver como» (quien
   administra mira con su sesión, que no está anotada).
+- **El panel docente, con pestañas** (pedido del dueño el 21/11/2026, para
+  probarlo con la cuenta «Profe Oscar»). La misma vista, `panel_jornada`, y
+  el mismo módulo, con otro mapa (`DOCENTE` en `js/panel-jornada.js`): a un
+  alumno anotado le toca el suyo y a quien da clase (`role` «profesor», sin
+  administrar), este. Cinco pestañas: **Inicio** (un banner con el saludo y
+  un atajo a cada pestaña, «También eres alumno», abrir y cerrar la clase,
+  lo urgente, «Tus números», lo de supervisión, las favoritas, lo que más
+  usa y el grupo «Clase en vivo»), **Alumnos** («Tus alumnos»,
+  «Coordinación», el aviso a los alumnos y «Lo que costó»), **Clases** («Tus
+  clases», el registro de clases, el calendario del taller y otra vez abrir
+  la clase), **Recursos** («Aprender», «Jugar y competir» y «Herramientas»)
+  y **Cuenta** («Tu cuenta» y «Otras»).
+  - **Ninguna consulta nueva y ningún número nuevo**: no trae salas ni
+    gráficos. Los números de quien da clase ya están en «Tus números», con
+    sus datos; repetirlos en otra tarjeta sería una segunda copia.
+  - Los grupos son los de `PANEL_DOCENTE` en `clases.js`, buscados por su
+    título. Uno nuevo que no esté en el mapa se ve en todas las pestañas, y
+    `verificar-panel-jornada.js` pide que ninguno quede sin pestaña.
+  - La pestaña se llama «Recursos» y no «Herramientas» porque en un celular
+    de 360 px, con cinco pestañas, «Herramientas» no entra en su columna.
+  - **Mirando el panel de un alumno («Ver como») no se aplica**: lo que se
+    pinta es el panel de esa persona. El tema sí queda puesto.
+  - Quien administra sigue sin pestañas: su panel es otro (`ADMIN_GROUPS`).
 - **La marca la pone la base, no la pantalla.** `vistas_en_prueba`
   (migraciones `20261118214820` y `20261118231559`): sin política de
   escritura y, desde afuera, solo `SELECT` para `authenticated` (Supabase
