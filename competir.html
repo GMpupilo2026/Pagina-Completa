@@ -99,6 +99,16 @@
                 </div>
             </a>
 
+            <!-- El Elo interno, uno por modalidad (js/elo-juego.js; lo lleva la
+                 base). Ver «El Elo interno, uno por modalidad» en
+                 docs/decisiones/juegos-y-torneos.md. -->
+            <div id="mi-elo" hidden class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mb-6">
+                <h2 class="font-serif text-lg font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📈</span> Tu Elo de Ajedrez Integral</h2>
+                <p class="text-sm text-brand-500 dark:text-brand-300 mb-3">Uno por modalidad, sin importar el ritmo: bala, blitz y rápidas mueven el mismo número. Sube y baja con cada partida que terminas contra otra persona.</p>
+                <ul id="mi-elo-lista" class="space-y-1 text-sm text-brand-700 dark:text-brand-200"></ul>
+                <p id="mi-elo-vacio" hidden class="text-sm text-brand-450 dark:text-brand-350">Todavía no tienes Elo: aparece cuando termines tu primera partida contra otra persona. Todos empiezan en 1200.</p>
+            </div>
+
             <!-- Quién está conectado ahora y a quién se puede retar. Es de todos:
                  alumnos y profesores lo ven igual. -->
             <div id="en-linea-caja" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mb-6">
@@ -160,6 +170,7 @@
     <script src="js/avisos.js"></script>
     <script src="js/main.js"></script>
     <script src="js/juegos-comun.js"></script>
+    <script src="js/elo-juego.js"></script>
     <script src="js/partida-revision.js"></script>
     <script src="js/avatar-profe-oscar.js"></script>
     <script src="js/competir.js"></script>

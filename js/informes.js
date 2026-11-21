@@ -951,6 +951,27 @@
             if (window.FotoPerfil) FotoPerfil.poner(foto, persona.id, nombre);
             else foto.dataset.inicial = nombre.trim().charAt(0).toUpperCase();
             pintarRatingTactico(persona.id);
+            pintarEloDeJuego(persona.id);
+        }
+
+        /* Su Elo interno, uno por modalidad (elo_juego, con la RLS de quien
+           mira): el que mueven sus partidas contra otras personas. Ver «El Elo
+           interno, uno por modalidad» en docs/decisiones/juegos-y-torneos.md. */
+        let eloPedido = null;
+        async function pintarEloDeJuego(alumnoId) {
+            const el = document.getElementById("informe-persona-elo");
+            if (!el || !window.EloJuego) return;
+            el.hidden = true;
+            eloPedido = alumnoId;
+            const filas = await EloJuego.leer(sb, alumnoId);
+            if (eloPedido !== alumnoId) return;
+            const texto = EloJuego.resumen(filas, (id) => {
+                const v = typeof VARIANTS !== "undefined" && VARIANTS.find((x) => x.id === id);
+                return v ? v.label : id;
+            });
+            if (!texto) return;
+            el.textContent = "Elo de partidas: " + texto;
+            el.hidden = false;
         }
 
         /* Su rating táctico: el mismo número que ve el alumno en Ejercicios por

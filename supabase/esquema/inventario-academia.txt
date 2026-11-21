@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121165241
+# al-dia-con: 20261121180832
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -128,6 +128,8 @@ tabla  diagnostico_sesiones  rls=true
 tabla  diagnosticos_publicos  rls=true
 tabla  dias_sin_clase  rls=true
 tabla  elo_historial  rls=true
+tabla  elo_juego  rls=true
+tabla  elo_juego_partidas  rls=true
 tabla  elo_nacional_activos  rls=true
 tabla  encargados  rls=true
 tabla  encuesta_curso_respuestas  rls=true
@@ -1453,6 +1455,22 @@ columna  elo_historial.nacional  integer
 columna  elo_historial.nombre  text
 columna  elo_historial.periodo  date
 columna  elo_historial.student_id  uuid
+columna  elo_juego.actualizado  timestamp with time zone
+columna  elo_juego.elo  numeric(7,2)
+columna  elo_juego.mejor  numeric(7,2)
+columna  elo_juego.partidas  integer
+columna  elo_juego.player_id  uuid
+columna  elo_juego.variant  text
+columna  elo_juego_partidas.antes  numeric(7,2)
+columna  elo_juego_partidas.despues  numeric(7,2)
+columna  elo_juego_partidas.en  timestamp with time zone
+columna  elo_juego_partidas.id  bigint
+columna  elo_juego_partidas.player_id  uuid
+columna  elo_juego_partidas.puntos  numeric(2,1)
+columna  elo_juego_partidas.rival_antes  numeric(7,2)
+columna  elo_juego_partidas.rival_id  uuid
+columna  elo_juego_partidas.room_id  uuid
+columna  elo_juego_partidas.variant  text
 columna  elo_nacional_activos.club  text
 columna  elo_nacional_activos.consultado_en  timestamp with time zone
 columna  elo_nacional_activos.edad  smallint
@@ -3382,6 +3400,7 @@ funcion  elegir_plan(p_id uuid, p_plan text, p_version_terminos text, p_version_
 funcion  elegir_titulo_rango(p_titulo text)  definer  anon=false  auth=true
 funcion  eliminar_plan_cobro(p_plan uuid, p_anular_sin_pagos boolean)  definer  anon=false  auth=true
 funcion  elo_de_alumno(p_alumno uuid)  invoker  anon=false  auth=true
+funcion  elo_de_partida(p_sala uuid)  definer  anon=false  auth=true
 funcion  emitir_certificado(p_alumno uuid, p_curso text)  definer  anon=false  auth=true
 funcion  encuesta_curso_publica(p_slug text)  definer  anon=true  auth=true
 funcion  encuesta_mis_profesores()  invoker  anon=false  auth=true
@@ -3518,6 +3537,8 @@ funcion  interno.cuenta_cobro_estado(p_cuenta uuid)  definer  anon=false  auth=t
 funcion  interno.cuentas_invitado_abiertas(p_hoy date)  invoker  anon=false  auth=false
 funcion  interno.cuestionario_del_renglon(p_item uuid)  definer  anon=false  auth=false
 funcion  interno.dias_entrenados(p_alumno uuid, p_lunes date)  definer  anon=false  auth=false
+funcion  interno.elo_juego_al_terminar()  definer  anon=false  auth=false
+funcion  interno.elo_juego_aplicar(p_sala game_rooms, p_en timestamp with time zone)  definer  anon=false  auth=false
 funcion  interno.emitir_cobros(p_hasta date, p_suscripcion uuid)  definer  anon=false  auth=false
 funcion  interno.emitir_recibo(p_alumno uuid, p_fecha date, p_metodo text, p_referencia text, p_nota text, p_emitido_por uuid)  definer  anon=false  auth=false
 funcion  interno.enlaces_de_sala_validos(p jsonb)  invoker  anon=true  auth=true
@@ -4207,6 +4228,8 @@ politica  dias_sin_clase  dias_sin_clase_delete  DELETE
 politica  dias_sin_clase  dias_sin_clase_insert  INSERT
 politica  dias_sin_clase  dias_sin_clase_select  SELECT
 politica  elo_historial  elo_historial_select  SELECT
+politica  elo_juego  elo_juego_select  SELECT
+politica  elo_juego_partidas  elo_juego_partidas_select  SELECT
 politica  elo_nacional_activos  elo_nacional_activos_con_herramienta  SELECT
 politica  encargados  encargados_delete  DELETE
 politica  encargados  encargados_insert  INSERT
@@ -4678,6 +4701,7 @@ trigger  formularios  formularios_academia_propia
 trigger  fourplayer_games  reloj_de_partida
 trigger  game_rooms  arena_anotar_resultado
 trigger  game_rooms  disparar_fin_de_partida
+trigger  game_rooms  elo_juego_al_terminar
 trigger  game_rooms  fen_inicial_de_partida
 trigger  game_rooms  game_rooms_exige_acceso
 trigger  game_rooms  game_rooms_ligar_a_la_clase
@@ -5038,6 +5062,11 @@ indice  dias_sin_clase  dias_sin_clase_fecha
 indice  dias_sin_clase  dias_sin_clase_pkey
 indice  dias_sin_clase  dias_sin_clase_un_dia
 indice  elo_historial  elo_historial_pkey
+indice  elo_juego  elo_juego_pkey
+indice  elo_juego_partidas  elo_juego_partidas_pkey
+indice  elo_juego_partidas  elo_juego_partidas_player_idx
+indice  elo_juego_partidas  elo_juego_partidas_rival_id_fk
+indice  elo_juego_partidas  elo_juego_partidas_room_id_player_id_key
 indice  elo_nacional_activos  elo_nacional_activos_fide_id_key
 indice  elo_nacional_activos  elo_nacional_activos_pkey
 indice  encargados  encargados_creado_por_fk
@@ -6090,6 +6119,8 @@ grant  dias_sin_clase  authenticated  UPDATE
 grant  elo_historial  authenticated  REFERENCES
 grant  elo_historial  authenticated  SELECT
 grant  elo_historial  authenticated  TRIGGER
+grant  elo_juego  authenticated  SELECT
+grant  elo_juego_partidas  authenticated  SELECT
 grant  elo_nacional_activos  authenticated  REFERENCES
 grant  elo_nacional_activos  authenticated  SELECT
 grant  elo_nacional_activos  authenticated  TRIGGER

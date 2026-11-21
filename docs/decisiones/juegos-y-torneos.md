@@ -1062,6 +1062,79 @@ empezar una sola vez, la cola, ir a la partida, entrar tarde, el final, y que
 `TorneoSync` no cierre una arena. Probado que salta: sin el `return` de la
 arena en `maybeFinishRound`, o pintando el nombre con `innerHTML`.
 
+## El Elo interno, uno por modalidad
+
+Lo pidió el dueño (21/11/2026): un Elo propio de Ajedrez Integral, **uno por
+cada tipo de partida y sin importar el ritmo**. En Ajedrez estándar, bala,
+blitz y rápidas mueven el mismo número; y lo mismo en Crazyhouse, Cartas,
+Duelo, Niebla, Abrazos, Camaleón, A ciegas, Vampiro, Volcanes y Misiones.
+Hasta ahí había tres números y ninguno salía de jugar contra otra persona: el
+rating táctico (de los ejercicios), el Elo oficial (FIDE o nacional, viene de
+afuera) y la fuerza del diagnóstico (una medición puntual).
+
+- **Lo lleva la base** (migración `*_elo_de_juego.sql`): el trigger
+  `elo_juego_al_terminar` sobre `game_rooms` lo mueve cuando la partida pasa
+  a `finished`, igual que el resultado de una arena. El navegador no manda
+  nada: solo lo pide y lo dice (`js/elo-juego.js`).
+- **Sí se guarda, y es la excepción a «lo derivado se calcula».** El cambio
+  de una partida depende del Elo que tenía el RIVAL en ese momento, que sale
+  de todas las partidas de todos; la RLS no le deja ver eso a nadie y
+  recalcularlo en cada lectura sería recorrer la tabla entera. Es un acta:
+  `elo_juego` (el número de hoy, las partidas y el mejor, por persona y
+  modalidad) y `elo_juego_partidas` (cuánto se movió en cada partida).
+- **La cuenta es la del rating táctico**, para que los dos números se lean
+  igual: arranca en 1200; K = 40 las primeras 20 partidas de esa modalidad,
+  24 hasta las 60 y 16 después; entre 400 y 3000. Cada jugador usa su K, así
+  que una partida no siempre suma y resta lo mismo. Se guarda con decimales
+  y se muestra redondeado: el cambio que se ve es la resta de los dos
+  redondeos, para que «1220 (+12)» siempre cuadre con el 1208 de antes.
+- **Qué cuenta:** una partida de a dos terminada con resultado y con al
+  menos una jugada de cada lado. La que se abandona antes de empezar no
+  mueve nada (había 23 de esas solo en estándar). Duelo no usa `moves`: ahí
+  se cuentan las rondas de `duelo_state`. Las partidas contra el bot, las de
+  4 jugadores y el relevo no están en `game_rooms` y no cuentan. Las de
+  torneo, las de arena y las que se juegan durante una clase sí.
+- **Una sala se anota una sola vez**: índice único `(room_id, player_id)`, y
+  la función sale si ya hay historia de esa sala (una partida reabierta y
+  vuelta a terminar no cuenta dos veces). Las dos filas de `elo_juego` se
+  toman siempre en el mismo orden, para que dos partidas que terminan a la
+  vez con un jugador en común no se traben.
+- **Si la cuenta falla, la partida termina igual** (el trigger atrapa el
+  error y deja un aviso en el registro): un Elo sin anotar se nota y se
+  arregla; una partida que no se puede terminar, no.
+- **Quién ve qué.** Nadie escribe las tablas desde afuera (solo `select`, y
+  sin políticas de escritura). Las lee cada quien lo suyo, su profesor
+  (`interno.alumnos_de`, el conjunto una vez), quien supervisa y quien
+  administra. El Elo del rival sale de `elo_de_partida(p_sala)`, que lo da a
+  quien puede ver el nombre de ese jugador (`nombres_de_jugadores`): una sola
+  regla para «quién ve con quién juego».
+- **Las partidas que ya se habían jugado se cargaron** al aplicar la
+  migración, en el orden en que se crearon: el Elo arranca con la historia
+  de cada quien y no en 1200 para todos.
+- **Lo que la base NO comprueba**, como en el resto de Juegos: que el
+  resultado que escribió el navegador sea el de verdad. Quien falsee un
+  resultado también falsea su Elo; la revisión de las partidas terminadas
+  («Ya la revisé») es la que lo ve.
+
+**Dónde se ve.** En la página de cada partida, debajo del estado: «Tu Elo en
+esta modalidad: 1220 · el de tu rival: 1180», y al terminar con el cambio
+(«1232 (+12)», con el signo menos de verdad); a quien mira, blancas y negras.
+En Competir, «Tu Elo de Ajedrez Integral», por modalidad. En el informe de
+cada alumno, «Elo de partidas», junto al rating táctico.
+
+Comprobado **impersonando roles en SQL**, dentro de una transacción que se
+deshizo, con un profesor y tres alumnas suyas: quien gana pasa de 1200 a 1220
+y quien pierde a 1180; reabrir la partida y volver a terminarla no cuenta dos
+veces; la de una sola jugada no mueve nada; tras unas tablas quedan en 1217,71
+y 1182,29; `elo_de_partida()` da el Elo de las dos y el cambio (nulo en la que
+no contó); otra alumna no ve esas filas, el profesor sí, y sin sesión no se
+lee nada. Ya aplicada, las tablas quedaron solo con `select` para
+`authenticated` y la carga dejó 175 Elos de 87 jugadores.
+
+**Al tocarlo** (`js/elo-juego.js`, las seis páginas de juego, `js/competir.js`,
+`js/informes.js` o la migración), correr
+`node herramientas/verificar-todo.js elo-juego profesor-juega torneo-arena`.
+
 ## Competir: retar y las listas de partidas tienen su propia página
 
 «🟢 En línea ahora», «Partidas en curso» y «Partidas terminadas» vivían en
