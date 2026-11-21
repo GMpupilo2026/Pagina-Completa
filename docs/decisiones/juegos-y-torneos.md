@@ -5342,6 +5342,14 @@ encuentre su mesa al entrar**, de lejos.
   respaldo sin avisar. Va en `--letra-n`; «MESA», el título y la categoría
   siguen con la de la página. La ventana trae una muestra («MESA 12») con la
   letra y el color elegidos.
+- **El tamaño del número** se elige en cuatro (lo pidió el dueño el mismo
+  21/11): Pequeño, Mediano, Grande (el de siempre) y Muy grande
+  (`NUMEROS_TAMANOS`: 0,7 · 0,85 · 1 · 1,15 del tamaño automático, en
+  `--escala-n`). Sigue ajustándose a cuántos van por hoja. Medido con dos
+  cifras, las seis letras y de 1 a 12 por hoja, «Muy grande» se salía 3 px
+  por arriba y por abajo con 6 por hoja: el CSS le pone un tope de alto
+  (54cqh con «MESA» encima, 64cqh al lado), así es lo más grande que entra.
+  El de siempre entraba en todas.
 - **La impresión espera a la letra** (`document.fonts.load`, además de los
   logos): una que todavía no se usó en la página no está bajada, y la primera
   hoja saldría con la de respaldo.

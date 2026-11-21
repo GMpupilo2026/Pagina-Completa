@@ -172,6 +172,11 @@
     quicksand: "Quicksand, Arial, sans-serif",
     comic: "'Comic Neue', 'Comic Sans MS', sans-serif",
   };
+  // El tamaño del número: cuánto del tamaño automático (el que cabe en el
+  // cartel). El CSS le pone además un tope de alto, así «Muy grande» es lo
+  // más grande que entra sin pisar la franja ni el pie, con dos cifras y en
+  // cualquier letra (lo mide verificar-pareo-numeros-mesa.js).
+  const NUMEROS_TAMANOS = ["0.7", "0.85", "1", "1.15"];
 
   // Los torneos cuyas mesas se numeran: los del evento, si el torneo abierto
   // está en uno con otros; si no, él solo.
@@ -227,6 +232,10 @@
     const letra = el("select", { id: "pi-numeros-letra", class: C.campo, "aria-describedby": "pi-numeros-muestra" },
       Object.keys(NUMEROS_LETRAS).map((k, i) => el("option", { value: k, texto: nombresLetra[i] || k })));
     letra.value = NUMEROS_LETRAS[guardado.letra] ? guardado.letra : "merriweather";
+    const nombresTamano = tx("numerosTamanos").split("|");
+    const tamano = el("select", { id: "pi-numeros-tamano", class: C.campo },
+      NUMEROS_TAMANOS.map((k, i) => el("option", { value: k, texto: nombresTamano[i] || k })));
+    tamano.value = NUMEROS_TAMANOS.includes(guardado.tamano) ? guardado.tamano : "1";
     // Una muestra con la letra y el color elegidos, para ver antes de imprimir.
     const muestra = el("p", { id: "pi-numeros-muestra", class: "pi-numeros-muestra mt-2", "aria-label": tx("numerosMuestra") },
       el("span", { class: "pi-numeros-muestra-mesa", texto: tx("mesa") }), " ", el("span", { class: "pi-numeros-muestra-n", texto: "12" }));
@@ -234,8 +243,9 @@
       muestra.style.setProperty("--letra-n", NUMEROS_LETRAS[letra.value]);
       muestra.style.setProperty("--color-n", colorN.value || color.value);
       muestra.style.setProperty("--color", color.value);
+      muestra.style.setProperty("--escala-n", tamano.value);
     };
-    for (const s of [letra, color, colorN]) s.addEventListener("change", ponerMuestra);
+    for (const s of [letra, color, colorN, tamano]) s.addEventListener("change", ponerMuestra);
     ponerMuestra();
     const conCategoria = el("input", { id: "pi-numeros-categoria", type: "checkbox", checked: lista.length > 1 });
     const cuenta = el("p", { id: "pi-numeros-cuenta", class: "text-sm font-semibold mt-3", role: "status" });
@@ -253,7 +263,8 @@
       el("label", { for: "pi-numeros-por-hoja", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosPorHoja") }), porHoja,
       el("label", { for: "pi-numeros-color", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColor") }), color,
       el("label", { for: "pi-numeros-color-n", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColorN") }), colorN,
-      el("label", { for: "pi-numeros-letra", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosLetra") }), letra, muestra,
+      el("label", { for: "pi-numeros-letra", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosLetra") }), letra,
+      el("label", { for: "pi-numeros-tamano", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosTamano") }), tamano, muestra,
       el("div", { class: "flex items-center gap-2 mt-3" }, conCategoria, el("label", { for: "pi-numeros-categoria", class: "text-sm", texto: tx("numerosCategoria") })),
       el("p", { id: "pi-numeros-logo", class: C.nota + " mt-3", texto: textoLogoNumeros(mesas) }),
       cuenta,
@@ -263,8 +274,8 @@
     cancelarB.addEventListener("click", cerrar);
     d.addEventListener("cancel", (e) => { e.preventDefault(); cerrar(); });
     imprimirB.addEventListener("click", () => {
-      const op = { porHoja: Number(porHoja.value), color: color.value, colorN: colorN.value || color.value, letra: letra.value, categoria: conCategoria.checked };
-      escribir(CLAVE_NUMEROS, JSON.stringify({ porHoja: op.porHoja, color: op.color, colorN: colorN.value, letra: op.letra }));
+      const op = { porHoja: Number(porHoja.value), color: color.value, colorN: colorN.value || color.value, letra: letra.value, tamano: tamano.value, categoria: conCategoria.checked };
+      escribir(CLAVE_NUMEROS, JSON.stringify({ porHoja: op.porHoja, color: op.color, colorN: colorN.value, letra: op.letra, tamano: op.tamano }));
       cerrar();
       imprimirNumerosDeMesa(ev, lista, mesas, op);
     });
@@ -280,7 +291,8 @@
     const titulo = (ev && ev.nombre) || (lista[0] && lista[0].nombre) || "";
     const hojas = [];
     for (let i = 0; i < mesas.length; i += op.porHoja) {
-      hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color + ";--color-n:" + op.colorN + ";--letra-n:" + (NUMEROS_LETRAS[op.letra] || NUMEROS_LETRAS.merriweather) },
+      hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color + ";--color-n:" + op.colorN + ";--letra-n:" + (NUMEROS_LETRAS[op.letra] || NUMEROS_LETRAS.merriweather)
+        + ";--escala-n:" + (NUMEROS_TAMANOS.includes(op.tamano) ? op.tamano : "1") },
         mesas.slice(i, i + op.porHoja).map((x) => { const arriba = x.logo || logoOrg; return el("div", { class: "pi-numero", "data-numero": String(x.n) },
           el("div", { class: "pi-numero-cab" },
             el("img", { class: "pi-numero-logo", src: arriba || AI, alt: "" }),

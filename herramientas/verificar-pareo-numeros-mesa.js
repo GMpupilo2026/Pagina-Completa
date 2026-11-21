@@ -90,6 +90,7 @@ async function imprimirCon(page, porHoja, opciones) {
   if (opciones && opciones.color) await page.selectOption("#pi-numeros-color", opciones.color);
   if (opciones && opciones.colorN !== undefined) await page.selectOption("#pi-numeros-color-n", opciones.colorN);
   if (opciones && opciones.letra) await page.selectOption("#pi-numeros-letra", opciones.letra);
+  if (opciones && opciones.tamano) await page.selectOption("#pi-numeros-tamano", opciones.tamano);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -221,6 +222,70 @@ async function pruebaEvento(browser) {
   await ctx.close();
 }
 
+// Que cada número (con «MESA» al lado, si va al lado) quepa en su cartel sin
+// pisar la franja de arriba ni el pie: se mide el renglón del número contra
+// la caja del medio, en todos los carteles de la impresión.
+async function todosCaben(page) {
+  await page.setViewportSize({ width: 771, height: 1000 });
+  await page.emulateMedia({ media: "print" });
+  const r = await page.evaluate(() => [...document.querySelectorAll(".pi-numero")].map((c) => {
+    const caja = c.getBoundingClientRect();
+    const cab = c.querySelector(".pi-numero-cab").getBoundingClientRect();
+    const pie = c.querySelector(".pi-numero-pie").getBoundingClientRect();
+    const n = c.querySelector(".pi-numero-n").getBoundingClientRect();
+    const m = c.querySelector(".pi-numero-mesa").getBoundingClientRect();
+    const t = 1;
+    const dentro = (x) => x.top >= cab.bottom - t && x.bottom <= pie.top + t && x.left >= caja.left - t && x.right <= caja.right + t;
+    return { numero: c.dataset.numero, cabe: dentro(n) && dentro(m) && (m.right <= n.left + t || m.bottom <= n.top + t), tam: parseFloat(getComputedStyle(c.querySelector(".pi-numero-n")).fontSize) };
+  }));
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  return r;
+}
+
+async function pruebaTamano(browser) {
+  console.log("\n=== El tamaño del número ===");
+  // 23 jugadores: mesas 1 a 12, para probar con dos cifras.
+  const a = T.nuevo({ nombre: "PRUEBA TAMAÑO", rondasTotales: 5, jugadores: Array.from({ length: 23 }, (_, i) => persona(i + 1)) });
+  const { ctx, page, errores } = await P.abrirPagina(browser, BASE, "", sembrar([["ta", a]], "ta"));
+  await contarImpresiones(page);
+  await page.click('[data-ficha="rondas"]');
+  await page.click("#pi-numeros-mesa-antes");
+  await page.waitForSelector(dialogo);
+  igual("cuatro tamaños, el de siempre de entrada", [await page.inputValue("#pi-numeros-tamano"), await page.$$eval("#pi-numeros-tamano option", (l) => l.map((x) => x.textContent))],
+    ["1", ["Pequeño", "Mediano", "Grande (el de siempre)", "Muy grande"]]);
+  const antes = await page.$eval(".pi-numeros-muestra-n", (n) => parseFloat(getComputedStyle(n).fontSize));
+  await page.selectOption("#pi-numeros-tamano", "0.7");
+  ok(await page.$eval(".pi-numeros-muestra-n", (n) => parseFloat(getComputedStyle(n).fontSize)) < antes, "la muestra se achica con «Pequeño»");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+
+  const tam = {};
+  for (const t of ["0.7", "1", "1.15"]) {
+    await page.click("#pi-numeros-mesa-antes");
+    await imprimirCon(page, 6, { tamano: t, letra: "merriweather" });
+    tam[t] = (await todosCaben(page))[0].tam;
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  }
+  ok(tam["0.7"] < tam["1"] && tam["1"] < tam["1.15"] && Math.abs(tam["0.7"] / tam["1"] - 0.7) < 0.02, "el número cambia de tamaño: " + ["0.7", "1", "1.15"].map((t) => Math.round(tam[t]) + " px").join(" · "));
+  // El más grande, con la letra más ancha y dos cifras, en cada cantidad por hoja.
+  const malos = [];
+  for (const letra of ["merriweather", "inter", "atkinson", "cinzel", "quicksand", "comic"]) {
+    for (const porHoja of [1, 2, 4, 6, 8, 10, 12]) {
+      await page.click("#pi-numeros-mesa-antes");
+      await imprimirCon(page, porHoja, { tamano: "1.15", letra });
+      await page.evaluate((f) => document.fonts.load("700 100px " + f, "0123456789"), letra === "comic" ? "'Comic Neue'" : letra === "atkinson" ? "'Atkinson Hyperlegible'" : letra[0].toUpperCase() + letra.slice(1));
+      for (const x of await todosCaben(page)) if (!x.cabe) malos.push(letra + " · " + porHoja + " por hoja · mesa " + x.numero);
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    }
+  }
+  ok(!malos.length, "«Muy grande» cabe siempre: las seis letras, de 1 a 12 por hoja, con dos cifras, sin pisar la franja ni el pie", malos.slice(0, 8).join(" | "));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y el tamaño queda guardado", await page.inputValue("#pi-numeros-tamano"), "1.15");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+  ok(!errores.length, "sin errores en la página", errores.join(" | "));
+  await ctx.close();
+}
+
 async function pruebaLogoDelTorneo(browser) {
   console.log("\n=== El logo de cada torneo ===");
   const EV = { id: "ev2", nombre: "PRUEBA EVENTO LOGOS" };
@@ -277,6 +342,7 @@ async function pruebaLogoDelTorneo(browser) {
     await pruebaTorneoSolo(browser);
     await pruebaEvento(browser);
     await pruebaLogoDelTorneo(browser);
+    await pruebaTamano(browser);
   } catch (e) {
     mal("la prueba se cayó", e && e.stack);
   }
