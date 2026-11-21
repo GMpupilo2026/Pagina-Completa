@@ -17,7 +17,8 @@
  * evaluación de Stockfish (js/preparacion-motor.js, que se carga solo
  * entonces). Con un torneo, «Proyectar en la sala»: todas las mesas en
  * pantalla completa, de a 6, rotando. Si quien transmite eligió un retraso,
- * se dice arriba.
+ * se dice arriba. Con «&pantalla» (pantalla-hotel.html), el proyector desde
+ * el arranque, sin el menú del sitio y solo con las mesas que transmiten.
  * Ver «La partida en vivo desde la cámara» en docs/decisiones/juegos-y-torneos.md.
  */
 (function () {
@@ -35,6 +36,10 @@
     let abrirMesa = null;       // «m3»: la que pide el enlace (&m=3, el de un alumno en una simultánea)
     let paso = null;            // la jugada que se repasa; null = en vivo
     let proyectando = false, pagina = 0;
+    // «&pantalla» (la pantalla de los televisores, pantalla-hotel.html): el
+    // proyector desde el arranque, sin el menú del sitio y solo las mesas con
+    // cámara: las que no transmiten no se ponen.
+    let pantalla = false;
     const POR_PAGINA = 6, ROTAR_MS = 15000;
     const enTorneo = () => !!torneoId || [...partidas.values()].some((x) => x.mesa);
 
@@ -57,7 +62,7 @@
         for (const [clave, x] of partidas) {
             if (x.mesa && !lista.some((m) => m.clave === clave)) lista.push({ clave, mesa: x.mesa, tablero: x.tablero, simul: x.simul, amistosa: x.amistosa, blancas: x.blancas, negras: x.negras, ronda: x.ronda });
         }
-        return lista.sort((a, b) => a.mesa - b.mesa || (a.tablero || 0) - (b.tablero || 0));
+        return lista.filter((m) => !pantalla || partidas.has(m.clave)).sort((a, b) => a.mesa - b.mesa || (a.tablero || 0) - (b.tablero || 0));
     }
 
     // Cómo va, con el resultado si ya terminó (el mate y el ahogado ya los dice comoVa).
@@ -117,6 +122,8 @@
         $("proyector-pagina").hidden = !proyectando || paginas < 2;
         $("proyector-pagina").textContent = "Mesas " + (pagina * POR_PAGINA + 1) + " a " + Math.min(lista.length, (pagina + 1) * POR_PAGINA) + " de " + lista.length;
         if (proyectando) lista = lista.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
+        caja.dataset.cuantas = String(lista.length);
+        if (pantalla && !lista.length) { const p = document.createElement("p"); p.className = "tv-vacio"; p.textContent = "Todavía no se transmite ninguna partida."; caja.append(p); }
         for (const m of lista) caja.append(tarjetaMesa(m));
         caja.dataset.mesas = lista.map((m) => m.clave).join(",");
         relojesMesas();
@@ -412,6 +419,9 @@
         const c = partes[0];
         const t = partes.map((x) => /^t=/.test(x) ? P.torneoDe(x) : null).find(Boolean) || null;
         const m = partes.map((x) => /^m=([1-9][0-9]?)$/.exec(x)).find(Boolean);
+        pantalla = partes.includes("pantalla") && !!t;
+        document.documentElement.classList.toggle("tv-pantalla", pantalla);
+        if (pantalla && !proyectando) proyectar(true);
         if (P.codigoValido(c)) { conectar(c, t); abrirMesa = m ? "m" + m[1] : null; return; }
         $("visor").hidden = true;
         $("pedir-codigo").hidden = false;
