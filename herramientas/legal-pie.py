@@ -37,7 +37,10 @@ FIN = "<!-- legal: fin -->"
 # diagnostico-libro.js): lo que se genera no se edita a mano. Todos piden
 # sesión, y quien tiene sesión ya pasó por las páginas que sí llevan el pie.
 CARPETAS_FUERA = ("cursos/recursos/", "cursos/protegido/", "material/", "herramientas/", "node_modules/", "docs/", "supabase/")
-FUERA = {"guia-del-profesor-accesible.html", "libro-de-diagnostico-accesible.html"}
+# pantalla-hotel.html es la pantalla de los televisores del Hotel del Sur: su
+# «pie» es la franja de logos de un televisor, donde nadie toca un enlace, y la
+# página no le pide datos a nadie (la razón de estos enlaces, arriba).
+FUERA = {"guia-del-profesor-accesible.html", "libro-de-diagnostico-accesible.html", "pantalla-hotel.html"}
 
 ENLACE = ('class="underline underline-offset-2 hover:no-underline rounded '
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"')
