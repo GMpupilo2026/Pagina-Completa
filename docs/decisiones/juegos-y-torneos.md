@@ -16474,6 +16474,45 @@ navegador en Madrid para ver que las horas son de Costa Rica; la cara y el
 celular sin scroll de costado. Rompiendo a propósito la zona de
 `torneo-hoy.js`, saltan seis comprobaciones.
 
+### La pantalla de los televisores del Hotel del Sur
+
+`pantalla-hotel.html` es la pantalla para los televisores del Hotel del Sur,
+la sede de la Eliminatoria JDN de Pérez Zeledón (lo pidió el dueño el 21/11/2026,
+la víspera: «una pantalla completa con enlace directo para proyectar en los
+televisores de la hotelera, que salgan los logos de ellos»). No exige sesión:
+el televisor solo abre el enlace.
+
+- **Los logos del hotel** se buscaron en internet: el de colores de su sitio
+  (`img/hotel-del-sur/logo-color.png`, el mismo que mandó el dueño) y el blanco
+  sobre azul de su Facebook, pasado a blanco con fondo transparente
+  (`logo-blanco.png`) para el fondo oscuro. **El de «Country Club & Casino» no
+  va**: lo pidió el dueño. La bienvenida usa la imagen que mandó él
+  (`bienvenida.webp`). Abajo van también ADAPZ, el CCDR y Ajedrez Integral, y
+  el QR a `jdn-pz-2026.html`.
+- **Los datos, una sola copia**: carga `js/jdn-pz.js` (la configuración de la
+  página del torneo) y `js/torneo-pareo-datos.js`, así que son los mismos
+  torneos de Pareo que ve `jdn-pz-2026.html`. Pregunta cada 15 s si cambió algo
+  (`cambio()`, liviano) y relee entera cada 2 min.
+- **Los dos torneos a la vez** («si pero son 2 torneos»): U12 a la izquierda y
+  U16-U20 a la derecha. **Las dos mitades van a la par**: primero el pareo de
+  los dos, después las clasificaciones de los dos; la que tiene menos páginas
+  vuelve a empezar. En la primera versión cada mitad iba por su cuenta y una
+  mostraba el pareo mientras la otra la clasificación. El torneo publicado como
+  «U20-U16» se lee «U16-U20» (las categorías de menor a mayor; lo pidió el dueño).
+- **Cada mesa, una línea** (`js/pantalla-hotel.js`, `mesas`): con dos líneas no
+  entraban 12 mesas en la mitad. El nombre se corta con «…», los puntos de antes
+  de la ronda van al final (no en la ronda 1: todos son 0) y quien ganó, en
+  negrita; las que faltan dicen «en juego» (escrito). Una categoría con más de
+  14 se reparte parejo entre sus páginas (13 son 7 y 6, no 12 y 1).
+- **Las partidas en vivo**: si un torneo publica el código de las cámaras
+  (`datos.camaras`, como en «En vivo» de la página), sale una pantalla con
+  `tablero-vivo.html` dentro (mismo sitio: `SAMEORIGIN` lo deja).
+- Se pasa sola cada 15 s; la flecha → pasa a mano y doble clic o F piden la
+  pantalla completa (el televisor no la da sin un gesto).
+- Probado con los torneos reales (antes de la ronda 1) y, en el navegador, con
+  una ronda de prueba armada encima de esos datos. **Pendiente**: medir el
+  contraste de sus colores con el fondo real y un verificador propio.
+
 ### La inscripción de la Eliminatoria Cantonal JDN de Pérez Zeledón
 
 Pedido del dueño: «un formulario de inscripción, donde los jugadores, una vez
