@@ -6,8 +6,9 @@
    - que a quien da clase le toquen las pestañas del alumno en vez de las
      suyas (Inicio, Alumnos, Clases, Recursos, Cuenta), o que se le apliquen
      mientras mira el panel de un alumno («Ver como»);
-   - que las salas de quien administra muestren un número distinto del de
-     «Toda la plataforma», o un cero cuando la consulta falló;
+   - que las salas de quien administra o de quien da clase muestren un
+     número distinto del de «Toda la plataforma» o «Tu semana», o un cero
+     cuando la consulta falló;
    - que una sección quede en la pestaña equivocada o escondida en todas;
    - que buscar no destape lo de las otras pestañas (el resultado no se vería);
    - que los puntos no lleguen a Perfil;
@@ -84,15 +85,43 @@ async function pruebaSinAnotar(browser) {
   await ctx.close();
 }
 
+// Lo que cuenta la base de la profesora: «Tu semana» y su actividad de cada mes.
+const DATOS_PROFE = () => Object.assign(ANOTADO(PROFE.id), { rpc: {
+  panel_profesor: [{ alumnos: 29, activos_7d: 11, tareas_pendientes: 6, tareas_vencidas: 2, clases_30d: 8 }],
+  actividad_profesor: [{ alumnos: 20, alumnos_activos: 5, ejercicios_alumnos: 300, clases_en_linea: 7, clases_presenciales: 1, tareas_puestas: 10, tareas_completadas: 6, tareas_vencidas: 1 }],
+} });
+
 async function pruebaDocente(browser) {
   console.log("\nUna profesora anotada: su panel, con sus cinco pestañas");
-  const { ctx, page, errores } = await abrir(browser, PROFE, ANOTADO(PROFE.id), { viewport: { width: 1280, height: 900 } });
+  const { ctx, page, errores } = await abrir(browser, PROFE, DATOS_PROFE(), { viewport: { width: 1280, height: 900 } });
+  await page.waitForTimeout(600);
   igual("las pestañas", await page.$$eval(".jornada-nav button[data-pestana]", (b) => b.map((x) => x.textContent.trim())),
     ["Inicio", "Alumnos", "Clases", "Recursos", "Cuenta"]);
   igual("el módulo dice que es el panel docente", await page.evaluate(() => [window.PanelJornada.modo, document.body.classList.contains("jornada-docente")]), ["docente", true]);
   igual("abre en Inicio", await page.$eval(".jornada-nav button[aria-current='page']", (b) => b.textContent.trim()), "Inicio");
-  igual("nada del Inicio del alumno (ni salas, ni gráficos, ni Perfil)",
-    await page.evaluate(() => [document.querySelectorAll(".jornada-sala").length, document.querySelectorAll(".jornada-grafico").length, !!document.getElementById("jornada-perfil")]), [0, 0, false]);
+  igual("sus salas y sus gráficos, no los del alumno (ni su Perfil)",
+    await page.evaluate(() => [Array.from(document.querySelectorAll(".jornada-sala")).every((a) => a.dataset.sala.startsWith("do")), Array.from(document.querySelectorAll(".jornada-grafico")).every((g) => g.dataset.grafico.startsWith("do")), !!document.getElementById("jornada-perfil")]), [true, true, false]);
+  const salas = await page.$$eval("#jornada-inicio .jornada-sala", (as) => as.map((a) => [a.dataset.sala, a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent, a.getAttribute("href") || a.tagName]));
+  igual("las seis salas, con sus números y a dónde llevan", salas, [
+    ["doAlumnos", "29", "Los que tienes a cargo", "BUTTON"],
+    ["doInactivos", "18", "Llevan 4 días o más", "informes.html?tema=inactivos"],
+    ["doTareas", "6", "De las que pusiste", "tareas.html"],
+    ["doVencidas", "2", "Se les pasó la fecha", "tareas.html"],
+    ["doClases", "8", "El mes pasado: 8", "BUTTON"],
+    ["doEjercicios", "300", "El mes pasado: 300", "informes.html"],
+  ]);
+  igual("los números son los mismos de «Tu semana»", await page.evaluate(() => ["profe-alumnos", "profe-inactivos", "profe-tareas", "profe-vencidas"].map((id) => document.getElementById(id).textContent.trim())), ["29", "18", "6", "2"]);
+  const datosDe = (id) => page.$$eval('#jornada-inicio .jornada-grafico[data-grafico="' + id + '"] .jornada-grafico-datos li', (lis) => lis.map((li) => Array.from(li.children).filter((c) => !c.classList.contains("jornada-grafico-marca")).map((c) => c.textContent).join(": ")));
+  igual("alumnos activos", await datosDe("doActivos"), ["Entrenaron este mes: 5", "Tus alumnos: 20", "Activos: 25 %"]);
+  igual("tareas de este mes", await datosDe("doTareasMes"), ["Puestas este mes: 10", "Completadas: 6", "Sin terminar: 3", "Vencidas: 1"]);
+  const cm = await datosDe("doClasesMes");
+  igual("tus clases por mes: los tres últimos y el total de seis", [cm.length, cm.slice(0, 3).every((m) => /: 8$/.test(m)), cm[3]], [4, true, "En seis meses: 48 clases"]);
+  // 1800 con el separador de miles de es-CR (un espacio duro), sea cual sea.
+  cierto("ejercicios de tus alumnos, en seis meses (1800)", /^En seis meses: 1\s?800 ejercicios$/.test((await datosDe("doEjerciciosMes"))[3]));
+  igual("cada gráfico trae su dibujo, que es adorno", await page.$$eval("#jornada-inicio .jornada-grafico-dibujo svg", (ss) => ss.map((x) => x.getAttribute("aria-hidden"))), ["true", "true", "true", "true"]);
+  await page.click('.jornada-sala[data-sala="doAlumnos"]');
+  igual("la sala «Tus alumnos» abre su pestaña", await page.$eval(".jornada-nav button[aria-current='page']", (b) => b.dataset.pestana), "alumnos");
+  await page.click(".jornada-nav button[data-pestana='inicio']");
 
   const ver = () => page.evaluate(() => {
     const ve = (el) => !!el && el.checkVisibility();
@@ -141,6 +170,14 @@ async function pruebaDocente(browser) {
   await page.fill("#buscar-panel-campo", "");
   igual("sin errores", errores, []);
   await ctx.close();
+
+  console.log("\nSi actividad_profesor() no contesta, se dice: ningún cero inventado");
+  const f = await abrir(browser, PROFE, Object.assign(DATOS_PROFE(), { lanzar: ["actividad_profesor"] }), { viewport: { width: 1280, height: 900 } });
+  await f.page.waitForTimeout(600);
+  igual("las salas de las clases y los ejercicios", await f.page.$$eval('.jornada-sala[data-sala="doClases"], .jornada-sala[data-sala="doEjercicios"]', (as) => as.map((a) => a.querySelector(".jornada-sala-grande").textContent + " " + a.querySelector(".jornada-sala-det").textContent)), ["— No se pudo cargar", "— No se pudo cargar"]);
+  igual("y los cuatro gráficos", await f.page.$$eval("#jornada-inicio .jornada-grafico-datos", (uls) => uls.map((u) => u.textContent.trim())), ["No se pudo cargar", "No se pudo cargar", "No se pudo cargar", "No se pudo cargar"]);
+  igual("las que copian «Tu semana» siguen con su número", await f.page.$eval('.jornada-sala[data-sala="doAlumnos"] .jornada-sala-grande', (e) => e.textContent), "29");
+  await f.ctx.close();
 
   console.log("\nLa misma profesora, en el celular y mirando el panel de un alumno");
   const c = await abrir(browser, PROFE, ANOTADO(PROFE.id), { viewport: { width: 360, height: 740 } });

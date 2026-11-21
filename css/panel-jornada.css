@@ -355,6 +355,13 @@ div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="cuaderno"] { --sala-a: #a8264c; --sala-b: #c0345e; }
 .jornada-sala[data-sala="rival"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 .jornada-sala[data-sala="competir"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+/* Las de quien da clase: los mismos seis colores, ya medidos con texto blanco. */
+.jornada-sala[data-sala="doAlumnos"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+.jornada-sala[data-sala="doInactivos"] { --sala-a: #a8264c; --sala-b: #c0345e; }
+.jornada-sala[data-sala="doTareas"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
+.jornada-sala[data-sala="doVencidas"] { --sala-a: #9c450b; --sala-b: #b1500e; }
+.jornada-sala[data-sala="doClases"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
+.jornada-sala[data-sala="doEjercicios"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
 /* Las de quien administra: los mismos seis colores, ya medidos con texto blanco. */
 .jornada-sala[data-sala="admEstudiantes"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
 .jornada-sala[data-sala="admProfes"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }

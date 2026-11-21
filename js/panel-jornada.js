@@ -109,11 +109,18 @@
     /* ---------- DOCENTE: el panel de quien da clase, con pestañas ----------
        Pedido del dueño el 21/11/2026. Mismo mecanismo, otro mapa: los grupos
        son los de PANEL_DOCENTE en clases.js (por su título) y las secciones,
-       las que ese panel muestra a quien da clase. No trae salas ni gráficos:
-       sus números ya están en «Tus números» (#progreso-profe), con sus datos
-       reales, y aquí no se hace ninguna consulta nueva. Lo que no esté en el
-       mapa (un grupo nuevo, «Otras» no: va en Cuenta) se ve en todas las
-       pestañas. */
+       las que ese panel muestra a quien da clase. Lo que no esté en el mapa
+       (un grupo nuevo, «Otras» no: va en Cuenta) se ve en todas las pestañas.
+       En Inicio, seis salas y cuatro gráficos (pedido del dueño el 21/11/2026,
+       para probarlos con la cuenta «Profe Oscar»):
+       - Tus alumnos, Sin entrenar, Tareas sin hacer y Tareas vencidas son los
+         cuatro números de «Tu semana» (#progreso-profe, que llena
+         panel_profesor() en clases.js): se copian de ahí, sin volver a
+         preguntar.
+       - Las clases, los ejercicios y los gráficos salen de
+         actividad_profesor(), la del informe mensual, que a quien da clase
+         solo le contesta de sí mismo. Seis meses: tarda 0,7 s los tres
+         primeros, medido en SQL. */
     const DOCENTE = {
         PESTANAS: [
             { id: "inicio", nombre: "Inicio", icono: PESTANAS_ALUMNO[0].icono },
@@ -162,7 +169,9 @@
         ],
         titulo: "Tu jornada de clases",
         linea: "Abre tu clase, mira lo urgente y encuentra a tus alumnos, en un solo lugar.",
-        piezas: ["♖", "♚"]
+        piezas: ["♖", "♚"],
+        salas: ["doAlumnos", "doInactivos", "doTareas", "doVencidas", "doClases", "doEjercicios"],
+        graficos: ["doClasesMes", "doActivos", "doEjerciciosMes", "doTareasMes"]
     };
 
     /* ---------- ADMIN: el panel de quien administra, con pestañas ----------
@@ -564,6 +573,13 @@
         cuaderno: { icono: "📓", nombre: "Mi cuaderno", href: "cuaderno.html", grande: "Anotar", det: "Tus apuntes y partidas" },
         rival: { icono: "🔍", nombre: "Preparar a un rival", href: "plan-rival.html", grande: "Preparar", det: "Su ficha y cómo juega" },
         competir: { icono: "⚔️", nombre: "Competir", href: "competir.html", grande: "Torneos", det: "Retos y partidas en vivo" },
+        // Las de quien da clase (DOCENTE): de sus alumnos.
+        doAlumnos: { icono: "👥", nombre: "Tus alumnos", ir: "alumnos" },
+        doInactivos: { icono: "💤", nombre: "Sin entrenar", href: "informes.html?tema=inactivos" },
+        doTareas: { icono: "📋", nombre: "Tareas sin hacer", href: "tareas.html" },
+        doVencidas: { icono: "⏰", nombre: "Tareas vencidas", href: "tareas.html" },
+        doClases: { icono: "🗓️", nombre: "Clases este mes", ir: "clases" },
+        doEjercicios: { icono: "⚡", nombre: "Ejercicios de tus alumnos", href: "informes.html" },
         // Las de quien administra (ADMIN): de toda la plataforma.
         admEstudiantes: { icono: "🎓", nombre: "Estudiantes", href: "informes.html" },
         admProfes: { icono: "🧑‍🏫", nombre: "Profesores", href: "supervision.html" },
@@ -732,7 +748,76 @@
         }
         if (cfg.graficos) caja.appendChild(armarGraficos(cfg.graficos, ""));
         contenedor.insertBefore(caja, antes);
-        if (cfg === ADMIN) llenarAdmin();
+        if (cfg === ADMIN) llenarAdmin(); else llenarDocente();
+    }
+
+    /* ---------- Las salas y los gráficos de quien da clase ---------- */
+    async function llenarDocente() {
+        const sb = window.sb;
+        if (!sb) return;
+        const sinDato = "No se pudo cargar";
+        espejo("profe-alumnos", "doAlumnos", "Los que tienes a cargo");
+        espejo("profe-inactivos", "doInactivos", "Llevan 4 días o más");
+        espejo("profe-tareas", "doTareas", "De las que pusiste");
+        espejo("profe-vencidas", "doVencidas", "Se les pasó la fecha");
+
+        const { data: ses } = await sb.auth.getSession();
+        const uid = ses && ses.session && ses.session.user && ses.session.user.id;
+        const pedir = (fn) => { try { return Promise.resolve(fn()).then((r) => r, (e) => ({ error: e })); } catch (e) { return Promise.resolve({ error: e }); } };
+        const meses = ultimosMeses(6);
+        const porMes = await Promise.all(meses.map((m) => pedir(() => sb.rpc("actividad_profesor", { p_profesor: uid, p_periodo: m.p_mes }))));
+        // actividad_profesor() devuelve una fila; un mes que falló queda en null (no en cero).
+        const filaDe = (r) => (r && !r.error && Array.isArray(r.data) && r.data[0] ? r.data[0] : (r && !r.error && r.data && !Array.isArray(r.data) ? r.data : null));
+        const num = (v) => Number(v) || 0;
+        const clasesDe = (f) => num(f.clases_en_linea) + num(f.clases_presenciales);
+        const filas = porMes.map(filaDe);
+        const este = filas[filas.length - 1];
+        const antes = filas[filas.length - 2];
+
+        if (!este) {
+            sala("doClases", "—", sinDato);
+            sala("doEjercicios", "—", sinDato);
+            ["doActivos", "doTareasMes"].forEach((g) => grafico(g, null, [], true));
+        } else {
+            const clases = clasesDe(este);
+            sala("doClases", fmtN(clases), antes ? "El mes pasado: " + fmtN(clasesDe(antes)) : "En línea y presenciales", clases);
+            const ej = num(este.ejercicios_alumnos);
+            sala("doEjercicios", fmtN(ej), antes ? "El mes pasado: " + fmtN(num(antes.ejercicios_alumnos)) : "Los que resolvieron tus alumnos", ej);
+
+            const alumnos = num(este.alumnos), activos = num(este.alumnos_activos);
+            if (!alumnos) grafico("doActivos", null, [{ nombre: "Tus alumnos", valor: "0" }]);
+            else {
+                const pct = Math.round((activos / alumnos) * 100);
+                grafico("doActivos", dona(activos / alumnos, pct + " %"), [
+                    { nombre: "Entrenaron este mes", valor: fmtN(activos) },
+                    { nombre: "Tus alumnos", valor: fmtN(alumnos) },
+                    { nombre: "Activos", valor: pct + " %" }
+                ]);
+            }
+
+            const puestas = num(este.tareas_puestas), completas = num(este.tareas_completadas), vencidas = num(este.tareas_vencidas);
+            const partes = [
+                { nombre: "Completadas", n: completas, color: "#1a7b44" },
+                { nombre: "Sin terminar", n: Math.max(0, puestas - completas - vencidas), color: color("brand-500") },
+                { nombre: "Vencidas", n: vencidas, color: color("accent-700") }
+            ];
+            grafico("doTareasMes", apilada(partes), [{ nombre: "Puestas este mes", valor: fmtN(puestas) }]
+                .concat(partes.map((x) => ({ nombre: x.nombre, valor: fmtN(x.n), color: x.color }))));
+        }
+
+        // Por mes: solo los meses que contestaron se dibujan; los demás lo dicen en la lista.
+        const Mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+        const porMesGrafico = (id, valor, dibujar, unidad) => {
+            if (filas.every((f) => !f)) { grafico(id, null, [], true); return; }
+            const lista = meses.map((m, i) => ({ corto: m.corto, n: filas[i] ? valor(filas[i]) : null }));
+            const buenos = lista.filter((m) => m.n !== null);
+            const total = buenos.reduce((a, m) => a + m.n, 0);
+            grafico(id, dibujar(buenos), lista.slice(-3).reverse()
+                .map((m) => ({ nombre: Mayus(m.corto), valor: m.n === null ? sinDato : fmtN(m.n) }))
+                .concat([{ nombre: buenos.length === lista.length ? "En seis meses" : "En los meses que cargaron", valor: fmtN(total) + " " + unidad }]));
+        };
+        porMesGrafico("doClasesMes", clasesDe, barras, "clases");
+        porMesGrafico("doEjerciciosMes", (f) => num(f.ejercicios_alumnos), (b) => (b.length > 1 ? linea(b) : barras(b)), "ejercicios");
     }
 
     /* ---------- Las salas y los gráficos de quien administra ---------- */
@@ -1139,6 +1224,11 @@
         { id: "rango", titulo: "Camino a tu próximo rango", sub: "Los puntos ganados desde tu rango actual" },
         { id: "tareas", titulo: "Tus tareas", sub: "Las que te puso tu profe, por cómo van" },
         { id: "meses", titulo: "Tu entrenamiento por mes", sub: "Ejercicios de los últimos seis meses" },
+        // Los de quien da clase (DOCENTE).
+        { id: "doClasesMes", titulo: "Tus clases por mes", sub: "Las que diste en los últimos seis meses" },
+        { id: "doActivos", titulo: "Alumnos activos", sub: "Los que entrenaron este mes, de los que tienes a cargo" },
+        { id: "doEjerciciosMes", titulo: "Ejercicios de tus alumnos", sub: "Lo que resolvieron en los últimos seis meses" },
+        { id: "doTareasMes", titulo: "Tareas de este mes", sub: "Las que pusiste, por cómo van" },
         // Los de quien administra (ADMIN).
         { id: "admAcademias", titulo: "Estudiantes por academia", sub: "Las seis academias con más estudiantes" },
         { id: "admActivos", titulo: "Estudiantes activos", sub: "Los que entrenaron este mes, de los que están en una academia" },

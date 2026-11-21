@@ -5466,9 +5466,18 @@ el sitio, con una sola cuenta.
   clases», el registro de clases, el calendario del taller y otra vez abrir
   la clase), **Recursos** («Aprender», «Jugar y competir» y «Herramientas»)
   y **Cuenta** («Tu cuenta» y «Otras»).
-  - **Ninguna consulta nueva y ningún número nuevo**: no trae salas ni
-    gráficos. Los números de quien da clase ya están en «Tus números», con
-    sus datos; repetirlos en otra tarjeta sería una segunda copia.
+  - **Seis salas y cuatro gráficos en Inicio** (pedido del dueño el mismo
+    día, después de ver los de administración; la primera versión no los
+    traía). Tus alumnos, Sin entrenar, Tareas sin hacer y Tareas vencidas
+    **copian** los cuatro números de «Tu semana» (`#progreso-profe`, de
+    `panel_profesor()`), sin volver a preguntar. Clases este mes, Ejercicios
+    de tus alumnos y los gráficos (tus clases por mes, alumnos activos,
+    ejercicios de tus alumnos y tareas del mes) salen de
+    `actividad_profesor()`, la del informe mensual, que a quien da clase solo
+    le contesta de sí mismo. Seis meses: medido en SQL con la cuenta del
+    profe Oscar, tres meses tardan 0,7 s. Ninguna función nueva en la base.
+    Una consulta que falla deja su sala en «—» con «No se pudo cargar»; un
+    mes que falló no se dibuja como cero.
   - Los grupos son los de `PANEL_DOCENTE` en `clases.js`, buscados por su
     título. Uno nuevo que no esté en el mapa se ve en todas las pestañas, y
     `verificar-panel-jornada.js` pide que ninguno quede sin pestaña.
