@@ -685,10 +685,65 @@ async function pruebaHash(browser) {
   await ctx.close();
 }
 
+/* La sala «Competir» alumbra con un torneo abierto a inscripción, y SOLO
+   entonces: si ya se inscribió, o no hay torneo, se queda como atajo quieto.
+   Un brillo que no se apaga deja de decir nada. */
+async function pruebaCompetirAlumbra(browser) {
+  console.log("\nLa sala «Competir» alumbra cuando hay un torneo por inscribirse");
+  const ayer = new Date(Date.now() - 86400000).toISOString();
+  const torneo = { id: "t9", name: "Relámpago de diciembre", status: "registration", created_at: ayer };
+  const mirar = async (datos) => {
+    const { ctx, page, errores } = await abrir(browser, ALUMNO, Object.assign(ANOTADO(ALUMNO.id), datos), { viewport: { width: 1366, height: 900 } }, "#jugar");
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.PanelJornada.ir("jugar"));
+    const r = await page.$eval('.jornada-cabecera .jornada-sala[data-sala="competir"]', (a) => {
+      const g = a.querySelector(".jornada-sala-grande");
+      const rango = document.createRange(); rango.selectNodeContents(g);
+      const cs = getComputedStyle(a);
+      return {
+        alumbra: a.dataset.alumbra || null, grande: g.textContent, det: a.querySelector(".jornada-sala-det").textContent,
+        borde: cs.boxShadow.includes("rgb(232, 89, 12)"),
+        cabe: rango.getBoundingClientRect().width <= a.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5,
+      };
+    });
+    await ctx.close();
+    return Object.assign(r, { errores });
+  };
+
+  const abierta = await mirar({ tournaments: [torneo], tournament_registrations: [] });
+  igual("abierta: dice que se inscriba y qué torneo", [abierta.alumbra, abierta.grande, abierta.det], ["inscripcion", "¡Inscríbete!", "«Relámpago de diciembre» espera jugadores"]);
+  cierto("y el borde naranja se ve (getComputedStyle)", abierta.borde);
+  cierto("y «¡Inscríbete!» cabe en la sala sin cortarse", abierta.cabe);
+  igual("sin errores", abierta.errores, []);
+
+  const inscrito = await mirar({ tournaments: [Object.assign({}, torneo, { status: "in_progress" })], tournament_registrations: [{ tournament_id: "t9", player_id: ALUMNO.id }] });
+  igual("ya inscrito y en curso: no alumbra, dice que lo juega", [inscrito.alumbra, inscrito.grande, inscrito.det, inscrito.borde], [null, "Torneos", "Juegas «Relámpago de diciembre»", false]);
+
+  const nada = await mirar({ tournaments: [], tournament_registrations: [] });
+  igual("sin torneo: el atajo de siempre, quieto", [nada.alumbra, nada.grande, nada.det, nada.borde], [null, "Torneos", "Retos y partidas en vivo", false]);
+
+  // Pareo Integral: solo organizadores verificados, y la hora de cierre cuenta.
+  const enUnMes = new Date(Date.now() + 30 * 86400000).toLocaleString("sv-SE", { timeZone: "America/Costa_Rica" }).slice(0, 10);
+  const pareo = (inscripcion) => ({ tournaments: [], tournament_registrations: [], rpc: { pareo_lista: { filas: [{ id: "p1", nombre: "Abierto de Pérez Zeledón", fecha: enUnMes, inscripcion }], grupos: 1, torneos: 1 } } });
+  const { ctx, page } = await abrir(browser, ALUMNO, Object.assign(ANOTADO(ALUMNO.id), pareo({ abierta: true, hasta: enUnMes })), { viewport: { width: 1366, height: 900 } }, "#jugar");
+  await page.waitForTimeout(1200);
+  const p = await page.evaluate(() => {
+    const a = document.querySelector('.jornada-cabecera .jornada-sala[data-sala="competir"]');
+    const pedido = (window.__consultas || []).find((c) => c && c.tabla === "pareo_lista");
+    return { alumbra: a.dataset.alumbra || null, det: a.querySelector(".jornada-sala-det").textContent, href: a.getAttribute("href"),
+             verificado: !!(pedido && pedido.args && pedido.args.p_verificado && pedido.args.p_abierta) };
+  });
+  await ctx.close();
+  igual("Pareo abierto: alumbra y lleva directo al torneo", [p.alumbra, p.det, p.href], ["pareo", "«Abierto de Pérez Zeledón» en Pareo Integral", "torneos-pareo.html#t=p1"]);
+  cierto("y pide solo los de organizadores verificados con inscripción abierta", p.verificado);
+  const cerrado = await mirar(pareo({ abierta: true, cierre: "2020-01-01T10:00" }));
+  igual("Pareo con la hora de cierre ya pasada: no alumbra", [cerrado.alumbra, cerrado.grande], [null, "Torneos"]);
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
-    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaIlustracion, pruebaPublicas, pruebaHash]) await p(browser);
+    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaIlustracion, pruebaPublicas, pruebaHash, pruebaCompetirAlumbra]) await p(browser);
   } finally {
     await browser.close();
   }

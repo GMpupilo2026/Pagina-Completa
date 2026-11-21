@@ -581,7 +581,11 @@
                 }
 
                 const tableroEl = document.createElement("div");
-                tableroEl.className = "grid grid-cols-8 aspect-square w-full select-none";
+                /* Las ocho filas, iguales a la fuerza (`minmax(0,1fr)`), como en
+                   las miniaturas de la clase: con filas automáticas, las que
+                   tienen piezas crecen con el glifo y las cuatro vacías del
+                   medio quedan aplastadas en una franja. */
+                tableroEl.className = "grid grid-cols-8 grid-rows-[repeat(8,minmax(0,1fr))] aspect-square w-full select-none";
                 // Marca de qué sala es este tablero: la usa el verificador para
                 // comprobar que cada uno dibuje SU posición y no la del de al lado.
                 tableroEl.dataset.tableroSala = p.game_room_id;
