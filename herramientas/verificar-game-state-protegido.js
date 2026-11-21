@@ -53,11 +53,13 @@ if (ultima) {
 if (!fallos) bien(`${versiones.length} versiones, ninguna abre lo que la anterior cerraba; la última protege ${ultima.cols.size} columnas`);
 
 console.log("\n=== Con un solo color, la pantalla no ofrece lo que la base rechaza ===");
-const js = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+const js = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
 const cuerpo = (nombre) => {
   const i = js.indexOf(`function ${nombre}(`);
   if (i < 0) return null;
-  return js.slice(i, js.indexOf("\n        }\n", i));
+  const sangria = js.slice(js.lastIndexOf("\n", i) + 1, i).replace(/\S.*$/, "");
+  const m = new RegExp("\\n" + sangria + "}\\n").exec(js.slice(i));
+  return js.slice(i, m ? i + m.index : -1);
 };
 const reescribir = cuerpo("puedeReescribirPartida");
 if (!reescribir || !/activePlayerColor === "both"/.test(reescribir)) mal("puedeReescribirPartida() no exige el control de los dos colores");

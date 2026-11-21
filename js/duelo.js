@@ -302,6 +302,7 @@
             // fallo fuera persistente, guardar → fallar → releer daría vueltas sin fin.
             if (!desdeRelectura) maybeAdvance();
             TorneoSync.onRoomUpdate(sb, row);
+            if (window.EloJuego) EloJuego.enPartida(sb, row);
         }
 
         // Vuelve a leer la sala de la base y la aplica como un cambio remoto, forzando
@@ -365,6 +366,8 @@
                todo, aquel select se llevaba también su correo. */
             const { data: players } = await sb.rpc("nombres_de_jugadores", { p_ids: [room.white_id, room.black_id] });
             (players || []).forEach((p) => { playerNames[p.id] = p.nombre; });
+            // El Elo de los dos en esta modalidad (js/elo-juego.js; lo lleva la base).
+            if (window.EloJuego) EloJuego.enPartida(sb, room);
 
             board = new DueloBoard(document.getElementById("board"), {
                 interactive: !!myColor && room.status === "playing" && listos(room),

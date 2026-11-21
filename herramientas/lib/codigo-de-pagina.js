@@ -17,7 +17,15 @@ const path = require("path");
 
 const RAIZ = path.join(__dirname, "..", "..");
 
-function leer(pagina) {
+function leer(pagina) { return partesDe(pagina).join("\n"); }
+
+/* Solo el código mudado, sin el HTML. js/sesion.js se partió en js/clase-*.js
+   («sesion.js en partes», docs/decisiones/clase-en-vivo.md): un verificador
+   que buscaba algo de la clase leyendo solo js/sesion.js lee esto, que junta
+   todas sus partes (y cuenta bien cuántas veces aparece algo en el código). */
+function leerCodigo(pagina) { return partesDe(pagina).slice(1).join("\n").replace(/\r\n/g, "\n"); }
+
+function partesDe(pagina) {
   const ruta = path.join(RAIZ, pagina);
   const html = fs.readFileSync(ruta, "utf8");
   const partes = [html];
@@ -29,12 +37,12 @@ function leer(pagina) {
     // Solo la PRIMERA línea, y diciendo que es su código: un módulo compartido
     // que en su cabecera nombra las páginas que lo usan (js/precios-acceso.js
     // nombra precios.html) no es el código de ninguna.
-    const primera = texto.slice(0, texto.indexOf("\n"));
+    const primera = texto.slice(0, texto.indexOf("\n")).trimEnd();
     if (primera === "/* El código de " + pagina + "." || primera.includes("(" + pagina + "): todo su código")) partes.push(texto);
   }
-  return partes.join("\n");
+  return partes;
 }
 
-module.exports = { leer };
+module.exports = { leer, leerCodigo };
 
 /*! rev bfb5bbb0d2d82f9f */

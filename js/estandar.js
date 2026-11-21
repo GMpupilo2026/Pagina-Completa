@@ -221,6 +221,7 @@
             updateStatusText();
             renderClocks();
             TorneoSync.onRoomUpdate(sb, row);
+            if (window.EloJuego) EloJuego.enPartida(sb, row);
             // Si cambió la posición es porque la jugada la hizo el rival — la propia ya
             // quedó reflejada en "room" de forma local antes de que llegue este eco (ver
             // handleLocalMove), así que este caso siempre es una jugada ajena de verdad.
@@ -292,6 +293,8 @@
                todo, aquel select se llevaba también su correo. */
             const { data: players } = await sb.rpc("nombres_de_jugadores", { p_ids: [room.white_id, room.black_id] });
             (players || []).forEach((p) => { playerNames[p.id] = p.nombre; });
+            // El Elo de los dos en esta modalidad (js/elo-juego.js; lo lleva la base).
+            if (window.EloJuego) EloJuego.enPartida(sb, room);
 
             board = new NieblaBoard(document.getElementById("board"), {
                 interactive: !!myColor && room.status === "playing" && bothReady(room),
