@@ -237,7 +237,7 @@ async function pruebaAlumna(browser) {
      tiene a quién calificar (la prueba del profesor, más abajo, lo dice). */
   igual("Tu cuenta, en su orden, con su cuaderno y la encuesta sobre su profesor",
     grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta),
-    ["Configuración", "Informes", "Logros", "Mi cuaderno", "Justificar una ausencia", "¿Cómo van tus clases?"]);
+    ["Configuración", "Informes", "Logros", "Mi cuaderno", "Justificar una ausencia", "¿Cómo van tus clases?", "Ayuda"]);
   igual("y a la alumna no se le ofrecen los cobros por ninguna parte",
     grupos.flatMap((g) => g.tiles).filter((t) => /cobros\.html/.test(t.enlace || "")).length, "0");
   igual("«Cerrar sesión» no está dos veces: en el grid ya no",
@@ -333,15 +333,15 @@ async function pruebaProfesora(browser) {
   igual("«Herramientas»: Pareo Integral y la vitrina",
     (grupo(grupos, "Herramientas") || { tiles: [] }).tiles.map((t) => t.enlace),
     ["pareo.html", "herramientas-arbitraje.html"]);
-  igual("«Tu cuenta»: configuración, la guía del profesor y logros",
+  igual("«Tu cuenta»: configuración, la guía del profesor, logros y la ayuda",
     grupo(grupos, "Tu cuenta").tiles.map((t) => t.enlace),
-    ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"]);
+    ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"]);
 
   /* "Mis pagos" es el recibo de la familia del alumno: a una profesora le
      ofrecía "lo que se te ha cobrado" sobre una cuenta a la que no se le cobra
      nada. Y como no coordina, tampoco le toca la página entera de Cobros. */
   igual("a quien da clase no se le ofrece su propio recibo",
-    grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta), ["Configuración", "Guía del profesor", "Logros"]);
+    grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta), ["Configuración", "Guía del profesor", "Logros", "Ayuda"]);
   igual("y sin coordinar, los cobros no le aparecen por ningún lado",
     grupos.flatMap((g) => g.tiles).filter((t) => t.enlace === "mensualidades.html" || t.enlace === "cobros.html").length, "0");
   igual("sin errores en consola", errores.join(" | ") || "ninguno", "ninguno");
@@ -3168,7 +3168,11 @@ async function pruebaMasDelPanel(browser) {
   let c = await cuenta(r.page);
   igual("en el celular van de a dos por fila", c.cols, 2);
   igual("y sin la descripción, que el nombre ya dice a dónde lleva", c.desc.every((v) => !v), true);
-  cierto("el grupo entero mide menos de 300 px (" + c.alto + " px, con " + c.n + " tarjetas)", c.alto < 300);
+  /* Se mide por fila y no con un tope fijo: lo que se cuida es que sean
+     tarjetas CHICAS (una grande mide casi una pantalla), no cuántas hay. Con
+     la «Ayuda» son siete, cuatro filas de a dos: 332 px. */
+  const filas = Math.ceil(c.n / 2);
+  cierto("el grupo entero mide menos de 90 px por fila (" + c.alto + " px, con " + c.n + " tarjetas en " + filas + " filas)", c.alto < 90 * filas);
   await r.ctx.close();
   r = await panel(browser, [ALUMNA, PROFE], "u-ana", null, datosAlumna(false));
   c = await cuenta(r.page);
