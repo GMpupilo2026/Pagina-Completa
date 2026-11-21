@@ -5308,14 +5308,22 @@ encuentre su mesa al entrar**, de lejos.
   «MESA» al lado del número, como en el PDF que aprobó el dueño. La hoja es
   `@page numeros` (carta, 6 mm de margen) con filas de alto fijo: se imprime
   a tamaño real, y la ventana lo dice.
-- **Los logos**: arriba, el de la organización de este navegador (el que se
-  sube en «Publicar» → «Tu organización», `Pagina.organizacion()`); sin él,
-  el de Ajedrez Integral. El de Ajedrez Integral va **siempre** (la marca de
-  agua de todo documento): abajo, a la vista y sin transparencia como pidió el
-  dueño, o arriba si no hay otro. Por eso esta hoja no lleva la marca grande
-  del centro (`#pi-marca-agua`): caería encima de un número. Pareo no guarda
-  un logo por torneo; si algún día lo guarda, va antes que el de la
-  organización.
+- **Los logos**: arriba, el **del torneo** (ficha Torneo, «Logo del
+  torneo», `t.logo`); sin él, el de la organización de este navegador (el que
+  se sube en «Publicar» → «Tu organización», `Pagina.organizacion()`); sin
+  ninguno, el de Ajedrez Integral. En un evento, cada cartel lleva el de su
+  torneo, y la ventana dice cuál va («el de cada torneo; el que no tiene,
+  lleva…»). El de Ajedrez Integral va **siempre** (la marca de agua de todo
+  documento): abajo, a la vista y sin transparencia como pidió el dueño, o
+  arriba si no hay otro. Por eso esta hoja no lleva la marca grande del
+  centro (`#pi-marca-agua`): caería encima de un número.
+- **El logo del torneo** (lo pidió el dueño el mismo 21/11) se achica igual
+  que el de la organización (`Pagina.logoDeArchivo`: 400 px, o 200 si pasa
+  de 190 000 caracteres) y se guarda dentro del torneo, como `data:`: viaja
+  con él a la nube (8 MB por torneo, sobra) y al respaldo, y «Repetir este
+  evento» lo copia (`COPIA_REPETIR`). **No se publica**: `publicar.js` copia
+  campo por campo y no lo nombra. En un evento, «Usar en todos los torneos
+  del evento» lo copia a los demás; subirlo a uno no lo cambia en los otros.
 - **La categoría** va abajo, opcional: de entrada sí en un evento con varios
   torneos (dos «Mesa 1» no se confunden) y no en un torneo solo (ya va en el
   nombre de arriba).

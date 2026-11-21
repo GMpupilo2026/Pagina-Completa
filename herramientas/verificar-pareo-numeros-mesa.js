@@ -197,11 +197,62 @@ async function pruebaEvento(browser) {
   await ctx.close();
 }
 
+async function pruebaLogoDelTorneo(browser) {
+  console.log("\n=== El logo de cada torneo ===");
+  const EV = { id: "ev2", nombre: "PRUEBA EVENTO LOGOS" };
+  const a = T.nuevo({ nombre: "PRUEBA EVENTO LOGOS — U12", grupo: "U12", rondasTotales: 5, jugadores: [1, 2, 3, 4].map(persona) });
+  const b = T.nuevo({ nombre: "PRUEBA EVENTO LOGOS — U16", grupo: "U16", rondasTotales: 5, mesaInicial: 3, jugadores: [7, 8].map(persona) });
+  [a, b].forEach((t, i) => Object.assign(t, { evento: EV, ordenEnEvento: i }));
+  const orgLogo = "data:image/jpeg;base64," + fs.readFileSync(path.join(RAIZ, "img/adapz/ccdr-pz.jpg")).toString("base64");
+  const org = JSON.stringify({ id: "22222222-2222-4222-8222-222222222222", clave: "k", nombre: "PRUEBA ORG", logo: orgLogo });
+  const { ctx, page, errores } = await P.abrirPagina(browser, BASE, "", sembrar([["ta", a], ["tb", b]], "ta", { pareo_organizador_v1: org }));
+  await contarImpresiones(page);
+  await page.click('[data-ficha="torneo"]');
+  await page.waitForSelector("#pi-logo-torneo-archivo");
+  ok(await P.vis(page, "#pi-logo-torneo-archivo") && !(await P.vis(page, "#pi-logo-torneo-vista")), "la ficha Torneo tiene «Logo del torneo», sin logo todavía");
+  await page.setInputFiles("#pi-logo-torneo-archivo", path.join(RAIZ, "img/adapz/logo.jpg"));
+  await page.waitForSelector("#pi-logo-torneo-vista:not([hidden])");
+  igual("al subirlo lo dice", await page.textContent("#pi-logo-torneo-estado"), "Logo guardado.");
+  const tras = await P.esperarGuardado(page, (l) => l.some((x) => x.idLista === "ta" && x.logo));
+  const guardadoA = tras.find((x) => x.idLista === "ta");
+  ok(/^data:image\/(webp|png);base64,/.test(guardadoA.logo) && guardadoA.logo.length <= 190000, "queda guardado con el torneo, achicado (" + guardadoA.logo.length + " caracteres)");
+  ok(!tras.find((x) => x.idLista === "tb").logo, "y el otro torneo del evento no lo toma solo");
+
+  await page.click('[data-ficha="rondas"]');
+  await page.click("#pi-numeros-mesa-antes");
+  await page.waitForSelector(dialogo);
+  igual("la ventana dice que va el de cada torneo y, el que no tiene, el de la organización", await page.textContent("#pi-numeros-logo"), "Arriba va el logo de cada torneo; el que no tiene, lleva el de tu organización.");
+  await imprimirCon(page, 4);
+  const src = await page.$$eval(".pi-numero", (l) => l.map((x) => [x.dataset.numero, x.querySelector(".pi-numero-logo").getAttribute("src").slice(0, 40), !!x.querySelector(".pi-numero-ai")]));
+  igual("U12 (mesas 1-2) con el logo del torneo, U16 (mesa 3) con el de la organización; el de Ajedrez Integral abajo en todas",
+    src.map(([n, s, ai]) => [n, s === guardadoA.logo.slice(0, 40) ? "torneo" : s === orgLogo.slice(0, 40) ? "org" : s, ai]), [["1", "torneo", true], ["2", "torneo", true], ["3", "org", true]]);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+
+  await page.click('[data-ficha="torneo"]');
+  await page.click("#pi-logo-torneo-todos");
+  igual("«Usar en todos los torneos del evento» lo copia", await page.textContent("#pi-logo-torneo-estado"), "Listo: todos los torneos del evento llevan este logo.");
+  const copiado = await P.esperarGuardado(page, (l) => l.every((x) => x.logo));
+  ok(copiado.find((x) => x.idLista === "tb").logo === guardadoA.logo, "y el otro torneo queda con el mismo");
+  await page.click('[data-ficha="rondas"]');
+  await page.click("#pi-numeros-mesa-antes");
+  await page.waitForSelector(dialogo);
+  igual("con logo en todos, la ventana lo dice", await page.textContent("#pi-numeros-logo"), "Arriba va el logo de cada torneo.");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+
+  await page.click('[data-ficha="torneo"]');
+  await page.click("#pi-logo-torneo-quitar");
+  await P.esperarGuardado(page, (l) => !l.find((x) => x.idLista === "ta").logo);
+  ok(!(await P.vis(page, "#pi-logo-torneo-vista")), "«Quitar el logo» lo saca del torneo");
+  ok(!errores.length, "sin errores en la página", errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaTorneoSolo(browser);
     await pruebaEvento(browser);
+    await pruebaLogoDelTorneo(browser);
   } catch (e) {
     mal("la prueba se cayó", e && e.stack);
   }

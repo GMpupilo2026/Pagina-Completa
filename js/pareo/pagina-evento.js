@@ -27,7 +27,7 @@
   // campo, nunca el torneo entero: lo que no está en esta lista no viaja.
   // Ver «Repetir un evento» en docs/decisiones/juegos-y-torneos.md.
   const COPIA_REPETIR = ["grupo", "ciudad", "provincia", "federacion", "arbitro", "arbitroAdjunto", "ritmo", "validoElo", "sistema", "dobleVuelta",
-    "rondasTotales", "colorInicial", "baku", "tipo", "tableros", "amistoso", "ordenEnEvento", "mesaInicial", "configLibre", "plazoAlineacion"];
+    "rondasTotales", "colorInicial", "baku", "tipo", "tableros", "amistoso", "ordenEnEvento", "mesaInicial", "configLibre", "plazoAlineacion", "logo"];
   // «Abierto 2025» → «Abierto 2026»: el año del evento viejo en el nombre.
   const conAnio = (texto, viejo, nuevo) => (viejo && viejo !== nuevo ? String(texto || "").replace(new RegExp("\\b" + viejo + "\\b", "g"), nuevo) : String(texto || ""));
   async function repetirEvento(ev, torneos) {

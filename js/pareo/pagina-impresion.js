@@ -151,7 +151,9 @@
   // logo de la organización de este navegador; sin logo, el de Ajedrez
   // Integral. El de Ajedrez Integral va siempre (la marca de agua de todo
   // documento). El número es el de la sala (V.mesaFisica), el mismo de las
-  // planillas. Ver «Los números de mesa para la sala» en
+  // planillas. El logo de arriba: el del torneo (ficha Torneo, t.logo); sin
+  // él, el de la organización; sin ninguno, el de Ajedrez Integral. Ver
+  // «Los números de mesa para la sala» en
   // docs/decisiones/juegos-y-torneos.md.
   const NUMEROS_POR_HOJA = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 8: [2, 4], 10: [2, 5], 12: [3, 4] };
   // Blanco sobre cada color y cada color sobre blanco pasan AA con holgura
@@ -166,11 +168,27 @@
     const delEvento = torneosDelEvento();
     return delEvento.length >= 2 ? { ev: t().evento, lista: delEvento } : { ev: null, lista: [t()] };
   }
+  const esLogo = (x) => typeof x === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(x);
+  function logoDeLaOrganizacion() {
+    const o = Pagina.organizacion();
+    return o && esLogo(o.logo) ? o.logo : null;
+  }
+  // Qué logo va arriba, dicho en la ventana antes de imprimir.
+  function textoLogoNumeros(mesas) {
+    const conPropio = mesas.filter((x) => x.logo).length;
+    const org = logoDeLaOrganizacion();
+    if (conPropio === mesas.length) return tx("numerosLogoTorneo");
+    if (conPropio) return tx("numerosLogoMezcla", { o: tx(org ? "numerosLogoDeOrg" : "numerosLogoDeAI") });
+    const o = Pagina.organizacion();
+    if (!org) return tx("numerosLogoAI");
+    return o.nombre ? tx("numerosLogoOrg", { o: o.nombre }) : tx("numerosLogoOrgSinNombre");
+  }
   function mesasParaNumeros(lista) {
     const mesas = [];
     for (const y of lista) {
       if (!y.jugadores.length) continue;
-      for (let i = 0; i < V.mesasQueNecesita(y); i++) mesas.push({ n: V.mesaFisica(y, i), c: V.nombreTorneo(y) });
+      const logo = esLogo(y.logo) ? y.logo : null;
+      for (let i = 0; i < V.mesasQueNecesita(y); i++) mesas.push({ n: V.mesaFisica(y, i), c: V.nombreTorneo(y), logo });
     }
     return mesas.sort((a, b) => a.n - b.n);
   }
@@ -196,7 +214,6 @@
     };
     porHoja.addEventListener("change", ponerCuenta);
     ponerCuenta();
-    const o = Pagina.organizacion();
     const imprimirB = el("button", { type: "button", id: "pi-numeros-imprimir", class: C.boton }, tx("numerosImprimir"));
     const cancelarB = el("button", { type: "button", class: C.botonSec }, tx("cancelar"));
     const d = el("dialog", { id: "pi-numeros-dialogo", class: "rounded-2xl p-5 max-w-lg w-full bg-white dark:bg-brand-900 text-brand-800 dark:text-white", "aria-labelledby": "pi-numeros-dialogo-t" },
@@ -205,7 +222,7 @@
       el("label", { for: "pi-numeros-por-hoja", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosPorHoja") }), porHoja,
       el("label", { for: "pi-numeros-color", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColor") }), color,
       el("div", { class: "flex items-center gap-2 mt-3" }, conCategoria, el("label", { for: "pi-numeros-categoria", class: "text-sm", texto: tx("numerosCategoria") })),
-      el("p", { id: "pi-numeros-logo", class: C.nota + " mt-3", texto: !(o && o.logo) ? tx("numerosLogoAI") : o.nombre ? tx("numerosLogoOrg", { o: o.nombre }) : tx("numerosLogoOrgSinNombre") }),
+      el("p", { id: "pi-numeros-logo", class: C.nota + " mt-3", texto: textoLogoNumeros(mesas) }),
       cuenta,
       el("p", { class: C.nota + " mt-1", texto: tx("numerosImprimirAyuda") }),
       el("div", { class: "flex flex-wrap gap-2 mt-4" }, imprimirB, cancelarB));
@@ -225,23 +242,22 @@
 
   function imprimirNumerosDeMesa(ev, lista, mesas, op) {
     const [cols, filas] = NUMEROS_POR_HOJA[op.porHoja] || NUMEROS_POR_HOJA[8];
-    const o = Pagina.organizacion();
-    const logoOrg = o && typeof o.logo === "string" && /^data:image\//.test(o.logo) ? o.logo : null;
+    const logoOrg = logoDeLaOrganizacion();
     const AI = "img/marca-agua-ajedrez-integral.png";
     const titulo = (ev && ev.nombre) || (lista[0] && lista[0].nombre) || "";
     const hojas = [];
     for (let i = 0; i < mesas.length; i += op.porHoja) {
       hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color },
-        mesas.slice(i, i + op.porHoja).map((x) => el("div", { class: "pi-numero", "data-numero": String(x.n) },
+        mesas.slice(i, i + op.porHoja).map((x) => { const arriba = x.logo || logoOrg; return el("div", { class: "pi-numero", "data-numero": String(x.n) },
           el("div", { class: "pi-numero-cab" },
-            el("img", { class: "pi-numero-logo", src: logoOrg || AI, alt: "" }),
+            el("img", { class: "pi-numero-logo", src: arriba || AI, alt: "" }),
             el("p", { class: "pi-numero-titulo", texto: titulo })),
           el("div", { class: "pi-numero-cuerpo" },
             el("p", { class: "pi-numero-mesa", texto: tx("mesa") }),
             el("p", { class: "pi-numero-n", texto: String(x.n) })),
           el("div", { class: "pi-numero-pie" },
             el("p", { class: "pi-numero-cat", texto: op.categoria ? x.c : "" }),
-            logoOrg ? el("img", { class: "pi-numero-ai", src: AI, alt: "" }) : null)))));
+            arriba ? el("img", { class: "pi-numero-ai", src: AI, alt: "" }) : null)); })));
     }
     $("pi-firmas").replaceChildren(...hojas);
     document.body.classList.add("pi-imprimiendo-firmas", "pi-imprimiendo-numeros");
