@@ -17749,7 +17749,9 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   entera, que en plena partida tienta y lee todo corrido) y se queda con la
   cuadrícula nueva solo si con ella se leen al menos 56 casillas de la
   partida anotada y 2 más que con la de antes: una mano encima o una
-  jugada a medias no la corren. No recalibra los colores (eso lo hace
+  jugada a medias no la corren. Un corrimiento de un cuarto de casilla o
+  más se dice («El tablero se corrió…»); uno menor se arregla callado. No
+  corre mientras se busca el tablero. No recalibra los colores (eso lo hace
   `luzNueva`). Si se corrió mucho y ni eso ni `recuperar` alcanzan,
   `buscarSolo` busca el tablero en toda la imagen y calibra con la partida;
   recién si no aparece pide «Buscar el tablero». Lo cuenta

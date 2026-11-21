@@ -555,8 +555,10 @@ async function esperarJugadas(p, n) {
     const CORRIDA = ESQ0.map(([x, y]) => [x + 30, y + 18]);
     j.move("Nf3");
     await foto(pb, j.fen(), CORRIDA);
-    await esperarAviso(pb, /cámara se movió/, 15000).catch(() => { /* lo dice la comprobación que sigue */ });
-    igual("si la cámara se corre un poco, vuelve a ubicar el tablero sola", await aviso(pb), "La cámara se movió: el tablero se volvió a ubicar y la partida sigue.");
+    // Lo arregla la cuadrícula que lo sigue o, si no alcanzó, `recuperar`.
+    await esperarAviso(pb, /cámara se movió|cuadrícula lo siguió/, 15000).catch(() => { /* lo dice la comprobación que sigue */ });
+    igual("si la cámara se corre un poco, vuelve a ubicar el tablero sola",
+      ["La cámara se movió: el tablero se volvió a ubicar y la partida sigue.", "El tablero se corrió: la cuadrícula lo siguió y la partida sigue."].includes(await aviso(pb)), true);
     await esperarJugadas(pb, 3);
     j.move("Nc6"); await foto(pb, j.fen(), CORRIDA); await esperarJugadas(pb, 4);
     igual("y sigue anotando sin perder nada", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6");
@@ -582,8 +584,10 @@ async function esperarJugadas(p, n) {
     const LEJOS = TABLEROS["visto de lado (un trapecio)"];
     j.move("Nf6");
     await foto(pb, j.fen(), LEJOS);
-    await esperarAviso(pb, /encontré el tablero otra vez|Toca «Buscar el tablero»/, 60000);
-    igual("si se corre mucho, busca el tablero solo y sigue con la partida", (await aviso(pb)).startsWith("La cámara se movió: encontré el tablero otra vez"), true);
+    // Lo encuentra la cuadrícula que lo sigue o la búsqueda en toda la imagen:
+    // lo que importa es que nadie toque nada y la partida siga.
+    await esperarAviso(pb, /cuadrícula lo siguió|encontré el tablero otra vez|el tablero se volvió a ubicar|Toca «Buscar el tablero»/, 60000);
+    igual("si se corre mucho, lo vuelve a encontrar solo y lo dice", /cuadrícula lo siguió|encontré el tablero otra vez|el tablero se volvió a ubicar/.test(await aviso(pb)), true);
     await esperarJugadas(pb, 6);
     igual("y anota la jugada que se hizo mientras", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6");
     // Con la imagen tapada no hay tablero que encontrar: dice qué hacer, sin perder nada.

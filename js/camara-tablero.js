@@ -681,28 +681,30 @@
      * cuadrícula nueva solo se acepta si con ella se lee claramente mejor la
      * partida anotada: una mano encima o una jugada a medias no la corren. */
     const SEGUIR_MS = 1200;
+    // Devuelve cuánto se corrió, en casillas (0 si no se tocó nada).
     function seguirTablero(t, forzar, ahora) {
-        if (!fuente || !t.h || !t.cal || t.esquinas.length !== 4) return false;
+        if (!fuente || !t.h || !t.cal || t.esquinas.length !== 4 || buscando) return 0;
         ahora = ahora || performance.now();
-        if (!forzar && ahora - (t.seguido || 0) < SEGUIR_MS) return false;
+        if (!forzar && ahora - (t.seguido || 0) < SEGUIR_MS) return 0;
         t.seguido = ahora;
         const W = limpio.width, H = limpio.height;
         cctx.drawImage(fuente, 0, 0, W, H);
         const pix = cctx.getImageData(0, 0, W, H).data;
         const r = D.seguir(D.gris(pix, W, H), t.esquinas);
         const corrida = Math.max(...r.esquinas.map((p, k) => Math.hypot(p[0] - t.esquinas[k][0], p[1] - t.esquinas[k][1])));
-        if (!(corrida >= 1)) return false;
+        if (!(corrida >= 1)) return 0;
         const hk = homografia(ESQUINAS_TABLERO, r.esquinas);
-        if (!hk) return false;
+        if (!hk) return 0;
         const sabida = esperada(t.juego);
         const bien = (h) => 64 - diferentes(leer(muestras(pix, W, H, h), t.cal), sabida).length;
         const antes = bien(t.h), despues = bien(hk);
-        if (despues < 56 || despues < antes + 2) return false;
+        if (despues < 56 || despues < antes + 2) return 0;
+        const e = t.esquinas, casilla = Math.max(1, Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) / 8);
         t.esquinas = r.esquinas;
         t.a1 = r.esquinas[0].slice();
         rehacerHomografia(t);
         gasto.seguidas++;
-        return true;
+        return corrida / casilla;
     }
 
     /* Se corrió mucho (la cámara se cayó o el tablero quedó en otro lado):
@@ -2968,8 +2970,13 @@
         // Sin esperar a que todo quede quieto: dos lecturas iguales que no
         // calzan con la partida en 3 casillas o más, y la cuadrícula se mira.
         const n = t.recientes.length;
-        if (t.cal && n >= 2 && t.recientes[n - 2] === t.lectura
-            && diferentes(t.lectura, esperada(t.juego)).length >= 3 && seguirTablero(t, false, ahora)) return;
+        // Un corrimiento chico se arregla callado; uno de un cuarto de
+        // casilla o más se dice, para que nadie se pregunte qué pasó.
+        if (t.cal && n >= 2 && t.recientes[n - 2] === t.lectura && diferentes(t.lectura, esperada(t.juego)).length >= 3) {
+            const corrida = seguirTablero(t, false, ahora);
+            if (corrida >= 0.25) avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien");
+            if (corrida) return;
+        }
         if (t.recientes.length === QUIETA && t.recientes.every((x) => x === t.lectura) && t.lectura !== t.quieta) {
             t.quieta = t.lectura;
             revisar(t, t.lectura, t.seguridad);
