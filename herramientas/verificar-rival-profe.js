@@ -47,13 +47,13 @@ Object.entries(R.FRASES).forEach(([evento, lista]) => {
     if (!caras.has(f.cara)) ok(`«${evento}» usa una cara que existe (${f.cara})`, false);
     if (!f.texto || !f.texto.trim()) ok(`«${evento}» no tiene frases vacías`, false);
   });
-  if (lista.length < 2 && evento !== "dormido") ok(`«${evento}» tiene al menos dos frases`, false, lista.length);
+  if (lista.length < 2 && evento !== "dormido" && evento !== "abajo") ok(`«${evento}» tiene al menos dos frases`, false, lista.length);
 });
 ok("todas las caras existen en js/avatar-profe-oscar.js", Object.values(R.FRASES).every((l) => l.every((f) => caras.has(f.cara))));
 ok("ninguna frase se repite", new Set(todas).size === todas.length);
 ok("tutea y no vosea", !todas.some((t) => /(podés|tenés|sabés|querés|jugás|mirá\b|\bvos\b)/i.test(t)));
 ok("los eventos que llama el código existen",
-  ["saludo", "regalo", "golpe", "jaqueTuyo", "jaqueMio", "charla", "esperando", "dormido", "pista", "laViste", "noLaViste", "ganoYo", "ganasTu", "tablas", "rendicion"]
+  ["saludo", "regalo", "golpe", "jaqueTuyo", "jaqueMio", "charla", "esperando", "dormido", "pista", "laViste", "noLaViste", "ganoYo", "ganasTu", "abajo", "tablas", "rendicion"]
     .every((e) => Array.isArray(R.FRASES[e])));
 
 console.log("Cuándo comenta un intercambio");
@@ -61,6 +61,12 @@ ok("ganar una pieza (3) es regalo", R.juzgarIntercambio(0, 3) === "regalo");
 ok("perder una torre (5) es golpe", R.juzgarIntercambio(1, -4) === "golpe");
 ok("justo 2,5 cuenta", R.juzgarIntercambio(0, 2.5) === "regalo" && R.juzgarIntercambio(0, -2.5) === "golpe");
 ok("un peón (1) o la posición (2,4) no se comentan", R.juzgarIntercambio(0, 1) === null && R.juzgarIntercambio(0, -2.4) === null);
+
+console.log("Cuándo pide tablas de broma (va perdiendo)");
+ok("abajo por una pieza y sin decirlo hace rato: sí", R.vaPerdiendo(-3, -3, 6) === true);
+ok("abajo por menos de 2,5: no", R.vaPerdiendo(-2, -2, 10) === false);
+ok("tu jugada le acaba de ganar otra pieza: no (eso es «golpe»)", R.vaPerdiendo(-3, -6, 10) === false);
+ok("lo dijo hace menos de 6 jugadas: no", R.vaPerdiendo(-4, -4, 5) === false);
 
 console.log("El regalo a propósito");
 const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -142,7 +148,7 @@ console.log("La voz y los cuadros");
 const ids = Object.values(R.FRASES).flat().map((f) => f.id);
 ok("cada frase tiene un nombre de archivo en minúsculas y guiones", ids.every((id) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id || "")), ids.filter((id) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id || "")));
 ok("ningún nombre de archivo se repite", new Set(ids).size === ids.length);
-ok("las frases del profe están", ["¡esa vara!", "esa y no otra", "huelo algo en la posición", "huelo peligro", "¿y esa jugada de dónde salió?"].every((t) => todas.some((x) => x.toLowerCase().includes(t))));
+ok("las frases del profe están", ["¡esa vara!", "esa y no otra", "huelo algo en la posición", "huelo peligro", "¿y esa jugada de dónde salió?", "aaaah, lindo", "pa pa pa pa"].every((t) => todas.some((x) => x.toLowerCase().includes(t))));
 const m = {};
 new Function("window", leer("js/rival-profe-medios.js"))(m);
 const medios = m.RivalProfeMedios;

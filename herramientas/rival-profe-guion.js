@@ -33,6 +33,7 @@ const CUANDO = {
   noLaViste: "El alumno no la vio",
   ganoYo: "Ganó él",
   ganasTu: "Ganó el alumno",
+  abajo: "Le toca pensar y va perdiendo (2,5 peones o más)",
   tablas: "Tablas",
   rendicion: "El alumno se rindió",
 };
