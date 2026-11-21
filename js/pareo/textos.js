@@ -829,6 +829,8 @@
     numerosLetras: ["Clásica (Merriweather)|Moderna (Inter)|Muy legible (Atkinson Hyperlegible)|Elegante (Cinzel)|Redonda (Quicksand)|Infantil (Comic Neue)", "Classic (Merriweather)|Modern (Inter)|Highly legible (Atkinson Hyperlegible)|Elegant (Cinzel)|Rounded (Quicksand)|Playful (Comic Neue)"],
     numerosTamano: ["Tamaño del número", "Number size"],
     numerosTamanos: ["Pequeño|Mediano|Grande (el de siempre)|Muy grande", "Small|Medium|Large (default)|Extra large"],
+    numerosFondo: ["Color del fondo", "Background color"],
+    numerosFondos: ["Blanco|Celeste|Crema|Gris claro|Menta|Amarillo claro|Rosado", "White|Light blue|Cream|Light gray|Mint|Light yellow|Pink"],
     numerosMuestra: ["Muestra de la letra y el color del número", "Sample of the number font and color"],
     numerosCuenta: ["Salen {n} números en {h} hojas carta.", "{n} numbers on {h} letter sheets."],
     numerosCuentaUna: ["Salen {n} números en 1 hoja carta.", "{n} numbers on 1 letter sheet."],

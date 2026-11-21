@@ -3103,7 +3103,8 @@ body.pi-sorteo-abierto { overflow: hidden; }
    Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
    de la franja y --color-n el del número (de la misma lista; de entrada, el
    mismo), --letra-n la letra del número (de css/fuentes.css) y --escala-n
-   cuánto del tamaño automático (0,7 a 1,15), con un tope de alto (54cqh
+   cuánto del tamaño automático (0,7 a 1,15), --fondo el del cartel (blanco o
+   un tono claro: cada color sobre cada fondo pasa AA), con un tope de alto (54cqh
    encima de «MESA», 64cqh al lado) para que «Muy grande» no pise la franja
    ni el pie: blanco sobre
    cada color y cada color sobre blanco pasan AA (lo mide
@@ -3114,7 +3115,7 @@ body.pi-sorteo-abierto { overflow: hidden; }
   grid-auto-rows: calc((279.4mm - 12mm - 1mm) / var(--filas)); break-after: page; color: #000;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pi-numeros-hoja:last-child { break-after: auto; }
-.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: #fff; }
+.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: var(--fondo, #fff); }
 .pi-numero-cab { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqh 4cqw; background: var(--color); color: #fff;
   border-bottom: max(2px, 1.6cqh) solid #f0b429; }
 .pi-numero-logo { height: 14cqh; width: 14cqh; max-width: 18cqw; max-height: 18cqw; object-fit: contain; background: #fff; border-radius: 18%; padding: 1.2cqh; flex: none; }
@@ -3131,7 +3132,7 @@ body.pi-sorteo-abierto { overflow: hidden; }
 .pi-numero-cat { margin: 0; font-weight: 700; color: var(--color); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
 .pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
 /* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
-.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: #fff; border: 1px solid #bcccdc; }
+.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: var(--fondo, #fff); border: 1px solid #bcccdc; }
 .pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
 .pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: calc(2.6rem * var(--escala-n, 1)); line-height: 1; color: var(--color-n, var(--color)); }
 @media print {

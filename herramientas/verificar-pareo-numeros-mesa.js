@@ -91,6 +91,7 @@ async function imprimirCon(page, porHoja, opciones) {
   if (opciones && opciones.colorN !== undefined) await page.selectOption("#pi-numeros-color-n", opciones.colorN);
   if (opciones && opciones.letra) await page.selectOption("#pi-numeros-letra", opciones.letra);
   if (opciones && opciones.tamano) await page.selectOption("#pi-numeros-tamano", opciones.tamano);
+  if (opciones && opciones.fondo) await page.selectOption("#pi-numeros-fondo", opciones.fondo);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -281,6 +282,23 @@ async function pruebaTamano(browser) {
   ok(!malos.length, "«Muy grande» cabe siempre: las seis letras, de 1 a 12 por hoja, con dos cifras, sin pisar la franja ni el pie", malos.slice(0, 8).join(" | "));
   await page.click("#pi-numeros-mesa-antes");
   igual("y el tamaño queda guardado", await page.inputValue("#pi-numeros-tamano"), "1.15");
+
+  // El color del fondo.
+  const fondos = await page.$$eval("#pi-numeros-fondo option", (l) => l.map((x) => x.value));
+  igual("el fondo: blanco de entrada, y siete para elegir", [await page.inputValue("#pi-numeros-fondo"), fondos.length], ["#ffffff", 7]);
+  const colores = await page.$$eval("#pi-numeros-color option", (l) => l.map((x) => x.value));
+  let peor = { r: 99 };
+  for (const f of fondos) for (const c of colores) { const r = contraste(c, f); if (r < peor.r) peor = { r, c, f }; }
+  ok(peor.r >= 4.5, "cada color (del número y de la franja, que tiñe «MESA» y la categoría) pasa AA sobre cada fondo: el peor, " + peor.c + " sobre " + peor.f + ", " + peor.r.toFixed(2));
+  await page.selectOption("#pi-numeros-fondo", "#fef9c3");
+  igual("la muestra toma el fondo", await page.$eval("#pi-numeros-muestra", (n) => getComputedStyle(n).backgroundColor), "rgb(254, 249, 195)");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+  await page.click("#pi-numeros-mesa-antes");
+  await imprimirCon(page, 8, { fondo: "#eef6fd", tamano: "1" });
+  igual("y cada cartel también", [...new Set(await page.$$eval(".pi-numero", (l) => l.map((x) => getComputedStyle(x).backgroundColor)))], ["rgb(238, 246, 253)"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y queda guardado", await page.inputValue("#pi-numeros-fondo"), "#eef6fd");
   await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();

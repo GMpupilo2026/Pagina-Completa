@@ -5350,6 +5350,16 @@ encuentre su mesa al entrar**, de lejos.
   por arriba y por abajo con 6 por hoja: el CSS le pone un tope de alto
   (54cqh con «MESA» encima, 64cqh al lado), así es lo más grande que entra.
   El de siempre entraba en todas.
+- **El color del fondo** del cartel se elige en siete (lo pidió el dueño el
+  mismo 21/11): blanco (el de siempre), celeste, crema, gris claro, menta,
+  amarillo claro y rosado (`NUMEROS_FONDOS`, en `--fondo`). Solo tonos
+  claros, medidos: cada color del número y de la franja (que tiñe «MESA» y la
+  categoría) pasa AA sobre cada fondo, el peor el azul sobre el rosado (5,7).
+  Ninguno oscuro: obligaría a un número blanco, y una hoja entera de color
+  gasta mucha tinta. El logo de Ajedrez Integral del pie es un PNG
+  transparente, así que no deja un recuadro blanco.
+- Con seis opciones, la ventana pone los campos en dos columnas donde hay
+  lugar (`sm:grid-cols-2`); en el celular, uno debajo del otro.
 - **La impresión espera a la letra** (`document.fonts.load`, además de los
   logos): una que todavía no se usó en la página no está bajada, y la primera
   hoja saldría con la de respaldo.
