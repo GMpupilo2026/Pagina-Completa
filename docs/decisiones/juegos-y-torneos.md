@@ -1122,8 +1122,14 @@ esta modalidad: 1220 · el de tu rival: 1180», y al terminar con el cambio
 En Competir, «Tu Elo de Ajedrez Integral», por modalidad. En el informe de
 cada alumno, «Elo de partidas», junto al rating táctico.
 
-**PENDIENTE (la migración todavía no se aplicó): falta comprobarlo**
-impersonando roles en SQL.
+Comprobado **impersonando roles en SQL**, dentro de una transacción que se
+deshizo, con un profesor y tres alumnas suyas: quien gana pasa de 1200 a 1220
+y quien pierde a 1180; reabrir la partida y volver a terminarla no cuenta dos
+veces; la de una sola jugada no mueve nada; tras unas tablas quedan en 1217,71
+y 1182,29; `elo_de_partida()` da el Elo de las dos y el cambio (nulo en la que
+no contó); otra alumna no ve esas filas, el profesor sí, y sin sesión no se
+lee nada. Ya aplicada, las tablas quedaron solo con `select` para
+`authenticated` y la carga dejó 175 Elos de 87 jugadores.
 
 **Al tocarlo** (`js/elo-juego.js`, las seis páginas de juego, `js/competir.js`,
 `js/informes.js` o la migración), correr
