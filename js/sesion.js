@@ -1149,8 +1149,18 @@
         // mientras la pestaña sigue abierta — así left_at siempre refleja, con unos segundos de
         // margen, el último momento realmente conectado, sin depender de que el navegador
         // avise al cerrarse.
+        //
+        // El latido es de UNO POR MINUTO (antes cada 20 s): cada toque es una escritura que
+        // Realtime tiene que leer, y era de lo que más se escribía en la base. El PRIMERO
+        // sigue llegando a los 20 s, porque minutos_por_tramos() cuenta 20 s para la fila
+        // que nunca se tocó: así eso sigue queriendo decir «se fue antes de 20 s». Y al
+        // cerrar la pestaña se toca una última vez (pagehide), para no perder ese minuto.
+        // Ver «Los latidos de presencia, uno por minuto» en docs/decisiones/clase-en-vivo.md.
+        const PRESENCIA_PRIMER_LATIDO_MS = 20000;
+        const PRESENCIA_LATIDO_MS = 60000;
         let presenceLogId = null;
         let presenceHeartbeatTimer = null;
+        let presenceFirstBeatTimer = null;
 
         async function startPresenceLog(sessionId) {
             // La vista de alumno del profe no es un alumno: no suma tiempo en clase.
@@ -1161,8 +1171,11 @@
             if (error) { console.error(error); return; }
             presenceLogId = data.id;
             if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
-            presenceHeartbeatTimer = setInterval(touchPresenceLog, 20000);
+            if (presenceFirstBeatTimer) clearTimeout(presenceFirstBeatTimer);
+            presenceFirstBeatTimer = setTimeout(touchPresenceLog, PRESENCIA_PRIMER_LATIDO_MS);
+            presenceHeartbeatTimer = setInterval(touchPresenceLog, PRESENCIA_LATIDO_MS);
         }
+        window.addEventListener("pagehide", () => { touchPresenceLog(); });
 
         async function touchPresenceLog() {
             if (!presenceLogId) return;
@@ -1171,6 +1184,7 @@
 
         async function stopPresenceLog() {
             if (presenceHeartbeatTimer) { clearInterval(presenceHeartbeatTimer); presenceHeartbeatTimer = null; }
+            if (presenceFirstBeatTimer) { clearTimeout(presenceFirstBeatTimer); presenceFirstBeatTimer = null; }
             if (presenceLogId) {
                 await touchPresenceLog();
                 presenceLogId = null;
