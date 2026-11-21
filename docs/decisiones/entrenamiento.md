@@ -4133,6 +4133,20 @@ encima del suyo.
 - Los índices `ejercicios_lichess_temas_idx` (GIN sobre los temas partidos) y
   `ejercicios_lichess_rating_idx`: un pedido tarda 30-50 ms; sin ellos
   recorría las 343 mil filas. A lo sumo 50 filas por llamada.
+- **La tabla se completó con 114 926 ejercicios más de la base de Lichess**
+  (21/11/2026): de 343 161 pasó a 458 087, y los de calidad de 148 780 a
+  263 706 (la tabla, de 91 a 137 MB). No se cargaron los 2,7 millones de
+  calidad que tiene Lichess (≈700 MB): `herramientas/lichess-sumar.py`
+  completa cada casilla (tema de la página × tramo del selector) hasta 500,
+  con los más jugados primero, y donde Lichess no tiene tantos entran todos.
+  Quedan 340 de 876 casillas con menos de 500 (los mates con nombre de 2000
+  para arriba, sobre todo): ahí Lichess no tiene más de calidad.
+  - Cada uno se reprodujo con python-chess antes de entrar (ninguno falló).
+  - **La carga no es una migración**: son datos. Se hizo con una función
+    temporal `SECURITY DEFINER` que pedía una clave de un solo uso y se borró
+    al terminar; la tabla sigue sin política de escritura. Para repetirla
+    (Lichess publica la base cada mes), el script dice cómo en su cabecera.
+  - Los archivos de Lichess y lo bajado de la tabla no van al repositorio.
 - Lo prueba `herramientas/verificar-banco-grande.js`. Está probado que salta
   sin la marca `banco` en lo anotado y sin el tope del tramo.
 

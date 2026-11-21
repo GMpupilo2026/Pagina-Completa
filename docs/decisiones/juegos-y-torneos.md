@@ -228,13 +228,26 @@ dibujo, ni voz, ni frases): se tomó la receta.
   frases, igualados en volumen, y escogió la puerta (`agate`, más un poco de
   compresión y el volumen llevado a −17 dB de promedio). El quitarruido de
   antes (`afftdn` + `loudnorm` de una pasada) «sonaba feo»: deja la voz
-  metálica y loudnorm sube el ruido en las pausas. Al cambiar el arreglo, el
+  metálica y loudnorm sube el ruido en las pausas. Pero oída en el sitio, la
+  puerta sola todavía dejaba «un ruido de fondo»: era el **zumbido de la
+  corriente** (60 Hz y sus múltiplos, medido en los tramos callados), que la
+  puerta solo apaga entre palabras y que el volumen subía junto con la voz.
+  Ahora lo cortan muescas finas en 60, 120… 480 Hz, más un quitarruido muy
+  suave (`afftdn` nr=8, que no deja la voz metálica) y nada arriba de 9 kHz:
+  el zumbido bajó unos 17 dB, y el profe escogió esa versión en una segunda
+  comparación. Al cambiar el arreglo, el
   script vuelve a convertir todas las frases (guarda la huella del arreglo en
   `grabaciones/.arreglo`). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
   de las mismas frases. Mientras falta la grabación de una frase, la dice la
   voz del navegador; la profe Pame nunca usa las grabaciones del profe. Hay
   frases suyas de verdad, de las que dice en clase («¡Esa vara!», «Esa y no
-  otra», «Huelo algo en la posición»). Un botón del panel la apaga
+  otra», «Huelo algo en la posición», «¡Aaaah, lindo!»). Y una con un momento
+  propio, pedido por él el 21/11: **«Pa pa pa pa… ¿tablas?», cuando le toca
+  pensar y va perdiendo** (`abajo`). Sale solo si ya perdía por 2,5 peones
+  ANTES de tu jugada y tu jugada no le ganó otra cosa (eso lo comenta
+  «golpe» tras su respuesta, y salían las dos seguidas), con una probabilidad
+  de 35 % y no más de una vez cada 6 jugadas suyas (`vaPerdiendo()`, lo
+  prueba el verificador). Un botón del panel la apaga
   (`rival_profe_voz_v1`), y la voz de todo el sitio no lee el globo encima
   (`data-voz-propia`, en `js/voz-pagina.js`).
 - **La boca y el parpadeo salen de cuadros dibujados**, no de deformar la
@@ -258,6 +271,26 @@ dibujo, ni voz, ni frases): se tomó la receta.
   (32 MB que salen iguales): `rival-profe-medios.py` corre el programa antes
   de convertir. Si un dibujo del profe reemplaza un original, hay que volver a
   medir esa cara.
+- **La profe Pame y la profe Karina también parpadean y abren la boca**
+  (pedido del 21/11/2026). Sus caras están medidas a mano igual que las de
+  Oscar, en `CARAS["pame"]` y `CARAS["karina"]` del mismo programa. Muchas de
+  sus caras ya guiñan un ojo, y en esas solo se cierra el abierto. No se cierran
+  con el método de Oscar (`cerrar_ojos_ajustado`): las pestañas largas de Pame y
+  los anteojos de Karina se unen con lo oscuro de alrededor, así que la caja del
+  ojo crecía hasta tapar el pelo o el marco, y el párpado borraba los anteojos.
+  Por eso:
+  - la caja del ojo sale del **blanco** del ojo, más el iris que lo toca (si
+    mira de lado, el iris queda en la esquina), creciendo desde el centro;
+  - el color del párpado sale de un anillo de piel alrededor del ojo, porque
+    la de abajo tiene el brillo de la mejilla y salía más clara;
+  - lo **oscuro y grueso** que queda fuera de la abertura (el marco, la ceja)
+    vuelve encima tal cual.
+
+  Así los cuadros de Oscar no cambiaron. Se revisaron los de ellas con una hoja
+  que pone lado a lado la cara, los ojos cerrados y la boca abierta de cada
+  pose. Algunos párpados de Karina quedan un poco planos, pero el parpadeo dura
+  140 ms. Sale cuando el rival es la profe de la academia del alumno
+  (`AvatarProfeOscar.PROFE`); sus voces todavía no están grabadas.
 - **En la partida se ve solo la cabeza.** Las imágenes son de cuerpo entero,
   y metidas enteras en una caja de 9,5 rem la cara quedaba de un centímetro:
   el parpadeo y la boca no se notaban. La caja ahora es cuadrada y la imagen,

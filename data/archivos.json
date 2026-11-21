@@ -19245,7 +19245,7 @@
   ]
  },
  "imagenes": {
-  "total": 1449,
+  "total": 1527,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -26933,6 +26933,241 @@
     ]
    },
    {
+    "carpeta": "img/avatar-profe-karina/cuadros",
+    "titulo": "Cuadros",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/atencion-boca.webp",
+      "titulo": "Atencion boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/atencion-ojos.webp",
+      "titulo": "Atencion ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/bien-hecho-boca.webp",
+      "titulo": "Bien hecho boca",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/bien-hecho-ojos.webp",
+      "titulo": "Bien hecho ojos",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/brazos-cruzados-boca.webp",
+      "titulo": "Brazos cruzados boca",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/brazos-cruzados-ojos.webp",
+      "titulo": "Brazos cruzados ojos",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/burlon-boca.webp",
+      "titulo": "Burlon boca",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/burlon-ojos.webp",
+      "titulo": "Burlon ojos",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/campeones-ojos.webp",
+      "titulo": "Campeones ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/casi-boca.webp",
+      "titulo": "Casi boca",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/casi-ojos.webp",
+      "titulo": "Casi ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/esa-no-es-boca.webp",
+      "titulo": "Esa no es boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/esa-no-es-ojos.webp",
+      "titulo": "Esa no es ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/esa-vara-boca.webp",
+      "titulo": "Esa vara boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/esa-vara-ojos.webp",
+      "titulo": "Esa vara ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/excelente-ojos.webp",
+      "titulo": "Excelente ojos",
+      "tipo": "otro",
+      "kb": 27
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/felicidades-boca.webp",
+      "titulo": "Felicidades boca",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/felicidades-ojos.webp",
+      "titulo": "Felicidades ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/hola-boca.webp",
+      "titulo": "Hola boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/hola-ojos.webp",
+      "titulo": "Hola ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/idea-boca.webp",
+      "titulo": "Idea boca",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/idea-ojos.webp",
+      "titulo": "Idea ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/mmm-boca.webp",
+      "titulo": "Mmm boca",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/mmm-ojos.webp",
+      "titulo": "Mmm ojos",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/muy-bien-boca.webp",
+      "titulo": "Muy bien boca",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/muy-bien-ojos.webp",
+      "titulo": "Muy bien ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/no-puede-ser-ojos.webp",
+      "titulo": "No puede ser ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/pobrecillo-boca.webp",
+      "titulo": "Pobrecillo boca",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/pobrecillo-ojos.webp",
+      "titulo": "Pobrecillo ojos",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/que-jugadon-ojos.webp",
+      "titulo": "Que jugadon ojos",
+      "tipo": "otro",
+      "kb": 30
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/te-toca-boca.webp",
+      "titulo": "Te toca boca",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/te-toca-ojos.webp",
+      "titulo": "Te toca ojos",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/tiempo-ojos.webp",
+      "titulo": "Tiempo ojos",
+      "tipo": "otro",
+      "kb": 21
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/tu-puedes-boca.webp",
+      "titulo": "Tu puedes boca",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/tu-puedes-ojos.webp",
+      "titulo": "Tu puedes ojos",
+      "tipo": "otro",
+      "kb": 20
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/vagabundo-boca.webp",
+      "titulo": "Vagabundo boca",
+      "tipo": "otro",
+      "kb": 19
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/vagabundo-ojos.webp",
+      "titulo": "Vagabundo ojos",
+      "tipo": "otro",
+      "kb": 18
+     },
+     {
+      "ruta": "img/avatar-profe-karina/cuadros/wow-ojos.webp",
+      "titulo": "Wow ojos",
+      "tipo": "otro",
+      "kb": 19
+     }
+    ]
+   },
+   {
     "carpeta": "img/avatar-profe-oscar/cuadros",
     "titulo": "Cuadros",
     "grupo": "Carpetas",
@@ -27170,6 +27405,253 @@
       "titulo": "Wow ojos",
       "tipo": "otro",
       "kb": 20
+     }
+    ]
+   },
+   {
+    "carpeta": "img/avatar-profe-pame/cuadros",
+    "titulo": "Cuadros",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/atencion-boca.webp",
+      "titulo": "Atencion boca",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/atencion-ojos.webp",
+      "titulo": "Atencion ojos",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/bien-hecho-boca.webp",
+      "titulo": "Bien hecho boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/bien-hecho-ojos.webp",
+      "titulo": "Bien hecho ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/brazos-cruzados-boca.webp",
+      "titulo": "Brazos cruzados boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/brazos-cruzados-ojos.webp",
+      "titulo": "Brazos cruzados ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/burlon-boca.webp",
+      "titulo": "Burlon boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/burlon-ojos.webp",
+      "titulo": "Burlon ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/campeones-boca.webp",
+      "titulo": "Campeones boca",
+      "tipo": "otro",
+      "kb": 27
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/campeones-ojos.webp",
+      "titulo": "Campeones ojos",
+      "tipo": "otro",
+      "kb": 27
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/casi-boca.webp",
+      "titulo": "Casi boca",
+      "tipo": "otro",
+      "kb": 25
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/casi-ojos.webp",
+      "titulo": "Casi ojos",
+      "tipo": "otro",
+      "kb": 25
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/esa-no-es-boca.webp",
+      "titulo": "Esa no es boca",
+      "tipo": "otro",
+      "kb": 25
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/esa-no-es-ojos.webp",
+      "titulo": "Esa no es ojos",
+      "tipo": "otro",
+      "kb": 25
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/esa-vara-boca.webp",
+      "titulo": "Esa vara boca",
+      "tipo": "otro",
+      "kb": 26
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/esa-vara-ojos.webp",
+      "titulo": "Esa vara ojos",
+      "tipo": "otro",
+      "kb": 25
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/excelente-ojos.webp",
+      "titulo": "Excelente ojos",
+      "tipo": "otro",
+      "kb": 31
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/felicidades-boca.webp",
+      "titulo": "Felicidades boca",
+      "tipo": "otro",
+      "kb": 26
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/felicidades-ojos.webp",
+      "titulo": "Felicidades ojos",
+      "tipo": "otro",
+      "kb": 26
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/hola-boca.webp",
+      "titulo": "Hola boca",
+      "tipo": "otro",
+      "kb": 26
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/hola-ojos.webp",
+      "titulo": "Hola ojos",
+      "tipo": "otro",
+      "kb": 26
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/idea-ojos.webp",
+      "titulo": "Idea ojos",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/mmm-boca.webp",
+      "titulo": "Mmm boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/mmm-ojos.webp",
+      "titulo": "Mmm ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/muy-bien-boca.webp",
+      "titulo": "Muy bien boca",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/muy-bien-ojos.webp",
+      "titulo": "Muy bien ojos",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/no-puede-ser-boca.webp",
+      "titulo": "No puede ser boca",
+      "tipo": "otro",
+      "kb": 24
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/no-puede-ser-ojos.webp",
+      "titulo": "No puede ser ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/pobrecillo-boca.webp",
+      "titulo": "Pobrecillo boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/pobrecillo-ojos.webp",
+      "titulo": "Pobrecillo ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/que-jugadon-boca.webp",
+      "titulo": "Que jugadon boca",
+      "tipo": "otro",
+      "kb": 33
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/que-jugadon-ojos.webp",
+      "titulo": "Que jugadon ojos",
+      "tipo": "otro",
+      "kb": 33
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/te-toca-boca.webp",
+      "titulo": "Te toca boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/te-toca-ojos.webp",
+      "titulo": "Te toca ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/tiempo-ojos.webp",
+      "titulo": "Tiempo ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/tu-puedes-boca.webp",
+      "titulo": "Tu puedes boca",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/tu-puedes-ojos.webp",
+      "titulo": "Tu puedes ojos",
+      "tipo": "otro",
+      "kb": 23
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/vagabundo-boca.webp",
+      "titulo": "Vagabundo boca",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/vagabundo-ojos.webp",
+      "titulo": "Vagabundo ojos",
+      "tipo": "otro",
+      "kb": 22
+     },
+     {
+      "ruta": "img/avatar-profe-pame/cuadros/wow-ojos.webp",
+      "titulo": "Wow ojos",
+      "tipo": "otro",
+      "kb": 22
      }
     ]
    },

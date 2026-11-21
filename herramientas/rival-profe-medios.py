@@ -6,13 +6,18 @@ a lo que se publica, y la lista de lo que hay.
    (cualquier formato que lea ffmpeg: .m4a del celular, .mp3, .wav, .ogg,
    .opus…), una por frase, con el `id` de la frase en js/rival-profe.js.
    Salen en audio/rival-profe/<id>.mp3: mono, sin retumbo grave (highpass),
+   sin el zumbido de la corriente (muescas en 60, 120… 480 Hz), con un
+   quitarruido muy suave (afftdn nr=8) y sin el siseo de arriba de 9 kHz,
    con una PUERTA de ruido que apaga el fondo del cuarto entre palabras sin
    tocar la voz (agate), sin el silencio del principio y del final, un poco
    comprimidas, y con el volumen parejo entre una y otra: se mide el promedio
    y se sube o baja a -17 dB, con un limitador para que no sature. A 128 kbps.
    El 21/11 el profe comparó de oído cinco arreglos y escogió este: el
    quitarruido de antes (afftdn + loudnorm) dejaba la voz metálica, y loudnorm
-   en una sola pasada subía el ruido en las pausas. Si cambia el arreglo, se
+   en una sola pasada subía el ruido en las pausas. Ese mismo día, oído en
+   el sitio, todavía «había un ruido de fondo»: era el zumbido de 60 Hz, que
+   la puerta solo apaga entre palabras; en una segunda comparación escogió
+   la versión con las muescas y el quitarruido suave. Si cambia el arreglo, se
    vuelven a convertir todas solas (la huella del arreglo va en
    herramientas/rival-profe/grabaciones/.arreglo). Necesita ffmpeg en el PATH.
 2. Los cuadros para animar la cara: herramientas/avatar-profe-<profe>/cuadros/
@@ -49,7 +54,11 @@ AUDIO = RAIZ / "audio" / "rival-profe"
 PROFES = ["oscar", "pame", "karina", "sebas"]
 ALTO = 480
 SILENCIO = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
-FILTRO = (f"highpass=f=90,agate=threshold=0.02:ratio=4:attack=5:release=200,{SILENCIO},areverse,{SILENCIO},areverse,"
+# El zumbido de la corriente (60 Hz y sus múltiplos) se corta con muescas
+# finas en esas frecuencias: la voz casi no tiene nada justo ahí.
+ZUMBIDO = ",".join(f"bandreject=f={h}:width_type=q:w=12" for h in range(60, 481, 60))
+FILTRO = (f"highpass=f=100:poles=2,highpass=f=100:poles=2,{ZUMBIDO},afftdn=nr=8:nf=-42,lowpass=f=9000,"
+          f"agate=threshold=0.02:ratio=4:attack=5:release=200,{SILENCIO},areverse,{SILENCIO},areverse,"
           "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=150")
 PROMEDIO = -17      # dB: volumen medio de cada frase
 FINAL = "alimiter=limit=0.9:level=disabled"
