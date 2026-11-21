@@ -306,6 +306,7 @@ tabla  tareas_por_puntos  rls=true
 tabla  tareas_por_puntos_entregas  rls=true
 tabla  temporadas  rls=true
 tabla  torneos_externos  rls=true
+tabla  tournament_arena_cola  rls=true
 tabla  tournament_pairings  rls=true
 tabla  tournament_registrations  rls=true
 tabla  tournament_rounds  rls=true
@@ -3027,6 +3028,10 @@ columna  torneos_externos.rondas  smallint
 columna  torneos_externos.titulo  text
 columna  torneos_externos.url  text
 columna  torneos_externos.visto  timestamp with time zone
+columna  tournament_arena_cola.desde  timestamp with time zone
+columna  tournament_arena_cola.player_id  uuid
+columna  tournament_arena_cola.tournament_id  uuid
+columna  tournament_arena_cola.visto  timestamp with time zone
 columna  tournament_pairings.advance_id  uuid
 columna  tournament_pairings.black_id  uuid
 columna  tournament_pairings.board_number  integer
@@ -3035,6 +3040,7 @@ columna  tournament_pairings.finished_at  timestamp with time zone
 columna  tournament_pairings.game_room_id  uuid
 columna  tournament_pairings.id  uuid
 columna  tournament_pairings.is_bye  boolean
+columna  tournament_pairings.jugadas  integer
 columna  tournament_pairings.needs_manual_advance  boolean
 columna  tournament_pairings.result  text
 columna  tournament_pairings.round_id  uuid
@@ -3050,6 +3056,8 @@ columna  tournament_rounds.round_number  integer
 columna  tournament_rounds.status  text
 columna  tournament_rounds.tournament_id  uuid
 columna  tournament_rounds.variant  text
+columna  tournaments.arena_minutos  integer
+columna  tournaments.arena_termina  timestamp with time zone
 columna  tournaments.created_at  timestamp with time zone
 columna  tournaments.created_by  uuid
 columna  tournaments.current_round  integer
@@ -3213,6 +3221,11 @@ funcion  arbitros_cr_por_vencer(p_dias integer)  definer  anon=false  auth=true
 funcion  arbitros_cr_publico()  definer  anon=true  auth=true
 funcion  arbitros_mis()  definer  anon=false  auth=true
 funcion  arbitros_puedo_dar()  definer  anon=false  auth=true
+funcion  arena_buscar(p_torneo uuid, p_fen text, p_cartas jsonb, p_duelo jsonb, p_variant jsonb)  definer  anon=false  auth=true
+funcion  arena_cerrar(p_torneo uuid, p_ahora boolean)  definer  anon=false  auth=true
+funcion  arena_clasificacion(p_torneo uuid)  invoker  anon=false  auth=true
+funcion  arena_empezar(p_torneo uuid)  invoker  anon=false  auth=true
+funcion  arena_salir(p_torneo uuid)  definer  anon=false  auth=true
 funcion  asesores_grabaciones(p_detalle text)  definer  anon=false  auth=true
 funcion  asesores_grabaciones_apartada2(p_detalle text)  definer  anon=false  auth=false
 funcion  asesores_horas(p_detalle text)  definer  anon=false  auth=true
@@ -3470,6 +3483,7 @@ funcion  interno.analisis_partidas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.anotar_recorte(p_room_id uuid, p_color text, p_de_mas numeric, p_es_jugada boolean)  definer  anon=false  auth=true
 funcion  interno.arbitro_puede_anular_en(p_anula uuid, p_tnr text, p_pareo text, p_ronda integer, p_mesa integer, p_color text)  definer  anon=false  auth=true
 funcion  interno.arbitros_cr_normas_revision_consentimiento()  definer  anon=false  auth=false
+funcion  interno.arena_anotar_resultado()  definer  anon=false  auth=false
 funcion  interno.asignado_a(p_clase uuid)  definer  anon=false  auth=true
 funcion  interno.auditar()  definer  anon=false  auth=false
 funcion  interno.auditoria_intocable()  invoker  anon=false  auth=false
@@ -4663,6 +4677,7 @@ trigger  examenes  rango_al_entregar
 trigger  familia_enlaces  auditar
 trigger  formularios  formularios_academia_propia
 trigger  fourplayer_games  reloj_de_partida
+trigger  game_rooms  arena_anotar_resultado
 trigger  game_rooms  disparar_fin_de_partida
 trigger  game_rooms  fen_inicial_de_partida
 trigger  game_rooms  game_rooms_exige_acceso
@@ -5468,6 +5483,8 @@ indice  temporadas  temporadas_pkey
 indice  temporadas  temporadas_profesor_idx
 indice  torneos_externos  torneos_externos_inicio_idx
 indice  torneos_externos  torneos_externos_pkey
+indice  tournament_arena_cola  tournament_arena_cola_pkey
+indice  tournament_arena_cola  tournament_arena_cola_player_id_fk
 indice  tournament_pairings  tournament_pairings_advance_id_fk
 indice  tournament_pairings  tournament_pairings_black_id_fk
 indice  tournament_pairings  tournament_pairings_game_room_idx
