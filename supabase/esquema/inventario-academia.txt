@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121134200
+# al-dia-con: 20261121165241
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4304,7 +4304,6 @@ politica  jdn_inscripciones  jdn_inscripciones_con_herramienta  SELECT
 politica  jdn_jugadores  jdn_jugadores_con_herramienta  SELECT
 politica  jdn_partidas  jdn_partidas_con_herramienta  SELECT
 politica  jdn_resultados  jdn_resultados_lectura_publica  SELECT
-politica  jdn_resultados  zzz_prueba_temporal  SELECT
 politica  jdn_tableros  jdn_tableros_con_herramienta  SELECT
 politica  justificaciones_ausencia  justificaciones_select  SELECT
 politica  licencias_herramientas  licencias_herramientas_ver  SELECT
