@@ -209,7 +209,7 @@ async function aceptar(page, boton) {
   igual("los ID FIDE se pidieron a la función de los aceptados, por torneo", await page.evaluate(() => window.__pedidos.filter((p) => p.tabla === "rpc:pareo_fide_de_aceptados").length), 2);
   igual("la franja dice el club", g.map((x) => x.f), ["ESCUELA PEDREGOSO", "ADAPZ", "ADAPZ", "ADAPZ"]);
   igual("el horario va centrado en el dorso", await page.evaluate(() => window.Gafetes._estado().diseno.dorso.horarioCentro), true);
-  igual("un color por edad (U12, U16, U20)", g.map((x) => x.color), ["#1d64b0", "#1d64b0", "#1873b4", "#1b2a4a"]);
+  igual("un color por edad (U12, U16, U20)", g.map((x) => x.color), ["#0047cc", "#0047cc", "#0078b8", "#0b1f70"]);
   igual("abajo del dorso, la categoría sola (sin número)", g.map((x) => x.c), ["U12", "U12", "U16", "U20"]);
   // El nombre en negro (para el árbitro), aunque la franja vaya del color de la edad.
   const colores = await page.evaluate(async () => {
@@ -228,7 +228,7 @@ async function aceptar(page, boton) {
     const px = c.getContext("2d").getImageData(Math.round(c.width * 0.5), Math.round(c.height * 0.95), 1, 1).data;
     return "#" + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, "0")).join("");
   });
-  igual("la franja de la U16 se pinta de su color (celeste oscuro)", franja, "#1873b4");
+  igual("la franja de la U16 se pinta de su color (celeste fuerte)", franja, "#0078b8");
   // El frente aprovecha el espacio: la franja del club llega al borde de
   // abajo, el título va entre los logos y el lugar pasa al dorso.
   const espacio = await page.evaluate(() => {
@@ -237,14 +237,14 @@ async function aceptar(page, boton) {
     const x = window.Gafetes._estado().diseno;
     return ["#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join(""), x.tituloEntreLogos, x.titulo.texto.split(/\n/).length, x.dorso.lineaArriba];
   });
-  igual("la franja llega abajo; el título, entre los logos, en dos renglones; el lugar, arriba del horario del dorso", espacio, ["#1873b4", true, 2, "HOTEL DEL SUR, PÉREZ ZELEDÓN"]);
+  igual("la franja llega abajo; el título, entre los logos, en dos renglones; el lugar, arriba del horario del dorso", espacio, ["#0078b8", true, 2, "HOTEL DEL SUR, PÉREZ ZELEDÓN"]);
   // Para imprimir en casa: la franja de guía arriba en las dos caras, y el
   // dorso con su franja hasta el borde de abajo (como el frente), en el píxel.
   const guia = await page.evaluate(() => {
     const px = (id, fx, fy) => { const c = document.getElementById(id); const d = c.getContext("2d").getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data; return "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join(""); };
     return [px("g-lienzo-frente", 0.5, 0.005), px("g-lienzo-dorso", 0.5, 0.005), px("g-lienzo-dorso", 0.3, 0.992), px("g-lienzo-dorso", 0.3, 0.9)];
   });
-  igual("arriba, en las dos caras, la franja de guía del color; abajo del dorso, su franja llega al borde, como la del frente", guia, ["#1873b4", "#1873b4", "#1873b4", "#1873b4"]);
+  igual("arriba, en las dos caras, la franja de guía del color; abajo del dorso, su franja llega al borde, como la del frente", guia, ["#0078b8", "#0078b8", "#0078b8", "#0078b8"]);
   igual("la vista previa dice a quién muestra", await page.textContent("#g-fila"), "3 de 4: Mora Céspedes Ana Lucía");
   igual("sin avisos en la vista previa", await page.locator("#g-avisos li").allInnerTexts(), []);
 
@@ -367,14 +367,29 @@ async function aceptar(page, boton) {
   igual("cada cara mide 5,5 × 8,5 cm", [...new Set([...fr, ...ds].map((u) => u[0].toFixed(1) + "×" + u[1].toFixed(1)))], ["55.0×85.0"]);
   // Volteando por el borde largo, el dorso de cada uno cae en el espejo de su
   // frente (misma fila, columna al revés): x del frente + x del dorso = ancho
-  // de la hoja − ancho del gafete, y la misma altura.
-  igual("cada dorso queda detrás de su frente al voltear por el borde largo", fr.every((f, k) => Math.abs(f[2] + ds[k][2] - (215.9 - 55)) < 0.05 && Math.abs(f[3] - ds[k][3]) < 0.05), true);
-  // Tres columnas centradas: (215,9 − 3 × 55) / 2 = 25,45 mm de margen a cada lado.
-  igual("los primeros tres, en la primera fila de izquierda a derecha", fr.slice(0, 3).every((f, k) => Math.abs(f[2] - (25.45 + 55 * k)) < 0.05), true);
-  igual("las marcas de corte, solo en la página de los frentes", [/ RG 0\.25 w/.test(cf), / RG 0\.25 w/.test(cd)], [true, false]);
+  // de la hoja − ancho del gafete, y 2,5 mm más arriba (el ajuste medido en la Brother: `dorsoY` −2,5).
+  igual("cada dorso queda detrás de su frente al voltear por el borde largo", fr.every((f, k) => Math.abs(f[2] + ds[k][2] - (215.9 - 55)) < 0.05 && Math.abs(ds[k][3] - f[3] - 2.5) < 0.05), true);
+  // Tres columnas centradas con calles de 6 mm: (215,9 − 3 × 55 − 2 × 6) / 2
+  // = 19,45 mm de margen a cada lado, y un gafete cada 61 mm.
+  igual("los primeros tres, en la primera fila de izquierda a derecha, con calles de 6 mm", fr.slice(0, 3).every((f, k) => Math.abs(f[2] - (19.45 + 61 * k)) < 0.05), true);
+  // Para la guillotina: las líneas de corte de lado a lado, en gris fino, en
+  // las dos caras; una por cada borde de cada gafete (con calle, 6 a lo ancho
+  // y 6 a lo largo con 3 × 3), siempre sobre un borde, nunca por dentro.
+  igual("las líneas de corte, en gris fino, en las dos caras", [/0\.5 0\.5 0\.5 RG 0\.3 w/.test(cf), /0\.5 0\.5 0\.5 RG 0\.3 w/.test(cd)], [true, true]);
   const lineas = [...cf.matchAll(/([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l S/g)].map((m) => m.slice(1).map((v) => Number(v) * 25.4 / 72));
+  igual("de lado a lado de la hoja: 6 verticales y 6 horizontales", [lineas.filter(([x1, y1, x2, y2]) => x1 === x2 && Math.abs(y2 - y1) > 270).length, lineas.filter(([x1, y1, x2, y2]) => y1 === y2 && Math.abs(x2 - x1) > 205).length], [6, 6]);
   const enGafete = (x, y) => fr.some((f) => x > f[2] + 0.1 && x < f[2] + 54.9 && y > f[3] + 0.1 && y < f[3] + 84.9);
-  igual("ninguna marca pisa un gafete", lineas.some(([x1, y1, x2, y2]) => [0, 0.25, 0.5, 0.75, 1].some((t) => enGafete(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t))), false);
+  igual("ninguna línea pasa por dentro de un gafete", lineas.some(([x1, y1, x2, y2]) => [0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1].some((t) => enGafete(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t))), false);
+  // El sangrado: las franjas de color que tocan el borde se prolongan 3 mm
+  // (media calle) hacia afuera, en las dos caras, para que un dorso corrido
+  // no deje una raya blanca al cortar (lo pidió el dueño tras imprimir).
+  const rects = (c) => [...c.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg ([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+) re f/g)].map((m) => m.slice(4).map((v) => Number(v) * 25.4 / 72));
+  const sangra = (c, caras) => caras.every((f) => {
+    const mios = rects(c).filter((q) => Math.abs(q[0] - (f[2] - 3)) < 0.05 && Math.abs(q[2] - 61) < 0.05);
+    const abajo = mios.some((q) => Math.abs(q[1] - (f[3] - 3)) < 0.05), arriba = mios.some((q) => Math.abs(q[1] + q[3] - (f[3] + 85 + 3)) < 0.05);
+    return abajo && arriba;
+  });
+  igual("las franjas de arriba y de abajo sangran 3 mm hacia la calle, en las dos caras", [sangra(cf, fr), sangra(cd, ds)], [true, true]);
   // El corrimiento del dorso, por si la impresora no calza exacto.
   await page.click("#g-aprobar");
   await aceptar(page, "Cambiar el diseño");
@@ -387,6 +402,35 @@ async function aceptar(page, boton) {
   const cont2 = (p) => { const o = objs2.get(Number(p.match(/\/Contents (\d+) 0 R/)[1])); const i = o.indexOf("stream\n"), largo = Number(o.match(/\/Length (\d+)/)[1]); return require("zlib").inflateSync(Buffer.from(o.slice(i + 7, i + 7 + largo), "latin1")).toString("latin1"); };
   const ds2 = ubicar(cont2(pags2[1])), fr2 = ubicar(cont2(pags2[0]));
   igual("«a la derecha 1,5 mm» corre solo los dorsos", [Math.round((ds2[0][2] - ds[0][2]) * 10) / 10, Math.round((fr2[0][2] - fr[0][2]) * 10) / 10], [1.5, 0]);
+
+  // La variante de 5,5 × 9,5 en hoja carta horizontal (pedido del dueño el
+  // 20/11): otro diseño con otro nombre, 8 por hoja (4 × 2), los dorsos en
+  // espejo para voltear por el borde corto, letras y QR más grandes.
+  console.log("\nLa variante de 5,5 × 9,5 en hoja horizontal");
+  await page.click("#g-aprobar");
+  await aceptar(page, "Cambiar el diseño");
+  await page.click("#g-ejemplo-pz-alto");
+  await aceptar(page, "Usar ese diseño");
+  const alto = await page.evaluate(() => { const d = window.Gafetes._estado().diseno; return [d.nombreDiseno, d.tamano.alto, d.salida.horizontal, d.escalaLetras, d.dorso.qrEscala]; });
+  igual("otro nombre, 9,5 cm de alto, hoja acostada, letras y QR más grandes", alto, ["Eliminatoria JDN PZ 2026 - 5,5x9,5", 95, true, 1.15, 1.25]);
+  await page.click("#g-aprobar");
+  const [hoja3] = await Promise.all([page.waitForEvent("download", { timeout: 180000 }), page.click("#g-crear")]);
+  igual("su PDF tiene otro nombre (no pisa el de 5,5 × 8,5)", hoja3.suggestedFilename(), "Gafetes carta - Eliminatoria JDN PZ 2026 - 5,5x9,5.pdf");
+  const hp3 = fs.readFileSync(await hoja3.path()).toString("latin1");
+  const objs3 = new Map([...hp3.matchAll(/(\d+) 0 obj\n([\s\S]*?)\nendobj\n/g)].map((m) => [Number(m[1]), m[2]]));
+  const pags3 = [...objs3.values()].filter((o) => /\/Type \/Page\b/.test(o));
+  igual("la hoja va acostada (27,94 × 21,59 cm)", [...new Set(pags3.map((p) => (p.match(/\/MediaBox \[([^\]]+)\]/) || [])[1]))], ["0 0 792 612"]);
+  const cont3 = (p) => { const o = objs3.get(Number(p.match(/\/Contents (\d+) 0 R/)[1])); const i = o.indexOf("stream\n"), largo = Number(o.match(/\/Length (\d+)/)[1]); return require("zlib").inflateSync(Buffer.from(o.slice(i + 7, i + 7 + largo), "latin1")).toString("latin1"); };
+  const fr3 = ubicar(cont3(pags3[0])), ds3 = ubicar(cont3(pags3[1]));
+  igual("cada cara mide 5,5 × 9,5 cm", [...new Set([...fr3, ...ds3].map((u) => u[0].toFixed(1) + "×" + u[1].toFixed(1)))], ["55.0×95.0"]);
+  // 4 columnas con calles de 8 mm: (279,4 − 4 × 55 − 3 × 8) / 2 = 17,7 mm.
+  igual("cuatro por fila, con calles de 8 mm", fr3.slice(0, 4).every((f, k) => Math.abs(f[2] - (17.7 + 63 * k)) < 0.05), true);
+  igual("cada dorso, en el espejo de su frente (volteando por el borde corto) y 2,5 mm a la izquierda (lo medido en la Brother)", fr3.every((f, k) => Math.abs(f[2] + ds3[k][2] - (279.4 - 55 - 2.5)) < 0.05 && Math.abs(f[3] - ds3[k][3]) < 0.05), true);
+  await page.click("#g-aprobar");
+  await aceptar(page, "Cambiar el diseño");
+  await page.click("#g-ejemplo-pz");
+  await aceptar(page, "Usar ese diseño");
+  await page.click("#g-aprobar");
 
   console.log("\nEl PDF para la imprenta");
   await page.click("#g-aprobar");

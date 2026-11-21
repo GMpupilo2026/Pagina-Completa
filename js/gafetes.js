@@ -42,7 +42,7 @@
       },
       codigo: { plantilla: "", sinCodigoSi: "" },
       fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
-      salida: { separarPor: "", formato: "imprenta", dorsoX: 0, dorsoY: 0 },
+      salida: { separarPor: "", formato: "imprenta", dorsoX: 0, dorsoY: 0, cortesCompletos: false },
       fotoRecorte: null,     // { arriba, alto, cabeza }: qué parte de cada foto va al marco
       fotoCentro: false,     // con foto: la foto en el medio y el nombre debajo
       franjaArriba: 0,       // una franja delgada arriba, del color, de guía para cortar
@@ -99,8 +99,25 @@
     "Organizadora | Rojas | Itzel Karina |  | karina-arbitro",
     "Árbitro principal | Quesada Arauz | Jean | Árbitro FIDE (AF) | oscar-presentando",
     "Árbitro principal | Angulo Cubero | Oscar | Árbitro Internacional (IA) | oscar-arbitro",
-    "Asistente | Mora Chavarría | Sebastián |  | oscar-te-toca",
+    "Asistente | Mora Chavarría | Sebastián | Gracias por su colaboración | oscar-te-toca",
   ].join("\n");
+  /* La misma Eliminatoria en 5,5 × 9,5 cm, en hoja carta horizontal (4 × 2,
+     8 por hoja): lo pidió el dueño el 20/11, con las letras un poco más
+     grandes y el QR del dorso también. Otro nombre, para no pisar el de
+     5,5 × 8,5 (ni su PDF). Ver «Los gafetes de 5,5 × 9,5 en hoja horizontal». */
+  async function disenoJdnPzAlto() {
+    const d = await disenoJdnPz();
+    d.nombreDiseno = "Eliminatoria JDN PZ 2026 - 5,5x9,5";
+    d.tamano = { ancho: 55, alto: 95 };
+    d.escalaLetras = 1.15;
+    d.dorso.qrEscala = 1.25;
+    // Volteando por el borde corto, el corrimiento de la Brother (~2,3 mm a
+    // lo largo del papel) cae de lado: medido con la primera hoja cortada
+    // (20/11), el dorso quedaba ~2,5 mm a la derecha (visto por detrás).
+    // dorsoX −2,5; calle de 8 mm y sangrado de 4 para lo que quede.
+    d.salida = { separarPor: "", formato: "carta", horizontal: true, dorsoX: -2.5, dorsoY: 0, cortesCompletos: true, calle: 8 };
+    return d;
+  }
   const POSES_KARINA = ["presentando", "te-toca", "reloj-de-ajedrez", "caballo", "muy-bien", "tu-puedes", "campeones", "hola"];
   async function disenoJdnPz() {
     const d = disenoNuevo();
@@ -137,13 +154,14 @@
     d.bandera = { plantilla: "", texto: true };
     // La franja: el club del jugador o el rol del personal.
     d.franja = { plantilla: "{Franja}" };
-    // Contraste con la letra blanca: U12 6,0:1, U16 5,1:1 (el celeste oscuro
-    // que pidió el dueño en lugar del turquesa; el celeste de la bandera del
-    // cantón no aguanta letra blanca) y U20 14,2:1. La categoría va también
-    // escrita: el color nunca va solo.
+    // Colores fuertes y saturados (20/11: impresos en casa, los de antes salían
+    // opacos): U12 azul rey #0047cc (7,6:1 con la letra blanca), U16 celeste
+    // fuerte #0078b8 (4,8:1; el celeste de la bandera del cantón no aguanta
+    // letra blanca) y U20 azul marino #0b1f70 (14,5:1). La categoría va
+    // también escrita: el color nunca va solo.
     // El personal (organización, arbitraje y asistente), en negro (21:1):
     // lo pidió el dueño.
-    d.colores = { columna: "Grupo", valores: { u12: "#1d64b0", u16: "#1873b4", u20: "#1b2a4a", organizacion: "#000000", arbitraje: "#000000", asistente: "#000000" },
+    d.colores = { columna: "Grupo", valores: { u12: "#0047cc", u16: "#0078b8", u20: "#0b1f70", organizacion: "#000000", arbitraje: "#000000", asistente: "#000000" },
       etiquetas: { u12: "U12", u16: "U16", u20: "U20", organizacion: "Organización", arbitraje: "Arbitraje", asistente: "Asistente" }, omision: "#1b2a4a" };
     d.dorso.vertical = "{Lado}";
     d.dorso.horarioCentro = true;
@@ -172,7 +190,10 @@
     // Abajo del dorso, la categoría sola: el número (U12 01…) no hace falta.
     d.codigo.plantilla = "{Grupo}";
     // Para la Brother T530 del dueño: hojas carta, frente y dorso, listas para cortar.
-    d.salida = { separarPor: "", formato: "carta", dorsoX: 0, dorsoY: 0 };
+    d.salida = { separarPor: "", formato: "carta", dorsoX: 0, dorsoY: -2.5, cortesCompletos: true, calle: 6 };
+    // dorsoY −2,5: medido en la Brother DCP-T530DW del dueño (20/11), que
+    // imprime el dorso unos 2,3 mm más abajo que el frente; calle de 6 mm,
+    // sangrado de 3: lo que quede de error, la franja lo cubre.
     for (const [id, ruta] of [["logoIzq", "img/adapz/logo.jpg"], ["logoDer", "img/adapz/ccdr-pz.jpg"], ["ilustracion", "img/avatar-profe-karina/bienvenidos.webp"], ["ilustracionDorso", "img/avatar-profe-karina/presentando.webp"], ...POSES_KARINA.slice(1).map((n, i) => ["karina" + (i + 2), "img/avatar-profe-karina/" + n + ".webp"]), ...POSES_OSCAR.map((n) => ["oscar-" + n, "img/avatar-profe-oscar/" + n + ".webp"]), ["karina-arbitro", "img/avatar-profe-karina/arbitro.webp"]]) {
       try { d.imagenes[id] = { nombre: ruta.split("/").pop(), datos: await aDatos(await (await fetch(ruta)).blob()) }; } catch (e) { /* sin esa imagen */ }
     }
@@ -857,21 +878,52 @@
      izquierda del frente queda a la derecha del dorso. `dorsoX`/`dorsoY`
      corren los dorsos (mm) por si la impresora no calza exacto. Las marcas
      de corte van en los márgenes del frente, nunca encima de un gafete. */
-  const CARTA = { w: 215.9, h: 279.4 }, MARGEN_CASA = 5;
+  const CARTA_V = { w: 215.9, h: 279.4 }, MARGEN_CASA = 5;
   function hojaCarta(d) {
     const w = d.tamano.ancho, h = d.tamano.alto;
-    const cols = Math.floor((CARTA.w - 2 * MARGEN_CASA) / w), filas = Math.floor((CARTA.h - 2 * MARGEN_CASA) / h);
+    // `salida.horizontal`: la hoja acostada (27,94 × 21,59). Los dorsos van en
+    // espejo igual (columna al revés): se imprime volteando por el borde CORTO.
+    const CARTA = d.salida.horizontal ? { w: CARTA_V.h, h: CARTA_V.w } : CARTA_V;
+    // `salida.calle`: los mm de papel entre gafete y gafete. Sin calle, los
+    // gafetes van pegados y un solo corte separa dos; con calle, cada uno
+    // tiene sus cuatro cortes y las franjas del borde se prolongan media
+    // calle (el sangrado): así, si la impresora corre el dorso, el corte cae
+    // todavía sobre el color y no deja una raya blanca (lo pidió el dueño:
+    // en la Brother de la Eliminatoria PZ las franjas de atrás no coincidían).
+    const g = Math.max(0, Number(d.salida.calle) || 0);
+    const cuantos = (lado, total) => { let n = 0; while ((n + 1) * lado + n * g <= total - 2 * MARGEN_CASA) n++; return n; };
+    const cols = cuantos(w, CARTA.w), filas = cuantos(h, CARTA.h);
     if (cols < 1 || filas < 1) return null;
-    const x0 = (CARTA.w - cols * w) / 2, y0 = (CARTA.h - filas * h) / 2;
-    const x1 = x0 + cols * w, y1 = y0 + filas * h;
+    const pasoX = w + g, pasoY = h + g;
+    const x0 = (CARTA.w - (cols * pasoX - g)) / 2, y0 = (CARTA.h - (filas * pasoY - g)) / 2;
+    const x1 = CARTA.w - x0, y1 = CARTA.h - y0;
     const dx = Number(d.salida.dorsoX) || 0, dy = Number(d.salida.dorsoY) || 0;
+    // Los bordes de corte: sin calle, uno entre cada par; con calle, dos.
+    const bordes = (n, ini, lado) => {
+      const l = [ini];
+      for (let i = 0; i < n; i++) { const fin = ini + i * (lado + g) + lado; l.push(fin); if (g && i < n - 1) l.push(fin + g); }
+      return l;
+    };
+    const xs = bordes(cols, x0, w), ys = bordes(filas, y0, h);
     const marcas = [];
-    for (let c = 0; c <= cols; c++) { const x = x0 + c * w; marcas.push([x, 3, x, y0 - 2], [x, y1 + 2, x, CARTA.h - 3]); }
-    for (let f = 0; f <= filas; f++) { const y = y0 + f * h; marcas.push([3, y, x0 - 2, y], [x1 + 2, y, CARTA.w - 3, y]); }
+    xs.forEach((x) => marcas.push([x, 3, x, y0 - 2], [x, y1 + 2, x, CARTA.h - 3]));
+    ys.forEach((y) => marcas.push([3, y, x0 - 2, y], [x1 + 2, y, CARTA.w - 3, y]));
+    // `salida.cortesCompletos`: las líneas de corte de lado a lado de la hoja,
+    // en las dos caras, una por cada borde de cada gafete (para cortar con
+    // guillotina; lo pidió el dueño). Van justo sobre el corte, en gris fino:
+    // lo que queda en el borde casi no se ve. Las del dorso se corren con el
+    // dorso (el ajuste en mm), para seguir encima de su corte.
+    const completas = !!d.salida.cortesCompletos;
+    const lineas = (ox, oy) => [
+      ...xs.map((x) => [x + ox, 2, x + ox, CARTA.h - 2]),
+      ...ys.map((y) => [2, y + oy, CARTA.w - 2, y + oy]),
+    ];
     return {
-      hoja: CARTA, cols, filas, porHoja: cols * filas, marcas,
-      frente: (k) => ({ x: x0 + (k % cols) * w, y: y0 + Math.floor(k / cols) * h, w, h }),
-      dorso: (k) => ({ x: x0 + (cols - 1 - (k % cols)) * w + dx, y: y0 + Math.floor(k / cols) * h + dy, w, h }),
+      hoja: CARTA, cols, filas, porHoja: cols * filas, completas, sangrado: g / 2,
+      marcas: completas ? lineas(0, 0) : marcas,
+      marcasDorso: completas ? lineas(dx, dy) : [],
+      frente: (k) => ({ x: x0 + (k % cols) * pasoX, y: y0 + Math.floor(k / cols) * pasoY, w, h }),
+      dorso: (k) => ({ x: x0 + (cols - 1 - (k % cols)) * pasoX + dx, y: y0 + Math.floor(k / cols) * pasoY + dy, w, h }),
     };
   }
 
@@ -913,7 +965,7 @@
         barra.value = hechas;
         texto.textContent = `Gafete ${Math.ceil(hechas / 2)} de ${todos.length}…`;
         if (hechas % 4 === 0) await new Promise((ok) => setTimeout(ok));
-        return { clave: c.clave, ...fondos.get(c.clave), textos: c.textos };
+        return { clave: c.clave, ...fondos.get(c.clave), textos: c.textos, bordes: c.bordes || [] };
       };
       for (const [grupo, lista] of grupos) {
         const titulo = `Gafetes ${carta ? "carta" : medida} - ${grupo || diseno.nombreDiseno}`;
@@ -929,8 +981,8 @@
               frentes.push({ ...(await caraLista(g, "frente")), ...H.frente(k) });
               dorsos.push({ ...(await caraLista(g, "dorso")), ...H.dorso(k) });
             }
-            await pdf.agregarHoja(frentes, H.marcas);
-            await pdf.agregarHoja(dorsos, []);
+            await pdf.agregarHoja(frentes, H.marcas, H.completas, H.sangrado);
+            await pdf.agregarHoja(dorsos, H.marcasDorso, H.completas, H.sangrado);
             hojas++;
           }
           archivos.push({ nombre: nombreSeguro(titulo) + ".pdf", bytes: pdf.cerrar() });
@@ -962,7 +1014,7 @@
       $("g-resultado-texto").textContent = carta
         ? `${todos.length} gafetes en ${hojas} ${hojas === 1 ? "hoja carta" : "hojas carta"} (${H.porHoja} por hoja), frente y dorso` +
           (archivos.length > 1 ? `, en ${archivos.length} PDF dentro de un .zip` : "") +
-          ". Imprímelo al 100 % (tamaño real, sin «Ajustar a la página») y por ambos lados, volteando por el borde largo. Corta por las marcas."
+          `. Imprímelo al 100 % (tamaño real, sin «Ajustar a la página») y por ambos lados, volteando por el borde ${diseno.salida.horizontal ? "corto (la hoja va acostada)" : "largo"}. Corta por las marcas.`
         : `${todos.length} gafetes (${total} páginas de ${String(diseno.tamano.ancho / 10).replace(".", ",")} × ${String(diseno.tamano.alto / 10).replace(".", ",")} cm)` +
           (archivos.length > 1 ? `, en ${archivos.length} PDF dentro de un .zip` : "") +
           `. Cada página es una imagen de fondo a ${DPI} dpi y el texto en curvas, sin marcas de corte.`;
@@ -1108,6 +1160,10 @@
     $("g-ejemplo-pz").addEventListener("click", async () => {
       if (!(await Avisos.confirmar("Se reemplaza el diseño actual por el de los gafetes de la Eliminatoria JDN de Pérez Zeledón 2026.", { titulo: "¿Partir de la Eliminatoria JDN PZ 2026?", aceptar: "Usar ese diseño" }))) return;
       diseno = await disenoJdnPz(); recursos = null; if (datos) detectarColores(); llenarFormulario(); await guardarLocal(diseno); refrescar();
+    });
+    $("g-ejemplo-pz-alto").addEventListener("click", async () => {
+      if (!(await Avisos.confirmar("Se reemplaza el diseño actual por el de la Eliminatoria JDN PZ 2026 en 5,5 × 9,5 cm, 8 por hoja carta horizontal.", { titulo: "¿Partir de la Eliminatoria JDN PZ en 5,5 × 9,5?", aceptar: "Usar ese diseño" }))) return;
+      diseno = await disenoJdnPzAlto(); recursos = null; if (datos) detectarColores(); llenarFormulario(); await guardarLocal(diseno); refrescar();
     });
     $("g-pareo-pz").addEventListener("click", traerJdnPz);
     $("g-fotos").addEventListener("change", (e) => { const l = [...e.target.files]; e.target.value = ""; if (l.length) subirFotos(l); });

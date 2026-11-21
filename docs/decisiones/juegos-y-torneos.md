@@ -218,6 +218,49 @@ dibujo, ni voz, ni frases): se tomó la receta.
 - Las animaciones (respira, salta, se sacude, el globo entra) se apagan con
   «reducir movimiento». Las caras se bajan al activarse, para que el cambio
   de gesto sea al instante.
+- **Habla con la voz del profe** (pedido del 20/11/2026: «dame las frases y
+  yo las digo»). Cada frase tiene un `id`, que es el nombre de su grabación:
+  `herramientas/rival-profe/grabaciones/<id>.<cualquier formato>` (no se
+  publica) → `audio/rival-profe/<id>.mp3`, mono, sin silencios en las puntas
+  y con el volumen parejo, con `herramientas/rival-profe-medios.py` (necesita
+  ffmpeg). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
+  de las mismas frases. Mientras falta la grabación de una frase, la dice la
+  voz del navegador; la profe Pame nunca usa las grabaciones del profe. Hay
+  frases suyas de verdad, de las que dice en clase («¡Esa vara!», «Esa y no
+  otra», «Huelo algo en la posición»). Un botón del panel la apaga
+  (`rival_profe_voz_v1`), y la voz de todo el sitio no lee el globo encima
+  (`data-voz-propia`, en `js/voz-pagina.js`).
+- **La boca y el parpadeo salen de cuadros dibujados**, no de deformar la
+  imagen: `herramientas/avatar-profe-<profe>/cuadros/<cara>-boca.png` (boca
+  abierta) y `<cara>-ojos.png` (ojos cerrados), iguales al original salvo
+  eso, del mismo script a `img/avatar-profe-<profe>/cuadros/`. La boca se abre
+  cuando la grabación suena fuerte (Web Audio, AnalyserNode), y parpadea cada
+  2,5 a 6 s. Sin el cuadro de boca, la cara se mece mientras habla; sin el de
+  ojos, no parpadea. `js/rival-profe-medios.js` (lo escribe el script) dice
+  qué grabaciones y cuadros existen, para no pedir archivos que no están.
+- **Los cuadros del profe Oscar los dibuja un programa**,
+  `herramientas/rival-profe-cuadros.py`, sobre los originales: tapa el ojo
+  con la piel de debajo y le traza la raya de las pestañas; abre un óvalo
+  oscuro entre los labios, o baja la mandíbula debajo de los dientes en las
+  sonrisas con dientes. Cada cara lleva el centro de cada ojo y de la boca
+  medido a mano, y el programa ajusta el ojo a la mancha de blanco, iris y
+  pestañas que toca ese centro (con un rectángulo fijo, la ceja quedaba
+  adentro y el parche se la comía; por eso la ceja además se vuelve a pintar
+  encima). Las caras que ya tienen los ojos cerrados o la boca abierta (risa,
+  wow, no-puede-ser…) no llevan ese cuadro. Los PNG que salen no van a git
+  (32 MB que salen iguales): `rival-profe-medios.py` corre el programa antes
+  de convertir. Si un dibujo del profe reemplaza un original, hay que volver a
+  medir esa cara.
+- **En la partida se ve solo la cabeza.** Las imágenes son de cuerpo entero,
+  y metidas enteras en una caja de 9,5 rem la cara quedaba de un centímetro:
+  el parpadeo y la boca no se notaban. La caja ahora es cuadrada y la imagen,
+  2,5 veces más alta, va pegada arriba. De lado se corre con `--rival-centro`,
+  el centro de la cabeza en % del ancho, que `rival-profe-medios.py` calcula
+  para cada cara con los píxeles casi negros del pelo en el 12 % de arriba,
+  y deja en `encuadre` de `js/rival-profe-medios.js`. Se centra en el pelo y
+  no en toda la figura porque el trofeo de «campeones» o una mano levantada
+  corrían el centro y la cara quedaba cortada. Los cuadros de ojos y boca miden
+  igual que su cara, así que usan el mismo encuadre.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.
@@ -861,6 +904,123 @@ rey», «escribís», «llevás», «transformás» y «rendís». Las cinco que
 persona del pretérito— fueron a `BLANCA`, junto a las que ya estaban por lo mismo.
 Y el verbo `entrar` se sumó a la tabla, que es la regla de siempre: **la tabla se
 completa cuando algo se escapa**.
+
+## El formato Arena dentro de los torneos de la Academia
+
+Lo pidió el dueño del sitio: poder jugar en modo arena **dentro de los torneos
+de las academias**. La sala de arena que ya existía (`sala.html`, ver «La sala
+de arena entre equipos, aparte de la Academia») vive en otra base, con otras
+cuentas y solo en ajedrez estándar: es para los torneos en línea entre
+colegios. Esto es otra cosa: **un formato más de `torneos.html`**, al lado de
+Suizo, Eliminación directa y Todos contra todos, con las cuentas, las
+modalidades, los ritmos y las partidas (`game_rooms`) de la Academia. Las
+academias siguen siendo privadas sin hacer nada nuevo: un torneo lo ve quien
+tiene de profesor a quien lo organiza, y la arena hereda eso.
+
+**Cómo se juega.** La arena dura un tiempo (de 10 minutos a 2 horas, se elige
+al crearla). Mientras dura, quien quiere jugar toca «Entrar a jugar» y la base
+lo sienta con el siguiente que espera; al terminar, pide otra. Victoria 2
+puntos, tablas 1; con dos victorias seguidas, la partida siguiente vale el
+doble (también las tablas); unas tablas de menos de 20 medias jugadas no dan
+nada (si no, dos amigos se reparten puntos cada veinte segundos). Lo que
+termina después de la hora **no suma**, como en Lichess: la clasificación se
+congela cuando se acaba el tiempo. Gana quien más puntos hizo —si empatan,
+todos los empatados, igual que en los otros formatos— y si nadie hizo puntos
+no hay campeón.
+
+**Lo que lleva la base, y por qué no el navegador** (migración
+`*_torneo_arena.sql`). En los otros formatos casi todo lo hace la página de
+quien esté mirando (`js/torneo-sync.js`); acá no alcanza:
+
+- **El emparejamiento** es `arena_buscar()`, con un candado por torneo
+  (`pg_advisory_xact_lock`): dos pantallas no pueden sentar al mismo jugador en
+  dos mesas. Es también el «sigo aquí»: la página la llama cada 3 segundos
+  mientras espera, y quien dejó de llamar hace 12 ya no se empareja. Toca quien
+  más lleva esperando, distinto del último rival; la revancha, solo si alguno
+  de los dos lleva 10 segundos. Blancas para quien lleva menos blancas que
+  negras en esa arena; parejos, al azar. La cola (`tournament_arena_cola`) no
+  tiene **ninguna política**: solo la tocan las funciones.
+- **La partida nace con los dos listos y el reloj andando.** En el resto de
+  Juegos el reloj arranca cuando los dos tocan «estoy listo»; acá una mesa que
+  espera un listo que no llega trabaría la arena de quien sí está. Los dos
+  estaban esperando hace segundos, y a quien no aparece se le cae la bandera.
+  Por eso mismo `js/juego-aviso.js` no avisa de estas partidas (solo ofrece
+  las que esperan un listo): la página de la arena lleva sola.
+- **La posición de salida**: donde es fija (estándar, niebla, volcanes,
+  misiones, crazyhouse) la pone la base y lo que mande el navegador no cuenta.
+  Donde vive en el navegador (Cartas, Duelo, Abrazos, Camaleón, A ciegas,
+  Vampiro, el sorteo de los volcanes) viaja con el pedido, como en
+  `aceptar_desafio()`, y si falta no se arma la partida. Eso la base **no lo
+  comprueba**, igual que no comprueba si una jugada es legal.
+- **La hora en que termina** la pone `arena_empezar()` con `now()`
+  (`tournaments.arena_termina`). La cuenta regresiva de la página usa
+  `js/reloj-servidor.js`: con la hora de cada computadora, la arena
+  «terminaría» distinto en cada pantalla. A un inscrito —que puede escribir el
+  torneo, ver `tournaments_update`— `proteger_torneo()` le revierte la
+  duración y la hora de cierre, igual que el ritmo.
+- **El resultado de cada partida pasa a su cruce con un trigger** sobre
+  `game_rooms` (`interno.arena_anotar_resultado()`, solo cuando la partida
+  pasa a terminada y solo si el torneo es una arena), con la hora de la base y
+  la cantidad de jugadas. En los otros formatos lo escribe el navegador con su
+  propia hora, cuando alguno de los dos tiene la página abierta; acá el
+  **orden** de las partidas decide la racha y la hora decide si suma.
+  `TorneoSync` no escribe nada en una arena ni la cierra «por rondas».
+- **La clasificación no se guarda: se calcula** (`arena_clasificacion()`,
+  `SECURITY INVOKER`: ve lo que la RLS ya deja ver). «Vale el doble» es que las
+  dos partidas anteriores de ese jugador fueron victorias, así que sale con dos
+  `lag()` sin guardar la racha en ningún lado. La página pide eso y, de los
+  cruces, solo los que pinta (los que siguen en juego y los últimos 30): una
+  arena larga pasa de mil partidas y PostgREST corta ahí sin avisar.
+- **El cierre** es `arena_cerrar()`: lo pide la pantalla de cualquiera que
+  participe cuando su cuenta llega a cero, y cierra **una** (candado y estado).
+  Si nadie tiene la página abierta, se cierra cuando alguien la abre; mientras
+  tanto no se empareja a nadie, porque `arena_buscar()` mira la hora. Con
+  `p_ahora`, quien organiza (o administra) la termina antes; la página pregunta
+  primero con `Avisos.confirmar`. El nombre que va al salón de la fama es el
+  nombre, nunca el correo.
+- **A una arena se entra con el torneo empezado**: la política de inscripción
+  deja inscribirse en una arena en curso (en los demás formatos, solo antes de
+  empezar). Retirarse a media arena no se puede; alcanza con no pedir rival.
+
+**Las pantallas.** Una arena cuelga de **una sola ronda** (la crea
+`arena_empezar()`), así que no hizo falta otra tabla de partidas: son cruces
+de `tournament_pairings` como los demás, y por eso las partidas se miran con
+el mismo tablerito en vivo y los mismos permisos de «Las partidas de un torneo
+se pueden VER». `torneo.html` esconde las rondas y la tabla de los otros
+formatos y muestra la sección de la arena: el reloj, «Entrar a jugar» / «Dejar
+de buscar» (con el estado en una región viva), la clasificación —la racha va
+**escrita**, la llama es adorno—, las partidas en juego y las últimas. Lo que
+comparten `torneos.html` y `torneo.html` (duraciones, textos, la cuenta
+regresiva y la cola) está en `js/torneo-arena.js`.
+
+**La vuelta desde la partida.** Las páginas de partida no saben de torneos, y
+quien terminaba tenía que volver por el menú; en una arena eso es cada tres
+minutos. `TorneoSync.ofrecerVuelta()` —que corre en las seis páginas, porque
+todas ya llamaban a `TorneoSync`— pone un aviso al terminar: «Jugar otra
+partida →» a quien jugó, si la arena sigue (vuelve con `?jugar=1` y entra a la
+cola solo), o «Volver al torneo →» en cualquier otro torneo y a quien miraba.
+
+Comprobado **impersonando roles en SQL**, dentro de una transacción que se
+deshizo, con un profesor y cuatro alumnos suyos: una alumna no la empieza ni la
+termina antes; empezarla dos veces se rechaza; la primera que pide rival
+espera, la segunda queda emparejada y a la primera se le contesta con esa
+misma sala; quien no está en la lista no entra a la cola, se inscribe con la
+arena en curso y juega; a una inscrita la hora de cierre y la duración se le
+revierten; la cola no se puede escribir desde afuera; al terminar una partida
+el cruce recibe resultado, jugadas y hora; la clasificación da 2-2-4-0-1 a
+quien gana tres, entabla rápido y entabla, y no cuenta lo que terminó después
+de la hora; y el cierre deja el torneo terminado con su campeón una vez.
+
+**Al tocar la arena** (`js/torneo-arena.js`, la sección de la arena en
+`js/torneo.js`, `js/torneos.js`, `js/torneo-sync.js` o la migración), correr
+`node herramientas/verificar-todo.js torneo-arena torneo-rondas torneo-en-vivo
+ritmos torneo-modos`. `verificar-torneo-arena.js` comprueba el módulo y la
+cola sin navegador, lee la migración (la cola sin políticas, el execute y el
+`search_path` de cada función, los candados) y, en un navegador con un Supabase
+de mentira que apunta cada llamada, lo que la página MANDA y pinta: crear,
+empezar una sola vez, la cola, ir a la partida, entrar tarde, el final, y que
+`TorneoSync` no cierre una arena. Probado que salta: sin el `return` de la
+arena en `maybeFinishRound`, o pintando el nombre con `innerHTML`.
 
 ## Competir: retar y las listas de partidas tienen su propia página
 
@@ -4621,8 +4781,15 @@ enlace de solo lectura, pasa de torneo en torneo y necesita el evento en
 vivo; este no necesita internet ni enlace.
 
 - **Dónde.** «Proyectar» en Rondas, **a la vista y no en un menú** (es de
-  todos los días en la sala), y «Proyectar la clasificación» en
-  Clasificación. En torneos por equipos no está: la ronda de equipos son
+  todos los días en la sala), **al lado de los botones de las rondas
+  (`#pi-rondas-acciones`) y no adentro de la ronda elegida**; también en
+  el recuadro de la Portada; y «Proyectar la clasificación» en
+  Clasificación. La primera versión lo ponía en la cabecera de la ronda
+  jugada, y el dueño no lo encontró: con la ronda completa, Rondas abre
+  sola «Ronda N · por emparejar», que no tiene esa cabecera. Ahora con la
+  ronda por emparejar abierta (o desde la Portada) proyecta la última
+  emparejada. Va afuera de `#pi-rondas-nav` porque varias pruebas tocan
+  «el último botón» de esa barra. En torneos por equipos no está: la ronda de equipos son
   encuentros con tableros, y el proyector es de mesas individuales.
 - **Qué muestra.** El nombre del torneo, «Ronda N» (con la fase en una
   eliminación), la hora de Costa Rica, cuántos resultados van con su barra,
@@ -4631,6 +4798,26 @@ vivo; este no necesita internet ni enlace.
   resultado corto; las que faltan dicen «en juego» en ámbar (escrito: el
   color nunca va solo) y quien ganó va en negrita. C (o el botón) cambia a
   la clasificación tras la última ronda completa.
+- **Cómo se ve cada mesa (lo pidió el dueño con la primera versión
+  proyectada, el 20/11).** Como una tabla con encabezado escrito: «Mesa ·
+  Blancas · Resultado · Negras», las dos columnas de nombres alineadas a la
+  izquierda y los puntos de antes de la ronda en gris junto a cada nombre.
+  **Nada de reyes ♔ ♚**: se confundían (los dos se veían iguales en el
+  fondo oscuro). Cada jugador lleva un cuadro blanco o negro con borde
+  claro, y el encabezado dice el color (no va solo). Las filas se reparten
+  parejo entre las dos columnas (12 mesas: 6 y 6), y con pocas filas el
+  nombre puede usar tres líneas en vez de cortarse.
+- **La marca de agua de Ajedrez Integral** va arriba, al centro y en
+  grande (`img/marca-agua-ajedrez-integral.png`, la de siempre, pasada a
+  blanco con `filter`: tiene fondo transparente), entre la ronda y la hora.
+- **Dos torneos a la vez («Al lado»).** Abajo se elige un segundo torneo
+  guardado en el navegador (primero los del mismo evento): la pantalla se
+  parte en dos mitades, cada una con su torneo, su ronda, su barra y sus
+  mesas en una columna, y la marca queda una sola vez arriba. Se recuerda
+  por torneo (`pareo_proyectar_lado_v1`). Cada mitad se arma por su id
+  (`modeloDe(v)`: el abierto sale de la memoria, el otro de lo guardado),
+  así que cambiar de torneo en Pareo para anotar los resultados del otro
+  no cambia lo que se proyecta, y cada `guardar()` pone al día las dos.
 - **Páginas.** Nueve filas por columna, dos columnas desde 1000 px: si no
   caben, pasa de página sola cada 12 segundos (Espacio pausa, las flechas
   pasan a mano). La letra va en `min(vh, vw)`, para que en un proyector
@@ -16466,6 +16653,58 @@ sus pts y su puesto actual».
   (`sinMargen` en `js/gafetes-dibujo.js`) se les quita el margen al
   cargarlos y los dos llenan su caja; el verificador mide el alto dibujado de
   cada uno en el píxel.
+- **Colores más fuertes** (20/11: impresos en una impresora de tinta salían
+  opacos): U12 azul rey `#0047cc` (7,6 : 1 con letra blanca), U16 celeste fuerte
+  `#0078b8` (4,8 : 1) y U20 azul marino `#0b1f70` (14,5 : 1); saturados y más
+  distintos entre sí. Lo demás es la impresora: calidad alta y papel mate o
+  cartulina satinada (en papel bond la tinta se absorbe y el color baja).
+- **Para cortar con guillotina** (pedido del dueño): con `salida.cortesCompletos`
+  (el diseño de la PZ lo trae), las líneas de corte van de lado a lado de la
+  hoja en las dos caras, una por cada borde de cada gafete (4 a lo ancho y 4 a
+  lo largo con 3 × 3), en gris fino y justo sobre el corte: lo que queda en el
+  borde casi no se ve. Las del dorso se corren con el ajuste del dorso. El
+  verificador las cuenta en el PDF y comprueba que ninguna pase por dentro de
+  un gafete. Sebastián lleva «Gracias por su colaboración» debajo del nombre
+  (el título de su renglón del personal).
+- **20/11, otra vez con la impresión en la mano: las franjas de atrás no
+  coincidían.** Con los gafetes pegados (un corte separa dos), cualquier
+  corrimiento de la Brother al imprimir el dorso —uno o dos milímetros, y no
+  siempre el mismo— deja una raya blanca o una tira del vecino en el borde: el
+  ajuste del dorso en mm no alcanza porque el error no es fijo. Lo de las
+  imprentas: **calles y sangrado.** `salida.calle` (la PZ: 4 mm) separa los
+  gafetes —siguen cabiendo 9 por hoja: 3 × 55 + 2 × 4 = 173 mm de ancho y
+  3 × 85 + 2 × 4 = 263 de alto— y cada uno tiene sus cuatro cortes (6 líneas a
+  lo ancho y 6 a lo largo). Las franjas de color que tocan el borde de arriba
+  o el de abajo (`bordes`, que devuelve `cara()`) se prolongan media calle
+  (2 mm) hacia afuera en el PDF, como un rectángulo de su color debajo de la
+  cara: si el dorso se corre hasta 2 mm, el corte cae todavía sobre el color.
+  El verificador comprueba las posiciones, las 6 + 6 líneas y el sangrado en
+  las dos caras (y salta si se quita).
+- **Y medido en su Brother DCP-T530DW (20/11, con una hoja cortada):** la
+  línea gris del dorso quedó unos 2,3 mm adentro del borde cortado por el
+  frente: esa impresora pone el dorso ~2,3 mm **más abajo** que el frente (en
+  la dirección del borde largo; volteando por el borde largo, arriba sigue
+  siendo arriba). Más que el sangrado de 2 mm. El diseño de la PZ trae ahora
+  `dorsoY` −2,5 (el campo va de 0,5 en 0,5), calle de 6 mm y sangrado de 3:
+  siguen cabiendo 9 (3 × 85 + 2 × 6 = 267 mm). Para otra impresora se mide
+  igual: imprimir una hoja, cortar por las líneas del frente y ver cuánto
+  queda la línea del dorso adentro del borde, y hacia qué lado.
+- **Los gafetes de 5,5 × 9,5 en hoja horizontal** (20/11, pedido del dueño
+  después de que los de 8,5 quedaron bien): un centímetro más de alto no cabe
+  a 9 por hoja carta (3 × 95 = 285 mm > 279,4), así que va en la hoja
+  acostada, 4 × 2 = 8 por hoja (6 hojas para 41). Es **otro diseño**, «Partir
+  de la Eliminatoria JDN PZ en 5,5 × 9,5» (`disenoJdnPzAlto`), con otro
+  nombre para no pisar el de 8,5 ni su PDF («… - 5,5x9,5»). Lleva
+  `escalaLetras` 1,15 (el nombre y los renglones de abajo) y
+  `dorso.qrEscala` 1,25 (la ilustración de al lado se angosta para no tocar
+  el QR). `salida.horizontal` acuesta la hoja; los dorsos siguen en espejo
+  por columna, así que **se imprime volteando por el borde CORTO** (el aviso
+  del resultado lo dice). El corrimiento medido en la Brother era volteando
+  por el borde largo: acostada la hoja, ese mismo corrimiento cae **de
+  lado**. Medido con la primera hoja cortada (20/11): arriba y abajo calzaba
+  (medio milímetro), pero la línea del dorso quedaba ~2,5 mm adentro del
+  borde izquierdo (visto por detrás). El diseño trae `dorsoX` −2,5, calle de
+  8 mm y sangrado de 4.
 - **20/11, con los gafetes cortados en la mano: aprovechar todo el espacio.**
   En el frente, el título va **entre los dos logos** (`tituloEntreLogos`), la
   franja del club **justo en el borde de abajo** (`franjaAbajo`) y con eso la
@@ -16481,6 +16720,27 @@ sus pts y su puesto actual».
   milímetros, probando antes una hoja. Y un mismo jugador aceptado dos veces
   (una inscripción repetida, «Zeledón» y «Zeledòn») sale **una sola vez**: los
   nombres se comparan sin tildes ni mayúsculas.
+- **El plano de la sala en el QR del gafete** (pedido del dueño: «que en el QR
+  le salga también la imagen de dónde le corresponde jugar»; eligió las dos
+  cosas, el dibujo y la foto). En Pareo, Publicar → «La sala» (`camposSala` en
+  `js/pareo/pagina-publicar.js`, solo torneos individuales): la primera mesa de
+  ese torneo (`t.mesaInicial`, para dos torneos en el mismo salón), filas,
+  mesas por fila, de qué lado está la más baja de cada fila (mirando hacia el
+  fondo), si van en zigzag, qué hay adelante y al fondo, y la foto o el croquis
+  del salón (se achica en el navegador a un JPEG de 1400 px y menos de 440 000
+  caracteres), con la vista previa de dónde queda su primera mesa. Viaja en
+  `t.sala` y la función `pareo-publicar` la limpia (`limpiarSala`). En la vista
+  corta del QR (`cajaSala` en `js/torneos-pareo-pagina.js`), debajo de «Ahora»:
+  «📍 Fila 2 · la 3.ª mesa desde la derecha», de dónde se cuentan las filas, el
+  plano con SU mesa marcada y la foto. El dibujo y la ubicación son los del
+  plano del Centroamericano (`js/centroamericano-plano.js`, una sola copia):
+  `js/pareo/sala.js` solo arma ese plano a partir de la configuración (una mesa
+  por número, y el dibujo aprendió a rotular una mesa de un solo tablero).
+  Sin sala o antes del pareo, no sale nada. Lo prueban
+  `verificar-pareo-seguir.js` (la frase, una sola mesa marcada, la foto),
+  `verificar-pareo-publicar.js` (que viaje y que la función la limpie) y
+  `verificar-pareo-anuncio.js` (la sección en Pareo, su vista previa, que se
+  guarde con la primera mesa y que se publique sola).
 - **El QR abre una vista corta** (20/11, el dueño lo leyó con el celular:
   «hay demasiada información que no interesa al jugador, él solo quiere saber
   su mesa y su rival y su color»). La dirección del QR, `#t=<torneo>&j=<jugador>`
