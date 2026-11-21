@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121180832
+# al-dia-con: 20261121215537
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4018,7 +4018,6 @@ politica  arbitraje_casos_var  arbitraje_casos_var_insert  INSERT
 politica  arbitraje_casos_var  arbitraje_casos_var_select  SELECT
 politica  arbitraje_casos_var  arbitraje_casos_var_update  UPDATE
 politica  arbitraje_consulta_config  arbitraje_consulta_config_select  SELECT
-politica  arbitrajes_publicos  arbitrajes_publicos_insert  INSERT
 politica  arbitrajes_publicos  arbitrajes_publicos_select  SELECT
 politica  arbitrajes_publicos  arbitrajes_publicos_update  UPDATE
 politica  arbitro_bitacora  arbitro_bitacora_anotar  INSERT
@@ -5682,14 +5681,12 @@ grant  arbitraje_casos_var  authenticated  TRUNCATE
 grant  arbitraje_casos_var  authenticated  UPDATE
 grant  arbitraje_consulta_config  authenticated  SELECT
 grant  arbitrajes_publicos  anon  DELETE
-grant  arbitrajes_publicos  anon  INSERT
 grant  arbitrajes_publicos  anon  REFERENCES
 grant  arbitrajes_publicos  anon  SELECT
 grant  arbitrajes_publicos  anon  TRIGGER
 grant  arbitrajes_publicos  anon  TRUNCATE
 grant  arbitrajes_publicos  anon  UPDATE
 grant  arbitrajes_publicos  authenticated  DELETE
-grant  arbitrajes_publicos  authenticated  INSERT
 grant  arbitrajes_publicos  authenticated  REFERENCES
 grant  arbitrajes_publicos  authenticated  SELECT
 grant  arbitrajes_publicos  authenticated  TRIGGER
