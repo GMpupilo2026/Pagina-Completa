@@ -2454,6 +2454,16 @@ de noviembre), así que se quedan en las de GitHub.
   sin ningún verificador en rojo, y cada reintento eran otros 45 minutos
   pagados). Repartidas, quedan en unos 28 minutos cada una. Un verificador
   nuevo que tarde más de un minuto va a esa tabla; los demás cuentan 10 s.
+- **De a dos en las máquinas de GitHub** (`--paralelo=2`, desde el
+  21/11/2026). Hasta ahí cada una de las cuatro tandas corría sus
+  verificadores de a uno, y la máquina pasaba la mayor parte del tiempo
+  esperando a que el navegador cargara una página: un PR que tocaba algo
+  compartido tardaba unos 45 minutos (12 de la rápida y 30 a 35 de las
+  tandas). De a dos se cobran los mismos minutos y la espera se reparte. Los
+  dos pesados de `SOLOS` siguen corriendo solos al final, y los que miden
+  tiempos ya aguantan la máquina cargada (ver más abajo
+  `verificar-partidas-simultaneas.js`). Si uno empieza a fallar solo en el CI
+  por tiempo, va a `SOLOS`; no se vuelve a `--paralelo=1` para todos.
 - **La máquina propia está en hora de Costa Rica; las de GitHub, en UTC.** La
   primera corrida ahí destapó un error real que en UTC no se veía: el día de
   cierre de los formularios se leía en UTC y al volver a abrirlo decía el día
@@ -2468,6 +2478,20 @@ de noviembre), así que se quedan en las de GitHub.
   `CLAUDE.md`. Un `.md` dentro de otra carpeta (un curso) sí cuenta como sitio.
 - Si la máquina está apagada, el PR queda «Queued» sin fallar; no se mergea
   hasta que pase. Para salir del apuro, borrar `RUNNER`.
+
+**La auto-mezcla del PR** (desde el 21/11/2026). El PR se abría, se esperaba
+el CI y recién entonces alguien lo mergeaba: entre el verde y la publicación
+pasaban minutos (u horas, si la sesión ya había terminado). Ahora, apenas se
+abre y se marca listo, se programa
+`gh pr merge NN --auto --squash --subject "Título (#NN)"` y GitHub lo mergea
+solo con el verde. Es seguro porque el ruleset «main protegida» exige las
+cinco comprobaciones de «Verificar» (`Sin navegador` y `Con navegador (1/4)`
+a `(4/4)`); sin esa regla, `--auto` mergearía al instante. Un PR que solo
+cambia `docs/` deja las tandas con navegador en «skipped», que GitHub cuenta
+como pasadas. Si se cambian los nombres de las tandas o su número, hay que
+cambiar también el ruleset, o los PR se quedan esperando una comprobación que
+ya no existe. El `--subject` va siempre: sin él, un PR de un solo commit se
+mergea con el título del commit y sin el `(#NN)`.
 
 ## Los verificadores que fallaban por tiempo, sin relación con el PR
 

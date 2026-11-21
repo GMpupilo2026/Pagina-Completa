@@ -145,4 +145,8 @@ jobs:
         if: runner.environment == 'self-hosted'
         run: |
           node -e 'require("net").connect(8777,"127.0.0.1").on("connect",()=>{console.error("::error::Hay algo escuchando en el 8777 de esta máquina: apágalo, o los verificadores probarían ese sitio y no este PR.");process.exit(1)}).on("error",()=>process.exit(0))'
-      - run: node herramientas/verificar-todo.js --solo-navegador --parte=${{ matrix.parte }} --paralelo=${{ vars.RUNNER == 'self-hosted' && 4 || 1 }} ${{ github.event_name == 'pull_request' && '--cambios-desde=refs/remotes/base' || '' }}
+      # De a dos también en las de GitHub (desde el 21/11/2026): de a uno, la
+      # máquina pasaba casi todo el tiempo esperando al navegador y cada tanda
+      # tardaba unos 30 minutos. Los de SOLOS (verificar-todo.js) siguen
+      # corriendo solos al final. Ver «De a dos en las máquinas de GitHub».
+      - run: node herramientas/verificar-todo.js --solo-navegador --parte=${{ matrix.parte }} --paralelo=${{ vars.RUNNER == 'self-hosted' && 4 || 2 }} ${{ github.event_name == 'pull_request' && '--cambios-desde=refs/remotes/base' || '' }}
