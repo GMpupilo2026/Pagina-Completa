@@ -96,12 +96,15 @@ function pruebaCatalogo() {
   igual("cada academia apunta a un profe que existe",
     Object.values(A.PROFE_DE_ACADEMIA).filter((p) => !A.PROFES[p]), []);
   for (const profe of Object.keys(A.PROFES).filter((p) => p !== "oscar")) {
-    igual("el texto de " + A.PROFES[profe].nombre.replace(/^La/, "la") + " no nombra al profe Oscar",
+    igual("el texto de " + A.PROFES[profe].nombre.replace(/^La/, "la").replace(/^El/, "el") + " no nombra al profe Oscar",
       A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => /Oscar|barba/.test(t)), []);
-    igual("y dice su nombre", A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => t.indexOf(A.PROFES[profe].nombre.replace(/^La /, "")) < 0), []);
+    igual("y dice su nombre", A.LISTA.map((a) => A.altDe(a, profe)).filter((t) => t.indexOf(A.PROFES[profe].nombre.replace(/^(La|El) /, "")) < 0), []);
   }
   igual("rutaDe: el dibujo de un profe sin mirar la academia", [A.rutaDe("karina", "hola"), A.rutaDe("nadie", "hola")],
     ["img/avatar-profe-karina/hola.webp", "img/avatar-profe-oscar/hola.webp"]);
+  igual("el profe Sebas: «El profe Sebas…» y «del profe Sebas», no «de el profe»",
+    [A.altDe(A.LISTA.find((a) => a.id === "hola"), "sebas"), A.altDe(A.LISTA.find((a) => a.id === "cara"), "sebas"), A.rutaDe("sebas", "cara")],
+    ["El profe Sebas saludando con la mano", "La cara del profe Sebas sonriendo", "img/avatar-profe-sebas/cara.webp"]);
 
   console.log("\n=== Quién ve a qué profe ===");
   const POCOCI = Object.keys(A.PROFE_DE_ACADEMIA).find((k) => A.PROFE_DE_ACADEMIA[k] === "pame");
@@ -132,6 +135,18 @@ function pruebaCatalogo() {
   igual("la marca de OTRA cuenta en la misma computadora no cuenta",
     conGuardado(Object.assign(sesion("u-2"), marca("u-1", POCOCI))).PROFE, "oscar");
   igual("sin nada guardado, el profe Oscar", conGuardado({}).PROFE, "oscar");
+
+  console.log("\n=== El avatar de un profesor: lo que él manda sale con su dibujo ===");
+  const SEBAS = Object.keys(A.PROFE_DE_PROFESOR).find((k) => A.PROFE_DE_PROFESOR[k] === "sebas");
+  igual("cada profesor apunta a un profe que existe", Object.values(A.PROFE_DE_PROFESOR).filter((p) => !A.PROFES[p]), []);
+  igual("el profe Sebas tiene su avatar, y cualquier otro profesor el de la academia de quien mira",
+    [A.profeDeProfesor(SEBAS), A.profeDeProfesor("otro-profesor"), deP.profeDeProfesor("otro-profesor"), deP.profeDeProfesor(SEBAS)],
+    ["sebas", "oscar", "pame", "sebas"]);
+  igual("porIdDe: el dibujo con el texto de ese profe", [A.porIdDe("sebas", "mmm").alt, A.porIdDe("nadie", "hola").alt, A.porIdDe("sebas", "no-existe")],
+    ["El profe Sebas pensativo, con la mano en la barbilla", "El profe Oscar saludando con la mano", null]);
+  const sesionJs = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+  igual("sesion.js le dice a los stickers de qué profe es la clase, al mandarlos y al verlos",
+    [(sesionJs.match(/profe: profeDeLosStickers\(\)/g) || []).length, /profeDeProfesor\(boardOwnerId\)/.test(sesionJs)], [2, true]);
 
   console.log("\n=== Los stickers: los avatares con frase ===");
   igual("los stickers son los avatares con frase", S.CATALOGO.map((s) => s.id), A.conFrase().map((a) => a.id));
@@ -210,6 +225,16 @@ async function pruebaAlumna(browser) {
   igual("la voz es región viva", await page.getAttribute("#clase-sticker-voz", "aria-live"), "polite");
   await page.click("#clase-sticker-cerrar");
   igual("se puede cerrar", await seVe(page, "#clase-sticker"), false);
+
+  // El de un profe con avatar propio (el profe Sebas) sale con SU dibujo,
+  // aunque la academia de quien mira sea otra.
+  await page.evaluate((at) => window.ClaseStickers.mostrar({ id: "mmm", texto: null, para: null, at }, { yo: "u-ana", profe: "sebas" }), hace(300));
+  igual("el sticker del profe Sebas sale con su dibujo y su texto",
+    [await page.getAttribute("#clase-sticker-img", "src"), await page.getAttribute("#clase-sticker-img", "alt"), await page.textContent("#clase-sticker-voz")],
+    ["img/avatar-profe-sebas/mmm.webp", "El profe Sebas pensativo, con la mano en la barbilla", "Tu profe te manda un sticker: El profe Sebas pensativo, con la mano en la barbilla."]);
+  await page.waitForFunction(() => { const i = document.getElementById("clase-sticker-img"); return i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 });
+  igual("y su imagen cargó", true, true);
+  await page.click("#clase-sticker-cerrar");
 
   // Uno viejo (de antes de entrar) no aparece.
   await page.evaluate((f) => window.__cambioEnBase("game_state", f), fila({ id: "wow", texto: "¡Wow!", para: null, at: hace(20000) }));

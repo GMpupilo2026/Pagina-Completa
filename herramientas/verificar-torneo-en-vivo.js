@@ -269,6 +269,20 @@ async function pruebaPanelEnVivo(browser) {
   ok("el tablero se ve de verdad", !!(caja && caja.visible), caja);
   ok("y es cuadrado", !!(caja && Math.abs(caja.ancho - caja.alto) <= 2), caja);
 
+  // Y cuadrado por dentro: con filas automáticas, las filas con piezas crecían
+  // con el glifo y las cuatro vacías del medio quedaban en una franja aplastada,
+  // aunque la caja de afuera siguiera siendo un cuadrado perfecto.
+  const filas = await page.evaluate(() => {
+    const el = document.querySelector('[data-tablero-sala="r2"]');
+    if (!el) return null;
+    return ["a8", "a7", "a6", "a5", "a4", "a3", "a2", "a1"].map((c) => {
+      const sq = el.querySelector('[data-square="' + c + '"]');
+      return sq ? Math.round(sq.getBoundingClientRect().height) : 0;
+    });
+  });
+  ok("las ocho filas miden lo mismo (las vacías no se aplastan)",
+    !!(filas && Math.max(...filas) - Math.min(...filas) <= 1 && Math.min(...filas) > 0), filas);
+
   // Cada tablero, su posición: contra la FEN que sirvió el doble.
   const pintado2 = await page.evaluate(LEER_TABLERO, '[data-tablero-sala="r2"]');
   const pintado3 = await page.evaluate(LEER_TABLERO, '[data-tablero-sala="r3"]');
