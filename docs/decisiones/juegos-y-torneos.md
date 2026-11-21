@@ -1185,8 +1185,11 @@ En Competir, «Ranking de Elo»: se elige la modalidad y sale quién va arriba.
 - Arranca en la modalidad que más jugó quien mira, o en Ajedrez estándar. Las
   modalidades del selector salen de `MODOS_TORNEO`: una nueva entra sola.
 
-**PENDIENTE (la migración del ranking todavía no se aplicó): falta
-comprobarlo** en SQL.
+Comprobado en la base, ya aplicada, **impersonando a una alumna** con
+academia: de los 70 jugadores con Elo en Ajedrez estándar le salen 28, ninguno
+de fuera de sus academias; una sola fila marcada como propia, y es la suya;
+los puestos van del 1 al 28; ningún nombre trae un correo; una modalidad que
+no existe da cero filas; y `anon` no puede llamarla.
 
 **Al tocarlo** (`js/elo-juego.js`, las seis páginas de juego, `js/competir.js`,
 `js/informes.js` o la migración), correr
