@@ -12,6 +12,8 @@
  *   4. LA MIGRACIÓN: nadie escribe las tablas desde afuera, el trigger cuenta
  *      una vez por sala, la partida sin jugadas no cuenta y las funciones
  *      internas no son de nadie.
+ *   5. EL RANKING (elo_ranking): por modalidad, acotado a la gente de mis
+ *      academias, sin correos, y en Competir con el nombre por textContent.
  *
  * Uso:  node herramientas/verificar-elo-juego.js
  */
@@ -51,6 +53,10 @@ console.log("Lo que se dice:");
     (id) => ({ cartas: "Cartas", estandar: "Estándar" }[id] || id));
   ok(r === "Estándar 1250 (14 partidas) · Cartas 1190 (1 partida)", "el resumen: de la más jugada a la menos, sin las de cero", r);
   ok(E.resumen([], null) === "", "sin partidas, sin resumen");
+  const yo = E.filaDeRanking({ puesto: 2, nombre: "Ana", elo: 1250, partidas: 1, soy_yo: true });
+  ok(yo.puesto === "2." && yo.nombre === "Ana (tú)" && yo.detalle === "1250 · 1 partida · se está acomodando", "una fila del ranking: la propia se dice con palabras", yo);
+  const otra = E.filaDeRanking({ puesto: 1, nombre: "Luis", elo: 1300, partidas: 25, soy_yo: false });
+  ok(otra.nombre === "Luis" && otra.detalle === "1300 · 25 partidas", "y la de otro, sin «(tú)» ni provisional", otra);
 }
 
 async function enLaPartida() {
@@ -98,6 +104,12 @@ function cableado() {
   ok(/id="mi-elo"/.test(competir) && /id="mi-elo-lista"/.test(competir) && /js\/elo-juego\.js/.test(competir), "competir.html trae «Tu Elo» y carga el módulo");
   ok(/EloJuego\.leer\(sb, session\.user\.id\)/.test(competirJs), "Competir lee solo lo propio");
   ok(!/mi-elo[^]*?innerHTML\s*=/.test(competirJs.slice(competirJs.indexOf("async function mostrarMiElo"), competirJs.indexOf("async function init"))), "y lo pinta sin innerHTML");
+  ok(/id="elo-ranking"/.test(competir) && /<label for="elo-ranking-modalidad"/.test(competir) && /id="elo-ranking-estado" role="status"/.test(competir),
+    "competir.html trae el ranking, con su selector rotulado y su estado");
+  const ranking = competirJs.slice(competirJs.indexOf("async function pintarRanking"), competirJs.indexOf("async function init"));
+  ok(/EloJuego\.leerRanking\(sb, modalidad\)/.test(ranking) && /rankingPedido !== modalidad/.test(ranking), "el ranking se pide por modalidad y no pinta una respuesta vieja");
+  ok(/nombre\.textContent = t\.nombre/.test(ranking) && !/innerHTML/.test(ranking), "el nombre va por textContent");
+  ok(/MODOS_TORNEO\.forEach/.test(ranking), "las modalidades salen del catálogo, no de una lista propia");
   const informes = leer("informes.html"), informesJs = leer("js/informes.js");
   ok(/id="informe-persona-elo"/.test(informes) && /js\/elo-juego\.js/.test(informes) && /js\/juegos-comun\.js/.test(informes), "informes.html tiene su renglón y carga el módulo");
   ok(/EloJuego\.leer\(sb, alumnoId\)/.test(informesJs) && /eloPedido !== alumnoId/.test(informesJs), "el informe lo pide con el id del alumno y no pinta el de otro");
@@ -131,10 +143,25 @@ function migracion() {
   ok(/case when v_nb < 20 then 40 when v_nb < 60 then 24 else 16 end/.test(sql) && /least\(3000, greatest\(400,/.test(sql), "K 40/24/16 y entre 400 y 3000");
 }
 
+function migracionDelRanking() {
+  console.log("La migración del ranking:");
+  const carpeta = path.join(RAIZ, "supabase", "migraciones");
+  const archivo = fs.readdirSync(carpeta).find((f) => /_elo_ranking\.sql$/.test(f));
+  ok(!!archivo, "está guardada en supabase/migraciones (…_elo_ranking.sql)");
+  if (!archivo) return;
+  const sql = fs.readFileSync(path.join(carpeta, archivo), "utf8");
+  ok(/e\.player_id in \(select interno\.gente_de_mis_academias\(\)\)/.test(sql), "se acota a la gente de mis academias");
+  ok(/revoke execute on function public\.elo_ranking\(text\) from public, anon;/.test(sql), "no es de anon");
+  ok(/\(select y\.id from yo y\) is not null/.test(sql), "sin sesión no devuelve nada");
+  ok(/e\.partidas > 0/.test(sql) && /t\.puesto <= 50 or t\.player_id = \(select y\.id from yo y\)/.test(sql), "sale quien jugó, los 50 primeros y siempre uno mismo");
+  ok(/coalesce\(nullif\(btrim\(p\.full_name\), ''\), 'Alumno'\)/.test(sql) && !/email/.test(sql.replace(/--.*$/gm, "")), "el nombre, nunca el correo");
+}
+
 (async () => {
   await enLaPartida();
   cableado();
   migracion();
+  migracionDelRanking();
   if (fallos) { console.log("\n" + fallos + " comprobación(es) fallaron."); process.exit(1); }
   console.log("\nTodo bien: el Elo interno por modalidad.");
 })();

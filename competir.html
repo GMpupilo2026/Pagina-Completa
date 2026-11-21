@@ -109,6 +109,17 @@
                 <p id="mi-elo-vacio" hidden class="text-sm text-brand-450 dark:text-brand-350">Todavía no tienes Elo: aparece cuando termines tu primera partida contra otra persona. Todos empiezan en 1200.</p>
             </div>
 
+            <!-- El ranking del Elo, por modalidad, entre la gente de la academia de
+                 quien mira (elo_ranking(), que lo acota en la base). -->
+            <div id="elo-ranking" hidden class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mb-6">
+                <h2 class="font-serif text-lg font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🏆</span> Ranking de Elo</h2>
+                <p class="text-sm text-brand-500 dark:text-brand-300 mb-3">Quién va arriba en cada modalidad, entre la gente de tu academia. Entra quien ya terminó al menos una partida contra otra persona.</p>
+                <label for="elo-ranking-modalidad" class="block text-xs font-medium text-brand-500 dark:text-brand-300 mb-1">Modalidad</label>
+                <select id="elo-ranking-modalidad" class="w-full sm:w-auto text-sm bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-2 mb-3 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500"></select>
+                <p id="elo-ranking-estado" role="status" class="text-sm text-brand-450 dark:text-brand-350"></p>
+                <ol id="elo-ranking-lista" class="space-y-1 text-sm text-brand-700 dark:text-brand-200"></ol>
+            </div>
+
             <!-- Quién está conectado ahora y a quién se puede retar. Es de todos:
                  alumnos y profesores lo ven igual. -->
             <div id="en-linea-caja" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mb-6">

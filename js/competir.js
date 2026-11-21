@@ -590,6 +590,53 @@
             });
             document.getElementById("mi-elo-vacio").hidden = filas.length > 0;
             caja.hidden = false;
+            return filas;
+        }
+
+        /* «Ranking de Elo»: una modalidad a la vez. Quién entra lo decide la
+           base (elo_ranking: la gente de mis academias); acá se elige la
+           modalidad y se pinta. Arranca en la que más jugó quien mira, o en
+           Ajedrez estándar. Si mientras contesta se cambió de modalidad, la
+           respuesta vieja no se pinta. */
+        let rankingPedido = null;
+        async function pintarRanking(modalidad) {
+            const lista = document.getElementById("elo-ranking-lista");
+            const estado = document.getElementById("elo-ranking-estado");
+            rankingPedido = modalidad;
+            estado.textContent = "Cargando…";
+            const filas = await EloJuego.leerRanking(sb, modalidad);
+            if (rankingPedido !== modalidad) return;
+            lista.replaceChildren();
+            if (!filas) { estado.textContent = "No se pudo cargar el ranking. Prueba de nuevo en un momento."; return; }
+            if (!filas.length) { estado.textContent = "Todavía nadie de tu academia terminó una partida en esta modalidad."; return; }
+            estado.textContent = "";
+            filas.forEach((f) => {
+                const t = EloJuego.filaDeRanking(f);
+                const li = document.createElement("li");
+                if (f.soy_yo) li.className = "font-semibold";
+                const nombre = document.createElement("span");
+                nombre.textContent = t.nombre;   // lo escribió una persona
+                li.append(t.puesto + " ", nombre, ": " + t.detalle);
+                lista.appendChild(li);
+            });
+        }
+
+        async function mostrarRanking(misFilas) {
+            const caja = document.getElementById("elo-ranking");
+            const sel = document.getElementById("elo-ranking-modalidad");
+            if (!caja || !sel || !window.EloJuego) return;
+            MODOS_TORNEO.forEach((id) => {
+                const v = VARIANTS.find((x) => x.id === id);
+                const o = document.createElement("option");
+                o.value = id;
+                o.textContent = v ? v.label : id;
+                sel.appendChild(o);
+            });
+            const masJugada = (misFilas || []).slice().sort((a, b) => b.partidas - a.partidas)[0];
+            sel.value = masJugada && MODOS_TORNEO.includes(masJugada.variant) ? masJugada.variant : "estandar";
+            sel.addEventListener("change", () => pintarRanking(sel.value));
+            caja.hidden = false;
+            await pintarRanking(sel.value);
         }
 
         async function init() {
@@ -608,7 +655,7 @@
             if (isTeacher) document.getElementById("torneos-desc").textContent = "Arma torneos para tus alumnos, con sus rondas y su tabla.";
             if (profile.is_admin) mostrarMediciones();
             mostrarPreparacion().catch((e) => console.error(e));
-            mostrarMiElo().catch((e) => console.error(e));
+            mostrarMiElo().then((filas) => mostrarRanking(filas)).catch((e) => console.error(e));
 
             // Quién está en línea y los retos: para todos, alumnos y profesores.
             await iniciarPresencia();
