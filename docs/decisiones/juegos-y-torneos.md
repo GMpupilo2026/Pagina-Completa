@@ -16634,6 +16634,14 @@ el televisor solo abre el enlace.
 - **Las partidas en vivo**: si un torneo publica el código de las cámaras
   (`datos.camaras`, como en «En vivo» de la página), sale una pantalla con
   `tablero-vivo.html` dentro (mismo sitio: `SAMEORIGIN` lo deja).
+  Va con `&pantalla` en la dirección: `tablero-vivo.html` arranca en el
+  proyector, sin el menú del sitio ni sus botones, y **solo con las mesas
+  que transmiten** (las que no tienen cámara no se ponen), con el tablero tan
+  grande como deje la altura. El primer día se veía la página entera con el
+  menú y las mesas sin cámara vacías, y el dueño pidió «que se vea solo la
+  partida que esté en vivo». Si a los 10 s esa cámara no transmite ninguna
+  (`.tv-vacio` dentro del marco), la pantalla pasa a lo siguiente en vez de
+  dejar 45 s de «todavía no se transmite».
 - Se pasa sola cada 15 s; la flecha → pasa a mano y doble clic o F piden la
   pantalla completa (el televisor no la da sin un gesto).
 - Probado con los torneos reales (antes de la ronda 1) y, en el navegador, con

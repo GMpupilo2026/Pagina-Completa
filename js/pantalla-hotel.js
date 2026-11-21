@@ -159,7 +159,8 @@
     $("ph-seccion").textContent = s.titulo;
     const vivo = $("ph-vivo");
     if (s.vivo) {
-      const url = "tablero-vivo.html#" + s.vivo.codigo + "&t=" + encodeURIComponent(s.vivo.torneo);
+      // «&pantalla»: solo las mesas que transmiten, sin el menú del sitio.
+      const url = "tablero-vivo.html#" + s.vivo.codigo + "&t=" + encodeURIComponent(s.vivo.torneo) + "&pantalla";
       let f = vivo.querySelector("iframe");
       if (!f || f.dataset.url !== url) { vivo.textContent = ""; f = el("iframe"); f.title = "Partidas en vivo"; f.src = url; f.dataset.url = url; vivo.append(f); }
       vivo.hidden = false;
@@ -173,6 +174,17 @@
     requestAnimationFrame(() => { p.style.transition = "width " + SEG / 1000 + "s linear"; p.style.width = "100%"; });
     clearTimeout(timer);
     timer = setTimeout(mostrar, s.vivo ? SEG * 3 : SEG);
+    // Si a los 10 s esa cámara no transmite ninguna partida, se pasa a lo
+    // siguiente: no se dejan 45 s de «todavía no se transmite».
+    if (s.vivo) {
+      const esta = i;
+      setTimeout(() => {
+        const f = vivo.querySelector("iframe");
+        let vacia = false;
+        try { vacia = !!(f && f.contentDocument && f.contentDocument.querySelector(".tv-vacio")); } catch (e) { /* otro origen: se deja */ }
+        if (vacia && i === esta && diapos[i] === s) mostrar();
+      }, 10000);
+    }
   }
 
   async function leer() {

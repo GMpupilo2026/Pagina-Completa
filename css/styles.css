@@ -3129,6 +3129,24 @@ a.tp-org:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--c-accent
 #mesas.proyector #mesas-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 #mesas.proyector #mesas-lista button { font-size: 1.2rem; }
 #mesas.proyector #mesas-lista button p { font-size: 1.05rem; }
+/* «&pantalla» (dentro de pantalla-hotel.html): solo las mesas que
+   transmiten, sin los botones, y el tablero tan grande como deje la altura:
+   una sola partida ocupa la pantalla; de 4 a 6, dos filas. */
+.tv-pantalla #mesas.proyector { padding: 1vh 2vw; }
+.tv-pantalla #btn-proyectar, .tv-pantalla #btn-pgn-todas, .tv-pantalla #poco-tiempo { display: none; }
+.tv-pantalla #mesas.proyector #torneo-titulo { font-size: 4vh; }
+.tv-pantalla #mesas.proyector #mesas-lista { justify-content: center; grid-template-columns: repeat(3, auto); gap: 1.5vh 2vw; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="1"] { grid-template-columns: auto; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="2"],
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="4"] { grid-template-columns: repeat(2, auto); }
+.tv-pantalla #mesas.proyector #mesas-lista button { width: min-content; padding: 1vh 1vw; }
+.tv-pantalla #mesas.proyector #mesas-lista button p { font-size: 2.6vh; }
+.tv-pantalla #mesas.proyector #mesas-lista button p:first-child { font-size: 3.4vh; }
+.tv-pantalla #mesas-lista button > div[aria-hidden] { width: 30vh; }
+.tv-pantalla #mesas-lista[data-cuantas="1"] button > div[aria-hidden] { width: 60vh; }
+.tv-pantalla #mesas-lista[data-cuantas="2"] button > div[aria-hidden],
+.tv-pantalla #mesas-lista[data-cuantas="3"] button > div[aria-hidden] { width: min(62vh, 28vw); }
+.tv-pantalla .tv-vacio { color: #fff; font-size: 4vh; text-align: center; grid-column: 1 / -1; margin-top: 15vh; }
 /* La hoja con el QR de cada mesa (camara-tablero.html, «Imprimir el QR de
    cada mesa»): en la pantalla no se ve; al imprimirla sale sola, dos mesas
    por fila, con la marca de agua de Ajedrez Integral al centro de cada hoja
