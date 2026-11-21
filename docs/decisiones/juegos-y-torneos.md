@@ -223,7 +223,14 @@ dibujo, ni voz, ni frases): se tomó la receta.
   `herramientas/rival-profe/grabaciones/<id>.<cualquier formato>` (no se
   publica) → `audio/rival-profe/<id>.mp3`, mono, sin silencios en las puntas
   y con el volumen parejo, con `herramientas/rival-profe-medios.py` (necesita
-  ffmpeg). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
+  ffmpeg). **El ruido de las notas de voz se apaga con una puerta, no con un
+  quitarruido**: el 21/11 el profe comparó de oído cinco arreglos de las mismas
+  frases, igualados en volumen, y escogió la puerta (`agate`, más un poco de
+  compresión y el volumen llevado a −17 dB de promedio). El quitarruido de
+  antes (`afftdn` + `loudnorm` de una pasada) «sonaba feo»: deja la voz
+  metálica y loudnorm sube el ruido en las pausas. Al cambiar el arreglo, el
+  script vuelve a convertir todas las frases (guarda la huella del arreglo en
+  `grabaciones/.arreglo`). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
   de las mismas frases. Mientras falta la grabación de una frase, la dice la
   voz del navegador; la profe Pame nunca usa las grabaciones del profe. Hay
   frases suyas de verdad, de las que dice en clase («¡Esa vara!», «Esa y no

@@ -5,11 +5,16 @@ a lo que se publica, y la lista de lo que hay.
 1. Las grabaciones del profe: herramientas/rival-profe/grabaciones/<id>.<ext>
    (cualquier formato que lea ffmpeg: .m4a del celular, .mp3, .wav, .ogg,
    .opus…), una por frase, con el `id` de la frase en js/rival-profe.js.
-   Salen en audio/rival-profe/<id>.mp3: mono, sin el ruido de fondo del cuarto
-   (afftdn: las notas de voz del celular traen un zumbido a -37 dB), sin el
-   silencio del principio y
-   del final, con el volumen parejo entre una y otra (loudnorm, -16 LUFS) y a
-   64 kbps. Necesita ffmpeg en el PATH.
+   Salen en audio/rival-profe/<id>.mp3: mono, sin retumbo grave (highpass),
+   con una PUERTA de ruido que apaga el fondo del cuarto entre palabras sin
+   tocar la voz (agate), sin el silencio del principio y del final, un poco
+   comprimidas, y con el volumen parejo entre una y otra: se mide el promedio
+   y se sube o baja a -17 dB, con un limitador para que no sature. A 128 kbps.
+   El 21/11 el profe comparó de oído cinco arreglos y escogió este: el
+   quitarruido de antes (afftdn + loudnorm) dejaba la voz metálica, y loudnorm
+   en una sola pasada subía el ruido en las pausas. Si cambia el arreglo, se
+   vuelven a convertir todas solas (la huella del arreglo va en
+   herramientas/rival-profe/grabaciones/.arreglo). Necesita ffmpeg en el PATH.
 2. Los cuadros para animar la cara: herramientas/avatar-profe-<profe>/cuadros/
    (los de Oscar los dibuja primero herramientas/rival-profe-cuadros.py)
    <cara>-ojos.png (ojos cerrados: parpadea) y <cara>-boca.png (boca abierta:
@@ -27,11 +32,13 @@ Lo que se publica sin su original se borra. Nada de esto se edita a mano.
 
 Ver «El profe Oscar como rival» en docs/decisiones/juegos-y-torneos.md.
 """
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -42,7 +49,11 @@ AUDIO = RAIZ / "audio" / "rival-profe"
 PROFES = ["oscar", "pame", "karina"]
 ALTO = 480
 SILENCIO = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
-FILTRO = f"afftdn=nr=12:nf=-35,{SILENCIO},areverse,{SILENCIO},areverse,loudnorm=I=-16:TP=-1.5:LRA=11"
+FILTRO = (f"highpass=f=90,agate=threshold=0.02:ratio=4:attack=5:release=200,{SILENCIO},areverse,{SILENCIO},areverse,"
+          "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=150")
+PROMEDIO = -17      # dB: volumen medio de cada frase
+FINAL = "alimiter=limit=0.9:level=disabled"
+KBPS = "128k"
 
 ids_frases = set(re.findall(r'\{ id: "([a-z0-9-]+)"', (RAIZ / "js" / "rival-profe.js").read_text(encoding="utf-8")))
 caras = set(re.findall(r'\{ id: "([a-z0-9-]+)", frase:', (RAIZ / "js" / "avatar-profe-oscar.js").read_text(encoding="utf-8")))
@@ -53,16 +64,28 @@ voces = []
 fuentes = sorted(p for p in GRABACIONES.glob("*") if p.is_file() and not p.name.startswith(".")) if GRABACIONES.exists() else []
 if fuentes and not shutil.which("ffmpeg"):
     sys.exit("Falta ffmpeg en el PATH para convertir las grabaciones.")
+HUELLA = GRABACIONES / ".arreglo"
+huella = hashlib.sha256(f"{FILTRO}|{PROMEDIO}|{FINAL}|{KBPS}".encode()).hexdigest()[:16]
+cambio_arreglo = not HUELLA.exists() or HUELLA.read_text(encoding="utf-8").strip() != huella
 for fuente in fuentes:
     if fuente.stem not in ids_frases:
         print(f"  ! {fuente.name}: no hay ninguna frase con id «{fuente.stem}» en js/rival-profe.js (no se usa)")
         continue
     destino = AUDIO / (fuente.stem + ".mp3")
-    if not destino.exists() or destino.stat().st_mtime < fuente.stat().st_mtime:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(fuente), "-af", FILTRO,
-                        "-ac", "1", "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", "64k",
-                        "-map_metadata", "-1", str(destino)], check=True)
+    if cambio_arreglo or not destino.exists() or destino.stat().st_mtime < fuente.stat().st_mtime:
+        with tempfile.TemporaryDirectory() as tmp:
+            limpio = Path(tmp) / "limpio.wav"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(fuente), "-af", FILTRO,
+                            "-ac", "1", "-ar", "48000", str(limpio)], check=True)
+            medida = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(limpio), "-af", "volumedetect",
+                                     "-f", "null", "-"], capture_output=True, text=True).stderr
+            media = float(re.search(r"mean_volume: (-?[0-9.]+) dB", medida).group(1))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(limpio),
+                            "-af", f"volume={PROMEDIO - media:.2f}dB,{FINAL}",
+                            "-ar", "44100", "-codec:a", "libmp3lame", "-b:a", KBPS,
+                            "-map_metadata", "-1", str(destino)], check=True)
     voces.append(fuente.stem)
+HUELLA.write_text(huella + "\n", encoding="utf-8")
 for viejo in AUDIO.glob("*.mp3"):
     if viejo.stem not in voces:
         viejo.unlink()
