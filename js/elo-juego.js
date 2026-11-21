@@ -3,8 +3,8 @@
    Lo lleva la BASE (migración *_elo_de_juego.sql): un trigger lo mueve cuando
    una partida de a dos termina, y nadie lo escribe desde afuera. Acá solo se
    pide y se dice, en tres lugares: la página de cada partida (el propio, el
-   del rival y cuánto se movió), Competir («Tu Elo», por modalidad) y el
-   informe de cada alumno. Ver «El Elo interno, uno por modalidad» en
+   del rival y cuánto se movió), Competir («Tu Elo», por modalidad, y el
+   ranking de cada modalidad) y el informe de cada alumno. Ver «El Elo interno, uno por modalidad» en
    docs/decisiones/juegos-y-torneos.md.
 
    - `lineaDePartida()` y `resumen()` son puras (se prueban en Node).
@@ -89,6 +89,25 @@
         } catch (e) { return []; }
     }
 
+    // El ranking de una modalidad (elo_ranking: la gente de mis academias).
+    async function leerRanking(sb, modalidad) {
+        try {
+            const { data, error } = await sb.rpc("elo_ranking", { p_variant: modalidad });
+            return error ? null : (data || []);
+        } catch (e) { return null; }
+    }
+
+    /* Una fila del ranking, en partes: el puesto, el nombre y lo demás. Que es
+       la propia se DICE («(tú)»), no va solo en un color. */
+    function filaDeRanking(f) {
+        return {
+            puesto: f.puesto + ".",
+            nombre: f.nombre + (f.soy_yo ? " (tú)" : ""),
+            detalle: f.elo + " · " + f.partidas + (f.partidas === 1 ? " partida" : " partidas")
+                + (f.partidas < PROVISIONAL ? " · se está acomodando" : ""),
+        };
+    }
+
     function renglon(doc) {
         let el = doc.getElementById("elo-partida");
         if (el) return el;
@@ -133,6 +152,8 @@
         resumen: resumen,
         leer: leer,
         leerDePartida: leerDePartida,
+        leerRanking: leerRanking,
+        filaDeRanking: filaDeRanking,
         enPartida: enPartida,
     };
 });

@@ -529,6 +529,50 @@ async function pruebaFotosEnPosiciones(browser) {
   await ctx.close();
 }
 
+/* «Tu Elo de Ajedrez Integral» y el ranking por modalidad, en Competir. Quién
+   entra al ranking lo decide la base (elo_ranking(), la gente de mis
+   academias); acá, que la página pida la modalidad que toca, pinte los nombres
+   como texto y diga con palabras cuál fila es la propia. */
+async function pruebaElo(browser) {
+  console.log("\n=== competir.html · tu Elo y el ranking por modalidad ===");
+  const datos = DATOS_JUEGOS(3, []);
+  datos.tablas.elo_juego = [
+    { player_id: "u-ana", variant: "estandar", elo: 1251.6, partidas: 3, mejor: 1260 },
+    { player_id: "u-ana", variant: "cartas", elo: 1190, partidas: 25, mejor: 1190 },
+    { player_id: "u-bruno", variant: "estandar", elo: 1300, partidas: 9, mejor: 1300 },
+  ];
+  datos.rpc.elo_ranking = [
+    { player_id: "u-bruno", nombre: "<b>Bruno</b> Mena", elo: 1300, partidas: 25, puesto: 1, soy_yo: false },
+    { player_id: "u-ana", nombre: "Ana Rojas", elo: 1190, partidas: 25, puesto: 2, soy_yo: true },
+  ];
+  const { page, ctx, errores } = await pagina(browser, "/competir.html", clienteFalso(datos, "u-ana"));
+  await page.waitForFunction(() => document.querySelectorAll("#elo-ranking-lista li").length > 0, null, { timeout: 8000 }).catch(() => {});
+  const mio = await page.evaluate(() => Array.from(document.querySelectorAll("#mi-elo-lista li")).map((li) => li.textContent));
+  igual("«Tu Elo»: solo lo propio, de la más jugada a la menos",
+    mio, ["Ajedrez de Cartas: 1190 · 25 partidas", "Ajedrez Estándar: 1252 · 3 partidas · tu mejor: 1260 · todavía se está acomodando"]);
+  igual("el ranking se ve", await page.evaluate(() => document.getElementById("elo-ranking").checkVisibility()), true);
+  igual("arranca en la modalidad que más jugó", await page.inputValue("#elo-ranking-modalidad"), "cartas");
+  igual("ofrece las once modalidades de a dos", await page.evaluate(() => document.getElementById("elo-ranking-modalidad").options.length), 11);
+  igual("las filas: puesto, nombre y Elo, y la propia dice «(tú)»",
+    await page.evaluate(() => Array.from(document.querySelectorAll("#elo-ranking-lista li")).map((li) => li.textContent)),
+    ["1. <b>Bruno</b> Mena: 1300 · 25 partidas", "2. Ana Rojas (tú): 1190 · 25 partidas"]);
+  igual("un nombre con etiquetas no se vuelve HTML", await page.evaluate(() => document.querySelectorAll("#elo-ranking-lista b").length), 0);
+  if (process.env.CAPTURA) await page.locator("#elo-ranking").screenshot({ path: process.env.CAPTURA });
+  await page.evaluate(() => {
+    window.__rpcs = [];
+    const original = window.sb.rpc;
+    window.sb.rpc = (n, a) => { window.__rpcs.push([n, a]); return n === "elo_ranking" ? Promise.resolve({ data: [], error: null }) : original(n, a); };
+  });
+  await page.selectOption("#elo-ranking-modalidad", "vampiro");
+  await page.waitForFunction(() => /nadie de tu academia/.test(document.getElementById("elo-ranking-estado").textContent), null, { timeout: 5000 }).catch(() => {});
+  igual("al cambiar de modalidad se le pide esa a la base", JSON.stringify(await page.evaluate(() => (window.__rpcs.find((r) => r[0] === "elo_ranking") || [])[1])), JSON.stringify({ p_variant: "vampiro" }));
+  igual("y una modalidad sin partidas lo dice, sin filas viejas",
+    await page.evaluate(() => document.getElementById("elo-ranking-estado").textContent + "|" + document.querySelectorAll("#elo-ranking-lista li").length),
+    "Todavía nadie de tu academia terminó una partida en esta modalidad.|0");
+  igual("sin errores en consola", errores.join(" | ") || "ninguno", "ninguno");
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
@@ -538,6 +582,7 @@ async function pruebaFotosEnPosiciones(browser) {
     await pruebaPartidaPropia(browser);
     await pruebaRevision(browser);
     await pruebaMediciones(browser);
+    await pruebaElo(browser);
     await pruebaAlumnoIntacto(browser);
     await pruebaAlumnoSinPartidas(browser);
     await pruebaEnLineaAbierto(browser);

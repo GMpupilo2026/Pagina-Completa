@@ -1165,6 +1165,29 @@ no contó); otra alumna no ve esas filas, el profesor sí, y sin sesión no se
 lee nada. Ya aplicada, las tablas quedaron solo con `select` para
 `authenticated` y la carga dejó 175 Elos de 87 jugadores.
 
+**El ranking, por modalidad** (21/11/2026, migración `*_elo_ranking.sql`).
+En Competir, «Ranking de Elo»: se elige la modalidad y sale quién va arriba.
+
+- **Entre la gente de mis academias**, no de toda la plataforma: las
+  academias son privadas y un ranking es justo la lista que no pasa por una
+  relación directa. `elo_ranking(p_variant)` lo acota con
+  `interno.gente_de_mis_academias()` (quien administra ve a todos; quien no
+  tiene academia, a los que tampoco). La RLS de `elo_juego` no alcanzaba —a
+  cada quien le deja ver lo suyo y lo de sus alumnos—, por eso es una función
+  `SECURITY DEFINER` que valida, y no una política más ancha: abrir la tabla
+  habría dejado bajar el Elo de cualquiera, también fuera del ranking.
+- **Entra quien terminó al menos una partida que contó** en esa modalidad,
+  alumnos y profesores por igual. Salen los 50 primeros y, siempre, uno mismo
+  aunque esté más abajo. Con el mismo Elo redondeado (el que se ve) se
+  comparte el puesto.
+- **El nombre, nunca el correo** (sin nombre, «Alumno»), y en la página va
+  por `textContent`. La fila propia se dice («(tú)»), no va solo en negrita.
+- Arranca en la modalidad que más jugó quien mira, o en Ajedrez estándar. Las
+  modalidades del selector salen de `MODOS_TORNEO`: una nueva entra sola.
+
+**PENDIENTE (la migración del ranking todavía no se aplicó): falta
+comprobarlo** en SQL.
+
 **Al tocarlo** (`js/elo-juego.js`, las seis páginas de juego, `js/competir.js`,
 `js/informes.js` o la migración), correr
 `node herramientas/verificar-todo.js elo-juego profesor-juega torneo-arena`.
