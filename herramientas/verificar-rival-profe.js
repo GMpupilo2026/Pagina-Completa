@@ -188,11 +188,44 @@ console.log("El profe Sebas de rival");
     usadas.filter((c) => typeof (medios.arriba.sebas || {})[c] !== "number"));
   ok("los demás profes siguen con el encuadre de siempre", !("oscar" in medios.acercar) && !("oscar" in medios.arriba));
   ok("la hoja de estilos usa ese acercamiento", /var\(--rival-alto, 250\)/.test(css) && /var\(--rival-sube, 0\)/.test(css) && /--rival-alto/.test(js) && /--rival-sube/.test(js));
+  ok("el profe se fija antes de crear el panel (un alumno suyo llega por la base)", /if \(toca\.profe !== PROFE_ACTUAL\) fijarProfe\(toca\.profe\);[\s\S]*crearPanel\(\)/.test(js));
   const prog = leer("herramientas/rival-profe-cuadros.py");
   ok("los cuadros del profe Sebas los dibuja el mismo programa", /"sebas": \{/.test(prog) && /herramientas\/avatar-profe-sebas\/cuadros\//.test(leer(".gitignore")));
 }
 
-console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien.");
-process.exit(fallos ? 1 : 0);
+// A quién le sale: con una base de mentira que contesta `es_mi_profesor` y
+// `vistas_en_prueba`.
+(async () => {
+  console.log("A quién le sale el rival");
+  const SEBAS = Object.keys(w.AvatarProfeOscar.PROFE_DE_PROFESOR).find((k) => w.AvatarProfeOscar.PROFE_DE_PROFESOR[k] === "sebas");
+  const rivalCon = async ({ uid, profesores = [], enPrueba = false, falla = false }) => {
+    const llamadas = [];
+    const sb = {
+      auth: { getSession: async () => ({ data: { session: uid ? { user: { id: uid } } : null } }) },
+      rpc: async (nombre, args) => { llamadas.push([nombre, args]); if (falla) throw new Error("sin red"); return { data: nombre === "es_mi_profesor" && profesores.includes(args.p_profe), error: null }; },
+      from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: enPrueba ? { vista: "rival_profe" } : null, error: null }) }; return q; },
+    };
+    const datos = uid ? { "sb-proyecto-auth-token": JSON.stringify({ user: { id: uid } }) } : {};
+    const ww = { sb, localStorage: { get length() { return Object.keys(datos).length; }, key: (i) => Object.keys(datos)[i], getItem: (k) => (k in datos ? datos[k] : null) } };
+    new Function("window", leer("js/avatar-profe-oscar.js"))(ww);
+    // readyState "loading": el módulo no arranca solo, y aquí se llama a mano.
+    new Function("window", "document", "AvatarProfeOscar", leer("js/rival-profe.js"))(ww, { readyState: "loading", getElementById: () => null, addEventListener() {} }, ww.AvatarProfeOscar);
+    return { toca: await ww.RivalProfe.corresponde(), llamadas };
+  };
+  const alumno = await rivalCon({ uid: "alumno-de-sebas", profesores: [SEBAS] });
+  ok("a un alumno del profe Sebas le sale, con él de rival", JSON.stringify(alumno.toca) === JSON.stringify({ profe: "sebas" }), alumno.toca);
+  ok("lo pregunta a la base por el id del profesor", JSON.stringify(alumno.llamadas[0]) === JSON.stringify(["es_mi_profesor", { p_profe: SEBAS }]), alumno.llamadas);
+  ok("al profe Sebas también, sin preguntar nada", JSON.stringify(await rivalCon({ uid: SEBAS })) === JSON.stringify({ toca: { profe: "sebas" }, llamadas: [] }));
+  ok("a un alumno de otro profesor no le sale", (await rivalCon({ uid: "otro", profesores: ["otro-profe"] })).toca === null);
+  ok("una cuenta de la prueba sigue viendo al profe de su academia", JSON.stringify((await rivalCon({ uid: "oscarov", enPrueba: true })).toca) === JSON.stringify({ profe: "oscar" }));
+  ok("si la pregunta falla, no le sale (y la prueba sigue valiendo)",
+    (await rivalCon({ uid: "otro", falla: true })).toca === null && JSON.stringify((await rivalCon({ uid: "oscarov", enPrueba: true, falla: true })).toca) === JSON.stringify({ profe: "oscar" }));
+  ok("sin sesión, a nadie", (await rivalCon({})).toca === null);
+  ok("la función que contesta existe en la base y la puede llamar quien tiene sesión",
+    /funcion\s+es_mi_profesor\(p_profe uuid\)\s+definer\s+anon=false\s+auth=true/.test(leer("supabase/esquema/inventario-academia.txt")));
+
+  console.log(fallos ? `\n${fallos} fallo(s)` : "\nTodo bien.");
+  process.exit(fallos ? 1 : 0);
+})();
 
 /*! rev bfb5bbb0d2d82f9f */

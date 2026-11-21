@@ -221,7 +221,8 @@
 
   // El profe que hace de rival: el de la academia, o el propio de un profesor
   // con avatar (AvatarProfeOscar.profeDelRival).
-  const PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.profeDelRival()) || "oscar";
+  // (o el del profesor de un alumno: eso lo sabe la base, ver preparar()).
+  let PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.profeDelRival()) || "oscar";
   function ruta(id) { return window.AvatarProfeOscar ? window.AvatarProfeOscar.rutaDe(PROFE_ACTUAL, id) : ""; }
   function altDe(id) { const a = window.AvatarProfeOscar && window.AvatarProfeOscar.porIdDe(PROFE_ACTUAL, id); return a ? a.alt : ""; }
 
@@ -292,13 +293,20 @@
      mientras la del profe está encendida (`data-voz-propia`). */
   const CLAVE_VOZ = "rival_profe_voz_v1";
   const MEDIOS = window.RivalProfeMedios || { voces: [], cuadros: {} };
-  const VOCES = new Set(PROFE_ACTUAL === "oscar" ? MEDIOS.voces || [] : []);
-  const CUADROS = new Set((MEDIOS.cuadros || {})[PROFE_ACTUAL] || []);
-  const ENCUADRE = (MEDIOS.encuadre || {})[PROFE_ACTUAL] || {};
-  // Los profes con la cabeza chica en el dibujo (el profe Sebas) van más
-  // cerca: la imagen más grande y subida hasta donde empieza el pelo.
-  const ACERCAR = (MEDIOS.acercar || {})[PROFE_ACTUAL] || null;
-  const ARRIBA = (MEDIOS.arriba || {})[PROFE_ACTUAL] || {};
+  // Lo que depende del profe que hace de rival. Se vuelve a armar si la base
+  // dice que le toca otro (un alumno del profe Sebas), antes de crear el panel.
+  let VOCES, CUADROS, ENCUADRE, ACERCAR, ARRIBA;
+  function fijarProfe(profe) {
+    PROFE_ACTUAL = profe;
+    VOCES = new Set(PROFE_ACTUAL === "oscar" ? MEDIOS.voces || [] : []);
+    CUADROS = new Set((MEDIOS.cuadros || {})[PROFE_ACTUAL] || []);
+    ENCUADRE = (MEDIOS.encuadre || {})[PROFE_ACTUAL] || {};
+    // Los profes con la cabeza chica en el dibujo (el profe Sebas) van más
+    // cerca: la imagen más grande y subida hasta donde empieza el pelo.
+    ACERCAR = (MEDIOS.acercar || {})[PROFE_ACTUAL] || null;
+    ARRIBA = (MEDIOS.arriba || {})[PROFE_ACTUAL] || {};
+  }
+  fijarProfe(PROFE_ACTUAL);
   const UMBRAL_BOCA = 0.06;   // volumen (0-1) desde el que la boca se abre
   let vozEncendida = true;
   try { vozEncendida = window.localStorage.getItem(CLAVE_VOZ) !== "no"; } catch (e) { /* sin almacenamiento: encendida */ }
@@ -558,20 +566,34 @@
   }
 
   /* ── ¿Le toca a esta cuenta? ─────────────────────────────────────────────── */
+  /* Le toca a las cuentas de la prueba (`vistas_en_prueba`) y, sin anotarlos
+     uno por uno, a un profesor con avatar propio y a SUS alumnos (el profe
+     Sebas): ellos lo ven a él de rival. Quién es alumno de quién lo contesta
+     la base (`es_mi_profesor`), no una lista en la página.
+     Devuelve { profe } con el profe que hace de rival, o null si no le toca. */
   async function corresponde() {
     const sb = window.sb;
-    if (!sb || !sb.auth) return false;
+    if (!sb || !sb.auth) return null;
     const { data: ses } = await sb.auth.getSession();
     const uid = ses && ses.session && ses.session.user && ses.session.user.id;
-    if (!uid) return false;
+    if (!uid) return null;
+    const propios = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE_DE_PROFESOR) || {};
+    for (const idProfe of Object.keys(propios)) {
+      if (idProfe === uid) return { profe: propios[idProfe] };
+      try {
+        const r = await sb.rpc("es_mi_profesor", { p_profe: idProfe });
+        if (r && !r.error && r.data === true) return { profe: propios[idProfe] };
+      } catch (e) { /* sin esa respuesta: sigue con la prueba */ }
+    }
     const r = await sb.from("vistas_en_prueba").select("vista").eq("profile_id", uid).eq("vista", "rival_profe").maybeSingle();
-    return !!(r && !r.error && r.data);
+    return r && !r.error && r.data ? { profe: PROFE_ACTUAL } : null;
   }
 
   async function preparar() {
-    try {
-      if (!(await corresponde())) return;
-    } catch (e) { return; }
+    let toca = null;
+    try { toca = await corresponde(); } catch (e) { return; }
+    if (!toca) return;
+    if (toca.profe !== PROFE_ACTUAL) fijarProfe(toca.profe);
     estado.activo = true;
     crearCasilla();
     crearPanel();
@@ -582,6 +604,8 @@
     FRASES, UMBRAL,
     juzgarIntercambio, buscarRegalo,
     alEmpezar, trasTuJugada, elegirJugada, trasSuJugada, alTerminar, alRendirte,
+    corresponde,
+    get profe() { return PROFE_ACTUAL; },
     // Para el verificador: activar sin base y fijar el azar.
     _probar(opciones) {
       estado.activo = true;

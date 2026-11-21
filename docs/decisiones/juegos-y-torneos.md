@@ -284,11 +284,23 @@ dibujo, ni voz, ni frases): se tomó la receta.
   bombillo). El pelo se busca por su castaño oscuro; en «campeones» se midió a
   mano (`A_MANO`), porque las sombras del trofeo son del mismo color. Los
   otros profes no cambian.
-- **Quién lo ve**: un profesor con avatar propio se ve a sí mismo de rival
-  (`AvatarProfeOscar.profeDelRival()`, por el id de su cuenta); los demás, al
-  profe de su academia. `bot.html?profe=sebas` lo cambia para probarlo: solo
-  cambia el dibujo, y el rival sigue saliendo únicamente a las cuentas de
-  `vistas_en_prueba`. Sus alumnos todavía no lo ven de rival.
+- **Al profe Sebas y a sus alumnos les sale el rival, con él** (el dueño:
+  «que también les salga a sus alumnos»). Es la primera vez que el rival sale
+  fuera de la prueba: `corresponde()` de `js/rival-profe.js` deja pasar a las
+  cuentas de `vistas_en_prueba`, como antes, y además al profesor con avatar
+  propio (`PROFE_DE_PROFESOR`) y a quien lo tenga de profesor. **Eso lo
+  contesta la base**, `es_mi_profesor(p_profe)`, y no una lista de alumnos en
+  la página: un alumno nuevo suyo lo ve sin anotarlo en ningún lado, y el que
+  deja de ser su alumno deja de verlo. Comprobado en la base impersonando a un
+  alumno suyo (`true`) y a uno de otro profesor (`false`); el día del cambio
+  eran 52 alumnos.
+- **El profe se fija antes de crear el panel** (`fijarProfe()`): la página
+  arranca con el de la academia, que se sabe al cargar, y si la base dice que
+  es alumno del profe Sebas se cambian el dibujo, los cuadros y el encuadre
+  antes de pintar nada. Si la pregunta falla, no le sale el rival (no se le
+  muestra el del profe Oscar por error).
+- `bot.html?profe=sebas` cambia el dibujo para una cuenta de la prueba que
+  quiera verlo (`AvatarProfeOscar.profeDelRival()`): solo cambia el dibujo.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.
