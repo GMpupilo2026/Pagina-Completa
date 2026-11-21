@@ -68,7 +68,7 @@ PAGINAS = [
     "tienda.html", "accesos.html",
     "licencias.html", "mis-arbitros.html", "arbitro.html", "seleccion-codicader.html", "desempates.html", "variacion-elo.html", "normas-titulo.html", "acta-jde.html", "mesa-arbitro.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
     "encuesta-profesor.html", "satisfaccion.html", "encuestas-curso.html",
-    "justificaciones.html",
+    "justificaciones.html", "ayuda.html",
     "preparacion-rivales.html", "plan-rival.html", "libreta-torneos.html",
     "torneo.html", "torneos.html", "variante.html", "relevo.html", "partida-perdida.html",
     "entreno/4x4.html", "entreno/aprender.html", "entreno/aprende-a-jugar.html", "entreno/coordenadas.html",
@@ -720,6 +720,7 @@ NOMBRE_Y_PADRE = {
     "arbitros-cr.html": ("Árbitros de Costa Rica", "clases.html"),
     "encuesta-profesor.html": ("¿Cómo van tus clases?", "clases.html"),
     "justificaciones.html": ("Justificaciones de ausencia", "clases.html"),
+    "ayuda.html": ("Ayuda", "clases.html"),
     "satisfaccion.html": ("Satisfacción con los profesores", "clases.html"),
     "encuestas-curso.html": ("Encuestas anónimas de cursos", "clases.html"),
     "preparacion-rivales.html": ("Preparación de rivales", "clases.html"),
@@ -869,6 +870,29 @@ def poner_atajo(ruta, s):
             + ATAJO_FIN + s[cierre:])
 
 
+# Los enlaces «Más detalle en la guía» de ayuda.html (y de cualquier página
+# que los use) van por el `id` del capítulo: `<a data-capitulo="tareas" …>`.
+# El número del ancla se escribe acá, con la misma cuenta que el «?», así que
+# reordenar la guía no deja un enlace apuntando al capítulo de al lado, y un
+# `id` que no existe hace fallar el script. Ver «La ayuda de la Academia, una
+# parte por rol» en docs/decisiones/cuentas-y-formularios.md.
+CAPITULO_RE = re.compile(r'<a data-capitulo="([a-z0-9-]+)" href="[^"]*"')
+
+
+def poner_capitulos(ruta, s):
+    global CAPITULOS
+    if CAPITULOS is None:
+        CAPITULOS = capitulos_de_la_guia()
+    arriba = "../" * ruta.count("/")
+
+    def cambiar(m):
+        cap = m.group(1)
+        if cap not in CAPITULOS:
+            raise SystemExit(f"❌ {ruta}: el capítulo «{cap}» no está en herramientas/guia/contenido.json.")
+        return f'<a data-capitulo="{cap}" href="{arriba}guia-del-profesor-accesible.html#cap-{CAPITULOS[cap][0]}"'
+    return CAPITULO_RE.sub(cambiar, s)
+
+
 def procesar(ruta):
     ruta_abs = os.path.join(RAIZ, ruta)
     s = open(ruta_abs, encoding="utf-8").read()
@@ -897,6 +921,7 @@ def procesar(ruta):
     s = poner_marca(ruta, s)
     s = poner_ayuda(ruta, s)
     s = poner_atajo(ruta, s)
+    s = poner_capitulos(ruta, s)
 
     if s != original:
         open(ruta_abs, "w", encoding="utf-8").write(s)

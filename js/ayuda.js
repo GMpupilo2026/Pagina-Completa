@@ -29,6 +29,8 @@
     /* Qué partes le tocan a un perfil, en orden. Vacío = no se dice nada. */
     function partesDe(p, vista) {
         if (!p) return [];
+        // Un profesor también puede mirar «como estudiante».
+        if (vista === "alumno" && (p.is_admin || p.role === "profesor")) return ["alumno", "familia"];
         if (p.is_admin) {
             if (vista === "alumno") return ["alumno", "familia"];
             if (vista === "profesor") return ["profesor"];
@@ -76,3 +78,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
     else arrancar();
 })();
+
+/*! rev bfb5bbb0d2d82f9f */
