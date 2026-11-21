@@ -1000,9 +1000,8 @@ todas ya llamaban a `TorneoSync`— pone un aviso al terminar: «Jugar otra
 partida →» a quien jugó, si la arena sigue (vuelve con `?jugar=1` y entra a la
 cola solo), o «Volver al torneo →» en cualquier otro torneo y a quien miraba.
 
-**PENDIENTE (la migración todavía no se aplicó): falta comprobarlo**
-impersonando roles en SQL, dentro de una transacción que se
-deshaga, con un profesor y cuatro alumnos suyos: una alumna no la empieza ni la
+Comprobado **impersonando roles en SQL**, dentro de una transacción que se
+deshizo, con un profesor y cuatro alumnos suyos: una alumna no la empieza ni la
 termina antes; empezarla dos veces se rechaza; la primera que pide rival
 espera, la segunda queda emparejada y a la primera se le contesta con esa
 misma sala; quien no está en la lista no entra a la cola, se inscribe con la
