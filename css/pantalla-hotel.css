@@ -14,6 +14,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a2b; col
 .ph-aliados { display: flex; align-items: center; gap: 2.5vw; flex: 1; }
 .ph-aliado { height: 8vh; width: auto; object-fit: contain; }
 .ph-celular { margin: 0; font-size: 2vh; text-align: right; }
+.ph-marca { display: inline-flex; align-items: center; gap: 0.8vw; background: #1f3a7a; color: #fff; border-radius: 1vh; padding: 0.6vh 1vw; font: 700 2.6vh Georgia, serif; }
+.ph-marca b { color: #fcd34d; }
+.ph-marca .ph-aliado { height: 6vh; }
 .ph-qr { width: 9vh; height: 9vh; }
 .ph-puntos { position: absolute; left: 0; top: 0; height: 0.5vh; background: #4aa3e3; transition: width 0.5s linear; }
 

@@ -14,7 +14,7 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const SEG = 15000, POR_PAGINA = 14, FILAS_CLASIF = 10;
+  const SEG = 15000, POR_PAGINA = 14, FILAS_CLASIF = 12;
   const CODIGO = /^[a-hjkmnp-z2-9]{8}$/;
   let torneos = [], camaras = [], diapos = [], i = -1, timer = null;
 
@@ -79,8 +79,8 @@
     const c = el("div");
     const tabla = el("table", "ph-tabla");
     const cab = el("tr");
-    ["Puesto", "Jugador", "Elo", "Puntos"].forEach((h) => { const th = el("th", null, h); th.scope = "col"; cab.append(th); });
-    tabla.append(el("thead")).append(cab);
+    [t.ronda > 0 ? "Puesto" : "N.º", "Jugador", "Elo", "Puntos"].forEach((h) => { const th = el("th", null, h); th.scope = "col"; cab.append(th); });
+    const thead = el("thead"); thead.append(cab); tabla.append(thead);
     const cuerpo = el("tbody");
     lista.forEach((j, k) => {
       const tr = el("tr", k < 3 && t.ronda > 0 ? "podio" : "");
@@ -128,7 +128,7 @@
       $("ph-contenido").textContent = "";
     } else {
       vivo.hidden = true;
-      $("ph-contenido").replaceChildren(s.pintar());
+      try { $("ph-contenido").replaceChildren(s.pintar()); } catch (e) { $("ph-contenido").textContent = ""; }
     }
     const p = $("ph-puntos");
     p.style.transition = "none"; p.style.width = "0";
