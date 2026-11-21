@@ -20,6 +20,11 @@
         // basta con cambiar de grupo el objeto del tile, el resto se acomoda solo. ----------
         // ¿Juega contra la profe Pame? Lo decide js/avatar-profe-oscar.js (solo CCDR POCOCI).
         const CONTRA_PAME = !!(window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE === "pame");
+        /* La ayuda de la Academia (ayuda.html): una parte por rol, para todos.
+           Una sola tarjeta, que el panel de cada rol pone al final de «Tu
+           cuenta». Ver «La ayuda de la Academia, una parte por rol» en
+           docs/decisiones/cuentas-y-formularios.md. */
+        const TILE_AYUDA = { emoji: "❓", label: "Ayuda", desc: "Qué puedes hacer en la Academia, paso a paso según tu rol", href: "ayuda.html" };
         const TILE_GROUPS = [
             /* "Sesión en vivo" va sola y de primera: es lo único del panel que
                pasa AHORA MISMO, y mezclada entre Juegos y Torneos costaba
@@ -121,6 +126,7 @@
             { title: "Entrenamiento básico", plegable: true, escalon: "basico", tiles: [
                 { emoji: "🎯", label: "Coordenadas", desc: "Reconoce las casillas a toda velocidad", href: "entreno/coordenadas.html", soloAlumno: true },
                 { emoji: "📷", label: "Memoria", desc: "Mira una posición unos segundos y reconstrúyela", href: "entreno/memoria.html", soloAlumno: true },
+                { emoji: "👂", label: "De oído", desc: "Ve el tablero en tu cabeza, sin mirarlo", href: "entreno/oido.html", soloAlumno: true },
                 { emoji: "♚", label: "Mates", desc: "Mate en 1, 2 o 3 jugadas", href: "entreno/mates.html", soloAlumno: true },
                 { emoji: "🏆", label: "Practicar", desc: "Series de mates y tácticas, con racha y estrellas", href: "entreno/practicas.html", soloAlumno: true },
                 { emoji: "🧩", label: "4×4", desc: "Ejercicios tácticos por nivel", href: "entreno/4x4.html", soloAlumno: true },
@@ -226,6 +232,9 @@
                    desde el informe de cada alumno. Ver «Mi cuaderno» en
                    docs/decisiones/seguimiento-del-alumno.md. */
                 { emoji: "📓", label: "Mi cuaderno", desc: "Las posiciones que guardaste, con tus notas", href: "cuaderno.html", soloAlumno: true },
+                /* Al equipo docente, desde acá (PANEL_DOCENTE la ubica); al
+                   alumnado se le suma al final, después de la encuesta. */
+                Object.assign({ soloDocente: true }, TILE_AYUDA),
             ] },
         ];
 
@@ -428,11 +437,11 @@
             { title: "Clase en vivo", id: "grupo-clase-en-vivo", destacado: true, hrefs: ["sesion.html"] },
             { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"] },
             { title: "Tus clases", hrefs: ["proyecto.html", "calendario.html", "planes.html", "cuestionarios.html", "asistencia.html", "repasar-clases.html", "audios-clases.html", "partidas.html", "preparacion-rivales.html", "informe-mensual.html"] },
-            { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "cobros.html"] },
+            { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "mensualidades.html", "cobros.html"] },
             { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html"] },
             { title: "Jugar y competir", hrefs: ["juegos.html", "competir.html", "tablero.html"] },
             { title: "Herramientas", hrefs: ["pareo.html", "herramientas-arbitraje.html"] },
-            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"] },
+            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"] },
         ];
         function ordenarPanelDocente() {
             /* Al alumnado se le quitan las dos puertas del equipo docente
@@ -492,7 +501,7 @@
             { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html"] },
             { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
-            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html"] },
+            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
         ];
         /* El Sonar, la Batalla naval y Memoria ya no van: la Academia pidió
            esconderlas a las cuentas ciegas (están en NO_ADAPTADAS de
@@ -634,14 +643,14 @@
         }
         function clavesUrgenteDocente() {
             const tiene = tieneTarjeta;
-            return ["justificaciones", "examenesCongelados", "informePropio", "solicitudes", "examenesEntregados", "partidasTorneo", "estiloSeguimiento", "morosos"].filter((c) =>
+            return ["justificaciones", "examenesCongelados", "informePropio", "solicitudes", "examenesEntregados", "partidasTorneo", "estiloSeguimiento", "pagosPorConfirmar", "morosos"].filter((c) =>
                 c === "informePropio" ? tiene("informe-mensual.html")
                 : c === "estiloSeguimiento" ? tiene("informes.html")
                 : c === "justificaciones" ? tiene("justificaciones.html")
                 : c === "examenesCongelados" || c === "examenesEntregados" ? tiene("examenes.html")
                 : c === "partidasTorneo" ? tiene("libreta-torneos.html")
                 : c === "solicitudes" ? tiene("solicitudes.html")
-                : tiene("cobros.html"));
+                : tiene("mensualidades.html"));
         }
 
         function renderTileCard(t, destacado, compacto, grande) {
@@ -1104,10 +1113,10 @@
             // Las grabaciones van aparte: si esa consulta falla, el calendario sale igual.
             // Las sesiones del curso dicen qué presentación va con cada grabación;
             // el worker las da solo a quien tiene acceso (si no, sin presentaciones).
-            const [proximas, grabadas, vistas, curso] = await Promise.all([
+            // mis_grabaciones() ya trae lo que lleva visto (sin los tramos sin clase).
+            const [proximas, grabadas, curso] = await Promise.all([
                 sb.rpc("mis_clases_proximas", { p_dias: 90 }).then((r) => r, () => ({})),
                 sb.rpc("mis_grabaciones").then((r) => r, () => ({})),
-                sb.from("grabaciones_vistas").select("horario_id, fecha, parte, visto_seg").eq("persona_id", profile.id).range(0, 199).then((r) => r, () => ({})),
                 fetch("cursos/recursos/formacion-ajedrez/sesiones.json", { credentials: "same-origin" })
                     .then((r) => (r.ok ? r.json() : null)).catch(() => null),
             ]);
@@ -1117,7 +1126,6 @@
                 alBajar: (boton, estado) => bajarCalendario(boton, estado, 90),
                 entrada: entradaTaller(),
                 grabaciones,
-                vistas: !vistas.error && Array.isArray(vistas.data) ? vistas.data : [],
                 alVer: anotarYRecontar,
                 presentaciones: curso && Array.isArray(curso.sesiones) ? curso.sesiones : [],
                 responder: responderPreguntaVideo,
@@ -1286,7 +1294,7 @@
             /* Quien puede buscar gente lo ve escrito en el campo. «Cobros»
                solo a quien tiene la tarjeta: a un profesor que no coordina
                se le sugería buscar algo que no puede ver. */
-            if (buscaPersonas()) campoBusqueda.placeholder = tieneTarjeta("cobros.html")
+            if (buscaPersonas()) campoBusqueda.placeholder = tieneTarjeta("mensualidades.html")
                 ? "Cobros, tareas, el nombre de un alumno…"
                 : "Tareas, informes, el nombre de un alumno…";
             const grid = document.getElementById("tile-grid");
@@ -1526,6 +1534,8 @@
             "admin.html": "cuentas usuarios roles crear cuenta urgente pendientes supervisores coordinadores equipos sin profesor",
             "supervision.html": "profesores informe mensual actividad",
             "academias.html": "academia supervisor",
+            "prospectos.html": "prospectos interesados clientes familias llamar seguimiento",
+            "premios-academia.html": "premios recompensas canjes entregar academia puntos",
             "tablero-academias.html": "cifras numeros del mes",
             "planes.html": "planificar preparar clase posiciones",
             "cuestionarios.html": "kahoot preguntas opciones quiz concurso juego de preguntas trivia",
@@ -1536,13 +1546,14 @@
             "subgrupos.html": "listas grupos de alumnos",
             "alumno-nuevo.html": "crear cuenta nueva alumno nuevo estudiante invitar invitacion invitaciones inscribir alta matricular",
             "guia-del-profesor-accesible.html": "ayuda manual como se hace",
+            "ayuda.html": "ayuda como se hace pasos dudas instrucciones familia padres encargados",
             "coordinacion.html": "cuentas usuarios profesores alumnos",
             "solicitudes.html": "aprobar nuevos unirse inscripciones",
             "formularios.html": "inscripcion inscripciones enlace respuestas alta crear cuenta alumno nuevo",
             "satisfaccion.html": "encuesta satisfaccion opinion calificar profesores alumnos contentos se van",
             "encuesta-profesor.html": "encuesta opinion calificar profesor",
             "encuestas-curso.html": "encuesta anonima curso ciegos accesible desercion expectativas",
-            "cobros.html": "pagos pago mensualidad mensualidades dinero morosos morosidad recibos",
+            "mensualidades.html": "pagos pago mensualidad mensualidades dinero morosos morosidad recibos",
             "reportes.html": "word pdf actividades periodo",
             "accesos.html": "cupos paquetes acceso",
         };
@@ -1674,7 +1685,7 @@
             if (!escrito) { estadoBusqueda.textContent = ""; return; }
             anuncioBusqueda = setTimeout(() => {
                 if (!accesosEncontrados && !personasEncontradas) {
-                    estadoBusqueda.textContent = `Nada con «${escrito}». Prueba con otra palabra: ${tieneTarjeta("cobros.html") ? "cobros" : "informes"}, tareas, contraseña…`;
+                    estadoBusqueda.textContent = `Nada con «${escrito}». Prueba con otra palabra: ${tieneTarjeta("mensualidades.html") ? "cobros" : "informes"}, tareas, contraseña…`;
                     return;
                 }
                 const partes = [];
@@ -1848,7 +1859,7 @@
                 /* La clase ya no se abre sola cuando llega un alumno: la abre
                    el profe (ver «La sesión en vivo se abre cuando el profesor
                    la abre»). Este texto decía lo contrario. */
-                ? "Hasta que la abras, tus alumnos no pueden entrar. Ábrela aquí con «Iniciar clase», o dentro de la Sesión en vivo con «Abrir la clase» o al mandar una posición."
+                ? "Hasta que la abras, tus alumnos no pueden entrar. Con «Iniciar clase» eliges quién entra y la abres: solo los de la lista pueden entrar."
                 : "";
 
             /* La tarjeta entera solo aparece cuando tiene algo que decir: hay
@@ -2321,7 +2332,9 @@
            docs/decisiones/paneles.md. */
         async function avisosDeCompetir() {
             const a = tarjetaEnPanel("competir.html");
-            if (!a) return;
+            // Sin la tarjeta igual se pregunta si el panel jornada está armado:
+            // su sala «Competir» alumbra con lo mismo (ver el final).
+            if (!a && !document.querySelector('.jornada-sala[data-sala="competir"]')) return;
             const hace2 = new Date(Date.now() - 2 * 86400000).toISOString();
             const hace14 = new Date(Date.now() - 14 * 86400000).toISOString();
             let retos = 0, torneo = null;
@@ -2344,6 +2357,15 @@
                     if (torneo) torneo = { ...torneo, inscrito: inscrito.has(torneo.id) };
                 }
             } catch (e) { return; }
+            // Sin uno de su profe, el de Pareo Integral (ver torneoPareoAbierto).
+            if (!torneo) torneo = await torneoPareoAbierto();
+            /* Lo mismo, para la sala «Competir» del panel jornada
+               (js/panel-jornada.js, marcarCompetir): una sola consulta para
+               las dos. Se deja guardado además de avisar, porque el panel
+               jornada puede armarse antes o después de que esto conteste. */
+            window.AvisoCompetir = { retos, torneo };
+            document.dispatchEvent(new CustomEvent("competir:aviso", { detail: window.AvisoCompetir }));
+            if (!a) return;
             const texto = a.lastElementChild || a;
             texto.querySelectorAll("[data-competir]").forEach((x) => x.remove());
             const chip = (clave, frase, fuerte) => {
@@ -2357,9 +2379,44 @@
             if (retos) chip("retos", "Te retaron: " + retos + (retos === 1 ? " reto sin contestar" : " retos sin contestar"), true);
             if (torneo) {
                 const nombre = String(torneo.name || "").trim() || "un torneo";
-                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso" : "Inscripción abierta: «" + nombre + "»", false);
+                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso"
+                    : "Inscripción abierta" + (torneo.pareo ? " en Pareo Integral" : "") + ": «" + nombre + "»", false);
             }
-            if (retos) a.classList.add("ring-2", "ring-accent-500");
+            // Un torneo esperando que se inscriba también enciende el borde: la
+            // frase sola, entre las demás tarjetas, se pasaba de largo.
+            if (retos || (torneo && !torneo.inscrito)) a.classList.add("ring-2", "ring-accent-500");
+        }
+
+        /* Un torneo de Pareo Integral con la inscripción abierta, de un
+           organizador VERIFICADO (lo eligió Óscar el 21/11/2026: los de Pareo
+           son públicos para todo el país, y con todos la sala alumbraría
+           siempre y dejaría de decir nada). La lista la arma la base, igual
+           que en torneos-pareo.html (pareo_lista con p_abierta y
+           p_verificado), y la hora de cierre la mira InscripcionEvento.estado,
+           el mismo módulo de esa página: se carga solo si hay alguno, para no
+           sumarle 36 KB al panel de todos. La inscripción de Pareo no pide
+           cuenta, así que no hay forma de saber si ya se inscribió: alumbra
+           mientras esté abierta. Si algo falla, null: sin aviso, nunca un
+           error en el panel. */
+        async function torneoPareoAbierto() {
+            try {
+                const { data, error } = await sb.rpc("pareo_lista", { p_parte: "proximos", p_desde: 0, p_cuantos: 10, p_abierta: true, p_verificado: true });
+                const filas = (!error && data && Array.isArray(data.filas)) ? data.filas.filter((x) => x && x.id && x.inscripcion) : [];
+                if (!filas.length) return null;
+                if (!window.InscripcionEvento) {
+                    await new Promise((listo, mal) => {
+                        const s = document.createElement("script");
+                        s.src = "js/inscripcion-evento.js";
+                        s.onload = listo; s.onerror = mal;
+                        document.head.appendChild(s);
+                    });
+                }
+                const IE = window.InscripcionEvento;
+                const x = filas.find((f) => IE.estado(IE.desdePublicado(f.inscripcion)).abierta);
+                if (!x) return null;
+                return { id: x.id, name: String(x.nombre || x.evento || "").trim(), pareo: true, inscrito: false,
+                         href: "torneos-pareo.html#t=" + encodeURIComponent(x.id) };
+            } catch (e) { return null; }
         }
 
         /* ---------- Los retos de ejercicios que esperan ----------
@@ -3992,16 +4049,14 @@
         document.getElementById("sessions-more").addEventListener("click", () => cargarSesiones({ mas: true }));
 
 
-        document.getElementById("start-session-btn").addEventListener("click", async () => {
-            const btn = document.getElementById("start-session-btn");
-            const title = document.getElementById("new-session-title").value.trim();
-            btn.disabled = true;
-            const { error } = await sb.from("class_sessions").insert({ title: title || null, created_by: profile.id });
-            btn.disabled = false;
-            if (error) { Avisos.avisar("No se pudo iniciar la clase: " + error.message, { tipo: "error" }); return; }
-            document.getElementById("new-session-title").value = "";
-            await refreshSessionStatus();
-            await cargarSesiones();
+        /* Una clase en vivo se abre CON SU LISTA (solo entran los asignados,
+           ver «A la clase entran solo los asignados»), y el selector de quién
+           entra vive en la Sesión en vivo: el botón lleva allá con el selector
+           ya abierto y el título que se haya escrito. La base ya no deja abrir
+           una en vivo con un INSERT suelto. */
+        document.getElementById("start-session-btn").addEventListener("click", () => {
+            const title = document.getElementById("new-session-title").value.trim().slice(0, 200);
+            location.href = "sesion.html?abrir=1" + (title ? "&titulo=" + encodeURIComponent(title) : "");
         });
 
         document.getElementById("close-session-btn").addEventListener("click", async () => {
@@ -4415,7 +4470,7 @@
                     { emoji: "🧭", label: "Coordinación", desc: "Tus profesores y sus alumnos: quién es quién, cómo entra y cómo se ordena", href: "coordinacion.html" },
                     { emoji: "📝", label: "Solicitudes de la Academia", desc: "Quien pidió unirse desde unirse.html: aprobar crea la cuenta, rechazar invita a un plan pago", href: "solicitudes.html" },
                     { emoji: "📋", label: "Formularios de inscripción", desc: "Arma un formulario para tu equipo, compártelo por enlace y baja las respuestas", href: "formularios.html" },
-                    { emoji: "💳", label: "Cobros de la Academia", desc: "Mensualidades, pagos y morosidad. Los recordatorios salen solos", href: "cobros.html" }
+                    { emoji: "💳", label: "Cobros", desc: "Mensualidades: quién está al día, registrar pagos y activar o apagar cuentas", href: "mensualidades.html" }
                 );
                 /* Lo que el supervisor de su academia le apagó no se ofrece: la
                    base lo rechazaría igual, pero el fallo lo descubriría quien
@@ -4435,7 +4490,8 @@
                        un documento o los dos— y le llega a sus profesores, a
                        la coordinación y a la supervisión. */
                     { emoji: "🩺", label: "Justificar una ausencia", desc: "¿No pudiste llegar a clase? Cuenta por qué o adjunta la constancia, y le llega a tus profesores", href: "justificaciones.html" },
-                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" }
+                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" },
+                    TILE_AYUDA
                 );
             }
             /* LOS COBROS NO SE LE OFRECEN A NADIE MÁS QUE A COORDINACIÓN.

@@ -183,6 +183,19 @@
         return r;
     }
 
+    /* Seguir un tablero que ya estaba ubicado y se corrió un poco (un roce al
+     * tablero o a la cámara): lo mismo que ajustar, pero sin probar correrlo
+     * una casilla entera. Con la partida en marcha, una casilla de más no se
+     * nota en el patrón y sí en la lectura; aquí solo se corre lo que se
+     * movió. Las esquinas salen en el mismo orden en que entraron (la que era
+     * a1 sigue siendo a1). */
+    function seguir(img, esquinas) {
+        let r = descender(img, esquinas.map((p) => p.slice()), GRUESO, lado(esquinas) / 3);
+        r = descender(img, r.esquinas, FINO, lado(r.esquinas) / 8);
+        r.parejo = parejo(img, r.esquinas, FINO);
+        return r;
+    }
+
     /* Buscar sin que nadie toque nada. En la imagen chica, prueba cuadrados
      * girados de 0 a 84° (de a 6), achatados por la inclinación de la cámara
      * (de 1 a 0,5) y de muchos tamaños y posiciones. Primero con 24 puntos y,
@@ -310,7 +323,7 @@
     }
     const girar = (q, k) => q.slice(k).concat(q.slice(0, k));
 
-    window.DetectarTablero = { gris, reducir, puntaje, parejo, ajustar, buscar, tapar, ordenar, girar, hayTablero, FINO, GRUESO, MINIMO };
+    window.DetectarTablero = { gris, reducir, puntaje, parejo, ajustar, seguir, buscar, tapar, ordenar, girar, hayTablero, FINO, GRUESO, MINIMO };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

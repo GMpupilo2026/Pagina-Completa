@@ -52,10 +52,12 @@ console.log("\n=== La regla ===");
 }
 
 async function jugar(page, limpio) {
-  return page.evaluate((ok) => {
+  return page.evaluate(async (ok) => {
     missedThisPuzzle = !ok; usedHintThisPuzzle = false;
     finishPuzzle();
-    pasarAlSiguiente();
+    // Si en el tema no queda ninguno en el tramo, la página pregunta al banco
+    // grande (js/banco-grande.js) y el ejercicio llega después: se espera.
+    await pasarAlSiguiente();
     const p = currentPuzzle();
     return { nivel: nivelDesde, rating: p && p.rating };
   }, limpio);

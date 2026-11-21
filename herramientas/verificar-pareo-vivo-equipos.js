@@ -1,6 +1,6 @@
 /* Pareo Integral: en el enlace para ver desde el celular, un torneo por
  * equipos se puede abrir encuentro por encuentro (js/pareo/ver.js: tablas;
- * js/pareo/evento.js: tablerosVista; js/pareo/pagina.js: datosLecturaActual).
+ * js/pareo/evento.js: tablerosVista; js/pareo/pagina-vivo.js: datosLecturaActual).
  *
  * Lo que se prueba, porque se rompe sin dar ningún error:
  *   - tocar un equipo abre sus tableros (quién juega con cada color y cómo
@@ -52,7 +52,7 @@ async function prueba(browser) {
   await page.click("#pi-emparejar");
   await page.waitForSelector("#pi-enc-0-t0");
   await page.selectOption("#pi-enc-0-t0", "1-0");
-  await page.click('#pi-ronda button:has-text("Ver desde el celular")');
+  await P.clicEnMenu(page, '#pi-ronda button:has-text("Ver desde el celular")');
   await page.check("#pi-ver-en-vivo");
   await page.waitForFunction(() => window.__enviados.some((x) => /^pareo-vivo-/.test(x.canal)));
   // Otro resultado: lo que le llega al celular después.

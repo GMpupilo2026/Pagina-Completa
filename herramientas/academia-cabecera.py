@@ -55,20 +55,20 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGINAS = [
     "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "arbitraje.html", "asistencia.html",
     "cartas.html",
-    "ciegos.html", "clases.html", "cobros.html", "concentracion.html",
+    "ciegos.html", "clases.html", "cobros.html", "mensualidades.html", "concentracion.html",
     "configuracion.html", "crazyhouse.html", "cuatro-jugadores.html",
     "duelo.html", "estandar.html", "formularios.html", "ilumina-tablero.html",
     "informes.html", "inscripciones.html", "sala-admin.html", "juegos.html", "competir.html",
     "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
     "examen.html", "examenes.html",
-    "planes.html", "proyecto.html", "cuestionarios.html", "cuestionario-tarea.html", "racha-tactica.html", "reportes.html", "sesion.html",
+    "planes.html", "proyecto.html", "cuestionarios.html", "tablero-preguntas.html", "maestros-dijeron.html", "cuestionario-tarea.html", "racha-tactica.html", "reportes.html", "sesion.html",
     "coordinacion.html", "subgrupos.html", "alumno-nuevo.html", "tareas.html", "temporada.html",
-    "informe-mensual.html", "supervision.html", "supervisor.html", "academias.html", "tablero-academias.html",
+    "informe-mensual.html", "supervision.html", "supervisor.html", "academias.html", "tablero-academias.html", "prospectos.html", "premios-academia.html",
     "novedades.html", "repasar-clases.html", "audios-clases.html", "camaras.html",
     "tienda.html", "accesos.html",
     "licencias.html", "mis-arbitros.html", "arbitro.html", "seleccion-codicader.html", "desempates.html", "variacion-elo.html", "normas-titulo.html", "acta-jde.html", "mesa-arbitro.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
     "encuesta-profesor.html", "satisfaccion.html", "encuestas-curso.html",
-    "justificaciones.html",
+    "justificaciones.html", "ayuda.html",
     "preparacion-rivales.html", "plan-rival.html", "libreta-torneos.html",
     "torneo.html", "torneos.html", "variante.html", "relevo.html", "partida-perdida.html",
     "entreno/4x4.html", "entreno/aprender.html", "entreno/aprende-a-jugar.html", "entreno/coordenadas.html",
@@ -76,7 +76,7 @@ PAGINAS = [
     "entreno/mates.html", "entreno/practicas.html", "entreno/temas.html",
     "entreno/visualizacion.html", "entreno/aperturas.html", "entreno/sin-internet.html",
     "entreno/precision-posicional.html", "entreno/tipos.html", "entreno/finales.html",
-    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html",
+    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/oido.html",
     "sonar.html", "batalla-naval.html", "ajedrez-4x8.html",
     "cursos/academia/aperturas-y-defensas.html",
     "cursos/academia/arbitro-nacional.html",
@@ -210,7 +210,7 @@ AYUDA_GUIA = {
     "partidas.html": "archivos", "lector-planilla.html": "archivos",
     "ciegos.html": "accesibilidad",
     "coordinacion.html": "coordinacion", "formularios.html": "coordinacion",
-    "cobros.html": "coordinacion", "reportes.html": "coordinacion",
+    "cobros.html": "coordinacion", "mensualidades.html": "coordinacion", "reportes.html": "coordinacion",
     "admin.html": "administracion", "inscripciones.html": "administracion", "sala-admin.html": "administracion",
     "accesos.html": "administracion",
     "asistencia.html": "clase-en-vivo", "subgrupos.html": "tareas",
@@ -219,7 +219,7 @@ AYUDA_GUIA = {
     # Las del día a día del profe que la guía ya cuenta (ver «El «?» de la
     # guía, para el equipo docente»).
     "alumno-nuevo.html": "empezar",
-    "cuestionarios.html": "clase-en-vivo",
+    "cuestionarios.html": "clase-en-vivo", "tablero-preguntas.html": "clase-en-vivo", "maestros-dijeron.html": "clase-en-vivo",
     "proyecto.html": "planes",
     "cuaderno.html": "informes", "libreta-torneos.html": "informes",
     "calendario.html": "tareas",
@@ -501,7 +501,7 @@ def guardia():
     login solo acepta un `next` que termine en .html, así que se le devuelve
     la extensión. El login va con ruta absoluta por lo mismo: una relativa
     cambiaría con la profundidad de la carpeta."""
-    return (GUARDIA_INICIO + "<script>(function(){try{if(window.sb||localStorage.getItem("
+    return (GUARDIA_INICIO + "<script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("
             + json.dumps("sb-" + proyecto_supabase() + "-auth-token") + "))return;}catch(e){return;}"
             + "try{window.stop()}catch(e){}"
             + "var p=location.pathname.replace(/^\\/+/,'');"
@@ -664,7 +664,8 @@ NOMBRE_Y_PADRE = {
     "arbitraje.html": ("Examen de arbitraje", "clases.html"),
     "asistencia.html": ("Asistencia presencial", "clases.html"),
     "ciegos.html": ("Ciegos", "clases.html"),
-    "cobros.html": ("Cobros", "clases.html"),
+    "mensualidades.html": ("Cobros", "clases.html"),
+    "cobros.html": ("Recibos y cobros anteriores", "mensualidades.html"),
     "configuracion.html": ("Configuración", "clases.html"),
     "formularios.html": ("Formularios de inscripción", "clases.html"),
     "informes.html": ("Informes", "clases.html"),
@@ -684,6 +685,8 @@ NOMBRE_Y_PADRE = {
     "planes.html": ("Planes de clase", "clases.html"),
     "proyecto.html": ("Proyecto", "clases.html"),
     "cuestionarios.html": ("Cuestionarios", "clases.html"),
+    "tablero-preguntas.html": ("Tablero de preguntas", "cuestionarios.html"),
+    "maestros-dijeron.html": ("100 maestros dijeron", "cuestionarios.html"),
     "racha-tactica.html": ("Racha táctica", "clases.html"),
     "reportes.html": ("Reportes de actividades", "clases.html"),
     "sesion.html": ("Sesión en vivo", "clases.html"),
@@ -696,6 +699,8 @@ NOMBRE_Y_PADRE = {
     "supervision.html": ("Supervisión", "clases.html"),
     "supervisor.html": ("Panel de supervisión", "clases.html"),
     "academias.html": ("Academias", "clases.html"),
+    "prospectos.html": ("Interesados", "clases.html"),
+    "premios-academia.html": ("Premios de la academia", "clases.html"),
     "tablero-academias.html": ("Tablero por academia", "clases.html"),
     "tienda.html": ("Tienda", "clases.html"),
     "accesos.html": ("Accesos y cupos", "clases.html"),
@@ -715,6 +720,7 @@ NOMBRE_Y_PADRE = {
     "arbitros-cr.html": ("Árbitros de Costa Rica", "clases.html"),
     "encuesta-profesor.html": ("¿Cómo van tus clases?", "clases.html"),
     "justificaciones.html": ("Justificaciones de ausencia", "clases.html"),
+    "ayuda.html": ("Ayuda", "clases.html"),
     "satisfaccion.html": ("Satisfacción con los profesores", "clases.html"),
     "encuestas-curso.html": ("Encuestas anónimas de cursos", "clases.html"),
     "preparacion-rivales.html": ("Preparación de rivales", "clases.html"),
@@ -760,6 +766,7 @@ NOMBRE_Y_PADRE = {
     "entreno/tipos.html": ("Habilidades", "clases.html"),
     "entreno/finales.html": ("Finales contra la máquina", "clases.html"),
     "entreno/memoria.html": ("Memoria", "clases.html"),
+    "entreno/oido.html": ("De oído", "clases.html"),
     "entreno/estilo.html": ("Tu estilo de juego", "clases.html"),
     "cursos/academia/index.html": ("Mis cursos", "clases.html"),
 }
@@ -863,6 +870,29 @@ def poner_atajo(ruta, s):
             + ATAJO_FIN + s[cierre:])
 
 
+# Los enlaces «Más detalle en la guía» de ayuda.html (y de cualquier página
+# que los use) van por el `id` del capítulo: `<a data-capitulo="tareas" …>`.
+# El número del ancla se escribe acá, con la misma cuenta que el «?», así que
+# reordenar la guía no deja un enlace apuntando al capítulo de al lado, y un
+# `id` que no existe hace fallar el script. Ver «La ayuda de la Academia, una
+# parte por rol» en docs/decisiones/cuentas-y-formularios.md.
+CAPITULO_RE = re.compile(r'<a data-capitulo="([a-z0-9-]+)" href="[^"]*"')
+
+
+def poner_capitulos(ruta, s):
+    global CAPITULOS
+    if CAPITULOS is None:
+        CAPITULOS = capitulos_de_la_guia()
+    arriba = "../" * ruta.count("/")
+
+    def cambiar(m):
+        cap = m.group(1)
+        if cap not in CAPITULOS:
+            raise SystemExit(f"❌ {ruta}: el capítulo «{cap}» no está en herramientas/guia/contenido.json.")
+        return f'<a data-capitulo="{cap}" href="{arriba}guia-del-profesor-accesible.html#cap-{CAPITULOS[cap][0]}"'
+    return CAPITULO_RE.sub(cambiar, s)
+
+
 def procesar(ruta):
     ruta_abs = os.path.join(RAIZ, ruta)
     s = open(ruta_abs, encoding="utf-8").read()
@@ -891,6 +921,7 @@ def procesar(ruta):
     s = poner_marca(ruta, s)
     s = poner_ayuda(ruta, s)
     s = poner_atajo(ruta, s)
+    s = poner_capitulos(ruta, s)
 
     if s != original:
         open(ruta_abs, "w", encoding="utf-8").write(s)

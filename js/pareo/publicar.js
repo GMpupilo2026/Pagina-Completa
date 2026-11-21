@@ -43,6 +43,10 @@
     if (m.pgn) x.pgn = String(m.pgn);
     // La eliminación directa: el lugar en el cuadro y, si fue tablas, quién pasó y cómo.
     if (m.ko) { x.ko = true; x.slot = m.slot; if (m.pasa) { x.pasa = m.pasa; x.desempate = String(m.desempate || ""); } }
+    // La doble eliminación (la llave, su fase y quién llegó a la final desde
+    // perdedores) y el partido por el tercer puesto.
+    if (m.ko && m.llave) { x.llave = m.llave; x.fase = m.fase; if (m.deP) x.deP = m.deP; }
+    if (m.ko && m.tercer) x.tercer = true;
     return x;
   };
 
@@ -78,6 +82,16 @@
     });
   }
 
+  // Lo que viaja de la configuración de la inscripción: solo sus claves
+  // conocidas (sin la configuración, nada: lo publicado queda como antes).
+  const CLAVES_INSCRIPCION = ["cierre", "categorias", "ramaEnCategoria", "campos", "declaraciones", "notaFija", "idioma", "textos"];
+  function configInscripcion(c) {
+    const x = {};
+    if (!c || typeof c !== "object") return x;
+    for (const k of CLAVES_INSCRIPCION) if (c[k] !== undefined) x[k] = JSON.parse(JSON.stringify(c[k]));
+    return x;
+  }
+
   // `extra.codigoEvento`: el código del enlace en vivo del evento (vive en el
   // navegador, no en el torneo).
   function datosPublicos(t, extra) {
@@ -85,8 +99,10 @@
     return {
       nombre: t.nombre || "", grupo: t.grupo || "", ciudad: t.ciudad || "", provincia: PROVINCIAS.includes(t.provincia) ? t.provincia : "", federacion: t.federacion || "",
       fechaInicio: t.fechaInicio || "", fechaFin: t.fechaFin || "", arbitro: t.arbitro || "", arbitroAdjunto: t.arbitroAdjunto || "", ritmo: t.ritmo || "", ritmoTipo: ritmoTipo(t), validoElo: t.validoElo || "",
-      sistema: t.sistema, dobleVuelta: !!t.dobleVuelta, rondasTotales: t.sistema === "scheveningen" || t.sistema === "eliminacion" ? modulo("PareoTorneo", "./torneo.js").rondasDelTorneo(t) : t.rondasTotales, tipo: t.tipo, tableros: t.tableros,
+      sistema: t.sistema, dobleVuelta: !!t.dobleVuelta, dobleEliminacion: t.sistema === "eliminacion" && !!t.dobleEliminacion, tercerPuesto: t.sistema === "eliminacion" && !t.dobleEliminacion && !!t.tercerPuesto, rondasTotales: t.sistema === "scheveningen" || t.sistema === "eliminacion" ? modulo("PareoTorneo", "./torneo.js").rondasDelTorneo(t) : t.rondasTotales, tipo: t.tipo, tableros: t.tableros,
       puntos: t.puntos, desempates: (t.desempates || []).slice(), mesaInicial: t.mesaInicial,
+      // La sala (dónde está cada mesa, js/pareo/sala.js): para el plano del QR del gafete. La función la vuelve a limpiar.
+      sala: t.sala ? { filas: t.sala.filas, porFila: t.sala.porFila, derecha: t.sala.derecha, zigzag: t.sala.zigzag, frente: t.sala.frente, fondo: t.sala.fondo, foto: t.sala.foto } : undefined,
       evento: t.evento ? { nombre: t.evento.nombre || "" } : null,
       jugadores: (t.jugadores || []).map(persona),
       numeracion: t.numeracion ? t.numeracion.slice() : null,
@@ -94,7 +110,11 @@
       desempateCorte: t.desempateCorte ? { formato: t.desempateCorte.formato || "", orden: (t.desempateCorte.orden || []).slice() } : undefined,
       // El anuncio (un torneo que todavía no empieza) y la inscripción previa.
       anuncio: t.anuncio ? { hora: t.anuncio.hora || "", contacto: t.anuncio.contacto || "", texto: t.anuncio.texto || "" } : undefined,
-      inscripcion: t.inscripcion ? { abierta: !!t.inscripcion.abierta, hasta: t.inscripcion.hasta || "" } : undefined,
+      // Con la configuración del evento (`t.inscripcionEvento`, aparte de
+      // `t.inscripcion` para que abrirla o cerrarla no la borre): el cierre
+      // con hora, las categorías por año, los campos y los textos del
+      // formulario de js/inscripcion-evento.js. La función la vuelve a limpiar.
+      inscripcion: t.inscripcion ? Object.assign({ abierta: !!t.inscripcion.abierta, hasta: t.inscripcion.hasta || "" }, configInscripcion(t.inscripcionEvento)) : undefined,
       // Los códigos de los enlaces en vivo: un enlace que ya nadie transmite
       // lleva desde ellos al torneo publicado (js/pareo/ver.js).
       vivo: t.liveCodigo || undefined, codigoEvento: e.codigoEvento || undefined,
@@ -158,7 +178,7 @@
   // comentario que le llega por correo a quien inscribió si dejó un correo.
   const inscribir = (id, inscripcion) => llamar({ accion: "inscribir", id, inscripcion, consentimiento: true });
   const inscripciones = (p) => llamar({ accion: "inscripciones", id: p.id, clave: p.clave });
-  const marcar = (p, ids, estado, comentario) => llamar({ accion: "marcar", id: p.id, clave: p.clave, ids, estado, comentario: comentario || "" });
+  const marcar = (p, ids, estado, comentario, correo) => llamar(Object.assign({ accion: "marcar", id: p.id, clave: p.clave, ids, estado, comentario: comentario || "" }, correo ? { correo } : {}));
   // Seguir a un jugador por correo (la página pública, sin cuenta): pedirlo,
   // confirmarlo y darse de baja con los enlaces que llegan por correo.
   const seguirCorreo = (nombre, ident, correo) => llamar({ accion: "seguir_correo", nombre, ident: ident || "", correo, consentimiento: true });
@@ -173,8 +193,11 @@
   // queda en la base»). El principal, con la clave: su lista de enlaces, lo
   // que mandaron y borrar lo que ya pasó a su torneo.
   const adjuntos = (t) => llamar({ accion: "adjuntos", id: t.publicado.id, clave: t.publicado.clave, adjuntos: listaAdjuntos(t) });
-  const cola = (p) => llamar({ accion: "cola", id: p.id, clave: p.clave });
-  const colaBorrar = (p, hasta) => llamar({ accion: "cola_borrar", id: p.id, clave: p.clave, hasta });
+  // `mesa: true`: este Pareo entiende las filas de la Mesa del árbitro (sin
+  // código, con asignacion_id). Sin eso, la función ni las da ni las deja
+  // borrar: un Pareo viejo las borraba sin anotarlas.
+  const cola = (p) => llamar({ accion: "cola", id: p.id, clave: p.clave, mesa: true });
+  const colaBorrar = (p, hasta) => llamar({ accion: "cola_borrar", id: p.id, clave: p.clave, hasta, mesa: true });
   // El adjunto, con el código de su enlace: entrar y anotar.
   const entrarAdjunto = (codigo) => llamar({ accion: "adjunto_entrar", codigo });
   const anotarAdjunto = (codigo, evento, ronda, datos) => llamar({ accion: "adjunto_anotar", codigo, evento, ronda, datos });

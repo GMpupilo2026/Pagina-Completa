@@ -268,6 +268,23 @@ const CAMARA_FALSA = { f: () => {
   navigator.mediaDevices.getUserMedia = async () => flujo();
   navigator.mediaDevices.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "falsa", label: "Cámara de prueba" }];
 } };
+/* Una cámara que tarda en abrir: getUserMedia no contesta hasta que la prueba
+ * llama a window.__darCamara(). Así se prueba, sin depender de lo que tarde
+ * la máquina, qué pasa si llega DESPUÉS de elegir una foto. */
+const CAMARA_LENTA = { f: () => {
+  let dar;
+  const lista = new Promise((r) => { dar = r; });
+  window.__darCamara = () => dar();
+  navigator.mediaDevices.getUserMedia = async () => {
+    await lista;
+    const c = document.createElement("canvas"); c.width = 640; c.height = 480;
+    const g = c.getContext("2d"); g.fillStyle = "#888"; g.fillRect(0, 0, 640, 480);
+    setInterval(() => { g.fillStyle = "rgba(0,0,0,0.01)"; g.fillRect(0, 0, 1, 1); }, 100);
+    window.__flujoLento = c.captureStream(10);
+    return window.__flujoLento;
+  };
+  navigator.mediaDevices.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "lenta", label: "Cámara lenta" }];
+} };
 async function fotoEnCamara(page, opc) {
   const b64 = await page.evaluate(([src, opc]) => new Function("return " + src)()(opc), [dibujarFoto.toString(), opc]);
   await page.evaluate((b) => window.__ponerFoto(b), b64);
@@ -291,20 +308,60 @@ async function tocar(page, puntos) {
   // «fuente»), y al llegar el primero cambia de tamaño: medido antes, los
   // toques caían en otro lado. Pasaba con la máquina ocupada (el CI de a
   // cuatro) y siempre en la máquina propia del CI. Se espera a que la cámara
-  // esté (el botón de marcar esquinas se habilita con ella) y a que el lienzo
-  // mida lo mismo dos veces seguidas.
-  await page.waitForFunction(() => { const b = document.getElementById("btn-esquinas"); return b && !b.disabled; }, null, { timeout: 10000 }).catch(() => {});
-  await page.waitForFunction(() => {
-    const r = document.getElementById("lienzo").getBoundingClientRect();
-    const ahora = r.width + "x" + r.height, antes = window.__medidaLienzo;
-    window.__medidaLienzo = ahora;
-    return r.width > 0 && ahora === antes;
-  }, null, { timeout: 10000, polling: 150 }).catch(() => {});
-  // A la vista entero y lejos del encabezado fijo: un toque fuera no llega.
-  await page.locator("#lienzo").evaluate((c) => c.scrollIntoView({ block: "center", behavior: "instant" }));
-  const caja = await page.locator("#lienzo").boundingBox();
-  const k = caja.width / 640;
-  for (const [x, y] of puntos) await page.mouse.click(caja.x + x * k, caja.y + y * k);
+  // esté (el botón de marcar esquinas se habilita con ella).
+  await page.waitForFunction(() => { const b = document.getElementById("btn-esquinas"); return b && !b.disabled; }, null, { timeout: 20000 });
+  const caja = () => page.locator("#lienzo").evaluate((c) => { const r = c.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(","); });
+  const esquinas = () => page.evaluate(() => Number(document.getElementById("lienzo").dataset.esquinas || 0));
+  /* Y que el lienzo no se mueva entre medirlo y tocarlo. Se movía: en la mesa
+   * por QR la página abre la cámara sola, y el aviso de cómo le fue («No se
+   * pudo abrir la cámara…» o «…transmitiendo») llega cuando llega, cambia de
+   * alto el recuadro de arriba y corre el lienzo. Con la máquina ocupada
+   * llegaba en medio de los cuatro toques, caían fuera y «Calibrar» seguía
+   * apagado (CI, 17/11/2026). Se espera a que el lienzo esté quieto (lugar y
+   * tamaño, dos veces seguidas), se mide antes de CADA toque y se compara con
+   * dónde estaba en el instante del toque (anotado al llegar el pointerdown,
+   * antes que la página lo atienda: después del toque el aviso cambia y el
+   * lienzo se corre, y eso está bien). Si no coincide, se borran esas
+   * esquinas y se vuelve a tocar: lo que se prueba es la página, no la
+   * puntería en una pantalla que se corre. */
+  await page.evaluate(() => {
+    if (window.__vigilaToques) return;
+    window.__vigilaToques = true;
+    window.addEventListener("pointerdown", (e) => {
+      const c = document.getElementById("lienzo"), r = c.getBoundingClientRect();
+      window.__cajaAlTocar = e.target === c ? [r.x, r.y, r.width, r.height].join(",") : "fuera del lienzo";
+    }, true);
+  });
+  for (let intento = 1; ; intento++) {
+    await page.locator("#lienzo").evaluate((c) => c.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForFunction(() => {
+      const r = document.getElementById("lienzo").getBoundingClientRect();
+      const ahora = [r.x, r.y, r.width, r.height].join(","), antes = window.__medidaLienzo;
+      window.__medidaLienzo = ahora;
+      return r.width > 0 && ahora === antes;
+    }, null, { timeout: 10000, polling: 300 });
+    const n0 = await esquinas();
+    let movido = false;
+    for (const [x, y] of puntos) {
+      const antes = await caja();
+      const [cx, cy, w] = antes.split(",").map(Number), k = w / 640;
+      await page.evaluate(() => { window.__cajaAlTocar = "sin toque"; });
+      await page.mouse.click(cx + x * k, cy + y * k);
+      if (await page.evaluate(() => window.__cajaAlTocar) !== antes) movido = true;
+    }
+    if (!movido) {
+      // Cada toque lejos de las esquinas que ya había pone una nueva (hasta cuatro).
+      const esperadas = Math.min(4, n0 + puntos.length);
+      await page.waitForFunction((n) => Number(document.getElementById("lienzo").dataset.esquinas || 0) >= n, esperadas, { timeout: 5000 }).catch(() => {});
+      const hay = await esquinas();
+      // Sin moverse el lienzo, un toque que no llega es de la página: no se repite.
+      if (n0 === 0 && hay < esperadas) throw new Error("se tocaron " + puntos.length + " esquinas sin que se moviera el lienzo y llegaron " + hay);
+      return;
+    } else if (n0 !== 0 || intento >= 3) {
+      throw new Error("el lienzo se movió mientras se tocaban las esquinas (intento " + intento + ")");
+    } else console.log("  (el lienzo se movió mientras se tocaban las esquinas: se vuelven a tocar)");
+    await page.evaluate(() => document.getElementById("btn-esquinas").click()); // borra las esquinas del tablero elegido
+  }
 }
 
 const aviso = (p) => p.textContent("#aviso");
@@ -498,26 +555,52 @@ async function esperarJugadas(p, n) {
     const CORRIDA = ESQ0.map(([x, y]) => [x + 30, y + 18]);
     j.move("Nf3");
     await foto(pb, j.fen(), CORRIDA);
-    await esperarAviso(pb, /cámara se movió/, 15000).catch(() => { /* lo dice la comprobación que sigue */ });
-    igual("si la cámara se corre un poco, vuelve a ubicar el tablero sola", await aviso(pb), "La cámara se movió: el tablero se volvió a ubicar y la partida sigue.");
+    // Lo arregla la cuadrícula que lo sigue o, si no alcanzó, `recuperar`.
+    await esperarAviso(pb, /cámara se movió|cuadrícula lo siguió/, 15000).catch(() => { /* lo dice la comprobación que sigue */ });
+    igual("si la cámara se corre un poco, vuelve a ubicar el tablero sola",
+      ["La cámara se movió: el tablero se volvió a ubicar y la partida sigue.", "El tablero se corrió: la cuadrícula lo siguió y la partida sigue."].includes(await aviso(pb)), true);
     await esperarJugadas(pb, 3);
     j.move("Nc6"); await foto(pb, j.fen(), CORRIDA); await esperarJugadas(pb, 4);
     igual("y sigue anotando sin perder nada", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6");
 
-    // Un golpe grande: el tablero queda en otro lado de la foto.
-    const LEJOS = TABLEROS["visto de lado (un trapecio)"];
+    // Un roce al tablero, sin jugada: se corre un tercio de casilla y solo
+    // unas pocas casillas dejan de calzar (antes: «jugada ilegal» y trabado).
+    const seguidas = async () => (await pb.evaluate(() => window.gastoCamara())).seguidas;
+    const ROCE = CORRIDA.map(([x, y]) => [x + 16, y - 10]);
+    let antesRoce = await seguidas();
+    await foto(pb, j.fen(), ROCE);
+    await pb.waitForFunction((n) => window.gastoCamara().seguidas > n, antesRoce, { timeout: 10000 }).catch(() => {});
+    igual("si el tablero se corre un poco, la cuadrícula lo sigue sola, sin avisar una jugada ilegal",
+      [(await seguidas()) > antesRoce, (await aviso(pb)).includes("ilegal"), await jugadasDe(pb)], [true, false, "1. e4 e5 2. Cf3 Cc6"]);
+    // Y girado unos grados a la vez que se juega: la jugada se anota igual.
+    const cx = ROCE.reduce((s, p) => s + p[0], 0) / 4, cy = ROCE.reduce((s, p) => s + p[1], 0) / 4;
+    const g = 4 * Math.PI / 180, GIRADO = ROCE.map(([x, y]) => [cx + (x - cx) * Math.cos(g) - (y - cy) * Math.sin(g), cy + (x - cx) * Math.sin(g) + (y - cy) * Math.cos(g)]);
     j.move("Bc4");
+    await foto(pb, j.fen(), GIRADO);
+    await esperarJugadas(pb, 5);
+    igual("si el tablero gira un poco mientras se juega, sigue y anota la jugada", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4");
+
+    // Un golpe grande: el tablero queda en otro lado de la foto. Se busca solo.
+    const LEJOS = TABLEROS["visto de lado (un trapecio)"];
+    j.move("Nf6");
     await foto(pb, j.fen(), LEJOS);
-    await esperarAviso(pb, /cámara se movió/, 15000);
-    igual("si se corre mucho, dice qué hacer sin perder lo anotado", (await aviso(pb)).startsWith("Parece que la cámara se movió"), true);
+    // Lo encuentra la cuadrícula que lo sigue o la búsqueda en toda la imagen:
+    // lo que importa es que nadie toque nada y la partida siga.
+    await esperarAviso(pb, /cuadrícula lo siguió|encontré el tablero otra vez|el tablero se volvió a ubicar|Toca «Buscar el tablero»/, 60000);
+    igual("si se corre mucho, lo vuelve a encontrar solo y lo dice", /cuadrícula lo siguió|encontré el tablero otra vez|el tablero se volvió a ubicar/.test(await aviso(pb)), true);
+    await esperarJugadas(pb, 6);
+    igual("y anota la jugada que se hizo mientras", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6");
+    // Con la imagen tapada no hay tablero que encontrar: dice qué hacer, sin perder nada.
+    await foto(pb, j.fen(), [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    await esperarAviso(pb, /Toca «Buscar el tablero»|encontré el tablero otra vez/, 60000);
+    igual("si no lo encuentra, dice qué hacer sin perder lo anotado",
+      [(await aviso(pb)).startsWith("Parece que la cámara se movió. Toca «Buscar el tablero»"), await jugadasDe(pb)], [true, "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6"]);
+    await foto(pb, j.fen(), LEJOS);
     await pb.click("#btn-buscar");
     await esperarAviso(pb, /Encontré|No encontré/, 60000);
     await pb.click("#btn-seguir");
     await esperarAviso(pb, /sigo con la partida|no se ve/);
-    igual("«Buscar el tablero» y «Seguir con esta partida» siguen con las mismas jugadas", [(await aviso(pb)).startsWith("Listo, sigo con la partida"), (await jugadasDe(pb)).startsWith("1. e4 e5 2. Cf3 Cc6")], [true, true]);
-    await esperarJugadas(pb, 5);
-    j.move("Nf6"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 6);
-    igual("y las jugadas siguientes se anotan", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6");
+    igual("«Buscar el tablero» y «Seguir con esta partida» siguen con las mismas jugadas", [(await aviso(pb)).startsWith("Listo, sigo con la partida"), await jugadasDe(pb)], [true, "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6"]);
 
     // La página se recarga: la partida estaba guardada en el celular.
     await pb.reload({ waitUntil: "load" });
@@ -1110,7 +1193,7 @@ async function esperarJugadas(p, n) {
     igual("al volver, el mismo código: los QR impresos siguen sirviendo", [await pa.textContent("#amistosas-codigo"), await pa.inputValue("#amistosas-nombre")], [codigo, "Amistosos del club"]);
 
     // El celular de la mesa 2, SIN CUENTA, por su QR.
-    const M = await abrir(browser, enlace2.replace(/^.*?camara-tablero/, "camara-tablero"), { sinSesion: true }, { width: 412, height: 900 });
+    const M = await abrir(browser, enlace2.replace(/^.*?camara-tablero/, "camara-tablero"), { sinSesion: true }, { width: 412, height: 900 }, CAMARA_LENTA);
     const pm = M.page;
     await pm.waitForFunction(() => !document.getElementById("vivo-encendido").hidden, null, { timeout: 8000 }).catch(() => {});
     igual("sin cuenta, por el QR: su mesa, transmitiendo con el código de las amistosas",
@@ -1125,6 +1208,13 @@ async function esperarJugadas(p, n) {
     await foto(pm, new Chess().fen(), ESQ0);
     await esperarAviso(pm, /esquinas/);
     await tocar(pm, aLienzo(ESQ0));
+    // Por el QR la página abre la cámara sola; ésta llega ahora, con la foto ya puesta y las esquinas tocadas.
+    await pm.evaluate(() => window.__darCamara());
+    await pm.waitForFunction(() => window.__flujoLento && (window.__flujoLento.getVideoTracks()[0].readyState === "ended" || document.getElementById("video").srcObject === window.__flujoLento), null, { timeout: 8000 }).catch(() => {});
+    await pm.waitForTimeout(300); // lo que la página haga después de tener el flujo
+    igual("una cámara que termina de abrir después de elegir la foto no le gana: la foto y las esquinas se quedan, y la cámara se suelta",
+      await pm.evaluate(() => [document.getElementById("lienzo").dataset.esquinas, document.getElementById("video").srcObject === window.__flujoLento, window.__flujoLento.getVideoTracks()[0].readyState, document.getElementById("btn-calibrar").disabled]),
+      ["4", false, "ended", false]);
     await pm.click("#btn-calibrar");
     await esperarAviso(pm, /Calibrado/);
     const W = await abrir(browser, "tablero-vivo.html#" + codigo, null, { width: 1280, height: 1000 });
@@ -1996,6 +2086,20 @@ async function esperarJugadas(p, n) {
     // que cae: al árbitro le llega el aviso con el color y la foto.
     const adelantar = (pg) => pg.evaluate(() => { if (window.__mas === undefined) { const real = Date.now; window.__mas = 0; Date.now = () => real() + window.__mas; } });
     await adelantar(pbb); await adelantar(pw);
+    /* Los dos relojes QUIETOS (el de quien transmite y el de quien mira)
+     * hasta mirar el «0:30»: quien mira muestra lo que le quedaba al
+     * mandarlo menos lo que pasó desde que llegó, redondeado hacia arriba, y
+     * quien transmite puede volver a mandarlo cuando quiera. Con los relojes
+     * corriendo, si entre el arranque y la lectura pasaba más de un segundo
+     * de verdad (el CI ocupado), salía «0:29» (17/11/2026). Quietos, lo que
+     * pasa es exactamente lo adelantado. */
+    const quieto = (pg) => pg.evaluate(() => {
+      const corre = Date.now, desde = corre(), mas0 = window.__mas;
+      Date.now = () => desde + window.__mas - mas0; // solo avanza lo adelantado
+      window.__soltar = () => { const desfase = Date.now() - corre(); Date.now = () => corre() + desfase; };
+    });
+    const soltar = (pg) => pg.evaluate(() => window.__soltar()); // corre otra vez, desde donde quedó
+    await quieto(pbb); await quieto(pw);
     await pbb.selectOption("#reloj-ritmo", "3+2");
     await pbb.click("#btn-reloj");
     await pw.waitForFunction(() => /Negras 3:00 \(corre\)/.test(document.querySelector('#mesas-lista [data-clave] [data-reloj]:not([hidden])')?.textContent || ""), null, { timeout: 8000 }).catch(() => {});
@@ -2005,10 +2109,11 @@ async function esperarJugadas(p, n) {
     // Al frente: Chrome frena los temporizadores de una pestaña de fondo (en el CI, a uno por minuto).
     await pw.bringToFront();
     await pw.evaluate(() => { window.__mas += 150000; });
-    await pw.waitForFunction(() => !document.getElementById("poco-tiempo").hidden, null, { timeout: 4000 }).catch(() => {});
+    await pw.waitForFunction(() => !document.getElementById("poco-tiempo").hidden, null, { timeout: 10000 }).catch(() => {});
     igual("con menos de un minuto: arriba, qué mesa y quién, y en su tarjeta, escrito (no solo el color)",
       [await pw.textContent("#poco-tiempo"), await pw.evaluate(() => document.querySelectorAll("#mesas-lista [data-reloj]")[1].textContent)],
       ["⏱ Con poco tiempo: Mesa 6 (las negras, 0:30).", "⏱ Blancas 3:00 · Negras 0:30 (corre) · ¡Poco tiempo para las negras!"]);
+    await soltar(pbb); await soltar(pw);
     const antesBandera = eventos.length;
     await pbb.bringToFront();
     await pbb.evaluate(() => { window.__mas += 181000; });

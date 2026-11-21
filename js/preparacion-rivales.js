@@ -1,9 +1,14 @@
 /* preparacion-rivales.html: cargar las partidas, elegir al rival, filtrar,
  * pintar el análisis, revisarlo con Stockfish y guardarlo.
  *
- * Quién puede: puedo_preparar_rivales() (quien administra, o un profesor al
- * que administración se la activó en admin.html#preparacion). Esta página
- * solo decide qué se pinta; guardar lo vuelve a exigir la RLS.
+ * Quién puede: puedo_preparar_rivales() (quien administra, un profesor al
+ * que administración se la activó en admin.html#preparacion, o un alumno que
+ * la desbloqueó con 15 000 puntos en la tienda de puntos). Esta página solo
+ * decide qué se pinta; guardar lo vuelve a exigir la RLS.
+ *
+ * Al alumno no se le muestra lo que es de dar clase (mandar el plan a un
+ * alumno, guardarlo en Archivos), y el cruce es con SUS partidas. Ver
+ * «Desbloquearla con 15 000 puntos» en docs/decisiones/paneles.md.
  *
  * Las piezas:
  *   js/preparacion-trabajador.js  lee y analiza en segundo plano, y se queda
@@ -31,6 +36,8 @@
   const TOPE_BYTES = 1400000;      // la base acepta hasta 1,5 MB por análisis
 
   let yo = null;
+  let soyAlumno = false;            // la desbloqueó con puntos: sin lo de dar clase
+  const segun = (profe, alumno) => (soyAlumno ? alumno : profe);
   let actual = null;                // el análisis que se ve
   let guardadoId = null;            // si el que se ve ya está guardado
   let rivalCargado = null;          // el rival cuyas partidas tiene el trabajador
@@ -65,7 +72,7 @@
     function pedir(msg) {
       if (!w) {
         const A = window.PreparacionAnalisis;
-        if (msg.tipo === "leer") { local = A.leerPgn(msg.texto); return Promise.resolve({ total: local.length, jugadores: A.jugadores(local).slice(0, 200) }); }
+        if (msg.tipo === "leer") { local = msg.sumar ? local.concat(A.leerPgn(msg.texto)) : A.leerPgn(msg.texto); return Promise.resolve({ total: local.length, jugadores: A.jugadores(local).slice(0, 200) }); }
         if (msg.tipo === "leerAlumno") { localAlumno = A.leerPgn(msg.texto); return Promise.resolve({ total: localAlumno.length, jugadores: A.jugadores(localAlumno).slice(0, 200) }); }
         if (msg.tipo === "cruzar") return Promise.resolve({ cruce: window.PreparacionCruce.cruzar(local, msg.rival, msg.filtros || {}, localAlumno, msg.alumno, msg.planes) });
         return Promise.resolve({ resultado: A.analizar(local, msg.rival, msg.filtros || {}) });
@@ -74,7 +81,7 @@
       return new Promise((res, rej) => { pendientes.set(id, { res, rej }); w.postMessage(Object.assign({ id }, msg)); });
     }
     return {
-      leer: (texto) => pedir({ tipo: "leer", texto }),
+      leer: (texto, sumar) => pedir({ tipo: "leer", texto, sumar: !!sumar }),
       analizar: (rival, filtros) => pedir({ tipo: "analizar", rival, filtros }).then((r) => r.resultado),
       leerAlumno: (texto) => pedir({ tipo: "leerAlumno", texto }),
       cruzar: (rival, filtros, alumno, planes) => pedir({ tipo: "cruzar", rival, filtros, alumno, planes }).then((r) => r.cruce),
@@ -93,14 +100,25 @@
   }
 
   // Le pasa las partidas al trabajador y deja lista la lista de jugadores.
-  // `rival` (un usuario recién bajado) se elige solo, si está.
-  async function cargarTexto(texto, estado, rival) {
+  // `rival` (un usuario recién bajado) se elige solo, si está. Con `sumar`,
+  // las partidas se agregan a las ya cargadas (un PGN de torneos más su
+  // cuenta en línea) y lo marcado como «también es él» se conserva.
+  let cargadas = 0;                 // cuántas partidas tiene el trabajador
+  let tambienActual = [];           // sus otros nombres, con los que se analizó
+  async function cargarTexto(texto, estado, rival, sumar) {
     estado.textContent = "Leyendo las partidas…";
+    const antes = sumar ? cargadas : 0;
+    const marcados = sumar ? tambienMarcados() : [];
+    const elegido = sumar ? $("rival").value : "";
     let r;
     try {
-      r = await trabajo.leer(texto);
+      r = await trabajo.leer(texto, sumar);
     } catch (e) {
       estado.textContent = "No se pudieron leer las partidas: " + (e.message || e);
+      return false;
+    }
+    if (sumar && r.total === antes) {
+      estado.textContent = "No se encontró ninguna partida para sumar. Revisa que sea un PGN.";
       return false;
     }
     rivalCargado = null;
@@ -108,9 +126,14 @@
     if (!r.total) {
       estado.textContent = "No se encontró ninguna partida. Revisa que sea un PGN.";
       $("paso-rival").hidden = true;
+      cargadas = 0;
+      pintarSumar();
       return false;
     }
-    estado.textContent = "Se leyeron " + r.total.toLocaleString("es-CR") + (r.total === 1 ? " partida" : " partidas") +
+    cargadas = r.total;
+    pintarSumar();
+    const n = (x) => x.toLocaleString("es-CR") + (x === 1 ? " partida" : " partidas");
+    estado.textContent = (sumar ? "Se sumaron " + n(r.total - antes) + ": ahora hay " + r.total.toLocaleString("es-CR") : "Se leyeron " + n(r.total)) +
       " de " + r.jugadores.length.toLocaleString("es-CR") + (r.jugadores.length === 1 ? " jugador." : " jugadores.");
     const sel = $("rival");
     sel.textContent = "";
@@ -123,8 +146,82 @@
       const suyo = r.jugadores.find((j) => j.clave === claveDe(rival));
       if (suyo) sel.value = suyo.nombre;
     }
+    // Sumando, el rival que ya estaba elegido sigue elegido.
+    if (sumar && elegido && r.jugadores.some((j) => j.nombre === elegido)) sel.value = elegido;
     $("paso-rival").hidden = false;
+    pintarTambien(marcados);
+    // Lo sumado trae casi siempre otro nombre suyo: la lista se abre.
+    if (sumar) $("rival-tambien").open = true;
     return true;
+  }
+
+  // «Sumar a las partidas ya cargadas» sale cuando hay algo cargado.
+  function pintarSumar() {
+    $("sumar-caja").hidden = !cargadas;
+    if (!cargadas) $("sumar").checked = false;
+    $("sumar-texto").textContent = "Sumar a las " + cargadas.toLocaleString("es-CR") + (cargadas === 1 ? " partida ya cargada" : " partidas ya cargadas");
+  }
+
+  /* «También es él»: los otros nombres del mismo rival en el archivo. Se
+     ofrecen los parecidos (PreparacionAnalisis.parecidos), SIN marcar: «Angulo,
+     O» puede ser el hermano. Cualquier otro se agrega desde la lista de abajo
+     (su usuario de Lichess no se parece a su nombre). Lo marcado va al
+     análisis en filtros.tambien. Ver «Rivales sin partidas en línea». */
+  function tambienMarcados() {
+    return [...document.querySelectorAll("#rival-tambien-lista input:checked")].map((c) => c.value);
+  }
+
+  function casillaTambien(j, marcada) {
+    const lab = el("label", "flex items-center gap-2 text-sm text-brand-700 dark:text-brand-100");
+    const c = el("input", "accent-accent-500");
+    c.type = "checkbox";
+    c.name = "rival-tambien";
+    c.value = j.nombre;
+    c.checked = !!marcada;
+    lab.appendChild(c);
+    lab.appendChild(el("span", "min-w-0 break-words", j.nombre + " — " + j.partidas.toLocaleString("es-CR") + (j.partidas === 1 ? " partida" : " partidas")));
+    return lab;
+  }
+
+  function pintarTambien(marcados) {
+    const caja = $("rival-tambien");
+    const lista = $("rival-tambien-lista");
+    const rival = $("rival").value;
+    const otros = jugadoresLeidos.filter((j) => j.nombre !== rival);
+    caja.hidden = !otros.length;
+    lista.textContent = "";
+    if (!otros.length) return;
+    const ya = new Set(marcados || []);
+    const sugeridos = window.PreparacionAnalisis.parecidos(jugadoresLeidos, claveDe(rival));
+    const enLista = new Set();
+    sugeridos.concat(otros.filter((j) => ya.has(j.nombre))).forEach((j) => {
+      if (enLista.has(j.nombre)) return;
+      enLista.add(j.nombre);
+      lista.appendChild(casillaTambien(j, ya.has(j.nombre)));
+    });
+    $("rival-tambien-vacio").hidden = enLista.size > 0;
+    if (sugeridos.length) caja.open = true;
+    const sel = $("rival-otro");
+    sel.textContent = "";
+    otros.filter((j) => !enLista.has(j.nombre)).forEach((j) => {
+      const o = el("option", "", j.nombre + " — " + j.partidas.toLocaleString("es-CR") + (j.partidas === 1 ? " partida" : " partidas"));
+      o.value = j.nombre;
+      sel.appendChild(o);
+    });
+    $("rival-otro-sumar").disabled = !sel.options.length;
+  }
+
+  // Un nombre de la lista de abajo pasa a las casillas, ya marcado.
+  function sumarOtroNombre() {
+    const sel = $("rival-otro");
+    const j = jugadoresLeidos.find((x) => x.nombre === sel.value);
+    if (!j) return;
+    const casilla = casillaTambien(j, true);
+    $("rival-tambien-lista").appendChild(casilla);
+    $("rival-tambien-vacio").hidden = true;
+    sel.remove(sel.selectedIndex);
+    $("rival-otro-sumar").disabled = !sel.options.length;
+    casilla.querySelector("input").focus();
   }
 
   function claveDe(nombre) { return window.PreparacionAnalisis.claveNombre(nombre); }
@@ -149,9 +246,9 @@
       boton.disabled = false;
       return;
     }
-    const ok = await cargarTexto(textos.join("\n\n"), $("leido"));
+    const ok = await cargarTexto(textos.join("\n\n"), $("leido"), null, $("sumar").checked);
     boton.disabled = false;
-    if (ok) $("rival").focus();
+    if (ok) { $("sumar").checked = false; $("rival").focus(); }
   }
 
   // ------------------------------------------------------------ 1b. bajar de Lichess o Chess.com
@@ -230,11 +327,22 @@
     }
     terminarBajada();
     const todo = textos.join("\n\n");
-    if (!todo || !(await cargarTexto(todo, estado, usuario))) {
+    const sumando = $("sumar").checked;
+    if (!todo || !(await cargarTexto(todo, estado, sumando ? null : usuario, sumando))) {
       if (parado) estado.textContent = "Se paró antes de que llegara alguna partida.";
       return;
     }
     if (avisos.length) estado.textContent += " " + avisos.join(" ");
+    if (sumando) {
+      // Sumadas a un PGN: quién es el rival y con qué otro nombre aparece lo
+      // dice quien prepara; la cuenta recién bajada se ofrece ya marcada.
+      $("sumar").checked = false;
+      const suya = jugadoresLeidos.find((j) => j.clave === claveDe(usuario));
+      if (suya && suya.nombre !== $("rival").value) pintarTambien(tambienMarcados().concat(suya.nombre));
+      estado.textContent += " En el paso 2, revisa quién es el rival y con qué otros nombres aparece, y toca «Analizar».";
+      $("rival").focus();
+      return;
+    }
     if (!jugadoresLeidos.some((j) => j.clave === claveDe(usuario))) {
       estado.textContent += " Ninguna es de «" + usuario + "»: elige al rival en la lista.";
       $("rival").focus();
@@ -254,6 +362,7 @@
   async function analizar() {
     const nombre = $("rival").value;
     if (!nombre) return;
+    tambienActual = tambienMarcados().filter((x) => x !== nombre);
     await calcular(nombre, {});
   }
 
@@ -264,7 +373,8 @@
     $("analizar").disabled = true;
     let r;
     try {
-      r = await trabajo.analizar(nombre, filtros);
+      // Sus otros nombres van con cualquier filtro: son parte de quién es él.
+      r = await trabajo.analizar(nombre, tambienActual.length ? Object.assign({}, filtros, { tambien: tambienActual }) : filtros);
     } catch (e) {
       Avisos.avisar("No se pudo analizar: " + (e.message || e), { tipo: "error" });
       $("analizar").disabled = false;
@@ -437,6 +547,8 @@
       $("resultado-sub").textContent = "Ninguna de sus " + r.totalRival.toLocaleString("es-CR") + " partidas pasa estos filtros.";
       aviso.textContent = "Amplía los filtros para ver el análisis.";
       $("resultado-cuerpo").textContent = "";
+      $("ficha").textContent = "";
+      $("indice").hidden = true;
       $("guardar").disabled = true;
       $("motor-revisar").disabled = true;
       $("motor-estado").textContent = "";
@@ -447,10 +559,13 @@
     const partes = [r.total.toLocaleString("es-CR") + (r.total === 1 ? " partida" : " partidas") +
       (r.totalRival && r.totalRival !== r.total ? " de " + r.totalRival.toLocaleString("es-CR") : "")];
     if (r.fechas.desde) partes.push("del " + P.fecha(r.fechas.desde) + " al " + P.fecha(r.fechas.hasta));
-    if (r.elo.reciente) partes.push("Elo reciente ≈ " + r.elo.reciente);
+    // Con la ficha, el Elo va por ritmo ahí: mezclado no es el Elo de nadie.
+    if (r.elo.reciente && !r.ficha) partes.push("Elo reciente ≈ " + r.elo.reciente);
+    if (r.filtros && r.filtros.tambien && r.filtros.tambien.length) partes.push("junto con " + r.filtros.tambien.map((x) => "«" + x + "»").join(", "));
     partes.push("una línea cuenta desde " + r.minimo + " partidas");
     $("resultado-sub").textContent = partes.join(" · ");
-    aviso.textContent = r.pocas ? "Con " + r.total + (r.total === 1 ? " partida" : " partidas") + " el análisis dice poco: amplía los filtros si puedes." : "";
+    aviso.textContent = !r.pocas ? "" : "Con " + r.total + (r.total === 1 ? " partida" : " partidas") + " los porcentajes dicen poco" +
+      (r.partidas ? ": lo más seguro es lo que jugó en cada una («Sus partidas, una por una»)." : ": amplía los filtros si puedes.");
     $("guardar").disabled = !!id;
     $("guardar").textContent = id ? "Guardado" : "Guardar el análisis";
     $("motor-estado").textContent = r.motor ? "Revisado con Stockfish (" + r.motor.detalle + ")." : "";
@@ -472,6 +587,8 @@
   function pintar(r) {
     P.cuerpo(r, $("resultado-cuerpo"), {
       pendiente: pendientes(r),
+      // Su ficha, arriba de todo (fuera del cuerpo: va antes del cruce).
+      fichaEn: $("ficha"),
       // La hoja de una página: se arma en #hoja (fuera de todo lo demás) y
       // solo ella sale al imprimir (css/styles.css, html.imprimir-hoja).
       alImprimir: () => {
@@ -484,9 +601,10 @@
         window.print();
       },
       alBajarPgn: (lado) => bajarPgn(r, lado),
-      alMandar: (lado, origen) => abrirMandar(r, lado, origen),
+      alMandar: soyAlumno ? null : (lado, origen) => abrirMandar(r, lado, origen),
       alJugar: (lado, origen) => abrirSparring(r, lado, origen),
-      alArchivar: (lado, origen) => archivar(r, lado, origen),
+      alArchivar: soyAlumno ? null : (lado, origen) => archivar(r, lado, origen),
+      paraElAlumno: soyAlumno,
       // Una jugada del plan: la línea hasta ahí y su continuación principal.
       alVerLinea: (camino, origen) => {
         const l = L.lineaDelPlan(r, camino);
@@ -504,6 +622,8 @@
         abrirVisor(sec, { en: donde, notas, titulo: en ? L.lineaEs(sec.slice(0, Math.min(sec.length, 8))) + (sec.length > 8 ? "…" : "") : L.lineaEs(sec) }, origen);
       },
     });
+    // El índice de arriba, con las tarjetas que se ven ahora.
+    P.indice($("indice"), $("resultado"));
   }
 
   // ------------------------------------------------------------ el tablero
@@ -732,7 +852,7 @@
 
   async function cargarAlumno(texto, usuario) {
     const estado = $("alumno-estado");
-    estado.textContent = "Leyendo las partidas de tu alumno…";
+    estado.textContent = segun("Leyendo las partidas de tu alumno…", "Leyendo tus partidas…");
     let r;
     try {
       r = await trabajo.leerAlumno(texto);
@@ -768,7 +888,7 @@
     }
     const nombreSitio = sitio === "lichess" ? "Lichess" : "Chess.com";
     $("alumno-bajar").disabled = true;
-    estado.textContent = "Pidiéndole las partidas de tu alumno a " + nombreSitio + "…";
+    estado.textContent = segun("Pidiéndole las partidas de tu alumno a ", "Pidiéndole tus partidas a ") + nombreSitio + "…";
     let texto = "";
     try {
       texto = await window.PreparacionDescarga.descargar({ sitio, usuario, maximo: 2000 });
@@ -784,7 +904,7 @@
 
   async function leerAlumno() {
     const f = ($("alumno-archivo").files || [])[0];
-    if (!f) { $("alumno-estado").textContent = "Elige el archivo PGN con las partidas de tu alumno."; return; }
+    if (!f) { $("alumno-estado").textContent = segun("Elige el archivo PGN con las partidas de tu alumno.", "Elige el archivo PGN con tus partidas."); return; }
     let texto;
     try { texto = await leerArchivo(f); } catch (e) { $("alumno-estado").textContent = "No se pudo leer el archivo: " + (e.message || e); return; }
     await cargarAlumno(texto, null);
@@ -797,7 +917,7 @@
     // análisis: uno guardado de otro rival no las trae.
     const mismas = r && rivalCargado && claveDe(rivalCargado) === claveDe(r.rival);
     if (!r || r.vacio || !alumno || !mismas) {
-      $("alumno-estado").textContent = mismas ? "Elige a tu alumno en la lista." : "Para cruzar hace falta analizar al rival con sus partidas cargadas (un análisis guardado no las trae): vuelve a cargarlas y analízalo.";
+      $("alumno-estado").textContent = mismas ? segun("Elige a tu alumno en la lista.", "Elígete en la lista.") : "Para cruzar hace falta analizar al rival con sus partidas cargadas (un análisis guardado no las trae): vuelve a cargarlas y analízalo.";
       return;
     }
     $("alumno-cruzar").disabled = true;
@@ -1071,22 +1191,42 @@
 
   // ------------------------------------------------------------ inicio
 
+  /* El alumno se prepara para SU partida: el cruce es con sus partidas y no
+     hay a quién mandarle el plan (alMandar y alArchivar no van en pintar). */
+  function modoAlumno() {
+    document.documentElement.dataset.modo = "alumno";
+    $("alumno-titulo").textContent = "Cruzarlo con tus partidas";
+    $("alumno-ayuda").textContent = "Trae tus partidas: se compara tu repertorio con el plan (¿ya lo juegas?) y con lo que el rival juega (¿dónde te conviene jugar lo tuyo?).";
+    $("alumno-usuario-rotulo").textContent = "Tu usuario";
+    $("alumno-archivo-rotulo").textContent = "O un PGN con tus partidas";
+    $("alumno-nombre-rotulo").textContent = "Tú en ese archivo";
+  }
+
   async function init() {
     const { data } = await sb.auth.getSession();
     const sesion = data && data.session;
     if (!sesion) { location.href = "login.html"; return; }
     yo = sesion.user.id;
-    const { data: puede, error } = await sb.rpc("puedo_preparar_rivales");
+    const [{ data: puede, error }, { data: perfil }] = await Promise.all([
+      sb.rpc("puedo_preparar_rivales"),
+      sb.from("profiles").select("role, is_admin").eq("id", yo).maybeSingle(),
+    ]);
+    soyAlumno = !!perfil && perfil.role !== "profesor" && !perfil.is_admin;
     $("loading").classList.add("hidden");
     if (error || puede !== true) {
+      // Al alumno se le dice cómo se abre: con puntos, en la tienda.
+      if (soyAlumno) { $("denegado-profe").hidden = true; $("denegado-alumno").hidden = false; }
       $("denegado").classList.remove("hidden");
       return;
     }
+    if (soyAlumno) modoAlumno();
     $("app").classList.remove("hidden");
     $("leer").addEventListener("click", leer);
     $("bajar-form").addEventListener("submit", bajar);
     $("bajar-parar").addEventListener("click", () => { if (bajando) bajando.abort(); });
     $("analizar").addEventListener("click", analizar);
+    $("rival").addEventListener("change", () => pintarTambien([]));
+    $("rival-otro-sumar").addEventListener("click", sumarOtroNombre);
     $("guardar").addEventListener("click", guardar);
     $("motor-revisar").addEventListener("click", iniciarRevision);
     $("motor-parar").addEventListener("click", () => { if (revision) revision.parar = true; });

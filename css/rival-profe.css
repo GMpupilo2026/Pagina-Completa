@@ -1,0 +1,46 @@
+/* El profe Oscar como rival (js/rival-profe.js): solo el tamaño y las
+   animaciones; los colores son las clases de Tailwind que ya usa bot.html.
+   Con «reducir movimiento» no se mueve nada: la cara cambia y listo. */
+/* Se ve solo la cabeza: la caja es cuadrada y la imagen, 2,5 veces más alta,
+   queda pegada arriba y corrida de lado según --rival-centro (el centro de la
+   cabeza en % del ancho; lo calcula herramientas/rival-profe-medios.py). */
+.rival-cara {
+  position: relative;
+  width: 7.5rem;
+  height: 7.5rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  transform-origin: 50% 100%;
+  animation: rival-respira 3.2s ease-in-out infinite;
+}
+.rival-cara-img {
+  position: absolute;
+  /* --rival-alto y --rival-sube: solo para los profes con la cabeza chica en
+     el dibujo (js/rival-profe.js, ACERCAR). */
+  top: calc(-1% * var(--rival-sube, 0));
+  left: 50%;
+  height: calc(1% * var(--rival-alto, 250));
+  width: auto;
+  max-width: none;
+  transform: translateX(calc(-1% * var(--rival-centro, 50)));
+}
+.rival-miniatura { width: 3.5rem; height: 4.5rem; flex-shrink: 0; object-fit: contain; }
+@media (max-width: 480px) { .rival-cara { width: 5.5rem; height: 5.5rem; } }
+
+.rival-cara.rival-salto { animation: rival-salto 0.5s cubic-bezier(0.2, 1.6, 0.4, 1), rival-respira 3.2s ease-in-out 0.5s infinite; }
+.rival-cara.rival-sacudida { animation: rival-sacudida 0.55s ease-in-out, rival-respira 3.2s ease-in-out 0.55s infinite; }
+.rival-cara.rival-hablando { animation: rival-habla 0.24s ease-in-out infinite alternate; }
+.rival-globo.rival-entra { animation: rival-entra 0.3s ease-out; }
+
+@keyframes rival-respira { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-2px) scale(1.015); } }
+@keyframes rival-salto { 0% { transform: scale(0.8) translateY(6px); } 60% { transform: scale(1.08) translateY(-4px); } 100% { transform: scale(1) translateY(0); } }
+@keyframes rival-sacudida { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-7deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 80% { transform: rotate(3deg); } }
+@keyframes rival-habla { from { transform: translateY(0) rotate(0); } to { transform: translateY(-3px) rotate(-1.5deg); } }
+@keyframes rival-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rival-cara, .rival-cara.rival-salto, .rival-cara.rival-sacudida, .rival-cara.rival-hablando, .rival-globo.rival-entra { animation: none; }
+}
+
+/*! rev bfb5bbb0d2d82f9f */

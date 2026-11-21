@@ -322,11 +322,24 @@ Rica:
 - Comprobado impersonando roles en SQL: el uso 31 de un alumno se frena con
   el mensaje, quien administra pasa de 30, el techo total frena a todos y
   `anon` no tiene `execute`.
+- **Para un torneo grande, desde `20261119061009`** (lo pidió el dueño el
+  18/11, para la Eliminatoria Cantonal JDN del CCDRPZ, con las fotos leídas
+  por varios árbitros con «📷 Planilla» de Pareo): el techo total sube a
+  **2000** al día (unos 3 dólares de Google Vision), y quien tiene la
+  licencia de Pareo Integral o de la Mesa del árbitro llega a **250** por
+  día; las demás cuentas siguen en 30. Lo decide `tengo_herramienta()`, que
+  ya sabe de licencias dadas por un organizador, vencidas y anuladas: si al
+  organizador se le apaga la suya, sus árbitros vuelven a 30. Comprobado
+  impersonando roles (19/11, en una transacción que se deshizo): una cuenta
+  común con 30 usos se frena en la 31; una con licencia de Pareo pasa de 30 y
+  se frena en la 251.
 
-La lectura (el orden de las filas, la notación y la jugada legal más
-parecida) vive en `js/planilla-ocr.js`, una sola copia para el Lector de
-planilla y para «Anota tu partida» de «Tus propios errores» (ver «Mis
-partidas de torneo» en entrenamiento.md): las dos gastan del mismo tope.
+La subida de la foto vive en `js/planilla-ocr.js` (`leerFoto`), una sola
+copia para el Lector de planilla, «Anota tu partida» de «Tus propios errores»
+(ver «Mis partidas de torneo» en entrenamiento.md), el Centroamericano y
+Pareo Integral: todos gastan del mismo tope. El Lector de planilla y «Anota tu
+partida» arman la partida con `js/planilla-reconstruir.js` (ver «El Lector de
+planilla lee por columnas» en juegos-y-torneos.md).
 
 Para cambiar los topes, una migración nueva que vuelva a crear la función con
 otros números. `node herramientas/verificar-lector-planilla.js` (sin red ni
@@ -2235,3 +2248,182 @@ página (`js/visor-documento.js`, que sirve para cualquier página):
 - En la inscripción, la privacidad, las bases y «toda la información del
   torneo» también se abren encima: nadie pierde lo que llevaba escrito.
 
+## La inscripción configurable por evento
+
+Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
+mano —`inscripcion-metropolitano.html`, `inscripcion-jde.html`, la ventana
+de `jdn-pz-2026.html` (`js/jdn-pz-inscripcion.js`), `inscripcion.html` y el
+de `torneos-pareo.html`— y todos repetían lo mismo con variaciones: la
+categoría por el año de nacimiento y a qué torneo va, el cierre con su
+hora, qué campos se piden y cuáles son obligatorios, los valores por
+defecto y los textos. Ahora hay **un solo módulo**,
+`js/inscripcion-evento.js` (`window.InscripcionEvento`), que arma el
+formulario con una configuración y manda con `PareoPublicar.inscribir`
+(`js/pareo/publicar.js`) a la Edge Function `pareo-publicar`: queda en
+`pareo_preinscripciones` hasta que quien organiza la acepta en Pareo
+Integral, como antes.
+
+- **La configuración**: `torneo` (el id publicado al que va por omisión),
+  `abierta` y `hasta` (un día que entra completo), `cierre`
+  (`"AAAA-MM-DDTHH:MM"`, hora de Costa Rica: desde ese minuto, cerrada),
+  `categorias` (`{ nombre, desde, hasta, torneo, juegaEn }`, por AÑO de
+  nacimiento; `torneo` es un id o una clave de `torneos`, que la página
+  puede llenar después de buscar sus torneos), `ramaEnCategoria` («U16
+  Femenino»), `campos` (`nombre.forma` `"uno"` o `"apellidos"` →
+  «Apellidos, Nombre»; `nacimiento`, `sexo`, `categoria`, `institucion`
+  con `defecto`, `elo`, `fide` con `buscar` y `federacion`, `nota`; cada uno
+  con `pedir` y `obligatorio`), `declaraciones` (casillas obligatorias cuya
+  `nota` viaja en la nota, como «afiliado a la ADAPZ»), `notaFija`,
+  `conservar` (lo que se queda al inscribir al siguiente), `idioma` (`es`
+  o `en`), `textos` (cualquier texto del formulario) y `privacidad` (el
+  enlace del consentimiento, siempre a una página `.html` del sitio; por
+  omisión `privacidad.html#torneos`). Sin nada, es el formulario de siempre
+  de `torneos-pareo.html`. Con categorías por año, la fecha se pide y es
+  obligatoria y la categoría ya no se elige a mano.
+- **Incrustarla en una página de evento** son pocas líneas:
+  `<script src="js/pareo/publicar.js">`, `js/pareo/elo-nacional.js` (si se
+  busca el ID FIDE), `js/inscripcion-evento.js` y
+  `InscripcionEvento.montar(contenedor, { … })` desde el archivo de `js/` de
+  la página (nunca en un `<script>` escrito dentro: CSP). `prefijo` decide
+  los ids (`<prefijo>-nombre`…) para que dos formularios convivan.
+- **Dónde vive la configuración de un torneo, sin migración**: en
+  `pareo_publicados.datos.inscripcion` (jsonb), junto a `{ abierta, hasta }`.
+  Pareo la manda desde `t.inscripcionEvento` (aparte de `t.inscripcion`,
+  porque la casilla «Recibir inscripciones» de `js/pareo/pagina.js` vuelve
+  a escribir `t.inscripcion` entero y la borraría); `datosPublicos` solo
+  pasa las claves conocidas y, sin configuración, publica `{ abierta, hasta }`
+  igual que siempre. `torneos-pareo.html` la lee con
+  `InscripcionEvento.desdePublicado()`.
+- **La función no le cree al navegador**: `supabase/functions/pareo-publicar/inscripcion.ts`
+  limpia la configuración campo por campo al publicar (`limpiarInscripcion`:
+  solo claves conocidas, categorías con los años en orden y torneos que son
+  un id) y, al inscribir, vuelve a comprobar el cierre con su hora
+  (`cerrada`), lo obligatorio y la categoría por el año (`revisar`: la
+  categoría la pone el año, de lo que llega solo se respeta la rama; una
+  categoría que juega en otro torneo se rechaza). Un torneo sin
+  configuración acepta exactamente lo mismo que antes. La función se
+  despliega sola al entrar a `main`: hasta entonces, la de producción guarda
+  solo `{ abierta, hasta }` y la página usa el formulario de siempre.
+- **Se configura desde Pareo Integral** (ficha Archivos, «Inscripción
+  antes del torneo» → «Configurar el formulario»; `js/pareo/inscripcion-config.js`,
+  con una sola línea de enganche en `cajaInscripcion` de
+  `js/pareo/pagina-publicar.js`). Ahí se pone el cierre con hora, las
+  categorías por año (con «juega junto con»), si la rama va en la
+  categoría, qué se pide y qué es obligatorio, la escuela ya escrita, la
+  búsqueda del ID FIDE, el aviso de arriba y el idioma. Solo se guarda lo
+  que se aparta del formulario de siempre (`armar()`): sin nada distinto,
+  `t.inscripcionEvento` no existe y se publica `{ abierta, hasta }`.
+  «Volver al formulario de siempre» la borra entera.
+  - **Cada cambio se publica sin redibujar la ficha**
+    (`publicarConfigInscripcion`). Con `actualizarPublicado`, la respuesta
+    redibujaba la ficha y movía la caja: si llegaba mientras alguien
+    escribía un año, se perdían teclas y la categoría quedaba a medias
+    (la prueba lo vio fallar una de cada dos veces). Además salen de a uno:
+    si llega otro cambio mientras uno va en camino, se manda una vez más
+    con lo último, para que uno viejo no pise a uno nuevo. Si falla, se
+    deja al camino de siempre.
+  - **La caja sobrevive a los redibujos de la ficha** (abrir o cerrar la
+    inscripción, por ejemplo): se recuerda por torneo publicado, con lo que
+    se estaba escribiendo (una categoría sin año todavía no entra en la
+    configuración, pero no se borra), abierta o cerrada y con el foco donde
+    estaba.
+  - **La vista previa es el formulario de verdad**
+    (`InscripcionEvento.montar`), siempre abierto para ver los campos, y
+    **nunca manda nada**: el envío se ataja antes de llegar al formulario.
+  - Lo prueba `verificar-pareo-configurar-inscripcion.js` (con `CAPTURA=`
+    guarda una imagen de la caja).
+- **El ID FIDE solo** es el de la Eliminatoria JDN de Pérez Zeledón,
+  generalizado (`coincideFide`, con la federación del evento). La copia de
+  `js/jdn-pz-inscripcion.js` se borra cuando esa página pase al módulo.
+
+### Migrar por edición, nunca a medio evento
+
+**Un formulario vivo no se cambia mientras su evento recibe inscripciones.**
+Cada uno pasa al módulo nuevo en su **próxima edición**, cuando se arma la
+página del evento siguiente: cambiarlo a medio evento arriesga perder
+inscripciones de gente que ya está llenando, y lo que se rompe en un
+formulario no da ningún error. Este cambio (20/11/2026) no tocó ninguno:
+
+- **Eliminatoria JDN de Pérez Zeledón** (`jdn-pz-2026.html`,
+  `js/jdn-pz-inscripcion.js`; la eliminatoria es el domingo 22/11). En la
+  próxima edición: la página busca sus torneos como hoy
+  (`buscarTorneos`), llena `torneos: { U12, U20 }` y monta con
+  `categorias` (U12 2015-2020 → U12; U16 2011-2014 y U20 2007-2010 → U20,
+  con `juegaEn`), `ramaEnCategoria`, `cierre`, `nombre.forma: "apellidos"`,
+  `sexo` obligatorio, institución «ADAPZ» por defecto, `fide.buscar` y la
+  declaración de afiliado. Se borra el formulario del HTML y lo propio de
+  `js/jdn-pz-inscripcion.js` (queda `buscarTorneos`, que usan los gafetes).
+- **Metropolitano** (`inscripcion-metropolitano.html` y sus `js/`): no es una
+  inscripción a Pareo sino a su propia base, con pago, hospedaje, delegación
+  y factura. Lo que pasa al módulo en la próxima edición es lo común
+  —categoría por año, cierre, ID FIDE, textos en `en`— usando las cuentas de
+  `InscripcionEvento` (`categoriaDe`, `estado`, `coincideFide`); el envío
+  sigue siendo el suyo hasta que Pareo reciba esos datos.
+- **JDE** (`inscripcion-jde.html`, `js/inscripcion-jde*.js`): igual, sus
+  reglas de categorías y modalidades se pasan a la configuración en la
+  próxima edición; el resto (el Excel para Pareo) queda.
+- **`inscripcion.html`** (`js/inscripcion.js`): en su próxima edición, si
+  inscribe a un torneo de Pareo, se cambia por `montar()`.
+
+Al migrar uno, su verificador sigue pasando con los mismos ids (el
+`prefijo` del módulo los reproduce, como `tp-i` en `torneos-pareo.html`), y
+`verificar-inscripcion-evento.js` cubre lo común.
+
+`herramientas/verificar-inscripcion-evento.js` lo prueba con dobles de la
+tabla (filtra por id), de la función y de la búsqueda de FIDE: la categoría
+por el año y sus límites, el torneo de cada categoría (también desde otro
+torneo), el cierre en hora de Costa Rica (un minuto antes, en el minuto, el
+día «hasta» que en UTC ya es el siguiente, y el cierre que llega con la
+página abierta), lo obligatorio, los valores por defecto que vuelven al
+inscribir al siguiente, lo que llega a `PareoPublicar.inscribir`, la
+configuración que viaja en lo publicado sin cambiar lo de antes, la función
+(`inscripcion.ts`, cargada con Node) y la caja incrustada en inglés.
+Rompiendo a propósito el límite de la categoría, el cierre (en UTC), la rama
+obligatoria, el valor por defecto, el torneo de la categoría, el cierre en la
+función o la configuración en lo publicado, salta.
+
+## La ayuda de la Academia, una parte por rol
+
+`ayuda.html` (tarjeta «❓ Ayuda» al final de «Tu cuenta» en los paneles del
+alumno, del equipo docente, del adaptado y de quien supervisa; «Ayuda de la
+Academia» en «Revisar el contenido» de administración) cuenta en pasos cortos
+lo que puede hacer cada rol: **alumno, familia, profesor, coordinación y
+supervisión**, y en cada uno tareas, clase en vivo, informes a la casa, puntos
+y premios, torneos y cobros. Se hizo porque casi todo lo que hace el sitio
+estaba escrito para Claude (estas notas) y no para la gente que lo usa, y
+llegaban consultas que una guía evita.
+
+- **No duplica la guía del profesor; la amplía.** La guía (ver «La guía del
+  profesor» en `cursos-y-material.md`) sigue siendo el detalle del equipo
+  docente. Las partes de profesor, coordinación y supervisión de la ayuda son
+  el resumen y terminan en «Más detalle en la guía: «…»». Alumno y familia
+  son nuevas: la guía no les hablaba.
+- **Los enlaces a la guía van por el `id` del capítulo**
+  (`<a data-capitulo="tareas" …>`), y el `#cap-N` lo escribe
+  `academia-cabecera.py` (`poner_capitulos()`) con la misma cuenta que el «?»
+  del encabezado. Reordenar la guía no deja un enlace en el capítulo de al
+  lado; un `id` que no existe hace fallar el script.
+- **La familia no tiene cuenta propia** (le llega todo al correo), y la página
+  exige sesión como el resto de la Academia: su parte está escrita para leerse
+  con la cuenta del alumno, o para que el profe se la explique. A quien entra
+  como alumno, `js/ayuda.js` le ofrece arriba las dos partes.
+- **El texto entero va en el HTML**; `js/ayuda.js` solo agrega «Empieza por
+  tu parte: …» según el perfil (quien coordina: Coordinación y Profesor;
+  administración «como» un rol: la de ese rol; administración a secas: nada,
+  lo ve todo). Si falla, la ayuda se lee igual y no queda nunca en
+  «Cargando…».
+- **Cobros va con el sistema de ahora** (`mensualidades.html`, ver «Cobros,
+  versión 2» en `cobros-acceso-y-tienda.md`). El apartado de cobros de la
+  guía del profesor todavía describe el de antes; corregirlo es rehacer sus
+  PDF.
+- **Cada paso sale de lo que el sitio hace**: los nombres entre comillas son
+  los de las tarjetas y botones (`js/clases.js`, `js/paginas-supervisor.js`,
+  las páginas). Al cambiar el nombre de una tarjeta o un botón que la ayuda
+  nombra, corregir también la ayuda.
+
+Lo revisa `node herramientas/verificar-ayuda.js` (sin navegador): las cinco
+partes con sus temas y pasos cortos, encabezados sin saltos, el índice y cada
+ancla, que cada enlace a la guía apunte al capítulo que dice su texto, a qué
+parte manda `js/ayuda.js` a cada rol y que la tarjeta esté en el panel de
+todos. Probado que falla: con un `#cap-` corrido, un tema quitado y quien
+coordina sin la parte de profesor.

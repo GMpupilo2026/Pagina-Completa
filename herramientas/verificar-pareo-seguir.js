@@ -35,6 +35,7 @@ const igual = (m, a, b) => {
 const CLAVE = "torneos-pareo.seguidos";
 const ID1 = "44444444-4444-4444-8444-444444444444";
 const ID2 = "77777777-7777-4777-8777-777777777777";
+const ID3 = "99999999-9999-4999-8999-999999999999";
 
 // Seis jugadores; ronda 1 jugada: en la mesa 2, PRUEBA E con blancas le gana a PRUEBA B.
 function torneo(nombre, ids) {
@@ -46,9 +47,14 @@ function torneo(nombre, ids) {
 const fila = (id, t, actualizado) => ({ id, nombre: t.nombre, evento: "", lugar: "", fecha: "2026-10-22", rondas: 1, rondas_total: 3,
   jugadores: t.jugadores.length, actualizado, datos: PP.datosPublicos(t) });
 const FILAS = [
-  fila(ID1, torneo("PRUEBA ABIERTO", ["a", "b", "c", "d", "e", "f"]), "2026-10-22T15:00:00Z"),
+  // Con la sala (js/pareo/sala.js): 2 filas de 3, la más baja a la derecha,
+  // y la foto del salón. La mesa 2 queda en la fila 1, la 2.ª desde la derecha.
+  fila(ID1, Object.assign(torneo("PRUEBA ABIERTO", ["a", "b", "c", "d", "e", "f"]), { sala: { filas: 2, porFila: 3, derecha: true, zigzag: false, frente: "la entrada", fondo: "la tarima",
+    foto: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" } }), "2026-10-22T15:00:00Z"),
   // En el segundo, PRUEBA E es el «c» (otro id, el mismo nombre).
   fila(ID2, torneo("PRUEBA OTRO", ["g", "h", "e", "i", "j", "k"]), "2026-10-20T15:00:00Z"),
+  // Uno con los inscritos y sin pareo todavía (la mañana del torneo).
+  fila(ID3, Object.assign(torneo("PRUEBA SIN PAREO", ["p", "q", "r", "s"]), { rondas: [] }), "2026-10-19T15:00:00Z"),
 ];
 
 // El doble de la tabla pública: filtra de verdad por id y por `datos=cs.` (el nombre exacto).
@@ -206,11 +212,48 @@ async function pruebaFicha(browser) {
   await ctx.close();
 }
 
+// El QR del gafete (la Eliminatoria JDN de PZ, js/gafetes.js) trae a
+// torneos-pareo#t=<torneo>&j=<jugador>, sin vista: en el celular, la vista
+// corta (solo su nombre y «Ahora»: la ronda, la mesa en grande, el color, el
+// rival y el puesto), sin la inscripción ni las pestañas; y «Ver todo el
+// torneo» lleva a su ficha completa, con la mesa de cada ronda en la tabla.
+async function pruebaQrGafete(browser) {
+  console.log("\n=== El QR del gafete: la vista corta en el celular ===");
+  const { ctx, page, errores } = await abrir(browser, "#t=" + ID1 + "&j=e");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.waitForSelector("#tp-ahora");
+  igual("«Ahora»: la ronda, la mesa, el color, el rival, lo que sacó y el puesto", await page.$eval("#tp-ahora", (x) => [...x.children].map((p) => p.textContent)),
+    ["Ronda 1", "Mesa 2", "Color: Blancas", "Rival: PRUEBA B (1800)", "Resultado: 1 punto", "Puesto 1 de 6 · 1 punto tras la ronda 1"]);
+  ok(await page.$eval("#tp-ahora-mesa", (x) => x.checkVisibility() && parseFloat(getComputedStyle(x).fontSize) >= 40), "el número de la mesa se ve, en grande");
+  // Dónde está su mesa en el salón: la frase, el plano con SU mesa marcada
+  // (la única) y la foto del salón (js/pareo/sala.js).
+  igual("dónde está su mesa: la fila y la posición desde la derecha", await page.textContent("#tp-sala-donde"), "📍 Fila 1 · la 2.ª mesa desde la derecha");
+  igual("el plano marca una sola mesa, la suya, y se ve", await page.evaluate(() => {
+    const m = [...document.querySelectorAll("#tp-sala .cac-plano-marcada")];
+    return [m.length, m[0] && m[0].textContent, !!document.querySelector("#tp-sala svg") && document.querySelector("#tp-sala svg").checkVisibility()];
+  }), [1, "2", true]);
+  ok(await page.$eval("#tp-sala-foto", (x) => x.checkVisibility() && x.src.startsWith("data:image/png")), "y la foto del salón, debajo");
+  igual("la vista corta: su nombre arriba, y nada de la inscripción, las pestañas ni las tablas",
+    [await page.textContent("#tp-titulo"), await page.$$eval("#tp-i-form, nav[aria-label='Partes del torneo'], #tp-tabla-jugador, #tp-tabla-clas", (l) => l.length)], ["PRUEBA E", 0]);
+  igual("sin scroll de costado en el celular", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await page.click("#tp-gafete-todo");
+  await page.waitForSelector("#tp-tabla-jugador");
+  igual("«Ver todo el torneo» lleva a su ficha completa; la tabla dice la mesa de cada ronda", await page.$$eval("#tp-tabla-jugador tbody tr", (l) => l.map((tr) => [...tr.children].slice(0, 3).map((td) => td.textContent).join("|"))), ["1|2|PRUEBA B"]);
+  await page.goto("about:blank");
+  await page.goto(BASE + "/torneos-pareo.html#t=" + ID3 + "&j=q", { waitUntil: "networkidle" });
+  await page.waitForSelector("#tp-ahora");
+  igual("sin pareo todavía, lo dice y que la página se pone al día sola", await page.$eval("#tp-ahora", (x) => [...x.children].map((p) => p.textContent)),
+    ["Todavía no hay pareo", "La mesa de la ronda 1 sale aquí en cuanto el árbitro la publique: esta página se vuelve a leer sola cada minuto.", "Sin puesto todavía: sale al terminar la ronda 1."]);
+  ok(!errores.length, "sin errores en la consola", errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaSeguir(browser);
     await pruebaFicha(browser);
+    await pruebaQrGafete(browser);
     await pruebaAlmacenamiento(browser);
   } finally {
     await browser.close();

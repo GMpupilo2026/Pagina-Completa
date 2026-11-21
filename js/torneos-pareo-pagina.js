@@ -11,8 +11,11 @@
    columna no tiene permiso de lectura.
 
    - #t=<id> abre un torneo; &j=<id> abre a un jugador; &r=<n> una ronda.
-   - El torneo abierto se vuelve a leer cada minuto mientras la pestaña está
-     a la vista (el árbitro lo pone al día mientras juegan).
+   - El torneo abierto se vuelve a leer apenas el árbitro lo pone al día: la
+     Edge Function toca el canal `pareo-publico-<id>` (Broadcast, sin el
+     dato) y la página lo vuelve a leer, como mucho una vez cada pocos
+     segundos. Y por si el toque no llega, cada minuto mientras la pestaña
+     está a la vista. Ver «El resultado de la mesa, al público al instante».
    - La ficha del jugador trae los otros torneos publicados con el mismo
      nombre escrito igual.
    - Un torneo que todavía no empieza sale como anuncio («Próximos torneos»),
@@ -218,10 +221,10 @@
   const esProximo = (x) => !x.jugadores || (x.fecha && x.fecha > hoy());
   // En curso: ya empezó, le faltan rondas y no pasó de su último día.
   const enCurso = (x) => !esProximo(x) && x.rondas_total > 0 && x.rondas < x.rondas_total && (x.fin || x.fecha || "") >= HoraCR.sumarDias(hoy(), -1);
-  const inscribe = (x) => !!(x.inscripcion && x.inscripcion.abierta && (!x.inscripcion.hasta || x.inscripcion.hasta >= hoy()));
+  const inscribe = (x) => !!(x.inscripcion && window.InscripcionEvento && InscripcionEvento.estado(InscripcionEvento.desdePublicado(x.inscripcion)).abierta);
   const RITMO = { clasico: "Clásico", rapido: "Rápido", blitz: "Relámpago" };
   const ritmoDe = (x) => RITMO[x.ritmo_tipo || (window.RitmoControl ? RitmoControl.deducir(x.ritmo || "", x.nombre) : "")] || "";
-  const SISTEMA = { suizo: "Suizo", todos: "Todos contra todos", scheveningen: "Scheveningen", eliminacion: "Eliminación directa" };
+  const SISTEMA = { suizo: "Suizo", todos: "Todos contra todos", scheveningen: "Scheveningen", eliminacion: "Eliminación directa", keizer: "Keizer" };
   const MODALIDAD = { equipos: "Por equipos", individual: "Individual" };
   const ELO = { fide: "FIDE", nacional: "Nacional", no: "No" };
   const lugarDe = (x) => [x.lugar, x.fed].filter(Boolean).join(", ");
@@ -681,13 +684,13 @@
 
   function cabecera(fila, t) {
     const partes = [t.evento && t.evento.nombre, t.ciudad, [fechaTexto(t.fechaInicio), fechaTexto(t.fechaFin)].filter(Boolean).join(" al ")].filter(Boolean);
-    const datos = [t.sistema === "todos" ? "Todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? "Eliminación directa" : "Suizo de " + (t.rondasTotales || "?") + " rondas", t.ritmo, ELO_LARGO[t.validoElo] || "", t.arbitro ? "Árbitro: " + t.arbitro : ""].filter(Boolean);
+    const datos = [t.sistema === "todos" ? "Todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "Doble eliminación" : "Eliminación directa") : t.sistema === "keizer" ? "Keizer de " + (t.rondasTotales || 0) + " rondas" : "Suizo de " + (t.rondasTotales || "?") + " rondas", t.ritmo, ELO_LARGO[t.validoElo] || "", t.arbitro ? "Árbitro: " + t.arbitro : ""].filter(Boolean);
     return el("div", { class: "mb-6" },
       EN_VENTANA ? null : el("a", { href: "#", class: C.enlace + " text-sm", texto: "← Todos los torneos" }),
       el("h1", { id: "tp-titulo", class: "font-serif text-3xl md:text-4xl font-bold text-brand-800 dark:text-white mt-3", tabindex: "-1", texto: fila.nombre }),
       partes.length ? el("p", { class: "text-brand-600 dark:text-brand-300 mt-1", texto: partes.join(" · ") }) : null,
       el("p", { class: C.nota + " mt-1", texto: datos.join(" · ") }),
-      el("p", { id: "tp-actualizado", class: "text-xs text-brand-600 dark:text-brand-300 mt-2", role: "status", texto: "Actualizado: " + (window.HoraCR ? HoraCR.fechaHora(fila.actualizado) : fila.actualizado) + " · se vuelve a leer cada minuto" }),
+      el("p", { id: "tp-actualizado", class: "text-xs text-brand-600 dark:text-brand-300 mt-2", role: "status", texto: "Actualizado: " + (window.HoraCR ? HoraCR.fechaHora(fila.actualizado) : fila.actualizado) + " · se pone al día solo, en vivo" }),
       fila.organizador_id && conLogo.get(fila.organizador_id) ? bloqueOrganizador(conLogo.get(fila.organizador_id), true) : null,
       acciones(fila, t));
   }
@@ -745,10 +748,10 @@
       const suya = !deEquipos && (sigo(nombreDe(t, m.b)) || (m.n != null && sigo(nombreDe(t, m.n))));
       const fila = el("tr", { "data-mesa": String(V.mesaFisica(t, k)), "data-nombres": clave(nombreDe(t, m.b) + " " + (m.n ? nombreDe(t, m.n) : "")),
         class: suya ? "tp-seguido" : null, "data-seguido": suya ? "1" : null },
-        el("td", { class: "num", texto: V.mesaFisica(t, k) }),
-        el("td", { class: "font-semibold" }, sigo(nombreDe(t, m.b)) && !deEquipos ? marcaSeguido() : null, conPuntos(m.b)),
-        el("td", { class: "num whitespace-nowrap", texto: m.n === null ? "Libre" : m.r ? RESULTADO[m.r] || m.r : "jugando" }),
-        el("td", { class: "font-semibold" }, m.n !== null && !deEquipos && sigo(nombreDe(t, m.n)) ? marcaSeguido() : null, m.n === null ? "" : conPuntos(m.n)),
+        el("td", { class: "tp-mesa" }, el("span", { class: "tp-mesa-n", texto: V.mesaFisica(t, k) })),
+        el("td", { class: "tp-lado tp-blancas" }, sigo(nombreDe(t, m.b)) && !deEquipos ? marcaSeguido() : null, conPuntos(m.b), el("span", { class: "tp-pieza tp-pieza-b", "aria-hidden": "true" })),
+        el("td", { class: "tp-res" }, el("span", { class: "tp-res-pill " + (m.n === null ? "es-libre" : m.r ? "es-final" : "es-jugando"), texto: m.n === null ? "Libre" : m.r ? RESULTADO[m.r] || m.r : "jugando" })),
+        el("td", { class: "tp-lado tp-negras" }, m.n === null ? null : el("span", { class: "tp-pieza tp-pieza-n", "aria-hidden": "true" }), m.n !== null && !deEquipos && sigo(nombreDe(t, m.n)) ? marcaSeguido() : null, m.n === null ? "" : conPuntos(m.n)),
         el("td", {}, m.pgn && m.n ? el("button", { type: "button", class: C.pestana + " bg-white dark:bg-brand-900 text-xs px-2 py-1", "data-ver-pgn": String(k),
           "aria-label": "Ver la partida de la mesa " + V.mesaFisica(t, k), onclick: () => verPartida(t, i, k) }, "Ver partida") : null));
       tbody.append(fila);
@@ -760,16 +763,16 @@
         m.partidas.forEach((p, b) => {
           const izq = de(eqB, (m.alineacion.b || [])[b]), der = de(eqN, (m.alineacion.n || [])[b]), conBlancas = b % 2 === 0;
           tbody.append(el("tr", { class: "text-sm text-brand-600 dark:text-brand-300", "data-nombres": fila.dataset.nombres, "data-tablero": String(b + 1) },
-            el("td", { class: "num", texto: "T" + (b + 1) }), el("td", { texto: conBlancas ? izq : der }),
-            el("td", { class: "num", texto: p && p.r ? RESULTADO[p.r] || p.r : "" }), el("td", { texto: conBlancas ? der : izq }),
+            el("td", { class: "tp-mesa", texto: "T" + (b + 1) }), el("td", { class: "tp-lado tp-blancas", texto: conBlancas ? izq : der }),
+            el("td", { class: "tp-res", texto: p && p.r ? RESULTADO[p.r] || p.r : "" }), el("td", { class: "tp-lado tp-negras", texto: conBlancas ? der : izq }),
             el("td", {}, p && p.pgn ? el("button", { type: "button", class: C.pestana + " bg-white dark:bg-brand-900 text-xs px-2 py-1", "data-ver-pgn": k + "." + (b + 1),
               "aria-label": "Ver la partida del tablero " + (b + 1) + " de la mesa " + V.mesaFisica(t, k), onclick: () => verPartida(t, i, k, b) }, "Ver partida") : null)));
         });
       }
     });
-    const tabla = el("table", { id: "tp-tabla-ronda", class: "pi-tabla" },
-      el("thead", {}, el("tr", {}, el("th", { class: "num", scope: "col", texto: "Mesa" }), el("th", { scope: "col", texto: "Blancas" }),
-        el("th", { class: "num", scope: "col", texto: "Resultado" }), el("th", { scope: "col", texto: "Negras" }),
+    const tabla = el("table", { id: "tp-tabla-ronda", class: "pi-tabla tp-tabla-ronda" },
+      el("thead", {}, el("tr", {}, el("th", { class: "tp-mesa", scope: "col", texto: "Mesa" }), el("th", { class: "tp-lado tp-blancas", scope: "col", texto: "Blancas" }),
+        el("th", { class: "tp-res", scope: "col", texto: "Resultado" }), el("th", { class: "tp-lado tp-negras", scope: "col", texto: "Negras" }),
         el("th", { scope: "col" }, el("span", { class: "sr-only", texto: "Partida" })))), tbody);
     const nadie = el("p", { class: C.nota + " mt-2", role: "status", hidden: true, texto: "Nadie con ese nombre en esta ronda." });
     // «Solo los que sigo»: aparece si alguno de los que sigues juega esta ronda.
@@ -783,8 +786,9 @@
     buscar.addEventListener("input", filtrar);
     soloMios.addEventListener("change", filtrar);
     const hayMios = [...tbody.children].some((tr) => tr.dataset.seguido === "1");
-    caja.append(hayMios ? el("div", { class: "flex items-center gap-2 text-sm mb-2" }, soloMios, el("label", { for: "tp-solo-mios", texto: "Solo las mesas de los jugadores que sigo" })) : null,
-      el("div", { class: "overflow-x-auto" }, tabla), nadie, el("div", { id: "tp-partida", class: "mt-6", hidden: true }));
+    // Ojo: append(null) escribe el texto «null»; por eso el filtro.
+    caja.append(...[hayMios ? el("div", { class: "flex items-center gap-2 text-sm mb-2" }, soloMios, el("label", { for: "tp-solo-mios", texto: "Solo las mesas de los jugadores que sigo" })) : null,
+      el("div", { class: "overflow-x-auto" }, tabla), nadie, el("div", { id: "tp-partida", class: "mt-6", hidden: true })].filter(Boolean));
     return caja;
   }
 
@@ -867,6 +871,91 @@
         el("span", { texto: " · " + (resumenJugador(t, j.id) || "Inscrito") })))));
   }
 
+  // La mesa de la sala (V.mesaFisica, la de la plantilla y los rótulos) donde
+  // juega en la ronda r, o null (libre, no juega, o el torneo es por equipos).
+  function mesaDe(t, r, jid) {
+    const R = t.rondas[r];
+    const i = R && !E.esDeEquipos(t) ? R.mesas.findIndex((m) => m.b === jid || m.n === jid) : -1;
+    return i >= 0 ? V.mesaFisica(t, i) : null;
+  }
+  // «Ahora»: lo que busca quien llega por el QR de su gafete, arriba y en
+  // grande: la ronda más nueva con su mesa, su color y su rival (o lo que
+  // hizo), y su puesto con sus puntos. La página se vuelve a leer sola cada
+  // minuto, así que la mesa de la ronda siguiente aparece sin tocar nada.
+  // Ver «El QR del gafete abre la ficha del jugador» en
+  // docs/decisiones/juegos-y-torneos.md.
+  function cajaAhora(t, jid, suFila, total, k) {
+    const r = t.rondas.length - 1;
+    const pts = (x) => puntosTexto(x) + (x === 1 ? " punto" : " puntos");
+    const hijos = [];
+    if (r < 0) {
+      hijos.push(el("p", { class: "text-xl font-bold", texto: "Todavía no hay pareo" }),
+        el("p", { class: "mt-1", texto: "La mesa de la ronda 1 sale aquí en cuanto el árbitro la publique: esta página se vuelve a leer sola cada minuto." }));
+    } else {
+      const s = T.situacion(t, r, jid);
+      const mesa = mesaDe(t, r, jid);
+      const rival = s.rival ? t.jugadores.find((x) => x.id === s.rival) : null;
+      hijos.push(el("p", { class: "text-sm font-semibold uppercase tracking-wide", texto: "Ronda " + (r + 1) + (s.tipo === "pendiente" ? " · se está jugando" : "") }));
+      if (s.tipo === "bye") hijos.push(el("p", { class: "text-3xl font-bold", texto: "Libre" }), el("p", { texto: "Le toca descansar: suma " + pts(s.puntos) + "." }));
+      else if (s.tipo === "ausente" || !mesa) hijos.push(el("p", { class: "text-2xl font-bold", texto: "No juega esta ronda" }));
+      else {
+        // El color con su cuadrito (de adorno: el color va escrito) y el
+        // rival, cada uno en su renglón: es lo que busca el jugador.
+        const blancas = s.color === "w";
+        hijos.push(el("p", { class: "font-bold leading-none mt-1" }, el("span", { class: "text-xl", texto: "Mesa " }), el("span", { id: "tp-ahora-mesa", class: "text-5xl", texto: String(mesa) })),
+          el("p", { id: "tp-ahora-color", class: "mt-3 text-lg" },
+            el("span", { "aria-hidden": "true", class: "inline-block w-4 h-4 mr-2 align-middle rounded border-2 border-brand-800 dark:border-white " + (blancas ? "bg-white" : "bg-black") }),
+            "Color: ", el("strong", { texto: blancas ? "Blancas" : "Negras" })),
+          el("p", { id: "tp-ahora-rival", class: "mt-1 text-lg" }, "Rival: ", el("strong", { texto: rival ? rival.nombre : "—" }), rival && Number(rival.elo) > 0 ? " (" + rival.elo + ")" : ""));
+        if (s.tipo !== "pendiente") hijos.push(el("p", { class: "font-semibold", texto: "Resultado: " + pts(s.puntos) + (s.tipo === "incomparecencia" ? " (sin jugar)" : "") }));
+      }
+    }
+    hijos.push(el("p", { id: "tp-ahora-puesto", class: "mt-3 font-semibold" },
+      suFila ? "Puesto " + suFila.puesto + " de " + total + " · " + pts(suFila.puntos) + " tras la ronda " + k : "Sin puesto todavía: sale al terminar la ronda 1."));
+    return el("section", { id: "tp-ahora", class: "mt-3 rounded-2xl border-l-4 border-accent-500 bg-brand-50 dark:bg-brand-800 text-brand-800 dark:text-white p-4", "aria-label": "Ahora" }, hijos);
+  }
+
+  // Lo que se ve al llegar por el QR del gafete (#t=<torneo>&j=<jugador>,
+  // sin vista: ningún enlace del sitio abre así a un jugador): solo su
+  // nombre y «Ahora» (la ronda, la mesa, el color y el rival, y su puesto),
+  // sin la inscripción, las pestañas ni lo demás del torneo (lo pidió el
+  // dueño: «él solo quiere saber su mesa y su rival y su color»). Debajo, el
+  // enlace a todo el torneo. Se pone al día sola cada minuto, como la ficha.
+  function vistaGafete(t, jid, fila) {
+    const j = t.jugadores.find((x) => x.id === jid);
+    const { k, filas } = clasificacion(t);
+    const suFila = filas.find((f) => f.id === jid);
+    return el("section", { id: "tp-gafete", class: C.tarjeta + " max-w-md mx-auto", "aria-labelledby": "tp-titulo" },
+      el("p", { class: C.nota, texto: fila.nombre }),
+      el("h1", { id: "tp-titulo", tabindex: "-1", class: "font-serif text-2xl font-bold mt-1 focus:outline-none", texto: j.nombre }),
+      cajaAhora(t, jid, suFila, filas.length, k),
+      cajaSala(t, jid),
+      el("p", { class: C.nota + " mt-3", texto: "Esta página se pone al día sola cada minuto." }),
+      el("p", { class: "mt-3" }, el("a", { id: "tp-gafete-todo", href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: jid }).toString(), class: C.enlace + " text-sm font-semibold", texto: "Ver todo el torneo →" })));
+  }
+
+  // Dónde está su mesa en el salón (lo pidió el dueño: «que en el QR le salga
+  // también la imagen de dónde le corresponde jugar»): si quien organiza dijo
+  // cómo está la sala en Pareo (t.sala, js/pareo/sala.js), la frase «Fila 2 ·
+  // la 3.ª mesa desde la derecha», el plano con su mesa marcada y la foto del
+  // salón si la subió. Sin sala o sin mesa todavía (antes del pareo), nada.
+  function cajaSala(t, jid) {
+    const r = t.rondas.length - 1;
+    if (r < 0 || !t.sala || !window.PareoSala) return null;
+    const sala = PareoSala.limpiar(t.sala);
+    const mesa = mesaDe(t, r, jid);
+    if (!sala || !mesa) return null;
+    const u = PareoSala.ubicar(sala, mesa);
+    const svg = PareoSala.dibujar(sala, mesa);
+    if (!u || !svg) return null;
+    svg.setAttribute("class", "w-full h-auto mt-2");
+    return el("section", { id: "tp-sala", class: "mt-3", "aria-label": "Dónde está tu mesa" },
+      el("p", { id: "tp-sala-donde", class: "font-semibold", texto: "📍 Fila " + u.fila + " · la " + u.desdeDerecha + ".ª mesa desde la derecha" }),
+      el("p", { class: C.nota, texto: "Las filas se cuentan desde " + sala.frente + ", mirando hacia " + sala.fondo + "." }),
+      svg,
+      sala.foto ? el("img", { id: "tp-sala-foto", src: sala.foto, alt: "Foto del salón de juego", class: "mt-2 w-full rounded-lg border border-brand-200 dark:border-brand-700" }) : null);
+  }
+
   function vistaJugadores(t, jid, fila) {
     const caja = el("section", { class: C.tarjeta, "aria-labelledby": "tp-jug-titulo" });
     const orden = T.ordenInicial(t);
@@ -877,10 +966,11 @@
       el("label", { for: "tp-jugador", class: "flex flex-col text-sm max-w-md" }, el("span", { class: "font-semibold", texto: "Jugador" }), sel));
     const j = t.jugadores.find((x) => x.id === jid);
     if (!j) return caja;
-    const { filas } = clasificacion(t);
+    const { k, filas } = clasificacion(t);
     const suFila = filas.find((f) => f.id === jid);
     caja.append(el("div", { id: "tp-ficha", class: "mt-4" },
       el("p", { class: "text-lg font-bold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") }),
+      E.esDeEquipos(t) ? null : cajaAhora(t, jid, suFila, filas.length, k),
       el("p", { class: C.nota, texto: [j.institucion, Number(j.elo) > 0 ? "Elo " + j.elo : "Sin Elo", j.categoria ? "Categoría " + j.categoria : ""].filter(Boolean).join(" · ") }),
       suFila ? el("p", { class: "mt-1 font-semibold", texto: "Puesto " + suFila.puesto + " · " + puntosTexto(suFila.puntos) + " puntos" }) : null,
       E.esDeEquipos(t) ? null : botonSeguir(j.nombre),
@@ -893,15 +983,17 @@
       const color = s.color === "w" ? "Blancas" : s.color === "b" ? "Negras" : "—";
       const res = s.tipo === "pendiente" ? "jugando" : s.tipo === "bye" ? "Libre (" + puntosTexto(s.puntos) + ")"
         : s.tipo === "ausente" ? "No jugó (" + puntosTexto(s.puntos) + ")" : puntosTexto(s.puntos) + (s.tipo === "incomparecencia" ? " (sin jugar)" : "");
+      const mesa = mesaDe(t, r, jid);
       tbody.append(el("tr", { "data-ronda": String(r + 1) },
         el("td", { class: "num", texto: r + 1 }),
+        el("td", { class: "num", texto: mesa ? String(mesa) : "—" }),
         el("td", {}, rival ? el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: rival.id }).toString(), class: C.enlace, texto: rival.nombre }) : "—"),
         el("td", { class: "num", texto: rival && Number(rival.elo) > 0 ? rival.elo : "" }),
         el("td", { texto: color }),
         el("td", { class: "num", texto: res })));
     });
     caja.append(el("div", { class: "overflow-x-auto mt-3" }, el("table", { id: "tp-tabla-jugador", class: "pi-tabla" },
-      el("thead", {}, el("tr", {}, el("th", { class: "num", scope: "col", texto: "Ronda" }), el("th", { scope: "col", texto: "Rival" }),
+      el("thead", {}, el("tr", {}, el("th", { class: "num", scope: "col", texto: "Ronda" }), el("th", { class: "num", scope: "col", texto: "Mesa" }), el("th", { scope: "col", texto: "Rival" }),
         el("th", { class: "num", scope: "col", texto: "Elo" }), el("th", { scope: "col", texto: "Color" }), el("th", { class: "num", scope: "col", texto: "Puntos" }))),
       tbody)));
     const otros = el("div", { id: "tp-otros", class: "mt-6" });
@@ -986,59 +1078,25 @@
   function tarjetaAnuncio(t) {
     const an = t.anuncio || {};
     const filas = [["Fecha", [fechaTexto(t.fechaInicio), fechaTexto(t.fechaFin)].filter(Boolean).join(" al ")], ["Hora", an.hora || ""], ["Lugar", t.ciudad],
-      ["Ritmo", t.ritmo], ["Sistema", t.sistema === "todos" ? "Todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? "Eliminación directa" : "Suizo de " + (t.rondasTotales || "?") + " rondas"], ["Contacto", an.contacto || ""],
+      ["Ritmo", t.ritmo], ["Sistema", t.sistema === "todos" ? "Todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "Doble eliminación" : "Eliminación directa") : t.sistema === "keizer" ? "Keizer de " + (t.rondasTotales || 0) + " rondas" : "Suizo de " + (t.rondasTotales || "?") + " rondas"], ["Contacto", an.contacto || ""],
       ["Inscritos", t.jugadores.length ? String(t.jugadores.length) : ""]].filter(([, v]) => v);
     return el("section", { id: "tp-anuncio", class: C.tarjeta + " mb-6", "aria-labelledby": "tp-anuncio-titulo" },
       el("h2", { id: "tp-anuncio-titulo", class: "font-serif text-xl font-bold mb-3", texto: "Próximamente" }),
       el("dl", { class: "grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm" }, filas.map(([k, v]) => el("div", {}, el("dt", { class: "inline font-semibold", texto: k + ": " }), el("dd", { class: "inline", texto: v })))),
       an.texto ? el("p", { class: "text-sm mt-3 whitespace-pre-line", texto: an.texto }) : null);
   }
-  const inscripcionAbierta = (t) => !!(t.inscripcion && t.inscripcion.abierta && (!t.inscripcion.hasta || t.inscripcion.hasta >= hoy()));
+  // La inscripción la arma js/inscripcion-evento.js, el mismo módulo que usan
+  // las páginas de los eventos: con la configuración que trae el torneo
+  // publicado (`datos.inscripcion`: cierre con hora, categorías por año,
+  // campos, textos) o, sin ella, el formulario de siempre. Ver «La
+  // inscripción configurable por evento» en docs/decisiones/cuentas-y-formularios.md.
+  const inscripcionAbierta = (t) => !!(t.inscripcion && window.InscripcionEvento && InscripcionEvento.estado(InscripcionEvento.desdePublicado(t.inscripcion)).abierta);
   function formularioInscripcion(t, fila) {
-    const caja = el("section", { id: "tp-inscribir", class: C.tarjeta + " mb-6", "aria-labelledby": "tp-inscribir-titulo" },
-      el("h2", { id: "tp-inscribir-titulo", class: "font-serif text-xl font-bold mb-1", texto: "Inscribir a un jugador" }),
-      el("p", { class: C.nota + " mb-3", texto: (t.inscripcion.hasta ? "Hasta el " + fechaTexto(t.inscripcion.hasta) + ". " : "") + "Quien organiza revisa cada inscripción y te contacta si falta algo. Tu contacto lo ve solo quien organiza." }));
-    const campo = (id, etiqueta, control, obligatorio) => el("div", {},
-      el("label", { for: id, class: "block text-sm font-semibold mb-1" }, etiqueta, obligatorio ? el("span", { "aria-hidden": "true", texto: " *" }) : null), control);
-    const entrada = (id, extra) => el("input", Object.assign({ id, type: "text", autocomplete: "off", class: C.campo + " w-full" }, extra || {}));
+    // Sin categorías por año, las que ya traen sus jugadores, para elegir.
     const cats = [...new Set(t.jugadores.map((j) => String(j.categoria || "").trim()).filter(Boolean))];
-    const categoria = cats.length ? el("select", { id: "tp-i-categoria", class: C.campo + " w-full" }, el("option", { value: "", texto: "—" }), cats.map((c) => el("option", { value: c, texto: c }))) : entrada("tp-i-categoria", { maxlength: "30" });
-    const permiso = el("input", { type: "checkbox", id: "tp-i-permiso", class: "mt-1", required: true });
-    const estadoTxt = el("p", { id: "tp-i-estado", class: "text-sm font-semibold mt-3", role: "status" });
-    const enviar = el("button", { type: "submit", id: "tp-i-enviar", class: "bg-accent-500 hover:bg-accent-600 text-brand-900 font-bold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-800 focus-visible:ring-offset-2 disabled:opacity-50" }, "Mandar la inscripción");
-    const form = el("form", { id: "tp-i-form", novalidate: true },
-      el("div", { class: "grid sm:grid-cols-2 gap-3" },
-        campo("tp-i-nombre", "Nombre de quien juega", entrada("tp-i-nombre", { maxlength: "100", required: true, "aria-required": "true" }), true),
-        campo("tp-i-institucion", "Colegio, escuela o club", entrada("tp-i-institucion", { maxlength: "100" })),
-        campo("tp-i-categoria", "Categoría", categoria),
-        campo("tp-i-elo", "Elo (si tiene)", entrada("tp-i-elo", { inputmode: "numeric", maxlength: "4" })),
-        campo("tp-i-fide", "ID FIDE (si tiene)", entrada("tp-i-fide", { inputmode: "numeric", maxlength: "12" })),
-        campo("tp-i-responsable", "Quién lo inscribe", entrada("tp-i-responsable", { maxlength: "100", required: true, "aria-required": "true" }), true),
-        campo("tp-i-contacto", "Correo o teléfono de quien inscribe", entrada("tp-i-contacto", { maxlength: "120", required: true, "aria-required": "true" }), true),
-        campo("tp-i-nota", "Algo que deba saber quien organiza", entrada("tp-i-nota", { maxlength: "300" }))),
-      el("div", { class: "flex items-start gap-2 text-sm mt-3" }, permiso,
-        el("label", { for: "tp-i-permiso" }, "Acepto que mis datos y los de quien juega se usen para esta inscripción, como dice la ",
-          el("a", { href: "privacidad.html#torneos", target: "_blank", rel: "noopener", class: C.enlace, texto: "Política de privacidad" }), ". Si quien juega es menor de edad, soy su encargado o tengo su permiso.")),
-      el("div", { class: "mt-3" }, enviar), estadoTxt);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const v = (id) => ($(id).value || "").trim();
-      const falta = [["tp-i-nombre", 2], ["tp-i-responsable", 2], ["tp-i-contacto", 5]].find(([id, n]) => v(id).length < n);
-      if (falta) { estadoTxt.textContent = "Falta un dato obligatorio (los que llevan *)."; $(falta[0]).focus(); return; }
-      if (!permiso.checked) { estadoTxt.textContent = "Marca que aceptas la política de privacidad."; permiso.focus(); return; }
-      enviar.disabled = true;
-      estadoTxt.textContent = "Mandando…";
-      const r = await PareoPublicar.inscribir(fila.id, { nombre: v("tp-i-nombre"), institucion: v("tp-i-institucion"), categoria: v("tp-i-categoria"),
-        elo: v("tp-i-elo"), fideId: v("tp-i-fide"), responsable: v("tp-i-responsable"), contacto: v("tp-i-contacto"), nota: v("tp-i-nota") });
-      enviar.disabled = false;
-      if (!r.ok) { estadoTxt.textContent = r.error || "No se pudo mandar. Revisa la conexión e intenta de nuevo."; return; }
-      const nombre = v("tp-i-nombre");
-      form.reset();
-      estadoTxt.textContent = "✓ Inscripción de " + nombre + " enviada. Quien organiza la revisa; si quieres, inscribe a otra persona.";
-      $("tp-i-nombre").focus();
-    });
-    caja.append(form);
-    return caja;
+    return InscripcionEvento.caja(InscripcionEvento.desdePublicado(t.inscripcion, {
+      torneo: fila.id, prefijo: "tp-i", idCaja: "tp-inscribir", clase: C.tarjeta + " mb-6", categoriasLibres: cats,
+    }));
   }
 
   // La ficha del jugador entre torneos: los otros torneos publicados donde
@@ -1137,7 +1195,7 @@
       return;
     }
     if (silencioso && abierto && abierto.fila.actualizado === fila.actualizado) {
-      const a = $("tp-actualizado"); if (a) a.textContent = "Actualizado: " + (window.HoraCR ? HoraCR.fechaHora(fila.actualizado) : fila.actualizado) + " · se vuelve a leer cada minuto";
+      const a = $("tp-actualizado"); if (a) a.textContent = "Actualizado: " + (window.HoraCR ? HoraCR.fechaHora(fila.actualizado) : fila.actualizado) + " · se pone al día solo, en vivo";
       return;
     }
     if (fila.organizador_id) await organizadorCompleto(fila.organizador_id);
@@ -1151,7 +1209,8 @@
     const t = fila.datos;
     document.title = fila.nombre + " — Torneos en Pareo Integral | Ajedrez Integral";
     let jid = ruta.j;
-    if (!jid && ruta.n) { const j = t.jugadores.find((x) => x.nombre === ruta.n); if (j) jid = j.id; }
+    // Por el nombre si no hay id, o si el id ya no está (un enlace viejo).
+    if ((!jid || !t.jugadores.some((x) => x.id === jid)) && ruta.n) { const j = t.jugadores.find((x) => x.nombre === ruta.n); if (j) jid = j.id; }
     const vista = ruta.v || (jid ? "jugadores" : "clasificacion");
     // Lo que se está mirando no se pierde al volver a pintar (el buscador, el foco).
     const buscado = silencioso && $("tp-buscar-mesa") ? $("tp-buscar-mesa").value : "";
@@ -1159,6 +1218,11 @@
     // anuncio sin jugadores no tiene nada más que mostrar. (El formulario no
     // se vuelve a pintar con la relectura de cada minuto: se perdería lo escrito.)
     if (silencioso && $("tp-i-form") && $("tp-i-form").contains(document.activeElement)) return;
+    if (jid && !ruta.v && !E.esDeEquipos(t) && t.jugadores.some((x) => x.id === jid)) {
+      caja.replaceChildren(vistaGafete(t, jid, fila));
+      if (foco && $(foco)) $(foco).focus(); else if (!foco) $("tp-titulo").focus();
+      return;
+    }
     const previo = !t.rondas.length ? [tarjetaAnuncio(t), inscripcionAbierta(t) ? formularioInscripcion(t, fila) : null] : [];
     if (!t.jugadores.length) { caja.replaceChildren(cabecera(fila, t), ...previo.filter(Boolean)); if (!foco) $("tp-titulo").focus(); return; }
     caja.replaceChildren(cabecera(fila, t), ...previo.filter(Boolean), ...[cajaSeguidos(t)].filter(Boolean), pestanas(vista),
@@ -1894,8 +1958,43 @@
     $("tp-titulo").focus();
   }
 
+  // El toque de la función al poner al día el torneo abierto (ver la
+  // cabecera). Los toques se juntan: una relectura cada TOQUE_MS como mucho,
+  // y con la pestaña escondida, una sola al volver a la vista.
+  const TOQUE_MS = 3000;
+  let canalVivo = null, toqueEspera = null, toqueUltimo = 0, toquePendiente = false;
+  function releerPorToque(idT) {
+    if (leerRuta().t !== idT) return;
+    if (document.visibilityState !== "visible") { toquePendiente = true; return; }
+    if (toqueEspera) return;
+    toqueEspera = setTimeout(() => {
+      toqueEspera = null; toqueUltimo = Date.now();
+      if (leerRuta().t === idT) pintarTorneo(leerRuta(), true);
+    }, Math.max(0, toqueUltimo + TOQUE_MS - Date.now()));
+  }
+  function escucharTorneo(idT) {
+    if (canalVivo && canalVivo.idT === idT) return;
+    dejarDeEscuchar();
+    if (!window.sb || !window.sb.channel) return;
+    try {
+      const canal = window.sb.channel("pareo-publico-" + idT);
+      canal.on("broadcast", { event: "actualizado" }, () => releerPorToque(idT));
+      canal.subscribe();
+      canalVivo = { idT, canal };
+    } catch (e) { canalVivo = null; /* sin Realtime: queda la vuelta de cada minuto */ }
+  }
+  function dejarDeEscuchar() {
+    if (canalVivo) { try { window.sb.removeChannel(canalVivo.canal); } catch (e) { /* ya estaba cerrado */ } }
+    canalVivo = null; toquePendiente = false;
+    if (toqueEspera) { clearTimeout(toqueEspera); toqueEspera = null; }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && toquePendiente && canalVivo) { toquePendiente = false; releerPorToque(canalVivo.idT); }
+  });
+
   async function pintar() {
     if (refresco) { clearInterval(refresco); refresco = null; }
+    if (!leerRuta().t) dejarDeEscuchar();
     const ruta = leerRuta();
     if (ruta.o && !ruta.t) { abierto = null; await pintarOrganizador(ruta.o); return; }
     await cargarExternos();
@@ -1926,6 +2025,7 @@
       return;
     }
     await pintarTorneo(ruta, false);
+    escucharTorneo(ruta.t);
     refresco = setInterval(() => {
       if (document.visibilityState === "visible" && leerRuta().t === ruta.t) pintarTorneo(leerRuta(), true);
     }, REFRESCO_MS);
