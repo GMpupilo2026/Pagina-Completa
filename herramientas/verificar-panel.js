@@ -2185,6 +2185,29 @@ async function pruebaPrimerPasoProfesor(browser) {
 
 /* Que la página SE VEA, no solo que funcione. Es lo que verificar-css.js no
    puede mirar acá, porque todo esto solo existe con la sesión iniciada. */
+/* El encabezado en el celular. Las cosas de la derecha (el rol, «Ver como»,
+   la campana, Contraseña y Cerrar sesión) iban en una fila que no partía: en
+   un celular de 360 px la página quedaba más ancha que la pantalla y «Cerrar
+   sesión» salía cortado, sobre todo a quien administra (lleva además el
+   selector «Ver como»). Se mide la página y cada control, no la clase. */
+async function pruebaEncabezadoCelular(browser) {
+  console.log("\n=== El encabezado entra en el celular ===");
+  for (const [quien, perfil] of [["la alumna", ALUMNA], ["la profesora", PROFE], ["quien administra", ADMIN]]) {
+    for (const ancho of [360, 320]) {
+      const { page, ctx } = await panel(browser, [perfil], perfil.id, { viewport: { width: ancho, height: 740 } });
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const fila = document.getElementById("logout-btn").parentElement;
+        const fuera = Array.from(fila.children).filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > window.innerWidth + 1)
+          .map((e) => e.id || e.tagName);
+        return { pagina: document.documentElement.scrollWidth <= window.innerWidth, fuera, cerrar: document.getElementById("logout-btn").checkVisibility() };
+      });
+      igual(quien + ", a " + ancho + " px: la página no se ensancha y ningún control se sale", m, { pagina: true, fuera: [], cerrar: true });
+      await ctx.close();
+    }
+  }
+}
+
 async function pruebaPantalla(browser) {
   console.log("\n=== Que la página se vea ===");
   const { page, ctx } = await panel(browser, [PROFE], "u-profe", { colorScheme: "dark" });
@@ -3567,6 +3590,7 @@ const PRUEBAS = [
   pruebaRegistroResumen,
   pruebaUltimaClase,
   pruebaPantalla,
+  pruebaEncabezadoCelular,
 ];
 
 (async () => {

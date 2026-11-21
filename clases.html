@@ -71,7 +71,10 @@
                         <p id="panel-subtitulo" class="text-brand-500 dark:text-brand-300 text-sm mt-0.5">Este es tu panel de Clases. Elige a dónde quieres ir.</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-3">
+                <!-- Parte en renglones cuando no cabe: en un celular, a quien
+                     da clase o administra «Cerrar sesión» se le salía de la
+                     pantalla y la página quedaba más ancha (flex-wrap). -->
+                <div class="flex items-center flex-wrap gap-x-3 gap-y-2 min-w-0 max-w-full">
                     <span id="role-badge" class="text-xs font-bold uppercase tracking-wide px-3 py-1.5 rounded-full"></span>
                     <span id="selector-clase-wrap" class="hidden items-center gap-2"></span>
                     <!-- Para quien administra: mirar la plataforma como la ve
