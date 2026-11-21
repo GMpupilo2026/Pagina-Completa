@@ -430,6 +430,14 @@ async function pruebaAspecto(browser) {
   igual("sin errores", errores, []);
   await ctx.close();
 
+  console.log("\nSi la cuenta eligió un tema en Configuración, se respeta");
+  const e = await abrir(browser, ALUMNO, ANOTADO(ALUMNO.id), { viewport: { width: 1280, height: 900 } }, "", { plataforma_tema_v1: "bosque", plataforma_tema_elegido_v1: "1" });
+  await e.page.waitForTimeout(300);
+  igual("se queda con el que eligió, y el panel con su forma", await e.page.evaluate(() => [document.documentElement.getAttribute("data-tema"), localStorage.getItem("plataforma_tema_v1"), document.body.classList.contains("jornada"), !!document.querySelector(".jornada-nav")]), ["bosque", "bosque", true, true]);
+  igual("y queda la marca para ofrecerle «Tablero de control» en Configuración", await e.page.evaluate(() => localStorage.getItem("panel_jornada_en_prueba_v1")), "1");
+  igual("sin errores", e.errores, []);
+  await e.ctx.close();
+
   console.log("\nUna cuenta que no está en la prueba recupera su tema");
   const b = await abrir(browser, ALUMNO, {}, { viewport: { width: 1280, height: 900 } }, "",
     { plataforma_tema_v1: "jornada", panel_jornada_tema_previo_v1: "bosque" });

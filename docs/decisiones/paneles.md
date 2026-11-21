@@ -5697,6 +5697,16 @@ el sitio, con una sola cuenta.
   la Academia sin guardia (`SIN_GUARDIA`: cobros, batalla naval y «Aprende
   a jugar») quedan también con el tema de antes: es aceptable para una
   cuenta en prueba.
+- **El tema que la cuenta elige manda** (21/11/2026, «respetar el fondo o
+  tema elegido»). El panel pone «jornada» solo mientras la persona no haya
+  elegido un tema en Configuración: `setPreference()` de
+  `js/temas-plataforma.js` deja `plataforma_tema_elegido_v1` y, con esa
+  marca, `temaDeLaPrueba()` ya no toca el tema. La forma del panel (menú,
+  banner, salas, portada) no depende del tema: se ve con los colores y el
+  fondo del que eligió. Para poder volver, el tema «jornada» se llama ahora
+  «Tablero de control» y Configuración lo ofrece a quien está en la prueba
+  (el panel deja `panel_jornada_en_prueba_v1`) o a quien ya lo tiene
+  puesto; a los demás sigue oculto.
 - Lo revisa `verificar-panel-jornada.js`: sin la fila, el panel no cambia;
   con ella, cinco pestañas, cada sección en la suya, buscar destapa todo, los
   puntos en Perfil y la barra abajo en el celular y a la izquierda en la
