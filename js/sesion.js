@@ -4856,9 +4856,14 @@
            El dibujo del profe Oscar con una frase, unos segundos encima de la
            clase (js/clase-stickers.js). Solo lo pone el profe y la hora es la
            de la base, como el tiempo para pensar. */
+        // Con qué avatar sale: el del profe de ESTA clase si tiene uno propio
+        // (el profe Sebas), y si no, el de la academia de quien mira.
+        function profeDeLosStickers() {
+            return window.AvatarProfeOscar ? AvatarProfeOscar.profeDeProfesor(boardOwnerId) : null;
+        }
         function pintarSticker(sticker) {
             if (!window.ClaseStickers || modoControl) return;
-            ClaseStickers.mostrar(sticker, { esProfe: isTeacher, yo: profile.id, nombreDe: nombreDeConectado });
+            ClaseStickers.mostrar(sticker, { esProfe: isTeacher, yo: profile.id, nombreDe: nombreDeConectado, profe: profeDeLosStickers() });
         }
 
         async function guardarSticker(sticker) {
@@ -8525,6 +8530,7 @@
                     contenedor: document.getElementById("students-panel"),
                     conectados: () => [...onlineStudents.keys()].map((id) => ({ id, nombre: nombreDeConectado(id) })),
                     mandar: guardarSticker,
+                    profe: profeDeLosStickers(),
                 });
             }
 

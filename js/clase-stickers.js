@@ -34,6 +34,12 @@ window.ClaseStickers = (function () {
   const BTN_FUERTE = BTN + " text-sm font-semibold px-4 py-2 bg-accent-500 hover:bg-accent-600 text-brand-900";
 
   const ruta = (id) => AVATAR.ruta(id);
+  /* El dibujo y su texto según QUIÉN lo manda: el profe de la clase con
+     avatar propio (opciones.profe, que sesion.js saca del dueño de la clase
+     con AvatarProfeOscar.profeDeProfesor) sale con el suyo en todas las
+     pantallas. Sin eso, el de la academia de quien mira, como siempre. */
+  const rutaDe = (profe, id) => (profe ? AVATAR.rutaDe(profe, id) : AVATAR.ruta(id));
+  const altDe = (profe, s) => { const a = profe && AVATAR.porIdDe(profe, s.id); return a ? a.alt : s.alt; };
   const porId = (id) => CATALOGO.find((s) => s.id === id) || null;
   const ahora = () => (window.RelojServidor ? window.RelojServidor.ahora() : Date.now());
 
@@ -97,7 +103,7 @@ window.ClaseStickers = (function () {
     if (caja) caja.hidden = true;
   }
 
-  /* opciones: { esProfe, yo, nombreDe(id) } */
+  /* opciones: { esProfe, yo, nombreDe(id), profe } */
   function mostrar(st, opciones) {
     const o = opciones || {};
     const queda = vigente(st, ahora(), o);
@@ -111,8 +117,8 @@ window.ClaseStickers = (function () {
     globo.textContent = texto;               // lo escribió el profe: textContent
     globo.hidden = !texto;
     const img = document.getElementById("clase-sticker-img");
-    img.src = ruta(s.id);
-    img.alt = s.alt;
+    img.src = rutaDe(o.profe, s.id);
+    img.alt = altDe(o.profe, s);
     const para = document.getElementById("clase-sticker-para");
     para.hidden = !(o.esProfe && st.para);
     para.textContent = st.para ? "Solo para " + (o.nombreDe ? o.nombreDe(st.para) : "un alumno") : "";
@@ -122,14 +128,14 @@ window.ClaseStickers = (function () {
     void caja.offsetWidth;
     caja.classList.add("clase-sticker-entra");
     document.getElementById("clase-sticker-voz").textContent =
-      (o.esProfe ? "Sticker enviado: " : "Tu profe te manda un sticker: ") + (texto || s.alt) + ".";
+      (o.esProfe ? "Sticker enviado: " : "Tu profe te manda un sticker: ") + (texto || altDe(o.profe, s)) + ".";
     clearTimeout(temporizador);
     temporizador = setTimeout(ocultar, queda);
     return true;
   }
 
   /* ---------- Lo que usa el profe para mandarlo ----------
-     opciones: { contenedor, conectados() → [{id, nombre}], mandar(sticker) → Promise<bool> } */
+     opciones: { contenedor, conectados() → [{id, nombre}], mandar(sticker) → Promise<bool>, profe } */
   function montarProfe(opciones) {
     const o = opciones || {};
     if (!o.contenedor || typeof o.mandar !== "function") return null;
@@ -173,12 +179,12 @@ window.ClaseStickers = (function () {
       b.dataset.sticker = s.id;
       b.setAttribute("aria-pressed", "false");
       const img = el("img");
-      img.src = ruta(s.id);
+      img.src = rutaDe(o.profe, s.id);
       img.alt = "";
       img.loading = "lazy";
       img.decoding = "async";
       b.append(img, el("span", "clase-stickers-frase", s.texto));
-      b.title = s.alt;
+      b.title = altDe(o.profe, s);
       b.addEventListener("click", () => {
         elegido = s;
         botones.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
