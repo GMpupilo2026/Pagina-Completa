@@ -94,8 +94,9 @@
     oscar: { carpeta: "img/avatar-profe-oscar", nombre: "El profe Oscar" },
     pame: { carpeta: "img/avatar-profe-pame", nombre: "La profe Pame" },
     karina: { carpeta: "img/avatar-profe-karina", nombre: "La profe Karina" },
-    // Todavía sin academia en PROFE_DE_ACADEMIA: los dibujos están, y los
-    // toma quien los pida con rutaDe("sebas", …).
+    // Sin academia en PROFE_DE_ACADEMIA: es de un profesor, no de una
+    // academia (PROFE_DE_PROFESOR). Sus alumnos lo ven en los stickers que
+    // él manda en su clase.
     sebas: { carpeta: "img/avatar-profe-sebas", nombre: "El profe Sebas" },
   };
   const PROFE_DE_ACADEMIA = {
@@ -160,6 +161,20 @@
   };
   const conSuAlt = (a) => (a ? Object.assign({}, a, { alt: altDe(a, PROFE) }) : null);
 
+  /* El avatar de un profesor en particular, por el id de su cuenta: lo que ÉL
+     manda (los stickers de su clase) sale con su dibujo, lo vea quien lo vea.
+     No cambia el resto de la plataforma de sus alumnos, que sigue saliendo de
+     la academia. Sin avatar propio, el de la academia de quien mira. */
+  const PROFE_DE_PROFESOR = {
+    "286c667c-4f1f-4806-86ce-d3c70135e5f4": "sebas",   // Sebastián Mora
+  };
+  const profeDeProfesor = (idDelProfesor) => PROFE_DE_PROFESOR[idDelProfesor] || PROFE;
+  // Un dibujo con el texto alternativo de ese profe.
+  const porIdDe = (profe, id) => {
+    const a = LISTA.find((x) => x.id === id);
+    return a ? Object.assign({}, a, { alt: altDe(a, PROFES[profe] ? profe : "oscar") }) : null;
+  };
+
   const ruta = (id) => PROFES[PROFE].carpeta + "/" + id + ".webp";
   // El dibujo de un profe en particular, sin mirar la academia de quien entró:
   // la página de un torneo muestra a su profe a todo el que la abre (la de la
@@ -168,7 +183,7 @@
   const porId = (id) => conSuAlt(LISTA.find((a) => a.id === id));
   const conFrase = () => LISTA.filter((a) => a.frase).map(conSuAlt);
 
-  window.AvatarProfeOscar = { LISTA, ALTO, PROFES, PROFE_DE_ACADEMIA, PROFE, altDe, ruta, rutaDe, porId, conFrase };
+  window.AvatarProfeOscar = { LISTA, ALTO, PROFES, PROFE_DE_ACADEMIA, PROFE_DE_PROFESOR, PROFE, altDe, ruta, rutaDe, porId, porIdDe, profeDeProfesor, conFrase };
 
   /* Lo que una página escrita a mano dice del profe Oscar, a quien ve a la
      profe Pame: un elemento con data-profe-pame="…" cambia su texto por ese

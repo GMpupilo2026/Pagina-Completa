@@ -6082,12 +6082,28 @@ profe Pame para CCDR POCOCI.
 - **En la página del torneo** la ve todo el que entra, con o sin sesión:
   ver «La profe Karina ayuda en la página» en `juegos-y-torneos.md`.
 
-### El profe Sebas: su avatar, todavía sin academia
+### El profe Sebas: el avatar de un profesor, no de una academia
 
 Pedido del dueño el 21/11/2026: «crear el avatar del profe Sebas», desde sus
-fotos. Están los dibujos y su lugar en la lista; **falta decir qué academia lo
-ve** (su línea en `PROFE_DE_ACADEMIA`), así que hoy no le sale a nadie por la
-academia: solo a quien lo pida con `rutaDe("sebas", …)`.
+fotos, y después: «solo agrega al profe Sebas para que pueda enviarle sus
+avatares a sus estudiantes». Es el primer avatar **de un profesor** y no de
+una academia.
+
+- **Lo que él manda sale con su dibujo**: los stickers de SU clase, en su
+  pantalla (el cuadro para elegirlos) y en la de sus alumnos, sea cual sea la
+  academia de quien mira. `PROFE_DE_PROFESOR` (`js/avatar-profe-oscar.js`)
+  guarda el id de su cuenta (por id: el nombre puede cambiar) y
+  `profeDeProfesor(idDelProfesor)` contesta su avatar o, si ese profesor no
+  tiene uno, el de la academia de quien mira, como siempre.
+- **No cambia el resto de la plataforma de sus alumnos**: el bot, el «¿Te
+  ayudo?» y las páginas siguen saliendo de la academia (`PROFE`). No tiene
+  línea en `PROFE_DE_ACADEMIA`.
+- **Sin migración**: `game_state.sticker` sigue siendo `{id, texto, para,
+  at}`. Quién lo manda ya se sabe —el dueño de la clase, `boardOwnerId` en
+  `js/sesion.js`—, así que `ClaseStickers.mostrar()` y `montarProfe()`
+  reciben `profe` y no hace falta guardarlo en la fila ni tocar el CHECK.
+- Otro profesor con avatar propio: sus originales, su carpeta en `PROFES` y
+  su línea en `PROFE_DE_PROFESOR`.
 
 - **Los mismos 44 dibujos**, en `herramientas/avatar-profe-sebas/originales/`
   (sin publicar) e `img/avatar-profe-sebas/`. Hechos con la generación de
@@ -6118,9 +6134,12 @@ academia: solo a quien lo pida con `rutaDe("sebas", …)`.
 - **El texto alternativo**: `altDe()` ya sabe decir «del profe Sebas» (antes
   armaba «de » + el nombre, que con un profe daba «de el profe»). Lo suyo en
   `ALT_PROPIO`: no tiene barba («mmm») y de árbitro lleva tabla de planillas.
-- **Cuando tenga academia**: su línea en `PROFE_DE_ACADEMIA` y revisar
-  `js/profe-ayuda.js`, que hasta hoy solo habló con profesoras.
-- Lo revisa `verificar-clase-stickers.js` («Los otros profes»).
+- **Si algún día lo ve una academia entera**: su línea en
+  `PROFE_DE_ACADEMIA` y revisar `js/profe-ayuda.js`, que hasta hoy solo
+  habló con profesoras.
+- Lo revisa `verificar-clase-stickers.js` («Los otros profes», «El avatar de
+  un profesor» y, en la página, el sticker del profe Sebas visto por una
+  alumna). Roto a propósito (pintando el dibujo de la academia), salta.
 
 ### La profe Pame ayuda en el panel
 
