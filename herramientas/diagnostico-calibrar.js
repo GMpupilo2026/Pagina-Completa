@@ -44,6 +44,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { Chess } = require("chess.js");
 
 const RAIZ = path.join(__dirname, "..");
 const BANCO = path.join(RAIZ, "js/diagnostico-items.js");
@@ -67,8 +68,41 @@ const DESVIO_ITEM = 250;
    calibración con la versión 5: el descuento se quedaba corto y la prueba
    sobrestimaba a los jugadores de club en 300-400 puntos. */
 const DESVIO_CORRIMIENTO = 300;
+/* Y no basta con un corrimiento parejo (calibración del 21/11/2026, con 163
+   diagnósticos). En el diagnóstico solo se pide la PRIMERA jugada, y en los
+   ejercicios de rating alto lo difícil suele venir después: los de 1400 salían
+   ~350 puntos más difíciles de lo previsto y los de 2800, ~250 más fáciles.
+   Tampoco cuesta lo mismo una primera jugada que es captura o jaque (se busca
+   primero) que una tranquila. Así que el efecto de cada grupo tiene cuatro
+   números, todos estimados con todas las respuestas del grupo a la vez:
+     corrimiento + pendiente × (rating − 2400)/100 + captura + jaque.
+   Con un corrimiento parejo, una pregunta nueva de rating 3000 entraba al
+   escalón 5 sin que nadie la hubiera contestado, cuando los mismos datos dicen
+   que vale unos 200 puntos menos. */
+const DESVIO_PARAM = { corrimiento: DESVIO_CORRIMIENTO, pendiente: 40, captura: 150, jaque: 150 };
+const RANGO_PARAM = { corrimiento: [-900, 1000, 10], pendiente: [-90, 50, 2], captura: [-400, 300, 10], jaque: [-400, 300, 10] };
 const grupoDe = (it) => (it.lichess ? it.tipo : null);
+/* Rasgos de una pregunta de Lichess: rating centrado y cómo es la primera
+   jugada (la de mover se lee con chess.js; la de opción, de su notación). */
+function rasgosDe(it) {
+  let san;
+  if (it.tipo === "jugada") {
+    const g = new Chess(it.fen);
+    const m = g.move(Object.assign({ promotion: "q" }, it.solucion));
+    san = m ? m.san : "";
+  } else san = it.opciones[it.correcta];
+  return { rating: ((it.rating || it.eloBase) - 2400) / 100, captura: /x/.test(san) ? 1 : 0, jaque: /[+#]/.test(san) ? 1 : 0 };
+}
+const efectoDe = (it, prm) => prm.corrimiento + prm.pendiente * it.rasgos.rating + prm.captura * it.rasgos.captura + prm.jaque * it.rasgos.jaque;
 const SIN_ELO = { media: 1200, desvio: 500 };
+/* Un Elo FIDE por debajo de 1400 no existe: es el piso de la lista FIDE desde
+   2024. En los datos hubo un 135 y varios 400 marcados como FIDE —gente que no
+   tiene Elo o que escribió otra cosa—, y con el margen de ± 100 de FIDE
+   anclaban la escala a un número falso: la calibración del 21/11/2026 bajaba
+   las de Lichess 530 puntos y dejaba el banco sin preguntas difíciles. Esos se
+   toman como sin Elo. */
+const FIDE_MINIMO = 1400;
+const eloDeclarado = (elo, tipo) => (tipo === "fide" && elo !== null && elo < FIDE_MINIMO ? null : elo);
 const VUELTAS = 20;
 
 const entrada = process.argv[2];
@@ -82,16 +116,20 @@ ITEMS.forEach((i) => {
   if (typeof i.eloBase !== "number") i.eloBase = BASE_POR_PESO[i.peso];
   i.elo = i.eloBase;
   i.resto = 0;   // lo que la pregunta se aparta de su grupo
+  if (grupoDe(i)) i.rasgos = rasgosDe(i);
 });
-const corrimiento = { jugada: 0, opcion_tablero: 0 };
+const parametros = {
+  jugada: { corrimiento: 0, pendiente: 0, captura: 0, jaque: 0 },
+  opcion_tablero: { corrimiento: 0, pendiente: 0, captura: 0, jaque: 0 },
+};
 
 const personas = crudo.map((c) => {
   const r = {};
   Object.keys(c.r || {}).forEach((id) => { if (porId[id]) r[id] = c.r[id] === true; });
   const n = Object.keys(r).length;
   const ns = Object.keys(c.ns || {}).length;
-  const elo = PE.eloValido(c.elo);
   const tipo = PE.ELO_TIPO_POR_ID[c.tipo] ? c.tipo : "estimado";
+  const elo = eloDeclarado(PE.eloValido(c.elo), tipo);
   return { r, n, ns, elo, tipo, v: c.v, partida: elo ? { media: elo, desvio: PE.ELO_TIPO_POR_ID[tipo].desvio } : SIN_ELO };
 }).filter((p) => p.n >= 20 && p.ns / p.n <= 0.8);
 
@@ -100,30 +138,36 @@ personas.forEach((p, k) => Object.keys(p.r).forEach((id) => { (respondidas[id] =
 
 for (let v = 0; v < VUELTAS; v++) {
   personas.forEach((p) => { p.fuerza = PE.medir(ITEMS.filter((i) => i.id in p.r), p.r, p.partida).elo; });
-  // 1. El corrimiento de cada grupo de Lichess, con todas sus respuestas juntas.
-  Object.keys(corrimiento).forEach((g) => {
+  // 1. Los parámetros de cada grupo de Lichess, con todas sus respuestas
+  //    juntas: uno por vez, dejando los otros quietos (se repite en cada vuelta).
+  Object.keys(parametros).forEach((g) => {
     const ids = Object.keys(respondidas).filter((id) => grupoDe(porId[id]) === g);
     if (!ids.length) return;
-    let mejor = corrimiento[g], max = -Infinity;
-    for (let d = -600; d <= 1000; d += 10) {
-      let lp = -0.5 * Math.pow(d / DESVIO_CORRIMIENTO, 2);
-      ids.forEach((id) => {
-        const it = porId[id];
-        const b = it.eloBase + d + it.resto, c = PE.azarDe(it);
-        respondidas[id].forEach((k) => {
-          const p = PE.probabilidad(personas[k].fuerza, b, c);
-          lp += Math.log(personas[k].r[id] ? p : 1 - p);
+    const prm = parametros[g];
+    Object.keys(prm).forEach((clave) => {
+      const [desde, hasta, paso] = RANGO_PARAM[clave];
+      let mejor = prm[clave], max = -Infinity;
+      for (let d = desde; d <= hasta; d += paso) {
+        const prueba = Object.assign({}, prm, { [clave]: d });
+        let lp = -0.5 * Math.pow(d / DESVIO_PARAM[clave], 2);
+        ids.forEach((id) => {
+          const it = porId[id];
+          const b = it.eloBase + efectoDe(it, prueba) + it.resto, c = PE.azarDe(it);
+          respondidas[id].forEach((k) => {
+            const p = PE.probabilidad(personas[k].fuerza, b, c);
+            lp += Math.log(personas[k].r[id] ? p : 1 - p);
+          });
         });
-      });
-      if (lp > max) { max = lp; mejor = d; }
-    }
-    corrimiento[g] = mejor;
+        if (lp > max) { max = lp; mejor = d; }
+      }
+      prm[clave] = mejor;
+    });
   });
-  // 2. Cada pregunta, partiendo de su base (más el corrimiento de su grupo).
+  // 2. Cada pregunta, partiendo de su base (más el efecto de su grupo).
   Object.keys(respondidas).forEach((id) => {
     const it = porId[id];
     const c = PE.azarDe(it);
-    const centro = it.eloBase + (grupoDe(it) ? corrimiento[grupoDe(it)] : 0);
+    const centro = it.eloBase + (grupoDe(it) ? efectoDe(it, parametros[grupoDe(it)]) : 0);
     let mejor = centro, max = -Infinity;
     for (let b = 100; b <= 3200; b += 10) {
       let lp = -0.5 * Math.pow((b - centro) / DESVIO_ITEM, 2);
@@ -137,8 +181,8 @@ for (let v = 0; v < VUELTAS; v++) {
     it.resto = mejor - centro;
   });
 }
-// Las de Lichess que nadie contestó también llevan el corrimiento de su grupo.
-ITEMS.forEach((it) => { if (grupoDe(it) && !respondidas[it.id]) it.elo = it.eloBase + corrimiento[grupoDe(it)]; });
+// Las de Lichess que nadie contestó también llevan el efecto de su grupo.
+ITEMS.forEach((it) => { if (grupoDe(it) && !respondidas[it.id]) it.elo = it.eloBase + efectoDe(it, parametros[grupoDe(it)]); });
 
 /* ---------- se escribe en el banco ---------- */
 let texto = fs.readFileSync(BANCO, "utf8");
@@ -157,7 +201,11 @@ const movidas = Object.keys(respondidas).map((id) => ({ id, n: respondidas[id].l
   .sort((x, y) => Math.abs(y.a - y.de) - Math.abs(x.a - x.de));
 console.log(`Diagnósticos que cuentan: ${personas.length} (${personas.filter((p) => p.elo).length} con Elo declarado).`);
 console.log(`Preguntas con respuestas: ${movidas.length} de ${ITEMS.length}. Cambiaron de escalón: ${cambiados}.`);
-console.log(`Corrimiento de las preguntas de Lichess: ${corrimiento.jugada >= 0 ? "+" : ""}${corrimiento.jugada} las de mover, ${corrimiento.opcion_tablero >= 0 ? "+" : ""}${corrimiento.opcion_tablero} las de opción.`);
+const firmado = (n) => `${n >= 0 ? "+" : ""}${n}`;
+[["jugada", "mover"], ["opcion_tablero", "opción"]].forEach(([g, nombre]) => {
+  const m = parametros[g];
+  console.log(`Lichess, las de ${nombre}: corrimiento ${firmado(m.corrimiento)}, ${firmado(m.pendiente)} por cada 100 de rating sobre 2400, captura ${firmado(m.captura)}, jaque ${firmado(m.jaque)}.`);
+});
 console.log("\nLas que más se movieron:");
 movidas.slice(0, 15).forEach((m) => console.log(`  ${m.id.padEnd(32)} ${String(m.n).padStart(3)} resp.  ${m.de} → ${m.a}`));
 
@@ -171,15 +219,26 @@ function pearson(xs, ys) {
   return sxy / Math.sqrt(sx * sy);
 }
 /* Cuánto se aparta la prueba del Elo declarado, por versión: con las
-   dificultades de antes de esta calibración y con las de ahora. */
-["3", "4", "5"].forEach((v) => {
+   dificultades de antes de esta calibración y con las de ahora. El sesgo es
+   el promedio de (prueba − Elo); el desvío, cuánto se dispersa alrededor de
+   ese promedio (lo que el sesgo no corrige). */
+const versiones = Array.from(new Set(personas.map((p) => String(p.v)))).sort();
+console.log("");
+versiones.forEach((v) => {
   const grupo = personas.filter((p) => p.elo && String(p.v) === v);
   if (!grupo.length) return;
-  const sesgo = (clave) => Math.round(grupo.reduce((s, p) => {
-    const items = ITEMS.filter((i) => i.id in p.r).map((i) => Object.assign({}, i, { elo: i[clave] }));
-    return s + PE.medir(items, p.r).elo - p.elo;
-  }, 0) / grupo.length);
-  console.log(`Versión ${v} (${grupo.length} con Elo): la prueba se aparta del Elo en ${sesgo("eloAntes")} puntos antes de calibrar y ${sesgo("elo")} después, en promedio.`);
+  const resumen = (clave) => {
+    const m = grupo.map((p) => {
+      const items = ITEMS.filter((i) => i.id in p.r).map((i) => Object.assign({}, i, { elo: i[clave] }));
+      return PE.medir(items, p.r).elo;
+    });
+    const d = m.map((x, k) => x - grupo[k].elo);
+    const media = d.reduce((s, x) => s + x, 0) / d.length;
+    const desvio = Math.sqrt(d.reduce((s, x) => s + (x - media) ** 2, 0) / d.length);
+    const r = grupo.length >= 3 ? `, correlación ${pearson(m, grupo.map((p) => p.elo)).toFixed(2)}` : "";
+    return `${media >= 0 ? "+" : ""}${Math.round(media)} (desvío ${Math.round(desvio)}${r})`;
+  };
+  console.log(`Versión ${v} (${grupo.length} con Elo): prueba − Elo = ${resumen("eloAntes")} antes de calibrar y ${resumen("elo")} después.`);
 });
 const conElo = personas.filter((p) => p.elo);
 if (conElo.length >= 5) {

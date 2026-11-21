@@ -2794,6 +2794,50 @@ inflado respecto al Elo de lo que se supuso, y en el diagnóstico no hay reloj.
     cada `update` exige la fecha exacta del diagnóstico y que todavía no tenga
     `recalibrado` (así no se aplica dos veces).
 
+#### La calibración del 21 de noviembre de 2026 (y la versión 7)
+
+Con 163 diagnósticos que cuentan (73 con Elo declarado, 35 de ellos de la
+versión 6), la prueba de la versión 6 se apartaba del Elo en **+151 puntos**
+(desvío 281, correlación 0,44). Al calibrar con el modelo de antes, el
+corrimiento de las de mover daba −530 y el banco se quedaba sin escalón 5.
+
+- **Un Elo FIDE por debajo de 1400 cuenta como «sin Elo»** en el calibrador
+  (`FIDE_MINIMO`): no existe desde 2024, y en los datos había un 135 y varios
+  400 marcados FIDE que, con el margen de ± 100, anclaban la escala a un número
+  falso. Eran seis; **no era la causa**: con o sin ellos, el corrimiento daba
+  −560 o −530.
+- **La causa es que el diagnóstico pide solo la PRIMERA jugada.** El rating de
+  Lichess mide el ejercicio entero, y en los de rating alto lo difícil viene
+  después de la primera jugada: los de 1400 salían ~350 puntos más difíciles de
+  lo previsto y los de 2800, ~250 más fáciles. Una primera jugada que es captura
+  o jaque se encuentra antes que una tranquila.
+- **El calibrador estima ahora cuatro números por grupo** (mover, opción), con
+  todas las respuestas juntas: corrimiento + pendiente × (rating − 2400)/100 +
+  captura + jaque. Salió, en las de mover, −500, −78 por cada 100 de rating,
+  −100 si es captura, −60 si es jaque; en las de opción, −340, −66, +90 y −30.
+  Con un corrimiento parejo, una pregunta nueva de rating 3000 habría entrado al
+  escalón 5 sin que nadie la contestara, cuando los mismos datos dicen que vale
+  unos 200 puntos menos: **por eso no se agregaron preguntas nuevas de Lichess**.
+  Para llegar a 2000 aquí, un ejercicio necesita rating ≥ ~3200 y una primera
+  jugada tranquila, y en la tabla hay 48 de 3000 o más (ninguno con el filtro de
+  calidad), 3 mates de 2900 o más y 1 apertura.
+- **La versión 7 casi no tiene escalón 5.** Tras calibrar quedaron dos preguntas
+  de escalón 5 en todo el banco (una de finales, una de maestría). Las cuotas de
+  escalón 5 de material, apertura, táctica, mate, estrategia y cálculo, y una de
+  finales, pasaron al escalón 4 (`FORMA`). La mitad de la prueba sigue siendo de
+  escalones 4 y 5, y vale 186 puntos en vez de 198. Reglas no se tocó: con la
+  calibración tiene sus dos de escalón 4. **Ojo:** material y mate usan hoy todas
+  sus preguntas de escalón 4 (3 de 3 y 4 de 4), así que esa parte de la prueba
+  sale siempre igual hasta que haya más preguntas de ~1700-2000 en esas áreas.
+- Después de calibrar, versión 6: +151 → **−40** (desvío 281 → 240, correlación
+  0,44 → 0,48); versión 5: +59 → +22 (desvío 188, correlación 0,78); versión 4,
+  sin cambio (+135, desvío 255, correlación 0,68). Correlación con el Elo de las
+  73 personas: 0,61 la fuerza medida, 0,53 el porcentaje. Es cota optimista
+  (mismas personas con que se calibró).
+- **Los resultados ya rendidos no se recalcularon**: guardan su `medicion` y se
+  siguen leyendo así. Una prueba de la versión 6 a medias se descarta con aviso,
+  como en cada cambio de `VERSION`.
+
 #### Cómo se rehace
 
 - Preguntas de Lichess: exportar candidatos (la consulta está en la cabecera

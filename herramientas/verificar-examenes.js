@@ -387,11 +387,13 @@ async function main() {
     // nada y nadie se enteraría.
     // (a) Sobre exámenes REALES del banco: 20 de lo más fácil contra 20
     // de lo más difícil. La fórmula tiene que separarlos de verdad, no
-    // quedarse las dos veces en el mínimo.
+    // quedarse las dos veces en el mínimo. «Lo más difícil» son los
+    // escalones 4 y 5: desde la versión 7 del diagnóstico casi no quedan
+    // preguntas de escalón 5 (dos en todo el banco).
     const tFacil = B.minutosRecomendados(
       B.armar({ fuente: "areas", areas: [], cantidad: 20, dificultad: { min: 1, max: 1 }, semilla: 11 })).minutos;
     const tDuro = B.minutosRecomendados(
-      B.armar({ fuente: "areas", areas: [], cantidad: 20, dificultad: { min: 5, max: 5 }, semilla: 11 })).minutos;
+      B.armar({ fuente: "areas", areas: [], cantidad: 20, dificultad: { min: 4, max: 5 }, semilla: 11 })).minutos;
     ok(tDuro > tFacil,
       `20 preguntas difíciles (${tDuro} min) deberían pedir más que 20 fáciles (${tFacil} min)`);
 
