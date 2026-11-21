@@ -60,7 +60,7 @@ begin
   r := public.arena_buscar(T); o := o || ' | despues=' || (r->>'estado');
   execute 'reset role';
   perform set_config('request.jwt.claims', '', true);
-  select t.status || '/' || jsonb_array_length(t.winner_ids) || '/' || (t.finished_at = t.arena_termina) into v from public.tournaments t where t.id = T; o := o || ' | fin=' || v;
+  select tt.status || '/' || jsonb_array_length(tt.winner_ids) || '/' || (tt.finished_at = tt.arena_termina) into v from public.tournaments tt where tt.id = T; o := o || ' | fin=' || v;
   select count(*)::text into v from public.public_tournament_champions where tournament_id = T; o := o || ' | campeones=' || v;
   select string_agg(status, ',') into v from public.tournament_rounds where tournament_id = T; o := o || ' | ronda=' || v;
 
