@@ -55,7 +55,7 @@ function sinTrackSuelto() {
     });
   }
   igual("todo anuncio sale por anunciarPresencia()", sueltos, []);
-  const sesion = fs.readFileSync(path.join(raiz, "js/sesion.js"), "utf8");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   igual("y track() aparece una sola vez en js/sesion.js", (sesion.match(/presenceChannel\.track\(/g) || []).length, 1);
 }
 

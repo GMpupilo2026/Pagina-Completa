@@ -1966,6 +1966,51 @@ Se comprobó que el código movido es idéntico, línea por línea sin la sangr�
   página. Sin esa línea, un verificador que busca algo del código de la clase
   dejaría de encontrarlo, y podría pasar sin comprobar nada.
 
+#### El 21/11: partido por herramienta
+
+Seguía en 8600 líneas, y era lo que más se usa y lo que más miedo daba
+tocar. Se partió en seis archivos más, uno por herramienta:
+
+- `js/clase-tablero.js`: el historial con sus variantes y comentarios, la
+  vista que siguen los alumnos, girar y coordenadas, el color de las flechas,
+  navegar, ocultar las piezas, el editor y el modo libre, deshacer y el motor;
+- `js/clase-turnos.js`: la mano y la fila de manos, el elegido, los turnos,
+  la ronda de voz y el fin del turno (la llamada en sí sigue en
+  `js/clase-llamada.js`) y el tiempo para pensar;
+- `js/clase-proyector.js`: el proyector, «Ver como alumno» y el control remoto;
+- `js/clase-preguntas.js`: preguntar, la pregunta de salida, opciones y
+  resultados, las respuestas en el tablero, la referencia del motor y la
+  tarjeta de la pregunta del alumno;
+- `js/clase-ejercicios.js`: Táctica por tema y Habilidades;
+- `js/clase-practica.js`: practicar contra el motor y entre alumnos, el
+  reloj, mirar y ayudar, revisar los intentos y la tarjeta del alumno.
+
+Presentaciones, invitados y la llamada ya tenían su archivo. En `sesion.js`
+queda el estado compartido, la presencia, el plan, el chat, abrir y cerrar la
+clase y el arranque.
+
+- **Esta vez los módulos SOLO DECLARAN** (funciones y variables con un valor
+  fijo), no enganchan nada arriba. Lo que `sesion.js` hacía suelto en medio
+  de esas funciones (enganchar botones, un `setInterval`, una
+  `const x = document.getElementById(…)`) o se quedó en `sesion.js` en su
+  lugar, o va tal cual dentro de una función `conectar…()` del módulo que
+  `sesion.js` llama en el mismo punto exacto (ahí queda la línea
+  «→ js/clase-….js»). Así el orden en que corre todo es el de antes. Partirlo
+  en pedazos seguidos habría sido más fácil y no servía: el
+  `setInterval(tickRelojPractica, 250)` arrancaba en un pedazo y, con la red
+  lenta, podía llamar a una función del pedazo siguiente antes de que el
+  navegador lo bajara.
+- **Se movió con un script (acorn) y se comprobó con otro**: quitando lo que
+  pasó a los módulos y metiendo cada `conectar…()` en su llamada, la lista de
+  sentencias de `sesion.js` es la de antes, una por una sin la sangría; y las
+  3834 cadenas y plantillas son idénticas (las líneas de adentro de una
+  plantilla no se tocaron al quitar la sangría).
+- **Los verificadores ya no leen `js/sesion.js` solo**: leen
+  `leerCodigo("sesion.html")` de `herramientas/lib/codigo-de-pagina.js`, que
+  junta todas las partes. Los que recortaban una función hasta la llave con
+  8 espacios ahora buscan la llave con la misma sangría que su `function`: en
+  un módulo es ninguna, y una llave de 8 espacios es de adentro.
+
 ### Treinta alumnos a la vez: la reconexión y los anuncios de la tanda
 
 Revisión del 3/10/2026, antes de una clase con 30 alumnos (la más grande hasta

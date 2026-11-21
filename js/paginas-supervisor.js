@@ -65,6 +65,7 @@
         ] },
         { title: "Tu cuenta", tiles: [
             { emoji: "⚙️", label: "Configuración", desc: "Tu perfil y contraseña", href: "configuracion.html" },
+            { emoji: "❓", label: "Ayuda", desc: "Qué puedes hacer en la Academia, paso a paso según tu rol", href: "ayuda.html" },
         ] },
     ];
 

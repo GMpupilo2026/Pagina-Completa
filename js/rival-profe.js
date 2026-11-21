@@ -12,6 +12,8 @@
  *   - cambia de gesto con cada cosa (la cara salta o se sacude) y, mientras
  *     piensa, pone cara de «mmm»;
  *   - si tardas, se aburre («Estoy esperando…», «¿Te dormiste?»);
+ *   - si le toca pensar y va perdiendo, pide tablas de broma
+ *     («Pa pa pa pa… ¿tablas?»);
  *   - en los niveles 1 y 2, de vez en cuando deja una pieza colgando A
  *     PROPÓSITO y lo avisa con una pista: si la tomas, te felicita; si no,
  *     te dice que había algo gratis. Es el modo «sparring»: practicar a ver
@@ -61,6 +63,7 @@
       { id: "regalo-pobrecillo", cara: "pobrecillo", texto: "Pobrecillo, ni la vio venir." },
       { id: "regalo-esa-no-era", cara: "esa-no-es", texto: "Esa no era. Te lo digo por si acaso." },
       { id: "regalo-nam", cara: "risa", texto: "Mmm… ¡ñam! Pieza gratis, lo mejor." },
+      { id: "regalo-lindo", cara: "muy-bien", texto: "¡Aaaah, lindo!" },                            // del profe
     ],
     golpe: [
       { id: "golpe-esa-vara", cara: "esa-vara", texto: "¡Esa vara!" },                              // del profe
@@ -125,6 +128,10 @@
       { id: "ganas-revancha", cara: "felicidades", texto: "Felicidades. Muy bien, muy bien… pero quiero la revancha de una vez." },
       { id: "ganas-no-cuentes", cara: "wow", texto: "Está bien, me ganaste. Muy bien… pero no le cuente a nadie." },
     ],
+    // Le toca pensar y va perdiendo: pide tablas de broma (ver trasTuJugada).
+    abajo: [
+      { id: "abajo-tablas", cara: "mmm", texto: "Pa pa pa pa… ¿tablas?" },                        // del profe
+    ],
     tablas: [
       { id: "tablas-poquito", cara: "casi", texto: "Tablas. Te salvaste por poquito." },
       { id: "tablas-por-hoy", cara: "esa-vara", texto: "¿Tablas? Bueno, lo dejamos así… pero solo por hoy." },
@@ -145,6 +152,13 @@
     if (d >= UMBRAL) return "regalo";
     if (d <= -UMBRAL) return "golpe";
     return null;
+  }
+
+  /* ¿Le toca pensar yendo abajo? Ya perdía por UMBRAL antes de tu jugada y
+     tu jugada no le ganó nada más (eso lo comenta «golpe», tras su respuesta);
+     y no lo dijo en sus últimas 6 jugadas, para que no canse. */
+  function vaPerdiendo(antes, ahora, desdeLaUltima) {
+    return antes <= -UMBRAL && ahora > antes - UMBRAL && desdeLaUltima >= 6;
   }
 
   /* Una jugada del bot que deja algo colgando a propósito: una que el rival
@@ -201,6 +215,7 @@
     jugadasBot: 0,
     ultimoRegalo: -99,   // en qué jugada del bot dejó el último regalo
     regaloPendiente: null,
+    ultimoAbajo: -99,    // en qué jugada del bot pidió tablas de broma por última vez
     ultimaFrase: "",
     espera: [],
   };
@@ -219,8 +234,12 @@
   /* ── La pantalla ─────────────────────────────────────────────────────────── */
   let panel = null, marcoCara = null, imgCara = null, globo = null;
 
-  function ruta(id) { return window.AvatarProfeOscar ? window.AvatarProfeOscar.ruta(id) : ""; }
-  function altDe(id) { const a = window.AvatarProfeOscar && window.AvatarProfeOscar.porId(id); return a ? a.alt : ""; }
+  // El profe que hace de rival: el de la academia, o el propio de un profesor
+  // con avatar (AvatarProfeOscar.profeDelRival).
+  // (o el del profesor de un alumno: eso lo sabe la base, ver preparar()).
+  let PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.profeDelRival()) || "oscar";
+  function ruta(id) { return window.AvatarProfeOscar ? window.AvatarProfeOscar.rutaDe(PROFE_ACTUAL, id) : ""; }
+  function altDe(id) { const a = window.AvatarProfeOscar && window.AvatarProfeOscar.porIdDe(PROFE_ACTUAL, id); return a ? a.alt : ""; }
 
   function crearPanel() {
     if (panel) return;
@@ -240,7 +259,7 @@
     caja.className = "min-w-0 flex-1";
     const nombre = document.createElement("p");
     nombre.className = "text-xs font-semibold uppercase tracking-wide text-brand-500 dark:text-brand-300 mb-1";
-    nombre.textContent = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFES[window.AvatarProfeOscar.PROFE].nombre) || "El profe Oscar";
+    nombre.textContent = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFES[PROFE_ACTUAL].nombre) || "El profe Oscar";
     globo = document.createElement("p");
     globo.className = "rival-globo rounded-xl px-3 py-2 text-sm bg-brand-100 dark:bg-brand-800 text-brand-800 dark:text-white";
     globo.setAttribute("aria-live", "polite");
@@ -289,10 +308,20 @@
      mientras la del profe está encendida (`data-voz-propia`). */
   const CLAVE_VOZ = "rival_profe_voz_v1";
   const MEDIOS = window.RivalProfeMedios || { voces: [], cuadros: {} };
-  const PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE) || "oscar";
-  const VOCES = new Set(PROFE_ACTUAL === "oscar" ? MEDIOS.voces || [] : []);
-  const CUADROS = new Set((MEDIOS.cuadros || {})[PROFE_ACTUAL] || []);
-  const ENCUADRE = (MEDIOS.encuadre || {})[PROFE_ACTUAL] || {};
+  // Lo que depende del profe que hace de rival. Se vuelve a armar si la base
+  // dice que le toca otro (un alumno del profe Sebas), antes de crear el panel.
+  let VOCES, CUADROS, ENCUADRE, ACERCAR, ARRIBA;
+  function fijarProfe(profe) {
+    PROFE_ACTUAL = profe;
+    VOCES = new Set(PROFE_ACTUAL === "oscar" ? MEDIOS.voces || [] : []);
+    CUADROS = new Set((MEDIOS.cuadros || {})[PROFE_ACTUAL] || []);
+    ENCUADRE = (MEDIOS.encuadre || {})[PROFE_ACTUAL] || {};
+    // Los profes con la cabeza chica en el dibujo (el profe Sebas) van más
+    // cerca: la imagen más grande y subida hasta donde empieza el pelo.
+    ACERCAR = (MEDIOS.acercar || {})[PROFE_ACTUAL] || null;
+    ARRIBA = (MEDIOS.arriba || {})[PROFE_ACTUAL] || {};
+  }
+  fijarProfe(PROFE_ACTUAL);
   const UMBRAL_BOCA = 0.06;   // volumen (0-1) desde el que la boca se abre
   let vozEncendida = true;
   try { vozEncendida = window.localStorage.getItem(CLAVE_VOZ) !== "no"; } catch (e) { /* sin almacenamiento: encendida */ }
@@ -411,6 +440,11 @@
     const centro = ENCUADRE[id];
     if (centro != null) marcoCara.style.setProperty("--rival-centro", centro);
     else marcoCara.style.removeProperty("--rival-centro");
+    if (ACERCAR) {
+      marcoCara.style.setProperty("--rival-alto", ACERCAR);
+      // cuánto sube, en % del alto de la caja
+      marcoCara.style.setProperty("--rival-sube", ((ARRIBA[id] || 0) * ACERCAR / 100).toFixed(1));
+    }
     pintarCuadro();
     if (conAnimacion) animar(marcoCara, SACUDIDA.has(id) ? "rival-sacudida" : "rival-salto");
   }
@@ -447,6 +481,7 @@
     estado.jugadasBot = 0;
     estado.ultimoRegalo = -99;
     estado.regaloPendiente = null;
+    estado.ultimoAbajo = -99;
     estado.valorTrasBot = ad ? valorDe(ad) : 0;
     decir("saludo");
     parpadear();
@@ -465,6 +500,11 @@
       return;
     }
     if (/\+$/.test(texto || "") && azar() < 0.6) { decir("jaqueTuyo"); return; }
+    if (vaPerdiendo(estado.valorTrasBot, valorDe(ad), estado.jugadasBot - estado.ultimoAbajo) && azar() < 0.35) {
+      estado.ultimoAbajo = estado.jugadasBot;
+      decir("abajo");          // piensa, pero pide tablas de broma
+      return;
+    }
     ponerCara("mmm", false);   // piensa
   }
 
@@ -547,20 +587,34 @@
   }
 
   /* ── ¿Le toca a esta cuenta? ─────────────────────────────────────────────── */
+  /* Le toca a las cuentas de la prueba (`vistas_en_prueba`) y, sin anotarlos
+     uno por uno, a un profesor con avatar propio y a SUS alumnos (el profe
+     Sebas): ellos lo ven a él de rival. Quién es alumno de quién lo contesta
+     la base (`es_mi_profesor`), no una lista en la página.
+     Devuelve { profe } con el profe que hace de rival, o null si no le toca. */
   async function corresponde() {
     const sb = window.sb;
-    if (!sb || !sb.auth) return false;
+    if (!sb || !sb.auth) return null;
     const { data: ses } = await sb.auth.getSession();
     const uid = ses && ses.session && ses.session.user && ses.session.user.id;
-    if (!uid) return false;
+    if (!uid) return null;
+    const propios = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE_DE_PROFESOR) || {};
+    for (const idProfe of Object.keys(propios)) {
+      if (idProfe === uid) return { profe: propios[idProfe] };
+      try {
+        const r = await sb.rpc("es_mi_profesor", { p_profe: idProfe });
+        if (r && !r.error && r.data === true) return { profe: propios[idProfe] };
+      } catch (e) { /* sin esa respuesta: sigue con la prueba */ }
+    }
     const r = await sb.from("vistas_en_prueba").select("vista").eq("profile_id", uid).eq("vista", "rival_profe").maybeSingle();
-    return !!(r && !r.error && r.data);
+    return r && !r.error && r.data ? { profe: PROFE_ACTUAL } : null;
   }
 
   async function preparar() {
-    try {
-      if (!(await corresponde())) return;
-    } catch (e) { return; }
+    let toca = null;
+    try { toca = await corresponde(); } catch (e) { return; }
+    if (!toca) return;
+    if (toca.profe !== PROFE_ACTUAL) fijarProfe(toca.profe);
     estado.activo = true;
     crearCasilla();
     crearPanel();
@@ -569,8 +623,10 @@
   window.RivalProfe = {
     get activo() { return estado.activo; },
     FRASES, UMBRAL,
-    juzgarIntercambio, buscarRegalo,
+    juzgarIntercambio, buscarRegalo, vaPerdiendo,
     alEmpezar, trasTuJugada, elegirJugada, trasSuJugada, alTerminar, alRendirte,
+    corresponde,
+    get profe() { return PROFE_ACTUAL; },
     // Para el verificador: activar sin base y fijar el azar.
     _probar(opciones) {
       estado.activo = true;

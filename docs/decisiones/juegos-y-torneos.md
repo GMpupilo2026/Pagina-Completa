@@ -229,13 +229,26 @@ dibujo, ni voz, ni frases): se tomó la receta.
   frases, igualados en volumen, y escogió la puerta (`agate`, más un poco de
   compresión y el volumen llevado a −17 dB de promedio). El quitarruido de
   antes (`afftdn` + `loudnorm` de una pasada) «sonaba feo»: deja la voz
-  metálica y loudnorm sube el ruido en las pausas. Al cambiar el arreglo, el
+  metálica y loudnorm sube el ruido en las pausas. Pero oída en el sitio, la
+  puerta sola todavía dejaba «un ruido de fondo»: era el **zumbido de la
+  corriente** (60 Hz y sus múltiplos, medido en los tramos callados), que la
+  puerta solo apaga entre palabras y que el volumen subía junto con la voz.
+  Ahora lo cortan muescas finas en 60, 120… 480 Hz, más un quitarruido muy
+  suave (`afftdn` nr=8, que no deja la voz metálica) y nada arriba de 9 kHz:
+  el zumbido bajó unos 17 dB, y el profe escogió esa versión en una segunda
+  comparación. Al cambiar el arreglo, el
   script vuelve a convertir todas las frases (guarda la huella del arreglo en
   `grabaciones/.arreglo`). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
   de las mismas frases. Mientras falta la grabación de una frase, la dice la
   voz del navegador; la profe Pame nunca usa las grabaciones del profe. Hay
   frases suyas de verdad, de las que dice en clase («¡Esa vara!», «Esa y no
-  otra», «Huelo algo en la posición»). Un botón del panel la apaga
+  otra», «Huelo algo en la posición», «¡Aaaah, lindo!»). Y una con un momento
+  propio, pedido por él el 21/11: **«Pa pa pa pa… ¿tablas?», cuando le toca
+  pensar y va perdiendo** (`abajo`). Sale solo si ya perdía por 2,5 peones
+  ANTES de tu jugada y tu jugada no le ganó otra cosa (eso lo comenta
+  «golpe» tras su respuesta, y salían las dos seguidas), con una probabilidad
+  de 35 % y no más de una vez cada 6 jugadas suyas (`vaPerdiendo()`, lo
+  prueba el verificador). Un botón del panel la apaga
   (`rival_profe_voz_v1`), y la voz de todo el sitio no lee el globo encima
   (`data-voz-propia`, en `js/voz-pagina.js`).
 - **La boca y el parpadeo salen de cuadros dibujados**, no de deformar la
@@ -259,6 +272,26 @@ dibujo, ni voz, ni frases): se tomó la receta.
   (32 MB que salen iguales): `rival-profe-medios.py` corre el programa antes
   de convertir. Si un dibujo del profe reemplaza un original, hay que volver a
   medir esa cara.
+- **La profe Pame y la profe Karina también parpadean y abren la boca**
+  (pedido del 21/11/2026). Sus caras están medidas a mano igual que las de
+  Oscar, en `CARAS["pame"]` y `CARAS["karina"]` del mismo programa. Muchas de
+  sus caras ya guiñan un ojo, y en esas solo se cierra el abierto. No se cierran
+  con el método de Oscar (`cerrar_ojos_ajustado`): las pestañas largas de Pame y
+  los anteojos de Karina se unen con lo oscuro de alrededor, así que la caja del
+  ojo crecía hasta tapar el pelo o el marco, y el párpado borraba los anteojos.
+  Por eso:
+  - la caja del ojo sale del **blanco** del ojo, más el iris que lo toca (si
+    mira de lado, el iris queda en la esquina), creciendo desde el centro;
+  - el color del párpado sale de un anillo de piel alrededor del ojo, porque
+    la de abajo tiene el brillo de la mejilla y salía más clara;
+  - lo **oscuro y grueso** que queda fuera de la abertura (el marco, la ceja)
+    vuelve encima tal cual.
+
+  Así los cuadros de Oscar no cambiaron. Se revisaron los de ellas con una hoja
+  que pone lado a lado la cara, los ojos cerrados y la boca abierta de cada
+  pose. Algunos párpados de Karina quedan un poco planos, pero el parpadeo dura
+  140 ms. Sale cuando el rival es la profe de la academia del alumno
+  (`AvatarProfeOscar.PROFE`); sus voces todavía no están grabadas.
 - **En la partida se ve solo la cabeza.** Las imágenes son de cuerpo entero,
   y metidas enteras en una caja de 9,5 rem la cara quedaba de un centímetro:
   el parpadeo y la boca no se notaban. La caja ahora es cuadrada y la imagen,
@@ -269,6 +302,39 @@ dibujo, ni voz, ni frases): se tomó la receta.
   no en toda la figura porque el trofeo de «campeones» o una mano levantada
   corrían el centro y la cara quedaba cortada. Los cuadros de ojos y boca miden
   igual que su cara, así que usan el mismo encuadre.
+- **El profe Sebas también está animado** (pedido del 21/11/2026: «hacer el
+  avatar de Sebas animado también, como el bot de Oscar»). Sus cuadros los
+  dibuja el mismo programa: `CARAS` de `rival-profe-cuadros.py` tiene ahora
+  una tabla por profe, con sus 20 caras medidas a mano. Lleva lentes: el marco
+  de arriba vuelve solo, porque el programa repone lo oscuro que viene de
+  encima del ojo (lo que hacía con la ceja). «tiempo» no parpadea (mira hacia
+  abajo y el parche se salía del lente). No tiene grabaciones: habla con la
+  voz del navegador y la boca queda abierta lo que dura la frase.
+- **Su cabeza va más cerca.** En sus dibujos la cabeza es el 22 % del alto
+  (en los del profe Oscar, el 40 %): con el mismo encuadre la cara salía a
+  medio tamaño y la boca no se notaba. `ACERCAR` de `rival-profe-medios.py`
+  hace la imagen más alta (400 % de la caja en vez de 250) y `arriba` la sube
+  hasta donde empieza el pelo, que no es siempre el borde (el trofeo, el
+  bombillo). El pelo se busca por su castaño oscuro; en «campeones» se midió a
+  mano (`A_MANO`), porque las sombras del trofeo son del mismo color. Los
+  otros profes no cambian.
+- **Al profe Sebas y a sus alumnos les sale el rival, con él** (el dueño:
+  «que también les salga a sus alumnos»). Es la primera vez que el rival sale
+  fuera de la prueba: `corresponde()` de `js/rival-profe.js` deja pasar a las
+  cuentas de `vistas_en_prueba`, como antes, y además al profesor con avatar
+  propio (`PROFE_DE_PROFESOR`) y a quien lo tenga de profesor. **Eso lo
+  contesta la base**, `es_mi_profesor(p_profe)`, y no una lista de alumnos en
+  la página: un alumno nuevo suyo lo ve sin anotarlo en ningún lado, y el que
+  deja de ser su alumno deja de verlo. Comprobado en la base impersonando a un
+  alumno suyo (`true`) y a uno de otro profesor (`false`); el día del cambio
+  eran 52 alumnos.
+- **El profe se fija antes de crear el panel** (`fijarProfe()`): la página
+  arranca con el de la academia, que se sabe al cargar, y si la base dice que
+  es alumno del profe Sebas se cambian el dibujo, los cuadros y el encuadre
+  antes de pintar nada. Si la pregunta falla, no le sale el rival (no se le
+  muestra el del profe Oscar por error).
+- `bot.html?profe=sebas` cambia el dibujo para una cuenta de la prueba que
+  quiera verlo (`AvatarProfeOscar.profeDelRival()`): solo cambia el dibujo.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.
@@ -1029,6 +1095,79 @@ de mentira que apunta cada llamada, lo que la página MANDA y pinta: crear,
 empezar una sola vez, la cola, ir a la partida, entrar tarde, el final, y que
 `TorneoSync` no cierre una arena. Probado que salta: sin el `return` de la
 arena en `maybeFinishRound`, o pintando el nombre con `innerHTML`.
+
+## El Elo interno, uno por modalidad
+
+Lo pidió el dueño (21/11/2026): un Elo propio de Ajedrez Integral, **uno por
+cada tipo de partida y sin importar el ritmo**. En Ajedrez estándar, bala,
+blitz y rápidas mueven el mismo número; y lo mismo en Crazyhouse, Cartas,
+Duelo, Niebla, Abrazos, Camaleón, A ciegas, Vampiro, Volcanes y Misiones.
+Hasta ahí había tres números y ninguno salía de jugar contra otra persona: el
+rating táctico (de los ejercicios), el Elo oficial (FIDE o nacional, viene de
+afuera) y la fuerza del diagnóstico (una medición puntual).
+
+- **Lo lleva la base** (migración `*_elo_de_juego.sql`): el trigger
+  `elo_juego_al_terminar` sobre `game_rooms` lo mueve cuando la partida pasa
+  a `finished`, igual que el resultado de una arena. El navegador no manda
+  nada: solo lo pide y lo dice (`js/elo-juego.js`).
+- **Sí se guarda, y es la excepción a «lo derivado se calcula».** El cambio
+  de una partida depende del Elo que tenía el RIVAL en ese momento, que sale
+  de todas las partidas de todos; la RLS no le deja ver eso a nadie y
+  recalcularlo en cada lectura sería recorrer la tabla entera. Es un acta:
+  `elo_juego` (el número de hoy, las partidas y el mejor, por persona y
+  modalidad) y `elo_juego_partidas` (cuánto se movió en cada partida).
+- **La cuenta es la del rating táctico**, para que los dos números se lean
+  igual: arranca en 1200; K = 40 las primeras 20 partidas de esa modalidad,
+  24 hasta las 60 y 16 después; entre 400 y 3000. Cada jugador usa su K, así
+  que una partida no siempre suma y resta lo mismo. Se guarda con decimales
+  y se muestra redondeado: el cambio que se ve es la resta de los dos
+  redondeos, para que «1220 (+12)» siempre cuadre con el 1208 de antes.
+- **Qué cuenta:** una partida de a dos terminada con resultado y con al
+  menos una jugada de cada lado. La que se abandona antes de empezar no
+  mueve nada (había 23 de esas solo en estándar). Duelo no usa `moves`: ahí
+  se cuentan las rondas de `duelo_state`. Las partidas contra el bot, las de
+  4 jugadores y el relevo no están en `game_rooms` y no cuentan. Las de
+  torneo, las de arena y las que se juegan durante una clase sí.
+- **Una sala se anota una sola vez**: índice único `(room_id, player_id)`, y
+  la función sale si ya hay historia de esa sala (una partida reabierta y
+  vuelta a terminar no cuenta dos veces). Las dos filas de `elo_juego` se
+  toman siempre en el mismo orden, para que dos partidas que terminan a la
+  vez con un jugador en común no se traben.
+- **Si la cuenta falla, la partida termina igual** (el trigger atrapa el
+  error y deja un aviso en el registro): un Elo sin anotar se nota y se
+  arregla; una partida que no se puede terminar, no.
+- **Quién ve qué.** Nadie escribe las tablas desde afuera (solo `select`, y
+  sin políticas de escritura). Las lee cada quien lo suyo, su profesor
+  (`interno.alumnos_de`, el conjunto una vez), quien supervisa y quien
+  administra. El Elo del rival sale de `elo_de_partida(p_sala)`, que lo da a
+  quien puede ver el nombre de ese jugador (`nombres_de_jugadores`): una sola
+  regla para «quién ve con quién juego».
+- **Las partidas que ya se habían jugado se cargaron** al aplicar la
+  migración, en el orden en que se crearon: el Elo arranca con la historia
+  de cada quien y no en 1200 para todos.
+- **Lo que la base NO comprueba**, como en el resto de Juegos: que el
+  resultado que escribió el navegador sea el de verdad. Quien falsee un
+  resultado también falsea su Elo; la revisión de las partidas terminadas
+  («Ya la revisé») es la que lo ve.
+
+**Dónde se ve.** En la página de cada partida, debajo del estado: «Tu Elo en
+esta modalidad: 1220 · el de tu rival: 1180», y al terminar con el cambio
+(«1232 (+12)», con el signo menos de verdad); a quien mira, blancas y negras.
+En Competir, «Tu Elo de Ajedrez Integral», por modalidad. En el informe de
+cada alumno, «Elo de partidas», junto al rating táctico.
+
+Comprobado **impersonando roles en SQL**, dentro de una transacción que se
+deshizo, con un profesor y tres alumnas suyas: quien gana pasa de 1200 a 1220
+y quien pierde a 1180; reabrir la partida y volver a terminarla no cuenta dos
+veces; la de una sola jugada no mueve nada; tras unas tablas quedan en 1217,71
+y 1182,29; `elo_de_partida()` da el Elo de las dos y el cambio (nulo en la que
+no contó); otra alumna no ve esas filas, el profesor sí, y sin sesión no se
+lee nada. Ya aplicada, las tablas quedaron solo con `select` para
+`authenticated` y la carga dejó 175 Elos de 87 jugadores.
+
+**Al tocarlo** (`js/elo-juego.js`, las seis páginas de juego, `js/competir.js`,
+`js/informes.js` o la migración), correr
+`node herramientas/verificar-todo.js elo-juego profesor-juega torneo-arena`.
 
 ## Competir: retar y las listas de partidas tienen su propia página
 
