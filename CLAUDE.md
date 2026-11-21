@@ -23,6 +23,12 @@ archivos: `grep -rn "X" docs/decisiones/` la encuentra.
   `main` y mergearlo (squash), sin preguntar.** Es la preferencia del dueño del
   repo. El título del squash lleva el `(#NN)` del PR, como el resto del
   historial.
+- **El merge se deja programado apenas se abre el PR**:
+  `gh pr merge NN --auto --squash --subject "Título (#NN)"`. GitHub lo mergea
+  solo en cuanto «Verificar» da verde (la regla «main protegida» exige las
+  cinco tandas), y el cambio se publica en ese momento, sin esperar a que
+  alguien mire el CI. Si algo sale en rojo no se mergea: se arregla, se empuja
+  y la auto-mezcla sigue en pie (ver «La auto-mezcla del PR»).
 - **Un PR en borrador no corre el CI**: hay que marcarlo listo
   (`draft: false`) para que corra «Verificar», y recién con el verde se
   mergea. El repositorio es privado y cada minuto de Actions se paga, así que
