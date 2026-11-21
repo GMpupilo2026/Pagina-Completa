@@ -5174,7 +5174,7 @@ falta para cumplir las **30 horas** del taller. Sus reglas:
   cuenta entera a quien se conectó (lo había pedido así para el informe).
 
 **La cuenta es de la base, y de nadie más**: `interno.taller_horas_de(persona)`
-(migración `20261116215206_taller_horas_y_practicas`) da una fila por sesión,
+(migración `20261116220149_taller_horas_y_practicas`) da una fila por sesión,
 con lo que dura, `min_clase`, `min_grabacion` y `min_contados`. La barra del
 asesor y la columna de la ficha Asesores solo suman `min_contados`: si una
 pantalla contara por su lado, el asesor vería una cifra y administración otra.

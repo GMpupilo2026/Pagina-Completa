@@ -72,12 +72,20 @@ cierto("y la suelta si el envío falla", /if \(!res\.ok\) \{\s*await soltar\(\)/
 cierto("a un usuario sin buzón no le escribe", fn.includes("esCorreoInterno(para)"));
 
 console.log("\nEl disparador");
-const mig = fs.readdirSync(path.join(RAIZ, "supabase/migraciones"))
-  .filter((f) => /\.sql$/.test(f))
-  .map((f) => fs.readFileSync(path.join(RAIZ, "supabase/migraciones", f), "utf8"))
+const migraciones = fs.readdirSync(path.join(RAIZ, "supabase/migraciones"))
+  .filter((f) => /\.sql$/.test(f)).sort()
+  .map((f) => fs.readFileSync(path.join(RAIZ, "supabase/migraciones", f), "utf8"));
+const mig = migraciones
   .filter((s) => s.includes("function public.avisar_diagnostico_supervisor()")).pop() || "";
+// El disparador se mira en la última migración que lo declara, no en la última
+// que redefine la función: `create or replace function` no lo toca. Las
+// migraciones aplicadas no se editan para repetirlo (ver «El 21/10, otra vez:
+// comentarios agregados después de aplicar»).
+const disparador = migraciones
+  .filter((s) => /create trigger diagnosticos_publicos_avisa/.test(s)).pop() || "";
 cierto("existe", mig !== "");
-cierto("va DESPUÉS del insert (el supervisor_id ya lo puso el otro trigger)", /after insert on public\.diagnosticos_publicos/.test(mig));
+cierto("va DESPUÉS del insert (el supervisor_id ya lo puso el otro trigger)",
+  /create trigger diagnosticos_publicos_avisa\s+after insert on public\.diagnosticos_publicos/.test(disparador));
 cierto("un fallo al encolar no tumba el insert", /exception when others then\s*raise warning/.test(mig));
 cierto("no la puede llamar nadie desde la API",
   /revoke execute on function public\.avisar_diagnostico_supervisor\(\) from public, anon, authenticated/.test(mig));
