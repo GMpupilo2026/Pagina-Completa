@@ -783,6 +783,8 @@
     const plano = el("button", { type: "button", id: "pi-sala-plano", class: C.botonSec }, tx("salaPlano"));
     const rotulos = el("button", { type: "button", id: "pi-sala-rotulos", class: C.botonSec }, tx("rotulosBoton"));
     rotulos.addEventListener("click", () => Pagina.imprimirRotulos(ev, lista));
+    const numeros = el("button", { type: "button", id: "pi-sala-numeros", class: C.botonSec }, tx("numerosBoton"));
+    numeros.addEventListener("click", () => Pagina.abrirNumerosDeMesa(ev, lista));
     const gafetes = el("button", { type: "button", id: "pi-gafetes", class: C.botonSec }, tx("gafetesBoton"));
     gafetes.addEventListener("click", () => Pagina.imprimirGafetes(ev, lista));
     plano.addEventListener("click", () => Pagina.imprimirPlanoDeLaSala(ev, lista));
@@ -791,7 +793,7 @@
       el("div", { class: "overflow-x-auto mt-2" }, el("table", { id: "pi-sala-tabla", class: "pi-tabla" },
         el("thead", {}, el("tr", {}, [tx("salaTorneo"), tx("salaNecesita"), tx("salaPrimera"), tx("salaUltima")].map((x) => el("th", { scope: "col", texto: x })))),
         el("tbody", {}, filas))),
-      el("div", { class: "mt-2 flex flex-wrap gap-2" }, seguido, reiniciar, plano, rotulos, gafetes));
+      el("div", { class: "mt-2 flex flex-wrap gap-2" }, seguido, reiniciar, plano, numeros, rotulos, gafetes));
   }
 
   Object.assign(Pagina, { decisionesDe, textoRevisar, claveRevisar, sinRevisar, torneosDelEvento, retirosAuto,
