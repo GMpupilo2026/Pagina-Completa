@@ -674,6 +674,66 @@
         return true;
     }
 
+    /* El tablero se corrió un poco (un roce, la mesa que se mueve): la
+     * cuadrícula lo sigue sola, sin esperar a que todo esté quieto y sin
+     * volver a calibrar los colores. Se mira cuando la lectura no calza con
+     * la partida en 3 casillas o más (cada SEGUIR_MS como mucho), y la
+     * cuadrícula nueva solo se acepta si con ella se lee claramente mejor la
+     * partida anotada: una mano encima o una jugada a medias no la corren. */
+    const SEGUIR_MS = 1200;
+    // Devuelve cuánto se corrió, en casillas (0 si no se tocó nada).
+    function seguirTablero(t, forzar, ahora) {
+        if (!fuente || !t.h || !t.cal || t.esquinas.length !== 4 || buscando) return 0;
+        ahora = ahora || performance.now();
+        if (!forzar && ahora - (t.seguido || 0) < SEGUIR_MS) return 0;
+        t.seguido = ahora;
+        const W = limpio.width, H = limpio.height;
+        cctx.drawImage(fuente, 0, 0, W, H);
+        const pix = cctx.getImageData(0, 0, W, H).data;
+        const r = D.seguir(D.gris(pix, W, H), t.esquinas);
+        const corrida = Math.max(...r.esquinas.map((p, k) => Math.hypot(p[0] - t.esquinas[k][0], p[1] - t.esquinas[k][1])));
+        if (!(corrida >= 1)) return 0;
+        const hk = homografia(ESQUINAS_TABLERO, r.esquinas);
+        if (!hk) return 0;
+        const sabida = esperada(t.juego);
+        const bien = (h) => 64 - diferentes(leer(muestras(pix, W, H, h), t.cal), sabida).length;
+        const antes = bien(t.h), despues = bien(hk);
+        if (despues < 56 || despues < antes + 2) return 0;
+        const e = t.esquinas, casilla = Math.max(1, Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) / 8);
+        t.esquinas = r.esquinas;
+        t.a1 = r.esquinas[0].slice();
+        rehacerHomografia(t);
+        gasto.seguidas++;
+        return corrida / casilla;
+    }
+
+    /* Se corrió mucho (la cámara se cayó o el tablero quedó en otro lado):
+     * se busca el tablero en toda la imagen, solo, y se sigue con la partida
+     * anotada. Si no aparece, se dice qué hacer; lo anotado no se pierde. */
+    async function buscarSolo(t) {
+        if (!fuente || buscando) return;
+        buscando = true;
+        botones();
+        avisar(cual(t) + "Parece que la cámara se movió: buscando el tablero…");
+        let listo = false;
+        try {
+            const excluir = tableros.filter((o) => o !== t && o.h).map((o) => o.esquinas);
+            const r = await D.buscar(imagenGris(), null, { excluir });
+            if (r) {
+                const antes = { esquinas: t.esquinas, h: t.h, cal: t.cal, a1: t.a1 };
+                t.esquinas = r.esquinas;
+                rehacerHomografia(t);
+                const bien = calibrarCon(t, esperada(t.juego));
+                if (bien === null || bien < 56) { Object.assign(t, antes); rehacerHomografia(t); } else listo = true;
+            }
+        } catch (e) { /* se dice abajo qué hacer */ } finally {
+            buscando = false;
+            botones();
+        }
+        if (listo) { pintarPartida(); avisar(cual(t) + "La cámara se movió: encontré el tablero otra vez y la partida sigue.", "bien"); return; }
+        avisar(cual(t) + "Parece que la cámara se movió. Toca «Buscar el tablero» (o marca las esquinas) y después «Seguir con esta partida»: no se pierde nada de lo anotado.", "error");
+    }
+
     /* Lo que cambia la partida: se pinta, se transmite y se guarda en el
      * celular (si la página se recarga, se ofrece seguirla). */
     function partidaCambio(t) {
@@ -990,9 +1050,12 @@
         const cambiaron = diferentes(lectura, antes);
         // Ninguna jugada lo explica: ¿fue la luz? Con la de ahora, ¿se lee la partida entera?
         if (luzNueva(t)) { avisar(cual(t) + "Cambió la luz: la cámara se volvió a calibrar sola y la partida sigue.", "bien"); return; }
+        // ¿Se corrió el tablero un poco? Con pocas casillas mal no se llegaba
+        // a lo de abajo y se avisaba una jugada ilegal que nadie hizo.
+        if (seguirTablero(t, true)) { avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien"); return; }
         if (cambiaron.length >= 10) {
             if (recuperar(t)) { avisar(cual(t) + "La cámara se movió: el tablero se volvió a ubicar y la partida sigue.", "bien"); return; }
-            avisar(cual(t) + "Parece que la cámara se movió. Toca «Buscar el tablero» (o marca las esquinas) y después «Seguir con esta partida»: no se pierde nada de lo anotado.", "error");
+            buscarSolo(t);
             return;
         }
         // Una o dos piezas en otro lugar sin que salga ninguna jugada legal:
@@ -2835,7 +2898,7 @@
      *    traba, y en camaras.html cada cámara lee en el suyo. Si el navegador
      *    no puede (sin OffscreenCanvas o createImageBitmap), se lee acá. */
     const LENTO_MS = 500, QUIETO_MS = 10000;
-    const gasto = { lecturas: 0, pixeles: 0, dibujos: 0, enHilo: 0, afinadas: 0 };
+    const gasto = { lecturas: 0, pixeles: 0, dibujos: 0, enHilo: 0, afinadas: 0, seguidas: 0 };
     function recorte() {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const t of tableros) {
@@ -2904,6 +2967,16 @@
         if (t.cal && det.lectura === esperada(t.juego)) afinarLuz(t, ahora);
         t.recientes.push(t.lectura);
         if (t.recientes.length > QUIETA) t.recientes.shift();
+        // Sin esperar a que todo quede quieto: dos lecturas iguales que no
+        // calzan con la partida en 3 casillas o más, y la cuadrícula se mira.
+        const n = t.recientes.length;
+        // Un corrimiento chico se arregla callado; uno de un cuarto de
+        // casilla o más se dice, para que nadie se pregunte qué pasó.
+        if (t.cal && n >= 2 && t.recientes[n - 2] === t.lectura && diferentes(t.lectura, esperada(t.juego)).length >= 3) {
+            const corrida = seguirTablero(t, false, ahora);
+            if (corrida >= 0.25) avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien");
+            if (corrida) return;
+        }
         if (t.recientes.length === QUIETA && t.recientes.every((x) => x === t.lectura) && t.lectura !== t.quieta) {
             t.quieta = t.lectura;
             revisar(t, t.lectura, t.seguridad);
