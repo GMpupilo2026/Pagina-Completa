@@ -70,7 +70,7 @@ console.log("Las cuentas:");
 // ---------- 3. El cableado (estático) ----------
 console.log("El cableado:");
 {
-  const sesion = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   const ini = sesion.indexOf("async function updateEngineEval()");
   const cuerpo = sesion.slice(ini, ini + 600);
   ok(ini > 0 && /ClaseExplorador\.posicion\(board\.fen\(\)\)/.test(cuerpo.split("if (!engineEnabled")[0]),
