@@ -19245,7 +19245,7 @@
   ]
  },
  "imagenes": {
-  "total": 1491,
+  "total": 1494,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -28125,6 +28125,31 @@
       "titulo": "Variacion elo",
       "tipo": "otro",
       "kb": 105
+     }
+    ]
+   },
+   {
+    "carpeta": "img/hotel-del-sur",
+    "titulo": "Hotel del sur",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/hotel-del-sur/bienvenida.webp",
+      "titulo": "Bienvenida",
+      "tipo": "otro",
+      "kb": 58
+     },
+     {
+      "ruta": "img/hotel-del-sur/logo-blanco.png",
+      "titulo": "Logo blanco",
+      "tipo": "otro",
+      "kb": 50
+     },
+     {
+      "ruta": "img/hotel-del-sur/logo-color.png",
+      "titulo": "Logo color",
+      "tipo": "otro",
+      "kb": 36
      }
     ]
    },
