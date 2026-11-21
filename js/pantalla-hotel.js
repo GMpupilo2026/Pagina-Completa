@@ -14,7 +14,7 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const SEG = 15000, POR_PAGINA = 14, FILAS_CLASIF = 12;
+  const SEG = 15000, POR_PAGINA = 12, FILAS_CLASIF = 14;
   const CODIGO = /^[a-hjkmnp-z2-9]{8}$/;
   let torneos = [], camaras = [], diapos = [], i = -1, timer = null;
 
@@ -24,7 +24,11 @@
     if (texto != null) n.textContent = texto;
     return n;
   }
-  const corto = (t) => String(t.texto || "").replace(/^.*JDN CCDRPZ\s*[–-]?\s*/i, "") || t.texto;
+  const corto = (t) => {
+    const c = String(t.texto || "").replace(/^.*JDN CCDRPZ\s*[–-]?\s*/i, "").trim() || String(t.texto || "");
+    // Las categorías de menor a mayor: el torneo publicado como «U20-U16» se lee «U16-U20».
+    return /^U\d+(\s*-\s*U\d+)+$/i.test(c) ? c.split(/\s*-\s*/).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1))).join("-") : c;
+  };
 
   function reloj() {
     $("ph-reloj").textContent = new Date().toLocaleTimeString("es-CR", { timeZone: "America/Costa_Rica", hour: "numeric", minute: "2-digit" });
@@ -53,17 +57,27 @@
   }
 
   function nombre(p) { return p ? (p.titulo ? p.titulo + " " : "") + p.nombre : "Bye"; }
+  // Una mitad de la pantalla: el pareo (blancas · resultado · negras) de un torneo.
   function mesas(t, desde) {
     const c = el("div");
-    c.append(el("p", "ph-subtitulo", "Blancas · Resultado · Negras"));
-    const col = el("div", "ph-columnas");
+    const hechas = t.pareo.mesas.filter((m) => m.resultado).length;
+    c.append(el("p", "ph-subtitulo", "Ronda " + t.pareo.ronda + " de " + t.rondas + " · " + hechas + " de " + t.pareo.mesas.length + " terminadas"));
+    const col = el("div", "ph-lista");
     const pts = new Map(t.jugadores.map((j) => [j.no, j.puntos]));
+    const cab = el("div", "ph-mesa ph-mesa-cab");
+    cab.append(el("div", "n", "Mesa"), el("div", null, "Blancas"), el("div", "r", "Res."), el("div", null, "Negras"));
+    col.append(cab);
     t.pareo.mesas.slice(desde, desde + POR_PAGINA).forEach((m) => {
       const f = el("div", "ph-mesa");
       const lado = (p, color, gana) => {
         const d = el("div", gana ? "gana" : "");
-        d.append(el("span", "ph-color " + color), nombre(p));
-        if (p) d.append(" ", el("span", "pts", "(" + (pts.get(p.no) || "0") + ")"));
+        d.classList.add("ph-lado");
+        if (p) d.append(el("span", "ph-color " + color));
+        const nom = el("span", "ph-nombre", nombre(p));
+        nom.title = nombre(p);
+        d.append(nom);
+        // Los puntos de antes de la ronda; en la primera son todos 0 y no se ponen.
+        if (p && t.ronda > 0) d.append(el("span", "pts", "(" + (pts.get(p.no) || "0") + ")"));
         return d;
       };
       const r = m.resultado;
@@ -75,40 +89,64 @@
     return c;
   }
 
-  function clasificacion(t, grupo, lista) {
+  // Una mitad: la clasificación de una categoría, desde el puesto base+1.
+  function clasificacion(t, grupo, lista, base) {
     const c = el("div");
     const tabla = el("table", "ph-tabla");
     const cab = el("tr");
-    [t.ronda > 0 ? "Puesto" : "N.º", "Jugador", "Elo", "Puntos"].forEach((h) => { const th = el("th", null, h); th.scope = "col"; cab.append(th); });
+    [t.ronda > 0 ? "Puesto" : "N.º", "Jugador", "Elo", "Pts"].forEach((h) => { const th = el("th", null, h); th.scope = "col"; cab.append(th); });
     const thead = el("thead"); thead.append(cab); tabla.append(thead);
     const cuerpo = el("tbody");
     lista.forEach((j, k) => {
-      const tr = el("tr", k < 3 && t.ronda > 0 ? "podio" : "");
-      tr.append(el("td", "num", String(k + 1)), el("td", null, nombre(j)), el("td", null, j.elo ? String(j.elo) : "—"), el("td", "num", j.puntos));
+      const tr = el("tr", base + k < 3 && t.ronda > 0 ? "podio" : "");
+      tr.append(el("td", "num", String(base + k + 1)), el("td", null, nombre(j)), el("td", "elo", j.elo ? String(j.elo) : "—"), el("td", "num", j.puntos));
       cuerpo.append(tr);
     });
     tabla.append(cuerpo);
-    c.append(el("p", "ph-subtitulo", t.ronda > 0 ? "Tras " + t.ronda + (t.ronda === 1 ? " ronda" : " rondas") : "Orden inicial"), tabla);
+    c.append(el("p", "ph-subtitulo", "Clasificación " + grupo + " · " + (t.ronda > 0 ? "tras " + t.ronda + (t.ronda === 1 ? " ronda" : " rondas") : "orden inicial")), tabla);
     return c;
   }
 
+  // Las páginas de un torneo, para su mitad: primero el pareo, después la
+  // clasificación de cada categoría.
+  function paginasDe(t) {
+    const pareo = [], p = [];
+    if (t.pareo) for (let k = 0; k < t.pareo.mesas.length; k += POR_PAGINA) { const desde = k; pareo.push(() => mesas(t, desde)); }
+    const orden = (window.TorneoPagina && window.TorneoPagina.ordenGrupos) || [];
+    const grupos = [...new Set(t.jugadores.map((j) => j.grupo))].sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
+    grupos.forEach((g) => {
+      const lista = t.jugadores.filter((j) => j.grupo === g).sort((a, b) => a.puesto - b.puesto);
+      // Repartida parejo entre sus páginas: 16 jugadores son 8 y 8, no 14 y 2.
+      const tam = Math.ceil(lista.length / Math.max(1, Math.ceil(lista.length / FILAS_CLASIF)));
+      for (let k = 0; k < lista.length; k += tam) { const base = k, parte = lista.slice(k, k + tam); p.push(() => clasificacion(t, g, parte, base)); }
+    });
+    return { pareo, clasificacion: p };
+  }
+
+  // Los dos torneos a la vez, uno en cada mitad: cada mitad pasa por sus
+  // páginas y vuelve a empezar; la pantalla dura lo que dure la más larga.
   function armar() {
     const d = [{ titulo: "Bienvenidos", pintar: bienvenida }];
-    torneos.forEach((t) => {
-      if (t.pareo) for (let k = 0; k < t.pareo.mesas.length; k += POR_PAGINA) {
-        const desde = k;
-        d.push({ titulo: corto(t) + " · Ronda " + t.pareo.ronda, pintar: () => mesas(t, desde) });
+    // Las dos mitades van a la par: primero el pareo de los dos, después las
+    // clasificaciones de los dos (la mitad con menos páginas vuelve a empezar).
+    const porTorneo = torneos.map((t) => ({ t, paginas: paginasDe(t) }));
+    [["pareo", "Pareo de la ronda"], ["clasificacion", "Clasificación"]].forEach(([fase, nombreFase]) => {
+      const n = Math.max(0, ...porTorneo.map((x) => x.paginas[fase].length));
+      for (let k = 0; k < n; k++) {
+        const vuelta = k;
+        d.push({ titulo: nombreFase, pintar: () => {
+          const c = el("div", "ph-mitades");
+          porTorneo.forEach(({ t, paginas }) => {
+            const m = el("section", "ph-mitad");
+            m.append(el("h2", "ph-torneo", corto(t)));
+            const lista = paginas[fase];
+            if (lista.length) m.append(lista[vuelta % lista.length]());
+            else m.append(el("p", "ph-subtitulo", fase === "pareo" ? "El pareo de la ronda 1 sale en cuanto lo publique el árbitro." : ""));
+            c.append(m);
+          });
+          return c;
+        } });
       }
-      const orden = (window.TorneoPagina && window.TorneoPagina.ordenGrupos) || [];
-      const grupos = [...new Set(t.jugadores.map((j) => j.grupo))].sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
-      grupos.forEach((g) => {
-        const lista = t.jugadores.filter((j) => j.grupo === g).sort((a, b) => a.puesto - b.puesto);
-        for (let k = 0; k < lista.length; k += FILAS_CLASIF) {
-          const parte = lista.slice(k, k + FILAS_CLASIF).map((j) => j);
-          const base = k;
-          d.push({ titulo: "Clasificación · " + g, pintar: () => { const n = clasificacion(t, g, parte); n.querySelectorAll("td.num:first-child").forEach((td, x) => { td.textContent = String(base + x + 1); }); return n; } });
-        }
-      });
     });
     camaras.forEach((c) => d.push({ titulo: "Partidas en vivo", vivo: c }));
     diapos = d;

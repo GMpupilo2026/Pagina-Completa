@@ -50,3 +50,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a2b; col
 
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* Los dos torneos a la vez: una mitad cada uno. */
+.ph-mitades { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5vw; height: 100%; }
+.ph-mitad { min-width: 0; }
+.ph-mitad + .ph-mitad { border-left: 2px solid #2b4a6f; padding-left: 2.5vw; }
+.ph-torneo { margin: 0 0 0.6vh; font-size: 4.2vh; font-weight: 800; color: #fcd34d; }
+.ph-lista { display: grid; gap: 0.5vh; }
+.ph-mitad .ph-mesa { grid-template-columns: 5vh 1fr 8vh 1fr; font-size: 2.1vh; padding: 0.55vh 0.8vw; }
+.ph-mesa-cab { background: none; color: #9cc9f0; font-size: 1.8vh; padding-top: 0; padding-bottom: 0; }
+.ph-mitad .ph-tabla { font-size: 2.3vh; }
+.ph-mitad .ph-tabla td { padding: 0.35vh 0.6vw; border-top-width: 0.4vh; }
+.ph-mitad .ph-subtitulo { margin-bottom: 0.8vh; font-size: 2.6vh; }
+.ph-tabla td.elo { color: #9cc9f0; }
+.ph-mesa-cab > div { color: #9cc9f0 !important; font-weight: 600 !important; font-size: 1.8vh !important; }
+/* Cada mesa en una sola línea: el nombre se corta con «…» y los puntos van al final. */
+.ph-lado { display: flex; align-items: center; min-width: 0; gap: 0.4vw; }
+.ph-lado .ph-color { flex: none; margin-right: 0; }
+.ph-nombre { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-lado .pts { flex: none; }
+.ph-mitad .ph-mesa { font-size: 2vh; }
+.ph-mitad .ph-mesa { grid-template-columns: 4vh 1fr 8.5vh 1fr; gap: 0.6vw; }
+.ph-mesa .r { white-space: nowrap; }
