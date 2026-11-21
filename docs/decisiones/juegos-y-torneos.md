@@ -5283,6 +5283,60 @@ Lo pidió el dueño del sitio para que el día del torneo se trabaje más rápid
 
 Lo comprueba `verificar-pareo-repetir.js`.
 
+### Los números de mesa para la sala
+
+Lo pidió el dueño el 21/11/2026, la víspera de la Eliminatoria JDN de Pérez
+Zeledón: esa noche los números se armaron a mano (un PDF con el diseño de la
+página del torneo, 6, luego 10 y al final 8 por hoja) y pidió que la
+organización los saque de Pareo sola, más rápido. No es lo mismo que los
+rótulos con QR: aquello es para el adjunto; esto, para que **cada jugador
+encuentre su mesa al entrar**, de lejos.
+
+- **Dónde está el botón «Números de mesa»**: antes de emparejar la ronda 1
+  (se pegan antes de que llegue la gente), en «Imprimir» de cada ronda y en
+  «Las mesas de la sala» de un evento. Un torneo solo numera sus mesas; uno
+  en un evento con otros, las de todo el evento.
+- **El número es el de la sala** (`V.mesaFisica`), el de las planillas y la
+  plantilla. Las mesas salen de `V.mesasQueNecesita` (la mitad de los
+  jugadores, hacia arriba: la del que descansa también se rotula).
+- **Se elige cuántos por hoja carta: 1, 2, 4, 6, 8, 10 o 12**
+  (`NUMEROS_POR_HOJA`, columnas × filas), y la ventana dice cuántas hojas
+  salen. La elección y el color quedan guardados (`pareo_numeros_mesa_v1`).
+- **Todo se acomoda solo**: cada cartel es un contenedor (`container-type:
+  size`) y las letras se miden contra él (`cqh`/`cqw`), así no hace falta un
+  CSS por cantidad. Un cartel más ancho que alto (8 o 10 por hoja) pone
+  «MESA» al lado del número, como en el PDF que aprobó el dueño. La hoja es
+  `@page numeros` (carta, 6 mm de margen) con filas de alto fijo: se imprime
+  a tamaño real, y la ventana lo dice.
+- **Los logos**: arriba, el **del torneo** (ficha Torneo, «Logo del
+  torneo», `t.logo`); sin él, el de la organización de este navegador (el que
+  se sube en «Publicar» → «Tu organización», `Pagina.organizacion()`); sin
+  ninguno, el de Ajedrez Integral. En un evento, cada cartel lleva el de su
+  torneo, y la ventana dice cuál va («el de cada torneo; el que no tiene,
+  lleva…»). El de Ajedrez Integral va **siempre** (la marca de agua de todo
+  documento): abajo, a la vista y sin transparencia como pidió el dueño, o
+  arriba si no hay otro. Por eso esta hoja no lleva la marca grande del
+  centro (`#pi-marca-agua`): caería encima de un número.
+- **El logo del torneo** (lo pidió el dueño el mismo 21/11) se achica igual
+  que el de la organización (`Pagina.logoDeArchivo`: 400 px, o 200 si pasa
+  de 190 000 caracteres) y se guarda dentro del torneo, como `data:`: viaja
+  con él a la nube (8 MB por torneo, sobra) y al respaldo, y «Repetir este
+  evento» lo copia (`COPIA_REPETIR`). **No se publica**: `publicar.js` copia
+  campo por campo y no lo nombra. En un evento, «Usar en todos los torneos
+  del evento» lo copia a los demás; subirlo a uno no lo cambia en los otros.
+- **La categoría** va abajo, opcional: de entrada sí en un evento con varios
+  torneos (dos «Mesa 1» no se confunden) y no en un torneo solo (ya va en el
+  nombre de arriba).
+- **El color de la franja** se elige de cinco (`NUMEROS_COLORES`): blanco
+  sobre cada uno y cada uno sobre blanco pasan AA (el peor, 6,7). La raya
+  dorada es adorno, sin texto.
+- La impresión espera a que carguen los logos: si no, el primero podía salir
+  en blanco.
+
+Lo comprueba `verificar-pareo-numeros-mesa.js`, que mide en modo impresión
+que el número entra en su cartel y crece con él (roto a propósito quitando
+el `container-type`, salta).
+
 ### Las pruebas no publican
 
 Con la publicación automática (ver «Torneos en Pareo Integral: todo torneo se

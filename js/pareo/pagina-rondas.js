@@ -86,6 +86,7 @@
           el("button", { type: "button", id: "pi-planillas-anotacion", onclick: () => Pagina.imprimirPlanillasAnotacion(r) }, tx("anotacionBoton")),
           E.esDeEquipos(v) ? el("button", { type: "button", id: "pi-alineaciones", onclick: () => Pagina.imprimirAlineaciones(r) }, tx("alineacionesImprimir")) : null,
           el("button", { type: "button", id: "pi-imprimir-todo", onclick: () => Pagina.imprimirTodoDeRonda(r) }, tx("imprimirTodo")),
+          el("button", { type: "button", id: "pi-numeros-mesa", onclick: () => Pagina.abrirNumerosDeMesa() }, tx("numerosBoton")),
         ]),
         menuDeBotones("pi-menu-compartir", tx("menuCompartir"), [
           el("button", { type: "button", onclick: () => compartirLectura(r) }, tx("verDesdeElCelular")),
@@ -210,6 +211,12 @@
       return;
     }
     caja.append(el("h2", { class: "font-serif text-xl font-bold mb-2", texto: tx("emparejarRonda", { r: r + 1 }) }));
+    // Los números de mesa se pegan antes de que llegue la gente: el botón ya
+    // está antes de la ronda 1 (también va en «Imprimir» de cada ronda).
+    if (r === 0 && v.jugadores.length) {
+      caja.append(el("div", { class: "no-imprimir mb-3" },
+        el("button", { type: "button", id: "pi-numeros-mesa-antes", class: C.botonSec, onclick: () => Pagina.abrirNumerosDeMesa() }, tx("numerosBoton"))));
+    }
     if (r === 0) {
       const sinCategoria = v.jugadores.filter((j) => !j.categoria).length;
       const sinInstitucion = v.jugadores.filter((j) => !j.institucion).length;
