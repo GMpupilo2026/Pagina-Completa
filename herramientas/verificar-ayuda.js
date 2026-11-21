@@ -1,186 +1,148 @@
-/* El «?» del encabezado de la Academia: el capítulo de la guía del profesor
-   que habla de cada página.
-
-   Lo que comprueba:
-
-   1. Que cada «?» lleve a un capítulo que EXISTE en
-      guia-del-profesor-accesible.html, y que su nombre accesible diga el
-      título de ESE capítulo. Si la guía se reordena y el ancla queda
-      apuntando al capítulo de al lado, esto lo nota.
-   2. Que toda página con «?» cargue js/ayuda-guia.js, y que ninguna lo cargue
-      sin tener el enlace.
-   3. Que llegue escondido, y que js/ayuda-guia.js lo destape SOLO al equipo
-      docente: quien da clase y quien administra (también mirando «como
-      profesor»). Ni a un alumno, ni a quien administra mirando «como
-      estudiante» (ver «El «?» de la guía, para el equipo docente» en
-      docs/decisiones/sitio-e-infraestructura.md).
-   4. Que, a la vista, se vea, tenga contraste AA contra el encabezado y diga
-      que se abre en otra pestaña.
-
-       node herramientas/verificar-ayuda.js                                  */
+#!/usr/bin/env node
+/* Comprueba la ayuda de la Academia (ayuda.html y js/ayuda.js).
+ *
+ * Lo que se rompe acá no da ningún error: la página se ve igual.
+ *  - Una parte de un rol que se pierde, o un tema que falta en ella (las
+ *    familias preguntan por cobros y la parte de familia no los cuenta).
+ *  - Un enlace «Más detalle en la guía» que apunta al capítulo de al lado:
+ *    reordenar herramientas/guia/contenido.json corre los números, y el
+ *    enlace se sigue viendo perfecto. Lo escribe academia-cabecera.py por el
+ *    `id`; acá se comprueba que el número y el texto digan lo mismo.
+ *  - Un nivel de encabezado saltado o un ancla del índice que no existe: la
+ *    página se ve bien y es justo lo que la deja coja con lector de pantalla.
+ *  - js/ayuda.js mandando a cada rol a la parte equivocada (a quien coordina
+ *    sin la parte de profesor, a quien administra «como estudiante» a la de
+ *    administración).
+ *  - La tarjeta «Ayuda» fuera del panel de algún rol.
+ *
+ * No necesita navegador ni el sitio servido.
+ *   node herramientas/verificar-ayuda.js
+ */
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("./lib/playwright-con-sesion");
-
-const CHROME = process.env.CHROME_PATH || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
-const BASE = process.env.BASE_URL || "http://localhost:8777";
+const vm = require("vm");
 const RAIZ = path.join(__dirname, "..");
+const leer = (r) => fs.readFileSync(path.join(RAIZ, r), "utf8");
 
 let fallos = 0;
-function cierto(nombre, valor, detalle) {
-  if (valor) console.log("  ✓ " + nombre);
-  else { console.log("  ✗ " + nombre + (detalle ? "\n      " + detalle : "")); fallos += 1; }
+function comprobar(bien, que, detalle) {
+  if (bien) { console.log("  ok   " + que); return; }
+  fallos++;
+  console.log("  FALLA " + que + (detalle ? "\n         " + detalle : ""));
 }
-function igual(nombre, hallado, esperado) {
-  const a = JSON.stringify(hallado), b = JSON.stringify(esperado);
-  if (a !== b) { console.log("  ✗ " + nombre + "\n      esperaba: " + b + "\n      salió:    " + a); fallos += 1; }
-  else console.log("  ✓ " + nombre + ": " + a);
+const texto = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+
+const html = leer("ayuda.html");
+const main = (html.match(/<main[\s\S]*?<\/main>/) || [""])[0];
+
+console.log("\n=== Una parte por rol, con sus temas ===");
+const ROLES = ["alumno", "familia", "profesor", "coordinacion", "supervision"];
+const partes = {};
+for (const id of ROLES) {
+  const m = main.match(new RegExp(`<section id="${id}"[^>]*>([\\s\\S]*?)</section>`));
+  comprobar(!!m, `existe la parte «${id}»`);
+  if (!m) continue;
+  partes[id] = m[1];
+  const h2 = m[1].match(/<h2 id="([^"]+)"/);
+  comprobar(!!h2 && new RegExp(`<section id="${id}" aria-labelledby="${h2[1]}"`).test(main),
+    `«${id}» se nombra con su <h2> (aria-labelledby)`);
 }
-
-function paginasHtml() {
-  const lista = [];
-  (function recorrer(dir) {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (["node_modules", ".git", "herramientas", "supabase", "docs"].includes(e.name)) continue;
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) recorrer(p);
-      else if (e.name.endsWith(".html")) lista.push(path.relative(RAIZ, p));
-    }
-  })(RAIZ);
-  return lista;
-}
-
-function pruebaEstatica() {
-  console.log("\n=== Cada «?» lleva al capítulo que le toca ===");
-  const guia = fs.readFileSync(path.join(RAIZ, "guia-del-profesor-accesible.html"), "utf8");
-  const capitulos = {};
-  for (const m of guia.matchAll(/<section id="cap-(\d+)"><h2>Capítulo \d+\. ([^<]+)<\/h2>/g)) capitulos[m[1]] = m[2].trim();
-  cierto("la guía tiene sus capítulos con ancla", Object.keys(capitulos).length >= 10, JSON.stringify(capitulos));
-
-  const problemas = [];
-  let conAyuda = 0;
-  for (const rel of paginasHtml()) {
-    const s = fs.readFileSync(path.join(RAIZ, rel), "utf8");
-    const m = s.match(/<a id="ayuda-guia" href="([^"]+)"[^>]*aria-label="Ayuda: capítulo «([^»]+)»[^"]*"/);
-    const cargaScript = s.includes("js/ayuda-guia.js");
-    if (!m) {
-      if (cargaScript) problemas.push(`${rel}: carga js/ayuda-guia.js sin tener el «?»`);
-      continue;
-    }
-    conAyuda += 1;
-    const [href, ancla] = m[1].split("#");
-    const destino = path.normalize(path.join(path.dirname(rel), href));
-    if (destino !== "guia-del-profesor-accesible.html") problemas.push(`${rel}: el «?» lleva a ${destino}`);
-    const n = (ancla || "").replace("cap-", "");
-    if (!capitulos[n]) problemas.push(`${rel}: #${ancla} no existe en la guía`);
-    else if (capitulos[n] !== m[2]) problemas.push(`${rel}: #${ancla} es «${capitulos[n]}» y el «?» dice «${m[2]}»`);
-    if (!cargaScript) problemas.push(`${rel}: tiene el «?» pero no carga js/ayuda-guia.js`);
-    if (!/class="hidden /.test(s.slice(s.indexOf('id="ayuda-guia"'), s.indexOf('id="ayuda-guia"') + 400)))
-      problemas.push(`${rel}: el «?» no llega escondido`);
+// Los seis temas de la tarea: tareas, clase en vivo, informes, puntos y
+// premios, torneos y cobros. Alumno, familia y profesor los traen todos;
+// coordinación y supervisión, lo que de verdad hacen.
+const TEMAS = {
+  alumno: ["Tareas", "Clase en vivo", "Informes", "Puntos y premios", "Torneos", "Cobros"],
+  familia: ["Informes a la casa", "Tareas", "Clase en vivo", "Puntos y premios", "Torneos", "Cobros"],
+  profesor: ["Tareas", "Clase en vivo", "Informes a la casa", "Puntos y premios", "Torneos", "Cobros"],
+  coordinacion: ["Cuentas e inscripciones", "Cobros", "Tareas, clase, informes y torneos"],
+  supervision: ["Tus profesores", "Clase en vivo", "Tareas e informes", "Puntos y premios", "Cobros"],
+};
+for (const id of ROLES) {
+  if (!partes[id]) continue;
+  const h3 = [...partes[id].matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => texto(m[1]));
+  for (const t of TEMAS[id]) {
+    comprobar(h3.some((h) => h.includes(t)), `«${id}» cuenta «${t}»`, "temas: " + h3.join(" | "));
   }
-  cierto(`los ${conAyuda} «?» apuntan a un capítulo que existe, con su título`, problemas.length === 0,
-    "corre python3 herramientas/academia-cabecera.py:\n      " + problemas.join("\n      "));
-  cierto("y son de verdad muchos (si esto da pocos, el barrido está roto)", conAyuda >= 40, "encontró " + conAyuda);
-  const informes = fs.readFileSync(path.join(RAIZ, "informes.html"), "utf8");
-  cierto("Informes lleva al capítulo «Informes»", /guia-del-profesor-accesible\.html#cap-\d+"[^>]*capítulo «Informes»/.test(informes));
-  // Las páginas de supervisión y de la clase del aula tuvieron su capítulo
-  // después: si una se queda sin «?», el mapa de academia-cabecera.py la perdió.
-  const capituloDe = (rel) => (fs.readFileSync(path.join(RAIZ, rel), "utf8")
-    .match(/<a id="ayuda-guia"[^>]*aria-label="Ayuda: capítulo «([^»]+)»/) || [])[1] || null;
-  igual("cada página del equipo docente lleva a su capítulo",
-    ["subgrupos.html", "asistencia.html", "informe-mensual.html", "supervision.html", "academias.html",
-     "tablero-academias.html", "accesos.html"].map((r) => r + " → " + capituloDe(r)),
-    ["subgrupos.html → Tareas", "asistencia.html → La clase en vivo", "informe-mensual.html → Supervisión y academias",
-     "supervision.html → Supervisión y academias", "academias.html → Supervisión y academias",
-     "tablero-academias.html → Supervisión y academias", "accesos.html → Administración"]);
-  cierto("una página que la guía no explica (Novedades) no lleva «?»", capituloDe("novedades.html") === null);
+  // Pasos cortos: cada tema trae una lista numerada, y ningún paso es un párrafo.
+  const temas = partes[id].split(/<div class="ayuda-tema/).slice(1);
+  comprobar(temas.length && temas.every((t) => /<ol[\s>]/.test(t)), `cada tema de «${id}» trae sus pasos numerados`);
+  const largos = [...partes[id].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => texto(m[1])).filter((t) => t.length > 220);
+  comprobar(largos.length === 0, `los pasos de «${id}» son cortos (hasta 220 letras)`, largos[0]);
 }
 
-/* Un cliente de Supabase de mentira que solo sabe quién es y si administra:
-   es todo lo que js/ayuda-guia.js le pregunta. */
-function clienteFalso(esAdmin, role) {
-  return `window.sb = {
-    auth: { getSession: async () => ({ data: { session: { user: { id: "u-1" } } } }) },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { is_admin: ${esAdmin}, role: ${JSON.stringify(role || "alumno")} } }) }) }) }),
-  };`;
+console.log("\n=== Encabezados, índice y anclas ===");
+const niveles = [...main.matchAll(/<h([1-6])[\s>]/g)].map((m) => +m[1]);
+comprobar(niveles[0] === 1 && niveles.filter((n) => n === 1).length === 1, "un solo <h1>, y es el primero");
+const salto = niveles.findIndex((n, i) => i > 0 && n > niveles[i - 1] + 1);
+comprobar(salto < 0, "ningún nivel de encabezado se salta", salto < 0 ? "" : `h${niveles[salto - 1]} → h${niveles[salto]}`);
+const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+const anclas = [...main.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+comprobar(anclas.length >= ROLES.length && anclas.every((a) => ids.has(a)), "cada ancla de la página existe",
+  anclas.filter((a) => !ids.has(a)).join(", "));
+const indice = [...((main.match(/<ul id="indice-roles"[\s\S]*?<\/ul>/) || [""])[0]).matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+comprobar(JSON.stringify(indice) === JSON.stringify(ROLES), "el índice lleva a las cinco partes, en orden", indice.join(", "));
+comprobar(!/\son[a-z]+=/i.test(html), "ningún atributo on… (el código va en js/ayuda.js)");
+comprobar(/<script src="js\/ayuda\.js"><\/script>/.test(html), "carga js/ayuda.js");
+comprobar(/<p id="tu-parte" hidden/.test(main), "«Empieza por tu parte» llega escondido: sin js/ayuda.js no queda una caja vacía");
+const emojis = [...main.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/g)].map((m) => m[1])
+  .filter((h) => /^[^<\w«¿]/.test(h.trim()));
+comprobar(emojis.length === 0, "el emoji de cada título va en <span aria-hidden>", emojis[0]);
+
+console.log("\n=== Los enlaces a la guía del profesor ===");
+const caps = JSON.parse(leer("herramientas/guia/contenido.json")).capitulos;
+const enlaces = [...main.matchAll(/<a data-capitulo="([^"]+)" href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+comprobar(enlaces.length >= 5, `hay enlaces a la guía (${enlaces.length})`);
+for (const [, id, href, t] of enlaces) {
+  const i = caps.findIndex((c) => c.id === id);
+  comprobar(i >= 0, `el capítulo «${id}» existe en la guía`);
+  if (i < 0) continue;
+  comprobar(href === `guia-del-profesor-accesible.html#cap-${i + 1}`, `«${id}» apunta a #cap-${i + 1}`,
+    `${href} — corre python3 herramientas/academia-cabecera.py`);
+  comprobar(texto(t).includes(`«${caps[i].titulo}»`), `el enlace a «${id}» dice el título del capítulo`, texto(t));
 }
+const guia = leer("guia-del-profesor-accesible.html");
+comprobar(enlaces.every(([, , href]) => guia.includes(`id="${href.split("#")[1]}"`)),
+  "y esas anclas existen en la guía accesible");
 
-async function abrir(browser, { esAdmin, role, modo, js }) {
-  const ctx = await browser.newContext({ serviceWorkers: "block", javaScriptEnabled: js !== false, viewport: { width: 1100, height: 700 } });
-  const page = await ctx.newPage();
-  if (modo) await page.addInitScript((m) => { try { localStorage.setItem("modo_vista_admin_v1", m); } catch (e) {} }, modo);
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  // La página se sirve tal cual, pero sin sus propios scripts: solo el
-  // encabezado, js/modo-vista.js y js/ayuda-guia.js, con el cliente de mentira.
-  await page.route("**/*.js", (r) => {
-    const u = r.request().url();
-    if (/\/js\/(ayuda-guia|modo-vista)\.js$/.test(u)) return r.continue();
-    if (/\/js\/supabase-client\.js$/.test(u)) return r.fulfill({ status: 200, contentType: "application/javascript", body: clienteFalso(esAdmin, role) });
-    return r.fulfill({ status: 200, contentType: "application/javascript", body: "" });
-  });
-  await page.goto(BASE + "/logros.html", { waitUntil: "load" });
-  await page.waitForTimeout(400);
-  return { page, ctx };
-}
-
-const SE_VE = () => document.getElementById("ayuda-guia").checkVisibility();
-
-async function pruebaEnPantalla(browser) {
-  console.log("\n=== A quién se le ofrece ===");
-  let r = await abrir(browser, { js: false });
-  cierto("sin JavaScript no se ve: llega escondido", !(await r.page.evaluate(SE_VE)));
-  await r.ctx.close();
-
-  r = await abrir(browser, { esAdmin: true });
-  cierto("a quien administra se le ve", await r.page.evaluate(SE_VE));
-  igual("y lleva al capítulo «Entrenamiento» desde Logros",
-    await r.page.evaluate(() => document.getElementById("ayuda-guia").getAttribute("aria-label")),
-    "Ayuda: capítulo «Entrenamiento» de la guía del profesor (se abre en otra pestaña)");
-  igual("se abre en otra pestaña, sin darle acceso a esta", await r.page.evaluate(() =>
-    [document.getElementById("ayuda-guia").target, document.getElementById("ayuda-guia").rel]), ["_blank", "noopener"]);
-  const contraste = await r.page.evaluate(() => {
-    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
-    const lum = ([a, b, c]) => [a, b, c].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const el = document.getElementById("ayuda-guia");
-    let fondo = null;
-    for (let n = el; n && !fondo; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length === 3 || c[3] === 1) fondo = c; }
-    const [x, y] = [lum(rgb(getComputedStyle(el).color)), lum(fondo)].sort((p, q) => q - p);
-    return Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100;
-  });
-  cierto(`contraste del «?» contra el encabezado ≥ 4.5 (${contraste})`, contraste >= 4.5);
-  await r.page.focus("#ayuda-guia");
-  cierto("se alcanza con Tab y el foco se ve", await r.page.evaluate(() =>
-    document.activeElement.id === "ayuda-guia" && getComputedStyle(document.activeElement).boxShadow !== "none"));
-  await r.ctx.close();
-
-  r = await abrir(browser, { esAdmin: false, role: "profesor" });
-  cierto("a un profesor se le ve: la guía es del equipo docente", await r.page.evaluate(SE_VE));
-  await r.ctx.close();
-
-  r = await abrir(browser, { esAdmin: false, role: "alumno" });
-  cierto("a un alumno no se le ve", !(await r.page.evaluate(SE_VE)));
-  await r.ctx.close();
-
-  r = await abrir(browser, { esAdmin: true, modo: "profesor" });
-  cierto("a quien administra mirando «como profesor», sí: es lo que ve ese rol", await r.page.evaluate(SE_VE));
-  await r.ctx.close();
-
-  r = await abrir(browser, { esAdmin: true, modo: "alumno" });
-  cierto("a quien administra mirando «como estudiante» tampoco", !(await r.page.evaluate(SE_VE)));
-  await r.ctx.close();
-}
-
-(async () => {
-  pruebaEstatica();
-  const browser = await chromium.launch({ executablePath: CHROME });
-  try {
-    await pruebaEnPantalla(browser);
-  } finally {
-    await browser.close();
+console.log("\n=== js/ayuda.js manda a cada quien a su parte ===");
+const ctx = { window: {}, document: { readyState: "loading", addEventListener() {} } };
+vm.runInNewContext(leer("js/ayuda.js"), ctx);
+const partesDe = ctx.window.AyudaAcademia && ctx.window.AyudaAcademia.partesDe;
+comprobar(typeof partesDe === "function", "expone partesDe()");
+if (partesDe) {
+  const casos = [
+    ["alumno", { role: "alumno" }, null, ["alumno", "familia"]],
+    ["profesor", { role: "profesor" }, null, ["profesor"]],
+    ["quien coordina (también es profesor)", { role: "profesor", es_coordinador: true }, null, ["coordinacion", "profesor"]],
+    ["quien supervisa", { role: "profesor", es_supervisor: true }, null, ["supervision"]],
+    ["quien administra (no tiene una parte suya)", { role: "admin", is_admin: true }, "admin", []],
+    ["administración «como estudiante»", { is_admin: true }, "alumno", ["alumno", "familia"]],
+    ["administración «como profesor»", { is_admin: true }, "profesor", ["profesor"]],
+    ["administración «como supervisor»", { is_admin: true }, "supervisor", ["supervision"]],
+    ["un profesor «como estudiante»", { role: "profesor" }, "alumno", ["alumno", "familia"]],
+    ["sin perfil", null, null, []],
+  ];
+  for (const [que, p, vista, espera] of casos) {
+    const sale = Array.from(partesDe(p, vista));
+    comprobar(JSON.stringify(sale) === JSON.stringify(espera), que + " → " + (espera.join(" y ") || "nada"), JSON.stringify(sale));
+    comprobar(sale.every((id) => ROLES.includes(id)), "  y cada parte existe en la página");
   }
-  console.log(fallos ? "\n" + fallos + " fallo(s)" : "\nTodo bien.");
-  process.exit(fallos ? 1 : 0);
-})();
+}
+
+console.log("\n=== La tarjeta «Ayuda» en el panel de cada rol ===");
+const clases = leer("js/clases.js");
+comprobar(/const TILE_AYUDA = \{[^}]*href: "ayuda\.html"/.test(clases), "hay UNA tarjeta de ayuda (TILE_AYUDA)");
+comprobar(/encuesta-profesor\.html" \},\s*TILE_AYUDA\s*\)/.test(clases), "al alumnado, al final de «Tu cuenta»");
+comprobar(/\{ title: "Tu cuenta", hrefs: \[[^\]]*"ayuda\.html"/.test(clases), "al equipo docente, en «Tu cuenta» (PANEL_DOCENTE)");
+comprobar(/PANEL_ADAPTADO[\s\S]*?title: "Tu cuenta", id: "cuenta", hrefs: \[[^\]]*"ayuda\.html"/.test(clases), "en el panel adaptado, en «Tu cuenta»");
+comprobar(/href: "ayuda\.html"/.test(leer("js/paginas-supervisor.js")), "a quien supervisa");
+comprobar(/href: "ayuda\.html"/.test(leer("js/paginas-admin.js")), "a quien administra");
+comprobar(/"ayuda\.html": "ayuda[^"]*"/.test(clases), "el buscador del panel la encuentra con «ayuda»");
+const cab = leer("herramientas/academia-cabecera.py");
+comprobar(/"ayuda\.html"/.test((cab.match(/PAGINAS = \[[\s\S]*?\n\]/) || [""])[0]), "ayuda.html está en PAGINAS de academia-cabecera.py");
+comprobar(/"ayuda\.html": \("Ayuda", "clases\.html"\)/.test(cab), "y en NOMBRE_Y_PADRE (migas: Academia › Ayuda)");
+
+console.log(fallos ? `\n${fallos} comprobación(es) fallaron.` : "\nTodo bien.");
+process.exit(fallos ? 1 : 0);
 
 /*! rev bfb5bbb0d2d82f9f */

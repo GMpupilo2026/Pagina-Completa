@@ -2381,3 +2381,49 @@ configuración que viaja en lo publicado sin cambiar lo de antes, la función
 Rompiendo a propósito el límite de la categoría, el cierre (en UTC), la rama
 obligatoria, el valor por defecto, el torneo de la categoría, el cierre en la
 función o la configuración en lo publicado, salta.
+
+## La ayuda de la Academia, una parte por rol
+
+`ayuda.html` (tarjeta «❓ Ayuda» al final de «Tu cuenta» en los paneles del
+alumno, del equipo docente, del adaptado y de quien supervisa; «Ayuda de la
+Academia» en «Revisar el contenido» de administración) cuenta en pasos cortos
+lo que puede hacer cada rol: **alumno, familia, profesor, coordinación y
+supervisión**, y en cada uno tareas, clase en vivo, informes a la casa, puntos
+y premios, torneos y cobros. Se hizo porque casi todo lo que hace el sitio
+estaba escrito para Claude (estas notas) y no para la gente que lo usa, y
+llegaban consultas que una guía evita.
+
+- **No duplica la guía del profesor; la amplía.** La guía (ver «La guía del
+  profesor» en `cursos-y-material.md`) sigue siendo el detalle del equipo
+  docente. Las partes de profesor, coordinación y supervisión de la ayuda son
+  el resumen y terminan en «Más detalle en la guía: «…»». Alumno y familia
+  son nuevas: la guía no les hablaba.
+- **Los enlaces a la guía van por el `id` del capítulo**
+  (`<a data-capitulo="tareas" …>`), y el `#cap-N` lo escribe
+  `academia-cabecera.py` (`poner_capitulos()`) con la misma cuenta que el «?»
+  del encabezado. Reordenar la guía no deja un enlace en el capítulo de al
+  lado; un `id` que no existe hace fallar el script.
+- **La familia no tiene cuenta propia** (le llega todo al correo), y la página
+  exige sesión como el resto de la Academia: su parte está escrita para leerse
+  con la cuenta del alumno, o para que el profe se la explique. A quien entra
+  como alumno, `js/ayuda.js` le ofrece arriba las dos partes.
+- **El texto entero va en el HTML**; `js/ayuda.js` solo agrega «Empieza por
+  tu parte: …» según el perfil (quien coordina: Coordinación y Profesor;
+  administración «como» un rol: la de ese rol; administración a secas: nada,
+  lo ve todo). Si falla, la ayuda se lee igual y no queda nunca en
+  «Cargando…».
+- **Cobros va con el sistema de ahora** (`mensualidades.html`, ver «Cobros,
+  versión 2» en `cobros-acceso-y-tienda.md`). El apartado de cobros de la
+  guía del profesor todavía describe el de antes; corregirlo es rehacer sus
+  PDF.
+- **Cada paso sale de lo que el sitio hace**: los nombres entre comillas son
+  los de las tarjetas y botones (`js/clases.js`, `js/paginas-supervisor.js`,
+  las páginas). Al cambiar el nombre de una tarjeta o un botón que la ayuda
+  nombra, corregir también la ayuda.
+
+Lo revisa `node herramientas/verificar-ayuda.js` (sin navegador): las cinco
+partes con sus temas y pasos cortos, encabezados sin saltos, el índice y cada
+ancla, que cada enlace a la guía apunte al capítulo que dice su texto, a qué
+parte manda `js/ayuda.js` a cada rol y que la tarjeta esté en el panel de
+todos. Probado que falla: con un `#cap-` corrido, un tema quitado y quien
+coordina sin la parte de profesor.

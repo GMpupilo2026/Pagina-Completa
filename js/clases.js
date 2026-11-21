@@ -20,6 +20,11 @@
         // basta con cambiar de grupo el objeto del tile, el resto se acomoda solo. ----------
         // ¿Juega contra la profe Pame? Lo decide js/avatar-profe-oscar.js (solo CCDR POCOCI).
         const CONTRA_PAME = !!(window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE === "pame");
+        /* La ayuda de la Academia (ayuda.html): una parte por rol, para todos.
+           Una sola tarjeta, que el panel de cada rol pone al final de «Tu
+           cuenta». Ver «La ayuda de la Academia, una parte por rol» en
+           docs/decisiones/cuentas-y-formularios.md. */
+        const TILE_AYUDA = { emoji: "❓", label: "Ayuda", desc: "Qué puedes hacer en la Academia, paso a paso según tu rol", href: "ayuda.html" };
         const TILE_GROUPS = [
             /* "Sesión en vivo" va sola y de primera: es lo único del panel que
                pasa AHORA MISMO, y mezclada entre Juegos y Torneos costaba
@@ -227,6 +232,9 @@
                    desde el informe de cada alumno. Ver «Mi cuaderno» en
                    docs/decisiones/seguimiento-del-alumno.md. */
                 { emoji: "📓", label: "Mi cuaderno", desc: "Las posiciones que guardaste, con tus notas", href: "cuaderno.html", soloAlumno: true },
+                /* Al equipo docente, desde acá (PANEL_DOCENTE la ubica); al
+                   alumnado se le suma al final, después de la encuesta. */
+                Object.assign({ soloDocente: true }, TILE_AYUDA),
             ] },
         ];
 
@@ -433,7 +441,7 @@
             { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html"] },
             { title: "Jugar y competir", hrefs: ["juegos.html", "competir.html", "tablero.html"] },
             { title: "Herramientas", hrefs: ["pareo.html", "herramientas-arbitraje.html"] },
-            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"] },
+            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"] },
         ];
         function ordenarPanelDocente() {
             /* Al alumnado se le quitan las dos puertas del equipo docente
@@ -493,7 +501,7 @@
             { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html"] },
             { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
-            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html"] },
+            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
         ];
         /* El Sonar, la Batalla naval y Memoria ya no van: la Academia pidió
            esconderlas a las cuentas ciegas (están en NO_ADAPTADAS de
@@ -1538,6 +1546,7 @@
             "subgrupos.html": "listas grupos de alumnos",
             "alumno-nuevo.html": "crear cuenta nueva alumno nuevo estudiante invitar invitacion invitaciones inscribir alta matricular",
             "guia-del-profesor-accesible.html": "ayuda manual como se hace",
+            "ayuda.html": "ayuda como se hace pasos dudas instrucciones familia padres encargados",
             "coordinacion.html": "cuentas usuarios profesores alumnos",
             "solicitudes.html": "aprobar nuevos unirse inscripciones",
             "formularios.html": "inscripcion inscripciones enlace respuestas alta crear cuenta alumno nuevo",
@@ -2323,7 +2332,9 @@
            docs/decisiones/paneles.md. */
         async function avisosDeCompetir() {
             const a = tarjetaEnPanel("competir.html");
-            if (!a) return;
+            // Sin la tarjeta igual se pregunta si el panel jornada está armado:
+            // su sala «Competir» alumbra con lo mismo (ver el final).
+            if (!a && !document.querySelector('.jornada-sala[data-sala="competir"]')) return;
             const hace2 = new Date(Date.now() - 2 * 86400000).toISOString();
             const hace14 = new Date(Date.now() - 14 * 86400000).toISOString();
             let retos = 0, torneo = null;
@@ -2346,6 +2357,15 @@
                     if (torneo) torneo = { ...torneo, inscrito: inscrito.has(torneo.id) };
                 }
             } catch (e) { return; }
+            // Sin uno de su profe, el de Pareo Integral (ver torneoPareoAbierto).
+            if (!torneo) torneo = await torneoPareoAbierto();
+            /* Lo mismo, para la sala «Competir» del panel jornada
+               (js/panel-jornada.js, marcarCompetir): una sola consulta para
+               las dos. Se deja guardado además de avisar, porque el panel
+               jornada puede armarse antes o después de que esto conteste. */
+            window.AvisoCompetir = { retos, torneo };
+            document.dispatchEvent(new CustomEvent("competir:aviso", { detail: window.AvisoCompetir }));
+            if (!a) return;
             const texto = a.lastElementChild || a;
             texto.querySelectorAll("[data-competir]").forEach((x) => x.remove());
             const chip = (clave, frase, fuerte) => {
@@ -2359,9 +2379,44 @@
             if (retos) chip("retos", "Te retaron: " + retos + (retos === 1 ? " reto sin contestar" : " retos sin contestar"), true);
             if (torneo) {
                 const nombre = String(torneo.name || "").trim() || "un torneo";
-                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso" : "Inscripción abierta: «" + nombre + "»", false);
+                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso"
+                    : "Inscripción abierta" + (torneo.pareo ? " en Pareo Integral" : "") + ": «" + nombre + "»", false);
             }
-            if (retos) a.classList.add("ring-2", "ring-accent-500");
+            // Un torneo esperando que se inscriba también enciende el borde: la
+            // frase sola, entre las demás tarjetas, se pasaba de largo.
+            if (retos || (torneo && !torneo.inscrito)) a.classList.add("ring-2", "ring-accent-500");
+        }
+
+        /* Un torneo de Pareo Integral con la inscripción abierta, de un
+           organizador VERIFICADO (lo eligió Óscar el 21/11/2026: los de Pareo
+           son públicos para todo el país, y con todos la sala alumbraría
+           siempre y dejaría de decir nada). La lista la arma la base, igual
+           que en torneos-pareo.html (pareo_lista con p_abierta y
+           p_verificado), y la hora de cierre la mira InscripcionEvento.estado,
+           el mismo módulo de esa página: se carga solo si hay alguno, para no
+           sumarle 36 KB al panel de todos. La inscripción de Pareo no pide
+           cuenta, así que no hay forma de saber si ya se inscribió: alumbra
+           mientras esté abierta. Si algo falla, null: sin aviso, nunca un
+           error en el panel. */
+        async function torneoPareoAbierto() {
+            try {
+                const { data, error } = await sb.rpc("pareo_lista", { p_parte: "proximos", p_desde: 0, p_cuantos: 10, p_abierta: true, p_verificado: true });
+                const filas = (!error && data && Array.isArray(data.filas)) ? data.filas.filter((x) => x && x.id && x.inscripcion) : [];
+                if (!filas.length) return null;
+                if (!window.InscripcionEvento) {
+                    await new Promise((listo, mal) => {
+                        const s = document.createElement("script");
+                        s.src = "js/inscripcion-evento.js";
+                        s.onload = listo; s.onerror = mal;
+                        document.head.appendChild(s);
+                    });
+                }
+                const IE = window.InscripcionEvento;
+                const x = filas.find((f) => IE.estado(IE.desdePublicado(f.inscripcion)).abierta);
+                if (!x) return null;
+                return { id: x.id, name: String(x.nombre || x.evento || "").trim(), pareo: true, inscrito: false,
+                         href: "torneos-pareo.html#t=" + encodeURIComponent(x.id) };
+            } catch (e) { return null; }
         }
 
         /* ---------- Los retos de ejercicios que esperan ----------
@@ -4435,7 +4490,8 @@
                        un documento o los dos— y le llega a sus profesores, a
                        la coordinación y a la supervisión. */
                     { emoji: "🩺", label: "Justificar una ausencia", desc: "¿No pudiste llegar a clase? Cuenta por qué o adjunta la constancia, y le llega a tus profesores", href: "justificaciones.html" },
-                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" }
+                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" },
+                    TILE_AYUDA
                 );
             }
             /* LOS COBROS NO SE LE OFRECEN A NADIE MÁS QUE A COORDINACIÓN.

@@ -566,6 +566,32 @@
             tarjeta.classList.add("block");
         }
 
+        /* «Tu Elo de Ajedrez Integral»: uno por modalidad, de la más jugada a la
+           menos. Lo lleva la base; acá solo se lee lo propio (la RLS de
+           elo_juego) y se dice. */
+        async function mostrarMiElo() {
+            const caja = document.getElementById("mi-elo");
+            if (!caja || !window.EloJuego) return;
+            const filas = (await EloJuego.leer(sb, session.user.id)).filter((f) => f.partidas > 0);
+            filas.sort((a, b) => b.partidas - a.partidas);
+            const lista = document.getElementById("mi-elo-lista");
+            lista.replaceChildren();
+            filas.forEach((f) => {
+                const v = VARIANTS.find((x) => x.id === f.variant);
+                const elo = Math.round(Number(f.elo)), mejor = Math.round(Number(f.mejor));
+                const li = document.createElement("li");
+                const nombre = document.createElement("span");
+                nombre.className = "font-semibold";
+                nombre.textContent = v ? v.label : f.variant;
+                li.append(nombre, ": " + elo + " · " + f.partidas + (f.partidas === 1 ? " partida" : " partidas")
+                    + (mejor > elo ? " · tu mejor: " + mejor : "")
+                    + (f.partidas < EloJuego.PROVISIONAL ? " · todavía se está acomodando" : ""));
+                lista.appendChild(li);
+            });
+            document.getElementById("mi-elo-vacio").hidden = filas.length > 0;
+            caja.hidden = false;
+        }
+
         async function init() {
             const { data } = await sb.auth.getSession();
             session = data.session;
@@ -582,6 +608,7 @@
             if (isTeacher) document.getElementById("torneos-desc").textContent = "Arma torneos para tus alumnos, con sus rondas y su tabla.";
             if (profile.is_admin) mostrarMediciones();
             mostrarPreparacion().catch((e) => console.error(e));
+            mostrarMiElo().catch((e) => console.error(e));
 
             // Quién está en línea y los retos: para todos, alumnos y profesores.
             await iniciarPresencia();

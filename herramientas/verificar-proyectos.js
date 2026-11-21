@@ -140,7 +140,7 @@ for (const archivo of archivos) {
     }
   }
   malos(leccionMal, "lecciones que abrirían otra en la clase en vivo");
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   ok(/abrirLeccionLocal\(item\.curso,\s*item\.leccion \+ 1\)/.test(sesion),
     "sesion.js abre la lección del plan con el +1 (leccion cuenta desde 0; abrirLeccionLocal, desde 1)");
   ok(/searchParams|URLSearchParams/.test(sesion) && /get\("plan"\)/.test(sesion), "la clase en vivo acepta sesion.html?plan=");

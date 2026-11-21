@@ -1,5 +1,6 @@
-/* El panel jornada (js/panel-jornada.js): el panel del alumno repartido en
-   cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
+/* El panel jornada (js/panel-jornada.js): el panel del alumno —y el de
+   quien da clase y el de quien administra, cada uno con su mapa— repartido
+   en cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
    que a quien no está en la prueba esta hoja no le cambia nada.
    Los colores salen de las variables del tema (--c-brand-*, --c-accent-*),
    así que siguen al tema de plataforma elegido y al modo oscuro. Contraste
@@ -271,6 +272,37 @@ body.jornada .jornada-clase-boton { background: rgb(var(--c-accent-500)); color:
 .jornada-clase-atajos a:focus-visible, .jornada-clase-atajos button:focus-visible, .jornada-clase-boton2:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .jornada-clase-dibujo { display: none; position: relative; }
 .jornada-clase-dibujo svg { width: 100%; height: auto; display: block; }
+/* ---- La ilustración: con volumen y en movimiento (pedido del dueño el
+   21/11/2026) ----
+   El volumen va dibujado (el canto del tablero y la sombra de cada pieza,
+   js/panel-jornada.js). El movimiento es de aquí y es adorno: el conjunto se
+   mece en perspectiva, el tablero flota y las piezas suben y bajan a
+   destiempo. Solo con prefers-reduced-motion: no-preference; quien pide menos
+   movimiento la ve quieta, igual de completa. Solo se anima transform y
+   opacity, sobre un SVG que no lleva texto ni nada que se toque. */
+.jornada-clase-dibujo { perspective: 700px; }
+.jornada-clase-dibujo svg { overflow: visible; }
+.jornada-il-tablero, .jornada-il-pieza, .jornada-il-sombra, .jornada-il-pie, .jornada-il-chispa { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes jornada-il-mecer {
+        from { transform: rotateY(-14deg) rotateX(5deg); }
+        to { transform: rotateY(14deg) rotateX(-2deg); }
+    }
+    @keyframes jornada-il-flotar { from { transform: translateY(2px); } to { transform: translateY(-6px); } }
+    @keyframes jornada-il-saltar { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+    @keyframes jornada-il-pie { from { transform: scale(1); opacity: .28; } to { transform: scale(.72); opacity: .14; } }
+    @keyframes jornada-il-sombra { from { transform: scale(1); opacity: .22; } to { transform: scale(.88); opacity: .13; } }
+    @keyframes jornada-il-chispa { from { transform: translateY(0) scale(1); opacity: .9; } to { transform: translateY(-7px) scale(.6); opacity: .35; } }
+    .jornada-clase-dibujo svg { animation: jornada-il-mecer 7s ease-in-out infinite alternate; transform-style: preserve-3d; }
+    .jornada-il-tablero { animation: jornada-il-flotar 3.5s ease-in-out infinite alternate; }
+    .jornada-il-sombra { animation: jornada-il-sombra 3.5s ease-in-out infinite alternate; }
+    .jornada-il-pieza-a { animation: jornada-il-saltar 1.6s ease-in-out infinite alternate; }
+    .jornada-il-pieza-b { animation: jornada-il-saltar 1.6s ease-in-out -.8s infinite alternate; }
+    .jornada-il-pie { animation: jornada-il-pie 1.6s ease-in-out infinite alternate; }
+    .jornada-il-pieza-a + .jornada-il-pie { animation-delay: -.8s; }
+    .jornada-il-chispa { animation: jornada-il-chispa 2.4s ease-in-out infinite alternate; }
+    .jornada-il-chispa:nth-of-type(2n) { animation-delay: -1.2s; }
+}
 @media (min-width: 900px) {
     body.jornada .jornada-clase { grid-template-columns: minmax(0, 1fr) 15rem; }
     .jornada-clase-dibujo { display: block; }
@@ -344,6 +376,8 @@ body.jornada .jornada-sala-grande[data-contando]::after { color: #fff; }
 .jornada-cabecera .jornada-salas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .jornada-cabecera .jornada-salas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 body.jornada-con-seccion .jornada-cabecera .jornada-salas { display: none; }
+/* El Inicio de quien administra: seis salas, de a tres en la computadora. */
+@media (min-width: 900px) { .jornada-equipo .jornada-salas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="semana"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
 .jornada-sala[data-sala="mes"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
@@ -352,6 +386,46 @@ div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="cuaderno"] { --sala-a: #a8264c; --sala-b: #c0345e; }
 .jornada-sala[data-sala="rival"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 .jornada-sala[data-sala="competir"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+/* Las de quien da clase: los mismos seis colores, ya medidos con texto blanco. */
+.jornada-sala[data-sala="doAlumnos"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+.jornada-sala[data-sala="doInactivos"] { --sala-a: #a8264c; --sala-b: #c0345e; }
+.jornada-sala[data-sala="doTareas"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
+.jornada-sala[data-sala="doVencidas"] { --sala-a: #9c450b; --sala-b: #b1500e; }
+.jornada-sala[data-sala="doClases"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
+.jornada-sala[data-sala="doEjercicios"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
+/* Las de quien administra: los mismos seis colores, ya medidos con texto blanco. */
+.jornada-sala[data-sala="admEstudiantes"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+.jornada-sala[data-sala="admProfes"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
+.jornada-sala[data-sala="admInactivos"] { --sala-a: #a8264c; --sala-b: #c0345e; }
+.jornada-sala[data-sala="admSolicitudes"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
+.jornada-sala[data-sala="admPagos"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
+.jornada-sala[data-sala="admClases"] { --sala-a: #9c450b; --sala-b: #b1500e; }
+
+/* La sala «Competir» con un torneo abierto a inscripción (marcarCompetir en
+   js/panel-jornada.js): un borde naranja que late, para que se vea desde
+   lejos entre las demás. El naranja (#e8590c) se midió contra el fondo real
+   que queda detrás de la sala, rgb(7 21 39) con el tema jornada en claro y en
+   oscuro: 5,1:1 (WCAG pide 3:1 a un borde). Y no va solo: la sala dice
+   «¡Inscríbete!» y el torneo. Sin movimiento (prefers-reduced-motion), el
+   borde queda quieto. */
+body.jornada .jornada-sala[data-alumbra] { box-shadow: 0 0 0 3px #e8590c, 0 0 18px 2px rgb(232 89 12 / .55); }
+/* «¡Inscríbete!» a 1,8rem medía 161 px y la sala deja 130 (cuatro por fila,
+   o dos en el celular): se cortaba. A 1,3rem entra con aire. */
+body.jornada .jornada-sala[data-alumbra] .jornada-sala-grande { font-size: 1.3rem; line-height: 2.2rem; }
+body.jornada .jornada-sala[data-alumbra]::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .22) 50%, transparent 70%);
+    transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes jornada-alumbra {
+        0%, 100% { box-shadow: 0 0 0 3px #e8590c, 0 0 10px 0 rgb(232 89 12 / .35); }
+        50% { box-shadow: 0 0 0 3px #e8590c, 0 0 26px 6px rgb(232 89 12 / .7); }
+    }
+    @keyframes jornada-destello { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    body.jornada .jornada-sala[data-alumbra] { animation: jornada-alumbra 1.8s ease-in-out infinite; }
+    body.jornada .jornada-sala[data-alumbra]::before { animation: jornada-destello 3.6s ease-in-out infinite; }
+}
 
 /* ---- La portada de Entrenar (armarPortada) ----
    Seis cartas blancas, cada una con su color en el ícono, el borde y la
