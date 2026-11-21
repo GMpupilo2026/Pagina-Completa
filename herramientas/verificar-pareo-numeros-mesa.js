@@ -89,6 +89,7 @@ async function imprimirCon(page, porHoja, opciones) {
   if (opciones && opciones.categoria !== undefined) await page.setChecked("#pi-numeros-categoria", opciones.categoria);
   if (opciones && opciones.color) await page.selectOption("#pi-numeros-color", opciones.color);
   if (opciones && opciones.colorN !== undefined) await page.selectOption("#pi-numeros-color-n", opciones.colorN);
+  if (opciones && opciones.letra) await page.selectOption("#pi-numeros-letra", opciones.letra);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -145,6 +146,23 @@ async function pruebaTorneoSolo(browser) {
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.click("#pi-numeros-mesa-antes");
   igual("y también lo recuerda", await page.inputValue("#pi-numeros-color-n"), colores[3]);
+  // La letra del número.
+  igual("la letra: seis del sitio, la clásica de entrada", [await page.inputValue("#pi-numeros-letra"), await page.$$eval("#pi-numeros-letra option", (l) => l.map((x) => x.value))],
+    ["merriweather", ["merriweather", "inter", "atkinson", "cinzel", "quicksand", "comic"]]);
+  ok(/Merriweather/.test(await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).fontFamily)), "la muestra de la ventana, con la letra elegida");
+  await page.selectOption("#pi-numeros-letra", "cinzel");
+  igual("al cambiar la letra, cambia la muestra (con el color del número)", [/^Cinzel/.test(await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).fontFamily)), await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).color)], [true, "rgb(127, 29, 29)"]);
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+  await page.click("#pi-numeros-mesa-antes");
+  await imprimirCon(page, 6, { letra: "cinzel" });
+  ok(/^Cinzel/.test(await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).fontFamily)), "el número sale con esa letra");
+  // La impresión espera a document.fonts.load: la letra ya está (o llega
+  // enseguida, si el servidor de prueba tardó en dársela la primera vez).
+  ok(await page.waitForFunction(() => document.fonts.check("700 100px Cinzel", "12"), null, { timeout: 3000 }).then(() => true, () => false), "y la letra está bajada (no sale la de respaldo)");
+  ok(!/Cinzel/.test(await page.$eval(".pi-numero-mesa", (n) => getComputedStyle(n).fontFamily)), "solo el número: «MESA» sigue con la de la página");
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y la recuerda", await page.inputValue("#pi-numeros-letra"), "cinzel");
   await imprimirCon(page, 12);
   const doce = await medirImpresion(page);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));

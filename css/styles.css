@@ -3102,7 +3102,8 @@ body.pi-sorteo-abierto { overflow: hidden; }
    queries), así 1, 4, 8 o 12 por hoja salen bien sin un CSS para cada uno.
    Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
    de la franja y --color-n el del número (de la misma lista; de entrada, el
-   mismo): blanco sobre cada uno y cada uno sobre blanco pasan AA (lo mide
+   mismo), y --letra-n la letra del número (de css/fuentes.css): blanco sobre
+   cada color y cada color sobre blanco pasan AA (lo mide
    verificar-pareo-numeros-mesa.js). La raya dorada de la franja es adorno:
    no lleva texto. */
 @page numeros { size: letter; margin: 6mm; }
@@ -3118,7 +3119,7 @@ body.pi-sorteo-abierto { overflow: hidden; }
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pi-numero-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pi-numero-mesa { margin: 0; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; text-transform: uppercase; color: var(--color); font-size: min(8cqh, 7cqw); }
-.pi-numero-n { margin: 0; font-family: Merriweather, Georgia, serif; font-weight: 700; line-height: 0.95; color: var(--color-n, var(--color)); font-size: min(50cqh, 44cqw); }
+.pi-numero-n { margin: 0; font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; line-height: 0.95; color: var(--color-n, var(--color)); font-size: min(50cqh, 44cqw); }
 @container (min-aspect-ratio: 13 / 10) {
   .pi-numero-cuerpo { flex-direction: row; gap: 5cqw; }
   .pi-numero-n { font-size: min(56cqh, 32cqw); }
@@ -3126,6 +3127,10 @@ body.pi-sorteo-abierto { overflow: hidden; }
 .pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
 .pi-numero-cat { margin: 0; font-weight: 700; color: var(--color); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
 .pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
+/* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
+.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: #fff; border: 1px solid #bcccdc; }
+.pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
+.pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: 2.6rem; line-height: 1; color: var(--color-n, var(--color)); }
 @media print {
   /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de
      la hoja caería encima de un número. */

@@ -5334,6 +5334,17 @@ encuentre su mesa al entrar**, de lejos.
   de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
   también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
   siguen con el de la franja. Queda guardado con lo demás.
+- **La letra del número** también se elige (lo pidió el dueño el mismo
+  21/11), **solo de las que el sitio trae consigo** (`css/fuentes.css`, todas
+  con negrita): Merriweather (la de siempre), Inter, Atkinson Hyperlegible,
+  Cinzel, Quicksand y Comic Neue (`NUMEROS_LETRAS`). Una letra instalada en la
+  computadora no se ofrece: en otra computadora el número saldría con la de
+  respaldo sin avisar. Va en `--letra-n`; «MESA», el título y la categoría
+  siguen con la de la página. La ventana trae una muestra («MESA 12») con la
+  letra y el color elegidos.
+- **La impresión espera a la letra** (`document.fonts.load`, además de los
+  logos): una que todavía no se usó en la página no está bajada, y la primera
+  hoja saldría con la de respaldo.
 - La impresión espera a que carguen los logos: si no, el primero podía salir
   en blanco.
 
