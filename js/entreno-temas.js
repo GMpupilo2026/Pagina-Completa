@@ -39,6 +39,7 @@ async function loadDataThenStart(){
     DATA = await res.json();
     DATA.groups.forEach((g) => g.themes.forEach((t) => { THEME_INFO[t.key] = t; }));
     TEMAS_DE_TACTICA = temasDeTactica();
+    await traerRepasoDelBanco();
   } catch (e) {
     document.getElementById('main-content').innerHTML =
       '<p class="text-center text-brand-450 dark:text-brand-350 py-10">No se pudo cargar la base de ejercicios por tema. Intenta recargar la página.</p>';
@@ -76,6 +77,20 @@ function heredarTactica(){
     ids.forEach((id) => { if(!ahora[id]){ ahora[id] = true; nuevos += 1; } });
     if(nuevos) localStorage.setItem('entreno_temas_solved', JSON.stringify(ahora));
   } catch (e) { /* sin progreso heredado se empieza de cero, no se rompe nada */ }
+}
+
+/* Los ejercicios del banco grande que quedaron en «Repasar fallados» no están
+   en temas.json: se vuelven a traer por su id (y se comprueban otra vez), o
+   la cola los daría por inexistentes y no volverían nunca. Sin conexión no
+   pasa nada: quedan pendientes para la próxima. */
+async function traerRepasoDelBanco(){
+  if(!window.BancoGrande || !window.RepasoFallados) return;
+  try{
+    const faltan = Object.keys(RepasoFallados.leer(CLAVE_REPASO) || {}).filter((id) => !DATA.puzzles[id]);
+    if(!faltan.length) return;
+    BancoGrande.convertirTodas(await BancoGrande.porId(sb, faltan), Chess)
+      .forEach((x) => { if(!DATA.puzzles[x.id]) DATA.puzzles[x.id] = x.ejercicio; });
+  }catch(e){ /* sin ellos, el repaso sigue con los que sí están */ }
 }
 
 /* ---------------- Progreso y racha (localStorage) ---------------- */
@@ -131,6 +146,7 @@ function terminarRepaso(){
   document.getElementById('celebration').style.display = 'block';
   document.getElementById('celebration-title').textContent = '¡Repaso terminado!';
   document.getElementById('celebration-replay-btn').style.display = 'none';
+  document.getElementById('celebration-mas-btn').style.display = 'none';
   document.getElementById('celebration-stats').textContent =
     `Repasaste ${repasoIds.length} ${repasoIds.length === 1 ? 'ejercicio' : 'ejercicios'}. Los que salieron limpios vuelven más adelante.`;
   updateProgressBar();
@@ -193,6 +209,7 @@ function terminarReto(){
   document.getElementById('celebration').style.display = 'block';
   document.getElementById('celebration-title').textContent = reto.vencido ? 'Este reto ya venció' : '¡Reto terminado!';
   document.getElementById('celebration-replay-btn').style.display = 'none';
+  document.getElementById('celebration-mas-btn').style.display = 'none';
   document.getElementById('celebration-back-btn').textContent = 'Ver mis retos';
   const hechas = [...reto.contestadas.values()];
   const bien = hechas.filter((x) => x.acierto).length;
@@ -287,6 +304,7 @@ function terminarDelDia(limpio){
   document.getElementById('celebration').style.display = 'block';
   document.getElementById('celebration-title').textContent = '¡Puzzle del día resuelto!';
   document.getElementById('celebration-replay-btn').style.display = 'none';
+  document.getElementById('celebration-mas-btn').style.display = 'none';
   document.getElementById('celebration-stats').textContent = limpio
     ? 'Sin errores ni pistas. Mañana hay otro.'
     : 'Lo sacaste, con alguna ayuda: vuelve a «Repasar fallados» en unos días. Mañana hay otro.';
@@ -311,18 +329,32 @@ function firstUnsolvedIndex(theme){
    De dónde sale `nivelDesde`, en este orden:
    1. `?desde=<rating>` en el enlace (lo que manda una tarea o el plan).
    2. Lo que el alumno eligió en el selector (entreno_temas_desde).
-   3. Su nivel: el Elo del último diagnóstico o el que declaró en su perfil,
-      MENOS 300 — para calentar un poco por debajo y no arrancar en su techo.
-      El rating de un ejercicio de Lichess no es un Elo FIDE (a igual fuerza,
-      el de Lichess suele ser más alto), así que quedarse corto es lo seguro.
-   4. Nada: desde el más fácil, como siempre.
+   3. Su rating táctico MENOS 200, cuando ya se asentó (20 ejercicios o
+      más): es lo que de verdad resuelve, medido en la misma escala de los
+      ejercicios. Con los datos de 11/2026, quien resolvía limpio más del
+      90 % tenía un rating táctico de ~1980 y le tocaban ejercicios de ~1460.
+   4. Si no, su nivel: el Elo del último diagnóstico o el que declaró en su
+      perfil, MENOS 300 — para calentar un poco por debajo y no arrancar en
+      su techo. El rating de un ejercicio de Lichess no es un Elo FIDE.
+   5. Nada: desde el más fácil, como siempre.
    Los ejercicios SIN rating (los de táctica de la casa) no se filtran nunca. */
 const CLAVE_DESDE = 'entreno_temas_desde';
-const DESDE_OPCIONES = [0, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200];
+const DESDE_OPCIONES = [0, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600];
 let nivelDesde = 0;
 let nivelDeLaCuenta = null; // Elo del alumno, si se conoce
+let nivelTactico = null;    // su rating táctico, si ya se asentó
+const TACTICO_ASENTADO = 20;   // los primeros 20 ejercicios mueven mucho (js/rating-tactico.js)
+
+async function leerRatingTactico(){
+  try{
+    const { data, error } = await sb.rpc('rating_tactico', {});
+    const r = error ? null : (Array.isArray(data) ? data[0] : data);
+    if(r && typeof r.rating === 'number' && r.rating > 0 && r.ejercicios >= TACTICO_ASENTADO) nivelTactico = r.rating;
+  }catch(e){}
+}
 
 async function leerNivelDeLaCuenta(){
+  await leerRatingTactico();
   try{
     const r = JSON.parse(localStorage.getItem('diagnostico_resultado_v1') || 'null');
     if(r && typeof r.elo === 'number') { nivelDeLaCuenta = r.elo; return; }
@@ -349,6 +381,12 @@ function elegirNivelDesde(){
   let guardado = null;
   try{ guardado = localStorage.getItem(CLAVE_DESDE); }catch(e){}
   if(guardado !== null && !isNaN(parseInt(guardado, 10))) return escalonDe(parseInt(guardado, 10));
+  return nivelSugerido();
+}
+
+/* El escalón que le conviene según lo que se sabe de su nivel (0 si nada). */
+function nivelSugerido(){
+  if(nivelTactico) return escalonDe(nivelTactico - 200);
   if(nivelDeLaCuenta) return escalonDe(nivelDeLaCuenta - 300);
   return 0;
 }
@@ -396,9 +434,102 @@ function pintarSelectorDesde(){
   // Un tema sin rating (los de táctica de la casa) no tiene nada que elegir.
   caja.style.display = currentTheme && !enRepaso() && !enDelDia() && temaConRating(currentTheme) ? '' : 'none';
   const pista = document.getElementById('nivel-desde-pista');
-  pista.textContent = nivelDeLaCuenta
-    ? `Con tu nivel (≈${nivelDeLaCuenta}), te conviene empezar desde ${escalonDe(nivelDeLaCuenta - 300) || 'el más fácil'}.`
+  pista.textContent = nivelTactico
+    ? `Con tu rating táctico (${nivelTactico}), te conviene empezar desde ${nivelSugerido() || 'el más fácil'}.`
+    : nivelDeLaCuenta
+    ? `Con tu nivel (≈${nivelDeLaCuenta}), te conviene empezar desde ${nivelSugerido() || 'el más fácil'}.`
     : '';
+}
+
+/* ---------------- El banco grande: ejercicios a tu nivel sin tope ----------------
+   Cada tema trae unos 100 ejercicios, de fácil a difícil, y a una altura dada
+   son pocos (de 2000 para arriba, unos 13 por tema). Cuando se acababan, la
+   página daba «cualquiera sin resolver»: los fáciles. Ahora el que sigue se
+   busca DENTRO del tramo elegido (desde ese escalón hasta el siguiente), y si
+   en el tema no queda ninguno ahí se trae del banco grande de Lichess
+   (js/banco-grande.js, 343 mil en la base).
+
+   - Los del banco son «extra»: se anotan igual (actividad `temas`, con su
+     tema y `banco: true`, que es lo que mira la base para contarlos en una
+     tarea), dan puntos y mueven el rating táctico, pero no cuentan en el
+     «37/100» del tema ni en el premio de tema completo: el tema sigue siendo
+     su lista.
+   - «Desde el más fácil» (0) recorre el tema entero en orden, como siempre.
+   - Sin conexión, o si el banco no tiene nada de ese tema a esa altura (los
+     mates con nombre casi no pasan de 2000), sigue como antes. */
+let extraActual = null;      // { tema, id }: el ejercicio del banco que está en pantalla
+const extraCola = {};        // tema -> { nivel, ids }: lo que ya se trajo y falta hacer
+let pedidoSiguiente = 0;     // para descartar una respuesta que llega tarde
+
+function enTramo(rating){
+  if(typeof rating !== 'number' || !nivelDesde || !window.BancoGrande) return true;
+  const [lo, hi] = BancoGrande.ventana(nivelDesde, DESDE_OPCIONES);
+  return rating >= lo && rating < hi;
+}
+/* El próximo del TEMA sin resolver y dentro del tramo; -1 si no queda. */
+function indiceEnTramo(theme, desde){
+  const ids = idsOf(theme);
+  const s = getSolved();
+  const sirve = (id) => !s[id] && DATA.puzzles[id] && enTramo(DATA.puzzles[id].rating);
+  for(let i = Math.min(desde, ids.length); i < ids.length; i++) if(sirve(ids[i])) return i;
+  for(let i = 0; i < Math.min(desde, ids.length); i++) if(sirve(ids[i])) return i;
+  return -1;
+}
+async function extraDelBanco(theme){
+  let c = extraCola[theme];
+  if(!c || c.nivel !== nivelDesde) c = extraCola[theme] = { nivel: nivelDesde, ids: [] };
+  const tomar = () => {
+    const s = getSolved();
+    while(c.ids.length){ const id = c.ids.shift(); if(!s[id]) return id; }
+    return null;
+  };
+  const traer = async (lo, hi) => {
+    const filas = await BancoGrande.pedir(sb, theme, lo, hi, BancoGrande.POR_TANDA);
+    const nuevos = BancoGrande.convertirTodas(filas, Chess)
+      // Uno que ya está en temas.json es del tema (o de otro): no es un extra.
+      .filter((x) => !DATA.puzzles[x.id] || DATA.puzzles[x.id].banco)
+      .sort((a, b) => a.ejercicio.rating - b.ejercicio.rating);
+    nuevos.forEach((x) => { DATA.puzzles[x.id] = x.ejercicio; c.ids.push(x.id); });
+  };
+  let id = tomar();
+  if(id) return id;
+  const [lo, hi] = BancoGrande.ventana(nivelDesde, DESDE_OPCIONES);
+  await traer(lo, hi);
+  id = tomar();
+  if(id || hi >= BancoGrande.TECHO) return id;
+  // De ese tema no hay nada (nuevo) en el tramo: lo que haya más arriba.
+  await traer(hi, BancoGrande.TECHO);
+  return tomar();
+}
+/* Pone en pantalla el ejercicio que sigue en el tema abierto: uno del tema
+   en el tramo, si no uno del banco, y si no lo de siempre. */
+async function ponerSiguiente(desde){
+  const theme = currentTheme;
+  const turno = ++pedidoSiguiente;
+  extraActual = null;
+  const conBanco = window.BancoGrande && temaConRating(theme);
+  const todoResuelto = solvedCountFor(theme) >= idsOf(theme).length;
+  if(!conBanco || (!nivelDesde && !todoResuelto)){
+    if(todoResuelto){ finishTheme(); return; }
+    currentIndex = siguienteIndice(theme, desde);
+    loadPuzzle();
+    return;
+  }
+  const i = indiceEnTramo(theme, desde);
+  if(i !== -1){ currentIndex = i; loadPuzzle(); return; }
+  locked = true;
+  setStatus('Buscando un ejercicio a tu nivel…');
+  const id = await extraDelBanco(theme);
+  if(turno !== pedidoSiguiente || currentTheme !== theme) return;   // ya está en otra cosa
+  if(id){ extraActual = { tema: theme, id }; loadPuzzle(); return; }
+  if(todoResuelto){
+    finishTheme();
+    document.getElementById('celebration-stats').textContent +=
+      ' No se encontraron más ejercicios de este tema a esa dificultad: prueba con otra, o revisa tu conexión.';
+    return;
+  }
+  currentIndex = siguienteIndice(theme, desde);
+  loadPuzzle();
 }
 
 /* La dificultad que se ajusta sola (js/dificultad-adaptable.js): con varios
@@ -527,6 +658,7 @@ function updateOverall(){
    tenía desaparece con el reproductor y el foco caía al <body>; con la cuenta
    ciega, además, al llegar a la página (ahí se empieza buscando). */
 function showThemes(enfocar){
+  pedidoSiguiente++; extraActual = null;   // un pedido al banco que llegue tarde no abre nada
   document.getElementById('skip-btn').style.display = '';   // el puzzle del día lo esconde
   document.getElementById('play-view').style.display = 'none';
   document.getElementById('themes-view').style.display = 'block';
@@ -551,7 +683,9 @@ let usedHintThisPuzzle = false;
 let locked = false;
 let lastMove = null;
 
-function currentId(){ return idsOf(currentTheme)[currentIndex]; }
+function currentId(){
+  return extraActual && extraActual.tema === currentTheme ? extraActual.id : idsOf(currentTheme)[currentIndex];
+}
 function currentPuzzle(){ return DATA.puzzles[currentId()]; }
 
 function openTheme(key){
@@ -563,12 +697,12 @@ function openTheme(key){
   document.getElementById('play-view').style.display = 'block';
   try{ localStorage.setItem('entreno_temas_last', key); }catch(e){}
   pintarSelectorDesde();
+  extraActual = null;
   if(solvedCountFor(key) >= idsOf(key).length){
     currentIndex = 0;
     finishTheme();
   } else {
-    currentIndex = firstUnsolvedIndex(key);
-    loadPuzzle();
+    ponerSiguiente(0);
   }
   window.scrollTo({ top: 0 });
   /* El botón que se apretó desaparece con la lista, y el foco se iba al <body>:
@@ -600,7 +734,9 @@ function updateProgressBar(){
   const total = idsOf(currentTheme).length;
   const done = solvedCountFor(currentTheme);
   document.getElementById('progress-fill').style.width = (total ? Math.round(100 * done / total) : 0) + '%';
-  document.getElementById('progress-label').textContent = `${done}/${total} resueltos · ejercicio ${currentIndex + 1} de ${total}`;
+  document.getElementById('progress-label').textContent = extraActual && extraActual.tema === currentTheme
+    ? `${done}/${total} resueltos del tema · ejercicio extra a tu nivel, del banco de Lichess`
+    : `${done}/${total} resueltos · ejercicio ${currentIndex + 1} de ${total}`;
 }
 
 /* ---------------- Tablero ---------------- */
@@ -906,6 +1042,9 @@ function finishPuzzle(){
     // es el id que espera premio_item() para dar el premio de tema terminado.
     EntrenoProgress.log(actividad, { puzzle_id: id, theme: temaDeOrigen, rating: puzzle.rating ?? null,
       ...(enDelDia() ? { del_dia: delDia.fecha } : {}),
+      // Del banco grande: no está en la lista de ningún tema, y con esta marca
+      // la base lo cuenta en la tarea de ese tema (tareas_con_avance).
+      ...(puzzle.banco && !enDelDia() ? { banco: true } : {}),
       ...EntrenoProgress.comoSalio(missedThisPuzzle, usedHintThisPuzzle) });
   }
   if(enDelDia()){
@@ -941,13 +1080,14 @@ function pasarAlSiguiente(){
     else { currentIndex = repasoIds.length; terminarRepaso(); }
     return;
   }
-  if(solvedCountFor(currentTheme) < idsOf(currentTheme).length){
-    currentIndex = siguienteIndice(currentTheme, buscarDesdeElPrincipio ? 0 : currentIndex + 1);
-    buscarDesdeElPrincipio = false;
-    loadPuzzle();
-  } else {
-    finishTheme();
-  }
+  // El que acaba de resolver era el último del tema: se festeja una vez. Si
+  // venía haciendo extras del banco (el tema ya estaba completo), sigue.
+  const eraExtra = !!(extraActual && extraActual.tema === currentTheme);
+  if(!eraExtra && solvedCountFor(currentTheme) >= idsOf(currentTheme).length){ finishTheme(); return; }
+  const desde = buscarDesdeElPrincipio ? 0 : currentIndex + 1;
+  buscarDesdeElPrincipio = false;
+  // Devuelve la promesa: si hay que ir al banco, el ejercicio llega después.
+  return ponerSiguiente(desde);
 }
 
 function finishTheme(){
@@ -959,6 +1099,9 @@ function finishTheme(){
   const info = THEME_INFO[currentTheme] || { name: currentTheme };
   document.getElementById('celebration-stats').textContent =
     `Resolviste los ${total} ejercicios de ${info.name}.`;
+  // Con el tema completo quedan los del banco grande, a su altura.
+  document.getElementById('celebration-mas-btn').style.display =
+    window.BancoGrande && temaConRating(currentTheme) ? '' : 'none';
   updateProgressBar();
 }
 
@@ -1012,8 +1155,7 @@ document.getElementById('skip-btn').addEventListener('click', () => {
     else { currentIndex = repasoIds.length; terminarRepaso(); }
     return;
   }
-  currentIndex = siguienteIndice(currentTheme, currentIndex + 1);
-  loadPuzzle();
+  ponerSiguiente(currentIndex + 1);
 });
 document.getElementById('repaso-btn').addEventListener('click', abrirRepaso);
 document.getElementById('del-dia-btn').addEventListener('click', abrirDelDia);
@@ -1023,13 +1165,18 @@ document.getElementById('nivel-desde').addEventListener('change', (e) => {
   if(ajusteDificultad) ajusteDificultad.reiniciar();
   document.getElementById('nivel-ajuste').hidden = true;
   try{ localStorage.setItem(CLAVE_DESDE, String(nivelDesde)); }catch(err){}
-  if(solvedCountFor(currentTheme) >= idsOf(currentTheme).length) return;
-  currentIndex = siguienteIndice(currentTheme, 0);
-  loadPuzzle();
+  // Con el tema completo también: a esa altura siguen los del banco grande.
+  ponerSiguiente(0);
 });
 document.getElementById('celebration-replay-btn').addEventListener('click', () => {
+  extraActual = null;
   currentIndex = 0;
   loadPuzzle();
+});
+document.getElementById('celebration-mas-btn').addEventListener('click', () => {
+  // Sin dificultad elegida, a la que le conviene; si no se sabe, desde 600.
+  if(!nivelDesde){ nivelDesde = nivelSugerido() || DESDE_OPCIONES[1]; pintarSelectorDesde(); }
+  ponerSiguiente(0);
 });
 document.getElementById('celebration-back-btn').addEventListener('click', () => {
   // Del reto se vuelve a la lista de retos, que es donde se ve quién ganó.

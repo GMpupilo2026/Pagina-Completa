@@ -283,11 +283,13 @@ que el alumno de 1800 vuelve a empezar en los de 1000.
   orden:
   1. `?desde=<rating>` en el enlace.
   2. Lo que eligió el alumno (`entreno_temas_desde`, del aparato).
-  3. Su nivel **menos 300**: el Elo del último diagnóstico (el resultado
-     guardado trae `elo`) o, si no hay, el de su perfil. Se resta porque el
-     rating de un ejercicio de Lichess no es un Elo FIDE: a igual fuerza, el de
-     Lichess suele ser más alto, así que quedarse corto es lo seguro.
-  4. Desde el más fácil.
+  3. Su **rating táctico menos 200**, cuando ya se asentó (20 ejercicios o
+     más): es lo que de verdad resuelve, en la misma escala de los ejercicios
+     (ver «El banco grande: ejercicios a tu nivel sin tope»).
+  4. Su nivel **menos 300**: el Elo del último diagnóstico (el resultado
+     guardado trae `elo`) o, si no hay, el de su perfil. El rating de un
+     ejercicio de Lichess no es un Elo FIDE.
+  5. Desde el más fácil.
   Los temas sin rating (táctica de la casa) no muestran el selector y no se
   filtran.
 - **«Saltar» y el paso al siguiente van al próximo SIN resolver** a esa
@@ -4063,6 +4065,62 @@ enroques de B saltan las 3 que corresponden.
   en el selector reinicia la cuenta.
 - Lo prueba `herramientas/verificar-dificultad-adaptable.js`, incluido el
   caso en que se nota buscar desde el principio (arrancó en 1400 y se traba).
+
+## El banco grande: ejercicios a tu nivel sin tope
+
+Varios alumnos decían que les salían ejercicios muy fáciles (21/11/2026). Los
+datos lo confirmaron: los diez que resolvían limpio más del 90 % tenían un
+rating táctico de ~1980 y les tocaban ejercicios de ~1460. Y al revés: a
+cuarenta que resolvían limpio menos del 55 % les tocaban 300 puntos por
+encima del suyo.
+
+- **No faltaban ejercicios en la base: la página no los usaba.** Trabajaba
+  solo con `entreno/data/temas.json` (7274, unos 100 por tema; de 2000 para
+  arriba, unos 13 por tema), y la tabla «Ejercicios Lichess» tenía 343 mil.
+  Cuando al alumno se le acababan los de su altura, `siguienteIndice()` le
+  daba «cualquiera sin resolver»: los fáciles. No daba ningún error.
+- **No se cargó la base entera de Lichess** (6,2 millones, ~1,6 GB en
+  Postgres contra los 384 MB que pesaba toda la base): con los 343 mil
+  alcanza, y de los poco jugados muchos tienen la dificultad mal medida.
+- **El que sigue se busca dentro del tramo elegido** (desde ese escalón del
+  selector hasta el siguiente: «desde 1800» es de 1800 a 1999). Si en el tema
+  no queda ninguno sin resolver ahí, `js/banco-grande.js` le pide una tanda de
+  20 a la base, de ese tema y ese tramo: `public.ejercicios_a_mi_nivel`
+  (migración `20261121133513`), sorteados entre los de calidad (popularidad
+  ≥ 85 y al menos 500 partidas jugadas). Si de ese tema no hay nada en el
+  tramo (los mates con nombre casi no pasan de 2000), lo que haya más arriba;
+  y si tampoco, o sin conexión, sigue como antes.
+- **Cada fila se reproduce con chess.js antes de mostrarse** (`convertir()`,
+  la misma cuenta de `construir_temas.py`): una jugada ilegal o un «mate» que
+  no termina en mate descartan el ejercicio. Ninguna posición se da por buena
+  sin comprobar.
+- **Los del banco son «extra»**: se anotan igual (actividad `temas`, con el
+  tema abierto y `banco: true` en el detalle), dan Puntos Ajedrez y mueven el
+  rating táctico, pero no cuentan en el «37/100» del tema ni en el premio de
+  tema completo: el tema sigue siendo su lista. La barra lo dice: «ejercicio
+  extra a tu nivel, del banco de Lichess». Quedan como resueltos en la misma
+  lista (`entreno_temas_solved`), así que no se repiten.
+- **Las tareas los cuentan**: `tareas_con_avance` contaba solo los ids de la
+  lista del tema, así que diez del banco dejaban la tarea en cero. Ahora suma
+  los que llevan `banco` y ese `theme` (migración `20261121134200`). La página
+  no trae del banco uno que ya esté en `temas.json`, así que no se cuenta dos
+  veces.
+- **Con el tema completo**, el festejo ofrece «Más ejercicios a mi nivel», y
+  cambiar la dificultad en el selector también trae del banco.
+- **Uno del banco que costó entra a «Repasar fallados»** como cualquiera. Como
+  no está en `temas.json`, al cargar la página se vuelve a traer por su id
+  (`BancoGrande.porId`), o la cola lo daría por inexistente.
+- **El nivel sale del rating táctico** (menos 200) cuando ya tiene 20
+  ejercicios: es lo que de verdad resuelve y está en la misma escala. Antes
+  salía solo del Elo. Lo que el alumno eligió en el selector sigue mandando.
+  El selector llega ahora hasta 2600 (antes 2200).
+- **«Desde el más fácil» recorre el tema entero en orden**, como siempre: el
+  banco no entra hasta que el tema se completa.
+- Los índices `ejercicios_lichess_temas_idx` (GIN sobre los temas partidos) y
+  `ejercicios_lichess_rating_idx`: un pedido tarda 30-50 ms; sin ellos
+  recorría las 343 mil filas. A lo sumo 50 filas por llamada.
+- Lo prueba `herramientas/verificar-banco-grande.js`. Está probado que salta
+  sin la marca `banco` en lo anotado y sin el tope del tramo.
 
 ## Los finales difíciles (Ejercicios por tema)
 
