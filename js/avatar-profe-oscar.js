@@ -169,6 +169,21 @@
     "286c667c-4f1f-4806-86ce-d3c70135e5f4": "sebas",   // Sebastián Mora
   };
   const profeDeProfesor = (idDelProfesor) => PROFE_DE_PROFESOR[idDelProfesor] || PROFE;
+  /* El profe que hace de rival en la partida contra el bot (js/rival-profe.js):
+     un profesor con avatar propio se ve a sí mismo; los demás, al profe de su
+     academia. «?profe=sebas» en la dirección lo cambia para probarlo: solo
+     cambia el dibujo, y el rival sigue saliendo solo a las cuentas de la prueba. */
+  function profeDelRival() {
+    try {
+      const pedido = new URLSearchParams(window.location.search).get("profe");
+      if (pedido && Object.prototype.hasOwnProperty.call(PROFES, pedido)) return pedido;
+    } catch (e) { /* sin dirección que leer: sigue */ }
+    try {
+      const suyo = PROFE_DE_PROFESOR[uidDeLaSesion(window.localStorage)];
+      if (suyo) return suyo;
+    } catch (e) { /* sin almacenamiento: el de la academia */ }
+    return PROFE;
+  }
   // Un dibujo con el texto alternativo de ese profe.
   const porIdDe = (profe, id) => {
     const a = LISTA.find((x) => x.id === id);
@@ -183,7 +198,7 @@
   const porId = (id) => conSuAlt(LISTA.find((a) => a.id === id));
   const conFrase = () => LISTA.filter((a) => a.frase).map(conSuAlt);
 
-  window.AvatarProfeOscar = { LISTA, ALTO, PROFES, PROFE_DE_ACADEMIA, PROFE_DE_PROFESOR, PROFE, altDe, ruta, rutaDe, porId, porIdDe, profeDeProfesor, conFrase };
+  window.AvatarProfeOscar = { LISTA, ALTO, PROFES, PROFE_DE_ACADEMIA, PROFE_DE_PROFESOR, PROFE, altDe, ruta, rutaDe, porId, porIdDe, profeDeProfesor, profeDelRival, conFrase };
 
   /* Lo que una página escrita a mano dice del profe Oscar, a quien ve a la
      profe Pame: un elemento con data-profe-pame="…" cambia su texto por ese

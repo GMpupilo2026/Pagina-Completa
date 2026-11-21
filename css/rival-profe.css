@@ -16,9 +16,11 @@
 }
 .rival-cara-img {
   position: absolute;
-  top: 0;
+  /* --rival-alto y --rival-sube: solo para los profes con la cabeza chica en
+     el dibujo (js/rival-profe.js, ACERCAR). */
+  top: calc(-1% * var(--rival-sube, 0));
   left: 50%;
-  height: 250%;
+  height: calc(1% * var(--rival-alto, 250));
   width: auto;
   max-width: none;
   transform: translateX(calc(-1% * var(--rival-centro, 50)));
