@@ -228,7 +228,14 @@ dibujo, ni voz, ni frases): se tomó la receta.
   frases, igualados en volumen, y escogió la puerta (`agate`, más un poco de
   compresión y el volumen llevado a −17 dB de promedio). El quitarruido de
   antes (`afftdn` + `loudnorm` de una pasada) «sonaba feo»: deja la voz
-  metálica y loudnorm sube el ruido en las pausas. Al cambiar el arreglo, el
+  metálica y loudnorm sube el ruido en las pausas. Pero oída en el sitio, la
+  puerta sola todavía dejaba «un ruido de fondo»: era el **zumbido de la
+  corriente** (60 Hz y sus múltiplos, medido en los tramos callados), que la
+  puerta solo apaga entre palabras y que el volumen subía junto con la voz.
+  Ahora lo cortan muescas finas en 60, 120… 480 Hz, más un quitarruido muy
+  suave (`afftdn` nr=8, que no deja la voz metálica) y nada arriba de 9 kHz:
+  el zumbido bajó unos 17 dB, y el profe escogió esa versión en una segunda
+  comparación. Al cambiar el arreglo, el
   script vuelve a convertir todas las frases (guarda la huella del arreglo en
   `grabaciones/.arreglo`). El guion para grabar lo saca `herramientas/rival-profe-guion.js`
   de las mismas frases. Mientras falta la grabación de una frase, la dice la
