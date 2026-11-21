@@ -6,6 +6,8 @@
    - que a quien da clase le toquen las pestañas del alumno en vez de las
      suyas (Inicio, Alumnos, Clases, Recursos, Cuenta), o que se le apliquen
      mientras mira el panel de un alumno («Ver como»);
+   - que las salas de quien administra muestren un número distinto del de
+     «Toda la plataforma», o un cero cuando la consulta falló;
    - que una sección quede en la pestaña equivocada o escondida en todas;
    - que buscar no destape lo de las otras pestañas (el resultado no se vería);
    - que los puntos no lleguen a Perfil;
@@ -158,6 +160,80 @@ async function pruebaDocente(browser) {
   igual("(se está mirando a la alumna: el panel lleva su nombre)", await m.page.$eval("#welcome-name", (e) => e.textContent), "Una");
   igual("mirando el panel de un alumno, sin pestañas", await m.page.$$eval(".jornada-nav", (n) => n.length), 0);
   await m.ctx.close();
+}
+
+// Quien administra: sus números de mentira, de toda la plataforma.
+const ADMIN = { id: "u-admin", role: "admin", is_admin: true, es_coordinador: false, full_name: "Administrador", email: "admin@x.cr", grupo: null };
+const fila = (nombre, alumnos, activos, enLinea, presenciales) => ({ academia_id: "a-" + nombre, nombre, alumnos, alumnos_activos: activos, clases_en_linea: enLinea, clases_presenciales: presenciales });
+const DATOS_ADMIN = () => Object.assign(ANOTADO(ADMIN.id), {
+  solicitudes_academia: [{ id: "s1", estado: "pendiente" }, { id: "s2", estado: "pendiente" }, { id: "s3", estado: "aprobada" }],
+  pagos_reportados: [{ id: "p1", estado: "pendiente" }, { id: "p2", estado: "confirmado" }],
+  rpc: {
+    mi_gente: [{ id: "x", total: 412 }],
+    informes_inactivos: [{ id: "i1" }, { id: "i2" }, { id: "i3" }],
+    tablero_academias: [fila("Academia Norte", 30, 12, 8, 2), fila("Academia Sur", 50, 28, 5, 0), fila("Academia vacía", 0, 0, 1, 0)],
+  },
+});
+
+async function pruebaAdmin(browser) {
+  console.log("\nQuien administra, anotado: sus pestañas, sus salas y sus gráficos");
+  const { ctx, page, errores } = await abrir(browser, ADMIN, DATOS_ADMIN(), { viewport: { width: 1280, height: 900 } });
+  await page.waitForTimeout(900);
+  igual("las pestañas", await page.$$eval(".jornada-nav button[data-pestana]", (b) => b.map((x) => x.textContent.trim())),
+    ["Inicio", "Gestión", "Cobros", "Torneos", "Más"]);
+  igual("el módulo dice que es el de administración", await page.evaluate(() => [window.PanelJornada.modo, document.body.classList.contains("jornada-admin")]), ["admin", true]);
+  const grupos = () => page.evaluate(() => {
+    const r = {};
+    document.querySelectorAll("#tile-grid > section").forEach((s) => {
+      const h = s.querySelector("h2");
+      r[((h && (h.dataset.titulo || h.textContent)) || "").trim()] = (s.dataset.jornada || "-") + (s.checkVisibility() ? ":ve" : ":no");
+    });
+    return r;
+  });
+  let g = await grupos();
+  igual("todo grupo de administración tiene su pestaña", Object.entries(g).filter(([, x]) => x.startsWith("-")).map(([t]) => t), []);
+  igual("en Inicio no se ven sus grupos de tarjetas", Object.values(g).filter((x) => x.endsWith(":ve")), []);
+
+  const salas = await page.$$eval("#jornada-inicio .jornada-sala", (as) => as.map((a) => [a.dataset.sala, a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent, a.getAttribute("href")]));
+  igual("las seis salas, con sus números y a dónde llevan", salas, [
+    ["admEstudiantes", "412", "En toda la plataforma", "informes.html"],
+    ["admProfes", "412", "Que dan clase", "supervision.html"],
+    ["admInactivos", "3", "Llevan 4 días o más", "informes.html"],
+    ["admSolicitudes", "2", "Esperan una respuesta", "solicitudes.html"],
+    ["admPagos", "1", "Comprobantes por revisar", "mensualidades.html#reportes"],
+    ["admClases", "16", "El mes pasado: 16", "tablero-academias.html"],
+  ]);
+  igual("los números son los mismos de «Toda la plataforma»", await page.evaluate(() => ["sup-alumnos", "sup-profes", "sup-inactivos"].map((id) => document.getElementById(id).textContent.trim())), ["412", "412", "3"]);
+  const datosDe = (id) => page.$$eval('#jornada-inicio .jornada-grafico[data-grafico="' + id + '"] .jornada-grafico-datos li', (lis) => lis.map((li) => Array.from(li.children).filter((c) => !c.classList.contains("jornada-grafico-marca")).map((c) => c.textContent).join(": ")));
+  igual("estudiantes por academia: de mayor a menor, sin la vacía", await datosDe("admAcademias"), ["1. Academia Sur: 50", "2. Academia Norte: 30"]);
+  igual("estudiantes activos", await datosDe("admActivos"), ["Entrenaron este mes: 40", "Estudiantes en academias: 80", "Activos: 50 %"]);
+  igual("clases de este mes, por modalidad", await datosDe("admModalidad"), ["En línea: 14", "Presenciales: 2"]);
+  const meses = await datosDe("admMeses");
+  igual("clases por mes: tres meses, cada uno con su número escrito", [meses.length, meses.every((m) => /: 16 clases$/.test(m))], [3, true]);
+  igual("cada gráfico trae su dibujo, que es adorno", await page.$$eval("#jornada-inicio .jornada-grafico-dibujo svg", (ss) => ss.map((x) => x.getAttribute("aria-hidden"))), ["true", "true", "true", "true"]);
+
+  await page.click(".jornada-nav button[data-pestana='cobros']");
+  g = await grupos();
+  igual("en Cobros se ve «Cobros y accesos» y no «Torneos»", [g["Cobros y accesos"], g["Torneos"]], ["cobros:ve", "torneos:no"]);
+  igual("y las salas ya no se ven", await page.$eval("#jornada-inicio", (e) => e.checkVisibility()), false);
+  igual("sin errores", errores, []);
+  await ctx.close();
+
+  console.log("\nSi el tablero por academia no contesta, se dice: ningún cero inventado");
+  const f = await abrir(browser, ADMIN, Object.assign(DATOS_ADMIN(), { lanzar: ["tablero_academias"] }), { viewport: { width: 1280, height: 900 } });
+  await f.page.waitForTimeout(900);
+  igual("la sala de las clases", await f.page.$eval('.jornada-sala[data-sala="admClases"]', (a) => [a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent]), ["—", "No se pudo cargar"]);
+  igual("y los cuatro gráficos", await f.page.$$eval("#jornada-inicio .jornada-grafico-datos", (uls) => uls.map((u) => u.textContent.trim())), ["No se pudo cargar", "No se pudo cargar", "No se pudo cargar", "No se pudo cargar"]);
+  igual("las otras salas siguen con su número", await f.page.$eval('.jornada-sala[data-sala="admSolicitudes"] .jornada-sala-grande', (e) => e.textContent), "2");
+  await f.ctx.close();
+
+  console.log("\nQuien administra, mirando «como profesor» o sin anotar: sin pestañas");
+  const m = await abrir(browser, ADMIN, DATOS_ADMIN(), {}, "", { modo_vista_admin_v1: "profesor" });
+  igual("mirando como profesor", await m.page.$$eval(".jornada-nav", (n) => n.length), 0);
+  await m.ctx.close();
+  const n = await abrir(browser, ADMIN, Object.assign(DATOS_ADMIN(), { vistas_en_prueba: [] }));
+  igual("sin la fila en vistas_en_prueba", await n.page.$$eval(".jornada-nav", (x) => x.length), 0);
+  await n.ctx.close();
 }
 
 async function pruebaPestanas(browser) {
@@ -548,7 +624,7 @@ async function pruebaHash(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
-    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash]) await p(browser);
+    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash]) await p(browser);
   } finally {
     await browser.close();
   }

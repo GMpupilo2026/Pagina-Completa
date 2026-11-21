@@ -5315,8 +5315,8 @@ el sitio, con una sola cuenta.
 - **Lector de pantalla.** La barra es un `<nav>` con botones, y la pestaña
   abierta lleva `aria-current="page"` además de su fondo. Al cambiar de
   pestaña el foco va a un título escondido con el nombre de la pestaña.
-- **Dónde no se aplica**: a quien administra ni a un árbitro (quien da clase
-  tiene su versión, abajo), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
+- **Dónde no se aplica**: a un árbitro (quien da clase y quien administra
+  tienen cada uno su versión, abajo), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
   lector, y las pestañas le agregarían pasos) y en «Ver como» (quien
   administra mira con su sesión, que no está anotada).
 - **El panel docente, con pestañas** (pedido del dueño el 21/11/2026, para
@@ -5341,7 +5341,33 @@ el sitio, con una sola cuenta.
     de 360 px, con cinco pestañas, «Herramientas» no entra en su columna.
   - **Mirando el panel de un alumno («Ver como») no se aplica**: lo que se
     pinta es el panel de esa persona. El tema sí queda puesto.
-  - Quien administra sigue sin pestañas: su panel es otro (`ADMIN_GROUPS`).
+- **El panel de quien administra, con pestañas, salas y gráficos** (pedido
+  del dueño el 21/11/2026; la cuenta «Administrador» quedó anotada con la
+  migración `20261121135542`). Tercer mapa del mismo módulo (`ADMIN`), sobre
+  los grupos de `js/paginas-admin.js`: **Inicio**, **Gestión**
+  («Administración», «Supervisión y coordinación», «Formularios» y
+  «Resultados de las pruebas»), **Cobros** («Cobros y accesos»), **Torneos**
+  («Torneos» y «Herramientas») y **Más** («Revisar el contenido» y «Tu
+  cuenta»). No trae nada de dar clase: quien administra no da clase.
+  - **Seis salas**, de toda la plataforma: Estudiantes, Profesores y Sin
+    entrenar **copian** los tres números de «Toda la plataforma»
+    (`#progreso-supervisor`, que llena `cargarPanelAdmin()`), sin volver a
+    preguntar: así no pueden decir otra cosa. Solicitudes de ingreso y Pagos
+    por confirmar los cuenta `js/pendientes.js`, el mismo de «Lo urgente».
+    Clases este mes sale de `tablero_academias()`.
+  - **Cuatro gráficos**, todos de `tablero_academias()` (la del Tablero por
+    academia), cada uno con sus números escritos debajo: estudiantes por
+    academia (las seis mayores, numeradas; el nombre va en la lista),
+    estudiantes activos del mes, clases por mes y clases del mes por
+    modalidad. En «activos», quien está en dos academias cuenta en las dos,
+    como en el tablero; por eso el total dice «en academias» y no es el de la
+    sala Estudiantes.
+  - **Tres meses, no seis**: `tablero_academias()` tarda unos 2 s por mes
+    (medido impersonando la cuenta en SQL), y se llama una vez por mes.
+  - Una consulta que falla deja su sala en «—» con «No se pudo cargar» y su
+    gráfico diciéndolo; un mes que falló no se dibuja como cero.
+  - **Mirando «como» otro rol u otra persona no se aplica** (se pinta ese
+    panel). Sin la fila en `vistas_en_prueba`, tampoco.
 - **La marca la pone la base, no la pantalla.** `vistas_en_prueba`
   (migraciones `20261118214820` y `20261118231559`): sin política de
   escritura y, desde afuera, solo `SELECT` para `authenticated` (Supabase

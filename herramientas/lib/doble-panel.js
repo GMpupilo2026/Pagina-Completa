@@ -152,6 +152,8 @@ window.__consultas = [];
     questions: DATOS.questions || [],
     question_answers: DATOS.question_answers || [],
     solicitudes_academia: DATOS.solicitudes_academia || [],
+    // Los pagos que reportó un alumno y nadie confirmó (js/pendientes.js los cuenta).
+    pagos_reportados: DATOS.pagos_reportados || [],
     // Los recibos que quien supervisa tiene por revisar y entregar.
     recibos: DATOS.recibos || [],
     informes_profesor: DATOS.informes_profesor || [],

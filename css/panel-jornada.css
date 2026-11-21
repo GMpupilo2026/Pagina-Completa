@@ -1,5 +1,6 @@
 /* El panel jornada (js/panel-jornada.js): el panel del alumno —y el de
-   quien da clase, con su propio mapa— repartido en cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
+   quien da clase y el de quien administra, cada uno con su mapa— repartido
+   en cinco pestañas. Todo va bajo body.jornada, que solo pone ese módulo, así
    que a quien no está en la prueba esta hoja no le cambia nada.
    Los colores salen de las variables del tema (--c-brand-*, --c-accent-*),
    así que siguen al tema de plataforma elegido y al modo oscuro. Contraste
@@ -344,6 +345,8 @@ body.jornada .jornada-sala-grande[data-contando]::after { color: #fff; }
 .jornada-cabecera .jornada-salas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .jornada-cabecera .jornada-salas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 body.jornada-con-seccion .jornada-cabecera .jornada-salas { display: none; }
+/* El Inicio de quien administra: seis salas, de a tres en la computadora. */
+@media (min-width: 900px) { .jornada-equipo .jornada-salas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="semana"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
 .jornada-sala[data-sala="mes"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
@@ -352,6 +355,13 @@ div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="cuaderno"] { --sala-a: #a8264c; --sala-b: #c0345e; }
 .jornada-sala[data-sala="rival"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 .jornada-sala[data-sala="competir"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+/* Las de quien administra: los mismos seis colores, ya medidos con texto blanco. */
+.jornada-sala[data-sala="admEstudiantes"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+.jornada-sala[data-sala="admProfes"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
+.jornada-sala[data-sala="admInactivos"] { --sala-a: #a8264c; --sala-b: #c0345e; }
+.jornada-sala[data-sala="admSolicitudes"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
+.jornada-sala[data-sala="admPagos"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
+.jornada-sala[data-sala="admClases"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 
 /* ---- La portada de Entrenar (armarPortada) ----
    Seis cartas blancas, cada una con su color en el ícono, el borde y la
