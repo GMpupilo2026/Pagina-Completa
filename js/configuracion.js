@@ -568,8 +568,12 @@
             grid.innerHTML = "";
             Object.keys(window.TemasPlataforma.TEMAS).forEach((id) => {
                 const tema = window.TemasPlataforma.TEMAS[id];
-                // Un tema oculto (el de la prueba del panel jornada) no se ofrece.
-                if (tema.oculto) return;
+                /* Un tema oculto (el de la prueba del panel jornada) solo se
+                   ofrece a quien está en esa prueba (js/panel-jornada.js deja
+                   la marca) o a quien ya lo tiene puesto. */
+                let enPrueba = false;
+                try { enPrueba = localStorage.getItem("panel_jornada_en_prueba_v1") === "1"; } catch (e) { /* nada */ }
+                if (tema.oculto && !enPrueba && id !== actual) return;
                 const btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = id === actual ? THEME_ACTIVE : THEME_INACTIVE;

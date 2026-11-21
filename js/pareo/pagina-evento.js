@@ -27,7 +27,7 @@
   // campo, nunca el torneo entero: lo que no está en esta lista no viaja.
   // Ver «Repetir un evento» en docs/decisiones/juegos-y-torneos.md.
   const COPIA_REPETIR = ["grupo", "ciudad", "provincia", "federacion", "arbitro", "arbitroAdjunto", "ritmo", "validoElo", "sistema", "dobleVuelta",
-    "rondasTotales", "colorInicial", "baku", "tipo", "tableros", "amistoso", "ordenEnEvento", "mesaInicial", "configLibre", "plazoAlineacion"];
+    "rondasTotales", "colorInicial", "baku", "tipo", "tableros", "amistoso", "ordenEnEvento", "mesaInicial", "configLibre", "plazoAlineacion", "logo"];
   // «Abierto 2025» → «Abierto 2026»: el año del evento viejo en el nombre.
   const conAnio = (texto, viejo, nuevo) => (viejo && viejo !== nuevo ? String(texto || "").replace(new RegExp("\\b" + viejo + "\\b", "g"), nuevo) : String(texto || ""));
   async function repetirEvento(ev, torneos) {
@@ -783,6 +783,8 @@
     const plano = el("button", { type: "button", id: "pi-sala-plano", class: C.botonSec }, tx("salaPlano"));
     const rotulos = el("button", { type: "button", id: "pi-sala-rotulos", class: C.botonSec }, tx("rotulosBoton"));
     rotulos.addEventListener("click", () => Pagina.imprimirRotulos(ev, lista));
+    const numeros = el("button", { type: "button", id: "pi-sala-numeros", class: C.botonSec }, tx("numerosBoton"));
+    numeros.addEventListener("click", () => Pagina.abrirNumerosDeMesa(ev, lista));
     const gafetes = el("button", { type: "button", id: "pi-gafetes", class: C.botonSec }, tx("gafetesBoton"));
     gafetes.addEventListener("click", () => Pagina.imprimirGafetes(ev, lista));
     plano.addEventListener("click", () => Pagina.imprimirPlanoDeLaSala(ev, lista));
@@ -791,7 +793,7 @@
       el("div", { class: "overflow-x-auto mt-2" }, el("table", { id: "pi-sala-tabla", class: "pi-tabla" },
         el("thead", {}, el("tr", {}, [tx("salaTorneo"), tx("salaNecesita"), tx("salaPrimera"), tx("salaUltima")].map((x) => el("th", { scope: "col", texto: x })))),
         el("tbody", {}, filas))),
-      el("div", { class: "mt-2 flex flex-wrap gap-2" }, seguido, reiniciar, plano, rotulos, gafetes));
+      el("div", { class: "mt-2 flex flex-wrap gap-2" }, seguido, reiniciar, plano, numeros, rotulos, gafetes));
   }
 
   Object.assign(Pagina, { decisionesDe, textoRevisar, claveRevisar, sinRevisar, torneosDelEvento, retirosAuto,

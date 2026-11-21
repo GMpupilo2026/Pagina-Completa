@@ -3096,6 +3096,40 @@ body.pi-sorteo-abierto { overflow: hidden; }
 .pi-rotulo-qr { width: 3cm; height: 3cm; }
 .pi-rotulo-qr svg { width: 100%; height: 100%; display: block; }
 .pi-rotulo-ayuda { font-size: 7.5pt; color: #333; margin: 0.15cm 0 0; }
+/* Pareo Integral: los números de mesa para la sala (abrirNumerosDeMesa en
+   js/pareo/pagina-impresion.js). La hoja carta se parte en --cols × --filas
+   carteles, y todo lo de adentro se mide contra el cartel (cqh/cqw: container
+   queries), así 1, 4, 8 o 12 por hoja salen bien sin un CSS para cada uno.
+   Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
+   elegido: blanco sobre él y él sobre blanco pasan AA (lo mide
+   verificar-pareo-numeros-mesa.js). La raya dorada de la franja es adorno:
+   no lleva texto. */
+@page numeros { size: letter; margin: 6mm; }
+.pi-numeros-hoja { page: numeros; display: grid; grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-rows: calc((279.4mm - 12mm - 1mm) / var(--filas)); break-after: page; color: #000;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pi-numeros-hoja:last-child { break-after: auto; }
+.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: #fff; }
+.pi-numero-cab { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqh 4cqw; background: var(--color); color: #fff;
+  border-bottom: max(2px, 1.6cqh) solid #f0b429; }
+.pi-numero-logo { height: 14cqh; width: 14cqh; max-width: 18cqw; max-height: 18cqw; object-fit: contain; background: #fff; border-radius: 18%; padding: 1.2cqh; flex: none; }
+.pi-numero-titulo { flex: 1; margin: 0; text-align: center; font-weight: 800; font-size: min(6cqh, 4.6cqw); line-height: 1.15;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pi-numero-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pi-numero-mesa { margin: 0; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; text-transform: uppercase; color: var(--color); font-size: min(8cqh, 7cqw); }
+.pi-numero-n { margin: 0; font-family: Merriweather, Georgia, serif; font-weight: 700; line-height: 0.95; color: var(--color); font-size: min(50cqh, 44cqw); }
+@container (min-aspect-ratio: 13 / 10) {
+  .pi-numero-cuerpo { flex-direction: row; gap: 5cqw; }
+  .pi-numero-n { font-size: min(56cqh, 32cqw); }
+}
+.pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
+.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
+.pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
+@media print {
+  /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de
+     la hoja caería encima de un número. */
+  body.pi-imprimiendo-numeros #pi-marca-agua { display: none !important; }
+}
 /* La mesa a la que llevó el QR (o «Ir a la mesa»): la franja y el borde
    gruesos; el texto dice cuál es («Mesa 12.»). */
 .pi-adj-ir-mesa { border-width: 3px !important; border-color: rgb(var(--c-accent-500)) !important; }
@@ -3129,6 +3163,24 @@ a.tp-org:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--c-accent
 #mesas.proyector #mesas-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 #mesas.proyector #mesas-lista button { font-size: 1.2rem; }
 #mesas.proyector #mesas-lista button p { font-size: 1.05rem; }
+/* «&pantalla» (dentro de pantalla-hotel.html): solo las mesas que
+   transmiten, sin los botones, y el tablero tan grande como deje la altura:
+   una sola partida ocupa la pantalla; de 4 a 6, dos filas. */
+.tv-pantalla #mesas.proyector { padding: 1vh 2vw; }
+.tv-pantalla #btn-proyectar, .tv-pantalla #btn-pgn-todas, .tv-pantalla #poco-tiempo { display: none; }
+.tv-pantalla #mesas.proyector #torneo-titulo { font-size: 4vh; }
+.tv-pantalla #mesas.proyector #mesas-lista { justify-content: center; grid-template-columns: repeat(3, auto); gap: 1.5vh 2vw; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="1"] { grid-template-columns: auto; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="2"],
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="4"] { grid-template-columns: repeat(2, auto); }
+.tv-pantalla #mesas.proyector #mesas-lista button { width: min-content; padding: 1vh 1vw; }
+.tv-pantalla #mesas.proyector #mesas-lista button p { font-size: 2.6vh; }
+.tv-pantalla #mesas.proyector #mesas-lista button p:first-child { font-size: 3.4vh; }
+.tv-pantalla #mesas-lista button > div[aria-hidden] { width: 30vh; }
+.tv-pantalla #mesas-lista[data-cuantas="1"] button > div[aria-hidden] { width: 60vh; }
+.tv-pantalla #mesas-lista[data-cuantas="2"] button > div[aria-hidden],
+.tv-pantalla #mesas-lista[data-cuantas="3"] button > div[aria-hidden] { width: min(62vh, 28vw); }
+.tv-pantalla .tv-vacio { color: #fff; font-size: 4vh; text-align: center; grid-column: 1 / -1; margin-top: 15vh; }
 /* La hoja con el QR de cada mesa (camara-tablero.html, «Imprimir el QR de
    cada mesa»): en la pantalla no se ve; al imprimirla sale sola, dos mesas
    por fila, con la marca de agua de Ajedrez Integral al centro de cada hoja

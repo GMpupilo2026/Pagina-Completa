@@ -143,6 +143,130 @@
     document.body.classList.add("pi-imprimiendo-firmas");
     window.print();
   }
+  // Los números de mesa para la sala: un cartel por mesa con el número
+  // grande, para que cada jugador encuentre la suya al entrar. Se elige
+  // cuántos por hoja carta (NUMEROS_POR_HOJA) y todo se acomoda solo: las
+  // letras se miden contra el cartel (container queries, css/styles.css), y
+  // un cartel más ancho que alto pone «MESA» al lado del número. Arriba, el
+  // logo de la organización de este navegador; sin logo, el de Ajedrez
+  // Integral. El de Ajedrez Integral va siempre (la marca de agua de todo
+  // documento). El número es el de la sala (V.mesaFisica), el mismo de las
+  // planillas. El logo de arriba: el del torneo (ficha Torneo, t.logo); sin
+  // él, el de la organización; sin ninguno, el de Ajedrez Integral. Ver
+  // «Los números de mesa para la sala» en
+  // docs/decisiones/juegos-y-torneos.md.
+  const NUMEROS_POR_HOJA = { 1: [1, 1], 2: [1, 2], 4: [2, 2], 6: [2, 3], 8: [2, 4], 10: [2, 5], 12: [3, 4] };
+  // Blanco sobre cada color y cada color sobre blanco pasan AA con holgura
+  // (medido: 14,9 · 6,7 · 7,1 · 10,0 · 17,7); verificar-pareo-numeros-mesa.js
+  // lo vuelve a medir.
+  const NUMEROS_COLORES = ["#102a43", "#1d4ed8", "#166534", "#7f1d1d", "#111827"];
+  const CLAVE_NUMEROS = "pareo_numeros_mesa_v1";
+
+  // Los torneos cuyas mesas se numeran: los del evento, si el torneo abierto
+  // está en uno con otros; si no, él solo.
+  function torneosParaNumeros() {
+    const delEvento = torneosDelEvento();
+    return delEvento.length >= 2 ? { ev: t().evento, lista: delEvento } : { ev: null, lista: [t()] };
+  }
+  const esLogo = (x) => typeof x === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(x);
+  function logoDeLaOrganizacion() {
+    const o = Pagina.organizacion();
+    return o && esLogo(o.logo) ? o.logo : null;
+  }
+  // Qué logo va arriba, dicho en la ventana antes de imprimir.
+  function textoLogoNumeros(mesas) {
+    const conPropio = mesas.filter((x) => x.logo).length;
+    const org = logoDeLaOrganizacion();
+    if (conPropio === mesas.length) return tx("numerosLogoTorneo");
+    if (conPropio) return tx("numerosLogoMezcla", { o: tx(org ? "numerosLogoDeOrg" : "numerosLogoDeAI") });
+    const o = Pagina.organizacion();
+    if (!org) return tx("numerosLogoAI");
+    return o.nombre ? tx("numerosLogoOrg", { o: o.nombre }) : tx("numerosLogoOrgSinNombre");
+  }
+  function mesasParaNumeros(lista) {
+    const mesas = [];
+    for (const y of lista) {
+      if (!y.jugadores.length) continue;
+      const logo = esLogo(y.logo) ? y.logo : null;
+      for (let i = 0; i < V.mesasQueNecesita(y); i++) mesas.push({ n: V.mesaFisica(y, i), c: V.nombreTorneo(y), logo });
+    }
+    return mesas.sort((a, b) => a.n - b.n);
+  }
+
+  function abrirNumerosDeMesa(ev, lista) {
+    if (!ev && !lista) ({ ev, lista } = torneosParaNumeros());
+    const mesas = mesasParaNumeros(lista);
+    if (!mesas.length) { Avisos.avisar(tx("numerosNada"), { tipo: "error" }); return; }
+    let guardado = {};
+    try { guardado = JSON.parse(leer(CLAVE_NUMEROS) || "{}") || {}; } catch (e) { guardado = {}; }
+    const porHoja = el("select", { id: "pi-numeros-por-hoja", class: C.campo },
+      Object.keys(NUMEROS_POR_HOJA).map((k) => el("option", { value: k, texto: k })));
+    porHoja.value = NUMEROS_POR_HOJA[guardado.porHoja] ? String(guardado.porHoja) : "8";
+    const nombresColor = tx("numerosColores").split("|");
+    const color = el("select", { id: "pi-numeros-color", class: C.campo },
+      NUMEROS_COLORES.map((c, i) => el("option", { value: c, texto: nombresColor[i] || c })));
+    color.value = NUMEROS_COLORES.includes(guardado.color) ? guardado.color : NUMEROS_COLORES[0];
+    const conCategoria = el("input", { id: "pi-numeros-categoria", type: "checkbox", checked: lista.length > 1 });
+    const cuenta = el("p", { id: "pi-numeros-cuenta", class: "text-sm font-semibold mt-3", role: "status" });
+    const ponerCuenta = () => {
+      const h = Math.ceil(mesas.length / Number(porHoja.value));
+      cuenta.textContent = tx(h === 1 ? "numerosCuentaUna" : "numerosCuenta", { n: mesas.length, h });
+    };
+    porHoja.addEventListener("change", ponerCuenta);
+    ponerCuenta();
+    const imprimirB = el("button", { type: "button", id: "pi-numeros-imprimir", class: C.boton }, tx("numerosImprimir"));
+    const cancelarB = el("button", { type: "button", class: C.botonSec }, tx("cancelar"));
+    const d = el("dialog", { id: "pi-numeros-dialogo", class: "rounded-2xl p-5 max-w-lg w-full bg-white dark:bg-brand-900 text-brand-800 dark:text-white", "aria-labelledby": "pi-numeros-dialogo-t" },
+      el("h2", { id: "pi-numeros-dialogo-t", class: "font-serif text-xl font-bold mb-2", texto: tx("numerosTitulo") }),
+      el("p", { class: C.nota, texto: tx("numerosTexto") }),
+      el("label", { for: "pi-numeros-por-hoja", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosPorHoja") }), porHoja,
+      el("label", { for: "pi-numeros-color", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColor") }), color,
+      el("div", { class: "flex items-center gap-2 mt-3" }, conCategoria, el("label", { for: "pi-numeros-categoria", class: "text-sm", texto: tx("numerosCategoria") })),
+      el("p", { id: "pi-numeros-logo", class: C.nota + " mt-3", texto: textoLogoNumeros(mesas) }),
+      cuenta,
+      el("p", { class: C.nota + " mt-1", texto: tx("numerosImprimirAyuda") }),
+      el("div", { class: "flex flex-wrap gap-2 mt-4" }, imprimirB, cancelarB));
+    const cerrar = () => { d.close(); d.remove(); };
+    cancelarB.addEventListener("click", cerrar);
+    d.addEventListener("cancel", (e) => { e.preventDefault(); cerrar(); });
+    imprimirB.addEventListener("click", () => {
+      const op = { porHoja: Number(porHoja.value), color: color.value, categoria: conCategoria.checked };
+      escribir(CLAVE_NUMEROS, JSON.stringify({ porHoja: op.porHoja, color: op.color }));
+      cerrar();
+      imprimirNumerosDeMesa(ev, lista, mesas, op);
+    });
+    document.body.append(d);
+    d.showModal();
+    porHoja.focus();
+  }
+
+  function imprimirNumerosDeMesa(ev, lista, mesas, op) {
+    const [cols, filas] = NUMEROS_POR_HOJA[op.porHoja] || NUMEROS_POR_HOJA[8];
+    const logoOrg = logoDeLaOrganizacion();
+    const AI = "img/marca-agua-ajedrez-integral.png";
+    const titulo = (ev && ev.nombre) || (lista[0] && lista[0].nombre) || "";
+    const hojas = [];
+    for (let i = 0; i < mesas.length; i += op.porHoja) {
+      hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color },
+        mesas.slice(i, i + op.porHoja).map((x) => { const arriba = x.logo || logoOrg; return el("div", { class: "pi-numero", "data-numero": String(x.n) },
+          el("div", { class: "pi-numero-cab" },
+            el("img", { class: "pi-numero-logo", src: arriba || AI, alt: "" }),
+            el("p", { class: "pi-numero-titulo", texto: titulo })),
+          el("div", { class: "pi-numero-cuerpo" },
+            el("p", { class: "pi-numero-mesa", texto: tx("mesa") }),
+            el("p", { class: "pi-numero-n", texto: String(x.n) })),
+          el("div", { class: "pi-numero-pie" },
+            el("p", { class: "pi-numero-cat", texto: op.categoria ? x.c : "" }),
+            arriba ? el("img", { class: "pi-numero-ai", src: AI, alt: "" }) : null)); })));
+    }
+    $("pi-firmas").replaceChildren(...hojas);
+    document.body.classList.add("pi-imprimiendo-firmas", "pi-imprimiendo-numeros");
+    // Que las imágenes estén antes de abrir la impresión: si no, el logo
+    // puede salir en blanco en la primera hoja.
+    const imgs = [...$("pi-firmas").querySelectorAll("img")];
+    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; })))).then(() => window.print());
+  }
+
   // El plano para la entrada: qué mesas son de cada categoría.
   function imprimirPlanoDeLaSala(ev, lista) {
     const cont = $("pi-plantilla");
@@ -238,7 +362,7 @@
   // El afterprint llega sea que se imprima o se cancele: ahí se limpia, una
   // sola vez para toda la página (no hace falta re-engancharlo).
   window.addEventListener("afterprint", () => {
-    document.body.classList.remove("pi-imprimiendo-plantilla", "pi-imprimiendo-firmas", "pi-imprimiendo-pared");
+    document.body.classList.remove("pi-imprimiendo-plantilla", "pi-imprimiendo-firmas", "pi-imprimiendo-pared", "pi-imprimiendo-numeros");
     const plantilla = $("pi-plantilla");
     if (plantilla) plantilla.replaceChildren();
     const firmas = $("pi-firmas");
@@ -350,7 +474,7 @@
   }
 
   Object.assign(Pagina, { empezarHoja, imprimirCon, imprimirTodoDeRonda, imprimirPlantillaMesas,
-    imprimirGafetes, imprimirRotulos, imprimirPlanoDeLaSala, imprimirPlantillasDelEvento,
+    imprimirGafetes, imprimirRotulos, abrirNumerosDeMesa, imprimirPlanoDeLaSala, imprimirPlantillasDelEvento,
     imprimirPlanillasFirma, imprimirClasificacionPared, guardarFirmas, pedirFirma, prenderFirmaCelular,
     mostrarFirmaCelular });
 })();

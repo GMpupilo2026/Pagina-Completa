@@ -48,10 +48,13 @@ const PENDIENTE_KEY = 'diagnostico_pendiente_v1';
      6 — reglas deja el escalón 5 por un segundo de escalón 4 (ninguna pregunta
          de reglas llegó a 2000 con los datos), y las de Lichess se recalibraron:
          eran unos 380 puntos más fáciles de lo que se había supuesto.
+     7 — casi sin escalón 5: con solo la primera jugada, ninguna pregunta de
+         Lichess de esas áreas llegaba a 2000 al calibrar con 163 diagnósticos,
+         y esas cuotas pasaron al escalón 4 (ver FORMA en diagnostico-items.js).
    Una prueba empezada con una versión anterior no se puede continuar: los
    ejercicios ya no son los mismos y el resultado mezclaría dos mediciones
    distintas. Se descarta y se avisa en la portada. */
-const VERSION = 6;
+const VERSION = 7;
 
 /* "No lo sé todavía" es una respuesta más, no un botón de saltar: vale cero
    puntos igual que fallar, pero se guarda aparte. Para el profesor no es lo
