@@ -748,10 +748,10 @@
       const suya = !deEquipos && (sigo(nombreDe(t, m.b)) || (m.n != null && sigo(nombreDe(t, m.n))));
       const fila = el("tr", { "data-mesa": String(V.mesaFisica(t, k)), "data-nombres": clave(nombreDe(t, m.b) + " " + (m.n ? nombreDe(t, m.n) : "")),
         class: suya ? "tp-seguido" : null, "data-seguido": suya ? "1" : null },
-        el("td", { class: "num", texto: V.mesaFisica(t, k) }),
-        el("td", { class: "font-semibold" }, sigo(nombreDe(t, m.b)) && !deEquipos ? marcaSeguido() : null, conPuntos(m.b)),
-        el("td", { class: "num whitespace-nowrap", texto: m.n === null ? "Libre" : m.r ? RESULTADO[m.r] || m.r : "jugando" }),
-        el("td", { class: "font-semibold" }, m.n !== null && !deEquipos && sigo(nombreDe(t, m.n)) ? marcaSeguido() : null, m.n === null ? "" : conPuntos(m.n)),
+        el("td", { class: "tp-mesa" }, el("span", { class: "tp-mesa-n", texto: V.mesaFisica(t, k) })),
+        el("td", { class: "tp-lado tp-blancas" }, sigo(nombreDe(t, m.b)) && !deEquipos ? marcaSeguido() : null, conPuntos(m.b), el("span", { class: "tp-pieza tp-pieza-b", "aria-hidden": "true" })),
+        el("td", { class: "tp-res" }, el("span", { class: "tp-res-pill " + (m.n === null ? "es-libre" : m.r ? "es-final" : "es-jugando"), texto: m.n === null ? "Libre" : m.r ? RESULTADO[m.r] || m.r : "jugando" })),
+        el("td", { class: "tp-lado tp-negras" }, m.n === null ? null : el("span", { class: "tp-pieza tp-pieza-n", "aria-hidden": "true" }), m.n !== null && !deEquipos && sigo(nombreDe(t, m.n)) ? marcaSeguido() : null, m.n === null ? "" : conPuntos(m.n)),
         el("td", {}, m.pgn && m.n ? el("button", { type: "button", class: C.pestana + " bg-white dark:bg-brand-900 text-xs px-2 py-1", "data-ver-pgn": String(k),
           "aria-label": "Ver la partida de la mesa " + V.mesaFisica(t, k), onclick: () => verPartida(t, i, k) }, "Ver partida") : null));
       tbody.append(fila);
@@ -763,16 +763,16 @@
         m.partidas.forEach((p, b) => {
           const izq = de(eqB, (m.alineacion.b || [])[b]), der = de(eqN, (m.alineacion.n || [])[b]), conBlancas = b % 2 === 0;
           tbody.append(el("tr", { class: "text-sm text-brand-600 dark:text-brand-300", "data-nombres": fila.dataset.nombres, "data-tablero": String(b + 1) },
-            el("td", { class: "num", texto: "T" + (b + 1) }), el("td", { texto: conBlancas ? izq : der }),
-            el("td", { class: "num", texto: p && p.r ? RESULTADO[p.r] || p.r : "" }), el("td", { texto: conBlancas ? der : izq }),
+            el("td", { class: "tp-mesa", texto: "T" + (b + 1) }), el("td", { class: "tp-lado tp-blancas", texto: conBlancas ? izq : der }),
+            el("td", { class: "tp-res", texto: p && p.r ? RESULTADO[p.r] || p.r : "" }), el("td", { class: "tp-lado tp-negras", texto: conBlancas ? der : izq }),
             el("td", {}, p && p.pgn ? el("button", { type: "button", class: C.pestana + " bg-white dark:bg-brand-900 text-xs px-2 py-1", "data-ver-pgn": k + "." + (b + 1),
               "aria-label": "Ver la partida del tablero " + (b + 1) + " de la mesa " + V.mesaFisica(t, k), onclick: () => verPartida(t, i, k, b) }, "Ver partida") : null)));
         });
       }
     });
-    const tabla = el("table", { id: "tp-tabla-ronda", class: "pi-tabla" },
-      el("thead", {}, el("tr", {}, el("th", { class: "num", scope: "col", texto: "Mesa" }), el("th", { scope: "col", texto: "Blancas" }),
-        el("th", { class: "num", scope: "col", texto: "Resultado" }), el("th", { scope: "col", texto: "Negras" }),
+    const tabla = el("table", { id: "tp-tabla-ronda", class: "pi-tabla tp-tabla-ronda" },
+      el("thead", {}, el("tr", {}, el("th", { class: "tp-mesa", scope: "col", texto: "Mesa" }), el("th", { class: "tp-lado tp-blancas", scope: "col", texto: "Blancas" }),
+        el("th", { class: "tp-res", scope: "col", texto: "Resultado" }), el("th", { class: "tp-lado tp-negras", scope: "col", texto: "Negras" }),
         el("th", { scope: "col" }, el("span", { class: "sr-only", texto: "Partida" })))), tbody);
     const nadie = el("p", { class: C.nota + " mt-2", role: "status", hidden: true, texto: "Nadie con ese nombre en esta ronda." });
     // «Solo los que sigo»: aparece si alguno de los que sigues juega esta ronda.
@@ -786,8 +786,9 @@
     buscar.addEventListener("input", filtrar);
     soloMios.addEventListener("change", filtrar);
     const hayMios = [...tbody.children].some((tr) => tr.dataset.seguido === "1");
-    caja.append(hayMios ? el("div", { class: "flex items-center gap-2 text-sm mb-2" }, soloMios, el("label", { for: "tp-solo-mios", texto: "Solo las mesas de los jugadores que sigo" })) : null,
-      el("div", { class: "overflow-x-auto" }, tabla), nadie, el("div", { id: "tp-partida", class: "mt-6", hidden: true }));
+    // Ojo: append(null) escribe el texto «null»; por eso el filtro.
+    caja.append(...[hayMios ? el("div", { class: "flex items-center gap-2 text-sm mb-2" }, soloMios, el("label", { for: "tp-solo-mios", texto: "Solo las mesas de los jugadores que sigo" })) : null,
+      el("div", { class: "overflow-x-auto" }, tabla), nadie, el("div", { id: "tp-partida", class: "mt-6", hidden: true })].filter(Boolean));
     return caja;
   }
 
