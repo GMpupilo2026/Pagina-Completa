@@ -353,6 +353,32 @@ div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="rival"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 .jornada-sala[data-sala="competir"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
 
+/* La sala «Competir» con un torneo abierto a inscripción (marcarCompetir en
+   js/panel-jornada.js): un borde naranja que late, para que se vea desde
+   lejos entre las demás. El naranja (#e8590c) se midió contra el fondo real
+   que queda detrás de la sala, rgb(7 21 39) con el tema jornada en claro y en
+   oscuro: 5,1:1 (WCAG pide 3:1 a un borde). Y no va solo: la sala dice
+   «¡Inscríbete!» y el torneo. Sin movimiento (prefers-reduced-motion), el
+   borde queda quieto. */
+body.jornada .jornada-sala[data-alumbra] { box-shadow: 0 0 0 3px #e8590c, 0 0 18px 2px rgb(232 89 12 / .55); }
+/* «¡Inscríbete!» a 1,8rem medía 161 px y la sala deja 130 (cuatro por fila,
+   o dos en el celular): se cortaba. A 1,3rem entra con aire. */
+body.jornada .jornada-sala[data-alumbra] .jornada-sala-grande { font-size: 1.3rem; line-height: 2.2rem; }
+body.jornada .jornada-sala[data-alumbra]::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .22) 50%, transparent 70%);
+    transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes jornada-alumbra {
+        0%, 100% { box-shadow: 0 0 0 3px #e8590c, 0 0 10px 0 rgb(232 89 12 / .35); }
+        50% { box-shadow: 0 0 0 3px #e8590c, 0 0 26px 6px rgb(232 89 12 / .7); }
+    }
+    @keyframes jornada-destello { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    body.jornada .jornada-sala[data-alumbra] { animation: jornada-alumbra 1.8s ease-in-out infinite; }
+    body.jornada .jornada-sala[data-alumbra]::before { animation: jornada-destello 3.6s ease-in-out infinite; }
+}
+
 /* ---- La portada de Entrenar (armarPortada) ----
    Seis cartas blancas, cada una con su color en el ícono, el borde y la
    pastilla «Abrir» (blanco sobre esos colores: 5,1:1 o más). Lo que trae

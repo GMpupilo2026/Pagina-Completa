@@ -2323,7 +2323,9 @@
            docs/decisiones/paneles.md. */
         async function avisosDeCompetir() {
             const a = tarjetaEnPanel("competir.html");
-            if (!a) return;
+            // Sin la tarjeta igual se pregunta si el panel jornada está armado:
+            // su sala «Competir» alumbra con lo mismo (ver el final).
+            if (!a && !document.querySelector('.jornada-sala[data-sala="competir"]')) return;
             const hace2 = new Date(Date.now() - 2 * 86400000).toISOString();
             const hace14 = new Date(Date.now() - 14 * 86400000).toISOString();
             let retos = 0, torneo = null;
@@ -2346,6 +2348,13 @@
                     if (torneo) torneo = { ...torneo, inscrito: inscrito.has(torneo.id) };
                 }
             } catch (e) { return; }
+            /* Lo mismo, para la sala «Competir» del panel jornada
+               (js/panel-jornada.js, marcarCompetir): una sola consulta para
+               las dos. Se deja guardado además de avisar, porque el panel
+               jornada puede armarse antes o después de que esto conteste. */
+            window.AvisoCompetir = { retos, torneo };
+            document.dispatchEvent(new CustomEvent("competir:aviso", { detail: window.AvisoCompetir }));
+            if (!a) return;
             const texto = a.lastElementChild || a;
             texto.querySelectorAll("[data-competir]").forEach((x) => x.remove());
             const chip = (clave, frase, fuerte) => {
@@ -2361,7 +2370,9 @@
                 const nombre = String(torneo.name || "").trim() || "un torneo";
                 chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso" : "Inscripción abierta: «" + nombre + "»", false);
             }
-            if (retos) a.classList.add("ring-2", "ring-accent-500");
+            // Un torneo esperando que se inscriba también enciende el borde: la
+            // frase sola, entre las demás tarjetas, se pasaba de largo.
+            if (retos || (torneo && !torneo.inscrito)) a.classList.add("ring-2", "ring-accent-500");
         }
 
         /* ---------- Los retos de ejercicios que esperan ----------

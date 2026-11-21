@@ -220,6 +220,21 @@ lista, y el resto se acomoda solo.
   las últimas dos semanas en el que no se inscribió. Los retos se cuentan con
   `head` (sin traer filas); lo que ve lo decide la RLS de siempre
   (`desafios_select`, `tournaments_select`: los torneos de SUS profes).
+  **Un torneo por inscribirse también alumbra** (21/11/2026, a pedido de
+  Óscar: «así entran más rápido»). La frase sola, entre tantas tarjetas, se
+  pasaba de largo, y los torneos se llenan en pocos días: la tarjeta lleva el
+  mismo borde que con un reto, y en el panel jornada la sala «Competir» dice
+  «¡Inscríbete!» con el nombre del torneo y un borde naranja que late
+  (quieto con `prefers-reduced-motion`; el naranja `#e8590c` da 5,1:1 contra
+  el fondo que queda detrás de la sala). Alumbra **solo** mientras no se
+  inscribió: inscrito dice «Juegas «X»» y queda quieta, porque un brillo que
+  no se apaga deja de decir nada. Hay **una sola consulta**: la de
+  `avisosDeCompetir()` en `js/clases.js`, que deja el resultado en
+  `window.AvisoCompetir` y avisa con el evento `competir:aviso`;
+  `marcarCompetir()` de `js/panel-jornada.js` solo pinta, y lee lo guardado
+  al armarse por si la consulta contestó antes. «¡Inscríbete!» va a 1,3rem: a
+  1,8rem medía 161 px y la sala deja 130, y se cortaba. Lo revisa
+  `verificar-panel-jornada.js` (abierta, inscrito y sin torneo).
 - **El final del panel, en tarjetas chicas.** «Tu cuenta» (Configuración,
   Informes, Logros, justificar una ausencia y la encuesta) no se usa todos los
   días y eran tres filas de tarjetas grandes al final. Al alumno le van en
