@@ -16,7 +16,7 @@ a lo que se publica, y la lista de lo que hay.
    vuelven a convertir todas solas (la huella del arreglo va en
    herramientas/rival-profe/grabaciones/.arreglo). Necesita ffmpeg en el PATH.
 2. Los cuadros para animar la cara: herramientas/avatar-profe-<profe>/cuadros/
-   (los de Oscar los dibuja primero herramientas/rival-profe-cuadros.py)
+   (los de Oscar y los de Sebas los dibuja primero herramientas/rival-profe-cuadros.py)
    <cara>-ojos.png (ojos cerrados: parpadea) y <cara>-boca.png (boca abierta:
    habla), dibujados IGUAL al original de esa cara salvo los ojos o la boca y
    del mismo tamaño. Salen en img/avatar-profe-<profe>/cuadros/*.webp a 480 px
@@ -46,7 +46,7 @@ from PIL import Image
 RAIZ = Path(__file__).resolve().parent.parent
 GRABACIONES = RAIZ / "herramientas" / "rival-profe" / "grabaciones"
 AUDIO = RAIZ / "audio" / "rival-profe"
-PROFES = ["oscar", "pame", "karina"]
+PROFES = ["oscar", "pame", "karina", "sebas"]
 ALTO = 480
 SILENCIO = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
 FILTRO = (f"highpass=f=90,agate=threshold=0.02:ratio=4:attack=5:release=200,{SILENCIO},areverse,{SILENCIO},areverse,"
@@ -91,7 +91,7 @@ for viejo in AUDIO.glob("*.mp3"):
         viejo.unlink()
 print(f"{len(voces)} de {len(ids_frases)} frases con grabación en {AUDIO.relative_to(RAIZ)}")
 
-# 2. Los cuadros. Los del profe Oscar los dibuja herramientas/rival-profe-cuadros.py
+# 2. Los cuadros. Los del profe Oscar y los del profe Sebas los dibuja herramientas/rival-profe-cuadros.py
 #    sobre sus originales (no se guardan en git: pesan 32 MB y salen iguales).
 import importlib.util
 _spec = importlib.util.spec_from_file_location("rival_profe_cuadros", RAIZ / "herramientas" / "rival-profe-cuadros.py")
@@ -124,26 +124,51 @@ for profe in PROFES:
 #    toma el 40 % de arriba de la imagen; de lado se centra en el pelo (los
 #    pixeles casi negros del 12 % de arriba), que no lo mueven ni un trofeo ni
 #    una mano levantada. Va en % del ancho; los cuadros miden igual que su cara.
+#    Los dibujos del profe Sebas traen la cabeza más chica (el 22 % del alto,
+#    contra el 40 % del profe Oscar): con el mismo encuadre la cara salía a
+#    medio tamaño y la boca no se notaba. Para los profes de ACERCAR la imagen
+#    va más grande (ese % del alto de la caja en vez de 250) y sube hasta donde
+#    empieza el pelo (`arriba`, en % del alto), que no siempre es el borde: el
+#    trofeo de «campeones» o el bombillo de «idea» quedan por encima. El pelo
+#    se busca como la primera fila con bastante castaño oscuro (ni el oro ni la
+#    piel ni el pie negro del trofeo lo son), y el centro se mide en la franja que sigue.
 import numpy as np
-encuadre = {}
+ACERCAR = {"sebas": 400}
+# Donde la cuenta se equivoca, el pelo se mide a mano (en % del alto): el
+# trofeo de «campeones» tiene sombras del mismo castaño que el pelo.
+A_MANO = {"sebas": {"campeones": 22.0}}
+encuadre, arriba = {}, {}
 for profe in PROFES:
-    centros = {}
+    centros, tope = {}, {}
     for webp in sorted((RAIZ / "img" / f"avatar-profe-{profe}").glob("*.webp")):
         if webp.stem not in caras:
             continue
         px = np.array(Image.open(webp).convert("RGBA")).astype(int)
-        franja = px[: int(0.12 * px.shape[0])]
-        pelo = (franja[:, :, 3] > 40) & (franja[:, :, :3].sum(2) < 150)
+        alto, ancho = px.shape[:2]
+        desde = 0
+        if profe in ACERCAR:
+            # castaño oscuro: más rojo que azul. El pie negro del trofeo y la
+            # rosca del bombillo son oscuros pero grises, y no cuentan.
+            oscuro = (px[:, :, 3] > 40) & (px[:, :, :3].sum(2) < 260) & (px[:, :, 0] - px[:, :, 2] > 18)
+            filas = np.where(oscuro.sum(1) >= 0.10 * ancho)[0]
+            desde = int(filas[0]) if len(filas) else 0
+            if webp.stem in A_MANO.get(profe, {}):
+                desde = int(A_MANO[profe][webp.stem] / 100 * alto)
+            tope[webp.stem] = round(max(0, desde - 0.012 * alto) / alto * 100, 1)
+        franja = px[desde: desde + int(0.12 * alto)]
+        pelo = (franja[:, :, 3] > 40) & (franja[:, :, :3].sum(2) < (260 if profe in ACERCAR else 150))
         if pelo.any():
-            centros[webp.stem] = round(float(np.where(pelo)[1].mean()) / px.shape[1] * 100, 1)
+            centros[webp.stem] = round(float(np.where(pelo)[1].mean()) / ancho * 100, 1)
     if centros:
         encuadre[profe] = centros
+    if tope:
+        arriba[profe] = tope
 
 # 4. La lista
 (RAIZ / "js" / "rival-profe-medios.js").write_text(
     "/* Qué grabaciones y qué cuadros del profe rival existen (js/rival-profe.js).\n"
     "   Lo arma herramientas/rival-profe-medios.py; no se edita a mano. */\n"
-    "window.RivalProfeMedios = " + json.dumps({"voces": sorted(voces), "cuadros": cuadros, "encuadre": encuadre}, ensure_ascii=False) + ";\n",
+    "window.RivalProfeMedios = " + json.dumps({"voces": sorted(voces), "cuadros": cuadros, "encuadre": encuadre, "acercar": ACERCAR, "arriba": arriba}, ensure_ascii=False) + ";\n",
     encoding="utf-8", newline="\n")
 
 # rev bfb5bbb0d2d82f9f

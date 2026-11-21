@@ -2,8 +2,9 @@
 """Los cuadros para animar la cara del profe rival: ojos cerrados (parpadeo) y
 boca abierta (habla), sacados de los dibujos originales de cada cara.
 
-Lee herramientas/avatar-profe-oscar/originales/<cara>.png y escribe
-herramientas/avatar-profe-oscar/cuadros/<cara>-ojos.png y <cara>-boca.png, del
+Para cada profe de CARAS (el profe Oscar y el profe Sebas) lee
+herramientas/avatar-profe-<profe>/originales/<cara>.png y escribe
+herramientas/avatar-profe-<profe>/cuadros/<cara>-ojos.png y <cara>-boca.png, del
 mismo tamaño que el original y cambiando SOLO los ojos o la boca (si algo se
 corre, la cara salta al alternar). Esos PNG no van a git (pesan 32 MB y salen
 iguales cada vez): los corre herramientas/rival-profe-medios.py antes de
@@ -28,35 +29,69 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 RAIZ = Path(__file__).resolve().parent.parent
-ORIGEN = RAIZ / "herramientas" / "avatar-profe-oscar" / "originales"
-DESTINO = RAIZ / "herramientas" / "avatar-profe-oscar" / "cuadros"
+
+
+def carpetas(profe):
+    base = RAIZ / "herramientas" / f"avatar-profe-{profe}"
+    return base / "originales", base / "cuadros"
+
 
 # ojos: [(x, y) de cada ojo que se puede cerrar]; boca: (x, y, tipo, ancho)
 # tipo "labios" = boca cerrada (se abre un óvalo entre los labios);
 # tipo "dientes" = sonrisa con dientes (baja la mandíbula debajo de los dientes).
 CARAS = {
-    "mmm":             dict(ojos=[(207, 447), (436, 417)], boca=(340, 610, "labios", 170)),
-    "pobrecillo":      dict(ojos=[(196, 451), (407, 418)], boca=(319, 610, "labios", 165)),
-    "esa-vara":        dict(ojos=[(408, 462), (616, 413)], boca=(586, 598, "dientes", 110)),
-    "burlon":          dict(ojos=[(191, 481), (401, 427)], boca=(331, 611, "labios", 165)),
-    "brazos-cruzados": dict(ojos=[(221, 407), (427, 407)], boca=(326, 578, "dientes", 124)),
-    "wow":             dict(ojos=[(268, 447), (495, 453)]),
-    "atencion":        dict(ojos=[(381, 414), (588, 414)]),
-    "vagabundo":       dict(ojos=[(232, 403), (440, 372)], boca=(346, 560, "labios", 168)),
-    "idea":            dict(ojos=[(202, 452), (412, 421)], boca=(337, 600, "labios", 148)),
-    "esa-no-es":       dict(ojos=[(334, 467), (574, 441)], boca=(480, 634, "dientes", 160)),
-    "casi":            dict(ojos=[(297, 454), (505, 422)], boca=(441, 624, "labios", 115)),
-    "bien-hecho":      dict(ojos=[(195, 232), (309, 232)], boca=(253, 332, "dientes", 70)),
-    "tu-puedes":       dict(ojos=[(400, 411), (606, 411)], boca=(500, 582, "dientes", 136)),
-    "tiempo":          dict(ojos=[(273, 474), (486, 462)]),
-    "te-toca":         dict(ojos=[(300, 434), (501, 422)], boca=(410, 600, "dientes", 140)),
-    "que-jugadon":     dict(ojos=[(559, 427), (768, 427)]),
-    "muy-bien":        dict(ojos=[(549, 447)], separacion=205, boca=(440, 630, "dientes", 205)),
-    "hola":            dict(ojos=[(553, 409), (761, 409)], boca=(652, 584, "dientes", 136)),
-    "felicidades":     dict(ojos=[(315, 405), (521, 405)], boca=(418, 574, "dientes", 124)),
-    "excelente":       dict(ojos=[(525, 457), (757, 457)], boca=(638, 627, "dientes", 164)),
-    "dormidos":        dict(ojos=[(448, 441), (668, 441)]),
-    "campeones":       dict(ojos=[(340, 245), (468, 245)], boca=(394, 344, "dientes", 90)),
+  "oscar": {
+        "mmm":             dict(ojos=[(207, 447), (436, 417)], boca=(340, 610, "labios", 170)),
+        "pobrecillo":      dict(ojos=[(196, 451), (407, 418)], boca=(319, 610, "labios", 165)),
+        "esa-vara":        dict(ojos=[(408, 462), (616, 413)], boca=(586, 598, "dientes", 110)),
+        "burlon":          dict(ojos=[(191, 481), (401, 427)], boca=(331, 611, "labios", 165)),
+        "brazos-cruzados": dict(ojos=[(221, 407), (427, 407)], boca=(326, 578, "dientes", 124)),
+        "wow":             dict(ojos=[(268, 447), (495, 453)]),
+        "atencion":        dict(ojos=[(381, 414), (588, 414)]),
+        "vagabundo":       dict(ojos=[(232, 403), (440, 372)], boca=(346, 560, "labios", 168)),
+        "idea":            dict(ojos=[(202, 452), (412, 421)], boca=(337, 600, "labios", 148)),
+        "esa-no-es":       dict(ojos=[(334, 467), (574, 441)], boca=(480, 634, "dientes", 160)),
+        "casi":            dict(ojos=[(297, 454), (505, 422)], boca=(441, 624, "labios", 115)),
+        "bien-hecho":      dict(ojos=[(195, 232), (309, 232)], boca=(253, 332, "dientes", 70)),
+        "tu-puedes":       dict(ojos=[(400, 411), (606, 411)], boca=(500, 582, "dientes", 136)),
+        "tiempo":          dict(ojos=[(273, 474), (486, 462)]),
+        "te-toca":         dict(ojos=[(300, 434), (501, 422)], boca=(410, 600, "dientes", 140)),
+        "que-jugadon":     dict(ojos=[(559, 427), (768, 427)]),
+        "muy-bien":        dict(ojos=[(549, 447)], separacion=205, boca=(440, 630, "dientes", 205)),
+        "hola":            dict(ojos=[(553, 409), (761, 409)], boca=(652, 584, "dientes", 136)),
+        "felicidades":     dict(ojos=[(315, 405), (521, 405)], boca=(418, 574, "dientes", 124)),
+        "excelente":       dict(ojos=[(525, 457), (757, 457)], boca=(638, 627, "dientes", 164)),
+        "dormidos":        dict(ojos=[(448, 441), (668, 441)]),
+        "campeones":       dict(ojos=[(340, 245), (468, 245)], boca=(394, 344, "dientes", 90)),
+  },
+  # El profe Sebas: sus dibujos son más chicos (unos 105 px entre los ojos,
+  # contra 210 del profe Oscar) y lleva lentes: el marco de arriba vuelve con
+  # la ceja, que es lo oscuro que viene de encima del ojo. Casi todas sus
+  # sonrisas son de labios cerrados; «atencion» sí lleva boca (la tiene cerrada).
+  "sebas": {
+    "mmm":             dict(ojos=[(170, 196), (272, 219)], boca=(202, 309, "labios", 80)),
+    "pobrecillo":      dict(ojos=[(185, 248), (295, 233)], boca=(252, 354, "labios", 87)),
+    "esa-vara":        dict(ojos=[(288, 212), (383, 197)], boca=(348, 295, "labios", 80)),
+    "burlon":          dict(ojos=[(200, 224), (312, 234)], boca=(242, 324, "labios", 90)),
+    "brazos-cruzados": dict(ojos=[(186, 220), (288, 220)], boca=(236, 317, "labios", 100)),
+    "wow":             dict(ojos=[(205, 240), (320, 240)]),
+    "atencion":        dict(ojos=[(230, 231), (337, 231)], boca=(282, 339, "labios", 70)),
+    "vagabundo":       dict(ojos=[(181, 215), (293, 205)], boca=(248, 312, "labios", 100)),
+    "idea":            dict(ojos=[(256, 388), (356, 391)], boca=(304, 492, "dientes", 70)),
+    "esa-no-es":       dict(ojos=[(213, 232), (321, 231)], boca=(266, 336, "labios", 78)),
+    "casi":            dict(ojos=[(249, 242)], separacion=115, boca=(312, 343, "labios", 100)),
+    "bien-hecho":      dict(ojos=[(280, 222), (385, 222)], boca=(331, 320, "labios", 75)),
+    "tu-puedes":       dict(ojos=[(208, 225), (309, 225)], boca=(259, 325, "labios", 90)),
+    # «tiempo» no parpadea: mira hacia abajo, con los lentes de lado, y el
+    # parche del ojo derecho se salía del lente.
+    "te-toca":         dict(ojos=[(186, 232), (296, 231)], boca=(241, 334, "labios", 100)),
+    "que-jugadon":     dict(ojos=[(506, 258), (596, 258)]),
+    "muy-bien":        dict(ojos=[(249, 243)], separacion=122, boca=(304, 347, "labios", 110)),
+    "hola":            dict(ojos=[(361, 238), (471, 243)], boca=(411, 346, "dientes", 80)),
+    "felicidades":     dict(ojos=[(291, 205), (391, 205)], boca=(330, 295, "labios", 85)),
+    "excelente":       dict(ojos=[(520, 373), (633, 358)]),
+    "campeones":       dict(ojos=[(175, 450), (255, 450)]),
+  },
 }
 
 PESTANA = (45, 28, 22, 255)
@@ -196,19 +231,21 @@ def abrir_boca(im, cx, cy, tipo, ancho):
 
 
 def main():
-    DESTINO.mkdir(parents=True, exist_ok=True)
-    hechos = 0
-    for cara, datos in CARAS.items():
-        im = Image.open(ORIGEN / f"{cara}.png").convert("RGBA")
-        ojos = datos.get("ojos", [])
-        d = abs(ojos[1][0] - ojos[0][0]) if len(ojos) == 2 else datos.get("separacion", 210)
-        if ojos:
-            cerrar_ojos(im, ojos, d).save(DESTINO / f"{cara}-ojos.png", optimize=True)
-            hechos += 1
-        if "boca" in datos:
-            abrir_boca(im, *datos["boca"]).save(DESTINO / f"{cara}-boca.png", optimize=True)
-            hechos += 1
-    print(f"{hechos} cuadros en {DESTINO.relative_to(RAIZ)}")
+    for profe, caras in CARAS.items():
+        origen, destino = carpetas(profe)
+        destino.mkdir(parents=True, exist_ok=True)
+        hechos = 0
+        for cara, datos in caras.items():
+            im = Image.open(origen / f"{cara}.png").convert("RGBA")
+            ojos = datos.get("ojos", [])
+            d = abs(ojos[1][0] - ojos[0][0]) if len(ojos) == 2 else datos.get("separacion", 210)
+            if ojos:
+                cerrar_ojos(im, ojos, d).save(destino / f"{cara}-ojos.png", optimize=True)
+                hechos += 1
+            if "boca" in datos:
+                abrir_boca(im, *datos["boca"]).save(destino / f"{cara}-boca.png", optimize=True)
+                hechos += 1
+        print(f"{hechos} cuadros en {destino.relative_to(RAIZ)}")
 
 
 if __name__ == "__main__":

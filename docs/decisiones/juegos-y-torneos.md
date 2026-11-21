@@ -268,6 +268,27 @@ dibujo, ni voz, ni frases): se tomó la receta.
   no en toda la figura porque el trofeo de «campeones» o una mano levantada
   corrían el centro y la cara quedaba cortada. Los cuadros de ojos y boca miden
   igual que su cara, así que usan el mismo encuadre.
+- **El profe Sebas también está animado** (pedido del 21/11/2026: «hacer el
+  avatar de Sebas animado también, como el bot de Oscar»). Sus cuadros los
+  dibuja el mismo programa: `CARAS` de `rival-profe-cuadros.py` tiene ahora
+  una tabla por profe, con sus 20 caras medidas a mano. Lleva lentes: el marco
+  de arriba vuelve solo, porque el programa repone lo oscuro que viene de
+  encima del ojo (lo que hacía con la ceja). «tiempo» no parpadea (mira hacia
+  abajo y el parche se salía del lente). No tiene grabaciones: habla con la
+  voz del navegador y la boca queda abierta lo que dura la frase.
+- **Su cabeza va más cerca.** En sus dibujos la cabeza es el 22 % del alto
+  (en los del profe Oscar, el 40 %): con el mismo encuadre la cara salía a
+  medio tamaño y la boca no se notaba. `ACERCAR` de `rival-profe-medios.py`
+  hace la imagen más alta (400 % de la caja en vez de 250) y `arriba` la sube
+  hasta donde empieza el pelo, que no es siempre el borde (el trofeo, el
+  bombillo). El pelo se busca por su castaño oscuro; en «campeones» se midió a
+  mano (`A_MANO`), porque las sombras del trofeo son del mismo color. Los
+  otros profes no cambian.
+- **Quién lo ve**: un profesor con avatar propio se ve a sí mismo de rival
+  (`AvatarProfeOscar.profeDelRival()`, por el id de su cuenta); los demás, al
+  profe de su academia. `bot.html?profe=sebas` lo cambia para probarlo: solo
+  cambia el dibujo, y el rival sigue saliendo únicamente a las cuentas de
+  `vistas_en_prueba`. Sus alumnos todavía no lo ven de rival.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.

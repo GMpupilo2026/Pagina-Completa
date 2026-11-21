@@ -219,8 +219,11 @@
   /* ── La pantalla ─────────────────────────────────────────────────────────── */
   let panel = null, marcoCara = null, imgCara = null, globo = null;
 
-  function ruta(id) { return window.AvatarProfeOscar ? window.AvatarProfeOscar.ruta(id) : ""; }
-  function altDe(id) { const a = window.AvatarProfeOscar && window.AvatarProfeOscar.porId(id); return a ? a.alt : ""; }
+  // El profe que hace de rival: el de la academia, o el propio de un profesor
+  // con avatar (AvatarProfeOscar.profeDelRival).
+  const PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.profeDelRival()) || "oscar";
+  function ruta(id) { return window.AvatarProfeOscar ? window.AvatarProfeOscar.rutaDe(PROFE_ACTUAL, id) : ""; }
+  function altDe(id) { const a = window.AvatarProfeOscar && window.AvatarProfeOscar.porIdDe(PROFE_ACTUAL, id); return a ? a.alt : ""; }
 
   function crearPanel() {
     if (panel) return;
@@ -240,7 +243,7 @@
     caja.className = "min-w-0 flex-1";
     const nombre = document.createElement("p");
     nombre.className = "text-xs font-semibold uppercase tracking-wide text-brand-500 dark:text-brand-300 mb-1";
-    nombre.textContent = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFES[window.AvatarProfeOscar.PROFE].nombre) || "El profe Oscar";
+    nombre.textContent = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFES[PROFE_ACTUAL].nombre) || "El profe Oscar";
     globo = document.createElement("p");
     globo.className = "rival-globo rounded-xl px-3 py-2 text-sm bg-brand-100 dark:bg-brand-800 text-brand-800 dark:text-white";
     globo.setAttribute("aria-live", "polite");
@@ -289,10 +292,13 @@
      mientras la del profe está encendida (`data-voz-propia`). */
   const CLAVE_VOZ = "rival_profe_voz_v1";
   const MEDIOS = window.RivalProfeMedios || { voces: [], cuadros: {} };
-  const PROFE_ACTUAL = (window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE) || "oscar";
   const VOCES = new Set(PROFE_ACTUAL === "oscar" ? MEDIOS.voces || [] : []);
   const CUADROS = new Set((MEDIOS.cuadros || {})[PROFE_ACTUAL] || []);
   const ENCUADRE = (MEDIOS.encuadre || {})[PROFE_ACTUAL] || {};
+  // Los profes con la cabeza chica en el dibujo (el profe Sebas) van más
+  // cerca: la imagen más grande y subida hasta donde empieza el pelo.
+  const ACERCAR = (MEDIOS.acercar || {})[PROFE_ACTUAL] || null;
+  const ARRIBA = (MEDIOS.arriba || {})[PROFE_ACTUAL] || {};
   const UMBRAL_BOCA = 0.06;   // volumen (0-1) desde el que la boca se abre
   let vozEncendida = true;
   try { vozEncendida = window.localStorage.getItem(CLAVE_VOZ) !== "no"; } catch (e) { /* sin almacenamiento: encendida */ }
@@ -411,6 +417,11 @@
     const centro = ENCUADRE[id];
     if (centro != null) marcoCara.style.setProperty("--rival-centro", centro);
     else marcoCara.style.removeProperty("--rival-centro");
+    if (ACERCAR) {
+      marcoCara.style.setProperty("--rival-alto", ACERCAR);
+      // cuánto sube, en % del alto de la caja
+      marcoCara.style.setProperty("--rival-sube", ((ARRIBA[id] || 0) * ACERCAR / 100).toFixed(1));
+    }
     pintarCuadro();
     if (conAnimacion) animar(marcoCara, SACUDIDA.has(id) ? "rival-sacudida" : "rival-salto");
   }
