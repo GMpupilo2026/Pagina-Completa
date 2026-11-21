@@ -258,6 +258,26 @@ dibujo, ni voz, ni frases): se tomó la receta.
   (32 MB que salen iguales): `rival-profe-medios.py` corre el programa antes
   de convertir. Si un dibujo del profe reemplaza un original, hay que volver a
   medir esa cara.
+- **La profe Pame y la profe Karina también parpadean y abren la boca**
+  (pedido del 21/11/2026). Sus caras están medidas a mano igual que las de
+  Oscar, en `CARAS["pame"]` y `CARAS["karina"]` del mismo programa. Muchas de
+  sus caras ya guiñan un ojo, y en esas solo se cierra el abierto. No se cierran
+  con el método de Oscar (`cerrar_ojos_ajustado`): las pestañas largas de Pame y
+  los anteojos de Karina se unen con lo oscuro de alrededor, así que la caja del
+  ojo crecía hasta tapar el pelo o el marco, y el párpado borraba los anteojos.
+  Por eso:
+  - la caja del ojo sale del **blanco** del ojo, más el iris que lo toca (si
+    mira de lado, el iris queda en la esquina), creciendo desde el centro;
+  - el color del párpado sale de un anillo de piel alrededor del ojo, porque
+    la de abajo tiene el brillo de la mejilla y salía más clara;
+  - lo **oscuro y grueso** que queda fuera de la abertura (el marco, la ceja)
+    vuelve encima tal cual.
+
+  Así los cuadros de Oscar no cambiaron. Se revisaron los de ellas con una hoja
+  que pone lado a lado la cara, los ojos cerrados y la boca abierta de cada
+  pose. Algunos párpados de Karina quedan un poco planos, pero el parpadeo dura
+  140 ms. Sale cuando el rival es la profe de la academia del alumno
+  (`AvatarProfeOscar.PROFE`); sus voces todavía no están grabadas.
 - **En la partida se ve solo la cabeza.** Las imágenes son de cuerpo entero,
   y metidas enteras en una caja de 9,5 rem la cara quedaba de un centímetro:
   el parpadeo y la boca no se notaban. La caja ahora es cuadrada y la imagen,
