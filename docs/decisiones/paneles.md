@@ -5411,7 +5411,15 @@ placa del QR, y saltaron los dos.
 ## El panel jornada: el del alumno, con pestañas (en prueba)
 
 Desde el 18/11/2026, **solo para las cuentas anotadas** en `vistas_en_prueba`
-(hoy una: Oscarov, alumno del grupo SJ). Es la forma del panel del alumno de
+(primero una, Oscarov; **desde el 21/11/2026, los 57 alumnos del grupo SJ**,
+migración `20261121064012`, con las dos vistas de Oscarov: `panel_jornada` y
+`rival_profe`. Es una foto del grupo de ese día: quien entre después a SJ se
+anota con otro insert igual. No es la academia «CCDR San José» entera: sus dos
+alumnos del grupo «ciegos», el de ADAPZ y el que no tiene grupo no se
+anotaron. La cuenta «Profe Oscar», profesor, lleva `rival_profe`
+(migración `20261121064524`) y `panel_jornada` (`20261121080928`), que a
+quien da clase le enciende la versión docente: ver «El panel docente, con
+pestañas», abajo). Es la forma del panel del alumno de
 Chessgora llevada a `clases.html`: lo de hoy primero y el resto repartido en
 pestañas, en vez de una sola página con seis grupos de tarjetas que en el
 celular mide varias pantallas aunque se plieguen. Antes se probó como
@@ -5468,10 +5476,68 @@ el sitio, con una sola cuenta.
 - **Lector de pantalla.** La barra es un `<nav>` con botones, y la pestaña
   abierta lleva `aria-current="page"` además de su fondo. Al cambiar de
   pestaña el foco va a un título escondido con el nombre de la pestaña.
-- **Dónde no se aplica**: a quien no es alumno (el panel docente tiene otros
-  grupos), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
+- **Dónde no se aplica**: a un árbitro (quien da clase y quien administra
+  tienen cada uno su versión, abajo), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
   lector, y las pestañas le agregarían pasos) y en «Ver como» (quien
   administra mira con su sesión, que no está anotada).
+- **El panel docente, con pestañas** (pedido del dueño el 21/11/2026, para
+  probarlo con la cuenta «Profe Oscar»). La misma vista, `panel_jornada`, y
+  el mismo módulo, con otro mapa (`DOCENTE` en `js/panel-jornada.js`): a un
+  alumno anotado le toca el suyo y a quien da clase (`role` «profesor», sin
+  administrar), este. Cinco pestañas: **Inicio** (un banner con el saludo y
+  un atajo a cada pestaña, «También eres alumno», abrir y cerrar la clase,
+  lo urgente, «Tus números», lo de supervisión, las favoritas, lo que más
+  usa y el grupo «Clase en vivo»), **Alumnos** («Tus alumnos»,
+  «Coordinación», el aviso a los alumnos y «Lo que costó»), **Clases** («Tus
+  clases», el registro de clases, el calendario del taller y otra vez abrir
+  la clase), **Recursos** («Aprender», «Jugar y competir» y «Herramientas»)
+  y **Cuenta** («Tu cuenta» y «Otras»).
+  - **Seis salas y cuatro gráficos en Inicio** (pedido del dueño el mismo
+    día, después de ver los de administración; la primera versión no los
+    traía). Tus alumnos, Sin entrenar, Tareas sin hacer y Tareas vencidas
+    **copian** los cuatro números de «Tu semana» (`#progreso-profe`, de
+    `panel_profesor()`), sin volver a preguntar. Clases este mes, Ejercicios
+    de tus alumnos y los gráficos (tus clases por mes, alumnos activos,
+    ejercicios de tus alumnos y tareas del mes) salen de
+    `actividad_profesor()`, la del informe mensual, que a quien da clase solo
+    le contesta de sí mismo. Seis meses: medido en SQL con la cuenta del
+    profe Oscar, tres meses tardan 0,7 s. Ninguna función nueva en la base.
+    Una consulta que falla deja su sala en «—» con «No se pudo cargar»; un
+    mes que falló no se dibuja como cero.
+  - Los grupos son los de `PANEL_DOCENTE` en `clases.js`, buscados por su
+    título. Uno nuevo que no esté en el mapa se ve en todas las pestañas, y
+    `verificar-panel-jornada.js` pide que ninguno quede sin pestaña.
+  - La pestaña se llama «Recursos» y no «Herramientas» porque en un celular
+    de 360 px, con cinco pestañas, «Herramientas» no entra en su columna.
+  - **Mirando el panel de un alumno («Ver como») no se aplica**: lo que se
+    pinta es el panel de esa persona. El tema sí queda puesto.
+- **El panel de quien administra, con pestañas, salas y gráficos** (pedido
+  del dueño el 21/11/2026; la cuenta «Administrador» quedó anotada con la
+  migración `20261121135542`). Tercer mapa del mismo módulo (`ADMIN`), sobre
+  los grupos de `js/paginas-admin.js`: **Inicio**, **Gestión**
+  («Administración», «Supervisión y coordinación», «Formularios» y
+  «Resultados de las pruebas»), **Cobros** («Cobros y accesos»), **Torneos**
+  («Torneos» y «Herramientas») y **Más** («Revisar el contenido» y «Tu
+  cuenta»). No trae nada de dar clase: quien administra no da clase.
+  - **Seis salas**, de toda la plataforma: Estudiantes, Profesores y Sin
+    entrenar **copian** los tres números de «Toda la plataforma»
+    (`#progreso-supervisor`, que llena `cargarPanelAdmin()`), sin volver a
+    preguntar: así no pueden decir otra cosa. Solicitudes de ingreso y Pagos
+    por confirmar los cuenta `js/pendientes.js`, el mismo de «Lo urgente».
+    Clases este mes sale de `tablero_academias()`.
+  - **Cuatro gráficos**, todos de `tablero_academias()` (la del Tablero por
+    academia), cada uno con sus números escritos debajo: estudiantes por
+    academia (las seis mayores, numeradas; el nombre va en la lista),
+    estudiantes activos del mes, clases por mes y clases del mes por
+    modalidad. En «activos», quien está en dos academias cuenta en las dos,
+    como en el tablero; por eso el total dice «en academias» y no es el de la
+    sala Estudiantes.
+  - **Tres meses, no seis**: `tablero_academias()` tarda unos 2 s por mes
+    (medido impersonando la cuenta en SQL), y se llama una vez por mes.
+  - Una consulta que falla deja su sala en «—» con «No se pudo cargar» y su
+    gráfico diciéndolo; un mes que falló no se dibuja como cero.
+  - **Mirando «como» otro rol u otra persona no se aplica** (se pinta ese
+    panel). Sin la fila en `vistas_en_prueba`, tampoco.
 - **La marca la pone la base, no la pantalla.** `vistas_en_prueba`
   (migraciones `20261118214820` y `20261118231559`): sin política de
   escritura y, desde afuera, solo `SELECT` para `authenticated` (Supabase
@@ -5523,6 +5589,16 @@ el sitio, con una sola cuenta.
   sala. **Volvió a Inicio, y solo ahí, el 20/11/2026**: en Entrenar salía en
   la portada y encima de cada sección, y al dueño le estorbaba («que solo
   al inicio del perfil»).
+- **La ilustración del banner, con volumen y en movimiento** (pedido del
+  dueño el 21/11/2026: «que se vea en 3D y se mueva»). El volumen va
+  dibujado en el SVG (`ilustracion()` en `js/panel-jornada.js`): el canto del
+  tablero, la sombra de cada pieza y un borde oscuro detrás de cada figura.
+  El movimiento es CSS (`css/panel-jornada.css`, «La ilustración»): el
+  conjunto se mece en perspectiva (`rotateY`/`rotateX`), el tablero flota y
+  las piezas suben y bajan a destiempo. Solo `transform` y `opacity`, solo
+  con `prefers-reduced-motion: no-preference`; quien pide menos movimiento
+  la ve quieta e igual de completa. Sigue siendo adorno (`aria-hidden`). Es
+  la misma en los tres paneles (alumno, docente y administración).
 - **Las animaciones** (pedido del dueño el 19/11/2026). Son cuatro, todas
   en `css/panel-jornada.css` («Las animaciones») y `js/panel-jornada.js`
   (`animarEntrada`, `contar`):

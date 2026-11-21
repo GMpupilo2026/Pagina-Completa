@@ -90,6 +90,7 @@
             { emoji: "📖", label: "Artículos", desc: "Lecturas técnicas y pedagógicas", href: "articulos.html", zona: "contenido" },
             { emoji: "📺", label: "TV en vivo", desc: "Las partidas de la Academia en directo", href: "tv.html", zona: "contenido" },
             { emoji: "📘", label: "Guía del profesor", desc: "Todo lo que la plataforma deja hacer y cómo se hace", href: "guia-del-profesor-accesible.html", zona: "contenido" },
+            { emoji: "❓", label: "Ayuda de la Academia", desc: "Lo que puede hacer cada rol, en pasos cortos: para mandarle a quien pregunta", href: "ayuda.html", zona: "contenido" },
             { emoji: "📝", label: "Lector de planilla", desc: "Todavía en prueba: fotografía una planilla y conviértela en PGN", href: "lector-planilla.html", zona: "contenido" },
             { emoji: "🗂️", label: "Actualizaciones", desc: "Todo lo que se le ha hecho a la plataforma desde el primer día", href: "novedades.html", zona: "contenido" },
         ] },

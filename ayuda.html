@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><!-- guardia: inicio --><script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("sb-bgtijpimpcokxatxxbki-auth-token"))return;}catch(e){return;}try{window.stop()}catch(e){}var p=location.pathname.replace(/^\/+/,'');if(!p||/\/$/.test(p))p+='index.html';else if(!/\.html$/.test(p))p+='.html';location.replace('/login.html?next='+encodeURIComponent(p));})();</script><!-- guardia: fin -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Ayuda de la Academia — Ajedrez Integral</title>
+    <meta name="description" content="Lo que puede hacer en la Academia cada rol —alumno, familia, profesor, coordinación y supervisión—, en pasos cortos.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/adaptive-mode.js"></script>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+    <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Academia"><div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2"><a id="marca-enlace" href="clases.html" class="flex items-center gap-2 text-white min-w-0"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold tracking-tight">Ajedrez <span class="text-accent-400">Integral</span></span><span class="sr-only"> — panel de la Academia</span></a><div class="flex items-center gap-2"><button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"><span id="theme-icon" aria-hidden="true">☀️</span></button></div></div></nav></header><!-- migas: inicio --><div class="bg-brand-900"><nav id="migas" aria-label="Estás en" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-sm"><ol class="flex flex-wrap items-center gap-x-2 gap-y-1"><li class="flex items-center gap-2"><a href="clases.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏛️ </span>Academia</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><span aria-current="page" class="font-semibold text-white">Ayuda</span></li></ol></nav></div><!-- migas: fin -->
+
+
+    <main id="main-content" class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <h1 class="font-serif text-3xl sm:text-4xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">❓</span> Ayuda de la Academia</h1>
+        <p class="text-brand-500 dark:text-brand-300 mt-2">Lo que puedes hacer en la Academia, contado en pasos cortos. Cada parte es de un rol: busca la tuya y lee solo esa. Los nombres entre comillas son los botones y las tarjetas tal como los vas a ver.</p>
+
+        <p id="tu-parte" hidden class="mt-4 bg-accent-50 dark:bg-brand-800 border border-accent-500 rounded-xl px-4 py-3 text-sm text-brand-800 dark:text-white"></p>
+
+        <nav aria-label="Partes de la ayuda" class="mt-6 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+            <h2 class="font-serif text-lg font-bold text-brand-800 dark:text-white mb-3">Elige tu parte</h2>
+            <ul id="indice-roles" class="grid sm:grid-cols-2 gap-2 text-sm">
+                <li><a href="#alumno" class="block rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2 font-semibold underline underline-offset-2 hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎒</span> Alumno</a></li>
+                <li><a href="#familia" class="block rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2 font-semibold underline underline-offset-2 hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏠</span> Familia</a></li>
+                <li><a href="#profesor" class="block rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2 font-semibold underline underline-offset-2 hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🧑‍🏫</span> Profesor</a></li>
+                <li><a href="#coordinacion" class="block rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2 font-semibold underline underline-offset-2 hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🧭</span> Coordinación</a></li>
+                <li><a href="#supervision" class="block rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2 font-semibold underline underline-offset-2 hover:border-accent-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">👁</span> Supervisión</a></li>
+            </ul>
+            <p class="text-sm text-brand-500 dark:text-brand-300 mt-3">Quien coordina sigue siendo profesor: lee también la parte de profesor. Lo que ves en el panel depende de tu rol; si te falta una tarjeta de las que nombra la ayuda, es porque ese rol no la tiene o porque no te la activaron.</p>
+        </nav>
+
+        <!-- ===================== ALUMNO ===================== -->
+        <section id="alumno" aria-labelledby="t-alumno" class="ayuda-rol mt-10 scroll-mt-24">
+            <h2 id="t-alumno" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🎒</span> Si eres alumno</h2>
+            <p class="text-brand-500 dark:text-brand-300 mt-1">Entras con tu correo o, si no tienes, con tu usuario (por ejemplo, sofia.munoz, sin arroba). Todo empieza en tu panel.</p>
+
+            <div class="ayuda-tema mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📋</span> Tareas</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En el panel, abre «Tareas», en el grupo «Lo que te pone tu profesor».</li>
+                    <li>Cada renglón tiene su enlace: tócalo y caes dentro del ejercicio, en el primero que no has resuelto.</li>
+                    <li>Resuelve. La barra sube sola: no tienes que marcar nada.</li>
+                    <li>Arriba del ejercicio, una franja te dice cuánto llevas, por ejemplo «Coordenadas · 7 de 10 minutos».</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Cuenta lo que haces después de que te mandaron la tarea, no lo que ya tenías hecho.</li>
+                    <li>Lo único que se marca a mano es un renglón de «Completar», para lo que no se puede medir.</li>
+                    <li>Lo vencido sale arriba, en rojo y escrito. «Mi calendario» te enseña las fechas del mes.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">♟️</span> Clase en vivo</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>A la hora de la clase, abre «Sesión en vivo», la primera tarjeta del panel.</li>
+                    <li>La clase se abre cuando tu profe la abre. Antes de eso la vas a ver cerrada: espera y vuelve a entrar.</li>
+                    <li>Si hay llamada de voz, hablas cuando tu profe te da el turno (o cuando deja hablar a todos).</li>
+                    <li>Después de la clase, en «Repasar mis clases» está la partida jugada por jugada y, si se grabó, el audio.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Entras solo a la clase en la que tu profe te puso. Si no entras y sí te toca, avísale.</li>
+                    <li>Cuando se graba, la página lo dice escrito: «🔴 Se está grabando la clase». Si tu familia no dio el permiso de grabación (en «Configuración»), mientras se graba no puedes hablar.</li>
+                    <li>¿No pudiste llegar? «Justificar una ausencia», en «Tu cuenta»: cuentas por qué o adjuntas la constancia, y le llega a tus profesores.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📊</span> Informes</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En «Tu cuenta», abre «Informes»: tu progreso, lo que entrenaste y tus tareas y exámenes.</li>
+                    <li>«Logros» te enseña tu racha de días entrenando y tus medallas.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Tu familia puede recibir un informe por correo con lo mismo que ves tú. Lo apunta tu profe.</li>
+                    <li>«Mi cuaderno» guarda tus posiciones con tus notas; tu profe solo lee las que decidas compartir.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🪙</span> Puntos y premios</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Juntas Puntos Ajedrez en la clase en vivo (preguntas, calentamiento y competencia), entrenando, con tus tareas, tus exámenes y tu racha de días.</li>
+                    <li>Tu saldo sale en el panel, en «Puntos Ajedrez». «Ver la tienda de puntos →» te lleva a la tienda.</li>
+                    <li>En la tienda los cambias por títulos, marcos, accesorios para tu avatar, puntos dobles o adelantar una lección.</li>
+                    <li>En «🏫 Premios de tu academia» están los premios de tu academia; quien la supervisa te los entrega en persona.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Ojo: si en la semana (de lunes a domingo) no entrenas al menos 4 días, el lunes pierdes la mitad de tus puntos. La clase en vivo no cuenta como entrenar.</li>
+                    <li>Cuando juntas los puntos de un rango, te sale su examen. Se aprueba con el 90 % y da diploma.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">⚔️</span> Torneos y partidas</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Cuando hay un torneo abierto, la tarjeta «Competir» del panel se ilumina y dice «¡Inscríbete!».</li>
+                    <li>Entra a «Competir», busca el torneo e inscríbete.</li>
+                    <li>Cuando tu profe genera la ronda, te aparece tu partida. Juégala desde ahí.</li>
+                    <li>En «Competir» también ves quién está en línea y lo puedes retar.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Las partidas que te arma tu profe en «Juegos» te avisan solas, estés donde estés.</li>
+                    <li>«Juega contra mí» es para practicar contra el bot cuando no hay nadie del otro lado.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">💳</span> Cobros</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Los pagos los lleva tu familia con quien coordina tu academia. Normalmente no ves nada de cobros.</li>
+                    <li>Si un pago queda pendiente y te apagan el usuario, el panel dice «Tu usuario está inactivo», cuánto pagar y a qué SINPE.</li>
+                    <li>Si ya pagaron, toca «Ya pagué: subir comprobante» y manda la foto.</li>
+                    <li>Cuando lo confirman, tu usuario se enciende solo. Si no es válido, ahí mismo lees por qué.</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- ===================== FAMILIA ===================== -->
+        <section id="familia" aria-labelledby="t-familia" class="ayuda-rol mt-12 scroll-mt-24">
+            <h2 id="t-familia" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🏠</span> Si eres de la familia</h2>
+            <p class="text-brand-500 dark:text-brand-300 mt-1">No necesitas cuenta propia: lo tuyo llega a tu correo. Lo que se hace en la plataforma se hace con la cuenta del alumno. Si tu hijo no tiene correo, entra con un usuario, y todo lo que el sitio le escriba te llega a ti.</p>
+
+            <div class="ayuda-tema mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📧</span> Informes a la casa</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Pídele al profe que apunte tu correo y cada cuánto lo quieres: diario, semanal, mensual o anual.</li>
+                    <li>El informe sale solo a las 7 de la mañana, cuando te toca.</li>
+                    <li>Lee primero la franja de arriba: «Va bien · Practicó 5 días de 7», «Practicó poco», «No entró a practicar» o «Se le pasó la fecha de 2 tareas».</li>
+                    <li>Debajo vienen sus tareas, sus exámenes y, a veces, unas palabras del profe, firmadas con su nombre.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>El informe semanal cuenta esa semana, no todo lo que lleva hecho.</li>
+                    <li>Cuenta las tareas y los exámenes de todos sus profesores, no solo de uno.</li>
+                    <li>Lo que importa son los días de práctica, no los minutos: media hora puede ser una sola tarde.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📋</span> Tareas</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Con la cuenta del alumno, abre «Tareas»: cada tarea tiene su fecha y una barra por renglón.</li>
+                    <li>Lo vencido sale arriba, en rojo y escrito.</li>
+                    <li>La tarea se llena sola con lo que entrena: no hay que marcar nada ni mandar fotos.</li>
+                </ol>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">♟️</span> Clase en vivo</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>A la hora de la clase, con su cuenta, abre «Sesión en vivo». Se abre cuando el profe la abre.</li>
+                    <li>Para la llamada de voz, en «Configuración» del alumno está «La grabación de tu voz en las clases»: ahí das o quitas el permiso.</li>
+                    <li>Si faltó, desde su cuenta: «Justificar una ausencia», con un texto, la constancia o las dos cosas.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>La grabación la escuchan el profe, los alumnos que estuvieron en esa clase y la administración, durante 90 días. Sin el permiso, mientras se graba tu hijo no puede hablar.</li>
+                    <li>Cómo se cuidan sus datos: <a href="privacidad.html" class="underline underline-offset-2">política de privacidad</a>.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🪙</span> Puntos y premios</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Tu hijo junta Puntos Ajedrez en clase, entrenando y con sus tareas, y los cambia en la tienda de puntos.</li>
+                    <li>Los premios de su academia (una clase extra, una camiseta…) se los entrega en persona quien supervisa la academia.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Si en la semana no entrena al menos 4 días, el lunes pierde la mitad de sus puntos. Entrenar un rato varios días rinde más que mucho un solo día.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">⚔️</span> Torneos</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Cuando hay un torneo abierto, en el panel del alumno la tarjeta «Competir» dice «¡Inscríbete!».</li>
+                    <li>Se inscribe desde «Competir». Los cruces y los resultados los ven todos los inscritos.</li>
+                </ol>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">💳</span> Cobros</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Cada familia tiene una cuenta con su mensualidad. Si tienes dos hijos en la Academia, es una sola cuenta con los dos.</li>
+                    <li>Pagas por SINPE Móvil y quien coordina tu academia registra el pago. El recibo te llega por WhatsApp.</li>
+                    <li>Tu día de pago se queda igual aunque pagues unos días tarde: el mes se cuenta desde que venció.</li>
+                    <li>Si la cuenta queda inactiva, en el panel del alumno sale cuánto pagar y a qué SINPE, y el botón «Ya pagué: subir comprobante».</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Si tu academia los tiene encendidos, te llegan recordatorios por correo antes de la fecha y cuando vence.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ===================== PROFESOR ===================== -->
+        <section id="profesor" aria-labelledby="t-profesor" class="ayuda-rol mt-12 scroll-mt-24">
+            <h2 id="t-profesor" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🧑‍🏫</span> Si eres profesor</h2>
+            <p class="text-brand-500 dark:text-brand-300 mt-1">Aquí va lo esencial. El detalle de cada tema está en la <a href="guia-del-profesor-accesible.html" class="underline underline-offset-2">guía del profesor</a>, y el «?» de arriba de cada página te lleva a su capítulo. Solo ves a tus alumnos: los asigna administración.</p>
+
+            <div class="ayuda-tema mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📋</span> Tareas</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En «Tus alumnos», abre «Tareas» y «Asignar una tarea».</li>
+                    <li>Marca a los alumnos (o elige un subgrupo) y pon la fecha límite.</li>
+                    <li>En cada renglón elige el material, el tema y la meta: cantidad, minutos o completar. «+ Agregar otra cosa» suma otro renglón.</li>
+                    <li>«Enviar tarea». En «Tareas enviadas» ves una barra por renglón y por alumno.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Revisa que estén marcados los que quieres: mandarla a quien no era no da ningún error.</li>
+                    <li>Ves solo las tareas que mandaste tú, aunque compartas al alumno con un colega.</li>
+                </ul>
+                <p class="mt-3 text-sm"><a data-capitulo="tareas" href="guia-del-profesor-accesible.html#cap-4" class="font-semibold underline underline-offset-2">Más detalle en la guía: «Tareas»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">♟️</span> Clase en vivo</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Abre «Sesión en vivo» y abre la clase. Al abrirla eliges quiénes entran: solo ellos pueden entrar.</li>
+                    <li>Si abres la llamada de voz, en «Quién puede hablar» eliges turno, todos o nadie. La grabación empieza sola y la puedes pausar.</li>
+                    <li>Durante la clase: preguntas con tiempo, práctica con reloj, calentamiento y el «📝» de cada alumno para anotar en su bitácora.</li>
+                    <li>Al cerrar, la clase queda registrada con lo que hizo cada alumno.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>En la lista de la llamada ves quién no tiene permiso de grabación: mientras se graba, esa persona no puede hablar.</li>
+                    <li>Las ausencias que te justifiquen llegan a «Justificaciones de ausencia», en «Tus alumnos».</li>
+                </ul>
+                <p class="mt-3 text-sm"><a data-capitulo="clase-en-vivo" href="guia-del-profesor-accesible.html#cap-2" class="font-semibold underline underline-offset-2">Más detalle en la guía: «La clase en vivo»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📧</span> Informes a la casa</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En «Informes», elige al alumno y abre «📧 Informes a la casa».</li>
+                    <li>«Agregar»: nombre, correo de la persona encargada y frecuencia.</li>
+                    <li>«👁️ Ver» te enseña el correo tal como va a llegar.</li>
+                    <li>«✍️ Unas palabras para la casa» suma un mensaje tuyo arriba del próximo informe.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Sale solo, todos los días a las 7 de la mañana, a quien le toque. La familia no necesita cuenta.</li>
+                    <li>Hay un tope de 5 mensajes por alumno al día, y el alumno también los puede leer.</li>
+                </ul>
+                <p class="mt-3 text-sm"><a data-capitulo="informes" href="guia-del-profesor-accesible.html#cap-6" class="font-semibold underline underline-offset-2">Más detalle en la guía: «Informes»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🪙</span> Puntos y premios</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Tus alumnos ganan puntos en tu clase: cada pregunta paga según su dificultad, los intentos y quién acierta primero, y al final sale el podio.</li>
+                    <li>También ganan entrenando y con tus tareas y exámenes: una tarea bien puesta les da puntos.</li>
+                    <li>Las bromas entre compañeros las puedes apagar para tus alumnos. Tú también les puedes mandar bromas, gratis, desde «Configuración» o la clase en vivo.</li>
+                </ol>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">⚔️</span> Torneos</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En «Jugar y competir», abre «Competir» y «Crear un torneo nuevo»: nombre, modalidad y control de tiempo.</li>
+                    <li>Tus alumnos se inscriben (a ellos se les ilumina «Competir»). Tú también puedes jugarlo.</li>
+                    <li>Generas cada ronda y se crean todas las partidas.</li>
+                    <li>Anotas los resultados y la tabla se actualiza. En «📺 TV en vivo» se siguen las partidas.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Para una partida suelta, en «Juegos» usa «Asignar rivales»: a los dos les aparece al momento.</li>
+                </ul>
+                <p class="mt-3 text-sm"><a data-capitulo="juegos" href="guia-del-profesor-accesible.html#cap-10" class="font-semibold underline underline-offset-2">Más detalle en la guía: «Jugar: partidas, retos y torneos»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">💳</span> Cobros</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Los cobros no son del profesor: los lleva quien coordina tu academia, y tú no ves ninguna cuenta.</li>
+                    <li>Si una familia te pregunta por un pago, mándala con quien coordina.</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- ===================== COORDINACIÓN ===================== -->
+        <section id="coordinacion" aria-labelledby="t-coordinacion" class="ayuda-rol mt-12 scroll-mt-24">
+            <h2 id="t-coordinacion" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🧭</span> Si coordinas</h2>
+            <p class="text-brand-500 dark:text-brand-300 mt-1">Coordinar es una marca encima de profesor: todo lo de la parte de profesor sigue valiendo. En tu panel aparece el grupo «Coordinación». Si no ves una de sus herramientas, quien supervisa tu academia la apagó.</p>
+
+            <div class="ayuda-tema mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">👥</span> Cuentas e inscripciones</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>«Coordinación»: corriges nombre, grupo, correo, profesores y rol de tu gente, y reenvías el acceso.</li>
+                    <li>«Solicitudes de la Academia»: quien pidió unirse. Aprobar crea la cuenta.</li>
+                    <li>«Formularios de inscripción»: armas el formulario, compartes el enlace y bajas las respuestas.</li>
+                    <li>En cada respuesta, «Crear cuenta»: revisa que cada correo esté en su campo y confirma.</li>
+                </ol>
+                <p class="mt-3 text-sm"><a data-capitulo="coordinacion" href="guia-del-profesor-accesible.html#cap-13" class="font-semibold underline underline-offset-2">Más detalle en la guía: «Coordinación»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">💳</span> Cobros</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En el panel, abre «💳 Cobros». Cada alumno o familia es una cuenta con su mensualidad y su fecha de «activa hasta».</li>
+                    <li>«Agregar alumno o familia»: los alumnos que paga, la mensualidad, la moneda y hasta cuándo está activa.</li>
+                    <li>Cuando pagan, registra el pago en su cuenta: la fecha se corre sola y sale el recibo, que mandas por WhatsApp.</li>
+                    <li>«Pagos por confirmar» trae los comprobantes que subieron los alumnos: confirmar es registrar el pago.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>«Apagar ahora» deja al alumno sin entrar hasta que pague; siempre pide confirmar.</li>
+                    <li>«Recordar por WhatsApp» arma el mensaje con el monto, la fecha y el SINPE.</li>
+                    <li>Los recibos de antes están en «Recibos y cobros anteriores».</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📋</span> Tareas, clase, informes y torneos</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>Con tus propios alumnos haces lo mismo que cualquier profesor: lee la <a href="#profesor" class="underline underline-offset-2">parte de profesor</a>.</li>
+                    <li>A tus profesores les puedes dejar armados sus subgrupos; siguen siendo de ellos.</li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- ===================== SUPERVISIÓN ===================== -->
+        <section id="supervision" aria-labelledby="t-supervision" class="ayuda-rol mt-12 scroll-mt-24">
+            <h2 id="t-supervision" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">👁</span> Si supervisas</h2>
+            <p class="text-brand-500 dark:text-brand-300 mt-1">Supervisas a los profesores y a la gente de tu academia. No das clase: tu panel trae «Mi academia», «Tus profesores», «Tus estudiantes» y «Cobros y formularios».</p>
+
+            <div class="ayuda-tema mt-5 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🧑‍🏫</span> Tus profesores</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>«Supervisión de profesores»: elige el mes y mira qué hizo cada uno y el estado de su informe mensual.</li>
+                    <li>«Leer su informe» y, después, «Guardar comentario» (le llega como aviso) o «Marcar como leído».</li>
+                    <li>«Tablero de tu academia»: clases y horas del mes, alumnos que entrenaron, informes enviados y cobros pendientes.</li>
+                    <li>«Reportes de actividades»: el informe de un periodo, en Word y PDF.</li>
+                </ol>
+                <p class="mt-3 text-sm"><a data-capitulo="supervision" href="guia-del-profesor-accesible.html#cap-14" class="font-semibold underline underline-offset-2">Más detalle en la guía: «Supervisión y academias»</a></p>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">♟️</span> Clase en vivo</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>En «Supervisión de profesores», junto a quien tiene la clase abierta sale «🔴 En clase ahora · Mirar la clase».</li>
+                    <li>Entras a mirar: ves el tablero y la práctica, y puedes mandarle una pista a un alumno.</li>
+                </ol>
+                <ul class="list-disc pl-5 mt-3 space-y-1 text-sm text-brand-600 dark:text-brand-300">
+                    <li>Solo miras: no mueves el tablero ni cuentas como alumno. El profesor ve que lo estás mirando.</li>
+                </ul>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">📈</span> Tareas e informes de tus estudiantes</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>«Informes de tus estudiantes»: todos los de tu academia; arriba eliges el tema (asistencia, diagnóstico, tareas, lo que entrenan…).</li>
+                    <li>«Justificaciones de ausencia»: por qué faltó cada uno, para aceptarla o no.</li>
+                    <li>En «Tu academia» cuidas sus datos de contacto: su nombre es el que firma los correos que llegan a las familias.</li>
+                </ol>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🎁</span> Puntos y premios</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>«Premios de tu academia»: armas los premios que tus alumnos canjean con sus puntos.</li>
+                    <li>Cuando alguien canjea, le entregas el premio en persona y lo marcas.</li>
+                    <li>Si no se lo puedes dar, cancelas el canje y se le devuelven los puntos.</li>
+                </ol>
+            </div>
+
+            <div class="ayuda-tema mt-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">💳</span> Cobros y coordinación</h3>
+                <ol class="list-decimal pl-5 mt-2 space-y-1">
+                    <li>«Cobros»: quién está al día, registrar pagos y activar o apagar cuentas, igual que quien coordina.</li>
+                    <li>En «Recibos y cobros anteriores» corriges o anulas un recibo. Anular uno devuelve la fecha de «activa hasta».</li>
+                    <li>En «Tu academia», «Qué puede hacer cada coordinador»: apagas lo que un coordinador no debe hacer.</li>
+                </ol>
+            </div>
+        </section>
+
+        <p class="mt-12 text-sm text-brand-500 dark:text-brand-300">¿No encontraste lo que buscabas? Pregúntale a tu profe o a quien coordina tu academia. <a href="clases.html" class="font-semibold underline underline-offset-2">Volver al panel</a></p>
+    </main>
+
+    <footer class="bg-brand-900 text-brand-300 py-8"><div class="max-w-7xl mx-auto px-4 text-center text-sm"><p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin --></div></footer>
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/ayuda.js"></script>
+<!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

@@ -20,6 +20,11 @@
         // basta con cambiar de grupo el objeto del tile, el resto se acomoda solo. ----------
         // ¿Juega contra la profe Pame? Lo decide js/avatar-profe-oscar.js (solo CCDR POCOCI).
         const CONTRA_PAME = !!(window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE === "pame");
+        /* La ayuda de la Academia (ayuda.html): una parte por rol, para todos.
+           Una sola tarjeta, que el panel de cada rol pone al final de «Tu
+           cuenta». Ver «La ayuda de la Academia, una parte por rol» en
+           docs/decisiones/cuentas-y-formularios.md. */
+        const TILE_AYUDA = { emoji: "❓", label: "Ayuda", desc: "Qué puedes hacer en la Academia, paso a paso según tu rol", href: "ayuda.html" };
         const TILE_GROUPS = [
             /* "Sesión en vivo" va sola y de primera: es lo único del panel que
                pasa AHORA MISMO, y mezclada entre Juegos y Torneos costaba
@@ -227,6 +232,9 @@
                    desde el informe de cada alumno. Ver «Mi cuaderno» en
                    docs/decisiones/seguimiento-del-alumno.md. */
                 { emoji: "📓", label: "Mi cuaderno", desc: "Las posiciones que guardaste, con tus notas", href: "cuaderno.html", soloAlumno: true },
+                /* Al equipo docente, desde acá (PANEL_DOCENTE la ubica); al
+                   alumnado se le suma al final, después de la encuesta. */
+                Object.assign({ soloDocente: true }, TILE_AYUDA),
             ] },
         ];
 
@@ -433,7 +441,7 @@
             { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html"] },
             { title: "Jugar y competir", hrefs: ["juegos.html", "competir.html", "tablero.html"] },
             { title: "Herramientas", hrefs: ["pareo.html", "herramientas-arbitraje.html"] },
-            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"] },
+            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"] },
         ];
         function ordenarPanelDocente() {
             /* Al alumnado se le quitan las dos puertas del equipo docente
@@ -493,7 +501,7 @@
             { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html"] },
             { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
-            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html"] },
+            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
         ];
         /* El Sonar, la Batalla naval y Memoria ya no van: la Academia pidió
            esconderlas a las cuentas ciegas (están en NO_ADAPTADAS de
@@ -1538,6 +1546,7 @@
             "subgrupos.html": "listas grupos de alumnos",
             "alumno-nuevo.html": "crear cuenta nueva alumno nuevo estudiante invitar invitacion invitaciones inscribir alta matricular",
             "guia-del-profesor-accesible.html": "ayuda manual como se hace",
+            "ayuda.html": "ayuda como se hace pasos dudas instrucciones familia padres encargados",
             "coordinacion.html": "cuentas usuarios profesores alumnos",
             "solicitudes.html": "aprobar nuevos unirse inscripciones",
             "formularios.html": "inscripcion inscripciones enlace respuestas alta crear cuenta alumno nuevo",
@@ -4481,7 +4490,8 @@
                        un documento o los dos— y le llega a sus profesores, a
                        la coordinación y a la supervisión. */
                     { emoji: "🩺", label: "Justificar una ausencia", desc: "¿No pudiste llegar a clase? Cuenta por qué o adjunta la constancia, y le llega a tus profesores", href: "justificaciones.html" },
-                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" }
+                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" },
+                    TILE_AYUDA
                 );
             }
             /* LOS COBROS NO SE LE OFRECEN A NADIE MÁS QUE A COORDINACIÓN.

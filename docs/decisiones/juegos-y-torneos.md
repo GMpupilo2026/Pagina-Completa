@@ -184,7 +184,8 @@ y no contra Oscar. Es solo para esa academia.
 Pedido del dueño el 19/11/2026, después de ver «Jaque al perro guasón»
 (ChessBase, 2000: un bulldog animado que comenta la partida con burlas y
 muecas): **un rival propio con esa personalidad, con el avatar del profe
-Oscar, solo para Oscarov para probarlo**. No se copió nada del perro (ni
+Oscar, solo para Oscarov para probarlo** (desde el 21/11/2026 lo tienen
+los 57 alumnos del grupo SJ: ver «El panel jornada» en `paneles.md`). No se copió nada del perro (ni
 dibujo, ni voz, ni frases): se tomó la receta.
 
 - **Es el mismo bot** (`js/bot-oscar.js`, todas las modalidades); lo nuevo es
@@ -301,6 +302,39 @@ dibujo, ni voz, ni frases): se tomó la receta.
   no en toda la figura porque el trofeo de «campeones» o una mano levantada
   corrían el centro y la cara quedaba cortada. Los cuadros de ojos y boca miden
   igual que su cara, así que usan el mismo encuadre.
+- **El profe Sebas también está animado** (pedido del 21/11/2026: «hacer el
+  avatar de Sebas animado también, como el bot de Oscar»). Sus cuadros los
+  dibuja el mismo programa: `CARAS` de `rival-profe-cuadros.py` tiene ahora
+  una tabla por profe, con sus 20 caras medidas a mano. Lleva lentes: el marco
+  de arriba vuelve solo, porque el programa repone lo oscuro que viene de
+  encima del ojo (lo que hacía con la ceja). «tiempo» no parpadea (mira hacia
+  abajo y el parche se salía del lente). No tiene grabaciones: habla con la
+  voz del navegador y la boca queda abierta lo que dura la frase.
+- **Su cabeza va más cerca.** En sus dibujos la cabeza es el 22 % del alto
+  (en los del profe Oscar, el 40 %): con el mismo encuadre la cara salía a
+  medio tamaño y la boca no se notaba. `ACERCAR` de `rival-profe-medios.py`
+  hace la imagen más alta (400 % de la caja en vez de 250) y `arriba` la sube
+  hasta donde empieza el pelo, que no es siempre el borde (el trofeo, el
+  bombillo). El pelo se busca por su castaño oscuro; en «campeones» se midió a
+  mano (`A_MANO`), porque las sombras del trofeo son del mismo color. Los
+  otros profes no cambian.
+- **Al profe Sebas y a sus alumnos les sale el rival, con él** (el dueño:
+  «que también les salga a sus alumnos»). Es la primera vez que el rival sale
+  fuera de la prueba: `corresponde()` de `js/rival-profe.js` deja pasar a las
+  cuentas de `vistas_en_prueba`, como antes, y además al profesor con avatar
+  propio (`PROFE_DE_PROFESOR`) y a quien lo tenga de profesor. **Eso lo
+  contesta la base**, `es_mi_profesor(p_profe)`, y no una lista de alumnos en
+  la página: un alumno nuevo suyo lo ve sin anotarlo en ningún lado, y el que
+  deja de ser su alumno deja de verlo. Comprobado en la base impersonando a un
+  alumno suyo (`true`) y a uno de otro profesor (`false`); el día del cambio
+  eran 52 alumnos.
+- **El profe se fija antes de crear el panel** (`fijarProfe()`): la página
+  arranca con el de la academia, que se sabe al cargar, y si la base dice que
+  es alumno del profe Sebas se cambian el dibujo, los cuadros y el encuadre
+  antes de pintar nada. Si la pregunta falla, no le sale el rival (no se le
+  muestra el del profe Oscar por error).
+- `bot.html?profe=sebas` cambia el dibujo para una cuenta de la prueba que
+  quiera verlo (`AvatarProfeOscar.profeDelRival()`): solo cambia el dibujo.
 - Lo revisa `verificar-rival-profe.js` (sin navegador): que cada cara exista,
   los umbrales, que el regalo sea de verdad con chess.js aun con la recaptura,
   que no regale la dama, y las conexiones con `bot.js` y `bot.html`.
@@ -16566,6 +16600,45 @@ momentos (diez días antes, en la ronda 1, en el almuerzo y de noche), con el
 navegador en Madrid para ver que las horas son de Costa Rica; la cara y el
 celular sin scroll de costado. Rompiendo a propósito la zona de
 `torneo-hoy.js`, saltan seis comprobaciones.
+
+### La pantalla de los televisores del Hotel del Sur
+
+`pantalla-hotel.html` es la pantalla para los televisores del Hotel del Sur,
+la sede de la Eliminatoria JDN de Pérez Zeledón (lo pidió el dueño el 21/11/2026,
+la víspera: «una pantalla completa con enlace directo para proyectar en los
+televisores de la hotelera, que salgan los logos de ellos»). No exige sesión:
+el televisor solo abre el enlace.
+
+- **Los logos del hotel** se buscaron en internet: el de colores de su sitio
+  (`img/hotel-del-sur/logo-color.png`, el mismo que mandó el dueño) y el blanco
+  sobre azul de su Facebook, pasado a blanco con fondo transparente
+  (`logo-blanco.png`) para el fondo oscuro. **El de «Country Club & Casino» no
+  va**: lo pidió el dueño. La bienvenida usa la imagen que mandó él
+  (`bienvenida.webp`). Abajo van también ADAPZ, el CCDR y Ajedrez Integral, y
+  el QR a `jdn-pz-2026.html`.
+- **Los datos, una sola copia**: carga `js/jdn-pz.js` (la configuración de la
+  página del torneo) y `js/torneo-pareo-datos.js`, así que son los mismos
+  torneos de Pareo que ve `jdn-pz-2026.html`. Pregunta cada 15 s si cambió algo
+  (`cambio()`, liviano) y relee entera cada 2 min.
+- **Los dos torneos a la vez** («si pero son 2 torneos»): U12 a la izquierda y
+  U16-U20 a la derecha. **Las dos mitades van a la par**: primero el pareo de
+  los dos, después las clasificaciones de los dos; la que tiene menos páginas
+  vuelve a empezar. En la primera versión cada mitad iba por su cuenta y una
+  mostraba el pareo mientras la otra la clasificación. El torneo publicado como
+  «U20-U16» se lee «U16-U20» (las categorías de menor a mayor; lo pidió el dueño).
+- **Cada mesa, una línea** (`js/pantalla-hotel.js`, `mesas`): con dos líneas no
+  entraban 12 mesas en la mitad. El nombre se corta con «…», los puntos de antes
+  de la ronda van al final (no en la ronda 1: todos son 0) y quien ganó, en
+  negrita; las que faltan dicen «en juego» (escrito). Una categoría con más de
+  14 se reparte parejo entre sus páginas (13 son 7 y 6, no 12 y 1).
+- **Las partidas en vivo**: si un torneo publica el código de las cámaras
+  (`datos.camaras`, como en «En vivo» de la página), sale una pantalla con
+  `tablero-vivo.html` dentro (mismo sitio: `SAMEORIGIN` lo deja).
+- Se pasa sola cada 15 s; la flecha → pasa a mano y doble clic o F piden la
+  pantalla completa (el televisor no la da sin un gesto).
+- Probado con los torneos reales (antes de la ronda 1) y, en el navegador, con
+  una ronda de prueba armada encima de esos datos. **Pendiente**: medir el
+  contraste de sus colores con el fondo real y un verificador propio.
 
 ### La inscripción de la Eliminatoria Cantonal JDN de Pérez Zeledón
 
