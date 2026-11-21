@@ -12,6 +12,8 @@
  *   - cambia de gesto con cada cosa (la cara salta o se sacude) y, mientras
  *     piensa, pone cara de «mmm»;
  *   - si tardas, se aburre («Estoy esperando…», «¿Te dormiste?»);
+ *   - si le toca pensar y va perdiendo, pide tablas de broma
+ *     («Pa pa pa pa… ¿tablas?»);
  *   - en los niveles 1 y 2, de vez en cuando deja una pieza colgando A
  *     PROPÓSITO y lo avisa con una pista: si la tomas, te felicita; si no,
  *     te dice que había algo gratis. Es el modo «sparring»: practicar a ver
@@ -61,6 +63,7 @@
       { id: "regalo-pobrecillo", cara: "pobrecillo", texto: "Pobrecillo, ni la vio venir." },
       { id: "regalo-esa-no-era", cara: "esa-no-es", texto: "Esa no era. Te lo digo por si acaso." },
       { id: "regalo-nam", cara: "risa", texto: "Mmm… ¡ñam! Pieza gratis, lo mejor." },
+      { id: "regalo-lindo", cara: "muy-bien", texto: "¡Aaaah, lindo!" },                            // del profe
     ],
     golpe: [
       { id: "golpe-esa-vara", cara: "esa-vara", texto: "¡Esa vara!" },                              // del profe
@@ -125,6 +128,10 @@
       { id: "ganas-revancha", cara: "felicidades", texto: "Felicidades. Muy bien, muy bien… pero quiero la revancha de una vez." },
       { id: "ganas-no-cuentes", cara: "wow", texto: "Está bien, me ganaste. Muy bien… pero no le cuente a nadie." },
     ],
+    // Le toca pensar y va perdiendo: pide tablas de broma (ver trasTuJugada).
+    abajo: [
+      { id: "abajo-tablas", cara: "mmm", texto: "Pa pa pa pa… ¿tablas?" },                        // del profe
+    ],
     tablas: [
       { id: "tablas-poquito", cara: "casi", texto: "Tablas. Te salvaste por poquito." },
       { id: "tablas-por-hoy", cara: "esa-vara", texto: "¿Tablas? Bueno, lo dejamos así… pero solo por hoy." },
@@ -145,6 +152,13 @@
     if (d >= UMBRAL) return "regalo";
     if (d <= -UMBRAL) return "golpe";
     return null;
+  }
+
+  /* ¿Le toca pensar yendo abajo? Ya perdía por UMBRAL antes de tu jugada y
+     tu jugada no le ganó nada más (eso lo comenta «golpe», tras su respuesta);
+     y no lo dijo en sus últimas 6 jugadas, para que no canse. */
+  function vaPerdiendo(antes, ahora, desdeLaUltima) {
+    return antes <= -UMBRAL && ahora > antes - UMBRAL && desdeLaUltima >= 6;
   }
 
   /* Una jugada del bot que deja algo colgando a propósito: una que el rival
@@ -201,6 +215,7 @@
     jugadasBot: 0,
     ultimoRegalo: -99,   // en qué jugada del bot dejó el último regalo
     regaloPendiente: null,
+    ultimoAbajo: -99,    // en qué jugada del bot pidió tablas de broma por última vez
     ultimaFrase: "",
     espera: [],
   };
@@ -447,6 +462,7 @@
     estado.jugadasBot = 0;
     estado.ultimoRegalo = -99;
     estado.regaloPendiente = null;
+    estado.ultimoAbajo = -99;
     estado.valorTrasBot = ad ? valorDe(ad) : 0;
     decir("saludo");
     parpadear();
@@ -465,6 +481,11 @@
       return;
     }
     if (/\+$/.test(texto || "") && azar() < 0.6) { decir("jaqueTuyo"); return; }
+    if (vaPerdiendo(estado.valorTrasBot, valorDe(ad), estado.jugadasBot - estado.ultimoAbajo) && azar() < 0.35) {
+      estado.ultimoAbajo = estado.jugadasBot;
+      decir("abajo");          // piensa, pero pide tablas de broma
+      return;
+    }
     ponerCara("mmm", false);   // piensa
   }
 
@@ -569,7 +590,7 @@
   window.RivalProfe = {
     get activo() { return estado.activo; },
     FRASES, UMBRAL,
-    juzgarIntercambio, buscarRegalo,
+    juzgarIntercambio, buscarRegalo, vaPerdiendo,
     alEmpezar, trasTuJugada, elegirJugada, trasSuJugada, alTerminar, alRendirte,
     // Para el verificador: activar sin base y fijar el azar.
     _probar(opciones) {

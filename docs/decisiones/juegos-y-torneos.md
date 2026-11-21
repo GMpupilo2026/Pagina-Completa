@@ -234,7 +234,13 @@ dibujo, ni voz, ni frases): se tomó la receta.
   de las mismas frases. Mientras falta la grabación de una frase, la dice la
   voz del navegador; la profe Pame nunca usa las grabaciones del profe. Hay
   frases suyas de verdad, de las que dice en clase («¡Esa vara!», «Esa y no
-  otra», «Huelo algo en la posición»). Un botón del panel la apaga
+  otra», «Huelo algo en la posición», «¡Aaaah, lindo!»). Y una con un momento
+  propio, pedido por él el 21/11: **«Pa pa pa pa… ¿tablas?», cuando le toca
+  pensar y va perdiendo** (`abajo`). Sale solo si ya perdía por 2,5 peones
+  ANTES de tu jugada y tu jugada no le ganó otra cosa (eso lo comenta
+  «golpe» tras su respuesta, y salían las dos seguidas), con una probabilidad
+  de 35 % y no más de una vez cada 6 jugadas suyas (`vaPerdiendo()`, lo
+  prueba el verificador). Un botón del panel la apaga
   (`rival_profe_voz_v1`), y la voz de todo el sitio no lee el globo encima
   (`data-voz-propia`, en `js/voz-pagina.js`).
 - **La boca y el parpadeo salen de cuadros dibujados**, no de deformar la
