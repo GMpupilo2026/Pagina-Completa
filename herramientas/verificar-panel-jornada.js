@@ -2,8 +2,13 @@
    repartido en cinco pestañas, solo para las cuentas de vistas_en_prueba.
 
    Lo que se rompería callado:
-   - que a una cuenta que NO está anotada se le cambie el panel (o a una
-     profesora que sí lo está: el panel docente tiene otros grupos);
+   - que a una cuenta que NO está anotada se le cambie el panel;
+   - que a quien da clase le toquen las pestañas del alumno en vez de las
+     suyas (Inicio, Alumnos, Clases, Recursos, Cuenta), o que se le apliquen
+     mientras mira el panel de un alumno («Ver como»);
+   - que las salas de quien administra o de quien da clase muestren un
+     número distinto del de «Toda la plataforma» o «Tu semana», o un cero
+     cuando la consulta falló;
    - que una sección quede en la pestaña equivocada o escondida en todas;
    - que buscar no destape lo de las otras pestañas (el resultado no se vería);
    - que los puntos no lleguen a Perfil;
@@ -25,6 +30,7 @@ const BASE = process.env.BASE_URL || "http://localhost:8777";
 const ALUMNO = { id: "u-oscarov", role: "alumno", is_admin: false, es_coordinador: false, full_name: "Oscarov", email: "o@x.cr", grupo: "SJ" };
 const PROFE = { id: "u-profe", role: "profesor", is_admin: false, es_coordinador: false, full_name: "Karina Rojas", email: "karina@x.cr", grupo: null,
                 invitaciones_max: 10, invitaciones_usadas: 3 };
+const CLAVE_PERSONA = "ver_como_persona_v1"; // la de js/modo-vista.js
 const ANOTADO = (id) => ({ vistas_en_prueba: [{ profile_id: id, vista: "panel_jornada" }] });
 
 let fallos = 0;
@@ -79,11 +85,192 @@ async function pruebaSinAnotar(browser) {
   await ctx.close();
 }
 
-async function pruebaProfesoraAnotada(browser) {
-  console.log("\nUna profesora anotada sigue con su panel (las pestañas son del alumno)");
-  const { ctx, page } = await abrir(browser, PROFE, ANOTADO(PROFE.id));
-  igual("sin barra de pestañas", await page.$$eval(".jornada-nav", (n) => n.length), 0);
+// Lo que cuenta la base de la profesora: «Tu semana» y su actividad de cada mes.
+const DATOS_PROFE = () => Object.assign(ANOTADO(PROFE.id), { rpc: {
+  panel_profesor: [{ alumnos: 29, activos_7d: 11, tareas_pendientes: 6, tareas_vencidas: 2, clases_30d: 8 }],
+  actividad_profesor: [{ alumnos: 20, alumnos_activos: 5, ejercicios_alumnos: 300, clases_en_linea: 7, clases_presenciales: 1, tareas_puestas: 10, tareas_completadas: 6, tareas_vencidas: 1 }],
+} });
+
+async function pruebaDocente(browser) {
+  console.log("\nUna profesora anotada: su panel, con sus cinco pestañas");
+  const { ctx, page, errores } = await abrir(browser, PROFE, DATOS_PROFE(), { viewport: { width: 1280, height: 900 } });
+  await page.waitForTimeout(600);
+  igual("las pestañas", await page.$$eval(".jornada-nav button[data-pestana]", (b) => b.map((x) => x.textContent.trim())),
+    ["Inicio", "Alumnos", "Clases", "Recursos", "Cuenta"]);
+  igual("el módulo dice que es el panel docente", await page.evaluate(() => [window.PanelJornada.modo, document.body.classList.contains("jornada-docente")]), ["docente", true]);
+  igual("abre en Inicio", await page.$eval(".jornada-nav button[aria-current='page']", (b) => b.textContent.trim()), "Inicio");
+  igual("sus salas y sus gráficos, no los del alumno (ni su Perfil)",
+    await page.evaluate(() => [Array.from(document.querySelectorAll(".jornada-sala")).every((a) => a.dataset.sala.startsWith("do")), Array.from(document.querySelectorAll(".jornada-grafico")).every((g) => g.dataset.grafico.startsWith("do")), !!document.getElementById("jornada-perfil")]), [true, true, false]);
+  const salas = await page.$$eval("#jornada-inicio .jornada-sala", (as) => as.map((a) => [a.dataset.sala, a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent, a.getAttribute("href") || a.tagName]));
+  igual("las seis salas, con sus números y a dónde llevan", salas, [
+    ["doAlumnos", "29", "Los que tienes a cargo", "BUTTON"],
+    ["doInactivos", "18", "Llevan 4 días o más", "informes.html?tema=inactivos"],
+    ["doTareas", "6", "De las que pusiste", "tareas.html"],
+    ["doVencidas", "2", "Se les pasó la fecha", "tareas.html"],
+    ["doClases", "8", "El mes pasado: 8", "BUTTON"],
+    ["doEjercicios", "300", "El mes pasado: 300", "informes.html"],
+  ]);
+  igual("los números son los mismos de «Tu semana»", await page.evaluate(() => ["profe-alumnos", "profe-inactivos", "profe-tareas", "profe-vencidas"].map((id) => document.getElementById(id).textContent.trim())), ["29", "18", "6", "2"]);
+  const datosDe = (id) => page.$$eval('#jornada-inicio .jornada-grafico[data-grafico="' + id + '"] .jornada-grafico-datos li', (lis) => lis.map((li) => Array.from(li.children).filter((c) => !c.classList.contains("jornada-grafico-marca")).map((c) => c.textContent).join(": ")));
+  igual("alumnos activos", await datosDe("doActivos"), ["Entrenaron este mes: 5", "Tus alumnos: 20", "Activos: 25 %"]);
+  igual("tareas de este mes", await datosDe("doTareasMes"), ["Puestas este mes: 10", "Completadas: 6", "Sin terminar: 3", "Vencidas: 1"]);
+  const cm = await datosDe("doClasesMes");
+  igual("tus clases por mes: los tres últimos y el total de seis", [cm.length, cm.slice(0, 3).every((m) => /: 8$/.test(m)), cm[3]], [4, true, "En seis meses: 48 clases"]);
+  // 1800 con el separador de miles de es-CR (un espacio duro), sea cual sea.
+  cierto("ejercicios de tus alumnos, en seis meses (1800)", /^En seis meses: 1\s?800 ejercicios$/.test((await datosDe("doEjerciciosMes"))[3]));
+  igual("cada gráfico trae su dibujo, que es adorno", await page.$$eval("#jornada-inicio .jornada-grafico-dibujo svg", (ss) => ss.map((x) => x.getAttribute("aria-hidden"))), ["true", "true", "true", "true"]);
+  await page.click('.jornada-sala[data-sala="doAlumnos"]');
+  igual("la sala «Tus alumnos» abre su pestaña", await page.$eval(".jornada-nav button[aria-current='page']", (b) => b.dataset.pestana), "alumnos");
+  await page.click(".jornada-nav button[data-pestana='inicio']");
+
+  const ver = () => page.evaluate(() => {
+    const ve = (el) => !!el && el.checkVisibility();
+    const r = { ids: {}, grupos: {} };
+    ["session-status-card", "progreso-profe", "registro-clases", "jornada-inicio", "buscar-panel"].forEach((id) => {
+      const el = document.getElementById(id);
+      r.ids[id] = el ? (el.dataset.jornada || "-") + (ve(el) ? ":ve" : ":no") : "falta";
+    });
+    document.querySelectorAll("#tile-grid > section").forEach((s) => {
+      const h = s.querySelector("h2");
+      r.grupos[((h && (h.dataset.titulo || h.textContent)) || "").trim()] = (s.dataset.jornada || "-") + (ve(s) ? ":ve" : ":no");
+    });
+    return r;
+  });
+  let v = await ver();
+  igual("todo grupo del panel docente tiene su pestaña", Object.entries(v.grupos).filter(([, x]) => x.startsWith("-")).map(([t]) => t), []);
+  cierto("hay grupos que repartir (" + Object.keys(v.grupos).join(", ") + ")", Object.keys(v.grupos).length >= 4);
+  igual("en Inicio: el banner, abrir la clase y «Tus números»", [v.ids["jornada-inicio"], v.ids["session-status-card"], v.ids["progreso-profe"]], ["inicio:ve", "inicio clases:ve", "inicio:ve"]);
+  igual("en Inicio no se ven «Tus alumnos» ni el registro de clases", [v.grupos["Tus alumnos"], v.ids["registro-clases"]], ["alumnos:no", "clases:no"]);
+  igual("el buscador (sin pestaña) se ve", v.ids["buscar-panel"], "-:ve");
+  const banner = await page.evaluate(() => {
+    const c = document.getElementById("jornada-clase");
+    return { saludo: c.querySelector(".jornada-clase-saludo").textContent, atajos: Array.from(c.querySelectorAll(".jornada-clase-atajos button")).map((x) => x.textContent) };
+  });
+  cierto("el banner saluda con la hora y la fecha de Costa Rica", /^Buen(os días|as tardes|as noches), Karina\. /.test(banner.saludo), banner.saludo);
+  igual("y sus atajos llevan a las otras pestañas", banner.atajos, ["Tus alumnos", "Tus clases", "Recursos", "Tu cuenta"]);
+
+  await page.click(".jornada-nav button[data-pestana='alumnos']");
+  v = await ver();
+  igual("en Alumnos se ve «Tus alumnos»", v.grupos["Tus alumnos"], "alumnos:ve");
+  igual("y no «Tus números» ni «Tus clases»", [v.ids["progreso-profe"], v.grupos["Tus clases"]], ["inicio:no", "clases:no"]);
+  igual("el foco va al título de la pestaña", await page.evaluate(() => document.activeElement && document.activeElement.id + "=" + document.activeElement.textContent), "jornada-titulo=Alumnos");
+
+  await page.click(".jornada-nav button[data-pestana='clases']");
+  v = await ver();
+  igual("en Clases: «Tus clases», el registro y abrir la clase", [v.grupos["Tus clases"], v.ids["registro-clases"], v.ids["session-status-card"]], ["clases:ve", "clases:ve", "inicio clases:ve"]);
+
+  await page.click(".jornada-nav button[data-pestana='cuenta']");
+  v = await ver();
+  igual("en Cuenta se ve «Tu cuenta»", v.grupos["Tu cuenta"], "cuenta:ve");
+
+  await page.fill("#buscar-panel-campo", "tareas");
+  await page.waitForTimeout(250);
+  v = await ver();
+  igual("al buscar se ve lo de otra pestaña", v.grupos["Tus alumnos"].endsWith(":ve"), true);
+  await page.fill("#buscar-panel-campo", "");
+  igual("sin errores", errores, []);
   await ctx.close();
+
+  console.log("\nSi actividad_profesor() no contesta, se dice: ningún cero inventado");
+  const f = await abrir(browser, PROFE, Object.assign(DATOS_PROFE(), { lanzar: ["actividad_profesor"] }), { viewport: { width: 1280, height: 900 } });
+  await f.page.waitForTimeout(600);
+  igual("las salas de las clases y los ejercicios", await f.page.$$eval('.jornada-sala[data-sala="doClases"], .jornada-sala[data-sala="doEjercicios"]', (as) => as.map((a) => a.querySelector(".jornada-sala-grande").textContent + " " + a.querySelector(".jornada-sala-det").textContent)), ["— No se pudo cargar", "— No se pudo cargar"]);
+  igual("y los cuatro gráficos", await f.page.$$eval("#jornada-inicio .jornada-grafico-datos", (uls) => uls.map((u) => u.textContent.trim())), ["No se pudo cargar", "No se pudo cargar", "No se pudo cargar", "No se pudo cargar"]);
+  igual("las que copian «Tu semana» siguen con su número", await f.page.$eval('.jornada-sala[data-sala="doAlumnos"] .jornada-sala-grande', (e) => e.textContent), "29");
+  await f.ctx.close();
+
+  console.log("\nLa misma profesora, en el celular y mirando el panel de un alumno");
+  const c = await abrir(browser, PROFE, ANOTADO(PROFE.id), { viewport: { width: 360, height: 740 } });
+  const barra = await c.page.evaluate(() => {
+    const nav = document.querySelector(".jornada-nav");
+    const r = nav.getBoundingClientRect();
+    const desborda = Array.from(nav.querySelectorAll("button[data-pestana]")).filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim());
+    return { fija: getComputedStyle(nav).position, abajo: Math.round(r.bottom) === window.innerHeight, desborda, dentro: Math.round(r.right) <= window.innerWidth };
+  });
+  igual("la barra va fija abajo, entra en la pantalla y ningún nombre se corta", barra, { fija: "fixed", abajo: true, desborda: [], dentro: true });
+  await c.ctx.close();
+
+  // «Ver como»: lo que se pinta es el panel de esa persona, sin pestañas.
+  const persona = JSON.stringify({ id: "u-alumna", nombre: "Una alumna", es_coordinador: false, tipo: "alumno", de: PROFE.id });
+  const conAlumna = Object.assign(ANOTADO(PROFE.id), { rpc: { alumnos_del_profesor_con_nombre: [{ id: "u-alumna", full_name: "Una alumna" }] } });
+  const m = await abrir(browser, PROFE, conAlumna, {}, "", { [CLAVE_PERSONA]: persona });
+  igual("(se está mirando a la alumna: el panel lleva su nombre)", await m.page.$eval("#welcome-name", (e) => e.textContent), "Una");
+  igual("mirando el panel de un alumno, sin pestañas", await m.page.$$eval(".jornada-nav", (n) => n.length), 0);
+  await m.ctx.close();
+}
+
+// Quien administra: sus números de mentira, de toda la plataforma.
+const ADMIN = { id: "u-admin", role: "admin", is_admin: true, es_coordinador: false, full_name: "Administrador", email: "admin@x.cr", grupo: null };
+const fila = (nombre, alumnos, activos, enLinea, presenciales) => ({ academia_id: "a-" + nombre, nombre, alumnos, alumnos_activos: activos, clases_en_linea: enLinea, clases_presenciales: presenciales });
+const DATOS_ADMIN = () => Object.assign(ANOTADO(ADMIN.id), {
+  solicitudes_academia: [{ id: "s1", estado: "pendiente" }, { id: "s2", estado: "pendiente" }, { id: "s3", estado: "aprobada" }],
+  pagos_reportados: [{ id: "p1", estado: "pendiente" }, { id: "p2", estado: "confirmado" }],
+  rpc: {
+    mi_gente: [{ id: "x", total: 412 }],
+    informes_inactivos: [{ id: "i1" }, { id: "i2" }, { id: "i3" }],
+    tablero_academias: [fila("Academia Norte", 30, 12, 8, 2), fila("Academia Sur", 50, 28, 5, 0), fila("Academia vacía", 0, 0, 1, 0)],
+  },
+});
+
+async function pruebaAdmin(browser) {
+  console.log("\nQuien administra, anotado: sus pestañas, sus salas y sus gráficos");
+  const { ctx, page, errores } = await abrir(browser, ADMIN, DATOS_ADMIN(), { viewport: { width: 1280, height: 900 } });
+  await page.waitForTimeout(900);
+  igual("las pestañas", await page.$$eval(".jornada-nav button[data-pestana]", (b) => b.map((x) => x.textContent.trim())),
+    ["Inicio", "Gestión", "Cobros", "Torneos", "Más"]);
+  igual("el módulo dice que es el de administración", await page.evaluate(() => [window.PanelJornada.modo, document.body.classList.contains("jornada-admin")]), ["admin", true]);
+  const grupos = () => page.evaluate(() => {
+    const r = {};
+    document.querySelectorAll("#tile-grid > section").forEach((s) => {
+      const h = s.querySelector("h2");
+      r[((h && (h.dataset.titulo || h.textContent)) || "").trim()] = (s.dataset.jornada || "-") + (s.checkVisibility() ? ":ve" : ":no");
+    });
+    return r;
+  });
+  let g = await grupos();
+  igual("todo grupo de administración tiene su pestaña", Object.entries(g).filter(([, x]) => x.startsWith("-")).map(([t]) => t), []);
+  igual("en Inicio no se ven sus grupos de tarjetas", Object.values(g).filter((x) => x.endsWith(":ve")), []);
+
+  const salas = await page.$$eval("#jornada-inicio .jornada-sala", (as) => as.map((a) => [a.dataset.sala, a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent, a.getAttribute("href")]));
+  igual("las seis salas, con sus números y a dónde llevan", salas, [
+    ["admEstudiantes", "412", "En toda la plataforma", "informes.html"],
+    ["admProfes", "412", "Que dan clase", "supervision.html"],
+    ["admInactivos", "3", "Llevan 4 días o más", "informes.html"],
+    ["admSolicitudes", "2", "Esperan una respuesta", "solicitudes.html"],
+    ["admPagos", "1", "Comprobantes por revisar", "mensualidades.html#reportes"],
+    ["admClases", "16", "El mes pasado: 16", "tablero-academias.html"],
+  ]);
+  igual("los números son los mismos de «Toda la plataforma»", await page.evaluate(() => ["sup-alumnos", "sup-profes", "sup-inactivos"].map((id) => document.getElementById(id).textContent.trim())), ["412", "412", "3"]);
+  const datosDe = (id) => page.$$eval('#jornada-inicio .jornada-grafico[data-grafico="' + id + '"] .jornada-grafico-datos li', (lis) => lis.map((li) => Array.from(li.children).filter((c) => !c.classList.contains("jornada-grafico-marca")).map((c) => c.textContent).join(": ")));
+  igual("estudiantes por academia: de mayor a menor, sin la vacía", await datosDe("admAcademias"), ["1. Academia Sur: 50", "2. Academia Norte: 30"]);
+  igual("estudiantes activos", await datosDe("admActivos"), ["Entrenaron este mes: 40", "Estudiantes en academias: 80", "Activos: 50 %"]);
+  igual("clases de este mes, por modalidad", await datosDe("admModalidad"), ["En línea: 14", "Presenciales: 2"]);
+  const meses = await datosDe("admMeses");
+  igual("clases por mes: tres meses, cada uno con su número escrito", [meses.length, meses.every((m) => /: 16 clases$/.test(m))], [3, true]);
+  igual("cada gráfico trae su dibujo, que es adorno", await page.$$eval("#jornada-inicio .jornada-grafico-dibujo svg", (ss) => ss.map((x) => x.getAttribute("aria-hidden"))), ["true", "true", "true", "true"]);
+
+  await page.click(".jornada-nav button[data-pestana='cobros']");
+  g = await grupos();
+  igual("en Cobros se ve «Cobros y accesos» y no «Torneos»", [g["Cobros y accesos"], g["Torneos"]], ["cobros:ve", "torneos:no"]);
+  igual("y las salas ya no se ven", await page.$eval("#jornada-inicio", (e) => e.checkVisibility()), false);
+  igual("sin errores", errores, []);
+  await ctx.close();
+
+  console.log("\nSi el tablero por academia no contesta, se dice: ningún cero inventado");
+  const f = await abrir(browser, ADMIN, Object.assign(DATOS_ADMIN(), { lanzar: ["tablero_academias"] }), { viewport: { width: 1280, height: 900 } });
+  await f.page.waitForTimeout(900);
+  igual("la sala de las clases", await f.page.$eval('.jornada-sala[data-sala="admClases"]', (a) => [a.querySelector(".jornada-sala-grande").textContent, a.querySelector(".jornada-sala-det").textContent]), ["—", "No se pudo cargar"]);
+  igual("y los cuatro gráficos", await f.page.$$eval("#jornada-inicio .jornada-grafico-datos", (uls) => uls.map((u) => u.textContent.trim())), ["No se pudo cargar", "No se pudo cargar", "No se pudo cargar", "No se pudo cargar"]);
+  igual("las otras salas siguen con su número", await f.page.$eval('.jornada-sala[data-sala="admSolicitudes"] .jornada-sala-grande', (e) => e.textContent), "2");
+  await f.ctx.close();
+
+  console.log("\nQuien administra, mirando «como profesor» o sin anotar: sin pestañas");
+  const m = await abrir(browser, ADMIN, DATOS_ADMIN(), {}, "", { modo_vista_admin_v1: "profesor" });
+  igual("mirando como profesor", await m.page.$$eval(".jornada-nav", (n) => n.length), 0);
+  await m.ctx.close();
+  const n = await abrir(browser, ADMIN, Object.assign(DATOS_ADMIN(), { vistas_en_prueba: [] }));
+  igual("sin la fila en vistas_en_prueba", await n.page.$$eval(".jornada-nav", (x) => x.length), 0);
+  await n.ctx.close();
 }
 
 async function pruebaPestanas(browser) {
@@ -447,6 +634,33 @@ async function pruebaAnimaciones(browser) {
   await b.ctx.close();
 }
 
+async function pruebaIlustracion(browser) {
+  console.log("\nLa ilustración del banner: con volumen, se mueve, y quieta si se pide menos movimiento");
+  const medir = () => {
+    const d = document.querySelector("#jornada-clase .jornada-clase-dibujo");
+    const anim = (q) => getComputedStyle(d.querySelector(q)).animationName;
+    return { canto: d.querySelectorAll("svg polygon").length, pies: d.querySelectorAll(".jornada-il-pie").length,
+             adorno: d.querySelector("svg").getAttribute("aria-hidden"), ve: d.checkVisibility(),
+             anim: [anim("svg"), anim(".jornada-il-tablero"), anim(".jornada-il-pieza-a"), anim(".jornada-il-pieza-b")] };
+  };
+  const a = await abrir(browser, ALUMNO, ANOTADO(ALUMNO.id), { viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference" });
+  igual("el tablero tiene canto, cada pieza su sombra, y todo es adorno", await a.page.evaluate(medir),
+    { canto: 2, pies: 2, adorno: "true", ve: true, anim: ["jornada-il-mecer", "jornada-il-flotar", "jornada-il-saltar", "jornada-il-saltar"] });
+  const dos = await a.page.evaluate(async () => {
+    const p = document.querySelector("#jornada-clase .jornada-il-pieza-a");
+    const y = () => p.getBoundingClientRect().top;
+    const y0 = y();
+    await new Promise((r) => setTimeout(r, 700));
+    return Math.abs(y() - y0) > 0.5;
+  });
+  igual("la pieza se mueve de verdad", dos, true);
+  await a.ctx.close();
+  const b = await abrir(browser, ALUMNO, ANOTADO(ALUMNO.id), { viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  igual("con «reducir movimiento», quieta y completa", await b.page.evaluate(medir),
+    { canto: 2, pies: 2, adorno: "true", ve: true, anim: ["none", "none", "none", "none"] });
+  await b.ctx.close();
+}
+
 async function pruebaPublicas(browser) {
   console.log("\nLas páginas públicas (el Inicio del sitio) no llevan el tema jornada");
   for (const [previo, esperado] of [[null, null], ["bosque", "bosque"]]) {
@@ -529,7 +743,7 @@ async function pruebaCompetirAlumbra(browser) {
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
-    for (const p of [pruebaSinAnotar, pruebaProfesoraAnotada, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaPublicas, pruebaHash, pruebaCompetirAlumbra]) await p(browser);
+    for (const p of [pruebaSinAnotar, pruebaDocente, pruebaAdmin, pruebaPestanas, pruebaCelular, pruebaSecciones, pruebaAspecto, pruebaInicio, pruebaAnimaciones, pruebaIlustracion, pruebaPublicas, pruebaHash, pruebaCompetirAlumbra]) await p(browser);
   } finally {
     await browser.close();
   }

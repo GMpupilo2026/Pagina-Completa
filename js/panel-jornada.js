@@ -10,7 +10,7 @@
    Solo lo ven las cuentas anotadas en la tabla vistas_en_prueba con
    «panel_jornada» (se anotan desde SQL; cada quien lee solo sus filas). A los
    demás este archivo no les hace nada. Tampoco se aplica:
-   - a quien no es alumno (el panel docente tiene otros grupos),
+   - a un árbitro,
    - al panel adaptado (alumno ciego): ese ya es corto y está pensado para el
      lector de pantalla, y unas pestañas le agregarían pasos,
    - en «Ver como»: quien administra mira con SU sesión, que no está anotada.
@@ -22,12 +22,23 @@
    renderTiles() repinta la grilla. Lo que no está en el mapa no se marca y se
    ve en todas las pestañas: algo nuevo en el panel nunca queda escondido.
 
+   Quien da clase (role «profesor», sin administrar) tiene su propia versión,
+   con el mismo mecanismo y otro mapa: Inicio (abrir la clase, lo urgente, sus
+   números), Alumnos, Clases, Recursos y Cuenta. Ver «DOCENTE», abajo.
+   Mientras mira el panel de un alumno («Ver como») no se le aplica: lo que
+   está viendo es el panel de esa persona, que no está en la prueba.
+
+   Quien administra tiene la suya (ver «ADMIN», abajo): Inicio, Gestión,
+   Cobros, Torneos y Más, y en Inicio seis salas y cuatro gráficos de toda
+   la plataforma. Tampoco se le aplica mientras mira «como» otro rol u otra
+   persona.
+
    Ver «El panel jornada: el del alumno, con pestañas» en
    docs/decisiones/paneles.md. Lo revisa verificar-panel-jornada.js. */
 (function () {
     "use strict";
 
-    const PESTANAS = [
+    const PESTANAS_ALUMNO = [
         { id: "inicio", nombre: "Inicio", icono: '<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>' },
         { id: "clases", nombre: "Clases", icono: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/>' },
         { id: "entrenar", nombre: "Entrenar", icono: '<path d="M8 21h8M9 21l1-6M15 21l-1-6M7 15h10M9 15c-1-3 0-5 3-8 3 3 4 5 3 8"/><circle cx="12" cy="4" r="1.5"/>' },
@@ -38,7 +49,7 @@
     /* Las secciones fijas de clases.html, por id. Una puede vivir en dos
        pestañas («inicio clases»): la clase en vivo es lo de hoy y es también
        de Clases. */
-    const SECCIONES = {
+    const SECCIONES_ALUMNO = {
         "instalar-app": "inicio",
         "fondo-region": "inicio",
         "lado-alumno-card": "inicio",
@@ -59,7 +70,7 @@
     };
 
     // Los grupos de tarjetas, por su título (el de TILE_GROUPS en clases.js).
-    const GRUPOS = {
+    const GRUPOS_ALUMNO = {
         "Clase en vivo": "inicio clases",
         "Lo que te pone tu profesor": "inicio",
         "Estudiar": "entrenar",
@@ -80,7 +91,7 @@
        una fila de botones arriba de la pestaña. Un `grupo` deja a la vista
        solo ese grupo de tarjetas (y lo abre si está plegado); un `enlace` lleva
        a otra página. */
-    const SUBSECCIONES = {
+    const SUBSECCIONES_ALUMNO = {
         entrenar: [
             { grupo: "Estudiar", nombre: "Estudiar" },
             { grupo: "Aprender", nombre: "Aprender" },
@@ -94,6 +105,137 @@
             { enlace: "plan-rival.html", nombre: "Preparar a un rival" }
         ]
     };
+
+    /* ---------- DOCENTE: el panel de quien da clase, con pestañas ----------
+       Pedido del dueño el 21/11/2026. Mismo mecanismo, otro mapa: los grupos
+       son los de PANEL_DOCENTE en clases.js (por su título) y las secciones,
+       las que ese panel muestra a quien da clase. Lo que no esté en el mapa
+       (un grupo nuevo, «Otras» no: va en Cuenta) se ve en todas las pestañas.
+       En Inicio, seis salas y cuatro gráficos (pedido del dueño el 21/11/2026,
+       para probarlos con la cuenta «Profe Oscar»):
+       - Tus alumnos, Sin entrenar, Tareas sin hacer y Tareas vencidas son los
+         cuatro números de «Tu semana» (#progreso-profe, que llena
+         panel_profesor() en clases.js): se copian de ahí, sin volver a
+         preguntar.
+       - Las clases, los ejercicios y los gráficos salen de
+         actividad_profesor(), la del informe mensual, que a quien da clase
+         solo le contesta de sí mismo. Seis meses: tarda 0,7 s los tres
+         primeros, medido en SQL. */
+    const DOCENTE = {
+        PESTANAS: [
+            { id: "inicio", nombre: "Inicio", icono: PESTANAS_ALUMNO[0].icono },
+            { id: "alumnos", nombre: "Alumnos", icono: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c1-3.5 3.5-5.5 7-5.5s6 2 7 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14.5c2.3.3 3.8 1.8 4.5 4.5"/>' },
+            { id: "clases", nombre: "Clases", icono: PESTANAS_ALUMNO[1].icono },
+            { id: "recursos", nombre: "Recursos", icono: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>' },
+            { id: "cuenta", nombre: "Cuenta", icono: PESTANAS_ALUMNO[4].icono }
+        ],
+        SECCIONES: {
+            "instalar-app": "inicio",
+            "fondo-region": "inicio",
+            "jornada-inicio": "inicio",
+            "lado-alumno-card": "inicio",
+            // Abrir y cerrar la clase es lo de hoy y es también de Clases.
+            "session-status-card": "inicio clases",
+            "urgente-panel": "inicio",
+            "progreso-profe": "inicio",
+            "progreso-supervisor": "inicio",
+            "favoritas": "inicio",
+            "mas-usado": "inicio",
+            "aviso-alumnos": "alumnos",
+            "lo-que-costo": "alumnos",
+            "calendario-taller": "clases",
+            "horas-taller": "clases",
+            "registro-clases": "clases"
+        },
+        GRUPOS: {
+            "Clase en vivo": "inicio clases",
+            "Tus alumnos": "alumnos",
+            "Coordinación": "alumnos",
+            "Tus clases": "clases",
+            "Aprender": "recursos",
+            "Jugar y competir": "recursos",
+            "Herramientas": "recursos",
+            "Herramientas de arbitraje": "recursos",
+            "Tu cuenta": "cuenta",
+            "Otras": "cuenta"
+        },
+        SUBSECCIONES: {},
+        // Los atajos del banner: cada uno abre su pestaña.
+        ATAJOS: [
+            { nombre: "Tus alumnos", ir: "alumnos" },
+            { nombre: "Tus clases", ir: "clases" },
+            { nombre: "Recursos", ir: "recursos" },
+            { nombre: "Tu cuenta", ir: "cuenta" }
+        ],
+        titulo: "Tu jornada de clases",
+        linea: "Abre tu clase, mira lo urgente y encuentra a tus alumnos, en un solo lugar.",
+        piezas: ["♖", "♚"],
+        salas: ["doAlumnos", "doInactivos", "doTareas", "doVencidas", "doClases", "doEjercicios"],
+        graficos: ["doClasesMes", "doActivos", "doEjerciciosMes", "doTareasMes"]
+    };
+
+    /* ---------- ADMIN: el panel de quien administra, con pestañas ----------
+       Pedido del dueño el 21/11/2026 («las salas y los gráficos al panel de
+       administrador»). Los grupos son los de js/paginas-admin.js (GRUPOS), por
+       su título. En Inicio, seis salas y cuatro gráficos de TODA la
+       plataforma, con lo que quien administra ya ve en otras pantallas:
+       - Estudiantes, Profesores y Sin entrenar son los tres números de «Toda
+         la plataforma» (#progreso-supervisor, que llena cargarPanelAdmin() en
+         clases.js): se copian de ahí, sin volver a preguntar.
+       - Solicitudes y Pagos por confirmar los cuenta js/pendientes.js, el
+         mismo de «Lo urgente».
+       - Las clases y los gráficos salen de tablero_academias(), la del Tablero
+         por academia (solo para quien administra o supervisa: lo exige la
+         función). Tarda unos 2 s por mes, así que se piden tres meses, no
+         seis.
+       Una sala cuya cuenta falla queda en «—» y lo dice. */
+    const ADMIN = {
+        PESTANAS: [
+            { id: "inicio", nombre: "Inicio", icono: PESTANAS_ALUMNO[0].icono },
+            { id: "gestion", nombre: "Gestión", icono: DOCENTE.PESTANAS[1].icono },
+            { id: "cobros", nombre: "Cobros", icono: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>' },
+            { id: "torneos", nombre: "Torneos", icono: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/>' },
+            { id: "mas", nombre: "Más", icono: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>' }
+        ],
+        SECCIONES: {
+            "instalar-app": "inicio",
+            "fondo-region": "inicio",
+            "jornada-inicio": "inicio",
+            "urgente-panel": "inicio",
+            "progreso-supervisor": "inicio",
+            "favoritas": "inicio",
+            "mas-usado": "inicio",
+            "registro-clases": "gestion"
+        },
+        GRUPOS: {
+            "Administración": "gestion",
+            "Supervisión y coordinación": "gestion",
+            "Formularios": "gestion",
+            "Resultados de las pruebas": "gestion",
+            "Cobros y accesos": "cobros",
+            "Torneos": "torneos",
+            "Herramientas": "torneos",
+            "Revisar el contenido": "mas",
+            "Tu cuenta": "mas",
+            "Otras": "mas"
+        },
+        SUBSECCIONES: {},
+        ATAJOS: [
+            { nombre: "Gestión", ir: "gestion" },
+            { nombre: "Cobros", ir: "cobros" },
+            { nombre: "Torneos", ir: "torneos" },
+            { nombre: "Más", ir: "mas" }
+        ],
+        titulo: "Toda la plataforma",
+        linea: "Las cuentas, las clases y lo que espera respuesta, de un vistazo.",
+        piezas: ["♕", "♚"],
+        salas: ["admEstudiantes", "admProfes", "admInactivos", "admSolicitudes", "admPagos", "admClases"],
+        graficos: ["admAcademias", "admActivos", "admMeses", "admModalidad"]
+    };
+
+    // Los cuatro mapas en uso: los del alumno, o los de quien da clase (armar()).
+    let PESTANAS = PESTANAS_ALUMNO, SECCIONES = SECCIONES_ALUMNO, GRUPOS = GRUPOS_ALUMNO, SUBSECCIONES = SUBSECCIONES_ALUMNO;
+    let modo = null; // "alumno" o "docente", cuando ya se armó
 
     // Lo que pasa a Perfil aunque viva dentro de «Tus clases».
     const A_PERFIL = ["puntos-ajedrez", "puntos-mes"];
@@ -313,18 +455,26 @@
         });
     }
 
-    function armar() {
+    function armar(como) {
         const app = document.getElementById("app");
         const contenedor = app && app.firstElementChild;
         if (!contenedor || document.querySelector(".jornada-nav")) return;
+        // «docente» de aquí en adelante: no es el panel del alumno (da clase o administra).
+        const equipo = como === "docente" ? DOCENTE : como === "admin" ? ADMIN : null;
+        const docente = !!equipo;
+        if (equipo) { PESTANAS = equipo.PESTANAS; SECCIONES = equipo.SECCIONES; GRUPOS = equipo.GRUPOS; SUBSECCIONES = equipo.SUBSECCIONES; }
+        modo = equipo ? como : "alumno";
+        window.PanelJornada.modo = modo;
 
-        // Perfil: un lugar propio para los puntos, que vivían dentro de «Tus clases».
-        const perfil = document.createElement("section");
-        perfil.id = "jornada-perfil";
-        perfil.setAttribute("aria-label", "Tus puntos");
-        A_PERFIL.forEach((id) => { const el = document.getElementById(id); if (el) perfil.appendChild(el); });
         const grilla = document.getElementById("tile-grid");
-        if (grilla) grilla.before(perfil);
+        if (!docente) {
+            // Perfil: un lugar propio para los puntos, que vivían dentro de «Tus clases».
+            const perfil = document.createElement("section");
+            perfil.id = "jornada-perfil";
+            perfil.setAttribute("aria-label", "Tus puntos");
+            A_PERFIL.forEach((id) => { const el = document.getElementById(id); if (el) perfil.appendChild(el); });
+            if (grilla) grilla.before(perfil);
+        }
 
         // El título de la pestaña: solo para el lector de pantalla y el foco al cambiar.
         const titulo = document.createElement("h2");
@@ -336,7 +486,7 @@
 
         // «Tus clases» se abre solo: en esta forma es lo que hay en la pestaña Clases.
         const tusClases = document.getElementById("tus-clases");
-        if (tusClases) tusClases.open = true;
+        if (tusClases && !docente) tusClases.open = true;
 
         const marco = document.createElement("div");
         marco.className = "jornada-marco";
@@ -346,14 +496,19 @@
         // Las filas de secciones del celular, justo debajo del buscador, y el Inicio nuevo.
         const buscador = document.getElementById("buscar-panel");
         const ancla = buscador ? buscador.nextSibling : titulo.nextSibling;
-        armarFilas(contenedor, ancla);
-        armarInicio(contenedor, ancla);
-        armarCabeceras(contenedor, ancla);
-        armarPortada();
-        // Si las tarjetas del panel ya preguntaron por los torneos, se pinta ya.
-        marcarCompetir(window.AvisoCompetir);
+        if (equipo) armarInicioEquipo(contenedor, ancla, equipo);
+        else {
+            armarFilas(contenedor, ancla);
+            armarInicio(contenedor, ancla);
+            armarCabeceras(contenedor, ancla);
+            armarPortada();
+            // Si las tarjetas del panel ya preguntaron por los torneos, se pinta ya.
+            marcarCompetir(window.AvisoCompetir);
+        }
 
         document.body.classList.add("jornada");
+        document.body.classList.toggle("jornada-docente", como === "docente");
+        document.body.classList.toggle("jornada-admin", como === "admin");
         activo = true;
         marcar();
 
@@ -419,7 +574,21 @@
         repasar: { icono: "🎬", nombre: "Repasar mis clases", href: "repasar-clases.html", grande: "Repasar", det: "Lo que viste en cada clase" },
         cuaderno: { icono: "📓", nombre: "Mi cuaderno", href: "cuaderno.html", grande: "Anotar", det: "Tus apuntes y partidas" },
         rival: { icono: "🔍", nombre: "Preparar a un rival", href: "plan-rival.html", grande: "Preparar", det: "Su ficha y cómo juega" },
-        competir: { icono: "⚔️", nombre: "Competir", href: "competir.html", grande: "Torneos", det: "Retos y partidas en vivo" }
+        competir: { icono: "⚔️", nombre: "Competir", href: "competir.html", grande: "Torneos", det: "Retos y partidas en vivo" },
+        // Las de quien da clase (DOCENTE): de sus alumnos.
+        doAlumnos: { icono: "👥", nombre: "Tus alumnos", ir: "alumnos" },
+        doInactivos: { icono: "💤", nombre: "Sin entrenar", href: "informes.html?tema=inactivos" },
+        doTareas: { icono: "📋", nombre: "Tareas sin hacer", href: "tareas.html" },
+        doVencidas: { icono: "⏰", nombre: "Tareas vencidas", href: "tareas.html" },
+        doClases: { icono: "🗓️", nombre: "Clases este mes", ir: "clases" },
+        doEjercicios: { icono: "⚡", nombre: "Ejercicios de tus alumnos", href: "informes.html" },
+        // Las de quien administra (ADMIN): de toda la plataforma.
+        admEstudiantes: { icono: "🎓", nombre: "Estudiantes", href: "informes.html" },
+        admProfes: { icono: "🧑‍🏫", nombre: "Profesores", href: "supervision.html" },
+        admInactivos: { icono: "💤", nombre: "Sin entrenar", href: "informes.html" },
+        admSolicitudes: { icono: "📝", nombre: "Solicitudes de ingreso", href: "solicitudes.html" },
+        admPagos: { icono: "💵", nombre: "Pagos por confirmar", href: "mensualidades.html#reportes" },
+        admClases: { icono: "🗓️", nombre: "Clases este mes", href: "tablero-academias.html" }
     };
     const SALAS_INICIO = ["hoy", "tareas", "puntos", "rango", "diagnostico", "clases"];
 
@@ -443,19 +612,34 @@
         return ul;
     }
 
-    /* La ilustración del banner: un tablero en perspectiva con dos piezas
-       (cada pestaña las suyas), hecha para el sitio (no es la de ninguna otra
-       página). Es adorno: va con aria-hidden y no lleva nada que se tenga que
-       leer. */
+    /* La ilustración del banner: un tablero con dos piezas (cada pestaña las
+       suyas), hecha para el sitio (no es la de ninguna otra página). Tiene
+       volumen —el canto del tablero, la sombra de cada pieza y un borde
+       oscuro detrás de cada figura— y se mueve: el tablero flota, las piezas
+       suben y bajan a destiempo y el conjunto se mece (css/panel-jornada.css,
+       «La ilustración»; quieto con «reducir movimiento»). Es adorno: va con
+       aria-hidden y no lleva nada que se tenga que leer. */
+    const FUENTE_PIEZAS = "'Segoe UI Symbol','Noto Sans Symbols 2','DejaVu Sans',serif";
+    const piezaDe = (clase, x, y, tam, figura, relleno, borde, grosor) =>
+        '<ellipse class="jornada-il-pie" cx="' + x + '" cy="' + (y + 3) + '" rx="' + Math.round(tam * 0.3) + '" ry="' + Math.round(tam * 0.09) + '" fill="#000" opacity=".28"/>' +
+        '<g class="jornada-il-pieza ' + clase + '">' +
+        // El «canto» de la figura: la misma, oscura y corrida, detrás.
+        '<text x="' + (x + 2.5) + '" y="' + (y + 2.5) + '" font-size="' + tam + '" text-anchor="middle" fill="#061f25" opacity=".55" font-family="' + FUENTE_PIEZAS + '">' + figura + '</text>' +
+        '<text x="' + x + '" y="' + y + '" font-size="' + tam + '" text-anchor="middle" fill="' + relleno + '" stroke="' + borde + '" stroke-width="' + grosor + '" font-family="' + FUENTE_PIEZAS + '">' + figura + '</text></g>';
     const ilustracion = (blanca, negra) => '<svg viewBox="0 0 260 170" aria-hidden="true" focusable="false">' +
-        '<ellipse cx="130" cy="150" rx="118" ry="14" fill="#000" opacity=".18"/>' +
+        '<ellipse class="jornada-il-sombra" cx="130" cy="156" rx="112" ry="12" fill="#000" opacity=".2"/>' +
+        '<g class="jornada-il-tablero">' +
+        // El canto: las dos caras que se ven de un tablero con grosor.
+        '<polygon points="36.7,92 130,138.7 130,150.7 36.7,104" fill="#082a31"/>' +
+        '<polygon points="223.3,92 130,138.7 130,150.7 223.3,104" fill="#0c3a43"/>' +
         '<g transform="translate(130 92) scale(1 .5) rotate(45)">' +
         [0, 1, 2, 3, 4, 5].map((f) => [0, 1, 2, 3, 4, 5].map((c) =>
             '<rect x="' + (c * 22 - 66) + '" y="' + (f * 22 - 66) + '" width="22" height="22" fill="' + ((f + c) % 2 ? "#0f3f48" : "#e9f3f5") + '"/>').join("")).join("") +
         '<rect x="-66" y="-66" width="132" height="132" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/></g>' +
-        '<text x="104" y="96" font-size="74" text-anchor="middle" fill="#fff" stroke="#092d35" stroke-width="2" font-family="\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'DejaVu Sans\',serif">' + blanca + '</text>' +
-        '<text x="172" y="104" font-size="52" text-anchor="middle" fill="#092d35" stroke="#fff" stroke-width="1.5" font-family="\'Segoe UI Symbol\',\'Noto Sans Symbols 2\',\'DejaVu Sans\',serif">' + negra + '</text>' +
-        '<circle cx="214" cy="30" r="5" fill="#f3aabb"/><circle cx="36" cy="44" r="3.5" fill="#fff" opacity=".7"/><circle cx="226" cy="64" r="2.5" fill="#fff" opacity=".7"/>' +
+        piezaDe("jornada-il-pieza-a", 104, 96, 74, blanca, "#fff", "#092d35", 2) +
+        piezaDe("jornada-il-pieza-b", 172, 104, 52, negra, "#092d35", "#fff", 1.5) +
+        '</g>' +
+        '<circle class="jornada-il-chispa" cx="214" cy="30" r="5" fill="#f3aabb"/><circle class="jornada-il-chispa" cx="36" cy="44" r="3.5" fill="#fff" opacity=".7"/><circle class="jornada-il-chispa" cx="226" cy="64" r="2.5" fill="#fff" opacity=".7"/>' +
         '</svg>';
 
     // Los atajos del banner: lo que más se usa, a un toque.
@@ -524,7 +708,7 @@
         izq.append(tituloSalas, armarSalas(SALAS_INICIO, "jornada-salas-titulo"));
 
         // Los cuatro gráficos: cada uno con sus números escritos debajo.
-        izq.appendChild(armarGraficos(GRAFICOS.map((g) => g.id), ""));
+        izq.appendChild(armarGraficos(["semana", "rango", "tareas", "meses"], ""));
 
         const tituloViene = el("h2", "jornada-titulo-sec", "Lo que viene");
         tituloViene.id = "jornada-viene-titulo";
@@ -536,6 +720,213 @@
         caja.append(izq, der);
         contenedor.insertBefore(caja, antes);
         llenarInicio();
+    }
+
+    /* El Inicio de quien da clase y de quien administra: el banner (el saludo
+       y un atajo a cada pestaña) y, si el mapa las trae (ADMIN), sus salas y
+       sus gráficos. Debajo queda, tal cual, lo que el panel ya pinta. */
+    function armarInicioEquipo(contenedor, antes, cfg) {
+        const caja = el("section", "jornada-cabecera jornada-equipo");
+        caja.id = "jornada-inicio";
+        caja.setAttribute("aria-labelledby", "jornada-docente-titulo");
+        const banner = el("div", "jornada-clase");
+        banner.id = "jornada-clase";
+        const texto = el("div", "jornada-clase-texto");
+        const titulo = el("h3", "jornada-clase-titulo", cfg.titulo);
+        titulo.id = "jornada-docente-titulo";
+        const atajos = el("ul", "jornada-clase-atajos");
+        atajos.setAttribute("aria-label", "Atajos");
+        cfg.ATAJOS.forEach((x) => {
+            const li = el("li");
+            const b = el("button", null, x.nombre);
+            b.type = "button";
+            b.addEventListener("click", () => ir(x.ir, true));
+            li.appendChild(b);
+            atajos.appendChild(li);
+        });
+        const nombreEl = document.getElementById("welcome-name");
+        const botones = el("div", "jornada-clase-botones");
+        const buscar = el("button", "jornada-clase-boton2", "Buscar");
+        buscar.type = "button";
+        buscar.addEventListener("click", () => { const c = document.getElementById("buscar-panel-campo"); if (c) c.focus(); });
+        botones.appendChild(buscar);
+        texto.append(
+            el("span", "jornada-clase-marca", "Academia Ajedrez Integral"), titulo,
+            el("p", "jornada-clase-linea", cfg.linea),
+            atajos, el("p", "jornada-clase-saludo", saludoDeHoy(nombreEl ? nombreEl.textContent.trim() : "")), botones);
+        const dibujo = el("div", "jornada-clase-dibujo");
+        dibujo.innerHTML = ilustracion(cfg.piezas[0], cfg.piezas[1]);
+        banner.append(texto, dibujo);
+        caja.appendChild(banner);
+        if (cfg.salas) {
+            const t = el("h2", "jornada-titulo-sec", "De un vistazo");
+            t.id = "jornada-salas-titulo";
+            caja.append(t, armarSalas(cfg.salas, t.id));
+        }
+        if (cfg.graficos) caja.appendChild(armarGraficos(cfg.graficos, ""));
+        contenedor.insertBefore(caja, antes);
+        if (cfg === ADMIN) llenarAdmin(); else llenarDocente();
+    }
+
+    /* ---------- Las salas y los gráficos de quien da clase ---------- */
+    async function llenarDocente() {
+        const sb = window.sb;
+        if (!sb) return;
+        const sinDato = "No se pudo cargar";
+        espejo("profe-alumnos", "doAlumnos", "Los que tienes a cargo");
+        espejo("profe-inactivos", "doInactivos", "Llevan 4 días o más");
+        espejo("profe-tareas", "doTareas", "De las que pusiste");
+        espejo("profe-vencidas", "doVencidas", "Se les pasó la fecha");
+
+        const { data: ses } = await sb.auth.getSession();
+        const uid = ses && ses.session && ses.session.user && ses.session.user.id;
+        const pedir = (fn) => { try { return Promise.resolve(fn()).then((r) => r, (e) => ({ error: e })); } catch (e) { return Promise.resolve({ error: e }); } };
+        const meses = ultimosMeses(6);
+        const porMes = await Promise.all(meses.map((m) => pedir(() => sb.rpc("actividad_profesor", { p_profesor: uid, p_periodo: m.p_mes }))));
+        // actividad_profesor() devuelve una fila; un mes que falló queda en null (no en cero).
+        const filaDe = (r) => (r && !r.error && Array.isArray(r.data) && r.data[0] ? r.data[0] : (r && !r.error && r.data && !Array.isArray(r.data) ? r.data : null));
+        const num = (v) => Number(v) || 0;
+        const clasesDe = (f) => num(f.clases_en_linea) + num(f.clases_presenciales);
+        const filas = porMes.map(filaDe);
+        const este = filas[filas.length - 1];
+        const antes = filas[filas.length - 2];
+
+        if (!este) {
+            sala("doClases", "—", sinDato);
+            sala("doEjercicios", "—", sinDato);
+            ["doActivos", "doTareasMes"].forEach((g) => grafico(g, null, [], true));
+        } else {
+            const clases = clasesDe(este);
+            sala("doClases", fmtN(clases), antes ? "El mes pasado: " + fmtN(clasesDe(antes)) : "En línea y presenciales", clases);
+            const ej = num(este.ejercicios_alumnos);
+            sala("doEjercicios", fmtN(ej), antes ? "El mes pasado: " + fmtN(num(antes.ejercicios_alumnos)) : "Los que resolvieron tus alumnos", ej);
+
+            const alumnos = num(este.alumnos), activos = num(este.alumnos_activos);
+            if (!alumnos) grafico("doActivos", null, [{ nombre: "Tus alumnos", valor: "0" }]);
+            else {
+                const pct = Math.round((activos / alumnos) * 100);
+                grafico("doActivos", dona(activos / alumnos, pct + " %"), [
+                    { nombre: "Entrenaron este mes", valor: fmtN(activos) },
+                    { nombre: "Tus alumnos", valor: fmtN(alumnos) },
+                    { nombre: "Activos", valor: pct + " %" }
+                ]);
+            }
+
+            const puestas = num(este.tareas_puestas), completas = num(este.tareas_completadas), vencidas = num(este.tareas_vencidas);
+            const partes = [
+                { nombre: "Completadas", n: completas, color: "#1a7b44" },
+                { nombre: "Sin terminar", n: Math.max(0, puestas - completas - vencidas), color: color("brand-500") },
+                { nombre: "Vencidas", n: vencidas, color: color("accent-700") }
+            ];
+            grafico("doTareasMes", apilada(partes), [{ nombre: "Puestas este mes", valor: fmtN(puestas) }]
+                .concat(partes.map((x) => ({ nombre: x.nombre, valor: fmtN(x.n), color: x.color }))));
+        }
+
+        // Por mes: solo los meses que contestaron se dibujan; los demás lo dicen en la lista.
+        const Mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+        const porMesGrafico = (id, valor, dibujar, unidad) => {
+            if (filas.every((f) => !f)) { grafico(id, null, [], true); return; }
+            const lista = meses.map((m, i) => ({ corto: m.corto, n: filas[i] ? valor(filas[i]) : null }));
+            const buenos = lista.filter((m) => m.n !== null);
+            const total = buenos.reduce((a, m) => a + m.n, 0);
+            grafico(id, dibujar(buenos), lista.slice(-3).reverse()
+                .map((m) => ({ nombre: Mayus(m.corto), valor: m.n === null ? sinDato : fmtN(m.n) }))
+                .concat([{ nombre: buenos.length === lista.length ? "En seis meses" : "En los meses que cargaron", valor: fmtN(total) + " " + unidad }]));
+        };
+        porMesGrafico("doClasesMes", clasesDe, barras, "clases");
+        porMesGrafico("doEjerciciosMes", (f) => num(f.ejercicios_alumnos), (b) => (b.length > 1 ? linea(b) : barras(b)), "ejercicios");
+    }
+
+    /* ---------- Las salas y los gráficos de quien administra ---------- */
+    // Una sala que copia un número que el panel ya pintó (y lo sigue si cambia).
+    function espejo(idDom, idSala, det) {
+        const origen = document.getElementById(idDom);
+        if (!origen) { sala(idSala, "—", "No se pudo cargar"); return; }
+        const copiar = () => {
+            const t = origen.textContent.trim();
+            const n = /^\d+$/.test(t) ? Number(t) : null;
+            if (n === null) sala(idSala, "—", det);
+            else sala(idSala, fmtN(n), det, n);
+        };
+        copiar();
+        new MutationObserver(copiar).observe(origen, { childList: true, characterData: true, subtree: true });
+    }
+
+    async function llenarAdmin() {
+        const sb = window.sb;
+        if (!sb) return;
+        const sinDato = "No se pudo cargar";
+        espejo("sup-alumnos", "admEstudiantes", "En toda la plataforma");
+        espejo("sup-profes", "admProfes", "Que dan clase");
+        espejo("sup-inactivos", "admInactivos", "Llevan 4 días o más");
+
+        const { data: ses } = await sb.auth.getSession();
+        const uid = ses && ses.session && ses.session.user && ses.session.user.id;
+        const pedir = (fn) => { try { return Promise.resolve(fn()).then((r) => r, (e) => ({ error: e })); } catch (e) { return Promise.resolve({ error: e }); } };
+
+        // Lo que espera respuesta: los mismos conteos de «Lo urgente».
+        const cuentas = window.Pendientes
+            ? await window.Pendientes.contarEnLaBase(sb, ["solicitudes", "pagosPorConfirmar"], { yo: uid }).catch(() => ({}))
+            : {};
+        const espera = (id, n, hay, nada) => {
+            if (typeof n !== "number") sala(id, "—", sinDato);
+            else sala(id, fmtN(n), n ? hay : nada, n);
+        };
+        espera("admSolicitudes", cuentas.solicitudes, "Esperan una respuesta", "Ninguna sin responder");
+        espera("admPagos", cuentas.pagosPorConfirmar, "Comprobantes por revisar", "Ninguno por confirmar");
+
+        // Las clases y las academias: tablero_academias(), este mes y los dos anteriores.
+        const meses = ultimosMeses(3);
+        const porMes = await Promise.all(meses.map((m) => pedir(() => sb.rpc("tablero_academias", { p_periodo: m.p_mes }))));
+        const filasDe = (r) => (r && !r.error && Array.isArray(r.data) ? r.data : null);
+        const num = (v) => Number(v) || 0;
+        const clasesDe = (filas) => filas.reduce((a, f) => a + num(f.clases_en_linea) + num(f.clases_presenciales), 0);
+        const este = filasDe(porMes[porMes.length - 1]);
+        const clasesTxt = (n) => fmtN(n) + (n === 1 ? " clase" : " clases");
+
+        if (!este) {
+            sala("admClases", "—", sinDato);
+            ["admAcademias", "admActivos", "admModalidad"].forEach((g) => grafico(g, null, [], true));
+        } else {
+            const enLinea = este.reduce((a, f) => a + num(f.clases_en_linea), 0);
+            const presenciales = este.reduce((a, f) => a + num(f.clases_presenciales), 0);
+            const total = enLinea + presenciales;
+            const antes = filasDe(porMes[porMes.length - 2]);
+            sala("admClases", fmtN(total), antes ? "El mes pasado: " + fmtN(clasesDe(antes)) : "En línea y presenciales", total);
+
+            // Estudiantes por academia: las seis con más, numeradas (el nombre va en la lista).
+            const mayores = este.filter((f) => num(f.alumnos) > 0).sort((a, b) => num(b.alumnos) - num(a.alumnos)).slice(0, 6);
+            if (!mayores.length) grafico("admAcademias", null, [{ nombre: "Academias con estudiantes", valor: "0" }]);
+            else grafico("admAcademias", barrasH(mayores.map((f) => num(f.alumnos))),
+                mayores.map((f, i) => ({ nombre: (i + 1) + ". " + String(f.nombre || "Sin nombre"), valor: fmtN(num(f.alumnos)) })));
+
+            // Activos este mes. Quien está en dos academias cuenta en las dos (así lo da el tablero).
+            const alumnos = este.reduce((a, f) => a + num(f.alumnos), 0);
+            const activos = este.reduce((a, f) => a + num(f.alumnos_activos), 0);
+            if (!alumnos) grafico("admActivos", null, [{ nombre: "Estudiantes en academias", valor: "0" }]);
+            else {
+                const pct = Math.round((activos / alumnos) * 100);
+                grafico("admActivos", dona(activos / alumnos, pct + " %"), [
+                    { nombre: "Entrenaron este mes", valor: fmtN(activos) },
+                    { nombre: "Estudiantes en academias", valor: fmtN(alumnos) },
+                    { nombre: "Activos", valor: pct + " %" }
+                ]);
+            }
+
+            const partes = [
+                { nombre: "En línea", n: enLinea, color: color("brand-500") },
+                { nombre: "Presenciales", n: presenciales, color: "#1a7b44" }
+            ];
+            grafico("admModalidad", apilada(partes), partes.map((x) => ({ nombre: x.nombre, valor: fmtN(x.n), color: x.color })));
+        }
+
+        // Clases por mes: un mes cuya consulta falló no se dibuja como cero.
+        if (porMes.every((r) => !filasDe(r))) grafico("admMeses", null, [], true);
+        else {
+            const lista = meses.map((m, i) => { const f = filasDe(porMes[i]); return { corto: m.corto, n: f ? clasesDe(f) : null }; });
+            grafico("admMeses", barras(lista.filter((m) => m.n !== null)),
+                lista.map((m) => ({ nombre: m.corto.charAt(0).toUpperCase() + m.corto.slice(1), valor: m.n === null ? sinDato : clasesTxt(m.n) })));
+        }
     }
 
     // Los gráficos de la lista `ids`; `prefijo` hace únicos los id de sus títulos.
@@ -881,7 +1272,17 @@
         { id: "semana", titulo: "Ejercicios de la semana", sub: "Lo que resolviste cada día, hasta hoy" },
         { id: "rango", titulo: "Camino a tu próximo rango", sub: "Los puntos ganados desde tu rango actual" },
         { id: "tareas", titulo: "Tus tareas", sub: "Las que te puso tu profe, por cómo van" },
-        { id: "meses", titulo: "Tu entrenamiento por mes", sub: "Ejercicios de los últimos seis meses" }
+        { id: "meses", titulo: "Tu entrenamiento por mes", sub: "Ejercicios de los últimos seis meses" },
+        // Los de quien da clase (DOCENTE).
+        { id: "doClasesMes", titulo: "Tus clases por mes", sub: "Las que diste en los últimos seis meses" },
+        { id: "doActivos", titulo: "Alumnos activos", sub: "Los que entrenaron este mes, de los que tienes a cargo" },
+        { id: "doEjerciciosMes", titulo: "Ejercicios de tus alumnos", sub: "Lo que resolvieron en los últimos seis meses" },
+        { id: "doTareasMes", titulo: "Tareas de este mes", sub: "Las que pusiste, por cómo van" },
+        // Los de quien administra (ADMIN).
+        { id: "admAcademias", titulo: "Estudiantes por academia", sub: "Las seis academias con más estudiantes" },
+        { id: "admActivos", titulo: "Estudiantes activos", sub: "Los que entrenaron este mes, de los que están en una academia" },
+        { id: "admMeses", titulo: "Clases por mes", sub: "Las clases dadas en los últimos tres meses" },
+        { id: "admModalidad", titulo: "Clases de este mes", sub: "En línea y presenciales" }
     ];
     const SVG = "http://www.w3.org/2000/svg";
     function svgEl(tag, attrs) {
@@ -927,6 +1328,24 @@
             const e = svgEl("text", { x: i * ancho + ancho / 2, y: 114, "text-anchor": "middle", class: "jornada-svg-eje" });
             e.textContent = d.corto;
             s.appendChild(e);
+        });
+        return s;
+    }
+
+    // Barras acostadas, de mayor a menor, numeradas: el nombre de cada una va en la lista de debajo.
+    function barrasH(valores) {
+        const alto = 22, s = lienzo(280, valores.length * alto + 4);
+        const max = Math.max(1, ...valores);
+        valores.forEach((n, i) => {
+            const y = i * alto + 4;
+            const w = Math.max(Math.round((n / max) * 200), 2);
+            const num = svgEl("text", { x: 12, y: y + 13, "text-anchor": "end", class: "jornada-svg-eje" });
+            num.textContent = String(i + 1);
+            s.appendChild(num);
+            s.appendChild(svgEl("rect", { x: 20, y: y, width: w, height: 16, rx: 4, fill: i === 0 ? color("brand-600") : color("brand-300") }));
+            const t = svgEl("text", { x: 26 + w, y: y + 13, class: "jornada-svg-num" });
+            t.textContent = String(n);
+            s.appendChild(t);
         });
         return s;
     }
@@ -1041,11 +1460,26 @@
         if (!uid) return false;
         const [vista, perfil] = await Promise.all([
             sb.from("vistas_en_prueba").select("vista").eq("profile_id", uid).eq("vista", "panel_jornada").maybeSingle(),
-            sb.from("profiles").select("role").eq("id", uid).maybeSingle()
+            sb.from("profiles").select("id, role, is_admin, es_supervisor").eq("id", uid).maybeSingle()
         ]);
         // Si la base no contestó, no se sabe: null (y el tema no se toca).
         if (!vista || vista.error || !perfil || perfil.error) return null;
-        return !!(vista.data && perfil.data && perfil.data.role === "alumno");
+        if (!vista.data || !perfil.data) return false;
+        if (perfil.data.role === "alumno") return "alumno";
+        /* Quien administra: su panel, salvo que esté mirando «como» otro rol
+           u otra persona (entonces se pinta ese panel, sin pestañas). */
+        if (perfil.data.is_admin) {
+            let comoOtro = false;
+            try { comoOtro = !!(window.ModoVista && (window.ModoVista.actual() !== "admin" || window.ModoVista.personaDe(perfil.data))) || new URLSearchParams(location.search).has("ver_como"); } catch (e) { /* sin almacenamiento */ }
+            return comoOtro ? "mirando" : "admin";
+        }
+        // Quien da clase: el panel docente con pestañas.
+        if (perfil.data.role !== "profesor") return false;
+        /* Mirando el panel de un alumno («Ver como»), lo que se pinta es el
+           panel de esa persona: sin pestañas, y con el tema como esté. */
+        let mirando = false;
+        try { mirando = !!(window.ModoVista && window.ModoVista.personaDe(perfil.data)) || new URLSearchParams(location.search).has("ver_como"); } catch (e) { /* sin almacenamiento */ }
+        return mirando ? "mirando" : "docente";
     }
 
     /* El aspecto del panel jornada en TODO el sitio: el tema «jornada» de
@@ -1094,14 +1528,14 @@
     cuandoSeVeaElPanel(async () => {
         const enPrueba = await pedido;
         if (enPrueba === null) return;
-        // El panel adaptado (alumno ciego) y el panel docente se quedan como están.
+        // El panel adaptado (alumno ciego) se queda como está.
         const adaptado = !!document.getElementById("panel-adaptado-nota");
-        temaDeLaPrueba(enPrueba && !adaptado);
-        if (!enPrueba || adaptado) return;
-        armar();
+        temaDeLaPrueba(!!enPrueba && !adaptado);
+        if (!enPrueba || enPrueba === "mirando" || adaptado) return;
+        armar(enPrueba);
     });
 
-    window.PanelJornada = { ir, PESTANAS, SECCIONES, GRUPOS, SUBSECCIONES, temaDeLaPrueba };
+    window.PanelJornada = { ir, PESTANAS: PESTANAS_ALUMNO, SECCIONES: SECCIONES_ALUMNO, GRUPOS: GRUPOS_ALUMNO, SUBSECCIONES: SUBSECCIONES_ALUMNO, DOCENTE, ADMIN, modo: null, temaDeLaPrueba };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
