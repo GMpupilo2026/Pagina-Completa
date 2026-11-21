@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121223320
+# al-dia-con: 20261121224429
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3912,6 +3912,7 @@ funcion  respuestas_reveladas_practica(p_envio text)  definer  anon=false  auth=
 funcion  respuestas_satisfaccion(p_desde date, p_hasta date, p_profesor uuid, p_solo_se_van boolean)  invoker  anon=false  auth=true
 funcion  resultados_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  resumen_de_la_clase(p_clase uuid)  invoker  anon=false  auth=true
+funcion  resumen_de_las_clases(p_clases uuid[])  invoker  anon=false  auth=true
 funcion  resumen_del_mes(p_profesor uuid)  invoker  anon=false  auth=true
 funcion  resumen_encuesta_curso(p_encuesta uuid)  invoker  anon=false  auth=true
 funcion  resumen_profesores_supervisados(p_periodo date)  definer  anon=false  auth=true
@@ -3995,6 +3996,7 @@ funcion  trofeos_de(p_alumno uuid)  definer  anon=false  auth=true
 funcion  uuid_seguro(p_texto text)  invoker  anon=false  auth=true
 funcion  validar_marca_training_progress()  definer  anon=false  auth=false
 funcion  ventajas_perdidas(p_clase uuid)  invoker  anon=false  auth=true
+funcion  ventajas_perdidas_de_las_clases(p_clases uuid[])  invoker  anon=false  auth=true
 funcion  ventajas_perdidas_del_mes(p_profesor uuid)  invoker  anon=false  auth=true
 funcion  vigilar_base()  definer  anon=false  auth=false
 politica  Ejercicios Lichess  Ejercicios Lichess: lectura publica  SELECT
