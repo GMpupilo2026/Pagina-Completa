@@ -30,7 +30,11 @@
     "centro educativo": "institucion", "nombre de centro educativo": "institucion",
     "nombre del centro educativo": "institucion",
     club: "institucion", institution: "institucion", school: "institucion",
-    elo: "elo", rating: "elo", "elo fide": "elo", "fide rating": "elo",
+    elo: "elo", rating: "elo",
+    // «Elo FIDE» va aparte de «Elo»: el CSV que exporta la página trae las
+    // dos (el Elo que usa el torneo y el FIDE), y al volver a subirlo manda
+    // la del FIDE; si no, un torneo con Elo Nacional lo devolvía como FIDE.
+    "elo fide": "eloFide", "fide rating": "eloFide",
     "elo nacional": "eloNac", "national rating": "eloNac", "elo nac": "eloNac",
     titulo: "titulo", title: "titulo",
     fed: "fed", federacion: "fed", pais: "fed", country: "fed", federation: "fed",
@@ -95,7 +99,7 @@
     return datos.map((fila) => Object.assign(datosJugador({
       nombre: mapa.nombre != null ? fila[mapa.nombre] : "",
       institucion: mapa.institucion != null ? fila[mapa.institucion] : "",
-      elo: mapa.elo != null ? fila[mapa.elo] : "",
+      elo: mapa.eloFide != null ? fila[mapa.eloFide] : mapa.elo != null ? fila[mapa.elo] : "",
       eloNac: celda(fila, "eloNac"),
       titulo: mapa.titulo != null ? fila[mapa.titulo] : "",
       fed: mapa.fed != null ? fila[mapa.fed] : "",

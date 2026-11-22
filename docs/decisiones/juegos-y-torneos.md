@@ -4836,6 +4836,14 @@ vean, habilitar un botón de publicar».
 - **Sin elegir, nada cambia**: el Elo de quien entró desde la lista nacional
   sigue siendo el nacional aunque se le corrija el nombre (al editar, `elo`
   solo se recalcula si se cambió alguno de los dos campos).
+- **El CSV de jugadores trae los dos** («Exportar jugadores (.csv)»): al
+  final, «Elo FIDE» y «Elo Nacional», después de las columnas de siempre
+  —«Elo» sigue siendo el que usa el torneo, en su lugar, para no moverle
+  las columnas a quien ya tiene una hoja armada—. Quien no tiene uno lleva
+  la celda vacía, no un cero. **Al subir un archivo, «Elo FIDE» manda sobre
+  «Elo»**: con el Nacional elegido, «Elo» trae el Nacional, y leído como
+  FIDE el mismo torneo volvía a entrar con los dos Elo iguales, sin ningún
+  error. Lo prueba `verificar-pareo-revisar.js`, de ida y vuelta.
 - **De la lista nacional entran los dos** (el Nacional y el FIDE Estándar de
   la misma fila: los dos son de la lista, ninguno se inventa); de las de
   FIDE, solo el FIDE. «Buscar el Elo Nacional» lo pone en `eloNac`; con el

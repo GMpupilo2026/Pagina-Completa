@@ -192,9 +192,12 @@
       const orden = T.ordenInicial(v);
       const filas = orden.map((id) => {
         const j = jugador(id);
-        return [j.nombre, j.institucion || "", Number(j.elo) > 0 ? j.elo : "", j.titulo || "", j.fed || "", j.fideId || "", j.categoria || ""];
+        // «Elo» es el que usa el torneo; las dos del final, los dos que tiene
+        // el jugador. Van al final para no mover las columnas de siempre.
+        const e = T.elosDe(v, j);
+        return [j.nombre, j.institucion || "", Number(j.elo) > 0 ? j.elo : "", j.titulo || "", j.fed || "", j.fideId || "", j.categoria || "", e.fide || "", e.nac || ""];
       });
-      CsvExcel.bajar(nombreArchivo("-jugadores.csv"), [tx("nombre"), tx("institucion"), "Elo", tx("titulo"), tx("fed"), tx("fideId"), tx("categoria")], filas);
+      CsvExcel.bajar(nombreArchivo("-jugadores.csv"), [tx("nombre"), tx("institucion"), "Elo", tx("titulo"), tx("fed"), tx("fideId"), tx("categoria"), tx("eloFideCampo"), tx("eloNacionalCampo")], filas);
     });
     $("pi-archivar").addEventListener("click", () => {
       const caja = $("pi-archivar-caja");

@@ -145,6 +145,28 @@ async function pruebaElo(browser) {
   g = await guardado(page);
   igual("cambiar el Nacional cambia el Elo que usa el torneo", [g.jugadores[0].elo, g.jugadores[0].eloFide], [1555, 1800]);
 
+  console.log("\n=== El CSV de jugadores trae los dos Elo, y vuelve a entrar igual ===");
+  await page.click('[data-ficha="archivos"]');
+  const descarga = page.waitForEvent("download");
+  await page.click("#pi-bajar-jugadores");
+  const csv = require("fs").readFileSync(await (await descarga).path(), "utf8").replace(/^\uFEFF/, "");
+  const lineas = csv.split(/\r?\n/).filter(Boolean).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+  igual("la cabecera termina en «Elo FIDE» y «Elo Nacional», después de las de siempre", [lineas[0][2], lineas[0].slice(-2)], ["Elo", ["Elo FIDE", "Elo Nacional"]]);
+  const filaDe = (n) => { const l = lineas.find((x) => x[0] === n); return [l[2], l[l.length - 2], l[l.length - 1]]; };
+  igual("Ana: el que usa el torneo (el Nacional), su FIDE y su Nacional", filaDe("PRUEBA ANA"), ["1555", "1800", "1555"]);
+  igual("Caro, solo con el Nacional: la del FIDE va vacía, no en cero", filaDe("PRUEBA CARO"), ["1700", "", "1700"]);
+  igual("Dani, de antes: su Elo cuenta como FIDE", filaDe("PRUEBA DANI"), ["1650", "1650", ""]);
+  // Subirlo a un torneo vacío: la columna «Elo» (aquí, el Nacional) no se
+  // puede leer como FIDE; manda «Elo FIDE».
+  const vacio = await P.abrirPagina(browser, BASE, "", sembrar(T.nuevo({ nombre: "PRUEBA VUELTA", rondasTotales: 3, jugadores: [] })));
+  await vacio.page.setInputFiles("#pi-subir-lista", { name: "jugadores.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await vacio.page.waitForFunction(() => JSON.parse(localStorage.getItem("pareo_torneo_v1_tp")).jugadores.length === 5);
+  const vuelta = (await guardado(vacio.page)).jugadores;
+  const de = (n) => { const j = vuelta.find((x) => x.nombre === n); return [j.eloFide, j.eloNac]; };
+  igual("al volver a subirlo, cada Elo cae en su lugar", [de("PRUEBA ANA"), de("PRUEBA CARO"), de("PRUEBA DANI"), de("PRUEBA EVA")], [[1800, 1555], [0, 1700], [1650, 0], [2000, 1750]]);
+  igual("sin errores en la página", vacio.errores, []);
+  await vacio.ctx.close();
+
   console.log("\n=== Volver al FIDE ===");
   await page.click('[data-ficha="torneo"]');
   await page.selectOption('select[name="eloUso"]', "fide");
