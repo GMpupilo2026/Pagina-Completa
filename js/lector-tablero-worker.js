@@ -22,8 +22,8 @@ self.onmessage = (e) => {
         const pix = ctx.getImageData(0, 0, w, h).data;
         const L = self.LectorTablero;
         const lecturas = tableros.map((t) => {
-            const det = L.leerDetalle(L.muestras(pix, w, h, t.h, ox, oy), t.cal);
-            return { i: t.i, lectura: det.lectura, seguridad: det.seguridad };
+            const det = L.leerDetalle(L.muestras(pix, w, h, t.h, ox, oy), t.cal, t.ref);
+            return { i: t.i, lectura: det.lectura, seguridad: det.seguridad, puntos: det.puntos, cambio: det.cambio };
         });
         self.postMessage({ id, lecturas });
     } catch (err) {

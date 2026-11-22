@@ -646,6 +646,42 @@ async function esperarJugadas(p, n) {
     k.move("Bg5"); await foto(pc2, k.fen(), ESQ0); await esperarJugadas(pc2, 1);
     igual("y anota la jugada siguiente", await jugadasDe(pc2), "4. Ag5");
     igual("sin errores en la consola", c.errores, []);
+
+    /* En un torneo no hay nadie al lado del celular (22/11). Lo que pregunta
+     * lo contesta sola a los 20 segundos, y con varias jugadas de atraso no
+     * se pone a buscar el tablero: el tablero no se movió. */
+    const d = await abrir(browser, "camara-tablero.html");
+    const pd = d.page;
+    await pd.waitForSelector("#app:not(.hidden)");
+    const m = new Chess();
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /esquinas/);
+    await tocar(pd, aLienzo(ESQ0));
+    await pd.click("#btn-calibrar");
+    await esperarAviso(pd, /Calibrado/);
+    m.move("d4"); await foto(pd, m.fen(), ESQ0); await esperarJugadas(pd, 1);
+    // Cinco jugadas juntas que se ven igual con otras piezas (c4 y Cc3, o Cc4 y c3): pregunta.
+    ["Nf6", "c4", "e6", "Nc3", "Bb4"].forEach((x) => m.move(x));
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /Se escaparon varias jugadas/, 15000).catch(() => {});
+    igual("si lo que se ve se explica de dos maneras, pregunta y dice cuánto espera", [/Si nadie elige en 20 segundos, anoto la primera\.$/.test(await aviso(pd)), await pd.locator("#dudas-botones button").count() >= 2, await jugadasDe(pd)], [true, true, "1. d4"]);
+    await esperarAviso(pd, /Nadie eligió/, 30000).catch(() => {});
+    igual("y si nadie elige en 20 segundos, anota la más probable y lo dice", [(await aviso(pd)).startsWith("Nadie eligió en 20 segundos: se anotó la más probable ("), (await pd.textContent("#fen")).split(" ")[0]], [true, m.fen().split(" ")[0]]);
+    igual("la pregunta se va", await pd.locator("#dudas").isHidden(), true);
+    // Siete jugadas de atraso (14 casillas distintas, más de las que busca): antes
+    // decía «la cámara se movió», buscaba el tablero entero y volvía a calibrar.
+    const antesDeAtrasarse = await jugadasDe(pd);
+    ["e3", "O-O", "Bd3", "d5", "Nf3", "c5", "O-O"].forEach((x) => m.move(x));
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /No reconozco|cámara se movió|buscando/, 20000).catch(() => {});
+    igual("con muchas jugadas de atraso no dice que la cámara se movió ni busca el tablero", [(await aviso(pd)).startsWith("No reconozco lo que cambió"), await jugadasDe(pd)], [true, antesDeAtrasarse]);
+    // Catorce casillas distintas; las que quedan detrás de una pieza del mismo
+    // color «pueden ser la de adelante» y no se cuentan: por eso algo más de 50.
+    const calzan = Number((await pd.textContent("#acierto")).split(" ")[0]);
+    igual("y la cuadrícula sigue donde estaba: lee esa posición, con las casillas de las jugadas que faltan sin calzar", calzan >= 50 && calzan <= 54, true);
+    igual("y no gastó ninguna búsqueda ni corrió la cuadrícula", (await pd.evaluate(() => window.gastoCamara())).seguidas, 0);
+    igual("sin errores en la consola", d.errores, []);
+    await cerrar(d);
     await cerrar(c);
   }
 

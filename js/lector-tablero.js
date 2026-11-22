@@ -123,12 +123,13 @@
                 todas.push(L);
             }
         }
+        todas.frente = frentes(h);
         return todas; // índice r * 8 + f: 0 es a1, 63 es h8
     }
 
     const oscura = (k) => ((k >> 3) + (k & 7)) % 2 === 0; // a1 es oscura
     const media = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-    const desvio = (a) => { const m = media(a); return Math.sqrt(media(a.map((x) => (x - m) * (x - m)))); };
+    const mediana = (a) => { if (!a.length) return 0; const o = Array.from(a).sort((x, y) => x - y), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
 
     /* El borde: cuánto cambia la luz de un punto al vecino. Una casilla vacía
      * es lisa; una pieza, aunque sea del mismo color que la casilla, tiene su
@@ -142,55 +143,107 @@
         return s / n;
     }
 
-    /* Los rasgos de una casilla, contra el fondo vacío de su color:
-     *   fuera: qué parte de los puntos se aparta del fondo;
-     *   borde: lo de arriba;
-     *   tono:  la luz media de los puntos que se apartan (blanca o negra). */
-    function rasgos(L, fondo) {
-        const umbral = Math.max(2.5 * fondo.desvio, 12);
-        let fuera = 0, suma = 0;
-        for (let k = 0; k < L.length; k++) {
-            if (Math.abs(L[k] - fondo.media) > umbral) { fuera++; suma += L[k]; }
+    /* Los rasgos de una casilla, sin compararla con nada:
+     *   borde:  lo de arriba;
+     *   desvio: cuánto se aparta la luz de sus puntos de la media (lisa o no);
+     *   luz:    la luz media (clara u oscura).
+     * Con un tablero de vinilo de verdad (22/11, la foto del torneo) una
+     * casilla vacía da borde 1 a 2 y desvío 1 a 4; una pieza crema sobre
+     * casilla crema, borde 7 a 14 y desvío 11 a 18, con la misma luz. */
+    const RASGOS = ["borde", "desvio", "luz"];
+    function rasgos(L) {
+        const m = media(L);
+        let v = 0;
+        for (let k = 0; k < L.length; k++) v += (L[k] - m) * (L[k] - m);
+        return { borde: borde(L), desvio: Math.sqrt(v / L.length), luz: m };
+    }
+
+    /* Cuál casilla queda «adelante» de cada una: la vecina del lado de la
+     * cámara (abajo en la imagen). Con la cámara de lado, la pieza de
+     * adelante se levanta sobre la casilla de atrás y la ensucia: una casilla
+     * vacía detrás de un caballo se ve ocupada. Cuánto, depende de qué tan
+     * de lado mira la cámara, y eso se ve en el escorzo: cuánto más corta
+     * sale la casilla hacia el fondo que a lo ancho. Desde arriba (escorzo
+     * cerca de 1) ninguna pieza tapa a otra: no hay «adelante». Muy de lado
+     * (menos de 0,6), una pieza alta alcanza a la segunda casilla. */
+    function frentes(h) {
+        const centro = (k) => aplicar(h, (k & 7) + 0.5, (k >> 3) + 0.5);
+        const lista = [];
+        for (let k = 0; k < 64; k++) {
+            const [x, y] = centro(k), f = k & 7, r = k >> 3, de = [];
+            // El escorzo de esta casilla: lo que mide hacia arriba en la imagen
+            // contra lo que mide de costado.
+            const [ux, uy] = aplicar(h, f + 0.6, r + 0.5), [vx, vy] = aplicar(h, f + 0.5, r + 0.6);
+            const a = (ux - x) / 0.1, b = (vx - x) / 0.1, c = (uy - y) / 0.1, d = (vy - y) / 0.1;
+            // Los dos ejes de la elipse en que se ve un círculo de la casilla.
+            const t = a * a + b * b + c * c + d * d, det = Math.abs(a * d - b * c);
+            const mayor = Math.sqrt((t + Math.sqrt(Math.max(0, t * t - 4 * det * det))) / 2) || 1;
+            const escorzo = det / (mayor * mayor);
+            if (escorzo < 0.9) {
+                for (let df = -1; df <= 1; df++) for (let dr = -1; dr <= 1; dr++) {
+                    if (!df && !dr) continue;
+                    for (const paso of escorzo < 0.6 ? [1, 2] : [1]) {
+                        const f2 = f + df * paso, r2 = r + dr * paso;
+                        if (f2 < 0 || f2 > 7 || r2 < 0 || r2 > 7) break;
+                        const [x2, y2] = centro(r2 * 8 + f2), largo = Math.hypot(x - x2, y - y2) || 1;
+                        // De la vecina hacia esta casilla hay que ir hacia arriba en la imagen.
+                        if ((y2 - y) / largo < 0.8) break;
+                        de.push(r2 * 8 + f2);
+                    }
+                }
+            }
+            lista.push(de);
         }
-        return { fuera: fuera / L.length, borde: borde(L), tono: fuera ? suma / fuera : media(L) };
+        return lista;
     }
 
     const INICIAL = "B".repeat(16) + ".".repeat(32) + "N".repeat(16);
 
-    /* Calibrar: aprender cómo se ve en esta imagen una casilla vacía de cada
-     * color, una pieza blanca y una negra, con la posición que se sabe que
-     * hay (64 letras como las de la lectura). Por omisión, la inicial; para
-     * seguir una partida después de mover la cámara, la de la partida. */
+    /* Calibrar: aprender cómo se ve en esta imagen una casilla vacía, una con
+     * pieza blanca y una con pieza negra, en casilla clara y en casilla
+     * oscura, con la posición que se sabe que hay (64 letras como las de la
+     * lectura). Por omisión, la inicial; para seguir una partida después de
+     * mover la cámara, la de la partida.
+     *
+     * De cada clase se guarda el CENTRO de cada rasgo (la mediana) y su ANCHO
+     * (cuánto se apartan los ejemplos, también con la mediana). Antes eran
+     * promedios, y un par de casillas vacías ensuciadas por la pieza de
+     * adelante corrían el «vacía» hasta tapar las piezas claras sobre casilla
+     * clara: con la foto del torneo, calibrando con la posición exacta, leía
+     * mal 18 de 57 casillas. Las vacías que tienen una pieza adelante no se
+     * usan para aprender, si quedan otras. */
+    const PISO = { borde: 1.5, desvio: 2, luz: 8 };
     function calibrar(todas, sabida) {
         sabida = sabida || INICIAL;
-        const fondos = {};
-        for (const os of [true, false]) {
-            let vacias = [];
-            for (let k = 0; k < 64; k++) if (sabida[k] === "." && oscura(k) === os) vacias.push(todas[k]);
-            if (!vacias.length) for (let k = 0; k < 64; k++) if (sabida[k] === ".") vacias.push(todas[k]);
-            const medias = vacias.map(media);
-            const dentro = media(vacias.map(desvio));
-            fondos[os] = { media: media(medias), desvio: Math.max(2, Math.sqrt(dentro * dentro + Math.pow(desvio(medias), 2))) };
-        }
-        const r = todas.map((L, k) => rasgos(L, fondos[oscura(k)]));
-        const centro = (lista) => (lista.length ? { fuera: media(lista.map((x) => x.fuera)), borde: media(lista.map((x) => x.borde)), tono: media(lista.map((x) => x.tono)) } : null);
-        const de = (filtro) => r.filter((x, k) => filtro(k));
-        const cal = { fondos, vacia: {}, ocupada: {}, blanca: {}, negra: {} };
-        for (const os of [true, false]) {
-            const mismo = (k) => oscura(k) === os;
+        const r = todas.map(rasgos), frente = todas.frente;
+        const limpia = (k) => !frente || !frente[k].some((n) => sabida[n] !== ".");
+        const clase = (letra, os) => {
+            const de = (filtro) => { const l = []; for (let k = 0; k < 64; k++) if (sabida[k] === letra && filtro(k)) l.push(r[k]); return l; };
             // Si en un color de casilla no hay de algo (pasa en una partida
             // avanzada), se usa lo del otro color.
-            const o = (filtro) => centro(de((k) => filtro(k) && mismo(k))) || centro(de(filtro));
-            cal.vacia[os] = o((k) => sabida[k] === ".");
-            cal.ocupada[os] = o((k) => sabida[k] !== ".");
-            cal.blanca[os] = (o((k) => sabida[k] === "B") || cal.ocupada[os]).tono;
-            cal.negra[os] = (o((k) => sabida[k] === "N") || cal.ocupada[os]).tono;
-        }
-        // La escala de cada rasgo: lo que separa vacía de ocupada, con piso.
-        cal.escala = {
-            fuera: Math.max(0.05, Math.abs(media([true, false].map((o) => cal.ocupada[o].fuera - cal.vacia[o].fuera)))),
-            borde: Math.max(1, Math.abs(media([true, false].map((o) => cal.ocupada[o].borde - cal.vacia[o].borde)))),
+            let lista = de((k) => oscura(k) === os && (letra !== "." || limpia(k)));
+            if (lista.length < 3) lista = de((k) => oscura(k) === os).concat(lista.length ? [] : de(() => true));
+            if (!lista.length) return null;
+            const c = { n: lista.length };
+            for (const x of RASGOS) {
+                const centro = mediana(lista.map((e) => e[x]));
+                const aparta = 1.48 * mediana(lista.map((e) => Math.abs(e[x] - centro)));
+                // Con pocos ejemplos el ancho no se sabe: no menos de un cuarto del centro.
+                c[x] = centro;
+                c["ancho_" + x] = Math.max(PISO[x], aparta, letra === "." || x === "luz" ? 0 : 0.25 * centro);
+            }
+            return c;
         };
+        const cal = { ".": {}, B: {}, N: {}, blanca: {}, negra: {} };
+        for (const os of [true, false]) {
+            for (const letra of [".", "B", "N"]) cal[letra][os] = clase(letra, os);
+            // Lo que no hay en esta posición (una sola pieza de un color): lo del otro.
+            cal.B[os] = cal.B[os] || cal.N[os] || cal["."][os];
+            cal.N[os] = cal.N[os] || cal.B[os];
+            cal["."][os] = cal["."][os] || cal.B[os];
+            cal.blanca[os] = cal.B[os].luz;
+            cal.negra[os] = cal.N[os].luz;
+        }
         return cal;
     }
 
@@ -204,24 +257,85 @@
     }
 
     /* La lectura: 64 letras, «.» vacía, «B» blanca, «N» negra, de a1 a h8, y
-     * la seguridad de cada una, de 0 (podría ser lo otro) a 1 (sin duda). */
-    function leerDetalle(todas, cal) {
-        let s = "";
-        const seguridad = new Float32Array(64);
+     * la seguridad de cada una, de 0 (podría ser lo otro) a 1 (sin duda).
+     * Cada casilla es de la clase que mejor la explica: qué tan lejos queda
+     * de su centro, medido en anchos, más lo ancha que es la clase (una clase
+     * ancha explica cualquier cosa: por eso paga).
+     *
+     * En minúscula («b», «n»): se ve una pieza, pero la casilla de adelante
+     * tiene una del mismo color, así que puede ser esa pieza que se levanta
+     * sobre esta casilla y no una pieza propia. No se sabe mirando: lo decide
+     * la partida (ver `costo`).
+     *
+     * `ref` (opcional) es cómo se veía cada casilla, punto por punto, en la
+     * última posición que se supo: { puntos, pos }. LO QUE NO CAMBIÓ SIGUE COMO ESTABA: una
+     * casilla que se ve igual que entonces tiene lo que tenía, sin duda, por
+     * sucia que esté. Y una pieza que aparece donde no había nada, sin que
+     * cambie ninguna de adelante, no es «la de adelante»: llegó. Sin esto, con
+     * la cámara de lado toda la fila de atrás de los peones «podía ser la de
+     * adelante» y Cf3 se confundía con Ch3.
+     *
+     * «Cambió» se mira punto por punto y no con los rasgos: un peón que se
+     * va de una casilla que la dama de atrás ensucia deja los rasgos casi
+     * iguales y los puntos no. Una casilla cambió si la quinta parte de sus
+     * puntos tiene otra luz (más de DISTINTO, descontado lo que cambió la luz
+     * de todo el tablero): un temblor de la cámara mueve el contorno de las
+     * piezas, que son pocos puntos; una pieza que llega o se va, muchos.
+     * Devuelve también `puntos` (64 × 64 números), para guardarlos de `ref`,
+     * y `cambio` (con `ref`): un 1 en cada casilla que cambió. */
+    const DISTINTO = 12, PARTE = 0.2, MUCHO_CAMBIO = 16;
+    function leerDetalle(todas, cal, ref) {
+        const P = N * N;
+        const letras = [], seguridad = new Float32Array(64), puntos = new Float32Array(64 * P), fija = [];
+        for (let k = 0; k < 64; k++) puntos.set(todas[k], k * P);
+        // Lo que cambió la luz de todo el tablero desde la referencia.
+        let corrida = 0;
+        if (ref) { const d = new Float32Array(64 * P); for (let i = 0; i < d.length; i++) d[i] = puntos[i] - ref.puntos[i]; corrida = mediana(d); }
         for (let k = 0; k < 64; k++) {
-            const os = oscura(k);
-            const x = rasgos(todas[k], cal.fondos[os]);
-            const d = (c) => Math.hypot((x.fuera - c.fuera) / cal.escala.fuera, (x.borde - c.borde) / cal.escala.borde);
-            const dv = d(cal.vacia[os]), doc = d(cal.ocupada[os]);
-            const ocupa = Math.min(1, Math.abs(dv - doc) / (dv + doc + 1e-6) * 2);
-            if (dv <= doc) { s += "."; seguridad[k] = ocupa; continue; }
-            const db = Math.abs(x.tono - cal.blanca[os]), dn = Math.abs(x.tono - cal.negra[os]);
-            s += db <= dn ? "B" : "N";
-            seguridad[k] = Math.min(ocupa, Math.min(1, Math.abs(db - dn) / (db + dn + 1e-6) * 2));
+            const os = oscura(k), x = rasgos(todas[k]);
+            if (ref) {
+                let otros = 0;
+                for (let i = 0; i < P; i++) if (Math.abs(puntos[k * P + i] - ref.puntos[k * P + i] - corrida) > DISTINTO) otros++;
+                if (otros < PARTE * P) { letras.push(ref.pos[k]); seguridad[k] = 1; fija.push(true); continue; }
+            }
+            fija.push(false);
+            const lejos = (c) => { let d = 0; for (const f of RASGOS) { const z = (x[f] - c[f]) / c["ancho_" + f]; d += z * z + 2 * Math.log(c["ancho_" + f] / PISO[f]); } return d; };
+            const d = [[".", lejos(cal["."][os])], ["B", lejos(cal.B[os])], ["N", lejos(cal.N[os])]].sort((a, b) => a[1] - b[1]);
+            letras.push(d[0][0]);
+            seguridad[k] = Math.min(1, (Math.sqrt(Math.max(0, d[1][1] - d[0][1]))) / 3);
         }
-        return { lectura: s, seguridad };
+        const frente = todas.frente;
+        if (frente) {
+            const cruda = letras.slice();
+            for (let k = 0; k < 64; k++) {
+                if (cruda[k] === "." || fija[k]) continue;
+                // Con referencia, una pieza que aparece donde no había nada, sin
+                // que cambie ninguna de adelante, llegó de verdad. Donde había
+                // una, puede haberse ido y verse ahora la de adelante.
+                const llego = ref && ref.pos[k] === ".";
+                if (frente[k].some((n) => cruda[n] === cruda[k] && !(llego && fija[n]))) letras[k] = cruda[k].toLowerCase();
+            }
+        }
+        // Si «cambió» medio tablero no fueron jugadas: se movió la cámara, la
+        // luz, o la referencia ya no sirve. Se lee sin ella.
+        if (ref && fija.filter((x) => !x).length > MUCHO_CAMBIO) return leerDetalle(todas, cal);
+        return { lectura: letras.join(""), seguridad, puntos, cambio: ref ? Uint8Array.from(fija, (x) => (x ? 0 : 1)) : null };
     }
     const leer = (todas, cal) => leerDetalle(todas, cal).lectura;
+    /* ¿Puede lo que se ve en la casilla k ser la pieza de adelante? Sí, si
+     * la posición `pred` tiene adelante una pieza de ese color. Sin saber
+     * cuáles son las de adelante (`frente`), se da por bueno. */
+    const puedeSerLaDeAdelante = (pred, k, visto, frente) => !frente || frente[k].some((n) => pred[n].toLowerCase() === visto);
+    /* La lectura contra una posición que se sabe: lo que puede ser la pieza de
+     * adelante se toma como lo que la posición dice (vacía, o esa pieza). */
+    function asentar(lectura, sabida, frente) {
+        let s = "";
+        for (let k = 0; k < 64; k++) {
+            const x = lectura[k];
+            s += x === "b" || x === "n" ? (sabida[k] === "." && puedeSerLaDeAdelante(sabida, k, x, frente) ? "." : x.toUpperCase()) : x;
+        }
+        return s;
+    }
 
     const casilla = (k) => COLUMNAS[k & 7] + ((k >> 3) + 1);
 
@@ -244,17 +358,46 @@
      * no inventar una jugada con una sombra. Si se escapó una jugada, se
      * prueban las parejas, solo cuando ninguna sola explica la lectura.
      * Al coronar, la cámara solo ve «pieza blanca»: se anota dama. */
-    function costo(pred, lectura, seguridad) {
+    /* Cuánto cuesta que la posición `pred` no calce con la lectura.
+     *  - Una casilla que no calza cuesta más cuanto más segura estaba.
+     *  - Lo que se leyó en minúscula (puede ser la pieza de adelante) no
+     *    cuesta nada si `pred` tiene ahí una pieza de ese color, y casi nada
+     *    si no tiene nada PERO tiene adelante una de ese color que lo
+     *    explique. Si no hay de dónde venga, es una pieza: cuesta entero.
+     *  - Con `o.cambio` (qué casillas cambiaron desde la posición `antes`):
+     *    un cambio tiene que tener explicación. Si `pred` deja igual que
+     *    antes una casilla que cambió, y también todas las de adelante, ese
+     *    cambio no lo explica nada: cuesta. Así «no pasó nada» no gana cuando
+     *    algo se movió, y e3 no se confunde con e4.
+     * `o` es { frente, cambio }, los dos opcionales. */
+    // Menos que una casilla mal leída: una sombra que pasó por tres casillas
+    // no tiene que impedir que se anote la jugada.
+    const SIN_EXPLICAR = 0.4;
+    function cuesta(pred, k, visto, seg, o) {
+        const p = pred[k];
+        if (p === visto) return 0;
+        if (visto === "b" || visto === "n") {
+            if (p.toLowerCase() === visto) return 0;
+            if (p === "." && puedeSerLaDeAdelante(pred, k, visto, o && o.frente)) return 0.05;
+        }
+        return seg === undefined ? 1 : 0.4 + seg;
+    }
+    function costo(pred, lectura, seguridad, o, antes) {
         let c = 0;
-        for (let k = 0; k < 64; k++) if (pred[k] !== lectura[k]) c += seguridad ? 0.4 + seguridad[k] : 1;
+        const cambio = o && o.cambio, frente = o && o.frente;
+        for (let k = 0; k < 64; k++) {
+            c += cuesta(pred, k, lectura[k], seguridad ? seguridad[k] : undefined, o);
+            if (cambio && antes && cambio[k] && pred[k] === antes[k] && !(frente && frente[k].some((n) => pred[n] !== antes[n]))) c += SIN_EXPLICAR;
+        }
         return c;
     }
-    function candidatas(juego, lectura, seguridad) {
+    function candidatas(juego, lectura, seguridad, o) {
+        const antes = esperada(juego);
         const legales = () => juego.moves({ verbose: true }).filter((m) => !m.promotion || m.promotion === "q");
         const lista = [];
         for (const m of legales()) {
             juego.move(m);
-            lista.push({ jugadas: [m.san], costo: costo(esperada(juego), lectura, seguridad) });
+            lista.push({ jugadas: [m.san], costo: costo(esperada(juego), lectura, seguridad, o, antes) });
             juego.undo();
         }
         lista.sort((a, b) => a.costo - b.costo);
@@ -263,7 +406,7 @@
                 juego.move(m);
                 for (const m2 of legales()) {
                     juego.move(m2);
-                    const c = costo(esperada(juego), lectura, seguridad);
+                    const c = costo(esperada(juego), lectura, seguridad, o, antes);
                     if (c <= (seguridad ? 1.2 : 0)) lista.push({ jugadas: [m.san, m2.san], costo: c });
                     juego.undo();
                 }
@@ -271,15 +414,15 @@
             }
             lista.sort((a, b) => a.costo - b.costo);
         }
-        return { lista, quieto: costo(esperada(juego), lectura, seguridad) };
+        return { lista, quieto: costo(esperada(juego), lectura, seguridad, o, antes) };
     }
     /* Lo que se anota solo: la mejor, si explica bien la lectura, explica
      * claramente más que «no pasó nada» y le gana claro a la segunda.
      * Devuelve { jugadas } para anotar, { dudas } si hay dos o tres parecidas
      * (se le pregunta a la persona), o null. */
     const MAXIMO = 1.6, VENTAJA = 0.8;
-    function decidir(juego, lectura, seguridad) {
-        const { lista, quieto } = candidatas(juego, lectura, seguridad);
+    function decidir(juego, lectura, seguridad, o) {
+        const { lista, quieto } = candidatas(juego, lectura, seguridad, o);
         const [a, b] = lista;
         if (!a) return null;
         if (!seguridad) return a.costo === 0 && (!b || b.costo > 0) ? { jugadas: a.jugadas } : null;
@@ -288,8 +431,8 @@
         const dudas = lista.filter((x) => x.costo <= a.costo + VENTAJA && x.costo <= 2 * MAXIMO).slice(0, 3);
         return dudas.length > 1 ? { dudas: dudas.map((x) => x.jugadas) } : (a.costo <= MAXIMO ? { jugadas: a.jugadas } : null);
     }
-    function buscarJugadas(juego, lectura, seguridad) {
-        const r = decidir(juego, lectura, seguridad);
+    function buscarJugadas(juego, lectura, seguridad, o) {
+        const r = decidir(juego, lectura, seguridad, o);
         return r && r.jugadas ? r.jugadas : null;
     }
 
@@ -320,22 +463,15 @@
     // en `candidatas`, y después se corrige (cambiarCoronacion). No es una
     // jugada que haga una persona en la pantalla: ahí se pregunta la pieza.
     const CORONA = "q";
-    function alcanzar(juego, lectura, seguridad, hondo) {
+    function alcanzar(juego, lectura, seguridad, hondo, o) {
         hondo = hondo || HONDO;
         const antes = esperada(juego);
         let cambiadas = 0;
-        for (let k = 0; k < 64; k++) if (antes[k] !== lectura[k]) cambiadas++;
+        for (let k = 0; k < 64; k++) if (cuesta(antes, k, lectura[k], undefined, o) === 1) cambiadas++;
         // Cada jugada cambia dos casillas (el enroque, cuatro): si cambió mucho
         // más que eso, no son jugadas (la cámara se movió, o la luz).
         if (cambiadas > 2 * hondo + 4) return null;
-        const costoDe = (pos) => {
-            let c = 0;
-            for (let k = 0; k < 64; k++) {
-                const ve = pos[k] === "." ? "." : pos[k] < "a" ? "B" : "N";
-                if (ve !== lectura[k]) c += seguridad ? 0.4 + seguridad[k] : 1;
-            }
-            return c;
-        };
+        const costoDe = (pos) => costo(colores(pos), lectura, seguridad, o, antes);
         const raiz = [];
         for (let k = 0; k < 64; k++) { const x = juego.get(casilla(k)); raiz.push(!x ? "." : x.color === "w" ? x.type.toUpperCase() : x.type); }
         // La cadena, jugada por chess.js: sus jugadas escritas, o null si no la acepta.
@@ -550,12 +686,12 @@
      * piezas: la primera que la explique con una jugada de esa pieza es la
      * que se coronó. `donde` es la casilla donde está ahora esa pieza.
      * Devuelve { pieza, jugadas } o null; no cambia `juego`. */
-    function deducirCoronacion(juego, ply, donde, lectura, seguridad) {
+    function deducirCoronacion(juego, ply, donde, lectura, seguridad, o) {
         const m = juego.history({ verbose: true })[ply];
         if (!m || !m.promotion) return null;
         for (const pieza of ["n", "r", "b"]) {
             if (!cambiarCoronacion(juego, ply, pieza)) continue;
-            const r = decidir(juego, lectura, seguridad);
+            const r = decidir(juego, lectura, seguridad, o);
             const ok = r && r.jugadas && (() => {
                 const hechas = r.jugadas.map((san) => juego.move(san));
                 hechas.forEach((x) => x && juego.undo());
@@ -567,13 +703,16 @@
         return null;
     }
 
-    function diferentes(a, b) {
+    /* Las casillas donde la lectura `a` no calza con la posición `b`. Lo
+     * leído en minúscula calza con una pieza de ese color, y con vacía si
+     * adelante hay de dónde venga (`frente`; sin él, se da por bueno). */
+    function diferentes(a, b, frente) {
         const d = [];
-        for (let k = 0; k < 64; k++) if (a[k] !== b[k]) d.push(casilla(k));
+        for (let k = 0; k < 64; k++) if (cuesta(b, k, a[k], undefined, { frente }) === 1) d.push(casilla(k));
         return d;
     }
 
-    global.LectorTablero = { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, candidatas, decidir, buscarJugadas, mezclarCal, cambiarCoronacion, deducirCoronacion, alcanzar, legales, diferentes, casilla };
+    global.LectorTablero = { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, candidatas, decidir, buscarJugadas, mezclarCal, cambiarCoronacion, deducirCoronacion, alcanzar, legales, diferentes, casilla, asentar, frentes };
 })(typeof self !== "undefined" ? self : this);
 
 /*! rev bfb5bbb0d2d82f9f */
