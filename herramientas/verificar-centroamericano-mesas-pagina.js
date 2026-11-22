@@ -746,6 +746,23 @@ const CONTRASTE = `(sel) => {
     await p.waitForSelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"][data-hecho="si"]');
     igual("la foto sube como JPG de esa mesa, sin decir de qué lado (son las dos juntas), y la cámara se marca con su ✓", await p.evaluate(() => [window.__llamadas.filter((l) => l.body.action === "planilla").map((l) => [l.body.mesa, "lado" in l.body, l.body.ronda, l.body.imagen.startsWith("data:image/jpeg;base64,")]), document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"]').getAttribute("aria-label"), document.querySelector('.cam-mesa[data-mesa="2"] .cam-icono-marca').textContent]),
         [[[2, false, 3, true]], "Cambiar la foto de las planillas de la mesa 2: tiene que salir las dos planillas juntas", "✓"]);
+    // La partida larga: con la foto ya tomada, al lado aparece la camarita «+2» (y después «+3»), que NO reemplaza a la primera.
+    const otra = '.cam-mesa[data-mesa="2"] [data-accion="planilla-mas"]';
+    igual("la mesa sin foto no ofrece agregar otra planilla; la que ya la tiene, sí: «+2», con su nombre entero para el lector de pantalla",
+        [await p.$$eval('.cam-mesa[data-mesa="1"] [data-accion="planilla-mas"]', (l) => l.length), await p.$eval(otra, (b) => [b.textContent.trim(), b.dataset.hoja, b.getAttribute("aria-label"), b.checkVisibility(), b.getBoundingClientRect().width >= 44])],
+        [0, ["+2", "2", "Agregar la foto de la planilla 2 de la mesa 2: la partida siguió en otra planilla (las dos juntas)", true, true]]);
+    for (const hoja of [2, 3]) {
+        const [sel2] = await Promise.all([p.waitForEvent("filechooser"), p.click(otra)]);
+        await sel2.setFiles({ name: "planilla-" + hoja + ".png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+        await p.waitForFunction((h) => window.__planillas.some((x) => x.mesa === 2 && x.lado === "hoja" + h) && !document.querySelector(".cam-iconos-estado"), hoja);
+    }
+    igual("la planilla 2 y la 3 suben con su número y quedan APARTE: la primera foto sigue ahí",
+        await p.evaluate(() => [window.__llamadas.filter((l) => l.body.action === "planilla").map((l) => [l.body.mesa, l.body.hoja === undefined ? 1 : l.body.hoja]), window.__planillas.filter((x) => x.mesa === 2).map((x) => x.lado).sort()]),
+        [[[2, 1], [2, 2], [2, 3]], ["blancas", "hoja2", "hoja3"]]);
+    igual("con las tres, la camarita de al lado vuelve a tomar la tercera (y lo dice), y la de siempre sigue cambiando la primera",
+        await p.evaluate((o) => [document.querySelector(o).textContent.trim(), document.querySelector(o).getAttribute("aria-label"), document.querySelector(o).dataset.hecho, document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"]').getAttribute("aria-label")], otra),
+        ["3", "Cambiar la foto de la planilla 3 de la mesa 2", "si", "Cambiar la foto de las planillas de la mesa 2: tiene que salir las dos planillas juntas"]);
+    igual("la función no admite la planilla 3 sin la 2, ni una planilla 4", await p.evaluate(async () => { const out = []; for (const c of [{ mesa: 1, hoja: 3 }, { mesa: 2, hoja: 4 }]) { const r = await window.sb.functions.invoke("centroamericano-mesa", { body: Object.assign({ action: "planilla", ronda: 3, imagen: "data:image/jpeg;base64,AAAA" }, c) }); out.push(r.error ? r.error.context.status : 200); } return out; }), [409, 400]);
     igual("mientras falta una mesa, la revisión final no sale", await p.$eval("#revision", (c) => c.hidden), true);
     await p.selectOption("#res-2", "2");
     await p.click(boton(2));
@@ -988,7 +1005,7 @@ const CONTRASTE = `(sel) => {
         await p.evaluate(() => { const bs = [...document.querySelectorAll(".cam-jugador .cam-btn-icono")].filter((b) => b.checkVisibility()); return [bs.length > 0, bs.every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44), bs.every((b) => b.getAttribute("aria-label") && b.title && b.querySelector("svg") && b.querySelector(".sr-only")), [...new Set(bs.map((b) => b.dataset.accion))].sort()]; }),
         [true, true, true, ["anular-ilegal", "anular-irregularidad", "ilegal", "irregularidad", "levanto", "presente"]]);
     igual("la leyenda de arriba explica todos los iconos con su palabra", await p.evaluate(() => [...document.querySelectorAll(".cam-leyenda span:not(.cam-color-punto)")].map((x) => x.textContent)),
-        ["Blancas", "Negras", "Llegó", "No ha llegado", "Jugada ilegal", "Irregularidad (tocó una pieza u otra falta)", "Se levantó de la mesa (cada toque cuenta una vez)", "Anular", "Principal en esta mesa", "Foto de las dos planillas, juntas", "Control de tiempos de la mesa"]);
+        ["Blancas", "Negras", "Llegó", "No ha llegado", "Jugada ilegal", "Irregularidad (tocó una pieza u otra falta)", "Se levantó de la mesa (cada toque cuenta una vez)", "Anular", "Principal en esta mesa", "Foto de las dos planillas, juntas (con «+2» y «+3», las planillas que siguen de una partida larga)", "Control de tiempos de la mesa"]);
     igual("ilegal es un peón tachado (rojo, con relleno y una raya diagonal) e irregularidad es una mano (cuatro trazos): no el triángulo ni la bandera de antes, y la leyenda usa los mismos dibujos", await p.evaluate(() => {
         const il = document.querySelector('.cam-mesa [data-accion="ilegal"] svg'), ir = document.querySelector('.cam-mesa [data-accion="irregularidad"] svg');
         const leyenda = [...document.querySelectorAll(".cam-leyenda svg")];
@@ -2466,6 +2483,40 @@ const CONTRASTE = `(sel) => {
     if (process.env.CAPTURA) { await o.p.locator(".cam-lp-fila").first().scrollIntoViewIfNeeded(); await o.p.screenshot({ path: process.env.CAPTURA + "-leer-partida-oscuro.png", fullPage: true }); }
     if (process.env.CAPTURA) { await o.p.click("#pest-ronda"); await o.p.screenshot({ path: process.env.CAPTURA + "-organizacion-oscuro.png", fullPage: true }); }
     await o.ctx.close();
+
+    console.log("\n=== La partida larga: la planilla 2 en «Planillas y Drive» y «Generar PGN» con las dos fotos ===");
+    {
+        const LARGA = require("./lib/partida-larga").partidaLarga(require("chess.js").Chess);
+        const l = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { ancho: 1100 });
+        await l.p.waitForSelector(".cam-pedido");
+        // Vision de mentira: la primera foto que se le manda es la planilla 1 (jugadas 1 a 60) y la segunda, la que sigue
+        const fotosLargas = [palabrasDePlanillas([LARGA.hoja1, LARGA.hoja1], { giro: 2 }), palabrasDePlanillas([LARGA.hoja2, LARGA.hoja2], { giro: -1 })];
+        let leidas = 0;
+        await l.ctx.route("**/functions/v1/ocr-scoresheet", (rr) => rr.fulfill({ contentType: "application/json", body: JSON.stringify({ words: fotosLargas[Math.min(leidas++, 1)] }) }));
+        await simularLichess(l.p, []);
+        await l.p.evaluate(() => window.__planillas.push(Object.assign({}, window.__planillas[0], { id: "pl1b", lado: "hoja2", ruta: "1529733/ronda-3/mesa-2-planillas-2.jpg", subida: new Date().toISOString(), drive_ok: false })));
+        await l.p.click("#pest-planillas");
+        await l.p.waitForSelector("#planillas tr.cam-pl-fila");
+        igual("la planilla 2 sale en su fila, debajo de la primera, con su etiqueta escrita y los mismos jugadores; solo la primera lleva «Generar PGN»",
+            await l.p.$$eval("#planillas tr.cam-pl-fila", (f) => f.map((tr) => [tr.children[2].textContent, tr.children[3].textContent, [...tr.lastElementChild.querySelectorAll("button")].map((b) => b.textContent)])),
+            [["2", "Harvey Ian vs Acuña Porras Fabio", ["Ver", "Generar PGN"]], ["2", "Harvey Ian vs Acuña Porras FabioPlanilla 2 (sigue la partida)", ["Ver"]], ["3", "Hopkins John vs Baquero Graterol", ["Ver", "Generar PGN"]]]);
+        igual("la etiqueta «Planilla 2» se lee: 4,5:1 o más", Math.min(...await l.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify("#planillas .cam-chip[data-hoja]") + ")")) >= 4.5, true);
+        await l.p.locator("#planillas tr.cam-pl-fila").nth(1).locator('[data-accion="ver-foto"]').click();
+        await l.p.waitForSelector("dialog.cam-dialogo[open] img");
+        igual("«Ver» de la planilla 2 abre SU foto y lo dice", await l.p.evaluate(() => [window.__llamadas.filter((x) => x.foto).map((x) => x.foto).pop(), document.querySelector("dialog.cam-dialogo img").alt]),
+            ["centroamericano-planillas/1529733/ronda-3/mesa-2-planillas-2.jpg", "Foto de las dos planillas de la mesa 2 (planilla 2, la continuación): Harvey Ian vs Acuña Porras Fabio"]);
+        await l.p.click("dialog.cam-dialogo [data-accion='cerrar']");
+        await l.p.waitForFunction(() => [...document.querySelectorAll(".cam-lp-fuente")].every((x) => x.dataset.fuente && x.dataset.fuente !== "buscando"));
+        await l.p.locator("#planillas tr.cam-pl-fila").nth(0).locator('[data-accion="generar-pgn"]').click();
+        await l.p.waitForSelector(".cam-lp-fila .cam-lp-titular", { timeout: 180000 });
+        igual("«Generar PGN» lee las dos fotos (una lectura por foto) y dice que son planillas seguidas", [leidas, /126 medias jugadas/.test(await l.p.textContent(".cam-lp-fila .cam-lp-titular")), /2 planillas seguidas: la partida continúa de una a la otra/.test(await l.p.textContent(".cam-lp-fila"))], [2, true, true]);
+        const ES_ = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
+        const enPagina = await l.p.evaluate(() => { const js = [...document.querySelectorAll(".cam-lp-fila .cam-lp-jugada")]; const j = js[120]; return [js.length, j && j.dataset.ply, j && j.closest("li").querySelector(".cam-lp-num").textContent, j && j.firstChild.textContent]; });
+        igual("la partida sale entera: las 126 medias jugadas, y el renglón 1 de la planilla 2 es la jugada 61 (no otra jugada 1)",
+            enPagina, [126, "120", "61.", LARGA.sanes[120].replace(/^[KQRBN]/, (x) => ES_[x])]);
+        igual("sin errores en la página", l.errores, []);
+        await l.ctx.close();
+    }
 
     await browser.close();
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");

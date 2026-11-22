@@ -10716,6 +10716,65 @@ transmiten**.
   que Vision lea de la letra a mano puede ser peor, y los costos (1,5, 3, el promedio de 1,5)
   conviene ajustarlos con las primeras fotos de verdad.
 
+### La partida larga: hasta tres planillas por mesa
+
+Lo pidió el dueño el 22/11/2026: «cuando el árbitro toma la foto a la planilla, habilitar la opción de poder agregar
+otras 2; a veces las partidas son más largas; que al habilitar la opción de segunda planilla las cuente como el
+consecutivo». Una planilla tiene 60 jugadas; la partida que pasa de ahí sigue en otra hoja, que vuelve a empezar en el
+renglón 1. Hasta ese día la tablet guardaba UNA foto por mesa y la nueva reemplazaba a la anterior, y Pareo leía a lo
+sumo dos fotos como dos copias de la misma partida. Va en las dos pantallas donde se toma la foto: la tablet de la Mesa
+del árbitro (con «Planillas y Drive» de su organización) y «📷 Planilla» de Pareo Integral. La mesa de «Dirijo solo»
+(`arbitro_planillas`) ya no tiene pantalla (ver «Una sola Mesa del árbitro»): no se tocó.
+
+- **El lector las pega, no las compara** (`PlanillaReconstruir.encadenar(porFoto)`, en `js/planilla-reconstruir.js`):
+  recibe las hojas de la planilla 1, de la 2 y de la 3 y devuelve las copias enteras para `reconstruir()`. El renglón 1
+  de la planilla 2 es la jugada 61, y el de la 3, la 121. Leídas sueltas, `reconstruir()` tomaría la planilla 2 por otra
+  copia de la partida desde la jugada 1 y lo echaría todo a perder (la prueba lo comprueba: sin pegarlas NO sale).
+  - Una planilla casi llena (de la jugada 50 en adelante) se completa hasta la 60 con celdas vacías: si el lector no
+    vio las últimas, la que sigue no se corre. Una más corta se deja como está: quien cambió de hoja antes de llenarla
+    sigue donde lo dejó.
+  - La hoja de la izquierda sigue a la de la izquierda. Son dos copias de la misma partida: si el árbitro las acomodó
+    al revés en la segunda foto, la lectura sale igual.
+  - **Lo que no cubre**: una planilla de continuación cuyos números impresos sean 61–120 (el lector busca del 1 al 60;
+    las de la FCA y la de Pareo vuelven a empezar en 1), y más de tres planillas (181 jugadas o más).
+- **La tablet: la camarita «+2» y «+3»** (`botonOtraPlanilla` en `js/centroamericano-arbitro.js`). Aparece al lado de la
+  camarita de siempre **cuando la mesa ya tiene su foto**; agrega la planilla que sigue y, con las tres, vuelve a tomar
+  la tercera. La camarita de siempre sigue cambiando la primera. Lo que se ve es el número; el nombre entero va en
+  `aria-label` y `title`, como los demás iconos, y la leyenda lo dice. La revisión antes de finalizar escribe
+  «✓ 2 planillas seguidas». Sin señal, la foto queda en la cola con su hoja (`meta.hoja`).
+- **La base: `lado` dice qué foto es** (migración `20261122152539_centroamericano_planillas_partida_larga.sql`):
+  «blancas» es la de siempre y «hoja2» y «hoja3» las que siguen. **No se agregó una columna `hoja` a propósito**: ese día
+  la tablet se estaba usando en un torneo, y la función desplegada hace `upsert` con `onConflict: tnr,ronda,mesa,lado`.
+  Con una columna nueva en la clave única, ese `upsert` habría fallado («La foto se guardó pero no se pudo anotar»)
+  desde la migración hasta el despliegue. Así la clave única no cambia, la función vieja siguió sirviendo, y las copias
+  de seguridad y `centroamericano_restaurar` (que ya copian `lado`) no se tocaron. En esas filas `jugador` es quien
+  lleva las blancas, igual que en «blancas»: quien arma el enfrentamiento pregunta `lado === "negras"`, no
+  `lado === "blancas"`.
+- **La función** (`centroamericano-mesa`, acción `planilla`, con `hoja` 1, 2 o 3; sin ella, 1): cada hoja tiene su fila y
+  su archivo (`…/mesa-N-planillas.jpg`, `…-planillas-2.jpg`, `…-planillas-3.jpg`); la 2 solo se admite si ya está la 1,
+  y la 3 si está la 2 (409). Volver a tomar una hoja reemplaza solo esa.
+- **El Drive** (`puente-drive.gs`, que ahora recibe `hoja`): la 2 y la 3 quedan al lado de la primera como
+  «… - Planillas (las dos) - hoja 2.jpg», y repetir una hoja manda a la papelera solo esa. **Hay que volver a pegar el
+  código en el Apps Script** («Implementar» → «Gestionar implementaciones» → «Nueva versión»). Con el script viejo, la
+  hoja 2 llega con el nombre de la primera y la manda a la papelera del Drive; las fotos siguen a salvo en el bucket y
+  en «Planillas y Drive». El reintento (`centroamericano-clave`, `drive_reintentar`) manda cada una con su número.
+- **«Planillas y Drive»**: la hoja 2 y la 3 salen en su fila, con la etiqueta «Planilla 2 (sigue la partida)» y «Ver».
+  **«Generar PGN» va solo en la primera**, que lleva las demás en `p.siguen` y las lee seguidas (una lectura del tope
+  diario por foto). Lo guardado en el navegador vale mientras sean las mismas fotos (`firmaDeSiguen`): si se agrega o
+  se cambia una planilla que sigue, se vuelve a leer, **y una corrección a mano hecha antes se pierde** (se leyó otra
+  partida). «Descargar la lectura» trae lo de la planilla 2 y la 3 en `continuacion`, cada una por separado.
+- **Pareo** (`js/pareo/planilla.js`, `leer(fotos, { sigue })`): después de elegir la foto, un cuadro pregunta si la
+  partida siguió en otra planilla («Agregar la planilla 2» / «Leer así»), y con la 2, lo mismo para la 3
+  (`MAX_PLANILLAS` = 3; de cada planilla, hasta dos fotos, como antes). El resumen dice «Se leyeron 2 planillas
+  seguidas».
+- **Lo que no se probó**: una partida larga de verdad fotografiada (la prueba usa una partida de 150 medias jugadas
+  armada con chess.js y fotos sintéticas); la función desplegada con una hoja 2 real; y el Drive de verdad con el
+  script nuevo (se prueba con un Drive de mentira).
+- Lo prueban `verificar-planilla-reconstruir.js` («La partida larga que sigue en otra planilla»),
+  `verificar-centroamericano-mesas.js` (la función, la migración, el reintento y el Drive con las tres hojas),
+  `verificar-centroamericano-mesas-pagina.js` (la camarita «+2», la fila de la planilla 2 y «Generar PGN» con las dos
+  fotos) y `verificar-pareo-planilla.js` (el cuadro y la lectura seguida).
+
 ### El Lector de planilla lee por columnas
 
 El 17/11 una planilla real de la Federación (las jugadas en tres columnas: 1-20, 21-40 y 41-60) salió
