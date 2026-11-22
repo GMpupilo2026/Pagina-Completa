@@ -254,7 +254,7 @@ async function pruebaPagina(browser) {
   await page.waitForSelector("#tp-tabla-clas");
   igual("abre en la clasificación, con el foco en el título", await page.evaluate(() => document.activeElement.id), "tp-titulo");
   const clas = await page.$$eval("#tp-tabla-clas tbody tr", (l) => l.map((tr) => [...tr.children].slice(0, 2).map((td) => td.textContent).join(" ")));
-  igual("la clasificación tras la ronda 1 (la 2 está a medias)", clas.slice(0, 2), ["1 PRUEBA A 12", "1 PRUEBA B 12"]);
+  igual("la clasificación tras la ronda 1 (la 2 está a medias)", clas.slice(0, 2), ["1 ☆PRUEBA A 12", "1 ☆PRUEBA B 12"]);
   ok(/Clasificación tras la ronda 1/.test(await page.textContent("#tp-clas-titulo")), "dice tras qué ronda");
 
   console.log("\n=== Las rondas ===");

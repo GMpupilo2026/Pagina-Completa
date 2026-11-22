@@ -706,6 +706,8 @@
     const caja = el("section", { class: C.tarjeta, "aria-labelledby": "tp-clas-titulo" },
       el("h2", { id: "tp-clas-titulo", class: "font-serif text-xl font-bold mb-1", texto: k ? "Clasificación tras la ronda " + k : "Clasificación" }));
     if (!k) { caja.append(el("p", { class: C.nota, texto: "Todavía no hay una ronda completa." })); return caja; }
+    if (!E.esDeEquipos(t)) caja.append(el("p", { class: C.nota + " mb-2" }, "Toca la estrella ", el("span", { "aria-hidden": "true", texto: "☆ " }), "de un jugador para seguirlo: sale arriba en cada torneo donde juegue."),
+      el("p", { id: "tp-clas-estado", class: "text-sm font-semibold mb-2", role: "status" }));
     if (k < (t.sistema === "scheveningen" || t.sistema === "eliminacion" ? Number(t.rondasTotales) || 0 : t.sistema === "todos" ? T.rondasTodos(t) : Number(t.rondasTotales) || 0)) caja.append(el("p", { class: C.nota + " mb-2", texto: "Provisional: faltan rondas." }));
     const des = t.desempates || [];
     caja.append(el("div", { class: "overflow-x-auto" }, el("table", { id: "tp-tabla-clas", class: "pi-tabla" },
@@ -718,7 +720,7 @@
         const suyo = !E.esDeEquipos(t) && sigo(j.nombre);
         return el("tr", { "data-id": f.id, class: suyo ? "tp-seguido" : null, "data-seguido": suyo ? "1" : null },
           el("td", { class: "num", texto: f.puesto }),
-          el("td", {}, suyo ? marcaSeguido() : null, el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: f.id }).toString(), class: C.enlace + " font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") })),
+          el("td", {}, E.esDeEquipos(t) ? null : estrellaSeguir(j.nombre, f.id), el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: f.id }).toString(), class: C.enlace + " font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") })),
           el("td", {}, E.esDeEquipos(t) || !j.institucion ? "" : enlaceColegio(j.institucion)),
           el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
           el("td", { class: "num font-bold", texto: puntosTexto(f.puntos) }),
@@ -820,6 +822,25 @@
       visor.cargar(lectura.jugadas, { en: 0 });
     }
     $("tp-partida-titulo").focus();
+  }
+
+  // La estrella de cada fila de la clasificación: seguir sin tener que abrir
+  // la ficha (ahí estaba el único botón, y nadie lo encontraba). La forma
+  // dice el estado (☆/★) y aria-pressed se lo dice al lector.
+  function estrellaSeguir(nombre, jid) {
+    const si = sigo(nombre), id = "tp-est-" + jid;
+    const b = el("button", { type: "button", id, "data-estrella": jid, "aria-pressed": si ? "true" : "false", "aria-label": "Seguir a " + nombre,
+      class: C.pestana + " text-xs px-2 py-1 mr-2 " + (si ? "bg-accent-500 text-brand-900" : "bg-white dark:bg-brand-900") },
+      el("span", { "aria-hidden": "true", texto: si ? "★" : "☆" }));
+    b.addEventListener("click", () => {
+      const antes = sigo(nombre);
+      const ahora = alternarSeguir(nombre);
+      const decir = (m) => { const e = $("tp-clas-estado"); if (e) e.textContent = m; };
+      if (!antes && !ahora) { decir("Ya sigues a " + MAX_SEGUIDOS + " jugadores: deja de seguir a alguno para agregar otro."); return; }
+      if (abierto) mostrarTorneo(abierto.fila, leerRuta(), id);
+      decir(ahora ? "Ahora sigues a " + nombre + ": sale arriba en cada torneo donde juegue." : "Dejaste de seguir a " + nombre + ".");
+    });
+    return b;
   }
 
   // El botón de la ficha: dice a quién y si ya lo sigues (aria-pressed).
@@ -931,6 +952,7 @@
       cajaAhora(t, jid, suFila, filas.length, k),
       cajaSala(t, jid),
       el("p", { class: C.nota + " mt-3", texto: "Esta página se pone al día sola cada minuto." }),
+      botonSeguir(j.nombre),
       el("p", { class: "mt-3" }, el("a", { id: "tp-gafete-todo", href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: jid }).toString(), class: C.enlace + " text-sm font-semibold", texto: "Ver todo el torneo →" })));
   }
 
