@@ -13099,7 +13099,7 @@ pueda). Es una herramienta con licencia más, id `aula-arbitraje`, en la
 vitrina, ficha Arbitraje (ver «Herramientas de arbitraje»), cerrada con
 `js/candado-herramienta.js` porque todo pasa en el navegador. Cuatro partes,
 cada una con su dirección para mandar el enlace abierto en ella (`#estudiar`,
-`#ficha-<id>`, `#practicar-<tipo>`, `#casos`, `#caso-<id>`, `#reloj`):
+`#ficha-<id>`, `#practicar-<tipo>`, `#casos`, `#caso-<id>`, `#reloj`; después se sumaron `#reales` y `#real-<id>`, ver «Los casos reales, con video»):
 
 - **Estudiar**: fichas por tema con lo que dice la norma, las ideas clave y
   los errores frecuentes. La primera tanda es la revista «Arbitraje de
@@ -13169,6 +13169,92 @@ Cómo está armado, y por qué:
   lado. Ojo con los `.sr-only` dentro de una tabla que se desplaza: son
   `position: absolute` y, si el contenedor no es `relative`, se salen y
   ensanchan la página en el celular (pasó con la tabla del Koya).
+
+### Los casos reales, con video
+
+La pestaña «Casos reales» del Aula (`#reales`, y cada caso en
+`#real-<id>`): incidentes que de verdad pasaron en torneos, para decidir como
+árbitro. El dueño los eligió de una lista de ideas para un módulo de formación
+arbitral («casos con video»), que salió de mirar la Escuela Arbitral de
+Ajedrez (arbitrosajedrez.com), que enseña con casos de video en Zoom.
+
+**Primero fueron una página pública, y quedaron solo en el Aula.** Se armaron
+como `casos-arbitraje.html`, gratis y sin cuenta, para atraer gente. Antes de
+mergearla, el dueño pidió «meter todo esto dentro del aula de árbitro», y al
+preguntarle qué hacer con la página pública eligió quitarla. Los casos quedaron
+solo aquí, con la licencia del Aula. El examen público
+(`nivel-de-arbitraje.html`) enlaza al Aula. `verificar-aula-casos-reales.js`
+revisa que la página pública no vuelva.
+
+Qué tiene cada caso: los hechos hasta el momento en que el árbitro tiene que
+actuar, el video si lo hay, **tres preguntas de una en una** (qué compruebas,
+qué decides, qué haces después), cada una con su explicación y su fuente, y al
+final qué pasó de verdad, en qué cambió el reglamento desde entonces y de
+dónde sale cada dato. No es lo mismo que los casos de sala (de la revista, sin
+video) ni que los Casos del VAR de `arbitraje.html`, que son videos propios
+solo para profesores (ver «Los casos del VAR para el curso de árbitros»).
+
+Cómo está armado, y por qué:
+
+- **Ningún caso se inventa** (la misma regla que las posiciones). Los seis
+  primeros —Kasparov–Polgar 1994, Wesley So 2015, Carlsen–Inarkiev 2017,
+  Harika–Divya 2026, Dubov–Nepomniachtchi 2023 y los jeans de Carlsen 2024—
+  se investigaron uno por uno contra la prensa (ChessBase, chess.com, The
+  Guardian), los documentos de la FIDE (el informe del Comité de Apelación de
+  2023, la declaración de 2015 sobre So, los comunicados de 2024) y el
+  Handbook. Las jugadas de Carlsen–Inarkiev se comprobaron con chess.js:
+  después de 27.Txb7+ las negras tienen cuatro jugadas legales y 27...Ce3+ no
+  es una de ellas. En Harika–Divya se comprobó con el PGN de The Week in Chess
+  que ninguna posición aparece tres veces. **Lo que no se pudo confirmar no se
+  cuenta**: el ritmo de Linares 1994 no aparece en ninguna fuente leída, así
+  que el caso no lo dice, y de Harika–Divya no se sabe qué respondieron los
+  árbitros (el caso lo dice así). Una corrección que salió de investigar:
+  Harika–Divya no fue en el Mundial de Doha, como se creía, sino en el Tata
+  Steel India 2026.
+- **Las respuestas siguen las Leyes vigentes** (2023, Handbook E.I.01), con
+  la fuente en el mismo formato que el examen de arbitraje. Cuando entonces
+  regía otra regla, `hoy` lo explica: en 2017, en relámpago, la primera jugada
+  ilegal reclamada a tiempo perdía la partida, y desde 2018 da tiempo al rival.
+  El código de vestimenta no está en las Leyes: esas fuentes citan el
+  reglamento del torneo.
+- **El contenido va en su propio archivo**, `js/aula-arbitraje/casos-reales.js`
+  (`window.AULA_CASOS_REALES`), y las dos vistas (`vistaReales`, `vistaReal`)
+  en `js/aula-arbitraje-pagina.js`, con las piezas del Aula (`aula-tarjeta`,
+  `aula-opciones`, `elegirOpcion`, `aula-fb`) y el texto escapado con `esc`.
+  Agregar un caso es copiar un bloque, investigado igual que estos: hechos con
+  su fuente, jugadas con chess.js y el id del video con el oEmbed de YouTube.
+- **El video no se carga solo.** Hasta que se pulsa «Ver el video», la página
+  no le pide nada a YouTube. Después va por youtube-nocookie.com, lo único que
+  la CSP deja incrustar, con la dirección que arma `js/video-embebido.js` (la
+  misma copia de la TV y las salas). Cada id se comprobó con el oEmbed (que el
+  video existe, con ese título y ese canal), y el caso dice de quién es.
+  `inicio` (desde qué segundo) solo va si una fuente dice en qué minuto está el
+  momento: en estos seis no lo dice ninguna, así que arrancan desde el
+  principio. Si el único video está en otro sitio (Harika–Divya, en X), va como
+  enlace (`videoEnlace`), sin incrustar. La política de privacidad ya cubría
+  el modo de privacidad mejorada de YouTube.
+- **Las opciones se barajan con una semilla** sacada del id del caso y del
+  número de pregunta: la correcta no queda siempre en el mismo lugar, y dos
+  visitas la ven igual. En el banco la correcta va siempre en la posición 0,
+  que es más fácil de revisar.
+- **Lo hecho queda en el mismo avance del Aula** (`aula_arbitraje_avance_v1`,
+  clave `reales`: cuántas acertó a la primera en cada caso), solo en el aparato.
+- Los enlaces nuevos (`.aula-enlace`, acento 700 en claro y 300 en oscuro)
+  miden 5,08 en claro y 10,67 en oscuro. Los colores de bien y mal son los del
+  Aula, que ya mide `verificar-aula-arbitraje-pagina.js`.
+
+Lo prueban `verificar-aula-casos-reales.js`, sin navegador (fuentes https en
+cada caso, tres preguntas de cuatro opciones con su fuente citada como en el
+examen, ninguna opción que se acierte por el largo, la forma del id del video,
+el Aula cargando el banco y `video-embebido.js` antes de su lógica, la
+pestaña, que no vuelva la página pública, y la CSP con youtube-nocookie), y
+`verificar-aula-casos-reales-pagina.js`, con navegador (la lista con todos los
+casos y la pestaña marcada, que abrir un caso no le pida nada a YouTube hasta
+pulsar, las tres preguntas de una en una con ✓ y ✗, el desenlace con sus
+fuentes, lo hecho en la lista, el enlace directo, el contraste de los enlaces
+en claro y en oscuro, y los 390 px). Rotos a propósito (una fuente http, un id
+de video corto, una fuente sin documento, la página sin guardar lo hecho),
+saltan.
 
 ### El Taller del árbitro, las calculadoras y el PDF de cada revista
 
