@@ -13211,6 +13211,12 @@ Cómo está armado, y por qué:
   árbitros (el caso lo dice así). Una corrección que salió de investigar:
   Harika–Divya no fue en el Mundial de Doha, como se creía, sino en el Tata
   Steel India 2026.
+- **Rausis 2019 y Hou Yifan 2009 llegaron después** (22/11/2026), de una
+  versión paralela de esta pestaña que se cerró sin mergear porque esta ya
+  estaba en `main`. Van sin video: no se encontró ninguno comprobable. Las
+  fuentes no dicen contra quién jugaba Rausis ni qué resultado se anotó en
+  esa partida, y el caso lo dice así; de Hou Yifan solo se sabe el año, no el
+  día.
 - **Las respuestas siguen las Leyes vigentes** (2023, Handbook E.I.01), con
   la fuente en el mismo formato que el examen de arbitraje. Cuando entonces
   regía otra regla, `hoy` lo explica: en 2017, en relámpago, la primera jugada
