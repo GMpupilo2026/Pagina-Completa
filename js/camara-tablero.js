@@ -11,7 +11,7 @@
  */
 (function () {
     "use strict";
-    const { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, decidir, mezclarCal, cambiarCoronacion, deducirCoronacion, diferentes, casilla } = window.LectorTablero;
+    const { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, decidir, alcanzar, mezclarCal, cambiarCoronacion, deducirCoronacion, diferentes, casilla } = window.LectorTablero;
     /* ── La página ───────────────────────────────────────────────────────── */
     if (!document.getElementById("lienzo")) return;
 
@@ -776,7 +776,8 @@
         const tablas = V.reglaDeTablas(t.juego);
         const alArbitro = tablas && alertarArbitro(t, tablas);
         if (tablas) tomarFoto(t, tablas);
-        avisar(cual(t) + (jugadas.length === 2 ? "Se escapó una jugada: se anotaron " + jugadas.map(es).join(" y ") : "Se anotó " + es(jugadas[0])) + "." + (corona ? " Coronó: se anotó dama. Si fue otra pieza, elígela abajo; si se mueve como caballo, se corrige sola." : "")
+        avisar(cual(t) + (jugadas.length > 2 ? "Se escaparon " + (jugadas.length - 1) + " jugadas: se anotaron " + jugadas.map(es).join(", ") + ". La posición es la del tablero, pero el orden de las que se escaparon puede no ser el que se jugó: revísalo con la planilla"
+            : jugadas.length === 2 ? "Se escapó una jugada: se anotaron " + jugadas.map(es).join(" y ") : "Se anotó " + es(jugadas[0])) + "." + (corona ? " Coronó: se anotó dama. Si fue otra pieza, elígela abajo; si se mueve como caballo, se corrige sola." : "")
             + (tablas ? " " + TABLAS[tablas] + (alArbitro ? " Se le avisó al árbitro." : "") : ""), "bien");
     }
     /* ── El reloj de la partida ──────────────────────────────────────────
@@ -1009,6 +1010,23 @@
         if (c) $("coronacion-texto").textContent = "Coronó en " + c.donde + " (se anotó dama). ¿Qué pieza puso?";
     }
 
+    // Dos o tres maneras parecidas de explicar lo que se ve: que la persona
+    // elija, con un toque.
+    function preguntar(t, listas) {
+        const caja = $("dudas-botones");
+        caja.textContent = "";
+        listas.forEach((js) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+            b.textContent = js.map(es).join(js.length > 2 ? ", " : " y ");
+            b.addEventListener("click", () => (t.guion ? jugadaEntrenando : anotar)(t, js));
+            caja.append(b);
+        });
+        $("dudas").hidden = false;
+        t.dudas = (t.dudas || 0) + 1;
+    }
+
     /* Una lectura quieta que no es la esperada: se busca la jugada. */
     function revisar(t, lectura, seguridad) {
         const antes = esperada(t.juego);
@@ -1031,19 +1049,7 @@
             return;
         }
         if (r && r.dudas) {
-            // Dos o tres parecidas: que la persona elija, con un toque.
-            const caja = $("dudas-botones");
-            caja.textContent = "";
-            r.dudas.forEach((js) => {
-                const b = document.createElement("button");
-                b.type = "button";
-                b.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-                b.textContent = js.map(es).join(" y ");
-                b.addEventListener("click", () => (t.guion ? jugadaEntrenando : anotar)(t, js));
-                caja.append(b);
-            });
-            $("dudas").hidden = false;
-            t.dudas = (t.dudas || 0) + 1;
+            preguntar(t, r.dudas);
             avisar(cual(t) + "No estoy seguro de cuál fue: elige la jugada abajo, o escríbela.", "error");
             return;
         }
@@ -1053,6 +1059,17 @@
         // ¿Se corrió el tablero un poco? Con pocas casillas mal no se llegaba
         // a lo de abajo y se avisaba una jugada ilegal que nadie hizo.
         if (seguirTablero(t, true)) { avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien"); return; }
+        /* ¿Se escaparon varias jugadas? (La apertura jugada de corrido, un
+         * brazo encima un rato.) Sin esto la cámara quedaba trabada en la
+         * última jugada que entendió y no anotaba nada más en toda la
+         * partida. Entrenando no: ahí se pide una jugada a la vez. */
+        const al = !t.guion && alcanzar(t.juego, lectura, seguridad);
+        if (al && al.jugadas) { anotar(t, al.jugadas); return; }
+        if (al && al.dudas) {
+            preguntar(t, al.dudas);
+            avisar(cual(t) + "Se escaparon varias jugadas y lo que se ve se explica de más de una manera: elige abajo cuáles fueron, o escríbelas una por una.", "error");
+            return;
+        }
         if (cambiaron.length >= 10) {
             if (recuperar(t)) { avisar(cual(t) + "La cámara se movió: el tablero se volvió a ubicar y la partida sigue.", "bien"); return; }
             buscarSolo(t);

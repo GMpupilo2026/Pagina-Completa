@@ -18219,6 +18219,54 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   recién si no aparece pide «Buscar el tablero». Lo cuenta
   `gastoCamara().seguidas`, y lo prueba `verificar-camara-tablero.js` con
   un roce sin jugada, un giro de 4° con jugada y un golpe grande.
+- **Notara se pone al día sola** (22/11, en un torneo de verdad: «Notara no
+  funcionó»; la foto mostraba la partida en el medio juego y la cámara en
+  «1. d4», leyendo 49 de 64). Solo sabía recuperar UNA jugada escapada (las
+  parejas). Con dos o más de atraso —la apertura jugada de corrido, un brazo
+  encima un rato, una duda que nadie contestó porque en un torneo no hay
+  nadie al lado del celular— ninguna jugada ni pareja explicaba ya la
+  lectura, y como cada jugada nueva la alejaba más, quedaba trabada para el
+  resto de la partida sin dar ningún error: leía bien y no anotaba.
+  `LectorTablero.alcanzar` busca cadenas de 3 a 5 jugadas legales, de la más
+  corta a la más larga, y `revisar` la llama cuando ni `decidir`, ni la luz,
+  ni la cuadrícula corrida explican la lectura (entrenando no: ahí se pide
+  una jugada a la vez). Lo que se decidió y por qué:
+  - **La cámara ve colores, no piezas, y dos posiciones distintas se ven
+    igual** (peón en c4 y caballo en c3, o caballo en c4 y peón en c3). Por
+    eso no alcanza con encontrar UNA cadena: se cuentan TODAS las que llegan
+    a verse así con esa cantidad de jugadas y con una más
+    (`todasLasQueLlegan`), y se anota solo si todas terminan en la misma
+    posición, pieza por pieza. Si no, se pregunta con los botones de las
+    dudas. Sin esa cuenta, con partidas de maestros anotaba una posición que
+    no era en 4 de cada 100 con tres jugadas escapadas y en 9 de cada 100
+    con cuatro; con la cuenta, ninguna en 200 y 200 (y 2 de 200 con cinco).
+    Mirar DOS jugadas más allá se probó y se dejó: preguntaba de más y
+    tardaba el doble sin bajar los errores.
+  - **El orden de las jugadas de en medio puede no ser el que se jugó**: la
+    posición a la que se llega es la que hay, pero «1… e6 2. c4 Cf6» y
+    «1… Cf6 2. c4 e6» se ven igual. Se dice al anotar («…revísalo con la
+    planilla»). Ninguna posición se inventa.
+  - **Se pone al día sola en 88 de cada 100 con tres escapadas, 61 con
+    cuatro y 58 con cinco**; el resto pregunta o espera. Más de cinco no se
+    busca: las posiciones que se ven igual se multiplican.
+  - **A chess.js no se le pregunta en cada paso**: un `moves()` tarda 2 ms
+    (escribe cada jugada, y para eso las juega todas) y un `move()` vuelve a
+    armar todas; así la búsqueda tardaba más de un segundo en una
+    computadora. Las posiciones se llevan en 64 letras y sus jugadas legales
+    se arman en el lector (`legales`: iguales a las de chess.js en miles de
+    posiciones de maestros, salvo si todavía se puede enrocar o tomar al
+    paso, que no se sabe mirando la posición). La cadena que se anota la
+    juega chess.js entera; si no la acepta, no se anota.
+  - Un brazo encima no inventa jugadas: una lectura que cambió más de 14
+    casillas ni se busca, y cada casilla que no calza cuesta como en
+    `decidir`.
+  Lo prueba `verificar-lector-alcanzar.js` (sin navegador, con las partidas
+  de maestros del repositorio; roto a propósito, salta) y
+  `verificar-camara-tablero.js` con tres jugadas entre una foto y la otra.
+  **Lo que esto no arregla**: si la cámara lee mal (muy baja y de costado,
+  las piezas altas tapan las casillas de atrás), sigue sin anotar; el
+  celular va lo más alto y lo más encima del tablero que se pueda, y
+  «¿Está lista esta mesa?» tiene que decir 64 de 64 antes de empezar.
 - **Dos tableros con un celular, opcional y apagado por omisión** (lo pidió
   el dueño: «siempre dando prioridad a que sea 1 para más confianza»). La
   casilla «Leer también un segundo tablero» lo dice al lado: lo más confiable
