@@ -1074,6 +1074,10 @@ html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[
 .cam-lp-mano-rotulo { font-weight: 800; }
 .cam-lp-mano-cuadro { width: 100%; max-width: 34rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; resize: vertical; }
 .dark .cam-lp-mano-editor { border-color: #b8bbf2; }
+/* «Aprobar y publicar»: el estado va escrito (✓ / ⚠), el borde solo acompaña */
+.cam-lp-aprobar { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.6rem 0.8rem; }
+.cam-lp-aprobada-estado { font-weight: 700; }
+.dark .cam-lp-aprobar { border-color: #b8bbf2; }
 /* la jugada que está en el tablero: gana sobre corregida/dudosa, también en oscuro */
 .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: var(--cac-morado-hondo); color: #fff; border-color: var(--cac-morado-hondo); outline: 2px solid var(--cac-naranja); outline-offset: 1px; }
 .dark .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: #fff; color: #1e1b4b; border-color: #fff; }

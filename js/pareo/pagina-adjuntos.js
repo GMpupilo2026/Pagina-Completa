@@ -159,6 +159,8 @@
         const quien = virtual ? virtual.codigo : x.codigo;
         if (x.evento === "resultado") recibirDeAdjunto(quien, d, virtual);
         else if (x.evento === "nota") recibirNotaDeAdjunto(quien, d, virtual);
+        // La partida que aprobó la organización: si chess.js no cargó (sin red), se deja en la cola para la vuelta siguiente.
+        else if (x.evento === "partida" && !x.codigo && !x.asignacion_id && !(await recibirPartidaAprobada(d))) break;
         ultimo = x.id;
       }
       if (ultimo) await PareoPublicar.colaBorrar(v0.publicado, ultimo);
@@ -370,6 +372,35 @@
     Avisos.avisar(tx("notaAdjuntoLlego", { a: autor }), { tipo: "info" });
     const canal = estado.adjuntos && estado.adjuntos.canales.get(codigo);
     if (canal) canal.send({ type: "broadcast", event: "notaRecibida", payload: { hora: Date.now() } });
+  }
+
+  // La partida (PGN) que aprobó la organización del evento en «Planillas y Drive»
+  // de la Mesa del árbitro (ver «Aprobar el PGN: a Pareo Integral y a la página
+  // del torneo»). SOLO sale de una fila de la cola, leída con la clave del
+  // torneo, que la base escribió después de comprobar que quien aprueba es
+  // dueño del evento. Vale para cualquier ronda, no solo la última. Se
+  // comprueba jugada por jugada, como la que se pega a mano; aprobada por una
+  // persona, reemplaza a la que hubiera y la cámara ya no la cambia. Devuelve
+  // false solo si no se pudo comprobar ahora (chess.js no cargó): se reintenta.
+  async function recibirPartidaAprobada(p) {
+    const texto = typeof p.pgn === "string" ? p.pgn.trim().slice(0, 12000) : "";
+    if (!texto) return true;
+    try { await Pagina.cargarChess(); } catch (e) { return false; }
+    if (!PareoPartida.leer(texto, window.Chess).ok) return true;
+    // el torneo se lee DESPUÉS de esperar a chess.js: mientras tanto pudo cambiar
+    const v = torneoDelAdjunto();
+    const r = Number(p.ronda) - 1, i = Number(p.mesa) - 1;
+    const R = v && v.rondas[r];
+    const m = R && R.mesas[i];
+    if (!m || m.n == null || m.partidas) return true;
+    if (m.pgn !== texto || m.pgnCamara) {
+      m.pgn = texto;
+      delete m.pgnCamara;
+      if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === r) pintarRondas(); }
+      else escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v));
+    }
+    Avisos.avisar(tx("partidaAprobadaLlego", { m: V.mesaFisica(v, i), r: r + 1 }), { tipo: "info" });
+    return true;
   }
 
   // Un adjunto mandó otro resultado para una mesa (o tablero) que ya estaba
