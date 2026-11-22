@@ -6222,6 +6222,15 @@ sin cuenta, vea primero cómo le va a su hijo en cada torneo publicado.
   el buscador ni al volver a la portada).
 - **Los de equipos no.** En un torneo por equipos los jugadores de la lista
   son equipos: ahí no hay botón ni marca (como «Otros torneos de…»).
+- **La estrella está donde se mira, no solo en la ficha** (22/11/2026). El
+  dueño avisó, con la Eliminatoria Cantonal de Pérez Zeledón en curso, que la
+  página «no lo dejaba» seguir a un jugador: el botón funcionaba, pero vivía
+  solo en la ficha (pestaña «Jugadores» → elegir al jugador) y nadie llegaba
+  hasta ahí. Ahora cada fila de la clasificación lleva su estrella (☆/★,
+  `aria-pressed`, «Seguir a…»; la forma dice el estado), con un renglón que
+  explica para qué sirve y otro, a la vista, que dice lo que pasó (también
+  cuando ya se siguen 30). Y la vista corta del QR del gafete trae el mismo
+  botón de la ficha: quien llega por ahí es justo el papá que quiere seguirlo.
 
 Lo comprueba `verificar-pareo-seguir.js`.
 
