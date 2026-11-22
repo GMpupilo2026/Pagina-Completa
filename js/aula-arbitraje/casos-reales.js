@@ -453,6 +453,131 @@ window.AULA_CASOS_REALES = [
       { texto: "Chess.com: Carlsen confirma que juega el Mundial de Relámpago", url: "https://www.chess.com/news/view/breaking-magnus-carlsen-makes-u-turn-confirms-world-blitz-championship-participation" },
       { texto: "FIDE: el código de vestimenta del Mundial de Rápidas y Relámpago 2025", url: "https://www.fide.com/fide-world-rapid-and-blitz-championship-dress-code-requirements/" }
     ]
+  },
+
+  {
+    id: "rausis-telefono-2019",
+    titulo: "El teléfono en el baño",
+    tema: "Aparatos electrónicos y juego limpio",
+    partida: "Una partida de Igors Rausis (las fuentes no dicen contra quién)",
+    torneo: "Open de Estrasburgo 2019",
+    fecha: "julio de 2019",
+    resumen: "Un gran maestro de 58 años sube de 2518 a 2686 de Elo. En pleno torneo, en el baño que acaba de usar aparece un teléfono.",
+    hechos: [
+      "La Comisión de Juego Limpio de la FIDE lleva meses vigilando a Igors Rausis: a los 58 años su Elo subió de unos 2518 a 2686, casi siempre ganándoles a rivales mucho más débiles.",
+      "Durante una partida del Open de Estrasburgo, Rausis va al baño. En el baño que acaba de usar aparece un teléfono, y circula una foto de él sentado allí mirando un celular.",
+      "Supongamos que eres el árbitro principal, que la partida todavía no ha terminado y que te traen el teléfono."
+    ],
+    pasos: [
+      {
+        pregunta: "Te traen el teléfono encontrado en el baño. ¿Qué tienes que comprobar?",
+        opciones: [
+          "Si el teléfono es del jugador: el baño es parte del recinto de juego, y puedes revisar su ropa y sus bolsos en privado.",
+          "Si el jugador lo usó en el tablero: lo que tenga guardado en el baño queda fuera del recinto de juego y no cuenta.",
+          "Si el teléfono estaba encendido: un aparato apagado se puede tener en cualquier lugar sin que el árbitro lo autorice.",
+          "Nada: la persona que encontró el teléfono tiene que presentar el reclamo por escrito, y solo entonces lo revisas."
+        ],
+        correcta: 0,
+        explicacion: "El recinto de juego incluye los baños (11.2.1), y en él está prohibido tener cualquier aparato electrónico que el árbitro no haya autorizado (11.3.2). Para comprobarlo, el árbitro puede revisar en privado la ropa, los bolsos y demás objetos del jugador (11.3.3). Que el aparato esté apagado no cambia la regla, y el árbitro no necesita un reclamo para actuar.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 11.2.1, 11.3.2 y 11.3.3"
+      },
+      {
+        pregunta: "El jugador firma una declaración: el teléfono es suyo y lo usó durante la partida. ¿Qué decides?",
+        opciones: [
+          "Partida perdida para el jugador y ganada para su rival: tenía un aparato en el recinto y lo usó para consultar.",
+          "Le quitas el teléfono y le descuentas tiempo del reloj, porque es su primera falta en el torneo y no hay otra.",
+          "Suspendes la partida y la mandas a repetir otro día, con otro rival y con un control a la entrada del recinto.",
+          "La partida sigue: el teléfono estaba en el baño y no encima del jugador, así que no hay ninguna falta que sancionar."
+        ],
+        correcta: 0,
+        explicacion: "Si es evidente que un jugador tiene un aparato así en el recinto, pierde la partida y su rival gana (11.3.2.2). Además, usarlo para consultar es usar una fuente de información prohibida (11.3.1). Descontarle tiempo o repetir la partida no son la sanción que fija la Ley para este caso.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 11.3.1 y 11.3.2.2"
+      },
+      {
+        pregunta: "Ya resolviste la partida. ¿Qué te toca hacer después?",
+        opciones: [
+          "Dejar por escrito los hechos, guardar la declaración y pasar el caso a la FIDE, que decide la sanción de fondo.",
+          "Suspenderlo seis años de todos los torneos FIDE: es la sanción que corresponde por hacer trampa con un teléfono.",
+          "Quitarle el título de gran maestro en ese mismo momento, antes de que pueda jugar la ronda siguiente del torneo.",
+          "Nada más: con la partida perdida el caso queda cerrado, y lo que pase después ya no le importa a la FIDE."
+        ],
+        correcta: 0,
+        explicacion: "Lo más que puede hacer el árbitro dentro de un torneo es expulsar al jugador de la competición (12.9.9). Una suspensión por años o quitar un título no le tocan al árbitro: los decide la FIDE, por eso el árbitro documenta los hechos y le pasa el caso.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 12.9"
+      }
+    ],
+    desenlace: [
+      "Rausis firmó una declaración en la que reconoció que el teléfono era suyo y que lo usó durante la partida. Las fuentes no coinciden en qué pasó en el torneo: una dice que se retiró y otra que lo suspendieron, y no se encontró qué resultado se anotó en esa partida.",
+      "En diciembre de 2019, la Comisión de Ética de la FIDE lo sancionó con seis años sin jugar torneos FIDE presenciales y le quitó el título de gran maestro. Rausis confesó haber hecho trampa cuatro veces entre 2015 y 2019."
+    ],
+    fuentes: [
+      { texto: "Chess.com: GM Igors Rausis Under Cheating Investigation (2019)", url: "https://www.chess.com/news/view/igors-rausis-58-under-investigation-of-cheating" },
+      { texto: "FIDE: la Comisión de Ética anuncia las sanciones contra Igor Rausis (5/12/2019)", url: "https://www.fide.com/fide-ethics-commission-announces-the-sanctions-against-igor-rausis" },
+      { texto: "Leyes del Ajedrez de la FIDE, edición 2023 (Handbook E.I.01)", url: "https://handbook.fide.com/chapter/E012023" }
+    ]
+  },
+
+  {
+    id: "hou-yifan-espera-2009",
+    titulo: "En la sala, pero no en la silla",
+    tema: "Tiempo de espera",
+    partida: "Liang Chong – Hou Yifan",
+    torneo: "Campeonato Individual de China 2009, ronda 8",
+    fecha: "2009",
+    ritmo: "Clásicas",
+    resumen: "Una jugadora de 15 años está en la sala con la planilla llena. Pero cuando empieza la ronda no está sentada ante su tablero.",
+    hechos: [
+      "Xinghua, Campeonato Individual de China. El reglamento aplica la «tolerancia cero»: quien no está ante su tablero cuando empieza la ronda, pierde.",
+      "La ronda 8 empieza a las 14:00:00. Hou Yifan, de 15 años, está en la sala de juego: ya llenó los datos de su planilla y espera el inicio. Pero en el momento de empezar no está sentada frente a su tablero."
+    ],
+    pasos: [
+      {
+        pregunta: "Empieza la ronda y Hou Yifan no está en su silla. ¿Qué tienes que comprobar?",
+        opciones: [
+          "Qué tiempo de espera fija el reglamento del torneo y si ella estaba ante su tablero a la hora de inicio.",
+          "Si está dentro de la sala de juego: quien ya entró al recinto cuenta como presente aunque no esté sentado.",
+          "Si ya llenó su planilla: con los datos anotados, la jugadora queda inscrita como presente en esa partida.",
+          "Si su rival ya hizo la primera jugada, porque el tiempo de espera empieza a contar desde ese momento."
+        ],
+        correcta: 0,
+        explicacion: "El reglamento del torneo fija el tiempo de espera de antemano; si no lo fija, es cero (6.7.1). Y la Ley habla de llegar al tablero, no a la sala: estar en el recinto o tener la planilla llena no cuenta como haber llegado.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 6.7.1"
+      },
+      {
+        pregunta: "El tiempo de espera es cero y ella llegó al tablero después de la hora. ¿Qué decides?",
+        opciones: [
+          "Partida perdida para Hou Yifan: llegó al tablero después del tiempo de espera, que en este torneo era cero.",
+          "Que juegue sin penalización: estaba en la sala de juego y su planilla ya tenía todos los datos anotados.",
+          "Que juegue, pero con el tiempo que tardó en sentarse descontado de su reloj, como si hubiera llegado tarde.",
+          "Esperarla 15 minutos, porque es el tiempo de espera que se usa en la mayoría de los torneos del mundo."
+        ],
+        correcta: 0,
+        explicacion: "Quien llega al tablero después del tiempo de espera pierde la partida (6.7.1). Hoy la Ley agrega «salvo que el árbitro decida otra cosa», un margen que la tolerancia cero de 2009 no daba; aun así, con tiempo de espera cero la decisión de base es la pérdida. Esperar 15 minutos solo valdría si el reglamento lo dijera.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 6.7.1"
+      },
+      {
+        pregunta: "Hou Yifan protesta: estaba en la sala desde antes. ¿Qué haces?",
+        opciones: [
+          "Mantienes la decisión, anotas la partida como ganada por incomparecencia y le dices que puede apelar.",
+          "Cambias la decisión y los pones a jugar, porque una protesta de la jugadora te obliga a revisar el caso.",
+          "Anotas tablas para no perjudicar a ninguna de las dos, porque la jugadora sí estaba dentro del recinto.",
+          "Mandas a jugar la partida otro día, después de la última ronda, con el mismo color y el mismo ritmo."
+        ],
+        correcta: 0,
+        explicacion: "Las decisiones del árbitro se pueden apelar, salvo que el reglamento del torneo diga otra cosa (11.10). Ninguna Ley prevé anotar tablas ni aplazar la partida por una incomparecencia.",
+        fuente: "Leyes del Ajedrez 2023 (Handbook E.I.01), art. 6.7.1 y 11.10"
+      }
+    ],
+    desenlace: [
+      "Hou Yifan perdió la partida por incomparecencia.",
+      "En la última ronda del mismo campeonato pasó lo mismo al rival de Ding Liren: no estaba sentado al empezar la partida, y el árbitro le dio la victoria a Ding, que así fue campeón de China a los 16 años sin hacer una jugada."
+    ],
+    hoy: "Con tiempo de espera cero el resultado sería el mismo, pero hoy el art. 6.7.1 le permite al árbitro decidir otra cosa. Por eso conviene que las bases del torneo digan cuál es el tiempo de espera.",
+    fuentes: [
+      { texto: "ChessBase: Chinese Championship, decision by default (9/6/2009)", url: "https://en.chessbase.com/post/chinese-championship-decision-by-default" },
+      { texto: "Chess.com: Ding Liren (16) new Chinese Champion after surreal finish", url: "https://www.chess.com/news/view/ding-liren-16-new-chinese-champion-after-surreal-finish" },
+      { texto: "Leyes del Ajedrez de la FIDE, edición 2023 (Handbook E.I.01)", url: "https://handbook.fide.com/chapter/E012023" }
+    ]
   }
 
 ];
