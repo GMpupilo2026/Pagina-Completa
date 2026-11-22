@@ -2025,7 +2025,7 @@
     const esPareo = () => !!estado && estado.fuente === "pareo";
     const DONDE = () => (esPareo() ? "Pareo Integral" : "chess-results");
     const mandadoDe = (m) => (esPareo() && (estado.mandados || []).find((x) => x.mesa === m.mesa && x.valor !== m.valor)) || null;
-    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", texto: "⏳ Mandado (" + M.textoResultado(x.valor) + "): espera al árbitro principal." }) : null; };
+    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", "data-mandado-de": x.de || null, texto: "⏳ Mandado (" + M.textoResultado(x.valor) + ")" + (x.de ? " por " + x.de : "") + ": espera al árbitro principal." }) : null; };
     function ponerMarca(d) {
         marcaEvento = d.marca || "";
         if (d.marca === "ajedrez-integral") document.documentElement.setAttribute("data-marca", "ajedrez-integral");

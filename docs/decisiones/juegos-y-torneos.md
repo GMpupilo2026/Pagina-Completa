@@ -20509,14 +20509,61 @@ en pasar a resultado.
   se enteraban hasta su lectura de los 45 s. Ahora «avisos» (que ya se pide cada 20 s y solo toca la base) trae
   `ajeno`: la última línea de resultado o corrección del registro que **otro enlace** anotó en **las mesas de este
   enlace**. Si cambia, la tablet vuelve a leer sus mesas (`revisarAjeno`), con la misma regla de no pisar lo que se
-  está anotando. Sin pedidos nuevos: una consulta más dentro de «avisos», sobre el índice de la partida. Con Pareo no
-  se arma (lo de otra tablet es solo «mandado» hasta que el principal lo publica).
+  está anotando. Sin pedidos nuevos: una consulta más dentro de «avisos», sobre el índice de la partida. (Con Pareo
+  no se armaba; desde el 22/11/2026 sí: ver «Lo que manda un árbitro lo ve el que comparte sus mesas».)
 
 Lo prueba `verificar-arbitro-pareo-al-dia.js` con el reloj de Playwright: la pregunta es solo `actualizado` con el
 uuid bien armado; sin cambios no lee; con una publicación nueva la mesa cambia sin tocar nada; con el foco en una mesa
 espera; con chess-results no pregunta a `pareo_publicados`, y con otro `ajeno` en «avisos» la mesa cambia antes de los
 45 s; las esperas cortas de Pareo y que la función arme `ajeno` solo con chess-results, sin lo propio y en las mesas
 del enlace. Rotos a propósito el repintado, la espera del foco o `revisarAjeno`, salta.
+
+### Pareo recoge la cola de todos sus torneos
+
+El dueño lo avisó desde la sala el 22/11/2026 (Eliminatoria Cantonal JDN, dos torneos a la vez en Pareo Integral,
+U20-U16 y U12, con los mismos árbitros en las tablets): «los resultados del U20-U16 se quedan en verde y los del U12
+no», «los del U12 tampoco se van actualizando en vivo».
+
+**Lo que pasó.** En la base, el U12 tenía 9 resultados y 8 notas de la ronda 2 en `pareo_cola` desde hacía casi dos
+horas, y su torneo publicado no cambiaba desde que se emparejó esa ronda. Nada estaba perdido: nadie lo recogía. El
+Pareo del principal leía **solo la cola del torneo abierto** (`estado.adjuntos.idTorneo`), y el abierto era el
+U20-U16. Sin ningún error en ninguna pantalla: en la tablet, «⏳ Mandado» para siempre.
+
+- **La pestaña de Pareo recoge también la cola de los demás torneos publicados de ese navegador** (`recogerOtros`,
+  `leerColaDe` en `js/pareo/pagina-adjuntos.js`): los de la lista tocados en los últimos 7 días, hasta 12. Pasa cada
+  fila por las MISMAS reglas (`recibirDeAdjunto`, `recibirNotaDeAdjunto`, `ponerPartidaAprobada`) sobre la copia
+  guardada del torneo (`deOtro`, que solo vale en un tramo sin esperas), **primero escribe el torneo y después borra
+  la cola**, y lo publica en el momento (`actualizarPublicado`): la página pública y las tablets leen lo publicado.
+  Los que están en un evento de la Mesa, cada 6 s; los demás, cada minuto.
+- **Nunca el que otra pestaña tiene abierto**: esa pestaña lo tiene en memoria y al guardar pisaría lo que se
+  escribiera acá (y la cola ya se habría borrado). Cada pestaña toma un candado del navegador (Web Locks,
+  `pareo-abierto-<id>`) con su torneo abierto, apenas lo abre; la que recoge pide ese candado «si está libre» y, si no,
+  no toca nada. Una pestaña cerrada o descartada suelta el suyo sola. Sin Web Locks no se recoge nada ajeno (queda
+  como antes). **Lo que esto no cubre**: el torneo abierto en OTRA computadora o en otro navegador (cada uno con su
+  copia); ahí vale lo de siempre, lo recoge quien lo tenga abierto.
+- Si el torneo se abre en esa misma pestaña mientras se recogía, se deja y lo lee su cola de siempre.
+
+### Lo que manda un árbitro lo ve el que comparte sus mesas
+
+El mismo día: «los resultados no se están compartiendo entre árbitros cuando comparten partidas; si uno sube, que
+le salga ese resultado al otro». Con Pareo, lo que manda una tablet es «Mandado» hasta que el principal lo publica, y
+`leer` solo devolvía lo mandado por ESE enlace: el otro árbitro de las mismas mesas veía la mesa vacía (y con la cola
+sin recoger, para siempre).
+
+- **`mandadosPareo` (`centroamericano-mesa`) trae lo mandado por cualquier árbitro de la Mesa** (filas con
+  `asignacion_id`) del torneo publicado, **solo en las mesas del enlace** (`enRango`) y, de cada mesa, lo último. Lo
+  ajeno lleva `de` (el nombre del árbitro). La tablet lo dice: «⏳ Mandado (1-0) por Fulano: espera al árbitro
+  principal.» (`lineaMandado`, `data-mandado-de`).
+- **Y se entera en segundos**: `ajeno` de «avisos» (cada 20 s) ahora se arma también con Pareo, así que la tablet
+  vuelve a leer cuando otro enlace anota un resultado en sus mesas (`revisarAjeno`, que ya existía).
+- Sigue decidiendo el principal: dos árbitros con resultados distintos en la misma mesa dan una discrepancia en su
+  Pareo, como siempre.
+
+Lo prueban `verificar-pareo-adjuntos.js` («La cola de los otros torneos también se recoge»: entra a su mesa y su
+nota, se borra con SU clave, se publica, el abierto no se toca, y con otra pestaña que lo tiene abierto no se recoge)
+y `verificar-arbitro-pareo-al-dia.js` (otro `ajeno` con Pareo hace leer, y sale «Mandado … por» con el nombre; la
+función trae lo de todos los enlaces de la Mesa en las mesas del enlace). Rotos a propósito el candado y el nombre
+del otro árbitro, saltan.
 
 ## Los filtros de lo anotado en la tablet del árbitro
 
