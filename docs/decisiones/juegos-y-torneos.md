@@ -7284,6 +7284,42 @@ octubre de 2026, «cuáles son válidos aunque ya las tenga».
   rondas, 99 y 100 jugadores, 29 % y 30 % con Elo, el Sub-16 que no es la
   final…). `verificar-oscar-angulo-fide.js` prueba la página.
 
+## La trayectoria de seminarios
+
+`oscar-angulo-seminarios.html` es la tercera hermana de las páginas de
+trayectoria (chess-results y FIDE): los seminarios y cursos en que Oscar
+Angulo fue lector y los que tomó para formarse. La pidió el dueño
+(noviembre de 2026, «haz la página de trayectoria de seminarios»), con el
+alcance de cursos de árbitro, de entrenadores, de Ajedrez Integral y charlas.
+
+- **Nada se cuenta sin papel.** La búsqueda en la web solo trajo lo de FIDE:
+  el informe del 215.º seminario en línea de Árbitro FIDE (enero de 2026),
+  donde fue lector asistente local, y el del 44.º seminario de la
+  Confederación de Ajedrez para América (diciembre de 2015), donde aprobó.
+  Lo demás salió de la carpeta de la hoja de vida en su Drive (certificados
+  y diplomas, leídos uno por uno el 22/11/2026): el curso de entrenadores de
+  2009 con el GM Jesús Nogueiras, el seminario de entrenadores de Panamá
+  (mayo de 2015), los diplomas de FIDE (Instructor 2015, Árbitro FIDE 2016,
+  Árbitro Internacional 2020), Entrenador Categoría A (15/7/2016), el
+  seminario de administración de torneos de la Confederación (julio de 2020),
+  el certificado de la Fundación Kaspárov (sin fecha, y así lo dice la
+  página) y los resultados del seminario de entrenadores en línea de
+  noviembre de 2024 (título propuesto: FIDE Trainer). De cursos de Ajedrez
+  Integral y charlas no apareció ningún papel, y por eso no hay ninguno.
+- **Los certificados se nombran, no se enlazan**: son archivos privados de
+  Oscar. Solo llevan enlace las fuentes públicas (arbiters.fide.com). La
+  cédula, que está en la misma carpeta, no se abrió.
+- **Una diferencia que queda para el dueño**: «Sobre Oscar» dice «Entrenador
+  Categoría A (2009)», y el certificado de la Comisión Técnica es del 15 de
+  julio de 2016; lo de 2009 es el certificado de participación en el curso de
+  Nogueiras. La página de seminarios usa las fechas de los certificados.
+- Es HTML fijo, sin JavaScript propio: no hay nada que calcular. Para sumar
+  un seminario se copia un `<li>` con su fecha, su nombre y su «Fuente: …», y
+  si es de formación se corrige el número del resumen.
+- `verificar-oscar-angulo-seminarios.js` revisa que cada uno tenga fecha y
+  fuente, que ningún enlace vaya a Google Drive, que el resumen cuente lo
+  mismo que la lista, y que estén el sitemap y el enlace desde «Sobre Oscar».
+
 ## Árbitros de Costa Rica en FIDE
 
 `arbitros-cr.html` es una de las herramientas con licencia (`id: "arbitros-cr"`
