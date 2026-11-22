@@ -16,12 +16,16 @@
  *     rondasTotales, colorInicial: "w" | "b", baku (aceleración Baku),
  *     puntos: { victoria, tablas, derrota, bye },     bye = el que asigna el pareo
  *     desempates: ["BH-C1", "BH", "SB", …]            ver js/pareo/desempates.js
- *     jugadores: [{ id, nombre, sexo, titulo, elo, fed, fideId, nacimiento,
- *                   retiradoDespuesDe, retiroAuto, vuelveTras }],
+ *     jugadores: [{ id, nombre, sexo, titulo, elo, eloFide, eloNac, fed, fideId,
+ *                   nacimiento, retiradoDespuesDe, retiroAuto, vuelveTras }],
+ *       (`elo` es el que usa el torneo; con `eloUso` ("fide" | "nacional") sale
+ *       de eloFide y eloNac: ver elosDe / aplicarElo)
  *       (retiroAuto y vuelveTras: el retiro por incomparecencia, ver
  *       retirosPorIncomparecencia)
  *     numeracion: [id…]   los números de emparejamiento, fijos desde la ronda 1
- *     rondas: [{ mesas: [{ b, n, r }], ausencias: { id: "H" | "Z" | "F" } }] }
+ *     rondas: [{ mesas: [{ b, n, r }], ausencias: { id: "H" | "Z" | "F" },
+ *                borrador (la ronda en revisión: solo la ve quien organiza
+ *                hasta que la publica; ver enRevision / publico) }] }
  *
  * Una mesa es { b: id de blancas, n: id de negras o null (bye del pareo),
  * r: resultado }. Los resultados, escritos desde las blancas:
@@ -1007,7 +1011,55 @@
     return null;
   }
 
+  // ---------- Elo FIDE o Elo Nacional ----------
+  // Cada jugador puede llevar los dos (eloFide, eloNac). `elo` es el que usa
+  // el torneo: para el orden inicial, el TRF, los desempates y la variación.
+  // Con `t.eloUso` elegido ("fide" o "nacional") sale del preferido y, si el
+  // jugador no lo tiene, del otro: nadie se queda sin Elo por elegir. Sin
+  // elegir, `elo` queda como se anotó. Ver «Pareo Integral: Elo FIDE o Elo
+  // Nacional, y revisar la ronda antes de publicarla» en
+  // docs/decisiones/juegos-y-torneos.md.
+  const USOS_ELO = ["fide", "nacional"];
+  const numElo = (x) => { const n = Math.round(Number(x) || 0); return n > 0 && n <= 3500 ? n : 0; };
+  // Un jugador de antes (solo `elo`, sin decir de cuál): cuenta como FIDE,
+  // salvo en un torneo válido solo para Elo Nacional.
+  function elosDe(t, j) {
+    if (j.eloFide == null && j.eloNac == null) {
+      const e = numElo(j.elo);
+      return t && t.validoElo === "nacional" ? { fide: 0, nac: e } : { fide: e, nac: 0 };
+    }
+    return { fide: numElo(j.eloFide), nac: numElo(j.eloNac) };
+  }
+  const eloElegido = (e, uso) => (uso === "nacional" ? e.nac || e.fide : e.fide || e.nac);
+  // Deja `elo` de cada jugador según `t.eloUso`. Devuelve a cuántos les cambió.
+  // En equipos no: el Elo del equipo es el promedio de sus tableros.
+  function aplicarElo(t) {
+    if (!USOS_ELO.includes(t.eloUso)) return 0;
+    let n = 0;
+    for (const j of t.jugadores || []) {
+      if (j.integrantes) continue;
+      const x = eloElegido(elosDe(t, j), t.eloUso);
+      if (x !== (Number(j.elo) || 0)) { j.elo = x; n++; }
+    }
+    return n;
+  }
+
+  // ---------- La ronda en revisión ----------
+  // Con «Revisar la ronda antes de publicarla», la ronda recién emparejada
+  // nace con `borrador`: quien organiza la ve, la corrige o la deshace, y
+  // nadie más la ve hasta que toca «Publicar». Solo la última puede estarlo.
+  // Todo lo que sale de la computadora (lo publicado, el enlace en vivo, el
+  // evento, los adjuntos, los capitanes, el proyector) pasa por publico().
+  const enRevision = (t) => !!(t && t.rondas && t.rondas.length && t.rondas[t.rondas.length - 1].borrador);
+  function publico(t) {
+    if (!enRevision(t)) return t;
+    const c = Object.assign({}, t, { rondas: t.rondas.slice(0, -1) });
+    if (t.__id) Object.defineProperty(c, "__id", { value: t.__id });
+    return c;
+  }
+
   const api = {
+    USOS_ELO, elosDe, eloElegido, aplicarElo, enRevision, publico,
     PUNTOS_FIDE, TITULOS, nuevo, ordenInicial, fijarNumeracion, sortearNumeracion, sortearColor, numeros, situacion, puntos, puntosHasta,
     rondaCompleta, participantes, retirosPorIncomparecencia, berger, rondaTodos, rondasTodos, aTrf,
     COLORES_SCHEVENINGEN, MAX_SCHEVENINGEN, equiposScheveningen, rondaScheveningen, rondasScheveningen, marcadorScheveningen,

@@ -24,6 +24,10 @@
     }
     f.elements.validoElo.value = VALIDO_ELO.includes(v.validoElo) ? v.validoElo : "";
     f.elements.provincia.value = PROVINCIAS.includes(v.provincia) ? v.provincia : "";
+    // Elo FIDE o Elo Nacional (T.aplicarElo). En equipos no: el Elo del
+    // equipo es el promedio de sus tableros.
+    f.elements.eloUso.value = T.USOS_ELO.includes(v.eloUso) ? v.eloUso : "";
+    $("pi-elo-uso-caja").hidden = E.esDeEquipos(v);
     // El nombre de un torneo de los JDE es el oficial del evento (etapa y
     // lugar, igual para todos): no se escribe a mano. Se corrige volviendo a
     // elegir la etapa con «Aplicar la configuración de los JDE».
@@ -313,6 +317,11 @@
       if (!(x >= 0 && x <= 9) || Math.round(x * 2) !== x * 2) { e.target.value = v.puntos[k]; return; }
       v.puntos[k] = x;
     } else if (n === "federacion") v.federacion = e.target.value.trim().toUpperCase();
+    else if (n === "eloUso") {
+      if (T.USOS_ELO.includes(e.target.value)) v.eloUso = e.target.value; else delete v.eloUso;
+      const cambiados = T.aplicarElo(v);
+      if (cambiados) Avisos.avisar(tx(v.rondas.length ? "eloUsoCambioTarde" : "eloUsoCambio", { n: cambiados }), { tipo: "info" });
+    }
     else if (n === "validoElo") { if (e.target.value) v.validoElo = e.target.value; else delete v.validoElo; }
     else if (n === "provincia") { if (PROVINCIAS.includes(e.target.value)) v.provincia = e.target.value; else delete v.provincia; }
     else v[n] = e.target.value;

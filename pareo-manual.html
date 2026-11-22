@@ -130,6 +130,7 @@
                 <ul>
                     <li>Cada jugador lleva nombre (apellidos, nombre), Elo FIDE, título, federación, ID FIDE, sexo y fecha de nacimiento. Solo el nombre es obligatorio.</li>
                     <li><strong>Pegar una lista</strong>: uno por línea, <code>Nombre; Elo; Título; Federación; ID FIDE</code>. Sirve copiar columnas de una hoja de cálculo.</li>
+                    <li><strong>Elo FIDE o Elo Nacional</strong>: cada jugador puede llevar los dos. En la ficha Torneo, «Elo para emparejar» elige cuál usa el torneo —para el orden inicial, el TRF, los desempates y la variación de Elo—; quien no tenga el elegido entra con el otro. Sin elegir, queda el que se anotó a cada jugador. Después de emparejar la ronda 1 los números ya no cambian.</li>
                     <li><strong>Los números</strong> salen del orden inicial de FIDE: Elo, después título y después nombre. Quedan fijos al emparejar la ronda 1.</li>
                     <li><strong>Inscripción tardía</strong>: se intercala en el lugar que le toca por Elo, sin cambiar el orden de los demás. En las rondas que no jugó cuenta como ausente con 0; si le corresponde un bye, cámbialo en cada una de esas rondas.</li>
                     <li><strong>Retirar</strong>: deja de emparejarse desde la ronda que todavía no está hecha. Lo que jugó sigue contando. «Vuelve a jugar» lo reincorpora.</li>
@@ -141,6 +142,7 @@
                     <li>Antes de emparejar, marca a quien no juega esa ronda: <strong>bye pedido</strong> (medio punto), <strong>ausente</strong> (0) o <strong>bye de punto entero</strong>. Los retirados ya quedan fuera.</li>
                     <li>«Emparejar la ronda N» calcula los emparejamientos con el Sistema Holandés. Las mesas salen en el orden de FIDE. Si sobra uno, recibe el <strong>bye del pareo</strong>, con los puntos que elegiste.</li>
                     <li>Si no hay forma de emparejar según las reglas (por ejemplo, alguien ya no tiene rivales nuevos), la página lo dice y no empareja.</li>
+                    <li><strong>Revisar la ronda antes de publicarla</strong>: con esa casilla marcada (está junto a «Emparejar la ronda N» y se recuerda en el torneo), la ronda emparejada queda <strong>en revisión</strong>: solo la ves tú. No sale en Torneos en Pareo Integral, ni en el enlace en vivo, ni a los árbitros adjuntos, ni en el proyector. Puedes modificarla o deshacerla, y cuando esté bien, «Publicar la ronda N» la manda a todos.</li>
                     <li>Los resultados: <strong>1-0, ½-½, 0-1</strong>; <strong>+/−</strong> y <strong>−/+</strong> son incomparecencias (gana el que vino); <strong>−/−</strong>, no vino ninguno.</li>
                     <li>Para emparejar una ronda hacen falta todos los resultados de la anterior.</li>
                     <li><strong>Corregir un resultado</strong> de una ronda vieja se puede, pero las rondas siguientes no se vuelven a emparejar.</li>
@@ -319,6 +321,7 @@ node pareo.js standings torneo.trf --tiebreaks BH-C1,BH,SB --lang es</code></pre
                 <ul>
                     <li>Each player has a name (surname, first name), FIDE rating, title, federation, FIDE ID, sex and date of birth. Only the name is required.</li>
                     <li><strong>Paste a list</strong>: one per line, <code>Name; Rating; Title; Federation; FIDE ID</code>. Columns copied from a spreadsheet work too.</li>
+                    <li><strong>FIDE rating or national rating</strong>: each player can have both. In the Tournament tab, “Rating used for pairing” chooses which one the tournament uses —for the starting order, the TRF, the tie-breaks and the rating change—; a player without the chosen one enters with the other. If nothing is chosen, the rating entered for each player stays. After round 1 is paired the numbers no longer change.</li>
                     <li><strong>Pairing numbers</strong> follow the FIDE initial ranking: rating, then title, then name. They are fixed when round 1 is paired.</li>
                     <li><strong>Late entries</strong> are inserted where their rating places them, without changing the order of the others. They count as absent with 0 in the rounds they missed; if they are entitled to a bye, change it in each of those rounds.</li>
                     <li><strong>Withdraw</strong>: the player is no longer paired from the next unpaired round. Games already played still count. “Rejoin” brings them back.</li>
@@ -329,6 +332,7 @@ node pareo.js standings torneo.trf --tiebreaks BH-C1,BH,SB --lang es</code></pre
                 <ul>
                     <li>Before pairing, mark who does not play the round: <strong>requested bye</strong> (half a point), <strong>absent</strong> (0) or <strong>full-point bye</strong>. Withdrawn players are already left out.</li>
                     <li>“Pair round N” computes the pairings with the Dutch System. Boards come out in FIDE board order. If one player is left over, they get the <strong>pairing-allocated bye</strong>, with the points you chose.</li>
+                    <li><strong>Review the round before publishing it</strong>: with that box ticked (next to “Pair round N”; it is remembered in the tournament), the paired round stays <strong>under review</strong>: only you can see it. It does not appear in Pareo Integral Tournaments, the live link, the deputy arbiters' phones or the projector. You can modify or undo it, and when it is right, “Publish round N” sends it to everyone.</li>
                     <li>If the round cannot be paired under the rules (for example, someone has no new opponents left), the page says so and does not pair it.</li>
                     <li>Results: <strong>1-0, ½-½, 0-1</strong>; <strong>+/−</strong> and <strong>−/+</strong> are forfeits (the player who showed up wins); <strong>−/−</strong> means neither came.</li>
                     <li>A round can be paired only when every result of the previous one is in.</li>

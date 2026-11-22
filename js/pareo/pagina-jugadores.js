@@ -39,7 +39,7 @@
     const ul = $("pi-elo-pendientes");
     estado.eloPendientes = estado.eloPendientes.filter((x) => {
       const j = jugador(x.id);
-      return j && !(Number(j.elo) > 0);
+      return j && faltaEloNacional(j);
     });
     ul.replaceChildren();
     ul.hidden = !estado.eloPendientes.length;
@@ -77,7 +77,7 @@
   function usarCandidatoElo(id, c) {
     const j = jugador(id);
     if (!j || !(Number(c.nacional) > 0)) return;
-    j.elo = Number(c.nacional);
+    ponerEloNacional(j, Number(c.nacional));
     if (!j.fideId && c.fideId && /^\d{3,11}$/.test(String(c.fideId))) j.fideId = String(c.fideId);
     guardar();
     pintarJugadores();
@@ -328,12 +328,32 @@
     window.print();
   }
 
+  // Elo FIDE o Elo Nacional (T.elosDe / T.eloElegido): a quién le falta el
+  // Nacional para «Buscar el Elo Nacional» —sin elegir o con el FIDE primero,
+  // a quien no tiene ninguno, como siempre; con el Nacional primero, a quien
+  // no tiene el Nacional—, y cómo se le pone.
+  function faltaEloNacional(j) {
+    const v = t();
+    return v.eloUso === "nacional" ? !(T.elosDe(v, j).nac > 0) : !(Number(j.elo) > 0);
+  }
+  function ponerEloNacional(j, nacional) {
+    const v = t();
+    const e = T.elosDe(v, j);
+    j.eloFide = e.fide;
+    j.eloNac = nacional;
+    j.elo = T.eloElegido({ fide: e.fide, nac: nacional }, v.eloUso);
+  }
+
+  // El campo «Elo FIDE» se llama `elo` (así lo traen las listas pegadas y
+  // los archivos); el Nacional, `eloNac`. `elo` queda con el que usa el
+  // torneo (el FIDE primero, si no se eligió otra cosa).
   function datosJugador(f) {
     const g = (k) => String(f[k] == null ? "" : f[k]).trim();
-    const elo = Math.round(Number(g("elo")) || 0);
+    const num = (k) => { const x = Math.round(Number(g(k)) || 0); return x > 0 && x <= 3500 ? x : 0; };
+    const eloFide = num("elo"), eloNac = num("eloNac");
     return {
       nombre: g("nombre").slice(0, 33), institucion: g("institucion").slice(0, 80), categoria: g("categoria").slice(0, 40),
-      elo: elo > 0 && elo <= 3500 ? elo : 0,
+      elo: T.eloElegido({ fide: eloFide, nac: eloNac }, t() && t().eloUso), eloFide, eloNac,
       titulo: ["GM", "IM", "WGM", "FM", "WIM", "CM", "WFM", "WCM"].includes(g("titulo").toUpperCase()) ? g("titulo").toUpperCase() : "",
       fed: g("fed").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3),
       fideId: g("fideId").replace(/\D/g, "").slice(0, 11),
@@ -448,6 +468,7 @@
 
   async function editarJugador(id) {
     const j = jugador(id);
+    const elos = T.elosDe(t(), j);
     const r = await Avisos.formulario({
       titulo: tx("editarA", { n: j.nombre }),
       aceptar: tx("guardarCambios"),
@@ -455,7 +476,8 @@
         { nombre: "nombre", etiqueta: tx("nombreJugador"), valor: j.nombre, max: 33 },
         { nombre: "institucion", etiqueta: tx("institucion"), valor: j.institucion || "", max: 80 },
         { nombre: "categoria", etiqueta: tx("categoria"), valor: j.categoria || "", max: 40 },
-        { nombre: "elo", etiqueta: "Elo FIDE", valor: String(j.elo || ""), inputmode: "numeric" },
+        { nombre: "elo", etiqueta: tx("eloFideCampo"), valor: String(elos.fide || ""), inputmode: "numeric" },
+        { nombre: "eloNac", etiqueta: tx("eloNacionalCampo"), valor: String(elos.nac || ""), inputmode: "numeric" },
         { nombre: "titulo", etiqueta: tx("titulo"), tipo: "select", valor: j.titulo || "", opciones: [["", "—"]].concat(T.TITULOS.map((x) => [x, x])) },
         { nombre: "fed", etiqueta: tx("fed"), valor: j.fed || "", max: 3 },
         { nombre: "fideId", etiqueta: tx("fideId"), valor: j.fideId || "", inputmode: "numeric", max: 11 },
@@ -472,6 +494,9 @@
     const mesa = Math.round(Number(String(r.mesaFija || "").trim()) || 0);
     d.mesaFija = mesa >= 1 && mesa <= 500 ? mesa : null;
     d.kFide = ["40", "20", "10"].includes(r.kFide) ? Number(r.kFide) : null;
+    // Sin elegir cuál Elo usa el torneo, el que ya tenía no se toca si no
+    // se cambió ninguno de los dos (el de una lista nacional sigue siéndolo).
+    if (!t().eloUso && d.eloFide === elos.fide && d.eloNac === elos.nac) d.elo = Number(j.elo) || 0;
     Object.assign(j, d);
     guardar();
     pintarJugadores();
@@ -610,7 +635,7 @@
     pintarJugadores();
   }
 
-  Object.assign(Pagina, { pintarSelectInstitucion, pintarJugadores, datosJugador, pintarCategorias,
+  Object.assign(Pagina, { pintarSelectInstitucion, pintarJugadores, datosJugador, faltaEloNacional, ponerEloNacional, pintarCategorias,
     agregarJugadores, devolverAlTorneo });
 })();
 
