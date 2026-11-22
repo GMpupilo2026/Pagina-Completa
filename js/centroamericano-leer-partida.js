@@ -14,7 +14,10 @@
      sin inventarle jugadas. Cada jugada dice si se leyó tal cual, se corrigió o es dudosa.
 
    Lo leído de una foto se guarda en este navegador (por foto): volver a abrirla no gasta otra
-   lectura; «Volver a leer la foto» sí. «Descargar la lectura» baja lo que devolvió Vision y lo que
+   lectura; «Volver a leer la foto» sí. «Corregir a mano» deja cambiar, agregar o quitar jugadas en un
+   cuadro (cada una se comprueba con chess.js; la que no es legal no se guarda): lo corregido queda en este
+   navegador, marcado ✎, va al PGN y otra vez a Fair Play. En un torneo de Pareo Integral, ahí mismo, en el
+   cuadro de corregir, «Aprobar y publicar» guarda lo corregido y manda la partida revisada a Pareo Integral y, de ahí, a la página pública del torneo. «Descargar la lectura» baja lo que devolvió Vision y lo que
    salió de eso, para afinar el corrector con lecturas de verdad. Una partida de la transmisión que ya terminó también se
    guarda; la que sigue en juego se vuelve a pedir. Nada de esto anota ni cambia ningún
    resultado: es para revisar. Ver «Leer la partida de las planillas» en
@@ -23,16 +26,19 @@
     "use strict";
 
     const CLAVE = "cam-partida-leida:";
-    const ESTADO_TXT = { leida: "leída tal cual", corregida: "corregida", dudosa: "dudosa" };
-    const MARCA = { leida: "", corregida: " *", dudosa: " ?" };
+    const ESTADO_TXT = { leida: "leída tal cual", corregida: "corregida", dudosa: "dudosa", mano: "puesta a mano" };
+    const MARCA = { leida: "", corregida: " *", dudosa: " ?", mano: " ✎" };
     const ES = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
     const enEspanol = (san) => String(san).replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/, (m, p) => "=" + ES[p]);
+    const EN = { R: "K", D: "Q", T: "R", A: "B", C: "N" };
+    const enIngles = (san) => String(san).replace(/^[RDTAC]/, (p) => EN[p]).replace(/=([DTAC])/, (m, p) => "=" + EN[p]);
     const numero = (i) => Math.floor(i / 2) + 1 + (i % 2 ? "…" : ".");
     const deQuien = (i) => "jugada " + (Math.floor(i / 2) + 1) + (i % 2 ? " de las negras" : " de las blancas");
     const FUENTE_MS = 10 * 60 * 1000;  // cada cuánto se vuelve a preguntar si una mesa está en la transmisión
     const FUENTE_ERROR_MS = 60 * 1000;  // si Lichess no contestó, se vuelve a probar al minuto
 
     const fuentes = new Map();   // ruta → { estado: "buscando" | "transmision" | "foto" | "error", h, cuando, texto }
+    const fallosAprobar = new Map();   // ruta → por qué no se pudo aprobar (se dice una vez, al repintar la fila)
     const abiertos = new Map();  // ruta → la fila de debajo, con la partida (se conserva al repintar la tabla)
 
     function guardado(p) {
@@ -203,6 +209,72 @@
         }
     }
 
+    // ------------------------------------------------------------------ corregir a mano
+
+    const RESULTADOS = { "1-0": "1-0", "0-1": "0-1", "1/2-1/2": "1/2-1/2", "½-½": "1/2-1/2", "1/2": "1/2-1/2" };
+
+    /* Lo que va en el cuadro de «Corregir a mano»: las jugadas en español, como se ven en la lista, sin las marcas. */
+    function textoParaCorregir(datos) {
+        let t = "";
+        datos.resultado.jugadas.forEach((j, i) => { t += (i % 2 ? "" : (i / 2 + 1) + ". ") + enEspanol(j.san) + (i % 2 ? "\n" : " "); });
+        return t.trim() + (datos.resultadoMano ? "\n" + datos.resultadoMano : "");
+    }
+
+    /* Lee lo escrito en el cuadro: jugadas en español (R D T A C) o en inglés (K Q R B N), con o sin números, y al
+       final, si se quiere, el resultado. Cada jugada se comprueba con chess.js en su posición: la primera que no es
+       legal corta, y no se guarda nada. «Rd1» se prueba primero como rey (español) y después como torre (inglés). */
+    function leerCorreccion(texto) {
+        const palabras = String(texto || "").replace(/\{[^}]*\}/g, " ").replace(/\$\d+/g, " ")
+            .replace(/\d+\s*(?:\.+|…)/g, " ").split(/\s+/).filter((x) => x && !/^[*?✎…]+$/.test(x));
+        let resultado = null;
+        if (palabras.length && RESULTADOS[palabras[palabras.length - 1]]) resultado = RESULTADOS[palabras.pop()];
+        const g = new window.Chess();
+        const sans = [];
+        for (const palabra of palabras) {
+            const limpia = palabra.replace(/[!?*✎]+$/, "").replace(/^[0o]-[0o]-[0o]/i, "O-O-O").replace(/^[0o]-[0o]/i, "O-O");
+            const m = g.move(enIngles(limpia), { sloppy: true }) || g.move(limpia, { sloppy: true });
+            if (!m) return { error: "La " + deQuien(sans.length) + " («" + palabra + "») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar." };
+            sans.push(m.san);
+        }
+        if (!sans.length) return { error: "No hay ninguna jugada escrita." };
+        return { sans, resultado };
+    }
+
+    /* Pone la partida corregida en lugar de la leída. La jugada que quedó igual en su lugar conserva cómo se leyó; la
+       que cambió (o es nueva) queda «puesta a mano». Lo leído de la foto se guarda aparte, para poder volver. */
+    function aplicarCorreccion(datos, c) {
+        const r = datos.resultado;
+        if (!datos.original) datos.original = JSON.parse(JSON.stringify(r));
+        const antes = r.jugadas;
+        const jugadas = c.sans.map((san, i) => (antes[i] && antes[i].san === san ? antes[i] : { san, estado: "mano", escrito: [] }));
+        // una partida que estaba cortada y se completó a mano (más jugadas, o con su resultado) deja de ser ilegible
+        let ilegibleDesde = r.ilegibleDesde;
+        if (ilegibleDesde !== null) ilegibleDesde = jugadas.length > antes.length || c.resultado ? null : jugadas.length;
+        datos.resultado = Object.assign({}, r, { jugadas, ilegibleDesde });
+        datos.resultadoMano = c.resultado;
+    }
+
+    // ------------------------------------------------------------------ aprobar y publicar
+
+    /* Solo los torneos de Pareo Integral: la partida aprobada viaja por la cola de Pareo (la función de la base
+       centroamericano_partida_aprobar comprueba que el torneo es de quien aprueba), el Pareo del árbitro principal la
+       pasa a su torneo y la publicación automática la lleva a la página pública. Los de chess-results no tienen dónde.
+       Ver «Aprobar el PGN: a Pareo Integral y a la página del torneo» en docs/decisiones/juegos-y-torneos.md. */
+    const pareoDe = (p, ctx) => { const t = ctx.torneoDe ? ctx.torneoDe(p.tnr) : null; return t && t.fuente === "pareo" && t.pareo_id ? t.pareo_id : null; };
+    // lo que ve el público: sin las marcas de «dudosa» (quien aprueba ya la revisó)
+    const pgnParaPublicar = (p, datos, ctx) => pgnDe(p, datos, ctx).replace(/\s*\{dudosa\}/g, "").trim();
+
+    /* ¿Ya está en el torneo publicado? Se mira la mesa (la física menos la inicial del torneo) en lo publicado. */
+    async function yaPublicada(p, pareoId, pgn) {
+        const { data, error } = await window.sb.from("pareo_publicados").select("datos").eq("id", pareoId).maybeSingle();
+        if (error || !data) return null;
+        const d = data.datos || {};
+        const base = Number(d.mesaInicial) > 1 ? Math.floor(Number(d.mesaInicial)) : 1;
+        const R = (Array.isArray(d.rondas) ? d.rondas : [])[Number(p.ronda) - 1];
+        const m = R && Array.isArray(R.mesas) ? R.mesas[Number(p.mesa) - base] : null;
+        return !!m && typeof m.pgn === "string" && m.pgn.trim() === pgn;
+    }
+
     function pgnDe(p, datos, ctx) {
         if (datos.fuente === "transmision") return datos.pgnTexto;
         const enfrentamiento = ctx.enfrentamiento(p).split(" vs ");
@@ -210,12 +282,13 @@
         datos.resultado.jugadas.forEach((j) => g.move(j.san));
         let resultado = "*";
         if (datos.resultado.ilegibleDesde === null && g.in_checkmate()) resultado = g.turn() === "w" ? "0-1" : "1-0";
+        else if (datos.resultadoMano) resultado = datos.resultadoMano;   // el que se escribió al corregir a mano
         return window.PlanillaReconstruir.aPgn(window.Chess, datos.resultado, {
             Event: ctx.nombreTorneo(p.tnr), Site: "Centroamericano 2026", Round: String(p.ronda),
             // el día de la foto, en hora de Costa Rica (AAAA.MM.DD)
             Date: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date(p.subida)).replace(/-/g, "."),
             White: enfrentamiento[0] || "?", Black: enfrentamiento[1] || "?", Result: resultado,
-            Annotator: "Leída de la foto de las planillas (mesa " + p.mesa + ")",
+            Annotator: "Leída de la foto de las planillas (mesa " + p.mesa + ")" + (datos.original ? " y corregida a mano" : ""),
         });
     }
 
@@ -237,7 +310,7 @@
                 el("p", { class: "cam-lp-titular", texto: r.ilegibleDesde === null
                     ? "Leída de la foto: la partida entera, " + js.length + " medias jugadas."
                     : js.length ? "Leída de la foto: se pudieron salvar " + js.length + " medias jugadas, hasta la " + deQuien(js.length - 1) + "." : "Leída de la foto: no se pudo reproducir ninguna jugada." }),
-                el("p", { texto: cuenta("leida") + " leídas tal cual · " + cuenta("corregida") + " corregidas (*) · " + cuenta("dudosa") + " dudosas (?)" + (r.hojas === 2 ? " · se leyeron las dos planillas" : r.hojas === 1 ? " · se leyó una sola planilla" : "") }),
+                el("p", { texto: cuenta("leida") + " leídas tal cual · " + cuenta("corregida") + " corregidas (*) · " + cuenta("dudosa") + " dudosas (?)" + (cuenta("mano") ? " · " + cuenta("mano") + " puestas a mano (✎)" : "") + (r.hojas === 2 ? " · se leyeron las dos planillas" : r.hojas === 1 ? " · se leyó una sola planilla" : "") }),
                 datos.metodo === "filas" ? el("p", { texto: "No se encontraron los números impresos de la planilla: se leyó por filas, que es menos seguro." }) : null);
             const fp = el("p", { class: "cam-lp-fair-play", "data-ok": datos.fairPlay && datos.fairPlay.ok ? "si" : "no", texto: datos.fairPlay ? datos.fairPlay.texto : "Fair Play todavía no tiene esta partida." });
             const otraVez = datos.fairPlay && (datos.fairPlay.ok || datos.fairPlay.corta) ? null : el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "mandar-fair-play", onclick: async (e) => {
@@ -276,7 +349,7 @@
             type: "button", class: "cam-lp-jugada cam-lp-" + j.estado, "data-ply": String(i),
             title: deFoto ? ESTADO_TXT[j.estado] + (j.escrito && j.escrito.length ? " · escrito: " + j.escrito.join(" | ") : "") : null,
             onclick: () => ir(i + 1),
-        }, enEspanol(j.san) + MARCA[j.estado]));
+        }, enEspanol(j.san) + MARCA[j.estado], j.estado === "mano" ? el("span", { class: "sr-only", texto: " puesta a mano" }) : null));
         for (let i = 0; i < botonesJ.length; i += 2) {
             lista.append(el("li", {}, el("span", { class: "cam-lp-num", texto: (i / 2 + 1) + "." }), botonesJ[i], botonesJ[i + 1] || null));
         }
@@ -299,12 +372,112 @@
             ctl("▶", "Jugada siguiente", () => ir(pos + 1)), ctl("⏭", "Al final", () => ir(js.length)));
         const zona = el("div", { class: "cam-lp-zona" },
             el("div", { class: "cam-lp-izq" }, el("div", { class: "cine-tablero-marco cam-lp-marco" }, tablero), controles, linea),
-            el("div", { class: "cam-lp-der" }, deFoto ? el("p", { class: "cam-lp-leyenda", texto: "Sin marca: leída tal cual · * corregida · ? dudosa (revísala en la foto)" }) : null, lista));
+            el("div", { class: "cam-lp-der" }, deFoto ? el("p", { class: "cam-lp-leyenda", texto: "Sin marca: leída tal cual · * corregida · ? dudosa (revísala en la foto) · ✎ puesta a mano" }) : null, lista));
         zona.addEventListener("keydown", (e) => {
             if (e.key === "ArrowLeft") { e.preventDefault(); ir(pos - 1); }
             if (e.key === "ArrowRight") { e.preventDefault(); ir(pos + 1); }
         });
         caja.append(zona);
+
+        // «Corregir a mano»: las jugadas en un cuadro, para arreglar lo que el lector leyó mal o completar lo ilegible.
+        // En un torneo de Pareo Integral, ahí mismo se aprueba: «Aprobar y publicar» guarda lo corregido y manda la
+        // partida a Pareo Integral y a la página pública del torneo (lo pidió así el dueño: se aprueba donde se corrige).
+        const pareoId = deFoto ? pareoDe(p, ctx) : null;
+        const idMano = "lp-mano-" + p.ruta.replace(/[^A-Za-z0-9]/g, "-");
+        const cuadro = el("textarea", { class: "cam-campo cam-lp-mano-cuadro", id: idMano + "-cuadro", rows: "8", spellcheck: "false", autocapitalize: "off", autocomplete: "off", "aria-describedby": idMano + "-ayuda" });
+        const falloMano = el("p", { class: "cam-fallo", role: "alert" });
+        // lo escrito en el cuadro, comprobado; si una jugada no es legal lo dice y devuelve null
+        const leerCuadro = () => {
+            const c = leerCorreccion(cuadro.value);
+            if (!c.error) return c;
+            falloMano.textContent = c.error; cuadro.setAttribute("aria-invalid", "true"); cuadro.focus();
+            return null;
+        };
+        const editor = el("div", { class: "cam-lp-mano-editor", id: idMano, hidden: true },
+            el("label", { for: idMano + "-cuadro", class: "cam-lp-mano-rotulo", texto: "Las jugadas de la partida" }),
+            cuadro,
+            el("p", { class: "cam-lp-nota", id: idMano + "-ayuda", texto: "Cambia, agrega o quita jugadas. Las piezas, en español (R D T A C) o en inglés (K Q R B N); los números son opcionales. Al final puedes poner el resultado: 1-0, 0-1 o 1/2-1/2. Cada jugada se comprueba en el tablero: si una no es legal, se dice cuál y no se guarda."
+                + (pareoId ? " «Aprobar y publicar» guarda lo que está en el cuadro y lo manda a Pareo Integral y a la página pública del torneo." : "") }),
+            falloMano,
+            el("div", { class: "cam-acciones" },
+                pareoId ? el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "aprobar-pgn", onclick: async (e) => {
+                    const c = leerCuadro();
+                    if (!c) return;
+                    const boton = e.currentTarget;
+                    // lo que está en el cuadro es lo que se aprueba: si cambió algo, primero queda guardado como corrección
+                    const cambio = c.sans.join(" ") !== js.map((x) => x.san).join(" ") || (c.resultado || null) !== (datos.resultadoMano || null);
+                    if (cambio) { aplicarCorreccion(datos, c); guardar(p, datos); }
+                    const rr = datos.resultado;
+                    const dudosas = rr.jugadas.filter((x) => x.estado === "dudosa").length;
+                    const si = await window.Avisos.confirmar(
+                        "La partida de la mesa " + p.mesa + " (" + ctx.enfrentamiento(p) + ", ronda " + p.ronda + ") se carga en Pareo Integral y queda a la vista del público en la página del torneo."
+                        + (dudosas ? " Todavía tiene " + dudosas + (dudosas === 1 ? " jugada dudosa" : " jugadas dudosas") + " (?): revísala en la foto antes de publicarla." : "")
+                        + (rr.ilegibleDesde !== null ? " Está incompleta: llega hasta la " + deQuien(rr.jugadas.length - 1) + "." : ""),
+                        { titulo: "¿Aprobar y publicar esta partida?", aceptar: "Aprobar y publicar", cancelar: "Todavía no" });
+                    if (si) {
+                        boton.disabled = true;
+                        const paraPublicar = pgnParaPublicar(p, datos, ctx);
+                        const { data, error } = await window.sb.rpc("centroamericano_partida_aprobar", { p_tnr: p.tnr, p_ronda: Number(p.ronda), p_mesa: Number(p.mesa), p_pgn: paraPublicar });
+                        if (error || !data || !data.ok) {
+                            fallosAprobar.set(p.ruta, "No se pudo aprobar: " + ((error && error.message) || "la base no contestó") + ". No se publicó nada" + (cambio ? "; la corrección sí quedó guardada." : "."));
+                        } else {
+                            datos.aprobada = { cuando: new Date().toISOString(), pgn: paraPublicar };
+                            guardar(p, datos);
+                        }
+                    }
+                    // «Todavía no» sin haber cambiado nada: el cuadro sigue abierto, como estaba
+                    if (!si && !cambio) return;
+                    if (cambio) await trasCorregir(); else pintar(caja, p, datos, ctx, acciones);
+                } }, "Aprobar y publicar") : null,
+                el("button", { type: "button", class: "cam-btn cam-btn-chico" + (pareoId ? " cam-btn-claro" : ""), "data-accion": "guardar-mano", onclick: async (e) => {
+                    const c = leerCuadro();
+                    if (!c) return;
+                    e.currentTarget.disabled = true;
+                    aplicarCorreccion(datos, c);
+                    await trasCorregir();
+                } }, pareoId ? "Guardar sin publicar" : "Guardar la corrección"),
+                el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "cancelar-mano", onclick: () => abrirEditor(false) }, "Cancelar")));
+        const botonMano = deFoto ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "corregir-a-mano", "aria-expanded": "false", "aria-controls": idMano, onclick: () => abrirEditor(editor.hidden) }, pareoId ? "Corregir y aprobar" : "Corregir a mano") : null;
+        function abrirEditor(abrir) {
+            editor.hidden = !abrir;
+            botonMano.setAttribute("aria-expanded", abrir ? "true" : "false");
+            if (!abrir) { botonMano.focus(); return; }
+            cuadro.value = textoParaCorregir(datos);
+            cuadro.removeAttribute("aria-invalid");
+            falloMano.textContent = "";
+            cuadro.focus();
+        }
+        // la partida cambió a mano: se guarda en este navegador, va otra vez a Fair Play (la que mide es la corregida) y se repinta
+        async function trasCorregir() {
+            guardar(p, datos);
+            if (datos.resultado.jugadas.length >= MIN_FAIR_PLAY || !(datos.fairPlay && datos.fairPlay.ok)) datos.fairPlay = await mandarAFairPlay(p, datos);
+            guardar(p, datos);
+            pintar(caja, p, datos, ctx, acciones);
+        }
+
+        // En qué va la aprobación (escrito, no solo en color) y el enlace a la página pública. El botón está en el cuadro de corregir.
+        let zonaAprobar = null;
+        if (pareoId && js.length) {
+            const paraPublicar = pgnParaPublicar(p, datos, ctx);
+            const vigente = !!datos.aprobada && datos.aprobada.pgn === paraPublicar;
+            const fallo = fallosAprobar.get(p.ruta);
+            fallosAprobar.delete(p.ruta);
+            const estadoAp = el("p", { class: "cam-lp-aprobada-estado", role: "status", "data-estado": fallo ? "fallo" : vigente ? "enviada" : datos.aprobada ? "cambio" : "sin-aprobar",
+                texto: fallo || (vigente ? "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · Comprobando si ya está en la página del torneo…"
+                    : datos.aprobada ? "⚠ La partida cambió después de aprobarla: lo que ve el público es la versión anterior. Para publicar esta, apruébala otra vez en «Corregir y aprobar»."
+                        : "Todavía no está aprobada: el público no la ve. Se aprueba en «Corregir y aprobar», con las jugadas a la vista.") });
+            zonaAprobar = el("div", { class: "cam-lp-aprobar" }, estadoAp,
+                el("div", { class: "cam-acciones" },
+                    el("a", { class: "cam-lp-enlace", href: "torneos-pareo.html#t=" + encodeURIComponent(pareoId) + "&v=rondas", target: "_blank", rel: "noopener", "data-accion": "ver-pagina-torneo" }, "Ver la página pública del torneo")));
+            if (vigente && !fallo) {
+                yaPublicada(p, pareoId, paraPublicar).then((ya) => {
+                    estadoAp.dataset.estado = ya ? "publicada" : "enviada";
+                    estadoAp.textContent = "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · " + (ya
+                        ? "Ya está en Pareo Integral y en la página pública del torneo."
+                        : "Va en camino: Pareo Integral la toma cuando la computadora del árbitro principal tiene el torneo abierto, y de ahí sale sola a la página del torneo.");
+                }).catch(() => { estadoAp.textContent = "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · No se pudo comprobar si ya está en la página del torneo."; });
+            }
+        }
 
         const pgn = pgnDe(p, datos, ctx);
         // sin tildes ni eñes en el NOMBRE del archivo (algunos navegadores lo cambian por «download»); dentro, tal cual
@@ -321,6 +494,14 @@
                 const b = e.currentTarget;
                 try { await navigator.clipboard.writeText(pgn); b.textContent = "PGN copiado ✓"; } catch (err) { ctx.avisar("No se pudo copiar: bájalo con «Descargar el PGN».", true); }
             } }, "Copiar el PGN"),
+            botonMano,
+            deFoto && datos.original ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "deshacer-mano", onclick: async (e) => {
+                e.currentTarget.disabled = true;
+                datos.resultado = datos.original;
+                delete datos.original;
+                delete datos.resultadoMano;
+                await trasCorregir();
+            } }, "Volver a lo leído de la foto") : null,
             deFoto ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "bajar-lectura", onclick: () => {
                 if (!datos.palabras) { ctx.avisar("Esta lectura se guardó antes de que se pudiera descargar: toca «Volver a leer la foto» y después descárgala.", true); return; }
                 bajar(JSON.stringify(lecturaParaRevisar(p, datos, ctx), null, 1), "application/json", "lectura-mesa-" + String(p.mesa).padStart(2, "0") + "-ronda-" + p.ronda + "-" + p.tnr + ".json");
@@ -328,8 +509,10 @@
             deFoto
                 ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "volver-a-leer", onclick: acciones.leerFoto }, "Volver a leer la foto")
                 : el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "actualizar-transmision", onclick: acciones.generar }, "Actualizar desde la transmisión")),
+            deFoto ? editor : null,
+            zonaAprobar,
             el("p", { class: "cam-lp-nota", texto: deFoto
-                ? "Leída " + window.HoraCR.fechaHora(datos.leida) + ". Es una ayuda para revisar: nada de esto cambia ningún resultado. «Volver a leer» gasta otra lectura."
+                ? "Leída " + window.HoraCR.fechaHora(datos.leida) + ". Es una ayuda para revisar: nada de esto cambia ningún resultado. «Volver a leer» gasta otra lectura" + (datos.original ? " y borra lo corregido a mano, que queda guardado solo en este navegador." : ".")
                 : "Traída " + window.HoraCR.fechaHora(datos.leida) + " de la transmisión: son las jugadas del tablero electrónico, sin leer ninguna planilla." }));
         ir(js.length);
     }
@@ -338,8 +521,12 @@
        Trae lo que está escrito en la planilla, también los nombres del encabezado: es para quien organiza y para
        revisar, nunca para el repositorio. */
     function lecturaParaRevisar(p, datos, ctx) {
+        // `partida` es siempre lo que salió del lector; si se corrigió a mano, `corregidaAMano` trae cómo quedó (sirve de
+        // respuesta buena para afinar el corrector)
         return window.PlanillaReconstruir.lectura("Lectura de la foto de las planillas («Generar PGN», Centroamericano 2026)",
-            { torneo: ctx.nombreTorneo(p.tnr), tnr: p.tnr, ronda: p.ronda, mesa: p.mesa, subida: p.subida }, datos);
+            { torneo: ctx.nombreTorneo(p.tnr), tnr: p.tnr, ronda: p.ronda, mesa: p.mesa, subida: p.subida,
+                corregidaAMano: datos.original ? { jugadas: datos.resultado.jugadas.map((j) => j.san), resultado: datos.resultadoMano || null } : null },
+            datos.original ? Object.assign({}, datos, { resultado: datos.original }) : datos);
     }
 
     async function generar(p, caja, ctx, opciones) {
@@ -372,7 +559,10 @@
                 }
             }
             if (!datos) {
+                // lo que ya se aprobó sigue publicado aunque se vuelva a leer la foto: se conserva para decirlo
+                const previa = guardado(p);
                 datos = await deLaFoto(p, decir);
+                if (previa && previa.aprobada) datos.aprobada = previa.aprobada;
                 decir("Mandando la partida a Fair Play…");
                 datos.fairPlay = await mandarAFairPlay(p, datos);
                 guardar(p, datos);

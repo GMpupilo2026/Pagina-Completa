@@ -182,7 +182,29 @@
     return "bitacora-arbitro-" + base + (ev ? "-" + ev : "") + "." + ((F && F.extension) || "pdf");
   }
 
-  const api = { armar, nombreArchivo, detalleDe, reloj };
+  // Los grupos del filtro de «Lo que se ha anotado en tus mesas» (la tablet del árbitro): cada línea cae en UNO solo.
+  // Una línea de tipo «nota» se reparte por su artículo (control de tiempos, llegó tarde, se levantó, comunicado);
+  // lo que no es nada de eso va a «Notas e incidencias». Las anuladas siguen en su grupo: el registro no se esconde.
+  const GRUPOS = [
+    { clave: "resultado", texto: "Resultados" },
+    { clave: "ilegal", texto: "Ilegales e irregularidades" },
+    { clave: "tiempo", texto: "Controles de tiempo" },
+    { clave: "tarde", texto: "Llegadas tarde" },
+    { clave: "levanto", texto: "Se levantó" },
+    { clave: "comunicado", texto: "Comunicados" },
+    { clave: "nota", texto: "Notas e incidencias" },
+  ];
+  function grupoDe(f) {
+    if (f.tipo === "resultado" || f.tipo === "correccion") return "resultado";
+    if (f.tipo === "ilegal" || f.tipo === "irregularidad") return "ilegal";
+    if (nota(f, "Control de tiempos") || (f.tipo === "nota" && /^Control de tiempos/.test(f.texto || ""))) return "tiempo";
+    if (nota(f, "Llegó tarde")) return "tarde";
+    if (nota(f, "Levantó")) return "levanto";
+    if (nota(f, "Comunicado")) return "comunicado";
+    return "nota";
+  }
+
+  const api = { armar, nombreArchivo, detalleDe, reloj, GRUPOS, grupoDe };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.CentroamericanoBitacora = api;
 })(typeof self !== "undefined" ? self : this);

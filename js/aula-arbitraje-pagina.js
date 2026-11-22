@@ -1,8 +1,9 @@
 /* Aula de Arbitraje (aula-arbitraje.html): estudiar el reglamento y ponerlo
    en práctica.
 
-   Cinco partes, cada una con su dirección para mandar el enlace ya abierto
+   Seis partes, cada una con su dirección para mandar el enlace ya abierto
    (#estudiar, #ficha-<id>, #practicar-<tipo>, #casos, #caso-<id>,
+   #reales, #real-<id>,
    #calculadoras, #reloj):
    - Estudiar: las fichas (js/aula-arbitraje/contenido*.js) y, al principio
      de cada número de la revista, su portada con el PDF, que se baja solo
@@ -15,6 +16,9 @@
      reloj de js/aula-arbitraje/reloj.js para dejarlo como debe quedar, la
      secuencia de jugadas de una repetición, la tabla de un torneo para
      calcular los desempates o la lista de rivales para calcular una norma.
+   - Casos reales: incidentes de torneos de verdad (Kasparov–Polgar,
+     Carlsen–Inarkiev…), con su video y sus fuentes, en tres preguntas
+     (js/aula-arbitraje/casos-reales.js; ver «CASOS REALES» más abajo).
    - Calculadoras: desempates (el motor de Pareo Integral), normas
      (js/normas-titulo.js) y rendimiento, cada una con su fórmula a la vista.
    - Reloj: el reloj suelto y la calculadora del método proporcional.
@@ -218,7 +222,7 @@
     }
     function pintarRuta() {
         const r = (location.hash || "#estudiar").slice(1);
-        const parte = r.startsWith("ficha-") ? "estudiar" : r.startsWith("caso-") ? "casos" : r.split("-")[0];
+        const parte = r.startsWith("ficha-") ? "estudiar" : r.startsWith("caso-") ? "casos" : r.startsWith("real-") ? "reales" : r.split("-")[0];
         qa("[data-aula-tab]", document).forEach((a) => {
             if (a.dataset.aulaTab === parte) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
         });
@@ -226,6 +230,8 @@
         if (r.startsWith("caso-")) return vistaCaso(r.slice(5));
         if (r.startsWith("practicar")) return vistaPracticar(r.slice(10) || "preguntas");
         if (r === "casos") return vistaCasos();
+        if (r.startsWith("real-")) return vistaReal(r.slice(5));
+        if (r === "reales") return vistaReales();
         if (r.startsWith("calculadoras")) return vistaCalculadoras(r.slice(13) || "desempates");
         if (r === "reloj") return vistaReloj();
         return vistaEstudiar();
@@ -751,6 +757,113 @@
         }
         q("#aula-ejsel", z).addEventListener("change", elegir);
         elegir();
+    }
+
+    /* ---------- CASOS REALES ----------
+       Incidentes que de verdad pasaron (js/aula-arbitraje/casos-reales.js),
+       con su video y sus fuentes: los hechos hasta el momento de actuar, tres
+       preguntas de una en una (qué compruebas, qué decides, qué haces
+       después) y, al final, qué pasó de verdad y de dónde sale cada dato.
+       - El video no se carga hasta que se pulsa «Ver el video»: antes, la
+         página no le pide nada a YouTube. Va por youtube-nocookie, con la
+         dirección que arma js/video-embebido.js (la misma copia de la TV).
+       - Las opciones se barajan con una semilla sacada del id del caso y del
+         número de pregunta: la correcta no queda siempre en el mismo lugar, y
+         dos visitas la ven igual.
+       - El banco es nuestro, pero el texto va escapado igual (esc). */
+    const REALES = window.AULA_CASOS_REALES || [];
+    function ordenFijo(n, texto) {
+        let h = 2166136261;
+        for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 16777619); }
+        let s = (h >>> 0) || 1;
+        const idx = Array.from({ length: n }, (_, i) => i);
+        for (let i = n - 1; i > 0; i--) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; const j = s % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+        return idx;
+    }
+    function vistaReales() {
+        const p = avance().reales || {};
+        pintar('<h2 class="aula-titulo">Casos reales</h2><p class="aula-intro">Incidentes que de verdad pasaron en torneos, con su video cuando lo hay. Te contamos los hechos hasta el momento en que el árbitro tiene que actuar, y decides tú: qué compruebas, qué resuelves y qué haces después. Cada respuesta trae el artículo de las Leyes del Ajedrez vigentes; cuando entonces regía otra regla, el caso lo dice.</p>' +
+            '<div class="aula-rejilla">' + REALES.map((c) => {
+                const st = p[c.id];
+                const chip = st ? '<span class="aula-chip ' + (st.aciertos === st.total ? "ok" : "aviso") + '">' + st.aciertos + " de " + st.total + " a la primera</span>" : "";
+                return '<article class="aula-tarjeta" data-real="' + esc(c.id) + '"><span class="aula-art">' + esc(c.tema) + "</span><h3>" + esc(c.titulo) + "</h3><p>" + esc(c.partida + " · " + c.torneo) + "</p><p>" + esc(c.resumen) + "</p>" +
+                    '<div class="aula-pie"><a class="aula-btn aula-btn-pri" href="#real-' + esc(c.id) + '">Resolver</a>' + (c.video || c.videoEnlace ? '<span class="aula-chip">Con video</span>' : "") + chip + "</div></article>";
+            }).join("") + "</div>");
+    }
+
+    function vistaReal(id) {
+        const c = REALES.find((x) => x.id === id);
+        if (!c) return vistaReales();
+        const parrafos = (l) => l.map((t) => "<p>" + esc(t) + "</p>").join("");
+        let video = "";
+        if (c.video) {
+            video = '<div class="aula-paso"><h3>El video</h3><p>«' + esc(c.video.titulo) + "», de " + esc(c.video.canal) + "." + (c.video.momento ? " " + esc(c.video.momento) : "") + "</p>" +
+                '<div data-video><button type="button" class="aula-btn aula-btn-pri" id="aula-video-btn">▶ Ver el video</button><p class="aula-nota">Se carga desde YouTube, en su modo de privacidad mejorada, solo si lo pulsas. Los derechos del video son de quien lo publicó.</p></div>' +
+                '<p><a class="aula-enlace" href="https://www.youtube.com/watch?v=' + encodeURIComponent(c.video.id) + (c.video.inicio ? "&amp;t=" + Number(c.video.inicio) + "s" : "") + '" target="_blank" rel="noopener">Abrirlo en YouTube ↗</a></p></div>';
+        } else if (c.videoEnlace) {
+            video = '<div class="aula-paso"><h3>El video</h3><p>' + esc(c.videoEnlace.texto) + '</p><p><a class="aula-enlace" href="' + esc(c.videoEnlace.url) + '" target="_blank" rel="noopener">Ver el video en ' + esc(c.videoEnlace.sitio) + " ↗</a></p></div>";
+        }
+        pintar('<p class="aula-eyebrow"><a href="#reales">Casos reales</a> · ' + esc(c.tema) + '</p><h2 class="aula-titulo">' + esc(c.titulo) + '</h2><p class="aula-intro">' + esc([c.partida, c.torneo, c.fecha, c.ritmo].filter(Boolean).join(" · ")) + "</p>" +
+            '<div class="aula-caso sin-reloj"><section class="aula-escena" aria-label="El caso"><div class="aula-relato" data-hechos>' + parrafos(c.hechos) + "</div>" + video +
+            '<div data-pasos></div><div data-desenlace hidden></div></section></div>');
+
+        const btnVideo = q("#aula-video-btn");
+        if (btnVideo) btnVideo.addEventListener("click", () => {
+            const v = window.VideoEmbebido && window.VideoEmbebido.leer("https://www.youtube.com/watch?v=" + c.video.id);
+            if (!v || v.kind !== "youtube") return;
+            const ifr = document.createElement("iframe");
+            ifr.src = v.embedUrl + "?rel=0" + (c.video.inicio ? "&start=" + Number(c.video.inicio) : "");
+            ifr.title = "Video: " + c.video.titulo;
+            ifr.className = "aula-video";
+            ifr.setAttribute("allow", "encrypted-media; picture-in-picture; fullscreen");
+            ifr.setAttribute("allowfullscreen", "");
+            ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+            q("[data-video]").replaceChildren(ifr);
+            ifr.focus();
+        });
+
+        let aciertos = 0;
+        function paso(k) {
+            const ps = c.pasos[k];
+            const caja = document.createElement("div");
+            caja.className = "aula-paso";
+            caja.dataset.paso = String(k);
+            caja.innerHTML = '<h3 tabindex="-1">Pregunta ' + (k + 1) + " de " + c.pasos.length + '</h3><p class="aula-enunciado">' + esc(ps.pregunta) + "</p>" +
+                '<div class="aula-opciones">' + ordenFijo(ps.opciones.length, c.id + "#" + k).map((i) => '<button type="button" data-i="' + i + '">' + esc(ps.opciones[i]) + "</button>").join("") + "</div>" +
+                '<div data-fb aria-live="polite"></div>';
+            q("[data-pasos]").appendChild(caja);
+            if (k > 0) q("h3", caja).focus();
+            qa(".aula-opciones button", caja).forEach((b) => b.addEventListener("click", () => {
+                const i = Number(b.dataset.i), ok = i === ps.correcta;
+                if (ok) aciertos++;
+                elegirOpcion(caja, ps.correcta, i);
+                const fb = q("[data-fb]", caja);
+                fb.innerHTML = '<div class="aula-fb ' + (ok ? "ok" : "mal") + '"><p><b>' + (ok ? "Correcto." : "No es correcto.") + "</b> " + esc(ps.explicacion) + '</p><p class="aula-nota">Fuente: ' + esc(ps.fuente) + "</p></div>";
+                if (k + 1 < c.pasos.length) {
+                    const sig = document.createElement("button");
+                    sig.type = "button";
+                    sig.className = "aula-btn aula-btn-pri";
+                    sig.textContent = "Siguiente pregunta →";
+                    sig.addEventListener("click", () => { sig.remove(); paso(k + 1); });
+                    fb.appendChild(sig);
+                } else {
+                    anotar("reales", c.id, { aciertos, total: c.pasos.length });
+                    desenlace();
+                }
+            }, { once: true }));
+        }
+        function desenlace() {
+            const i = REALES.indexOf(c), sig = REALES[(i + 1) % REALES.length];
+            const d = q("[data-desenlace]");
+            d.innerHTML = '<div class="aula-paso"><h3 tabindex="-1">Qué pasó de verdad</h3><p data-marcador><b>Acertaste ' + aciertos + " de " + c.pasos.length + " a la primera.</b></p>" + parrafos(c.desenlace) +
+                (c.hoy ? '<div class="aula-norma"><b>¿Y con el reglamento de hoy?</b> ' + esc(c.hoy) + "</div>" : "") +
+                '<h3>De dónde sale cada dato</h3><ul class="aula-fuentes">' + c.fuentes.map((f) => '<li><a class="aula-enlace" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.texto) + " ↗</a></li>").join("") + "</ul>" +
+                '<div class="aula-fila-ctrl">' + (sig && sig !== c ? '<a class="aula-btn aula-btn-pri" data-siguiente href="#real-' + esc(sig.id) + '">Siguiente caso: ' + esc(sig.titulo) + " →</a>" : "") +
+                '<a class="aula-btn aula-btn-sec" href="#reales">Todos los casos reales</a></div></div>';
+            d.hidden = false;
+            q("h3", d).focus();
+        }
+        paso(0);
     }
 
     /* ---------- CASOS ---------- */

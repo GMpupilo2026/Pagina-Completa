@@ -353,6 +353,34 @@ const CONTRASTE = `(sel) => {
     igual("cada toque es una vez: el contador del botón pasa a «2» (sin «×», solo el número) y el nombre accesible dice cuántas van", await p.evaluate(() => [document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"]').getAttribute("aria-label"), document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .sr-only').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').getAttribute("aria-hidden")]), ["2", "Anotar que Acuña Porras Fabio se levantó de la mesa (van 2)", "Se levantó: 2 veces", "true"]);
     await p.click("#anotado summary");
     igual("queda en la bitácora de la mesa con su hora, dos veces, y dice QUIÉN se levantó (nombre y color) y que fue «Se levantó», no una nota cualquiera", await p.$$eval("#anotado-filas tr", (l) => l.filter((tr) => /se levantó de la mesa/.test(tr.textContent)).map((tr) => [tr.children[1].textContent, tr.children[2].textContent, tr.children[3].textContent])), [["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"], ["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"]]);
+
+    console.log("\n=== Los filtros de lo anotado ===");
+    await p.evaluate(() => { document.getElementById("anotado").open = true; });
+    const filasAnotado = () => p.$$eval("#anotado-filas tr", (l) => l.map((tr) => tr.children[2].textContent.replace(" (anulada)", "")));
+    const botonesFiltro = () => p.$$eval("#anotado-grupos .cam-filtro", (l) => l.map((b) => [b.dataset.grupo, b.textContent.replace(/\s+/g, " ").trim(), b.getAttribute("aria-pressed")]));
+    const todasAnotado = await filasAnotado();
+    const cuantas = (re) => todasAnotado.filter((x) => re.test(x)).length;
+    igual("hay un botón por grupo que tiene líneas, cada uno con su cuenta ESCRITA, y «Todo» va marcado",
+        (await botonesFiltro()).filter((b) => ["", "resultado", "ilegal", "levanto"].includes(b[0])),
+        [["", "Todo (" + todasAnotado.length + ")", "true"], ["resultado", "Resultados (" + cuantas(/^(Resultado|Corrección)/) + ")", "false"], ["ilegal", "Ilegales e irregularidades (" + cuantas(/^(Ilegal|Irregularidad)/) + ")", "false"], ["levanto", "Se levantó (2)", "false"]]);
+    igual("un grupo sin ninguna línea no sale (nadie ha llegado tarde todavía)", (await botonesFiltro()).some((b) => b[0] === "tarde"), false);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="ilegal"]');
+    igual("«Ilegales e irregularidades» deja solo esas (las anuladas también: el registro no se esconde), marca el botón y dice cuántas se ven",
+        [await filasAnotado(), (await botonesFiltro()).filter((b) => b[2] === "true").map((b) => b[0]), await p.textContent("#anotado-cuenta"), await p.$eval("#anotado-quitar", (b) => b.checkVisibility())],
+        [["Irregularidad", "Ilegal", "Ilegal"], ["ilegal"], "Se ven 3 de " + todasAnotado.length + " líneas.", true]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="levanto"]');
+    igual("«Se levantó» deja solo las dos veces que se levantó", await filasAnotado(), ["Se levantó", "Se levantó"]);
+    await p.selectOption("#anotado-mesa", "1");
+    igual("con la mesa 1 elegida no queda ninguna (se levantó el de la mesa 2): lo dice, y la cuenta de cada botón pasa a ser la de esa mesa",
+        [await filasAnotado(), await p.$eval("#anotado-vacio", (x) => [x.checkVisibility(), x.textContent]), (await botonesFiltro()).find((b) => b[0] === "levanto")[1]], [[], [true, "Nada con ese filtro."], "Se levantó (0)"]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="resultado"]');
+    igual("y los resultados de la mesa 1 son solo los de la mesa 1", await p.$$eval("#anotado-filas tr", (l) => [l.length > 0, l.every((tr) => tr.children[1].textContent === "1" && /^(Resultado|Corrección)/.test(tr.children[2].textContent))]), [true, true]);
+    await p.click("#anotado-quitar");
+    igual("«Quitar los filtros» vuelve a todo y se esconde", [await filasAnotado(), await p.$eval("#anotado-quitar", (b) => b.checkVisibility()), await p.textContent("#anotado-cuenta"), await p.inputValue("#anotado-mesa")], [todasAnotado, false, "", ""]);
+    const B2 = require("../js/centroamericano-bitacora.js");
+    igual("cada línea cae en un solo grupo: el control de tiempos, la llegada tarde y el comunicado no son «notas» cualquiera",
+        [{ tipo: "correccion" }, { tipo: "irregularidad" }, { tipo: "nota", articulo: "Control de tiempos" }, { tipo: "nota", texto: "Control de tiempos de la mesa 7 · Blancas" }, { tipo: "nota", articulo: "Llegó tarde" }, { tipo: "nota", articulo: "Levantó" }, { tipo: "nota", articulo: "Comunicado" }, { tipo: "nota", texto: "Se fue la luz" }, { tipo: "incidencia" }].map(B2.grupoDe),
+        ["resultado", "ilegal", "tiempo", "tiempo", "tarde", "levanto", "comunicado", "nota", "nota"]);
     await p.click(acc(2, "negras", "anular-levanto"));
     await p.waitForSelector("dialog[open]");
     igual("se puede anular la última (por un toque de más): pregunta primero", await p.evaluate(() => /la última vez que se levantó/.test(document.querySelector("dialog[open]").textContent)), true);
@@ -2126,6 +2154,113 @@ const CONTRASTE = `(sel) => {
     await q.click('.cam-lp-fila [data-accion="volver-a-leer"]');
     await q.waitForFunction(() => document.querySelector(".cam-lp-fila .cam-lp-titular"), null, { timeout: 120000 });
     igual("«Volver a leer la foto» sí la vuelve a leer", lecturasVision, 2);
+
+    // «Corregir a mano»: las jugadas en un cuadro; cada una se comprueba con chess.js y lo corregido queda marcado ✎
+    const filaLp = q.locator(".cam-lp-fila").first();
+    const cuentaFp = () => q.evaluate(() => window.__llamadas.filter((l) => l.f === "centroamericano-fair-play" && l.body.action === "planilla_guardar").map((l) => l.body.jugadas.length));
+    const enviosAntes = (await cuentaFp()).length;
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    const cuadroMano = filaLp.locator(".cam-lp-mano-cuadro");
+    const textoLeido = await cuadroMano.inputValue();
+    igual("«Corregir a mano» abre un cuadro con las jugadas en español, y el botón dice que está abierto", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), textoLeido.startsWith("1. e4 c6\n2. "), /\n16\. Thf1 Thf8$/.test(textoLeido), await cuadroMano.evaluate((c) => document.activeElement === c && !!document.querySelector('label[for="' + c.id + '"]'))],
+        [true, "true", true, true, true]);
+    await cuadroMano.fill("1. e4 c6 2. Dd9 e5");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    igual("una jugada que no es legal se dice cuál es y no se guarda nada", [await filaLp.locator(".cam-lp-mano-editor [role='alert']").textContent(), await cuadroMano.getAttribute("aria-invalid"), await filaLp.locator(".cam-lp-jugada").count(), await q.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("cam-partida-leida:") === 0).some((k) => !!JSON.parse(localStorage.getItem(k)).original))],
+        ["La jugada 2 de las blancas («Dd9») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar.", "true", 32, false]);
+    await filaLp.locator('[data-accion="cancelar-mano"]').click();
+    igual("«Cancelar» cierra el cuadro sin cambiar nada", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), await filaLp.locator(".cam-lp-jugada").count()], [false, "false", 32]);
+    // se quita la última jugada: la partida sigue cortada, una jugada antes, y va otra vez a Fair Play
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 31);
+    igual("quitar una jugada la quita, las demás conservan cómo se leyeron, sigue «ilegible» desde ahí y la corregida va otra vez a Fair Play", [await filaLp.locator(".cam-lp-jugada").nth(30).textContent(), await filaLp.locator(".cam-lp-ilegible strong").textContent(), (await cuentaFp()).slice(enviosAntes), lecturasVision],
+        ["Thf1 *", "⚠ Ilegible desde la jugada 16 de las negras.", [31], 2]);
+    // otra partida, con piezas en español y en inglés, sin algunos números y con su resultado
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill("1. e4 e5 2. Ac4 Nc6\nQh5 g6 3... 1/2-1/2");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 6);
+    igual("lo cambiado sale marcado ✎ (escrito, no solo en color), lo que quedó igual conserva su marca, y con el resultado puesto deja de ser «ilegible»",
+        [await filaLp.locator(".cam-lp-jugada").allTextContents(), await filaLp.locator(".cam-lp-ilegible").count(), (await filaLp.locator(".cam-lp-resumen").textContent()).includes("5 puestas a mano (✎)"), (await filaLp.locator(".cam-lp-leyenda").textContent()).includes("✎ puesta a mano"), await filaLp.locator(".cam-lp-linea").textContent()],
+        [["e4", "e5 ✎ puesta a mano", "Ac4 ✎ puesta a mano", "Cc6 ✎ puesta a mano", "Dh5 ✎ puesta a mano", "g6 ✎ puesta a mano"], 0, true, true, "3… g6 — puesta a mano."]);
+    const [pgnMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-pgn"]').click()]);
+    const pgnManoTexto = fs.readFileSync(await pgnMano.path(), "utf8");
+    igual("el PGN lleva la partida corregida (en inglés), el resultado que se escribió y dice que se corrigió a mano", [/\n1\. e4 e5 2\. Bc4 Nc6 3\. Qh5 g6 1\/2-1\/2\s*$/.test(pgnManoTexto), pgnManoTexto.includes('[Result "1/2-1/2"]'), pgnManoTexto.includes('[Annotator "Leída de la foto de las planillas (mesa 2) y corregida a mano"]'), pgnManoTexto.includes("ilegible")], [true, true, true, false]);
+    const [lecturaMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-lectura"]').click()]);
+    const lecturaManoJson = JSON.parse(fs.readFileSync(await lecturaMano.path(), "utf8"));
+    igual("«Descargar la lectura» sigue trayendo lo que salió del lector, y aparte cómo quedó a mano", [lecturaManoJson.partida.jugadas.length, lecturaManoJson.partida.ilegibleDesde, lecturaManoJson.corregidaAMano], [32, 32, { jugadas: ["e4", "e5", "Bc4", "Nc6", "Qh5", "g6"], resultado: "1/2-1/2" }]);
+    igual("en claro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", await (async () => { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); const c = Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro, .cam-lp-fila p") + ")")); await filaLp.locator('[data-accion="cancelar-mano"]').click(); return c >= 4.5; })(), true);
+    if (process.env.CAPTURA) { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-corregir-a-mano.png", fullPage: true }); await filaLp.locator('[data-accion="cancelar-mano"]').click(); }
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector(".cam-lp-fila .cam-lp-titular");
+    igual("lo corregido queda guardado en este navegador: al abrirla otra vez sigue ahí, sin leer la foto", [await filaLp.locator(".cam-lp-jugada").count(), lecturasVision], [6, 2]);
+    await filaLp.locator('[data-accion="deshacer-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
+    igual("«Volver a lo leído de la foto» deja la partida como la leyó el lector, sin gastar otra lectura, y la manda otra vez a Fair Play", [await filaLp.locator(".cam-lp-ilegible strong").textContent(), await filaLp.locator('[data-accion="deshacer-mano"]').count(), await filaLp.locator(".cam-lp-mano").count(), lecturasVision, (await cuentaFp()).slice(enviosAntes)],
+        ["⚠ Ilegible desde la jugada 17 de las blancas.", 0, 0, 2, [31, 32]]);
+    // «Aprobar y publicar»: ahí mismo, en el cuadro de corregir, y solo en los torneos de Pareo Integral; la partida va por la función de la base a la cola de Pareo
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("en un torneo de chess-results el cuadro de corregir no trae «Aprobar y publicar» (no tiene página de Pareo Integral donde salir)", [await filaLp.locator('[data-accion="aprobar-pgn"]').count(), await filaLp.locator(".cam-lp-aprobar").count(), await filaLp.locator('[data-accion="corregir-a-mano"]').textContent(), await filaLp.locator('[data-accion="guardar-mano"]').textContent()], [0, 0, "Corregir a mano", "Guardar la corrección"]);
+    await filaLp.locator('[data-accion="cancelar-mano"]').click();
+    const PAREO_ID = "316d073e-54fb-41f5-83b3-80e308504918";
+    await q.evaluate((id) => { Object.assign(window.__torneos.find((t) => t.tnr === "1529733"), { fuente: "pareo", pareo_id: id }); window.__publicados.push({ id, datos: { mesaInicial: 2, rondas: [{ mesas: [] }, { mesas: [] }, { mesas: [{ b: "a", n: "b" }] }] } }); }, PAREO_ID);
+    // la página vuelve a leer los torneos al cambiar de modo: ida y vuelta por «Modo ensayo»
+    const releerTorneos = async () => { for (let i = 0; i < 2; i++) { await q.evaluate(() => document.getElementById("modo-ensayo").click()); await q.waitForTimeout(700); } await q.waitForSelector("#planillas tr.cam-pl-fila"); };
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click(); else for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector(".cam-lp-fila .cam-lp-aprobada-estado");
+    const botonAprobar = filaLp.locator('[data-accion="aprobar-pgn"]');
+    igual("en un torneo de Pareo Integral dice que todavía no la ve el público y dónde se aprueba, trae el enlace a la página pública, y el botón de aprobar no anda suelto: está en el cuadro de corregir",
+        [await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await filaLp.locator('[data-accion="ver-pagina-torneo"]').getAttribute("href"), await filaLp.locator('[data-accion="corregir-a-mano"]').textContent(), await botonAprobar.isVisible(), await filaLp.locator(".cam-lp-aprobar button").count()],
+        ["Todavía no está aprobada: el público no la ve. Se aprueba en «Corregir y aprobar», con las jugadas a la vista.", "torneos-pareo.html#t=" + PAREO_ID + "&v=rondas", "Corregir y aprobar", false, 0]);
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("al abrir el cuadro de corregir, ahí mismo está «Aprobar y publicar», junto a guardar sin publicar y cancelar", [await botonAprobar.isVisible(), await filaLp.locator(".cam-lp-mano-editor button").allTextContents()], [true, ["Aprobar y publicar", "Guardar sin publicar", "Cancelar"]]);
+    await cuadroMano.fill("1. e4 c6 2. Dd9 e5");
+    await botonAprobar.click();
+    igual("con una jugada que no es legal en el cuadro, no pregunta ni manda nada: dice cuál es", [await filaLp.locator(".cam-lp-mano-editor [role='alert']").textContent(), await q.locator("dialog[open]").count(), await q.evaluate(() => (window.__aprobadas || []).length)],
+        ["La jugada 2 de las blancas («Dd9») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar.", 0, 0]);
+    await cuadroMano.fill(textoLeido);
+    await botonAprobar.click();
+    await q.waitForSelector("dialog[open]");
+    igual("antes de publicar pregunta, con la mesa y los jugadores, y avisa que está incompleta; el botón dice lo que hace", await q.evaluate(() => { const d = document.querySelector("dialog[open]"); return [d.textContent.includes("mesa 2 (Harvey Ian vs Acuña Porras Fabio, ronda 3)"), d.textContent.includes("a la vista del público"), d.textContent.includes("Está incompleta: llega hasta la jugada 16 de las negras."), [...d.querySelectorAll("button")].map((b) => b.textContent.trim()).filter((t) => /Aprobar|Todav/.test(t))]; }),
+        [true, true, true, ["Todavía no", "Aprobar y publicar"]]);
+    await q.locator("dialog[open] button", { hasText: "Todavía no" }).click();
+    igual("«Todavía no» no manda nada y deja el cuadro abierto, como estaba", [await q.evaluate(() => (window.__aprobadas || []).length), await botonAprobar.isVisible()], [0, true]);
+    await q.evaluate(() => { window.__aprobarFalla = "Ese torneo no es de tu evento"; });
+    await botonAprobar.click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /No se pudo aprobar/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    igual("si la base la rechaza, lo dice con su motivo y no queda como aprobada", [await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await q.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("cam-partida-leida:") === 0).some((k) => !!JSON.parse(localStorage.getItem(k)).aprobada))], ["No se pudo aprobar: Ese torneo no es de tu evento. No se publicó nada.", false]);
+    await q.evaluate(() => { window.__aprobarFalla = null; });
+    // se corrige y se aprueba en un solo paso: lo que está en el cuadro (una jugada menos) es lo que se guarda y lo que se publica
+    const enviosFp = (await cuentaFp()).length;
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await botonAprobar.click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /Va en camino/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    const aprobada = await q.evaluate(() => window.__aprobadas[window.__aprobadas.length - 1]);
+    igual("al aprobar desde el cuadro, lo corregido queda guardado (y va a Fair Play) y la base recibe el torneo, la ronda, la mesa física y ESE PGN (con los jugadores, sin las marcas de «dudosa»)",
+        [aprobada.p_tnr, aprobada.p_ronda, aprobada.p_mesa, aprobada.p_pgn.includes('[White "Harvey Ian"]'), /\n1\. e4 c6 /.test(aprobada.p_pgn), /16\. Rhf1 \{/.test(aprobada.p_pgn.replace(/\s+/g, " ")), aprobada.p_pgn.includes("{dudosa}"), await filaLp.locator(".cam-lp-jugada").count(), (await cuentaFp()).slice(enviosFp)], ["1529733", 3, 2, true, true, true, false, 31, [31]]);
+    igual("queda «aprobada» y dice que va en camino a Pareo Integral", /^✓ Aprobada .*Va en camino: Pareo Integral la toma/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), true);
+    // el Pareo del principal la tomó y la publicó: mesa física 2 con mesa inicial 2 → la primera de la ronda 3
+    await q.evaluate((pgn) => { window.__publicados[0].datos.rondas[2].mesas[0].pgn = pgn; }, aprobada.p_pgn);
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForFunction(() => /Ya está en Pareo Integral/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    igual("cuando ya salió en el torneo publicado, lo dice (y sigue aprobada al abrirla otra vez)", /^✓ Aprobada .*Ya está en Pareo Integral y en la página pública del torneo\.$/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), true);
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("en claro, el cuadro con «Aprobar y publicar», el estado de la aprobación y su enlace dan 4,5:1 o más", Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-aprobada-estado, .cam-lp-aprobar a, .cam-lp-mano-editor button, .cam-lp-mano-editor p") + ")")) >= 4.5, true);
+    if (process.env.CAPTURA) { await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-aprobar-pgn.png", fullPage: true }); }
+    // si después se corrige sin publicar, lo publicado es lo anterior: lo dice y manda a aprobar otra vez
+    await cuadroMano.fill(textoLeido);
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
+    igual("si la partida cambia después de aprobarla («Guardar sin publicar»), dice que el público ve la anterior y dónde aprobarla otra vez", await filaLp.locator(".cam-lp-aprobada-estado").textContent(), "⚠ La partida cambió después de aprobarla: lo que ve el público es la versión anterior. Para publicar esta, apruébala otra vez en «Corregir y aprobar».");
+    await q.evaluate(() => { const t = window.__torneos.find((x) => x.tnr === "1529733"); delete t.fuente; delete t.pareo_id; });
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click();
     await botonPgn(2).click();
     await q.evaluate(() => { document.getElementById("drive-conectar-caja").open = true; });
     await q.fill("#drive-url", "https://script.google.com/macros/s/" + "A".repeat(30) + "/exec");
@@ -2410,6 +2545,12 @@ const CONTRASTE = `(sel) => {
     await o.p.waitForSelector("#planillas tr");
     for (const n of [0, 1]) await o.p.locator("#planillas tr.cam-pl-fila").nth(n).locator('[data-accion="generar-pgn"]').click();
     await o.p.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-titular").length === 2, null, { timeout: 120000 });
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    await o.p.fill(".cam-lp-mano-cuadro", "1. e4 e5 2. Cf3");
+    await o.p.click('.cam-lp-fila [data-accion="guardar-mano"]');
+    await o.p.waitForSelector(".cam-lp-fila .cam-lp-mano");
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    igual("en oscuro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro") + ")")) >= 4.5, true);
     igual("en oscuro, la partida (de la foto y de la transmisión: lo marcado, el aviso de ilegible, el texto) da 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-jugada, .cam-lp-ilegible, .cam-lp-ilegible strong, .cam-lp-linea, .cam-lp-num, .cam-lp-nota, .cam-lp-titular, .cam-lp-leyenda, .cam-lp-fuente, .cam-lp-fila p, .cam-lp-enlace") + ")")) >= 4.5, true);
     if (process.env.CAPTURA) { await o.p.locator(".cam-lp-fila").first().scrollIntoViewIfNeeded(); await o.p.screenshot({ path: process.env.CAPTURA + "-leer-partida-oscuro.png", fullPage: true }); }
     if (process.env.CAPTURA) { await o.p.click("#pest-ronda"); await o.p.screenshot({ path: process.env.CAPTURA + "-organizacion-oscuro.png", fullPage: true }); }

@@ -22,6 +22,7 @@
 //   { accion: "seguir_confirmar", id, token } → { ok, nombre }
 //   { accion: "seguir_baja", id, token }       → { ok }
 //   { accion: "adjuntos", id, clave, adjuntos } → { ok }   (los enlaces de árbitro adjunto del torneo)
+//   (con partidas: true en "cola" y "cola_borrar", también las partidas que aprobó la organización: evento «partida»)
 //   { accion: "cola", id, clave, mesa? }       → { ok, cola, vistos, mesa }   (mesa: está en un evento de la Mesa del árbitro;
 //                                                  sus filas traen asignacion_id, nombre, desde y hasta en vez de codigo)
 //   { accion: "cola_borrar", id, clave, hasta, mesa? } → { ok }   (sin mesa: true, ni lee ni borra las filas de la Mesa)
@@ -851,7 +852,10 @@ Deno.serve(async (req) => {
     // leía, no encontraba a su adjunto, las descartaba y las BORRABA igual: el resultado se perdía
     // sin aviso (pasó en el Tacho Chess 2). Con esto, ese Pareo viejo solo ve las de sus adjuntos.
     // deno-lint-ignore no-explicit-any
-    const conMesa = (q: any) => (body.mesa === true ? q : q.not("codigo", "is", null));
+    // Igual con la partida que aprobó la organización (evento «partida», 22/11): solo para el Pareo que dice
+    // `partidas: true`. Uno cargado antes la ignoraría y la borraría.
+    // deno-lint-ignore no-explicit-any
+    const conMesa = (q: any) => { const q2 = body.mesa === true ? q : q.not("codigo", "is", null); return body.partidas === true ? q2 : q2.neq("evento", "partida"); };
     if (accion === "adjuntos") {
       const lista = limpiarAdjuntos(body.adjuntos);
       if (!lista) return json({ ok: false, error: "Falta la lista de árbitros." }, 400);

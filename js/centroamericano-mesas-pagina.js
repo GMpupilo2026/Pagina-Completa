@@ -1603,7 +1603,7 @@
             .sort((a, b) => ordenDe(a.tnr) - ordenDe(b.tnr) || nombreTorneo(a.tnr).localeCompare(nombreTorneo(b.tnr), "es", { numeric: true })
                 || a.ronda - b.ronda || a.mesa - b.mesa || a.lado.localeCompare(b.lado));
         const LP = window.CentroamericanoLeerPartida;
-        const ctxPartida = { el, nombreTorneo, avisar, enfrentamiento: (x) => (x.lado === "blancas" ? x.jugador + " vs " + x.rival : x.rival + " vs " + x.jugador) };
+        const ctxPartida = { el, nombreTorneo, avisar, torneoDe: (tnr) => torneos.find((t) => t.tnr === tnr) || null, enfrentamiento: (x) => (x.lado === "blancas" ? x.jugador + " vs " + x.rival : x.rival + " vs " + x.jugador) };
         const COLUMNAS = 8;
         const grupo = (p) => p.tnr + "|" + p.ronda;
         const cuantas = new Map();
