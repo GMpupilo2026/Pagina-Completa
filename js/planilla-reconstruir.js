@@ -37,7 +37,10 @@
   // --------------------------------------------------------------- distancia
   // Las confusiones de la letra a mano (y del lector) cuestan menos que un
   // cambio cualquiera: un «5» por una «s» es casi la misma jugada.
-  const PARECIDAS = ["0O", "0o", "oO", "0D", "1l", "1I", "lI", "1i", "5s", "5S", "2z", "2Z", "6b", "8B", "9g", "gq", "4A", "ce", "ft", "hb", "nh", "7f", "38", "aA", "cC", "tT", "dD", "rR", "bB", "4a", "eC", "5f", "4u", "4y", "7z", "7t"];
+  const PARECIDAS = ["0O", "0o", "oO", "0D", "1l", "1I", "lI", "1i", "5s", "5S", "2z", "2Z", "6b", "8B", "9g", "gq", "4A", "ce", "ft", "hb", "nh", "7f", "38", "aA", "cC", "tT", "dD", "rR", "bB", "4a", "eC", "5f", "4u", "4y", "7z", "7t",
+    // de las dos lecturas de verdad de Pareo (17 y 18/11): «Od» por Dd7, «CFB» por Cf6, «96» por a6, «Tas» por Ta8,
+    // «Te%» por Te8, «43» por d3
+    "OD", "6B", "9a", "8s", "8S", "8%", "4d"];
   const CASI = new Set();
   PARECIDAS.forEach((p) => { CASI.add(p[0] + p[1]); CASI.add(p[1] + p[0]); });
   // La misma letra en mayúscula o minúscula casi no cuesta: hay planillas enteras con las piezas en minúscula
@@ -89,7 +92,8 @@
 
   // mov (opcional): la jugada de chess.js con { piece, captured, from } para las capturas anotadas con la PIEZA
   // capturada en vez de la casilla («AxA», «CxC+», «DxA», «cxA», «PxP»), como anotan muchos niños.
-  function formasDe(san, mov) {
+  // cortas (opcional): un Set donde quedan las formas que solo salen de quitar la letra o el número que desambigua.
+  function formasDe(san, mov, cortas) {
     const formas = new Set();
     if (mov && mov.captured) {
       [LETRA_EN, LETRA_ES].forEach((L) => {
@@ -99,13 +103,18 @@
       });
     }
     const en = normalizar(san), es = normalizar(PO.sanEnEspanol(san));
+    const completas = new Set(formas);
     [en, es].forEach((f) => {
       formas.add(f);
-      formas.add(f.replace(/^([KQRBNTCAD])[a-h1-8]([a-h][1-8])/, "$1$2"));
+      completas.add(f);
+      const corta = f.replace(/^([KQRBNTCAD])[a-h1-8]([a-h][1-8])/, "$1$2");
+      formas.add(corta);
+      if (cortas && !completas.has(corta)) cortas.add(corta);
       // la captura de peón escrita solo con la casilla de llegada («d5» por «exd5»)
       const peon = f.match(/^[a-h]([a-h][1-8].*)$/);
       if (peon) formas.add(peon[1]);
     });
+    if (cortas) completas.forEach((f) => cortas.delete(f));
     return [...formas].filter(Boolean);
   }
 
@@ -116,6 +125,10 @@
   const VENTANA = 6;         // medias jugadas que se miran para decidir si ya no se puede seguir
   const UMBRAL = 1.5;        // costo medio por media jugada a partir del cual es ilegible
   const ESTADO_LEIDA = 0.2, ESTADO_CORREGIDA = 1.0;
+  // Escribir «Te8» cuando podían ir las dos torres es de todos los días y se acepta, pero cuesta un poco: con «fe8» en
+  // la planilla (Vision se comió la T de Tfe8), Tfe8 y Tde8 empataban, porque «fe8» está a una letra de «Te8», y salía
+  // cualquiera de las dos. No pasa de ESTADO_LEIDA: «Cd2» sigue siendo una jugada leída tal cual.
+  const SIN_DESAMBIGUAR = 0.2;
 
   function reconstruir(Chess, hojasCrudas, opciones) {
     const opt = Object.assign({ haz: 150, alProgresar: null }, opciones || {});
@@ -123,6 +136,18 @@
     const hojas = (hojasCrudas || []).map((h) => {
       const celdas = (h || []).map((x) => String(x || "").trim());
       while (celdas.length && !celdas[celdas.length - 1]) celdas.pop();
+      // El pie impreso de la hoja (la imprenta, un teléfono, «negro») cae en los últimos renglones, lejos de la última
+      // jugada. Leído como jugadas, una partida completa terminaba en «ilegible» y perdía su última jugada (segunda
+      // lectura real de Pareo, 18/11: 28 jugadas y el pie en el renglón 60). Nadie deja dos renglones en blanco en
+      // medio de la partida: lo que viene después de ese hueco y no se parece a ninguna jugada, o son unas pocas
+      // celdas después de cinco renglones en blanco, no es de la partida.
+      let vacias = 0;
+      for (let i = 0; i < celdas.length; i++) {
+        if (!celdas[i]) { vacias++; continue; }
+        const cola = celdas.slice(i).filter(Boolean);
+        if (i - vacias > 0 && ((vacias >= 4 && cola.every((c) => !forma(c))) || (vacias >= 10 && cola.length < 8))) { celdas.length = i - vacias; break; }
+        vacias = 0;
+      }
       return celdas;
     }).filter((h) => h.length);
     const lecturas = hojas.map((h) => h.map(normalizar));
@@ -135,7 +160,11 @@
       let m = cacheMov.get(fen);
       if (!m) {
         const g = new Chess(fen);
-        m = g.moves({ verbose: true }).map((v) => { const formas = formasDe(v.san, v); return { san: v.san, formas, clave: formas.join(",") }; });
+        m = g.moves({ verbose: true }).map((v) => {
+          const cortas = new Set();
+          const formas = formasDe(v.san, v, cortas);
+          return { san: v.san, ir: { from: v.from, to: v.to, promotion: v.promotion }, formas, extras: formas.map((f) => (cortas.has(f) ? SIN_DESAMBIGUAR : 0)), clave: formas.join(",") + "|" + cortas.size };
+        });
         cacheMov.set(fen, m);
         if (cacheMov.size > 20000) cacheMov.clear();
       }
@@ -145,6 +174,22 @@
     // no castiga ninguna jugada (si no, saltarse jugadas para esquivarla saldría más barato),
     // pero tampoco respalda ninguna (ver «qd» abajo).
     const sinDato = (leido) => !leido || !/[a-hA-H1-8KQRBNTCADO]/.test(leido);
+    // La posición que deja cada jugada, una vez: el haz vuelve a la misma jugada de la misma posición con cada
+    // forma de repartir las celdas, y jugarla de nuevo en chess.js era la mitad del tiempo.
+    const cacheHijo = new Map();
+    function hijoDe(fen, mov) {
+      const clave = fen + "|" + mov.san;
+      let f = cacheHijo.get(clave);
+      if (!f) {
+        const g = new Chess(fen);
+        // con las casillas y no con la SAN: para entender una SAN, chess.js escribe la de todas las jugadas legales
+        g.move(mov.ir);
+        f = g.fen();
+        cacheHijo.set(clave, f);
+        if (cacheHijo.size > 60000) cacheHijo.clear();
+      }
+      return f;
+    }
     function costoCelda(leido, mov) {
       if (sinDato(leido)) return 1;
       // la clave lleva las formas, no solo la jugada: «Txf6» captura una torre en una posición y un caballo en otra
@@ -153,7 +198,7 @@
       let d = cacheDist.get(clave);
       if (d === undefined) {
         d = TOPE;
-        for (const f of mov.formas) { d = Math.min(d, distancia(leido, f)); if (!d) break; }
+        for (let i = 0; i < mov.formas.length; i++) { d = Math.min(d, distancia(leido, mov.formas[i]) + mov.extras[i]); if (!d) break; }
         cacheDist.set(clave, d);
         if (cacheDist.size > 400000) cacheDist.clear();
       }
@@ -214,9 +259,7 @@
       for (const h of hijos) {
         if (siguiente.length >= opt.haz) break;
         if (h.fin) { const k = "fin|" + h.fen + "|" + h.ptr.join(","); if (vistos.has(k)) continue; vistos.add(k); siguiente.push(h); continue; }
-        const g = new Chess(h.padre.fen);
-        g.move(h.mov.san);
-        const fen = g.fen();
+        const fen = hijoDe(h.padre.fen, h.mov);
         const clave = fen.split(" ").slice(0, 4).join(" ") + "|" + h.ptr.join(",");
         if (vistos.has(clave)) continue;
         vistos.add(clave);
@@ -314,7 +357,7 @@
      es el comienzo de una («Tfd», «Cx»), 0 si no. Solo sirve para decidir dónde partir
      una palabra que Vision juntó entre dos celdas. */
   function forma(s) {
-    const t = String(s).replace(/([a-h])[sS]/g, "$15").replace(/[oO]/g, "0").replace(/[+#!?.]+$/, "");
+    const t = String(s).replace(/\+(?=[1-8])/g, "f").replace(/([a-h])[sS]/g, "$15").replace(/[oO]/g, "0").replace(/[+#!?.]+$/, "");
     // la coronación solo en la fila 1 o la 8: si no, «CeSC» (Ce5 + la C de la jugada de al lado) pasaba por «e5=C»
     if (/^(?:[KQRBNDTACP]?[a-h]?[1-8]?x?[a-h](?:[18]=?[QRBNDTAC]|[1-8])|0-?0(?:-?0)?)$/i.test(t)) return 2;
     if (/^(?:[KQRBNDTAC][a-hx1-8]{1,3}|[a-h]x?[a-h1-8]{0,2}|0-0?-?)$/i.test(t)) return 1;
@@ -450,7 +493,9 @@
         // dos celdas quedan más parecidas a una jugada.
         for (let i = 0; i + 1 < out.length; i += 2) {
           const b = out[i], n = out[i + 1];
-          if (b && /^[1-8]./.test(n) && forma(b + n[0]) > forma(b) && forma(n.slice(1)) > forma(n)) { out[i] = b + n[0]; out[i + 1] = n.slice(1); }
+          // (o igual de parecida la de las negras, si la de las blancas pasa de no ser nada a ser una jugada:
+          // «D+» | «3D7» era «Df3» | «Dd7», con la f leída como «+»)
+          if (b && /^[1-8]./.test(n) && forma(b + n[0]) > forma(b) && (forma(n.slice(1)) > forma(n) || (forma(b + n[0]) === 2 && forma(n.slice(1)) === 2))) { out[i] = b + n[0]; out[i + 1] = n.slice(1); }
         }
         return out;
       }).filter((h) => h.some(Boolean)),

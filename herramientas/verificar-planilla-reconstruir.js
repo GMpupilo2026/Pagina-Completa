@@ -14,6 +14,7 @@
  *     y si una planilla deja de coincidir, la partida no sale más larga que lo escrito;
  *   - un borrón en medio se cruza sin perder jugadas (y lo que se puso ahí queda dudoso);
  *     una planilla manchada de ahí en adelante no se rellena con jugadas inventadas;
+ *   - el pie impreso de la hoja no es de la partida, y con dos planillas se leen las dos hasta el final;
  *   - desde que todo es basura, se corta: «ilegible desde» la jugada justa, con lo que
  *     dice la planilla de ahí en adelante, y el PGN termina en «*» con el aviso;
  *   - la foto: las celdas de cada planilla salen por los números impresos, con la foto
@@ -43,6 +44,21 @@ console.log("\n=== Lo escrito, sin lo que no distingue una jugada ===");
 ok("número de jugada, «x», jaque y espacios fuera; enroque con ceros; la «P» de peón", JSON.stringify(["14. Cxe3+", "0-0-0", "o-o", "Pe4", "Pxf5", "e8=D#"].map(R.normalizar)) === JSON.stringify(["Ce3", "OOO", "OO", "e4", "f5", "e8D"]));
 ok("una confusión de la letra cuesta menos que un cambio cualquiera («5»/«s», «0»/«O»)", R.distancia("Cf5", "Cfs") < 1 && R.distancia("Cf5", "Cf6") === 1);
 ok("una jugada se puede haber escrito en inglés o en español, y sin desambiguar", ["Nbd2", "Cbd2", "Nd2", "Cd2"].every((f) => R.formasDe("Nbd2").includes(R.normalizar(f))));
+{
+    const cortas = new Set();
+    R.formasDe("Nbd2", null, cortas);
+    ok("…y las formas sin desambiguar («Nd2», «Cd2») quedan aparte: son las que cuestan un poco", JSON.stringify([...cortas].sort()) === JSON.stringify(["Cd2", "Nd2"]), JSON.stringify([...cortas]));
+}
+// El pie impreso, sin foto: tres renglones en blanco y después cosas que no son jugadas.
+{
+    const conPie = PR.mesa11.blancas.concat(["", "", "", "", "", "", "50x2/", "", "8815-6898", "jcoprint"]);
+    const r = R.reconstruir(Chess, [conPie]);
+    ok("una planilla con el pie impreso después de renglones en blanco da la partida entera, sin «ilegible»", r.ilegibleDesde === null && r.jugadas.length === 52, JSON.stringify([r.ilegibleDesde, r.jugadas.length]));
+    // …pero lo que sí parece una jugada después del hueco no se tira: la partida sigue ahí
+    const conHueco = PR.mesa11.blancas.slice(0, 40).concat(["", "", "", ""], PR.mesa11.blancas.slice(40));
+    const r2 = R.reconstruir(Chess, [conHueco]);
+    ok("…y lo que viene después de dos renglones en blanco y SÍ son jugadas no se tira como pie: sigue ahí, para completarlo", r2.jugadas.length + (r2.resto[0] || []).length === 52 && (r2.resto[0] || []).includes("Rc7"), JSON.stringify([r2.ilegibleDesde, r2.jugadas.length, r2.resto]));
+}
 
 console.log("\n=== Partidas de verdad ===");
 const dos11 = R.reconstruir(Chess, [PR.mesa11.blancas, PR.mesa11.negras]);
@@ -148,14 +164,29 @@ const LR2 = require("./lib/lectura-real-pareo-2.js");
 const real2 = R.hojasDeLaFoto(LR2.palabras);
 ok("encuentra las dos planillas", real2.hojas.length === 2, String(real2.hojas.length));
 ok("«De» | «20-0» vuelve a ser «De2» | «0-0» (el 2 era de las blancas)", real2.hojas[0][18] === "De2" && real2.hojas[0][19] === "0-0", real2.hojas[0].slice(18, 20).join(" | "));
-const sanes2 = R.reconstruir(Chess, real2.hojas).jugadas.map((j) => j.san);
+const rec2 = R.reconstruir(Chess, real2.hojas);
+const sanes2 = rec2.jugadas.map((j) => j.san);
 ok("1.f4 (la planilla dice «+4»: la f a mano con la raya), no 1.e4", sanes2[0] === "f4", sanes2[0]);
 ok("3.e3, como dicen las dos planillas (con 1.e4 no se podía y salía c3)", sanes2[4] === "e3", sanes2[4]);
 ok("10.De2, no De1", sanes2[18] === "Qe2", sanes2[18]);
 const hasta = LR2.partida.findIndex((s, i) => sanes2[i] !== s);
 ok("las primeras 27 medias jugadas salen exactas (hasta 14.Cd2, sin jugadas metidas en la 13)", hasta === -1 || hasta >= 27, hasta + ": " + sanes2.slice(20, 30).join(" "));
 const bien2 = LR2.partida.filter((s, i) => sanes2[i] === s).length;
-ok("y lee la partida casi entera: 45 o más de las 55 medias jugadas (antes, 22)", bien2 >= 45, bien2 + "/" + LR2.partida.length);
+ok("y lee la partida casi entera: 52 o más de las 55 medias jugadas (el 18/11, 22; hasta el 22/11, 47)", bien2 >= 52, bien2 + "/" + LR2.partida.length);
+// Lo del 22/11 («está cometiendo demasiados errores»): el pie impreso de la hoja entraba como jugadas en el renglón
+// 60, la partida completa terminaba «ilegible» y desde la jugada 18 se seguía una sola de las dos hojas.
+ok("la partida sale COMPLETA: el pie impreso de la hoja (la imprenta, el teléfono) no es de la partida ni la vuelve «ilegible»", rec2.ilegibleDesde === null && sanes2.length === 55 && sanes2[54] === "Rd2", JSON.stringify([rec2.ilegibleDesde, sanes2.length, sanes2[54], rec2.resto]));
+ok("desde la jugada 18 se siguen leyendo LAS DOS hojas (antes, con el pie adentro, la de las blancas se abandonaba ahí)", rec2.jugadas.slice(36, 54).every((j) => j.escrito.length === 2), JSON.stringify(rec2.jugadas.slice(36, 54).map((j) => j.escrito.length)));
+ok("«D+» | «3D7» vuelve a ser «D+3» | «D7»: 18.Df3 Dd7 (la f a mano leída como «+», con su 3 pegado a las negras)", real2.hojas[0][34] === "D+3" && real2.hojas[0][35] === "D7" && sanes2[34] === "Qf3" && sanes2[35] === "Qd7", real2.hojas[0].slice(34, 36).join(" | ") + " → " + sanes2.slice(34, 36).join(" "));
+ok("14… Tfe8, no Tde8: con «fe8» escrito, la torre es la de f (escribir «Te8» sin desambiguar cuesta un poco)", sanes2[27] === "Rfe8", sanes2[27]);
+{
+    // Sin foto: la partida hasta 14.Cd2 escrita tal cual y, en la celda siguiente, «fe8» (sin la T).
+    const g = new Chess();
+    const celdas = LR2.partida.slice(0, 27).map((s) => g.move(s) && R.normalizar(s)).concat(["fe8"]);
+    const r = R.reconstruir(Chess, [celdas]);
+    ok("…también con una sola hoja: «fe8» es Tfe8, y la otra torre (Tde8) no queda ni como alternativa", r.jugadas[27] && r.jugadas[27].san === "Rfe8" && r.jugadas[27].alternativa !== "Rde8", JSON.stringify(r.jugadas[27]));
+}
+ok("22… Ted8 y 25… Tab8, que con una sola hoja salían Tae8 y h5", sanes2[43] === "Red8" && sanes2[49] === "Rab8", sanes2[43] + " " + sanes2[49]);
 
 console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
 if (fallos) { console.log(`✗ ${fallos} fallaron.`); process.exit(1); }
