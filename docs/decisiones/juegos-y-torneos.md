@@ -11104,6 +11104,39 @@ Lo prueba `verificar-planilla-reconstruir.js` (77 comprobaciones): las celdas de
 la partida entera con su mate, que sin la guía del haz salen menos de 50, la forma larga y el mate
 preferido solo cuando está escrito. **Sin probar de verdad**: Google Vision con las otras 35 fotos.
 
+### Las partidas que faltan: de la foto al PGN, paso a paso
+
+El 22/11, con 36 partidas de la Eliminatoria de Pérez Zeledón ya transcritas y publicadas, el dueño
+pidió «dejar listo para luego subir todas las partidas que faltan del torneo» (quedaban 16 con foto y
+unas 30 mesas sin foto todavía). Lo de ese día se hizo en la carpeta temporal de la sesión, que se borra:
+la sesión siguiente habría tenido que inventarlo de nuevo. Quedó guardado así:
+
+- **La habilidad `.claude/skills/planillas-a-pgn/`**: el paso a paso para cualquier sesión (qué falta,
+  dónde están las fotos, cómo se lee cada una, cómo se arma y cómo se publica), con las consultas a la
+  base escritas. Se dispara con «subir las partidas que faltan» o «transcribir las planillas».
+- **`herramientas/planillas-transcribir.js`**, dos pasos:
+  - `armar`: de un JSON por mesa (lo escrito en las dos planillas, celda por celda) al PGN, con
+    `reconstruir()`. El resultado es **el oficial de Pareo**, no el de la casilla de la planilla; el PGN
+    de publicar va sin las marcas de duda. Avisa lo que una persona tiene que mirar: una partida que se
+    corta, un mate que no cuadra con el resultado oficial, una de cada cinco jugadas dudosa.
+  - `sql`: los archivos `publicar-N.sql` (doce partidas cada uno) que llaman a
+    `centroamericano_partida_aprobar`, la misma función de «Aprobar y publicar», **con la sesión de quien
+    organiza el evento**: así comprueba la licencia, que el torneo sea suyo y que la mesa exista, igual
+    que desde la página. No se escribe en `pareo_cola` a mano. No arma nada para un torneo que no es de
+    Pareo ni con un id mal escrito.
+- **Por qué una huella.** El SQL llega a la base copiando texto, y una letra cambiada sería otra
+  partida, legal y distinta, sin ningún error. `huellas.json` guarda el md5 de las jugadas de cada
+  partida (sin encabezados ni espacios, que es lo que Pareo conserva) y la habilidad trae la consulta
+  que saca la misma huella de lo publicado y de la cola. El 22/11 las 36 coincidieron.
+- **Se leen a ojo, no con Google Vision.** La función `ocr-scoresheet` pide la sesión de una cuenta, y
+  leídas a ojo las fotos salieron mucho mejor: de las 36, las 36 dieron una partida legal completa.
+- **Publicar lo decide el dueño cada vez**: son partidas de menores con su nombre. La habilidad lo
+  dice: sin que lo pida en esa conversación, se entregan los PGN y no se publica nada.
+- **Nada del torneo va al repositorio** (fotos, nombres, lo escrito): todo en la carpeta temporal.
+
+Lo prueba `verificar-planillas-transcribir.js` (sin navegador, con lo escrito en una mesa de verdad y
+nombres de prueba): el PGN con su resultado, los avisos, el SQL y la huella.
+
 ### Mesas de varios torneos, presencia y control de tiempos (Centroamericano)
 
 Lo que pidió el dueño después: que **un árbitro pueda tener mesas de torneos distintos**; que
