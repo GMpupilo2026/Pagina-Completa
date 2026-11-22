@@ -5852,6 +5852,35 @@ no existe, y no da ningún error.
 Los comprueban `verificar-worker.js`, `verificar-pareo-organizador.js` y
 `verificar-torneos-externos-pagina.js`.
 
+### La pestaña Partidas de un torneo
+
+Lo pidió el dueño el 22/11, con las 36 partidas de la Eliminatoria Cantonal de Pérez Zeledón ya
+publicadas: cada una se veía solo desde su mesa, ronda por ronda («Ver partida» en «Rondas»), y nadie
+las encontraba. `torneos-pareo.html` tiene ahora la pestaña **«Partidas»** (`#t=…&v=partidas`), entre
+«Jugadores» y «Estadísticas».
+
+- **Solo sale si el torneo tiene alguna partida** (o si ya se está ahí por un enlace viejo: entonces
+  dice que todavía no hay). Un torneo sin partidas no gana una pestaña vacía.
+- **Todas juntas, por ronda**: un título por ronda y debajo la misma tabla de «Rondas» (mesa, blancas,
+  resultado, negras, «Ver partida»). La primera versión era una sola tabla con una columna «Ronda»: en
+  el celular, donde cada mesa es una tarjeta, el número de la ronda quedaba suelto debajo. En equipos,
+  una fila por tablero, con quién jugó cada color.
+- **«Ver partida» es el mismo tablero** (`verPartida`, `js/visor-linea.js`); desde aquí el título dice
+  también la ronda («Ronda 2, mesa 2: …»), porque están todas a la vista.
+- **«Buscar a un jugador»** deja sus partidas; la ronda que se queda sin ninguna esconde su título, y si
+  no hay ninguna lo dice.
+- **«Descargar las N partidas (PGN)»**: un solo archivo con todas. Cada partida se arma de nuevo con las
+  jugadas que chess.js acepta (`PareoPartida.leer`), **en inglés** aunque la planilla estuviera en
+  español, para que la abra cualquier programa, con el torneo, la fecha, la ronda (en equipos,
+  «ronda.tablero»), la mesa, los jugadores, el resultado («=» es `1/2-1/2`; sin resultado, `*`) y
+  `[Source "Ajedrez Integral, ajedrez-integral.com"]`. La que no se puede leer no entra, y la página
+  dice cuántas quedaron fuera. El nombre del archivo va sin tildes. Se arma en el navegador con lo que
+  ya está publicado: no pide nada más a la base.
+
+Lo prueba `verificar-pareo-anuncio.js`: las filas bajo su ronda, el título con la ronda, el tablero a
+la vista, el buscador, el archivo descargado (que chess.js abre, con sus encabezados y las jugadas en
+inglés) y, en equipos, una fila por tablero.
+
 ### La ficha de un jugador en todos sus torneos
 
 `torneos-pareo.html#p=<nombre>` muestra cada torneo individual publicado
