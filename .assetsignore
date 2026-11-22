@@ -115,6 +115,7 @@ herramientas/jdn-proyeccion
 herramientas/libros
 herramientas/proyectos
 herramientas/rival-profe
+herramientas/historia-ajedrez
 herramientas/universidades
 
 # El estado local de `wrangler dev`: no es del sitio.

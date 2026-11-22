@@ -275,6 +275,21 @@
       ],
       porAño: true,
     },
+    {
+      // No es un libro para bajar: es una página de la Academia
+      // (historia-ajedrez.html) que lee material/historia-del-ajedrez/ con el
+      // mismo candado. El profe a quien se le comparte se la puede pasar a
+      // sus alumnos desde la página (material_compartir_alumno). Ver «La
+      // historia del ajedrez» en docs/decisiones/cursos-y-material.md.
+      producto: "historia-del-ajedrez",
+      emoji: "📜",
+      titulo: "La historia del ajedrez",
+      autor: "Ajedrez Integral (resumen), con las partidas de «Mis geniales predecesores» de Garry Kasparov",
+      resumen: "De Philidor a Fischer en quince capítulos, uno por campeón o figura, en el orden de los cuatro tomos de Kasparov: un resumen corto y fácil de leer, lo que conviene recordar y las 489 partidas del libro, con su numeración, para pasarlas en el tablero. El profe a quien se la compartes se la puede compartir a sus alumnos.",
+      archivos: [
+        { href: "historia-ajedrez.html", texto: "📜 Abrir la historia" },
+      ],
+    },
   ];
 
   const CAMPO = "w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
