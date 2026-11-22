@@ -10722,6 +10722,13 @@ Pedido del dueño el 22/11 (Eliminatoria Cantonal JDN de Pérez Zeledón): que l
 foto, ya revisada o corregida a mano en «Planillas y Drive», **al aprobarla se cargue en Pareo
 Integral y la vea el público en la página del torneo**.
 
+- **Se aprueba ahí mismo donde se corrige.** La primera versión traía el botón en una zona aparte,
+  debajo de los botones, y el dueño lo pidió así el mismo día: «que se apruebe ahí mismo donde se
+  corrige». «Aprobar y publicar» está **dentro del cuadro de «Corregir a mano»** (que en estos
+  torneos se llama «Corregir y aprobar»), al lado de «Guardar sin publicar» y «Cancelar»: lo que
+  está en el cuadro es lo que se guarda como corrección y lo que se publica, en un solo paso. Con
+  una jugada ilegal en el cuadro no pregunta ni manda nada. Afuera queda solo el estado, escrito, y
+  el enlace a la página pública.
 - **Solo en los torneos de Pareo Integral** (`fuente = 'pareo'` con su `pareo_id`): el botón
   «Aprobar y publicar» no sale en los de chess-results, que no tienen página pública nuestra donde
   mostrar una partida (el Centroamericano 2026 solo muestra las transmitidas). Solo las de la foto:
@@ -10755,7 +10762,7 @@ Integral y la vea el público en la página del torneo**.
 - **El estado va escrito**: «Todavía no está aprobada», «✓ Aprobada… va en camino» (Pareo la toma
   cuando la computadora del principal tiene el torneo abierto), «✓ … ya está en Pareo Integral y en
   la página pública» (se mira la mesa en lo publicado) y «⚠ cambió después de aprobarla» (el
-  público ve la anterior; deja aprobar otra vez). Que se aprobó queda en ese navegador, con la
+  público ve la anterior; se aprueba otra vez en el cuadro). Que se aprobó queda en ese navegador, con la
   lectura, y se conserva aunque se vuelva a leer la foto.
 - Probado en la base impersonando: sin sesión se rechaza; el dueño del evento la deja en la cola;
   la segunda aprobación reemplaza (una sola fila); una mesa que no existe se rechaza. Lo prueban
