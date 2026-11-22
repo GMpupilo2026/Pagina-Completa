@@ -370,9 +370,11 @@
      *    cambio no lo explica nada: cuesta. Así «no pasó nada» no gana cuando
      *    algo se movió, y e3 no se confunde con e4.
      * `o` es { frente, cambio }, los dos opcionales. */
-    // Menos que una casilla mal leída: una sombra que pasó por tres casillas
-    // no tiene que impedir que se anote la jugada.
-    const SIN_EXPLICAR = 0.4;
+    // Menos que una casilla mal leída (una sombra que pasó por dos casillas no
+    // tiene que impedir que se anote la jugada), pero dos cambios sin explicar
+    // ya pesan más que el margen que se le pide a una jugada sobre «no pasó
+    // nada»: un peón que avanza una casilla cambia dos.
+    const SIN_EXPLICAR = 0.55;
     function cuesta(pred, k, visto, seg, o) {
         const p = pred[k];
         if (p === visto) return 0;
