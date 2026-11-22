@@ -101,6 +101,7 @@ function dobleOrganizacion(licencia) {
   const filtrar = (tabla, f, fin, fgt) => TABLAS[tabla].filter((r) => Object.entries(f).every(([c, v]) => r[c] === v) && Object.entries(fin || {}).every(([c, vs]) => vs.includes(r[c])) && Object.entries(fgt || {}).every(([c, v]) => r[c] > v));
   // Para que un verificador agregue árbitros o incidencias a la prueba (el reparto desde el plano).
   window.__asig = ASIG;
+  window.__planillas = PLANILLAS;   // para agregarle la hoja 2 de una partida larga
   window.__tasas = [];
   window.sb = {
     auth: { getSession: () => R({ session: { user: { id: "yo" }, access_token: "x" } }), getUser: () => R({ user: { id: "yo" } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

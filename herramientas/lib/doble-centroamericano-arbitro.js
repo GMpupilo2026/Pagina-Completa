@@ -160,8 +160,13 @@ const SERVIDOR_ARBITRO = `
     if (b.action === "planilla") {
       if (b.mesa < 1 || b.mesa > 3) return falla(403, "La mesa " + b.mesa + " no es de tu rango (1 a 3).");
       if (!/^data:image\\/jpeg;base64,/.test(b.imagen)) return falla(400, "La foto tiene que ser una imagen JPG.");
-      window.__planillas = window.__planillas.filter((x) => x.mesa !== b.mesa).concat([{ mesa: b.mesa, lado: "blancas", subida: "2026-11-02T15:50:00Z", drive_ok: false }]);
-      return { data: { ok: true, mesa: b.mesa, lado: "ambas", drive: window.__drive || "sin_conectar", subida: "2026-11-02T15:50:00Z" }, error: null }; }
+      // la partida larga: la hoja 2 y la 3 van aparte (lado «hoja2», «hoja3») y solo si ya está la anterior, como la función
+      const hoja = b.hoja === undefined ? 1 : b.hoja;
+      if (hoja !== 1 && hoja !== 2 && hoja !== 3) return falla(400, "La planilla tiene que ser la 1, la 2 o la 3.");
+      const lado = hoja === 1 ? "blancas" : "hoja" + hoja, anterior = hoja === 2 ? "blancas" : "hoja" + (hoja - 1);
+      if (hoja > 1 && !window.__planillas.some((x) => x.mesa === b.mesa && x.lado === anterior)) return falla(409, "Primero va la foto de la planilla " + (hoja - 1) + " de la mesa " + b.mesa + ".");
+      window.__planillas = window.__planillas.filter((x) => !(x.mesa === b.mesa && x.lado === lado)).concat([{ mesa: b.mesa, lado, subida: "2026-11-02T15:50:00Z", drive_ok: false }]);
+      return { data: { ok: true, mesa: b.mesa, lado: "ambas", hoja, drive: window.__drive || "sin_conectar", subida: "2026-11-02T15:50:00Z" }, error: null }; }
     if (b.action === "finalizar") {
       if (!b.revision.resultados || !b.revision.planillas || !b.revision.firmadas) return falla(400, "Para finalizar tienes que confirmar las tres revisiones.");
       const faltan = MESAS.filter((m) => m.valor === "0").map((m) => m.mesa);

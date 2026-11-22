@@ -516,6 +516,21 @@
     const subidas = () => (estado && estado.planillas) || [];
     // Una foto por mesa. (Las fotos de prueba de antes eran una por lado: cualquiera cuenta.)
     const tienePlanilla = (mesa) => subidas().some((x) => x.mesa === mesa);
+    // La partida larga sigue en otra planilla: hasta dos fotos más por mesa, la hoja 2 y la 3, que NO reemplazan a la
+    // primera (la base las guarda con lado «hoja2» y «hoja3»). Ver «La partida larga: hasta tres planillas por mesa» en
+    // docs/decisiones/juegos-y-torneos.md.
+    const MAX_HOJAS = 3;
+    const hojaDe = (x) => (x.lado === "hoja2" ? 2 : x.lado === "hoja3" ? 3 : 1);
+    const ladoDe = (hoja) => (hoja === 1 ? "blancas" : "hoja" + hoja);
+    // cuántas planillas seguidas tiene la mesa (0 a 3): la 2 solo cuenta si está la 1, y la 3 si está la 2
+    function hojasDeMesa(mesa) {
+        const hay = new Set(subidas().filter((x) => x.mesa === mesa).map(hojaDe));
+        let n = 0;
+        while (n < MAX_HOJAS && hay.has(n + 1)) n++;
+        return n;
+    }
+    const conFoto = (lista, mesa, hoja, d) => lista.filter((x) => !(x.mesa === mesa && hojaDe(x) === hoja)).concat([{ mesa, lado: ladoDe(hoja), subida: d.subida, drive_ok: d.drive === "enviada" }]);
+    const dePlanilla = (hoja) => (hoja === 1 ? "las planillas" : "la planilla " + hoja);
 
     // Un botón de icono de una fila de jugador. El texto va solo para lectores de pantalla y como pista (title): lo que se ve es
     // el icono (la leyenda de arriba los explica). 46 px: se toca con el dedo y con prisa.
@@ -534,9 +549,23 @@
                 sube ? "Subiendo la foto de las planillas de la mesa " + m.mesa
                     : (hecha ? "Cambiar la foto de las planillas de la mesa " + m.mesa + ": tiene que salir las dos planillas juntas" : "Tomar la foto de las dos planillas de la mesa " + m.mesa + " (las dos juntas)"),
                 () => subirPlanilla(m), { hecho: hecha, ocupado: sube, deshabilitado: ocupada || sube }),
+            hecha ? botonOtraPlanilla(m, ocupada || sube) : null,
             pendiente ? botonIcono("tiempo", "reloj", "Control de tiempos de la mesa " + m.mesa + (hayLectura ? " (ya hay una lectura)" : ""), () => abrirTiempos(false, m.mesa), { hecho: hayLectura }) : null,
             botonIcono("hablar", "hablar", "Hablar con el jugador de la mesa " + m.mesa + " (frases en inglés y francés, y traductor)", () => abrirHablar(m), { deshabilitado: ocupada }),
             sube ? el("span", { class: "cam-iconos-estado", role: "status", texto: "Subiendo…" }) : null);
+    }
+
+    // «+2» y «+3»: con la foto de las planillas ya tomada, la camarita de al lado agrega la planilla que sigue (la partida
+    // pasó de la jugada 60). Con las tres, vuelve a tomar la tercera. Lo que se ve es el número; el nombre entero va
+    // en aria-label y title, como en los demás iconos.
+    function botonOtraPlanilla(m, deshabilitado) {
+        const hay = hojasDeMesa(m.mesa);
+        const hoja = Math.min(MAX_HOJAS, Math.max(2, hay + 1)), repetir = hay >= MAX_HOJAS;
+        const etiqueta = repetir ? "Cambiar la foto de la planilla " + hoja + " de la mesa " + m.mesa
+            : "Agregar la foto de la planilla " + hoja + " de la mesa " + m.mesa + ": la partida siguió en otra planilla (las dos juntas)";
+        return el("button", { type: "button", class: "cam-btn-icono", "data-accion": "planilla-mas", "data-hoja": String(hoja), "data-hecho": repetir ? "si" : null, disabled: deshabilitado,
+            "aria-label": etiqueta, title: etiqueta, onclick: () => subirPlanilla(m, hoja) },
+            icono("camara"), el("span", { class: "cam-icono-num", "aria-hidden": "true", texto: repetir ? String(hoja) : "+" + hoja }));
     }
 
     // La foto se achica y se pasa a JPG en el aparato (lado largo de 2600 px como máximo: son dos planillas en una foto):
@@ -557,38 +586,40 @@
     // El botón de la camarita. Primero la cámara CON GUÍA (dos marcos para acomodar las planillas; ver
     // js/guia-planillas.js); si el aparato no la da (sin permiso, sin cámara, o el árbitro prefiere la suya),
     // la cámara del aparato de siempre. Nunca se queda sin poder subir la foto.
-    async function subirPlanilla(m) {
+    async function subirPlanilla(m, hoja = 1) {
         // La cámara saca al navegador de la página a propósito: no cuenta como salirse del modo concentración.
         Conc.pausa(90000);
         const G = window.GuiaPlanillas;
         if (G && G.disponible()) {
             const r = await G.abrir({
-                titulo: "Foto de las planillas · Mesa " + m.mesa,
+                titulo: "Foto de las planillas · Mesa " + m.mesa + (hoja > 1 ? " · Planilla " + hoja : ""),
                 rotulos: ["Blancas · " + m.blancas, "Negras · " + m.negras],
             });
             Conc.pausa(0);
-            if (r.imagen) { await enviarPlanilla(m, r.imagen); enfocarCamarita(m.mesa); return; }
-            if (r.cancelado) { enfocarCamarita(m.mesa); return; }
+            if (r.imagen) { await enviarPlanilla(m, r.imagen, hoja); enfocarCamarita(m.mesa, hoja); return; }
+            if (r.cancelado) { enfocarCamarita(m.mesa, hoja); return; }
             if (!r.elegida && r.motivo) avisar(r.motivo + " Se usa la cámara del aparato.", true);
         }
-        subirConLaCamaraDelAparato(m);
+        subirConLaCamaraDelAparato(m, hoja);
     }
 
     // Al volver de la cámara, el foco del teclado vuelve a la camarita de esa mesa (la página se vuelve a dibujar al subir).
-    function enfocarCamarita(mesa) {
-        const b = document.querySelector('.cam-mesa[data-mesa="' + mesa + '"] [data-accion="planilla"]');
+    function enfocarCamarita(mesa, hoja = 1) {
+        const en = '.cam-mesa[data-mesa="' + mesa + '"] ';
+        const b = (hoja > 1 && document.querySelector(en + '[data-accion="planilla-mas"]')) || document.querySelector(en + '[data-accion="planilla"]');
         if (b && !b.disabled) b.focus();
     }
 
-    async function enviarPlanilla(m, imagen) {
+    async function enviarPlanilla(m, imagen, hoja = 1) {
+        const que = "Foto de " + dePlanilla(hoja) + " de la mesa " + m.mesa;
         subiendo.add(m.mesa);
         pintar();
         try {
-            const r = await escribir("planilla", { ronda: estado.ronda, mesa: m.mesa, imagen }, "Foto de las planillas de la mesa " + m.mesa, { mesa: m.mesa });
-            if (r.encolado) { avisar("Sin señal: la foto de la mesa " + m.mesa + " quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página."); return; }
+            const r = await escribir("planilla", hoja > 1 ? { ronda: estado.ronda, mesa: m.mesa, hoja, imagen } : { ronda: estado.ronda, mesa: m.mesa, imagen }, que, { mesa: m.mesa, hoja });
+            if (r.encolado) { avisar("Sin señal: la foto de " + dePlanilla(hoja) + " de la mesa " + m.mesa + " quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página."); return; }
             const d = r.d;
-            estado.planillas = subidas().filter((x) => x.mesa !== m.mesa).concat([{ mesa: m.mesa, lado: "blancas", subida: d.subida, drive_ok: d.drive === "enviada" }]);
-            avisar("Foto de las planillas de la mesa " + m.mesa + " guardada" + (d.drive === "enviada" ? " y ya está en el Drive." : d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : "."));
+            estado.planillas = conFoto(subidas(), m.mesa, hoja, d);
+            avisar(que + " guardada" + (d.drive === "enviada" ? " y ya está en el Drive." : d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : "."));
         } catch (e) {
             avisar(e.message, true);
         } finally {
@@ -597,7 +628,7 @@
         }
     }
 
-    function subirConLaCamaraDelAparato(m) {
+    function subirConLaCamaraDelAparato(m, hoja = 1) {
         const entrada = document.createElement("input");
         entrada.type = "file";
         entrada.accept = "image/*";
@@ -609,7 +640,7 @@
             subiendo.add(m.mesa);
             pintar();
             try {
-                await enviarPlanilla(m, await reducir(archivo));
+                await enviarPlanilla(m, await reducir(archivo), hoja);
             } catch (e) {
                 avisar(e.message, true);
                 subiendo.delete(m.mesa);
@@ -711,7 +742,7 @@
         const casilla = (id, texto) => el("label", { class: "cam-check cam-check-revision" }, el("input", { type: "checkbox", id, class: "w-6 h-6", checked: !!revisadas[id], onchange: (e) => { revisadas[id] = e.target.checked; $("finalizar").disabled = !completas(); } }), el("span", { texto }));
         const filas = estado.mesas.slice().sort((a, b) => a.mesa - b.mesa).map((m) => el("tr", {},
             el("td", { texto: String(m.mesa) }), el("td", { texto: m.blancas + " – " + m.negras }), el("td", { texto: M.textoResultado(m.valor) }),
-            el("td", { texto: tienePlanilla(m.mesa) ? "✓" : "—" })));
+            el("td", { texto: hojasDeMesa(m.mesa) > 1 ? "✓ " + hojasDeMesa(m.mesa) + " planillas seguidas" : tienePlanilla(m.mesa) ? "✓" : "—" })));
         caja.replaceChildren(
             el("h2", { id: "revision-titulo", class: "font-bold text-xl", texto: "Terminaste tus mesas: revisa antes de cerrar la ronda" }),
             el("p", { class: "mt-2", texto: "Repasa cada resultado contra su planilla. Cuando todo esté bien, confirma las tres cosas y finaliza la ronda: la organización recibe el aviso." }),
@@ -2121,7 +2152,7 @@
             const m = estado.mesas.find((y) => y.mesa === x.meta.mesa);
             if (m) resultadoGuardado(m, d, x.meta.antes, x.meta.valor);
         }
-        if (estado && x.accion === "planilla") estado.planillas = subidas().filter((y) => y.mesa !== x.meta.mesa).concat([{ mesa: x.meta.mesa, lado: "blancas", subida: d.subida, drive_ok: d.drive === "enviada" }]);
+        if (estado && x.accion === "planilla") estado.planillas = conFoto(subidas(), x.meta.mesa, x.meta.hoja || 1, d);
         avisar("Ya se mandó: " + x.etiqueta + ".");
         if (estado) pintar();
         if (cola && !cola.lista().length && sinNadaPendiente()) leer(true);

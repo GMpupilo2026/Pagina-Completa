@@ -41,11 +41,14 @@
     const fallosAprobar = new Map();   // ruta → por qué no se pudo aprobar (se dice una vez, al repintar la fila)
     const abiertos = new Map();  // ruta → la fila de debajo, con la partida (se conserva al repintar la tabla)
 
+    /* La partida larga: la foto de la planilla 1 trae en `p.siguen` las de la planilla 2 y la 3 (las arma la página). Lo
+       guardado vale solo mientras sean las mismas fotos: si se agrega o se cambia una planilla que sigue, se vuelve a leer. */
+    const firmaDeSiguen = (p) => (p.siguen || []).map((x) => x.ruta + "@" + x.subida).join("|");
     function guardado(p) {
-        try { const x = JSON.parse(localStorage.getItem(CLAVE + p.ruta) || "null"); return x && x.subida === p.subida ? x : null; } catch (e) { return null; }
+        try { const x = JSON.parse(localStorage.getItem(CLAVE + p.ruta) || "null"); return x && x.subida === p.subida && (x.sigue || "") === firmaDeSiguen(p) ? x : null; } catch (e) { return null; }
     }
     function guardar(p, datos) {
-        const texto = JSON.stringify(Object.assign({ subida: p.subida }, datos));
+        const texto = JSON.stringify(Object.assign({ subida: p.subida, sigue: firmaDeSiguen(p) }, datos));
         try { localStorage.setItem(CLAVE + p.ruta, texto); return; } catch (e) { /* sin espacio: se hace lugar abajo */ }
         // sin espacio: se borran las lecturas guardadas de las otras fotos (se pueden volver a leer) y se prueba otra vez
         try {
@@ -155,34 +158,49 @@
         };
     }
 
-    async function deLaFoto(p, decir) {
-        decir("Bajando la foto…");
-        const { data, error } = await window.sb.storage.from("centroamericano-planillas").createSignedUrl(p.ruta, 120);
-        if (error || !data) throw new Error("No se pudo abrir la foto" + (error ? ": " + error.message : "."));
+    /* Las palabras de UNA foto del bucket, como las devuelve Google Vision. `cual`: «» o « de la planilla 2». */
+    async function palabrasDeLaFoto(ruta, decir, cual) {
+        decir("Bajando la foto" + cual + "…");
+        const { data, error } = await window.sb.storage.from("centroamericano-planillas").createSignedUrl(ruta, 120);
+        if (error || !data) throw new Error("No se pudo abrir la foto" + cual + (error ? ": " + error.message : "."));
         const res = await fetch(data.signedUrl);
-        if (!res.ok) throw new Error("No se pudo bajar la foto.");
+        if (!res.ok) throw new Error("No se pudo bajar la foto" + cual + ".");
         const foto = await res.blob();
-        decir("Leyendo la letra de las planillas…");
-        // el token se pide en el momento (js/token-sesion.js): el de cuando se abrió la página vence a la hora
-        let words;
+        decir("Leyendo la letra de las planillas" + cual + "…");
         try {
-            ({ words } = await window.PlanillaOcr.leerFoto(foto, await window.tokenDeSesion(), { maxLado: 2600 }));
+            return (await window.PlanillaOcr.leerFoto(foto, await window.tokenDeSesion(), { maxLado: 2600 })).words;
         } catch (e) {
-            // «Failed to fetch»: la función no contestó (se cayó, se pasó de tiempo o le falta la clave de Google
-            // Vision: el 4/11 faltaba). Supabase contesta eso sin el permiso de origen y el navegador solo ve eso.
-            if (/failed to fetch|networkerror|load failed/i.test(String(e && e.message))) {
+            // «Failed to fetch» no le dice nada a quien organiza: la función no contestó (no está desplegada, se cayó o
+            // no hay conexión). El error con su texto (el tope del día, la sesión vencida) se muestra tal cual.
+            if (/failed to fetch|networkerror|load failed/i.test(String(e && e.message)))
                 throw new Error("el lector de planillas no contestó. Puede que el servicio de lectura (Google Vision) no esté configurado o se haya caído: avísale a administración. Las partidas que se transmiten salen igual de Lichess.");
-            }
             throw e;
         }
-        const { hojas, metodo } = window.PlanillaReconstruir.hojasDeLaFoto(words);
-        if (!hojas.length) throw new Error("No se encontró nada escrito en la foto.");
-        decir("Armando la partida… 0 %");
+    }
+
+    /* De la foto de las planillas y, si la partida fue larga, de las fotos de la planilla 2 y la 3 (`p.siguen`): cada una
+       se lee aparte y se pegan en orden (PlanillaReconstruir.encadenar): el renglón 1 de la planilla 2 es la jugada 61. */
+    async function deLaFoto(p, decir) {
+        const fotos = [p].concat(p.siguen || []);
+        const porFoto = [], palabrasDe = [];
+        let metodo = "numeros";
+        for (let k = 0; k < fotos.length; k++) {
+            const words = await palabrasDeLaFoto(fotos[k].ruta, decir, fotos.length > 1 ? " de la planilla " + (k + 1) : "");
+            const h = window.PlanillaReconstruir.hojasDeLaFoto(words);
+            if (h.metodo === "filas") metodo = "filas";
+            porFoto.push(h.hojas);
+            // Las palabras de Vision, para «Descargar la lectura» y para afinar el lector con fotos de verdad. Van
+            // compactas ([texto, x0, y0, x1, y1]): se guardan en el navegador con la lectura, y así caben cien fotos
+            palabrasDe.push((words || []).filter((w) => w && w.text && w.bbox).map((w) => [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]));
+        }
+        if (!porFoto[0].length) throw new Error("No se encontró nada escrito en la foto.");
+        const hojas = window.PlanillaReconstruir.encadenar(porFoto);
+        decir("Armando la partida…");
         const resultado = await window.PlanillaReconstruir.enHilo(hojas, (x) => decir("Armando la partida… " + Math.round(x * 100) + " %"));
-        // `palabras`: lo que devolvió Google Vision tal cual (texto y caja de cada palabra), para «Descargar la lectura»
-        // compactas ([texto, x0, y0, x1, y1]): se guardan en el navegador con la lectura, y así caben cien fotos
-        const palabras = (words || []).map((w) => [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]);
-        return { fuente: "foto", hojas, metodo, resultado, palabras, leida: new Date().toISOString() };
+        const datos = { fuente: "foto", hojas, metodo, resultado, palabras: palabrasDe[0], leida: new Date().toISOString() };
+        // cuántas planillas seguidas se leyeron (1, 2 o 3) y lo que dijo Vision de las que siguen
+        if (fotos.length > 1) { datos.planillas = porFoto.filter((h) => h.length).length; datos.palabrasSiguen = palabrasDe.slice(1); }
+        return datos;
     }
 
     /* La partida leída de la foto va también a Fair Play (Edge Function centroamericano-fair-play, «planilla_guardar»): así
@@ -310,7 +328,8 @@
                 el("p", { class: "cam-lp-titular", texto: r.ilegibleDesde === null
                     ? "Leída de la foto: la partida entera, " + js.length + " medias jugadas."
                     : js.length ? "Leída de la foto: se pudieron salvar " + js.length + " medias jugadas, hasta la " + deQuien(js.length - 1) + "." : "Leída de la foto: no se pudo reproducir ninguna jugada." }),
-                el("p", { texto: cuenta("leida") + " leídas tal cual · " + cuenta("corregida") + " corregidas (*) · " + cuenta("dudosa") + " dudosas (?)" + (cuenta("mano") ? " · " + cuenta("mano") + " puestas a mano (✎)" : "") + (r.hojas === 2 ? " · se leyeron las dos planillas" : r.hojas === 1 ? " · se leyó una sola planilla" : "") }),
+                el("p", { texto: cuenta("leida") + " leídas tal cual · " + cuenta("corregida") + " corregidas (*) · " + cuenta("dudosa") + " dudosas (?)" + (cuenta("mano") ? " · " + cuenta("mano") + " puestas a mano (✎)" : "") + (r.hojas === 2 ? " · se leyeron las dos planillas" : r.hojas === 1 ? " · se leyó una sola planilla" : "") 
+                    + (datos.planillas > 1 ? " · " + datos.planillas + " planillas seguidas: la partida continúa de una a la otra" : "") }),
                 datos.metodo === "filas" ? el("p", { texto: "No se encontraron los números impresos de la planilla: se leyó por filas, que es menos seguro." }) : null);
             const fp = el("p", { class: "cam-lp-fair-play", "data-ok": datos.fairPlay && datos.fairPlay.ok ? "si" : "no", texto: datos.fairPlay ? datos.fairPlay.texto : "Fair Play todavía no tiene esta partida." });
             const otraVez = datos.fairPlay && (datos.fairPlay.ok || datos.fairPlay.corta) ? null : el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "mandar-fair-play", onclick: async (e) => {
@@ -524,8 +543,10 @@
         // `partida` es siempre lo que salió del lector; si se corrigió a mano, `corregidaAMano` trae cómo quedó (sirve de
         // respuesta buena para afinar el corrector)
         return window.PlanillaReconstruir.lectura("Lectura de la foto de las planillas («Generar PGN», Centroamericano 2026)",
-            { torneo: ctx.nombreTorneo(p.tnr), tnr: p.tnr, ronda: p.ronda, mesa: p.mesa, subida: p.subida,
+            Object.assign({ torneo: ctx.nombreTorneo(p.tnr), tnr: p.tnr, ronda: p.ronda, mesa: p.mesa, subida: p.subida,
                 corregidaAMano: datos.original ? { jugadas: datos.resultado.jugadas.map((j) => j.san), resultado: datos.resultadoMano || null } : null },
+                // la partida larga: lo que leyó Vision de la planilla 2 y de la 3, cada una por separado (se pueden pasar a hojasDeLaFoto())
+                datos.palabrasSiguen ? { planillas: datos.planillas, continuacion: datos.palabrasSiguen.map((ws) => ws.map((w) => ({ text: w[0], bbox: { x0: w[1], y0: w[2], x1: w[3], y1: w[4] } }))) } : {}),
             datos.original ? Object.assign({}, datos, { resultado: datos.original }) : datos);
     }
 

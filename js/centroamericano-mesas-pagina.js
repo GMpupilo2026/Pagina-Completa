@@ -1590,6 +1590,11 @@
         pintarPlanillas();
     }
 
+    // Qué hoja de la partida es una foto: 1 (la de siempre, lado «blancas»; «negras» solo en fotos de prueba viejas), o la 2
+    // o la 3 de una partida larga («hoja2», «hoja3»). En esas el jugador guardado también es el de blancas.
+    const hojaDe = (p) => (p.lado === "hoja2" ? 2 : p.lado === "hoja3" ? 3 : 1);
+    const enfrentamiento = (x) => (x.lado === "negras" ? x.rival + " vs " + x.jugador : x.jugador + " vs " + x.rival);
+
     function pintarPlanillas() {
         const tnr = $("pl-torneo").value, actual = $("pl-ronda").value;
         const rondas = [...new Set(planillas.map((p) => p.ronda))].sort((a, b) => a - b);
@@ -1603,7 +1608,15 @@
             .sort((a, b) => ordenDe(a.tnr) - ordenDe(b.tnr) || nombreTorneo(a.tnr).localeCompare(nombreTorneo(b.tnr), "es", { numeric: true })
                 || a.ronda - b.ronda || a.mesa - b.mesa || a.lado.localeCompare(b.lado));
         const LP = window.CentroamericanoLeerPartida;
-        const ctxPartida = { el, nombreTorneo, avisar, torneoDe: (tnr) => torneos.find((t) => t.tnr === tnr) || null, enfrentamiento: (x) => (x.lado === "blancas" ? x.jugador + " vs " + x.rival : x.rival + " vs " + x.jugador) };
+        const ctxPartida = { el, nombreTorneo, avisar, torneoDe: (tnr) => torneos.find((t) => t.tnr === tnr) || null, enfrentamiento };
+        // La partida larga: la hoja 2 y la 3 de una mesa (lado «hoja2» y «hoja3») son la continuación de la primera
+        // foto. «Generar PGN» va solo en la primera, que las lleva en `siguen` y las lee seguidas (la 2 solo si está, y
+        // la 3 solo si está la 2); las que siguen se ven, pero no se leen sueltas.
+        lista.forEach((p) => {
+            if (hojaDe(p) !== 1 || p.lado === "negras") return;
+            const deLaMesa = (h) => planillas.find((x) => x.tnr === p.tnr && x.ronda === p.ronda && x.mesa === p.mesa && hojaDe(x) === h);
+            p.siguen = deLaMesa(2) ? [deLaMesa(2)].concat(deLaMesa(3) || []) : [];
+        });
         const COLUMNAS = 8;
         const grupo = (p) => p.tnr + "|" + p.ronda;
         const cuantas = new Map();
@@ -1619,23 +1632,23 @@
                 : null,
             el("tr", { class: "cam-pl-fila", "data-drive": p.drive_ok ? "si" : "no" },
             el("td", { texto: nombreTorneo(p.tnr) }), el("td", { texto: String(p.ronda) }), el("td", { texto: String(p.mesa) }),
-            el("td", { texto: ctxPartida.enfrentamiento(p) }),
+            el("td", {}, ctxPartida.enfrentamiento(p), hojaDe(p) > 1 ? el("span", { class: "cam-chip cam-chip-al-lado", "data-clave": "neutro", "data-hoja": String(hojaDe(p)), texto: "Planilla " + hojaDe(p) + " (sigue la partida)" }) : null),
             el("td", { texto: p.arbitro }), el("td", { texto: window.HoraCR.fechaHora(p.subida) }),
             el("td", { texto: p.drive_ok ? "✓ En el Drive" : p.drive_error ? "✗ " + p.drive_error : "Pendiente" }),
             el("td", { class: "cam-celda-acciones" },
                 el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "ver-foto", onclick: () => verFoto(p) }, "Ver"),
-                ...LP.botones(p, ctxPartida, COLUMNAS))), LP.detalle(p)].filter(Boolean)));
+                ...(hojaDe(p) > 1 ? [] : LP.botones(p, ctxPartida, COLUMNAS)))), hojaDe(p) > 1 ? null : LP.detalle(p)].filter(Boolean)));
         // Cuáles se transmiten en vivo: esas salen de Lichess, sin leer la foto.
-        LP.revisarFuentes(lista, ctxPartida).then(() => LP.revisarGrupos(ctxPartida));
+        LP.revisarFuentes(lista.filter((p) => hojaDe(p) === 1), ctxPartida).then(() => LP.revisarGrupos(ctxPartida));
         $("planillas-vacio").hidden = lista.length > 0;
     }
 
     async function verFoto(p) {
         const { data, error } = await sb.storage.from("centroamericano-planillas").createSignedUrl(p.ruta, 120);
         if (error || !data) { avisar("No se pudo abrir la foto: " + (error ? error.message : ""), true); return; }
-        const enfrentamiento = p.lado === "blancas" ? p.jugador + " vs " + p.rival : p.rival + " vs " + p.jugador;
-        ventanita("Mesa " + p.mesa + " · " + enfrentamiento,
-            el("img", { src: data.signedUrl, alt: "Foto de las dos planillas de la mesa " + p.mesa + ": " + enfrentamiento, class: "cam-foto-planilla" }));
+        const quienes = enfrentamiento(p), cual = hojaDe(p) > 1 ? " (planilla " + hojaDe(p) + ", la continuación)" : "";
+        ventanita("Mesa " + p.mesa + " · " + quienes + (hojaDe(p) > 1 ? " · Planilla " + hojaDe(p) : ""),
+            el("img", { src: data.signedUrl, alt: "Foto de las dos planillas de la mesa " + p.mesa + cual + ": " + quienes, class: "cam-foto-planilla" }));
     }
 
     // ------------------------------------------------------------- 6. respaldo

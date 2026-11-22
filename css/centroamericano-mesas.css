@@ -510,6 +510,10 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-icono { width: 2rem; height: 2rem; }
 .cam-icono-boton { width: 1.3rem; height: 1.3rem; vertical-align: -0.25rem; }
 .cam-icono-marca { position: absolute; top: -0.45rem; right: -0.45rem; width: 1.4rem; height: 1.4rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-verde); color: #fff; font-size: 0.85rem; font-weight: 800; line-height: 1; }
+/* «+2» y «+3» en la camarita que agrega la planilla que sigue de una partida larga. Los mismos pares de color del
+   botón al pasarle el dedo (blanco sobre morado; en oscuro, morado hondo sobre lila): ya medidos. */
+.cam-icono-num { position: absolute; top: -0.45rem; right: -0.45rem; min-width: 1.5rem; height: 1.4rem; padding: 0 0.25rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-morado); color: #fff; font-size: 0.8rem; font-weight: 800; line-height: 1; }
+.dark .cam-icono-num { background: #b8bbf2; color: var(--cac-morado-hondo); }
 .cam-iconos-estado { font-size: 0.85rem; font-weight: 700; }
 .cam-leyenda { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.85rem; margin: 0.4rem 0 0.8rem; }
 .cam-leyenda svg { width: 1.2rem; height: 1.2rem; vertical-align: -0.2rem; }

@@ -157,6 +157,29 @@ ok("las primeras 27 medias jugadas salen exactas (hasta 14.Cd2, sin jugadas meti
 const bien2 = LR2.partida.filter((s, i) => sanes2[i] === s).length;
 ok("y lee la partida casi entera: 45 o más de las 55 medias jugadas (antes, 22)", bien2 >= 45, bien2 + "/" + LR2.partida.length);
 
+console.log("\n=== La partida larga que sigue en otra planilla ===");
+// Una partida de 126 medias jugadas (63 jugadas), todas legales y elegidas por chess.js (lib/partida-larga.js): la
+// planilla 1 se llena hasta la jugada 60 y las tres últimas van en la planilla 2, que vuelve a empezar en el renglón 1.
+const larga = require("./lib/partida-larga.js").partidaLarga(Chess);
+const hoja1 = larga.hoja1, hoja2 = larga.hoja2;
+const seguida = R.encadenar([[hoja1, hoja1], [hoja2, hoja2]]);
+ok("la planilla 2 se pega después de la 1: su renglón 1 es la jugada 61", seguida.length === 2 && seguida.every((c) => c.length === 126 && c[120] === hoja2[0]), JSON.stringify(seguida.map((c) => c.length)));
+const fotoLarga = R.encadenar([R.hojasDeLaFoto(palabrasDePlanillas([hoja1, hoja1], { giro: 3 })).hojas, R.hojasDeLaFoto(palabrasDePlanillas([hoja2, hoja2], { giro: -2 })).hojas]);
+ok("desde las dos fotos (cada una con las dos planillas, torcidas) quedan las mismas celdas, en orden", JSON.stringify(fotoLarga) === JSON.stringify(seguida));
+const deFotoLarga = R.reconstruir(Chess, fotoLarga);
+ok("y sale la partida entera, las 126 medias jugadas, hasta la posición final", deFotoLarga.ilegibleDesde === null && deFotoLarga.jugadas.length === 126 && fenFinal(deFotoLarga) === larga.fen, JSON.stringify([deFotoLarga.ilegibleDesde, deFotoLarga.jugadas.length]));
+const sinPegar = R.reconstruir(Chess, [hoja1, hoja2], { haz: 40 });
+ok("sin pegarlas (la planilla 2 leída como otra copia desde la jugada 1) NO sale: por eso se encadenan", !(sinPegar.jugadas.length === 126 && fenFinal(sinPegar) === larga.fen), String(sinPegar.jugadas.length));
+const conCorta = R.encadenar([[hoja1.slice(0, 116), hoja1], [hoja2, hoja2]]);
+ok("si el lector no vio las últimas jugadas de la planilla 1, la 2 no se corre: sigue empezando en la 61", conCorta[0].length === 126 && conCorta[0][116] === "" && conCorta[0][119] === "" && conCorta[0][120] === hoja2[0]);
+const temprano = R.encadenar([[hoja1.slice(0, 60)], [hoja1.slice(60)]]);
+ok("quien cambió de hoja antes de llenarla (jugada 30) sigue donde lo dejó, sin huecos", temprano.length === 1 && temprano[0].length === 120 && temprano[0][60] === hoja1[60]);
+const unaYDos = R.encadenar([[hoja1], [hoja2, hoja2]]);
+ok("una sola planilla al principio y dos en la continuación: la segunda copia queda a la misma altura", unaYDos.length === 2 && unaYDos[1].length === 126 && unaYDos[1][0] === "" && unaYDos[1][120] === hoja2[0]);
+const tres = R.encadenar([[Array(120).fill("e4")], [Array(120).fill("e5")], [["Cf3", "Cc6"]]]);
+ok("con tres planillas, la tercera empieza en la jugada 121", tres[0].length === 242 && tres[0][240] === "Cf3");
+ok("una foto de continuación sin nada escrito no cambia nada, y sin fotos no hay copias", JSON.stringify(R.encadenar([[hoja1], [], [["", ""]]])) === JSON.stringify([hoja1]) && R.encadenar([]).length === 0);
+
 console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
 if (fallos) { console.log(`✗ ${fallos} fallaron.`); process.exit(1); }
 console.log("✓ Todo bien.");

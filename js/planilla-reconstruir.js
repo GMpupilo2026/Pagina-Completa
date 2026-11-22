@@ -19,6 +19,9 @@
      después confirma el camino. Cuando varias jugadas seguidas no encajan con
      NINGUNA continuación legal, corta: lo de ahí en adelante es «ilegible» y
      no se sigue buscando.
+   - encadenar(porFoto): la partida larga que SIGUE en otra planilla. Recibe las
+     hojas de la planilla 1, de la 2 y de la 3 (en ese orden) y las pega: el
+     renglón 1 de la planilla 2 es la jugada 61, no otra copia de la jugada 1.
    - aPgn(Chess, resultado, cabecera): el PGN de lo que se pudo salvar; si se
      cortó, la partida termina en «*» y un comentario dice desde dónde.
    - lectura(que, extra, datos): lo que baja «Descargar la lectura» (el
@@ -509,6 +512,44 @@
     return columnas;
   }
 
+  // --------------------------------------------------------------- la partida que sigue en otra planilla
+  /* Una partida de más de 60 jugadas sigue en una segunda planilla (y a veces en una tercera), que
+     vuelve a empezar en el renglón 1. Leídas sueltas, reconstruir() las tomaría por otra copia de la
+     misma partida desde la jugada 1 y lo echaría todo a perder. Aquí se pegan: lo de la planilla 2 va
+     DESPUÉS de lo de la 1 (su renglón 1 es la jugada 61) y lo de la 3 después de la 2.
+
+     porFoto: [hojas de la planilla 1, hojas de la planilla 2, hojas de la planilla 3], cada una como
+     las devuelve hojasDeLaFoto() (una hoja por jugador). La hoja de la izquierda sigue a la de la
+     izquierda: las dos son copias de la misma partida, así que si el árbitro las acomodó al revés la
+     lectura sale igual. Devuelve las copias enteras, listas para reconstruir().
+
+     - Una planilla casi llena (de la jugada 50 en adelante) se completa hasta la 60 con celdas vacías:
+       si el lector no vio las últimas, la que sigue no se corre de lugar. Una más corta se deja como
+       está: quien cambió de hoja antes de llenarla sigue donde lo dejó.
+     - Si de la continuación hay más hojas que de la planilla 1 (se vio una sola al principio y dos
+       después), la que sobra se acomoda a la misma altura con celdas vacías delante. */
+  const CELDAS_PLANILLA = 120;   // 60 jugadas, Blancas y Negras
+  const CASI_LLENA = 100;        // de la jugada 50 en adelante se da por llena
+  function encadenar(porFoto) {
+    const sinCola = (h) => { const c = (h || []).map((x) => String(x || "").trim()); while (c.length && !c[c.length - 1]) c.pop(); return c; };
+    const copias = [];
+    (porFoto || []).forEach((hojas) => {
+      const estas = (hojas || []).map(sinCola).filter((h) => h.length);
+      if (!estas.length) return;
+      if (!copias.length) { estas.forEach((h) => copias.push(h)); return; }
+      // hasta dónde llega cada copia antes de pegarle la planilla que sigue
+      const largos = copias.map((c) => (c.length >= CASI_LLENA && c.length % CELDAS_PLANILLA ? Math.ceil(c.length / CELDAS_PLANILLA) * CELDAS_PLANILLA : c.length));
+      const base = Math.max(...largos);
+      estas.forEach((h, i) => {
+        if (!copias[i]) copias[i] = [];
+        const desde = i < largos.length ? largos[i] : base;
+        while (copias[i].length < desde) copias[i].push("");
+        copias[i] = copias[i].concat(h);
+      });
+    });
+    return copias;
+  }
+
   // --------------------------------------------------------------- la lectura para revisar
   /* Lo que leyó Google Vision de la foto (cada palabra con su caja) y lo que salió de eso (las
      celdas de cada planilla y la partida), para revisar con datos de verdad por qué una partida se
@@ -555,7 +596,7 @@
     });
   }
 
-  const PlanillaReconstruir = { normalizar, distancia, formasDe, reconstruir, aPgn, hojasDeLaFoto, lectura, enHilo };
+  const PlanillaReconstruir = { normalizar, distancia, formasDe, reconstruir, aPgn, hojasDeLaFoto, encadenar, lectura, enHilo };
   if (typeof module !== "undefined" && module.exports) module.exports = PlanillaReconstruir;
   else raiz.PlanillaReconstruir = PlanillaReconstruir;
 })(typeof window !== "undefined" ? window : globalThis);
