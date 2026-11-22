@@ -289,14 +289,21 @@ Deno.serve(async (req) => {
   const leerPareoFresco = () => leerPareo(servicio, torneoInfo?.pareo_id, a.tnr, torneoInfo?.nombre ?? "");
   const ladoPareo = (color: string | null) => (color === "blancas" ? "b" : color === "negras" ? "n" : undefined);
 
-  // Lo que este árbitro mandó y sigue en la cola (el principal todavía no lo tomó), en mesas físicas; y el registro al día.
+  // Lo que se mandó a SUS mesas y sigue en la cola (el principal todavía no lo tomó), en mesas físicas; y el registro al día.
+  // Lo de OTRO árbitro de la Mesa que comparte esas mesas también (con `de`, su nombre): si uno sube un resultado, al otro le
+  // sale «Mandado por …» en vez de la mesa vacía (ver «Lo que manda un árbitro lo ve el que comparte sus mesas»). Solo lo de la
+  // Mesa (asignacion_id) y solo las mesas de este enlace; de cada mesa, lo último.
   async function mandadosPareo(p: LecturaPareo, filas: Fila[]) {
     const fisica: Record<number, number> = {};
     for (const [f, i] of Object.entries(p.indices)) fisica[i] = Number(f);
-    const { data } = await servicio.from("pareo_cola").select("datos, creado").eq("asignacion_id", a.id).eq("evento", "resultado").eq("ronda", p.ronda).order("id").range(0, 199);
-    const mandados = ((data ?? []) as { datos: { mesa?: number; r?: string }; creado: string }[])
-      .map((x) => ({ mesa: fisica[Number(x.datos.mesa)] ?? 0, valor: DE_PAREO[String(x.datos.r)] ?? "0", creado: x.creado }))
-      .filter((x) => x.mesa && x.valor !== "0");
+    const { data } = await servicio.from("pareo_cola").select("datos, creado, asignacion_id, nombre").eq("publicado_id", torneoInfo?.pareo_id).not("asignacion_id", "is", null).eq("evento", "resultado").eq("ronda", p.ronda).order("id").range(0, 399);
+    const porMesa = new Map<number, { mesa: number; valor: string; creado: string; de?: string }>();
+    for (const x of (data ?? []) as { datos: { mesa?: number; r?: string }; creado: string; asignacion_id: string; nombre: string | null }[]) {
+      const mesa = fisica[Number(x.datos.mesa)] ?? 0, valor = DE_PAREO[String(x.datos.r)] ?? "0";
+      if (!mesa || valor === "0" || !enRango(mesa)) continue;
+      porMesa.set(mesa, x.asignacion_id === a.id ? { mesa, valor, creado: x.creado } : { mesa, valor, creado: x.creado, de: String(x.nombre || "otro árbitro").slice(0, 80) });
+    }
+    const mandados = [...porMesa.values()];
     // «Enviado»: el resultado que se mandó ya está en el torneo publicado. Es la única vez que esta función cambia una línea
     // del registro (solo `enviado`, de false a true): con Pareo la confirmación llega después (ver la cabecera de fuente-pareo.ts).
     const porConfirmar = filas.filter((f) => !f.enviado && (f.tipo === "resultado" || f.tipo === "correccion"));
@@ -1054,9 +1061,8 @@ Deno.serve(async (req) => {
       visto();
       // `ajeno`: la última línea de resultado que OTRO enlace anotó en una de sus mesas. Si cambia, la tablet vuelve a leer sus
       // mesas: así ve en segundos lo que guardó otro árbitro en otra tablet (con chess-results lo guardar ya dejó en la copia
-      // compartida). Con Pareo no hace falta: lo de otra tablet es solo «mandado» hasta que el principal lo publica, y eso la
-      // tablet lo ve sola (ver «El resultado del principal llega solo a las tablets»).
-      const ajeno = esPareo ? Promise.resolve({ data: null }) : servicio.from("centroamericano_registro").select("id, ocurrio")
+      // compartida; con Pareo es «Mandado por …» hasta que el principal lo publica: ver `mandadosPareo`).
+      const ajeno = servicio.from("centroamericano_registro").select("id, ocurrio")
         .eq("tnr", a.tnr).neq("asignacion_id", a.id).in("tipo", ["resultado", "correccion"])
         .gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta).order("ocurrio", { ascending: false }).limit(1);
       const [av, { data: ult }] = await Promise.all([avisosDe(), ajeno]);
