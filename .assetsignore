@@ -92,6 +92,10 @@ herramientas/cursos/ganar-con-poco.json
 herramientas/cursos/ganar-con-poco-partidas.json
 herramientas/cursos/ideas-que-ganan-partidas.json
 herramientas/cursos/los-cimientos-del-ajedrez.json
+# Las preguntas de cada tema del mismo curso, con la respuesta correcta: las
+# lee herramientas/los-cimientos-practica.js; quien estudia las ve en la
+# lección, detrás del candado, y el profesor en los cuestionarios listos.
+herramientas/cursos/los-cimientos-preguntas-*.json
 herramientas/cursos/rompe-el-estancamiento.json
 
 # El resto de herramientas/ que tampoco pide ninguna página: el banco del

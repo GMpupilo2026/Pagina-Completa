@@ -1,0 +1,146 @@
+{
+  "alfil-comb": [
+    {"p": "¿Por qué el alfil se subestima tanto en las combinaciones?", "ok": "Porque actúa desde el otro lado del tablero y su amenaza no se nota", "otras": ["Porque vale menos que un peón", "Porque no puede dar jaque", "Porque solo se mueve una casilla"], "exp": "Puede pasar muchas jugadas sin hacer nada visible y de pronto decidir."},
+    {"p": "¿Cuáles son los tres golpes típicos del alfil?", "ok": "La clavada, el ataque doble en dos diagonales y el jaque descubierto", "otras": ["El enroque, el gambito y la coronación", "El tenedor, el mate de la coz y el molino", "La oposición, el zugzwang y la triangulación"], "exp": "Son los que nacen de su movimiento en diagonal."},
+    {"p": "¿A qué casillas del enroque suele mirar un alfil peligroso?", "ok": "A g7, h7, g2 o h2", "otras": ["A a1 o a8", "A d4 o e5", "A b1 o c1"], "exp": "Aunque haya una pieza en medio, la amenaza ya está."},
+    {"p": "La pieza que tapa la diagonal de tu alfil es tuya. ¿Qué conviene pensar?", "ok": "Qué pasaría si se mueve con amenaza: es el descubierto", "otras": ["Que hay que cambiarla enseguida", "Que el alfil ya no sirve", "Que hay que enrocar"], "exp": "La pieza que se aparta ataca algo y destapa al alfil."}
+  ],
+  "diag-est": [
+    {"p": "¿Cuándo se convierte un alfil en un «peón grande»?", "ok": "Cuando sus propios peones están fijos en casillas de su color", "otras": ["Cuando está en una diagonal larga libre", "Cuando acaba de coronar", "Cuando está en el centro"], "exp": "En una posición cerrada así, el alfil queda encerrado."},
+    {"p": "Tus peones quedaron fijos en casillas oscuras. ¿Qué alfil tuyo es el bueno?", "ok": "El de casillas claras", "otras": ["El de casillas oscuras", "Los dos por igual", "Ninguno"], "exp": "El alfil del color contrario a los peones queda libre."},
+    {"p": "¿Qué gran diagonal conviene vigilar sobre todo con un fianchetto?", "ok": "La de a1 a h8, o la de h1 a a8", "otras": ["La de a1 a a8", "La de d1 a d8", "La de a4 a e8"], "exp": "Quién controla la gran diagonal pesa durante toda la partida."},
+    {"p": "¿Qué puede lograr un solo avance de peón respecto a las diagonales?", "ok": "Liberar a tu alfil o enterrar al del rival", "otras": ["Nada, los peones no afectan a los alfiles", "Coronar inmediatamente", "Obligar a cambiar las damas"], "exp": "Las rupturas de peón abren o cierran diagonales importantes."}
+  ],
+  "sac-dama": [
+    {"p": "¿Cuándo tiene sentido un sacrificio de dama?", "ok": "Cuando lo que viene después es forzado: mate, coronación o más material", "otras": ["Siempre que se pueda, porque sorprende", "Cuando la dama está atacada", "Solo en la apertura"], "exp": "No es un acto de valentía sino de cálculo."},
+    {"p": "Si la secuencia después de entregar la dama no está forzada hasta el final, ¿qué es?", "ok": "Solo una dama perdida", "otras": ["Un buen sacrificio especulativo", "Un jaque perpetuo", "Un empate seguro"], "exp": "Hay que comprobar cada respuesta del rival."},
+    {"p": "¿Qué señal suele preparar un sacrificio de dama?", "ok": "Una sola pieza defensora que lo sostiene todo", "otras": ["El rey rival con muchas casillas libres", "Tus piezas lejos del rey rival", "Igualdad de material sin amenazas"], "exp": "Si la dama es la única que puede desviar o eliminar a ese defensor, hay que calcularlo."},
+    {"p": "¿Qué hace muchas veces la dama al entregarse?", "ok": "Atrae al rey o a una pieza a una casilla fatal", "otras": ["Se cambia por un peón sin más", "Queda protegida por el rey", "Ahoga al rival"], "exp": "La atracción es una de las ideas más frecuentes."}
+  ],
+  "a-peones": [
+    {"p": "¿Por qué cambiar la última pieza hacia un final de peones es una decisión tan importante?", "ok": "Porque el final de peones suele estar ganado o ser tablas, sin vuelta atrás", "otras": ["Porque los finales de peones duran poco", "Porque los peones valen más que las piezas", "Porque es obligatorio cambiar"], "exp": "Si el final de peones no está ganado, puedes regalar la ventaja."},
+    {"p": "¿Qué factor suele decidir un final de peones?", "ok": "Quién tiene el rey más activo y más cerca del centro", "otras": ["Quién movió primero en la partida", "Quién tiene más tiempo en el reloj", "Quién tuvo la dama más tiempo"], "exp": "También el peón pasado, el pasado alejado y la oposición."},
+    {"p": "¿Por qué un peón pasado alejado es tan fuerte en el final de peones?", "ok": "Porque desvía al rey rival lejos del resto de los peones", "otras": ["Porque corona sin moverse", "Porque no se puede capturar", "Porque obliga a cambiar los reyes"], "exp": "Mientras el rey rival lo persigue, tu rey se come los otros peones."},
+    {"p": "¿Qué hay que hacer antes de cambiar hacia un final de peones?", "ok": "Calcularlo hasta el final", "otras": ["Cambiar rápido y ver qué pasa", "Ofrecer tablas", "Avanzar todos los peones"], "exp": "No hay forma de corregir después."}
+  ],
+  "convertir2": [
+    {"p": "Con un peón o una calidad de más, ¿cuál es el plan general?", "ok": "Simplificar cambiando piezas, sobre todo las activas del rival", "otras": ["Evitar todos los cambios", "Atacar al rey a cualquier costo", "Cambiar solo peones"], "exp": "Cuanto menos material queda, más pesa la diferencia."},
+    {"p": "¿Qué no hay que cambiar al simplificar?", "ok": "Lo que te da la ventaja", "otras": ["Las piezas activas del rival", "Las piezas pasivas tuyas", "Nada: hay que cambiar todo"], "exp": "Simplificar no es cambiar cualquier cosa."},
+    {"p": "¿Qué señal dice que vas bien al convertir?", "ok": "Cada cambio reduce las opciones del rival sin reducir las tuyas", "otras": ["Tus piezas quedan pasivas defendiendo", "El rival consigue una columna abierta", "Tu rey queda expuesto"], "exp": "La señal de alarma es lo contrario: piezas pasivas defendiendo."},
+    {"p": "¿Qué conviene identificar antes de buscar el plan?", "ok": "Qué tipo de ventaja tienes y qué contrajuego tiene el rival", "otras": ["Cuántas jugadas lleva la partida", "Qué apertura se jugó", "Quién tiene más peones en el flanco de dama"], "exp": "La ventaja puede ser material, una debilidad, más espacio o una pieza mejor."}
+  ],
+  "dama-caballo": [
+    {"p": "¿Por qué la dama y el caballo se complementan tan bien?", "ok": "El caballo controla justo las casillas que la dama no alcanza", "otras": ["Porque los dos se mueven igual", "Porque los dos valen lo mismo", "Porque el caballo protege a la dama de los jaques"], "exp": "La dama cubre líneas largas; el caballo, las casillas sueltas."},
+    {"p": "¿Qué casillas son buenos apoyos del caballo blanco cerca del enroque negro?", "ok": "f5, g5, e5 o h5", "otras": ["a3, b3 o c3", "d1, e1 o f1", "a8, b8 o c8"], "exp": "Desde ahí ataca h7, g7 o f7."},
+    {"p": "¿Qué movimientos de peón del rival ayudan mucho al caballo atacante?", "ok": "Los de g6 o h6, que dejan casillas libres", "otras": ["Los de a6 o b6", "Los de c5 o d5", "Ninguno"], "exp": "Los peones del enroque movidos dejan casillas que el caballo aprovecha."},
+    {"p": "¿Cuánta ayuda suele necesitar esta pareja para dar mate a un rey enrocado?", "ok": "Casi ninguna", "otras": ["Todas las demás piezas", "Al menos dos torres", "La pareja de alfiles"], "exp": "Un caballo cerca del rey y la dama a su lado suelen bastar."}
+  ],
+  "abiertas": [
+    {"p": "¿Con qué jugadas empiezan las partidas abiertas?", "ok": "1.e4 e5", "otras": ["1.d4 d5", "1.e4 c5", "1.c4 e5"], "exp": "El centro suele abrirse pronto y la táctica aparece desde el principio."},
+    {"p": "¿Qué apertura pone el alfil en b5 para presionar al caballo que defiende e5?", "ok": "La Española", "otras": ["La Italiana", "La Escocesa", "La Petrov"], "exp": "En la Italiana el alfil va a c4, apuntando a f7."},
+    {"p": "En una partida abierta, ¿por qué importa enrocar pronto?", "ok": "Porque las columnas se abren rápido", "otras": ["Porque después ya no se puede", "Porque el rey ataca mejor", "Porque protege a la dama"], "exp": "Un rey en el centro con columnas abiertas es un blanco fácil."},
+    {"p": "¿Qué ruptura blanca suele decidir quién manda en el centro?", "ok": "d4", "otras": ["h4", "a4", "g4"], "exp": "Para las negras, la ruptura equivalente es d5."}
+  ],
+  "dama-torre-at": [
+    {"p": "¿Dónde es más fuerte la pareja de dama y torre?", "ok": "En las líneas rectas: columnas abiertas, la séptima y la octava fila", "otras": ["En las diagonales largas", "Encerradas en una esquina", "Detrás de sus propios peones"], "exp": "Dobladas en una columna abierta presionan hasta el fondo."},
+    {"p": "¿Cuál es la técnica básica de esta pareja?", "ok": "Doblarlas en la misma línea", "otras": ["Separarlas en flancos distintos", "Cambiar una de ellas enseguida", "Dejarlas en su casilla inicial"], "exp": "Primero la torre y detrás la dama, o al revés."},
+    {"p": "¿Qué señal anuncia un ataque con dama y torre?", "ok": "Una columna sin peones frente al enroque rival", "otras": ["Un enroque con sus tres peones sin mover y piezas cerca", "Una posición cerrada sin columnas", "Que el rival tenga más peones"], "exp": "Si tu torre llega a esa línea y la dama la apoya, el ataque está listo."},
+    {"p": "Con el rey rival todavía en el centro y las columnas d o e abiertas, ¿qué puede pasar?", "ok": "Que dama y torre lo atrapen antes de que se ponga a salvo", "otras": ["Nada, el rey en el centro está seguro", "Que el rival gane la oposición", "Que haya que cambiar las damas"], "exp": "Las columnas centrales abiertas son un camino directo al rey."}
+  ],
+  "forzadas2": [
+    {"p": "¿Por qué se pueden calcular con seguridad las variantes forzadas largas?", "ok": "Porque el rival tiene una o muy pocas respuestas en cada jugada", "otras": ["Porque siempre terminan en mate", "Porque el motor las calcula por ti", "Porque solo tienen tres jugadas"], "exp": "El árbol de posibilidades no se ramifica."},
+    {"p": "¿Cuándo deja de ser forzada una variante?", "ok": "Cuando en algún punto el rival tiene tres o cuatro jugadas razonables", "otras": ["Cuando pasa de cinco jugadas", "Cuando hay una captura", "Cuando se da un jaque"], "exp": "Ahí hay que tratarla de otra forma."},
+    {"p": "¿Qué distingue una combinación bien jugada de una a medias?", "ok": "Seguir la línea hasta el final sin perder de vista dónde queda cada pieza", "otras": ["Jugarla rápido", "Empezar por la jugada más bonita", "Ofrecer tablas antes"], "exp": "Hay que ver el tablero al final de la línea, no solo al principio."},
+    {"p": "¿Con qué jugadas conviene empezar para que el árbol quede pequeño?", "ok": "Jaques, capturas y amenazas, en ese orden", "otras": ["Jugadas de peón", "Jugadas de rey", "Jugadas tranquilas primero"], "exp": "Son las que más reducen las opciones del rival."}
+  ],
+  "dama-alfil": [
+    {"p": "¿Qué es una batería de dama y alfil?", "ok": "Las dos piezas una detrás de la otra en la misma diagonal", "otras": ["La dama y el alfil en esquinas opuestas", "Un alfil que defiende a la dama desde una columna", "Un cambio de dama por alfil"], "exp": "La de delante ataca una casilla y la de atrás la defiende."},
+    {"p": "¿Qué diagonal blanca apunta a h7?", "ok": "La de b1 a h7", "otras": ["La de a1 a h8", "La de a2 a g8", "La de h1 a a8"], "exp": "Si tu alfil ya apunta a h7 y la dama puede llegar, la amenaza está a una jugada."},
+    {"p": "¿Qué pieza negra es el gran defensor de h7?", "ok": "El caballo en f6", "otras": ["La torre en a8", "El peón de a7", "El alfil en c8"], "exp": "Por eso muchas veces hay que eliminarlo o desviarlo antes."},
+    {"p": "¿Qué amenaza crea una batería apuntando a h7 o a g7?", "ok": "Un mate inmediato que obliga al rival a responder", "otras": ["La captura de un peón del flanco de dama", "Un cambio de torres", "Una coronación"], "exp": "Es de los ataques más comunes y de los que más se pasan por alto."}
+  ],
+  "ventajas": [
+    {"p": "¿Cuál de estas es una ventaja que no se ve en el conteo de material?", "ok": "Un caballo instalado en una casilla de la que nadie lo puede echar", "otras": ["Un peón de más", "Una calidad de más", "Una dama de más"], "exp": "También un alfil malo del rival, más espacio o un rey más seguro."},
+    {"p": "¿Cómo se encuentran las ventajas que no se ven?", "ok": "Comparando pieza por pieza con la equivalente del rival", "otras": ["Contando solo los peones", "Mirando el reloj", "Viendo quién enrocó primero"], "exp": "Cuál de tus piezas está mejor que la del rival y cuál peor."},
+    {"p": "Material igualado, pero casi todo te favorece al comparar. ¿Qué tienes?", "ok": "Una ventaja real, aunque el marcador no la muestre", "otras": ["Una posición igualada", "Una desventaja", "Nada que importe"], "exp": "Saber verlas es saber evaluar."},
+    {"p": "¿Qué casillas de la estructura de peones conviene buscar?", "ok": "Las que un peón enemigo ya no puede atacar", "otras": ["Las casillas iniciales de las piezas", "Las esquinas", "Las casillas de coronación propias"], "exp": "Ahí se instalan las piezas que dan ventajas duraderas."}
+  ],
+  "alfil-peones": [
+    {"p": "¿Por qué el alfil es buen defensor contra peones?", "ok": "Porque trabaja a distancia, desde una diagonal que cruza el camino del peón", "otras": ["Porque puede saltar sobre los peones", "Porque se mueve en línea recta", "Porque vale más que tres peones"], "exp": "Vigila una casilla de paso sin acercarse."},
+    {"p": "¿Cuándo tiene problemas el alfil contra peones?", "ok": "Con dos o más peones que piden diagonales distintas", "otras": ["Con un solo peón lejano", "Con un peón que pasa por casillas de su color", "Nunca"], "exp": "El alfil no puede estar en dos diagonales a la vez."},
+    {"p": "Un peón avanza por casillas del color contrario al del alfil. ¿Puede el alfil controlarlas?", "ok": "No", "otras": ["Sí, siempre", "Solo si está en el centro", "Solo si da jaque"], "exp": "El alfil solo controla casillas de un color."},
+    {"p": "¿Qué peones son muy difíciles de parar para un alfil solo?", "ok": "Dos peones pasados separados por varias columnas", "otras": ["Un peón doblado", "Un peón en su casilla inicial", "Un peón bloqueado por el rey propio"], "exp": "Cada uno pide una diagonal distinta."}
+  ],
+  "dama-peon-at": [
+    {"p": "¿Para qué sirve un peón en f6 frente al enroque negro?", "ok": "Para quitarle casillas al rey y apoyar la entrada de la dama", "otras": ["Para defender al rey negro", "Para cambiarse por un alfil", "Para cerrar el centro"], "exp": "Con un peón en f6, la dama que llega a g7 o h8 suele dar mate."},
+    {"p": "Con un peón blanco en f6 y el rey negro enrocado corto, ¿a qué casillas busca llegar la dama?", "ok": "A g7 o a h8", "otras": ["A a1 o b2", "A d1 o e1", "A c6 o d5"], "exp": "El peón protege esas casillas y la dama da mate apoyada."},
+    {"p": "Un peón en séptima apoyado por la dama, ¿qué problema le crea al rival?", "ok": "Tiene que ocuparse del mate y de la coronación a la vez", "otras": ["Ninguno: el peón ya no se mueve", "Lo obliga a enrocar", "Lo obliga a cambiar las torres"], "exp": "Dos amenazas juntas que una sola pieza no puede parar."},
+    {"p": "¿Qué técnica es la más común en este tema?", "ok": "Llevar la dama a la casilla que defiende el peón", "otras": ["Cambiar el peón enseguida", "Llevar el rey junto al peón", "Retirar la dama a su casa"], "exp": "El peón hace de apoyo y la dama da el golpe."}
+  ],
+  "ataque": [
+    {"p": "¿Qué pasa con un ataque al rey sin fundamento?", "ok": "Debilita tu propia posición y suele estrellarse", "otras": ["Siempre gana", "No tiene consecuencias", "Obliga al rival a cambiar damas"], "exp": "Para atacar hacen falta motivos."},
+    {"p": "¿Cuál de estos es un motivo para atacar al rey?", "ok": "Más piezas tuyas que defensoras cerca del rey rival", "otras": ["Tener menos peones que el rival", "Un centro abierto donde el rival contraataca", "Tus piezas en el otro flanco"], "exp": "Otros: peones del enroque débiles, una línea abierta o un centro cerrado."},
+    {"p": "¿Por qué conviene que el centro esté cerrado o estable antes de atacar?", "ok": "Porque con el centro abierto el rival contraataca y tus piezas están lejos", "otras": ["Porque las piezas no pasan por el centro", "Porque así el rey rival se enroca", "Porque el reglamento lo pide"], "exp": "Un contraataque por el centro desarma el ataque en el flanco."},
+    {"p": "Con los reyes enrocados en lados opuestos, ¿qué palancas son típicas?", "ok": "g4-g5 o h4-h5, para abrir una columna", "otras": ["a3-a4 en el propio flanco del rey", "Retroceder la dama", "Enrocar otra vez"], "exp": "Los peones avanzan contra el rey rival para abrir líneas."}
+  ],
+  "torre-alfil": [
+    {"p": "¿Por qué torre y alfil dan tantos mates juntos?", "ok": "Cubren las dos direcciones: líneas rectas y diagonales", "otras": ["Porque valen lo mismo", "Porque los dos saltan", "Porque el alfil protege a la torre de los jaques"], "exp": "Entre las dos le quitan al rey las casillas de escape."},
+    {"p": "Al rey rival solo le quedan casillas de un color, y tu alfil es de ese color. ¿Qué falta?", "ok": "Que la torre dé el jaque", "otras": ["Coronar un peón", "Cambiar el alfil", "Enrocar"], "exp": "El rey ya está medio atrapado."},
+    {"p": "¿Qué combinación aparece cuando el alfil se mueve con amenaza y destapa la línea de la torre?", "ok": "Un descubierto", "otras": ["Un ahogado", "Un gambito", "Una oposición"], "exp": "Esos golpes ganan material aunque no haya mate."},
+    {"p": "¿Cuál es la clave para usar bien esta pareja?", "ok": "Repartir el trabajo: una corta las casillas y la otra da el jaque", "otras": ["Que las dos ataquen la misma casilla siempre", "Dejarlas en su casilla inicial", "Cambiar una por un caballo"], "exp": "Cada una cubre lo que la otra no alcanza."}
+  ],
+  "caballo-peon": [
+    {"p": "¿Dónde conviene que el caballo detenga a un peón pasado?", "ok": "En la casilla de coronación o en la de justo antes", "otras": ["Detrás del peón", "En la esquina contraria", "Al lado del rey propio"], "exp": "Desde ahí bloquea y el peón no puede avanzar sin ser capturado."},
+    {"p": "¿Contra qué peón le cuesta más al caballo?", "ok": "Contra el peón de torre, sobre todo en séptima", "otras": ["Contra un peón central", "Contra un peón de caballo en tercera", "Contra un peón en su casilla inicial"], "exp": "En el borde el caballo tiene muy pocas casillas."},
+    {"p": "¿Qué pasa con el color de casilla del caballo en cada salto?", "ok": "Cambia: si está en clara, salta a oscura", "otras": ["Se mantiene igual", "Depende de la dirección", "Siempre queda en casilla clara"], "exp": "Eso decide cuántos saltos necesita para llegar a una casilla."},
+    {"p": "¿Qué es lo que decide un final de caballo contra peón?", "ok": "Que el caballo llegue a tiempo, porque es lento", "otras": ["Quién tiene más tiempo en el reloj", "El color de la casilla de coronación", "Si el rey está enrocado"], "exp": "El caballo no salta de lejos como el alfil."}
+  ],
+  "torre-caballo": [
+    {"p": "¿Por qué torre y caballo se complementan?", "ok": "La torre va en línea recta y el caballo llega adonde ninguna línea llega", "otras": ["Porque se mueven igual", "Porque los dos valen cinco", "Porque el caballo defiende siempre a la torre"], "exp": "Esa diferencia los vuelve complementarios."},
+    {"p": "En un mate típico de esta pareja, ¿qué hace el caballo?", "ok": "Cubre las casillas de escape del rey", "otras": ["Da siempre el jaque final", "Defiende la última fila propia", "Se queda en su casilla inicial"], "exp": "La torre solo necesita una línea abierta para el jaque final."},
+    {"p": "¿Qué orden suele seguir el ataque?", "ok": "Primero se instala el caballo y después entra la torre", "otras": ["Primero la torre se cambia", "Primero el rey avanza", "El orden no importa"], "exp": "El caballo prepara la red y la torre la cierra."},
+    {"p": "En los finales, ¿pueden torre y caballo dar mate aunque el rival tenga más material?", "ok": "Sí, contra un rey en el borde forman redes sorprendentes", "otras": ["No, nunca", "Solo si el rival no tiene peones", "Solo con la ayuda de la dama"], "exp": "La red de mate puede más que el material."}
+  ],
+  "semiabiertas": [
+    {"p": "¿Qué son las partidas semiabiertas?", "ok": "Las aperturas en que las negras responden a 1.e4 con algo que no es 1…e5", "otras": ["Las que empiezan con 1.d4", "Las que empiezan con 1.e4 e5", "Las que no tienen enroque"], "exp": "Las más importantes son la Siciliana, la Francesa y la Caro-Kann."},
+    {"p": "¿Con qué jugada empieza la defensa Francesa?", "ok": "1.e4 e6", "otras": ["1.e4 c5", "1.e4 c6", "1.e4 d5"], "exp": "La Siciliana es 1…c5 y la Caro-Kann 1…c6."},
+    {"p": "En la Siciliana, ¿qué columna semiabierta suelen conseguir las negras?", "ok": "La columna c", "otras": ["La columna h", "La columna a", "La columna f"], "exp": "Cambian su peón c por el peón d blanco."},
+    {"p": "En la Francesa, ¿qué pieza negra suele quedar encerrada?", "ok": "El alfil de c8", "otras": ["El caballo de g8", "La torre de h8", "El alfil de f8"], "exp": "En la Caro-Kann las negras sacan ese alfil antes de jugar e6."}
+  ],
+  "coronar": [
+    {"p": "¿Qué aprovechan las combinaciones de coronación?", "ok": "Que un peón avanzado obliga al rival a vigilarlo con alguna pieza", "otras": ["Que el rey rival está enrocado", "Que hay columnas abiertas", "Que el rival tiene la pareja de alfiles"], "exp": "Se sacrifica material para quitar de en medio a esa pieza vigilante."},
+    {"p": "¿Cuál de estas es una forma de cortar la defensa de la casilla de coronación?", "ok": "Interponer una pieza en la línea de la pieza que vigila", "otras": ["Enrocar", "Cambiar los reyes", "Retroceder el peón"], "exp": "Es la interferencia; también sirven el desvío y el jaque."},
+    {"p": "¿Por qué el orden de las jugadas es lo más delicado?", "ok": "Porque una jugada en otro orden le da al rival tiempo para defenderse", "otras": ["Porque el reglamento exige un orden", "Porque el peón solo avanza en jugadas pares", "No es importante"], "exp": "Primero se quita al defensor y después se corona."},
+    {"p": "Si al final el peón corona, ¿qué pasa con el material entregado?", "ok": "Se recupera con creces", "otras": ["Se pierde para siempre", "Vuelve al tablero", "Se cambia por tablas"], "exp": "La dama nueva vale más que lo que se sacrificó."}
+  ],
+  "mate-tres": [
+    {"p": "En un mate en tres, ¿en qué conviene pensar antes de buscar la primera jugada?", "ok": "En cómo queda el rey en la posición final de mate", "otras": ["En cuántos peones tienes", "En la apertura que se jugó", "En cambiar las damas"], "exp": "Imaginar la red final dice qué jugada falta y en qué orden."},
+    {"p": "¿La primera jugada de un mate en tres es siempre un jaque?", "ok": "No, muchas veces es una jugada tranquila", "otras": ["Sí, siempre", "Solo si se juega con blancas", "Sí, por reglamento"], "exp": "Puede quitar una casilla o amenazar algo imposible de parar."},
+    {"p": "¿Qué señales anuncian un mate cercano?", "ok": "Un rey con pocas casillas, tus piezas cerca y las rivales lejos", "otras": ["El rey rival con muchas casillas libres", "Muchas piezas rivales defendiendo", "Material igualado y posición cerrada"], "exp": "Cuantas menos casillas tenga el rey, más cerca está el mate."},
+    {"p": "¿Qué hay que revisar entre tus tres jugadas?", "ok": "Todas las defensas del rival", "otras": ["Solo la defensa más natural", "Solo las capturas del rival", "Nada: las jugadas propias bastan"], "exp": "Un mate en tres que falla contra una defensa no es un mate en tres."}
+  ],
+  "red-final": [
+    {"p": "En el final, ¿es correcto que el rey salga a luchar?", "ok": "Sí, un rey activo suele ser la pieza decisiva", "otras": ["No, tiene que quedarse enrocado", "Solo si no hay peones", "Solo si es el rey blanco"], "exp": "Pero tiene que mirar qué casillas le quedan."},
+    {"p": "¿Por qué el mate sigue siendo posible en el final?", "ok": "Porque un rey muy adelantado o en el borde queda atrapado con poco material", "otras": ["Porque las damas siempre siguen en el tablero", "Porque el rey no se puede mover", "Porque los peones dan mate solos"], "exp": "Una torre y un peón, o una torre y un caballo, pueden tejer una red."},
+    {"p": "¿Cuál es una señal de alarma para el rey que defiende?", "ok": "Entrar en el campo rival sin mirar qué casillas le quedan", "otras": ["Estar en el centro del tablero", "Tener muchas casillas libres", "Estar lejos de las piezas rivales"], "exp": "Sus propios peones pueden bloquearle la salida."},
+    {"p": "¿Cuál es la técnica del atacante?", "ok": "Primero quitarle casillas al rey con peones y piezas, después el jaque", "otras": ["Dar jaques sin parar desde el principio", "Cambiar todas las piezas", "Coronar antes de hacer nada"], "exp": "La red se cierra antes del jaque final."}
+  ],
+  "pasado": [
+    {"p": "¿Qué es un peón pasado?", "ok": "Un peón sin peones rivales delante ni en las columnas vecinas", "otras": ["Un peón que ya se movió", "Un peón doblado", "Un peón en su casilla inicial"], "exp": "Solo las piezas pueden detenerlo."},
+    {"p": "¿Cuál es la verdadera fuerza de un peón pasado?", "ok": "Además de poder coronar, ata a una pieza rival que lo tiene que vigilar", "otras": ["Que no se puede capturar", "Que vale tres puntos", "Que protege al rey"], "exp": "Esa pieza rival ya no participa en otra cosa."},
+    {"p": "¿Cuál suele ser el mejor bloqueador de un peón pasado?", "ok": "El caballo, instalado justo delante del peón", "otras": ["La torre, detrás del peón propio", "El rey, siempre", "Un peón de otra columna"], "exp": "La casilla de delante del peón es la clave."},
+    {"p": "¿Cuál es la regla para el bando que tiene el pasado?", "ok": "Empujarlo con apoyo", "otras": ["Empujarlo solo, lo antes posible", "No moverlo nunca", "Cambiarlo por una pieza"], "exp": "Un pasado sin apoyo se pierde ante el bloqueador."}
+  ],
+  "interferencia": [
+    {"p": "¿Qué es la interferencia?", "ok": "Poner una pieza en la línea entre una pieza rival y la casilla que defiende", "otras": ["Clavar una pieza contra el rey", "Dar un jaque doble", "Un tipo de enroque"], "exp": "La defensa queda cortada aunque la pieza interpuesta se pierda."},
+    {"p": "¿Qué son los rayos X?", "ok": "Una pieza que actúa a través de otra y golpea cuando esta se mueve", "otras": ["Un mate en la diagonal larga", "Un peón que corona en caballo", "Una pieza encerrada"], "exp": "Es la idea contraria a la interferencia."},
+    {"p": "¿Dónde aparecen con más frecuencia estos golpes?", "ok": "En columnas abiertas con torres dobladas", "otras": ["En la apertura con los caballos", "En finales de peones", "En el enroque largo, siempre"], "exp": "Dos piezas en la misma columna con otra en medio son la señal."},
+    {"p": "¿Qué buscar para una interferencia?", "ok": "Un defensor lejano y una casilla de su línea donde meter tu pieza", "otras": ["Un rey sin casillas", "Un peón aislado", "Una pieza encerrada"], "exp": "Metiendo una pieza en esa línea, la defensa deja de funcionar."}
+  ],
+  "dama-torre": [
+    {"p": "Dama contra torre, sin peones. ¿Quién gana en casi todas las posiciones?", "ok": "El bando de la dama", "otras": ["El bando de la torre", "Siempre es tablas", "Depende de quién juega"], "exp": "Pero no es un final fácil: requiere técnica."},
+    {"p": "¿Cuál es la defensa más resistente con la torre?", "ok": "Mantener la torre pegada a su rey, protegida y lejos de los ataques dobles", "otras": ["Alejar la torre todo lo posible", "Dar jaques con el rey", "Cambiar la torre por la dama"], "exp": "Si la torre se aleja, cae con un ataque doble."},
+    {"p": "Si la torre se separa de su rey, ¿qué conviene buscar?", "ok": "Un jaque de dama que ataque a la vez al rey y a la torre", "otras": ["Cambiar las damas", "Ofrecer tablas", "Llevar el rey a la esquina"], "exp": "Es la forma típica de ganar la torre."},
+    {"p": "¿Qué truco del defensor hay que conocer?", "ok": "Ofrecer la torre para dejar ahogado a su rey", "otras": ["Coronar un peón", "Enrocar", "Pasar el turno"], "exp": "Capturar la torre sin mirar puede regalar las tablas."}
+  ]
+}

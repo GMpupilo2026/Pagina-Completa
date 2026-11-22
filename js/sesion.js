@@ -452,9 +452,12 @@
         // Un <details> de nivel superior (con su propio <summary>) es una lección; se
         // ignoran los que están anidados dentro de otro <details> (por ejemplo, alguna
         // aclaración interna de un cuestionario) — mismo filtro que usa curso-academia.js.
+        // Igual que leccionesDe() de js/curso-academia.js: el repaso de un nivel
+        // (.cp-repaso) va fuera de las lecciones y no es una.
         function detallesDeLeccion(root) {
             return Array.from(root.querySelectorAll("details")).filter((d) =>
-                !(d.parentElement && d.parentElement.closest("details")) && d.querySelector(":scope > summary")
+                !(d.parentElement && d.parentElement.closest("details")) && !d.closest(".cp-repaso") &&
+                d.querySelector(":scope > summary")
             );
         }
 
