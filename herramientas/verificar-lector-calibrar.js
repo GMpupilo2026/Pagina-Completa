@@ -98,6 +98,14 @@ console.log("\nLo que se confundía");
   igual("f3, que cambió sin que cambiara f2, es una pieza y no «la de adelante»", det.lectura[21], "B");
   igual("h3, que no cambió, sigue vacía aunque esté ensuciada por h2", det.lectura[23], ".");
   igual("y la jugada sale sola: Cf3, no Ch3", (L.decidir(new Chess(), det.lectura, det.seguridad, { frente: FRENTE, cambio: det.cambio }) || {}).jugadas, ["Nf3"]);
+  /* Un peón que avanza una casilla y no ensucia la de atrás: e2 queda con la
+   * sombra del rey («b») y e3 se ve como antes se veía la sombra del peón
+   * («b»). Leído así, «no pasó nada» lo explica igual de bien; lo que lo
+   * decide es que e2 y e3 CAMBIARON y eso alguien lo tiene que explicar. */
+  const visto = inicial.split(""); visto[12] = "b"; visto[20] = "b";
+  const seg = new Float32Array(64).fill(1), cambio = new Uint8Array(64); cambio[12] = 1; cambio[20] = 1;
+  igual("un cambio tiene que quedar explicado: e2 y e3 cambiaron, fue e3", (L.decidir(new Chess(), visto.join(""), seg, { frente: FRENTE, cambio }) || {}).jugadas, ["e3"]);
+  igual("sin saber qué cambió, eso mismo no se anota (se ve igual que no haber jugado)", L.decidir(new Chess(), visto.join(""), seg, { frente: FRENTE }), null);
   // Una pieza crema sobre casilla crema en el medio del tablero, sola.
   const sola = ".".repeat(27) + "B" + ".".repeat(36); // d4 es oscura; e4 (28) clara
   const clara = ".".repeat(28) + "B" + ".".repeat(35);
