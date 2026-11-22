@@ -2848,7 +2848,7 @@ herramientas/sello-estampar.js` y `verificar-historia-ajedrez.js`.
   token de la sesión (como `clase-presentacion.js`); sin permiso el worker
   contesta 403 y la página dice que se abre cuando el profe la comparte.
 - Se comparte con la tabla de siempre, `material_compartido` (con su
-  auditoría). La migración `20261122004500_historia_del_ajedrez.sql` se la da
+  auditoría). La migración `20261122043644_historia_del_ajedrez.sql` se la da
   a la cuenta «Profe Oscar» y crea `material_compartir_alumno()`: un
   profesor se la pasa a **sus** alumnos solo si él la puede bajar y es su
   profesor (`soy_profesor_de`), y solo este material —los libros de

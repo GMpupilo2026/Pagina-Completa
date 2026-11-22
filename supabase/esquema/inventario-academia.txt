@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121224429
+# al-dia-con: 20261122043644
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3700,6 +3700,8 @@ funcion  marcar_vision(p_persona uuid, p_vision text)  definer  anon=false  auth
 funcion  mate_estado(p_item uuid, p_alumno uuid)  definer  anon=false  auth=false
 funcion  mate_registrar(p_item uuid, p_alumno uuid, p_fen_antes text, p_fen_despues text, p_jugada jsonb, p_posicion text, p_resultado text)  definer  anon=false  auth=false
 funcion  material_compartir(p_producto text, p_persona uuid, p_academia uuid, p_todos boolean, p_compartir boolean)  definer  anon=false  auth=true
+funcion  material_compartir_alumno(p_producto text, p_alumno uuid, p_compartir boolean)  definer  anon=false  auth=true
+funcion  material_mis_alumnos(p_producto text)  definer  anon=false  auth=true
 funcion  mediciones_de_partidas(p_dias integer)  definer  anon=false  auth=true
 funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_hasta timestamp with time zone)  definer  anon=false  auth=true
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
