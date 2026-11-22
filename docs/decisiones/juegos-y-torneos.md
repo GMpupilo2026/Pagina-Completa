@@ -19923,6 +19923,29 @@ Centroamericano sirve en todos, pero cada evento funciona solo en la Mesa del á
 
 Lo prueba `verificar-centroamericano-mesas-eventos.js`.
 
+### Desvincular un torneo de Pareo Integral
+
+Lo pidió el dueño el 21/11/2026, la víspera de la Eliminatoria Cantonal JDN de PZ: el evento traía también dos
+torneos del Tacho Chess 2, ya jugados, y la pestaña «Torneos» solo dejaba vincular, cambiar el nombre o archivar el
+evento **entero**. No había forma de sacar uno.
+
+- **Cada tarjeta de un torneo de Pareo trae «Desvincular»** (`desvincularTorneo` en
+  `js/centroamericano-mesas-pagina.js`): pregunta antes con `Avisos.confirmar` y llama a
+  `centroamericano_pareo_desvincular(p_tnr)`. Los de chess-results no lo traen: guardan su clave en la bóveda y se
+  manejan archivando el evento.
+- **La base decide qué pasa, y lo decide la llave foránea** (`…_mesa_pareo_desvincular.sql`, `security definer`, con
+  la licencia y solo en un evento propio): intenta borrar los enlaces de árbitros y la fila del torneo. Si nadie anotó
+  nada, se borran y devuelve `quitado`. Si ya hay registro, planillas, Fair Play… (apuntan al torneo sin cascada), el
+  borrado falla, el bloque con `exception` lo deshace entero —también los enlaces— y el torneo queda **archivado él
+  solo** (`archivado`), como al archivar su evento. No hay una lista de tablas escrita en la función: una tabla nueva
+  que apunte al torneo queda cubierta sola.
+- **Nunca se pierde lo anotado**, y en los dos casos se puede volver a vincular: `centroamericano_pareo_vincular` lo
+  trae de vuelta y lo reabre. En Pareo Integral no cambia nada.
+- Un torneo archivado así hace que su evento salga también en «Eventos archivados»; «Volver a abrirlo» lo regresa.
+
+Lo prueba `verificar-centroamericano-mesas-eventos.js` (el botón y su nombre accesible, que pregunta antes, cancelar no
+llama a la base, sin anotaciones se quita y con anotaciones queda archivado). Roto a propósito el botón, salta.
+
 ### Una sola Mesa del árbitro
 
 Lo pidió el dueño el 19/11/2026: «la mesa del árbitro: unificar ambas, que exista solo una general». Había dos: la del

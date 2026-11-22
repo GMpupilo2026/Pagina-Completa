@@ -112,6 +112,11 @@ function dobleOrganizacion(licencia) {
         if (window.__renombrarFalla) return R(null, { message: window.__renombrarFalla });
         const t = TORNEOS.find((x) => x.tnr === a.p_tnr); if (!t) return R(null, { message: "No existe ese torneo" });
         t.nombre = a.p_nombre; if (a.p_categoria) t.categoria = a.p_categoria; return R(null); }
+      // Desvincular un torneo de Pareo: con algo anotado (window.__conRegistro trae sus tnr) queda archivado; si no, se quita.
+      if (f === "centroamericano_pareo_desvincular") { (window.__desvinculados = window.__desvinculados || []).push(a.p_tnr);
+        const i = TORNEOS.findIndex((x) => x.tnr === a.p_tnr); if (i < 0) return R(null, { message: "Ese torneo no está en la Mesa del árbitro" });
+        if ((window.__conRegistro || []).includes(a.p_tnr)) { TORNEOS[i].archivado = true; return R("archivado"); }
+        TORNEOS.splice(i, 1); return R("quitado"); }
       if (f === "centroamericano_evento_archivar") { let n = 0; TORNEOS.forEach((t) => { if (t.evento === a.p_evento && !t.prueba) { t.archivado = a.p_archivar; n++; } }); return R(n); }
       // El plano de la sala: sin la licencia, la base lo rechaza como sala_plano_guardar().
       if (f === "sala_plano_guardar") { (window.__planos = window.__planos || []).push(JSON.parse(JSON.stringify(a.p_plano)));

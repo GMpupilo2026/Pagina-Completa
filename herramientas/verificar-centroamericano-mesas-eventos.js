@@ -4,6 +4,8 @@
    - con la eliminatoria: los torneos para crear enlaces, la ronda en curso y la lista de LiveChess traen solo sus
      torneos; la clave de chess-results no se ve (hay un botón para mostrarla), y al pegar la tabla de LiveChess
      se mandan solo los torneos del evento;
+   - un torneo de Pareo Integral se puede desvincular: pregunta antes, sin nada anotado se quita y con algo
+     anotado queda archivado;
    - al pasar al Centroamericano: todo cambia a sus torneos, la clave de chess-results se ve y la eliminatoria no
      aparece en ningún lado.
    Deja una captura en la carpeta temporal del sistema.
@@ -97,6 +99,34 @@ const leer = (p) => p.evaluate(() => {
         igual("LiveChess ya no trae la eliminatoria", v.livechess.some((t) => t.includes("PZ")), false);
         igual("LiveChess trae los del Centroamericano (sin el de prueba)", v.livechess.some((t) => t.includes("Sub-8 Absoluto")) && !v.livechess.some((t) => t.includes("PRUEBA")), true);
         igual("la clave de chess-results se ve", v.claveCr, true);
+
+        console.log("\nDesvincular un torneo de Pareo Integral:");
+        const U12 = "p" + "a".repeat(32), U20 = "p" + "b".repeat(32);
+        await p.selectOption("#evento-elegido", PZ);
+        await p.waitForSelector('.cam-estado-torneo[data-tnr="' + U12 + '"]', { timeout: 8000 }).catch(() => {});
+        const tarjeta = (tnr) => '.cam-estado-torneo[data-tnr="' + tnr + '"]';
+        igual("cada torneo de Pareo trae «Desvincular», con un nombre accesible que dice cuál",
+            await p.$eval(tarjeta(U12) + ' [data-accion="desvincular"]', (b) => [b.textContent.trim(), b.getAttribute("aria-label"), b.checkVisibility()]), ["Desvincular", "Desvincular PZ U12", true]);
+        igual("los de chess-results no lo traen", await p.evaluate(() => [...document.querySelectorAll('.cam-estado-torneo:not([data-fuente="pareo"]) [data-accion="desvincular"]')].length), 0);
+        await p.click(tarjeta(U12) + ' [data-accion="desvincular"]');
+        await p.waitForSelector("dialog[open] [data-avisos-aceptar]");
+        igual("pregunta antes, con el botón que dice lo que hace", await p.textContent("dialog[open] [data-avisos-aceptar]"), "Desvincular el torneo");
+        await p.click("dialog[open] [data-avisos-cancelar]");
+        await p.waitForFunction(() => !document.querySelector("dialog[open]"));
+        igual("al cancelar no se llama a la base y el torneo sigue", [await p.evaluate(() => (window.__desvinculados || []).length), await p.evaluate((s) => !!document.querySelector(s), tarjeta(U12))], [0, true]);
+        await p.click(tarjeta(U12) + ' [data-accion="desvincular"]');
+        await p.click("dialog[open] [data-avisos-aceptar]");
+        await p.waitForFunction((s) => !document.querySelector(s), tarjeta(U12), { timeout: 8000 }).catch(() => {});
+        v = await leer(p);
+        igual("al aceptar, la base recibe el torneo y deja de verse: ni su tarjeta ni para crear enlaces",
+            [await p.evaluate(() => window.__desvinculados), await p.evaluate((s) => !!document.querySelector(s), tarjeta(U12)), v.torneos], [[U12], false, ["PZ U20-U16"]]);
+        // Con algo ya anotado la base no borra: lo archiva. El torneo deja de verse y queda en «Eventos archivados».
+        await p.evaluate((t) => { window.__conRegistro = [t]; }, U20);
+        await p.click(tarjeta(U20) + ' [data-accion="desvincular"]');
+        await p.click("dialog[open] [data-avisos-aceptar]");
+        await p.waitForFunction((s) => !document.querySelector(s), tarjeta(U20), { timeout: 8000 }).catch(() => {});
+        igual("uno con anotaciones queda archivado: sale de la lista y aparece en «Eventos archivados»",
+            [await p.evaluate((s) => !!document.querySelector(s), tarjeta(U20)), await p.$$eval("#eventos details p[data-evento]", (l) => l.map((x) => x.dataset.evento))], [false, [PZ]]);
         igual("sin errores de la página", errores, []);
         await ctx.close();
     } finally {
