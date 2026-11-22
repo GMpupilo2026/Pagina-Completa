@@ -48,20 +48,29 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
 (async () => {
   const navegador = await chromium.launch();
   const pagina = await navegador.newPage({ viewport: { width: 816, height: 1056 }, deviceScaleFactor: 2 });
-  await pagina.setContent(html(), { waitUntil: "load" });
-  const medida = await pagina.evaluate(() => {
+  // Mide cada planilla de la página (una, o dos en la hoja de dos por hoja), en px de la página.
+  async function medir(contenido, ancho, alto) {
+    await pagina.setViewportSize({ width: ancho, height: alto });
+    await pagina.setContent(contenido, { waitUntil: "load" });
+    return pagina.evaluate(() => [...document.querySelectorAll(".hoja")].map((hoja) => {
     const caja = (el) => { const r = el.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; };
-    const n = [...document.querySelectorAll("[data-n]")].map((el) => {
+    const n = [...hoja.querySelectorAll("[data-n]")].map((el) => {
       // la caja del número es la del texto, no la de la casilla
       const rango = document.createRange(); rango.selectNodeContents(el);
       const r = rango.getBoundingClientRect();
       return { n: +el.dataset.n, caja: { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom } };
     });
     const c = {};
-    document.querySelectorAll("[data-celda]").forEach((el) => { c[el.dataset.celda] = caja(el); });
-    const marca = document.querySelector("img.marca");
-    return { n, c, marca: marca ? { src: marca.src.slice(0, 30), visible: marca.checkVisibility(), alto: marca.getBoundingClientRect().height, abajo: marca.getBoundingClientRect().bottom } : null, ancho: document.querySelector(".hoja").getBoundingClientRect().width, primeraCasilla: document.querySelector("table.bloque").getBoundingClientRect().top };
-  });
+    hoja.querySelectorAll("[data-celda]").forEach((el) => { c[el.dataset.celda] = caja(el); });
+    // el logo: el dibujo de la marca de agua como máscara, pintado del azul de la marca
+    const marca = hoja.querySelector(".marca");
+    const est = marca ? getComputedStyle(marca) : null;
+    const pie = hoja.querySelector(".pie").getBoundingClientRect(), r = hoja.getBoundingClientRect();
+    return { n, c, marca: marca ? { mascara: (est.webkitMaskImage || est.maskImage || "").slice(0, 30), color: est.backgroundColor, opacidad: est.opacity, visible: marca.checkVisibility(), abajo: marca.getBoundingClientRect().bottom } : null, ancho: r.width, primeraCasilla: hoja.querySelector("table.bloque").getBoundingClientRect().top, cabe: pie.bottom <= r.bottom && hoja.scrollHeight <= hoja.clientHeight + 1 };
+    }));
+  }
+  const [medida] = await medir(html(), 816, 1056);
+  const medias = await medir(html({ dosPorHoja: true }), 1056, 816);
   await navegador.close();
 
   const jugadas = partida(120);
@@ -69,7 +78,8 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
 
   /* Las palabras de una planilla: los 60 números y una jugada por casilla. `donde` dice en qué parte
      de la casilla se escribe; dx/inclinacion mueven y tuercen la hoja en la foto. */
-  function palabras({ donde = "centro", dx = 0, inclinacion = 0 } = {}) {
+  function palabras({ donde = "centro", dx = 0, inclinacion = 0, de = medida } = {}) {
+    const medida = de;
     const p = (x, y) => ({ x: (x + dx + y * inclinacion) * ESCALA, y: (y - x * inclinacion) * ESCALA });
     const w = (text, b) => {
       const a = p(b.x0, b.y0), z = p(b.x1, b.y1);
@@ -94,8 +104,8 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
   console.log("\n=== La planilla: números, casillas y marca de agua ===");
   ok("los 60 números impresos, en tres bloques de 20", medida.n.length === 60 && medida.n.every((x, i) => x.n === i + 1), String(medida.n.length));
   ok("las 120 casillas (Blancas y Negras de cada renglón)", Object.keys(medida.c).length === 120, String(Object.keys(medida.c).length));
-  ok("lleva la marca de agua de Ajedrez Integral, visible y en el encabezado (no sobre las casillas)",
-    medida.marca && medida.marca.visible && medida.marca.src.startsWith("data:image/png") && medida.marca.abajo < medida.primeraCasilla,
+  ok("lleva el logo de Ajedrez Integral a color (el azul de la marca, sin transparencia), en el encabezado y no sobre las casillas",
+    medida.marca && medida.marca.visible && medida.marca.mascara.startsWith('url("data:image/png') && medida.marca.color === "rgb(16, 42, 67)" && medida.marca.opacidad === "1" && medida.marca.abajo < medida.primeraCasilla,
     JSON.stringify(medida.marca));
 
   console.log("\n=== Lo que se escribe, en su casilla ===");
@@ -119,9 +129,22 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
   const hasta = jugadas.findIndex((s, i) => salio[i] !== s);
   ok("reconstruir() saca las 120 medias jugadas exactas", hasta === -1 && salio.length === 120, `hasta ${hasta}, ${salio.length} medias`);
 
-  console.log("\n=== El PDF ===");
-  const pdf = path.join(__dirname, "..", "planilla-pareo-integral.pdf");
-  ok("planilla-pareo-integral.pdf está en la raíz (node herramientas/planilla-pareo-pdf.js)", fs.existsSync(pdf) && fs.statSync(pdf).size > 20000, fs.existsSync(pdf) ? fs.statSync(pdf).size + " bytes" : "no está");
+  console.log("\n=== Dos planillas por hoja (media carta, como las de la FCA) ===");
+  ok("la hoja acostada trae dos planillas, cada una con sus 60 números, sus 120 casillas y su logo, y todo cabe",
+    medias.length === 2 && medias.every((m) => m.n.length === 60 && Object.keys(m.c).length === 120 && m.cabe && m.marca && m.marca.visible),
+    JSON.stringify(medias.map((m) => [m.n.length, Object.keys(m.c).length, m.cabe])));
+  for (const donde of ["centro", "borde"]) {
+    const hoja = R.hojasDeLaFoto(palabras({ de: medias[0], donde }).concat(palabras({ de: medias[1], donde })));
+    const mal = hoja.hojas.map(comparar);
+    ok(`la foto de la hoja entera da las dos planillas, cada jugada en su casilla (${donde === "centro" ? "al centro" : "pegadas a la raya"})`,
+      hoja.hojas.length === 2 && mal.every((m) => !m.length), hoja.hojas.length + " hojas · " + mal.map((m) => m.slice(0, 3).join(" · ")).join(" | "));
+  }
+
+  console.log("\n=== Los PDF ===");
+  for (const [nombre, como] of [["planilla-pareo-integral.pdf", ""], ["planilla-pareo-integral-dos-por-hoja.pdf", " --dos-por-hoja --salida planilla-pareo-integral-dos-por-hoja.pdf"]]) {
+    const pdf = path.join(__dirname, "..", nombre);
+    ok(`${nombre} está en la raíz (node herramientas/planilla-pareo-pdf.js${como})`, fs.existsSync(pdf) && fs.statSync(pdf).size > 20000, fs.existsSync(pdf) ? fs.statSync(pdf).size + " bytes" : "no está");
+  }
 
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   if (fallos) { console.log(`✗ ${fallos} fallaron.`); process.exit(1); }

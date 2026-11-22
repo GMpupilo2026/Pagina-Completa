@@ -6417,6 +6417,16 @@ Lo pidió el dueño del sitio, de una lista de propuestas (las 1, 4, 5, 6 y 8).
     aprendió a devolverla: si la casilla de las Negras quedó vacía y la última
     palabra de las Blancas va aparte y empieza pasada la mitad del bloque, es
     de las Negras. Las 46 comprobaciones de las fotos de verdad siguen igual.
+    El 21/11 pidió **dos planillas por hoja** y **el logo a color**:
+    `planilla-pareo-integral-dos-por-hoja.pdf` (`--dos-por-hoja`) trae dos
+    de media carta en una hoja carta acostada, con una raya punteada para
+    cortar: el mismo tamaño de las planillas de la FCA del Centroamericano,
+    que el lector ya leyó bien. Las casillas quedan de 18,5 mm y los
+    renglones de 8,1 mm (MEDIA en el generador; CARTA es la de una por hoja).
+    El logo es el dibujo de la marca de agua (sin el nombre de Oscar) como
+    máscara, pintado del azul de la marca (#102a43) y sin transparencia: no
+    hay otro logo de Ajedrez Integral a color sin el nombre. La prueba mide
+    también la hoja de dos y lee las dos planillas de una sola foto.
     La prueba
     `verificar-planilla-pareo-pdf.js` mide la planilla en el navegador, le
     escribe una partida de 60 jugadas (al centro y pegada a la raya, con una

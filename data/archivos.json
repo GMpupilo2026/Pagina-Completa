@@ -23,7 +23,7 @@
     "nombre": "Formación docente"
    }
   ],
-  "total": 917,
+  "total": 918,
   "material": [
    {
     "ruta": "material/cambiar-o-no-cambiar/cambiar-o-no-cambiar.pdf",
@@ -43,7 +43,7 @@
     "ruta": "material/diagnostico-de-nivel/diagnostico-de-nivel.pdf",
     "titulo": "Diagnóstico de nivel — la prueba",
     "tipo": "otro",
-    "kb": 451,
+    "kb": 728,
     "libro": "Diagnóstico de nivel"
    },
    {
@@ -99,7 +99,7 @@
     "ruta": "material/libro-de-diagnostico/libro-de-diagnostico.pdf",
     "titulo": "Libro del diagnóstico de nivel — banco de preguntas",
     "tipo": "otro",
-    "kb": 2486,
+    "kb": 2884,
     "libro": "Libro del diagnóstico de nivel"
    },
    {
@@ -8318,10 +8318,16 @@
     "kb": 26
    },
    {
+    "ruta": "planilla-pareo-integral-dos-por-hoja.pdf",
+    "titulo": "Planilla pareo integral dos por hoja",
+    "tipo": "otro",
+    "kb": 115
+   },
+   {
     "ruta": "planilla-pareo-integral.pdf",
     "titulo": "Planilla pareo integral",
     "tipo": "otro",
-    "kb": 107
+    "kb": 109
    }
   ]
  },
