@@ -2,7 +2,8 @@
  * la página (la homografía, lo que se mira de cada casilla, la lectura y las
  * jugadas que la explican). Lo usan camara-tablero.js en la página y
  * lector-tablero-worker.js en su propio hilo (sin window ni document), y lo
- * prueba verificar-camara-tablero.js. Ver «La cámara que lee el tablero» en
+ * prueban verificar-camara-tablero.js y verificar-lector-alcanzar.js. Ver «La
+ * cámara que lee el tablero» en
  * docs/decisiones/juegos-y-torneos.md.
  *
  * La idea que la vuelve posible: NO reconoce piezas, reconoce JUGADAS.
@@ -292,6 +293,236 @@
         return r && r.jugadas ? r.jugadas : null;
     }
 
+    /* Ponerse al día: se escaparon más de dos jugadas (en la apertura se juega
+     * de corrido, o un brazo quedó encima del tablero un rato) y ni una jugada
+     * ni una pareja explican lo que se ve. Sin esto la cámara quedaba trabada
+     * para siempre en la última que entendió, aunque leyera bien.
+     *
+     * Se buscan cadenas de jugadas legales, de la más corta a la más larga,
+     * guardando en cada paso solo las posiciones que más se parecen a la
+     * lectura (ANCHO). Se anota la cadena MÁS CORTA que explica la lectura, y
+     * solo si todas las cadenas así de cortas que se ven igual terminan en
+     * la misma posición, pieza por pieza: la cámara ve colores, no piezas, y
+     * dos posiciones distintas se pueden ver igual. La posición a la que se
+     * llega es la que hay; el ORDEN de las jugadas de en medio puede no ser
+     * el que se jugó (se dice al anotar).
+     *
+     * Las posiciones de la búsqueda se llevan aparte, en 64 letras (la pieza
+     * de cada casilla, la blanca en mayúscula), con sus jugadas armadas acá:
+     * preguntarle a chess.js en cada paso (2 ms un `moves()`, y cada `move()`
+     * vuelve a armar todas) tardaba más de un segundo. Lo que acá no se sabe
+     * —si todavía se puede enrocar o tomar al paso— lo decide chess.js al
+     * final: la cadena que se anota la juega él entera, y si no la acepta no
+     * se anota nada.
+     * Devuelve { jugadas }, { dudas } (dos o tres finales distintos) o null. */
+    const HONDO = 5, ANCHO = 80, MAXIMO_HONDO = 1.2;
+    function alcanzar(juego, lectura, seguridad, hondo) {
+        hondo = hondo || HONDO;
+        const antes = esperada(juego);
+        let cambiadas = 0;
+        for (let k = 0; k < 64; k++) if (antes[k] !== lectura[k]) cambiadas++;
+        // Cada jugada cambia dos casillas (el enroque, cuatro): si cambió mucho
+        // más que eso, no son jugadas (la cámara se movió, o la luz).
+        if (cambiadas > 2 * hondo + 4) return null;
+        const costoDe = (pos) => {
+            let c = 0;
+            for (let k = 0; k < 64; k++) {
+                const ve = pos[k] === "." ? "." : pos[k] < "a" ? "B" : "N";
+                if (ve !== lectura[k]) c += seguridad ? 0.4 + seguridad[k] : 1;
+            }
+            return c;
+        };
+        const raiz = [];
+        for (let k = 0; k < 64; k++) { const x = juego.get(casilla(k)); raiz.push(!x ? "." : x.color === "w" ? x.type.toUpperCase() : x.type); }
+        // La cadena, jugada por chess.js: sus jugadas escritas, o null si no la acepta.
+        const escritas = (movs) => {
+            const san = [];
+            for (const m of movs) {
+                const hecha = juego.move({ from: casilla(m.de), to: casilla(m.a), promotion: "q" });
+                if (!hecha) break;
+                san.push(hecha.san);
+            }
+            san.forEach(() => juego.undo());
+            return san.length === movs.length ? san : null;
+        };
+        const vistas = new Set([raiz.join("") + juego.turn()]);
+        let nivel = [{ movs: [], pos: raiz, costo: 0 }];
+        let blancas = juego.turn() === "w";
+        for (let d = 1; d <= hondo && nivel.length; d++, blancas = !blancas) {
+            const sufijo = blancas ? "b" : "w"; // a quién le toca después
+            const nuevas = [];
+            for (const e of nivel) {
+                for (const m of legales(e.pos, blancas)) {
+                    const pos = mover(e.pos, m), piezas = pos.join("");
+                    if (vistas.has(piezas + sufijo)) continue;
+                    vistas.add(piezas + sufijo);
+                    nuevas.push({ movs: e.movs.concat(m), pos, piezas, costo: costoDe(pos) });
+                }
+            }
+            nuevas.sort((x, y) => x.costo - y.costo);
+            nivel = nuevas.slice(0, ANCHO);
+            const tope = seguridad ? MAXIMO_HONDO : 0;
+            if (d < 3 || !nivel.length || nivel[0].costo > tope) continue;
+            /* La búsqueda de arriba se queda con las mejores, no con todas:
+             * pudo dejar afuera otra posición que se ve igual. Para cada
+             * manera de verse que explica la lectura casi igual de bien se
+             * buscan TODAS las cadenas de hasta d jugadas que llegan a verse
+             * así. Si la cuenta no se pudo terminar, no se anota nada. */
+            const finales = [], miradas = new Set();
+            for (const x of nivel) {
+                if (x.costo > tope || x.costo > nivel[0].costo + (seguridad ? VENTAJA : 0)) break;
+                const ve = colores(x.pos);
+                if (miradas.has(ve)) continue;
+                miradas.add(ve);
+                const todas = todasLasQueLlegan(raiz, juego.turn() === "w", ve, d);
+                if (!todas) return null;
+                for (const y of todas) if (!finales.some((z) => z.piezas === y.piezas)) finales.push(y);
+                /* Y con una jugada más: si la partida iba una más adelante
+                 * de lo que parece, lo mismo se puede ver con otras piezas.
+                 * Si aparece otra posición, se pregunta. Esta cuenta es más
+                 * larga; si no termina, vale la de arriba. */
+                const mas = todasLasQueLlegan(raiz, juego.turn() === "w", ve, d + 1);
+                for (const y of mas || []) if (!finales.some((z) => z.piezas === y.piezas)) finales.push(y);
+            }
+            const listas = finales.slice(0, 3).map((x) => escritas(x.movs));
+            if (!listas.length || listas.includes(null)) return null;
+            return listas.length === 1 ? { jugadas: listas[0] } : { dudas: listas };
+        }
+        return null;
+    }
+    const colores = (pos) => pos.map((x) => (x === "." ? "." : x < "a" ? "B" : "N")).join("");
+    /* Todas las posiciones (pieza por pieza) a las que se llega en `hondo`
+     * jugadas o menos y que se ven como `objetivo`, cada una con la primera
+     * cadena que la alcanza. Se puede contar entera porque casi ninguna
+     * jugada sirve: cada casilla que tiene que pasar a tener una pieza de un
+     * color pide una jugada de ese color (el enroque llena dos), y si no le
+     * quedan tantas, por ahí no es. null si aun así son demasiadas
+     * (TOPE_CUENTA posiciones). */
+    const TOPE_CUENTA = 4000;
+    function todasLasQueLlegan(raiz, tocanBlancas, objetivo, hondo) {
+        const halladas = new Map();
+        const pasadas = new Set(); // una posición ya mirada con tantas jugadas por delante no se vuelve a mirar
+        let demasiadas = false;
+        const faltan = (pos, blancas) => {
+            const letra = blancas ? "B" : "N";
+            let n = 0;
+            for (let k = 0; k < 64; k++) if (objetivo[k] === letra && (pos[k] === "." || (pos[k] < "a") !== blancas)) n++;
+            return n - (n > 1 && pos[blancas ? 4 : 60] === (blancas ? "K" : "k") ? 1 : 0);
+        };
+        const bajar = (pos, blancas, restan, movs) => {
+            if (demasiadas) return;
+            const piezas = pos.join("");
+            if (colores(pos) === objetivo && !halladas.has(piezas)) halladas.set(piezas, { piezas, movs: movs.slice() });
+            if (!restan) return;
+            // Al que mueve le quedan la mitad para arriba; al otro, para abajo.
+            if (faltan(pos, blancas) > Math.ceil(restan / 2) || faltan(pos, !blancas) > Math.floor(restan / 2)) return;
+            const paso = piezas + (blancas ? "w" : "b") + restan;
+            if (pasadas.has(paso)) return;
+            if (pasadas.size >= TOPE_CUENTA) { demasiadas = true; return; }
+            pasadas.add(paso);
+            const rey = blancas ? "K" : "k";
+            for (const m of posibles(pos, blancas)) {
+                // Primero lo barato: ¿con esta jugada todavía alcanzan las que quedan?
+                const q = mover(pos, m);
+                if (faltan(q, !blancas) > Math.ceil((restan - 1) / 2) || faltan(q, blancas) > Math.floor((restan - 1) / 2)) continue;
+                if (!legalYa(pos, q, m, blancas, rey)) continue;
+                movs.push(m);
+                bajar(q, !blancas, restan - 1, movs);
+                movs.pop();
+            }
+        };
+        bajar(raiz, tocanBlancas, hondo, []);
+        return demasiadas ? null : [...halladas.values()];
+    }
+    /* Las jugadas de una posición en 64 letras. `posibles` no mira jaques;
+     * `legales` saca las que dejan al rey propio atacado y los enroques por
+     * casillas atacadas. Si el rey o la torre ya se habían movido, o si de
+     * verdad se puede tomar al paso, acá no se sabe: lo dice chess.js. */
+    const SALTOS = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
+    const RECTAS = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAGONALES = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    const TODAS = RECTAS.concat(DIAGONALES);
+    const hacia = (k, df, dr) => { const f = (k & 7) + df, r = (k >> 3) + dr; return f < 0 || f > 7 || r < 0 || r > 7 ? -1 : r * 8 + f; };
+    function posibles(pos, blancas) {
+        const lista = [];
+        const mia = (x) => x !== "." && (x < "a") === blancas, ajena = (x) => x !== "." && (x < "a") !== blancas;
+        for (let k = 0; k < 64; k++) {
+            if (!mia(pos[k])) continue;
+            const t = pos[k].toLowerCase(), r = k >> 3;
+            if (t === "p") {
+                const dr = blancas ? 1 : -1, corona = r + dr === (blancas ? 7 : 0);
+                const uno = hacia(k, 0, dr);
+                if (uno >= 0 && pos[uno] === ".") {
+                    lista.push({ de: k, a: uno, corona });
+                    if (r === (blancas ? 1 : 6) && pos[hacia(k, 0, 2 * dr)] === ".") lista.push({ de: k, a: hacia(k, 0, 2 * dr) });
+                }
+                for (const df of [-1, 1]) {
+                    const x = hacia(k, df, dr);
+                    if (x < 0) continue;
+                    if (ajena(pos[x])) lista.push({ de: k, a: x, corona });
+                    else if (pos[x] === "." && r === (blancas ? 4 : 3) && pos[hacia(k, df, 0)] === (blancas ? "p" : "P")) lista.push({ de: k, a: x, paso: true });
+                }
+                continue;
+            }
+            if (t === "n" || t === "k") {
+                for (const [df, dr] of t === "n" ? SALTOS : TODAS) { const x = hacia(k, df, dr); if (x >= 0 && !mia(pos[x])) lista.push({ de: k, a: x }); }
+                if (t === "k" && k === (blancas ? 4 : 60)) {
+                    const torre = blancas ? "R" : "r";
+                    if (pos[k + 3] === torre && pos[k + 1] === "." && pos[k + 2] === ".") lista.push({ de: k, a: k + 2, corto: true });
+                    if (pos[k - 4] === torre && pos[k - 1] === "." && pos[k - 2] === "." && pos[k - 3] === ".") lista.push({ de: k, a: k - 2, largo: true });
+                }
+                continue;
+            }
+            for (const [df, dr] of t === "r" ? RECTAS : t === "b" ? DIAGONALES : TODAS) {
+                for (let n = 1; n < 8; n++) {
+                    const x = hacia(k, df * n, dr * n);
+                    if (x < 0 || mia(pos[x])) break;
+                    lista.push({ de: k, a: x });
+                    if (pos[x] !== ".") break;
+                }
+            }
+        }
+        return lista;
+    }
+    // ¿Alguna pieza del color `porBlancas` ataca la casilla k?
+    function atacada(pos, k, porBlancas) {
+        const es = (x, t) => x >= 0 && pos[x] === (porBlancas ? t.toUpperCase() : t);
+        for (const [df, dr] of SALTOS) if (es(hacia(k, df, dr), "n")) return true;
+        for (const [df, dr] of TODAS) if (es(hacia(k, df, dr), "k")) return true;
+        // Un peón blanco ataca hacia arriba: está una fila más abajo.
+        for (const df of [-1, 1]) if (es(hacia(k, df, porBlancas ? -1 : 1), "p")) return true;
+        for (const [dirs, t] of [[RECTAS, "r"], [DIAGONALES, "b"]]) {
+            for (const [df, dr] of dirs) {
+                for (let n = 1; n < 8; n++) {
+                    const x = hacia(k, df * n, dr * n);
+                    if (x < 0) break;
+                    if (pos[x] === ".") continue;
+                    if (es(x, t) || es(x, "q")) return true;
+                    break;
+                }
+            }
+        }
+        return false;
+    }
+    // `q` es `pos` después de `m`.
+    function legalYa(pos, q, m, blancas, rey) {
+        if ((m.corto || m.largo) && (atacada(pos, m.de, !blancas) || atacada(pos, m.de + (m.corto ? 1 : -1), !blancas))) return false;
+        const k = q.indexOf(rey);
+        return k < 0 || !atacada(q, k, !blancas);
+    }
+    function legales(pos, blancas) {
+        const rey = blancas ? "K" : "k";
+        return posibles(pos, blancas).filter((m) => legalYa(pos, mover(pos, m), m, blancas, rey));
+    }
+    function mover(pos, m) {
+        const q = pos.slice(), fila = m.de >> 3;
+        q[m.a] = m.corona ? (q[m.de] < "a" ? "Q" : "q") : q[m.de];
+        q[m.de] = ".";
+        if (m.paso) q[fila * 8 + (m.a & 7)] = ".";
+        if (m.corto) { q[fila * 8 + 5] = q[fila * 8 + 7]; q[fila * 8 + 7] = "."; }
+        if (m.largo) { q[fila * 8 + 3] = q[fila * 8]; q[fila * 8] = "."; }
+        return q;
+    }
+
     /* La coronación. La cámara solo ve «pieza blanca» en la casilla: se anota
      * dama, y después se corrige. `ply` es el índice de la jugada que coronó
      * en la historia. Cambia la pieza y vuelve a jugar lo que siguió; si algo
@@ -338,7 +569,7 @@
         return d;
     }
 
-    global.LectorTablero = { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, candidatas, decidir, buscarJugadas, mezclarCal, cambiarCoronacion, deducirCoronacion, diferentes, casilla };
+    global.LectorTablero = { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, candidatas, decidir, buscarJugadas, mezclarCal, cambiarCoronacion, deducirCoronacion, alcanzar, legales, diferentes, casilla };
 })(typeof self !== "undefined" ? self : this);
 
 /*! rev bfb5bbb0d2d82f9f */

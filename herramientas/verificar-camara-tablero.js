@@ -614,6 +614,14 @@ async function esperarJugadas(p, n) {
     await esperarAviso(pb, /sigo con la partida|no se ve/);
     j.move("O-O"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 7);
     igual("y la sigue donde quedó", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6 4. O-O");
+    // Se escapan TRES jugadas entre una lectura quieta y la otra (la apertura
+    // jugada de corrido): antes la cámara quedaba trabada para siempre.
+    ["d6", "d3", "Be7"].forEach((x) => j.move(x));
+    await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 10);
+    igual("si se escapan tres jugadas, se pone al día sola", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6 4. O-O d6 5. d3 Ae7");
+    igual("y dice que se escaparon y que revisen el orden", /^Se escaparon 2 jugadas: se anotaron d6, d3, Ae7\. .*el orden/.test(await aviso(pb)), true);
+    j.move("Bg5"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 11);
+    igual("y después sigue anotando de a una", (await jugadasDe(pb)).endsWith("5. d3 Ae7 6. Ag5"), true);
     igual("sin errores en la consola", b.errores, []);
     await cerrar(b);
 
