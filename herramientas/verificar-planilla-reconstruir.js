@@ -157,6 +157,44 @@ ok("las primeras 27 medias jugadas salen exactas (hasta 14.Cd2, sin jugadas meti
 const bien2 = LR2.partida.filter((s, i) => sanes2[i] === s).length;
 ok("y lee la partida casi entera: 45 o más de las 55 medias jugadas (antes, 22)", bien2 >= 45, bien2 + "/" + LR2.partida.length);
 
+console.log("\n=== La partida larga que sigue en otra planilla ===");
+// Una partida de 150 medias jugadas: las 92 de la mesa 7 y, desde su posición final, 58 jugadas legales que elige
+// chess.js (siempre la misma cuenta: no es al azar). No importa que sean buenas: importa que sean legales y que
+// pasen de la jugada 60, donde se acaba la planilla.
+const larga = (() => {
+    const g = new Chess();
+    m7.jugadas.forEach((j) => g.move(j.san));
+    let semilla = 20261122;
+    while (g.history().length < 150) {
+        const sirven = g.moves().filter((san) => { g.move(san); const fin = g.game_over(); g.undo(); return !fin; });
+        semilla = (semilla * 1103515245 + 12345) % 2147483648;
+        g.move(sirven[semilla % sirven.length]);
+    }
+    return { sanes: g.history(), fen: g.fen() };
+})();
+const hoja1 = larga.sanes.slice(0, 120), hoja2 = larga.sanes.slice(120);
+const seguida = R.encadenar([[hoja1, hoja1], [hoja2, hoja2]]);
+ok("la planilla 2 se pega después de la 1: su renglón 1 es la jugada 61", seguida.length === 2 && seguida.every((c) => c.length === 150 && c[120] === hoja2[0]), JSON.stringify(seguida.map((c) => c.length)));
+const deSeguida = R.reconstruir(Chess, seguida);
+ok("y sale la partida entera, las 150 medias jugadas, hasta la posición final", deSeguida.ilegibleDesde === null && deSeguida.jugadas.length === 150 && fenFinal(deSeguida) === larga.fen, JSON.stringify([deSeguida.ilegibleDesde, deSeguida.jugadas.length]));
+const sinPegar = R.reconstruir(Chess, [hoja1, hoja2]);
+ok("sin pegarlas (la planilla 2 leída como otra copia desde la jugada 1) NO sale: por eso se encadenan", !(sinPegar.jugadas.length === 150 && fenFinal(sinPegar) === larga.fen), String(sinPegar.jugadas.length));
+const corta1 = hoja1.slice(0, 116);
+const conCorta = R.encadenar([[corta1, hoja1], [hoja2, hoja2]]);
+ok("si el lector no vio las últimas jugadas de la planilla 1, la 2 no se corre: sigue empezando en la 61", conCorta[0].length === 150 && conCorta[0][116] === "" && conCorta[0][120] === hoja2[0]);
+const deCorta = R.reconstruir(Chess, conCorta);
+ok("…y la partida sale igual, con la otra planilla al lado", deCorta.jugadas.length === 150 && fenFinal(deCorta) === larga.fen, String(deCorta.jugadas.length));
+const temprano = R.encadenar([[hoja1.slice(0, 60)], [hoja1.slice(60)]]);
+ok("quien cambió de hoja antes de llenarla (jugada 30) sigue donde lo dejó, sin huecos", temprano.length === 1 && temprano[0].length === 120 && temprano[0][60] === hoja1[60]);
+const unaYDos = R.encadenar([[hoja1], [hoja2, hoja2]]);
+ok("una sola planilla al principio y dos en la continuación: la segunda copia queda a la misma altura", unaYDos.length === 2 && unaYDos[1].length === 150 && unaYDos[1][0] === "" && unaYDos[1][120] === hoja2[0]);
+const tres = R.encadenar([[Array(120).fill("e4")], [Array(120).fill("e5")], [["Cf3", "Cc6"]]]);
+ok("con tres planillas, la tercera empieza en la jugada 121", tres[0].length === 242 && tres[0][240] === "Cf3");
+ok("una foto de continuación sin nada escrito no cambia nada, y sin fotos no hay copias", JSON.stringify(R.encadenar([[hoja1], [], [["", ""]]])) === JSON.stringify([hoja1]) && R.encadenar([]).length === 0);
+const fotoLarga = R.encadenar([R.hojasDeLaFoto(palabrasDePlanillas([hoja1, hoja1], { giro: 3 })).hojas, R.hojasDeLaFoto(palabrasDePlanillas([hoja2, hoja2], { giro: -2 })).hojas]);
+const deFotoLarga = R.reconstruir(Chess, fotoLarga);
+ok("desde las dos fotos (cada una con las dos planillas, torcidas): la partida entera", deFotoLarga.jugadas.length === 150 && fenFinal(deFotoLarga) === larga.fen, String(deFotoLarga.jugadas.length));
+
 console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
 if (fallos) { console.log(`✗ ${fallos} fallaron.`); process.exit(1); }
 console.log("✓ Todo bien.");

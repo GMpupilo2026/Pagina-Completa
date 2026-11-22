@@ -42,8 +42,11 @@
 //   "anular"  { id }                      -> deshace una ilegal o irregularidad
 //   "lista"   { ronda, paso }             -> aprueba un paso de la lista previa de la ronda (relojes, tableros; en ese orden).
 //                                             Sin los dos aprobados, "guardar" responde 409.
-//   "planilla" { ronda, mesa, imagen }    -> UNA foto por mesa con las dos planillas juntas (la parte de «lado» ya no se usa):
-//                                             se guarda en el bucket privado y pasa al Drive («Planillas Centroamericano»)
+//   "planilla" { ronda, mesa, imagen, hoja? } -> UNA foto por mesa con las dos planillas juntas (la parte de «lado» ya no se usa):
+//                                             se guarda en el bucket privado y pasa al Drive («Planillas Centroamericano»).
+//                                             `hoja` (1, 2 o 3; sin ella, 1): la partida larga sigue en otra planilla. La 2 y la 3
+//                                             se guardan APARTE (lado «hoja2» y «hoja3»), no reemplazan a la primera, y solo
+//                                             se admiten si ya está la anterior
 //   "finalizar" { ronda, revision }       -> el árbitro finaliza la ronda (todas sus mesas con resultado y
 //                                             confirmó que revisó resultados y planillas ordenadas y firmadas)
 //   "presencia" { ronda, mesa, color, presente, ocurrio?, inicio? } -> marca si el jugador de esa mesa llegó (la organización ve a los que faltan).
@@ -743,6 +746,11 @@ Deno.serve(async (req) => {
       const mesa = Number(cuerpo.mesa);
       // UNA foto por mesa, con las dos planillas juntas: el árbitro cuida que salgan las dos.
       // Se guarda con lado = «blancas» (la fila de siempre; la base solo admite blancas o negras).
+      // La partida de más de 60 jugadas sigue en otra planilla: hasta dos fotos más por mesa (hoja 2 y hoja 3), cada una
+      // en su fila («hoja2», «hoja3») y con su archivo. Volver a tomar una hoja reemplaza solo esa hoja.
+      const hoja = cuerpo.hoja === undefined || cuerpo.hoja === null ? 1 : Number(cuerpo.hoja);
+      if (hoja !== 1 && hoja !== 2 && hoja !== 3) return json({ error: "La planilla tiene que ser la 1, la 2 o la 3." }, 400);
+      const lado = hoja === 1 ? "blancas" : "hoja" + hoja;
       const imagen = String(cuerpo.imagen ?? "");
       if (!enRango(mesa)) return json({ error: "La mesa " + mesa + " no es de tu rango (" + a.mesa_desde + " a " + a.mesa_hasta + ")." }, 403);
       const m64 = imagen.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
@@ -758,11 +766,17 @@ Deno.serve(async (req) => {
       const m = p.mesas.find((x) => x.mesa === mesa);
       if (!m) return json({ error: "La mesa " + mesa + " no está en la ronda " + p.ronda + "." }, 404);
       const jugador = m.blancas, rival = m.negras;
-      const ruta = a.tnr + "/ronda-" + p.ronda + "/mesa-" + mesa + "-planillas.jpg";
+      if (hoja > 1) {
+        // en orden: la planilla 2 sigue a la 1, y la 3 a la 2
+        const anterior = hoja === 2 ? "blancas" : "hoja" + (hoja - 1);
+        const { count } = await servicio.from("centroamericano_planillas").select("id", { count: "exact", head: true }).eq("tnr", a.tnr).eq("ronda", p.ronda).eq("mesa", mesa).eq("lado", anterior);
+        if (!count) return json({ error: "Primero va la foto de la planilla " + (hoja - 1) + " de la mesa " + mesa + "." }, 409);
+      }
+      const ruta = a.tnr + "/ronda-" + p.ronda + "/mesa-" + mesa + "-planillas" + (hoja === 1 ? "" : "-" + hoja) + ".jpg";
       const { error: eSubida } = await servicio.storage.from(BUCKET).upload(ruta, bytes, { contentType: "image/jpeg", upsert: true });
       if (eSubida) { console.error("centroamericano-mesa: planilla", a.tnr, eSubida.message); return json({ error: "No se pudo guardar la foto. Intenta de nuevo." }, 500); }
       const { data: fila, error: eFila } = await servicio.from("centroamericano_planillas").upsert({
-        asignacion_id: a.id, arbitro: a.arbitro, tnr: a.tnr, ronda: p.ronda, mesa, lado: "blancas", jugador: jugador.slice(0, 120), rival: rival.slice(0, 120),
+        asignacion_id: a.id, arbitro: a.arbitro, tnr: a.tnr, ronda: p.ronda, mesa, lado, jugador: jugador.slice(0, 120), rival: rival.slice(0, 120),
         ruta, subida: new Date().toISOString(), bytes: bytes.length, drive_ok: false, drive_en: null, drive_error: "",
       }, { onConflict: "tnr,ronda,mesa,lado" }).select("id").single();
       if (eFila || !fila) { console.error("centroamericano-mesa: planilla fila", a.tnr, eFila?.code); return json({ error: "La foto se guardó pero no se pudo anotar. Intenta de nuevo." }, 500); }
@@ -772,12 +786,12 @@ Deno.serve(async (req) => {
       const puente = (Array.isArray(dr) ? dr[0] : dr) as { url: string; secreto: string } | null;
       if (puente?.url && puente?.secreto) {
         const r = await llamarPuente(puente.url, puente.secreto, {
-          accion: "planilla", torneo: torneoInfo?.nombre ?? p.torneo, ronda: p.ronda, mesa, lado: "ambas", blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
+          accion: "planilla", torneo: torneoInfo?.nombre ?? p.torneo, ronda: p.ronda, mesa, lado: "ambas", hoja, blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
         });
         drive = r.ok ? "enviada" : "pendiente";
         await servicio.from("centroamericano_planillas").update(r.ok ? { drive_ok: true, drive_en: new Date().toISOString(), drive_error: "" } : { drive_error: String(r.error ?? "").slice(0, 300) }).eq("id", fila.id);
       }
-      return json({ ok: true, mesa, lado: "ambas", drive, subida: new Date().toISOString() });
+      return json({ ok: true, mesa, lado: "ambas", hoja, drive, subida: new Date().toISOString() });
     }
 
     if (cuerpo.action === "finalizar") {

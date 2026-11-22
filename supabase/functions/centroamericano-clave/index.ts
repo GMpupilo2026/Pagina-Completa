@@ -221,10 +221,12 @@ async function accionesGenerales(accion: string, cuerpo: Record<string, unknown>
       const { data: t } = await servicio.from("centroamericano_torneos").select("nombre").eq("tnr", f.tnr).maybeSingle();
       // Desde el 1 de noviembre la foto es una por mesa con las dos planillas (ruta «…-planillas.jpg», lado «blancas»);
       // las fotos viejas por lado se siguen mandando como eran.
-      const ambas = /-planillas\.jpg$/.test(f.ruta);
-      const blancas = f.lado === "blancas" ? f.jugador : f.rival, negras = f.lado === "blancas" ? f.rival : f.jugador;
+      // La hoja 2 y la 3 de una partida larga (lado «hoja2» y «hoja3», ruta «…-planillas-2.jpg») van igual, con su número.
+      const ambas = /-planillas(-[23])?\.jpg$/.test(f.ruta);
+      const hoja = f.lado === "hoja2" ? 2 : f.lado === "hoja3" ? 3 : 1;
+      const blancas = f.lado === "negras" ? f.rival : f.jugador, negras = f.lado === "negras" ? f.jugador : f.rival;
       const r = await llamarPuente(puente!.url!, puente!.secreto!, {
-        accion: "planilla", torneo: t?.nombre ?? f.tnr, ronda: f.ronda, mesa: f.mesa, lado: ambas ? "ambas" : f.lado, blancas, negras, jugador: f.jugador, imagen: aBase64(new Uint8Array(await blob.arrayBuffer())),
+        accion: "planilla", torneo: t?.nombre ?? f.tnr, ronda: f.ronda, mesa: f.mesa, lado: ambas ? "ambas" : f.lado, hoja, blancas, negras, jugador: f.jugador, imagen: aBase64(new Uint8Array(await blob.arrayBuffer())),
       });
       await servicio.from("centroamericano_planillas").update(r.ok ? { drive_ok: true, drive_en: new Date().toISOString(), drive_error: "" } : { drive_error: String(r.error ?? "").slice(0, 300) }).eq("id", f.id);
       if (r.ok) enviadas++; else fallaron++;

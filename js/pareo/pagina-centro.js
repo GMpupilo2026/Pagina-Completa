@@ -376,7 +376,7 @@
 
   // ---------- La partida de la foto de las planillas ----------
   // «📷 Planilla» en cada mesa: una o dos fotos (las dos planillas juntas o
-  // una por foto) → Google Vision (ocr-scoresheet, con el tope diario del
+  // una por foto; y las de la planilla 2 y la 3 si la partida fue larga) → Google Vision (ocr-scoresheet, con el tope diario del
   // lector) → la partida legal que mejor explica lo escrito
   // (js/pareo/planilla.js, el mismo lector del Centroamericano). No guarda
   // nada: abre «Partida (PGN)» con lo leído y lo que conviene revisar.
@@ -410,6 +410,17 @@
     const fotos = await elegirFotos();
     if (!fotos.length) return;
     if (fotos.length > window.PareoPlanilla.MAX_FOTOS) Avisos.avisar(tx("planillaDos"));
+    // La partida larga: después de la planilla 1 se ofrece agregar la 2 y, con la 2, la 3. Lo que se agrega se lee
+    // como la continuación (la jugada 61 en adelante), no como otra copia de la partida.
+    const sigue = [];
+    while (sigue.length + 1 < window.PareoPlanilla.MAX_PLANILLAS) {
+      const n = sigue.length + 2;
+      const mas = await Avisos.confirmar(tx("planillaSigue", { n, j: (n - 1) * 60 + 1 }), { titulo: tx("planillaTitulo", { m: V.mesaFisica(v, i) }), aceptar: tx("planillaSigueSi", { n }), cancelar: tx("planillaSigueNo") });
+      if (!mas) break;
+      const otras = await elegirFotos();
+      if (!otras.length) break;
+      sigue.push(otras);
+    }
     const original = boton.textContent;
     const decir = (clave, datos) => { boton.textContent = tx(clave, datos); };
     leyendoPlanilla = true;
@@ -424,7 +435,7 @@
       if (!token || !navigator.onLine) throw new Error(tx("planillaSinSesion"));
       await cargarChess();
       const datosMesa = { torneo: v.nombre || "", ronda: r + 1, mesa: V.mesaFisica(v, i), leida: new Date().toISOString() };
-      const lectura = await window.PareoPlanilla.leer(fotos, { token, decir, datos: datosMesa });
+      const lectura = await window.PareoPlanilla.leer(fotos, { token, decir, datos: datosMesa, sigue });
       lecturasDe(v).set(r + "|" + i, lectura.lectura);
       // el día de la ronda (cuando se empezó su reloj) o el de hoy, en hora de Costa Rica
       const R = v.rondas[r];
@@ -436,6 +447,7 @@
         Annotator: tx("planillaAnotador", { m: V.mesaFisica(v, i) }),
       });
       const res = window.PareoPlanilla.resumen(lectura.resultado, tx);
+      if (lectura.planillas > 1) res.texto = tx("planillaSeguidas", { n: lectura.planillas }) + " " + res.texto;
       if (lectura.metodo === "filas") res.texto += " " + tx("planillaFilas");
       if (lectura.chica) res.texto += " " + tx("planillaChica", { a: lectura.chica.ancho, b: lectura.chica.alto });
       boton.textContent = original;
