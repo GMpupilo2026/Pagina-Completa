@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, guardar, abrir, t,
+  const { T, E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, guardar, abrir, t,
     irA, pintarTodo, pintarJugadores, agregarJugadores, torneosDelEvento, guardarDelEvento, pintarEvento,
     CLAVE_VIVO_EVENTO, horaCR } = Pagina;
 
@@ -166,7 +166,7 @@
   async function publicarSolo(id, ahora) {
     if (publicandoSolo.has(id) || (!ahora && (reintentoSolo.get(id) || 0) > Date.now())) return;
     const tor = id === estado.id ? t() : leerJSON(PREFIJO + id, null);
-    if (!tor || tor.publicado || !tor.rondas.length) return;
+    if (!tor || tor.publicado || !T.publico(tor).rondas.length) return;
     publicandoSolo.add(id);
     const r = await PareoPublicar.crear(tor, extraPublicar(tor));
     publicandoSolo.delete(id);
@@ -718,8 +718,9 @@
       return;
     }
     // Ya empezó y todavía no se pudo publicar (sin internet): se vuelve a
-    // intentar solo; «Publicar ahora» no espera.
-    if (v.rondas.length) {
+    // intentar solo; «Publicar ahora» no espera. (Con la ronda 1 en
+    // revisión todavía no empezó para nadie más: T.publico.)
+    if (T.publico(v).rondas.length) {
       const ya = el("button", { type: "button", id: "pi-publicar-reintentar", class: C.boton }, tx("publicarAhora"));
       ya.addEventListener("click", () => publicarSolo(estado.id, true));
       caja.append(el("p", { class: "text-sm font-semibold", role: "status", texto: tx("publicarSoloPendiente") }), el("div", { class: "mt-3" }, ya));

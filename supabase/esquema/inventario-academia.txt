@@ -2217,6 +2217,7 @@ columna  pareo_cola.evento  text
 columna  pareo_cola.hasta  smallint
 columna  pareo_cola.id  bigint
 columna  pareo_cola.nombre  text
+columna  pareo_cola.organizacion  uuid
 columna  pareo_cola.publicado_id  uuid
 columna  pareo_cola.ronda  smallint
 columna  pareo_moderaciones.cuando  timestamp with time zone
@@ -3307,6 +3308,7 @@ funcion  centroamericano_inicio_ronda(p_ronda integer, p_prueba boolean, p_inici
 funcion  centroamericano_livechess_publico()  definer  anon=true  auth=true
 funcion  centroamericano_mis_eventos()  definer  anon=false  auth=true
 funcion  centroamericano_pareo_vincular(p_evento text, p_pareo uuid, p_clave text, p_nombre text, p_categoria text, p_rama text, p_ritmo text, p_prueba boolean)  definer  anon=false  auth=true
+funcion  centroamericano_partida_aprobar(p_tnr text, p_ronda integer, p_mesa integer, p_pgn text)  definer  anon=false  auth=true
 funcion  centroamericano_quitar_enlace(p_id uuid, p_borrar boolean)  definer  anon=false  auth=true
 funcion  centroamericano_reabrir_labores(p_id uuid)  definer  anon=false  auth=true
 funcion  centroamericano_reabrir_por_ronda()  definer  anon=false  auth=false
@@ -5276,6 +5278,8 @@ indice  pareo_avisos_push_enviados  pareo_avisos_push_enviados_pkey
 indice  pareo_avisos_push_enviados  pareo_avisos_push_enviados_torneo_idx
 indice  pareo_cola  pareo_cola_asignacion_idx
 indice  pareo_cola  pareo_cola_codigo_idx
+indice  pareo_cola  pareo_cola_organizacion_idx
+indice  pareo_cola  pareo_cola_partida_una
 indice  pareo_cola  pareo_cola_pkey
 indice  pareo_cola  pareo_cola_publicado_idx
 indice  pareo_moderaciones  pareo_moderaciones_cuando_idx

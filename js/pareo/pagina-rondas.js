@@ -34,7 +34,7 @@
         type: "button", "aria-pressed": si ? "true" : "false",
         class: C.rondaBoton,
         onclick: () => { estado.ronda = r; pintarRondas(); },
-      }, tx("rondaN", { r: r + 1 }) + (r === hay ? " · " + tx("porEmparejar") : T.rondaCompleta(v.rondas[r]) ? "" : " · " + tx("enJuego"))));
+      }, tx("rondaN", { r: r + 1 }) + (r === hay ? " · " + tx("porEmparejar") : v.rondas[r].borrador ? " · " + tx("enRevision") : T.rondaCompleta(v.rondas[r]) ? "" : " · " + tx("enJuego"))));
     }
     // «Proyectar» va al lado de las rondas, no adentro de la ronda elegida:
     // así se ve también con «Ronda N · por emparejar» abierta (proyecta la
@@ -73,6 +73,17 @@
     const R = v.rondas[r];
     const pendientes = R.mesas.filter((m) => m.n && !T.rondaCompleta({ mesas: [m] })).length;
     const ultima = r === v.rondas.length - 1;
+    // La ronda en revisión: todavía no la ve nadie más (T.publico). Va
+    // arriba de todo, con el botón que la publica; mientras tanto no se
+    // comparte ni se reparte a los adjuntos.
+    const borrador = ultima && !!R.borrador;
+    if (borrador) {
+      const publicar = el("button", { type: "button", id: "pi-publicar-ronda", class: C.boton, onclick: () => publicarRonda(r) }, tx("revisionPublicar", { r: r + 1 }));
+      caja.append(el("section", { id: "pi-ronda-borrador", class: "no-imprimir mb-4 rounded-xl border-2 border-accent-500 p-3", "aria-labelledby": "pi-ronda-borrador-titulo" },
+        el("h3", { id: "pi-ronda-borrador-titulo", class: "font-semibold", texto: tx("revisionTitulo", { r: r + 1 }) }),
+        el("p", { class: C.nota + " mt-1", texto: tx("revisionTexto") }),
+        el("div", { class: "mt-3" }, publicar)));
+    }
     // Los botones de la ronda, en tres menús (Imprimir, Compartir, Árbitros y
     // cámaras) en vez de once sueltos; «Deshacer el emparejamiento» va aparte,
     // al final («Los botones de Rondas, agrupados» en docs/decisiones/juegos-y-torneos.md).
@@ -88,12 +99,12 @@
           el("button", { type: "button", id: "pi-imprimir-todo", onclick: () => Pagina.imprimirTodoDeRonda(r) }, tx("imprimirTodo")),
           el("button", { type: "button", id: "pi-numeros-mesa", onclick: () => Pagina.abrirNumerosDeMesa() }, tx("numerosBoton")),
         ]),
-        menuDeBotones("pi-menu-compartir", tx("menuCompartir"), [
+        borrador ? null : menuDeBotones("pi-menu-compartir", tx("menuCompartir"), [
           el("button", { type: "button", onclick: () => compartirLectura(r) }, tx("verDesdeElCelular")),
           el("button", { type: "button", id: "pi-ronda-whatsapp", "aria-expanded": "false", "aria-controls": "pi-ronda-compartir",
             onclick: (e) => abrirCompartir($("pi-ronda-compartir"), e.currentTarget, PareoCompartir.textoRonda(t(), r, { idioma: Pagina.idioma, enlace: enlaceVivoActual() })) }, tx("whatsappBoton")),
         ]),
-        ultima ? menuDeBotones("pi-menu-arbitros", tx("menuArbitros"), [
+        ultima && !borrador ? menuDeBotones("pi-menu-arbitros", tx("menuArbitros"), [
           el("button", { type: "button", id: "pi-adjunto", onclick: () => Pagina.enlaceAdjunto(r) }, tx("adjuntoBoton")),
           el("button", { type: "button", id: "pi-camaras", onclick: Pagina.pedirCodigoCamaras }, tx("camarasBoton")),
         ]) : null)));
@@ -206,6 +217,12 @@
 
   function pintarRondaNueva(caja, r) {
     const v = t();
+    // La anterior sigue en revisión: primero se publica (solo la última
+    // ronda puede estar en revisión, T.publico).
+    if (T.enRevision(v)) {
+      caja.append(el("p", { id: "pi-revision-primero", class: C.nota, texto: tx("revisionPrimero", { r }) }));
+      return;
+    }
     if (r > 0 && !T.rondaCompleta(v.rondas[r - 1])) {
       caja.append(el("p", { class: C.nota, texto: tx("primeroResultados", { r }) }));
       return;
@@ -347,6 +364,13 @@
       caja.append(ul);
     }
     if (r === 0 && !v.publicado) caja.append(el("p", { id: "pi-publico-ronda1", class: C.nota + " mb-3", texto: tx("publicarSoloRonda1") }));
+    // «Revisar la ronda antes de publicarla»: se recuerda en el torneo.
+    const revisar = el("input", { type: "checkbox", id: "pi-revisar-rondas", class: "mt-1", "aria-describedby": "pi-revisar-rondas-ayuda" });
+    revisar.checked = !!v.revisarRondas;
+    revisar.addEventListener("change", () => { if (revisar.checked) v.revisarRondas = true; else delete v.revisarRondas; guardar(); });
+    caja.append(el("div", { class: "mb-3" },
+      el("label", { class: "flex items-start gap-2 text-sm font-semibold" }, revisar, el("span", { texto: tx("revisarRondas") })),
+      el("p", { id: "pi-revisar-rondas-ayuda", class: C.nota + " mt-1", texto: tx("revisarRondasAyuda") })));
     const boton = el("button", { type: "button", id: "pi-emparejar", class: C.boton }, tx("emparejarRonda", { r: r + 1 }));
     const msg = el("p", { class: "mt-3 text-sm", role: "status", "aria-live": "polite" });
     function actualizarRevision() {
@@ -397,8 +421,9 @@
         if (sinAcreditar.length) { R0.sinAcreditar = sinAcreditar; guardar(); }
         estado.ronda = r;
         pintarRondas();
-        Avisos.avisar(tx("rondaLista", { r: r + 1 }));
-        const primero = document.querySelector("#pi-ronda select");
+        const enRevision = T.enRevision(v);
+        Avisos.avisar(tx(enRevision ? "rondaListaRevision" : "rondaLista", { r: r + 1 }));
+        const primero = enRevision ? $("pi-publicar-ronda") : document.querySelector("#pi-ronda select");
         if (primero) primero.focus();
       } catch (e) {
         msg.textContent = "";
@@ -480,6 +505,7 @@
   async function emparejar(r, pedidas) {
     const v = t();
     if (v.rondas.length !== r) throw new Error(tx("yaEmparejada"));
+    if (T.enRevision(v)) throw new Error(tx("revisionPrimero", { r }));
     if (r === 0 && !Array.isArray(v.numeracion)) T.fijarNumeracion(v);
     if (r === 0) E.fijarOrden(v);
     let ronda;
@@ -525,10 +551,28 @@
     }
     // Quien tiene mesa fija (una silla de ruedas…) queda en su mesa.
     const movidas = V.aplicarMesasFijas(v, ronda);
+    // Con «Revisar la ronda antes de publicarla», nace en revisión.
+    if (v.revisarRondas) ronda.borrador = true;
     v.rondas.push(ronda);
     delete v.pedidas;
     guardar();
     if (movidas.length) Avisos.avisar(tx("mesasFijasAplicadas", { l: movidas.map((x) => x.nombre + " → " + tx("mesa") + " " + x.mesa).join(", ") }), { tipo: "info" });
+  }
+
+  // Publicar la ronda en revisión: desde acá la ven todos (lo publicado, el
+  // enlace en vivo, los adjuntos, el proyector salen del guardar()). La hora
+  // de la ronda cuenta desde que se publica.
+  function publicarRonda(r) {
+    const v = t();
+    const R = v.rondas[r];
+    if (!R || !R.borrador || r !== v.rondas.length - 1) return;
+    delete R.borrador;
+    R.emparejada = Date.now();
+    guardar();
+    pintarRondas();
+    Avisos.avisar(tx("revisionPublicada", { r: r + 1 }));
+    const primero = document.querySelector("#pi-ronda select");
+    if (primero) primero.focus();
   }
 
   async function deshacerRonda(r) {

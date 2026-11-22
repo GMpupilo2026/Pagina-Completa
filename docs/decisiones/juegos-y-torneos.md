@@ -4806,6 +4806,92 @@ no contestó, que parece un problema de FIDE.
   parámetro; quitarlo lo hace saltar. Si FIDE cambia de opinión, se vuelve a
   medir región por región antes de moverlo.
 
+### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
+
+El 22/11/2026 el dueño pidió dos cosas para los pareos: «poder elegir Elo
+nacional o Elo FIDE» y «poder revisar la ronda antes de que los demás lo
+vean, habilitar un botón de publicar».
+
+**Elo FIDE o Elo Nacional**
+
+- **Cada jugador puede llevar los dos** (`eloFide`, `eloNac`), y **`elo`
+  sigue siendo el que usa el torneo**: el orden inicial, el TRF, los
+  desempates, la variación de Elo, lo publicado. No se tocó ninguno de esos
+  lugares: leen `j.elo` como siempre. Cambiar todos los `j.elo` del código por
+  una función era tocar cientos de líneas en una docena de archivos, y un Elo
+  mal elegido no da ningún error: el pareo sale igual de prolijo.
+- **El torneo elige** en la ficha Torneo, «Elo para emparejar» (`t.eloUso`):
+  - sin elegir (lo de siempre): queda el que se anotó a cada jugador;
+  - `fide`: el FIDE, y quien no tenga, con el Nacional;
+  - `nacional`: el Nacional, y quien no tenga, con el FIDE.
+  Al cambiarlo, `T.aplicarElo(t)` reescribe `elo` de cada jugador.
+- **Nadie se queda sin Elo por elegir.** Con «solo el elegido», un torneo con
+  la lista nacional cargada quedaba entero sin Elo al elegir FIDE, y el
+  orden inicial pasaba a ser alfabético sin avisar. Por eso el otro Elo es
+  siempre el respaldo.
+- **Un jugador de antes** (solo `elo`, sin decir de cuál) cuenta como FIDE
+  —así se llamaba el campo—, salvo en un torneo «válido solo para Elo
+  Nacional», donde cuenta como Nacional (`T.elosDe`). Como tiene uno solo,
+  elegir no le cambia nada.
+- **Sin elegir, nada cambia**: el Elo de quien entró desde la lista nacional
+  sigue siendo el nacional aunque se le corrija el nombre (al editar, `elo`
+  solo se recalcula si se cambió alguno de los dos campos).
+- **El CSV de jugadores trae los dos** («Exportar jugadores (.csv)»): al
+  final, «Elo FIDE» y «Elo Nacional», después de las columnas de siempre
+  —«Elo» sigue siendo el que usa el torneo, en su lugar, para no moverle
+  las columnas a quien ya tiene una hoja armada—. Quien no tiene uno lleva
+  la celda vacía, no un cero. **Al subir un archivo, «Elo FIDE» manda sobre
+  «Elo»**: con el Nacional elegido, «Elo» trae el Nacional, y leído como
+  FIDE el mismo torneo volvía a entrar con los dos Elo iguales, sin ningún
+  error. Lo prueba `verificar-pareo-revisar.js`, de ida y vuelta.
+- **De la lista nacional entran los dos** (el Nacional y el FIDE Estándar de
+  la misma fila: los dos son de la lista, ninguno se inventa); de las de
+  FIDE, solo el FIDE. «Buscar el Elo Nacional» lo pone en `eloNac`; con el
+  Nacional elegido busca a quien no tiene el Nacional, aunque tenga FIDE.
+- En el formulario de alta y en «Editar» hay dos campos, «Elo FIDE» (`elo`,
+  como lo traen las listas pegadas y los archivos) y «Elo Nacional»
+  (`eloNac`). Una lista subida reconoce las columnas «Elo FIDE» y «Elo
+  Nacional» por su etiqueta.
+- **Después de la ronda 1 los números de emparejamiento no cambian** (ya era
+  así al editar un Elo): la página lo dice al cambiar el Elo con rondas hechas.
+- **En equipos no**: el Elo del equipo es el promedio de sus tableros; el
+  selector se esconde.
+
+**Revisar la ronda antes de publicarla**
+
+- Es una **casilla junto a «Emparejar la ronda N»**, apagada de entrada (sin
+  tocarla todo sigue como siempre) y recordada en el torneo
+  (`t.revisarRondas`). Con ella, la ronda nace con `borrador: true`.
+- **La ronda en revisión vive en `t.rondas` como cualquier otra**, así que
+  quien organiza la ve y le sirve todo lo de siempre: modificarla sin
+  deshacerla, deshacerla, imprimirla. Se pensó guardarla aparte de
+  `t.rondas` (nada podía filtrarse), pero entonces no se podía modificar
+  antes de publicar, que es para lo que se revisa.
+- **Lo que sale de la computadora pasa por `T.publico(t)`**, que devuelve el
+  torneo sin la ronda en revisión (solo la última puede estarlo):
+  - lo publicado (`PareoPublicar.datosPublicos`, y con eso los avisos a
+    quien sigue a un jugador): con la ronda 1 en revisión el torneo todavía
+    no se publica solo;
+  - el enlace en vivo y el del evento (`difundirEnVivo`, `difundirEvento`);
+  - los árbitros adjuntos y los capitanes (`enviarAdjunto`, `enviarCapitan`),
+    y lo que ellos manden a esa ronda no entra;
+  - el proyector (`modeloDe`): sigue con la última publicada.
+  Una salida nueva tiene que pasar por ahí también.
+- **«Publicar la ronda N»** (arriba de la ronda, con el foco al emparejar)
+  quita la marca y el `guardar()` de siempre la reparte. La hora de la ronda
+  cuenta desde que se publica. Mientras está en revisión no hay «Compartir»
+  ni «Árbitros y cámaras», la barra de rondas dice «en revisión» y «Lo
+  siguiente» manda a publicarla.
+- **Lo que no se frena**: imprimir y el respaldo del evento (son de quien
+  organiza), y los torneos guardados en la cuenta (es su propia copia).
+
+Lo comprueba `verificar-pareo-revisar.js`. Se rompió a propósito cada filtro
+(lo publicado, el enlace en vivo, el adjunto, el resultado que llega del
+adjunto, el proyector, la marca al emparejar, el respaldo del otro Elo y el
+Elo que no se toca al editar) y saltó en todos. Ojo: fuera de
+`verificar-todo.js` la página queda tapada por el candado de la licencia y la
+prueba se corta antes de probar nada.
+
 ### Pareo Integral como programa de computadora
 
 El 31/10/2026 el dueño pidió que Pareo Integral se viera «tipo programa de
@@ -10783,6 +10869,60 @@ del árbitro (con «Planillas y Drive» de su organización) y «📷 Planilla»
   `verificar-centroamericano-mesas.js` (la función, la migración, el reintento y el Drive con las tres hojas),
   `verificar-centroamericano-mesas-pagina.js` (la camarita «+2», la fila de la planilla 2 y «Generar PGN» con las dos
   fotos) y `verificar-pareo-planilla.js` (el cuadro y la lectura seguida).
+### Aprobar el PGN: a Pareo Integral y a la página del torneo
+
+Pedido del dueño el 22/11 (Eliminatoria Cantonal JDN de Pérez Zeledón): que la partida leída de la
+foto, ya revisada o corregida a mano en «Planillas y Drive», **al aprobarla se cargue en Pareo
+Integral y la vea el público en la página del torneo**.
+
+- **Se aprueba ahí mismo donde se corrige.** La primera versión traía el botón en una zona aparte,
+  debajo de los botones, y el dueño lo pidió así el mismo día: «que se apruebe ahí mismo donde se
+  corrige». «Aprobar y publicar» está **dentro del cuadro de «Corregir a mano»** (que en estos
+  torneos se llama «Corregir y aprobar»), al lado de «Guardar sin publicar» y «Cancelar»: lo que
+  está en el cuadro es lo que se guarda como corrección y lo que se publica, en un solo paso. Con
+  una jugada ilegal en el cuadro no pregunta ni manda nada. Afuera queda solo el estado, escrito, y
+  el enlace a la página pública.
+- **Solo en los torneos de Pareo Integral** (`fuente = 'pareo'` con su `pareo_id`): el botón
+  «Aprobar y publicar» no sale en los de chess-results, que no tienen página pública nuestra donde
+  mostrar una partida (el Centroamericano 2026 solo muestra las transmitidas). Solo las de la foto:
+  la que se transmite ya es pública en Lichess.
+- **Por qué viaja por la cola y no se escribe en lo publicado.** Pareo Integral no tiene tabla de
+  partidas: el PGN vive dentro del torneo (`m.pgn` de cada mesa), en la computadora del árbitro
+  principal, y cada publicación reemplaza `pareo_publicados.datos` entero. Escrito directo ahí, lo
+  borraría la publicación siguiente, sin aviso. Así que va a `pareo_cola`, como los resultados de
+  la Mesa del árbitro (ver «Pareo Integral: lo que anotan los adjuntos queda en la base»): el Pareo
+  del principal la toma, la comprueba jugada por jugada (`PareoPartida.leer`), la guarda en su mesa
+  y la publicación automática la lleva a `torneos-pareo.html` («Ver partida»). Con eso queda en los
+  dos lados con una sola copia.
+- **La cola tiene una tercera vía**: además del código de un adjunto y del enlace de la Mesa
+  (`asignacion_id`), la organización del evento (`organizacion`, quién aprobó), solo con el evento
+  nuevo `partida` (lo ata la restricción). La escribe únicamente
+  `centroamericano_partida_aprobar(tnr, ronda, mesa, pgn)`: pide la licencia, que el torneo sea de
+  un evento de quien llama (`interno.ca_mis_tnr()`), que sea de Pareo y que esa mesa tenga partida
+  en esa ronda de lo publicado. La mesa llega **física** y se guarda en índice de Pareo (menos la
+  mesa inicial). **Una mesa no tiene dos partidas esperando** (índice único): aprobar otra vez
+  reemplaza a la que seguía en la cola, con un id nuevo.
+- **Un Pareo viejo no la pierde.** `pareo-publicar` solo da (y deja borrar) las filas `partida` al
+  Pareo que manda `partidas: true`, igual que con `mesa: true`: uno cargado antes del cambio las
+  ignoraría y las borraría con el resto (lo que pasó con los resultados en el Tacho Chess 2). Con
+  el Pareo de antes abierto, la partida espera en la cola hasta que se recargue.
+- **En Pareo**, la aprobada es una decisión de una persona: reemplaza a la que hubiera en la mesa y
+  quita `pgnCamara` (la cámara ya no la cambia). Vale para cualquier ronda, no solo la última. Una
+  con una jugada ilegal se descarta; si chess.js no cargó (sin red), se deja en la cola para la
+  vuelta siguiente. No entra en torneos por equipos.
+- **Lo que se publica** es el PGN de la descarga sin las marcas `{dudosa}` (quien aprueba ya la
+  revisó). Antes de mandar pregunta, y avisa si quedan dudosas o si está incompleta.
+- **El estado va escrito**: «Todavía no está aprobada», «✓ Aprobada… va en camino» (Pareo la toma
+  cuando la computadora del principal tiene el torneo abierto), «✓ … ya está en Pareo Integral y en
+  la página pública» (se mira la mesa en lo publicado) y «⚠ cambió después de aprobarla» (el
+  público ve la anterior; se aprueba otra vez en el cuadro). Que se aprobó queda en ese navegador, con la
+  lectura, y se conserva aunque se vuelva a leer la foto.
+- Probado en la base impersonando: sin sesión se rechaza; el dueño del evento la deja en la cola;
+  la segunda aprobación reemplaza (una sola fila); una mesa que no existe se rechaza. Lo prueban
+  `verificar-centroamericano-mesas-pagina.js` (el botón solo en Pareo, la pregunta, el rechazo de
+  la base, lo que recibe la función, los estados) y `verificar-pareo-adjuntos.js` (la partida entra
+  a su mesa, la ilegal no, y cada lectura de la cola dice `partidas: true`). **Sin probar de
+  verdad**: el recorrido completo con un Pareo abierto y un torneo publicado.
 
 ### El Lector de planilla lee por columnas
 

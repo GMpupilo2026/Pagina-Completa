@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
+  const { T, E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
     jugador, nombreDe, retirosAuto, avisarRetiros, CLAVE_HORARIO, pintarRondas, horaCR, textoIncidencia,
     anotarCorreccion } = Pagina;
 
@@ -159,6 +159,8 @@
         const quien = virtual ? virtual.codigo : x.codigo;
         if (x.evento === "resultado") recibirDeAdjunto(quien, d, virtual);
         else if (x.evento === "nota") recibirNotaDeAdjunto(quien, d, virtual);
+        // La partida que aprobó la organización: si chess.js no cargó (sin red), se deja en la cola para la vuelta siguiente.
+        else if (x.evento === "partida" && !x.codigo && !x.asignacion_id && !(await recibirPartidaAprobada(d))) break;
         ultimo = x.id;
       }
       if (ultimo) await PareoPublicar.colaBorrar(v0.publicado, ultimo);
@@ -177,7 +179,8 @@
   const torneoDelAdjunto = () => estado.adjuntos && (estado.adjuntos.idTorneo === estado.id ? t() : leerJSON(PREFIJO + estado.adjuntos.idTorneo, null));
   const adjuntoActivo = (v, codigo) => (v.adjuntos || []).find((a) => a.codigo === codigo && a.activo);
   function enviarAdjunto(codigo) {
-    const v = torneoDelAdjunto();
+    // Los adjuntos tampoco ven la ronda en revisión: siguen con la anterior.
+    const v = T.publico(torneoDelAdjunto());
     const canal = estado.adjuntos && estado.adjuntos.canales.get(codigo);
     if (!v || !canal || !v.rondas.length) return;
     const R = v.rondas[v.rondas.length - 1];
@@ -219,6 +222,8 @@
     const v = torneoDelAdjunto();
     const a = v && (virtual || adjuntoActivo(v, codigo));
     if (!a) return;
+    // Con la ronda en revisión no se anota nada desde afuera.
+    if (T.enRevision(v)) return enviarAdjunto(codigo);
     const [desde, hasta] = a.rango.split("-").map(Number);
     const mesa = Number(p.mesa);
     const R = v.rondas[v.rondas.length - 1];
@@ -372,6 +377,35 @@
     if (canal) canal.send({ type: "broadcast", event: "notaRecibida", payload: { hora: Date.now() } });
   }
 
+  // La partida (PGN) que aprobó la organización del evento en «Planillas y Drive»
+  // de la Mesa del árbitro (ver «Aprobar el PGN: a Pareo Integral y a la página
+  // del torneo»). SOLO sale de una fila de la cola, leída con la clave del
+  // torneo, que la base escribió después de comprobar que quien aprueba es
+  // dueño del evento. Vale para cualquier ronda, no solo la última. Se
+  // comprueba jugada por jugada, como la que se pega a mano; aprobada por una
+  // persona, reemplaza a la que hubiera y la cámara ya no la cambia. Devuelve
+  // false solo si no se pudo comprobar ahora (chess.js no cargó): se reintenta.
+  async function recibirPartidaAprobada(p) {
+    const texto = typeof p.pgn === "string" ? p.pgn.trim().slice(0, 12000) : "";
+    if (!texto) return true;
+    try { await Pagina.cargarChess(); } catch (e) { return false; }
+    if (!PareoPartida.leer(texto, window.Chess).ok) return true;
+    // el torneo se lee DESPUÉS de esperar a chess.js: mientras tanto pudo cambiar
+    const v = torneoDelAdjunto();
+    const r = Number(p.ronda) - 1, i = Number(p.mesa) - 1;
+    const R = v && v.rondas[r];
+    const m = R && R.mesas[i];
+    if (!m || m.n == null || m.partidas) return true;
+    if (m.pgn !== texto || m.pgnCamara) {
+      m.pgn = texto;
+      delete m.pgnCamara;
+      if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === r) pintarRondas(); }
+      else escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v));
+    }
+    Avisos.avisar(tx("partidaAprobadaLlego", { m: V.mesaFisica(v, i), r: r + 1 }), { tipo: "info" });
+    return true;
+  }
+
   // Un adjunto mandó otro resultado para una mesa (o tablero) que ya estaba
   // anotada: no se pisa, pero queda para que el principal lo confirme.
   function anotarDiscrepancia(v, R, x) {
@@ -472,7 +506,7 @@
   }
 
   function enviarCapitan(codigo) {
-    const v = torneoDeCapitanes();
+    const v = T.publico(torneoDeCapitanes());
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
     if (!v || !x) return;
     const e = v.jugadores.find((y) => y.id === x.idE);
@@ -494,7 +528,7 @@
   function recibirDeCapitan(codigo, p) {
     const v = torneoDeCapitanes();
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
-    if (!v || !x || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
+    if (!v || !x || T.enRevision(v) || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
     // Pasado el plazo, ya no (lo decide esta pestaña, no el celular).
     const limite = limiteAlineacion(v);
     if (limite && Date.now() > limite) return enviarCapitan(codigo);

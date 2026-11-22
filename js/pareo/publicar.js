@@ -96,6 +96,9 @@
   // navegador, no en el torneo).
   function datosPublicos(t, extra) {
     const e = extra || {};
+    // La ronda en revisión no viaja: se publica cuando quien organiza toca
+    // «Publicar» (PareoTorneo.publico).
+    t = modulo("PareoTorneo", "./torneo.js").publico(t);
     return {
       nombre: t.nombre || "", grupo: t.grupo || "", ciudad: t.ciudad || "", provincia: PROVINCIAS.includes(t.provincia) ? t.provincia : "", federacion: t.federacion || "",
       fechaInicio: t.fechaInicio || "", fechaFin: t.fechaFin || "", arbitro: t.arbitro || "", arbitroAdjunto: t.arbitroAdjunto || "", ritmo: t.ritmo || "", ritmoTipo: ritmoTipo(t), validoElo: t.validoElo || "",
@@ -196,8 +199,8 @@
   // `mesa: true`: este Pareo entiende las filas de la Mesa del árbitro (sin
   // código, con asignacion_id). Sin eso, la función ni las da ni las deja
   // borrar: un Pareo viejo las borraba sin anotarlas.
-  const cola = (p) => llamar({ accion: "cola", id: p.id, clave: p.clave, mesa: true });
-  const colaBorrar = (p, hasta) => llamar({ accion: "cola_borrar", id: p.id, clave: p.clave, hasta, mesa: true });
+  const cola = (p) => llamar({ accion: "cola", id: p.id, clave: p.clave, mesa: true, partidas: true });
+  const colaBorrar = (p, hasta) => llamar({ accion: "cola_borrar", id: p.id, clave: p.clave, hasta, mesa: true, partidas: true });
   // El adjunto, con el código de su enlace: entrar y anotar.
   const entrarAdjunto = (codigo) => llamar({ accion: "adjunto_entrar", codigo });
   const anotarAdjunto = (codigo, evento, ronda, datos) => llamar({ accion: "adjunto_anotar", codigo, evento, ronda, datos });

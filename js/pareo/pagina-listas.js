@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { G, V, C, leer, $, el, tx, estado, guardar, t, irA, pintarJugadores, datosJugador, agregarJugadores } = Pagina;
+  const { G, V, C, leer, $, el, tx, estado, guardar, t, irA, pintarJugadores, datosJugador, faltaEloNacional, ponerEloNacional, agregarJugadores } = Pagina;
 
   // ---------- Subir una lista (Word o Excel) ----------
   // Las mismas claves que ya entiende "Pegar una lista", en el mismo orden,
@@ -31,6 +31,11 @@
     "nombre del centro educativo": "institucion",
     club: "institucion", institution: "institucion", school: "institucion",
     elo: "elo", rating: "elo",
+    // «Elo FIDE» va aparte de «Elo»: el CSV que exporta la página trae las
+    // dos (el Elo que usa el torneo y el FIDE), y al volver a subirlo manda
+    // la del FIDE; si no, un torneo con Elo Nacional lo devolvía como FIDE.
+    "elo fide": "eloFide", "fide rating": "eloFide",
+    "elo nacional": "eloNac", "national rating": "eloNac", "elo nac": "eloNac",
     titulo: "titulo", title: "titulo",
     fed: "fed", federacion: "fed", pais: "fed", country: "fed", federation: "fed",
     fideid: "fideId", "fide id": "fideId", "id fide": "fideId",
@@ -94,7 +99,8 @@
     return datos.map((fila) => Object.assign(datosJugador({
       nombre: mapa.nombre != null ? fila[mapa.nombre] : "",
       institucion: mapa.institucion != null ? fila[mapa.institucion] : "",
-      elo: mapa.elo != null ? fila[mapa.elo] : "",
+      elo: mapa.eloFide != null ? fila[mapa.eloFide] : mapa.elo != null ? fila[mapa.elo] : "",
+      eloNac: celda(fila, "eloNac"),
       titulo: mapa.titulo != null ? fila[mapa.titulo] : "",
       fed: mapa.fed != null ? fila[mapa.fed] : "",
       fideId: mapa.fideId != null ? fila[mapa.fideId] : "",
@@ -189,7 +195,7 @@
 
   async function buscarEloNacional() {
     const v = t();
-    const todosFaltantes = v.jugadores.filter((j) => !(Number(j.elo) > 0));
+    const todosFaltantes = v.jugadores.filter(faltaEloNacional);
     if (!todosFaltantes.length) { Avisos.avisar(tx("sinQuienBuscar")); return; }
     const faltantes = todosFaltantes.slice(0, TOPE_BUSQUEDA_ELO);
     const boton = $("pi-elo-nacional");
@@ -216,7 +222,7 @@
     faltantes.forEach((j, i) => {
       const res = resultados[i];
       if (res && res.estado === "encontrado" && Number(res.nacional) > 0) {
-        j.elo = res.nacional; n++;
+        ponerEloNacional(j, Number(res.nacional)); n++;
         // La lista nacional identifica a cada jugador por su ID FIDE: si no
         // lo tenía, queda puesto (el TRF lo necesita para el Elo).
         if (!j.fideId && res.fideId && /^\d{3,11}$/.test(String(res.fideId))) { j.fideId = String(res.fideId); conId++; }
@@ -325,14 +331,20 @@
     const elo = eloDeLista(f, lista);
     // El año de nacimiento de FIDE NO se guarda como fecha: Pareo pide el día
     // exacto, y un 1 de enero inventado cambiaría la categoría de los JDE.
-    const datos = datosJugador({ nombre: f.nombre, elo, titulo: f.titulo, fed: f.fed, fideId: f.fideId, sexo: f.sexo });
+    // De la lista nacional entran los dos: el Nacional y el FIDE Estándar de
+    // la misma fila (los dos son de la lista, ninguno se inventa). Sin
+    // elegir cuál usa el torneo, queda el de la lista elegida.
+    const nacional = lista === "nacional";
+    const datos = datosJugador({ nombre: f.nombre, elo: nacional ? eloDeLista(f, "estandar") : elo, eloNac: nacional ? elo : 0,
+      titulo: f.titulo, fed: f.fed, fideId: f.fideId, sexo: f.sexo });
+    if (!t().eloUso) datos.elo = elo;
     // El foco va al botón «Agregar» siguiente (o al buscador): el de esta fila
     // queda deshabilitado al repintar y lo perdería.
     const botones = Array.from($("pi-listas-resultados").querySelectorAll("button[data-fide-id]"));
     const siguiente = botones.slice(botones.indexOf(boton) + 1).find((x) => !x.disabled);
     const idSiguiente = siguiente ? siguiente.dataset.fideId : null;
     if (!agregarJugadores([datos])) return;
-    Avisos.avisar(elo ? tx("listasAgregado", { n: datos.nombre, e: elo }) : tx("listasAgregadoSinElo", { n: datos.nombre }));
+    Avisos.avisar(datos.elo ? tx("listasAgregado", { n: datos.nombre, e: datos.elo }) : tx("listasAgregadoSinElo", { n: datos.nombre }));
     const destino = idSiguiente && $("pi-listas-resultados").querySelector("button[data-fide-id='" + idSiguiente + "']");
     (destino || $("pi-listas-q")).focus();
   }

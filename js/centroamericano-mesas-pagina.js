@@ -1608,7 +1608,7 @@
             .sort((a, b) => ordenDe(a.tnr) - ordenDe(b.tnr) || nombreTorneo(a.tnr).localeCompare(nombreTorneo(b.tnr), "es", { numeric: true })
                 || a.ronda - b.ronda || a.mesa - b.mesa || a.lado.localeCompare(b.lado));
         const LP = window.CentroamericanoLeerPartida;
-        const ctxPartida = { el, nombreTorneo, avisar, enfrentamiento };
+        const ctxPartida = { el, nombreTorneo, avisar, torneoDe: (tnr) => torneos.find((t) => t.tnr === tnr) || null, enfrentamiento };
         // La partida larga: la hoja 2 y la 3 de una mesa (lado «hoja2» y «hoja3») son la continuación de la primera
         // foto. «Generar PGN» va solo en la primera, que las lleva en `siguen` y las lee seguidas (la 2 solo si está, y
         // la 3 solo si está la 2); las que siguen se ven, pero no se leen sueltas.
