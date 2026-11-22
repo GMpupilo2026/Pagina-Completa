@@ -71,6 +71,8 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
   }
   const [medida] = await medir(html(), 816, 1056);
   const medias = await medir(html({ dosPorHoja: true }), 1056, 816);
+  const [carta40] = await medir(html({ jugadas: 40 }), 816, 1056);
+  const medias40 = await medir(html({ dosPorHoja: true, jugadas: 40 }), 1056, 816);
   await navegador.close();
 
   const jugadas = partida(120);
@@ -103,7 +105,7 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
 
   console.log("\n=== La planilla: números, casillas y marca de agua ===");
   ok("los 60 números impresos, en tres bloques de 20", medida.n.length === 60 && medida.n.every((x, i) => x.n === i + 1), String(medida.n.length));
-  ok("las 120 casillas (Blancas y Negras de cada renglón)", Object.keys(medida.c).length === 120, String(Object.keys(medida.c).length));
+  ok("las 120 casillas (Blancas y Negras de cada renglón), y todo cabe en la hoja", Object.keys(medida.c).length === 120 && medida.cabe, Object.keys(medida.c).length + " " + medida.cabe);
   ok("lleva el logo de Ajedrez Integral a color (el azul de la marca, sin transparencia), en el encabezado y no sobre las casillas",
     medida.marca && medida.marca.visible && medida.marca.mascara.startsWith('url("data:image/png') && medida.marca.color === "rgb(16, 42, 67)" && medida.marca.opacidad === "1" && medida.marca.abajo < medida.primeraCasilla,
     JSON.stringify(medida.marca));
@@ -139,6 +141,28 @@ const enEspanol = (s) => s.replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/
     ok(`la foto de la hoja entera da las dos planillas, cada jugada en su casilla (${donde === "centro" ? "al centro" : "pegadas a la raya"})`,
       hoja.hojas.length === 2 && mal.every((m) => !m.length), hoja.hojas.length + " hojas · " + mal.map((m) => m.slice(0, 3).join(" · ")).join(" | "));
   }
+
+  console.log("\n=== La de 40 jugadas (dos bloques de 20, casillas más anchas) ===");
+  const ancho = (m) => m.c["1b"].x1 - m.c["1b"].x0;
+  ok("trae 40 números y 80 casillas, y todo cabe (una por hoja y dos por hoja)",
+    [carta40, ...medias40].every((m) => m.n.length === 40 && Object.keys(m.c).length === 80 && m.cabe && m.marca && m.marca.visible),
+    JSON.stringify([carta40, ...medias40].map((m) => [m.n.length, Object.keys(m.c).length, m.cabe])));
+  ok("las casillas salen más anchas que en la de 60 (al menos un 40 % más)",
+    ancho(carta40) > ancho(medida) * 1.4 && ancho(medias40[0]) > ancho(medias[0]) * 1.4,
+    `${ancho(medida).toFixed(0)}→${ancho(carta40).toFixed(0)} px · ${ancho(medias[0]).toFixed(0)}→${ancho(medias40[0]).toFixed(0)} px`);
+  const comparar40 = (hoja) => esperado.slice(0, 80).map((s, i) => (hoja[i] === s ? null : `${i}: «${hoja[i] || ""}» en vez de «${s}»`)).filter(Boolean)
+    .concat(hoja.slice(80).some(Boolean) ? ["sobra algo después de la 40"] : []);
+  for (const donde of ["centro", "borde"]) {
+    const una40 = R.hojasDeLaFoto(palabras({ de: carta40, donde }));
+    const dos40 = R.hojasDeLaFoto(palabras({ de: medias40[0], donde }).concat(palabras({ de: medias40[1], donde })));
+    const mal = [una40, dos40].flatMap((x) => x.hojas.map(comparar40));
+    ok(`una por hoja y dos por hoja: cada jugada en su casilla (${donde === "centro" ? "al centro" : "pegadas a la raya"})`,
+      una40.hojas.length === 1 && dos40.hojas.length === 2 && mal.every((m) => !m.length),
+      `${una40.hojas.length}+${dos40.hojas.length} hojas · ` + mal.map((m) => m.slice(0, 3).join(" · ")).join(" | "));
+  }
+  const r40 = R.reconstruir(Chess, R.hojasDeLaFoto(palabras({ de: medias40[0] }).concat(palabras({ de: medias40[1] }))).hojas);
+  const s40 = r40.jugadas.map((j) => j.san);
+  ok("reconstruir() saca las 80 medias jugadas exactas", s40.length === 80 && s40.every((s, i) => s === jugadas[i]), s40.length + " medias");
 
   console.log("\n=== Los PDF ===");
   for (const [nombre, como] of [["planilla-pareo-integral.pdf", ""], ["planilla-pareo-integral-dos-por-hoja.pdf", " --dos-por-hoja --salida planilla-pareo-integral-dos-por-hoja.pdf"]]) {

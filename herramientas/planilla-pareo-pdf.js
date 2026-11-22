@@ -31,6 +31,7 @@
  *     node herramientas/planilla-pareo-pdf.js
  *     node herramientas/planilla-pareo-pdf.js --dos-por-hoja --salida planilla-pareo-integral-dos-por-hoja.pdf
  *     node herramientas/planilla-pareo-pdf.js --torneo "Nombre del torneo" --salida otra.pdf
+ *     node herramientas/planilla-pareo-pdf.js --jugadas 40 …   (dos bloques de 20: casillas más anchas)
  *
  * Sin --torneo, el título es una raya para escribirlo a mano. Con
  * CHROMIUM=/ruta/al/chrome se le puede indicar un Chromium ya instalado.
@@ -49,11 +50,23 @@ function incrustar(relativo) {
 // Medidas en mm. Un bloque: número + Blancas + Negras (las dos del mismo ancho). CARTA es una
 // planilla por hoja carta; MEDIA, media carta (dos por hoja carta acostada, como las de la FCA del
 // Centroamericano, que el lector ya leyó bien).
-const CARTA = { ancho: 215.9, alto: 279.4, pad: [8, 10, 6], numero: 8.3, blancas: 28.5, negras: 28.5, renglon: 10.2,
+const CARTA = { ancho: 215.9, alto: 279.4, pad: [8, 10, 6], numero: 8.3, blancas: 28.5, negras: 28.5, renglon: 9.9,
   letra: { h1: 17, campo: 9.5, aviso: 8.5, th: 8, n: 12, firma: 8.5, creditos: 6.5 }, marca: 26, firmaAlto: 13, campoAlto: 6, gap: 5 };
-const MEDIA = { ancho: 139.7, alto: 215.9, pad: [5, 5, 4], numero: 6.3, blancas: 18.5, negras: 18.5, renglon: 8.1,
+const MEDIA = { ancho: 139.7, alto: 215.9, pad: [5, 5, 4], numero: 6.3, blancas: 18.5, negras: 18.5, renglon: 7.8,
   letra: { h1: 12, campo: 7.5, aviso: 6.5, th: 6, n: 9.5, firma: 6.5, creditos: 5 }, marca: 17, firmaAlto: 9, campoAlto: 4.6, gap: 3 };
-[CARTA, MEDIA].forEach((m) => { m.bloque = m.numero + m.blancas + m.negras; });
+[CARTA, MEDIA].forEach((m) => { m.bloque = m.numero + m.blancas + m.negras; m.bloques = 3; });
+
+/* La de 40 jugadas (lo pidió el dueño el 21/11, para que haya más espacio): dos bloques de 20 en vez
+   de tres, que el lector entiende igual (sus bloques son siempre de 20: 1-20, 21-40). Los renglones
+   quedan iguales y las casillas mucho más anchas: se reparte el mismo ancho entre dos bloques. */
+function conJugadas(m, jugadas) {
+  const bloques = jugadas === 40 ? 2 : 3;
+  if (bloques === 3) return m;
+  const total = m.ancho - 2 * m.pad[1];
+  const numero = +(m.numero * 1.2).toFixed(1);
+  const casilla = +((total / bloques - numero) / 2).toFixed(2);
+  return Object.assign({}, m, { bloques, numero, blancas: casilla, negras: casilla, bloque: numero + 2 * casilla });
+}
 const MEDIDAS = CARTA;
 
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -83,7 +96,7 @@ function estilo(c, m) {
   .${c} .campo { display: flex; align-items: flex-end; gap: 1.5mm; font-size: ${L.campo}pt; font-weight: 600; white-space: nowrap; }
   .${c} .campo i { flex: 1; border-bottom: .3mm solid #555; height: ${m.campoAlto}mm; }
   .${c} .aviso { margin: 0 0 ${m.gap * 0.4}mm; font-size: ${L.aviso}pt; color: #222; }
-  .${c} .bloques { display: flex; width: ${(m.bloque * 3).toFixed(1)}mm; }
+  .${c} .bloques { display: flex; width: ${(m.bloque * m.bloques).toFixed(1)}mm; }
   .${c} table.bloque { border-collapse: collapse; table-layout: fixed; width: ${m.bloque}mm; }
   .${c} th { height: ${L.th * 0.68}mm; font-size: ${L.th}pt; text-transform: uppercase; letter-spacing: .05em; background: #e9e9e9; border: .25mm solid #9a9a9a; padding: 0; }
   .${c} th.neg { background: #333; color: #fff; }
@@ -105,10 +118,11 @@ function planilla(c, m, torneo, marca) {
   <div class="cabeza">
     ${titulo}
     <div class="fila">${campo("Categoría:", 1.5)}${campo("Ronda:", 1)}${campo("Mesa:", 1)}${campo("Fecha:", 1.4)}</div>
-    <div class="fila">${campo("Blancas:", 1)}${campo("Negras:", 1)}</div>
+    <div class="fila">${campo("Blancas:", 1)}</div>
+    <div class="fila">${campo("Negras:", 1)}</div>
   </div>
   <p class="aviso">Si te equivocas, tacha con una raya y escribe la jugada buena al lado, dentro de la misma casilla.</p>
-  <div class="bloques">${bloque(0, m)}${bloque(1, m)}${bloque(2, m)}</div>
+  <div class="bloques">${Array.from({ length: m.bloques }, (_, b) => bloque(b, m)).join("")}</div>
   <div class="pie">
     <div class="resultado"><label><span class="caja"></span>1-0</label><label><span class="caja"></span>½-½</label><label><span class="caja"></span>0-1</label></div>
     <div class="firma"><i></i>Firma de las Blancas</div>
@@ -124,9 +138,12 @@ function html(opciones) {
   const o = opciones || {};
   const torneo = String(o.torneo || "").trim();
   const marca = incrustar(require("./lib/marca-agua").MARCA_AGUA);
+  const jugadas = o.jugadas === 40 ? 40 : 60;
+  const m = conJugadas(o.dosPorHoja ? MEDIA : CARTA, jugadas);
+  const c = o.dosPorHoja ? "media" : "carta";
   const cuerpo = o.dosPorHoja
-    ? `<div class="pliego">${planilla("media", MEDIA, torneo, marca)}${planilla("media", MEDIA, torneo, marca)}<div class="corte" aria-hidden="true"></div></div>`
-    : planilla("carta", CARTA, torneo, marca);
+    ? `<div class="pliego">${planilla(c, m, torneo, marca)}${planilla(c, m, torneo, marca)}<div class="corte" aria-hidden="true"></div></div>`
+    : planilla(c, m, torneo, marca);
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Planilla — ${esc(torneo || "Pareo Integral")}</title>
 <style>
   @page { size: ${o.dosPorHoja ? "Letter landscape" : "Letter"}; margin: 0; }
@@ -137,7 +154,7 @@ function html(opciones) {
      (el caballo, el peón y el nombre, sin el de Oscar) como máscara, pintado del azul de la marca
      del sitio (#102a43, el theme-color), sin transparencia. */
   .marca { background-color: #102a43; -webkit-mask: url("${marca}") center / contain no-repeat; mask: url("${marca}") center / contain no-repeat; }
-  .corte { position: absolute; top: 3mm; bottom: 3mm; left: 139.7mm; border-left: .3mm dashed #999; }${estilo("carta", CARTA)}${estilo("media", MEDIA)}
+  .corte { position: absolute; top: 3mm; bottom: 3mm; left: 139.7mm; border-left: .3mm dashed #999; }${estilo(c, m)}
 </style></head><body>${cuerpo}</body></html>`;
 }
 
@@ -151,7 +168,8 @@ if (require.main === module) {
     const navegador = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
     const pagina = await navegador.newPage();
     const dosPorHoja = process.argv.includes("--dos-por-hoja");
-    await pagina.setContent(html({ torneo: arg("--torneo"), dosPorHoja }), { waitUntil: "load" });
+    const jugadas = Number(arg("--jugadas")) === 40 ? 40 : 60;
+    await pagina.setContent(html({ torneo: arg("--torneo"), dosPorHoja, jugadas }), { waitUntil: "load" });
     await pagina.pdf({ path: destino, format: "Letter", landscape: dosPorHoja, printBackground: true, margin: { top: 0, bottom: 0, left: 0, right: 0 } });
     await navegador.close();
     console.log("listo:", path.relative(RAIZ, destino));
