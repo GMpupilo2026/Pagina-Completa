@@ -193,7 +193,10 @@
     let eventoElegido = "";
     let eventoDe = new Map();   // tnr → evento, de todos los torneos que se ven (también los archivados)
     let todosAbiertos = [];     // los torneos abiertos de todos los eventos (para «Vincular», que dice en cuál está cada uno)
-    const dentro = (tnr) => pruebas.has(tnr) === ensayo && (!eventoElegido || (eventoDe.get(tnr) || EVENTO_VIEJO) === eventoElegido);
+    // Lo archivado tampoco entra: un evento nuevo con el nombre de uno viejo traía lo anotado en los torneos archivados del
+    // otro (el Tacho Chess en la Eliminatoria de PZ, el 22/11).
+    let deArchivo = new Set();  // los tnr archivados
+    const dentro = (tnr) => pruebas.has(tnr) === ensayo && !deArchivo.has(tnr) && (!eventoElegido || (eventoDe.get(tnr) || EVENTO_VIEJO) === eventoElegido);
     const idsDentro = () => new Set(asignaciones.map((a) => a.id));
 
     // ------------------------------------------------------------- 1. ronda en curso
@@ -666,6 +669,7 @@
         if (error) { avisar("No se pudieron leer los torneos: " + error.message, true); return; }
         pruebas = new Set((data || []).filter((t) => t.prueba).map((t) => t.tnr));
         eventoDe = new Map((data || []).map((t) => [t.tnr, t.evento || EVENTO_VIEJO]));
+        deArchivo = new Set((data || []).filter((t) => t.archivado && !t.prueba).map((t) => t.tnr));
         // Un evento archivado (ya terminó) no se ve: lo medido queda de historia para Fair Play.
         todosAbiertos = (data || []).filter((t) => pruebas.has(t.tnr) === ensayo && !t.archivado);
         const { data: evs } = await sb.from("centroamericano_eventos").select("evento, marca");
@@ -930,7 +934,21 @@
                 el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "archivar-evento", onclick: () => archivarEvento(nombre, true) }, "Archivar el evento (ya terminó)"))),
             cerrados.length ? el("details", { class: "cam-detalle mt-2" }, el("summary", { texto: "Eventos archivados (" + cerrados.length + ")" }),
                 ...cerrados.map(([nombre, n]) => el("p", { class: "text-sm", "data-evento": nombre }, nombre + ": " + n + (n === 1 ? " torneo. " : " torneos. "),
-                    el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "reabrir-evento", onclick: () => archivarEvento(nombre, false) }, "Volver a abrirlo")))) : null);
+                    el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "reabrir-evento", onclick: () => archivarEvento(nombre, false) }, "Volver a abrirlo"), " ",
+                    el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "borrar-evento", onclick: () => borrarEvento(nombre, n) }, "Borrar sus datos…")))) : null);
+    }
+    // Borrar de verdad lo de un evento archivado: lo hace la base (centroamericano_evento_borrar: solo su dueño o
+    // administración). Como no se deshace, hay que escribir el nombre del evento. Ver «Borrar los datos de un evento
+    // archivado» en docs/decisiones/juegos-y-torneos.md.
+    async function borrarEvento(nombre, n) {
+        const escrito = await Avisos.pedir("Se borran " + (n === 1 ? "su torneo archivado" : "sus " + n + " torneos archivados") + " con todo lo suyo: los enlaces de los árbitros, lo que anotaron, la presencia, los tiempos, los avisos y lo medido por Fair Play. No se puede deshacer. El torneo en Pareo Integral o en chess-results no se toca. Para confirmar, escribe el nombre del evento: " + nombre,
+            { titulo: "Borrar los datos de «" + nombre + "»", etiqueta: "Nombre del evento", aceptar: "Borrar los datos" });
+        if (escrito === null) return;
+        if (escrito.trim() !== nombre) { avisar("No se borró nada: el nombre no coincide con «" + nombre + "».", true); return; }
+        const { data, error } = await sb.rpc("centroamericano_evento_borrar", { p_evento: nombre });
+        if (error) { avisar("No se pudo borrar: " + error.message, true); return; }
+        avisar("Se borraron los datos de «" + nombre + "» (" + data + (data === 1 ? " torneo)." : " torneos)."));
+        await recargarTodo();
     }
     async function archivarEvento(nombre, archivar) {
         if (archivar) {

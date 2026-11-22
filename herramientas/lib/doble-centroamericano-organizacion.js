@@ -113,6 +113,10 @@ function dobleOrganizacion(licencia) {
         const t = TORNEOS.find((x) => x.tnr === a.p_tnr); if (!t) return R(null, { message: "No existe ese torneo" });
         t.nombre = a.p_nombre; if (a.p_categoria) t.categoria = a.p_categoria; return R(null); }
       if (f === "centroamericano_evento_archivar") { let n = 0; TORNEOS.forEach((t) => { if (t.evento === a.p_evento && !t.prueba) { t.archivado = a.p_archivar; n++; } }); return R(n); }
+      // Borrar lo de un evento archivado: como la base, solo sus torneos archivados; window.__borrarFalla = «mensaje» lo rechaza.
+      if (f === "centroamericano_evento_borrar") { (window.__borrados = window.__borrados || []).push(a.p_evento);
+        if (window.__borrarFalla) return R(null, { message: window.__borrarFalla });
+        let n = 0; for (let i = TORNEOS.length - 1; i >= 0; i--) if (TORNEOS[i].evento === a.p_evento && TORNEOS[i].archivado && !TORNEOS[i].prueba) { TORNEOS.splice(i, 1); n++; } return R(n); }
       // El plano de la sala: sin la licencia, la base lo rechaza como sala_plano_guardar().
       if (f === "sala_plano_guardar") { (window.__planos = window.__planos || []).push(JSON.parse(JSON.stringify(a.p_plano)));
         ${licencia ? "" : "return R(null, { message: 'Solo la organización del torneo puede cambiar el plano de la sala.' });"}

@@ -20061,6 +20061,38 @@ Centroamericano sirve en todos, pero cada evento funciona solo en la Mesa del á
 
 Lo prueba `verificar-centroamericano-mesas-eventos.js`.
 
+### Borrar los datos de un evento archivado
+
+Lo pidió el dueño el 22/11/2026, al empezar la Eliminatoria Cantonal JDN de PZ: «poder eliminar los datos de
+torneos previos; me salen cosas del Tacho». Dos cosas distintas:
+
+- **Por qué salía el Tacho.** Dos torneos del Tacho Chess 2 (Diversificada y Tercer Ciclo, archivados, con 151
+  anotaciones) estaban en el evento «U20-U16», y el 19/11 los dos torneos de PZ se vincularon a un evento con ese
+  mismo nombre. Todo se filtra por evento, y `dentro(tnr)` contaba también los torneos archivados, así que lo
+  anotado en el Tacho salía en la Mesa de PZ. Se arregló por los dos lados: los torneos del Tacho pasaron a un
+  evento propio, «Tacho Chess 2» (`…_mesa_tacho_fuera_del_evento_de_pz.sql`; no se borró nada), y `dentro()` ya no
+  deja pasar un torneo archivado (`deArchivo`), aunque comparta evento con uno abierto.
+- **Borrar de verdad.** Hasta ese día un evento solo se archivaba. En «Eventos archivados» (pestaña «Torneos»)
+  cada uno tiene ahora **«Borrar sus datos…»**, que llama a `centroamericano_evento_borrar(p_evento)`
+  (`…_mesa_evento_borrar.sql`):
+  - Borra los torneos **archivados** del evento con todo lo suyo: los enlaces de los árbitros (y con ellos su
+    avance, avisos, listas y cola), lo anotado, la presencia, los tiempos y lo medido por Fair Play. Los abiertos
+    y los de ensayo no se tocan; si el evento queda sin torneos, se borra también. El torneo en Pareo Integral o
+    en chess-results no se toca.
+  - **Primero se archiva**: un evento en curso no se borra de un toque. Y **hay que escribir el nombre del
+    evento** (`Avisos.pedir`): no se deshace, y el Centroamericano tiene casi 3000 líneas.
+  - **Solo el dueño del evento o administración.** El equipo puede archivar, no borrar.
+  - **Con fotos de planillas no se borra**: las imágenes están en Storage (`centroamericano-planillas`) y una
+    función SQL no las puede quitar; quedarían huérfanas, con nombres de menores. Queda pendiente (hoy solo el
+    Centroamericano tiene fotos).
+  - Las tablas salen del catálogo (las que apuntan a `centroamericano_torneos` sin `on delete cascade`): una
+    tabla nueva con su `tnr` entra sola, y si algo quedara apuntando el borrado falla entero.
+  - Queda en la auditoría por los triggers de `centroamericano_torneos`, `_asignaciones` y `_eventos`.
+  - Borrar lo de Fair Play quita la historia de esos jugadores para los eventos siguientes; el aviso lo dice.
+
+Lo prueba `verificar-centroamericano-mesas-pagina.js` (pide el nombre, con otro nombre no llama a la base, con el
+nombre bien escrito sale de la lista).
+
 ### Una sola Mesa del árbitro
 
 Lo pidió el dueño el 19/11/2026: «la mesa del árbitro: unificar ambas, que exista solo una general». Había dos: la del

@@ -2195,6 +2195,22 @@ const CONTRASTE = `(sel) => {
     igual("archivado: sus torneos dejan de verse y queda en «Eventos archivados», donde se puede volver a abrir",
         [await q.$$eval("#eventos > p[data-evento]", (l) => l.map((x) => x.dataset.evento)), await q.$$eval("#eventos details p[data-evento]", (l) => l.map((x) => [x.dataset.evento, !!x.querySelector("[data-accion=reabrir-evento]")]))], [["Sin evento"], [["Nacional Juvenil 2027", true]]]);
 
+    // Borrar los datos de un evento archivado: hay que escribir su nombre, y lo borra la base.
+    await q.click("#eventos details summary");
+    await q.click('#eventos details p[data-evento="Nacional Juvenil 2027"] [data-accion="borrar-evento"]');
+    await q.waitForSelector("dialog[open] [data-avisos-aceptar]");
+    igual("borrar pide el nombre del evento, con el botón que dice lo que hace", await q.textContent("dialog[open] [data-avisos-aceptar]"), "Borrar los datos");
+    await q.fill("dialog[open] input", "otro nombre");
+    await q.click("dialog[open] [data-avisos-aceptar]");
+    await q.waitForFunction(() => !document.querySelector("dialog[open]"));
+    igual("con otro nombre escrito no se le pide nada a la base y el evento sigue ahí", [await q.evaluate(() => (window.__borrados || []).length), await q.$$eval("#eventos details p[data-evento]", (l) => l.map((x) => x.dataset.evento))], [0, ["Nacional Juvenil 2027"]]);
+    await q.click('#eventos details p[data-evento="Nacional Juvenil 2027"] [data-accion="borrar-evento"]');
+    await q.waitForSelector("dialog[open] input");
+    await q.fill("dialog[open] input", "Nacional Juvenil 2027");
+    await q.click("dialog[open] [data-avisos-aceptar]");
+    await q.waitForFunction(() => !document.querySelector("#eventos details p[data-evento]"));
+    igual("con el nombre bien escrito lo borra la base y sale de la lista", [await q.evaluate(() => window.__borrados), await q.$$eval("#eventos p[data-evento]", (l) => l.map((x) => x.dataset.evento))], [["Nacional Juvenil 2027"], ["Sin evento"]]);
+
     console.log("\n=== La organización: el respaldo y restaurar ===");
     await q.click("#pest-respaldo");
     await q.waitForSelector("#copias tr");
