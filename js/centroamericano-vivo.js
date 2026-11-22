@@ -1079,10 +1079,15 @@
   // Cada seguido es { tnr, no, nombre }: el torneo de chess-results, su número
   // inicial y su nombre, que es lo que dice el aviso.
   const claveDe = (s) => s.tnr + "-" + s.no;
+  // El torneo: el número de chess-results o, si los datos vienen de Pareo
+  // Integral (js/torneo-pareo-datos.js), el id del torneo publicado. Con solo
+  // el número, la estrella de un torneo de Pareo se guardaba y se descartaba
+  // al leerla: «no deja marcarlo».
+  const ES_TORNEO = /^(\d{1,9}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
   function seguidos() {
     try {
       const l = JSON.parse(localStorage.getItem(CLAVE_SEGUIDOS) || "[]");
-      return Array.isArray(l) ? l.filter((s) => s && /^\d{1,9}$/.test(String(s.tnr)) && Number.isInteger(s.no) && s.no > 0 && typeof s.nombre === "string").slice(0, MAX_SEGUIDOS) : [];
+      return Array.isArray(l) ? l.filter((s) => s && ES_TORNEO.test(String(s.tnr)) && Number.isInteger(s.no) && s.no > 0 && typeof s.nombre === "string").slice(0, MAX_SEGUIDOS) : [];
     } catch (e) { return []; }
   }
   function guardarSeguidos(l) {
