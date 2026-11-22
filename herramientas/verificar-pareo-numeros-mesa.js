@@ -88,6 +88,11 @@ async function imprimirCon(page, porHoja, opciones) {
   await page.selectOption("#pi-numeros-por-hoja", String(porHoja));
   if (opciones && opciones.categoria !== undefined) await page.setChecked("#pi-numeros-categoria", opciones.categoria);
   if (opciones && opciones.color) await page.selectOption("#pi-numeros-color", opciones.color);
+  if (opciones && opciones.colorN !== undefined) await page.selectOption("#pi-numeros-color-n", opciones.colorN);
+  if (opciones && opciones.letra) await page.selectOption("#pi-numeros-letra", opciones.letra);
+  if (opciones && opciones.tamano) await page.selectOption("#pi-numeros-tamano", opciones.tamano);
+  if (opciones && opciones.fondo) await page.selectOption("#pi-numeros-fondo", opciones.fondo);
+  if (opciones && opciones.colorCat !== undefined) await page.selectOption("#pi-numeros-color-cat", opciones.colorCat);
   const cuenta = await page.textContent("#pi-numeros-cuenta");
   await page.click("#pi-numeros-imprimir");
   await page.waitForFunction(() => window.__impresiones > 0);
@@ -125,6 +130,7 @@ async function pruebaTorneoSolo(browser) {
   igual("arriba el logo de Ajedrez Integral, y no otra vez abajo", [await page.$eval(".pi-numero-logo", (i) => i.getAttribute("src")), await page.$$eval(".pi-numero-ai", (l) => l.length)], ["img/marca-agua-ajedrez-integral.png", 0]);
   igual("con el nombre del torneo arriba y sin categoría", [await page.textContent(".pi-numero-titulo"), await page.textContent(".pi-numero-cat")], ["PRUEBA ELIMINATORIA – U12", ""]);
   igual("con el color elegido", await page.$eval(".pi-numero-cab", (n) => getComputedStyle(n).backgroundColor), "rgb(22, 101, 52)");
+  igual("y el número, de entrada, del mismo color que la franja", await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).color), "rgb(22, 101, 52)");
   const dos = await medirImpresion(page);
   igual("al imprimir: se ven los 4, dos por hoja", [dos.visibles, dos.porHoja], [4, [2, 2]]);
   ok(dos.entra, "el número entra en su cartel");
@@ -135,10 +141,31 @@ async function pruebaTorneoSolo(browser) {
   // Uno por hoja contra doce por hoja: el número crece con el cartel.
   await page.click("#pi-numeros-mesa-antes");
   igual("recuerda lo que se eligió la vez anterior", [await page.inputValue("#pi-numeros-por-hoja"), await page.inputValue("#pi-numeros-color")], ["2", colores[2]]);
-  await imprimirCon(page, 1);
+  const coloresN = await page.$$eval("#pi-numeros-color-n option", (l) => l.map((x) => x.value));
+  igual("el color del número: «el mismo de la franja» de entrada, y los mismos colores (AA sobre blanco)", [await page.inputValue("#pi-numeros-color-n"), coloresN], ["", [""].concat(colores)]);
+  await imprimirCon(page, 1, { colorN: colores[3] });
+  igual("con otro color para el número, el número cambia y la franja no", [await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).color), await page.$eval(".pi-numero-cab", (n) => getComputedStyle(n).backgroundColor)], ["rgb(127, 29, 29)", "rgb(22, 101, 52)"]);
   const uno = await medirImpresion(page);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.click("#pi-numeros-mesa-antes");
+  igual("y también lo recuerda", await page.inputValue("#pi-numeros-color-n"), colores[3]);
+  // La letra del número.
+  igual("la letra: seis del sitio, la clásica de entrada", [await page.inputValue("#pi-numeros-letra"), await page.$$eval("#pi-numeros-letra option", (l) => l.map((x) => x.value))],
+    ["merriweather", ["merriweather", "inter", "atkinson", "cinzel", "quicksand", "comic"]]);
+  ok(/Merriweather/.test(await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).fontFamily)), "la muestra de la ventana, con la letra elegida");
+  await page.selectOption("#pi-numeros-letra", "cinzel");
+  igual("al cambiar la letra, cambia la muestra (con el color del número)", [/^Cinzel/.test(await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).fontFamily)), await page.$eval(".pi-numeros-muestra-n", (n) => getComputedStyle(n).color)], [true, "rgb(127, 29, 29)"]);
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+  await page.click("#pi-numeros-mesa-antes");
+  await imprimirCon(page, 6, { letra: "cinzel" });
+  ok(/^Cinzel/.test(await page.$eval(".pi-numero-n", (n) => getComputedStyle(n).fontFamily)), "el número sale con esa letra");
+  // La impresión espera a document.fonts.load: la letra ya está (o llega
+  // enseguida, si el servidor de prueba tardó en dársela la primera vez).
+  ok(await page.waitForFunction(() => document.fonts.check("700 100px Cinzel", "12"), null, { timeout: 3000 }).then(() => true, () => false), "y la letra está bajada (no sale la de respaldo)");
+  ok(!/Cinzel/.test(await page.$eval(".pi-numero-mesa", (n) => getComputedStyle(n).fontFamily)), "solo el número: «MESA» sigue con la de la página");
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y la recuerda", await page.inputValue("#pi-numeros-letra"), "cinzel");
   await imprimirCon(page, 12);
   const doce = await medirImpresion(page);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
@@ -177,7 +204,18 @@ async function pruebaEvento(browser) {
   await page.waitForSelector(dialogo);
   ok(await page.isChecked("#pi-numeros-categoria"), "un evento con varios torneos: con la categoría de entrada");
   ok(/logo de PRUEBA ORGANIZACIÓN/.test(await page.textContent("#pi-numeros-logo")), "dice que va el logo de la organización");
+  // El color de la categoría.
+  igual("el color de la categoría: «el mismo de la franja» de entrada, y el mismo juego de colores",
+    [await page.inputValue("#pi-numeros-color-cat"), await page.$$eval("#pi-numeros-color-cat option", (l) => l.length), await page.isDisabled("#pi-numeros-color-cat")], ["", 6, false]);
+  ok(await P.vis(page, ".pi-numeros-muestra-cat") && (await page.textContent(".pi-numeros-muestra-cat")) === "U12", "la muestra trae la categoría de la primera mesa");
+  await page.setChecked("#pi-numeros-categoria", false);
+  igual("sin categoría, la muestra no la trae y su color se apaga", [await P.vis(page, ".pi-numeros-muestra-cat"), await page.isDisabled("#pi-numeros-color-cat")], [false, true]);
+  await page.setChecked("#pi-numeros-categoria", true);
+  await page.selectOption("#pi-numeros-color-cat", "#7f1d1d");
+  igual("al elegir un color, la muestra lo toma", await page.$eval(".pi-numeros-muestra-cat", (n) => getComputedStyle(n).color), "rgb(127, 29, 29)");
   await imprimirCon(page, 8);
+  igual("la categoría sale de ese color, y «MESA» sigue con el de la franja",
+    [await page.$eval(".pi-numero-cat", (n) => getComputedStyle(n).color), await page.$eval(".pi-numero-mesa", (n) => getComputedStyle(n).color)], ["rgb(127, 29, 29)", "rgb(16, 42, 67)"]);
   // U12: 6 jugadores → mesas 1-3; U16: 3 jugadores desde la 4 → 4 y 5.
   igual("las mesas de todo el evento, con el número de la sala", await page.$$eval(".pi-numero", (l) => l.map((x) => x.dataset.numero)), ["1", "2", "3", "4", "5"]);
   igual("con la categoría de cada mesa", [await page.textContent('[data-numero="2"] .pi-numero-cat'), await page.textContent('[data-numero="5"] .pi-numero-cat')], ["U12", "U16"]);
@@ -191,8 +229,91 @@ async function pruebaEvento(browser) {
   await page.click('[data-ficha="archivos"]');
   await page.waitForSelector("#pi-sala-numeros");
   await page.click("#pi-sala-numeros");
+  await page.waitForSelector(dialogo);
+  igual("el color de la categoría queda guardado", await page.inputValue("#pi-numeros-color-cat"), "#7f1d1d");
   await imprimirCon(page, 4, { categoria: false });
   igual("también desde «Las mesas de la sala», y la categoría se puede quitar", [await page.$$eval(".pi-numero", (l) => l.length), await page.$$eval(".pi-numero-cat", (l) => l.map((x) => x.textContent).join(""))], [5, ""]);
+  ok(!errores.length, "sin errores en la página", errores.join(" | "));
+  await ctx.close();
+}
+
+// Que cada número (con «MESA» al lado, si va al lado) quepa en su cartel sin
+// pisar la franja de arriba ni el pie: se mide el renglón del número contra
+// la caja del medio, en todos los carteles de la impresión.
+async function todosCaben(page) {
+  await page.setViewportSize({ width: 771, height: 1000 });
+  await page.emulateMedia({ media: "print" });
+  const r = await page.evaluate(() => [...document.querySelectorAll(".pi-numero")].map((c) => {
+    const caja = c.getBoundingClientRect();
+    const cab = c.querySelector(".pi-numero-cab").getBoundingClientRect();
+    const pie = c.querySelector(".pi-numero-pie").getBoundingClientRect();
+    const n = c.querySelector(".pi-numero-n").getBoundingClientRect();
+    const m = c.querySelector(".pi-numero-mesa").getBoundingClientRect();
+    const t = 1;
+    const dentro = (x) => x.top >= cab.bottom - t && x.bottom <= pie.top + t && x.left >= caja.left - t && x.right <= caja.right + t;
+    return { numero: c.dataset.numero, cabe: dentro(n) && dentro(m) && (m.right <= n.left + t || m.bottom <= n.top + t), tam: parseFloat(getComputedStyle(c.querySelector(".pi-numero-n")).fontSize) };
+  }));
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  return r;
+}
+
+async function pruebaTamano(browser) {
+  console.log("\n=== El tamaño del número ===");
+  // 23 jugadores: mesas 1 a 12, para probar con dos cifras.
+  const a = T.nuevo({ nombre: "PRUEBA TAMAÑO", rondasTotales: 5, jugadores: Array.from({ length: 23 }, (_, i) => persona(i + 1)) });
+  const { ctx, page, errores } = await P.abrirPagina(browser, BASE, "", sembrar([["ta", a]], "ta"));
+  await contarImpresiones(page);
+  await page.click('[data-ficha="rondas"]');
+  await page.click("#pi-numeros-mesa-antes");
+  await page.waitForSelector(dialogo);
+  igual("cuatro tamaños, el de siempre de entrada", [await page.inputValue("#pi-numeros-tamano"), await page.$$eval("#pi-numeros-tamano option", (l) => l.map((x) => x.textContent))],
+    ["1", ["Pequeño", "Mediano", "Grande (el de siempre)", "Muy grande"]]);
+  const antes = await page.$eval(".pi-numeros-muestra-n", (n) => parseFloat(getComputedStyle(n).fontSize));
+  await page.selectOption("#pi-numeros-tamano", "0.7");
+  ok(await page.$eval(".pi-numeros-muestra-n", (n) => parseFloat(getComputedStyle(n).fontSize)) < antes, "la muestra se achica con «Pequeño»");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+
+  const tam = {};
+  for (const t of ["0.7", "1", "1.15"]) {
+    await page.click("#pi-numeros-mesa-antes");
+    await imprimirCon(page, 6, { tamano: t, letra: "merriweather" });
+    tam[t] = (await todosCaben(page))[0].tam;
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  }
+  ok(tam["0.7"] < tam["1"] && tam["1"] < tam["1.15"] && Math.abs(tam["0.7"] / tam["1"] - 0.7) < 0.02, "el número cambia de tamaño: " + ["0.7", "1", "1.15"].map((t) => Math.round(tam[t]) + " px").join(" · "));
+  // El más grande, con la letra más ancha y dos cifras, en cada cantidad por hoja.
+  const malos = [];
+  for (const letra of ["merriweather", "inter", "atkinson", "cinzel", "quicksand", "comic"]) {
+    for (const porHoja of [1, 2, 4, 6, 8, 10, 12]) {
+      await page.click("#pi-numeros-mesa-antes");
+      await imprimirCon(page, porHoja, { tamano: "1.15", letra });
+      await page.evaluate((f) => document.fonts.load("700 100px " + f, "0123456789"), letra === "comic" ? "'Comic Neue'" : letra === "atkinson" ? "'Atkinson Hyperlegible'" : letra[0].toUpperCase() + letra.slice(1));
+      for (const x of await todosCaben(page)) if (!x.cabe) malos.push(letra + " · " + porHoja + " por hoja · mesa " + x.numero);
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    }
+  }
+  ok(!malos.length, "«Muy grande» cabe siempre: las seis letras, de 1 a 12 por hoja, con dos cifras, sin pisar la franja ni el pie", malos.slice(0, 8).join(" | "));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y el tamaño queda guardado", await page.inputValue("#pi-numeros-tamano"), "1.15");
+
+  // El color del fondo.
+  const fondos = await page.$$eval("#pi-numeros-fondo option", (l) => l.map((x) => x.value));
+  igual("el fondo: blanco de entrada, y siete para elegir", [await page.inputValue("#pi-numeros-fondo"), fondos.length], ["#ffffff", 7]);
+  const colores = await page.$$eval("#pi-numeros-color option", (l) => l.map((x) => x.value));
+  let peor = { r: 99 };
+  for (const f of fondos) for (const c of colores) { const r = contraste(c, f); if (r < peor.r) peor = { r, c, f }; }
+  ok(peor.r >= 4.5, "cada color (del número y de la franja, que tiñe «MESA» y la categoría) pasa AA sobre cada fondo: el peor, " + peor.c + " sobre " + peor.f + ", " + peor.r.toFixed(2));
+  await page.selectOption("#pi-numeros-fondo", "#fef9c3");
+  igual("la muestra toma el fondo", await page.$eval("#pi-numeros-muestra", (n) => getComputedStyle(n).backgroundColor), "rgb(254, 249, 195)");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
+  await page.click("#pi-numeros-mesa-antes");
+  await imprimirCon(page, 8, { fondo: "#eef6fd", tamano: "1" });
+  igual("y cada cartel también", [...new Set(await page.$$eval(".pi-numero", (l) => l.map((x) => getComputedStyle(x).backgroundColor)))], ["rgb(238, 246, 253)"]);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.click("#pi-numeros-mesa-antes");
+  igual("y queda guardado", await page.inputValue("#pi-numeros-fondo"), "#eef6fd");
+  await page.click("#pi-numeros-dialogo button:has-text('Cancelar')");
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();
 }
@@ -253,6 +374,7 @@ async function pruebaLogoDelTorneo(browser) {
     await pruebaTorneoSolo(browser);
     await pruebaEvento(browser);
     await pruebaLogoDelTorneo(browser);
+    await pruebaTamano(browser);
   } catch (e) {
     mal("la prueba se cayó", e && e.stack);
   }

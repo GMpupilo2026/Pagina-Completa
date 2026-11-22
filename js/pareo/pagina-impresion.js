@@ -161,6 +161,28 @@
   // lo vuelve a medir.
   const NUMEROS_COLORES = ["#102a43", "#1d4ed8", "#166534", "#7f1d1d", "#111827"];
   const CLAVE_NUMEROS = "pareo_numeros_mesa_v1";
+  // La letra del número: solo las que el sitio trae consigo (css/fuentes.css,
+  // con negrita), para que salga igual en cualquier computadora. La primera
+  // es la de siempre.
+  const NUMEROS_LETRAS = {
+    merriweather: "Merriweather, Georgia, serif",
+    inter: "Inter, Arial, sans-serif",
+    atkinson: "'Atkinson Hyperlegible', Arial, sans-serif",
+    cinzel: "Cinzel, Georgia, serif",
+    quicksand: "Quicksand, Arial, sans-serif",
+    comic: "'Comic Neue', 'Comic Sans MS', sans-serif",
+  };
+  // El tamaño del número: cuánto del tamaño automático (el que cabe en el
+  // cartel). El CSS le pone además un tope de alto, así «Muy grande» es lo
+  // más grande que entra sin pisar la franja ni el pie, con dos cifras y en
+  // cualquier letra (lo mide verificar-pareo-numeros-mesa.js).
+  const NUMEROS_TAMANOS = ["0.7", "0.85", "1", "1.15"];
+  // El fondo del cartel: blanco o un tono claro. Cada color del número (y el
+  // de la franja, que tiñe «MESA» y la categoría) pasa AA sobre cada fondo:
+  // el peor, el azul sobre el rosado, 5,7 (lo vuelve a medir
+  // verificar-pareo-numeros-mesa.js). Ninguno oscuro: el número tendría que
+  // ir en blanco, y la tinta de una hoja entera de color no vale la pena.
+  const NUMEROS_FONDOS = ["#ffffff", "#eef6fd", "#fdf6e3", "#f1f5f9", "#ecfdf5", "#fef9c3", "#fde8e8"];
 
   // Los torneos cuyas mesas se numeran: los del evento, si el torneo abierto
   // está en uno con otros; si no, él solo.
@@ -206,7 +228,48 @@
     const color = el("select", { id: "pi-numeros-color", class: C.campo },
       NUMEROS_COLORES.map((c, i) => el("option", { value: c, texto: nombresColor[i] || c })));
     color.value = NUMEROS_COLORES.includes(guardado.color) ? guardado.color : NUMEROS_COLORES[0];
+    // El color del número, aparte del de la franja: de entrada, el mismo
+    // (valor vacío); si no, uno de la misma lista (todos AA sobre blanco).
+    const colorN = el("select", { id: "pi-numeros-color-n", class: C.campo },
+      el("option", { value: "", texto: tx("numerosColorNIgual") }),
+      NUMEROS_COLORES.map((c, i) => el("option", { value: c, texto: nombresColor[i] || c })));
+    colorN.value = NUMEROS_COLORES.includes(guardado.colorN) ? guardado.colorN : "";
+    // El color de la categoría, igual: de entrada el de la franja.
+    const colorCat = el("select", { id: "pi-numeros-color-cat", class: C.campo },
+      el("option", { value: "", texto: tx("numerosColorNIgual") }),
+      NUMEROS_COLORES.map((c, i) => el("option", { value: c, texto: nombresColor[i] || c })));
+    colorCat.value = NUMEROS_COLORES.includes(guardado.colorCat) ? guardado.colorCat : "";
+    const nombresLetra = tx("numerosLetras").split("|");
+    const letra = el("select", { id: "pi-numeros-letra", class: C.campo, "aria-describedby": "pi-numeros-muestra" },
+      Object.keys(NUMEROS_LETRAS).map((k, i) => el("option", { value: k, texto: nombresLetra[i] || k })));
+    letra.value = NUMEROS_LETRAS[guardado.letra] ? guardado.letra : "merriweather";
+    const nombresTamano = tx("numerosTamanos").split("|");
+    const tamano = el("select", { id: "pi-numeros-tamano", class: C.campo },
+      NUMEROS_TAMANOS.map((k, i) => el("option", { value: k, texto: nombresTamano[i] || k })));
+    tamano.value = NUMEROS_TAMANOS.includes(guardado.tamano) ? guardado.tamano : "1";
+    const nombresFondo = tx("numerosFondos").split("|");
+    const fondo = el("select", { id: "pi-numeros-fondo", class: C.campo },
+      NUMEROS_FONDOS.map((c, i) => el("option", { value: c, texto: nombresFondo[i] || c })));
+    fondo.value = NUMEROS_FONDOS.includes(guardado.fondo) ? guardado.fondo : NUMEROS_FONDOS[0];
+    // Una muestra con la letra y los colores elegidos, para ver antes de
+    // imprimir; con la categoría de la primera mesa, si va.
+    const muestraCat = el("span", { class: "pi-numeros-muestra-cat", texto: mesas[0].c });
+    const muestra = el("p", { id: "pi-numeros-muestra", class: "pi-numeros-muestra mt-2", "aria-label": tx("numerosMuestra") },
+      el("span", { class: "pi-numeros-muestra-mesa", texto: tx("mesa") }), " ", el("span", { class: "pi-numeros-muestra-n", texto: "12" }), muestraCat);
+    const ponerMuestra = () => {
+      muestra.style.setProperty("--letra-n", NUMEROS_LETRAS[letra.value]);
+      muestra.style.setProperty("--color-n", colorN.value || color.value);
+      muestra.style.setProperty("--color", color.value);
+      muestra.style.setProperty("--escala-n", tamano.value);
+      muestra.style.setProperty("--fondo", fondo.value);
+      muestra.style.setProperty("--color-cat", colorCat.value || color.value);
+      muestraCat.hidden = !conCategoria.checked;
+      // Sin categoría, su color no se usa: el campo se apaga.
+      colorCat.disabled = !conCategoria.checked;
+    };
     const conCategoria = el("input", { id: "pi-numeros-categoria", type: "checkbox", checked: lista.length > 1 });
+    for (const s of [letra, color, colorN, tamano, fondo, colorCat, conCategoria]) s.addEventListener("change", ponerMuestra);
+    ponerMuestra();
     const cuenta = el("p", { id: "pi-numeros-cuenta", class: "text-sm font-semibold mt-3", role: "status" });
     const ponerCuenta = () => {
       const h = Math.ceil(mesas.length / Number(porHoja.value));
@@ -216,12 +279,21 @@
     ponerCuenta();
     const imprimirB = el("button", { type: "button", id: "pi-numeros-imprimir", class: C.boton }, tx("numerosImprimir"));
     const cancelarB = el("button", { type: "button", class: C.botonSec }, tx("cancelar"));
-    const d = el("dialog", { id: "pi-numeros-dialogo", class: "rounded-2xl p-5 max-w-lg w-full bg-white dark:bg-brand-900 text-brand-800 dark:text-white", "aria-labelledby": "pi-numeros-dialogo-t" },
+    const d = el("dialog", { id: "pi-numeros-dialogo", class: "rounded-2xl p-5 max-w-2xl w-full bg-white dark:bg-brand-900 text-brand-800 dark:text-white", "aria-labelledby": "pi-numeros-dialogo-t" },
       el("h2", { id: "pi-numeros-dialogo-t", class: "font-serif text-xl font-bold mb-2", texto: tx("numerosTitulo") }),
       el("p", { class: C.nota, texto: tx("numerosTexto") }),
-      el("label", { for: "pi-numeros-por-hoja", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosPorHoja") }), porHoja,
-      el("label", { for: "pi-numeros-color", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColor") }), color,
-      el("div", { class: "flex items-center gap-2 mt-3" }, conCategoria, el("label", { for: "pi-numeros-categoria", class: "text-sm", texto: tx("numerosCategoria") })),
+      // Las opciones, en dos columnas donde hay lugar (la ventana ya es larga).
+      el("div", { class: "grid sm:grid-cols-2 gap-x-4" },
+        el("div", {}, el("label", { for: "pi-numeros-por-hoja", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosPorHoja") }), porHoja),
+        el("div", {}, el("label", { for: "pi-numeros-color", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColor") }), color),
+        el("div", {}, el("label", { for: "pi-numeros-color-n", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColorN") }), colorN),
+        el("div", {}, el("label", { for: "pi-numeros-letra", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosLetra") }), letra),
+        el("div", {}, el("label", { for: "pi-numeros-tamano", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosTamano") }), tamano),
+        el("div", {}, el("label", { for: "pi-numeros-fondo", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosFondo") }), fondo)),
+      el("div", { class: "grid sm:grid-cols-2 gap-x-4" },
+        el("div", { class: "flex items-center gap-2 mt-3 self-end mb-2" }, conCategoria, el("label", { for: "pi-numeros-categoria", class: "text-sm", texto: tx("numerosCategoria") })),
+        el("div", {}, el("label", { for: "pi-numeros-color-cat", class: "block text-sm font-semibold mb-1 mt-3", texto: tx("numerosColorCat") }), colorCat)),
+      muestra,
       el("p", { id: "pi-numeros-logo", class: C.nota + " mt-3", texto: textoLogoNumeros(mesas) }),
       cuenta,
       el("p", { class: C.nota + " mt-1", texto: tx("numerosImprimirAyuda") }),
@@ -230,8 +302,8 @@
     cancelarB.addEventListener("click", cerrar);
     d.addEventListener("cancel", (e) => { e.preventDefault(); cerrar(); });
     imprimirB.addEventListener("click", () => {
-      const op = { porHoja: Number(porHoja.value), color: color.value, categoria: conCategoria.checked };
-      escribir(CLAVE_NUMEROS, JSON.stringify({ porHoja: op.porHoja, color: op.color }));
+      const op = { porHoja: Number(porHoja.value), color: color.value, colorN: colorN.value || color.value, letra: letra.value, tamano: tamano.value, fondo: fondo.value, colorCat: colorCat.value || color.value, categoria: conCategoria.checked };
+      escribir(CLAVE_NUMEROS, JSON.stringify({ porHoja: op.porHoja, color: op.color, colorN: colorN.value, letra: op.letra, tamano: op.tamano, fondo: op.fondo, colorCat: colorCat.value }));
       cerrar();
       imprimirNumerosDeMesa(ev, lista, mesas, op);
     });
@@ -247,7 +319,9 @@
     const titulo = (ev && ev.nombre) || (lista[0] && lista[0].nombre) || "";
     const hojas = [];
     for (let i = 0; i < mesas.length; i += op.porHoja) {
-      hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color },
+      hojas.push(el("div", { class: "pi-numeros-hoja", style: "--cols:" + cols + ";--filas:" + filas + ";--color:" + op.color + ";--color-n:" + op.colorN + ";--color-cat:" + op.colorCat + ";--letra-n:" + (NUMEROS_LETRAS[op.letra] || NUMEROS_LETRAS.merriweather)
+        + ";--escala-n:" + (NUMEROS_TAMANOS.includes(op.tamano) ? op.tamano : "1")
+        + ";--fondo:" + (NUMEROS_FONDOS.includes(op.fondo) ? op.fondo : NUMEROS_FONDOS[0]) },
         mesas.slice(i, i + op.porHoja).map((x) => { const arriba = x.logo || logoOrg; return el("div", { class: "pi-numero", "data-numero": String(x.n) },
           el("div", { class: "pi-numero-cab" },
             el("img", { class: "pi-numero-logo", src: arriba || AI, alt: "" }),
@@ -264,7 +338,11 @@
     // Que las imágenes estén antes de abrir la impresión: si no, el logo
     // puede salir en blanco en la primera hoja.
     const imgs = [...$("pi-firmas").querySelectorAll("img")];
-    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; })))).then(() => window.print());
+    // Y la letra: una que todavía no se usó en la página no está bajada, y la
+    // impresión saldría con la de respaldo.
+    const familia = (NUMEROS_LETRAS[op.letra] || NUMEROS_LETRAS.merriweather).split(",")[0];
+    const letraLista = document.fonts && document.fonts.load ? document.fonts.load("700 100px " + familia, "0123456789").catch(() => null) : null;
+    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))).concat(letraLista)).then(() => window.print());
   }
 
   // El plano para la entrada: qué mesas son de cada categoría.

@@ -5330,6 +5330,44 @@ encuentre su mesa al entrar**, de lejos.
 - **El color de la franja** se elige de cinco (`NUMEROS_COLORES`): blanco
   sobre cada uno y cada uno sobre blanco pasan AA (el peor, 6,7). La raya
   dorada es adorno, sin texto.
+- **El color del número** se elige aparte (lo pidió el dueño el mismo 21/11):
+  de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
+  también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
+  siguen con el de la franja. Queda guardado con lo demás.
+- **El color de la categoría** se elige igual que el del número (lo pidió el
+  dueño el mismo 21/11): de entrada el de la franja, si no uno de la misma
+  lista (`--color-cat`). Sin «Escribir la categoría abajo», el campo se apaga
+  y la muestra no la trae; con ella, la muestra pone la categoría de la
+  primera mesa. «MESA» sigue con el color de la franja.
+- **La letra del número** también se elige (lo pidió el dueño el mismo
+  21/11), **solo de las que el sitio trae consigo** (`css/fuentes.css`, todas
+  con negrita): Merriweather (la de siempre), Inter, Atkinson Hyperlegible,
+  Cinzel, Quicksand y Comic Neue (`NUMEROS_LETRAS`). Una letra instalada en la
+  computadora no se ofrece: en otra computadora el número saldría con la de
+  respaldo sin avisar. Va en `--letra-n`; «MESA», el título y la categoría
+  siguen con la de la página. La ventana trae una muestra («MESA 12») con la
+  letra y el color elegidos.
+- **El tamaño del número** se elige en cuatro (lo pidió el dueño el mismo
+  21/11): Pequeño, Mediano, Grande (el de siempre) y Muy grande
+  (`NUMEROS_TAMANOS`: 0,7 · 0,85 · 1 · 1,15 del tamaño automático, en
+  `--escala-n`). Sigue ajustándose a cuántos van por hoja. Medido con dos
+  cifras, las seis letras y de 1 a 12 por hoja, «Muy grande» se salía 3 px
+  por arriba y por abajo con 6 por hoja: el CSS le pone un tope de alto
+  (54cqh con «MESA» encima, 64cqh al lado), así es lo más grande que entra.
+  El de siempre entraba en todas.
+- **El color del fondo** del cartel se elige en siete (lo pidió el dueño el
+  mismo 21/11): blanco (el de siempre), celeste, crema, gris claro, menta,
+  amarillo claro y rosado (`NUMEROS_FONDOS`, en `--fondo`). Solo tonos
+  claros, medidos: cada color del número y de la franja (que tiñe «MESA» y la
+  categoría) pasa AA sobre cada fondo, el peor el azul sobre el rosado (5,7).
+  Ninguno oscuro: obligaría a un número blanco, y una hoja entera de color
+  gasta mucha tinta. El logo de Ajedrez Integral del pie es un PNG
+  transparente, así que no deja un recuadro blanco.
+- Con seis opciones, la ventana pone los campos en dos columnas donde hay
+  lugar (`sm:grid-cols-2`); en el celular, uno debajo del otro.
+- **La impresión espera a la letra** (`document.fonts.load`, además de los
+  logos): una que todavía no se usó en la página no está bajada, y la primera
+  hoja saldría con la de respaldo.
 - La impresión espera a que carguen los logos: si no, el primero podía salir
   en blanco.
 
