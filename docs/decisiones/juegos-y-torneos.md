@@ -7783,7 +7783,17 @@ no de AF.
     Inactivos eran 3 (Luis Manuel Araya, IA y sin licencia; Gustavo Murillo
     Ortiz y Diego Redondo Vargas, FA). De los nuestros, 41 no figuran,
     casi todos los que solo están en chess-results.
-- **Cómo se lee la lista**: FIDE no contesta desde el contenedor, y desde la
+  - El 21/11/2026 se puso al día con la lista del 16/11/2026 (538 páginas):
+    149 de Costa Rica. Entró Keicy Pamela Hernández Brenes (NA, 6520170) y a
+    nadie más le cambió el título, la licencia ni la marca «i». En la base se
+    hizo puntual (la fecha `lista` de las 148 y un insert), y la huella md5 de
+    `fide_id|nombre|titulo|inactivo|categoria|licencia|lista` dio igual a la
+    del JSON.
+- **Cómo se lee la lista**: desde la PC del dueño (Windows) FIDE sí contesta:
+  `curl` baja el PDF y `pypdf` lo pasa a texto, y la regla de abajo sacó 149
+  de las 149 veces que aparece « CRC ». La fecha de publicación es la del
+  `Last-Modified` y la `/CreationDate` del PDF: la cabecera ya no la dice.
+  FIDE no contesta desde el contenedor, y desde la
   base `net.http_get` corta el PDF en el primer byte nulo (llegaron 4475
   bytes de 530 páginas). Lo convierte a texto `https://r.jina.ai/<url>`,
   pedido con pg_net. Las filas de Costa Rica se sacan con
