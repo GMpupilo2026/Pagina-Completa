@@ -316,6 +316,10 @@
      * se anota nada.
      * Devuelve { jugadas }, { dudas } (dos o tres finales distintos) o null. */
     const HONDO = 5, ANCHO = 80, MAXIMO_HONDO = 1.2;
+    // Al coronar la cámara solo ve «pieza blanca»: se prueba con dama, como
+    // en `candidatas`, y después se corrige (cambiarCoronacion). No es una
+    // jugada que haga una persona en la pantalla: ahí se pregunta la pieza.
+    const CORONA = "q";
     function alcanzar(juego, lectura, seguridad, hondo) {
         hondo = hondo || HONDO;
         const antes = esperada(juego);
@@ -338,7 +342,7 @@
         const escritas = (movs) => {
             const san = [];
             for (const m of movs) {
-                const hecha = juego.move({ from: casilla(m.de), to: casilla(m.a), promotion: "q" });
+                const hecha = juego.move({ from: casilla(m.de), to: casilla(m.a), promotion: CORONA });
                 if (!hecha) break;
                 san.push(hecha.san);
             }
