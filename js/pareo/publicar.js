@@ -96,6 +96,9 @@
   // navegador, no en el torneo).
   function datosPublicos(t, extra) {
     const e = extra || {};
+    // La ronda en revisión no viaja: se publica cuando quien organiza toca
+    // «Publicar» (PareoTorneo.publico).
+    t = modulo("PareoTorneo", "./torneo.js").publico(t);
     return {
       nombre: t.nombre || "", grupo: t.grupo || "", ciudad: t.ciudad || "", provincia: PROVINCIAS.includes(t.provincia) ? t.provincia : "", federacion: t.federacion || "",
       fechaInicio: t.fechaInicio || "", fechaFin: t.fechaFin || "", arbitro: t.arbitro || "", arbitroAdjunto: t.arbitroAdjunto || "", ritmo: t.ritmo || "", ritmoTipo: ritmoTipo(t), validoElo: t.validoElo || "",

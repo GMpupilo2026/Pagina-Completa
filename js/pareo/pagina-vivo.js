@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { E, V, C, leer, escribir, $, el, tx, estado, nuevoCodigoVivo, guardar, t, jugador, nombreDe,
+  const { T, E, V, C, leer, escribir, $, el, tx, estado, nuevoCodigoVivo, guardar, t, jugador, nombreDe,
     rondasCompletas, hasta, torneosDelEvento, CLAVE_HORARIO } = Pagina;
 
   // ---------- El evento en vivo, desde el celular ----------
@@ -41,7 +41,8 @@
   function difundirEvento() {
     const x = estado.eventoVivo;
     if (!x) return;
-    const lista = torneosDelEvento(x.id);
+    // (Sin la ronda en revisión de ninguno: T.publico.)
+    const lista = torneosDelEvento(x.id).map(T.publico);
     if (!lista.length) return;
     // Las horas de cada ronda van solo si quien organiza puso el horario.
     const inicio = leer(CLAVE_HORARIO + x.id);
@@ -115,7 +116,8 @@
     // Antes de la ronda 1 también: se ven los inscritos.
     if (!estado.enVivo || !estado.canalVivo) return;
     const canal = estado.canalVivo;
-    PareoVer.paraMandar(datosLecturaActual(Math.max(0, v.rondas.length - 1))).then((payload) => canal.send({ type: "broadcast", event: "estado", payload }));
+    // La ronda en revisión no sale: va la última publicada (o los inscritos).
+    PareoVer.paraMandar(datosLecturaActual(Math.max(0, T.publico(v).rondas.length - 1))).then((payload) => canal.send({ type: "broadcast", event: "estado", payload }));
   }
 
   async function activarEnVivo() {
@@ -164,6 +166,7 @@
   // `guardar()` manda la foto de nuevo mientras esta pestaña quede abierta.
   async function compartirLectura(r) {
     const v = t();
+    if (T.enRevision(v) && r === v.rondas.length - 1) { Avisos.avisar(tx("revisionSinCompartir", { r: r + 1 }), { tipo: "info" }); return; }
     const caja = $("pi-ver-compartir");
     const qrCont = $("pi-ver-qr");
     const dirTexto = $("pi-ver-direccion");

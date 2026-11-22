@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
+  const { T, E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
     jugador, nombreDe, retirosAuto, avisarRetiros, CLAVE_HORARIO, pintarRondas, horaCR, textoIncidencia,
     anotarCorreccion } = Pagina;
 
@@ -179,7 +179,8 @@
   const torneoDelAdjunto = () => estado.adjuntos && (estado.adjuntos.idTorneo === estado.id ? t() : leerJSON(PREFIJO + estado.adjuntos.idTorneo, null));
   const adjuntoActivo = (v, codigo) => (v.adjuntos || []).find((a) => a.codigo === codigo && a.activo);
   function enviarAdjunto(codigo) {
-    const v = torneoDelAdjunto();
+    // Los adjuntos tampoco ven la ronda en revisión: siguen con la anterior.
+    const v = T.publico(torneoDelAdjunto());
     const canal = estado.adjuntos && estado.adjuntos.canales.get(codigo);
     if (!v || !canal || !v.rondas.length) return;
     const R = v.rondas[v.rondas.length - 1];
@@ -221,6 +222,8 @@
     const v = torneoDelAdjunto();
     const a = v && (virtual || adjuntoActivo(v, codigo));
     if (!a) return;
+    // Con la ronda en revisión no se anota nada desde afuera.
+    if (T.enRevision(v)) return enviarAdjunto(codigo);
     const [desde, hasta] = a.rango.split("-").map(Number);
     const mesa = Number(p.mesa);
     const R = v.rondas[v.rondas.length - 1];
@@ -503,7 +506,7 @@
   }
 
   function enviarCapitan(codigo) {
-    const v = torneoDeCapitanes();
+    const v = T.publico(torneoDeCapitanes());
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
     if (!v || !x) return;
     const e = v.jugadores.find((y) => y.id === x.idE);
@@ -525,7 +528,7 @@
   function recibirDeCapitan(codigo, p) {
     const v = torneoDeCapitanes();
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
-    if (!v || !x || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
+    if (!v || !x || T.enRevision(v) || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
     // Pasado el plazo, ya no (lo decide esta pestaña, no el celular).
     const limite = limiteAlineacion(v);
     if (limite && Date.now() > limite) return enviarCapitan(codigo);
