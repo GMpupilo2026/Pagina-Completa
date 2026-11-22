@@ -1495,11 +1495,40 @@
         Avisos.alerta(H.lineas(new Date(), (d) => hora(d), dia, iniciosMarcados()), { titulo: "Horarios y tiempo de espera", aceptar: "Cerrar" });
     }
 
+    // Los filtros de «Lo que se ha anotado»: por grupo (resultados, ilegales e irregularidades, controles de tiempo…) y por mesa.
+    // Solo deciden qué filas se pintan; lo elegido se conserva entre una lectura y otra (y al cambiar de ronda vuelve a «Todo»
+    // si el grupo o la mesa ya no tienen nada). Cada botón dice cuántas líneas tiene: el dato va escrito, no solo el color.
+    let filtroAnotado = { grupo: "", mesa: "" };
+    function pintarFiltrosAnotado(todas) {
+        const B = window.CentroamericanoBitacora;
+        const deMesa = todas.filter((f) => !filtroAnotado.mesa || String(f.mesa) === filtroAnotado.mesa);
+        const cuenta = {};
+        for (const f of deMesa) { const g = B.grupoDe(f); cuenta[g] = (cuenta[g] || 0) + 1; }
+        if (filtroAnotado.grupo && !todas.some((f) => B.grupoDe(f) === filtroAnotado.grupo)) filtroAnotado.grupo = "";
+        const boton = (clave, texto, n) => el("button", { type: "button", class: "cam-filtro", "data-grupo": clave, "aria-pressed": filtroAnotado.grupo === clave ? "true" : "false",
+            onclick: () => { filtroAnotado.grupo = clave; pintarAnotado(); } }, texto + " ", el("span", { class: "cam-filtro-n", texto: "(" + n + ")" }));
+        // Un grupo sin ninguna línea en la ronda no sale (en el Blitz no hay «Se levantó» ni irregularidades); el elegido, siempre.
+        const hay = new Set(todas.map((f) => B.grupoDe(f)));
+        $("anotado-grupos").replaceChildren(boton("", "Todo", deMesa.length), ...B.GRUPOS.filter((g) => hay.has(g.clave)).map((g) => boton(g.clave, g.texto, cuenta[g.clave] || 0)));
+        const sel = $("anotado-mesa");
+        const mesas = [...new Set(todas.map((f) => String(f.mesa)))].sort((a, b) => Number(a) - Number(b));
+        if (filtroAnotado.mesa && !mesas.includes(filtroAnotado.mesa)) filtroAnotado.mesa = "";
+        sel.replaceChildren(el("option", { value: "", texto: "Todas" }), ...mesas.map((m) => el("option", { value: m, texto: "Mesa " + m })));
+        sel.value = filtroAnotado.mesa;
+    }
+
     function pintarAnotado() {
         const filas = $("anotado-filas");
         filas.replaceChildren();
-        const lista = (estado.anotaciones || []).slice().reverse();
+        const todas = (estado.anotaciones || []).slice().reverse();
+        pintarFiltrosAnotado(todas);
+        const B = window.CentroamericanoBitacora;
+        const lista = todas.filter((f) => (!filtroAnotado.mesa || String(f.mesa) === filtroAnotado.mesa) && (!filtroAnotado.grupo || B.grupoDe(f) === filtroAnotado.grupo));
+        const filtrando = !!(filtroAnotado.grupo || filtroAnotado.mesa);
         $("anotado-vacio").hidden = lista.length > 0;
+        $("anotado-vacio").textContent = todas.length ? "Nada con ese filtro." : "Todavía no hay nada anotado.";
+        $("anotado-cuenta").textContent = filtrando && todas.length ? "Se ven " + lista.length + " de " + todas.length + (todas.length === 1 ? " línea." : " líneas.") : "";
+        $("anotado-quitar").hidden = !filtrando;
         const nombre = { resultado: "Resultado", correccion: "Corrección", ilegal: "Ilegal", irregularidad: "Irregularidad", incidencia: "Incidencia", nota: "Nota" };
         for (const f of lista) {
             let detalle = "";
@@ -2529,6 +2558,8 @@
         $("ir-mesa").addEventListener("change", irAMesa);
         $("ir-mesa").addEventListener("keydown", (e) => { if (e.key === "Enter") irAMesa(); });
         $("solo-faltan").addEventListener("change", pintar);
+        $("anotado-mesa").addEventListener("change", () => { filtroAnotado.mesa = $("anotado-mesa").value; if (estado) pintarAnotado(); });
+        $("anotado-quitar").addEventListener("click", () => { filtroAnotado = { grupo: "", mesa: "" }; if (estado) pintarAnotado(); });
         let vueltaLeer = 0;
         setInterval(() => { if (document.hidden) return; if (liviano() && (vueltaLeer++ % 2)) return; if (estado && sinNadaPendiente()) leer(true); }, REFRESCO_MS);
         // Pareo Integral: la pregunta liviana (en el modo liviano, una vuelta sí y otra no).

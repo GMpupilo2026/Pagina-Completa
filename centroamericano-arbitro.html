@@ -201,6 +201,13 @@
             <details class="cam-tarjeta mt-8" id="anotado">
                 <summary class="cac-seccion text-lg cursor-pointer">Lo que se ha anotado en tus mesas</summary>
                 <p class="text-sm mt-2">Es el registro del torneo: no se edita ni se borra. Si te equivocaste con una ilegal o una irregularidad, usa «Anular» en la mesa y queda constancia de las dos cosas.</p>
+                <!-- Los filtros de la bitácora: qué se anotó (un botón por grupo, con cuántas líneas tiene; los arma la página) y de cuál mesa. -->
+                <div class="cam-herramientas cam-filtros mt-3" role="group" aria-label="Filtrar lo anotado">
+                    <div id="anotado-grupos" class="cam-filtros-botones"></div>
+                    <label class="cam-herramientas-campo"><span>Mesa</span><select id="anotado-mesa" class="cam-select"><option value="">Todas</option></select></label>
+                    <button type="button" id="anotado-quitar" class="cam-btn cam-btn-claro" hidden>Quitar los filtros</button>
+                </div>
+                <p id="anotado-cuenta" class="text-sm mt-2" role="status"></p>
                 <div class="cam-tabla-envoltura mt-3">
                     <table class="cam-tabla">
                         <caption class="sr-only">Lo anotado en tus mesas de esta ronda</caption>

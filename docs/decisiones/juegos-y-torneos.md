@@ -6222,6 +6222,15 @@ sin cuenta, vea primero cómo le va a su hijo en cada torneo publicado.
   el buscador ni al volver a la portada).
 - **Los de equipos no.** En un torneo por equipos los jugadores de la lista
   son equipos: ahí no hay botón ni marca (como «Otros torneos de…»).
+- **La estrella está donde se mira, no solo en la ficha** (22/11/2026). El
+  dueño avisó, con la Eliminatoria Cantonal de Pérez Zeledón en curso, que la
+  página «no lo dejaba» seguir a un jugador: el botón funcionaba, pero vivía
+  solo en la ficha (pestaña «Jugadores» → elegir al jugador) y nadie llegaba
+  hasta ahí. Ahora cada fila de la clasificación lleva su estrella (☆/★,
+  `aria-pressed`, «Seguir a…»; la forma dice el estado), con un renglón que
+  explica para qué sirve y otro, a la vista, que dice lo que pasó (también
+  cuando ya se siguen 30). Y la vista corta del QR del gafete trae el mismo
+  botón de la ficha: quien llega por ahí es justo el papá que quiere seguirlo.
 
 Lo comprueba `verificar-pareo-seguir.js`.
 
@@ -20312,3 +20321,26 @@ uuid bien armado; sin cambios no lee; con una publicación nueva la mesa cambia 
 espera; con chess-results no pregunta a `pareo_publicados`, y con otro `ajeno` en «avisos» la mesa cambia antes de los
 45 s; las esperas cortas de Pareo y que la función arme `ajeno` solo con chess-results, sin lo propio y en las mesas
 del enlace. Rotos a propósito el repintado, la espera del foco o `revisarAjeno`, salta.
+
+## Los filtros de lo anotado en la tablet del árbitro
+
+El dueño lo pidió desde la sala (22/11/2026), con una foto de «Lo que se ha anotado en tus mesas»: con siete u ocho
+mesas, los controles de tiempo tapan lo demás y para encontrar una ilegal había que leer la lista entera.
+
+- **Un botón por grupo, con su cuenta escrita** (`#anotado-grupos`, `.cam-filtro` con `aria-pressed`): Todo,
+  Resultados (con las correcciones), Ilegales e irregularidades, Controles de tiempo, Llegadas tarde, Se levantó,
+  Comunicados y Notas e incidencias. Un grupo sin ninguna línea en la ronda no sale (en el Blitz no hay «Se levantó»).
+  Al lado, **«Mesa»** (`#anotado-mesa`), y los dos se combinan; con una mesa elegida la cuenta de cada botón es la de
+  esa mesa. «Quitar los filtros» solo aparece si hay alguno puesto, y la línea `#anotado-cuenta` dice «Se ven 3 de 14».
+- **Una sola copia de qué es cada línea**: `CentroamericanoBitacora.GRUPOS` y `grupoDe()` en
+  `js/centroamericano-bitacora.js`. Una línea de tipo `nota` se reparte por su `articulo` («Control de tiempos»,
+  «Llegó tarde», «Levantó», «Comunicado»); el control de tiempos se reconoce también por el texto («Control de
+  tiempos…»), por si una línea llega sin su artículo.
+- **Solo decide qué se pinta**: el registro es el mismo, lo anulado sigue en su grupo (tachado) y el PDF de la
+  bitácora no cambia. Lo elegido se conserva entre una lectura y otra; si al cambiar de ronda el grupo o la mesa ya
+  no tienen nada, vuelve a «Todo».
+- El elegido va en morado con letra blanca (8,35:1) y en oscuro en lila con letra morada honda (7,98:1), medidos; y
+  no depende del color: lo dice `aria-pressed`.
+
+Lo prueba `verificar-centroamericano-mesas-pagina.js` («Los filtros de lo anotado»). Roto a propósito el filtro por
+grupo, saltan cuatro comprobaciones.
