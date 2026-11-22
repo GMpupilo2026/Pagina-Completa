@@ -1057,6 +1057,13 @@ html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[
 .cam-lp-jugada:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 1px; }
 .cam-lp-corregida { background: #e0f2fe; border-color: #0369a1; color: #0c4a6e; }
 .cam-lp-dudosa { background: #fef3c7; border-color: #b45309; color: #78350f; font-weight: 700; }
+.cam-lp-mano { background: #dcfce7; border-color: #15803d; color: #14532d; }
+/* «Corregir a mano»: el cuadro con las jugadas */
+.cam-lp-mano-editor { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.7rem 0.8rem; }
+.cam-lp-mano-editor[hidden] { display: none; }
+.cam-lp-mano-rotulo { font-weight: 800; }
+.cam-lp-mano-cuadro { width: 100%; max-width: 34rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; resize: vertical; }
+.dark .cam-lp-mano-editor { border-color: #b8bbf2; }
 /* la jugada que está en el tablero: gana sobre corregida/dudosa, también en oscuro */
 .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: var(--cac-morado-hondo); color: #fff; border-color: var(--cac-morado-hondo); outline: 2px solid var(--cac-naranja); outline-offset: 1px; }
 .dark .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: #fff; color: #1e1b4b; border-color: #fff; }
@@ -1066,6 +1073,7 @@ html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[
 .dark .cam-lp-ilegible { background: #451a03; color: #fde68a; border-color: #f59e0b; }
 .dark .cam-lp-corregida { background: #0c4a6e; color: #e0f2fe; border-color: #7dd3fc; }
 .dark .cam-lp-dudosa { background: #78350f; color: #fef3c7; border-color: #fcd34d; }
+.dark .cam-lp-mano { background: #14532d; color: #dcfce7; border-color: #86efac; }
 .dark .cam-lp-num { color: #c9cbee; }
 
 /* «Planillas y Drive»: un encabezado por torneo y ronda, como las carpetas del Drive. */
