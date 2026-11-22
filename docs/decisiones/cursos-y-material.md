@@ -2793,3 +2793,73 @@ el programa en dos partes y el planeamiento en un documento por unidad, más el
   rastro de la herramienta, que la carpeta esté bajo el candado y fuera de la
   tienda. `verificar-admin.js` mira la ficha en el panel.
 
+
+## La historia del ajedrez
+
+Pedido del dueño el 21/11/2026: el contenido de la carpeta de Drive «Mis
+geniales predecesores» (los cuatro tomos de Kasparov en PDF) hecho fácil de
+leer, en orden, resumido, para aprender la historia del ajedrez y **con las
+partidas tal como vienen en el libro**; que se llame «La historia del
+ajedrez», que el profe Oscar lo tenga con la opción de compartirlo a sus
+alumnos y que esté también en administración.
+
+`historia-ajedrez.html` (Academia, con sesión) lo pinta `js/historia-ajedrez.js`:
+la línea de los once campeones, el índice, una introducción (de dónde viene el
+juego) y los cuatro tomos en quince capítulos —uno por campeón o figura, en el
+orden del libro—, cada uno con su resumen corto, «Para recordar» y «Las
+partidas del capítulo», agrupadas por las secciones del libro. Cada partida se
+pasa en el tablero de `js/visor-linea.js` (botones, teclado, lector de pantalla
+y escribiendo). En la computadora el tablero queda fijo al costado; en el
+celular se pone debajo de la partida elegida.
+
+### De dónde sale cada cosa
+
+- **Los PDF son escaneos** (no traen texto). En el disco G: de la Biblioteca
+  están los mismos cuatro tomos en PGN, de la edición de Everyman («My Great
+  Predecessors», parte 1 a 4). De ahí salen las partidas.
+- **Solo los hechos, nunca el texto de Kasparov**: de cada partida se toman los
+  jugadores, el lugar, el año, el resultado y la línea principal. Los
+  comentarios y las variantes son su obra y se tiran. Los PGN no van al
+  repositorio por lo mismo.
+- **Solo las partidas numeradas**, con su número del libro (489: 148 + 149 +
+  85 + 107). Lo que el libro trae sin número son fragmentos de teoría o de
+  análisis. 45 empiezan a mitad de partida desde la posición del libro (FEN), y
+  la página lo dice.
+- **El texto es un resumen propio** (`herramientas/historia-ajedrez/textos.js`):
+  hechos de la historia (quién, cuándo, qué ganó) en frases cortas, tuteo, sin
+  traducir a Kasparov. Los títulos de las secciones van en español y los
+  lugares también (tabla `LUGARES`).
+
+### Cómo se regenera
+
+```
+node herramientas/historia-ajedrez/generar.js <carpeta con mgp1.pgn … mgp4.pgn>
+```
+
+Escribe `material/historia-del-ajedrez/historia.json`. **Se detiene** si una
+jugada no es legal con chess.js, si la numeración salta, si falta el texto de
+un capítulo o la traducción de una sección. Después: `node
+herramientas/sello-estampar.js` y `verificar-historia-ajedrez.js`.
+
+### Quién la ve lo decide la base
+
+- El contenido está en `material/historia-del-ajedrez/`, detrás del candado del
+  worker: `puede_bajar('historia-del-ajedrez')`. La página lo pide con el
+  token de la sesión (como `clase-presentacion.js`); sin permiso el worker
+  contesta 403 y la página dice que se abre cuando el profe la comparte.
+- Se comparte con la tabla de siempre, `material_compartido` (con su
+  auditoría). La migración `20261122004500_historia_del_ajedrez.sql` se la da
+  a la cuenta «Profe Oscar» y crea `material_compartir_alumno()`: un
+  profesor se la pasa a **sus** alumnos solo si él la puede bajar y es su
+  profesor (`soy_profesor_de`), y solo este material —los libros de
+  Materiales de clase los sigue repartiendo administración—. Un profesor solo
+  quita lo que dio él. `material_mis_alumnos()` le dice a cuáles de sus
+  alumnos ya se les compartió, sin abrirle la tabla.
+- La tarjeta «📜 La historia del ajedrez» aparece en «Aprender» (panel del
+  alumno, docente y adaptado) solo si `puede_bajar()` contesta que sí;
+  mirando el panel de otra persona, si a ESA persona se le compartió.
+- Administración la tiene en `admin.html#materiales`, donde la comparte con
+  una persona, una academia o todos los profesores como cualquier material.
+
+Lo revisa `verificar-historia-ajedrez.js` (el contenido entero con chess.js,
+que no haya texto en inglés, la migración y las puertas).
