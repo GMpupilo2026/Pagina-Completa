@@ -13375,6 +13375,53 @@ revista. Para quien lo usaba, no había forma de volver.
   que la ficha abre arriba con su botón, que «Atrás» vuelve a la revista y que
   el botón la encuentra sin venir de la lista.
 
+### Los casos reales del Aula
+
+El dueño pidió (noviembre de 2026), después de mirar la sección «Casos reales y
+situaciones complejas» de la Escuela Arbitral de Ajedrez
+(arbitrosajedrez.com), una sección de casos reales **dentro del Aula** (con la
+licencia, no pública), con tres fuentes: casos públicos famosos, los suyos de
+torneos y los videos del VAR. Es la sexta parte, «Casos reales» (`#reales`,
+`#real-<id>`), con su contenido en `js/aula-arbitraje/contenido-casos-reales.js`
+(`AULA_CONTENIDO.reales`).
+
+- **Cómo se ve.** La escena hasta el momento de decidir y «¿Qué harías tú?».
+  Al contestar: la explicación con el artículo de las Leyes vigentes (las de
+  2023), «Lo que pasó de verdad», un aviso «Hoy» si hoy se resolvería
+  distinto, y las fuentes, que se abren en otra pestaña. Antes de contestar no
+  se ve lo que pasó. El avance va en el mismo `localStorage` del Aula
+  (`reales`), y no cuenta para bajar el PDF de una revista.
+- **Nada se inventa.** Cada dato sale de una fuente que se leyó (ChessBase,
+  Chess.com, FIDE). Lo que ninguna dice no se cuenta: por eso hay casos sin día
+  exacto (`fecha` acepta AAAA, AAAA-MM o AAAA-MM-DD, y la página muestra solo lo
+  que hay). Si un caso es hipotético, la escena lo dice («Supón que…»): Judit
+  Polgar no reclamó en Linares 1994. El caso de Aryan Tari en la Olimpiada de
+  2022 (una triple repetición mal contada) se dejó fuera porque no se pudieron
+  leer completas sus fuentes (chess24 y Chessdom no cargaron); el de Aronian
+  contra Nepomniachtchi (2023), porque ninguna fuente leída habla del árbitro.
+- **Los seis primeros** (22/11/2026): el caballo soltado de Kasparov contra
+  Polgar (4.7 y 4.8), Carlsen contra Inarkiev en el Mundial de Blitz 2017
+  (A.5.2: la jugada ilegal que nadie reclamó a tiempo queda), las notas de
+  Wesley So en 2015 (11.3.1, 8.1.4 y 11.7), el teléfono de Rausis en el baño en
+  2019 (11.3.2: el baño es parte del recinto), los jeans de Carlsen en el
+  Mundial de Rápidas 2024 (el código de vestimenta es del reglamento del
+  torneo; las Leyes dan las sanciones, 12.9.7 y 12.9.8) y la incomparecencia
+  de Hou Yifan en 2009 (6.7.1: llegar al tablero, no a la sala).
+- **La correcta no va siempre en el mismo lugar**: el orden de las opciones
+  está escrito a mano en cada caso, para que no se adivine.
+- **Los casos del dueño y los del VAR** se agregan copiando un bloque. Al
+  22/11/2026 no había ningún video en `arbitraje_casos_var`; mostrarlos en el
+  Aula pediría además cambiar la RLS de esa tabla y del bucket, que hoy solo
+  dejan verlos a profesores y administración.
+- `verificar-aula-arbitraje.js` revisa que cada caso traiga todos sus datos,
+  una fecha que existe, de 3 a 4 opciones con la correcta entre ellas, un
+  artículo citado, de 1 a 3 fuentes `https` y nada de etiquetas (la página
+  además lo escapa todo). `verificar-aula-arbitraje-pagina.js` recorre la
+  lista, contesta un caso mal, comprueba lo que aparece y que las fuentes se
+  abran en otra pestaña, mide el contraste de los enlaces y mira `#reales` y
+  un caso a 390 px. Rotos a propósito (correcta fuera de rango, un 30 de
+  febrero, una fuente `http`, una etiqueta, las fuentes sin `target`), saltan.
+
 ## Desempates explicados
 
 `desempates.html` recalcula la clasificación de un torneo de chess-results

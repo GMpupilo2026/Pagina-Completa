@@ -9,13 +9,17 @@
      quedan son las que dice «esperadoJugadas»;
    - cada ejercicio de repeticiones es legal y da lo que dice «esperado»: si
      hay triple repetición válida y cuántas veces aparece la misma «foto»;
-   - el Koya de un cuadro conocido (el de la revista actualizada).
+   - el Koya de un cuadro conocido (el de la revista actualizada);
+   - los casos reales (contenido-casos-reales.js): todos sus datos, la fecha,
+     de 3 a 4 opciones con la correcta entre ellas, un artículo citado, de 1 a
+     3 fuentes https y nada de etiquetas.
    Ver «Aula de Arbitraje» en docs/decisiones/juegos-y-torneos.md. */
 "use strict";
 const path = require("path");
 const C = require(path.join(__dirname, "..", "js", "aula-arbitraje", "contenido.js"));
 require(path.join(__dirname, "..", "js", "aula-arbitraje", "contenido-revistas.js")); // suma los números 2 en adelante a C
 require(path.join(__dirname, "..", "js", "aula-arbitraje", "contenido-practica.js")); // y el Taller del árbitro
+require(path.join(__dirname, "..", "js", "aula-arbitraje", "contenido-casos-reales.js")); // y los casos reales (C.reales)
 const fs = require("fs");
 // Cuántas revistas hay: una carpeta noNN por número en herramientas/revistas-arbitraje.
 const REVISTAS = fs.readdirSync(path.join(__dirname, "revistas-arbitraje")).filter((d) => /^no\d\d$/.test(d)).length;
@@ -159,6 +163,29 @@ igual("«2188» no es una cuenta; «2188+1» y «(2188)» sí", ["2188", "2188+1
 igual("cuentas con tiempos: h:mm:ss y m:ss a segundos, un número suelto son segundos, y de vuelta a h:mm:ss",
     ["1:12:40 - 0:05:00", "0:30 × 12", "1:10:00 × 9 ÷ 12", "1:30:00 + 40 × 30 - 0:36:00", "52:32 + 2:00"].map((t) => AY.formatoTiempo(AY.evaluarTiempo(t))), ["1:07:40", "0:06:00", "0:52:30", "1:14:00", "0:54:32"]);
 igual("un campo de tiempo: la cuenta en milisegundos; un tiempo solo (sin cuenta) lo sigue leyendo leerTiempo", [AY.tiempoDeCuenta("0:52:32 + 2:00"), AY.tiempoDeCuenta("0:52:32"), AY.tiempoDeCuenta("0:01:00 - 0:05:00")], [3272000, null, null]);
+
+console.log("\n=== Casos reales (js/aula-arbitraje/contenido-casos-reales.js) ===");
+const REALES = C.reales || [];
+const RITMOS_REALES = ["Clásico", "Rápido", "Blitz"];
+igual("hay casos reales", REALES.length > 0, true);
+igual("ningún id de caso real se repite", REALES.map((c) => c.id).filter((id, i, a) => a.indexOf(id) !== i), []);
+igual("cada caso real trae todos sus datos", REALES.filter((c) => !(c.id && c.titulo && c.tema && c.evento && c.lugar && c.escena && c.realidad && c.decision && c.decision.texto)).map((c) => c.id), []);
+igual("la fecha es AAAA, AAAA-MM o AAAA-MM-DD (un día que existe; sin día si las fuentes no lo dicen)", REALES.filter((c) => {
+    const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(c.fecha || "");
+    if (!m) return true;
+    if (!m[2]) return false;
+    if (!m[3]) return +m[2] < 1 || +m[2] > 12;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCMonth() !== +m[2] - 1;
+}).map((c) => c.id), []);
+igual("el ritmo es Clásico, Rápido o Blitz", REALES.filter((c) => RITMOS_REALES.indexOf(c.ritmo) < 0).map((c) => c.id), []);
+igual("de 3 a 4 opciones y «correcta» es una de ellas", REALES.filter((c) => {
+    const o = c.decision.opciones || [];
+    return o.length < 3 || o.length > 4 || !Number.isInteger(c.decision.correcta) || c.decision.correcta < 0 || c.decision.correcta >= o.length;
+}).map((c) => c.id), []);
+igual("la explicación cita un artículo («art.»)", REALES.filter((c) => !/\barts?\.\s*\d/i.test(c.decision.explicacion || "")).map((c) => c.id), []);
+igual("cada caso tiene de 1 a 3 fuentes, todas https con título", REALES.filter((c) => !Array.isArray(c.fuentes) || c.fuentes.length < 1 || c.fuentes.length > 3 || c.fuentes.some((f) => !f.titulo || !/^https:\/\/[^\s"'<>]+$/.test(f.url || ""))).map((c) => c.id), []);
+igual("todo es texto plano: ningún caso real trae etiquetas", REALES.filter((c) => /[<>]/.test(JSON.stringify(c))).map((c) => c.id), []);
 
 console.log(fallos ? "\n" + fallos + " comprobación(es) fallaron." : "\nTodo bien.");
 process.exit(fallos ? 1 : 0);

@@ -1,9 +1,9 @@
 /* Aula de Arbitraje (aula-arbitraje.html): estudiar el reglamento y ponerlo
    en práctica.
 
-   Cinco partes, cada una con su dirección para mandar el enlace ya abierto
-   (#estudiar, #ficha-<id>, #practicar-<tipo>, #casos, #caso-<id>,
-   #calculadoras, #reloj):
+   Seis partes, cada una con su dirección para mandar el enlace ya abierto
+   (#estudiar, #ficha-<id>, #practicar-<tipo>, #casos, #caso-<id>, #reales,
+   #real-<id>, #calculadoras, #reloj):
    - Estudiar: las fichas (js/aula-arbitraje/contenido*.js) y, al principio
      de cada número de la revista, su portada con el PDF, que se baja solo
      después de estudiar todas sus fichas, acertar todas sus preguntas y
@@ -15,6 +15,8 @@
      reloj de js/aula-arbitraje/reloj.js para dejarlo como debe quedar, la
      secuencia de jugadas de una repetición, la tabla de un torneo para
      calcular los desempates o la lista de rivales para calcular una norma.
+   - Casos reales: incidentes de torneos de verdad, con sus fuentes
+     (js/aula-arbitraje/contenido-casos-reales.js).
    - Calculadoras: desempates (el motor de Pareo Integral), normas
      (js/normas-titulo.js) y rendimiento, cada una con su fórmula a la vista.
    - Reloj: el reloj suelto y la calculadora del método proporcional.
@@ -218,7 +220,7 @@
     }
     function pintarRuta() {
         const r = (location.hash || "#estudiar").slice(1);
-        const parte = r.startsWith("ficha-") ? "estudiar" : r.startsWith("caso-") ? "casos" : r.split("-")[0];
+        const parte = r.startsWith("ficha-") ? "estudiar" : r.startsWith("caso-") ? "casos" : r.startsWith("real-") ? "reales" : r.split("-")[0];
         qa("[data-aula-tab]", document).forEach((a) => {
             if (a.dataset.aulaTab === parte) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
         });
@@ -226,6 +228,8 @@
         if (r.startsWith("caso-")) return vistaCaso(r.slice(5));
         if (r.startsWith("practicar")) return vistaPracticar(r.slice(10) || "preguntas");
         if (r === "casos") return vistaCasos();
+        if (r.startsWith("real-")) return vistaReal(r.slice(5));
+        if (r === "reales") return vistaReales();
         if (r.startsWith("calculadoras")) return vistaCalculadoras(r.slice(13) || "desempates");
         if (r === "reloj") return vistaReloj();
         return vistaEstudiar();
@@ -767,6 +771,52 @@
                 return '<article class="aula-tarjeta"><span class="aula-art">' + (f ? f.titulo : "") + "</span><h3>" + c.titulo + "</h3><p>" + (corto.length > 150 ? corto.slice(0, 150).replace(/\s+\S*$/, "") + "…" : corto) + "</p>" +
                     '<div class="aula-pie"><a class="aula-btn aula-btn-pri" href="#caso-' + c.id + '">Resolver</a><span class="aula-chip">' + c.nivel + "</span>" + (tipo ? '<span class="aula-chip">' + tipo + "</span>" : "") + chip + "</div></article>";
             }).join("") + "</div>");
+    }
+
+    /* ---------- CASOS REALES ----------
+       Incidentes de verdad, documentados en la prensa o por FIDE
+       (js/aula-arbitraje/contenido-casos-reales.js): la situación hasta el
+       momento de decidir, la decisión según las Leyes vigentes y, después de
+       contestar, qué decidió de verdad el árbitro y las fuentes. Todo es texto
+       plano y va escapado. */
+    const FECHA_REAL = new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", day: "numeric", month: "long", year: "numeric" });
+    const MES_REAL = new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", month: "long", year: "numeric" });
+    // «1994», «julio de 2019» o «27 de diciembre de 2024»: lo que digan las fuentes, sin inventar el día.
+    function fechaReal(f) {
+        const [a, m, d] = String(f || "").split("-").map(Number);
+        if (!a) return esc(f || "");
+        if (!m) return String(a);
+        return (d ? FECHA_REAL : MES_REAL).format(new Date(Date.UTC(a, m - 1, d || 15, 12)));
+    }
+    function datosReal(c) { return esc(c.evento) + " · " + esc(c.lugar) + " · " + fechaReal(c.fecha) + (c.ritmo ? " · " + esc(c.ritmo) : ""); }
+    function vistaReales() {
+        const p = avance().reales || {};
+        const lista = D.reales || [];
+        pintar('<h2 class="aula-titulo">Casos reales</h2><p class="aula-intro">Incidentes que pasaron de verdad en torneos, documentados en la prensa y por FIDE. Lee lo que vio el árbitro y decide qué harías tú según las Leyes del Ajedrez vigentes; después ves qué se decidió en su momento y las fuentes.</p>' +
+            '<div class="aula-rejilla">' + lista.map((c) => {
+                const st = p[c.id];
+                const chip = st === "optima" ? '<span class="aula-chip ok">Resuelto</span>' : st === "fallo" ? '<span class="aula-chip mal">Para repasar</span>' : "";
+                const corto = c.escena.length > 150 ? c.escena.slice(0, 150).replace(/\s+\S*$/, "") + "…" : c.escena;
+                return '<article class="aula-tarjeta"><span class="aula-art">' + esc(c.lugar) + " · " + fechaReal(c.fecha) + " · " + esc(c.ritmo) + "</span><h3>" + esc(c.titulo) + "</h3><p>" + esc(corto) + "</p>" +
+                    '<div class="aula-pie"><a class="aula-btn aula-btn-pri" href="#real-' + esc(c.id) + '">Resolver</a><span class="aula-chip">' + esc(c.tema) + "</span>" + chip + "</div></article>";
+            }).join("") + "</div>");
+    }
+    function vistaReal(id) {
+        const c = (D.reales || []).find((x) => x.id === id);
+        if (!c) return vistaReales();
+        const dec = c.decision;
+        pintar('<p class="aula-eyebrow"><a href="#reales">Casos reales</a> · ' + esc(c.tema) + '</p><h2 class="aula-titulo">' + esc(c.titulo) + '</h2><p class="aula-intro">' + datosReal(c) + "</p>" +
+            '<div class="aula-caso sin-reloj"><section class="aula-escena" aria-label="La situación"><p class="aula-relato">' + esc(c.escena) + "</p>" +
+            '<div class="aula-paso"><h3>¿Qué harías tú?</h3><p>' + esc(dec.texto) + '</p><div class="aula-opciones">' + dec.opciones.map((o, i) => '<button type="button" data-i="' + i + '">' + esc(o) + "</button>").join("") + '</div><div id="aula-fbd" aria-live="polite"></div></div>' +
+            "</section></div>");
+        qa(".aula-opciones button").forEach((b) => b.addEventListener("click", () => {
+            const i = Number(b.dataset.i), ok = i === dec.correcta;
+            elegirOpcion($vista, dec.correcta, i);
+            q("#aula-fbd").innerHTML = '<div class="aula-fb ' + (ok ? "ok" : "mal") + '"><p><b>' + (ok ? "Correcto." : "No es correcto.") + "</b> " + esc(dec.explicacion) + "</p></div>" +
+                '<div class="aula-paso"><h3>Lo que pasó de verdad</h3><p>' + esc(c.realidad) + "</p>" + (c.hoy ? '<div class="aula-norma aula-norma-aviso"><b>Hoy.</b> ' + esc(c.hoy) + "</div>" : "") +
+                '<h3>Fuentes</h3><ul class="aula-fuentes">' + c.fuentes.map((f) => '<li><a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">' + esc(f.titulo) + '<span class="sr-only"> (se abre en otra pestaña)</span></a></li>').join("") + "</ul></div>";
+            anotar("reales", c.id, ok ? "optima" : "fallo");
+        }));
     }
 
     function vistaCaso(id) {

@@ -18,6 +18,9 @@
      español y dice que no hay triple repetición en el ejercicio 3;
    - Casos: el de «volver a antes del control», con el reloj ajustado a la
      solución recomendada, da «Dictamen correcto»; con el reloj sin tocar, no;
+   - Casos reales: la lista con una tarjeta por caso y la pestaña marcada; al
+     contestar mal, dice que no, la explicación, lo que pasó de verdad y las
+     fuentes, que se abren en otra pestaña;
    - Reloj: en marcha y a ×60 corre, la palanca suma el incremento y pasa el
      turno, y la calculadora le manda el resultado;
    - el contraste de los colores de estado (bien, aviso, mal), del reloj y de
@@ -62,6 +65,7 @@ async function contrastes(p) {
             '<div class="aula-norma aula-norma-aviso">aviso</div>', '<div class="aula-norma">norma</div>',
             '<div class="aula-tabla"><table class="aula-cruzada"><tr><td class="top">½</td><td class="dif">x</td></tr></table></div>',
             '<p class="aula-nota">nota</p>', '<p class="aula-intro">intro</p>', '<span class="aula-art">art</span>',
+            '<div class="aula-escena"><ul class="aula-fuentes"><li><a href="#">fuente</a></li></ul></div>',
             '<div class="aula-lcd"><div class="aula-lado activo"><span class="aula-dig">1:00:00</span></div><div class="aula-lado"><span class="aula-dig">1:00:00</span></div></div>',
         ];
         const caja = document.createElement("div");
@@ -71,7 +75,7 @@ async function contrastes(p) {
         const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
         const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.a > 0.5) return c; } return { r: 255, g: 255, b: 255 }; };
         const malos = [];
-        caja.querySelectorAll("span, p, button, td, .aula-norma").forEach((el) => {
+        caja.querySelectorAll("span, p, button, td, .aula-norma, a").forEach((el) => {
             if (!el.textContent.trim() || el.children.length) return;
             const t = rgb(getComputedStyle(el).color), f = fondo(el);
             const a = lum(t), b = lum(f), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
@@ -364,6 +368,24 @@ async function contrastes(p) {
         igual("el caso " + id + " trae sus ayudas", await p.$$eval(".aula-ayudas .aula-ay-btn", (l) => l.map((x) => x.dataset.panel).join(",")), paneles);
     }
 
+    console.log("\n=== Casos reales ===");
+    await p.evaluate(() => { location.hash = "reales"; });
+    await p.waitForSelector("a[href^='#real-']");
+    igual("una tarjeta por caso real y la pestaña «Casos reales» marcada",
+        await p.evaluate(() => [document.querySelectorAll("#aula-vista a[href^='#real-']").length === window.AULA_CONTENIDO.reales.length, document.querySelector("[data-aula-tab='reales']").getAttribute("aria-current")]), [true, "page"]);
+    const real = await p.evaluate(() => { const c = window.AULA_CONTENIDO.reales[0]; return { id: c.id, mala: (c.decision.correcta + 1) % c.decision.opciones.length, fuentes: c.fuentes.length }; });
+    await p.click("a[href='#real-" + real.id + "']");
+    await p.waitForSelector(".aula-opciones button");
+    igual("antes de contestar no se ve lo que pasó ni las fuentes", await p.evaluate(() => !!document.querySelector(".aula-fuentes")), false);
+    await p.click(".aula-opciones button[data-i='" + real.mala + "']");
+    igual("contestada mal: «No es correcto», lo que pasó de verdad y sus fuentes en otra pestaña",
+        await p.evaluate(() => {
+            const fb = document.getElementById("aula-fbd");
+            const enl = [...fb.querySelectorAll(".aula-fuentes a")];
+            return [fb.querySelector(".aula-fb.mal").textContent.startsWith("No es correcto."), fb.textContent.includes("Lo que pasó de verdad"), enl.length, enl.every((a) => a.target === "_blank" && a.rel.includes("noopener") && a.href.startsWith("https://") && a.checkVisibility())];
+        }), [true, true, real.fuentes, true]);
+    igual("y queda anotado para repasar", await p.evaluate((id) => JSON.parse(localStorage.getItem("aula_arbitraje_avance_v1")).reales[id], real.id), "fallo");
+
     console.log("\n=== Reloj ===");
     await p.evaluate(() => { location.hash = "reloj"; });
     await p.waitForSelector(".aula-reloj");
@@ -396,7 +418,7 @@ async function contrastes(p) {
     console.log("\n=== En el celular ===");
     const cel = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
     await cel.route(/supabase\.co|sentry|googletagmanager/, (r) => r.abort());
-    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#calculadoras-desempates", "#reloj"]) {
+    for (const h of ["#estudiar", "#practicar-koya", "#practicar-posiciones", "#practicar-desempates", "#caso-ilegal-con-incremento", "#caso-des-bh-c1", "#caso-nor-piso", "#caso-bandera-un-alfil", "#reales", "#real-" + real.id, "#calculadoras-desempates", "#reloj"]) {
         ({ p, errores } = await abrir(cel, h));
         todos.push(errores);
         igual("a 390 px, " + h + " no se desplaza de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
