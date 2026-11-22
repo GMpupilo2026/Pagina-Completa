@@ -2126,6 +2126,52 @@ const CONTRASTE = `(sel) => {
     await q.click('.cam-lp-fila [data-accion="volver-a-leer"]');
     await q.waitForFunction(() => document.querySelector(".cam-lp-fila .cam-lp-titular"), null, { timeout: 120000 });
     igual("«Volver a leer la foto» sí la vuelve a leer", lecturasVision, 2);
+
+    // «Corregir a mano»: las jugadas en un cuadro; cada una se comprueba con chess.js y lo corregido queda marcado ✎
+    const filaLp = q.locator(".cam-lp-fila").first();
+    const cuentaFp = () => q.evaluate(() => window.__llamadas.filter((l) => l.f === "centroamericano-fair-play" && l.body.action === "planilla_guardar").map((l) => l.body.jugadas.length));
+    const enviosAntes = (await cuentaFp()).length;
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    const cuadroMano = filaLp.locator(".cam-lp-mano-cuadro");
+    const textoLeido = await cuadroMano.inputValue();
+    igual("«Corregir a mano» abre un cuadro con las jugadas en español, y el botón dice que está abierto", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), textoLeido.startsWith("1. e4 c6\n2. "), /\n16\. Thf1 Thf8$/.test(textoLeido), await cuadroMano.evaluate((c) => document.activeElement === c && !!document.querySelector('label[for="' + c.id + '"]'))],
+        [true, "true", true, true, true]);
+    await cuadroMano.fill("1. e4 c6 2. Dd9 e5");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    igual("una jugada que no es legal se dice cuál es y no se guarda nada", [await filaLp.locator(".cam-lp-mano-editor [role='alert']").textContent(), await cuadroMano.getAttribute("aria-invalid"), await filaLp.locator(".cam-lp-jugada").count(), await q.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("cam-partida-leida:") === 0).some((k) => !!JSON.parse(localStorage.getItem(k)).original))],
+        ["La jugada 2 de las blancas («Dd9») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar.", "true", 32, false]);
+    await filaLp.locator('[data-accion="cancelar-mano"]').click();
+    igual("«Cancelar» cierra el cuadro sin cambiar nada", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), await filaLp.locator(".cam-lp-jugada").count()], [false, "false", 32]);
+    // se quita la última jugada: la partida sigue cortada, una jugada antes, y va otra vez a Fair Play
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 31);
+    igual("quitar una jugada la quita, las demás conservan cómo se leyeron, sigue «ilegible» desde ahí y la corregida va otra vez a Fair Play", [await filaLp.locator(".cam-lp-jugada").nth(30).textContent(), await filaLp.locator(".cam-lp-ilegible strong").textContent(), (await cuentaFp()).slice(enviosAntes), lecturasVision],
+        ["Thf1 *", "⚠ Ilegible desde la jugada 16 de las negras.", [31], 2]);
+    // otra partida, con piezas en español y en inglés, sin algunos números y con su resultado
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill("1. e4 e5 2. Ac4 Nc6\nQh5 g6 3... 1/2-1/2");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 6);
+    igual("lo cambiado sale marcado ✎ (escrito, no solo en color), lo que quedó igual conserva su marca, y con el resultado puesto deja de ser «ilegible»",
+        [await filaLp.locator(".cam-lp-jugada").allTextContents(), await filaLp.locator(".cam-lp-ilegible").count(), (await filaLp.locator(".cam-lp-resumen").textContent()).includes("5 puestas a mano (✎)"), (await filaLp.locator(".cam-lp-leyenda").textContent()).includes("✎ puesta a mano"), await filaLp.locator(".cam-lp-linea").textContent()],
+        [["e4", "e5 ✎ puesta a mano", "Ac4 ✎ puesta a mano", "Cc6 ✎ puesta a mano", "Dh5 ✎ puesta a mano", "g6 ✎ puesta a mano"], 0, true, true, "3… g6 — puesta a mano."]);
+    const [pgnMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-pgn"]').click()]);
+    const pgnManoTexto = fs.readFileSync(await pgnMano.path(), "utf8");
+    igual("el PGN lleva la partida corregida (en inglés), el resultado que se escribió y dice que se corrigió a mano", [/\n1\. e4 e5 2\. Bc4 Nc6 3\. Qh5 g6 1\/2-1\/2\s*$/.test(pgnManoTexto), pgnManoTexto.includes('[Result "1/2-1/2"]'), pgnManoTexto.includes('[Annotator "Leída de la foto de las planillas (mesa 2) y corregida a mano"]'), pgnManoTexto.includes("ilegible")], [true, true, true, false]);
+    const [lecturaMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-lectura"]').click()]);
+    const lecturaManoJson = JSON.parse(fs.readFileSync(await lecturaMano.path(), "utf8"));
+    igual("«Descargar la lectura» sigue trayendo lo que salió del lector, y aparte cómo quedó a mano", [lecturaManoJson.partida.jugadas.length, lecturaManoJson.partida.ilegibleDesde, lecturaManoJson.corregidaAMano], [32, 32, { jugadas: ["e4", "e5", "Bc4", "Nc6", "Qh5", "g6"], resultado: "1/2-1/2" }]);
+    igual("en claro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", await (async () => { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); const c = Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro, .cam-lp-fila p") + ")")); await filaLp.locator('[data-accion="cancelar-mano"]').click(); return c >= 4.5; })(), true);
+    if (process.env.CAPTURA) { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-corregir-a-mano.png", fullPage: true }); await filaLp.locator('[data-accion="cancelar-mano"]').click(); }
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector(".cam-lp-fila .cam-lp-titular");
+    igual("lo corregido queda guardado en este navegador: al abrirla otra vez sigue ahí, sin leer la foto", [await filaLp.locator(".cam-lp-jugada").count(), lecturasVision], [6, 2]);
+    await filaLp.locator('[data-accion="deshacer-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
+    igual("«Volver a lo leído de la foto» deja la partida como la leyó el lector, sin gastar otra lectura, y la manda otra vez a Fair Play", [await filaLp.locator(".cam-lp-ilegible strong").textContent(), await filaLp.locator('[data-accion="deshacer-mano"]').count(), await filaLp.locator(".cam-lp-mano").count(), lecturasVision, (await cuentaFp()).slice(enviosAntes)],
+        ["⚠ Ilegible desde la jugada 17 de las blancas.", 0, 0, 2, [31, 32]]);
     await botonPgn(2).click();
     await q.evaluate(() => { document.getElementById("drive-conectar-caja").open = true; });
     await q.fill("#drive-url", "https://script.google.com/macros/s/" + "A".repeat(30) + "/exec");
@@ -2410,6 +2456,12 @@ const CONTRASTE = `(sel) => {
     await o.p.waitForSelector("#planillas tr");
     for (const n of [0, 1]) await o.p.locator("#planillas tr.cam-pl-fila").nth(n).locator('[data-accion="generar-pgn"]').click();
     await o.p.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-titular").length === 2, null, { timeout: 120000 });
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    await o.p.fill(".cam-lp-mano-cuadro", "1. e4 e5 2. Cf3");
+    await o.p.click('.cam-lp-fila [data-accion="guardar-mano"]');
+    await o.p.waitForSelector(".cam-lp-fila .cam-lp-mano");
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    igual("en oscuro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro") + ")")) >= 4.5, true);
     igual("en oscuro, la partida (de la foto y de la transmisión: lo marcado, el aviso de ilegible, el texto) da 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-jugada, .cam-lp-ilegible, .cam-lp-ilegible strong, .cam-lp-linea, .cam-lp-num, .cam-lp-nota, .cam-lp-titular, .cam-lp-leyenda, .cam-lp-fuente, .cam-lp-fila p, .cam-lp-enlace") + ")")) >= 4.5, true);
     if (process.env.CAPTURA) { await o.p.locator(".cam-lp-fila").first().scrollIntoViewIfNeeded(); await o.p.screenshot({ path: process.env.CAPTURA + "-leer-partida-oscuro.png", fullPage: true }); }
     if (process.env.CAPTURA) { await o.p.click("#pest-ronda"); await o.p.screenshot({ path: process.env.CAPTURA + "-organizacion-oscuro.png", fullPage: true }); }

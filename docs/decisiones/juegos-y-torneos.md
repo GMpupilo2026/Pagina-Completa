@@ -10673,6 +10673,21 @@ transmiten**.
 - **No se paga dos veces**: lo leído se guarda en ese navegador por foto (`cam-partida-leida:`,
   con la hora de subida: una foto nueva de la misma mesa se vuelve a leer). «Volver a leer la
   foto» sí gasta otra lectura.
+- **«Corregir a mano»** (solo en las de la foto; lo pidió el dueño el 22/11, con una lectura donde
+  8 de 9 jugadas salieron corregidas y la última dudosa): abre un cuadro con las jugadas en español,
+  como se ven en la lista, para cambiar, agregar o quitar. Acepta las piezas en español (R D T A C)
+  o en inglés (K Q R B N) —«Rd1» se prueba primero como rey y después como torre—, con o sin
+  números, y al final, si se quiere, el resultado. **Cada jugada se comprueba con chess.js en su
+  posición**: la primera que no es legal se dice cuál es y no se guarda nada. La jugada que quedó
+  igual en su lugar conserva cómo se leyó; la que cambió o es nueva queda «puesta a mano» (✎,
+  escrito y no solo en color). Una partida cortada que se completa (más jugadas, o con su
+  resultado) deja de ser «ilegible»; si solo se le corrige algo, sigue cortada donde termina. El
+  PGN lleva la corregida, el resultado escrito (si no termina en mate) y «… y corregida a mano» en
+  `Annotator`. La corregida **va otra vez a Fair Play** (es la que se mide). Lo leído de la foto se
+  guarda aparte: «Volver a lo leído de la foto» lo devuelve sin gastar otra lectura, y «Descargar
+  la lectura» sigue trayendo en `partida` lo que salió del lector y, en `corregidaAMano`, cómo
+  quedó (la respuesta buena, para afinar el corrector). Queda **solo en ese navegador**, como la
+  lectura; «Volver a leer la foto» la borra. Sigue sin cambiar ningún resultado del torneo.
 - **El tablero** es el de solo mirar (`js/tablero-fen.js`), con las coordenadas por fuera y las
   piezas y casillas que eligió cada quien (la página entró a `tablero-cabecera.py`).
 - **Cómo anotan los niños** (lo que salió al leer a mano las 41 planillas del Centroamericano, 5/11):
@@ -10695,7 +10710,8 @@ transmiten**.
   `verificar-centroamericano-mesas-pagina.js` (la pantalla: la mesa que se transmite sale de un
   Lichess de mentira sin leer la foto, con su PGN y sus relojes; la que no, de un Vision de mentira:
   lo salvado, lo ilegible, las marcas, el tablero, el PGN, que la fila sigue abierta al refrescar,
-  que abrirla otra vez no gasta, y el contraste en claro y en oscuro). **Sin probar de verdad**: Google Vision con estas fotos (la función pide la sesión de
+  que abrirla otra vez no gasta, «Corregir a mano» —la jugada ilegal que no se guarda, lo marcado ✎,
+  el PGN, el reenvío a Fair Play y la vuelta a lo leído—, y el contraste en claro y en oscuro). **Sin probar de verdad**: Google Vision con estas fotos (la función pide la sesión de
   una cuenta). Las planillas que se usaron para probar se transcribieron mirando las fotos; lo
   que Vision lea de la letra a mano puede ser peor, y los costos (1,5, 3, el promedio de 1,5)
   conviene ajustarlos con las primeras fotos de verdad.
