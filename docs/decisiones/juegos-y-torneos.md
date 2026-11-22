@@ -10980,6 +10980,49 @@ en una foto por `planilla-sintetica.js`, girada y con jugadas partidas), las jug
 aviso en claro y en oscuro. Se comprobó que salta con la página vieja y quitando las marcas o el
 aviso. **Sin probar de verdad**: Google Vision con la planilla del 17/11.
 
+### El pie impreso de la hoja no es de la partida (22/11)
+
+El dueño lo dijo el 22/11: «está cometiendo demasiados errores». Se midió con las dos lecturas de
+verdad de Google Vision que hay guardadas (`herramientas/lib/lectura-real-pareo*.js`): la de las dos
+planillas en una foto nítida daba 47 de 55 medias jugadas y **terminaba «ilegible»** aunque la
+partida estaba completa. Ahora da 53 de 55, completa, y tarda menos. Lo que se encontró, todo en
+`js/planilla-reconstruir.js`:
+
+- **El pie impreso entraba como jugadas.** La imprenta, un teléfono y «negro», impresos al pie de la
+  hoja, caen en el renglón 60: cada hoja quedaba de 120 celdas, con 60 vacías en medio. La partida
+  nunca «terminaba», se cortaba por ilegible, perdía la última jugada (28.Td2) y, por el camino,
+  **desde la jugada 18 seguía una sola de las dos hojas** (de ahí 22… Tae8 por Ted8 y 25… h5 por
+  Tab8). Ahora, al limpiar cada hoja, lo que viene después de dos renglones en blanco y no se
+  parece a ninguna jugada (`forma()`), o son menos de ocho celdas después de cinco renglones en
+  blanco, se quita. Lo que sí parece una jugada después del hueco se queda. «Descargar la lectura»
+  sigue trayendo las celdas tal cual, con el pie.
+- **«D+» | «3D7» era «Df3» | «Dd7».** La f a mano leída como «+» ya se arreglaba delante de un
+  número (`normalizar`), pero aquí Vision le pegó el 3 a la celda de las negras. `forma()` lee ese
+  «+» como f y el número vuelve a las blancas también cuando la celda de las negras queda igual de
+  parecida a una jugada, si la de las blancas pasa a serlo.
+- **Escribir sin desambiguar cuesta un poco** (`SIN_DESAMBIGUAR`, 0,2). Con «fe8» en la planilla
+  (Vision se comió la T de Tfe8), Tfe8 y Tde8 empataban, porque «fe8» está a una letra de «Te8», y
+  salía cualquiera. No pasa de «leída»: «Cd2» con dos caballos sigue saliendo sin marca (y dudosa
+  si de verdad podían ir los dos).
+- **Confusiones nuevas de la letra**, vistas en esas lecturas: «Od» por Dd7, «CFB» por Cf6, «96»
+  por a6, «Tas» por Ta8, «Te%» por Te8, «43» por d3.
+- **Más rápido**: la posición que deja cada jugada se guarda una vez y se juega con las casillas,
+  no con la SAN (para entender una SAN, chess.js escribe la de todas las jugadas legales). De 7,5 s
+  a 5,5 s en esa lectura.
+- **Lo que se probó y no quedó.** Limitar cuántas veces entra al haz la misma posición con las
+  celdas repartidas de otra forma, y contar el haz en posiciones: con el pie quitado no mejora
+  ninguna de las dos lecturas, con el tope en 4 falla «si una planilla deja de coincidir», con el
+  tope en 1 cae a 24 de 55 y contado en posiciones tarda el triple. Un haz más ancho (600) tampoco
+  da más con el pie quitado.
+- **Lo que sigue mal y por qué**: en la primera lectura, 6… Cc6 (Vision leyó solo «6», una sola
+  hoja); en la segunda, 26… Cf5 y 27.Tfe1 («c5» | «CES» y «Tfe» | «e»). Es el límite de lo que lee
+  Vision de la letra a mano: afinar más el corrector pide más lecturas de verdad («Descargar la
+  lectura», con «Corregir a mano» hecho, trae la respuesta buena).
+
+Lo prueba `verificar-planilla-reconstruir.js` (la partida completa con su última jugada, las dos
+hojas leídas hasta el final, Df3 Dd7, Tfe8, y el pie sin foto); se comprobó que salta quitando cada
+arreglo.
+
 ### Mesas de varios torneos, presencia y control de tiempos (Centroamericano)
 
 Lo que pidió el dueño después: que **un árbitro pueda tener mesas de torneos distintos**; que
