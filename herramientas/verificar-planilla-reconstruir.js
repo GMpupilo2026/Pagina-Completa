@@ -15,6 +15,8 @@
  *   - un borrón en medio se cruza sin perder jugadas (y lo que se puso ahí queda dudoso);
  *     una planilla manchada de ahí en adelante no se rellena con jugadas inventadas;
  *   - el pie impreso de la hoja no es de la partida, y con dos planillas se leen las dos hasta el final;
+ *   - una foto en perspectiva (renglones que crecen, columnas inclinadas) y una hoja con un renglón repetido;
+ *     la forma larga de los niños («Ce7xAd5»);
  *   - desde que todo es basura, se corta: «ilegible desde» la jugada justa, con lo que
  *     dice la planilla de ahí en adelante, y el PGN termina en «*» con el aviso;
  *   - la foto: las celdas de cada planilla salen por los números impresos, con la foto
@@ -210,6 +212,53 @@ ok("una sola planilla al principio y dos en la continuación: la segunda copia q
 const tres = R.encadenar([[Array(120).fill("e4")], [Array(120).fill("e5")], [["Cf3", "Cc6"]]]);
 ok("con tres planillas, la tercera empieza en la jugada 121", tres[0].length === 242 && tres[0][240] === "Cf3");
 ok("una foto de continuación sin nada escrito no cambia nada, y sin fotos no hay copias", JSON.stringify(R.encadenar([[hoja1], [], [["", ""]]])) === JSON.stringify([hoja1]) && R.encadenar([]).length === 0);
+
+console.log("\n=== Una foto en perspectiva, con un renglón repetido (Eliminatoria de Pérez Zeledón, 22/11) ===");
+// La foto se tomó de lado: los renglones de abajo son más altos que los de arriba y las columnas de números se
+// inclinan sin que los renglones giren. El lector daba 11 medias jugadas de 61.
+const LR3 = require("./lib/lectura-real-pareo-3.js");
+const real3 = R.hojasDeLaFoto(LR3.palabras);
+ok("encuentra las dos planillas, de 32 y 31 renglones", real3.hojas.length === 2 && real3.hojas[0].length === 63 && real3.hojas[1].length === 61, JSON.stringify(real3.hojas.map((h) => h.length)));
+ok("la hoja derecha no queda corrida un renglón: el encabezado «BLANCAS / NEGRAS» no es la jugada 1 (los renglones de abajo son más altos: el ajuste lleva curva)", !real3.hojas.some((h) => h.some((c) => /BLANCAS|NEGRAS/.test(c))) && real3.hojas[1][2] === "of3" && real3.hojas[1][3] === "Ach", real3.hojas[1].slice(0, 4).join(" | "));
+ok("las Negras de la hoja izquierda caen en SU renglón (5… Cc6, 8… Ac8, 10… Ab7, 12… Tc8): el renglón se mide con la columna de al lado, no se supone la foto girada", real3.hojas[0][9] === "Cc6" && real3.hojas[0][15] === "Ac8" && real3.hojas[0][19] === "Ab7" && real3.hojas[0][23] === "Tc8", [9, 15, 19, 23].map((i) => real3.hojas[0][i]).join(" | "));
+ok("un número impreso repetido o mal leído no entra a la celda de al lado («e5», no «e522»)", real3.hojas[0][1] === "e5" && real3.hojas[0][45] === "a4", real3.hojas[0][1] + " | " + real3.hojas[0][45]);
+const rec3 = R.reconstruir(Chess, real3.hojas);
+const sanes3 = rec3.jugadas.map((j) => j.san);
+const bien3 = LR3.partida.filter((s, i) => sanes3[i] === s).length;
+ok("la partida sale entera: 58 o más de las 61 medias jugadas (antes, 11) y sin «ilegible»", bien3 >= 58 && rec3.ilegibleDesde === null, bien3 + "/" + LR3.partida.length + " ilegible " + rec3.ilegibleDesde);
+ok("el renglón 4 repetido de la hoja izquierda se salta: 4.Cc3 Cc6, como en la derecha", sanes3[6] === "Nc3" && sanes3[7] === "Nc6", sanes3.slice(6, 8).join(" "));
+ok("termina en el mate de la planilla, 31.Da6#", sanes3[60] === "Qa6#", String(sanes3[60]));
+// La guía del haz: sin comparar lo que viene en una hoja y en la otra, el camino que se salta el renglón repetido
+// se cae del haz antes de ganar.
+const sinGuia = R.reconstruir(Chess, real3.hojas, { peso: 0 }).jugadas.map((j) => j.san);
+ok("…y eso depende de ordenar el haz por lo que dicen las dos hojas más adelante (sin esa guía salen menos de 50)", LR3.partida.filter((s, i) => sinGuia[i] === s).length < 50, String(LR3.partida.filter((s, i) => sinGuia[i] === s).length));
+
+console.log("\n=== Si la planilla termina en mate, la partida también ===");
+{
+    const vac = (h) => h.map((c) => (c === "_" ? "" : c));
+    const r = R.reconstruir(Chess, [vac(PR.pz_r2_m07.una), vac(PR.pz_r2_m07.otra)]);
+    const g = new Chess(); r.jugadas.forEach((j) => g.move(j.san));
+    ok("«Td1» con dos torres posibles y «Td8#» al final: sale 22.Tad1, la única con la que Td8 es mate", r.ilegibleDesde === null && g.in_checkmate() && r.jugadas[42].san === "Rad1", JSON.stringify([r.ilegibleDesde, g.in_checkmate(), r.jugadas[42] && r.jugadas[42].san, r.jugadas.length]));
+    // sin el «#» escrito no hay por qué preferirla: no se inventa un mate
+    const sinMarca = (h) => vac(h).map((c) => c.replace(/#|\+\+/g, ""));
+    const r2 = R.reconstruir(Chess, [sinMarca(PR.pz_r2_m07.una), sinMarca(PR.pz_r2_m07.otra)]);
+    ok("…y sin «#» en la planilla no se busca el mate (sale la de menor costo, como antes)", r2.jugadas[42].san === "Rdd1", String(r2.jugadas[42] && r2.jugadas[42].san));
+}
+
+console.log("\n=== La forma larga de los niños ===");
+{
+    const g = new Chess("r1bqkb1r/ppp1nppp/2n5/3Bp3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 5");
+    const m = g.moves({ verbose: true }).find((x) => x.san === "Nxd5");
+    const f = R.formasDe(m.san, m);
+    ok("«Ce7xAd5», «Ce7d5» y «Ne7xBd5» son formas de Cxd5; y «e2-e4» de e4", ["Ce7xAd5", "Ce7d5", "Ne7xBd5", "CxA"].every((t) => f.includes(R.normalizar(t))) && R.formasDe("e4", { piece: "p", from: "e2", to: "e4", flags: "b" }).includes(R.normalizar("e2-e4")), JSON.stringify(f));
+}
+ok("una «k» en medio es la «x» mal leída («Dkf6», «CKC»); al principio sigue siendo el rey («Kf1»)", R.normalizar("Dkf6") === "Df6" && R.normalizar("CKC") === "CC" && R.normalizar("Kf1") === "Kf1");
+{
+    const g = new Chess();
+    const larga = dos11.jugadas.map((j) => { const m = g.move(j.san); return /[kq]/.test(m.flags) ? (m.flags === "k" ? "0-0" : "0-0-0") : (m.piece === "p" ? "" : ES_[m.piece]) + m.from + (m.captured ? "x" + (m.captured === "p" ? "" : ES_[m.captured]) : "") + m.to; });
+    const r = R.reconstruir(Chess, [larga]);
+    ok("una planilla entera en forma larga («Cg1f3», «Af5xAd3») da la misma partida, sin nada corregido (al final, sin jugadas que desempaten, unas pocas dudosas)", fenFinal(r) === FIN_MESA11 && r.jugadas.length === 52 && cuenta(r, "corregida") === 0 && cuenta(r, "dudosa") <= 6, JSON.stringify([r.jugadas.length, cuenta(r, "corregida"), cuenta(r, "dudosa"), larga.slice(8, 12)]));
+}
 
 console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
 if (fallos) { console.log(`✗ ${fallos} fallaron.`); process.exit(1); }

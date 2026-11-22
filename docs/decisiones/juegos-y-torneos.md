@@ -11023,6 +11023,58 @@ Lo prueba `verificar-planilla-reconstruir.js` (la partida completa con su últim
 hojas leídas hasta el final, Df3 Dd7, Tfe8, y el pie sin foto); se comprobó que salta quitando cada
 arreglo.
 
+### La foto en perspectiva, el renglón repetido y la forma larga (22/11, segunda vuelta)
+
+El mismo 22/11, ya con el pie impreso arreglado, el dueño mandó la lectura descargada de una foto de la
+Eliminatoria Cantonal de Pérez Zeledón (U12, ronda 1, mesa 1): «sigue saliendo mal». Daba **11 medias
+jugadas de 61**; ahora da las 61, hasta el mate. La lectura quedó, sin el encabezado ni las firmas, en
+`herramientas/lib/lectura-real-pareo-3.js`. Lo que tenía, todo en `js/planilla-reconstruir.js`:
+
+- **Los renglones de abajo eran más altos que los de arriba** (de 50 a 57 px: la foto se tomó de lado).
+  El alto de cada renglón se ajustaba con una recta; los números de arriba se apartaban más de 0,4
+  renglones, se quitaban «como si fueran a mano» y la hoja derecha entera quedaba **corrida un renglón**
+  (el encabezado «BLANCAS / NEGRAS» salía como la jugada 1). Ahora el ajuste lleva curva (`curva()`: a +
+  b·u + c·u², con seis números o más; una curva exagerada vuelve a la recta) y se quita de a un número, el
+  que más se aparta.
+- **Las columnas se inclinaban y los renglones no.** Se suponía la foto girada: lo que la columna de
+  números se corre al bajar, el renglón lo sube al ir a la derecha. En perspectiva no es así, y las Negras
+  de la hoja izquierda caían medio renglón arriba o en ninguno (se perdieron 5… Cc6, 8… Ac8, 10… Ab7…).
+  Ahora la pendiente del renglón **se mide** con la columna del bloque de al lado (su número n ± 20 está
+  en el mismo renglón: `pendienteDeRenglon()`), y también el ancho del bloque en ese renglón. Solo sin
+  columna de al lado se supone la foto girada, como antes.
+- **Un número impreso repetido o mal leído** (un 21 como «24», un 22 dos veces) entraba a la celda de al
+  lado («e522»). Un número suelto que está en una columna de números no es una jugada (`esImpreso()`).
+- **Una hoja con un renglón repetido.** La hoja izquierda repite el renglón 4; la derecha no. El camino
+  que se salta esas dos celdas paga el salto ya y recién gana varias jugadas después: se caía del haz. Con
+  el haz en 150 salían de 6 a 42 de 61 según el día (cualquier cambio chico lo movía); con 1000, 58, en
+  50 s. Ahora el haz **se ordena** también por cuánto se parece lo que viene en una hoja y en la otra por
+  donde va cada una (`desalineo()`, seis celdas hacia adelante, sin la letra de la pieza, peso 0,25): no
+  entra al costo de la partida ni sabe de ajedrez. Con eso, 61 de 61 con el haz en 150 y en 7 s. Con peso
+  0,5 la lectura real del 18/11 perdía dos jugadas del final.
+- **La forma larga de los niños** («Cg1f3», «Ce7xAd5», «Db6xAe3+», «e2-e4»): es una forma más de cada
+  jugada (`formasDe`), con su casilla de salida, así «Cb1d2» dice cuál caballo. Cuesta un poco, como la
+  forma sin desambiguar: son largas y se parecen a cualquier garabato largo. Se probó quitarle la casilla
+  de salida al normalizar: perdía justamente cuál pieza va.
+- **Si la planilla termina en mate, la partida también.** Con «#» o «++» en la última celda de una hoja,
+  entre las partidas terminadas casi empatadas (hasta 2 de costo) se prefiere la que termina en mate. En
+  el U12, ronda 2, mesa 7, las dos hojas dicen «Td1» en la 22 (podían ir las dos torres) y «Td8#» al
+  final: solo con 22.Tad1 es mate. Sin «#» escrito no se busca ningún mate.
+- **Confusiones nuevas de la letra**: «£3» por f3, «TdG» por Td6, «AcH» y «Act» por Ac4, «Jh6» por Dh6,
+  «Q5» por a5; y una «k» en medio es la «x» mal leída («CKC», «Dkf6»).
+
+**Las 36 fotos de ese día, transcritas a mano.** El dueño pidió además ver qué se podía transcribir de
+las fotos que se estaban subiendo. Se leyeron las 36 (U12 y U20-U16, rondas 1 a 3) mirando cada foto
+celda por celda y pasando lo leído por `reconstruir()`: las 36 dan una partida legal completa y 25
+terminan en el mate que anota la planilla. Lo que se aprendió ahí es lo de la forma larga y lo del mate.
+Lo que el corrector no puede arreglar: partidas con jugadas ilegales de verdad (un enroque pasando por
+jaque, un rey que vuelve a enrocar) y planillas que se llenan en la jugada 60 con la partida sin terminar.
+Las transcripciones llevan nombres: **no van al repositorio**; del día solo quedó, en
+`planillas-reales.js`, lo escrito en la mesa 7 (las jugadas).
+
+Lo prueba `verificar-planilla-reconstruir.js` (77 comprobaciones): las celdas de la foto en perspectiva,
+la partida entera con su mate, que sin la guía del haz salen menos de 50, la forma larga y el mate
+preferido solo cuando está escrito. **Sin probar de verdad**: Google Vision con las otras 35 fotos.
+
 ### Mesas de varios torneos, presencia y control de tiempos (Centroamericano)
 
 Lo que pidió el dueño después: que **un árbitro pueda tener mesas de torneos distintos**; que

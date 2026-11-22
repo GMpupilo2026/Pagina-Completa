@@ -43,7 +43,10 @@
   const PARECIDAS = ["0O", "0o", "oO", "0D", "1l", "1I", "lI", "1i", "5s", "5S", "2z", "2Z", "6b", "8B", "9g", "gq", "4A", "ce", "ft", "hb", "nh", "7f", "38", "aA", "cC", "tT", "dD", "rR", "bB", "4a", "eC", "5f", "4u", "4y", "7z", "7t",
     // de las dos lecturas de verdad de Pareo (17 y 18/11): «Od» por Dd7, «CFB» por Cf6, «96» por a6, «Tas» por Ta8,
     // «Te%» por Te8, «43» por d3
-    "OD", "6B", "9a", "8s", "8S", "8%", "4d"];
+    "OD", "6B", "9a", "8s", "8S", "8%", "4d",
+    // de la primera foto de verdad de la Eliminatoria de Pérez Zeledón (22/11): «£3» por f3, «TdG» por Td6,
+    // «AcH» y «Act» por Ac4, «Jh6» por Dh6, «Q5» por a5
+    "£f", "6G", "4H", "4t", "JD", "Qa"];
   const CASI = new Set();
   PARECIDAS.forEach((p) => { CASI.add(p[0] + p[1]); CASI.add(p[1] + p[0]); });
   // La misma letra en mayúscula o minúscula casi no cuesta: hay planillas enteras con las piezas en minúscula
@@ -81,6 +84,8 @@
     // empataba con «E4» de la otra hoja: salía 1.e4, y el «e3» de las dos planillas en la jugada 3
     // se volvía c3.
     t = t.replace(/\+(?=[1-8])/g, "f");
+    // una «k» en medio es la «x» de la captura mal leída («CKC» por CxC, «Dkf6» por Dxf6); al principio es el rey
+    t = t.replace(/(.)[kK](?=.)/g, "$1x");
     t = t.replace(/[\s+#!?:=xX×*·.,'"\-–—]/g, "");
     if (/^[0oOD]{2,3}$/.test(t)) return t.length === 3 ? "OOO" : "OO";
     t = t.replace(/^P(?=[a-h])/, "");
@@ -105,6 +110,20 @@
         if (mov.piece === "p") formas.add(normalizar("Px" + L[mov.captured]));
       });
     }
+    // La forma larga de los niños, con la casilla de salida y hasta la pieza que se captura («Cg1f3», «Ce7xAd5»,
+    // «Db6xAe3+», «b5xc6», «e2-e4»). Con todo adentro no se parecía a ninguna jugada y la partida se perdía ahí
+    // (Eliminatoria de Pérez Zeledón, 22/11: U12, ronda 1, mesa 4). Va como una forma más de la jugada, con su
+    // casilla de salida: así «Cb1d2» no se confunde con el otro caballo.
+    if (mov && mov.from && mov.to && !/[kq]/.test(mov.flags || "")) {
+      [LETRA_EN, LETRA_ES].forEach((L) => {
+        const quien = mov.piece === "p" ? "" : L[mov.piece], corona = mov.promotion ? L[mov.promotion] : "";
+        const largas = [quien + mov.from + mov.to + corona];
+        if (mov.captured && mov.captured !== "p") largas.push(quien + mov.from + L[mov.captured] + mov.to + corona);
+        // también cuestan un poco (cortas): son largas y se parecen a cualquier garabato largo («Tadlab» quedaba
+        // tan cerca de «Ta1a2» como de Tad1)
+        largas.forEach((f) => { formas.add(f); if (cortas) cortas.add(f); });
+      });
+    }
     const en = normalizar(san), es = normalizar(PO.sanEnEspanol(san));
     const completas = new Set(formas);
     [en, es].forEach((f) => {
@@ -117,7 +136,7 @@
       const peon = f.match(/^[a-h]([a-h][1-8].*)$/);
       if (peon) formas.add(peon[1]);
     });
-    if (cortas) completas.forEach((f) => cortas.delete(f));
+    if (cortas) completas.forEach((f) => { if (f.length < 5) cortas.delete(f); });
     return [...formas].filter(Boolean);
   }
 
@@ -132,9 +151,14 @@
   // la planilla (Vision se comió la T de Tfe8), Tfe8 y Tde8 empataban, porque «fe8» está a una letra de «Te8», y salía
   // cualquiera de las dos. No pasa de ESTADO_LEIDA: «Cd2» sigue siendo una jugada leída tal cual.
   const SIN_DESAMBIGUAR = 0.2;
+  const MARGEN_MATE = 2;       // cuánto más puede costar la partida que termina en mate, si la planilla lo anota
+  const MIRAR = 6;             // celdas de cada hoja que se comparan hacia adelante para ordenar el haz
+  // cuánto pesa esa comparación al ordenar: con 0,5 la segunda lectura real de Pareo perdía dos jugadas del final
+  // (donde una hoja ya no dice nada parecido a la otra); con 0,25 quedan las dos lecturas como estaban
+  const PESO_DESALINEO = 0.25;
 
   function reconstruir(Chess, hojasCrudas, opciones) {
-    const opt = Object.assign({ haz: 150, alProgresar: null }, opciones || {});
+    const opt = Object.assign({ haz: 150, mirar: MIRAR, peso: PESO_DESALINEO, alProgresar: null }, opciones || {});
     // las celdas vacías del final no cuentan
     const hojas = (hojasCrudas || []).map((h) => {
       const celdas = (h || []).map((x) => String(x || "").trim());
@@ -154,6 +178,29 @@
       return celdas;
     }).filter((h) => h.length);
     const lecturas = hojas.map((h) => h.map(normalizar));
+    // Con dos planillas: qué tan distinto es lo que viene en una y en la otra, por dónde va cada una. Solo ORDENA
+    // el haz (no entra al costo de la partida): cuando una hoja tiene un renglón de más o de menos, el camino que
+    // se lo salta paga el salto ya y recién gana varias jugadas después; para entonces se había caído del haz.
+    // Si saltándolo las dos hojas vuelven a decir lo mismo, vale la pena llevarlo. No sabe de ajedrez: compara lo
+    // escrito, sin la letra de la pieza (una hoja puede ir en inglés y la otra en español).
+    const colas = lecturas.map((h) => h.map((t) => (t.length >= 3 ? t.replace(/^[KQRBNTCAD]/, "") : t).toLowerCase()));
+    const cacheDesalineo = new Map();
+    function desalineo(ptr) {
+      if (hojas.length < 2 || !opt.peso) return 0;
+      const clave = ptr.join(",");
+      let d = cacheDesalineo.get(clave);
+      if (d === undefined) {
+        d = 0;
+        for (let a = 0; a < hojas.length; a++) for (let b = a + 1; b < hojas.length; b++) {
+          for (let i = 0; i < opt.mirar; i++) {
+            const x = colas[a][ptr[a] + i], y = colas[b][ptr[b] + i];
+            if (x && y && !sinDato(x) && !sinDato(y)) d += Math.min(2, distancia(x, y));
+          }
+        }
+        cacheDesalineo.set(clave, d);
+      }
+      return d;
+    }
     const largo = Math.max(0, ...hojas.map((h) => h.length));
     if (!hojas.length) return { jugadas: [], ilegibleDesde: 0, resto: [], hojas: 0, motivo: "No se encontró nada escrito en la planilla." };
 
@@ -256,7 +303,8 @@
         }
       }
       if (!hijos.length) { atascado = { ply, haz }; break; }
-      hijos.sort((a, b) => a.total - b.total);
+      hijos.forEach((h) => { h.orden = h.fin ? h.total : h.total + opt.peso * desalineo(h.ptr); });
+      hijos.sort((a, b) => a.orden - b.orden);
       const vistos = new Set();
       const siguiente = [];
       for (const h of hijos) {
@@ -284,7 +332,17 @@
     // La mejor: entre las terminadas, la de menor costo; si se cortó, la mejor de las que había.
     const candidatas = atascado ? atascado.haz.filter((e) => e.prev || e.ply === 0) : haz;
     const orden = candidatas.slice().sort((a, b) => (b.fin - a.fin) || (a.total - b.total));
-    const mejor = orden[0];
+    let mejor = orden[0];
+    // Si la planilla termina en mate («#» o «++» en su última celda), entre las partidas terminadas que quedan casi
+    // empatadas se prefiere la que SÍ termina en mate: «Td1» escrito cuando podían ir las dos torres decide, tres
+    // jugadas después, si «Td8#» es mate o solo jaque (Eliminatoria de Pérez Zeledón, 22/11: U12, ronda 2, mesa 7).
+    if (!atascado && mejor.fin && hojas.some((h) => /#|\+\+/.test(h[h.length - 1]))) {
+      const esMate = (e) => new Chess(e.fen).in_checkmate();
+      if (!esMate(mejor)) {
+        const conMate = orden.find((e) => e.fin && e.total <= mejor.total + MARGEN_MATE && esMate(e));
+        if (conMate) mejor = conMate;
+      }
+    }
     const cadena = (e) => { const out = []; for (let x = e; x && x.san; x = x.prev) out.push(x); return out.reverse(); };
     let pasos = cadena(mejor);
 
@@ -298,7 +356,7 @@
     // Las jugadas en las que otra partida casi igual de buena dice otra cosa: dudosas.
     const alternativas = new Map();
     if (!ilegibleDesde && ilegibleDesde !== 0) {
-      orden.slice(1).filter((e) => e.fin && e.total <= mejor.total + 1).slice(0, 5).forEach((otra) => {
+      orden.filter((e) => e !== mejor && e.fin && e.total <= mejor.total + 1).slice(0, 5).forEach((otra) => {
         const p = cadena(otra);
         p.forEach((x, i) => { if (pasos[i] && x.san !== pasos[i].san && !alternativas.has(i)) alternativas.set(i, x.san); });
       });
@@ -436,32 +494,58 @@
     const hojas = grupos.map((g) => {
       g.forEach((c, i) => {
         c.ancho = g[i + 1] && g[i + 1].bloque === c.bloque + 1 ? g[i + 1].xMedio - c.xMedio : anchoTipico || c.paso * 7.2;
+        // la columna del bloque de al lado en la misma hoja: su renglón n ± 20 es el MISMO renglón de la hoja
+        c.sig = g[i + 1] && g[i + 1].bloque === c.bloque + 1 ? g[i + 1] : null;
+        c.ant = g[i - 1] && g[i - 1].bloque === c.bloque - 1 ? g[i - 1] : null;
       });
       return { columnas: g, celdas: [] };
     });
     // En qué hoja, renglón y lado cae un punto (cx, cy); con la x del número de ese renglón y el
     // ancho del bloque, para saber dónde empieza y termina cada celda.
+    // Hacia dónde corre un renglón al ir a la derecha. Con la columna de al lado se MIDE: su número n ± 20 está
+    // en el mismo renglón. Sin ella se supone la foto girada (lo que la columna se corre en x al bajar, el renglón
+    // lo sube al ir a la derecha). No es lo mismo: en una foto en perspectiva la columna se inclina y los renglones
+    // siguen derechos, y suponiéndola girada las Negras caían medio renglón arriba, o en ninguno (22/11).
+    const pendienteDeRenglon = (c, n) => {
+      const socia = c.sig || c.ant;
+      if (socia) {
+        const m = n + (socia.bloque - c.bloque) * 20, dx = xDe(socia, m) - xDe(c, n);
+        if (Math.abs(dx) > 1) return (yDe(socia, m) - yDe(c, n)) / dx;
+      }
+      return -pendienteDe(c.x, n - c.n0) / pendienteDe(c.y, n - c.n0);
+    };
+    // El ancho del bloque en ese renglón (en perspectiva, abajo es más ancho que arriba).
+    const anchoEn = (c, n) => {
+      const a = c.sig ? xDe(c.sig, n + 20) - xDe(c, n) : c.ant ? xDe(c, n) - xDe(c.ant, n - 20) : c.ancho;
+      return a > c.ancho * 0.5 && a < c.ancho * 2 ? a : c.ancho;
+    };
+    // En qué hoja, renglón y lado cae un punto (cx, cy); con la x del número de ese renglón y el
+    // ancho del bloque, para saber dónde empieza y termina cada celda.
+    const enColumna = (c, cx, cy) => {
+      let n = filaDeY(c, cy);
+      for (let vuelta = 0; vuelta < 3; vuelta++) n = filaDeY(c, cy - pendienteDeRenglon(c, n) * (cx - xDe(c, n)), n);
+      const xNum = xDe(c, n), ancho = anchoEn(c, n);
+      return { n, xNum, ancho, rel: (cx - xNum) / ancho };   // rel: 0 el número, 1 la columna siguiente
+    };
     const ubicar = (cx, cy) => {
       let mejor = null;
       hojas.forEach((h, hi) => h.columnas.forEach((c) => {
-        // La foto torcida: la columna de números se corre en x al bajar (xPaso), y al ir a la
-        // derecha la altura cambia en la misma proporción. Se endereza antes de ver el renglón.
-        const inclinacion = c.xPaso / c.paso;
-        let n = (cy - c.a) / c.paso, xNum = c.xA + c.xPaso * n;
-        for (let vuelta = 0; vuelta < 2; vuelta++) {
-          n = (cy + (cx - xNum) * inclinacion - c.a) / c.paso;   // renglón (con decimales)
-          xNum = c.xA + c.xPaso * n;                              // dónde está el número en ese renglón
-        }
-        const rel = (cx - xNum) / c.ancho;                  // 0: el número, 1: la columna siguiente
+        const { n, xNum, ancho, rel } = enColumna(c, cx, cy);
         const desde = c.bloque * 20 + 1, hasta = desde + 19;
         if (n < desde - 0.6 || n > hasta + 0.6 || rel < 0.08 || rel > 0.99) return;
         const fila = Math.round(n);
         const dist = Math.abs(n - fila);
         if (dist > 0.45) return;
-        if (!mejor || dist < mejor.dist) mejor = { hi, fila, negras: rel >= NEGRAS_DESDE, dist, xNum, ancho: c.ancho };
+        if (!mejor || dist < mejor.dist) mejor = { hi, fila, negras: rel >= NEGRAS_DESDE, dist, xNum, ancho };
       }));
       return mejor;
     };
+    // Un número suelto que está EN una columna de números es un número impreso (repetido por el lector, o mal
+    // leído: un 21 como «24»), no una jugada: metido en la celda de al lado daba «e522».
+    const esImpreso = (w) => /^\d{1,2}$/.test(w.t) && hojas.some((h) => h.columnas.some((c) => {
+      const { n, rel } = enColumna(c, w.cx, w.cy);
+      return Math.abs(rel) < 0.05 && n > c.bloque * 20 + 0.4 && n < c.bloque * 20 + 20.6;
+    }));
     const poner = (w, u) => {
       const i = (u.fila - 1) * 2 + (u.negras ? 1 : 0);
       // dónde empieza y termina la palabra dentro del bloque (0: el número, 1: el bloque siguiente)
@@ -469,7 +553,7 @@
       (hojas[u.hi].celdas[i] = hojas[u.hi].celdas[i] || []).push(p);
     };
     ws.forEach((w) => {
-      if (usadas.has(w)) return;
+      if (usadas.has(w) || esImpreso(w)) return;
       const u = ubicar(w.cx, w.cy);
       if (!u) return;
       partirPalabra(w, u).forEach((p) => { const up = p === w ? u : ubicar(p.cx, p.cy); if (up) poner(p, up); });
@@ -505,6 +589,46 @@
     };
   }
 
+  /* Dónde cae cada renglón de una columna de números: por mínimos cuadrados (así un número que el lector no vio
+     no estorba), y con CURVA cuando hay bastantes números. Una foto tomada de lado sale en perspectiva: los
+     renglones de abajo son más altos que los de arriba (de 50 a 57 px en la primera foto de verdad de la
+     Eliminatoria de Pérez Zeledón, 22/11). Con una recta, los de arriba se apartaban más de 0,4 renglones, se
+     quitaban como si fueran números a mano, y la hoja entera quedaba corrida un renglón (el encabezado
+     «BLANCAS / NEGRAS» salía como la jugada 1). La curva es a + b·u + c·u², con u = renglón − n0. */
+  function curva(fichas, f, n0) {
+    const us = fichas.map((w) => +w.t - n0), vs = fichas.map(f), n = us.length;
+    const media = (l) => l.reduce((a, b) => a + b, 0) / n;
+    const recta = () => {
+      const mu = media(us), mv = media(vs);
+      let suv = 0, suu = 0;
+      for (let i = 0; i < n; i++) { suv += (us[i] - mu) * (vs[i] - mv); suu += (us[i] - mu) ** 2; }
+      const b = suu ? suv / suu : 0;
+      return [mv - b * mu, b, 0];
+    };
+    if (n < 6 || Math.max(...us) - Math.min(...us) < 8) return recta();
+    // ecuaciones normales de 1, u, u²
+    let s1 = 0, s2 = 0, s3 = 0, s4 = 0, t0 = 0, t1 = 0, t2 = 0;
+    for (let i = 0; i < n; i++) { const u = us[i], v = vs[i], u2 = u * u; s1 += u; s2 += u2; s3 += u2 * u; s4 += u2 * u2; t0 += v; t1 += u * v; t2 += u2 * v; }
+    const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const M = [[n, s1, s2], [s1, s2, s3], [s2, s3, s4]], T = [t0, t1, t2];
+    const d = det(M);
+    if (!d) return recta();
+    const col = (k) => det(M.map((fila, i) => fila.map((x, j) => (j === k ? T[i] : x)))) / d;
+    const r = [col(0), col(1), col(2)];
+    // una curva exagerada (el renglón cambiaría de alto a más del doble de un extremo a otro) es ruido: la recta
+    return Math.abs(r[2]) * 20 > Math.abs(r[1]) * 0.35 ? recta() : r;
+  }
+  const valor = (k, u) => k[0] + k[1] * u + k[2] * u * u;
+  const pendienteDe = (k, u) => k[1] + 2 * k[2] * u;
+  // de una columna: la altura y la x del número del renglón n, y el renglón (con decimales) de una altura
+  const yDe = (c, n) => valor(c.y, n - c.n0);
+  const xDe = (c, n) => valor(c.x, n - c.n0);
+  function filaDeY(c, y, desde) {
+    let n = desde === undefined ? c.n0 + (y - c.y[0]) / c.y[1] : desde;
+    for (let v = 0; v < 4; v++) { const p = pendienteDe(c.y, n - c.n0); if (p <= 0) break; n -= (yDe(c, n) - y) / p; }
+    return n;
+  }
+
   /* Las columnas de números impresos: números alineados en vertical, del mismo
      bloque (1-20, 21-40 o 41-60), con la altura de cada renglón ajustada por
      mínimos cuadrados (así un número que el lector no vio no estorba). */
@@ -527,32 +651,30 @@
     const porRaiz = new Map();
     numeros.forEach((w, i) => { const r = raizDe(i); if (!porRaiz.has(r)) porRaiz.set(r, { fichas: [] }); porRaiz.get(r).fichas.push(w); });
     const grupos = [...porRaiz.values()];
-    const ajuste = (fichas, f) => {
-      const n = fichas.length, xs = fichas.map((w) => +w.t), ys = fichas.map(f);
-      const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
-      let sxy = 0, sxx = 0;
-      for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; }
-      const b = sxx ? sxy / sxx : 0;
-      return { a: my - b * mx, b };
-    };
     const columnas = [];
     grupos.forEach((g) => {
       const cuenta = [0, 0, 0];
       g.fichas.forEach((w) => cuenta[Math.floor((+w.t - 1) / 20)]++);
       const bloque = cuenta.indexOf(Math.max(...cuenta));
       let fichas = g.fichas.filter((w) => Math.floor((+w.t - 1) / 20) === bloque);
-      // un número escrito a mano que cayó en la columna no debe torcer el ajuste
-      for (let vuelta = 0; vuelta < 3 && fichas.length >= 4; vuelta++) {
-        const y = ajuste(fichas, (w) => w.cy);
-        if (y.b <= 0) { fichas = []; break; }
-        const quedan = fichas.filter((w) => Math.abs(w.cy - (y.a + y.b * +w.t)) < y.b * 0.4);
-        if (quedan.length === fichas.length) break;
-        fichas = quedan;
+      const n0 = bloque * 20 + 10.5;
+      // Un número escrito a mano que cayó en la columna, o uno impreso mal leído (un 9 como «6»), no debe torcer
+      // el ajuste: se quita el que más se aparta, de a uno, mientras se aparte más de 0,4 renglones.
+      let y = null;
+      for (let vuelta = 0; vuelta < 8 && fichas.length >= 4; vuelta++) {
+        y = curva(fichas, (w) => w.cy, n0);
+        if (y[1] <= 0) { fichas = []; break; }
+        let peor = null;
+        fichas.forEach((w) => { const d = Math.abs(w.cy - valor(y, +w.t - n0)) / Math.max(1, pendienteDe(y, +w.t - n0)); if (d > 0.4 && (!peor || d > peor.d)) peor = { w, d }; });
+        if (!peor) break;
+        fichas = fichas.filter((w) => w !== peor.w);
       }
       if (fichas.length < 4) return;
-      const y = ajuste(fichas, (w) => w.cy), x = ajuste(fichas, (w) => w.cx);
-      if (y.b <= 0) return;
-      columnas.push({ bloque, fichas, a: y.a, paso: y.b, xA: x.a, xPaso: x.b, xMedio: x.a + x.b * (bloque * 20 + 10) });
+      y = curva(fichas, (w) => w.cy, n0);
+      if (y[1] <= 0) return;
+      const c = { bloque, fichas, n0, y, x: curva(fichas, (w) => w.cx, n0), paso: y[1] };
+      c.xMedio = c.x[0];
+      columnas.push(c);
     });
     return columnas;
   }
