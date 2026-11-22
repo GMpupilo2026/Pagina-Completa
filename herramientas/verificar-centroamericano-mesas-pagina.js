@@ -353,6 +353,34 @@ const CONTRASTE = `(sel) => {
     igual("cada toque es una vez: el contador del botón pasa a «2» (sin «×», solo el número) y el nombre accesible dice cuántas van", await p.evaluate(() => [document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"]').getAttribute("aria-label"), document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .sr-only').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').getAttribute("aria-hidden")]), ["2", "Anotar que Acuña Porras Fabio se levantó de la mesa (van 2)", "Se levantó: 2 veces", "true"]);
     await p.click("#anotado summary");
     igual("queda en la bitácora de la mesa con su hora, dos veces, y dice QUIÉN se levantó (nombre y color) y que fue «Se levantó», no una nota cualquiera", await p.$$eval("#anotado-filas tr", (l) => l.filter((tr) => /se levantó de la mesa/.test(tr.textContent)).map((tr) => [tr.children[1].textContent, tr.children[2].textContent, tr.children[3].textContent])), [["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"], ["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"]]);
+
+    console.log("\n=== Los filtros de lo anotado ===");
+    await p.evaluate(() => { document.getElementById("anotado").open = true; });
+    const filasAnotado = () => p.$$eval("#anotado-filas tr", (l) => l.map((tr) => tr.children[2].textContent.replace(" (anulada)", "")));
+    const botonesFiltro = () => p.$$eval("#anotado-grupos .cam-filtro", (l) => l.map((b) => [b.dataset.grupo, b.textContent.replace(/\s+/g, " ").trim(), b.getAttribute("aria-pressed")]));
+    const todasAnotado = await filasAnotado();
+    const cuantas = (re) => todasAnotado.filter((x) => re.test(x)).length;
+    igual("hay un botón por grupo que tiene líneas, cada uno con su cuenta ESCRITA, y «Todo» va marcado",
+        (await botonesFiltro()).filter((b) => ["", "resultado", "ilegal", "levanto"].includes(b[0])),
+        [["", "Todo (" + todasAnotado.length + ")", "true"], ["resultado", "Resultados (" + cuantas(/^(Resultado|Corrección)/) + ")", "false"], ["ilegal", "Ilegales e irregularidades (" + cuantas(/^(Ilegal|Irregularidad)/) + ")", "false"], ["levanto", "Se levantó (2)", "false"]]);
+    igual("un grupo sin ninguna línea no sale (nadie ha llegado tarde todavía)", (await botonesFiltro()).some((b) => b[0] === "tarde"), false);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="ilegal"]');
+    igual("«Ilegales e irregularidades» deja solo esas (las anuladas también: el registro no se esconde), marca el botón y dice cuántas se ven",
+        [await filasAnotado(), (await botonesFiltro()).filter((b) => b[2] === "true").map((b) => b[0]), await p.textContent("#anotado-cuenta"), await p.$eval("#anotado-quitar", (b) => b.checkVisibility())],
+        [["Irregularidad", "Ilegal", "Ilegal"], ["ilegal"], "Se ven 3 de " + todasAnotado.length + " líneas.", true]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="levanto"]');
+    igual("«Se levantó» deja solo las dos veces que se levantó", await filasAnotado(), ["Se levantó", "Se levantó"]);
+    await p.selectOption("#anotado-mesa", "1");
+    igual("con la mesa 1 elegida no queda ninguna (se levantó el de la mesa 2): lo dice, y la cuenta de cada botón pasa a ser la de esa mesa",
+        [await filasAnotado(), await p.$eval("#anotado-vacio", (x) => [x.checkVisibility(), x.textContent]), (await botonesFiltro()).find((b) => b[0] === "levanto")[1]], [[], [true, "Nada con ese filtro."], "Se levantó (0)"]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="resultado"]');
+    igual("y los resultados de la mesa 1 son solo los de la mesa 1", await p.$$eval("#anotado-filas tr", (l) => [l.length > 0, l.every((tr) => tr.children[1].textContent === "1" && /^(Resultado|Corrección)/.test(tr.children[2].textContent))]), [true, true]);
+    await p.click("#anotado-quitar");
+    igual("«Quitar los filtros» vuelve a todo y se esconde", [await filasAnotado(), await p.$eval("#anotado-quitar", (b) => b.checkVisibility()), await p.textContent("#anotado-cuenta"), await p.inputValue("#anotado-mesa")], [todasAnotado, false, "", ""]);
+    const B2 = require("../js/centroamericano-bitacora.js");
+    igual("cada línea cae en un solo grupo: el control de tiempos, la llegada tarde y el comunicado no son «notas» cualquiera",
+        [{ tipo: "correccion" }, { tipo: "irregularidad" }, { tipo: "nota", articulo: "Control de tiempos" }, { tipo: "nota", texto: "Control de tiempos de la mesa 7 · Blancas" }, { tipo: "nota", articulo: "Llegó tarde" }, { tipo: "nota", articulo: "Levantó" }, { tipo: "nota", articulo: "Comunicado" }, { tipo: "nota", texto: "Se fue la luz" }, { tipo: "incidencia" }].map(B2.grupoDe),
+        ["resultado", "ilegal", "tiempo", "tiempo", "tarde", "levanto", "comunicado", "nota", "nota"]);
     await p.click(acc(2, "negras", "anular-levanto"));
     await p.waitForSelector("dialog[open]");
     igual("se puede anular la última (por un toque de más): pregunta primero", await p.evaluate(() => /la última vez que se levantó/.test(document.querySelector("dialog[open]").textContent)), true);
