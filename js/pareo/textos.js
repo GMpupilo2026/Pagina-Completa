@@ -751,6 +751,7 @@
     categoriaNinguna: ["Nació en {a}: no entra en ninguna categoría de los JDE de {j}. Revisa la fecha.", "Born in {a}: they fit no JDE category for {j}. Check the date."],
     categoriaElegir: ["Elige la categoría de la lista: según el año de nacimiento salen solo las que puede jugar.", "Pick the category from the list: with the birth year, only the ones they can play are shown."],
     tardioCategoria: ["{n} está inscrito en la categoría {c}, pero nació en {a}: le corresponde {p} (art. 17 y 18). Revísalo antes de que juegue.", "{n} is entered in category {c}, but was born in {a}: their category is {p} (art. 17 and 18). Check it before they play."],
+    partidaAprobadaLlego: ["Llegó la partida de la mesa {m} (ronda {r}), aprobada por la organización: ya está en el torneo y sale en su página pública.", "The game of board {m} (round {r}) arrived, approved by the organisers: it is now in the tournament and on its public page."],
     notaAdjuntoLlego: ["Llegó una nota de {a} para el informe (en las incidencias de la ronda).", "A note from {a} arrived for the report (in the round's incidents)."],
     eventoCertificados: ["Certificados de los árbitros", "Arbiters' certificates"],
     certificadosNadie: ["Ningún torneo del evento tiene árbitro anotado: ponlo en «Torneo».", "No tournament in the event has an arbiter: add it under “Tournament”."],

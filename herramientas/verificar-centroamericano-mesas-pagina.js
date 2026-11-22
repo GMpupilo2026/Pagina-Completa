@@ -2172,6 +2172,53 @@ const CONTRASTE = `(sel) => {
     await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
     igual("«Volver a lo leído de la foto» deja la partida como la leyó el lector, sin gastar otra lectura, y la manda otra vez a Fair Play", [await filaLp.locator(".cam-lp-ilegible strong").textContent(), await filaLp.locator('[data-accion="deshacer-mano"]').count(), await filaLp.locator(".cam-lp-mano").count(), lecturasVision, (await cuentaFp()).slice(enviosAntes)],
         ["⚠ Ilegible desde la jugada 17 de las blancas.", 0, 0, 2, [31, 32]]);
+    // «Aprobar y publicar»: solo en los torneos de Pareo Integral; la partida va por la función de la base a la cola de Pareo
+    igual("en un torneo de chess-results no hay «Aprobar y publicar» (no tiene página de Pareo Integral donde salir)", await filaLp.locator('[data-accion="aprobar-pgn"]').count(), 0);
+    const PAREO_ID = "316d073e-54fb-41f5-83b3-80e308504918";
+    await q.evaluate((id) => { Object.assign(window.__torneos.find((t) => t.tnr === "1529733"), { fuente: "pareo", pareo_id: id }); window.__publicados.push({ id, datos: { mesaInicial: 2, rondas: [{ mesas: [] }, { mesas: [] }, { mesas: [{ b: "a", n: "b" }] }] } }); }, PAREO_ID);
+    // la página vuelve a leer los torneos al cambiar de modo: ida y vuelta por «Modo ensayo»
+    const releerTorneos = async () => { for (let i = 0; i < 2; i++) { await q.evaluate(() => document.getElementById("modo-ensayo").click()); await q.waitForTimeout(700); } await q.waitForSelector("#planillas tr.cam-pl-fila"); };
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click(); else for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector('.cam-lp-fila [data-accion="aprobar-pgn"]');
+    igual("en un torneo de Pareo Integral sale «Aprobar y publicar», dice que todavía no la ve el público y trae el enlace a la página pública del torneo",
+        [await filaLp.locator('[data-accion="aprobar-pgn"]').textContent(), await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await filaLp.locator('[data-accion="ver-pagina-torneo"]').getAttribute("href")],
+        ["Aprobar y publicar", "Todavía no está aprobada: el público no la ve.", "torneos-pareo.html#t=" + PAREO_ID + "&v=rondas"]);
+    await filaLp.locator('[data-accion="aprobar-pgn"]').click();
+    await q.waitForSelector("dialog[open]");
+    igual("antes de publicar pregunta, con la mesa y los jugadores, y avisa que está incompleta; el botón dice lo que hace", await q.evaluate(() => { const d = document.querySelector("dialog[open]"); return [d.textContent.includes("mesa 2 (Harvey Ian vs Acuña Porras Fabio, ronda 3)"), d.textContent.includes("a la vista del público"), d.textContent.includes("Está incompleta: llega hasta la jugada 16 de las negras."), [...d.querySelectorAll("button")].map((b) => b.textContent.trim()).filter((t) => /Aprobar|Todav/.test(t))]; }),
+        [true, true, true, ["Todavía no", "Aprobar y publicar"]]);
+    await q.locator("dialog[open] button", { hasText: "Todavía no" }).click();
+    igual("«Todavía no» no manda nada", await q.evaluate(() => (window.__aprobadas || []).length), 0);
+    await q.evaluate(() => { window.__aprobarFalla = "Ese torneo no es de tu evento"; });
+    await filaLp.locator('[data-accion="aprobar-pgn"]').click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /No se pudo aprobar/.test(document.querySelector(".cam-lp-aprobada-estado").textContent));
+    igual("si la base la rechaza, lo dice con su motivo y no queda como aprobada", [await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await filaLp.locator('[data-accion="aprobar-pgn"]').isEnabled()], ["No se pudo aprobar: Ese torneo no es de tu evento. No se publicó nada.", true]);
+    await q.evaluate(() => { window.__aprobarFalla = null; });
+    await filaLp.locator('[data-accion="aprobar-pgn"]').click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /Va en camino/.test(document.querySelector(".cam-lp-aprobada-estado").textContent));
+    const aprobada = await q.evaluate(() => window.__aprobadas[window.__aprobadas.length - 1]);
+    igual("al aprobar, la base recibe el torneo, la ronda, la mesa física y el PGN (con los jugadores, sin las marcas de «dudosa»)",
+        [aprobada.p_tnr, aprobada.p_ronda, aprobada.p_mesa, aprobada.p_pgn.includes('[White "Harvey Ian"]'), /\n1\. e4 c6 /.test(aprobada.p_pgn), aprobada.p_pgn.includes("{dudosa}")], ["1529733", 3, 2, true, true, false]);
+    igual("queda «aprobada», dice que va en camino a Pareo Integral y ya no ofrece aprobarla otra vez", [/^✓ Aprobada .*Va en camino: Pareo Integral la toma/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), await filaLp.locator('[data-accion="aprobar-pgn"]').count()], [true, 0]);
+    // el Pareo del principal la tomó y la publicó: mesa física 2 con mesa inicial 2 → la primera de la ronda 3
+    await q.evaluate((pgn) => { window.__publicados[0].datos.rondas[2].mesas[0].pgn = pgn; }, aprobada.p_pgn);
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForFunction(() => /Ya está en Pareo Integral/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    igual("cuando ya salió en el torneo publicado, lo dice (y sigue aprobada al abrirla otra vez)", /^✓ Aprobada .*Ya está en Pareo Integral y en la página pública del torneo\.$/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), true);
+    igual("en claro, el estado de la aprobación y su enlace dan 4,5:1 o más", Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-aprobada-estado, .cam-lp-aprobar a") + ")")) >= 4.5, true);
+    if (process.env.CAPTURA) { await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-aprobar-pgn.png", fullPage: true }); }
+    // si después se corrige, lo publicado es lo anterior: lo dice y deja aprobar otra vez
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 31);
+    igual("si la partida cambia después de aprobarla, dice que el público ve la anterior y deja aprobarla otra vez", [(await filaLp.locator(".cam-lp-aprobada-estado").textContent()).startsWith("⚠ La partida cambió después de aprobarla"), await filaLp.locator('[data-accion="aprobar-pgn"]').textContent()], [true, "Aprobar y publicar otra vez"]);
+    await q.evaluate(() => { const t = window.__torneos.find((x) => x.tnr === "1529733"); delete t.fuente; delete t.pareo_id; });
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click();
     await botonPgn(2).click();
     await q.evaluate(() => { document.getElementById("drive-conectar-caja").open = true; });
     await q.fill("#drive-url", "https://script.google.com/macros/s/" + "A".repeat(30) + "/exec");

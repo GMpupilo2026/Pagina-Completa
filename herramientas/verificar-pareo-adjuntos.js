@@ -232,6 +232,18 @@ async function pruebaBase(browser) {
   ok(g.rondas[0].mesas[2].porAdjunto === "PRUEBA MESA", "con el toque de la Mesa del árbitro (canal del torneo publicado), su resultado entra ya, a nombre del árbitro de la Mesa");
   ok(pedidos.filter((x) => x.accion === "cola" || x.accion === "cola_borrar").every((x) => x.mesa === true),
     "y cada lectura y borrado de la cola dice que entiende las filas de la Mesa (sin eso, la función no se las da ni las deja borrar)");
+  // La partida que aprobó la organización del evento («Planillas y Drive» de la Mesa del árbitro): fila sin código ni
+  // asignación, evento «partida». Una con una jugada ilegal no entra; la buena queda en la mesa y pisa la de la cámara.
+  cola = [{ id: 12, codigo: null, evento: "partida", ronda: 1, datos: { mesa: 2, pgn: "1. e4 e5 2. Dd9 *" } },
+    { id: 13, codigo: null, evento: "partida", ronda: 1, datos: { mesa: 1, pgn: '[White "PRUEBA"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *' } }];
+  await page.evaluate((c) => window.__llega(c, "cola", {}), "pareo-cola-11111111-2222-3333-4444-555555555555");
+  [g] = await P.esperarGuardado(page, (l) => !!l[0].rondas[0].mesas[0].pgn);
+  igual("la partida aprobada por la organización entra a su mesa (comprobada jugada por jugada) y la que trae una jugada ilegal no",
+    [g.rondas[0].mesas[0].pgn, g.rondas[0].mesas[0].pgnCamara, g.rondas[0].mesas[1].pgn], ['[White "PRUEBA"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *', undefined, undefined]);
+  await page.waitForTimeout(500);
+  igual("y se borra de la cola hasta la última", pedidos.filter((x) => x.accion === "cola_borrar").pop().hasta, 13);
+  ok(pedidos.filter((x) => x.accion === "cola" || x.accion === "cola_borrar").every((x) => x.partidas === true),
+    "y cada lectura y borrado de la cola dice que entiende las partidas aprobadas (sin eso, la función no se las da ni las deja borrar)");
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();
 

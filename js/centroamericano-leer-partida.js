@@ -16,7 +16,8 @@
    Lo leído de una foto se guarda en este navegador (por foto): volver a abrirla no gasta otra
    lectura; «Volver a leer la foto» sí. «Corregir a mano» deja cambiar, agregar o quitar jugadas en un
    cuadro (cada una se comprueba con chess.js; la que no es legal no se guarda): lo corregido queda en este
-   navegador, marcado ✎, va al PGN y otra vez a Fair Play. «Descargar la lectura» baja lo que devolvió Vision y lo que
+   navegador, marcado ✎, va al PGN y otra vez a Fair Play. En un torneo de Pareo Integral, «Aprobar y
+   publicar» manda la partida revisada a Pareo Integral y, de ahí, a la página pública del torneo. «Descargar la lectura» baja lo que devolvió Vision y lo que
    salió de eso, para afinar el corrector con lecturas de verdad. Una partida de la transmisión que ya terminó también se
    guarda; la que sigue en juego se vuelve a pedir. Nada de esto anota ni cambia ningún
    resultado: es para revisar. Ver «Leer la partida de las planillas» en
@@ -252,6 +253,27 @@
         datos.resultadoMano = c.resultado;
     }
 
+    // ------------------------------------------------------------------ aprobar y publicar
+
+    /* Solo los torneos de Pareo Integral: la partida aprobada viaja por la cola de Pareo (la función de la base
+       centroamericano_partida_aprobar comprueba que el torneo es de quien aprueba), el Pareo del árbitro principal la
+       pasa a su torneo y la publicación automática la lleva a la página pública. Los de chess-results no tienen dónde.
+       Ver «Aprobar el PGN: a Pareo Integral y a la página del torneo» en docs/decisiones/juegos-y-torneos.md. */
+    const pareoDe = (p, ctx) => { const t = ctx.torneoDe ? ctx.torneoDe(p.tnr) : null; return t && t.fuente === "pareo" && t.pareo_id ? t.pareo_id : null; };
+    // lo que ve el público: sin las marcas de «dudosa» (quien aprueba ya la revisó)
+    const pgnParaPublicar = (p, datos, ctx) => pgnDe(p, datos, ctx).replace(/\s*\{dudosa\}/g, "").trim();
+
+    /* ¿Ya está en el torneo publicado? Se mira la mesa (la física menos la inicial del torneo) en lo publicado. */
+    async function yaPublicada(p, pareoId, pgn) {
+        const { data, error } = await window.sb.from("pareo_publicados").select("datos").eq("id", pareoId).maybeSingle();
+        if (error || !data) return null;
+        const d = data.datos || {};
+        const base = Number(d.mesaInicial) > 1 ? Math.floor(Number(d.mesaInicial)) : 1;
+        const R = (Array.isArray(d.rondas) ? d.rondas : [])[Number(p.ronda) - 1];
+        const m = R && Array.isArray(R.mesas) ? R.mesas[Number(p.mesa) - base] : null;
+        return !!m && typeof m.pgn === "string" && m.pgn.trim() === pgn;
+    }
+
     function pgnDe(p, datos, ctx) {
         if (datos.fuente === "transmision") return datos.pgnTexto;
         const enfrentamiento = ctx.enfrentamiento(p).split(" vs ");
@@ -392,6 +414,50 @@
             pintar(caja, p, datos, ctx, acciones);
         }
 
+        // «Aprobar y publicar»: la partida revisada va a Pareo Integral y a la página pública del torneo
+        const pareoId = deFoto ? pareoDe(p, ctx) : null;
+        let zonaAprobar = null;
+        if (pareoId && js.length) {
+            const paraPublicar = pgnParaPublicar(p, datos, ctx);
+            const vigente = !!datos.aprobada && datos.aprobada.pgn === paraPublicar;
+            const estadoAp = el("p", { class: "cam-lp-aprobada-estado", role: "status", "data-estado": vigente ? "enviada" : datos.aprobada ? "cambio" : "sin-aprobar",
+                texto: vigente ? "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · Comprobando si ya está en la página del torneo…"
+                    : datos.aprobada ? "⚠ La partida cambió después de aprobarla: lo que ve el público es la versión anterior. Apruébala otra vez para publicar esta."
+                        : "Todavía no está aprobada: el público no la ve." });
+            const aprobar = el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "aprobar-pgn", onclick: async () => {
+                const dudosas = cuenta("dudosa");
+                const si = await window.Avisos.confirmar(
+                    "La partida de la mesa " + p.mesa + " (" + ctx.enfrentamiento(p) + ", ronda " + p.ronda + ") se carga en Pareo Integral y queda a la vista del público en la página del torneo."
+                    + (dudosas ? " Todavía tiene " + dudosas + (dudosas === 1 ? " jugada dudosa" : " jugadas dudosas") + " (?): revísala en la foto antes de publicarla." : "")
+                    + (r.ilegibleDesde !== null ? " Está incompleta: llega hasta la " + deQuien(js.length - 1) + "." : ""),
+                    { titulo: "¿Aprobar y publicar esta partida?", aceptar: "Aprobar y publicar", cancelar: "Todavía no" });
+                if (!si) return;
+                aprobar.disabled = true;
+                estadoAp.textContent = "Enviando la partida a Pareo Integral…";
+                const { data, error } = await window.sb.rpc("centroamericano_partida_aprobar", { p_tnr: p.tnr, p_ronda: Number(p.ronda), p_mesa: Number(p.mesa), p_pgn: paraPublicar });
+                if (error || !data || !data.ok) {
+                    aprobar.disabled = false;
+                    estadoAp.dataset.estado = "fallo";
+                    estadoAp.textContent = "No se pudo aprobar: " + ((error && error.message) || "la base no contestó") + ". No se publicó nada.";
+                    return;
+                }
+                datos.aprobada = { cuando: new Date().toISOString(), pgn: paraPublicar };
+                guardar(p, datos);
+                pintar(caja, p, datos, ctx, acciones);
+            } }, datos.aprobada ? "Aprobar y publicar otra vez" : "Aprobar y publicar");
+            zonaAprobar = el("div", { class: "cam-lp-aprobar" }, estadoAp,
+                el("div", { class: "cam-acciones" }, vigente ? null : aprobar,
+                    el("a", { class: "cam-lp-enlace", href: "torneos-pareo.html#t=" + encodeURIComponent(pareoId) + "&v=rondas", target: "_blank", rel: "noopener", "data-accion": "ver-pagina-torneo" }, "Ver la página pública del torneo")));
+            if (vigente) {
+                yaPublicada(p, pareoId, paraPublicar).then((ya) => {
+                    estadoAp.dataset.estado = ya ? "publicada" : "enviada";
+                    estadoAp.textContent = "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · " + (ya
+                        ? "Ya está en Pareo Integral y en la página pública del torneo."
+                        : "Va en camino: Pareo Integral la toma cuando la computadora del árbitro principal tiene el torneo abierto, y de ahí sale sola a la página del torneo.");
+                }).catch(() => { estadoAp.textContent = "✓ Aprobada " + window.HoraCR.fechaHora(datos.aprobada.cuando) + " · No se pudo comprobar si ya está en la página del torneo."; });
+            }
+        }
+
         const pgn = pgnDe(p, datos, ctx);
         // sin tildes ni eñes en el NOMBRE del archivo (algunos navegadores lo cambian por «download»); dentro, tal cual
         const nombre = ("Mesa " + String(p.mesa).padStart(2, "0") + " - Ronda " + p.ronda + " - " + ctx.enfrentamiento(p))
@@ -423,6 +489,7 @@
                 ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "volver-a-leer", onclick: acciones.leerFoto }, "Volver a leer la foto")
                 : el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "actualizar-transmision", onclick: acciones.generar }, "Actualizar desde la transmisión")),
             deFoto ? editor : null,
+            zonaAprobar,
             el("p", { class: "cam-lp-nota", texto: deFoto
                 ? "Leída " + window.HoraCR.fechaHora(datos.leida) + ". Es una ayuda para revisar: nada de esto cambia ningún resultado. «Volver a leer» gasta otra lectura" + (datos.original ? " y borra lo corregido a mano, que queda guardado solo en este navegador." : ".")
                 : "Traída " + window.HoraCR.fechaHora(datos.leida) + " de la transmisión: son las jugadas del tablero electrónico, sin leer ninguna planilla." }));
@@ -471,7 +538,10 @@
                 }
             }
             if (!datos) {
+                // lo que ya se aprobó sigue publicado aunque se vuelva a leer la foto: se conserva para decirlo
+                const previa = guardado(p);
                 datos = await deLaFoto(p, decir);
+                if (previa && previa.aprobada) datos.aprobada = previa.aprobada;
                 decir("Mandando la partida a Fair Play…");
                 datos.fairPlay = await mandarAFairPlay(p, datos);
                 guardar(p, datos);

@@ -10716,6 +10716,54 @@ transmiten**.
   que Vision lea de la letra a mano puede ser peor, y los costos (1,5, 3, el promedio de 1,5)
   conviene ajustarlos con las primeras fotos de verdad.
 
+### Aprobar el PGN: a Pareo Integral y a la página del torneo
+
+Pedido del dueño el 22/11 (Eliminatoria Cantonal JDN de Pérez Zeledón): que la partida leída de la
+foto, ya revisada o corregida a mano en «Planillas y Drive», **al aprobarla se cargue en Pareo
+Integral y la vea el público en la página del torneo**.
+
+- **Solo en los torneos de Pareo Integral** (`fuente = 'pareo'` con su `pareo_id`): el botón
+  «Aprobar y publicar» no sale en los de chess-results, que no tienen página pública nuestra donde
+  mostrar una partida (el Centroamericano 2026 solo muestra las transmitidas). Solo las de la foto:
+  la que se transmite ya es pública en Lichess.
+- **Por qué viaja por la cola y no se escribe en lo publicado.** Pareo Integral no tiene tabla de
+  partidas: el PGN vive dentro del torneo (`m.pgn` de cada mesa), en la computadora del árbitro
+  principal, y cada publicación reemplaza `pareo_publicados.datos` entero. Escrito directo ahí, lo
+  borraría la publicación siguiente, sin aviso. Así que va a `pareo_cola`, como los resultados de
+  la Mesa del árbitro (ver «Pareo Integral: lo que anotan los adjuntos queda en la base»): el Pareo
+  del principal la toma, la comprueba jugada por jugada (`PareoPartida.leer`), la guarda en su mesa
+  y la publicación automática la lleva a `torneos-pareo.html` («Ver partida»). Con eso queda en los
+  dos lados con una sola copia.
+- **La cola tiene una tercera vía**: además del código de un adjunto y del enlace de la Mesa
+  (`asignacion_id`), la organización del evento (`organizacion`, quién aprobó), solo con el evento
+  nuevo `partida` (lo ata la restricción). La escribe únicamente
+  `centroamericano_partida_aprobar(tnr, ronda, mesa, pgn)`: pide la licencia, que el torneo sea de
+  un evento de quien llama (`interno.ca_mis_tnr()`), que sea de Pareo y que esa mesa tenga partida
+  en esa ronda de lo publicado. La mesa llega **física** y se guarda en índice de Pareo (menos la
+  mesa inicial). **Una mesa no tiene dos partidas esperando** (índice único): aprobar otra vez
+  reemplaza a la que seguía en la cola, con un id nuevo.
+- **Un Pareo viejo no la pierde.** `pareo-publicar` solo da (y deja borrar) las filas `partida` al
+  Pareo que manda `partidas: true`, igual que con `mesa: true`: uno cargado antes del cambio las
+  ignoraría y las borraría con el resto (lo que pasó con los resultados en el Tacho Chess 2). Con
+  el Pareo de antes abierto, la partida espera en la cola hasta que se recargue.
+- **En Pareo**, la aprobada es una decisión de una persona: reemplaza a la que hubiera en la mesa y
+  quita `pgnCamara` (la cámara ya no la cambia). Vale para cualquier ronda, no solo la última. Una
+  con una jugada ilegal se descarta; si chess.js no cargó (sin red), se deja en la cola para la
+  vuelta siguiente. No entra en torneos por equipos.
+- **Lo que se publica** es el PGN de la descarga sin las marcas `{dudosa}` (quien aprueba ya la
+  revisó). Antes de mandar pregunta, y avisa si quedan dudosas o si está incompleta.
+- **El estado va escrito**: «Todavía no está aprobada», «✓ Aprobada… va en camino» (Pareo la toma
+  cuando la computadora del principal tiene el torneo abierto), «✓ … ya está en Pareo Integral y en
+  la página pública» (se mira la mesa en lo publicado) y «⚠ cambió después de aprobarla» (el
+  público ve la anterior; deja aprobar otra vez). Que se aprobó queda en ese navegador, con la
+  lectura, y se conserva aunque se vuelva a leer la foto.
+- Probado en la base impersonando: sin sesión se rechaza; el dueño del evento la deja en la cola;
+  la segunda aprobación reemplaza (una sola fila); una mesa que no existe se rechaza. Lo prueban
+  `verificar-centroamericano-mesas-pagina.js` (el botón solo en Pareo, la pregunta, el rechazo de
+  la base, lo que recibe la función, los estados) y `verificar-pareo-adjuntos.js` (la partida entra
+  a su mesa, la ilegal no, y cada lectura de la cola dice `partidas: true`). **Sin probar de
+  verdad**: el recorrido completo con un Pareo abierto y un torneo publicado.
+
 ### El Lector de planilla lee por columnas
 
 El 17/11 una planilla real de la Federación (las jugadas en tres columnas: 1-20, 21-40 y 41-60) salió
