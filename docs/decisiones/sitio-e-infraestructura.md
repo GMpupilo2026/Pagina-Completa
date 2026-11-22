@@ -974,6 +974,35 @@ ninguna página cargue dos veces el mismo script y que la hoja de fuentes no
 frene el pintado. `verificar-vendor.js` vigila además que nadie vuelva a pedir
 chess.js a un CDN.
 
+## De `herramientas/` solo se publica lo que pide una página
+
+El worker sirve todo el directorio salvo lo de `.assetsignore`, y
+`herramientas/` no se puede excluir entera: el navegador pide
+`herramientas/cursos/catalogo.json` (armador de planes, tienda) y
+`herramientas/torneos-universitarios/*.js` (cenfotec, utn, tacho, jdn-pz). Así
+que se excluye por partes, y cada carpeta nueva quedaba abierta sin que nadie
+lo notara. La auditoría del 21/11/2026 encontró que se podían bajar, con solo
+escribir la dirección (todos daban 200 en el sitio publicado):
+
+- las fuentes de los ocho cursos de pago (`herramientas/cursos/*.json`), que
+  dejaban sin efecto el candado de `cursos/protegido/`;
+- el banco del examen de rango con la solución de cada ítem
+  (`herramientas/rangos/banco.sql`), el mismo caso que
+  `js/diagnostico-items.js`;
+- el SQL que retrata la base (`inventario-esquema.sql`, `arbitros-cr/`,
+  `jdn-comites/`, `universidades/`), por la misma razón que `supabase/`;
+- las grabaciones originales del rival del profe, los datos de trabajo de los
+  generadores y un paquete de Python (`pglite-…whl`) que había entrado sin
+  querer en la raíz (se borró del repositorio).
+
+Los cursos van uno por uno en `.assetsignore`, y no con `!catalogo.json`, para
+no depender de que el despliegue entienda la negación (no hay cómo probarlo en
+la máquina). **`verificar-herramientas-publicadas.js`** aplica `.assetsignore`
+a lo que git conoce y falla si algo de `herramientas/` queda publicado sin
+estar en su lista `PERMITIDOS`: un curso nuevo, o una carpeta nueva de datos,
+hace saltar el CI hasta que se excluya. También comprueba que lo que piden las
+páginas siga publicado.
+
 ## Las páginas se enmarcan solo dentro del sitio
 
 `_headers` decía `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna
@@ -2047,6 +2076,37 @@ todas las filas) de 21 respuestas —7 cuentas, alumnos y profesores, con y sin
 - `panel_profesor()` (87 ms con la base tranquila) se midió y se dejó: se pide
   una vez por panel de profesor, pocas veces por hora.
 
+### Los resúmenes del mes, de una sola vez y no clase por clase
+
+Migración `20261121224429`. Ya con el arreglo de arriba, `resumen_del_mes()` y
+`ventajas_perdidas_del_mes()` seguían entre lo que más tiempo de base gastaba
+(222 y 284 ms de promedio, picos de 4 s). La causa: llamaban a
+`resumen_de_la_clase()` / `ventajas_perdidas()` **una vez por clase**, y como
+son `SECURITY INVOKER`, cada llamada volvía a calcular desde cero las
+subconsultas de las políticas de RLS de seis tablas (`my_profile`, la lista de
+alumnos, coordinación…) para diez o veinte filas de datos.
+
+- **La lógica vive ahora en una versión para varias clases**
+  (`resumen_de_las_clases(uuid[])`, `ventajas_perdidas_de_las_clases(uuid[])`):
+  una consulta para todo el mes, y la RLS se calcula una vez. Las de una clase
+  son esa misma función con un arreglo de un elemento, así que la lógica sigue
+  en un solo lugar. Siguen `SECURITY INVOKER`.
+- **El profe que juega en su propia clase se excluye con `LEFT JOIN`**, no con
+  `JOIN`: antes era un `select created_by` suelto que, con la clase invisible
+  por RLS, daba NULL y no excluía a nadie. Con `JOIN`, una clase invisible se
+  habría llevado todas sus filas.
+- **`ventajas_perdidas_del_mes()` elegía las clases del alumno recorriendo
+  todas las `practice_sessions` visibles**, con `es_mi_profesor()` fila por
+  fila (~0,35 ms cada una), para quedarse con unas pocas. Ahora las busca por
+  llave: `s.id = any (array(select session_id … de mis partidas))`. Un
+  `in (select …)` o un CTE `materialized` NO bastan: el planificador sigue
+  eligiendo el recorrido (medido, mismo tiempo).
+- **Comprobado impersonando, antes de aplicar** (transacción que se deshizo):
+  104 respuestas con huella idéntica (4 profesores y 6 alumnos, con y sin
+  `p_profesor`, más las de una clase). Profesor con 16 clases: resumen de 136 a
+  39 ms, ventajas de 108 a 20 ms. Alumnos: resumen igual, ventajas de 95-130 a
+  5-41 ms.
+
 ### Lo que falta, y es lo más grande
 
 **Realtime** (`realtime.list_changes`) es, con diferencia, lo que más tiempo de
@@ -2454,6 +2514,16 @@ de noviembre), así que se quedan en las de GitHub.
   sin ningún verificador en rojo, y cada reintento eran otros 45 minutos
   pagados). Repartidas, quedan en unos 28 minutos cada una. Un verificador
   nuevo que tarde más de un minuto va a esa tabla; los demás cuentan 10 s.
+- **De a dos en las máquinas de GitHub** (`--paralelo=2`, desde el
+  21/11/2026). Hasta ahí cada una de las cuatro tandas corría sus
+  verificadores de a uno, y la máquina pasaba la mayor parte del tiempo
+  esperando a que el navegador cargara una página: un PR que tocaba algo
+  compartido tardaba unos 45 minutos (12 de la rápida y 30 a 35 de las
+  tandas). De a dos se cobran los mismos minutos y la espera se reparte. Los
+  dos pesados de `SOLOS` siguen corriendo solos al final, y los que miden
+  tiempos ya aguantan la máquina cargada (ver más abajo
+  `verificar-partidas-simultaneas.js`). Si uno empieza a fallar solo en el CI
+  por tiempo, va a `SOLOS`; no se vuelve a `--paralelo=1` para todos.
 - **La máquina propia está en hora de Costa Rica; las de GitHub, en UTC.** La
   primera corrida ahí destapó un error real que en UTC no se veía: el día de
   cierre de los formularios se leía en UTC y al volver a abrirlo decía el día
@@ -2468,6 +2538,20 @@ de noviembre), así que se quedan en las de GitHub.
   `CLAUDE.md`. Un `.md` dentro de otra carpeta (un curso) sí cuenta como sitio.
 - Si la máquina está apagada, el PR queda «Queued» sin fallar; no se mergea
   hasta que pase. Para salir del apuro, borrar `RUNNER`.
+
+**La auto-mezcla del PR** (desde el 21/11/2026). El PR se abría, se esperaba
+el CI y recién entonces alguien lo mergeaba: entre el verde y la publicación
+pasaban minutos (u horas, si la sesión ya había terminado). Ahora, apenas se
+abre y se marca listo, se programa
+`gh pr merge NN --auto --squash --subject "Título (#NN)"` y GitHub lo mergea
+solo con el verde. Es seguro porque el ruleset «main protegida» exige las
+cinco comprobaciones de «Verificar» (`Sin navegador` y `Con navegador (1/4)`
+a `(4/4)`); sin esa regla, `--auto` mergearía al instante. Un PR que solo
+cambia `docs/` deja las tandas con navegador en «skipped», que GitHub cuenta
+como pasadas. Si se cambian los nombres de las tandas o su número, hay que
+cambiar también el ruleset, o los PR se quedan esperando una comprobación que
+ya no existe. El `--subject` va siempre: sin él, un PR de un solo commit se
+mergea con el título del commit y sin el `(#NN)`.
 
 ## Los verificadores que fallaban por tiempo, sin relación con el PR
 

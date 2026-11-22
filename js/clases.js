@@ -438,7 +438,7 @@
             { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"] },
             { title: "Tus clases", hrefs: ["proyecto.html", "calendario.html", "planes.html", "cuestionarios.html", "asistencia.html", "repasar-clases.html", "audios-clases.html", "partidas.html", "preparacion-rivales.html", "informe-mensual.html"] },
             { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "mensualidades.html", "cobros.html"] },
-            { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html"] },
+            { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html", "historia-ajedrez.html"] },
             { title: "Jugar y competir", hrefs: ["juegos.html", "competir.html", "tablero.html"] },
             { title: "Herramientas", hrefs: ["pareo.html", "herramientas-arbitraje.html"] },
             { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"] },
@@ -498,7 +498,7 @@
         const PANEL_ADAPTADO = [
             { title: "Clase en vivo", destacado: true, hrefs: ["sesion.html"] },
             { title: "Lo que te pone tu profesor", id: "tareas", hrefs: ["tareas.html", "examenes.html", "entreno/diagnostico.html"] },
-            { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html"] },
+            { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html", "historia-ajedrez.html"] },
             { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
             { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
@@ -1514,6 +1514,7 @@
             "entreno/finales.html": "motor stockfish lucena philidor",
             "cursos/academia/index.html": "curso temario lecciones",
             "articulos.html": "leer lecturas blog",
+            "historia-ajedrez.html": "historia campeones kasparov predecesores partidas clasicas steinitz lasker capablanca alekhine fischer",
             "juegos.html": "partidas jugar rival crazyhouse niebla variantes modalidades",
             "competir.html": "retar reto en linea conectados partidas en curso terminadas rival torneo torneos competencia rondas tabla tv ver partidas en directo transmision",
             "tablero.html": "bot motor oscar jugar contra la computadora",
@@ -4493,6 +4494,29 @@
                     { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" },
                     TILE_AYUDA
                 );
+            }
+            /* La historia del ajedrez: solo a quien se la compartieron
+               (administración en admin.html#materiales, o su profe desde la
+               misma página). Se pregunta lo mismo que el candado del worker,
+               puede_bajar(); mirando el panel de otra persona, si a ESA
+               persona se le compartió. Quien administra la tiene en
+               Materiales de clase. Ver «La historia del ajedrez» en
+               docs/decisiones/cursos-y-material.md. */
+            if (!profile.is_admin) {
+                try {
+                    let tiene = false;
+                    if (profile._persona) {
+                        const { data } = await sb.from("material_compartido").select("id").eq("producto", "historia-del-ajedrez").eq("persona_id", profile._persona.id).limit(1);
+                        tiene = !!(data && data.length);
+                    } else {
+                        const { data } = await sb.rpc("puede_bajar", { p_producto: "historia-del-ajedrez", p_basta_acceso: false });
+                        tiene = data === true;
+                    }
+                    const grupo = TILE_GROUPS.find((g) => g.tiles.some((t) => t.href === "articulos.html"));
+                    if (tiene && grupo) {
+                        grupo.tiles.push({ emoji: "📜", label: "La historia del ajedrez", desc: "De Philidor a Fischer: los campeones, sus ideas y sus partidas para pasar en el tablero", descProfe: "De Philidor a Fischer, con las partidas del libro. Compártela con tus alumnos desde ahí", href: "historia-ajedrez.html" });
+                    }
+                } catch (e) { console.error(e); }
             }
             /* LOS COBROS NO SE LE OFRECEN A NADIE MÁS QUE A COORDINACIÓN.
                Aquí vivía «Mis pagos» para el alumnado. Se fue del panel entero,

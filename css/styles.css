@@ -3096,6 +3096,52 @@ body.pi-sorteo-abierto { overflow: hidden; }
 .pi-rotulo-qr { width: 3cm; height: 3cm; }
 .pi-rotulo-qr svg { width: 100%; height: 100%; display: block; }
 .pi-rotulo-ayuda { font-size: 7.5pt; color: #333; margin: 0.15cm 0 0; }
+/* Pareo Integral: los números de mesa para la sala (abrirNumerosDeMesa en
+   js/pareo/pagina-impresion.js). La hoja carta se parte en --cols × --filas
+   carteles, y todo lo de adentro se mide contra el cartel (cqh/cqw: container
+   queries), así 1, 4, 8 o 12 por hoja salen bien sin un CSS para cada uno.
+   Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
+   de la franja y --color-n el del número (de la misma lista; de entrada, el
+   mismo), --letra-n la letra del número (de css/fuentes.css) y --escala-n
+   cuánto del tamaño automático (0,7 a 1,15), --color-cat el de la categoría
+   (de la misma lista; de entrada, el de la franja), --fondo el del cartel (blanco o
+   un tono claro: cada color sobre cada fondo pasa AA), con un tope de alto (54cqh
+   encima de «MESA», 64cqh al lado) para que «Muy grande» no pise la franja
+   ni el pie: blanco sobre
+   cada color y cada color sobre blanco pasan AA (lo mide
+   verificar-pareo-numeros-mesa.js). La raya dorada de la franja es adorno:
+   no lleva texto. */
+@page numeros { size: letter; margin: 6mm; }
+.pi-numeros-hoja { page: numeros; display: grid; grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-rows: calc((279.4mm - 12mm - 1mm) / var(--filas)); break-after: page; color: #000;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pi-numeros-hoja:last-child { break-after: auto; }
+.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: var(--fondo, #fff); }
+.pi-numero-cab { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqh 4cqw; background: var(--color); color: #fff;
+  border-bottom: max(2px, 1.6cqh) solid #f0b429; }
+.pi-numero-logo { height: 14cqh; width: 14cqh; max-width: 18cqw; max-height: 18cqw; object-fit: contain; background: #fff; border-radius: 18%; padding: 1.2cqh; flex: none; }
+.pi-numero-titulo { flex: 1; margin: 0; text-align: center; font-weight: 800; font-size: min(6cqh, 4.6cqw); line-height: 1.15;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pi-numero-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pi-numero-mesa { margin: 0; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; text-transform: uppercase; color: var(--color); font-size: min(8cqh, 7cqw); }
+.pi-numero-n { margin: 0; font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; line-height: 0.95; color: var(--color-n, var(--color)); font-size: min(calc(min(50cqh, 44cqw) * var(--escala-n, 1)), 54cqh); }
+@container (min-aspect-ratio: 13 / 10) {
+  .pi-numero-cuerpo { flex-direction: row; gap: 5cqw; }
+  .pi-numero-n { font-size: min(calc(min(56cqh, 32cqw) * var(--escala-n, 1)), 64cqh); }
+}
+.pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
+.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color-cat, var(--color)); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
+.pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
+/* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
+.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: var(--fondo, #fff); border: 1px solid #bcccdc; }
+.pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
+.pi-numeros-muestra-cat { margin-left: auto; font-weight: 700; font-size: 0.95rem; color: var(--color-cat, var(--color)); }
+.pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: calc(2.6rem * var(--escala-n, 1)); line-height: 1; color: var(--color-n, var(--color)); }
+@media print {
+  /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de
+     la hoja caería encima de un número. */
+  body.pi-imprimiendo-numeros #pi-marca-agua { display: none !important; }
+}
 /* La mesa a la que llevó el QR (o «Ir a la mesa»): la franja y el borde
    gruesos; el texto dice cuál es («Mesa 12.»). */
 .pi-adj-ir-mesa { border-width: 3px !important; border-color: rgb(var(--c-accent-500)) !important; }
@@ -3129,6 +3175,24 @@ a.tp-org:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--c-accent
 #mesas.proyector #mesas-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 #mesas.proyector #mesas-lista button { font-size: 1.2rem; }
 #mesas.proyector #mesas-lista button p { font-size: 1.05rem; }
+/* «&pantalla» (dentro de pantalla-hotel.html): solo las mesas que
+   transmiten, sin los botones, y el tablero tan grande como deje la altura:
+   una sola partida ocupa la pantalla; de 4 a 6, dos filas. */
+.tv-pantalla #mesas.proyector { padding: 1vh 2vw; }
+.tv-pantalla #btn-proyectar, .tv-pantalla #btn-pgn-todas, .tv-pantalla #poco-tiempo { display: none; }
+.tv-pantalla #mesas.proyector #torneo-titulo { font-size: 4vh; }
+.tv-pantalla #mesas.proyector #mesas-lista { justify-content: center; grid-template-columns: repeat(3, auto); gap: 1.5vh 2vw; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="1"] { grid-template-columns: auto; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="2"],
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="4"] { grid-template-columns: repeat(2, auto); }
+.tv-pantalla #mesas.proyector #mesas-lista button { width: min-content; padding: 1vh 1vw; }
+.tv-pantalla #mesas.proyector #mesas-lista button p { font-size: 2.6vh; }
+.tv-pantalla #mesas.proyector #mesas-lista button p:first-child { font-size: 3.4vh; }
+.tv-pantalla #mesas-lista button > div[aria-hidden] { width: 30vh; }
+.tv-pantalla #mesas-lista[data-cuantas="1"] button > div[aria-hidden] { width: 60vh; }
+.tv-pantalla #mesas-lista[data-cuantas="2"] button > div[aria-hidden],
+.tv-pantalla #mesas-lista[data-cuantas="3"] button > div[aria-hidden] { width: min(62vh, 28vw); }
+.tv-pantalla .tv-vacio { color: #fff; font-size: 4vh; text-align: center; grid-column: 1 / -1; margin-top: 15vh; }
 /* La hoja con el QR de cada mesa (camara-tablero.html, «Imprimir el QR de
    cada mesa»): en la pantalla no se ve; al imprimirla sale sola, dos mesas
    por fila, con la marca de agua de Ajedrez Integral al centro de cada hoja
@@ -3633,3 +3697,58 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 @media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::before { transition: none; } }
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* ===== La historia del ajedrez (historia-ajedrez.html, js/historia-ajedrez.js) =====
+   Texto largo para leer: renglones cortos (máx. 70 caracteres), interlineado
+   amplio y los colores de siempre (brand-800 sobre blanco, brand-100 sobre
+   brand-950), que ya están medidos para WCAG AA. */
+.historia-parrafo { margin-top: 0.9rem; max-width: 70ch; line-height: 1.75; font-size: 1.05rem; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-parrafo { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace { color: rgb(var(--c-brand-700, 51 78 104)); text-decoration: underline; text-underline-offset: 2px; border-radius: 0.25rem; }
+.historia-enlace:hover { text-decoration: none; }
+.dark .historia-enlace { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace:focus-visible, .historia-partida:focus-visible, .historia-partidas-resumen:focus-visible,
+.historia-boton-dar:focus-visible, .historia-boton-quitar:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.historia-indice, .historia-campeones { border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; padding: 1.1rem 1.25rem; }
+.dark .historia-indice, .dark .historia-campeones { border-color: rgb(var(--c-brand-700, 51 78 104)); background: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-campeon { display: flex; gap: 0.5rem; line-height: 1.5; }
+.historia-campeon-n { min-width: 1.8rem; font-weight: 700; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-campeon-n { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-tomo { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 3px solid rgb(var(--c-accent-500, 222 145 29)); }
+.historia-capitulo { margin-top: 2.5rem; scroll-margin-top: 6rem; }
+.historia-figura { margin-top: 0.25rem; font-weight: 600; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-figura { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-recordar { margin-top: 1.1rem; max-width: 70ch; border-left: 4px solid rgb(var(--c-accent-500, 222 145 29)); background: rgb(var(--c-brand-100, 217 226 236) / 0.6); border-radius: 0 0.5rem 0.5rem 0; padding: 0.8rem 1rem; line-height: 1.6; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-recordar { background: rgb(var(--c-brand-900, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-recordar-titulo { font-weight: 700; margin-bottom: 0.3rem; }
+.historia-partidas { margin-top: 1.1rem; }
+.historia-partidas-resumen { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 0.5rem; font-weight: 600; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-partidas-resumen { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-seccion { margin-top: 1rem; font-weight: 700; font-size: 0.95rem; color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .historia-seccion { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-lista { margin-top: 0.4rem; display: grid; gap: 0.35rem; }
+.historia-partida { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.1rem; min-height: 44px; padding: 0.45rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.historia-partida:hover { border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.historia-partida[aria-pressed="true"] { border-color: rgb(var(--c-accent-500, 222 145 29)); box-shadow: inset 4px 0 0 rgb(var(--c-accent-500, 222 145 29)); }
+.dark .historia-partida { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-partida-nombre { font-weight: 600; }
+.historia-partida-detalle { font-size: 0.85rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-partida-detalle { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado { margin-top: 2rem; }
+@media (min-width: 1024px) { .historia-lado { margin-top: 0; position: sticky; top: 6.5rem; align-self: start; max-height: calc(100vh - 7.5rem); overflow-y: auto; } }
+.historia-lado-ayuda { font-size: 0.9rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-lado-ayuda { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado .historia-visor ~ .historia-lado-ayuda, .historia-lado:has(.historia-visor) .historia-lado-ayuda { display: none; }
+.historia-visor { margin: 0.75rem 0 1rem; padding: 0.9rem; border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; }
+.dark .historia-visor { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+.historia-alumnos { display: grid; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
+.historia-alumno { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: rgb(var(--c-brand-50, 240 244 248)); }
+.dark .historia-alumno { background: rgb(var(--c-brand-950, 10 25 41)); }
+.historia-alumno-nombre { font-size: 0.95rem; }
+.historia-alumno-grupo { color: rgb(var(--c-brand-600, 72 101 129)); font-size: 0.85rem; }
+.dark .historia-alumno-grupo { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-boton-dar, .historia-boton-quitar { flex-shrink: 0; min-height: 36px; padding: 0.3rem 0.8rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.historia-boton-dar { background: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-boton-quitar { background: transparent; border: 1px solid rgb(var(--c-brand-300, 159 179 200)); color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-boton-quitar { color: #fff; border-color: rgb(var(--c-brand-600, 72 101 129)); }
+.historia-boton-dar:disabled, .historia-boton-quitar:disabled { opacity: 0.7; cursor: default; }

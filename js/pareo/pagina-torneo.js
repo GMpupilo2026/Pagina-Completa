@@ -66,6 +66,7 @@
     }
     pintarConfigFija(v);
     pintarVivoTorneo();
+    pintarLogoTorneo(v);
     pintarPlazoAlineacion(v);
     pintarDesempates();
     // La sugerencia de un torneo por grupo vive en esta ficha (junto a «Subir
@@ -107,6 +108,42 @@
       qr.replaceChildren(el("div", { class: "w-48 bg-white p-2 rounded-lg" }, PareoQr.svg(url, tx("qrEtiqueta"))),
         el("p", { id: "pi-tv-url", class: "text-xs break-all mt-2 font-mono", texto: url }), el("div", { class: "mt-1" }, copiar));
     }).catch((e) => Avisos.avisar(tx("errorQr", { e: e.message }), { tipo: "error" }));
+  }
+
+  // El logo del torneo (v.logo, una imagen ya achicada como data:), para los
+  // números de mesa: va antes que el de la organización. Se guarda con el
+  // torneo (y en la nube con él); no se publica. En un evento, «Usar en todos
+  // los torneos del evento» lo copia a los demás. Ver «Los números de mesa
+  // para la sala» en docs/decisiones/juegos-y-torneos.md.
+  function pintarLogoTorneo(v) {
+    const caja = $("pi-logo-torneo");
+    if (!caja) return;
+    caja.replaceChildren();
+    const archivo = el("input", { id: "pi-logo-torneo-archivo", type: "file", accept: "image/png,image/jpeg,image/webp", class: "text-sm" });
+    const vista = el("img", { id: "pi-logo-torneo-vista", alt: "", class: "h-16 w-auto max-w-[10rem] object-contain rounded bg-white border border-brand-200", hidden: !v.logo, src: v.logo || null });
+    const quitar = el("button", { type: "button", id: "pi-logo-torneo-quitar", class: C.mini, hidden: !v.logo }, tx("logoTorneoQuitar"));
+    const delEvento = Pagina.torneosDelEvento().filter((y) => y !== v && y.__id !== estado.id);
+    const todos = v.logo && delEvento.length
+      ? el("button", { type: "button", id: "pi-logo-torneo-todos", class: C.mini }, tx("logoTorneoTodos")) : null;
+    const estadoLogo = el("p", { id: "pi-logo-torneo-estado", class: "text-sm mt-1", role: "status" });
+    const listo = (clave) => { pintarLogoTorneo(v); $("pi-logo-torneo-estado").textContent = tx(clave); };
+    archivo.addEventListener("change", async () => {
+      const f = archivo.files && archivo.files[0];
+      if (!f) return;
+      try { v.logo = await Pagina.logoDeArchivo(f); }
+      catch (e) { archivo.value = ""; Avisos.avisar(e.message, { tipo: "error" }); return; }
+      guardar();
+      listo("logoTorneoListo");
+    });
+    quitar.addEventListener("click", () => { delete v.logo; guardar(); listo("logoTorneoQuitado"); });
+    if (todos) todos.addEventListener("click", () => {
+      for (const y of delEvento) { y.logo = v.logo; Pagina.guardarDelEvento(y); }
+      listo("logoTorneoTodosListo");
+    });
+    caja.append(el("h3", { class: "font-semibold" }, el("label", { for: "pi-logo-torneo-archivo", texto: tx("logoTorneoTitulo") })),
+      el("p", { class: C.nota + " mt-1", texto: tx("logoTorneoAyuda") }),
+      el("div", { class: "flex flex-wrap items-center gap-3 mt-2" }, vista, archivo, quitar, todos),
+      estadoLogo);
   }
 
   // En un torneo por equipos: cuántos minutos antes de la ronda pueden los

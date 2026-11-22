@@ -1,24 +1,3 @@
--- El banco del diagnóstico se podía bajar sin cuenta, con las respuestas.
---
--- diagnostico_items_para_examen(p_ids) devuelve, por cada pregunta, lo visible
--- Y la clave (la opción correcta, las jugadas, las casillas) con su explicación.
--- Es solo para armar exámenes: profesor o administración. Pero:
---
---   1. El permiso iba `if not (coalesce(v_admin, false) or v_role = 'profesor')`.
---      Sin sesión, my_profile() no da filas y v_role queda NULL. En SQL,
---      `false or NULL` es NULL, `not NULL` es NULL, y el IF con NULL NO entra:
---      no rechazaba. Es el caso que el núcleo (CLAUDE.md) manda envolver en
---      coalesce(..., false) sobre TODO el `or`, no sobre cada término.
---   2. `anon` tenía execute igual (has_function_privilege comprobado en vivo el
---      2026-11-18): el `revoke all … from public` de la migración original no
---      alcanzó, así que la clave quedaba a un POST de distancia para cualquiera
---      con la clave pública: diagnostico_armar (abierta a propósito) da ids al
---      azar, y estos ids se cambiaban por la clave.
---
--- Dos capas, para que ninguna sola sea el único freno: se arregla el coalesce
--- (aunque anon llegue, rechaza) y se le quita el execute a anon (no llega).
--- No cambia nada para quien da clase: sigue con `authenticated` + el permiso.
-
 create or replace function public.diagnostico_items_para_examen(p_ids text[])
 returns jsonb
 language plpgsql

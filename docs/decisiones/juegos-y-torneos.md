@@ -5283,6 +5283,98 @@ Lo pidió el dueño del sitio para que el día del torneo se trabaje más rápid
 
 Lo comprueba `verificar-pareo-repetir.js`.
 
+### Los números de mesa para la sala
+
+Lo pidió el dueño el 21/11/2026, la víspera de la Eliminatoria JDN de Pérez
+Zeledón: esa noche los números se armaron a mano (un PDF con el diseño de la
+página del torneo, 6, luego 10 y al final 8 por hoja) y pidió que la
+organización los saque de Pareo sola, más rápido. No es lo mismo que los
+rótulos con QR: aquello es para el adjunto; esto, para que **cada jugador
+encuentre su mesa al entrar**, de lejos.
+
+- **Dónde está el botón «Números de mesa»**: antes de emparejar la ronda 1
+  (se pegan antes de que llegue la gente), en «Imprimir» de cada ronda y en
+  «Las mesas de la sala» de un evento. Un torneo solo numera sus mesas; uno
+  en un evento con otros, las de todo el evento.
+- **El número es el de la sala** (`V.mesaFisica`), el de las planillas y la
+  plantilla. Las mesas salen de `V.mesasQueNecesita` (la mitad de los
+  jugadores, hacia arriba: la del que descansa también se rotula).
+- **Se elige cuántos por hoja carta: 1, 2, 4, 6, 8, 10 o 12**
+  (`NUMEROS_POR_HOJA`, columnas × filas), y la ventana dice cuántas hojas
+  salen. La elección y el color quedan guardados (`pareo_numeros_mesa_v1`).
+- **Todo se acomoda solo**: cada cartel es un contenedor (`container-type:
+  size`) y las letras se miden contra él (`cqh`/`cqw`), así no hace falta un
+  CSS por cantidad. Un cartel más ancho que alto (8 o 10 por hoja) pone
+  «MESA» al lado del número, como en el PDF que aprobó el dueño. La hoja es
+  `@page numeros` (carta, 6 mm de margen) con filas de alto fijo: se imprime
+  a tamaño real, y la ventana lo dice.
+- **Los logos**: arriba, el **del torneo** (ficha Torneo, «Logo del
+  torneo», `t.logo`); sin él, el de la organización de este navegador (el que
+  se sube en «Publicar» → «Tu organización», `Pagina.organizacion()`); sin
+  ninguno, el de Ajedrez Integral. En un evento, cada cartel lleva el de su
+  torneo, y la ventana dice cuál va («el de cada torneo; el que no tiene,
+  lleva…»). El de Ajedrez Integral va **siempre** (la marca de agua de todo
+  documento): abajo, a la vista y sin transparencia como pidió el dueño, o
+  arriba si no hay otro. Por eso esta hoja no lleva la marca grande del
+  centro (`#pi-marca-agua`): caería encima de un número.
+- **El logo del torneo** (lo pidió el dueño el mismo 21/11) se achica igual
+  que el de la organización (`Pagina.logoDeArchivo`: 400 px, o 200 si pasa
+  de 190 000 caracteres) y se guarda dentro del torneo, como `data:`: viaja
+  con él a la nube (8 MB por torneo, sobra) y al respaldo, y «Repetir este
+  evento» lo copia (`COPIA_REPETIR`). **No se publica**: `publicar.js` copia
+  campo por campo y no lo nombra. En un evento, «Usar en todos los torneos
+  del evento» lo copia a los demás; subirlo a uno no lo cambia en los otros.
+- **La categoría** va abajo, opcional: de entrada sí en un evento con varios
+  torneos (dos «Mesa 1» no se confunden) y no en un torneo solo (ya va en el
+  nombre de arriba).
+- **El color de la franja** se elige de cinco (`NUMEROS_COLORES`): blanco
+  sobre cada uno y cada uno sobre blanco pasan AA (el peor, 6,7). La raya
+  dorada es adorno, sin texto.
+- **El color del número** se elige aparte (lo pidió el dueño el mismo 21/11):
+  de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
+  también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
+  siguen con el de la franja. Queda guardado con lo demás.
+- **El color de la categoría** se elige igual que el del número (lo pidió el
+  dueño el mismo 21/11): de entrada el de la franja, si no uno de la misma
+  lista (`--color-cat`). Sin «Escribir la categoría abajo», el campo se apaga
+  y la muestra no la trae; con ella, la muestra pone la categoría de la
+  primera mesa. «MESA» sigue con el color de la franja.
+- **La letra del número** también se elige (lo pidió el dueño el mismo
+  21/11), **solo de las que el sitio trae consigo** (`css/fuentes.css`, todas
+  con negrita): Merriweather (la de siempre), Inter, Atkinson Hyperlegible,
+  Cinzel, Quicksand y Comic Neue (`NUMEROS_LETRAS`). Una letra instalada en la
+  computadora no se ofrece: en otra computadora el número saldría con la de
+  respaldo sin avisar. Va en `--letra-n`; «MESA», el título y la categoría
+  siguen con la de la página. La ventana trae una muestra («MESA 12») con la
+  letra y el color elegidos.
+- **El tamaño del número** se elige en cuatro (lo pidió el dueño el mismo
+  21/11): Pequeño, Mediano, Grande (el de siempre) y Muy grande
+  (`NUMEROS_TAMANOS`: 0,7 · 0,85 · 1 · 1,15 del tamaño automático, en
+  `--escala-n`). Sigue ajustándose a cuántos van por hoja. Medido con dos
+  cifras, las seis letras y de 1 a 12 por hoja, «Muy grande» se salía 3 px
+  por arriba y por abajo con 6 por hoja: el CSS le pone un tope de alto
+  (54cqh con «MESA» encima, 64cqh al lado), así es lo más grande que entra.
+  El de siempre entraba en todas.
+- **El color del fondo** del cartel se elige en siete (lo pidió el dueño el
+  mismo 21/11): blanco (el de siempre), celeste, crema, gris claro, menta,
+  amarillo claro y rosado (`NUMEROS_FONDOS`, en `--fondo`). Solo tonos
+  claros, medidos: cada color del número y de la franja (que tiñe «MESA» y la
+  categoría) pasa AA sobre cada fondo, el peor el azul sobre el rosado (5,7).
+  Ninguno oscuro: obligaría a un número blanco, y una hoja entera de color
+  gasta mucha tinta. El logo de Ajedrez Integral del pie es un PNG
+  transparente, así que no deja un recuadro blanco.
+- Con seis opciones, la ventana pone los campos en dos columnas donde hay
+  lugar (`sm:grid-cols-2`); en el celular, uno debajo del otro.
+- **La impresión espera a la letra** (`document.fonts.load`, además de los
+  logos): una que todavía no se usó en la página no está bajada, y la primera
+  hoja saldría con la de respaldo.
+- La impresión espera a que carguen los logos: si no, el primero podía salir
+  en blanco.
+
+Lo comprueba `verificar-pareo-numeros-mesa.js`, que mide en modo impresión
+que el número entra en su cartel y crece con él (roto a propósito quitando
+el `container-type`, salta).
+
 ### Las pruebas no publican
 
 Con la publicación automática (ver «Torneos en Pareo Integral: todo torneo se
@@ -16634,6 +16726,14 @@ el televisor solo abre el enlace.
 - **Las partidas en vivo**: si un torneo publica el código de las cámaras
   (`datos.camaras`, como en «En vivo» de la página), sale una pantalla con
   `tablero-vivo.html` dentro (mismo sitio: `SAMEORIGIN` lo deja).
+  Va con `&pantalla` en la dirección: `tablero-vivo.html` arranca en el
+  proyector, sin el menú del sitio ni sus botones, y **solo con las mesas
+  que transmiten** (las que no tienen cámara no se ponen), con el tablero tan
+  grande como deje la altura. El primer día se veía la página entera con el
+  menú y las mesas sin cámara vacías, y el dueño pidió «que se vea solo la
+  partida que esté en vivo». Si a los 10 s esa cámara no transmite ninguna
+  (`.tv-vacio` dentro del marco), la pantalla pasa a lo siguiente en vez de
+  dejar 45 s de «todavía no se transmite».
 - Se pasa sola cada 15 s; la flecha → pasa a mano y doble clic o F piden la
   pantalla completa (el televisor no la da sin un gesto).
 - Probado con los torneos reales (antes de la ronda 1) y, en el navegador, con
@@ -17738,6 +17838,25 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   abrir la página se ofrece seguirla; si no estaba anotada, se pega su FEN o
   su PGN («Empezar desde otra posición») y la numeración sigue la del FEN
   («4. Ag5», no «1. Ag5»).
+- **La cuadrícula sigue al tablero sola, sin esperar a que esté quieto**
+  (21/11: probando, un roce al tablero lo dejó sin leer). Con un corrimiento
+  chico cambiaban menos de 10 casillas: no se intentaba nada, se avisaba
+  una jugada ilegal que nadie hizo y la cámara quedaba trabada, porque
+  `revisar` solo corre con una lectura quieta NUEVA. Ahora, con dos
+  lecturas iguales que no calzan con la partida en 3 casillas o más (cada
+  1,2 s como mucho), `seguirTablero` corre las esquinas a las líneas
+  (`DetectarTablero.seguir`: `ajustar` sin probar correrlo una casilla
+  entera, que en plena partida tienta y lee todo corrido) y se queda con la
+  cuadrícula nueva solo si con ella se leen al menos 56 casillas de la
+  partida anotada y 2 más que con la de antes: una mano encima o una
+  jugada a medias no la corren. Un corrimiento de un cuarto de casilla o
+  más se dice («El tablero se corrió…»); uno menor se arregla callado. No
+  corre mientras se busca el tablero. No recalibra los colores (eso lo hace
+  `luzNueva`). Si se corrió mucho y ni eso ni `recuperar` alcanzan,
+  `buscarSolo` busca el tablero en toda la imagen y calibra con la partida;
+  recién si no aparece pide «Buscar el tablero». Lo cuenta
+  `gastoCamara().seguidas`, y lo prueba `verificar-camara-tablero.js` con
+  un roce sin jugada, un giro de 4° con jugada y un golpe grande.
 - **Dos tableros con un celular, opcional y apagado por omisión** (lo pidió
   el dueño: «siempre dando prioridad a que sea 1 para más confianza»). La
   casilla «Leer también un segundo tablero» lo dice al lado: lo más confiable

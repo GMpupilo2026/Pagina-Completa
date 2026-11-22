@@ -751,7 +751,7 @@
     caja.append(fila);
   }
 
-  Object.assign(Pagina, { pintarInscripcionCelular, programarPublicacion, publicarSolo, organizacion,
+  Object.assign(Pagina, { pintarInscripcionCelular, programarPublicacion, publicarSolo, organizacion, logoDeArchivo,
     pintarOrganizacion, enlaceOrganizacion, pintarPublicar });
 })();
 

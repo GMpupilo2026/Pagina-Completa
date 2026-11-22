@@ -1492,16 +1492,27 @@
        no le cambia el tema a nadie. */
     const CLAVE_TEMA = "plataforma_tema_v1";
     const CLAVE_PREVIO = "panel_jornada_tema_previo_v1";
+    const CLAVE_EN_PRUEBA = "panel_jornada_en_prueba_v1";
+    const CLAVE_ELEGIDO = "plataforma_tema_elegido_v1"; // la escribe js/temas-plataforma.js al elegir
     function temaDeLaPrueba(enPrueba) {
         try {
             const html = document.documentElement;
             const actualTema = localStorage.getItem(CLAVE_TEMA);
             if (enPrueba) {
+                // La marca deja ofrecer el tema en Configuración (js/configuracion.js).
+                localStorage.setItem(CLAVE_EN_PRUEBA, "1");
                 if (actualTema === "jornada") return;
+                /* Si la persona eligió un tema en Configuración, se respeta
+                   (21/11/2026, a pedido del dueño): el panel conserva su forma
+                   con los colores de ese tema. */
+                if (localStorage.getItem(CLAVE_ELEGIDO)) return;
                 localStorage.setItem(CLAVE_PREVIO, actualTema || "");
                 localStorage.setItem(CLAVE_TEMA, "jornada");
                 html.setAttribute("data-tema", "jornada");
-            } else if (actualTema === "jornada") {
+            } else {
+                localStorage.removeItem(CLAVE_EN_PRUEBA);
+            }
+            if (!enPrueba && actualTema === "jornada") {
                 const previo = localStorage.getItem(CLAVE_PREVIO) || "";
                 localStorage.removeItem(CLAVE_PREVIO);
                 if (previo && previo !== "jornada" && previo !== "clasico") {
