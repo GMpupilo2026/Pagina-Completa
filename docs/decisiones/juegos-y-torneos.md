@@ -15210,6 +15210,14 @@ Es una página estática, sin cuenta y sin base: nada se guarda.
     lista ENTERA cada vez que cambia (como las `set_*`: mandar solo el nuevo
     dejaba de seguir a los demás) y también al cambiar el idioma; con la
     lista vacía, la página da de baja el aparato.
+  - **El torneo de un seguido es un número o un id de Pareo** (22/11/2026).
+    Las páginas que leen de Pareo Integral con este mismo módulo
+    (`js/torneo-pareo-datos.js`: la eliminatoria de Pérez Zeledón, Tacho
+    Chess) traen como `tnr` el id del torneo publicado. `seguidos()` solo
+    aceptaba el número de chess-results, así que la estrella guardaba al
+    jugador y lo descartaba al leerlo: no daba error, simplemente «no dejaba
+    marcarlo». Lo avisó el dueño con la eliminatoria en curso; lo comprueba
+    `verificar-jdn-pz-resultados.js`.
   - **Un aparato nuevo** pasa por `sala_avisos_frenar()` (40 por hora por
     conexión y 300 en total) y recibe un aviso de prueba; **uno que ya estaba**
     (mismo endpoint y mismas llaves) solo cambia su lista, sin freno ni otra

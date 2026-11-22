@@ -179,6 +179,18 @@ const texto = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].ma
       tarjeta: document.getElementById("buscador-resultados").innerText.replace(/\s+/g, " ") }));
     ok("tocar un nombre cierra la ventana y lo busca en «Busca a tu jugador»", !busca.abierta && busca.valor === "Quesada Aguero, Samuel" && /Quesada Aguero, Samuel/.test(busca.tarjeta), JSON.stringify(busca).slice(0, 300));
 
+    // La estrella con los datos de Pareo: el torneo es un id (no el número
+    // de chess-results), y al leer lo guardado se descartaba.
+    await x.p.click("#buscador-resultados .cac-estrella");
+    await x.p.waitForTimeout(300);
+    const marca = await x.p.evaluate(() => ({ apretada: document.querySelector("#buscador-resultados .cac-estrella").getAttribute("aria-pressed"),
+      icono: document.querySelector("#buscador-resultados .cac-estrella").textContent,
+      caja: document.getElementById("seguidos").checkVisibility(), mios: document.getElementById("seguidos-lista").innerText.replace(/\s+/g, " ") }));
+    ok("la estrella marca al jugador (★, apretada) y lo pone a la vista en «Mis jugadores»", marca.apretada === "true" && marca.icono === "★" && marca.caja && /Quesada Aguero, Samuel/.test(marca.mios), JSON.stringify(marca).slice(0, 300));
+    await x.p.click("#seguidos-lista .cac-estrella");
+    await x.p.waitForTimeout(300);
+    ok("y tocarla otra vez lo deja de seguir", await x.p.evaluate(() => !document.getElementById("seguidos").checkVisibility() && document.querySelector("#buscador-resultados .cac-estrella").getAttribute("aria-pressed") === "false"));
+
     console.log("\n«Resultados U20», antes de la ronda 1");
     await x.p.click("#ficha-resultados-u20");
     await x.p.waitForFunction(() => document.querySelector("#resultados-u20-contenido table"), null, { timeout: 5000 }).catch(() => {});
