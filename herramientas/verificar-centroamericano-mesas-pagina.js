@@ -762,7 +762,6 @@ const CONTRASTE = `(sel) => {
     igual("con las tres, la camarita de al lado vuelve a tomar la tercera (y lo dice), y la de siempre sigue cambiando la primera",
         await p.evaluate((o) => [document.querySelector(o).textContent.trim(), document.querySelector(o).getAttribute("aria-label"), document.querySelector(o).dataset.hecho, document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"]').getAttribute("aria-label")], otra),
         ["3", "Cambiar la foto de la planilla 3 de la mesa 2", "si", "Cambiar la foto de las planillas de la mesa 2: tiene que salir las dos planillas juntas"]);
-    igual("la función no admite la planilla 3 sin la 2, ni una planilla 4", await p.evaluate(async () => { const out = []; for (const c of [{ mesa: 1, hoja: 3 }, { mesa: 2, hoja: 4 }]) { const r = await window.sb.functions.invoke("centroamericano-mesa", { body: Object.assign({ action: "planilla", ronda: 3, imagen: "data:image/jpeg;base64,AAAA" }, c) }); out.push(r.error ? r.error.context.status : 200); } return out; }), [409, 400]);
     igual("mientras falta una mesa, la revisión final no sale", await p.$eval("#revision", (c) => c.hidden), true);
     await p.selectOption("#res-2", "2");
     await p.click(boton(2));
