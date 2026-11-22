@@ -18206,10 +18206,11 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   (`ordenar`). Sin eso, e4 se anotaría d4.
 - **Calibrar es mirar la posición inicial**: las filas 3 a 6 enseñan cómo se
   ve una casilla vacía de cada color, las 1 y 2 una pieza blanca y las 7 y 8
-  una negra. Por cada casilla se miden tres rasgos contra el fondo vacío de su
-  color: qué parte se aparta, cuánto borde tiene (una pieza blanca en casilla
-  blanca casi no cambia el color, pero sí el contorno) y el tono de lo que se
-  aparta. Si con lo aprendido no se leen al menos 48 de las 64 casillas de la
+  una negra. Por cada casilla se miden tres rasgos: cuánto borde tiene (una
+  pieza blanca en casilla blanca casi no cambia el color, pero sí el
+  contorno), cuánto se aparta la luz de sus puntos y la luz media (ver «La
+  calibración que no se deja ensuciar»: hasta el 22/11 se medían contra un
+  fondo promediado, y fallaba con un tablero de verdad). Si con lo aprendido no se leen al menos 48 de las 64 casillas de la
   posición inicial, no se calibra: casi seguro la esquina 1 no es a1.
 - **La lectura se cree cuando se queda quieta**: 6 lecturas iguales seguidas,
   una cada 200 ms. Mientras la mano está encima, cambia y no se anota.
@@ -18318,6 +18319,72 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   las piezas altas tapan las casillas de atrás), sigue sin anotar; el
   celular va lo más alto y lo más encima del tablero que se pueda, y
   «¿Está lista esta mesa?» tiene que decir 64 de 64 antes de empezar.
+- **La calibración que no se deja ensuciar** (22/11, el mismo torneo: «la
+  calibración que se hace es pésima»). Se midió con la foto de esa mesa
+  (tablero de vinilo verde y crema, piezas crema y negras, la cámara de
+  lado), etiquetando a mano las 57 casillas que se veían: calibrando con la
+  posición exacta de esa misma foto, el lector leía **mal 18**. No veía
+  ninguna pieza crema sobre casilla crema ni varias negras sobre verde. Lo
+  que mostraron los números de cada casilla:
+  - una casilla vacía de verdad es lisísima (borde 1 a 2, desvío de la luz
+    1 a 4) y una pieza crema sobre crema, con la misma luz media, da borde 7
+    a 14 y desvío 11 a 18: **se distinguen de sobra**;
+  - lo que lo arruinaba eran unas pocas casillas vacías **ensuciadas por la
+    pieza de adelante** (con la cámara de lado, la pieza se levanta sobre la
+    casilla de atrás): daban desvío 30 a 60, entraban al PROMEDIO de
+    «vacía» y lo corrían hasta que el umbral de «se aparta del fondo» era de
+    65 a 78 de luz. Nada lo pasaba.
+  Lo que cambió en `js/lector-tablero.js`:
+  - **Medianas, no promedios**, y tres clases por color de casilla (vacía,
+    blanca, negra), cada una con el centro y el ancho de tres rasgos (borde,
+    desvío, luz). Las vacías con una pieza adelante no se usan para
+    aprender. Cada casilla es de la clase que mejor la explica.
+  - **«Puede ser la de adelante»** (`frentes`): una casilla que se ve
+    ocupada detrás de una pieza del mismo color se lee en minúscula («b»,
+    «n»). No se sabe mirando si es una pieza propia o la de adelante: lo
+    decide la partida. En `costo`, cada jugada candidata paga casi nada por
+    una minúscula si ella misma tiene adelante una pieza que lo explique, y
+    entero si no. Cuál es «adelante» sale de la homografía, y solo con la
+    cámara de lado (por el escorzo de la casilla): desde arriba ninguna
+    pieza tapa a otra.
+  - **Lo que no cambió sigue como estaba** (`ref`): de cada posición quieta
+    que calza con la partida se guarda cómo se veía cada casilla, punto por
+    punto. Una casilla que se ve igual tiene lo que tenía, por sucia que
+    esté; y un cambio tiene que quedar explicado por la jugada (o por una de
+    adelante que cambió). Sin eso, con la fila de atrás de los peones toda
+    en «puede ser la de adelante», Cf3 se confundía con Ch3 y e3 con e4. La
+    referencia vale solo para la misma posición, cuadrícula, calibración y
+    recorte de la imagen, y si «cambió» más de 16 casillas no se usa: con
+    cuatro tableros, calibrar otro cambiaba el recorte y todo parecía haber
+    cambiado.
+  - La rejilla corrida 14 % hacia la cámara se probó otra vez con la foto:
+    sin correr, 2 casillas mal; corrida al revés, 4. Queda como estaba.
+  Con eso, la foto del torneo: **0 de 57 mal**, y 0 también leyendo
+  casillas que no se usaron para calibrar (de a cuartos). Es UNA foto, y
+  tomada desde más arriba que el celular: lo de «la de adelante» y la
+  referencia están probados con casillas armadas con esos números
+  (`verificar-lector-calibrar.js`), no con video de verdad. Lo que sigue
+  haciendo falta es un video de dos minutos desde el trípode («Leer un
+  video grabado» lo deja probar acá).
+- **No busca el tablero si el tablero no se movió** (22/11: «se vuelve
+  loca al buscar el tablero»). En la foto la partida iba cinco jugadas
+  adelante de lo anotado: **diez casillas distintas, justo el umbral** con
+  que `revisar` decía «la cámara se movió». Con cada jugada nueva buscaba el
+  tablero en toda la imagen (segundos de trabajo en el celular) y volvía a
+  calibrar con una posición que ya no era, que además se da la razón sola:
+  calibrar con etiquetas equivocadas y leer con eso calza de más. Ahora al
+  calibrar se guarda cuánto calza el patrón de ajedrez con la cuadrícula
+  (`t.patron`, `DetectarTablero.puntaje`), y solo se busca de nuevo
+  (`recuperar`, `buscarSolo`) si bajó a menos del 80 %; `seguirTablero`,
+  si bajó del 97 %. Si las líneas siguen donde estaban, lo que no calza
+  son piezas o manos.
+- **Contesta sola si nadie elige** (lo pidió el dueño el 22/11: en un torneo
+  no hay nadie al lado del celular, y una pregunta dejaba la mesa detenida).
+  A los 20 segundos anota la primera opción —la que mejor explica lo que se
+  ve; al ponerse al día, la cadena más corta— y lo dice («Nadie eligió…»);
+  se corrige con «Deshacer». Entrenando no: ahí quien juega está mirando.
+  Es una apuesta y puede salir mal: por eso primero se achicó cuándo
+  pregunta (la referencia de arriba) y recién después se le puso plazo.
 - **Dos tableros con un celular, opcional y apagado por omisión** (lo pidió
   el dueño: «siempre dando prioridad a que sea 1 para más confianza»). La
   casilla «Leer también un segundo tablero» lo dice al lado: lo más confiable
