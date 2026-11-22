@@ -1,13 +1,14 @@
 /* ===== Ajedrez Integral — Casos reales de arbitraje =====
  *
- * Incidentes que de verdad pasaron, para casos-arbitraje.html. Ningún caso se
+ * Incidentes que de verdad pasaron, para la parte «Casos reales» del Aula de
+ * Arbitraje (aula-arbitraje.html, #reales y #real-<id>). Ningún caso se
  * inventa: cada dato de `hechos` y `desenlace` sale de una de las `fuentes`
  * del caso, y lo que no se pudo comprobar no se cuenta (el ritmo de juego de
  * Linares 1994, por ejemplo, no aparece en ninguna fuente leída, y por eso el
  * caso no lo dice).
  *
  * Cada caso:
- *   id         minúsculas y guiones: es la dirección #caso=<id>.
+ *   id         minúsculas y guiones: es la dirección #real-<id> del Aula.
  *   titulo, tema, partida, torneo, fecha, ritmo (si se sabe), resumen.
  *   hechos     párrafos, hasta el momento en que el árbitro tiene que actuar:
  *              sin contar qué decidió (eso va en `desenlace`).
@@ -25,10 +26,10 @@
  *   hoy        (opcional) en qué cambió el reglamento desde entonces.
  *   fuentes    [{ texto, url }]: de dónde sale cada dato.
  *
- * Lo revisa herramientas/verificar-casos-arbitraje.js. Ver «Casos reales de
- * arbitraje» en docs/decisiones/juegos-y-torneos.md.
+ * Lo revisa herramientas/verificar-aula-casos-reales.js. Ver «Los casos reales,
+ * con video» en docs/decisiones/juegos-y-torneos.md.
  */
-window.CASOS_ARBITRAJE = [
+window.AULA_CASOS_REALES = [
 
   {
     id: "kasparov-polgar-1994",

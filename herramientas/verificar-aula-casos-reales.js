@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* El banco de casos reales de arbitraje (js/casos-arbitraje-banco.js), sin
- * navegador ni red.
+/* Los casos reales del Aula de Arbitraje (js/aula-arbitraje/casos-reales.js),
+ * sin navegador ni red.
  *
  * Lo que puede perderse sin dar ningún error, y por eso se mira acá:
  *   - un caso sin fuentes: el caso se ve igual, pero ya no se puede comprobar
@@ -10,14 +10,16 @@
  *     arbitraje: un árbitro no discute de memoria);
  *   - una pregunta que se acierta por el largo de la opción;
  *   - un id de video mal escrito: la página no carga nada y no avisa;
- *   - un id de caso repetido o con caracteres que la dirección #caso= no lee.
+ *   - un id de caso repetido o con caracteres que la dirección #real- no lee.
  *
- * Además mira que la página cargue el banco, la lógica y video-embebido.js, y
+ * Además mira que aula-arbitraje.html cargue video-embebido.js y el banco
+ * antes de su lógica, que tenga la pestaña «Casos reales», que no haya vuelto
+ * la página pública casos-arbitraje.html (los casos viven solo en el Aula) y
  * que la CSP siga dejando incrustar youtube-nocookie.com.
  *
- * Ver «Casos reales de arbitraje» en docs/decisiones/juegos-y-torneos.md.
+ * Ver «Los casos reales, con video» en docs/decisiones/juegos-y-torneos.md.
  *
- *     node herramientas/verificar-casos-arbitraje.js
+ *     node herramientas/verificar-aula-casos-reales.js
  */
 "use strict";
 const fs = require("fs");
@@ -31,11 +33,11 @@ let fallos = 0;
 function mal(donde, msg) { console.log("  ✗ " + donde + ": " + msg); fallos++; }
 
 const ctx = { window: {} };
-vm.runInNewContext(leer("js/casos-arbitraje-banco.js"), ctx);
-const CASOS = ctx.window.CASOS_ARBITRAJE;
+vm.runInNewContext(leer("js/aula-arbitraje/casos-reales.js"), ctx);
+const CASOS = ctx.window.AULA_CASOS_REALES;
 
 if (!Array.isArray(CASOS) || CASOS.length < 3) {
-  console.log("  ✗ el banco no trae window.CASOS_ARBITRAJE con al menos tres casos");
+  console.log("  ✗ el banco no trae window.AULA_CASOS_REALES con al menos tres casos");
   process.exit(1);
 }
 
@@ -45,7 +47,7 @@ const FUENTE_OK = /Handbook|\(ARB\)|\(ACC\)|no está en el Handbook|[Rr]eglament
 
 CASOS.forEach((c, n) => {
   const id = (c && c.id) || "caso #" + (n + 1);
-  if (!/^[a-z0-9-]+$/.test(c.id || "")) mal(id, "el id solo puede llevar minúsculas, números y guiones (la dirección #caso= lo lee así)");
+  if (!/^[a-z0-9-]+$/.test(c.id || "")) mal(id, "el id solo puede llevar minúsculas, números y guiones (la dirección #real- lo lee así)");
   if (ids.has(c.id)) mal(id, "id repetido");
   ids.add(c.id);
 
@@ -67,7 +69,7 @@ CASOS.forEach((c, n) => {
     if (c.video.inicio != null && !(Number.isInteger(c.video.inicio) && c.video.inicio >= 0)) mal(id, "`video.inicio` va en segundos enteros");
   }
   if (c.videoEnlace) {
-    if (!/^https:\/\//.test(c.videoEnlace.url || "") || !texto(c.videoEnlace.sitio) || !texto(c.videoEnlace.texto)) mal(id, "`videoEnlace` necesita url https, sitio y texto");
+    if (!/^https:\/\/[^\s"<>]+$/.test(c.videoEnlace.url || "") || !texto(c.videoEnlace.sitio) || !texto(c.videoEnlace.texto)) mal(id, "`videoEnlace` necesita url https, sitio y texto");
   }
 
   if (!Array.isArray(c.pasos) || c.pasos.length !== 3) { mal(id, "tiene que traer tres preguntas: qué compruebas, qué decides, qué haces después"); return; }
@@ -89,16 +91,21 @@ CASOS.forEach((c, n) => {
   });
 });
 
-/* La página. */
-const html = leer("casos-arbitraje.html");
-for (const s of ["js/video-embebido.js", "js/casos-arbitraje-banco.js", "js/casos-arbitraje.js"]) {
-  if (!html.includes('<script src="' + s + '"></script>')) mal("casos-arbitraje.html", "no carga " + s);
+/* La página del Aula. */
+const html = leer("aula-arbitraje.html");
+const pos = (src) => html.indexOf('<script src="' + src + '"></script>');
+for (const src of ["js/video-embebido.js", "js/aula-arbitraje/casos-reales.js", "js/aula-arbitraje-pagina.js"]) {
+  if (pos(src) < 0) mal("aula-arbitraje.html", "no carga " + src);
 }
-if (html.indexOf("js/casos-arbitraje-banco.js") > html.indexOf('src="js/casos-arbitraje.js"')) mal("casos-arbitraje.html", "el banco tiene que cargarse antes que la lógica");
+if (pos("js/aula-arbitraje/casos-reales.js") > pos("js/aula-arbitraje-pagina.js") || pos("js/video-embebido.js") > pos("js/aula-arbitraje-pagina.js")) {
+  mal("aula-arbitraje.html", "el banco y video-embebido.js tienen que cargarse antes que la lógica del Aula");
+}
+if (!/<a href="#reales" data-aula-tab="reales">Casos reales<\/a>/.test(html)) mal("aula-arbitraje.html", "falta la pestaña «Casos reales»");
+if (fs.existsSync(path.join(RAIZ, "casos-arbitraje.html"))) mal("casos-arbitraje.html", "volvió la página pública: los casos reales viven solo en el Aula, con licencia");
 const csp = (leer("_headers").match(/Content-Security-Policy:[^\n]*/) || [""])[0];
 if (!/frame-src[^;]*https:\/\/www\.youtube-nocookie\.com/.test(csp)) mal("_headers", "la CSP ya no deja incrustar youtube-nocookie.com: los videos no cargarían");
 
-if (fallos) { console.log("\n❌ " + fallos + " problema(s) en los casos de arbitraje"); process.exit(1); }
-console.log("✓ " + CASOS.length + " casos de arbitraje, cada uno con sus fuentes, tres preguntas citadas y la página en orden");
+if (fallos) { console.log("\n❌ " + fallos + " problema(s) en los casos reales del Aula"); process.exit(1); }
+console.log("✓ " + CASOS.length + " casos reales en el Aula, cada uno con sus fuentes, tres preguntas citadas y la página en orden");
 
 /*! rev bfb5bbb0d2d82f9f */
