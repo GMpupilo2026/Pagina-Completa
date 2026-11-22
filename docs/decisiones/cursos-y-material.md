@@ -2167,6 +2167,88 @@ certificado (`20261007043501_curso_los_cimientos_del_ajedrez.sql`). El libro
 está en `admin.html#materiales` (se comparte como los otros) y en «Archivos».
 No está en la tienda: venderlo es una decisión de precio del dueño.
 
+### La práctica en el curso: ejercicios, preguntas, repaso, cuestionarios y planes
+
+Pedido del 21/11/2026: que cada tema se pueda **ver, preguntar, practicar,
+dejar de tarea y repasar**, a partir de los cuatro tomos de *El método Yusupov
+— Fundamentos*. El cuarto tomo es el repaso de los tres primeros. No se copió
+nada de los libros (siguen con derechos vigentes), y tampoco hizo falta escribir
+lecciones nuevas: el temario ya era este curso. Lo que faltaba se armó con lo
+que ya estaba comprobado:
+
+- **Los ejercicios para resolver** son los 288 del libro (4 por lección) y los
+  36 de repaso (12 por nivel), que ya estaban en `material/…/banco.js`
+  comprobados con Stockfish. `herramientas/los-cimientos-practica.js` los pasa
+  al campo `ejercicios` de cada lección y al `repaso` de cada bloque del
+  JSON del curso: son las mismas posiciones, con la línea traducida al inglés
+  y jugada con chess.js. Ninguna posición se eligió de nuevo.
+- **Las preguntas de cada tema** (4 por lección, 288) están escritas a mano en
+  `herramientas/cursos/los-cimientos-preguntas-{1,2,3}.json`, una tanda por
+  nivel y por la `clave` de cada lección. Cada una contesta algo que la
+  lección dice, con la correcta aparte. El script le reparte el lugar parejo
+  entre A, B, C y D según la huella del texto, así que correrlo dos veces da lo
+  mismo (72 de cada letra). Ninguna opción pasa los 75 caracteres que admite
+  el editor de cuestionarios.
+- **En la página** salen con el visor de `js/curso-partidas.js`: los huecos
+  `.cp-ejercicio` y `.cp-quiz` los escribe `curso-generar.py` (antes solo
+  escribía `f100-diag` y `cp-partida`) y los datos los expande
+  `curso-posiciones.js` en `ejercicios` y `quizzes`. Lo hace solo para los
+  cursos que los traen, así que el archivo de los demás no cambia. Una lección
+  con preguntas no se marca estudiada hasta contestarlas
+  (`cuestionarioHecho()` de `curso-academia.js`), y por eso «Estudiar la lección
+  N» en Tareas ya incluye las preguntas.
+- **El repaso de cada nivel va fuera de los `<details>`**: la Academia cuenta
+  cada `<details>` de primer nivel como una lección. Con el repaso adentro
+  habría una lección 25, 50 y 75 y se correría el número de todas las tareas.
+  El cuadro de comandos de cada ejercicio del repaso trae su propio
+  `<details>` de ayuda. Hoy la Academia cuenta las lecciones antes de que
+  `curso-partidas.js` arme los visores, pero eso depende del orden de carga:
+  `leccionesDe()` de `curso-academia.js` y `detallesDeLeccion()` de
+  `sesion.js` descartan lo que está dentro de `.cp-repaso`.
+- **`curso-generar.py --solo-html`** reescribe solo la portada y el fragmento.
+  Las 72 presentaciones y los 72 PDF de ejercicios saldrían iguales por dentro
+  y distintos byte a byte. La portada que escribe, además, trae el JSON-LD del
+  molde (`datos-estructurados.py` lo corrige después): si el cambio no toca la
+  portada, se vuelve a la versión de `main`.
+- **Los cuestionarios listos** (`herramientas/los-cimientos-cuestionarios.js`)
+  son 75: uno por lección y un «Repaso del nivel N» con dos preguntas de cada
+  lección (48). Llevan `material = 'los-cimientos-del-ajedrez'`, así que los
+  ven administración y quien tenga el libro compartido, y salen agrupados en
+  `cuestionarios.html` y en la clase en vivo (`CQ_MATERIALES`). Se mandan de
+  tarea como cualquier cuestionario y la nota la pone el servidor. El SQL
+  (`herramientas/cuestionarios/los-cimientos-del-ajedrez.sql`, no se commitea)
+  actualiza por título y no borra.
+- **Los planes** (`herramientas/los-cimientos-planes.js`, a
+  `herramientas/planes/los-cimientos.sql`) son 78 planes de clase del profesor
+  de la semilla:
+  - uno por lección: la idea, la lección del curso (renglón `leccion`,
+    numerado desde 0), los ejemplos, los 4 ejercicios con la solución como
+    chuleta, las preguntas con su respuesta y qué mandar de tarea;
+  - uno de repaso por nivel;
+  - un **plan de entrenamiento de 13 semanas** por nivel: dos temas por semana
+    y el repaso al final.
+
+  Se borran y se vuelven a sembrar por la marca « · LC», que no choca con la
+  « · AI» de `planes-semilla.js`.
+
+Lo revisa `verificar-los-cimientos-practica.js`:
+
+- que los ejercicios sean exactamente los del libro y cada jugada lleve número
+  y color (sin eso la lista del visor decía «undefined…Tf8+»);
+- el reparto de la correcta, los topes, el grupo en `CQ_MATERIALES` y que cada
+  plan abra su lección;
+- en la página: 72 lecciones con sus 4 tableros y sus preguntas armados, tres
+  repasos de 12, y que resolver y contestar funcionen.
+
+Para regenerar todo esto, después de `los-cimientos-generar.js`:
+
+    node herramientas/los-cimientos-practica.js
+    node herramientas/curso-posiciones.js los-cimientos-del-ajedrez
+    python3 herramientas/curso-generar.py los-cimientos-del-ajedrez --solo-html
+    node herramientas/curso-material-enlazar.js
+    node herramientas/los-cimientos-cuestionarios.js   # y aplicar su SQL
+    node herramientas/los-cimientos-planes.js          # y aplicar su SQL
+
 ## El curso y el libro «Ideas que ganan partidas»
 
 Un curso (36 lecciones en seis capítulos) y su libro, de Oscar Angulo Cubero,
