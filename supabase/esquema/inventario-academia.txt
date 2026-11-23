@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261122152539
+# al-dia-con: 20261123051612
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -221,6 +221,7 @@ tabla  pareo_suscripciones  rls=true
 tabla  pareo_suscripciones_push  rls=true
 tabla  partida_latidos  rls=true
 tabla  partida_mediciones  rls=true
+tabla  partidas_alumno  rls=true
 tabla  partidas_revision  rls=true
 tabla  partidas_torneo  rls=true
 tabla  permisos_grabar_voz  rls=true
@@ -2331,6 +2332,21 @@ columna  partida_mediciones.rapidas  integer
 columna  partida_mediciones.room_id  uuid
 columna  partida_mediciones.user_id  uuid
 columna  partida_mediciones.variante  text
+columna  partidas_alumno.alumno_id  uuid
+columna  partidas_alumno.blancas  text
+columna  partidas_alumno.color  text
+columna  partidas_alumno.created_at  timestamp with time zone
+columna  partidas_alumno.estudio_id  uuid
+columna  partidas_alumno.fecha  date
+columna  partidas_alumno.id  uuid
+columna  partidas_alumno.mesa  smallint
+columna  partidas_alumno.negras  text
+columna  partidas_alumno.nota  text
+columna  partidas_alumno.origen  text
+columna  partidas_alumno.pgn  text
+columna  partidas_alumno.resultado  text
+columna  partidas_alumno.ronda  smallint
+columna  partidas_alumno.torneo  text
 columna  partidas_revision.creado_en  timestamp with time zone
 columna  partidas_revision.detalle  text
 columna  partidas_revision.jugada  integer
@@ -3818,6 +3834,7 @@ funcion  pareo_suscribir_push(p_endpoint text, p_p256dh text, p_auth text, p_nom
 funcion  pareo_suscriptores_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_push_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_torneos_de(p_nombre text, p_ident text)  invoker  anon=true  auth=true
+funcion  partida_alumno_analizar(p_partida uuid)  definer  anon=false  auth=true
 funcion  personas_con_dos_pasos()  definer  anon=false  auth=true
 funcion  personas_para_ver_como()  definer  anon=false  auth=true
 funcion  plan_compartido_conmigo(p_plan uuid)  definer  anon=true  auth=true
@@ -4376,6 +4393,7 @@ politica  pareo_organizadores  pareo_organizadores_lectura  SELECT
 politica  pareo_publicados  pareo_publicados_lectura_publica  SELECT
 politica  pareo_reportes  pareo_reportes_admin  SELECT
 politica  pareo_solicitudes_sello  pareo_solicitudes_sello_admin  SELECT
+politica  partidas_alumno  partidas_alumno_lee  SELECT
 politica  partidas_revision  partidas_revision_select  SELECT
 politica  partidas_torneo  partidas_torneo_anota  INSERT
 politica  partidas_torneo  partidas_torneo_borra  DELETE
@@ -5313,6 +5331,10 @@ indice  partida_latidos  partida_latidos_user_id_fk
 indice  partida_mediciones  partida_mediciones_actualizado_en
 indice  partida_mediciones  partida_mediciones_pkey
 indice  partida_mediciones  partida_mediciones_user_id_fk
+indice  partidas_alumno  partidas_alumno_alumno_fecha
+indice  partidas_alumno  partidas_alumno_alumno_id_origen_key
+indice  partidas_alumno  partidas_alumno_estudio
+indice  partidas_alumno  partidas_alumno_pkey
 indice  partidas_revision  partidas_revision_pkey
 indice  partidas_torneo  partidas_torneo_alumno
 indice  partidas_torneo  partidas_torneo_pkey
@@ -6473,6 +6495,7 @@ grant  pareo_nube_torneos  authenticated  SELECT
 grant  pareo_nube_torneos  authenticated  UPDATE
 grant  pareo_reportes  authenticated  SELECT
 grant  pareo_solicitudes_sello  authenticated  SELECT
+grant  partidas_alumno  authenticated  SELECT
 grant  partidas_revision  authenticated  REFERENCES
 grant  partidas_revision  authenticated  SELECT
 grant  partidas_revision  authenticated  TRIGGER

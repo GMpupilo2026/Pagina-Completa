@@ -140,6 +140,11 @@
                    tu profesor»: esta no te la pone nadie. Su profe la ve en
                    Informes, dentro de «Sus aperturas». */
                 { emoji: "🎭", label: "Tu estilo de juego", desc: "Qué tipo de partida te gusta y qué aperturas te quedan", href: "entreno/estilo.html", soloAlumno: true },
+                /* Las partidas de torneo que carga la academia, para analizarlas
+                   (en «Mis estudios») y compartirlas con el profe. Su profe
+                   las ve desde el informe de cada alumno. Ver «Mis partidas»
+                   en docs/decisiones/entrenamiento.md. */
+                { emoji: "♟️", label: "Mis partidas", desc: "Tus partidas de torneo, para analizarlas y compartirlas con tu profe", href: "mis-partidas.html", soloAlumno: true },
                 { emoji: "🔬", label: "Mis estudios", desc: "Tus líneas con variantes y comentarios, el motor para buscar mejoras y tu repertorio", href: "entreno/mis-estudios.html", soloAlumno: true },
                 { emoji: "📴", label: "Ejercicios sin internet", desc: "Guarda una tanda en el celular y resuélvela donde no hay señal", href: "entreno/sin-internet.html", soloAlumno: true },
             ] },
@@ -499,7 +504,7 @@
             { title: "Clase en vivo", destacado: true, hrefs: ["sesion.html"] },
             { title: "Lo que te pone tu profesor", id: "tareas", hrefs: ["tareas.html", "examenes.html", "entreno/diagnostico.html"] },
             { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html", "historia-ajedrez.html"] },
-            { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
+            { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "mis-partidas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
             { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
         ];
@@ -1509,6 +1514,7 @@
             "entreno/practicas.html": "series racha estrellas tactica",
             "entreno/temas.html": "tactica clavadas ataque doble finales",
             "entreno/aperturas.html": "celadas trampas lineas repertorio",
+            "mis-partidas.html": "partidas torneo torneos planilla pgn analizar analisis compartir profe rondas",
             "entreno/mis-estudios.html": "estudio estudios lichess pgn analisis analizar variantes motor stockfish mejoras repertorio capitulos",
             "entreno/sin-internet.html": "offline sin señal sin conexion sin datos bus viaje descargar",
             "entreno/finales.html": "motor stockfish lucena philidor",
