@@ -440,7 +440,7 @@
            Ver «El panel de quien da clase» en docs/decisiones/paneles.md. */
         const PANEL_DOCENTE = [
             { title: "Clase en vivo", id: "grupo-clase-en-vivo", destacado: true, hrefs: ["sesion.html"] },
-            { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"] },
+            { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "mis-partidas.html", "subgrupos.html"] },
             { title: "Tus clases", hrefs: ["proyecto.html", "calendario.html", "planes.html", "cuestionarios.html", "asistencia.html", "repasar-clases.html", "audios-clases.html", "partidas.html", "preparacion-rivales.html", "informe-mensual.html"] },
             { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "mensualidades.html", "cobros.html"] },
             { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html", "historia-ajedrez.html"] },
@@ -4421,6 +4421,10 @@
                        los errores del motor, lo que pensaban y llevarlos a un plan
                        de clase. Ver «Mi libreta de torneos» en entrenamiento.md. */
                     { emoji: "📒", label: "Libreta de torneos", desc: "Las partidas de torneo que anotan tus alumnos: sus errores, lo que pensaban y llevarlas a la clase", href: "libreta-torneos.html" },
+                    /* Los análisis de partidas de torneo que sus alumnos le
+                       compartieron; y si además jugó el torneo, las suyas. Ver
+                       «Mis partidas» en entrenamiento.md. */
+                    { emoji: "♟️", label: "Partidas de tus alumnos", desc: "Los análisis de sus partidas de torneo que te compartieron; y tus partidas, si jugaste", href: "mis-partidas.html" },
                     /* El informe del mes para la supervisión. Los números se llenan
                        solos con lo que pasó en la plataforma; el profesor escribe
                        lo que los números no dicen. */

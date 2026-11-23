@@ -1629,7 +1629,9 @@ las comparte con su profesor.
   compartido se abre en `mis-estudios.html?id=…&alumno=…`, en solo lectura.
   Sin `?alumno=`, ve los análisis que le compartieron; y si además jugó (un
   profesor inscrito en el torneo), ve las suyas, con un enlace a lo
-  compartido.
+  compartido. Por eso su panel tiene la tarjeta «♟️ Partidas de tus
+  alumnos», en «Tus alumnos» (el dueño la pidió el 23/11/2026, por un profesor
+  que jugó la Eliminatoria).
 - Comprobado impersonando roles (23/11/2026): el alumno ve 5 suyas y 0
   ajenas; analizar dos veces da el mismo estudio; otra alumna no ve ni puede
   analizar la partida ajena; `update` e `insert` del alumno, «permission
