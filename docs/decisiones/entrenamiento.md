@@ -1583,6 +1583,67 @@ al repertorio, las marcas, importar, el estudio del repertorio, la vista del
 profe y, con el motor de verdad, el mate en uno y «Buscar mejoras». Rompiendo
 «Hacerla la principal», salta.
 
+## Mis partidas: las partidas de torneo que carga la academia, para analizar y compartir
+
+«♟️ Mis partidas» (`mis-partidas.html`, tarjeta en Entrenamiento intermedio,
+al lado de «Mis estudios») trae las partidas de torneo de cada alumno que la
+academia transcribió de las planillas (la primera carga: las 100 de la
+Eliminatoria Cantonal de Pérez Zeledón, 22/11/2026). El alumno las analiza y
+las comparte con su profesor.
+
+- **No es la libreta de torneos.** En «Mi libreta de torneos»
+  (`partidas_torneo`) el alumno anota él mismo su planilla y su profe la ve
+  desde el principio. Acá las partidas las carga la academia, y lo que se
+  comparte es el análisis, cuando el alumno decide. El dueño eligió la ficha
+  aparte (23/11/2026).
+- **El análisis no se volvió a programar: es un estudio de «Mis estudios».**
+  «Analizar esta partida» llama a `partida_alumno_analizar(partida)`, que la
+  primera vez crea un estudio suyo con la partida como capítulo (visto desde
+  su color) y deja el enlace en `partidas_alumno.estudio_id`; llamarla otra
+  vez devuelve el mismo, así que dos toques no hacen dos estudios. De ahí en
+  adelante el alumno tiene variantes, comentarios, signos, flechas y el motor.
+  Una segunda pantalla de análisis se habría ido separando de la primera.
+- **Compartir es el `compartido` del estudio**, una sola copia de ese permiso:
+  el botón «Compartirla con mi profe» de la lista y la casilla «Que lo vea mi
+  profe» del estudio escriben lo mismo. La tarjeta cambia con lo que DEVUELVE
+  la base, no con lo que se mandó: si el acceso está vencido, no dice
+  «compartida».
+- **La tabla `public.partidas_alumno`** (migración `20261123051612`) no tiene
+  política de escritura: ni el alumno ni su profe insertan, cambian o borran.
+  La leen el alumno, sus profesores (`interno.alumnos_de`), quien lo supervisa
+  y administración: son partidas de un torneo, ya publicadas en su página. El
+  análisis, solo si lo compartió (la RLS de `estudios`): para el profe, una
+  partida en análisis sin compartir «todavía no la compartió». `(alumno_id,
+  origen)` es único (`pareo:<tnr>:<ronda>:<mesa>`): una partida no se carga
+  dos veces.
+- **Se cargan desde lo publicado en Pareo Integral**, en la base, sin pasar los
+  PGN por ningún lado: el paso 6 de `.claude/skills/planillas-a-pgn/SKILL.md`.
+  Cada jugador se empareja con su cuenta por el nombre (las mismas palabras,
+  sin tildes ni orden) **solo si hay exactamente una cuenta así**; los
+  parecidos (falta un segundo nombre) y los que tienen dos cuentas se le
+  muestran al dueño antes: la partida de un menor no puede caer en la cuenta
+  de otra persona. `nota` avisa si la planilla fue difícil de leer o se llenó
+  antes del final.
+- **Quien da clase** entra por el informe del alumno («♟️ Sus partidas», en
+  «Con este alumno») y ve la lista con el estado de cada una; el análisis
+  compartido se abre en `mis-estudios.html?id=…&alumno=…`, en solo lectura.
+  Sin `?alumno=`, ve los análisis que le compartieron; y si además jugó (un
+  profesor inscrito en el torneo), ve las suyas, con un enlace a lo
+  compartido.
+- Comprobado impersonando roles (23/11/2026): el alumno ve 5 suyas y 0
+  ajenas; analizar dos veces da el mismo estudio; otra alumna no ve ni puede
+  analizar la partida ajena; `update` e `insert` del alumno, «permission
+  denied»; su profe ve las 5 partidas y 0 análisis, y 1 cuando se comparte;
+  sin sesión, ni la tabla ni la función.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js mis-partidas`**
+(y `mis-estudios`, `panel` e `informes` si cambia el enlace). Mira la lista de
+la alumna (rival, cómo le fue según su color, estado en palabras), compartir y
+dejar de compartir, «Analizar» (crea una vez, va al estudio), lo que pasa si la
+base no deja, la vista del profe con y sin alumno, y en Node que la partida
+con encabezados la lea el editor de estudios. Rompiendo «la tarjeta cambia con
+lo que devolvió la base», salta.
+
 ## Ejercicios sin internet
 
 `entreno/sin-internet.html` (tarjeta «📴 Ejercicios sin internet», en

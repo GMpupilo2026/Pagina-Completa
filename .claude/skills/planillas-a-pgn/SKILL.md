@@ -168,3 +168,43 @@ select (select string_agg(tnr||'|'||ronda||'|'||mesa||'|'||md5(regexp_replace(re
 Cada huella tiene que ser la de `huellas.json` para esa mesa (en la cola, la mesa es el índice de Pareo:
 la física menos `mesaInicial − 1`). Si una no coincide, se vuelve a mandar esa partida. Cuando la cola
 queda vacía y todas están en `publicadas`, ya se ven en la página del torneo (pestaña «Partidas»).
+
+## 6. Llevarlas a «Mis partidas» de cada alumno (solo si el dueño lo pide)
+
+Cuando la cola quedó vacía, las partidas publicadas se copian a `partidas_alumno`, la tabla de «Mis
+partidas» (`mis-partidas.html`), para que cada alumno analice las suyas y las comparta con su profe. Todo
+pasa en la base: los PGN no salen de ahí. Ver «Mis partidas» en `docs/decisiones/entrenamiento.md`.
+
+Primero se le muestra al dueño quién NO se empareja solo, y no se carga nada de esos hasta que diga a qué
+cuenta va cada uno: los que no tienen una cuenta con el mismo nombre (las mismas palabras, sin tildes ni
+orden) y los que tienen dos.
+
+```sql
+with t as (select t.tnr, t.nombre torneo, p.datos from centroamericano_torneos t join pareo_publicados p on p.id = t.pareo_id
+            where t.tnr in (<los tnr>)),
+pal as (select id, (select array_agg(w order by w) from unnest(regexp_split_to_array(lower(translate(full_name,
+          'áéíóúñÁÉÍÓÚÑ,', 'aeiounAEIOUN ')), '\s+')) w where w <> '') pal from profiles where full_name is not null),
+j as (select t.tnr, x->>'id' jid, (select array_agg(w order by w) from unnest(regexp_split_to_array(lower(translate(x->>'nombre',
+          'áéíóúñÁÉÍÓÚÑ,', 'aeiounAEIOUN ')), '\s+')) w where w <> '') pal from t, jsonb_array_elements(t.datos->'jugadores') x),
+-- solo quien tiene EXACTAMENTE una cuenta con su nombre; los que confirme el dueño se suman con un
+-- «union all select '<tnr>', '<id del jugador en Pareo>', '<id de la cuenta>'::uuid»
+cuenta as (select j.tnr, j.jid, (array_agg(pal.id))[1] perfil from j join pal on pal.pal = j.pal group by 1, 2 having count(*) = 1),
+ms as (select t.tnr, t.torneo, r.o::int ronda, m.o::int mesa, m.m from t,
+         jsonb_array_elements(t.datos->'rondas') with ordinality r(r, o),
+         jsonb_array_elements(r.r->'mesas') with ordinality m(m, o) where length(coalesce(m.m->>'pgn', '')) > 100)
+insert into partidas_alumno (alumno_id, torneo, fecha, ronda, mesa, color, blancas, negras, resultado, pgn, nota, origen)
+select c.perfil, ms.torneo, date '<AAAA-MM-DD>', ms.ronda, ms.mesa, lado.color,
+       substring(ms.m->>'pgn' from '\[White "([^"]*)"\]'), substring(ms.m->>'pgn' from '\[Black "([^"]*)"\]'),
+       case ms.m->>'r' when '1-0' then '1-0' when '0-1' then '0-1' when '=' then '1/2-1/2' else '*' end,
+       ms.m->>'pgn', null, 'pareo:' || ms.tnr || ':' || ms.ronda || ':' || ms.mesa
+  from ms cross join lateral (values ('w', ms.m->>'b'), ('b', ms.m->>'n')) lado(color, jid)
+  join cuenta c on c.tnr = ms.tnr and c.jid = lado.jid
+on conflict (alumno_id, origen) do nothing;
+```
+
+- `nota` (en lugar de `null`): a las partidas que en el paso 4 quedaron con aviso se les pone «La planilla
+  de esta partida fue difícil de leer…» o «La planilla se llenó antes de que terminara la partida…», para
+  que el alumno lo sepa al analizarla.
+- Volver a correrlo no duplica nada (`origen` es único por alumno), y no toca una partida que el alumno ya
+  esté analizando.
+- Al final se le dice al dueño cuántas partidas quedaron en cuántas cuentas y quiénes faltan.
