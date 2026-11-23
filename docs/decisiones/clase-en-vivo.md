@@ -5319,7 +5319,10 @@ reparto de roles para la presencial y la tarea (la lámina 40).
   solo una ronda ya cerrada. Las ilegales que manda el árbitro de sala (nota
   «Sanción», artículo 7.5) se marcan «i» por cada una junto al jugador.
 - **Las claves** de las seis láminas de ejercicios (30 a 35) van en la
-  migración `practica_claves_sesion6_evento`, que además borra las de las
+  migración `practica_claves_sesion6_evento` (versión `20261123234312`,
+  aplicada el 23/11 con `apply_migration`, con permiso del dueño; se
+  comprobó en la base que las claves quedaron en las láminas 30 a 35, y el
+  esquema no cambió: solo el `# al-dia-con:` del retrato), que además borra las de las
   láminas 18 y 19 viejas. Antes de escribirla se comprobó en la base que no
   había ninguna respuesta guardada de esa práctica.
 - **Generado en Windows**, como la Sesión 5: íconos con Segoe UI Emoji, y la
