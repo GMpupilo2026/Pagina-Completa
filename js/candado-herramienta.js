@@ -162,9 +162,22 @@
         return window.sb;
     }
 
+    /* pareo.html#practica=…: el torneo de práctica de un curso, que se abre
+       sin la licencia a quien tiene el curso (js/pareo/pagina-arranque.js,
+       iniciarPractica). Mientras se pregunta, y si no tiene el curso, el
+       panel habla de la práctica y no de la licencia. */
+    const practica = herramienta === "pareo" && /^#practica=/.test(location.hash);
+
     function sinLicencia() {
         estado = "cerrada";
         const n = nombreHerramienta();
+        if (practica) {
+            pintar("Esta práctica es del curso Formación Ajedrez",
+                "Si tienes el curso, espera un momento: se está abriendo. Si no se abre, entra con la cuenta que tiene el curso y vuelve a abrir el enlace de la práctica.",
+                [{ texto: "Ir a Formación Ajedrez", href: "cursos/formacion-ajedrez.html", principal: true }]);
+            avisar(false);
+            return;
+        }
         pintar("Hace falta la licencia",
             "Tu cuenta todavía no tiene la licencia de " + n + ". Las herramientas se usan con una licencia: si ya tienes el código, actívalo en Herramientas; si no, ahí mismo dice cómo pedirlo.",
             [{ texto: "Activar o pedir la licencia", href: vitrina(), principal: true }]);
@@ -190,6 +203,13 @@
         if (estado !== "revisando") return;
         if (!sesion) {
             estado = "cerrada";
+            if (practica) {
+                pintar("Inicia sesión para abrir la práctica",
+                    "Esta práctica es del curso Formación Ajedrez: inicia sesión con la cuenta que tiene el curso y vuelve a abrir el enlace de la práctica.",
+                    [{ texto: "Iniciar sesión", href: "login.html?next=" + encodeURIComponent(aqui()), principal: true }]);
+                avisar(false);
+                return;
+            }
             pintar("Inicia sesión para usar " + nombreHerramienta(),
                 "Esta herramienta se usa con una licencia, que va con tu cuenta. Inicia sesión con la cuenta que tiene la licencia.",
                 [{ texto: "Iniciar sesión", href: "login.html?next=" + encodeURIComponent(aqui()), principal: true },

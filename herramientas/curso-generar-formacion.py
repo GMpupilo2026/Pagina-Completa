@@ -699,8 +699,11 @@ def presentacion(curso, leccion, destino):
             receso()
 
     # 5 · laboratorio de casos: primero la situación, después la decisión
+    # La pregunta de cada caso: la de la persona árbitra, salvo que la sesión
+    # traiga otra (la Sesión 6 decide como quien organiza: "casos_pregunta").
+    pregunta = leccion.get("casos_pregunta") or "¿Qué decide la persona árbitra?"
     for i, c in enumerate(leccion["casos"], 1):
-        d = nueva("Caso %d · ¿Qué decide la persona árbitra?" % i, c["titulo"], "Dejar que el grupo decida antes de pasar a la siguiente diapositiva.",
+        d = nueva("Caso %d · %s" % (i, pregunta), c["titulo"], "Dejar que el grupo decida antes de pasar a la siguiente diapositiva.",
                   "Caso %d: %s. %s" % (i, c["titulo"], c["situacion"]))
         figura(d, 0.5, 1.95, W - 1.0, H - 2.7, "F0F4F8")
         caja(d, 0.9, 2.2, W - 1.8, H - 3.2, c["situacion"], tamano_que_cabe([c["situacion"]], W - 1.8, H - 3.3, ancho, 34, 22) or 22,

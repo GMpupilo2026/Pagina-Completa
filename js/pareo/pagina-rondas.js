@@ -363,7 +363,7 @@
       }
       caja.append(ul);
     }
-    if (r === 0 && !v.publicado) caja.append(el("p", { id: "pi-publico-ronda1", class: C.nota + " mb-3", texto: tx("publicarSoloRonda1") }));
+    if (r === 0 && !v.publicado && !v.practica) caja.append(el("p", { id: "pi-publico-ronda1", class: C.nota + " mb-3", texto: tx("publicarSoloRonda1") }));
     // «Revisar la ronda antes de publicarla»: se recuerda en el torneo.
     const revisar = el("input", { type: "checkbox", id: "pi-revisar-rondas", class: "mt-1", "aria-describedby": "pi-revisar-rondas-ayuda" });
     revisar.checked = !!v.revisarRondas;

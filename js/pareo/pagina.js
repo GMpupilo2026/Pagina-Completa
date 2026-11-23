@@ -201,9 +201,14 @@
     } catch (e) { /* sin audio */ }
   }
 
+  // Con la práctica de un curso y sin la licencia (estado.practica.soloEsta),
+  // la página queda con ese torneo y nada más: ni otro de la lista, ni uno
+  // nuevo, ni uno de un archivo. Ver iniciarPractica (pagina-arranque.js).
+  const soloPractica = () => !!(estado.practica && estado.practica.soloEsta);
   function abrir(id) {
     const t = leerJSON(PREFIJO + id, null);
     if (!t) return false;
+    if (soloPractica() && !t.practica) return false;
     apagarEnVivo();
     estado.id = id;
     estado.t = T.nuevo(t);
@@ -224,6 +229,7 @@
   }
 
   function crear(t) {
+    if (soloPractica() && !(t && t.practica)) return;
     apagarEnVivo();
     estado.id = nuevoId();
     estado.t = t || T.nuevo({ fechaInicio: window.HoraCR ? HoraCR.hoy() : "" });
@@ -480,6 +486,7 @@
     pintarFichas();
     pintarPanel();
     pintarEstado();
+    if (Pagina.pintarPractica) Pagina.pintarPractica();
     if (window.PareoNube) window.PareoNube.pintar();
   }
 

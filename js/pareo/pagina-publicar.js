@@ -135,9 +135,13 @@
     const deLaMesa = !!(estado.adjuntos && estado.adjuntos.idTorneo === id && estado.adjuntos.mesa);
     publicando.set(id, setTimeout(() => { publicando.delete(id); actualizarPublicado(id); }, deLaMesa ? ESPERA_PUBLICAR_MESA : ESPERA_PUBLICAR));
   }
+  // El torneo de práctica de un curso (pareo.html#practica=…) no se publica
+  // nunca: ni solo al emparejar, ni a mano, ni se pone al día. Ver «El modo
+  // práctica de Pareo Integral» en docs/decisiones/juegos-y-torneos.md.
+  const esPractica = (tor) => !!(tor && tor.practica);
   async function actualizarPublicado(id, boton) {
     const tor = id === estado.id ? t() : leerJSON(PREFIJO + id, null);
-    if (!tor || !tor.publicado) return;
+    if (!tor || !tor.publicado || esPractica(tor)) return;
     if (boton) boton.disabled = true;
     const r = await PareoPublicar.actualizar(tor, extraPublicar(tor));
     if (boton) boton.disabled = false;
@@ -166,7 +170,7 @@
   async function publicarSolo(id, ahora) {
     if (publicandoSolo.has(id) || (!ahora && (reintentoSolo.get(id) || 0) > Date.now())) return;
     const tor = id === estado.id ? t() : leerJSON(PREFIJO + id, null);
-    if (!tor || tor.publicado || !T.publico(tor).rondas.length) return;
+    if (!tor || tor.publicado || esPractica(tor) || !T.publico(tor).rondas.length) return;
     publicandoSolo.add(id);
     const r = await PareoPublicar.crear(tor, extraPublicar(tor));
     publicandoSolo.delete(id);
@@ -179,6 +183,8 @@
   }
 
   async function publicarTorneos(lista, boton) {
+    lista = lista.filter((x) => !esPractica(x));
+    if (!lista.length) return;
     boton.disabled = true;
     let bien = 0;
     let error = null;
@@ -689,6 +695,10 @@
     caja.replaceChildren(
       el("h2", { class: "font-serif text-xl font-bold mb-1", texto: tx("publicarTitulo") }),
       el("p", { class: C.nota + " mb-3", texto: tx("publicarAyuda") }));
+    if (esPractica(v)) {
+      caja.append(el("p", { id: "pi-publicar-practica", class: "text-sm font-semibold", role: "status", texto: tx("practicaNoSePublica") }));
+      return;
+    }
     if (v.publicado) {
       const url = PareoPublicar.enlace(v.publicado.id);
       caja.append(
@@ -752,7 +762,7 @@
     caja.append(fila);
   }
 
-  Object.assign(Pagina, { pintarInscripcionCelular, programarPublicacion, actualizarPublicado, publicarSolo, organizacion, logoDeArchivo,
+  Object.assign(Pagina, { esPractica, pintarInscripcionCelular, programarPublicacion, actualizarPublicado, publicarSolo, organizacion, logoDeArchivo,
     pintarOrganizacion, enlaceOrganizacion, pintarPublicar });
 })();
 

@@ -1,127 +1,218 @@
 {
- "titulo": "Formación Ajedrez · Sesión 6: Talleres prácticos y simulacros de arbitraje",
+ "titulo": "Formación Ajedrez · Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral",
  "curso": "formacion-ajedrez",
  "diapositivas": [
   {
-   "titulo": "Talleres prácticos y simulacros de arbitraje",
-   "texto": "Portada. Sesión 6: Talleres prácticos y simulacros de arbitraje. Simulacros de arbitraje entre pares y preparación de roles para la sesión presencial. Formación Ajedrez",
+   "titulo": "Un evento de principio a fin: decisiones y simulacro en Pareo Integral",
+   "texto": "Portada. Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral. La Etapa Regional de Alajuela, decisión por decisión con sus datos reales, y un simulacro de la mesa de control en Pareo Integral. Formación Ajedrez",
    "imagen": "01.webp"
   },
   {
    "titulo": "Objetivos de la sesión",
-   "texto": "Arbitrar una ronda simulada aplicando todo lo visto en el curso. Observar a otra persona con la lista de cotejo y dar retroalimentación útil. Conocer los formularios que se usarán en la sesión presencial. Confirmar los roles y los materiales para el torneo real.",
+   "texto": "Decidir con datos qué torneos se abren y con qué sistema. Calcular mesas, tableros, relojes, árbitros y el horario de un evento real. Llevar la mesa de control en Pareo Integral: lista, pareo, resultados y correcciones. Anotar resultados e incidencias desde el celular como árbitro de sala.",
    "imagen": "02.webp"
   },
   {
    "titulo": "Cronograma de la sesión",
-   "texto": "De 0:00 a 0:10, Repaso y revisión de la tarea. De 0:10 a 0:35, Guía del simulacro y roles. De 0:35 a 1:00, La lista de cotejo y los formularios. De 1:00 a 1:10, receso. De 1:10 a 2:00, Simulacro 1 en salas de trabajo. De 2:00 a 2:25, Retroalimentación del simulacro 1. De 2:25 a 2:35, receso. De 2:35 a 3:25, Simulacro 2 con rotación de roles. De 3:25 a 3:45, Asignación de roles para la sesión presencial. De 3:45 a 4:00, Cierre.",
+   "texto": "De 0:00 a 0:10, Repaso y revisión de la tarea. De 0:10 a 0:40, El evento de principio a fin. De 0:40 a 0:50, receso. De 0:50 a 2:00, Decisión por decisión: la Regional de Alajuela. De 2:00 a 2:10, receso. De 2:10 a 3:25, Simulacro en Pareo Integral. De 3:25 a 3:45, Roles para la sesión presencial. De 3:45 a 4:00, Quiz y cierre.",
    "imagen": "03.webp"
   },
   {
-   "titulo": "Cómo funciona el simulacro",
-   "texto": "En cada sala de trabajo hay tres roles: la persona árbitra, dos personas que representan a los jugadores y actúan una incidencia de la guía, y una persona observadora con la lista de cotejo. La persona árbitra no conoce la incidencia de antemano. La incidencia se actúa con un tablero y un reloj reales o con un simulador en pantalla. La persona árbitra aplica el método de cuatro pasos y comunica su decisión en voz alta. La persona observadora marca Sí o No en cada ítem y anota observaciones concretas. Al final de cada incidencia se rotan los roles.",
+   "titulo": "El evento de principio a fin",
+   "texto": "Un evento se organiza en ocho pasos, y cada uno usa lo que decidió el anterior. Hoy los recorremos con los números reales de la Etapa Regional de Alajuela 2026: 310 estudiantes de 65 centros educativos. 1. Los inscritos: cuántos hay en cada torneo y cuáles se abren. 2. El sistema y las rondas de cada torneo. 3. Los materiales: mesas, tableros, relojes y planillas, con repuesto. 4. El personal: árbitros de sala y la mesa de control. 5. La sala y el horario del día. 6. Acreditación, lista y pareo de cada ronda. 7. Resultados e incidencias, mesa por mesa.",
    "imagen": "04.webp"
   },
   {
-   "titulo": "La lista de cotejo de desempeño arbitral",
-   "texto": "La lista de cotejo es el instrumento con el que se evalúa el desempeño en el torneo real de la sesión presencial. Conocerla de antemano permite prepararse para cada ítem. Verifica la acreditación y el emparejamiento antes de iniciar la ronda. Aplica correctamente las reglas básicas y resuelve reclamos con el procedimiento del reglamento. Gestiona con criterio las incidencias con el reloj. Aplica las sanciones correspondientes ante faltas o dispositivos no autorizados. Calcula correctamente los desempates. Mantiene un trato respetuoso e imparcial y documenta cada incidencia.",
+   "titulo": "El evento de principio a fin (continuación)",
+   "texto": "8. El cierre: desempates, actas y premiación.",
    "imagen": "05.webp"
+  },
+  {
+   "titulo": "La mesa de control con Pareo Integral",
+   "texto": "Todo lo del día pasa por la mesa de control. Con Pareo Integral, una computadora lleva los 15 torneos. La lista de cada torneo y la acreditación (pasar lista). El ritmo, el sistema, los puntos y los desempates de los JDE quedan fijos; cambiarlos pide un motivo, que queda en el acta. El pareo de cada ronda con el Sistema Holandés de FIDE, para imprimir, pegar y ver con un QR. Los resultados que mandan los árbitros de sala, y la clasificación con desempates. Al cerrar: el acta, el informe y la premiación.",
+   "imagen": "06.webp"
+  },
+  {
+   "titulo": "Los árbitros de sala, con el celular",
+   "texto": "Cada árbitro de sala recibe un enlace de adjunto con su rango de mesas: anota desde el celular lo que pasa en ellas, y la mesa de control lo recibe al instante. El resultado de cada mesa, sin caminar hasta la mesa de control. Notas para el informe: reclamo, sanción o decisión, con su artículo (por ejemplo, art. 7.5, jugada ilegal). Pareo marca junto al jugador una «i» por cada jugada ilegal anotada. Decide la computadora de la mesa de control: solo acepta mesas del rango y sin resultado, y tiene que estar abierta.",
+   "imagen": "07.webp"
+  },
+  {
+   "titulo": "La práctica de hoy",
+   "texto": "Un torneo como si fuera de verdad, con un enlace que solo abre quien tiene el curso: la Categoría C Abierto de la Regional, con sus 30 inscritos. Enlace: ajedrez-integral.com/pareo.html#practica=regional-alajuela-c-abierto (con la sesión iniciada). Nunca se publica, ni al emparejar ni a mano. Los nombres son inventados; los centros educativos, los reales. En parejas: una persona en la mesa de control y otra de árbitro de sala con el enlace de adjunto; a la mitad se cambian. «Empezar la práctica de cero» la deja como al principio.",
+   "imagen": "08.webp"
   },
   {
    "titulo": "Receso",
    "texto": "Receso de 10 minutos. Pausa los relojes: seguimos en breve.",
-   "imagen": "06.webp"
-  },
-  {
-   "titulo": "Roles en el torneo presencial",
-   "texto": "En la sesión presencial se organiza y arbitra un torneo real. Cada participante tiene un rol asignado y rota durante las rondas. Árbitro principal: decide las incidencias y coordina al equipo. Árbitros auxiliares: supervisan un grupo de mesas, informan y aplican lo acordado. Mesa de control: inscripción, emparejamientos, resultados y desempates. Todas las personas completan la lista de cotejo de otra en al menos una ronda.",
-   "imagen": "07.webp"
-  },
-  {
-   "titulo": "Caso 1 · ¿Qué decide la persona árbitra?",
-   "texto": "Caso 1: Guion A: el enroque dudoso. El jugador de negras enroca largo; el de blancas reclama que el rey ya se había movido en la jugada 9 y había vuelto.",
-   "imagen": "08.webp",
-   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
-  },
-  {
-   "titulo": "Caso 1 · Decisión",
-   "texto": "Caso 1, decisión: Se revisan las planillas. Si el rey se movió, el enroque fue una jugada ilegal: se repone la posición, el jugador debe mover el rey (pieza tocada) y el rival recibe la compensación de tiempo que corresponde al ritmo.",
    "imagen": "09.webp"
   },
   {
-   "titulo": "Caso 2 · ¿Qué decide la persona árbitra?",
-   "texto": "Caso 2: Guion B: reclamo de triple repetición. Un jugador detiene el reloj y dice que la posición se repitió tres veces. Todavía no hizo la jugada que produciría la tercera repetición.",
+   "titulo": "Caso 1 · ¿Qué decides?",
+   "texto": "Caso 1: Decisión 1: llegan los inscritos. El reporte de inscripción de la Regional trae 16 torneos. Individual: A Abierto 15, A Mujeres 6, B Abierto 26, B Mujeres 15, C Abierto 30, C Mujeres 18, D Abierto 33, D Mujeres 12 y E Abierto 4. Equipos: A Abierto 3, A Mujeres 1, B Abierto 10, B Mujeres 2, C Abierto 8, C Mujeres 3 y D Abierto 8. ¿Qué torneos se abren y con qué sistema?",
    "imagen": "10.webp",
    "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
   },
   {
-   "titulo": "Caso 2 · Decisión",
-   "texto": "Caso 2, decisión: Correcto si anotó la jugada sin hacerla y llamó al árbitro sin tocar ninguna pieza. Se verifica con las planillas; si el reclamo es correcto, son tablas de inmediato. Si no lo es, el reclamo cuenta como oferta de tablas y, en ritmo clásico, el rival recibe dos minutos.",
+   "titulo": "Caso 1 · Decisión",
+   "texto": "Caso 1, decisión: Se abren 15: Equipos A Mujeres tiene un solo equipo y no tiene contra quién jugar. Con más de 8, suizo de las 7 rondas que acordó el congresillo (al menos 5): siete individuales y Equipos B Abierto. Con 8 o menos, todos contra todos: A Mujeres (5 rondas), E Abierto (3) y los equipos A Abierto (3), B Mujeres (1), C Abierto (7), C Mujeres (3) y D Abierto (7).",
    "imagen": "11.webp"
   },
   {
-   "titulo": "Caso 3 · ¿Qué decide la persona árbitra?",
-   "texto": "Caso 3: Guion C: la oferta de tablas en el turno del rival. Un jugador ofrece tablas mientras corre el reloj de su rival.",
+   "titulo": "Caso 2 · ¿Qué decides?",
+   "texto": "Caso 2: Decisión 2: mesas y tableros. Los 9 torneos individuales tienen 159 estudiantes y los 6 por equipos, 35 equipos. ¿Cuántos tableros juegan a la vez y cuántas mesas dobles hay que armar?",
    "imagen": "12.webp",
    "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
   },
   {
-   "titulo": "Caso 3 · Decisión",
-   "texto": "Caso 3, decisión: La oferta es válida, pero hacerla en el turno del rival es una molestia: se le recuerda el procedimiento correcto (jugada, oferta y reloj) y, si se repite, se sanciona según el art. 12.9.",
+   "titulo": "Caso 2 · Decisión",
+   "texto": "Caso 2, decisión: Individual: 78 partidas por ronda (cada torneo, inscritos ÷ 2) en 42 mesas dobles. Equipos: 16 encuentros de 4 tableros, 64 tableros en 32 mesas dobles. En total, 142 tableros a la vez y 74 mesas dobles, más 2 para la mesa de control: 76.",
    "imagen": "13.webp"
   },
   {
-   "titulo": "Caso 4 · ¿Qué decide la persona árbitra?",
-   "texto": "Caso 4: Guion D: el público que ayuda. Un docente acompañante comenta en voz baja con su estudiante una partida en curso.",
+   "titulo": "Caso 3 · ¿Qué decides?",
+   "texto": "Caso 3: Decisión 3: los relojes. Con 142 tableros en juego y un 10 % de repuesto hacen falta 157 relojes. La Dirección Regional consiguió 130 digitales y 20 analógicos. ¿Alcanza?",
    "imagen": "14.webp",
    "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
   },
   {
-   "titulo": "Caso 4 · Decisión",
-   "texto": "Caso 4, decisión: Se retira al docente de la zona de juego; si hubo ayuda, se sanciona al estudiante según el art. 12.9. Se registra la incidencia.",
+   "titulo": "Caso 3 · Decisión",
+   "texto": "Caso 3, decisión: No. Los analógicos no sirven: no dan el incremento de 2 segundos por jugada del ritmo mínimo de 10 min + 2 s. Con 130 digitales faltan 12 para los 142 en juego y 27 para tener el repuesto: se piden prestados antes del día (otra Dirección Regional, la asociación o un club) y se prueban configurados.",
    "imagen": "15.webp"
+  },
+  {
+   "titulo": "Caso 4 · ¿Qué decides?",
+   "texto": "Caso 4: Decisión 4: los árbitros. Para 142 tableros se calculan 8 árbitros de sala (uno por cada 20 tableros) y la persona árbitra principal, en la mesa de control. Confirmaron 7 personas, contándote a ti. ¿Cómo te organizas?",
+   "imagen": "16.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 4 · Decisión",
+   "texto": "Caso 4, decisión: Faltan 2: se piden. Mientras tanto, la principal queda en la mesa de control con Pareo Integral y 6 de sala con unos 24 tableros cada una, juntando en una zona los torneos chicos. Cada árbitro de sala anota con su enlace de adjunto: nadie camina a la mesa de control con una hoja.",
+   "imagen": "17.webp"
+  },
+  {
+   "titulo": "Caso 5 · ¿Qué decides?",
+   "texto": "Caso 5: Decisión 5: el horario. La sede está disponible de 7:30 a. m. a 4:00 p. m. Hay que acreditar, hacer el congresillo, jugar 7 rondas a 10 min + 2 s, almorzar y premiar. ¿Cabe en el día?",
+   "imagen": "18.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 5 · Decisión",
+   "texto": "Caso 5, decisión: Sí. Una partida de 60 jugadas dura como máximo 24 minutos (12 por jugador); con 15 minutos entre rondas para resultados, pareo y acomodo, cada ronda toma unos 40. Acreditación y congresillo de 7:30 a 8:30, rondas 1 a 4 de 8:45 a 11:25, almuerzo, rondas 5 a 7 de 12:10 a 2:10 y premiación a las 2:30.",
+   "imagen": "19.webp"
+  },
+  {
+   "titulo": "Caso 6 · ¿Qué decides?",
+   "texto": "Caso 6: Decisión 6: la ronda 1 de la C Abierto. En la Categoría C Abierto se pasa lista: llegaron 28 de 30. Faltan Kevin Araya Mora y Mauricio Solano Quesada. Pareo puso 5 rondas al aplicar la configuración de los JDE, y el acta del congresillo dice 7. ¿Qué haces antes de emparejar?",
+   "imagen": "20.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 6 · Decisión",
+   "texto": "Caso 6, decisión: Se ponen las 7 rondas que dice el acta del congresillo (el número de rondas no queda fijo: se cambia en la ficha Torneo) y se empareja sin esperar: quien no está marcado presente no se empareja. Son 14 partidas; en la mesa 1, Sebastián Rojas Alfaro con blancas contra Ignacio Hidalgo Sánchez.",
+   "imagen": "21.webp"
+  },
+  {
+   "titulo": "Caso 7 · ¿Qué decides?",
+   "texto": "Caso 7: Decisión 7: acomodar a los estudiantes. La fila de la C Abierto en el plano de la sala tiene 8 mesas dobles. La ronda 1 tiene 14 partidas. ¿Cómo se acomodan y cómo encuentra cada estudiante su lugar?",
+   "imagen": "22.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 7 · Decisión",
+   "texto": "Caso 7, decisión: Se usan 7 mesas dobles y la octava queda armada por si llegan los que faltan. La mesa 1 va junto a la mesa de control y las demás siguen en orden, con su número a la vista; blancas a la izquierda del árbitro y el reloj a la derecha de las negras. El pareo se pega en la entrada y se ve con el QR.",
+   "imagen": "23.webp"
+  },
+  {
+   "titulo": "Caso 8 · ¿Qué decides?",
+   "texto": "Caso 8: Decisión 8: llega tarde. A las 9:00, con la ronda 1 empezada, llega Kevin Araya Mora y su delegación lo acredita. Mauricio Solano Quesada no aparece. ¿Juega Kevin? ¿Qué pasa con Mauricio?",
+   "imagen": "24.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 8 · Decisión",
+   "texto": "Caso 8, decisión: Kevin no juega la ronda 1: ya está emparejada y él no tiene mesa. Se le marca presente y juega desde la ronda 2, con 0 puntos de la ronda 1 (ausente, no incomparecencia). Mauricio sigue sin emparejarse; si su delegación avisa que no vendrá, se retira del torneo.",
+   "imagen": "25.webp"
+  },
+  {
+   "titulo": "Caso 9 · ¿Qué decides?",
+   "texto": "Caso 9: Decisión 9: los resultados no coinciden. Al cerrar la ronda 1, el árbitro de sala anotó 1-0 en la mesa 4, pero las dos planillas firmadas dicen tablas. ¿Qué resultado vale y cuándo se corrige?",
+   "imagen": "26.webp",
+   "notas": "Dejar que el grupo decida antes de pasar a la siguiente diapositiva."
+  },
+  {
+   "titulo": "Caso 9 · Decisión",
+   "texto": "Caso 9, decisión: Se llama a los dos jugadores y se revisan las planillas: si los dos confirman las tablas, el resultado es ½-½. Se corrige antes de emparejar la ronda 2: Pareo pide confirmarlo y deja la constancia en las incidencias, con el resultado de antes y el de ahora.",
+   "imagen": "27.webp"
   },
   {
    "titulo": "Receso",
    "texto": "Receso de 10 minutos. Pausa los relojes: seguimos en breve.",
-   "imagen": "16.webp"
+   "imagen": "28.webp"
   },
   {
-   "titulo": "Práctica · Simulacro de arbitraje con observación entre pares",
-   "texto": "Práctica: Simulacro de arbitraje con observación entre pares. Cada participante arbitra una partida simulada mientras otra persona observa y completa la lista de cotejo; luego se intercambian los roles.",
-   "imagen": "17.webp"
+   "titulo": "Práctica · Simulacro en Pareo Integral: la Categoría C Abierto",
+   "texto": "Práctica: Simulacro en Pareo Integral: la Categoría C Abierto. En parejas: una persona lleva la mesa de control en Pareo Integral con el torneo de práctica (ajedrez-integral.com/pareo.html#practica=regional-alajuela-c-abierto, con la sesión iniciada) y la otra es árbitro de sala con el enlace de adjunto en su celular; a la mitad se cambian. Se aplica la configuración de los JDE, se pasa lista, se empareja, se anota la ronda 1 con sus incidencias, se corrige un resultado y se empareja la ronda 2. Cada respuesta se compara con la de la lámina.",
+   "imagen": "29.webp"
   },
   {
-   "titulo": "Ejercicio 1 de 2",
-   "texto": "Ejercicio 1: Durante el simulacro, la persona árbitra resolvió bien un reclamo, pero no lo anotó en el acta. ¿Cómo lo marcas en la lista de cotejo?",
-   "imagen": "18.webp"
+   "titulo": "Ejercicio 1 de 6",
+   "texto": "Ejercicio 1: Abre la práctica (ajedrez-integral.com/pareo.html#practica=regional-alajuela-c-abierto). En Torneo, aplica la configuración de los JDE (Etapa Regional, DRE Alajuela). ¿Cuántas rondas deja Pareo y cómo pones las 7 del congresillo?",
+   "imagen": "30.webp"
   },
   {
-   "titulo": "Ejercicio 2 de 2",
-   "texto": "Ejercicio 2: Escribe una retroalimentación útil para una persona que aplicó la sanción máxima a una primera falta leve.",
-   "imagen": "19.webp"
+   "titulo": "Ejercicio 2 de 6",
+   "texto": "Ejercicio 2: En Rondas, pasa lista: llegaron todos menos Kevin Araya Mora y Mauricio Solano Quesada. Empareja la ronda 1. ¿Cuántas mesas tiene y quién juega la mesa 1 con blancas?",
+   "imagen": "31.webp"
+  },
+  {
+   "titulo": "Ejercicio 3 de 6",
+   "texto": "Ejercicio 3: Crea dos enlaces de árbitro adjunto: mesas 1 a 7 y 8 a 14. Con la hoja de resultados de la ronda 1, anota cada mesa desde el celular. ¿Qué anotas en la mesa 6 y qué en la mesa 11?",
+   "imagen": "32.webp"
+  },
+  {
+   "titulo": "Ejercicio 4 de 6",
+   "texto": "Ejercicio 4: Con la ronda 1 completa, el árbitro de sala avisa que en la mesa 4 anotó 1-0 y las dos planillas firmadas dicen tablas. Corrígelo en Pareo. ¿Qué te pide y dónde queda?",
+   "imagen": "33.webp"
+  },
+  {
+   "titulo": "Ejercicio 5 de 6",
+   "texto": "Ejercicio 5: Kevin Araya Mora llegó durante la ronda 1 y su delegación lo acreditó; Mauricio Solano Quesada no vino. Marca a Kevin presente y empareja la ronda 2. ¿Quién juega la mesa 1, contra quién juega Kevin y quién queda libre?",
+   "imagen": "34.webp"
+  },
+  {
+   "titulo": "Ejercicio 6 de 6",
+   "texto": "Ejercicio 6: Antes de llamar a la ronda 2, ¿cuántas mesas dobles de la fila de la C Abierto usas y qué imprimes?",
+   "imagen": "35.webp"
   },
   {
    "titulo": "Ejercicios: respuestas",
-   "texto": "1. «Resuelve los reclamos siguiendo el procedimiento»: Sí. «Documenta cada incidencia en la planilla o en el acta»: No, con una observación concreta (qué incidencia faltó registrar). 2. Por ejemplo: «La decisión tuvo base en el art. 12.9, pero la sanción no fue proporcionada: para una primera falta leve correspondía una advertencia. Te sugiero empezar por la sanción más baja de la lista y subir si la falta se repite».",
-   "imagen": "20.webp",
+   "texto": "1. Deja 5, el mínimo de un suizo en la Regional (art. 66.2.a). Las 7 del congresillo se ponen en «Número de rondas», que no queda fijo; lo que queda fijo es el ritmo (10 min + 2 s), el sistema, los puntos y los desempates, y cambiarlos pide un motivo que va al acta. 2. 14 mesas, con 28 presentes. Mesa 1: Sebastián Rojas Alfaro, con blancas, contra Ignacio Hidalgo Sánchez. Kevin y Mauricio quedan como «no viene» y no se emparejan. 3. Mesa 6: una nota «Sanción · art. 7.5, jugada ilegal» a las negras (la primera: un minuto más para las blancas, porque es ajedrez rápido) y el resultado 1-0. Mesa 11: dos notas de jugada ilegal a las blancas —Pareo marca «ii» junto a su nombre— y el resultado 0-1, porque la segunda ilegal pierde (art. 7.5.5). 4. Pide confirmarlo («¿Cambiar el resultado de la mesa 4 de 1-0 a ½-½?») y deja la constancia en las incidencias de la ronda, con el resultado de antes y el de ahora. Se hace antes de emparejar la ronda 2.",
+   "imagen": "36.webp",
+   "notas": "Repasar en plenaria; cada respuesta con su artículo."
+  },
+  {
+   "titulo": "Ejercicios: respuestas (continuación)",
+   "texto": "5. Mesa 1: Pablo Pérez Corrales, con blancas, contra Sebastián Rojas Alfaro. Kevin juega la mesa 9, con blancas, contra Rodrigo Ramírez Gamboa: entra con 0 puntos, porque en la ronda 1 quedó ausente. Con 29 presentes, Josué Mena Bolaños queda libre (bye) y recibe un punto. Mauricio sigue sin emparejarse. 6. 7 mesas dobles: 14 partidas, porque la mesa 15 es el bye y no lleva tablero. Se imprime el pareo para la pared (con el QR del enlace en vivo) y las planillas de cada mesa.",
+   "imagen": "37.webp",
    "notas": "Repasar en plenaria; cada respuesta con su artículo."
   },
   {
    "titulo": "Quiz de la sesión",
-   "texto": "1. Durante un simulacro, no se aplicó la sanción por uso de dispositivo electrónico. ¿Qué instrumento documenta esa observación? 2. ¿Cuál es el propósito principal de asignar roles antes de la sesión presencial? 3. Un reclamo de triple repetición resulta incorrecto. ¿Qué efecto tiene además? 4. ¿En qué orden se ofrecen tablas correctamente? 5. En el simulacro, ¿conoce la persona árbitra de antemano la incidencia que va a arbitrar? 6. Según la lista de cotejo, ¿qué debe verificar la persona árbitra antes de iniciar la ronda? 7. ¿Qué función cumple la mesa de control en el torneo presencial? 8. ¿Qué hace un árbitro auxiliar cuando no puede resolver una incidencia?",
-   "imagen": "21.webp",
+   "texto": "1. ¿Por qué no hubo torneo de Equipos A Mujeres en la Regional de Alajuela? 2. En la Etapa Regional, ¿qué sistema se juega con 8 o menos inscritos? 3. ¿Cuántos tableros pide un torneo de 10 equipos? 4. ¿Por qué no sirve un reloj analógico en la Etapa Regional? 5. ¿Cuánto dura como máximo una partida a 10 min + 2 s si llega a 60 jugadas? 6. En Pareo Integral, con la acreditación encendida, ¿qué pasa con quien no se marcó presente? 7. En la Regional, ¿qué recibe el rival después de la primera jugada ilegal completada? 8. ¿Cuándo se revisan y se corrigen los resultados de una ronda?",
+   "imagen": "38.webp",
    "notas": "Un minuto por pregunta, y después las respuestas."
   },
   {
    "titulo": "Quiz: respuestas",
-   "texto": "1. La lista de cotejo. 2. Garantizar una organización clara y una evaluación práctica ordenada. 3. Cuenta como una oferta de tablas. 4. Primero la jugada, después la oferta y por último presionar el reloj. 5. No. 6. La acreditación y el emparejamiento. 7. Inscripción, emparejamientos, resultados y desempates. 8. Informa al árbitro principal y aplica lo que se acuerde.",
-   "imagen": "22.webp"
+   "texto": "1. Se inscribió un solo equipo: no tiene contra quién jugar. 2. Todos contra todos (art. 66.2.b). 3. 20: 5 encuentros por ronda, de 4 tableros cada uno. 4. No da el incremento de 2 segundos por jugada que pide el ritmo mínimo de 10 min + 2 s (art. 66.2). 5. 24 minutos: 12 por jugador (10 minutos más 60 × 2 segundos). 6. No se empareja: queda como «no viene» hasta que se le marque. 7. Un minuto más en su reloj, porque es ajedrez rápido (art. 7.5.5 y apéndice A). 8. Antes de emparejar la siguiente.",
+   "imagen": "39.webp"
   },
   {
    "titulo": "Tarea y cierre",
-   "texto": "Tarea para la próxima sesión: Confirmar el rol asignado, revisar la lista de cotejo y reunir los materiales solicitados para el día presencial. ¿Dudas? Este es el momento. Gracias por tu participación.",
-   "imagen": "23.webp"
+   "texto": "Tarea para la próxima sesión: Confirmar tu rol para la sesión presencial del 14 de diciembre (árbitro principal, árbitro auxiliar o mesa de control), seguir la práctica de Pareo Integral hasta la ronda 3 con los resultados que tú decidas y reunir los materiales de la lista. ¿Dudas? Este es el momento. Gracias por tu participación.",
+   "imagen": "40.webp"
   }
  ]
 }
