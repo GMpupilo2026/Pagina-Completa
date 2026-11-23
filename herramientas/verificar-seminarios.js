@@ -48,7 +48,7 @@ function igual(nombre, hallado, esperado) {
 // ---------------------------------------------------------------- la base
 console.log("\nLa base (migración seminarios_base)");
 // Nombrada, no buscada en la carpeta: así el CI sabe que este verificador la lee.
-const MIGRACION = "supabase/migraciones/20261123180000_seminarios_base.sql";
+const MIGRACION = "supabase/migraciones/20261123220336_seminarios_base.sql";
 ok(fs.existsSync(path.join(RAIZ, MIGRACION)), "está la migración seminarios_base");
 const sql = fs.existsSync(path.join(RAIZ, MIGRACION)) ? leer(MIGRACION) : "";
 const sinComentarios = sql.replace(/^\s*--.*$/gm, "");
