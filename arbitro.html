@@ -38,6 +38,10 @@
             </div>
             <p class="text-brand-600 dark:text-brand-300 mt-1">Estas son las herramientas de arbitraje que te dieron para tu torneo. <span id="cuantas"></span></p>
             <p id="no-arbitro" hidden class="text-sm mt-2">Tu cuenta no es de árbitro: tu panel es el de la <a href="clases.html" class="font-semibold underline text-accent-700 dark:text-accent-400">Academia</a>.</p>
+            <section id="seminarios-caja" hidden class="mt-6" aria-labelledby="seminarios-titulo">
+                <h2 id="seminarios-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">⚖️ </span>Mis seminarios</h2>
+                <ul id="seminarios-lista" class="grid sm:grid-cols-2 gap-4 mt-3"></ul>
+            </section>
             <ul id="lista" class="grid sm:grid-cols-2 gap-4 mt-6"></ul>
             <section id="cerradas-caja" hidden class="mt-10" aria-labelledby="cerradas-titulo">
                 <h2 id="cerradas-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🔒 </span>Para cuando tengas la licencia</h2>
@@ -70,6 +74,7 @@
     <script src="js/supabase-client.js"></script>
     <script src="js/avisos.js"></script>
     <script src="js/herramientas-arbitraje.js"></script>
+    <script src="js/hora-cr.js"></script>
     <script src="js/main.js"></script>
     <script src="js/arbitro-panel.js"></script>
     <script src="js/vendor/chess.js"></script>

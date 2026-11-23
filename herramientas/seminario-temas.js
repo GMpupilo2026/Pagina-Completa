@@ -61,3 +61,5 @@ if (require.main === module) {
   if (antes === texto) console.log("js/seminario-temas.js ya estaba al día.");
   else { fs.writeFileSync(DESTINO, texto); console.log("js/seminario-temas.js escrito."); }
 }
+
+/*! rev bfb5bbb0d2d82f9f */

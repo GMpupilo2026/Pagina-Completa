@@ -126,3 +126,5 @@ window.PdfDiapositivas = (function () {
 
     return { MAX_PAGINAS, MAX_MB, TOPE_IMAGEN, ANCHO, problema, partir };
 })();
+
+/*! rev bfb5bbb0d2d82f9f */
