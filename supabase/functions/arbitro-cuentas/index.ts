@@ -7,8 +7,13 @@
 // y la migración cuentas_arbitro.
 //
 // Acciones (POST, JSON):
-//   "crear"      { nombre, usuario?, contrasena, herramientas[] }
-//                → { arbitro_id, usuario, herramientas[] }
+//   "crear"      { nombre, usuario?, contrasena, herramientas[], seminario?, hasta? }
+//                → { arbitro_id, usuario, herramientas[], seminario? }
+//                Con `seminario` (el id de un seminario de arbitraje) la cuenta
+//                puede nacer sin herramientas: es la de un participante, y el
+//                acceso lo da `seminarios_acceso_dar()` con el token de quien
+//                llama (solo administración). Ver «Los seminarios de
+//                arbitraje» en docs/decisiones/permisos-y-roles.md.
 //   "contrasena" { arbitro_id, contrasena }   → { ok: true }
 //
 // QUIÉN DECIDE ES LA BASE. Todo permiso se le pregunta con el token de quien
@@ -96,13 +101,17 @@ Deno.serve(async (req) => {
     const usuarioPedido = String(body.usuario ?? "").trim().toLowerCase();
     const clave = typeof body.contrasena === "string" ? body.contrasena : "";
     const herramientas = herramientasValidas(body.herramientas ?? []);
+    const seminario = body.seminario == null || body.seminario === "" ? null : String(body.seminario);
+    const hasta = body.hasta == null || body.hasta === "" ? null : String(body.hasta);
+    if (seminario && !/^[0-9a-f-]{36}$/i.test(seminario)) return json({ error: "Ese seminario no se entiende." }, 400);
+    if (hasta && !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return json({ error: "La fecha de corte va como AAAA-MM-DD." }, 400);
 
     if (nombre.length < 3 || nombre.length > 80) return json({ error: "Escribe el nombre del árbitro (de 3 a 80 letras)." }, 400);
     if (usuarioPedido.includes("@")) return json({ error: "El usuario va sin «@»: el dominio lo pone el sitio." }, 400);
     const problema = problemaDeContrasena(clave);
     if (problema) return json({ error: problema }, 400);
     if (!herramientas) return json({ error: "La lista de herramientas no se entiende." }, 400);
-    if (!herramientas.length) return json({ error: "Marca al menos una herramienta: sin ninguna, la cuenta no serviría de nada." }, 400);
+    if (!herramientas.length && !seminario) return json({ error: "Marca al menos una herramienta: sin ninguna, la cuenta no serviría de nada." }, 400);
 
     const { count } = await adminClient.from("arbitros_cuentas")
       .select("arbitro_id", { count: "exact", head: true }).eq("organizador_id", yo);
@@ -135,15 +144,27 @@ Deno.serve(async (req) => {
     if (errFila) return await deshacer("No se pudo anotar el árbitro: " + errFila.message, 500);
 
     // Las herramientas las decide la base, con la identidad de quien llama.
-    const { data: quedaron, error: errHerr } = await comoQuienLlama
-      .rpc("arbitro_herramientas_fijar", { p_arbitro: id, p_herramientas: herramientas });
-    if (errHerr) return await deshacer(errHerr.message, 403);
+    let quedaron: unknown = [];
+    if (herramientas.length) {
+      const r = await comoQuienLlama
+        .rpc("arbitro_herramientas_fijar", { p_arbitro: id, p_herramientas: herramientas });
+      if (r.error) return await deshacer(r.error.message, 403);
+      quedaron = r.data;
+    }
+    // Y el seminario, también la base con la identidad de quien llama: si no
+    // puede darlo (no administra), la cuenta no queda suelta.
+    if (seminario) {
+      const { error: errSem } = await comoQuienLlama
+        .rpc("seminarios_acceso_dar", { p_seminario: seminario, p_persona: id, p_hasta: hasta });
+      if (errSem) return await deshacer(errSem.message, 403);
+    }
 
     return json({
       arbitro_id: id,
       // Lo que se enseña es lo que quedó, sin el dominio: es lo que se escribe al entrar.
       usuario: (creada.user.email ?? usuario).replace("@" + DOMINIO_ALUMNO, ""),
       herramientas: quedaron ?? [],
+      seminario: seminario ?? undefined,
     });
   }
 

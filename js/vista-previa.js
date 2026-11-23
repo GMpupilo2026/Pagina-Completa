@@ -571,7 +571,14 @@
     }
   }
 
-  window.VistaPrevia = { abrir, abrirPresentacion, leerZip };
+  /* Las diapositivas de un .pptx pintadas en `caja`, sin la ventana: una
+     <figure class="vista-diapositiva"> por lámina. La usa el visor de
+     seminario.html (js/seminario-visor.js) para las presentaciones del curso. */
+  async function pintarPptx(buffer, caja) {
+    await pintarPresentacion(leerZip(buffer), caja, () => true);
+  }
+
+  window.VistaPrevia = { abrir, abrirPresentacion, leerZip, pintarPptx };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
