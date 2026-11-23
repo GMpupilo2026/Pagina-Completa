@@ -4671,7 +4671,10 @@ al tablero que sigue en vivo. Código en `js/clase-presentacion.js`.
 - **«Las tuyas»**: sube un PDF desde el mismo panel (PowerPoint y Google Slides
   lo exportan; un `.pptx` no, porque el navegador no sabe dibujarlo). pdf.js —el
   mismo de «📄 PDF»— dibuja cada página a 1600 px y se guarda en WebP (JPG si el
-  navegador no hace WebP) en el bucket privado `presentaciones`
+  navegador no hace WebP; desde el 23/11/2026 el partido es
+  `js/pdf-diapositivas.js`, la misma copia que usan los seminarios de
+  arbitraje: ver «Los seminarios de arbitraje» en permisos-y-roles.md) en el
+  bucket privado `presentaciones`
   (`<profe>/<id>/<n>.webp`), con el texto de cada página en
   `presentaciones_profe.textos`. **Las imágenes se suben primero y la fila
   después**: una subida a medias no aparece en la lista, y lo que alcanzó a

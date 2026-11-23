@@ -72,6 +72,37 @@
         return li;
     }
 
+    /* Los seminarios de arbitraje donde la cuenta tiene acceso (los participantes
+       de un seminario entran con una cuenta de árbitro). La RLS ya deja ver
+       solo los suyos vigentes y publicados; se cruza con su propia fila de
+       seminario_inscritos para no listar todos si quien mira administra.
+       Si falla, no se pinta nada: el panel sigue con sus herramientas. Ver
+       «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md. */
+    async function misSeminarios(uid) {
+        try {
+            const [ins, sem] = await Promise.all([
+                sb.from("seminario_inscritos").select("seminario_id").eq("persona_id", uid),
+                sb.from("seminarios").select("id, titulo, fecha_inicio, fecha_fin").order("fecha_inicio", { ascending: false }),
+            ]);
+            if (ins.error || sem.error) return 0;
+            const mios = new Set((ins.data || []).map((x) => x.seminario_id));
+            const lista = (sem.data || []).filter((s) => mios.has(s.id));
+            const ul = $("seminarios-lista");
+            ul.textContent = "";
+            lista.forEach((s) => {
+                const li = el("li");
+                const a = el("a", "block bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 border-2 border-transparent hover:border-accent-500 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400");
+                a.href = "seminario.html#" + s.id;
+                a.append(el("h3", "font-serif text-lg font-bold text-brand-800 dark:text-white", s.titulo),
+                    el("p", "text-sm text-brand-600 dark:text-brand-300 mt-1", HoraCR.fecha(s.fecha_inicio) + (s.fecha_fin !== s.fecha_inicio ? " al " + HoraCR.fecha(s.fecha_fin) : "")));
+                li.append(a);
+                ul.append(li);
+            });
+            $("seminarios-caja").hidden = lista.length === 0;
+            return lista.length;
+        } catch (e) { return 0; }
+    }
+
     /* La cuenta de árbitro no tiene el panel de la Academia (donde está el
        «Cerrar sesión» de todos), así que su salida va acá. */
     async function cerrarSesion() {
@@ -109,7 +140,8 @@
             ulc.textContent = "";
             cerradas.forEach((h) => ulc.appendChild(tarjetaCerrada(h)));
             $("cerradas-caja").hidden = cerradas.length === 0;
-            $("vacio").hidden = lista.length > 0;
+            const semis = await misSeminarios(session.user.id);
+            $("vacio").hidden = lista.length > 0 || semis > 0;
             $("cuantas").textContent = lista.length === 1
                 ? "Tienes 1 herramienta."
                 : lista.length ? "Tienes " + lista.length + " herramientas." : "";
