@@ -107,7 +107,7 @@
         const caja = $("ficha");
         caja.textContent = "";
         const nuevo = !s.id;
-        const h = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white", nuevo ? "Nuevo seminario" : "Datos del seminario");
+        const h = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white focus:outline-none", nuevo ? "Nuevo seminario" : "Datos del seminario");
         h.id = "ficha-titulo";
         h.tabIndex = -1;
         const f = el("form", "grid sm:grid-cols-2 gap-4 mt-4");
