@@ -2927,6 +2927,54 @@ emparejamiento entero, y con partidas ya empezadas eso no sirve.
   torneos al azar con los valores de chesspairing, que el CI compara siempre.
   Está probado que discrimina: quitando la regla del corte del 16.5 y la del
   bye pedido seguido de partidas saltaron 24 862 diferencias.
+- **El encuentro directo es un procedimiento, no un número** (arts. 4.2, 6 y
+  13.3 del C.07 vigente desde el 1/3/2026). Hasta el 23/11/2026 `DE` era la
+  suma de lo jugado contra **todos los empatados en puntos** y la
+  clasificación comparaba ese número, como hace chesspairing. Eso ordenaba
+  distinto que FIDE sin dar ningún error, en cuatro cosas: (1) no se aplicaba
+  al subgrupo que seguía empatado después de los desempates anteriores
+  (4.2); (2) si todos jugaron entre sí y algunos seguían iguales, no se
+  volvía a aplicar entre ellos (6.2); (3) en un suizo donde no todos jugaron
+  entre sí, quien sumaba más subía igual, cuando el 6.3 solo sube a quien
+  queda **solo arriba pase lo que pase en las partidas que faltan** (si no
+  hay nadie así, el encuentro directo no decide y se pasa al que sigue); y
+  (4) dos que se enfrentaron dos veces sumaban las dos partidas en vez del
+  promedio (6.1.2). Con `DE` como primer desempate de un suizo —lo que
+  usaron todos los torneos publicados hasta ese día— el punto 3 cambiaba
+  puestos: en 6 de los 7 torneos publicados, ninguno en el podio.
+  Ahora `D.clasificacion()` recorre la lista aplicando cada desempate **solo
+  al subgrupo que sigue empatado** (`ordenar()`), y para `DE` llama al art. 6
+  completo (`directo()`: `pasadaDirecto()` hace el 6.2 o el 6.3 y cada
+  subgrupo nuevo vuelve a empezar). Consecuencias que hay que respetar:
+  - **El orden no sale de comparar `valores`.** Dos filas con `valores.DE`
+    distinto pueden compartir puesto, o quedar al revés por el desempate que
+    sigue. Quien necesite saber si dos quedaron empatados mira `puesto`.
+    Por eso `E.clasificacion()` (equipos) ya no vuelve a ordenar por su
+    cuenta: PT y TB entran a `D.clasificacion()` como `opciones.extra`.
+  - `valores.DE` es la suma dentro del subgrupo donde se aplicó (0 si a esa
+    persona no le llegó a tocar). `D.calcular(t, "DE")` sigue siendo la suma
+    contra todos los empatados en puntos (lo que vale si `DE` va primero), ya
+    con el promedio del 6.1.2.
+  - `D.explicar(t, id, "DE", lista)` necesita la **lista de desempates** para
+    saber a qué subgrupo se aplicó; sin lista, toma que `DE` va primero. Su
+    nota dice cuándo no decide y por qué, y devuelve `grupo` y `orden`.
+  - **En equipos (13.3.1)** va primero con los puntos de encuentro y, si así
+    no separa a nadie, con los puntos de tablero de esos mismos encuentros
+    (`opciones.marcadoresDE`, que arma `equipos.js`); cada subgrupo nuevo
+    vuelve a empezar por los de encuentro (13.3.3).
+  - El 6.3 se aplica a todo lo que no tiene el calendario fijo (suizo y
+    Keizer); con calendario fijo (todos contra todos, Scheveningen), si no
+    todos jugaron entre sí el encuentro directo no decide.
+  - La referencia de chesspairing **no** se compara en `DE` cuando dos se
+    enfrentaron más de una vez (suma en vez de promediar). Lo del art. 6 lo
+    comprueba `verificar-pareo-encuentro-directo.js`, con un torneo armado a
+    mano por artículo donde la cuenta vieja y la del reglamento dan órdenes
+    distintos (probado: quitando el 6.3 o la reaplicación del 6.2, salta).
+  - **Los torneos ya publicados se corrigen solos** al entrar el cambio,
+    porque la clasificación se calcula al abrir la página; lo único guardado
+    es `datos.resumen` (el puesto que usan el ranking y la ficha de cada
+    jugador), que se corrigió en la base el mismo día para los 26 puestos que
+    cambiaban.
 - Los ejercicios de desempate de FIDE de 2023 (los de Mario Held) **no** se
   usan: son de la versión 2023, sin el tope del rival ficticio.
 - El Elo de un rival sin Elo cuenta como 0 en ARO, TPR y compañía: la ayuda de
@@ -13758,9 +13806,10 @@ PDF, que se baja **solo después de completar todo lo de ese número**.
   el art. 4.2 (cada desempate solo al subgrupo que sigue empatado) y el
   encuentro directo del art. 6 **dentro de ese subgrupo**, con el 6.2 (se
   vuelve a aplicar) y el 6.3 (en un suizo, el que queda solo arriba pase lo
-  que pase). **Ojo:** el DE de Pareo Integral se calcula sobre todo el grupo de
-  empatados en puntos y no hace el 6.2 ni el 6.3; en el Aula manda el de
-  `desempates.js`. Los torneos de los casos salieron de suizos y todos contra
+  que pase). Desde el 23/11/2026 ese art. 6 ya no tiene una copia en el Aula:
+  es el del motor (`encuentroDirectoDe`, `sumasEncuentroDirecto`), el mismo
+  que arma la clasificación de Pareo Integral (ver «El encuentro directo es
+  un procedimiento, no un número»). Los torneos de los casos salieron de suizos y todos contra
   todos al azar, elegidos porque enseñan algo (que BH-C1 dé otro orden que BH,
   que el TPR y el ARO se contradigan por un bye…), y el verificador comprueba
   que las bases rompen el empate y que cada norma sale como cuenta el relato.

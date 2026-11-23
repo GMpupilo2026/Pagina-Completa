@@ -168,6 +168,16 @@ async function torneoAlAzar(semilla) {
   // comprueban aparte, abajo.
   const EN_LA_REFERENCIA = { REP: "GE" };
   const SIN_REFERENCIA = ["TPN", "TPN-R", "RTNG", "RTNG-R"];
+  const seRepiten = (c) => {
+    const vistos = new Set();
+    for (const r of c.rondas) for (const m of r.mesas) {
+      if (m.n == null) continue;
+      const k = [m.b, m.n].sort().join("|");
+      if (vistos.has(k)) return true;
+      vistos.add(k);
+    }
+    return false;
+  };
   let iguales = 0, distintos = 0, comparados = 0;
   for (const c of ref.azar) {
     const t = torneoDe(c);
@@ -175,6 +185,11 @@ async function torneoAlAzar(semilla) {
       if (SIN_REFERENCIA.includes(codigo)) continue;
       const esperado = c.esperado[EN_LA_REFERENCIA[codigo] || codigo];
       if (!esperado) { if (++distintos <= 10) mal(`referencia: ${codigo} no está en pareo-desempates.json`); continue; }
+      // El encuentro directo de chesspairing SUMA las partidas de dos que se
+      // enfrentaron más de una vez; el art. 6.1.2 del C.07 manda el promedio.
+      // En esos torneos (doble vuelta) no se compara: lo comprueba
+      // verificar-pareo-encuentro-directo.js contra el texto de FIDE.
+      if (codigo === "DE" && seRepiten(c)) continue;
       const v = D.calcular(t, codigo);
       for (const j of c.jugadores) {
         if (Math.abs(v[j.id] - esperado[j.id]) < 1e-9) iguales++;
