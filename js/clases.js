@@ -18,6 +18,13 @@
         // más rápido de un vistazo (antes eran 14 accesos sueltos en una sola grilla,
         // sin ningún criterio de orden). Un solo lugar para agregar o mover destinos:
         // basta con cambiar de grupo el objeto del tile, el resto se acomoda solo. ----------
+        // ¿Juega contra la profe Pame? Lo decide js/avatar-profe-oscar.js (solo CCDR POCOCI).
+        const CONTRA_PAME = !!(window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE === "pame");
+        /* La ayuda de la Academia (ayuda.html): una parte por rol, para todos.
+           Una sola tarjeta, que el panel de cada rol pone al final de «Tu
+           cuenta». Ver «La ayuda de la Academia, una parte por rol» en
+           docs/decisiones/cuentas-y-formularios.md. */
+        const TILE_AYUDA = { emoji: "❓", label: "Ayuda", desc: "Qué puedes hacer en la Academia, paso a paso según tu rol", href: "ayuda.html" };
         const TILE_GROUPS = [
             /* "Sesión en vivo" va sola y de primera: es lo único del panel que
                pasa AHORA MISMO, y mezclada entre Juegos y Torneos costaba
@@ -110,6 +117,7 @@
             { title: "Estudiar", plegable: true, tiles: [
                 { emoji: "🏛️", label: "Cursos", desc: "Tus cursos completos, con tu línea de progreso", descProfe: "Los cursos de la Academia y el temario de cada uno", href: "cursos/academia/index.html" },
                 { emoji: "🎞️", label: "Repasar mis clases", desc: "La partida de cada clase, jugada por jugada, con lo que comentó tu profe", descProfe: "Las partidas de tus clases, como las repasan tus alumnos", href: "repasar-clases.html" },
+                { emoji: "🎧", label: "Audios de las clases", desc: "El audio de cada clase, para volver a escucharla, con lo que se dijo escrito", descProfe: "Sube el audio de cada clase para que tus alumnos la vuelvan a escuchar", href: "audios-clases.html" },
             ] },
             /* `escalon`: en la computadora se abre solo el del nivel del alumno
                (por su diagnóstico) y los otros dos arrancan plegados. Ver
@@ -118,6 +126,7 @@
             { title: "Entrenamiento básico", plegable: true, escalon: "basico", tiles: [
                 { emoji: "🎯", label: "Coordenadas", desc: "Reconoce las casillas a toda velocidad", href: "entreno/coordenadas.html", soloAlumno: true },
                 { emoji: "📷", label: "Memoria", desc: "Mira una posición unos segundos y reconstrúyela", href: "entreno/memoria.html", soloAlumno: true },
+                { emoji: "👂", label: "De oído", desc: "Ve el tablero en tu cabeza, sin mirarlo", href: "entreno/oido.html", soloAlumno: true },
                 { emoji: "♚", label: "Mates", desc: "Mate en 1, 2 o 3 jugadas", href: "entreno/mates.html", soloAlumno: true },
                 { emoji: "🏆", label: "Practicar", desc: "Series de mates y tácticas, con racha y estrellas", href: "entreno/practicas.html", soloAlumno: true },
                 { emoji: "🧩", label: "4×4", desc: "Ejercicios tácticos por nivel", href: "entreno/4x4.html", soloAlumno: true },
@@ -131,6 +140,11 @@
                    tu profesor»: esta no te la pone nadie. Su profe la ve en
                    Informes, dentro de «Sus aperturas». */
                 { emoji: "🎭", label: "Tu estilo de juego", desc: "Qué tipo de partida te gusta y qué aperturas te quedan", href: "entreno/estilo.html", soloAlumno: true },
+                /* Las partidas de torneo que carga la academia, para analizarlas
+                   (en «Mis estudios») y compartirlas con el profe. Su profe
+                   las ve desde el informe de cada alumno. Ver «Mis partidas»
+                   en docs/decisiones/entrenamiento.md. */
+                { emoji: "♟️", label: "Mis partidas", desc: "Tus partidas de torneo, para analizarlas y compartirlas con tu profe", href: "mis-partidas.html", soloAlumno: true },
                 { emoji: "🔬", label: "Mis estudios", desc: "Tus líneas con variantes y comentarios, el motor para buscar mejoras y tu repertorio", href: "entreno/mis-estudios.html", soloAlumno: true },
                 { emoji: "📴", label: "Ejercicios sin internet", desc: "Guarda una tanda en el celular y resuélvela donde no hay señal", href: "entreno/sin-internet.html", soloAlumno: true },
             ] },
@@ -139,7 +153,7 @@
                 { emoji: "🧭", label: "Precisión posicional", desc: "Sin táctica inmediata: elige el plan correcto a largo plazo", href: "entreno/precision-posicional.html", soloAlumno: true },
                 { emoji: "🏁", label: "Finales contra la máquina", desc: "Lucena, Philidor y los finales de libro, contra Stockfish", href: "entreno/finales.html", soloAlumno: true },
             ] },
-            /* UNA tarjeta, y los diecinueve Tipos de entrenamiento adentro, en
+            /* UNA tarjeta, y los veinte Tipos de entrenamiento adentro, en
                su propia página (entreno/tipos.html). Estuvieron un día cada uno
                con su tarjeta en el panel y lo alargaban el doble: en el celular
                había que bajar un buen rato para llegar a «Jugar y competir».
@@ -176,7 +190,12 @@
             { title: "Jugar y competir", tiles: [
                 { emoji: "🎲", label: "Juegos", desc: "Crazyhouse y otras modalidades — tu profesor te asigna el rival", descProfe: "Crazyhouse y otras modalidades — arma las partidas de tus alumnos", href: "juegos.html" },
                 { emoji: "⚔️", label: "Competir", desc: "Torneos, TV en vivo, retos a quien esté en línea y tus partidas", descProfe: "Torneos para tus alumnos, TV en vivo, retos a quien esté en línea y sus partidas", href: "competir.html" },
-                { photo: "img/oscar-avatar.jpg", label: "Juega contra mí", desc: "Practica contra Oscar, nuestro motor", href: "tablero.html" },
+                /* Quien es de CCDR POCOCI juega contra la profe Pame (su cara del
+                   avatar y su nombre): ver «El bot de la profe Pame» en
+                   docs/decisiones/juegos-y-torneos.md. */
+                CONTRA_PAME
+                    ? { photo: window.AvatarProfeOscar.ruta("cara"), label: "Juega contra mí", desc: "Practica contra la profe Pame", href: "tablero.html" }
+                    : { photo: "img/oscar-avatar.jpg", label: "Juega contra mí", desc: "Practica contra Oscar, nuestro motor", href: "tablero.html" },
                 /* Los mismos 5 ejercicios para dos compañeros, cada uno cuando
                    puede. Solo del alumnado: se reta a un compañero de clase.
                    Ver «Retos de ejercicios entre compañeros» en
@@ -199,7 +218,7 @@
                le pinta: el grupo queda vacío y no sale. Ver «Herramientas de
                arbitraje» y «Pareo Integral» en docs/decisiones/juegos-y-torneos.md. */
             { title: "Herramientas de arbitraje", tiles: [
-                { emoji: "♟️", label: "Pareo Integral", desc: "Empareja un torneo con el Sistema Holandés de FIDE: rondas, resultados, desempates y el TRF. Gratis", href: "pareo.html", soloDocente: true },
+                { emoji: "♟️", label: "Pareo Integral", desc: "Empareja un torneo con el Sistema Holandés de FIDE: rondas, resultados, desempates y el TRF. Con licencia", href: "pareo.html", soloDocente: true },
                 { emoji: "🧰", label: "Todas las herramientas", desc: "La vitrina: la selección CODICADER por parámetros y las que vienen, con su licencia", href: "herramientas-arbitraje.html", soloDocente: true },
             ] },
             /* El orden lo pidió el dueño de la Academia: Configuración,
@@ -218,6 +237,9 @@
                    desde el informe de cada alumno. Ver «Mi cuaderno» en
                    docs/decisiones/seguimiento-del-alumno.md. */
                 { emoji: "📓", label: "Mi cuaderno", desc: "Las posiciones que guardaste, con tus notas", href: "cuaderno.html", soloAlumno: true },
+                /* Al equipo docente, desde acá (PANEL_DOCENTE la ubica); al
+                   alumnado se le suma al final, después de la encuesta. */
+                Object.assign({ soloDocente: true }, TILE_AYUDA),
             ] },
         ];
 
@@ -278,15 +300,16 @@
         async function cargarPanelAdmin() {
             document.getElementById("progreso-supervisor-titulo").textContent = "Toda la plataforma";
             const conteo = async (rol) => {
-                const { data } = await sb.rpc("mi_gente", { p_busqueda: null, p_rol: rol, p_limite: 1, p_desde: 0 });
+                const { data, error } = await sb.rpc("mi_gente", { p_busqueda: null, p_rol: rol, p_limite: 1, p_desde: 0 });
+                if (error) return null;   // «—», no «0»: un cero se lee como dato
                 return data && data.length ? Number(data[0].total) : 0;
             };
             const [nAlumnos, nProfes, inacRes] = await Promise.all([
                 conteo("alumno"), conteo("profesor"),
                 sb.rpc("informes_inactivos", { p_dias: 4 }, { count: "exact", head: true }),
             ]);
-            document.getElementById("sup-alumnos").textContent = String(nAlumnos);
-            document.getElementById("sup-profes").textContent = String(nProfes);
+            document.getElementById("sup-alumnos").textContent = nAlumnos === null ? "—" : String(nAlumnos);
+            document.getElementById("sup-profes").textContent = nProfes === null ? "—" : String(nProfes);
             const inac = document.getElementById("sup-inactivos");
             const inactivos = inacRes.error ? null : Number(inacRes.count || 0);
             inac.textContent = inactivos === null ? "—" : String(inactivos);
@@ -417,13 +440,13 @@
            Ver «El panel de quien da clase» en docs/decisiones/paneles.md. */
         const PANEL_DOCENTE = [
             { title: "Clase en vivo", id: "grupo-clase-en-vivo", destacado: true, hrefs: ["sesion.html"] },
-            { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"] },
-            { title: "Tus clases", hrefs: ["proyecto.html", "calendario.html", "planes.html", "cuestionarios.html", "asistencia.html", "repasar-clases.html", "partidas.html", "preparacion-rivales.html", "informe-mensual.html"] },
-            { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "cobros.html"] },
-            { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html"] },
+            { title: "Tus alumnos", id: "grupo-tus-alumnos", hrefs: ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "mis-partidas.html", "subgrupos.html"] },
+            { title: "Tus clases", hrefs: ["proyecto.html", "calendario.html", "planes.html", "cuestionarios.html", "asistencia.html", "repasar-clases.html", "audios-clases.html", "partidas.html", "preparacion-rivales.html", "informe-mensual.html"] },
+            { title: "Coordinación", hrefs: ["coordinacion.html", "solicitudes.html", "formularios.html", "mensualidades.html", "cobros.html"] },
+            { title: "Aprender", hrefs: ["entreno/index.html", "entreno/estudio.html", "cursos/academia/index.html", "articulos.html", "historia-ajedrez.html"] },
             { title: "Jugar y competir", hrefs: ["juegos.html", "competir.html", "tablero.html"] },
             { title: "Herramientas", hrefs: ["pareo.html", "herramientas-arbitraje.html"] },
-            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"] },
+            { title: "Tu cuenta", hrefs: ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"] },
         ];
         function ordenarPanelDocente() {
             /* Al alumnado se le quitan las dos puertas del equipo docente
@@ -480,15 +503,16 @@
         const PANEL_ADAPTADO = [
             { title: "Clase en vivo", destacado: true, hrefs: ["sesion.html"] },
             { title: "Lo que te pone tu profesor", id: "tareas", hrefs: ["tareas.html", "examenes.html", "entreno/diagnostico.html"] },
-            { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "articulos.html"] },
-            { title: "Entrenar", id: "entrenar", hrefs: ["entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
+            { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html", "historia-ajedrez.html"] },
+            { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "mis-partidas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
-            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html"] },
+            { title: "Tu cuenta", id: "cuenta", hrefs: ["ciegos.html", "configuracion.html", "informes.html", "logros.html", "cuaderno.html", "justificaciones.html", "encuesta-profesor.html", "ayuda.html"] },
         ];
-        /* El Sonar, la Batalla naval, Memoria y Coordenadas ya no van: la Academia
-           pidió esconderlas a las cuentas ciegas (están en NO_ADAPTADAS de
+        /* El Sonar, la Batalla naval y Memoria ya no van: la Academia pidió
+           esconderlas a las cuentas ciegas (están en NO_ADAPTADAS de
            js/vision-cuenta.js; ver «Lo que no se puede hacer sin ver, no se
-           ofrece» en docs/decisiones/accesibilidad.md). */
+           ofrece» en docs/decisiones/accesibilidad.md). Coordenadas volvió:
+           para quien no ve, el juego ES decir de qué color es la casilla. */
         const TILES_SOLO_ADAPTADO = [
             /* ¡Te reto! está adaptado (la jugada se escribe, el reloj se pide con
                «tiempo») y en el panel de siempre se llega desde Juegos; acá va
@@ -502,6 +526,7 @@
             "juegos.html": "Ajedrez estándar y Niebla de guerra contra otro alumno, escribiendo la jugada: las demás modalidades todavía no están adaptadas",
             "competir.html": "Retos a quien esté en línea y los torneos; la partida se juega escribiendo la jugada",
             "tablero.html": "Juega contra Oscar, nuestro motor, escribiendo la jugada y oyendo la suya",
+            "entreno/coordenadas.html": "Se dice una casilla y escribes si es blanca o negra, contra el reloj",
             "entreno/estudio.html": "Las fichas de aperturas, defensas, táctica, mates, conceptos y finales, con la posición dicha y la línea que se recorre escribiendo",
         };
         function armarPanelAdaptado() {
@@ -623,13 +648,14 @@
         }
         function clavesUrgenteDocente() {
             const tiene = tieneTarjeta;
-            return ["justificaciones", "examenesCongelados", "informePropio", "solicitudes", "examenesEntregados", "partidasTorneo", "morosos"].filter((c) =>
+            return ["justificaciones", "examenesCongelados", "informePropio", "solicitudes", "examenesEntregados", "partidasTorneo", "estiloSeguimiento", "pagosPorConfirmar", "morosos"].filter((c) =>
                 c === "informePropio" ? tiene("informe-mensual.html")
+                : c === "estiloSeguimiento" ? tiene("informes.html")
                 : c === "justificaciones" ? tiene("justificaciones.html")
                 : c === "examenesCongelados" || c === "examenesEntregados" ? tiene("examenes.html")
                 : c === "partidasTorneo" ? tiene("libreta-torneos.html")
                 : c === "solicitudes" ? tiene("solicitudes.html")
-                : tiene("cobros.html"));
+                : tiene("mensualidades.html"));
         }
 
         function renderTileCard(t, destacado, compacto, grande) {
@@ -1089,15 +1115,28 @@
         async function pintarPanelTaller(tallerP) {
             if (!(await tallerP)) return;
             document.getElementById("progreso-alumno").hidden = true;
-            let sesiones = [];
-            try {
-                const { data, error } = await sb.rpc("mis_clases_proximas", { p_dias: 90 });
-                if (!error && Array.isArray(data)) sesiones = data;
-            } catch (e) { /* sin sesiones, la tarjeta lo dice */ }
+            // Las grabaciones van aparte: si esa consulta falla, el calendario sale igual.
+            // Las sesiones del curso dicen qué presentación va con cada grabación;
+            // el worker las da solo a quien tiene acceso (si no, sin presentaciones).
+            // mis_grabaciones() ya trae lo que lleva visto (sin los tramos sin clase).
+            const [proximas, grabadas, curso] = await Promise.all([
+                sb.rpc("mis_clases_proximas", { p_dias: 90 }).then((r) => r, () => ({})),
+                sb.rpc("mis_grabaciones").then((r) => r, () => ({})),
+                fetch("cursos/recursos/formacion-ajedrez/sesiones.json", { credentials: "same-origin" })
+                    .then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            ]);
+            const sesiones = !proximas.error && Array.isArray(proximas.data) ? proximas.data : [];
+            const grabaciones = !grabadas.error && Array.isArray(grabadas.data) ? grabadas.data : [];
             const quedan = CalendarioTaller.pintar(document.getElementById("calendario-taller"), sesiones, {
                 alBajar: (boton, estado) => bajarCalendario(boton, estado, 90),
                 entrada: entradaTaller(),
+                grabaciones,
+                alVer: anotarYRecontar,
+                presentaciones: curso && Array.isArray(curso.sesiones) ? curso.sesiones : [],
+                responder: responderPreguntaVideo,
+                respuestas: misRespuestasVideo,
             });
+            pintarHorasTaller(grabaciones);
             if (!panelAdaptado && quedan) {
                 const s = sesiones.find((x) => new Date(x.fin) > new Date());
                 const T = CalendarioTaller;
@@ -1105,6 +1144,74 @@
                     ? "Tu sesión es ahora, hasta las " + T.hora(s.fin)
                     : "Tu próxima sesión es el " + T.dia(s.inicio).toLowerCase() + " a las " + T.hora(s.inicio));
             }
+        }
+
+        /* Las preguntas dentro del video: la base corrige (la correcta solo
+           la sabe ella) y anota la primera vez; devuelve la correcta, lo que
+           contestó esa primera vez y si se anotó. Lo que ya contestó de una
+           grabación se lee de grabacion_respuestas (sus filas: la RLS le da
+           las suyas, y al profe que también es alumno, las de sus clases). Ver
+           «Las preguntas dentro del video» en docs/decisiones/paneles.md. */
+        async function responderPreguntaVideo(g, n, opcion) {
+            const { data, error } = await sb.rpc("grabacion_pregunta_responder", { p_horario: g.horario_id, p_fecha: g.fecha, p_n: n, p_opcion: opcion, p_parte: g.parte || 1 });
+            if (error) throw error;
+            return data;
+        }
+        async function misRespuestasVideo(g) {
+            const { data, error } = await sb.from("grabacion_respuestas").select("n, elegida, acerto")
+                .eq("horario_id", g.horario_id).eq("fecha", g.fecha).eq("parte", g.parte || 1).eq("persona_id", profile.id).range(0, 99);
+            if (error) throw error;
+            return data || [];
+        }
+
+        /* Lo que vio de una grabación: la base lo junta con lo de antes y
+           devuelve el total. Lo que rechaza (22023, 42501) no se vuelve a
+           mandar; si no hubo red, se manda con lo que venga después. Ver
+           «Cuánto vio cada uno» en docs/decisiones/paneles.md. */
+        /* «Tus horas del taller»: lo que lleva de las horas del taller, contado
+           por la base (taller_horas: clase en vivo + grabación, cada sesión
+           hasta lo que dura; la presencial, con la práctica aprobada), y la
+           práctica que sube de esa sesión. Si la base no contesta, la tarjeta
+           no sale. Ver «Las horas del taller» en docs/decisiones/paneles.md. */
+        let grabacionesTaller = [];
+        async function pintarHorasTaller(grabaciones) {
+            if (grabaciones) grabacionesTaller = grabaciones;
+            const caja = document.getElementById("horas-taller");
+            const [h, p] = await Promise.all([
+                sb.rpc("taller_horas", { p_persona: profile.id }).then((r) => r, () => ({ error: true })),
+                sb.from("taller_practicas").select("horario_id, estado, nota_revision, enviada_en")
+                    .eq("persona_id", profile.id).range(0, 49).then((r) => r, () => ({ error: true })),
+            ]);
+            if (h.error || !Array.isArray(h.data)) { caja.hidden = true; return; }
+            HorasTaller.pintar(caja, h.data, {
+                practicas: !p.error && Array.isArray(p.data) ? p.data : [],
+                grabaciones: grabacionesTaller,
+                enviarPractica: enviarPracticaTaller,
+                alCambiar: () => pintarHorasTaller(),
+            });
+        }
+        async function enviarPracticaTaller(horarioId, selector, comentario, avisar) {
+            const rutas = await selector.subirTodo(sb.storage.from("taller-practicas"), profile.id, avisar);
+            avisar("Guardando…");
+            const { error } = await sb.rpc("taller_practica_enviar", { p_horario: horarioId, p_archivos: rutas, p_comentario: comentario });
+            if (error) throw new Error(error.message || "la base no la recibió");
+        }
+        // Lo que ve de una grabación repone horas: al anotarlo, se vuelve a
+        // contar (a lo sumo una vez cada 20 s, que se anota cada 30).
+        let recontarEn = 0;
+        async function anotarYRecontar(g, tramos) {
+            const total = await anotarLoVisto(g, tramos);
+            if (Date.now() > recontarEn) {
+                recontarEn = Date.now() + 20000;
+                pintarHorasTaller().catch(() => {});
+            }
+            return total;
+        }
+
+        async function anotarLoVisto(g, tramos) {
+            const { data, error } = await sb.rpc("grabacion_vista_anotar", { p_horario: g.horario_id, p_fecha: g.fecha, p_tramos: tramos, p_parte: g.parte || 1 });
+            if (error) throw Object.assign(new Error(error.message || "No se pudo anotar"), { descartar: error.code === "22023" || error.code === "42501" });
+            return data;
         }
 
         /* Si se puede entrar a la clase desde el renglón de hoy del
@@ -1174,12 +1281,15 @@
            llegó: el alumno puede tener varios profesores y la clase la puede
            abrir cualquiera de ellos. */
         async function refrescarVideollamada() {
+            /* Si la consulta falla se queda lo que ya había: vaciarlo ponía
+               el candado en el botón de la videollamada en plena clase, por un
+               refresco de Realtime que no llegó. */
             if (esEquipoDocente()) {
-                const { data } = await sb.from("profesor_videollamada").select("grupo, enlace").eq("profesor_id", profile.id);
-                misSalas = data || [];
+                const { data, error } = await sb.from("profesor_videollamada").select("grupo, enlace").eq("profesor_id", profile.id);
+                if (!error) misSalas = data || [];
             } else {
-                const { data } = await sb.rpc("mis_clases");
-                misClases = data || [];
+                const { data, error } = await sb.rpc("mis_clases");
+                if (!error) misClases = data || [];
             }
             videollamadaLista = true;
             pintarClaseEnVivo();
@@ -1189,7 +1299,7 @@
             /* Quien puede buscar gente lo ve escrito en el campo. «Cobros»
                solo a quien tiene la tarjeta: a un profesor que no coordina
                se le sugería buscar algo que no puede ver. */
-            if (buscaPersonas()) campoBusqueda.placeholder = tieneTarjeta("cobros.html")
+            if (buscaPersonas()) campoBusqueda.placeholder = tieneTarjeta("mensualidades.html")
                 ? "Cobros, tareas, el nombre de un alumno…"
                 : "Tareas, informes, el nombre de un alumno…";
             const grid = document.getElementById("tile-grid");
@@ -1404,11 +1514,13 @@
             "entreno/practicas.html": "series racha estrellas tactica",
             "entreno/temas.html": "tactica clavadas ataque doble finales",
             "entreno/aperturas.html": "celadas trampas lineas repertorio",
+            "mis-partidas.html": "partidas torneo torneos planilla pgn analizar analisis compartir profe rondas",
             "entreno/mis-estudios.html": "estudio estudios lichess pgn analisis analizar variantes motor stockfish mejoras repertorio capitulos",
             "entreno/sin-internet.html": "offline sin señal sin conexion sin datos bus viaje descargar",
             "entreno/finales.html": "motor stockfish lucena philidor",
             "cursos/academia/index.html": "curso temario lecciones",
             "articulos.html": "leer lecturas blog",
+            "historia-ajedrez.html": "historia campeones kasparov predecesores partidas clasicas steinitz lasker capablanca alekhine fischer",
             "juegos.html": "partidas jugar rival crazyhouse niebla variantes modalidades",
             "competir.html": "retar reto en linea conectados partidas en curso terminadas rival torneo torneos competencia rondas tabla tv ver partidas en directo transmision",
             "tablero.html": "bot motor oscar jugar contra la computadora",
@@ -1429,6 +1541,8 @@
             "admin.html": "cuentas usuarios roles crear cuenta urgente pendientes supervisores coordinadores equipos sin profesor",
             "supervision.html": "profesores informe mensual actividad",
             "academias.html": "academia supervisor",
+            "prospectos.html": "prospectos interesados clientes familias llamar seguimiento",
+            "premios-academia.html": "premios recompensas canjes entregar academia puntos",
             "tablero-academias.html": "cifras numeros del mes",
             "planes.html": "planificar preparar clase posiciones",
             "cuestionarios.html": "kahoot preguntas opciones quiz concurso juego de preguntas trivia",
@@ -1439,13 +1553,14 @@
             "subgrupos.html": "listas grupos de alumnos",
             "alumno-nuevo.html": "crear cuenta nueva alumno nuevo estudiante invitar invitacion invitaciones inscribir alta matricular",
             "guia-del-profesor-accesible.html": "ayuda manual como se hace",
+            "ayuda.html": "ayuda como se hace pasos dudas instrucciones familia padres encargados",
             "coordinacion.html": "cuentas usuarios profesores alumnos",
             "solicitudes.html": "aprobar nuevos unirse inscripciones",
             "formularios.html": "inscripcion inscripciones enlace respuestas alta crear cuenta alumno nuevo",
             "satisfaccion.html": "encuesta satisfaccion opinion calificar profesores alumnos contentos se van",
             "encuesta-profesor.html": "encuesta opinion calificar profesor",
             "encuestas-curso.html": "encuesta anonima curso ciegos accesible desercion expectativas",
-            "cobros.html": "pagos pago mensualidad mensualidades dinero morosos morosidad recibos",
+            "mensualidades.html": "pagos pago mensualidad mensualidades dinero morosos morosidad recibos",
             "reportes.html": "word pdf actividades periodo",
             "accesos.html": "cupos paquetes acceso",
         };
@@ -1577,7 +1692,7 @@
             if (!escrito) { estadoBusqueda.textContent = ""; return; }
             anuncioBusqueda = setTimeout(() => {
                 if (!accesosEncontrados && !personasEncontradas) {
-                    estadoBusqueda.textContent = `Nada con «${escrito}». Prueba con otra palabra: ${tieneTarjeta("cobros.html") ? "cobros" : "informes"}, tareas, contraseña…`;
+                    estadoBusqueda.textContent = `Nada con «${escrito}». Prueba con otra palabra: ${tieneTarjeta("mensualidades.html") ? "cobros" : "informes"}, tareas, contraseña…`;
                     return;
                 }
                 const partes = [];
@@ -1704,6 +1819,42 @@
             return h > 0 ? `${h} h ${m} min` : `${m} min`;
         }
 
+        /* ---------- Un profesor que también es alumno ----------
+           Ronaldo y Sebastián dan clase a los suyos y estudian con Oscar. Su
+           panel sigue siendo el de un profesor; esta tarjeta le suma la puerta
+           a la clase de su profesor —entra como un alumno más— y a sus tareas y
+           exámenes. Sale solo si mis_clases() trae alguien: la lista la da la
+           base (profesores_de), no el rol. Ver «Un profesor también puede ser
+           alumno de otro» en docs/decisiones/permisos-y-roles.md. */
+        async function cargarLadoAlumno() {
+            const { data, error } = await sb.rpc("mis_clases");
+            const clases = !error && Array.isArray(data) ? data : [];
+            const card = document.getElementById("lado-alumno-card");
+            card.hidden = !clases.length;
+            if (!clases.length) return;
+            const lista = document.getElementById("lado-alumno-lista");
+            lista.textContent = "";
+            clases.forEach((c) => {
+                const li = document.createElement("li");
+                li.className = "flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50 dark:bg-brand-950 px-3 py-2";
+                const quien = document.createElement("span");
+                quien.className = "text-sm text-brand-800 dark:text-white";
+                quien.textContent = c.profesor || "Tu profesor";
+                if (c.clase_abierta) {
+                    const abierta = document.createElement("span");
+                    abierta.className = "ml-2 text-xs font-semibold text-green-700 dark:text-green-400";
+                    abierta.textContent = "Clase abierta" + (c.titulo_clase ? " · " + c.titulo_clase : "");
+                    quien.appendChild(abierta);
+                }
+                const entrar = document.createElement("a");
+                entrar.href = "sesion.html?como_alumno=1&profe=" + encodeURIComponent(c.profesor_id);
+                entrar.className = "text-sm font-semibold text-accent-700 dark:text-accent-400 underline underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+                entrar.textContent = "Entrar a su clase como alumno";
+                li.append(quien, entrar);
+                lista.appendChild(li);
+            });
+        }
+
         async function refreshSessionStatus() {
             if (!boardOwnerId) { openSession = null; return; }
             const { data } = await sb.from("class_sessions").select("*").eq("created_by", boardOwnerId).is("ended_at", null).order("started_at", { ascending: false }).limit(1);
@@ -1715,7 +1866,7 @@
                 /* La clase ya no se abre sola cuando llega un alumno: la abre
                    el profe (ver «La sesión en vivo se abre cuando el profesor
                    la abre»). Este texto decía lo contrario. */
-                ? "Hasta que la abras, tus alumnos no pueden entrar. Ábrela aquí con «Iniciar clase», o dentro de la Sesión en vivo con «Abrir la clase» o al mandar una posición."
+                ? "Hasta que la abras, tus alumnos no pueden entrar. Con «Iniciar clase» eliges quién entra y la abres: solo los de la lista pueden entrar."
                 : "";
 
             /* La tarjeta entera solo aparece cuando tiene algo que decir: hay
@@ -2188,7 +2339,9 @@
            docs/decisiones/paneles.md. */
         async function avisosDeCompetir() {
             const a = tarjetaEnPanel("competir.html");
-            if (!a) return;
+            // Sin la tarjeta igual se pregunta si el panel jornada está armado:
+            // su sala «Competir» alumbra con lo mismo (ver el final).
+            if (!a && !document.querySelector('.jornada-sala[data-sala="competir"]')) return;
             const hace2 = new Date(Date.now() - 2 * 86400000).toISOString();
             const hace14 = new Date(Date.now() - 14 * 86400000).toISOString();
             let retos = 0, torneo = null;
@@ -2211,6 +2364,15 @@
                     if (torneo) torneo = { ...torneo, inscrito: inscrito.has(torneo.id) };
                 }
             } catch (e) { return; }
+            // Sin uno de su profe, el de Pareo Integral (ver torneoPareoAbierto).
+            if (!torneo) torneo = await torneoPareoAbierto();
+            /* Lo mismo, para la sala «Competir» del panel jornada
+               (js/panel-jornada.js, marcarCompetir): una sola consulta para
+               las dos. Se deja guardado además de avisar, porque el panel
+               jornada puede armarse antes o después de que esto conteste. */
+            window.AvisoCompetir = { retos, torneo };
+            document.dispatchEvent(new CustomEvent("competir:aviso", { detail: window.AvisoCompetir }));
+            if (!a) return;
             const texto = a.lastElementChild || a;
             texto.querySelectorAll("[data-competir]").forEach((x) => x.remove());
             const chip = (clave, frase, fuerte) => {
@@ -2224,9 +2386,44 @@
             if (retos) chip("retos", "Te retaron: " + retos + (retos === 1 ? " reto sin contestar" : " retos sin contestar"), true);
             if (torneo) {
                 const nombre = String(torneo.name || "").trim() || "un torneo";
-                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso" : "Inscripción abierta: «" + nombre + "»", false);
+                chip("torneo", torneo.inscrito ? "Juegas «" + nombre + "»: va en curso"
+                    : "Inscripción abierta" + (torneo.pareo ? " en Pareo Integral" : "") + ": «" + nombre + "»", false);
             }
-            if (retos) a.classList.add("ring-2", "ring-accent-500");
+            // Un torneo esperando que se inscriba también enciende el borde: la
+            // frase sola, entre las demás tarjetas, se pasaba de largo.
+            if (retos || (torneo && !torneo.inscrito)) a.classList.add("ring-2", "ring-accent-500");
+        }
+
+        /* Un torneo de Pareo Integral con la inscripción abierta, de un
+           organizador VERIFICADO (lo eligió Óscar el 21/11/2026: los de Pareo
+           son públicos para todo el país, y con todos la sala alumbraría
+           siempre y dejaría de decir nada). La lista la arma la base, igual
+           que en torneos-pareo.html (pareo_lista con p_abierta y
+           p_verificado), y la hora de cierre la mira InscripcionEvento.estado,
+           el mismo módulo de esa página: se carga solo si hay alguno, para no
+           sumarle 36 KB al panel de todos. La inscripción de Pareo no pide
+           cuenta, así que no hay forma de saber si ya se inscribió: alumbra
+           mientras esté abierta. Si algo falla, null: sin aviso, nunca un
+           error en el panel. */
+        async function torneoPareoAbierto() {
+            try {
+                const { data, error } = await sb.rpc("pareo_lista", { p_parte: "proximos", p_desde: 0, p_cuantos: 10, p_abierta: true, p_verificado: true });
+                const filas = (!error && data && Array.isArray(data.filas)) ? data.filas.filter((x) => x && x.id && x.inscripcion) : [];
+                if (!filas.length) return null;
+                if (!window.InscripcionEvento) {
+                    await new Promise((listo, mal) => {
+                        const s = document.createElement("script");
+                        s.src = "js/inscripcion-evento.js";
+                        s.onload = listo; s.onerror = mal;
+                        document.head.appendChild(s);
+                    });
+                }
+                const IE = window.InscripcionEvento;
+                const x = filas.find((f) => IE.estado(IE.desdePublicado(f.inscripcion)).abierta);
+                if (!x) return null;
+                return { id: x.id, name: String(x.nombre || x.evento || "").trim(), pareo: true, inscrito: false,
+                         href: "torneos-pareo.html#t=" + encodeURIComponent(x.id) };
+            } catch (e) { return null; }
         }
 
         /* ---------- Los retos de ejercicios que esperan ----------
@@ -2446,7 +2643,7 @@
             const hace30 = new Date(Date.now() - 30 * 86400000).toISOString();
             const ahora = new Date().toISOString();
             const pedir = (q) => q.then((r) => (r && !r.error && r.data) || []).catch(() => []);
-            const [tareas, examenes, retos, avisos, notas, regalos] = await Promise.all([
+            const [tareas, examenes, retos, avisos, notas, regalos, estilo] = await Promise.all([
                 pedir(sb.from("tareas").select("id, titulo, disponible_desde").eq("alumno_id", profile.id)
                     .gte("disponible_desde", hace30).lte("disponible_desde", ahora).order("disponible_desde", { ascending: false }).limit(5)),
                 pedir(sb.from("examenes").select("id, titulo, disponible_desde").eq("alumno_id", profile.id)
@@ -2460,6 +2657,8 @@
                 // Lo que le mandó un compañero con sus Puntos Ajedrez (ver
                 // «Retos, marcador, regalos y bromas» en docs/decisiones/puntos-y-premios.md).
                 pedir(sb.rpc("regalos_y_bromas_recientes", { p_desde: hace30 })),
+                // La prueba de estilo, a los tres meses (estiloParaRepetir).
+                estiloParaRepetir().catch(() => null),
             ]);
             const corto = (t) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 90 ? t.slice(0, 89) + "…" : t; };
             const cosas = [].concat(
@@ -2473,6 +2672,7 @@
                     texto: x.de_nombre + (x.tipo === "broma" ? " te mandó una broma: " : " te regaló ") + corto(x.que) + (x.frase ? " — «" + corto(x.frase) + "»" : ""),
                     fecha: x.fecha, href: "puntos-tienda.html",
                 })),
+                estilo && estilo >= hace30 ? [{ icono: "🎭", texto: "Ya pasaron tres meses: repite la prueba de estilo", fecha: estilo, href: "entreno/estilo.html" }] : [],
             ).filter((c) => c.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 10);
             if (!cosas.length) return;
             let vista = null;
@@ -2716,6 +2916,44 @@
             }
         }
 
+        /* ---------- La prueba de estilo, a los tres meses ----------
+           El estilo también cambia: a los tres meses de su última prueba, la
+           tarjeta dice «Toca repetirla» y la campana lo avisa (con la fecha
+           de ese día, así el «Nuevo» sale una vez). No se guarda nada: sale de
+           la fecha de su última prueba, que la RLS ya le deja leer. Si nunca
+           la hizo o la base no contesta, no se dice nada. Ver «El seguimiento,
+           a los meses» en docs/decisiones/entrenamiento.md. */
+        const DIAS_REPETIR_ESTILO = 90;
+        let miEstiloP = null;
+        function miUltimoEstilo() {
+            if (!miEstiloP) {
+                miEstiloP = Promise.resolve(sb.from("estilo_pruebas").select("created_at").eq("alumno_id", alumnoDelPanel())
+                    .order("created_at", { ascending: false }).limit(1))
+                    .then((r) => (r && !r.error && r.data && r.data[0] ? r.data[0].created_at : null)).catch(() => null);
+            }
+            return miEstiloP;
+        }
+        /* La fecha en que toca repetirla, si ya llegó; si no, null. */
+        async function estiloParaRepetir() {
+            const f = Date.parse((await miUltimoEstilo()) || "");
+            if (!f) return null;
+            const toca = f + DIAS_REPETIR_ESTILO * 86400000;
+            return Date.now() >= toca ? new Date(toca).toISOString() : null;
+        }
+        async function estadoDelEstilo() {
+            if (!(await estiloParaRepetir())) return;
+            const grupo = TILE_GROUPS.find((g) => g.tiles.some((t) => t.href === "entreno/estilo.html"));
+            const tile = grupo && grupo.tiles.find((t) => t.href === "entreno/estilo.html");
+            if (!tile) return;
+            tile.aviso = "Toca repetirla: ya pasaron tres meses";
+            const viejo = document.querySelector('#tile-grid a[href="entreno/estilo.html"]');
+            if (viejo) {
+                const nuevo = renderTileCard(tile, false);
+                nuevo.dataset.buscar = viejo.dataset.buscar;
+                viejo.replaceWith(nuevo);
+            }
+        }
+
         /* ---------- Abierto, solo el entrenamiento de tu nivel ----------
            Con los tres grupos de entrenamiento abiertos, el panel del alumno
            medía cuatro pantallas y media en la computadora. Ahora se abre el
@@ -2797,6 +3035,7 @@
             const tareas = (t.error ? [] : t.data) || [];
             const diagnosticoPedido = marcarDiagnosticoPedido(tareas);
             estadoDelDiagnostico(diagnosticoPedido);
+            estadoDelEstilo();
             abrirMiEscalon();
             /* Si los exámenes no llegan se siguen mostrando las tareas: quedarse
                sin franja por la mitad que falló sería perder también la que sí
@@ -3817,16 +4056,14 @@
         document.getElementById("sessions-more").addEventListener("click", () => cargarSesiones({ mas: true }));
 
 
-        document.getElementById("start-session-btn").addEventListener("click", async () => {
-            const btn = document.getElementById("start-session-btn");
-            const title = document.getElementById("new-session-title").value.trim();
-            btn.disabled = true;
-            const { error } = await sb.from("class_sessions").insert({ title: title || null, created_by: profile.id });
-            btn.disabled = false;
-            if (error) { Avisos.avisar("No se pudo iniciar la clase: " + error.message, { tipo: "error" }); return; }
-            document.getElementById("new-session-title").value = "";
-            await refreshSessionStatus();
-            await cargarSesiones();
+        /* Una clase en vivo se abre CON SU LISTA (solo entran los asignados,
+           ver «A la clase entran solo los asignados»), y el selector de quién
+           entra vive en la Sesión en vivo: el botón lleva allá con el selector
+           ya abierto y el título que se haya escrito. La base ya no deja abrir
+           una en vivo con un INSERT suelto. */
+        document.getElementById("start-session-btn").addEventListener("click", () => {
+            const title = document.getElementById("new-session-title").value.trim().slice(0, 200);
+            location.href = "sesion.html?abrir=1" + (title ? "&titulo=" + encodeURIComponent(title) : "");
         });
 
         document.getElementById("close-session-btn").addEventListener("click", async () => {
@@ -4184,6 +4421,10 @@
                        los errores del motor, lo que pensaban y llevarlos a un plan
                        de clase. Ver «Mi libreta de torneos» en entrenamiento.md. */
                     { emoji: "📒", label: "Libreta de torneos", desc: "Las partidas de torneo que anotan tus alumnos: sus errores, lo que pensaban y llevarlas a la clase", href: "libreta-torneos.html" },
+                    /* Los análisis de partidas de torneo que sus alumnos le
+                       compartieron; y si además jugó el torneo, las suyas. Ver
+                       «Mis partidas» en entrenamiento.md. */
+                    { emoji: "♟️", label: "Partidas de tus alumnos", desc: "Los análisis de sus partidas de torneo que te compartieron; y tus partidas, si jugaste", href: "mis-partidas.html" },
                     /* El informe del mes para la supervisión. Los números se llenan
                        solos con lo que pasó en la plataforma; el profesor escribe
                        lo que los números no dicen. */
@@ -4240,7 +4481,7 @@
                     { emoji: "🧭", label: "Coordinación", desc: "Tus profesores y sus alumnos: quién es quién, cómo entra y cómo se ordena", href: "coordinacion.html" },
                     { emoji: "📝", label: "Solicitudes de la Academia", desc: "Quien pidió unirse desde unirse.html: aprobar crea la cuenta, rechazar invita a un plan pago", href: "solicitudes.html" },
                     { emoji: "📋", label: "Formularios de inscripción", desc: "Arma un formulario para tu equipo, compártelo por enlace y baja las respuestas", href: "formularios.html" },
-                    { emoji: "💳", label: "Cobros de la Academia", desc: "Mensualidades, pagos y morosidad. Los recordatorios salen solos", href: "cobros.html" }
+                    { emoji: "💳", label: "Cobros", desc: "Mensualidades: quién está al día, registrar pagos y activar o apagar cuentas", href: "mensualidades.html" }
                 );
                 /* Lo que el supervisor de su academia le apagó no se ofrece: la
                    base lo rechazaría igual, pero el fallo lo descubriría quien
@@ -4260,8 +4501,32 @@
                        un documento o los dos— y le llega a sus profesores, a
                        la coordinación y a la supervisión. */
                     { emoji: "🩺", label: "Justificar una ausencia", desc: "¿No pudiste llegar a clase? Cuenta por qué o adjunta la constancia, y le llega a tus profesores", href: "justificaciones.html" },
-                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" }
+                    { emoji: "⭐", label: "¿Cómo van tus clases?", desc: "Una encuesta corta sobre tu profesor: la lee la Academia, no tu profesor", href: "encuesta-profesor.html" },
+                    TILE_AYUDA
                 );
+            }
+            /* La historia del ajedrez: solo a quien se la compartieron
+               (administración en admin.html#materiales, o su profe desde la
+               misma página). Se pregunta lo mismo que el candado del worker,
+               puede_bajar(); mirando el panel de otra persona, si a ESA
+               persona se le compartió. Quien administra la tiene en
+               Materiales de clase. Ver «La historia del ajedrez» en
+               docs/decisiones/cursos-y-material.md. */
+            if (!profile.is_admin) {
+                try {
+                    let tiene = false;
+                    if (profile._persona) {
+                        const { data } = await sb.from("material_compartido").select("id").eq("producto", "historia-del-ajedrez").eq("persona_id", profile._persona.id).limit(1);
+                        tiene = !!(data && data.length);
+                    } else {
+                        const { data } = await sb.rpc("puede_bajar", { p_producto: "historia-del-ajedrez", p_basta_acceso: false });
+                        tiene = data === true;
+                    }
+                    const grupo = TILE_GROUPS.find((g) => g.tiles.some((t) => t.href === "articulos.html"));
+                    if (tiene && grupo) {
+                        grupo.tiles.push({ emoji: "📜", label: "La historia del ajedrez", desc: "De Philidor a Fischer: los campeones, sus ideas y sus partidas para pasar en el tablero", descProfe: "De Philidor a Fischer, con las partidas del libro. Compártela con tus alumnos desde ahí", href: "historia-ajedrez.html" });
+                    }
+                } catch (e) { console.error(e); }
             }
             /* LOS COBROS NO SE LE OFRECEN A NADIE MÁS QUE A COORDINACIÓN.
                Aquí vivía «Mis pagos» para el alumnado. Se fue del panel entero,
@@ -4406,8 +4671,15 @@
                 if (!profile._persona) cargarCampanaDocente().catch((e) => console.error(e));
                 pintarAvisoAlumnos().catch((e) => console.error(e));
                 contarUsosDelPanel();
+                if (!profile.is_admin && !profile._persona) cargarLadoAlumno().catch((e) => console.error(e));
             } else {
-                document.getElementById("progreso-alumno").hidden = false;
+                /* En el panel adaptado (cuenta marcada como ciega) no va
+                   «Hoy te toca» ni «Tus números»: la meta del día, la racha,
+                   los repasos y los totales son un montón de texto que el
+                   lector de pantalla lee antes de llegar a lo que se usa, y
+                   quien no ve no los necesita. Ni se piden. Ver «El panel
+                   adaptado no lleva "Hoy te toca"» en accesibilidad.md. */
+                document.getElementById("progreso-alumno").hidden = panelAdaptado;
                 document.getElementById("registro-clases").hidden = true;
                 /* La racha se pide UNA vez y la promesa se reparte: la usan
                    el número de "Tu progreso" y el primer paso, que necesita
@@ -4432,10 +4704,9 @@
                 partes.push(
                     cargarPendientes(rachaP, tallerP),
                     cargarSeguirCurso(),
-                    loadEntrenoProgress(),
-                    loadTacticsRecord(),
                     pintarSaludoAlumno(rachaP, tallerP),
                 );
+                if (!panelAdaptado) partes.push(loadEntrenoProgress(), loadTacticsRecord());
                 /* «Hoy te toca» (diez scripts, ~200 KB) y «lo último que
                    hiciste» arrancan a la vez pero el panel NO los espera: se
                    pintan en su lugar cuando llegan. Metidos en la tanda de
@@ -4446,7 +4717,7 @@
                    campana de la cuenta de quien mira (mi_proxima_clase, lo que
                    la RLS le da), así que no se pintan; «Lo que más usas» y los
                    avisos de Competir se piden con su id. */
-                if (!profile._persona) cargarHoyTeToca(rachaP).catch((e) => console.error(e));
+                if (!panelAdaptado && !profile._persona) cargarHoyTeToca(rachaP).catch((e) => console.error(e));
                 if (!profile._persona) cargarProximaClase();
                 if (!panelAdaptado && !profile._persona) pintarFavoritas();
                 if (!panelAdaptado) cargarLoQueMasUsas().catch((e) => console.error(e));
@@ -4460,6 +4731,9 @@
             if (!profile._persona) subscribeSessions();
             mostrarPanel();
             montarRecorrido();
+            // La profe de la academia (Pame, Karina) contesta lo que más preguntan (js/profe-ayuda.js): solo
+            // a los alumnos de su academia, en su propio panel.
+            if (window.ProfeAyuda) window.ProfeAyuda.montar(profile);
         }
 
         /* El recorrido del profesor nuevo (js/recorrido-profe.js): a quien da
@@ -4492,3 +4766,4 @@
             throw e;
         });
     
+/*! rev bfb5bbb0d2d82f9f */

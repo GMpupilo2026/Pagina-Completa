@@ -18,6 +18,15 @@ carpeta es la fuente; lo que corre en Supabase es su despliegue.
 > de esta carpeta — justo donde vive el texto que solo aparece en la bandeja de
 > alguien. Ahora los barre.
 
+## Se despliegan solas al entrar a `main`
+
+Desde el 10/11/2026, `.github/workflows/funciones.yml` despliega en Supabase las
+funciones que cambiaron en cada merge a `main`, con su `verify_jwt` de
+`supabase/esquema/funciones-desplegadas.txt` (una función sin anotar ahí no se
+despliega). A mano: Actions → Funciones → «Run workflow», con los nombres. Ver
+«Las Edge Functions se despliegan solas desde GitHub» en
+`docs/decisiones/sitio-e-infraestructura.md`.
+
 ## Cómo se arma un despliegue
 
 Cada función se despliega con SUS archivos y no puede importar de una carpeta
@@ -49,6 +58,27 @@ de la bóveda y solo recibe el `id` del diagnóstico: a quién se le escribe y q
 dice sale de la fila. Con `verify_jwt` en true el trigger recibe un 401 y el
 supervisor simplemente no se entera, sin que nada falle a la vista.
 
+## `metropolitano-correo` va con `verify_jwt` en **false**
+
+Manda el correo de confirmación de cada inscripción al Metropolitano 2026. La
+llama la base apenas se guarda una inscripción (el trigger
+`metropolitano_correo_avisa`, por pg_net, una vez por envío) y cada 10 minutos
+para reintentar (`interno.metropolitano_correo_tocar`), sin sesión de persona:
+trae en `x-aviso` el secreto `metropolitano_correo_aviso` de la bóveda y con
+él solo puede «enviar» lo pendiente. Quien administra entra con su sesión, el
+`aal2` e `is_admin`, para «reenviar». Ver «Los correos de confirmación» en
+`docs/decisiones/cuentas-y-formularios.md`.
+
+## `metropolitano-drive` va con `verify_jwt` en **false**
+
+Pasa al Drive las inscripciones del Metropolitano 2026 (foto, comprobante,
+tiquete, pasaporte y ficha), ordenadas por torneo y por delegación. La llama
+la base cada 10 minutos (`interno.metropolitano_drive_tocar`, pg_net), sin
+sesión de persona: trae en `x-aviso` el secreto `metropolitano_drive_aviso` de
+la bóveda y con él solo puede «enviar». Quien administra entra con su sesión,
+el `aal2` e `is_admin`. Ver «Las inscripciones en el Drive» en
+`docs/decisiones/cuentas-y-formularios.md`.
+
 ## `jdn-drive` va con `verify_jwt` en **false**
 
 La ficha de los JDN 2027 (`jdn.html`) la manda también la familia, sin cuenta:
@@ -78,6 +108,20 @@ correo y avisos encendidos en `arbitros_cr_contacto`) lo lee de la base con
 `arbitros_cr_por_vencer()`: el pedido no trae destinatarios. Lo avisado queda
 en `arbitros_cr_avisos_enviados` y no se repite. Ver «El aviso por correo de lo
 que se vence» en `docs/decisiones/juegos-y-torneos.md`.
+
+## `sala-jugadores` va con `verify_jwt` en **false**
+
+La llama `public.disparar_sala_avisos()` (pg_cron `sala-avisos`, cada cinco
+minutos del 1 al 8 de noviembre) con la acción «revisar», sin sesión de
+persona. A cambio exige el secreto `sala_avisos_secreto` de la bóveda, y a quién
+avisar lo lee de `sala_suscripciones_push`: el pedido no trae destinatarios. Lo
+demás es público: «datos» solo lee los torneos de chess-results de una sala
+visible, y «seguir» pasa por `sala_avisos_frenar()` para un aparato nuevo. Con
+`verify_jwt` en true la base recibe un 401 y los avisos de ronda no salen, sin
+que nada falle a la vista. Para el recordatorio de cada ronda lee el `.ics` del
+calendario desde el sitio publicado (`CALENDARIOS`): si cambia de dirección, se
+cambia ahí. Ver «Seguir a mis jugadores y los avisos en el
+celular» en `docs/decisiones/juegos-y-torneos.md`.
 
 ## `prueba-gratis` va con `verify_jwt` en **true**, y solo para administración
 
@@ -125,3 +169,28 @@ llama Configuración al guardar el código FIDE), pregunta el permiso con el JWT
 de quien llama (`puedo_cambiar_fide_id()`). Con `verify_jwt` en true la tanda
 recibe un 401 y el Elo deja de leerse sin que nada falle a la vista. Ver «El
 Elo oficial, mes a mes» en `docs/decisiones/informes.md`.
+
+## `pareo-publicar` va con `verify_jwt` en **false**
+
+La llama Pareo Integral, que se usa sin cuenta, para publicar un torneo en
+«Torneos en Pareo Integral». El candado no es la sesión sino la clave secreta
+que recibe quien publica (acá solo se guarda su sha256), y antes de escribir
+pasa por el freno `pareo_frenar`. Con `verify_jwt` en true nadie podría
+publicar. Ver «Torneos en Pareo Integral: el espacio público» en
+`docs/decisiones/juegos-y-torneos.md`.
+
+## `cuenta-invitado` va con `verify_jwt` en **false**
+
+La llama `centroamericano-2026.html` para que la persona se abra sola una
+cuenta de invitado de 5 días, del 1 al 9 de noviembre de 2026: quien la llama
+todavía no tiene cuenta. Lo que la cuida está en la base, no en la casilla:
+`cuenta_invitado_frenar()` rechaza fuera de esas fechas y pasa por el freno de
+envíos públicos (tipo `cuenta_evento`), y `cuenta_invitado_activar()` vuelve a
+mirar las fechas, exige la aceptación legal y una cuenta de alumno recién
+creada. La cuenta nace bloqueada y solo se abre después de guardar su
+vencimiento, como la prueba gratis. Ver «Las cuentas de invitado del
+Centroamericano» en `docs/decisiones/cobros-acceso-y-tienda.md`.
+
+## `centroamericano-mesa` va con `verify_jwt` en **false**
+
+La usa el árbitro del Centroamericano 2026 desde el enlace (QR) que le dio la organización, sin cuenta: no trae un JWT de persona. A cambio decide sola, y todo lo valida acá: el token de 64 caracteres (de una asignación que no se apagó ni venció), el **rango de mesas** (pedir o guardar una mesa ajena da 403) y la clave del torneo, que sale de la bóveda con `centroamericano_acceso()` (solo `service_role`) y nunca viaja al navegador. El registro lo escribe ella, con lo que comprobó al volver a leer chess-results. Con `verify_jwt` en true el árbitro recibiría un 401 y la página no abriría. Su hermana `centroamericano-clave` (la de la organización) sí exige sesión y licencia. Ver «Mesas de los árbitros del Centroamericano» en `docs/decisiones/juegos-y-torneos.md`.

@@ -1,28 +1,46 @@
 /* ===== Pareo Integral — la página (pareo.html) =====
  *
  * Todo vive en el navegador de quien organiza: la lista de sus torneos y cada
- * torneo en localStorage, y la copia que baja (.json o TRF). Nada se manda a
- * ningún servidor, así que no hay cuenta ni consentimiento que pedir; el día
- * que se publique un torneo en línea, eso cambia (ver «Pareo Integral» en
+ * torneo en localStorage, y la copia que baja (.json o TRF). Lo que sale a un
+ * servidor se activa aparte, con su consentimiento: la publicación en línea
+ * (js/pareo/publicar.js) y guardar los torneos en la cuenta (js/pareo/nube.js,
+ * ver «Pareo Integral: los torneos en la cuenta» en
  * docs/decisiones/juegos-y-torneos.md).
  *
  * El torneo y el TRF: js/pareo/torneo.js. Los desempates: js/pareo/desempates.js.
  * El motor (bbpPairings en un Worker): js/pareo/motor.js. Los textos en español
  * y en inglés: js/pareo/textos.js. Lo escrito por la gente (nombres, el nombre
  * del torneo) entra siempre por textContent.
+ *
+ * Este archivo es el núcleo: lo guardado en el navegador, el estado, abrir y
+ * crear torneos, las fichas, la lista de torneos y archivar, los torneos en la
+ * cuenta, «Lo siguiente» y la portada, y las piezas que usan todas las demás
+ * partes (el, $, C, tx, horaCR…). Se carga primero. El resto de la página está
+ * en js/pareo/pagina-*.js, una parte por zona (ver «Pareo Integral: la página
+ * partida por zonas» en docs/decisiones/juegos-y-torneos.md): lo de este
+ * archivo que usan las otras va en window.PareoPagina, y lo de ellas se llama
+ * acá como Pagina.<nombre>.
  */
 (function () {
   "use strict";
 
+  window.PareoPagina = {};
+  const Pagina = window.PareoPagina;
+
   const T = window.PareoTorneo;
   const D = window.PareoDesempates;
+  const G = window.PareoGrupos;
+  const E = window.PareoEquipos;
+  const V = window.PareoEvento;
   const X = window.PareoTextos;
+  const H = window.PareoHistorial;
   const motor = window.PareoMotor.enNavegador("js/pareo/motor-worker.js");
 
   const CLAVE_LISTA = "pareo_lista_v1";
   const CLAVE_IDIOMA = "pareo_idioma_v1";
   const CLAVE_FICHA = "pareo_ficha_v1";
   const PREFIJO = "pareo_torneo_v1_";
+  const CLAVE_MODO_JDE = "pareo_modo_jde_v1";
 
   const C = {
     campo: "w-full rounded-lg border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-800 text-brand-800 dark:text-white px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
@@ -32,14 +50,30 @@
     mini: "border border-brand-300 dark:border-brand-600 text-brand-800 dark:text-white px-2 py-1 rounded-md text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-40 disabled:cursor-not-allowed",
     miniPeligro: "border border-red-700 text-red-700 dark:border-red-400 dark:text-red-300 px-2 py-1 rounded-md text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-950 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
     nota: "text-sm text-brand-600 dark:text-brand-300",
-    fichaSi: "px-4 py-2 rounded-lg text-sm font-semibold border border-brand-200 dark:border-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 bg-accent-500 text-brand-900",
-    fichaNo: "px-4 py-2 rounded-lg text-sm font-semibold border border-brand-200 dark:border-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 bg-white dark:bg-brand-900 text-brand-700 dark:text-brand-100",
+    // Las pestañas pegadas al panel, como las de un programa: el color de la
+    // abierta lo pone [aria-selected] en css/styles.css («Pareo Integral como
+    // programa de computadora»).
+    ficha: "pi-ficha text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
+    rondaBoton: "pi-ronda-boton text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
   };
 
   // ---------- Lo guardado en el navegador (puede no estar: modo privado) ----------
   function leer(clave) { try { return localStorage.getItem(clave); } catch (e) { return null; } }
-  function escribir(clave, v) { try { localStorage.setItem(clave, v); return true; } catch (e) { return false; } }
-  function quitar(clave) { try { localStorage.removeItem(clave); } catch (e) { /* nada */ } }
+  function escribir(clave, v) {
+    try { localStorage.setItem(clave, v); } catch (e) { return false; }
+    avisarNube(clave, true);
+    return true;
+  }
+  function quitar(clave) { try { localStorage.removeItem(clave); } catch (e) { /* nada */ } avisarNube(clave, false); }
+  // Cada torneo que se escribe o se quita, a la cuenta si se guarda ahí
+  // (js/pareo/nube.js; ver «Pareo Integral: los torneos en la cuenta»). Todo
+  // lo que toca un torneo pasa por escribir() o quitar(): por eso el aviso va
+  // acá y no en cada lugar que guarda.
+  function avisarNube(clave, puesto) {
+    if (!window.PareoNube || !clave.startsWith(PREFIJO)) return;
+    const id = clave.slice(PREFIJO.length);
+    if (puesto) window.PareoNube.cambio(id); else window.PareoNube.borrado(id);
+  }
   function leerJSON(clave, defecto) { try { const v = JSON.parse(leer(clave)); return v == null ? defecto : v; } catch (e) { return defecto; } }
 
   const $ = (id) => document.getElementById(id);
@@ -59,12 +93,16 @@
   let idioma = leer(CLAVE_IDIOMA) === "en" ? "en" : "es";
   const tx = (clave, vars) => X.t(idioma, clave, vars);
 
-  const estado = { lista: leerJSON(CLAVE_LISTA, []), id: null, t: null, ficha: leer(CLAVE_FICHA) || "jugadores", ronda: null, filtroInstitucion: "", filtroJugador: "", eloPendientes: [], enVivo: false, canalVivo: null };
+  const estado = { lista: leerJSON(CLAVE_LISTA, []), id: null, t: null, ficha: leer(CLAVE_FICHA) || "jugadores", ronda: null, filtroInstitucion: "", filtroJugador: "", eloPendientes: [], enVivo: false, canalVivo: null, sugerencia: null, eventoVivo: null, adjuntos: null, capitanes: null, camaras: null, verCapitanes: false, marcados: new Set(),
+    // El historial de cambios de cada torneo (solo en esta pestaña) y lo que
+    // se guardó la última vez, para saber qué cambió y para notar si otra
+    // pestaña lo cambió por debajo.
+    historial: new Map(), ultimoGuardado: null, deshaciendo: false, respaldoArchivo: null };
 
   // Al cambiar de torneo: cortar el canal del que se sale, para no seguir
   // mandando SU estado por la conexión que había quedado abierta.
   function apagarEnVivo() {
-    desactivarEnVivo();
+    Pagina.desactivarEnVivo();
     const caja = $("pi-ver-compartir");
     if (caja) caja.hidden = true;
     const chk = $("pi-ver-en-vivo");
@@ -86,16 +124,81 @@
 
   function guardar() {
     if (!estado.t) return;
-    if (!escribir(PREFIJO + estado.id, JSON.stringify(estado.t))) {
-      Avisos.avisar(tx("noGuarda"), { tipo: "error" });
+    if (!estado.deshaciendo) Pagina.avisarRetiros(estado.t, Pagina.retirosAuto(estado.t));
+    Pagina.pedirAlmacenamientoFijo();
+    V.marcarTiempos(estado.t, Date.now());
+    const texto = JSON.stringify(estado.t);
+    if (estado.ultimoGuardado && estado.ultimoGuardado !== texto && !estado.deshaciendo) {
+      const lista = estado.historial.get(estado.id) || [];
+      const cambios = H.describir(JSON.parse(estado.ultimoGuardado), estado.t);
+      if (cambios.length) {
+        lista.push({ hora: Date.now(), antes: estado.ultimoGuardado, cambios });
+        if (lista.length > TOPE_HISTORIAL) lista.shift();
+        estado.historial.set(estado.id, lista);
+      }
     }
+    estado.ultimoGuardado = texto;
+    if (!escribir(PREFIJO + estado.id, texto)) {
+      Avisos.avisar(tx("noGuarda"), { tipo: "error" });
+    } else estado.guardadoEn = Date.now();
+    pintarEstado();
+    actualizarProyector();
     const item = estado.lista.find((x) => x.id === estado.id);
     const nombre = estado.t.nombre || "";
-    if (item) { item.nombre = nombre; item.actualizado = Date.now(); }
-    else estado.lista.push({ id: estado.id, nombre, actualizado: Date.now() });
+    // El evento va también en la lista, para separar los torneos de cada uno.
+    const ev = estado.t.evento ? { id: estado.t.evento.id, nombre: estado.t.evento.nombre || "" } : null;
+    if (item) { item.nombre = nombre; item.actualizado = Date.now(); item.evento = ev; }
+    else estado.lista.push({ id: estado.id, nombre, actualizado: Date.now(), evento: ev });
     escribir(CLAVE_LISTA, JSON.stringify(estado.lista));
     escribir("pareo_abierto_v1", estado.id);
-    if (estado.enVivo) difundirEnVivo();
+    if (estado.enVivo) Pagina.difundirEnVivo();
+    if (estado.eventoVivo && estado.t.evento && estado.t.evento.id === estado.eventoVivo.id) Pagina.difundirEvento();
+    if (estado.adjuntos && estado.adjuntos.idTorneo === estado.id) Pagina.enviarAdjuntos();
+    if (estado.capitanes && estado.capitanes.idTorneo === estado.id) for (const c of estado.capitanes.canales.keys()) Pagina.enviarCapitan(c);
+    if (estado.respaldoArchivo && estado.t.evento && estado.t.evento.id === estado.respaldoArchivo.id) Pagina.programarRespaldo();
+    avisarRondaCompleta();
+    if (estado.t.publicado) Pagina.programarPublicacion();
+    else if (T.publico(estado.t).rondas.length) Pagina.publicarSolo(estado.id);
+  }
+  const TOPE_HISTORIAL = 40;
+
+  // «Ronda lista para emparejar»: al anotarse la última mesa de una ronda
+  // (y si quedan rondas), un aviso que se queda un rato y, si se pidió, un
+  // sonido. Una vez por ronda y torneo. En la lista de torneos, los que
+  // están listos lo dicen junto al nombre (listaParaEmparejar).
+  const CLAVE_SONIDO = "pareo_sonido_ronda_v1";
+  const avisadas = new Set();
+  function listaParaEmparejar(y) {
+    const n = y.rondas.length;
+    return n > 0 && T.rondaCompleta(y.rondas[n - 1]) && n < V.totalRondas(y) ? n + 1 : 0;
+  }
+  function avisarRondaCompleta() {
+    const v = t();
+    const sigue = listaParaEmparejar(v);
+    const clave = estado.id + "|" + v.rondas.length;
+    if (!sigue) { if (avisadas.delete(clave)) pintarLista(); return; }
+    if (avisadas.has(clave)) return;
+    avisadas.add(clave);
+    pintarLista();
+    Avisos.avisar(tx("rondaListaEmparejar", { r: sigue - 1, s: sigue, t: v.nombre || tx("sinNombre") }), { duracion: 20000 });
+    if (leer(CLAVE_SONIDO) === "1") sonar();
+  }
+  // Dos notas cortas, con el audio del navegador (nada que bajar).
+  function sonar() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [[880, 0], [1320, 0.18]].forEach(([f, cuando]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + cuando);
+        g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + cuando + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + cuando + 0.16);
+        o.connect(g).connect(ctx.destination);
+        o.start(ctx.currentTime + cuando);
+        o.stop(ctx.currentTime + cuando + 0.17);
+      });
+      setTimeout(() => ctx.close(), 600);
+    } catch (e) { /* sin audio */ }
   }
 
   function abrir(id) {
@@ -104,11 +207,19 @@
     apagarEnVivo();
     estado.id = id;
     estado.t = T.nuevo(t);
+    estado.ultimoGuardado = JSON.stringify(estado.t);
     estado.ronda = null;
     estado.filtroInstitucion = "";
     estado.filtroJugador = "";
     estado.eloPendientes = [];
+    estado.marcados = new Set();
+    estado.sugerencia = null;
     escribir("pareo_abierto_v1", id);
+    // Lo que los adjuntos dejaron guardado mientras esta pestaña estaba
+    // cerrada se lee apenas se abre el torneo, en cualquier ficha. También
+    // sin adjuntos propios: los árbitros de la Mesa del árbitro (un evento
+    // con este torneo vinculado) dejan lo suyo en la misma cola.
+    if (estado.t.publicado) setTimeout(() => { if (estado.id === id) Pagina.conectarAdjuntos(); }, 0);
     return true;
   }
 
@@ -116,10 +227,13 @@
     apagarEnVivo();
     estado.id = nuevoId();
     estado.t = t || T.nuevo({ fechaInicio: window.HoraCR ? HoraCR.hoy() : "" });
+    estado.ultimoGuardado = null;
     estado.ronda = null;
     estado.filtroInstitucion = "";
     estado.filtroJugador = "";
     estado.eloPendientes = [];
+    estado.marcados = new Set();
+    estado.sugerencia = null;
     guardar();
   }
 
@@ -132,7 +246,7 @@
     while (k < t().rondas.length && T.rondaCompleta(t().rondas[k])) k++;
     return k;
   }
-  function totalRondas() { return t().sistema === "todos" ? T.rondasTodos(t()) : Number(t().rondasTotales) || 0; }
+  function totalRondas() { return T.rondasDelTorneo(t()); }
   function hasta(k) { return Object.assign({}, t(), { rondas: t().rondas.slice(0, k) }); }
   function formatoNum(x) {
     if (x == null || Number.isNaN(x)) return "";
@@ -164,12 +278,18 @@
     document.title = tx("tituloPagina");
   }
 
-  const FICHAS = ["torneo", "jugadores", "rondas", "clasificacion", "cruzada", "archivos"];
+  // La Portada y Herramientas (el comprobador, el generador y los créditos)
+  // son partes nuevas: ver «Pareo Integral con el aspecto del panel de la
+  // Academia» en docs/decisiones/juegos-y-torneos.md.
+  const FICHAS = ["inicio", "torneo", "jugadores", "rondas", "centro", "clasificacion", "cruzada", "archivos", "herramientas"];
   function pintarFichas() {
+    // Con «Solo lo de los JDE», Herramientas no se ve: si estaba abierta, se va a Archivos.
+    if (estado.ficha === "herramientas" && document.body.classList.contains("pi-modo-jde")) estado.ficha = "archivos";
+    if (!FICHAS.includes(estado.ficha)) estado.ficha = "jugadores";
     for (const f of FICHAS) {
       const b = $("pi-f-" + f);
       const si = f === estado.ficha;
-      b.className = si ? C.fichaSi : C.fichaNo;
+      b.className = C.ficha + (f === "herramientas" ? " pi-no-jde" : "");
       b.setAttribute("aria-selected", si ? "true" : "false");
       b.tabIndex = si ? 0 : -1;
       $("pi-p-" + f).hidden = !si;
@@ -183,17 +303,175 @@
     if (foco) $("pi-f-" + f).focus();
   }
 
+  // Los torneos guardados, agrupados por evento (y los sueltos aparte), y
+  // el filtro de evento cuando hay más de uno guardado en el navegador.
+  const CLAVE_FILTRO_EVENTO = "pareo_filtro_evento_v1";
+  function eventoDeItem(x) {
+    if (x.evento === undefined) {
+      const y = x.id === estado.id ? t() : leerJSON(PREFIJO + x.id, null);
+      x.evento = y && y.evento ? { id: y.evento.id, nombre: y.evento.nombre || "" } : null;
+    }
+    return x.evento;
+  }
+  // «Archivar torneos»: los que ya no hacen falta a la vista se bajan en un
+  // archivo (el mismo formato del respaldo de un evento, que se vuelve a
+  // abrir con «Abrir un TRF o una copia .json») y se quitan de la lista.
+  // Primero se baja y después se quita: nunca al revés.
+  const archivar = { marcados: new Set() };
+  function estadoParaArchivar(x) {
+    const y = x.id === estado.id ? t() : leerJSON(PREFIJO + x.id, null);
+    if (!y) return { y: null, texto: "" };
+    if (V.terminado(y)) return { y, terminado: true, texto: tx("archivarTerminado") };
+    if (!y.rondas.length) return { y, texto: tx("archivarSinEmpezar") };
+    return { y, texto: tx("archivarRondas", { k: V.rondasCompletas(y), n: V.totalRondas(y) }) };
+  }
+  function pintarArchivar() {
+    const caja = $("pi-archivar-caja");
+    if (caja.hidden) return;
+    const lista = estado.lista.slice().sort((a, b) => b.actualizado - a.actualizado);
+    const info = new Map(lista.map((x) => [x.id, estadoParaArchivar(x)]));
+    for (const id of [...archivar.marcados]) if (!info.has(id)) archivar.marcados.delete(id);
+    const grupos = new Map();
+    for (const x of lista) {
+      const e = eventoDeItem(x);
+      const k = e ? e.id : "";
+      if (!grupos.has(k)) grupos.set(k, { nombre: e ? e.nombre || tx("sinNombre") : tx("filtroSueltos"), xs: [] });
+      grupos.get(k).xs.push(x);
+    }
+    const hacer = el("button", { type: "button", id: "pi-archivar-hacer", class: C.boton }, tx("archivarHacer", { n: archivar.marcados.size }));
+    hacer.disabled = !archivar.marcados.size;
+    const alMarcar = () => { hacer.textContent = tx("archivarHacer", { n: archivar.marcados.size }); hacer.disabled = !archivar.marcados.size; };
+    const casillas = [];
+    const campos = [...grupos].map(([k, g]) => {
+      const todoEv = el("button", { type: "button", class: C.mini, "data-archivar-evento": k }, tx("archivarEvento"));
+      todoEv.addEventListener("click", () => { for (const x of g.xs) archivar.marcados.add(x.id); pintarArchivar(); });
+      return el("fieldset", { class: "mt-3" },
+        el("legend", { class: "font-semibold text-sm" }, g.nombre),
+        k ? el("div", { class: "mt-1" }, todoEv) : null,
+        el("ul", { class: "mt-1 space-y-1" }, g.xs.map((x) => {
+          const i = info.get(x.id);
+          const c = el("input", { type: "checkbox", id: "pi-archivar-" + x.id, value: x.id, "data-terminado": i.terminado ? "1" : "" });
+          c.checked = archivar.marcados.has(x.id);
+          c.addEventListener("change", () => { if (c.checked) archivar.marcados.add(x.id); else archivar.marcados.delete(x.id); alMarcar(); });
+          casillas.push(c);
+          return el("li", {}, el("label", { for: c.id, class: "flex items-start gap-2 text-sm" }, c,
+            el("span", {}, x.nombre || tx("sinNombre"), el("span", { class: C.nota, texto: " · " + [i.texto, x.id === estado.id ? tx("archivarAbierto") : ""].filter(Boolean).join(" · ") }))));
+        })));
+    });
+    const terminados = el("button", { type: "button", id: "pi-archivar-terminados", class: C.mini }, tx("archivarTerminados"));
+    terminados.addEventListener("click", () => { for (const [id, i] of info) if (i.terminado) archivar.marcados.add(id); pintarArchivar(); });
+    const ninguno = el("button", { type: "button", class: C.mini }, tx("archivarNinguno"));
+    ninguno.addEventListener("click", () => { archivar.marcados.clear(); pintarArchivar(); });
+    hacer.addEventListener("click", () => archivarMarcados(info));
+    // Lo que ya se archivó en este navegador (solo nombres y fechas).
+    const hechos = leerJSON(CLAVE_ARCHIVADOS, []);
+    let historial = null;
+    if (Array.isArray(hechos) && hechos.length) {
+      const olvidar = el("button", { type: "button", id: "pi-archivados-olvidar", class: C.mini }, tx("archivadosOlvidar"));
+      olvidar.addEventListener("click", () => { quitar(CLAVE_ARCHIVADOS); pintarArchivar(); });
+      historial = el("div", { id: "pi-archivados", class: "mt-6 border-t border-brand-200 dark:border-brand-700 pt-3" },
+        el("h3", { class: "font-semibold text-sm", texto: tx("archivadosTitulo") }),
+        el("ul", { class: "mt-1 space-y-2 text-sm" }, hechos.map((x) => el("li", {},
+          el("span", { class: "font-mono break-all", texto: String(x.archivo || "") }),
+          el("span", { class: C.nota, texto: " · " + (window.HoraCR ? HoraCR.dia(x.hora) + " " : "") + horaCR(x.hora) }),
+          el("span", { class: "block", texto: (x.evento ? x.evento + ": " : "") + (x.torneos || []).join(", ") })))),
+        el("div", { class: "mt-2" }, olvidar));
+    }
+    caja.replaceChildren(el("p", { class: C.nota, texto: tx("archivarTexto") }),
+      el("div", { class: "mt-3 flex flex-wrap gap-2" }, terminados, ninguno), ...campos, el("div", { class: "mt-4" }, hacer), ...[historial].filter(Boolean));
+  }
+  async function archivarMarcados(info) {
+    const ids = listaOrdenada().filter((x) => archivar.marcados.has(x.id)).map((x) => x.id);
+    if (!ids.length) { Avisos.avisar(tx("archivarNada"), { tipo: "error" }); return; }
+    const ok = await Avisos.confirmar(tx("archivarConfirmar", { n: ids.length }), { aceptar: tx("archivarSi"), peligro: true });
+    if (!ok) return;
+    const torneos = ids.map((id) => info.get(id).y).filter(Boolean);
+    // Un solo evento: el archivo es su respaldo. Mezclados: un «evento» que
+    // solo sirve de rótulo (al abrirlo, cada torneo trae el suyo).
+    const eventos = new Set(torneos.map((y) => (y.evento ? y.evento.id : "")));
+    const uno = eventos.size === 1 && torneos[0].evento ? torneos[0].evento : null;
+    const ev = uno ? { id: uno.id, nombre: uno.nombre || "" } : { id: "archivo-" + Date.now(), nombre: tx("archivarNombre") };
+    const archivo = window.PareoPDF.nombreArchivo((uno ? ev.nombre : "torneos") + " " + (window.HoraCR ? HoraCR.hoy() : ""), "archivados").replace(/\.pdf$/, ".json");
+    bajar(archivo, JSON.stringify(V.respaldo(ev, torneos), null, 1), "application/json");
+    quitarArchivados(ids, archivo, torneos.map((y) => y.nombre || ""), ev.nombre);
+    Avisos.avisar(tx("archivarListo", { n: ids.length, a: archivo }));
+  }
+  // Quitar de la lista lo que ya quedó en un archivo, y anotar en cuál (la
+  // lista de lo archivado: qué, cuándo y con qué nombre de archivo, para
+  // saber cuál buscar mañana). Solo nombres y fechas: lo archivado no se
+  // guarda en el navegador.
+  const CLAVE_ARCHIVADOS = "pareo_archivados_v1";
+  function quitarArchivados(ids, archivo, nombres, evento) {
+    for (const id of ids) quitar(PREFIJO + id);
+    estado.lista = estado.lista.filter((x) => !ids.includes(x.id));
+    escribir(CLAVE_LISTA, JSON.stringify(estado.lista));
+    const antes = leerJSON(CLAVE_ARCHIVADOS, []);
+    escribir(CLAVE_ARCHIVADOS, JSON.stringify([{ archivo, hora: Date.now(), evento: evento || "", torneos: nombres }].concat(Array.isArray(antes) ? antes : []).slice(0, 50)));
+    archivar.marcados.clear();
+    if (ids.includes(estado.id)) {
+      const otro = listaOrdenada()[0];
+      if (!otro || !abrir(otro.id)) crear();
+    }
+    pintarTodo();
+    pintarArchivar();
+  }
+  const listaOrdenada = () => estado.lista.slice().sort((a, b) => b.actualizado - a.actualizado);
+
   function pintarLista() {
     const s = $("pi-lista");
     s.replaceChildren();
     const lista = estado.lista.slice().sort((a, b) => b.actualizado - a.actualizado);
-    for (const x of lista) s.append(el("option", { value: x.id, texto: x.nombre || tx("sinNombre") }));
+    const eventos = new Map();
+    for (const x of lista) { const e = eventoDeItem(x); if (e && !eventos.has(e.id)) eventos.set(e.id, e.nombre); }
+    // El filtro: «todos», un evento o los torneos sueltos.
+    const f = $("pi-evento-filtro");
+    let filtro = leer(CLAVE_FILTRO_EVENTO) || "";
+    if (filtro && filtro !== "-" && !eventos.has(filtro)) filtro = "";
+    f.replaceChildren(el("option", { value: "", texto: tx("filtroTodos") }),
+      ...[...eventos].map(([id, nombre]) => el("option", { value: id, texto: nombre || tx("sinNombre") })),
+      el("option", { value: "-", texto: tx("filtroSueltos") }));
+    f.value = filtro;
+    f.closest("label").hidden = eventos.size < 2;
+    const pasa = (x) => {
+      if (x.id === estado.id || !filtro) return true;
+      const e = eventoDeItem(x);
+      return filtro === "-" ? !e : !!e && e.id === filtro;
+    };
+    const grupos = new Map();
+    for (const x of lista.filter(pasa)) {
+      const e = eventoDeItem(x);
+      const k = e ? e.id : "";
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(x);
+    }
+    for (const [k, xs] of grupos) {
+      const opciones = xs.map((x) => {
+        const y = x.id === estado.id ? t() : leerJSON(PREFIJO + x.id, null);
+        const sigue = y ? listaParaEmparejar(y) : 0;
+        return el("option", { value: x.id, texto: (x.nombre || tx("sinNombre")) + (sigue ? " — " + tx("listaParaEmparejar", { r: sigue }) : "") });
+      });
+      if (eventos.size) s.append(el("optgroup", { label: k ? eventos.get(k) || tx("sinNombre") : tx("filtroSueltos") }, opciones));
+      else s.append(...opciones);
+    }
     s.value = estado.id;
+    pintarArchivar();
+  }
+  function cambiarFiltroEvento(valor) {
+    escribir(CLAVE_FILTRO_EVENTO, valor);
+    // Si el abierto no es del evento elegido, se abre el último de ese evento.
+    const e = eventoDeItem(estado.lista.find((x) => x.id === estado.id) || {});
+    const delFiltro = (x) => { const y = eventoDeItem(x); return valor === "-" ? !y : !!y && y.id === valor; };
+    if (valor && !delFiltro({ id: estado.id, evento: e })) {
+      const otro = estado.lista.filter(delFiltro).sort((a, b) => b.actualizado - a.actualizado)[0];
+      if (otro && abrir(otro.id)) { pintarTodo(); Pagina.avisarPestanas(); return; }
+    }
+    pintarLista();
   }
 
   function pintarPanel() {
-    ({ torneo: pintarTorneo, jugadores: pintarJugadores, rondas: pintarRondas,
-      clasificacion: pintarClasificacion, cruzada: pintarCruzada, archivos: () => {} })[estado.ficha]();
+    ({ inicio: pintarInicio, torneo: Pagina.pintarTorneo, jugadores: Pagina.pintarJugadores, rondas: Pagina.pintarRondas, centro: Pagina.pintarCentro,
+      clasificacion: Pagina.pintarClasificacion, cruzada: Pagina.pintarCruzada, archivos: Pagina.pintarEvento, herramientas: () => {} })[estado.ficha]();
+    pintarSiguiente();
   }
 
   function pintarTodo() {
@@ -201,1199 +479,413 @@
     pintarLista();
     pintarFichas();
     pintarPanel();
+    pintarEstado();
+    if (window.PareoNube) window.PareoNube.pintar();
   }
 
-  // ---------- Torneo ----------
-  function pintarTorneo() {
-    const f = $("pi-form-torneo");
-    const v = t();
-    for (const k of ["nombre", "ciudad", "federacion", "fechaInicio", "fechaFin", "arbitro", "arbitroAdjunto", "ritmo", "rondasTotales", "colorInicial"]) {
-      f.elements[k].value = v[k] == null ? "" : v[k];
-    }
-    f.elements.baku.checked = !!v.baku;
-    f.elements.dobleVuelta.checked = !!v.dobleVuelta;
-    for (const r of f.querySelectorAll('input[name="sistema"]')) {
-      r.checked = r.value === v.sistema;
-      r.disabled = v.rondas.length > 0;
-    }
-    $("pi-sistema-fijo").hidden = v.rondas.length === 0;
-    $("pi-campo-rondas").hidden = v.sistema === "todos";
-    $("pi-campo-baku").hidden = v.sistema === "todos";
-    $("pi-campo-doble").hidden = v.sistema !== "todos";
-    f.elements.dobleVuelta.disabled = v.rondas.length > 0;
-    f.elements.colorInicial.disabled = v.rondas.length > 0;
-    f.elements.baku.disabled = v.rondas.length > 0;
-    for (const k of ["victoria", "tablas", "derrota", "bye"]) {
-      f.elements["p_" + k].value = v.puntos[k];
-      f.elements["p_" + k].disabled = v.rondas.length > 0;
-    }
-    f.elements.rondasTotales.min = Math.max(1, v.rondas.length);
-    pintarDesempates();
+  // ---------- Los torneos en la cuenta (js/pareo/nube.js) ----------
+  // Lo que la nube escribe NO pasa por escribir()/quitar(): lo que llega de la
+  // cuenta no se vuelve a subir.
+  function itemDeLista(id, datos, actualizado) {
+    const ev = datos.evento ? { id: datos.evento.id, nombre: datos.evento.nombre || "" } : null;
+    const item = estado.lista.find((x) => x.id === id);
+    if (item) Object.assign(item, { nombre: datos.nombre || "", actualizado, evento: ev });
+    else estado.lista.push({ id, nombre: datos.nombre || "", actualizado, evento: ev });
   }
-
-  function alCambiarTorneo(e) {
-    const v = t();
-    const n = e.target.name;
-    if (!n) return;
-    if (n === "sistema") { if (v.rondas.length === 0) v.sistema = e.target.value; }
-    else if (n === "baku" || n === "dobleVuelta") v[n] = e.target.checked;
-    else if (n === "rondasTotales") {
-      const r = Math.round(Number(e.target.value));
-      if (r >= Math.max(1, v.rondas.length) && r <= 30) v.rondasTotales = r;
-      else { Avisos.avisar(tx("rondasInvalidas", { min: Math.max(1, v.rondas.length) }), { tipo: "error" }); e.target.value = v.rondasTotales; return; }
-    } else if (n.startsWith("p_")) {
-      const k = n.slice(2);
-      const x = Number(e.target.value);
-      if (!(x >= 0 && x <= 9) || Math.round(x * 2) !== x * 2) { e.target.value = v.puntos[k]; return; }
-      v.puntos[k] = x;
-    } else if (n === "federacion") v.federacion = e.target.value.trim().toUpperCase();
-    else v[n] = e.target.value;
-    guardar();
-    if (n === "nombre") pintarLista();
-    if (n === "sistema") pintarTorneo();
-  }
-
-  function pintarDesempates() {
-    const ol = $("pi-desempates");
-    ol.replaceChildren();
-    const lista = t().desempates;
-    lista.forEach((c, i) => {
-      const info = D.CATALOGO.find((x) => x.codigo === c);
-      if (!info) return;
-      const mover = (d) => () => {
-        const [x] = lista.splice(i, 1);
-        lista.splice(i + d, 0, x);
-        guardar();
-        pintarDesempates();
-        const b = ol.children[i + d] && ol.children[i + d].querySelector(d < 0 ? ".pi-sube" : ".pi-baja");
-        if (b && !b.disabled) b.focus();
-      };
-      ol.append(el("li", { class: "flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 dark:border-brand-700 px-3 py-2" },
-        el("span", { class: "font-mono text-xs font-bold w-6 text-right", texto: (i + 1) + "." }),
-        el("span", { class: "flex-1 min-w-[10rem]" }, el("span", { class: "font-semibold", texto: info[idioma] }), " ",
-          el("span", { class: "text-xs text-brand-600 dark:text-brand-300", texto: "(" + c + ")" })),
-        el("button", { type: "button", class: C.mini + " pi-sube", disabled: i === 0, "aria-label": tx("subir", { n: info[idioma] }), onclick: mover(-1) }, "↑"),
-        el("button", { type: "button", class: C.mini + " pi-baja", disabled: i === lista.length - 1, "aria-label": tx("bajar", { n: info[idioma] }), onclick: mover(1) }, "↓"),
-        el("button", { type: "button", class: C.miniPeligro, "aria-label": tx("quitarDesempate", { n: info[idioma] }), onclick: () => { lista.splice(i, 1); guardar(); pintarDesempates(); $("pi-desempate-nuevo").focus(); } }, tx("quitar"))
-      ));
-    });
-    if (!lista.length) ol.append(el("li", { class: C.nota + " italic", texto: tx("sinDesempates") }));
-    const s = $("pi-desempate-nuevo");
-    s.replaceChildren();
-    for (const x of D.CATALOGO) if (!lista.includes(x.codigo)) s.append(el("option", { value: x.codigo, texto: x[idioma] + " (" + x.codigo + ")" }));
-    $("pi-desempate-agregar").disabled = !s.options.length;
-  }
-
-  // ---------- Jugadores ----------
-  function instituciones() {
-    const v = t();
-    const vistas = new Set();
-    for (const j of v.jugadores) if (j.institucion) vistas.add(j.institucion);
-    return [...vistas].sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
-  }
-
-  function pintarSelectInstitucion(sel) {
-    const lista = instituciones();
-    sel.replaceChildren(el("option", { value: "", texto: tx("todasInstituciones") }));
-    for (const inst of lista) sel.append(el("option", { value: inst, texto: inst }));
-    // Si la institución filtrada ya no tiene a nadie (se borró o se editó),
-    // el filtro vuelve a «todas»: nunca se queda filtrando en silencio algo
-    // que el select ya no ofrece.
-    if (!lista.includes(estado.filtroInstitucion)) estado.filtroInstitucion = "";
-    sel.value = estado.filtroInstitucion;
-  }
-
-  function pintarEloPendientes() {
-    const ul = $("pi-elo-pendientes");
-    estado.eloPendientes = estado.eloPendientes.filter((x) => {
-      const j = jugador(x.id);
-      return j && !(Number(j.elo) > 0);
-    });
-    ul.replaceChildren();
-    ul.hidden = !estado.eloPendientes.length;
-    for (const x of estado.eloPendientes) {
-      ul.append(el("li", { class: "flex items-center justify-between gap-2" },
-        el("span", {},
-          el("span", { class: "font-semibold", texto: x.nombre }), " — ",
-          el("span", { class: "text-brand-600 dark:text-brand-300", texto: tx(x.estado === "ambiguo" ? "eloAmbiguo" : "eloNoEncontrado") })),
-        el("button", { type: "button", class: C.mini, "aria-label": tx("editarA", { n: x.nombre }), onclick: () => editarJugador(x.id) }, tx("editar"))));
-    }
-  }
-
-  function pintarJugadores() {
-    const v = t();
-    const num = T.numeros(v);
-    const orden = T.ordenInicial(v);
-    const tabla = $("pi-tabla-jugadores");
-    tabla.replaceChildren();
-    $("pi-cuenta").textContent = v.jugadores.length;
-    $("pi-sin-jugadores").hidden = v.jugadores.length > 0;
-    $("pi-orden-ayuda").textContent = tx(Array.isArray(v.numeracion) ? "ordenFijo" : "ordenAyuda");
-    $("pi-buscar-jugador").value = estado.filtroJugador;
-    pintarEloPendientes();
-    if (!v.jugadores.length) { $("pi-sin-coincidencias").hidden = true; return; }
-    const q = normalizarBusqueda(estado.filtroJugador);
-    const filtrado = q ? orden.filter((id) => {
-      const j = jugador(id);
-      return normalizarBusqueda(j.nombre).includes(q) || normalizarBusqueda(j.institucion).includes(q);
-    }) : orden;
-    $("pi-sin-coincidencias").hidden = filtrado.length > 0;
-    if (!filtrado.length) return;
-    tabla.append(el("thead", {}, el("tr", {},
-      el("th", { class: "num", scope: "col", texto: tx("nro") }), el("th", { scope: "col", texto: tx("nombre") }),
-      el("th", { scope: "col", texto: tx("institucion") }), el("th", { scope: "col", texto: tx("categoria") }),
-      el("th", { scope: "col", texto: tx("titulo") }), el("th", { class: "num", scope: "col", texto: "Elo" }),
-      el("th", { scope: "col", texto: tx("fed") }), el("th", { scope: "col", texto: tx("fideId") }),
-      el("th", { class: "num", scope: "col", texto: tx("pts") }), el("th", { scope: "col", texto: tx("estado") }),
-      el("th", { scope: "col", texto: tx("acciones") }))));
-    const cuerpo = el("tbody");
-    const enUnaMesa = new Set();
-    for (const R of v.rondas) for (const m of R.mesas) { enUnaMesa.add(m.b); if (m.n) enUnaMesa.add(m.n); }
-    for (const id of filtrado) {
-      const j = jugador(id);
-      const retirado = j.retiradoDespuesDe != null;
-      cuerpo.append(el("tr", {},
-        el("td", { class: "num", texto: num.get(id) }),
-        el("td", { class: "font-semibold", texto: j.nombre }),
-        el("td", { texto: j.institucion || "" }),
-        el("td", { texto: j.categoria || "" }),
-        el("td", { texto: j.titulo || "" }),
-        el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
-        el("td", { texto: j.fed || "" }),
-        el("td", { texto: j.fideId || "" }),
-        el("td", { class: "num", texto: puntosTexto(T.puntos(v, id)) }),
-        el("td", { texto: retirado ? tx("retiradoDesde", { r: j.retiradoDespuesDe + 1 }) : tx("activo") }),
-        el("td", { class: "whitespace-nowrap" },
-          el("button", { type: "button", class: C.mini, "aria-label": tx("editarA", { n: j.nombre }), onclick: () => editarJugador(id) }, tx("editar")), " ",
-          enUnaMesa.has(id) || v.rondas.length
-            ? el("button", { type: "button", class: C.mini, "aria-label": tx(retirado ? "volverA" : "retirarA", { n: j.nombre }), onclick: () => retirar(id) }, tx(retirado ? "volver" : "retirar"))
-            : el("button", { type: "button", class: C.miniPeligro, "aria-label": tx("eliminarA", { n: j.nombre }), onclick: () => eliminar(id) }, tx("eliminar"))
-        )));
-    }
-    tabla.append(cuerpo);
-  }
-
-  function datosJugador(f) {
-    const g = (k) => String(f[k] == null ? "" : f[k]).trim();
-    const elo = Math.round(Number(g("elo")) || 0);
-    return {
-      nombre: g("nombre").slice(0, 33), institucion: g("institucion").slice(0, 80), categoria: g("categoria").slice(0, 40),
-      elo: elo > 0 && elo <= 3500 ? elo : 0,
-      titulo: ["GM", "IM", "WGM", "FM", "WIM", "CM", "WFM", "WCM"].includes(g("titulo").toUpperCase()) ? g("titulo").toUpperCase() : "",
-      fed: g("fed").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3),
-      fideId: g("fideId").replace(/\D/g, "").slice(0, 11),
-      sexo: g("sexo") === "m" || g("sexo") === "w" ? g("sexo") : "",
-      nacimiento: /^\d{4}-\d{2}-\d{2}$/.test(g("nacimiento")) ? g("nacimiento") : "",
-    };
-  }
-
-  // Quienes comparten nombre (sin tildes ni importar el orden de apellidos y
-  // nombre, el mismo bolsillo que usa el Elo Nacional) entre los recién
-  // agregados y el resto del torneo: no se bloquea, puede ser un homónimo de
-  // verdad, pero se avisa para que quien organiza revise si es la misma
-  // persona anotada dos veces.
-  function duplicadosEntre(idsNuevos) {
-    const v = t();
-    const porBolsillo = new Map();
-    for (const j of v.jugadores) {
-      const b = bolsilloNombre(j.nombre);
-      if (!b) continue;
-      if (!porBolsillo.has(b)) porBolsillo.set(b, 0);
-      porBolsillo.set(b, porBolsillo.get(b) + 1);
-    }
-    const vistos = new Set();
-    const nombres = [];
-    for (const id of idsNuevos) {
-      const j = jugador(id);
-      const b = bolsilloNombre(j.nombre);
-      if (porBolsillo.get(b) > 1 && !vistos.has(b)) {
-        vistos.add(b);
-        nombres.push(j.nombre);
-      }
-    }
-    return nombres;
-  }
-
-  function agregarJugadores(lista) {
-    const v = t();
-    let n = 0;
-    const idsNuevos = [];
-    for (const datos of lista) {
-      if (!datos.nombre) continue;
-      const id = idJugador();
-      v.jugadores.push(Object.assign({ id, retiradoDespuesDe: null }, datos));
-      idsNuevos.push(id);
-      n++;
-    }
-    if (n) {
-      guardar();
-      pintarJugadores();
-      if (v.rondas.length) Avisos.avisar(tx("inscripcionTardia", { r: v.rondas.length }), { tipo: "info" });
-      const repetidos = duplicadosEntre(idsNuevos);
-      if (repetidos.length) Avisos.avisar(tx("nombresRepetidos", { n: repetidos.join(", ") }), { tipo: "info" });
-    }
-    return n;
-  }
-
-  // ---------- Subir una lista (Word o Excel) ----------
-  // Las mismas claves que ya entiende "Pegar una lista", en el mismo orden,
-  // para cuando el archivo no trae una cabecera reconocible.
-  const ORDEN_LISTA = ["nombre", "institucion", "elo", "titulo", "fed", "fideId", "categoria"];
-  // De cada etiqueta posible (sin tildes, en minúscula) a su campo. Una sola
-  // tabla, no una de arrays: dos claves "palabra" seguidas entre corchetes
-  // son justo el patrón con el que verificar-pareo-pagina.js reconoce una
-  // lista de opciones traducible, y esta no lo es.
-  const SINONIMOS_COLUMNA = {
-    nombre: "nombre", name: "nombre", jugador: "nombre", player: "nombre",
-    institucion: "institucion", colegio: "institucion", escuela: "institucion",
-    club: "institucion", institution: "institucion", school: "institucion",
-    elo: "elo", rating: "elo",
-    titulo: "titulo", title: "titulo",
-    fed: "fed", federacion: "fed", pais: "fed", country: "fed", federation: "fed",
-    fideid: "fideId", "fide id": "fideId", "id fide": "fideId",
-    "codigo fide": "fideId", "fide code": "fideId",
-    categoria: "categoria", category: "categoria", nivel: "categoria", division: "categoria",
-  };
-  const sinTildes = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-
-  // La primera fila es cabecera si reconoce al menos la columna "nombre"
-  // (con cualquiera de sus etiquetas); si no, se lee en ORDEN_LISTA y la
-  // primera fila es ya un jugador. Nunca se adivina a medias: o se reconoce
-  // el nombre, o se cae al orden fijo entero.
-  function columnasDeLista(primeraFila) {
-    const mapa = {};
-    (primeraFila || []).forEach((celda, i) => {
-      const campo = SINONIMOS_COLUMNA[sinTildes(celda)];
-      if (campo && mapa[campo] == null) mapa[campo] = i;
-    });
-    return mapa.nombre != null ? mapa : null;
-  }
-
-  function filasAJugadores(filas) {
-    if (!filas || !filas.length) return [];
-    const conCabecera = columnasDeLista(filas[0]);
-    const mapa = conCabecera || Object.fromEntries(ORDEN_LISTA.map((campo, i) => [campo, i]));
-    const datos = conCabecera ? filas.slice(1) : filas;
-    return datos.map((fila) => datosJugador({
-      nombre: mapa.nombre != null ? fila[mapa.nombre] : "",
-      institucion: mapa.institucion != null ? fila[mapa.institucion] : "",
-      elo: mapa.elo != null ? fila[mapa.elo] : "",
-      titulo: mapa.titulo != null ? fila[mapa.titulo] : "",
-      fed: mapa.fed != null ? fila[mapa.fed] : "",
-      fideId: mapa.fideId != null ? fila[mapa.fideId] : "",
-      categoria: mapa.categoria != null ? fila[mapa.categoria] : "",
-    })).filter((d) => d.nombre);
-  }
-
-  async function subirLista(archivo) {
-    const estadoEl = $("pi-subir-lista-estado");
-    if (archivo.size > 5 * 1024 * 1024) { Avisos.avisar(tx("archivoGrande"), { tipo: "error" }); return; }
-    const nombreArch = (archivo.name || "").toLowerCase();
-    estadoEl.textContent = tx("leyendoArchivo");
-    try {
-      let filas;
-      if (nombreArch.endsWith(".docx")) filas = await window.ReporteTextos.filasDeDocx(archivo);
-      else if (nombreArch.endsWith(".doc")) { estadoEl.textContent = ""; Avisos.avisar(tx("archivoDocAntiguo"), { tipo: "error" }); return; }
-      else filas = (await window.ReporteExcel.leer(archivo)).filas;
-      estadoEl.textContent = "";
-      const lista = filasAJugadores(filas);
-      if (!lista.length) { Avisos.avisar(tx("archivoSinJugadores"), { tipo: "error" }); return; }
-      const n = agregarJugadores(lista);
-      if (n) Avisos.avisar(tx("agregados", { n }));
-      else Avisos.avisar(tx("nadaQueAgregar"), { tipo: "error" });
-    } catch (err) {
-      estadoEl.textContent = "";
-      Avisos.avisar(tx("noAbre", { e: err.message }), { tipo: "error" });
-    }
-  }
-
-  // El mismo bolsillo de palabras que usa la Edge Function, para emparejar
-  // su respuesta (que viene por nombre, no por id) con el jugador de acá.
-  function bolsilloNombre(nombre) {
-    const limpio = String(nombre || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
-      .toUpperCase().replace(/[^A-Z ,]/g, " ").replace(/,/g, " ");
-    return limpio.split(/\s+/).filter(Boolean).sort().join(" ");
-  }
-
-  const TOPE_BUSQUEDA_ELO = 40;   // el mismo tope que exige la Edge Function
-
-  async function buscarEloNacional() {
-    const v = t();
-    const todosFaltantes = v.jugadores.filter((j) => !(Number(j.elo) > 0));
-    if (!todosFaltantes.length) { Avisos.avisar(tx("sinQuienBuscar")); return; }
-    const faltantes = todosFaltantes.slice(0, TOPE_BUSQUEDA_ELO);
-    const boton = $("pi-elo-nacional");
-    const estadoEl = $("pi-elo-nacional-estado");
-    const barraEl = $("pi-elo-barra-caja");
-    boton.disabled = true;
-    estadoEl.textContent = tx("buscandoElo", { n: faltantes.length });
-    // Es UNA sola llamada que solo contesta al terminar (ver elo-nacional.js):
-    // no hay un «n de total» real que mostrar sin partirla en varios pedidos,
-    // y eso gastaría varias veces el tope por hora del freno por la misma
-    // búsqueda. La barra es indeterminada a propósito: nunca un número inventado.
-    barraEl.hidden = false;
-    const r = await window.PareoEloNacional.buscar(faltantes.map((j) => j.nombre));
-    barraEl.hidden = true;
-    boton.disabled = false;
-    estadoEl.textContent = "";
-    if (!r || r.ok === false) { Avisos.avisar((r && r.error) || tx("eloNacionalError"), { tipo: "error" }); return; }
-    // Por índice, no por nombre: dos jugadores con el mismo nombre piden la
-    // misma búsqueda pero son personas distintas, y el bolsillo de palabras
-    // los mezclaría. La función contesta en el mismo orden en que se le manda.
-    const resultados = r.resultados || [];
-    let n = 0;
-    const pendientes = [];
-    faltantes.forEach((j, i) => {
-      const res = resultados[i];
-      if (res && res.estado === "encontrado" && Number(res.nacional) > 0) { j.elo = res.nacional; n++; }
-      else pendientes.push({ id: j.id, nombre: j.nombre, estado: (res && res.estado) || "no_encontrado" });
-    });
-    if (n) guardar();
-    estado.eloPendientes = pendientes;
-    pintarJugadores();
-    Avisos.avisar(tx("eloNacionalResultado", { n: n, total: faltantes.length }));
-    if (todosFaltantes.length > TOPE_BUSQUEDA_ELO) {
-      Avisos.avisar(tx("eloNacionalTope", { tope: TOPE_BUSQUEDA_ELO }), { tipo: "info" });
-    }
-  }
-
-  async function editarJugador(id) {
-    const j = jugador(id);
-    const r = await Avisos.formulario({
-      titulo: tx("editarA", { n: j.nombre }),
-      aceptar: tx("guardarCambios"),
-      campos: [
-        { nombre: "nombre", etiqueta: tx("nombreJugador"), valor: j.nombre, max: 33 },
-        { nombre: "institucion", etiqueta: tx("institucion"), valor: j.institucion || "", max: 80 },
-        { nombre: "categoria", etiqueta: tx("categoria"), valor: j.categoria || "", max: 40 },
-        { nombre: "elo", etiqueta: "Elo FIDE", valor: String(j.elo || ""), inputmode: "numeric" },
-        { nombre: "titulo", etiqueta: tx("titulo"), tipo: "select", valor: j.titulo || "", opciones: [["", "—"]].concat(T.TITULOS.map((x) => [x, x])) },
-        { nombre: "fed", etiqueta: tx("fed"), valor: j.fed || "", max: 3 },
-        { nombre: "fideId", etiqueta: tx("fideId"), valor: j.fideId || "", inputmode: "numeric", max: 11 },
-        { nombre: "sexo", etiqueta: tx("sexo"), tipo: "select", valor: j.sexo || "", opciones: [["", "—"], ["m", tx("masculino")], ["w", tx("femenino")]] },
-        { nombre: "nacimiento", etiqueta: tx("nacimientoFormato"), valor: j.nacimiento || "", max: 10 },
-      ],
-    });
-    if (!r) return;
-    const d = datosJugador(r);
-    if (!d.nombre) { Avisos.avisar(tx("faltaNombre"), { tipo: "error" }); return; }
-    Object.assign(j, d);
-    guardar();
-    pintarJugadores();
-  }
-
-  async function retirar(id) {
-    const j = jugador(id);
-    const v = t();
-    if (j.retiradoDespuesDe != null) {
-      j.retiradoDespuesDe = null;
-      guardar();
-      pintarJugadores();
-      Avisos.avisar(tx("vuelve", { n: j.nombre }));
-      return;
-    }
-    // No juega desde la ronda que todavía no está emparejada.
-    const desde = v.rondas.length;
-    const ok = await Avisos.confirmar(tx("confirmarRetiro", { n: j.nombre, r: desde + 1 }), { aceptar: tx("retirar") });
-    if (!ok) return;
-    j.retiradoDespuesDe = desde;
-    guardar();
-    pintarJugadores();
-  }
-
-  async function eliminar(id) {
-    const j = jugador(id);
-    const ok = await Avisos.confirmar(tx("confirmarEliminar", { n: j.nombre }), { aceptar: tx("eliminar"), peligro: true });
-    if (!ok) return;
-    t().jugadores = t().jugadores.filter((x) => x.id !== id);
-    guardar();
-    pintarJugadores();
-  }
-
-  // ---------- Rondas ----------
-  function pintarRondas() {
-    const v = t();
-    const nav = $("pi-rondas-nav");
-    nav.replaceChildren();
-    const total = totalRondas();
-    const hay = v.rondas.length;
-    const siguiente = hay < total ? hay : null;
-    if (estado.ronda == null || estado.ronda > hay || (estado.ronda === hay && siguiente == null)) {
-      estado.ronda = siguiente != null && (hay === 0 || T.rondaCompleta(v.rondas[hay - 1])) ? hay : Math.max(0, hay - 1);
-    }
-    for (let r = 0; r < hay + (siguiente != null ? 1 : 0); r++) {
-      const si = r === estado.ronda;
-      nav.append(el("button", {
-        type: "button", "aria-pressed": si ? "true" : "false",
-        class: si ? C.fichaSi : C.fichaNo,
-        onclick: () => { estado.ronda = r; pintarRondas(); },
-      }, tx("rondaN", { r: r + 1 }) + (r === hay ? " · " + tx("porEmparejar") : T.rondaCompleta(v.rondas[r]) ? "" : " · " + tx("enJuego"))));
-    }
-    const caja = $("pi-ronda");
-    caja.replaceChildren();
-    if (!v.jugadores.length) { caja.append(el("p", { class: C.nota, texto: tx("primeroJugadores") })); return; }
-    if (estado.ronda < hay) pintarRondaJugada(caja, estado.ronda);
-    else if (siguiente != null) pintarRondaNueva(caja, siguiente);
-    else caja.append(el("p", { class: C.nota, texto: tx("torneoTerminado") }));
-  }
-
-  const RESULTADOS = [["", "resSin"], ["1-0", "res10"], ["=", "resTablas"], ["0-1", "res01"], ["+-", "resMasMenos"], ["-+", "resMenosMas"], ["--", "resMenosMenos"]];
-
-  function pintarRondaJugada(caja, r) {
-    const v = t();
-    const R = v.rondas[r];
-    const num = T.numeros(v);
-    const antes = (id) => T.puntosHasta(v, id, r);
-    const pendientes = R.mesas.filter((m) => m.n && !m.r).length;
-    const ultima = r === v.rondas.length - 1;
-    caja.append(el("div", { class: "flex flex-wrap items-baseline justify-between gap-3 mb-3" },
-      el("h2", { class: "font-serif text-xl font-bold", texto: tx("emparejamientosRonda", { r: r + 1 }) + (v.nombre ? " — " + v.nombre : "") }),
-      el("div", { class: "flex flex-wrap gap-2 no-imprimir" },
-        el("button", { type: "button", class: C.botonSec, onclick: () => window.print() }, tx("imprimir")),
-        el("button", { type: "button", class: C.botonSec, onclick: () => imprimirPlantillaMesas(r) }, tx("plantillaMesas")),
-        el("button", { type: "button", class: C.botonSec, onclick: () => imprimirPlanillasFirma(r) }, tx("planillasFirma")),
-        el("button", { type: "button", class: C.botonSec, onclick: () => compartirLectura(r) }, tx("verDesdeElCelular")),
-        ultima ? el("button", { type: "button", class: C.miniPeligro + " px-3 py-2", onclick: () => deshacerRonda(r) }, tx("deshacerRonda")) : null)));
-    caja.append(el("p", { class: C.nota + " mb-3 no-imprimir", role: "status", texto: pendientes ? tx("faltanResultados", { n: pendientes }) : tx("rondaCompleta") }));
-    if (!ultima) caja.append(el("p", { class: C.nota + " mb-3 no-imprimir", texto: tx("avisoCorregir") }));
-
-    const tabla = el("table", { class: "pi-tabla" });
-    tabla.append(el("thead", {}, el("tr", {},
-      el("th", { class: "num", scope: "col", texto: tx("mesa") }),
-      el("th", { class: "num", scope: "col", texto: tx("nro") }), el("th", { scope: "col", texto: tx("blancas") }), el("th", { class: "num", scope: "col", texto: tx("pts") }),
-      el("th", { class: "text-center", scope: "col", texto: tx("resultado") }),
-      el("th", { class: "num", scope: "col", texto: tx("pts") }), el("th", { scope: "col", texto: tx("negras") }), el("th", { class: "num", scope: "col", texto: tx("nro") }))));
-    const cuerpo = el("tbody");
-    R.mesas.forEach((m, i) => {
-      if (m.n === null) {
-        cuerpo.append(el("tr", {},
-          el("td", { class: "num", texto: i + 1 }), el("td", { class: "num", texto: num.get(m.b) }),
-          el("td", { class: "font-semibold", texto: nombreDe(m.b) }), el("td", { class: "num", texto: puntosTexto(antes(m.b)) }),
-          el("td", { class: "text-center", colspan: 4, texto: tx("byePareo", { p: puntosTexto(v.puntos.bye) }) })));
-        return;
-      }
-      const sel = el("select", { class: C.campoChico, "aria-label": tx("resultadoMesa", { m: i + 1, b: nombreDe(m.b), n: nombreDe(m.n) }) });
-      for (const [val, clave] of RESULTADOS) sel.append(el("option", { value: val, texto: tx(clave) }));
-      sel.value = m.r || "";
-      sel.addEventListener("change", () => {
-        m.r = sel.value || null;
-        guardar();
-        const quedan = R.mesas.filter((x) => x.n && !x.r).length;
-        const estadoTxt = caja.querySelector('[role="status"]');
-        if (estadoTxt) estadoTxt.textContent = quedan ? tx("faltanResultados", { n: quedan }) : tx("rondaCompleta");
-        if (!quedan) pintarRondasNav();
-      });
-      cuerpo.append(el("tr", {},
-        el("td", { class: "num", texto: i + 1 }), el("td", { class: "num", texto: num.get(m.b) }),
-        el("td", { class: "font-semibold", texto: nombreDe(m.b) }), el("td", { class: "num", texto: puntosTexto(antes(m.b)) }),
-        el("td", { class: "text-center" }, sel, el("span", { class: "pi-solo-imprimir", texto: m.r ? tx("corto_" + m.r) : "" })),
-        el("td", { class: "num", texto: puntosTexto(antes(m.n)) }), el("td", { class: "font-semibold", texto: nombreDe(m.n) }),
-        el("td", { class: "num", texto: num.get(m.n) })));
-    });
-    tabla.append(cuerpo);
-    caja.append(el("div", { class: "overflow-x-auto" }, tabla));
-
-    // Quienes no jugaron esta ronda: byes pedidos, retirados, inscritos después.
-    const enMesa = new Set();
-    for (const m of R.mesas) { enMesa.add(m.b); if (m.n) enMesa.add(m.n); }
-    const fuera = T.ordenInicial(v).filter((id) => !enMesa.has(id));
-    if (fuera.length) {
-      const ul = el("ul", { class: "mt-2 space-y-1" });
-      for (const id of fuera) {
-        const actual = (R.ausencias || {})[id] || "Z";
-        const s = el("select", { class: C.campoChico, "aria-label": tx("ausenciaDe", { n: nombreDe(id) }) },
-          el("option", { value: "H", texto: tx("byeMedio", { p: puntosTexto(v.puntos.tablas) }) }),
-          el("option", { value: "Z", texto: tx(v.sistema === "todos" ? "libre" : "byeCero") }),
-          el("option", { value: "F", texto: tx("byeEntero", { p: puntosTexto(v.puntos.victoria) }) }));
-        s.value = actual;
-        s.addEventListener("change", () => {
-          R.ausencias = R.ausencias || {};
-          if (s.value === "Z") delete R.ausencias[id]; else R.ausencias[id] = s.value;
-          guardar();
-        });
-        const papel = el("span", { class: "pi-solo-imprimir", texto: s.selectedOptions[0].textContent });
-        s.addEventListener("change", () => { papel.textContent = s.selectedOptions[0].textContent; });
-        ul.append(el("li", { class: "flex flex-wrap items-center gap-2" }, el("span", { class: "font-semibold", texto: num.get(id) + ". " + nombreDe(id) }), s, papel));
-      }
-      caja.append(el("h3", { class: "font-semibold mt-5", texto: tx("noJuegan") }), ul);
-    }
-  }
-
-  // Una hoja aparte para pegar en la pared antes de la ronda: mesa, blancas,
-  // negras y un espacio en blanco para anotar el resultado a mano (nunca el
-  // que ya está en la base: eso es justo lo que no se quiere acá). Separada
-  // de la tabla de arriba, que es la que se imprime para el archivo de la
-  // ronda ya jugada.
-  function imprimirPlantillaMesas(r) {
-    const v = t();
-    const R = v.rondas[r];
-    const num = T.numeros(v);
-    const cont = $("pi-plantilla");
-    cont.replaceChildren(el("h1", { class: "pi-plantilla-titulo" },
-      tx("plantillaTitulo", { r: r + 1 }) + (v.nombre ? " — " + v.nombre : "")));
-    const lista = el("div", { class: "pi-plantilla-lista" });
-    R.mesas.forEach((m, i) => {
-      if (m.n === null) {
-        lista.append(el("div", { class: "pi-plantilla-mesa" },
-          el("span", { class: "pi-plantilla-num", texto: i + 1 }),
-          el("span", { class: "pi-plantilla-jugador", texto: num.get(m.b) + ". " + nombreDe(m.b) }),
-          el("span", { class: "pi-plantilla-bye", texto: tx("byePareo", { p: puntosTexto(v.puntos.bye) }) })));
-        return;
-      }
-      lista.append(el("div", { class: "pi-plantilla-mesa" },
-        el("span", { class: "pi-plantilla-num", texto: i + 1 }),
-        el("span", { class: "pi-plantilla-jugador", texto: num.get(m.b) + ". " + nombreDe(m.b) }),
-        el("span", { class: "pi-plantilla-vs" }, "–"),
-        el("span", { class: "pi-plantilla-jugador", texto: num.get(m.n) + ". " + nombreDe(m.n) }),
-        el("span", { class: "pi-plantilla-resultado" })));
-    });
-    cont.append(lista);
-    document.body.classList.add("pi-imprimiendo-plantilla");
-    window.print();
-  }
-
-  // Una hoja POR MESA (salto de página entre una y la siguiente) para que el
-  // árbitro la recoja firmada: a diferencia de la plantilla de la pared, esta
-  // SÍ muestra el resultado ya anotado (si lo hay) — es para confirmarlo, no
-  // para ocultarlo. Un bye no tiene con quién firmar: va sin líneas de firma.
-  function imprimirPlanillasFirma(r) {
-    const v = t();
-    const R = v.rondas[r];
-    const num = T.numeros(v);
-    const cont = $("pi-firmas");
-    cont.replaceChildren();
-    R.mesas.forEach((m, i) => {
-      const hoja = el("div", { class: "pi-firma-mesa" },
-        el("h1", { class: "pi-firma-titulo" }, tx("planillaFirmaTitulo", { r: r + 1, m: i + 1 }) + (v.nombre ? " — " + v.nombre : "")));
-      if (m.n === null) {
-        hoja.append(el("p", { class: "pi-firma-jugador" }, num.get(m.b) + ". " + nombreDe(m.b)),
-          el("p", { class: "pi-firma-bye", texto: tx("byePareo", { p: puntosTexto(v.puntos.bye) }) }));
-        cont.append(hoja);
-        return;
-      }
-      hoja.append(
-        el("p", { class: "pi-firma-jugador" }, num.get(m.b) + ". " + nombreDe(m.b)),
-        el("p", { class: "pi-firma-jugador" }, num.get(m.n) + ". " + nombreDe(m.n)),
-        el("p", { class: "pi-firma-resultado" },
-          tx("resultado") + ": ",
-          m.r ? el("span", { class: "font-semibold" }, tx("corto_" + m.r)) : el("span", { class: "pi-firma-blanco" })),
-        el("p", { class: "pi-firma-linea" }, tx("firmaDe", { n: nombreDe(m.b) })),
-        el("p", { class: "pi-firma-linea" }, tx("firmaDe", { n: nombreDe(m.n) })));
-      cont.append(hoja);
-    });
-    document.body.classList.add("pi-imprimiendo-firmas");
-    window.print();
-  }
-
-  // El afterprint llega sea que se imprima o se cancele: ahí se limpia, una
-  // sola vez para toda la página (no hace falta re-engancharlo).
-  window.addEventListener("afterprint", () => {
-    document.body.classList.remove("pi-imprimiendo-plantilla", "pi-imprimiendo-firmas");
-    const plantilla = $("pi-plantilla");
-    if (plantilla) plantilla.replaceChildren();
-    const firmas = $("pi-firmas");
-    if (firmas) firmas.replaceChildren();
-  });
-
-  // La misma «foto» para los dos caminos (el enlace del momento y la
-  // difusión en vivo): la ronda r y la clasificación de ahora, con los
-  // mismos datos que ya pintó la pantalla (filasFiltradas(), D.clasificacion()).
-  function datosLecturaActual(r) {
-    const v = t();
-    const R = v.rondas[r];
-    const k = rondasCompletas();
-    const filas = filasFiltradas(D.clasificacion(hasta(k), v.desempates));
-    return {
-      v: 1,
-      nombre: v.nombre || "",
-      ronda: { n: r + 1, mesas: R.mesas.map((m, i) => ({ m: i + 1, b: nombreDe(m.b), n: m.n == null ? null : nombreDe(m.n), r: m.r || null })) },
-      clasificacion: filas.map((f) => ({ p: f.puesto, n: jugador(f.id).nombre, pts: f.puntos })),
-    };
-  }
-
-  // Un canal de Supabase Realtime en modo Broadcast: efímero, sin tabla y sin
-  // RLS (no hay fila que proteger), público por default en este proyecto —
-  // la única manera de que otro aparato reciba algo sin que Pareo Integral
-  // tenga cuenta ni servidor propio de datos. Ver «El canal en vivo» en
-  // docs/decisiones/juegos-y-torneos.md.
-  function difundirEnVivo() {
-    const v = t();
-    if (!estado.enVivo || !estado.canalVivo || !v.rondas.length) return;
-    estado.canalVivo.send({ type: "broadcast", event: "estado", payload: datosLecturaActual(v.rondas.length - 1) });
-  }
-
-  async function activarEnVivo() {
-    const v = t();
-    const estadoTxt = $("pi-ver-en-vivo-estado");
-    estadoTxt.hidden = false;
-    estadoTxt.textContent = tx("conectandoEnVivo");
-    try {
-      await PareoVer.cargarSupabase();
-    } catch (e) {
-      estadoTxt.textContent = tx("errorEnVivo", { e: e.message });
-      $("pi-ver-en-vivo").checked = false;
-      return false;
-    }
-    if (!v.liveCodigo) { v.liveCodigo = nuevoCodigoVivo(); guardar(); }
-    estado.canalVivo = window.sb.channel("pareo-vivo-" + v.liveCodigo);
-    estado.canalVivo.subscribe();
-    estado.enVivo = true;
-    estadoTxt.textContent = tx("enVivoActivo");
-    $("pi-ver-en-vivo-nuevo-codigo").hidden = false;
-    difundirEnVivo();
-    return true;
-  }
-
-  function desactivarEnVivo() {
-    if (estado.canalVivo) { estado.canalVivo.unsubscribe(); estado.canalVivo = null; }
-    estado.enVivo = false;
-    const estadoTxt = $("pi-ver-en-vivo-estado");
-    if (estadoTxt) estadoTxt.hidden = true;
-    const nuevoCodigo = $("pi-ver-en-vivo-nuevo-codigo");
-    if (nuevoCodigo) nuevoCodigo.hidden = true;
-  }
-
-  // Una «foto» de esta ronda y la clasificación de ahora, para ver desde el
-  // celular sin tocar nada (ver «El enlace y el QR de solo lectura» en
-  // docs/decisiones/juegos-y-torneos.md): nada se manda a ningún servidor,
-  // los datos viajan comprimidos en la URL (de la mano a la cámara que la
-  // lee, nunca por internet). Con «Actualizar sola» marcado, en vez de los
-  // datos el enlace lleva el código del canal en vivo (`#vivo=`), y cada
-  // `guardar()` manda la foto de nuevo mientras esta pestaña quede abierta.
-  async function compartirLectura(r) {
-    const v = t();
-    const caja = $("pi-ver-compartir");
-    const qrCont = $("pi-ver-qr");
-    const dirTexto = $("pi-ver-direccion");
-    caja.hidden = false;
-    qrCont.replaceChildren();
-    dirTexto.textContent = tx("generandoQr");
-    try {
-      const url = estado.enVivo
-        ? location.origin + location.pathname + "#vivo=" + v.liveCodigo
-        : location.origin + location.pathname + "#ver=" + await PareoVer.empaquetar(datosLecturaActual(r));
-      await PareoQr.cargar();
-      qrCont.replaceChildren(PareoQr.svg(url, tx("qrEtiqueta")));
-      dirTexto.textContent = url;
-    } catch (e) {
-      dirTexto.textContent = "";
-      Avisos.avisar(tx("errorQr", { e: e.message }), { tipo: "error" });
-    }
-  }
-
-  function pintarRondasNav() {
-    // Repinta solo la barra de rondas (el foco queda en la mesa que se estaba llenando).
-    const foco = document.activeElement;
-    const r = estado.ronda;
-    pintarRondas();
-    estado.ronda = r;
-    if (foco && foco.getAttribute && foco.getAttribute("aria-label")) {
-      const igual = [...document.querySelectorAll("#pi-ronda select")].find((s) => s.getAttribute("aria-label") === foco.getAttribute("aria-label"));
-      if (igual) igual.focus();
-    }
-  }
-
-  function pintarRondaNueva(caja, r) {
-    const v = t();
-    if (r > 0 && !T.rondaCompleta(v.rondas[r - 1])) {
-      caja.append(el("p", { class: C.nota, texto: tx("primeroResultados", { r }) }));
-      return;
-    }
-    caja.append(el("h2", { class: "font-serif text-xl font-bold mb-2", texto: tx("emparejarRonda", { r: r + 1 }) }));
-    if (r === 0) {
-      const sinCategoria = v.jugadores.filter((j) => !j.categoria).length;
-      const sinInstitucion = v.jugadores.filter((j) => !j.institucion).length;
-      const sinElo = v.jugadores.filter((j) => !(Number(j.elo) > 0)).length;
-      const problemas = [
-        sinCategoria && [sinCategoria, "sinCategoriaResumen"],
-        sinInstitucion && [sinInstitucion, "sinInstitucionResumen"],
-        sinElo && [sinElo, "sinEloResumen"],
-      ].filter(Boolean);
-      if (problemas.length) {
-        caja.append(el("div", { class: "mb-4" },
-          el("p", { class: C.nota, texto: tx("antesDeEmparejar") }),
-          el("ul", { class: "list-disc pl-6 text-sm text-brand-600 dark:text-brand-300" },
-            problemas.map(([n, clave]) => el("li", { texto: tx(clave, { n }) })))));
-      }
-    }
-    const pedidas = {};
-    if (v.sistema === "todos") {
-      caja.append(el("p", { class: C.nota + " mb-3", texto: tx("todosAyuda") }));
-      if (r === 0) {
-        const lista = el("ol", { class: "list-decimal pl-6 mb-3 text-sm" });
-        for (const id of T.ordenInicial(v)) lista.append(el("li", { texto: nombreDe(id) }));
-        caja.append(el("h3", { class: "font-semibold", texto: tx("numerosSorteo") }), lista,
-          el("button", { type: "button", class: C.botonSec + " mb-4", onclick: () => { T.sortearNumeracion(v); guardar(); pintarRondas(); Avisos.avisar(tx("sorteados")); } }, tx("sortear")));
-      }
-    } else {
-      caja.append(el("p", { class: C.nota + " mb-3", texto: tx("byesAyuda") }));
-      const ul = el("ul", { class: "grid sm:grid-cols-2 gap-x-6 gap-y-1 mb-4" });
-      const num = T.numeros(v);
-      for (const id of T.ordenInicial(v)) {
-        const j = jugador(id);
-        if (j.retiradoDespuesDe != null && r >= j.retiradoDespuesDe) {
-          ul.append(el("li", { class: "text-sm text-brand-600 dark:text-brand-300", texto: num.get(id) + ". " + j.nombre + " — " + tx("retirado") }));
-          continue;
-        }
-        const s = el("select", { class: C.campoChico, "aria-label": tx("juegaRonda", { n: j.nombre, r: r + 1 }) },
-          el("option", { value: "", texto: tx("juega") }),
-          el("option", { value: "H", texto: tx("byeMedio", { p: puntosTexto(v.puntos.tablas) }) }),
-          el("option", { value: "Z", texto: tx("byeCero") }),
-          el("option", { value: "F", texto: tx("byeEntero", { p: puntosTexto(v.puntos.victoria) }) }));
-        const noViene = el("button", { type: "button", class: C.mini });
-        const actualizarNoViene = () => {
-          const marcado = s.value === "Z";
-          noViene.textContent = tx(marcado ? "deshacerNoViene" : "noViene");
-          noViene.setAttribute("aria-label", tx(marcado ? "deshacerNoVieneA" : "noVieneA", { n: j.nombre }));
-        };
-        s.addEventListener("change", () => { if (s.value) pedidas[id] = s.value; else delete pedidas[id]; actualizarNoViene(); });
-        noViene.addEventListener("click", () => { s.value = s.value === "Z" ? "" : "Z"; s.dispatchEvent(new Event("change")); });
-        actualizarNoViene();
-        ul.append(el("li", { class: "flex items-center justify-between gap-2" }, el("span", { class: "text-sm", texto: num.get(id) + ". " + j.nombre }), el("div", { class: "flex items-center gap-1" }, s, noViene)));
-      }
-      caja.append(ul);
-    }
-    const boton = el("button", { type: "button", class: C.boton }, tx("emparejarRonda", { r: r + 1 }));
-    const msg = el("p", { class: "mt-3 text-sm", role: "status", "aria-live": "polite" });
-    boton.addEventListener("click", async () => {
-      boton.disabled = true;
-      msg.textContent = tx("emparejando");
-      try {
-        await emparejar(r, pedidas);
-        estado.ronda = r;
-        pintarRondas();
-        Avisos.avisar(tx("rondaLista", { r: r + 1 }));
-        const primero = document.querySelector("#pi-ronda select");
-        if (primero) primero.focus();
-      } catch (e) {
-        msg.textContent = "";
-        Avisos.avisar(e.codigo === 1 ? tx("sinPareoPosible") : tx("errorMotor", { e: e.message }), { tipo: "error" });
-      } finally {
-        boton.disabled = false;
-      }
-    });
-    caja.append(boton, msg);
-  }
-
-  async function emparejar(r, pedidas) {
-    const v = t();
-    if (v.rondas.length !== r) throw new Error(tx("yaEmparejada"));
-    if (r === 0 && !Array.isArray(v.numeracion)) T.fijarNumeracion(v);
-    let ronda;
-    if (v.sistema === "todos") {
-      if (v.jugadores.length < 2) throw new Error(tx("pocosJugadores"));
-      ronda = T.rondaTodos(v, r);
-    } else {
-      const juegan = T.participantes(v, r, pedidas);
-      if (juegan.length < 2) throw new Error(tx("pocosJugadores"));
-      const trf = T.aTrf(v, { hasta: r, proxima: { ausencias: pedidas } });
-      const mesas = T.leerPareo(v, await motor.emparejar(trf));
-      ronda = { mesas, ausencias: Object.assign({}, pedidas) };
-    }
-    if (t() !== v || v.rondas.length !== r) throw new Error(tx("yaEmparejada"));
-    v.rondas.push(ronda);
-    guardar();
-  }
-
-  async function deshacerRonda(r) {
-    const v = t();
-    const conResultados = v.rondas[r].mesas.some((m) => m.n && m.r);
-    const ok = await Avisos.confirmar(tx(conResultados ? "confirmarDeshacerConResultados" : "confirmarDeshacer", { r: r + 1 }),
-      { aceptar: tx("deshacerRonda"), peligro: true });
-    if (!ok || v.rondas.length !== r + 1) return;
-    v.rondas.pop();
-    if (r === 0 && v.sistema === "suizo" && !v.numeracionDeArchivo) v.numeracion = null;
-    guardar();
-    estado.ronda = r;
-    pintarRondas();
-  }
-
-  // Las mismas filas de D.clasificacion(), acotadas a la institución elegida
-  // (si hay una elegida): la usan la pantalla y el PDF por igual, para que
-  // lo que se baja sea siempre lo que se está viendo.
-  function filasFiltradas(todasFilas) {
-    return estado.filtroInstitucion
-      ? todasFilas.filter((f) => jugador(f.id).institucion === estado.filtroInstitucion) : todasFilas;
-  }
-
-  // ---------- Clasificación ----------
-  function pintarClasificacion() {
-    const v = t();
-    const k = rondasCompletas();
-    const tc = hasta(k);
-    const todasFilas = D.clasificacion(tc, v.desempates);
-    const filas = filasFiltradas(todasFilas);
-    const num = T.numeros(v);
-    $("pi-clas-titulo").textContent = k ? tx("clasificacionTras", { r: k }) : tx("fClasificacion");
-    $("pi-clas-nota").textContent = (k < v.rondas.length ? tx("clasSoloCompletas", { r: k }) : (v.nombre || ""))
-      + (estado.filtroInstitucion ? tx("clasFiltroNota", { n: filas.length, total: todasFilas.length, inst: estado.filtroInstitucion }) : "");
-    pintarSelectInstitucion($("pi-clas-institucion"));
-    const tabla = $("pi-tabla-clas");
-    tabla.replaceChildren();
-    if (!v.jugadores.length) return;
-    tabla.append(el("thead", {}, el("tr", {},
-      el("th", { class: "num", scope: "col", texto: tx("puesto") }), el("th", { class: "num", scope: "col", texto: tx("nro") }),
-      el("th", { scope: "col", texto: tx("nombre") }), el("th", { scope: "col", texto: tx("institucion") }),
-      el("th", { scope: "col", texto: tx("fed") }), el("th", { class: "num", scope: "col", texto: "Elo" }),
-      el("th", { class: "num", scope: "col", texto: tx("pts") }),
-      v.desempates.map((c) => el("th", { class: "num", scope: "col" }, el("abbr", { title: (D.CATALOGO.find((x) => x.codigo === c) || {})[idioma], texto: c }))))));
-    const cuerpo = el("tbody");
-    for (const f of filas) {
-      const j = jugador(f.id);
-      cuerpo.append(el("tr", {},
-        el("td", { class: "num", texto: f.puesto }), el("td", { class: "num", texto: num.get(f.id) }),
-        el("td", { class: "font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") }),
-        el("td", { texto: j.institucion || "" }),
-        el("td", { texto: j.fed || "" }), el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
-        el("td", { class: "num font-bold", texto: puntosTexto(f.puntos) }),
-        v.desempates.map((c) => el("td", { class: "num", texto: formatoNum(f.valores[c]) }))));
-    }
-    tabla.append(cuerpo);
-    const dl = $("pi-clas-leyenda");
-    dl.replaceChildren();
-    for (const c of v.desempates) {
-      const info = D.CATALOGO.find((x) => x.codigo === c);
-      if (info) dl.append(el("div", {}, el("dt", { class: "inline font-semibold", texto: c + ": " }), el("dd", { class: "inline", texto: info[idioma] })));
-    }
-  }
-
-  // ---------- Tabla cruzada ----------
-  function pintarCruzada() {
-    const v = t();
-    pintarSelectInstitucion($("pi-cruzada-institucion"));
-    const tabla = $("pi-tabla-cruzada");
-    tabla.replaceChildren();
-    if (!v.jugadores.length) return;
-    const k = rondasCompletas();
-    const todasFilas = D.clasificacion(hasta(k), v.desempates);
-    const filas = filasFiltradas(todasFilas);
-    const num = T.numeros(v);
-    const R = v.rondas.length;
-    tabla.append(el("thead", {}, el("tr", {},
-      el("th", { class: "num", scope: "col", texto: tx("puesto") }), el("th", { class: "num", scope: "col", texto: tx("nro") }),
-      el("th", { scope: "col", texto: tx("nombre") }), el("th", { class: "num", scope: "col", texto: "Elo" }),
-      Array.from({ length: R }, (_, r) => el("th", { class: "text-center", scope: "col", texto: tx("rCorta", { r: r + 1 }) })),
-      el("th", { class: "num", scope: "col", texto: tx("pts") }))));
-    const cuerpo = el("tbody");
-    const letra = idioma === "en" ? { w: "w", b: "b" } : { w: "b", b: "n" };
-    for (const f of filas) {
-      const j = jugador(f.id);
-      const celdas = [];
-      for (let r = 0; r < R; r++) {
-        const s = T.situacion(v, r, f.id);
-        let texto;
-        if (s.tipo === "bye") texto = tx("cBye") + " " + puntosTexto(s.puntos);
-        else if (s.tipo === "ausente") texto = (s.codigo === "Z" ? "—" : tx("cBye")) + (s.puntos ? " " + puntosTexto(s.puntos) : "");
-        else if (s.tipo === "pendiente") texto = num.get(s.rival) + letra[s.color] + " *";
-        else {
-          const sim = s.codigo === "=" ? "½" : s.codigo === "-" ? "−" : s.codigo;
-          texto = num.get(s.rival) + letra[s.color] + " " + sim;
-        }
-        celdas.push(el("td", { class: "text-center whitespace-nowrap", texto }));
-      }
-      cuerpo.append(el("tr", {},
-        el("td", { class: "num", texto: f.puesto }), el("td", { class: "num", texto: num.get(f.id) }),
-        el("td", { class: "font-semibold", texto: j.nombre }), el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
-        celdas, el("td", { class: "num font-bold", texto: puntosTexto(T.puntos(v, f.id)) })));
-    }
-    tabla.append(cuerpo);
-  }
-
-  // El subtítulo del PDF: nombre del torneo, la institución si hay una
-  // elegida, y quién lo hizo.
-  function subtituloPDF() {
-    return [t().nombre, estado.filtroInstitucion, "Pareo Integral"].filter(Boolean).join(" · ");
-  }
-
-  function datosClasificacionPDF() {
-    const v = t();
-    const k = rondasCompletas();
-    const todasFilas = D.clasificacion(hasta(k), v.desempates);
-    const filas = filasFiltradas(todasFilas);
-    const num = T.numeros(v);
-    const encabezados = [tx("puesto"), tx("nro"), tx("nombre"), tx("institucion"), tx("fed"), "Elo", tx("pts")]
-      .concat(v.desempates);
-    const anchos = [1, 1, 3, 2.2, 1, 1, 1].concat(v.desempates.map(() => 1));
-    const filasTabla = filas.map((f) => {
-      const j = jugador(f.id);
-      return [String(f.puesto), String(num.get(f.id)), j.nombre + (j.titulo ? " (" + j.titulo + ")" : ""),
-        j.institucion || "", j.fed || "", Number(j.elo) > 0 ? String(j.elo) : "", puntosTexto(f.puntos)]
-        .concat(v.desempates.map((c) => formatoNum(f.valores[c])));
-    });
-    const notas = v.desempates.map((c) => {
-      const info = D.CATALOGO.find((x) => x.codigo === c);
-      return info ? c + ": " + info[idioma] : c;
-    });
-    return {
-      titulo: k ? tx("clasificacionTras", { r: k }) : tx("fClasificacion"),
-      subtitulo: subtituloPDF(), encabezados, anchos, filas: filasTabla, notas,
-    };
-  }
-
-  // Igual que pintarCruzada, pero en caracteres sencillos: el PDF escribe
-  // Latin-1/WinAnsi a mano (js/reporte-pdf.js) y un signo menos de verdad
-  // («−», U+2212) no está en esa tabla y se perdería sin avisar. Un guion
-  // común sí.
-  function datosCruzadaPDF() {
-    const v = t();
-    const k = rondasCompletas();
-    const todasFilas = D.clasificacion(hasta(k), v.desempates);
-    const filas = filasFiltradas(todasFilas);
-    const num = T.numeros(v);
-    const R = v.rondas.length;
-    const letra = idioma === "en" ? { w: "w", b: "b" } : { w: "b", b: "n" };
-    const encabezados = [tx("puesto"), tx("nro"), tx("nombre"), "Elo"]
-      .concat(Array.from({ length: R }, (_, r) => tx("rCorta", { r: r + 1 }))).concat([tx("pts")]);
-    const anchos = [1, 1, 3, 1].concat(Array.from({ length: R }, () => 1)).concat([1]);
-    const filasTabla = filas.map((f) => {
-      const j = jugador(f.id);
-      const celdas = [];
-      for (let r = 0; r < R; r++) {
-        const s = T.situacion(v, r, f.id);
-        let texto;
-        if (s.tipo === "bye") texto = tx("cBye") + " " + puntosTexto(s.puntos);
-        else if (s.tipo === "ausente") texto = (s.codigo === "Z" ? "-" : tx("cBye")) + (s.puntos ? " " + puntosTexto(s.puntos) : "");
-        else if (s.tipo === "pendiente") texto = num.get(s.rival) + letra[s.color] + " *";
-        else texto = num.get(s.rival) + letra[s.color] + " " + (s.codigo === "=" ? "1/2" : s.codigo);
-        celdas.push(texto);
-      }
-      return [String(f.puesto), String(num.get(f.id)), j.nombre, Number(j.elo) > 0 ? String(j.elo) : ""]
-        .concat(celdas).concat([puntosTexto(T.puntos(v, f.id))]);
-    });
-    return { titulo: tx("fCruzada"), subtitulo: subtituloPDF(), encabezados, anchos, filas: filasTabla, notas: [tx("cruzadaAyuda")] };
-  }
-
-  async function bajarPDF(boton, datosFn, sufijo) {
-    const v = t();
-    if (!v.jugadores.length) { Avisos.avisar(tx("sinNadaQueExportar"), { tipo: "error" }); return; }
-    boton.disabled = true;
-    const original = boton.textContent;
-    boton.textContent = tx("generandoPdf");
-    try {
-      await window.PareoPDF.bajar(datosFn(), window.PareoPDF.nombreArchivo(v.nombre, sufijo));
-    } catch (e) {
-      Avisos.avisar(tx("errorPdf", { e: e.message }), { tipo: "error" });
-    } finally {
-      boton.disabled = false;
-      boton.textContent = original;
-    }
-  }
-
-  // ---------- Archivos, comprobador y generador ----------
-  function trfDelTorneo() {
-    const k = rondasCompletas();
-    if (k < t().rondas.length) Avisos.avisar(tx("trfSoloCompletas", { r: k }), { tipo: "info" });
-    return T.aTrf(t(), { hasta: k });
-  }
-
-  function abrirTexto(nombre, texto) {
-    let nuevo;
-    if (/\.json$/i.test(nombre) || /^\s*\{/.test(texto)) {
-      const datos = JSON.parse(texto);
-      if (!datos || datos.formato !== 1 || !Array.isArray(datos.jugadores) || !Array.isArray(datos.rondas)) throw new Error(tx("jsonNoEs"));
-      nuevo = T.nuevo(datos);
-    } else {
-      nuevo = T.deTrf(texto);
-      if (!nuevo.jugadores.length) throw new Error(tx("trfSinJugadores"));
-    }
-    crear(nuevo);
-    pintarTodo();
-    Avisos.avisar(tx("abierto", { n: nuevo.nombre || tx("sinNombre") }));
-  }
-
-  async function comprobarTexto(texto) {
-    const caja = $("pi-fpc-resultado");
-    caja.replaceChildren(el("p", { class: C.nota, texto: tx("comprobando") }));
-    try {
-      const r = await motor.comprobar(texto);
-      const rondas = (r.salida.match(/: Round #\d+/g) || []).length;
-      caja.replaceChildren(el("p", { class: "font-semibold " + (r.correcto ? "text-green-800 dark:text-green-300" : "text-red-700 dark:text-red-300"),
-        texto: r.correcto ? tx("fpcBien", { r: rondas }) : tx("fpcMal") }));
-      if (!r.correcto) caja.append(el("pre", { class: "mt-2 text-xs overflow-x-auto rounded-lg bg-brand-50 dark:bg-brand-950 p-3", texto: r.salida.trim() }));
-    } catch (e) {
-      caja.replaceChildren(el("p", { class: "font-semibold text-red-700 dark:text-red-300", texto: tx("fpcNoLee", { e: e.message }) }));
-    }
-  }
-
-  function leerArchivo(input, hacer) {
-    const f = input.files && input.files[0];
-    input.value = "";
-    if (!f) return;
-    if (f.size > 5 * 1024 * 1024) { Avisos.avisar(tx("archivoGrande"), { tipo: "error" }); return; }
-    f.text().then((texto) => hacer(f.name, texto)).catch((e) => Avisos.avisar(tx("noAbre", { e: e.message }), { tipo: "error" }));
-  }
-
-  // ---------- Arranque ----------
-  function enganchar() {
-    $("pi-idioma").addEventListener("click", () => {
-      idioma = idioma === "es" ? "en" : "es";
-      escribir(CLAVE_IDIOMA, idioma);
-      pintarTodo();
-    });
-    $("pi-lista").addEventListener("change", (e) => { if (abrir(e.target.value)) pintarTodo(); });
-    $("pi-nuevo").addEventListener("click", () => {
-      crear();
-      estado.ficha = "torneo";
-      pintarTodo();
-      $("pi-form-torneo").elements.nombre.focus();
-    });
-    const fichas = $("pi-fichas");
-    fichas.addEventListener("click", (e) => { const b = e.target.closest("[data-ficha]"); if (b) irA(b.dataset.ficha); });
-    fichas.addEventListener("keydown", (e) => {
-      const i = FICHAS.indexOf(estado.ficha);
-      const k = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: FICHAS.length - 1 - i }[e.key];
-      if (k == null) return;
-      e.preventDefault();
-      irA(FICHAS[(i + k + FICHAS.length) % FICHAS.length], true);
-    });
-
-    $("pi-form-torneo").addEventListener("change", alCambiarTorneo);
-    $("pi-form-torneo").addEventListener("submit", (e) => e.preventDefault());
-    $("pi-desempate-agregar").addEventListener("click", () => {
-      const c = $("pi-desempate-nuevo").value;
-      if (!c) return;
-      t().desempates.push(c);
-      guardar();
-      pintarDesempates();
-      $("pi-desempate-nuevo").focus();
-    });
-
-    $("pi-form-jugador").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const f = e.target;
-      const d = datosJugador(Object.fromEntries(new FormData(f)));
-      if (!d.nombre) { Avisos.avisar(tx("faltaNombre"), { tipo: "error" }); f.elements.nombre.focus(); return; }
-      agregarJugadores([d]);
-      f.reset();
-      f.elements.nombre.focus();
-    });
-    $("pi-pegar-agregar").addEventListener("click", () => {
-      const lineas = $("pi-pegar").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const lista = lineas.map((l) => {
-        const [nombre, institucion, elo, titulo, fed, fideId, categoria] = l.split(/\t|;/).map((x) => x.trim());
-        return datosJugador({ nombre, institucion, elo, titulo, fed, fideId, categoria });
-      });
-      const n = agregarJugadores(lista);
-      if (n) { $("pi-pegar").value = ""; Avisos.avisar(tx("agregados", { n })); }
-      else Avisos.avisar(tx("nadaQueAgregar"), { tipo: "error" });
-    });
-    $("pi-subir-lista").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      e.target.value = "";
-      if (f) subirLista(f);
-    });
-    $("pi-elo-nacional").addEventListener("click", buscarEloNacional);
-    $("pi-buscar-jugador").addEventListener("input", (e) => { estado.filtroJugador = e.target.value; pintarJugadores(); });
-    $("pi-ver-copiar").addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText($("pi-ver-direccion").textContent); Avisos.avisar(tx("enlaceCopiado")); }
-      catch (e) { Avisos.avisar(tx("noCopia"), { tipo: "error" }); }
-    });
-    $("pi-ver-en-vivo").addEventListener("change", async (e) => {
-      if (e.target.checked) { if (!(await activarEnVivo())) return; } else desactivarEnVivo();
-      if (estado.ronda != null) compartirLectura(estado.ronda);
-    });
-    $("pi-ver-en-vivo-nuevo-codigo").addEventListener("click", async () => {
-      desactivarEnVivo();
-      t().liveCodigo = nuevoCodigoVivo();
-      guardar();
-      $("pi-ver-en-vivo").checked = true;
-      if (await activarEnVivo() && estado.ronda != null) compartirLectura(estado.ronda);
-    });
-    $("pi-clas-institucion").addEventListener("change", (e) => { estado.filtroInstitucion = e.target.value; pintarClasificacion(); });
-    $("pi-cruzada-institucion").addEventListener("change", (e) => { estado.filtroInstitucion = e.target.value; pintarCruzada(); });
-    $("pi-clas-pdf").addEventListener("click", () => bajarPDF($("pi-clas-pdf"), datosClasificacionPDF, "clasificacion"));
-    $("pi-cruzada-pdf").addEventListener("click", () => bajarPDF($("pi-cruzada-pdf"), datosCruzadaPDF, "cruzada"));
-
-    document.querySelectorAll(".pi-imprimir").forEach((b) => b.addEventListener("click", () => window.print()));
-    $("pi-bajar-trf").addEventListener("click", () => {
-      try { bajar(nombreArchivo(".trf"), trfDelTorneo()); }
-      catch (e) { Avisos.avisar(e.message, { tipo: "error" }); }
-    });
-    $("pi-bajar-json").addEventListener("click", () => bajar(nombreArchivo(".json"), JSON.stringify(t(), null, 1), "application/json"));
-    $("pi-bajar-jugadores").addEventListener("click", () => {
-      const v = t();
-      if (!v.jugadores.length) { Avisos.avisar(tx("sinJugadoresQueExportar"), { tipo: "error" }); return; }
-      const orden = T.ordenInicial(v);
-      const filas = orden.map((id) => {
-        const j = jugador(id);
-        return [j.nombre, j.institucion || "", Number(j.elo) > 0 ? j.elo : "", j.titulo || "", j.fed || "", j.fideId || "", j.categoria || ""];
-      });
-      CsvExcel.bajar(nombreArchivo("-jugadores.csv"), [tx("nombre"), tx("institucion"), "Elo", tx("titulo"), tx("fed"), tx("fideId"), tx("categoria")], filas);
-    });
-    $("pi-borrar").addEventListener("click", async () => {
-      const ok = await Avisos.confirmar(tx("confirmarBorrar", { n: t().nombre || tx("sinNombre") }), { aceptar: tx("borrarTorneo"), peligro: true });
-      if (!ok) return;
-      quitar(PREFIJO + estado.id);
-      estado.lista = estado.lista.filter((x) => x.id !== estado.id);
+  function escribirSinNube(clave, v) { try { localStorage.setItem(clave, v); return true; } catch (e) { return false; } }
+  const nubeLocal = {
+    ids: () => estado.lista.map((x) => x.id),
+    texto: (id) => leer(PREFIJO + id),
+    poner(id, datos, info) {
+      if (!escribirSinNube(PREFIJO + id, JSON.stringify(datos))) return;
+      itemDeLista(id, datos, Number(info && info.actualizado) || Date.now());
+      escribirSinNube(CLAVE_LISTA, JSON.stringify(estado.lista));
+    },
+    sacar(id) {
+      try { localStorage.removeItem(PREFIJO + id); } catch (e) { /* nada */ }
+      estado.lista = estado.lista.filter((x) => x.id !== id);
+      escribirSinNube(CLAVE_LISTA, JSON.stringify(estado.lista));
+    },
+    // Lo de esta computadora cuando otra guardó el mismo torneo antes: queda
+    // como un torneo aparte, con otro nombre (y sí se sube).
+    copia(datos) {
+      const id = nuevoId();
+      datos.nombre = (datos.nombre || tx("sinNombre")) + " " + tx("nubeCopiaSufijo");
+      if (!escribir(PREFIJO + id, JSON.stringify(datos))) return null;
+      itemDeLista(id, datos, Date.now());
       escribir(CLAVE_LISTA, JSON.stringify(estado.lista));
-      const otro = estado.lista.slice().sort((a, b) => b.actualizado - a.actualizado)[0];
-      if (!otro || !abrir(otro.id)) crear();
-      pintarTodo();
-      Avisos.avisar(tx("borrado"));
-    });
-    $("pi-abrir").addEventListener("change", (e) => leerArchivo(e.target, (nombre, texto) => {
-      try { abrirTexto(nombre, texto); } catch (x) { Avisos.avisar(tx("noAbre", { e: x.message }), { tipo: "error" }); }
-    }));
-    $("pi-fpc").addEventListener("click", () => {
-      const texto = $("pi-fpc-texto").value;
-      if (!texto.trim()) { Avisos.avisar(tx("pegaTrf"), { tipo: "error" }); return; }
-      comprobarTexto(texto);
-    });
-    $("pi-fpc-este").addEventListener("click", () => {
-      if (t().sistema !== "suizo") { Avisos.avisar(tx("soloSuizo"), { tipo: "info" }); return; }
-      try { const trf = trfDelTorneo(); $("pi-fpc-texto").value = trf; comprobarTexto(trf); }
-      catch (e) { Avisos.avisar(e.message, { tipo: "error" }); }
-    });
-    $("pi-fpc-archivo").addEventListener("change", (e) => leerArchivo(e.target, (n, texto) => { $("pi-fpc-texto").value = texto; comprobarTexto(texto); }));
-    const semilla = () => {
-      const s = Math.round(Number($("pi-rtg-semilla").value));
-      if (s >= 1) return s;
-      const nueva = 1 + Math.floor(Math.random() * 999999);
-      $("pi-rtg-semilla").value = nueva;
-      return nueva;
-    };
-    $("pi-rtg").addEventListener("click", async () => {
-      const s = semilla();
-      try { bajar("azar-" + s + ".trf", await motor.generar(s)); }
-      catch (e) { Avisos.avisar(tx("errorMotor", { e: e.message }), { tipo: "error" }); }
-    });
-    $("pi-rtg-abrir").addEventListener("click", async () => {
-      const s = semilla();
-      try {
-        const nuevo = T.deTrf(await motor.generar(s));
-        nuevo.nombre = tx("torneoAzar", { s });
-        crear(nuevo);
-        estado.ficha = "clasificacion";
-        pintarTodo();
-        Avisos.avisar(tx("abierto", { n: nuevo.nombre }));
-      } catch (e) { Avisos.avisar(tx("errorMotor", { e: e.message }), { tipo: "error" }); }
-    });
-  }
-
-  function arrancar() {
-    // El enlace de solo lectura (#ver= o #vivo=) no toca nada del torneo
-    // guardado en este navegador: ni lo lee ni lo pisa. Es una página
-    // distinta adentro de la misma página.
-    if (location.hash.startsWith("#ver=")) {
-      $("pi-editor").hidden = true;
-      PareoVer.iniciar(location.hash.slice(5), idioma);
-      return;
+      return id;
+    },
+  };
+  const torneoVacio = (y) => !y || (!y.nombre && !(y.jugadores || []).length && !(y.rondas || []).length);
+  function alTraerDeLaNube(c) {
+    let cambiarAbierto = c.quitados.includes(estado.id);
+    // El torneo vacío que esta computadora creó al abrir sobra cuando llegan
+    // los de la cuenta.
+    if (c.traidos.length && !c.traidos.includes(estado.id) && torneoVacio(estado.t)) {
+      nubeLocal.sacar(estado.id);
+      cambiarAbierto = true;
     }
-    if (location.hash.startsWith("#vivo=")) {
-      $("pi-editor").hidden = true;
-      PareoVer.iniciarVivo(location.hash.slice(6), idioma);
-      return;
-    }
-    if (!FICHAS.includes(estado.ficha)) estado.ficha = "jugadores";
-    const ultimo = leer("pareo_abierto_v1");
-    if (!(ultimo && abrir(ultimo))) {
-      const otro = estado.lista.slice().sort((a, b) => b.actualizado - a.actualizado)[0];
+    if (cambiarAbierto) {
+      const otro = listaOrdenada()[0];
       if (!(otro && abrir(otro.id))) crear();
+    } else if (c.traidos.includes(estado.id)) {
+      // El abierto, con lo que trajo la cuenta, sin cortar lo que está
+      // compartido en vivo (abrir() lo apagaría).
+      const y = leerJSON(PREFIJO + estado.id, null);
+      if (y) {
+        estado.t = T.nuevo(y);
+        estado.ultimoGuardado = JSON.stringify(estado.t);
+        if (estado.ronda != null && estado.ronda >= estado.t.rondas.length) estado.ronda = null;
+        if (estado.enVivo) Pagina.difundirEnVivo();
+        Avisos.avisar(tx("nubeAbiertoNuevo", { t: estado.t.nombre || tx("sinNombre") }));
+      }
     }
-    enganchar();
     pintarTodo();
+    const traidos = c.traidos.filter((id) => id !== estado.id || cambiarAbierto).length;
+    if (traidos) Avisos.avisar(tx("nubeTraidos", { n: traidos }));
+    if (c.copias.length) Avisos.avisar(tx("nubeCopias", { n: c.copias.length }), { duracion: 20000 });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
-  else arrancar();
+  // La barra de estado de abajo, como la de un programa de computadora: el
+  // torneo abierto, cuántos juegan, por qué ronda va y cuándo se guardó.
+  function pintarEstado() {
+    const barra = $("pi-barra-estado");
+    if (!barra) return;
+    const v = estado.t;
+    if (!v) { barra.replaceChildren(); pintarResumen(); return; }
+    const n = v.jugadores.length;
+    const total = T.rondasDelTorneo(v);
+    const r = v.rondas.length;
+    const partes = [
+      v.nombre || tx("estadoSinNombre"),
+      n === 1 ? tx("estadoUnJugador") : tx("estadoJugadores", { n }),
+      r ? tx("estadoRonda", { r, total: Math.max(total, r) }) : tx("estadoSinRondas"),
+    ];
+    if (estado.guardadoEn) partes.push(tx("estadoGuardado", { h: horaCR(estado.guardadoEn) }));
+    barra.replaceChildren(...partes.map((texto) => el("span", { texto })));
+    pintarResumen();
+  }
+
+  // ---------- «Lo siguiente», la portada y lo que dice cada parte ----------
+  // Lo que toca hacer ahora con el torneo abierto, en una frase y con el botón
+  // para hacerlo: arriba de cada parte (#pi-siguiente) y en grande en la
+  // Portada. Ver «Pareo Integral con el aspecto del panel de la Academia» en
+  // docs/decisiones/juegos-y-torneos.md.
+  function mesasDe(R) {
+    const conMesa = R.mesas.filter((m) => m.n);
+    return { total: conMesa.length, faltan: conMesa.filter((m) => !T.rondaCompleta({ mesas: [m] })).length };
+  }
+  function irARonda(r, buscarPendiente) {
+    estado.ronda = r;
+    irA("rondas");
+    const sel = buscarPendiente && [...document.querySelectorAll("#pi-ronda select[data-resultado]")].find((s) => !s.value && s.checkVisibility());
+    const publicar = $("pi-publicar-ronda");
+    if (sel) sel.focus();
+    else if (publicar) publicar.focus();
+    else $("pi-f-rondas").focus();
+  }
+  function primeroDeLaClasificacion(v) {
+    const k = rondasCompletas();
+    if (!k || !v.jugadores.length) return null;
+    try {
+      const f = E.clasificacion(hasta(k), v.sistema === "eliminacion" ? [] : v.desempates)[0];
+      const j = f && jugador(f.id);
+      return j ? { nombre: j.nombre, puntos: puntosTexto(f.puntos) } : null;
+    } catch (e) { return null; }
+  }
+  function loSiguiente() {
+    const v = estado.t;
+    const n = v.jugadores.length;
+    const hay = v.rondas.length;
+    const total = totalRondas();
+    if (!n) {
+      return { titulo: tx("sigAgregarT"), detalle: tx("sigAgregarD"), ficha: "jugadores",
+        botones: [
+          { texto: tx("sigAgregarBoton"), hacer: () => { irA("jugadores"); $("pi-form-jugador").elements.nombre.focus(); } },
+          { texto: tx("sigSubirBoton"), hacer: () => { irA("torneo"); $("pi-subir-lista").focus(); } },
+        ] };
+    }
+    const ultima = hay ? v.rondas[hay - 1] : null;
+    // La ronda en revisión: lo que sigue es publicarla (nadie más la ve).
+    if (ultima && ultima.borrador) {
+      return { titulo: tx("sigPublicarT", { r: hay }), detalle: tx("sigPublicarD"), ficha: "rondas", ronda: hay - 1, alerta: true,
+        botones: [{ texto: tx("sigPublicarBoton", { r: hay }), hacer: () => irARonda(hay - 1) }] };
+    }
+    if (ultima && !T.rondaCompleta(ultima)) {
+      const m = mesasDe(ultima);
+      return { titulo: tx("sigResultadosT", { r: hay }), detalle: tx(m.faltan === 1 ? "sigResultadosD1" : "sigResultadosD", { k: m.faltan, m: m.total }), ficha: "rondas", ronda: hay - 1, alerta: true,
+        botones: [
+          { texto: tx("sigResultadosBoton"), hacer: () => irARonda(hay - 1, true) },
+          { texto: tx("sigClasBoton"), hacer: () => irA("clasificacion") },
+        ] };
+    }
+    if (hay < total) {
+      return { titulo: tx("sigEmparejarT", { r: hay + 1 }), detalle: hay ? tx("sigEmparejarD", { p: hay }) : tx(n === 1 ? "sigEmparejar1D1" : "sigEmparejar1D", { n }), ficha: "rondas", ronda: hay,
+        botones: [
+          { texto: tx("sigEmparejarBoton", { r: hay + 1 }), hacer: () => irARonda(hay) },
+          hay ? { texto: tx("sigClasBoton"), hacer: () => irA("clasificacion") } : { texto: tx("sigRevisarBoton"), hacer: () => irA("jugadores") },
+        ] };
+    }
+    const primero = primeroDeLaClasificacion(v);
+    return { titulo: tx("sigTerminadoT"), detalle: primero ? tx("sigTerminadoD", { j: primero.nombre, p: primero.puntos }) : tx("sigTerminadoD0"), ficha: "clasificacion",
+      botones: [
+        { texto: tx("sigClasBoton"), hacer: () => irA("clasificacion") },
+        { texto: tx("bajarTrf"), hacer: () => irA("archivos") },
+      ] };
+  }
+  // La tira de arriba de cada parte: lo siguiente y su botón (en la parte a la
+  // que ya lleva el botón, sin botón). En la Portada no va: ahí está en grande.
+  function pintarSiguiente() {
+    const caja = $("pi-siguiente");
+    if (!caja) return;
+    const v = estado.t;
+    if (!v || estado.ficha === "inicio") { caja.hidden = true; caja.replaceChildren(); return; }
+    const s = loSiguiente();
+    const aqui = s.ficha === estado.ficha && (s.ronda == null || s.ronda === estado.ronda);
+    const b = s.botones[0];
+    caja.className = "pi-siguiente no-imprimir" + (s.alerta ? " pi-siguiente-alerta" : "");
+    caja.replaceChildren(...[
+      el("span", { class: "pi-siguiente-etiqueta", texto: tx("sigEtiqueta") }),
+      el("span", { class: "pi-siguiente-texto" }, el("b", { texto: s.titulo }), " ", s.detalle),
+      aqui ? null : el("button", { type: "button", class: "pi-boton-rosa", onclick: b.hacer }, b.texto)].filter(Boolean));
+    caja.hidden = false;
+  }
+  // Lo que dice cada parte en la barra lateral: cuántos juegan y cómo va la ronda.
+  function pintarInsignias() {
+    const v = estado.t;
+    const poner = (f, texto, alerta) => {
+      const s = document.querySelector("#pi-f-" + f + " .pi-insignia");
+      if (!s) return;
+      s.textContent = texto || "";
+      s.classList.toggle("pi-insignia-alerta", !!alerta);
+    };
+    if (!v) { for (const f of FICHAS) poner(f, ""); return; }
+    poner("jugadores", String(v.jugadores.length), !v.jugadores.length);
+    const hay = v.rondas.length;
+    const total = Math.max(totalRondas(), hay);
+    const ultima = hay ? v.rondas[hay - 1] : null;
+    const faltan = ultima && !T.rondaCompleta(ultima) ? mesasDe(ultima).faltan : 0;
+    poner("rondas", hay ? tx("insRondas", { r: hay, t: total }) + (faltan ? " · " + tx("insFaltan", { k: faltan }) : "") : (v.jugadores.length ? tx("porEmparejar") : ""), !!faltan);
+    poner("clasificacion", rondasCompletas() ? tx("insTras", { r: rondasCompletas() }) : "");
+  }
+  function pintarResumen() {
+    pintarInsignias();
+    pintarSiguiente();
+    if (estado.ficha === "inicio") pintarInicio();
+  }
+
+  // La Portada: «Lo siguiente» en grande, seis tarjetas de color que llevan a
+  // su parte (cada una con el dato escrito: el color nunca va solo) y «Lo que
+  // viene», la lista de las rondas.
+  // El color de la tarjeta de Resultados (el dato también va escrito).
+  const COLOR_FALTA = "naranja", COLOR_LISTO = "verde";
+  function pintarInicio() {
+    const caja = $("pi-inicio");
+    if (!caja) return;
+    const v = estado.t;
+    if (!v) { caja.replaceChildren(); return; }
+    const s = loSiguiente();
+    const n = v.jugadores.length;
+    const hay = v.rondas.length;
+    const total = Math.max(totalRondas(), hay);
+    const sistema = { suizo: "sistemaSuizoCorto", todos: "sistemaTodosCorto", scheveningen: "sistemaSchevCorto", eliminacion: "sistemaElimCorto", keizer: "sistemaKeizerCorto" }[v.sistema];
+    const chips = [
+      sistema ? tx(sistema) : null,
+      total ? tx(total === 1 ? "iniUnaRonda" : "iniRondas", { n: total }) : null,
+      v.ritmo || null,
+      v.fechaInicio ? fechaCorta(v.fechaInicio) : null,
+      v.ciudad || null,
+    ].filter(Boolean);
+    const heroe = el("div", { class: "pi-heroe" },
+      el("p", { class: "pi-heroe-nombre", texto: v.nombre || tx("estadoSinNombre") }),
+      chips.length ? el("ul", { class: "pi-chips", "aria-label": tx("iniDatos") }, chips.map((c) => el("li", { texto: c }))) : null,
+      el("p", { class: "pi-heroe-etiqueta", texto: tx("sigEtiqueta") }),
+      el("h2", { texto: s.titulo }),
+      el("p", { class: "pi-heroe-detalle", texto: s.detalle }),
+      el("div", { class: "pi-heroe-botones" }, s.botones.map((b, i) =>
+        el("button", { type: "button", class: i === 0 ? "pi-boton-rosa" : "pi-boton-blanco", onclick: b.hacer }, b.texto)),
+        hay && !E.esDeEquipos(v) ? el("button", { type: "button", id: "pi-inicio-proyectar", class: "pi-boton-blanco", onclick: () => abrirProyector("ronda", "pi-inicio-proyectar") }, el("span", { "aria-hidden": "true", texto: "📽️ " }), tx("proyBoton")) : null));
+
+    const ultima = hay ? v.rondas[hay - 1] : null;
+    const m = ultima ? mesasDe(ultima) : null;
+    const primero = primeroDeLaClasificacion(v);
+    const sala = (color, icono, titulo, numero, detalle, hacer) => el("button", { type: "button", class: "pi-sala pi-sala-" + color, onclick: hacer },
+      el("span", { class: "pi-sala-icono", "aria-hidden": "true", texto: icono }),
+      el("span", { class: "pi-sala-titulo", texto: titulo }),
+      el("span", { class: "pi-sala-numero", texto: numero }),
+      el("span", { class: "pi-sala-detalle", texto: detalle }));
+    const salas = el("div", { class: "pi-salas" },
+      sala("azul", "👥", tx("fJugadores"), String(n), tx("iniJugadoresDet"), () => irA("jugadores")),
+      sala("turquesa", "♟️", tx("iniRonda"), hay ? tx("insRondas", { r: hay, t: total }) : "—", hay ? tx("iniRondaDet") : tx("iniSinEmpezar"), () => irARonda(Math.max(0, hay - 1))),
+      sala(m && m.faltan ? COLOR_FALTA : COLOR_LISTO, "✍️", tx("iniResultados"), !m ? "—" : m.faltan ? tx("insFaltan", { k: m.faltan }) : tx("iniCompletos"), m ? tx("iniResultadosDet", { r: hay }) : tx("iniSinEmpezar"), () => irARonda(Math.max(0, hay - 1), true)),
+      sala("rojo", "🏆", tx("iniPrimero"), primero ? primero.nombre : "—", primero ? tx("iniPuntos", { p: primero.puntos }) : tx("iniSinResultados"), () => irA("clasificacion")),
+      sala("morado", "📲", tx("iniVivo"), estado.enVivo ? tx("iniVivoSi") : tx("iniVivoNo"), tx("verDesdeElCelular"), () => irARonda(Math.max(0, hay - 1))),
+      sala("pizarra", "📁", tx("fArchivos"), "TRF", tx("iniArchivosDet"), () => irA("archivos")));
+
+    const items = [];
+    const enJuego = ultima && !T.rondaCompleta(ultima);
+    for (let r = 0; r < total; r++) {
+      let texto, clase = null;
+      if (r < hay) {
+        const mr = mesasDe(v.rondas[r]);
+        if (mr.faltan) { texto = tx("iniVieneJuego", { k: mr.faltan }); clase = "pi-viene-ahora"; }
+        else texto = tx("iniVieneJugada");
+      } else if (r === hay) { texto = tx("porEmparejar"); if (!enJuego) clase = "pi-viene-ahora"; }
+      else texto = tx("iniVieneLuego");
+      items.push(el("li", { class: clase }, el("span", { class: "pi-viene-que", texto: tx("rondaN", { r: r + 1 }) }), el("span", { class: "pi-viene-det", texto })));
+    }
+    // Las que ya se jugaron, salvo las dos últimas, se juntan en una línea.
+    const jugadas = Math.max(0, Math.min(hay, total) - 2);
+    const lista = jugadas > 1
+      ? [el("li", {}, el("span", { class: "pi-viene-que", texto: tx("iniVieneAntes", { n: jugadas }) }), el("span", { class: "pi-viene-det", texto: tx("iniVieneJugadas") }))].concat(items.slice(jugadas))
+      : items;
+    lista.push(el("li", {}, el("span", { class: "pi-viene-que", texto: tx("iniVieneFin") }), el("span", { class: "pi-viene-det", texto: tx("iniVieneFinDet") })));
+    const viene = el("section", { class: "pi-viene", "aria-labelledby": "pi-viene-titulo" },
+      el("h2", { id: "pi-viene-titulo", texto: tx("iniViene") }), el("ol", {}, lista));
+
+    caja.replaceChildren(el("div", { class: "pi-portada" }, el("div", { class: "pi-portada-principal" }, heroe, salas), viene));
+  }
+  function fechaCorta(iso) {
+    const [a, mes, d] = String(iso).split("-").map(Number);
+    if (!a || !mes || !d) return iso;
+    // Un día de calendario: se arma a mediodía UTC y se muestra en hora de Costa Rica.
+    return new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-CR", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Costa_Rica" }).format(new Date(Date.UTC(a, mes - 1, d, 12)));
+  }
+
+  // ---------- La ronda y los resultados en el proyector (js/pareo/proyectar.js) ----------
+  // El modelo ya trae todo escrito (nombres, puntos antes de la ronda y el
+  // resultado corto): proyectar.js solo lo pinta. La ronda que se abrió;
+  // si era la última, sigue a la última (al emparejar la siguiente, pasa sola).
+  //
+  // Pantalla dividida: un segundo torneo guardado en este navegador (otro de
+  // la misma categoría del evento, por ejemplo) en la otra mitad. Se elige en
+  // el proyector y se recuerda; cada mitad se arma por su id (el abierto sale
+  // de la memoria, el otro de lo guardado), así que cambiar de torneo en Pareo
+  // para anotar sus resultados no cambia lo que se proyecta.
+  const CLAVE_PROY_LADO = "pareo_proyectar_lado_v1";
+  const proy = { ronda: null, seguirUltima: true, id: null, lado: null };
+  const torneoPorId = (id) => (id === estado.id ? estado.t : (id ? leerJSON(PREFIJO + id, null) : null));
+  function modeloDe(v, rondaFija) {
+    // La ronda en revisión no se proyecta: la sala la ve al publicarla.
+    v = T.publico(v);
+    const hay = v.rondas.length;
+    const r = rondaFija == null || rondaFija >= hay ? hay - 1 : rondaFija;
+    let k = 0;
+    while (k < hay && T.rondaCompleta(v.rondas[k])) k++;
+    const de = (id) => v.jugadores.find((j) => j.id === id) || {};
+    const nombre = (id) => de(id).nombre || "?";
+    const base = { torneo: v.grupo || v.nombre || tx("estadoSinNombre"), mesas: [], totalMesas: 0, faltan: 0,
+      rondaTitulo: tx("fRondas"), clasTitulo: k ? tx("proyClasTras", { r: k }) : tx("fClasificacion"), clasificacion: [],
+      bye: tx("proyBye", { p: puntosTexto((v.puntos || {}).bye == null ? 1 : v.puntos.bye) }) };
+    if (k && v.jugadores.length) {
+      try {
+        base.clasificacion = E.clasificacion(Object.assign({}, v, { rondas: v.rondas.slice(0, k) }), v.sistema === "eliminacion" ? [] : v.desempates).map((f) => {
+          const j = de(f.id);
+          return { p: f.puesto, nombre: (j.nombre || "?") + (j.titulo ? " (" + j.titulo + ")" : ""), inst: j.institucion || "", pts: puntosTexto(f.puntos) };
+        });
+      } catch (e) { base.clasificacion = []; }
+    }
+    if (r < 0) return base;
+    const R = v.rondas[r];
+    const antes = (id) => puntosTexto(T.puntosHasta(v, id, r));
+    const m = mesasDe(R);
+    return Object.assign(base, {
+      rondaTitulo: tx("proyRonda", { r: r + 1 }) + (v.sistema === "eliminacion" ? " · " + Pagina.nombreRondaElim(v, r) : ""),
+      totalMesas: m.total, faltan: m.faltan,
+      mesas: R.mesas.map((x, i) => ({ mesa: V.mesaFisica(v, i), r: x.r || null, rTexto: x.r ? tx("corto_" + x.r) : "",
+        b: { nombre: nombre(x.b), pts: antes(x.b) }, n: x.n === null ? null : { nombre: nombre(x.n), pts: antes(x.n) } })),
+    });
+  }
+  // Los torneos que pueden ir en la otra mitad: los individuales guardados en
+  // este navegador, primero los del mismo evento.
+  function torneosParaElLado() {
+    const yo = torneoPorId(proy.id);
+    const ev = yo && yo.evento ? yo.evento.id : null;
+    return estado.lista.filter((x) => x.id !== proy.id).map((x) => ({ x, y: torneoPorId(x.id) }))
+      .filter(({ y }) => y && !E.esDeEquipos(y))
+      .sort((a, b) => ((b.y.evento && b.y.evento.id === ev) - (a.y.evento && a.y.evento.id === ev)) || (b.x.actualizado || 0) - (a.x.actualizado || 0))
+      .map(({ x, y }) => ({ id: x.id, nombre: y.grupo || y.nombre || tx("estadoSinNombre") }));
+  }
+  // Uno o dos modelos (el del lado, si se eligió y sigue guardado).
+  function modelosProyector() {
+    const yo = torneoPorId(proy.id) || t();
+    const lado = proy.lado ? torneoPorId(proy.lado) : null;
+    // Con dos torneos, cada mitad sigue su última ronda.
+    const lista = [modeloDe(yo, lado || proy.seguirUltima ? null : proy.ronda)];
+    if (lado && !E.esDeEquipos(lado)) lista.push(modeloDe(lado, null));
+    return lista;
+  }
+  function textosProyector() {
+    const claves = ["proyTitulo", "proyResultados", "proyCompleta", "proyEnJuego", "proyPagina", "proyCambiaSola", "proyPausado", "proyPausar", "proySeguir",
+      "proyAnterior", "proySiguiente", "proyVerClas", "proyVerRonda", "proySalir", "proyClasSin", "proyAyuda", "proyBlancas", "proyNegras", "proyMesa",
+      "proyResultado", "proyLado", "proyLadoNinguno", "proyMarca"];
+    return Object.fromEntries(claves.map((c) => [c, X.t(idioma, c)]));
+  }
+  function opcionesProyector(vista, volver) {
+    return { textos: textosProyector(), vista, volver, marca: "img/marca-agua-ajedrez-integral.png",
+      torneos: torneosParaElLado(), lado: proy.lado || "",
+      alElegirLado: (id) => {
+        proy.lado = id || null;
+        escribir(CLAVE_PROY_LADO, JSON.stringify(Object.assign(leerJSON(CLAVE_PROY_LADO, {}) || {}, { [proy.id]: proy.lado })));
+        PareoProyectar.actualizar(modelosProyector(), { torneos: torneosParaElLado(), lado: proy.lado || "" });
+      } };
+  }
+  function abrirProyector(vista, volver) {
+    const v = t();
+    // Desde la Portada, o con la ronda por emparejar abierta: la última emparejada.
+    proy.seguirUltima = volver === "pi-inicio-proyectar" || estado.ronda == null || estado.ronda >= v.rondas.length - 1;
+    proy.ronda = estado.ronda;
+    proy.id = estado.id;
+    const recordado = (leerJSON(CLAVE_PROY_LADO, {}) || {})[proy.id];
+    proy.lado = recordado && torneosParaElLado().some((x) => x.id === recordado) ? recordado : null;
+    PareoProyectar.abrir(modelosProyector(), opcionesProyector(vista, volver));
+  }
+  function actualizarProyector() {
+    if (window.PareoProyectar && PareoProyectar.abierto() && estado.t) PareoProyectar.actualizar(modelosProyector());
+  }
+
+  // Los menús de botones (<details class="pi-menu">): se cierran al elegir,
+  // al tocar afuera y con Escape, y nunca queda más de uno abierto.
+  function engancharMenus() {
+    document.addEventListener("click", (e) => {
+      const dentro = e.target.closest("details.pi-menu");
+      for (const d of document.querySelectorAll("details.pi-menu[open]")) {
+        if (d !== dentro) d.open = false;
+        else if (e.target.closest(".pi-menu-lista button")) d.open = false;
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const abierto = document.querySelector("details.pi-menu[open]");
+      if (!abierto) return;
+      abierto.open = false;
+      abierto.querySelector("summary").focus();
+    });
+  }
+  // Un menú de botones; los que vienen nulos no se ponen, y sin ninguno no hay menú.
+  function menuDeBotones(id, etiqueta, botones) {
+    const lista = botones.filter(Boolean);
+    if (!lista.length) return null;
+    for (const b of lista) b.className = "pi-menu-item";
+    return el("details", { id, class: "pi-menu no-imprimir" }, el("summary", { class: C.botonSec }, etiqueta), el("div", { class: "pi-menu-lista" }, lista));
+  }
+
+  // Si el torneo cambia el Elo de quien juega: lo dice la lista pública.
+  const VALIDO_ELO = ["fide", "nacional", "no"];
+  // La provincia: la lista pública agrupa y filtra por ella (si no se dice,
+  // la base la deduce de la ciudad: public.pareo_provincia).
+  const PROVINCIAS = ["San José", "Alajuela", "Cartago", "Heredia", "Guanacaste", "Puntarenas", "Limón"];
+
+  const horaCR = (ms) => (window.HoraCR ? HoraCR.hora(ms) : new Date(ms).toLocaleTimeString("es-CR", { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" }));
+
+  Object.assign(Pagina, { T, G, E, V, X, motor, CLAVE_LISTA, CLAVE_IDIOMA, CLAVE_FICHA, PREFIJO,
+    CLAVE_MODO_JDE, C, leer, escribir, quitar, leerJSON, $, el, tx, estado, apagarEnVivo, nuevoCodigoVivo,
+    normalizarBusqueda, nuevoId, idJugador, guardar, CLAVE_SONIDO, sonar, abrir, crear, t, jugador, nombreDe,
+    rondasCompletas, totalRondas, hasta, formatoNum, puntosTexto, nombreArchivo, bajar, FICHAS, irA,
+    pintarArchivar, quitarArchivados, pintarLista, cambiarFiltroEvento, pintarTodo, nubeLocal,
+    alTraerDeLaNube, engancharMenus, menuDeBotones, abrirProyector, actualizarProyector, VALIDO_ELO, PROVINCIAS, horaCR });
+  Object.defineProperty(Pagina, "idioma", { get: () => idioma, set: (x) => { idioma = x; } });
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

@@ -12,6 +12,9 @@
 
         let session = null, profile = null, isTeacher = false;
         const playerNames = {};
+        // Las partidas terminadas que no cuadraron al revisarlas (las lee solo
+        // su profe o administración: lo decide la RLS de partidas_revision).
+        let revisiones = {};
 
         // Tiempo asignado a cada jugador (reloj tipo Fischer). La lista vive en
         // js/ritmos.js, la misma de los torneos y del formulario del profesor.
@@ -50,6 +53,13 @@
                 '<p class="text-xs text-accent-700 dark:text-accent-400 font-semibold uppercase mb-1">' + variantLabel(variantId) + ' · ⏱️ ' + timeControlLabel(row.initial_seconds, row.increment_seconds) + '</p>' +
                 '<h3 class="font-semibold text-brand-800 dark:text-white text-sm">' + playersLine + '</h3>' +
                 '<p class="text-xs text-brand-450 dark:text-brand-350 mt-1">' + fmtDateTime(row.created_at) + (row.status === "finished" ? " · " + resultLabel(row) : "") + '</p>';
+            const revision = !is4p && revisiones[row.id];
+            if (revision && !revision.revisada_en) {
+                const aviso = document.createElement("p");
+                aviso.className = "text-xs font-semibold text-red-700 dark:text-red-300 mt-1";
+                aviso.textContent = "⚠️ Para revisar: " + PartidaRevision.texto(revision);
+                info.appendChild(aviso);
+            }
             const actions = document.createElement("div");
             actions.className = "flex items-center gap-2 shrink-0";
             // Si el profesor es uno de los jugadores no viene a mirar: viene a
@@ -88,6 +98,19 @@
                 });
                 actions.appendChild(endBtn);
             }
+            if (revision && !revision.revisada_en) {
+                const revisadaBtn = document.createElement("button");
+                revisadaBtn.type = "button";
+                revisadaBtn.className = "text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors";
+                revisadaBtn.textContent = "Ya la revisé";
+                revisadaBtn.addEventListener("click", async () => {
+                    revisadaBtn.disabled = true;
+                    const { error } = await sb.rpc("marcar_partida_revisada", { p_room_id: row.id });
+                    if (error) { revisadaBtn.disabled = false; Avisos.avisar("No se pudo marcar: " + error.message); return; }
+                    await loadRooms();
+                });
+                actions.appendChild(revisadaBtn);
+            }
             if (isTeacher) {
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
@@ -102,6 +125,28 @@
             }
             card.append(info, actions);
             container.appendChild(card);
+        }
+
+        /* Lo que midieron las pantallas en sus partidas de los últimos 30 días
+           (ver «Cómo andan las partidas en línea»). Solo quien administra: la
+           base se lo niega a los demás, y entonces no se muestra nada. */
+        async function mostrarMediciones() {
+            const { data: m, error } = await sb.rpc("mediciones_de_partidas", { p_dias: 30 });
+            if (error || !m) return;
+            const seg = (ms) => ms == null ? "—" : (ms < 1000 ? ms + " ms" : (ms / 1000).toLocaleString("es-CR", { maximumFractionDigits: 1 }) + " s");
+            const lineas = !m.pantallas
+                ? ["En los últimos " + m.dias + " días ninguna pantalla mandó lo que midió."]
+                : [
+                    m.partidas + " partidas medidas (" + m.pantallas + " pantallas, " + m.jugadas + " jugadas del rival vistas) en los últimos " + m.dias + " días.",
+                    "La jugada del rival aparece, en la pantalla típica, en " + seg(m.mediana_ms) + "; el 95 % de las veces, en menos de " + seg(m.p95_ms) + ". La más lenta: " + seg(m.peor_ms) + ".",
+                    (m.por_canal_rapido == null ? "—" : m.por_canal_rapido + " %") + " de las jugadas llegaron por el canal rápido, antes de que la base las guardara.",
+                ];
+            lineas.push(m.recortes
+                ? "La base recortó " + m.recortes + " relojes de más (" + m.recortes_en_jugadas + " al mover); el mayor, " + Number(m.recorte_mayor_s).toLocaleString("es-CR", { maximumFractionDigits: 1 }) + " s."
+                : "La base no tuvo que recortar ningún reloj.");
+            const lista = document.getElementById("mediciones-lista");
+            lista.replaceChildren(...lineas.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+            document.getElementById("mediciones").classList.remove("hidden");
         }
 
         async function loadRooms() {
@@ -129,10 +174,25 @@
             const ongoing = all.filter((r) => r.status === "playing");
             const finished = all.filter((r) => r.status === "finished");
 
+            revisiones = {};
+            const terminadas = finished.filter((r) => r._table === "game_rooms").map((r) => r.id);
+            if (isTeacher && terminadas.length) {
+                const { data: filas, error: errorRev } = await sb.from("partidas_revision")
+                    .select("room_id, motivo, jugada, detalle, revisada_en").in("room_id", terminadas);
+                if (errorRev) console.error(errorRev);
+                (filas || []).forEach((f) => { revisiones[f.room_id] = f; });
+            }
+
             const ongoingEl = document.getElementById("ongoing-list");
             ongoingEl.innerHTML = "";
             if (!ongoing.length) ongoingEl.innerHTML = '<p class="text-brand-450 dark:text-brand-350 text-sm">Todavía no hay partidas en curso.</p>';
             else ongoing.forEach((r) => renderRoomCard(r, ongoingEl));
+
+            // Las que hay que revisar no se esconden en la lista cerrada: el
+            // título lo dice y la lista se abre sola.
+            const pendientes = Object.values(revisiones).filter((f) => !f.revisada_en).length;
+            document.getElementById("para-revisar").textContent = pendientes ? " · " + pendientes + " para revisar" : "";
+            if (pendientes) document.getElementById("finished-list").closest("details").open = true;
 
             const finishedEl = document.getElementById("finished-list");
             finishedEl.innerHTML = "";
@@ -280,9 +340,11 @@
                    está adaptado), así que la frase se quedaba con un enlace que
                    no lleva a ningún lado. A ella se le ofrece jugar contra
                    Oscar en el Tablero, que sí se juega escribiendo. */
+                // Quien es de CCDR POCOCI juega contra la profe Pame (js/avatar-profe-oscar.js).
+                const BOT = window.AvatarProfeOscar && window.AvatarProfeOscar.PROFE === "pame" ? "la profe Pame" : "Oscar";
                 lista.innerHTML = document.documentElement.classList.contains("modo-ciego")
-                    ? '<p class="text-sm text-brand-450 dark:text-brand-350">Ahora mismo no hay nadie más en esta página. Si quieres jugar ya, puedes <a href="tablero.html" class="underline">jugar contra Oscar en el Tablero</a>.</p>'
-                    : '<p class="text-sm text-brand-450 dark:text-brand-350">Ahora mismo no hay nadie más en esta página. Si quieres jugar ya, está <a href="bot.html" class="underline">el bot de Oscar</a>.</p>';
+                    ? '<p class="text-sm text-brand-450 dark:text-brand-350">Ahora mismo no hay nadie más en esta página. Si quieres jugar ya, puedes <a href="tablero.html" class="underline">jugar contra ' + BOT + ' en el Tablero</a>.</p>'
+                    : '<p class="text-sm text-brand-450 dark:text-brand-350">Ahora mismo no hay nadie más en esta página. Si quieres jugar ya, está <a href="bot.html" class="underline">el bot de ' + BOT + '</a>.</p>';
                 return;
             }
             disponibles.forEach((p) => {
@@ -485,6 +547,51 @@
             banner.classList.remove("hidden");
             setTimeout(() => banner.classList.add("hidden"), 6000);
         }
+        /* La tarjeta de la preparación de rivales completa: abierta para quien
+           puede usarla (puedo_preparar_rivales: administración, el profesor
+           activado o el alumno que la canjeó), y para el alumno que todavía no
+           la tiene, la puerta a la tienda de puntos, donde se desbloquea con
+           15 000. Un profesor sin activar no ve nada: a él se la activa
+           administración. Ver «Desbloquearla con 15 000 puntos» en paneles.md. */
+        async function mostrarPreparacion() {
+            const tarjeta = document.getElementById("preparacion-completa");
+            const { data: puede } = await sb.rpc("puedo_preparar_rivales");
+            if (puede !== true) {
+                if (isTeacher) return;
+                tarjeta.href = "puntos-tienda.html";
+                document.getElementById("preparacion-completa-icono").textContent = "🔒";
+                document.getElementById("preparacion-completa-desc").textContent = "La herramienta completa de los profesores para estudiar a un rival. Se desbloquea para siempre con 15 000 Puntos Ajedrez en la tienda de puntos.";
+            }
+            tarjeta.classList.remove("hidden");
+            tarjeta.classList.add("block");
+        }
+
+        /* «Tu Elo de Ajedrez Integral»: uno por modalidad, de la más jugada a la
+           menos. Lo lleva la base; acá solo se lee lo propio (la RLS de
+           elo_juego) y se dice. */
+        async function mostrarMiElo() {
+            const caja = document.getElementById("mi-elo");
+            if (!caja || !window.EloJuego) return;
+            const filas = (await EloJuego.leer(sb, session.user.id)).filter((f) => f.partidas > 0);
+            filas.sort((a, b) => b.partidas - a.partidas);
+            const lista = document.getElementById("mi-elo-lista");
+            lista.replaceChildren();
+            filas.forEach((f) => {
+                const v = VARIANTS.find((x) => x.id === f.variant);
+                const elo = Math.round(Number(f.elo)), mejor = Math.round(Number(f.mejor));
+                const li = document.createElement("li");
+                const nombre = document.createElement("span");
+                nombre.className = "font-semibold";
+                nombre.textContent = v ? v.label : f.variant;
+                li.append(nombre, ": " + elo + " · " + f.partidas + (f.partidas === 1 ? " partida" : " partidas")
+                    + (mejor > elo ? " · tu mejor: " + mejor : "")
+                    + (f.partidas < EloJuego.PROVISIONAL ? " · todavía se está acomodando" : ""));
+                lista.appendChild(li);
+            });
+            document.getElementById("mi-elo-vacio").hidden = filas.length > 0;
+            caja.hidden = false;
+        }
+
         async function init() {
             const { data } = await sb.auth.getSession();
             session = data.session;
@@ -499,6 +606,9 @@
                 : "Torneos, TV en vivo, retos a quien esté en línea y tus partidas, en curso y terminadas.";
             // A quien arma torneos no se le dice «los que arma tu profesor».
             if (isTeacher) document.getElementById("torneos-desc").textContent = "Arma torneos para tus alumnos, con sus rondas y su tabla.";
+            if (profile.is_admin) mostrarMediciones();
+            mostrarPreparacion().catch((e) => console.error(e));
+            mostrarMiElo().catch((e) => console.error(e));
 
             // Quién está en línea y los retos: para todos, alumnos y profesores.
             await iniciarPresencia();
@@ -511,3 +621,5 @@
             document.getElementById("app").classList.remove("hidden");
         }
         init();
+
+/*! rev bfb5bbb0d2d82f9f */

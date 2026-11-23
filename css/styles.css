@@ -320,6 +320,33 @@ html[data-pieza="aro"] .chess-piece-svg.pieza-b,
 .dark .board-coords-files span {
   color: rgb(var(--c-brand-300, 159 179 200));
 }
+/* Coordenadas ADENTRO (preferencia «⤢», ClasesBoard.setCoordsAdentro): sin las dos
+   franjas de afuera el tablero se queda con todo el ancho del envoltorio, que es el
+   que lleva el tope. La letra va en la esquina de abajo a la derecha de la fila de
+   abajo y el número arriba a la izquierda de la columna de la izquierda, chiquitos,
+   para no tapar la pieza. Su color lo mide el tablero contra cada casilla
+   (_colorCoordsAdentro): 4,5:1 como mínimo. Cada tablero dibuja las dos; acá se
+   elige cuál se ve. */
+.coord-adentro { display: none; }
+html.coords-adentro .board-coords-outer { display: block; }
+html.coords-adentro .board-coords-ranks,
+html.coords-adentro .board-coords-files { display: none; }
+html.coords-adentro .coord-adentro {
+  display: block;
+  position: absolute;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+@media (min-width: 640px) { html.coords-adentro .coord-adentro { font-size: 12px; } }
+html.coords-adentro .coord-adentro-columna { right: 3px; bottom: 2px; }
+html.coords-adentro .coord-adentro-fila { left: 3px; top: 2px; }
+html.coords-adentro .coord-sobre-clara { color: var(--coord-en-clara, rgb(51 78 104)); }
+html.coords-adentro .coord-sobre-oscura { color: var(--coord-en-oscura, rgb(217 226 236)); }
+@media (forced-colors: active) { html.coords-adentro .coord-adentro { color: CanvasText; } }
 
 /* ===== Modo Adaptado (js/adaptive-mode.js) =====
  * Una capa de "modo lectura" sobre el mismo HTML/CSS del sitio: texto más
@@ -1615,6 +1642,191 @@ section:has(> .proyector-contenido) > #status-banner:empty { padding: 0; margin:
   .certificado-qr { width: 26mm; height: 26mm; }
 }
 
+/* ===== El diploma de un rango (certificado.html con curso 'rango:…') =====
+   Diseño de Gemini adaptado al sitio: marco azul con bisel dorado, papel
+   claro con la marca de agua de Ajedrez Integral (la misma imagen de los
+   PDF), medallón 3D con la pieza del rango y un sello. Sin fuentes de afuera
+   (las del sitio: Merriweather, Cinzel, Inter). Las medidas van en cqw (el
+   ancho del papel): se ve igual en pantalla y al imprimir en carta. Cada
+   rango cambia solo sus variables (.rango-<id>). Contraste: todo el texto va
+   en azul oscuro sobre el papel claro, o claro sobre el fondo oscuro de la
+   cinta (lo mide verificar-certificados.js). Ver «El diploma de rango» en
+   docs/decisiones/puntos-y-premios.md. */
+.certificado.es-diploma {
+  aspect-ratio: 11 / 8.5; background: #102a43; border-radius: 0.5rem; container-type: inline-size;
+  --dip-navy: #102a43; --dip-navy-oscuro: #091929; --dip-dorado: #f0b429; --dip-dorado-oscuro: #b47b09;
+  --dip-texto: #102a43; --dip-suave: #334e68;
+  --rango-metal: linear-gradient(145deg, #ffffff 0%, #94a3b8 48%, #334155 100%);
+  --rango-oscuro: #1e293b; --rango-brillo: rgba(100, 116, 139, 0.45);
+  --rango-cinta: linear-gradient(135deg, #1e293b 0%, #475569 100%); --rango-cinta-texto: #f8fafc; --rango-borde: #64748b;
+}
+.es-diploma.rango-peon { --rango-metal: linear-gradient(145deg, #f3d0b1 0%, #b87333 48%, #5c310e 100%); --rango-oscuro: #5c310e; --rango-brillo: rgba(184, 115, 51, 0.4); --rango-cinta: linear-gradient(135deg, #5c310e 0%, #9a5b25 100%); --rango-cinta-texto: #fff7ed; --rango-borde: #b87333; }
+.es-diploma.rango-alfil { --rango-metal: linear-gradient(145deg, #a7f3d0 0%, #10b981 45%, #064e3b 100%); --rango-oscuro: #064e3b; --rango-brillo: rgba(16, 185, 129, 0.4); --rango-cinta: linear-gradient(135deg, #064e3b 0%, #047857 100%); --rango-cinta-texto: #ecfdf5; --rango-borde: #059669; }
+.es-diploma.rango-torre { --rango-metal: linear-gradient(145deg, #dbeafe 0%, #3b82f6 45%, #1e3a8a 100%); --rango-oscuro: #1e3a8a; --rango-brillo: rgba(59, 130, 246, 0.4); --rango-cinta: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%); --rango-cinta-texto: #eff6ff; --rango-borde: #2563eb; }
+.es-diploma.rango-dama_rey { --rango-metal: linear-gradient(145deg, #fef9c3 0%, #f0b429 45%, #854d0e 100%); --rango-oscuro: #784f04; --rango-brillo: rgba(240, 180, 41, 0.5); --rango-cinta: linear-gradient(135deg, #784f04 0%, #a16207 100%); --rango-cinta-texto: #fefce8; --rango-borde: #d97706; }
+.es-diploma.rango-dragon { --rango-metal: linear-gradient(145deg, #fef08a 0%, #f97316 35%, #dc2626 70%, #7f1d1d 100%); --rango-oscuro: #7f1d1d; --rango-brillo: rgba(239, 68, 68, 0.55); --rango-cinta: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 60%, #9a3412 100%); --rango-cinta-texto: #fef2f2; --rango-borde: #dc2626; }
+
+.diploma-hoja {
+  position: absolute; inset: 0; display: flex; padding: 1.7cqw;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.25), inset 0 -3px 6px rgba(0, 0, 0, 0.6);
+  font-family: 'Inter', system-ui, sans-serif; color: var(--dip-texto);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.diploma-hoja[hidden] { display: none; }
+.diploma-bisel {
+  flex: 1; display: flex; padding: 0.6cqw; border-radius: 4px;
+  background: linear-gradient(135deg, #fce588 0%, #f0b429 25%, #9c6b08 50%, #f0b429 75%, #fce588 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+.diploma-marco {
+  flex: 1; display: flex; padding: 0.95cqw; border: 2px solid var(--rango-borde);
+  background: linear-gradient(160deg, var(--dip-navy) 0%, var(--dip-navy-oscuro) 100%);
+}
+.diploma-lienzo {
+  position: relative; flex: 1; overflow: hidden; isolation: isolate;
+  display: grid; grid-template-rows: auto 1fr auto; gap: 1cqw; padding: 2.4cqw 4.2cqw;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fdfbf7 65%, #efe9dc 100%);
+  border: 1px solid rgba(180, 123, 9, 0.45);
+  box-shadow: inset 0 0 35px rgba(16, 42, 67, 0.08), inset 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+/* La marca de agua: la imagen de siempre, repetida en diagonal y muy tenue. */
+.diploma-lienzo::before {
+  content: ""; position: absolute; inset: -50%; z-index: -1; pointer-events: none;
+  background: url("../img/marca-agua-ajedrez-integral.png") repeat center / 13cqw auto;
+  opacity: 0.045; transform: rotate(-24deg);
+}
+.diploma-esquina { position: absolute; width: 3.2cqw; height: 3.2cqw; border: 3px solid var(--dip-dorado-oscuro); pointer-events: none; }
+.diploma-esquina::after {
+  content: ""; position: absolute; width: 0.95cqw; height: 0.95cqw; background: var(--rango-metal);
+  border: 1px solid var(--dip-navy); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.diploma-esquina-ai { top: 1cqw; left: 1cqw; border-right: 0; border-bottom: 0; }
+.diploma-esquina-ad { top: 1cqw; right: 1cqw; border-left: 0; border-bottom: 0; }
+.diploma-esquina-bi { bottom: 1cqw; left: 1cqw; border-right: 0; border-top: 0; }
+.diploma-esquina-bd { bottom: 1cqw; right: 1cqw; border-left: 0; border-top: 0; }
+.diploma-esquina-ai::after { top: 0.4cqw; left: 0.4cqw; }
+.diploma-esquina-ad::after { top: 0.4cqw; right: 0.4cqw; }
+.diploma-esquina-bi::after { bottom: 0.4cqw; left: 0.4cqw; }
+.diploma-esquina-bd::after { bottom: 0.4cqw; right: 0.4cqw; }
+
+.diploma-cabeza { display: flex; flex-direction: column; align-items: center; gap: 0.9cqw; text-align: center; }
+.diploma-marca {
+  display: inline-flex; align-items: center; gap: 0.8cqw; padding: 0.5cqw 2cqw; border-radius: 6px;
+  background: linear-gradient(180deg, #163756 0%, var(--dip-navy) 100%); border: 2px solid var(--dip-dorado);
+  box-shadow: 0 6px 14px rgba(16, 42, 67, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  font-family: 'Merriweather', Georgia, serif; font-weight: 700; font-size: 2cqw; color: #fff;
+}
+.diploma-marca img { height: 3.4cqw; width: auto; }
+.diploma-dorado { color: var(--dip-dorado); }
+.diploma-kicker {
+  font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 1.35cqw; letter-spacing: 0.28em;
+  text-transform: uppercase; color: var(--dip-navy); padding-bottom: 0.3cqw; border-bottom: 2px solid var(--dip-dorado);
+}
+
+.diploma-cuerpo { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.6cqw; }
+.diploma-frase { font-size: 1.6cqw; font-weight: 500; color: var(--dip-suave); }
+.diploma-nombre {
+  font-family: 'Merriweather', Georgia, serif; font-weight: 700; font-size: 4.4cqw; line-height: 1.15;
+  color: var(--dip-navy-oscuro); max-width: 92%; overflow-wrap: anywhere;
+  padding: 0.3cqw 2.4cqw 0.7cqw; border-bottom: 2px solid var(--dip-dorado);
+  text-shadow: 0 1px 0 #fff, 0 3px 6px rgba(16, 42, 67, 0.14);
+}
+.diploma-vitrina {
+  margin-top: 0.8cqw; display: flex; align-items: center; gap: 2.2cqw; padding: 1.1cqw 2.8cqw; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(241, 245, 249, 0.75) 100%);
+  border: 1px solid rgba(16, 42, 67, 0.12); box-shadow: 0 10px 25px rgba(16, 42, 67, 0.1), inset 0 2px 3px #fff;
+}
+.diploma-medallon {
+  position: relative; flex-shrink: 0; width: 9.5cqw; height: 9.5cqw; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 25%, #243b53 0%, var(--dip-navy-oscuro) 85%);
+  border: 0.4cqw solid var(--dip-dorado);
+  box-shadow: 0 10px 20px rgba(9, 25, 41, 0.35), 0 0 22px var(--rango-brillo),
+    inset 0 3px 6px rgba(255, 255, 255, 0.3), inset 0 -4px 8px rgba(0, 0, 0, 0.7);
+}
+.diploma-medallon::before { content: ""; position: absolute; inset: 0.4cqw; border-radius: 50%; border: 1.5px dashed rgba(240, 180, 41, 0.55); }
+/* La pieza tallada en el metal del rango (el dragón es un emoji: lleva su color). */
+.diploma-pieza {
+  font-size: 6cqw; line-height: 1; transform: translateY(-0.2cqw);
+  font-family: 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols 2', serif;
+  background: var(--rango-metal); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 var(--rango-oscuro)) drop-shadow(0 5px 8px rgba(0, 0, 0, 0.65));
+}
+.rango-dragon .diploma-medallon {
+  background: radial-gradient(circle at 50% 65%, #991b1b 0%, #450a0a 55%, #091929 100%); border-color: #f97316;
+  box-shadow: 0 10px 24px rgba(185, 28, 28, 0.45), 0 0 26px rgba(249, 115, 22, 0.6), inset 0 0 16px rgba(251, 191, 36, 0.45);
+}
+.rango-dragon .diploma-pieza {
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; font-size: 5.4cqw;
+  background: none; color: #fbbf24;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.85)) drop-shadow(0 3px 2px #7f1d1d) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.8));
+}
+.diploma-info { display: flex; flex-direction: column; gap: 0.4cqw; text-align: left; }
+.diploma-etiqueta { font-size: 1.15cqw; font-weight: 700; text-transform: uppercase; letter-spacing: 0.16em; color: var(--dip-suave); }
+.diploma-rango { font-family: 'Merriweather', Georgia, serif; font-weight: 700; font-size: 3.3cqw; line-height: 1.1; color: var(--dip-navy-oscuro); text-shadow: 0 1px 0 #fff; }
+.diploma-cinta {
+  width: fit-content; padding: 0.3cqw 1.2cqw; border-radius: 999px; background: var(--rango-cinta); color: var(--rango-cinta-texto);
+  font-size: 1.1cqw; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+.diploma-cinta:empty { display: none; }
+
+.diploma-pie {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw;
+  padding-top: 0.8cqw; border-top: 1px solid rgba(16, 42, 67, 0.14);
+}
+.diploma-datos { display: flex; flex-direction: column; gap: 0.5cqw; font-size: 1.45cqw; color: var(--dip-navy); }
+.diploma-datos dt { display: inline; font-weight: 700; color: var(--dip-navy-oscuro); }
+.diploma-datos dd { display: inline; }
+.diploma-datos [hidden] { display: none; }
+.diploma-sello {
+  width: 7cqw; height: 7cqw; border-radius: 50%; padding: 0.55cqw; transform: rotate(-8deg);
+  background: linear-gradient(145deg, #fce588 0%, #f0b429 50%, #b47b09 100%); border: 2px solid #784f04;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22), inset 0 2px 3px rgba(255, 255, 255, 0.75);
+}
+.diploma-sello span {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%;
+  border: 1px dashed #422006; text-align: center; font-family: 'Cinzel', Georgia, serif; font-weight: 700;
+  font-size: 0.85cqw; line-height: 1.15; color: #271302; text-transform: uppercase;
+}
+.diploma-comprobar { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5cqw; font-size: 1.25cqw; color: var(--dip-navy); }
+.diploma-comprobar strong { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--dip-navy-oscuro); background: rgba(16, 42, 67, 0.08); padding: 0.15cqw 0.5cqw; border-radius: 4px; }
+.diploma-qr {
+  width: 11.4cqw; height: 11.4cqw; padding: 0.4cqw; background: #fff; border: 2px solid var(--dip-navy); border-radius: 6px;
+  box-shadow: 0 4px 10px rgba(16, 42, 67, 0.14), inset 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.diploma-qr svg { width: 100%; height: 100%; display: block; }
+.es-diploma .certificado-anulado { z-index: 5; }
+
+/* En un celular angosto, el diploma no cabe apaisado: se apila hacia abajo. */
+@media (max-width: 640px) {
+  .certificado.es-diploma { aspect-ratio: auto; }
+  .diploma-hoja { position: relative; inset: auto; padding: 8px; }
+  .diploma-lienzo { padding: 20px 14px; gap: 14px; }
+  .diploma-marca { font-size: 1rem; padding: 6px 12px; gap: 8px; }
+  .diploma-marca img { height: 1.75rem; }
+  .diploma-kicker { font-size: 0.7rem; }
+  .diploma-frase { font-size: 0.95rem; }
+  .diploma-nombre { font-size: 1.8rem; }
+  .diploma-vitrina { flex-direction: column; gap: 10px; padding: 14px; }
+  .diploma-medallon { width: 84px; height: 84px; border-width: 3px; }
+  .diploma-pieza { font-size: 3.2rem; }
+  .rango-dragon .diploma-pieza { font-size: 2.8rem; }
+  .diploma-info { align-items: center; text-align: center; gap: 4px; }
+  .diploma-etiqueta { font-size: 0.7rem; }
+  .diploma-rango { font-size: 1.6rem; }
+  .diploma-cinta { font-size: 0.7rem; padding: 2px 10px; }
+  .diploma-pie { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+  .diploma-datos { font-size: 0.9rem; align-items: center; gap: 4px; }
+  .diploma-sello { display: none; }
+  .diploma-comprobar { align-items: center; font-size: 0.8rem; gap: 6px; }
+  .diploma-qr { width: 110px; height: 110px; }
+  .diploma-esquina { width: 22px; height: 22px; }
+}
+@page diploma-rango { size: letter landscape; margin: 0; }
+@media print {
+  .certificado.es-diploma { page: diploma-rango; width: 11in; height: 8.5in; }
+}
+
 /* ===== La navegación entre páginas (ver «La navegación se siente
    inmediata» en docs/decisiones/sitio-e-infraestructura.md) ===== */
 
@@ -1719,15 +1931,171 @@ html.dark .comparar-serie-3 { background: #199e70; }
   .broma-confeti, .broma-globo, .broma-patito { display: none; }
 }
 
+/* Las bromas grandes (gallinas, papel, meteorito, payaso gigante, pato
+   invasor, gato, quesos, platanazo, ovni y sandía): ocupan la pantalla unos
+   12 segundos. El cartel con el nombre de quien la mandó va en blanco sobre
+   el azul de la marca (#ffffff sobre #102a43: 14,7 a 1, medido en
+   herramientas/verificar-bromas.js). Con «menos movimiento» js/bromas.js no
+   pinta nada de esto: queda solo el aviso. */
+.broma-escena { position: absolute; inset: 0; animation: broma-desvanecer 12s linear forwards; }
+@keyframes broma-desvanecer { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.broma-grande { position: absolute; line-height: 1; font-size: clamp(8rem, 32vw, 18rem); }
+.broma-mediana { position: absolute; line-height: 1; font-size: clamp(4rem, 13vw, 8rem); }
+.broma-cartel {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+  max-width: min(90vw, 40rem); padding: 0.75rem 1.5rem; border-radius: 1rem;
+  background: #102a43; color: #ffffff; border: 4px solid #f0b429;
+  font-weight: 800; font-size: clamp(1.25rem, 4.5vw, 2.25rem); line-height: 1.2; text-align: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  opacity: 0; animation: broma-cartel 11s ease-out 0.8s forwards;
+}
+.broma-cartel-arriba { bottom: auto; top: 12%; }
+@keyframes broma-cartel {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.4); }
+  6% { opacity: 1; transform: translateX(-50%) scale(1.12); }
+  10%, 100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+.broma-saltito { display: inline-block; animation: broma-saltito 0.45s ease-in-out infinite alternate; }
+@keyframes broma-saltito { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-18%) rotate(6deg); } }
+.broma-espejo { display: inline-block; transform: scaleX(-1); }
+
+/* De derecha a izquierda (gallinas, pato, platanazo). */
+.broma-cruza-izq { left: 100%; animation: broma-cruza-izq 9s linear forwards; }
+@keyframes broma-cruza-izq { to { transform: translateX(calc(-100vw - 100%)); } }
+
+/* El rollo de papel rueda y deja la pantalla empapelada detrás. */
+.broma-rollo { left: -40vw; top: 30%; animation: broma-rollo 3.2s linear forwards; }
+@keyframes broma-rollo { to { transform: translateX(150vw) rotate(1080deg); } }
+.broma-hoja {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.82) 0 46px, rgb(226 232 240 / 0.82) 46px 50px);
+  animation: broma-hoja 3.2s linear forwards;
+}
+@keyframes broma-hoja { to { width: 100%; } }
+.broma-tira {
+  position: absolute; top: 0; width: 4.5rem; height: 0;
+  background: repeating-linear-gradient(180deg, #ffffff 0 56px, #e2e8f0 56px 59px);
+  box-shadow: 2px 0 6px rgb(0 0 0 / 0.15); animation: broma-tira 1.4s ease-out forwards;
+}
+@keyframes broma-tira { to { height: var(--largo, 70vh); } }
+
+/* El meteorito cae en diagonal, choca y sacude la pantalla. */
+.broma-meteoro { left: 100%; top: -40vh; animation: broma-meteoro 2.4s ease-in forwards; }
+@keyframes broma-meteoro { to { transform: translate(calc(-50vw - 50%), calc(90vh - 50%)) rotate(-20deg); } }
+.broma-choque { left: 50%; top: 50%; opacity: 0; transform: translate(-50%, -50%) scale(0.2); animation: broma-choque 2.4s ease-out 2.3s forwards; }
+@keyframes broma-choque { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); } 40% { opacity: 1; transform: translate(-50%, -50%) scale(1.4); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.8); } }
+.broma-sacudir { animation: broma-sacudir 0.5s ease-in-out 2.4s 2; }
+@keyframes broma-sacudir { 25% { transform: translate(-12px, 8px); } 50% { transform: translate(10px, -10px); } 75% { transform: translate(-8px, -6px); } }
+
+/* El payaso aparece enorme y se mece. */
+.broma-payaso-cara { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0); animation: broma-payaso 11s ease-out forwards; font-size: clamp(10rem, 45vw, 24rem); }
+@keyframes broma-payaso {
+  0% { transform: translate(-50%, -50%) scale(0) rotate(-30deg); }
+  8% { transform: translate(-50%, -50%) scale(1.15) rotate(8deg); }
+  12% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  30% { transform: translate(-50%, -50%) scale(1.05) rotate(-6deg); }
+  50% { transform: translate(-50%, -50%) scale(1) rotate(6deg); }
+  70% { transform: translate(-50%, -50%) scale(1.05) rotate(-6deg); }
+  92% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  100% { transform: translate(-50%, -50%) scale(0) rotate(30deg); }
+}
+
+/* El globo de «¡CUAC CUAC!» va pegado al pato. */
+/* El pato invasor: lo mueve js/bromas.js (Web Animations) por encima del
+   tablero; el huevo y el pollito, en el centro. */
+.broma-pato { position: absolute; left: 0; top: 0; line-height: 1; will-change: transform, filter; }
+.broma-huevo { position: absolute; line-height: 1; }
+.broma-cuac {
+  position: absolute; left: -10%; top: -18%; white-space: nowrap;
+  padding: 0.25em 0.6em; border-radius: 1em; background: #ffffff; color: #102a43; border: 3px solid #102a43;
+  font-size: clamp(1.5rem, 5vw, 3rem); font-weight: 900; animation: broma-latido 0.6s ease-in-out infinite alternate;
+}
+@keyframes broma-latido { from { transform: scale(1) rotate(-4deg); } to { transform: scale(1.12) rotate(4deg); } }
+
+/* El gato va y vuelve; las cosas que tira caen. */
+.broma-gato { left: -40vw; top: 38%; animation: broma-gato 9s ease-in-out forwards; }
+@keyframes broma-gato {
+  0% { transform: translateX(0); }
+  45% { transform: translateX(150vw); }
+  50% { transform: translateX(150vw) scaleX(-1); }
+  95% { transform: translateX(0) scaleX(-1); }
+  100% { transform: translateX(0) scaleX(-1); opacity: 0; }
+}
+.broma-cae { top: -20vh; animation: broma-cae 1.6s cubic-bezier(.5, 0, 1, .5) forwards; }
+@keyframes broma-cae { to { transform: translateY(125vh) rotate(260deg); } }
+
+/* Los quesos caen y rebotan contra el borde de abajo. */
+.broma-queso { top: -25vh; animation: broma-rebote 4.5s linear forwards; }
+@keyframes broma-rebote {
+  0% { transform: translateY(0) rotate(0); animation-timing-function: ease-in; }
+  35% { transform: translateY(calc(100vh + 5vh)) rotate(160deg); animation-timing-function: ease-out; }
+  55% { transform: translateY(65vh) rotate(220deg); animation-timing-function: ease-in; }
+  72% { transform: translateY(calc(100vh + 5vh)) rotate(280deg); animation-timing-function: ease-out; }
+  84% { transform: translateY(88vh) rotate(310deg); animation-timing-function: ease-in; }
+  100% { transform: translateY(140vh) rotate(360deg); }
+}
+
+/* El banano gira mientras cruza. */
+.broma-gira { display: inline-block; animation: broma-gira 1.2s linear infinite; }
+@keyframes broma-gira { to { transform: rotate(-360deg); } }
+
+/* El rayo del ovni (js/bromas.js le pone la posición sobre la pieza). */
+.broma-rayo {
+  position: absolute; left: 50%; top: 22vh; bottom: 6vh; width: min(70vw, 34rem); transform: translateX(-50%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgb(255 251 214 / 0.9), rgb(167 243 208 / 0.45));
+  opacity: 0; animation: broma-rayo 10s ease-in-out forwards;
+}
+@keyframes broma-rayo { 0%, 18% { opacity: 0; } 24%, 72% { opacity: 1; } 78%, 100% { opacity: 0; } }
+
+/* En Entrenamiento el ovni baja sobre una pieza de verdad (js/bromas.js le
+   pone la posición) y se la lleva: la copia sube por el rayo. */
+.broma-ovni-sobre { position: absolute; line-height: 1; transform: translate(-50%, -100%); animation: broma-ovni-sobre 10s ease-in-out forwards; }
+@keyframes broma-ovni-sobre {
+  0% { transform: translate(-50%, calc(-100% - 100vh)); }
+  18%, 78% { transform: translate(-50%, -100%); }
+  100% { transform: translate(calc(-50% + 100vw), calc(-100% - 60vh)) rotate(25deg); }
+}
+.broma-rayo-pieza { bottom: auto; }
+.broma-abducida { position: absolute; display: flex; align-items: center; justify-content: center; animation: broma-abducida 10s ease-in forwards; }
+@keyframes broma-abducida {
+  0%, 26% { transform: translateY(0) rotate(0); opacity: 1; }
+  70% { transform: translateY(var(--sube)) rotate(540deg) scale(0.5); opacity: 1; }
+  74%, 100% { transform: translateY(var(--sube)) scale(0.2); opacity: 0; }
+}
+
+/* La sandía cae, explota y los pedazos salen para todos lados. */
+.broma-sandia { left: 50%; top: -40vh; transform: translateX(-50%); animation: broma-sandia 2.6s ease-in forwards; }
+@keyframes broma-sandia {
+  0% { transform: translate(-50%, 0) rotate(0); }
+  80% { transform: translate(-50%, 75vh) rotate(200deg) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, 75vh) rotate(220deg) scale(1.6); opacity: 0; }
+}
+.broma-trozo { left: 50%; top: 45%; opacity: 0; animation: broma-trozo 2.4s cubic-bezier(.2, .8, .4, 1) 2.5s forwards; }
+@keyframes broma-trozo {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.3); }
+  100% { opacity: 1; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--giro, 360deg)) scale(1); }
+}
+.broma-semilla { position: absolute; width: 0.9rem; height: 1.4rem; border-radius: 50%; background: #1e1e1e; }
+
+@media (prefers-reduced-motion: reduce) {
+  .broma-escena { display: none; }
+}
+
 /* ===== Pareo Integral (pareo.html) =====
    Las tablas de emparejamientos, clasificación y cruzada, y lo que sale en
    papel: solo la ficha abierta, sin encabezado, pie ni botones, y el
    resultado escrito en vez del menú para elegirlo. */
 .pi-tabla { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+
 .pi-tabla th, .pi-tabla td { padding: 0.4rem 0.5rem; border-bottom: 1px solid rgb(var(--c-brand-100, 217 226 236)); text-align: left; vertical-align: middle; }
 .dark .pi-tabla th, .dark .pi-tabla td { border-bottom-color: rgb(var(--c-brand-700, 36 59 83)); }
 .pi-tabla th { font-weight: 600; white-space: nowrap; }
 .pi-tabla .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* «text-align: left» de arriba le gana a la clase text-center de Tailwind
+   (td + clase pesa más que una clase sola): sin esto, la columna «Resultado»
+   de la ronda quedaba pegada a la izquierda. */
+.pi-tabla .text-center { text-align: center; }
 .pi-tabla abbr { text-decoration: none; cursor: help; }
 .pi-solo-imprimir { display: none; }
 @media print {
@@ -1741,6 +2109,269 @@ html.dark .comparar-serie-3 { background: #199e70; }
   body:has(#pi-fichas) [role="tabpanel"] { box-shadow: none !important; padding: 0 !important; background: #fff !important; color: #000 !important; }
   .pi-tabla th, .pi-tabla td { border-bottom-color: #999 !important; color: #000 !important; }
 }
+/* ----- Pareo Integral con el aspecto del panel de la Academia -----
+   El editor como el panel de la Academia (tema «jornada», #1406): barra
+   lateral turquesa con las partes del torneo y lo que dice cada una, la tira
+   «Lo siguiente», la Portada con su recuadro grande, las tarjetas de color y
+   «Lo que viene», y las partes en tarjetas redondeadas. Todo va colgado de
+   #pi-editor, así que el enlace de solo lectura (#ver=, #vivo=) no cambia, y
+   en papel desaparece y queda solo la hoja. Los colores son los del tema
+   jornada (turquesa y rosado), que se calibró a la luminancia del Clásico:
+   adentro de #pi-editor se redefinen --c-brand-* y --c-accent-*, y cada clase
+   de Tailwind (text-brand-600, bg-brand-800…) toma el turquesa con el mismo
+   contraste medido que tiene en el resto del sitio. Ver «Pareo Integral con
+   el aspecto del panel de la Academia» en docs/decisiones/juegos-y-torneos.md. */
+#pi-editor {
+  --c-brand-50: 239 244 246; --c-brand-100: 216 227 230; --c-brand-200: 173 208 215; --c-brand-300: 126 186 197;
+  --c-brand-350: 89 170 184; --c-brand-400: 54 133 145; --c-brand-450: 44 119 131; --c-brand-500: 35 107 119;
+  --c-brand-600: 22 83 93; --c-brand-700: 15 63 72; --c-brand-800: 9 45 53; --c-brand-900: 7 33 40; --c-brand-950: 4 23 29;
+  --c-accent-50: 254 250 251; --c-accent-100: 253 239 243; --c-accent-300: 247 192 205; --c-accent-400: 243 170 187;
+  --c-accent-500: 232 132 155; --c-accent-600: 217 93 120; --c-accent-700: 207 45 78; --c-accent-900: 150 31 51;
+  /* Las tarjetas de la Portada: blanco encima, cada una ≥ 5,7:1 (medido). */
+  --pi-azul: #2457c5; --pi-turquesa: #0e6973; --pi-verde: #1d7442; --pi-rojo: #b02a4f;
+  --pi-morado: #6538b8; --pi-naranja: #a84a0c; --pi-pizarra: #3d5560;
+  /* Lo que falta: ámbar con letra oscura (7,2:1), y el texto lo dice. */
+  --pi-falta: #f5a524; --pi-falta-tinta: #3a2400;
+}
+.pi-escritorio:has(> .pi-ventana:not([hidden])) { padding-top: 1.5rem; background: rgb(239 244 246); }
+.dark .pi-escritorio:has(> .pi-ventana:not([hidden])) { background: rgb(4 23 29); }
+#pi-editor.pi-ventana { max-width: 88rem; padding: 0; margin-left: auto; margin-right: auto; background: transparent; }
+@media (max-width: 1440px) { #pi-editor.pi-ventana { margin-left: 1rem; margin-right: 1rem; } }
+@media (max-width: 640px) { #pi-editor.pi-ventana { margin-left: 0.5rem; margin-right: 0.5rem; } }
+#pi-editor .rounded-2xl { border-radius: 18px; }
+#pi-editor .rounded-xl { border-radius: 12px; }
+#pi-editor .shadow-md { box-shadow: none; }
+
+/* La barra de arriba, corta: el nombre, el manual y el idioma en una línea. */
+#pi-editor .pi-barra-titulo {
+  margin: 0; gap: 0.5rem 1rem; align-items: center; padding: 0.6rem 1.1rem; border-radius: 18px 18px 0 0;
+  background-color: rgb(var(--c-brand-800)); background-image: linear-gradient(110deg, rgb(var(--c-brand-800)), rgb(var(--c-brand-600))); color: #fff;
+}
+#pi-editor .pi-barra-titulo > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.9rem; }
+#pi-editor .pi-barra-titulo h1 { font-family: inherit; font-size: 1.05rem; line-height: 1.5; color: #fff; }
+#pi-editor .pi-barra-titulo h1 + p { margin: 0; font-size: 0.75rem; color: rgb(var(--c-brand-100)); max-width: none; }
+#pi-editor .pi-barra-titulo p + p { margin: 0; font-size: 0.75rem; }
+#pi-editor .pi-barra-titulo a { color: #fff; }
+#pi-editor .pi-barra-titulo button { padding: 0.15rem 0.7rem; font-size: 0.75rem; color: #fff; border-color: rgb(255 255 255 / 0.6); border-radius: 999px; }
+#pi-editor .pi-barra-titulo button:hover { background: rgb(255 255 255 / 0.12); }
+@media (max-width: 1024px) { #pi-editor .pi-barra-titulo h1 + p { display: none; } }
+
+#pi-editor > #pi-otra-pestana, #pi-editor > p { margin: 0.75rem; }
+
+/* La barra de herramientas: el torneo abierto, «Nuevo torneo» y «Más opciones». */
+#pi-editor .pi-barra-herramientas {
+  margin: 0; padding: 0.55rem 1.1rem; border-radius: 0 0 18px 18px;
+  background: #fff; border: 1px solid rgb(var(--c-brand-200)); border-top: 0;
+}
+.dark #pi-editor .pi-barra-herramientas { background: rgb(var(--c-brand-900)); border-color: rgb(var(--c-brand-700)); }
+#pi-editor .pi-barra-herramientas > div:first-of-type { gap: 0.5rem 0.75rem; align-items: center; }
+#pi-editor .pi-barra-herramientas label.flex-1 { display: flex; align-items: center; gap: 0.6rem; }
+#pi-editor .pi-barra-herramientas label.flex-1 > span.block { margin: 0; font-size: 0.8rem; white-space: nowrap; }
+#pi-editor .pi-barra-herramientas select, #pi-editor .pi-barra-herramientas button, #pi-editor .pi-barra-herramientas summary { padding-top: 0.35rem; padding-bottom: 0.35rem; border-radius: 999px; }
+#pi-editor .pi-barra-herramientas > p { margin-top: 0.35rem; }
+
+/* Los menús de botones (<details class="pi-menu">): «Más opciones», y en
+   Rondas Imprimir, Compartir y Árbitros y cámaras. */
+.pi-menu { position: relative; display: inline-block; }
+.pi-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
+.pi-menu > summary::-webkit-details-marker { display: none; }
+.pi-menu > summary::after { content: "▾"; font-size: 0.8em; }
+.pi-menu[open] > summary { background: rgb(var(--c-brand-100)); }
+.dark .pi-menu[open] > summary { background: rgb(var(--c-brand-800)); }
+.pi-menu-lista {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 15rem; max-width: min(22rem, 90vw);
+  display: grid; gap: 2px; padding: 6px; border-radius: 12px; text-align: left;
+  background: #fff; color: rgb(var(--c-brand-900)); border: 1px solid rgb(var(--c-brand-200));
+  box-shadow: 0 12px 30px -8px rgb(var(--c-brand-900) / 0.3);
+}
+.pi-menu-derecha .pi-menu-lista { left: auto; right: 0; }
+.dark .pi-menu-lista { background: rgb(var(--c-brand-900)); color: #fff; border-color: rgb(var(--c-brand-700)); }
+.pi-menu-lista > button, .pi-menu-item {
+  display: block; width: 100%; text-align: left; padding: 0.55rem 0.75rem; border: 0; border-radius: 8px;
+  background: none; color: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.pi-menu-lista > button:hover, .pi-menu-item:hover { background: rgb(var(--c-brand-100)); }
+.dark .pi-menu-lista > button:hover, .dark .pi-menu-item:hover { background: rgb(var(--c-brand-800)); }
+.pi-menu-lista > button:focus-visible, .pi-menu-casilla:focus-within { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: -3px; }
+.pi-menu-casilla { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 8px; font-size: 0.875rem; cursor: pointer; }
+.pi-menu-casilla:hover { background: rgb(var(--c-brand-100)); }
+.dark .pi-menu-casilla:hover { background: rgb(var(--c-brand-800)); }
+.pi-menu-nota { margin: 4px 0 0; padding: 0.55rem 0.75rem 0.35rem; font-size: 0.75rem; line-height: 1.45; color: rgb(var(--c-brand-600)); border-top: 1px solid rgb(var(--c-brand-200)); }
+.dark .pi-menu-nota { color: rgb(var(--c-brand-300)); border-top-color: rgb(var(--c-brand-700)); }
+
+/* El cuerpo: la barra lateral y, a la derecha, lo abierto. */
+#pi-editor .pi-cuerpo { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 0; align-items: start; }
+#pi-editor .pi-pestanas {
+  position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0.75rem 0.6rem;
+  border-radius: 18px; background: rgb(var(--c-brand-800)); color: #fff;
+}
+.pi-ficha {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.6rem 0.7rem; text-align: left; white-space: nowrap;
+  border: 0; border-radius: 12px; background: none; color: #fff; cursor: pointer;
+}
+.pi-ficha:hover { background: rgb(255 255 255 / 0.1); }
+.pi-ficha[aria-selected="true"] { background: #fff; color: rgb(var(--c-brand-800)); }
+.dark .pi-ficha[aria-selected="true"] { background: rgb(var(--c-brand-100)); }
+.pi-ficha-icono { width: 1.3rem; text-align: center; flex: none; }
+.pi-insignia {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px; white-space: nowrap;
+  font-size: 0.72rem; font-weight: 700; background: rgb(255 255 255 / 0.18);
+}
+.pi-insignia:empty { display: none; }
+.pi-ficha[aria-selected="true"] .pi-insignia { background: rgb(var(--c-brand-100)); }
+.dark .pi-ficha[aria-selected="true"] .pi-insignia { background: #fff; }
+.pi-ficha .pi-insignia.pi-insignia-alerta { background: var(--pi-falta); color: var(--pi-falta-tinta); }
+
+/* Las partes, en tarjetas redondeadas. */
+#pi-editor .pi-contenido > [role="tabpanel"]:not(.space-y-6):not(#pi-p-inicio) {
+  border-radius: 18px; box-shadow: none; padding: 1.25rem; background: #fff; border: 1px solid rgb(var(--c-brand-200));
+}
+.dark #pi-editor .pi-contenido > [role="tabpanel"]:not(.space-y-6):not(#pi-p-inicio) { background: rgb(var(--c-brand-900)); border-color: rgb(var(--c-brand-700)); }
+#pi-editor .pi-contenido > [role="tabpanel"].space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+#pi-editor .pi-contenido > [role="tabpanel"].space-y-6 > * { box-shadow: none; border: 1px solid rgb(var(--c-brand-200)); border-radius: 18px; }
+.dark #pi-editor .pi-contenido > [role="tabpanel"].space-y-6 > * { border-color: rgb(var(--c-brand-700)); }
+
+/* «Lo siguiente»: la tira de arriba de cada parte. */
+.pi-siguiente {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-bottom: 1rem; padding: 0.7rem 1rem;
+  border-radius: 14px; color: #fff; background: linear-gradient(110deg, rgb(var(--c-brand-800)), rgb(var(--c-brand-500)));
+}
+.pi-siguiente[hidden] { display: none; }
+.pi-siguiente-alerta { box-shadow: inset 6px 0 0 var(--pi-falta); padding-left: 1.3rem; }
+.pi-siguiente-etiqueta, .pi-heroe-etiqueta {
+  display: inline-block; margin: 0;
+  padding: 2px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.28);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.pi-siguiente-texto b { font-size: 1rem; }
+.pi-siguiente > button { margin-left: auto; }
+.pi-boton-rosa, .pi-boton-blanco {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.1rem; border: 0; border-radius: 999px;
+  font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+.pi-boton-rosa { background: rgb(var(--c-accent-400)); color: rgb(var(--c-brand-900)); }
+.pi-boton-rosa:hover { background: rgb(var(--c-accent-300)); }
+.pi-boton-blanco { background: #fff; color: rgb(var(--c-brand-800)); }
+.pi-boton-blanco:hover { background: rgb(var(--c-brand-100)); }
+.pi-boton-rosa:focus-visible, .pi-boton-blanco:focus-visible, .pi-sala:focus-visible, .pi-ficha:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px rgb(var(--c-brand-900)); }
+
+/* La Portada. */
+.pi-portada { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.25rem; align-items: start; }
+.pi-portada-principal { display: grid; gap: 1.25rem; }
+.pi-heroe {
+  position: relative; overflow: hidden; padding: 1.6rem 1.75rem; border-radius: 22px; color: #fff;
+  background: linear-gradient(120deg, rgb(var(--c-brand-800)) 0%, rgb(var(--c-brand-600)) 55%, rgb(var(--c-brand-500)) 100%);
+}
+.pi-heroe::after { content: "♞"; position: absolute; right: 1.5rem; bottom: -1.2rem; font-size: 10rem; line-height: 1; opacity: 0.13; pointer-events: none; }
+.pi-heroe-nombre { margin: 0 0 0.5rem; font-weight: 700; font-size: 0.95rem; color: rgb(var(--c-brand-100)); position: relative; }
+.pi-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.9rem; padding: 0; list-style: none; position: relative; }
+.pi-chips li { padding: 3px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.28); font-size: 0.8rem; font-weight: 700; }
+.pi-heroe h2 { margin: 0.5rem 0 0.35rem; font-family: inherit; font-size: 2rem; line-height: 1.15; font-weight: 800; max-width: 38rem; position: relative; }
+.pi-heroe-detalle { margin: 0 0 1.1rem; font-size: 1rem; max-width: 36rem; position: relative; }
+.pi-heroe-botones { display: flex; flex-wrap: wrap; gap: 0.6rem; position: relative; }
+
+.pi-salas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+.pi-sala {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 0.3rem; min-height: 8.5rem; padding: 1rem 1.1rem;
+  border: 0; border-radius: 18px; color: #fff; text-align: left; cursor: pointer;
+}
+.pi-sala::before { content: ""; position: absolute; right: -1.9rem; top: -1.9rem; width: 7rem; height: 7rem; border-radius: 50%; background: rgb(255 255 255 / 0.12); }
+.pi-sala:hover { filter: brightness(1.08); }
+.pi-sala-icono { position: absolute; right: 1rem; top: 0.85rem; font-size: 1.35rem; }
+.pi-sala-titulo { font-weight: 700; font-size: 0.95rem; }
+.pi-sala-numero { font-size: 1.75rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.pi-sala-detalle { margin-top: auto; align-self: flex-start; padding: 2px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.25); font-size: 0.8rem; font-weight: 700; }
+.pi-sala-azul { background: var(--pi-azul); } .pi-sala-turquesa { background: var(--pi-turquesa); } .pi-sala-verde { background: var(--pi-verde); }
+.pi-sala-rojo { background: var(--pi-rojo); } .pi-sala-morado { background: var(--pi-morado); } .pi-sala-naranja { background: var(--pi-naranja); }
+.pi-sala-pizarra { background: var(--pi-pizarra); }
+
+.pi-viene { padding: 1.1rem; border-radius: 18px; background: #fff; border: 1px solid rgb(var(--c-brand-200)); }
+.dark .pi-viene { background: rgb(var(--c-brand-900)); border-color: rgb(var(--c-brand-700)); }
+.pi-viene h2 { margin: 0 0 0.75rem; font-size: 1.1rem; font-weight: 700; }
+.pi-viene ol { display: grid; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+.pi-viene li { display: grid; padding-left: 0.75rem; border-left: 3px solid rgb(var(--c-brand-300)); }
+.pi-viene li.pi-viene-ahora { border-left-color: var(--pi-falta); border-left-width: 6px; }
+.pi-viene-que { font-weight: 700; }
+.pi-viene-det { font-size: 0.85rem; color: rgb(var(--c-brand-600)); }
+.dark .pi-viene-det { color: rgb(var(--c-brand-300)); }
+
+/* Las explicaciones plegadas: «¿Cómo funciona?». */
+.pi-ayuda { margin-top: 0.4rem; font-size: 0.875rem; }
+.pi-ayuda > summary { display: inline-block; cursor: pointer; font-weight: 600; color: rgb(var(--c-brand-700)); text-decoration: underline; text-underline-offset: 2px; border-radius: 4px; }
+.dark .pi-ayuda > summary { color: rgb(var(--c-brand-200)); }
+.pi-ayuda > summary:focus-visible { outline: 2px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+.pi-ayuda > p { margin: 0.35rem 0 0; color: rgb(var(--c-brand-600)); line-height: 1.5; }
+.dark .pi-ayuda > p { color: rgb(var(--c-brand-300)); }
+
+/* «Deshacer el emparejamiento», aparte y al final de la ronda. */
+.pi-zona-peligro { margin-top: 1.25rem; padding: 1rem; border-radius: 14px; border: 1px solid #e8b4b0; background: #fff7f6; }
+.pi-zona-peligro h3 { margin: 0 0 0.3rem; font-size: 1rem; font-weight: 700; color: #a3241c; }
+.pi-zona-peligro p { margin: 0 0 0.6rem; }
+.dark .pi-zona-peligro { border-color: #7a2a26; background: rgb(var(--c-brand-950)); }
+.dark .pi-zona-peligro h3 { color: #f4a8a2; }
+
+/* Los botones de cada ronda. */
+.pi-ronda-boton {
+  padding: 0.3rem 0.8rem; border: 1px solid rgb(var(--c-brand-300)); border-radius: 999px;
+  background: #fff; color: rgb(var(--c-brand-700));
+}
+.pi-ronda-boton:hover { background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-900)); }
+.pi-ronda-boton[aria-pressed="true"] { background: rgb(var(--c-brand-800)); border-color: rgb(var(--c-brand-800)); color: #fff; }
+.dark .pi-ronda-boton { border-color: rgb(var(--c-brand-600)); background: rgb(var(--c-brand-800)); color: rgb(var(--c-brand-100)); }
+.dark .pi-ronda-boton:hover { background: rgb(var(--c-brand-700)); color: #fff; }
+.dark .pi-ronda-boton[aria-pressed="true"] { background: rgb(var(--c-accent-400)); border-color: rgb(var(--c-accent-400)); color: rgb(var(--c-brand-900)); }
+
+/* Las tablas. */
+#pi-editor .pi-tabla { border: 1px solid rgb(var(--c-brand-200)); }
+#pi-editor .pi-tabla th, #pi-editor .pi-tabla td { padding: 0.35rem 0.55rem; border: 1px solid rgb(var(--c-brand-200)); }
+#pi-editor .pi-tabla thead th { background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-900)); font-size: 0.8rem; }
+#pi-editor .pi-tabla tbody tr:nth-child(even) { background: rgb(var(--c-brand-50)); }
+#pi-editor .pi-tabla tbody tr:hover { background: rgb(var(--c-brand-100) / 0.7); }
+.dark #pi-editor .pi-tabla, .dark #pi-editor .pi-tabla th, .dark #pi-editor .pi-tabla td { border-color: rgb(var(--c-brand-700)); }
+.dark #pi-editor .pi-tabla thead th { background: rgb(var(--c-brand-800)); color: #fff; }
+.dark #pi-editor .pi-tabla tbody tr:nth-child(even) { background: rgb(var(--c-brand-800) / 0.45); }
+.dark #pi-editor .pi-tabla tbody tr:hover { background: rgb(var(--c-brand-800)); }
+
+/* La barra de estado. */
+.pi-barra-estado {
+  display: flex; flex-wrap: wrap; min-height: 1.8rem; font-size: 0.78rem; border-radius: 14px;
+  background: rgb(var(--c-brand-900)); color: rgb(var(--c-brand-50));
+}
+.pi-barra-estado:empty { display: none; }
+.pi-barra-estado > span { padding: 0.35rem 1rem; border-right: 1px solid rgb(255 255 255 / 0.2); }
+.pi-barra-estado > span:first-child { font-weight: 700; }
+.pi-barra-estado > span:last-child { border-right: 0; }
+.pi-barra-estado > span:nth-child(4) { margin-left: auto; }
+
+/* En el celular y la tableta: la barra lateral se vuelve una fila que se desliza. */
+@media (max-width: 1100px) {
+  .pi-portada { grid-template-columns: minmax(0, 1fr); }
+  .pi-salas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  #pi-editor .pi-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; padding-top: 0.9rem; }
+  #pi-editor .pi-pestanas { position: static; flex-direction: row; overflow-x: auto; padding: 0.45rem; }
+  .pi-ficha { width: auto; flex: none; padding: 0.5rem 0.75rem; }
+  .pi-heroe h2 { font-size: 1.55rem; }
+  .pi-barra-estado > span:nth-child(2) { display: none; }
+}
+@media (max-width: 520px) {
+  .pi-salas { gap: 0.6rem; }
+  .pi-sala { min-height: 7.5rem; padding: 0.85rem; }
+  .pi-sala-numero { font-size: 1.35rem; }
+  .pi-heroe { padding: 1.2rem; }
+  .pi-siguiente > button { margin-left: 0; }
+}
+
+@media print {
+  .pi-escritorio:has(> .pi-ventana:not([hidden])) { background: #fff !important; padding-top: 0 !important; }
+  #pi-editor.pi-ventana { border: 0 !important; box-shadow: none !important; background: #fff !important; margin: 0 !important; max-width: none !important; }
+  #pi-editor .pi-tabla tbody tr:nth-child(even) { background: none !important; }
+  #pi-editor .pi-tabla thead th { background: none !important; }
+  #pi-editor .pi-cuerpo { display: block !important; padding: 0 !important; }
+  #pi-editor .pi-contenido > [role="tabpanel"] { border: 0 !important; border-radius: 0 !important; }
+}
+
 /* La plantilla de resultados por mesa (imprimirPlantillaMesas() en
    js/pareo/pagina.js): siempre oculta en pantalla, y la única cosa visible
    al imprimirla —se superpone a la ficha abierta, no a la tabla de la ronda
@@ -1751,13 +2382,83 @@ html.dark .comparar-serie-3 { background: #199e70; }
   body.pi-imprimiendo-plantilla [role="tabpanel"] { display: none !important; }
   body.pi-imprimiendo-plantilla .pi-plantilla { display: block !important; }
 }
-.pi-plantilla-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 1.4rem; margin-bottom: 1rem; color: #000; }
-.pi-plantilla-mesa { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid #ccc; font-size: 1.15rem; color: #000; }
-.pi-plantilla-num { font-weight: 700; width: 2rem; text-align: right; flex-shrink: 0; }
-.pi-plantilla-jugador { flex: 1 1 auto; }
-.pi-plantilla-vs { color: #666; flex-shrink: 0; }
-.pi-plantilla-resultado { width: 6rem; height: 1.7rem; border: 1px solid #999; border-radius: 0.25rem; flex-shrink: 0; }
-.pi-plantilla-bye { font-style: italic; color: #666; margin-left: auto; }
+/* Una tabla de columnas fijas: mesa, blancas, guion, negras y la casilla del
+   resultado. Las dos de los jugadores miden lo mismo, así el guion cae siempre
+   en el mismo lugar y un nombre largo baja a otra línea sin correr nada. */
+.pi-plantilla { color: #000; width: 100%; box-sizing: border-box; }
+/* Los gafetes de los jugadores: 2 × 4 por hoja carta, con línea para cortar. */
+.pi-gafetes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; color: #000; }
+.pi-gafete { display: flex; align-items: center; gap: 0.3cm; height: 6.1cm; box-sizing: border-box; padding: 0.4cm 0.45cm; border: 1px dashed #888; break-inside: avoid; overflow: hidden; }
+.pi-gafete-texto { flex: 1; min-width: 0; }
+.pi-gafete-evento { font-size: 7.5pt; color: #333; line-height: 1.2; margin: 0 0 0.15cm; }
+.pi-gafete-nombre { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 14pt; line-height: 1.15; overflow-wrap: anywhere; margin: 0; }
+.pi-gafete-cat { font-size: 10pt; font-weight: 700; margin: 0.15cm 0 0; }
+.pi-gafete-centro { font-size: 9pt; margin: 0.05cm 0 0; }
+.pi-gafete-ayuda { font-size: 7pt; color: #333; margin: 0.2cm 0 0; }
+.pi-gafete-qr { width: 2.6cm; height: 2.6cm; flex: none; }
+.pi-gafete-qr svg { width: 100%; height: 100%; display: block; }
+/* La sugerencia de partir una inscripción en torneos (pareo.html): una
+   tarjeta por grupo; la marcada con borde lleno, la que no se crea con borde
+   punteado y atenuada (lo dice también su casilla y, si no alcanza, el texto). */
+.pi-sug-tarjeta { display: flex; align-items: flex-start; gap: 0.6rem; border: 1px dashed rgb(var(--c-brand-200)); border-radius: 0.6rem; padding: 0.5rem 0.7rem; }
+.pi-sug-tarjeta.pi-sug-si { border-style: solid; border-color: rgb(var(--c-brand-300)); background: rgb(var(--c-brand-50) / 0.6); }
+.dark .pi-sug-tarjeta { border-color: rgb(var(--c-brand-700)); }
+.dark .pi-sug-tarjeta.pi-sug-si { background: rgb(var(--c-brand-800) / 0.6); border-color: rgb(var(--c-brand-600)); }
+.pi-sug-tarjeta.pi-sug-no:not(.pi-sug-si) { opacity: 0.8; }
+.pi-sug-cuantos { font-weight: 600; white-space: nowrap; }
+.pi-cat-sello { font-weight: 600; }
+.pi-sug-cifra { display: inline-block; border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.85rem; background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-900)); }
+.dark .pi-sug-cifra { background: rgb(var(--c-brand-800)); color: #fff; }
+/* Lo que hay que revisar debajo de la sugerencia: cada tema en su tarjeta,
+   con el título más grande, para que no se lea como un solo bloque de texto. */
+.pi-revisar { margin-top: 1rem; border: 1px solid rgb(var(--c-brand-100)); border-left: 4px solid rgb(var(--c-accent-500)); border-radius: 0.75rem; padding: 0.75rem 0.9rem; background: rgb(var(--c-brand-50) / 0.35); }
+.dark .pi-revisar { border-color: rgb(var(--c-brand-800)); border-left-color: rgb(var(--c-accent-500)); background: rgb(var(--c-brand-900) / 0.4); }
+.pi-revisar-titulo { font-weight: 700; font-size: 1rem; }
+/* El estado escrito (no solo el color): «Ya resuelto», «Faltan 5 por decidir». */
+.pi-sello { display: inline-block; border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.8rem; font-weight: 600; border: 1px solid; }
+.pi-sello-listo { background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-900)); border-color: rgb(var(--c-brand-300)); }
+.pi-sello-falta { background: rgb(var(--c-accent-100)); color: rgb(var(--c-brand-900)); border-color: rgb(var(--c-accent-500)); }
+.dark .pi-sello-listo { background: rgb(var(--c-brand-800)); color: #fff; border-color: rgb(var(--c-brand-600)); }
+.dark .pi-sello-falta { background: rgb(var(--c-brand-950)); color: #fff; border-color: rgb(var(--c-accent-500)); }
+/* Quien está en dos modalidades: una tarjeta por persona y las opciones como
+   botones; la elegida, con borde y letra más gruesa además del fondo. */
+.pi-dm-tarjeta { border: 1px dashed rgb(var(--c-accent-500)); border-radius: 0.6rem; padding: 0.55rem 0.75rem; background: rgb(255 255 255 / 0.6); min-width: 0; }
+.pi-dm-tarjeta.pi-dm-lista { border-style: solid; border-color: rgb(var(--c-brand-300)); }
+.dark .pi-dm-tarjeta { background: rgb(var(--c-brand-900) / 0.6); }
+.dark .pi-dm-tarjeta.pi-dm-lista { border-color: rgb(var(--c-brand-600)); }
+.pi-dm-pendiente { color: rgb(var(--c-brand-800)); }
+.dark .pi-dm-pendiente { color: rgb(var(--c-accent-300)); }
+.pi-dm-opcion { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid rgb(var(--c-brand-200)); border-radius: 999px; padding: 0.2rem 0.7rem 0.2rem 0.55rem; font-size: 0.85rem; cursor: pointer; background: #fff; }
+.pi-dm-opcion:hover { border-color: rgb(var(--c-brand-400)); }
+.pi-dm-opcion:has(input:checked) { border: 2px solid rgb(var(--c-accent-500)); background: rgb(var(--c-accent-100)); font-weight: 700; padding: calc(0.2rem - 1px) calc(0.7rem - 1px) calc(0.2rem - 1px) calc(0.55rem - 1px); }
+.pi-dm-opcion:has(input:focus-visible) { outline: 2px solid rgb(var(--c-accent-400)); outline-offset: 2px; }
+.dark .pi-dm-opcion { background: rgb(var(--c-brand-800)); border-color: rgb(var(--c-brand-600)); }
+.dark .pi-dm-opcion:has(input:checked) { background: rgb(var(--c-brand-950)); border-color: rgb(var(--c-accent-500)); }
+/* El plano de la sala (qué mesas son de cada categoría), para la entrada. */
+.pi-plano-tabla { width: 100%; border-collapse: collapse; margin-top: 0.4cm; font-size: 14pt; }
+.pi-plano-tabla th { text-align: left; border-bottom: 2px solid #000; padding: 0.15cm 0.2cm; font-size: 10pt; text-transform: uppercase; letter-spacing: 0.04em; }
+.pi-plano-tabla td { border-bottom: 1px solid #999; padding: 0.3cm 0.2cm; }
+.pi-plano-torneo { font-weight: 700; }
+.pi-plano-mesas { font-size: 18pt; font-weight: 700; white-space: nowrap; }
+/* Las de todas las categorías juntas: cada una en su hoja. */
+.pi-plantilla-hoja + .pi-plantilla-hoja { break-before: page; }
+.pi-plantilla-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 1.35rem; margin: 0 0 0.15rem; color: #000; }
+.pi-plantilla-torneo { font-size: 0.95rem; color: #333; margin: 0 0 0.9rem; }
+.pi-plantilla-lista { border-top: 2px solid #000; }
+.pi-plantilla-cab, .pi-plantilla-mesa { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) 1.4rem minmax(0, 1fr) 5.2rem; column-gap: 0.6rem; align-items: center; }
+.pi-plantilla-cab { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #333; padding: 0.35rem 0; border-bottom: 1px solid #000; }
+.pi-plantilla-cab span:first-child { text-align: center; }
+.pi-plantilla-cab span:last-child { text-align: center; }
+.pi-plantilla-mesa { padding: 0.45rem 0; border-bottom: 1px solid #bbb; font-size: 1rem; line-height: 1.25; break-inside: avoid; }
+.pi-plantilla-mesa:nth-child(odd) { background: #f2f2f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pi-plantilla-num { font-weight: 700; font-size: 1.15rem; text-align: center; }
+.pi-plantilla-jugador { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; column-gap: 0.25rem; align-items: baseline; }
+.pi-plantilla-nro { text-align: right; color: #444; font-variant-numeric: tabular-nums; }
+.pi-plantilla-nombre { font-weight: 600; overflow-wrap: anywhere; }
+.pi-plantilla-pts { color: #444; font-variant-numeric: tabular-nums; }
+.pi-plantilla-vs { color: #555; text-align: center; }
+.pi-plantilla-resultado { height: 1.7rem; border: 1.5px solid #555; border-radius: 0.25rem; box-sizing: border-box; }
+.pi-plantilla-mesa-bye .pi-plantilla-bye { grid-column: 3 / -1; font-style: italic; color: #444; text-align: right; padding-right: 0.3rem; }
 
 /* Las planillas de mesa para firmar (imprimirPlanillasFirma() en
    js/pareo/pagina.js): una hoja POR MESA, con salto de página entre una y la
@@ -1768,15 +2469,125 @@ html.dark .comparar-serie-3 { background: #199e70; }
 @media print {
   body.pi-imprimiendo-firmas [role="tabpanel"] { display: none !important; }
   body.pi-imprimiendo-firmas .pi-firmas { display: block !important; }
+  /* Lo de la pantalla queda vacío pero con su relleno: sin esto, la primera
+     planilla de anotación (otra @page) salía en la segunda hoja. */
+  body.pi-imprimiendo-firmas #pi-envoltorio, body.pi-imprimiendo-plantilla #pi-envoltorio { display: none !important; }
 }
 .pi-firma-mesa { break-after: page; padding: 2rem 0; color: #000; }
 .pi-firma-mesa:last-child { break-after: auto; }
+/* Las planillas para firmar: tarjetas compactas, cuatro o más por hoja (no una
+   por hoja). Cada una con su borde y una línea punteada para cortar. */
+.pi-firma-mesa.pi-ft { break-after: auto; break-inside: avoid; padding: 0.45cm 0.6cm 0.4cm; margin-bottom: 0.4cm; border: 1.5px solid #333; border-radius: 0.2cm; position: relative; }
+.pi-firma-mesa.pi-ft::after { content: ""; position: absolute; left: -0.3cm; right: -0.3cm; bottom: -0.26cm; border-bottom: 1px dashed #999; }
+.pi-firma-mesa.pi-ft:last-child::after { display: none; }
+.pi-ft-cabeza { display: flex; align-items: baseline; gap: 0.6rem; border-bottom: 1px solid #333; padding-bottom: 0.2rem; margin-bottom: 0.35rem; }
+.pi-ft-mesa { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
+.pi-ft-torneo { font-size: 0.78rem; color: #333; line-height: 1.2; }
+.pi-ft-jugadores { display: grid; grid-template-columns: minmax(0, 1fr) 1.2rem minmax(0, 1fr); column-gap: 0.4rem; align-items: start; }
+.pi-ft-lado { display: flex; flex-direction: column; min-width: 0; }
+.pi-ft-color { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #444; }
+.pi-ft-nombre { font-size: 0.98rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.pi-ft-vs { text-align: center; color: #555; padding-top: 0.7rem; }
+.pi-ft-bye { font-style: italic; color: #444; justify-content: flex-end; grid-column: 2 / -1; text-align: right; }
+.pi-ft-resultado { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; font-size: 0.9rem; }
+.pi-ft-etiqueta { font-weight: 700; }
+.pi-ft-casillas { display: flex; gap: 1rem; }
+.pi-ft-casilla { white-space: nowrap; font-size: 0.95rem; }
+.pi-ft-anotado { font-weight: 700; font-size: 1.05rem; border: 1.5px solid #333; border-radius: 0.15cm; padding: 0 0.5rem; }
+.pi-ft-firmas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.2cm; margin-top: 0.8cm; }
+.pi-ft-firma { display: flex; flex-direction: column; min-width: 0; }
+.pi-ft-raya { border-bottom: 1px solid #222; height: 0; }
+.pi-ft-quien { font-size: 0.72rem; color: #333; padding-top: 0.12rem; overflow-wrap: anywhere; }
+.pi-ft-tableros { margin-top: 0.3rem; font-size: 0.82rem; }
+.pi-ft-tablero { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; column-gap: 0.4rem; align-items: center; padding: 0.1rem 0; border-bottom: 1px dotted #aaa; }
+.pi-ft-t { font-weight: 700; }
+.pi-ft-tablero .pi-ft-casillas { gap: 0.5rem; }
+.pi-ft-tablero .pi-ft-casilla { font-size: 0.8rem; }
+/* La marca de las incidencias de un jugador en el pareo (pareo.html): «i» por
+   jugada ilegal, «!» por irregularidad. Chica, junto al nombre, y se toca para
+   ver el detalle. Contraste medido: #7f1d1d sobre #fde8e8 da 8,5:1 y el blanco
+   sobre #7f1d1d, 10:1; la letra dice lo mismo que el color. */
+.pi-marca-inc { display: inline-block; min-width: 1.4em; padding: 0 0.3em; border-radius: 0.3em; border: 1px solid #7f1d1d; background: #fde8e8; color: #7f1d1d;
+  font: 700 0.8rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; vertical-align: 0.1em; cursor: pointer; }
+.pi-marca-inc:focus-visible { outline: 2px solid #f0b429; outline-offset: 1px; }
+.dark .pi-marca-inc { background: #7f1d1d; color: #fff; border-color: #fca5a5; }
+.pi-inc-detalle { margin: 0.25rem 0 0.4rem; padding: 0.35rem 0.6rem; border-left: 3px solid #7f1d1d; background: rgba(127, 29, 29, 0.06); }
+/* La marca de agua de Ajedrez Integral (pareo.html): solo al imprimir, en
+   el centro de cada hoja (position: fixed se repite en todas las páginas),
+   encima pero casi transparente, para que ningún fondo gris la tape. */
+#pi-marca-agua { display: none; }
+@media print {
+  /* Los avisos que estén a la vista no salen en el papel (en todo el sitio). */
+  #avisos-zona { display: none !important; }
+  #pi-marca-agua { display: block !important; position: fixed; top: 50%; left: 50%; width: 11cm; height: auto; transform: translate(-50%, -50%); opacity: 0.07; z-index: 50; pointer-events: none; }
+}
 .pi-firma-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 1.4rem; margin-bottom: 1.5rem; }
 .pi-firma-jugador { font-size: 1.2rem; margin-bottom: 0.5rem; }
 .pi-firma-resultado { font-size: 1.1rem; margin: 1rem 0 2rem; }
 .pi-firma-blanco { display: inline-block; width: 6rem; border-bottom: 1px solid #333; }
 .pi-firma-bye { font-style: italic; color: #666; }
 .pi-firma-linea { margin-top: 2.5rem; border-top: 1px solid #333; padding-top: 0.25rem; font-size: 0.95rem; color: #333; }
+/* Las planillas de anotación de una ronda (imprimirPlanillasAnotacion): una
+   hoja cada una, SIN los márgenes del navegador (con margen 0 no hay dónde
+   poner la dirección de la página ni «1/14»), y el margen lo pone la planilla
+   misma, el justo para que la impresora no corte. Las medidas suman menos que
+   una hoja carta (27,9 cm), la más baja de las dos que se usan: así nunca se
+   pasa a una segunda hoja (verificar-pareo-hojas.js lo mide en un PDF). */
+@page planilla { margin: 0; }
+.pi-firma-mesa.pi-planilla { page: planilla; break-after: page; box-sizing: border-box; padding: 0.6cm 0.8cm 0.45cm; margin: 0; }
+.pi-firma-mesa.pi-planilla:last-child { break-after: auto; }
+.pi-pl-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; border-bottom: 2px solid #000; padding-bottom: 0.12cm; }
+.pi-pl-torneo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 12.5pt; line-height: 1.2; margin: 0; }
+.pi-pl-datos { font-size: 10pt; color: #222; margin: 0; }
+.pi-pl-jugadores { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8cm; margin: 0.18cm 0 0.22cm; }
+.pi-pl-lado { display: flex; align-items: baseline; gap: 0.25cm; min-width: 0; border-bottom: 1px solid #555; padding-bottom: 0.05cm; }
+.pi-pl-nombre { font-size: 11.5pt; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+/* El QR de cada jugador (con el evento en vivo): abre «Mi jugador» con su
+   nombre. 1,6 cm: lo que un celular lee sin acercarse de más. */
+.pi-pl-qr { margin-left: auto; flex: none; align-self: center; width: 1.6cm; height: 1.6cm; }
+.pi-pl-qr svg { width: 100%; height: 100%; display: block; }
+.pi-planilla-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
+.pi-planilla-tabla th, .pi-planilla-tabla td { border: 1px solid #444; height: 0.66cm; padding: 0 0.15cm; box-sizing: border-box; }
+.pi-planilla-tabla th { height: 0.55cm; background: #e8e8e8; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; }
+.pi-planilla-tabla tbody tr:nth-child(5n) td { border-bottom-width: 2px; border-bottom-color: #000; }
+.pi-pl-col-n { width: 0.85cm; }
+.pi-planilla-n { text-align: center; color: #333; font-variant-numeric: tabular-nums; }
+/* La raya gruesa entre las jugadas 1-30 y 31-60. */
+.pi-planilla-tabla .pi-pl-mitad { border-left: 2.5px solid #000; }
+.pi-pl-pie { margin-top: 0.25cm; }
+.pi-pl-pie .pi-ft-resultado { margin-top: 0; }
+.pi-pl-firmas { margin-top: 0.75cm; }
+/* «Solo lo de los JDE» (pareo.html): esconde lo que un día de JDE no usa. */
+body.pi-modo-jde .pi-no-jde { display: none !important; }
+/* Imprimir todo de una ronda: la plantilla de la pared, en su propia hoja. */
+body.pi-imprimiendo-plantilla.pi-imprimiendo-firmas .pi-plantilla { break-after: page; }
+/* El enlace del adjunto con «Letra grande», para anotar desde una tableta. */
+#pi-ver.pi-grande { font-size: 1.25rem; }
+#pi-ver.pi-grande h1 { font-size: 2.25rem; }
+#pi-ver.pi-grande li > p, #pi-ver.pi-grande [data-tablero] > p { font-size: 1.35rem; }
+#pi-ver.pi-grande select, #pi-ver.pi-grande .pi-adj-rapido { font-size: 1.4rem; padding: 0.85rem 1.4rem; min-width: 5rem; }
+/* El cartel del evento para la entrada (pareo.html, «Cartel para la entrada»). */
+.pi-cartel { color: #000; text-align: center; padding: 1cm 1.5cm; }
+.pi-cartel-titulo { font-size: 26pt; font-weight: 700; margin-bottom: 0.4cm; }
+.pi-cartel-texto { font-size: 15pt; margin-bottom: 0.5cm; }
+.pi-cartel-qr { width: 9cm; height: 9cm; margin: 0 auto 0.3cm; }
+.pi-cartel-qr svg { width: 100%; height: 100%; }
+.pi-cartel-url { font-family: monospace; font-size: 10pt; word-break: break-all; margin-bottom: 0.6cm; }
+.pi-cartel h2 { font-size: 15pt; font-weight: 700; margin: 0.4cm 0 0.15cm; }
+.pi-cartel ul { list-style: none; padding: 0; font-size: 12pt; line-height: 1.5; }
+/* La pantalla para proyectar el evento (pareo.html#evento=…&proyectar). */
+.pi-proyector .pi-tabla { font-size: 1.35rem; }
+/* Los diplomas del evento (js/pareo/pagina.js: imprimirDiplomas): uno por
+   hoja, apaisado, centrado. */
+@page diploma { size: letter landscape; margin: 1.5cm; }
+.pi-diploma { page: diploma; break-after: page; color: #000; text-align: center; padding: 2.5rem 2rem; border: 3px double #333; min-height: 15cm; display: flex; flex-direction: column; justify-content: center; }
+.pi-diploma:last-child { break-after: auto; }
+.pi-diploma-evento { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 1.3rem; margin-bottom: 2rem; }
+.pi-diploma-otorga { font-size: 1.1rem; }
+.pi-diploma-nombre { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 2.2rem; margin: 1rem 0; }
+.pi-diploma-texto { font-size: 1.15rem; margin-top: 0.4rem; }
+.pi-diploma-firmas { display: flex; justify-content: space-around; gap: 2rem; margin-top: 3rem; }
+.pi-diploma-firmas .pi-firma-linea { min-width: 16rem; }
 
 /* La barra al buscar el Elo Nacional (buscarEloNacional() en
    js/pareo/pagina.js): UNA sola llamada que puede tardar varios segundos y
@@ -2005,3 +2816,939 @@ html.dark .comparar-serie-3 { background: #199e70; }
 .arbol-gana { background: #0f3d1f; }
 .arbol-tablas { background: #7f7f7f; }
 .arbol-pierde { background: #f9d9d9; }
+/* La misma barra en la ficha del rival (js/preparacion-pintar.js), a lo ancho. */
+.ficha-barra { display: flex; width: 100%; height: 0.75rem; margin-top: 0.5rem; }
+/* Sus últimas partidas: la letra (G, T, P) es el dato; el fondo, los tonos de
+   la barra. Texto contra fondo: blanco sobre #0f3d1f, negro sobre #7f7f7f y
+   #102a43 sobre #f9d9d9, los tres por encima de 4,5:1 (medidos en
+   verificar-preparacion-rivales.js). */
+.ficha-res { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.5rem; font-weight: 700; font-size: 0.875rem; border: 1px solid rgb(var(--c-brand-500, 72 101 129)); cursor: default; }
+.dark .ficha-res { border-color: rgb(var(--c-brand-300, 159 179 200)); }
+.ficha-res-G { background: #0f3d1f; color: #fff; }
+.ficha-res-T { background: #7f7f7f; color: #000; }
+.ficha-res-P { background: #f9d9d9; color: #102a43; }
+/* «Él saca» con su barrita en las tablas: solo a la vista (el porcentaje va
+   escrito al lado). La raya del medio marca el 50 %. */
+.saca-barra { position: relative; display: inline-block; width: 3.5rem; height: 0.5rem; border-radius: 9999px; overflow: hidden; border: 1px solid rgb(var(--c-brand-500, 72 101 129)); flex: none; }
+.dark .saca-barra { border-color: rgb(var(--c-brand-300, 159 179 200)); }
+.saca-barra::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgb(var(--c-accent-500, 222 145 29)); }
+.saca-lleno { display: block; height: 100%; background: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .saca-lleno { background: rgb(var(--c-brand-200, 188 204 220)); }
+/* La clasificación para la pared (imprimirClasificacionPared): una hoja A3
+   con letra grande, para leerla de pie a un metro y medio. La hora en que se
+   imprimió va arriba: una hoja vieja en la pared engaña. */
+@page pared { size: A3 portrait; margin: 1.2cm; }
+@media print {
+  body.pi-imprimiendo-pared [role="tabpanel"] { display: none !important; }
+  body.pi-imprimiendo-pared .pi-plantilla { display: block !important; }
+}
+/* (La página con nombre va en el body entero: si fuera solo en la hoja, lo
+   que haya antes en el documento, aunque no mida nada, abriría una primera
+   hoja carta en blanco.) */
+@media print { body.pi-imprimiendo-pared { page: pared; } }
+.pi-pared { color: #000; }
+.pi-pared-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 30pt; line-height: 1.15; margin: 0; }
+.pi-pared-sub { font-size: 20pt; font-weight: 700; margin: 0.15cm 0 0; }
+.pi-pared-hora { font-size: 13pt; color: #222; margin: 0.1cm 0 0.4cm; }
+.pi-pared-tabla { width: 100%; border-collapse: collapse; font-size: 17pt; }
+.pi-pared-tabla th { text-align: left; font-size: 12pt; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 3px solid #000; padding: 0.12cm 0.2cm; }
+.pi-pared-tabla td { border-bottom: 1px solid #777; padding: 0.16cm 0.2cm; vertical-align: top; }
+.pi-pared-tabla .num { text-align: right; white-space: nowrap; }
+.pi-pared-tabla tr { break-inside: avoid; }
+.pi-pared-nombre { font-weight: 700; }
+.pi-pared-pts { font-weight: 700; font-size: 19pt; }
+/* El sorteo del congresillo en el proyector (abrirSorteo): a pantalla
+   completa, letra enorme y alto contraste; el número sorteado nunca va solo
+   en color: va escrito. */
+/* ----- La ronda y los resultados en el proyector (js/pareo/proyectar.js) -----
+   Pantalla completa para la sala: fondo turquesa oscuro, letra medida en vh
+   y en vw (nueve filas por columna caben en cualquier proyector, también
+   en uno 4:3), tarjetas por mesa
+   con el número en rosado, el resultado en una pastilla blanca y «en juego»
+   en ámbar con el texto escrito (el color nunca va solo). Contrastes
+   medidos: blanco sobre el fondo ≥ 14:1, los puntos (brand-200) ≥ 8:1,
+   la pastilla ámbar 7,2:1, el número sobre rosado 9:1. Cada jugador lleva
+   un cuadro blanco o negro, y las columnas dicen «Blancas» y «Negras». La
+   marca de agua va en blanco, arriba al centro. Ver «Proyectar la
+   ronda y los resultados» en docs/decisiones/juegos-y-torneos.md. */
+.pi-proyectar { position: fixed; inset: 0; z-index: 60; overflow: hidden; color: #fff; background: radial-gradient(120% 90% at 85% 0%, #145c66 0%, #0b3a41 45%, #062026 100%); }
+.pi-proyectar[hidden] { display: none; }
+body.pi-proyectando { overflow: hidden; }
+.pi-py-marco { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 1.4vh; padding: 2.5vh 3vw 1.8vh; }
+/* Arriba: el torneo y la ronda, la marca de agua en grande al centro y la hora. */
+.pi-py-cab { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2vw; }
+.pi-py-marca { height: clamp(3rem, 14vh, 9rem); width: auto; filter: brightness(0) invert(1); opacity: 0.92; justify-self: center; }
+.pi-py-torneo { margin: 0; font-size: clamp(0.9rem, min(2.4vh, 1.3vw), 1.6rem); font-weight: 700; color: rgb(173 208 215); }
+.pi-py-titulo { margin: 0.2vh 0 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, min(6.4vh, 3.6vw), 4.6rem); line-height: 1.05; font-weight: 800; }
+.pi-py-hora { margin: 0; justify-self: end; font-size: clamp(1rem, min(4vh, 2.4vw), 2.8rem); font-weight: 800; font-variant-numeric: tabular-nums; color: rgb(173 208 215); }
+/* Cada torneo: su título (en la pantalla dividida), su barra, las columnas y las mesas. */
+.pi-py-bloque { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.2vh; }
+.pi-py-mitades { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3vw; }
+.pi-py-dividido .pi-py-titulo { font-size: clamp(1.3rem, min(5vh, 2.6vw), 3.4rem); }
+.pi-py-avance { display: flex; align-items: center; gap: 1.5vw; }
+.pi-py-avance-texto { margin: 0; white-space: nowrap; font-size: clamp(0.9rem, min(2.6vh, 1.4vw), 1.7rem); font-weight: 700; }
+.pi-py-barra { flex: 1; height: 1.4vh; min-height: 8px; border-radius: 999px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
+.pi-py-barra > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgb(243 170 187), #fff); transition: width 0.6s ease; }
+/* Las mesas como una tabla: Mesa · Blancas (y sus puntos) · Resultado · Negras,
+   las dos columnas de nombres alineadas a la izquierda, con su encabezado escrito. */
+.pi-py-encabezados, .pi-py-lista { display: grid; gap: 1vh 2vw; grid-template-columns: minmax(0, 1fr); }
+.pi-py-encabezados.pi-py-dos, .pi-py-lista.pi-py-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pi-py-encabezado, .pi-py-mesa { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) 4.8em minmax(0, 1fr); align-items: center; gap: 0.8em; padding: 0 0.9em;
+  font-size: clamp(0.8rem, min(2.5vh, 1.3vw), 1.7rem); }
+.pi-py-dividido .pi-py-encabezado, .pi-py-dividido .pi-py-mesa { font-size: clamp(0.75rem, min(2.4vh, 1.15vw), 1.5rem); }
+.pi-py-encabezado { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(173 208 215); }
+.pi-py-encabezado > span { display: flex; align-items: center; gap: 0.5em; font-size: 0.75em; }
+.pi-py-encabezado > span:nth-child(3) { justify-content: center; }
+.pi-py-lista { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; grid-template-rows: repeat(var(--pi-py-filas, 9), minmax(0, 1fr)); grid-auto-flow: column; max-height: calc(var(--pi-py-filas, 9) * 11vh); }
+.pi-py-mesa { min-height: 0; border-radius: 1.6vh; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.12); }
+.pi-py-num { justify-self: start; display: inline-grid; place-items: center; min-width: 2.2em; height: 2.2em; padding: 0 0.3em; box-sizing: border-box; border-radius: 999px; font-weight: 800; background: rgb(243 170 187); color: #072128; }
+.pi-py-jug { display: flex; align-items: center; gap: 0.55em; min-width: 0; }
+/* El color de cada jugador: un cuadro blanco o negro (con borde claro, para que se vea en el fondo). */
+.pi-py-cuadro { flex: none; width: 0.95em; height: 0.95em; border-radius: 0.2em; box-sizing: border-box; border: 2px solid #fff; }
+.pi-py-cuadro-b { background: #fff; }
+.pi-py-cuadro-n { background: #000; }
+/* Un nombre largo baja a una segunda línea antes de cortarse. */
+.pi-py-nombre { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.1; overflow-wrap: break-word; font-weight: 600; }
+.pi-py-holgada .pi-py-nombre { -webkit-line-clamp: 3; }
+.pi-py-gana .pi-py-nombre { font-weight: 800; }
+.pi-py-pts { flex: none; font-size: 0.85em; font-weight: 700; color: rgb(173 208 215); font-variant-numeric: tabular-nums; }
+.pi-py-inst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8em; color: rgb(173 208 215); }
+.pi-py-res { justify-self: center; min-width: 2.8em; text-align: center; box-sizing: border-box; padding: 0.25em 0.6em; border-radius: 999px; font-weight: 800; white-space: nowrap; background: #fff; color: #072128; font-variant-numeric: tabular-nums; }
+.pi-py-res-juego { background: #f5a524; color: #3a2400; font-weight: 700; font-size: 0.85em; }
+.pi-py-res-bye { background: rgb(255 255 255 / 0.2); color: #fff; }
+.pi-py-pendiente { border-color: rgb(245 165 36 / 0.55); }
+.pi-py-clas { grid-template-columns: 2.6em minmax(0, 1fr) 4.6em; }
+.pi-py-clas .pi-py-jug { flex-direction: column; gap: 0; align-items: flex-start; }
+.pi-py-clas .pi-py-num { background: rgb(255 255 255 / 0.18); color: #fff; }
+.pi-py-podio .pi-py-num { background: rgb(243 170 187); color: #072128; }
+.pi-py-vacio { flex: 1; display: grid; place-items: center; margin: 0; font-size: clamp(1rem, 3.4vh, 2.2rem); color: rgb(173 208 215); text-align: center; }
+.pi-py-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 1vh 1.5vw; }
+.pi-py-pagina { margin: 0; font-size: clamp(0.8rem, 2vh, 1.3rem); font-weight: 700; color: rgb(173 208 215); min-width: 12em; }
+.pi-py-elegir { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 700; color: rgb(173 208 215); }
+.pi-py-select { max-width: 22rem; padding: 0.35rem 0.6rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.45); background: #0b3a41; color: #fff; font-weight: 700; }
+.pi-py-select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.pi-py-botones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+.pi-py-boton { padding: 0.45rem 1rem; border: 1px solid rgb(255 255 255 / 0.45); border-radius: 999px; background: rgb(255 255 255 / 0.08); color: #fff; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.pi-py-boton:hover { background: rgb(255 255 255 / 0.18); }
+.pi-py-boton:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #062026; }
+#pi-py-salir { background: rgb(243 170 187); border-color: rgb(243 170 187); color: #072128; }
+.pi-py-ayuda { flex-basis: 100%; margin: 0; font-size: 0.75rem; color: rgb(173 208 215); }
+@media (prefers-reduced-motion: reduce) { .pi-py-barra > span { transition: none; } }
+@media (max-width: 640px) {
+  .pi-py-encabezado, .pi-py-mesa { grid-template-columns: 2.4em minmax(0, 1fr) 4.4em minmax(0, 1fr); gap: 0.4em; padding: 0 0.5em; }
+  .pi-py-pts { display: none; }
+  .pi-py-marca { display: none; }
+}
+@media print { .pi-proyectar { display: none !important; } }
+
+.pi-sorteo { position: fixed; inset: 0; z-index: 60; background: #102a43; color: #fff; overflow: auto; }
+.pi-sorteo[hidden] { display: none; }
+body.pi-sorteo-abierto { overflow: hidden; }
+.pi-sorteo-marco { max-width: 70rem; margin: 0 auto; padding: 4vh 4vw; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+.pi-sorteo-torneo { font-size: clamp(1rem, 2.4vw, 1.8rem); color: #f0f4f8; margin: 0; }
+.pi-sorteo-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: clamp(1.8rem, 5vw, 4rem); margin: 0.3rem 0 1.2rem; color: #fff; }
+.pi-sorteo-cuerpo { flex: 1; }
+.pi-sorteo-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.6rem 1.6rem; font-size: clamp(1.1rem, 2.6vw, 2.1rem); }
+.pi-sorteo-lista li { display: flex; align-items: baseline; gap: 0.8rem; border-bottom: 1px solid rgb(255 255 255 / 0.25); padding: 0.3rem 0; }
+.pi-sorteo-num { display: inline-block; min-width: 2.4em; text-align: center; font-weight: 700; border-radius: 0.4rem; background: #f0b429; color: #102a43; padding: 0 0.3em; }
+.pi-sorteo-nuevo { animation: pi-sorteo-entra 0.5s ease-out; }
+@keyframes pi-sorteo-entra { from { opacity: 0; transform: translateY(0.6rem); } to { opacity: 1; transform: none; } }
+.pi-sorteo-color { font-size: clamp(1.6rem, 4.5vw, 3.6rem); font-weight: 700; line-height: 1.25; margin: 2rem 0; }
+.pi-sorteo-girando { font-size: clamp(4rem, 14vw, 10rem); text-align: center; animation: pi-sorteo-gira 0.45s linear infinite; }
+@keyframes pi-sorteo-gira { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+.pi-sorteo-estado { font-size: clamp(1rem, 2.2vw, 1.6rem); min-height: 1.5em; margin: 1rem 0; }
+.pi-sorteo-botones { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.pi-sorteo-boton { font-size: clamp(1rem, 2.2vw, 1.5rem); font-weight: 700; padding: 0.6rem 1.6rem; border-radius: 0.6rem; background: #f0b429; color: #102a43; border: 2px solid #f0b429; cursor: pointer; }
+.pi-sorteo-boton:disabled { opacity: 0.5; cursor: not-allowed; }
+.pi-sorteo-sec { background: transparent; color: #fff; border-color: #fff; }
+.pi-sorteo-boton:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.pi-sorteo-sec:focus-visible { outline-color: #f0b429; }
+@media (prefers-reduced-motion: reduce) { .pi-sorteo-nuevo, .pi-sorteo-girando { animation: none; } }
+@media print { .pi-sorteo { display: none !important; } }
+/* Las estadísticas de un torneo publicado (torneos-pareo.html): una barra
+   por resultado, siempre con el porcentaje escrito al lado (la barra sola no
+   dice nada a quien no ve el color). */
+.pi-est-barra { height: 0.6rem; border-radius: 999px; background: rgb(var(--c-brand-100)); overflow: hidden; margin-top: 0.2rem; }
+.dark .pi-est-barra { background: rgb(var(--c-brand-800)); }
+.pi-est-relleno { display: block; height: 100%; border-radius: 999px; }
+.pi-est-blancas { background: rgb(var(--c-brand-300)); }
+.pi-est-negras { background: rgb(var(--c-brand-800)); }
+.dark .pi-est-negras { background: rgb(var(--c-brand-950)); outline: 1px solid rgb(var(--c-brand-500)); }
+.pi-est-tablas { background: rgb(var(--c-accent-500)); }
+/* torneos-pareo.html: la fila de un jugador que sigo. La marca es la
+   franja y la estrella escrita (★, con «lo sigues» para el lector): el texto
+   no cambia de color, así que el contraste es el de siempre. */
+.pi-tabla tr.tp-seguido > td:first-child { box-shadow: inset 4px 0 0 rgb(var(--c-accent-500)); }
+.pi-tabla tr.tp-seguido > td { font-weight: 600; }
+/* torneos-pareo.html: las mesas de una ronda. Blancas y negras se miran
+   alrededor del resultado, centrado en una píldora. */
+.tp-tabla-ronda { font-size: 0.95rem; }
+.tp-tabla-ronda th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(var(--c-brand-500)); padding-top: 0.25rem; padding-bottom: 0.6rem; }
+.dark .tp-tabla-ronda th { color: rgb(var(--c-brand-300)); }
+.tp-tabla-ronda td { padding-top: 0.7rem; padding-bottom: 0.7rem; }
+.tp-tabla-ronda tbody tr:nth-child(even) { background: rgb(var(--c-brand-50) / 0.7); }
+.tp-tabla-ronda tbody tr:hover { background: rgb(var(--c-brand-100) / 0.6); }
+.dark .tp-tabla-ronda tbody tr:nth-child(even) { background: rgb(var(--c-brand-800) / 0.35); }
+.dark .tp-tabla-ronda tbody tr:hover { background: rgb(var(--c-brand-800) / 0.7); }
+.tp-tabla-ronda tbody tr:last-child td { border-bottom: 0; }
+.tp-tabla-ronda .tp-mesa { width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.tp-mesa-n { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9rem; height: 1.9rem; padding: 0 0.4rem; border-radius: 999px;
+  background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-800)); font-weight: 700; font-size: 0.85rem; }
+.dark .tp-mesa-n { background: rgb(var(--c-brand-800)); color: #fff; }
+.tp-tabla-ronda .tp-lado { width: 42%; font-weight: 600; }
+.tp-tabla-ronda .tp-blancas { text-align: right; }
+.tp-tabla-ronda .tp-negras { text-align: left; }
+.tp-tabla-ronda .tp-res { width: 7.5rem; text-align: center; white-space: nowrap; }
+.tp-pieza { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; vertical-align: -0.05rem; border: 1.5px solid rgb(var(--c-brand-700)); }
+.tp-pieza-b { background: #fff; margin-left: 0.55rem; }
+.tp-pieza-n { background: rgb(var(--c-brand-900)); margin-right: 0.55rem; }
+.dark .tp-pieza { border-color: rgb(var(--c-brand-300)); }
+.tp-res-pill { display: inline-block; min-width: 5.5rem; padding: 0.2rem 0.75rem; border-radius: 999px; font-variant-numeric: tabular-nums; font-size: 0.85rem; font-weight: 700; }
+.tp-res-pill.es-final { background: rgb(var(--c-brand-800)); color: #fff; }
+.tp-res-pill.es-jugando { background: rgb(var(--c-accent-500) / 0.18); color: rgb(var(--c-brand-800)); font-weight: 600; font-style: italic; }
+.tp-res-pill.es-libre { background: rgb(var(--c-brand-100)); color: rgb(var(--c-brand-700)); font-weight: 600; }
+.dark .tp-res-pill.es-final { background: #fff; color: rgb(var(--c-brand-900)); }
+.dark .tp-res-pill.es-jugando { color: #fff; }
+.dark .tp-res-pill.es-libre { background: rgb(var(--c-brand-800)); color: rgb(var(--c-brand-100)); }
+/* En el celular cada mesa es un bloque: blancas arriba, negras abajo y el
+   resultado a la derecha. */
+@media (max-width: 640px) {
+  .tp-tabla-ronda thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tp-tabla-ronda, .tp-tabla-ronda tbody { display: block; }
+  .tp-tabla-ronda tbody tr { display: grid; grid-template-columns: 2.4rem 1fr auto; grid-template-areas: "m b r" "m n r" "m p p";
+    column-gap: 0.6rem; row-gap: 0.15rem; align-items: center; padding: 0.65rem 0.4rem; border-bottom: 1px solid rgb(var(--c-brand-100)); }
+  .dark .tp-tabla-ronda tbody tr { border-bottom-color: rgb(var(--c-brand-700)); }
+  .tp-tabla-ronda tbody tr:last-child { border-bottom: 0; }
+  .tp-tabla-ronda tbody td { display: block; padding: 0; border: 0; width: auto !important; min-width: 0; }
+  .tp-tabla-ronda tbody td:empty { display: none; }
+  .tp-tabla-ronda td.tp-mesa { grid-area: m; }
+  .tp-tabla-ronda td.tp-blancas { grid-area: b; text-align: left; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 0.45rem; }
+  .tp-tabla-ronda td.tp-negras { grid-area: n; display: flex; align-items: center; gap: 0.45rem; }
+  .tp-tabla-ronda td.tp-res { grid-area: r; }
+  .tp-tabla-ronda td:last-child:not(.tp-negras) { grid-area: p; margin-top: 0.35rem; }
+  .tp-pieza { margin: 0 !important; flex: none; }
+  .tp-res-pill { min-width: 4.5rem; padding: 0.2rem 0.6rem; }
+}
+@media print { .tp-tabla-ronda tbody tr { background: none !important; } .tp-res-pill { background: none !important; color: #000 !important; } }
+/* torneos-pareo.html: la lista de torneos, por día, en filas con columnas
+   (fecha, nombre y lugar, y los datos con su etiqueta escrita arriba). Un
+   evento con varios torneos es una fila que se despliega. Los textos van en
+   los colores de siempre de la página; los puntos de color son adorno: el
+   dato va escrito al lado («Abierta», «En curso»). */
+.tp-dia { margin-bottom: 1.75rem; }
+.tp-dia-titulo { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(var(--c-brand-700)); margin: 0 0 0.5rem; }
+.dark .tp-dia-titulo { color: rgb(var(--c-brand-200)); }
+.tp-filas { border-radius: 1rem; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.dark .tp-filas { background: rgb(var(--c-brand-900)); }
+.tp-item + .tp-item, .tp-hijos > .tp-item { border-top: 1px solid rgb(var(--c-brand-100)); }
+.dark .tp-item + .tp-item, .dark .tp-hijos > .tp-item { border-top-color: rgb(var(--c-brand-700)); }
+.tp-fila { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 1.25rem; grid-template-areas: "fecha principal flecha" "fecha datos flecha"; column-gap: 1rem; row-gap: 0.6rem; align-items: center;
+  width: 100%; padding: 0.85rem 1rem; text-align: left; color: inherit; text-decoration: none; background: transparent; border: 0; cursor: pointer; }
+.tp-fila:hover { background: rgb(var(--c-brand-50)); }
+.dark .tp-fila:hover { background: rgb(var(--c-brand-800)); }
+.tp-fila:focus { outline: none; }
+.tp-fila:focus-visible { box-shadow: inset 0 0 0 3px rgb(var(--c-accent-500)); }
+.tp-fila-hijo { background: rgb(var(--c-brand-50) / 0.6); }
+.dark .tp-fila-hijo { background: rgb(var(--c-brand-950) / 0.4); }
+.tp-fila-hijo .tp-nombre { font-weight: 600; font-size: 0.95rem; }
+.tp-fecha { grid-area: fecha; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.tp-fecha-dia { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tp-fecha-mes { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; }
+.tp-fecha-par { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.tp-principal { grid-area: principal; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.tp-nombre { font-weight: 700; font-size: 1.05rem; color: rgb(var(--c-brand-800)); overflow-wrap: anywhere; }
+.dark .tp-nombre { color: #fff; }
+.tp-fila-evento { font-size: 0.85rem; }
+.tp-lugar { font-size: 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.tp-estado { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid rgb(var(--c-brand-200)); }
+.dark .tp-estado { border-color: rgb(var(--c-brand-600)); }
+.tp-estado::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: rgb(var(--c-brand-300)); }
+.tp-estado-curso::before { background: #dc2626; }
+.tp-estado-proximo::before { background: rgb(var(--c-accent-500)); }
+.tp-datos { grid-area: datos; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem 0.75rem; }
+.tp-dato { display: flex; flex-direction: column; min-width: 0; }
+.tp-dato-etiqueta { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: rgb(var(--c-brand-600)); }
+.dark .tp-dato-etiqueta { color: rgb(var(--c-brand-300)); }
+.tp-dato-valor { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.tp-punto { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 999px; }
+.tp-punto-si { background: #16a34a; }
+.tp-punto-no { background: rgb(var(--c-brand-300)); }
+.tp-flecha { grid-area: flecha; font-size: 1.5rem; line-height: 1; transition: transform 0.15s; }
+.tp-fila-evento-boton[aria-expanded="true"] .tp-flecha-abre { transform: rotate(90deg); }
+@media (min-width: 64rem) {
+  .tp-fila { grid-template-columns: 4.5rem minmax(0, 1fr) auto 1.25rem; grid-template-areas: "fecha principal datos flecha"; }
+  .tp-datos { grid-template-columns: repeat(7, 5.9rem); }
+  .tp-datos [data-col="inscripcion"] { grid-column: 1; }
+  .tp-datos [data-col="participantes"] { grid-column: 2; }
+  .tp-datos [data-col="ritmo"] { grid-column: 6; }
+}
+@media (max-width: 30rem) {
+  .tp-fila { grid-template-columns: 3.25rem minmax(0, 1fr) 1rem; column-gap: 0.6rem; padding: 0.75rem; }
+  .tp-fecha-dia { font-size: 0.95rem; }
+}
+/* Pareo Integral: los rótulos de mesa (seis por hoja carta), con el número
+   grande y el QR que lleva al adjunto a esa mesa. Negro sobre blanco. */
+.pi-rotulos { display: grid; grid-template-columns: 1fr 1fr; gap: 0; color: #000; }
+.pi-rotulo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 8.6cm; box-sizing: border-box; padding: 0.4cm; border: 1px dashed #888; break-inside: avoid; overflow: hidden; text-align: center; }
+.pi-rotulo-mesa { font-size: 12pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin: 0; }
+.pi-rotulo-n { font-family: Merriweather, Georgia, serif; font-size: 66pt; font-weight: 700; line-height: 1; margin: 0; }
+.pi-rotulo-cat { font-size: 10pt; margin: 0.1cm 0 0.2cm; overflow-wrap: anywhere; }
+.pi-rotulo-qr { width: 3cm; height: 3cm; }
+.pi-rotulo-qr svg { width: 100%; height: 100%; display: block; }
+.pi-rotulo-ayuda { font-size: 7.5pt; color: #333; margin: 0.15cm 0 0; }
+/* Pareo Integral: los números de mesa para la sala (abrirNumerosDeMesa en
+   js/pareo/pagina-impresion.js). La hoja carta se parte en --cols × --filas
+   carteles, y todo lo de adentro se mide contra el cartel (cqh/cqw: container
+   queries), así 1, 4, 8 o 12 por hoja salen bien sin un CSS para cada uno.
+   Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
+   de la franja y --color-n el del número (de la misma lista; de entrada, el
+   mismo), --letra-n la letra del número (de css/fuentes.css) y --escala-n
+   cuánto del tamaño automático (0,7 a 1,15), --color-cat el de la categoría
+   (de la misma lista; de entrada, el de la franja), --fondo el del cartel (blanco o
+   un tono claro: cada color sobre cada fondo pasa AA), con un tope de alto (54cqh
+   encima de «MESA», 64cqh al lado) para que «Muy grande» no pise la franja
+   ni el pie: blanco sobre
+   cada color y cada color sobre blanco pasan AA (lo mide
+   verificar-pareo-numeros-mesa.js). La raya dorada de la franja es adorno:
+   no lleva texto. */
+@page numeros { size: letter; margin: 6mm; }
+.pi-numeros-hoja { page: numeros; display: grid; grid-template-columns: repeat(var(--cols), 1fr);
+  grid-auto-rows: calc((279.4mm - 12mm - 1mm) / var(--filas)); break-after: page; color: #000;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pi-numeros-hoja:last-child { break-after: auto; }
+.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: var(--fondo, #fff); }
+.pi-numero-cab { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqh 4cqw; background: var(--color); color: #fff;
+  border-bottom: max(2px, 1.6cqh) solid #f0b429; }
+.pi-numero-logo { height: 14cqh; width: 14cqh; max-width: 18cqw; max-height: 18cqw; object-fit: contain; background: #fff; border-radius: 18%; padding: 1.2cqh; flex: none; }
+.pi-numero-titulo { flex: 1; margin: 0; text-align: center; font-weight: 800; font-size: min(6cqh, 4.6cqw); line-height: 1.15;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pi-numero-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pi-numero-mesa { margin: 0; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; text-transform: uppercase; color: var(--color); font-size: min(8cqh, 7cqw); }
+.pi-numero-n { margin: 0; font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; line-height: 0.95; color: var(--color-n, var(--color)); font-size: min(calc(min(50cqh, 44cqw) * var(--escala-n, 1)), 54cqh); }
+@container (min-aspect-ratio: 13 / 10) {
+  .pi-numero-cuerpo { flex-direction: row; gap: 5cqw; }
+  .pi-numero-n { font-size: min(calc(min(56cqh, 32cqw) * var(--escala-n, 1)), 64cqh); }
+}
+.pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
+.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color-cat, var(--color)); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
+.pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
+/* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
+.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: var(--fondo, #fff); border: 1px solid #bcccdc; }
+.pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
+.pi-numeros-muestra-cat { margin-left: auto; font-weight: 700; font-size: 0.95rem; color: var(--color-cat, var(--color)); }
+.pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: calc(2.6rem * var(--escala-n, 1)); line-height: 1; color: var(--color-n, var(--color)); }
+@media print {
+  /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de
+     la hoja caería encima de un número. */
+  body.pi-imprimiendo-numeros #pi-marca-agua { display: none !important; }
+}
+/* La mesa a la que llevó el QR (o «Ir a la mesa»): la franja y el borde
+   gruesos; el texto dice cuál es («Mesa 12.»). */
+.pi-adj-ir-mesa { border-width: 3px !important; border-color: rgb(var(--c-accent-500)) !important; }
+/* torneos-pareo.html: quién organiza, el sello «Verificado» (escrito, en una
+   píldora clara: brand-800 sobre accent-100, ~12:1, igual en modo oscuro) y
+   el logo de la organización (sobre blanco: un logo oscuro no se pierde). */
+.tp-org { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+a.tp-org { text-decoration: underline; text-underline-offset: 2px; border-radius: 0.25rem; }
+a.tp-org:hover { text-decoration: none; }
+a.tp-org:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(var(--c-accent-400)); }
+.tp-verificado { display: inline-flex; align-items: center; font-size: 0.72rem; font-weight: 700; padding: 0 0.45rem; border-radius: 999px; background: rgb(var(--c-accent-100)); color: rgb(var(--c-brand-800)); }
+.tp-org-logo { height: 3rem; width: auto; max-width: 8rem; object-fit: contain; background: #fff; border-radius: 0.5rem; padding: 0.2rem; border: 1px solid rgb(var(--c-brand-100)); }
+.tp-org-logo-grande { height: 5rem; max-width: 12rem; }
+
+/* camara-tablero.html dentro de un cuadrito de camaras.html («?compacto=1»):
+   solo lo que hace falta para operar la cámara. El encabezado, las migas, las
+   explicaciones, el pie y la burbuja de conectados se ven en la página de
+   afuera, no repetidos en cada cámara. */
+.camara-compacta #header,
+.camara-compacta div:has(> #migas),
+.camara-compacta footer,
+.camara-compacta #burbuja-en-linea,
+.camara-compacta [data-solo-pagina] { display: none !important; }
+.camara-compacta main { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+/* «Proyectar en la sala» (tablero-vivo.html): las mesas del torneo en
+   pantalla completa, de a 6, sobre el fondo oscuro del sitio. Las tarjetas
+   siguen siendo blancas con su texto de siempre: el contraste no cambia. */
+#mesas.proyector { position: fixed; inset: 0; z-index: 60; overflow: auto; margin: 0; padding: 1.5rem 2rem; background: rgb(var(--c-brand-950, 7 21 39)); }
+#mesas.proyector #torneo-titulo, #mesas.proyector #proyector-pagina { color: #fff; }
+#mesas.proyector #torneo-titulo { font-size: 2.25rem; }
+#mesas.proyector #mesas-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+#mesas.proyector #mesas-lista button { font-size: 1.2rem; }
+#mesas.proyector #mesas-lista button p { font-size: 1.05rem; }
+/* «&pantalla» (dentro de pantalla-hotel.html): solo las mesas que
+   transmiten, sin los botones, y el tablero tan grande como deje la altura:
+   una sola partida ocupa la pantalla; de 4 a 6, dos filas. */
+.tv-pantalla #mesas.proyector { padding: 1vh 2vw; }
+.tv-pantalla #btn-proyectar, .tv-pantalla #btn-pgn-todas, .tv-pantalla #poco-tiempo { display: none; }
+.tv-pantalla #mesas.proyector #torneo-titulo { font-size: 4vh; }
+.tv-pantalla #mesas.proyector #mesas-lista { justify-content: center; grid-template-columns: repeat(3, auto); gap: 1.5vh 2vw; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="1"] { grid-template-columns: auto; }
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="2"],
+.tv-pantalla #mesas.proyector #mesas-lista[data-cuantas="4"] { grid-template-columns: repeat(2, auto); }
+.tv-pantalla #mesas.proyector #mesas-lista button { width: min-content; padding: 1vh 1vw; }
+.tv-pantalla #mesas.proyector #mesas-lista button p { font-size: 2.6vh; }
+.tv-pantalla #mesas.proyector #mesas-lista button p:first-child { font-size: 3.4vh; }
+.tv-pantalla #mesas-lista button > div[aria-hidden] { width: 30vh; }
+.tv-pantalla #mesas-lista[data-cuantas="1"] button > div[aria-hidden] { width: 60vh; }
+.tv-pantalla #mesas-lista[data-cuantas="2"] button > div[aria-hidden],
+.tv-pantalla #mesas-lista[data-cuantas="3"] button > div[aria-hidden] { width: min(62vh, 28vw); }
+.tv-pantalla .tv-vacio { color: #fff; font-size: 4vh; text-align: center; grid-column: 1 / -1; margin-top: 15vh; }
+/* La hoja con el QR de cada mesa (camara-tablero.html, «Imprimir el QR de
+   cada mesa»): en la pantalla no se ve; al imprimirla sale sola, dos mesas
+   por fila, con la marca de agua de Ajedrez Integral al centro de cada hoja
+   (como en pareo.html: fija, casi transparente, encima de todo). */
+#hoja-qr, #hoja-qr-marca { display: none; }
+@media print {
+  body.imprimir-qr > *:not(#hoja-qr):not(#hoja-qr-marca) { display: none !important; }
+  body.imprimir-qr { background: #fff !important; }
+  body.imprimir-qr #hoja-qr { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.8cm; padding: 0.5cm; color: #000; }
+  body.imprimir-qr #hoja-qr-marca { display: block !important; position: fixed; top: 50%; left: 50%; width: 11cm; height: auto; transform: translate(-50%, -50%); opacity: 0.07; z-index: 50; pointer-events: none; }
+  .hoja-qr-mesa { break-inside: avoid; border: 1px dashed #555; border-radius: 0.3cm; padding: 0.5cm; text-align: center; }
+  .hoja-qr-numero { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 26pt; margin: 0; }
+  .hoja-qr-torneo { font-size: 10pt; margin: 0.1cm 0 0.3cm; }
+  .hoja-qr-codigo { width: 6cm; height: 6cm; margin: 0 auto; }
+  .hoja-qr-codigo svg { width: 100%; height: 100%; }
+  .hoja-qr-ayuda { font-size: 9pt; margin: 0.3cm 0 0; }
+}
+/* La hoja para la mesa (camara-tablero.html, «Imprimir la hoja para la
+   mesa»): lo que tienen que saber los jugadores de una mesa con cámara y
+   VAR, en letra grande, con la misma marca de agua. Solo al imprimir. */
+#hoja-mesa { display: none; }
+@media print {
+  body.imprimir-hoja > *:not(#hoja-mesa):not(#hoja-qr-marca) { display: none !important; }
+  body.imprimir-hoja { background: #fff !important; }
+  body.imprimir-hoja #hoja-mesa { display: block !important; color: #000; padding: 1cm; }
+  body.imprimir-hoja #hoja-qr-marca { display: block !important; position: fixed; top: 50%; left: 50%; width: 11cm; height: auto; transform: translate(-50%, -50%); opacity: 0.07; z-index: 50; pointer-events: none; }
+  .hoja-mesa-titulo { font-family: Merriweather, Georgia, serif; font-weight: 700; font-size: 30pt; margin: 0 0 0.2cm; }
+  .hoja-mesa-lugar { font-size: 16pt; margin: 0 0 0.8cm; }
+  .hoja-mesa-lista { font-size: 17pt; line-height: 1.4; margin: 0; padding-left: 1cm; }
+  .hoja-mesa-lista li { margin-bottom: 0.5cm; }
+  .hoja-mesa-pie { font-size: 11pt; margin-top: 1cm; border-top: 1px solid #555; padding-top: 0.3cm; }
+}
+
+
+/* ===== Los stickers del profe en la clase en vivo (js/clase-stickers.js) =====
+   El dibujo del profe Oscar con su frase, abajo a la derecha, encima de la
+   clase. Entra con un salto corto (nada con «reducir movimiento») y se va solo.
+   El globo: el texto de siempre (brand-800 sobre blanco, brand-50 sobre
+   brand-900), los mismos pares que ya pasan AA en todo el sitio. */
+.clase-sticker { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; pointer-events: none; }
+.clase-sticker[hidden] { display: none; }
+/* Ancho fijo: el globo se parte en renglones dentro de él y nunca se sale de
+   la pantalla (con el ancho del dibujo, una frase larga se cortaba). */
+.clase-sticker-tarjeta { position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: auto; width: min(18rem, calc(100vw - 2rem)); }
+.clase-sticker-img { display: block; height: min(40vh, 18rem); width: auto; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.28)); }
+.clase-sticker-globo {
+  position: relative; margin-bottom: 0.5rem; padding: 0.6rem 0.9rem; border-radius: 1rem;
+  background: #ffffff; color: rgb(var(--c-brand-800, 16 42 67));
+  border: 3px solid rgb(var(--c-accent-500, 222 145 29));
+  font-weight: 800; font-size: 1.15rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+.clase-sticker-globo::after {
+  content: ""; position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%);
+  border: 10px solid transparent; border-top-color: rgb(var(--c-accent-500, 222 145 29)); border-bottom: 0;
+}
+.dark .clase-sticker-globo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-50, 240 244 248)); }
+.clase-sticker-globo[hidden] { display: none; }
+.clase-sticker-para { margin-top: 0.25rem; padding: 0.15rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; background: rgb(var(--c-brand-800, 16 42 67)); color: #ffffff; }
+.clase-sticker-para[hidden] { display: none; }
+.clase-sticker-cerrar {
+  /* Abajo a la izquierda, al lado del dibujo: arriba tapaba el globo. */
+  position: absolute; bottom: 0.25rem; left: 0; width: 2.75rem; height: 2.75rem; border-radius: 9999px;
+  background: rgb(var(--c-brand-800, 16 42 67)); color: #ffffff; font-size: 1.4rem; line-height: 1;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+}
+.clase-sticker-cerrar:focus-visible { outline: 3px solid rgb(var(--c-accent-400, 240 180 41)); outline-offset: 2px; }
+.clase-sticker-entra .clase-sticker-tarjeta { animation: clase-sticker-salto 0.45s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes clase-sticker-salto { from { transform: translateY(40px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .clase-sticker-entra .clase-sticker-tarjeta { animation: none; } }
+@media (max-width: 640px) { .clase-sticker-img { height: min(30vh, 13rem); } .clase-sticker-globo { font-size: 1rem; } }
+html.modo-proyector .clase-sticker-tarjeta { width: min(30rem, calc(100vw - 2rem)); }
+html.modo-proyector .clase-sticker-img { height: 45vh; }
+html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
+/* El diálogo para elegirlo: una grilla de dibujos con su frase debajo. */
+.clase-stickers-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: 0.5rem; max-height: min(55vh, 28rem); overflow-y: auto; padding: 0.25rem; }
+.clase-stickers-opcion { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.4rem; border: 2px solid rgb(var(--c-brand-200, 188 204 220)); background: rgb(var(--c-brand-50, 240 244 248)); }
+.dark .clase-stickers-opcion { background: rgb(var(--c-brand-800, 16 42 67)); border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.clase-stickers-opcion:hover { border-color: rgb(var(--c-accent-400, 240 180 41)); }
+.clase-stickers-opcion[aria-pressed="true"] { border-color: rgb(var(--c-accent-500, 222 145 29)); box-shadow: 0 0 0 3px rgb(var(--c-accent-400, 240 180 41) / 0.6); }
+.clase-stickers-opcion img { height: 5.5rem; width: auto; }
+.clase-stickers-frase { font-size: 0.72rem; font-weight: 600; line-height: 1.2; text-align: center; color: rgb(var(--c-brand-800, 16 42 67)); }
+.dark .clase-stickers-frase { color: rgb(var(--c-brand-50, 240 244 248)); }
+/* inscripcion-jde.html (la inscripción de ajedrez de los JDE): el formulario, la
+   revisión y las tarjetas de estudiantes. Los colores de error, aviso y dato se
+   midieron contra su fondo (texto ≥ 7:1, borde ≥ 3:1, en claro y en oscuro) y
+   nunca van solos: cada hallazgo lleva escrito «Error:», «Aviso:» o «Dato:». */
+.ij-campo { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
+.ij-et { font-size: 0.85rem; font-weight: 600; color: rgb(var(--c-brand-700, 36 59 83)); }
+.dark .ij-et { color: rgb(var(--c-brand-100, 217 226 236)); }
+.ij-ayuda { font-size: 0.8rem; line-height: 1.45; color: rgb(var(--c-brand-600, 51 78 104)); margin: 0; }
+.dark .ij-ayuda { color: rgb(var(--c-brand-200, 188 204 220)); }
+.ij-casilla { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; cursor: pointer; }
+.ij-casilla input { width: 1.1rem; height: 1.1rem; accent-color: rgb(var(--c-brand-700, 36 59 83)); }
+.dark .ij-casilla input { accent-color: rgb(var(--c-brand-300, 159 179 200)); }
+.ij-casilla input:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.ij-opciones { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none; max-height: 20rem; overflow: auto; background: #fff; color: rgb(var(--c-brand-800, 16 42 67)); border: 1px solid rgb(var(--c-brand-300, 159 179 200)); border-radius: 0.75rem; box-shadow: 0 10px 24px rgb(0 0 0 / 0.18); }
+.dark .ij-opciones { background: rgb(var(--c-brand-950, 7 21 39)); color: #fff; border-color: rgb(var(--c-brand-600, 51 78 104)); }
+.ij-opcion { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 0.75rem; padding: 0.5rem 0.65rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.92rem; }
+.ij-opcion-sub { font-size: 0.8rem; color: rgb(var(--c-brand-600, 51 78 104)); }
+.dark .ij-opcion-sub { color: rgb(var(--c-brand-200, 188 204 220)); }
+.ij-opcion[aria-selected="true"], .ij-opcion:hover { background: rgb(var(--c-brand-100, 217 226 236)); outline: 2px solid rgb(var(--c-brand-700, 36 59 83)); outline-offset: -2px; }
+.dark .ij-opcion[aria-selected="true"], .dark .ij-opcion:hover { background: rgb(var(--c-brand-800, 16 42 67)); outline-color: rgb(var(--c-brand-300, 159 179 200)); }
+.ij-caja { border: 1px dashed rgb(var(--c-brand-300, 159 179 200)); border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.5rem; }
+.dark .ij-caja { border-color: rgb(var(--c-brand-600, 51 78 104)); }
+.ij-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0.15rem 1rem; max-height: 18rem; overflow: auto; }
+.ij-traer-fila { padding: 0.2rem 0; }
+.ij-primario { background: rgb(var(--c-brand-800, 16 42 67)); color: #fff; border-color: rgb(var(--c-brand-800, 16 42 67)); font-weight: 600; }
+.dark .ij-primario { background: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 10 31 51)); border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.ij-persona { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; align-items: end; padding: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.75rem; }
+.dark .ij-persona { border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-persona .ij-ancho { grid-column: span 2; }
+.ij-estudiante { border: 2px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.9rem; padding: 1rem; display: grid; gap: 0.75rem; }
+.dark .ij-estudiante { border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-estudiante[data-estado="error"] { border-color: #b91c1c; }
+.ij-estudiante[data-estado="aviso"] { border-color: #b45309; }
+.dark .ij-estudiante[data-estado="error"] { border-color: #f87171; }
+.dark .ij-estudiante[data-estado="aviso"] { border-color: #fbbf24; }
+.ij-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.ij-cabecera h3 { margin: 0; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.ij-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 0.75rem; align-items: start; }
+.ij-rejilla .ij-ancho { grid-column: 1 / -1; }
+@media (min-width: 48rem) { .ij-rejilla .ij-ancho { grid-column: span 2; } }
+.ij-fila-equipo { display: contents; }
+.ij-fila-equipo[hidden] { display: none; }
+.ij-chip { font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.6rem; border-radius: 999px; background: #dcfce7; color: #14532d; }
+.ij-chip[data-estado="error"] { background: #fef2f2; color: #7f1d1d; }
+.ij-chip[data-estado="aviso"] { background: #fffbeb; color: #78350f; }
+.ij-chip:empty { display: none; }
+.dark .ij-chip { background: #052e16; color: #bbf7d0; }
+.dark .ij-chip[data-estado="error"] { background: #450a0a; color: #fecaca; }
+.dark .ij-chip[data-estado="aviso"] { background: #451a03; color: #fde68a; }
+.ij-problemas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.ij-problemas:empty { display: none; }
+.ij-hallazgo { padding: 0.55rem 0.8rem; border-radius: 0.6rem; border: 1px solid; font-size: 0.9rem; line-height: 1.45; }
+.ij-etiqueta { font-weight: 700; margin-right: 0.15rem; }
+.ij-error { background: #fef2f2; color: #7f1d1d; border-color: #b91c1c; }
+.ij-aviso { background: #fffbeb; color: #78350f; border-color: #b45309; }
+.ij-info { background: #eff6ff; color: #1e3a8a; border-color: #1d4ed8; }
+.dark .ij-error { background: #450a0a; color: #fecaca; border-color: #f87171; }
+.dark .ij-aviso { background: #451a03; color: #fde68a; border-color: #fbbf24; }
+.dark .ij-info { background: #172554; color: #bfdbfe; border-color: #60a5fa; }
+.ij-equipo { border: 1px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.75rem; padding: 0.9rem; display: grid; gap: 0.35rem; align-content: start; }
+.dark .ij-equipo { border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-orden { margin: 0; padding-left: 1.25rem; font-size: 0.9rem; }
+.ij-equipo-tarjeta { border: 2px solid rgb(var(--c-brand-300, 159 179 200)); border-radius: 0.9rem; padding: 1rem; display: grid; gap: 0.75rem; }
+.dark .ij-equipo-tarjeta { border-color: rgb(var(--c-brand-600, 51 78 104)); }
+.ij-equipo-tarjeta[data-estado="error"] { border-color: #b91c1c; }
+.ij-equipo-tarjeta[data-estado="aviso"] { border-color: #b45309; }
+.dark .ij-equipo-tarjeta[data-estado="error"] { border-color: #f87171; }
+.dark .ij-equipo-tarjeta[data-estado="aviso"] { border-color: #fbbf24; }
+.ij-miembro { border: 1px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.75rem; padding: 0.75rem; display: grid; gap: 0.6rem; }
+.dark .ij-miembro { border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-miembro h4 { margin: 0; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.ij-pendiente { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; padding: 0.4rem 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.6rem; font-size: 0.92rem; }
+.dark .ij-pendiente { border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-agarrar { font-size: 0.8rem; font-weight: 600; padding: 0.2rem 0.6rem; border: 1px dashed rgb(var(--c-brand-600, 51 78 104)); border-radius: 0.5rem; color: rgb(var(--c-brand-700, 36 59 83)); cursor: grab; user-select: none; }
+.dark .ij-agarrar { color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(var(--c-brand-300, 159 179 200)); }
+.ij-equipo-tarjeta.ij-suelta { outline: 3px dashed rgb(var(--c-accent-500, 222 145 29)); outline-offset: 3px; }
+.ij-apagado { background: transparent; color: rgb(var(--c-brand-700, 36 59 83)); border-style: dashed; cursor: not-allowed; }
+.dark .ij-apagado { background: transparent; color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(var(--c-brand-300, 159 179 200)); }
+.ij-detalles { border: 1px solid rgb(var(--c-brand-200, 188 204 220)); border-radius: 0.75rem; padding: 0.6rem 0.9rem; background: #fff; }
+.dark .ij-detalles { background: rgb(var(--c-brand-900, 10 31 51)); border-color: rgb(var(--c-brand-700, 36 59 83)); }
+.ij-detalles summary { cursor: pointer; font-weight: 600; color: rgb(var(--c-brand-800, 16 42 67)); }
+.dark .ij-detalles summary { color: #fff; }
+.ij-detalles summary:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.ij-grupo { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ij-grupo legend { padding: 0; margin-bottom: 0.25rem; }
+.ij-opcion-nota { padding: 0.4rem 0.65rem; font-size: 0.8rem; color: rgb(var(--c-brand-600, 51 78 104)); }
+.dark .ij-opcion-nota { color: rgb(var(--c-brand-200, 188 204 220)); }
+.ij-opciones { max-height: 22rem; }
+
+/* La cámara abierta con el QR de una mesa, sin cuenta: solo esa mesa de ese
+ * torneo, sin elegir torneo, mesa, código ni retraso (los trae el QR). */
+.camara-mesa [data-no-mesa] { display: none !important; }
+
+/* ── Notara como programa (camara-tablero.html; js/notara-interfaz.js) ──
+ * La barra de arriba con el estado, los pasos, el cuerpo en dos columnas
+ * (la cámara y el panel con pestañas) y la barra de abajo. En el celular,
+ * las pestañas van fijas abajo, como en una app. La barra de abajo NO flota:
+ * pegada al borde tapaba la parte de abajo de la imagen, donde se tocan las
+ * esquinas. */
+.nt-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 0.9rem; border-radius: 1rem; background: rgb(var(--c-brand-900)); color: #fff; margin-bottom: 0.5rem; }
+.nt-chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 0.15rem 0.6rem; font-weight: 600; background: rgb(var(--c-brand-800)); border: 1px solid rgb(var(--c-brand-600)); color: #fff; }
+.nt-chip-bien { background: #0b7a52; border-color: #0b7a52; }
+.nt-chip-rojo { background: #b3263a; border-color: #b3263a; }
+.nt-chip-ambar { background: #8a5a00; border-color: #8a5a00; }
+.nt-pasos { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0 0.75rem; padding: 0; list-style: none; font-size: 0.875rem; }
+.nt-paso { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.8rem 0.35rem 0.4rem; border-radius: 999px; color: rgb(var(--c-brand-500)); border: 1px solid transparent; }
+.dark .nt-paso { color: rgb(var(--c-brand-300)); }
+.nt-paso-num { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; font-size: 0.75rem; font-weight: 700; border: 1px solid rgb(var(--c-brand-300)); }
+.nt-paso[data-estado="hecho"] .nt-paso-num { background: rgb(var(--c-accent-500)); border-color: rgb(var(--c-accent-500)); color: rgb(var(--c-brand-900)); font-size: 0; }
+.nt-paso[data-estado="hecho"] .nt-paso-num::after { content: "✓"; font-size: 0.75rem; }
+.nt-paso[data-estado="ahora"] { color: rgb(var(--c-brand-900)); font-weight: 700; border-color: rgb(var(--c-accent-500)); background: rgb(var(--c-accent-500) / 0.12); }
+.dark .nt-paso[data-estado="ahora"] { color: #fff; }
+.nt-siguiente { box-shadow: 0 0 0 3px rgb(var(--c-accent-500)); }
+.nt-herr > button, .nt-herr > label { padding: 0.45rem 0.8rem; font-size: 0.8125rem; }
+.nt-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.nt-pestanas { display: flex; gap: 0.25rem; padding: 0.25rem; border-radius: 0.9rem; background: rgb(var(--c-brand-900)); margin-bottom: 0.75rem; }
+.nt-pestana { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.4rem 0.2rem; border-radius: 0.7rem; color: rgb(var(--c-brand-200)); font-size: 0.75rem; font-weight: 600; }
+.nt-pestana[hidden] { display: none; }
+.nt-pestana-ico { font-size: 1.1rem; line-height: 1.2; }
+.nt-pestana[aria-selected="true"] { background: rgb(var(--c-brand-700)); color: #fff; box-shadow: inset 0 -3px 0 rgb(var(--c-accent-400)); }
+.nt-pestana:focus-visible { outline: 2px solid rgb(var(--c-accent-400)); outline-offset: 1px; }
+.nt-panel:focus-visible { outline: 2px solid rgb(var(--c-accent-400)); outline-offset: 4px; border-radius: 1rem; }
+.nt-estado { display: none; }
+#nt-estado-msg[data-tipo="atencion"] { color: #ffcf6b; font-weight: 700; }
+/* En el celular: las pestañas fijas abajo, y lugar para que no tapen nada. */
+@media (max-width: 1023.98px) {
+  .nt-pestanas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; border-radius: 0; padding: 0.3rem 0.3rem calc(0.3rem + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgb(0 0 0 / 0.25); }
+  #app:has(.nt-pestanas) { padding-bottom: 4.5rem; }
+}
+@media (min-width: 1024px) {
+  .nt-cuerpo { grid-template-columns: minmax(0, 1fr) 27rem; align-items: start; }
+  /* El aviso va encima de la imagen: con lugar para tres líneas, para que
+   * un aviso más largo no corra la imagen entre un toque y otro (marcando
+   * las esquinas, el toque caería en otro lado). */
+  .nt-centro #aviso { min-height: 5.25rem; }
+  .nt-lado { position: sticky; top: 0.5rem; max-height: calc(100vh - 3.5rem); overflow-y: auto; overscroll-behavior: contain; }
+  .nt-estado { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; align-items: center; margin-top: 1rem; padding: 0.45rem 0.9rem; border-radius: 0.75rem; background: rgb(var(--c-brand-900)); color: rgb(var(--c-brand-200)); font-size: 0.8rem; }
+  .nt-estado [hidden] { display: none; }
+  #nt-estado-msg { color: #fff; font-weight: 600; }
+}
+/* Dentro de un cuadrito de camaras.html (compacto) no hay lugar para el panel al lado. */
+.camara-compacta .nt-cuerpo { grid-template-columns: minmax(0, 1fr); }
+.camara-compacta .nt-lado { position: static; max-height: none; }
+.camara-compacta .nt-estado { display: none; }
+@media print { .nt-barra, .nt-pasos, .nt-pestanas, .nt-estado { display: none !important; } }
+
+/* Pareo para DGT: el rey en e4 muestra qué tablero es, con un destello que se ve desde la sala. */
+@keyframes dgt-destello { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.9); } 50% { box-shadow: 0 0 0 28px rgba(245, 158, 11, 0); } }
+.dgt-destello { animation: dgt-destello 0.8s ease-out 8; }
+@media (prefers-reduced-motion: reduce) { .dgt-destello { animation: none; } }
+
+/* Inscripción del Metropolitano 2026: el azul marino y la letra condensada de
+   sus bases (el logo del Estadio Nacional), sobre la letra del sitio. */
+.metro-titulo { font-size: 1.35rem; font-weight: 700; letter-spacing: .02em; color: #1d134d; font-stretch: condensed; }
+.dark .metro-titulo { color: #fff; }
+.metro-opcion { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border-radius: .75rem; border: 2px solid #c9cbe0; cursor: pointer; }
+.metro-opcion:hover, .metro-opcion:has(input:checked) { border-color: #1d134d; background: #f3f2fa; }
+.dark .metro-opcion { border-color: #334e68; }
+.dark .metro-opcion:hover, .dark .metro-opcion:has(input:checked) { border-color: #fff; background: #102a43; }
+.metro-opcion:has(input:disabled) { cursor: default; border-style: dashed; opacity: .75; }
+.metro-opcion:has(input:disabled):hover { border-color: #c9cbe0; background: transparent; }
+.metro-opcion:has(input:focus-visible) { outline: 2px solid #f0b429; outline-offset: 2px; }
+.metro-boton { border: 1px solid #1d134d; color: #1d134d; background: #fff; font-weight: 600; font-size: .875rem; padding: .55rem 1rem; border-radius: .5rem; }
+.metro-boton:hover { background: #f3f2fa; }
+.metro-boton[aria-pressed="true"], .dark .metro-boton[aria-pressed="true"] { background: #1d134d; color: #fff; border-color: #1d134d; }
+.metro-boton:focus-visible, .metro-boton:focus-within { outline: 2px solid #f0b429; outline-offset: 2px; }
+.dark .metro-boton { background: transparent; color: #fff; border-color: #9fb3c8; }
+.dark .metro-boton:hover { background: #243b53; }
+.metro-persona { border: 2px solid #1d134d; border-radius: 1rem; overflow: hidden; }
+.dark .metro-persona { border-color: #486581; }
+.metro-persona > header { background: #1d134d; color: #fff; }
+
+/* La inscripción por pasos (js/inscripcion-metropolitano.js): lo de cada paso
+   lleva data-paso="N" (o varios, "1 2 3"); lo que no es del paso de ahora no
+   se ve. Sin data-paso-actual («Ver todo en una página») se ve todo. */
+.metro-pasos[data-paso-actual="1"] [data-paso]:not([data-paso~="1"]),
+.metro-pasos[data-paso-actual="2"] [data-paso]:not([data-paso~="2"]),
+.metro-pasos[data-paso-actual="3"] [data-paso]:not([data-paso~="3"]),
+.metro-pasos[data-paso-actual="4"] [data-paso]:not([data-paso~="4"]),
+.metro-pasos[data-paso-actual="5"] [data-paso]:not([data-paso~="5"]) { display: none; }
+.metro-pasos:not([data-paso-actual]) .metro-solo-pasos { display: none; }
+.metro-paso { display: flex; flex-direction: column; align-items: center; gap: .25rem; width: 100%; padding: .35rem .1rem; border-radius: .5rem; color: #52606d; line-height: 1.15; }
+.metro-paso:focus-visible { outline: 2px solid #f0b429; outline-offset: 2px; }
+.metro-paso-num { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; border-radius: 999px; border: 2px solid #9aa5b1; background: #fff; color: #1d134d; font-weight: 700; }
+.metro-paso[aria-current="step"] { color: #1d134d; }
+.metro-paso[aria-current="step"] .metro-paso-num { background: #1d134d; border-color: #1d134d; color: #fff; }
+.metro-paso[data-hecho] .metro-paso-num { border-color: #1d134d; }
+.dark .metro-paso { color: #bcccdc; }
+.dark .metro-paso[aria-current="step"] { color: #fff; }
+.dark .metro-paso-num { background: #102a43; color: #fff; border-color: #627d98; }
+.dark .metro-paso[aria-current="step"] .metro-paso-num { background: #fff; border-color: #fff; color: #1d134d; }
+.metro-avance { height: .4rem; border-radius: 999px; background: #e4e7eb; overflow: hidden; }
+.metro-avance > span { display: block; height: 100%; background: #1d134d; transition: width .2s; }
+.dark .metro-avance { background: #243b53; }
+.dark .metro-avance > span { background: #f0b429; }
+/* La barra de abajo: el total y Atrás / Siguiente, siempre a la vista. */
+.metro-barra { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  margin: 0 -1.5rem; padding: .75rem 1.5rem; background: #fff; border-top: 2px solid #1d134d; box-shadow: 0 -4px 12px rgba(29, 19, 77, .12); }
+.dark .metro-barra { background: #102a43; border-top-color: #486581; }
+@media (min-width: 640px) { .metro-barra { margin: 0 -2rem; padding: .75rem 2rem; } }
+/* Lo que falta, al pie de cada campo. */
+.metro-error { margin-top: .25rem; font-size: .8125rem; font-weight: 600; color: #b91c1c; }
+.dark .metro-error { color: #fca5a5; }
+.metro-pasos [aria-invalid="true"] { border-color: #b91c1c !important; box-shadow: 0 0 0 1px #b91c1c; }
+.metro-persona > header .metro-estado { font-size: .75rem; font-weight: 700; padding: .15rem .5rem; border-radius: 999px; background: #fff; color: #1d134d; white-space: nowrap; }
+.metro-persona > header .metro-estado[data-falta] { background: #fde8e8; color: #9b1c1c; }
+.metro-persona > header button { color: #fff; }
+/* Lo que se pliega (alimentación, condición, el texto completo del seguro). */
+.metro-plegable > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: .5rem; }
+.metro-plegable > summary::-webkit-details-marker { display: none; }
+.metro-plegable > summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+.metro-plegable[open] > summary::before { transform: rotate(90deg); }
+.metro-plegable > summary:focus-visible { outline: 2px solid #f0b429; outline-offset: 2px; border-radius: .25rem; }
+/* Los menús de la alimentación (js/metropolitano-menu.js): una tarjeta por
+   plato, con su foto, y una opción por cada cocina que lo prepara. La elegida
+   se marca con el borde y el fondo, y además con el círculo marcado. */
+.metro-plato { display: flex; flex-direction: column; border: 1px solid #d9dbea; border-radius: .75rem; overflow: hidden; background: #fff; color: #1d134d; }
+.metro-plato-foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #eef0fb; }
+.metro-plato-cuerpo { padding: .75rem; }
+.metro-plato-nombre { font-weight: 700; }
+.metro-plato-desc { font-size: .875rem; margin-top: .15rem; }
+.metro-plato-opcion { display: flex; align-items: flex-start; gap: .5rem; padding: .4rem .5rem; border: 1px solid #d9dbea; border-radius: .5rem; font-size: .875rem; cursor: pointer; }
+.metro-plato-opcion input { margin-top: .2rem; width: 1rem; height: 1rem; flex-shrink: 0; }
+.metro-plato-opcion:has(input:checked) { border: 2px solid #1d134d; background: #eef0fb; }
+.metro-plato-opcion:has(input:focus-visible) { outline: 3px solid #f0b429; outline-offset: 2px; }
+.dark .metro-plato { background: #102a43; color: #fff; border-color: #486581; }
+.dark .metro-plato-foto { background: #243b53; }
+.dark .metro-plato-opcion { border-color: #486581; }
+.dark .metro-plato-opcion:has(input:checked) { border-color: #f0b429; background: #243b53; }
+
+/* La página del Metropolitano 2026: las fichas (con la franja de color de
+   las hojas de las bases a la izquierda; el texto va siempre en el azul
+   marino del logo) y las ventanas. */
+.metro-ficha { display: flex; flex-direction: column; gap: .35rem; height: 100%; padding: 1.1rem 1.2rem 1.1rem 1.4rem; border-radius: 1rem; background: #fff; color: #1d134d;
+  border: 1px solid #d9dbea; border-left: .5rem solid var(--metro-tono, #043576); box-shadow: 0 1px 3px rgba(29, 19, 77, .08); text-decoration: none; }
+.metro-ficha:hover { box-shadow: 0 6px 18px rgba(29, 19, 77, .14); transform: translateY(-1px); }
+.metro-ficha:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .metro-ficha:hover { transform: none; } }
+.metro-ficha[aria-disabled="true"] { border-left-style: dashed; }
+.metro-ficha[aria-disabled="true"]:hover { transform: none; box-shadow: 0 1px 3px rgba(29, 19, 77, .08); }
+.metro-ficha[data-tono="0"] { --metro-tono: #043576; }
+.metro-ficha[data-tono="1"] { --metro-tono: #377746; }
+.metro-ficha[data-tono="2"] { --metro-tono: #d01c58; }
+.metro-ficha[data-tono="3"] { --metro-tono: #085ba4; }
+.metro-ficha[data-tono="4"] { --metro-tono: #0e7c86; }
+.metro-ficha[data-tono="5"] { --metro-tono: #5f6604; }
+.metro-ficha-emoji { font-size: 1.8rem; line-height: 1; }
+.metro-ficha-titulo { font-weight: 700; font-size: 1.1rem; }
+.metro-ficha-texto { font-size: .9rem; color: #3d3a5c; flex: 1; }
+.metro-ficha-accion { font-weight: 700; font-size: .9rem; color: var(--metro-tono, #043576); }
+.dark .metro-ficha { background: #102a43; color: #fff; border-color: #334e68; }
+.dark .metro-ficha-texto { color: #d9e2ec; }
+.dark .metro-ficha-accion { color: #fff; }
+.metro-ventana { width: min(56rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 2rem); padding: 0; border-radius: 1rem; border: 0; color: #1d134d; background: #fff; }
+.metro-ventana::backdrop { background: rgba(16, 12, 40, .6); }
+.dark .metro-ventana { background: #102a43; color: #fff; }
+.metro-ventana-cabeza { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem; background: #1d134d; color: #fff; }
+.metro-ventana-cabeza h2 { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 700; }
+.metro-ventana-cabeza .metro-boton { background: #fff; }
+.metro-ventana-cuerpo { padding: 1.25rem; }
+.metro-caja { border: 1px solid #d9dbea; border-radius: .75rem; padding: 1rem; }
+.metro-caja h3 { font-weight: 700; margin-bottom: .35rem; }
+.dark .metro-caja { border-color: #334e68; }
+.metro-cifra { min-width: 3.6rem; padding: .5rem .4rem; border-radius: .6rem; background: rgba(255, 255, 255, .12); }
+.metro-cifra b { display: block; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.metro-cifra span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
+
+/* El documento en una ventanita encima de la página (js/visor-documento.js):
+   las bases de un torneo, la privacidad, chess-results. Ocupa casi toda la
+   pantalla y se lee deslizando; arriba quedan el título y sus botones. */
+.visor-doc { width: min(64rem, calc(100vw - 1rem)); height: calc(100dvh - 1rem); max-height: none; max-width: none; padding: 0; border: 0; border-radius: .75rem; background: #e8e8ef; color: #1d134d; overflow: hidden; }
+.visor-doc[open] { display: flex; flex-direction: column; }
+.visor-doc::backdrop { background: rgba(16, 12, 40, .7); }
+.visor-doc-cabeza { display: flex; align-items: center; gap: .4rem; padding: .6rem .75rem; background: #1d134d; color: #fff; }
+.visor-doc-cabeza h2 { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visor-doc-boton { flex: none; min-width: 2.5rem; min-height: 2.5rem; padding: .4rem .75rem; border-radius: .5rem; border: 1px solid #fff; background: transparent; color: #fff; font-weight: 600; font-size: .875rem; text-align: center; line-height: 1.6; }
+.visor-doc-boton:hover { background: rgba(255, 255, 255, .15); }
+.visor-doc-boton:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.visor-doc-boton[disabled] { opacity: .45; }
+.visor-doc-cerrar { background: #fff; color: #1d134d; }
+.visor-doc-cerrar:hover { background: #f3f2fa; }
+.visor-doc-estado { padding: .3rem .75rem; font-size: .8rem; background: #f3f2fa; color: #1d134d; }
+.visor-doc-estado:empty { display: none; }
+.visor-doc-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: .5rem; -webkit-overflow-scrolling: touch; }
+.visor-doc-cuerpo:focus-visible { outline: 3px solid #f0b429; outline-offset: -3px; }
+.visor-doc-pagina { width: calc(var(--visor-zoom, 1) * 100%); margin: 0 auto .5rem; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.visor-doc-pagina canvas { display: block; width: 100%; height: auto; }
+.visor-doc-marco { display: block; width: 100%; height: 100%; border: 0; background: #fff; border-radius: .25rem; }
+.dark .visor-doc { background: #0b1d30; }
+.dark .visor-doc-estado { background: #102a43; color: #fff; }
+@media (max-width: 480px) { .visor-doc-cabeza h2 { font-size: .95rem; } .visor-doc-boton { padding: .4rem .55rem; } }
+
+/* El menú de idiomas de una página de torneo (js/idioma-pagina.js). */
+.idiomas-menu { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 60; min-width: 9rem; padding: .3rem; border-radius: .75rem; background: #fff; box-shadow: 0 10px 30px rgb(0 0 0 / .25); }
+.idiomas-menu[hidden] { display: none; }
+.dark .idiomas-menu { background: #102a43; border: 1px solid rgb(255 255 255 / .15); }
+.idiomas-menu button { display: block; width: 100%; text-align: left; padding: .55rem .75rem; border-radius: .5rem; font-weight: 700; color: #1d134d; min-height: 2.75rem; }
+.dark .idiomas-menu button { color: #fff; }
+.idiomas-menu button:hover { background: #f3f2fa; }
+.dark .idiomas-menu button:hover { background: rgb(255 255 255 / .1); }
+.idiomas-menu button[aria-current="true"]::before { content: "✓ "; }
+.idiomas-menu button:focus-visible { outline: 3px solid #f0b429; outline-offset: -3px; }
+
+/* Los paseos (js/paseos-sabana.js) y «Mientras esperas», con los colores del Metropolitano. */
+.paseo { background: #fff; border: 1px solid #d9dbea; border-radius: 1rem; padding: 1.25rem; color: #1d134d; }
+.paseo[hidden] { display: none; }
+.paseo a { color: #1d134d; }
+.paseo-etiquetas { color: #377746; }
+.dark .paseo { background: #102a43; border-color: #334e68; color: #fff; }
+.dark .paseo a { color: #fff; }
+.dark .paseo-etiquetas { color: #9fe3b0; }
+.paseo-filtro { min-height: 2.75rem; padding: .4rem .9rem; border-radius: 999px; border: 2px solid #1d134d; background: #fff; color: #1d134d; font-weight: 700; font-size: .9rem; }
+.paseo-filtro[aria-pressed="true"] { background: #1d134d; color: #fff; }
+.paseo-filtro[aria-pressed="true"]::before { content: "✓ "; }
+.paseo-filtro:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.dark .paseo-filtro { background: transparent; color: #fff; border-color: #9fb3c8; }
+.dark .paseo-filtro[aria-pressed="true"] { background: #fff; color: #1d134d; }
+.espera-lista { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.espera { display: grid; grid-template-columns: 3rem minmax(0, 1fr); column-gap: .75rem; row-gap: .15rem; height: 100%; background: #fff; border-radius: 1rem; padding: .85rem; border: 2px solid #d9dbea; color: #1d134d; text-decoration: none; }
+.espera:hover { border-color: #1d134d; }
+.espera:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.dark .espera { background: #102a43; border-color: #334e68; color: #fff; }
+.espera-icono { grid-row: span 3; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 9999px; background: #f3f2fa; font-size: 1.6rem; }
+.dark .espera-icono { background: rgb(255 255 255 / .08); }
+.espera-nombre { font-weight: 800; }
+.espera-texto { font-size: .88rem; line-height: 1.35; }
+.espera-edad { font-size: .8rem; font-weight: 700; color: #377746; }
+.dark .espera-edad { color: #9fe3b0; }
+
+/* Lo que va a existir pero todavía no: la ficha con su candado y «Pendiente». */
+.metro-ficha-pendiente { align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 999px; background: #1d134d; color: #fff; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.dark .metro-ficha-pendiente { background: #fff; color: #1d134d; }
+
+/* La ficha del Metropolitano en Torneos (torneos-en-vivo.html y la vista
+ * previa de admin.html#torneos), con el diseño de las bases: las hojas arriba
+ * y abajo, el logo con el Estadio Nacional y el azul de su letra. La arma
+ * js/salas-torneo.js (PORTADAS). Siempre blanca, también en el modo oscuro,
+ * como las bases. Contrastes: #1d134d sobre blanco 16,4; blanco sobre
+ * #1d134d 16,4. */
+.metro-sala { position: relative; overflow: hidden; background: #fff; color: #1d134d; padding-top: 4.75rem; padding-bottom: 4rem; }
+.metro-sala::before, .metro-sala::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; background-repeat: no-repeat; background-size: cover; }
+.metro-sala::before { top: 0; height: 4rem; background-image: url("/img/metropolitano-2026/hojas-arriba.jpg"); background-position: center top; }
+.metro-sala::after { bottom: 0; height: 3.25rem; background-image: url("/img/metropolitano-2026/hojas-abajo.jpg"); background-position: center bottom; }
+.metro-sala-imagen { display: block; width: min(13rem, 80%); height: auto; margin: 0 auto 1rem; pointer-events: none; }
+.metro-sala-marca { position: absolute; left: 50%; top: 58%; width: min(55%, 14rem); height: auto; transform: translate(-50%, -50%); opacity: 0.08; pointer-events: none; z-index: 0; }
+.metro-sala > :not(.metro-sala-marca) { position: relative; z-index: 1; }
+.metro-sala h2, .dark .metro-sala h2 { color: #1d134d; text-align: center; }
+.metro-sala h2 + p, .dark .metro-sala h2 + p { color: #1d134d; text-align: center; }
+.metro-sala a.metro-sala-boton { background: #fff; color: #1d134d; font-weight: 700; border: 2px solid #1d134d; }
+.metro-sala a.metro-sala-boton:hover { background: #f3f2fa; }
+.metro-sala a.metro-sala-principal { background: #1d134d; color: #fff; }
+.metro-sala a.metro-sala-principal:hover { background: #2c2170; }
+.metro-sala a.metro-sala-boton:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+/* La ficha que todavía no se abre (`proximamente` en js/salas-torneo.js): «🔒 Próximamente» arriba y los
+   botones sin llevar a ningún lado. Blanco sobre #1D134D da 16,1:1 y #1D134D sobre blanco igual. */
+.sala-proximamente { align-self: center; margin-bottom: 0.75rem; padding: 0.25rem 0.85rem; border-radius: 9999px; background: #1d134d; color: #fff; font-weight: 700; font-size: 0.875rem; }
+.metro-sala button.metro-sala-boton { background: #fff; color: #1d134d; font-weight: 700; border: 2px dashed #1d134d; }
+.metro-sala button.sala-bloqueada { cursor: not-allowed; }
+.metro-sala button.metro-sala-boton:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+
+/* El nombre de quien viene de otro país, bloqueado con el de FIDE (js/inscripcion-metropolitano.js). */
+.metro-persona input.metro-bloqueado { background: #eef0f6; color: #1d134d; cursor: not-allowed; }
+.dark .metro-persona input.metro-bloqueado { background: #243b53; color: #fff; }
+
+/* «¿Te ayudo?»: la profe Pame en el panel de los alumnos de CCDR POCOCI
+   (js/profe-ayuda.js). El mismo asistente del Centroamericano, con los
+   colores de la plataforma: texto #102a43 sobre blanco (14:1), y en oscuro
+   blanco sobre --c-brand-900. */
+.profe-ayuda-boton { position: fixed; right: 0.9rem; bottom: 0.9rem; z-index: 58; display: flex; align-items: flex-end; gap: 0.5rem; border: 0; background: none; padding: 0; cursor: pointer; }
+.profe-ayuda-boton:focus-visible { outline: none; }
+.profe-ayuda-boton:focus-visible .profe-ayuda-cara { outline: 3px solid #102a43; outline-offset: 3px; }
+.dark .profe-ayuda-boton:focus-visible .profe-ayuda-cara { outline-color: #fff; }
+.profe-ayuda-globo { background: #fff; color: #102a43; font-weight: 800; font-size: 0.95rem; padding: 0.5rem 0.8rem; border-radius: 1rem 1rem 0.2rem 1rem; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
+.profe-ayuda-globo[hidden] { display: none; }
+.profe-ayuda-cara { width: 4.25rem; height: 4.25rem; border-radius: 9999px; background: rgb(var(--c-brand-700, 51 78 104)); border: 3px solid #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); overflow: hidden; display: grid; place-items: end center; }
+.profe-ayuda-cara img { width: 3.75rem; height: auto; transform: translateY(0.5rem); }
+.profe-ayuda-boton[aria-expanded="true"] .profe-ayuda-cara { background: rgb(var(--c-brand-900, 16 42 67)); }
+.profe-ayuda-panel { position: fixed; right: 0.75rem; bottom: 6rem; z-index: 59; width: min(24rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 7.5rem); overflow-y: auto; background: #fff; color: #102a43; border-radius: 1.25rem; box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); padding: 1rem; border-top: 6px solid rgb(var(--c-brand-700, 51 78 104)); }
+.profe-ayuda-panel[hidden] { display: none; }
+.dark .profe-ayuda-panel { background: rgb(var(--c-brand-900, 16 42 67)); color: #fff; }
+.profe-ayuda-cerrar { position: absolute; top: 0.5rem; right: 0.6rem; width: 2.5rem; height: 2.5rem; border-radius: 9999px; font-size: 1.2rem; color: #102a43; background: transparent; }
+.dark .profe-ayuda-cerrar { color: #fff; }
+.profe-ayuda-cerrar:focus-visible, .profe-ayuda-pregunta:focus-visible, .profe-ayuda-ir:focus-visible, .profe-ayuda-volver:focus-visible { outline: 3px solid #102a43; outline-offset: 2px; }
+.dark .profe-ayuda-cerrar:focus-visible, .dark .profe-ayuda-pregunta:focus-visible, .dark .profe-ayuda-ir:focus-visible, .dark .profe-ayuda-volver:focus-visible { outline-color: #fff; }
+.profe-ayuda-cabeza { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.75rem; align-items: end; padding-right: 2rem; }
+.profe-ayuda-figura { width: 5.5rem; height: 9rem; object-fit: contain; object-position: 50% 100%; }
+.profe-ayuda-titulo { font-weight: 800; font-size: 1.1rem; }
+.profe-ayuda-titulo:focus { outline: none; }
+.profe-ayuda-texto { font-size: 0.95rem; margin-top: 0.2rem; color: #334e68; }
+.dark .profe-ayuda-texto { color: #d9e2ec; }
+.profe-ayuda-lista { display: grid; gap: 0.45rem; margin-top: 0.75rem; }
+.profe-ayuda-pregunta { width: 100%; text-align: left; min-height: 2.75rem; border: 2px solid #d9e2ec; border-radius: 0.85rem; padding: 0.55rem 0.75rem; font-weight: 700; color: #102a43; background: #f5f7fa; }
+.profe-ayuda-pregunta:hover { border-color: #486581; }
+.dark .profe-ayuda-pregunta { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.2); color: #fff; }
+.profe-ayuda-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem; }
+.profe-ayuda-ir, .profe-ayuda-volver { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 1rem; border-radius: 999px; font-weight: 800; text-decoration: none; }
+.profe-ayuda-ir { background: #102a43; color: #fff; }
+.dark .profe-ayuda-ir { background: #fff; color: #102a43; }
+.profe-ayuda-volver { border: 2px solid #102a43; color: #102a43; background: transparent; }
+.dark .profe-ayuda-volver { border-color: #fff; color: #fff; }
+/* Con una ventana abierta, la profe se aparta: la ventana va primero. */
+body:has(dialog[open]) .profe-ayuda-boton, body:has(dialog[open]) .profe-ayuda-panel { display: none; }
+@media print { .profe-ayuda-boton, .profe-ayuda-panel { display: none; } }
+
+/* Interruptor de encendido (mensualidades.html, «Automático»): un botón con
+   role="switch". Lo que dice si está encendido es aria-checked, no una clase,
+   y el estado también va escrito al lado («Encendido»/«Apagado») porque el
+   color nunca va solo. */
+.interruptor { position: relative; width: 3.25rem; height: 2rem; border-radius: 9999px; border: 2px solid rgb(var(--c-brand-400, 130 154 177)); background: rgb(var(--c-brand-100, 217 226 236)); transition: background-color .15s; }
+.interruptor::before { content: ""; position: absolute; top: 2px; left: 2px; width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s; }
+.interruptor[aria-checked="true"] { background: #15803d; border-color: #15803d; }
+.interruptor[aria-checked="true"]::before { transform: translateX(1.25rem); }
+.interruptor { margin-bottom: 1rem; }
+.interruptor::after { content: "Apagado"; position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); font-size: .75rem; font-weight: 600; white-space: nowrap; color: rgb(var(--c-brand-700, 72 101 129)); }
+.interruptor[aria-checked="true"]::after { content: "Encendido"; color: #166534; }
+html.dark .interruptor::after { color: rgb(var(--c-brand-200, 188 204 220)); }
+html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
+.interruptor:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 240 180 41)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::before { transition: none; } }
+
+/*! rev bfb5bbb0d2d82f9f */
+
+/* ===== La historia del ajedrez (historia-ajedrez.html, js/historia-ajedrez.js) =====
+   Texto largo para leer: renglones cortos (máx. 70 caracteres), interlineado
+   amplio y los colores de siempre (brand-800 sobre blanco, brand-100 sobre
+   brand-950), que ya están medidos para WCAG AA. */
+.historia-parrafo { margin-top: 0.9rem; max-width: 70ch; line-height: 1.75; font-size: 1.05rem; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-parrafo { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace { color: rgb(var(--c-brand-700, 51 78 104)); text-decoration: underline; text-underline-offset: 2px; border-radius: 0.25rem; }
+.historia-enlace:hover { text-decoration: none; }
+.dark .historia-enlace { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace:focus-visible, .historia-partida:focus-visible, .historia-partidas-resumen:focus-visible,
+.historia-boton-dar:focus-visible, .historia-boton-quitar:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.historia-indice, .historia-campeones { border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; padding: 1.1rem 1.25rem; }
+.dark .historia-indice, .dark .historia-campeones { border-color: rgb(var(--c-brand-700, 51 78 104)); background: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-campeon { display: flex; gap: 0.5rem; line-height: 1.5; }
+.historia-campeon-n { min-width: 1.8rem; font-weight: 700; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-campeon-n { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-tomo { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 3px solid rgb(var(--c-accent-500, 222 145 29)); }
+.historia-capitulo { margin-top: 2.5rem; scroll-margin-top: 6rem; }
+.historia-figura { margin-top: 0.25rem; font-weight: 600; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-figura { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-recordar { margin-top: 1.1rem; max-width: 70ch; border-left: 4px solid rgb(var(--c-accent-500, 222 145 29)); background: rgb(var(--c-brand-100, 217 226 236) / 0.6); border-radius: 0 0.5rem 0.5rem 0; padding: 0.8rem 1rem; line-height: 1.6; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-recordar { background: rgb(var(--c-brand-900, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-recordar-titulo { font-weight: 700; margin-bottom: 0.3rem; }
+.historia-partidas { margin-top: 1.1rem; }
+.historia-partidas-resumen { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 0.5rem; font-weight: 600; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-partidas-resumen { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-seccion { margin-top: 1rem; font-weight: 700; font-size: 0.95rem; color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .historia-seccion { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-lista { margin-top: 0.4rem; display: grid; gap: 0.35rem; }
+.historia-partida { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.1rem; min-height: 44px; padding: 0.45rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.historia-partida:hover { border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.historia-partida[aria-pressed="true"] { border-color: rgb(var(--c-accent-500, 222 145 29)); box-shadow: inset 4px 0 0 rgb(var(--c-accent-500, 222 145 29)); }
+.dark .historia-partida { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-partida-nombre { font-weight: 600; }
+.historia-partida-detalle { font-size: 0.85rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-partida-detalle { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado { margin-top: 2rem; }
+@media (min-width: 1024px) { .historia-lado { margin-top: 0; position: sticky; top: 6.5rem; align-self: start; max-height: calc(100vh - 7.5rem); overflow-y: auto; } }
+.historia-lado-ayuda { font-size: 0.9rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-lado-ayuda { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado .historia-visor ~ .historia-lado-ayuda, .historia-lado:has(.historia-visor) .historia-lado-ayuda { display: none; }
+.historia-visor { margin: 0.75rem 0 1rem; padding: 0.9rem; border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; }
+.dark .historia-visor { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+.historia-alumnos { display: grid; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
+.historia-alumno { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: rgb(var(--c-brand-50, 240 244 248)); }
+.dark .historia-alumno { background: rgb(var(--c-brand-950, 10 25 41)); }
+.historia-alumno-nombre { font-size: 0.95rem; }
+.historia-alumno-grupo { color: rgb(var(--c-brand-600, 72 101 129)); font-size: 0.85rem; }
+.dark .historia-alumno-grupo { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-boton-dar, .historia-boton-quitar { flex-shrink: 0; min-height: 36px; padding: 0.3rem 0.8rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.historia-boton-dar { background: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-boton-quitar { background: transparent; border: 1px solid rgb(var(--c-brand-300, 159 179 200)); color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-boton-quitar { color: #fff; border-color: rgb(var(--c-brand-600, 72 101 129)); }
+.historia-boton-dar:disabled, .historia-boton-quitar:disabled { opacity: 0.7; cursor: default; }

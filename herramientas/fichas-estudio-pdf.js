@@ -82,6 +82,8 @@ const solo = process.argv.includes("--solo-cartas") ? "cartas" : process.argv.in
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const incrustar = (rel) => "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, rel)).toString("base64");
 const SELLO = incrustar("img/logo-oscar-angulo-marca.png");
+// El sello grande de la presentación, el mismo de la marca de agua de todo el sitio.
+const MARCA = incrustar(require("./lib/marca-agua").MARCA_AGUA);
 const LOGO_CREMA = incrustar("img/logo-oscar-angulo.png");
 
 /* La posición que se imprime: el final de la línea (o la FEN de estudio con
@@ -194,7 +196,7 @@ function htmlPresentacion() {
       <li>Tapa los bloques y trata de decir qué dicen antes de leerlos.</li>
       <li>Cada ficha está también en la Academia, en Entrenamiento › Estudio, donde se recorre jugada a jugada y se practica contra la máquina.</li>
     </ul>
-    <img class="sello" src="${SELLO}" alt="">
+    <img class="sello" src="${MARCA}" alt="">
   </body></html>`;
 }
 
@@ -504,6 +506,7 @@ with open(destino, "wb") as f:
    la lista de enlaces del lector (Insert + F7) hacen ese trabajo. */
 const N = require("./lib/notacion.js");
 const { describir } = require("./lib/describir-fen.js");
+const { posicionHtml, lineaHtml, jugadasHtml } = require("./lib/posicion-accesible.js");
 
 /* La línea de la ficha, numerada y dicha: «1. peón eva 4, peón eva 5, 2. …».
    Sale de chess.js y no del texto, para que la jugada sea la que se jugó. */
@@ -524,10 +527,6 @@ function lineaDicha(fenInicio, jugadas) {
   return partes.join(", ");
 }
 
-function posicionContada(fen) {
-  const d = describir(fen);
-  return `${d.turno} Piezas blancas: ${esc(d.blancas)}. Piezas negras: ${esc(d.negras)}.`;
-}
 
 // Para el índice alfabético: «El tenedor» se busca por «tenedor».
 const ARTICULO = /^(el|la|los|las)\s+/i;
@@ -563,7 +562,8 @@ function htmlAccesible() {
     ${fichas.map((F) => fichaAccesible(F, cat, numero.get(F.id), todas.length)).join("")}
   </section>`).join("");
 
-  return `<!doctype html>
+  // Con el sello escondido (herramientas/lib/sello.js): volver a generar no se lo borra.
+  return require("./lib/sello").estampar(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -639,7 +639,7 @@ ${fichas}
   <p><a href="#indice">Volver al índice</a> · <a href="../../entreno/estudio.html">Volver a Estudio, en Entrenamiento</a></p>
 </footer>
 </body></html>
-`;
+`, "accesible.html");
 }
 
 const etiquetaCat = (id) => (CATEGORIAS.find((c) => c.id === id) || {}).etiqueta || id;
@@ -654,12 +654,12 @@ function fichaAccesible(F, cat, n, total) {
   const jugadas = jugadasDe(F);
   let posicion;
   if (F.fen) {
-    posicion = `<p class="posicion"><strong>La posición de partida.</strong> ${posicionContada(F.fen)}</p>` +
-      (jugadas.length ? `<p><strong>Las jugadas.</strong> ${esc(lineaDicha(F.fen, jugadas))}.</p>
-        <p class="posicion"><strong>Cómo queda al final.</strong> ${posicionContada(fenFinal(F))}</p>` : "");
+    posicion = posicionHtml(F.fen, { rotulo: "La posición de partida.", fen: false }) +
+      (jugadas.length ? `${lineaHtml(lineaDicha(F.fen, jugadas), { rotulo: "Las jugadas" })}
+        ${posicionHtml(fenFinal(F), { rotulo: "Cómo queda al final.", fen: false })}` : "");
   } else {
-    posicion = `<p><strong>Las jugadas, desde el principio.</strong> ${esc(lineaDicha(null, jugadas))}.</p>
-      <p class="posicion"><strong>La posición al final de la línea.</strong> ${posicionContada(fenFinal(F))}</p>`;
+    posicion = `${lineaHtml(lineaDicha(null, jugadas), { rotulo: "Las jugadas, desde el principio" })}
+      ${posicionHtml(fenFinal(F), { rotulo: "La posición al final de la línea.", fen: false })}`;
   }
   return `
     <section class="ficha" id="ficha-${F.id}" aria-labelledby="titulo-${F.id}"${escrita ? ' data-notacion="escrita"' : ""}>
@@ -714,3 +714,5 @@ function generarPapel() {
   }
 })().catch((e) => { console.error("✗ " + e.message); process.exit(1); });
 }
+
+/*! rev bfb5bbb0d2d82f9f */

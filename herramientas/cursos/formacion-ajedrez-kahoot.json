@@ -4,7 +4,13 @@
     "Cada pregunta con la correcta aparte y sus distractores: el lugar de la correcta",
     "lo reparte herramientas/formacion-cuestionarios.js (parejo entre A, B, C y D).",
     "Son cuestionarios listos del material «formacion-ajedrez»: los usa quien tenga",
-    "el curso compartido (admin.html#asesores). Hay uno por sesión, de la 1 a la 7."
+    "el curso compartido (admin.html#asesores). Hay uno por sesión, de la 1 a la 7.",
+    "",
+    "«tareas» son las tareas de nivel inicial de algunas sesiones: preguntas más simples,",
+    "para mandar a la casa, que no repiten las del Kahoot. Se llaman «Formación Ajedrez ·",
+    "Tarea inicial de la Sesión N: …». «comprobar» dice qué revisa verificar-formacion.js",
+    "en una posición que no es un final de partida (jugadas legales o no, una pieza sin",
+    "jugadas, un bando que solo tiene el rey); no va a la base."
   ],
   "material": "formacion-ajedrez",
   "sesiones": [
@@ -534,14 +540,14 @@
         },
         {
           "texto": "Un torneo se juega a 10 minutos, sin incremento. ¿Qué ritmo es?",
-          "correcta": "Relámpago: 10 minutos o menos",
+          "correcta": "Rápidas: desde 10 minutos ya es rápidas",
           "distractores": [
-            "Rápidas: desde 10 minutos ya es rápidas",
+            "Relámpago: 10 minutos o menos",
             "Clásico",
             "Depende de lo que diga la Normativa JDE"
           ],
           "tiempo": 20,
-          "fuente": "FIDE B.1"
+          "fuente": "Criterio del curso para los 10 minutos justos"
         },
         {
           "texto": "¿Cómo se calcula el tiempo para clasificar un ritmo con incremento?",
@@ -676,15 +682,15 @@
           "fuente": "FIDE C.07"
         },
         {
-          "texto": "Se agotó la lista de desempates y siguen empatados. Si el reglamento no dice otra cosa:",
-          "correcta": "Se resuelve por sorteo",
+          "texto": "El primer lugar da el cupo a la etapa siguiente y dos jugadores empatan. ¿Qué se propone como primer desempate?",
+          "correcta": "Un desempate jugado: dos rápidas y, si hace falta, un armagedón",
           "distractores": [
-            "Se juega una partida relámpago",
-            "Comparten el puesto y el premio",
-            "Gana quien jugó más con negras"
+            "El Buchholz con corte 1",
+            "El número de victorias",
+            "El jugador con el rating más alto"
           ],
           "tiempo": 20,
-          "fuente": "FIDE C.07"
+          "fuente": "Propuesta del curso; las bases lo anuncian (FIDE C.07)"
         },
         {
           "texto": "¿Cuándo se dan a conocer los desempates de un torneo y su orden?",
@@ -1732,6 +1738,755 @@
           ],
           "tiempo": 20,
           "fuente": "Evaluación del curso"
+        }
+      ]
+    }
+  ],
+  "tareas": [
+    {
+      "sesion": 1,
+      "titulo": "Formación Ajedrez · Tarea inicial de la Sesión 1: reglas y notación",
+      "preguntas": [
+        {
+          "texto": "¿Qué pieza puede saltar por encima de las demás?",
+          "correcta": "El caballo",
+          "distractores": [
+            "El alfil",
+            "La dama",
+            "La torre"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.6"
+        },
+        {
+          "texto": "Al armar el tablero, ¿de qué color es la casilla de la esquina derecha de cada jugador?",
+          "correcta": "Blanca",
+          "distractores": [
+            "Negra",
+            "Depende del color de las piezas",
+            "Da igual, no hay regla"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 2.1"
+        },
+        {
+          "texto": "Al empezar la partida, ¿en qué casilla va la dama blanca?",
+          "correcta": "d1, una casilla de su color",
+          "distractores": [
+            "e1, la casilla central de la fila",
+            "c1, al lado del caballo",
+            "Donde quede libre, junto al rey"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 2.3"
+        },
+        {
+          "texto": "Un peón llega a la última fila. ¿Qué pasa?",
+          "correcta": "Se cambia por dama, torre, alfil o caballo, a elección",
+          "distractores": [
+            "Solo puede ser una dama, la pieza más fuerte",
+            "Solo puede ser una pieza que el rival le haya capturado",
+            "Solo por una pieza que ya fue capturada en la partida"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.7.5"
+        },
+        {
+          "texto": "¿Se puede enrocar estando en jaque?",
+          "correcta": "No",
+          "distractores": [
+            "Sí, si el rey nunca se movió",
+            "Sí, pero solo el enroque corto",
+            "Sí, si el rival lo acepta"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.8.2.2"
+        },
+        {
+          "texto": "En la planilla, ¿qué significa «Ae2»?",
+          "correcta": "El alfil va a e2",
+          "distractores": [
+            "El caballo va a e2",
+            "Ahogado en e2",
+            "Un peón captura en e2"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.4"
+        },
+        {
+          "texto": "En la notación algebraica, ¿qué indica la «x»?",
+          "correcta": "Una captura",
+          "distractores": [
+            "Un jaque",
+            "Una jugada mala",
+            "Un enroque"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.9"
+        },
+        {
+          "texto": "Durante la partida, ¿puede la persona árbitra sugerirle una jugada a un estudiante?",
+          "correcta": "No, nunca",
+          "distractores": [
+            "Sí, si el estudiante se lo pide",
+            "Sí, en la categoría infantil",
+            "Solo en la última ronda"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.6"
+        },
+        {
+          "texto": "Juegan las negras. ¿Cómo está la partida?",
+          "correcta": "Jaque mate: ganan las blancas",
+          "distractores": [
+            "Jaque: las negras pueden salir",
+            "Ahogado: tablas",
+            "La partida sigue: no hay jaque"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 5.1.1",
+          "fen": "R5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1"
+        },
+        {
+          "texto": "Juegan las negras. ¿Cómo sigue la partida?",
+          "correcta": "Jaque: la partida sigue",
+          "distractores": [
+            "Jaque mate: ganan las blancas",
+            "Ahogado: tablas",
+            "Tablas en el acto: posición muerta"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.9",
+          "fen": "4k3/8/8/8/8/8/8/4R1K1 b - - 0 1"
+        },
+        {
+          "texto": "Les toca a las negras. ¿Cómo termina la partida?",
+          "correcta": "Ahogado: tablas",
+          "distractores": [
+            "Jaque mate: ganan las blancas",
+            "Pierden las negras por no poder mover",
+            "La partida sigue"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 5.2.1",
+          "fen": "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
+        },
+        {
+          "texto": "Quedan rey y alfil contra rey. ¿Qué corresponde?",
+          "correcta": "Tablas en el acto: posición muerta",
+          "distractores": [
+            "Gana quien tiene el alfil, si le queda tiempo en el reloj",
+            "Tablas solo si alguien las reclama",
+            "La partida sigue 50 jugadas más"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 5.2.2",
+          "fen": "8/8/3k4/8/8/2B5/8/4K3 w - - 0 1"
+        },
+        {
+          "texto": "Juegan las blancas. Las negras acaban de jugar su peón de d7 a d5. ¿Puede el peón de e5 capturarlo?",
+          "correcta": "Sí, al paso (exd6), pero solo en esta jugada",
+          "distractores": [
+            "No: el peón negro ya pasó de largo",
+            "Sí, al paso, en cualquier momento de la partida",
+            "Solo si el árbitro lo autoriza"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.7.3",
+          "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+          "comprobar": {
+            "legal": [
+              "exd6"
+            ]
+          }
+        },
+        {
+          "texto": "Juegan las blancas. El rey y la torre de h1 no se han movido. ¿Pueden enrocar corto?",
+          "correcta": "No: el rey pasaría por f1, que ataca el alfil",
+          "distractores": [
+            "Sí: el rey no está en jaque",
+            "Sí: es la primera vez que enrocan",
+            "Sí, mientras la torre de h1 no esté atacada por nada"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 3.8.2.2",
+          "fen": "4k3/8/8/8/2b5/8/8/4K2R w K - 0 1",
+          "comprobar": {
+            "ilegal": [
+              "O-O"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "sesion": 2,
+      "titulo": "Formación Ajedrez · Tarea inicial de la Sesión 2: reglas de competición",
+      "preguntas": [
+        {
+          "texto": "Durante la partida, un estudiante consulta sus notas de aperturas. ¿Qué corresponde?",
+          "correcta": "Está prohibido: ninguna nota ni consejo",
+          "distractores": [
+            "Se permite si son notas propias",
+            "Se permite en la categoría infantil",
+            "Se permite mientras no sea su turno"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 11.3.1"
+        },
+        {
+          "texto": "Un estudiante roza sin querer una pieza al acomodarse la manga. ¿Debe moverla?",
+          "correcta": "No: solo obliga tocarla a propósito",
+          "distractores": [
+            "Sí: toda pieza tocada se mueve",
+            "Sí, si el rival lo vio y lo reclama",
+            "Solo si es su turno y no está en jaque"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 4.3"
+        },
+        {
+          "texto": "¿En qué momento queda hecha la jugada de una pieza?",
+          "correcta": "Cuando la suelta en la casilla nueva",
+          "distractores": [
+            "Cuando presiona el reloj",
+            "Cuando el rival la ve",
+            "Cuando la anota en la planilla"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 4.6"
+        },
+        {
+          "texto": "Al terminar la partida, ¿qué firman los dos jugadores?",
+          "correcta": "Las dos planillas, con el resultado",
+          "distractores": [
+            "Solo la planilla de quien ganó",
+            "Nada: el resultado lo anota el árbitro",
+            "Solo su propia planilla"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 8.7"
+        },
+        {
+          "texto": "A un estudiante se le va a caer la bandera por distracción. ¿Le avisa la persona árbitra?",
+          "correcta": "No: no avisa banderas ni jugadas",
+          "distractores": [
+            "Sí, si es menor de edad o principiante",
+            "Sí, para cuidar la deportividad del torneo",
+            "Sí, pero solo una vez por partida"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.6"
+        },
+        {
+          "texto": "Un espectador le señala a un estudiante que a su rival le cayó la bandera. ¿Qué hace la persona árbitra?",
+          "correcta": "Puede sacarlo de la sala: no debe intervenir",
+          "distractores": [
+            "Nada: solo dijo algo evidente",
+            "Da por perdida la partida del beneficiado",
+            "Manda a jugar la partida de nuevo"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.7"
+        },
+        {
+          "texto": "Ante un reclamo, ¿qué es lo primero que hace la persona árbitra?",
+          "correcta": "Escuchar a los dos y comprobar los hechos",
+          "distractores": [
+            "Sancionar a quien parece tener la culpa",
+            "Dejar que los jugadores lo arreglen solos",
+            "Esperar a que termine la ronda para decidir"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.2"
+        },
+        {
+          "texto": "El rival le habla y lo distrae durante la partida. ¿Qué hace el estudiante?",
+          "correcta": "Detiene el reloj y llama a la persona árbitra",
+          "distractores": [
+            "Le pide a su entrenador que vaya a hablar con el rival",
+            "Espera a terminar para reclamar",
+            "Le contesta para que se calle"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.11.2 y 11.5"
+        },
+        {
+          "texto": "Un estudiante tiene un reclamo durante la ronda. ¿A quién se dirige?",
+          "correcta": "A la persona árbitra",
+          "distractores": [
+            "A su entrenador, que habla con el rival",
+            "Directamente al rival",
+            "A las familias que miran la partida"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.2"
+        },
+        {
+          "texto": "Juegan las blancas. El estudiante toca a propósito su caballo de e2. ¿Qué corresponde?",
+          "correcta": "Mueve otra pieza: el caballo no tiene jugada legal",
+          "distractores": [
+            "Debe mover el caballo de todos modos, porque lo tocó",
+            "Pierde la partida por tocar",
+            "Debe mover el rey como castigo"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 4.5",
+          "fen": "4k3/4r3/8/8/8/8/4N3/4K3 w - - 0 1",
+          "comprobar": {
+            "sin_jugadas": [
+              "e2"
+            ]
+          }
+        },
+        {
+          "texto": "Juegan las blancas. Toca el rey y la torre de h1 para enrocar corto, pero el alfil ataca f1. ¿Qué debe hacer?",
+          "correcta": "Otra jugada legal con el rey (el enroque largo vale)",
+          "distractores": [
+            "Mover la torre de h1",
+            "Cualquier jugada legal, con cualquiera de sus piezas",
+            "Nada: retira la mano y piensa de nuevo"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 4.4.2",
+          "fen": "4k3/8/8/8/2b5/8/8/R3K2R w KQ - 0 1",
+          "comprobar": {
+            "ilegal": [
+              "O-O"
+            ],
+            "legal": [
+              "O-O-O"
+            ]
+          }
+        },
+        {
+          "texto": "Ritmo rápido. A las negras se les cae la bandera y a las blancas solo les queda el rey. ¿Resultado?",
+          "correcta": "Tablas: las blancas no pueden dar mate",
+          "distractores": [
+            "Ganan las blancas por tiempo, como en cualquier partida",
+            "Ganan las negras por material",
+            "Se agregan 2 minutos y sigue"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.9",
+          "fen": "3qk3/8/8/8/8/8/8/4K3 b - - 0 1",
+          "comprobar": {
+            "solo_rey": "w"
+          }
+        }
+      ]
+    },
+    {
+      "sesion": 3,
+      "titulo": "Formación Ajedrez · Tarea inicial de la Sesión 3: ritmos y sistemas de juego",
+      "preguntas": [
+        {
+          "texto": "Un torneo se juega a 3 minutos + 2 s por jugada. ¿Qué ritmo es?",
+          "correcta": "Relámpago: 3 + 2 = 5 minutos",
+          "distractores": [
+            "Rápidas: el incremento lo sube",
+            "Clásico: tiene incremento",
+            "Ninguno: con incremento no se clasifica"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE B.1"
+        },
+        {
+          "texto": "Un torneo se juega a 15 minutos + 10 s por jugada. ¿Qué ritmo es?",
+          "correcta": "Rápidas: 15 + 10 = 25 minutos",
+          "distractores": [
+            "Relámpago: 10 s por jugada es poco",
+            "Clásico: pasa de 15 minutos",
+            "Ninguno: con incremento no se clasifica"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE A.1"
+        },
+        {
+          "texto": "Para la FIDE, ¿desde cuántos minutos por jugador (base + 60 × incremento) una partida es clásica?",
+          "correcta": "60 minutos o más",
+          "distractores": [
+            "30 minutos o más",
+            "45 minutos o más",
+            "90 minutos o más"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE A.1"
+        },
+        {
+          "texto": "En un torneo de ajedrez, ¿cuánto vale una victoria, unas tablas y una derrota?",
+          "correcta": "1, ½ y 0",
+          "distractores": [
+            "3, 1 y 0",
+            "2, 1 y 0",
+            "1, 0 y 0"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.04.1"
+        },
+        {
+          "texto": "¿Para qué sirven los desempates?",
+          "correcta": "Para ordenar a quienes terminan con los mismos puntos",
+          "distractores": [
+            "Para emparejar la ronda 1",
+            "Para dar puntos a quien perdió",
+            "Para decidir el color en cada ronda"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.07"
+        },
+        {
+          "texto": "En el desempate Buchholz, ¿qué se suma?",
+          "correcta": "Los puntos de todos los rivales del jugador",
+          "distractores": [
+            "Solo los puntos de los rivales vencidos",
+            "Las partidas ganadas con negras",
+            "Los puntos propios de cada ronda"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.07"
+        },
+        {
+          "texto": "¿Qué cuenta el desempate «número de victorias»?",
+          "correcta": "Cuántas partidas ganó",
+          "distractores": [
+            "Cuántas rondas jugó",
+            "Cuántas veces llevó blancas",
+            "Cuántos rivales le ganaron"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.07"
+        },
+        {
+          "texto": "En un sistema suizo, ¿con quién se empareja, en general, a cada jugador?",
+          "correcta": "Con un rival de igual puntaje o el más cercano",
+          "distractores": [
+            "Con el líder del torneo",
+            "Siempre con el siguiente de la lista inicial",
+            "Por sorteo, sin mirar los puntos"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.04.1"
+        },
+        {
+          "texto": "En un suizo, ¿qué se busca con los colores a lo largo del torneo?",
+          "correcta": "Que cada jugador alterne blancas y negras",
+          "distractores": [
+            "Que el de más puntos lleve blancas",
+            "Que cada jugador elija su color",
+            "Que repita color para no confundirse"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.04.1"
+        },
+        {
+          "texto": "En un todos contra todos, ¿contra quién juega cada participante?",
+          "correcta": "Contra todos los demás, una vez",
+          "distractores": [
+            "Solo contra los de su mismo puntaje",
+            "Contra la mitad, por sorteo",
+            "Contra todos, dos veces seguidas"
+          ],
+          "tiempo": 60,
+          "fuente": "Tablas de Berger"
+        },
+        {
+          "texto": "¿Cuántas rondas tiene un todos contra todos de 10 jugadores?",
+          "correcta": "9",
+          "distractores": [
+            "10",
+            "5",
+            "8"
+          ],
+          "tiempo": 60,
+          "fuente": "Tablas de Berger"
+        },
+        {
+          "texto": "JDE: ¿en qué reunión se acuerdan con las delegaciones el sistema de juego y otros detalles de la etapa?",
+          "correcta": "En el congresillo técnico",
+          "distractores": [
+            "En la premiación",
+            "En la primera ronda",
+            "En una reunión después del torneo"
+          ],
+          "tiempo": 60,
+          "fuente": "Normativa art. 33 y 34"
+        }
+      ]
+    },
+    {
+      "sesion": 4,
+      "titulo": "Formación Ajedrez · Tarea inicial de la Sesión 4: el reloj de ajedrez",
+      "preguntas": [
+        {
+          "texto": "Al empezar la partida, ¿qué reloj se pone en marcha?",
+          "correcta": "El de las blancas",
+          "distractores": [
+            "El de las negras",
+            "Los dos a la vez",
+            "El de quien llegue primero"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.5"
+        },
+        {
+          "texto": "Después de hacer su jugada, ¿quién presiona el reloj?",
+          "correcta": "El mismo jugador que movió",
+          "distractores": [
+            "El rival, para empezar a pensar",
+            "La persona árbitra",
+            "Cualquiera de los dos"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.2"
+        },
+        {
+          "texto": "¿Qué quiere decir que «cayó la bandera» de un jugador?",
+          "correcta": "Que se le acabó el tiempo",
+          "distractores": [
+            "Que abandonó la partida",
+            "Que pausó el reloj",
+            "Que se le terminó el incremento"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.1"
+        },
+        {
+          "texto": "¿Qué significa un ritmo de «90 min + 30 s»?",
+          "correcta": "90 minutos de base y 30 s más por jugada",
+          "distractores": [
+            "90 minutos en total para los dos",
+            "90 jugadas en 30 minutos",
+            "30 s por jugada, sin tiempo de base"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.3"
+        },
+        {
+          "texto": "Un reloj está configurado a 5 min + 3 s. ¿Cuánto se le suma a un jugador después de cada jugada?",
+          "correcta": "3 segundos",
+          "distractores": [
+            "5 segundos",
+            "3 minutos",
+            "Nada hasta la jugada 40"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.3"
+        },
+        {
+          "texto": "Una partida se juega a 60 minutos por jugador, sin incremento. ¿Cómo se configura el reloj?",
+          "correcta": "60:00 en cada lado, sin incremento",
+          "distractores": [
+            "30:00 en cada lado",
+            "60:00 solo del lado de las blancas",
+            "60:00 y 60 s de incremento"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.3"
+        },
+        {
+          "texto": "Un jugador mueve y olvida presionar el reloj. ¿Qué pasa?",
+          "correcta": "Su tiempo sigue corriendo hasta que lo presione",
+          "distractores": [
+            "Pierde la partida",
+            "La persona árbitra lo presiona por él",
+            "La jugada se anula"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.2"
+        },
+        {
+          "texto": "¿Se permite golpear el reloj con fuerza al presionarlo?",
+          "correcta": "No: el reloj se trata con cuidado",
+          "distractores": [
+            "Sí, en relámpago está permitido",
+            "Sí, si el rival también lo hace",
+            "Solo en el último minuto"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.2"
+        },
+        {
+          "texto": "Durante la partida, el reloj se daña y deja de funcionar. ¿Qué hace la persona árbitra?",
+          "correcta": "Lo cambia y ajusta los tiempos con su criterio",
+          "distractores": [
+            "Declara tablas la partida",
+            "Manda a repetir la partida",
+            "Deja que sigan sin reloj"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.10"
+        },
+        {
+          "texto": "Un jugador detuvo el reloj para llamar a la persona árbitra. ¿Quién decide cuándo sigue la partida?",
+          "correcta": "La persona árbitra",
+          "distractores": [
+            "El jugador que lo detuvo",
+            "El rival",
+            "El primero que toque el reloj"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.11"
+        },
+        {
+          "texto": "¿Qué ventaja da el incremento a los jugadores?",
+          "correcta": "Siempre reciben unos segundos por cada jugada",
+          "distractores": [
+            "Pueden pausar el reloj cuando quieran",
+            "No se les puede caer la bandera",
+            "No tienen que anotar las jugadas"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.3"
+        },
+        {
+          "texto": "Un torneo usa incremento por jugada. ¿Qué tipo de reloj hace falta?",
+          "correcta": "Un reloj digital",
+          "distractores": [
+            "Un reloj analógico de agujas",
+            "Cualquier reloj de pared",
+            "Un cronómetro por jugador"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 6.3"
+        }
+      ]
+    },
+    {
+      "sesion": 5,
+      "titulo": "Formación Ajedrez · Tarea inicial de la Sesión 5: organizar un torneo",
+      "preguntas": [
+        {
+          "texto": "¿Qué conviene tener listo antes de que lleguen los jugadores?",
+          "correcta": "Mesas numeradas, tableros, piezas y relojes",
+          "distractores": [
+            "La lista de premios y las medallas, nada más",
+            "Los resultados de la ronda 1",
+            "Las fotos para las redes"
+          ],
+          "tiempo": 60,
+          "fuente": "Buenas prácticas de organización"
+        },
+        {
+          "texto": "¿Qué documento dice quién juega contra quién en cada ronda?",
+          "correcta": "El emparejamiento publicado",
+          "distractores": [
+            "La planilla de cada jugador",
+            "El acta final",
+            "La boleta de inscripción"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE C.04.2"
+        },
+        {
+          "texto": "Antes de empezar la ronda, ¿qué conviene anunciar en la sala?",
+          "correcta": "El ritmo, la tolerancia y las reglas de la sala",
+          "distractores": [
+            "El nombre de quien va a ganar",
+            "Los resultados del año pasado",
+            "Nada: cada jugador ya conoce las reglas"
+          ],
+          "tiempo": 60,
+          "fuente": "Buenas prácticas de organización"
+        },
+        {
+          "texto": "Durante la ronda, ¿dónde debe estar la persona árbitra?",
+          "correcta": "En la sala, observando las partidas",
+          "distractores": [
+            "En la oficina, lejos de la sala",
+            "Afuera, conversando con las familias del público",
+            "Jugando una partida amistosa"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.2"
+        },
+        {
+          "texto": "Durante la ronda, ¿quién puede estar junto a las mesas de juego?",
+          "correcta": "Los jugadores y el personal del torneo",
+          "distractores": [
+            "Cualquier persona del público que quiera mirar de cerca",
+            "Las familias de los jugadores",
+            "Los entrenadores, para ayudar"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 11.2"
+        },
+        {
+          "texto": "¿Puede un jugador tener el celular encendido en la sala de juego?",
+          "correcta": "No",
+          "distractores": [
+            "Sí, si no es su turno",
+            "Sí, en silencio",
+            "Sí, para anotar las jugadas"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 11.3.2"
+        },
+        {
+          "texto": "A un jugador le surge una duda sobre una regla. ¿A quién se la plantea?",
+          "correcta": "A la persona árbitra",
+          "distractores": [
+            "A su entrenador en el público",
+            "A su rival",
+            "A un jugador de otra mesa"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 11.9"
+        },
+        {
+          "texto": "Dos jugadores discuten fuerte en su mesa. ¿Qué haces primero?",
+          "correcta": "Detienes el reloj y escuchas a los dos",
+          "distractores": [
+            "Le das la razón al que habló primero",
+            "Esperas a que terminen la partida",
+            "Anulas la partida"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 12.1 y 12.2"
+        },
+        {
+          "texto": "Un jugador pide ir al baño durante su partida. ¿Qué pasa con el reloj?",
+          "correcta": "No se detiene: sigue corriendo",
+          "distractores": [
+            "Se detiene hasta que vuelva a sentarse en su mesa",
+            "Se le suman 5 minutos",
+            "Pierde la partida"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 11.2"
+        },
+        {
+          "texto": "Termina una partida. ¿Qué se hace con el resultado?",
+          "correcta": "Los dos lo firman y se entrega a la mesa arbitral",
+          "distractores": [
+            "Se dice en voz alta y no se anota",
+            "Lo anota solo quien ganó",
+            "Se espera al final del torneo"
+          ],
+          "tiempo": 60,
+          "fuente": "FIDE 8.7"
+        },
+        {
+          "texto": "¿Para qué sirve el acta de un torneo?",
+          "correcta": "Para dejar por escrito lo que pasó y se decidió",
+          "distractores": [
+            "Para inscribir a los jugadores",
+            "Para emparejar la ronda siguiente",
+            "Para anotar las jugadas de una partida"
+          ],
+          "tiempo": 60,
+          "fuente": "Método del curso"
+        },
+        {
+          "texto": "Al terminar la última ronda, ¿cuándo se entregan los premios?",
+          "correcta": "Cuando la tabla final, con desempates, está revisada",
+          "distractores": [
+            "Antes de la última ronda",
+            "Apenas termina la primera partida de la última ronda",
+            "Una semana después, sin revisar nada"
+          ],
+          "tiempo": 60,
+          "fuente": "Buenas prácticas de organización"
         }
       ]
     }

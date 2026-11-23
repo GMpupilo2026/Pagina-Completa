@@ -77,6 +77,8 @@ async function sacarDeLaClase(studentId, nombre) {
     onlineStudents.delete(studentId);
     renderStudentsList();
     pintarSacados();
+    // De la llamada de voz también (la sala la acomoda el servidor con clase_sacados).
+    if (llamada) llamada.sincronizar();
     setStatus("🚪 Sacaste a " + nombre + " de la clase.");
 }
 
@@ -137,3 +139,5 @@ async function recibirAvisoDeSacar(payload) {
     if (!payload || payload.studentId !== profile.id) return;
     if (await meSacaronDe(currentOpenSessionId)) await quedarFueraDeLaClase();
 }
+
+/*! rev bfb5bbb0d2d82f9f */

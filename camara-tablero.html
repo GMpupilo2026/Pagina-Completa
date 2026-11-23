@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Notara: la cámara que lee el tablero (prueba) — Ajedrez Integral</title>
+    <meta name="description" content="Notara, la cámara que lee el tablero: un celular encima de la mesa anota la partida, la transmite en vivo y guarda el VAR para el árbitro.">
+    <meta name="robots" content="noindex">
+    <!-- Tailwind compilado: lo genera herramientas/css-construir.js.
+         Antes venía del CDN, que baja ~400 KB de JavaScript y compila el CSS
+         dentro del navegador en cada visita. -->
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/adaptive-mode.js"></script>
+    <script src="js/candado-herramienta.js" data-herramienta="notara"></script>
+    <!-- tablero: inicio -->
+    <script src="js/board-color-themes.js"></script>
+    <script src="js/piece-color-themes.js"></script>
+    <script src="js/piece-style-themes.js"></script>
+    <!-- tablero: fin -->
+
+
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+    <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg">
+        <div class="hidden lg:block bg-brand-900 border-b border-brand-700/60">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-end gap-5 text-xs text-brand-300">
+                <a href="te-reto.html" class="hover:text-accent-400">🏆 ¡Te reto!</a>
+                <span class="text-brand-700" aria-hidden="true">&middot;</span>
+                <a href="tv.html" class="hover:text-accent-400">TV en vivo</a>
+                <span class="text-brand-700" aria-hidden="true">&middot;</span>
+                <a href="torneos-en-vivo.html" class="hover:text-accent-400">Torneos</a>
+                <span class="text-brand-700" aria-hidden="true">&middot;</span>
+                <a href="herramientas-arbitraje.html" class="hover:text-accent-400">Herramientas</a>
+            </div>
+        </div>
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Navegación principal">
+            <div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2">
+                <a href="index.html" class="flex items-center gap-2 text-white"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold">Ajedrez <span class="text-accent-400">Integral</span></span></a>
+                <ul class="hidden lg:flex items-center gap-8 text-brand-100 font-medium">
+                    <li><a href="index.html" class="hover:text-accent-400">Inicio</a></li>
+                    <li><a href="cursos.html" class="hover:text-accent-400">Cursos</a></li>
+                    <li><a href="articulos.html" class="hover:text-accent-400">Artículos</a></li>
+                    <li><a href="tablero.html" class="hover:text-accent-400">Jugar contra el profe</a></li>
+                    <li><a href="clases.html" class="hover:text-accent-400">Academia</a></li>
+                    <li><a href="precios.html" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg">Inscríbete</a></li>
+                </ul>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro">
+                        <span id="theme-icon" aria-hidden="true">☀️</span>
+                    </button>
+                    <button id="menu-toggle" class="lg:hidden text-white text-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu">
+                    <svg id="icon-open" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    <svg id="icon-close" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                </div>
+            </div>
+        </nav>
+        <div id="mobile-menu" class="lg:hidden hidden bg-brand-800 border-t border-brand-700">
+            <ul class="px-4 py-4 space-y-3 text-brand-100 font-medium">
+                <li><a href="index.html" class="block py-2 hover:text-accent-400">Inicio</a></li>
+                <li><a href="cursos.html" class="block py-2 hover:text-accent-400">Cursos</a></li>
+                <li><a href="articulos.html" class="block py-2 hover:text-accent-400">Artículos</a></li>
+                <li><a href="tablero.html" class="block py-2 hover:text-accent-400">Jugar contra el profe</a></li>
+                <li><a href="clases.html" class="block py-2 hover:text-accent-400">Academia</a></li>
+                <li><a href="te-reto.html" class="block py-2 hover:text-accent-400">🏆 ¡Te reto!</a></li>
+                <li><a href="tv.html" class="block py-2 hover:text-accent-400">TV en vivo</a></li>
+                <li><a href="torneos-en-vivo.html" class="block py-2 hover:text-accent-400">Torneos</a></li>
+                <li><a href="herramientas-arbitraje.html" class="block py-2 hover:text-accent-400">Herramientas</a></li>
+                <li><a href="precios.html" class="block py-2 bg-accent-500 text-brand-900 font-semibold px-4 rounded-lg text-center">Inscríbete</a></li>
+            </ul>
+        </div>
+    </header>
+        <main id="main-content" class="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div id="loading" role="status" class="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4 text-center text-brand-500 dark:text-brand-300"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p class="text-sm">Comprobando tu sesión…</p></div>
+
+        <div id="denegado" class="hidden max-w-2xl mx-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md p-8 text-center">
+            <p class="text-4xl mb-3" aria-hidden="true">🔒</p>
+            <h1 class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-2">No encontramos tu cuenta</h1>
+            <p class="text-brand-500 dark:text-brand-300">Vuelve a entrar a la Academia y abre de nuevo la cámara. En un torneo, cada mesa la abre con su QR, sin cuenta.</p>
+            <a href="clases.html" class="inline-block mt-5 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors">Volver al panel</a>
+        </div>
+
+        <div id="app" class="hidden">
+            <div id="mesa-qr" hidden class="mb-4">
+                <h1 id="mesa-titulo-qr" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"></h1>
+                <p id="mesa-ayuda-qr" class="text-sm text-brand-500 dark:text-brand-300 mt-1">Esta cámara transmite solo esta mesa, sin cuenta. Pon el celular encima del tablero, toca «Buscar el tablero» y, con las piezas en la posición inicial, «Calibrar con la posición inicial».</p>
+            </div>
+            <div id="nt-barra" class="nt-barra">
+                <h1 data-solo-pagina class="font-serif text-xl font-bold text-white flex items-center gap-2"><span aria-hidden="true">📷</span> Notara <span class="text-base align-middle font-sans font-semibold bg-accent-100 text-brand-900 rounded-full px-3 py-1">Prueba</span> <span class="hidden sm:inline font-sans text-sm font-semibold text-brand-200">La cámara que lee el tablero</span></h1>
+                <p class="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Cómo va esta cámara">
+                    <span id="nt-lugar" hidden class="nt-chip"></span>
+                    <span id="nt-vivo" hidden class="nt-chip nt-chip-bien"></span>
+                    <span id="nt-var" hidden class="nt-chip nt-chip-rojo"></span>
+                    <span id="nt-red" hidden class="nt-chip nt-chip-ambar"></span>
+                    <span id="nt-bateria" hidden class="nt-chip"></span>
+                </p>
+                <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
+                    <button id="nt-marcar" type="button" hidden class="bg-brand-800 hover:bg-brand-700 border border-brand-600 text-white font-semibold px-3 py-1.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📍</span> Marcar momento</button>
+                    <button id="nt-revisar" type="button" disabled class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-3 py-1.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎥</span> Revisar jugada</button>
+                    <button id="nt-ayuda" type="button" aria-label="Cómo se usa" title="Cómo se usa" class="bg-brand-800 hover:bg-brand-700 border border-brand-600 text-white font-semibold px-3 py-1.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">?</button>
+                </div>
+            </div>
+            <ol id="nt-pasos" class="nt-pasos" aria-label="Pasos para empezar">
+                <li id="nt-paso-camara" class="nt-paso" title="Abre la cámara o, para probar sin tablero, elige una foto."><span class="nt-paso-num" aria-hidden="true">1</span><span>Cámara<span class="sr-only nt-paso-estado"></span></span></li>
+                <li id="nt-paso-tablero" class="nt-paso" title="Toca «Buscar el tablero» o marca tú las cuatro esquinas, en cualquier orden: se ajustan solas a las líneas."><span class="nt-paso-num" aria-hidden="true">2</span><span>Tablero<span class="sr-only nt-paso-estado"></span></span></li>
+                <li id="nt-paso-calibrar" class="nt-paso" title="Con las piezas en la posición inicial, toca «Calibrar»: ahí descubre cuál esquina es a1. Si se movió la cámara a media partida, «Seguir con esta partida» no pierde nada."><span class="nt-paso-num" aria-hidden="true">3</span><span>Calibrar<span class="sr-only nt-paso-estado"></span></span></li>
+                <li id="nt-paso-partida" class="nt-paso" title="Con la cámara calibrada, cada jugada se anota sola."><span class="nt-paso-num" aria-hidden="true">4</span><span>Partida<span class="sr-only nt-paso-estado"></span></span></li>
+            </ol>
+            <div class="nt-cuerpo">
+                <div class="nt-centro min-w-0">
+            <div class="nt-herr flex flex-wrap gap-2 mb-4">
+                <button id="btn-camara" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2.5 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Abrir la cámara</button>
+                <label class="inline-flex items-center bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm cursor-pointer focus-within:ring-2 focus-within:ring-accent-400">Probar con una foto<input id="foto" type="file" accept="image/*" class="sr-only"></label>
+                <label data-no-mesa class="inline-flex items-center bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm cursor-pointer focus-within:ring-2 focus-within:ring-accent-400">Leer un video grabado<input id="video-archivo" type="file" accept="video/*" class="sr-only"></label>
+                <button id="btn-buscar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Buscar el tablero</button>
+                <button id="btn-ajustar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ajustar las esquinas a las líneas</button>
+                <button id="btn-esquinas" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Volver a marcar las esquinas</button>
+                <button id="btn-calibrar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Calibrar con la posición inicial</button>
+                <button id="btn-seguir" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Seguir con esta partida</button>
+                <button id="btn-armado" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">¿Está bien armada?</button>
+                <button id="btn-ahorro" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-4 py-2.5 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-50"><span aria-hidden="true">🔋</span> Ahorrar batería</button>
+            </div>
+
+            <div id="video-controles" hidden class="mb-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md px-4 py-3">
+                <p class="text-sm font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🎞️</span> Leer un video grabado</p>
+                <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">El video se queda en este aparato. Ubica el tablero en la primera imagen, calibra con la posición inicial (o carga la posición y toca «Seguir con esta partida») y toca «Leer el video»: anota las jugadas como si fuera la cámara, con la hora de cada una dentro del video.</p>
+                <div class="flex flex-wrap items-end gap-2 mt-2">
+                    <button id="btn-video-leer" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Leer el video</button>
+                    <div><label for="video-velocidad" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Velocidad</label>
+                    <select id="video-velocidad" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="1">Normal</option><option value="2" selected>El doble</option><option value="4">Cuatro veces</option></select></div>
+                    <p id="video-progreso" role="status" class="text-sm text-brand-700 dark:text-brand-200 tabular-nums"></p>
+                </div>
+            </div>
+
+            <p id="bateria-aviso" hidden role="alert" class="mb-4 rounded-xl px-4 py-3 text-sm font-semibold bg-red-100 text-red-900"></p>
+            <div id="lista-caja" hidden class="mb-4 rounded-xl border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 px-4 py-3">
+                <p id="lista-titulo" class="text-sm font-semibold text-brand-800 dark:text-white"></p>
+                <ul id="lista-items" class="mt-1 text-sm text-brand-700 dark:text-brand-200 space-y-0.5"></ul>
+            </div>
+            <p id="sin-red" hidden role="status" class="mb-4 rounded-xl px-4 py-3 text-sm font-semibold bg-accent-100 text-brand-900">Sin conexión: la partida se sigue anotando en este celular y se manda sola cuando vuelva la señal. No cierres la página.</p>
+            <p id="pantalla-encendida" hidden class="mb-4 text-xs text-brand-500 dark:text-brand-300">La pantalla se queda encendida mientras la cámara esté abierta: el celular no se apaga a mitad de la partida.</p>
+            <div id="camara-elegir-caja" hidden class="mb-4">
+                <label for="camara-elegir" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Esta computadora tiene varias cámaras: ¿cuál uso?</label>
+                <select id="camara-elegir" class="w-full sm:w-auto bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+            </div>
+            <div data-solo-pagina class="mb-4 bg-white dark:bg-brand-900 rounded-2xl shadow-md px-4 py-3">
+                <label for="cuantos-tableros" class="block text-sm font-semibold text-brand-800 dark:text-white">¿Cuántos tableros ve esta cámara?</label>
+                <select id="cuantos-tableros" class="mt-1 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                    <option value="1" selected>Uno (lo más confiable)</option><option value="2">Dos</option><option value="3">Tres</option><option value="4">Cuatro</option>
+                </select>
+                <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Lo más confiable es un celular por tablero. Con varios, el celular va bien alto, encima de las mesas, y tiene que ver todos los tableros enteros: cada casilla se ve más chica. Elige cuántos antes de abrir la cámara, para que la pida con más detalle.</p>
+                <div id="pestanas" hidden role="group" aria-label="Qué tablero se marca, se calibra y se muestra" class="flex flex-wrap gap-2 mt-3">
+                    <button type="button" data-tablero="0" aria-pressed="true" class="font-semibold px-4 py-2 rounded-lg text-sm border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 text-brand-800 dark:text-brand-100 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true" class="inline-block w-3 h-3 rounded-sm bg-yellow-400 align-middle mr-1"></span>Tablero 1</button>
+                    <button type="button" data-tablero="1" aria-pressed="false" class="font-semibold px-4 py-2 rounded-lg text-sm border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 text-brand-800 dark:text-brand-100 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true" class="inline-block w-3 h-3 rounded-sm bg-cyan-400 align-middle mr-1"></span>Tablero 2</button>
+                    <button type="button" data-tablero="2" aria-pressed="false" class="font-semibold px-4 py-2 rounded-lg text-sm border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 text-brand-800 dark:text-brand-100 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true" class="inline-block w-3 h-3 rounded-sm bg-pink-400 align-middle mr-1"></span>Tablero 3</button>
+                    <button type="button" data-tablero="3" aria-pressed="false" class="font-semibold px-4 py-2 rounded-lg text-sm border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 text-brand-800 dark:text-brand-100 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true" class="inline-block w-3 h-3 rounded-sm bg-lime-400 align-middle mr-1"></span>Tablero 4</button>
+                </div>
+            </div>
+
+            <p id="aviso" role="status" aria-live="polite" class="mb-4 rounded-xl px-4 py-3 text-sm bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100">Empieza por abrir la cámara o elegir una foto.</p>
+            <ul id="armado-lista" class="-mt-2 mb-4 list-disc pl-6 text-sm text-red-800 dark:text-red-200 space-y-0.5"></ul>
+
+                    <div class="bg-black rounded-2xl overflow-hidden">
+                        <canvas id="lienzo" tabindex="0" width="640" height="400" aria-label="La imagen de la cámara con las casillas leídas encima. Con el teclado: las teclas 1 a 4 eligen una esquina y las flechas la mueven; con Mayúscula, de a 10." class="block w-full h-auto touch-none focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-400"></canvas>
+                    </div>
+                    <video id="video" playsinline muted class="hidden"></video>
+                    <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Encima de cada casilla: <strong>·</strong> vacía, <strong>B</strong> pieza blanca, <strong>N</strong> pieza negra. Con borde rojo y una <strong>!</strong>, las que no coinciden con la posición que se espera.</p>
+                </div>
+                <aside class="nt-lado min-w-0" aria-label="Paneles">
+                    <div id="nt-pestanas" role="tablist" aria-label="Paneles de Notara" class="nt-pestanas">
+                        <button type="button" role="tab" id="nt-tab-partida" data-pestana="partida" aria-controls="nt-panel-partida" aria-selected="false" tabindex="-1" class="nt-pestana"><span aria-hidden="true" class="nt-pestana-ico">♟</span><span>Partida</span></button>
+                        <button type="button" role="tab" id="nt-tab-mesas" data-pestana="mesas" aria-controls="nt-panel-mesas" aria-selected="false" tabindex="-1" class="nt-pestana"><span aria-hidden="true" class="nt-pestana-ico">🏆</span><span>Mesas</span></button>
+                        <button type="button" role="tab" id="nt-tab-vivo" data-pestana="vivo" aria-controls="nt-panel-vivo" aria-selected="false" tabindex="-1" class="nt-pestana"><span aria-hidden="true" class="nt-pestana-ico">📡</span><span>En vivo</span></button>
+                        <button type="button" role="tab" id="nt-tab-var" data-pestana="var" aria-controls="nt-panel-var" aria-selected="false" tabindex="-1" class="nt-pestana"><span aria-hidden="true" class="nt-pestana-ico">🎥</span><span>VAR</span></button>
+                        <button type="button" role="tab" id="nt-tab-mas" data-pestana="mas" aria-controls="nt-panel-mas" aria-selected="false" tabindex="-1" class="nt-pestana"><span aria-hidden="true" class="nt-pestana-ico">☰</span><span>Más</span></button>
+                    </div>
+                    <div id="nt-panel-partida" role="tabpanel" aria-labelledby="nt-tab-partida" tabindex="0" class="space-y-4 nt-panel">
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-lectura">
+                        <h2 id="t-lectura" class="font-semibold text-brand-800 dark:text-white">Qué tan bien lee</h2>
+                        <p id="acierto" class="text-3xl font-bold text-brand-800 dark:text-white mt-1">—</p>
+                        <p id="acierto-detalle" class="text-xs text-brand-500 dark:text-brand-300 mt-1">Casillas leídas igual que la posición que se espera, después de calibrar.</p>
+                    </section>
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-tablero">
+                        <h2 id="t-tablero" class="font-semibold text-brand-800 dark:text-white mb-2">La partida en digital<span id="t-tablero-cual"></span></h2>
+                        <div class="relative pl-5 pb-5 max-w-sm mx-auto"><div id="tablero" aria-hidden="true" class="grid grid-cols-8 grid-rows-8 aspect-square w-full rounded-md overflow-hidden select-none ring-4 ring-brand-800 dark:ring-brand-600 shadow-lg"></div></div>
+                        <p id="como-va" class="text-sm font-semibold text-brand-800 dark:text-white text-center mt-1"></p>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-2 break-all"><span class="font-semibold">FEN:</span> <span id="fen"></span></p>
+                        <h3 class="font-semibold text-sm text-brand-800 dark:text-white mt-3">Jugadas</h3>
+                        <p id="jugadas" class="text-sm text-brand-700 dark:text-brand-200 mt-1 min-h-[1.5rem]">Todavía ninguna.</p>
+                        <details id="tiempo-caja" class="mt-3 text-brand-800 dark:text-brand-100">
+                            <summary class="text-sm font-semibold cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">⏳</span> Cómo usó el tiempo</summary>
+                            <div id="tiempo-grafico" class="mt-2"></div>
+                        </details>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <button id="btn-deshacer" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Deshacer la última jugada</button>
+                            <button id="btn-copiar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el PGN</button>
+                        </div>
+                        <div id="reloj-caja" class="mt-4 rounded-xl border border-brand-200 dark:border-brand-700 p-3">
+                            <h3 class="font-semibold text-sm text-brand-800 dark:text-white"><span aria-hidden="true">⏱️</span> Reloj (opcional)</h3>
+                            <div class="flex flex-wrap items-end gap-2 mt-2">
+                                <div><label for="reloj-ritmo" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Ritmo</label>
+                                <select id="reloj-ritmo" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                                    <option value="3+2">3 min + 2 s</option><option value="5+0">5 min</option><option value="10+5" selected>10 min + 5 s</option><option value="15+10">15 min + 10 s</option><option value="30+0">30 min</option><option value="60+30">60 min + 30 s</option><option value="90+30">90 min + 30 s</option>
+                                </select></div>
+                                <button id="btn-reloj" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Empezar el reloj</button>
+                                <button id="btn-reloj-pausa" type="button" hidden aria-pressed="false" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Pausar</button>
+                            </div>
+                            <div id="reloj-tiempos" hidden class="grid grid-cols-2 gap-2 mt-3 text-center">
+                                <p class="rounded-lg border-2 border-brand-200 dark:border-brand-700 p-2 aria-[current=true]:border-accent-500" id="reloj-w"><span class="block text-xs">Blancas</span><span class="block text-2xl font-bold tabular-nums" data-tiempo></span></p>
+                                <p class="rounded-lg border-2 border-brand-200 dark:border-brand-700 p-2 aria-[current=true]:border-accent-500" id="reloj-b"><span class="block text-xs">Negras</span><span class="block text-2xl font-bold tabular-nums" data-tiempo></span></p>
+                            </div>
+                            <p id="reloj-msg" role="status" aria-live="polite" class="text-sm font-semibold text-brand-800 dark:text-white mt-2"></p>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Cambia solo con cada jugada que anota la cámara (suma el incremento). Quien mira ve los dos tiempos.</p>
+                            <details id="reloj-leer" class="mt-3">
+                                <summary class="text-sm font-semibold text-brand-800 dark:text-white cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Leer el reloj de la mesa (prueba)</summary>
+                                <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Si la cámara ve el reloj digital de la mesa, puede leer sus números en vez de llevar el tiempo ella. Toca «Buscar el reloj» (con el tablero ya calibrado, sabe cuál tiempo es de las blancas) o marca con el dedo un rectángulo sobre el tiempo de las blancas y otro sobre el de las negras. Si el reloj no se lee bien (un reflejo, una mano encima), se sigue con el último tiempo que se leyó.</p>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button id="btn-reloj-buscar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Buscar el reloj</button>
+                                    <button id="btn-reloj-marcar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Marcar el reloj de la mesa</button>
+                                    <button id="btn-reloj-cambiar" type="button" hidden class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Están al revés</button>
+                                    <button id="btn-reloj-dejar" type="button" hidden class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar de leer el reloj</button>
+                                </div>
+                                <p id="reloj-leido" role="status" aria-live="polite" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
+                                <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Con el reloj leído, queda anotado para el árbitro si alguien aprieta el reloj sin mover o mueve y no lo aprieta (en un torneo, le llega a Pareo).</p>
+                                <ul id="reloj-incidencias" hidden class="mt-1 list-disc pl-5 text-sm text-brand-700 dark:text-brand-200 space-y-0.5"></ul>
+                            </details>
+                        </div>
+                        <div id="ciego-caja" class="mt-4 rounded-xl border border-brand-200 dark:border-brand-700 p-3">
+                            <h3 class="font-semibold text-sm text-brand-800 dark:text-white"><span aria-hidden="true">🔊</span> Un jugador ciego en esta mesa</h3>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">El celular le dice en voz la jugada de su rival apenas la anota, y su tiempo si hay reloj. Con un audífono conectado al celular, solo lo oye él. Él mueve en su tablero, como siempre.</p>
+                            <div class="flex flex-wrap items-end gap-3 mt-2">
+                                <div><label for="ciego-color" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">¿Quién no ve?</label>
+                                <select id="ciego-color" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="">Nadie</option><option value="w">Quien juega con blancas</option><option value="b">Quien juega con negras</option><option value="ambos">Los dos</option></select></div>
+                                <button id="btn-ciego-repetir" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Repetir la última jugada</button>
+                            </div>
+                            <label class="mt-2 flex items-center gap-2 text-sm text-brand-700 dark:text-brand-200 cursor-pointer"><input id="ciego-propias" type="checkbox" checked class="w-4 h-4 accent-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> Decirle también sus propias jugadas, para que sepa que se anotaron</label>
+                            <label class="mt-1 flex items-center gap-2 text-sm text-brand-700 dark:text-brand-200 cursor-pointer"><input id="ciego-reloj" type="checkbox" checked class="w-4 h-4 accent-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> Decirle su tiempo con cada jugada del rival y al quedarle 5 minutos, 1 minuto y 30 segundos</label>
+                            <p id="ciego-dicho" role="status" class="text-xs text-brand-500 dark:text-brand-300 mt-1"></p>
+                        </div>
+                        <div id="resultado-caja" class="mt-4 rounded-xl border border-brand-200 dark:border-brand-700 p-3">
+                            <h3 class="font-semibold text-sm text-brand-800 dark:text-white">Resultado</h3>
+                            <p id="resultado-texto" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1">Sigue en juego.</p>
+                            <div class="flex flex-wrap gap-2 mt-2" role="group" aria-label="Marcar el resultado de la partida">
+                                <button type="button" data-resultado="1-0" aria-pressed="false" aria-label="Ganan las blancas, 1-0" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 dark:aria-pressed:bg-accent-500 dark:aria-pressed:text-brand-900">1-0</button>
+                                <button type="button" data-resultado="=" aria-pressed="false" aria-label="Tablas, medio punto cada uno" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 dark:aria-pressed:bg-accent-500 dark:aria-pressed:text-brand-900">½-½</button>
+                                <button type="button" data-resultado="0-1" aria-pressed="false" aria-label="Ganan las negras, 0-1" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 aria-pressed:bg-accent-500 aria-pressed:border-accent-500 aria-pressed:text-brand-900 dark:aria-pressed:bg-accent-500 dark:aria-pressed:text-brand-900">0-1</button>
+                                <button type="button" data-resultado="" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Sigue en juego</button>
+                            </div>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">El mate y el ahogado se marcan solos. El abandono, el tiempo o las tablas de común acuerdo, márcalos aquí: en un torneo le llegan al árbitro de Pareo Integral para que los confirme.</p>
+                            <button id="btn-planillas" type="button" disabled class="mt-3 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📝</span> Planillas en PDF</button>
+                            <p id="planillas-msg" role="status" aria-live="polite" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Una para cada jugador, con las jugadas que anotó la cámara, para revisar y firmar. La que vale es la que escribe cada jugador.</p>
+                        </div>
+                        <div id="fotos" hidden class="mt-4 rounded-xl border border-brand-200 dark:border-brand-700 p-3">
+                            <h3 class="font-semibold text-sm text-brand-800 dark:text-white">Fotos del tablero</h3>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Con cada resultado y cada aviso queda una foto del tablero visto desde arriba, solo el tablero: la prueba si hay un reclamo. En un torneo le llega al árbitro. Toca una para bajarla.</p>
+                            <div id="fotos-lista" class="flex flex-wrap gap-3 mt-2"></div>
+                        </div>
+                                            <div id="dudas" hidden class="mt-4 rounded-xl border-2 border-accent-500 p-3">
+                            <p class="text-sm font-semibold text-brand-800 dark:text-white">¿Cuál fue la jugada?</p>
+                            <div id="dudas-botones" class="flex flex-wrap gap-2 mt-2"></div>
+                        </div>
+                        <div id="coronacion" hidden class="mt-4 rounded-xl border-2 border-accent-500 p-3">
+                            <p id="coronacion-texto" class="text-sm font-semibold text-brand-800 dark:text-white">Coronó. ¿Qué pieza puso?</p>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <button type="button" data-corona="q" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dama</button>
+                                <button type="button" data-corona="r" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Torre</button>
+                                <button type="button" data-corona="b" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Alfil</button>
+                                <button type="button" data-corona="n" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Caballo</button>
+                            </div>
+                        </div>
+                        <form id="form-anotar" class="mt-4" novalidate>
+                            <label for="jugada-mano" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Anotar una jugada a mano (si la cámara no la reconoce)</label>
+                            <div class="flex gap-2">
+                                <input id="jugada-mano" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Por ejemplo: Cf3" class="flex-1 min-w-0 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                                <button type="submit" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Anotar</button>
+                            </div>
+                        </form>
+                        <details class="mt-4">
+                            <summary class="text-sm font-semibold text-brand-800 dark:text-white cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Empezar desde otra posición</summary>
+                            <form id="form-posicion" class="mt-2" novalidate>
+                                <label for="posicion" class="block text-xs text-brand-500 dark:text-brand-300 mb-1">Si la partida no estaba anotada: pega su FEN (como lo da Lichess) o sus jugadas en PGN. Después pon las piezas así y toca «Seguir con esta partida».</label>
+                                <textarea id="posicion" rows="2" spellcheck="false" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 font-mono"></textarea>
+                                <button type="submit" class="mt-2 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Usar esta posición</button>
+                            </form>
+                            <div class="flex flex-wrap items-center gap-2 mt-3">
+                                <label for="leer-turno" class="sr-only">A quién le toca</label>
+                                <select id="leer-turno" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="w">Le toca a las blancas</option><option value="b">Le toca a las negras</option></select>
+                                <button id="btn-leer-posicion" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Leer la posición del tablero</button>
+                            </div>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Con el modelo de las piezas entrenado («Enseñarle a la cámara»): lee qué pieza hay en cada casilla y escribe la posición arriba. Revísala contra el tablero antes de tocar «Usar esta posición».</p>
+                        </details>
+                        <details class="mt-4">
+                            <summary class="text-sm font-semibold text-brand-800 dark:text-white cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Este tablero y cómo lo lee la cámara</summary>
+                            <label for="equipo-tablero" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mt-2 mb-1">¿Qué tablero y piezas son?</label>
+                            <input id="equipo-tablero" type="text" maxlength="40" list="equipo-lista" autocomplete="off" placeholder="Por ejemplo: Vinilo verde, piezas de torneo" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                            <datalist id="equipo-lista"></datalist>
+                            <p id="equipo-luz" class="text-xs text-brand-500 dark:text-brand-300 mt-1"></p>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Con cada partida terminada se anota en este aparato cómo la leyó: así se sabe qué tableros y qué luz conviene usar.</p>
+                            <p id="lectura-vacia" class="text-sm text-brand-600 dark:text-brand-300 mt-1">Todavía no hay partidas terminadas.</p>
+                            <div class="overflow-x-auto"><table id="lectura-tabla" hidden class="text-sm mt-2">
+                                <caption class="sr-only">Cómo lee la cámara cada tablero</caption>
+                                <thead><tr><th scope="col" class="py-1 pr-3 text-left">Tablero</th><th scope="col" class="py-1 pr-3 text-left">Luz</th><th scope="col" class="py-1 pr-3 text-left">Partidas</th><th scope="col" class="py-1 pr-3 text-left">Leyó sola</th><th scope="col" class="py-1 pr-3 text-left">A mano</th><th scope="col" class="py-1 pr-3 text-left">Dudas</th><th scope="col" class="py-1 pr-3 text-left">Posibles ilegales</th></tr></thead>
+                                <tbody id="lectura-filas"></tbody>
+                            </table></div>
+                        </details>
+                        <details class="mt-4">
+                            <summary class="text-sm font-semibold text-brand-800 dark:text-white cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Enseñarle a la cámara (opcional)</summary>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Si lo permite quien organiza: con cada jugada anotada se guarda una foto del tablero, enderezado y sin nadie alrededor, con la posición que tiene. Con esas fotos se puede entrenar la cámara para que lea mejor nuestros tableros. Quedan solo en este aparato hasta que las bajes; no se mandan a ningún lado.</p>
+                            <label class="mt-2 inline-flex items-center gap-2 text-sm text-brand-700 dark:text-brand-200 cursor-pointer"><input id="muestras-si" type="checkbox" class="w-4 h-4 accent-brand-700"> Juntar fotos con su posición</label>
+                            <p id="muestras-cuenta" role="status" class="text-sm text-brand-600 dark:text-brand-300 mt-1">Ninguna foto guardada.</p>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <button id="btn-muestras-bajar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar las fotos (.zip)</button>
+                                <button id="btn-muestras-borrar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Borrar las fotos</button>
+                            </div>
+                            <h3 class="font-semibold text-sm text-brand-800 dark:text-white mt-4">Reconocer qué pieza es (prueba)</h3>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Con las fotos juntadas, la cámara aprende a reconocer cada pieza (peón, caballo, alfil, torre, dama, rey) en ESTE tablero, con esta luz. Se entrena en este aparato, en segundos, y nada se manda a ningún lado. Hacen falta al menos 10 fotos; con 100 o más, mejor. Sirve para leer la posición entera, abajo en «Empezar desde otra posición».</p>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <button id="btn-modelo-entrenar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Entrenar con estas fotos</button>
+                                <button id="btn-modelo-bajar" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Bajar el modelo</button>
+                                <label class="inline-flex items-center bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm cursor-pointer focus-within:ring-2 focus-within:ring-accent-400">Cargar un modelo<input id="modelo-archivo" type="file" accept="application/json,.json" class="sr-only"></label>
+                            </div>
+                            <p id="modelo-estado" role="status" aria-live="polite" class="text-sm text-brand-600 dark:text-brand-300 mt-1">Todavía no hay un modelo de las piezas en este aparato.</p>
+                        </details>
+                    </section>
+                    </div>
+                    <div id="nt-panel-mesas" role="tabpanel" aria-labelledby="nt-tab-mesas" tabindex="0" class="space-y-4 nt-panel">
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-torneo">
+                        <h2 id="t-torneo" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🏆</span> Partida de un torneo (opcional)</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">De Torneos en Pareo Integral: cada cámara elige su mesa, los nombres de cada ronda salen solos y quien mira ve todas las mesas juntas.</p>
+                        <div id="torneo-elegir" data-no-mesa class="mt-3 space-y-3">
+                            <div>
+                                <label for="torneo-codigo-unirse" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Si otra cámara ya transmite el torneo, su código (si no, déjalo vacío)</label>
+                                <input id="torneo-codigo-unirse" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full font-mono bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                            </div>
+                            <div>
+                                <label for="torneo-enlace" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">El enlace del torneo publicado</label>
+                                <div class="flex gap-2"><input id="torneo-enlace" type="url" autocomplete="off" placeholder="Pega el enlace del torneo" class="flex-1 min-w-0 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><button id="btn-torneo" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Usar</button></div>
+                            </div>
+                            <button id="btn-torneo-lista" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ver los torneos de estos días</button>
+                            <div id="torneo-lista" class="grid gap-2 text-sm text-brand-600 dark:text-brand-300"></div>
+                        </div>
+                        <div id="torneo-elegido" hidden class="mt-3 space-y-3">
+                            <p class="text-sm text-brand-800 dark:text-white"><span id="torneo-nombre" class="font-semibold"></span> · ronda <span id="torneo-ronda"></span></p>
+                            <div data-no-mesa>
+                                <label for="torneo-mesa" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Esta cámara está en la mesa (en un torneo por equipos, en la mesa y el tablero)</label>
+                                <select id="torneo-mesa" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+                            </div>
+                            <div data-no-mesa>
+                                <label for="torneo-codigo" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Código de transmisión del torneo (el mismo en todas las cámaras)</label>
+                                <input id="torneo-codigo" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" class="w-full font-mono bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                            </div>
+                            <button id="btn-torneo-ronda" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Buscar ronda nueva</button>
+                            <button id="btn-torneo-quitar" data-no-mesa type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar el torneo</button>
+                            <div data-no-mesa class="pt-1">
+                                <button id="btn-que-mesa" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔎</span> ¿Qué mesa es? (árbitro)</button>
+                                <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Para el árbitro adjunto: apunta a cualquier tablero de la sala, toca «Buscar el tablero» y después este botón. Dice qué mesa es y si coincide con lo que transmite su cámara.</p>
+                                <p id="que-mesa-msg" role="status" aria-live="polite" class="text-sm font-semibold text-brand-800 dark:text-white mt-2"></p>
+                                <ul id="que-mesa-lista" class="mt-1 list-disc pl-6 text-sm text-red-800 dark:text-red-200 space-y-0.5"></ul>
+                            </div>
+                            <div data-no-mesa class="pt-1">
+                                <button id="btn-torneo-qr" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🖨️</span> Imprimir el QR de cada mesa</button>
+                                <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Una hoja con un QR por mesa: se escanea con el celular que va encima de esa mesa y la cámara se abre con el torneo, el código y la mesa puestos. Ese celular tiene que tener abierta tu cuenta.</p>
+                            </div>
+                        </div>
+                    </section>
+                    <section data-no-mesa class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-amistosas">
+                        <h2 id="t-amistosas" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🤝</span> Partidas amistosas (sin torneo)</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Varias partidas a la vez, sin armar un torneo: un QR por mesa. Cada celular escanea el de su mesa, sin cuenta, y transmite su partida; quien mira las ve todas juntas con un solo enlace.</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <div><label for="amistosas-nombre" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Nombre (opcional)</label><input id="amistosas-nombre" type="text" maxlength="60" autocomplete="off" placeholder="Amistosos del club" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                            <div><label for="amistosas-mesas" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">¿Cuántas mesas?</label><input id="amistosas-mesas" type="number" min="1" max="50" value="4" inputmode="numeric" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <button id="btn-amistosas-qr" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🖨️</span> Imprimir el QR de cada mesa</button>
+                            <button id="btn-amistosas-nuevas" type="button" hidden class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Empezar otras (código nuevo)</button>
+                        </div>
+                        <div id="amistosas-hay" hidden class="mt-3 text-sm">
+                            <p role="status">Código <span id="amistosas-codigo" class="font-mono font-semibold"></span>: los QR que ya imprimiste siguen sirviendo. Para mirarlas todas:</p>
+                            <a id="amistosas-enlace" href="#" target="_blank" rel="noopener" class="block text-sm text-brand-700 dark:text-brand-200 underline underline-offset-2 break-all mt-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></a>
+                        </div>
+                    </section>
+                    </div>
+                    <div id="nt-panel-vivo" role="tabpanel" aria-labelledby="nt-tab-vivo" tabindex="0" class="space-y-4 nt-panel">
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-vivo">
+                        <h2 id="t-vivo" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">📡</span> Transmitir en vivo</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Quien tenga el enlace ve la partida en su celular o en un proyector, sin cuenta. Se manda solo la partida, nunca la imagen.</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <div><label for="vivo-blancas" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Blancas (opcional)</label><input id="vivo-blancas" type="text" maxlength="60" autocomplete="off" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                            <div><label for="vivo-negras" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Negras (opcional)</label><input id="vivo-negras" type="text" maxlength="60" autocomplete="off" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                        </div>
+                        <div data-no-mesa class="mt-3">
+                            <label for="vivo-retraso" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Retraso de la transmisión</label>
+                            <select id="vivo-retraso" aria-describedby="vivo-retraso-ayuda" class="w-full sm:w-auto bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                                <option value="0">Sin retraso</option>
+                                <option value="5">5 minutos</option>
+                                <option value="10">10 minutos</option>
+                                <option value="15">15 minutos</option>
+                                <option value="30">30 minutos</option>
+                            </select>
+                            <p id="vivo-retraso-ayuda" class="text-xs text-brand-500 dark:text-brand-300 mt-1">Contra la ayuda desde afuera: quien mira ve cada jugada ese tiempo después. Cuando la partida termina, la ve entera. En un torneo vale para todas sus cámaras.</p>
+                        </div>
+                        <details id="simul" data-no-mesa class="mt-3">
+                            <summary class="text-sm font-semibold text-brand-800 dark:text-white cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Una simultánea (una cámara por tablero)</summary>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Cada tablero con su celular, todos con el mismo código: quien mira ve todos los tableros juntos, y cada alumno abre el suyo con su enlace. La primera cámara lo crea (deja el código vacío); las otras escriben el suyo.</p>
+                            <div class="grid grid-cols-2 gap-2 mt-2">
+                                <div><label for="simul-codigo" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Código de la simultánea</label><input id="simul-codigo" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Vacío: uno nuevo" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full font-mono focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                                <div><label for="simul-tablero" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Este es el tablero n.°</label><input id="simul-tablero" type="number" min="1" max="99" inputmode="numeric" placeholder="1" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                            </div>
+                        </details>
+                        <div id="vivo-apagado" class="mt-3">
+                            <button id="btn-vivo" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2.5 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Empezar a transmitir</button>
+                        </div>
+                        <div id="vivo-encendido" hidden class="mt-3">
+                            <p class="text-sm font-semibold text-green-800 dark:text-green-200" role="status">● Transmitiendo · código <span id="vivo-codigo" class="font-mono"></span></p>
+                            <p id="vivo-alumno" hidden class="text-sm text-brand-700 dark:text-brand-200 mt-1">Para el alumno de este tablero: <a id="vivo-enlace-alumno" href="#" target="_blank" rel="noopener" class="underline underline-offset-2 break-all rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></a></p>
+                            <a id="vivo-enlace" href="#" target="_blank" rel="noopener" class="block text-sm text-brand-700 dark:text-brand-200 underline underline-offset-2 break-all mt-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></a>
+                            <div id="vivo-qr" data-no-mesa class="w-40 h-40 mx-auto my-3 bg-white rounded-lg"></div>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="btn-vivo-copiar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el enlace</button>
+                                <a id="vivo-whatsapp" href="#" target="_blank" rel="noopener" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Compartir por WhatsApp</a>
+                                <button id="btn-vivo-nuevo" data-no-mesa type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Usar un código nuevo</button>
+                                <button id="btn-vivo-parar" data-no-mesa type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar de transmitir</button>
+                            </div>
+                            <p class="text-xs text-brand-500 dark:text-brand-300 mt-2">Mientras esta página siga abierta. Si se cierra, quien ya miraba se queda con la última jugada; al volver a transmitir se usa el mismo código.</p>
+                        </div>
+                    </section>
+                    <section data-no-mesa class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-distancia">
+                        <h2 id="t-distancia" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🌎</span> Jugar a distancia (opcional)</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Cada uno en su casa, con su tablero y su celular encima. Tu cámara lee tu jugada y se la manda a tu rival; la suya la dice la pantalla y la pones tú. Calibra primero con la posición inicial.</p>
+                        <div class="mt-3"><label for="distancia-nombre" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Tu nombre (opcional)</label>
+                            <input id="distancia-nombre" type="text" maxlength="40" autocomplete="off" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                        <div id="distancia-apagada" class="mt-3 space-y-3">
+                            <div class="flex flex-wrap items-end gap-2">
+                                <div><label for="distancia-color" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Juegas con</label>
+                                <select id="distancia-color" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="w">Blancas</option><option value="b">Negras</option><option value="azar">Al azar</option></select></div>
+                                <button id="btn-distancia-crear" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Crear una partida</button>
+                            </div>
+                            <form id="form-distancia-unirse" class="flex flex-wrap items-end gap-2" novalidate>
+                                <div><label for="distancia-unirse" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">O únete con el código de tu rival</label>
+                                <input id="distancia-unirse" type="text" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" class="font-mono bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                                <button type="submit" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Unirme</button>
+                            </form>
+                        </div>
+                        <div id="distancia-encendida" hidden class="mt-3">
+                            <p class="text-sm text-brand-800 dark:text-white">Código: <span id="distancia-codigo" class="font-mono font-bold"></span></p>
+                            <p class="text-xs mt-1 break-all"><a id="distancia-enlace" href="#" class="underline text-brand-700 dark:text-brand-200"></a></p>
+                            <p id="distancia-con" class="text-sm text-brand-700 dark:text-brand-200 mt-1"></p>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <a id="distancia-whatsapp" href="#" target="_blank" rel="noopener" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mandar por WhatsApp</a>
+                                <button id="btn-distancia-rendirse" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Me rindo</button>
+                                <button id="btn-distancia-dejar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar la partida</button>
+                            </div>
+                        </div>
+                        <p id="distancia-estado" role="status" aria-live="polite" class="text-sm font-semibold text-brand-800 dark:text-white mt-3"></p>
+                    </section>
+                    </div>
+                    <div id="nt-panel-var" role="tabpanel" aria-labelledby="nt-tab-var" tabindex="0" class="space-y-4 nt-panel">
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-var">
+                        <h2 id="t-var" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🎥</span> Revisar una jugada (VAR)</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Si hay un reclamo (tocó una pieza y la tiene que mover, la soltó en otra casilla…), el árbitro ve el video de los últimos minutos aquí mismo: en pausa, más lento o cuadro a cuadro, y salta a cada jugada o a cada vez que una mano tapó el tablero. El video queda solo en este celular, nunca se manda, y se borra al cerrar la página.</p>
+                        <label class="mt-2 flex items-center gap-2 text-sm font-semibold text-brand-800 dark:text-white cursor-pointer"><input id="var-grabar" type="checkbox" class="w-4 h-4 accent-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> Grabar los últimos 10 minutos para revisar</label>
+                        <p id="var-estado" role="status" class="text-sm text-brand-700 dark:text-brand-200 mt-1">No se está grabando.</p>
+                        <p id="var-ubicacion" hidden role="status" class="mt-2 rounded-lg px-3 py-2 text-sm font-semibold bg-accent-100 text-brand-900"></p>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            <button id="btn-var" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Revisar el video</button>
+                            <button id="btn-var-marcar" type="button" disabled aria-describedby="var-marcar-ayuda" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📍</span> Marcar este momento</button>
+                        </div>
+                        <p id="var-marcar-ayuda" class="text-xs text-brand-500 dark:text-brand-300 mt-1">Si ves algo raro (o te avisan), márcalo aunque nadie reclame todavía: ese minuto del video no se borra y queda señalado en «Revisar el video».</p>
+                    </section>
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-prueba">
+                        <h2 id="t-prueba" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🧪</span> Probar esta mesa</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">Antes de un torneo, dos minutos con la mesa armada y calibrada: jueguen unas jugadas, toquen una pieza sin moverla, aprieten el reloj y miren el toque en el VAR. La página dice qué vio bien y qué no, y deja un informe para copiar. Lo de la prueba no queda en la partida.</p>
+                        <button id="btn-prueba" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2.5 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 mt-2">Empezar la prueba</button>
+                        <div id="prueba-caja" hidden class="mt-3">
+                            <p id="prueba-tiempo" role="status" class="text-sm font-semibold text-brand-800 dark:text-white"></p>
+                            <ol id="prueba-pasos" class="mt-2 space-y-1 text-sm text-brand-700 dark:text-brand-200"></ol>
+                            <div class="flex flex-wrap gap-2 mt-3">
+                                <button id="btn-prueba-var" type="button" disabled class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ver el toque en el VAR</button>
+                                <button id="btn-prueba-fin" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Terminar la prueba</button>
+                            </div>
+                        </div>
+                        <div id="prueba-informe" hidden class="mt-3">
+                            <p id="prueba-resumen" tabindex="-1" class="text-sm font-semibold text-brand-800 dark:text-white rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></p>
+                            <pre id="prueba-texto" class="mt-2 whitespace-pre-wrap text-xs bg-brand-50 dark:bg-brand-950 text-brand-800 dark:text-brand-100 rounded-lg p-3 font-sans"></pre>
+                            <div class="flex flex-wrap gap-2 mt-2">
+                                <button id="btn-prueba-copiar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Copiar el informe</button>
+                                <button id="btn-prueba-jugar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Empezar la partida (con las piezas en la posición inicial)</button>
+                            </div>
+                        </div>
+                    </section>
+                    </div>
+                    <div id="nt-panel-mas" role="tabpanel" aria-labelledby="nt-tab-mas" tabindex="0" class="space-y-4 nt-panel">
+                    <p data-solo-pagina class="nt-intro text-sm text-brand-500 dark:text-brand-300">Pon el celular encima del tablero, mirando hacia abajo, y sigue los pasos. Sirve para medir qué tan bien se ven nuestros tableros con la luz real del salón. No guarda nada ni manda la imagen a ningún lado: todo pasa en este celular.</p>
+                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-guia">
+                        <h2 id="t-guia" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">📖</span> Cómo se usa en un torneo</h2>
+                        <ol class="mt-2 space-y-2 text-sm text-brand-700 dark:text-brand-200 list-decimal pl-5">
+                            <li><strong class="text-brand-800 dark:text-white">El celular encima de la mesa</strong>, mirando hacia abajo, con el cargador puesto. El tablero entero en la imagen y lo más grande posible.</li>
+                            <li><strong class="text-brand-800 dark:text-white">Abre la cámara, «Buscar el tablero» y «Calibrar»</strong>, con las piezas en la posición inicial.</li>
+                            <li><strong class="text-brand-800 dark:text-white">«Probar esta mesa»</strong> antes de la ronda: dos minutos para saber si la cámara la sigue bien con esa luz.</li>
+                            <li><strong class="text-brand-800 dark:text-white">Marca «Grabar los últimos 10 minutos»</strong> (el VAR). Si ves algo raro: «📍 Marcar este momento». Si hay un reclamo: «Revisar el video».</li>
+                            <li><strong class="text-brand-800 dark:text-white">Imprime la hoja para la mesa</strong>: les dice a los jugadores que hay cámara, qué hacer si hay un reclamo y que el video no sale del celular.</li>
+                        </ol>
+                        <button id="btn-hoja-mesa" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 mt-3"><span aria-hidden="true">🖨️</span> Imprimir la hoja para la mesa</button>
+                    </section>
+                    <section data-no-mesa class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="t-entreno">
+                        <h2 id="t-entreno" class="font-semibold text-brand-800 dark:text-white"><span aria-hidden="true">🎯</span> Entrenar en tu tablero (opcional)</h2>
+                        <p class="text-xs text-brand-500 dark:text-brand-300 mt-1">La cámara lee tus jugadas; las del motor o del rival las dice la pantalla (y la voz, con «Activar voz») y las pones tú: la cámara espera a verlas en el tablero.</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <div><label for="entreno-color" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Juegas con</label><select id="entreno-color" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="w">Blancas</option><option value="b">Negras</option></select></div>
+                            <div><label for="entreno-nivel" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Nivel del motor</label><select id="entreno-nivel" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="facil">Fácil</option><option value="medio" selected>Medio</option><option value="dificil">Difícil</option></select></div>
+                        </div>
+                        <button id="btn-entreno-motor" type="button" class="mt-2 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Jugar contra el motor</button>
+                        <div class="mt-3"><label for="entreno-banco" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Un ejercicio del Entrenamiento</label>
+                            <div class="flex flex-wrap gap-2"><select id="entreno-banco" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="mate1">Mate en 1</option><option value="mate2">Mate en 2</option><option value="mate3">Mate en 3</option><option value="tactica">Táctica</option></select>
+                            <button id="btn-entreno-ejercicio" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Traer un ejercicio</button>
+                            <button id="btn-entreno-armado" type="button" hidden class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ya está armada</button></div>
+                        </div>
+                        <p id="entreno-estado" role="status" aria-live="polite" class="text-sm font-semibold text-brand-800 dark:text-white mt-3"></p>
+                        <p id="entreno-pista" hidden class="text-sm text-brand-800 dark:text-white mt-2 rounded-lg border border-accent-500 px-3 py-2"></p>
+                        <button id="btn-entreno-dejar" type="button" hidden class="mt-2 bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar de entrenar</button>
+                    </section>
+                    </div>
+                </aside>
+            </div>
+            <div id="nt-estado" class="nt-estado">
+                <span id="nt-estado-msg" data-tipo="bien">Todo bien</span>
+                <span id="nt-estado-codigo" hidden></span>
+                <span id="nt-estado-jugadas" hidden></span>
+                <span id="nt-estado-lectura" hidden></span>
+            </div>
+        </div>
+    </main>
+    <!-- La hoja con el QR de cada mesa: solo sale al imprimirla (ver camara-tablero.js). -->
+    <!-- «Ahorrar batería»: la pantalla en negro (en una pantalla OLED, casi no gasta) y la cámara sigue leyendo y transmitiendo. -->
+    <button id="ahorro" type="button" class="hidden fixed inset-0 z-[200] w-full h-full bg-black text-white flex-col items-center justify-center gap-4 p-6 text-center focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white">
+        <span id="ahorro-titulo" class="font-serif text-3xl font-bold"></span>
+        <span id="ahorro-estado" class="text-xl" aria-live="polite"></span>
+        <span class="text-base">La cámara sigue leyendo y transmitiendo. Toca la pantalla para volver.</span>
+    </button>
+    <div id="hoja-qr" aria-hidden="true"></div>
+    <div id="hoja-mesa" aria-hidden="true"></div>
+    <img id="hoja-qr-marca" src="img/marca-agua-ajedrez-integral.png" alt="" aria-hidden="true">
+
+    <footer class="bg-brand-900 text-brand-300 py-8"><div class="max-w-7xl mx-auto px-4 text-center text-sm"><p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin --></div></footer>
+    <!-- tablero-js: inicio -->
+    <dialog id="var-dialogo" aria-labelledby="var-titulo" class="w-[calc(100%-1rem)] max-w-3xl rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/70">
+        <div class="p-4">
+            <h2 id="var-titulo" class="font-serif text-lg font-bold">Revisar una jugada</h2>
+            <video id="var-video" playsinline muted controls class="mt-2 w-full rounded-lg bg-black"></video>
+            <p id="var-hora" role="status" aria-live="polite" class="text-sm font-semibold mt-1 tabular-nums"></p>
+            <div class="flex flex-wrap items-end gap-2 mt-2">
+                <button id="var-atras" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Atrás 2 s</button>
+                <button id="var-cuadro-atras" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cuadro anterior</button>
+                <button id="var-cuadro" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cuadro siguiente</button>
+                <div><label for="var-velocidad" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 mb-1">Velocidad</label>
+                <select id="var-velocidad" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="1">Normal</option><option value="0.5">La mitad</option><option value="0.25" selected>Un cuarto</option></select></div>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-2">
+                <button id="var-fijar-a" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Fijar como A</button>
+                <button id="var-fijar-b" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Fijar como B</button>
+            </div>
+            <div id="var-comparar" hidden class="grid grid-cols-2 gap-2 mt-2">
+                <figure><canvas id="var-comparar-a" role="img" width="320" height="180" class="w-full rounded-lg bg-black"></canvas><figcaption id="var-comparar-a-hora" class="text-xs font-semibold mt-1 tabular-nums">A · sin fijar</figcaption></figure>
+                <figure><canvas id="var-comparar-b" role="img" width="320" height="180" class="w-full rounded-lg bg-black"></canvas><figcaption id="var-comparar-b-hora" class="text-xs font-semibold mt-1 tabular-nums">B · sin fijar</figcaption></figure>
+            </div>
+            <h3 class="font-semibold text-sm mt-3">Ir a</h3>
+            <p class="text-xs text-brand-500 dark:text-brand-300">Cada marca deja el video 3 segundos antes, en pausa. «Mano sobre el tablero» es cada vez que algo tapó o movió piezas, con las casillas que cambiaron; «📍» lo que marcó el árbitro, y «🔁» cada vez que apareció una posición repetida tres veces (para un reclamo de tablas). Con «Fijar como A» y «Fijar como B», dos momentos quedan lado a lado: antes y después.</p>
+            <ol id="var-marcas" class="mt-1 max-h-48 overflow-y-auto space-y-1 text-sm"></ol>
+            <div class="flex flex-wrap gap-2 mt-3">
+                <button id="var-guardar" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar este pedazo para el acta</button>
+                <button id="var-cerrar" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-3 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Volver a la partida</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script src="js/board-themes.js"></script>
+    <script src="js/chess-piece-svg.js"></script>
+    <script src="js/pieza-preferida.js"></script>
+    <script src="js/coordenadas-tablero.js"></script>
+    <script src="js/coronacion.js"></script>
+    <!-- tablero-js: fin -->
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/blind-notation.js"></script>
+    <script src="js/comandos-tablero.js"></script>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/partida-en-vivo.js"></script>
+    <script src="js/detectar-tablero.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/lector-tablero.js"></script>
+    <script src="js/lector-reloj.js"></script>
+    <script src="js/camara-var.js"></script>
+    <script src="js/grafico-tiempo.js"></script>
+    <script src="js/piezas-modelo.js"></script>
+    <script src="js/camara-tablero.js"></script>
+    <script src="js/notara-interfaz.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

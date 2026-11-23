@@ -64,8 +64,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# El sello escondido (herramientas/lib/sello.js): volver a generar las tres
+# páginas del curso no se lo borra.
+sys.path.insert(0, os.path.join(RAIZ, "herramientas", "lib"))
+from sello import estampar  # noqa: E402
 MOLDE_PORTADA = os.path.join(RAIZ, "cursos", "finales-practicos.html")
 MOLDE_ACADEMIA = os.path.join(RAIZ, "cursos", "academia", "fundamentos-del-ajedrez.html")
 DATOS = os.path.join(RAIZ, "herramientas", "cursos", "formacion-ajedrez.json")
@@ -95,6 +100,15 @@ def escapar(t):
 
 
 # ------------------------------------------------------------------ portada
+def enunciado(e):
+    """El enunciado de un ejercicio con sus opciones, si es de elegir («A) … B) …»).
+    La correcta va aparte (`correcta`, índice): la práctica en vivo la corrige la
+    base y la respuesta escrita sigue en `respuesta`."""
+    if not e.get("opciones"):
+        return e["enunciado"]
+    return e["enunciado"] + " " + " ".join("%s) %s" % ("ABCD"[k], o) for k, o in enumerate(e["opciones"]))
+
+
 def portada(curso):
     base = open(MOLDE_PORTADA, encoding="utf-8").read()
     total = sum(len(b["lecciones"]) for b in curso["bloques"])
@@ -172,14 +186,14 @@ def portada(curso):
     salida = re.sub(r'<meta name="description" content="[^"]*">',
                     '<meta name="description" content="%s">' % escapar(descripcion_meta), salida, count=1)
     salida = re.sub(r'<link rel="canonical" href="[^"]*">',
-                    '<link rel="canonical" href="https://ajedrez-integral.com/cursos/%s.html">' % slug, salida)
+                    '<link rel="canonical" href="https://ajedrez-integral.com/cursos/%s">' % slug, salida)
     salida = re.sub(r'<meta property="og:title" content="[^"]*">',
                     '<meta property="og:title" content="%s — Ajedrez Integral">' % escapar(titulo), salida)
     salida = re.sub(r'<meta property="og:description" content="[^"]*">',
                     '<meta property="og:description" content="%s">' % escapar(descripcion_meta), salida)
     salida = re.sub(r'<meta property="og:url" content="[^"]*">',
-                    '<meta property="og:url" content="https://ajedrez-integral.com/cursos/%s.html">' % slug, salida)
-    return salida
+                    '<meta property="og:url" content="https://ajedrez-integral.com/cursos/%s">' % slug, salida)
+    return estampar(salida, "curso.html")
 
 
 # ---------------------------------------------------- fragmento con lecciones
@@ -246,8 +260,29 @@ def temas_html(leccion):
         if t.get("puntos"):
             partes.append('<ul class="list-disc list-inside space-y-1">%s</ul>'
                           % "".join("<li>%s</li>" % escapar(x) for x in t["puntos"]))
+        if t.get("cuadro"):
+            partes.append(cuadro_html(t["cuadro"]))
         partes.append('<p class="text-xs text-brand-450 dark:text-brand-350">Fuente: %s</p>' % escapar(t["fuente"]))
     return "".join(partes)
+
+
+def cuadro_html(c):
+    """El cuadro cruzado de un ejemplo resuelto (los desempates de la Sesión 3).
+    Las filas de los empatados van en negrita y lo dice la nota: el color no
+    va solo. Lo verifica herramientas/verificar-formacion-desempates.js."""
+    resaltar = set(c.get("resaltar") or [])
+    jug = c["cab"].index("Jugador")
+    centro = lambda k: "" if k == jug else " text-center"
+    cab = "".join('<th scope="col" class="px-2 pb-1%s">%s</th>' % (centro(k), escapar(x)) for k, x in enumerate(c["cab"]))
+    filas = "".join(
+        '<tr class="border-t border-brand-100 dark:border-brand-700%s">%s</tr>'
+        % (" font-semibold" if i in resaltar else "",
+           "".join('<td class="px-2 py-1.5 whitespace-nowrap%s">%s</td>' % (centro(k), escapar(x)) for k, x in enumerate(f)))
+        for i, f in enumerate(c["filas"]))
+    return ('<div class="overflow-x-auto my-2"><table class="text-sm w-full tabular-nums"><caption class="text-left text-xs text-brand-450 dark:text-brand-350 pb-1">%s</caption>'
+            '<thead><tr class="text-xs uppercase tracking-wide text-brand-450 dark:text-brand-350">%s</tr></thead><tbody>%s</tbody></table></div>'
+            '<p class="text-xs text-brand-450 dark:text-brand-350">%s</p>'
+            % (escapar(c["titulo"]), cab, filas, escapar(c.get("nota", ""))))
 
 
 def casos_html(leccion):
@@ -269,7 +304,7 @@ def ejercicios_html(leccion):
                         % (escapar(e["posicion"]), escapar(e["fen"])))
         partes.append('<details class="f100-sol"><summary>Ejercicio %d — ver respuesta</summary>'
                       '<p>%s</p>%s<p><strong>Respuesta:</strong> %s</p></details>'
-                      % (i, escapar(e["enunciado"]), posicion, escapar(e["respuesta"])))
+                      % (i, escapar(enunciado(e)), posicion, escapar(e["respuesta"])))
     return "".join(partes)
 
 
@@ -285,6 +320,22 @@ def archivos_de(leccion):
              (l["archivo"] + ".pptx", "📊 Descargar presentación"),
              (l["archivo"] + "-ejercicios.pdf", "📄 Descargar ejercicios (PDF)")]
             + [(x["archivo"], x.get("emoji", "") + " " + x["texto"]) for x in l.get("extras", [])])
+
+
+def ejercicios_de(carpeta, slug, n):
+    """Las presentaciones de ejercicios de una sesión: las carpetas
+    presentaciones/ejercicio-*/ cuyo diapositivas.json dice "sesion": n. Las
+    dibuja formacion-laminas.js y la ficha Asesores las ofrece con la sesión."""
+    raiz = os.path.join(carpeta, "presentaciones")
+    hay = []
+    for nombre in sorted(os.listdir(raiz)) if os.path.isdir(raiz) else []:
+        ruta = os.path.join(raiz, nombre, "diapositivas.json")
+        if not nombre.startswith("ejercicio-") or not os.path.isfile(ruta):
+            continue
+        j = json.load(open(ruta, encoding="utf-8"))
+        if j.get("sesion") == n:
+            hay.append({"presentacion": "%s/%s" % (slug, nombre), "titulo": (lambda t: t[:1].upper() + t[1:])(j["titulo"].split(": ", 1)[-1])})
+    return hay
 
 
 def sesiones_datos(curso, carpeta):
@@ -304,6 +355,7 @@ def sesiones_datos(curso, carpeta):
                 "presencial": bool(l.get("presencial")),
                 "archivos": [{"archivo": a, "texto": t} for a, t in archivos_de(l)],
                 "presentacion": deck if hay else None,
+                "ejercicios": ejercicios_de(carpeta, curso["slug"], l["n"]),
             })
     return {"_comentario": "Generado por herramientas/curso-generar-formacion.py: no se edita a mano.",
             "curso": curso["slug"], "titulo": curso["titulo"], "sesiones": sesiones}
@@ -386,7 +438,7 @@ def protegido(curso):
             '                        </div>\n'
             '                    </div>' % (bloque["n"], escapar(bloque["titulo"]),
                                             "\n                            ".join(detalles)))
-    return "\n".join(partes) + "\n"
+    return estampar("\n".join(partes) + "\n", "curso.html")
 
 
 # ----------------------------------------------------------------- academia
@@ -441,7 +493,7 @@ def academia(curso):
     assert n == 1, "no encontré el <title> del molde de academia"
     salida = re.sub(r'<meta name="description" content="[^"]*">',
                     '<meta name="description" content="%s">' % escapar(curso["descripcion_larga"]), salida, count=1)
-    return salida
+    return estampar(salida, "curso.html")
 
 
 # ------------------------------------------------------------- presentaciones
@@ -637,8 +689,10 @@ def presentacion(curso, leccion, destino):
         caja(d, 0.5, 2.3, W - 1.0, 1.4, "Receso", 72, "FFFFFF", True, True)
         caja(d, 0.5, 3.9, W - 1.0, 1.2, ["%d minutos" % m, "Pausa los relojes: seguimos en breve."], 28, "CADCFC", centrado=True)
 
-    # 4 · temas (y el primer receso a la mitad)
-    mitad = (len(leccion["temas"]) + 1) // 2
+    # 4 · temas (y el primer receso a la mitad, o después del tema que lleva
+    # "receso_despues": así cae donde lo pone el cronograma)
+    marcado = [k for k, t in enumerate(leccion["temas"]) if t.get("receso_despues")]
+    mitad = marcado[0] + 1 if marcado else (len(leccion["temas"]) + 1) // 2
     for k, t in enumerate(leccion["temas"]):
         cuerpo_y_lista(t["titulo"], None, t["texto"], t.get("puntos") or [], t["fuente"])
         if k + 1 == mitad and recesos >= 1:
@@ -687,9 +741,9 @@ def presentacion(curso, leccion, destino):
             caja(d, 6.7, 1.5, W - 7.2, 5.3, texto, tamano_que_cabe(texto, W - 7.2, 5.2, ancho, 30, 20) or 20, OSCURO_T,
                  vertical=MSO_ANCHOR.MIDDLE)
         else:
-            d = nueva(titulo, None, None, "Ejercicio %d: %s" % (i, e["enunciado"]))
+            d = nueva(titulo, None, None, "Ejercicio %d: %s" % (i, enunciado(e)))
             figura(d, 0.5, 1.4, W - 1.0, H - 2.15, "F0F4F8")
-            caja(d, 0.9, 1.6, W - 1.8, H - 2.6, e["enunciado"], tamano_que_cabe([e["enunciado"]], W - 1.8, H - 2.7, ancho, 32, 20) or 20,
+            caja(d, 0.9, 1.6, W - 1.8, H - 2.6, enunciado(e), tamano_que_cabe([enunciado(e)], W - 1.8, H - 2.7, ancho, 32, 20) or 20,
                  OSCURO_T, vertical=MSO_ANCHOR.MIDDLE)
     cuerpo_y_lista("Ejercicios: respuestas", None, None,
                    ["%d. %s" % (i, e["respuesta"]) for i, e in enumerate(ejercicios, 1)], None,
@@ -782,7 +836,7 @@ def material_pdf(curso, leccion, destino):
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.lib.colors import HexColor
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, HRFlowable, Table, TableStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, HRFlowable, Table, TableStyle, KeepTogether
 
     azul, gris, ambar = HexColor("#" + AZUL_950), HexColor("#" + AZUL_400), HexColor("#" + AMBAR_500)
     est = lambda **kw: ParagraphStyle(**kw)
@@ -840,6 +894,29 @@ def material_pdf(curso, leccion, destino):
         f.append(Paragraph(escapar(tema["texto"]), s_txt))
         for x in tema.get("puntos", []):
             f.append(Paragraph(escapar(x), s_item, bulletText="–"))
+        if tema.get("cuadro"):
+            c = tema["cuadro"]
+            bloque = [Paragraph(escapar(c["titulo"]), s_sec)]
+            jug = c["cab"].index("Jugador")
+            anchos = [(3.0 if k == jug else 17.0 / (len(c["cab"]) - 1)) * cm for k in range(len(c["cab"]))]
+            sobra = sum(anchos) - 17.0 * cm
+            anchos = [w - sobra / (len(anchos) - 1) if k != jug else w for k, w in enumerate(anchos)]
+            t = Table([c["cab"]] + c["filas"], colWidths=anchos, repeatRows=1)
+            estilo = [
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("TEXTCOLOR", (0, 0), (-1, 0), ambar),
+                ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                ("GRID", (0, 0), (-1, -1), 0.5, gris),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("ALIGN", (jug, 1), (jug, -1), "LEFT"),
+            ]
+            for i in c.get("resaltar") or []:
+                estilo.append(("FONTNAME", (0, i + 1), (-1, i + 1), "Helvetica-Bold"))
+            t.setStyle(TableStyle(estilo))
+            bloque.append(t)
+            if c.get("nota"):
+                bloque.append(Paragraph(escapar(c["nota"]), s_fuente))
+            f.append(KeepTogether(bloque))   # el cuadro no se parte entre dos páginas
         f.append(Paragraph("Fuente: " + escapar(tema["fuente"]), s_fuente))
     f.append(Paragraph("EJEMPLOS Y CASOS", s_sec))
     for i, c in enumerate(leccion["casos"], 1):
@@ -851,7 +928,7 @@ def material_pdf(curso, leccion, destino):
     f.append(Paragraph(escapar(leccion["practica"]), s_txt))
     f.append(Paragraph("EJERCICIOS RESUELTOS", s_sec))
     for i, e in enumerate(leccion["ejercicios"], 1):
-        f.append(Paragraph("%d. %s" % (i, escapar(e["enunciado"])), s_preg))
+        f.append(Paragraph("%d. %s" % (i, escapar(enunciado(e))), s_preg))
         if e.get("fen"):
             f.append(Paragraph(escapar(e["posicion"]), s_txt))
             f.append(Paragraph("FEN: " + escapar(e["fen"]), s_fuente))
@@ -902,7 +979,7 @@ def ejercicios_pdf(curso, leccion, destino):
     f.append(Paragraph(escapar(leccion["practica_titulo"]), s_ej))
     f.append(Paragraph(escapar(leccion["practica"]), s_txt))
     for i, e in enumerate(leccion["ejercicios"], 1):
-        f.append(Paragraph("Ejercicio %d. %s" % (i, escapar(e["enunciado"])), s_ej))
+        f.append(Paragraph("Ejercicio %d. %s" % (i, escapar(enunciado(e))), s_ej))
         if e.get("fen"):
             f.append(Paragraph(escapar(e["posicion"]), s_txt))
             f.append(Paragraph("FEN: " + escapar(e["fen"]), s_txt))
@@ -1103,3 +1180,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# rev bfb5bbb0d2d82f9f

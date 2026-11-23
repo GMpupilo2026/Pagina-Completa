@@ -55,7 +55,7 @@ function sinTrackSuelto() {
     });
   }
   igual("todo anuncio sale por anunciarPresencia()", sueltos, []);
-  const sesion = fs.readFileSync(path.join(raiz, "js/sesion.js"), "utf8");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   igual("y track() aparece una sola vez en js/sesion.js", (sesion.match(/presenceChannel\.track\(/g) || []).length, 1);
 }
 
@@ -121,3 +121,5 @@ async function pruebaTope(browser) {
   console.log(fallos ? "\n" + fallos + " fallo(s)." : "\nTodo bien: nadie se queda fuera de la presencia por anunciarse de más.");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

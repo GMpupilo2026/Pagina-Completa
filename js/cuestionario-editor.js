@@ -194,7 +194,11 @@ const cqMios = () => cuestionarios.filter((c) => !c.listo);
    esto no salían en ningún grupo, ni en la clase ni en Cuestionarios. La RLS
    ya decide quién los ve (puede_bajar: administración, quien lo compró y a
    quien se lo compartieron). */
-const CQ_MATERIALES = [{ material: "formacion-ajedrez", nombre: "Asesores", emoji: "⚖️" }];
+const CQ_MATERIALES = [
+    { material: "formacion-ajedrez", nombre: "Asesores", emoji: "⚖️" },
+    // Uno por tema del curso y un repaso por nivel: herramientas/los-cimientos-cuestionarios.js.
+    { material: "los-cimientos-del-ajedrez", nombre: "Los cimientos del ajedrez", emoji: "🧱" },
+];
 const cqDelMaterial = (material) => cuestionarios.filter((c) => c.listo && c.material === material)
     .sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "es", { numeric: true }));
 // Los listos, ordenados por nivel y por título.
@@ -492,3 +496,5 @@ function montarArmador() {
     document.getElementById("cuestionario-guardar-btn").addEventListener("click", guardarCuestionario);
     document.getElementById("cuestionario-borrar-btn").addEventListener("click", borrarCuestionario);
 }
+
+/*! rev bfb5bbb0d2d82f9f */

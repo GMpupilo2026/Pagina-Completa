@@ -28,7 +28,7 @@ function incrustar(relativo) {
   return "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, relativo)).toString("base64");
 }
 const LOGO_CREMA = incrustar("img/logo-oscar-angulo.png");
-const LOGO_MARCA = incrustar("img/logo-oscar-angulo-marca.png");
+const LOGO_MARCA = incrustar(require("./marca-agua").MARCA_AGUA);
 
 function esc(t) {
   return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -102,3 +102,5 @@ module.exports = {
   RAIZ, LETRAS, banco, LOGO_CREMA, LOGO_MARCA, esc, puntosTexto,
   acierto, esperado, FUERZAS, filasTablaPuntos, diagrama, htmlMarca,
 };
+
+/*! rev bfb5bbb0d2d82f9f */

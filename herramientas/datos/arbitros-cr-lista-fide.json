@@ -1,8 +1,8 @@
 {
  "lista": {
   "fuente": "https://arbiters.fide.com/wp-content/uploads/Database/List_of_Arbiters.pdf",
-  "publicada": "2026-10-12",
-  "leida": "2026-10-16"
+  "publicada": "2026-11-16",
+  "leida": "2026-11-21"
  },
  "nota": "arbitros: [ID FIDE, nombre, título (IA, FA o NA), inactivo («i» de la lista), categoría, licencia]. aprobaciones: el título de AF o AI de cada uno, con la reunión del Consejo de FIDE que lo aprobó y su fecha, del informe de la Comisión de Árbitros a esa reunión (solo desde 2023: lo de antes no cambia qué normas cuentan hoy). solicitudes: cada solicitud de título de Costa Rica en esos informes (veredicto, motivo y los torneos tal como los lista el informe). seminarios: quién aprobó un seminario de AF o de AI y en qué mes (de los informes al Consejo desde 2023 y de los informes de cada seminario que publica la Comisión: los 827 de AF desde 2010 y los 28 de AI desde 2024; informe, el enlace), con el día en que terminó si lo dice una solicitud o la página del seminario en el calendario de la Comisión (evento, el enlace) (la norma de seminario vale 4 años, B.06.1 5.3.2).",
  "arbitros": [
@@ -841,6 +841,14 @@
   [
    6519938,
    "Navarrete Badilla, Myckel",
+   "NA",
+   false,
+   "",
+   "NA"
+  ],
+  [
+   6520170,
+   "Hernandez Brenes, Keicy Pamela",
    "NA",
    false,
    "",

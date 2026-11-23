@@ -53,7 +53,11 @@ function correr(bloque, direccion) {
   const ventana = { stop() {} };
   const location = { pathname: direccion, replace(u) { fue = u; } };
   const localStorage = { getItem: () => null };
-  new Function("window", "location", "localStorage", codigo)(ventana, location, localStorage);
+  // La guardia marca <html data-academia> (el tema «jornada» es solo de la Academia: tema-cabecera.py).
+  const marcas = {};
+  const document = { documentElement: { setAttribute(k, v) { marcas[k] = v; } } };
+  new Function("window", "location", "localStorage", "document", codigo)(ventana, location, localStorage, document);
+  if (!("data-academia" in marcas)) mal(direccion + ": la guardia no marca data-academia en <html>");
   return fue;
 }
 for (const ruta of PAGINAS) {
@@ -85,3 +89,5 @@ if (distintas.size > 1) mal(`hay ${distintas.size} guardias distintas: tiene que
 if (!fallos) console.log(`  ✓ ${con} páginas con su guardia —una sola, igual en todas—, ${SIN_GUARDIA.size} sin ella a propósito`);
 console.log(fallos ? "\n" + fallos + " comprobación(es) fallaron" : "\nTodo bien.");
 process.exit(fallos ? 1 : 0);
+
+/*! rev bfb5bbb0d2d82f9f */

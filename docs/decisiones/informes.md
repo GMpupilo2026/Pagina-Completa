@@ -944,6 +944,23 @@ cero diferencias. Leer `profiles` pasó de ~200 ms a menos de 10 ms, y con eso
 `informes_inactivos()` bajó a 27 ms y `mis_clases()` a 14 ms. Quedan con
 función por fila solo tablas chicas que no crecen con cada alumno.
 
+**Cobros se había quedado afuera** hasta el 10/11/2026: `cobros`, `recibos`,
+`pagos`, `avisos_cobro`, `suscripciones`, `cobros_contacto`,
+`datos_facturacion` y `cobros_recordatorios_programados` preguntaban
+`bajo_mi_coordinacion(student_id)` fila por fila, y las cinco primeras crecen
+cada mes con cada alumno. La migración `cobros_rls_conjunto_una_vez` pasó sus
+22 políticas a `student_id in (select interno.bajo_mi_coordinacion_conjunto())`
+y `(select coordinador_puede('cobros'))` (y de `public` a `authenticated`: anon
+no tiene permisos en esas tablas). Comprobado igual que `profiles`: la función
+y el conjunto, pareja por pareja (81 510, más sin sesión), cero diferencias; la
+vista de cada una de las 286 cuentas en las ocho tablas, con la RLS de verdad,
+dio la misma huella antes y después; y 125 inserciones de prueba (las cuentas
+que coordinan y dos alumnos, sobre 25 personas) dieron lo mismo que la regla
+vieja. Leer las ocho tablas con todas las cuentas pasó de ~20 s a ~2 s
+(`cobros`, de 5,3 s a 0,35 s). **Para que no vuelva:**
+`verificar-rls-conjunto.js` falla si una política nueva sobre una tabla que
+crece llama a una función de permiso con una columna adentro.
+
 **«Tablas chicas» no quería decir «baratas»** (30 de setiembre). Con una
 cuenta de coordinación que también supervisa, `panel_profesor()` seguía en
 ~530 ms. Medido parte por parte con `EXPLAIN ANALYZE`, no eran
@@ -1362,6 +1379,35 @@ de arbitraje).
   bajarla, editarla a ciegas y volver a subirla, sin que quedara rastro de qué
   cambió ni cuándo.
 
+### La bienvenida, antes del primer informe
+
+**El primer correo que recibe una persona encargada es una bienvenida, no un
+informe.** Lo pidió el dueño para CCDR POCOCI: las 22 cuentas se acababan de
+crear, solo un alumno había entrado, y el primer informe semanal iba a salir
+al día siguiente diciéndoles a casi todas las familias que su hijo «no entró a
+practicar». Lo primero que lee una familia no puede ser eso.
+
+- La tanda (`informes-encargados`) manda `bienvenidaHtml()` cuando
+  `ultimo_envio_at` está vacío, y lo marca como un envío más: el primer informe
+  de verdad llega un periodo después, ya con algo que contar. «Enviar ahora»
+  desde Informes sigue mandando el informe: ahí lo pidió una persona.
+- **Cuenta lo que de verdad trae cada informe** (si practicó lo suficiente, el
+  tiempo y en qué, tareas y exámenes, la comparación, los mensajes de su profe,
+  los premios y el Elo, el nivel y el plan) **y cuándo llega**, dicho como en la
+  casa (`cuandoLlega()`: «todos los lunes a la 1 p. m.»), con el día y la hora
+  que tiene puestos esa persona encargada. Si se agrega o se quita una sección
+  del informe, se cambia también aquí.
+- Va con la marca de la academia (la misma cabecera del informe) y sin la foto
+  del alumno: no hay nada que mostrar todavía.
+- Vale para todas las academias: cualquier encargado nuevo la recibe primero.
+- Los de CCDR POCOCI quedaron todos los lunes a la 1 p. m. (`dia_semana` 1,
+  `hora_envio` 13), a pedido del dueño; la profe lo puede cambiar en Informes.
+
+Lo prueba `verificar-bienvenida-casa.js` (la plantilla con Node, sin red: el
+texto que lee la familia, la hora bien dicha, la marca, el nombre escapado, y
+que la tanda la mande solo la primera vez). Roto a propósito (sin la
+bienvenida en la tanda), salta.
+
 ### Lo que la casa de verdad quiere saber: si está trabajando o no
 
 Ninguna de las cifras que el informe traía contestaba eso. Media hora puede ser
@@ -1601,6 +1647,62 @@ contenido. En esos cinco no escondía nada —sus 200 y tantas comprobaciones
 comparan textos y números—, pero la primera que comparara un objeto habría
 pasado siempre. (El `cmp` de los dobles de otros verificadores compara valores
 de columnas, no objetos, y está bien.)
+
+### La página de la familia
+
+Salió de comparar la Academia con otras plataformas (18/11/2026): un portal
+para la casa era lo que más tenían y nosotros no. El dueño vio primero una
+vista de ejemplo y pidió construirla. Es lo mismo que el informe por correo,
+pero vivo y con una cosa para hacer: avisar una ausencia.
+
+- **Un enlace secreto por encargado, sin cuenta**: `familia.html#t=<64 hex>`,
+  como el de corregir la inscripción del Metropolitano. El secreto va detrás
+  del `#`, que no viaja al servidor. La tabla `familia_enlaces` (encargado,
+  token, `visto_at`) no tiene políticas y nadie la lee desde afuera; lleva el
+  trigger de auditoría, porque reparte acceso.
+- **Está apagada hasta que alguien la enciende.** En Informes, debajo de cada
+  encargado, «Página de la familia de …»: encender y copiar el enlace,
+  cambiarlo (el anterior deja de servir) o apagarla. Lo puede hacer un
+  profesor del alumno o quien administra (`familia_enlace()`,
+  `familia_enlace_apagar()`, `familia_enlaces_de()`). No se enciende sola para
+  las 137 familias: quien tenga el enlace ve datos de un menor, y eso lo
+  decide quien conoce a la familia.
+- **Todo llega de una vez de `familia_pagina(token)`**, para `anon`: el
+  informe de la semana (el mismo `informe_de_alumno()` del correo, desde el
+  lunes de Costa Rica), las clases de los próximos 28 días, la asistencia de
+  35 días, las tareas, los cobros y recibos y las ausencias avisadas. La
+  página no filtra nada.
+- **Las faltas que muestra son solo las seguras**: la clase a la que fue, o
+  una clase CON lista en la que estaba y no fue. Una clase sin lista de otro
+  grupo del mismo profe no es una falta suya, y decírselo a una familia sería
+  mentirle. Por eso el título dice «a las que fue de N», no «asistencia
+  perfecta».
+- **Los pedidos van sin sesión** (`fetch` con la clave pública, no
+  `window.sb`). Un profe que prueba el enlace en su navegador mandaría su
+  identidad: la base le exigiría los dos pasos antes de mirar el token, y
+  `mensajes_casa_de()` lo rechazaría por no ser profesor de ese alumno. Por
+  si alguien llama la función con sesión igual, `familia_pagina()` vacía la
+  identidad del pedido (`request.jwt.claims`) antes de armar el informe: ahí
+  adentro quien manda es el token, como en la tanda de los correos.
+- **Avisar una ausencia** (`familia_avisar_ausencia()`): deja una
+  justificación `pendiente` con «Avisada por su familia (nombre)», de un solo
+  día, de hoy a 28 días. Pasa por el freno de los envíos sin cuenta (tipo
+  `familia_ausencia`: seis al día por encargado) y pide la casilla de la
+  política de privacidad, cuya versión guarda. Le llega al celular al profe, a
+  quien coordina y a quien supervisa, y se acepta donde siempre
+  (`justificaciones.html`).
+- **Los pagos se ven, pero no se cobra nada**: lo pendiente, cuándo vence y
+  los recibos, con cómo se paga de verdad (SINPE, transferencia o efectivo).
+  Con los cobros en pausa (ver «Cobros en pausa desde el 4/11/2026») la
+  sección entera se esconde si el alumno no tiene cobros ni recibos.
+- **El correo todavía no lleva el enlace**: se manda a mano (copiar y pegar).
+  Ponerlo al pie del informe es sumar un dato a la tanda de
+  `informes-encargados`; quedó para después.
+
+Al tocar esto, `node herramientas/verificar-todo.js familia` (con
+`FOTOS=<carpeta>` deja capturas en computadora y en celular oscuro, para
+mirar la pantalla). Rompiendo a propósito la casilla de privacidad del aviso o
+pintando el nombre con `innerHTML`, salta.
 
 ### Lo que juega en Lichess y Chess.com
 
@@ -2028,3 +2130,148 @@ en una carpeta de Drive. El paso a paso está en
 - **Asistencia: sin el cuerpo técnico y sin adivinar.** Un nombre de cuenta de
   Meet se junta con un atleta solo si la coincidencia es clara; las cuentas de
   familiares van aparte como «otras cuentas».
+
+### Las grabaciones de Meet, clase a clase
+
+Para no armar todo el último día del mes, cada sesión de Meet entra al informe
+el mismo día en que se grabó. `herramientas/meet-clase-a-clase.py` corre en la
+computadora del entrenador (no en el sitio ni en una sesión de Claude) y une
+tres cosas que ya existían:
+
+1. **Meet guarda la grabación en Drive** («Meet Recordings» de quien grabó).
+2. **Google Drive para computadora la baja** a una carpeta del disco. No hizo
+   falta escribir nada que hable con la API de Drive: ni credenciales, ni
+   OAuth, ni un token que se venza. Con la carpeta en «Duplicar archivos»
+   queda siempre en el disco; en «Transmitir», se baja cuando el script la lee.
+3. **El script vigila esa carpeta** y por cada grabación nueva deja la
+   transcripción, una fila en `lugar.sesiones` del JSON de
+   `herramientas/informe-ccdr.js`, el borrador del Word y `clase-a-clase.md`
+   (las sesiones del mes, sus horas y los temas).
+
+- **La transcripción es local, con Whisper (faster-whisper)**, por lo mismo que
+  en «La transcripción corre en la máquina de quien hace el informe»: son voces
+  de menores. La grabación ya está en el Drive de la cuenta que la grabó; lo
+  que se evita es sumar un proveedor más. La transcripción propia de Meet
+  (Google Docs) sería otra vía sin proveedor nuevo, pero depende del plan de
+  Workspace y del idioma que Meet reconozca; Whisper funciona con cualquiera.
+- **La carpeta de trabajo conviene dentro de Drive** (por ejemplo
+  `Mi unidad/Informe CCDR`): así, al cerrar el mes, la skill `informe-ccdr`
+  la lee con el conector igual que el resto. Las grabaciones NO se copian ahí
+  (serían el doble de espacio en Drive); `--copiar-a` es para una copia fuera.
+- **El script es dueño de una sola cosa en el JSON del mes: agregar filas.**
+  Una fila se identifica por fecha y horario; si ya estaba, no se repite ni se
+  pisa. El resto del archivo lo crea una vez, con todo en `pend`, y después no
+  lo toca: lo que se corrija a mano o lo que complete Claude se queda.
+- **Lo que no sale de un dato va en amarillo**, también dentro de una tabla
+  (por eso `tabla()` de `informe-ccdr.js` acepta trozos en una celda): la
+  asistencia, que la grabación no dice, y los temas, que se adivinan por las
+  palabras (un tema cuenta si se nombra 3 veces). El título de la reunión y el
+  horario sí son datos: salen del nombre del archivo y de la duración.
+- **Una grabación que cambió hace menos de dos minutos se deja para la vuelta
+  siguiente**: puede estar bajándose todavía, y transcribir medio archivo
+  dejaría una sesión de 10 minutos que nadie corregiría. Lo ya hecho se anota
+  en `procesadas.json` con el tamaño del archivo.
+- **Se miran también las subcarpetas.** En una cuenta en español la carpeta
+  se llama «Google Meet», no «Meet Recordings», y hay quien ordena las
+  grabaciones en subcarpetas (a mano o con un Apps Script). Una grabación que
+  se movió no se vuelve a transcribir: lo hecho se reconoce por el nombre y el
+  tamaño, no por la ruta. A `--grabaciones` no se le da «Mi unidad» entera:
+  cualquier audio o video de ahí entraría al informe como una clase.
+- **La fecha sale del nombre que pone Google** («Clase (2026-10-28 18:02
+  GMT-6)», o con «/» que Drive cambia por «_» en el disco); si el nombre no la
+  trae, de la fecha del archivo en hora de Costa Rica (un desfase fijo de −6:
+  Costa Rica no cambia la hora y Windows no trae la base de zonas horarias).
+- `vad_filter=True` es por lo mismo que `no_repeat_ngram_size` en la página:
+  en un silencio largo Whisper repite la última frase.
+- **«av» va por debajo de la 16**: con la 19, faster-whisper 1.2 falla al abrir
+  el audio («unexpected keyword argument 'metadata_errors'»). El script lo
+  dice con esas palabras si pasa.
+
+**En Windows lo deja corriendo `herramientas/meet-clase-a-clase-instalar.ps1`**
+(se corre una vez con `powershell -ExecutionPolicy Bypass -File …`): instala
+faster-whisper, corre `npm ci` si hay Node, encuentra «Meet Recordings» en la
+unidad de Drive y crea la tarea «Meet clase a clase» del Programador de tareas,
+al entrar a Windows, con `pythonw` (sin ventana) y sin límite de tiempo.
+
+- Se eligió el Programador de tareas y no la carpeta Inicio porque se levanta
+  sola si el proceso se cae y no deja una ventana abierta que alguien cierre.
+- **Sin ventana, lo que pasa queda en `--registro`** (`registro.txt` en la
+  carpeta de trabajo): es lo único que hay para saber por qué no apareció una
+  clase.
+- **Al entrar a Windows, Drive tarda en montar su unidad.** Con `--vigilar`,
+  el script espera a que aparezca la carpeta en vez de terminar: la tarea
+  arrancaba antes que Drive y moría en el primer segundo.
+- **«Meet Recordings» se busca en las letras de unidad y en la carpeta del
+  usuario**: en «Transmitir», Drive monta «Mi unidad» en una letra (G:); en
+  «Duplicar archivos», que es lo que se recomienda, es
+  `C:\Users\<usuario>\Mi unidad`. Al principio solo miraba las letras, y en
+  la primera instalación de verdad no la encontró. La ruta escrita a mano se
+  acepta con comillas, porque así la copia «Copiar como ruta de acceso».
+- El instalador va con BOM: sin él, PowerShell 5 lo lee como ANSI y las tildes
+  de los mensajes salen rotas. Python se busca por `py` y por la ruta que
+  devuelve, porque el `python` de WindowsApps es un atajo a la Tienda.
+
+`verificar-meet-clase-a-clase.py` lo comprueba con el motor falso
+(`MEET_MOTOR=falso`: el «audio» es un texto), sin bajar Whisper. Lo que no
+prueba es si Whisper entiende la clase: eso se mira con una grabación de
+verdad. El camino real se probó con el modelo `tiny` y un WAV. El
+instalador no se puede correr en el CI (no hay Programador de tareas): se
+revisa que lleve el BOM y que solo le pase al script opciones que existen.
+
+### Las reuniones de Meet, ordenadas por grupo y por mes
+
+Las clases se graban con la cuenta de Cenfotec (Workspace: una cuenta de Gmail
+común no puede grabar en Meet), y Meet las deja en «Google Meet» de esa cuenta
+(«Meet Recordings» en una cuenta en inglés), en **una carpeta por reunión
+recurrente que junta todas sus sesiones**: la de Campeones Colegiales tenía 23
+clases. Ahí están todos los grupos mezclados, así que el transcriptor no puede
+vigilar esa carpeta: Campeones, ADAES o una clase particular terminarían en el
+informe del CCDR.
+
+`herramientas/meet-ordenar.gs` es un Apps Script que corre como la cuenta de
+Cenfotec, cada hora, y lleva cada archivo a
+`Meet ordenado/<grupo>/AAAA-MM/AAAA-MM-DD HH.MM/`. Así
+`meet-clase-a-clase.py` vigila solo `Meet ordenado/Entrenamiento CCDR San José`.
+
+- **Se saca de tres carpetas** (`ORIGENES`): «Google Meet»; «CLASES ADAES»,
+  con originales de «ADAES 2026», y «Informes de reuniones», con la
+  asistencia de cada reunión desde 2023 (unas 490). La asistencia cae en la
+  misma carpeta de sesión que su grabación, porque sale de la misma fecha y
+  hora del nombre. **No se tocan** «Informes SJ» (el material del informe del
+  CCDR, con copias de la asistencia en Excel), «Informes CC» (los informes de
+  cada profesor y sus transcripciones hechas fuera de Meet) ni «Seminario
+  Asesores» (videos subidos a mano, sin fecha en el nombre).
+- **Las reuniones con el código de Meet** («ikm-anac-nhd», unas 165
+  asistencias) van a «Otras»: el nombre no dice de qué grupo son.
+- **Se ordena archivo por archivo, no carpeta por carpeta**: una carpeta de
+  reunión recurrente trae sesiones de varios meses. El grupo, el mes y la
+  sesión salen del nombre que pone Meet; lo que no trae fecha en el nombre
+  toma la de creación, en hora de Costa Rica.
+- **El grupo es el nombre de la reunión**, salvo lo que dice `GRUPOS` («Clase
+  SJ Octubre» y «Entreno SJ Martes» son el entrenamiento del CCDR; «Reunión
+  Campeones Colegiales», de Campeones Colegiales; «Clase de Ajedrez SJ», de
+  2025, también del CCDR; y la selección de ADAES, que se llamó «Clases Sele»,
+  «Clases ADAES», «ADAES 2026» y «Clase Selección ADAES», va toda junta). Lo que trae el código de
+  Meet en vez de un nombre («hiz-cejh-rbe») va a «Otras». **Una reunión nueva
+  del CCDR con otro nombre hay que agregarla a `GRUPOS`**: si no, queda en un
+  grupo propio y no llega al informe.
+- **Los accesos directos se dejan donde están**: apuntan a archivos de otras
+  personas (JUNCOS, Club de Ajedrez…).
+- Lo que un Apps Script anterior ya había ordenado por grupo (sin el mes) se
+  mete en su mes. **Ordenar dos veces lo mismo no hace nada**, y por eso cortar
+  a los 5 minutos (Apps Script corta a los 6) no deja nada roto: lo que falta
+  sigue en la vuelta de la hora siguiente.
+- **El índice no lleva fórmulas.** La hoja «Indice de reuniones» del primer
+  intento estaba entera en `#ERROR!`: tenía `=HYPERLINK(…, …)`, y una hoja en
+  español separa los argumentos con «;». Ahora los enlaces van como texto con
+  enlace (`RichTextValue`), que no depende del idioma. Una fila por sesión
+  (antes había una por archivo).
+- `probar` dice qué haría con cada archivo sin mover nada: es el primer paso
+  de la instalación, para revisar el reparto antes de que pase.
+
+`verificar-meet-ordenar.js` carga el `.gs` en Node con Drive y Hojas de
+cálculo de mentira: los nombres de cada época de Meet, la hora de Costa Rica,
+que `probar` no mueva nada, que lo ordenado reciba su mes, que los accesos
+directos se queden y que el índice no tenga fórmulas. Lo que no prueba son los
+permisos de Google ni el tiempo de verdad: eso se ve en el registro de
+ejecución la primera vez.

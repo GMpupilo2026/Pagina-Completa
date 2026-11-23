@@ -1,6 +1,6 @@
 """Los Programas de Estudio de Ajedrez de 1.° a 11.°, con la estructura de los
 programas del MEP, y el planeamiento de las 200 lecciones de cada año, en Word
-con la marca de agua de Oscar Angulo Cubero. Ver «Los programas de estudio de
+con la marca de agua de Ajedrez Integral. Ver «Los programas de estudio de
 Ajedrez» en docs/decisiones/cursos-y-material.md.
 
 El contenido está en datos/grado-N.json (datos/GUIA.md dice cómo se escribe y
@@ -474,3 +474,5 @@ if __name__ == "__main__":
                 z.write(r, os.path.join("Programas de Estudio de Ajedrez", os.path.basename(r)))
         manifiesto(grados)
     print(len(rutas), "documentos en", SALIDA)
+
+# rev bfb5bbb0d2d82f9f

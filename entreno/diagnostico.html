@@ -6,14 +6,14 @@
     <link rel="icon" href="../img/favicon.svg">
     <title>Diagnóstico de nivel — Ajedrez Integral</title>
     <meta name="description" content="Diagnóstico completo de ajedrez: 60 preguntas y posiciones para resolver, de cinco escalones de dificultad, que miden nueve áreas del juego, estiman tu fuerza en puntos Elo y devuelven un plan de estudio.">
-    <link rel="canonical" href="https://ajedrez-integral.com/entreno/diagnostico.html">
+    <link rel="canonical" href="https://ajedrez-integral.com/entreno/diagnostico">
     <!-- Para cuando alguien pega el enlace en WhatsApp, que es por donde se comparte esto. -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ajedrez Integral">
     <meta property="og:locale" content="es_CR">
     <meta property="og:title" content="Diagnóstico de nivel — Ajedrez Integral">
     <meta property="og:description" content="Diagnóstico completo de ajedrez: 60 preguntas y posiciones para resolver, de cinco escalones de dificultad, que miden nueve áreas del juego, estiman tu fuerza en puntos Elo y devuelven un plan de estudio.">
-    <meta property="og:url" content="https://ajedrez-integral.com/entreno/diagnostico.html">
+    <meta property="og:url" content="https://ajedrez-integral.com/entreno/diagnostico">
     <meta property="og:image" content="https://ajedrez-integral.com/img/og-ajedrez-integral.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -34,7 +34,7 @@
     <!-- tablero: fin -->
 
 
-<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="../js/errores.js"></script><script src="../js/pwa.js" defer></script><script src="../js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="../css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="../js/errores.js"></script><script src="../js/pwa.js" defer></script><script src="../js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="../css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
 <body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
     <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300">
@@ -163,13 +163,18 @@
                     <div id="q-bar" class="h-full bg-accent-500 transition-[width] duration-300" style="width:0%"></div>
                 </div>
 
-                <h2 id="q-text" class="font-serif text-lg md:text-xl font-bold text-brand-800 dark:text-white mb-4"></h2>
+                <!-- tabindex="-1": al pasar de pregunta con «Siguiente» el foco viene
+                     acá (enfocarPregunta en js/entreno-diagnostico.js). Se quedaba en
+                     el botón, ya deshabilitado, y el lector no decía la pregunta nueva. -->
+                <h2 id="q-text" tabindex="-1" class="font-serif text-lg md:text-xl font-bold text-brand-800 dark:text-white mb-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"></h2>
 
                 <div id="q-board-wrap" class="hidden justify-center mb-4">
                     <div id="q-board" class="grid grid-cols-8 grid-rows-[repeat(8,minmax(0,1fr))] w-full max-w-[380px] aspect-square rounded-xl overflow-hidden shadow-2xl border-4 border-brand-700 select-none"></div>
                 </div>
 
-                <p id="q-hint" class="text-center text-xs text-brand-450 dark:text-brand-350 mb-3 min-h-[1.2em]"></p>
+                <!-- Región viva: «Elegiste eva 4», «Anotado: no lo sabías» y sobre todo
+                     «No se pudo enviar tu respuesta» cambiaban sin que el lector dijera nada. -->
+                <p id="q-hint" aria-live="polite" class="text-center text-xs text-brand-450 dark:text-brand-350 mb-3 min-h-[1.2em]"></p>
                 <div id="q-options" class="space-y-2"></div>
                 <!-- El cuadro de comandos del Modo Adaptado (js/cuadro-comandos.js).
                      Va DESPUÉS de las opciones a propósito: primero se oyen las
@@ -281,3 +286,5 @@
     <script src="../js/entreno-diagnostico.js"></script>
 </body>
 </html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

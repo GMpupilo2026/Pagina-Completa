@@ -75,7 +75,11 @@
                 // Rendirse solo escribe room.result (no toca duelo_state), así que manda
                 // el de la sala y el del estado queda de respaldo.
                 const resultado = room.result || g.result;
-                const resultText = resultado === "draw" ? SalaJuego.textoTablas(g.motivo) : (resultado === "white" ? nameFor(room.white_id) + " ganó con blancas." : nameFor(room.black_id) + " ganó con negras.");
+                // El motivo, de la sala (que es siempre la más nueva): el tablero
+                // puede haberse quedado con el estado de la revelación propia,
+                // anterior a la ronda que terminó la partida, y diría «Tablas.».
+                const motivo = (room.duelo_state && room.duelo_state.motivo) || g.motivo;
+                const resultText = resultado === "draw" ? SalaJuego.textoTablas(motivo) : (resultado === "white" ? nameFor(room.white_id) + " ganó con blancas." : nameFor(room.black_id) + " ganó con negras.");
                 setStatus("Partida terminada — " + resultText);
             } else if (esperandoInicio) {
                 if (!myColor) setStatus("Esperando a que " + nameFor(room.white_id) + " y " + nameFor(room.black_id) + " confirmen que están listos…");
@@ -298,6 +302,7 @@
             // fallo fuera persistente, guardar → fallar → releer daría vueltas sin fin.
             if (!desdeRelectura) maybeAdvance();
             TorneoSync.onRoomUpdate(sb, row);
+            if (window.EloJuego) EloJuego.enPartida(sb, row);
         }
 
         // Vuelve a leer la sala de la base y la aplica como un cambio remoto, forzando
@@ -361,6 +366,8 @@
                todo, aquel select se llevaba también su correo. */
             const { data: players } = await sb.rpc("nombres_de_jugadores", { p_ids: [room.white_id, room.black_id] });
             (players || []).forEach((p) => { playerNames[p.id] = p.nombre; });
+            // El Elo de los dos en esta modalidad (js/elo-juego.js; lo lleva la base).
+            if (window.EloJuego) EloJuego.enPartida(sb, room);
 
             board = new DueloBoard(document.getElementById("board"), {
                 interactive: !!myColor && room.status === "playing" && listos(room),
@@ -385,3 +392,4 @@
         }
         init();
     
+/*! rev bfb5bbb0d2d82f9f */

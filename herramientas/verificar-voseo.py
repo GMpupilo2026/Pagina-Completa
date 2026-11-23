@@ -106,8 +106,8 @@ def es_futuro(b):
     else: return False
     return r.endswith(("ar", "er", "ir")) and len(r) > 3
 
-BLANCA = set("""canadá panamá corobicí sarchí sulá 
-más además después jamás quizás atrás detrás través compás interés inglés francés país
+BLANCA = set("""publié préparé autorisé comptés publicité trouvé délégué invités payé propreté sécurité volés doré marché naturalisés thé solís canadá panamá haití corobicí sarchí sulá bogotá 
+miré pagué más además después jamás quizás atrás detrás través compás interés inglés francés país neerlandés calabrés
 así aquí allí ahí allá acá está están estás esté estés japonés portugués marqués revés dirá
 demás porqué comité comités subcomité josé café caché también según razón bebé qué holandés escocés parís danés
 aperturasmás
@@ -130,7 +130,12 @@ mantendrá obtendrá supondrá intervendrá transpondrá traspondrá podrás
 hincapié azerí canadá calviá buxadé
 recibiré
 estrés poincaré
+acerqué arbitré comuniqué diseñé escondí escuché llamé pedí pregunté respondí
+encontraré estaré evaluaré frustraré harás haré oirás seguiré seré superaré tendré trataré tomás
 """.split())
+# La última tanda viene de las revistas de arbitraje (herramientas/revistas-arbitraje/):
+# las anécdotas de los autores originales van en primera persona —«me acerqué»,
+# «le pedí», «seré», «trataré»— y en pretérito o futuro esas palabras no son voseo.
 
 # Las presentaciones (.pptx) y los documentos (.docx) de cursos/recursos/ son
 # lo que el alumno se descarga, y no se revisaban: son un zip, y el detector
@@ -211,11 +216,23 @@ def archivos():
             # solo cada seis horas, así que un nombre nuevo con tilde
             # rompería el PR automático sin que nadie haya escrito nada.
             and f != os.path.join("data", "ajedrez-estudiantil-jugadores.json")
+            # El banco de la inscripción de los JDE (herramientas/jde-banco.js)
+            # sale de ese mismo archivo: los mismos nombres de colegios y de
+            # estudiantes, y se vuelve a armar con él cada mes.
+            and f != os.path.join("data", "jde-banco.json")
             # Lo mismo con los torneos de Costa Rica en chess-results de la
             # herramienta arbitros-cr (los nombres de los árbitros y de los
             # torneos tal cual: Solís, Zurquí…). No se publica: está en
             # herramientas/, fuera del sitio.
-            and f != os.path.join("herramientas", "datos", "arbitros-cr-chess-results.json")]
+            and f != os.path.join("herramientas", "datos", "arbitros-cr-chess-results.json")
+            # La página del Centroamericano en francés: todo su francés vive
+            # en ese archivo («vos», «été», «trié» no son voseo). Lo mismo con las frases
+            # del arbitraje en inglés y francés (verificar-centroamericano-idioma.js revisa su español).
+            and f != os.path.join("js", "centroamericano-fr.js")
+            and f != os.path.join("js", "centroamericano-frases.js")
+            # Y la del Metropolitano, por lo mismo.
+            and f != os.path.join("js", "metropolitano-fr.js")
+            and f != os.path.join("js", "inscripcion-metropolitano-fr.js")]
 
 def hallazgos(ruta):
     """Devuelve [(palabra, contexto)] del voseo que quede en el archivo."""
@@ -300,3 +317,5 @@ def main():
 # usar arreglar() sobre los títulos, sin barrer el sitio.
 if __name__ == "__main__":
     sys.exit(main())
+
+# rev bfb5bbb0d2d82f9f

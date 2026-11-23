@@ -70,11 +70,21 @@
     // Los que le entregaron esta semana: la nota ya está, falta mirarla.
     examenesEntregados: (sb, op) => sb.from("examenes").select("id", CABEZA)
       .eq("profesor_id", op.yo).eq("estado", "entregado").gte("entregado_at", new Date(Date.now() - 7 * 864e5).toISOString()),
+    /* Los alumnos que ya jugaron 5 partidas con una apertura que les
+       recomendó la prueba de estilo y su profe todavía no miró cómo les fue
+       (public.estilo_seguimiento; la RLS acota a los suyos). Ver «Los avisos
+       de la prueba de estilo». */
+    estiloSeguimiento: (sb, op) => sb.from("estilo_seguimiento").select("alumno_id", CABEZA)
+      .not("listo_at", "is", null).is("revisado_at", null).neq("alumno_id", op.yo),
     seVan: (sb) => {
       const hoy = hoyCR();
       return sb.rpc("respuestas_satisfaccion", { p_desde: hoy.slice(0, 8) + "01", p_hasta: hoy, p_profesor: null, p_solo_se_van: true }, CABEZA);
     },
-    morosos: (sb) => sb.rpc("cobros_morosos", {}, CABEZA),
+    // Las cuentas de cobro (mensualidades.html) vencidas o apagadas: el estado
+    // lo da la base (cuentas_cobro_vista), igual que en esa página.
+    morosos: (sb) => sb.from("cuentas_cobro_vista").select("id", CABEZA).in("estado", ["vencido", "apagado"]),
+    // Los pagos que reportó un alumno con su comprobante y nadie confirmó.
+    pagosPorConfirmar: (sb) => sb.from("pagos_reportados").select("id", CABEZA).eq("estado", "pendiente"),
     // Quien coordina registra el pago; el recibo lo revisa y lo entrega quien
     // supervisa. Lo que todavía nadie entregó (ni por correo ni en mano).
     recibosSinEntregar: (sb) => sb.from("recibos").select("id", CABEZA).eq("estado", "emitido").is("entrega", null),
@@ -125,6 +135,10 @@
       titulo: (n) => pl(n, "informe mensual de un profesor sin leer", "informes mensuales de tus profesores sin leer"),
       porque: "Te lo mandaron y esperan que lo leas y lo comentes.",
       accion: "Leer", href: "supervision.html", alDia: "Informes mensuales leídos" },
+    { clave: "pagosPorConfirmar", nivel: "urgente", emoji: "💵",
+      titulo: (n) => pl(n, "pago reportado por confirmar", "pagos reportados por confirmar"),
+      porque: "Un alumno mandó la foto de su SINPE. Si entró, confírmalo: se activa y sale el recibo.",
+      accion: "Confirmar", href: "mensualidades.html#reportes", alDia: "Ningún pago por confirmar" },
     { clave: "recibosSinEntregar", nivel: "urgente", emoji: "🧾",
       titulo: (n) => pl(n, "recibo de pago por revisar y entregar", "recibos de pago por revisar y entregar"),
       porque: "Se registró el pago y la familia espera su recibo. Revísalo y mándalo por correo o márcalo como entregado en mano.",
@@ -141,14 +155,19 @@
       titulo: (n) => pl(n, "partida de torneo anotada esta semana por tus alumnos", "partidas de torneo anotadas esta semana por tus alumnos"),
       porque: "Las anotaron de su planilla y el motor ya las revisó: sus errores, lo que pensaban, y llevarlos a la clase.",
       accion: "Verlas", href: "libreta-torneos.html", alDia: "Ninguna partida de torneo nueva esta semana" },
+    { clave: "estiloSeguimiento", nivel: "vigilar", emoji: "🎭",
+      titulo: (n) => pl(n, "alumno ya jugó 5 partidas con la apertura que le recomendó su prueba de estilo",
+        "alumnos ya jugaron 5 partidas con la apertura que les recomendó su prueba de estilo"),
+      porque: "Es el momento de mirar cómo le fue con ella y decidir si la sigue.",
+      accion: "Ver cómo les fue", href: "informes.html?tema=estilo", alDia: "Nadie con una apertura nueva por revisar" },
     { clave: "seVan", nivel: "vigilar", emoji: "🚪",
       titulo: (n) => pl(n, "alumno dijo este mes que no sigue", "alumnos dijeron este mes que no siguen"),
       porque: "Lo contestaron en la encuesta de satisfacción con su profesor.",
       accion: "Ver quiénes", href: "satisfaccion.html", alDia: "Nadie dijo este mes que se va" },
     { clave: "morosos", nivel: "vigilar", emoji: "💳",
-      titulo: (n) => pl(n, "saldo vencido", "saldos vencidos"),
-      porque: "Mensualidades sin pagar pasada la fecha (uno por alumno y moneda).",
-      accion: "Ver cobros", href: "cobros.html", alDia: "Pagos al día" },
+      titulo: (n) => pl(n, "cuenta vencida o apagada", "cuentas vencidas o apagadas"),
+      porque: "Mensualidades sin pagar pasada la fecha. Desde Cobros se les recuerda por WhatsApp.",
+      accion: "Ver cobros", href: "mensualidades.html", alDia: "Pagos al día" },
     { clave: "inactivos", nivel: "vigilar", emoji: "💤",
       titulo: (n) => pl(n, "alumno lleva 4 días o más sin entrenar", "alumnos llevan 4 días o más sin entrenar"),
       porque: "Cuántos son de cada supervisor está en su ficha, en Supervisores.",
@@ -251,3 +270,5 @@
 
   window.Pendientes = { contarEnLaBase, EN_LA_BASE, hoyCR, pintar, DE_SUPERVISOR, aCargo };
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

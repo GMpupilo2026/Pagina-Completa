@@ -137,7 +137,7 @@ window.__funcion = [];
   if (DATOS.supabaseUrl) window.SUPABASE_URL = DATOS.supabaseUrl;
   function constructor(filas, etiqueta) {
     let desde = null, hasta = null, limite = null, unica = false;
-    let condiciones = [], dentro = [], nulos = [], orden = null, pendiente = null;
+    let condiciones = [], dentro = [], nulos = [], noNulos = [], desdeValor = [], orden = null, pendiente = null;
     // El doble FILTRA Y ORDENA de verdad. Uno que devolviera siempre la tabla
     // entera daría por buena una página que mezcla las filas de dos alumnos, y
     // uno que ignorara el orden daría por bueno un código que se quedara con la
@@ -147,9 +147,13 @@ window.__funcion = [];
       select() { return b; },
       eq(col, val) { condiciones.push([col, val]); return b; },
       in(col, vals) { dentro.push([col, vals.map(String)]); return b; },
+      // .gte(col, val): desde tal fecha (la participación del mes). Filtra de verdad.
+      gte(col, val) { desdeValor.push([col, String(val)]); return b; },
       // .is(col, null): las que no tienen nada en col (un certificado vigente
       // es uno sin anulado_at). Filtra de verdad, como los demás.
       is(col, val) { if (val === null) nulos.push(col); return b; },
+      // .not(col, "is", null): las que SÍ tienen algo (lo que ya llegó a 5).
+      not(col, op, val) { if (op === "is" && val === null) noNulos.push(col); return b; },
       order(col, o) { orden = [col, !o || o.ascending !== false]; return b; },
       limit(n) { limite = n; return b; },
       range(a, z) { desde = a; hasta = z; return b; },
@@ -202,6 +206,8 @@ window.__funcion = [];
           condiciones.forEach(([c, v]) => { d = d.filter((f) => String(f[c]) === String(v)); });
           dentro.forEach(([c, vs]) => { d = d.filter((f) => vs.indexOf(String(f[c])) !== -1); });
           nulos.forEach((c) => { d = d.filter((f) => f[c] == null); });
+          noNulos.forEach((c) => { d = d.filter((f) => f[c] != null); });
+          desdeValor.forEach(([c, v]) => { d = d.filter((f) => f[c] != null && String(f[c]) >= v); });
           if (orden) {
             const [c, asc] = orden;
             d = d.slice().sort((x, y) => (x[c] < y[c] ? -1 : x[c] > y[c] ? 1 : 0) * (asc ? 1 : -1));
@@ -555,6 +561,12 @@ async function pruebaProfesor(browser) {
       analisis_partidas_alumno: [{ alumno_id: "a-1", lichess: "ana_123", chesscom: null, partidas: 22,
         analizado_at: "2026-10-01T15:00:00Z", analisis: ANALISIS_ANA }],
       estilo_pruebas: ESTILO,
+      /* Ana ya jugó 5 partidas con su apertura y nadie lo miró; Bruno
+         también, pero su profe ya lo vio; Carla no tiene prueba. */
+      estilo_seguimiento: [
+        { alumno_id: "a-1", prueba_id: "e-2", partidas: { blancas: 6, e4: 2 }, listo_at: "2026-10-10T15:00:00Z", revisado_at: null },
+        { alumno_id: "a-2", prueba_id: "e-b", partidas: { blancas: 5 }, listo_at: "2026-09-10T15:00:00Z", revisado_at: "2026-09-12T15:00:00Z" },
+      ],
       // Una opinión de su profe sobre OTRO alumno: no tiene que contar.
       estilo_opiniones: [{ alumno_id: "a-2", profesor_id: "prof-1", eje: "material", opinion: 1 }],
       plantillas_casa: [
@@ -788,16 +800,30 @@ async function pruebaProfesor(browser) {
      conteo inventado sobre una sección de contenido, o el nombre del curso
      escrito como su dirección. */
   console.log("-- En qué usó su tiempo");
-  await page.waitForFunction(() => document.querySelectorAll("#tiempo-body tbody tr").length > 0);
+  await page.waitForFunction(() => document.querySelectorAll("#tiempo-body table.tiempo-tabla tbody tr").length > 0);
   igual("se ve de verdad", await page.evaluate(() =>
     getComputedStyle(document.getElementById("tiempo-report")).display === "none" ? "no" : "sí"), "sí");
   igual("una fila por sección usada, y la de paso no", await page.evaluate(() =>
-    [...document.querySelectorAll("#tiempo-body tbody tr")].map((tr) =>
+    [...document.querySelectorAll("#tiempo-body table.tiempo-tabla tbody tr")].map((tr) =>
       [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim()).join(" | "))),
     ["🧩 Ejercicios 4×4 | 1 h 2 min | 12 ejercicios",
      "🏛️ Curso: El mapa de los finales | 25 min | Estudió el contenido",
      "📚 Estudio (fichas) | 8 min | —",
      "♚ Mates | menos de 1 min | 1 mate"]);
+  /* El mismo tiempo, por dirección del entrenamiento (js/direcciones-entrenamiento.js).
+     Lo que se rompe callado: el curso y el tiempo de Estudio, que mezclan
+     direcciones, metidos en el porcentaje (inflan lo que no saben), o
+     desaparecidos sin decirlo (el alumno parecería entrenar menos). */
+  igual("el reparto por dirección se ve", await page.evaluate(() => {
+    const b = document.querySelector("#tiempo-body .direcciones-reparto");
+    return b && b.checkVisibility() ? "sí" : "no";
+  }), "sí");
+  igual("los ejercicios van a «Solución de ejercicios», con el porcentaje escrito", await page.evaluate(() =>
+    [...document.querySelectorAll("#tiempo-body .direcciones-reparto tbody tr")].map((tr) =>
+      [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim()).join(" | "))),
+    ["Solución de ejercicios | 100 % | 1 h 3 min"]);
+  igual("el curso y Estudio quedan aparte, con su nombre", await page.textContent("#tiempo-body .direcciones-aparte"),
+    "Mezclan varias direcciones y no entran en el reparto: Curso: El mapa de los finales (25 min), Estudio (fichas) (8 min).");
   igual("pide el periodo de siempre al abrir y lo marca", await page.evaluate(() =>
     document.querySelector('#tiempo-body button[aria-pressed="true"]').textContent), "Desde siempre");
   // Se cuenta antes y después, sin vaciar la lista: lo que viene más abajo
@@ -1237,6 +1263,15 @@ async function pruebaProfesor(browser) {
     sin: (document.querySelector("#topic-report-body").textContent.match(/Sin la prueba: [^.]*\./) || [""])[0],
     salud: Object.fromEntries([...document.querySelectorAll("#topic-report-body [data-salud]")].map((li) => [li.dataset.salud, li.textContent])),
   }));
+  // Los que ya jugaron 5 partidas con su apertura y nadie miró cómo les fue.
+  const porRevisar = await page.evaluate(() => [...document.querySelectorAll("#topic-report-body [data-estilo-por-revisar] li")].map((li) => [li.dataset.alumno, li.textContent]));
+  igual("arriba, quién ya jugó 5 partidas con su apertura y nadie lo miró (Ana; Bruno ya está visto)",
+    porRevisar.map((x) => x[0] + ": " + /Ana Rojas/.test(x[1]) + " " + /6 partidas/.test(x[1])), ["a-1: true true"]);
+  await page.click('#topic-report-body [data-estilo-por-revisar] li[data-alumno="a-1"] button');
+  await page.waitForFunction(() => /ya no sale en la campana/.test(document.querySelector('#topic-report-body [data-estilo-por-revisar] li[data-alumno="a-1"] [role=status]').textContent), null, { timeout: 5000 });
+  igual("«Ya lo vi» lo marca como revisado, sobre ESA alumna (la hora y quién, los pone la base)",
+    await page.evaluate(() => window.__escrituras.filter((e) => /estilo_seguimiento/.test(e.etiqueta)).map((e) => [e.accion, JSON.stringify(e.donde), typeof e.fila.revisado_at])),
+    [["update", JSON.stringify([["alumno_id", "a-1"]]), "string"]]);
   igual("el estilo de cada uno, de su última prueba (Ana, con sus cuatro ejes)", clase.filas[0],
     "a-1: atacar al rey | sin definir | mantener las piezas | dar material por la iniciativa");
   igual("y quién no la hizo, con cómo pedírsela", clase.sin, "Sin la prueba: Carla Soto.");
@@ -1952,6 +1987,7 @@ async function pruebaConEsteAlumno(browser) {
     "📧Informes a la casa → #encargados-report",
     "📓Su cuaderno → cuaderno.html?alumno=a-1",
     "🏆Su libreta de torneos → libreta-torneos.html?alumno=a-1",
+    "♟️Sus partidas → mis-partidas.html?alumno=a-1",
   ]);
   igual("el emoji no se lee", await r.page.evaluate(() =>
     [...document.querySelectorAll("#informe-acciones a > span")].every((s) => s.getAttribute("aria-hidden") === "true")), true);
@@ -1977,7 +2013,7 @@ async function pruebaConEsteAlumno(browser) {
   await r.page.waitForFunction(() => !document.getElementById("student-report").classList.contains("hidden"), null, { timeout: 10000 });
   v = await leer(r.page);
   igual("a quien administra (no da clase) no le ofrece poner tareas ni exámenes; su panel sí", v.enlaces.filter((e) => !e.includes("Sus estudios")).map((e) => e.split(" → ")[1].split("?")[0]),
-    ["clases.html", "#notas-report", "#encargados-report", "cuaderno.html", "libreta-torneos.html"]);
+    ["clases.html", "#notas-report", "#encargados-report", "cuaderno.html", "libreta-torneos.html", "mis-partidas.html"]);
   await r.page.close();
 }
 
@@ -2626,3 +2662,5 @@ async function pruebaInformeGrupo(browser) {
   console.log(fallos ? "\n" + fallos + " comprobación(es) fallaron" : "\nTodo bien: informes.html pinta lo que la base le manda.");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

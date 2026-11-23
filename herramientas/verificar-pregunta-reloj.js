@@ -59,9 +59,11 @@ console.log("Sin RelojServidor, cuenta con la hora local");
 console.log("La página de la clase lo carga y lo arranca");
 const html = fs.readFileSync(path.join(RAIZ, "sesion.html"), "utf8");
 ok(/<script src="js\/reloj-servidor\.js(\?[^"]*)?"><\/script>/.test(html), "sesion.html carga js/reloj-servidor.js");
-const sesion = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
 const init = sesion.slice(sesion.indexOf("async function init()"));
 ok(/RelojServidor\.iniciar\(sb\)/.test(init.slice(0, 1500)), "sesion.js mide el desfase al empezar init()");
 
 if (fallos) { console.log("\n✗ " + fallos + " comprobación(es) fallaron."); process.exit(1); }
 console.log("\n✓ La cuenta regresiva de las preguntas usa la hora de la base.");
+
+/*! rev bfb5bbb0d2d82f9f */

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><!-- guardia: inicio --><script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("sb-bgtijpimpcokxatxxbki-auth-token"))return;}catch(e){return;}try{window.stop()}catch(e){}var p=location.pathname.replace(/^\/+/,'');if(!p||/\/$/.test(p))p+='index.html';else if(!/\.html$/.test(p))p+='.html';location.replace('/login.html?next='+encodeURIComponent(p));})();</script><!-- guardia: fin -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Inscritos al Metropolitano 2026 — Ajedrez Integral</title>
+    <meta name="description" content="Panel de administración: las inscripciones al Torneo Metropolitano 2026, sus pagos, fotos y gafetes.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/adaptive-mode.js"></script>
+
+
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+    <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Academia"><div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2"><a id="marca-enlace" href="clases.html" class="flex items-center gap-2 text-white min-w-0"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold tracking-tight">Ajedrez <span class="text-accent-400">Integral</span></span><span class="sr-only"> — panel de la Academia</span></a><div class="flex items-center gap-2"><button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"><span id="theme-icon" aria-hidden="true">☀️</span></button></div></div></nav></header><!-- migas: inicio --><div class="bg-brand-900"><nav id="migas" aria-label="Estás en" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-sm"><ol class="flex flex-wrap items-center gap-x-2 gap-y-1"><li class="flex items-center gap-2"><a href="clases.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏛️ </span>Academia</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><a href="admin.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Administración</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><span aria-current="page" class="font-semibold text-white">Inscritos al Metropolitano 2026</span></li></ol></nav></div><!-- migas: fin -->
+    <main id="main-content">
+
+    <div id="loading" role="status" class="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4 text-center text-brand-500 dark:text-brand-300"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p class="text-sm">Cargando…</p></div>
+
+    <div id="denegado" class="hidden pt-20 min-h-[60vh] flex items-center justify-center px-4">
+        <div class="text-center">
+            <p class="text-5xl mb-3" aria-hidden="true">🔒</p>
+            <p class="text-brand-500 dark:text-brand-300">Esta sección es solo para la persona administradora.</p>
+            <a href="admin.html" class="inline-block mt-4 text-accent-600 dark:text-accent-400 hover:underline">← Volver al panel de administración</a>
+        </div>
+    </div>
+
+    <div id="app" class="hidden pt-8 pb-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">♟️</span> Inscritos al Metropolitano 2026</h1>
+            <p class="text-brand-600 dark:text-brand-300 mb-1 max-w-3xl">Lo que llega por <a class="underline font-semibold" href="inscripcion-metropolitano.html" target="_blank" rel="noopener">la inscripción pública</a>: los datos de cada jugador, su foto, su comprobante y su gafete. Aquí se da por bueno cada pago.</p>
+            <p class="text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl">El monto es el que se le dijo que pagara al inscribirse (lo calcula la base). Cambiar el estado de un pago queda en la bitácora de auditoría, y a quien mandó la inscripción le llega un correo cuando su pago queda verificado o rechazado (con el motivo de la nota y el enlace para subir otro comprobante). En una delegación, el pago es uno solo: verificarlo o rechazarlo en una persona lo hace para todos los que pagan.</p>
+            <p class="mb-6"><a href="metropolitano-acreditacion.html" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎫</span> Acreditación en la entrada →</a></p>
+
+            <div id="cifras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" aria-live="polite"></div>
+
+            <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                <div class="grow min-w-[12rem]"><label for="f-texto" class="block text-xs font-semibold mb-1">Buscar</label><input id="f-texto" type="search" placeholder="Nombre, ID FIDE, documento, código, delegación…" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                <div><label for="f-torneo" class="block text-xs font-semibold mb-1">Torneo</label><select id="f-torneo" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="A">Metropolitano A</option><option value="B">Metropolitano B</option><option value="U14">Metropolitano U14</option><option value="BLITZ">Blitz</option></select></div>
+                <div><label for="f-rol" class="block text-xs font-semibold mb-1">Rol</label><select id="f-rol" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="jugador">Jugadores</option><option value="entrenador">Entrenadores</option><option value="arbitro">Árbitros</option><option value="acompanante">Acompañantes</option><option value="delegado">Delegados</option></select></div>
+                <div><label for="f-llegada" class="block text-xs font-semibold mb-1">En la entrada</label><select id="f-llegada" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="si">Ya llegaron</option><option value="no">Todavía no llegan</option></select></div>
+                <div><label for="f-publicidad" class="block text-xs font-semibold mb-1">Publicidad</label><select id="f-publicidad" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="si">Autorizan nombre y foto</option><option value="no">No autorizan</option></select></div>
+                <div><label for="f-pago" class="block text-xs font-semibold mb-1">Pago</label><select id="f-pago" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="por_revisar">Por revisar</option><option value="verificado">Verificado</option><option value="rechazado">Rechazado</option><option value="no_aplica">Sin costo</option></select></div>
+                <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" id="f-anuladas"> Ver anuladas</label>
+                <button type="button" id="bajar-csv" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Excel (CSV) de todo</button>
+                <button type="button" id="bajar-gafetes" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Lista para gafetes y Pareo</button>
+                <button type="button" id="bajar-chess-results" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Jugadores para Swiss-Manager (Excel, una hoja por torneo)</button>
+            </div>
+            <p id="estado" class="text-sm text-brand-500 dark:text-brand-300 mb-2" role="status" aria-live="polite"></p>
+            <div class="overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md">
+                <table class="w-full text-sm">
+                    <caption class="sr-only">Inscripciones al Metropolitano 2026</caption>
+                    <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700">
+                        <tr><th scope="col" class="p-3">Código</th><th scope="col" class="p-3">Jugador</th><th scope="col" class="p-3">Rol y torneos</th><th scope="col" class="p-3">Pago</th><th scope="col" class="p-3">Foto y comprobante</th><th scope="col" class="p-3">Revisión</th></tr>
+                    </thead>
+                    <tbody id="filas"></tbody>
+                </table>
+            </div>
+
+            <!-- El Drive: la foto, el comprobante, el tiquete, el pasaporte y la ficha de cada
+                 inscripción, ordenados por torneo y por delegación (Edge Function
+                 metropolitano-drive y el Apps Script documentos/metropolitano-2026/puente-drive.gs). -->
+            <section class="mt-10" aria-labelledby="drive-titulo">
+                <h2 id="drive-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📁</span> Inscripciones en el Drive</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Cada inscripción pasa sola al Drive, cada 10 minutos: <strong>Inscripciones Metropolitano 2026 / Torneo A, B, U14 o Blitz / MET-0012 - Apellidos, Nombre</strong>, y las delegaciones en <strong>Delegación - nombre</strong>, con su comprobante una vez y la carpeta de cada integrante. Los archivos se quedan también en la base: si el Drive falla, no se pierde nada y se vuelve a intentar.</p>
+                <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 space-y-3">
+                    <p id="drive-estado" class="text-sm font-semibold" role="status" aria-live="polite">Revisando el Drive…</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="drive-enviar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mandar al Drive las que faltan</button>
+                        <button type="button" id="drive-abrir-conectar" aria-expanded="false" aria-controls="drive-conectar" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Conectar con Drive</button>
+                    </div>
+                    <form id="drive-conectar" class="hidden space-y-2 border-t border-brand-100 dark:border-brand-800 pt-3">
+                        <p class="text-xs text-brand-600 dark:text-brand-300">Una sola vez, con la cuenta dueña del Drive: en script.google.com, un proyecto nuevo con el código de <code>documentos/metropolitano-2026/puente-drive.gs</code>; ejecutar <code>configurar</code> (deja el secreto en el registro) e implementarlo como aplicación web, «Ejecutar como: Yo» y acceso para «Cualquier persona». Aquí se pegan la dirección y el secreto: se prueban antes de guardarse.</p>
+                        <div><label for="drive-url" class="block text-xs font-semibold mb-1">Dirección de la aplicación web</label><input id="drive-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                        <div><label for="drive-secreto" class="block text-xs font-semibold mb-1">Secreto</label><input id="drive-secreto" type="password" autocomplete="off" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                        <button type="submit" id="drive-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Probar y guardar</button>
+                    </form>
+                    <p id="drive-msg" class="text-sm" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+
+            <!-- Los códigos de descuento: solo administración los genera, cada uno vale una vez
+                 (metropolitano_codigos_crear; los lee la RLS solo para quien administra). -->
+            <section class="mt-10" aria-labelledby="codigos-titulo">
+                <h2 id="codigos-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🎟️</span> Códigos de descuento</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Para las inscripciones que dona la FCA (una rifa, un evento) o un descuento. Cada código sirve <strong>una sola vez</strong>: quien lo recibe lo escribe en su tarjeta de la inscripción y la base baja el monto. Con 100 %, no paga.</p>
+                <form id="codigos-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                    <div><label for="cod-pct" class="block text-xs font-semibold mb-1">Descuento</label><select id="cod-pct" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="100">100 % (inscripción gratis)</option><option value="50">50 %</option><option value="25">25 %</option><option value="20">20 %</option><option value="10">10 %</option><option value="otro">Otro…</option></select></div>
+                    <div id="cod-otro-caja" class="hidden"><label for="cod-otro" class="block text-xs font-semibold mb-1">Porcentaje</label><input id="cod-otro" type="number" min="1" max="100" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="cod-cantidad" class="block text-xs font-semibold mb-1">Cuántos</label><input id="cod-cantidad" type="number" min="1" max="100" value="1" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div class="grow min-w-[14rem]"><label for="cod-nota" class="block text-xs font-semibold mb-1">Para qué o para quién (queda anotado)</label><input id="cod-nota" maxlength="200" placeholder="Rifa del 5 de diciembre · ganadora: Ana Mora" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" id="cod-generar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Generar códigos</button>
+                    <p id="cod-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <div class="overflow-x-auto bg-white dark:bg-brand-900 rounded-2xl shadow-md">
+                    <table class="w-full text-sm">
+                        <caption class="sr-only">Códigos de descuento del Metropolitano 2026</caption>
+                        <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 border-b border-brand-200 dark:border-brand-700">
+                            <tr><th scope="col" class="p-3">Código</th><th scope="col" class="p-3">Descuento</th><th scope="col" class="p-3">Para</th><th scope="col" class="p-3">Estado</th><th scope="col" class="p-3"><span class="sr-only">Acciones</span></th></tr>
+                        </thead>
+                        <tbody id="codigos-filas"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- El parqueo: si se ofrece, cuánto cuesta y cuántos espacios hay
+                 (metropolitano_parqueo_configurar). Lleno, la inscripción deja de
+                 ofrecerlo y la base no deja pasar ninguno más. -->
+            <section class="mt-10" aria-labelledby="parqueo-titulo">
+                <h2 id="parqueo-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🚗</span> Parqueo</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Quien lo marca en la inscripción escribe la <strong>placa del vehículo</strong>, que es la que entra, y lo paga con la inscripción. Una placa es un espacio. Cuando se llenan los espacios, la inscripción deja de ofrecerlo sola.</p>
+                <form id="parqueo-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                    <div><label for="parq-precio" class="block text-xs font-semibold mb-1">Precio por vehículo (USD)</label><input id="parq-precio" type="number" min="0" max="500" step="0.01" class="w-32 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="parq-cupos" class="block text-xs font-semibold mb-1">Espacios</label><input id="parq-cupos" type="number" min="0" max="5000" step="1" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <label class="flex items-center gap-2 text-sm font-semibold pb-2"><input id="parq-activo" type="checkbox" class="h-4 w-4"> Ofrecerlo en la inscripción</label>
+                    <button type="submit" id="parq-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar</button>
+                    <button type="button" id="parq-placas" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Lista de placas para la entrada (CSV)</button>
+                    <p id="parq-estado" class="w-full text-sm font-semibold" role="status" aria-live="polite">Leyendo el parqueo…</p>
+                    <p id="parq-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+
+            <!-- Las camas del hospedaje: cuántas hay por noche (metropolitano_hospedaje_configurar).
+                 Llena una noche, la base no deja pedirla; llenas las del torneo, la inscripción deja de ofrecerlo. -->
+            <section class="mt-10" aria-labelledby="hosp-titulo">
+                <h2 id="hosp-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🛏️</span> Hospedaje: camas por noche</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Cuenta, noche por noche, a quien pidió hospedaje (con sus acompañantes) y a los titulados invitados según sus días. Si se pone un número, una noche llena ya no se puede pedir, y cuando se llenan todas las del torneo (del 25 al 29 de diciembre) la inscripción deja de ofrecerlo. A los titulados invitados no se les niega: la organización los invita.</p>
+                <form id="hosp-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
+                    <div><label for="hosp-camas" class="block text-xs font-semibold mb-1">Camas por noche (vacío: sin tope)</label><input id="hosp-camas" type="number" min="0" max="5000" step="1" class="w-40 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" id="hosp-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar</button>
+                    <p id="hosp-estado" class="w-full text-sm font-semibold" role="status" aria-live="polite">Leyendo el hospedaje…</p>
+                    <p id="hosp-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+
+            <!-- Los menús de la alimentación (js/metropolitano-menu-admin.js): quién
+                 prepara, los platos con su foto y su precio, y la estimación de los
+                 platos que hay que preparar cada día. -->
+            <section class="mt-10" aria-labelledby="menu-titulo">
+                <h2 id="menu-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🍽️</span> Menús de la alimentación</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Quien se inscribe responde si va a necesitar alimentación. Con «Sí», marca las comidas y los días y elige de cada una el plato y quién se lo prepara: se cobra por día con la inscripción. Con «Aún no lo sé», no paga nada: dice qué comidas podría necesitar, y eso sirve para la estimación de abajo. Una comida sin platos sigue como una solicitud sin costo. Un precio nuevo vale para las inscripciones que vienen: las ya hechas guardan el suyo.</p>
+                <p id="menu-estado" class="text-sm mb-3" role="status" aria-live="polite">Leyendo los menús…</p>
+
+                <h3 class="font-bold text-lg mb-2">Quién prepara (sodas, cocineras…)</h3>
+                <form id="cocina-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-3 flex flex-wrap items-end gap-3">
+                    <input type="hidden" id="cocina-id">
+                    <div><label for="cocina-nombre" class="block text-xs font-semibold mb-1">Nombre</label><input id="cocina-nombre" maxlength="80" required class="w-56 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm" placeholder="Soda La Sabana"></div>
+                    <div class="grow"><label for="cocina-detalle" class="block text-xs font-semibold mb-1">Detalle (opcional: dónde queda, qué la distingue)</label><input id="cocina-detalle" maxlength="300" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="cocina-orden" class="block text-xs font-semibold mb-1">Orden</label><input id="cocina-orden" type="number" min="0" max="999" value="0" class="w-20 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" id="cocina-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar</button>
+                    <button type="button" id="cocina-cancelar" class="hidden border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cancelar</button>
+                    <p id="cocina-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <ul id="cocinas" class="space-y-2 mb-6"></ul>
+
+                <h3 class="font-bold text-lg mb-2">Platos</h3>
+                <form id="plato-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
+                    <input type="hidden" id="plato-id">
+                    <div><label for="plato-comida" class="block text-xs font-semibold mb-1">Comida</label><select id="plato-comida" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="desayuno">Desayuno</option><option value="almuerzo">Almuerzo</option><option value="cena">Cena</option></select></div>
+                    <div><label for="plato-nombre" class="block text-xs font-semibold mb-1">Nombre del plato</label><input id="plato-nombre" maxlength="80" required class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm" placeholder="Gallo pinto con huevo"></div>
+                    <div><label for="plato-cocina" class="block text-xs font-semibold mb-1">Quién lo prepara</label><select id="plato-cocina" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></select></div>
+                    <div class="sm:col-span-2 lg:col-span-3"><label for="plato-desc" class="block text-xs font-semibold mb-1">Descripción (qué trae, si es vegetariano…)</label><textarea id="plato-desc" maxlength="500" rows="2" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></textarea></div>
+                    <div><label for="plato-precio" class="block text-xs font-semibold mb-1">Precio por día (USD)</label><input id="plato-precio" type="number" min="0" max="200" step="0.01" required class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="plato-orden" class="block text-xs font-semibold mb-1">Orden</label><input id="plato-orden" type="number" min="0" max="999" value="0" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <label class="flex items-center gap-2 text-sm font-semibold pb-2"><input id="plato-activo" type="checkbox" checked class="h-4 w-4"> Se ofrece en la inscripción</label>
+                    <div class="sm:col-span-2"><label for="plato-foto" class="block text-xs font-semibold mb-1">Foto (JPG, PNG o WebP; si pesa más de 1 MB, se achica)</label><input id="plato-foto" type="file" accept="image/jpeg,image/png,image/webp" class="text-sm">
+                        <div id="plato-foto-vista" class="hidden mt-2 flex items-center gap-3"><img id="plato-foto-img" alt="Foto del plato" class="w-24 h-20 object-cover rounded-lg"><button type="button" id="plato-foto-quitar" class="underline text-sm">Quitar la foto</button></div></div>
+                    <div class="flex gap-2"><button type="submit" id="plato-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar el plato</button>
+                        <button type="button" id="plato-cancelar" class="hidden border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cancelar</button></div>
+                    <p id="plato-msg" class="sm:col-span-2 lg:col-span-3 text-sm" role="status" aria-live="polite"></p>
+                </form>
+                <div id="platos" class="space-y-4 mb-6"></div>
+
+                <h3 class="font-bold text-lg mb-1">Estimación: cuántos platos preparar</h3>
+                <p class="text-brand-600 dark:text-brand-300 mb-3 max-w-3xl text-sm">Por día y por comida: los platos ya pagados (de cada cocina), cuántas personas dijeron «Aún no lo sé» y, con el porcentaje que elijas de ellas, los platos de más que conviene preparar por si se suman. Cuenta las inscripciones activas con el pago no rechazado.</p>
+                <div class="flex flex-wrap items-end gap-3 mb-3">
+                    <div><label for="estimacion-pct" class="block text-xs font-semibold mb-1">De los que «aún no saben», ¿qué porcentaje cree que comerá?</label><input id="estimacion-pct" type="number" min="0" max="100" step="5" value="50" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="button" id="menu-actualizar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button>
+                    <button type="button" id="estimacion-excel" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Excel de la estimación</button>
+                </div>
+                <div id="estimacion" class="overflow-x-auto"></div>
+            </section>
+
+            <!-- La logística en números: lo cuenta la base (metropolitano_logistica). -->
+            <section class="mt-10" aria-labelledby="logistica-titulo">
+                <h2 id="logistica-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📋</span> Logística en números</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Lo que piden la cocina, el estadio y el transporte: cuántas personas duermen cada noche, cuántos desayunos, almuerzos y cenas por día (los titulados invitados, del día de llegada al de salida), las dietas, quién necesita algo de accesibilidad y los traslados del aeropuerto por fecha. Cuenta las inscripciones activas con el pago no rechazado. Los acompañantes que no se inscriben aparte duermen, pero sus comidas no están contadas.</p>
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <button type="button" id="logistica-actualizar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button>
+                    <button type="button" id="logistica-excel" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Excel de la logística</button>
+                </div>
+                <p id="logistica-estado" class="text-sm mb-2" role="status" aria-live="polite"></p>
+                <div id="logistica" class="grid lg:grid-cols-2 gap-4"></div>
+            </section>
+        </div>
+    </div>
+
+    </main>
+
+    <footer class="bg-brand-900 text-brand-300 py-8"><div class="max-w-7xl mx-auto px-4 text-center text-sm"><p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin --></div></footer>
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/token-sesion.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/adjuntos.js"></script>
+    <script src="js/vendor/qrcode.js"></script>
+    <script src="js/vendor/opentype.min.js"></script>
+    <script src="js/gafetes-banderas.js"></script>
+    <script src="js/gafetes-dibujo.js"></script>
+    <script src="js/gafetes-pdf.js"></script>
+    <script src="js/metropolitano-reglas.js"></script>
+    <script src="js/metropolitano-gafete.js"></script>
+    <script src="js/tabla-excel.js"></script>
+    <script src="js/metropolitano-inscritos.js"></script>
+    <script src="js/metropolitano-menu-admin.js"></script>
+<!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

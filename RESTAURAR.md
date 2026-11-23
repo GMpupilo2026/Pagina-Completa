@@ -123,7 +123,8 @@ Sin el CLI, se pegan una por una en el editor SQL, **en orden**: varias
 dependen de la anterior (la que agrega una columna a una tabla que otra creó).
 
 - Academia: `supabase/migraciones/` — 275 migraciones (septiembre de 2026).
-- Inscripciones: `supabase/migraciones-colegios/` — 7.
+- Inscripciones y sala de arena: `supabase/migraciones-colegios/` — 9 (`sala_arena`: las tablas `arena_*`, sin las cuales la sala no funciona; y la última, `sala_arena_juego_limpio`: la revisión de las partidas y las anulaciones).
+- Edge Functions de ese proyecto: `supabase/functions-colegios/` (`inscripciones-torneo`, `smart-function` y `arena-admin`, esta última con `verify_jwt` en false y con su `revision.ts` al lado).
 
 **Después de aplicarlas, comparar contra el retrato** que está en
 `supabase/esquema/inventario-academia.txt` (esquemas `public` e `interno`):
@@ -139,15 +140,32 @@ en la versión de la última migración). `verificar-punto-restauracion.js` fall
 si hay migraciones más nuevas que esa: llegó a decir 186 políticas cuando había
 252, y nada lo avisaba.
 
-**Al bajar una migración, el archivo tiene que quedar byte a byte** como
-`array_to_string(statements, E'\n\n')` —sin salto de línea al final si el
-guardado no lo trae—, o la huella no cuadra aunque el SQL sea el mismo, y una
-alarma que siempre suena deja de leerse. El md5 de cada una se pide así:
+**Al bajar una migración, el archivo tiene que quedar con el mismo texto** que
+`array_to_string(statements, E'\n\n')`. La huella compara el texto
+**normalizado** —sin `\r` y sin espacios ni saltos de línea al principio y al
+final—, no los bytes: en Windows git saca los archivos con CRLF, y la base
+guarda unas migraciones con un salto delante y otras sin el del final. Con los
+bytes crudos no cuadraba nunca aunque el SQL fuera el mismo, y una alarma que
+siempre suena deja de leerse. El md5 de cada una, normalizado igual que
+`verificar-punto-restauracion.js`, se pide así:
 
 ```sql
-select version, md5(array_to_string(statements, E'\n\n'))
+select version, name, md5(regexp_replace(
+         replace(coalesce(array_to_string(statements, E'\n\n'), ''), E'\r', ''),
+         '^\s+|\s+$', '', 'g'))
 from supabase_migrations.schema_migrations order by version desc limit 5;
 ```
+
+**Una migración aplicada a mano (en el SQL Editor) se registra con su texto**,
+no con `statements` vacío ni con una nota: el registro sin texto no se puede
+comparar, y la huella vieja se saltaba esas filas sin decir nada. Y se registra
+con la versión del archivo, o el archivo se renombra a la del registro: el
+mismo SQL con dos versiones distintas cuenta como una que falta y otra de más.
+El 21/11/2026 se encontraron así 13 registros sin texto o con una nota en vez
+del SQL, una migración aplicada sin registro, 5
+migraciones aplicadas sin archivo, 2 con otra versión, 3 archivos duplicados
+con una versión que la base no tenía y 6 archivos con comentarios (y en uno,
+un `create trigger`) agregados después de aplicar.
 
 ### 3. Los datos
 
@@ -187,6 +205,10 @@ carpeta). Reemplaza la tabla entera.
 node herramientas/funciones-armar.js     # copia los archivos de _compartido
 supabase functions deploy <nombre>
 ```
+
+O desde GitHub, sin instalar nada: Actions → Funciones → «Run workflow», con
+los nombres separados por comas (`.github/workflows/funciones.yml`; necesita el
+secreto `SUPABASE_ACCESS_TOKEN`). Pone el `verify_jwt` de cada una solo.
 
 `supabase/esquema/funciones-desplegadas.txt` dice cuáles son y —lo que importa—
 **cuál va con `verify_jwt` en false**: `informes-encargados`,
@@ -295,5 +317,6 @@ order by version;
 ```
 
 Cada línea se decodifica a `supabase/migraciones/<version>_<nombre>.sql` y **se
-comprueba su md5**: una migración transcrita a medias se ve igual de bien que
+comprueba su md5** (el de esa consulta es de los bytes; el de la huella, del
+texto normalizado): una migración transcrita a medias se ve igual de bien que
 una entera, y la diferencia solo aparece el día que hay que restaurar.

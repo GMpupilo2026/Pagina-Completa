@@ -221,6 +221,7 @@ function laBaseLoExige() {
     ["responder_formulario", "p_version_privacidad", /privacidad_version/],
     ["responder_encuesta_curso", "p_version_privacidad", /privacidad_version/],
     ["guardar_mi_foto", "p_version_privacidad", /foto_privacidad_version/],
+    ["dar_permiso_grabar_voz", "p_version_privacidad", /privacidad_version/],
     ["elegir_plan", "p_version_terminos", /terminos_version\s*=\s*p_version_terminos/],
   ];
   for (const [fn, param, guarda] of casos) {
@@ -279,3 +280,5 @@ async function proveedores(ctx) {
   console.log(fallos ? `\n${fallos} fallas` : "\nTodo bien: lo legal está en su lugar.");
   process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+/*! rev bfb5bbb0d2d82f9f */

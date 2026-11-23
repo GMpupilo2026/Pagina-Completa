@@ -29,6 +29,10 @@ const FUNCIONES = path.join(RAIZ, "supabase", "functions");
 
 let fallos = 0;
 const mal = (m) => { console.log(`  ✗ ${m}`); fallos++; };
+
+/* Sin \r y sin espacios ni saltos al principio y al final: lo mismo que hace
+   la consulta de la huella con regexp_replace(…, '^\s+|\s+$', '', 'g'). */
+const normalizar = (texto) => texto.replace(/\r/g, "").replace(/^[ \t\n\f\v]+|[ \t\n\f\v]+$/g, "");
 const bien = (m) => console.log(`  ✓ ${m}`);
 
 /* Las migraciones son EL punto de restauración de la base: con ellas se
@@ -57,14 +61,20 @@ function migraciones(dir, nombre, minimo) {
 
   // La huella agregada es lo que se compara contra la base. Se calcula igual
   // que allá: "version:md5" por línea, unidas con \n y SIN salto final.
+  // El md5 de cada una es del texto NORMALIZADO, no de los bytes: en Windows
+  // git saca los archivos con CRLF, y la base guarda unas con un salto de
+  // línea delante y otras sin el del final. Con los bytes crudos la huella no
+  // coincidía nunca aunque el SQL fuera el mismo, y una alarma que siempre
+  // suena deja de leerse. La consulta de abajo normaliza igual (\s de Postgres
+  // es [ \t\n\r\f\v]).
   const huella = crypto.createHash("md5").update(
     archivos.map((f) => {
-      const md5 = crypto.createHash("md5").update(fs.readFileSync(path.join(dir, f))).digest("hex");
+      const md5 = crypto.createHash("md5").update(normalizar(fs.readFileSync(path.join(dir, f), "utf8"))).digest("hex");
       return `${f.split("_")[0]}:${md5}`;
     }).join("\n"),
   ).digest("hex");
   console.log(`    huella: ${huella}`);
-  return huella;
+  return { huella, n: archivos.length };
 }
 
 /* Lo que está desplegado y no está en el repositorio no se puede restaurar.
@@ -132,7 +142,7 @@ function cloudflare() {
 }
 
 console.log("Punto de restauración de la plataforma\n======================================");
-const huella = migraciones(MIGRACIONES, "Base de la Academia (bgtijpimpcokxatxxbki)", 179);
+const { huella, n: nAcademia } = migraciones(MIGRACIONES, "Base de la Academia (bgtijpimpcokxatxxbki)", 179);
 migraciones(MIGRACIONES_COLEGIOS, "Base de inscripciones (prcfbzvshnusisczlpxl)", 5);
 funciones();
 inventarios();
@@ -141,15 +151,19 @@ cloudflare();
 console.log(`
 Para comprobar que la base sigue coincidiendo con esto, correr en Supabase:
 
-  select md5(string_agg(version || ':' || md5(array_to_string(statements, E'\\n\\n')),
-                        E'\\n' order by version)) as huella,
+  select md5(string_agg(version || ':' || md5(regexp_replace(
+           replace(coalesce(array_to_string(statements, E'\\n\\n'), ''), E'\\r', ''),
+           '^\\s+|\\s+$', '', 'g')), E'\\n' order by version)) as huella,
          count(*) as n
   from supabase_migrations.schema_migrations;
 
-Tiene que devolver la huella de arriba (${huella}). Si NO coincide, hay
-migraciones aplicadas que no están respaldadas: volver a correr el volcado
-como dice RESTAURAR.md antes de tocar nada más.
+Tiene que devolver la huella de arriba (${huella}) y n = ${nAcademia}. Si NO
+coincide, hay migraciones aplicadas que no están respaldadas (o respaldadas
+con otro texto): compararlas una por una como dice RESTAURAR.md antes de tocar
+nada más.
 `);
 
 if (fallos) { console.log(`✗ ${fallos} problema(s) en el punto de restauración`); process.exit(1); }
 console.log("✓ El punto de restauración está completo");
+
+/*! rev bfb5bbb0d2d82f9f */

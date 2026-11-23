@@ -217,6 +217,47 @@
             }
         });
 
+        /* ---------------- La grabación de tu voz ----------------
+           El permiso (de la familia, si es menor) para grabar su voz en la
+           llamada de la clase. Lo guarda dar_permiso_grabar_voz() con la versión
+           de la privacidad; sin él, mientras se graba no puede hablar (lo hace
+           cumplir el servidor). Ver «La grabación de la llamada». */
+        function vozMensaje(texto, malo) {
+            const msg = document.getElementById("voz-msg");
+            msg.textContent = texto;
+            msg.className = "text-xs mt-1 " + (malo ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400");
+        }
+        async function pintarPermisoVoz() {
+            const caja = document.getElementById("voz-permiso");
+            const casilla = document.getElementById("voz-acepto");
+            const { data, error } = await sb.from("permisos_grabar_voz").select("aceptado_en").eq("persona_id", profile.id).maybeSingle();
+            if (error) { console.error(error); return; }
+            casilla.checked = Boolean(data);
+            caja.hidden = false;
+            casilla.addEventListener("change", async () => {
+                casilla.disabled = true;
+                try {
+                    if (casilla.checked) {
+                        const { error: e } = await sb.rpc("dar_permiso_grabar_voz", { p_version_privacidad: window.LegalVersion.PRIVACIDAD });
+                        if (e) throw e;
+                        vozMensaje("Listo: diste permiso para grabar tu voz en las clases.", false);
+                    } else {
+                        const si = await Avisos.confirmar("Mientras se graba una clase ya no vas a poder encender el micrófono. Lo puedes volver a dar cuando quieras.",
+                            { titulo: "¿Quitar el permiso para grabar tu voz?", aceptar: "Quitar el permiso", peligro: true });
+                        if (!si) { casilla.checked = true; return; }
+                        const { error: e } = await sb.rpc("quitar_permiso_grabar_voz");
+                        if (e) throw e;
+                        vozMensaje("Listo: quitaste el permiso para grabar tu voz.", false);
+                    }
+                } catch (err) {
+                    casilla.checked = !casilla.checked;
+                    vozMensaje("No se pudo guardar: " + (err.message || err), true);
+                } finally {
+                    casilla.disabled = false;
+                }
+            });
+        }
+
         /* ---------------- Tu foto ----------------
            js/foto-perfil.js sube, guarda y borra; acá solo se pinta y se
            pregunta. La casilla se mira ANTES de subir: subir la foto ya es
@@ -527,6 +568,12 @@
             grid.innerHTML = "";
             Object.keys(window.TemasPlataforma.TEMAS).forEach((id) => {
                 const tema = window.TemasPlataforma.TEMAS[id];
+                /* Un tema oculto (el de la prueba del panel jornada) solo se
+                   ofrece a quien está en esa prueba (js/panel-jornada.js deja
+                   la marca) o a quien ya lo tiene puesto. */
+                let enPrueba = false;
+                try { enPrueba = localStorage.getItem("panel_jornada_en_prueba_v1") === "1"; } catch (e) { /* nada */ }
+                if (tema.oculto && !enPrueba && id !== actual) return;
                 const btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = id === actual ? THEME_ACTIVE : THEME_INACTIVE;
@@ -1071,6 +1118,19 @@
             document.getElementById("speech-voice-select").addEventListener("change", (e) => {
                 window.BlindNotation.setSpeechVoiceURI(e.target.value);
             });
+            /* La velocidad (js/blind-notation.js, setSpeechRate). En el recuadro se
+               cambia de a pasos («voz más lenta»), así que lo guardado puede no ser
+               ninguna de las opciones: se marca la más cercana. */
+            const rateSelect = document.getElementById("speech-rate-select");
+            if (rateSelect && window.BlindNotation.getSpeechRate) {
+                const guardada = window.BlindNotation.getSpeechRate();
+                let cerca = null;
+                Array.from(rateSelect.options).forEach((o) => {
+                    if (!cerca || Math.abs(parseFloat(o.value) - guardada) < Math.abs(parseFloat(cerca.value) - guardada)) cerca = o;
+                });
+                if (cerca) rateSelect.value = cerca.value;
+                rateSelect.addEventListener("change", (e) => { window.BlindNotation.setSpeechRate(e.target.value); });
+            }
             document.getElementById("speech-voice-test-btn").addEventListener("click", () => {
                 // Habla directo con la Web Speech API, sin pasar por BlindNotation.speak():
                 // esa función solo habla si Modo Speech ya está activado, y "probar" debe
@@ -1080,6 +1140,7 @@
                 const uri = document.getElementById("speech-voice-select").value;
                 const voice = uri ? window.BlindNotation.getAvailableVoices().find((v) => v.voiceURI === uri) : null;
                 if (voice) { utterance.voice = voice; utterance.lang = voice.lang; } else { utterance.lang = "es-ES"; }
+                if (rateSelect) utterance.rate = parseFloat(rateSelect.value) || 1;
                 window.speechSynthesis.speak(utterance);
             });
         }
@@ -1116,6 +1177,7 @@
                 pintarDosPasos();
             }
             if (profile.role === "alumno" && !profile.is_admin) pintarPequenos();
+            if (profile.role === "alumno" && !profile.is_admin && !profile._persona) pintarPermisoVoz();
             if (profile.role === "alumno" && !profile.is_admin && !profile._persona) pintarCuentasJuego();
             document.getElementById("loading").classList.add("hidden");
             document.getElementById("app").classList.remove("hidden");
@@ -1144,6 +1206,42 @@
                 casilla.disabled = false;
                 if (r.error) { casilla.checked = !casilla.checked; estado.textContent = "No se pudo guardar."; return; }
                 estado.textContent = casilla.checked ? "Listo: tus alumnos se pueden mandar bromas." : "Listo: en tu clase ya no hay bromas.";
+            });
+            pintarBromasProfe();
+        }
+
+        /* El profe también les manda bromas a sus alumnos: gratis, con su
+           nombre, y con los mismos frenos de quien la recibe (lo decide
+           mandar_broma()). Ver «Las bromas del profe» en
+           docs/decisiones/puntos-y-premios.md. */
+        function pintarBromasProfe() {
+            const btn = document.getElementById("bromas-profe-mandar");
+            const estado = document.getElementById("bromas-profe-estado");
+            if (!btn || !window.PuntosRegalos || profile.role !== "profesor") return;
+            btn.disabled = false;
+            btn.addEventListener("click", async () => {
+                btn.disabled = true;
+                estado.textContent = "";
+                try {
+                    const { data, error } = await sb.from("premios_catalogo").select("*")
+                        .eq("activo", true).eq("categoria", "broma").order("costo_puntos");
+                    if (error || !data || !data.length) { estado.textContent = "No se pudo cargar la lista de bromas."; return; }
+                    const r = await Avisos.formulario({
+                        titulo: "Mandarle una broma a un alumno",
+                        texto: "Le llega con tu nombre. A ti no te cuesta puntos.",
+                        campos: [{ nombre: "premio", etiqueta: "¿Cuál?", tipo: "select",
+                            opciones: data.map((p) => [p.id, p.nombre]) }],
+                        aceptar: "Elegir a quién",
+                    });
+                    if (!r || !r.premio) return;
+                    const premio = data.find((p) => p.id === r.premio);
+                    const res = await PuntosRegalos.regalar({ sb, alumnoId: profile.id, premio, profe: true });
+                    if (!res) return;
+                    if (res.error) { estado.textContent = res.error; return; }
+                    estado.textContent = "Listo: " + premio.nombre + " para " + res.para + ".";
+                } finally {
+                    btn.disabled = false;
+                }
             });
         }
 
@@ -1339,3 +1437,4 @@
 
         init();
     
+/*! rev bfb5bbb0d2d82f9f */

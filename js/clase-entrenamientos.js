@@ -33,9 +33,9 @@ window.EntrenosClase = (function () {
     const QUEDA_AFUERA = new Set(["temas", "diagnostico", "arbitraje", "cuestionario", "plan-rival"]);
     const EMOJI = {
         mates: "♛", "aprende-a-jugar": "⭐", aprender: "🎓", desafios: "🏆", estudio: "📖", aperturas: "📚", "4x4": "🔲",
-        visualizacion: "👁️", "precision-posicional": "🎯", finales: "🤖", memoria: "🧠", tipos: "🧩",
+        visualizacion: "👁️", "precision-posicional": "🎯", finales: "🤖", "finales-clases": "🏫", memoria: "🧠", tipos: "🧩",
         coordenadas: "🧭", practicas: "✍️", sonar: "📡", "batalla-naval": "🚢", concentracion: "🃏",
-        ilumina: "💡", confites: "🍬",
+        ilumina: "💡", confites: "🍬", estilo: "🎭",
     };
     // Cuántos ejercicios se muestran de una vez en una lista (y «Mostrar más»).
     const POR_PAGINA = 30;
@@ -44,17 +44,25 @@ window.EntrenosClase = (function () {
        el orden de la lista. `conLista` dice si la clase sabe abrir sus
        ejercicios (tiene adaptador); las demás se mandan a abrir. */
     function tarjetas(herramientas, adaptadores) {
-        return (herramientas || []).filter((h) => h && h.slug && !QUEDA_AFUERA.has(h.slug) && !h.noSeElige && !h.unaVez)
-            .map((h) => ({ slug: h.slug, label: h.label, href: h.href, emoji: EMOJI[h.slug] || "🧩",
-                conLista: !!(adaptadores && adaptadores[h.slug]) }));
+        /* Lo que se hace una sola vez (la prueba de estilo) no se da en clase
+           tal cual; si la clase tiene algo propio para hacer con eso (un
+           adaptador, con su `etiqueta`), entra con ese nombre: «Dilemas de
+           estilo». */
+        const adaptador = (h) => adaptadores && adaptadores[h.slug];
+        return (herramientas || []).filter((h) => h && h.slug && !QUEDA_AFUERA.has(h.slug) && !h.noSeElige && (!h.unaVez || adaptador(h)))
+            .map((h) => ({ slug: h.slug, label: (adaptador(h) && adaptador(h).etiqueta) || h.label, href: h.href, emoji: EMOJI[h.slug] || "🧩",
+                conLista: !!adaptador(h) }));
     }
 
     /* El enlace que se le abre a cada alumno con «🪟 Abrirlo a todos en una ventana». No
        viaja una dirección: viaja el slug (y el recorte), y la dirección sale
-       de la lista. Así nadie puede mandar a la clase a cualquier lado. */
+       de la lista. Así nadie puede mandar a la clase a cualquier lado. La
+       dirección de la lista puede traer una consulta fija (las Posiciones de
+       las clases son finales.html?banco=clases), pero solo de letras, números,
+       «=», «&», «_» y «-». */
     function enlaceDe(herramientas, slug, recorte) {
         const h = (herramientas || []).find((x) => x.slug === slug);
-        if (!h || QUEDA_AFUERA.has(slug) || !/^[a-z0-9/._-]+\.html$/.test(h.href)) return null;
+        if (!h || QUEDA_AFUERA.has(slug) || !/^[a-z0-9/._-]+\.html(\?[a-z0-9=&_-]+)?$/.test(h.href)) return null;
         if (recorte && typeof h.hrefRecorte === "function") return { href: h.hrefRecorte(String(recorte)), label: h.label };
         return { href: h.href, label: h.label };
     }
@@ -116,6 +124,23 @@ function cargarScriptEntreno(src, global) {
 function temasParaEntrenos() {
     if (typeof tacticsData !== "undefined" && tacticsData && tacticsData.puzzles) return Promise.resolve(tacticsData);
     return bajarJsonEntreno("entreno/data/temas.json");
+}
+
+/* Un final (de finales.json o de finales-clases.json) como fila de la clase.
+   La práctica de la clase le da al alumno el color que mueve en la posición
+   (practice_sessions no guarda otro). En los finales que empieza la máquina
+   —el alumno defiende y el rival juega primero— eso le daba el bando
+   equivocado: el que tenía que hacer tablas con negras jugaba con la dama
+   blanca. Esos van solo a su página, que sí hace mover primero a la máquina. */
+function filaDeFinal(f, titulo) {
+    const empiezaLaMaquina = f.fen.split(" ")[1] !== f.alumno;
+    return {
+        id: f.id, titulo: titulo + " (" + (f.meta === "tablas" ? "hacer tablas" : "ganar") + " con " + (f.alumno === "w" ? "blancas" : "negras") + ")",
+        fen: f.fen, final: !empiezaLaMaquina, guion: [f.idea, f.pista ? "Pista: " + f.pista : null].filter(Boolean),
+        // «🪟 Que lo practiquen»: ese final en su página, con su meta y sus pistas.
+        practica: { enlace: f.id },
+        nota: empiezaLaMaquina ? "Aquí empieza la máquina: se juega en su página, con «Que la practiquen»." : undefined,
+    };
 }
 
 const ADAPTADORES_ENTRENO = {
@@ -230,6 +255,41 @@ const ADAPTADORES_ENTRENO = {
             });
         },
     },
+    /* Los dilemas de la prueba de estilo: una posición con dos jugadas que
+       Stockfish valora casi igual y que son de carácter opuesto (atacar o
+       maniobrar, abrir o cerrar…). Se preguntan a la clase como pregunta de
+       opciones SIN correcta (como el termómetro): cada uno vota la que
+       jugaría y después se ve el reparto. Qué representa cada jugada va en el
+       guion, que ve solo el profe, para no tirar el voto. Ver «Dilemas de
+       estilo en la clase» en docs/decisiones/entrenamiento.md. */
+    estilo: {
+        etiqueta: "Dilemas de estilo",
+        sinAbrir: true,
+        corto: "¿Cuál jugarías?",
+        desc: "Dos jugadas igual de buenas y de carácter opuesto: la clase vota la que jugaría y se ve el reparto. No hay una correcta.",
+        async cargar() {
+            const B = await cargarScriptEntreno("js/estilo-items.js", "EstiloItems");
+            const es = (san) => (window.PreparacionLineas && PreparacionLineas.sanEs ? PreparacionLineas.sanEs(san)
+                : String(san).replace(/^[NBRQK]/, (p) => ({ N: "C", B: "A", R: "T", Q: "D", K: "R" })[p]).replace(/=([NBRQ])/, (_, p) => "=" + ({ N: "C", B: "A", R: "T", Q: "D" })[p]));
+            const cp = (v) => (v >= 0 ? "+" : "−") + (Math.abs(v) / 100).toFixed(2).replace(".", ",");
+            return Object.keys(B.EJES).map((eje) => {
+                const E = B.EJES[eje];
+                const items = B.ITEMS.filter((i) => i.eje === eje).map((i, k) => ({
+                    id: i.id,
+                    titulo: (k + 1) + ". Juegan las " + (i.fen.split(" ")[1] === "w" ? "blancas" : "negras") + ": " + es(i.a.san) + " o " + es(i.b.san),
+                    fen: i.fen,
+                    prompt: "¿Cuál jugarías? No hay una correcta: para el motor valen casi lo mismo.",
+                    opciones: [es(i.a.san), es(i.b.san)], correcta: null, sinCorrecta: true,
+                    guion: [
+                        "A, " + es(i.a.san) + ": " + E.polos[i.a.polo].toLowerCase() + " (Stockfish: " + cp(i.a.eval) + " para quien mueve).",
+                        "B, " + es(i.b.san) + ": " + E.polos[i.b.polo].toLowerCase() + " (Stockfish: " + cp(i.b.eval) + " para quien mueve).",
+                        "De " + i.fuente.blancas + " – " + i.fuente.negras + (i.fuente.evento ? ", " + i.fuente.evento : "") + ".",
+                    ],
+                }));
+                return { id: eje, titulo: E.nombre, desc: items.length + " posiciones", items, practica: { enlace: null } };
+            });
+        },
+    },
     aperturas: {
         corto: "Líneas y trampas",
         desc: "Las líneas de apertura y las celadas: la idea, la jugada clave y la línea entera para jugarla con la clase.",
@@ -275,23 +335,32 @@ const ADAPTADORES_ENTRENO = {
         desc: "Los finales que hay que saber ganar o hacer tablas. En la clase: explicarlo y que cada uno lo juegue contra la máquina.",
         async cargar() {
             const d = await bajarJsonEntreno("entreno/data/finales.json");
-            const items = (d.finales || []).map((f, i) => {
-                /* La práctica de la clase le da al alumno el color que mueve en la
-                   posición (practice_sessions no guarda otro). En los finales que
-                   empieza la máquina —el alumno defiende y el rival juega primero—
-                   eso le daba el bando equivocado: el que tenía que hacer tablas con
-                   negras jugaba con la dama blanca. Esos van solo a su página, que
-                   sí hace mover primero a la máquina. */
-                const empiezaLaMaquina = f.fen.split(" ")[1] !== f.alumno;
-                return {
-                    id: f.id, titulo: (i + 1) + ". " + f.titulo + " (" + (f.meta === "tablas" ? "hacer tablas" : "ganar") + " con " + (f.alumno === "w" ? "blancas" : "negras") + ")",
-                    fen: f.fen, final: !empiezaLaMaquina, guion: [f.idea, f.pista ? "Pista: " + f.pista : null].filter(Boolean),
-                    // «🪟 Que lo practiquen»: ese final en su página, con su meta y sus pistas.
-                    practica: { enlace: f.id },
-                    nota: empiezaLaMaquina ? "Aquí empieza la máquina: se juega en su página, con «Que la practiquen»." : undefined,
-                };
-            });
+            const items = (d.finales || []).map((f, i) => filaDeFinal(f, (i + 1) + ". " + f.titulo));
             return [{ id: "finales", titulo: "Finales contra la máquina", desc: items.length + " finales", items, practica: { enlace: null } }];
+        },
+    },
+    /* Las posiciones de las clases (entreno/data/finales-clases.json, que arma
+       herramientas/finales-clases-generar.js), un grupo por día y el más
+       reciente arriba: así el entrenamiento que se preparó para hoy es lo
+       primero que aparece. Cada una va contra la máquina de la clase, con el
+       reloj que esté elegido en Practicar. */
+    "finales-clases": {
+        corto: "Contra la máquina, por día",
+        desc: "Las posiciones preparadas para cada clase, un grupo por día (el más reciente arriba). En la clase: explicarla y que cada uno la juegue contra la máquina, con el reloj que elijas en Practicar.",
+        async cargar() {
+            const d = await bajarJsonEntreno("entreno/data/finales-clases.json");
+            const porDia = new Map();
+            (d.finales || []).forEach((f) => {
+                const dia = (f.clase && f.clase.fecha) || "";
+                if (!porDia.has(dia)) porDia.set(dia, []);
+                porDia.get(dia).push(f);
+            });
+            // El día es «AAAA-MM-DD» escrito: se da vuelta como texto, sin pasar por Date.
+            return [...porDia.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([dia, lista]) => {
+                const [aa, mm, dd] = dia.split("-");
+                const items = lista.map((f, i) => filaDeFinal(f, (i + 1) + ". " + String(f.titulo).replace(/^\d\d\/\d\d · /, "")));
+                return { id: "clase-" + dia, titulo: dia ? "Clase del " + dd + "/" + mm + "/" + aa : "Sin fecha", desc: items.length + " posiciones", items, practica: { enlace: null } };
+            });
         },
     },
     memoria: {
@@ -426,7 +495,9 @@ function pintarEntrenos() {
     // Dentro de un grupo no se repite lo de arriba: el título del grupo basta.
     if (!entrenosView.grupo) {
         body.appendChild(tit);
-        body.appendChild(cajaQueLoAbran(t, null));
+        // `sinAbrir`: lo que no se abre a la clase (la prueba de estilo es una
+        // vez y de cada uno; en clase van sus dilemas, uno por uno).
+        if (!(ad && ad.sinAbrir)) body.appendChild(cajaQueLoAbran(t, null));
     }
     if (!ad) {
         // Las que se abren ya en un modo o un nivel (Coordenadas, 4×4): un botón por cada uno.
@@ -594,7 +665,8 @@ function filaDeEntreno(t, item) {
     }
     const fenPregunta = item.soloVer ? null : item.fenClave || item.fen;
     if (item.opciones && fenPregunta) {
-        acciones.appendChild(entrenoBoton("❓ Preguntar", () => preguntarDeOpcionesEntreno(item), false, "Una pregunta de opciones: la base la califica sola"));
+        acciones.appendChild(entrenoBoton("❓ Preguntar", () => preguntarDeOpcionesEntreno(item), false, item.sinCorrecta
+            ? "Una pregunta de opciones sin correcta: cada uno vota y se ve el reparto" : "Una pregunta de opciones: la base la califica sola"));
     } else if (item.solucion && fenPregunta) {
         acciones.appendChild(entrenoBoton("❓ Preguntar", () => preguntarEntreno(fenPregunta, item.solucion, item.prompt, item.elo), false, "Se transmite a todos como una pregunta nueva"));
         acciones.appendChild(entrenoBoton("🔥 Calentamiento", () => mandarCalentamiento(fenPregunta, item.solucion, (t.label + ": " + item.titulo).slice(0, 140)), false,
@@ -1016,3 +1088,5 @@ if (document.getElementById("entreno-aviso-cerrar")) {
 if (document.getElementById("entreno-pedido-quitar")) {
     document.getElementById("entreno-pedido-quitar").addEventListener("click", dejarDePedirloAbrir);
 }
+
+/*! rev bfb5bbb0d2d82f9f */

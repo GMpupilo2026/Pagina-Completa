@@ -322,11 +322,24 @@ Rica:
 - Comprobado impersonando roles en SQL: el uso 31 de un alumno se frena con
   el mensaje, quien administra pasa de 30, el techo total frena a todos y
   `anon` no tiene `execute`.
+- **Para un torneo grande, desde `20261119061009`** (lo pidió el dueño el
+  18/11, para la Eliminatoria Cantonal JDN del CCDRPZ, con las fotos leídas
+  por varios árbitros con «📷 Planilla» de Pareo): el techo total sube a
+  **2000** al día (unos 3 dólares de Google Vision), y quien tiene la
+  licencia de Pareo Integral o de la Mesa del árbitro llega a **250** por
+  día; las demás cuentas siguen en 30. Lo decide `tengo_herramienta()`, que
+  ya sabe de licencias dadas por un organizador, vencidas y anuladas: si al
+  organizador se le apaga la suya, sus árbitros vuelven a 30. Comprobado
+  impersonando roles (19/11, en una transacción que se deshizo): una cuenta
+  común con 30 usos se frena en la 31; una con licencia de Pareo pasa de 30 y
+  se frena en la 251.
 
-La lectura (el orden de las filas, la notación y la jugada legal más
-parecida) vive en `js/planilla-ocr.js`, una sola copia para el Lector de
-planilla y para «Anota tu partida» de «Tus propios errores» (ver «Mis
-partidas de torneo» en entrenamiento.md): las dos gastan del mismo tope.
+La subida de la foto vive en `js/planilla-ocr.js` (`leerFoto`), una sola
+copia para el Lector de planilla, «Anota tu partida» de «Tus propios errores»
+(ver «Mis partidas de torneo» en entrenamiento.md), el Centroamericano y
+Pareo Integral: todos gastan del mismo tope. El Lector de planilla y «Anota tu
+partida» arman la partida con `js/planilla-reconstruir.js` (ver «El Lector de
+planilla lee por columnas» en juegos-y-torneos.md).
 
 Para cambiar los topes, una migración nueva que vuelva a crear la función con
 otros números. `node herramientas/verificar-lector-planilla.js` (sin red ni
@@ -1198,6 +1211,8 @@ la hoja «Resumen - <comité>» de la carpeta del comité. Verificador:
     equipo» de la 20, y decide la carpeta del Drive. La rama no se pregunta,
     y el recuadro de las pruebas dice solo «Clásico, Rápido, Relámpago.», sin
     la categoría (la categoría ya está en su renglón).
+    Ese renglón, «Categoría Deportiva», lleva solo la categoría («U-16»), sin
+    «Individual» ni «Ajedrez» (lo pidió el dueño del sitio).
   - El comité se elige de la lista de los 84 comités cantonales («CCDR
     <cantón>») o se escribe (un Concejo de Distrito, por ejemplo), y el puente
     busca la carpeta **sin mirar mayúsculas ni tildes**.
@@ -1230,6 +1245,21 @@ la hoja «Resumen - <comité>» de la carpeta del comité. Verificador:
   fecha de nacimiento no se limita a 2007–2020. En su ficha se marca
   «ENTRENADOR(A)» como función, el deporte es Ajedrez y «Deportes de
   conjunto» dice «No aplica (ajedrez)».
+- **El CCDR Pérez Zeledón tiene sus reglas** (lo pidió el dueño del sitio):
+  no pide la fotografía (el campo no se ve, no se manda y la ficha sale sin
+  foto) y, si es menor de edad, el tutor autoriza a **Juan Pablo Camacho
+  Navarro (delegado)**, ya puesto y sin poder cambiarlo. Viven en
+  `COMITES_PROPIOS` de `js/jdn-consentimiento.js` (`reglasDelComite()`, el
+  comité escrito sin mirar tildes ni mayúsculas): otro comité con reglas
+  propias es una línea más ahí. Al cambiar a otro comité, la foto vuelve a
+  pedirse y el campo del entrenador queda en blanco.
+  - **El CCDR San José también autoriza a su delegado**, **Reynaldo Fernandez
+    Santana (delegado)**, fijo (lo pidió el dueño del sitio, el 30/10/2026),
+    y su renglón «Categoría Deportiva» lleva el deporte además de la
+    categoría: «Ajedrez U-16», siempre sin «Individual» ni «Equipo»
+    (`deporteEnCategoria`). San José sí pide la fotografía. Los demás
+    comités siguen con solo la categoría. Las fichas que ya estaban en el
+    Drive se hicieron antes de esta regla.
 - **La foto y la cédula llevan su ejemplo al lado** (`img/jdn/`, la cara
   pixelada y una cédula sin datos): bien recortadas, solo la tarjeta o de los
   hombros hacia arriba, sin mesa ni dedos alrededor. El Comité Cantonal
@@ -1318,3 +1348,1082 @@ la hoja «Resumen - <comité>» de la carpeta del comité. Verificador:
   descripción de la carpeta dice quién la guardó, cuándo y qué versión de la
   Política de privacidad aceptó la familia (la casilla de la página; Google
   Drive está en la lista de proveedores).
+
+## La inscripción del Metropolitano 2026
+
+`inscripcion-metropolitano.html` (pública, sin cuenta) inscribe al **XLVII
+Torneo Internacional Metropolitano 2026** de la FCA (del 26 al 30 de
+diciembre, en el Estadio Nacional), con las reglas de sus bases
+(`fcacostarica.com/wp-content/uploads/2026/08/Bases-Metropolitano-2026-2.pdf`).
+Quien administra ve lo que llega en `metropolitano-inscritos.html` (en la
+lista de `js/paginas-admin.js`, zona Contenido). Verificador:
+`node herramientas/verificar-todo.js metropolitano`.
+
+- **El ID FIDE se busca mientras se escribe.** El nombre (o el ID) va a la
+  Edge Function `pareo-listas-elo`, la misma de Pareo Integral, porque
+  ratings.fide.com no deja leerse desde el navegador; se espera 650 ms sin
+  teclear y lo ya buscado no se vuelve a pedir (el freno de esa función es de
+  60 búsquedas por IP en una hora). La persona **toca su nombre**: eso llena el
+  ID, la federación, el título y los tres Elo, y el nombre y los apellidos
+  (FIDE escribe «Apellido, Nombre»). Si la fecha de nacimiento no cuadra con el
+  año que dice FIDE, se avisa. Sin ID FIDE se piden el nombre completo, el
+  documento, la fecha de nacimiento y el correo, que es lo que la FCA necesita
+  para tramitarlo; a quien es de otro país se le dice que el ID lo pide su
+  federación.
+- **En qué puede jugar sale del Elo FIDE estándar y del año de nacimiento**:
+  A con 1900 o más, B con menos o sin Elo, U14 nacidos desde el 1/1/2012, y el
+  blitz abierto. A, B y U14 se juegan a la vez: se elige uno (o ninguno, solo
+  el blitz). Los que no puede jugar se ven, apagados y con el porqué. Si solo
+  puede uno, se marca solo.
+- **El monto sale solo y lo vuelve a calcular la base**: A $75, B $45, U14 $35,
+  blitz $12 (PayPal: 79,88, 47,93, 37,28 y 12,78, que ya traen su comisión);
+  del 17 al 20 de diciembre, +30 % en los clásicos; mayores de 65 al 26 de
+  diciembre, −10 % en los clásicos; GM, IM y WGM, gratis (y sin pedirles
+  comprobante). En colones, a ₡460 por dólar. Los clásicos cierran el 20 y el
+  blitz el 26 (hora de Costa Rica).
+  - **Lo que las bases no dejan claro y se decidió así** (para confirmarlo con
+    la FCA): el recargo no se cobra en el blitz (cierra aparte); «mayores de 65»
+    se leyó como 65 cumplidos; a los titulados no se les cobra tampoco el
+    blitz.
+- **Las reglas están escritas dos veces, a la fuerza**: `js/metropolitano-reglas.js`
+  (la cortesía de la página) y `public.metropolitano_inscribir()` (la que
+  decide). `verificar-metropolitano.js` lee la última migración que define la
+  función y comprueba que cada precio, fecha, tope y porcentaje sea el mismo de
+  la página. Se rompió a propósito el precio del A y el tope de Elo solo en la
+  página, y saltaron. Si la FCA cambia una cifra, se cambian las dos.
+- **La persona valida su información en el gafete, antes de mandar.** «Revisar
+  mi inscripción» esconde el formulario y enseña «Bienvenido/a al Torneo
+  Metropolitano 2026» con su gafete (frente y dorso) y el resumen de todo lo
+  que llenó. Sin marcar «Revisé mi información y está correcta» no se manda, y
+  la base exige `validado` y guarda `validado_en`. Recién al confirmar se suben
+  los archivos: un formulario abandonado no deja fotos subidas.
+- **El gafete es el de `gafetes.html`** (el del Centroamericano): lo dibuja
+  `js/gafetes-dibujo.js`, la misma función para la pantalla y para el PDF.
+  `js/metropolitano-gafete.js` solo tiene el diseño del Metropolitano (título,
+  un color por torneo, el horario de su categoría en el dorso, el QR a las
+  bases, el código MET-0001 abajo) y pasa una inscripción a la fila del dibujo.
+  Para este gafete el dibujo aprendió dos cosas, que `gafetes.html` no usa:
+  la **foto** de la persona (`g.foto`, en un marco de pasaporte donde iba la
+  mascota; su fondo no se comparte con nadie) y `fondoJpeg()`, que antes vivía
+  en `js/gafetes.js`. Después de enviar, la persona lo descarga en PDF (300
+  dpi, letras en curvas); administración lo vuelve a armar desde la lista.
+- **La base decide todo.** El público no toca la tabla
+  (`metropolitano_inscripciones`, sin permisos para `anon`, RLS de lectura
+  solo para `soy_admin()`); escribe con `metropolitano_inscribir(p jsonb)`, que
+  valida cada campo, recalcula torneo y monto, exige que la foto y el
+  comprobante existan en el bucket, pasa por el freno de los formularios
+  (`frenar_envio_publico('formulario', 'metropolitano-2026', correo)`) y suma
+  uno propio de 8 inscripciones por correo al día (una familia inscribe a
+  varios con el mismo). **Un ID FIDE o un documento no se inscribe dos veces**:
+  lo garantizan dos índices únicos (sobre las activas), y una anulada lo
+  libera. El monto que se le dijo es acta: se guarda.
+- **La foto de cada persona y el comprobante van al bucket privado `metropolitano-2026`**: el
+  público solo sube (a `foto/` o `comprobante/`, y mientras se recibe,
+  `metropolitano_recibe()`), y solo administración lee.
+- **Revisar un pago** (por revisar, verificado, rechazado, sin costo) o anular
+  una inscripción es `metropolitano_revisar()`, solo administración, y queda
+  en la bitácora: la tabla lleva `interno.auditar('pago_estado', 'estado',
+  'monto_usd', 'torneos')` y está en `VIGILADAS`.
+- **Lo que se pide, además de lo que pidió el dueño del sitio**: nacionalidad y
+  país donde vive (vienen de otros países), tipo de documento (cédula, DIMEX,
+  pasaporte), teléfono con código de país, club, sexo (los premios de mejor
+  femenina), la persona responsable si es menor, un contacto de emergencia, la
+  llegada y la salida con el vuelo y si necesita traslado, el tipo de
+  habitación y los acompañantes, la dieta o alergias, la condición de atleta
+  sordo o ciego (los premios de las bases, con los contactos de las
+  asociaciones que validan) o silla de ruedas, la factura a otro nombre, la
+  referencia y la fecha del pago, y tres casillas: las bases, el uso de la
+  imagen que anuncian las bases y los datos (con la política de privacidad).
+- **Se inscriben jugadores, entrenadores, acompañantes y delegados** (`rol`;
+  lo pidió el dueño del sitio). Solo el jugador elige torneo y paga; el
+  entrenador pone su ID FIDE si tiene (va en el gafete) y el acompañante ni lo
+  ve. Todos llevan foto, gafete, contacto de emergencia y logística. El color
+  del gafete y su franja dicen el torneo del jugador o el rol de los demás.
+- **La inscripción de grupo, con su delegado.** «Un grupo o delegación» abre
+  el nombre de la delegación y la tarjeta del delegado (que puede no jugar,
+  jugar o ser también entrenador: `es_delegado`), y los botones «+ Jugador»,
+  «+ Entrenador» y «+ Acompañante», hasta 80 personas. A cada persona nueva se
+  le copia del delegado la nacionalidad, el viaje, el hospedaje y las comidas,
+  y la emergencia la atiende el delegado; todo se puede cambiar en su tarjeta.
+  El correo y el teléfono de los integrantes son opcionales: se le escribe al
+  delegado. Hay un solo pago, por el total, con un solo comprobante.
+  - **Todo el grupo o nadie.** `metropolitano_inscribir()` recibe `personas`
+    (una en la individual) y valida a cada una con
+    `interno.metropolitano_persona()` antes de guardar a ninguna; si una falla,
+    el mensaje dice cuál («Persona 3 (Ana Mora): falta la foto»). Un mismo ID
+    FIDE dos veces en el grupo choca con el índice único y tampoco se guarda
+    nadie. Los integrantes comparten `grupo` y `delegacion`.
+  - El freno cuenta el grupo como UN envío; el tope de 8 por correo al día es
+    solo para las inscripciones sueltas (una familia con varios hijos).
+  - **Cómo se aplicó** (para quien restaure): `20261104064500_metropolitano_grupos_roles`
+    se corrió a mano en el SQL Editor, porque el servidor de Supabase pedía
+    confirmar el `drop trigger` del primer borrador y nadie contestó; en
+    `schema_migrations` quedó anotada con una nota y su texto está en el
+    archivo. Su nombre se adelantó a 064500 para que quede ANTES de
+    `20261104065139_metropolitano_sin_modo`, que se aplicó después y la
+    corrige (un envío sin `modo` dejaba `es_delegado` en NULL; lo encontró la
+    prueba impersonando a `anon`). Esa corrección nombra a la primera por su
+    nombre de borrador, 20261104070000: es la misma.
+- **El permiso de publicidad va en cada tarjeta y no es obligatorio**
+  (`acepta_publicidad`): autoriza que la FCA y Ajedrez Integral usen el nombre
+  y la foto de esa persona en la publicidad del torneo. Es distinto del aviso
+  de las bases sobre las fotos del evento (que sí se acepta para inscribirse):
+  un permiso que hay que dar para poder inscribirse no es un permiso. En la
+  lista de inscritos se filtra por él, para saber de quién se puede usar la
+  foto.
+- **La página lleva el diseño de las bases**: las hojas de arriba y de abajo,
+  el logo «Metropolitano · International Tournament» con el Estadio Nacional y
+  su azul marino (`img/metropolitano-2026/`, sacados del PDF de las bases con
+  `pdfimages`, las hojas compuestas sobre blanco), y los colores de sus hojas
+  en cada torneo y cada rol, todos con 4,5:1 o más contra el blanco. El gafete
+  lleva el logo del Metropolitano y el de la FCA arriba, la foto en un marco de
+  pasaporte de 3,3 × 4,2 cm, y las hojas en la tira de abajo del frente
+  (`imagenes.cintaFrente` del dibujo, que el del Centroamericano no usa).
+- **Escribir el nombre carga el ID FIDE** (lo pidió el dueño del sitio): con
+  el nombre y los apellidos llenos, se busca solo en FIDE como «Apellidos,
+  Nombre», sin tildes (lo que mejor encuentra su buscador: «Angulo Cubero,
+  Oscar» da uno; «Oscar Angulo», 2696). Si hay una sola persona se carga sola
+  y se dice debajo de los nombres; si hay varias, salen ahí para tocar la
+  correcta. El nombre queda como lo escribió la persona: FIDE no lleva tildes.
+  El buscador de arriba sigue para buscar por el ID o por un solo apellido.
+  Antes de esto la búsqueda no encontraba a nadie desde Costa Rica: ver «El
+  buscador de FIDE se fija en us-west-1» en `juegos-y-torneos.md`.
+- **La factura electrónica pide los datos del receptor de Hacienda**: tipo de
+  identificación (física de 9 dígitos, jurídica de 10, DIMEX de 11 o 12, NITE
+  de 10 o extranjero no domiciliado), el número sin guiones, nombre o razón
+  social, nombre comercial, el correo para recibirla y uno de copia, teléfono,
+  el código de actividad económica si lo tiene, y provincia, cantón, distrito
+  (la división del TSE de `js/division-territorial.js`, en cascada) y otras
+  señas, que no se piden al extranjero. Los valida también la base,
+  `interno.metropolitano_factura()`, y el error dice «Factura electrónica: …».
+- **Con factura, el IVA del 13 % lo asume quien se inscribe** (lo decidió la
+  FCA): se suma persona por persona, redondeado a céntimos, en la página
+  (`IVA` de `js/metropolitano-reglas.js`) y en la base, y el verificador
+  compara las dos. `monto_usd` es el total con IVA y `iva_usd` cuánto de eso es
+  IVA. Sin nada que cobrar (un titulado, un grupo sin jugadores) no se ofrece
+  la factura.
+- **Las descargas de administración**: el CSV entero (punto y coma y BOM) y
+  una «lista para gafetes y Pareo» con las columnas que entienden
+  `gafetes.html` y la carga de jugadores de Pareo Integral.
+
+### El seguro, la exoneración y el ID FIDE según de dónde viene
+
+Pedido del dueño (4/11):
+
+- **Una cuarta casilla obligatoria, «Seguro y responsabilidad»**: quien
+  inscribe declara que cada persona tiene su póliza de gastos médicos y de
+  accidentes (y, si viene de otro país, su seguro de viaje), que su costo no
+  es de la organización, que cada una asume los riesgos de la competencia, el
+  viaje y la estadía, y exime a la FCA, a la organización, al cuerpo arbitral
+  y a Ajedrez Integral de toda responsabilidad por accidentes, lesiones,
+  pérdidas o daños, renunciando a cobrarles gastos o a demandarlos **salvo en
+  lo que la ley no permita renunciar**. Esa salvedad va a propósito: en Costa
+  Rica una cláusula que exime de todo (también del dolo o la culpa grave) se
+  cae entera; con ella, vale lo demás. Es un borrador para que lo revise el
+  comisionado de asuntos jurídicos de la FCA.
+- **La base la exige** (`acepta_seguro` en `metropolitano_inscribir()`,
+  migración 20261104170602) y guarda qué texto se aceptó
+  (`exoneracion_version = 'metropolitano-2026-v1'`). **Si el texto cambia, se
+  sube la versión** en la función: así se sabe qué firmó cada quien. La página
+  del torneo lo dice en «Lo esencial del reglamento».
+- **El ID FIDE según de dónde viene** (la pregunta «¿De dónde viene?» de cada
+  tarjeta): de Costa Rica casi nadie sabe su ID, así que se escribe el nombre y
+  el ID se busca y se carga solo; el buscador aparece de respaldo solo si por
+  el nombre no se encontró. De otro país, primero el ID FIDE (solo el número,
+  y solo vale la coincidencia exacta), y el nombre se llena con el de FIDE y
+  queda **bloqueado** (`readOnly`), para que salga el nombre real.
+- **El bloqueo es de la página, no un candado**: la base no tiene la lista de
+  FIDE para comprobarlo. Por eso guarda `nombre_fide` (el nombre que trajo la
+  búsqueda), y la lista de inscritos avisa con «⚠ En FIDE se llama …» cuando
+  el inscrito no coincide, con el enlace a su perfil de FIDE para confirmarlo.
+- **«¿De dónde viene?» va arriba de cada tarjeta, para todos los roles**
+  (también acompañantes y delegados, que no tienen ID FIDE). De Costa Rica no
+  se pide el viaje (llegada, salida, vuelo, traslado): se pide la **provincia
+  y el cantón** donde vive, de la División Territorial del TSE
+  (`js/division-territorial.js`), para las estadísticas; la base los guarda
+  en `provincia` y `canton` (migración 20261104172333) y no guarda viaje de
+  quien vive aquí. La lista de inscritos los cuenta por provincia y los saca
+  en el CSV. A las personas que agrega el delegado se les copia de dónde
+  viene, como el hospedaje.
+- **No hay habitaciones individuales.** Con hospedaje, la tarjeta dice que
+  las habitaciones son compartidas, se elige con quién se prefiere
+  (`organizacion`: con quien asigne la organización; `compartida`: con su
+  familia, su delegación o sus acompañantes) y hay que marcar
+  `acepta_compartir`. **Cada acompañante que viene con la persona** (el número
+  de «Acompañantes que vienen con esta persona») lleva sus datos: nombre
+  completo, documento, fecha de nacimiento y parentesco
+  (`acompanantes_detalle`). La base rechaza la habitación individual, la
+  falta de la aceptación y los acompañantes sin sus datos (migración
+  20261104172925).
+- **La exoneración cambia según de dónde vienen**: a los nacionales se les
+  pide solo la póliza que cubre el evento; si en la inscripción viene alguien
+  de otro país, además su seguro de viaje. El texto lo arma `pintarSeguro()`
+  y cubre también a los acompañantes y al hospedaje; la base guarda cuál se
+  aceptó (`exoneracion_version`: `metropolitano-2026-v2-nacionales` o
+  `metropolitano-2026-v2-con-extranjeros`, según el `origen` de cada
+  persona).
+
+### Un formulario más amigable: pasos, errores en su campo, borrador e idiomas
+
+Pedido del dueño: «¿cómo podemos hacer el formulario más amigable?», y las seis
+mejoras de una vez. Era una sola página larguísima que, al fallar, decía solo
+el primer error «(y 12 cosas más)» y llevaba hasta él; una delegación de
+quince personas perdía todo si se cerraba la pestaña, y la inscripción la
+llenan delegaciones de afuera que no leen español.
+
+- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago,
+  5 Confirmar), con la barra de avance arriba y, abajo y siempre a la vista
+  (`#barra`, `position: sticky`), el total y «Atrás / Siguiente». No hay un
+  formulario por paso: cada bloque lleva `data-paso="N"` (la tarjeta de una
+  persona, `"1 2 3"`, y adentro cada parte el suyo) y el CSS
+  (`.metro-pasos[data-paso-actual]`) esconde lo que no es del paso. Por eso
+  «Ver todo en una página» es solo quitar el atributo: se recuerda en el
+  aparato (`metro_todo_v1`), y `?todo=1` lo abre así sin recordarlo (lo usa
+  el verificador para las pruebas de antes, que llenan todo de corrido).
+- **«Siguiente» revisa solo los pasos que quedan atrás**, con las mismas
+  reglas de siempre (`recogerErrores()`, que junta lo de `armar()` de cada
+  persona, el parqueo y el pago); el paso de cada error es el del bloque
+  donde está su campo (`pasoDe`). Avanzar tocando un paso de arriba revisa
+  igual. «Revisar la inscripción» revisa todo y lleva al paso del primero.
+- **Lo que falta, todo junto y en su campo**: arriba, la lista entera
+  (`#errores`, cada cosa un botón que lleva a su paso, abre su tarjeta y lo
+  plegado y le pone el foco); y debajo de cada campo su frase
+  (`p.metro-error`), con `aria-invalid` y en su `aria-describedby`. Al
+  corregirlo, la frase se va de los dos lados. `#msg` junto al botón sigue
+  diciendo lo mismo de antes («… (y N cosas más)»).
+- **En una delegación, cada tarjeta se pliega** («Plegar / Abrir», con
+  `aria-expanded`) y su título dice «✓ Completa» o «Faltan N datos». Al
+  agregar a alguien, las demás se pliegan solas.
+- **Lo opcional, plegado**: la alimentación y «Condición y accesibilidad» son
+  un `<details>` que dice en su título qué tiene («(no requiere)»,
+  «(desayuno, cena)») y se abre solo si ya tiene algo o si adentro hay un
+  error. El seguro y la responsabilidad: una frase corta en la casilla y el
+  texto entero en «Leer el texto completo» (`#acepta-seguro-texto`, el mismo
+  que arma `pintarSeguro()` y cuya versión guarda la base).
+- **El borrador, en el aparato** (`localStorage`, `metro_borrador_v1`): todo
+  lo escrito de cada persona (`estado()` / `restaurar()` de su tarjeta), la
+  delegación y el pago, **sin las fotos, los documentos ni el comprobante**
+  (no caben y no deben quedar ahí) **ni las casillas de aceptar**, que se
+  vuelven a marcar. Se guarda al escribir y al cerrar la página; al volver,
+  «Tienes una inscripción a medio llenar» ofrece «Seguir donde quedé» o
+  «Empezar de nuevo» (mientras no se elige, no se pisa). Se borra al
+  mandarla; uno de más de 60 días se ignora. No hay aviso del navegador al
+  cerrar (`beforeunload`): con el borrador no se pierde nada, y el sitio no
+  usa los diálogos del navegador. La política de privacidad lo dice.
+- **En el celular**: el correo y el teléfono con su `autocomplete` y su
+  teclado; el nombre sigue con `autocomplete="off"` porque abajo sale la
+  lista de FIDE.
+- **En inglés y en francés**, con el mismo botón de idioma de la página del
+  torneo (`js/idioma-pagina.js`, la misma clave `metro_idioma_v1`: quien lo
+  eligió allá llega con su idioma). Los textos están en
+  `js/inscripcion-metropolitano-en.js` y `-fr.js`, más el encabezado y el pie
+  de `js/metropolitano-en.js` y `-fr.js`. Lo que se arma con datos («Faltan
+  3 datos», «1. Ana Mora: Falta el sexo.», «Paga ₡14 950 por SINPE Móvil:»,
+  las fechas del resumen) se traduce con **patrones**, nuevos en
+  `idioma-pagina.js`: si un texto no está en el mapa, una RegExp que calza
+  con el texto entero arma su traducción, y una función puede traducir un
+  pedazo con `t()`. Para eso cada frase que se junta con otra va en su propio
+  `<span>` (los avisos del total, las frases de un mismo campo). Las fechas y
+  los nombres de los países (`Intl.DisplayNames`) se pintan en el idioma de
+  ahora; las provincias y los cantones son nombres propios
+  (`data-no-traducir`); las condiciones del hospedaje las pinta en cada
+  idioma `js/metropolitano-hospedaje.js`.
+- **Lo que se manda y se acepta sigue en español**: la base guarda las
+  claves de siempre (`B`, `sinpe`…) y la versión del texto en español; el
+  inglés del seguro dice que es una traducción para entenderlo.
+- **El traductor no se traduce a sí mismo**: su propio cambio vuelve por el
+  `MutationObserver`, y un patrón calzaba con el texto ya traducido (salía
+  «personne sans nom  :», con dos espacios, y al volver al español quedaba
+  el francés como «original»). Ahora recuerda lo que puso (`puestos`) y no lo
+  toca otra vez. También anota lo que queda igual en los dos idiomas
+  («PayPal», «Total: $45.00»), y `IdiomaPagina.actual.traducidos()` le dice
+  al verificador qué nodos ya están en el idioma.
+- `verificar-metropolitano.js` llena una inscripción entera **en inglés y por
+  pasos** (Siguiente que no avanza y dice todo, la frase en el campo que se
+  va al corregir, el resumen y la confirmación), revisa en cada paso que nada
+  quede en español (un nodo que el idioma no tocó y no está en el mapa; los
+  datos de prueba no cuentan), prueba el borrador en un aparato aparte y un
+  grupo a medias en francés con el aviso de quitar a alguien. Se rompió a
+  propósito el mapa (una entrada menos) y el guardado del borrador, y saltó.
+
+### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
+
+Pedido del dueño: «hazlos todos de una vez» (las siete mejoras propuestas) y
+«agregar la opción de árbitro también, para saber si necesita hospedaje».
+Migraciones 20261105044741 a 20261105045527.
+
+#### El árbitro
+
+- **Se inscribe como el entrenador**: el ID FIDE si tiene (se busca igual por
+  el nombre), no elige torneo ni paga, y pide hospedaje, alimentación y
+  parqueo como cualquiera. En una delegación, «+ Árbitro», y el delegado puede
+  ser «Delegado y árbitro».
+- La base lo acepta en `rol` (`arbitro`) y en `interno.metropolitano_persona`.
+  En el gafete lleva su franja propia (`#7a2e0e`, blanco encima a 9,4 a 1), en
+  el Drive su carpeta «Árbitros» (fuera de una delegación), en la lista de
+  inscritos su filtro y su cifra, y en los correos «Árbitro» o «Árbitra».
+
+#### El cupo del hospedaje
+
+- **Las camas se cuentan noche por noche**, no por persona: quien se queda dos
+  noches y quien se queda seis ocupan lo mismo la noche en que coinciden.
+  `interno.metropolitano_noches()` cuenta del 20 de diciembre al 2 de enero a
+  quien pidió hospedaje (más sus acompañantes) y a los titulados invitados (del
+  día de llegada al de salida); una inscripción anulada o con el pago
+  rechazado no ocupa cama, igual que en el parqueo.
+- **Administración pone las camas** (`metropolitano_hospedaje`, una fila con
+  su bitácora; `metropolitano_hospedaje_configurar`); vacío es sin tope, que es
+  como estaba. No se pueden poner menos que las ya ocupadas en alguna noche.
+- **La base no deja pasar una noche llena**: `metropolitano_inscribir` bloquea
+  la fila de las camas y suma lo de todo el envío; el mensaje dice qué noche y
+  cuántas quedan. A los titulados invitados no se les niega (los invita la
+  organización), pero ocupan su cama.
+- **La página** lee `metropolitano_hospedaje_ver()` (sin cuenta): cuántas
+  quedan cada noche, y si las noches del torneo (del 25 al 29) están todas
+  llenas. Llenas, deja de ofrecer el hospedaje y lo dice; si no, avisa antes de
+  mandar cuando las fechas elegidas tocan una noche sin camas.
+
+#### La logística en números
+
+- `metropolitano_logistica()` (solo administración) cuenta **en la base**
+  (nunca bajándose la tabla para sumar en el navegador): quién duerme cada
+  noche (inscritos, acompañantes y titulados), los desayunos, almuerzos y cenas
+  de cada día (los titulados invitados, todos los días de su estadía), las
+  dietas, la condición y accesibilidad, los traslados del aeropuerto con su
+  vuelo y las llegadas de otro país por día. En la lista de inscritos, en
+  tablas y en un Excel con una hoja por tabla (`js/tabla-excel.js`).
+- Los acompañantes que no se inscriben aparte duermen, pero sus comidas no se
+  piden: la página lo dice.
+
+#### Swiss-Manager / chess-results
+
+- «Jugadores para Swiss-Manager»: un Excel con una hoja por torneo (A, B, U14
+  y Blitz), las columnas que importa Swiss-Manager (No., Name, FIDE-ID, Fed,
+  Title, Rtg, Sex, Birth, Club) y, aparte, el código MET-… y el estado del
+  pago. El nombre es el de FIDE si lo tiene; el Elo, el estándar en los
+  clásicos y el de blitz en el blitz; el sexo con la «w» de FIDE; ordenado por
+  Elo. Solo las activas con el pago no rechazado.
+
+#### La acreditación
+
+- `metropolitano-acreditacion.html` (solo administración, en el celular de la
+  entrada): se escanea el QR del gafete con la cámara —`BarcodeDetector`, el
+  lector del navegador; el de un jugador lleva su nombre como en FIDE y se
+  busca por él— o se busca a cualquiera por su nombre, su código MET-…, su
+  documento o la placa. La tarjeta dice si el pago está verificado (en grande
+  si no), el hospedaje, el parqueo, el responsable de un menor y la
+  accesibilidad; «Llegó» lo anota la base (`metropolitano_acreditar`, con
+  quién y a qué hora) y se puede deshacer.
+- La lista se vuelve a leer cada 30 segundos: varios celulares en la entrada
+  ven lo mismo. Abajo, «Quién falta por llegar», por torneo y por rol.
+- Es la cuarta página con la cámara encendida en `_headers` (y
+  `verificar-camara-tablero.js` lo sabe). Sin `BarcodeDetector` (Safari en
+  iPhone, por ahora), se busca a mano.
+
+#### Los correos del pago
+
+- **Un envío se paga una sola vez**: verificar o rechazar el pago de alguien de
+  una delegación lo hace para todos los que pagan en ella
+  (`metropolitano_revisar`), con la misma nota.
+- **A quien mandó el envío le llega un correo** cuando el pago queda
+  verificado, o rechazado con el motivo (la nota de la organización) y el
+  botón para subir otro comprobante. Uno por estado: si se rechaza, se corrige
+  y se verifica, llegan los dos. El trigger `metropolitano_pago_avisa` llama a
+  la Edge Function enseguida (y pg_cron reintenta cada 10 minutos); la función
+  toma lo pendiente con `metropolitano_avisos_tomar()`, en un solo update, para
+  que nunca salga dos veces. Las columnas `pago_aviso_*` dicen qué se avisó y
+  si falló; en la lista de inscritos, «Correo del pago».
+
+#### Corregir la inscripción
+
+- **Cada envío tiene un enlace secreto** (`metropolitano_enlaces`: 64 hex, en
+  una tabla que nadie lee desde afuera, ni administración por la RLS). Sale al
+  terminar la inscripción («Guarda este enlace») y en los correos de quien la
+  mandó. El secreto va detrás del `#` (`metropolitano-mi-inscripcion.html#t=…`):
+  no viaja al servidor ni queda en sus registros.
+- **Con él se corrige lo que no cambia el precio ni el torneo**
+  (`metropolitano_corregir`): el correo y el teléfono, la emergencia, el viaje,
+  las fechas del hospedaje (con las camas vueltas a contar) y de la
+  alimentación, la dieta, la foto del gafete, la placa, y se sube otro
+  comprobante (el pago vuelve a «por revisar» y se le vuelve a avisar). Todo o
+  nada. El nombre, el ID FIDE, el torneo y el rol, con la organización.
+- **Sin el enlace**, se pide con el código MET-… y el correo de quien mandó el
+  envío (`metropolitano_pedir_enlace`, con el freno de las solicitudes): la
+  respuesta es la misma coincida o no, para no decir qué correos existen, y el
+  enlace llega por correo.
+- Hasta el 26 de diciembre, cuando cierra la inscripción (después, el bucket
+  ya no recibe archivos). La página va en español.
+
+#### ¿Quién viene?
+
+- Una ficha en la página del torneo con los jugadores de cada torneo, por Elo,
+  con su título, su federación y su delegación o club
+  (`metropolitano_quien_viene()`, sin cuenta). **Con su nombre, solo quienes
+  dieron el permiso de publicidad**; los demás solo se cuentan («y 3 más que
+  no autorizaron publicar su nombre»). Nada de contactos, documentos ni
+  fotos. En español, inglés y francés (`js/metropolitano-quien-viene.js`, que
+  se pinta solo en cada idioma).
+- La política de privacidad dice lo que se publica, el enlace para corregir y
+  la hora de llegada que se anota en la entrada.
+
+`verificar-metropolitano.js` prueba cada una: el árbitro de punta a punta, la
+noche sin camas y el hospedaje lleno, el enlace al terminar, corregir (lo que
+se manda, el comprobante subido, el pago por revisar) y pedir el enlace, la
+acreditación con un lector de QR de prueba, «¿Quién viene?» en español y en
+inglés, las camas, la logística y el Excel de Swiss-Manager en la lista de
+inscritos, y los correos del pago y del enlace con el mismo código de la Edge
+Function. En la base se probó, dentro de transacciones que se deshacen, que una
+noche llena no deja pasar, que el árbitro entra con su enlace, que corregir
+rechaza un correo malo y un comprobante que no existe, y que pedir el enlace
+solo marca el envío cuando el correo coincide.
+
+### Los menús de la alimentación
+
+Antes la alimentación era tres casillas (desayuno, almuerzo, cena) y una
+solicitud: la organización confirmaba el costo por correo. Ahora administración
+arma el menú de cada comida y quien se inscribe elige y paga con la
+inscripción. Migración `20261105162311_metropolitano_menus`.
+
+- **«¿Va a necesitar alimentación durante el torneo?»: Sí, Aún no lo sé o No**
+  (`alimentacion`), y se responde siempre (a los GM, IM y WGM invitados no se
+  les pregunta: la organización se la da).
+  - **Sí**: marca las comidas y los días, y de cada comida que tiene menú
+    elige **el plato y quién se lo prepara**. Se cobra por día con la
+    inscripción.
+  - **Aún no lo sé**: se le pregunta si quiere ver las opciones y sus precios;
+    con «Sí, quiero verlas» se muestran los menús **solo para mirar**, con
+    «Por ahora no» se sigue. Marca las comidas y los días que **podría**
+    necesitar (`tal_vez`), sin pagar ni reservar nada: es lo que alimenta la
+    estimación de los platos de más.
+  - **No**: no se despliega nada.
+- **Quién prepara**: las cocinas (`metropolitano_menu_cocinas`: la soda X, la
+  cocinera Y) las agrega administración. Cada plato (`metropolitano_menu`) es
+  de una cocina (sin cocina, «La organización») y tiene su nombre, su
+  descripción, su foto y su **precio por día**. El mismo plato de dos cocinas
+  son dos filas, cada una con su precio: la inscripción las junta por nombre en
+  una tarjeta y se elige quién lo prepara (`js/metropolitano-menu.js`, una sola
+  copia, en español, inglés y francés como `js/metropolitano-hospedaje.js`).
+- **El costo lo recalcula la base** (`interno.metropolitano_menu_costo`): el
+  plato por los días, del primero al último incluidos, con el precio que tiene
+  la base, nunca el que mandó la página. Se suma después del código de
+  descuento (que es de la inscripción, como el parqueo) y antes del IVA. Se
+  guarda lo elegido **con el precio de ese momento** (`menu`, `comidas_usd`):
+  un precio nuevo vale para las inscripciones que vienen. Una comida sin
+  platos sigue como antes, una solicitud sin costo. Las mismas cuentas en
+  `MetropolitanoReglas.precio()` (líneas `COMIDA`) para el total de la página.
+- **`metropolitano_inscribir` se cambió leyendo su definición vigente** y
+  reemplazando cuatro pedazos exactos (si alguno no estaba tal cual, la
+  migración se detenía sin cambiar nada), en vez de copiar sus 400 líneas a
+  mano: copiar a mano es donde se cuela un cambio sin querer. La definición
+  entera queda en el retrato del esquema.
+- **Las fotos van en el bucket público `metropolitano-menu`** (las ve quien se
+  inscribe sin cuenta; 1 MB, solo JPG, PNG o WebP: un SVG puede llevar
+  código). Las sube, cambia y borra solo administración; una foto de más de 1
+  MB se achica en el navegador antes de subirla.
+- **Un plato que alguien ya eligió no se borra**: deja de ofrecerse (su
+  inscripción lo nombra). Tampoco una cocina con platos. Las dos tablas tienen
+  su bitácora (`auditar`): los precios son dinero.
+- **«Corregir la inscripción» no cambia una alimentación con costo**, ni agrega
+  una comida cuyo menú se cobra: cambiaría el monto ya pagado. Lo hace cumplir
+  un trigger (`metropolitano_menu_fijo`), que compara las comidas como
+  conjunto, y el mensaje manda a escribir a la organización.
+- **La estimación**, en la lista de inscritos (`js/metropolitano-menu-admin.js`
+  con `metropolitano_menu_admin()`): por día y comida, los platos ya pagados
+  de cada cocina, cuántas personas dijeron «Aún no lo sé» y, con el porcentaje
+  que se elija de ellas (50 % de entrada), los platos de más sugeridos y el
+  total a preparar; también en Excel. Cuenta las inscripciones activas con el
+  pago no rechazado.
+- El correo de confirmación dice cada plato con quién lo prepara, los días y lo
+  que cuesta, lo pedido sin menú como solicitud y «Aún no lo sabe» con a quién
+  escribir (Edge Function `metropolitano-correo`, versión 3).
+
+`verificar-metropolitano.js` lo prueba: las tres respuestas, ver los menús sin
+elegir con «Aún no lo sé», el mismo plato de dos cocinas en una tarjeta con su
+foto, el plato que falta elegir, el total por los días (y que cambia con los
+días), el resumen, lo que se manda en cada caso, el menú en inglés, la
+administración (platos, cocinas, la estimación con dos porcentajes) y el
+correo. Rompiendo a propósito la cuenta de los días, saltan tres
+comprobaciones. En la base se probó, en transacciones que se deshacen, cada
+camino de la inscripción (sin plato, con plato, «aún no lo sé» con y sin
+comidas, «sí» sin comidas) y el trigger de corregir en seis casos.
+
+### La página del Metropolitano 2026
+
+`metropolitano-2026.html` (pública, se indexa) junta todo el torneo, como la
+del Centroamericano: la portada con el diseño de las bases, «Hoy en el torneo»
+con la cuenta regresiva a la próxima ronda (los números cambian cada segundo y
+no se leen; la frase del lector de pantalla cambia cada minuto) y las fichas:
+inscripción, bases, categorías y ritmos, calendario, costos y pago, premios,
+lo esencial del reglamento, resultados en vivo, partidas en vivo, la sede, el
+grupo de WhatsApp y el contacto. Cada ventana es un `<dialog>` que se abre
+también con su dirección (`#calendario`, `#premios`…). Verificador:
+`node herramientas/verificar-todo.js metropolitano`.
+
+- **Todo lo del torneo sale de `js/metropolitano-reglas.js`**, la misma copia
+  que usa la inscripción: categorías, ritmos, horarios, costos, métodos de
+  pago y premios (`PREMIOS`). `rondas()` da el día y la hora de verdad de cada
+  ronda (UTC−6), para la cuenta regresiva y para «Agregar a mi calendario»
+  (`js/calendario-ics.js`, `armarHoras`, con un aviso 30 minutos antes; todo
+  el torneo o una categoría).
+- **Los resultados y las partidas en vivo salen de su tarjeta en «Torneos»**
+  (`salas_torneo`, clave `metropolitano-2026`, tipo «enlaces»): cuando
+  administración le agrega en `admin.html#torneos` los enlaces de chess-results
+  y la transmisión de Lichess, sus fichas se encienden solas; mientras tanto
+  dicen «Pronto». Con varias categorías en chess-results, la ficha abre una
+  ventana para elegir. La misma tarjeta es la que sale en
+  `torneos-en-vivo.html`, con la información, la inscripción y las bases.
+- **Lo que las bases no traen no se inventa**: no hay hoteles (los del
+  Centroamericano eran los oficiales de ese torneo, con sus precios) ni
+  horarios de la sede. La imagen para compartir es la del logo y las hojas de
+  las bases (`img/metropolitano-2026/compartir.jpg`, en `IMAGEN_PROPIA` de
+  `verificar-metadatos.py`).
+
+#### En inglés y en francés, con los paseos y los juegos del Centroamericano
+
+Pedido del dueño: la página del Metropolitano también en inglés y francés, con
+«Qué hacer en el tiempo libre» y «Mientras esperas» como en el
+Centroamericano, y lo que todavía no existe a la vista pero bloqueado.
+
+- **El idioma lo cambia `js/idioma-pagina.js`**, el motor del Centroamericano
+  sacado aparte: un mapa de cada texto del HTML en español a su traducción
+  (`js/metropolitano-en.js`, `js/metropolitano-fr.js`, en `textos`), el botón
+  que dice el idioma de ahora y `?lang=en` o `?lang=fr` para compartir el
+  enlace ya traducido. Lo que arma `js/metropolitano-2026.js` con datos (las
+  tablas, las fechas, la cuenta regresiva, los costos) va `data-no-traducir`
+  y se vuelve a pintar con sus textos (`dinamico` de los mismos archivos, con
+  las claves de `TX.es`) y las fechas con el formato de cada idioma, siempre
+  en hora de Costa Rica. La ventanita de documentos toma el idioma de
+  `<html lang>`.
+- **El Centroamericano todavía tiene su copia del motor**
+  (`js/centroamericano.js`): se está jugando del 1 al 9 de noviembre y no se
+  toca su página en pleno torneo. Pasado el 9, se pasa a `idioma-pagina.js` y
+  sus paseos a `js/paseos-sabana.js`: así queda una sola copia de cada cosa.
+- **Los paseos son los del Centroamericano** (los dos torneos se juegan en La
+  Sabana), con sus traducciones, en `js/paseos-sabana.js`: lista, filtros y
+  enlaces al mapa en los tres idiomas. Sin hoteles: los del Centroamericano
+  eran los oficiales de ese torneo, y las bases del Metropolitano no traen
+  ninguno. El aviso de volver a tiempo dice el tiempo de espera de estas
+  bases (30 minutos los clásicos, 3 el blitz).
+- **«Mientras esperas», los mismos juegos**, abiertos encima. Batalla naval y
+  «Aprende a jugar» se abren como invitado con `?invitado=metropolitano` solo
+  del 26 al 30 de diciembre (`EVENTOS` de `js/invitado-centroamericano.js`,
+  sin la cuenta gratis de 5 días, que es del Centroamericano). Los
+  «Ejercicios de la ronda» no van ahí: todavía no existen.
+- **Lo que viene, abajo y bloqueado**: «Pronto en esta página», con
+  «Partidas en vivo» y «Ejercicios de la ronda», cada una con su candado y
+  «Pendiente», sin `href` pero alcanzable con Tab. «Partidas en vivo» se
+  enciende sola cuando administración agrega la transmisión de Lichess en
+  «Torneos»; los ejercicios se encienden cuando se armen.
+- `herramientas/verificar-metropolitano.js` cambia la página a inglés y a
+  francés y falla si queda un solo texto en español fuera de lo que se pinta
+  con datos (se rompió a propósito quitando una traducción: salta).
+
+#### La tarjeta en «Torneos», con el diseño de las bases
+
+Pedido del dueño: que la tarjeta del Metropolitano en `torneos-en-vivo.html`
+(y en la vista previa de `admin.html#torneos`) lleve el diseño del torneo,
+como la del Centroamericano. Es una portada más en `PORTADAS` de
+`js/salas-torneo.js` (`metro-sala` en `css/styles.css`, que cargan las dos
+páginas): las hojas de las bases arriba y abajo, el logo con el Estadio
+Nacional, el azul de su letra y la marca de agua suave. Siempre blanca, también
+en el modo oscuro, como las bases. Sus botones no sacan a nadie del sitio: las
+bases llevan a `metropolitano-2026.html#bases` y chess-results a
+`#resultados`, que la página abre encima.
+
+#### Los titulados: hospedaje y alimentación de la organización
+
+Pedido del dueño: a los grandes maestros no se les pregunta el hospedaje ni la
+alimentación, que les da la organización. Vale para los tres títulos que las
+bases dejan sin pagar y con hospedaje y alimentación: **GM, IM y WGM**
+(`TITULOS_GRATIS`). En cuanto el ID FIDE elegido trae uno de esos títulos (y
+juega), la tarjeta:
+
+- **esconde el hospedaje y la alimentación** («Invitado titulado»: la
+  organización se los da según las fechas de su vuelo) y manda `hospedaje`
+  falso y ninguna comida;
+- **si viene de otro país, pide solo su viaje**: el día de llegada y el de
+  salida como en el tiquete, el número de vuelo, si necesita transporte del
+  aeropuerto al Estadio Nacional, la foto del tiquete aéreo y la del
+  pasaporte (carpeta `documento/` del bucket privado), y su correo y
+  teléfono aunque venga en un grupo;
+- **si es de Costa Rica, pide el día en que llega al Estadio Nacional y el día
+  en que sale** (con eso la organización le reserva el hospedaje y la
+  alimentación), sin vuelo, traslado, tiquete ni pasaporte; la provincia y el
+  cantón, como a todo el que viene de Costa Rica.
+
+La foto tamaño pasaporte se le pide a todos, titulados o no, de afuera o de
+Costa Rica: toda inscripción lleva gafete con su foto, y la base no acepta una
+persona sin ella.
+
+La base lo exige a los titulados de afuera (migración
+`metropolitano_titulados`): sin vuelo, tiquete, pasaporte o contacto, no
+entra. Al de Costa Rica, sin los dos días (diciembre de 2026 o enero de 2027,
+la salida después de la llegada), tampoco (`metropolitano_titulados_nacionales`). El título lo trae la búsqueda en FIDE; la lista de inscritos lo
+muestra con el enlace a su perfil para confirmarlo, y el tiquete y el
+pasaporte junto a la foto.
+
+#### Las inscripciones en el Drive
+
+Pedido del dueño: todo lo que se sube (fotos y documentos) se va guardando en
+un Drive, ordenado por torneo y, si es una delegación, en su carpeta:
+
+    Inscripciones Metropolitano 2026 / Torneo A | Torneo B | Torneo U14 | Torneo Blitz /
+        MET-0012 - Mora Solís, Ana / Foto.jpg · Comprobante de pago.pdf · Ficha de inscripción.txt
+    Inscripciones Metropolitano 2026 / Delegación - Club Ajedrez Heredia /
+        Comprobante de pago.pdf
+        MET-0013 - Rojas Vega, Carlos (Delegado) / …
+        MET-0014 - Mora, Andrea (Torneo B) / …
+    Inscripciones Metropolitano 2026 / Entrenadores, acompañantes y delegados / …
+
+- **El número MET-… va delante**: en el Drive, ordenadas por nombre, quedan
+  en el orden en que se inscribieron. Un jugador va en la carpeta de su
+  clásico (o en «Torneo Blitz» si solo juega el blitz). El comprobante de una
+  delegación es uno solo y va a la carpeta de la delegación. Cada persona
+  lleva su foto, su tiquete y su pasaporte (los titulados de afuera) y una
+  ficha en texto con todos sus datos.
+- **El mismo camino que los JDN y el Centroamericano**: el Drive lo toca un
+  Apps Script de la dueña del Drive (`documentos/metropolitano-2026/puente-drive.gs`),
+  que se instala una vez; su dirección y su secreto se pegan en
+  `metropolitano-inscritos.html` («Inscripciones en el Drive» → «Conectar con
+  Drive»), se prueban y van a la bóveda (`metropolitano_drive_*`, solo
+  `service_role`). Los archivos los baja del bucket privado la Edge Function
+  `metropolitano-drive` (con la clave de servicio) y se los pasa al puente.
+- **Cada 10 minutos, sola** (pg_cron `metropolitano-drive` →
+  `interno.metropolitano_drive_tocar()`, que llama a la función con pg_net y
+  el aviso de la bóveda) si el Drive está conectado y falta alguna. Y a pedido:
+  «Mandar al Drive las que faltan». La fila guarda `drive_en` o el
+  `drive_error`; lo que falló se reintenta, después de las que nunca se
+  intentaron.
+- **La copia buena es la base**: los archivos siguen en el bucket privado; el
+  Drive es la copia ordenada para la organización. Una inscripción anulada no
+  se manda. La política de privacidad lo dice.
+- La forma de las carpetas la decide la función (`carpetasDe`), y
+  `verificar-metropolitano.js` la prueba con el mismo código.
+
+#### Los correos de confirmación
+
+Pedido del dueño: al inscribirse, un correo de confirmación.
+
+- **Quién lo recibe**: el correo del envío (la persona sola, o quien inscribe
+  la delegación) recibe uno con todas las personas, el código MET-… de cada
+  una y el total; cada integrante que dejó un correo suyo, distinto, recibe el
+  suyo («… te inscribió»). Una dirección nunca recibe dos del mismo envío. Lo
+  arma `supabase/functions/metropolitano-correo/correo.ts`, sin red, y el
+  verificador lo prueba con el mismo código.
+- **Qué dice**: el rol, los torneos y el ID FIDE, el monto (con el IVA si pidió
+  factura) y que el pago está por revisar, el hospedaje (de la organización
+  para los titulados) con lo esencial de sus condiciones —la puerta a las
+  10:30 p.m. y la ropa de cama— y el enlace a todas, el parqueo con su placa,
+  «Mi ronda y mi mesa» de cada jugador (el mismo enlace del QR del gafete), la
+  página del torneo, el grupo de WhatsApp y a quién escribir para corregir.
+  Lleva la franja de Ajedrez Integral (`marca-correo.ts`, dentro de su tabla:
+  una fila suelta la botan muchos programas de correo). Sale de
+  `informes@ajedrez-integral.com` con el nombre «Metropolitano 2026», y
+  contestarlo le escribe a `metropolitano@fcacostarica.com`.
+- **Cómo sale**: la Edge Function `metropolitano-correo` (verify_jwt en false).
+  La base la llama apenas se guarda una inscripción: el trigger
+  `metropolitano_correo_avisa`, por sentencia y una sola vez por transacción
+  (una marca con `set_config`), encola el pedido en pg_net, que sale solo si la
+  inscripción se guardó. Cada 10 minutos pg_cron vuelve a llamarla para lo que
+  no salió, hasta 3 intentos. Trae el secreto `metropolitano_correo_aviso` de
+  la bóveda.
+- **Nunca dos veces**: la función de inscribir mete a cada persona de una
+  delegación con su propio insert, y dos llamadas (el trigger y pg_cron)
+  pueden coincidir. Por eso la función «toma» lo pendiente en un solo update
+  (`confirmacion_tomado`) antes de mandar: otra llamada que corra a la vez ya
+  no ve esas filas. Una tomada hace más de 5 minutos se puede volver a tomar.
+- **Si no sale**: queda `confirmacion_error` con el motivo (también si Resend
+  lo descartó porque la dirección rebotó antes, `envioFallido`) y se reintenta.
+  Si sale el del envío, se marca toda la delegación (`confirmacion_en`); el
+  correo propio de un integrante que falla se anota y no se reintenta.
+- **En la lista de inscritos**: cada inscripción dice cómo va su correo
+  («Por mandar», «Enviado el …» o el error), las cifras cuentan los que no
+  salieron, y «✉ Reenviar el correo de confirmación» lo vuelve a mandar (a la
+  delegación entera, si es de una), solo para administración.
+- El mensaje final de la inscripción avisa que el correo llega en un momento y
+  que se revise el correo no deseado.
+- Probado: sin sesión ni secreto, la función contesta 401; llamada por la base
+  con el secreto, 200 sin nada pendiente.
+
+#### Las condiciones del hospedaje
+
+Pedido del dueño: el hospedaje es dentro del Estadio Nacional, una
+instalación pública, y tiene condiciones estrictas que la persona tiene que
+saber antes, para que después no diga que no sabía (si llega después de las
+10:30 p.m., no entra a dormir).
+
+- **El texto vive en un solo lugar**, `js/metropolitano-hospedaje.js`, en
+  español, inglés y francés: lo usan la inscripción y la página del torneo.
+  Cambiar una condición sube `VERSION`.
+- **Las condiciones del dueño**: la puerta se cierra a las 10:30 p.m. y
+  después nadie entra ni sale; silencio; no se camina alrededor del estadio;
+  no se entra a la cancha; se da solo el espacio y la cama, sin ropa de cama
+  ni cortinas (hay que traer sábanas, almohada, cobija o saco de dormir y
+  toalla). A los invitados especiales (GM, IM y WGM) la organización les da
+  la ropa de cama; todas las demás condiciones les aplican igual.
+- **Las que se agregaron para la convivencia**, propuestas y a confirmar con
+  la organización:
+  - no se fuma ni se vapea en el estadio (Ley 9028), ni alcohol ni drogas;
+  - no se cocina ni se usan aparatos de calor en los dormitorios, y nada se
+    pega en las paredes;
+  - la basura va a los basureros, y lo dañado lo paga quien lo dañó;
+  - no hay visitas ni mascotas;
+  - los menores van siempre con su responsable o con su delegado;
+  - las pertenencias son de cada quien;
+  - se siguen las indicaciones de la organización y de la seguridad;
+  - quien no cumpla puede perder el hospedaje sin devolución.
+- **En la inscripción** se muestran, en un cuadro que se desliza, a quien pide
+  hospedaje y al titulado invitado (que duerme ahí aunque no lo pida), con la
+  casilla obligatoria «Leí y acepto…», persona por persona. El resumen lo
+  repite.
+- **La base lo exige** (migración `metropolitano_condiciones_hospedaje`):
+  sin `acepta_hospedaje`, a quien pide hospedaje o al GM, IM o WGM no los
+  deja pasar, y guarda `acepta_hospedaje` y `hospedaje_version`. Probado con
+  un pedido anónimo: un IM sin aceptar se rechaza y aceptando entra con la
+  versión.
+- **En la página del torneo**, la ficha «Hospedaje en el Estadio Nacional»
+  abre las mismas condiciones encima, para leerlas antes de decidir.
+- La lista de inscritos dice en cada uno si las aceptó (y en el CSV).
+
+#### El parqueo
+
+Pedido del dueño: en la inscripción, «¿Necesita parqueo?», con el precio que
+pone administración y la placa del vehículo, que es la que entra; y que
+administración decida cuántos espacios hay, y que al llenarse la oferta
+desaparezca.
+
+- **Lo configura administración** en `metropolitano-inscritos.html`, sección
+  «🚗 Parqueo»: el precio por vehículo (en dólares), los espacios y si se
+  ofrece. Va en `metropolitano_parqueo`, una sola fila que nadie escribe desde
+  afuera: la escribe `metropolitano_parqueo_configurar()` (solo
+  administración), con su bitácora (`interno.auditar`, en `VIGILADAS`). Los
+  espacios no pueden quedar por debajo de los ya tomados.
+- **La página de inscripción** pregunta al cargar a
+  `metropolitano_parqueo_ver()` (sin cuenta): si se ofrece, su precio y
+  cuántos quedan. Si no se ofrece, se llenó o la base no contesta, la casilla
+  no aparece. Con 20 espacios o menos, dice cuántos quedan. La placa se pide
+  al marcarla y se guarda como la guarda la base: sin espacios ni guiones, en
+  mayúscula (`bcd-123` → `BCD123`).
+- **Se paga con la inscripción**: el precio se suma a lo de esa persona
+  después del código de descuento (el código es de la inscripción, no del
+  parqueo) y antes del IVA, en `MetropolitanoReglas.precio()` (`parqueo`,
+  `placa`) y en `metropolitano_inscribir()` con las mismas cuentas. Lo puede
+  pedir cualquiera: jugador, entrenador, acompañante o delegado; a un titulado
+  que no paga la inscripción, el parqueo sí se le cobra.
+- **Una placa es un espacio**: no puede ir dos veces en un envío (la página
+  y la base lo dicen) ni en dos inscripciones activas
+  (`metropolitano_una_placa`, índice único; anular la inscripción libera la
+  placa). Si vienen juntos, lo pide una sola persona.
+- **El cupo lo hace cumplir la base**: los espacios tomados son los de las
+  inscripciones activas con el pago no rechazado
+  (`interno.metropolitano_parqueo_usados()`), y `metropolitano_inscribir()`
+  bloquea la fila del parqueo (`for update`) antes de contar, así que dos
+  envíos a la vez no se pasan. Lleno, la base rechaza el envío con «Ya no
+  quedan espacios de parqueo» y la página deja de ofrecerlo.
+- **Para la entrada**: «Lista de placas para la entrada (CSV)» baja las
+  placas de las inscripciones activas, ordenadas, con su código, su nombre,
+  su teléfono y el estado del pago. La placa sale también en el detalle de
+  cada inscripción, en el CSV completo y en las cifras («Con parqueo»).
+- Probado en la base con un pedido anónimo y como administración, en una
+  transacción que se deshace: sin placa no entra; con 1 espacio, la primera
+  entra con los $5 sumados y la segunda recibe «Ya no quedan espacios»; lleno,
+  `metropolitano_parqueo_ver()` da `disponible: false`; sin cuenta no se
+  puede ver el estado ni configurarlo. La política de privacidad dice para
+  qué se guarda la placa.
+
+#### Mi ronda y mi mesa: el QR del gafete
+
+Pedido del dueño: el QR del gafete lleva a la ronda y la mesa del jugador, que
+cambian en cada ronda. **El QR no cambia nunca**: se imprime una vez con el
+nombre de la persona, y lo que cambia lo lee la página al abrirse.
+
+- **El QR de un jugador** lleva a
+  `metropolitano-2026#mi-ronda=<Apellidos, Nombre>`, con el nombre como en
+  FIDE (`nombre_fide`), que es como lo carga el árbitro en Swiss-Manager; sin
+  ID FIDE, el de la inscripción. Va sin tildes, para que el QR quede más corto
+  y se lea mejor (`qrDe()` en `js/metropolitano-gafete.js`). El de quien no
+  juega sigue llevando a la página del torneo. El nombre ya está impreso en
+  el gafete: el QR no publica nada que el gafete no diga.
+- **La página** (`js/metropolitano-mi-ronda.js`, ventanita «Mi ronda y mi
+  mesa» y su ficha en «Todo el torneo») le pide a la Edge Function
+  `sala-jugadores` —la misma del «Busca a tu jugador» del Centroamericano—
+  los torneos de la sala `metropolitano-2026` en cada modalidad (los
+  clásicos y el blitz): la lista de jugadores y la ronda emparejada más
+  reciente, leídas de chess-results. Busca a la persona por el nombre, sin
+  tildes, mayúsculas ni el orden de las palabras, y muestra en cada torneo
+  donde juega la ronda y la mesa en grande, el color, el rival con su Elo, la
+  hora de la ronda (de `MetropolitanoReglas.rondas()`), su puesto y el
+  enlace a la ronda en chess-results, que se abre encima. Con dos nombres
+  parecidos («Mora Solis» → Ana y Andrea) pregunta cuál; si no aparece, se
+  escribe otro nombre. Mientras está abierta se vuelve a leer cada minuto.
+- **Sin torneos en la sala** (antes de que administración agregue los
+  enlaces de chess-results en `admin.html#torneos`), dice que los
+  emparejamientos salen ahí en cuanto el árbitro publique la ronda 1. No hace
+  falta nada más: con los enlaces puestos, funciona sola.
+- **Llegar por el QR no deja una entrada en el historial**: el nombre se
+  quita de la dirección (`#mi-ronda`) y cerrar la ventanita no saca a nadie
+  de la página. El nombre se recuerda en el aparato, solo como comodidad.
+- **El dorso de cada gafete es de esa persona** (`js/gafetes-dibujo.js`,
+  `g.qr`): su clave lleva el QR y cuántas filas tiene el horario. Antes la
+  clave del dorso era solo el color, y en el PDF de una delegación un
+  jugador del A + Blitz se quedaba con el fondo del dorso de uno del A solo
+  (otro alto de tabla).
+- El verificador lee el QR del dorso dibujado con un lector de verdad
+  (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
+
+#### Los códigos de descuento
+
+Pedido del dueño: la FCA dona inscripciones (en una rifa, en un evento) o da
+descuentos del 10 o del 20 %; quien lo ganó recibe un código y lo canjea en la
+inscripción.
+
+- **Solo administración los genera**, en `metropolitano-inscritos.html`
+  («Códigos de descuento»): el porcentaje (100 % es gratis), cuántos (de 1 a
+  100) y para qué o para quién, que queda anotado. Los arma la base
+  (`metropolitano_codigos_crear()`, `MET-XXXX-XXXX` al azar, sin letras que se
+  confunden) y la tabla `metropolitano_codigos` solo la lee quien administra:
+  nadie la escribe desde afuera (sin permisos de escritura ni `TRUNCATE`, que
+  se salta la RLS; migración 20261104180724). Se pueden anular mientras no se
+  usen. Está en `VIGILADAS` de la auditoría.
+- **Vale una sola vez**: lo garantiza el índice único de
+  `metropolitano_inscripciones.codigo_descuento` y la función lo deja gastado
+  con la inscripción que lo usó (`usado_por`); si dos envíos lo usan a la vez,
+  el segundo se deshace entero. La lista dice quién usó cada código.
+- **En el formulario**, la tarjeta de cada jugador trae «¿Tiene un código de
+  descuento?»: `metropolitano_codigo_ver()` dice si sirve y de cuánto (nada
+  más), y el total baja. La cuenta es la misma en la página
+  (`MetropolitanoReglas.precio`, `descuento`) y en la base: el porcentaje
+  sobre lo de esa persona, antes del IVA. Con 100 % no se pide pago. No
+  aparece para los GM, IM y WGM (ya no pagan) ni para quien no juega.
+
+#### Si vienes de otro país
+
+Pedido del dueño: una ficha con recomendaciones para entrar a Costa Rica, que
+diga que **no es información oficial** y que cada persona averigua y confirma
+lo suyo. La ventana `#ingreso` de `metropolitano-2026.html`:
+
+- **Sale de las fuentes oficiales**, leídas el 4/11/2026: los requisitos del
+  art. 42 de la Ley 8764 tal como los publica Visit Costa Rica (ICT) —pasaporte
+  legible por máquina, visa si corresponde, boleto de salida, 100 dólares por
+  mes o fracción, sin impedimento—, la página de visas de Migración (la
+  excepción por visa o residencia de Estados Unidos, Canadá, el Reino Unido,
+  la Unión Europea y Schengen), sus contactos (1311 solo desde Costa Rica,
+  `visascr@migracion.go.cr`) y la fiebre amarilla del Ministerio de Salud.
+- **No dice qué países piden visa ni cuántos días se quedan**: esa lista la
+  cambia un decreto (las fuentes ya no coinciden entre sí: 90 o 180 días para
+  el primer grupo). La ficha manda a revisarlo en Migración.
+- Los enlaces de afuera son de sitios del gobierno (`.go.cr`) o del ICT y se
+  abren en otra pestaña: no se puede saber si se dejan mostrar en un marco.
+- La carta de invitación se le pide a la organización
+  (`metropolitano@fcacostarica.com`).
+
+#### Los documentos se abren encima
+
+Pedido del dueño: **ningún jugador sale nunca de la página para leer un
+documento**, ni tiene problemas para volver a donde está toda la información.
+En el celular, un PDF en otra pestaña es otra app (el lector de PDF, el
+navegador del WhatsApp) y volver es justo lo que no se sabe hacer. Por eso
+todo enlace con `data-visor="Título"` se abre en una ventanita encima de la
+página (`js/visor-documento.js`, que sirve para cualquier página):
+
+- **Las bases son una copia en el sitio**
+  (`documentos/metropolitano-2026/bases-metropolitano-2026.pdf`, bajada tal
+  cual de fcacostarica.com; es el documento de la FCA, así que no lleva
+  nuestra marca de agua). Un PDF de otro dominio no se puede leer desde la
+  página (CORS), y si la FCA lo cambia, se vuelve a bajar.
+- **El PDF lo pinta pdf.js**, página por página, del ancho de la ventana y
+  solo lo que está cerca de verse, con «−» y «+» para agrandar. El visor de
+  PDF del navegador en un marco no sirve: Chrome en Android no lo tiene y
+  Safari en el iPhone muestra solo la primera hoja. El texto de cada página
+  va también escrito, para el lector de pantalla.
+- **chess-results y la privacidad, en un marco**; Lichess, con su versión
+  para incrustar (`lichess.org/embed/broadcast/…`). Arriba queda siempre
+  «Bajar» o «Abrir aparte», por si un sitio no se deja mostrar.
+- **«Atrás» cierra la ventanita, no la página.** Abrirla deja una entrada en
+  el historial, y las ventanas de la página del torneo (`#costos`,
+  `#premios`…) también: antes cambiaban la dirección con `replaceState`, y
+  el «Atrás» del celular sacaba a la persona del sitio.
+- **Ctrl/⌘ + clic sigue abriendo otra pestaña**, para quien la quiere.
+- El QR del dorso del gafete lleva a la página del torneo, no al PDF.
+- En la inscripción, la privacidad, las bases y «toda la información del
+  torneo» también se abren encima: nadie pierde lo que llevaba escrito.
+
+## La inscripción configurable por evento
+
+Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
+mano —`inscripcion-metropolitano.html`, `inscripcion-jde.html`, la ventana
+de `jdn-pz-2026.html` (`js/jdn-pz-inscripcion.js`), `inscripcion.html` y el
+de `torneos-pareo.html`— y todos repetían lo mismo con variaciones: la
+categoría por el año de nacimiento y a qué torneo va, el cierre con su
+hora, qué campos se piden y cuáles son obligatorios, los valores por
+defecto y los textos. Ahora hay **un solo módulo**,
+`js/inscripcion-evento.js` (`window.InscripcionEvento`), que arma el
+formulario con una configuración y manda con `PareoPublicar.inscribir`
+(`js/pareo/publicar.js`) a la Edge Function `pareo-publicar`: queda en
+`pareo_preinscripciones` hasta que quien organiza la acepta en Pareo
+Integral, como antes.
+
+- **La configuración**: `torneo` (el id publicado al que va por omisión),
+  `abierta` y `hasta` (un día que entra completo), `cierre`
+  (`"AAAA-MM-DDTHH:MM"`, hora de Costa Rica: desde ese minuto, cerrada),
+  `categorias` (`{ nombre, desde, hasta, torneo, juegaEn }`, por AÑO de
+  nacimiento; `torneo` es un id o una clave de `torneos`, que la página
+  puede llenar después de buscar sus torneos), `ramaEnCategoria` («U16
+  Femenino»), `campos` (`nombre.forma` `"uno"` o `"apellidos"` →
+  «Apellidos, Nombre»; `nacimiento`, `sexo`, `categoria`, `institucion`
+  con `defecto`, `elo`, `fide` con `buscar` y `federacion`, `nota`; cada uno
+  con `pedir` y `obligatorio`), `declaraciones` (casillas obligatorias cuya
+  `nota` viaja en la nota, como «afiliado a la ADAPZ»), `notaFija`,
+  `conservar` (lo que se queda al inscribir al siguiente), `idioma` (`es`
+  o `en`), `textos` (cualquier texto del formulario) y `privacidad` (el
+  enlace del consentimiento, siempre a una página `.html` del sitio; por
+  omisión `privacidad.html#torneos`). Sin nada, es el formulario de siempre
+  de `torneos-pareo.html`. Con categorías por año, la fecha se pide y es
+  obligatoria y la categoría ya no se elige a mano.
+- **Incrustarla en una página de evento** son pocas líneas:
+  `<script src="js/pareo/publicar.js">`, `js/pareo/elo-nacional.js` (si se
+  busca el ID FIDE), `js/inscripcion-evento.js` y
+  `InscripcionEvento.montar(contenedor, { … })` desde el archivo de `js/` de
+  la página (nunca en un `<script>` escrito dentro: CSP). `prefijo` decide
+  los ids (`<prefijo>-nombre`…) para que dos formularios convivan.
+- **Dónde vive la configuración de un torneo, sin migración**: en
+  `pareo_publicados.datos.inscripcion` (jsonb), junto a `{ abierta, hasta }`.
+  Pareo la manda desde `t.inscripcionEvento` (aparte de `t.inscripcion`,
+  porque la casilla «Recibir inscripciones» de `js/pareo/pagina.js` vuelve
+  a escribir `t.inscripcion` entero y la borraría); `datosPublicos` solo
+  pasa las claves conocidas y, sin configuración, publica `{ abierta, hasta }`
+  igual que siempre. `torneos-pareo.html` la lee con
+  `InscripcionEvento.desdePublicado()`.
+- **La función no le cree al navegador**: `supabase/functions/pareo-publicar/inscripcion.ts`
+  limpia la configuración campo por campo al publicar (`limpiarInscripcion`:
+  solo claves conocidas, categorías con los años en orden y torneos que son
+  un id) y, al inscribir, vuelve a comprobar el cierre con su hora
+  (`cerrada`), lo obligatorio y la categoría por el año (`revisar`: la
+  categoría la pone el año, de lo que llega solo se respeta la rama; una
+  categoría que juega en otro torneo se rechaza). Un torneo sin
+  configuración acepta exactamente lo mismo que antes. La función se
+  despliega sola al entrar a `main`: hasta entonces, la de producción guarda
+  solo `{ abierta, hasta }` y la página usa el formulario de siempre.
+- **Se configura desde Pareo Integral** (ficha Archivos, «Inscripción
+  antes del torneo» → «Configurar el formulario»; `js/pareo/inscripcion-config.js`,
+  con una sola línea de enganche en `cajaInscripcion` de
+  `js/pareo/pagina-publicar.js`). Ahí se pone el cierre con hora, las
+  categorías por año (con «juega junto con»), si la rama va en la
+  categoría, qué se pide y qué es obligatorio, la escuela ya escrita, la
+  búsqueda del ID FIDE, el aviso de arriba y el idioma. Solo se guarda lo
+  que se aparta del formulario de siempre (`armar()`): sin nada distinto,
+  `t.inscripcionEvento` no existe y se publica `{ abierta, hasta }`.
+  «Volver al formulario de siempre» la borra entera.
+  - **Cada cambio se publica sin redibujar la ficha**
+    (`publicarConfigInscripcion`). Con `actualizarPublicado`, la respuesta
+    redibujaba la ficha y movía la caja: si llegaba mientras alguien
+    escribía un año, se perdían teclas y la categoría quedaba a medias
+    (la prueba lo vio fallar una de cada dos veces). Además salen de a uno:
+    si llega otro cambio mientras uno va en camino, se manda una vez más
+    con lo último, para que uno viejo no pise a uno nuevo. Si falla, se
+    deja al camino de siempre.
+  - **La caja sobrevive a los redibujos de la ficha** (abrir o cerrar la
+    inscripción, por ejemplo): se recuerda por torneo publicado, con lo que
+    se estaba escribiendo (una categoría sin año todavía no entra en la
+    configuración, pero no se borra), abierta o cerrada y con el foco donde
+    estaba.
+  - **La vista previa es el formulario de verdad**
+    (`InscripcionEvento.montar`), siempre abierto para ver los campos, y
+    **nunca manda nada**: el envío se ataja antes de llegar al formulario.
+  - Lo prueba `verificar-pareo-configurar-inscripcion.js` (con `CAPTURA=`
+    guarda una imagen de la caja).
+- **El ID FIDE solo** es el de la Eliminatoria JDN de Pérez Zeledón,
+  generalizado (`coincideFide`, con la federación del evento). La copia de
+  `js/jdn-pz-inscripcion.js` se borra cuando esa página pase al módulo.
+
+### Migrar por edición, nunca a medio evento
+
+**Un formulario vivo no se cambia mientras su evento recibe inscripciones.**
+Cada uno pasa al módulo nuevo en su **próxima edición**, cuando se arma la
+página del evento siguiente: cambiarlo a medio evento arriesga perder
+inscripciones de gente que ya está llenando, y lo que se rompe en un
+formulario no da ningún error. Este cambio (20/11/2026) no tocó ninguno:
+
+- **Eliminatoria JDN de Pérez Zeledón** (`jdn-pz-2026.html`,
+  `js/jdn-pz-inscripcion.js`; la eliminatoria es el domingo 22/11). En la
+  próxima edición: la página busca sus torneos como hoy
+  (`buscarTorneos`), llena `torneos: { U12, U20 }` y monta con
+  `categorias` (U12 2015-2020 → U12; U16 2011-2014 y U20 2007-2010 → U20,
+  con `juegaEn`), `ramaEnCategoria`, `cierre`, `nombre.forma: "apellidos"`,
+  `sexo` obligatorio, institución «ADAPZ» por defecto, `fide.buscar` y la
+  declaración de afiliado. Se borra el formulario del HTML y lo propio de
+  `js/jdn-pz-inscripcion.js` (queda `buscarTorneos`, que usan los gafetes).
+- **Metropolitano** (`inscripcion-metropolitano.html` y sus `js/`): no es una
+  inscripción a Pareo sino a su propia base, con pago, hospedaje, delegación
+  y factura. Lo que pasa al módulo en la próxima edición es lo común
+  —categoría por año, cierre, ID FIDE, textos en `en`— usando las cuentas de
+  `InscripcionEvento` (`categoriaDe`, `estado`, `coincideFide`); el envío
+  sigue siendo el suyo hasta que Pareo reciba esos datos.
+- **JDE** (`inscripcion-jde.html`, `js/inscripcion-jde*.js`): igual, sus
+  reglas de categorías y modalidades se pasan a la configuración en la
+  próxima edición; el resto (el Excel para Pareo) queda.
+- **`inscripcion.html`** (`js/inscripcion.js`): en su próxima edición, si
+  inscribe a un torneo de Pareo, se cambia por `montar()`.
+
+Al migrar uno, su verificador sigue pasando con los mismos ids (el
+`prefijo` del módulo los reproduce, como `tp-i` en `torneos-pareo.html`), y
+`verificar-inscripcion-evento.js` cubre lo común.
+
+`herramientas/verificar-inscripcion-evento.js` lo prueba con dobles de la
+tabla (filtra por id), de la función y de la búsqueda de FIDE: la categoría
+por el año y sus límites, el torneo de cada categoría (también desde otro
+torneo), el cierre en hora de Costa Rica (un minuto antes, en el minuto, el
+día «hasta» que en UTC ya es el siguiente, y el cierre que llega con la
+página abierta), lo obligatorio, los valores por defecto que vuelven al
+inscribir al siguiente, lo que llega a `PareoPublicar.inscribir`, la
+configuración que viaja en lo publicado sin cambiar lo de antes, la función
+(`inscripcion.ts`, cargada con Node) y la caja incrustada en inglés.
+Rompiendo a propósito el límite de la categoría, el cierre (en UTC), la rama
+obligatoria, el valor por defecto, el torneo de la categoría, el cierre en la
+función o la configuración en lo publicado, salta.
+
+## La ayuda de la Academia, una parte por rol
+
+`ayuda.html` (tarjeta «❓ Ayuda» al final de «Tu cuenta» en los paneles del
+alumno, del equipo docente, del adaptado y de quien supervisa; «Ayuda de la
+Academia» en «Revisar el contenido» de administración) cuenta en pasos cortos
+lo que puede hacer cada rol: **alumno, familia, profesor, coordinación y
+supervisión**, y en cada uno tareas, clase en vivo, informes a la casa, puntos
+y premios, torneos y cobros. Se hizo porque casi todo lo que hace el sitio
+estaba escrito para Claude (estas notas) y no para la gente que lo usa, y
+llegaban consultas que una guía evita.
+
+- **No duplica la guía del profesor; la amplía.** La guía (ver «La guía del
+  profesor» en `cursos-y-material.md`) sigue siendo el detalle del equipo
+  docente. Las partes de profesor, coordinación y supervisión de la ayuda son
+  el resumen y terminan en «Más detalle en la guía: «…»». Alumno y familia
+  son nuevas: la guía no les hablaba.
+- **Los enlaces a la guía van por el `id` del capítulo**
+  (`<a data-capitulo="tareas" …>`), y el `#cap-N` lo escribe
+  `academia-cabecera.py` (`poner_capitulos()`) con la misma cuenta que el «?»
+  del encabezado. Reordenar la guía no deja un enlace en el capítulo de al
+  lado; un `id` que no existe hace fallar el script.
+- **La familia no tiene cuenta propia** (le llega todo al correo), y la página
+  exige sesión como el resto de la Academia: su parte está escrita para leerse
+  con la cuenta del alumno, o para que el profe se la explique. A quien entra
+  como alumno, `js/ayuda.js` le ofrece arriba las dos partes.
+- **El texto entero va en el HTML**; `js/ayuda.js` solo agrega «Empieza por
+  tu parte: …» según el perfil (quien coordina: Coordinación y Profesor;
+  administración «como» un rol: la de ese rol; administración a secas: nada,
+  lo ve todo). Si falla, la ayuda se lee igual y no queda nunca en
+  «Cargando…».
+- **Cobros va con el sistema de ahora** (`mensualidades.html`, ver «Cobros,
+  versión 2» en `cobros-acceso-y-tienda.md`). El apartado de cobros de la
+  guía del profesor todavía describe el de antes; corregirlo es rehacer sus
+  PDF.
+- **Cada paso sale de lo que el sitio hace**: los nombres entre comillas son
+  los de las tarjetas y botones (`js/clases.js`, `js/paginas-supervisor.js`,
+  las páginas). Al cambiar el nombre de una tarjeta o un botón que la ayuda
+  nombra, corregir también la ayuda.
+
+Lo revisa `node herramientas/verificar-ayuda.js` (sin navegador): las cinco
+partes con sus temas y pasos cortos, encabezados sin saltos, el índice y cada
+ancla, que cada enlace a la guía apunte al capítulo que dice su texto, a qué
+parte manda `js/ayuda.js` a cada rol y que la tarjeta esté en el panel de
+todos. Probado que falla: con un `#cap-` corrido, un tema quitado y quien
+coordina sin la parte de profesor.

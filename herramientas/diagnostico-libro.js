@@ -34,6 +34,7 @@ const fs = require("fs");
 const path = require("path");
 const RAIZ = path.join(__dirname, "..");
 const { describir } = require("./lib/describir-fen.js");
+const { posicionHtml } = require("./lib/posicion-accesible.js");
 
 global.window = {};
 // El plan va PRIMERO: de ahí saca el banco la lista de áreas de la prueba.
@@ -52,7 +53,7 @@ function incrustar(relativo) {
   return "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, relativo)).toString("base64");
 }
 const LOGO_CREMA = incrustar("img/logo-oscar-angulo.png");
-const LOGO_MARCA = incrustar("img/logo-oscar-angulo-marca.png");
+const LOGO_MARCA = incrustar(require("./lib/marca-agua").MARCA_AGUA);
 
 const AUTOR = "IA Oscar Angulo Cubero";
 
@@ -470,10 +471,7 @@ function accesible() {
           const oido = oidoDe(item);
           let pos = "";
           if (item.fen) {
-            const d = describir(item.fen);
-            pos = `<p class="posicion"><strong>La posición.</strong> ${d.turno}
-              Piezas blancas: ${esc(d.blancas)}. Piezas negras: ${esc(d.negras)}.
-              <span class="fen">FEN: ${esc(item.fen)}</span></p>`;
+            pos = posicionHtml(item.fen);
           }
           let cuerpo;
           if (item.opciones) {
@@ -616,3 +614,5 @@ function proteger(archivo) {
     asunto: "Diagnostico de nivel de ajedrez - material de uso docente",
   });
 }
+
+/*! rev bfb5bbb0d2d82f9f */

@@ -76,7 +76,7 @@ function datos() {
   cierto(`${ultima}: a quien no es profesor le devuelve la planilla de antes`, /new\.planilla := old\.planilla;/.test(ramaAlumno));
   cierto("la columna tiene su CHECK de forma", fs.readdirSync(dirMig).some((f) =>
     /game_state_planilla_forma/.test(fs.readFileSync(path.join(dirMig, f), "utf8"))));
-  const sesion = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   cierto("al cerrar la clase, la planilla se limpia con lo demás", /const cambios = \{[^}]*planilla: null/.test(sesion));
 }
 
@@ -182,3 +182,5 @@ async function pruebaAlumna(browser) {
   if (fallos) { console.log("\n" + fallos + " fallo(s)."); process.exit(1); }
   console.log("\n✓ La planilla en vivo está bien.");
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

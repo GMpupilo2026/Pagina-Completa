@@ -35,6 +35,7 @@ const os = require("os");
 const { Chess } = require("chess.js");
 const { tablero } = require("./lib/tablero-svg.js");
 const { describir } = require("./lib/describir-fen.js");
+const { posicionHtml } = require("./lib/posicion-accesible.js");
 const { unir, proteger, datosAdaptado } = require("./lib/pdf-armar.js");
 const N = require("./lib/notacion.js");
 const D = require("./libro-ninos/dibujos.js");
@@ -62,7 +63,9 @@ function incrustar(relativo, tipo) {
   return `data:${tipo || "image/png"};base64,` + fs.readFileSync(path.join(RAIZ, relativo)).toString("base64");
 }
 const LOGO = incrustar("img/logo-oscar-angulo.png");
-const LOGO_MARCA = incrustar("img/logo-oscar-angulo-marca.png");
+const LOGO_MARCA = incrustar(require("./lib/marca-agua").MARCA_AGUA);
+// El logo de quien escribe, junto a su nombre en el diploma (no es la marca de agua).
+const LOGO_AUTOR = incrustar("img/logo-oscar-angulo-marca.png");
 const FUENTES = `
   @font-face { font-family: "Quicksand"; font-weight: 700; src: url("${incrustar("fonts/quicksand-700-latin.woff2", "font/woff2")}") format("woff2"); }
   @font-face { font-family: "Comic Neue"; font-weight: 400; src: url("${incrustar("fonts/comic-neue-400-latin.woff2", "font/woff2")}") format("woff2"); }
@@ -482,7 +485,7 @@ ${L.CAPITULOS.map(capituloHTML).join("")}
   <p class="texto">${L.DIPLOMA.texto.map(esc).join("<br>")}</p>
   <div class="firmas"><div><strong>Fecha</strong></div><div><span class="firma-mano">${esc(L.DIPLOMA.firmaMano)}</span><strong>${esc(L.DIPLOMA.firma)}</strong></div></div>
   <div class="coleccion"><span class="coleccion-t">Mi colección:</span>${coleccion()}</div>
-  <div class="autoria"><img src="${LOGO_MARCA}" alt="">${esc(L.AUTOR)}</div>
+  <div class="autoria"><img src="${LOGO_AUTOR}" alt="">${esc(L.AUTOR)}</div>
 </section>
 ${soluciones()}
 </body></html>`;
@@ -550,12 +553,8 @@ const htmlMarca = `<!doctype html><html lang="es"><head><meta charset="utf-8">
    pieza por pieza y cada jugada dicha («torre anna 8», no «Ta8»), que es como
    se entiende con lector de pantalla. */
 function posicionEnPalabras(fen, extra) {
-  const d = describir(fen);
-  const partes = [];
-  if (d.blancas) partes.push(`Piezas blancas: ${d.blancas}.`);
-  if (d.negras) partes.push(`Piezas negras: ${d.negras}.`);
-  if (!partes.length) partes.push("El tablero está vacío.");
-  return `<p class="posicion"><strong>La posición.</strong> ${esc(partes.join(" "))}${extra ? " " + esc(extra) : ""}</p>`;
+  // Una pieza por renglón (lib/posicion-accesible.js): se pone en el tablero de a una.
+  return posicionHtml(fen, { turno: false, fen: false, sinVacias: true, despues: extra ? esc(extra) : "" });
 }
 
 /* ---------------------------------------------------------- con las manos */
@@ -1531,3 +1530,5 @@ const soloAdaptado = process.argv.includes("--solo-adaptado");
   }
   await navegador.close();
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

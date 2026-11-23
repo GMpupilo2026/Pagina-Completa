@@ -1,9 +1,9 @@
 /* Comprueba entreno/tipos.html en un navegador de verdad: la ficha de los
- * Tipos de entrenamiento y los diecinueve juegos, JUGADOS de punta a punta.
+ * Tipos de entrenamiento y los veinte juegos, JUGADOS de punta a punta.
  *
  * Los bancos los comprueba herramientas/verificar-tipos.js sin navegador.
  * Esto es lo que solo se rompe mirando la pantalla:
- *   - sin sesión manda a iniciar sesión; con sesión, la ficha trae los diecinueve
+ *   - sin sesión manda a iniciar sesión; con sesión, la ficha trae los veinte
  *     tipos, cada uno con su encabezado y su enlace;
  *   - cada juego pinta LA posición de su ejercicio (se compara casilla por
  *     casilla contra la FEN del banco, no contra la página);
@@ -52,9 +52,10 @@ function clienteFalso(conSesion) {
   function tabla(nombre) {
     let filas = ((window.__filas || {})[nombre] || []).slice();
     const filtros = [];
-    let orden = null, desde = 0, hasta = Infinity, borrar = false;
+    let orden = null, desde = 0, hasta = Infinity, borrar = false, campo = null;
     const api = {
-      select() { return api; }, limit() { return api; },
+      /* «detail->>puzzle_id» devuelve solo esa llave, como PostgREST. */
+      select(cols) { const m = /^(\\w+)->>(\\w+)$/.exec(cols || ""); if (m) campo = m; return api; }, limit() { return api; },
       eq(c, v) { filtros.push((f) => f[c] === v); return api; },
       neq(c, v) { filtros.push((f) => f[c] !== v); return api; },
       in(c, vs) { filtros.push((f) => vs.indexOf(f[c]) >= 0); return api; },
@@ -79,8 +80,10 @@ function clienteFalso(conSesion) {
           nueva = Object.assign({ id: "00000000-0000-4000-8000-" + String(window.__nId).padStart(12, "0"), student_id: "u-1", created_at: new Date().toISOString() }, fila);
           ((window.__filas = window.__filas || {})[nombre] = window.__filas[nombre] || []).push(nueva);
         }
-        const r = { select() { return r; }, single() { return Promise.resolve({ data: nueva, error: null }); },
-          then(res, rej) { return Promise.resolve({ error: null }).then(res, rej); } };
+        // window.__fallaInsert: la base dice que no (o el pedido no llegó).
+        const err = window.__fallaInsert ? { message: "sin red" } : null;
+        const r = { select() { return r; }, single() { return Promise.resolve({ data: err ? null : nueva, error: err }); },
+          then(res, rej) { return Promise.resolve({ error: err }).then(res, rej); } };
         return r;
       },
       delete() { borrar = true; return api; },
@@ -94,6 +97,7 @@ function clienteFalso(conSesion) {
         let d = filas.filter((f) => filtros.every((fn) => fn(f)));
         if (orden) d.sort((a, b) => (a[orden.c] < b[orden.c] ? -1 : a[orden.c] > b[orden.c] ? 1 : 0) * (orden.asc ? 1 : -1));
         d = d.slice(desde, hasta + 1);
+        if (campo) d = d.map((f) => ({ [campo[2]]: f[campo[1]] == null ? null : (f[campo[1]][campo[2]] == null ? null : String(f[campo[1]][campo[2]])) }));
         return Promise.resolve({ data: d, error: null }).then(res, rej);
       },
     };
@@ -199,7 +203,7 @@ async function main() {
       // Las paradas de Tab de la tarjeta: antes eran dos (el título y «Empezar: …») al mismo lugar.
       paradas: [...li.querySelectorAll("a[href], button, input, [tabindex]")].filter((x) => x.tabIndex >= 0 && x.checkVisibility()).length,
     })));
-    ok("diecinueve fichas", fichas.length === 19, fichas.length);
+    ok("veinte fichas", fichas.length === 20, fichas.length);
     ok("cada una con su encabezado y su enlace", fichas.every((f) => f.titulo && /^#[a-z-]+$/.test(f.enlace) && f.visible), JSON.stringify(fichas));
     ok("cada tarjeta es UNA sola parada de Tab", fichas.every((f) => f.paradas === 1), JSON.stringify(fichas.map((f) => f.paradas)));
     ok("un solo h1", (await page.$$eval("#vista-fichas h1", (h) => h.length)) === 1);
@@ -701,6 +705,30 @@ window.PracticeEngine = {
       await ctx.close();
     }
     {
+      /* Con pista: una estrella, y NO cuenta para las tareas (training_progress).
+         Sin pista (tres estrellas) sí. Por eso, en el mismo ejercicio, primero
+         se juega con pista y después sin ella, y recién entonces se registra. */
+      const registros = (page) => page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "training_progress").map((e) => [].concat(e.fila)[0].detail.puzzle_id));
+      const { page, ctx, errores } = await abrir(browser, true, "#remata/1/" + item.id, conMotor([]));
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      await page.click("text=Pista");
+      const aviso = await esperarEstado(page, /Pista:/);
+      ok("la pista avisa que no suma a las tareas", /no suma a tus tareas/.test(aviso), aviso);
+      const t = await jugarHasta(page, item, /Remataste/);
+      ok("con pista remata", /Remataste/.test(t), t);
+      ok("con pista: una estrella", (await estrellas(page))["remata:" + item.id] === 1, JSON.stringify(await estrellas(page)));
+      await page.waitForTimeout(500);
+      ok("con pista NO se registra en training_progress", (await registros(page)).length === 0, JSON.stringify(await registros(page)));
+      await page.click("#btn-otra-vez");
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      const t2 = await jugarHasta(page, item, /Remataste/);
+      ok("sin pista, el mismo ejercicio remata", /Remataste/.test(t2), t2);
+      await page.waitForFunction(() => window.__escrituras.some((e) => e.tabla === "training_progress"), null, { timeout: 5000 }).catch(() => {});
+      ok("y ahora sí se registra, una vez", JSON.stringify(await registros(page)) === JSON.stringify(["remata:" + item.id]), JSON.stringify(await registros(page)));
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
       // a +0: se escapó a la primera
       const { page, ctx, errores } = await abrir(browser, true, "#remata/1/" + item.id, conMotor([], { type: "cp", value: 0 }));
       await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
@@ -754,6 +782,82 @@ window.PracticeEngine = {
       const t = await jugarHasta(page, tab1, /se perdió/);
       ok("si baja de −2,5, se perdió", /la posición se perdió/.test(t), t);
       ok("y no da estrellas", !(await estrellas(page))["tablas:" + tab1.id]);
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+
+    console.log("\n=== Salva las tablas, nivel 3: El ahogado (sin motor: lo corrige chess.js) ===");
+    const aho = DATOS.tablas.find((x) => x.ahogado);
+    const buena1 = R.sanEs(aho.linea[0]);
+    // La mala que tienta: un jaque que no ahoga (si no hay, cualquiera que no sea la buena).
+    const mala1 = (() => { const g = new Chess(aho.fen); const malas = g.moves().filter((san) => !aho.correctas.includes(san)); return R.sanEs(malas.find((san) => /\+$/.test(san)) || malas[0]); })();
+    const escribir = async (page, txt) => { await page.fill("#jugada-input", txt); await page.press("#jugada-input", "Enter"); };
+    {
+      // la línea buena, escrita: el rival contesta solo y la partida queda ahogada
+      const { page, ctx, errores } = await abrir(browser, true, "#tablas/3/" + aho.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      await mismaPosicion(page, aho.fen, "pinta la posición del ejercicio");
+      const enun = await page.textContent("#juego-enunciado");
+      ok("pide el ahogado, dice en cuántas jugadas y cuánto da el motor si se juega otra cosa", /fuerza el ahogado \(en 2 jugadas tuyas\).*mate en contra/.test(enun), enun);
+      ok("tiene su botón de pista", await page.isVisible("text=Pista"));
+      await escribir(page, buena1);
+      const t1 = await esperarEstado(page, /Te toca: queda un paso/);
+      ok("tras la jugada buena el rival contesta solo y falta un paso", /El rival jugó/.test(t1) && /queda un paso/.test(t1), t1);
+      // la posición de ahora es la de la línea, dos medias jugadas adelante
+      const f1 = new Chess(aho.fen); f1.move(aho.linea[0]); f1.move(aho.linea[1]);
+      const visto = await page.evaluate(() => TiposEntreno.fen());
+      ok("el rival contestó con la defensa que más se resiste (la de la línea)", visto.split(" ").slice(0, 2).join(" ") === f1.fen().split(" ").slice(0, 2).join(" "), visto);
+      await escribir(page, R.sanEs(aho.linea[2]));
+      const t2 = await esperarEstado(page, /Ahogado/);
+      ok("al terminar dice que es ahogado y son tablas", /¡Ahogado!/.test(t2) && /tablas/.test(t2), t2);
+      ok("dice a quién ahogaron (a las blancas: «A tu rey…»)", aho.quien !== "propio" || /A tu rey/.test(t2), t2);
+      ok("a la primera: tres estrellas", (await estrellas(page))["tablas:" + aho.id] === 3, JSON.stringify(await estrellas(page)));
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      // una jugada que no sirve: se dice por qué, no termina, y la buena después da una estrella
+      const { page, ctx, errores } = await abrir(browser, true, "#tablas/3/" + aho.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      await escribir(page, mala1);
+      const t = await esperarEstado(page, /no fuerza el ahogado/);
+      ok("una jugada que no fuerza el ahogado se corrige y dice qué responde el rival", /no fuerza el ahogado/.test(t) && /Prueba otra/.test(t) && /(El rival contesta|el rival no queda ahogado)/.test(t), t);
+      await mismaPosicion(page, aho.fen, "la jugada mala se deshace: el tablero vuelve a la posición");
+      await escribir(page, buena1);
+      await esperarEstado(page, /Te toca: queda un paso/);
+      await escribir(page, R.sanEs(aho.linea[2]));
+      await esperarEstado(page, /Ahogado/);
+      ok("con un error: una estrella", (await estrellas(page))["tablas:" + aho.id] === 1, JSON.stringify(await estrellas(page)));
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      // dos jugadas malas: se rinde, enseña la solución y no da estrellas
+      const { page, ctx, errores } = await abrir(browser, true, "#tablas/3/" + aho.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      const otra = (() => { const g = new Chess(aho.fen); return R.sanEs(g.moves().filter((san) => !aho.correctas.includes(san) && R.sanEs(san) !== mala1)[0]); })();
+      await escribir(page, mala1);
+      await esperarEstado(page, /Prueba otra/);
+      await escribir(page, otra);
+      const t = await esperarEstado(page, /La solución/);
+      ok("a la segunda jugada mala enseña la solución", t.includes("La solución: " + aho.lineaEs), t);
+      ok("y no da estrellas", !(await estrellas(page))["tablas:" + aho.id]);
+      ok("el tablero ya no deja jugar", !(await page.isVisible("#jugada-input")));
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      // la pista marca la pieza y deja una estrella
+      const { page, ctx, errores } = await abrir(browser, true, "#tablas/3/" + aho.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #jugada-input");
+      await page.click("text=Pista");
+      const t = await esperarEstado(page, /Pista:/);
+      ok("la pista dice con qué pieza se juega (la dama)", /con una dama blanca de e8/.test(t) || /dama.*e8/.test(t), t);
+      await escribir(page, buena1);
+      await esperarEstado(page, /Te toca: queda un paso/);
+      await escribir(page, R.sanEs(aho.linea[2]));
+      await esperarEstado(page, /Ahogado/);
+      ok("con pista: una estrella", (await estrellas(page))["tablas:" + aho.id] === 1, JSON.stringify(await estrellas(page)));
       ok("sin errores en consola", !errores.length, errores.join(" | "));
       await ctx.close();
     }
@@ -1175,9 +1279,17 @@ window.PreparacionMotor = {
     await page.waitForFunction(() => /Leí|No se pudo|No encontré/.test(document.querySelector('#tipo-extra [role="status"]').textContent), null, { timeout: 10000 }).catch(() => {});
     ok("la foto va a ocr-scoresheet con la sesión de quien la sube", pedidos.length === 1 && pedidos[0].auth === "Bearer t" && pedidos[0].foto, JSON.stringify(pedidos));
     const texto = await page.getByLabel("Tus jugadas").inputValue();
-    ok("las jugadas caen en el cuadro, en orden y en español, con «?» en la que adivinó",
-      texto === "1. e4 e5 2. Cf3 Cc6 3. Ac4? Cd4 4. Cxe5 Dg5 5. Cxf7 Dxg2 6. Tf1 Dxe4+", texto);
-    ok("y dice cuál revisar", /^Leí 6 jugadas\. Una no se leía bien y va con «\?», la más parecida que es legal \(la 3 de las blancas\)/.test(await aviso(page)), await aviso(page));
+    /* La partida la arma js/planilla-reconstruir.js (el mismo lector del Lector de planilla y del
+       Centroamericano): las que no se leyeron tal cual (corregidas o dudosas) van con «?». */
+    const R = require(path.join(__dirname, "..", "js", "planilla-reconstruir.js"));
+    const { Chess: ChessN } = require("chess.js");
+    const rr = R.reconstruir(ChessN, R.hojasDeLaFoto(words).hojas);
+    const PO = require(path.join(__dirname, "..", "js", "planilla-ocr.js"));
+    const esperadoTxt = rr.jugadas.map((j, i) => (i % 2 === 0 ? (i / 2 + 1) + ". " : "") + PO.sanEnEspanol(j.san) + (j.estado === "leida" ? "" : "?")).join(" ");
+    ok("las jugadas caen en el cuadro, en orden y en español, con «?» en las que no se leyeron tal cual",
+      texto === esperadoTxt && texto.startsWith("1. e4 e5 2. Cf3 Cc6 3. Ac4? Cd4 4. Cxe5 Dg5 5. Cxf7"), texto + "\n      esperaba: " + esperadoTxt);
+    const nRev = rr.jugadas.filter((j) => j.estado !== "leida").length;
+    ok("y dice cuáles revisar, empezando por la 3 de las blancas", new RegExp("^Leí 6 jugadas\\. " + nRev + " no se leían tal cual y van con «\\?» \\(la 3 de las blancas").test(await aviso(page)), await aviso(page));
     ok("el cursor queda en las jugadas para revisarlas", await page.evaluate(() => document.activeElement && document.activeElement.tagName === "TEXTAREA"));
     ok("leer la foto no guarda nada todavía", (await page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "partidas_torneo").length)) === 0);
     await (await page.$("#tipo-extra")).screenshot({ path: "/tmp/tipos-torneo-foto.png" }).catch(() => {});
@@ -1191,6 +1303,55 @@ window.PreparacionMotor = {
     await page.waitForFunction(() => window.__escrituras.some((e) => e.tabla === "partidas_torneo"), null, { timeout: 10000 }).catch(() => {});
     const fila = await page.evaluate(() => (window.__escrituras.find((e) => e.tabla === "partidas_torneo") || {}).fila);
     ok("lo leído se guarda con las jugadas comprobadas", !!fila && fila.jugadas.join(" ") === "e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7 Qxg2 Rf1 Qxe4+", JSON.stringify(fila && fila.jugadas));
+    ok("sin errores en consola", !errores.length, errores.join(" | "));
+    await ctx.close();
+  }
+
+  console.log("\n=== Mis partidas de torneo: una planilla en columnas y una manchada ===");
+  {
+    /* Antes se leía por filas de toda la foto: en una planilla de la Federación (1-20, 21-40,
+       41-60) la jugada 1 quedaba al lado de la 21 y la 41, y cada texto se cambiaba por la
+       jugada legal más parecida (el 17/11 salieron 109 «adivinadas» en el Lector de planilla).
+       Ahora la arma js/planilla-reconstruir.js. Ver «El Lector de planilla lee por columnas». */
+    const { palabrasDePlanillas } = require("./lib/planilla-sintetica.js");
+    const REALES = require("./lib/planillas-reales.js");
+    const R = require(path.join(__dirname, "..", "js", "planilla-reconstruir.js"));
+    const { Chess: ChessN } = require("chess.js");
+    const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    const BASURA = ["~", "zz", "q#", "Kx", "77", "~~", "w", "p0", "##", "y", "~", "Q?"];
+    const fotos = [palabrasDePlanillas([REALES.mesa5.una], { giro: 3 }), palabrasDePlanillas([REALES.mesa11.blancas.slice(0, 30).concat(BASURA)])];
+    let n = 0;
+    const preparar = async (ctx) => {
+      await ctx.addInitScript(() => { window.__filas = { game_rooms: [], practice_games: [], practice_sessions: [], partidas_torneo: [] }; window.__guardan = ["partidas_torneo"]; window.SUPABASE_URL = "https://proyecto.supabase.co"; });
+      await ctx.route("https://proyecto.supabase.co/functions/v1/ocr-scoresheet", (r) => {
+        if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" });
+        return r.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ words: fotos[n++] }) });
+      });
+    };
+    const aviso = (page) => page.textContent('#tipo-extra [role="status"]');
+    const { page, ctx, errores } = await abrir(browser, true, "#errores", preparar);
+    await page.waitForSelector("#vista-tipo:not(.hidden) #anotar-torneo summary");
+    await page.click("#anotar-torneo summary");
+    const leer = async () => {
+      await page.getByLabel("¿Prefieres tomarle una foto a tu planilla?").setInputFiles({ name: "planilla.png", mimeType: "image/png", buffer: PNG });
+      await page.getByLabel("Tus jugadas").fill("");
+      await page.getByRole("button", { name: "📷 Leer la foto" }).click();
+      await page.waitForFunction(() => /^(Leí|No se pudo|No encontré)/.test(document.querySelector('#tipo-extra [role="status"]').textContent), null, { timeout: 90000 });
+      return page.getByLabel("Tus jugadas").inputValue();
+    };
+    const sinMarcas = (t) => t.replace(/\d+\.\s*/g, "").replace(/\?/g, "").split(/\s+/).filter(Boolean);
+    const r1 = R.reconstruir(ChessN, R.hojasDeLaFoto(fotos[0]).hojas);
+    const t1 = await leer();
+    ok("una planilla de tres columnas sale en orden: " + r1.jugadas.length + " medias jugadas, las de reconstruir",
+      JSON.stringify(sinMarcas(t1)) === JSON.stringify(r1.jugadas.map((j) => require(path.join(__dirname, "..", "js", "planilla-ocr.js")).sanEnEspanol(j.san))), t1.slice(0, 200));
+    ok("y empieza como está escrita", t1.startsWith("1. e4 c6 2. d4 d5 3. e5 c5 4. c3 Cc6"), t1.slice(0, 80));
+    const r2 = R.reconstruir(ChessN, R.hojasDeLaFoto(fotos[1]).hojas);
+    const t2 = await leer();
+    ok("una planilla manchada llega solo hasta donde se entiende (" + r2.ilegibleDesde + " medias jugadas): no se inventa nada",
+      r2.ilegibleDesde !== null && sinMarcas(t2).length === r2.ilegibleDesde, t2);
+    const quien = "la " + (Math.floor(r2.ilegibleDesde / 2) + 1) + " de las " + (r2.ilegibleDesde % 2 ? "negras" : "blancas");
+    const av = await aviso(page);
+    ok("y el aviso dice desde dónde no se entiende y lo que dice ahí", av.includes("Desde " + quien + " la planilla no se entiende") && av.includes("zz q#"), av);
     ok("sin errores en consola", !errores.length, errores.join(" | "));
     await ctx.close();
   }
@@ -1317,8 +1478,14 @@ window.PreparacionMotor = {
     await esperarEstado(page, /Eso es lo que quiere/);
     ok("repasar un nivel ya completo no vuelve a festejar", (await aviso()) === "");
     const registros = () => page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "training_progress").map((e) => [].concat(e.fila)[0].detail.puzzle_id));
-    ok("resolver otra vez el mismo ejercicio no lo registra dos veces", JSON.stringify(await registros()) === JSON.stringify(["amenaza:" + ultimo.id]), JSON.stringify(await registros()));
-    // El primero tenía estrellas de antes del registro: al resolverlo ahora, entra (una vez).
+    const cuantas = (lista, k) => lista.filter((x) => x === k).length;
+    // Las once de antes tenían estrellas pero no estaban en la base: al abrir
+    // la página se mandan solas (ver ponerAlDiaRegistros en js/entreno-tipos.js).
+    const r1 = await registros();
+    ok("lo resuelto antes que no está en la base entra al abrir la página, una vez cada uno",
+      nivel.slice(0, -1).every((x) => cuantas(r1, "amenaza:" + x.id) === 1), JSON.stringify(r1));
+    ok("resolver otra vez el mismo ejercicio no lo registra dos veces", cuantas(r1, "amenaza:" + ultimo.id) === 1, JSON.stringify(r1));
+    // El primero ya entró al abrir: resolverlo de nuevo no lo repite.
     const primero = nivel[0];
     await page.evaluate((id) => { location.hash = "#amenaza/1/" + id; }, primero.id);
     await page.waitForFunction((id) => /Ejercicio 1 de/.test(document.getElementById("juego-progreso").textContent), primero.id, { timeout: 8000 });
@@ -1326,10 +1493,64 @@ window.PreparacionMotor = {
     await page.press("#jugada-input", "Enter");
     await esperarEstado(page, /Eso es lo que quiere/);
     await page.waitForTimeout(300);
-    ok("lo resuelto antes de que existiera el registro entra la próxima vez que se resuelve",
-      (await registros()).includes("amenaza:" + primero.id), JSON.stringify(await registros()));
+    ok("y uno recuperado no se vuelve a registrar al resolverlo", cuantas(await registros(), "amenaza:" + primero.id) === 1, JSON.stringify(await registros()));
     ok("sin errores en consola", !errores.length, errores.join(" | "));
     await ctx.close();
+  }
+
+  console.log("\n=== Lo que no llegó a la base se recupera ===");
+  {
+    /* El caso real del 11/11: Con lo justo con estrellas en los 69 y la marca
+       de «registrado» puesta en todos, pero 18 que nunca llegaron a
+       training_progress (la red). La tarea decía 51/69 para siempre. */
+    const items = DATOS["con-lo-justo"].filter((x) => x.nivel === 5).slice(0, 3);
+    const k = (x) => "con-lo-justo:" + x.id;
+    const estrellas = {}, marcados = {};
+    items.forEach((x) => { estrellas[k(x)] = 2; marcados[k(x)] = true; });
+    const enLaBase = [{ student_id: "u-1", activity: "tipos", detail: { puzzle_id: k(items[0]), category: "con-lo-justo", nivel: 5 } },
+      // De otra persona: no cuenta como suyo.
+      { student_id: "u-2", activity: "tipos", detail: { puzzle_id: k(items[1]), category: "con-lo-justo", nivel: 5 } }];
+    const preparar = (fallar) => async (c) => {
+      await c.addInitScript((v) => {
+        window.__filas = { training_progress: v.enLaBase };
+        if (v.fallar) window.__fallaInsert = true;
+        if (!sessionStorage.getItem("__puesto")) {
+          localStorage.setItem("tipos_estrellas_v1", v.estrellas);
+          localStorage.setItem("tipos_registrados_v1", v.marcados);
+          sessionStorage.setItem("__puesto", "1");
+        }
+      }, { enLaBase, estrellas: JSON.stringify(estrellas), marcados: JSON.stringify(marcados), fallar });
+    };
+    const leerTodo = (page) => page.evaluate(() => ({
+      filas: window.__escrituras.filter((e) => e.tabla === "training_progress").map((e) => [].concat(e.fila)[0]),
+      marcados: JSON.parse(localStorage.getItem("tipos_registrados_v1") || "{}"),
+    }));
+    {
+      const { page, ctx, errores } = await abrir(browser, true, "", preparar(false));
+      await page.waitForSelector("#vista-fichas:not(.hidden)");
+      await page.waitForFunction(() => window.__escrituras.filter((e) => e.tabla === "training_progress").length >= 2, null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      const r = await leerTodo(page);
+      const ids = r.filas.map((f) => f.detail.puzzle_id).sort();
+      ok("manda solo los que faltan en la base, aunque la marca dijera «registrado»",
+        JSON.stringify(ids) === JSON.stringify([k(items[1]), k(items[2])].sort()), JSON.stringify(ids));
+      ok("con su tipo, su nivel, sus estrellas y `recuperado`",
+        r.filas.every((f) => f.activity === "tipos" && f.detail.category === "con-lo-justo" && f.detail.nivel === 5 && f.detail.estrellas === 2 && f.detail.recuperado === true), JSON.stringify(r.filas));
+      ok("y los deja marcados", items.every((x) => r.marcados[k(x)] === true), JSON.stringify(r.marcados));
+      ok("sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      // Si la base no lo guarda, NO queda marcado: la próxima vez se vuelve a intentar.
+      const { page, ctx } = await abrir(browser, true, "", preparar(true));
+      await page.waitForSelector("#vista-fichas:not(.hidden)");
+      await page.waitForFunction(() => window.__escrituras.some((e) => e.tabla === "training_progress"), null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      const r = await leerTodo(page);
+      ok("si la base dice que no, intenta uno y para (no insiste con el resto)", r.filas.length === 1, JSON.stringify(r.filas.map((f) => f.detail.puzzle_id)));
+      ok("y lo que no entró queda SIN marcar, para la próxima", !r.marcados[k(items[1])] && !r.marcados[k(items[2])] && r.marcados[k(items[0])] === true, JSON.stringify(r.marcados));
+      await ctx.close();
+    }
   }
 
   /* ======================= todo desde el recuadro =======================
@@ -1436,6 +1657,157 @@ window.PreparacionMotor = {
     ok("nivel 1: «ganas», «pierdes» o «igual» escrito", /Correcto/.test(t), t);
     ok("sin errores en consola", !errores.length, errores.join(" | "));
     await ctx.close();
+  }
+
+  console.log("\n=== Conteo ===");
+  {
+    const clase = (v) => (v > 0 ? "gana" : v < 0 ? "pierde" : "igual");
+    const buenaDe = (x) => x.tipo === "cuenta" ? x.atacan + "-" + x.defienden
+      : x.tipo === "elige" ? x.correcta
+      : x.modo === "clase" ? clase(x.tipo === "recupera" ? x.neto : x.valor) : String(x.tipo === "recupera" ? x.neto : x.valor);
+    const dicho = (x) => {
+      if (x.tipo === "cuenta") return x.atacan + " " + x.defienden;
+      if (x.tipo === "elige") return x.correcta;
+      const v = x.tipo === "recupera" ? x.neto : x.valor;
+      if (x.modo === "clase") return v > 0 ? "si" : v < 0 ? "no" : "igual";
+      return v > 0 ? "+" + v : v < 0 ? "-" + (-v) : "0";
+    };
+    // Con la red lenta: el script de los juegos de Conteo llega después de
+    // los ejercicios. Antes, un enlace directo se rompía («JUEGOS[partida.tipo]
+    // is not a function», en el CI el 5/11).
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 3);
+      const lento = (ctx) => ctx.route("**/js/entreno-tipos-mas.js", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+      const { page, ctx, errores } = await abrir(browser, true, "#conteo/3/" + item.id, lento);
+      await page.waitForSelector("#vista-juego:not(.hidden) #controles button[data-op]");
+      ok("con la red lenta, un enlace directo a Conteo espera a sus juegos y abre el ejercicio", errores.length === 0, errores.join(" | "));
+      await ctx.close();
+    }
+    // Una por cada nivel: contestar con el botón da tres estrellas y queda guardado.
+    for (let n = 2; n <= 14; n++) {
+      const item = DATOS.conteo.find((x) => x.nivel === n);
+      const { page, ctx, errores } = await abrir(browser, true, "#conteo/" + n + "/" + item.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #controles button[data-op]");
+      await mismaPosicion(page, item.fen, "nivel " + n + ": pinta la posición");
+      const botones = await page.$$eval("#controles button[data-op]", (b) => b.length);
+      ok("nivel " + n + ": " + item.opciones.length + " opciones a la vista", botones === item.opciones.length, botones);
+      if (item.tipo === "recupera") {
+        const ult = await page.$$eval("#tablero .sq.ultima", (c) => c.map((x) => x.dataset.square).sort());
+        ok("nivel " + n + ": marca la captura que acaban de hacer", JSON.stringify(ult) === JSON.stringify([item.de, item.a].sort()), ult.join());
+      }
+      if (item.tipo === "elige") {
+        const marcas = await page.$$eval("#tablero .sq[data-marca]", (c) => c.map((x) => x.dataset.square + ":" + x.dataset.marca).sort());
+        ok("nivel " + n + ": cada casilla marcada lleva la letra de su opción", marcas.length === item.candidatas.length, marcas.join());
+        const letras = await page.$$eval("#controles button[data-op]", (b) => b.map((x) => x.dataset.op + ":" + (/Opción (\w)\./.exec(x.textContent) || [])[1]));
+        ok("nivel " + n + ": la letra del tablero es la del botón", item.candidatas.every((c) => marcas.indexOf(c.casilla + ":" + letras.find((l) => l.indexOf(c.casilla + ":") === 0).split(":")[1]) >= 0), marcas.join() + " / " + letras.join());
+      }
+      await page.locator('#controles button[data-op="' + buenaDe(item) + '"]').click();
+      const t = await esperarEstado(page, /Correcto/);
+      ok("nivel " + n + ": la respuesta buena da tres estrellas", /Correcto/.test(t) && (await estrellas(page))["conteo:" + item.id] === 3, t);
+      ok("nivel " + n + ": explica la cuenta", (await page.textContent("#explicacion")).length > 30);
+      ok("nivel " + n + ": sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    // Una equivocada y después la buena: una estrella. Dos equivocadas: se dice cuál era y no cuenta.
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 5);
+      const mala = item.opciones.filter((o) => o !== buenaDe(item));
+      const { page, ctx } = await abrir(browser, true, "#conteo/5/" + item.id);
+      await page.waitForSelector("#controles button[data-op]");
+      await page.locator('#controles button[data-op="' + mala[0] + '"]').click();
+      ok("una equivocada no cuenta y deja intentar otra vez", /incorrecta/.test(await esperarEstado(page, /incorrecta/)) && !(await estrellas(page))["conteo:" + item.id]);
+      await page.locator('#controles button[data-op="' + buenaDe(item) + '"]').click();
+      await esperarEstado(page, /Correcto/);
+      ok("equivocarse una vez deja una estrella", (await estrellas(page))["conteo:" + item.id] === 1);
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 3);
+      const mala = item.opciones.filter((o) => o !== buenaDe(item));
+      const { page, ctx } = await abrir(browser, true, "#conteo/3/" + item.id);
+      await page.waitForSelector("#controles button[data-op]");
+      await page.locator('#controles button[data-op="' + mala[0] + '"]').click();
+      await page.locator('#controles button[data-op="' + mala[1] + '"]').click();
+      const t = await esperarEstado(page, /Era/);
+      ok("dos equivocadas dicen cuál era", /Era/.test(t), t);
+      ok("dos equivocadas no dejan estrellas", !((await estrellas(page))["conteo:" + item.id]));
+      await ctx.close();
+    }
+
+    // Escribiendo, como quien no ve: lo mismo que el botón.
+    for (const n of [2, 3, 5, 6, 9, 10, 11, 14]) {
+      const item = DATOS.conteo.filter((x) => x.nivel === n)[1];
+      const { page, ctx, errores } = await abrir(browser, true, "#conteo/" + n + "/" + item.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #controles button[data-op]");
+      await escribirR(page, dicho(item));
+      const t = await esperarEstado(page, /Correcto|Era/);
+      ok("nivel " + n + ": «" + dicho(item) + "» escrito cuenta como el botón", /Correcto/.test(t) && (await estrellas(page))["conteo:" + item.id] === 3, t);
+      ok("nivel " + n + ": escribiendo, sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 14 && x.correcta === "ninguna");
+      const { page, ctx } = await abrir(browser, true, "#conteo/14/" + item.id);
+      await page.waitForSelector("#controles button[data-op]");
+      await escribirR(page, "ninguna");
+      const t = await esperarEstado(page, /Correcto|Era/);
+      ok("nivel 14: «ninguna» escrito cuando ninguna gana", /Correcto/.test(t) && (await estrellas(page))["conteo:" + item.id] === 3, t);
+      await ctx.close();
+    }
+
+    // Nivel 1: tocar la pieza.
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 1);
+      const { page, ctx, errores } = await abrir(browser, true, "#conteo/1/" + item.id);
+      await page.waitForSelector("#vista-juego:not(.hidden) #tablero button[data-square]");
+      await mismaPosicion(page, item.fen, "nivel 1: pinta la posición");
+      await page.click('#tablero [data-square="' + item.casilla + '"]');
+      const t = await esperarEstado(page, /Esa/);
+      ok("nivel 1: tocar la pieza sin defensa da tres estrellas", /Esa/.test(t) && (await estrellas(page))["conteo:" + item.id] === 3, t);
+      ok("nivel 1: la casilla queda marcada con ✓", (await page.getAttribute('#tablero [data-square="' + item.casilla + '"]', "data-marca")) === "✓");
+      ok("nivel 1: sin errores en consola", !errores.length, errores.join(" | "));
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.filter((x) => x.nivel === 1)[2];
+      const { page, ctx } = await abrir(browser, true, "#conteo/1/" + item.id);
+      await page.waitForSelector("#tablero button[data-square]");
+      await escribirR(page, item.casilla);
+      const t = await esperarEstado(page, /Esa/);
+      ok("nivel 1: escribir la casilla vale lo mismo", /Esa/.test(t) && (await estrellas(page))["conteo:" + item.id] === 3, t);
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.filter((x) => x.nivel === 1)[3];
+      const rival = R.tablero(item.fen).map((p, i) => (p && p.c !== item.fen.split(" ")[1] && R.sq(i) !== item.casilla ? R.sq(i) : null)).filter(Boolean);
+      const { page, ctx } = await abrir(browser, true, "#conteo/1/" + item.id);
+      await page.waitForSelector("#tablero button[data-square]");
+      await page.click('#tablero [data-square="' + rival[0] + '"]');
+      ok("nivel 1: una pieza con defensa no vale y deja otro intento", /Te queda un intento/.test(await esperarEstado(page, /Te queda un intento/)) && !(await estrellas(page))["conteo:" + item.id], await estado(page));
+      await page.click('#tablero [data-square="' + item.casilla + '"]');
+      await esperarEstado(page, /Esa/);
+      ok("nivel 1: acertar al segundo intento deja una estrella", (await estrellas(page))["conteo:" + item.id] === 1);
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.filter((x) => x.nivel === 1)[4];
+      const rival = R.tablero(item.fen).map((p, i) => (p && p.c !== item.fen.split(" ")[1] && R.sq(i) !== item.casilla ? R.sq(i) : null)).filter(Boolean);
+      const { page, ctx } = await abrir(browser, true, "#conteo/1/" + item.id);
+      await page.waitForSelector("#tablero button[data-square]");
+      await page.click('#tablero [data-square="' + rival[0] + '"]');
+      await page.click('#tablero [data-square="' + rival[1 % rival.length] + '"]');
+      const t = await esperarEstado(page, /Era/);
+      ok("nivel 1: dos fallos dicen cuál era y no dejan estrellas", new RegExp("Era " + item.casilla).test(t) && !((await estrellas(page))["conteo:" + item.id]), t);
+      await ctx.close();
+    }
+    {
+      const item = DATOS.conteo.find((x) => x.nivel === 1);
+      const { page, ctx } = await abrir(browser, true, "#conteo/1/" + item.id);
+      await page.waitForSelector("#tablero button[data-square]");
+      await escribirR(page, "pista");
+      ok("nivel 1: «pista» da la pista", /Pista/.test(await esperarEstado(page, /Pista/)));
+      await ctx.close();
+    }
   }
 
   console.log("\n=== Con la cuenta ciega, el foco vuelve al recuadro ===");
@@ -1628,3 +2000,5 @@ window.PreparacionMotor = {
   process.exit(fallos ? 1 : 0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+/*! rev bfb5bbb0d2d82f9f */

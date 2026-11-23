@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Mesas de los árbitros — Centroamericano 2026 | Ajedrez Integral</title>
+    <meta name="description" content="La organización del Centroamericano y del Caribe de la Juventud 2026 carga la clave de chess-results, les asigna mesas a los árbitros con un QR, recibe sus pedidos de ayuda, les manda avisos y ve lo que anotan.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/centroamericano.css">
+    <link rel="stylesheet" href="css/centroamericano-mesas.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/modo-liviano.js"></script>
+    <script src="js/adaptive-mode.js"></script>
+    <!-- tablero: inicio -->
+    <script src="js/board-color-themes.js"></script>
+    <script src="js/piece-color-themes.js"></script>
+    <script src="js/piece-style-themes.js"></script>
+    <!-- tablero: fin -->
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin -->
+<!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="cac font-sans text-brand-800 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+
+    <header class="bg-brand-800 shadow-lg cam-no-qr">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[3.5rem] py-2 flex flex-wrap items-center justify-between gap-3">
+            <a href="index.html" class="flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                <img src="img/logo-marca.png" width="155" height="96" alt="" class="h-10 w-auto shrink-0">
+                <span class="font-serif text-lg font-bold text-white">Ajedrez <span class="text-accent-400">Integral</span></span>
+            </a>
+            <!-- «Liviano»: lo enciende solo js/modo-liviano.js en una tablet vieja o lenta; aquí se enciende o apaga a mano. -->
+            <div class="flex items-center gap-2 shrink-0 ml-auto"><button type="button" id="modo-liviano" data-modo-liviano-boton aria-pressed="false" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🪶</span> Liviano: <span data-modo-liviano-estado>no</span></button><button type="button" id="theme-toggle" class="cam-btn cam-btn-claro cam-btn-chico" aria-label="Cambiar entre tema claro y oscuro"><span aria-hidden="true">🌓</span> Tema</button></div>
+        </div>
+    </header>
+
+    <section class="cac-portada cam-portada cam-no-qr" aria-labelledby="titulo-pagina">
+        <img src="img/centroamericano-2026/hojas.png" alt="" aria-hidden="true" width="470" height="440" class="cac-hojas cac-hojas-ai">
+        <img src="img/centroamericano-2026/hojas.png" alt="" aria-hidden="true" width="470" height="440" class="cac-hojas cac-hojas-bd">
+        <div class="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-6 md:pt-8 md:pb-8">
+            <div class="cam-cabeza-fila">
+                <div class="min-w-0">
+                    <p><span class="cac-pildora text-sm md:text-base">XXI Campeonato</span></p>
+                    <h1 id="titulo-pagina" class="cac-titulo text-2xl sm:text-3xl md:text-4xl mt-3">Mesas de los árbitros<span class="block text-lg sm:text-xl md:text-2xl mt-1">Organización</span></h1>
+                </div>
+                <div class="cam-logo-centro" role="img" aria-label="Ajedrez Integral"><img src="img/logo-marca.png" width="155" height="96" alt=""><span aria-hidden="true">Ajedrez <span>Integral</span></span></div>
+                <img src="img/centroamericano-2026/mascota-tablero.png" width="266" height="231" alt="" aria-hidden="true" class="cam-mascota shrink-0">
+            </div>
+        </div>
+    </section>
+
+    <main id="main-content" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div id="cargando" role="status" class="min-h-[30vh] flex flex-col items-center justify-center gap-3 text-center text-brand-500 dark:text-brand-300"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p>Cargando…</p></div>
+
+        <div id="denegado" class="cam-tarjeta max-w-2xl mx-auto my-10 text-center" hidden>
+            <p class="text-4xl mb-2" aria-hidden="true">🔒</p>
+            <h2 class="font-serif text-xl font-bold mb-2">Esta página es de la organización</h2>
+            <p>Tu cuenta no tiene la licencia de «Mesa del árbitro». Si ya tienes un código, actívalo; si no, pídelo.</p>
+            <a href="herramientas-arbitraje.html#activar" class="cam-btn mt-4">Activar o pedir una licencia</a>
+        </div>
+
+        <div id="app" hidden>
+          <div class="cam-ventana">
+            <div class="cam-titulo-ventana">
+                <img src="img/app/icon-192.png" width="22" height="22" alt="" aria-hidden="true">
+                <span id="titulo-ventana" class="cam-titulo-texto">Mesa del árbitro — Centroamericano 2026</span>
+                <span id="eg-reloj" class="cam-titulo-reloj" aria-hidden="true"></span>
+            </div>
+
+            <!-- El evento sobre el que se trabaja: cada pestaña muestra solo sus torneos (ver «Cada evento de la Mesa, por separado»). Se esconde con un solo evento. -->
+            <div id="evento-barra" class="cam-evento-barra cam-no-qr" hidden>
+                <label for="evento-elegido" class="font-bold">Evento</label>
+                <select id="evento-elegido" class="cam-select" aria-describedby="evento-nota"></select>
+                <span id="evento-nota" class="cam-herramientas-nota">Todo lo de esta ventana es solo de este evento: sus torneos, sus árbitros, sus avisos y sus tableros.</span>
+            </div>
+
+            <div class="cam-menu cam-no-qr" role="tablist" aria-label="Secciones del programa">
+                <button type="button" role="tab" class="cam-pestana" id="pest-ronda" data-panel="ronda" aria-controls="panel-ronda" aria-selected="true">Ronda en curso <span id="contador-pedidos" class="cam-contador" hidden>0</span></button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-avisos" data-panel="avisos" aria-controls="panel-avisos" aria-selected="false" tabindex="-1">Avisos</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-arbitros" data-panel="arbitros" aria-controls="panel-arbitros" aria-selected="false" tabindex="-1">Árbitros y mesas</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-tiempos" data-panel="tiempos" aria-controls="panel-tiempos" aria-selected="false" tabindex="-1">Control de tiempos</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-planillas" data-panel="planillas" aria-controls="panel-planillas" aria-selected="false" tabindex="-1">Planillas y Drive</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-claves" data-panel="claves" aria-controls="panel-claves" aria-selected="false" tabindex="-1">Torneos</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-respaldo" data-panel="respaldo" aria-controls="panel-respaldo" aria-selected="false" tabindex="-1">Respaldo</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-registro" data-panel="registro" aria-controls="panel-registro" aria-selected="false" tabindex="-1">Lo que anotan</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-fairplay" data-panel="fairplay" aria-controls="panel-fairplay" aria-selected="false" tabindex="-1"><span aria-hidden="true">🛡</span> Fair Play</button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-transmision" data-panel="transmision" aria-controls="panel-transmision" aria-selected="false" tabindex="-1"><span aria-hidden="true">📡</span> Transmisión <span id="contador-tx" class="cam-contador" hidden>0</span></button>
+                <button type="button" role="tab" class="cam-pestana" id="pest-plano" data-panel="plano" aria-controls="panel-plano" aria-selected="false" tabindex="-1"><span aria-hidden="true">🗺️</span> Plano de la sala</button>
+            </div>
+
+            <div class="cam-contenido">
+
+            <!-- 1. La ronda en curso: cuánto le queda a cada árbitro y lo que piden -->
+            <section id="panel-ronda" role="tabpanel" aria-labelledby="pest-ronda" class="cam-no-qr">
+                <!-- La hora REAL en que empezó la ronda en cada categoría: la marca el árbitro de la categoría desde su tablet (cada categoría puede empezar a una hora distinta). Acá solo se ve. -->
+                <div class="cam-inicio-ronda" id="inicio-ronda" role="group" aria-labelledby="ir-titulo">
+                    <strong id="ir-titulo" class="cam-inicio-titulo"><span aria-hidden="true">⏱</span> Cuándo inició la ronda cada categoría</strong>
+                    <p id="ir-estado" class="cam-inicio-estado" role="status"></p>
+                    <ul id="ir-lista" class="cam-inicio-lista"></ul>
+                </div>
+                <div class="cam-herramientas" role="toolbar" aria-label="Ronda en curso">
+                    <button type="button" id="resumen-actualizar" class="cam-btn cam-btn-chico"><span aria-hidden="true">🔄</span> Actualizar desde <span data-fuente-nombre>chess-results</span></button>
+                    <button type="button" id="resumen-pdf" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">📄</span> Reporte de la ronda (PDF)</button>
+                    <button type="button" id="resumen-hojas" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🖨️</span> Hojas en papel (plan B)</button>
+                    <span id="resumen-total" class="cam-herramientas-nota" role="status"></span>
+                </div>
+                <h2 id="t-resumen" class="cam-subtitulo">Cuánto le queda a cada árbitro<span id="resumen-ronda" class="cam-subtitulo-nota"></span></h2>
+                <div class="cam-tabla-envoltura">
+                    <table class="cam-tabla cam-rejilla" id="resumen-tabla">
+                        <caption class="sr-only">Avance de cada árbitro en la ronda abierta</caption>
+                        <thead><tr><th scope="col">Árbitro</th><th scope="col">Torneo</th><th scope="col">Mesas</th><th scope="col">Avance</th><th scope="col">Quedan</th><th scope="col">Estado</th><th scope="col">Presencia</th><th scope="col">Conexión</th></tr></thead>
+                        <tbody id="resumen"></tbody>
+                    </table>
+                </div>
+                <p id="resumen-vacio" class="cam-nota-vacia">Todavía no hay enlaces activos. Créalos en «Árbitros y mesas».</p>
+                <p class="cam-herramientas-nota mt-2">El avance se pone al día solo cuando cada árbitro abre o guarda en su tablet; «Actualizar desde <span data-fuente-nombre>chess-results</span>» lo lee de todos los torneos de una vez.</p>
+
+                <h2 id="t-faltan" class="cam-subtitulo mt-6">Jugadores que no han llegado<span id="faltan-nota" class="cam-subtitulo-nota"></span></h2>
+                <p class="cam-herramientas-nota">Cada árbitro marca en su tablet, mesa por mesa, si el jugador llegó. Aquí salen los que marcó «No ha llegado»; si el jugador llega, el árbitro lo cambia y desaparece de la lista.</p>
+                <p id="espera-alerta" class="cam-espera-alerta" hidden></p>
+                <div class="cam-tabla-envoltura mt-2">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Jugadores que el árbitro de su mesa marcó como no llegados</caption>
+                        <thead><tr><th scope="col">Torneo</th><th scope="col">Mesa</th><th scope="col">Jugador</th><th scope="col">Color</th><th scope="col">Árbitro</th><th scope="col">Marcado</th><th scope="col">Tiempo de espera</th></tr></thead>
+                        <tbody id="faltan"></tbody>
+                    </table>
+                </div>
+                <p id="faltan-vacio" class="cam-nota-vacia">Ninguno marcado como «no ha llegado».</p>
+
+                <h2 id="t-pedidos" class="cam-subtitulo mt-6">Pedidos de ayuda y avisos de los árbitros</h2>
+                <p class="cam-herramientas-nota">Se actualiza sola cada pocos segundos: deja esta ventana abierta durante la ronda. No suena nada (en un torneo no puede haber ruido): los avisos se ven en la barra de abajo, en el número de esta pestaña y en el título del navegador.</p>
+                <div id="pedidos" class="grid gap-2 mt-2"></div>
+                <p id="sin-pedidos" class="cam-nota-vacia">Nadie ha pedido ayuda ni avisado. Cuando alguien lo haga, aparece aquí (sin sonido).</p>
+                <details class="cam-detalle mt-3" id="atendidos-caja" hidden>
+                    <summary>Ya atendidos (<span id="atendidos-n">0</span>)</summary>
+                    <div id="atendidos" class="grid gap-2 mt-2"></div>
+                </details>
+            </section>
+
+            <!-- 2. Avisos a los árbitros -->
+            <section id="panel-avisos" role="tabpanel" aria-labelledby="pest-avisos" class="cam-no-qr" hidden>
+                <h2 id="t-aviso" class="cam-subtitulo">Enviar un aviso a los árbitros</h2>
+                <form id="form-aviso" class="cam-formulario" novalidate>
+                    <p class="text-sm">El árbitro lo ve arriba de su pantalla, con un sonido y una vibración, y lo cierra con «Entendido»: aquí sabes quién ya lo leyó.</p>
+                    <div class="grid sm:grid-cols-3 gap-3 mt-3">
+                        <div><label for="av-para" class="block text-sm font-bold">Para</label><select id="av-para" class="cam-select"></select></div>
+                        <div class="sm:col-span-2"><label for="av-texto" class="block text-sm font-bold">Mensaje</label><textarea id="av-texto" rows="2" maxlength="500" class="cam-campo" autocomplete="off"></textarea></div>
+                    </div>
+                    <div class="cam-acciones" id="frases" aria-label="Frases rápidas"></div>
+                    <div class="cam-acciones"><button type="submit" id="av-enviar" class="cam-btn">Enviar el aviso</button></div>
+                </form>
+
+                <h3 class="cam-subtitulo mt-6">Avisos enviados</h3>
+                <div class="cam-tabla-envoltura">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Avisos que la organización mandó a los árbitros, lo más reciente primero</caption>
+                        <thead><tr><th scope="col">Hora (Costa Rica)</th><th scope="col">Mensaje</th><th scope="col">Lo leyeron</th></tr></thead>
+                        <tbody id="enviados"></tbody>
+                    </table>
+                </div>
+                <p id="enviados-vacio" class="cam-nota-vacia">Todavía no has mandado ningún aviso.</p>
+            </section>
+
+            <!-- 3. Árbitros y mesas -->
+            <section id="panel-arbitros" role="tabpanel" aria-labelledby="pest-arbitros" hidden>
+                <div class="cam-herramientas cam-no-qr" role="toolbar" aria-label="Árbitros y mesas">
+                    <button type="button" id="abrir-nuevo" class="cam-btn cam-btn-chico"><span aria-hidden="true">➕</span> Nuevo árbitro</button>
+                    <button type="button" id="abrir-reparto" class="cam-btn cam-btn-chico"><span aria-hidden="true">⚖️</span> Repartir las mesas</button>
+                    <button type="button" id="soy-el-unico" class="cam-btn cam-btn-chico"><span aria-hidden="true">🙋</span> Soy el único árbitro</button>
+                    <button type="button" id="imprimir-qr" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🖨️</span> Imprimir los QR</button>
+                </div>
+                <details id="nuevo" class="cam-detalle cam-no-qr mt-3">
+                    <summary>Nuevo árbitro (un enlace con su QR)</summary>
+                    <form id="form-asignar" class="cam-formulario mt-2" novalidate>
+                        <p class="text-sm">A cada árbitro le toca un torneo y un rango de mesas. Se crea un enlace con su QR: lo abre en su tablet y anota resultados, ilegales e irregularidades <strong>solo de sus mesas</strong>, sin cuenta ni clave. <strong>Si todavía no sabes quién es</strong>, deja el nombre vacío: queda como «Árbitro 1», «Árbitro 2»… y quien abra el enlace pone su nombre (o se lo pones tú después).</p>
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+                            <div class="lg:col-span-4"><label for="a-persona" class="block text-sm font-bold">¿Es un árbitro que ya tiene mesas en otro torneo?</label><select id="a-persona" class="cam-select"><option value="">No: es un árbitro nuevo</option></select>
+                                <p class="text-sm mt-1">Si eliges uno, sus mesas de varios torneos quedan juntas: abre UN enlace (un QR) y la página le deja pasar de un torneo a otro.</p></div>
+                            <div class="lg:col-span-2"><label for="a-arbitro" class="block text-sm font-bold">Árbitro (opcional)</label><input id="a-arbitro" type="text" maxlength="80" class="cam-campo" autocomplete="off" placeholder="Nombre y apellido, o vacío si está por definir"></div>
+                            <div class="lg:col-span-2"><label for="a-torneo" class="block text-sm font-bold">Torneo</label><select id="a-torneo" class="cam-select"></select><p id="a-ritmo-nota" class="cam-ritmo-nota" role="status"></p></div>
+                            <div><label for="a-desde" class="block text-sm font-bold">Mesa desde</label><input id="a-desde" type="number" min="1" max="9999" inputmode="numeric" class="cam-campo"></div>
+                            <div><label for="a-hasta" class="block text-sm font-bold">Mesa hasta</label><input id="a-hasta" type="number" min="1" max="9999" inputmode="numeric" class="cam-campo"></div>
+                            <div class="lg:col-span-2"><label for="a-vence" class="block text-sm font-bold">El enlace vence</label>
+                                <select id="a-vence" class="cam-select" aria-describedby="a-vence-fecha-ayuda"><option value="fecha">Hasta el día que elijas</option><option value="torneo" data-solo-marca="centroamericano">Al terminar el torneo (9 de noviembre)</option><option value="hoy">Esta noche (11:59 p. m.)</option><option value="12h">Dentro de 12 horas</option></select>
+                                <label for="a-vence-fecha" class="block text-sm font-bold mt-2">Día en que vence (a las 11:59 p. m.)</label><input id="a-vence-fecha" type="date" class="cam-campo"><p id="a-vence-fecha-ayuda" class="text-sm mt-1">Con «Hasta el día que elijas», el enlace sirve hasta ese día. Ponle el último día del torneo.</p></div>
+                        </div>
+                        <p id="a-aviso" class="cam-aviso-suave mt-3" hidden></p>
+                        <div class="cam-acciones"><button type="submit" id="a-crear" class="cam-btn">Crear el enlace y el QR</button></div>
+                    </form>
+                </details>
+
+                <details class="cam-detalle cam-no-qr mt-3" id="reparto">
+                    <summary>Repartir las mesas de un torneo entre varios árbitros por definir</summary>
+                    <p class="text-sm mt-2">Dices cuántas mesas hay y cuántos árbitros serán: se crean todos los enlaces de una vez, con mesas seguidas y parejas, y cada uno queda como «Árbitro N» hasta que alguien le ponga nombre. Puedes cambiar después las mesas de cada uno.</p>
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+                        <div class="lg:col-span-2"><label for="rp-torneo" class="block text-sm font-bold">Torneo</label><select id="rp-torneo" class="cam-select"></select><p id="rp-ritmo-nota" class="cam-ritmo-nota" role="status"></p></div>
+                        <div><label for="rp-mesas" class="block text-sm font-bold">Mesas en total</label><input id="rp-mesas" type="number" min="1" max="9999" inputmode="numeric" class="cam-campo"></div>
+                        <div><label for="rp-arbitros" class="block text-sm font-bold">Árbitros</label><input id="rp-arbitros" type="number" min="1" max="60" inputmode="numeric" class="cam-campo"></div>
+                    </div>
+                    <div class="cam-acciones">
+                        <button type="button" id="rp-leer" class="cam-btn cam-btn-claro cam-btn-chico">Leer las mesas de chess-results</button>
+                    </div>
+                    <p id="rp-estado" class="text-sm mt-2" role="status"></p>
+                    <p id="rp-vista" class="font-bold mt-2"></p>
+                    <div class="cam-acciones"><button type="button" id="rp-crear" class="cam-btn" disabled>Crear los enlaces</button></div>
+                </details>
+
+                <h2 class="cam-subtitulo mt-5 cam-no-qr">Los enlaces creados</h2>
+                <!-- Sin cámara ni WhatsApp: cada enlace lleva también un código de 8 caracteres que se escribe en ajedrez-integral.com/m. -->
+                <div class="cam-concentracion cam-no-qr" id="codigos-arbitros" role="group" aria-labelledby="ct-cod-titulo">
+                    <strong id="ct-cod-titulo"><span aria-hidden="true">🔑</span> Códigos para quien no puede abrir el QR</strong>
+                    <button type="button" id="codigos-pdf" class="cam-btn cam-btn-chico">Códigos en papel (PDF)</button>
+                    <p class="cam-herramientas-nota">Cada enlace tiene un código de 8 letras y números (junto al nombre del árbitro). Si su tablet no tiene cámara ni WhatsApp, entra a <strong>ajedrez-integral.com/m</strong> y lo escribe a mano. Vale lo mismo que el enlace: se apaga y vence con él. El PDF trae una fila por árbitro con enlace activo, sin el enlace.</p>
+                </div>
+                <!-- Modo concentración: la tablet pide pantalla completa y se tapa si el árbitro se sale; cada salida queda anotada. -->
+                <div class="cam-concentracion cam-no-qr" id="concentracion-todas" role="group" aria-labelledby="ct-conc-titulo">
+                    <strong id="ct-conc-titulo"><span aria-hidden="true">🔒</span> Modo concentración</strong>
+                    <button type="button" id="conc-todas-si" class="cam-btn cam-btn-chico">Encender en todas las tablets</button>
+                    <button type="button" id="conc-todas-no" class="cam-btn cam-btn-claro cam-btn-chico">Apagarlo en todas</button>
+                    <p class="cam-herramientas-nota">La tablet pasa a pantalla completa y, si el árbitro cambia de pestaña o de aplicación, o sale de la pantalla completa, se le tapa la pantalla hasta que toque «Volver a la mesa». Cada salida queda anotada con su hora y su duración. Una página no puede bloquear el aparato: para eso, en la tablet, «Fijar pantalla» (Android) o «Acceso guiado» (iPad). También se enciende o apaga en cada fila.</p>
+                </div>
+                <!-- «¿Dónde juega?»: el pizote de la tablet abre los emparejamientos de todas las categorías; la organización lo habilita o deshabilita. -->
+                <div class="cam-concentracion cam-no-qr" id="todas-mesas-admin" role="group" aria-labelledby="ct-tm-titulo">
+                    <strong id="ct-tm-titulo"><span aria-hidden="true">🐾</span> «¿Dónde juega?» (la lupa y el pizote)</strong>
+                    <button type="button" id="tm-todas-si" class="cam-btn cam-btn-chico">Habilitarlo en todas las tablets</button>
+                    <button type="button" id="tm-todas-no" class="cam-btn cam-btn-claro cam-btn-chico">Deshabilitarlo en todas</button>
+                    <p class="cam-herramientas-nota">Con la lupa «🔎 ¿Dónde juega?» (y el pizote), el árbitro busca a un atleta por su nombre en todas las categorías y le dice en qué mesa juega. Viene habilitado; aquí lo apagas en todas las tablets o, en cada fila, en la de un árbitro. Lo hace cumplir el servidor, no solo la pantalla.</p>
+                </div>
+                <div class="cam-tabla-envoltura cam-no-qr">
+                    <table class="cam-tabla cam-rejilla" id="asignaciones-tabla">
+                        <caption class="sr-only">Enlaces de los árbitros, agrupados por torneo y ordenados por mesa</caption>
+                        <thead><tr><th scope="col">Árbitro</th><th scope="col">Mesas</th><th scope="col">Estado</th><th scope="col">Conexión</th><th scope="col">Acciones</th></tr></thead>
+                        <tbody id="asignaciones"></tbody>
+                    </table>
+                </div>
+                <p id="sin-asignaciones" class="cam-nota-vacia cam-no-qr">Todavía no has creado ningún enlace.</p>
+                <!-- La hoja de QR para imprimir: solo se ve al imprimir. -->
+                <div id="hoja-qr" class="cam-hoja-qr" aria-hidden="true"></div>
+            </section>
+
+            <!-- Control de tiempos -->
+            <section id="panel-tiempos" role="tabpanel" aria-labelledby="pest-tiempos" class="cam-no-qr" hidden>
+                <div class="cam-herramientas" role="toolbar" aria-label="Control de tiempos">
+                    <label class="cam-herramientas-campo"><span>Pedirlo a</span><select id="ct-para" class="cam-select"></select></label>
+                    <button type="button" id="ct-pedir" class="cam-btn cam-btn-chico"><span aria-hidden="true">⏱</span> Pedir un control de tiempos</button>
+                    <button type="button" id="ct-pdf" class="cam-btn cam-btn-claro cam-btn-chico" disabled>Bajar en PDF</button>
+                </div>
+                <p class="cam-herramientas-nota mt-2">A cada árbitro se le abre una ventana (que puede minimizar si necesita meter un resultado) para elegir una partida SIN terminar y anotar, de las blancas y de las negras, lo que marca su reloj y las jugadas que lleva. El árbitro también puede abrirla por su cuenta, con el reloj de cada mesa. Cada lectura queda anotada con su hora (y como una línea en «Lo que anotan»); no se borra: si un reloj falla, la última lectura sirve para corregirlo.</p>
+                <div class="cam-herramientas mt-2">
+                    <label class="cam-herramientas-campo"><span>Torneo</span><select id="ct-torneo" class="cam-select"></select></label>
+                    <label class="cam-herramientas-campo"><span>Solo la última de cada mesa</span><input type="checkbox" id="ct-ultimas" class="w-5 h-5" checked></label>
+                </div>
+                <div class="cam-tabla-envoltura mt-2">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Lecturas del control de tiempos, la más reciente primero</caption>
+                        <thead><tr><th scope="col">Torneo</th><th scope="col">Ronda</th><th scope="col">Mesa</th><th scope="col">Partida</th><th scope="col">Blancas (tiempo · jugadas)</th><th scope="col">Negras (tiempo · jugadas)</th><th scope="col">Árbitro</th><th scope="col">Hora (Costa Rica)</th><th scope="col">Si el reloj se apaga</th></tr></thead>
+                        <tbody id="tiempos"></tbody>
+                    </table>
+                </div>
+                <p id="tiempos-vacio" class="cam-nota-vacia">Todavía no hay lecturas. Pídele un control de tiempos a un árbitro.</p>
+                <!-- El reloj que se apagó: la misma calculadora de la tablet del árbitro (js/centroamericano-reloj-apagado.js). -->
+                <section id="ct-apagado" class="cam-apagado-org mt-3" aria-labelledby="ct-apagado-titulo" hidden>
+                    <h3 id="ct-apagado-titulo" class="cam-apagado-titulo"></h3>
+                    <div id="ct-apagado-cuerpo"></div>
+                </section>
+            </section>
+
+            <!-- 4. Planillas y Drive -->
+            <section id="panel-planillas" role="tabpanel" aria-labelledby="pest-planillas" class="cam-no-qr" hidden>
+                <div class="cam-herramientas" role="toolbar" aria-label="Planillas y Drive">
+                    <button type="button" id="pl-actualizar" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🔄</span> Actualizar</button>
+                    <button type="button" id="drive-reintentar" class="cam-btn cam-btn-chico"><span aria-hidden="true">☁️</span> Mandar al Drive las que faltan</button>
+                    <label class="cam-herramientas-campo"><span>Torneo</span><select id="pl-torneo" class="cam-select"></select></label>
+                    <label class="cam-herramientas-campo"><span>Ronda</span><select id="pl-ronda" class="cam-select"><option value="">Todas</option></select></label>
+                </div>
+                <p id="drive-estado" class="cam-estado-drive" role="status"></p>
+                <details class="cam-detalle mt-3" id="drive-conectar-caja">
+                    <summary>Conectar o cambiar el Drive («Planillas Centroamericano»)</summary>
+                    <p class="text-sm mt-2">Las fotos de las planillas se guardan primero aquí, a salvo, y pasan al Drive en la carpeta <strong>Planillas Centroamericano</strong>, ordenadas así: <strong>Centroamericano 2026 / torneo y categoría (por ejemplo Sub-18 Femenino) / Ronda / foto</strong>, con el nombre del enfrentamiento. Los torneos de prueba van aparte, en «Ensayo (pruebas)». Eso lo hace un Apps Script de la dueña del Drive (<code>documentos/centroamericano/puente-drive.gs</code>): pega aquí la dirección y el secreto que da al instalarlo. Se prueban antes de guardarse.</p>
+                    <div class="grid sm:grid-cols-2 gap-3 mt-3">
+                        <div><label for="drive-url" class="block text-sm font-bold">Dirección (termina en /exec)</label><input id="drive-url" type="text" class="cam-campo" autocomplete="off" spellcheck="false"></div>
+                        <div><label for="drive-secreto" class="block text-sm font-bold">Secreto</label><input id="drive-secreto" type="password" class="cam-campo" autocomplete="off" spellcheck="false"></div>
+                    </div>
+                    <div class="cam-acciones"><button type="button" id="drive-conectar" class="cam-btn">Probar y conectar</button></div>
+                    <p id="drive-conectar-estado" class="text-sm mt-2" role="status"></p>
+                </details>
+                <div class="cam-tabla-envoltura mt-3">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Fotos de las planillas subidas por los árbitros</caption>
+                        <thead><tr><th scope="col">Torneo</th><th scope="col">Ronda</th><th scope="col">Mesa</th><th scope="col">Partida</th><th scope="col">Árbitro</th><th scope="col">Subida</th><th scope="col">Drive</th><th scope="col">Foto y PGN</th></tr></thead>
+                        <tbody id="planillas"></tbody>
+                    </table>
+                </div>
+                <p id="planillas-vacio" class="cam-nota-vacia">Todavía no se ha subido ninguna foto.</p>
+                <p class="cam-herramientas-nota mt-2"><strong>Generar PGN</strong> muestra ahí mismo la partida de esa mesa en un tablero, para recorrerla y bajarla en PGN. <strong>Si la mesa se transmite en vivo</strong>, la partida sale sola de la transmisión de Lichess (las jugadas del tablero electrónico), sin leer la foto. <strong>Si no se transmite</strong>, se lee la foto de las dos planillas a la vez y se corrige lo que se puede con las reglas del ajedrez: * es lo que se corrigió y ? lo que conviene revisar en la foto; si desde una jugada ya no se entiende nada, queda como ilegible desde ahí. No cambia ningún resultado.</p>
+            </section>
+
+            <!-- 5. La clave -->
+            <section id="panel-claves" role="tabpanel" aria-labelledby="pest-claves" class="cam-no-qr" hidden>
+                <!-- Los torneos de Pareo Integral de este navegador: «Vincular» los lleva al evento (js/mesa-pareo-vincular.js). Ver «La Mesa del árbitro con torneos de Pareo Integral». -->
+                <div id="pareo-vincular" class="cam-clave-grupo" role="region" aria-labelledby="t-pareo-vincular"></div>
+                <p id="cr-mostrar-caja" class="text-sm mt-4" hidden><button type="button" id="cr-mostrar" class="cam-btn cam-btn-claro cam-btn-chico" aria-expanded="false" aria-controls="t-claves clave-grupo pegar">Este evento también tiene torneos en chess-results</button></p>
+                <h2 id="t-claves" data-solo-chess-results class="cam-subtitulo mt-6">Torneos de chess-results: una sola clave para todo el torneo</h2>
+                <div class="cam-clave-grupo mt-3" id="clave-grupo" data-solo-chess-results>
+                    <p>Los torneos de un evento de chess-results suelen estar <strong>ligados en un grupo</strong> de chess-results: no hace falta una clave por torneo. Pon aquí el <strong>código del grupo</strong> y su <strong>clave (SID)</strong>, la de «Internet / Customize lists on chess-results.com» en Swiss-Manager. Se prueba contra chess-results antes de guardarla y queda <strong>cifrada</strong>: nadie la vuelve a ver, ni tú ni los árbitros.</p>
+                    <div class="grid sm:grid-cols-2 gap-3 mt-3">
+                        <div><label for="g-codigo" class="block text-sm font-bold">Código del grupo</label><input id="g-codigo" type="text" inputmode="numeric" maxlength="7" class="cam-campo" autocomplete="off" spellcheck="false"></div>
+                        <div><label for="g-sid" class="block text-sm font-bold">Clave (SID)</label><input id="g-sid" type="password" maxlength="32" class="cam-campo" autocomplete="off" spellcheck="false"></div>
+                    </div>
+                    <div class="cam-acciones"><button type="button" id="g-guardar" class="cam-btn">Probar y guardar la clave</button></div>
+                    <p id="g-estado" class="text-sm mt-2" role="status"></p>
+                    <div id="g-nuevos" class="cam-g-nuevos mt-3" hidden></div>
+                </div>
+
+                <p id="resumen-claves" class="font-bold mt-5" role="status"></p>
+                <div id="torneos" class="cam-estado-torneos mt-3"></div>
+                <div id="eventos" class="cam-eventos mt-4"></div>
+
+                <details class="cam-detalle mt-4" id="pegar" data-solo-chess-results>
+                    <summary>Otras claves: un torneo que no esté en el grupo</summary>
+                    <p class="text-sm mt-2">Solo si algún torneo no está ligado y tiene su propia clave. Una línea por clave: el <strong>código de la base de datos</strong> del torneo y la clave, separados por un espacio. Por ejemplo: <code>1529719 AAAA1111BBBB2222CCCC3333DDDD4444</code>.</p>
+                    <label for="claves-bloque" class="block text-sm font-bold mt-3">Códigos y claves</label>
+                    <textarea id="claves-bloque" rows="4" class="cam-campo mt-1" autocomplete="off" spellcheck="false"></textarea>
+                    <div class="cam-acciones"><button type="button" id="claves-bloque-guardar" class="cam-btn">Probar y guardar las claves pegadas</button></div>
+                    <ul id="claves-bloque-resultado" class="mt-3 space-y-1 text-sm"></ul>
+                </details>
+
+                <h2 id="t-livechess" class="cam-subtitulo mt-6">Los tableros electrónicos por LiveChess (sin atraso, para los árbitros)</h2>
+                <div class="cam-clave-grupo mt-3" id="livechess">
+                    <p>El enlace del visor de <strong>LiveChess Cloud</strong> de cada categoría muestra las partidas <strong>sin atraso</strong>. Con él, cada árbitro ve sus mesas en vivo, el control de tiempos se llena solo y le llega la <strong>triple repetición</strong> apenas pasa. Por eso el enlace no se publica: queda en la base y cada tablet recibe solo sus mesas.</p>
+                    <ul id="livechess-lista" class="text-sm mt-2 space-y-1"></ul>
+                    <label for="livechess-texto" class="block text-sm font-bold mt-3">Pegar la tabla de la organización de tableros (categoría, tableros y enlace, un renglón por categoría)</label>
+                    <textarea id="livechess-texto" rows="4" class="cam-campo mt-1" autocomplete="off" spellcheck="false" placeholder="SUB-18 ABS   1-5   https://view.livechesscloud.com/#…"></textarea>
+                    <div class="cam-acciones"><button type="button" id="livechess-guardar" class="cam-btn">Probar y guardar los enlaces</button></div>
+                    <p id="livechess-estado" class="text-sm mt-2" role="status"></p>
+                </div>
+
+                <h2 id="t-vivo" class="cam-subtitulo mt-6">La transmisión sin atraso para los árbitros (Lichess privada)</h2>
+                <div class="cam-clave-grupo mt-3" id="vivo">
+                    <p>La transmisión pública de Lichess va con <strong>15 minutos de atraso</strong> por juego limpio, y así se queda. Para que cada árbitro vea <strong>sus</strong> mesas en vivo en su tablet («Mis mesas en vivo»), arma en Lichess una <strong>segunda transmisión privada</strong> y conéctala aquí:</p>
+                    <ol class="text-sm mt-2 list-decimal pl-5 space-y-1">
+                        <li>En Lichess, «Nueva transmisión» con <strong>Visibilidad: Privada</strong>. Cada ronda con <strong>Retraso: 0</strong> y la <strong>misma fuente</strong> que la pública: la dirección de LiveChess, o en Pareo para DGT («Transmitir sin LiveChess») la casilla «También una copia privada sin atraso para los árbitros», que crea los torneos privados y empuja cada jugada a los dos.</li>
+                        <li>Crea una clave en <strong>lichess.org/account/oauth/token</strong> con el permiso <strong>«Leer estudios y transmisiones privados»</strong> (y ningún otro), con la cuenta dueña de esa transmisión.</li>
+                        <li>Pega aquí el enlace de la transmisión privada y la clave. Se prueban contra Lichess y la clave queda <strong>cifrada</strong>: nadie la vuelve a ver, y cada tablet recibe solo las partidas de sus mesas.</li>
+                    </ol>
+                    <div class="grid sm:grid-cols-2 gap-3 mt-3">
+                        <div><label for="vivo-enlace" class="block text-sm font-bold">Enlace de la transmisión privada (si son varios torneos, uno por renglón)</label><textarea id="vivo-enlace" rows="3" class="cam-campo" autocomplete="off" spellcheck="false" placeholder="https://lichess.org/broadcast/…"></textarea></div>
+                        <div><label for="vivo-token" class="block text-sm font-bold">Clave de Lichess (lip_…)</label><input id="vivo-token" type="password" maxlength="80" class="cam-campo" autocomplete="off" spellcheck="false"></div>
+                    </div>
+                    <div class="cam-acciones">
+                        <button type="button" id="vivo-conectar" class="cam-btn">Probar y conectar</button>
+                        <button type="button" id="vivo-quitar" class="cam-btn cam-btn-claro" hidden>Desconectar</button>
+                    </div>
+                    <p id="vivo-estado" class="text-sm mt-2" role="status"></p>
+                    <ul id="vivo-torneos" class="text-sm mt-2 space-y-1"></ul>
+                </div>
+            </section>
+
+            <!-- 6. Respaldo -->
+            <section id="panel-respaldo" role="tabpanel" aria-labelledby="pest-respaldo" class="cam-no-qr" hidden>
+                <div class="cam-herramientas" role="toolbar" aria-label="Respaldo">
+                    <button type="button" id="copia-ahora" class="cam-btn cam-btn-chico"><span aria-hidden="true">💾</span> Hacer una copia ahora y bajarla</button>
+                    <button type="button" id="copia-restaurar" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">📂</span> Restaurar desde un archivo…</button>
+                    <input type="file" id="copia-archivo" accept="application/json,.json" class="sr-only" tabindex="-1" aria-label="Archivo de copia de seguridad">
+                </div>
+                <h2 class="cam-subtitulo mt-3">Copia de seguridad automática</h2>
+                <ul class="cam-lista-simple text-sm">
+                    <li><strong>Cada 5 minutos</strong>, si algo cambió, se guarda una copia de todo lo que solo vive aquí: los enlaces de los árbitros (con el mismo token, así los QR impresos siguen sirviendo), lo que anotaron, los avisos, el avance, las rondas finalizadas y las planillas.</li>
+                    <li><strong>Cada hora</strong> se guarda otra, que se conserva tres días.</li>
+                    <li><strong>Cada 10 minutos</strong>, si el Drive está conectado, la copia también se manda a «Planillas Centroamericano / _Copias de seguridad».</li>
+                    <li>La <strong>clave de chess-results</strong> no va en la copia (queda cifrada aparte): si hiciera falta, se vuelve a poner una vez en «Clave de chess-results». Los <strong>resultados</strong> de las partidas viven en chess-results y Swiss-Manager.</li>
+                    <li><strong>Restaurar</strong> solo agrega lo que falta: nunca pisa lo que ya está. Se puede restaurar desde una copia de esta lista o desde un archivo que bajaste.</li>
+                </ul>
+                <p id="respaldo-estado" class="cam-estado-drive" role="status"></p>
+                <div class="cam-tabla-envoltura mt-3">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Copias de seguridad guardadas, la más reciente primero</caption>
+                        <thead><tr><th scope="col">Hora (Costa Rica)</th><th scope="col">Cuál</th><th scope="col">Enlaces</th><th scope="col">Anotaciones</th><th scope="col">Avisos</th><th scope="col">Planillas</th><th scope="col">Acciones</th></tr></thead>
+                        <tbody id="copias"></tbody>
+                    </table>
+                </div>
+                <p id="copias-vacio" class="cam-nota-vacia">Todavía no hay copias. Se guardan solas durante el torneo; también puedes hacer una ahora.</p>
+            </section>
+
+            <!-- 7. Lo que anotan -->
+            <section id="panel-registro" role="tabpanel" aria-labelledby="pest-registro" class="cam-no-qr" hidden>
+                <div class="cam-herramientas" role="toolbar" aria-label="Registro">
+                    <label class="cam-herramientas-campo"><span>Torneo</span><select id="r-torneo" class="cam-select"></select></label>
+                    <label class="cam-herramientas-campo"><span>Qué</span><select id="r-tipo" class="cam-select">
+                        <option value="">Todo</option><option value="ilegal">Ilegales</option><option value="irregularidad">Irregularidades</option><option value="resultado">Resultados</option><option value="correccion">Correcciones</option><option value="incidencia">Incidencias</option><option value="nota">Notas</option></select></label>
+                    <button type="button" id="r-actualizar" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🔄</span> Actualizar</button>
+                    <button type="button" id="r-pdf" class="cam-btn cam-btn-chico" disabled>Bajar el registro en PDF</button>
+                    <button type="button" id="r-informe" class="cam-btn cam-btn-chico">Informe final en PDF</button>
+                </div>
+                <p id="r-estado" class="text-sm mt-2" role="status"></p>
+
+                <h3 id="t-actividad" class="cam-subtitulo mt-3">Actividad de los árbitros<span id="act-nota" class="cam-subtitulo-nota"></span></h3>
+                <p class="cam-herramientas-nota">Todo lo que hace cada árbitro, en orden y sin que tengas que ir a buscarlo: resultados, ilegales, controles de tiempos, quién llegó, fotos de planillas, revisión previa, ronda finalizada, pedidos de ayuda y avisos leídos.</p>
+                <div class="cam-tabla-envoltura mt-2">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Cuántas acciones lleva cada árbitro y cuándo hizo la última</caption>
+                        <thead><tr><th scope="col">Árbitro</th><th scope="col">Acciones</th><th scope="col">Última acción</th><th scope="col">Resultados</th><th scope="col">Ilegales e irregularidades</th><th scope="col">Pidió ayuda</th></tr></thead>
+                        <tbody id="act-resumen"></tbody>
+                    </table>
+                </div>
+                <div class="cam-herramientas mt-3" role="toolbar" aria-label="Filtrar la actividad">
+                    <label class="cam-herramientas-campo"><span>Árbitro</span><select id="act-arbitro" class="cam-select"><option value="">Todos los árbitros</option></select></label>
+                    <label class="cam-herramientas-campo"><span>Qué hizo</span><select id="act-tipo" class="cam-select">
+                        <option value="">Todo</option><option value="resultado">Resultados y correcciones</option><option value="ilegal">Ilegales e irregularidades</option><option value="incidencia">Incidencias y notas</option><option value="levanto">Se levantó de la mesa</option><option value="concluyo">Concluyó sus labores</option><option value="inicio">Inició la ronda</option><option value="salida">Salió de la pantalla</option><option value="presencia">Quién llegó</option><option value="planilla">Fotos de planillas</option><option value="lista">Revisión previa</option><option value="finalizo">Ronda finalizada o mesas terminadas</option><option value="ayuda">Pedidos de ayuda</option><option value="leyo">Avisos leídos</option></select></label>
+                </div>
+                <div class="cam-tabla-envoltura mt-2">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Toda la actividad de los árbitros, lo más reciente primero</caption>
+                        <thead><tr><th scope="col">Hora (Costa Rica)</th><th scope="col">Árbitro</th><th scope="col">Torneo</th><th scope="col">Ronda</th><th scope="col">Mesa</th><th scope="col">Qué hizo</th><th scope="col">Detalle</th></tr></thead>
+                        <tbody id="actividad"></tbody>
+                    </table>
+                </div>
+                <p id="actividad-vacio" class="cam-nota-vacia">Todavía no hay actividad.</p>
+
+                <h3 class="cam-subtitulo mt-6">Jugadores con ilegales, irregularidades o que se levantaron</h3>
+                <div class="cam-tabla-envoltura">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Jugadores con jugadas ilegales, irregularidades o veces que se levantaron de la mesa, por ronda y mesa</caption>
+                        <thead><tr><th scope="col">Torneo</th><th scope="col">Ronda</th><th scope="col">Mesa</th><th scope="col">Jugador</th><th scope="col">Ilegales</th><th scope="col">Irregularidades</th><th scope="col">Se levantó</th></tr></thead>
+                        <tbody id="marcados"></tbody>
+                    </table>
+                </div>
+                <p id="marcados-vacio" class="cam-nota-vacia">Ninguno todavía.</p>
+
+                <h3 class="cam-subtitulo mt-6">Todo lo anotado</h3>
+                <div class="cam-tabla-envoltura">
+                    <table class="cam-tabla cam-rejilla">
+                        <caption class="sr-only">Todo lo que anotaron los árbitros, lo más reciente primero</caption>
+                        <thead><tr><th scope="col">Hora (Costa Rica)</th><th scope="col">Torneo</th><th scope="col">Ronda</th><th scope="col">Mesa</th><th scope="col">Árbitro</th><th scope="col">Qué</th><th scope="col">Detalle</th></tr></thead>
+                        <tbody id="registro"></tbody>
+                    </table>
+                </div>
+                <p id="registro-vacio" class="cam-nota-vacia">Todavía no hay nada anotado.</p>
+            </section>
+
+            <section id="panel-fairplay" role="tabpanel" aria-labelledby="pest-fairplay" class="cam-no-qr" hidden>
+                <h3 class="cam-subtitulo"><span aria-hidden="true">🛡</span> Fair Play</h3>
+                <!-- La arma js/centroamericano-fair-play.js: es la misma pantalla del encargado de Fair Play (centroamericano-fair-play.html). -->
+                <div id="fp-app" class="cam-fp-app"></div>
+            </section>
+            <section id="panel-plano" role="tabpanel" aria-labelledby="pest-plano" class="cam-no-qr" hidden>
+                <h3 class="cam-subtitulo"><span aria-hidden="true">🗺️</span> Plano de la sala de juego</h3>
+                <p class="cam-herramientas-nota">Es el plano que ven las familias en la página del torneo, y cada jugador ve su mesa marcada en su tarjeta. Las mesas con borde punteado y «?» las dedujo el sistema: tócalas, corrige los números si hace falta y márcalas como revisadas. Nada se publica hasta «Guardar el plano».</p>
+                <!-- Lo arma js/centroamericano-plano-editor.js con el dibujo de js/centroamericano-plano.js. -->
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <button id="pl-guardar" type="button" class="cam-btn" disabled>Guardar el plano</button>
+                    <button id="pl-borrador" type="button" class="cam-btn cam-btn-claro">Armar el borrador con los torneos</button>
+                    <p id="pl-estado" class="cam-herramientas-nota" role="status" aria-live="polite"></p>
+                </div>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div><label for="pl-frente" class="block text-sm font-bold">Adelante (la fila 1) está…</label><input id="pl-frente" type="text" maxlength="80" class="cam-campo" autocomplete="off"></div>
+                    <div><label for="pl-fondo" class="block text-sm font-bold">Al fondo está…</label><input id="pl-fondo" type="text" maxlength="80" class="cam-campo" autocomplete="off"></div>
+                </div>
+                <details id="pl-salon-caja" class="mt-4">
+                    <summary class="font-bold cursor-pointer"><span aria-hidden="true">📐</span> Medidas del salón y material</summary>
+                    <!-- La cuenta está en js/plano-logistica.js; los campos los lee js/centroamericano-plano-editor.js y se guardan con el plano. -->
+                    <p class="cam-herramientas-nota mt-2">La mesa de la casa es la plegable de 180 × 74 cm: dos tableros y cuatro sillas, dos de cada lado. Con el largo y el ancho del salón, el borrador parte las filas donde se acaba el ancho y abajo se ve si el plano cabe y qué material hay que llevar.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                        <div><label for="pl-s-largo" class="block text-sm font-bold">Largo del salón, del frente al fondo (m)</label><input id="pl-s-largo" data-salon="largo" type="number" inputmode="decimal" min="0" step="0.5" value="" class="cam-campo"></div>
+                        <div><label for="pl-s-ancho" class="block text-sm font-bold">Ancho del salón, de lado a lado (m)</label><input id="pl-s-ancho" data-salon="ancho" type="number" inputmode="decimal" min="0" step="0.5" value="" class="cam-campo"></div>
+                        <div><label for="pl-s-mesaLargo" class="block text-sm font-bold">Largo de la mesa (m)</label><input id="pl-s-mesaLargo" data-salon="mesaLargo" type="number" inputmode="decimal" min="0.5" step="0.01" value="1.8" class="cam-campo"></div>
+                        <div><label for="pl-s-mesaFondo" class="block text-sm font-bold">Fondo de la mesa (m)</label><input id="pl-s-mesaFondo" data-salon="mesaFondo" type="number" inputmode="decimal" min="0.3" step="0.01" value="0.74" class="cam-campo"></div>
+                        <div><label for="pl-s-silla" class="block text-sm font-bold">Espacio de cada silla (m)</label><input id="pl-s-silla" data-salon="silla" type="number" inputmode="decimal" min="0.2" step="0.05" value="0.6" class="cam-campo"></div>
+                        <div><label for="pl-s-pasilloFila" class="block text-sm font-bold">Pasillo entre filas (m)</label><input id="pl-s-pasilloFila" data-salon="pasilloFila" type="number" inputmode="decimal" min="0.3" step="0.1" value="1" class="cam-campo"></div>
+                        <div><label for="pl-s-mesasPorTramo" class="block text-sm font-bold">Mesas pegadas por tramo</label><input id="pl-s-mesasPorTramo" data-salon="mesasPorTramo" type="number" inputmode="decimal" min="1" step="1" value="5" class="cam-campo"></div>
+                        <div><label for="pl-s-pasilloTramo" class="block text-sm font-bold">Pasillo entre tramos (m)</label><input id="pl-s-pasilloTramo" data-salon="pasilloTramo" type="number" inputmode="decimal" min="0.3" step="0.1" value="1.5" class="cam-campo"></div>
+                        <div><label for="pl-s-margen" class="block text-sm font-bold">Libre contra las paredes (m)</label><input id="pl-s-margen" data-salon="margen" type="number" inputmode="decimal" min="0" step="0.1" value="1.5" class="cam-campo"></div>
+                        <div><label for="pl-s-frente" class="block text-sm font-bold">Zona de la mesa principal, adelante (m)</label><input id="pl-s-frente" data-salon="frente" type="number" inputmode="decimal" min="0" step="0.5" value="4" class="cam-campo"></div>
+                    </div>
+                    <h4 class="font-bold mt-4">Material y árbitros</h4>
+                    <div class="mt-2 grid gap-3 sm:grid-cols-3">
+                        <div><label for="pl-s-rondas" class="block text-sm font-bold">Rondas</label><input id="pl-s-rondas" data-salon="rondas" type="number" inputmode="decimal" min="1" step="1" value="7" class="cam-campo"></div>
+                        <div><label for="pl-s-porArbitro" class="block text-sm font-bold">Partidas por árbitro de sector</label><input id="pl-s-porArbitro" data-salon="porArbitro" type="number" inputmode="decimal" min="1" step="1" value="25" class="cam-campo"></div>
+                        <div><label for="pl-s-reserva" class="block text-sm font-bold">Material de reserva (%)</label><input id="pl-s-reserva" data-salon="reserva" type="number" inputmode="decimal" min="0" step="1" value="10" class="cam-campo"></div>
+                        <div><label for="pl-s-sillasExtra" class="block text-sm font-bold">Sillas de más</label><input id="pl-s-sillasExtra" data-salon="sillasExtra" type="number" inputmode="decimal" min="0" step="1" value="10" class="cam-campo"></div>
+                    </div>
+                    <h4 class="font-bold mt-4">Jugadores con discapacidad visual</h4>
+                    <p class="cam-herramientas-nota">Cada uno juega en una mesa propia, con un tablero adaptado de más y un reloj parlante. Sus mesas van al final de su torneo. En el plano público no se marcan: solo se guarda cuántos hay en cada torneo.</p>
+                    <div id="pl-s-dv" class="mt-2 grid gap-3 sm:grid-cols-3"></div>
+                    <div class="mt-3 flex flex-col gap-2">
+                        <label class="flex items-center gap-2 font-semibold"><input id="pl-s-separar" type="checkbox" checked> Cada torneo empieza en una fila nueva</label>
+                        <label class="flex items-center gap-2 font-semibold"><input id="pl-s-usar" type="checkbox"> Armar el borrador con estas medidas</label>
+                    </div>
+                </details>
+                <div id="pl-dibujo" class="mt-4 overflow-x-auto"></div>
+                <div id="pl-mesa" class="mt-4"></div>
+                <section id="pl-logistica" class="mt-6" aria-labelledby="pl-log-titulo">
+                    <h3 id="pl-log-titulo" class="cam-subtitulo"><span aria-hidden="true">📦</span> Material y árbitros para este plano</h3>
+                    <div id="pl-log-contenido"></div>
+                </section>
+                <section id="rs-sala" class="mt-6" aria-labelledby="rs-titulo">
+                    <h3 id="rs-titulo" class="cam-subtitulo"><span aria-hidden="true">👥</span> Los árbitros en la sala</h3>
+                    <p class="cam-herramientas-nota">Con el plano de arriba, el sistema reparte la sala en zonas seguidas que se caminan sin cruzar (fila por fila, entrando a cada una por el lado más cercano a donde terminó la anterior), con la misma carga de trabajo para cada árbitro. La carga cuenta las partidas en juego y las incidencias de cada torneo, y la zona con más incidencias va al árbitro de más experiencia. Revisa la sugerencia, cambia lo que quieras y, al aprobarla, cada árbitro ve sus mesas nuevas en su tablet en unos segundos, sin otro QR.</p>
+                    <!-- Lo arma js/centroamericano-reparto-pagina.js con la cuenta de js/centroamericano-reparto.js. -->
+                    <div id="rs-arbitros" class="mt-3"></div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button id="rs-sugerir" type="button" class="cam-btn"><span aria-hidden="true">🧭</span> Analizar la sala y sugerir el reparto</button>
+                        <label class="flex items-center gap-2 font-semibold"><input id="rs-seguir" type="checkbox" checked> Dejar a cada uno cerca de donde ya estaba, si da igual</label>
+                    </div>
+                    <p id="rs-estado" class="cam-herramientas-nota mt-2" role="status" aria-live="polite"></p>
+                    <div id="rs-analisis" class="mt-3"></div>
+                    <div id="rs-dibujo" class="mt-3 overflow-x-auto"></div>
+                    <div id="rs-zonas" class="mt-3"></div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button id="rs-aprobar" type="button" class="cam-btn" disabled><span aria-hidden="true">✅</span> Aprobar y cambiar las mesas de los árbitros</button>
+                    </div>
+                </section>
+            </section>
+            <section id="panel-transmision" role="tabpanel" aria-labelledby="pest-transmision" class="cam-no-qr" hidden>
+                <h3 class="cam-subtitulo"><span aria-hidden="true">📡</span> Transmisión: todos los tableros electrónicos en vivo</h3>
+                <p class="cam-herramientas-nota">Los tableros de LiveChess sin atraso, con un aviso que brilla cuando uno tiene un problema. Lo mismo ve el encargado de transmisión con su QR (abajo).</p>
+                <!-- La arma js/centroamericano-transmision.js: es la misma pantalla del encargado (centroamericano-transmision.html). -->
+                <div id="tx-app" class="tx-app"></div>
+                <section id="tx-encargados" class="cam-fp-seccion mt-6" aria-labelledby="tx-t-encargados"></section>
+            </section>
+            </div>
+
+            <!-- La barra de estado: siempre a la vista, como en un programa -->
+            <p id="aviso-ensayo" class="cam-aviso-ensayo cam-no-qr" role="status" hidden>MODO ENSAYO: ves y creas solo los torneos de PRUEBA. Nada de esto se mezcla con el torneo real.</p>
+            <div id="estado-general" class="cam-barra-estado cam-no-qr" role="status" aria-live="polite">
+                <span id="eg-pedidos" class="cam-celda-estado"></span>
+                <span id="eg-enlinea" class="cam-celda-estado"></span>
+                <span id="eg-claves" class="cam-celda-estado"></span>
+                <span id="eg-drive" class="cam-celda-estado"></span>
+                <span id="eg-copia" class="cam-celda-estado"></span>
+                <span class="cam-celda-estado cam-sin-ruido">Sin sonido: los avisos solo se ven</span>
+                <label class="cam-celda-estado cam-modo-ensayo"><input id="modo-ensayo" type="checkbox" class="w-4 h-4"> Modo ensayo</label>
+            </div>
+          </div>
+        </div>
+    </main>
+
+    <footer class="cac-academia cam-no-qr">
+        <div class="max-w-6xl mx-auto px-4 py-4 text-center text-sm text-brand-200">
+            <p>Un servicio de la Academia Ajedrez Integral para la organización del Centroamericano.</p>
+            <p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin -->
+        </div>
+    </footer>
+
+    <!-- tablero-js: inicio -->
+    <script src="js/board-themes.js"></script>
+    <script src="js/chess-piece-svg.js"></script>
+    <script src="js/pieza-preferida.js"></script>
+    <script src="js/coordenadas-tablero.js"></script>
+    <script src="js/coronacion.js"></script>
+    <!-- tablero-js: fin -->
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/token-sesion.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/vendor/qrcode.js"></script>
+    <script src="js/qr-svg.js"></script>
+    <script src="js/marca-agua.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/mesa-arbitro.js"></script>
+    <script src="js/centroamericano-mesas.js"></script>
+    <script src="js/centroamericano-horario.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/lichess-transmision.js"></script>
+    <script src="js/centroamericano-transmision-reloj.js"></script>
+    <script src="js/centroamericano-reloj-apagado.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/centroamericano-fair-play.js"></script>
+    <script src="js/tablero-fen.js"></script>
+    <script src="js/reclamos-tablas.js"></script>
+    <script src="js/centroamericano-arbitro-vivo.js"></script>
+    <script src="js/centroamericano-transmision.js"></script>
+    <script src="js/planilla-ocr.js"></script>
+    <script src="js/planilla-reconstruir.js"></script>
+    <script src="js/centroamericano-leer-partida.js"></script>
+    <script src="js/plano-logistica.js"></script>
+    <script src="js/centroamericano-plano.js"></script>
+    <script src="js/centroamericano-plano-editor.js"></script>
+    <script src="js/centroamericano-reparto.js"></script>
+    <script src="js/centroamericano-reparto-pagina.js"></script>
+    <script src="js/ritmo-control.js"></script>
+    <script src="js/mesa-pareo-vincular.js"></script>
+    <script src="js/centroamericano-mesas-pagina.js"></script>
+    <script src="js/centroamericano-vivo-conectar.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

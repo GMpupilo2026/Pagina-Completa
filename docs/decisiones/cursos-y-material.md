@@ -33,8 +33,13 @@ Cuando la variable se perdió, dejó afuera a **todos**, incluido el profesor.
 **El de ahora no guarda nada en Cloudflare**:
 
 - `js/supabase-client.js` (`window.SesionCursos`) copia el token de acceso de
-  la sesión a la cookie `ai_sesion_cursos`, con `Path=/cursos/` y
-  `SameSite=Lax`: el navegador la manda solo ahí. Es el mismo token que ya está
+  la sesión a la cookie `ai_sesion_cursos`, con `SameSite=Lax` y **una copia
+  por carpeta que cuida el worker** (`Path=/cursos/` y `Path=/material/`, la
+  lista `RUTAS`): el navegador la manda solo ahí. Con solo `/cursos/`, todo lo
+  de `material/` (los libros y las fichas, comprados o canjeados por puntos)
+  contestaba «Hace falta iniciar sesión» a quien lo tenía pagado, y ningún
+  verificador lo vio porque ponían la cookie a mano; `verificar-worker.js` ahora
+  comprueba que cada carpeta de `PROTEGIDO` caiga bajo una ruta de la cookie. Es el mismo token que ya está
   en `localStorage`, así que no expone nada nuevo. Se escribe al cargar, en cada
   cambio de sesión y **justo antes de pedir un fragmento** (`curso-acceso.js`,
   `curso-academia.js` y `sesion.html` llaman a `SesionCursos.guardar()`), para
@@ -53,10 +58,23 @@ Cuando la variable se perdió, dejó afuera a **todos**, incluido el profesor.
   propias cabeceras de seguridad.
 - **Si Supabase no contesta (red, 5xx), se deja pasar**, la misma regla que
   `acceso-vigente.js`: una caída no puede dejar sin su material a todos los que
-  pagaron. En ese caso solo pasa un token que dice ser de este proyecto y no
-  venció; una cookie cualquiera no se cuela. **Cuando Supabase contesta, decide
+  pagaron. En ese caso solo pasa un token de este proyecto, sin vencer y **con
+  su firma comprobada en el worker** (`firmaValida()`, con la clave pública ES256
+  de Supabase escrita en `CLAVES_PUBLICAS`). **Cuando Supabase contesta, decide
   solo Supabase**: si el formato del token cambiara algún día, el worker no
   puede repetir el error del candado anterior y dejar afuera a todo el mundo.
+- **Hasta el 10/11/2026 la firma no se miraba**: con Supabase caído o lento
+  (más de 4 s), un JSON escrito a mano con el `iss` del proyecto, `role`
+  y `exp` abría `cursos/protegido/`, `material/` y el código con licencia. La
+  clave pública va escrita en el worker y no se pide al `jwks.json` porque el
+  caso que importa es Supabase caído, y ahí tampoco contestaría. Comprobado en
+  los registros de Supabase: los 44 476 pedidos con sesión de un día venían
+  firmados con ES256 y esa clave. **Si Supabase rota la clave**, se copia la
+  nueva de `/auth/v1/.well-known/jwks.json` a `CLAVES_PUBLICAS`; mientras no,
+  con Supabase arriba no cambia nada, y caído un token con la clave nueva no
+  pasa (queda anotado en el registro del worker). `verificar-worker.js` firma
+  tokens de verdad con una clave de prueba y comprueba que uno inventado, uno
+  alterado o uno con otra clave no pasen.
 - **`run_worker_first` en `wrangler.jsonc` es la mitad del candado.** Con
   Workers Assets, un archivo que existe se sirve directo, **sin pasar por el
   worker**: sin esa línea el código está perfecto y el candado no existe, sin
@@ -245,6 +263,38 @@ pregunta mientras el tablero ya muestra la jugada. Fuera del Modo Adaptado sigue
 el SVG de siempre, y al cambiar el modo en caliente se repinta. `sesion.html` no
 carga `curso-adaptado.js`: ahí los visores siguen con el SVG.
 
+**6. Los diagramas avanzan sin escribir, y de uno se pasa al siguiente.** La
+queja de los alumnos ciegos era «los diagramas no avanzan», y eran tres cosas,
+ninguna con un error en pantalla:
+
+- **Con el recuadro vacío, Intro no hacía nada.** En «Repasar mis clases» y en
+  el tablero de Estudio, Intro o → avanzan una jugada (`recorrer` de
+  `js/cuadro-comandos.js`); en los cursos había que escribir «siguiente» en
+  cada jugada, y quien venía de allá apretaba Intro y el recuadro se quedaba
+  callado. Ahora los tres visores (diagrama, partida y ejercicio) llevan su
+  `recorrer`: Intro o →, la siguiente; ←, la anterior; Inicio y Fin, las
+  puntas. Va por las mismas palabras que se escriben (`pasoVacio`), así dice
+  lo mismo: que la solución está tapada, que ya es la última. Al adivinar las
+  jugadas clave, Intro es «seguir» cuando toca.
+- **Al terminar la línea no había cómo seguir.** «siguiente» contestaba «Ya
+  estás en la última jugada» y para llegar al otro diagrama había que salir del
+  recuadro y buscarlo con el lector. **«diagrama siguiente» / «diagrama
+  anterior»** (también «ejercicio», «partida») llevan el foco al recuadro del
+  otro visor de la MISMA lección y dicen cuál es: «Diagrama 2 de 14: Final 1 ·
+  diagrama 2: El cuadrado dibujado. Ganan blancas.». El nombre sale de lo que
+  la lección escribe justo encima del visor. Y el aviso de la última jugada
+  dice cómo seguir. Está una vez, en `CursoAdaptado.otroVisor()`, para los dos
+  módulos; a mitad de una práctica contesta que primero se termine.
+- **La tecla H saltaba por encima de los diagramas.** Una lección trae hasta
+  veinticuatro, y el único encabezado era el de la lección. El rótulo de cada
+  visor («Final 1 · diagrama 2», «Jálifman – Svéshnikov») lleva ahora
+  `role="heading"`, un nivel por debajo del encabezado de la lección que lo
+  precede (sin contar los de otro visor: la ayuda del recuadro trae sus `h3`).
+  Con `role` y no cambiando la etiqueta: a quien ve la página no le cambia nada.
+
+Para poner la posición en un tablero de verdad está «dictar» (ver «El dictado:
+la posición pieza por pieza, y la voz más lenta»).
+
 **Lo que decide qué se ve es el CSS** (`html.adaptive-mode` en `css/styles.css`),
 no el JavaScript: así encender y apagar el modo surte efecto al instante, sin
 volver a recorrer el contenido del curso.
@@ -272,7 +322,10 @@ que la posición escrita esté pegada al cuadro de comandos y **se vea de verdad
 en Modo Adaptado (se mide el `position` que calcula el navegador, no la clase), y
 que no quede ningún plural inventado ni en los generadores ni en los archivos ya
 generados, que ningún fragmento de curso vuelva a traer un enlace de video y que
-ninguna página de curso de la Academia vuelva a repetir el temario.
+ninguna página de curso de la Academia vuelva a repetir el temario. Y «Avanzar
+con Intro y pasar de un diagrama al siguiente»: Intro, las flechas, Inicio y
+Fin en un diagrama y en una partida, «diagrama siguiente» y «anterior» (se mira
+dónde quedó el foco y qué dice el aviso) y que cada diagrama sea un encabezado.
 
 ### Los cursos ya no ofrecen video, y dentro de la plataforma no repiten el temario
 
@@ -357,6 +410,35 @@ dentro del pie, como párrafo — dos `<nav>` con el mismo nombre se anuncian co
 dos regiones iguales y no se sabe cuál es cuál. Va en los dos extremos porque el
 documento es largo: quien termina de leerlo no tendría que subir de nuevo para
 salir.
+
+**Lo mismo en todas las demás versiones accesibles** (los libros de
+`material/`, el libro del diagnóstico, las fichas de estudio, los cuentos de
+Peonita y los doce tomos de «Una clase al día»): la posición iba en un párrafo
+(`<p class="posicion">… Piezas blancas: rey en g1; torres en a1, f1…`). Ahora
+es un bloque con una pieza por renglón, escrito por **una sola función**,
+`posicionHtml()` de `herramientas/lib/posicion-accesible.js`, que usan los doce
+generadores (y `piezasHtml()`, la de las lecciones). Ahí el rótulo «Piezas
+blancas: 14» va en negrita y no como encabezado: cada libro ya tiene su árbol
+de encabezados. Las casillas sueltas de la prosa también van dichas. Los PDF,
+los Word y los EPUB no se tocaron.
+
+**Y las líneas de jugadas de los libros, igual.** «Solución. 32… torre eva 1,
+33. dama captura eva 1, …» iba en un párrafo; ahora cada jugada es un renglón
+(«32. Negras: torre eva 1.») bajo «Solución: 5 jugadas». Lo escribe
+`lineaHtml()` del mismo módulo, que parte la línea ya dicha
+(`jugadasDeLinea()`, la que también usan las lecciones). Una línea de UNA
+jugada se queda en su renglón de texto («Solución. 10, negras: alfil bella 4
+jaque mate.»), y lo que no tiene forma de línea no se parte: mejor corrida que
+mal partida. En los tomos de «Una clase al día», las **partidas comentadas**
+van con una jugada por renglón y su comentario al lado (`<ul class="jugadas">`),
+y las soluciones de los ejercicios también.
+
+`verificar-posicion-accesible.js` recorre **todos** los «-accesible» del sitio
+(434 archivos, más de 8000 posiciones y casi 9000 líneas): ninguno trae la
+posición corrida; en cada bloque con su FEN hay un renglón por cada pieza; y
+ninguna línea de varias jugadas ni partida comentada sigue en un párrafo. Un
+generador nuevo que vuelva a escribirlas corridas salta ahí. Probado que falla
+con una pieza de menos y con la línea de un libro devuelta a su párrafo.
 
 ### De dónde sale el contenido (y por qué importa)
 
@@ -699,6 +781,12 @@ los nombres, los correos y el progreso de **menores de edad**, y eso no se
 arregla después: el video ya salió. Por eso el generador **no sabe abrir el
 sitio**; solo sabe leer esa carpeta.
 
+**`img/guia/` se publica a propósito** (3,6 MB, 28 JPG) aunque ninguna página
+la pida con un `<img>`: la usa la pantalla «Archivos» de administración (por
+`data/archivos.json`), además de los generadores. No va a `.assetsignore`:
+confirmado con el dueño el 10/11/2026, en una revisión que la había marcado
+como peso que nadie pide.
+
 - **La salida no se commitea.** `promo/` está en `.gitignore` **y** en
   `.assetsignore`: el worker sirve todo el directorio, así que un mp4 suelto
   quedaría publicado en el sitio sin que nadie lo pidiera. Es el mismo par de
@@ -834,6 +922,8 @@ cualquiera compruebe, sin cuenta, que es auténtico.
   como en el encabezado (el caballo y el nombre sobre el azul): el caballo es
   claro y sobre el papel blanco no se vería. `logo-completo-*.png` es la marca
   personal de Oscar, no la del sitio.
+- **El diploma de un rango** usa esta misma página y este mismo código, pero
+  con otro papel (ver «El diploma de rango» en `puntos-y-premios.md`).
 - **En Informes** (`cursoCertificado` en `js/informes.js`): con el curso
   completo, el profe ve «🎓 Dar certificado» (con confirmación) y, si ya lo dio,
   «Ver certificado» y «Anular». El alumno ve el suyo, o «Cuando tu profe lo
@@ -2077,6 +2167,88 @@ certificado (`20261007043501_curso_los_cimientos_del_ajedrez.sql`). El libro
 está en `admin.html#materiales` (se comparte como los otros) y en «Archivos».
 No está en la tienda: venderlo es una decisión de precio del dueño.
 
+### La práctica en el curso: ejercicios, preguntas, repaso, cuestionarios y planes
+
+Pedido del 21/11/2026: que cada tema se pueda **ver, preguntar, practicar,
+dejar de tarea y repasar**, a partir de los cuatro tomos de *El método Yusupov
+— Fundamentos*. El cuarto tomo es el repaso de los tres primeros. No se copió
+nada de los libros (siguen con derechos vigentes), y tampoco hizo falta escribir
+lecciones nuevas: el temario ya era este curso. Lo que faltaba se armó con lo
+que ya estaba comprobado:
+
+- **Los ejercicios para resolver** son los 288 del libro (4 por lección) y los
+  36 de repaso (12 por nivel), que ya estaban en `material/…/banco.js`
+  comprobados con Stockfish. `herramientas/los-cimientos-practica.js` los pasa
+  al campo `ejercicios` de cada lección y al `repaso` de cada bloque del
+  JSON del curso: son las mismas posiciones, con la línea traducida al inglés
+  y jugada con chess.js. Ninguna posición se eligió de nuevo.
+- **Las preguntas de cada tema** (4 por lección, 288) están escritas a mano en
+  `herramientas/cursos/los-cimientos-preguntas-{1,2,3}.json`, una tanda por
+  nivel y por la `clave` de cada lección. Cada una contesta algo que la
+  lección dice, con la correcta aparte. El script le reparte el lugar parejo
+  entre A, B, C y D según la huella del texto, así que correrlo dos veces da lo
+  mismo (72 de cada letra). Ninguna opción pasa los 75 caracteres que admite
+  el editor de cuestionarios.
+- **En la página** salen con el visor de `js/curso-partidas.js`: los huecos
+  `.cp-ejercicio` y `.cp-quiz` los escribe `curso-generar.py` (antes solo
+  escribía `f100-diag` y `cp-partida`) y los datos los expande
+  `curso-posiciones.js` en `ejercicios` y `quizzes`. Lo hace solo para los
+  cursos que los traen, así que el archivo de los demás no cambia. Una lección
+  con preguntas no se marca estudiada hasta contestarlas
+  (`cuestionarioHecho()` de `curso-academia.js`), y por eso «Estudiar la lección
+  N» en Tareas ya incluye las preguntas.
+- **El repaso de cada nivel va fuera de los `<details>`**: la Academia cuenta
+  cada `<details>` de primer nivel como una lección. Con el repaso adentro
+  habría una lección 25, 50 y 75 y se correría el número de todas las tareas.
+  El cuadro de comandos de cada ejercicio del repaso trae su propio
+  `<details>` de ayuda. Hoy la Academia cuenta las lecciones antes de que
+  `curso-partidas.js` arme los visores, pero eso depende del orden de carga:
+  `leccionesDe()` de `curso-academia.js` y `detallesDeLeccion()` de
+  `sesion.js` descartan lo que está dentro de `.cp-repaso`.
+- **`curso-generar.py --solo-html`** reescribe solo la portada y el fragmento.
+  Las 72 presentaciones y los 72 PDF de ejercicios saldrían iguales por dentro
+  y distintos byte a byte. La portada que escribe, además, trae el JSON-LD del
+  molde (`datos-estructurados.py` lo corrige después): si el cambio no toca la
+  portada, se vuelve a la versión de `main`.
+- **Los cuestionarios listos** (`herramientas/los-cimientos-cuestionarios.js`)
+  son 75: uno por lección y un «Repaso del nivel N» con dos preguntas de cada
+  lección (48). Llevan `material = 'los-cimientos-del-ajedrez'`, así que los
+  ven administración y quien tenga el libro compartido, y salen agrupados en
+  `cuestionarios.html` y en la clase en vivo (`CQ_MATERIALES`). Se mandan de
+  tarea como cualquier cuestionario y la nota la pone el servidor. El SQL
+  (`herramientas/cuestionarios/los-cimientos-del-ajedrez.sql`, no se commitea)
+  actualiza por título y no borra.
+- **Los planes** (`herramientas/los-cimientos-planes.js`, a
+  `herramientas/planes/los-cimientos.sql`) son 78 planes de clase del profesor
+  de la semilla:
+  - uno por lección: la idea, la lección del curso (renglón `leccion`,
+    numerado desde 0), los ejemplos, los 4 ejercicios con la solución como
+    chuleta, las preguntas con su respuesta y qué mandar de tarea;
+  - uno de repaso por nivel;
+  - un **plan de entrenamiento de 13 semanas** por nivel: dos temas por semana
+    y el repaso al final.
+
+  Se borran y se vuelven a sembrar por la marca « · LC», que no choca con la
+  « · AI» de `planes-semilla.js`.
+
+Lo revisa `verificar-los-cimientos-practica.js`:
+
+- que los ejercicios sean exactamente los del libro y cada jugada lleve número
+  y color (sin eso la lista del visor decía «undefined…Tf8+»);
+- el reparto de la correcta, los topes, el grupo en `CQ_MATERIALES` y que cada
+  plan abra su lección;
+- en la página: 72 lecciones con sus 4 tableros y sus preguntas armados, tres
+  repasos de 12, y que resolver y contestar funcionen.
+
+Para regenerar todo esto, después de `los-cimientos-generar.js`:
+
+    node herramientas/los-cimientos-practica.js
+    node herramientas/curso-posiciones.js los-cimientos-del-ajedrez
+    python3 herramientas/curso-generar.py los-cimientos-del-ajedrez --solo-html
+    node herramientas/curso-material-enlazar.js
+    node herramientas/los-cimientos-cuestionarios.js   # y aplicar su SQL
+    node herramientas/los-cimientos-planes.js          # y aplicar su SQL
+
 ## El curso y el libro «Ideas que ganan partidas»
 
 Un curso (36 lecciones en seis capítulos) y su libro, de Oscar Angulo Cubero,
@@ -2420,6 +2592,23 @@ sesión**. Lo pinta `js/admin-asesores.js`.
   ritmo, el orden cambiado) y se cuidó que la correcta **no sea siempre la
   opción más larga**: en un Kahoot eso se aprende rápido y se contesta sin
   leer.
+- **Las tareas de nivel inicial** van en el mismo archivo, en `tareas` (hoy de
+  la Sesión 1 a la 5: 14, 12, 12, 12 y 12 preguntas; las de la 3, 4 y 5, de
+  solo texto, se mandaron el 16/11/2026 a los 30 asesores con fecha límite el
+  1 de diciembre): más simples que el Kahoot,
+  para mandar a la casa a quien recién empieza con el reglamento, y **ninguna
+  repite una pregunta del Kahoot** (`verificar-formacion.js` lo revisa). Se
+  llaman «Formación Ajedrez · Tarea inicial de la Sesión N: …», y la ficha las
+  encuentra por ese título junto al Kahoot de su sesión, con su «📨 Mandarlo
+  como tarea» (el Kahoot se busca por «· Sesión N:», que no la confunde).
+  Traen posiciones: las que son un final de partida se comprueban como las del
+  Kahoot (mate, jaque —la correcta empieza con «Jaque:»—, ahogado, tablas en el
+  acto); las que no, con su campo `comprobar`, que no va a la base: `legal` e
+  `ilegal` (jugadas que se pueden o no hacer, como el enroque por una casilla
+  atacada o la captura al paso), `sin_jugadas` (una pieza que no puede moverse:
+  el caballo clavado de pieza tocada) y `solo_rey` (el bando al que solo le
+  queda el rey, para la bandera que cae). Todas, del lado que juega y sin
+  jaque.
 - **El grupo**: una tabla con cada asesor (las cuentas temporales abiertas del
   taller), la última vez que entró, sus clases en la plataforma y la nota de
   la primera vez en el cuestionario de cada sesión, con cuántas veces lo hizo.
@@ -2432,6 +2621,18 @@ sesión**. Lo pinta `js/admin-asesores.js`.
   le quedan a cada cuenta: lo pidió así el dueño. Comprobado impersonando
   roles: administración ve los 30; un asesor, solo su fila; `anon` no puede
   llamarla.
+  Después de las sesiones (S1 a S7, el Kahoot de cada una) van **las tareas
+  iniciales** (T1, T2…, solo las sesiones que la tienen), con la nota de la
+  primera vez que la contestó, y arriba cuántos la contestaron. No hace falta
+  nada en la base: `asesores_tablero()` ya junta los intentos por
+  cuestionario, y el de una tarea guarda el id de su cuestionario; antes la
+  nota existía y no se pintaba.
+  Al final van **las grabaciones** (▶ I, ▶ II…, en orden de la sesión): cuánto
+  vio cada uno de cada una aquí en la plataforma, sin contar lo que repitió ni
+  lo que adelantó, en porcentaje y en tiempo («50 %» y debajo «1 h 36 min»;
+  «No la vio» escrito), y arriba cuántos empezaron a ver cada una. Lo arma
+  `asesores_grabaciones(p_detalle)`; si falla, la tabla sale sin esas
+  columnas. Cómo se mide, en «Cuánto vio cada uno» de `paneles.md`.
 - **Practicar entre sesión y sesión**: cada sesión con cuestionario trae
   «📨 Mandarlo como tarea a las N personas del taller», que abre Tareas con
   ese cuestionario en el renglón y los asesores ya marcados
@@ -2454,9 +2655,18 @@ sesión**. Lo pinta `js/admin-asesores.js`.
 - **Las prácticas, en la clase en vivo**: en «Preguntar», «📝 Prácticas de
   Formación Ajedrez» manda a los alumnos las láminas de los ejercicios de una
   sesión (sin las de respuestas), y cada uno las pasa a su ritmo y marca las que
-  terminó; el profe ve quién va por dónde (ver «Las prácticas de Formación
+  terminó, y contesta (opciones, texto o la planilla de un dictado); el profe ve
+  quién va por dónde y qué contestó cada uno (ver «Las prácticas de Formación
   Ajedrez en la clase» en `clase-en-vivo.md`). La lista sale de las mismas
-  presentaciones (`herramientas/formacion-practicas.js`).
+  presentaciones (`herramientas/formacion-practicas.js`); la Sesión 1 tiene la
+  suya (`presentaciones/practica-01/`, dibujada con `formacion-laminas.js`).
+
+- **Los ejercicios de un tema**: una sesión puede traer, además de su
+  presentación, presentaciones cortas de ejercicios (`presentaciones/ejercicio-*/`,
+  con `"sesion": N` en su `diapositivas.json`), que `sesiones.json` lista en
+  `ejercicios` y la ficha ofrece con «🧩». Hoy, el del tablero mal colocado en
+  la Sesión 1 (ver «El ejercicio del tablero mal colocado» en
+  `clase-en-vivo.md`).
 
 El curso en sí **no** se esconde: se vende en la tienda y el proyecto Campeones
 Colegiales usa dos de sus lecciones. Lo que se reparte es el kit del taller
@@ -2464,6 +2674,48 @@ Colegiales usa dos de sus lecciones. Lo que se reparte es el kit del taller
 `cursos/recursos/formacion-ajedrez/` los sigue sirviendo el worker a quien
 tiene acceso a la Academia, así que a los alumnos de la clase les llegan las
 diapositivas que el profe muestra.
+
+### El fondo para grabar el curso con OBS
+
+Para grabar las clases de Formación Ajedrez (la pantalla de la clase, como en
+los videos de YouTube del curso) sin que el video flote sobre negro,
+`node herramientas/obs-fondo.js` dibuja en `img/obs/` un fondo de 1920 × 1080
+con la paleta del sitio y la marca de Ajedrez Integral (la copia única de
+`herramientas/lib/marca-agua.js`, en blanco):
+
+- `formacion-ajedrez-fondo.png` va como la capa de abajo en OBS, y la pantalla
+  encima, en el recuadro: **X = 200, Y = 136, 1520 × 855** (16:9 exacto).
+- `formacion-ajedrez-marco.png` es opcional y va arriba de todo: la misma
+  imagen con el recuadro transparente, que le redondea las esquinas al video y
+  tapa el borde si no calza al píxel.
+
+Se dibuja con un script y no a mano por lo mismo que `og-imagen.js`: si cambia
+la paleta o el recuadro (`RECUADRO`), se vuelve a correr y sale igual.
+
+**A las grabaciones que ya se subieron sin él** (las sesiones 1, 2 y 3) se lo
+pone `node herramientas/video-con-fondo.js <grabación> [salida.mp4]`, en la
+computadora del dueño: desde el contenedor no se llega a YouTube (ni bajar ni
+subir) y los originales de Teams pesan varios GB. Solo pide ffmpeg.
+
+- **El video es la entrada principal y el marco va encima**: el marco ya es el
+  fondo entero con el recuadro transparente. Con las imágenes en bucle como
+  entrada principal (fondo, video, marco), ffmpeg no escribía ni un cuadro.
+- **La duración no cambia, a propósito**, y el script la compara al terminar.
+  Los capítulos (`herramientas/datos/formacion-grabaciones.json`) son segundos
+  del video, y lo que vio cada asesor (`grabaciones_vistas`) se guarda por
+  clase (horario + fecha), no por id de video: con la misma duración siguen
+  valiendo los dos. Probado con un video 16:9 con audio y uno 4:3 sin audio:
+  la misma duración al milésimo, los mismos cuadros por segundo, y el 4:3 con
+  franjas del azul del recuadro, no negras.
+- **Para cambiar el video de una sesión**: YouTube no deja reemplazar el
+  archivo de un video, así que el nuevo se sube aparte («No listado», con
+  «Permitir inserción») y se pone con `grabacion_clase_poner()` con el enlace
+  nuevo. Esa función hace `on conflict … do update` y no borra la fila, así
+  que lo visto se conserva; **nunca mandar antes el enlace vacío**: eso borra
+  la grabación y, en cascada, lo que vio cada uno. Después se cambia el
+  `youtube_id` en `formacion-grabaciones.json` y se corre
+  `node herramientas/formacion-grabaciones.js`. El video viejo se puede dejar
+  como privado.
 
 ## La sección Archivos
 
@@ -2518,10 +2770,12 @@ publica da 404.
 Los Word (`.docx`, `.doc`, `.odt`) y los Excel (`.xlsx`, `.xlsm`, `.xls`,
 `.ods`) son pocos y sueltos: van por carpeta, con el nombre de `CARPETAS` en el
 generador, y solo se bajan (el navegador no los abre). Hoy hay dos Word (los
-consentimientos de los JDN 2027) y **ningún Excel guardado**: los Excel de la
+consentimientos de los JDN 2027) y **un solo Excel guardado**: el simulador
+de logística de la Sesión 5 de Formación Ajedrez, que arma
+`herramientas/formacion-simulador-logistica.py`. Los demás Excel de la
 plataforma (el mes de cada profesor en Supervisión, los reportes) se arman en
-el navegador con los datos del momento, así que no son archivos del sitio. La
-ficha lo dice en vez de quedar vacía.
+el navegador con los datos del momento, así que no son archivos del sitio. Sin
+ningún Excel, la ficha lo dice en vez de quedar vacía.
 
 ### La vista previa
 
@@ -2621,3 +2875,73 @@ el programa en dos partes y el planeamiento en un documento por unidad, más el
   rastro de la herramienta, que la carpeta esté bajo el candado y fuera de la
   tienda. `verificar-admin.js` mira la ficha en el panel.
 
+
+## La historia del ajedrez
+
+Pedido del dueño el 21/11/2026: el contenido de la carpeta de Drive «Mis
+geniales predecesores» (los cuatro tomos de Kasparov en PDF) hecho fácil de
+leer, en orden, resumido, para aprender la historia del ajedrez y **con las
+partidas tal como vienen en el libro**; que se llame «La historia del
+ajedrez», que el profe Oscar lo tenga con la opción de compartirlo a sus
+alumnos y que esté también en administración.
+
+`historia-ajedrez.html` (Academia, con sesión) lo pinta `js/historia-ajedrez.js`:
+la línea de los once campeones, el índice, una introducción (de dónde viene el
+juego) y los cuatro tomos en quince capítulos —uno por campeón o figura, en el
+orden del libro—, cada uno con su resumen corto, «Para recordar» y «Las
+partidas del capítulo», agrupadas por las secciones del libro. Cada partida se
+pasa en el tablero de `js/visor-linea.js` (botones, teclado, lector de pantalla
+y escribiendo). En la computadora el tablero queda fijo al costado; en el
+celular se pone debajo de la partida elegida.
+
+### De dónde sale cada cosa
+
+- **Los PDF son escaneos** (no traen texto). En el disco G: de la Biblioteca
+  están los mismos cuatro tomos en PGN, de la edición de Everyman («My Great
+  Predecessors», parte 1 a 4). De ahí salen las partidas.
+- **Solo los hechos, nunca el texto de Kasparov**: de cada partida se toman los
+  jugadores, el lugar, el año, el resultado y la línea principal. Los
+  comentarios y las variantes son su obra y se tiran. Los PGN no van al
+  repositorio por lo mismo.
+- **Solo las partidas numeradas**, con su número del libro (489: 148 + 149 +
+  85 + 107). Lo que el libro trae sin número son fragmentos de teoría o de
+  análisis. 45 empiezan a mitad de partida desde la posición del libro (FEN), y
+  la página lo dice.
+- **El texto es un resumen propio** (`herramientas/historia-ajedrez/textos.js`):
+  hechos de la historia (quién, cuándo, qué ganó) en frases cortas, tuteo, sin
+  traducir a Kasparov. Los títulos de las secciones van en español y los
+  lugares también (tabla `LUGARES`).
+
+### Cómo se regenera
+
+```
+node herramientas/historia-ajedrez/generar.js <carpeta con mgp1.pgn … mgp4.pgn>
+```
+
+Escribe `material/historia-del-ajedrez/historia.json`. **Se detiene** si una
+jugada no es legal con chess.js, si la numeración salta, si falta el texto de
+un capítulo o la traducción de una sección. Después: `node
+herramientas/sello-estampar.js` y `verificar-historia-ajedrez.js`.
+
+### Quién la ve lo decide la base
+
+- El contenido está en `material/historia-del-ajedrez/`, detrás del candado del
+  worker: `puede_bajar('historia-del-ajedrez')`. La página lo pide con el
+  token de la sesión (como `clase-presentacion.js`); sin permiso el worker
+  contesta 403 y la página dice que se abre cuando el profe la comparte.
+- Se comparte con la tabla de siempre, `material_compartido` (con su
+  auditoría). La migración `20261122043644_historia_del_ajedrez.sql` se la da
+  a la cuenta «Profe Oscar» y crea `material_compartir_alumno()`: un
+  profesor se la pasa a **sus** alumnos solo si él la puede bajar y es su
+  profesor (`soy_profesor_de`), y solo este material —los libros de
+  Materiales de clase los sigue repartiendo administración—. Un profesor solo
+  quita lo que dio él. `material_mis_alumnos()` le dice a cuáles de sus
+  alumnos ya se les compartió, sin abrirle la tabla.
+- La tarjeta «📜 La historia del ajedrez» aparece en «Aprender» (panel del
+  alumno, docente y adaptado) solo si `puede_bajar()` contesta que sí;
+  mirando el panel de otra persona, si a ESA persona se le compartió.
+- Administración la tiene en `admin.html#materiales`, donde la comparte con
+  una persona, una academia o todos los profesores como cualquier material.
+
+Lo revisa `verificar-historia-ajedrez.js` (el contenido entero con chess.js,
+que no haya texto en inglés, la migración y las puertas).

@@ -140,7 +140,7 @@ for (const archivo of archivos) {
     }
   }
   malos(leccionMal, "lecciones que abrirían otra en la clase en vivo");
-  const sesion = leer("js/sesion.js");
+  const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
   ok(/abrirLeccionLocal\(item\.curso,\s*item\.leccion \+ 1\)/.test(sesion),
     "sesion.js abre la lección del plan con el +1 (leccion cuenta desde 0; abrirLeccionLocal, desde 1)");
   ok(/searchParams|URLSearchParams/.test(sesion) && /get\("plan"\)/.test(sesion), "la clase en vivo acepta sesion.html?plan=");
@@ -236,3 +236,5 @@ ok(/^funcion  asignar_grupo_proyecto\(p_grupo uuid, p_profesor uuid\)  definer  
 
 console.log(fallos ? `\n${fallos} cosas por arreglar.` : "\nTodo bien.");
 process.exit(fallos ? 1 : 0);
+
+/*! rev bfb5bbb0d2d82f9f */

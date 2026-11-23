@@ -1,0 +1,1277 @@
+/* Las mesas de los árbitros del Centroamericano 2026 (centroamericano-arbitro.html
+ * y centroamericano-mesas.html), con la cara de las bases del torneo: la misma de
+ * css/centroamericano.css (el morado, el rojo, el verde y las hojas de monstera).
+ * Se cargan juntas, y todo cuelga de `.cac` (el <body>): de ahí salen las
+ * variables --cac-*. Las clases propias llevan «cam-».
+ *
+ * Solo hay pares de color que ya se midieron en css/centroamericano.css (WCAG AA):
+ * blanco sobre #40478F 8,35; blanco sobre #CE1328 5,6; #40478F y #1E2453 sobre
+ * blanco 8,35 y 15; #1F774C sobre blanco 5,52; en oscuro #B8BBF2 y #9BE0BB sobre
+ * brand-900. Y el color nunca va solo: cada marca lleva su palabra («Ilegal»,
+ * «Irregularidad», «Blancas», «Negras»). Lo comprueba verificar-centroamericano-mesas.js.
+ * Ver «Mesas de los árbitros del Centroamericano» en docs/decisiones/juegos-y-torneos.md.
+ */
+
+/* La franja de arriba de la página del árbitro: más baja que la portada del evento,
+ * porque en el celular lo que importa son las mesas. */
+.cam-portada { padding-bottom: 0.25rem; }
+.cam-portada .cac-titulo { text-shadow: 0 2px 0 rgb(30 36 83 / 0.45); }
+/* El pizote es un botón (abre «Todas las mesas»): sin borde de botón, con su foco y una pista debajo. */
+.cam-mascota-boton { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; background: none; border: 0; padding: 0.2rem; border-radius: 1rem; cursor: pointer; color: #fff; }
+.cam-mascota-boton:disabled { cursor: default; }
+.cam-mascota-boton:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-mascota-boton:active .cam-mascota { transform: scale(0.97); }
+.cam-mascota-pista { background: var(--cac-rojo); color: #fff; font-weight: 800; font-size: 0.8rem; line-height: 1.1; border-radius: 9999px; padding: 0.3rem 0.75rem; border: 2px solid rgb(255 255 255 / 0.85); }
+
+/* «¿Dónde juega?»: el botón fijo (siempre a la mano; con el control de tiempos abierto pasa a la izquierda para no taparse) y la ventana de búsqueda. */
+/* Con el botón fijo abajo, lo que se enfoca con el teclado o con «Ir a la mesa» no queda escondido debajo de él. */
+:root:has(.cam-fab) { scroll-padding-bottom: 6rem; }
+.cam-fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 55; display: flex; align-items: center; gap: 0.5rem; background: var(--cac-rojo); color: #fff; border: 3px solid #fff; border-radius: 9999px; padding: 0.85rem 1.35rem; font-size: 1.15rem; font-weight: 800; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); cursor: pointer; min-height: 56px; }
+.cam-fab span { font-size: 1.5rem; line-height: 1; }
+.cam-fab:hover { background: #9f0e1e; }
+.cam-fab:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 3px; }
+.cam-fab[hidden] { display: none; }
+body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
+.cam-dj { width: min(56rem, 98vw); height: min(92vh, 60rem); max-height: 92vh; margin: auto; padding: 1rem 1.1rem; border: 3px solid var(--cac-morado-hondo); border-radius: 1.4rem; background: #fff; color: var(--cac-morado-hondo); overflow: hidden; }
+.cam-dj[open] { display: flex; flex-direction: column; gap: 0.6rem; }
+.cam-dj::backdrop { background: rgb(15 18 48 / 0.72); }
+.dark .cam-dj { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.cam-dj-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cam-dj-campo { font-size: 1.6rem; min-height: 60px; border: 3px solid var(--cac-morado); }
+.cam-dj-chips { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.2rem; flex-shrink: 0; }
+.cam-dj-chips .cam-pestana { white-space: nowrap; }
+.cam-dj-estado { font-size: 0.85rem; font-weight: 700; margin: 0; }
+.cam-dj-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cam-dj-acciones [hidden] { display: none; }
+.cam-dj-res { overflow: auto; display: grid; gap: 0.7rem; align-content: start; padding: 0.1rem 0.1rem 0.8rem; }
+.cam-dj-vacio { text-align: center; padding: 1.5rem 1rem; font-size: 1.15rem; font-weight: 700; }
+.cam-dj-tarj { display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; text-align: left; width: 100%; font: inherit; color: inherit; background: #fff; border: 3px solid #dfe0f7; border-left: 12px solid var(--c); border-radius: 1.1rem; padding: 0.6rem 0.9rem; cursor: pointer; }
+.dark .cam-dj-tarj { background: rgb(var(--c-brand-950, 7 21 39)); border-color: rgb(255 255 255 / 0.2); border-left-color: var(--c); }
+.cam-dj-tarj:hover { border-color: var(--c); }
+.cam-dj-tarj:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-dj-num { display: grid; justify-items: center; min-width: 5.5rem; font-size: 3.4rem; font-weight: 900; line-height: 1; color: var(--c); }
+.dark .cam-dj-num { color: #fff; }
+.cam-dj-num small { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; color: inherit; opacity: 0.85; }
+.cam-dj-datos { display: grid; gap: 0.15rem; min-width: 0; }
+.cam-dj-nombre { font-size: 1.5rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.cam-dj-sub { font-size: 1rem; }
+.cam-dj-cat { justify-self: start; background: var(--c); color: #fff; border-radius: 9999px; padding: 0.1rem 0.75rem; font-size: 0.85rem; font-weight: 800; }
+.cam-dj-mostrar { border: 2px solid var(--cac-morado); color: var(--cac-morado); border-radius: 0.8rem; padding: 0.55rem 0.8rem; font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
+.dark .cam-dj-mostrar { border-color: #b8bbf2; color: #b8bbf2; }
+@media (max-width: 640px) { .cam-dj-tarj { grid-template-columns: auto 1fr; } .cam-dj-mostrar { grid-column: 1 / -1; justify-self: start; } .cam-dj-num { font-size: 2.6rem; min-width: 4rem; } .cam-dj-nombre { font-size: 1.25rem; } }
+.cam-dj-tabla th[scope="row"] { font-size: 1.1rem; font-weight: 800; text-align: left; text-transform: none; letter-spacing: 0; }
+/* «Mostrar al atleta»: la pantalla completa para darle vuelta a la tablet. */
+.cam-dj-grande { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; padding: 1.5rem; border: 0; background: var(--c); color: #fff; text-align: center; }
+.cam-dj-grande[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; }
+.cam-dj-grande::backdrop { background: var(--c); }
+.cam-dj-gcat { background: #fff; color: var(--cac-morado-hondo); border-radius: 9999px; padding: 0.4rem 1.4rem; font-size: 1.6rem; font-weight: 900; }
+.cam-dj-gmesa-t { font-size: 2rem; font-weight: 800; letter-spacing: 0.3em; margin-top: 0.6rem; }
+.cam-dj-gmesa { font-size: min(38vw, 17rem); font-weight: 900; line-height: 0.95; }
+.cam-dj-ginfo { font-size: 2.2rem; font-weight: 800; line-height: 1.2; }
+.cam-dj-ginfo small { display: block; font-size: 1.4rem; font-weight: 500; }
+.cam-dj-listo { margin-top: 1.2rem; border: 3px solid #fff; background: transparent; color: #fff; font-size: 1.4rem; font-weight: 800; border-radius: 1rem; padding: 0.7rem 2rem; cursor: pointer; min-height: 56px; }
+.cam-dj-listo:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+.cam-mascota {
+  width: clamp(88px, 22vw, 150px);
+  height: auto;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.25));
+}
+/* Una mascota de pie (Tacho, de Tacho Chess: 450 × 755) se mide por el alto, para no estirar la franja. */
+.cam-mascota.cam-mascota-alta { width: auto; height: clamp(110px, 20vw, 170px); }
+
+/* (El nombre va a 1.25rem en negrita, texto grande: el dorado da 4,1:1 contra el morado más claro de la franja, y pide 3:1.)
+ * La fila de la franja: el título a la izquierda, el nombre del torneo en el medio y el logo de Ajedrez Integral (botón) a la derecha.
+ * Los dos lados miden lo mismo (1fr), así el nombre queda en el centro de verdad, sea cual sea el largo del título. */
+.cam-cabeza-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 1rem; }
+.cam-torneo-centro { margin: 0; text-align: center; font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: clamp(1.15rem, 2.4vw, 1.75rem); line-height: 1.2; color: #fff; overflow-wrap: anywhere; text-shadow: 0 2px 0 rgb(30 36 83 / 0.45); }
+.cam-torneo-centro:empty { display: none; }
+.cam-mascota.cam-mascota-logo { width: clamp(80px, 14vw, 130px); }
+.cam-cabeza-fila > .cam-mascota, .cam-cabeza-fila > .cam-mascota-boton { justify-self: end; }
+.cam-logo-centro { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.cam-logo-centro img { width: clamp(84px, 13vw, 130px); height: auto; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.3)); }
+.cam-logo-centro > span { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.25rem; color: #fff; white-space: nowrap; text-shadow: 0 2px 0 rgb(30 36 83 / 0.45); }
+.cam-logo-centro > span > span { color: #fbd38d; }
+/* En un celular angosto no caben las tres en una fila: el título y el logo arriba, el nombre del torneo debajo, a todo lo ancho. */
+@media (max-width: 639px) {
+  .cam-cabeza-fila { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.6rem; }
+  .cam-torneo-centro { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Las tres cosas que el árbitro tiene que saber siempre: quién es, qué torneo y qué ronda. */
+.cam-datos { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+.cam-dato {
+  background: rgb(30 36 83 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 0.9rem;
+  padding: 0.45rem 0.8rem;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.cam-dato small { display: block; color: #dfe0f7; font-weight: 400; font-size: 0.75rem; }
+
+/* Cada tarjeta es una MESA: arriba su número, y adentro los dos jugadores y su resultado. */
+.cam-lista { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .cam-lista { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .cam-lista { grid-template-columns: repeat(3, 1fr); } }
+
+.cam-mesa {
+  background: #fff;
+  color: var(--cac-morado-hondo);
+  border: 2px solid #dfe0f7;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 2px 0 rgb(30 36 83 / 0.06);
+}
+.dark .cam-mesa { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.14); }
+.cam-mesa[data-estado="con-resultado"] { border-color: var(--cac-verde); }
+.cam-mesa[data-estado="sin-guardar"] { border-color: var(--cac-morado); border-style: dashed; }
+.cam-mesa[data-estado="pierde"] { border-color: var(--cac-rojo); }
+.dark .cam-mesa[data-estado="con-resultado"] { border-color: #9be0bb; }
+.dark .cam-mesa[data-estado="sin-guardar"] { border-color: #b8bbf2; }
+
+.cam-mesa-cabeza {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  background: var(--cac-morado);
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  font-weight: 800;
+}
+.cam-mesa-numero { font-size: 1.15rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.cam-estado { font-size: 0.8rem; font-weight: 700; background: rgb(255 255 255 / 0.18); border-radius: 9999px; padding: 0.15rem 0.6rem; }
+
+.cam-jugador { padding: 0.7rem 0.9rem; border-bottom: 1px dashed #c9cbee; }
+.dark .cam-jugador { border-bottom-color: rgb(255 255 255 / 0.18); }
+.cam-jugador-fila { display: flex; align-items: center; gap: 0.5rem; }
+.cam-color {
+  flex: none;
+  min-width: 4.4rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: 0.5rem;
+  padding: 0.15rem 0.4rem;
+  border: 2px solid var(--cac-morado-hondo);
+}
+.cam-color[data-color="blancas"] { background: #fff; color: var(--cac-morado-hondo); }
+.cam-color[data-color="negras"] { background: var(--cac-morado-hondo); color: #fff; }
+.dark .cam-color { border-color: #fff; }
+.cam-nombre { font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+
+/* Las marcas: «i» por cada ilegal y «!» por cada irregularidad, como en Pareo Integral,
+ * pero con su palabra al lado. */
+.cam-marcas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.5rem; }
+.cam-marca {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: 0.8rem; font-weight: 800; border-radius: 9999px; padding: 0.1rem 0.6rem;
+  color: #fff;
+}
+.cam-marca[data-tipo="ilegal"] { background: var(--cac-rojo); }
+.cam-marca[data-tipo="irregularidad"] { background: var(--cac-morado); }
+
+/* Los botones, grandes: se tocan con el dedo y a veces con prisa. */
+.cam-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+  min-height: 44px; padding: 0.4rem 0.9rem;
+  border-radius: 0.8rem; border: 2px solid var(--cac-morado);
+  background: var(--cac-morado); color: #fff;
+  font-weight: 800; font-size: 0.95rem; cursor: pointer;
+  transition: background-color 0.15s, transform 0.05s;
+}
+.cam-btn:hover:not(:disabled) { background: var(--cac-morado-hondo); border-color: var(--cac-morado-hondo); }
+.cam-btn:active:not(:disabled) { transform: translateY(1px); }
+.cam-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.cam-btn:focus-visible, .cam-select:focus-visible, .cam-campo:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-btn-rojo { background: var(--cac-rojo); border-color: var(--cac-rojo); }
+.cam-btn-rojo:hover:not(:disabled) { background: #9f0e1e; border-color: #9f0e1e; }
+.cam-btn-claro { background: #fff; color: var(--cac-morado); }
+.cam-btn-claro:hover:not(:disabled) { background: #f4f4fb; color: var(--cac-morado-hondo); border-color: var(--cac-morado-hondo); }
+.dark .cam-btn-claro { background: transparent; color: #b8bbf2; border-color: #b8bbf2; }
+.dark .cam-btn-claro:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); color: #fff; border-color: #fff; }
+.cam-btn-chico { min-height: 40px; font-size: 0.85rem; padding: 0.25rem 0.7rem; }
+
+.cam-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.cam-anular {
+  background: none; border: 0; padding: 0.4rem 0.2rem; min-height: 40px;
+  color: var(--cac-morado); font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 0.85rem;
+}
+.dark .cam-anular { color: #b8bbf2; }
+
+/* El resultado y su «Guardar» van JUNTOS, al lado de la mesa que se cambia. */
+.cam-resultado { padding: 0.8rem 0.9rem; background: #f4f4fb; }
+.dark .cam-resultado { background: rgb(255 255 255 / 0.05); }
+.cam-resultado-actual { font-size: 0.85rem; margin-bottom: 0.4rem; }
+.cam-resultado-fila { display: flex; gap: 0.5rem; align-items: stretch; }
+.cam-select, .cam-campo {
+  min-height: 44px; border-radius: 0.8rem; border: 2px solid #c9cbee;
+  background: #fff; color: var(--cac-morado-hondo); padding: 0.35rem 0.6rem; font-size: 1rem; width: 100%;
+}
+.cam-resultado-fila .cam-select { flex: 1; min-width: 0; }
+.dark .cam-select, .dark .cam-campo { background: rgb(var(--c-brand-950, 7 21 39)); color: #fff; border-color: rgb(255 255 255 / 0.3); }
+/* El Rápido y el Blitz: 1-0, ½-½ y 0-1 en tres botones grandes que guardan con un toque. El guardado se ve en verde
+   y dice «Guardado» al lector de pantalla (aria-pressed); el color nunca va solo: el resultado va escrito arriba. */
+.cam-modo-rapido { margin-bottom: 1rem; padding: 0.7rem 0.9rem; border-radius: 0.9rem; border: 2px solid var(--cac-morado); background: #f4f4fb; color: var(--cac-morado-hondo); font-size: 0.95rem; }
+.dark .cam-modo-rapido { background: rgb(255 255 255 / 0.05); color: #fff; border-color: #b8bbf2; }
+.cam-rapido-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.cam-rapido-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem;
+  min-height: 72px; padding: 0.4rem; border-radius: 0.9rem;
+  border: 3px solid var(--cac-morado); background: #fff; color: var(--cac-morado-hondo); cursor: pointer;
+  transition: background-color 0.15s, transform 0.05s;
+}
+.cam-rapido-valor { font-size: 1.7rem; font-weight: 900; line-height: 1.1; }
+.cam-rapido-ayuda { font-size: 0.8rem; font-weight: 700; }
+.cam-rapido-btn:hover:not(:disabled) { background: #e8e9f7; }
+.cam-rapido-btn:active:not(:disabled) { transform: translateY(1px); }
+.cam-rapido-btn:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-rapido-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.cam-rapido-btn[aria-pressed="true"] { background: var(--cac-verde); border-color: var(--cac-verde); color: #fff; opacity: 1; }
+.dark .cam-rapido-btn { background: transparent; color: #fff; border-color: #b8bbf2; }
+.dark .cam-rapido-btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
+.dark .cam-rapido-btn[aria-pressed="true"] { background: #9be0bb; border-color: #9be0bb; color: #1e2453; }
+.cam-rapido-otro { margin-top: 0.6rem; }
+.cam-rapido-otro > summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; min-height: 40px; display: flex; align-items: center; color: var(--cac-morado); }
+.dark .cam-rapido-otro > summary { color: #b8bbf2; }
+.cam-rapido-otro > summary:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; border-radius: 0.4rem; }
+
+.cam-guardado { color: var(--cac-verde); font-weight: 800; font-size: 0.9rem; margin-top: 0.4rem; }
+.dark .cam-guardado { color: #9be0bb; }
+.cam-fallo { color: var(--cac-rojo); font-weight: 800; font-size: 0.9rem; margin-top: 0.4rem; }
+.dark .cam-fallo { color: #ff9aa5; }
+
+/* La segunda ilegal: pierde la partida. Una banda roja que no se puede pasar por alto. */
+.cam-alerta {
+  background: var(--cac-rojo); color: #fff;
+  padding: 0.7rem 0.9rem; font-weight: 700; line-height: 1.3;
+}
+.cam-alerta strong { text-transform: uppercase; letter-spacing: 0.02em; }
+.cam-aviso-suave {
+  background: var(--cac-naranja); color: var(--cac-morado-hondo);
+  padding: 0.5rem 0.9rem; font-weight: 700; font-size: 0.9rem;
+}
+
+/* Secciones de la página de la organización. */
+.cam-tarjeta {
+  background: #fff; color: var(--cac-morado-hondo);
+  border: 2px solid #dfe0f7; border-radius: 1.25rem; padding: 1.1rem;
+}
+.dark .cam-tarjeta { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.14); }
+.cam-torneos { display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .cam-torneos { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .cam-torneos { grid-template-columns: repeat(3, 1fr); } }
+.cam-torneo { border: 2px solid #dfe0f7; border-radius: 1rem; padding: 0.8rem; background: #fff; color: var(--cac-morado-hondo); }
+.dark .cam-torneo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.14); }
+.cam-torneo[data-clave="si"] { border-color: var(--cac-verde); }
+.dark .cam-torneo[data-clave="si"] { border-color: #9be0bb; }
+.cam-chip { display: inline-block; font-size: 0.78rem; font-weight: 800; border-radius: 9999px; padding: 0.1rem 0.6rem; color: #fff; }
+.cam-chip[data-clave="si"] { background: var(--cac-verde); }
+.cam-chip[data-clave="no"] { background: var(--cac-rojo); }
+.cam-chip[data-clave="neutro"] { background: var(--cac-morado); }
+
+/* Un enlace es una FILA de la tabla «Los enlaces creados»: sus celdas tienen que quedar bajo los
+   encabezados Árbitro, Mesas, Estado, Conexión y Acciones. (Antes era una tarjeta con display:grid
+   y, al ponerse en un <tr>, se salía de la tabla y los encabezados no coincidían.) */
+.cam-asignacion { color: var(--cac-morado-hondo); }
+.dark .cam-asignacion { color: rgb(var(--c-brand-100, 217 226 236)); }
+.cam-asignacion td:nth-child(1) { min-width: 11rem; }
+.cam-asignacion td:nth-child(2) { white-space: nowrap; }
+.cam-asignacion td:nth-child(5) { min-width: 15rem; }
+.cam-asignacion[data-estado="apagado"] td:first-child, .cam-asignacion[data-estado="vencido"] td:first-child { border-left: 4px dashed var(--cac-morado); }
+.cam-qr { width: 150px; height: 150px; background: #fff; border: 2px solid #dfe0f7; border-radius: 0.6rem; padding: 2px; justify-self: center; }
+
+.cam-tabla-envoltura { overflow-x: auto; }
+.cam-tabla { width: 100%; font-size: 0.9rem; border-collapse: collapse; }
+.cam-tabla th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--cac-morado); padding: 0.4rem 0.6rem; }
+.dark .cam-tabla th { color: #b8bbf2; }
+.cam-tabla td { padding: 0.45rem 0.6rem; border-top: 1px solid #dfe0f7; vertical-align: top; }
+.dark .cam-tabla td { border-top-color: rgb(255 255 255 / 0.14); }
+.cam-tabla tr[data-anulada="si"] td { text-decoration: line-through; opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-btn { transition: none; }
+  .cam-mascota { animation: none; }
+}
+
+/* ===== La tablet: la usan los árbitros en la mesa, con las manos ocupadas ===== */
+/* Botones y campos más grandes donde se toca con el dedo (tablet y celular). */
+@media (pointer: coarse) {
+  .cam-btn { min-height: 48px; }
+  .cam-select, .cam-campo { min-height: 48px; }
+  .cam-anular { min-height: 44px; }
+}
+/* De 768 px para arriba (tablet vertical): letra más grande y dos columnas. */
+@media (min-width: 768px) {
+  .cam-principal { font-size: 1.0625rem; }
+  .cam-nombre { font-size: 1.2rem; }
+  .cam-mesa-numero { font-size: 1.35rem; }
+  .cam-btn { font-size: 1.02rem; padding-left: 1.1rem; padding-right: 1.1rem; }
+  .cam-mesa-cabeza { padding: 0.65rem 1.1rem; }
+  .cam-jugador, .cam-resultado { padding-left: 1.1rem; padding-right: 1.1rem; }
+}
+/* La tablet de lado (1100 px o más): tres tarjetas por fila ya lo hace .cam-lista. */
+
+/* ===== La barra de un vistazo (NO es fija: se va con la página al bajar; lo que sí se queda arriba son los mensajes de la organización) ===== */
+.cam-barra {
+  background: #fff; color: var(--cac-morado-hondo);
+  border: 2px solid #dfe0f7; border-radius: 1rem;
+  padding: 0.7rem 0.9rem; margin-bottom: 1rem;
+  box-shadow: 0 4px 12px rgb(30 36 83 / 0.12);
+}
+.dark .cam-barra { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.18); }
+.cam-progreso { font-weight: 800; font-size: 1.05rem; }
+.cam-barra-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; }
+.cam-ir .cam-campo { width: 10.5rem; }
+.cam-check { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; min-height: 44px; }
+.cam-estado-ayuda { margin-top: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 0.7rem; font-weight: 700; }
+.cam-estado-ayuda[data-estado="abierto"] { background: var(--cac-naranja); color: var(--cac-morado-hondo); }
+.cam-estado-ayuda[data-estado="atendido"] { background: var(--cac-verde); color: #fff; }
+
+/* ===== Lo que manda la organización: arriba, pegado y con «Entendido» ===== */
+.cam-mensajes { position: sticky; top: 0; z-index: 40; display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.cam-mensaje {
+  background: var(--cac-morado-hondo); color: #fff;
+  border-left: 0.5rem solid var(--cac-rojo); border-radius: 0.9rem;
+  padding: 0.8rem 1rem; box-shadow: 0 6px 18px rgb(30 36 83 / 0.35);
+}
+.cam-mensaje-de { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: #dfe0f7; }
+.cam-mensaje-texto { font-size: 1.15rem; font-weight: 700; line-height: 1.3; margin-top: 0.2rem; overflow-wrap: anywhere; }
+.cam-mensaje .cam-btn { margin-top: 0.6rem; background: #fff; color: var(--cac-morado-hondo); border-color: #fff; }
+.cam-mensaje .cam-btn:hover:not(:disabled) { background: #dfe0f7; border-color: #dfe0f7; }
+
+/* El pedido de ayuda de una mesa, en su tarjeta. */
+.cam-ayuda-mesa { background: rgb(255 255 255 / 0.18); color: #fff; border: 2px solid rgb(255 255 255 / 0.7); min-height: 40px; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
+.cam-ayuda-mesa:hover:not(:disabled) { background: #fff; color: var(--cac-morado); border-color: #fff; }
+.cam-ayuda-mesa[data-pedida="si"] { background: var(--cac-naranja); color: var(--cac-morado-hondo); border-color: var(--cac-naranja); }
+.cam-mesa-cabeza-acciones { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ===== La organización: pestañas, contador de pedidos y listas ordenadas ===== */
+.cam-estado-general {
+  position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+  background: #fff; color: var(--cac-morado-hondo); border: 2px solid #dfe0f7; border-radius: 1rem;
+  padding: 0.6rem 0.9rem; margin-bottom: 1rem; box-shadow: 0 4px 12px rgb(30 36 83 / 0.12);
+}
+.dark .cam-estado-general { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.18); }
+.cam-estado-general strong { font-weight: 800; }
+.cam-pestanas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.cam-pestana {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 48px; padding: 0.4rem 1rem; border-radius: 0.9rem;
+  border: 2px solid var(--cac-morado); background: #fff; color: var(--cac-morado); font-weight: 800; cursor: pointer;
+}
+.cam-pestana[aria-selected="true"] { background: var(--cac-morado); color: #fff; }
+.cam-pestana:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.dark .cam-pestana { background: transparent; color: #b8bbf2; border-color: #b8bbf2; }
+.dark .cam-pestana[aria-selected="true"] { background: var(--cac-morado); color: #fff; border-color: var(--cac-morado); }
+.cam-contador { display: inline-block; min-width: 1.6rem; text-align: center; font-size: 0.85rem; font-weight: 800; background: var(--cac-rojo); color: #fff; border-radius: 9999px; padding: 0 0.45rem; }
+.cam-contador[hidden] { display: none; }
+
+.cam-pedido { border: 2px solid var(--cac-rojo); border-radius: 1rem; padding: 0.8rem 1rem; background: #fff; color: var(--cac-morado-hondo); }
+.dark .cam-pedido { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); }
+.cam-pedido[data-estado="atendido"] { border-color: var(--cac-verde); opacity: 0.8; }
+.cam-grupo-torneo { margin-top: 1.1rem; }
+.cam-grupo-torneo > h3 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-weight: 800; font-size: 1.1rem; color: var(--cac-morado); border-bottom: 3px solid var(--cac-morado); padding-bottom: 0.25rem; margin-bottom: 0.6rem; }
+.dark .cam-grupo-torneo > h3 { color: #b8bbf2; border-bottom-color: #b8bbf2; }
+.cam-asignaciones-lista { display: grid; gap: 0.7rem; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .cam-asignaciones-lista { grid-template-columns: repeat(2, 1fr); } }
+.cam-conectado { font-size: 0.85rem; font-weight: 700; }
+.cam-conectado[data-en-linea="si"] { color: var(--cac-verde); }
+.dark .cam-conectado[data-en-linea="si"] { color: #9be0bb; }
+
+.cam-clave-grupo { border: 3px solid var(--cac-morado); border-radius: 1.25rem; padding: 1rem; background: #fff; color: var(--cac-morado-hondo); }
+.dark .cam-clave-grupo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.cam-estado-torneos { display: grid; gap: 0.5rem; grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) { .cam-estado-torneos { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .cam-estado-torneos { grid-template-columns: repeat(4, 1fr); } }
+.cam-estado-torneo { border: 2px solid #dfe0f7; border-radius: 0.9rem; padding: 0.55rem 0.75rem; background: #fff; color: var(--cac-morado-hondo); }
+.dark .cam-estado-torneo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.18); }
+.cam-estado-torneo[data-clave="si"] { border-color: var(--cac-verde); }
+.dark .cam-estado-torneo[data-clave="si"] { border-color: #9be0bb; }
+.cam-estado-torneo[data-clave="no"] { border-color: var(--cac-rojo); }
+
+
+/* ===== El programa de la organización: ventana, menú, cuadrícula y barra de estado ===== */
+.cam-ventana { border: 2px solid var(--cac-morado-hondo); border-radius: 0.7rem; overflow: hidden; background: #fff; color: var(--cac-morado-hondo); box-shadow: 0 8px 24px rgb(30 36 83 / 0.25); }
+.dark .cam-ventana { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.cam-titulo-ventana { display: flex; align-items: center; gap: 0.6rem; background: var(--cac-morado-hondo); color: #fff; padding: 0.4rem 0.8rem; font-weight: 800; }
+.cam-titulo-ventana img { border-radius: 0.3rem; }
+.cam-titulo-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cam-titulo-reloj { font-variant-numeric: tabular-nums; font-weight: 700; }
+.cam-menu { display: flex; flex-wrap: wrap; gap: 0.15rem; background: #dfe0f7; padding: 0.4rem 0.5rem 0; border-bottom: 2px solid var(--cac-morado-hondo); }
+.dark .cam-menu { background: rgb(var(--c-brand-800, 16 42 67)); border-bottom-color: #b8bbf2; }
+.cam-menu .cam-pestana { min-height: 44px; border-radius: 0.6rem 0.6rem 0 0; border: 2px solid transparent; border-bottom: 0; background: transparent; color: var(--cac-morado-hondo); margin-bottom: -2px; padding: 0.3rem 0.85rem; font-size: 0.95rem; }
+.cam-menu .cam-pestana:hover { background: rgb(255 255 255 / 0.6); }
+.cam-menu .cam-pestana[aria-selected="true"] { background: #fff; color: var(--cac-morado-hondo); border-color: var(--cac-morado-hondo); border-bottom: 2px solid #fff; }
+.dark .cam-menu .cam-pestana { color: #dfe0f7; background: transparent; }
+.dark .cam-menu .cam-pestana:hover { background: rgb(255 255 255 / 0.08); }
+.dark .cam-menu .cam-pestana[aria-selected="true"] { background: rgb(var(--c-brand-900, 10 31 51)); color: #fff; border-color: #b8bbf2; border-bottom-color: rgb(var(--c-brand-900, 10 31 51)); }
+.cam-contenido { padding: 0.9rem 1rem 1.2rem; min-height: 22rem; }
+.cam-herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; background: #f4f4fb; border: 1px solid #c9cbee; border-radius: 0.5rem; padding: 0.45rem 0.6rem; }
+.dark .cam-herramientas { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.18); }
+.cam-herramientas-nota { font-size: 0.85rem; }
+/* Los filtros de «Lo que se ha anotado» en la tablet del árbitro: un botón por grupo, con su cuenta escrita. El elegido va
+   en morado con letra blanca (8,35:1) y además lo dice aria-pressed; en oscuro, lila claro con letra morada honda (7,98:1). */
+.cam-filtros { align-items: flex-start; }
+.cam-filtros-botones { display: flex; flex-wrap: wrap; gap: 0.4rem; flex: 1 1 100%; }
+.cam-filtros .cam-select { width: auto; }
+.cam-filtros [hidden] { display: none; }
+.cam-filtro { min-height: 44px; border-radius: 9999px; border: 2px solid var(--cac-morado); background: #fff; color: var(--cac-morado-hondo); font-weight: 700; font-size: 0.9rem; padding: 0.3rem 0.85rem; cursor: pointer; }
+.cam-filtro:hover { background: #e8e9f7; }
+.cam-filtro:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-filtro[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
+.cam-filtro-n { font-weight: 600; }
+.dark .cam-filtro { background: transparent; color: #fff; border-color: #b8bbf2; }
+.dark .cam-filtro:hover { background: rgb(255 255 255 / 0.08); }
+.dark .cam-filtro[aria-pressed="true"] { background: #b8bbf2; border-color: #b8bbf2; color: #1e2453; }
+.cam-herramientas-campo { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 0.9rem; }
+.cam-subtitulo { font-weight: 800; font-size: 1.05rem; margin-top: 0.9rem; margin-bottom: 0.4rem; padding-bottom: 0.2rem; border-bottom: 2px solid #c9cbee; }
+.dark .cam-subtitulo { border-bottom-color: rgb(255 255 255 / 0.2); }
+.cam-subtitulo-nota { font-weight: 600; font-size: 0.9rem; }
+.cam-nota-vacia { font-size: 0.9rem; padding: 0.6rem 0.2rem; }
+.cam-detalle { border: 1px solid #c9cbee; border-radius: 0.5rem; padding: 0.5rem 0.8rem; background: #fff; }
+.dark .cam-detalle { background: transparent; border-color: rgb(255 255 255 / 0.2); }
+.cam-detalle > summary { font-weight: 800; cursor: pointer; min-height: 32px; }
+.cam-formulario { padding: 0.2rem 0; }
+.cam-lista-simple { list-style: disc; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
+
+/* La cuadrícula: bordes en todas las celdas, encabezado fijo, filas alternas y al pasar el mouse. */
+.cam-rejilla { border: 1px solid #aeb1e0; }
+.cam-rejilla th, .cam-rejilla td { border: 1px solid #c9cbee; }
+.cam-rejilla thead th { position: sticky; top: 0; background: #dfe0f7; color: var(--cac-morado-hondo); z-index: 1; }
+.cam-rejilla tbody tr:nth-child(even) td { background: #f4f4fb; }
+.cam-rejilla tbody tr:hover td { background: #e6e8fb; }
+.dark .cam-rejilla, .dark .cam-rejilla th, .dark .cam-rejilla td { border-color: rgb(255 255 255 / 0.2); }
+.dark .cam-rejilla thead th { background: rgb(var(--c-brand-800, 16 42 67)); color: #dfe0f7; }
+.dark .cam-rejilla tbody tr:nth-child(even) td { background: rgb(255 255 255 / 0.04); }
+.dark .cam-rejilla tbody tr:hover td { background: rgb(255 255 255 / 0.09); }
+.cam-rejilla tr.cam-grupo-torneo th { background: var(--cac-morado); color: #fff; text-align: left; font-size: 0.9rem; position: static; }
+.cam-asignacion[data-estado="apagado"] td, .cam-asignacion[data-estado="vencido"] td { opacity: 0.65; }
+.cam-avance { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.cam-avance progress { width: 6.5rem; height: 0.8rem; accent-color: var(--cac-verde); }
+.cam-quedan { font-weight: 700; }
+.cam-chip[data-estado="finalizada"] { background: var(--cac-verde); }
+.cam-chip[data-estado="termino"] { background: var(--cac-azul); }
+.cam-chip[data-estado="en-curso"] { background: var(--cac-morado); }
+.cam-chip[data-estado="sin-datos"] { background: #4d5266; }
+.cam-lista-previa-estado { font-size: 0.8rem; }
+.cam-pedidos-abiertos { display: block; font-weight: 800; }
+.cam-sugerencia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.4rem; padding: 0.4rem 0.6rem; border: 1px dashed var(--cac-morado); border-radius: 0.5rem; }
+.cam-pedido[data-tipo="termino"] { border-color: var(--cac-azul); }
+.cam-pedido[data-tipo="finalizo"] { border-color: var(--cac-verde); }
+.cam-estado-drive { margin-top: 0.7rem; padding: 0.5rem 0.8rem; border-radius: 0.6rem; font-weight: 700; background: #f4f4fb; border: 2px solid #c9cbee; }
+.cam-estado-drive[data-estado="si"] { border-color: var(--cac-verde); }
+.cam-estado-drive[data-estado="no"] { border-color: var(--cac-naranja); }
+.dark .cam-estado-drive { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.25); }
+
+/* La barra de estado: siempre abajo de la ventana. */
+.cam-barra-estado { position: sticky; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0; background: #dfe0f7; color: var(--cac-morado-hondo); border-top: 2px solid var(--cac-morado-hondo); padding: 0.25rem 0.5rem; font-size: 0.88rem; }
+.dark .cam-barra-estado { background: rgb(var(--c-brand-800, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); border-top-color: #b8bbf2; }
+.cam-celda-estado { padding: 0.2rem 0.7rem; border-right: 1px solid #aeb1e0; }
+.cam-celda-estado:empty { display: none; }
+.cam-barra-estado .cam-btn { margin-left: auto; }
+
+.cam-dialogo { width: min(34rem, calc(100% - 2rem)); border: 2px solid var(--cac-morado-hondo); border-radius: 0.7rem; padding: 0; background: #fff; color: var(--cac-morado-hondo); }
+.dark .cam-dialogo { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.cam-dialogo::backdrop { background: rgb(0 0 0 / 0.5); }
+.cam-dialogo-titulo { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; background: var(--cac-morado-hondo); color: #fff; padding: 0.4rem 0.8rem; font-weight: 800; }
+.cam-dialogo-cuerpo { padding: 1rem; display: grid; gap: 0.6rem; justify-items: center; text-align: center; }
+.cam-foto-planilla { max-width: 100%; max-height: 70vh; border: 2px solid #c9cbee; border-radius: 0.4rem; }
+.cam-qr-grande { width: 260px; height: 260px; }
+
+/* La hoja de QR: solo se ve al imprimir; cada QR lleva la marca de Ajedrez Integral. */
+.cam-hoja-qr { display: none; }
+@media print {
+  body.cam-imprime-qr header, body.cam-imprime-qr footer, body.cam-imprime-qr .cac-portada, body.cam-imprime-qr .cam-ventana, body.cam-imprime-qr .cam-barra-estado { display: none !important; }
+  body.cam-imprime-qr main { padding: 0 !important; max-width: none !important; }
+  body.cam-imprime-qr #app, body.cam-imprime-qr .cam-ventana { display: block !important; }
+  body.cam-imprime-qr .cam-hoja-qr { display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 1rem; padding: 0.5rem; }
+  .cam-hoja-tarjeta { break-inside: avoid; border: 2px solid #000; border-radius: 0.6rem; padding: 0.8rem; text-align: center; color: #000; background: #fff; }
+  .cam-hoja-tarjeta h3 { font-size: 1.3rem; font-weight: 800; }
+  .cam-hoja-tarjeta .cam-qr { margin: 0.5rem auto; border-color: #000; }
+  .cam-hoja-pie { font-weight: 800; }
+  .cam-hoja-pie img { display: inline; vertical-align: middle; }
+  .cam-hoja-nota { font-size: 0.8rem; }
+}
+
+/* ===== La página del árbitro: horarios, planillas, lista previa y revisión final ===== */
+.cam-espera { margin-top: 0.5rem; font-weight: 700; }
+.cam-planillas { padding: 0.6rem 0.9rem; border-top: 1px dashed #c9cbee; }
+/* Los dos iconos de cada mesa: la cámara (foto de las dos planillas juntas) y el reloj (control de tiempos). */
+.cam-iconos { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }   /* la foto de las planillas a la izquierda, el control de tiempos al centro y las traducciones a la derecha */
+.cam-btn-icono { position: relative; display: inline-grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 1rem; border: 2px solid var(--cac-morado); background: #fff; color: var(--cac-morado); cursor: pointer; }
+.cam-btn-icono:hover:not(:disabled) { background: var(--cac-morado); color: #fff; }
+.cam-btn-icono:disabled { opacity: 0.55; cursor: default; }
+.cam-btn-icono[data-ocupado="si"] { animation: cam-latido 1.2s ease-in-out infinite; }
+.cam-btn-icono[data-hecho="si"] { border-color: var(--cac-verde); }
+.dark .cam-btn-icono { background: transparent; color: #dfe0f7; border-color: #b8bbf2; }
+.dark .cam-btn-icono:hover:not(:disabled) { background: #b8bbf2; color: var(--cac-morado-hondo); }
+.dark .cam-btn-icono[data-hecho="si"] { border-color: #8fd9a8; }
+.cam-icono { width: 2rem; height: 2rem; }
+.cam-icono-boton { width: 1.3rem; height: 1.3rem; vertical-align: -0.25rem; }
+.cam-icono-marca { position: absolute; top: -0.45rem; right: -0.45rem; width: 1.4rem; height: 1.4rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-verde); color: #fff; font-size: 0.85rem; font-weight: 800; line-height: 1; }
+/* «+2» y «+3» en la camarita que agrega la planilla que sigue de una partida larga. Los mismos pares de color del
+   botón al pasarle el dedo (blanco sobre morado; en oscuro, morado hondo sobre lila): ya medidos. */
+.cam-icono-num { position: absolute; top: -0.45rem; right: -0.45rem; min-width: 1.5rem; height: 1.4rem; padding: 0 0.25rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-morado); color: #fff; font-size: 0.8rem; font-weight: 800; line-height: 1; }
+.dark .cam-icono-num { background: #b8bbf2; color: var(--cac-morado-hondo); }
+.cam-iconos-estado { font-size: 0.85rem; font-weight: 700; }
+.cam-leyenda { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.85rem; margin: 0.4rem 0 0.8rem; }
+.cam-leyenda svg { width: 1.2rem; height: 1.2rem; vertical-align: -0.2rem; }
+.cam-flotante-titulo { display: inline-flex; align-items: center; gap: 0.45rem; }
+.cam-flotante-titulo .cam-icono { width: 1.4rem; height: 1.4rem; }
+.cam-tiempo-lado { border: 2px solid #c9cbee; border-radius: 0.8rem; padding: 0.2rem 0.6rem 0.5rem; margin-top: 0.4rem; }
+.cam-tiempo-lado legend { padding: 0 0.3rem; font-weight: 700; }
+.cam-tiempo-nombre { font-size: 0.85rem; font-weight: 600; }
+.dark .cam-tiempo-lado { border-color: rgb(255 255 255 / 0.25); }
+.cam-tiempo-ayuda { display: block; min-height: 1.2em; margin-top: 0.15rem; font-size: 0.8rem; line-height: 1.25; }
+.cam-campo[aria-invalid="true"] { border-color: var(--cac-rojo); outline: 2px solid var(--cac-rojo); }
+.cam-hora-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.cam-hora-valor { flex: 1 1 8rem; min-width: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+.cam-hora-valor[data-marcada="no"] { font-weight: 400; opacity: 0.85; }
+.cam-lista-previa, .cam-revision { margin-bottom: 1rem; padding: 1rem 1.1rem; border: 3px solid var(--cac-morado); border-radius: 1rem; background: #fff; color: var(--cac-morado-hondo); }
+.cam-lista-previa { border-color: var(--cac-naranja); }
+.cam-revision[data-estado="finalizada"] { border-color: var(--cac-verde); }
+.dark .cam-lista-previa, .dark .cam-revision { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); }
+.cam-pasos { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.5rem; font-weight: 700; }
+.cam-pasos li[data-estado="hecho"] { color: var(--cac-verde); }
+.dark .cam-pasos li[data-estado="hecho"] { color: #9be0bb; }
+.cam-check-revision { display: flex; align-items: flex-start; gap: 0.6rem; min-height: 48px; padding: 0.3rem 0; }
+.cam-acciones-sin-margen { margin-top: 0; }
+.cam-chip-al-lado { margin-left: 0.5rem; }
+
+/* ===== Varios torneos, presencia, control de tiempos y avisos sin ruido ===== */
+.cam-mis-torneos { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.8rem; }
+.cam-mis-torneos-titulo { font-weight: 800; }
+.cam-mis-torneos .cam-pestana[aria-current="true"] { background: var(--cac-morado); color: #fff; opacity: 1; }
+.cam-presencia { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.5rem; }
+.cam-presencia-estado { font-weight: 800; font-size: 0.9rem; }
+.cam-presencia[data-presente="si"] .cam-presencia-estado { color: var(--cac-verde); }
+.cam-presencia[data-presente="no"] .cam-presencia-estado { color: var(--cac-rojo); }
+.dark .cam-presencia[data-presente="si"] .cam-presencia-estado { color: #9be0bb; }
+.dark .cam-presencia[data-presente="no"] .cam-presencia-estado { color: #ff9aa5; }
+.cam-presencia .cam-btn[aria-pressed="true"] { background: var(--cac-morado); color: #fff; border-color: var(--cac-morado); }
+
+/* La ventana flotante del control de tiempos: no tapa la página, se minimiza. */
+.cam-flotante { position: fixed; right: 0.6rem; bottom: 0.6rem; z-index: 60; width: min(27rem, calc(100% - 1.2rem)); max-height: 82vh; overflow: auto; background: #fff; color: var(--cac-morado-hondo); border: 3px solid var(--cac-morado-hondo); border-radius: 0.8rem; box-shadow: 0 10px 30px rgb(30 36 83 / 0.4); }
+.cam-flotante[hidden] { display: none; }
+.dark .cam-flotante { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #b8bbf2; }
+.cam-flotante-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: var(--cac-morado-hondo); color: #fff; padding: 0.4rem 0.7rem; position: sticky; top: 0; }
+.cam-flotante-botones { display: inline-flex; gap: 0.4rem; }
+.cam-flotante-cuerpo { padding: 0.7rem 0.8rem 0.9rem; }
+.cam-flotante[data-minimizada="si"] { width: auto; max-width: calc(100% - 1.2rem); }
+
+/* Los avisos se ven, no suenan: un parpadeo suave (apagado si la persona pidió menos movimiento). */
+@keyframes cam-latido { 0%, 100% { box-shadow: 0 6px 18px rgb(30 36 83 / 0.35); } 50% { box-shadow: 0 0 0 6px rgb(206 19 40 / 0.55); } }
+@media (prefers-reduced-motion: no-preference) { .cam-mensaje, .cam-estado-ayuda[data-estado="abierto"] { animation: cam-latido 1.6s ease-in-out infinite; } }
+.cam-tabla td.cam-tiempo { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.cam-tambien { display: block; font-size: 0.8rem; font-weight: 600; }
+.cam-sin-ruido { font-style: italic; }
+@media (prefers-reduced-motion: no-preference) { .cam-barra-estado[data-alerta="si"] { animation: cam-latido 1.6s ease-in-out infinite; } }
+.cam-barra-estado[data-alerta="si"] { border-top-color: var(--cac-rojo); }
+
+/* El aviso fijo de la conexión: sin señal, chess-results sin contestar y lo pendiente de enviar. El color nunca va solo: lleva su texto. */
+.cam-conexion { position: sticky; top: 0; z-index: 39; margin-bottom: 0.75rem; padding: 0.6rem 0.9rem; border-radius: 0.75rem; border: 2px solid var(--cac-morado-hondo); background: #fff; color: #1a1033; font-weight: 700; display: grid; gap: 0.5rem; }
+.cam-conexion[data-nivel="mal"] { background: #7a1020; border-color: #7a1020; color: #fff; }
+.cam-conexion[data-nivel="ojo"] { background: #fff4d6; border-color: #8a5a00; color: #3b2600; }
+.cam-conexion .cam-btn { justify-self: start; }
+
+/* El tiempo de espera de los que no han llegado: cumplido = rojo hondo con su palabra y su ⏰ (el color nunca va solo). */
+.cam-inicio-ronda { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.7rem 0.9rem; margin-bottom: 0.8rem; border: 2px solid #c9cbee; border-radius: 0.8rem; background: #f4f4fb; }
+.dark .cam-inicio-ronda { border-color: rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.05); }
+.cam-inicio-titulo { font-size: 1rem; }
+.cam-inicio-ronda .cam-campo { width: auto; min-width: 7.5rem; }
+.cam-inicio-lista { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+.cam-inicio-lista li { font-size: 0.95rem; line-height: 1.35; }
+.cam-inicio-lista li[data-marcada="si"] { color: #1f774c; font-weight: 700; }
+.dark .cam-inicio-lista li[data-marcada="si"] { color: #9be0bb; }
+.cam-inicio-estado { flex: 1 1 100%; margin: 0; font-weight: 700; font-size: 0.95rem; line-height: 1.35; }
+.cam-inicio-ronda[data-marcada="si"] .cam-inicio-estado { color: #1f774c; }
+.dark .cam-inicio-ronda[data-marcada="si"] .cam-inicio-estado { color: #9be0bb; }
+.cam-espera-alerta { margin-top: 0.5rem; padding: 0.7rem 0.9rem; border-radius: 0.75rem; font-weight: 800; font-size: 1.05rem; line-height: 1.3; border: 2px solid #8a5a00; background: #fff4d6; color: #3b2600; }
+.cam-espera-alerta[data-nivel="cumplido"] { background: #7a1020; border-color: #7a1020; color: #fff; }
+.cam-espera-cumplida { font-weight: 800; color: #7a1020; }
+.dark .cam-espera-cumplida { color: #ffb3bd; }
+
+/* «Modo ensayo»: una franja bien visible mientras se miran los torneos de prueba (con su texto: el color no va solo). */
+.cam-aviso-ensayo { margin: 0 0 0.5rem; padding: 0.6rem 0.9rem; border-radius: 0.75rem; background: #3b2600; color: #fff4d6; border: 2px solid #8a5a00; font-weight: 800; position: sticky; top: 0; z-index: 38; }
+.cam-modo-ensayo { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+
+/* Las tarjetas de mesa con iconos (la Mesa del árbitro en la tablet): cada jugador en UNA fila — su color, su nombre y a la
+   derecha los iconos para marcar si llegó (✓ ✗) y anotar una ilegal o una irregularidad. Las palabras quedan para el lector
+   de pantalla (sr-only) y como pista (title); la leyenda de arriba explica cada icono. */
+.cam-color { min-width: 0; width: 1.7rem; height: 1.7rem; padding: 0; border-radius: 9999px; border-width: 2px; flex: none; }
+.cam-color-punto { display: inline-block; width: 1.1rem; height: 1.1rem; border-radius: 9999px; border: 2px solid var(--cac-morado-hondo); vertical-align: -0.2rem; }
+.cam-color-punto[data-color="blancas"] { background: #fff; }
+.cam-color-punto[data-color="negras"] { background: var(--cac-morado-hondo); }
+.dark .cam-color-punto { border-color: #fff; }
+.cam-jugador-fila { flex-wrap: wrap; row-gap: 0.4rem; }
+.cam-jugador-fila .cam-nombre { flex: 1 1 8rem; min-width: 0; font-size: 1.05rem; }
+.cam-jugador-botones { display: flex; align-items: center; gap: 0.35rem 0.9rem; flex-wrap: wrap; margin-left: auto; }
+.cam-jugador-botones .cam-presencia, .cam-jugador-botones .cam-acciones { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; flex-wrap: nowrap; }
+.cam-presencia-estado { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; }
+.cam-presencia-estado .cam-icono { width: 1.5rem; height: 1.5rem; }
+.cam-presencia[data-presente="sin-revisar"] .cam-presencia-estado { color: #5b5f8a; }
+.dark .cam-presencia[data-presente="sin-revisar"] .cam-presencia-estado { color: #b8bbf2; }
+.cam-btn-icono-chico { width: 2.9rem; height: 2.9rem; border-radius: 0.85rem; }
+.cam-btn-icono-chico .cam-icono { width: 1.45rem; height: 1.45rem; }
+.cam-btn-icono-verde[aria-pressed="true"] { background: var(--cac-verde); border-color: var(--cac-verde); color: #fff; }
+.cam-btn-icono-rojo { border-color: var(--cac-rojo); color: var(--cac-rojo); }
+.cam-btn-icono-rojo:hover:not(:disabled), .cam-btn-icono-rojo[aria-pressed="true"] { background: var(--cac-rojo); color: #fff; }
+.cam-btn-icono-levanto { border-color: #1f774c; color: #1f774c; }
+.cam-btn-icono-levanto:hover:not(:disabled) { background: #1f774c; color: #fff; }
+.dark .cam-btn-icono-levanto { border-color: #9be0bb; color: #9be0bb; }
+.dark .cam-btn-icono-levanto:hover:not(:disabled) { background: #9be0bb; color: #0a1f33; }
+.dark .cam-btn-icono-rojo { border-color: #ff9aa5; color: #ff9aa5; }
+.dark .cam-btn-icono-rojo[aria-pressed="true"] { background: #ff9aa5; color: var(--cac-morado-hondo); }
+.dark .cam-btn-icono-verde[aria-pressed="true"] { background: #9be0bb; border-color: #9be0bb; color: var(--cac-morado-hondo); }
+.cam-anulares { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.cam-btn-icono-anular { border-style: dashed; }
+.cam-marca-glifo { display: none; }
+.cam-marca .cam-icono { width: 1rem; height: 1rem; }
+.cam-ayuda-icono, .cam-ayuda-mesa:has(.cam-icono) { width: 2.9rem; min-height: 2.9rem; height: 2.9rem; padding: 0; display: inline-grid; place-items: center; border-radius: 0.85rem; }
+.cam-ayuda-mesa .cam-icono { width: 1.5rem; height: 1.5rem; }
+
+/* La actividad de los árbitros: un icono antes de «qué hizo» para que se lea de un vistazo (la palabra sigue ahí). */
+.cam-celda-icono::before { content: attr(data-icono) / ""; display: inline-block; width: 1.6rem; }
+/* El reloj que se apagó: lo que ya se sabe, el reparto y la propuesta (ventana del control de tiempos). */
+.cam-apagado-datos { font-size: 0.9rem; margin: 0.5rem 0; padding-left: 1.1rem; list-style: disc; }
+.cam-apagado-reparto { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+.cam-apagado-reparto legend { width: 100%; margin-bottom: 0.2rem; }
+.cam-apagado-opcion { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; }
+.cam-apagado-relojes { margin-top: 0.6rem; }
+.cam-apagado-reloj { border: 2px solid var(--cac-morado-hondo); border-radius: 0.8rem; padding: 0.4rem 0.6rem 0.6rem; }
+.cam-apagado-valor { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; }
+.cam-apagado-turno { font-weight: 700; }
+.cam-apagado-cuentas { margin-top: 0.4rem; padding-left: 1.1rem; list-style: disc; display: grid; gap: 0.25rem; }
+.cam-apagado-ojo { font-weight: 700; color: #8a1c00; }
+.dark .cam-apagado-reloj { border-color: #b8bbf2; }
+.dark .cam-apagado-ojo { color: #ffb59e; }
+/* Los relojes de la transmisión de Lichess como control (solo en las mesas que se transmiten). Sin colores nuevos: el
+   borde es el mismo morado de los relojes, ya medido. */
+.cam-apagado-tx { margin: 0.6rem 0; padding: 0.6rem 0.8rem; border: 2px dashed var(--cac-morado-hondo); border-radius: 0.8rem; display: grid; gap: 0.35rem; justify-items: start; }
+.dark .cam-apagado-tx { border-color: #b8bbf2; }
+.cam-reloj-dibujo { display: block; width: 100%; max-width: 22rem; margin: 0.6rem auto 0; height: auto; }
+
+/* El tiempo de espera de la categoría se cumplió: quién sigue sin llegar y el botón de incomparecencia. */
+.cam-espera-alerta { margin-bottom: 1rem; padding: 0.8rem 0.95rem; border: 3px solid #b3261e; border-radius: 1rem; background: #fff5f4; color: #4a0f0b; }
+.dark .cam-espera-alerta { background: rgb(179 38 30 / 0.18); color: #ffdad6; border-color: #ff8a80; }
+.cam-ea-lista { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.5rem; }
+.cam-ea-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; font-weight: 700; }
+
+/* La organización: la calculadora del reloj apagado debajo de la tabla del control de tiempos. */
+.cam-apagado-org { border: 3px solid var(--cac-morado-hondo); border-radius: 0.8rem; padding: 0.8rem 1rem 1rem; background: #fff; }
+.cam-apagado-org[hidden] { display: none; }
+.cam-apagado-titulo { font-weight: 800; font-size: 1.1rem; margin-bottom: 0.4rem; }
+.cam-apagado-form { max-width: 34rem; }
+.dark .cam-apagado-org { background: rgb(var(--c-brand-900, 10 31 51)); border-color: #b8bbf2; }
+
+/* El cronómetro de espera junto al nombre del jugador que no ha llegado y, al llegar a cero, el nombre resaltado (solo una guía). */
+.cam-cuenta { font-weight: 800; font-size: 0.9rem; font-variant-numeric: tabular-nums; padding: 0.1rem 0.45rem; border-radius: 999px; background: #eef0fb; color: var(--cac-morado-hondo); white-space: nowrap; }
+.dark .cam-cuenta { background: rgb(255 255 255 / 0.12); color: #fff; }
+.cam-jugador[data-vencido="si"] .cam-nombre { background: #fff1bf; box-shadow: 0 0 0 3px #ffd66b; border-radius: 0.4rem; padding: 0.1rem 0.35rem; }
+.dark .cam-jugador[data-vencido="si"] .cam-nombre { background: rgb(255 193 7 / 0.22); box-shadow: 0 0 0 3px rgb(255 193 7 / 0.55); }
+.cam-jugador[data-vencido="si"] .cam-cuenta { background: #ffd66b; color: #3a2a00; }
+.cam-cuenta-guia { margin: 0.3rem 0 0; font-weight: 700; font-size: 0.9rem; color: #7a3d00; }
+.dark .cam-cuenta-guia { color: #ffd9a0; }
+@media (prefers-reduced-motion: no-preference) { .cam-jugador[data-vencido="si"] .cam-nombre { animation: cam-brillo 2.4s ease-in-out infinite; } }
+@keyframes cam-brillo { 0%, 100% { box-shadow: 0 0 0 3px #ffd66b; } 50% { box-shadow: 0 0 0 6px rgb(255 214 107 / 0.45); } }
+
+/* El resultado elegido (todavía sin guardar): el jugador que gana se ilumina y parpadea, y los dos en tablas, para confirmar que se eligió bien. */
+.cam-gana { font-weight: 800; font-size: 0.85rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #1f774c; color: #fff; white-space: nowrap; }
+.dark .cam-gana { background: #9be0bb; color: #0a3d22; }
+.cam-jugador[data-elegido] .cam-nombre { background: #d8f5e3; box-shadow: 0 0 0 3px #2fa46a; border-radius: 0.4rem; padding: 0.1rem 0.35rem; }
+.dark .cam-jugador[data-elegido] .cam-nombre { background: rgb(47 164 106 / 0.28); box-shadow: 0 0 0 3px #4fd18b; }
+@media (prefers-reduced-motion: no-preference) { .cam-jugador[data-elegido] .cam-nombre { animation: cam-elegido 0.9s ease-in-out infinite; } }
+@keyframes cam-elegido { 0%, 100% { box-shadow: 0 0 0 3px #2fa46a; } 50% { box-shadow: 0 0 0 8px rgb(47 164 106 / 0.3); } }
+
+/* «Modo concentración»: cuando el árbitro se sale (o antes de entrar), una pantalla que lo tapa todo. */
+.cam-conc { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 1rem; background: #1e2453; color: #fff; overflow: auto; }
+.cam-conc-tarjeta { max-width: 34rem; text-align: center; display: grid; gap: 0.8rem; }
+.cam-conc-icono { font-size: 3rem; line-height: 1; }
+.cam-conc-titulo { font-family: var(--font-serif, Georgia, serif); font-size: 1.9rem; font-weight: 800; line-height: 1.15; }
+.cam-conc-tarjeta p { font-size: 1.1rem; line-height: 1.4; }
+.cam-conc-tarjeta p + p { margin-top: 0.5rem; }
+.cam-conc-tiempo { font-weight: 800; color: #ffd166; }
+.cam-conc-boton { min-height: 56px; font-size: 1.2rem; justify-self: center; padding: 0.5rem 1.6rem; }
+
+/* El modo concentración en la organización: la barra de arriba de la tabla y el aviso de «fuera de la pantalla» de cada fila. */
+.cam-concentracion { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.6rem; margin: 0.4rem 0 0.8rem; }
+.cam-concentracion .cam-herramientas-nota { flex-basis: 100%; margin: 0; }
+.cam-salidas[data-fuera="si"] { font-weight: 800; }
+.cam-salidas[data-fuera="no"] { color: #7a4a00; font-weight: 700; }
+.dark .cam-salidas[data-fuera="no"] { color: #ffd166; }
+
+/* ── Las tarjetas de las mesas SIEMPRE del mismo tamaño y de la misma forma ──────────────────────────────────────────────
+   Antes cada tarjeta crecía o se corría según lo que le pasara (una marca, «Anular», un aviso de ilegal, el «✓ Guardado», el nombre
+   largo o corto que hacía saltar los botones a otra línea). Ahora cada cosa que cambia tiene su sitio reservado:
+   - todas las filas de la cuadrícula miden lo mismo (`grid-auto-rows: 1fr`) y la tarjeta se estira para llenarla;
+   - cada jugador es una cuadrícula fija: renglón del nombre (hasta 2 líneas, siempre del mismo alto, centrado) y renglón de los botones;
+   - las marcas y «Anular» comparten UNA franja de alto reservado; el aviso de la primera ilegal, una línea reservada arriba; el «✓ Guardado», su renglón;
+   - la cámara y el reloj quedan siempre abajo.
+   Solo la banda roja de la SEGUNDA ilegal (pierde la partida, con su botón) puede estirar la tarjeta: no es lo de todos los días. */
+.cam-lista { grid-auto-rows: 1fr; align-items: stretch; }
+.cam-mesa { display: flex; flex-direction: column; }
+.cam-mesa-avisos { min-height: 2.8rem; display: grid; align-content: start; }
+.cam-mesa-avisos .cam-aviso-suave { font-size: 0.8rem; line-height: 1.3; padding: 0.35rem 0.9rem; display: flex; align-items: center; min-height: 2.8rem; }
+.cam-mesa-avisos .cam-fp-banda { margin: 0.25rem 0.5rem; padding: 0.3rem 0.6rem; font-size: 0.8rem; line-height: 1.3; }
+.cam-jugador { flex: none; }
+.cam-jugador-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "c n e" "b b b"; gap: 0.4rem 0.5rem; align-items: center; }
+.cam-jugador-fila .cam-color { grid-area: c; }
+.cam-jugador-fila .cam-nombre { grid-area: n; flex: none; height: 2.5em; display: flex; align-items: center; }
+.cam-nombre-texto { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cam-jugador-estado { grid-area: e; display: flex; align-items: center; gap: 0.3rem; }
+.cam-jugador-botones { grid-area: b; width: 100%; margin-left: 0; justify-content: space-between; flex-wrap: nowrap; }
+@media (max-width: 340px) { .cam-jugador-botones { flex-wrap: wrap; } }
+.cam-jugador-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 2.9rem; margin-top: 0.4rem; }
+.cam-jugador-extra .cam-marcas, .cam-jugador-extra .cam-anulares { margin-top: 0; }
+.cam-jugador-extra .cam-cuenta-guia { flex-basis: 100%; }
+.cam-resultado-msg { min-height: 1.5rem; margin: 0.4rem 0 0; font-size: 0.9rem; }
+.cam-mesa > .cam-iconos { margin-top: auto; }
+
+/* El sorteo de Fair Play: los mismos colores de chip que el avance de la ronda (ya medidos con texto blanco),
+ * y el estado va también escrito. */
+.cam-chip[data-estado="fp-sorteada"] { background: var(--cac-morado); }
+.cam-chip[data-estado="fp-aprobada"] { background: var(--cac-azul); }
+.cam-chip[data-estado="fp-revisada"] { background: var(--cac-verde); }
+.cam-chip[data-estado="fp-descartada"] { background: #4d5266; }
+.cam-fp-detalle { display: block; font-size: 0.85rem; margin-top: 0.2rem; }
+.cam-fp-de { font-size: 0.85rem; }
+.cam-fp-acciones { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cam-fp-reglas summary { cursor: pointer; font-weight: 700; }
+.cam-fp-reglas ul { list-style: disc; padding-left: 1.4rem; margin-top: 0.5rem; display: grid; gap: 0.4rem; font-size: 0.92rem; }
+
+/* Fair Play (js/centroamericano-fair-play.js): la misma pantalla en la del encargado y en la pestaña del principal. */
+.cam-fp-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+.cam-fp-seccion { margin-top: 1.4rem; }
+.cam-fp-alertas { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.cam-fp-alerta { border: 2px solid var(--cac-morado); border-radius: 0.9rem; padding: 0.7rem 0.9rem; display: grid; gap: 0.3rem; }
+.cam-fp-alerta[data-nivel="alta"] { border-color: var(--cac-rojo); }
+.cam-fp-alerta[data-estado="vista"] { border-style: dashed; }
+.cam-fp-alerta-titulo { font-size: 1.02rem; }
+.cam-chip[data-estado="fp-nivel-a_mirar"] { background: var(--cac-morado); }
+.cam-chip[data-estado="fp-nivel-alta"] { background: var(--cac-rojo); }
+.cam-chip[data-estado="fp-nivel-normal"] { background: #4d5266; }
+.cam-chip[data-estado="fp-sin_efecto"] { background: #4d5266; }
+.cam-fp-no-aplica { font-weight: 700; }
+.cam-fp-enlaces { display: grid; gap: 0.8rem; margin-top: 0.6rem; }
+.cam-fp-enlace { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; border: 1px solid rgb(127 127 127 / 0.35); border-radius: 0.9rem; padding: 0.7rem 0.9rem; }
+.cam-fp-enlace svg { width: 150px; height: 150px; background: #fff; border-radius: 0.5rem; padding: 0.3rem; }
+#fp-mesas tr[data-excluida="si"] td { font-style: italic; }
+
+/* La mesa elegida para Fair Play en la tablet del árbitro: un borde dorado que brilla poquito (y lo dice escrito,
+ * en la banda de arriba). Sin efecto o ya revisada, el borde queda quieto. */
+.cam-mesa[data-fair-play] { border: 3px solid #b8860b; }
+/* Aprobada: el borde dorado SE MUEVE (un brillo que da la vuelta) donde está quien se revisa: la mesa entera si
+ * aplican los dos; si solo uno, únicamente su bloque (y la mesa queda con el borde de siempre). Con el resultado, en
+ * el ganador. Lo decide CentroamericanoMesas.fairPlayAlcance(). */
+.cam-mesa[data-fp-alcance="blancas"], .cam-mesa[data-fp-alcance="negras"] { border: 2px solid #dfe0f7; }
+.dark .cam-mesa[data-fp-alcance="blancas"], .dark .cam-mesa[data-fp-alcance="negras"] { border-color: rgb(255 255 255 / 0.14); }
+.cam-mesa[data-fp-alcance="mesa"], .cam-jugador[data-fair-play="si"] { position: relative; animation: cam-fp-brillo 2.6s ease-in-out infinite; }
+.cam-jugador[data-fair-play="si"] { border-radius: 0.9rem; margin: 0.25rem; }
+.cam-mesa[data-fp-alcance="mesa"]::before, .cam-jugador[data-fair-play="si"]::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 4px; pointer-events: none; z-index: 1;
+  background: conic-gradient(from var(--cam-fp-giro, 0deg), #b8860b, #ffe08a, #b8860b 30%, #8a6508 50%, #b8860b 70%, #ffe08a, #b8860b);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: cam-fp-giro 3s linear infinite;
+}
+@property --cam-fp-giro { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes cam-fp-giro { to { --cam-fp-giro: 360deg; } }
+@keyframes cam-fp-brillo {
+  0%, 100% { box-shadow: 0 0 0 2px rgb(212 160 23 / 0.25), 0 0 8px rgb(212 160 23 / 0.35); }
+  50% { box-shadow: 0 0 0 3px rgb(212 160 23 / 0.45), 0 0 18px rgb(212 160 23 / 0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cam-mesa[data-fp-alcance="mesa"], .cam-jugador[data-fair-play="si"] { animation: none; box-shadow: 0 0 0 3px rgb(212 160 23 / 0.45); }
+  .cam-mesa[data-fp-alcance="mesa"]::before, .cam-jugador[data-fair-play="si"]::before { animation: none; }
+}
+.cam-fp-banda .cam-fp-retener { margin-top: 0.45rem; background: #6b4e00; border-color: #6b4e00; color: #fff; }
+.cam-fp-banda .cam-fp-retener:hover:not(:disabled) { background: #4a3500; border-color: #4a3500; }
+.cam-fp-retenido { margin-top: 0.35rem; font-weight: 700; }
+.cam-fp-banda { background: #fdf3d7; color: #4a3500; border: 1px solid #b8860b; border-radius: 0.6rem; padding: 0.45rem 0.7rem; font-weight: 700; font-size: 0.92rem; margin: 0.4rem 0; }
+.cam-fp-banda[data-tipo="no-aplica"] { background: #f1f1f4; color: #33343d; border-color: #6b6e7d; }
+.dark .cam-fp-banda { background: #3a2c05; color: #ffe8a3; }
+.dark .cam-fp-banda[data-tipo="no-aplica"] { background: #2b2d38; color: #e4e5ec; }
+/* Las novedades del encargado de Fair Play (vibran; sin sonido) y el acumulado de las alertas. */
+.cam-fp-novedades { border: 2px solid #b8860b; border-radius: 0.9rem; padding: 0.7rem 0.9rem; background: #fdf3d7; color: #4a3500; margin-bottom: 0.6rem; }
+.dark .cam-fp-novedades { background: #3a2c05; color: #ffe8a3; }
+.cam-fp-novedades .cam-fp-barra { margin-bottom: 0.3rem; }
+.cam-fp-novedades-lista { display: grid; gap: 0.3rem; font-size: 0.95rem; }
+.cam-fp-novedades-lista li[data-fuerte="si"] { font-weight: 700; }
+.cam-fp-subtitulo { font-weight: 700; margin-top: 0.8rem; }
+
+
+/* «Mis pareos»: el logo y la «Ronda abierta» son botones; la ventana usa la de «¿Dónde juega?» (.cam-dj) con una tabla por torneo. */
+.cam-logo-boton { background: none; border: 0; padding: 0.15rem 0.3rem; cursor: pointer; text-align: left; }
+.cam-dato-boton { font: inherit; text-align: left; cursor: pointer; }
+.cam-dato-boton:hover { border-color: #fff; }
+.cam-dato-boton:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-dato-boton #d-ronda::after { content: " ›"; font-weight: 400; opacity: 0.8; }
+.cam-mp { height: auto; min-height: 18rem; }
+.cam-mp-cuerpo { overflow: auto; display: grid; gap: 1rem; align-content: start; }
+.cam-mp-titulo { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.3rem; }
+.cam-mp-tabla th[scope="row"] { font-size: 1.1rem; font-weight: 800; text-align: left; text-transform: none; letter-spacing: 0; }
+.cam-mp-res { font-weight: 800; white-space: nowrap; }
+.cam-mp-res[data-vacio="si"] { font-weight: 600; opacity: 0.75; }
+
+/* «Mis pareos»: las pestañas de ronda caen a otra línea en vez de cortarse en el celular. */
+.cam-mp .cam-dj-chips { flex-wrap: wrap; overflow: visible; }
+
+/* «Mis mesas en vivo» (la transmisión privada sin atraso): cada mesa con su tablero chico y sus relojes en palabras.
+   Sin colores nuevos: el tablero es el de la sala de cine (css/styles.css) y el texto el de la ventana. */
+.cv-dialogo { width: min(52rem, calc(100% - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; }
+.cv-cuerpo { justify-items: stretch; text-align: left; }
+.cv-mesas { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.9rem; }
+.cv-mesa { display: grid; gap: 0.35rem; align-content: start; }
+.cv-mesa-titulo { font-size: 1.05rem; }
+.cv-tablero { width: 100%; max-width: 16rem; --esc-pantalla-borde: var(--cac-morado-hondo); --esc-ultima: rgb(255 196 0 / 0.45); }
+.cv-texto { font-variant-numeric: tabular-nums; }
+.cv-pie { padding: 0 1rem 1rem; }
+
+/* Las tablas que ve la transmisión (triple y quíntuple repetición, 75 jugadas): un aviso arriba de las mesas, con los
+   mismos colores ya medidos del aviso de tiempo de espera cumplido; el texto dice qué pasó (el color nunca va solo). */
+.cam-alertas-vivo { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.cam-alertas-vivo[hidden] { display: none; }
+.cam-alerta-vivo { padding: 0.8rem 0.95rem; border: 3px solid #b3261e; border-radius: 1rem; background: #fff5f4; color: #4a0f0b; }
+.dark .cam-alerta-vivo { background: rgb(179 38 30 / 0.18); color: #ffdad6; border-color: #ff8a80; }
+.cam-alerta-vivo-titulo { font-weight: 800; font-size: 1.1rem; }
+.cam-alerta-vivo-texto { margin: 0.3rem 0 0.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .cam-alerta-vivo { animation: cam-alerta-vivo-entra 0.9s ease-out 2; }
+  @keyframes cam-alerta-vivo-entra { 50% { box-shadow: 0 0 0 6px rgb(179 38 30 / 0.35); } }
+}
+/* El control de tiempos desde la transmisión, en la ventana del control (borde del mismo morado de los relojes). */
+.cam-tx-control { padding: 0.5rem 0.7rem; border: 2px dashed var(--cac-morado-hondo); border-radius: 0.8rem; display: grid; gap: 0.35rem; justify-items: start; }
+.dark .cam-tx-control { border-color: #b8bbf2; }
+.cv-repeticion { font-weight: 800; color: #8a1c00; }
+.dark .cv-repeticion { color: #ffb59e; }
+/* El resultado que dice la transmisión (en «Mis mesas en vivo», #1b5e20 sobre blanco 7,9:1; #a5d6a7 sobre el fondo
+   oscuro 10,2:1) y en la tarjeta de la mesa, con su botón (los colores medidos de .cam-aviso-suave). */
+.cv-sugerencia { font-weight: 700; color: #1b5e20; }
+.dark .cv-sugerencia { color: #a5d6a7; }
+.cam-mesa-avisos .cam-tx-resultado { gap: 0.5rem; flex-wrap: wrap; }
+/* El ensayo: lo que no es real se ve distinto (borde a rayas y «ENSAYO» escrito). #4a3500 sobre #fff4cc: 10,6:1;
+   #ffe08a sobre el fondo oscuro: 13:1. */
+.cam-alerta-vivo[data-ensayo="si"] { border-style: dashed; }
+.cv-ensayo { padding: 0.5rem 0.75rem; border: 2px dashed #4a3500; border-radius: 0.6rem; background: #fff4cc; color: #4a3500; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.dark .cv-ensayo { background: rgb(255 224 138 / 0.12); color: #ffe08a; border-color: #ffe08a; }
+
+/* La banderita del país al final del nombre de cada jugador: pequeña, sin mover el texto (sigue la última línea del nombre). */
+.cam-bandera { display: inline-block; margin-inline-start: 0.4em; vertical-align: -0.12em; line-height: 0; white-space: nowrap; }
+.cam-bandera img { display: inline-block; width: 1.05em; height: 0.8em; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); object-fit: cover; }
+.dark .cam-bandera img { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
+
+/* «Hablar con el jugador» (js/centroamericano-hablar.js): la ventana con las frases y el traductor, y la pantalla grande que se le da vuelta
+   al jugador. Texto morado hondo (#1e2453) sobre blanco, y blanco sobre ese mismo morado en la pantalla grande: contraste alto en ambos. */
+.cam-hb .cam-hb-fila { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.cam-hb .cam-hb-fila .cam-pestana[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
+.cam-hb-pestanas { margin-bottom: 0; }
+.cam-hb-cuerpo { overflow: auto; display: grid; gap: 0.8rem; align-content: start; padding-bottom: 0.6rem; min-height: 0; }
+.cam-hb-estado { font-weight: 700; font-size: 0.95rem; margin: 0; min-height: 1.3em; }
+.cam-hb-estado[data-error="si"] { color: #8a1c00; }
+.dark .cam-hb-estado[data-error="si"] { color: #ffb59e; }
+.cam-hb-tema-titulo { font-size: 1rem; font-weight: 800; margin: 0 0 0.35rem; }
+.cam-hb-frases { display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.cam-hb-frase { display: grid; gap: 0.15rem; text-align: left; font: inherit; color: inherit; background: #fff; border: 2px solid #dfe0f7; border-radius: 0.8rem; padding: 0.55rem 0.7rem; min-height: 52px; cursor: pointer; }
+.dark .cam-hb-frase { background: rgb(var(--c-brand-950, 7 21 39)); border-color: rgb(255 255 255 / 0.25); }
+.cam-hb-frase:hover { border-color: var(--cac-morado); }
+.cam-hb-frase:focus-visible, .cam-hb-rapida:focus-visible, .cam-hb-boton:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-hb-art { font-weight: 700; opacity: 0.85; }
+
+/* La pantalla para el jugador: letra enorme, fondo morado hondo, texto blanco. */
+.cam-hb-pantalla { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; margin: 0; padding: 1.5rem; border: 0; background: var(--cac-morado-hondo); color: #fff; overflow: auto; }
+.cam-hb-pantalla[open] { display: flex; flex-direction: column; gap: 1rem; justify-content: center; align-items: center; text-align: center; }
+.cam-hb-pantalla::backdrop { background: var(--cac-morado-hondo); }
+.cam-hb-idioma-p { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.cam-hb-grande { margin: 0; font-size: clamp(2rem, 6.5vw, 4.5rem); font-weight: 900; line-height: 1.15; max-width: 22ch; }
+.cam-hb-original { margin: 0; font-size: 1rem; opacity: 0.9; max-width: 48rem; }
+.cam-hb-acciones { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
+.cam-hb-boton { font: inherit; font-weight: 800; min-height: 52px; padding: 0.5rem 1.1rem; border-radius: 999px; border: 3px solid #fff; background: transparent; color: #fff; cursor: pointer; }
+.cam-hb-boton:hover:not(:disabled) { background: #fff; color: var(--cac-morado-hondo); }
+.cam-hb-boton:disabled { opacity: 0.6; cursor: not-allowed; }
+.cam-hb-listo { background: #fff; color: var(--cac-morado-hondo); }
+.cam-hb-pantalla .cam-hb-estado { color: #fff; }
+
+/* Conversar: dos mitades, la del jugador girada para leerse del otro lado de la mesa. */
+.cam-hb-conversar { display: grid; gap: 0.8rem; grid-template-rows: 1fr 1fr; }
+.cam-hb-lado { display: grid; gap: 0.45rem; align-content: start; padding: 0.7rem; border: 3px solid #dfe0f7; border-radius: 1rem; min-width: 0; }
+.dark .cam-hb-lado { border-color: rgb(255 255 255 / 0.25); }
+.cam-hb-girado { transform: rotate(180deg); }
+.cam-hb-lado-titulo { margin: 0; font-weight: 800; font-size: 0.95rem; }
+.cam-hb-mensajes { display: grid; gap: 0.35rem; min-height: 4.5rem; align-content: start; }
+.cam-hb-mensaje { margin: 0; padding: 0.4rem 0.6rem; border-radius: 0.8rem; background: #eef0fb; display: grid; gap: 0.1rem; font-size: 1.15rem; }
+.dark .cam-hb-mensaje { background: rgb(255 255 255 / 0.12); }
+.cam-hb-mensaje[data-mio="si"] { background: var(--cac-morado); color: #fff; }
+.cam-hb-quien { font-weight: 800; opacity: 0.9; }
+.cam-hb-vacio { margin: 0; font-style: italic; }
+.cam-hb-campo { font-size: 1.2rem; }
+.cam-hb-rapidas { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.cam-hb-rapida { font: inherit; font-weight: 700; min-height: 44px; padding: 0.3rem 0.8rem; border-radius: 999px; border: 2px solid var(--cac-morado); background: #fff; color: var(--cac-morado-hondo); cursor: pointer; }
+.cam-hb-aviso { margin: 0; font-size: 0.8rem; }
+.cam-hb-error { margin: 0; font-weight: 700; color: #8a1c00; }
+.dark .cam-hb-error { color: #ffb59e; }
+.cam-hb-error[hidden] { display: none; }
+.cam-hb-acciones-chicas { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+@media (prefers-reduced-motion: no-preference) { .cam-hb-girado { transition: transform 0.2s; } }
+/* ===== Modo liviano: la tablet vieja o lenta (js/modo-liviano.js pone <html data-liviano="si">) =====
+ * Lo que cuesta dibujar en una tablet vieja y no dice nada: las animaciones que no paran (cada cuadro se vuelve a
+ * pintar), las sombras difuminadas, los filtros y las hojas de la portada (dos PNG grandes con transparencia encima
+ * de un degradado). Lo que SÍ dice algo se queda, quieto: el borde dorado de Fair Play, el anillo del tiempo de
+ * espera cumplido, el del jugador elegido y el de los avisos son anillos sólidos (box-shadow sin difuminar o borde),
+ * igual que con «reducir movimiento». Ver «Las tablets viejas: el modo liviano» en docs/decisiones/juegos-y-torneos.md. */
+html[data-liviano="si"] *, html[data-liviano="si"] *::before, html[data-liviano="si"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-liviano="si"] .cac-hojas { display: none; }
+html[data-liviano="si"] .cam-mascota, html[data-liviano="si"] .cam-logo-centro img, html[data-liviano="si"] .cac-mascota { filter: none; }
+html[data-liviano="si"] .cam-logo-centro > span { text-shadow: none; }
+html[data-liviano="si"] .cam-fab, html[data-liviano="si"] .cam-ventana, html[data-liviano="si"] .cam-flotante,
+html[data-liviano="si"] .cam-tarjeta, html[data-liviano="si"] .cam-mesa, html[data-liviano="si"] header { box-shadow: none; }
+html[data-liviano="si"] .cam-fab { border-width: 3px; }
+html[data-liviano="si"] * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Fair Play: sin el giro del degradado (se repinta en cada cuadro), un borde dorado fijo y bien visible. */
+html[data-liviano="si"] .cam-mesa[data-fp-alcance="mesa"]::before, html[data-liviano="si"] .cam-jugador[data-fair-play="si"]::before { display: none; }
+html[data-liviano="si"] .cam-mesa[data-fp-alcance="mesa"], html[data-liviano="si"] .cam-jugador[data-fair-play="si"] { box-shadow: 0 0 0 4px #b8860b; }
+/* Los avisos que antes latían: el mismo anillo rojo, quieto. */
+html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[data-estado="abierto"], html[data-liviano="si"] .cam-barra-estado[data-alerta="si"] { box-shadow: 0 0 0 4px rgb(206 19 40 / 0.55); }
+/* El botón «Liviano» encendido se distingue también por el texto («Liviano: sí»), no solo por esto. */
+#modo-liviano[aria-pressed="true"] { outline: 2px solid #fbd38d; outline-offset: 1px; }
+/* Stockfish en la pantalla de Fair Play: encendido o apagado en esta computadora, y qué está analizando. */
+.cam-fp-motor { margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px dashed rgb(127 127 127 / 0.5); border-radius: 0.8rem; display: grid; gap: 0.25rem; }
+.cam-fp-motor-casilla { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; cursor: pointer; }
+.cam-fp-motor-casilla input { width: 1.15rem; height: 1.15rem; }
+/* El porqué de cada alerta: cada señal en una frase; la alta, en negrita (y lo dice al lector de pantalla). */
+.cam-fp-resumen { font-weight: 700; }
+.cam-fp-por-que { list-style: disc; padding-left: 1.3rem; display: grid; gap: 0.2rem; font-size: 0.93rem; }
+.cam-fp-por-que li[data-alto="si"] { font-weight: 700; }
+.cam-fp-por-que li[data-momento="si"] { list-style: "♟ "; }
+.cam-fp-no-significa summary { cursor: pointer; font-size: 0.9rem; text-decoration: underline; }
+.cam-fp-no-significa p { font-size: 0.9rem; margin-top: 0.3rem; }
+/* El índice del torneo (el modelo por jugada) y «¿Qué tan confiable es?». La fila marcada lleva la palabra en su chip. */
+#fp-indice tr[data-nivel="a_mirar"] td, #fp-indice tr[data-nivel="alta"] td { font-weight: 700; }
+.cam-fp-confianza summary { cursor: pointer; font-weight: 700; }
+.cam-fp-confianza p { margin-top: 0.35rem; font-size: 0.93rem; }
+
+/* La ficha de la mesa, opción A («tres toques»; js/centroamericano-arbitro.js, fichaA): más corta que la de siempre. El resultado en tres
+   botones que guardan de un toque (los de Rápido y Blitz), las marcas de los dos jugadores en UNA franja, menos aire. Las alturas reservadas
+   se mantienen (anotar una ilegal no mueve nada), solo se achican. */
+.cam-mesa[data-ficha="a"] .cam-mesa-cabeza { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+.cam-mesa[data-ficha="a"] .cam-jugador { padding-top: 0.5rem; padding-bottom: 0.55rem; }
+.cam-mesa[data-ficha="a"] .cam-jugador-fila { row-gap: 0.3rem; }
+.cam-mesa[data-ficha="a"] .cam-jugador-fila .cam-nombre { height: auto; min-height: 1.7em; }
+/* La franja de marcas vive DENTRO de la zona reservada de los avisos (una sola altura reservada, 3,1 rem: lo que cabe un botón «Anular»).
+   El aviso de la primera ilegal ya no se escribe aparte: la marca «Ilegal» de su jugador y el cuadro que sale al anotar lo dicen (el lector de
+   pantalla lo sigue oyendo: el texto completo va como sr-only). */
+.cam-mesa[data-ficha="a"] .cam-mesa-avisos { min-height: 3.1rem; }
+.cam-mesa[data-ficha="a"] .cam-mesa-avisos .cam-aviso-suave { min-height: 0; padding: 0; }
+.cam-mesa[data-ficha="a"] .cam-mesa-avisos .cam-aviso-suave .cam-aviso-corto { display: none; }
+.cam-mesa[data-ficha="a"] .cam-resultado { padding-top: 0.6rem; padding-bottom: 0.5rem; }
+.cam-mesa[data-ficha="a"] .cam-rapido-btn { min-height: 54px; }
+.cam-mesa[data-ficha="a"] .cam-rapido-valor { font-size: 1.5rem; }
+.cam-mesa[data-ficha="a"] .cam-resultado-msg { min-height: 1.3rem; margin-top: 0.25rem; }
+.cam-mesa[data-ficha="a"] .cam-rapido-otro { margin-top: 0.15rem; }
+.cam-mesa[data-ficha="a"] .cam-rapido-otro > summary { min-height: 32px; }
+.cam-mesa[data-ficha="a"] .cam-planillas { padding-top: 0.45rem; padding-bottom: 0.5rem; }
+.cam-mesa-marcas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0 0.9rem; }
+.cam-extra-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.cam-extra-grupo[data-vacio="si"] { display: none; }
+.cam-extra-grupo .cam-marcas, .cam-extra-grupo .cam-anulares { margin-top: 0; }
+.cam-extra-grupo .cam-cuenta-guia { flex-basis: 100%; }
+@media (min-width: 768px) { .cam-mesa-marcas { padding-left: 1.1rem; padding-right: 1.1rem; } }
+.cam-hb-fp-aviso { margin: 0; padding: 0.5rem 0.8rem; border: 2px solid #b8860b; border-radius: 0.8rem; background: #fff8e1; color: #3a2a00; font-weight: 800; }
+.dark .cam-hb-fp-aviso { background: rgb(255 193 7 / 0.18); color: #ffe9a8; border-color: #d4a017; }
+/* ===== El encargado de transmisión: todos los tableros en vivo (js/centroamericano-transmision.js) =====
+ * Un tablero con un problema BRILLA: rojo si hay que ir ya, ámbar si hay que mirarlo. El brillo nunca va solo: el
+ * aviso va escrito en la tarjeta y en la lista de arriba. Con «reducir movimiento» queda quieto, con el borde grueso.
+ * Los pares de color son los ya medidos de este archivo (blanco sobre --cac-rojo, --cac-verde y --cac-morado;
+ * --cac-morado-hondo sobre --cac-naranja). */
+.tx-barra { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.6rem 1rem; margin-bottom: 0.8rem; }
+.tx-controles { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+.tx-casilla { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; font-weight: 700; font-size: 0.9rem; }
+.tx-resumen { border: 2px solid var(--cac-morado); border-radius: 1rem; padding: 0.8rem 1rem; margin-bottom: 1rem; background: #fff; }
+.dark .tx-resumen { background: rgb(var(--c-brand-900, 10 31 51)); border-color: rgb(255 255 255 / 0.18); }
+.tx-todo-bien { color: var(--cac-verde); font-weight: 800; }
+.dark .tx-todo-bien { color: #9be0bb; }
+.tx-lista { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.tx-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; padding: 0.55rem 0.7rem; border-radius: 0.8rem; border: 2px solid var(--cac-naranja); }
+.tx-item[data-nivel="urgente"] { border-color: var(--cac-rojo); border-width: 3px; }
+.tx-item-texto { flex: 1 1 20rem; font-size: 0.92rem; }
+.tx-item-botones { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tx-nivel { font-weight: 900; font-size: 0.8rem; text-transform: uppercase; border-radius: 9999px; padding: 0.2rem 0.6rem; background: var(--cac-naranja); color: var(--cac-morado-hondo); }
+.tx-item[data-nivel="urgente"] .tx-nivel { background: var(--cac-rojo); color: #fff; }
+.cam-contador[data-urgente="si"] { background: var(--cac-rojo); color: #fff; }
+.tx-categoria { margin-top: 1.2rem; padding: 0.6rem; border-radius: 1rem; }
+.tx-aviso-cat { margin: 0.4rem 0; padding: 0.6rem 0.8rem; border-radius: 0.8rem; border: 3px solid var(--cac-rojo); font-size: 0.92rem; }
+.tx-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.9rem; margin-top: 0.6rem; }
+.tx-grilla.tx-grandes { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); }
+.tx-tarjeta { display: grid; gap: 0.35rem; align-content: start; padding: 0.7rem; border-radius: 1rem; border: 2px solid rgb(30 36 83 / 0.18); background: #fff; color: var(--cac-morado-hondo); }
+.dark .tx-tarjeta { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(255 255 255 / 0.14); }
+.tx-tarjeta:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 3px; }
+.tx-tarjeta-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.tx-mesa { font-size: 0.85rem; font-weight: 700; }
+.tx-chip { margin-left: auto; font-size: 0.75rem; font-weight: 800; border-radius: 9999px; padding: 0.15rem 0.55rem; background: var(--cac-rojo); color: #fff; }
+.tx-chip[data-estado="vivo"] { background: var(--cac-verde); }
+.tx-chip[data-estado="fin"] { background: var(--cac-morado); }
+.tx-jugador { font-size: 0.9rem; display: flex; gap: 0.4rem; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.tx-tablero { width: 100%; --esc-pantalla-borde: var(--cac-morado-hondo); --esc-ultima: rgb(255 196 0 / 0.45); }
+.tx-dato { font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.tx-nota { font-size: 0.8rem; font-style: italic; }
+.tx-ok { font-weight: 800; color: var(--cac-verde); font-size: 0.9rem; }
+.dark .tx-ok { color: #9be0bb; }
+.tx-avisos { display: grid; gap: 0.35rem; font-size: 0.86rem; }
+.tx-avisos li { padding: 0.4rem 0.5rem; border-radius: 0.6rem; border-left: 5px solid var(--cac-naranja); background: rgb(224 171 91 / 0.12); }
+.tx-avisos li[data-nivel="urgente"] { border-left-color: var(--cac-rojo); background: rgb(206 19 40 / 0.07); }
+.tx-avisos li[data-atendido="si"] { opacity: 0.75; border-left-style: dashed; }
+.tx-atendido { display: block; font-weight: 700; font-size: 0.8rem; }
+.tx-botones { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.2rem; }
+.tx-dialogo { width: min(40rem, calc(100% - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; }
+.tx-d-cuerpo { display: grid; gap: 0.7rem; text-align: left; }
+.tx-d-campo select { width: 100%; }
+
+/* El brillo: un anillo que late. */
+@keyframes tx-latido-rojo { 0%, 100% { box-shadow: 0 0 0 3px var(--cac-rojo), 0 0 6px 2px rgb(206 19 40 / 0.45); } 50% { box-shadow: 0 0 0 6px var(--cac-rojo), 0 0 26px 10px rgb(206 19 40 / 0.7); } }
+@keyframes tx-latido-ambar { 0%, 100% { box-shadow: 0 0 0 3px var(--cac-naranja), 0 0 4px 1px rgb(224 171 91 / 0.4); } 50% { box-shadow: 0 0 0 5px var(--cac-naranja), 0 0 18px 6px rgb(224 171 91 / 0.65); } }
+.tx-tarjeta[data-brilla="urgente"], .tx-categoria[data-brilla="urgente"] { border-color: var(--cac-rojo); animation: tx-latido-rojo 1.1s ease-in-out infinite; }
+.tx-tarjeta[data-brilla="revisar"] { border-color: var(--cac-naranja); animation: tx-latido-ambar 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .tx-tarjeta[data-brilla="urgente"], .tx-categoria[data-brilla="urgente"] { animation: none; box-shadow: 0 0 0 6px var(--cac-rojo); }
+  .tx-tarjeta[data-brilla="revisar"] { animation: none; box-shadow: 0 0 0 5px var(--cac-naranja); }
+}
+
+.tx-color { flex: none; font-size: 0.72rem; font-weight: 800; border-radius: 0.4rem; padding: 0.05rem 0.4rem; border: 2px solid var(--cac-morado-hondo); }
+.tx-color[data-color="blancas"] { background: #fff; color: var(--cac-morado-hondo); }
+.tx-color[data-color="negras"] { background: var(--cac-morado-hondo); color: #fff; }
+.dark .tx-color[data-color="negras"] { border-color: #fff; }
+
+/* «Generar PGN» (js/centroamericano-leer-partida.js): la partida en una fila debajo de la foto,
+   el tablero de solo mirar (.cine-tablero de styles.css) y las jugadas con su marca escrita
+   (* corregida, ? dudosa): el color ayuda, pero el dato va también en el texto. */
+.cam-lp-fila > td { background: #f6f6fd; padding: 0.8rem; }
+.dark .cam-lp-fila > td { background: rgb(var(--c-brand-900, 10 31 51)); }
+.cam-lp-fuente { display: block; white-space: normal; font-size: 0.8rem; margin-top: 0.25rem; max-width: 16rem; }
+.cam-lp-enlace { text-decoration: underline; font-weight: 700; }
+.cam-lp { width: 100%; display: grid; gap: 0.75rem; text-align: left; justify-items: stretch; --esc-pantalla-borde: var(--cac-morado-hondo); --esc-ultima: rgb(250 204 21 / 0.45); }
+.cam-lp-estado { font-weight: 700; }
+.cam-lp-titular { font-weight: 800; font-size: 1.05rem; }
+.cam-lp-ilegible { border: 2px solid #b45309; background: #fffbeb; color: #78350f; border-radius: 0.6rem; padding: 0.6rem 0.8rem; }
+.cam-lp-ilegible ul { list-style: disc; padding-left: 1.2rem; margin-top: 0.3rem; overflow-wrap: anywhere; }
+.cam-lp-zona { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 44rem) { .cam-lp-zona { grid-template-columns: minmax(0, 1fr); } }
+.cam-lp-marco { padding: 0 0 18px 18px; max-width: 26rem; margin: 0; }  /* aire para las coordenadas por fuera */
+.cam-lp-controles { display: flex; gap: 0.4rem; margin-top: 0.5rem; }
+.cam-lp-linea { margin-top: 0.4rem; min-height: 3em; font-size: 0.95rem; }
+.cam-lp-leyenda { font-size: 0.85rem; margin-bottom: 0.3rem; }
+.cam-lp-lista { max-height: 24rem; overflow: auto; border: 1px solid #c9cbee; border-radius: 0.5rem; padding: 0.4rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.15rem 0.6rem; }
+.cam-lp-lista li { display: flex; align-items: center; gap: 0.25rem; }
+.cam-lp-num { min-width: 2rem; text-align: right; color: #4b4f7a; font-size: 0.85rem; }
+.cam-lp-jugada { border: 1px solid transparent; border-radius: 0.3rem; padding: 0.05rem 0.35rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cam-lp-jugada:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 1px; }
+.cam-lp-corregida { background: #e0f2fe; border-color: #0369a1; color: #0c4a6e; }
+.cam-lp-dudosa { background: #fef3c7; border-color: #b45309; color: #78350f; font-weight: 700; }
+.cam-lp-mano { background: #dcfce7; border-color: #15803d; color: #14532d; }
+/* «Corregir a mano»: el cuadro con las jugadas */
+.cam-lp-mano-editor { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.7rem 0.8rem; }
+.cam-lp-mano-editor[hidden] { display: none; }
+.cam-lp-mano-rotulo { font-weight: 800; }
+.cam-lp-mano-cuadro { width: 100%; max-width: 34rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; resize: vertical; }
+.dark .cam-lp-mano-editor { border-color: #b8bbf2; }
+/* «Aprobar y publicar»: el estado va escrito (✓ / ⚠), el borde solo acompaña */
+.cam-lp-aprobar { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.6rem 0.8rem; }
+.cam-lp-aprobada-estado { font-weight: 700; }
+.dark .cam-lp-aprobar { border-color: #b8bbf2; }
+/* la jugada que está en el tablero: gana sobre corregida/dudosa, también en oscuro */
+.cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: var(--cac-morado-hondo); color: #fff; border-color: var(--cac-morado-hondo); outline: 2px solid var(--cac-naranja); outline-offset: 1px; }
+.dark .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: #fff; color: #1e1b4b; border-color: #fff; }
+.cam-lp-nota { font-size: 0.85rem; }
+.cam-celda-acciones { white-space: nowrap; }
+.cam-celda-acciones > .cam-btn + .cam-btn { margin-left: 0.3rem; }
+.dark .cam-lp-ilegible { background: #451a03; color: #fde68a; border-color: #f59e0b; }
+.dark .cam-lp-corregida { background: #0c4a6e; color: #e0f2fe; border-color: #7dd3fc; }
+.dark .cam-lp-dudosa { background: #78350f; color: #fef3c7; border-color: #fcd34d; }
+.dark .cam-lp-mano { background: #14532d; color: #dcfce7; border-color: #86efac; }
+.dark .cam-lp-num { color: #c9cbee; }
+
+/* «Planillas y Drive»: un encabezado por torneo y ronda, como las carpetas del Drive. */
+.cam-rejilla tbody tr.cam-pl-grupo th { background: var(--cac-morado-hondo); color: #fff; text-align: left; font-weight: 800; padding: 0.45rem 0.7rem; position: static; }
+.dark .cam-rejilla tbody tr.cam-pl-grupo th { background: #b8bbf2; color: #1e1b4b; }
+.cam-rejilla tbody tr.cam-pl-grupo .cam-pl-tx { font-weight: 600; }
+.cam-pl-tx-enlace { color: inherit; text-decoration: underline; }
+.cam-pl-tx-enlace:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+
+/* Avisado al árbitro de la mesa (texto, no solo color). */
+.tx-avisado { display: block; font-weight: 700; font-size: 0.8rem; }
+.tx-item .tx-avisado { flex-basis: 100%; }
+
+/* «Pantalla grande»: para un proyector en la mesa de transmisión. Solo los tableros con un problema, en grande. */
+.tx-app.tx-proyector { background: var(--cac-fondo); padding: 1rem; overflow: auto; }
+.dark .tx-app.tx-proyector { background: rgb(var(--c-brand-950, 7 21 39)); }
+.tx-proyector .tx-barra, .tx-proyector .tx-resumen, .tx-proyector > details { display: none; }
+.tx-proyector-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; }
+.tx-proyector-estado { font-size: 1.6rem; font-weight: 900; }
+.tx-proyector-vacio { font-size: 2.2rem; font-weight: 900; text-align: center; padding: 3rem 1rem; color: var(--cac-verde); }
+.dark .tx-proyector-vacio { color: #9be0bb; }
+.tx-proyector .tx-grilla.tx-grandes { grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); }
+.tx-proyector .tx-tarjeta { font-size: 1.15rem; }
+.tx-proyector .tx-avisos { font-size: 1.05rem; }
+.tx-proyector .tx-categoria > h3 { font-size: 1.5rem; }
+
+/* El tablero en grande, jugada por jugada. */
+.tx-dialogo-grande { width: min(64rem, calc(100% - 1rem)); max-height: calc(100vh - 1rem); overflow: auto; }
+.tx-g-cuerpo { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; text-align: left; align-items: start; }
+@media (max-width: 760px) { .tx-g-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+.tx-g-lado { display: grid; gap: 0.45rem; }
+.tx-g-tablero { width: 100%; max-width: 32rem; --esc-pantalla-borde: var(--cac-morado-hondo); --esc-ultima: rgb(255 196 0 / 0.45); }
+.tx-g-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.tx-g-nav .cam-btn { min-width: 3rem; font-size: 1.1rem; }
+.tx-g-jugadas { max-height: 34rem; overflow: auto; }
+.tx-g-jugadas td { font-variant-numeric: tabular-nums; }
+.tx-g-jugada { background: none; border: 0; padding: 0.15rem 0.3rem; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; border-radius: 0.3rem; }
+.tx-g-jugada:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 1px; }
+.tx-g-jugada:disabled { cursor: default; text-decoration: none; }
+.tx-g-jugadas tr[data-actual="si"] td { background: rgb(224 171 91 / 0.28); }
+.tx-g-jugadas tr[data-ilegal="si"] td { color: var(--cac-rojo); }
+.dark .tx-g-jugadas tr[data-ilegal="si"] td { color: #ff9aa5; }
+.tx-proyector .tx-tablero { max-width: 20rem; justify-self: center; }
+@media (max-width: 760px) { .tx-g-jugadas { max-height: 18rem; } }
+.tx-g-jugadas { position: relative; }
+/* Lo que el índice tuvo en cuenta de cada jugador (Elo reconocido, historia, tiempo): una frase por línea; la señal alta en
+   negrita (y lo dice al lector de pantalla). */
+#fp-indice td .cam-fp-detalle { display: block; font-weight: 400; }
+#fp-indice td .cam-fp-detalle + .cam-fp-detalle { margin-top: 0.2rem; }
+#fp-indice td .cam-fp-detalle[data-alto="si"] { font-weight: 700; }
+
+/* Un evento nuevo: los torneos que abre la clave del grupo y los eventos (archivar). Ver «Un torneo nuevo sin tocar código». */
+.cam-g-nuevos { border: 1px solid #dfe0f7; border-radius: 0.75rem; padding: 0.75rem; }
+.dark .cam-g-nuevos { border-color: rgb(255 255 255 / 0.14); }
+.cam-g-nuevos .cam-tabla-scroll { overflow-x: auto; }
+.cam-g-nuevos td .cam-campo { min-width: 7rem; }
+.cam-eventos p { margin-top: 0.4rem; }
+.cam-eventos .cam-btn { margin-left: 0.4rem; }
+#fp-indice td .cam-fp-informe-jugador { display: inline-flex; margin-top: 0.3rem; }
+.cam-lp-fair-play { font-size: 0.9rem; }
+/* El Blitz (js/centroamericano-arbitro.js): solo «Ilegal» y el resultado. El botón de la ilegal va en la MISMA línea que el nombre del jugador. */
+.cam-mesa[data-modo="blitz"] .cam-jugador-fila { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "c n b"; }
+.cam-mesa[data-modo="blitz"] .cam-jugador-botones { grid-area: b; width: auto; margin: 0; justify-content: flex-end; }
+.cam-mesa[data-modo="blitz"] .cam-jugador-estado { display: none; }
+.cam-mesa[data-modo="blitz"] .cam-jugador { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+
+/* El aviso de la primera ilegal del Blitz: abajo, sin tapar nada, con «Deshacer». Blanco sobre morado hondo (contraste alto). */
+.cam-toast-ilegal { position: fixed; left: 0.75rem; right: 0.75rem; bottom: 0.9rem; z-index: 60; max-width: 34rem; margin: 0 auto; display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--cac-morado-hondo); color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
+.cam-toast-texto { display: grid; gap: 0.1rem; flex: 1; min-width: 0; font-size: 0.95rem; }
+.cam-toast-deshacer { min-height: 48px; padding: 0 1.1rem; border-radius: 0.8rem; border: 0; background: #fff; color: var(--cac-morado-hondo); font: inherit; font-weight: 900; cursor: pointer; }
+.cam-toast-deshacer:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+
+/* Cada mesa se ve como UN conjunto: más aire entre tarjetas, borde parejo y una sombra que las separa del fondo (que no se enreden con las vecinas). */
+.cam-lista { gap: 1.4rem; }
+.cam-mesa { border-width: 3px; box-shadow: 0 6px 16px rgb(30 36 83 / 0.16); }
+.dark .cam-mesa { box-shadow: 0 6px 16px rgb(0 0 0 / 0.45); }
+
+/* «Árbitros y mesas» separado por modo: un encabezado por Clásico, Rápido y Blitz con lo que cambia en la tablet del árbitro. */
+.cam-grupo-ritmo th { text-align: left; padding: 0.7rem 0.8rem 0.5rem; background: var(--cac-morado); color: #fff; font-size: 1rem; }
+.cam-ritmo-nombre { font-weight: 900; font-size: 1.15rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.cam-ritmo-cuenta { font-weight: 800; }
+.cam-ritmo-config { display: block; margin-top: 0.15rem; font-weight: 600; font-size: 0.85rem; }
+.cam-grupo-ritmo[data-ritmo="blitz"] th { background: var(--cac-morado-hondo); }
+.cam-ritmo-nota { margin: 0.35rem 0 0; font-size: 0.85rem; font-weight: 700; color: var(--cac-morado-hondo); }
+.dark .cam-ritmo-nota { color: #dfe0f7; }
+
+/* El código corto del árbitro (centroamericano-arbitro.html, sin enlace ni QR): grande, de una sola línea y fácil de leer con el dedo. */
+.cam-entrada .cam-codigo-campo {
+  display: block; width: 100%; max-width: 20rem; margin: 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.75rem; font-weight: 700;
+  letter-spacing: 0.18em; text-align: center; text-transform: uppercase; min-height: 56px;
+}
+/* El código que ve la organización, al lado del nombre del árbitro en la tabla de enlaces (y para dictarlo sin confundir letras). */
+.cam-codigo-chip {
+  display: inline-block; margin-top: 0.25rem; padding: 0.1rem 0.5rem; border: 2px solid currentColor; border-radius: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: 0.12em; font-size: 0.95rem;
+}
+/* Mientras se pide el código no hay enlace: lo que necesita el enlace (las mesas de todas las categorías, «¿Dónde juega?») no se ofrece. */
+body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { display: none !important; }
+
+/* «Vista» (centroamericano-arbitro.html): un botón chico que despliega las vistas de las mesas (mismas funciones, cada árbitro elige la suya). */
+.cam-desplegable { position: relative; display: inline-block; }
+.cam-desplegable[hidden] { display: none; }
+.cam-desplegable-flecha { font-size: 0.8em; }
+.cam-desplegable-lista { position: absolute; z-index: 30; top: calc(100% + 0.3rem); left: 0; min-width: 11rem; padding: 0.3rem; border: 2px solid #c9cbee; border-radius: 0.8rem; background: #fff; color: var(--cac-morado-hondo); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18); }
+.cam-desplegable-lista[hidden] { display: none; }
+.dark .cam-desplegable-lista { background: rgb(var(--c-brand-950, 7 21 39)); color: #fff; border-color: rgb(255 255 255 / 0.3); }
+.cam-desplegable-opcion { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 44px; padding: 0.4rem 0.7rem; border: 0; border-radius: 0.6rem; background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.cam-desplegable-opcion:hover { background: #eceefc; }
+.dark .cam-desplegable-opcion:hover { background: rgb(255 255 255 / 0.1); }
+.cam-desplegable-opcion[aria-checked="true"] { font-weight: 800; }
+.cam-desplegable-opcion:focus-visible { outline: 3px solid var(--cac-morado); outline-offset: -2px; }
+.dark .cam-desplegable-opcion:focus-visible { outline-color: #dfe0fb; }
+.cam-desplegable-marca { display: inline-block; width: 1.1rem; text-align: center; flex: none; }
+/* La banderita del jugador (y la del rival) es el botón que traduce la pantalla: grande, con borde para que se vea que se toca, y llena cuando hay un idioma puesto. */
+.cam-dj-bandera { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-inline: 0.5rem 0.25rem; padding: 0.3rem; min-width: 52px; min-height: 52px; border: 3px solid rgba(255, 255, 255, 0.75); border-radius: 0.8rem; background: transparent; cursor: pointer; }
+.cam-dj-bandera .cam-bandera { display: inline-flex; }
+.cam-dj-bandera .cam-bandera img { display: block; width: 40px; height: 30px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 2px #fff; }
+.cam-dj-ginfo small .cam-dj-bandera { min-width: 46px; min-height: 46px; margin-inline: 0.4rem 0.2rem; }
+.cam-dj-ginfo small .cam-dj-bandera .cam-bandera img { width: 32px; height: 24px; }
+.cam-dj-bandera[data-activa="si"] { border-color: #fff; background: rgba(255, 255, 255, 0.3); }
+.cam-dj-bandera:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+/* «Ya terminé mis labores»: aparte de los demás controles, en el rincón de abajo a la derecha de la barra (lejos de lo que se toca a cada rato). */
+.cam-pie-barra { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; margin-top: 1.75rem; padding-top: 0.25rem; }
+.cam-pie-centro { grid-column: 2; display: flex; justify-content: center; }
+.cam-fin { grid-column: 3; display: flex; justify-content: flex-end; }
+.cam-fin[hidden] { display: none; }
+/* «Terminé mi ronda completa»: turquesa profundo (distinto del morado de la barra, del verde de «llegó» y del rojo de «Ayuda»), con letra blanca (5,5:1). */
+.cam-btn-fin { font-size: 0.85rem; background: #0f766e; border-color: #0f766e; color: #fff; }
+.cam-btn-fin:hover:not(:disabled) { background: #115e59; border-color: #115e59; }
+.dark .cam-btn-fin { background: #2dd4bf; border-color: #2dd4bf; color: #0a1f33; }
+.dark .cam-btn-fin:hover:not(:disabled) { background: #5eead4; border-color: #5eead4; }
+/* El cuadro de confirmación de «Terminé mi ronda completa». */
+.cam-terminar { width: min(94vw, 34rem); max-height: 92vh; overflow: auto; padding: 0; border: 3px solid #0f766e; border-radius: 1.2rem; background: #fff; color: var(--cac-morado-hondo); }
+.cam-terminar::backdrop { background: rgb(10 31 51 / 0.6); }
+.dark .cam-terminar { background: rgb(var(--c-brand-900, 10 31 51)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: #2dd4bf; }
+.cam-terminar-forma { padding: 1.2rem 1.3rem; display: grid; gap: 0.8rem; }
+.cam-terminar-titulo { font-size: 1.3rem; font-weight: 800; }
+.cam-terminar-texto { font-size: 0.98rem; }
+.cam-terminar-aviso { padding: 0.55rem 0.8rem; border-radius: 0.7rem; background: #fdecee; color: #8a0f1d; font-weight: 700; }
+.dark .cam-terminar-aviso { background: #5a1a22; color: #ffd0d5; }
+.cam-terminar-grupo { border: 0; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
+.cam-terminar-grupo[hidden] { display: none; }
+.cam-terminar-legend { font-weight: 800; margin-bottom: 0.2rem; }
+.cam-terminar-opcion { display: flex; align-items: flex-start; gap: 0.7rem; min-height: 48px; padding: 0.45rem 0.6rem; border: 2px solid #dfe0f7; border-radius: 0.8rem; cursor: pointer; font-weight: 600; }
+.dark .cam-terminar-opcion { border-color: rgb(255 255 255 / 0.2); }
+.cam-terminar-opcion:focus-within { outline: 3px solid #0f766e; outline-offset: 2px; }
+.cam-terminar-opcion input { width: 1.4rem; height: 1.4rem; margin-top: 0.1rem; flex: none; accent-color: #0f766e; }
+.cam-terminar-ayuda { font-size: 0.9rem; font-weight: 700; }
+.cam-terminar-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
+.cam-terminar-botones .cam-btn { min-height: 48px; }
+.cam-pie-centro .cam-btn { min-height: 40px; padding-inline: 0.9rem; }
+/* El contador de «Se levantó» (1, 2, 3…): un numerito chico arriba a la derecha del propio botón, en lugar de un icono más en la ficha. */
+.cam-insignia { position: absolute; top: -0.45rem; right: -0.45rem; min-width: 1.3rem; height: 1.3rem; padding: 0 0.3rem; border-radius: 9999px; background: #1f774c; color: #fff; border: 2px solid #fff; font-size: 0.78rem; font-weight: 800; line-height: 1; display: inline-grid; place-items: center; pointer-events: none; }
+.dark .cam-insignia { background: #9be0bb; color: #0a1f33; border-color: #0a1f33; }
+/* Clásico, ficha corta: el «Guardar» que confirma el resultado elegido va justo debajo de los tres botones, grande y a todo el ancho. */
+.cam-confirmar { margin-top: 0.5rem; }
+.cam-confirmar .cam-btn { width: 100%; min-height: 52px; font-size: 1.05rem; font-weight: 800; justify-content: center; }
+.cam-por-confirmar { font-weight: 700; }
+
+/* El evento sobre el que se trabaja, debajo de la barra de título (ver «Cada evento de la Mesa, por separado»). */
+.cam-evento-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; background: #fff; color: var(--cac-morado-hondo); padding: 0.5rem 0.8rem; border-bottom: 1px solid #dfe0f7; }
+.cam-evento-barra[hidden] { display: none; }
+.dark .cam-evento-barra { background: rgb(var(--c-brand-900, 10 31 51)); color: #fff; border-bottom-color: #3a4a6b; }
+.cam-evento-barra .cam-select { min-height: 44px; width: auto; max-width: 100%; }
+
+/*! rev bfb5bbb0d2d82f9f */
+
+/* «Mis pareos»: la camarita de cada mesa de una ronda anterior (por si faltó la foto de sus planillas). */
+.cam-mp-foto { white-space: nowrap; }
+.cam-mp-foto .cam-btn { margin: 0.15rem 0.35rem 0.15rem 0; }
+.cam-mp-foto .cam-btn[data-hecho="si"] { font-weight: 700; }
+/* En el celular la columna quedaba fuera de la pantalla (había que deslizar la tabla para verla): cada mesa pasa a ser un
+   renglón con sus camaritas DEBAJO, a todo el ancho. Solo en las tablas que las traen (las rondas anteriores de su enlace). */
+@media (max-width: 600px) {
+    .cam-mp-tabla[data-con-foto="si"] thead tr, .cam-mp-tabla[data-con-foto="si"] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; }
+    .cam-mp-tabla[data-con-foto="si"] th[scope="row"], .cam-mp-tabla[data-con-foto="si"] thead th:first-child { flex: 0 0 2.6rem; }
+    .cam-mp-tabla[data-con-foto="si"] td, .cam-mp-tabla[data-con-foto="si"] thead th { flex: 1 1 0; min-width: 0; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-res, .cam-mp-tabla[data-con-foto="si"] thead th:nth-child(4) { flex: 0 0 5.4rem; }
+    .cam-mp-tabla[data-con-foto="si"] thead th:last-child { display: none; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-foto { flex: 0 0 100%; white-space: normal; padding-top: 0; }
+}

@@ -35,6 +35,19 @@ dominio sin `www`, así que servir las dos direcciones sería contenido duplicad
   coincide con www.ajedrez-integral.com" aunque la zona estaba en la misma
   cuenta, así que queda escrito el de dos pasos, que no depende de esa
   búsqueda.
+- **El 301 del worker no alcanza a las páginas.** Desde que el worker corre
+  solo en las rutas de `run_worker_first` (`wrangler.jsonc`), las páginas las
+  sirve Cloudflare directo, también por `www`: la página abría, y lo que sí
+  pasa por el worker (`cursos/recursos/`, `cursos/protegido/`, `material/`)
+  contestaba con el 301 al dominio sin `www`, que la CSP (`connect-src 'self'`)
+  corta sin más aviso que la consola. El 16/11 la presentación de la Sesión 5
+  quedó en «No se pudo abrir la presentación» para un profe que había entrado
+  por `www`. Ahora la primera línea de `js/errores.js` (el primer script,
+  síncrono, de todas las páginas) manda a la misma dirección sin `www` antes
+  de que la página haga nada; lo revisa `verificar-www.js`. Lo limpio sería una
+  regla de redirección de Cloudflare (Reglas → Redirecciones, `www` → dominio
+  sin `www`, 301, conservando la ruta y los parámetros), que actúa antes de
+  servir nada; con ella, lo de `js/errores.js` queda de respaldo.
 - **Al tocar `worker.js`, correr `node herramientas/verificar-worker.js`.** No
   necesita ni Cloudflare ni internet: el worker es una función que recibe una
   petición y devuelve una respuesta, así que se la llama y se mira qué contesta,
@@ -144,12 +157,31 @@ Lo que el service worker no toca nunca:
   de cerrar sesión;
 - las respuestas que no vengan bien: un 404 no se guarda.
 
+**Lo pesado pasa, pero no se suma a la caché (`NO_GUARDAR`).** Hasta el
+10/11/2026 la caché general guardaba toda respuesta que llegara bien y crecía
+sin tope hasta el próximo cambio de `VERSION`: el visor de PDF (1,5 MB),
+three.js, los bancos de `entreno/data/` (4 MB), cada PDF que se abría y las
+tarjetas que arma el worker (`/t/`, `/o/`, `/calendario/`, `/incrustar/`).
+Eso no va en `NUNCA` porque `NUNCA` ni siquiera pasa por el service worker, y
+sin señal hay que seguir buscando en las cachés: Pareo Integral y el
+Centroamericano guardan PDF y scripts en `ajedrez-integral-sin-red`, y un
+pedido que no pasara por acá no los encontraría. `verificar-pwa.js` comprueba
+que esas cuatro no queden guardadas y que un script común sí.
+
 **La única caché que sobrevive a un cambio de versión es la de «Ejercicios sin
 internet»** (`ajedrez-integral-sin-red`): la llena esa página con ella misma y
 sus scripts cuando el alumno guarda una tanda, y la renueva cada vez que se
-abre con señal. Sin red, `sw.js` busca una página también con el otro nombre
-(con o sin `.html`) y rearma una respuesta que llegó redirigida. Ver
+abre con señal. La usa también Pareo Integral (`pareo.html`), que se guarda
+ahí solo, con su motor, para emparejar sin conexión el día del torneo (ver
+«El Elo de cada jugador, sin internet y con un evento grande» en
+`juegos-y-torneos.md`). Sin red, `sw.js` busca una página también con el otro
+nombre (con o sin `.html`) y rearma una respuesta que llegó redirigida. Ver
 «Ejercicios sin internet» en `entrenamiento.md`.
+
+**`img/*` lleva un día de caché en `_headers`** (`max-age=86400`): sin eso
+cada visita volvía a preguntar por cada imagen. `js/vendor/` NO, a propósito:
+una librería vieja junto al código nuevo de la página es el mismo error callado
+que el CSS viejo.
 
 **`sw.js` y `manifest.json` llevan `Cache-Control: no-cache` en `_headers`.** Si
 el navegador se queda con un `sw.js` viejo, la app deja de actualizarse y no hay
@@ -314,6 +346,11 @@ CSS dentro del navegador, en cada carga y de cada visitante** — de ahí el
 parpadeo sin estilos al entrar. Compilado, el sitio entero son 50 KB de CSS que
 el navegador cachea.
 
+- **`npm run css` también corre en Windows** (18/11/2026): en Windows
+  `css-construir.js` usa `node_modules/.bin/tailwindcss.cmd` con shell (el
+  `tailwindcss` de al lado es un guion de sh que `execFileSync` no puede
+  ejecutar y salía `ENOENT`).
+
 - **La paleta ya no se compila dentro de cada clase: son variables CSS.**
   Estuvo copiada en el `<head>` de las 73 páginas, después vivió en
   `herramientas/css-construir.js`, y hoy vive en `js/temas-plataforma.js` —
@@ -471,6 +508,29 @@ seguridad de Supabase o de Sentry, nadie se entera.
 - Queda fuera el modelo de transcripción de `reportes.html`
   (`@huggingface/transformers@3.3.3`, desde jsDelivr): va con la versión
   exacta, que en npm no se puede volver a publicar, pero sin `integrity`.
+
+## Cuántas personas entran: Cloudflare Web Analytics, sin cookies
+
+El dueño preguntó el 3/11/2026, con el Centroamericano empezado, cuántas
+personas entraban a la página, y el sitio no lo podía decir: no había ningún
+contador, a propósito (nada de Google Analytics). Lo que sí estaba en la base
+(celulares con avisos, cuentas gratis abiertas) no cuenta visitas.
+
+- **Cloudflare Web Analytics, en modo automático**: Cloudflare ya sirve el
+  sitio y mete él mismo, en cada página HTML, su `beacon.min.js` (un script
+  externo de `static.cloudflareinsights.com` que manda a
+  `cloudflareinsights.com`). No va escrito en ninguna página ni en ningún
+  generador, y no hace falta su token en el repositorio. **Se enciende y se
+  apaga en el panel de Cloudflare** (Analytics & Logs → Web Analytics, el
+  sitio `ajedrez-integral.com`, «Enable» con la instalación automática).
+- La CSP de `_headers` le abre solo esas dos direcciones: el script en
+  `script-src` y el envío en `connect-src`. Sin ellas el navegador bloquea el
+  script sin avisar a nadie y el panel se queda en cero.
+- **No usa cookies ni guarda nada en el aparato** y no sigue a nadie de un
+  sitio a otro: cuenta visitas, páginas, país, aparato y navegador. Por eso
+  no hace falta ningún aviso de cookies; sí va en la lista de proveedores de
+  `privacidad.html` (en Cloudflare), y la frase «no hay rastreadores … de
+  estadísticas» se cambió por lo que de verdad pasa.
 
 ## Los errores de la gente llegan a Sentry
 
@@ -914,6 +974,35 @@ ninguna página cargue dos veces el mismo script y que la hoja de fuentes no
 frene el pintado. `verificar-vendor.js` vigila además que nadie vuelva a pedir
 chess.js a un CDN.
 
+## De `herramientas/` solo se publica lo que pide una página
+
+El worker sirve todo el directorio salvo lo de `.assetsignore`, y
+`herramientas/` no se puede excluir entera: el navegador pide
+`herramientas/cursos/catalogo.json` (armador de planes, tienda) y
+`herramientas/torneos-universitarios/*.js` (cenfotec, utn, tacho, jdn-pz). Así
+que se excluye por partes, y cada carpeta nueva quedaba abierta sin que nadie
+lo notara. La auditoría del 21/11/2026 encontró que se podían bajar, con solo
+escribir la dirección (todos daban 200 en el sitio publicado):
+
+- las fuentes de los ocho cursos de pago (`herramientas/cursos/*.json`), que
+  dejaban sin efecto el candado de `cursos/protegido/`;
+- el banco del examen de rango con la solución de cada ítem
+  (`herramientas/rangos/banco.sql`), el mismo caso que
+  `js/diagnostico-items.js`;
+- el SQL que retrata la base (`inventario-esquema.sql`, `arbitros-cr/`,
+  `jdn-comites/`, `universidades/`), por la misma razón que `supabase/`;
+- las grabaciones originales del rival del profe, los datos de trabajo de los
+  generadores y un paquete de Python (`pglite-…whl`) que había entrado sin
+  querer en la raíz (se borró del repositorio).
+
+Los cursos van uno por uno en `.assetsignore`, y no con `!catalogo.json`, para
+no depender de que el despliegue entienda la negación (no hay cómo probarlo en
+la máquina). **`verificar-herramientas-publicadas.js`** aplica `.assetsignore`
+a lo que git conoce y falla si algo de `herramientas/` queda publicado sin
+estar en su lista `PERMITIDOS`: un curso nuevo, o una carpeta nueva de datos,
+hace saltar el CI hasta que se excluya. También comprueba que lo que piden las
+páginas siga publicado.
+
 ## Las páginas se enmarcan solo dentro del sitio
 
 `_headers` decía `frame-ancestors 'none'` y `X-Frame-Options: DENY`: ninguna
@@ -961,17 +1050,78 @@ donde se comparte esto, y sin `og:image` el enlace sale pelado.
   y la dirección van arriba, y abajo solo hay textos cortos a los costados. Van en PNG porque
   las dos recomprimen lo que se sube y un JPEG recomprimido ensucia las letras.
   No las pide ninguna página, así que `img/redes/` está en `.assetsignore`.
+- `img/redes/whatsapp/` tiene los **estados de WhatsApp** (1080×1920, 9:16),
+  una serie de siete: clases en vivo, qué recibe cada estudiante, el
+  diagnóstico, la accesibilidad, los tres pasos, el motor y Pareo Integral.
+  Los genera el mismo script. WhatsApp pone encima la barra de avance y el
+  nombre (arriba) y «Responder» (abajo), así que el contenido va entre los
+  220 px de arriba y los 280 de abajo, y el script falla si algo se sale.
+  Llevan la marca de Ajedrez Integral (no el logo con el nombre de Oscar),
+  las fuentes del sitio incrustadas, y el contraste de cada par de colores
+  medido contra el tono más claro del fondo. **Solo dicen lo que ya dice la
+  portada**: si cambia allá (una cifra, un paso), se cambia acá y se vuelve a
+  correr.
+- Dos series más, con el mismo diseño: `img/redes/whatsapp-academia/` (la
+  Academia por dentro: clase en vivo, cuestionarios con podio, entrenamiento,
+  puntos e informes; abajo, «3 días gratis por WhatsApp», la prueba gratis que
+  crea administración) y `img/redes/whatsapp-mesa-arbitro/` (la Mesa del
+  árbitro: qué hace, los tres pasos, lo que comprueba y la bitácora; abajo,
+  «Pide tu licencia por WhatsApp» y la vitrina de herramientas). Los textos
+  salen de la documentación de cada pieza y de la ficha de la vitrina
+  (`js/herramientas-arbitraje.js`); si cambian allá, se cambian acá.
+- **Los estados de la herramienta de mesas llevan pantallas de verdad, de la
+  versión al día: la del Centroamericano** (pedido del dueño: «que la gente
+  vea cómo va a ver el torneo»; la primera tanda, de `mesa-arbitro.html`, «no
+  corresponde a la herramienta actualizada»). Las saca
+  `herramientas/capturas-centroamericano.js`: abre `centroamericano-arbitro.html`
+  en una tableta (820 px, a 2x) y `centroamericano-mesas.html` a 1080 px, con
+  los mismos dobles de Supabase que `verificar-centroamericano-mesas-pagina.js`
+  (`herramientas/lib/doble-centroamericano-arbitro.js` y
+  `-organizacion.js`, una sola copia; el de la organización vivía dentro del
+  verificador) y el reloj en una mañana de ronda; aprueba la revisión previa,
+  marca el inicio y que llegaron todas, guarda dos resultados, y fotografía
+  cada parte en `img/redes/capturas/centroamericano/`. `imagenes-redes.js` las
+  pone en un marco de tableta y falla si faltan. **El torneo es de ejemplo y
+  cada imagen lo dice**; los nombres de las jugadoras son inventados a
+  propósito, para no poner jugadores reales —muchos, menores— en una
+  publicidad sin su permiso. Si la página cambia, se vuelven a sacar.
 - **Las páginas que piden sesión llevan `noindex`** y no llevan `canonical`: no
   tiene sentido indexar una pantalla de acceso, y así no compiten con las
   públicas. Lo mismo `cursos/academia/`, que es el espejo del catálogo dentro de
   la Academia — si se indexara, competiría con `cursos/` por el mismo contenido.
-- El `canonical` apunta a la dirección **con `.html`**, que es la que usan todos
-  los enlaces internos. Cloudflare sirve además `/cursos` con el mismo
-  contenido; el canonical le dice a Google cuál de las dos vale, sin tocar el
-  enrutamiento.
+- **El canonical va sin .html.** El `canonical`, el `og:url`, el `sitemap.xml`
+  y los datos estructurados nombran la dirección **final**, la que Cloudflare
+  sirve de verdad: `/cursos`, `/articulos/el-centro-del-tablero`, `/` para la
+  portada. Una sola copia de la regla: `herramientas/lib/direccion_publica.py`
+  (`direccion("cursos.html")` → `https://ajedrez-integral.com/cursos`), que usan
+  `sitemap.py`, `datos-estructurados.py`, `verificar-metadatos.py`; los
+  generadores de cursos y `torneo-universitario.js` escriben lo mismo.
+  - **Antes apuntaba a la dirección con `.html`**, con el argumento de que
+    «Cloudflare sirve además `/cursos` con el mismo contenido». Era falso:
+    `/cursos.html` no sirve nada, contesta con un **307** a `/cursos` (ver
+    «Cloudflare sirve las páginas sin .html»). O sea que el canonical, el
+    sitemap y el og:url le decían a Google «la oficial es X» y, al pedir X,
+    «X está **temporalmente** en otro lado». No daba ningún error: se veía en
+    el panel de Cloudflare como miles de 3xx y en Google como un sitemap lleno
+    de direcciones que redirigen. Se encontró el 5/11/2026.
+  - **Los enlaces internos siguen con `.html` a propósito**: el servidor de
+    prueba en la máquina y `verificar-rutas.js` trabajan con el archivo, y
+    cada uno de esos 307 lo resuelve Cloudflare sin tocar el worker. Lo que va
+    sin extensión es solo lo que se le dice a Google y a WhatsApp.
+  - **`robots.txt` deja pasar las dos direcciones del diagnóstico**:
+    `Allow: /entreno/diagnostico$` (la final) y la de `.html`. Con solo la de
+    `.html`, Google seguía el 307 y caía en `Disallow: /entreno/`: el
+    diagnóstico, la puerta de entrada del sitio, no se podía indexar.
+  - `verificar-metadatos.py` falla si un canonical, un og:url o una dirección
+    del sitemap lleva `.html`.
 - `sitemap.xml` **no se escribe a mano**: lo arma `herramientas/sitemap.py`
   leyendo qué páginas NO tienen `noindex`. Si una página se abre o se cierra,
   se vuelve a correr y el sitemap se entera solo.
+- **Una página sin enlaces ni sitemap no es necesariamente huérfana.**
+  `ruta-a-la-beca.html` (Club Cenfotec, con `noindex`) no la nombra ninguna
+  página a propósito: el enlace se comparte a mano. Confirmado con el dueño el
+  10/11/2026, en una revisión que la había marcado para sacarla del sitio. Antes
+  de mandar a `.assetsignore` algo que «nadie pide», preguntar.
   - **Los que barren `**/*.html` tienen que saltarse `node_modules/`.**
     `sitemap.py` y `verificar-metadatos.py` no lo hacían, y como `node_modules`
     está en `.gitignore` la falla solo aparece en la máquina de quien siguió las
@@ -1487,6 +1637,14 @@ adentro), en el celular parecían un error del sistema, el botón decía siempre
   `window.__avisos`, y lo que hay que escribir se prepara en
   `window.__respuestas`. Ya no sirve `page.on("dialog")` ni pisar
   `window.confirm`.
+- **Contestado un diálogo, se espera a que se vaya antes de la próxima
+  tecla**: `page.waitForFunction(() => !document.querySelector("dialog[data-avisos]"))`.
+  El botón lo cierra con `d.close()`, pero el evento `close` —que saca el
+  diálogo de la página y le devuelve el foco a donde estaba— llega en una
+  tarea aparte. En el CI cargado cayó entre el foco que pone un localizador y
+  su `press("Enter")`: el foco volvió al título y el Enter se perdió
+  (`verificar-panel.js`, «con Enter y «Ver los planes»…», en los PR #1082 y
+  #1086). Se reprodujo soltando el `close` en la tarea siguiente al foco.
 - `herramientas/verificar-avisos.js` barre **todo** el sitio buscando un
   `alert(`/`confirm(`/`prompt(` nuevo (sin contar comentarios), revisa que toda
   página que llama a `Avisos` cargue el archivo, y prueba en el navegador el
@@ -1710,6 +1868,70 @@ mirar la huella que devuelve antes de darlo por bueno. Y al aplicar una
 migración, guardar el archivo **sin** el salto de línea final o sumárselo en
 la base: si no, el desfase vuelve.
 
+### El 21/10, otra vez: comentarios agregados después de aplicar
+
+Cuatro días después la huella volvía a no cuadrar, ahora con veintitrés
+migraciones:
+
+- **Doce tenían comentarios agregados después de aplicar**: torneos y duelo
+  (17-18/10), prácticas de Formación Ajedrez y profesores que también son
+  alumnos (20/10). No había ninguna corrección sin aplicar. Se comprobó línea
+  por línea: cada línea de lo aplicado está en el archivo, en el mismo orden,
+  y lo que sobra son solo comentarios y líneas vacías.
+- **Siete tenían el salto de línea final** que la base no.
+- **Tres estaban aplicadas y no estaban en el repositorio**:
+  `20261019042746_arbitros_cr_festivales`, `20261021044459_grabaciones_clase`
+  y `20261021051602_grabaciones_clase_tema_y_duracion`. Las dos de las
+  grabaciones se aplicaron esa misma noche desde otra sesión que todavía
+  no había subido su rama, la segunda mientras se hacía esta comparación.
+- **Una estaba en el repositorio y no anotada en la base**:
+  `20261018204456_profe_lee_tareas_y_examenes_de_sus_alumnos`. Se corrió en
+  el editor SQL (su propia cabecera lo dice), y las dos políticas en la base
+  son las del archivo.
+
+**Esta vez el arreglo fue al revés que el 17/10: el archivo quedó igual a lo
+aplicado**, como dice CLAUDE.md («tal cual se aplicó»). Si se reescribe el
+renglón de la base para que coincida con un archivo editado después, el
+renglón deja de decir lo que de verdad se corrió. Los comentarios que salieron
+de los archivos siguen en la historia de git (en `main` hasta `b873fa2`). Lo
+que explicaban ya está en las secciones de `docs/decisiones/` que ellos mismos
+citaban.
+
+**La regla: los comentarios de una migración van ANTES de aplicarla.** Una vez
+aplicada, el archivo no se toca. Lo que haga falta explicar después va en
+`docs/decisiones/`. Y una migración aplicada se sube a una rama apenas se
+aplica, no al terminar el resto del trabajo: mientras tanto el punto de
+restauración no cuadra para nadie.
+
+**Cómo encontrar la diferencia sin copiar el texto entero.** Se pide, por
+migración, el md5 corto de cada línea de lo aplicado:
+
+```sql
+select version, string_agg(left(md5(l), 8), ' ' order by n)
+from supabase_migrations.schema_migrations m,
+     lateral unnest(string_to_array(array_to_string(m.statements, E'\n\n'), E'\n'))
+       with ordinality as u(l, n)
+where version in ('…') group by version;
+```
+
+Se compara contra el md5 de cada línea del archivo (la subsecuencia común más
+larga). Si toda línea de la base está en el archivo, lo aplicado se rearma con
+las líneas del archivo, sin copiar texto a mano. Solo se bajan las líneas que
+falten. Al final, el md5 del archivo entero tiene que dar el de la base.
+
+**Lo que lleva `drop` se corrió en el editor SQL de Supabase**: anotar la del
+18/10 y borrar las tablas temporales de la carga universitaria (ver «Las
+tablas temporales de la carga universitaria» en `juegos-y-torneos.md`). Por
+`execute_sql` y `apply_migration` las dos se colgaron (la confirmación aparte
+de siempre). Se mandó un solo bloque `do`, todo o nada:
+
+- tiene el texto exacto de cada archivo, con `replace(…, E'\r', '')`;
+- se niega a seguir si el md5 no da el del archivo;
+- corre ese mismo texto con `execute`, que acepta varias sentencias;
+- y lo anota en `schema_migrations` con `on conflict do nothing`.
+
+Así lo que corre y lo que queda anotado son el mismo texto, byte a byte.
+
 ## Realtime escucha solo lo que la pantalla muestra
 
 Pregunta del dueño del sitio: «¿aguanta 10 mil usuarios?». Las páginas sí, porque
@@ -1854,13 +2076,47 @@ todas las filas) de 21 respuestas —7 cuentas, alumnos y profesores, con y sin
 - `panel_profesor()` (87 ms con la base tranquila) se midió y se dejó: se pide
   una vez por panel de profesor, pocas veces por hora.
 
+### Los resúmenes del mes, de una sola vez y no clase por clase
+
+Migración `20261121224429`. Ya con el arreglo de arriba, `resumen_del_mes()` y
+`ventajas_perdidas_del_mes()` seguían entre lo que más tiempo de base gastaba
+(222 y 284 ms de promedio, picos de 4 s). La causa: llamaban a
+`resumen_de_la_clase()` / `ventajas_perdidas()` **una vez por clase**, y como
+son `SECURITY INVOKER`, cada llamada volvía a calcular desde cero las
+subconsultas de las políticas de RLS de seis tablas (`my_profile`, la lista de
+alumnos, coordinación…) para diez o veinte filas de datos.
+
+- **La lógica vive ahora en una versión para varias clases**
+  (`resumen_de_las_clases(uuid[])`, `ventajas_perdidas_de_las_clases(uuid[])`):
+  una consulta para todo el mes, y la RLS se calcula una vez. Las de una clase
+  son esa misma función con un arreglo de un elemento, así que la lógica sigue
+  en un solo lugar. Siguen `SECURITY INVOKER`.
+- **El profe que juega en su propia clase se excluye con `LEFT JOIN`**, no con
+  `JOIN`: antes era un `select created_by` suelto que, con la clase invisible
+  por RLS, daba NULL y no excluía a nadie. Con `JOIN`, una clase invisible se
+  habría llevado todas sus filas.
+- **`ventajas_perdidas_del_mes()` elegía las clases del alumno recorriendo
+  todas las `practice_sessions` visibles**, con `es_mi_profesor()` fila por
+  fila (~0,35 ms cada una), para quedarse con unas pocas. Ahora las busca por
+  llave: `s.id = any (array(select session_id … de mis partidas))`. Un
+  `in (select …)` o un CTE `materialized` NO bastan: el planificador sigue
+  eligiendo el recorrido (medido, mismo tiempo).
+- **Comprobado impersonando, antes de aplicar** (transacción que se deshizo):
+  104 respuestas con huella idéntica (4 profesores y 6 alumnos, con y sin
+  `p_profesor`, más las de una clase). Profesor con 16 clases: resumen de 136 a
+  39 ms, ventajas de 108 a 20 ms. Alumnos: resumen igual, ventajas de 95-130 a
+  5-41 ms.
+
 ### Lo que falta, y es lo más grande
 
 **Realtime** (`realtime.list_changes`) es, con diferencia, lo que más tiempo de
 base consume en total: cada cambio de una tabla escuchada se comprueba contra la
 RLS de cada suscriptor. Pasar lo más frecuente de la clase (el tablero, las
 partidas de práctica) a mensajes directos (*broadcast*) casi no toca la base.
-Es un cambio grande, que queda pendiente. La práctica con reloj volvía a bajar
+Es un cambio grande, que queda pendiente. Las partidas entre alumnos ya dieron
+el primer paso: la jugada viaja también por un canal privado de Broadcast y la
+base solo la confirma (ver «La jugada viaja por Broadcast, y las pre-jugadas»
+en `juegos-y-torneos.md`); siguen escuchando `game_rooms` para eso. La práctica con reloj volvía a bajar
 la lista entera de partidas, con los nombres, por cada jugada (797 veces en la
 hora de la caída): eso ya lo arregló #606 (`aplicarCambioDePractica` usa la
 fila que trae Realtime), que entró a las 8:18 p. m. del 29, **después** de la
@@ -1897,6 +2153,11 @@ lista, como en `competir.js` y `torneo.js`— con las líneas `realtime` del
 retrato del esquema. Una tabla nueva que se escuche va a la publicación en su
 misma migración; una que se deje de escuchar, sale. Con el retrato de antes de
 este arreglo, salta en las cinco.
+
+**Son dos proyectos y dos retratos**: las tablas de la Academia salen de
+`inventario-academia.txt` y las de «Base de Colegios» (`arena_partidas`, que
+escucha la sala de arena, `js/sala.js`) de `inventario-colegios.txt`. La
+verificación compara contra la unión de los dos.
 
 ### El perfil propio, una lectura por página
 
@@ -2094,3 +2355,362 @@ no tenía nada que decir.
 `verificar-token-sesion.js` falla si un archivo de `js/` vuelve a mandar
 `session.access_token` o si una página usa el ayudante sin cargar
 `js/token-sesion.js` después del cliente.
+
+## La marca de agua de Ajedrez Integral en todos los documentos
+
+Pedido del dueño del sitio: «toda la documentación de todo con marca de agua
+de AJEDREZ INTEGRAL». Hasta acá, la marca de agua de los libros, cuadernillos,
+fichas, guías, materiales de los cursos, Programas de Estudio e informes era
+`img/logo-oscar-angulo-marca.png`: el dibujo del caballo con la cinta «Oscar
+Angulo Cubero». Ahora es `img/marca-agua-ajedrez-integral.png`: el mismo
+dibujo, sin la cinta y con «AJEDREZ INTEGRAL» en Cinzel debajo. La arma
+`herramientas/marca-agua-ajedrez-integral.js` (que saca también la de Word,
+`herramientas/programas-estudio/marca.png`: a la mitad y ya lavada al
+12,5 %, porque Word no le baja la opacidad a una imagen) y no se edita a
+mano.
+
+- **Una sola copia**: los generadores de `herramientas/` la toman de
+  `herramientas/lib/marca-agua.js` (`MARCA_AGUA`); las páginas, de
+  `js/marca-agua.js` (`MarcaAgua.preparar()`), que ahora cuenta la dirección
+  desde su propio archivo y no desde la página: sirve igual en `entreno/`.
+- **Un PDF que arma una página la lleva aunque no la pida**:
+  `ReportePDF.generar()` le pone la de Ajedrez Integral a todo documento que
+  no trae `marca` (si la página cargó `js/marca-agua.js`; por eso lo cargan
+  también `jdn-comites.html`, `universidades.html` y `arbitros-cr.html`). Quien
+  trae otra —el logo de una academia en el diagnóstico de un visitante— o
+  `null` a propósito, se queda con lo suyo. Sin conexión sale sin marca.
+- **Las tablas que se bajan como imagen también la llevan**:
+  `TablaImagen.armar()` (`js/tabla-imagen.js`: los resultados JDN y
+  universitarios, y el ranking, el medallero, las aperturas y la ficha de un
+  jugador de «Torneos en Pareo Integral») dibuja el mismo
+  `img/marca-agua-ajedrez-integral.png` al centro, al 10 %: se ve, pero no
+  tapa ningún dato. Si el dibujo no carga, la imagen sale igual, sin ella.
+- **Lo que no cambió, a propósito**: el logo junto al nombre de quien escribe
+  (el diploma de los cuentos de Peonita, la firma chica de cada carta de las
+  fichas) no es una marca de agua y sigue siendo el de siempre; el logo del
+  encabezado tampoco. Las versiones adaptadas (para lector de pantalla y baja
+  visión) siguen sin marca: una imagen detrás del texto le estorba a quien ve
+  poco. La ficha de los JDN es la plantilla del ICODER y no lleva marca.
+- **Todo se volvió a generar**: los libros (con sus tomos y volúmenes), las
+  fichas, la guía del profesor, los materiales de los cursos y los 89 Word de
+  los Programas de Estudio. La medalla del centro de la ficha de Estudio
+  impresa (`entreno/estudio.html`) también es la nueva.
+
+`node herramientas/verificar-marca-agua.js` (sin navegador) revisa que nadie
+vuelva a usar la vieja salvo los que lo dicen en `PERMITIDOS`, que los
+generadores tomen la copia única y que los libros publicados traigan la
+imagen nueva (la buscan por su tamaño, 760 × 564; la vieja mide 760 × 571).
+
+## El sello escondido en cada archivo
+
+El dueño preguntó si se podía cifrar el sitio para que nadie copiara las
+herramientas con «Inspeccionar». **No se puede**: lo que corre en el
+navegador, quien lo recibe lo lee. Ofuscar solo lo hace más lento de leer, y
+bloquear el clic derecho o F12 se salta en segundos y le estorba a quien usa
+lector de pantalla. Lo que de verdad protege es otra cosa: que la lógica
+valiosa viva en la base o en una Edge Function, que el código de lo que
+exige cuenta lo sirva el worker solo con sesión (el candado de
+`cursos/protegido/`) y que **el repositorio sea privado**. El 5/11/2026 era
+público: cualquiera podía bajar los cursos de `cursos/protegido/` desde
+`raw.githubusercontent.com` sin pasar por el candado, y con ellos
+`supabase/` y `docs/`, que `.assetsignore` saca del sitio justamente para
+que no se publiquen. Pasarlo a privado lo decide el dueño en GitHub.
+
+Lo que sí se puede es **reconocer una copia**. Para eso cada archivo de
+código lleva el mismo sello, `rev bfb5bbb0d2d82f9f`, que no existe en
+ningún otro lado: si aparece en otra página o en otro repositorio, salió de
+acá, y queda la prueba. Una búsqueda de ese texto en Google o en GitHub
+encuentra la copia de cualquier archivo.
+
+- **Una sola copia**: `herramientas/lib/sello.js` (el sello, cómo se escribe
+  en cada tipo de archivo, `estampar()` y `quitar()`). Los generadores de
+  Python lo leen de ahí con `herramientas/lib/sello.py`.
+- **Parece un número de versión y no dice de quién es.** Un sello que se
+  anuncia es un sello que se borra antes de copiar: no lleva el nombre del
+  sitio ni la palabra «sello», y no se nombra en ninguna página.
+- **Va en una línea propia al final del archivo**, debajo de lo que había,
+  que queda intacto letra por letra. Al principio no podía ir: un comentario
+  antes del `<!DOCTYPE html>` pone la página en modo «quirks», antes del
+  `<?xml ?>` rompe el SVG y antes del `#!` el script no se ejecuta. Y la
+  primera línea de un archivo de `js/` dice de qué página es el código
+  (`herramientas/lib/codigo-de-pagina.js` la lee): la primera versión, con
+  el sello arriba, hizo fallar cuatro verificadores que de pronto no
+  encontraban el código de su página.
+- **En JS y CSS va como `/*! … */`**: los minificadores borran los
+  comentarios, pero conservan los que empiezan con `!`. Quien copia y
+  minifica se lo lleva igual (`verificar-sello.js` lo prueba con esbuild).
+- **Dónde va**: todo `.html`, `.js`, `.mjs`, `.mts`, `.css`, `.svg`, `.py`,
+  `.gs`, `.sh` y `.ps1` que git conoce. **Dónde no**: `supabase/` (cada
+  migración y cada función se guarda tal cual se aplicó), `js/vendor/` y
+  `js/pdf*.min.js` (librerías de otros, comparadas con su versión publicada),
+  `img/banderas/` (las de flag-icons, que `verificar-gafetes.js` compara con
+  el paquete)
+  y `docs/`. El zip de la línea de comandos de Pareo Integral lo lleva solo,
+  porque empaqueta los mismos archivos de `js/pareo/`.
+- **Un generador que reescribe un archivo le borra el sello**, y el CI lo
+  avisa: `node herramientas/sello-estampar.js` lo vuelve a poner. Los que
+  comparan lo que arman con el archivo (el banco de La partida perdida, las
+  páginas universitarias, la división territorial, la versión accesible de
+  las fichas, las páginas de Formación Ajedrez y los datos de su práctica propia) lo ponen ellos mismos con
+  `estampar()`, y la huella de las láminas de Formación se calcula con
+  `quitar()`: el sello no es parte de lo que el archivo dice.
+- **Los documentos (PDF, Word, PowerPoint) todavía no lo llevan**: ya
+  llevan la marca de agua visible, y meterles el sello pide volver a
+  generarlos.
+
+`node herramientas/verificar-sello.js` (sin navegador) revisa que cada
+archivo lo lleve, que vaya al final, que `quitar()` devuelva el texto exacto
+y que sobreviva a un minificador.
+
+## El CI en una máquina propia
+
+Desde que el repositorio es privado, GitHub cobra cada minuto de Actions que
+pase de los gratis del mes, y «Verificar» gasta entre 60 y 150 minutos por PR
+(la rápida y cuatro tandas con navegador). Un *runner autoalojado* —el programa
+de GitHub instalado en una máquina del dueño— corre los mismos flujos sin
+cobrar nada, aunque el repositorio sea privado.
+
+**Cómo se elige dónde corre.** `verificar.yml` y `dependencias.yml` dicen
+`runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}`. Con la variable del
+repositorio `RUNNER` = `self-hosted` (Settings → Secrets and variables →
+Actions → pestaña Variables) corren en la máquina propia; sin ella, en las de
+GitHub. Es una variable y no un cambio del archivo para que, si la máquina se
+apaga por días, baste borrarla para que los PR no se queden esperando.
+
+**Los flujos de datos no se mueven** (`ajedrez-estudiantil.yml`,
+`centroamericano-ejercicios.yml`): abren un PR, piden «Verificar» y se quedan
+esperando que termine. Con un solo runner propio, ese trabajo lo ocuparía
+mientras «Verificar» espera el mismo runner, y ninguno de los dos terminaría
+nunca, sin dar ningún error. Corren poco (uno al mes; el otro solo del 1 al 9
+de noviembre), así que se quedan en las de GitHub.
+
+**Lo que no hay que olvidar en la máquina propia:**
+
+- Linux o macOS. En Windows, el runner va dentro de WSL (Ubuntu): los pasos
+  usan bash, `python3` y `sudo apt`.
+- Una vez, las librerías que necesita Chromium:
+  `sudo npx playwright install-deps chromium` (en las de GitHub lo hace
+  `--with-deps` en cada corrida; en la propia se salta para no pedir sudo).
+- **Un solo runner por máquina**, y nada escuchando en el 8777: los
+  verificadores usan el sitio que encuentren ahí, y con el de la carpeta de
+  trabajo probarían otro código. El paso «¿El puerto 8777 está libre?» lo
+  revisa y frena antes de correr.
+- **En la máquina propia la tanda con navegador es UNA, de a cuatro a la vez**
+  (`--parte=1/1 --paralelo=4`; desde el 9/11/2026). Con cuatro tandas y un solo
+  runner iban una tras otra, y cada una repetía `npm ci`, la instalación de
+  Chromium y el arranque del sitio: unos 70 minutos por PR. En las de GitHub
+  siguen las cuatro, cada una en su máquina, de a una. Los verificadores con
+  navegador aguantan correr juntos: ninguno abre un puerto fijo, y el sitio del
+  8777 es solo de lectura. Menos dos, los más pesados (`verificar-camara-tablero.js` y
+  `verificar-partidas-simultaneas.js`): de a cuatro se pasaban de tiempo, y
+  solos pasan. Van en `SOLOS` de `verificar-todo.js`, que con `--paralelo` los
+  deja para el final, de a uno. `verificar-pareo-pagina.js` leía la dirección
+  del QR antes de que terminara de armarse; ahora la espera.
+- **Las cuatro tandas de GitHub se reparten por lo que tarda cada verificador**
+  (`DURACION` de `verificar-todo.js`, desde el 18/11/2026): el más lento
+  primero, cada uno a la tanda más liviana. Antes iban de a uno por turno y a
+  la 4 le tocaron cámara y simultáneas juntas: 43 minutos contra 19 de la 1, y
+  se cortaba en el límite de 45 con todo en verde (el PR quedaba «cancelado»,
+  sin ningún verificador en rojo, y cada reintento eran otros 45 minutos
+  pagados). Repartidas, quedan en unos 28 minutos cada una. Un verificador
+  nuevo que tarde más de un minuto va a esa tabla; los demás cuentan 10 s.
+- **De a dos en las máquinas de GitHub** (`--paralelo=2`, desde el
+  21/11/2026). Hasta ahí cada una de las cuatro tandas corría sus
+  verificadores de a uno, y la máquina pasaba la mayor parte del tiempo
+  esperando a que el navegador cargara una página: un PR que tocaba algo
+  compartido tardaba unos 45 minutos (12 de la rápida y 30 a 35 de las
+  tandas). De a dos se cobran los mismos minutos y la espera se reparte. Los
+  dos pesados de `SOLOS` siguen corriendo solos al final, y los que miden
+  tiempos ya aguantan la máquina cargada (ver más abajo
+  `verificar-partidas-simultaneas.js`). Si uno empieza a fallar solo en el CI
+  por tiempo, va a `SOLOS`; no se vuelve a `--paralelo=1` para todos.
+- **La máquina propia está en hora de Costa Rica; las de GitHub, en UTC.** La
+  primera corrida ahí destapó un error real que en UTC no se veía: el día de
+  cierre de los formularios se leía en UTC y al volver a abrirlo decía el día
+  siguiente. Un verificador que pase en las dos zonas es la prueba de que la
+  página no depende de la de la computadora.
+- `verificar-partidas-simultaneas.js` arma la mitad de partidas con menos de 4
+  núcleos **o menos de 12 GB de memoria**: con los 10 GB de Ubuntu, 100
+  pestañas atrasaban los relojes por la propia computadora, no por la página.
+- **Un PR que solo cambia `docs/` o un `.md` de la raíz no corre las tandas con
+  navegador** (paso «¿El cambio toca el sitio?» de la rápida): ninguna lee esos
+  archivos. La rápida sí corre siempre: `verificar-alumno-sin-correo.js` lee
+  `CLAUDE.md`. Un `.md` dentro de otra carpeta (un curso) sí cuenta como sitio.
+- Si la máquina está apagada, el PR queda «Queued» sin fallar; no se mergea
+  hasta que pase. Para salir del apuro, borrar `RUNNER`.
+
+**La auto-mezcla del PR** (desde el 21/11/2026). El PR se abría, se esperaba
+el CI y recién entonces alguien lo mergeaba: entre el verde y la publicación
+pasaban minutos (u horas, si la sesión ya había terminado). Ahora, apenas se
+abre y se marca listo, se programa
+`gh pr merge NN --auto --squash --subject "Título (#NN)"` y GitHub lo mergea
+solo con el verde. Es seguro porque el ruleset «main protegida» exige las
+cinco comprobaciones de «Verificar» (`Sin navegador` y `Con navegador (1/4)`
+a `(4/4)`); sin esa regla, `--auto` mergearía al instante. Un PR que solo
+cambia `docs/` deja las tandas con navegador en «skipped», que GitHub cuenta
+como pasadas. Si se cambian los nombres de las tandas o su número, hay que
+cambiar también el ruleset, o los PR se quedan esperando una comprobación que
+ya no existe. El `--subject` va siempre: sin él, un PR de un solo commit se
+mergea con el título del commit y sin el `(#NN)`.
+
+## Los verificadores que fallaban por tiempo, sin relación con el PR
+
+El 17-18/11/2026 cuatro verificadores con navegador fallaron en el CI sin que
+el PR tocara nada suyo, y hubo que repetir tandas (que se pagan). Ninguno se
+arregló subiendo una espera: cada uno dependía de que la máquina fuera
+rápida, y se buscó **cuál era la condición de verdad** y se esperó esa.
+
+- **`verificar-camara-tablero.js`, «Calibrar» apagado 30 s** (mesa por QR).
+  Dos causas. Una de la página: en el modo mesa abre la cámara sola, y si
+  mientras tanto se elegía una foto, la cámara llegaba después, le ganaba a la
+  foto y borraba las esquinas. Ahora cada pedido de cámara lleva su número
+  (`pedidoCamara`): elegir una foto o soltar la cámara lo deja sin vigencia y
+  el flujo que llega tarde se suelta. Lo comprueba una cámara de mentira que
+  abre cuando la prueba dice (`CAMARA_LENTA`), no cuando la máquina puede. La
+  otra, de la prueba: el aviso de cómo le fue a la cámara cambia de alto el
+  recuadro de arriba y corre el lienzo; si llegaba entre medir y tocar, los
+  toques caían fuera. `tocar()` ahora espera el lienzo quieto, anota dónde
+  estaba en el instante de cada `pointerdown` (en la captura de `window`,
+  antes que la página lo atienda) y, si no coincide con lo medido, borra y
+  vuelve a tocar; si no se movió y una esquina no llegó, falla (eso es de la
+  página). La página deja `lienzo.dataset.esquinas` para eso.
+- **`verificar-camara-tablero.js`, «0:30» que salía «0:29».** Quien mira
+  muestra lo que quedaba al mandarse menos lo que pasó desde que llegó,
+  redondeado hacia arriba: con más de un segundo de verdad entre el arranque
+  y la lectura, cambiaba. Mientras se mira, los relojes de las dos páginas
+  quedan **quietos** (solo avanzan lo que la prueba adelanta) y después se
+  sueltan.
+- **`verificar-partidas-simultaneas.js`, «ningún reloj que llegó a tiempo
+  hubo que recortarlo → 2».** «Lenta» era solo la escritura que la base de
+  mentira atrasaba a propósito; en la máquina de 2 núcleos con 50 pestañas, la
+  computadora misma atrasaba el pedido de la pestaña a Node más de un segundo,
+  la base lo cobraba y salía como si la página hubiera dado tiempo de más. La
+  página anota cuándo armó la escritura (`pedido.creado`) y la raya es la de
+  siempre: más de 0,8 s desde ahí hasta la base es lenta, la cause quien la
+  cause.
+- **`verificar-preparacion-rivales.js`, «evaluación» escrita.** Contesta lo
+  que dice la línea del motor en ese momento; si la evaluación de la salida
+  todavía no llegaba, contestaba «Stockfish está evaluando…» y la prueba
+  esperaba otra cosa que nunca venía. Se pregunta con la posición ya
+  evaluada, y la respuesta tiene que ser igual a esa línea.
+- **`verificar-centroamericano-mesas-pagina.js`, «avisar a los árbitros».**
+  El doble le ponía a cada fila de un mismo `insert` su propio `new Date()`;
+  si el ciclo cruzaba un milisegundo, el aviso «a todos» quedaba con dos horas,
+  la página lo agrupaba como dos envíos y la tabla nunca llegaba a 2 filas.
+  Postgres da la misma hora (`now()`, la de la transacción) a toda la
+  sentencia: el doble ahora también. **Un doble que pone la hora fila por fila
+  no se parece a la base.**
+
+Lo que queda para la próxima: **una espera con `.catch(() => {})` que sigue
+de largo esconde la causa** (en `tocar()` la cámara no llegaba en 10 s y se
+tocaba igual); y **un dato que la página calcula «ahora» no se lee contra un
+reloj que corre**: o se congela, o se compara con lo que la misma página
+muestra. Antes de dar por bueno cada arreglo se rompió a propósito lo que
+comprueba (la página sin `pedidoCamara`, los relojes sin congelar con una
+espera de 1,5 s, el doble con horas distintas) y saltó.
+
+## En un PR corren los verificadores que toca el cambio
+
+Hasta el 19/11/2026 cada PR corría los casi 480 verificadores, aunque
+cambiara una sola página: unos 113 minutos de navegador repartidos en cuatro
+tandas. Desde entonces el CI pasa `--cambios-desde=<base del PR>` a
+`verificar-todo.js`, y `herramientas/lib/verificadores-afectados.js` elige
+**los que leen algo de lo que cambió**. Simulado sobre los 60 PR anteriores:
+113 → 76 minutos de promedio (la mitad, en menos de 50), y 11 de 60 seguían
+corriendo todo.
+
+Cómo decide, y por qué así:
+
+- **Lo que nombra cada verificador, y en cadena lo que eso carga.** Del
+  verificador, todo lo que nombra (páginas, módulos, migraciones, datos,
+  `path.join(RAIZ, "js", "x.js")`, los `require` de otros verificadores y de
+  `lib/`); de una página, sus `<script src>` y `<link href>`; de un JS, los
+  `.js`/`.json`/`.css` que nombra. **De una página no se siguen los enlaces a
+  otras**: desde el inicio se llega a todo el sitio y todos dependerían de
+  todo. La ruta no tiene que ir entre comillas (`${BASE}/torneos-pareo.html`
+  viene después de una llave); lo que no es un archivo del repositorio se
+  descarta al resolver.
+- **Los comentarios no cuentan.** «Ver js/x.js» o «una sola copia:
+  js/y.js» no es cargarlo; contados, un cambio en una sola página elegía 459
+  de 478. Se borran antes de leer (las cadenas quedan).
+- **Ante la duda, todos.** Un archivo cambiado que ningún verificador nombra
+  (un generador de `herramientas/`, un `.json` que se lee con la ruta armada,
+  `supabase/esquema/`) no se sabe a quién afecta: corren todos. También si
+  cambia lo que usan todos: el corredor, este módulo, los dos que el corredor
+  carga en todos (`navegador-local.js`, `candado-de-prueba.js`),
+  `package*.json` y el flujo del CI.
+- **Los que recorren carpetas corren siempre** (`readdirSync`, `glob`,
+  `ls-files`…; unos 114): revisan todo el sitio sin nombrarlo (el voseo, la
+  CSP, el sello, la hora de Costa Rica).
+- **Una carpeta de primer nivel no «cubre».** `path.join(RAIZ, "js", nombre)`
+  hace que el verificador corra con cualquier cambio en `js/`, pero no cuenta
+  como que alguien nombre ESE archivo: si contara, un `.js` nuevo que nadie
+  carga quedaría cubierto y no correrían todos. Una carpeta más honda
+  (`supabase/migraciones`) sí cubre.
+- **La documentación y lo que no es código** (fotos, PDF, descargas) que nadie
+  nombra no hacen correr a nadie.
+- **Un verificador que cambió corre**, aunque sea de los que barren.
+
+Lo que esta lectura no puede ver (una ruta armada con variables, un `fetch`
+calculado) lo atrapa **la corrida completa de los domingos** (`schedule` en
+`verificar.yml`, 3 a. m. de Costa Rica), y a mano con `workflow_dispatch`.
+Si un domingo salta algo que el PR no corrió, lo que falta es que el
+verificador nombre el archivo (o que el archivo nombre lo que carga), no
+volver a correr todo en cada PR.
+
+`verificar-verificadores-afectados.js` lo comprueba con el repositorio real:
+lo global y el archivo sin dueño hacen correr todos, la cadena
+verificador → página → módulo elige a quien no nombra el módulo, los que abren
+`torneos-pareo.html` corren al cambiar su JS, los que barren corren siempre,
+un comentario no es dependencia y un cambio de una página elige menos de la
+mitad. Se rompió a propósito cada regla (sin la del archivo sin dueño, sin
+quitar comentarios, sin los que barren) y saltó.
+
+Además, el corredor dice al terminar **los diez más lentos**, y
+`--tiempos=t.json` deja cuánto tardó cada uno: con eso se pone al día
+`DURACION`, que reparte las tandas parejas.
+
+## Las Edge Functions se despliegan solas desde GitHub
+
+Hasta el 10/11/2026 cada Edge Function se desplegaba a mano: a veces desde el
+repositorio y a veces pegando el código en Supabase. Lo que estaba en `main` no
+siempre era lo que corría. Ese día apareció un caso: `centroamericano-mesas-vivo`
+llevaba días corriendo con el ahorro de internet de las tablets, que vivía en una
+rama nunca mergeada (`claude/bandwidth-data-extraction-nyb6vq`), y desplegarla
+desde `main` lo habría borrado. Además, desplegar desde una sesión de Claude
+significaba copiar a mano cientos de KB, y un error de copia rompe una función en
+uso. El dueño eligió que GitHub las despliegue solo.
+
+- **Qué se despliega.** `.github/workflows/funciones.yml` corre al entrar a
+  `main` un cambio en `supabase/functions/`. `herramientas/funciones-desplegar.js`
+  compara el commit de antes con el de después y elige:
+  - las funciones de las carpetas que cambiaron;
+  - las que llevan un archivo de `_compartido/` que cambió, según la lista de
+    `funciones-armar.js`, que es una sola copia.
+
+  Arma cada una con lo compartido y la sube con `supabase functions deploy
+  --use-api`, que no necesita Docker. Una carpeta borrada no se borra en
+  Supabase: eso se hace a mano y a propósito.
+- **El `verify_jwt` sale de `supabase/esquema/funciones-desplegadas.txt`**, no
+  de un valor por omisión. Equivocarse ahí deja una función abierta o rechazando
+  a quien la llama (pg_cron, la tablet sin cuenta, quien perdió la contraseña),
+  y eso no da ningún error. Por eso una función que no esté anotada **no se
+  despliega**: el flujo falla y lo dice.
+  - El 10/11 se comparó la lista con lo que tiene cada función en Supabase y
+    coincidían todas.
+  - `explicar-posicion` corre en Supabase y no está en el repositorio (otra
+    sesión): el flujo no la toca.
+- **A mano**: Actions → Funciones → «Run workflow», con los nombres separados
+  por comas. Lo escrito entra al comando por una variable de entorno, nunca
+  pegado.
+- **La clave** es el secreto del repositorio `SUPABASE_ACCESS_TOKEN`, una clave
+  de acceso personal de supabase.com/dashboard/account/tokens. Sin ella el flujo
+  falla y lo dice; no se escribe en ningún archivo.
+- **La herramienta va fijada** en la 2.122.0, como todo lo demás. Nunca hay dos
+  despliegues a la vez: el segundo espera al primero. Corre en la máquina propia
+  si `RUNNER` lo dice (ver «El CI en una máquina propia»).
+- Lo prueba `verificar-funciones-despliegue.js`, sin red:
+  - cada carpeta de función está anotada con su `verify_jwt`;
+  - un archivo compartido despliega todas las que lo llevan;
+  - el flujo va al proyecto de la Academia, con la versión fijada y la clave del
+    secreto, y nada de afuera entra pegado en un comando.

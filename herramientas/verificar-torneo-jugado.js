@@ -128,11 +128,30 @@ function crearServidor(tablas) {
         correW = m === "b" ? 0 : pasado; correB = m === "w" ? 0 : pasado;
       }
     }
+    const esJugada = nuevo.fen !== viejo.fen || JSON.stringify(nuevo.cartas_state) !== JSON.stringify(viejo.cartas_state) ||
+      (duelo && JSON.stringify(cn) !== JSON.stringify(cv));
     for (const [k, corre, quien] of [["white_time_left", correW, "blancas"], ["black_time_left", correB, "negras"]]) {
       if (nuevo[k] === viejo[k] || viejo[k] == null) continue;
       if ((nuevo[k] || 0) < viejo[k] - corre - tol) return "Todavía le queda tiempo a las " + quien;
-      if (nuevo[k] > Math.max(viejo[k] - pasado, 0) + (viejo.increment_seconds || 0) + tol) return "Tiempo restante inválido (" + quien + ")";
+      // Lo de más se recorta (con jugada, con el margen; sin jugada, no sube) y
+      // queda anotado: ninguna pantalla debería necesitarlo.
+      const tope = esJugada ? Math.max(viejo[k] - pasado, 0) + (viejo.increment_seconds || 0) + tol + 1 : viejo[k];
+      if (nuevo[k] > tope) { nuevo[k] = tope; rechazos.push("Reloj recortado (" + quien + ")"); }
     }
+    // (5) El reloj lo lleva la base: la jugada que pasa el turno (no en el
+    // Duelo) arranca el reloj del rival con la hora de la base, y el de quien
+    // movió no queda por encima del tope aunque la pantalla no lo mande.
+    const turno = (f) => String((f.cartas_state && f.cartas_state.fen) || f.fen || "").split(" ")[1];
+    if (viejo.variant !== "duelo" && viejo.status === "playing" && viejo.clock_updated_at && viejo.initial_seconds != null &&
+        esJugada && turno(nuevo) !== turno(viejo)) {
+      nuevo.clock_updated_at = ahora();
+      const m = turno(viejo), k = m === "w" ? "white_time_left" : m === "b" ? "black_time_left" : null;
+      if (k && viejo[k] != null) {
+        const tope = Math.max(viejo[k] - pasado, 0) + (viejo.increment_seconds || 0) + tol + 1;
+        if (nuevo[k] > tope) { nuevo[k] = tope; rechazos.push("Reloj recortado (" + (k[0] === "w" ? "blancas" : "negras") + ")"); }
+      }
+    }
+
     return null;
   }
 
@@ -448,8 +467,13 @@ async function torneo(browser) {
     p.jugadas = (s.moves || []).length + (s.duelo_state ? (s.duelo_state.round || 1) - 1 : 0);
     p.resultado = s.result;
     p.relojes = [s.white_time_left, s.black_time_left];
-    // Lo que dicen las dos pantallas.
+    // Lo que dicen las dos pantallas. Se espera a que cada una diga el
+    // motivo (hasta 5 s): en Duelo, la pestaña que se entera después muestra
+    // un instante «Tablas.» antes de «Tablas por triple repetición.», y leerla
+    // a los 600 ms fijos fallaba a veces en el CI. Si el motivo no llega, la
+    // comprobación de abajo sigue fallando.
     await esperar(600);
+    for (const x of pestañas) await x.page.waitForFunction(() => /triple repetici/i.test((document.getElementById("status-banner") || {}).textContent || ""), null, { timeout: 5000 }).catch(() => {});
     p.pantallas = [];
     for (const x of pestañas) p.pantallas.push(await x.page.evaluate(() => document.getElementById("status-banner").textContent).catch(() => ""));
     // El resultado llega al cruce y la ronda se cierra sola.
@@ -522,6 +546,9 @@ async function cincuenta(browser) {
     const { ctx, pestañas } = await abrirJugadores(browser, srv, paginaDe(modo) + "?room=" + s().id, modo);
     const termino = await hasta(async () => s().status === "finished", 30000);
     await esperar(800);
+    // Como en la repetición: en Duelo, la pestaña que se entera después
+    // muestra un instante «Tablas.» antes del motivo; se le dan hasta 5 s.
+    for (const x of pestañas) await x.page.waitForFunction(() => /50 jugadas/.test((document.getElementById("status-banner") || {}).textContent || ""), null, { timeout: 5000 }).catch(() => {});
     const textos = [];
     for (const x of pestañas) textos.push(await x.page.evaluate(() => document.getElementById("status-banner").textContent).catch(() => ""));
     const errores = pestañas.reduce((a, x) => a.concat(x.errores), []);
@@ -614,3 +641,5 @@ async function correr(prueba, ...args) {
   console.log(fallos ? "\n❌ " + fallos + " comprobación(es) fallaron" : "\n✅ Todo en orden");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

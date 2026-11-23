@@ -40,6 +40,7 @@ const { Chess } = require("chess.js");
 const RAIZ = path.join(__dirname, "..");
 const { tablero } = require("./lib/tablero-svg.js");
 const { describir } = require("./lib/describir-fen.js");
+const { posicionHtml, lineaHtml, jugadasHtml } = require("./lib/posicion-accesible.js");
 const N = require("./lib/notacion.js");
 const { unir, proteger } = require("./lib/pdf-armar.js");
 
@@ -58,7 +59,7 @@ function incrustar(relativo) {
   return "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, relativo)).toString("base64");
 }
 const LOGO_CREMA = incrustar("img/logo-oscar-angulo.png");
-const LOGO_MARCA = incrustar("img/logo-oscar-angulo-marca.png");
+const LOGO_MARCA = incrustar(require("./lib/marca-agua").MARCA_AGUA);
 
 function esc(t) {
   return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -402,12 +403,11 @@ const htmlMarca = `<!doctype html><html lang="es"><head><meta charset="utf-8">
    dichas («alfil captura felix 6»), que es como se entienden con lector de
    pantalla. */
 function accesible() {
-  const oido = (t) => N.textoHablado(t, "espanol");
+  const oido = (t) => N.casillasHabladas(N.textoHablado(t, "espanol"));
   const posicion = (it) => {
-    const d = describir(it.fen);
-    return `<p class="posicion"><strong>La posición.</strong> ${d.turno} Piezas blancas: ${esc(d.blancas)}. Piezas negras: ${esc(d.negras)}.
-      Las ${RIVAL[it.juegan]} acaban de jugar ${esc(oido((it.juegan === "w" ? "…" : "") + it.ultima))}.
-      <span class="fen">FEN: ${esc(it.fen)}</span></p>`;
+    return posicionHtml(it.fen, {
+      despues: `Las ${RIVAL[it.juegan]} acaban de jugar ${esc(oido((it.juegan === "w" ? "…" : "") + it.ultima))}.`,
+    });
   };
   const leccionA = (l) => {
     const it = EJEMPLO[l.n];
@@ -417,14 +417,15 @@ function accesible() {
       ${it ? `<h4>Ejemplo de la lección ${l.n}</h4>
       <p>${esc(oido(l.pregunta || ""))}</p>
       ${posicion(it)}
-      <p><strong>Solución.</strong> ${esc(oido(it.linea))}. ${esc(it.explica)} ${esc(oido(l.enlace || ""))}</p>
+      ${lineaHtml(oido(it.linea), { rotulo: "Solución" })}
+      <p>${esc(it.explica)} ${esc(oido(l.enlace || ""))}</p>
       <p class="comprobado">${esc(oido(it.comprobado))}</p>` : ""}
       <p><strong>Para practicar.</strong> ${esc(oido(l.practica))}</p>
     </section>`;
   };
   const ejercicioA = (it, pista) => `<article><h4>Ejercicio ${it.num}</h4>${pista ? `<p>Pista: ${esc(it.pista)}</p>` : ""}${posicion(it)}</article>`;
   const solucionA = (it) => `<article><h4>Solución del ejercicio ${it.num}</h4>
-      <p>${esc(oido(it.linea))}</p>
+      ${lineaHtml(oido(it.linea))}
       <p>${it.explica ? esc(it.explica) + " " : ""}${esc(it.pista)}</p>
       <p class="comprobado">${esc(oido(it.comprobado))}</p></article>`;
 
@@ -561,3 +562,5 @@ if (process.argv.includes("--solo-accesible")) process.exit(0);
   });
   console.log("PDF listo:", destino);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

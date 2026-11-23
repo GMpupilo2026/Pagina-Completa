@@ -29,6 +29,7 @@
   const POR_PAGINA = {
     "formularios.html": "formularios",
     "solicitudes.html": "solicitudes",
+    "mensualidades.html": "cobros",
     "cobros.html": "cobros",
   };
 
@@ -85,3 +86,5 @@
   if (typeof window !== "undefined") window.FuncionesCoordinacion = api;
   if (typeof module !== "undefined") module.exports = api;
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

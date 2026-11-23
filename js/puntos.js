@@ -9,7 +9,10 @@
  * dobles por un tiempo, y adelantar una lección de un curso o un material de
  * la tienda sin pagar por él. También los retos de la semana (con su bono),
  * el marcador del salón (solo compañeros: mismo profe y misma academia) y
- * los regalos y bromas para un compañero (js/puntos-regalos.js).
+ * los regalos y bromas para un compañero (js/puntos-regalos.js). Y la regla
+ * de la semana: quien no entrena al menos 4 días de lunes a domingo pierde la
+ * mitad de sus puntos el lunes (lo cobra la base con pg_cron; aquí solo se
+ * avisa cuántos días lleva y cuánto se juega).
  *
  * Todo lo gana la BASE, nunca el navegador: cada evento (cerrar una clase,
  * registrar un ejercicio, entregar un examen) lo paga un trigger, y lo que se
@@ -57,7 +60,7 @@ window.Puntos = (function () {
     clase: "Clase en vivo", entrenamiento: "Entrenamiento", tarea: "Tarea completada",
     examen: "Examen entregado", racha: "Racha de días", reto_semanal: "Reto de la semana", canje: "Canjeado",
     regalo: "Regalo para un compañero", broma: "Broma para un compañero", partida: "Partida entre alumnos",
-    ajuste_manual: "Ajuste",
+    ajuste_manual: "Ajuste", semana_sin_entrenar: "Semana sin entrenar",
   };
 
   async function saldo(sb, alumnoId) {
@@ -219,6 +222,56 @@ window.Puntos = (function () {
     }
   }
 
+  /* Cuántos días entrenó esta semana, cuánto se juega y lo que perdió la
+     semana pasada. Ver «La semana sin entrenar: se pierde la mitad». */
+  async function semanaDeEntrenamiento(sb) {
+    try {
+      const { data, error } = await sb.rpc("semana_de_entrenamiento");
+      if (error) throw error;
+      return (Array.isArray(data) ? data[0] : data) || null;
+    } catch (e) {
+      console.warn("No se pudo cargar la semana de entrenamiento:", e && e.message ? e.message : e);
+      return null;
+    }
+  }
+
+  const ARRANQUE_SEMANA = "2026-10-26";
+  // Días de calendario de Costa Rica que le quedan a la semana, hoy incluido.
+  function diasQueQuedan(hasta) {
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Costa_Rica" }).format(new Date());
+    const utc = (iso) => { const [a, m, d] = iso.split("-").map(Number); return Date.UTC(a, m - 1, d); };
+    return Math.round((utc(hasta) - utc(hoy)) / 86400000) + 1;
+  }
+
+  /* Los textos de la regla: { ahora, antes }, cada uno "" si no hay nada que
+     decir. El dato va escrito, nunca solo en un color. */
+  function textosSemana(s) {
+    const r = { ahora: "", antes: "" };
+    if (!s) return r;
+    if (s.perdidos_antes > 0) {
+      r.antes = "La semana pasada entrenaste " + s.dias_antes + (s.dias_antes === 1 ? " día" : " días") +
+        " de " + s.meta + ": perdiste " + texto(s.perdidos_antes) + ".";
+    }
+    if (!s.vigente) {
+      if (s.desde < ARRANQUE_SEMANA && s.en_juego > 0) {
+        r.ahora = "Desde el lunes 26 de octubre: si no entrenas al menos 4 días en la semana, el lunes siguiente pierdes la mitad de tus puntos.";
+      }
+      return r;
+    }
+    const faltan = s.meta - s.dias;
+    if (faltan <= 0) {
+      r.ahora = "✓ Esta semana ya entrenaste " + s.dias + " días: tus puntos están a salvo.";
+    } else if (s.en_juego <= 0) {
+      r.ahora = "Esta semana llevas " + s.dias + " de " + s.meta + " días entrenando.";
+    } else if (faltan > diasQueQuedan(s.hasta)) {
+      r.ahora = "Esta semana llevas " + s.dias + " de " + s.meta + " días entrenando y ya no alcanzan los días: el lunes pierdes la mitad de tus puntos (" + texto(s.en_juego) + ").";
+    } else {
+      r.ahora = "Esta semana llevas " + s.dias + " de " + s.meta + " días entrenando. Si no llegas a " + s.meta +
+        " antes del domingo, el lunes pierdes la mitad de tus puntos (" + texto(s.en_juego) + ").";
+    }
+    return r;
+  }
+
   const ICONO_PENDIENTE = { tarea: "📋", racha: "🔥", reto_semanal: "🎯" };
   function textoPendientes(filas) {
     return (filas || []).map((f) => (ICONO_PENDIENTE[f.que] || "💎") + " " + f.detalle + ": +" + fmt(f.ganados)).join(" · ");
@@ -291,10 +344,14 @@ window.Puntos = (function () {
     enlace.href = enlaceTienda || "puntos-tienda.html";
     enlace.className = "inline-block mt-2 text-xs font-semibold text-accent-700 dark:text-accent-300 hover:underline";
     enlace.textContent = "Ver la tienda de puntos →";
-    contenedor.append(h2, total, aviso, enlace);
+    const semanaP = document.createElement("p");
+    semanaP.className = "text-xs text-brand-700 dark:text-brand-200 mt-1";
+    semanaP.setAttribute("data-puntos-semana", "");
+    semanaP.hidden = true;
+    contenedor.append(h2, total, aviso, semanaP, enlace);
 
     const nuevos = await reclamarPendientes(sb);
-    const n = await saldo(sb, alumnoId);
+    const [n, semana] = await Promise.all([saldo(sb, alumnoId), semanaDeEntrenamiento(sb)]);
 
     if (n == null) {
       contenedor.hidden = false;
@@ -309,6 +366,9 @@ window.Puntos = (function () {
     contenedor.hidden = false;
     conAdorno(total, "💎", texto(n));
     aviso.textContent = textoPendientes(nuevos);
+    const t = textosSemana(semana);
+    semanaP.textContent = [t.antes, t.ahora].filter(Boolean).join(" ");
+    semanaP.hidden = !semanaP.textContent;
   }
 
   function boton(textoBoton, etiqueta, clases) {
@@ -330,6 +390,9 @@ window.Puntos = (function () {
   ];
   // Lo que se le puede comprar a otro además de a uno mismo.
   const SE_REGALA = { cosmetico: true, entrenamiento: true };
+
+  // La página de cada premio «herramienta» (premios_catalogo.parametros.herramienta).
+  const HERRAMIENTAS = { preparacion_rivales: "preparacion-rivales.html" };
 
   function seccion(titulo, ayuda) {
     const sec = document.createElement("section");
@@ -384,42 +447,61 @@ window.Puntos = (function () {
 
   /* El marcador del salón: lo GANADO en la semana o el mes (lo gastado no
      resta). Solo sale gente que el alumno ya conoce: sus compañeros (mismo
-     profe y misma academia); el profe ve a sus alumnos. Lo decide la base. */
+     profe y misma academia); el profe ve a sus alumnos. Lo decide la base.
+     Se pinta solo el podio (los tres primeros que sumaron algo) y, si uno
+     no está en él, una línea con su propio puesto: la lista entera del
+     salón era larga y no le decía nada a quien iba en el 13.º. */
   function pintarMarcador(ol, filas, periodo) {
     ol.replaceChildren();
+    const yoAparte = ol.nextElementSibling;
+    if (yoAparte) { yoAparte.textContent = ""; yoAparte.hidden = true; }
     if (!filas) {
       const li = document.createElement("li");
-      li.className = "text-sm text-brand-500 dark:text-brand-300";
+      li.className = "sm:col-span-3 text-sm text-brand-500 dark:text-brand-300";
       li.textContent = "No se pudo cargar el marcador.";
       ol.appendChild(li);
       return;
     }
-    if (!filas.some((f) => f.puntos > 0)) {
+    const podio = filas.filter((f) => f.puntos > 0).slice(0, 3);
+    if (!podio.length) {
       const li = document.createElement("li");
-      li.className = "text-sm text-brand-500 dark:text-brand-300";
+      li.className = "sm:col-span-3 text-sm text-brand-500 dark:text-brand-300";
       li.textContent = periodo === "mes" ? "Nadie de tu salón ha sumado puntos este mes. ¡Sé el primero!" : "Nadie de tu salón ha sumado puntos esta semana. ¡Sé el primero!";
       ol.appendChild(li);
       return;
     }
     const MEDALLA = { 1: "🥇", 2: "🥈", 3: "🥉" };
-    filas.forEach((f) => {
+    podio.forEach((f) => {
       const li = document.createElement("li");
-      li.className = "flex items-center gap-3 rounded-lg px-3 py-2 text-sm " +
-        (f.soy_yo ? "bg-accent-100 dark:bg-accent-900/40 font-semibold" : "bg-brand-50 dark:bg-brand-800");
+      li.className = "flex flex-col items-center gap-0.5 rounded-xl border-2 px-3 py-3 text-center " +
+        (f.puesto === 1 ? "border-accent-500 " : "border-transparent ") +
+        (f.soy_yo ? "bg-accent-100 dark:bg-accent-900/40" : "bg-brand-50 dark:bg-brand-800");
       li.setAttribute("data-marcador-fila", "");
       if (f.soy_yo) li.setAttribute("aria-current", "true");
+      const medalla = document.createElement("span");
+      medalla.className = "text-3xl leading-none";
+      medalla.setAttribute("aria-hidden", "true");
+      medalla.textContent = MEDALLA[f.puesto] || "🏅";
       const puesto = document.createElement("span");
-      puesto.className = "w-16 shrink-0 whitespace-nowrap font-mono text-brand-700 dark:text-brand-200";
-      puesto.textContent = (MEDALLA[f.puesto] ? MEDALLA[f.puesto] + " " : "") + f.puesto + ".º";
+      puesto.className = "text-xs font-semibold text-brand-700 dark:text-brand-200";
+      puesto.textContent = f.puesto + ".º lugar";
       const nombre = document.createElement("span");
-      nombre.className = "flex-1 min-w-0 truncate text-brand-800 dark:text-white";
+      nombre.className = "w-full truncate font-semibold text-brand-800 dark:text-white";
       nombre.textContent = (f.nombre || "Sin nombre") + (f.soy_yo ? " (tú)" : "");
+      nombre.title = f.nombre || "";
       const pts = document.createElement("span");
-      pts.className = "shrink-0 font-mono text-brand-700 dark:text-brand-200";
+      pts.className = "text-sm tabular-nums text-brand-700 dark:text-brand-200";
       pts.textContent = texto(f.puntos);
-      li.append(puesto, nombre, pts);
+      li.append(medalla, puesto, nombre, pts);
       ol.appendChild(li);
     });
+    const yo = filas.find((f) => f.soy_yo);
+    if (yoAparte && yo && !podio.includes(yo)) {
+      yoAparte.textContent = yo.puntos > 0
+        ? "Tú vas en el " + yo.puesto + ".º lugar, con " + texto(yo.puntos) + "."
+        : (periodo === "mes" ? "Todavía no has sumado puntos este mes." : "Todavía no has sumado puntos esta semana.");
+      yoAparte.hidden = false;
+    }
   }
 
   /* La tienda completa: el saldo, los retos de la semana, el marcador del
@@ -444,6 +526,22 @@ window.Puntos = (function () {
     nuevosAviso.setAttribute("aria-live", "polite");
     nuevosAviso.setAttribute("data-puntos-nuevos", "");
 
+    const semanaSec = seccion("📅 Entrena 4 días cada semana", "De lunes a domingo. Cuenta cada día con al menos un ejercicio de Entrenamiento. Quien no llega a 4 días pierde el lunes la mitad de sus puntos.");
+    semanaSec.className = "mb-8";
+    semanaSec.id = "puntos-semana";
+    semanaSec.hidden = true;
+    const semanaBarra = document.createElement("progress");
+    semanaBarra.className = "mt-3 w-full h-2 accent-accent-500";
+    semanaBarra.max = 4;
+    semanaBarra.setAttribute("aria-label", "Días entrenados esta semana");
+    const semanaAhora = document.createElement("p");
+    semanaAhora.className = "text-sm font-semibold text-brand-700 dark:text-brand-200 mt-1";
+    semanaAhora.setAttribute("data-puntos-semana", "");
+    const semanaAntes = document.createElement("p");
+    semanaAntes.className = "text-sm text-brand-700 dark:text-brand-200 mt-1";
+    semanaAntes.setAttribute("data-puntos-semana-antes", "");
+    semanaSec.append(semanaBarra, semanaAhora, semanaAntes);
+
     const retosSec = seccion("🎯 Retos de esta semana", "De lunes a domingo. El bono se suma solo cuando cumples el reto.");
     retosSec.className = "mb-8";
     const retosLista = document.createElement("ul");
@@ -451,14 +549,14 @@ window.Puntos = (function () {
     retosLista.id = "puntos-retos";
     retosSec.appendChild(retosLista);
 
-    const marcSec = seccion("🏆 Marcador del salón", "Los puntos que ganó cada quien de tu salón (lo que gastan en la tienda no resta).");
+    const marcSec = seccion("🏆 Marcador del salón", "Los tres que más puntos ganaron en tu salón (lo que gastan en la tienda no resta).");
     marcSec.className = "mb-8";
     const tabs = document.createElement("div");
     tabs.className = "mt-3 flex gap-2";
     tabs.setAttribute("role", "group");
     tabs.setAttribute("aria-label", "Periodo del marcador");
     const marcLista = document.createElement("ol");
-    marcLista.className = "mt-3 space-y-1.5";
+    marcLista.className = "mt-3 grid gap-3 sm:grid-cols-3";
     marcLista.id = "puntos-marcador";
     let periodo = "semana";
     const botonesPeriodo = [["semana", "Esta semana"], ["mes", "Este mes"]].map(([clave, txt]) => {
@@ -475,7 +573,11 @@ window.Puntos = (function () {
       return b;
     });
     tabs.append(...botonesPeriodo);
-    marcSec.append(tabs, marcLista);
+    const marcYo = document.createElement("p");
+    marcYo.className = "mt-3 text-sm font-semibold text-brand-700 dark:text-brand-200";
+    marcYo.setAttribute("data-marcador-yo", "");
+    marcYo.hidden = true;
+    marcSec.append(tabs, marcLista, marcYo);
 
     const secciones = document.createElement("div");
     secciones.className = "space-y-8";
@@ -495,9 +597,20 @@ window.Puntos = (function () {
     bromasSec.className = "mt-10 pt-6 border-t border-brand-100 dark:border-brand-800";
     bromasSec.id = "puntos-bromas";
 
-    contenedor.append(cabecera, nuevosAviso, retosSec, marcSec, secciones, misP, bromasSec);
+    contenedor.append(cabecera, nuevosAviso, semanaSec, retosSec, marcSec, secciones, misP, bromasSec);
     if (window.PuntosRegalos) window.PuntosRegalos.montarAjustesBromas(bromasSec, { sb, alumnoId });
     else bromasSec.hidden = true;
+
+    function pintarSemana(semana) {
+      const t = textosSemana(semana);
+      semanaAhora.textContent = t.ahora;
+      semanaAntes.textContent = t.antes;
+      semanaAntes.hidden = !t.antes;
+      // La barra solo cuando la regla ya corre: antes no hay días que contar.
+      semanaBarra.hidden = !(semana && semana.vigente);
+      if (semana) semanaBarra.value = Math.min(semana.dias, semana.meta);
+      semanaSec.hidden = !(t.ahora || t.antes);
+    }
 
     let saldoActual = null;
     let catalogoActual = null;
@@ -668,6 +781,22 @@ window.Puntos = (function () {
           info.appendChild(enlaces);
         }
       }
+      // Una herramienta desbloqueada (la preparación de rivales, con 15 000
+      // puntos): la puerta para abrirla, como el material de arriba.
+      const paginaHerramienta = p.tipo_efecto === "herramienta" && p.parametros
+        ? HERRAMIENTAS[p.parametros.herramienta] : null;
+      if (paginaHerramienta) {
+        const enlaces = document.createElement("p");
+        enlaces.className = "text-xs mt-0.5";
+        const a = document.createElement("a");
+        a.href = paginaHerramienta;
+        a.setAttribute("data-herramienta", p.parametros.herramienta);
+        a.className = "font-semibold underline text-accent-700 dark:text-accent-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+        a.textContent = "Abrir la herramienta";
+        a.setAttribute("aria-label", "Abrir " + p.nombre);
+        enlaces.appendChild(a);
+        info.appendChild(enlaces);
+      }
       if (p.tipo_efecto === "titulo" || p.tipo_efecto === "marco_perfil" || p.tipo_efecto === "accesorio_avatar") {
         const btn = boton(p.activo ? "Quitar" : "Mostrar", (p.activo ? "Quitar" : "Mostrar") + " " + p.nombre);
         btn.addEventListener("click", async () => {
@@ -694,13 +823,15 @@ window.Puntos = (function () {
     }
 
     async function recargar() {
-      const [s, cat, mios, retos, marc] = await Promise.all([
+      const [s, cat, mios, retos, marc, semana] = await Promise.all([
         saldo(sb, alumnoId),
         catalogoActual || catalogo(sb),
         misPremios(sb, alumnoId),
         retosDeLaSemana(sb),
         marcadorDelSalon(sb, periodo),
+        semanaDeEntrenamiento(sb),
       ]);
+      pintarSemana(semana);
       pintarRetos(retosLista, retos);
       pintarMarcador(marcLista, marc, periodo);
       saldoActual = s;
@@ -728,6 +859,9 @@ window.Puntos = (function () {
   return {
     saldo, historial, catalogo, misPremios, canjear, equipar, reclamarPendientes, retosDeLaSemana, marcadorDelSalon,
     tituloEquipado, marcoEquipado, dobleVigente, accesorioEquipado, accesoriosDe, decorarAvatar, texto, pintarHistorial,
+    semanaDeEntrenamiento, textosSemana,
     montarTarjetaPanel, montarTienda,
   };
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

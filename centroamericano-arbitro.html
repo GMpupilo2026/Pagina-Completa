@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Mis mesas — Centroamericano 2026 | Ajedrez Integral</title>
+    <meta name="description" content="Las mesas de un árbitro del Centroamericano y del Caribe de la Juventud 2026: anota los resultados, las jugadas ilegales y las irregularidades.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/centroamericano.css">
+    <link rel="stylesheet" href="css/centroamericano-mesas.css">
+    <link rel="stylesheet" href="css/guia-planillas.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/modo-liviano.js"></script>
+    <script src="js/adaptive-mode.js"></script>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin -->
+<!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="cac font-sans text-brand-800 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+
+    <header class="bg-brand-800 shadow-lg">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[3.5rem] py-2 flex flex-wrap items-center justify-between gap-3">
+            <!-- El logo es un botón: abre «Mis pareos» (los pareos de SUS mesas, de todas las rondas), sin salirse de la página. -->
+            <button type="button" id="logo-pareos" aria-haspopup="dialog" aria-label="Ajedrez Integral: ver los pareos de mis mesas, de todas las rondas" class="cam-logo-boton flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                <img src="img/logo-marca.png" width="155" height="96" alt="" class="h-10 w-auto shrink-0">
+                <span class="font-serif text-lg font-bold text-white">Ajedrez <span class="text-accent-400">Integral</span></span>
+            </button>
+            <!-- «Liviano»: lo enciende solo js/modo-liviano.js en una tablet vieja o lenta; aquí se enciende o apaga a mano. -->
+            <div class="flex items-center gap-2 shrink-0 ml-auto"><button type="button" id="modo-liviano" data-modo-liviano-boton aria-pressed="false" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">🪶</span> Liviano: <span data-modo-liviano-estado>no</span></button><button type="button" id="theme-toggle" class="cam-btn cam-btn-claro cam-btn-chico" aria-label="Cambiar entre tema claro y oscuro"><span aria-hidden="true">🌓</span> Tema</button></div>
+        </div>
+    </header>
+
+    <!-- La portada es la de las bases (morado, hojas de monstera, pildora roja),
+         más baja: en el celular lo que importa son las mesas. La mascota es una de
+         las dos imágenes de las bases, sin tocar. Lo que dice cada dato lo pone
+         js/centroamericano-arbitro.js al leer el enlace. La píldora «XXI Campeonato»
+         es del Centroamericano: nace escondida y solo se muestra con su enlace de
+         chess-results; en un torneo de Pareo no va, y uno de Tacho Chess trae su mascota. -->
+    <section class="cac-portada cam-portada" aria-labelledby="titulo-pagina">
+        <img src="img/centroamericano-2026/hojas.png" alt="" aria-hidden="true" width="470" height="440" class="cac-hojas cac-hojas-ai">
+        <img src="img/centroamericano-2026/hojas.png" alt="" aria-hidden="true" width="470" height="440" class="cac-hojas cac-hojas-bd">
+        <div class="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-6 md:pt-8 md:pb-8">
+            <div class="cam-cabeza-fila">
+                <div class="min-w-0">
+                    <p id="pildora-evento" hidden><span class="cac-pildora text-sm md:text-base">XXI Campeonato</span></p>
+                    <h1 id="titulo-pagina" class="cac-titulo text-2xl sm:text-3xl md:text-4xl mt-3">Mis mesas<span id="titulo-torneo" class="block text-lg sm:text-xl md:text-2xl mt-1"></span></h1>
+                </div>
+                <!-- En el medio, el nombre del torneo (lo pone js/centroamericano-arbitro.js). -->
+                <p id="torneo-centro" class="cam-torneo-centro"></p>
+                <!-- El logo de Ajedrez Integral es un botón: abre los emparejamientos de TODAS las categorías, para decirle a un atleta dónde sentarse. -->
+                <button type="button" id="ver-todas-mesas" class="cam-mascota-boton shrink-0" aria-haspopup="dialog" aria-label="Buscar dónde juega un atleta, en todas las categorías">
+                    <img id="mascota-evento" src="img/logo-marca.png" width="155" height="96" alt="" aria-hidden="true" class="cam-mascota cam-mascota-logo">
+                    <span class="cam-mascota-pista" aria-hidden="true">Todas las mesas</span>
+                </button>
+            </div>
+            <div class="cam-datos" id="datos" hidden>
+                <div class="cam-dato"><small>Árbitro</small><span id="d-arbitro"></span></div>
+                <button type="button" class="cam-dato cam-dato-boton" id="ver-rondas" aria-haspopup="dialog"><small>Ronda abierta</small><span id="d-ronda"></span><span class="sr-only">: toca para ver los pareos de las rondas</span></button>
+                <div class="cam-dato"><small>Tus mesas</small><span id="d-mesas"></span></div>
+            </div>
+        </div>
+    </section>
+
+    <main id="main-content" class="cam-principal max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- Lo que manda la organización: arriba de todo y pegado, para que no se pase por alto.
+             Llega aunque chess-results esté caído (va por la base). -->
+        <section id="conexion" class="cam-conexion" role="status" aria-live="polite" hidden></section>
+        <section id="mensajes" class="cam-mensajes" aria-label="Avisos de la organización" aria-live="assertive" hidden></section>
+
+        <div id="cargando" role="status" class="min-h-[30vh] flex flex-col items-center justify-center gap-3 text-center text-brand-500 dark:text-brand-300"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p>Entrando a tus mesas…</p></div>
+
+        <!-- Sin enlace ni QR: se entra con el código corto de 8 caracteres (ajedrez-integral.com/m). Lo canjea centroamericano-codigo. -->
+        <section id="entrada" class="cam-tarjeta cam-entrada max-w-xl mx-auto my-10 text-center" aria-labelledby="entrada-titulo" hidden>
+            <p class="text-4xl mb-2" aria-hidden="true">🔑</p>
+            <h2 class="font-serif text-xl font-bold mb-2" id="entrada-titulo">Entra con tu código</h2>
+            <p>Escribe el código de 8 letras y números que te dio la organización.</p>
+            <form id="entrada-form" class="mt-4" novalidate>
+                <label for="entrada-codigo" class="block text-sm font-bold mb-1">Tu código</label>
+                <input id="entrada-codigo" class="cam-campo cam-codigo-campo" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" placeholder="K7M2-9QXA" aria-describedby="entrada-ayuda entrada-error">
+                <p id="entrada-ayuda" class="text-sm mt-1">Da igual si escribes mayúsculas o minúsculas. No lleva 0, 1, O, I ni L.</p>
+                <p id="entrada-error" class="cam-fallo text-sm mt-2" aria-live="assertive" hidden></p>
+                <button type="submit" id="entrada-entrar" class="cam-btn mt-3">Entrar a mi mesa</button>
+            </form>
+        </section>
+
+        <div id="problema" class="cam-tarjeta max-w-2xl mx-auto my-10 text-center" hidden>
+            <p class="text-4xl mb-2" aria-hidden="true">🔒</p>
+            <h2 class="font-serif text-xl font-bold mb-2" id="problema-titulo">No se pudo abrir</h2>
+            <p id="problema-texto"></p>
+            <button type="button" id="problema-reintentar" class="cam-btn mt-4" hidden>Intentar de nuevo</button>
+        </div>
+
+        <div id="app" hidden>
+            <!-- Las tablas que la transmisión ve apenas pasan (triple y quíntuple repetición, 50 y 75 jugadas, la bandera caída): lo primero de la
+                 página, arriba de todo (js/centroamericano-arbitro-vivo.js). -->
+            <section id="alertas-vivo" class="cam-alertas-vivo" aria-label="Avisos de la transmisión" hidden></section>
+            <!-- El árbitro «por definir» pone su nombre una vez: sale en lo que se anota. -->
+            <section id="nombre-caja" class="cam-tarjeta mb-4" hidden aria-labelledby="nombre-titulo">
+                <h2 id="nombre-titulo" class="font-bold text-lg">¿Cómo te llamas?</h2>
+                <p class="text-sm mt-1">La organización te dio este enlace sin nombre. Ponlo aquí una sola vez: sale en lo que anotes.</p>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <label for="nombre-campo" class="sr-only">Tu nombre</label>
+                    <input id="nombre-campo" type="text" maxlength="80" autocomplete="name" class="cam-campo flex-1 min-w-[12rem]" placeholder="Nombre y apellido">
+                    <button type="button" id="nombre-guardar" class="cam-btn">Guardar mi nombre</button>
+                </div>
+            </section>
+
+            <!-- El Rápido y el Blitz: la misma página en «modo rápido» (lo enciende js/centroamericano-arbitro.js por el nombre del torneo). -->
+            <p id="modo-rapido" class="cam-modo-rapido" role="note" hidden><strong><span aria-hidden="true">⚡</span> Modo <span id="modo-rapido-ritmo">Rápido</span>:</strong> toca 1-0, ½-½ o 0-1 y queda guardado. La ilegal se anota con un toque, sin elegir cuál fue. Otro resultado, a mano en «Otro resultado».</p>
+
+            <!-- Si la organización le dio mesas de varios torneos: pasar de uno a otro. -->
+            <nav id="mis-torneos" class="cam-mis-torneos" aria-label="Tus torneos" hidden></nav>
+
+            <!-- La barra de la tablet: cuántas llevas, a dónde ir, qué falta y pedir ayuda. -->
+            <section class="cam-barra" aria-label="Tus mesas de un vistazo">
+                <p id="progreso" class="cam-progreso" role="status"></p>
+                <div class="cam-barra-controles">
+                    <label class="cam-ir"><span class="sr-only">Ir a la mesa</span><input id="ir-mesa" type="number" inputmode="numeric" min="1" max="9999" placeholder="Ir a la mesa…" class="cam-campo" aria-label="Ir a la mesa número"></label>
+                    <label class="cam-check"><input id="solo-faltan" type="checkbox" class="w-5 h-5"> <span>Solo las que faltan</span></label>
+                    <button type="button" id="actualizar" class="cam-btn cam-btn-claro"><span aria-hidden="true">🔄</span> Actualizar</button>
+                    <button type="button" id="ver-vivo" class="cam-btn cam-btn-claro" hidden><span aria-hidden="true">📡</span> Mis mesas en vivo</button>
+                    <button type="button" id="horarios" class="cam-btn cam-btn-claro"><span aria-hidden="true">⏰</span> Horarios</button>
+                    <!-- Corregir un reloj (art. 6.10), lo que dice el reglamento y el ritmo del torneo (js/mesa-arbitro-consultas.js): lo que traía la mesa de «Dirijo solo», retirada el 19/11/2026. -->
+                    <button type="button" id="consultar" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">📖</span> Consultar</button>
+                    <!-- Sin internet también funcionan: la copia la arma esta página en la tablet (js/centroamericano-respaldo.js). -->
+                    <button type="button" id="bajar-copia" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">💾</span> Copia de seguridad</button>
+                    <button type="button" id="cargar-copia" class="cam-btn cam-btn-claro cam-btn-chico"><span aria-hidden="true">📂</span> Cargar copia</button>
+                    <input type="file" id="archivo-copia" accept=".txt,text/plain" class="sr-only" tabindex="-1" aria-hidden="true">
+                    <!-- Cómo ve cada árbitro sus mesas: un botón chico que despliega las dos opciones (mismas funciones). La tablet recuerda la elegida. -->
+                    <span class="cam-desplegable" id="vista-mesas" data-vista="">
+                        <button type="button" id="vista-boton" class="cam-btn cam-btn-claro cam-btn-chico" aria-haspopup="menu" aria-expanded="false" aria-controls="vista-menu"><span aria-hidden="true">👁</span> Vista <span aria-hidden="true" class="cam-desplegable-flecha">▾</span></button>
+                        <div id="vista-menu" class="cam-desplegable-lista" role="menu" aria-label="Cómo ver tus mesas" hidden></div>
+                    </span>
+                </div>
+                <p id="espera" class="cam-espera" role="status"></p>
+                <button type="button" id="ir-corregir" class="cam-btn cam-btn-claro cam-btn-chico" hidden><span aria-hidden="true">✎</span> Corregir la hora de inicio de la ronda</button>
+                <p id="presencia-resumen" class="cam-espera" role="status"></p>
+                <button type="button" id="presencia-todos" class="cam-btn cam-btn-claro cam-btn-chico" hidden><span aria-hidden="true">✓</span> Marcar que llegaron todos</button>
+                <p id="estado-ayuda" class="cam-estado-ayuda" role="status" hidden></p>
+                <!-- El pie de la barra, aparte de los controles de arriba para no tocar nada por accidente: «Ayuda» (para ti) abajo en el centro, chico y con icono y una
+                     palabra; «Ya terminé mis labores» abajo a la derecha (además pregunta antes). -->
+                <div class="cam-pie-barra">
+                    <div class="cam-pie-centro">
+                        <button type="button" id="pedir-ayuda" class="cam-btn cam-btn-rojo cam-btn-chico" aria-label="Necesito ayuda (para mí)" title="Necesito ayuda (para mí)"><span aria-hidden="true">🆘</span> Ayuda</button>
+                    </div>
+                    <div id="fin-labores" class="cam-fin">
+                        <button type="button" id="concluir" class="cam-btn cam-btn-chico cam-btn-fin" aria-label="Terminé mi ronda completa: ya terminé todas mis mesas y todo lo de esta ronda" title="Úsalo solo cuando ya terminaste TODO lo de esta ronda: todas tus mesas, planillas y anotaciones. Se vuelve a habilitar solo en la ronda siguiente."><span aria-hidden="true">🏁</span> Terminé mi ronda completa</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- La hora REAL en que empezó la ronda en tu categoría (cada categoría puede empezar a una hora distinta): desde ahí corre el tiempo de espera. -->
+            <div class="cam-inicio-ronda" id="inicio-ronda" role="group" aria-labelledby="ir-titulo" hidden>
+                <strong id="ir-titulo" class="cam-inicio-titulo"><span aria-hidden="true">⏱</span> Inicio de la ronda <span id="ir-ronda"></span></strong>
+                <button type="button" id="ir-ahora" class="cam-btn cam-btn-chico"><span aria-hidden="true">▶</span> Inició la ronda ahora</button>
+                <label class="cam-herramientas-campo"><span>o a las</span>
+                    <input type="time" id="ir-hora" class="cam-campo" step="60" aria-describedby="ir-estado"></label>
+                <button type="button" id="ir-guardar" class="cam-btn cam-btn-claro cam-btn-chico">Guardar esa hora</button>
+                <button type="button" id="ir-quitar" class="cam-btn cam-btn-claro cam-btn-chico" hidden>Volver al calendario</button>
+                <button type="button" id="ir-cerrar" class="cam-btn cam-btn-claro cam-btn-chico" hidden>Cerrar</button>
+                <p id="ir-estado" class="cam-inicio-estado" role="status"></p>
+            </div>
+            <!-- Cuando se cumple el tiempo de espera de tu categoría: quién sigue sin llegar y, con un toque, el resultado por incomparecencia listo para guardar. -->
+            <section id="espera-alerta" class="cam-espera-alerta" aria-labelledby="ea-titulo" hidden>
+                <h2 id="ea-titulo" class="font-bold text-lg"></h2>
+                <ul id="ea-lista" class="cam-ea-lista"></ul>
+                <p class="cam-herramientas-nota">El botón solo deja el resultado elegido en la mesa: lo envías tú con «Guardar».</p>
+            </section>
+
+            <!-- Antes de iniciar la ronda: la lista previa, paso a paso (la arma la página). -->
+            <section id="lista-previa" class="cam-lista-previa" aria-labelledby="lista-titulo" hidden></section>
+
+            <!-- Cuando el árbitro toca «Terminé mi ronda completa»: se le cierran los resultados (hasta la ronda siguiente) y puede bajar su bitácora en PDF. -->
+            <section id="concluido" class="cam-concluido" aria-labelledby="concluido-titulo" hidden>
+                <h2 id="concluido-titulo" class="font-bold text-lg"><span aria-hidden="true">✓</span> Terminaste tu ronda completa</h2>
+                <p id="concluido-texto" class="text-sm mt-1"></p>
+                <div class="cam-acciones mt-3"><button type="button" id="bajar-bitacora" class="cam-btn"><span aria-hidden="true">📄</span> Descargar mi bitácora (PDF)</button> <button type="button" id="bajar-bitacora-word" class="cam-btn cam-btn-claro"><span aria-hidden="true">📝</span> En Word</button></div>
+                <div class="cam-bit-correo mt-3">
+                    <label class="cam-herramientas-campo"><span>¿Te la mandamos también a tu correo?</span>
+                        <input type="email" id="bit-correo" class="cam-campo" autocomplete="email" inputmode="email" maxlength="120" placeholder="tucorreo@ejemplo.com" aria-describedby="bit-correo-ayuda"></label>
+                    <label class="cam-check"><input id="bit-consiento" type="checkbox" class="w-5 h-5"> <span>Acepto que me manden mi bitácora a este correo. El correo no se guarda (<a href="privacidad.html" target="_blank" rel="noopener">privacidad</a>).</span></label>
+                    <button type="button" id="bit-enviar" class="cam-btn cam-btn-claro"><span aria-hidden="true">✉️</span> Mandarme la bitácora por correo</button>
+                    <p id="bit-correo-ayuda" class="cam-herramientas-nota">Puedes pedirla hasta dos veces. Si no te llega, revisa el correo no deseado.</p>
+                </div>
+                <p id="concluido-estado" class="text-sm mt-2" role="status"></p>
+            </section>
+
+            <!-- Al terminar tus mesas: revisar y finalizar la ronda (lo arma la página). -->
+            <section id="revision" class="cam-revision" aria-labelledby="revision-titulo" hidden></section>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 class="cac-seccion text-xl">Las mesas de la ronda<span class="cac-seccion-raya" aria-hidden="true"></span></h2>
+                <p class="cam-leyenda" aria-label="Qué significa cada icono"><span class="cam-color-punto" data-color="blancas" aria-hidden="true"></span> <span>Blancas</span> <span class="cam-color-punto" data-color="negras" aria-hidden="true"></span> <span>Negras</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg> <span>Llegó</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg> <span>No ha llegado</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="6.6" r="3" fill="currentColor" stroke="none"/><path d="M9.2 10.6h5.6l1.2 6.6H8z" fill="currentColor" stroke="none"/><rect x="6.5" y="18" width="11" height="2.6" rx="1" fill="currentColor" stroke="none"/><path d="M3.5 3.5l17 17" stroke-width="2.4"/></svg> <span>Jugada ilegal</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg> <span>Irregularidad (tocó una pieza u otra falta)</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><path d="M12 7.5V15"/><path d="M8.5 11l3.5-2.5 3.5 2.5"/><path d="M9.5 21l2.5-6 2.5 6"/></svg> <span>Se levantó de la mesa (cada toque cuenta una vez)</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg> <span>Anular</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg> <span>Principal en esta mesa</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> <span>Foto de las dos planillas, juntas (con «+2» y «+3», las planillas que siguen de una partida larga)</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> <span>Control de tiempos de la mesa</span></p>
+                <p id="actualizado" class="text-sm" role="status"></p>
+            </div>
+            <p id="sin-mesas" class="cam-tarjeta" hidden>Todavía no hay mesas tuyas en esta ronda. Cuando la organización empareje y suba la ronda a chess-results, toca «Actualizar».</p>
+            <div id="lista" class="cam-lista"></div>
+
+            <details class="cam-tarjeta mt-8" id="anotado">
+                <summary class="cac-seccion text-lg cursor-pointer">Lo que se ha anotado en tus mesas</summary>
+                <p class="text-sm mt-2">Es el registro del torneo: no se edita ni se borra. Si te equivocaste con una ilegal o una irregularidad, usa «Anular» en la mesa y queda constancia de las dos cosas.</p>
+                <!-- Los filtros de la bitácora: qué se anotó (un botón por grupo, con cuántas líneas tiene; los arma la página) y de cuál mesa. -->
+                <div class="cam-herramientas cam-filtros mt-3" role="group" aria-label="Filtrar lo anotado">
+                    <div id="anotado-grupos" class="cam-filtros-botones"></div>
+                    <label class="cam-herramientas-campo"><span>Mesa</span><select id="anotado-mesa" class="cam-select"><option value="">Todas</option></select></label>
+                    <button type="button" id="anotado-quitar" class="cam-btn cam-btn-claro" hidden>Quitar los filtros</button>
+                </div>
+                <p id="anotado-cuenta" class="text-sm mt-2" role="status"></p>
+                <div class="cam-tabla-envoltura mt-3">
+                    <table class="cam-tabla">
+                        <caption class="sr-only">Lo anotado en tus mesas de esta ronda</caption>
+                        <thead><tr><th scope="col">Hora (Costa Rica)</th><th scope="col">Mesa</th><th scope="col">Qué</th><th scope="col">Detalle</th></tr></thead>
+                        <tbody id="anotado-filas"></tbody>
+                    </table>
+                </div>
+                <p id="anotado-vacio" class="text-sm mt-2">Todavía no hay nada anotado.</p>
+            </details>
+
+            <p class="text-sm mt-6">Reglas que usa esta página (art. 7.5.5): la <strong>primera</strong> jugada ilegal de un jugador en una partida le da <span id="regla-minutos">2 minutos</span> más a su rival; la <strong>segunda</strong> hace perder la partida, salvo que el rival no pueda dar mate con ninguna serie de jugadas legales (tablas). La página solo avisa: el resultado lo decides tú.</p>
+            <details class="cam-tarjeta mt-4" id="ensayo-vivo">
+                <summary class="cac-seccion text-lg cursor-pointer"><span aria-hidden="true">🎓</span> Ensayar los avisos de la transmisión</summary>
+                <p class="text-sm mt-2">Cinco mesas de ensayo juegan solas durante 4 minutos y terminan en cada aviso que te puede llegar de los tableros electrónicos: triple repetición, mate, bandera caída, una jugada imposible y una que el tablero no registró. Así ves cómo se ven, qué hace cada botón y cómo revisar un reclamo de tablas. No se anota nada. Hazlo antes de la ronda: mientras dura, los avisos reales de tus mesas no llegan.</p>
+                <button type="button" id="ensayar-vivo" class="cam-btn cam-btn-claro mt-3"><span aria-hidden="true">🎓</span> Empezar el ensayo</button>
+            </details>
+        </div>
+        <!-- El control de tiempos: una ventana flotante que se puede minimizar (la arma la página). -->
+        <aside id="control-tiempos" class="cam-flotante" role="dialog" aria-label="Control de tiempos" hidden></aside>
+    </main>
+    <!-- «¿Dónde juega?»: un botón fijo, siempre a la mano, para decirle a un atleta dónde se sienta (de cualquier categoría). -->
+    <button type="button" id="donde-juega" class="cam-fab" aria-haspopup="dialog"><span aria-hidden="true">🔎</span> ¿Dónde juega?</button>
+
+    <footer class="cac-academia">
+        <div class="max-w-5xl mx-auto px-4 py-4 text-center text-sm text-brand-200">
+            <p>Un servicio de la Academia Ajedrez Integral para la organización del Centroamericano. Guarda este enlace: es tuyo y vence solo.</p>
+            <p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin -->
+        </div>
+    </footer>
+
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/supabase-sin-libreria.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/marca-agua.js"></script>
+    <script src="js/reporte-docx.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/mesa-arbitro.js"></script>
+    <script src="js/mesa-arbitro-consultas.js"></script>
+    <script src="js/centroamericano-mesas.js"></script>
+    <script src="js/centroamericano-horario.js"></script>
+    <script src="js/centroamericano-bitacora.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/guia-planillas.js"></script>
+    <script src="js/centroamericano-cola.js"></script>
+    <script src="js/centroamericano-respaldo.js"></script>
+    <script src="js/centroamericano-terminar.js"></script>
+    <script src="js/lichess-transmision.js"></script>
+    <script src="js/centroamericano-transmision-reloj.js"></script>
+    <script src="js/centroamericano-reloj-apagado.js"></script>
+    <script src="js/gafetes-banderas.js"></script>
+    <script src="js/centroamericano-banderas.js"></script>
+    <script src="js/centroamericano-frases.js"></script>
+    <script src="js/centroamericano-hablar.js"></script>
+    <script src="js/centroamericano-vista.js"></script>
+    <script src="js/centroamericano-emparejamientos.js"></script>
+    <script src="js/centroamericano-concentracion.js"></script>
+    <script src="js/centroamericano-mis-pareos.js"></script>
+    <script src="js/tablero-fen.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/reclamos-tablas.js"></script>
+    <script src="js/centroamericano-arbitro-vivo.js"></script>
+    <script src="js/centroamericano-arbitro.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

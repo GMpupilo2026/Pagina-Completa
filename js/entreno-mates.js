@@ -367,6 +367,7 @@ function setStatus(text, cls){
 function highlightTargets(square){ EjercicioTablero.marcarDestinos(document.getElementById('board'), game, square); }
 
 function loadPuzzle(){
+  if(window.EntrenadorIA) EntrenadorIA.limpiar();
   const puzzle = currentPuzzle();
   if(finEjercicio){ finEjercicio.cerrar(); finEjercicio = null; }
   document.getElementById('play-area').style.display = 'block';
@@ -467,8 +468,12 @@ function playMove(from, to, promotion){
     // Modo Adaptado, en palabras («caballo felix 3»), como todo lo que se oye.
     const dicha = blindMode && window.BlindNotation ? window.BlindNotation.sanSpoken(moveResult.san) : EjercicioTablero.jugadaEs(moveResult.san);
     setStatus(ComandosTablero.incorrecta(dicha, 'No lleva al mate en la cantidad de jugadas pedida.' + (refuta ? ' ' + refuta : '')), 'bad');
+    // El entrenador de IA, para quien lo tiene encendido (js/entrenador-ia.js):
+    // la posición de antes de la jugada y la jugada que hizo.
+    if(window.EntrenadorIA) EntrenadorIA.fallo({ fen: game.fen(), uci: from + to + (moveResult.promotion || '') });
     return;
   }
+  if(window.EntrenadorIA) EntrenadorIA.limpiar();
 
   solutionStep++;
   pistas.reiniciar();   // la marca de la pista ya no apunta a nada
@@ -501,8 +506,15 @@ function finishPuzzle(){
   document.getElementById('hint-btn').disabled = true;
   const puzzle = currentPuzzle();
   const alreadySolved = isSolved(puzzle.id);
-  if(!missedThisPuzzle && !usedHintThisPuzzle) bumpStreak(); else resetStreak();
-  setStatus('✅ ¡Jaque mate!', 'ok');
+  /* Lo ya resuelto no suma a la racha: al terminar la categoría, «Volver a
+     empezar» o «Reiniciar» dejaban resolver el mismo mate una y otra vez, y
+     la racha subía sin tope. El repaso sí suma (lo que está en la cola ya se
+     resolvió, y vuelve solo cuando toca), una vez por visita. Un error la
+     sigue cortando siempre. */
+  const limpio = !missedThisPuzzle && !usedHintThisPuzzle;
+  const suma = limpio && (!alreadySolved || currentCategory === REPASO) && bumpStreak(puzzle.id);
+  if(!limpio) resetStreak();
+  setStatus('✅ ¡Jaque mate!' + (limpio && !suma ? ' Ya lo habías resuelto: no suma a la racha.' : ''), 'ok');
   // La cola de repaso: lo que costó entra, lo que se repasa se reprograma. Lo
   // limpio a la primera no entra nunca. Repasar no vuelve a registrar nada:
   // lo que está en la cola ya se resolvió (y contó) una vez.
@@ -637,3 +649,5 @@ requireLoginThenGate();
    y el número de fila a la izquierda, para que se entienda hacia dónde avanza la
    posición. Se repintan solas cada vez que la página redibuja el tablero. */
 if (window.Coordenadas) Coordenadas.aplicar(document.getElementById('board'));
+
+/*! rev bfb5bbb0d2d82f9f */

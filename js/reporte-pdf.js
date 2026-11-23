@@ -23,7 +23,8 @@
  *    son nada—, y confundirlos se come justo esos signos sin avisar. Lo que
  *    no tiene dibujo (un emoji) se reemplaza en vez de desaparecer.
  *
- * La marca de agua se dibuja en TODAS las páginas, con el logo en escala de
+ * La marca de agua se dibuja en TODAS las páginas (la de Ajedrez Integral si
+ * el documento no trae otra: ver generar()), con el logo en escala de
  * grises y su canal alfa aparte (/SMask). Sin el alfa, la imagen taparía el
  * texto con un rectángulo blanco.
  *
@@ -36,6 +37,14 @@
  *                        blanco. El color tiene que dar 4,5 contra el blanco:
  *                        lo mide quien arma el documento.
  * Sin ellas, el PDF sale como siempre (los reportes de actividades).
+ *
+ *   documento.pagina   → (n, total) => texto: el número de página en otro
+ *                        idioma («Page 1 of 2»). Sin él, «Página 1 de 2». *
+ * ReportePDF.deImagen({ jpeg, ancho, alto, horizontal, titulo, autor }) arma
+ * un PDF de una página con esa imagen de borde a borde (el diploma del
+ * Centroamericano): la imagen ya trae su marca de agua. Con
+ * { paginas: [{ jpeg, ancho, alto }, …], horizontal, titulo, autor }, una
+ * página por imagen (todos los diplomas de una delegación).
  */
 window.ReportePDF = (function () {
   "use strict";
@@ -199,37 +208,82 @@ window.ReportePDF = (function () {
      celdas no parten en varios renglones a propósito — se recortan. Una tabla
      de informe con celdas de tres líneas se vuelve ilegible, y lo largo va en
      los párrafos. */
-  Lienzo.prototype.tabla = function (encabezados, filas, anchos) {
+  Lienzo.prototype.tabla = function (encabezados, filas, anchos, altoFila, opciones) {
     const tam = 9;
-    const alto = 16;
+    // `opciones` (todas opcionales; sin ellas la tabla es la de siempre): `envolver` parte las celdas largas en varios renglones en vez de
+    // recortarlas (la fila crece) —también el encabezado, que entonces no pierde ninguna palabra—, `negritas` es la lista de
+    // columnas que van en negrita (la que dice «qué» es cada línea) y `cebra` sombrea una fila sí y otra no, para seguirla
+    // con la vista cuando las filas crecen.
+    const op = opciones || {};
+    const LINEA = 11;
+    // `altoFila`: una tabla para llenar a mano (una hoja de resultados en papel) pide filas más altas.
+    const alto = altoFila || 16;
     const total = anchos.reduce((a, b) => a + b, 0);
     const escala = this.anchoUtil() / total;
     const cols = anchos.map((a) => a * escala);
+    // Con `envolver`, ninguna palabra se parte ni se sale de su columna: cada columna llega al menos a su palabra más
+    // larga (encabezado o celda) y lo que le falta lo ceden las demás, en proporción a lo que les sobra.
+    if (op.envolver) {
+      const minimo = cols.map((_, i) => 8 + Math.max(0, ...[encabezados[i]].concat(filas.map((f) => f[i])).flatMap((t) =>
+        String(t == null ? "" : t).split(/\s+/).map((w) => anchoDe(w, tam, !!(op.negritas && op.negritas.indexOf(i) >= 0) || t === encabezados[i])))));
+      for (let vuelta = 0; vuelta < 6; vuelta++) {
+        const fijas = cols.map((c, i) => c < minimo[i]);
+        if (!fijas.some(Boolean)) break;
+        fijas.forEach((f, i) => { if (f) cols[i] = minimo[i]; });
+        const libres = cols.reduce((t, c, i) => t + (fijas[i] ? 0 : c), 0);
+        const queda = this.anchoUtil() - cols.reduce((t, c, i) => t + (fijas[i] ? c : 0), 0);
+        if (libres <= 0 || queda <= 0) break;
+        cols.forEach((c, i) => { if (!fijas[i]) cols[i] = c * queda / libres; });
+      }
+    }
 
+    const titulos = encabezados.map((h, i) => {
+      const l = op.envolver ? renglones(String(h == null ? "" : h), cols[i] - 8, tam, true).filter((t) => t !== "") : [recortar(h, cols[i] - 8, tam, true)];
+      return l.length ? l : [""];
+    });
+    const extraEnc = (Math.max.apply(null, titulos.map((l) => l.length)) - 1) * LINEA;
     const pintarEncabezado = () => {
-      this.espacio(alto * 2);
+      this.espacio(alto * 2 + extraEnc);
       this.y -= alto;
-      this.ops.push("0.93 0.95 0.97 rg " + MARGEN + " " + (this.y - 4).toFixed(2) + " " +
-        this.anchoUtil().toFixed(2) + " " + alto + " re f");
+      this.ops.push("0.93 0.95 0.97 rg " + MARGEN + " " + (this.y - 4 - extraEnc).toFixed(2) + " " +
+        this.anchoUtil().toFixed(2) + " " + (alto + extraEnc) + " re f");
       let x = MARGEN + 4;
-      encabezados.forEach((h, i) => {
-        this.ops.push("BT /FB " + tam + " Tf 0.10 0.16 0.24 rg 1 0 0 1 " + x.toFixed(2) + " " +
-          this.y.toFixed(2) + " Tm (" + escapar(recortar(h, cols[i] - 8, tam, true)) + ") Tj ET");
+      titulos.forEach((l, i) => {
+        l.forEach((t, k) => {
+          this.ops.push("BT /FB " + tam + " Tf 0.10 0.16 0.24 rg 1 0 0 1 " + x.toFixed(2) + " " +
+            (this.y - k * LINEA).toFixed(2) + " Tm (" + escapar(t) + ") Tj ET");
+        });
         x += cols[i];
       });
-      this.y -= 6;
+      this.y -= 6 + extraEnc;
     };
 
     pintarEncabezado();
+    let n = 0;
     for (const fila of filas) {
-      if (this.y - alto < MARGEN + 30) { this.cerrarPagina(); pintarEncabezado(); }
+      // Los renglones de cada celda: uno solo (recortado) o, con `envolver`, los que haga falta.
+      const celdas = fila.map((celda, i) => {
+        const neg = !!(op.negritas && op.negritas.indexOf(i) >= 0);
+        const lineas = op.envolver ? renglones(String(celda == null ? "" : celda), cols[i] - 8, tam, neg).filter((l) => l !== "") : [recortar(celda, cols[i] - 8, tam, neg)];
+        return { neg, lineas: lineas.length ? lineas : [""] };
+      });
+      const extra = (Math.max.apply(null, celdas.map((c) => c.lineas.length)) - 1) * LINEA;
+      if (this.y - alto - extra < MARGEN + 30) { this.cerrarPagina(); pintarEncabezado(); }
+      const arriba = this.y;
       this.y -= alto;
+      if (op.cebra && n++ % 2 === 1) {
+        this.ops.push("0.965 0.973 0.984 rg " + MARGEN + " " + (this.y - extra - 5).toFixed(2) + " " +
+          this.anchoUtil().toFixed(2) + " " + (arriba - this.y + extra).toFixed(2) + " re f");
+      }
       let x = MARGEN + 4;
-      fila.forEach((celda, i) => {
-        this.ops.push("BT /FN " + tam + " Tf 0.20 0.25 0.32 rg 1 0 0 1 " + x.toFixed(2) + " " +
-          this.y.toFixed(2) + " Tm (" + escapar(recortar(celda, cols[i] - 8, tam, false)) + ") Tj ET");
+      celdas.forEach((c, i) => {
+        c.lineas.forEach((l, k) => {
+          this.ops.push("BT /" + (c.neg ? "FB" : "FN") + " " + tam + " Tf " + (c.neg ? "0.10 0.16 0.24" : "0.20 0.25 0.32") + " rg 1 0 0 1 " + x.toFixed(2) + " " +
+            (this.y - k * LINEA).toFixed(2) + " Tm (" + escapar(l) + ") Tj ET");
+        });
         x += cols[i];
       });
+      this.y -= extra;
       this.ops.push("0.90 0.92 0.95 RG 0.5 w " + MARGEN + " " + (this.y - 5).toFixed(2) + " m " +
         (A4.ancho - MARGEN).toFixed(2) + " " + (this.y - 5).toFixed(2) + " l S");
     }
@@ -284,6 +338,13 @@ window.ReportePDF = (function () {
   /* ------------------------------------------------------------ armado */
 
   async function generar(documento) {
+    /* Todo PDF del sitio sale con la marca de agua de Ajedrez Integral: quien
+       no la pide (documento.marca sin poner) la recibe igual, si la página
+       cargó js/marca-agua.js. Quien pone otra (el logo de una academia) o
+       null a propósito, se queda con lo suyo. Sin conexión, sale sin ella. */
+    if (documento.marca === undefined && window.MarcaAgua) {
+      try { documento = Object.assign({}, documento, { marca: await window.MarcaAgua.preparar() }); } catch (e) { /* sin marca */ }
+    }
     const doc = new Constructor();
     const recursos = { imagenes: {} };
     const lienzo = new Lienzo(doc, recursos);
@@ -367,7 +428,7 @@ window.ReportePDF = (function () {
       // El pie, en todas: quién lo hizo y en qué página va.
       contenido += "BT /FN 8 Tf 0.45 0.50 0.56 rg 1 0 0 1 " + MARGEN + " " + (MARGEN - 18) + " Tm (" +
         escapar(documento.pie || "") + ") Tj ET\n";
-      const num = "Página " + (i + 1) + " de " + total;
+      const num = documento.pagina ? documento.pagina(i + 1, total) : "Página " + (i + 1) + " de " + total;
       contenido += "BT /FN 8 Tf 0.45 0.50 0.56 rg 1 0 0 1 " +
         (A4.ancho - MARGEN - anchoDe(num, 8, false)).toFixed(2) + " " + (MARGEN - 18) + " Tm (" +
         escapar(num) + ") Tj ET\n";
@@ -454,7 +515,7 @@ window.ReportePDF = (function () {
         for (const item of bloque.items) lienzo.parrafo("- " + item, 10, false, 12);
       } else if (bloque.tipo === "tabla") {
         lienzo.tabla(bloque.encabezados, bloque.filas, bloque.anchos ||
-          bloque.encabezados.map(() => 1));
+          bloque.encabezados.map(() => 1), bloque.altoFila, { envolver: bloque.envolver, negritas: bloque.negritas, cebra: bloque.cebra });
       } else if (bloque.tipo === "foto") {
         const nombre = idPorFoto.get(bloque.foto);
         if (nombre) {
@@ -462,6 +523,7 @@ window.ReportePDF = (function () {
           if (bloque.pie) lienzo.parrafo(bloque.pie, 9, false, 0, 0.45);
         }
       } else if (bloque.tipo === "separador") lienzo.linea(acento);
+      else if (bloque.tipo === "salto" && lienzo.ops.length) lienzo.cerrarPagina(); // la hoja siguiente (una planilla por jugador)
     }
   }
 
@@ -474,5 +536,36 @@ window.ReportePDF = (function () {
     return [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => (v / 255).toFixed(3)).join(" ");
   }
 
-  return { generar: generar, _renglones: renglones, _aLatin1: aLatin1, _anchoDe: anchoDe, _aRgb: aRgb };
+  /* Una sola imagen como página entera (un diploma): A4 de pie o acostada, sin
+     márgenes, pie ni marca de agua aparte, porque la imagen ya trae la suya
+     (la dibuja quien la arma, con js/tabla-imagen.js). La imagen va en JPEG,
+     como las fotos de generar(). */
+  function deImagen(imagen) {
+    const doc = new Constructor();
+    const ancho = imagen.horizontal ? A4.alto : A4.ancho, alto = imagen.horizontal ? A4.ancho : A4.alto;
+    const lista = Array.isArray(imagen.paginas) && imagen.paginas.length ? imagen.paginas : [imagen];
+    const paginasId = doc.nuevo(null);
+    const hojas = lista.map((img) => {
+      const foto = doc.nuevo({
+        diccionario: "<< /Type /XObject /Subtype /Image /Width " + img.ancho + " /Height " + img.alto +
+          " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + img.jpeg.length + " >>",
+        flujo: img.jpeg,
+      });
+      const contenido = doc.nuevo({ diccionario: "<< /Length @@ >>",
+        flujo: bytesDeTexto("q " + ancho.toFixed(2) + " 0 0 " + alto.toFixed(2) + " 0 0 cm /Im1 Do Q\n") });
+      return doc.nuevo({
+        diccionario: "<< /Type /Page /Parent " + paginasId + " 0 R /MediaBox [0 0 " + ancho + " " + alto + "]" +
+          " /Resources << /XObject << /Im1 " + foto + " 0 R >> >> /Contents " + contenido + " 0 R >>",
+      });
+    });
+    doc.objetos[paginasId] = { diccionario: "<< /Type /Pages /Count " + hojas.length + " /Kids [" + hojas.map((h) => h + " 0 R").join(" ") + "] >>" };
+    const catalogo = doc.nuevo({ diccionario: "<< /Type /Catalog /Pages " + paginasId + " 0 R >>" });
+    const info = doc.nuevo({ diccionario: "<< /Title (" + escapar(imagen.titulo || "") + ") /Author (" +
+      escapar(imagen.autor || "") + ") /Creator (Ajedrez Integral) >>" });
+    return ensamblar(doc, catalogo, info);
+  }
+
+  return { generar: generar, deImagen: deImagen, _renglones: renglones, _aLatin1: aLatin1, _anchoDe: anchoDe, _aRgb: aRgb };
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

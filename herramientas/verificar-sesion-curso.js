@@ -518,7 +518,7 @@ async function pruebaTipos(browser) {
   // Habilidades es una tarjeta de la pestaña Entrenamientos (js/clase-entrenamientos.js).
   await page.click('#entrenos-body [data-entreno="tipos"]', { timeout: 30000 });
   await page.waitForSelector("#tipos-body button", { timeout: 30000 });
-  igual("los diecinueve tipos", await page.$$eval("#tipos-body > div > button", (b) => b.length), 19);
+  igual("los veinte tipos", await page.$$eval("#tipos-body > div > button", (b) => b.length), 20);
 
   async function abrirNivel(nombreTipo, nivel) {
     // Preguntar y Practicar se van a su pestaña: se vuelve a la de Entrenamientos
@@ -1160,3 +1160,5 @@ async function pruebaVistaPreviaEnLote(browser) {
   console.log(fallos ? "\n" + fallos + " comprobación(es) fallaron" : "\nTodo bien.");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

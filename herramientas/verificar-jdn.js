@@ -190,13 +190,22 @@ async function pruebaFicha() {
   cierto("18. parentesco: la madre, no el padre", /\(X\) Madre, \( \)Padre/.test(linea(ps, "18-")), linea(ps, "18-"));
   cierto("19. una atleta no marca nada de paratleta",
     !/\(X\)/.test(linea(ps, "Tipo de discapacidad")) && !/\(X\)/.test(linea(ps, "Perro guía")));
-  igual("20. categoría", linea(ps, "Categoría Deportiva"), "Categoría Deportiva (Deporte colectivo o individual): Individual. Ajedrez U-16");
+  igual("20. categoría", linea(ps, "Categoría Deportiva"), "Categoría Deportiva (Deporte colectivo o individual): U-16");
   igual("recuadro de las pruebas: Clásico, Rápido y Relámpago, sin la categoría",
     texto(xml.slice(xml.indexOf("<w:txbxContent>"), xml.indexOf("</w:txbxContent>"))),
     "Clásico, Rápido, Relámpago.");
   igual("20. «Nombre del equipo»: el comité", linea(ps, "Nombre del equipo").trim(), "Nombre del equipo: CCDR Montes de Oca");
   cierto("la fecha de la firma queda en blanco (se firma a mano)", /^Firmado el día___/.test(linea(ps, "Firmado")));
   igual("en total, 6 «(X)»: condición, documento, estado civil, sexo, lateralidad y parentesco", (ps.join("\n").match(/\(X\)/g) || []).length, 6);
+
+  // CCDR San José: «Categoría Deportiva» lleva el deporte y la categoría, y autoriza a su delegado.
+  const SJ = Object.assign({}, MENOR, { comite: "CCDR San José", autorizadoNombre: "Reynaldo Fernandez Santana", autorizadoRol: "delegado" });
+  const xmlSJ = await (await window.ReporteExcel.abrirZip(ab(Buffer.from(await J.generar(plantilla, SJ, HOY))))).texto("word/document.xml");
+  const psSJ = parrafos(xmlSJ);
+  igual("San José: la categoría lleva «Ajedrez» y nada de «Individual»", linea(psSJ, "Categoría Deportiva"),
+    "Categoría Deportiva (Deporte colectivo o individual): Ajedrez U-16");
+  cierto("San José: autoriza a Reynaldo Fernandez Santana (delegado)",
+    /autorizo a Reynaldo Fernandez Santana \(delegado\) para que/.test(linea(psSJ, "Yo ")), linea(psSJ, "Yo "));
 
   console.log("\n=== La ficha llena (un mayor, paratleta) ===");
   const xml2 = await (await window.ReporteExcel.abrirZip(ab(Buffer.from(await J.generar(plantilla, MAYOR, HOY))))).texto("word/document.xml");
@@ -211,7 +220,7 @@ async function pruebaFicha() {
     /\(X\)Discapacidad visual/.test(disc) && /\(X\) Deterioro en el rango/.test(disc) && (disc.match(/\(X\)/g) || []).length === 2, disc);
   cierto("19. perro guía y silla", /\(X\) sí, \( \) no/.test(linea(ps2, "Perro guía")) && /\(X\) Eléctrica/.test(linea(ps2, "Perro guía")));
   cierto("20. U-20, con las tres pruebas",
-    /Ajedrez U-20$/.test(linea(ps2, "Categoría Deportiva")) &&
+    /individual\): U-20$/.test(linea(ps2, "Categoría Deportiva")) &&
     J.PRUEBAS.every((p) => texto(xml2.slice(xml2.indexOf("<w:txbxContent>"), xml2.indexOf("</w:txbxContent>"))).includes(p)));
 
   console.log("\n=== La fotografía en el punto 3 ===");
@@ -635,7 +644,7 @@ async function pruebaPagina(browser) {
   const fichaXml = await (await window.ReporteExcel.abrirZip(docx.buffer.slice(docx.byteOffset, docx.byteOffset + docx.byteLength))).texto("word/document.xml");
   const fp = parrafos(fichaXml);
   cierto("la ficha que se manda es la llena: U-12, con su tutora y su comité",
-    /Ajedrez U-12$/.test(linea(fp, "Categoría Deportiva")) && /^Yo Marta Ruiz Mora, mayor, divorciada, contadora/.test(linea(fp, "Yo ")) &&
+    /individual\): U-12$/.test(linea(fp, "Categoría Deportiva")) && /^Yo Marta Ruiz Mora, mayor, divorciada, contadora/.test(linea(fp, "Yo ")) &&
     linea(fp, "Nombre del equipo").trim() === "Nombre del equipo: CCDR Barva");
   const zipFicha = await window.ReporteExcel.abrirZip(docx.buffer.slice(docx.byteOffset, docx.byteOffset + docx.byteLength));
   cierto("y lleva adentro la misma foto que se guarda (en JPEG)",
@@ -685,6 +694,55 @@ async function pruebaPagina(browser) {
     await ctx.close();
   }
 
+  // CCDR Pérez Zeledón: sin fotografía, y quien autoriza el tutor es su delegado, fijo.
+  {
+    const { ctx, page, pedidos, errores } = await abrir(browser, { tablas: PERFILES }, () => [200, { ok: true }]);
+    page.__ya = true;
+    await llenarMenor(page);
+    await page.fill("#f-comite", "ccdr perez zeledon");
+    cierto("Pérez Zeledón: no pide la fotografía (no se ve) y lo dice",
+      !(await vis(page, '[data-doc="foto"]')) && await vis(page, "#jdn-nota-foto"));
+    igual("Pérez Zeledón: autoriza a su delegado, ya puesto y sin poder cambiarlo",
+      [await page.inputValue("#f-autorizadoNombre"), await page.inputValue("#f-autorizadoRol"),
+        await page.getAttribute("#f-autorizadoNombre", "readonly") !== null, await page.isDisabled("#f-autorizadoRol")],
+      ["Juan Pablo Camacho Navarro", "delegado", true, true]);
+    await page.setInputFiles("#f-certificacion", { name: "cert.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 prueba") });
+    await page.check("#jdn-acepto");
+    const descarga = page.waitForEvent("download", { timeout: 8000 }).catch(() => null);
+    await page.click("#jdn-guardar");
+    const bajada = await descarga;
+    if (!bajada) console.log("      (error en la página: " + await page.textContent("#jdn-error") + ")");
+    const g = pedidos.find((x) => x.body.action === "guardar");
+    igual("Pérez Zeledón: se manda sin fotografía (la ficha y la certificación)",
+      g && g.body.archivos.map((a) => a.nombre), ["Ficha JDN 2027 - Valeria Solano Ruiz.docx", "Certificación de nacimiento - Valeria Solano Ruiz.pdf"]);
+    const b = g && Buffer.from(g.body.archivos[0].base64, "base64");
+    const xp = b ? await (await window.ReporteExcel.abrirZip(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))).texto("word/document.xml") : "";
+    cierto("Pérez Zeledón: la ficha autoriza a Juan Pablo Camacho Navarro como delegado, sin foto",
+      /autorizo a Juan Pablo Camacho Navarro \(delegado\)/.test(texto(xp)) && !xp.includes("rIdFotoJdn"), texto(xp).match(/autorizo a .{0,60}/));
+    await page.click("#jdn-otra");
+    await page.fill("#f-comite", "CCDR Barva");
+    cierto("al cambiar de comité, vuelve a pedir la foto y el entrenador queda libre",
+      await vis(page, '[data-doc="foto"]') && (await page.inputValue("#f-autorizadoNombre")) === "" &&
+      !(await page.isDisabled("#f-autorizadoRol")) && (await page.$$eval("#f-autorizadoRol option", (os) => os.map((o) => o.value))).join() === "entrenador");
+    cierto("Pérez Zeledón: sin errores en la página", errores.length === 0, errores.join(" | "));
+    await ctx.close();
+  }
+
+  // CCDR San José: autoriza a su delegado, fijo, y pide la foto como cualquier comité.
+  {
+    const { ctx, page, errores } = await abrir(browser, { tablas: PERFILES }, () => [200, { ok: true }]);
+    page.__ya = true;
+    await llenarMenor(page);
+    await page.fill("#f-comite", "CCDR San José");
+    igual("San José: autoriza a su delegado, ya puesto y sin poder cambiarlo",
+      [await page.inputValue("#f-autorizadoNombre"), await page.inputValue("#f-autorizadoRol"),
+        await page.getAttribute("#f-autorizadoNombre", "readonly") !== null, await page.isDisabled("#f-autorizadoRol")],
+      ["Reynaldo Fernandez Santana", "delegado", true, true]);
+    cierto("San José: sigue pidiendo la fotografía", await vis(page, '[data-doc="foto"]') && !(await vis(page, "#jdn-nota-foto")));
+    cierto("San José: sin errores en la página", errores.length === 0, errores.join(" | "));
+    await ctx.close();
+  }
+
   // La sesión cerrada en otro aparato: la función contesta 401 aunque el token parezca bueno.
   {
     const { ctx, page } = await abrir(browser, { yo: "u-admin", tablas: PERFILES },
@@ -719,3 +777,5 @@ function terminar() {
   console.log(fallos ? `\n✗ ${fallos} comprobaciones fallaron` : "\n✓ Todo en orden");
   process.exit(fallos ? 1 : 0);
 }
+
+/*! rev bfb5bbb0d2d82f9f */

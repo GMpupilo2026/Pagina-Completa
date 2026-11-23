@@ -6,14 +6,14 @@
     <link rel="icon" href="img/favicon.svg">
     <title>Tablero — Ajedrez Integral</title>
     <meta name="description" content="Juega una partida contra el motor del sitio, sin cuenta y desde el navegador. Al terminar, revisa tus jugadas y mira dónde estuvieron las imprecisiones.">
-    <link rel="canonical" href="https://ajedrez-integral.com/tablero.html">
+    <link rel="canonical" href="https://ajedrez-integral.com/tablero">
     <!-- Para cuando alguien pega el enlace en WhatsApp, que es por donde se comparte esto. -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ajedrez Integral">
     <meta property="og:locale" content="es_CR">
     <meta property="og:title" content="Tablero — Ajedrez Integral">
     <meta property="og:description" content="Juega una partida contra el motor del sitio, sin cuenta y desde el navegador. Al terminar, revisa tus jugadas y mira dónde estuvieron las imprecisiones.">
-    <meta property="og:url" content="https://ajedrez-integral.com/tablero.html">
+    <meta property="og:url" content="https://ajedrez-integral.com/tablero">
     <meta property="og:image" content="https://ajedrez-integral.com/img/og-ajedrez-integral.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -43,7 +43,7 @@
     <!-- tablero: fin -->
 
 
-<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
 <body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
     <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg">
@@ -110,13 +110,13 @@
                 <div class="flex items-center justify-center gap-4 mb-4">
                     <div class="relative shrink-0 avatar-glow">
                         <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full p-[3px] bg-gradient-to-br from-accent-400 via-accent-500 to-accent-600 shadow-lg">
-                            <img loading="lazy" decoding="async" src="img/oscar-avatar-160.jpg" alt="Oscar Angulo" width="80" height="80" class="w-full h-full rounded-full object-cover border-2 border-white">
+                            <img id="bot-foto" loading="lazy" decoding="async" src="img/oscar-avatar-160.jpg" alt="Oscar Angulo" width="80" height="80" class="w-full h-full rounded-full object-cover border-2 border-white">
                         </div>
                         <span class="absolute -bottom-1 -right-1 bg-brand-800 text-accent-400 text-base sm:text-lg w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center border-2 border-white shadow-md" title="Oscar Angulo">♞</span>
                     </div>
-                    <h1 class="font-serif text-3xl md:text-4xl font-bold text-brand-800 dark:text-white text-left">Juega contra Oscar <span aria-hidden="true">♟️</span></h1>
+                    <h1 id="bot-titulo" class="font-serif text-3xl md:text-4xl font-bold text-brand-800 dark:text-white text-left">Juega contra Oscar <span aria-hidden="true">♟️</span></h1>
                 </div>
-                <p class="text-brand-600 dark:text-brand-300 max-w-2xl mx-auto"><strong class="text-brand-800 dark:text-white">No es un bot cualquiera:</strong> cada jugada que se hace las hice en un tablero real — la tomé de mis propias partidas. Elige tu color, ajusta el nivel y mueve una pieza para empezar. ¿Te atreves a ganarme?</p>
+                <p id="bot-presentacion" class="text-brand-600 dark:text-brand-300 max-w-2xl mx-auto"><strong class="text-brand-800 dark:text-white">No es un bot cualquiera:</strong> cada jugada que se hace las hice en un tablero real — la tomé de mis propias partidas. Elige tu color, ajusta el nivel y mueve una pieza para empezar. ¿Te atreves a ganarme?</p>
                 <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
                     <span class="bg-brand-100 dark:bg-brand-800 text-brand-700 dark:text-brand-200 text-xs sm:text-sm px-3 py-1.5 rounded-full font-semibold">♟️ +30,000 partidas reales</span>
                     <span class="bg-brand-100 dark:bg-brand-800 text-brand-700 dark:text-brand-200 text-xs sm:text-sm px-3 py-1.5 rounded-full font-semibold">🎚️ 3 niveles de dificultad</span>
@@ -226,7 +226,7 @@
             </div>
             <div class="mt-6 bg-white dark:bg-brand-900 rounded-xl shadow-md p-5">
                 <button id="origins-toggle" type="button" class="flex items-center justify-between w-full font-serif font-bold text-brand-800 dark:text-white" aria-expanded="false" aria-controls="origins-panel">
-                    <span>¿De dónde salen las jugadas de Oscar? <span aria-hidden="true" class="text-accent-500">▾</span></span>
+                    <span id="bot-origen-titulo">¿De dónde salen las jugadas de Oscar? <span aria-hidden="true" class="text-accent-500">▾</span></span>
                 </button>
                 <div id="origins-panel" class="hidden mt-3 text-sm text-brand-600 dark:text-brand-300 space-y-1.5"></div>
             </div>
@@ -248,6 +248,8 @@
     </footer>
     <script defer src="js/vendor/chess.js"></script>
     <script defer src="js/oscar-book.js"></script>
+    <script defer src="js/avatar-profe-oscar.js"></script>
+    <script defer src="js/pame-book.js"></script>
     <script defer src="data/oscar-positions.js"></script>
     <script defer src="js/chess-bot.js"></script>
     <script defer src="js/blind-notation.js"></script>
@@ -259,3 +261,5 @@
     <script defer src="js/main.js"></script>
 </body>
 </html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

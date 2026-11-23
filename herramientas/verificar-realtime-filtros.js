@@ -28,7 +28,7 @@ const SIN_FILTRO = {
   "competir.js · game_rooms · INSERT": "la lista de partidas es de todos; nacer una es raro",
   "competir.js · fourplayer_games · INSERT": "ídem, cuatro jugadores",
   "juego-aviso.js · fourplayer_games · INSERT": "los asientos son un jsonb: no hay columna que filtrar; solo la arma quien da clase",
-  "sesion.js · question_answers · *": "solo del lado de quien da clase; una respuesta por alumno y pregunta",
+  "clase-preguntas.js · question_answers · *": "solo del lado de quien da clase; una respuesta por alumno y pregunta",
   "tv.js · game_rooms · *": "pantalla de TV: una o dos abiertas, no una por alumno",
   "tv.js · fourplayer_games · *": "ídem",
   "tv.js · tv_settings · UPDATE": "tabla de una fila",
@@ -75,3 +75,5 @@ for (const clave of Object.keys(SIN_FILTRO)) {
 
 if (fallos) { console.log(`\n${fallos} problema(s).`); process.exit(1); }
 console.log(`  ✓ toda escucha de postgres_changes va filtrada (${Object.keys(SIN_FILTRO).length} excepciones anotadas)`);
+
+/*! rev bfb5bbb0d2d82f9f */

@@ -53,30 +53,31 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # forma confiable por convención de nombre — sí se puede, y ya se hizo,
 # revisando el patrón de cada archivo antes de escribir esta lista.
 PAGINAS = [
-    "admin-jugador.html", "admin.html", "arbitraje.html", "asistencia.html",
+    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "arbitraje.html", "asistencia.html",
     "cartas.html",
-    "ciegos.html", "clases.html", "cobros.html", "concentracion.html",
+    "ciegos.html", "clases.html", "cobros.html", "mensualidades.html", "concentracion.html",
     "configuracion.html", "crazyhouse.html", "cuatro-jugadores.html",
     "duelo.html", "estandar.html", "formularios.html", "ilumina-tablero.html",
-    "informes.html", "inscripciones.html", "juegos.html", "competir.html",
-    "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
+    "informes.html", "inscripciones.html", "sala-admin.html", "juegos.html", "competir.html",
+    "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "mis-partidas.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
     "examen.html", "examenes.html",
-    "planes.html", "proyecto.html", "cuestionarios.html", "cuestionario-tarea.html", "racha-tactica.html", "reportes.html", "sesion.html",
-    "coordinacion.html", "subgrupos.html", "alumno-nuevo.html", "tareas.html",
-    "informe-mensual.html", "supervision.html", "supervisor.html", "academias.html", "tablero-academias.html",
-    "novedades.html", "repasar-clases.html",
+    "planes.html", "proyecto.html", "cuestionarios.html", "tablero-preguntas.html", "maestros-dijeron.html", "cuestionario-tarea.html", "racha-tactica.html", "reportes.html", "sesion.html",
+    "coordinacion.html", "subgrupos.html", "alumno-nuevo.html", "tareas.html", "temporada.html",
+    "informe-mensual.html", "supervision.html", "supervisor.html", "academias.html", "tablero-academias.html", "prospectos.html", "premios-academia.html",
+    "novedades.html", "repasar-clases.html", "audios-clases.html", "camaras.html",
     "tienda.html", "accesos.html",
-    "licencias.html", "seleccion-codicader.html", "desempates.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
+    "licencias.html", "mis-arbitros.html", "arbitro.html", "seleccion-codicader.html", "desempates.html", "variacion-elo.html", "normas-titulo.html", "acta-jde.html", "mesa-arbitro.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
     "encuesta-profesor.html", "satisfaccion.html", "encuestas-curso.html",
-    "justificaciones.html",
+    "justificaciones.html", "ayuda.html",
     "preparacion-rivales.html", "plan-rival.html", "libreta-torneos.html",
+    "historia-ajedrez.html",
     "torneo.html", "torneos.html", "variante.html", "relevo.html", "partida-perdida.html",
     "entreno/4x4.html", "entreno/aprender.html", "entreno/aprende-a-jugar.html", "entreno/coordenadas.html",
     "entreno/desafios.html", "entreno/estudio.html", "entreno/index.html",
     "entreno/mates.html", "entreno/practicas.html", "entreno/temas.html",
     "entreno/visualizacion.html", "entreno/aperturas.html", "entreno/sin-internet.html",
     "entreno/precision-posicional.html", "entreno/tipos.html", "entreno/finales.html",
-    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html",
+    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/oido.html",
     "sonar.html", "batalla-naval.html", "ajedrez-4x8.html",
     "cursos/academia/aperturas-y-defensas.html",
     "cursos/academia/arbitro-nacional.html",
@@ -121,7 +122,10 @@ JUEGO_AVISO_FIN = "<!-- juego-aviso: fin -->"
 #     de ella y no se podía apretar. No daba ningún error —se veía perfecto— y
 #     lo habría descubierto quien quisiera comprar. Encima, "0 alumnos en
 #     línea" no tiene nada que decir en una página de venta.
-SIN_BURBUJA = {"sesion.html", "examen.html", "tienda.html"}
+SIN_BURBUJA = {"sesion.html", "examen.html", "tienda.html", "arbitro.html"}
+# arbitro.html es el panel de una cuenta de árbitro, que no es de la Academia:
+# no tiene profesor a quien anunciarse, ni partidas, ni avisos del profe. Ver
+# «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md.
 
 # Pero en sesion.html el script SÍ va, con `data-solo-anunciar`: no se pinta
 # nada, y el alumno que está en la clase se anuncia a sus profesores. Sin esa
@@ -136,7 +140,7 @@ SOLO_ANUNCIA = {"sesion.html"}
 # te asignó una partida en Juegos" no tiene nada que ver con la clase en vivo
 # que ya ocupa esa pantalla — la única razón por la que sesion.html no lleva
 # burbuja es que YA tiene su propia lista de conectados, y eso no aplica acá.
-SIN_JUEGO_AVISO = {"examen.html"}
+SIN_JUEGO_AVISO = {"examen.html", "arbitro.html"}
 
 # El control del acceso (js/acceso-vigente.js) va en todas menos dos, y las dos
 # por lo mismo: son las que alguien con el acceso vencido TIENE que poder abrir.
@@ -153,7 +157,7 @@ SIN_ACCESO = {"cobros.html", "configuracion.html"}
 ATRIBUCION_EXTRA = {
     "entreno/temas.html": " Ejercicios tomados de la base abierta de Lichess (licencia CC0).",
     "entreno/visualizacion.html": " Ejercicios tomados de la base abierta de Lichess (licencia CC0).",
-    "entreno/tipos.html": " Posiciones tomadas de la base abierta de Lichess (licencia CC0) y de partidas de maestros.",
+    "entreno/tipos.html": " Posiciones tomadas de la base abierta de Lichess (licencia CC0) y de partidas de maestros; las del nivel «El ahogado» de Salva las tablas están sorteadas y comprobadas con chess.js y Stockfish.",
     "entreno/memoria.html": " Posiciones tomadas de la base abierta de Lichess (licencia CC0).",
 }
 
@@ -207,8 +211,8 @@ AYUDA_GUIA = {
     "partidas.html": "archivos", "lector-planilla.html": "archivos",
     "ciegos.html": "accesibilidad",
     "coordinacion.html": "coordinacion", "formularios.html": "coordinacion",
-    "cobros.html": "coordinacion", "reportes.html": "coordinacion",
-    "admin.html": "administracion", "inscripciones.html": "administracion",
+    "cobros.html": "coordinacion", "mensualidades.html": "coordinacion", "reportes.html": "coordinacion",
+    "admin.html": "administracion", "inscripciones.html": "administracion", "sala-admin.html": "administracion",
     "accesos.html": "administracion",
     "asistencia.html": "clase-en-vivo", "subgrupos.html": "tareas",
     "informe-mensual.html": "supervision", "supervision.html": "supervision", "supervisor.html": "supervision",
@@ -216,12 +220,13 @@ AYUDA_GUIA = {
     # Las del día a día del profe que la guía ya cuenta (ver «El «?» de la
     # guía, para el equipo docente»).
     "alumno-nuevo.html": "empezar",
-    "cuestionarios.html": "clase-en-vivo",
+    "cuestionarios.html": "clase-en-vivo", "tablero-preguntas.html": "clase-en-vivo", "maestros-dijeron.html": "clase-en-vivo",
     "proyecto.html": "planes",
-    "cuaderno.html": "informes", "libreta-torneos.html": "informes",
+    "cuaderno.html": "informes", "libreta-torneos.html": "informes", "mis-partidas.html": "informes",
     "calendario.html": "tareas",
     "preparacion-rivales.html": "juegos",
     "repasar-clases.html": "archivos",
+    "audios-clases.html": "archivos",
 }
 AYUDA_CARPETAS = {"entreno/": "entrenamiento", "cursos/academia/": "cursos"}
 AYUDA_INICIO = "<!-- ayuda: inicio -->"
@@ -353,7 +358,7 @@ def juego_aviso(ruta):
 # antitrampa evita. El aviso lo ve al salir del examen, en la página que abra.
 AVISO_PROFE_INICIO = "<!-- aviso-profe: inicio -->"
 AVISO_PROFE_FIN = "<!-- aviso-profe: fin -->"
-SIN_AVISO_PROFE = {"examen.html"}
+SIN_AVISO_PROFE = {"examen.html", "arbitro.html"}
 
 
 def poner_aviso_profe(ruta, s):
@@ -397,16 +402,17 @@ def poner_tanda(ruta, s):
             + TANDA_FIN + s[cierre:])
 
 
-# Las bromas entre compañeros (js/bromas.js): solo en el panel, la tienda de
-# puntos y las páginas de Entrenamiento. Nunca en un examen, en la clase en
-# vivo ni en un torneo, que es donde una broma molesta de verdad. Ver «Retos,
-# marcador, regalos y bromas» en docs/decisiones/puntos-y-premios.md.
+# Las bromas entre compañeros (js/bromas.js): en el panel, la tienda de
+# puntos, las páginas de Entrenamiento y la clase en vivo (ahí solo si el profe
+# las enciende, js/clase-bromas.js). Nunca en un examen ni en un torneo. Ver
+# «Dónde cae una broma y la clase en vivo» en docs/decisiones/puntos-y-premios.md.
 BROMAS_INICIO = "<!-- bromas: inicio -->"
 BROMAS_FIN = "<!-- bromas: fin -->"
 
 
 def lleva_bromas(ruta):
-    return ruta in ("clases.html", "puntos-tienda.html") or ruta.startswith("entreno/")
+    return (ruta in ("clases.html", "puntos-tienda.html", "sesion.html")
+            or (ruta.startswith("entreno/") and ruta != "entreno/diagnostico.html"))
 
 
 def poner_bromas(ruta, s):
@@ -459,7 +465,11 @@ GUARDIA_INICIO = "<!-- guardia: inicio -->"
 GUARDIA_FIN = "<!-- guardia: fin -->"
 # cobros.html no manda al login: sin sesión enseña su propia tarjeta de
 # «Iniciar sesión», a propósito (es la puerta para arreglar un pago).
-SIN_GUARDIA = {"cobros.html"}
+# Batalla naval y «Aprende a jugar» tampoco: durante el Centroamericano 2026 se
+# juegan sin cuenta si se llega desde su ficha «Mientras esperas»
+# (js/invitado-centroamericano.js); fuera de eso, su propio script manda al
+# login como siempre.
+SIN_GUARDIA = {"cobros.html", "batalla-naval.html", "entreno/aprende-a-jugar.html"}
 
 
 def proyecto_supabase():
@@ -492,7 +502,7 @@ def guardia():
     login solo acepta un `next` que termine en .html, así que se le devuelve
     la extensión. El login va con ruta absoluta por lo mismo: una relativa
     cambiaría con la profundidad de la carpeta."""
-    return (GUARDIA_INICIO + "<script>(function(){try{if(window.sb||localStorage.getItem("
+    return (GUARDIA_INICIO + "<script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("
             + json.dumps("sb-" + proyecto_supabase() + "-auth-token") + "))return;}catch(e){return;}"
             + "try{window.stop()}catch(e){}"
             + "var p=location.pathname.replace(/^\\/+/,'');"
@@ -642,13 +652,21 @@ MIGAS_FIN = "<!-- migas: fin -->"
 NOMBRE_Y_PADRE = {
     "clases.html": ("Academia", None),
     "admin.html": ("Administración", "clases.html"),
-    "admin-jugador.html": ("Base de datos de jugadores", "admin.html"),
+    "admin-jugador.html": ("Ficha del jugador federado", "clases.html"),
+    "pareo-dgt.html": ("Pareo para DGT", "clases.html"),
+    "gafetes.html": ("Creación de gafetes", "admin.html"),
+    "metropolitano-inscritos.html": ("Inscritos al Metropolitano 2026", "admin.html"),
+    "metropolitano-acreditacion.html": ("Acreditación del Metropolitano 2026", "metropolitano-inscritos.html"),
+    "admin-pareo.html": ("Moderación de Pareo Integral", "admin.html"),
     "inscripciones.html": ("Inscripciones a torneos", "admin.html"),
+    "sala-admin.html": ("Sala de arena", "admin.html"),
     "novedades.html": ("Actualizaciones", "admin.html"),
+    "camaras.html": ("Varias cámaras", "admin.html"),
     "arbitraje.html": ("Examen de arbitraje", "clases.html"),
     "asistencia.html": ("Asistencia presencial", "clases.html"),
     "ciegos.html": ("Ciegos", "clases.html"),
-    "cobros.html": ("Cobros", "clases.html"),
+    "mensualidades.html": ("Cobros", "clases.html"),
+    "cobros.html": ("Recibos y cobros anteriores", "mensualidades.html"),
     "configuracion.html": ("Configuración", "clases.html"),
     "formularios.html": ("Formularios de inscripción", "clases.html"),
     "informes.html": ("Informes", "clases.html"),
@@ -658,15 +676,19 @@ NOMBRE_Y_PADRE = {
     "logros.html": ("Logros", "clases.html"),
     "puntos-tienda.html": ("Tienda de puntos", "clases.html"),
     "cuaderno.html": ("Mi cuaderno", "clases.html"),
+    "mis-partidas.html": ("Mis partidas", "clases.html"),
     "calendario.html": ("Mi calendario", "clases.html"),
     "reto-ejercicios.html": ("Retos de ejercicios", "competir.html"),
     "partidas.html": ("Archivos", "clases.html"),
     "repasar-clases.html": ("Repasar mis clases", "clases.html"),
+    "audios-clases.html": ("Audios de las clases", "clases.html"),
     "examenes.html": ("Exámenes", "clases.html"),
     "examen.html": ("Examen", "examenes.html"),
     "planes.html": ("Planes de clase", "clases.html"),
     "proyecto.html": ("Proyecto", "clases.html"),
     "cuestionarios.html": ("Cuestionarios", "clases.html"),
+    "tablero-preguntas.html": ("Tablero de preguntas", "cuestionarios.html"),
+    "maestros-dijeron.html": ("100 maestros dijeron", "cuestionarios.html"),
     "racha-tactica.html": ("Racha táctica", "clases.html"),
     "reportes.html": ("Reportes de actividades", "clases.html"),
     "sesion.html": ("Sesión en vivo", "clases.html"),
@@ -674,16 +696,25 @@ NOMBRE_Y_PADRE = {
     "subgrupos.html": ("Subgrupos", "clases.html"),
     "alumno-nuevo.html": ("Crear cuenta de alumno", "clases.html"),
     "tareas.html": ("Tareas", "clases.html"),
+    "temporada.html": ("Plan de temporada", "tareas.html"),
     "informe-mensual.html": ("Informe mensual", "clases.html"),
     "supervision.html": ("Supervisión", "clases.html"),
     "supervisor.html": ("Panel de supervisión", "clases.html"),
     "academias.html": ("Academias", "clases.html"),
+    "prospectos.html": ("Interesados", "clases.html"),
+    "premios-academia.html": ("Premios de la academia", "clases.html"),
     "tablero-academias.html": ("Tablero por academia", "clases.html"),
     "tienda.html": ("Tienda", "clases.html"),
     "accesos.html": ("Accesos y cupos", "clases.html"),
     "licencias.html": ("Licencias de herramientas", "clases.html"),
+    "mis-arbitros.html": ("Mis árbitros", "clases.html"),
+    "arbitro.html": ("Mis herramientas", "clases.html"),
     "seleccion-codicader.html": ("Selección por parámetros", "clases.html"),
     "desempates.html": ("Desempates explicados", "clases.html"),
+    "variacion-elo.html": ("Variación de Elo del torneo", "clases.html"),
+    "normas-titulo.html": ("Normas de título", "clases.html"),
+    "acta-jde.html": ("Acta e informe arbitral JDE", "clases.html"),
+    "mesa-arbitro.html": ("Mesa del árbitro", "clases.html"),
     "jdn-comites.html": ("Resultados JDN por comité", "clases.html"),
     "universidades.html": ("Resultados universitarios por universidad", "clases.html"),
     "torneos-universitarios.html": ("Torneos universitarios de Costa Rica", "universidades.html"),
@@ -691,10 +722,12 @@ NOMBRE_Y_PADRE = {
     "arbitros-cr.html": ("Árbitros de Costa Rica", "clases.html"),
     "encuesta-profesor.html": ("¿Cómo van tus clases?", "clases.html"),
     "justificaciones.html": ("Justificaciones de ausencia", "clases.html"),
+    "ayuda.html": ("Ayuda", "clases.html"),
     "satisfaccion.html": ("Satisfacción con los profesores", "clases.html"),
     "encuestas-curso.html": ("Encuestas anónimas de cursos", "clases.html"),
     "preparacion-rivales.html": ("Preparación de rivales", "clases.html"),
     "plan-rival.html": ("Tu plan contra un rival", "tareas.html"),
+    "historia-ajedrez.html": ("La historia del ajedrez", "clases.html"),
     "libreta-torneos.html": ("Libreta de torneos", "competir.html"),
     "cuestionario-tarea.html": ("Cuestionario", "tareas.html"),
     "torneos.html": ("Torneos", "competir.html"),
@@ -736,6 +769,7 @@ NOMBRE_Y_PADRE = {
     "entreno/tipos.html": ("Habilidades", "clases.html"),
     "entreno/finales.html": ("Finales contra la máquina", "clases.html"),
     "entreno/memoria.html": ("Memoria", "clases.html"),
+    "entreno/oido.html": ("De oído", "clases.html"),
     "entreno/estilo.html": ("Tu estilo de juego", "clases.html"),
     "cursos/academia/index.html": ("Mis cursos", "clases.html"),
 }
@@ -839,6 +873,29 @@ def poner_atajo(ruta, s):
             + ATAJO_FIN + s[cierre:])
 
 
+# Los enlaces «Más detalle en la guía» de ayuda.html (y de cualquier página
+# que los use) van por el `id` del capítulo: `<a data-capitulo="tareas" …>`.
+# El número del ancla se escribe acá, con la misma cuenta que el «?», así que
+# reordenar la guía no deja un enlace apuntando al capítulo de al lado, y un
+# `id` que no existe hace fallar el script. Ver «La ayuda de la Academia, una
+# parte por rol» en docs/decisiones/cuentas-y-formularios.md.
+CAPITULO_RE = re.compile(r'<a data-capitulo="([a-z0-9-]+)" href="[^"]*"')
+
+
+def poner_capitulos(ruta, s):
+    global CAPITULOS
+    if CAPITULOS is None:
+        CAPITULOS = capitulos_de_la_guia()
+    arriba = "../" * ruta.count("/")
+
+    def cambiar(m):
+        cap = m.group(1)
+        if cap not in CAPITULOS:
+            raise SystemExit(f"❌ {ruta}: el capítulo «{cap}» no está en herramientas/guia/contenido.json.")
+        return f'<a data-capitulo="{cap}" href="{arriba}guia-del-profesor-accesible.html#cap-{CAPITULOS[cap][0]}"'
+    return CAPITULO_RE.sub(cambiar, s)
+
+
 def procesar(ruta):
     ruta_abs = os.path.join(RAIZ, ruta)
     s = open(ruta_abs, encoding="utf-8").read()
@@ -867,6 +924,7 @@ def procesar(ruta):
     s = poner_marca(ruta, s)
     s = poner_ayuda(ruta, s)
     s = poner_atajo(ruta, s)
+    s = poner_capitulos(ruta, s)
 
     if s != original:
         open(ruta_abs, "w", encoding="utf-8").write(s)
@@ -890,3 +948,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# rev bfb5bbb0d2d82f9f

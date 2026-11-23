@@ -50,21 +50,44 @@ const FUNCIONES = {
   "informes-encargados": ["contacto-academia.ts", "remitente-academia.ts", "marca-correo.ts"],
   "cobros-recordatorios": ["usuario-alumno.ts", "contacto-academia.ts", "remitente-academia.ts", "marca-correo.ts", "hora-cr.ts"],
   "mejorar-informe": [],
+  "entrenador-ia": [],
+  // La llamada de voz de la clase en vivo (LiveKit). Ver su cabecera.
+  "clase-llamada": [],
+  // Borra las grabaciones de más de 90 días (verify_jwt en false: la llama pg_cron con el secreto).
+  "clase-grabaciones-limpiar": [],
   // La ficha de los JDN 2027 al Drive (un Apps Script hace de puente). Ver su cabecera.
   "jdn-drive": ["hora-cr.ts"],
   // Pública (verify_jwt en false): ver su cabecera.
   "prueba-gratis": ["usuario-alumno.ts"],
+  // Las cuentas de invitado del Centroamericano (verify_jwt en false: la llama
+  // quien todavía no tiene cuenta; las fechas y el freno los pone la base).
+  // Ver su cabecera.
+  "cuenta-invitado": ["usuario-alumno.ts"],
+  // Las cuentas de árbitro: usuario y contraseña con el mismo usuario de la
+  // Academia (el dominio sin buzón). Ver su cabecera.
+  "arbitro-cuentas": ["usuario-alumno.ts"],
   // La pizarra de la sala de cine: lee chess-results. Ver su cabecera.
   "pizarra-torneo": [],
+  // «Busca a tu jugador», el medallero y los avisos de ronda del
+  // Centroamericano (verify_jwt en false: la revisión la dispara pg_cron con
+  // el secreto). Ver su cabecera.
+  "sala-jugadores": ["webpush.ts"],
   // La calculadora de la selección CODICADER: lee un torneo entero de
   // chess-results, solo con licencia. Ver su cabecera.
   "seleccion-chess-results": [],
+  // Pareo para DGT: el pareo de una ronda de chess-results, solo quien
+  // administra. Ver su cabecera.
+  "pareo-dgt": [],
   // Desempates explicados: lee un torneo individual entero de chess-results
   // (clasificación y partidas ronda a ronda), solo con licencia. El cálculo
   // de los desempates lo hace el navegador (js/pareo/desempates.js). Ver su
   // cabecera.
   "desempates-chess-results": [],
   "explorador-maestros": [],
+  // Los mates básicos del examen de rango Caballo: arbitra la partida contra
+  // el rey solo. Su defensa (defensa-mate.js) la arma herramientas/defensa-mate-armar.js
+  // desde js/tipos-reglas.js y herramientas/lib/finales-dtm.js. Ver su cabecera.
+  "examen-mate": ["defensa-mate.js"],
   // La quiniela de la sala de cine. Ver su cabecera.
   "quiniela": [],
   // El correo al supervisor por un diagnóstico de su enlace (verify_jwt en
@@ -88,6 +111,34 @@ const FUNCIONES = {
   // cuenta (verify_jwt en false), con su propio freno (pareo_elo_frenar).
   // Su lector de ajedrezcostarica.com es compartido con elo-fide.
   "pareo-elo-nacional": ["ajedrezcostarica.ts"],
+  // «Agregar desde una lista de Elo» de Pareo Integral: su lector
+  // (leer-listas.ts) es suyo y vive en su carpeta. Ver su cabecera.
+  "pareo-listas-elo": [],
+  // «Torneos en Pareo Integral»: publicar, la organización, los reportes y
+  // sus correos (verify_jwt en false). Su correos.ts es suyo; la franja de
+  // arriba de los correos es la de siempre. Ver su cabecera.
+  // Los avisos push de quien sigue a un jugador usan el mismo cifrado que
+  // los de la Academia (notificar): una sola copia en _compartido.
+  "pareo-publicar": ["marca-correo.ts", "webpush.ts", "pareo-adjuntos.ts", "toque-vivo.ts"],
+  "notificar": ["webpush.ts"],
+  // Los torneos próximos de ajedrezcostarica.com, una vez al día (pg_cron,
+  // con su secreto). Su leer.ts es suyo. Ver su cabecera.
+  "torneos-externos": [],
+  // Todo lo que habla con la pantalla «Enter Results Online» de chess-results (leer
+  // las mesas, entrar, guardar comprobando, torneos ligados en un grupo) es UNA copia
+  // compartida. «mesa-arbitro» y «centroamericano-clave» exigen sesión y licencia;
+  // «centroamericano-mesa» es pública (verify_jwt en false): ver su cabecera.
+  "mesa-arbitro": ["chess-results-ingreso.ts"],
+  "centroamericano-clave": ["chess-results-ingreso.ts", "avance-ronda.ts", "drive-puente.ts", "lecturas-cache.ts", "inscritos-fed.ts", "fuente-pareo.ts"],
+  "centroamericano-mesas-vivo": ["inscritos-fed.ts"],
+  // El Drive de las inscripciones del Metropolitano 2026: el mismo puente.
+  "metropolitano-drive": ["drive-puente.ts"],
+  // El correo de confirmación de las inscripciones del Metropolitano 2026.
+  "metropolitano-correo": ["envio-resend.ts", "marca-correo.ts"],
+  // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
+  // con él la lectura compartida y sus dos ayudantes.
+  "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],
+  "centroamericano-mesa": ["chess-results-ingreso.ts", "avance-ronda.ts", "drive-puente.ts", "lecturas-cache.ts", "pareos-publicos.ts", "inscritos-fed.ts", "fuente-pareo.ts", "pareo-adjuntos.ts", "toque-vivo.ts"],
 };
 
 function armar(nombre) {
@@ -100,7 +151,9 @@ function armar(nombre) {
     archivos.push({ name: f, content: fs.readFileSync(path.join(dir, f), "utf8") });
   }
 
-  for (const compartido of FUNCIONES[nombre]) {
+  // Una función sin nada compartido no necesita estar en la lista: va con sus archivos.
+  const compartidos = FUNCIONES[nombre] || [];
+  for (const compartido of compartidos) {
     const origen = path.join(COMPARTIDO, compartido);
     if (!fs.existsSync(origen)) throw new Error(`Falta el compartido ${compartido}`);
     if (archivos.some((a) => a.name === compartido)) {
@@ -118,7 +171,7 @@ function armar(nombre) {
   // bienvenida (invitacion-email.ts) trae la franja de marca-correo.ts.
   const index = archivos.find((a) => a.name === "index.ts");
   if (!index) throw new Error(`${nombre} no tiene index.ts`);
-  for (const compartido of FUNCIONES[nombre]) {
+  for (const compartido of compartidos) {
     const loImporta = archivos.some((a) => a.name !== compartido && a.content.includes(`./${compartido}`));
     if (!loImporta) {
       throw new Error(`Ningún archivo de ${nombre} importa "./${compartido}"`);
@@ -127,6 +180,10 @@ function armar(nombre) {
 
   return archivos;
 }
+
+// Lo usa también herramientas/funciones-desplegar.js (el despliegue desde GitHub).
+module.exports = { FUNCIONES, armar };
+if (require.main !== module) return;
 
 const todo = {};
 for (const nombre of Object.keys(FUNCIONES)) todo[nombre] = armar(nombre);
@@ -144,3 +201,5 @@ if (process.argv.includes("--json")) {
   console.log(`\nListo en ${salida}`);
   console.log("Para desplegar: se suben esos archivos a cada función del proyecto AjedrezIntegral.");
 }
+
+/*! rev bfb5bbb0d2d82f9f */

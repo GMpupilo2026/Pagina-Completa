@@ -12,7 +12,8 @@
  *      clasificación y la cruzada se VEN, el TRF que baja la página pasa el
  *      comprobador, y el torneo sigue ahí al recargar.
  *   3. Un nombre con HTML adentro se muestra como texto.
- *   4. Deshacer el emparejamiento de la última ronda la saca, y se vuelve a emparejar igual.
+ *   4. Deshacer el emparejamiento de la última ronda la saca (lo marcado antes de
+ *      emparejarla, ausentes y byes pedidos, sigue marcado) y se vuelve a emparejar igual.
  *   5. El comprobador de la página marca un TRF alterado y da por bueno el propio.
  *   6. El generador al azar abre un torneo entero.
  *   7. Un todos contra todos de 5 (con ronda libre): cada uno juega con todos una vez.
@@ -21,11 +22,13 @@
  *  10. El manual (pareo-manual.html) se ve en el idioma elegido, explica todos
  *      los desempates en los dos idiomas, y la descarga de la línea de comandos está.
  *
+ *      Lo marcado antes de emparejar (ausentes, byes pedidos) sigue marcado al deshacer.
  * Uso:  python3 -m http.server 8777      (desde la raíz del sitio)
  *       node herramientas/verificar-pareo-pagina.js                         */
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
+const P = require("./lib/pareo-pruebas");
 
 const CHROME = process.env.CHROME_PATH || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const BASE = process.env.BASE_URL || process.env.BASE || "http://localhost:8777";
@@ -38,11 +41,12 @@ let fallos = 0;
 const mal = (m) => { console.log("  ✗ " + m); fallos += 1; };
 const bien = (m) => console.log("  ✓ " + m);
 const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detalle : "")));
+const igual = (m, a, b) => ok(JSON.stringify(a) === JSON.stringify(b), m, "esperaba " + JSON.stringify(b) + ", salió " + JSON.stringify(a));
 
 (async () => {
   console.log("=== 1. Los textos ===");
   {
-    const js = fs.readFileSync(path.join(raiz, "js/pareo/pagina.js"), "utf8");
+    const js = require("./lib/pareo-pagina-fuente").leer();   // js/pareo/pagina.js y sus partes
     const html = fs.readFileSync(path.join(raiz, "pareo.html"), "utf8");
     const usadas = new Set([
       ...[...js.matchAll(/\btx\("([A-Za-z0-9_]+)"/g)].map((m) => m[1]),
@@ -60,11 +64,21 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
   const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
+  // Cambiar un resultado ya anotado pide confirmarlo: acá se acepta solo.
+  await p.addInitScript(require("./lib/pareo-pruebas").autoConfirmarCambios);
   const errores = [];
   const afuera = [];
   p.on("pageerror", (e) => errores.push(e.message));
   p.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
-  p.on("request", (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) afuera.push(r.url()); });
+  // Lo único que sale del sitio: la publicación en «Torneos en Pareo
+  // Integral», que es automática al emparejar la ronda 1 (con su doble).
+  const publica = [];
+  await p.route("**/functions/v1/pareo-publicar", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+    body: JSON.stringify({ ok: true, id: "00000000-0000-4000-8000-000000000001", clave: "clave-1" }) }));
+  p.on("request", (r) => {
+    if (/\/functions\/v1\/pareo-publicar$/.test(r.url())) { publica.push(r.url()); return; }
+    if (!r.url().startsWith(BASE) && !r.url().startsWith("data:") && !r.url().startsWith("blob:")) afuera.push(r.url());
+  });
   const visible = (sel) => p.$eval(sel, (n) => n.checkVisibility()).catch(() => false);
   const ficha = (f) => p.click("#pi-f-" + f);
   const leerTorneo = () => p.evaluate(() => {
@@ -103,6 +117,9 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
   await p.dispatchEvent('#pi-form-torneo input[name="nombre"]', "change");
   await p.fill('#pi-form-torneo input[name="rondasTotales"]', "5");
   await p.dispatchEvent('#pi-form-torneo input[name="rondasTotales"]', "change");
+  await p.selectOption('#pi-form-torneo select[name="validoElo"]', "fide");
+  ok(await p.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith("pareo_torneo_v1_") && JSON.parse(localStorage.getItem(k)).validoElo === "fide"), null, { timeout: 5000 }).then(() => true, () => false),
+    "«Válido para Elo» se guarda en el torneo");
   await ficha("rondas");
   {
     const resumen = await p.textContent("#pi-ronda");
@@ -115,6 +132,24 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
   await p.click('#pi-rondas-nav button:has-text("Ronda 2")');
   // Ronda 2: Bruno pide bye de medio punto.
   await p.selectOption('#pi-ronda select[aria-label^="Mena, Bruno"]', "H");
+  // El bye de punto entero pide confirmación (FIDE lo desaconseja): con
+  // «Dejar como estaba» el select vuelve a «Juega»; con el otro botón queda.
+  {
+    const sel = '#pi-ronda select[aria-label^="Brenes, Héctor"]';
+    await p.selectOption(sel, "F");
+    const d = await p.waitForSelector("dialog.avisos-dialogo[open]");
+    const texto = await d.textContent();
+    ok(/FIDE desaconseja el bye de punto entero/.test(texto), "pedir un bye de punto entero avisa que FIDE lo desaconseja", texto.slice(0, 120));
+    await p.click('dialog.avisos-dialogo[open] button:has-text("Dejar como estaba")');
+    await p.waitForFunction((s) => document.querySelector(s).value === "", sel);
+    ok(true, "con «Dejar como estaba» el jugador vuelve a «Juega»");
+    await p.selectOption(sel, "F");
+    await p.click('dialog.avisos-dialogo[open] button:has-text("Dar el bye de punto entero")');
+    await p.waitForFunction(() => !document.querySelector("dialog.avisos-dialogo[open]"));
+    ok((await p.$eval(sel, (e) => e.value)) === "F", "con «Dar el bye de punto entero» el bye queda");
+    await p.selectOption(sel, "");
+    ok(!(await p.$("dialog.avisos-dialogo[open]")), "volver a «Juega» no pregunta nada");
+  }
   await emparejar(2);
   {
     const t = await leerTorneo();
@@ -194,6 +229,21 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
     await p.click('dialog.avisos-dialogo[open] button:has-text("Deshacer el emparejamiento")');
     await p.waitForFunction(() => /Emparejar la ronda 5/.test(document.querySelector("#pi-ronda").textContent));
     ok((await leerTorneo()).rondas.length === 4, "la ronda 5 se va");
+    // Lo marcado antes de emparejar no se pierde al deshacer: Diego no viene a
+    // la ronda 5; se empareja, se deshace (para agregar a alguien que faltaba)
+    // y sigue marcado.
+    await p.click('#pi-ronda button[aria-label="Marcar que Paz, Diego no viene a esta ronda"]');
+    await emparejar(5);
+    await p.click('#pi-ronda button:has-text("Deshacer el emparejamiento")');
+    await p.click('dialog.avisos-dialogo[open] button:has-text("Deshacer el emparejamiento")');
+    await p.waitForFunction(() => /Emparejar la ronda 5/.test(document.querySelector("#pi-ronda").textContent));
+    igual("al deshacer, el ausente marcado antes sigue marcado (Diego «no viene»)",
+      await p.$eval('#pi-ronda select[aria-label^="Paz, Diego"]', (x) => x.value), "Z");
+    await p.reload();
+    await ficha("rondas");
+    await p.click('#pi-rondas-nav button:has-text("Ronda 5")');
+    igual("y sigue después de recargar", await p.$eval('#pi-ronda select[aria-label^="Paz, Diego"]', (x) => x.value), "Z");
+    await p.click('#pi-ronda button[aria-label="Deshacer que Paz, Diego no viene a esta ronda"]');
     await emparejar(5);
     const despues = await leerTorneo();
     const mesas = (R) => R.mesas.map((m) => m.b + "-" + m.n).join(" ");
@@ -202,7 +252,8 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
   }
 
   console.log("=== 5. El comprobador ===");
-  await ficha("archivos");
+  // El comprobador y el generador están en Herramientas, no en Archivos.
+  await ficha("herramientas");
   await p.click("#pi-fpc-este");
   await p.waitForFunction(() => /Correcto|no coinciden|No se pudo/.test(document.querySelector("#pi-fpc-resultado").textContent), null, { timeout: 20000 });
   ok(/Correcto: las 5 rondas/.test(await p.textContent("#pi-fpc-resultado")), "el torneo propio: «Correcto»");
@@ -266,7 +317,7 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
     const raros = await p.$$eval("[data-t]", (ns) => ns.map((n) => [n.dataset.t, n.textContent]));
     const malos = raros.filter(([k, v]) => X.TEXTOS[k] && v !== X.TEXTOS[k][1]).map(([k]) => k);
     ok(!malos.length && (await p.getAttribute("html", "lang")) === "en", "cada [data-t] dice su inglés y <html lang=\"en\">", malos.join(", "));
-    ok((await p.textContent("#pi-f-clasificacion")) === "Standings" && (await p.title()).includes("pairings"), "las fichas y el título también");
+    ok((await p.textContent('#pi-f-clasificacion [data-t="fClasificacion"]')) === "Standings" && (await p.title()).includes("pairings"), "las fichas y el título también");
     await p.reload();
     ok((await p.getAttribute("html", "lang")) === "en", "y el idioma elegido se recuerda al recargar");
     await p.click("#pi-idioma");
@@ -319,7 +370,7 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
 
     console.log("--- La plantilla para la pared ---");
     ok(!(await visible("#pi-plantilla")), "normalmente no se ve en pantalla");
-    await p.click('#pi-ronda button:has-text("Plantilla para la pared")');
+    await P.clicEnMenu(p, '#pi-ronda button:has-text("Plantilla para la pared")');
     const plantilla = await p.textContent("#pi-plantilla");
     ok(plantilla.includes("Ronda 1") && plantilla.includes("Reportes de prueba"), "trae el título de la ronda y el torneo", plantilla);
     ok(!/1-0|0-1/.test(plantilla), "no trae ningún resultado: es para escribirlo a mano", plantilla);
@@ -330,7 +381,7 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
 
     console.log("--- Las planillas para firmar ---");
     ok(!(await visible("#pi-firmas")), "normalmente no se ven en pantalla");
-    await p.click('#pi-ronda button:has-text("Planillas para firmar")');
+    await P.clicEnMenu(p, '#pi-ronda button:has-text("Planillas para firmar")');
     const firmas = await p.textContent("#pi-firmas");
     ok(firmas.includes("Mesa 1") && firmas.includes("Mesa 2"), "una hoja por mesa", firmas);
     ok(/1-0/.test(firmas) && /0-1/.test(firmas), "a diferencia de la plantilla de la pared, SÍ trae el resultado ya anotado", firmas);
@@ -342,7 +393,7 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
 
     console.log("--- Ver desde el celular (QR y enlace de solo lectura) ---");
     ok(!(await visible("#pi-ver-compartir")), "normalmente no se ve");
-    await p.click('#pi-ronda button:has-text("Ver desde el celular")');
+    await P.clicEnMenu(p, '#pi-ronda button:has-text("Ver desde el celular")');
     await p.waitForFunction(() => (document.getElementById("pi-ver-direccion") || {}).textContent?.includes("#ver="), null, { timeout: 10000 });
     ok(await visible("#pi-ver-compartir"), "al pedirlo se ve");
     ok(await p.getAttribute("#pi-ver-qr svg", "aria-label") === "Código QR para ver el torneo desde el celular", "el código tiene nombre para el lector de pantalla");
@@ -362,7 +413,7 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
       ok(texto.includes("Reportes de prueba") && texto.includes("Ronda 1"), "trae el nombre del torneo y la ronda", texto.slice(0, 120));
       ok(/1-0/.test(texto) && /0-1/.test(texto), "con los resultados ya anotados", texto);
       ok(["Alfa, Uno", "Beta, Dos", "Gama, Tres", "Delta, Cuatro"].every((n) => texto.includes(n)), "y la clasificación de los cuatro");
-      ok(afuera.length === 0, "y sigue sin mandar nada a ningún servidor");
+      ok(afuera.length === 0, "y sigue sin mandar nada a ningún servidor (salvo la publicación)");
       const despues = await leerTorneo();
       ok(JSON.stringify(despues) === JSON.stringify(antes), "el modo lectura no toca el torneo guardado en este navegador");
     }
@@ -405,8 +456,9 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
     // Nunca se habla con el Supabase de verdad: dos páginas aparte, cada una
     // con su propio `window.sb` falso, y Node en el medio relevando los
     // mensajes de una a la otra — lo mismo que hace un canal de Broadcast,
-    // sin que nada salga a internet. El organizador solo manda (nunca
-    // escucha); quien mira solo escucha.
+    // sin que nada salga a internet. El organizador manda el estado y
+    // escucha «pedir»; quien mira escucha el estado y manda «pedir» al
+    // entrar.
     const ctxOrg = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
     const pOrg = await ctxOrg.newPage();
     const erroresVivo = [];
@@ -421,18 +473,33 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
         if (cb) cb({ payload: msg.payload });
       }, { nombre, msg }).catch(() => { /* la página del celular ya no está */ });
     });
+    await pOrg.addInitScript(require("./lib/pareo-pruebas").autoConfirmarCambios);
     await pOrg.addInitScript(() => {
-      window.sb = { channel: (nombre) => ({ subscribe() { return this; }, unsubscribe() {}, send(msg) { window.__enviarAlCanal(nombre, msg); return Promise.resolve("ok"); } }) };
+      window.__oyentesOrg = {};
+      window.sb = { channel: (nombre) => ({ on(tipo, filtro, cb) { if (tipo === "broadcast") window.__oyentesOrg[nombre + ":" + filtro.event] = cb; return this; },
+        subscribe() { return this; }, unsubscribe() {}, send(msg) { window.__enviarAlCanal(nombre, msg); return Promise.resolve("ok"); } }) };
     });
     let pVerActual = null;
+    let pedidos = 0;
     function nuevoCelular() {
       return (async () => {
         const ctxVer = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
         const pVer = await ctxVer.newPage();
         pVer.on("pageerror", (e) => erroresVivo.push("celular: " + e));
+        // Lo que manda el celular («pedir») le llega al organizador, si
+        // escucha ese canal.
+        await pVer.exposeFunction("__pedirAlCanal", (nombre, msg) => {
+          pedidos++;
+          return pOrg.evaluate(({ nombre, msg }) => {
+            const cb = (window.__oyentesOrg || {})[nombre + ":" + msg.event];
+            if (cb) cb({ payload: msg.payload });
+          }, { nombre, msg }).catch(() => { /* el organizador ya no está */ });
+        });
         await pVer.addInitScript(() => {
           window.__oyentes = {};
-          window.sb = { channel: (nombre) => ({ on(tipo, filtro, cb) { if (tipo === "broadcast") window.__oyentes[nombre + ":" + filtro.event] = cb; return this; }, subscribe() { return this; }, unsubscribe() {} }) };
+          window.sb = { channel: (nombre) => ({ on(tipo, filtro, cb) { if (tipo === "broadcast") window.__oyentes[nombre + ":" + filtro.event] = cb; return this; },
+            subscribe(cb) { if (cb) setTimeout(() => cb("SUBSCRIBED"), 0); return this; }, unsubscribe() {},
+            send(msg) { window.__pedirAlCanal(nombre, msg); return Promise.resolve("ok"); } }) };
         });
         return { ctxVer, pVer };
       })();
@@ -452,12 +519,19 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
     await pOrg.waitForFunction(() => { const h = document.querySelector("#pi-ronda h2"); return h && h.textContent.startsWith("Emparejamientos de la ronda 1"); });
 
     ok(!(await pOrg.isVisible("#pi-ver-compartir")), "la caja de compartir no se ve hasta pedirla");
-    await pOrg.click('#pi-ronda button:has-text("Ver desde el celular")');
+    await P.clicEnMenu(pOrg, '#pi-ronda button:has-text("Ver desde el celular")');
     ok(await pOrg.isVisible("#pi-ver-compartir") && !(await pOrg.isChecked("#pi-ver-en-vivo")), "se abre con «Actualizar sola» sin marcar: estática por omisión");
 
     await pOrg.check("#pi-ver-en-vivo");
     await pOrg.waitForFunction(() => document.getElementById("pi-ver-en-vivo-estado").textContent === "En vivo.");
-    const direccion1 = await pOrg.textContent("#pi-ver-direccion");
+    // La dirección aparece cuando termina de cargar el QR (PareoQr.cargar):
+    // con la máquina ocupada (el CI de a cuatro) llega después del «En vivo.»,
+    // y leerla antes daba «Generando…».
+    const direccionVivo = async (anterior) => {
+      await pOrg.waitForFunction((a) => { const d = document.getElementById("pi-ver-direccion").textContent; return /#vivo=/.test(d) && d !== a; }, anterior, { timeout: 15000 }).catch(() => {});
+      return pOrg.textContent("#pi-ver-direccion");
+    };
+    const direccion1 = await direccionVivo();
     ok(/#vivo=[a-z0-9]{8}$/.test(direccion1), "la dirección lleva el código del canal, no los datos", direccion1);
     ok(mandados === 1, "al activarlo, manda la foto de ahora una vez", String(mandados));
 
@@ -466,9 +540,11 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
     await pVer.goto(direccion1);
     await pVer.waitForFunction(() => (document.getElementById("pi-ver") || {}).textContent?.trim().length > 0, null, { timeout: 10000 });
 
-    // Lo primero que manda el organizador se pierde (el celular todavía no
-    // estaba escuchando) — a propósito, igual que en la vida real: hace
-    // falta otro cambio para que le llegue algo.
+    // Lo primero que mandó el organizador se perdió (el celular todavía no
+    // estaba escuchando): el celular lo pide al entrar y el organizador se
+    // lo vuelve a mandar, sin esperar otro cambio.
+    await pVer.waitForFunction(() => (document.getElementById("pi-ver") || {}).textContent?.includes("Uno, A"), null, { timeout: 10000 }).catch(() => {});
+    ok(pedidos >= 1 && (await pVer.textContent("#pi-ver")).includes("Uno, A"), "el celular pide el estado al entrar y le llega sin esperar otro cambio", (await pVer.textContent("#pi-ver")) + " · pedidos: " + pedidos);
     await pOrg.selectOption('#pi-ronda table select', "1-0");
     await pVer.waitForFunction(() => (document.getElementById("pi-ver") || {}).textContent?.includes("1-0"), null, { timeout: 10000 });
     const textoVer = await pVer.textContent("#pi-ver");
@@ -483,12 +559,11 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
 
     await pOrg.check("#pi-ver-en-vivo");
     await pOrg.waitForFunction(() => document.getElementById("pi-ver-en-vivo-estado").textContent === "En vivo.");
-    const direccion2 = await pOrg.textContent("#pi-ver-direccion");
+    const direccion2 = await direccionVivo();
     ok(direccion1 === direccion2, "el código del torneo no cambia solo con prender y apagar «en vivo»");
 
     await pOrg.click("#pi-ver-en-vivo-nuevo-codigo");
-    await pOrg.waitForFunction((anterior) => document.getElementById("pi-ver-direccion").textContent !== anterior, direccion2);
-    const direccion3 = await pOrg.textContent("#pi-ver-direccion");
+    const direccion3 = await direccionVivo(direccion2);
     ok(direccion3 !== direccion2 && /#vivo=[a-z0-9]{8}$/.test(direccion3), "«Usar un código nuevo» cambia el código", direccion3);
 
     // Un celular sin nadie del otro lado: avisa que está esperando, no se queda en blanco para siempre.
@@ -514,10 +589,13 @@ const ok = (c, m, detalle) => (c ? bien(m) : mal(m + (detalle ? " — " + detall
   }
 
   console.log("=== 9. Nada sale del sitio ===");
-  ok(!afuera.length, "ninguna petición a otro origen", afuera.slice(0, 3).join(" "));
+  ok(!afuera.length, "ninguna petición a otro origen, salvo la publicación en Torneos en Pareo Integral", afuera.slice(0, 3).join(" "));
+  ok(publica.length > 0, "y el torneo se publicó solo");
   ok(!errores.length, "sin errores en la consola", errores.slice(0, 3).join(" | "));
 
   await browser.close();
   console.log(fallos ? `\n${fallos} comprobaciones fallaron` : "\nTodo bien");
   process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
+
+/*! rev bfb5bbb0d2d82f9f */

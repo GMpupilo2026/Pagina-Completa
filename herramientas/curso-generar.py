@@ -152,13 +152,13 @@ def portada(curso):
     # sin corregirlos deja el curso nuevo compartiéndose con la miniatura y la
     # descripción de "Finales Prácticos", sin que nada avise.
     salida = re.sub(r'<link rel="canonical" href="[^"]*">',
-                    '<link rel="canonical" href="https://ajedrez-integral.com/cursos/%s.html">' % slug, salida)
+                    '<link rel="canonical" href="https://ajedrez-integral.com/cursos/%s">' % slug, salida)
     salida = re.sub(r'<meta property="og:title" content="[^"]*">',
                     '<meta property="og:title" content="%s — Ajedrez Integral">' % escapar(titulo), salida)
     salida = re.sub(r'<meta property="og:description" content="[^"]*">',
                     '<meta property="og:description" content="%s">' % escapar(descripcion_meta), salida)
     salida = re.sub(r'<meta property="og:url" content="[^"]*">',
-                    '<meta property="og:url" content="https://ajedrez-integral.com/cursos/%s.html">' % slug, salida)
+                    '<meta property="og:url" content="https://ajedrez-integral.com/cursos/%s">' % slug, salida)
 
     # Si el curso trae posiciones, la página carga el visor de tableros (el
     # mismo de "Los 100 finales"): chess.js para las reglas, el motor para la
@@ -222,6 +222,45 @@ def partida_html(leccion):
             "</div>" % escapar(leccion["partida"]))
 
 
+def ejercicios_html(lista, titulo):
+    """Las posiciones para resolver ("ejercicios": [...] de la lección o del
+    repaso de un bloque). El tablero, la pista y la solución los pone
+    js/curso-partidas.js a partir del campo `ejercicios` de
+    cursos/protegido/data/<slug>.json, que arma curso-posiciones.js."""
+    if not lista:
+        return ""
+    huecos = "".join(
+        '<div class="cp-ejercicio" data-id="%s">'
+        '<p class="text-xs text-brand-400">Activa JavaScript para resolver el ejercicio en el tablero.</p>'
+        "</div>" % escapar(e["id"]) for e in lista)
+    return ('<h5 class="font-semibold text-brand-800 dark:text-white mt-5">%s</h5>' % escapar(titulo)) + huecos
+
+
+def quiz_html(leccion):
+    """Las preguntas de la lección ("quiz"): el `.cp-quiz` de curso-partidas.js.
+    Una lección con preguntas no se marca terminada hasta contestarlas
+    (js/curso-academia.js)."""
+    q = leccion.get("quiz")
+    if not q:
+        return ""
+    return ('<h5 class="font-semibold text-brand-800 dark:text-white mt-5">Preguntas de la lección</h5>'
+            '<div class="cp-quiz" data-id="%s">'
+            '<p class="text-xs text-brand-400">Activa JavaScript para contestar las preguntas.</p>'
+            "</div>" % escapar(q["id"]))
+
+
+def repaso_html(bloque):
+    """El repaso del bloque: ejercicios que mezclan todos sus temas. Va fuera de
+    los <details> a propósito: js/curso-academia.js cuenta cada <details> de
+    primer nivel como una lección, y el repaso no es una."""
+    r = bloque.get("repaso")
+    if not r or not r.get("ejercicios"):
+        return ""
+    return ('<section class="cp-repaso mt-4 bg-brand-50 dark:bg-brand-800 rounded-lg px-4 py-3" aria-label="%s">'
+            '<p class="text-sm text-brand-600 dark:text-brand-300 leading-relaxed">%s</p>%s</section>'
+            % (escapar(r["titulo"]), escapar(r["texto"]), ejercicios_html(r["ejercicios"], r["titulo"])))
+
+
 # ---------------------------------------------------- fragmento con lecciones
 def protegido(curso):
     slug = curso["slug"]
@@ -236,6 +275,8 @@ def protegido(curso):
             cuerpo = "".join("<p>%s</p>" % escapar(p) for p in l["parrafos"])
             cuerpo += diagramas_html(l)
             cuerpo += partida_html(l)
+            cuerpo += ejercicios_html(l.get("ejercicios"), "Ejercicios para resolver")
+            cuerpo += quiz_html(l)
             cuerpo += "<p><strong>Practica:</strong> %s</p>" % escapar(l["practica"])
             botones = (boton.format(slug=slug, arch=arch, suf=".pptx", texto="📊 Descargar presentación") +
                        boton.format(slug=slug, arch=arch, suf="-ejercicios.pdf", texto="📄 Descargar ejercicios (PDF)"))
@@ -249,9 +290,9 @@ def protegido(curso):
             '                    <div>\n'
             '                        <h4 class="font-serif text-base font-bold text-brand-800 dark:text-white mb-2">Bloque %d · %s</h4>\n'
             '                        <div class="space-y-2">\n                            %s\n'
-            '                        </div>\n'
+            '                        </div>%s\n'
             '                    </div>' % (bloque["n"], escapar(bloque["titulo"]),
-                                            "\n                            ".join(detalles)))
+                                            "\n                            ".join(detalles), repaso_html(bloque)))
     return "\n".join(partes) + "\n"
 
 
@@ -401,7 +442,7 @@ def ejercicios(curso, leccion, destino):
 
 
 # ---------------------------------------------------------------------- main
-def main(slug):
+def main(slug, solo_html=False):
     ruta = os.path.join(RAIZ, "herramientas", "cursos", slug + ".json")
     curso = json.load(open(ruta, encoding="utf-8"))
     total = numerar(curso["bloques"])
@@ -411,6 +452,12 @@ def main(slug):
     with open(os.path.join(RAIZ, "cursos", "protegido", slug + ".html"), "w", encoding="utf-8") as fh:
         fh.write(protegido(curso))
 
+    if solo_html:
+        # --solo-html: el texto de las lecciones no cambió, solo lo interactivo
+        # (ejercicios, preguntas). No se vuelven a escribir las presentaciones
+        # ni los PDF: saldrían iguales por dentro y distintos byte a byte.
+        print("Curso '%s': %d lecciones (solo HTML)" % (curso["titulo"], total))
+        return
     carpeta = os.path.join(RAIZ, "cursos", "recursos", slug)
     os.makedirs(carpeta, exist_ok=True)
     for bloque in curso["bloques"]:
@@ -427,4 +474,7 @@ def main(slug):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "estrategia-en-el-final")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else "estrategia-en-el-final", "--solo-html" in sys.argv)
+
+# rev bfb5bbb0d2d82f9f

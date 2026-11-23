@@ -54,6 +54,28 @@ const LIBRERIAS = [
     cdn: /https?:\/\/[^"']*qrcode[^"']*\.js/,
   },
   {
+    // Las letras de los gafetes, pasadas a curvas (js/gafetes-dibujo.js la
+    // pide recién al abrir gafetes.html): el PDF que va a imprenta no lleva
+    // ninguna fuente, solo los contornos. Ver «Creación de gafetes».
+    nombre: "opentype.js",
+    paquete: "opentype.js",
+    npm: "opentype.js/dist/opentype.min.js",
+    archivo: "js/vendor/opentype.min.js",
+    cdn: /https?:\/\/[^"']*opentype[^"']*\.js/,
+  },
+  {
+    // La voz de la llamada de la clase (js/clase-llamada.js la pide recién
+    // cuando alguien toca «Entrar a la llamada»: pesa 600 kB y la mayoría de
+    // las clases no la usa). Ver «La llamada de voz de la clase». Como
+    // qrcode-generator, su `exports` no deja pedir el archivo por la ruta: el
+    // nombre del paquete resuelve (`require`) justo al UMD.
+    nombre: "LiveKit",
+    paquete: "livekit-client",
+    npm: "livekit-client",
+    archivo: "js/vendor/livekit-client.js",
+    cdn: /https?:\/\/[^"']*livekit-client[^"']*\.js/,
+  },
+  {
     // Lo carga js/errores.js recién cuando hay un error que mandar (ver «Los
     // errores de la gente llegan a Sentry»): nadie más lo pide.
     nombre: "Sentry",
@@ -86,3 +108,5 @@ function contenido(lib) {
 
 module.exports = LIBRERIAS;
 module.exports.contenido = contenido;
+
+/*! rev bfb5bbb0d2d82f9f */

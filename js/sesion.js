@@ -10,7 +10,16 @@
    Es un script clásico (no un módulo), cargado en el mismo lugar donde estaba
    el bloque: corre en el mismo orden y sus `let`/`const` de arriba siguen
    siendo globales, como antes. Ver «El código de las páginas sale del HTML»
-   en docs/decisiones/sitio-e-infraestructura.md. */
+   en docs/decisiones/sitio-e-infraestructura.md.
+
+   Después se partió por herramienta (ver «sesion.js en partes» en
+   docs/decisiones/clase-en-vivo.md): el tablero, los turnos, el proyector, las
+   preguntas, los ejercicios y la práctica viven en js/clase-*.js, que
+   sesion.html carga ANTES que este archivo y que solo declaran. Acá queda el
+   estado compartido, la presencia, el plan, el chat, abrir y cerrar la clase
+   y el arranque. Donde estaba el código de una herramienta queda una línea
+   «→ js/clase-….js» y, si ahí se enganchaban botones, la llamada a su
+   conectar…(), en el mismo lugar: el orden en que corre todo es el de antes. */
 
         // Cada profesor tiene su propio tablero, su propia clase, sus propias
         // preguntas y su propia práctica — completamente independientes de los de
@@ -40,6 +49,16 @@
 
         // El recuadro del Modo Adaptado de cada tablero (js/clase-adaptada.js).
         let claseAcc = null, preguntaAcc = null, practicaAcc = null;
+        // La llamada de voz de la clase (js/clase-llamada.js): null si no se montó.
+        let llamada = null;
+        /* La clase en la que el profe abrió la llamada (game_state.llamada_sesion):
+           está abierta si es la clase abierta de ahora. Al alumno la caja le sale
+           solo entonces, y la base tampoco le da pase sin eso. */
+        let llamadaSesion = null;
+        let llamadaModo = "turno";   // game_state.llamada_modo: quién puede hablar (turno, libre, bloqueada)
+        let llamadaGrabando = false; // game_state.llamada_grabando: el profe graba la llamada en su navegador
+        let llamadaGrupos = null;    // game_state.llamada_grupos: {alumno: n.º de grupo} o null
+        const llamadaAbierta = () => Boolean(llamadaSesion && llamadaSesion === currentOpenSessionId);
         /* Las flechas y los círculos que el profe dibuja, dichos al alumno
            (ClaseAdaptada.vigiaDeMarcas, la misma que usan los invitados): antes se
            pintaban en silencio, y para quien no ve el tablero son la mitad de la
@@ -53,6 +72,11 @@
         let modoControl = false;
         // «Ver como alumno» (sesion.html?como=alumno): el profe ve su propia clase como la ve un alumno, sin mandar nada.
         let vistaPrevia = false;
+        /* Un profesor que además estudia con otro entra a la clase de ese otro
+           como alumno (sesion.html?como_alumno=1&profe=<id>): ve y hace lo que
+           un alumno, no lo de dar clase. Ver «Un profesor también puede ser
+           alumno de otro» en docs/decisiones/permisos-y-roles.md. */
+        let comoAlumnoDeOtro = false;
         /* Quien supervisa (o administra) mirando la clase de un profesor:
            sesion.html?observar=<id>. Solo mira: ni mueve, ni contesta, ni marca
            asistencia, ni cuenta como alumno. Lo que puede leer lo decide la RLS
@@ -126,9 +150,15 @@
             return board.moves().length > 0 && board.game.turn() !== activePlayerColor;
         }
 
+        /* Al recorrer la partida hacia atrás «Deshacer» no se QUITA de la barra
+           (hidden): se queda ocupando su lugar y solo no se ve (invisible, que
+           además lo saca del Tab y del lector). Quitarlo reacomodaba la fila y
+           los botones de las ventanas saltaban de lugar con cada ◀. Ver «La barra
+           del tablero, de solo iconos» en docs/decisiones/clase-en-vivo.md. */
         function updateUndoButton() {
             const btn = document.getElementById("undo-move-btn");
-            btn.classList.toggle("hidden", !canUndoNow() || board.isViewingHistory());
+            btn.classList.toggle("hidden", !canUndoNow());
+            btn.classList.toggle("invisible", board.isViewingHistory());
         }
 
         // ---------- Pestañas del profesor (Mi plan/Táctica/Entrenamientos/Preguntar/Practicar) ----------
@@ -223,350 +253,43 @@
             aplicarModoSencillo(!modoSencillo);
             try { localStorage.setItem(MODO_SENCILLO_KEY, modoSencillo ? "1" : "0"); } catch (e) {}
         });
-
-        // ---------- Historial, variantes y sub-variantes ----------
-        // navegar hacia atrás, explorar líneas alternativas y encadenarlas en sub-variantes,
-        // todo sin tocar la partida hasta que se pulsa "Jugar desde aquí". Los alumnos ven
-        // en su tablero lo que el profesor mira (ver transmitirVista).
-        let variantNodes = [];
-        // Lo que el profe dijo de cada jugada: {"e4 e5": {nag, texto}}, con el
-        // camino desde start_fen como clave (ver js/pgn-clase.js).
-        let comentariosClase = {};
-
-        async function loadVariantTree() {
-            const { data, error } = await sb.from("variant_nodes").select("*").eq("teacher_id", boardOwnerId).order("created_at");
-            if (error) { console.error(error); return; }
-            variantNodes = data || [];
-            renderMoveList();
-        }
-
-        function subscribeVariants() {
-            sb.channel("variant-nodes-changes:" + boardOwnerId)
-                .on("postgres_changes", { event: "*", schema: "public", table: "variant_nodes", filter: "teacher_id=eq." + boardOwnerId }, () => loadVariantTree())
-                .subscribe();
-        }
-
-        async function clearVariantTree() {
-            await sb.from("variant_nodes").delete().eq("teacher_id", boardOwnerId);
-        }
-
-        function topVariantsAtPly(ply) {
-            return variantNodes.filter((v) => v.parent_id === null && v.root_ply === ply);
-        }
-
-        function variantChildrenOf(nodeId) {
-            return variantNodes.filter((v) => v.parent_id === nodeId);
-        }
-
-        function renderVariantNode(node, pathSoFar) {
-            const fullPath = pathSoFar.concat([node.san]);
-            const li = document.createElement("li");
-            li.className = "ml-3 border-l-2 border-accent-400/40 pl-2 mt-0.5";
-            const btn = document.createElement("button");
-            btn.type = "button";
-            const ctx = board.getVariantContext();
-            const isCurrent = board.isViewingHistory() && ctx && ctx.parentNodeId === node.id;
-            btn.className = "px-1 rounded hover:bg-brand-100 dark:hover:bg-brand-800 transition-colors italic text-accent-600 dark:text-accent-400" +
-                (isCurrent ? " bg-accent-500/30 font-bold not-italic" : "");
-            ponerTextoDeJugada(btn, node.san, fullPath);
-            btn.addEventListener("click", () => { board.viewVariantNode(node, fullPath); renderMoveList(); transmitirVista(); });
-            li.appendChild(btn);
-            const children = variantChildrenOf(node.id);
-            if (children.length) {
-                const ul = document.createElement("ul");
-                ul.className = "space-y-0.5";
-                children.forEach((child) => ul.appendChild(renderVariantNode(child, fullPath)));
-                li.appendChild(ul);
-            }
-            return li;
-        }
-
-        function appendVariantsAtPly(listEl, ply, mainlineMoves) {
-            const roots = topVariantsAtPly(ply);
-            if (!roots.length) return;
-            const treeLi = document.createElement("li");
-            treeLi.className = "w-full basis-full";
-            const ul = document.createElement("ul");
-            ul.className = "space-y-0.5 mt-0.5";
-            const basePath = mainlineMoves.slice(0, ply);
-            roots.forEach((node) => ul.appendChild(renderVariantNode(node, basePath)));
-            treeLi.appendChild(ul);
-            listEl.appendChild(treeLi);
-        }
-
-        function makeMoveButton(san, ply) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            const ctx = board.getVariantContext();
-            const isCurrent = board.isViewingHistory() && ctx && ctx.parentNodeId === null && board.viewPath.length === ply;
-            btn.className = "px-1 rounded hover:bg-brand-100 dark:hover:bg-brand-800 transition-colors" +
-                (isCurrent ? " bg-accent-500/30 font-bold text-brand-800 dark:text-white" : "");
-            ponerTextoDeJugada(btn, san, board.moves().slice(0, ply));
-            btn.addEventListener("click", () => { board.viewMainAt(ply); renderMoveList(); transmitirVista(); });
-            return btn;
-        }
-
-        // La jugada con su signo (!, ?…) y un 💬 si tiene comentario, que también
-        // se dice al lector de pantalla (el 💬 solo no le dice nada).
-        /* Las jugadas se guardan como las da chess.js (en inglés) y se muestran
-           en algebraica española («Cf3»), o en palabras para quien no ve. */
-        function jugadasVista(lista, sep) {
-            return (lista || []).map((m) => ComandosTablero.jugadaParaMostrar(m)).join(sep || " ");
-        }
-
-        function ponerTextoDeJugada(btn, san, camino) {
-            const c = PgnClase.comentarioDe(comentariosClase, camino);
-            // Se guarda en inglés (chess.js) y se ve en algebraica española.
-            const vista = ComandosTablero.jugadaParaMostrar(san);
-            btn.textContent = vista + (c && c.nag ? PgnClase.signoDe(c.nag) : "") + (c && c.texto ? " 💬" : "");
-            if (c) {
-                const dicho = [c.nag ? PgnClase.nombreDelSigno(c.nag) : "", c.texto].filter(Boolean).join(": ");
-                btn.title = dicho;
-                btn.setAttribute("aria-label", vista + ", comentada: " + dicho);
-            }
-        }
-
-        function renderMoveList() {
-            const moves = board.moves();
-            const listEl = document.getElementById("move-list");
-            const emptyEl = document.getElementById("move-list-empty");
-            if (!moves.length) {
-                listEl.classList.add("hidden");
-                listEl.classList.remove("flex");
-                emptyEl.classList.remove("hidden");
-                listEl.innerHTML = "";
-            } else {
-                emptyEl.classList.add("hidden");
-                listEl.classList.remove("hidden");
-                listEl.classList.add("flex");
-                listEl.innerHTML = "";
-                appendVariantsAtPly(listEl, 0, moves);
-                for (let i = 0; i < moves.length; i += 2) {
-                    const group = document.createElement("li");
-                    group.className = "flex items-center gap-1";
-                    const numSpan = document.createElement("span");
-                    numSpan.className = "text-brand-450 dark:text-brand-350";
-                    numSpan.textContent = (i / 2 + 1) + ".";
-                    group.appendChild(numSpan);
-                    group.appendChild(makeMoveButton(moves[i], i + 1));
-                    if (moves[i + 1]) group.appendChild(makeMoveButton(moves[i + 1], i + 2));
-                    listEl.appendChild(group);
-                    appendVariantsAtPly(listEl, i + 1, moves);
-                    if (moves[i + 1]) appendVariantsAtPly(listEl, i + 2, moves);
-                }
-            }
-            updateHistoryControls();
-            pintarComentarioDeLaJugada();
-            pintarPlanillaJugadas();
-        }
-
-        /* ---------- Comentar las jugadas ----------
-           El profe le pone un signo y unas palabras a la jugada que está mirando
-           (la de la vista o, si no, la última de la partida). La clase lo ve
-           debajo de su tablero cuando mira esa jugada, y viaja en el PGN. */
-        function caminoQueSeVe() {
-            const v = board.currentView();
-            return v ? v.path : board.moves();
-        }
-
-        let signoElegido = null;
-        let comentarioEditandoDe = null;   // la clave cuyo texto está en el cuadro
-
-        function pintarSignos() {
-            const caja = document.getElementById("comentar-signos");
-            if (!caja) return;
-            if (!caja.childElementCount) {
-                PgnClase.SIGNOS.forEach((s) => {
-                    const b = document.createElement("button");
-                    b.type = "button";
-                    b.dataset.nag = String(s.nag);
-                    b.className = "min-w-[2.25rem] px-2 py-1 rounded-lg border text-sm font-mono font-bold transition-colors";
-                    b.textContent = s.signo;
-                    b.title = s.nombre;
-                    b.setAttribute("aria-label", s.nombre + " (" + s.signo + ")");
-                    b.addEventListener("click", () => { signoElegido = signoElegido === s.nag ? null : s.nag; pintarSignos(); });
-                    caja.appendChild(b);
-                });
-            }
-            caja.querySelectorAll("button").forEach((b) => {
-                const on = Number(b.dataset.nag) === signoElegido;
-                b.setAttribute("aria-pressed", on ? "true" : "false");
-                b.classList.toggle("bg-accent-500", on);
-                b.classList.toggle("text-brand-900", on);
-                b.classList.toggle("border-accent-600", on);
-                b.classList.toggle("border-brand-200", !on);
-                b.classList.toggle("dark:border-brand-700", !on);
-                b.classList.toggle("text-brand-700", !on);
-                b.classList.toggle("dark:text-brand-200", !on);
-            });
-        }
-
-        function pintarComentarioDeLaJugada() {
-            const camino = caminoQueSeVe();
-            const c = camino.length ? PgnClase.comentarioDe(comentariosClase, camino) : null;
-            if (isTeacher) {
-                const caja = document.getElementById("comentar-jugada");
-                if (!caja) return;
-                caja.hidden = !camino.length || board.freeMode;
-                if (caja.hidden) return;
-                document.getElementById("comentar-jugada-cual").textContent = numerarJugadas(camino, camino.length - 1);
-                const k = PgnClase.clave(camino);
-                // Solo se rellena al cambiar de jugada: un eco de Realtime no le
-                // borra al profe lo que está escribiendo.
-                if (k !== comentarioEditandoDe) {
-                    comentarioEditandoDe = k;
-                    signoElegido = c ? c.nag : null;
-                    document.getElementById("comentar-texto").value = c ? c.texto : "";
-                }
-                document.getElementById("comentar-quitar-btn").hidden = !c;
-                pintarSignos();
-                return;
-            }
-            const el = document.getElementById("comentario-profe");
-            if (!el) return;
-            const texto = c ? "📝 Tu profe comentó " + numerarJugadas(camino, camino.length - 1)
-                + (c.nag ? PgnClase.signoDe(c.nag) + " (" + PgnClase.nombreDelSigno(c.nag).toLowerCase() + ")" : "")
-                + (c.texto ? ": " + c.texto : ".") : "";
-            if (claseAcc && texto && el.textContent !== texto) claseAcc.decir(texto.replace("📝 ", ""));
-            el.textContent = texto;   // textContent: el comentario lo escribió una persona
-            el.hidden = !texto;
-        }
-
-        async function guardarComentario(quitar) {
-            const camino = caminoQueSeVe();
-            if (!camino.length) return;
-            const k = PgnClase.clave(camino);
-            const texto = quitar ? "" : document.getElementById("comentar-texto").value.trim().slice(0, 300);
-            const nag = quitar ? null : signoElegido;
-            // Solo se guardan los de jugadas que siguen en el árbol: los de una
-            // línea que ya se borró no tienen dónde ir.
-            const vivos = PgnClase.caminos(board.moves(), variantNodes);
-            vivos.add(k);
-            const nuevos = {};
-            Object.keys(comentariosClase).forEach((x) => { if (vivos.has(x) && x !== k) nuevos[x] = comentariosClase[x]; });
-            if (nag || texto) nuevos[k] = { nag, texto };
-            const { error } = await sb.from("game_state").update({ comentarios: nuevos }).eq("id", myGameStateId);
-            if (error) { console.error(error); setStatus("No se pudo guardar el comentario: " + error.message); return; }
-            comentariosClase = nuevos;
-            comentarioEditandoDe = null;
-            renderMoveList();
-            setStatus(nag || texto ? "📝 Comentario guardado: la clase lo ve debajo de su tablero." : "Comentario quitado.");
-        }
-
-        if (document.getElementById("comentar-guardar-btn")) {
-            document.getElementById("comentar-guardar-btn").addEventListener("click", () => guardarComentario(false));
-            document.getElementById("comentar-quitar-btn").addEventListener("click", () => guardarComentario(true));
-        }
-
-        function updateHistoryControls() {
-            const viewing = board.isViewingHistory();
-            const controls = document.getElementById("history-controls");
-            controls.classList.toggle("hidden", !viewing);
-            controls.classList.toggle("flex", viewing);
-            document.getElementById("history-fork-btn").classList.toggle("hidden", !(viewing && canMoveNow() && puedeReescribirPartida()));
-            updateUndoButton();
-        }
-
-        document.getElementById("history-live-btn").addEventListener("click", () => {
-            board.viewLive();
-            renderMoveList();
-            transmitirVista();
-        });
-
-        /* ---------- Los alumnos ven lo que mira el profesor ----------
-           Cuando el profesor se devuelve a una jugada anterior o recorre una
-           variante, eso no cambia la partida (sigue en game_state.moves), pero la
-           clase tiene que verlo: si no, el profe explica una posición y los alumnos
-           miran otra. Lo que mira se guarda en game_state.vista ({path, parent,
-           root}, o null = la posición en vivo) y cada tablero que sigue la clase lo
-           muestra. Va en la base y no en un mensaje suelto de Realtime para que
-           quien entra tarde, recarga o supervisa vea lo mismo. Solo el profesor la
-           cambia (el trigger protect_game_state_teacher_columns se la revierte a
-           cualquier otro). Ver «Los alumnos siguen lo que mira el profesor» en
-           docs/decisiones/clase-en-vivo.md. */
-        let ultimaVistaEnviada = null;
-        async function transmitirVista() {
-            if (!isTeacher || !myGameStateId) return;
-            const vista = board.currentView();
-            const clave = JSON.stringify(vista);
-            if (clave === ultimaVistaEnviada) return;
-            ultimaVistaEnviada = clave;
-            const { error } = await sb.from("game_state").update({ vista }).eq("id", myGameStateId);
-            if (error) { console.error(error); ultimaVistaEnviada = null; }
-        }
-
-        // "12. Cf3 Cc6 13. e4", o "12… Cc6 13. e4" si arranca con negras.
-        // Las jugadas numeradas y qué muestra el profe: js/clase-adaptada.js,
-        // que también usa la página de los invitados (ver-clase.html).
-        function numerarJugadas(path, desde) {
-            return ClaseAdaptada.numerarJugadas(path, desde, board.startFen);
-        }
-
-        /* La vista que llegó de la base trae lo que el tablero no guarda (de
-           quién es la respuesta que se muestra): se le suma a la que se ve, si
-           es la misma. */
-        let vistaRecibida = null;
-        function vistaQueSeVe() {
-            const v = board.currentView();
-            if (v && vistaRecibida && vistaRecibida.respuesta && JSON.stringify(v.path) === JSON.stringify(vistaRecibida.path)) {
-                return Object.assign({}, v, { respuesta: vistaRecibida.respuesta });
-            }
-            return v;
-        }
-
-        // Qué está mostrando el profe, dicho para el alumno (null = la posición en vivo).
-        function describirVista(vista) {
-            return ClaseAdaptada.describirVista(vista, board.moves(), board.startFen);
-        }
-
-        /* A ciegas: con las piezas ocultas el alumno no tenía nada que seguir.
-           Ahora ve la partida escrita hasta la jugada que se está mirando. */
-        function pintarJugadasACiegas() {
-            const el = document.getElementById("jugadas-a-ciegas");
-            if (!el || isTeacher) return;
-            const camino = board.piecesHidden ? caminoQueSeVe() : [];
-            el.hidden = !board.piecesHidden;
-            el.textContent = !board.piecesHidden ? ""
-                : "🙈 Piezas ocultas: síguela de memoria. " + (camino.length ? "Jugadas: " + numerarJugadas(camino, 0) + "." : "Todavía no hay jugadas: imagina la posición de salida.");
-        }
-
-        function pintarVistaDelProfe() {
-            const el = document.getElementById("vista-profe");
-            if (!el) return;
-            const texto = isTeacher ? null : describirVista(vistaQueSeVe());
-            el.textContent = texto ? texto + " La partida sigue guardada: cuando vuelva al final, la verás de nuevo." : "";
-            el.hidden = !texto;
-        }
-
-        document.getElementById("history-fork-btn").addEventListener("click", async () => {
-            if (!canMoveNow() || !puedeReescribirPartida() || !board.isViewingHistory()) return;
-            const discardedMain = board.forkToView();
-            if (discardedMain && discardedMain.length) {
-                // Archiva la línea en vivo ANTERIOR completa en "Partidas guardadas" para no
-                // perderla: "devolver la jugada sin borrarla, para crear variantes".
-                const tempGame = board.startFen ? new Chess(board.startFen) : new Chess();
-                discardedMain.forEach((m) => tempGame.move(m));
-                await sb.from("saved_games").insert({
-                    pgn: pgnDeLaClase(discardedMain, true),
-                    fen_final: tempGame.fen(),
-                    move_count: discardedMain.length,
-                    title: "Línea anterior (reemplazada por una variante)",
-                    created_by: session.user.id,
-                    datos: datosDeLaClase(discardedMain, true),
-                });
-            }
-            board.setMarks([], []);
-            await pushBoardState();
-            await clearVariantTree(); // las variantes quedaban ancladas a la línea anterior
-            updateTurnIndicator();
-            renderMoveList();
-            if (isTeacher) updateEngineEval();
-            setStatus(discardedMain && discardedMain.length
-                ? "Se guardó la línea anterior en \"Partidas guardadas\" — ahora estás jugando esta variante en vivo."
-                : "Ya puedes jugar desde aquí.");
-        });
+        // → js/clase-tablero.js: el tablero de la clase
+        conectarHistorialYComentarios();
 
         // ---------- Estado compartido del tablero (posición, flechas, control cedido) ----------
+        /* De qué va la clase ahora, para los capítulos de la grabación
+           (clase-llamada.js lo mira cada segundo mientras graba). Gana lo más
+           puntual: una diapositiva, la práctica, la tanda, el calentamiento o el
+           tiempo para pensar tapan al tablero mientras duran; sin nada de eso, el
+           tema es la posición de la que partió la partida (una posición nueva es
+           un capítulo; una jugada, no). `clave` decide si cambió; `texto` es el
+           nombre del capítulo. */
+        function temaDeLaClase() {
+            try {
+                if (typeof presentacionActual !== "undefined" && presentacionActual && presentacionActual.deck) {
+                    const n = presentacionActual.n;
+                    const d = presentacionDatos && Array.isArray(presentacionDatos.diapositivas) ? presentacionDatos.diapositivas[n - 1] : null;
+                    const titulo = d && d.titulo && !/^Diapositiva \d+$/.test(d.titulo) ? ": " + d.titulo : "";
+                    return { clave: "diapositiva:" + presentacionActual.deck + ":" + n, texto: "Diapositiva " + n + titulo };
+                }
+                if (typeof formacionActual !== "undefined" && formacionActual) {
+                    return { clave: "practica:" + (formacionActual.id || formacionActual.titulo), texto: "Práctica" + (formacionActual.titulo ? ": " + formacionActual.titulo : "") };
+                }
+                if (typeof tandaActual !== "undefined" && tandaActual) {
+                    return { clave: "tanda:" + tandaActual.at, texto: "Tanda de ejercicios" + (tandaActual.titulo ? ": " + tandaActual.titulo : "") };
+                }
+                if (typeof calentamientoActual !== "undefined" && calentamientoActual) {
+                    return { clave: "calentamiento:" + calentamientoActual.at, texto: "Calentamiento" + (calentamientoActual.titulo ? ": " + calentamientoActual.titulo : "") };
+                }
+                if (pensarActual && PreguntaClase.estadoPensar(pensarActual)) {
+                    const que = String(pensarActual.texto || "").trim();
+                    return { clave: "pensar:" + pensarActual.at, texto: "Tiempo para pensar" + (que ? ": " + que : "") };
+                }
+                const inicio = board.startFen || "";
+                return { clave: "posicion:" + inicio, texto: inicio ? "Posición nueva en el tablero" : "Partida desde la posición inicial" };
+            } catch (e) { return null; }
+        }
+
         function applyGameStateRow(row) {
             // Lo que había ANTES, leído del propio tablero: así la jugada que acaba de
             // hacer este mismo navegador vuelve como eco idéntico y no se anuncia dos veces.
@@ -580,6 +303,11 @@
             // "Aplicar" la transmite y "Cancelar" vuelve a leer el estado de la base.
             const primeraVez = !antes && !editando;
             const vistaAntes = JSON.stringify(board.currentView());
+            llamadaSesion = row.llamada_sesion || null;
+            llamadaModo = row.llamada_modo || "turno";
+            llamadaGrabando = Boolean(row.llamada_grabando);
+            llamadaGrupos = row.llamada_grupos || null;
+            if (llamada) llamada.estado(llamadaAbierta(), llamadaModo, llamadaGrabando, llamadaGrupos);
             if (!editando) board.loadMoves(row.moves || [], row.start_fen);
             /* Quien sigue la clase ve lo que mira el profe. El profe, en cambio, ya
                tiene su vista en el tablero: solo la retoma al cargar la página (la
@@ -631,7 +359,9 @@
             pintarPresentacion(row.presentacion || null);
             pintarPlanilla(row.planilla || null);
             pintarFormacion(row.practica || null);
-            if (isTeacher) cargarPracticasDeFormacion();
+            pintarSticker(row.sticker || null);
+            pintarReloj(row.reloj || null);
+            if (isTeacher) { cargarPracticasDeFormacion(); cargarRelojProfe(); }
             updateTurnIndicator();
             updateAccessForRole();
             renderMoveList();
@@ -722,15 +452,18 @@
         // Un <details> de nivel superior (con su propio <summary>) es una lección; se
         // ignoran los que están anidados dentro de otro <details> (por ejemplo, alguna
         // aclaración interna de un cuestionario) — mismo filtro que usa curso-academia.js.
+        // Igual que leccionesDe() de js/curso-academia.js: el repaso de un nivel
+        // (.cp-repaso) va fuera de las lecciones y no es una.
         function detallesDeLeccion(root) {
             return Array.from(root.querySelectorAll("details")).filter((d) =>
-                !(d.parentElement && d.parentElement.closest("details")) && d.querySelector(":scope > summary")
+                !(d.parentElement && d.parentElement.closest("details")) && !d.closest(".cp-repaso") &&
+                d.querySelector(":scope > summary")
             );
         }
 
         async function fetchLeccionesDeCurso(slug) {
             if (leccionesPorCurso[slug]) return leccionesPorCurso[slug];
-            if (window.SesionCursos) SesionCursos.guardar(session); // la cookie que mira worker.js
+            if (window.SesionCursos) await SesionCursos.renovar(); // la cookie que mira worker.js, con la sesión de ahora (no la del arranque, que vence en una hora)
             const r = await fetch("cursos/protegido/" + slug + ".html", { credentials: "same-origin" });
             if (!r.ok) throw new Error("no_content");
             const html = await r.text();
@@ -979,7 +712,7 @@
             title.textContent = a.titulo;
             const meta = document.createElement("p");
             meta.className = "text-xs text-brand-450 dark:text-brand-350";
-            meta.textContent = a.move_count + " jugadas · " + a.nombre_archivo;
+            meta.textContent = (a.move_count ? a.move_count + " jugadas" : "Posición") + " · " + a.nombre_archivo;
             info.append(title, meta);
             li.appendChild(info);
 
@@ -1172,7 +905,7 @@
             titleEl.textContent = "📚 " + (catalogEntry ? catalogEntry.titulo : slug);
             msgEl.textContent = "Cargando…";
             try {
-                if (window.SesionCursos) SesionCursos.guardar(session); // la cookie que mira worker.js
+                if (window.SesionCursos) await SesionCursos.renovar(); // la cookie que mira worker.js, con la sesión de ahora (no la del arranque, que vence en una hora)
                 const r = await fetch("cursos/protegido/" + slug + ".html", { credentials: "same-origin" });
                 if (!r.ok) throw new Error("no_content");
                 const html = await r.text();
@@ -1492,24 +1225,86 @@
          * clase»— y por eso tampoco hace falta acordarse de quién estaba
          * conectado al cerrar. */
 
-        async function abrirClaseSiHaceFalta() {
-            if (!isTeacher || currentOpenSessionId || abriendoClase) return;
-            abriendoClase = true;
-            const { data, error } = await sb.from("class_sessions")
-                .insert({ created_by: profile.id }).select().maybeSingle();
-            abriendoClase = false;
-            if (error) {
-                // 23505 es el índice único: alguien más (la otra pestaña, el otro
-                // disparador) ya la abrió. No es un fallo — es justo lo que el
-                // índice tiene que hacer. Se busca la que quedó.
-                if (error.code === "23505") { await checkOpenClassSession(); return; }
-                setStatus("No se pudo abrir la clase: " + error.message
-                    + " — la asistencia de tus alumnos no se está registrando.");
-                return;
-            }
-            if (data) { currentOpenSessionId = data.id; currentOpenSessionStartedAt = data.started_at || null; }
+        /* ---- ¿Quién entra? La lista de la clase ----
+         * A la clase entran solo los alumnos que el profe asignó
+         * (`clase_asignados`; lo hace cumplir la RLS, no esta pantalla). Abrir
+         * la clase ya no es un INSERT suelto: las dos puertas —el botón y
+         * mandar una posición— muestran el selector (js/clase-asignados.js), y
+         * la clase se abre con su lista en UNA llamada, abrir_clase_en_vivo().
+         * Nadie entra hasta que el profe confirma a quiénes. Ver «A la clase
+         * entran solo los asignados». */
+        let elegirAsignados = null;
+        let asignadosDeLaClase = new Set();
+        // Si canceló el selector, mandar otra posición no se lo vuelve a poner
+        // encima en cada jugada: queda el botón «Abrir la clase».
+        let selectorDescartado = false;
+
+        function montarElegirAsignados() {
+            if (elegirAsignados || !window.ClaseAsignados) return elegirAsignados;
+            elegirAsignados = ClaseAsignados.montar({
+                sb, caja: document.getElementById("clase-asignar"), profesorId: profile.id,
+                alConfirmar: (ids, modo) => (modo === "abrir" ? abrirClaseCon(ids) : cambiarAsignados(ids)),
+                alCerrar: () => { if (!currentOpenSessionId) selectorDescartado = true; modoListaAbierta = null; pintarEstadoDeClase(); },
+            });
+            return elegirAsignados;
+        }
+
+        async function abrirClaseSiHaceFalta(desdeElBoton) {
+            if (!isTeacher || currentOpenSessionId || abriendoClase || modoProyector || modoControl) return;
+            if (desdeElBoton !== true && selectorDescartado) return;
+            const sel = montarElegirAsignados();
+            if (!sel || sel.abierto()) return;
+            modoListaAbierta = "abrir";
+            await sel.abrir("abrir");
             pintarEstadoDeClase();
         }
+
+        // Devuelve el error para que el selector lo diga, o null si se abrió.
+        async function abrirClaseCon(ids) {
+            if (abriendoClase) return "La clase ya se está abriendo.";
+            abriendoClase = true;
+            const titulo = (new URLSearchParams(location.search).get("titulo") || "").slice(0, 200) || null;
+            const { data, error } = await sb.rpc("abrir_clase_en_vivo", { p_alumnos: ids, p_titulo: titulo });
+            abriendoClase = false;
+            if (error) {
+                return "No se pudo abrir la clase: " + error.message
+                    + " — mientras tanto tus alumnos no pueden entrar y no se registra nada.";
+            }
+            /* Si ya había una abierta (la otra pestaña, a la vez), la función
+               devuelve ESA, con su lista: el índice de una abierta por profe
+               no deja abrir dos. Por eso la lista se vuelve a leer de la base. */
+            const { data: fila } = await sb.from("class_sessions").select("id, started_at").eq("id", data).maybeSingle();
+            currentOpenSessionId = data;
+            currentOpenSessionStartedAt = (fila && fila.started_at) || new Date().toISOString();
+            selectorDescartado = false;
+            modoListaAbierta = null;
+            cargarSacados();
+            await cargarAsignados();
+            pintarEstadoDeClase();
+            return null;
+        }
+
+        async function cambiarAsignados(ids) {
+            if (!currentOpenSessionId) return "La clase ya no está abierta.";
+            const { error } = await sb.rpc("cambiar_asignados_de_la_clase", { p_clase: currentOpenSessionId, p_alumnos: ids });
+            if (error) return "No se pudo guardar la lista: " + error.message;
+            asignadosDeLaClase = new Set(ids);
+            modoListaAbierta = null;
+            pintarEstadoDeClase();
+            setStatus("✅ Lista guardada: " + (ids.length === 1 ? "entra 1 alumno." : "entran " + ids.length + " alumnos."));
+            return null;
+        }
+
+        async function cargarAsignados() {
+            if (!isTeacher || !currentOpenSessionId) { asignadosDeLaClase = new Set(); return; }
+            const { data, error } = await sb.from("clase_asignados").select("student_id").eq("class_session_id", currentOpenSessionId);
+            if (error) { console.error(error); return; }
+            asignadosDeLaClase = new Set((data || []).map((f) => f.student_id));
+            pintarEstadoDeClase();
+        }
+
+        // En qué modo está abierto el selector ("abrir" | "cambiar"), o null.
+        let modoListaAbierta = null;
 
         async function cerrarClaseDesdeAqui() {
             if (!isTeacher || !currentOpenSessionId) return;
@@ -1557,6 +1352,7 @@
             }
             const cerrada = currentOpenSessionId;
             currentOpenSessionId = null;
+            if (llamada) llamada.salir();   // sin clase no hay llamada
             await limpiarLoDeLaClase();
             cargarSacados();
             const paraAusentes = document.getElementById("clase-para-ausentes").checked;
@@ -1651,7 +1447,7 @@
 
         /* Lo que vive en game_state para ESTA clase no pasa a la siguiente: el
            mapa, el calentamiento, el podio, los equipos, el tiempo para pensar,
-           el turno y la presentación. Antes quedaban puestos, y la clase del día siguiente
+           el turno, la presentación y el sticker. Antes quedaban puestos, y la clase del día siguiente
            arrancaba con el podio de la anterior a la vista. La partida votada
            también termina. El tablero y su partida no se tocan: son lo que se
            repasa. */
@@ -1659,7 +1455,7 @@
             if (partidaClase) await terminarPartidaClase("La partida de la clase terminó al cerrar la clase.");
             if (ronda) await terminarRonda("La ronda rápida terminó al cerrar la clase.");
             if (cuestionarioEnJuego) await terminarCuestionario("El cuestionario terminó al cerrar la clase.");
-            const cambios = { encuesta: null, calentamiento: null, tanda_calentamiento: null, podio: null, equipos: null, pensar: null, elegido: null, presentacion: null, planilla: null, practica: null };
+            const cambios = { encuesta: null, calentamiento: null, tanda_calentamiento: null, podio: null, equipos: null, pensar: null, elegido: null, presentacion: null, planilla: null, practica: null, sticker: null, reloj: null };
             // Las flechas del mapa se van con él; las que dibujó el profe, no.
             if (encuestaActual) { cambios.arrows = []; cambios.circles = []; }
             const { error } = await sb.from("game_state").update(cambios).eq("id", myGameStateId);
@@ -1675,6 +1471,8 @@
             pintarPresentacion(null, true);
             pintarPlanilla(null, true);
             pintarFormacion(null);
+            pintarSticker(null);
+            pintarReloj(null);
         }
 
         /* Lo que aparece para toda la clase, dicho en voz para quien usa lector
@@ -1754,7 +1552,14 @@
             const abrir = document.getElementById("clase-abrir-btn");
             const cerrar = document.getElementById("clase-cerrar-btn");
             const campos = document.getElementById("clase-cerrar-campos");
+            const quienes = document.getElementById("clase-asignados-btn");
             caja.classList.remove("hidden");
+            // La lista abierta para CAMBIARLA no sobrevive a que la clase se cierre.
+            if (!currentOpenSessionId && modoListaAbierta === "cambiar" && elegirAsignados) {
+                elegirAsignados.cerrar();
+                modoListaAbierta = null;
+            }
+            quienes.setAttribute("aria-expanded", String(modoListaAbierta === "cambiar"));
 
             if (currentOpenSessionId && claseDeOtroDia()) {
                 /* Quedó abierta de otro día: el índice de una abierta por profe no
@@ -1769,13 +1574,17 @@
                     + ": lo de hoy se está sumando a esa. Ciérrala y abre una nueva.";
                 abrir.classList.add("hidden");
                 cerrar.classList.remove("hidden");
+                quienes.classList.remove("hidden");
                 document.getElementById("clase-despues").hidden = true;
             } else if (currentOpenSessionId) {
                 caja.className = "mb-3 rounded-xl px-5 py-2 flex items-center justify-between gap-3 flex-wrap bg-green-50 dark:bg-green-950/30";
                 texto.className = "text-sm font-semibold text-green-700 dark:text-green-400";
-                texto.textContent = "🔴 Clase en curso: se está registrando la asistencia y el tiempo de tus alumnos.";
+                const n = asignadosDeLaClase.size;
+                texto.textContent = "🔴 Clase en curso: se está registrando la asistencia y el tiempo de tus alumnos."
+                    + (n ? " Pueden entrar " + (n === 1 ? "1 alumno" : n + " alumnos") + " de tu lista." : "");
                 abrir.classList.add("hidden");
                 cerrar.classList.remove("hidden");
+                quienes.classList.remove("hidden");
                 // Una clase nueva: el enlace a la tarea era de la anterior.
                 document.getElementById("clase-despues").hidden = true;
             } else {
@@ -1787,10 +1596,13 @@
                    tiempo. Un "todavía no hay clase abierta" a secas no le dice a
                    un entrenador nuevo que la clase que está por dar no la va a
                    ver nadie. */
-                texto.textContent = "⚪ La clase todavía no está abierta: tus alumnos no pueden entrar"
-                    + " y no se está registrando nada. Se abre con este botón o en cuanto mandes"
-                    + " una posición al tablero.";
-                abrir.classList.remove("hidden");
+                const eligiendo = modoListaAbierta === "abrir";
+                texto.textContent = eligiendo
+                    ? "⚪ La clase todavía no está abierta: marca quién entra y ábrela. Solo los de la lista pueden entrar."
+                    : "⚪ La clase todavía no está abierta: tus alumnos no pueden entrar"
+                    + " y no se está registrando nada. Al abrirla eliges quién entra.";
+                abrir.classList.toggle("hidden", eligiendo);
+                quienes.classList.add("hidden");
                 cerrar.classList.add("hidden");
                 campos.classList.add("hidden");
                 cerrar.textContent = "Cerrar la clase";
@@ -1798,7 +1610,21 @@
         }
 
         async function checkOpenClassSession() {
-            const { data } = await sb.from("class_sessions").select("*").eq("created_by", boardOwnerId).is("ended_at", null).order("started_at", { ascending: false }).limit(1);
+            /* Un error NO es «no hay clase»: tratarlo así no marcaba la
+               asistencia ni empezaba a contar la presencia, y el aviso de
+               Realtime de que se abrió no vuelve a llegar porque la clase ya
+               estaba abierta. Se reintenta unas veces, y si sigue fallando se
+               dice, para que recargue. */
+            let data = null, error = null;
+            for (let intento = 0; intento < 4; intento++) {
+                if (intento) await new Promise((listo) => setTimeout(listo, 2000 * 2 ** (intento - 1)));
+                ({ data, error } = await sb.from("class_sessions").select("*").eq("created_by", boardOwnerId).is("ended_at", null).order("started_at", { ascending: false }).limit(1));
+                if (!error) break;
+            }
+            if (error) {
+                Avisos.avisar("No se pudo saber si la clase está abierta, así que tu asistencia todavía no quedó registrada. Recarga la página.", { tipo: "error" });
+                return;
+            }
             const openSession = (data && data[0]) || null;
             currentOpenSessionId = openSession ? openSession.id : null;
             currentOpenSessionStartedAt = openSession ? openSession.started_at || null : null;
@@ -1807,7 +1633,7 @@
             mostrarSalidaPasada();
             // Si lo sacaron de esta clase, recargar no lo vuelve a meter.
             if (openSession && await meSacaronDe(openSession.id)) { await quedarFueraDeLaClase(); return; }
-            if (isTeacher) cargarSacados();
+            if (isTeacher) { cargarSacados(); cargarAsignados(); }
             if (openSession) {
                 await markAttendance(openSession.id);
                 await startPresenceLog(openSession.id);
@@ -1817,17 +1643,29 @@
 
         function conectarControlesDeClase() {
             if (!isTeacher) return;
-            document.getElementById("clase-abrir-btn").addEventListener("click", abrirClaseSiHaceFalta);
+            document.getElementById("clase-abrir-btn").addEventListener("click", () => abrirClaseSiHaceFalta(true));
             document.getElementById("clase-cerrar-btn").addEventListener("click", cerrarClaseDesdeAqui);
+            document.getElementById("clase-asignados-btn").addEventListener("click", async () => {
+                const sel = montarElegirAsignados();
+                if (!sel || !currentOpenSessionId) return;
+                if (modoListaAbierta === "cambiar") { sel.cerrar(); modoListaAbierta = null; pintarEstadoDeClase(); return; }
+                modoListaAbierta = "cambiar";
+                pintarEstadoDeClase();
+                await sel.abrir("cambiar", new Set(asignadosDeLaClase));
+            });
         }
 
         function subscribeClassSessions() {
             sb.channel("class_sessions-sesion:" + boardOwnerId)
                 .on("postgres_changes", { event: "*", schema: "public", table: "class_sessions", filter: "created_by=eq." + boardOwnerId }, (payload) => {
                     if (payload.eventType === "INSERT" && !payload.new.ended_at) {
+                        /* Una clase NUEVA de su profe no es necesariamente para
+                           el alumno: cada una tiene su lista. Se recarga y el
+                           arranque decide (mis_clases() dice si le toca). */
+                        if (!isTeacher && !esObservador && !vistaPrevia) { window.location.reload(); return; }
                         currentOpenSessionId = payload.new.id;
                         currentOpenSessionStartedAt = payload.new.started_at || null;
-                        if (isTeacher) cargarSacados();
+                        if (isTeacher) { cargarSacados(); cargarAsignados(); }
                         markAttendance(payload.new.id);
                         startPresenceLog(payload.new.id);
                         pintarEstadoDeClase();
@@ -1842,6 +1680,7 @@
                             // La pudo cerrar desde el panel, o desde otra pestaña:
                             // la franja de acá tiene que decir la verdad igual.
                             currentOpenSessionId = null;
+                            if (llamada) llamada.salir();
                             cargarSacados();
                             pintarEstadoDeClase();
                         }
@@ -1849,462 +1688,8 @@
                 })
                 .subscribe();
         }
-
-        function initBoardForRole() {
-            const container = document.getElementById("chessboard");
-            // El proyector solo muestra: la clase se da desde la otra ventana.
-            board = new ClasesBoard(container, {
-                interactive: isTeacher && !modoProyector,
-                allowArrows: isTeacher && !modoProyector,
-                externalCoords: true,
-                onFreeModeChange: () => updateLiveFenDisplay(),
-                onMove: () => {
-                    pushBoardState();
-                    // Con el control y un solo color, después de su jugada ya no le toca:
-                    // sin esto podía mover también por el otro lado antes de que volviera el eco.
-                    if (!isTeacher) updateAccessForRole();
-                    if (claseAcc) claseAcc.actualizar();
-                    updateTurnIndicator();
-                    renderMoveList();
-                    if (isTeacher) updateEngineEval();
-                    if (isTeacher) despuesDeJugarEnLaPartida();
-                },
-                onMarksChange: (marks) => pushMarksToServer(marks),
-                onVariantMove: async (san, fullPath, context) => {
-                    const fen = board.viewGame.fen();
-                    // La clase ve la jugada de la variante ya, sin esperar a la base.
-                    transmitirVista();
-                    const { data, error } = await sb.from("variant_nodes").insert({
-                        parent_id: context.parentNodeId, root_ply: context.rootPly, san, fen,
-                        created_by: session.user.id, teacher_id: boardOwnerId,
-                    }).select().single();
-                    if (error) { console.error(error); setStatus("No se pudo guardar la variante: " + error.message); return; }
-                    board.setVariantParent(data.id);
-                    transmitirVista();
-                    await loadVariantTree();
-                },
-            });
-            claseAcc = window.ClaseAdaptada ? ClaseAdaptada.montar(document.getElementById("clase-cmd"), () => board, {
-                etiqueta: isTeacher
-                    ? "Escribe tu jugada o una pregunta sobre la posición"
-                    : "Pregúntale a la posición, o escribe tu jugada cuando tu profe te dé el control",
-                porQueNoPuedes: () => {
-                    if (activePlayerId !== profile.id) return "Ahora mueve tu profe. Cuando te dé el control vas a oírlo, y ahí mismo escribes tu jugada acá. Mientras tanto puedes preguntar: \"posición\", \"caballos\" o \"qué hay en e4\".";
-                    return "Todavía no le toca a tu color. Espera la jugada del otro lado.";
-                },
-            }) : null;
-            if (isTeacher) {
-                document.getElementById("arrows-hint").classList.remove("hidden");
-                initMarksColorPicker();
-            }
-            const moveNav = document.getElementById("move-nav");
-            moveNav.classList.toggle("hidden", !isTeacher);
-            moveNav.classList.toggle("flex", isTeacher);
-            document.getElementById("moves-panel").classList.toggle("hidden", !isTeacher);
-            applyBoardViewPrefs();
-        }
-
-        // ---------- Preferencias de vista del tablero: girar y coordenadas ----------
-        // Son personales del navegador (no se sincronizan): cada quien elige cómo mirar SU pantalla.
-        const FLIP_KEY = "clasesBoardFlipped_v1";
-        const COORDS_KEY = "clasesBoardCoords_v1";
-
-        function applyBoardViewPrefs() {
-            let flipped = false, coords = false;
-            try { flipped = localStorage.getItem(FLIP_KEY) === "1"; } catch (e) {}
-            try { coords = localStorage.getItem(COORDS_KEY) === "1"; } catch (e) {}
-            board.setFlipped(flipped);
-            board.setShowCoords(coords);
-            document.getElementById("show-coords-btn").setAttribute("aria-pressed", coords ? "true" : "false");
-            document.getElementById("show-coords-btn").classList.toggle("bg-accent-500", coords);
-            document.getElementById("show-coords-btn").classList.toggle("text-brand-900", coords);
-        }
-
-        document.getElementById("flip-board-btn").addEventListener("click", () => {
-            const flipped = !board.flipped;
-            try { localStorage.setItem(FLIP_KEY, flipped ? "1" : "0"); } catch (e) {}
-            board.setFlipped(flipped);
-        });
-
-        document.getElementById("show-coords-btn").addEventListener("click", () => {
-            const coords = !board.showCoords;
-            try { localStorage.setItem(COORDS_KEY, coords ? "1" : "0"); } catch (e) {}
-            board.setShowCoords(coords);
-            document.getElementById("show-coords-btn").setAttribute("aria-pressed", coords ? "true" : "false");
-            document.getElementById("show-coords-btn").classList.toggle("bg-accent-500", coords);
-            document.getElementById("show-coords-btn").classList.toggle("text-brand-900", coords);
-        });
-
-        // ---------- Color de las flechas y círculos de pizarra ----------
-        // También personal del navegador, como girar y coordenadas: no es de la clase, es de
-        // con qué color prefiere dibujar ESTE profesor. Los botones se arman leyendo
-        // ClasesBoard.MARK_COLORS (js/clases-board.js), no una lista copiada acá: los cinco
-        // hex viven en un solo lugar.
-        const MARK_COLOR_KEY = "clasesBoardMarkColor_v1";
-        const MARK_COLOR_LABELS = { naranja: "Naranja", azul: "Azul", verde: "Verde", rojo: "Rojo", negro: "Negro" };
-
-        function initMarksColorPicker() {
-            const wrap = document.getElementById("marks-color-picker");
-            let current = ClasesBoard.DEFAULT_MARK_COLOR;
-            try {
-                const saved = localStorage.getItem(MARK_COLOR_KEY);
-                if (saved && ClasesBoard.MARK_COLORS[saved]) current = saved;
-            } catch (e) {}
-            board.setMarkColor(current);
-
-            function pintarSeleccion(key) {
-                wrap.querySelectorAll("button").forEach((b) => {
-                    const elegido = b.dataset.colorKey === key;
-                    b.setAttribute("aria-pressed", elegido ? "true" : "false");
-                    b.classList.toggle("border-brand-800", elegido);
-                    b.classList.toggle("dark:border-white", elegido);
-                    b.classList.toggle("scale-110", elegido);
-                    b.classList.toggle("border-transparent", !elegido);
-                });
-            }
-
-            Object.keys(ClasesBoard.MARK_COLORS).forEach((key) => {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.dataset.colorKey = key;
-                btn.title = "Dibujar en " + MARK_COLOR_LABELS[key];
-                btn.setAttribute("aria-label", MARK_COLOR_LABELS[key]);
-                btn.className = "w-6 h-6 rounded-full border-2 transition-transform";
-                btn.style.backgroundColor = ClasesBoard.MARK_COLORS[key];
-                btn.addEventListener("click", () => {
-                    board.setMarkColor(key);
-                    try { localStorage.setItem(MARK_COLOR_KEY, key); } catch (e) {}
-                    pintarSeleccion(key);
-                });
-                wrap.appendChild(btn);
-            });
-            pintarSeleccion(current);
-            wrap.classList.remove("hidden");
-            wrap.classList.add("flex");
-        }
-
-        // ---------- Navegar entre jugadas (solo profesor) ----------
-        function currentViewedPly() {
-            return board.isViewingHistory() ? board.viewPath.length : board.moves().length;
-        }
-
-        function stepToPly(ply) {
-            const total = board.moves().length;
-            board.viewMainAt(Math.max(0, Math.min(ply, total)));
-            renderMoveList();
-            transmitirVista();
-        }
-
-        /* ◀ y ▶ dentro de una variante se quedan en ELLA: ◀ vuelve a la jugada
-           anterior de la variante (y de la primera, a la línea principal de donde
-           nace) y ▶ sigue por su continuación. Antes ◀ saltaba siempre a la línea
-           principal, y para retomar la variante había que buscarla en la lista. */
-        function nodoQueSeVe() {
-            const ctx = board.isViewingHistory() ? board.getVariantContext() : null;
-            if (!ctx || ctx.parentNodeId === null) return null;
-            return variantNodes.find((v) => v.id === ctx.parentNodeId) || null;
-        }
-
-        function stepBack() {
-            const nodo = nodoQueSeVe();
-            if (!nodo) { stepToPly(currentViewedPly() - 1); return; }
-            const path = board.viewPath.slice(0, -1);
-            const padre = nodo.parent_id !== null ? variantNodes.find((v) => v.id === nodo.parent_id) : null;
-            if (padre) board.viewVariantNode(padre, path);
-            else board.viewMainAt(nodo.root_ply);
-            renderMoveList();
-            transmitirVista();
-        }
-
-        function stepForward() {
-            if (!board.isViewingHistory()) return;
-            const ctx = board.getVariantContext();
-            if (!ctx || ctx.parentNodeId === null) { stepToPly(currentViewedPly() + 1); return; }
-            const hijo = variantChildrenOf(ctx.parentNodeId)[0];
-            if (!hijo) return;
-            board.viewVariantNode(hijo, board.viewPath.concat([hijo.san]));
-            renderMoveList();
-            transmitirVista();
-        }
-
-        document.getElementById("move-nav-first").addEventListener("click", () => stepToPly(0));
-        document.getElementById("move-nav-prev").addEventListener("click", stepBack);
-        document.getElementById("move-nav-next").addEventListener("click", stepForward);
-        document.getElementById("move-nav-last").addEventListener("click", () => stepToPly(board.moves().length));
-
-        // ---------- Ocultar piezas a los alumnos (solo profesor) ----------
-        function updateHideBoardBtn() {
-            if (!isTeacher) return;
-            // Botón de solo icono: el texto va en su .boton-icono-ayuda, que es lo que sale al
-            // pasar el ratón y lo que lee el lector de pantalla.
-            const btn = document.getElementById("toggle-hide-btn");
-            const hidden = !!lastPiecesHidden;
-            btn.querySelector("[aria-hidden]").textContent = hidden ? "👁️" : "🙈";
-            btn.querySelector(".boton-icono-ayuda").textContent = hidden ? "Mostrar las piezas a los alumnos" : "Ocultar las piezas a los alumnos";
-        }
-        let lastPiecesHidden = false;
-
-        document.getElementById("toggle-hide-btn").addEventListener("click", async () => {
-            lastPiecesHidden = !lastPiecesHidden;
-            updateHideBoardBtn();
-            const { error } = await sb.from("game_state").update({ pieces_hidden: lastPiecesHidden }).eq("id", myGameStateId);
-            if (error) { console.error(error); setStatus("No se pudo cambiar la visibilidad de las piezas: " + error.message); }
-        });
-
-        // ---------- Editor visual del tablero: paleta de piezas, vaciar/posición inicial,
-        // turno y enroques, o FEN/PGN (solo profesor) ----------
-        // Sin color acá a propósito: lo pone renderEditToolButtons() según data-color de
-        // cada botón (piece-white/piece-black, ver el comentario del HTML de la paleta) —
-        // con un color fijo para las dos filas, la de negras se llenaba en modo oscuro con
-        // el mismo claro que blancas y un rey negro macizo terminaba viéndose más blanco
-        // que el hueco de al lado.
-        const EDIT_PIECE_INACTIVE = "edit-piece-btn w-9 h-9 flex items-center justify-center text-2xl rounded-lg border transition-colors bg-white dark:bg-brand-800 border-brand-200 dark:border-brand-700 hover:border-accent-500";
-        const EDIT_PIECE_ACTIVE = "edit-piece-btn w-9 h-9 flex items-center justify-center text-2xl rounded-lg border-2 border-accent-500 bg-accent-500/20 transition-colors";
-        const EDIT_TRASH_INACTIVE = "w-9 h-9 flex items-center justify-center text-lg rounded-lg border transition-colors bg-white dark:bg-brand-800 border-brand-200 dark:border-brand-700 hover:border-red-400";
-        const EDIT_TRASH_ACTIVE = "w-9 h-9 flex items-center justify-center text-lg rounded-lg border-2 border-red-500 bg-red-500/20 transition-colors";
-        const EDIT_TURN_ACTIVE = "edit-turn-btn text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors bg-accent-500 text-brand-900";
-        const EDIT_TURN_INACTIVE = "edit-turn-btn text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200";
-
-        let editTool = null; // null, {color,type} o "trash" — refleja board._freeModeTool
-        let editTurn = "w";
-
-        function renderEditToolButtons() {
-            document.querySelectorAll(".edit-piece-btn").forEach((btn) => {
-                const isActive = editTool && editTool !== "trash" && editTool.color === btn.dataset.color && editTool.type === btn.dataset.type;
-                const base = isActive ? EDIT_PIECE_ACTIVE : EDIT_PIECE_INACTIVE;
-                btn.className = base + (btn.dataset.color === "w" ? " piece-white" : " piece-black");
-            });
-            const trashBtn = document.getElementById("edit-trash-btn");
-            trashBtn.className = editTool === "trash" ? EDIT_TRASH_ACTIVE : EDIT_TRASH_INACTIVE;
-        }
-
-        function setEditTool(tool) {
-            const isSame = tool === "trash" ? editTool === "trash" : (editTool && editTool !== "trash" && tool && editTool.color === tool.color && editTool.type === tool.type);
-            editTool = isSame ? null : tool;
-            board.setFreeModeTool(editTool);
-            renderEditToolButtons();
-        }
-
-        document.querySelectorAll(".edit-piece-btn").forEach((btn) => {
-            btn.addEventListener("click", () => setEditTool({ color: btn.dataset.color, type: btn.dataset.type }));
-        });
-        document.getElementById("edit-trash-btn").addEventListener("click", () => setEditTool("trash"));
-
-        function setEditTurn(turn) {
-            editTurn = turn;
-            document.getElementById("edit-turn-w").className = turn === "w" ? EDIT_TURN_ACTIVE : EDIT_TURN_INACTIVE;
-            document.getElementById("edit-turn-b").className = turn === "b" ? EDIT_TURN_ACTIVE : EDIT_TURN_INACTIVE;
-            updateLiveFenDisplay();
-        }
-        document.getElementById("edit-turn-w").addEventListener("click", () => setEditTurn("w"));
-        document.getElementById("edit-turn-b").addEventListener("click", () => setEditTurn("b"));
-        ["edit-castle-wk", "edit-castle-wq", "edit-castle-bk", "edit-castle-bq"].forEach((id) => {
-            document.getElementById(id).addEventListener("change", updateLiveFenDisplay);
-        });
-
-        document.getElementById("edit-clear-btn").addEventListener("click", () => {
-            board.clearBoard();
-            setEditTool(null);
-        });
-        document.getElementById("edit-initial-btn").addEventListener("click", () => {
-            board.setInitialPosition();
-            setEditTool(null);
-            syncEditPanelFromPosition();
-        });
-
-        // Lee la posición actual del tablero (mientras se edita) y ajusta el selector de
-        // turno y las casillas de enroque para que reflejen lo que ya hay, en vez de
-        // arrancar siempre en "blancas, todos los enroques".
-        function syncEditPanelFromPosition() {
-            const parts = board.fen().split(" ");
-            setEditTurn(parts[1] === "b" ? "b" : "w");
-            const castling = parts[2] || "-";
-            document.getElementById("edit-castle-wk").checked = castling.includes("K");
-            document.getElementById("edit-castle-wq").checked = castling.includes("Q");
-            document.getElementById("edit-castle-bk").checked = castling.includes("k");
-            document.getElementById("edit-castle-bq").checked = castling.includes("q");
-            updateLiveFenDisplay();
-        }
-
-        // Arma el FEN candidato (posición actual del tablero + turno/enroques ya elegidos
-        // en el panel, igual que hace free-mode-apply-btn) y lo muestra en el campo de solo
-        // lectura — así el profesor ve hacia dónde va la posición mientras la arma, sin
-        // esperar a aplicarla. No valida nada (esa validación solo corre al aplicar).
-        function updateLiveFenDisplay() {
-            const field = document.getElementById("edit-current-fen");
-            if (!field) return;
-            const parts = board.fen().split(" ");
-            parts[1] = editTurn;
-            let castling = "";
-            if (document.getElementById("edit-castle-wk").checked) castling += "K";
-            if (document.getElementById("edit-castle-wq").checked) castling += "Q";
-            if (document.getElementById("edit-castle-bk").checked) castling += "k";
-            if (document.getElementById("edit-castle-bq").checked) castling += "q";
-            parts[2] = castling || "-";
-            parts[3] = "-";
-            field.value = parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3] + " 0 1";
-        }
-
-        document.getElementById("edit-current-fen-copy-btn").addEventListener("click", async () => {
-            const field = document.getElementById("edit-current-fen");
-            const btn = document.getElementById("edit-current-fen-copy-btn");
-            try {
-                await navigator.clipboard.writeText(field.value);
-            } catch (e) {
-                field.select();
-                document.execCommand("copy");
-            }
-            const original = btn.textContent;
-            btn.textContent = "✅ Copiado";
-            setTimeout(() => { btn.textContent = original; }, 1500);
-        });
-
-        // ---------- Panel flotante del editor de tablero: arrastrable desde el título ----------
-        // Es una herramienta temporal (se abre, se usa un momento, se cierra), así que flota por
-        // encima de la página en vez de empujar el tablero hacia abajo, y se puede arrastrar a un
-        // lado si tapa algo que el profesor necesita ver.
-        function resetBoardEditPanelPosition() {
-            const panel = document.getElementById("board-edit-panel");
-            panel.style.top = "88px";
-            panel.style.right = "16px";
-            panel.style.left = "auto";
-        }
-        (function setupBoardEditDrag() {
-            const panel = document.getElementById("board-edit-panel");
-            const handle = document.getElementById("board-edit-header");
-            let dragging = false, offsetX = 0, offsetY = 0;
-            function clamp(x, y) {
-                const maxX = Math.max(8, window.innerWidth - panel.offsetWidth - 8);
-                const maxY = Math.max(8, window.innerHeight - panel.offsetHeight - 8);
-                return { x: Math.min(Math.max(8, x), maxX), y: Math.min(Math.max(8, y), maxY) };
-            }
-            function start(e) {
-                dragging = true;
-                const rect = panel.getBoundingClientRect();
-                const p = e.touches ? e.touches[0] : e;
-                offsetX = p.clientX - rect.left;
-                offsetY = p.clientY - rect.top;
-                e.preventDefault();
-            }
-            function move(e) {
-                if (!dragging) return;
-                const p = e.touches ? e.touches[0] : e;
-                const { x, y } = clamp(p.clientX - offsetX, p.clientY - offsetY);
-                panel.style.left = x + "px";
-                panel.style.top = y + "px";
-                panel.style.right = "auto";
-                e.preventDefault();
-            }
-            function stop() { dragging = false; }
-            handle.addEventListener("mousedown", start);
-            handle.addEventListener("touchstart", start, { passive: false });
-            window.addEventListener("mousemove", move);
-            window.addEventListener("touchmove", move, { passive: false });
-            window.addEventListener("mouseup", stop);
-            window.addEventListener("touchend", stop);
-        })();
-
-        document.getElementById("toggle-free-mode-btn").addEventListener("click", () => {
-            const active = !board.freeMode;
-            // Salir con este mismo botón es descartar la edición, igual que
-            // «Cancelar»: mientras se editaba, los cambios que llegaban de la
-            // base se ignoraban, así que sin volver a leerla el tablero se
-            // quedaría con la posición armada a mano — y la próxima jugada la
-            // transmitiría sin pasar por la validación de «Aplicar».
-            if (!active) { document.getElementById("free-mode-cancel-btn").click(); return; }
-            board.setFreeMode(active);
-            setEditTool(null);
-            if (active) resetBoardEditPanelPosition();
-            document.getElementById("board-edit-panel").classList.toggle("hidden", !active);
-            if (active) {
-                document.getElementById("lesson-picker-panel").classList.add("hidden"); // no los dos a la vez
-                document.getElementById("pdf-panel").classList.add("hidden");
-                document.getElementById("archivos-panel").classList.add("hidden");
-            }
-            document.getElementById("free-mode-load-msg").textContent = "";
-            const freeModeBtn = document.getElementById("toggle-free-mode-btn");
-            freeModeBtn.textContent = active ? "🔒 Editando…" : "✏️ Editar";
-            freeModeBtn.title = active ? "Editando posición…" : "Editar el tablero (mover piezas libremente o cargar FEN/PGN)";
-            if (active) syncEditPanelFromPosition();
-            setStatus(active
-                ? "Editando el tablero: toca una pieza de la paleta y luego el tablero para colocarla, o carga una posición por FEN o PGN. Los alumnos siguen viendo la posición anterior hasta que apliques los cambios."
-                : "");
-        });
-
-        document.getElementById("board-edit-close-btn").addEventListener("click", () => {
-            document.getElementById("free-mode-cancel-btn").click();
-        });
-
-        document.getElementById("free-mode-fen-load-btn").addEventListener("click", () => {
-            const input = document.getElementById("free-mode-fen-input");
-            const msg = document.getElementById("free-mode-load-msg");
-            const ok = board.loadFreeModeFen(input.value);
-            msg.textContent = ok ? "" : "Ese FEN no es válido — revísalo e intenta de nuevo.";
-            if (ok) { input.value = ""; syncEditPanelFromPosition(); }
-        });
-
-        document.getElementById("free-mode-pgn-load-btn").addEventListener("click", () => {
-            const input = document.getElementById("free-mode-pgn-input");
-            const msg = document.getElementById("free-mode-load-msg");
-            const ok = board.loadFreeModePgn(input.value);
-            msg.textContent = ok ? "" : "Ese PGN no se pudo interpretar — revísalo e intenta de nuevo.";
-            if (ok) { input.value = ""; syncEditPanelFromPosition(); }
-        });
-
-        document.getElementById("free-mode-apply-btn").addEventListener("click", async () => {
-            // El turno y los enroques se eligen aparte (paleta/checkboxes), así que se
-            // reescriben esos dos campos del FEN antes de validar y aplicar la posición.
-            const parts = board.fen().split(" ");
-            parts[1] = editTurn;
-            let castling = "";
-            if (document.getElementById("edit-castle-wk").checked) castling += "K";
-            if (document.getElementById("edit-castle-wq").checked) castling += "Q";
-            if (document.getElementById("edit-castle-bk").checked) castling += "k";
-            if (document.getElementById("edit-castle-bq").checked) castling += "q";
-            parts[2] = castling || "-";
-            parts[3] = "-"; // sin al paso: no tiene sentido conservarlo en una posición armada a mano
-            const candidateFen = parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3] + " 0 1";
-            const msg = document.getElementById("free-mode-load-msg");
-            // Las tres posiciones imposibles que chess.js carga igual, sin avisar, y que aquí
-            // son fáciles de armar sin querer con la paleta — sin rey, con peones coronados
-            // en la última fila, o con el rey que no le toca mover en jaque: se responden en
-            // el propio panel del editor, que es donde está mirando quien las armó.
-            const motivo = motivoPosicionInvalida(candidateFen);
-            if (motivo) { msg.textContent = motivo; return; }
-            if (!board.loadFreeModeFen(candidateFen)) {
-                msg.textContent = "Esa posición no es válida (revisa que haya un solo rey de cada color, por ejemplo).";
-                return;
-            }
-            msg.textContent = "";
-            const finalFen = board.fen();
-            board.setFreeMode(false);
-            setEditTool(null);
-            document.getElementById("board-edit-panel").classList.add("hidden");
-            document.getElementById("toggle-free-mode-btn").textContent = "✏️ Editar";
-            document.getElementById("toggle-free-mode-btn").title = "Editar el tablero (mover piezas libremente o cargar FEN/PGN)";
-            await aplicarPosicionEnClase(finalFen, "Posición aplicada: ya se transmitió a todos los alumnos.");
-        });
-
-        document.getElementById("free-mode-cancel-btn").addEventListener("click", async () => {
-            board.setFreeMode(false);
-            setEditTool(null);
-            document.getElementById("board-edit-panel").classList.add("hidden");
-            document.getElementById("free-mode-load-msg").textContent = "";
-            document.getElementById("toggle-free-mode-btn").textContent = "✏️ Editar";
-            document.getElementById("toggle-free-mode-btn").title = "Editar el tablero (mover piezas libremente o cargar FEN/PGN)";
-            await loadGameState();
-            setStatus("Edición descartada: se restauró la posición real de la clase.");
-        });
-
-        document.getElementById("undo-move-btn").addEventListener("click", async () => {
-            if (!canUndoNow() || board.isViewingHistory()) return;
-            const undone = board.undo();
-            if (!undone) return;
-            await pushBoardState();
-            updateTurnIndicator();
-            renderMoveList();
-            if (isTeacher) updateEngineEval();
-        });
+        // → js/clase-tablero.js: el tablero de la clase
+        conectarBarraYEditorDelTablero();
 
         // ---------- Presencia: quién está conectado ahora mismo, y quién pide la palabra ----------
         const onlineStudents = new Map(); // id -> {email, full_name, hand_raised}
@@ -2933,38 +2318,7 @@
             activePlayerColor = studentId ? (color || "both") : "both";
             renderStudentsList();
         }
-
-        // ---------- Levantar la mano (solo alumnos) ----------
-        // Vive en la misma presencia (sin tabla nueva): cada quien solo puede anunciar su
-        // propia mano. Para que el profesor pueda "bajarla" de vuelta (tras atender al
-        // alumno) se usa un mensaje broadcast en el mismo canal, que el alumno escucha y
-        // aplica sobre su propia presencia.
-        let handRaised = false;
-
-        function updateRaiseHandBtn() {
-            const btn = document.getElementById("raise-hand-btn");
-            if (!btn) return;
-            btn.textContent = handRaised ? "✋ Bajar la mano" : "🖐️ Levantar la mano";
-            btn.setAttribute("aria-pressed", handRaised ? "true" : "false");
-            btn.classList.toggle("bg-accent-500", handRaised);
-            btn.classList.toggle("hover:bg-accent-600", handRaised);
-            btn.classList.toggle("text-brand-900", handRaised);
-            btn.classList.toggle("bg-brand-100", !handRaised);
-            btn.classList.toggle("hover:bg-brand-200", !handRaised);
-            btn.classList.toggle("dark:bg-brand-800", !handRaised);
-            btn.classList.toggle("dark:hover:bg-brand-700", !handRaised);
-            btn.classList.toggle("text-brand-700", !handRaised);
-            btn.classList.toggle("dark:text-brand-200", !handRaised);
-        }
-
-        // Cuándo levantó la mano: el profe ve la cola en ese orden.
-        let handAt = null;
-        async function setHandRaised(value) {
-            handRaised = !!value;
-            handAt = handRaised ? (handAt || new Date().toISOString()) : null;
-            updateRaiseHandBtn();
-            await anunciarPresencia();
-        }
+        // → js/clase-turnos.js: la mano, el elegido, los turnos y la ronda de voz
 
         /* Todo anuncio de la presencia sale por acá, nunca con track() suelto.
            Realtime deja a cada uno 5 anuncios (track o untrack) cada 30 s por
@@ -3039,12 +2393,19 @@
                 // Quien observa entra como "supervision": no es alumno,
                 // así que no aparece en la lista de alumnos ni en el
                 // chat, y el profesor ve que está mirando.
-                role: esObservador ? "supervision" : vistaPrevia ? "vista-previa" : profile.role,
+                role: esObservador ? "supervision" : vistaPrevia ? "vista-previa" : comoAlumnoDeOtro ? "alumno" : profile.role,
                 como: esObservador ? observaDesde.etiqueta : undefined,
                 online_at: new Date().toISOString(),
                 mirando_a: mirandoA,
                 hand_raised: handRaised,
                 hand_at: handAt,
+                // La llamada: la última reacción, la respuesta a la pregunta de sí o no
+                // (alumno) y la pregunta abierta (profe).
+                reaccion: reaccionPresencia || undefined,
+                respuesta: respuestaPresencia || undefined,
+                pregunta_si_no: preguntaPresencia || undefined,
+                llamar_a: llamarA || undefined,
+                privado: privadoPresencia || undefined,
                 calentamiento: calentamientoResuelto,
                 // Lo que lleva del calentamiento de 20 ejercicios (js/clase-tanda.js).
                 tanda: tandaPresencia || undefined,
@@ -3127,7 +2488,7 @@
                     }
                     if (meta && meta.role === "alumno") {
                         if (isTeacher && sacadosDeLaClase.has(key)) continue;
-                        onlineStudents.set(key, { email: meta.email, full_name: meta.full_name, hand_raised: !!meta.hand_raised, hand_at: meta.hand_at || null, calentamiento: meta.calentamiento || null, tanda: meta.tanda || null, formacion: meta.formacion || null, entreno_hechos: meta.entreno_hechos || null });
+                        onlineStudents.set(key, { email: meta.email, full_name: meta.full_name, hand_raised: !!meta.hand_raised, hand_at: meta.hand_at || null, reaccion: meta.reaccion || null, respuesta: meta.respuesta || null, calentamiento: meta.calentamiento || null, tanda: meta.tanda || null, formacion: meta.formacion || null, entreno_hechos: meta.entreno_hechos || null });
                     } else if (meta && meta.role === "supervision") {
                         // Si además está mirando la partida de un alumno, el profe lo sabe.
                         const suya = meta.mirando_a && practiceStudentBoards[meta.mirando_a];
@@ -3135,8 +2496,9 @@
                     }
                 }
                 dictarFotografiaDeLaPresencia(state);
+                revisarReaccionesYPregunta(state);
                 if (!isTeacher && !esObservador) pintarEntrenoDelProfe(state);
-                if (!isTeacher && !esObservador) { pintarMiFoto(); renderCompanerosList(); }
+                if (!isTeacher && !esObservador) { pintarMiFoto(); renderCompanerosList(); avisarLugarEnLaFila(); }
                 renderStudentsList();
                 pintarCuentaCalentamiento();
                 if (isTeacher && tandaActual) { anotarTandaDeLaPresencia(); pintarTandaProfe(); }
@@ -3234,102 +2596,8 @@
                     : "Todavía no hay alumnos conectados.";
             }
         }
-
-        // ---------- Motor de análisis (solo profesor) ----------
-        function scoreToWhiteCp(score, turnAtEval) {
-            if (!score) return null;
-            const value = score.type === "mate"
-                ? (score.value > 0 ? 100000 - score.value : -100000 - score.value)
-                : score.value;
-            return turnAtEval === "w" ? value : -value;
-        }
-
-        function evalToBarPercent(whiteCp) {
-            const k = 0.0035;
-            const pct = 50 + 50 * (2 / (1 + Math.exp(-k * whiteCp)) - 1);
-            return Math.max(2, Math.min(98, pct));
-        }
-
-        function formatScore(score, turnAtEval) {
-            if (score.type === "mate") {
-                const mateIn = Math.abs(score.value);
-                const favorsMover = score.value > 0;
-                return "Mate en " + mateIn + (favorsMover ? "" : " (en contra)");
-            }
-            const whiteCp = scoreToWhiteCp(score, turnAtEval);
-            return (whiteCp >= 0 ? "+" : "") + (whiteCp / 100).toFixed(1);
-        }
-
-        async function updateEngineEval() {
-            if (!engineEnabled || modoProyector || modoControl || typeof ClasesEngine === "undefined") return;
-            const myRequestId = ++engineRequestId;
-            const fen = board.fen();
-            const turnAtEval = board.game.turn();
-            const multiPv = parseInt(document.getElementById("engine-multipv").value, 10) || 1;
-            const linesEl = document.getElementById("engine-lines");
-            const retryBtn = document.getElementById("engine-retry-btn");
-            retryBtn.classList.add("hidden");
-            linesEl.innerHTML = '<li class="text-brand-300">Calculando…</li>';
-
-            // Una posición armada a mano puede hacer que Stockfish falle una vez (ver la nota
-            // en js/shared-engine.js): el mismo Worker recién levantado por ese fallo suele
-            // responder bien de inmediato a la siguiente consulta, así que — igual que ya
-            // hacían requestEngineReply() (Practicar) y computeEngineAnswer() (Preguntar) —
-            // se reintenta un par de veces antes de mostrarle un error al profesor. Antes,
-            // Analizar era el único de los tres que se rendía a la primera.
-            let results = [];
-            for (let attempt = 0; attempt < 3; attempt++) {
-                results = await ClasesEngine.analyze(fen, multiPv, 700 + multiPv * 150);
-                if (myRequestId !== engineRequestId) return; // la posición ya cambió mientras calculaba
-                if (results.length) break;
-                if (attempt < 2) linesEl.innerHTML = '<li class="text-brand-300">Calculando… (reintentando)</li>';
-            }
-
-            if (!results.length) {
-                // getLastError() distingue "no llegó a cargar" (worker/wasm falló o tardó
-                // demasiado) de "cargó pero no encontró nada" — antes ambos casos se veían
-                // igual ("No disponible") y no había forma de saber si valía la pena reintentar.
-                const reason = ClasesEngine.getLastError && ClasesEngine.getLastError();
-                linesEl.innerHTML = '<li class="text-red-500 dark:text-red-400">' + (reason || "No disponible") + "</li>";
-                document.getElementById("engine-eval-bar").style.width = "50%";
-                retryBtn.classList.remove("hidden");
-                return;
-            }
-
-            const best = results[0];
-            const whiteCp = scoreToWhiteCp(best, turnAtEval);
-            if (whiteCp !== null) document.getElementById("engine-eval-bar").style.width = evalToBarPercent(whiteCp) + "%";
-
-            linesEl.innerHTML = "";
-            for (const line of results) {
-                const sans = ClasesEngine.pvToSan(fen, line.pvUci, 6);
-                const li = document.createElement("li");
-                li.innerHTML = '<span class="font-semibold text-brand-800 dark:text-white">' + line.multipv + ') ' +
-                    formatScore(line, turnAtEval) + '</span> — ' + (jugadasVista(sans) || "—");
-                linesEl.appendChild(li);
-            }
-        }
-
-        document.getElementById("engine-toggle-btn").addEventListener("click", async (e) => {
-            engineEnabled = !engineEnabled;
-            const btn = e.currentTarget;
-            const output = document.getElementById("engine-output");
-            const status = document.getElementById("engine-status");
-            if (engineEnabled) {
-                btn.textContent = "Desactivar";
-                output.classList.remove("hidden");
-                status.textContent = "Cargando el motor (puede tardar unos segundos la primera vez)…";
-                await updateEngineEval();
-                status.textContent = "Solo lo ves tú — los alumnos nunca ven la evaluación.";
-            } else {
-                btn.textContent = "Activar";
-                output.classList.add("hidden");
-                status.textContent = "Solo lo ves tú — los alumnos nunca ven la evaluación.";
-            }
-        });
-
-        document.getElementById("engine-multipv").addEventListener("change", () => { if (engineEnabled) updateEngineEval(); });
-        document.getElementById("engine-retry-btn").addEventListener("click", () => { if (engineEnabled) updateEngineEval(); });
+        // → js/clase-tablero.js: el tablero de la clase
+        conectarMotor();
 
         // ---------- Partidas guardadas (PGN) ----------
         /* El PGN de la clase: desde SU posición de arranque, con las variantes y
@@ -3406,7 +2674,9 @@
             const wasNearBottom = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 40;
             listEl.innerHTML = "";
             for (const m of messages) {
-                const isFromTeacher = !!m.profiles && (m.profiles.role === "profesor" || m.profiles.is_admin === true);
+                // Quien escribe en el hilo de un alumno y no es ese alumno es del lado del profe;
+                // un profesor que estudia escribe en SU hilo, como alumno.
+                const isFromTeacher = !!m.profiles && (m.profiles.role === "profesor" || m.profiles.is_admin === true) && m.sender_id !== m.student_id;
                 const isOwn = m.sender_id === profile.id;
                 // Recuadro de chat estilo mensajería: los mensajes propios a la derecha, los
                 // del otro lado de la conversación a la izquierda — sin importar el rol de
@@ -3624,3946 +2894,48 @@
                 // ligar_a_la_clase_abierta) y la ven quienes asistieron.
                 + (currentOpenSessionId ? " Tus alumnos que estuvieron en la clase la pueden repasar en «Repasar mis clases»." : ""));
         });
+        // → js/clase-preguntas.js: las preguntas a la clase
+        conectarSalidaYTiempoDePregunta();
+        // → js/clase-turnos.js: la mano, el elegido, los turnos y la ronda de voz
+        conectarElegidoYPensar();
 
-        // ---------- Preguntar a la clase: "¿qué jugarías?" ----------
-        let questionBoard = null;
-        let currentQuestion = null;
-        let myAnswer = null;
-        // id de la pregunta que el alumno cerró con la ✖ (ver question-close-btn): sigue
-        // abierta del lado del profesor, así que no se descarta como currentQuestion — solo
-        // se deja de imponer el overlay hasta que el alumno la vuelva a abrir.
-        let questionCardDismissedFor = null;
-        // id de la pregunta para la que hay un cálculo de computeEngineAnswer() en curso
-        // ahora mismo (o null si ninguno) — evita que "Reintentar" dispare una segunda
-        // consulta al motor mientras la primera todavía está pensando.
-        let computingAnswerFor = null;
-        // El motor responde entre jugada y jugada del alumno (ver expected_plies arriba):
-        // questionMovesDone cuenta cuántas veces YA movió el alumno en este intento;
-        // questionStudentColor es el bando con el que juega (el que le toca mover en el
-        // FEN de la pregunta); questionEngineBusy evita pedirle dos jugadas a la vez.
-        let questionMovesDone = 0;
-        let questionStudentColor = "w";
-        let questionEngineBusy = false;
-        let questionEngineLastFailed = false;
-
-        /* ---------- Preguntas: tiempo, opciones y lo que contestó la clase ----------
-           Una sola puerta crea las preguntas de «¿qué jugarías?» (la usan el botón,
-           Táctica, el plan, los archivos y los Tipos): así el tiempo para contestar
-           vale para todas sin que ninguna se olvide de mandarlo. Las de opciones
-           van por hacer_pregunta_de_opciones(), que guarda la correcta aparte, donde
-           los alumnos no la leen. Ver js/pregunta-clase.js. */
-        function tiempoElegido() {
-            const v = document.getElementById("question-tiempo");
-            const n = v ? parseInt(v.value, 10) : NaN;
-            return isFinite(n) && n > 0 ? n : null;
+        /* ---------- Los stickers del profe (game_state.sticker) ----------
+           El dibujo del profe Oscar con una frase, unos segundos encima de la
+           clase (js/clase-stickers.js). Solo lo pone el profe y la hora es la
+           de la base, como el tiempo para pensar. */
+        // Con qué avatar sale: el del profe de ESTA clase si tiene uno propio
+        // (el profe Sebas), y si no, el de la academia de quien mira.
+        function profeDeLosStickers() {
+            return window.AvatarProfeOscar ? AvatarProfeOscar.profeDeProfesor(boardOwnerId) : null;
+        }
+        function pintarSticker(sticker) {
+            if (!window.ClaseStickers || modoControl) return;
+            ClaseStickers.mostrar(sticker, { esProfe: isTeacher, yo: profile.id, nombreDe: nombreDeConectado, profe: profeDeLosStickers() });
         }
 
-        // paraAlumno: la pregunta dirigida, solo para quien tiene el turno. Los
-        // demás la ven pero no la contestan (lo rechaza la base).
-        // deSalida: la pregunta de salida, la última de la clase (ver hacerPreguntaDeSalida).
-        // extra: {prompt, tiempo} para las que arma la página sola (la votación de la clase),
-        // y {dificultad}: el rating del ejercicio, en puntos Elo, del que salen sus puntos
-        // (ver «Los puntos de la clase»). Sin ella, la base cuenta la de 1200.
-        async function crearPregunta(fen, expectedPlies, paraAlumno, deSalida, extra) {
-            await sb.from("questions").update({ closed_at: new Date().toISOString() })
-                .eq("created_by", boardOwnerId).is("closed_at", null);
-            const fila = { fen, created_by: session.user.id, expected_plies: expectedPlies,
-                tiempo_limite: extra && extra.tiempo ? extra.tiempo : tiempoElegido(), para_alumno: paraAlumno || null, de_salida: !!deSalida };
-            if (extra && extra.prompt) fila.prompt = extra.prompt;
-            const dif = dificultadValida(extra && extra.dificultad);
-            if (dif) fila.dificultad = dif;
-            return sb.from("questions").insert(fila).select().single();
-        }
-
-        // La dificultad que acepta la base (questions_dificultad_rango): de 400 a 3000, entera.
-        function dificultadValida(d) {
-            const n = Math.round(Number(d));
-            return Number.isFinite(n) && n > 0 ? Math.max(400, Math.min(3000, n)) : null;
-        }
-
-        async function crearPreguntaDeOpciones(prompt, opciones, correcta, dificultad) {
-            const fen = board.fen();
-            const motivo = motivoPosicionInvalida(fen);
-            if (motivo) { setStatus(motivo); return false; }
-            const { data, error } = await sb.rpc("hacer_pregunta_de_opciones", {
-                p_fen: fen, p_prompt: prompt, p_opciones: opciones,
-                p_correcta: correcta, p_tiempo_limite: tiempoElegido(),
-            });
-            if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return false; }
-            setStatus("Pregunta enviada a la clase: " + prompt);
-            // La fila de la pregunta (la de salida la marca después).
-            const fila = (Array.isArray(data) ? data[0] : data) || true;
-            // La dificultad no la recibe la función de la base: se anota después, en la fila del profe.
-            const dif = dificultadValida(dificultad);
-            if (dif && fila && fila.id) {
-                const { error: e2 } = await sb.from("questions").update({ dificultad: dif }).eq("id", fila.id);
-                if (e2) console.error(e2);
-            }
-            return fila;
-        }
-
-        /* ---------- La pregunta de salida ----------
-           La última de la clase, sobre lo visto: el termómetro o «¿qué
-           jugarías?» en el tablero, marcada questions.de_salida. Lo que dice
-           (ResumenClase.veredictoSalida) se ve al cerrar, queda en el registro y
-           se le recuerda al profe al abrir la clase siguiente. */
-        async function hacerPreguntaDeSalida(tipo) {
-            if (!currentOpenSessionId) { setStatus("La pregunta de salida es de una clase abierta."); return; }
-            if (tipo === "termometro") {
-                const q = await crearPreguntaDeOpciones(PreguntaClase.TERMOMETRO.prompt, PreguntaClase.TERMOMETRO.opciones, null);
-                if (!q) return;
-                const { error } = await sb.from("questions").update({ de_salida: true }).eq("id", q.id);
-                if (error) { console.error(error); setStatus("La pregunta salió, pero no quedó marcada como de salida: " + error.message); return; }
-            } else {
-                const fen = board.fen();
-                const motivo = motivoPosicionInvalida(fen);
-                if (motivo) { setStatus(motivo); return; }
-                const { data, error } = await crearPregunta(fen, 1, null, true);
-                if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return; }
-                computeEngineAnswer(data.id, fen, 1);
-            }
-            setStatus("🚪 Pregunta de salida enviada: lo que contesten dice si el tema quedó.");
-            refrescarSalida();
-        }
-
-        async function refrescarSalida() {
-            const caja = document.getElementById("salida-resultado");
-            if (!caja || !currentOpenSessionId) return;
-            const { fila, error } = await ResumenClase.cargarSalida(sb, currentOpenSessionId);
-            if (error) { console.error(error); return; }
-            ResumenClase.pintarSalida(caja, fila);
-        }
-
-        // Al empezar: lo que dijo la pregunta de salida de la última clase cerrada.
-        async function mostrarSalidaPasada() {
-            const caja = document.getElementById("salida-pasada");
-            if (!caja || !isTeacher) return;
-            const { data, error } = await sb.from("class_sessions").select("id, title, ended_at")
-                .eq("created_by", boardOwnerId).not("ended_at", "is", null)
-                .order("ended_at", { ascending: false }).limit(1);
-            if (error) { console.error(error); return; }
-            const pasada = data && data[0];
-            if (!pasada) { caja.hidden = true; return; }
-            const { fila, error: err2 } = await ResumenClase.cargarSalida(sb, pasada.id);
-            if (err2) { console.error(err2); return; }
-            ResumenClase.pintarSalida(caja, fila, "📌 La clase pasada" + (pasada.title ? " («" + pasada.title + "»)" : "")
-                + ", la pregunta de salida dijo: ");
-            const v = ResumenClase.veredictoSalida(fila);
-            await proponerRepaso(pasada.id, v && (v.tono === "repetir" || v.tono === "medias"), caja);
-        }
-
-        /* Si no quedó, lo que se vio del plan en esa clase (clase_plan_hecho)
-           se propone para repasar: sube al principio de «Mi plan» con su marca.
-           No se guarda nada: sale de la pregunta de salida y de lo marcado. */
-        let repaso = { ids: new Set(), planId: null };
-        async function proponerRepaso(claseId, hayQueRepasar, caja) {
-            repaso = { ids: new Set(), planId: null };
-            if (hayQueRepasar) {
-                const { data: hechos, error } = await sb.from("clase_plan_hecho").select("plan_item_id").eq("class_session_id", claseId);
-                if (error) { console.error(error); return; }
-                const ids = (hechos || []).map((h) => h.plan_item_id);
-                const { data: items, error: err2 } = ids.length
-                    ? await sb.from("plan_items").select("id, plan_id, titulo, tipo, leccion").in("id", ids)
-                    : { data: [], error: null };
-                if (err2) { console.error(err2); return; }
-                if ((items || []).length) {
-                    repaso = { ids: new Set(items.map((it) => it.id)), planId: items[0].plan_id };
-                    caja.appendChild(document.createTextNode(" Se vio: " + items.map((it) => "«" + PlanClase.resumen(it) + "»").join(", ") + ". "));
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.id = "repasar-plan-btn";
-                    btn.className = "text-xs font-semibold px-2 py-1 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-                    btn.textContent = "🔁 Repasarlo en Mi plan";
-                    btn.addEventListener("click", async () => {
-                        const select = document.getElementById("plan-select");
-                        if (repaso.planId && [...select.options].some((o) => o.value === repaso.planId)) {
-                            select.value = repaso.planId;
-                            await abrirPlanEnClase(repaso.planId);
-                        }
-                        activateTeacherTab("plan");
-                        document.getElementById("plan-items").scrollIntoView({ block: "nearest" });
-                    });
-                    caja.appendChild(btn);
-                }
-            }
-            // Si ya había un plan abierto, se vuelve a pintar con lo de repasar arriba.
-            const select = document.getElementById("plan-select");
-            if (select && select.value) await abrirPlanEnClase(select.value);
-        }
-
-        if (document.getElementById("salida-termometro-btn")) {
-            document.getElementById("salida-termometro-btn").addEventListener("click", () => hacerPreguntaDeSalida("termometro"));
-            document.getElementById("salida-jugada-btn").addEventListener("click", () => hacerPreguntaDeSalida("jugada"));
-        }
-
-        function montarControlesDePreguntas() {
-            const sel = document.getElementById("question-tiempo");
-            if (!sel || sel.childElementCount) return;
-            PreguntaClase.TIEMPOS.forEach((t) => {
-                const o = document.createElement("option");
-                o.value = t.segundos === null ? "" : String(t.segundos);
-                o.textContent = t.texto;
-                sel.appendChild(o);
-            });
-            // Las filas de «una pregunta con tus opciones»: cuatro, con su radio de
-            // «esta es la correcta» y uno de «ninguna» que arranca marcado.
-            const filas = document.getElementById("opciones-filas");
-            const ninguna = document.createElement("label");
-            ninguna.className = "flex items-center gap-2 text-xs text-brand-600 dark:text-brand-300";
-            ninguna.innerHTML = '<input type="radio" name="opcion-correcta" value="" checked> Ninguna es «la correcta»';
-            for (let i = 0; i < 4; i++) {
-                const fila = document.createElement("div");
-                fila.className = "flex items-center gap-2";
-                const radio = document.createElement("input");
-                radio.type = "radio";
-                radio.name = "opcion-correcta";
-                radio.value = String(i);
-                radio.setAttribute("aria-label", "La opción " + (i + 1) + " es la correcta");
-                const txt = document.createElement("input");
-                txt.type = "text";
-                txt.maxLength = 120;
-                txt.id = "opcion-texto-" + i;
-                txt.placeholder = "Opción " + (i + 1);
-                txt.setAttribute("aria-label", "Opción " + (i + 1));
-                txt.className = "flex-1 text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500";
-                fila.append(radio, txt);
-                filas.appendChild(fila);
-            }
-            filas.appendChild(ninguna);
-
-            document.getElementById("ask-quien-mejor-btn").addEventListener("click", () => {
-                const v = document.getElementById("quien-mejor-correcta").value;
-                crearPreguntaDeOpciones(PreguntaClase.QUIEN_ESTA_MEJOR.prompt, PreguntaClase.QUIEN_ESTA_MEJOR.opciones, v === "" ? null : Number(v));
-            });
-            document.getElementById("ask-termometro-btn").addEventListener("click", () => {
-                crearPreguntaDeOpciones(PreguntaClase.TERMOMETRO.prompt, PreguntaClase.TERMOMETRO.opciones, null);
-            });
-            document.getElementById("ask-opciones-btn").addEventListener("click", async () => {
-                const prompt = document.getElementById("opciones-prompt").value.trim();
-                // Se juntan las escritas, y la correcta se renumera: si se dejó la
-                // opción 2 vacía, la 3 pasa a ser la segunda.
-                const marcada = (document.querySelector('input[name="opcion-correcta"]:checked') || {}).value;
-                const opciones = [];
-                let correcta = null;
-                for (let i = 0; i < 4; i++) {
-                    const t = document.getElementById("opcion-texto-" + i).value.trim();
-                    if (!t) continue;
-                    if (marcada === String(i)) correcta = opciones.length;
-                    opciones.push(t);
-                }
-                if (!prompt) { setStatus("Escribe la pregunta antes de mandarla."); document.getElementById("opciones-prompt").focus(); return; }
-                if (opciones.length < 2) { setStatus("Escribe al menos dos opciones."); document.getElementById("opcion-texto-0").focus(); return; }
-                if (marcada && correcta === null) { setStatus("La opción que marcaste como correcta está vacía."); return; }
-                await crearPreguntaDeOpciones(prompt, opciones, correcta);
-            });
-            document.getElementById("mostrar-resultados-btn").addEventListener("click", async () => {
-                if (!currentQuestion) return;
-                const valor = !currentQuestion.resultados_visibles;
-                const { error } = await sb.from("questions").update({ resultados_visibles: valor }).eq("id", currentQuestion.id);
-                if (error) { console.error(error); setStatus("No se pudo cambiar: " + error.message); return; }
-                currentQuestion.resultados_visibles = valor;
-                pintarResultadosProfe();
-                setStatus(valor ? "📊 La clase ya ve lo que contestó el grupo (sin nombres)." : "La clase ya no ve las respuestas del grupo.");
-            });
-        }
-
-        // Lo que contestó el grupo, sin nombres (el profe lo ve siempre).
-        let resultadosPreguntaPedidos = 0;
-        async function cargarResultados(pregunta) {
-            const { data, error } = await sb.rpc("resultados_de_la_pregunta", { p_pregunta: pregunta.id });
-            if (error) { console.error(error); return null; }
-            return data || [];
-        }
-
-        function pintarListaDeResultados(caja, pregunta, filas) {
-            caja.innerHTML = "";
-            const tit = document.createElement("p");
-            tit.className = "font-semibold mb-1";
-            tit.textContent = PreguntaClase.titularDeResultados(filas);
-            caja.appendChild(tit);
-            const lineas = PreguntaClase.lineasDeResultados(pregunta, filas);
-            if (!lineas.some((l) => l.cuantos)) return;
-            const ul = document.createElement("ul");
-            ul.className = "space-y-1";
-            lineas.forEach((l) => {
-                const li = document.createElement("li");
-                // La barra acompaña; el dato va escrito al lado (nunca el color solo).
-                const barra = document.createElement("span");
-                barra.setAttribute("aria-hidden", "true");
-                barra.className = "inline-block align-middle h-2 rounded mr-2 " + (l.correcta ? "bg-green-600" : "bg-accent-500");
-                barra.style.width = l.cuantos ? Math.max(3, Math.round(l.porcentaje * 0.6)) + "px" : "0";
-                const t = document.createElement("span");
-                t.textContent = (l.correcta ? "✓ " : "") + l.dicho;   // textContent: las opciones las escribió una persona
-                li.append(barra, t);
-                ul.appendChild(li);
-            });
-            caja.appendChild(ul);
-        }
-
-        async function pintarResultadosProfe() {
-            const caja = document.getElementById("question-resultados-profe");
-            const btn = document.getElementById("mostrar-resultados-btn");
-            if (!caja || !currentQuestion) return;
-            const visibles = !!currentQuestion.resultados_visibles;
-            btn.setAttribute("aria-pressed", visibles ? "true" : "false");
-            btn.textContent = visibles ? "🙈 Dejar de mostrar las respuestas a la clase" : "📊 Mostrar las respuestas a la clase";
-            const pedido = ++resultadosPreguntaPedidos;
-            const filas = await cargarResultados(currentQuestion);
-            if (pedido !== resultadosPreguntaPedidos || !filas) return;
-            pintarListaDeResultados(caja, currentQuestion, filas);
-        }
-
-        /* Mientras la clase ve los resultados, cada respuesta nueva se los tiene que
-           actualizar: el profe «toca» la pregunta y el cambio les llega por Realtime.
-           Una vez por segundo como mucho, aunque contesten diez juntos. */
-        let avisoResultadosPendiente = null;
-        function avisarResultadosALaClase() {
-            if (!currentQuestion || !currentQuestion.resultados_visibles || avisoResultadosPendiente) return;
-            const id = currentQuestion.id;
-            avisoResultadosPendiente = setTimeout(async () => {
-                avisoResultadosPendiente = null;
-                await sb.from("questions").update({ resultados_visibles: true }).eq("id", id);
-            }, 1000);
-        }
-
-        async function pintarResultadosAlumno() {
-            const caja = document.getElementById("question-resultados-alumno");
-            if (!caja) return;
-            if (!currentQuestion || !currentQuestion.resultados_visibles) {
-                caja.hidden = true;
-                if (questionBoard && !PreguntaClase.esDeOpciones(currentQuestion)) questionBoard.setMarks([], []);
-                return;
-            }
-            const filas = await cargarResultados(currentQuestion);
-            if (!filas) return;
-            caja.hidden = false;
-            pintarListaDeResultados(caja, currentQuestion, filas);
-            if (questionBoard && !PreguntaClase.esDeOpciones(currentQuestion)) {
-                questionBoard.setMarks(PreguntaClase.flechasDeResultados(currentQuestion.fen, filas, ["verde", "azul"]), []);
-            }
-        }
-
-        // La cuenta regresiva, de las dos pantallas. Al alumno se le dice en voz a
-        // los 10 segundos y al terminar; el texto que cambia cada segundo no es vivo.
-        let tiempoDichoPara = null;
-        function pintarTiempoDeLaPregunta() {
-            const q = currentQuestion && !currentQuestion.closed_at ? currentQuestion : null;
-            const quedan = PreguntaClase.segundosRestantes(q);
-            if (isTeacher) {
-                const el = document.getElementById("question-tiempo-profe");
-                if (el) el.textContent = quedan === null ? "" : "· " + PreguntaClase.textoRestante(quedan);
-                return;
-            }
-            const el = document.getElementById("question-tiempo-alumno");
-            if (!el) return;
-            el.hidden = quedan === null;
-            textoConEmojiMudo(el, PreguntaClase.textoRestante(quedan));   // el ⏱️, fuera del lector
-            if (quedan === null) return;
-            const aviso = document.getElementById("question-tiempo-aviso");
-            const clave = q.id + ":" + (quedan <= 0 ? "fin" : quedan <= 10 ? "10" : "");
-            if (quedan <= 10 && tiempoDichoPara !== clave) {
-                tiempoDichoPara = clave;
-                aviso.textContent = quedan <= 0 ? "Se acabó el tiempo." : "Quedan 10 segundos.";
-            }
-            if (quedan <= 0 && !myAnswer && questionBoard) {
-                questionBoard.setInteractive(false);
-                document.querySelectorAll("#question-opciones button").forEach((b) => { b.disabled = true; });
-                document.getElementById("question-status-text").textContent = "Se acabó el tiempo: esta vez no alcanzaste a contestar.";
-            }
-        }
-        setInterval(pintarTiempoDeLaPregunta, 1000);
-
-        // Las opciones del alumno: un botón por opción, con aria-pressed en la suya.
-        function pintarOpcionesAlumno() {
-            const caja = document.getElementById("question-opciones");
-            const esOp = PreguntaClase.esDeOpciones(currentQuestion);
-            caja.hidden = !esOp;
-            if (!esOp) { caja.innerHTML = ""; return; }
-            const vencida = PreguntaClase.segundosRestantes(currentQuestion) === 0;
-            caja.innerHTML = "";
-            /* Cada botón va en un <li>: así «leer» (js/vision-cuenta.js, que lee los
-               títulos, párrafos y renglones de lista de la sección) dice también las
-               opciones con su letra. Antes leía la pregunta sin sus opciones, y
-               quien no ve no sabía qué letra escribir. */
-            const listaOp = document.createElement("ul");
-            listaOp.className = "grid gap-2";
-            caja.appendChild(listaOp);
-            // El cuestionario al estilo Kahoot no deja cambiar la opción ya elegida
-            // (questions.bloquea_cambio): ver «El cuestionario al estilo Kahoot» en
-            // docs/decisiones/clase-en-vivo.md. La pregunta de opciones de siempre
-            // sigue dejando tocar otra mientras la pregunta siga abierta.
-            const yaNoCambia = !!myAnswer && !!currentQuestion.bloquea_cambio;
-            currentQuestion.opciones.forEach((texto, i) => {
-                const b = document.createElement("button");
-                b.type = "button";
-                const mia = myAnswer && myAnswer.opcion === i;
-                b.className = "w-full text-left px-4 py-3 rounded-lg border-2 text-sm font-semibold transition-colors "
-                    + (mia ? "border-accent-600 bg-accent-500 text-brand-900" : "border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 hover:bg-brand-100 dark:hover:bg-brand-800");
-                b.setAttribute("aria-pressed", mia ? "true" : "false");
-                /* La letra va ESCRITA en el botón (no con CSS): es la que se
-                   escribe en el recuadro del Modo Adaptado para contestar, y el
-                   lector de pantalla solo dice lo que es texto. Ver «En los
-                   ejercicios de opción, cada opción dice su letra». */
-                b.textContent = "Opción " + CuadroComandos.letra(i) + ". " + String(texto);   // la escribió una persona
-                b.disabled = vencida || yaNoCambia;
-                b.addEventListener("click", () => enviarOpcion(i));
-                const li = document.createElement("li");
-                li.appendChild(b);
-                listaOp.appendChild(li);
-            });
-        }
-
-        async function enviarOpcion(i) {
-            if (!currentQuestion || currentQuestion.closed_at) return false;
-            // El cuestionario al estilo Kahoot no deja cambiar: la base también lo
-            // rechaza (respuesta_calificar_y_plazo), esto evita el viaje de más.
-            if (myAnswer && currentQuestion.bloquea_cambio) {
-                document.getElementById("question-status-text").textContent = "Ya elegiste tu respuesta: esta pregunta no deja cambiarla.";
-                return false;
-            }
-            const { data, error } = await sb.from("question_answers").upsert({
-                question_id: currentQuestion.id, student_id: profile.id, moves: [], resulting_fen: currentQuestion.fen, opcion: i,
-            }, { onConflict: "question_id,student_id" }).select().single();
-            if (error) {
-                console.error(error);
-                document.getElementById("question-status-text").textContent = /tiempo/i.test(error.message)
-                    ? "Se acabó el tiempo: tu respuesta no alcanzó a llegar." : "No se pudo enviar tu respuesta: " + error.message;
-                return false;
-            }
-            myAnswer = data || { opcion: i, is_correct: null };
-            pintarOpcionesAlumno();
-            updateAnswerFeedbackUI();
+        async function guardarSticker(sticker) {
+            const { data, error } = await sb.from("game_state").update({ sticker }).eq("id", myGameStateId).select("sticker").single();
+            if (error) { console.error(error); setStatus("No se pudo mandar el sticker: " + error.message); return false; }
+            pintarSticker(data && "sticker" in data ? data.sticker : sticker);
+            setStatus("😀 Sticker enviado" + (sticker.para ? " a " + nombreDeConectado(sticker.para) : " a toda la clase") + ".");
             return true;
         }
-
-        /* La pregunta de opciones contestada ESCRIBIENDO la letra en el recuadro
-           del Modo Adaptado: «B», «opción b», «2». Va por enviarOpcion(), la misma
-           función del botón, para que escrita y tocada sean la misma respuesta.
-           Antes el recuadro se escondía en estas preguntas, y con él la única
-           forma de preguntarle a la posición de la que se hablaba. Devuelve lo que
-           hay que decir, "" si lo dice después (al llegar a la base), o null si
-           no es una pregunta de opciones. */
-        /* «tiempo» (o «reloj», «cuánto queda») dentro de la pregunta: cuánto le
-           queda, en palabras. En pantalla es la cuenta que baja; sin verla solo
-           se oía a los 10 segundos, y escribirlo se tomaba como una opción que
-           no se entendía (y quedaba escrito: «tiempob»). Vale también en las de
-           jugada, que pueden tener tiempo. */
-        function tiempoDeLaPreguntaDicho() {
-            const quedan = PreguntaClase.segundosRestantes(currentQuestion);
-            if (quedan === null) return "Esta pregunta no tiene tiempo límite.";
-            if (quedan <= 0) return "Se acabó el tiempo de esta pregunta.";
-            const m = Math.floor(quedan / 60), sg = quedan % 60;
-            const partes = [];
-            if (m) partes.push(m + (m === 1 ? " minuto" : " minutos"));
-            if (sg) partes.push(sg + (sg === 1 ? " segundo" : " segundos"));
-            return "Te quedan " + partes.join(" y ") + " para contestar.";
-        }
-        /* La pregunta entera, dicha: lo que el profe escribió, con qué se contesta
-           y cuánto tiempo hay. Con las opciones y su LETRA, que es lo que se
-           escribe para contestar. */
-        function preguntaDicha(q) {
-            if (!q) return "";
-            let t = "Pregunta de tu profe" + (q.para_alumno ? ", solo para ti" : "") + ": " + String(q.prompt || "").trim();   // la escribió una persona
-            if (!/[.?!…]$/.test(t)) t += ".";
-            if (PreguntaClase.esDeOpciones(q)) {
-                t += " Opciones: " + q.opciones.map((o, i) => CuadroComandos.letra(i) + ", " + PreguntaClase.textoDeOpcion(q, i)).join("; ")
-                    + ". Escribe la letra de tu opción.";
-            } else {
-                const color = String(q.fen || "").split(" ")[1] === "b" ? "negras" : "blancas";
-                t += " Juegas con " + color + ". " + (q.expected_plies > 1
-                    ? "Mueve " + q.expected_plies + " veces: el motor responde entre cada una de tus jugadas."
-                    : "Escribe tu mejor jugada.") + " «posición» te dice la posición.";
-            }
-            const quedan = PreguntaClase.segundosRestantes(q);
-            if (quedan !== null && quedan > 0) t += " " + tiempoDeLaPreguntaDicho() + " «tiempo» te dice cuánto queda.";
-            return t;
-        }
-        function opcionesDichas(q) {
-            return "Opciones: " + q.opciones.map((o, i) => CuadroComandos.letra(i) + ", " + PreguntaClase.textoDeOpcion(q, i)).join("; ")
-                + ". Escribe la letra de tu opción, o su texto.";
-        }
-        function opcionPorSuTexto(q, pedido) {
-            const limpio = (t) => CuadroComandos.normalizar(t).replace(/[.!¡¿?,;:«»"]+/g, "").replace(/\s+/g, " ").trim();
-            const p = limpio(pedido).replace(/^(la )?opcion /, "");
-            if (p.length < 3) return null;
-            const textos = q.opciones.map((o, i) => limpio(PreguntaClase.textoDeOpcion(q, i)));
-            const exactas = textos.map((t, i) => t === p ? i : -1).filter((i) => i >= 0);
-            if (exactas.length === 1) return exactas[0];
-            const contienen = textos.map((t, i) => (" " + t + " ").includes(" " + p + " ") ? i : -1).filter((i) => i >= 0);
-            return contienen.length === 1 ? contienen[0] : null;
-        }
-        const PIDE_TIEMPO = /^(tiempo|reloj|cuanto tiempo|cuanto tiempo queda|cuanto tiempo me queda|cuanto queda|cuanto me queda)$/;
-
-        function contestarOpcionEscrita(texto, responder) {
-            if (!currentQuestion) return null;
-            const pedido = CuadroComandos.normalizar(texto).replace(/[.!¡¿?]+/g, "").trim();
-            if (PIDE_TIEMPO.test(pedido)) return { texto: tiempoDeLaPreguntaDicho() };
-            // «pregunta»: la vuelve a decir, con sus opciones (la dijo al llegar, una vez).
-            if (/^(pregunta|la pregunta|repetir pregunta|repite la pregunta|leer pregunta)$/.test(pedido)) {
-                return { texto: preguntaDicha(currentQuestion) };
-            }
-            /* «cambiar respuesta»: lo que hace el botón, dicho en el recuadro. Antes
-               el aviso decía «usa el botón "Cambiar respuesta"», y quien no ve tenía
-               que salir a buscarlo. En las de opciones se cambia escribiendo otra letra. */
-            const esOpc = PreguntaClase.esDeOpciones(currentQuestion);
-            const letrasDichas = () => {
-                const ls = currentQuestion.opciones.map((_, k) => CuadroComandos.letra(k));
-                return ls.length > 1 ? ls.slice(0, -1).join(", ") + " y " + ls[ls.length - 1] : ls.join("");
-            };
-            const cerrada = () => currentQuestion.closed_at || PreguntaClase.segundosRestantes(currentQuestion) === 0;
-            if (/^(cambiar respuesta|cambiar la respuesta|cambiar mi respuesta|cambiar|otra respuesta|volver a contestar|contestar de nuevo)$/.test(pedido)) {
-                if (esOpc && myAnswer && currentQuestion.bloquea_cambio) {
-                    return { fallo: true, texto: "Ya elegiste tu respuesta: esta pregunta no deja cambiarla." };
-                }
-                if (esOpc) return { texto: "Para cambiar tu opción, escribe la letra de otra: " + letrasDichas() + "." };
-                if (!myAnswer) return { texto: "Todavía no contestaste: escribe tu jugada." };
-                if (cerrada()) return { fallo: true, texto: "Ya no se puede cambiar: la pregunta se cerró o se acabó el tiempo." };
-                document.getElementById("question-retry-btn").click();
-                return { texto: "Puedes volver a contestar: escribe tu jugada." };
-            }
-            // «siguiente» con la respuesta ya enviada: lo siguiente lo trae el profe.
-            if (myAnswer && /^(siguiente|continuar|seguir|otra|la siguiente|siguiente pregunta)$/.test(pedido)) {
-                return { texto: "Ya enviaste tu respuesta: espera a que tu profe pase a lo siguiente. "
-                    + (cerrada() || (esOpc && currentQuestion.bloquea_cambio) ? ""
-                        : esOpc ? "Si quieres cambiarla, escribe la letra de otra opción." : "Si quieres cambiarla, escribe «cambiar respuesta».") };
-            }
-            if (!esOpc) return null;
-            const n = currentQuestion.opciones.length;
-            // «opciones», «repetir»: las opciones con su letra (como al llegar la pregunta).
-            if (/^(opciones|las opciones|leer opciones|di las opciones|repetir|repite|repetir opciones|otra vez las opciones)$/.test(pedido)) {
-                return { texto: opcionesDichas(currentQuestion) };
-            }
-            let i = CuadroComandos.opcionPedida(texto, n);
-            /* Una letra que no es de ninguna opción («D» con tres): se dice cuáles
-               hay, no «No entendí». */
-            const letraSuelta = i === null && pedido.match(/^(?:la )?(?:opcion )?([a-h]|[1-9])$/);
-            if (letraSuelta) {
-                const k = /\d/.test(letraSuelta[1]) ? Number(letraSuelta[1]) - 1 : "abcdefgh".indexOf(letraSuelta[1]);
-                if (k >= n) return { fallo: true, texto: "No hay opción " + CuadroComandos.letra(k) + ": las opciones son " + letrasDichas() + "." };
-            }
-            /* El TEXTO de una opción («Están iguales», o «iguales») también la
-               elige, si nombra una sola: quien acaba de oír las opciones repite lo
-               que oyó, no la letra. Primero el texto entero; si no, una opción que
-               lo contenga (con tres letras o más, para no tomar «a» de «Están»). */
-            if (i === null) i = opcionPorSuTexto(currentQuestion, pedido);
-            if (i === null) {
-                return { fallo: true, texto: "No entendí «" + String(texto).trim() + "». Escribe la letra de una opción, de la A a la "
-                    + CuadroComandos.letra(n - 1) + ", o su texto; «opciones» te las dice, y «posición», la posición." };
-            }
-            if (currentQuestion.closed_at || PreguntaClase.segundosRestantes(currentQuestion) === 0) {
-                return { fallo: true, texto: "Ya no se puede contestar: la pregunta se cerró o se acabó el tiempo." };
-            }
-            enviarOpcion(i).then((ok) => {
-                responder(ok
-                    ? "Enviaste la opción " + CuadroComandos.letra(i) + ": " + PreguntaClase.textoDeOpcion(currentQuestion, i)
-                        + (currentQuestion.bloquea_cambio ? ". Ya no la puedes cambiar." : ". Puedes cambiarla mientras la pregunta siga abierta.")
-                    : document.getElementById("question-status-text").textContent || "No se pudo enviar tu respuesta.");
-            });
-            return "";
-        }
-
-        /* ---------- El alumno elegido al azar para responder ----------
-           Queda en game_state.elegido ({id, at}) y no en un mensaje suelto de
-           Realtime: quien recarga justo en ese momento se entera igual. Solo el
-           profe lo cambia (protect_game_state_teacher_columns). Al elegido le sale
-           en grande; los demás no ven nada. */
-        // Cuántas veces le tocó a cada uno en ESTA clase (clase_elegidos).
-        let turnosEnLaClase = new Map();
-        let turnosDeLaClase = null;      // de qué clase son esas cuentas
-        let elegidoActual = null;        // {id, at} tal como está en la base
-        // El aviso se cierra una vez por elección (se recuerda en la pestaña:
-        // recargar no se lo vuelve a poner encima si ya lo cerró).
-        const ELEGIDO_VISTO = "sesion_elegido_visto_v1";
-        // Un aviso de hace más de 15 minutos es de otra pregunta: no se pinta.
-        const ELEGIDO_VIGENTE_MS = 15 * 60000;
-
-        function nombreDeConectado(id) {
-            const info = onlineStudents.get(id) || {};
-            return info.full_name || info.email || "Alumno";
-        }
-
-        /* La historia de la clase: una fila por turno (clase_elegidos), al
-           azar o por mano levantada, con cómo respondió. Son pocas por clase,
-           así que se cuentan acá sin miedo al tope de mil. */
-        let turnoActualId = null;        // la fila del turno en curso, para anotarle el resultado
-        async function cargarTurnos() {
-            if (!isTeacher || !currentOpenSessionId) { turnosEnLaClase = new Map(); turnosDeLaClase = null; pintarTurnos(); return; }
-            const { data, error } = await sb.from("clase_elegidos").select("id, student_id, resultado, created_at")
-                .eq("class_session_id", currentOpenSessionId).order("created_at");
-            if (error) { console.error(error); return; }
-            turnosEnLaClase = new Map();
-            (data || []).forEach((f) => sumarTurno(f.student_id, f.resultado));
-            turnosDeLaClase = currentOpenSessionId;
-            // Al recargar con alguien en turno: su fila es la última suya sin anotar.
-            if (elegidoActual && !turnoActualId) {
-                const suya = (data || []).filter((f) => f.student_id === elegidoActual.id && !f.resultado).pop();
-                turnoActualId = suya ? suya.id : null;
-            }
-            pintarTurnos();
-        }
-
-        function sumarTurno(id, resultado) {
-            const t = turnosEnLaClase.get(id) || { veces: 0, bien: 0, casi: 0 };
-            t.veces += 1;
-            if (resultado === "bien") t.bien += 1;
-            if (resultado === "casi") t.casi += 1;
-            turnosEnLaClase.set(id, t);
-        }
-
-        function textoTurnos(t) {
-            if (!t || !t.veces) return "todavía no";
-            const partes = [];
-            if (t.bien) partes.push(t.bien + " bien");
-            if (t.casi) partes.push(t.casi + " casi");
-            return (t.veces === 1 ? "1 vez" : t.veces + " veces") + (partes.length ? ": " + partes.join(", ") : "");
-        }
-
-        // Escrito, uno por renglón: los conectados (aunque tengan cero) y
-        // quien ya pasó aunque se haya ido. Primero los que menos llevan.
-        function pintarTurnos() {
-            const lista = document.getElementById("elegidos-cuenta");
-            if (!lista) return;
-            const ids = new Set([...onlineStudents.keys(), ...turnosEnLaClase.keys()]);
-            lista.innerHTML = "";
-            const filas = [...ids].map((id) => ({ id, t: turnosEnLaClase.get(id), nombre: nombreDeConectado(id) }))
-                .sort((a, b) => ((a.t && a.t.veces) || 0) - ((b.t && b.t.veces) || 0) || a.nombre.localeCompare(b.nombre));
-            document.getElementById("elegidos-cuenta-caja").hidden = !filas.length;
-            filas.forEach((f) => {
-                const li = document.createElement("li");
-                li.className = "flex items-center justify-between gap-2";
-                const n = document.createElement("span");
-                n.className = "text-brand-700 dark:text-brand-200 break-words";
-                n.textContent = f.nombre;   // lo escribió una persona
-                const v = document.createElement("span");
-                v.className = "shrink-0 font-semibold text-brand-800 dark:text-white";
-                v.textContent = textoTurnos(f.t);
-                li.append(n, v);
-                lista.appendChild(li);
-            });
-        }
-
-        /* Darle el turno a alguien: la misma puerta para el sorteo y para la
-           mano levantada. Queda en game_state.elegido (lo ve la clase) y en
-           clase_elegidos (lo cuenta). */
-        async function darTurno(id, origen) {
-            const nombre = nombreDeConectado(id);
-            // El nombre viaja con la elección: los demás alumnos lo ven (y al
-            // recargar no dependen de que la presencia ya haya llegado).
-            const elegido = { id, at: new Date().toISOString(), nombre, motivo: origen };
-            const { error } = await sb.from("game_state").update({ elegido }).eq("id", myGameStateId);
-            if (error) { console.error(error); setStatus("No se pudo avisarle: " + error.message); return false; }
-            elegidoActual = elegido;
-            document.getElementById("elegido-caja").hidden = false;
-            document.getElementById("elegido-nombre").textContent = nombre;   // textContent: lo escribió una persona
-            fotoDelElegido(id, nombre);
-            document.getElementById("elegido-titulo").textContent = origen === "mano" ? "Tiene la palabra:" : "Le toca responder a:";
-            const { data, error: errTurno } = await sb.from("clase_elegidos")
-                .insert({ class_session_id: currentOpenSessionId, student_id: id, origen }).select("id").single();
-            if (errTurno) { console.error(errTurno); turnoActualId = null; }
-            else { turnoActualId = data && data.id; sumarTurno(id, null); }
-            pintarTurnos();
-            return true;
-        }
-
-        async function elegirAlAzar() {
-            const btn = document.getElementById("elegir-azar-btn");
-            const conectados = [...onlineStudents.keys()];
-            if (!conectados.length) { setStatus("No hay alumnos conectados para elegir."); return; }
-            if (!currentOpenSessionId) { setStatus("Abre la clase primero: cada turno queda en su registro."); return; }
-            if (turnosDeLaClase !== currentOpenSessionId) await cargarTurnos();
-            const veces = new Map([...turnosEnLaClase].map(([k, t]) => [k, t.veces]));
-            const id = PartidasClase.elegirConMenos(conectados, veces);
-            const caja = document.getElementById("elegido-caja");
-            const nombreEl = document.getElementById("elegido-nombre");
-            caja.hidden = false;
-            btn.disabled = true;
-            /* Una ruleta corta con los nombres, salvo con «reducir movimiento».
-               Mientras gira, el nombre no es región viva: se anuncia solo el final. */
-            const reducir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            if (!reducir && conectados.length > 1) {
-                nombreEl.setAttribute("aria-live", "off");
-                for (let i = 0; i < 12; i++) {
-                    nombreEl.textContent = nombreDeConectado(conectados[i % conectados.length]);
-                    fotoDelElegido(conectados[i % conectados.length], nombreEl.textContent);
-                    await new Promise((r) => setTimeout(r, 70 + i * 12));
-                }
-                nombreEl.setAttribute("aria-live", "polite");
-            }
-            const ok = await darTurno(id, "azar");
-            btn.disabled = false;
-            if (ok) setStatus("🎯 Le toca responder a " + nombreDeConectado(id) + ": ya le salió el aviso en su pantalla.");
-        }
-
-        /* La mano levantada, en el orden en que llegó: el profe le da la
-           palabra y eso es un turno más (origen 'mano'), con su aviso. */
-        async function darLaPalabra(id) {
-            if (!currentOpenSessionId) { setStatus("Abre la clase primero: cada turno queda en su registro."); return; }
-            if (turnosDeLaClase !== currentOpenSessionId) await cargarTurnos();
-            lowerStudentHand(id);
-            if (await darTurno(id, "mano")) setStatus("🗣️ " + nombreDeConectado(id) + " tiene la palabra.");
-        }
-
-        /* Terminar el turno, anotando cómo respondió ('bien', 'casi') o sin
-           anotar (null). La nota va a la fila del turno; el aviso se quita. */
-        async function terminarElegido(resultado) {
-            if (resultado && elegidoActual) {
-                if (!turnoActualId) await cargarTurnos();
-                if (turnoActualId) {
-                    const { error: errNota } = await sb.from("clase_elegidos").update({ resultado }).eq("id", turnoActualId);
-                    if (errNota) { console.error(errNota); setStatus("No se pudo anotar: " + errNota.message); return; }
-                    const t = turnosEnLaClase.get(elegidoActual.id);
-                    if (t) t[resultado] += 1;
-                }
-            }
-            const { error } = await sb.from("game_state").update({ elegido: null }).eq("id", myGameStateId);
-            if (error) { console.error(error); setStatus("No se pudo quitar el aviso: " + error.message); return; }
-            const quien = elegidoActual ? nombreDeConectado(elegidoActual.id) : "";
-            elegidoActual = null;
-            turnoActualId = null;
-            document.getElementById("elegido-caja").hidden = true;
-            pintarTurnos();
-            if (resultado) setStatus("Anotado: " + quien + " respondió " + (resultado === "bien" ? "bien" : "casi") + ".");
-        }
-
-        if (document.getElementById("elegir-azar-btn")) {
-            document.getElementById("elegir-azar-btn").addEventListener("click", elegirAlAzar);
-            document.getElementById("elegido-otro-btn").addEventListener("click", elegirAlAzar);
-            document.getElementById("elegido-bien-btn").addEventListener("click", () => terminarElegido("bien"));
-            document.getElementById("elegido-casi-btn").addEventListener("click", () => terminarElegido("casi"));
-            document.getElementById("elegido-listo-btn").addEventListener("click", () => terminarElegido(null));
-            document.getElementById("elegido-preguntar-btn").addEventListener("click", preguntarleAlElegido);
-            document.getElementById("elegido-anotar-btn").addEventListener("click", () => {
-                if (elegidoActual) anotarDesde(elegidoActual.id, nombreDeConectado(elegidoActual.id));
-            });
-            document.getElementById("elegido-insignia-btn").addEventListener("click", () => {
-                if (!elegidoActual) return;
-                abrirTrofeosEnClase(elegidoActual.id, nombreDeConectado(elegidoActual.id));
-                document.getElementById("trofeos-en-clase").scrollIntoView({ block: "nearest" });
-            });
-        }
-
-        /* La pregunta dirigida: la posición del tablero, solo para quien tiene
-           el turno. El profe mira cómo la resuelve en «Respuestas en el tablero». */
-        async function preguntarleAlElegido() {
-            if (!elegidoActual) return;
-            const fen = board.fen();
-            const motivo = motivoPosicionInvalida(fen);
-            if (motivo) { setStatus(motivo); return; }
-            const expectedPlies = Math.max(1, Math.min(6, parseInt(document.getElementById("question-plies-input").value, 10) || 1));
-            const { data, error } = await crearPregunta(fen, expectedPlies, elegidoActual.id);
-            if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return; }
-            setStatus("❓ Le preguntaste a " + nombreDeConectado(elegidoActual.id) + ": mira su tablero debajo del tuyo.");
-            computeEngineAnswer(data.id, fen, expectedPlies);
-        }
-
-        /* ---------- Tiempo para pensar (game_state.pensar) ----------
-           Una cuenta regresiva que ve toda la clase, sin abrir una pregunta. La
-           pone el profe; la hora de arranque la pone la base, y lo que falta se
-           calcula (PreguntaClase.estadoPensar). Se termina sola. */
-        let pensarActual = null;
-        let pensarDicho = "";
-
-        function pintarPensar(pensar) {
-            if (pensar !== undefined) pensarActual = pensar || null;
-            const caja = document.getElementById("pensar-aviso-caja");
-            if (!caja) return;
-            const estado = PreguntaClase.estadoPensar(pensarActual);
-            caja.hidden = !estado;
-            const voz = document.getElementById("pensar-voz");
-            if (!estado) { pensarDicho = ""; return; }
-            const texto = (pensarActual.texto || "").trim();
-            const que = document.getElementById("pensar-que");
-            que.hidden = !texto;
-            que.textContent = texto;   // lo escribió el profe: textContent
-            document.getElementById("pensar-reloj").hidden = estado.termino;
-            document.getElementById("pensar-reloj").textContent = PreguntaClase.reloj(estado.quedan);
-            document.getElementById("pensar-fin").hidden = !estado.termino;
-            document.getElementById("pensar-profe-acciones").classList.toggle("hidden", !isTeacher);
-            document.getElementById("pensar-mas-btn").hidden = estado.termino;
-            document.getElementById("pensar-terminar-btn").hidden = estado.termino;
-            // Elegir a alguien tiene sentido cuando ya pensaron (y lo hay en la caja del sorteo).
-            document.getElementById("pensar-elegir-btn").hidden = !estado.termino || !document.getElementById("elegir-azar-btn");
-            // Lo que se dice en voz: al empezar, a los 10 segundos y al terminar.
-            const clave = pensarActual.at + ":" + (estado.termino ? "fin" : estado.quedan <= 10 ? "10" : "inicio");
-            if (clave !== pensarDicho) {
-                const antes = pensarDicho;
-                pensarDicho = clave;
-                if (estado.termino) voz.textContent = "Se acabó el tiempo para pensar.";
-                else if (estado.quedan <= 10 && antes) voz.textContent = "Quedan 10 segundos para pensar.";
-                else if (!antes || !antes.startsWith(pensarActual.at)) {
-                    voz.textContent = "Tiempo para pensar: " + PreguntaClase.textoDeTiempo(pensarActual.segundos) + "." + (texto ? " " + texto : "");
-                }
-            }
-        }
-        setInterval(() => { if (pensarActual) pintarPensar(); }, 1000);
-
-        async function guardarPensar(pensar) {
-            const { data, error } = await sb.from("game_state").update({ pensar }).eq("id", myGameStateId).select("pensar").single();
-            if (error) { console.error(error); setStatus("No se pudo: " + error.message); return false; }
-            // La base cambia la hora de arranque por la suya: se usa la que devuelve.
-            pintarPensar(data && "pensar" in data ? data.pensar : pensar);
-            return true;
-        }
-
-        if (document.getElementById("pensar-btn")) {
-            const sel = document.getElementById("pensar-segundos");
-            PreguntaClase.TIEMPOS_PENSAR.forEach((t) => {
-                const o = document.createElement("option");
-                o.value = String(t.segundos);
-                o.textContent = t.texto;
-                if (t.segundos === 60) o.selected = true;
-                sel.appendChild(o);
-            });
-            /* «⏳ Tiempo para pensar» abre y cierra dónde se elige el tiempo; la cuenta
-               arranca con «Empezar la cuenta», y al arrancar se vuelve a cerrar. */
-            const pensarAbrir = document.getElementById("pensar-abrir-btn");
-            const pensarCaja = document.getElementById("pensar-caja");
-            const abrirPensar = (abierta) => {
-                pensarCaja.classList.toggle("hidden", !abierta);
-                pensarCaja.classList.toggle("flex", abierta);
-                pensarAbrir.setAttribute("aria-expanded", abierta ? "true" : "false");
-            };
-            pensarAbrir.addEventListener("click", () => {
-                const abrir = pensarCaja.classList.contains("hidden");
-                abrirPensar(abrir);
-                if (abrir) sel.focus();
-            });
-            document.getElementById("pensar-btn").addEventListener("click", async () => {
-                const segundos = parseInt(sel.value, 10) || 60;
-                const texto = document.getElementById("pensar-texto").value.trim().slice(0, 140);
-                // Un «at» nuevo: la base lo cambia por su hora (ver la migración).
-                if (await guardarPensar({ at: new Date().toISOString(), segundos, texto: texto || null })) {
-                    abrirPensar(false);
-                    pensarAbrir.focus();
-                    setStatus("⏳ " + PreguntaClase.textoDeTiempo(segundos) + " para pensar: toda la clase ve la cuenta regresiva.");
-                }
-            });
-            document.getElementById("pensar-mas-btn").addEventListener("click", () => {
-                if (!pensarActual) return;
-                // El mismo «at»: la base lo conserva y solo se alarga.
-                guardarPensar(Object.assign({}, pensarActual, { segundos: Math.min(3600, pensarActual.segundos + PreguntaClase.PENSAR_SUMA) }));
-            });
-            document.getElementById("pensar-terminar-btn").addEventListener("click", () => guardarPensar(null));
-            document.getElementById("pensar-elegir-btn").addEventListener("click", async () => {
-                await guardarPensar(null);
-                mostrarPanelAlumnos();
-                elegirAlAzar();
-            });
-        }
-
-        /* ---------- El modo proyector ----------
-           Otra ventana con el tablero solo (sesion.html?proyector=1), para la
-           tele o el proyector del aula: lo que se esconde lo decide el CSS
-           (lista blanca .proyector-se-ve, en css/styles.css). */
-        if (document.getElementById("proyector-btn")) {
-            document.getElementById("proyector-btn").addEventListener("click", () => {
-                window.open("sesion.html?proyector=1", "ajedrez-proyector");
-            });
-        }
-        /* ---------- «Ver como alumno» ----------
-           sesion.html?como=alumno: el profe ve su propia clase como la ve un
-           alumno (la pregunta, el calentamiento, el podio, los equipos…), para
-           revisar antes de mostrar algo, sin otra cuenta. NADA se manda desde
-           acá: se cortan en el cliente de Supabase todos los insert, upsert,
-           update y delete, y las funciones que no son de lectura. La presencia
-           entra con su propio rol («vista-previa»), que no cuenta como alumno:
-           ni asistencia, ni turno, ni aviso de quién no contesta. */
-        const RPC_DE_LECTURA = new Set(["mis_clases", "premios_de_alumno", "trofeos_de", "resultados_de_la_pregunta",
-            "nombres_de_jugadores", "alumnos_del_profesor", "resumen_de_la_clase", "salida_de_la_clase", "resumen_del_mes",
-            "puntos_de_la_clase", "puntos_del_mes", "puntos_de_tandas", "puntos_de_tandas_del_mes",
-            "puntos_de_habilidades", "puntos_de_habilidades_del_mes"]);
-        function nadaQueMandar() {
-            const p = Promise.resolve({ data: null, error: null });
-            const cadena = new Proxy({}, { get: (_, k) => (k === "then" ? p.then.bind(p) : k === "catch" ? p.catch.bind(p) : () => cadena) });
-            return cadena;
-        }
-        function prepararVistaPrevia() {
-            document.documentElement.classList.add("vista-previa");
-            document.getElementById("vista-previa-barra").hidden = false;
-            const from = sb.from.bind(sb), rpc = sb.rpc.bind(sb);
-            sb.from = (tabla) => {
-                const q = from(tabla);
-                ["insert", "upsert", "update", "delete"].forEach((m) => { q[m] = () => nadaQueMandar(); });
-                return q;
-            };
-            sb.rpc = (nombre, args, opciones) => (RPC_DE_LECTURA.has(nombre) ? rpc(nombre, args, opciones) : nadaQueMandar());
-        }
-        if (document.getElementById("vista-alumno-btn")) {
-            document.getElementById("vista-alumno-btn").addEventListener("click", () => window.open("sesion.html?como=alumno", "ajedrez-vista-alumno"));
-        }
-
-        /* ---------- El control remoto ----------
-           sesion.html?control=1, en el celular del profe con su misma cuenta:
-           cada botón escribe en game_state lo mismo que su botón de siempre, así
-           que la clase y el proyector lo siguen. La partida votada no: vive en
-           la ventana donde se empezó (ver «La clase juega votando»). */
-        if (document.getElementById("control-btn")) {
-            const enlace = new URL("sesion.html?control=1", location.href).href;
-            document.getElementById("control-enlace-url").textContent = enlace;
-            document.getElementById("control-btn").addEventListener("click", (e) => {
-                const caja = document.getElementById("control-enlace");
-                caja.hidden = !caja.hidden;
-                e.currentTarget.setAttribute("aria-expanded", caja.hidden ? "false" : "true");
-            });
-            document.getElementById("control-copiar-btn").addEventListener("click", async () => {
-                try { await navigator.clipboard.writeText(enlace); setStatus("Copiaste la dirección del control remoto."); }
-                catch (e) { setStatus("No se pudo copiar: escríbela en tu celular tal como se ve."); }
-            });
-        }
-        const clicEn = (id) => () => document.getElementById(id).click();
-        document.getElementById("control-inicio-btn").addEventListener("click", clicEn("move-nav-first"));
-        document.getElementById("control-anterior-btn").addEventListener("click", clicEn("move-nav-prev"));
-        document.getElementById("control-siguiente-btn").addEventListener("click", clicEn("move-nav-next"));
-        document.getElementById("control-final-btn").addEventListener("click", clicEn("move-nav-last"));
-        document.getElementById("control-pensar-btn").addEventListener("click", async () => {
-            if (await guardarPensar({ at: new Date().toISOString(), segundos: 60, texto: null })) setStatus("⏳ 1 minuto para pensar: toda la clase ve la cuenta regresiva.");
-        });
-        document.getElementById("control-elegir-btn").addEventListener("click", () => elegirAlAzar());
-        document.getElementById("control-mapa-btn").addEventListener("click", () => {
-            if (!currentQuestion || currentQuestion.closed_at) { setStatus("No hay una pregunta abierta para pasar su mapa."); return; }
-            pasarEncuestaAlTablero();
-        });
-        document.getElementById("control-podio-btn").addEventListener("click", () => {
-            const cb = document.getElementById("podio-con-nombres");
-            mostrarPodio(cb ? cb.checked : true);
-        });
-        document.getElementById("control-flechas-btn").addEventListener("click", () => board.clearMarks());
-
-        document.getElementById("proyector-completa-btn").addEventListener("click", () => {
-            const el = document.documentElement;
-            if (document.fullscreenElement) document.exitFullscreen();
-            else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-        });
-
-        /* Los demás ven para quién es la pregunta dirigida (el nombre viaja con
-           el turno, en game_state.elegido). */
-        function pintarPreguntaParaOtro() {
-            const linea = document.getElementById("pregunta-para-otro");
-            if (!linea || isTeacher) return;
-            const q = currentQuestion;
-            const para = q && !q.closed_at && q.para_alumno && q.para_alumno !== profile.id ? q.para_alumno : null;
-            const antes = linea.hidden;
-            linea.hidden = !para;
-            if (!para) return;
-            const nombre = elegidoActual && elegidoActual.id === para && elegidoActual.nombre ? elegidoActual.nombre : "un compañero";
-            document.getElementById("pregunta-para-otro-nombre").textContent = nombre;   // lo escribió una persona
-            if (antes && claseAcc) claseAcc.decir("Tu profe le hizo una pregunta a " + nombre + ".");
-        }
-
-        /* La foto del elegido, grande al lado de su nombre (en el panel del
-           profe). Mientras gira la ruleta cambia con cada nombre: después de la
-           primera vuelta ya están todas en la memoria de la página. */
-        function fotoDelElegido(id, nombre) {
-            const caja = document.getElementById("elegido-foto");
-            if (caja && window.FotoPerfil) FotoPerfil.poner(caja, id, nombre);
-        }
-
-        function pintarElegido(elegido) {
-            elegidoActual = elegido || null;
-            if (isTeacher) {
-                // Al recargar, el profe vuelve a ver a quién había elegido.
-                const caja = document.getElementById("elegido-caja");
-                if (!caja) return;
-                caja.hidden = !elegidoActual;
-                if (elegidoActual) {
-                    document.getElementById("elegido-nombre").textContent = nombreDeConectado(elegidoActual.id);
-                    fotoDelElegido(elegidoActual.id, nombreDeConectado(elegidoActual.id));
-                    document.getElementById("elegido-titulo").textContent = elegidoActual.motivo === "mano" ? "Tiene la palabra:" : "Le toca responder a:";
-                }
-                return;
-            }
-            const overlay = document.getElementById("elegido-overlay");
-            const chip = document.getElementById("elegido-chip");
-            if (!overlay) return;
-            pintarPreguntaParaOtro();
-            const vigente = !!(elegidoActual && Date.now() - new Date(elegidoActual.at).getTime() < ELEGIDO_VIGENTE_MS);
-            const soyYo = vigente && elegidoActual.id === profile.id;
-            /* Los demás ven a quién eligieron, escrito y sin taparles nada: el
-               aviso grande es solo para quien tiene que responder. */
-            const otro = document.getElementById("elegido-otro");
-            if (otro) {
-                const nombre = vigente && !soyYo ? (elegidoActual.nombre || nombreDeConectado(elegidoActual.id)) : "";
-                const antes = otro.dataset.at || "";
-                const porMano = !!(elegidoActual && elegidoActual.motivo === "mano");
-                document.getElementById("elegido-otro-antes").textContent = porMano ? "Tu profe le dio la palabra a " : "Tu profe eligió a ";
-                document.getElementById("elegido-otro-despues").textContent = porMano ? "." : " para responder.";
-                document.getElementById("elegido-otro-nombre").textContent = nombre;   // lo escribió una persona
-                // La foto del compañero: la ve solo quien ya puede ver su perfil
-                // (un invitado sin cuenta, su inicial).
-                if (nombre && window.FotoPerfil) FotoPerfil.poner(document.getElementById("elegido-otro-foto"), elegidoActual.id, nombre);
-                otro.hidden = !nombre;
-                otro.dataset.at = nombre ? elegidoActual.at : "";
-                if (nombre && antes !== elegidoActual.at && claseAcc) {
-                    claseAcc.decir(porMano ? "Tu profe le dio la palabra a " + nombre + "." : "Tu profe eligió a " + nombre + " para responder.");
-                }
-            }
-            let visto = null;
-            try { visto = sessionStorage.getItem(ELEGIDO_VISTO); } catch (e) {}
-            const mostrarGrande = soyYo && visto !== elegidoActual.at;
-            const estabaAbierto = !overlay.classList.contains("hidden");
-            overlay.classList.toggle("hidden", !mostrarGrande);
-            chip.hidden = !soyYo || mostrarGrande;
-            // Por la mano levantada no lo «eligieron»: le dieron la palabra que pidió.
-            const porManoYo = soyYo && elegidoActual.motivo === "mano";
-            document.getElementById("elegido-overlay-titulo").textContent = porManoYo ? "¡Tienes la palabra!" : "¡Te eligieron para responder!";
-            document.getElementById("elegido-overlay-texto").textContent = porManoYo
-                ? "Tu profe vio tu mano levantada. ¡Adelante!" : "Tu profe te va a hacer una pregunta. ¡Tú puedes!";
-            chip.textContent = porManoYo ? "🗣️ Tienes la palabra." : "🎯 Te toca responder: tu profe te eligió.";
-            if (mostrarGrande && !estabaAbierto) {
-                enfocarCuandoSeVea(document.getElementById("elegido-overlay-ok"));
-                if (claseAcc) claseAcc.decir(porManoYo ? "¡Tienes la palabra! Tu profe vio tu mano levantada."
-                    : "¡Te eligieron para responder! Tu profe te va a hacer una pregunta.");
-            }
-        }
-
-        if (document.getElementById("elegido-overlay-ok")) {
-            document.getElementById("elegido-overlay-ok").addEventListener("click", () => {
-                if (elegidoActual) { try { sessionStorage.setItem(ELEGIDO_VISTO, elegidoActual.at); } catch (e) {} }
-                pintarElegido(elegidoActual);
-            });
-        }
-
-        function subscribeQuestions() {
-            sb.channel("questions-changes:" + boardOwnerId)
-                .on("postgres_changes", { event: "*", schema: "public", table: "questions", filter: "created_by=eq." + boardOwnerId }, () => loadCurrentQuestion())
-                .subscribe(alVolverASuscribir(() => loadCurrentQuestion()));
-            if (isTeacher) {
-                sb.channel("question-answers-changes")
-                    .on("postgres_changes", { event: "*", schema: "public", table: "question_answers" }, () => {
-                        if (currentQuestion) loadAnswersFor(currentQuestion.id);
-                        avisarResultadosALaClase();
-                        // Cerrando la clase: la pregunta de salida cambia con cada respuesta.
-                        if (!document.getElementById("clase-cerrar-campos").classList.contains("hidden")) refrescarSalida();
-                    })
-                    .subscribe();
-            } else {
-                // Feedback privado: solo llegan eventos de la PROPIA fila del alumno (RLS ya
-                // lo garantiza), así que marcar ✅/❌ nunca lo ven los demás alumnos.
-                // El profesor le dio una insignia: se celebra con el mismo aviso
-                // flotante de las respuestas, en dorado, y con el motivo.
-                sb.channel("mis-insignias")
-                    .on("postgres_changes", { event: "INSERT", schema: "public", table: "insignias", filter: "alumno_id=eq." + profile.id }, async (payload) => {
-                        cargarMisTrofeos();
-                        const fila = payload.new || {};
-                        const tipos = await Trofeos.tiposInsignias(sb);
-                        const tipo = tipos.find((x) => x.tipo === fila.tipo);
-                        if (!tipo) return;
-                        mostrarInsigniaGanada(tipo, fila.motivo);
-                    })
-                    .subscribe();
-                // El profesor sumó o quitó trofeos a mano.
-                sb.channel("mis-trofeos")
-                    .on("postgres_changes", { event: "INSERT", schema: "public", table: "trofeos_ajustes", filter: "alumno_id=eq." + profile.id }, (payload) => {
-                        cargarMisTrofeos();
-                        const n = payload.new && payload.new.cantidad;
-                        if (n) setStatus((n > 0 ? "🏆 Tu profesor te sumó " : "Tu profesor te quitó ") + Trofeos.texto(Math.abs(n))
-                            + (payload.new.motivo ? ": " + payload.new.motivo : "."));
-                    })
-                    .subscribe();
-                sb.channel("my-answer-feedback")
-                    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "question_answers", filter: "student_id=eq." + profile.id }, (payload) => {
-                        // Cualquier calificación, también de una pregunta vieja, mueve los trofeos.
-                        cargarMisTrofeos();
-                        if (currentQuestion && payload.new.question_id === currentQuestion.id) {
-                            myAnswer = payload.new;
-                            updateAnswerFeedbackUI();
-                            maybeShowGradingToast(payload.new);
-                        }
-                    })
-                    .subscribe();
-            }
-        }
-
-        let preguntaAnunciada = null;   // la última pregunta dicha entera (modo ciego)
-        let preguntaAntesCerrada = false; // si la pregunta vigente ya estaba cerrada la vez anterior
-
-        /* Cuando el profe cierra la pregunta la tarjeta desaparece sin más: quien
-           no la ve se quedaba escribiendo en un recuadro que ya no estaba (el foco
-           caía al <body>). Se dice que se cerró, con lo que se sabe de la propia
-           respuesta, en el recuadro de la clase —adonde vuelve el foco si lo tenía
-           la tarjeta— o, fuera del Modo Adaptado, en la franja de estado. */
-        function avisarPreguntaCerrada(q, respuesta) {
-            let t = "La pregunta se cerró.";
-            if (!respuesta) t += " Esta vez no contestaste.";
-            else if (respuesta.is_correct === true) t += " Tu respuesta era correcta.";
-            else if (respuesta.is_correct === false) t += " Tu respuesta no era la correcta.";
-            else t += " Tu respuesta quedó enviada.";
-            const tarjeta = document.getElementById("question-card");
-            const teniaElFoco = tarjeta && tarjeta.contains(document.activeElement);
-            if (claseAcc && window.CuadroComandos && CuadroComandos.activo()) {
-                if (teniaElFoco || document.activeElement === document.body) claseAcc.enfocar();
-                claseAcc.decir(t);
-            } else setStatus(t);
-        }
-
-        async function loadCurrentQuestion() {
-            const { data, error } = await sb.from("questions").select("*").eq("created_by", boardOwnerId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-            if (error) { console.error(error); return; }
-            const antes = currentQuestion;
-            // Copias: la fila que llega puede ser el MISMO objeto que ya se tenía
-            // (el doble de las pruebas, o una caché), y entonces «antes» ya vendría cerrada.
-            const antesCerrada = preguntaAntesCerrada;
-            const antesAbierta = !!(antes && !antesCerrada);
-            currentQuestion = data || null;
-            preguntaAntesCerrada = !!(currentQuestion && currentQuestion.closed_at);
-            pintarTiempoDeLaPregunta();
-            if (isTeacher) { renderTeacherQuestionPanel(); return; }
-            const seCerro = antesAbierta && (!currentQuestion || (currentQuestion.id === antes.id && !!currentQuestion.closed_at));
-            const eraParaMi = antes && (!antes.para_alumno || antes.para_alumno === profile.id);
-            if (seCerro && eraParaMi) avisarPreguntaCerrada(antes, myAnswer);
-            /* La MISMA pregunta, sin cerrarse: solo cambió si la clase ve los
-               resultados (o llegó una respuesta nueva y el profe los refrescó).
-               Volver a armar la tarjeta le borraría al alumno las jugadas que lleva. */
-            if (antes && currentQuestion && antes.id === currentQuestion.id && antesCerrada === !!currentQuestion.closed_at
-                && !document.getElementById("question-card").classList.contains("hidden")) {
-                await pintarResultadosAlumno();
-                return;
-            }
-            await renderStudentQuestionCard();
-        }
-
-        function renderTeacherQuestionPanel() {
-            seguirRespuestasEnCurso();
-            revisarCallados();   // una pregunta que se cierra puede cambiar quién lleva rato sin contestar
-            const activeEl = document.getElementById("active-question");
-            if (!currentQuestion || currentQuestion.closed_at) {
-                activeEl.classList.add("hidden");
-                return;
-            }
-            activeEl.classList.remove("hidden");
-            // El motor solo tiene algo que decir de una jugada, no de una opinión.
-            const esOp = PreguntaClase.esDeOpciones(currentQuestion);
-            document.getElementById("engine-reference-answer").hidden = esOp;
-            document.getElementById("encuesta-btn").hidden = esOp;   // el mapa es de jugadas, no de opciones
-            if (!esOp) {
-                renderEngineReferenceAnswer(null);
-                loadEngineAnswerFor(currentQuestion.id);
-            }
-            loadAnswersFor(currentQuestion.id);
-            pintarTiempoDeLaPregunta();
-        }
-
-        async function loadAnswersFor(questionId) {
-            const { data, error } = await sb.from("question_answers")
-                .select("*, profiles(full_name, email)")
-                .eq("question_id", questionId)
-                .order("created_at");
-            if (error) { console.error(error); return; }
-            renderAnswersList(data || []);
-            pintarResultadosProfe();
-            if (currentQuestion && currentQuestion.id === questionId) {
-                respuestasFinales = new Map((data || []).map((a) => [a.student_id, a]));
-                pintarTablerosDePregunta();
-            }
-        }
-
-        /* ---------- Respuestas en el tablero (solo profesor) ----------
-           Como los tableros de Practicar: uno por alumno, con lo que va jugando
-           en la pregunta mientras lo piensa (respuestas_en_curso) y, cuando la
-           manda, su respuesta (question_answers), con ✅/❌ ahí mismo. Una
-           pregunta dirigida muestra solo el tablero de esa persona. Las de
-           opciones no se contestan moviendo: no tienen tableros. */
-        const tablerosPregunta = {};          // student_id → la tarjeta con su tablero
-        let tablerosDePregunta = null;        // de qué pregunta son las tarjetas
-        const enCursoPorAlumno = new Map();   // student_id → fila de respuestas_en_curso
-        let respuestasFinales = new Map();    // student_id → fila de question_answers
-        let canalEnCurso = null;
-        let preguntaSeguida = null;
-
-        function preguntaConTableros() {
-            return isTeacher && currentQuestion && !currentQuestion.closed_at && !PreguntaClase.esDeOpciones(currentQuestion)
-                ? currentQuestion : null;
-        }
-
-        async function seguirRespuestasEnCurso() {
-            const q = preguntaConTableros();
-            const id = q ? q.id : null;
-            if (id === preguntaSeguida) { pintarTablerosDePregunta(); return; }
-            preguntaSeguida = id;
-            if (canalEnCurso) { sb.removeChannel(canalEnCurso); canalEnCurso = null; }
-            enCursoPorAlumno.clear();
-            respuestasFinales = new Map();
-            pintarTablerosDePregunta();
-            if (!id) return;
-            // Filtrado por la pregunta: solo llegan las jugadas de ESTA (ver
-            // «Realtime escucha solo lo que la pantalla muestra»).
-            canalEnCurso = sb.channel("respuestas-en-curso:" + id)
-                .on("postgres_changes", { event: "*", schema: "public", table: "respuestas_en_curso", filter: "question_id=eq." + id }, (payload) => {
-                    const fila = payload.new;
-                    if (!fila || fila.question_id !== preguntaSeguida) return;
-                    enCursoPorAlumno.set(fila.student_id, fila);
-                    pintarTablerosDePregunta();
-                })
-                .subscribe();
-            const { data, error } = await sb.from("respuestas_en_curso").select("*").eq("question_id", id);
-            if (error) { console.error(error); return; }
-            if (preguntaSeguida !== id) return;   // cambió la pregunta mientras llegaba
-            (data || []).forEach((f) => { if (!enCursoPorAlumno.has(f.student_id)) enCursoPorAlumno.set(f.student_id, f); });
-            pintarTablerosDePregunta();
-        }
-
-        function nombreEnPregunta(id) {
-            const fin = respuestasFinales.get(id);
-            if (fin && fin.profiles && (fin.profiles.full_name || fin.profiles.email)) return fin.profiles.full_name || fin.profiles.email;
-            if (onlineStudents.has(id)) return nombreDeConectado(id);
-            if (elegidoActual && elegidoActual.id === id && elegidoActual.nombre) return elegidoActual.nombre;
-            return "Alumno";
-        }
-
-        function pintarTablerosDePregunta() {
-            const seccion = document.getElementById("question-boards-section");
-            if (!seccion) return;
-            const grid = document.getElementById("question-boards-grid");
-            const q = preguntaConTableros();
-            if (!q || tablerosDePregunta !== q.id) {
-                grid.innerHTML = "";
-                Object.keys(tablerosPregunta).forEach((k) => delete tablerosPregunta[k]);
-                tablerosDePregunta = q ? q.id : null;
-            }
-            seccion.hidden = !q;
-            if (!q) return;
-            grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(190px, 100%), 190px))";
-            grid.style.justifyContent = "center";
-            const ids = q.para_alumno ? [q.para_alumno]
-                : [...new Set([...onlineStudents.keys(), ...enCursoPorAlumno.keys(), ...respuestasFinales.keys()])];
-            Object.keys(tablerosPregunta).forEach((k) => {
-                if (!ids.includes(k)) { tablerosPregunta[k].el.remove(); delete tablerosPregunta[k]; }
-            });
-            ids.forEach((id) => pintarTableroDeRespuesta(q, id));
-            const hint = document.getElementById("question-boards-hint");
-            if (q.para_alumno) hint.textContent = "Pregunta solo para " + nombreEnPregunta(q.para_alumno) + ".";
-            else if (!ids.length) hint.textContent = "Todavía no hay alumnos conectados.";
-            else hint.textContent = "Respondieron " + ids.filter((id) => respuestasFinales.has(id)).length + " de " + ids.length + ".";
-        }
-
-        function pintarTableroDeRespuesta(q, id) {
-            let t = tablerosPregunta[id];
-            if (!t) {
-                const wrap = document.createElement("div");
-                wrap.className = "bg-white dark:bg-brand-900 rounded-xl shadow-md p-3";
-                wrap.dataset.alumno = id;
-                wrap.innerHTML =
-                    '<p class="flex items-center gap-1.5 mb-1 min-w-0"><span class="respuesta-mini-foto w-6 h-6 rounded-full bg-brand-700 text-white flex items-center justify-center text-[10px] font-bold shrink-0 overflow-hidden" aria-hidden="true"></span><span class="respuesta-mini-nombre min-w-0 text-xs font-semibold text-brand-700 dark:text-brand-200 truncate"></span></p>' +
-                    '<div class="respuesta-mini-tablero grid grid-cols-8 grid-rows-[repeat(8,minmax(0,1fr))] w-full aspect-square rounded-lg overflow-hidden shadow border-2 border-brand-700 select-none mb-2"></div>' +
-                    '<p class="respuesta-mini-estado text-[11px] text-brand-450 dark:text-brand-350 break-words" aria-live="polite"></p>' +
-                    '<div class="respuesta-mini-calificar hidden flex gap-1 mt-1.5">' +
-                        '<button type="button" data-nota="bien" class="flex-1 text-xs font-semibold px-2 py-1 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors"><span aria-hidden="true">✅ </span>Correcta</button>' +
-                        '<button type="button" data-nota="mal" class="flex-1 text-xs font-semibold px-2 py-1 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors"><span aria-hidden="true">❌ </span>A revisar</button>' +
-                    "</div>" +
-                    // Pasarla al tablero de todos, como una variante: la partida no se toca.
-                    '<button type="button" class="respuesta-mini-mostrar hidden mt-1.5 w-full text-xs font-semibold px-2 py-1.5 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors"><span aria-hidden="true">📺 </span>Mostrar a la clase</button>' +
-                    '<button type="button" class="respuesta-mini-anotar mt-1.5 w-full text-xs font-semibold px-2 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors"><span aria-hidden="true">📝 </span>Anotar en su bitácora</button>';
-                document.getElementById("question-boards-grid").appendChild(wrap);
-                t = {
-                    el: wrap,
-                    nombreEl: wrap.querySelector(".respuesta-mini-nombre"),
-                    estadoEl: wrap.querySelector(".respuesta-mini-estado"),
-                    calificarEl: wrap.querySelector(".respuesta-mini-calificar"),
-                    mostrarEl: wrap.querySelector(".respuesta-mini-mostrar"),
-                    board: new ClasesBoard(wrap.querySelector(".respuesta-mini-tablero"), { interactive: false, allowArrows: false, compact: true }),
-                    clave: null,
-                };
-                wrap.querySelectorAll("[data-nota]").forEach((btn) => btn.addEventListener("click", async () => {
-                    const fin = respuestasFinales.get(id);
-                    if (!fin) return;
-                    const valor = btn.dataset.nota === "bien";
-                    await setAnswerCorrect(fin.id, valor);
-                    fin.is_correct = valor;
-                    pintarTablerosDePregunta();
-                }));
-                wrap.querySelector(".respuesta-mini-mostrar").addEventListener("click", () => mostrarRespuestaALaClase(id));
-                wrap.querySelector(".respuesta-mini-anotar").addEventListener("click", () =>
-                    anotarDesde(id, nombreEnPregunta(id), { fen: t.board.fen(), texto: "Con la posición de su respuesta" }));
-                tablerosPregunta[id] = t;
-            }
-            const nombre = nombreEnPregunta(id);
-            t.mostrarEl.setAttribute("aria-label", "Mostrar a la clase la respuesta de " + nombre);
-            t.el.querySelector(".respuesta-mini-anotar").setAttribute("aria-label", "Anotar en la bitácora de " + nombre);
-            t.nombreEl.textContent = nombre;   // textContent: lo escribió una persona
-            t.nombreEl.title = nombre;
-            if (window.FotoPerfil) FotoPerfil.poner(t.el.querySelector(".respuesta-mini-foto"), id, nombre);
-            t.calificarEl.querySelectorAll("[data-nota]").forEach((btn) =>
-                btn.setAttribute("aria-label", (btn.dataset.nota === "bien" ? "Marcar correcta la respuesta de " : "Marcar a revisar la respuesta de ") + nombre));
-            const fin = respuestasFinales.get(id);
-            const curso = enCursoPorAlumno.get(id);
-            const moves = (fin ? fin.moves : curso ? curso.moves : null) || [];
-            const clave = q.id + "|" + JSON.stringify(moves);
-            if (t.clave !== clave) {
-                t.board.setFlipped(q.fen.split(" ")[1] === "b");
-                t.board.loadMoves(moves, q.fen);
-                t.clave = clave;
-            }
-            // El alumno mueve primero y el motor contesta entre jugada y jugada.
-            const suyas = Math.ceil(moves.length / 2);
-            const total = q.expected_plies || 1;
-            if (fin) {
-                t.estadoEl.textContent = "Respondió: " + (jugadasVista(moves) || "—")
-                    + (fin.is_correct === true ? " · ✅ correcta" : fin.is_correct === false ? " · ❌ a revisar" : " · sin calificar");
-            } else if (moves.length) {
-                t.estadoEl.textContent = "Pensando… lleva " + suyas + " de " + total + (total === 1 ? " jugada" : " jugadas") + ": " + jugadasVista(moves);
-            } else {
-                t.estadoEl.textContent = "Todavía no mueve.";
-            }
-            t.calificarEl.classList.toggle("hidden", !fin);
-            t.mostrarEl.classList.toggle("hidden", !(fin && moves.length));
-            t.calificarEl.querySelectorAll("[data-nota]").forEach((btn) => {
-                const marcado = !!fin && fin.is_correct === (btn.dataset.nota === "bien");
-                btn.setAttribute("aria-pressed", marcado ? "true" : "false");
-                btn.classList.toggle("ring-2", marcado);
-                btn.classList.toggle("ring-accent-500", marcado);
-            });
-        }
-
-        /* ---------- Mostrar la respuesta de un alumno a toda la clase ----------
-           Va como una VARIANTE que mira el profe (game_state.vista): la partida
-           de la clase no se toca, y al volver al final todos la ven de nuevo.
-           La vista lleva además de quién es la respuesta ({nombre} o null, si el
-           profe no quiere decirlo), y eso es lo que lee la clase. */
-        function jugadaDeLaPosicion(fen) {
-            // Cuántas jugadas de la partida hay hasta la posición de la pregunta
-            // (-1 si ya no está en ella). Se comparan pieza, turno, enroques y al paso.
-            const clave = (f) => String(f || "").split(" ").slice(0, 4).join(" ");
-            const buscada = clave(fen);
-            const g = board.startFen ? new Chess(board.startFen) : new Chess();
-            const principal = board.moves();
-            if (clave(g.fen()) === buscada) return 0;
-            for (let i = 0; i < principal.length; i++) {
-                if (!g.move(principal[i])) return -1;
-                if (clave(g.fen()) === buscada) return i + 1;
-            }
-            return -1;
-        }
-
-        async function mostrarRespuestaALaClase(id) {
-            const q = preguntaConTableros();
-            const fin = respuestasFinales.get(id);
-            if (!q || !fin || !(fin.moves || []).length) return;
-            await mostrarJugadasALaClase(q.fen, fin.moves, nombreEnPregunta(id),
-                document.getElementById("mostrar-con-nombre").checked, { de: "la pregunta", que: "la respuesta" });
-        }
-
-        // La puerta de las dos: la respuesta de una pregunta y un intento de Practicar.
-        // `fen` es la posición de donde salen las jugadas; `textos` dice de qué se habla.
-        async function mostrarJugadasALaClase(fen, jugadas, nombre, conNombre, textos) {
-            let k = jugadaDeLaPosicion(fen);
-            if (k === -1) {
-                // El tablero de la clase ya no tiene esa posición: hay que mandarla de nuevo.
-                const seguir = await Avisos.confirmar("El tablero de la clase ya no tiene la posición de " + textos.de + ". Para mostrar " + textos.que + " hay que volver a mandarla, y la partida que está ahora se reemplaza.",
-                    { titulo: "¿Volver a la posición de " + textos.de + "?", aceptar: "Mandar la posición y mostrarla" });
-                if (!seguir || !(await aplicarPosicionEnClase(fen))) return false;
-                k = 0;
-            }
-            const vista = { path: board.moves().slice(0, k).concat(jugadas), parent: null, root: k };
-            board.showView(vista);
-            renderMoveList();
-            // La vista local no lleva el autor: así transmitirVista() no la vuelve a mandar sin él.
-            ultimaVistaEnviada = JSON.stringify(board.currentView());
-            const { error } = await sb.from("game_state").update({ vista: Object.assign({}, vista, { respuesta: { nombre: conNombre ? nombre : null } }) })
-                .eq("id", myGameStateId);
-            if (error) { console.error(error); ultimaVistaEnviada = null; setStatus("No se pudo mostrar: " + error.message); return false; }
-            setStatus("📺 La clase ve " + textos.que + " de " + nombre + (conNombre ? ", con su nombre." : ", sin su nombre.")
-                + " Vuelve al final de la partida para seguir.");
-            return true;
-        }
-
-        function renderAnswersList(answers) {
-            const listEl = document.getElementById("answers-list");
-            if (!answers.length) {
-                listEl.innerHTML = '<li class="text-brand-450 dark:text-brand-350">Todavía nadie respondió…</li>';
-                return;
-            }
-            listEl.innerHTML = "";
-            for (const a of answers) {
-                // Nombre en su propia línea (a todo el ancho, sin truncar) y la jugada con los
-                // botones de calificar en la línea de abajo: antes iba todo en una sola línea
-                // con "truncate", y un nombre largo ("Daniel Campos Morales") se comía la
-                // jugada entera o quedaba cortado a la mitad — ver captura del profesor.
-                const li = document.createElement("li");
-                li.className = "border-b border-brand-50 dark:border-brand-800/60 last:border-0 pb-2";
-                const nameEl = document.createElement("p");
-                nameEl.className = "text-brand-700 dark:text-brand-200 font-medium break-words";
-                const displayName = (a.profiles && (a.profiles.full_name || a.profiles.email)) || "Alumno";
-                nameEl.textContent = displayName; // textContent: nunca innerHTML con datos de otros usuarios
-                const row = document.createElement("div");
-                row.className = "flex items-center justify-between gap-2 mt-0.5";
-                const movesEl = document.createElement("span");
-                movesEl.className = "text-brand-500 dark:text-brand-300 font-mono text-xs break-words";
-                movesEl.textContent = PreguntaClase.esDeOpciones(currentQuestion)
-                    ? (a.opcion != null ? PreguntaClase.textoDeOpcion(currentQuestion, a.opcion) : "—")
-                    : jugadasVista(a.moves) || "—";
-                const actions = document.createElement("span");
-                actions.className = "flex items-center gap-1 shrink-0";
-                const correctBtn = document.createElement("button");
-                correctBtn.type = "button";
-                correctBtn.textContent = "✅";
-                correctBtn.title = "Marcar correcta (el alumno lo ve solo él, en privado)";
-                correctBtn.className = "px-1.5 py-0.5 rounded transition-colors " + (a.is_correct === true ? "bg-green-500/30" : "hover:bg-brand-100 dark:hover:bg-brand-800");
-                correctBtn.addEventListener("click", () => setAnswerCorrect(a.id, true));
-                const wrongBtn = document.createElement("button");
-                wrongBtn.type = "button";
-                wrongBtn.textContent = "❌";
-                wrongBtn.title = "Marcar a revisar (el alumno lo ve solo él, en privado)";
-                wrongBtn.className = "px-1.5 py-0.5 rounded transition-colors " + (a.is_correct === false ? "bg-red-500/30" : "hover:bg-brand-100 dark:hover:bg-brand-800");
-                wrongBtn.addEventListener("click", () => setAnswerCorrect(a.id, false));
-                actions.appendChild(correctBtn);
-                actions.appendChild(wrongBtn);
-                row.appendChild(movesEl);
-                row.appendChild(actions);
-                li.appendChild(nameEl);
-                li.appendChild(row);
-                listEl.appendChild(li);
-            }
-        }
-
-        async function setAnswerCorrect(answerId, value) {
-            const { error } = await sb.from("question_answers").update({ is_correct: value }).eq("id", answerId);
-            if (error) console.error(error);
-            // Si está cerrando la clase, el resumen de arriba tiene que contar esta nota.
-            if (!document.getElementById("clase-cerrar-campos").classList.contains("hidden")) {
-                pintarResumenDeLaClase(currentOpenSessionId);
-                refrescarSalida();
-            }
-        }
-
-        // ---------- Respuesta de referencia del motor (privada, solo el profesor) ----------
-        // opts.computing = true cuando se acaba de lanzar un cálculo (le da unos segundos de
-        // margen antes de ofrecer "Reintentar", para no mostrar ese botón como si ya hubiera
-        // fallado cuando en realidad Stockfish sigue pensando). Sin ese flag (por ejemplo al
-        // abrir el panel de una pregunta que ya estaba activa, o cuando el cálculo realmente
-        // falló) el botón aparece de una — antes esto se quedaba mostrando "Calculando…" para
-        // siempre sin ninguna forma de reintentar, que es justo el "el bot no contesta" que
-        // reportó el profesor al asignar una posición editada.
-        function renderEngineReferenceAnswer(answer, opts) {
-            const el = document.getElementById("engine-reference-answer");
-            const retryBtn = document.getElementById("engine-reference-retry-btn");
-            if (!el) return;
-            if (!answer) {
-                // "Calculando…" y "no se pudo calcular" mostraban el MISMO texto — la única
-                // diferencia era un botón chico que aparecía debajo, fácil de no notar en medio
-                // de una clase. Para el profesor eso se veía exactamente igual de trabado antes
-                // y después de que el cálculo fallara, aunque el botón de reintentar sí
-                // funcionara por detrás. Ahora el texto también cambia, para que quede claro
-                // que ya falló y que el botón de abajo es la salida, no un adorno.
-                const computing = !!(opts && opts.computing);
-                el.textContent = computing
-                    ? "Calculando la mejor respuesta del motor…"
-                    : "El motor no pudo calcular la respuesta — toca \"Reintentar\" para volver a intentarlo.";
-                if (retryBtn) retryBtn.classList.toggle("hidden", computing);
-                return;
-            }
-            const scoreText = answer.score.type === "mate"
-                ? "mate en " + Math.abs(answer.score.value)
-                : (answer.score.value >= 0 ? "+" : "") + (answer.score.value / 100).toFixed(1);
-            el.textContent = "Mejor respuesta del motor: " + jugadasVista(answer.moves) + " (" + scoreText + ")";
-            if (retryBtn) retryBtn.classList.add("hidden");
-        }
-
-        async function loadEngineAnswerFor(questionId) {
-            const { data } = await sb.from("question_engine_answers").select("answer").eq("question_id", questionId).maybeSingle();
-            renderEngineReferenceAnswer(data ? data.answer : null);
-        }
-
-        async function computeEngineAnswer(questionId, fen, expectedPlies) {
-            if (typeof ClasesEngine === "undefined") return;
-            computingAnswerFor = questionId;
-            if (currentQuestion && currentQuestion.id === questionId) renderEngineReferenceAnswer(null, { computing: true });
-            try {
-                // "Su mejor nivel": una sola línea, con más tiempo de cálculo que el panel de
-                // análisis normal, ya que aquí se hace una sola vez por pregunta.
-                // expectedPlies es cuántas veces mueve EL ALUMNO (el motor responde entre cada
-                // una, menos después de la última): la línea de referencia tiene entonces
-                // 2*expectedPlies-1 medias-jugadas en total (alumno, motor, alumno, motor…,
-                // alumno), no expectedPlies — así la comparación es contra la MISMA cantidad de
-                // jugadas que el alumno en verdad hace.
-                const totalPlies = expectedPlies * 2 - 1;
-                const results = await ClasesEngine.analyze(fen, 1, 4000);
-                if (computingAnswerFor === questionId) computingAnswerFor = null;
-                if (!results.length) {
-                    // El motor no encontró nada (posición editada rara, o el Worker se cayó y
-                    // se está recuperando — ver js/shared-engine.js): antes esto se quedaba en
-                    // "Calculando…" sin salida; ahora se muestra el botón de reintentar.
-                    if (currentQuestion && currentQuestion.id === questionId) renderEngineReferenceAnswer(null);
-                    return;
-                }
-                const sans = ClasesEngine.pvToSan(fen, results[0].pvUci, totalPlies);
-                const answer = { moves: sans, score: { type: results[0].type, value: results[0].value } };
-                // Sigue siendo insert (no upsert): la política RLS de esta tabla solo permite
-                // INSERT al profesor, no UPDATE (ver auditoría de RLS), y el botón de
-                // reintentar ya evita pedir un segundo cálculo mientras el primero sigue en
-                // curso — así que en el uso normal nunca hay una fila previa con la que chocar.
-                const { error: saveError } = await sb.from("question_engine_answers").insert({ question_id: questionId, answer });
-                if (saveError) { console.error(saveError); if (currentQuestion && currentQuestion.id === questionId) renderEngineReferenceAnswer(null); return; }
-                if (currentQuestion && currentQuestion.id === questionId) renderEngineReferenceAnswer(answer);
-            } catch (e) {
-                console.error(e);
-                if (computingAnswerFor === questionId) computingAnswerFor = null;
-                if (currentQuestion && currentQuestion.id === questionId) renderEngineReferenceAnswer(null);
-            }
-        }
-
-        document.getElementById("engine-reference-retry-btn").addEventListener("click", () => {
-            if (!currentQuestion || currentQuestion.closed_at) return;
-            if (computingAnswerFor === currentQuestion.id) return; // ya hay un cálculo en curso para esta pregunta
-            computeEngineAnswer(currentQuestion.id, currentQuestion.fen, currentQuestion.expected_plies);
-        });
-
-        document.getElementById("ask-question-btn").addEventListener("click", async () => {
-            const expectedPlies = Math.max(1, Math.min(6, parseInt(document.getElementById("question-plies-input").value, 10) || 1));
-            const fen = board.fen();
-            // A diferencia de "Aplicar posición", este botón no pasa por
-            // aplicarPosicionEnClase() (no toca game_state: la pregunta es sobre la
-            // posición YA visible, no una nueva) — así que si el tablero se quedó a
-            // mitad de una edición (✏️ Armar posición sin aplicar ni cancelar), board.fen()
-            // puede ser justo una de las posiciones que rompen al motor para el resto de
-            // la sesión (ver js/shared-engine.js). Se valida acá con la misma regla.
-            const motivo = motivoPosicionInvalida(fen);
-            if (motivo) { setStatus(motivo); return; }
-            const { data, error } = await crearPregunta(fen, expectedPlies);
-            if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return; }
-            setStatus("Pregunta enviada a la clase.");
-            computeEngineAnswer(data.id, fen, expectedPlies); // en segundo plano, no bloquea la pregunta
-        });
-
-        document.getElementById("close-question-btn").addEventListener("click", async () => {
-            if (!currentQuestion) return;
-            await sb.from("questions").update({ closed_at: new Date().toISOString() }).eq("id", currentQuestion.id);
-        });
-
-        // ---------- Táctica por tema (cascada grupo → tema → dificultad → ejercicio) ----------
-        // Reutiliza la misma base de datos de Entrenamiento (entreno/data/temas.json: 74 temas
-        // de lichess.org/training/themes, ~3600 ejercicios verificados con python-chess) para
-        // que el profesor pueda elegir un ejercicio concreto y preguntárselo a la clase con un
-        // clic, sin salir de la sesión en vivo — "Preguntar" hace exactamente lo mismo que el
-        // botón de la pestaña Preguntar (transmite la posición y crea la pregunta), solo que
-        // la posición viene de esta base en vez del tablero armado a mano.
-        let tacticsData = null; // { groups, themes: {key: [puzzleId,...]}, puzzles: {id: {fen,solution,rating,mate,...}} }
-        let tacticsLoadPromise = null;
-        let tacticsView = { level: "groups" }; // groups | themes | difficulty | exercises
-
-        function ensureTacticsLoaded() {
-            if (tacticsData || tacticsLoadPromise) return tacticsLoadPromise;
-            tacticsLoadPromise = fetch("entreno/data/temas.json")
-                .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-                .then((data) => { tacticsData = data; renderTacticsView(); })
-                .catch((e) => {
-                    console.error(e);
-                    tacticsLoadPromise = null;
-                    document.getElementById("tactics-body").innerHTML =
-                        '<p class="text-sm text-red-500 dark:text-red-400">No se pudo cargar la base de ejercicios. Recarga la página e inténtalo de nuevo.</p>';
-                });
-            return tacticsLoadPromise;
-        }
-
-        const TACTICS_DIFF_LABELS = ["🟢 Fácil", "🟡 Media", "🔴 Difícil"];
-
-        // Cada tema ya viene ordenado de fácil a difícil por rating (ver
-        // entreno/data/construir_temas.py) — repartirlo en tercios da tres tandas de
-        // dificultad creciente sin tener que volver a ordenar nada aquí.
-        //
-        // Los temas de táctica de la casa (Ataque doble, Última línea, los enroques…)
-        // no traen rating: partirlos en «Fácil/Media/Difícil» era un reparto que no
-        // medía nada, con el rótulo «ELO NaN–NaN». Van en una sola tanda.
-        const tacticsRating = (id) => (typeof tacticsData.puzzles[id].rating === "number" ? tacticsData.puzzles[id].rating : null);
-        function tacticsThemeBuckets(themeKey) {
-            const ids = tacticsData.themes[themeKey] || [];
-            if (ids.length && !ids.some((id) => tacticsRating(id) !== null)) return [ids];
-            const third = Math.ceil(ids.length / 3) || 1;
-            return [ids.slice(0, third), ids.slice(third, third * 2), ids.slice(third * 2)].filter((b) => b.length);
-        }
-
-        function tacticsBackBtn(label, onClick) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "text-xs font-semibold text-accent-600 dark:text-accent-400 hover:underline";
-            btn.textContent = label;
-            btn.addEventListener("click", onClick);
-            return btn;
-        }
-
-        function renderTacticsView() {
-            const body = document.getElementById("tactics-body");
-            if (!tacticsData) { body.innerHTML = '<p class="text-sm text-brand-450 dark:text-brand-350">Cargando temas…</p>'; return; }
-            body.innerHTML = "";
-            // La cascada repinta el cuerpo entero en cada paso: las filas de la vista
-            // anterior ya no están en la página.
-            vistaPreviaTactica.reiniciar();
-
-            if (tacticsView.level === "themes" || tacticsView.level === "difficulty" || tacticsView.level === "exercises") {
-                const group = tacticsData.groups.find((g) => g.id === tacticsView.groupId);
-                if (tacticsView.level === "themes") {
-                    body.appendChild(tacticsBackBtn("‹ Grupos", () => { tacticsView = { level: "groups" }; renderTacticsView(); }));
-                } else if (tacticsView.level === "difficulty") {
-                    body.appendChild(tacticsBackBtn("‹ " + (group ? group.title : "Temas"), () => { tacticsView = { level: "themes", groupId: tacticsView.groupId }; renderTacticsView(); }));
-                } else {
-                    body.appendChild(tacticsBackBtn("‹ " + tacticsView.themeName, () => { tacticsView = Object.assign({}, tacticsView, { level: "difficulty" }); renderTacticsView(); }));
-                }
-            }
-
-            if (tacticsView.level === "groups") {
-                const list = document.createElement("div");
-                list.className = "space-y-1.5";
-                tacticsData.groups.forEach((group) => {
-                    const n = group.themes.filter((t) => (tacticsData.themes[t.key] || []).length).length;
-                    if (!n) return; // grupo sin ningún tema con ejercicios en la base local
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "w-full text-left text-sm font-semibold px-3 py-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-800 dark:text-white flex items-center justify-between gap-2 transition-colors";
-                    btn.innerHTML = "<span>" + group.title + "</span><span class=\"text-brand-450 dark:text-brand-350 font-normal shrink-0\">" + n + (n === 1 ? " tema ›" : " temas ›") + "</span>";
-                    btn.addEventListener("click", () => { tacticsView = { level: "themes", groupId: group.id }; renderTacticsView(); });
-                    list.appendChild(btn);
-                });
-                body.appendChild(list);
-                return;
-            }
-
-            if (tacticsView.level === "themes") {
-                const group = tacticsData.groups.find((g) => g.id === tacticsView.groupId);
-                const title = document.createElement("p");
-                title.className = "font-semibold text-brand-800 dark:text-white text-sm mt-2 mb-2";
-                title.textContent = group ? group.title : "";
-                body.appendChild(title);
-                const list = document.createElement("div");
-                list.className = "space-y-1.5";
-                (group ? group.themes : []).forEach((theme) => {
-                    const available = (tacticsData.themes[theme.key] || []).length;
-                    if (!available) return;
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "w-full text-left text-sm px-3 py-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-800 dark:hover:bg-brand-700 transition-colors";
-                    btn.innerHTML = '<span class="font-semibold text-brand-800 dark:text-white">' + theme.name + "</span>" +
-                        '<span class="block text-xs text-brand-450 dark:text-brand-350 mt-0.5">' + theme.desc + "</span>" +
-                        '<span class="block text-xs text-accent-700 dark:text-accent-400 mt-1">' + available + " ejercicios ›</span>";
-                    btn.addEventListener("click", () => { tacticsView = { level: "difficulty", groupId: group.id, themeKey: theme.key, themeName: theme.name }; renderTacticsView(); });
-                    list.appendChild(btn);
-                });
-                body.appendChild(list);
-                return;
-            }
-
-            if (tacticsView.level === "difficulty") {
-                const title = document.createElement("p");
-                title.className = "font-semibold text-brand-800 dark:text-white text-sm mt-2 mb-2";
-                title.textContent = tacticsView.themeName;
-                body.appendChild(title);
-                const list = document.createElement("div");
-                list.className = "space-y-1.5";
-                const tandas = tacticsThemeBuckets(tacticsView.themeKey);
-                tandas.forEach((ids, i) => {
-                    const ratings = ids.map(tacticsRating).filter((r) => r !== null);
-                    const rango = ratings.length ? "ELO " + Math.min.apply(null, ratings) + "–" + Math.max.apply(null, ratings) : "Sin ELO";
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "w-full text-left text-sm font-semibold px-3 py-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-800 dark:text-white flex items-center justify-between gap-2 transition-colors";
-                    btn.innerHTML = "<span>" + (tandas.length === 1 && !ratings.length ? "📋 Todos" : TACTICS_DIFF_LABELS[i]) + "</span><span class=\"text-brand-450 dark:text-brand-350 font-normal shrink-0\">" + rango + " · " + ids.length + " ›</span>";
-                    btn.addEventListener("click", () => { tacticsView = Object.assign({}, tacticsView, { level: "exercises", diffIndex: i }); renderTacticsView(); });
-                    list.appendChild(btn);
-                });
-                body.appendChild(list);
-                return;
-            }
-
-            if (tacticsView.level === "exercises") {
-                const ids = tacticsThemeBuckets(tacticsView.themeKey)[tacticsView.diffIndex] || [];
-                // Cuántos son y el interruptor para verlos todos de una: el rótulo de
-                // cada fila ("3. ELO 1397") no dice nada de la posición, así que elegir
-                // cuál dar es mirarlas.
-                const barra = document.createElement("div");
-                barra.className = "flex items-center justify-between gap-2 mt-2";
-                const cuenta = document.createElement("p");
-                cuenta.className = "text-xs text-brand-450 dark:text-brand-350 min-w-0 truncate";
-                cuenta.textContent = ids.length + (ids.length === 1 ? " ejercicio" : " ejercicios");
-                barra.append(cuenta, vistaPreviaTactica.control());
-                // La ronda rápida (js/clase-ronda.js): 5 de estos al azar, uno tras otro.
-                const rondaBtn = document.createElement("button");
-                rondaBtn.type = "button";
-                rondaBtn.className = "mt-2 w-full text-xs font-semibold px-3 py-2 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-                rondaBtn.textContent = "⚡ Ronda rápida con " + Math.min(RondaRapida.TAMANO, ids.length) + " de estos, al azar";
-                rondaBtn.addEventListener("click", () => empezarRonda(RondaRapida.elegir(ids, RondaRapida.TAMANO)
-                    .map((id) => ({ fen: tacticsData.puzzles[id].fen, solucion: tacticsData.puzzles[id].solution, rating: tacticsData.puzzles[id].rating }))));
-                body.appendChild(barra);
-                let rondaFila = null;
-                if (ids.length) {
-                    // El tiempo por posición, al lado del botón que la arranca.
-                    const fila = document.createElement("div");
-                    fila.className = "flex items-center gap-2 mt-2";
-                    const etiqueta = document.createElement("label");
-                    etiqueta.className = "text-xs text-brand-500 dark:text-brand-300 shrink-0";
-                    etiqueta.htmlFor = "ronda-segundos";
-                    etiqueta.textContent = "Tiempo por posición";
-                    const sel = document.createElement("select");
-                    sel.id = "ronda-segundos";
-                    sel.className = "text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500";
-                    [[20, "20 segundos"], [30, "30 segundos"], [45, "45 segundos"], [60, "1 minuto"]].forEach(([v, t]) => {
-                        const o = document.createElement("option");
-                        o.value = String(v);
-                        o.textContent = t;
-                        if (v === 30) o.selected = true;
-                        sel.appendChild(o);
-                    });
-                    fila.append(etiqueta, sel);
-                    rondaFila = fila;
-                }
-                const list = document.createElement("ul");
-                list.className = "space-y-2 mt-2 max-h-96 overflow-y-auto pr-1";
-                ids.forEach((id, i) => {
-                    const ex = tacticsData.puzzles[id];
-                    const li = document.createElement("li");
-                    li.className = "bg-brand-50 dark:bg-brand-800 rounded-lg p-2.5";
-                    // El rótulo ARRIBA y los botones DEBAJO, como en el panel de Archivos y
-                    // en el del plan de clase. Estaban en una misma fila (justify-between,
-                    // con el grupo de botones en shrink-0), y en esta columna de 320px los
-                    // tres botones no caben: con shrink-0 el grupo crece hasta su
-                    // ancho de contenido en vez de envolverse —el flex-wrap no llega a
-                    // aplicarse nunca—, así que el último quedaba cortado contra el borde del
-                    // panel y "ELO 1397" se partía en tres renglones para hacerle sitio. No
-                    // daba ningún error: la lista se pinta entera y no se puede apretar el
-                    // botón que se salió.
-                    const label = document.createElement("p");
-                    label.className = "text-sm font-semibold text-brand-700 dark:text-brand-200";
-                    label.textContent = (i + 1) + ". " + (ex.mate ? "Mate en " + Math.ceil(ex.solution.length / 2) : typeof ex.rating === "number" ? "ELO " + ex.rating : "Sin ELO");
-                    li.appendChild(label);
-                    const actions = document.createElement("div");
-                    actions.className = "flex items-center flex-wrap gap-1.5 mt-2";
-                    const previewBtn = document.createElement("button");
-                    previewBtn.type = "button";
-                    previewBtn.className = "text-xs font-semibold px-2 py-1 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-700 dark:hover:bg-brand-600 text-brand-700 dark:text-brand-200 transition-colors";
-                    previewBtn.textContent = "👁 Vista previa";
-                    // "Al tablero" transmite SOLO la posición, sin abrir ninguna pregunta: es para
-                    // explicar el ejercicio en el tablero de todos, que no es lo mismo que
-                    // ponérselo a resolver. Con un solo botón había que preguntar para poder
-                    // enseñarlo, y entonces el alumno ya está contestando mientras se explica.
-                    const sendBtn = document.createElement("button");
-                    sendBtn.type = "button";
-                    sendBtn.className = "text-xs font-semibold px-2 py-1 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-700 dark:hover:bg-brand-600 text-brand-700 dark:text-brand-200 transition-colors";
-                    sendBtn.textContent = "📥 Al tablero";
-                    sendBtn.title = "Poner esta posición en el tablero de la clase, sin preguntar nada";
-                    const askBtn = document.createElement("button");
-                    askBtn.type = "button";
-                    askBtn.className = "text-xs font-semibold px-2 py-1 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors";
-                    askBtn.textContent = "❓ Preguntar";
-                    const calentarBtn = document.createElement("button");
-                    calentarBtn.type = "button";
-                    calentarBtn.className = sendBtn.className;
-                    calentarBtn.textContent = "🔥 Calentamiento";
-                    calentarBtn.title = "Que cada alumno lo resuelva en su propio tablero, sin que cuente como pregunta";
-                    calentarBtn.addEventListener("click", () => mandarCalentamiento(ex.fen, ex.solution, ex.mate ? "mate en " + Math.ceil(ex.solution.length / 2) : null));
-                    actions.append(previewBtn, sendBtn, askBtn, calentarBtn);
-                    li.appendChild(actions);
-                    const previewWrap = document.createElement("div");
-                    previewWrap.className = "hidden mt-2";
-                    li.appendChild(previewWrap);
-                    // Igual que en Archivos: destaparla y dibujarla lo lleva el lote, así
-                    // esta fila hace lo mismo con su botón que cuando se destapan todas.
-                    vistaPreviaTactica.registrar(previewWrap, previewBtn, () => {
-                        renderTacticsPreviewBoard(previewWrap, ex.fen);
-                    });
-                    sendBtn.addEventListener("click", async () => {
-                        const ok = await aplicarPosicionEnClase(ex.fen, "Posición del ejercicio enviada: ya la ven todos los alumnos.");
-                        if (ok) { sendBtn.textContent = "✅ Enviada"; setTimeout(() => { sendBtn.textContent = "📥 Al tablero"; }, 2000); }
-                    });
-                    askBtn.addEventListener("click", () => askTacticsExercise(ex));
-                    list.appendChild(li);
-                });
-                body.appendChild(list);
-                // La ronda va DEBAJO de la lista: arriba corría la galería ~80px hacia
-                // abajo, y en pantalla entraba un solo tablero (verificar-sesion-curso.js).
-                if (rondaFila) body.append(rondaFila, rondaBtn);
-                return;
-            }
-        }
-
-        // Mini-tablero de solo lectura para la vista previa. Lo dibuja el MISMO diagrama de
-        // ejemplo que usan los artículos (js/article-example-board.js): acá estaba copiado, y
-        // la copia ya se había separado del original por donde se separan siempre — dibujaba
-        // las piezas con el font-size fijo de 24px del CSS, pensado para un tablero grande,
-        // dentro de casillas de 22px, así que la pieza se salía de su casilla y el tablero
-        // "no se veía bien"; y no entendía el juego de piezas ilustrado, así que a quien lo
-        // tuviera elegido le salían aquí las de texto. El original mide la casilla ya
-        // renderizada y ajusta la pieza a ella, de modo que se ve igual a cualquier ancho.
-        function renderTacticsPreviewBoard(container, fen) {
-            container.innerHTML = "";
-            let previewGame;
-            try { previewGame = new Chess(fen); } catch (e) { previewGame = null; }
-            if (!previewGame || !window.ExampleBoard) { container.textContent = "No se pudo mostrar la posición."; return; }
-            const boardEl = document.createElement("div");
-            boardEl.className = "example-board max-w-[260px]";
-            container.appendChild(boardEl);
-            window.ExampleBoard.render(boardEl, previewGame);
-            // De quién es la jugada: sin esto hay que deducirlo de la posición, y el ejercicio
-            // no se entiende hasta que ya se mandó a la clase.
-            const turno = document.createElement("p");
-            turno.className = "text-xs text-brand-450 dark:text-brand-350 mt-2 max-w-[260px] text-center";
-            turno.textContent = previewGame.turn() === "w" ? "Juegan blancas" : "Juegan negras";
-            container.appendChild(turno);
-        }
-
-        // Transmite la posición del ejercicio elegido a toda la clase y la pregunta de
-        // inmediato — mismo mecanismo que ask-question-btn de más arriba (misma tabla
-        // game_state, misma tabla questions), solo que la posición viene de la base de
-        // Táctica en vez del tablero armado a mano. El número de jugadas esperadas del
-        // alumno se calcula de la propia solución del ejercicio (cuenta solo las jugadas
-        // que le tocan a quien mueve, no las respuestas intercaladas del rival).
-        async function askTacticsExercise(ex) {
-            const fen = ex.fen;
-            const expectedPlies = Math.max(1, Math.min(6, Math.ceil((ex.solution || [""]).length / 2)));
-            if (!(await aplicarPosicionEnClase(fen))) return;
-            document.getElementById("question-plies-input").value = expectedPlies;
-            const { data, error } = await crearPregunta(fen, expectedPlies, null, false, { dificultad: ex.rating });
-            if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return; }
-            activateTeacherTab("preguntar");
-            setStatus("Ejercicio de táctica enviado a la clase como pregunta.");
-            computeEngineAnswer(data.id, fen, expectedPlies); // en segundo plano, no bloquea la pregunta
-        }
-
-        // ---------- Tipos de entrenamiento (cascada tipo → nivel → ejercicio) ----------
-        // Los mismos diecinueve de entreno/tipos.html, con las mismas posiciones
-        // (entreno/data/tipos.json) y el mismo catálogo (js/tipos-catalogo.js): el
-        // profesor los jala a la clase sin salir de la sesión. Toda posición entra por
-        // aplicarPosicionEnClase(), como Táctica y Archivos. Lo que es la RESPUESTA
-        // (la opción buena del Detective, la amenaza, qué candidatas pierden, el número
-        // del motor) va en «🔎 Respuesta», que se abre solo en esta pantalla: la clase
-        // no ve nada de este panel. Ver «Habilidades (los Tipos de entrenamiento)» en
-        // docs/decisiones/clase-en-vivo.md.
-        let tiposData = null;
-        let tiposLoadPromise = null;
-        let tiposView = { tipo: null, nivel: null };
+        // → js/clase-proyector.js: el proyector, «Ver como alumno» y el control remoto
+        conectarProyectorYControl();
+        // → js/clase-turnos.js: la mano, el elegido, los turnos y la ronda de voz
+        conectarAvisoDelElegido();
+        // → js/clase-preguntas.js: las preguntas a la clase
+        conectarBotonesDePregunta();
+        // → js/clase-ejercicios.js: Táctica por tema y Habilidades
         const vistaPreviaTipos = crearVistaPreviaLote("sesion_vista_previa_tipos_v1");
-        let fotoTimer = null;
-        let tiposMaestroCargado = false;
-        // La posición de un ejercicio: la suya, o la primera de su tramo (maestro).
-        const tiposFen = (item) => item.fen || (item.posiciones && item.posiciones[0].fen);
-
-        function ensureTiposLoaded() {
-            if (tiposData || tiposLoadPromise) return tiposLoadPromise;
-            tiposLoadPromise = fetch("entreno/data/tipos.json")
-                .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-                .then((data) => { tiposData = data; renderTiposView(); })
-                .catch((e) => {
-                    console.error(e);
-                    tiposLoadPromise = null;
-                    document.getElementById("tipos-body").innerHTML =
-                        '<p class="text-sm text-red-500 dark:text-red-400">No se pudieron cargar los entrenamientos. Recarga la página e inténtalo de nuevo.</p>';
-                });
-            return tiposLoadPromise;
-        }
-
-        const TIPOS_BTN = "text-xs font-semibold px-2 py-1 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-700 dark:hover:bg-brand-600 text-brand-700 dark:text-brand-200 transition-colors";
-        const TIPOS_BTN_ACCION = "text-xs font-semibold px-2 py-1 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors";
-        function tiposBoton(texto, cls, fn, titulo) {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = cls || TIPOS_BTN;
-            b.textContent = texto;
-            if (titulo) b.title = titulo;
-            b.addEventListener("click", fn);
-            return b;
-        }
-        function tiposLista(items) {
-            const ul = document.createElement("ul");
-            ul.className = "list-disc pl-5 space-y-1";
-            items.forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
-            return ul;
-        }
-
-        /* El rótulo de cada fila: algo que distinga una de otra sin destaparla. */
-        function tiposRotulo(tipo, item, i) {
-            const R = window.TiposReglas;
-            const n = (i + 1) + ". ";
-            if (tipo === "detective") return n + "Juegan " + (item.fen.split(" ")[1] === "w" ? "blancas" : "negras") + ", en jaque";
-            if (tipo === "amenaza") return n + (item.mate ? "Amenaza mate en " + item.mate : "ELO " + item.rating);
-            if (tipo === "diferencias") return n + "Golpe " + item.golpeEs + " · ELO " + item.rating;
-            if (tipo === "descarte") return n + item.candidatas.length + " candidatas: " + item.candidatas.map((c) => c.sanEs).join(", ");
-            if (tipo === "balanza") return n + "Material " + (item.material === 0 ? "igual" : (item.material > 0 ? "+" : "−") + Math.abs(item.material));
-            if (tipo === "fotografia") return n + item.piezas + " piezas";
-            if (tipo === "con-lo-justo") return n + "Mate en " + item.minimo + " (mínimo exacto)";
-            // los tipos 8 a 14 traen su rótulo escrito (sin delatar la respuesta)
-            return n + (item.resumen || "");
-        }
-
-        /* La respuesta, solo para el profesor. */
-        function tiposRespuesta(tipo, item) {
-            const R = window.TiposReglas;
-            const caja = document.createElement("div");
-            caja.className = "text-xs text-brand-700 dark:text-brand-200 bg-white dark:bg-brand-900 rounded-lg p-2 mt-2 space-y-1";
-            const p = (t) => { const x = document.createElement("p"); x.textContent = t; caja.appendChild(x); };
-            if (tipo === "detective") {
-                const turno = item.fen.split(" ")[1];
-                p("¿Cuál fue la última jugada de las " + (turno === "w" ? "negras" : "blancas") + "? Opciones:");
-                caja.appendChild(tiposLista(item.opciones.map((op) => (R.claveRetro(op) === item.correcta ? "✓ " : "✗ ") + R.etiquetaRetro(op)
-                    + (R.claveRetro(op) === item.correcta ? " — la de la partida (" + item.jugada + ")" : " — " + R.explicacionRetro(op.motivo, turno)))));
-            } else if (tipo === "amenaza") {
-                p("La amenaza: " + item.amenazaEs + (item.mate ? " (mate en " + item.mate + ")" : "") + ". " + (item.motivo || ""));
-                if (item.linea) p("La línea: " + item.linea + ".");
-                p("Con «Preguntar», el tablero queda con el turno del rival: cada alumno mueve por él.");
-            } else if (tipo === "descarte") {
-                const yo = item.fen.split(" ")[1];
-                caja.appendChild(tiposLista(item.candidatas.map((c) => c.sanEs + ": " + (c.pierde
-                    ? "PIERDE" + (c.mateEn ? " (recibe mate en " + c.mateEn + ")" : " (" + R.numeroBalanza(c.eval / 100 * (yo === "w" ? 1 : -1)) + ")") + (c.refuta ? " — " + c.refuta : "")
-                    : "aguanta (" + R.numeroBalanza(c.eval / 100 * (yo === "w" ? 1 : -1)) + ")"))));
-            } else if (tipo === "diferencias") {
-                const q = (v, m) => m ? (m > 0 ? "mate en " + m : "recibe mate en " + (-m)) : R.numeroBalanza(v / 100);
-                p("La diferencia: " + item.texto + " (casillas " + item.cambio.casillas.join(" y ") + ").");
-                const bando = item.fen.split(" ")[1] === "w" ? "blancas" : "negras";
-                p("En A, " + item.golpeEs + " queda " + q(item.evalA, item.mateA) + " para las " + bando + "; en B, " + item.golpeEs.replace(/[+#]$/, "") + " queda " + q(item.evalB, item.mateB) + ": " + item.lineaB + ".");
-                if (item.salvan) p("La refutación en B: " + item.salvan.map(R.sanEs).join(" o ") + ".");
-            } else if (tipo === "balanza") {
-                p("El motor: " + (item.mate ? "mate en " + Math.abs(item.mate) + " para las " + (item.mate > 0 ? "blancas" : "negras") : R.numeroBalanza(item.eval) + " — " + R.veredictoBalanza(item.eval)) + ".");
-                p("Material: " + (item.material === 0 ? "igual" : (item.material > 0 ? "+" + item.material + " blancas" : "+" + (-item.material) + " negras")) + ".");
-                if (item.linea) p("Lo que ve el motor: " + item.linea + ".");
-            } else if (tipo === "fotografia") {
-                if (item.preguntas) caja.appendChild(tiposLista(item.preguntas.map((q) => q.texto + " → " + q.correcta)));
-                else p("Pídeles que la reconstruyan en papel o que la dicten pieza por pieza.");
-            } else if (tipo === "con-lo-justo") {
-                p("Se gana en " + item.minimo + " jugadas contra la mejor defensa (cálculo exacto). Con «Practicar», el motor defiende el rey en el navegador de cada alumno.");
-            } else if (Array.isArray(item.respuesta)) {
-                // los tipos 8 a 14 traen su respuesta escrita por el generador
-                item.respuesta.forEach(p);
-            }
-            return caja;
-        }
-
-        /* Fotografía en la clase: se ve unos segundos y las piezas desaparecen de
-           todos los tableros (la misma columna pieces_hidden del botón 🙈 Ocultar). */
-        async function tiposFotografia(item, segundos, btn) {
-            if (fotoTimer) { clearTimeout(fotoTimer); fotoTimer = null; }
-            if (!(await aplicarPosicionEnClase(item.fen))) return;
-            lastPiecesHidden = false;
-            updateHideBoardBtn();
-            await sb.from("game_state").update({ pieces_hidden: false }).eq("id", myGameStateId);
-            /* Quien no ve la pantalla no tiene cómo «mirar» la foto: se le dicta
-               la posición entera antes de que se oculte, y cuántos segundos hay.
-               Va por el canal de la presencia (como «bajar la mano») y no por
-               game_state: es un aviso de ese momento, no algo que haya que
-               guardar, y la fila no dice que esta posición sea una Fotografía. */
-            if (presenceChannel && presenceChannel.send) {
-                presenceChannel.send({ type: "broadcast", event: "fotografia", payload: { fen: item.fen, segundos } });
-            }
-            // Y en la presencia, para quien entra o recarga en estos segundos.
-            fotoEnCurso = { fen: item.fen, segundos, hasta: new Date(Date.now() + segundos * 1000).toISOString() };
-            anunciarPresencia();
-            setStatus("📸 La clase ve la posición: " + segundos + " segundos.");
-            btn.textContent = "⏳ " + segundos + " s…";
-            fotoTimer = setTimeout(async () => {
-                fotoTimer = null;
-                fotoEnCurso = null;
-                anunciarPresencia();
-                lastPiecesHidden = true;
-                updateHideBoardBtn();
-                const { error } = await sb.from("game_state").update({ pieces_hidden: true }).eq("id", myGameStateId);
-                if (error) { console.error(error); setStatus("No se pudieron ocultar las piezas: " + error.message); return; }
-                btn.textContent = "📸 Mostrar " + segundos + " s y ocultar";
-                setStatus("📸 Piezas ocultas: que la reconstruyan. «👁️ Mostrar» las vuelve a poner.");
-            }, segundos * 1000);
-        }
-
-        // La dificultad de un ejercicio de Habilidades: su rating o, si no tiene, la de su nivel.
-        const tiposDificultad = (item) => (item && item.rating) || (item && item.nivel ? 600 + 400 * item.nivel : null);
-        async function tiposPreguntar(fen, aviso, dificultad) {
-            if (!(await aplicarPosicionEnClase(fen))) return;
-            document.getElementById("question-plies-input").value = 1;
-            const { data, error } = await crearPregunta(fen, 1, null, false, { dificultad });
-            if (error) { console.error(error); setStatus("No se pudo crear la pregunta: " + error.message); return; }
-            activateTeacherTab("preguntar");
-            setStatus(aviso);
-            computeEngineAnswer(data.id, fen, 1);
-        }
-
-        async function tiposPracticar(fen) {
-            if (!(await aplicarPosicionEnClase(fen))) return;
-            if (typeof PracticeEngine !== "undefined") PracticeEngine.preload();
-            // Nivel máximo: el rey solo tiene que defenderse lo mejor posible.
-            const { error } = await crearPractica(fen, "max");
-            if (error) { console.error(error); setStatus("No se pudo iniciar la práctica: " + error.message); return; }
-            activateTeacherTab("practicar");
-            setStatus("Con lo justo: cada alumno juega el final contra el motor. Que den mate.");
-        }
-
-        function renderTiposView() {
-            const body = document.getElementById("tipos-body");
-            const C = window.TiposCatalogo;
-            if (!tiposData || !C) { body.innerHTML = '<p class="text-sm text-brand-450 dark:text-brand-350">Cargando…</p>'; return; }
-            body.innerHTML = "";
-            vistaPreviaTipos.reiniciar();
-            const lista = document.createElement("div");
-            lista.className = "space-y-1.5";
-
-            if (!tiposView.tipo) {
-                C.TIPOS.forEach((t) => {
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "w-full text-left text-sm px-3 py-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-800 dark:hover:bg-brand-700 transition-colors";
-                    const t1 = document.createElement("span"); t1.className = "font-semibold text-brand-800 dark:text-white";
-                    const ico = document.createElement("span"); ico.setAttribute("aria-hidden", "true"); ico.textContent = t.emoji + " ";
-                    t1.append(ico, t.nombre);
-                    const t2 = document.createElement("span"); t2.className = "block text-xs text-brand-450 dark:text-brand-350 mt-0.5"; t2.textContent = t.pregunta;
-                    btn.append(t1, t2);
-                    btn.addEventListener("click", () => { tiposView = { tipo: t.id, nivel: null }; renderTiposView(); });
-                    lista.appendChild(btn);
-                });
-                body.appendChild(lista);
-                return;
-            }
-            const t = C.tipo(tiposView.tipo);
-            if (!tiposView.nivel) {
-                body.appendChild(tacticsBackBtn("‹ Habilidades", () => { tiposView = { tipo: null, nivel: null }; renderTiposView(); }));
-                const tit = document.createElement("p");
-                tit.className = "font-semibold text-brand-800 dark:text-white text-sm mt-2";
-                tit.textContent = t.nombre;
-                const clase = document.createElement("p");
-                clase.className = "text-xs text-brand-450 dark:text-brand-350 mb-2";
-                clase.textContent = t.clase;
-                body.append(tit, clase);
-                // Tus propios errores no tiene banco: cada alumno tiene los
-                // suyos (salen de sus partidas), así que aquí no hay lista.
-                if (t.propio) {
-                    const abrir = document.createElement("a");
-                    abrir.href = "entreno/tipos.html#" + t.id;
-                    abrir.target = "_blank";
-                    abrir.rel = "noopener";
-                    abrir.className = "inline-block mt-1 text-xs font-semibold text-accent-700 dark:text-accent-400 underline";
-                    abrir.textContent = "Abrir la ficha de «" + t.nombre + "» (otra pestaña)";
-                    body.appendChild(abrir);
-                    return;
-                }
-                t.niveles.forEach((n) => {
-                    const cuantos = (tiposData[t.id] || []).filter((x) => x.nivel === n.n).length;
-                    if (!cuantos) return;
-                    const btn = document.createElement("button");
-                    btn.type = "button";
-                    btn.className = "w-full text-left text-sm px-3 py-2.5 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-800 dark:hover:bg-brand-700 transition-colors";
-                    const a = document.createElement("span"); a.className = "font-semibold text-brand-800 dark:text-white"; a.textContent = "Nivel " + n.n + " — " + n.titulo;
-                    const b = document.createElement("span"); b.className = "block text-xs text-brand-450 dark:text-brand-350 mt-0.5"; b.textContent = n.desc + " · " + cuantos + " ›";
-                    btn.append(a, b);
-                    btn.addEventListener("click", () => { tiposView = { tipo: t.id, nivel: n.n }; renderTiposView(); });
-                    lista.appendChild(btn);
-                });
-                body.appendChild(lista);
-                return;
-            }
-            const nivel = C.nivel(t.id, tiposView.nivel);
-            body.appendChild(tacticsBackBtn("‹ " + t.nombre, () => { tiposView = { tipo: t.id, nivel: null }; renderTiposView(); }));
-            /* Las partidas del maestro están detrás del candado de los cursos:
-               el banco público solo trae el índice, y el resto se le pide al
-               servidor con la sesión del profesor. */
-            if (t.id === "maestro" && !tiposMaestroCargado) {
-                const aviso = document.createElement("p");
-                aviso.className = "text-sm text-brand-450 dark:text-brand-350 mt-2";
-                aviso.textContent = "Cargando las partidas…";
-                body.appendChild(aviso);
-                fetch("cursos/protegido/data/tipos-maestro.json", { credentials: "same-origin" })
-                    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-                    .then((d) => { tiposData.maestro = d.maestro; tiposMaestroCargado = true; renderTiposView(); })
-                    .catch((e) => { console.error(e); aviso.textContent = "No se pudieron cargar las partidas del curso «Partidas modelo» (hace falta el acceso vigente)."; });
-                return;
-            }
-            const items = (tiposData[t.id] || []).filter((x) => x.nivel === nivel.n);
-            const barra = document.createElement("div");
-            barra.className = "flex items-center justify-between gap-2 mt-2";
-            const cuenta = document.createElement("p");
-            cuenta.className = "text-xs text-brand-450 dark:text-brand-350 min-w-0 truncate";
-            cuenta.textContent = items.length + " ejercicios";
-            barra.append(cuenta, vistaPreviaTipos.control());
-            body.appendChild(barra);
-            /* «Que lo practiquen solos»: a cada alumno se le abre este nivel de
-               entreno/tipos.html en la ventana de la clase, cada uno lo resuelve
-               en su tablero y el profe ve cuántos acierta (js/clase-entrenamientos.js).
-               Va en todos los tipos: la mayoría no tiene «Preguntar» porque se
-               contesta con algo que el tablero de la clase no sabe pedir (una
-               opción, una cifra, casillas, piezas para armar). */
-            const desde = (item) => t.id + "/" + nivel.n + "/" + item.id;
-            /* La lista del nivel con la dificultad de cada uno ("tipo:id" →
-               puntos Elo, la misma de «Preguntar»): va a la base con el pedido,
-               y de ahí salen los puntos de cada ejercicio que resuelvan. */
-            const puntuables = { titulo: t.nombre + ", nivel " + nivel.n,
-                ejercicios: Object.fromEntries(items.map((x) => [C.clave(t.id, x.id), tiposDificultad(x) || 1200])) };
-            if (items.length) {
-                const solos = document.createElement("div");
-                solos.className = "mt-2 rounded-lg border border-accent-500 bg-accent-50 dark:bg-brand-800 p-2.5";
-                const sp = document.createElement("p");
-                sp.className = "text-xs text-brand-800 dark:text-white";
-                sp.textContent = "Que lo practiquen solos: a cada alumno se le abren los " + items.length + " ejercicios de este nivel en una ventana encima de la clase, y aquí ves cuántos acierta cada uno. Cada uno resuelto suma puntos de la clase: más a la primera, menos con cada intento.";
-                const solosBtn = tiposBoton("🪟 Que lo practiquen solos", TIPOS_BTN_ACCION, () => pedirQueLoAbran("tipos", desde(items[0]), puntuables), "Cada alumno resuelve el nivel en su tablero; tú ves sus aciertos");
-                solosBtn.classList.add("mt-1.5");
-                solosBtn.dataset.practicarSolos = "1";
-                solos.append(sp, solosBtn);
-                body.appendChild(solos);
-            }
-            const ul = document.createElement("ul");
-            ul.className = "space-y-2 mt-2 max-h-96 overflow-y-auto pr-1";
-            items.forEach((item, i) => {
-                const li = document.createElement("li");
-                li.className = "bg-brand-50 dark:bg-brand-800 rounded-lg p-2.5";
-                li.dataset.tipoItem = item.id;
-                const label = document.createElement("p");
-                label.className = "text-sm font-semibold text-brand-700 dark:text-brand-200";
-                label.textContent = tiposRotulo(t.id, item, i);
-                li.appendChild(label);
-                const acciones = document.createElement("div");
-                acciones.className = "flex items-center flex-wrap gap-1.5 mt-2";
-                const previewBtn = tiposBoton("👁 Vista previa", TIPOS_BTN, () => {});
-                acciones.appendChild(previewBtn);
-                if (t.id === "fotografia") {
-                    const seg = nivel.segundos || 8;
-                    const fb = tiposBoton("📸 Mostrar " + seg + " s y ocultar", TIPOS_BTN_ACCION, () => tiposFotografia(item, seg, fb), "La clase ve la posición y después las piezas desaparecen de todos los tableros");
-                    acciones.appendChild(fb);
-                } else {
-                    // Siete diferencias tiene dos posiciones: A (el golpe gana) y
-                    // B (casi igual, y ya no). Cada una con su botón.
-                    if (t.id === "diferencias") {
-                        const envioA = tiposBoton("📥 A al tablero", TIPOS_BTN, async () => {
-                            const ok = await aplicarPosicionEnClase(item.fenA, "Posición A: aquí " + item.golpeEs + " gana.");
-                            if (ok) { envioA.textContent = "✅ Enviada"; setTimeout(() => { envioA.textContent = "📥 A al tablero"; }, 2000); }
-                        }, "La posición donde el golpe gana");
-                        acciones.appendChild(envioA);
-                    }
-                    const rotuloEnvio = t.id === "diferencias" ? "📥 B al tablero" : "📥 Al tablero";
-                    // Amenaza: al tablero va la posición del alumno (le toca a él).
-                    const envio = tiposBoton(rotuloEnvio, TIPOS_BTN, async () => {
-                        const ok = await aplicarPosicionEnClase(tiposFen(item), "«" + t.nombre + "»: ya la ven todos los alumnos.");
-                        if (ok) { envio.textContent = "✅ Enviada"; setTimeout(() => { envio.textContent = rotuloEnvio; }, 2000); }
-                    }, "Poner esta posición en el tablero de la clase, sin preguntar nada");
-                    acciones.appendChild(envio);
-                }
-                if (t.id === "amenaza") acciones.appendChild(tiposBoton("❓ Preguntar", TIPOS_BTN_ACCION, () => tiposPreguntar(item.fenRival, "Pregunta abierta: cada alumno hace la jugada que amenaza el rival.", tiposDificultad(item)), "Abre la pregunta con el turno del rival: la respuesta correcta es su amenaza"));
-                if (t.id === "diferencias" && item.salvan) acciones.appendChild(tiposBoton("❓ Preguntar la refutación", TIPOS_BTN_ACCION, () => {
-                    const g = new Chess(item.fen);
-                    g.move(item.golpe);
-                    tiposPreguntar(g.fen(), "Pregunta abierta: en B, tras " + item.golpeEs.replace(/[+#]$/, "") + ", ¿cómo se defiende el rival?", tiposDificultad(item));
-                }, "Abre la pregunta con B después del golpe: cada alumno busca la defensa"));
-                if (t.id === "descarte") acciones.appendChild(tiposBoton("❓ Preguntar", TIPOS_BTN_ACCION, () => tiposPreguntar(item.fen, "Pregunta abierta: ¿qué jugarías? Después comenten cuáles de las candidatas pierden.", tiposDificultad(item)), "Abre la pregunta «¿qué jugarías?» con esta posición"));
-                if (t.id === "peones" && item.nivel === 3) acciones.appendChild(tiposBoton("❓ Preguntar", TIPOS_BTN_ACCION, () => tiposPreguntar(item.fen, "Pregunta abierta: ¿cuál es la única jugada que gana?", tiposDificultad(item)), "Cada alumno busca la única jugada que gana"));
-                if (t.id === "peones" && item.nivel === 4) acciones.appendChild(tiposBoton("🎯 Practicar", TIPOS_BTN_ACCION, () => tiposPracticar(item.fen), "Cada alumno lo juega contra el motor hasta coronar"));
-                if (t.id === "maestro") acciones.appendChild(tiposBoton("❓ Preguntar", TIPOS_BTN_ACCION, () => tiposPreguntar(tiposFen(item), "Pregunta abierta: ¿qué jugarías aquí? Después miren la jugada del maestro.", tiposDificultad(item)), "Abre la pregunta con la primera posición del tramo"));
-                if (t.id === "aguanta") acciones.appendChild(tiposBoton("❓ Preguntar", TIPOS_BTN_ACCION, () => tiposPreguntar(item.fen, "Pregunta abierta: solo una jugada aguanta. ¿Cuál?", tiposDificultad(item)), "Cada alumno busca la única defensa en su tablero"));
-                if (t.id === "remata") acciones.appendChild(tiposBoton("🎯 Practicar", TIPOS_BTN_ACCION, () => tiposPracticar(item.fen), "Cada alumno juega la posición contra el motor para rematar la ventaja"));
-                if (t.id === "tablas") acciones.appendChild(tiposBoton("🎯 Practicar", TIPOS_BTN_ACCION, () => tiposPracticar(item.fen), "Cada alumno juega la posición contra el motor para salvar las tablas"));
-                if (t.id === "con-lo-justo") acciones.appendChild(tiposBoton("🎯 Practicar", TIPOS_BTN_ACCION, () => tiposPracticar(item.fen), "Cada alumno juega el final contra el motor"));
-                acciones.appendChild(tiposBoton("🪟 Que la practiquen", TIPOS_BTN, () => pedirQueLoAbran("tipos", desde(item), puntuables), "A cada alumno se le abre este ejercicio en una ventana (y sigue con los del nivel); tú ves sus aciertos"));
-                const respBtn = tiposBoton("🔎 Respuesta", TIPOS_BTN, () => {
-                    const abierta = !respWrap.classList.contains("hidden");
-                    if (!abierta && !respWrap.firstChild) respWrap.appendChild(tiposRespuesta(t.id, item));
-                    respWrap.classList.toggle("hidden", abierta);
-                    respBtn.setAttribute("aria-expanded", abierta ? "false" : "true");
-                    respBtn.textContent = abierta ? "🔎 Respuesta" : "🙈 Ocultar respuesta";
-                }, "Solo la ves tú");
-                respBtn.setAttribute("aria-expanded", "false");
-                acciones.appendChild(respBtn);
-                li.appendChild(acciones);
-                const previewWrap = document.createElement("div");
-                previewWrap.className = "hidden mt-2";
-                const respWrap = document.createElement("div");
-                respWrap.className = "hidden";
-                // La respuesta ARRIBA de la vista previa: la lista tiene su propio
-                // scroll, y debajo de un tablero quedaba fuera de la vista.
-                li.append(respWrap, previewWrap);
-                vistaPreviaTipos.registrar(previewWrap, previewBtn, () => renderTacticsPreviewBoard(previewWrap, tiposFen(item)));
-                ul.appendChild(li);
-            });
-            body.appendChild(ul);
-            const abrir = document.createElement("a");
-            abrir.href = "entreno/tipos.html#" + t.id;
-            abrir.target = "_blank";
-            abrir.rel = "noopener";
-            abrir.className = "inline-block mt-3 text-xs font-semibold text-accent-700 dark:text-accent-400 underline";
-            abrir.textContent = "Abrir la ficha de «" + t.nombre + "» (otra pestaña)";
-            body.appendChild(abrir);
-        }
-
-        // ---------- Aviso de calificación (sobrevive a que la pregunta ya esté cerrada) ----------
-        // El profesor casi siempre califica DESPUÉS de cerrar la pregunta (revisa la lista con
-        // calma, con la clase ya siguiendo adelante) — si el aviso solo viviera dentro de
-        // question-card, quedaría calificado en silencio: ese overlay ya está oculto para
-        // entonces. lastToastKey evita repetir el mismo aviso si llega el mismo evento dos veces.
-        let lastToastKey = null;
-        function maybeShowGradingToast(answer) {
-            if (!answer || answer.is_correct === null || answer.is_correct === undefined) return;
-            const key = answer.id + ":" + answer.is_correct;
-            if (key === lastToastKey) return;
-            lastToastKey = key;
-            showAnswerFeedbackToast(answer);
-        }
-
-        function showAnswerFeedbackToast(answer) {
-            const toast = document.getElementById("answer-feedback-toast");
-            const text = document.getElementById("answer-feedback-text");
-            const retryBtn = document.getElementById("answer-feedback-retry-btn");
-            const stillOpen = !!(currentQuestion && currentQuestion.id === answer.question_id && !currentQuestion.closed_at);
-            if (answer.is_correct === true) {
-                toast.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] w-[min(92vw,420px)] rounded-xl shadow-2xl p-4 text-center bg-green-500 text-white";
-                text.textContent = "✅ ¡Muy bien! Tu respuesta fue correcta. 🏆 +1 trofeo.";
-                retryBtn.classList.add("hidden");
-            } else {
-                toast.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] w-[min(92vw,420px)] rounded-xl shadow-2xl p-4 text-center bg-red-500 text-white";
-                /* Se pudo contestar pero no era: el aviso EMPIEZA por «Respuesta
-                   incorrecta», como en todo el sitio («no es legal» es otra cosa: la
-                   jugada que no se puede hacer). */
-                text.textContent = "Respuesta incorrecta: no era la que buscaba tu profe." + (stillOpen ? " Vuelve a intentarlo." : "");
-                retryBtn.classList.toggle("hidden", !stillOpen);
-            }
-            toast.classList.remove("hidden");
-        }
-
-        function mostrarInsigniaGanada(tipo, motivo) {
-            const toast = document.getElementById("answer-feedback-toast");
-            toast.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] w-[min(92vw,420px)] rounded-xl shadow-2xl p-4 text-center bg-accent-500 text-brand-900";
-            document.getElementById("answer-feedback-text").textContent = tipo.emoji + " ¡Tu profe te dio la insignia «" + tipo.nombre + "»!"
-                + (motivo ? " " + motivo : "");
-            document.getElementById("answer-feedback-retry-btn").classList.add("hidden");
-            toast.classList.remove("hidden");
-        }
-
-        document.getElementById("answer-feedback-dismiss-btn").addEventListener("click", () => {
-            document.getElementById("answer-feedback-toast").classList.add("hidden");
-        });
-
-        document.getElementById("answer-feedback-retry-btn").addEventListener("click", () => {
-            document.getElementById("answer-feedback-toast").classList.add("hidden");
-            document.getElementById("question-retry-btn").click(); // mismo flujo que "Cambiar respuesta"
-        });
-
-        // ---------- Tarjeta de pregunta del alumno (overlay sobre el tablero) ----------
-        function updateAnswerFeedbackUI() {
-            if (!myAnswer) return;
-            /* En Modo Adaptado las jugadas van en palabras («caballo felix 3») y no
-               en la notación inglesa de chess.js («Nf3»), que el lector de pantalla
-               deletrea: la confirmación de lo que se mandó tiene que entenderse. */
-            const enPalabras = window.ClaseAdaptada && CuadroComandos.activo();
-            const movesText = PreguntaClase.esDeOpciones(currentQuestion)
-                ? "«" + PreguntaClase.textoDeOpcion(currentQuestion, myAnswer.opcion) + "»"
-                : enPalabras
-                    ? (myAnswer.moves || []).map(ClaseAdaptada.hablarJugada).join(", ")
-                    : jugadasVista(myAnswer.moves);
-            let text = "Tu respuesta: " + movesText + " ✓ enviada";
-            if (myAnswer.is_correct === true) text = "Tu respuesta: " + movesText + " — ✅ ¡Correcto!";
-            else if (myAnswer.is_correct === false) text = "Respuesta incorrecta: " + movesText + " no era la que buscaba tu profe. Revisa de nuevo.";
-            document.getElementById("question-status-text").textContent = text;
-        }
-
-        // Refleja en pantalla de quién es el turno: mientras responde una pregunta ya
-        // enviada (myAnswer truthy) esta función no toca nada, el feedback final manda.
-        function updateQuestionCardStatus() {
-            if (!currentQuestion || myAnswer) return;
-            const remaining = currentQuestion.expected_plies - questionMovesDone;
-            const myTurn = questionBoard.game.turn() === questionStudentColor;
-            questionBoard.setInteractive(myTurn && !questionEngineBusy);
-            document.getElementById("question-undo-btn").classList.toggle("hidden", !(myTurn && questionMovesDone > 0 && !questionEngineBusy));
-            const stuck = questionEngineLastFailed && !myTurn && !questionEngineBusy;
-            document.getElementById("question-retry-engine-btn").classList.toggle("hidden", !stuck);
-            if (questionEngineBusy) {
-                document.getElementById("question-status-text").textContent = "El motor está pensando…";
-            } else if (stuck) {
-                document.getElementById("question-status-text").textContent = "El motor no respondió — toca \"Pedir jugada del motor\" para intentarlo de nuevo.";
-            } else if (myTurn) {
-                document.getElementById("question-status-text").textContent = remaining > 1
-                    ? ("Tu turno — te quedan " + remaining + " jugadas.")
-                    : "Tu turno — esta es tu última jugada.";
-            }
-        }
-
-        // Le pide al motor su respuesta a la jugada del alumno y la aplica (con reintentos,
-        // igual que requestEngineReply() en Practicar contra el motor — un solo hiccup
-        // transitorio no debería dejar al alumno esperando para siempre). Usa PracticeEngine
-        // a máxima fuerza (corre en el navegador de CADA alumno, no en el del profesor) en
-        // vez de ClasesEngine, que es solo para el panel de análisis del profesor.
-        async function requestQuestionEngineReply() {
-            if (questionEngineBusy) return;
-            if (!currentQuestion || currentQuestion.closed_at || myAnswer) return;
-            if (questionBoard.game.turn() === questionStudentColor) return; // ya le toca al alumno
-
-            questionEngineBusy = true;
-            questionEngineLastFailed = false;
-            updateQuestionCardStatus();
-            /* Mientras el motor piensa el profe puede plantear OTRA pregunta: la
-               jugada que vuelva es de la posición vieja, y si resultara legal en
-               la nueva movería una pieza que no corresponde. Se ata a la pregunta
-               y a la posición con que se pidió. */
-            const preguntaPedida = currentQuestion.id;
-            let fenPedida = null;
-            let uci = null;
-            for (let attempt = 0; attempt < 3 && !uci; attempt++) {
-                fenPedida = questionBoard.fen();
-                uci = typeof PracticeEngine !== "undefined" ? await PracticeEngine.getMove(fenPedida, "max") : null;
-                if (!currentQuestion || currentQuestion.closed_at || myAnswer) { questionEngineBusy = false; return; }
-                if (currentQuestion.id !== preguntaPedida || questionBoard.fen() !== fenPedida) {
-                    questionEngineBusy = false;
-                    updateQuestionCardStatus();
-                    requestQuestionEngineReply();
-                    return;
-                }
-            }
-            questionEngineBusy = false;
-
-            if (uci) {
-                const move = questionBoard.game.move({
-                    from: uci.slice(0, 2), to: uci.slice(2, 4),
-                    promotion: uci.length > 4 ? uci.slice(4, 5) : "q",
-                });
-                if (move) {
-                    questionBoard.render();
-                    mandarEnCurso();
-                    if (preguntaAcc) {
-                        preguntaAcc.actualizar();
-                        preguntaAcc.decir("El motor jugó " + ClaseAdaptada.hablarJugada(move.san) + ". Te toca.");
-                    }
-                }
-            } else {
-                questionEngineLastFailed = true;
-            }
-            updateQuestionCardStatus();
-        }
-
-        /* Lo que el alumno lleva jugado en la pregunta, antes de mandarla: el
-           profe lo ve en vivo en su tablero. En fila, para que una jugada vieja
-           no llegue después de una nueva. No es una respuesta: va a
-           respuestas_en_curso, no a question_answers (ver la migración
-           pregunta_dirigida_y_respuestas_en_curso). */
-        let colaEnCurso = Promise.resolve();
-        function mandarEnCurso() {
-            const q = currentQuestion;
-            if (!q || q.closed_at || !questionBoard || PreguntaClase.esDeOpciones(q)) return;
-            if (q.para_alumno && q.para_alumno !== profile.id) return;
-            const fila = { question_id: q.id, student_id: profile.id, moves: questionBoard.moves(), fen: questionBoard.fen(), updated_at: new Date().toISOString() };
-            colaEnCurso = colaEnCurso.then(async () => {
-                const { error } = await sb.from("respuestas_en_curso").upsert(fila, { onConflict: "question_id,student_id" });
-                // No frena al alumno: si no llega, igual contesta.
-                if (error) console.warn("No se pudo mostrarle al profe tu jugada:", error.message);
-            });
-        }
-
-        async function submitQuestionAnswer() {
-            const moves = questionBoard.moves();
-            const { error } = await sb.from("question_answers").upsert({
-                question_id: currentQuestion.id, student_id: profile.id, moves, resulting_fen: questionBoard.fen(),
-            }, { onConflict: "question_id,student_id" });
-            if (error) { console.error(error); setStatus("No se pudo enviar tu respuesta: " + error.message); return; }
-            myAnswer = { moves, resulting_fen: questionBoard.fen(), is_correct: null };
-            questionBoard.setInteractive(false);
-            document.getElementById("question-undo-btn").classList.add("hidden");
-            document.getElementById("question-retry-engine-btn").classList.add("hidden");
-            document.getElementById("question-retry-btn").classList.remove("hidden");
-            updateAnswerFeedbackUI();
-        }
-
-        // Se llama cada vez que el alumno mueve en el tablero de la pregunta. Si esa era su
-        // última jugada permitida, se envía la respuesta de una vez (ya no hace falta un
-        // botón "Enviar respuesta" aparte); si no, le toca responder al motor.
-        async function onQuestionStudentMove() {
-            if (preguntaAcc) preguntaAcc.actualizar();
-            questionMovesDone++;
-            mandarEnCurso();
-            if (questionMovesDone >= currentQuestion.expected_plies) {
-                await submitQuestionAnswer();
-                return;
-            }
-            updateQuestionCardStatus();
-            await requestQuestionEngineReply();
-        }
-
-        async function renderStudentQuestionCard() {
-            const card = document.getElementById("question-card");
-            const reopenBtn = document.getElementById("question-reopen-btn");
-            // Al cerrar la pregunta, el cuadro desaparece por completo (no se queda mostrando
-            // "pregunta cerrada").
-            pintarPreguntaParaOtro();
-            if (!currentQuestion || currentQuestion.closed_at) {
-                card.classList.add("hidden");
-                reopenBtn.classList.add("hidden");
-                questionCardDismissedFor = null;
-                return;
-            }
-            // Una pregunta para otro compañero: no se le abre encima a nadie más.
-            if (currentQuestion.para_alumno && currentQuestion.para_alumno !== profile.id) {
-                card.classList.add("hidden");
-                reopenBtn.classList.add("hidden");
-                return;
-            }
-            document.getElementById("question-para-ti").hidden = !currentQuestion.para_alumno;
-            // El alumno cerró este mismo overlay con la ✖: sigue siendo la pregunta vigente
-            // (no se cierra del lado del profesor), así que no se le vuelve a imponer encima
-            // — solo se le deja el botón flotante para volver cuando quiera.
-            if (questionCardDismissedFor === currentQuestion.id) {
-                card.classList.add("hidden");
-                reopenBtn.classList.remove("hidden");
-                return;
-            }
-            reopenBtn.classList.add("hidden");
-            const recienAbierta = card.classList.contains("hidden");
-            card.classList.remove("hidden");
-            document.getElementById("answer-feedback-toast").classList.add("hidden"); // aviso de una pregunta anterior, si quedó abierto
-            document.getElementById("question-prompt-text").textContent = currentQuestion.prompt;
-            document.getElementById("question-plies-hint").textContent = currentQuestion.expected_plies > 1
-                ? ("Mueve " + currentQuestion.expected_plies + " veces — el motor responde entre cada una de tus jugadas.")
-                : "Indica tu mejor jugada.";
-
-            const { data: existing } = await sb.from("question_answers").select("*")
-                .eq("question_id", currentQuestion.id).eq("student_id", profile.id).maybeSingle();
-            myAnswer = existing || null;
-
-            if (!questionBoard) {
-                questionBoard = new ClasesBoard(document.getElementById("question-board"), {
-                    interactive: false,
-                    allowArrows: false,
-                    // Las coordenadas de afuera, igual que en el tablero principal: acá el
-                    // alumno está buscando la jugada solo, sin nadie señalándole la casilla.
-                    externalCoords: true,
-                    onMove: () => onQuestionStudentMove(),
-                });
-                preguntaAcc = window.ClaseAdaptada ? ClaseAdaptada.montar(document.getElementById("question-cmd"), () => questionBoard, {
-                    etiqueta: "Escribe tu jugada, o una pregunta sobre la posición",
-                    contestar: contestarOpcionEscrita,
-                    porQueNoPuedes: () => myAnswer
-                        ? "Ya enviaste tu respuesta. Si quieres cambiarla, escribe «cambiar respuesta»."
-                        : (questionEngineBusy ? "El motor está pensando su respuesta: espera un momento." : "Ahora no te toca mover."),
-                }) : null;
-            }
-            // El bando del alumno es el que le toca mover en la posición de la pregunta —
-            // el motor siempre juega el otro bando, respondiendo entre jugada y jugada. El
-            // tablero se orienta con las piezas del alumno abajo (como en cualquier tablero
-            // real) y se avisa con qué color juega, en vez de dejarlo adivinar mirando el FEN.
-            questionStudentColor = currentQuestion.fen.split(" ")[1] === "b" ? "b" : "w";
-            questionMovesDone = 0;
-            questionEngineLastFailed = false;
-            questionBoard.setFlipped(questionStudentColor === "b");
-            // El círculo de color, fuera del lector: «leer» decía «círculo negro».
-            document.getElementById("question-color-hint").replaceChildren("Te toca jugar con ",
-                emojiMudo(questionStudentColor === "b" ? "⚫ " : "⚪ "), questionStudentColor === "b" ? "Negras" : "Blancas");
-            questionBoard.loadFen(currentQuestion.fen);
-            if (preguntaAcc) preguntaAcc.actualizar();
-            // El foco va a la pregunta en cuanto aparece: sin eso, quien usa lector de
-            // pantalla se queda donde estaba —debajo de un overlay que no ve— y no se
-            // entera de que el profesor le preguntó algo.
-            /* Con la cuenta ciega el foco va directo al RECUADRO de la pregunta, y la
-               pregunta se dice en su aviso: desde el título quedaban dos Tab hasta
-               el recuadro (cinco en las de opciones, pasando por los botones), con
-               el reloj corriendo. Se dice una vez por pregunta, también si llegó
-               una nueva con la tarjeta todavía abierta. */
-            const paraQuienNoVe = document.documentElement.classList.contains("modo-ciego") && preguntaAcc;
-            if (paraQuienNoVe && preguntaAnunciada !== currentQuestion.id) {
-                preguntaAnunciada = currentQuestion.id;
-                /* Lo que había a medias en el recuadro de la clase se borra: el foco
-                   se va a la pregunta y, al volver, lo siguiente que se escribía se
-                   pegaba detrás («e4Cf3») sin que quien no ve supiera que quedaba texto. */
-                if (claseAcc && claseAcc.cmd) claseAcc.cmd.limpiar();
-                enfocarCuandoSeVea(preguntaAcc.cmd.input);
-                preguntaAcc.cmd.limpiar();
-                preguntaAcc.decir(preguntaDicha(currentQuestion));
-            } else if (recienAbierta && !paraQuienNoVe) enfocarCuandoSeVea(document.getElementById("question-titulo"));
-
-            const retryBtn = document.getElementById("question-retry-btn");
-            /* Una de opciones no se contesta moviendo: el tablero es la posición de
-               la que se habla (y el termómetro ni eso: no se muestra). Se contesta
-               con los botones, y cambiar de opción es tocar otra. */
-            const esOp = PreguntaClase.esDeOpciones(currentQuestion);
-            const esTermometro = esOp && JSON.stringify(currentQuestion.opciones) === JSON.stringify(PreguntaClase.TERMOMETRO.opciones);
-            // Una del cuestionario que no habla de una posición tampoco la muestra (questions.sin_tablero).
-            const sinTablero = esTermometro || !!currentQuestion.sin_tablero;
-            document.getElementById("question-board-caja").hidden = sinTablero;
-            /* El recuadro queda también en las de opciones: ahí se escribe la
-               letra, y se le pregunta a la posición de la que se habla. */
-            document.getElementById("question-cmd").hidden = false;
-            if (preguntaAcc) preguntaAcc.cmd.etiqueta(esOp
-                ? "Escribe la letra de tu opción (" + currentQuestion.opciones.map((_, i) => CuadroComandos.letra(i)).join(", ") + ")"
-                    + (sinTablero ? "" : ", o una pregunta sobre la posición")
-                : "Escribe tu jugada, o una pregunta sobre la posición");
-            // El termómetro no trae posición de la que hablar: no se escribe una.
-            if (preguntaAcc && sinTablero) preguntaAcc.cmd.posicion("");
-            if (esOp) {
-                document.getElementById("question-color-hint").textContent = "";
-                document.getElementById("question-plies-hint").textContent = esTermometro
-                    ? "Contesta con sinceridad: tu profe no le enseña a la clase quién eligió qué."
-                    : currentQuestion.bloquea_cambio
-                        ? "Elige una opción: no la vas a poder cambiar."
-                        : "Elige una opción. Puedes cambiarla mientras la pregunta siga abierta.";
-                questionBoard.setInteractive(false);
-                retryBtn.classList.add("hidden");
-                document.getElementById("question-undo-btn").classList.add("hidden");
-                document.getElementById("question-retry-engine-btn").classList.add("hidden");
-                pintarOpcionesAlumno();
-                if (myAnswer) updateAnswerFeedbackUI();
-                else document.getElementById("question-status-text").textContent = "Todavía no contestaste.";
-                pintarTiempoDeLaPregunta();
-                await pintarResultadosAlumno();
-                return;
-            }
-            document.getElementById("question-opciones").hidden = true;
-            if (myAnswer) {
-                questionBoard.setInteractive(false);
-                retryBtn.classList.remove("hidden");
-                document.getElementById("question-undo-btn").classList.add("hidden");
-                document.getElementById("question-retry-engine-btn").classList.add("hidden");
-                updateAnswerFeedbackUI();
-            } else {
-                retryBtn.classList.add("hidden");
-                questionBoard.setInteractive(true);
-                updateQuestionCardStatus();
-            }
-            pintarTiempoDeLaPregunta();
-            await pintarResultadosAlumno();
-        }
-
-        // Deshace la última jugada del alumno: como el motor ya respondió entre medio, hay
-        // que deshacer también esa respuesta del motor para volver al turno del alumno.
-        document.getElementById("question-undo-btn").addEventListener("click", () => {
-            if (!questionBoard || questionEngineBusy) return;
-            questionBoard.undo(); // la respuesta del motor
-            const undoneStudentMove = questionBoard.undo(); // la jugada propia anterior
-            if (undoneStudentMove) questionMovesDone = Math.max(0, questionMovesDone - 1);
-            questionEngineLastFailed = false;
-            mandarEnCurso();
-            updateQuestionCardStatus();
-        });
-
-        document.getElementById("question-retry-engine-btn").addEventListener("click", () => {
-            requestQuestionEngineReply();
-        });
-
-        document.getElementById("question-retry-btn").addEventListener("click", () => {
-            if (!currentQuestion || currentQuestion.closed_at) return;
-            questionBoard.loadFen(currentQuestion.fen);
-            if (preguntaAcc) preguntaAcc.actualizar();
-            questionMovesDone = 0;
-            questionEngineLastFailed = false;
-            myAnswer = null;
-            questionBoard.setInteractive(true);
-            document.getElementById("question-retry-btn").classList.add("hidden");
-            mandarEnCurso();
-            updateQuestionCardStatus();
-        });
-
-        document.getElementById("question-close-btn").addEventListener("click", () => {
-            if (!currentQuestion) return;
-            questionCardDismissedFor = currentQuestion.id;
-            renderStudentQuestionCard();
-        });
-        document.getElementById("question-reopen-btn").addEventListener("click", () => {
-            questionCardDismissedFor = null;
-            renderStudentQuestionCard();
-        });
-
-        // ---------- Practicar contra el motor ----------
-        // El profesor lanza una ronda desde la posición ACTUAL del tablero (una foto fija,
-        // no sigue los cambios posteriores del tablero en vivo). Cada alumno juega su propia
-        // partida real contra Stockfish (js/practice-engine.js, corriendo en SU navegador,
-        // no en el del profesor), con el color que le toque mover en esa posición. El
-        // profesor ve todas las partidas de los alumnos abajo, con una barra de evaluación
-        // por cada una (calculada también por el navegador de cada alumno, para no tener que
-        // correr un motor por alumno del lado del profesor).
-        let selectedPracticeLevel = "1500";
-        let latestPracticeSession = null; // última fila de practice_sessions (activa o ya cerrada)
-        let myPracticeGame = null; // fila propia en practice_games (solo alumno)
-        let practiceBoard = null; // tablero del alumno (overlay)
-        let practiceEngineBusy = false; // el motor está calculando su respuesta
-        // id de la ronda que el alumno cerró con la ✖ (ver practice-close-btn): la ronda
-        // sigue activa del lado del profesor, así que no se toca ninguna fila — solo se deja
-        // de imponer el overlay hasta que el alumno la vuelva a abrir.
-        let practiceCardDismissedFor = null;
-        const practiceStudentBoards = {}; // profesor: student_id -> {el, nameEl, barEl, statusEl, board}
-
-        const PRACTICE_LEVEL_ACTIVE = "practice-level-btn text-xs font-semibold px-2 py-2 rounded-lg transition-colors bg-accent-500 text-brand-900";
-        const PRACTICE_LEVEL_INACTIVE = "practice-level-btn text-xs font-semibold px-2 py-2 rounded-lg transition-colors bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200";
-
-        document.querySelectorAll(".practice-level-btn").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                selectedPracticeLevel = btn.dataset.level;
-                document.querySelectorAll(".practice-level-btn").forEach((b) => {
-                    const active = b === btn;
-                    b.className = active ? PRACTICE_LEVEL_ACTIVE : PRACTICE_LEVEL_INACTIVE;
-                    b.setAttribute("aria-pressed", active ? "true" : "false");
-                });
-            });
-        });
-
-        function practiceLevelLabel(level) {
-            return (typeof PracticeEngine !== "undefined" && PracticeEngine.LEVELS[level] && PracticeEngine.LEVELS[level].label) || level;
-        }
-
-        // Lo mismo que dice el informe del alumno: js/practica-intentos.js.
-        function practiceStatusLabel(status) {
-            return PracticaIntentos.estado(status);
-        }
-
-        // "Jugando…" / "Ganó por jaque mate" + cuántos intentos lleva en esta ronda (solo le
-        // interesa al profesor, que es quien puede estar viendo muchos tableros a la vez).
-        function practiceStatusLabelWithAttempts(row) {
-            const attempts = row.attempts || 1;
-            const tope = latestPracticeSession && latestPracticeSession.max_intentos;
-            return practiceStatusLabel(row.status) + " · intento " + attempts + (tope ? " de " + tope : "");
-        }
-
-        // Cuántos intentos le quedan al alumno en esta ronda, además del que juega
-        // (Infinity sin tope). El tope lo hace cumplir la base: esto solo decide si se
-        // ofrece «Reintentar».
-        function practiceIntentosQuedan() {
-            const tope = latestPracticeSession && latestPracticeSession.max_intentos;
-            if (!tope) return Infinity;
-            return Math.max(0, tope - ((myPracticeGame && myPracticeGame.attempts) || 1));
-        }
-
-        // «Intento 2 de 3», escrito en la tarjeta del alumno (sin tope no dice nada).
-        function practiceIntentosTexto() {
-            const tope = latestPracticeSession && latestPracticeSession.max_intentos;
-            if (!tope || !myPracticeGame) return "";
-            const va = myPracticeGame.attempts || 1;
-            if (myPracticeGame.status !== "playing" && va >= tope) {
-                return tope === 1 ? "Esta práctica era de un solo intento." : "Usaste tus " + tope + " intentos.";
-            }
-            return "Intento " + va + " de " + tope + ".";
-        }
-
-        // Resultado desde el punto de vista del alumno, justo después de aplicar una jugada
-        // (suya o del motor) sobre `g`. Se llama con el turno YA pasado al otro lado.
-        function practiceResultForStudent(g, studentColor) {
-            if (g.in_checkmate && g.in_checkmate()) {
-                const matedColor = g.turn(); // a quien le toca mover es quien está mate
-                return matedColor === studentColor ? "checkmate_loss" : "checkmate_win";
-            }
-            if (g.in_draw && g.in_draw()) return "draw"; // in_draw() ya cubre ahogado, material insuficiente, etc.
-            return "playing";
-        }
-
-        /* ---------- Práctica con reloj y partidas entre alumnos ----------
-           Una sola puerta abre la práctica contra el motor (el botón, los archivos
-           y «Con lo justo»): así el reloj elegido viaja en todas. Solo puede haber
-           una ronda activa a la vez: cierra cualquier anterior sin cerrar. */
-        async function crearPractica(fen, level) {
-            await sb.from("practice_sessions").update({ ended_at: new Date().toISOString() }).eq("created_by", boardOwnerId).is("ended_at", null);
-            const reloj = parseInt((document.getElementById("practice-reloj") || {}).value, 10);
-            const inc = parseInt((document.getElementById("practice-incremento") || {}).value, 10);
-            const intentos = parseInt((document.getElementById("practice-intentos") || {}).value, 10);
-            return sb.from("practice_sessions").insert({
-                fen, level, created_by: session.user.id,
-                max_intentos: isFinite(intentos) && intentos > 0 ? intentos : null,
-                reloj_segundos: isFinite(reloj) && reloj > 0 ? reloj : null,
-                incremento_segundos: isFinite(reloj) && reloj > 0 && isFinite(inc) ? inc : 0,
-            });
-        }
-
-        function montarControlesDePractica() {
-            const reloj = document.getElementById("practice-reloj");
-            if (!reloj || reloj.childElementCount) return;
-            PartidasClase.RELOJES_PRACTICA.forEach((t) => {
-                const o = document.createElement("option");
-                o.value = t.segundos === null ? "" : String(t.segundos);
-                o.textContent = t.texto;
-                reloj.appendChild(o);
-            });
-            const ritmo = document.getElementById("partidas-ritmo");
-            PartidasClase.RITMOS.forEach((r, i) => {
-                const o = document.createElement("option");
-                o.value = String(i);
-                o.textContent = r.texto;
-                ritmo.appendChild(o);
-            });
-            ritmo.value = "1";
-            document.getElementById("emparejar-btn").addEventListener("click", emparejarAlumnos);
-            cargarPartidasDeLaClase();
-            /* Cada jugada de cada partida de la clase actualiza su fila y avisa:
-               con 25 parejas eran decenas de recargas de la lista por segundo. Se
-               juntan en una por segundo, y al reconectarse se recarga una vez. */
-            let recargaPendiente = null;
-            const programarRecarga = () => {
-                if (recargaPendiente) return;
-                recargaPendiente = setTimeout(() => { recargaPendiente = null; cargarPartidasDeLaClase(); }, 1000);
-            };
-            sb.channel("partidas-clase:" + boardOwnerId)
-                .on("postgres_changes", { event: "*", schema: "public", table: "game_rooms", filter: "created_by=eq." + boardOwnerId }, programarRecarga)
-                .subscribe((estado) => { if (estado === "SUBSCRIBED") programarRecarga(); });
-        }
-
-        /* Empareja a los conectados (onlineStudents: solo alumnos, sin quien
-           supervisa) y arma una partida por pareja. Se crean con el insert de
-           siempre: la política de game_rooms (puedo_armar_partida_con) decide
-           con quién puede armar partidas este profesor. */
-        async function emparejarAlumnos() {
-            const msg = document.getElementById("partidas-msg");
-            if (!currentOpenSessionId) { msg.textContent = "Abre la clase primero: las partidas quedan en su registro."; return; }
-            const ids = [...onlineStudents.keys()];
-            if (ids.length < 2) { msg.textContent = "Hacen falta al menos dos alumnos conectados."; return; }
-            const ritmo = PartidasClase.RITMOS[parseInt(document.getElementById("partidas-ritmo").value, 10)] || PartidasClase.RITMOS[1];
-            let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-            if (document.getElementById("partidas-desde-tablero").checked) {
-                fen = board.fen();
-                const motivo = motivoPosicionInvalida(fen);
-                if (motivo) { msg.textContent = motivo; return; }
-                if (new Chess(fen).game_over()) { msg.textContent = "En la posición del tablero la partida ya terminó: no hay nada que jugar."; return; }
-            }
-            const { parejas, sobra } = PartidasClase.emparejar(ids);
-            const btn = document.getElementById("emparejar-btn");
-            btn.disabled = true;
-            const filas = parejas.map((p) => ({
-                variant: "estandar", white_id: p.blancas, black_id: p.negras, created_by: session.user.id, fen,
-                initial_seconds: ritmo.inicial, increment_seconds: ritmo.incremento,
-                white_time_left: ritmo.inicial, black_time_left: ritmo.inicial,
-            }));
-            const { error } = await sb.from("game_rooms").insert(filas);
-            btn.disabled = false;
-            if (error) { console.error(error); msg.textContent = "No se pudieron armar las partidas: " + error.message; return; }
-            const nombre = (id) => (onlineStudents.get(id) || {}).full_name || (onlineStudents.get(id) || {}).email || "Alumno";
-            msg.textContent = (parejas.length === 1 ? "Se armó 1 partida" : "Se armaron " + parejas.length + " partidas")
-                + " (" + ritmo.texto + "). A cada uno le llega el aviso para entrar."
-                + (sobra ? " " + nombre(sobra) + " quedó sin pareja: puede jugar contra el motor o contigo." : "");
-            cargarPartidasDeLaClase();
-        }
-
-        async function cargarPartidasDeLaClase() {
-            const lista = document.getElementById("partidas-lista");
-            if (!lista) return;
-            if (!currentOpenSessionId) { lista.innerHTML = ""; return; }
-            const { data, error } = await sb.from("game_rooms")
-                .select("id, white_id, black_id, status, result, moves, fen")
-                .eq("class_session_id", currentOpenSessionId).order("created_at");
-            if (error) { console.error(error); return; }
-            const { data: nombres } = await sb.rpc("nombres_de_jugadores", {
-                p_ids: [...new Set((data || []).flatMap((r) => [r.white_id, r.black_id]))],
-            });
-            const mapa = new Map((nombres || []).map((n) => [n.id, n.nombre || n.full_name]));
-            const nombre = (id) => mapa.get(id) || (onlineStudents.get(id) || {}).full_name || "Alumno";
-            lista.innerHTML = "";
-            (data || []).forEach((r) => {
-                const li = document.createElement("li");
-                li.className = "flex items-center justify-between gap-2 border-b border-brand-50 dark:border-brand-800/60 pb-1.5";
-                const t = document.createElement("span");
-                t.className = "text-brand-700 dark:text-brand-200";
-                t.textContent = nombre(r.white_id) + " (blancas) – " + nombre(r.black_id) + " (negras) · " + PartidasClase.estado(r, nombre);
-                const a = document.createElement("a");
-                a.href = "estandar.html?room=" + encodeURIComponent(r.id);
-                a.target = "_blank";
-                a.rel = "noopener";
-                a.className = "shrink-0 font-semibold text-accent-700 dark:text-accent-400 hover:underline";
-                a.textContent = "Mirar";
-                a.setAttribute("aria-label", "Mirar la partida de " + nombre(r.white_id) + " y " + nombre(r.black_id) + " (se abre en otra pestaña)");
-                li.append(t, a);
-                lista.appendChild(li);
-            });
-        }
-
-        /* El reloj del alumno en la práctica. Corre solo en su turno; al mover se
-           le descuenta lo que pensó y se le suma el incremento, y lo que le queda
-           se guarda en practice_games.reloj_ms. Al caer, la partida termina. */
-        let relojTurnoDesde = null;
-        let relojDichoPara = null;
-        let relojDePartida = null;
-        function relojBaseMs() {
-            if (!latestPracticeSession || !latestPracticeSession.reloj_segundos || !myPracticeGame) return null;
-            return myPracticeGame.reloj_ms != null ? myPracticeGame.reloj_ms : latestPracticeSession.reloj_segundos * 1000;
-        }
-        function relojRestanteMs() {
-            const base = relojBaseMs();
-            if (base === null) return null;
-            return relojTurnoDesde === null ? base : base - (Date.now() - relojTurnoDesde);
-        }
-        function tickRelojPractica() {
-            if (isTeacher) return;
-            const el = document.getElementById("practice-reloj-alumno");
-            if (!el) return;
-            const base = relojBaseMs();
-            const jugando = myPracticeGame && myPracticeGame.status === "playing" && practiceBoard;
-            el.hidden = base === null;
-            if (base === null) return;
-            // Una partida nueva (u otro intento) arranca su turno de cero.
-            const partida = myPracticeGame.id + ":" + (myPracticeGame.attempts || 1);
-            if (partida !== relojDePartida) { relojDePartida = partida; relojTurnoDesde = null; }
-            const miTurno = jugando && practiceBoard.game.turn() === myPracticeGame.student_color && !practiceEngineBusy;
-            if (miTurno && relojTurnoDesde === null) relojTurnoDesde = Date.now();
-            if (!miTurno) relojTurnoDesde = null;
-            const quedan = relojRestanteMs();
-            textoConEmojiMudo(el, "⏱️ Tu reloj: " + PartidasClase.reloj(quedan));
-            const aviso = document.getElementById("practice-reloj-aviso");
-            const clave = myPracticeGame.id + ":" + (myPracticeGame.attempts || 1) + ":" + (quedan <= 0 ? "fin" : quedan <= 10000 ? "10" : "");
-            if (quedan <= 10000 && miTurno && relojDichoPara !== clave) {
-                relojDichoPara = clave;
-                aviso.textContent = quedan <= 0 ? "Se te acabó el tiempo." : "Te quedan 10 segundos.";
-            }
-            if (miTurno && quedan <= 0) {
-                relojTurnoDesde = null;
-                practiceBoard.setInteractive(false);
-                savePracticeGameRow({ status: "timeout", reloj_ms: 0 }).then(updatePracticeCardInteractivity);
-            }
-        }
-        setInterval(tickRelojPractica, 250);
-
-        // Lo que le queda después de su jugada (null si la práctica no tiene reloj).
-        function relojDespuesDeMover() {
-            const quedan = relojRestanteMs();
-            if (quedan === null) return null;
-            relojTurnoDesde = null;
-            return Math.max(0, Math.round(quedan + (latestPracticeSession.incremento_segundos || 0) * 1000));
-        }
-
-        // El profe y quien supervisa ven la partida de cada alumno (y pueden ayudar);
-        // el alumno ve la suya. La base dice qué filas le llegan a cada uno.
-        function veLaPractica() { return isTeacher || esObservador; }
-
-        function subscribePractice() {
-            sb.channel("practice-sessions-changes:" + boardOwnerId)
-                .on("postgres_changes", { event: "*", schema: "public", table: "practice_sessions", filter: "created_by=eq." + boardOwnerId }, (payload) => {
-                    applyPracticeSessionUpdate(payload.new || payload.old);
-                })
-                .subscribe();
-            if (veLaPractica()) {
-                escucharPartidasDeLaRonda();
-            } else if (!esObservador) {
-                // El alumno escucha SU partida solo por la ayuda que le manda el profe:
-                // las jugadas las lleva este navegador, y un eco atrasado de la base las
-                // pisaría (ver «La ayuda del profe, en la tarjeta del alumno»).
-                sb.channel("practice-games-mia:" + profile.id)
-                    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "practice_games", filter: "student_id=eq." + profile.id }, (payload) => {
-                        const row = payload.new;
-                        if (!row || !("ayuda" in row) || !myPracticeGame || row.id !== myPracticeGame.id) return;
-                        // Y su pedido de ayuda, que se apaga solo cuando alguien lo atiende.
-                        const pide = "pide_ayuda_at" in row ? row.pide_ayuda_at || null : myPracticeGame.pide_ayuda_at || null;
-                        // Y su respuesta, que se borra cuando le llega una ayuda nueva.
-                        const resp = "respuesta" in row ? row.respuesta || null : myPracticeGame.respuesta || null;
-                        if (JSON.stringify(row.ayuda || null) === JSON.stringify(myPracticeGame.ayuda || null)
-                            && pide === (myPracticeGame.pide_ayuda_at || null)
-                            && resp === (myPracticeGame.respuesta || null)) return;
-                        myPracticeGame = Object.assign({}, myPracticeGame, { ayuda: row.ayuda || null, pide_ayuda_at: pide, respuesta: resp });
-                        pintarAyudaAlumno();
-                        pintarPedidoAlumno();
-                    })
-                    .subscribe();
-            }
-        }
-
-        /* Quien da clase (o la mira) escucha las partidas de SU ronda, no las de toda
-           la plataforma. Sin filtro, Realtime revisaba la RLS de cada jugada de
-           cualquier práctica contra cada profe y supervisor conectado en cualquier
-           clase (703 jugadas en la hora pico del 29/9). La ronda cambia: al empezar
-           otra se cierra este canal y se abre uno nuevo, y al quedar suscrito se
-           recarga la lista una vez, por si una partida nació mientras tanto (o
-           mientras se cortó la conexión). Los DELETE no traen session_id, así que
-           con o sin filtro no llegan: aplicarCambioDePractica ya los ignoraba. Ver
-           «Realtime escucha solo lo que la pantalla muestra». */
-        let canalPartidasPractica = null, rondaEscuchada = null;
-        function escucharPartidasDeLaRonda() {
-            if (!veLaPractica()) return;
-            const ronda = latestPracticeSession && !latestPracticeSession.ended_at ? latestPracticeSession.id : null;
-            if (ronda === rondaEscuchada) return;
-            if (canalPartidasPractica) {
-                try {
-                    if (typeof sb.removeChannel === "function") sb.removeChannel(canalPartidasPractica);
-                    else if (typeof canalPartidasPractica.unsubscribe === "function") canalPartidasPractica.unsubscribe();
-                } catch (e) { console.error(e); }
-            }
-            canalPartidasPractica = null;
-            rondaEscuchada = ronda;
-            if (!ronda) return;
-            canalPartidasPractica = sb.channel("practice-games-changes:" + boardOwnerId + ":" + ronda)
-                .on("postgres_changes", { event: "*", schema: "public", table: "practice_games", filter: "session_id=eq." + ronda }, (payload) => {
-                    // Un canal viejo que todavía no terminó de cerrarse no pinta nada.
-                    if (rondaEscuchada === ronda) aplicarCambioDePractica(payload);
-                })
-                .subscribe((estado) => {
-                    if (estado === "SUBSCRIBED" && rondaEscuchada === ronda && latestPracticeSession && latestPracticeSession.id === ronda) {
-                        recargarPracticasPronto(ronda);
-                    }
-                });
-        }
-
-        // Carga inicial al entrar a la página: sí hace falta preguntarle a la base de datos
-        // cuál es la ronda más reciente (no hay ningún evento de Realtime del que partir).
-        // Para los cambios en vivo mientras la página ya está abierta, ver
-        // applyPracticeSessionUpdate() más abajo: usa la fila que trae el propio evento en
-        // vez de volver a consultar "la más reciente", que si dos consultas se cruzan en la
-        // red puede resolver desordenado.
-        async function loadCurrentPractice() {
-            const { data, error } = await sb.from("practice_sessions").select("*").eq("created_by", boardOwnerId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-            if (error) { console.error(error); return; }
-            latestPracticeSession = data || null;
-            escucharPartidasDeLaRonda();
-            if (veLaPractica()) renderTeacherPracticePanel();
-            else await renderStudentPracticeCard();
-        }
-
-        // Al arrancar una ronda nueva, el profesor primero cierra la anterior (UPDATE en
-        // practice_sessions, ended_at) y luego crea la siguiente (INSERT): dos cambios
-        // separados, que Realtime siempre entrega en ese mismo orden (el orden real en que
-        // ocurrieron los cambios en la base). Por eso esta función toma la fila directo del
-        // evento en vez de volver a preguntar "cuál es la más reciente" — esa segunda
-        // consulta, al viajar por la red por separado de la otra, sí podía resolver
-        // desordenada (la del cierre llegando después que la del inicio) y dejar a un alumno
-        // viendo la posición de la ronda ya terminada en vez de la nueva. Tomando la fila del
-        // evento no hay ninguna consulta aparte que pueda cruzarse por la red: cada alumno
-        // procesa primero el cierre (oculta su tablero) y después, ya sí, el inicio de la
-        // ronda nueva — siempre en ese orden.
-        function applyPracticeSessionUpdate(row) {
-            if (!row) return;
-            latestPracticeSession = row;
-            escucharPartidasDeLaRonda();
-            if (veLaPractica()) renderTeacherPracticePanel();
-            else renderStudentPracticeCard();
-        }
-
-        // ---------- Panel del profesor ----------
-        function renderTeacherPracticePanel() {
-            const active = !!(latestPracticeSession && !latestPracticeSession.ended_at);
-            pintarRevisarIntentos();
-            document.getElementById("practice-start-controls").classList.toggle("hidden", active);
-            document.getElementById("practice-active-controls").classList.toggle("hidden", !active);
-            document.getElementById("practice-boards-section").classList.toggle("hidden", !active);
-            if (active) {
-                document.getElementById("practice-active-level").textContent = practiceLevelLabel(latestPracticeSession.level);
-                const intentosActiva = document.getElementById("practice-intentos-activa");
-                if (intentosActiva && document.activeElement !== intentosActiva) {
-                    intentosActiva.value = latestPracticeSession.max_intentos ? String(latestPracticeSession.max_intentos) : "";
-                    // Un tope que no está en la lista (puesto desde otra pantalla) igual se ve.
-                    if (intentosActiva.value !== (latestPracticeSession.max_intentos ? String(latestPracticeSession.max_intentos) : "")) {
-                        const o = document.createElement("option");
-                        o.value = String(latestPracticeSession.max_intentos);
-                        o.textContent = String(latestPracticeSession.max_intentos);
-                        intentosActiva.appendChild(o);
-                        intentosActiva.value = o.value;
-                    }
-                }
-                loadPracticeGamesForSession(latestPracticeSession.id);
-            } else {
-                cerrarMirada();
-                document.getElementById("practice-boards-grid").innerHTML = "";
-                Object.keys(practiceStudentBoards).forEach((k) => delete practiceStudentBoards[k]);
-            }
-        }
-
-        function upsertPracticeStudentBoard(row) {
-            const grid = document.getElementById("practice-boards-grid");
-            let entry = practiceStudentBoards[row.student_id];
-            if (!entry) {
-                const wrap = document.createElement("div");
-                wrap.className = "bg-white dark:bg-brand-900 rounded-xl shadow-md p-3";
-                wrap.innerHTML =
-                    // De qué color juega va FUERA del nombre y sin encogerse: el tablero se
-                    // gira según su color, así que es lo que dice cómo leerlo — y iba pegado
-                    // al final de un nombre que se trunca, o sea que con un nombre largo
-                    // (que es el caso de todos los días) se perdía siempre.
-                    '<div class="flex items-baseline gap-1 mb-1">' +
-                        '<p class="practice-mini-name text-xs font-semibold text-brand-700 dark:text-brand-200 truncate min-w-0"></p>' +
-                        '<span class="practice-mini-color text-[11px] text-brand-450 dark:text-brand-350 shrink-0"></span>' +
-                    "</div>" +
-                    '<div class="practice-mini-board grid grid-cols-8 grid-rows-[repeat(8,minmax(0,1fr))] w-full aspect-square rounded-lg overflow-hidden shadow border-2 border-brand-700 select-none mb-2"></div>' +
-                    // Quién va ganando, como en cualquier tablero: lo blanco es de las
-                    // blancas y lo oscuro de las negras. El relleno blanco iba SIN borde
-                    // sobre una tarjeta blanca, así que la mitad de las blancas era
-                    // invisible y la barra se leía al revés — se veía "lo que falta".
-                    '<div class="practice-mini-eval h-2 w-full rounded-full overflow-hidden bg-brand-800 border border-brand-300 dark:border-brand-700 flex mb-1.5" role="img">' +
-                        '<div class="practice-mini-bar bg-white h-full transition-all duration-500 ease-out" style="width:50%"></div>' +
-                    "</div>" +
-                    '<p class="practice-mini-status text-[11px] text-brand-450 dark:text-brand-350"></p>' +
-                    // Pidió ayuda: va escrito, no solo con el borde.
-                    '<p class="practice-mini-pide hidden text-xs font-bold text-brand-800 dark:text-white mt-1">🙋 Pide ayuda</p>' +
-                    // Lo que contestó a la ayuda (texto del alumno: por textContent).
-                    '<p class="practice-mini-respuesta hidden text-xs text-brand-800 dark:text-white mt-1 truncate"></p>' +
-                    // Abre SU partida en grande: mirarla sin tocarla y mandarle una ayuda.
-                    '<button type="button" class="practice-mini-mirar mt-2 w-full text-xs font-semibold px-2 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors" aria-haspopup="dialog">👁 Mirar y ayudar</button>' +
-                    '<button type="button" class="practice-mini-anotar mt-1.5 w-full text-xs font-semibold px-2 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors"><span aria-hidden="true">📝 </span>Anotar en su bitácora</button>';
-                grid.appendChild(wrap);
-                const studentId = row.student_id;
-                wrap.querySelector(".practice-mini-mirar").addEventListener("click", (e) => abrirMirada(studentId, e.currentTarget));
-                wrap.querySelector(".practice-mini-anotar").addEventListener("click", () => {
-                    const e2 = practiceStudentBoards[studentId];
-                    anotarDesde(studentId, (e2 && e2.nombre) || "Alumno", { fen: e2.board.fen(), texto: "Con la posición de su partida" });
-                });
-                entry = {
-                    el: wrap,
-                    nameEl: wrap.querySelector(".practice-mini-name"),
-                    colorEl: wrap.querySelector(".practice-mini-color"),
-                    evalEl: wrap.querySelector(".practice-mini-eval"),
-                    barEl: wrap.querySelector(".practice-mini-bar"),
-                    statusEl: wrap.querySelector(".practice-mini-status"),
-                    board: new ClasesBoard(wrap.querySelector(".practice-mini-board"), { interactive: false, allowArrows: false, compact: true }),
-                };
-                practiceStudentBoards[row.student_id] = entry;
-            }
-            const displayName = (row.profiles && (row.profiles.full_name || row.profiles.email)) || "Alumno";
-            entry.nameEl.textContent = displayName;
-            entry.nameEl.title = displayName;
-            entry.row = row;
-            entry.nombre = displayName;
-            entry.el.querySelector(".practice-mini-mirar").setAttribute("aria-label", "Mirar y ayudar a " + displayName);
-            entry.el.querySelector(".practice-mini-anotar").setAttribute("aria-label", "Anotar en la bitácora de " + displayName);
-            entry.colorEl.textContent = row.student_color === "w" ? "· blancas" : "· negras";
-            entry.board.setFlipped(row.student_color === "b");
-            entry.board.loadMoves(row.moves || [], latestPracticeSession.fen);
-            // eval_cp queda en null justo al reintentar (partida recién reiniciada): la barra
-            // vuelve al centro en vez de quedarse con el valor de la partida anterior.
-            const hayEval = row.eval_cp !== null && row.eval_cp !== undefined;
-            entry.barEl.style.width = (hayEval ? evalToBarPercent(row.eval_cp) : 50) + "%";
-            // Una barra es una imagen: sin nombre, quien usa lector de pantalla oye "imagen"
-            // y nada más. Va en palabras porque el color nunca dice nada solo.
-            entry.evalEl.setAttribute("aria-label", !hayEval ? "Todavía sin evaluar"
-                : Math.abs(row.eval_cp) < 50 ? "La partida va pareja"
-                : "Va mejor " + (row.eval_cp > 0 ? "el blanco" : "el negro"));
-            const conAyuda = PracticaAyuda.limpiar(row.ayuda);
-            entry.statusEl.textContent = practiceStatusLabelWithAttempts(row)
-                + (!conAyuda ? ""
-                    : conAyuda.de === profile.id ? " · 💡 con tu ayuda"
-                    : conAyuda.nombre ? " · 💡 con ayuda de " + conAyuda.nombre
-                    : " · 💡 con ayuda");
-            pintarPedidoEnMiniatura(entry, row);
-            if (mirar.studentId === row.student_id) refrescarMirada(row);
-        }
-
-        // Quien pide ayuda se marca (con texto y con borde) y sube al principio de la
-        // grilla; y se dice en voz la primera vez que aparece cada pedido.
-        const pedidosAnunciados = new Set();
-        function pintarPedidoEnMiniatura(entry, row) {
-            const pide = !!row.pide_ayuda_at;
-            entry.el.style.order = pide ? "-1" : "";
-            entry.el.classList.toggle("ring-4", pide);
-            entry.el.classList.toggle("ring-accent-500", pide);
-            entry.el.querySelector(".practice-mini-pide").classList.toggle("hidden", !pide);
-            entry.el.querySelector(".practice-mini-mirar").setAttribute("aria-label",
-                "Mirar y ayudar a " + entry.nombre + (pide ? " (pide ayuda)" : ""));
-            if (pide && !pedidosAnunciados.has(row.id + ":" + row.pide_ayuda_at)) {
-                pedidosAnunciados.add(row.id + ":" + row.pide_ayuda_at);
-                document.getElementById("practica-pedidos-aviso").textContent = entry.nombre + " pide ayuda en su partida.";
-            }
-            // Lo que contestó: escrito en la tarjeta y dicho en voz una vez por respuesta.
-            const resp = row.respuesta || "";
-            const r = entry.el.querySelector(".practice-mini-respuesta");
-            r.classList.toggle("hidden", !resp);
-            r.textContent = resp ? "💬 «" + resp + "»" : "";
-            r.title = resp;
-            if (resp && !pedidosAnunciados.has("r:" + row.id + ":" + row.respuesta_at)) {
-                pedidosAnunciados.add("r:" + row.id + ":" + row.respuesta_at);
-                document.getElementById("practica-pedidos-aviso").textContent = entry.nombre + " contestó: " + resp;
-            }
-        }
-
-        // ---------- La partida de UN alumno, en grande (solo profesor) ----------
-        // La mira en vivo sin poder mover sus piezas (el tablero no es interactivo, y la
-        // base igual le devuelve la fila tal cual si lo intentara: ver la migración
-        // practica_el_profe_mira_y_ayuda) y le manda una ayuda que al alumno le aparece en
-        // su tablero. El alumno ve que lo están mirando: viaja en la presencia.
-        const mirar = { studentId: null, row: null, board: null, jugadas: null, volverA: null, intentos: null };
-
-        function mirarEl(id) { return document.getElementById("practica-mirar-" + id); }
-
-        function abrirMirada(studentId, boton) {
-            const entry = practiceStudentBoards[studentId];
-            if (!entry || !entry.row) return;
-            if (!mirar.board) {
-                mirar.board = new ClasesBoard(mirarEl("tablero"), {
-                    interactive: false,
-                    allowArrows: true,
-                    externalCoords: true,
-                    // Lo que se dibuja se escribe en el campo: una sola lista de marcas,
-                    // la misma para quien dibuja y para quien escribe.
-                    onMarksChange: (m) => { mirarEl("marcas").value = PracticaAyuda.escribirMarcas(m.arrows, m.circles); },
-                });
-                mirarEl("tablero").setAttribute("aria-label", "Tablero del alumno, solo para mirar");
-            }
-            if (mirar.studentId !== studentId) cerrarIntentosMirada();
-            mirar.studentId = studentId;
-            mirar.volverA = boton || null;
-            mirar.jugadas = null;
-            mirarEl("nombre").textContent = entry.nombre;
-            mirarEl("nombre-pista").textContent = entry.nombre;
-            mirarEl("aviso").textContent = "";
-            // Lo que ya le había mandado, para seguir desde ahí en vez de empezar de cero.
-            const previa = PracticaAyuda.limpiar(entry.row.ayuda);
-            mirarEl("pista").value = previa ? previa.texto : "";
-            refrescarMirada(entry.row);
-            const vigente = PracticaAyuda.vale(previa, (entry.row.moves || []).length);
-            ponerMarcasMirada(vigente ? previa.flechas : [], vigente ? previa.circulos : []);
-            document.getElementById("practica-mirar").classList.remove("hidden");
-            enfocarCuandoSeVea(mirarEl("titulo"));
-            anunciarMirada(studentId);
-        }
-
-        function ponerMarcasMirada(flechas, circulos) {
-            mirar.board.setMarks(flechas, circulos);
-            mirarEl("marcas").value = PracticaAyuda.escribirMarcas(flechas, circulos);
-        }
-
-        function refrescarMirada(row) {
-            if (!mirar.board || !latestPracticeSession) return;
-            mirar.row = row;
-            const moves = row.moves || [];
-            mirar.board.setFlipped(row.student_color === "b");
-            mirar.board.loadMoves(moves, latestPracticeSession.fen);
-            // Movió (él o el motor): las flechas que el profe tenía dibujadas eran de la
-            // posición anterior y ahora señalarían otra cosa.
-            const movio = mirar.jugadas !== null && mirar.jugadas !== moves.length;
-            if (movio) ponerMarcasMirada([], []);
-            mirar.jugadas = moves.length;
-            mirarEl("info").textContent = "Juega con " + (row.student_color === "w" ? "blancas" : "negras")
-                + " · nivel " + practiceLevelLabel(latestPracticeSession.level)
-                + " · " + (moves.length === 1 ? "1 jugada" : moves.length + " jugadas");
-            let estado = (row.pide_ayuda_at ? "🙋 Pidió ayuda. " : "") + practiceStatusLabelWithAttempts(row);
-            const contesto = row.respuesta ? "💬 " + mirarEl("nombre").textContent + " contestó: «" + row.respuesta + "»" : "";
-            if (mirarEl("respuesta").textContent !== contesto) mirarEl("respuesta").textContent = contesto;
-            mirarEl("atendido").hidden = !row.pide_ayuda_at;
-            if (row.status === "playing") {
-                estado += mirar.board.game.turn() === row.student_color ? ". Le toca mover." : ". Piensa el motor.";
-            }
-            const enviada = PracticaAyuda.limpiar(row.ayuda);
-            if (enviada && !PracticaAyuda.vale(enviada, moves.length) && (enviada.flechas.length || enviada.circulos.length)) {
-                estado += " Ya jugó después de tu ayuda: las flechas eran para la posición anterior y no se le ven" + (enviada.texto ? "; la pista sí." : ".");
-            }
-            if (movio) estado += " Se borraron las flechas que tenías dibujadas.";
-            mirarEl("estado").textContent = estado;
-            refrescarIntentosMirada(row);
-        }
-
-        /* Sus intentos, con las jugadas de cada uno: los terminados los guarda la base
-           (practice_intentos); el que juega ahora es la fila que ya se está mirando. */
-        function cerrarIntentosMirada() {
-            mirar.intentos = null;
-            mirarEl("intentos-btn").setAttribute("aria-expanded", "false");
-            mirarEl("intentos-texto").textContent = "Ver las jugadas de cada intento";
-            mirarEl("intentos-caja").hidden = true;
-            mirarEl("intentos").replaceChildren();
-            mirarEl("intentos-msg").textContent = "";
-        }
-
-        async function cargarIntentosMirada() {
-            const ronda = latestPracticeSession;
-            const studentId = mirar.studentId;
-            if (!ronda || !studentId || !mirar.row) return;
-            const pedido = {};
-            mirar.intentos = pedido;
-            mirarEl("intentos-msg").textContent = "Buscando sus intentos…";
-            const { data, error } = await sb.from("practice_intentos").select("game_id, intento, status, moves")
-                .eq("session_id", ronda.id).eq("student_id", studentId).order("intento").range(0, 999);
-            // Se cerró, cambió de alumno o se pidió de nuevo mientras tanto.
-            if (mirar.intentos !== pedido || mirar.studentId !== studentId) return;
-            if (error) { console.error(error); mirarEl("intentos-msg").textContent = "No se pudieron traer sus intentos: " + error.message; return; }
-            const nombre = mirarEl("nombre").textContent;
-            const intentos = armarIntentosPorAlumno([mirar.row], data || [])[0].intentos;
-            const ul = mirarEl("intentos");
-            ul.replaceChildren();
-            for (const i of intentos) {
-                const li = filaDeIntento(i, nombre, ronda.fen,
-                    () => (i.ultimo ? (mirar.row && mirar.row.moves) || [] : i.moves),
-                    () => mirarEl("con-nombre").checked,
-                    // El tablero de la clase queda debajo de la ventana: se cierra para verlo.
-                    cerrarMirada);
-                if (i.ultimo) { pedido.enCurso = li; pedido.intento = i.intento; }
-                ul.appendChild(li);
-            }
-            const n = intentos.length;
-            mirarEl("intentos-msg").textContent = (n === 1 ? "Un intento" : n + " intentos")
-                + ". «📺 Mostrar» lo pasa al tablero de la clase como variante, para revisarlo jugada a jugada.";
-        }
-
-        // El intento en curso crece con cada jugada; si reintentó, cambió la lista entera.
-        function refrescarIntentosMirada(row) {
-            const abierta = mirar.intentos;
-            if (!abierta || !abierta.enCurso) return;
-            if ((row.attempts || 1) !== abierta.intento) { cargarIntentosMirada(); return; }
-            abierta.enCurso.ponerAlDia(row.status, row.moves || []);
-        }
-
-        function cerrarMirada() {
-            if (!mirar.studentId) return;
-            mirar.studentId = null;
-            mirar.row = null;
-            cerrarIntentosMirada();
-            document.getElementById("practica-mirar").classList.add("hidden");
-            anunciarMirada(null);
-            const volver = mirar.volverA;
-            mirar.volverA = null;
-            if (volver && volver.isConnected) volver.focus();
-        }
-
-        // Lo escrito manda: si no se entiende, se dice qué y no se manda nada.
-        function marcasEscritas() {
-            const leidas = PracticaAyuda.leerMarcas(mirarEl("marcas").value);
-            if (leidas.malas.length) return { error: "No entendí «" + leidas.malas.join(" ") + "»: escribe las flechas como g1-f3 y los círculos como e4." };
-            // Si coincide con lo dibujado, se queda con el dibujo (que trae los colores).
-            const dibujado = PracticaAyuda.escribirMarcas(mirar.board.arrows, mirar.board.circles);
-            if (dibujado !== PracticaAyuda.escribirMarcas(leidas.flechas, leidas.circulos)) {
-                mirar.board.setMarks(leidas.flechas, leidas.circulos);
-            }
-            return { flechas: mirar.board.arrows, circulos: mirar.board.circles };
-        }
-
-        // ---------- Una pista para toda la ronda ----------
-        // Un solo update filtrado por la ronda: la RLS decide a qué partidas llega (las
-        // del profe, o las que alcanza quien observa) y el trigger le pone a cada una
-        // quién la dio y apaga los pedidos de ayuda. Se cuenta lo que QUEDÓ guardado,
-        // no lo que se mandó: con la ronda terminada la base lo devuelve como estaba.
-        async function mandarPistaATodos(e) {
-            e.preventDefault();
-            const aviso = document.getElementById("practica-todos-aviso");
-            const campo = document.getElementById("practica-todos-pista");
-            const texto = campo.value.trim().slice(0, PracticaAyuda.MAX_TEXTO);
-            if (!texto) { aviso.textContent = "Escribe la pista antes de mandarla."; campo.focus(); return; }
-            if (!latestPracticeSession || latestPracticeSession.ended_at) { aviso.textContent = "No hay una ronda de práctica en curso."; return; }
-            const boton = document.getElementById("practica-todos-mandar");
-            boton.disabled = true;
-            const ayuda = { jugadas: 0, flechas: [], circulos: [], texto, para_todos: true };
-            const { data, error } = await sb.from("practice_games").update({ ayuda })
-                .eq("session_id", latestPracticeSession.id).select("*");
-            boton.disabled = false;
-            if (error) { aviso.textContent = "No se pudo mandar la pista: " + error.message; return; }
-            const filas = data || [];
-            const llegaron = filas.filter((f) => {
-                const q = PracticaAyuda.limpiar(f.ayuda);
-                return q && q.para_todos && q.texto === texto;
-            });
-            llegaron.forEach((f) => {
-                const entry = practiceStudentBoards[f.student_id];
-                if (entry && entry.row) upsertPracticeStudentBoard(Object.assign({}, entry.row,
-                    { ayuda: f.ayuda, pide_ayuda_at: f.pide_ayuda_at || null,
-                      respuesta: f.respuesta || null, respuesta_at: f.respuesta_at || null }));
-            });
-            if (!filas.length) { aviso.textContent = "Todavía no hay nadie jugando esta ronda."; return; }
-            if (!llegaron.length) { aviso.textContent = "No le llegó a nadie: la ronda de práctica ya terminó."; return; }
-            aviso.textContent = llegaron.length === filas.length
-                ? "Le llegó a " + (filas.length === 1 ? "1 alumno." : "los " + filas.length + " alumnos.")
-                : "Le llegó a " + llegaron.length + " de " + filas.length + " alumnos.";
-            campo.value = "";
-        }
+        // → js/clase-preguntas.js: las preguntas a la clase
+        conectarTarjetaDePregunta();
+        // → js/clase-practica.js: la práctica contra el motor y entre alumnos
+        conectarNivelesYRelojDePractica();
         const formTodos = document.getElementById("practica-todos");
-        if (formTodos) formTodos.addEventListener("submit", mandarPistaATodos);
-
-        async function guardarAyuda(ayuda) {
-            const { data, error } = await sb.from("practice_games").update({ ayuda })
-                .eq("id", mirar.row.id).select("ayuda, pide_ayuda_at, respuesta, respuesta_at").maybeSingle();
-            if (error) return { error: error.message };
-            // Se mira lo que QUEDÓ, no lo que se mandó: con la ronda terminada la base la
-            // devuelve como estaba sin dar ningún error.
-            const quedo = data ? PracticaAyuda.limpiar(data.ayuda) : undefined;
-            if (data) {
-                // La miniatura no espera el eco de Realtime para decir que ya tiene ayuda.
-                const entry = practiceStudentBoards[mirar.studentId];
-                if (entry && entry.row) upsertPracticeStudentBoard(Object.assign({}, entry.row,
-                    { ayuda: data.ayuda, pide_ayuda_at: data.pide_ayuda_at || null,
-                      respuesta: data.respuesta || null, respuesta_at: data.respuesta_at || null }));
-            }
-            return { quedo, fila: !!data };
-        }
-
-        async function mandarAyuda() {
-            if (!mirar.row) return;
-            const aviso = mirarEl("aviso");
-            const marcas = marcasEscritas();
-            if (marcas.error) { aviso.textContent = marcas.error; return; }
-            const ayuda = PracticaAyuda.limpiar({
-                jugadas: (mirar.row.moves || []).length,
-                flechas: marcas.flechas,
-                circulos: marcas.circulos,
-                texto: mirarEl("pista").value,
-            });
-            if (!ayuda) { aviso.textContent = "Escribe una pista o marca al menos una flecha o un círculo."; return; }
-            const boton = mirarEl("mandar");
-            boton.disabled = true;
-            const nombre = mirarEl("nombre").textContent;
-            const r = await guardarAyuda(ayuda);
-            boton.disabled = false;
-            if (r.error) { aviso.textContent = "No se pudo mandar la ayuda: " + r.error; return; }
-            if (!r.fila || !PracticaAyuda.mismoContenido(r.quedo, ayuda)) {
-                aviso.textContent = "No le llegó: la ronda de práctica ya terminó.";
-                return;
-            }
-            const partes = [PracticaAyuda.enPalabras(ayuda), ayuda.texto ? "la pista" : ""].filter(Boolean);
-            aviso.textContent = "Le llegó a " + nombre + ": " + partes.join(" y ") + ".";
-        }
-
-        async function quitarAyuda() {
-            if (!mirar.row) return;
-            const aviso = mirarEl("aviso");
-            const nombre = mirarEl("nombre").textContent;
-            const r = await guardarAyuda(null);
-            if (r.error) { aviso.textContent = "No se pudo quitar la ayuda: " + r.error; return; }
-            if (!r.fila || r.quedo) { aviso.textContent = "No se pudo quitar: la ronda de práctica ya terminó."; return; }
-            ponerMarcasMirada([], []);
-            mirarEl("pista").value = "";
-            aviso.textContent = "Le quitaste la ayuda a " + nombre + ".";
-        }
-
-        // Lo atendió de palabra (por la llamada), sin mandarle nada: se apaga el pedido.
-        async function marcarAtendido() {
-            if (!mirar.row) return;
-            const aviso = mirarEl("aviso");
-            const nombre = mirarEl("nombre").textContent;
-            const { data, error } = await sb.from("practice_games").update({ pide_ayuda_at: null })
-                .eq("id", mirar.row.id).select("ayuda, pide_ayuda_at").maybeSingle();
-            if (error) { aviso.textContent = "No se pudo marcar: " + error.message; return; }
-            // Se mira lo que QUEDÓ: si la base no lo apagó, no se dice que sí.
-            if (!data || data.pide_ayuda_at) { aviso.textContent = "No se pudo marcar como atendido."; return; }
-            const entry = practiceStudentBoards[mirar.studentId];
-            if (entry && entry.row) upsertPracticeStudentBoard(Object.assign({}, entry.row, { pide_ayuda_at: null }));
-            aviso.textContent = "Marcaste como atendido el pedido de " + nombre + ".";
-        }
-
-        if (document.getElementById("practica-mirar")) {
-            mirarEl("cerrar").addEventListener("click", cerrarMirada);
-            mirarEl("atendido").addEventListener("click", marcarAtendido);
-            mirarEl("mandar").addEventListener("click", mandarAyuda);
-            mirarEl("quitar").addEventListener("click", quitarAyuda);
-            mirarEl("intentos-btn").addEventListener("click", () => {
-                const abrir = mirarEl("intentos-btn").getAttribute("aria-expanded") !== "true";
-                if (!abrir) { cerrarIntentosMirada(); return; }
-                mirarEl("intentos-btn").setAttribute("aria-expanded", "true");
-                mirarEl("intentos-texto").textContent = "Ocultar las jugadas de cada intento";
-                mirarEl("intentos-caja").hidden = false;
-                cargarIntentosMirada();
-            });
-            // Escribir marcas las dibuja en cuanto se entienden (a medio escribir, «g1-», no).
-            mirarEl("marcas").addEventListener("input", () => {
-                const leidas = PracticaAyuda.leerMarcas(mirarEl("marcas").value);
-                if (!leidas.malas.length && mirar.board) mirar.board.setMarks(leidas.flechas, leidas.circulos);
-            });
-            // En todo el documento y no solo en el diálogo: mientras se guarda, el botón
-            // de mandar se desactiva y el foco se cae al body, y Escape dejaba de cerrar.
-            document.addEventListener("keydown", (e) => {
-                if (e.key === "Escape" && mirar.studentId) { e.preventDefault(); cerrarMirada(); }
-            });
-        }
-
-        // Tableros siempre del MISMO tamaño, sin importar cuántos alumnos estén jugando:
-        // antes cada uno ocupaba 1/N del ancho de la fila, así que con 1-2 alumnos se veían
-        // enormes — y, peor, todos cambiaban de tamaño en el momento en que un alumno más se
-        // conectaba, justo mientras el profesor los está mirando.
-        //
-        // Pero el tope estaba en 160px, o sea casillas de 16px y piezas de 10: ahí no se
-        // distingue ni la figura ni de qué color es. 190 es lo más chico donde la pieza
-        // dibujada se reconoce de un vistazo (medido en pantalla, no a ojo) y siguen
-        // entrando tres por fila en la columna del profesor. El `min(…, 100%)` es para que
-        // en una pantalla más angosta que una tarjeta se encoja en vez de desbordarse.
-        function updatePracticeBoardsGridColumns() {
-            const grid = document.getElementById("practice-boards-grid");
-            grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(190px, 100%), 190px))";
-            grid.style.justifyContent = "center";
-        }
-
-        // Cada jugada de un alumno (y cada respuesta del motor) es un UPDATE de su fila.
-        // Antes cada uno volvía a pedir la lista ENTERA con los perfiles: con 13 alumnos
-        // contra el motor, la pantalla del profe hizo 466 pedidos en 15 minutos, y junto
-        // con los paneles de la clase dejó la base sin CPU para todo el sitio (ver «La
-        // práctica no recarga la lista en cada jugada»). Ahora la fila del evento se pinta
-        // tal cual, mezclada con la que ya estaba: Realtime no manda las columnas grandes
-        // que no cambiaron (moves, ayuda), y el nombre viene de la primera carga. Solo se
-        // vuelve a pedir la lista cuando entra o sale un alumno.
-        let practicaEventos = 0;
-        function aplicarCambioDePractica(payload) {
-            const row = (payload.new && payload.new.session_id) ? payload.new : payload.old;
-            if (!latestPracticeSession || !row || row.session_id !== latestPracticeSession.id) return;
-            const entry = practiceStudentBoards[row.student_id];
-            if (payload.eventType === "UPDATE" && entry && entry.row && entry.row.id === row.id) {
-                entry.eventos = ++practicaEventos;
-                upsertPracticeStudentBoard(Object.assign({}, entry.row, row));
-                return;
-            }
-            recargarPracticasPronto(latestPracticeSession.id);
-        }
-
-        // Varias altas juntas (la clase entera arrancando la ronda) dan UNA consulta más,
-        // no una por alumno: mientras hay una en vuelo, las siguientes esperan y se juntan.
-        let practicaCargando = null, practicaPendiente = false;
-        function recargarPracticasPronto(sessionId) {
-            if (practicaCargando) { practicaPendiente = true; return; }
-            practicaCargando = loadPracticeGamesForSession(sessionId).finally(() => {
-                practicaCargando = null;
-                if (practicaPendiente && latestPracticeSession) {
-                    practicaPendiente = false;
-                    recargarPracticasPronto(latestPracticeSession.id);
-                }
-            });
-        }
-
-        async function loadPracticeGamesForSession(sessionId) {
-            const desde = practicaEventos;
-            const { data, error } = await sb.from("practice_games").select("*, profiles(full_name, email)").eq("session_id", sessionId).order("created_at");
-            if (error) { console.error(error); return; }
-            // La ronda pudo cerrarse (o cambiar) mientras esta consulta estaba en vuelo.
-            if (!latestPracticeSession || latestPracticeSession.id !== sessionId) return;
-            const rows = data || [];
-            const seen = new Set();
-            for (const row of rows) {
-                seen.add(row.student_id);
-                // Si mientras la consulta viajaba llegó una jugada suya por Realtime, la
-                // fila de la consulta es más vieja: no la pisa.
-                const e = practiceStudentBoards[row.student_id];
-                if (e && e.row && e.row.id === row.id && (e.eventos || 0) > desde) continue;
-                upsertPracticeStudentBoard(row);
-            }
-            // Por si alguna fila se borró manualmente: quita su tarjeta de la grilla.
-            Object.keys(practiceStudentBoards).forEach((studentId) => {
-                if (!seen.has(studentId)) {
-                    if (mirar.studentId === studentId) cerrarMirada();
-                    practiceStudentBoards[studentId].el.remove();
-                    delete practiceStudentBoards[studentId];
-                }
-            });
-            updatePracticeBoardsGridColumns(rows.length);
-            const piden = rows.filter((r) => r.pide_ayuda_at).length;
-            document.getElementById("practice-boards-hint").textContent = rows.length
-                ? rows.length + (rows.length === 1 ? " alumno jugando" : " alumnos jugando")
-                    + (piden ? " · 🙋 " + piden + (piden === 1 ? " pide ayuda" : " piden ayuda") : "")
-                : "Esperando a que los alumnos empiecen a jugar…";
-        }
-
-        document.getElementById("start-practice-btn").addEventListener("click", async () => {
-            // Mismo motivo que en "Preguntar": este botón tampoco pasa por
-            // aplicarPosicionEnClase() (la práctica arranca de la posición YA visible, no
-            // manda una nueva), así que board.fen() no está garantizado si el editor se
-            // quedó abierto a mitad de una edición — y esa es justo la puerta por la que
-            // "el bot" (Stockfish, en el navegador de cada alumno) se rompe para el resto
-            // de la sesión (ver js/shared-engine.js).
-            const motivoPractica = motivoPosicionInvalida(board.fen());
-            if (motivoPractica) { setStatus(motivoPractica); return; }
-            if (typeof PracticeEngine !== "undefined") PracticeEngine.preload();
-            const { error } = await crearPractica(board.fen(), selectedPracticeLevel);
-            if (error) { console.error(error); setStatus("No se pudo iniciar la práctica: " + error.message); return; }
-            setStatus("Práctica iniciada: los alumnos ya pueden jugar contra el motor.");
-        });
-
-        /* ---------- Revisar los intentos de la ronda ----------
-           Los intentos terminados los guarda la base al reintentar
-           (practice_intentos); el último sigue en practice_games. Se piden solo al
-           abrir la lista (nada de Realtime: es para repasar, no para seguir en vivo,
-           y la práctica ya escucha bastante — ver «La práctica no recarga la lista
-           en cada jugada»). Sigue a mano con la ronda cerrada. */
-        let revisarDeRonda = null;
-        function pintarRevisarIntentos() {
-            const caja = document.getElementById("practice-revisar");
-            if (!caja) return;
-            const ronda = latestPracticeSession ? latestPracticeSession.id : null;
-            caja.hidden = !ronda || !isTeacher;
-            if (ronda !== revisarDeRonda) {
-                // Otra ronda: la lista de antes ya no sirve.
-                revisarDeRonda = ronda;
-                document.getElementById("practice-revisar-lista").hidden = true;
-                document.getElementById("practice-revisar-lista").replaceChildren();
-                document.getElementById("practice-revisar-btn").setAttribute("aria-expanded", "false");
-                document.getElementById("practice-revisar-btn").textContent = "Ver los intentos de la ronda";
-                document.getElementById("practice-revisar-msg").textContent = "";
-            }
-        }
-
-        // Los intentos de cada alumno, del primero al último: [{nombre, intentos: [{intento, status, moves, ultimo}]}].
-        function armarIntentosPorAlumno(juegos, guardados) {
-            const porJuego = PracticaIntentos.juntar(juegos, guardados);
-            const lista = juegos.map((g) => {
-                const p = g.profiles || {};
-                return { nombre: p.full_name || p.email || "Alumno", intentos: porJuego.get(g.id) };
-            });
-            lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
-            return lista;
-        }
-
-        async function cargarRevisarIntentos() {
-            const ronda = latestPracticeSession;
-            const lista = document.getElementById("practice-revisar-lista");
-            const msg = document.getElementById("practice-revisar-msg");
-            if (!ronda) return;
-            msg.textContent = "Buscando los intentos…";
-            const [juegos, guardados] = await Promise.all([
-                sb.from("practice_games").select("id, student_id, attempts, status, moves, profiles(full_name, email)").eq("session_id", ronda.id),
-                sb.from("practice_intentos").select("game_id, intento, status, moves").eq("session_id", ronda.id).order("intento").range(0, 999),
-            ]);
-            if (revisarDeRonda !== ronda.id) return; // cambió la ronda mientras se pedía
-            const error = juegos.error || guardados.error;
-            if (error) { console.error(error); msg.textContent = "No se pudieron traer los intentos: " + error.message; return; }
-            const alumnos = armarIntentosPorAlumno(juegos.data || [], guardados.data || []);
-            lista.replaceChildren();
-            if (!alumnos.length) { msg.textContent = "Nadie jugó todavía en esta ronda."; return; }
-            msg.textContent = "";
-            for (const a of alumnos) {
-                const bloque = document.createElement("div");
-                const titulo = document.createElement("p");
-                titulo.className = "font-semibold text-brand-700 dark:text-brand-200 break-words";
-                titulo.textContent = a.nombre;
-                const ul = document.createElement("ul");
-                ul.className = "mt-1 space-y-2";
-                for (const i of a.intentos) {
-                    ul.appendChild(filaDeIntento(i, a.nombre, ronda.fen, () => i.moves,
-                        () => document.getElementById("practica-mostrar-con-nombre").checked));
-                }
-                bloque.append(titulo, ul);
-                lista.appendChild(bloque);
-            }
-        }
-
-        // Un intento: cómo terminó, sus jugadas escritas y numeradas (para leer dónde se
-        // equivocó sin tener que mostrarlo) y «📺 Mostrar», que lo pasa al tablero de la
-        // clase para revisarlo jugada a jugada. La usan «Revisar los intentos» y la
-        // ventana de la partida de un alumno. `jugadasDe` se lee al hacer clic: el
-        // intento en curso sigue creciendo mientras la lista está abierta.
-        function filaDeIntento(i, nombre, fen, jugadasDe, conNombre, antesDeMostrar) {
-            const li = document.createElement("li");
-            const fila = document.createElement("div");
-            fila.className = "flex items-center justify-between gap-2";
-            const texto = document.createElement("span");
-            texto.className = "text-brand-600 dark:text-brand-300 min-w-0";
-            const jugadas = document.createElement("p");
-            jugadas.className = "mt-0.5 font-mono text-brand-700 dark:text-brand-200 break-words";
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "shrink-0 font-semibold px-2 py-1 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors";
-            btn.textContent = "📺 Mostrar";
-            btn.setAttribute("aria-label", "Mostrar a la clase el intento " + i.intento + " de " + nombre);
-            btn.addEventListener("click", () => {
-                const lista = jugadasDe();
-                if (!lista.length) return;
-                if (antesDeMostrar) antesDeMostrar();
-                mostrarJugadasALaClase(fen, lista, nombre, conNombre(), { de: "la práctica", que: "el intento " + i.intento });
-            });
-            fila.append(texto, btn);
-            li.append(fila, jugadas);
-            // Para poner al día el intento en curso sin volver a armar la lista (y sin
-            // que se le pierda el foco a quien está sobre un botón).
-            li.ponerAlDia = (status, moves) => {
-                const n = moves.length;
-                texto.textContent = "Intento " + i.intento + " · " + practiceStatusLabel(status)
-                    + " · " + (n === 1 ? "1 jugada" : n + " jugadas") + (i.ultimo && status === "playing" ? " (en curso)" : "");
-                jugadas.textContent = n ? ClaseAdaptada.numerarJugadas(moves, 0, fen) : "Todavía sin jugadas.";
-                btn.hidden = !n;
-            };
-            li.ponerAlDia(i.status, i.moves);
-            return li;
-        }
-
-        document.getElementById("practice-revisar-btn").addEventListener("click", async (ev) => {
-            const btn = ev.currentTarget;
-            const lista = document.getElementById("practice-revisar-lista");
-            const abrir = btn.getAttribute("aria-expanded") !== "true";
-            btn.setAttribute("aria-expanded", abrir ? "true" : "false");
-            btn.textContent = abrir ? "Ocultar los intentos" : "Ver los intentos de la ronda";
-            lista.hidden = !abrir;
-            if (abrir) await cargarRevisarIntentos();
-            else document.getElementById("practice-revisar-msg").textContent = "";
-        });
-
-        // Cambiar los intentos con la ronda en curso (darles uno más, o cortar los
-        // reintentos): se escribe en la ronda y a cada alumno le llega por Realtime.
-        document.getElementById("practice-intentos-activa").addEventListener("change", async (ev) => {
-            if (!latestPracticeSession || latestPracticeSession.ended_at) return;
-            const msg = document.getElementById("practice-intentos-msg");
-            const n = parseInt(ev.target.value, 10);
-            const tope = isFinite(n) && n > 0 ? n : null;
-            const { error } = await sb.from("practice_sessions").update({ max_intentos: tope }).eq("id", latestPracticeSession.id);
-            if (error) { console.error(error); msg.textContent = "No se pudo cambiar: " + error.message; return; }
-            latestPracticeSession = Object.assign({}, latestPracticeSession, { max_intentos: tope });
-            msg.textContent = tope ? "Ahora cada alumno tiene " + (tope === 1 ? "un solo intento." : tope + " intentos.") : "Ahora los intentos no tienen límite.";
-            Object.values(practiceStudentBoards).forEach((e) => { if (e.row) upsertPracticeStudentBoard(e.row); });
-        });
-
-        document.getElementById("end-practice-btn").addEventListener("click", async () => {
-            if (!latestPracticeSession || latestPracticeSession.ended_at) return;
-            const { error } = await sb.from("practice_sessions").update({ ended_at: new Date().toISOString() }).eq("id", latestPracticeSession.id);
-            if (error) { console.error(error); return; }
-            setStatus("Práctica terminada.");
-        });
-
-        // ---------- Tarjeta del alumno: partida real contra el motor (overlay sobre el tablero) ----------
-        // Al arrancar una ronda, el profesor primero cierra la anterior (UPDATE) y luego crea
-        // la nueva (INSERT): son dos cambios en practice_sessions, así que a veces le llegan al
-        // alumno casi juntos y renderStudentPracticeCard() se dispara dos veces casi a la vez.
-        // Esta cola evita que ambas corran en paralelo (la segunda espera a que la primera
-        // termine, y para entonces ya encuentra la fila creada por la primera).
-        let practiceCardRenderBusy = Promise.resolve();
-        function renderStudentPracticeCard() {
-            const run = practiceCardRenderBusy.then(renderStudentPracticeCardNow, renderStudentPracticeCardNow);
-            practiceCardRenderBusy = run.catch(() => {});
-            return run;
-        }
-
-        // De qué ronda ya se abrió el overlay: el foco se lleva a la práctica solo la
-        // primera vez que aparece, no en cada repintado (le robaría el foco al recuadro).
-        let practiceCardAbiertaPara = null;
-        async function renderStudentPracticeCardNow() {
-            const card = document.getElementById("practice-card");
-            const reopenBtn = document.getElementById("practice-reopen-btn");
-            if (!latestPracticeSession || latestPracticeSession.ended_at) {
-                card.classList.add("hidden");
-                reopenBtn.classList.add("hidden");
-                practiceCardDismissedFor = null;
-                myPracticeGame = null;
-                pintarAyudaAlumno();
-                pintarPedidoAlumno();
-                return;
-            }
-            // El alumno cerró este mismo overlay con la ✖: la ronda sigue activa (la partida
-            // contra el motor continúa por debajo, ver más abajo), solo se deja de imponer el
-            // overlay encima de lo que esté mirando — el botón flotante lo deja volver cuando
-            // quiera.
-            const dismissed = practiceCardDismissedFor === latestPracticeSession.id;
-            card.classList.toggle("hidden", dismissed);
-            reopenBtn.classList.toggle("hidden", !dismissed);
-            document.getElementById("practice-card-level").textContent = practiceLevelLabel(latestPracticeSession.level);
-            if (typeof PracticeEngine !== "undefined") PracticeEngine.preload();
-
-            // ¿Ya tengo una partida en esta ronda? (por ejemplo, si recargué la página a mitad,
-            // o si ya la creó una llamada anterior a esta misma función).
-            const { data: existing, error } = await sb.from("practice_games").select("*")
-                .eq("session_id", latestPracticeSession.id).eq("student_id", profile.id).maybeSingle();
-            if (error) { console.error(error); return; }
-
-            if (existing) {
-                myPracticeGame = existing;
-            } else {
-                const studentColor = latestPracticeSession.fen.split(" ")[1] === "b" ? "b" : "w";
-                const { data: created, error: insertError } = await sb.from("practice_games").insert({
-                    session_id: latestPracticeSession.id, student_id: profile.id, student_color: studentColor,
-                    fen: latestPracticeSession.fen, moves: [],
-                }).select().single();
-                if (insertError) {
-                    // La cola de arriba ya cubre el caso normal, pero por si acaso llegó otro
-                    // evento fuera de esa cola (o de otra pestaña): en vez de fallar, se
-                    // vuelve a pedir la fila — si el error fue justamente "ya existe", ahí está.
-                    const { data: retryExisting } = await sb.from("practice_games").select("*")
-                        .eq("session_id", latestPracticeSession.id).eq("student_id", profile.id).maybeSingle();
-                    if (!retryExisting) { console.error(insertError); return; }
-                    myPracticeGame = retryExisting;
-                } else {
-                    myPracticeGame = created;
-                }
-            }
-
-            document.getElementById("practice-card-color").textContent = myPracticeGame.student_color === "w" ? "blancas" : "negras";
-
-            if (!practiceBoard) {
-                practiceBoard = new ClasesBoard(document.getElementById("practice-board"), {
-                    interactive: false,
-                    allowArrows: false,
-                    externalCoords: true,
-                    onMove: (fen, san, moves) => onPracticeStudentMove(fen, moves),
-                });
-                practicaAcc = window.ClaseAdaptada ? ClaseAdaptada.montar(document.getElementById("practice-cmd"), () => practiceBoard, {
-                    etiqueta: "Escribe tu jugada, o una pregunta sobre la posición",
-                    // «otra vez» / «reintentar», escrito: lo que hace el botón «↻ Reintentar».
-                    contestar: (texto) => {
-                        const btn = document.getElementById("practice-retry-btn");
-                        const pedido = CuadroComandos.normalizar(texto).replace(/[.!¡¿?]+/g, "").trim();
-                        const esReintentar = /^(reintentar|otra vez|jugar de nuevo|de nuevo|empezar de nuevo|volver a empezar)$/.test(pedido);
-                        if (esReintentar && myPracticeGame && myPracticeGame.status !== "playing" && practiceIntentosQuedan() === 0) {
-                            return { texto: practiceIntentosTexto() + " No quedan intentos." };
-                        }
-                        if (!btn || btn.classList.contains("hidden") || !esReintentar) return null;
-                        btn.click();
-                        return { texto: "Empezaste la partida de nuevo." };
-                    },
-                    porQueNoPuedes: () => !myPracticeGame || myPracticeGame.status !== "playing"
-                        ? (practiceIntentosQuedan() === 0
-                            ? "Esta partida ya terminó. " + practiceIntentosTexto()
-                            : "Esta partida ya terminó. Escribe «reintentar» para empezarla de nuevo.")
-                        : "El motor está pensando su jugada: espera un momento.",
-                }) : null;
-            }
-            const practicaRecienAbierta = practiceCardAbiertaPara !== latestPracticeSession.id && !dismissed;
-            if (!dismissed) practiceCardAbiertaPara = latestPracticeSession.id;
-            practiceBoard.setFlipped(myPracticeGame.student_color === "b");
-            practiceBoard.loadMoves(myPracticeGame.moves || [], latestPracticeSession.fen);
-            pintarAyudaAlumno();
-            pintarPedidoAlumno();
-            if (practicaAcc) practicaAcc.actualizar();
-            if (practicaRecienAbierta) enfocarCuandoSeVea(document.getElementById("practice-titulo"));
-            updatePracticeCardInteractivity();
-            // Recuperación automática: si al entrar (o recargar la página a mitad de una
-            // partida) resulta que le toca mover al motor y no al alumno, es que se había
-            // quedado esperando una respuesta que nunca llegó — se la vuelve a pedir sin
-            // que el alumno tenga que hacer nada.
-            requestEngineReply(myPracticeGame.id, myPracticeGame.attempts || 1);
-        }
-
-        function updatePracticeCardInteractivity() {
-            const statusEl = document.getElementById("practice-card-status");
-            const resignBtn = document.getElementById("practice-resign-btn");
-            const retryBtn = document.getElementById("practice-retry-btn");
-            const retryEngineBtn = document.getElementById("practice-retry-engine-btn");
-            const intentosEl = document.getElementById("practice-intentos-alumno");
-            if (intentosEl) intentosEl.textContent = practiceIntentosTexto();
-            if (!myPracticeGame || myPracticeGame.status !== "playing") {
-                if (practiceBoard) practiceBoard.setInteractive(false);
-                statusEl.textContent = myPracticeGame ? practiceStatusLabel(myPracticeGame.status) : "";
-                resignBtn.classList.add("hidden");
-                retryEngineBtn.classList.add("hidden");
-                retryBtn.classList.toggle("hidden", !myPracticeGame || practiceIntentosQuedan() === 0);
-                return;
-            }
-            resignBtn.classList.remove("hidden");
-            retryBtn.classList.add("hidden");
-            const myTurn = practiceBoard.game.turn() === myPracticeGame.student_color;
-            practiceBoard.setInteractive(myTurn && !practiceEngineBusy);
-            // Si la última consulta al motor no devolvió jugada (ver requestEngineReply), se
-            // ofrece un botón para pedirla de nuevo sin tener que reiniciar toda la partida.
-            const stuck = practiceEngineLastFailed && !myTurn && !practiceEngineBusy;
-            retryEngineBtn.classList.toggle("hidden", !stuck);
-            statusEl.textContent = practiceEngineBusy
-                ? "El motor está pensando…"
-                : (myTurn ? "Es tu turno." : (stuck ? "El motor no respondió — toca \"Pedir jugada del motor\" para intentarlo de nuevo." : "Esperando la jugada del motor…"));
-        }
-
-        async function savePracticeGameRow(patch) {
-            if (!myPracticeGame) return null;
-            const { error } = await sb.from("practice_games").update(patch).eq("id", myPracticeGame.id);
-            if (error) { console.error(error); return error; }
-            myPracticeGame = Object.assign({}, myPracticeGame, patch);
-            return null;
-        }
-
-        // gameIdAtMove/attemptsAtMove: por si mientras el motor pensaba el alumno se rindió o
-        // reintentó la ronda (misma fila de practice_games, mismo id — el reintento no crea
-        // una fila nueva, solo la resetea — así que comparar solo el id no alcanza para
-        // detectar un reintento de por medio; attempts sí cambia con cada reintento).
-        async function updatePracticeGameEval(fen, gameIdAtMove, attemptsAtMove) {
-            if (typeof PracticeEngine === "undefined" || !myPracticeGame) return;
-            const turnAtEval = fen.split(" ")[1];
-            const score = await PracticeEngine.evaluate(fen);
-            if (!score || !myPracticeGame) return;
-            if (myPracticeGame.id !== gameIdAtMove || myPracticeGame.attempts !== attemptsAtMove) return;
-            await savePracticeGameRow({ eval_cp: scoreToWhiteCp(score, turnAtEval) });
-        }
-
-        // true si la última consulta al motor se quedó sin jugada (timeout interno de
-        // practice-engine.js, worker que no contestó, etc.) — ver requestEngineReply().
-        // Antes, si esto pasaba una sola vez, el alumno se quedaba viendo "Esperando la
-        // jugada del motor…" para siempre, sin ninguna forma de salir de ahí más que
-        // rendirse o reiniciar toda la partida.
-        let practiceEngineLastFailed = false;
-
-        // Le pide al motor la respuesta a la posición actual y la aplica. Con plazo y con
-        // jugada de respaldo (PracticeEngine.responder): el motor corre en un Worker de
-        // este mismo navegador y un tropiezo no puede dejar al alumno esperando para
-        // siempre. El botón para reintentar (ver updatePracticeCardInteractivity) queda
-        // solo para lo que ni el respaldo arregla. Se llama tanto justo después de la jugada
-        // del alumno como al recargar la página a mitad de una espera (ver
-        // renderStudentPracticeCardNow) — por eso vuelve a leer el turno actual en vez de
-        // asumir que ya le toca al motor.
-        async function requestEngineReply(gameIdAtMove, attemptsAtMove) {
-            if (practiceEngineBusy) return; // ya hay una consulta en curso, no duplicarla
-            if (!myPracticeGame || myPracticeGame.id !== gameIdAtMove || myPracticeGame.attempts !== attemptsAtMove || myPracticeGame.status !== "playing") return;
-            if (practiceBoard.game.turn() === myPracticeGame.student_color) return; // ya le toca al alumno
-
-            practiceEngineBusy = true;
-            practiceEngineLastFailed = false;
-            updatePracticeCardInteractivity();
-            const levelAtRequest = latestPracticeSession ? latestPracticeSession.level : "1500";
-            const sigueSiendoLaMisma = () => myPracticeGame && myPracticeGame.id === gameIdAtMove
-                && myPracticeGame.attempts === attemptsAtMove && myPracticeGame.status === "playing";
-            // Siempre trae una jugada legal y con plazo: si el motor no contesta a
-            // tiempo, juega la de respaldo (ver PracticeEngine.responder). El bot
-            // nunca se queda pegado.
-            let uci = null;
-            const fen = practiceBoard.game.fen();
-            try {
-                uci = typeof PracticeEngine !== "undefined" ? (await PracticeEngine.responder(fen, levelAtRequest)).uci : null;
-            } catch (e) { uci = null; }
-            // Mientras el motor pensaba pudo cerrarse esta ronda, el profesor pudo lanzar
-            // una nueva, o el propio alumno pudo rendirse o reintentar esta misma partida:
-            // en cualquiera de esos casos, no seguir con datos ya viejos.
-            if (!sigueSiendoLaMisma()) {
-                /* La ronda nueva se pintó con el motor ocupado —el tablero
-                   quieto y «el motor está pensando»— y su propio pedido
-                   salió de inmediato por ese mismo `busy`. Sin repintar y
-                   sin volver a pedir, al alumno le tocaría mover en un
-                   tablero que no responde nunca. */
-                practiceEngineBusy = false;
-                updatePracticeCardInteractivity();
-                if (myPracticeGame && myPracticeGame.status === "playing") {
-                    requestEngineReply(myPracticeGame.id, myPracticeGame.attempts);
-                }
-                return;
-            }
-            const aplicar = (u) => (u ? practiceBoard.game.move({
-                from: u.slice(0, 2), to: u.slice(2, 4),
-                promotion: u.length > 4 ? u.slice(4, 5) : "q",
-            }) : null);
-            let move = aplicar(uci);
-            // El tablero pudo cambiar mientras pensaba (un eco de Realtime que lo
-            // volvió a cargar): una jugada que ya no es legal tampoco deja pegado
-            // al bot, juega la de respaldo de la posición que hay.
-            if (!move && practiceBoard.game.turn() !== myPracticeGame.student_color && typeof PracticeEngine !== "undefined") {
-                move = aplicar(PracticeEngine.jugadaDeRespaldo(practiceBoard.game.fen()));
-            }
-
-            if (move) {
-                practiceBoard.render();
-                pintarAyudaAlumno();
-                if (practicaAcc) {
-                    practicaAcc.actualizar();
-                    practicaAcc.decir("El motor jugó " + ClaseAdaptada.hablarJugada(move.san) + ". "
-                        + (practiceBoard.game.game_over() ? "" : "Te toca."));
-                }
-                const newFen = practiceBoard.game.fen();
-                const newMoves = practiceBoard.game.history();
-                const newStatus = practiceResultForStudent(practiceBoard.game, myPracticeGame.student_color);
-                /* `busy` sigue en true hasta que la jugada quedó guardada: el reloj
-                   del alumno (tickRelojPractica) no corre mientras el motor piensa
-                   NI mientras se guarda su jugada, porque el tablero todavía no le
-                   deja mover. Arranca cuando de verdad le toca pensar a él. */
-                await savePracticeGameRow({ fen: newFen, moves: newMoves, status: newStatus });
-                updatePracticeGameEval(newFen, gameIdAtMove, attemptsAtMove);
-            } else {
-                practiceEngineLastFailed = true;
-            }
-            practiceEngineBusy = false;
-            updatePracticeCardInteractivity();
-        }
-
-        async function onPracticeStudentMove(fen, moves) {
-            if (!myPracticeGame) return;
-            pintarAyudaAlumno();
-            if (practicaAcc) practicaAcc.actualizar();
-            const gameIdAtMove = myPracticeGame.id;
-            const attemptsAtMove = myPracticeGame.attempts || 1;
-            practiceBoard.setInteractive(false);
-            const status = practiceResultForStudent(practiceBoard.game, myPracticeGame.student_color);
-            const reloj = relojDespuesDeMover();
-            await savePracticeGameRow(Object.assign({ fen, moves, status }, reloj === null ? {} : { reloj_ms: reloj }));
-            if (status !== "playing") { updatePracticeGameEval(fen, gameIdAtMove, attemptsAtMove); updatePracticeCardInteractivity(); return; }
-            // Primero se pide la jugada del motor y DESPUÉS la evaluación para el
-            // profe: el motor atiende de a una (SharedEngine.runTask), y así la
-            // respuesta del bot no espera detrás de la evaluación.
-            const respuesta = requestEngineReply(gameIdAtMove, attemptsAtMove);
-            updatePracticeGameEval(fen, gameIdAtMove, attemptsAtMove); // en segundo plano
-            await respuesta;
-        }
-
-        // El alumno se rinde a mitad de partida (incluso mientras el motor está "pensando" su
-        // respuesta: el guard de arriba en onPracticeStudentMove evita que esa jugada, ya
-        // obsoleta, se aplique después). No cuenta como un intento nuevo — solo termina el
-        // actual, para eso está "Reintentar".
-        async function resignPracticeGame() {
-            if (!myPracticeGame || myPracticeGame.status !== "playing") return;
-            if (practiceBoard) practiceBoard.setInteractive(false);
-            await savePracticeGameRow({ status: "resigned" });
-            updatePracticeCardInteractivity();
-        }
-
-        // Reinicia la MISMA ronda desde la posición con la que arrancó (no crea una fila
-        // nueva: reutiliza la fila de practice_games, así el profesor sigue viendo un solo
-        // tablero por alumno) y suma un intento — el profesor ve ese número en su grilla.
-        async function retryPracticeGame() {
-            if (!myPracticeGame || !latestPracticeSession || latestPracticeSession.ended_at) return;
-            if (practiceIntentosQuedan() === 0) { updatePracticeCardInteractivity(); return; }
-            const error = await savePracticeGameRow({
-                fen: latestPracticeSession.fen, moves: [], status: "playing",
-                eval_cp: null, attempts: (myPracticeGame.attempts || 1) + 1, reloj_ms: null,
-            });
-            // La base no lo dejó (se acabaron los intentos o la ronda ya cerró): se dice
-            // lo que contestó, y la partida queda como estaba.
-            if (error) {
-                document.getElementById("practice-card-status").textContent = error.message || "No se pudo reintentar.";
-                document.getElementById("practice-retry-btn").classList.toggle("hidden", /intentos/.test(error.message || ""));
-                return;
-            }
-            // La base borra la ayuda al reintentar: era de la partida anterior.
-            myPracticeGame = Object.assign({}, myPracticeGame, { ayuda: null, pide_ayuda_at: null, respuesta: null });
-            practiceBoard.loadMoves([], latestPracticeSession.fen);
-            pintarAyudaAlumno();
-            pintarPedidoAlumno();
-            updatePracticeCardInteractivity();
-        }
-
-        // ---------- La ayuda del profe, en la tarjeta del alumno ----------
-        // Las flechas se pintan SOLO en la posición para la que se dieron: después de la
-        // siguiente jugada señalarían otra cosa. La pista sigue a la vista. Todo va
-        // también en palabras: el color de una flecha no dice nada solo.
-        // ---------- Pedir ayuda desde la partida ----------
-        // El pedido vive en su fila (pide_ayuda_at): lo ve su profe y quien observa, y
-        // se apaga solo cuando alguien le manda una ayuda. La hora la pone la base.
-        let pedidoPintado = null;
-        function pintarPedidoAlumno() {
-            const boton = document.getElementById("practica-pedir-ayuda");
-            if (!boton || isTeacher || esObservador) return;
-            const pide = !!(myPracticeGame && myPracticeGame.pide_ayuda_at);
-            boton.setAttribute("aria-pressed", pide ? "true" : "false");
-            boton.textContent = pide ? "✋ Pediste ayuda · Cancelar" : "🙋 Pedir ayuda";
-            if (pedidoPintado === pide) return;   // la región viva no se reescribe igual
-            const antes = pedidoPintado;
-            pedidoPintado = pide;
-            document.getElementById("practica-pedido").textContent = pide
-                ? "Le avisamos a tu profe que necesitas ayuda. Sigue jugando si quieres: te va a llegar aquí."
-                : antes ? "Tu pedido de ayuda ya no está activo." : "";
-        }
-
-        document.getElementById("practica-pedir-ayuda").addEventListener("click", async () => {
-            if (!myPracticeGame) return;
-            const pide = !!myPracticeGame.pide_ayuda_at;
-            await savePracticeGameRow({ pide_ayuda_at: pide ? null : new Date().toISOString() });
-            pintarPedidoAlumno();
-        });
-
-        let ayudaPintada = null; // lo último escrito en la región viva, para no repetirlo
-        // ---------- Contestarle a quien lo ayudó ----------
-        // Solo con una ayuda a la vista (la base tampoco guarda una respuesta sin ella).
-        // Vive en su fila: la lee quien la mandó, sea su profe o alguien que observa.
-        function pintarContestar() {
-            const form = document.getElementById("practica-contestar");
-            if (!form || isTeacher || esObservador) return;
-            const ayuda = myPracticeGame ? PracticaAyuda.limpiar(myPracticeGame.ayuda) : null;
-            form.hidden = !ayuda;
-            const resp = ayuda && myPracticeGame.respuesta;
-            const txt = resp ? "Le contestaste: «" + resp + "»." : "";
-            const estado = document.getElementById("practica-contestado");
-            if (estado.textContent !== txt) estado.textContent = txt;   // la región viva no se repite
-        }
+        conectarPanelDePractica();
         const formContestar = document.getElementById("practica-contestar");
-        if (formContestar) formContestar.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            if (!myPracticeGame) return;
-            const campo = document.getElementById("practica-contestar-texto");
-            const texto = campo.value.trim().slice(0, 280);
-            if (!texto) { document.getElementById("practica-contestado").textContent = "Escribe tu respuesta antes de mandarla."; campo.focus(); return; }
-            await savePracticeGameRow({ respuesta: texto });
-            campo.value = "";
-            pintarContestar();
-        });
-
-        function pintarAyudaAlumno() {
-            pintarContestar();
-            const caja = document.getElementById("practica-ayuda");
-            if (!caja || isTeacher) return;
-            const ayuda = myPracticeGame ? PracticaAyuda.limpiar(myPracticeGame.ayuda) : null;
-            const jugadas = practiceBoard ? practiceBoard.game.history().length : 0;
-            const vigente = PracticaAyuda.vale(ayuda, jugadas);
-            if (practiceBoard) practiceBoard.setMarks(vigente ? ayuda.flechas : [], vigente ? ayuda.circulos : []);
-            const clave = ayuda ? JSON.stringify(ayuda) + ":" + vigente : "";
-            if (clave === ayudaPintada) return; // reescribir la región viva la volvería a leer
-            ayudaPintada = clave;
-            if (!ayuda) { caja.replaceChildren(); return; }
-            const marco = document.createElement("div");
-            marco.className = "mt-3 rounded-lg border-2 border-accent-500 p-3 text-sm text-brand-800 dark:text-white";
-            const titulo = document.createElement("p");
-            titulo.className = "font-semibold";
-            const ico = document.createElement("span");
-            ico.setAttribute("aria-hidden", "true");
-            ico.textContent = "💡 ";
-            // La base pone quién la dio: puede ser su profe o alguien de supervisión.
-            const quien = ayuda.de && ayuda.de !== boardOwnerId && ayuda.nombre ? ayuda.nombre : "tu profe";
-            titulo.append(ico, ayuda.para_todos
-                ? "Pista de " + quien + " para toda la clase"
-                : "Ayuda de " + quien);
-            marco.appendChild(titulo);
-            if (ayuda.texto) {
-                const t = document.createElement("p");
-                t.className = "mt-1";
-                t.textContent = ayuda.texto;
-                marco.appendChild(t);
-            }
-            const marcas = PracticaAyuda.enPalabras(ayuda);
-            if (marcas) {
-                const m = document.createElement("p");
-                m.className = "mt-1 text-xs text-brand-600 dark:text-brand-300";
-                m.textContent = vigente
-                    ? "En tu tablero: " + marcas + "."
-                    : "Te había marcado " + marcas + ", pero era para la posición de antes de tu jugada: ya no se muestran.";
-                marco.appendChild(m);
-            }
-            caja.replaceChildren(marco);
-        }
-
-        document.getElementById("practice-resign-btn").addEventListener("click", resignPracticeGame);
-        document.getElementById("practice-retry-btn").addEventListener("click", retryPracticeGame);
-        document.getElementById("practice-retry-engine-btn").addEventListener("click", () => {
-            if (!myPracticeGame) return;
-            requestEngineReply(myPracticeGame.id, myPracticeGame.attempts || 1);
-        });
-
-        document.getElementById("practice-close-btn").addEventListener("click", () => {
-            if (!latestPracticeSession) return;
-            practiceCardDismissedFor = latestPracticeSession.id;
-            renderStudentPracticeCard();
-        });
-        document.getElementById("practice-reopen-btn").addEventListener("click", () => {
-            practiceCardDismissedFor = null;
-            practiceCardAbiertaPara = null;   // que el foco vuelva a la práctica al reabrirla
-            renderStudentPracticeCard();
-        });
+        conectarRespuestaDeAyuda();
 
         // ---------- La clase todavía no empezó ----------
         // Lo que devolvió mis_clases(): un renglón por profesor, con si tiene
@@ -7579,8 +2951,16 @@
             // hace falta: si no, el alumno se queda esperando a quien hoy no va a
             // abrir mientras su otra clase ya empezó, y eso no se adivina.
             const otra = clasesDelAlumno.find((c) => c.clase_abierta && c.profesor_id !== boardOwnerId);
+            /* Abierta, pero no está en la lista de ESTA clase (es la de otro
+               grupo): se le dice eso y no «todavía no ha abierto», que lo
+               dejaría esperando a una clase que no es la suya. */
+            const sinMi = !!(mia && mia.abierta_sin_mi);
             document.getElementById("sin-clase-texto").textContent = otra
-                ? nombre + " todavía no ha abierto la clase, pero " + otra.profesor + " sí tiene una en curso ahora mismo."
+                ? nombre + (sinMi ? " tiene una clase en curso, pero no estás en su lista; " : " todavía no ha abierto la clase, pero ")
+                    + otra.profesor + " sí tiene una en curso ahora mismo para ti."
+                : sinMi
+                ? nombre + " tiene una clase en curso ahora, pero no estás en la lista de esta clase."
+                    + " Si te toca estar, pídele que te agregue: vas a entrar directo en cuanto lo haga."
                 : nombre + " todavía no ha abierto la clase. Cuando la abra vas a entrar directo al tablero.";
             // El selector es el mismo de arriba y solo aparece con dos o más
             // profesores; acá es además la forma de pasarse a la clase que sí
@@ -7596,21 +2976,28 @@
            recargara — sin que nada fallara. */
         function esperarLaClase() {
             const ids = [...new Set(clasesDelAlumno.map((c) => c.profesor_id).filter(Boolean))];
+            /* Que se abra una clase de su profe ya no quiere decir que sea para
+               él: cada clase tiene su lista. Se vuelve a preguntar (mis_clases()
+               dice si le toca) y solo se entra si está en ella. Recargar y no
+               montar acá es la misma decisión que cambiar de clase — todo
+               cuelga de boardOwnerId y montarlo a mano dejaría la mitad sin
+               suscribir. */
+            const repreguntar = async () => {
+                const { clases } = await ClaseElegida.resolver();
+                if (clases && clases.length) clasesDelAlumno = clases;
+                const mia = clasesDelAlumno.find((c) => c.profesor_id === boardOwnerId);
+                if (mia && mia.clase_abierta) { window.location.reload(); return; }
+                mostrarSinClase();
+            };
             ids.forEach((id) => {
                 sb.channel("clase-abre:" + id)
-                    .on("postgres_changes", { event: "*", schema: "public", table: "class_sessions", filter: "created_by=eq." + id }, async (payload) => {
-                        const abrio = payload.new && !payload.new.ended_at;
-                        // La suya y abierta: se entra. Recargar y no montar acá
-                        // es la misma decisión que cambiar de clase — todo
-                        // cuelga de boardOwnerId y montarlo a mano dejaría la
-                        // mitad sin suscribir.
-                        if (abrio && id === boardOwnerId) { window.location.reload(); return; }
-                        const { clases } = await ClaseElegida.resolver();
-                        if (clases && clases.length) clasesDelAlumno = clases;
-                        mostrarSinClase();
-                    })
+                    .on("postgres_changes", { event: "*", schema: "public", table: "class_sessions", filter: "created_by=eq." + id }, repreguntar)
                     .subscribe();
             });
+            // Y si el profe lo agrega a la lista con la clase en curso.
+            sb.channel("clase-asignado:" + profile.id)
+                .on("postgres_changes", { event: "INSERT", schema: "public", table: "clase_asignados", filter: "student_id=eq." + profile.id }, repreguntar)
+                .subscribe();
         }
 
         // ---------- Arranque ----------
@@ -7695,6 +3082,11 @@
             profile = profileData;
             isTeacher = profile.role === "profesor" || profile.is_admin === true;
             const observar = new URLSearchParams(location.search).get("observar");
+            let claseDeAlumno = null;
+            if (isTeacher && !profile.is_admin && !observar && new URLSearchParams(location.search).get("como_alumno") === "1") {
+                const r = await ClaseElegida.resolver();
+                if (r.elegida) claseDeAlumno = r;
+            }
             if (observar && observar !== profile.id && (profile.es_supervisor || profile.is_admin || profile.es_coordinador)) {
                 esObservador = true;
                 observaDesde = profile.is_admin ? OBSERVA_DESDE.administracion
@@ -7702,6 +3094,11 @@
                 isTeacher = false;
                 boardOwnerId = observar;
                 if (!(await prepararObservador())) return;
+            } else if (claseDeAlumno) {
+                isTeacher = false;
+                comoAlumnoDeOtro = true;
+                boardOwnerId = claseDeAlumno.elegida;
+                clasesDelAlumno = claseDeAlumno.clases;
             } else if (isTeacher) {
                 boardOwnerId = profile.id;
                 modoProyector = new URLSearchParams(location.search).get("proyector") === "1";
@@ -7747,6 +3144,9 @@
                 acomodarChatDelProfe();
                 document.getElementById("modo-sencillo-fila").classList.remove("hidden");
                 document.getElementById("engine-panel").classList.remove("hidden");
+                // Solo se monta: la posición le llega por updateEngineEval() en cuanto el
+                // tablero existe (acá todavía puede ser null y tumbaría la clase entera).
+                if (window.ClaseExplorador && !modoProyector && !modoControl) ClaseExplorador.montar();
                 document.getElementById("teacher-tabs-wrap").classList.remove("hidden");
                 document.getElementById("clear-chat-btn").classList.remove("hidden");
                 if (!modoProyector && !modoControl) {
@@ -7794,6 +3194,165 @@
             if (meSacaron) return;
             subscribeClassSessions();
             conectarControlesDeClase();
+            // Desde el panel («Iniciar clase»): llega con el selector ya abierto.
+            if (isTeacher && !currentOpenSessionId && new URLSearchParams(location.search).get("abrir") === "1") abrirClaseSiHaceFalta(true);
+            /* La llamada de voz, en la misma página que el tablero: el profe que da
+               la clase y sus alumnos. Ni quien observa (mira, no habla), ni la vista
+               previa, ni el proyector o el control remoto (otra ventana de la misma
+               clase). La mano es la de la clase. */
+            if (window.ClaseLlamada && !esObservador && !vistaPrevia && !modoProyector && !modoControl
+                && (!isTeacher || profile.role === "profesor")) {
+                llamada = ClaseLlamada.montar({
+                    sb, profesorId: boardOwnerId, esProfe: isTeacher, miNombre: profile.full_name || "", yo: profile.id,
+                    nombreDe: (id) => (onlineStudents.has(id) ? nombreDeConectado(id) : ""),
+                    // Los grupos se arman con los alumnos que están en la clase (los sacados no están en la lista).
+                    alumnosDeLaClase: () => [...onlineStudents.keys()],
+                    /* Una reacción del alumno. Un «Sí» o «No» con la pregunta del profe
+                       abierta es además su respuesta. Devuelve "respuesta" o "reaccion". */
+                    reaccionar: async (tipo) => {
+                        const at = new Date().toISOString();
+                        reaccionPresencia = { tipo, at };
+                        const contesta = (tipo === "si" || tipo === "no") && preguntaDelProfe;
+                        if (contesta) respuestaPresencia = { p: preguntaDelProfe.at, v: tipo };
+                        await anunciarPresencia();
+                        return contesta ? "respuesta" : "reaccion";
+                    },
+                    // El profe abre o cierra la pregunta de sí o no. Al cerrar devuelve el conteo final.
+                    preguntarSiNo: async (abrir) => {
+                        const final = !abrir && preguntaPresencia ? conteoDeLaPregunta() : null;
+                        preguntaPresencia = abrir ? { at: new Date().toISOString() } : null;
+                        await anunciarPresencia();
+                        return final;
+                    },
+                    // «Marcar este momento»: la hora la pone la base (marcar_momento_de_clase).
+                    marcarMomento: async () => {
+                        if (!currentOpenSessionId) return "La clase no está abierta: no hay momento que marcar.";
+                        const { error } = await sb.rpc("marcar_momento_de_clase", { p_clase: currentOpenSessionId });
+                        if (error) { console.error(error); return error.code === "23514" ? error.message : "No se pudo marcar este momento."; }
+                        return "";
+                    },
+                    // «Avisarle» a un alumno que está en la clase y no en la llamada.
+                    llamarALaLlamada: async (id) => {
+                        llamarA = { id, at: new Date().toISOString() };
+                        await anunciarPresencia();
+                    },
+                    siguienteMano: async () => {
+                        if (!currentOpenSessionId) return { error: "Abre la clase primero: cada turno queda en su registro." };
+                        const nombre = await siguienteMano();
+                        return { nombre, finRonda: rondaDeVozTermino, enRonda: Boolean(rondaDeVoz), lugar: rondaDeVoz ? rondaDeVoz.i + 1 : 0, total: rondaDeVoz ? rondaDeVoz.ids.length : 0 };
+                    },
+                    // La ronda: empezarla (devuelve a quién le tocó y cuántos son) o terminarla.
+                    ronda: async (empezar) => (empezar ? empezarRondaDeVoz() : (await terminarRondaDeVoz(), {})),
+                    // Hablarle en privado a un alumno (null: volver a hablarle a todos). Va por la presencia.
+                    privado: async (id) => {
+                        privadoPresencia = id ? { id, at: new Date().toISOString() } : null;
+                        await anunciarPresencia();
+                    },
+                    /* Una jugada (o lo que sea) dicha por voz: entra al cuadro de comandos
+                       de la clase como si se hubiera escrito. Sin cuadro (sin Modo
+                       Adaptado), se dice cómo encenderlo. */
+                    jugarTexto: (texto) => {
+                        const input = document.querySelector("#clase-cmd form input");
+                        if (!input || !input.form) return "Para jugar por voz, enciende el Modo Adaptado: ahí está el cuadro donde se escriben las jugadas.";
+                        input.value = texto;
+                        input.form.requestSubmit();
+                        return "";
+                    },
+                    // El tiempo de cada turno, en milisegundos (0: sin límite). Vale para los turnos que se den desde ahora.
+                    tiempoDeTurno: (ms) => { tiempoDeTurnoMs = Math.max(0, Number(ms) || 0); },
+                    // Saltar de la llamada al tablero: la casilla que tiene el foco del tablero.
+                    enfocarTablero: () => {
+                        const c = document.querySelector('#tablero-y-planilla [tabindex="0"]');
+                        if (!c) return false;
+                        c.focus();
+                        return true;
+                    },
+                    grupos: async (valor) => {
+                        const { error } = await sb.from("game_state").update({ llamada_grupos: valor }).eq("id", myGameStateId);
+                        if (error) { console.error(error); return "No se pudo: " + error.message; }
+                        llamadaGrupos = valor;
+                        return "";
+                    },
+                    alternarMano: async () => { await setHandRaised(!handRaised); return handRaised; },
+                    /* El profe abre la llamada (en ESTA clase) o la termina para todos.
+                       Solo él puede escribirla: protect_game_state_teacher_columns. */
+                    abrir: async (abrirla) => {
+                        if (abrirla && !currentOpenSessionId) return "Abre la clase primero: la llamada es de la clase.";
+                        const valor = abrirla ? currentOpenSessionId : null;
+                        // Una llamada nueva (o terminada) vuelve al turno: nunca arranca con todos hablando ni bloqueada.
+                        // Y se graba sola al abrirla (el profe la puede pausar); terminada, ya no.
+                        // Y sin grupos: una llamada nueva arranca con toda la clase junta.
+                        const { error } = await sb.from("game_state").update({ llamada_sesion: valor, llamada_modo: "turno", llamada_grabando: Boolean(abrirla), llamada_grupos: null }).eq("id", myGameStateId);
+                        if (error) { console.error(error); return "No se pudo: " + error.message; }
+                        llamadaSesion = valor;
+                        llamadaModo = "turno";
+                        llamadaGrupos = null;
+                        llamadaGrabando = Boolean(abrirla);
+                        return "";
+                    },
+                    // Grabar o pausar: lo ven todos («Se está grabando la clase»).
+                    grabar: async (encender) => {
+                        const { error } = await sb.from("game_state").update({ llamada_grabando: Boolean(encender) }).eq("id", myGameStateId);
+                        if (error) { console.error(error); return "No se pudo: " + error.message; }
+                        llamadaGrabando = Boolean(encender);
+                        return "";
+                    },
+                    claseActual: () => currentOpenSessionId,
+                    // La posición que está viendo la clase (la jugada que el profe muestra, o la última).
+                    posicion: () => { try { return (board.viewGame || board.game).fen(); } catch (e) { return null; } },
+                    tema: temaDeLaClase,
+                    /* Los segundos que habló cada alumno (los cuenta clase-llamada.js).
+                       true si quedaron guardados o no tiene sentido reintentar (la
+                       clase ya no es suya o se cerró hace rato). */
+                    sumarHablado: async (clase, tanda) => {
+                        if (!clase) return true;
+                        const { error } = await sb.rpc("sumar_segundos_hablados", { p_clase: clase, p_segundos: tanda });
+                        if (error) console.error(error);
+                        return !error || error.code === "42501";
+                    },
+                    hablaronAntes: async (clase) => {
+                        const { data, error } = await sb.from("llamada_participacion").select("persona_id, segundos").eq("class_session_id", clase).range(0, 999);
+                        if (error) { console.error(error); return null; }
+                        return new Map((data || []).map((f) => [f.persona_id, f.segundos || 0]));
+                    },
+                    /* Cuáles de estos alumnos tienen el permiso de su familia para grabar
+                       su voz (permisos_grabar_voz; la RLS le deja ver el de SUS alumnos).
+                       null si no se pudo saber: entonces no se marca a nadie. */
+                    permisosDeVoz: async (ids) => {
+                        if (!ids.length) return new Set();
+                        const { data, error } = await sb.from("permisos_grabar_voz").select("persona_id").in("persona_id", ids);
+                        if (error) { console.error(error); return null; }
+                        return new Set((data || []).map((f) => f.persona_id));
+                    },
+                    /* Una parte de la grabación: al almacenamiento privado y su fila
+                       (guardar_parte_grabacion comprueba que la clase sea suya). La
+                       clase viaja con la parte: la última se sube al cerrar, cuando
+                       currentOpenSessionId ya está vacío. */
+                    subirParte: async (blob, segundos, tipo, clase, marcas) => {
+                        if (!clase) return "Sin clase para la grabación.";
+                        const ext = /mp4/.test(tipo) ? "m4a" : /ogg/.test(tipo) ? "ogg" : "webm";
+                        const ruta = profile.id + "/" + clase + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+                        const { error: errSubir } = await sb.storage.from("clase-grabaciones").upload(ruta, blob, { contentType: tipo });
+                        if (errSubir) { console.error(errSubir); return "No se pudo guardar una parte de la grabación."; }
+                        const { error: errFila } = await sb.rpc("guardar_parte_grabacion", { p_clase: clase, p_ruta: ruta, p_segundos: Math.round(segundos), p_bytes: blob.size, p_marcas: marcas && marcas.length ? marcas : null });
+                        if (errFila) { console.error(errFila); return "No se pudo guardar una parte de la grabación."; }
+                        return "";
+                    },
+                    // Quién puede hablar: con turno, todos o nadie (solo el profe).
+                    modo: async (modo) => {
+                        const { error } = await sb.from("game_state").update({ llamada_modo: modo }).eq("id", myGameStateId);
+                        if (error) { console.error(error); return "No se pudo: " + error.message; }
+                        llamadaModo = modo;
+                        return "";
+                    },
+                    // Lo que se le dice al alumno cuando la caja se esconde (su región viva se va con ella).
+                    anunciarFuera: (texto) => {
+                        const r = document.getElementById("clase-voz");
+                        if (r) { r.textContent = ""; setTimeout(() => { r.textContent = texto; }, 60); }
+                    },
+                });
+                llamada.estado(llamadaAbierta(), llamadaModo, llamadaGrabando, llamadaGrupos);
+            }
             await loadVariantTree();
             subscribeVariants();
             /* Quien observa ve el tablero, las variantes y quién está
@@ -7817,6 +3376,27 @@
             if (isTeacher) { await loadChatStudents(); } else { await loadChatMessages(); }
             subscribeChat();
             if (meSacaron) return;
+            // Las bromas entre compañeros: apagadas hasta que el profe las
+            // encienda (js/clase-bromas.js; lo que se ve, js/bromas.js).
+            if (window.ClaseBromas && !modoProyector && !modoControl && !vistaPrevia) {
+                ClaseBromas.montar({ sb, profe: boardOwnerId, yo: profile.id,
+                    esProfe: isTeacher && profile.role === "profesor", esAlumno: !isTeacher });
+            }
+            // Los stickers del profe: el botón, en «Alumnos conectados».
+            if (window.ClaseStickers && isTeacher && profile.role === "profesor" && !modoProyector && !modoControl && !vistaPrevia) {
+                ClaseStickers.montarProfe({
+                    contenedor: document.getElementById("students-panel"),
+                    conectados: () => [...onlineStudents.keys()].map((id) => ({ id, nombre: nombreDeConectado(id) })),
+                    mandar: guardarSticker,
+                    profe: profeDeLosStickers(),
+                });
+            }
+
+            // La cámara del profe: su tablero de verdad juega en el de la clase
+            // (js/clase-camara.js), por la misma puerta que el clic.
+            if (window.ClaseCamara && isTeacher && !modoProyector && !modoControl && !vistaPrevia) {
+                ClaseCamara.montar({ sb, tablero: () => board, boton: document.getElementById("toggle-camara-btn") });
+            }
 
             document.getElementById("loading").classList.add("hidden");
             document.getElementById("app").classList.remove("hidden");
@@ -7880,3 +3460,4 @@
 
         init();
     
+/*! rev bfb5bbb0d2d82f9f */

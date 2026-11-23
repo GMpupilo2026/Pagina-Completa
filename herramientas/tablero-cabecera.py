@@ -52,7 +52,7 @@ TIENE_TABLERO = re.compile(
     r"piece-white|PiezaPreferida|js/[a-z0-9-]*board\.js|tablero-pregunta\.js"
     r"|ficha-render\.js|visor-linea\.js|finales-100\.js|curso-partidas\.js"
     # Los que arman su tablero entero desde su js/ y no dejan rastro en el HTML.
-    r"|js/(?:racha-tactica|te-reto|entreno-diagnostico|entreno-practicas|entreno-aprender|transmision"
+    r"|js/(?:partida-en-vivo|racha-tactica|te-reto|entreno-diagnostico|entreno-practicas|entreno-aprender|transmision|centroamericano-partidas|centroamericano-leer-partida"
     r"|entreno-temas|entreno-mates|entreno-desafios|ajedrez-4x8"
     # El módulo común de ejercicios corona con js/coronacion.js: quien lo carga
     # necesita ese módulo aunque no pinte piezas en el HTML.
@@ -113,3 +113,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# rev bfb5bbb0d2d82f9f

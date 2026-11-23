@@ -82,7 +82,23 @@ function crearServidor() {
       if (nuevo[clave] === viejo[clave] || viejo[clave] == null) continue;
       const corre = viejo.status === "playing" && viejo.clock_updated_at && mueve === c ? pasado : 0;
       if ((nuevo[clave] || 0) < viejo[clave] - corre - tol) return "Todavía le queda tiempo a las " + (c === "w" ? "blancas" : "negras");
-      if (nuevo[clave] > Math.max(viejo[clave] - pasado, 0) + (viejo.increment_seconds || 0) + tol) return "Tiempo restante inválido";
+      // Lo de más se recorta (con jugada, con el margen; sin jugada, no sube) y
+      // queda anotado: ninguna pantalla debería necesitarlo.
+      const tope = nuevo.fen !== viejo.fen ? Math.max(viejo[clave] - pasado, 0) + (viejo.increment_seconds || 0) + tol + 1 : viejo[clave];
+      if (nuevo[clave] > tope) { nuevo[clave] = tope; rechazos.push("Reloj recortado"); }
+    }
+    // (5) El reloj lo lleva la base: la jugada que pasa el turno (no en el
+    // Duelo) arranca el reloj del rival con la hora de la base, y el de quien
+    // movió no queda por encima del tope aunque la pantalla no lo mande.
+    const turno = (f) => String((f.cartas_state && f.cartas_state.fen) || f.fen || "").split(" ")[1];
+    if (viejo.variant !== "duelo" && viejo.status === "playing" && viejo.clock_updated_at && viejo.initial_seconds != null &&
+        (nuevo.fen !== viejo.fen || JSON.stringify(nuevo.cartas_state) !== JSON.stringify(viejo.cartas_state)) && turno(nuevo) !== turno(viejo)) {
+      nuevo.clock_updated_at = ahoraIso();
+      const m = turno(viejo), k = m === "w" ? "white_time_left" : m === "b" ? "black_time_left" : null;
+      if (k && viejo[k] != null) {
+        const tope = Math.max(viejo[k] - pasado, 0) + (viejo.increment_seconds || 0) + tol + 1;
+        if (nuevo[k] > tope) { nuevo[k] = tope; rechazos.push("Reloj recortado"); }
+      }
     }
     return null;
   }
@@ -513,3 +529,5 @@ async function relevo(browser) {
   console.log(fallos ? `\n${fallos} comprobación(es) fallaron` : "\nTodo bien.");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */

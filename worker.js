@@ -21,8 +21,11 @@
 // Tres reglas, y el porqué de cada una:
 //   · Si Supabase NO CONTESTA (caído, lento, un 5xx), se deja pasar. Es la
 //     regla de js/acceso-vigente.js: una red caída no puede dejar sin su
-//     material a todos los que sí pagaron. Solo pasa un token que dice ser
-//     de este proyecto y no venció: una cookie cualquiera no se cuela.
+//     material a todos los que sí pagaron. Solo pasa un token de este
+//     proyecto, sin vencer y CON SU FIRMA COMPROBADA acá mismo con la clave
+//     pública de Supabase (CLAVES_PUBLICAS, abajo): una cookie inventada no se
+//     cuela. Hasta el 10/11/2026 solo se miraba lo que el token decía de sí
+//     mismo, y con Supabase caído un JSON escrito a mano abría todo.
 //   · Sin cookie, o con un token que Supabase rechaza: 401. Si era una página
 //     (abrir un PDF, un enlace), se explica y se ofrece iniciar sesión.
 //   · Con sesión pero sin acceso vigente: 403, y se dice por qué.
@@ -58,6 +61,64 @@ const SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJndGlqcGltcGNva3hhdHh4YmtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5ODczMjksImV4cCI6MjEwNDU2MzMyOX0.h-AcAEQNaYMVo5UVtdWqUCTYgiSLFKDgXsn3lnbAhmQ";
 const COOKIE = "ai_sesion_cursos";
 const PROTEGIDO = /^\/(cursos\/(protegido|recursos)|material)\//;
+
+// ---- El código de las herramientas con licencia que no tienen nada público ----
+//
+// Lo que corre en el navegador, quien lo recibe lo lee: el candado de
+// js/candado-herramienta.js tapa la pantalla, pero el código de la herramienta
+// lo bajaba cualquiera (ver «El código de las herramientas con licencia, solo
+// con la licencia» en docs/decisiones/juegos-y-torneos.md). Estos archivos los
+// entrega el worker solo a quien tiene la licencia: tengo_herramienta(), la
+// misma pregunta del candado. Son los de las herramientas SIN nada público;
+// Pareo Integral y Notara usan el mismo código para lo que ve el público (el
+// enlace de solo lectura, el QR de una mesa) y quedan abiertos.
+//
+// A quien no la tiene no le contesta un 401 sino un aviso en JavaScript (200,
+// sin caché): un <script> con error no corre y la página no se enteraría. El
+// aviso anota el archivo en window.__codigoNegado, y la página, cuando confirma
+// la licencia, renueva la cookie y recarga una vez (SesionCursos.recuperarCodigo
+// en js/supabase-client.js): pasa cuando la cookie venció, porque el navegador
+// pide los <script> antes de que supabase-js renueve el token.
+//
+// Esta lista va también, igual, en run_worker_first (wrangler.jsonc) y en NUNCA
+// de sw.js (que no se guarde en el teléfono el aviso ni el código):
+// verificar-worker.js comprueba que no se separen.
+//
+// Un archivo puede ir con una LISTA de herramientas: basta con cualquiera de
+// sus licencias. Así va el cálculo de normas, que usan normas-titulo.html y el
+// Aula de Arbitraje (sus casos y su calculadora de normas).
+// Las herramientas estudiantiles se suman abajo: su código trabaja en el
+// navegador y el candado de js/candado-herramienta.js solo tapa la pantalla (se
+// quita desde la consola). Cada una tiene su archivo propio (una sola página lo
+// usa) y su licencia, sin nada público, así que el worker lo entrega solo con
+// la licencia. Pareo, Notara, los reclamos de tablas (los comparten las páginas
+// del árbitro del Centroamericano) y la lista de árbitros NO van: tienen partes
+// públicas o código compartido. (Sin comentarios DENTRO del objeto: verificar-
+// worker.js lo lee con JSON.parse.)
+const CODIGO_CON_LICENCIA = {
+  "/js/bases-torneo.js": "bases-torneo",
+  "/js/bases-torneo-pagina.js": "bases-torneo",
+  "/js/inscripcion-jde.js": "inscripcion-jde",
+  "/js/inscripcion-jde-reglas.js": "inscripcion-jde",
+  "/js/normas-titulo.js": ["normas-titulo", "aula-arbitraje"],
+  "/js/ajedrez-estudiantil.js": "ajedrez-estudiantil",
+  "/js/estadisticas-colegios.js": "estadisticas-colegios",
+  "/js/historial-jugador.js": "historial-jugador",
+  "/js/ranking-estudiantil.js": "ranking-estudiantil",
+  "/js/ranking-estudiantil-pagina.js": "ranking-estudiantil",
+};
+
+// ---- Los archivos que se bajan con la licencia de una herramienta ----
+//
+// Los PDF de la revista «Arbitraje de Ajedrez» del Aula de Arbitraje: la
+// página habilita el botón cuando la persona completa todo lo de ese número,
+// pero el archivo en sí lo entrega el worker solo a quien tiene la licencia
+// del Aula (la misma pregunta del candado, tengo_herramienta()). Sin la
+// licencia contesta 403 y el navegador no guarda nada. Esta carpeta va
+// también en run_worker_first (wrangler.jsonc) y en NUNCA de sw.js.
+const ARCHIVOS_CON_LICENCIA = [
+  { prefijo: "/descargas/aula-arbitraje/", herramienta: "aula-arbitraje" },
+];
 
 // Los cursos escondidos a alumnos y profesores (ver «Los cursos escondidos» en
 // docs/decisiones/cursos-y-material.md). Es la misma lista de
@@ -133,10 +194,31 @@ export default {
     // viaje de más a quien entra y Google lo cuenta como salto extra.
     if (corregida) return Response.redirect(url.toString(), 301);
 
+    // ---- La puerta corta del árbitro del Centroamericano (/m y /m/<código>) ----
+    const corto = url.pathname.match(PUERTA_CORTA);
+    if (corto) return puertaCorta(url.origin, corto[1] || "");
+
+    // ---- La tarjeta de un torneo de Pareo Integral (/t/<id>) ----
+    const torneo = url.pathname.match(TORNEO);
+    if (torneo) return tarjetaTorneo(torneo[1].toLowerCase());
+    // ---- La de un organizador (/o/<id>) y el calendario para suscribirse ----
+    const organizador = url.pathname.match(ORGANIZADOR);
+    if (organizador) return tarjetaOrganizador(organizador[1].toLowerCase());
+    if (url.pathname === CALENDARIO) return calendarioTorneos(url.searchParams.get("o"));
+    // ---- La clasificación para incrustar en otra página (/incrustar/<id>) ----
+    const incrustar = url.pathname.match(INCRUSTAR);
+    if (incrustar) return incrustarTorneo(incrustar[1].toLowerCase(), url.searchParams.get("tema") === "oscuro");
+
+    // ---- El código de las herramientas con licencia ----
+    const herramienta = Object.prototype.hasOwnProperty.call(CODIGO_CON_LICENCIA, url.pathname) ? CODIGO_CON_LICENCIA[url.pathname] : "";
+    if (herramienta) return codigoConLicencia(request, env, url.pathname, herramienta);
+    const descarga = ARCHIVOS_CON_LICENCIA.find((a) => url.pathname.startsWith(a.prefijo));
+    if (descarga) return archivoConLicencia(request, env, descarga.herramienta);
+
     if (!PROTEGIDO.test(url.pathname)) return env.ASSETS.fetch(request);
 
     // ---- El contenido de los cursos ----
-    const veredicto = await preguntar(leerCookie(request, COOKIE), Date.now(), queSePregunta(url.pathname));
+    const veredicto = await preguntar(tokenDe(request), Date.now(), queSePregunta(url.pathname));
     if (veredicto !== "pasa") return negar(request, url, veredicto);
 
     const res = await env.ASSETS.fetch(request);
@@ -149,6 +231,68 @@ export default {
   },
 };
 
+// Con una lista de herramientas, pasa con cualquiera de sus licencias.
+async function conAlgunaLicencia(request, herramientas) {
+  let veredicto = "sin_sesion";
+  for (const herramienta of [].concat(herramientas)) {
+    veredicto = await preguntar(tokenDe(request), Date.now(), { herramienta });
+    if (veredicto !== "sin_acceso") break; // pasa, o no hay sesión: no tiene sentido seguir preguntando
+  }
+  return veredicto;
+}
+
+async function archivoConLicencia(request, env, herramienta) {
+  const veredicto = await conAlgunaLicencia(request, herramienta);
+  if (veredicto === "pasa") {
+    const res = await env.ASSETS.fetch(request);
+    const copia = new Response(res.body, res);
+    copia.headers.set("Cache-Control", "private, no-cache");
+    copia.headers.append("Vary", "Cookie");
+    return copia;
+  }
+  const texto = veredicto === "sin_acceso" ? "Hace falta la licencia de la herramienta para bajar este archivo." : "Hace falta iniciar sesión para bajar este archivo.";
+  return new Response(texto, {
+    status: 403,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", Vary: "Cookie", "X-Content-Type-Options": "nosniff", "X-Archivo-Con-Licencia": veredicto },
+  });
+}
+
+async function codigoConLicencia(request, env, ruta, herramienta) {
+  const veredicto = await conAlgunaLicencia(request, herramienta);
+  if (veredicto === "pasa") {
+    const res = await env.ASSETS.fetch(request);
+    const copia = new Response(res.body, res);
+    copia.headers.set("Cache-Control", "private, no-cache");
+    copia.headers.append("Vary", "Cookie");
+    return copia;
+  }
+  const aviso = "/* " + (veredicto === "sin_acceso" ? "Hace falta la licencia" : "Hace falta iniciar sesión") +
+    " para usar esta herramienta. */\nwindow.__codigoNegado = (window.__codigoNegado || []).concat(" + JSON.stringify(ruta) + ");\n";
+  return new Response(aviso, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": "no-store",
+      Vary: "Cookie",
+      "X-Content-Type-Options": "nosniff",
+      "X-Codigo-Con-Licencia": veredicto,
+    },
+  });
+}
+
+/* La sesión, de la cookie que escribe js/supabase-client.js o, si no llegó, del
+   encabezado Authorization: Bearer que manda la página (js/clase-presentacion.js).
+   El 10/11, en un perfil de Chrome la cookie no llegaba nunca —ni recargando,
+   ni abriendo la dirección a mano— y la presentación de la clase quedaba en
+   blanco para un profe con el acceso vigente. Es el MISMO token y pasa por las
+   MISMAS preguntas: no abre nada que la cookie no abriera. Si vienen los dos,
+   gana el encabezado: la página lo acaba de leer de la sesión, y una cookie
+   vieja que quedó por ahí no puede dejarla afuera. */
+function tokenDe(request) {
+  const m = (request.headers.get("Authorization") || "").match(/^Bearer\s+(\S+)$/i);
+  return m ? m[1] : leerCookie(request, COOKIE);
+}
+
 function leerCookie(request, nombre) {
   const todas = request.headers.get("Cookie") || "";
   for (const parte of todas.split(";")) {
@@ -156,6 +300,53 @@ function leerCookie(request, nombre) {
     if (i > 0 && parte.slice(0, i).trim() === nombre) return parte.slice(i + 1).trim();
   }
   return "";
+}
+
+// ---- La firma, comprobada acá, para cuando Supabase no contesta ----
+//
+// Supabase firma los tokens con ES256 (clave asimétrica): la clave PÚBLICA
+// la publica en /auth/v1/.well-known/jwks.json y alcanza para comprobar una
+// firma sin preguntarle nada. Va escrita acá porque el caso que importa es
+// justamente Supabase caído, y ahí tampoco contestaría el jwks.json.
+//
+// SI SUPABASE ROTA LA CLAVE, esto se actualiza (copiar las claves de ese
+// jwks.json, por su "kid"). Mientras no se haga, con Supabase ARRIBA no cambia
+// nada (decide Supabase); solo con Supabase caído un token firmado con la
+// clave nueva no pasaría, y queda anotado en el registro del worker.
+const CLAVES_PUBLICAS = {
+  "31c4acf3-cac0-42b3-89ac-2f0701023673": { kty: "EC", crv: "P-256", x: "XoxM5SLmcDoMneyCtksROdfDre9sTGxvI9bJSlm5d6o", y: "tZ3XGEd_o2RLjb3BuTH4rURK1v2uJjL9eLHzbWal6Pg" },
+};
+const clavesImportadas = new Map();
+
+function bytesDe(b64url) {
+  const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+// ¿La firma del token es de verdad de Supabase? Cualquier cosa rara: no.
+async function firmaValida(token) {
+  try {
+    const [cab, cuerpo, firma] = token.split(".");
+    const h = JSON.parse(new TextDecoder().decode(bytesDe(cab)));
+    if (h.alg !== "ES256") return false;
+    const jwk = CLAVES_PUBLICAS[h.kid];
+    if (!jwk) {
+      console.error("cursos: token con una clave que el worker no conoce (kid " + h.kid + "): ¿rotó la clave de Supabase?");
+      return false;
+    }
+    let clave = clavesImportadas.get(h.kid);
+    if (!clave) {
+      clave = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      clavesImportadas.set(h.kid, clave);
+    }
+    // La firma de un JWT ES256 son r y s pegados (64 bytes): el formato que
+    // espera WebCrypto, sin convertir.
+    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, clave,
+      bytesDe(firma), new TextEncoder().encode(cab + "." + cuerpo));
+  } catch {
+    return false;
+  }
 }
 
 // Lo que dice el token de sí mismo. NO prueba nada (cualquiera escribe un
@@ -184,32 +375,36 @@ async function preguntar(token, ahora = Date.now(), que = null) {
   // más — si el formato de "iss" cambiara algún día, este chequeo no puede
   // dejar afuera a todo el mundo, que es lo que hizo el candado anterior.
   const esDeEsteProyecto = c.iss === SUPABASE_URL + "/auth/v1";
+  // Lo único que se mira cuando Supabase no contesta: que sea de este
+  // proyecto Y que la firma sea de verdad.
+  const siNoContesta = async () => (esDeEsteProyecto && await firmaValida(token)) ? "pasa" : "sin_sesion";
 
   // material/ sin carpeta de producto no es nada que se venda: no se sirve.
-  if (que && !que.producto) return "sin_acceso";
-  const clave = que ? token + "|" + que.producto : token;
+  if (que && !que.producto && !que.herramienta) return "sin_acceso";
+  const clave = que ? token + "|" + (que.herramienta ? "herramienta:" + que.herramienta : que.producto) : token;
   const visto = yaVisto.get(clave);
   if (visto && visto > ahora) return "pasa";
 
   let res;
   try {
-    res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + (que ? "puede_bajar" : "acceso_vigente"), {
+    res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + (que && que.herramienta ? "tengo_herramienta" : que ? "puede_bajar" : "acceso_vigente"), {
       method: "POST",
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
       },
-      body: que ? JSON.stringify({ p_producto: que.producto, p_basta_acceso: que.bastaAcceso }) : "{}",
+      body: que && que.herramienta ? JSON.stringify({ p_herramienta: que.herramienta })
+        : que ? JSON.stringify({ p_producto: que.producto, p_basta_acceso: que.bastaAcceso }) : "{}",
       signal: AbortSignal.timeout(4000),
     });
   } catch (e) {
     console.error("cursos: Supabase no contestó", String(e));
-    return esDeEsteProyecto ? "pasa" : "sin_sesion";
+    return siNoContesta();
   }
   if (res.status >= 500) {
     console.error("cursos: Supabase respondió " + res.status);
-    return esDeEsteProyecto ? "pasa" : "sin_sesion";
+    return siNoContesta();
   }
   // PostgREST contesta 401 a un token vencido, mal firmado o de otro proyecto.
   if (!res.ok) return "sin_sesion";
@@ -218,7 +413,7 @@ async function preguntar(token, ahora = Date.now(), que = null) {
   if (vigente === false) return "sin_acceso";
   // Un 200 que no es ni true ni false no debería pasar nunca; si pasa, es
   // Supabase contestando algo raro, y vale la misma regla que si no contesta.
-  if (vigente !== true) return esDeEsteProyecto ? "pasa" : "sin_sesion";
+  if (vigente !== true) return siNoContesta();
 
   if (yaVisto.size > 2000) yaVisto.clear();
   yaVisto.set(clave, Math.min(ahora + VALE_MS, c.exp * 1000));
@@ -289,3 +484,351 @@ a:focus-visible{outline:3px solid #a85a0d;outline-offset:2px}
 <body><main>${cuerpo}</main></body></html>`;
   return new Response(html, { status: estado, headers: { ...cabeceras, "Content-Type": "text/html; charset=utf-8" } });
 }
+
+// ---- La tarjeta de un torneo de Pareo Integral ----
+//
+// Quien comparte un torneo publicado por WhatsApp (o en las redes) manda
+// /t/<id>. WhatsApp y las redes no leen lo que va después del «#», así que el
+// enlace de siempre (torneos-pareo.html#t=…) mostraba la vista previa de la
+// portada. Acá se arma una página mínima con el nombre del torneo, sus fechas,
+// el lugar y cómo va (lo que lee la vista previa), y se manda a la página de
+// verdad. La tabla es de lectura pública: se pregunta con la clave pública,
+// como el navegador. Si Supabase no contesta, igual se manda al torneo, con la
+// tarjeta de la portada. Ver «La tarjeta al compartir un torneo» en
+// docs/decisiones/juegos-y-torneos.md.
+const TORNEO = /^\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const SITIO = "https://ajedrez-integral.com";
+const IMAGEN_TORNEO = SITIO + "/img/og-torneos-pareo.jpg";
+const ELO_TEXTO = { fide: "Válido para Elo FIDE", nacional: "Válido para Elo Nacional", no: "No varía el Elo" };
+
+const escaparHtml = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// «22 de octubre de 2026»: un día de calendario, leído al mediodía de Costa Rica.
+function diaTexto(dia, conAnio) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return "";
+  return new Date(dia + "T12:00:00-06:00").toLocaleDateString("es-CR", Object.assign({ timeZone: "America/Costa_Rica", day: "numeric", month: "long" }, conAnio ? { year: "numeric" } : {}));
+}
+
+// La línea de la vista previa: las fechas, el lugar, cómo va y si da Elo.
+function resumenTorneo(x) {
+  const fin = x.fin && x.fin > x.fecha ? x.fin : "";
+  // «Del 22 al 24 de octubre de 2026»; si cambia de mes, los dos meses.
+  const mismoMes = fin && fin.slice(0, 7) === x.fecha.slice(0, 7);
+  const desde = mismoMes ? String(Number(x.fecha.slice(8))) : diaTexto(x.fecha, fin && fin.slice(0, 4) !== x.fecha.slice(0, 4));
+  const fechas = !x.fecha ? "" : fin ? "Del " + desde + " al " + diaTexto(fin, true) : diaTexto(x.fecha, true);
+  const como = !x.jugadores ? "Próximamente" : !x.rondas ? x.jugadores + " inscritos"
+    : "Ronda " + x.rondas + (x.rondas_total ? " de " + x.rondas_total : "") + " · " + x.jugadores + " participantes";
+  return [fechas, x.lugar, como, ELO_TEXTO[x.elo], x.ritmo].filter(Boolean).join(" · ");
+}
+
+async function tarjetaTorneo(id) {
+  const destino = "/torneos-pareo.html#t=" + id;
+  let x = null;
+  try {
+    const res = await fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=nombre,evento,lugar,fecha,rondas,rondas_total,jugadores,fin:datos-%3E%3EfechaFin,ritmo:datos-%3E%3Eritmo,elo:datos-%3E%3EvalidoElo&id=eq." + id, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, Accept: "application/json" },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) x = (await res.json())[0] || null;
+  } catch (e) {
+    console.error("torneo: Supabase no contestó", String(e));
+  }
+  const titulo = x ? x.nombre + (x.evento && x.evento !== x.nombre ? " — " + x.evento : "") : "Torneos en Pareo Integral";
+  const resumen = x ? resumenTorneo(x) : "Las rondas, los resultados y la clasificación de los torneos publicados con Pareo Integral.";
+  return paginaTarjeta({ titulo, resumen, destino, propia: SITIO + "/t/" + id, alt: "Pareo Integral: torneos de ajedrez en vivo. ajedrez-integral.com" });
+}
+
+// La página mínima que leen las vistas previas: el título, la línea, la
+// imagen de Pareo Integral, y de inmediato a la página de verdad. Sin
+// <script>: su CSP no lo dejaría.
+function paginaTarjeta({ titulo, resumen, destino, propia, alt }) {
+  const t = escaparHtml(titulo), r = escaparHtml(resumen), d = escaparHtml(destino);
+  const html = `<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${t} | Pareo Integral</title>
+<meta name="description" content="${r}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ajedrez Integral · Pareo Integral">
+<meta property="og:locale" content="es_CR">
+<meta property="og:title" content="${t}">
+<meta property="og:description" content="${r}">
+<meta property="og:url" content="${escaparHtml(propia)}">
+<meta property="og:image" content="${IMAGEN_TORNEO}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${escaparHtml(alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${SITIO}${d}">
+<meta http-equiv="refresh" content="0;url=${d}">
+</head><body>
+<p><a href="${d}">Ver ${t}</a></p>
+</body></html>`;
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      // Corto: lo que cambia es «Ronda 3 de 7».
+      "Cache-Control": "public, max-age=300",
+      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    },
+  });
+}
+
+// ---- La tarjeta de un organizador (/o/<id>) ----
+//
+// Lo mismo que la de un torneo, para la página de quien organiza
+// (torneos-pareo.html#o=<id>): su nombre, si tiene el sello y cuántos torneos
+// publicó. Ver «La tarjeta del organizador y el calendario para suscribirse»
+// en docs/decisiones/juegos-y-torneos.md.
+const ORGANIZADOR = /^\/o\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const LECTURA = { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, Accept: "application/json" };
+
+async function tarjetaOrganizador(id) {
+  const destino = "/torneos-pareo.html#o=" + id;
+  let o = null, cuantos = null;
+  try {
+    const [res, cuenta] = await Promise.all([
+      fetch(SUPABASE_URL + "/rest/v1/pareo_organizadores?select=nombre,verificado&id=eq." + id, { headers: LECTURA, signal: AbortSignal.timeout(3000) }),
+      // Solo la cuenta: «0-0/12» en Content-Range.
+      fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=id&organizador_id=eq." + id, { headers: Object.assign({ Prefer: "count=exact", Range: "0-0" }, LECTURA), signal: AbortSignal.timeout(3000) }),
+    ]);
+    if (res.ok) o = (await res.json())[0] || null;
+    const total = /\/(\d+)$/.exec(cuenta.headers.get("content-range") || "");
+    if (total) cuantos = Number(total[1]);
+  } catch (e) {
+    console.error("organizador: Supabase no contestó", String(e));
+  }
+  const titulo = o ? o.nombre : "Torneos en Pareo Integral";
+  const resumen = o
+    ? [o.verificado ? "Organizador verificado" : "", cuantos == null ? "" : cuantos === 1 ? "1 torneo publicado" : cuantos + " torneos publicados", "Sus próximos torneos y los resultados en Pareo Integral"].filter(Boolean).join(" · ")
+    : "Las rondas, los resultados y la clasificación de los torneos publicados con Pareo Integral.";
+  return paginaTarjeta({ titulo, resumen, destino, propia: SITIO + "/o/" + id, alt: "Pareo Integral: torneos de ajedrez en vivo. ajedrez-integral.com" });
+}
+
+// ---- La puerta corta del árbitro del Centroamericano (/m y /m/<código>) ----
+//
+// Una tablet sin cámara ni WhatsApp no puede abrir el enlace largo del árbitro ni su QR. Con esto escribe «ajedrez-integral.com/m»
+// (o «…/m/K7M2-9QXA») y llega a su mesa: el código de 8 caracteres de su enlace, que le da la organización, se canjea por el acceso en la
+// Edge Function centroamericano-codigo (con freno de intentos). El worker NO mira la base: solo manda a la página del árbitro con el código
+// en el «#» (que el navegador no manda a ningún servidor, así que no queda en ningún registro después de esta visita). Ver «El código
+// corto del árbitro» en docs/decisiones/juegos-y-torneos.md.
+const PUERTA_CORTA = /^\/m(?:\/((?:[A-Za-z0-9 -]|%20){0,24}))?\/?$/;
+function puertaCorta(origen, texto) {
+  let codigo = "";
+  try { codigo = decodeURIComponent(texto); } catch (e) { codigo = texto; }
+  codigo = codigo.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: origen + "/centroamericano-arbitro.html" + (codigo ? "#c=" + codigo : ""),
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
+// ---- El calendario para suscribirse (/calendario/torneos.ics) ----
+//
+// Los próximos torneos de Torneos en Pareo Integral y los de
+// ajedrezcostarica.com, como un calendario al que la app del celular se
+// suscribe y vuelve a leer sola. Con ?o=<id>, solo los de ese organizador.
+// Son días enteros, igual que «Agregar a mi calendario» de cada torneo, con
+// los mismos UID: quien ya lo había agregado no lo ve dos veces. El texto lo
+// arma igual que js/calendario-ics.js (armarDias); verificar-worker.js
+// compara las dos salidas línea por línea, porque el worker no puede
+// importar ese archivo.
+const CALENDARIO = "/calendario/torneos.ics";
+const ZONA_CR = "America/Costa_Rica";
+const diaCR = (x) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_CR }).format(x instanceof Date ? x : new Date(x));
+const ELO_LARGO_CAL = { fide: "Válido para Elo FIDE", ambos: "Válido para Elo FIDE y Nacional", nacional: "Válido solo para Elo Nacional", no: "No varía el Elo" };
+
+function icsEscapar(t) {
+  return String(t == null ? "" : t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+function icsDoblar(linea) {
+  const bytes = (x) => new TextEncoder().encode(x).length;
+  if (bytes(linea) <= 75) return linea;
+  const trozos = [];
+  let actual = "", limite = 75;
+  for (const ch of linea) {
+    if (bytes(actual + ch) > limite) { trozos.push(actual); actual = ""; limite = 74; }
+    actual += ch;
+  }
+  trozos.push(actual);
+  return trozos.join("\r\n ");
+}
+function diaSiguienteCal(dia) {
+  const [y, m, d] = dia.split("-").map(Number);
+  const x = new Date(Date.UTC(y, m - 1, d + 1));
+  const dos = (n) => String(n).padStart(2, "0");
+  return x.getUTCFullYear() + "-" + dos(x.getUTCMonth() + 1) + "-" + dos(x.getUTCDate());
+}
+const DIA_CAL = /^\d{4}-\d{2}-\d{2}$/;
+// Fuentes de afuera apagadas por ahora (la misma lista que en
+// js/torneos-pareo-pagina.js): desde el 12/11/2026, los de
+// ajedrezcostarica.com no entran al calendario hasta nuevo aviso.
+const FUENTES_OCULTAS = ["ajedrezcostarica"];
+function armarCalendario(nombre, eventos, ahora) {
+  const stamp = (ahora || new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ajedrez Integral//Mi calendario//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsEscapar(nombre), "X-WR-TIMEZONE:" + ZONA_CR,
+    "BEGIN:VTIMEZONE", "TZID:" + ZONA_CR, "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:-0600", "TZOFFSETTO:-0600", "TZNAME:CST", "END:STANDARD", "END:VTIMEZONE",
+    // Que la app lo vuelva a leer dos veces al día.
+    "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H"];
+  for (const e of eventos) {
+    if (!e || !DIA_CAL.test(e.desde || "")) continue;
+    const hasta = DIA_CAL.test(e.hasta || "") && e.hasta >= e.desde ? e.hasta : e.desde;
+    l.push("BEGIN:VEVENT", "UID:" + e.uid, "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + e.desde.replace(/-/g, ""),
+      "DTEND;VALUE=DATE:" + diaSiguienteCal(hasta).replace(/-/g, ""),
+      "SUMMARY:" + icsEscapar(e.resumen));
+    if (e.lugar) l.push("LOCATION:" + icsEscapar(e.lugar));
+    if (e.descripcion) l.push("DESCRIPTION:" + icsEscapar(e.descripcion));
+    if (e.url) l.push("URL:" + e.url);
+    if (e.aviso) l.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + icsEscapar(e.resumen), "TRIGGER:" + e.aviso, "END:VALARM");
+    l.push("END:VEVENT");
+  }
+  l.push("END:VCALENDAR");
+  return l.map(icsDoblar).join("\r\n") + "\r\n";
+}
+
+// Los eventos, de las dos tablas públicas. Un torneo de Pareo Integral entra
+// si su último día es hoy o después; los de afuera, igual.
+async function eventosCalendario(org, ahora) {
+  const hoy = diaCR(ahora);
+  const hace = diaCR(new Date(ahora.getTime() - 31 * 86400000));
+  const propios = fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=id,nombre,evento,lugar,fecha,fin:datos-%3E%3EfechaFin,ciudad:datos-%3E%3Eciudad,elo:datos-%3E%3EvalidoElo,ritmo:datos-%3E%3Eritmo,hora:datos-%3Eanuncio-%3E%3Ehora"
+    + "&fecha=gte." + hace + (org ? "&organizador_id=eq." + org : "") + "&order=fecha.asc&limit=500", { headers: LECTURA, signal: AbortSignal.timeout(5000) });
+  // Los de afuera que ya están publicados en Pareo Integral (repetido_de) no
+  // van dos veces: public.torneos_externos_lista los marca.
+  const afuera = org ? null : fetch(SUPABASE_URL + "/rest/v1/rpc/torneos_externos_lista", {
+    method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, LECTURA), body: "{}", signal: AbortSignal.timeout(5000) });
+  const [a, b] = await Promise.all([propios, afuera]);
+  if (!a.ok || (b && !b.ok)) throw new Error("Supabase contestó " + a.status + (b ? "/" + b.status : ""));
+  const eventos = [];
+  for (const x of await a.json()) {
+    const hasta = DIA_CAL.test(x.fin || "") && x.fin >= x.fecha ? x.fin : x.fecha;
+    if (!DIA_CAL.test(x.fecha || "") || hasta < hoy) continue;
+    const enlace = SITIO + "/t/" + x.id;
+    eventos.push({ uid: "torneo-" + x.id + "@ajedrez-integral.com", desde: x.fecha, hasta: x.fin, resumen: x.nombre, lugar: x.ciudad || x.lugar || "",
+      descripcion: [x.evento && x.evento !== x.nombre ? x.evento + "." : "", x.hora ? "Empieza a las " + x.hora + "." : "", x.ritmo ? "Ritmo: " + x.ritmo + "." : "",
+        ELO_LARGO_CAL[x.elo] ? ELO_LARGO_CAL[x.elo] + "." : "", "Rondas y resultados: " + enlace].filter(Boolean).join(" "),
+      url: enlace, aviso: "-PT15H" });
+  }
+  if (b) for (const x of await b.json()) {
+    if (x.repetido_de) continue;
+    const desde = x.inicio ? diaCR(x.inicio) : "", hasta = x.fin ? diaCR(x.fin) : desde;
+    if (!desde || hasta < hoy) continue;
+    // Solo direcciones de las dos fuentes, nunca otra que llegue en la fila.
+    const fuente = /^https:\/\/ajedrezcostarica\.com\/es\/tournaments\/\d+$/.test(x.url || "") ? "ajedrezcostarica"
+      : /^https:\/\/chess-results\.com\/tnr\d+\.aspx\?lan=2$/.test(x.url || "") ? "chess-results" : "";
+    if (!fuente || FUENTES_OCULTAS.includes(fuente)) continue;
+    eventos.push({ uid: fuente + "-" + x.id_externo + "@ajedrez-integral.com", desde, hasta, resumen: x.titulo,
+      lugar: [x.lugar, x.provincia].filter(Boolean).join(", "),
+      descripcion: [x.organizador ? "Organiza: " + x.organizador + "." : "", ELO_LARGO_CAL[x.elo] ? ELO_LARGO_CAL[x.elo] + "." : "", "Inscripción y detalles: " + x.url].filter(Boolean).join(" "),
+      url: x.url, aviso: "-PT15H" });
+  }
+  return eventos.sort((p, q) => p.desde.localeCompare(q.desde));
+}
+
+async function calendarioTorneos(org) {
+  const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (org != null && !ID.test(org)) return new Response("Ese organizador no existe.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const ahora = new Date();
+  let eventos, nombre = "Torneos de ajedrez en Costa Rica";
+  try {
+    eventos = await eventosCalendario(org ? org.toLowerCase() : null, ahora);
+    if (org) {
+      const r = await fetch(SUPABASE_URL + "/rest/v1/pareo_organizadores?select=nombre&id=eq." + org.toLowerCase(), { headers: LECTURA, signal: AbortSignal.timeout(3000) });
+      const o = r.ok ? (await r.json())[0] : null;
+      if (!o) return new Response("Ese organizador no existe.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      nombre = "Torneos de " + o.nombre;
+    }
+  } catch (e) {
+    // La app se queda con lo que ya tenía y vuelve a intentar más tarde.
+    console.error("calendario: Supabase no contestó", String(e));
+    return new Response("No se pudo leer la lista de torneos. Intenta más tarde.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Retry-After": "3600" } });
+  }
+  return new Response(armarCalendario(nombre, eventos, ahora), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": 'inline; filename="torneos.ics"',
+      "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+
+// ---- La clasificación para incrustar en otra página (/incrustar/<id>) ----
+//
+// Un club pega un <iframe> con esta dirección en su página y muestra la
+// clasificación de su torneo, que se pone al día sola. Es la ÚNICA página del
+// sitio que otra puede meter en un iframe: todas las demás llevan
+// frame-ancestors 'self' (_headers), y por eso la arma el worker con sus
+// propias cabeceras en vez de ser un archivo más. Trae el torneo ya leído
+// (JSON que no se ejecuta, con «<» escapado) y js/pareo-incrustar.js lo pinta
+// con los mismos módulos de Pareo Integral. Se vuelve a pedir cada minuto
+// (meta refresh). Ver «La clasificación para incrustar en otra página» en
+// docs/decisiones/juegos-y-torneos.md.
+const INCRUSTAR = /^\/incrustar\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const SCRIPTS_INCRUSTAR = ["hora-cr.js", "ritmo-control.js", "pareo/torneo.js", "pareo/desempates.js", "pareo/equipos.js", "pareo/grupos.js", "pareo/premios.js", "pareo/evento.js", "pareo-incrustar.js"];
+// Los colores con su contraste medido (WCAG AA): texto 14,6:1 y notas 6,1:1
+// sobre blanco; en oscuro, 13,3:1 y 8,9:1 sobre #102a43.
+const ESTILO_INCRUSTAR = `
+:root{--fondo:#ffffff;--texto:#102a43;--nota:#486581;--linea:#d9e2ec}
+.oscuro{--fondo:#102a43;--texto:#f0f4f8;--nota:#bcccdc;--linea:#334e68}
+*{box-sizing:border-box}html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:15px;line-height:1.4}
+main{padding:12px}h1{font-size:1.15rem;margin:0}.sub,.nota,.pie,.inst{color:var(--nota);font-size:.85rem}.sub{margin:2px 0 10px}
+table{width:100%;border-collapse:collapse}caption{text-align:left;font-weight:700;margin-bottom:4px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--linea);text-align:left;vertical-align:top}.num{text-align:right;white-space:nowrap}.fuerte{font-weight:700}
+.inst{display:block}a{color:var(--texto);text-decoration:underline;text-underline-offset:2px}a:focus-visible{outline:3px solid #f0b429;outline-offset:2px;border-radius:2px}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}`;
+
+async function incrustarTorneo(id, oscuro) {
+  let x = null, fallo = false;
+  try {
+    const res = await fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=id,nombre,evento,lugar,fecha,datos&id=eq." + id, { headers: LECTURA, signal: AbortSignal.timeout(4000) });
+    if (res.ok) x = (await res.json())[0] || null; else fallo = true;
+  } catch (e) {
+    fallo = true;
+    console.error("incrustar: Supabase no contestó", String(e));
+  }
+  const datos = x ? JSON.stringify(x).replace(/</g, "\\u003c") : "";
+  const mensaje = x ? "Cargando…" : fallo ? "No se pudo leer el torneo. Se vuelve a intentar en un minuto." : "Este torneo no está publicado en Pareo Integral.";
+  const html = `<!DOCTYPE html>
+<html lang="es"${oscuro ? ' class="oscuro"' : ""}><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escaparHtml(x ? x.nombre : "Pareo Integral")} | Pareo Integral</title>
+<meta name="robots" content="noindex">
+${x || fallo ? '<meta http-equiv="refresh" content="60">' : ""}
+<style>${ESTILO_INCRUSTAR}</style>
+</head><body>
+<main id="pi-inc" aria-live="polite"><p class="nota">${escaparHtml(mensaje)}</p></main>
+${x ? `<script type="application/json" id="pi-inc-datos">${datos}</script>
+${SCRIPTS_INCRUSTAR.map((f) => `<script src="/js/${f}"></script>`).join("\n")}` : ""}
+</body></html>`;
+  return new Response(html, {
+    status: x ? 200 : fallo ? 503 : 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=30",
+      // frame-ancestors *: cualquier página la puede mostrar en un iframe. Y
+      // nada de X-Frame-Options (si lo trajera, el navegador no la mostraría).
+      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors *",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    },
+  });
+}
+
+/*! rev bfb5bbb0d2d82f9f */

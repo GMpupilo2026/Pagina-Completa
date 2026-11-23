@@ -32,12 +32,16 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".sql")).sort()) {
   const m = sql.match(/function\s+public\.protect_game_state_teacher_columns\(\)[\s\S]*?\$(\w*)\$([\s\S]*?)\$\1\$/i);
   if (!m) continue;
   const cols = new Set([...m[2].matchAll(/new\.(\w+)\s*:=\s*old\.\1\b/gi)].map((x) => x[1].toLowerCase()));
-  versiones.push({ f, cols });
+  // Una columna que la MISMA migración borra de game_state ya no se le puede
+  // abrir a nadie: dejar de nombrarla no es perderla (llamada_libre, que
+  // reemplazó llamada_modo minutos después de crearla).
+  const borradas = new Set([...sql.matchAll(/alter\s+table\s+public\.game_state\s+drop\s+column\s+(?:if\s+exists\s+)?(\w+)/gi)].map((x) => x[1].toLowerCase()));
+  versiones.push({ f, cols, borradas });
 }
 if (versiones.length < 2) mal(`se esperaban varias versiones de la función, hay ${versiones.length}`);
 for (let i = 1; i < versiones.length; i++) {
   const antes = versiones[i - 1], ahora = versiones[i];
-  const perdidas = [...antes.cols].filter((c) => !ahora.cols.has(c));
+  const perdidas = [...antes.cols].filter((c) => !ahora.cols.has(c) && !ahora.borradas.has(c));
   if (perdidas.length) mal(`${ahora.f} ya no le devuelve al alumno ${perdidas.join(", ")} (lo hacía ${antes.f})`);
 }
 const ultima = versiones[versiones.length - 1];
@@ -49,11 +53,13 @@ if (ultima) {
 if (!fallos) bien(`${versiones.length} versiones, ninguna abre lo que la anterior cerraba; la última protege ${ultima.cols.size} columnas`);
 
 console.log("\n=== Con un solo color, la pantalla no ofrece lo que la base rechaza ===");
-const js = fs.readFileSync(path.join(RAIZ, "js", "sesion.js"), "utf8");
+const js = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
 const cuerpo = (nombre) => {
   const i = js.indexOf(`function ${nombre}(`);
   if (i < 0) return null;
-  return js.slice(i, js.indexOf("\n        }\n", i));
+  const sangria = js.slice(js.lastIndexOf("\n", i) + 1, i).replace(/\S.*$/, "");
+  const m = new RegExp("\\n" + sangria + "}\\n").exec(js.slice(i));
+  return js.slice(i, m ? i + m.index : -1);
 };
 const reescribir = cuerpo("puedeReescribirPartida");
 if (!reescribir || !/activePlayerColor === "both"/.test(reescribir)) mal("puedeReescribirPartida() no exige el control de los dos colores");
@@ -68,3 +74,5 @@ if (!fallos) bien("«Deshacer» solo la jugada propia y «Jugar desde aquí» so
 
 console.log(fallos ? "\n" + fallos + " comprobación(es) fallaron" : "\nTodo bien.");
 process.exit(fallos ? 1 : 0);
+
+/*! rev bfb5bbb0d2d82f9f */

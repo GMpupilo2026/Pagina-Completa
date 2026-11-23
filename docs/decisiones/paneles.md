@@ -220,6 +220,32 @@ lista, y el resto se acomoda solo.
   las últimas dos semanas en el que no se inscribió. Los retos se cuentan con
   `head` (sin traer filas); lo que ve lo decide la RLS de siempre
   (`desafios_select`, `tournaments_select`: los torneos de SUS profes).
+  **Un torneo por inscribirse también alumbra** (21/11/2026, a pedido de
+  Óscar: «así entran más rápido»). La frase sola, entre tantas tarjetas, se
+  pasaba de largo, y los torneos se llenan en pocos días: la tarjeta lleva el
+  mismo borde que con un reto, y en el panel jornada la sala «Competir» dice
+  «¡Inscríbete!» con el nombre del torneo y un borde naranja que late
+  (quieto con `prefers-reduced-motion`; el naranja `#e8590c` da 5,1:1 contra
+  el fondo que queda detrás de la sala). Alumbra **solo** mientras no se
+  inscribió: inscrito dice «Juegas «X»» y queda quieta, porque un brillo que
+  no se apaga deja de decir nada. Hay **una sola consulta**: la de
+  `avisosDeCompetir()` en `js/clases.js`, que deja el resultado en
+  `window.AvisoCompetir` y avisa con el evento `competir:aviso`;
+  `marcarCompetir()` de `js/panel-jornada.js` solo pinta, y lee lo guardado
+  al armarse por si la consulta contestó antes. «¡Inscríbete!» va a 1,3rem: a
+  1,8rem medía 161 px y la sala deja 130, y se cortaba. Lo revisa
+  `verificar-panel-jornada.js` (abierta, inscrito y sin torneo).
+  **También con los de Pareo Integral**, pero solo de **organizadores
+  verificados** (lo eligió Óscar el mismo día): los de Pareo son públicos para
+  todo el país, y con todos la sala alumbraría siempre. Si no hay uno de su
+  profe, `torneoPareoAbierto()` pide `pareo_lista` con `p_abierta` y
+  `p_verificado` —la misma lista que arma la base para `torneos-pareo.html`—
+  y la hora de cierre la mira `InscripcionEvento.estado`, el módulo de esa
+  página, que se carga **solo si hay alguno** (36 KB que el panel de todos no
+  necesita). La sala dice «en Pareo Integral» y lleva directo a
+  `torneos-pareo.html#t=…`, donde está el formulario. Como la inscripción de
+  Pareo no pide cuenta, no hay cómo saber si ya se inscribió: alumbra mientras
+  esté abierta. El de su profe va primero: es el que lo espera a él.
 - **El final del panel, en tarjetas chicas.** «Tu cuenta» (Configuración,
   Informes, Logros, justificar una ausencia y la encuesta) no se usa todos los
   días y eran tres filas de tarjetas grandes al final. Al alumno le van en
@@ -300,6 +326,8 @@ lista, y el resto se acomoda solo.
   lo que la RLS ya le deja leer, sin nada que guardar aparte. «Nuevo» es lo
   llegado desde la última vez que la abrió en este aparato
   (`panel_campana_vista_v1`); la primera vez, lo de la última semana.
+  También la prueba de estilo a los tres meses (ver «Los avisos de la prueba
+  de estilo» en entrenamiento.md), con la fecha del día en que se cumplieron.
 - **El panel del profe, con la misma mano.** Sus grupos se pliegan en el
   celular como los del alumno (menos la clase en vivo y «Tu cuenta», que va en
   tarjetas chicas), y arriba sale «Lo que más usas»: como lo que hace quien da
@@ -1851,6 +1879,10 @@ nombres cada una; abajo, la tabla del registro de clases abierta. Ahora mide
   el registro» (`aria-expanded`). Lo que deja abierto se recuerda en
   `panel_grupos_abiertos_v1`, como los grupos. Se sigue pidiendo igual: el
   resumen sale de la misma consulta.
+- **El alumno que ya jugó 5 partidas con su apertura recomendada**
+  (`estiloSeguimiento`, a vigilar, solo si tiene Informes): lleva a
+  `informes.html?tema=estilo` y se va con «Ya lo vi» o cuando mira «¿Cómo le
+  fue?». Ver «Los avisos de la prueba de estilo» en entrenamiento.md.
 - Lo prueban `pruebaUrgenteProfesora` (la campana, su número, lo de adentro,
   todo al día y sin supervisión), `pruebaSemanaProfesora` («Ver quiénes»),
   `pruebaPlegables` y `pruebaRegistro` (plegado, abrir y que se recuerde) en
@@ -2140,8 +2172,9 @@ lo mismo para cualquier rival, activable profesor por profesor desde
 administración.
 
 **Quién puede lo decide la base.** `puedo_preparar_rivales()` dice que sí a
-quien administra y a los profesores que están en
-`preparacion_rivales_profesores`. Esa tabla no tiene política de escritura: la
+quien administra, a los profesores que están en
+`preparacion_rivales_profesores` y al alumno que la canjeó por 15 000 puntos
+(ver «Desbloquearla con 15 000 puntos»). Esa tabla no tiene política de escritura: la
 escribe `activar_preparacion_rivales()`, que exige administrar, exige que la
 cuenta sea de un profesor y **devuelve cómo quedó**, leído de la tabla. El
 interruptor de `admin.html#preparacion` (`js/admin-preparacion.js`) pinta eso,
@@ -2166,7 +2199,8 @@ las pruebe Node sin navegador. Decisiones que no se ven:
   1.d4 Cf6 2.c4 e6 y 1.c4 e6 2.d4 Cf6 son el mismo nodo y cuentan juntas. Ver
   «La base de la preparación: etapa 1».
 - **Nada se decide con pocas partidas.** Una línea cuenta desde `minimo()`
-  partidas (el 1 % del archivo, entre 4 y 30). Para elegir qué jugarle, la
+  partidas (el 1 % del archivo, entre 4 y 30; con menos de 30 partidas en
+  total, desde 2: ver «Rivales sin partidas en línea»). Para elegir qué jugarle, la
   puntuación se «encoge» hacia su promedio con 8 partidas imaginarias: 3 de 3
   no es 100 %. Una línea es fuerte o débil cuando se aparta de su promedio con
   ese color más de lo que explica el azar (z de ±1,28 y al menos 5 puntos). La
@@ -2268,7 +2302,7 @@ Chess.com del rival y con qué color va a jugar. Se entra también desde
 Competir («Prepara tu próxima partida»).
 
 - **Es la misma preparación, con lo mismo.** Las partidas se bajan con
-  `PreparacionDescarga` (las últimas 300), se analizan con
+  `PreparacionDescarga` (las últimas 300, o 1000 si lo elige), se analizan con
   `PreparacionAnalisis.analizar()` y el plan sale de `planDelAlumno()`: lo
   mismo que le llega cuando se lo manda el profe. Por eso se pinta con
   `pintarPlan()`, se entrena con `montarEntrenamiento()` y se juega con
@@ -2295,11 +2329,99 @@ Competir («Prepara tu próxima partida»).
   cuándo, cuánto saca con cada color, su Elo y, del lado que le toca, sus
   jugadas más repetidas. Con pocas partidas lo dice. Si con ese color juega
   muy poco para un plan, lo dice y no pinta nada.
+- **Tres fuentes, que se juntan como un solo jugador** (se pidió que fuera
+  más completo: tenía una sola cuenta y 300 partidas). Además de la cuenta,
+  en «¿Tiene otra cuenta, o tienes sus partidas en un archivo?»:
+  - **sus otras cuentas**, en el otro sitio o en el mismo: se bajan una tras
+    otra y toman el nombre de la primera (`unirCuentas()`, lo mismo que en la
+    del profesor). Si una de las otras falla, se dice en «Lo que juega» y se
+    sigue; si falla la primera, se para;
+  - **un archivo PGN**, para el rival de torneo que no juega en línea. Se lee
+    al elegirlo (ahí se cargan los módulos del análisis) para preguntar
+    **quién es el rival en ese archivo**; con archivo no hace falta usuario. Si
+    hay las dos cosas, ese nombre va como «también es él» (`filtros.tambien`).
+    El plan de un archivo lleva el id `propio:pgn:<nombre>:<lado>`.
+  - El subtítulo dice de dónde salieron («78 partidas suyas (de Lichess y
+    Chess.com)»); con una sola cuenta sigue diciendo «sus últimas N partidas
+    de Lichess».
+  - Lo usado se recuerda en `plan_propio_ultimo_v1` **solo si se usó** (la
+    otra cuenta, las 1000): quien prepara con una cuenta ve lo de siempre.
+- **«Qué hacer contra él», también para el alumno.** Debajo de «Lo que
+  juega» va la misma tarjeta del profesor (`PreparacionPintar.resumen()`),
+  **solo del color que le toca** (`soloLado`) y «En toda la partida»: el
+  reloj, cómo pierde, sus finales, su táctica, con «Practicar…» hacia
+  Entrenamiento. Sin Stockfish y sin la hoja para imprimir. «Ver» abre la
+  línea en el tablero del plan. Con pocas partidas (menos de 30), después del
+  plan van **sus partidas, una por una** (`PreparacionPintar.partidas()`).
+  - `js/preparacion-resumen.js` se carga en esa página ANTES que el análisis
+    (que llega recién al preparar): por eso busca `PreparacionAnalisis` al
+    usarlo y no al cargarse. Sin eso, el resumen reventaba con «null» y no se
+    pintaba nada.
+  - El pintor recuerda las opciones de la ÚLTIMA llamada
+    (`opcionesActuales`), y los botones las leen al tocarlos: el plan, el
+    resumen y las partidas se pintan con el MISMO objeto de opciones. Con
+    uno distinto por llamada, «Ver» del resumen deja de andar cuando se pinta
+    lo siguiente, sin dar ningún error hasta que alguien lo toca.
+  - Lo prueba `pruebaPropioMas`: las dos cuentas pedidas a cada sitio y
+    juntadas, el resumen de un solo color, el archivo solo (sin pedir nada a
+    ningún sitio), quién es el rival en el archivo y las partidas una por una.
 - Lo prueba `verificar-preparacion-rivales.js` (`pruebaPropio`) con el mismo
   Lichess de mentira: el usuario inválido no se pide, el que no existe se
   dice, a Lichess solo va el usuario con el tope de 300, el plan con blancas y
   con negras, «Lo que juega», que se puede entrenar, que no se inserta nada
   del plan ni del análisis y que el formulario recuerda al último rival.
+
+### Desbloquearla con 15 000 puntos
+
+Se pidió que los alumnos pudieran abrir la herramienta del profesor ganándose
+15 000 Puntos Ajedrez, y que a administración le llegara un aviso cuando
+alguien lo logra. Entre «tener un saldo de 15 000», «haber ganado 15 000 en
+total» y «canjearla en la tienda», el dueño eligió **el canje**: el alumno
+gasta los 15 000 en la tienda de puntos (`puntos-tienda.html`). Con el saldo,
+al salir nadie la tenía (el saldo más alto era 12 723); con lo ganado en total,
+dos alumnos la habrían tenido apenas salía.
+
+- **Es un premio más del catálogo**: `herramienta_preparacion_rivales`,
+  categoría «contenido», el tipo nuevo `herramienta` (con
+  `parametros.herramienta = 'preparacion_rivales'`), 15 000 puntos y un solo
+  canje por persona. Se canjea con `canjear_premio()` de siempre, que valida
+  el saldo con su candado y descuenta. No se puede regalar: `regalar_premio()`
+  solo deja cosméticos, ventajas de entrenamiento y regalos.
+- **El canje ES el permiso.** `puedo_preparar_rivales()` suma una tercera vía:
+  tener ese canje en `premios_canjeados`. No hay una tabla aparte que se pueda
+  desfasar, y la política de insert de `preparaciones_rival`, que ya preguntaba
+  a esa función, deja guardar análisis al alumno sin tocarla. A diferencia del
+  profesor activado, administración no se la puede apagar desde el interruptor:
+  la pagó.
+- **Quien ya la tiene no la compra.** El trigger
+  `interno.al_desbloquear_herramienta()` (AFTER INSERT en `premios_canjeados`)
+  rechaza el canje de quien administra o de un profesor activado; el error
+  deshace el canje entero, puntos incluidos.
+- **El aviso a administración** lo manda ese mismo trigger con `avisar_push()`
+  a cada cuenta que administra («Desbloquearon la preparación de rivales»,
+  con el nombre y los puntos), y lleva a `admin.html#preparacion`. Un aviso
+  que no sale no deshace el canje. Lo que queda es la lista «Alumnos que la
+  desbloquearon con puntos» de esa sección (`js/admin-preparacion.js`, que lee
+  los canjes) y la bitácora de auditoría, porque `premios_canjeados` ya tenía
+  su `interno.auditar()`.
+- **La puerta del alumno** es Competir: la tarjeta «Preparación de rivales»
+  (`js/competir.js`, `mostrarPreparacion()`) abre la herramienta a quien
+  puede, y al alumno que todavía no la tiene le dice que se desbloquea con
+  15 000 puntos y lo lleva a la tienda. Un profesor sin activar no ve la
+  tarjeta: a él se la activa administración. En «Mis premios», el premio
+  canjeado trae «Abrir la herramienta» (`HERRAMIENTAS` de `js/puntos.js`).
+  En la página, el alumno sin el canje ve cómo se desbloquea y no el «pídesela
+  a la administración» del profesor.
+- **En la página, el alumno no ve lo que es de dar clase**: «Mandárselo a un
+  alumno» y «Guardar en Archivos» no se pintan (`alMandar`/`alArchivar` van
+  nulos), y el cruce es con SUS partidas: «Cruzarlo con tus partidas», «Tú
+  contra él», «tú juegas…» (`paraElAlumno` en `js/preparacion-pintar.js`).
+  Alumno es quien no es profesor ni administra.
+- Lo prueba `verificar-preparacion-rivales.js` (`pruebaAlumnoConPuntos`): el
+  alumno sin el canje ve el aviso de la tienda; con él, la herramienta sin
+  «Mandárselo a un alumno» ni «Guardar en Archivos» y con el cruce en «tus
+  partidas». Y sin navegador, que la migración dé el permiso por el canje,
+  rechace a quien ya la tiene y avise a quien administra.
 
 ### La base de la preparación: etapa 1
 
@@ -3578,6 +3700,158 @@ cuánto saca). Se toca una jugada y se avanza; con ◀ del tablero se vuelve.
   da sus primeras jugadas desde el lado de las negras, que dice dónde ya no se
   repite nada y que un análisis viejo avisa que no tiene árbol.
 
+### Su ficha, el índice y las barras
+
+Se pidió mejorar cómo se ve la herramienta y los datos que da (sin pensarla
+para el Modo Adaptado: los textos y las tablas siguen accesibles, pero no se
+diseñó para él). Mirada con 500 partidas reales de Lichess, lo que más
+costaba era encontrar las cosas: el tablero entero del árbol y el cruce con el
+alumno iban antes de «Qué hacer contra él», las cifras quedaban en el tercer
+lugar y todo eran tablas de texto. Cambió:
+
+- **«Su ficha», arriba de todo** (`pintarFicha()`, en `#ficha`, fuera de
+  `#resultado-cuerpo`): cuánto saca en total, con blancas y con negras, cada
+  uno con la barra de ganadas, tablas y perdidas (los tres tonos de la del
+  árbol) y las cifras escritas; su Elo en cada ritmo; y sus últimas 10
+  partidas con la racha en que viene. Reemplaza las cuatro cifras que había
+  (`pintarCifras`, que se quitó). Un análisis guardado antes de la ficha no
+  trae `r.ficha`: se ven las tres cifras y un aviso de volver a analizar.
+- **Los datos nuevos salen de `fichaDe()`** (en `js/preparacion-analisis.js`,
+  sin pantalla) y viajan con el análisis guardado (pesan unos cientos de
+  bytes):
+  - **El Elo, por ritmo y nunca mezclado.** En Lichess y Chess.com el de
+    bullet, el de blitz y el de rápidas son escalas distintas: el «Elo
+    reciente» de antes, una mediana de las últimas 50 de cualquier ritmo, no
+    era el Elo de nadie (con penguingim1 daba 3161, entre su bullet de 3173 y
+    su blitz de 2808). Por ritmo: el de su última partida, el máximo y el de
+    hace unos tres meses (su última partida de 90 días antes o más).
+  - **El rendimiento**, a lo FIDE: el Elo medio de sus rivales más la
+    diferencia que da su porcentaje, con el tope de ±800, desde 5 partidas
+    con los dos Elo. Dice cómo está jugando en estas partidas mejor que el Elo
+    del perfil: con 500 de penguingim1, en blitz saca 69,5 % pero contra
+    rivales de unos 2500, y su rendimiento (2643) queda 165 por debajo de su
+    Elo. La frase de arriba de la tabla lo dice del ritmo en que más juega.
+  - **Sus últimas partidas y la racha**: la letra (G, T, P) es el dato y el
+    fondo la acompaña; el detalle de cada una (fecha, ritmo, color, rival,
+    enlace a la partida) va plegado.
+- **El índice** («Ir a», `pintarIndice()`): un enlace a cada tarjeta que se
+  ve, del cruce al árbol. Se vuelve a armar cada vez que se pinta el análisis,
+  porque Stockfish y la teoría suman tarjetas. No se enlaza a la ficha, que
+  está justo arriba. Los títulos llevan `scroll-mt-28` para que el
+  encabezado fijo no los tape.
+- **El árbol va después del análisis**: es para explorar, y arriba tapaba lo
+  esencial con un tablero entero. El cruce con el alumno queda antes del
+  análisis, porque cambia el plan.
+- **«Saca» con su barrita** en las tablas (`saca()`): solo a la vista
+  (`aria-hidden`), el porcentaje sigue escrito; la raya del medio es el 50 %.
+- El contraste de la letra de cada resultado se mide en la página con los
+  colores que pinta (4,5:1 o más), no se copia del CSS.
+
+Lo prueba `verificar-preparacion-rivales.js`: sin navegador, `pruebaFicha`
+(el Elo de cada ritmo por su lado, el de hace tres meses, el rendimiento de 10
+de 12 contra 2000 = 2280, sin rendimiento con menos de 5 partidas, el tope de
+±800 y la racha); en la página, que la ficha se ve con sus cifras antes del
+cruce y del análisis, que el árbol va después, el contraste de G, T y P, que
+el índice lleva a cada tarjeta y no a la ficha, y la barrita de «Saca».
+
+### Rivales sin partidas en línea
+
+Se pidió mejorar la herramienta para el rival de torneo presencial, que no
+tiene miles de partidas en Lichess: tiene 10 o 20 en PGN, de varios torneos,
+con el nombre escrito distinto en cada uno. Probado con 22 partidas reales, la
+página contestaba «Tu línea: 1.e4» y nada más. Tres cosas:
+
+- **«También es él»: el mismo rival con varios nombres.** `claveNombre()`
+  junta «Angulo, Oscar» con «Oscar Angulo», pero no con «Angulo Castillo,
+  Oscar» ni con «Angulo, O», y menos con su usuario de Lichess. En el paso 2,
+  «¿Aparece con otro nombre en estas partidas?» ofrece los parecidos
+  (`parecidos()` en `js/preparacion-analisis.js`: comparten una palabra entera
+  de 3 letras o más y nada del más corto contradice al más largo; una inicial
+  vale por la palabra que empieza con ella) y deja agregar cualquier otro
+  desde una lista.
+  - **Se ofrecen SIN marcar**: «Angulo, O» puede ser el hermano. Decide
+    quien prepara.
+  - Lo marcado viaja en **`filtros.tambien`**, y por eso llega solo a todo lo
+    que usa los filtros del análisis: los cambios de filtro y el cruce con el
+    alumno (`clavesDe()`, que `partidasDelRival()` acepta en vez de una
+    clave). Un análisis sin otros nombres no lleva la clave `tambien`: queda
+    igual que antes.
+  - El análisis lleva el nombre elegido en la lista, y debajo dice «junto con
+    «…»».
+- **«Sumar a las partidas ya cargadas».** Cargar un PGN y después bajar su
+  cuenta reemplazaba lo primero. La casilla (sale cuando ya hay partidas
+  cargadas, y dice cuántas) hace que el trabajador las agregue (`leer` con
+  `sumar`). El rival elegido y lo marcado se conservan, la lista de nombres
+  se abre y, si lo sumado fue una descarga, su usuario se ofrece ya marcado;
+  **no analiza solo**: falta que quien prepara diga quién es quién. Sin la
+  casilla, cargar otra cosa reemplaza todo y no arrastra los otros nombres.
+- **Con pocas partidas, la página dice algo.**
+  - **Una línea cuenta desde 2 partidas cuando hay menos de 30**
+    (`minimo()`). Con el mínimo de 4, el plan de un rival con 22 partidas se
+    quedaba en la primera jugada. La página ya decía en cada línea con cuántas
+    partidas se decidió («Son solo 2 partidas: tómalo como pista»), y el
+    umbral de «débil» o «fuerte» sigue pidiendo lo que el azar no explica, así
+    que con 2 partidas nada pasa a ser un punto débil.
+  - **«Sus partidas, una por una»** (`unaPorUna()` → `r.partidas`,
+    `pintarPartidas()`): con 60 partidas o menos, cada una viaja ENTERA en el
+    análisis (unos 20 KB con 22), la más nueva primero: cuándo, cómo le fue,
+    contra quién, sus primeras jugadas y «Ver», que la abre en el tablero. Arriba
+    de cada color, lo que abrió y cuántas veces. Con menos de 30 va **antes
+    del plan** (es lo más seguro que hay) y el aviso de arriba manda ahí; entre
+    30 y 60, después del cruce; con más, no viaja (`null`): pesaría, y para eso
+    están las cuentas.
+- **Lo que no se hizo:** traer solas sus partidas de torneos transmitidos.
+  Lichess no ofrece un pedido público de «las partidas de este jugador en
+  las transmisiones», y armarlo raspando páginas se rompería sin avisar.
+  Queda el PGN, que es lo que entregan las bases y los organizadores.
+- **El FODA decía «Después de suele jugar Ca3»** cuando el error era su
+  primera jugada (la línea anterior estaba vacía). Ahora: «De entrada suele
+  jugar…».
+
+Lo prueba `verificar-preparacion-rivales.js` («Rivales sin partidas en
+línea»), con un rival anotado de tres formas, su hermana y otro del mismo
+apellido: sin navegador, los parecidos, las 14 partidas de los tres nombres
+(y que la hermana no entre), el mínimo de 2, las partidas enteras, el tope de
+60 y el cruce con los mismos nombres; en la página, las casillas sin marcar,
+el análisis con «junto con», la tarjeta antes del plan, «Ver», sumar un
+segundo archivo, agregar su usuario desde la lista y que sin sumar no se
+arrastre nada. Comprobado que falla al ignorar `tambien` y al no sumar en el
+trabajador.
+
+### El detalle, plegado
+
+Se pidió que fuera más fácil de leer y de usar. Con las partidas reales de un
+jugador (923), el análisis abierto medía **14 pantallas en la computadora y 26
+en el celular**: después de «Qué hacer contra él» y el plan venían diez
+tarjetas de tablas que casi nadie recorre entera.
+
+- **Primero la respuesta, después el detalle** (lo mismo de «Qué hacer y qué
+  no hacer: el resumen de arriba», un paso más). No se pliegan: el resumen, la
+  certeza, las partidas una por una, el plan, la línea a fondo y el cruce.
+  **Arrancan plegadas** las de detalle: Stockfish, la teoría, el FODA, la
+  táctica, el tipo de posición, más allá de la apertura, el repertorio, dónde
+  rinde menos y más, y las tablas (`plegable()` en `js/preparacion-pintar.js`).
+  Lo esencial de cada una ya está en el resumen.
+- **Plegada, la tarjeta deja su título y un renglón que dice qué trae**
+  (en la de Stockfish, cuántos errores encontró). El botón dice lo que hace
+  («Ver el detalle» / «Plegar») y si está abierta (`aria-expanded`,
+  `aria-controls`); su nombre para el lector de pantalla incluye el título.
+- **El índice nombra todas y abre la que se toca.** Y trae «Abrir todo el
+  detalle» / «Plegar todo el detalle», que **se recuerda** en el navegador
+  (`preparacion_detalle_v1`): quien quiere ver todo siempre, lo elige una vez.
+- **Lo abierto sigue abierto cuando el análisis se vuelve a pintar.** Stockfish
+  y la teoría repintan todo al terminar: si el estado viviera en el DOM, la
+  tarjeta que se estaba leyendo se cerraría sola. Vive en el módulo
+  (`estadoTarjeta`), por id de título.
+- **El índice busca los títulos también dentro de la cabecera plegable**
+  (`section > div > h3`): con el selector de antes, las tarjetas plegadas
+  desaparecían del índice sin dar ningún error.
+- **Los verificadores de siempre abren la página con «Abrir todo» ya
+  elegido** (la preferencia del botón, puesta antes de cargar): miran dentro
+  de las tarjetas. Cómo arrancan y cómo se abren lo prueba «El detalle,
+  plegado» sin esa preferencia. Comprobado que falla si arrancan abiertas.
+- Con eso, las mismas 923 partidas miden 8 pantallas en la computadora.
+
 ## Los proyectos
 
 `admin.html#proyectos` y `proyecto.html`: un programa de clases armado de
@@ -3717,6 +3991,88 @@ navegador): lo que ve el profesor, el envío con `crear_tarea()`, lo que no ve
 quien administra y que el alumno no vea nada. La ficha de administración la
 revisa `verificar-admin.js`. Rotos a propósito (sin el +1, con la marca
 codificada, dándole clase a quien administra): saltaron.
+
+### «Luchar hasta el final»: un proyecto con posiciones de partidas reales
+
+El segundo proyecto (`herramientas/proyectos/luchar-hasta-el-final.json`) es una
+unidad de cuatro clases para aprender a pelear una partida peor, armada con ocho
+remontadas del Centroamericano y del Caribe Juvenil 2026: de las 530 partidas
+clásicas de la transmisión de Lichess, las que ganó quien estuvo 1,5 peones abajo
+o más, revisadas jugada por jugada con Stockfish, y de esas las ocho en que la
+vuelta la dio el mérito y no un regalo. Se pidió como «base para clases» y
+asignada al profe Oscar (su cuenta de profesor, no la de administración).
+
+- **Una fuente nueva, «partida».** Las posiciones no salen de un banco del sitio
+  sino de las partidas, así que el JSON trae su FEN, la solución, la pregunta,
+  la respuesta y el porqué. No se inventa: la FEN es la de la partida y la
+  jugada buena se confirmó con Stockfish a profundidad 22 al elegirla (el CI no
+  tiene motor). `proyecto-semilla.js` comprueba lo que se puede sin motor: que
+  chess.js cargue la posición y que la solución sea legal jugada a jugada; una
+  solución mal copiada falla la siembra.
+- **Sin nombre, se siembran todos.** `proyecto-semilla.js` sin argumento
+  sembraba solo Campeones Colegiales, y `verificar-proyectos.js` revisa cada
+  JSON de la carpeta: con un segundo proyecto, el CI habría fallado por un
+  archivo sin generar. Ahora, sin nombre, se vuelve a llamar una vez por
+  proyecto.
+- **La rúbrica es de cada proyecto.** `proyecto.html` tenía escrito el título
+  «Anexo B · Rúbrica de la minilección y la microenseñanza»; ahora la guía
+  puede traer `rubrica_titulo` y `rubrica_nota` (si no, quedan los de
+  Campeones). La nota de práctica dice «y microenseñanza» solo si la clase la
+  tiene.
+- Los jugadores, menores de edad, van con su apellido, como en el resto del
+  sitio. Las fechas (sábados del 14 de noviembre al 5 de diciembre) son una
+  propuesta: la guía lo dice.
+
+## Interesados: el seguimiento de quien preguntó por clases
+
+`prospectos.html` (tarjeta «🌱 Interesados» en el panel de quien administra y en
+el del supervisor): quien preguntó por clases —por WhatsApp, en un colegio, por
+recomendación, desde «Unirse», en un torneo— y en qué va cada uno, hasta que se
+inscribe o se descarta. La idea es la de los «prospectos» de Chessgora; el dueño
+decidió el 17/11/2026 que acá sea **solo seguimiento interno**: no hay
+directorio ni formulario público nuevo (las academias son de una sola empresa,
+y la entrada pública ya es `unirse.html`). Migración
+`20261118055652_prospectos`.
+
+- **Una fila por interesado** en `public.prospectos`: nombre, contacto, para
+  quién y su edad, de dónde vino, el paso (nuevo, contactado, clase de prueba,
+  inscrito, descartado), notas y **la fecha del próximo contacto**, que es lo
+  que la vuelve seguimiento: arriba sale «Hoy toca contactar a N personas»
+  (`proximo_contacto <= HoraCR.hoy()`). Pasar a inscrito o descartado borra la
+  fecha: ya no hay a quién llamar.
+- **Quién ve a quién lo decide la RLS**: quien administra, todos; el supervisor,
+  los de las academias que supervisa (con el conjunto armado una vez,
+  `academia_id in (select … where supervisor_id = (select auth.uid()))`). Uno
+  sin academia lo ve solo administración. Un supervisor con varias academias
+  ve los de todas, con el nombre de la academia en cada tarjeta: son personas
+  sin cuenta, no entran en la «academia activa» de la supervisión.
+- **Sin funciones**: se lee y escribe la tabla directo, porque no reparte
+  permisos ni dinero. Lo que el navegador no puede mandar lo sella un trigger
+  (`interno.prospectos_sellar`): quién lo creó, cuándo, y la hora del último
+  cambio.
+- **Son datos de personas sin cuenta**: van en la política de privacidad («Si
+  preguntas por clases», versión del 18/11/2026), y los descartados se borran
+  solos a los 12 meses de su último cambio (pg_cron
+  `prospectos-purga-descartados`, 3:20 de Costa Rica). Coincide con lo que la
+  política ya prometía para las solicitudes que no terminan en inscripción.
+- En la página: el embudo (cuántos hay en cada paso, y filtrar), la caja de
+  «hoy toca», agregar, y cada tarjeta con su paso, la fecha y las notas. El
+  contacto lleva a WhatsApp si es un celular (8 dígitos o con 506) y a un
+  correo si tiene @. Todo lo escrito por una persona va por `textContent`.
+
+Comprobado impersonando roles en SQL (revertido): el supervisor de ADAPZ agrega
+a su academia, y aunque mande otro `creado_por` y otra fecha, queda él y la de
+hoy; no puede agregar a otra academia ni sin academia, ni mudar uno a otra;
+quien administra ve los tres de prueba y el supervisor solo el suyo; el borrado
+de los ajenos no toca nada; el otro supervisor ve solo el de su academia y no
+cambia el ajeno; un profesor no ve ninguno ni puede agregar; `anon` no tiene
+permiso.
+
+**Al tocarlo, `node herramientas/verificar-todo.js prospectos`** (sin
+navegador): la RLS por conjunto y con `auth.uid()` envuelto, el sellado, la
+purga, la página en la cabecera con su guardia, sus migas y la hora de Costa
+Rica, las dos tarjetas y la política. Está probado que salta con una política
+que pregunta `auth.uid()` suelto.
 
 ## Las inscripciones a torneos en línea
 
@@ -3976,6 +4332,56 @@ agenda de cuatro semanas) con dos cosas encima: **lo que conviene saber** y
   (`verificar-proyectos.js` pide que el proyecto vaya primero); «Tu
   calendario» del panel lleva un enlace a la página.
 
+## Días sin clase y feriados
+
+Hasta el 18/11/2026 un feriado solo existía como aviso («Mañana no hay
+clase»): el calendario, «Tu próxima clase» y el `.ics` seguían mostrando la
+clase de ese día como si fuera a pasar. La idea de anotarlos salió de
+Chessgora («eventos y días sin clase» en su calendario). Migración
+`20261118060648_dias_sin_clase.sql`.
+
+- **Una tabla, `dias_sin_clase`**: una fila es un día, o del profe que la pone
+  (`profesor_id` = él) o un **feriado para todos** (`profesor_id` nulo), que
+  solo pone quien administra. El mismo día no se repite para el mismo profe ni
+  hay dos feriados el mismo día: lo garantiza el índice único
+  `dias_sin_clase_un_dia`, no un `if` (la página dice «Ese día ya estaba
+  marcado sin clase» con el 23505). No se edita: se quita y se vuelve a poner.
+- **Quién la ve (RLS)**: quien la puso, sus alumnos (`interno.profesores_de`),
+  quien administra y, los feriados, todo el mundo con cuenta. Un día sin clase
+  es una fecha y un motivo, no dice nada de nadie: el alumno de otra academia
+  no ve los días de un profe que no es el suyo. Escribe la propia persona con
+  políticas simples (no reparte permisos ni dinero: no va en la bitácora).
+- **Las clases que vienen los saltan en la base**: `mis_clases_proximas` y
+  `mi_proxima_clase` (esta mira ahora 14 días y no 7, para que una semana sin
+  clase no deje «Tu próxima clase» vacío). Así el calendario del alumno, «Tu
+  próxima clase» y su `.ics` dicen lo mismo sin una segunda regla.
+- **A propósito NO se tocó `ocurrencias_horario`**: la usan las horas de los
+  talleres, las de los asesores y las grabaciones. Un día marcado sin clase no
+  puede cambiar en silencio lo que se le paga a alguien ni esconder una
+  grabación ya subida. Tampoco cambia `clases_programadas` del informe mensual.
+- **En `calendario.html`**: cada día sin clase es un renglón «🚫 Sin clase:
+  motivo» o «🚫 Feriado: motivo» que dice quién lo marcó, sin enlace. Al profe,
+  `CalendarioInteligente.quitarClasesSinClase` le saca del horario las clases
+  de sus días y de los feriados (las de otros profes no, aunque quien
+  administra lea todos los días), y su `.ics` va igual. El plan y los avisos
+  reciben solo clases y entregas: tratan todo lo que no es clase como algo que
+  vence.
+- **La sección «🚫 Días sin clase»** (quien da clase y quien administra): día
+  (desde hoy), motivo (hasta 120 letras, lo ven los alumnos) y, quien
+  administra, «Feriado para todas las academias». Lista los que vienen; se
+  quita lo propio (y los feriados, quien administra) con `Avisos.confirmar`.
+  Después de marcar o quitar, el calendario se vuelve a leer y la clase de ese
+  día desaparece o vuelve.
+
+Lo prueban `verificar-calendario-inteligente.js` (las dos funciones puras: los
+días de otra profe no quitan nada, el día es el de Costa Rica) y
+`verificar-calendario-pagina.js` (con un doble que filtra como la RLS: la
+alumna ve el porqué y su `.ics` salta la clase; el profe marca, ve desaparecer
+la clase, choca con el índice único y quita con confirmación; quien administra
+pone un feriado para todos). La RLS y las funciones se probaron impersonando
+roles en SQL (alumno, su profe y un alumno de otro profe). Con el filtro roto,
+salta.
+
 **Al tocarlo, correr** `node herramientas/verificar-calendario-inteligente.js`
 (la cuenta: días de Costa Rica, el mes de lunes a domingo, el plan, los avisos,
 el horario y las entregas agrupadas) y
@@ -4169,6 +4575,733 @@ panel) **y `verificar-academias.js`** (la casilla).
 
 Se rompieron a propósito seis cosas y saltaron todas.
 
+### Las grabaciones de las sesiones
+
+Las sesiones del taller quedaron grabadas en Teams (la I dura 3 h 12 min, la
+II 4 h 02 min) y el dueño preguntó cómo aprovecharlas. Cuatro horas en un
+archivo de 9 GB en Drive no las ve nadie: se suben a YouTube como **«No
+listado»** y se ven **dentro del calendario del panel de taller**, debajo de
+las sesiones que vienen, en «🎞️ Grabaciones de las sesiones». YouTube baja la
+calidad sola con una conexión lenta, deja verla más rápido y le pone
+subtítulos automáticos en español; la CSP ya dejaba su reproductor
+(`frame-src https://www.youtube-nocookie.com`, el mismo de la TV), y la página
+de privacidad ya decía que los videos incrustados de YouTube usan su modo de
+privacidad mejorada.
+
+**Cómo se ven: una galería y el «modo cine».** El dueño eligió entre tres
+maquetas (una pantalla de cine por sesión, una lista con miniatura y una
+galería) la galería, con el tema y la duración:
+
+- Una tarjeta por sesión (`pintarGrabaciones()` de `js/calendario-taller.js`),
+  tres por fila en la computadora y una debajo de otra en el celular. La
+  miniatura **no es una imagen de YouTube** (la CSP no deja `i.ytimg.com` y no
+  hace falta): es el azul del tema de la plataforma (`--c-brand-900` a
+  `--c-brand-700`, así sigue al tema que elija cada uno) con un tablero tenue,
+  el número de la sesión sacado del final del título («Sesión II» → «II»), el
+  botón de reproducir y la duración como en YouTube («3:11:48»). Debajo, la
+  sesión, el tema y «Lunes 12 de octubre · 3 h 12 min».
+- La tarjeta entera es el botón (`aria-haspopup="dialog"`), y su nombre para
+  el lector de pantalla empieza con «Ver la grabación:»; el número y el reloj
+  de la miniatura van con `aria-hidden`, porque el texto ya los dice.
+- **La próxima sesión va en gris**, apagada («Su grabación sale después de la
+  clase»): sin acción, pero alcanzable con Tab.
+- Al tocar una, se abre en grande sobre la página, en un `<dialog>` modal (el
+  mismo patrón de la vista previa de archivos): el título con la sesión y su
+  tema, el reproductor (que arranca solo: la persona acaba de pedirlo), «✕
+  Cerrar» con el foco. **No hay enlace para abrirla en YouTube** (se quitó
+  el 17/11/2026): lo que se mira allá no se mide, y quien la veía por fuera
+  creía que le contaba. La pantalla completa la da el mismo reproductor. **El
+  reproductor no existe hasta ese momento** —YouTube no se carga en el panel
+  de quien no pidió nada— y al cerrar (con el botón, con Esc o tocando
+  afuera) se quita, para que no siga sonando escondido, y el foco vuelve a la
+  tarjeta.
+
+**La base:**
+
+- **Una grabación es de una ocurrencia, no de la fila del horario**:
+  `grabaciones_clase (horario_id, fecha)` con el id del video (11 caracteres,
+  con su `check`), migración `20261021044459`, y el tema y la duración en
+  segundos (opcionales), migración `20261021051602`. En el taller cada sesión
+  ya es su fila (`desde` = `hasta`), pero una fila semanal es muchas clases y
+  cada una tendría su video. El tema va con la grabación y no con el título del
+  horario, que es lo que dice el calendario; la duración se anota al ponerla,
+  porque desde la página no se le puede preguntar a YouTube.
+- **El id es la llave**: un video no listado lo ve cualquiera que tenga el id.
+  Por eso el alumno no lee la tabla (su política de lectura es solo para el
+  profe de esa clase y quien administra) y le llegan las suyas por
+  `mis_grabaciones()`, que contesta solo sobre quien pregunta, con la regla de
+  «Tu próxima clase»: sus profes, y su subgrupo o su grupo.
+- **Esa regla ya no está copiada.** Vivía igual en `mis_clases_proximas()` y
+  `mi_proxima_clase()`; la nueva habría sido la tercera copia. Ahora es
+  `interno.horarios_del_alumno(alumno)` y las tres la usan. Antes de
+  aplicarla se comparó, persona por persona, lo que devolvían las dos viejas
+  con lo que devuelven las nuevas: 102 personas con horario, 0 distintas.
+- **La pone `grabacion_clase_poner(horario, fecha, enlace, tema, segundos)`**,
+  solo el profe de esa clase o quien administra (con `coalesce`); la tabla no
+  tiene política de escritura. Acepta el enlace tal como lo da YouTube
+  (`youtu.be/…`, `watch?v=…`, `/live/…`, `/embed/…`, `/shorts/…`) o el id solo,
+  y rechaza otro sitio, un id de otro largo, un día en que ese horario no tiene
+  clase, un tema de más de 120 caracteres y una duración fuera de 1 a 86 400
+  segundos. El tema y la duración quedan como llegan (vacíos, se quitan); el
+  enlace vacío quita la grabación. Por ahora no tiene pantalla: las de las
+  sesiones I y II se pusieron con la función, en SQL y como administración.
+- **Dos funciones apartadas.** La segunda migración cambia la forma de
+  `mis_grabaciones()` y `grabacion_clase_poner()`, y en Postgres eso pide
+  borrarlas. Borrar pide una confirmación del dueño que desde la sesión que lo
+  hizo no le llegaba (tres veces pasó el minuto), así que se apartaron con
+  otro nombre (`mis_grabaciones_apartada()`, `grabacion_clase_poner_apartada()`)
+  y sin permiso para nadie, y las nuevas tomaron su lugar. No las llama nadie:
+  cualquier migración posterior puede borrarlas.
+
+Comprobado impersonando roles en SQL, en bloques revertidos:
+
+- `anon` no puede poner ni leer (42501), y la asesora no puede ponerla;
+- el profe de la clase la pone con los tres tipos de enlace, no a mano en la
+  tabla, y no con otro sitio, un id largo o un día sin clase (22023);
+- con tema y duración: rechaza el tema largo y la duración negativa (22023),
+  y la asesora ve las dos sesiones con su tema y su duración;
+- la asesora las ve por `mis_grabaciones()` y no en la tabla, y un alumno de
+  otra academia no las ve;
+- quien administra la cambia y, mandándola vacía, la quita.
+
+`verificar-panel-taller.js` lo prueba con el doble (YouTube se contesta en
+la prueba y se anota cada pedido): la sección, la tarjeta (título del profe
+como texto, tema, día y duración escrita, el nombre para el lector de
+pantalla, el número y el reloj de la miniatura), el id roto que no sale, la
+próxima en gris, que YouTube no se pida hasta el clic, el modo cine (modal,
+con su título, el reproductor que arranca, el enlace aparte y el foco), que
+«Cerrar» y Esc lo quiten y devuelvan el foco, el contraste en claro y en
+oscuro (medido cuando termina la animación del cambio de tema: a la mitad da
+1,1:1), el celular, la base que falla y el alumno sin taller, a quien ni se
+le piden. Contraste medido contra el fondo real: el título 13,25:1, el tema
+10,41:1 y la fecha 7,82:1 en claro (18,33, 11,18 y 8,52 en oscuro), y 18,33:1
+el modo cine. Se rompieron a propósito siete cosas y saltaron todas.
+
+**Para poner la de otra sesión** (mientras no haya pantalla), en SQL y como
+administración: `select public.grabacion_clase_poner('<id de la fila del
+horario>', '<fecha>', '<enlace de YouTube>', '<tema>', <segundos>);`. La
+duración exacta la da `ffprobe` sobre el archivo. El video tiene que estar «No
+listado» (uno privado no se ve incrustado) y con «Permitir inserción».
+
+### La presentación junto a la grabación
+
+El dueño pidió que, junto al video de cada sesión de Formación Ajedrez que ya
+se dio, estuviera la presentación de esa clase, para que los asesores la
+repasen. Debajo de cada tarjeta de grabación va **«📊 Ver la presentación»**
+(un botón no puede ir dentro de otro, y la tarjeta entera ya es el botón del
+video); abre la vista previa de `js/vista-previa.js` lámina por lámina, con
+«Anterior» y «Siguiente».
+
+- **Qué cuenta como «ya se dio»: que tenga grabación**, el criterio que ya
+  usaba la galería (la próxima sesión va en gris, «Su grabación sale después
+  de la clase»). No se inventó otro: una sesión sin video todavía no lleva
+  presentación, y por si acaso la grabación de una sesión que no ha terminado
+  (`fin` después de ahora) tampoco.
+- **Cuál presentación**: la de la sesión de
+  `cursos/recursos/formacion-ajedrez/sesiones.json` (el mismo archivo de la
+  ficha Asesores, que arma `curso-generar-formacion.py`) con el número del
+  título («Sesión III» → la 3; acepta romanos y cifras) **y** cuyo título
+  empieza con el tema de la grabación, o al revés, sin mayúsculas, tildes ni
+  signos (`presentacionDe()` de `js/calendario-taller.js`). Las tres de hoy
+  cumplen: «Encuadre del curso y reglas básicas» es el comienzo de «Encuadre
+  del curso y reglas básicas del ajedrez», y las otras dos son iguales. El
+  número solo no basta: el panel de taller es de cualquier academia, y otro
+  taller con sus «Sesión I, II…» mostraría las láminas de este. **Al poner la
+  grabación de una sesión nueva, el tema va como el título de la sesión del
+  curso** (o su comienzo); si no, el video sale sin presentación, sin ningún
+  error.
+- **El candado es el del worker**: `sesiones.json`, el `diapositivas.json` y
+  las imágenes están en `cursos/recursos/formacion-ajedrez/`, que se le dan a
+  quien tiene el acceso vigente o el material (`puede_bajar(…, true)`). El
+  panel pide `sesiones.json` y, si el worker dice que no (401/403), las
+  grabaciones salen igual, sin presentaciones. Lo de adentro se pide solo al
+  tocar el botón.
+- **Lo que se ve es lo que se proyectó**: las mismas imágenes de la clase en
+  vivo. El `texto` de cada lámina va como texto de la imagen (para el lector
+  de pantalla) y las `notas`, que son del profe, no se muestran.
+- **Una sola copia**: abrir una presentación del curso es
+  `VistaPrevia.abrirPresentacion(deck, titulo, boton)`, que usan también la
+  ficha Asesores (antes tenía su copia). Como el botón se apaga mientras
+  carga, y un botón apagado pierde el foco, la vista previa guarda a quién
+  devolvérselo antes de apagarlo: antes el foco caía al principio de la
+  página al cerrarla, también en la ficha Asesores.
+
+`verificar-panel-taller.js` lo prueba con las sesiones de verdad del curso:
+las sesiones I y II llevan la suya y no la de otro tema, la que no tiene tema,
+la que no ha terminado ni la próxima; el nombre para el lector de pantalla
+(«Ver la presentación de la Sesión II»), que se abre como ventana con la
+primera lámina de la Sesión II cargada, su título y su texto, sin las notas,
+que «Siguiente» pasa a la 2, que al cerrar el foco vuelve al botón, el
+contraste (11,5:1 en claro y 12,76:1 en oscuro), el celular y el worker que
+contesta 403. Se rompieron a propósito las dos reglas (el tema y «ya
+terminó») y el foco, y saltaron.
+
+### La grabación con capítulos y su lámina
+
+El dueño pidió que las grabaciones del taller no fueran «solo ver la
+pantalla». Primera parte (la segunda, preguntas que pausan el video, viene
+aparte): en el modo cine, al lado del video (debajo en el celular) van
+**«📊 La lámina de este momento»**, la imagen nítida de la lámina que se está
+explicando, con «Lámina 7 de 37: …» escrito y «◀ Lámina anterior» /
+«Lámina siguiente ▶», y **«📑 Capítulos»**, una lista de temas con su hora:
+tocar uno lleva el video a ese minuto. El capítulo que corre va con
+`aria-current` y «Viendo» escrito (no solo resaltado), y la lista se desplaza
+sola para que se vea.
+
+- **De dónde salen los minutos.** De los subtítulos automáticos de cada video
+  (`yt-dlp --write-auto-subs`), leídos de punta a punta: la frase en que se
+  pasa a la lámina («pasamos a la siguiente», que lean su título) o empieza el
+  tema. Se intentó comparar cuadros del video con las láminas, que sería más
+  exacto, pero YouTube contesta 403 a la descarga del video desde el
+  contenedor (los subtítulos sí bajan). Los recesos, el trabajo en salas y los
+  quiz en vivo son capítulos propios, para poder saltarlos.
+- **La fuente** es `herramientas/datos/formacion-grabaciones.json` (no se
+  publica: trae el id de cada video, las preguntas elegidas para la segunda
+  parte y los avisos de lo que se notó en el video) y
+  `node herramientas/formacion-grabaciones.js` escribe
+  `cursos/recursos/formacion-ajedrez/presentaciones/clase-NN/grabacion.json`
+  con **solo** la duración, los capítulos y la línea de láminas. El archivo va
+  por presentación y no por video: la carpeta del curso la sirve el worker a
+  toda cuenta con acceso a la Academia, y el id de un video no listado es la
+  llave (ver «Las grabaciones de las sesiones»). El generador se planta ante
+  un capítulo fuera del video o de orden, una lámina que no existe o un
+  `grabacion.json` sin fuente.
+- **Una lámina puede ser de otra sesión** (`"clase": "clase-01"` en la
+  entrada): la Sesión II dedicó sus primeras 2 h 37 min a lo que quedó
+  pendiente de la I (anotación, planilla, estaciones), con la presentación de
+  la I. Ahí la página pide también ese `diapositivas.json` y dice «Lámina 40
+  de 51 de la Sesión 1».
+- **Los minutos son de ESE video.** `grabacion.json` lleva la duración y la
+  página la compara con la de la grabación (`duracion_seg`, ±2 s): si se sube
+  otro video, no se pinta nada en vez de mandar a la gente a cualquier parte.
+  Al cambiar una grabación, rehacer sus minutos.
+- **Cómo se mueve el video**: con los mismos mensajes con que se mide lo visto
+  (`seekTo` y `playVideo`, como la librería de YouTube, sin cargarla). Lo que
+  se salta así no cuenta como visto, igual que adelantar. **No se pudo probar
+  contra el YouTube de verdad** (como lo medido, ver «Cuánto vio cada uno»):
+  la primera vez, mirar que tocar un capítulo mueva el video.
+- Sin `grabacion.json`, sin acceso (403) o con la duración distinta, el modo
+  cine queda como antes, en su ancho de siempre.
+
+#### Las aclaraciones del profe
+
+El dueño pidió agregar el avatar del profe Oscar. Va donde hacía falta: en los
+minutos en que el video **dice algo que no es así** (lo encontrado al leer
+los subtítulos, abajo), sale arriba de la lámina una tarjeta clara con un
+dibujo del avatar (`js/avatar-profe-oscar.js`: «arbitro» para una regla,
+«atencion» para una cuenta o una tabla), «Aclaración del profe: …», la regla
+buena y **su fuente** (el artículo o la lámina). Dura 2 minutos de video desde
+que se dice (`DURA_ACLARACION`) y se lee en voz por una región viva aparte.
+Debajo de los capítulos, «Aclaraciones del profe» las lista todas: tocar una
+lleva el video 10 segundos antes, para oír lo que se aclara.
+
+- **Ninguna se inventa**: cada una sale de una lámina del curso o del banco ya
+  revisado (`formacion-ajedrez-kahoot.json`), y se comprobaron una por una el
+  11/11/2026 (la tabla cruzada de la lámina 10 se leyó en la imagen: «5n ½»
+  de Mateo es el número inicial 5, Lucía). El generador exige fuente, texto de
+  20 a 320 caracteres y un avatar que exista.
+- **Lo que el mismo video corrige después también lleva aclaración** (los
+  minutos de la jugada ilegal): quien salta a ese capítulo no oye la
+  corrección, que viene media hora más tarde.
+- Hoy son 10: 2 en la Sesión I, 3 en la II y 5 en la III.
+
+#### Las preguntas dentro del video
+
+La segunda parte del pedido. Al terminar un tema, **el video se detiene solo**
+y debajo sale una pregunta (`#grabacion-cine-pregunta`, con el foco en ella):
+el texto, el diagrama si trae posición (`js/tablero-fen.js`, con la posición
+escrita para quien no la ve) y las cuatro opciones, A a D. Al tocar una, se
+dice si estuvo bien, cuál era la correcta (escrito: «✓ Correcta» y «✗ Tu
+respuesta», no solo de color) y su fuente; «Seguir viendo ▶» lo pone a correr
+otra vez y «Contestar después» la deja para luego. Debajo de las aclaraciones,
+«❓ Preguntas del video» las lista todas con cómo le fue («✓ Bien», «✗ No»,
+«Sin contestar»): tocar una lleva el video a su segundo, detenido, y la abre.
+
+- **Diez por sesión, del banco ya revisado** (`formacion-ajedrez-kahoot.json`:
+  el Kahoot y las tareas iniciales), sin repetir, cada una puesta DESPUÉS de
+  que el video explicó lo que pregunta (lo comprobó quien leyó cada
+  transcripción; el `por_que` de cada una dice en qué minuto). Ninguna toca lo
+  que el video dice mal (ver arriba). La fuente solo dice el segundo y cuál del
+  banco es; `formacion-grabaciones.js` copia el texto, las opciones y la
+  posición, y reparte el lugar de la correcta entre A, B, C y D.
+- **La correcta no se publica.** `grabacion.json` la sirve el worker a toda
+  cuenta de la Academia; la correcta va a la base (`grabacion_preguntas`, por
+  id de video y número, que solo lee administración) y la corrige
+  `grabacion_pregunta_responder()`, que anota en `grabacion_respuestas`
+  **solo la primera vez** (lo garantiza la llave primaria, no un `if`) y
+  devuelve lo de esa primera vez: volver a contestar no cambia la nota. Por
+  id de video: si se sube otro video, sus preguntas no se le pegan.
+  `node herramientas/formacion-grabaciones.js --sql` escribe las correctas, y
+  verificar-grabacion-interactiva.js compara que la última migración que las
+  carga diga lo mismo que el generador: si alguien cambia una pregunta y no
+  aplica la migración, la base corregiría con la vieja.
+- **Cuándo se detiene**: cuando el video, CORRIENDO, pasa por el segundo de
+  una pregunta que no contestó y que no saltó en esa vista (de una muestra a
+  la siguiente, menos de 5 segundos). Si adelantó por encima, no se le
+  atraviesa: queda en la lista. Lo que ya contestó lo lee de
+  `grabacion_respuestas` al abrir; si esa lectura falla, no salen preguntas
+  (no se le preguntaría otra vez lo ya contestado), y lo demás sí.
+- **Quien administra y el profe de la clase** pueden probarlas: la base les
+  contesta pero no les anota nada, y la página lo dice («Como no eres del
+  taller, tu respuesta no se guarda»).
+- **La ficha Asesores**, debajo de cuánto vio de cada grabación, pone «✓ 8/10»
+  (acertó 8 de las 10, la primera vez) o «❓ 0/10»; el lector de pantalla oye
+  «acertó 8 de 10 preguntas (contestó 9)». Lo arma
+  `asesores_preguntas_video(taller)` (`SECURITY DEFINER`, como
+  `asesores_grabaciones()`); si falla, la ficha sale sin esa línea.
+- La página de privacidad lo dice en «Lo que haces en la plataforma»
+  (versión 2026-11-11). No reparte permisos, accesos ni dinero: sin bitácora.
+
+Migración `20261111140000_grabacion_preguntas` (se pegó en el editor de SQL de
+Supabase porque la confirmación de `apply_migration` no llegó a tiempo; lleva
+su fila en `supabase_migrations.schema_migrations`). Comprobado impersonando
+roles en un bloque que se deshace: la asesora contesta y se anota la primera;
+contestar otra cosa devuelve la primera (`primera_vez: false`); una pregunta
+que no existe, una opción 4 y un día sin grabación dan 22023; no lee las
+correctas (0 filas) y escribir directo da 42501; en la ficha solo ve sus 3
+filas. Un alumno de otra academia no puede contestar (42501) ni lee nada. El
+profe de la clase y quien administra reciben la corrección con `anotada:
+false` y no se les anota nada; administración lee las 30 correctas y la ficha
+entera (93 filas: 31 personas por 3 videos). `anon` no puede llamar ni leer.
+
+Al rehacer el retrato del esquema aparecieron cambios en la base que no están
+en ninguna migración del repositorio (11/11/2026): `academia_ia.alumnos` y
+`ia_para_explicar()`, `ia_explicar_quedan()` e `ia_guardar_alumnos()`, y ya no
+existen las tablas temporales `_foto_rls_tmp` ni `_pedidos_elo`. El retrato
+los refleja (es la base tal cual); su migración la tiene que guardar quien
+los aplicó. Además, `game_state.reloj` estaba fuera de orden en el retrato
+(agregada a mano): quedó donde la pone el script.
+
+`verificar-grabacion-interactiva.js` lo prueba: que el archivo publicado no
+traiga la correcta y que cada pregunta sea igual a la del banco; que la
+migración tenga las correctas del generador; que el video se detenga al pasar
+por su segundo y no si adelantó por encima o ya la contestó; el llamado a la
+base, «no era esa» con la correcta y la fuente, las marcas escritas, el foco,
+«Seguir viendo»; abrirla desde la lista; el diagrama con la posición escrita;
+sin red; quien administra; la lectura que falla; el contraste (de 7,13:1 a
+16,71:1) y el celular. Se rompieron a propósito publicar la correcta y
+detenerse aunque adelantó, y saltaron. La ficha la prueba `verificar-admin.js`.
+
+**Lo que se notó en los videos** (está completo en `avisos` de la fuente):
+
+- Sesión I: en 2:59:01 se dice que la triple repetición y las 50 jugadas son
+  tablas aunque nadie las reclame si el árbitro las ve; contradice la FIDE
+  (9.2, 9.3, 9.6) y la lámina 29. Los 2 minutos de la jugada ilegal se dicen
+  primero «para el que la hizo» y se corrigen en el mismo video (2:39:31).
+- Sesión III: de 1:51 a 2:37 se comparte un Excel real de inscripciones con
+  cédulas y fechas de nacimiento, y se leen nombres de estudiantes menores.
+  Se le avisó al dueño el 11/11/2026; el capítulo de ese tramo
+  («Demostración: Pareo Integral…») no se quitó porque el problema es el
+  video, no el índice.
+- Sesión III: en 3:37:18 se dice que un tablero mal orientado se corrige en
+  cualquier momento, y en 3:16:12 el ejercicio 7 se resuelve como suizo; las
+  dos cosas contradicen las láminas. Estas y las de la Sesión I llevan su
+  aclaración del profe (arriba).
+
+`node herramientas/verificar-grabacion-interactiva.js` comprueba que los
+archivos publicados son los de la fuente y no traen ids de YouTube, que el
+generador se niega a lo que no cuadra, y en el navegador (con un reproductor
+falso que contesta y anota las órdenes): la lámina que sigue al video, el
+capítulo marcado, que tocar un capítulo y «Lámina siguiente/anterior» manden
+`seekTo` al segundo justo, la aclaración con su avatar en su minuto (y que se
+va a los 2 minutos, y se dice en voz), la lámina de otra sesión, la duración distinta, la
+grabación sin presentación, el 403, el contraste (de 6,22:1 a 16,3:1, contra
+el fondo real) y el celular. Se rompieron a propósito el salto y la
+comparación de la duración, y saltaron; también que la aclaración no se fuera.
+
+### Cuánto vio cada uno
+
+El dueño pidió saber cuánto vio cada asesor de cada grabación. Se mide **qué
+segundos del video corrieron delante de la persona**, no cuánto rato tuvo la
+página abierta: volver a ver un tramo no suma dos veces, adelantar no cuenta
+como visto y la pausa no cuenta nada. Lo ve quien administra en la ficha
+Asesores (ver «La ficha Asesores» en `cursos-y-material.md`) y cada asesor en
+su tarjeta, como en YouTube: una barra al pie de la miniatura y, escrito,
+«Viste 1 h 36 min (50 %)» o «✓ La viste completa» (desde el 95 %).
+
+**Cómo lo sabe la página.** Con `enablejsapi=1` y `origin=<el sitio>` en la
+dirección del reproductor, el de YouTube cuenta por mensajes (`postMessage`)
+en qué segundo va, si está corriendo y a qué velocidad: es lo que hace la
+librería de YouTube por dentro. **Su librería no se carga**: la CSP no la deja
+(`script-src` no tiene YouTube) y, cargada en la página, tendría la sesión al
+alcance. La página le dice «escucho» (`{"event":"listening"}`) hasta que
+contesta, le pide que avise también los cambios de estado
+(`addEventListener` de `onStateChange`, como la librería) y lee `infoDelivery`
+(`currentTime`, `playerState`, `playbackRate`). **No se pudo probar contra el
+YouTube de verdad** desde la sesión que lo hizo (la red del contenedor no
+llega a YouTube): la primera vez que alguien vea una grabación, mirar que
+aparezca su fila en `grabaciones_vistas`.
+
+- **Solo cree a los mensajes de ese reproductor**: `origin` igual a
+  `https://www.youtube-nocookie.com` y `source` igual a la ventana del
+  `<iframe>`. Cualquier otro (la página misma, otra pestaña) se descarta.
+- **Un tramo cuenta si avanzó lo que da el reloj**: de una muestra a la
+  siguiente, con el video corriendo, si el segundo avanzó más que cero y no
+  más que el tiempo que pasó por la velocidad (y 2 segundos de margen, con un
+  piso de 3). Un salto más grande es que adelantó. Lo anotado se redondea
+  hacia afuera (el segundo entero de cada punta), menos de 2 segundos por
+  tramo seguido.
+- **Se manda cada 30 segundos, al pausar, al terminar, al cerrar la ventana
+  y al irse de la página** (`pagehide`, o al dejarla en el fondo); al quedarse
+  cargando no, que con una conexión mala serían muchos envíos. Con el video
+  detenido (en pausa, terminado o cargando) se olvida la última muestra, para
+  que lo adelantado con el video quieto no cuente aunque haya pasado el rato.
+  Va con
+  `grabacion_vista_anotar()` (`anotarLoVisto` de `js/clases.js`). Si no hubo
+  red, lo que no se pudo mandar va en el envío siguiente; lo que la base
+  rechazó (22023, 42501) no se vuelve a mandar. Lo que se mira en YouTube
+  aparte no se cuenta, y por eso la página ya no ofrece el enlace (el logo
+  de YouTube dentro del reproductor sí lleva allá: es de YouTube y no se
+  puede quitar desde la página).
+- **«La vi completa y no me sale»**: antes de buscar un error, mirar los
+  tramos (`vistos`) de esa persona contra las notas de la sesión
+  (`avisos` en `formacion-grabaciones.json`). El 17/11/2026 una asesora
+  reportó haber visto la Sesión III y tenía 89 %: sus huecos eran el
+  receso (0:59:30-1:08:37, saltado con el capítulo de las 1:08:37), los
+  primeros 3 minutos de espera y silencios largos donde solo hablaban los
+  participantes (0:36:55-0:38:48 y otros). Era el medidor haciendo lo que
+  debía (lo adelantado no cuenta), y de ahí salió que lo que no es clase no
+  se le exija a nadie (ver «Lo que no es clase no se le exige a nadie»). Hoy
+  la ventana del video le dice a cada uno lo que le falta.
+- **Si el reproductor no contesta, no se anota nada** y el video se ve igual.
+  Si YouTube cambiara sus mensajes, se dejaría de medir sin romper nada.
+
+**La base** (migración `20261021164546_grabaciones_vistas`):
+
+- `grabaciones_vistas (horario_id, fecha, persona_id)`: `vistos` es un
+  `int4multirange` (los tramos `[desde, hasta)` en segundos del video), y
+  `visto_seg` una **columna generada** con su suma
+  (`interno.segundos_vistos()`): se deriva de la misma fila y no se puede
+  separar de ella. Se borra con la grabación y con la cuenta (`on delete
+  cascade`).
+- **La escribe `grabacion_vista_anotar(horario, fecha, tramos)`**, que pide que
+  la grabación sea de una clase de quien llama (la regla de
+  `mis_grabaciones()`, con `coalesce`) y que cada tramo sea `[desde, hasta]`
+  en segundos enteros (a lo sumo 200 por envío); lo que pase del final se
+  recorta, porque la duración anotada puede quedarse corta por segundos. Junta
+  los tramos con los de antes (la unión de rangos: lo repetido no suma) y
+  devuelve el total, leyéndolo de la tabla.
+- **No acepta más video del que da el tiempo para verlo**: lo nuevo de un
+  envío no puede pasar del doble de lo que pasó desde el anterior (2× es la
+  velocidad más alta de YouTube) más un minuto, y 2 minutos en el primero. Así
+  un «lo vi entero» desde la consola no entra de una vez. Quien deja el video
+  corriendo sin mirarlo sí suma: eso no lo distingue ninguna medición.
+- **La leen la persona, el profe de esa clase y quien administra**; la tabla
+  no tiene política de escritura. El panel pide las de quien mira
+  (`.eq("persona_id", …)`: el profe que también es alumno vería además las de
+  sus clases).
+- **`asesores_grabaciones(taller)`** arma, para la ficha Asesores, una fila por
+  persona del taller (sus cuentas temporales abiertas) y grabación de sus
+  clases, también las que no abrió (0). Es `SECURITY DEFINER` porque «sus
+  clases» es `interno.horarios_del_alumno()`; quien administra recibe todo y
+  cualquier otro solo lo suyo. Con los 31 del taller y dos grabaciones, 62
+  filas en ~49 ms.
+- No reparte permisos, accesos ni dinero: no lleva bitácora. La página de
+  privacidad lo dice en «Lo que haces en la plataforma» (versión 2026-10-21).
+
+Comprobado impersonando roles en SQL, en un bloque revertido: la asesora anota
+50 s con dos tramos que se pisan, 50 más, y repetir lo visto no suma; 300 s
+sin que pase el tiempo se rechazan, y 7000 s una hora después entran; lo que
+pasa del final se recorta (11 508 s); un decimal, un negativo, un número solo,
+un texto, 201 tramos y una fecha sin grabación dan 22023; un alumno de otra
+academia y quien administra no pueden anotar (42501), `anon` ni llama ni lee;
+escribir directo en la tabla da «permission denied»; cada asesora lee solo lo
+suyo, el profe de la clase y quien administra todo, otro alumno nada; y
+`asesores_grabaciones()` le da a quien administra las 62 filas y a la asesora
+solo sus dos.
+
+`verificar-panel-taller.js` lo prueba con un **reproductor falso** que
+contesta como el de YouTube: corre de 0 a 10 (con un rato cargando en el 6),
+adelanta a 600, corre a 620,
+pausa, sigue a 630, vuelve al principio y termina; mientras tanto la página se
+manda a sí misma mensajes «de YouTube» en el segundo 5000. Comprueba que se
+anote [0, 10) y [600, 630) (40 s), que no entre ni lo adelantado ni lo ajeno,
+que se mande al pausar, al terminar y al cerrar con el video corriendo (y no
+al cargar), que
+sin red se reintente y lo rechazado no, que la tarjeta diga lo suyo y no lo de
+otra persona (con la barra de adorno y el texto en el nombre del botón), que
+se repinte con el total que devuelve la base y «✓ La viste completa»; el
+contraste de «Viste…» es 10,41:1 en claro y 11,18:1 en oscuro.
+`verificar-admin.js` prueba las columnas de la ficha. Se rompieron a propósito
+seis cosas (creerle a cualquier mensaje, contar lo adelantado, perder lo que
+no se pudo mandar, pedir las vistas de todos, no mandar al cerrar y no pintar
+lo visto en la ficha) y saltaron todas; la de cerrar no saltaba hasta que se
+agregó el caso del video que sigue corriendo.
+
+### Una sesión en varias partes
+
+La Sesión IV del taller se subió a YouTube en dos videos («Sesión 4 Parte 1»
+y «Parte 2»), y la tabla guardaba **un** video por clase (horario + fecha):
+poner la parte 2 habría borrado la 1. Desde la migración `20261111204219` la
+grabación es de **(horario, fecha, parte)**:
+
+- **`parte` va de 1 a 9 y es 1 por omisión.** Todo lo que ya estaba (las
+  sesiones I a III, sus vistas y sus respuestas) quedó como la parte 1 sin
+  tocar una fila, y quien llama sin parte sigue hablando de la parte 1.
+- **Lo que cuelga de una grabación también lleva su parte**, porque cada parte
+  es otro video: `grabaciones_vistas` y `grabacion_respuestas` tienen la
+  columna y su llave foránea de tres columnas hacia `grabaciones_clase`. Las
+  correctas de las preguntas siguen siendo por video (`grabacion_preguntas`,
+  por `youtube_id`): no cambian.
+- **Las seis funciones cambiaron de forma** (`p_parte integer default 1` en
+  `grabacion_clase_poner`, `grabacion_vista_anotar` y
+  `grabacion_pregunta_responder`; la columna `parte` en `mis_grabaciones`,
+  `asesores_grabaciones` y `asesores_preguntas_video`). Con el parámetro nuevo
+  con valor por omisión, la vieja y la nueva serían dos funciones y una
+  llamada sin parte no sabría a cuál ir, así que las viejas se apartaron como
+  en la vez anterior («_apartada2», sin permiso para nadie): se pueden borrar
+  en cualquier migración posterior.
+- **El panel: una ficha por sesión** (desde el 17/11/2026; antes iba una
+  tarjeta por parte, y con la IV y la V en partes la galería quedaba
+  desordenada, como pidió el dueño). La ficha lleva la miniatura de la
+  sesión con lo que duran todas las partes, «en 2 partes» y cuánto lleva
+  visto entre todas (lo visto útil sumado entre lo que hay que ver sumado);
+  debajo, un botón por parte («▶ Parte 2 · 1 h 40 min», con su «50 %» o «✓
+  Completa»). Tocar la miniatura abre la parte que le toca: la primera que no
+  ha visto completa. En el modo cine el título dice «Sesión IV · Parte 2».
+  Lo visto, las respuestas y lo ya contestado se piden y se anotan con la
+  parte de ese botón, y al anotarse se repintan la parte y la sesión. «Ver la
+  presentación» va una vez por sesión. Una sesión de un solo video sigue con
+  su tarjeta de siempre y no dice «Parte».
+- **La ficha Asesores**: una columna por parte («▶ II·1», «▶ II·2», con «parte
+  1» en el nombre para el lector de pantalla) y el resumen de arriba las
+  cuenta por separado.
+- **El tema va sin «Parte N»**: lo dice la tarjeta. Con «· Parte 1» pegado,
+  el tema ya no empieza como el título de la sesión del curso y la tarjeta se
+  quedaba sin «Ver la presentación».
+- **Los capítulos y las láminas** se arman por parte (ver «La guía de una
+  sesión en partes», abajo): sin el archivo de esa parte, el video se ve
+  igual, sin guía.
+
+`verificar-panel-taller.js` revisa la migración (la columna, las tres llaves,
+las seis apartadas, los permisos y que cada función busque SU parte) y abre
+una sesión en dos partes: una sola ficha con lo que duran y llevan entre
+las dos, un botón por parte con su avance (contraste medido en claro y en
+oscuro), el video correcto, lo visto anotado en la parte 2 y repintado, el
+foco que vuelve a la parte y la ficha que abre la parte que le toca. Se
+rompió a propósito (anotar siempre en la parte 1, una tarjeta por parte, la
+ficha abriendo siempre la última) y saltó cada vez.
+`verificar-admin.js` prueba las columnas por parte de la ficha.
+
+#### La guía de una sesión en partes
+
+El dueño pidió (17/11/2026) que las Sesiones IV (2 partes) y V (3 partes)
+tuvieran lo mismo que la I a la III: capítulos, la lámina de cada momento, las
+aclaraciones del profe y las preguntas que detienen el video.
+
+- **Una entrada de la fuente por parte**, con `"parte": N` y los minutos
+  medidos desde el inicio de ESE video (cada parte es otro video, con su
+  duración). `formacion-grabaciones.js` escribe la parte 1 en
+  `grabacion.json` y la 2 en adelante en `grabacion-parte-N.json`, en la misma
+  carpeta de la presentación; la página pide el de la parte de la tarjeta
+  (`g.parte`) y lo compara con la duración de ese video, como siempre. Una
+  sesión de un solo video no lleva `parte` y nada cambia para ella.
+- **Las preguntas son por video**: `n` vuelve a empezar en 1 en cada parte, y
+  las correctas van en `grabacion_preguntas` con el id de cada parte. Siguen
+  siendo **diez por sesión**, repartidas entre sus partes según lo que
+  explica cada una: la parte 2 de la IV es toda práctica en la plataforma
+  (mover piezas, jugar contra el bot) y no explica nada del banco, así que las
+  diez van en la 1; la V quedó 5, 2 y 3. El generador se planta si el mismo video está en dos
+  entradas (tendría dos juegos de preguntas con los mismos números) o si una
+  parte no es de 1 a 9; un `grabacion-parte-N.json` sin fuente también lo
+  frena, igual que un `grabacion.json`.
+- **Una parte dura menos**: el verificador le pide al menos 3 capítulos (a una
+  sesión entera, 6 y 10 láminas). Una parte puede no mostrar ninguna lámina
+  (`"laminas": []`, solo en una entrada con `parte`): la página no pinta ese
+  panel, en vez de dejar fija la última lámina de la parte anterior durante
+  una hora y tres cuartos de práctica. Y puede no tener aclaraciones si no
+  dice nada que haya que corregir.
+- **Lo que se aclaró** (comprobado contra las láminas): en la IV, que tener
+  una pieza no basta para ganar por tiempo si no hay mate posible (lámina 14,
+  art. 6.9); en la V, que «10 + 2» son 2 segundos por jugada y no 12 minutos
+  (lámina 12) y que la decisión se comunica con su artículo (láminas 4, 26
+  y 38: el video dice que eso no se hace). Una tercera de la V («tiene
+  todavía 5 minutos») se quitó porque el video puede hablar de la
+  tolerancia, y entonces no dice nada mal.
+- Los minutos salieron, como siempre, de los subtítulos automáticos
+  (`yt-dlp --write-auto-subs`), leídos de punta a punta.
+
+`verificar-grabacion-interactiva.js` abre una sesión en dos partes y comprueba
+que la parte 2 pida `grabacion-parte-2.json` (y no el de la 1) y pinte sus
+capítulos y sus preguntas, que la parte 1 siga leyendo `grabacion.json`, y que
+una parte cuyo video no dura lo que dice su archivo se quede sin guía.
+
+### Lo que no es clase no se le exige a nadie
+
+El dueño pidió el 17/11/2026 que **los tramos sin sonido o sin contenido de
+la clase no cuenten**, para que quien los salte no salga perjudicado. Venía
+de dos reportes: una asesora vio la Sesión III «completa» y tenía 89 % (se
+había saltado el receso y silencios largos), y un asesor contaba que el
+video le arrancaba siempre del principio y tenía que buscar a mano dónde
+iba.
+
+**La regla** (migración `20261117204234_grabaciones_sin_clase`): cada
+grabación guarda sus tramos sin clase (`grabaciones_clase.sin_clase`, un
+`int4multirange`). Lo visto ÚTIL es lo visto menos esos tramos, y lo que hay
+que ver es la duración menos esos tramos (`interno.segundos_utiles()`). El
+porcentaje, el «✓ La viste completa» (95 %), la ficha Asesores y las horas
+del taller salen de esas dos, **todas de la misma función**: si una pantalla
+contara por su lado, el asesor vería una cifra y administración otra.
+
+- **No se regalan**: lo que se vio de un receso no suma y saltarlo no resta,
+  pero quien no vio nada sigue en 0. Por eso no se suman los tramos sin clase
+  a lo visto: se sacan de los dos lados.
+- **`grabaciones_vistas` no cambia**: guarda lo que corrió de verdad y su
+  `visto_seg` sigue siendo lo visto en bruto. Lo útil se calcula al leer,
+  porque depende de otra tabla y cambia si se corrigen los tramos: no se
+  guarda. El tope de «más video del que da el tiempo» sigue contando lo
+  bruto.
+- **Lo pone quien administra o el profe de esa clase**, con
+  `grabacion_sin_clase_poner(horario, fecha, tramos, parte)`, que deja la
+  lista EXACTAMENTE como llega (vacía = todo es clase).
+- **`mis_grabaciones()` trae ahora lo visto útil de quien pregunta**
+  (`visto_seg`), lo que hay que ver (`util_seg`), los tramos sin clase y lo
+  que le **falta** (lo útil que no vio, en tramos de 20 s o más: lo más corto
+  es el redondeo de las puntas). Por eso el panel ya no le pide aparte
+  `grabaciones_vistas`: una sola consulta, contada en la base.
+- `asesores_grabaciones()` trae `util_seg` aparte y `visto_seg` útil.
+  Las dos funciones cambiaron lo que devuelven, así que se volvieron a crear
+  (sin parámetros nuevos: no hay dos con el mismo nombre que confundir).
+
+**En la ventana del video** (`js/calendario-taller.js`):
+
+- **Sigue donde le falta**: si ya vio algo, el reproductor arranca en el
+  primer tramo que le falta (`start=` en la dirección del reproductor).
+- **«Te falta ver 25 min (los recesos y silencios no cuentan):»** y un botón
+  por tramo («1:40 a 6:40») que lleva el video ahí, como los capítulos. Al
+  anotarse lo visto, la lista se acorta sin volver a abrir. A quien no ha
+  empezado no se le lista (le faltaría todo), y quien ya vio todo lee «✓ Ya
+  viste toda la clase de este video».
+- **«⏭ Saltar lo que no es clase (sigue en 1:08:37)»** aparece mientras el
+  video está en un tramo sin clase, y lo lleva al final del tramo.
+
+**Cómo se marcaron, parejo en todas**: con
+`herramientas/grabaciones-silencios.js`, que busca en el audio los silencios
+de 30 s o más bajo −30 dB (el `silencedetect` de ffmpeg) y junta los pedazos
+a menos de un minuto (un receso sale cortado por cada ruido de un segundo).
+Se corrió en la computadora del dueño: desde el contenedor, YouTube pide
+confirmar que no es un robot. Con −40 dB no salían los silencios en que solo
+hablaban los participantes (tienen el ruido de fondo del micrófono de quien
+expone); con −30 dB los recesos salieron donde las notas de los subtítulos
+dicen. A lo medido se le sumó lo que las notas marcan sin clase aunque tenga
+sonido (el problema técnico y la charla después del receso de la Sesión I).
+La Sesión IV parte 1 y las tres partes de la V no tienen silencios largos:
+la grabación se detuvo en los recesos, y por eso quedaron en partes.
+**Para una grabación nueva**: correr el script con su id, revisar la lista
+y ponerla con `grabacion_sin_clase_poner()`.
+
+Ninguno de los tramos pisa una pregunta dentro del video (si una cayera en
+un receso, «Saltar» la dejaría atrás). Con la regla nueva, la asesora del
+reporte pasó de 89 % a 93,5 % en la Sesión III: el resto son tramos con
+clase que adelantó, y la ventana se los lista.
+
+`verificar-panel-taller.js` lo prueba (el porcentaje de lo que hay que ver,
+el `start=`, la lista con sus botones, que se acorta al anotarse, «Saltar» y
+quien no ha empezado; y en la migración, el permiso de quien los pone y que
+todas cuenten con `segundos_utiles`), y `verificar-admin.js` el porcentaje
+de la ficha. Se rompió a propósito cada una (porcentaje sobre el video
+entero, sin `start=`, sin «Saltar», la lista sin acortarse, la ficha sobre
+la duración) y saltaron todas.
+
+### Las horas del taller
+
+El dueño pidió el 16/11/2026 una barra para que cada asesor vea cuánto le
+falta para cumplir las **30 horas** del taller. Sus reglas:
+
+- cuenta **solo el tiempo dentro de las sesiones**;
+- quien faltó a una sesión, o no estuvo todo el rato, **lo repone viendo la
+  grabación**: completa, vale la sesión entera (4 h en las de cuatro);
+- la **presencial de cierre** cuenta cuando la persona sube la práctica que se
+  le pide y administración la aprueba;
+- la **Sesión IV** (11/11), que en parte fue de prácticas fuera de la clase,
+  cuenta entera a quien se conectó (lo había pedido así para el informe).
+
+**La cuenta es de la base, y de nadie más**: `interno.taller_horas_de(persona)`
+(migración `20261116220149_taller_horas_y_practicas`) da una fila por sesión,
+con lo que dura, `min_clase`, `min_grabacion` y `min_contados`. La barra del
+asesor y la columna de la ficha Asesores solo suman `min_contados`: si una
+pantalla contara por su lado, el asesor vería una cifra y administración otra.
+
+- **Las sesiones** son las filas de `horario_clases` de sus clases con
+  `desde` = `hasta` (una por sesión, ver «El panel de taller»). **La meta no
+  está escrita**: es la suma de lo que duran (4 × 4 h + 2 × 3 h + 8 h = 30 h).
+  Si cambia una sesión, cambia la meta.
+- **El tiempo en clase** es `class_presence_log` en la clase en vivo que abrió
+  ese profe desde dos horas antes de la hora de inicio hasta la de fin,
+  recortado a lo que la clase estuvo abierta y con los tramos que se pisan
+  juntados por `minutos_por_tramos()`, la misma de los informes.
+- **La grabación** cuenta en proporción: lo visto (`grabaciones_vistas`, sin
+  lo repetido ni lo adelantado) entre lo que hay que ver, los dos sin los
+  tramos sin clase (ver «Lo que no es clase no se le exige a nadie»),
+  sumando las partes si la sesión quedó en varias, por la duración de la
+  sesión.
+- **Cada sesión cuenta, como mucho, lo que dura**: clase + grabación, con
+  tope. Quien estuvo 3 h y ve una hora de la grabación queda en 4 h; no hay
+  manera de pasar de las 30.
+- **La sesión que vale completa con asistencia** se marca en la base, no en
+  el código: `horario_clases.asistencia_cuenta_completa` (hoy solo la IV). Lo
+  que cuenta es tener la asistencia de esa clase (`class_attendance`), como
+  en el informe.
+- **La presencial** (`modalidad = 'presencial'`) no cuenta clase ni
+  grabación: solo la práctica aprobada.
+
+**La práctica** vive en `taller_practicas` (una por persona y sesión), sin
+política de escritura:
+
+- **La sube el asesor** desde su tarjeta con `taller_practica_enviar()`:
+  hasta 5 archivos (foto, PDF, Word o Excel, los mismos de un formulario,
+  `js/adjuntos.js`) al bucket privado `taller-practicas`, en su carpeta, y un
+  comentario. La función exige que la sesión sea presencial y de SUS clases,
+  y que cada ruta esté en su carpeta. Mandarla otra vez la reemplaza y vuelve
+  a «por revisar»; una aprobada ya no se cambia.
+- **La revisa** quien administra o el profe de esa clase, en la ficha
+  Asesores, con `taller_practica_revisar()`: la aprueba o la devuelve con una
+  nota que el asesor lee en su tarjeta. Aprobarla le da horas, así que la
+  tabla lleva su trigger `auditar` y va en `VIGILADAS`.
+- **El bucket** deja subir solo a la carpeta propia y a quien es de una
+  academia con panel de taller (`mi_panel_taller()`), y bajar a la persona, a
+  administración y a su profe. La carpeta se compara **como texto**: la
+  política se evalúa también con objetos de otros buckets, y convertirla a
+  `uuid` fallaría con una ruta que no lo es.
+
+**Las pantallas:**
+
+- **`clases.html`**, debajo del calendario de clases: «Tus horas del taller»
+  (`js/horas-taller.js`), con lo que lleva y lo que le falta escritos, la
+  barra grande (`role="progressbar"` con su texto) y una fila por sesión con su
+  barra, de dónde salió lo que cuenta y, si le falta, que lo repone con la
+  grabación. La presencial trae «Subir la práctica», un botón que dice si el
+  formulario está abierto. Mientras mira una grabación, las horas se vuelven a
+  contar (a lo sumo cada 20 s), así ve subir la barra.
+- **`admin.html#asesores`**: la columna «Horas» (lo que lleva, de cuánto y el
+  porcentaje), cuántos ya las cumplieron, y «Prácticas de la sesión
+  presencial», primero las que esperan revisión, con sus archivos para bajar
+  y «Aprobar» / «Devolverla». Devolverla pide la nota.
+
+Con los datos del 16/11 (ya pasada la Sesión V), la cuenta dio, por ejemplo,
+17 h 53 min a quien fue a todas y 4 h a quien solo fue a una; quien no había
+ido a la Sesión I pero vio la grabación entera la lleva completa.
+
+Comprobado impersonando roles en SQL, en un bloque revertido: el asesor ve
+sus horas y no las de otro (42501); no inserta ni cambia la tabla a mano
+(42501), no manda archivos de otra carpeta (22023) ni una práctica por una
+sesión en línea (42501), y no se aprueba solo (42501); otro asesor no ve su
+práctica; el profe la ve y la devuelve; administración la aprueba y la
+presencial pasa a contar 480 min; aprobada ya no se reenvía (22023); en
+`asesores_horas()` administración ve a los 30 y el asesor solo a sí mismo;
+`anon` no puede llamar nada; y cada cambio quedó en la bitácora.
+
+**Al tocar esto, correr `node herramientas/verificar-horas-taller.js`**: lee
+la migración (la RLS, sin política de escritura, la bitácora, el bucket
+privado y la carpeta como texto, los permisos con `coalesce`, el tope por
+sesión y la presencial solo con la práctica aprobada) y en el navegador arma
+la tarjeta con filas de ejemplo: lo que lleva y lo que falta escritos, la
+barra con su valor, la sesión que se repone con la grabación, la que vale por
+asistencia, el título del profe como texto, subir la práctica (cerrada,
+abierta, sin archivos, enviada), devuelta con su nota, aprobada, el tope, el
+contraste en claro y en oscuro y el celular. Se rompieron a propósito el
+tope y el `aria-expanded`, y saltaron.
+
 ## `verificar-panel.js` no puede colgar la tanda del CI
 
 Es el verificador más largo de la tanda 2/4 (unos 200 s), y en el CI se quedó
@@ -4194,3 +5327,477 @@ Las únicas llamadas sin tope en esa zona son cerrar el contexto y
 Se rompieron a propósito los dos (un cierre que nunca termina y una prueba
 que nunca termina) y saltaron los dos. Una prueba nueva del panel va en
 `PRUEBAS`.
+
+## Creación de gafetes
+
+`gafetes.html` (solo quien administra; en `admin.html`, sección Contenido)
+arma los gafetes de un evento a partir de un Excel: se sube la lista, se
+arma el diseño mirando la vista previa, se **aprueba**, y con ese diseño se
+crean los PDF de todos. Nació de los gafetes del Centroamericano 2026, que
+se hicieron a mano con scripts (más de 1600, en 20 PDF) y dejaron claro qué
+pide la imprenta y qué se rompe callado.
+
+**Lo que pide la imprenta, y por qué el PDF es así.** El primer envío del
+Centroamericano volvió: la plantilla traía todo el diseño escondido detrás de
+máscaras, y en Illustrator cada gafete se abría con decenas de grupos
+(mascotas, banderas y fondos ocultos), pesado y sin forma de encontrar el
+gafete de verdad. El formato que la imprenta aprobó, y el único que sale de
+acá (`js/gafetes-pdf.js`, escrito a mano como `js/reporte-pdf.js`):
+
+- la página mide EXACTO lo del gafete (10 × 14 cm por omisión), sin marcas de
+  corte ni sangrado: la imprenta las pone ella;
+- el fondo es **una** imagen JPEG a **450 dpi** por página (todo lo que no es
+  letra: colores, logos, bandera, ilustración, el QR, la tabla sin sus
+  textos), puesta con un solo `Do`: sin máscaras, sin grupos, sin formas
+  anidadas;
+- las letras van **en curvas**: cada una como su contorno (opentype.js, en
+  `js/vendor/`), rellenado con `f`. El PDF no lleva ninguna fuente, así que no
+  hay nada que la imprenta tenga que instalar ni que se reemplace solo.
+
+Dos páginas con el mismo fondo (mismo rol, misma bandera, mismos íconos)
+apuntan a la misma imagen: un PDF de 500 gafetes de un país lleva unas
+pocas, no mil.
+
+**Una sola función dibuja la vista previa y el PDF** (`js/gafetes-dibujo.js`,
+`cara()`): devuelve el fondo (una función que pinta en un canvas que ya mide
+en milímetros) y los textos ya en curvas. La pantalla pinta los dos; el PDF
+pinta el fondo a 450 dpi y escribe los trazos. Lo que se aprueba mirando es lo
+que se imprime, por construcción: no hay dos dibujos que se puedan separar.
+
+**Los datos no salen de la computadora.** El Excel (`ReporteExcel.leer`, el
+mismo lector de los reportes) se lee en el navegador, el PDF se arma en el
+navegador y nada se guarda: ni en la base ni en el navegador. Son listas con
+nombres, FIDE ID y país de menores de edad; no hay ninguna razón para que
+viajen. Lo que sí queda guardado es el **diseño**, en IndexedDB (no
+localStorage: con los logos pasa de 5 MB), y se baja a un archivo `.json`
+que lleva todo adentro (logos, fuentes subidas) para usarlo con el Excel del
+año siguiente o en otra computadora.
+
+«Partir del Centroamericano 2026» arma el diseño de esos gafetes con lo que
+hay en el sitio: los logos de la FCA y de la CCA, el horario, el QR de la
+federación, los colores por rol y el pizote con el tablero
+(`img/centroamericano-2026/mascota-tablero.png`, sacado de la plantilla
+original: 266 × 231 px, la misma resolución con que se imprimió).
+
+**Aprobar el diseño lo deja quieto.** Sin aprobar no se crea nada; aprobado,
+el formulario entero queda deshabilitado (`<fieldset disabled>`) y para
+tocarlo hay que «Cambiar el diseño», que pregunta. Así un Excel nuevo nunca
+sale con un diseño que alguien movió sin querer después de aprobarlo.
+
+**Las plantillas de texto.** Cada texto del gafete es una plantilla:
+`{Columna}` pone lo que dice esa columna en la fila (sin importar tildes ni
+mayúsculas del título), `{A|B}` la primera que tenga algo —el texto de lado
+del dorso es `{Atrás|Rol}`: lo de «Atrás» y, si está vacía, el rol, que es
+justo como venía el Excel de la organización del Centroamericano—, y
+`{C}` la columna C aunque la hoja no tenga títulos. **Si un dato falta, la
+línea entera no sale**: «FIDE ID: {FIDE ID}» sin FIDE no deja «FIDE ID:»
+colgando. En el código, `{n}` cuenta aparte por cada código: «{Federación}
+{n}» da CRC 01, CRC 02… y TTO 01; quien tiene algo en la columna de «sin
+código» (en el Centroamericano, las filas marcadas en rojo) no lleva y no
+gasta número. La fila de los títulos se busca sola (la primera con dos celdas
+escritas: las listas suelen traer un título arriba).
+
+**Las banderas.** Una lista de inscritos trae el código de la federación en
+FIDE, que no es el ISO de la bandera (CRC es «cr», ARU es «aw»): la tabla está
+en `js/gafetes-banderas.js`, una vez. También se reconoce el ISO de dos letras
+y el nombre del país en español o en inglés, con los nombres que el mismo
+navegador sabe decir (`Intl.DisplayNames`), sin una segunda lista. Los
+dibujos son los de flag-icons (MIT), copiados a `img/banderas/` por
+`herramientas/gafetes-banderas.js` —solo los de la tabla, byte a byte— y no
+se editan a mano. Lo que no se reconoce sale como texto y la vista previa lo
+avisa.
+
+**Las fuentes.** League Spartan (títulos) y Quicksand (texto), OFL, en
+`fonts/gafetes/` con sus licencias. Son TTF **estáticas en Bold**, sacadas de
+las variables de Google Fonts: opentype.js no lee WOFF2, y la instancia por
+omisión de esas variables es la más fina, así que las letras salían en
+«Thin» sin ningún error. Se pueden subir otras (TTF, OTF o WOFF) y viajan en
+el archivo del diseño.
+
+**Los colores se miden.** Cada valor de la columna que decide el color lleva
+el suyo, y al lado su contraste contra el blanco (la franja lleva letra
+blanca y el nombre va de ese color sobre blanco): menos de 4,5:1 sale en rojo
+y en los avisos de la vista previa.
+
+**El QR** lleva la mayor corrección de errores (H) porque en el centro va la
+placa negra con la marca de Ajedrez Integral en blanco: la placa mide el 26 %
+del lado y, con su borde, tapa un 10 % de los módulos (medido con la
+dirección del Centroamericano: 17 de 53 por lado), bien debajo del 30 % que
+aguanta. Módulos
+redondeados y unidos y marco negro, como el del Centroamericano.
+
+**La dirección del QR puede llevar una columna** (`{QR}`): entonces cada
+gafete lleva su propio QR (y su propio fondo de dorso), y sin el dato sale sin
+QR. Y arriba del QR puede ir una línea que diga para qué es
+(`dorso.qrTexto`), una ilustración junto al QR (`ilustracionDorso`), y la foto
+de cada persona («Subir las fotos», emparejadas por el nombre del archivo y
+recortadas a pasaporte; con `fotoCentro`, en el medio y el nombre debajo).
+Los usa «Partir de la Eliminatoria JDN PZ 2026», que trae los jugadores de
+Pareo Integral sin Excel: ver «Los gafetes de la
+Eliminatoria Cantonal JDN de Pérez Zeledón» en `juegos-y-torneos.md`.
+
+**El mismo dibujo hace el gafete de la inscripción del Metropolitano 2026**
+(`js/metropolitano-gafete.js`), que lleva además la foto de la persona: si la
+fila trae `g.foto`, va en un marco de pasaporte donde iba la ilustración, y su
+fondo lleva su propia clave (no se comparte). `fondoJpeg()` vive ahora en
+`js/gafetes-dibujo.js` para que lo usen los dos. Ver «La inscripción del
+Metropolitano 2026» en `cuentas-y-formularios.md`.
+
+`verificar-gafetes.js` sube un Excel de verdad, recorre la vista previa
+(mide el píxel de la franja, no la clase), lee el QR con jsQR, crea el PDF y
+lo abre byte a byte: tamaño exacto, ninguna `/Font`, ni `/SMask` ni grupos,
+una imagen JPEG de 1772 × 2480 por página, fondos compartidos, el .zip por
+país, y que el diseño aprobado sobreviva a recargar la página y viaje en su
+archivo. Se rompieron a propósito la cuenta del código y el tamaño de la
+placa del QR, y saltaron los dos.
+
+## Los niveles de la academia
+
+Cada academia tiene sus niveles, en orden (Iniciación, Básico, Intermedio…),
+y cada alumno va en uno, con su historial (18/11/2026). La idea salió del
+«itinerario de aprendizaje» de Chessgora. Migración `…_niveles_academia.sql`.
+
+- **`niveles_academia`**: los niveles de UNA academia. Los arma quien la
+  supervisa o quien administra, en `academias.html` («🪜 Los niveles de la
+  academia», `Niveles.montarEditor` de `js/niveles.js`): agregar, subir,
+  bajar, quitar y **Guardar la lista entera** con `set_niveles_academia()`,
+  que la deja exactamente como llega (un nivel que no viene se borra; la regla
+  de las `set_*`). El orden es único por academia (diferido, para poder
+  reordenar en una sola pasada) y el nombre también, sin importar mayúsculas.
+- **`niveles_alumno`** es el **historial**: una fila cada vez que un profe le
+  cambia el nivel a un alumno. El nivel de hoy es la última fila; no se guarda
+  aparte. La fila guarda el nombre del nivel en ese momento (el acta): si el
+  nivel se borra, la historia sigue diciendo lo que fue y la ficha avisa «ese
+  nivel ya no existe».
+- **Se cambia en el informe del alumno** (`Niveles.montarFicha`, bajo su
+  nombre): lo ve todo el que llega a su informe y la RLS deja; se lo cambia
+  quien da clase o administra, nunca mirando como otra persona ni el propio
+  alumno. `poner_nivel_alumno()` exige ser profe de ese alumno (o administrar)
+  y que el nivel sea de una academia del alumno; si ya estaba ahí, no deja
+  otra fila. Después de cambiarlo se vuelve a leer: lo que manda es la base.
+- **Quién ve qué**: los niveles, quien es de la academia, quien la supervisa,
+  el profe de un alumno de esa academia y quien administra (el conjunto lo arma
+  una vez `interno.academias_de_niveles()`, `SECURITY DEFINER` para no depender
+  de la RLS de `academia_miembros` dentro de la política); el historial, el
+  alumno, sus profes y quien administra. Las tablas no tienen política de
+  escritura: solo las dos funciones, que validan con `coalesce` y no son de
+  anon. No reparte permisos ni dinero: no va en la bitácora.
+- Al abrir otra academia en la misma página el editor se vuelve a montar con
+  copias limpias de sus botones: con los listeners viejos, «Guardar» habría
+  guardado también en la academia anterior.
+
+Lo prueba `verificar-niveles.js`: las cuentas (`validar`, `actual`, la fecha
+de Costa Rica), el editor con el marcado de `academias.html` y un doble (orden,
+foco, lista entera con sus ids, texto y no HTML, otra academia sin listeners
+viejos) y la ficha (nivel y desde cuándo, cambiarlo, historial, el alumno sin
+poder cambiarlo). Con los botones sin limpiar, salta.
+
+## El encabezado del panel, en el celular
+
+En `clases.html`, lo de la derecha del saludo (el rol, «Ver como», la campana,
+Contraseña y Cerrar sesión) iba en una fila que no partía. En un celular de
+360 px, a quien da clase «Cerrar sesión» se le salía de la pantalla, y a quien
+administra también «Ver como» y Contraseña (lleva el selector de más); la
+página quedaba más ancha que la pantalla y se podía arrastrar de lado. A la
+alumna le cabía, por eso no se había visto. Desde el 21/11/2026 esa fila
+parte en renglones (`flex-wrap`, con `max-w-full`). Lo revisa
+`pruebaEncabezadoCelular` de `verificar-panel.js` a 360 y 320 px, con los
+tres roles: mide el ancho de la página y el borde de cada control, no la
+clase. Se corrió antes del arreglo y falló en los cuatro casos de profesora
+y administración.
+
+## El panel jornada: el del alumno, con pestañas (en prueba)
+
+Desde el 18/11/2026, **solo para las cuentas anotadas** en `vistas_en_prueba`
+(primero una, Oscarov; **desde el 21/11/2026, los 57 alumnos del grupo SJ**,
+migración `20261121064012`, con las dos vistas de Oscarov: `panel_jornada` y
+`rival_profe`. Es una foto del grupo de ese día: quien entre después a SJ se
+anota con otro insert igual. No es la academia «CCDR San José» entera: sus dos
+alumnos del grupo «ciegos», el de ADAPZ y el que no tiene grupo no se
+anotaron. La cuenta «Profe Oscar», profesor, lleva `rival_profe`
+(migración `20261121064524`) y `panel_jornada` (`20261121080928`), que a
+quien da clase le enciende la versión docente: ver «El panel docente, con
+pestañas», abajo). Es la forma del panel del alumno de
+Chessgora llevada a `clases.html`: lo de hoy primero y el resto repartido en
+pestañas, en vez de una sola página con seis grupos de tarjetas que en el
+celular mide varias pantallas aunque se plieguen. Antes se probó como
+maqueta (una simulación con un alumno inventado), y el dueño pidió verla en
+el sitio, con una sola cuenta.
+
+- **No es otro panel.** `js/panel-jornada.js` toma el panel de siempre, ya
+  pintado por `clases.js` con los datos reales, y lo reparte en cinco
+  pestañas: **Inicio** (la clase en vivo, «Lo que te toca hacer», seguir el
+  curso, «Hoy te toca», las favoritas y lo que más usas, «Clase en vivo» y
+  «Lo que te pone tu profesor»), **Clases** («Tus clases», el calendario del
+  taller y otra vez la clase en vivo), **Entrenar** (Estudiar, Aprender, los
+  tres escalones y las habilidades), **Jugar** («Jugar y competir», las
+  herramientas y el enlace a preparar a un rival) y
+  **Perfil** (los Puntos Ajedrez, los puntos del mes y «Tu cuenta»). Ninguna
+  consulta nueva, ningún dato copiado: lo que cambie en el panel le llega
+  solo.
+- **Cómo reparte.** Cada sección de primer nivel (por id) y cada grupo de
+  tarjetas (por su título, como los busca `clases.js`) lleva
+  `data-jornada="<pestaña>"`; lo que no es de la pestaña abierta lleva
+  `jornada-fuera` (display: none). Los grupos se vuelven a marcar cada vez
+  que `renderTiles()` repinta la grilla (un MutationObserver sobre
+  `#tile-grid`). **Lo que no está en el mapa no se marca y se ve en todas las
+  pestañas**: una sección nueva del panel nunca queda escondida por olvido.
+- **Lo de Entrenar, por separado** (pedido del dueño el 18/11/2026). Debajo
+  de la pestaña Entrenar del menú van sus secciones: Estudiar, Aprender, los
+  tres escalones y Habilidades (el grupo «Mejorar por habilidades»). Elegir una
+  deja a la vista solo ese grupo de tarjetas y lo abre si estaba plegado; la
+  pestaña Entrenar vuelve a mostrarlas todas. «Estudiar» (Cursos y Repasar mis
+  clases) pasó de Clases a Entrenar, junto a las demás. En el celular, donde la
+  barra de abajo no tiene lugar, las mismas secciones van en una fila de
+  botones arriba de la pestaña, con «Todo» primero. La sección elegida es la
+  página (`aria-current="page"`) y su pestaña queda en `"true"`.
+- **Preparar a un rival**, debajo de Jugar: lleva a «Prepárate tú»
+  (`plan-rival.html`), el plan contra el rival de la próxima partida, que
+  antes solo se encontraba desde Competir. Es un enlace, no una sección: va con
+  su flecha ↗.
+- **La sesión, también en Clases.** El estado de la clase en vivo y el grupo
+  «Clase en vivo» viven en dos pestañas (`data-jornada="inicio clases"`):
+  son lo de hoy y son de Clases. Con `#` en la dirección se abre la primera.
+- **Los puntos se mudan a Perfil.** `#puntos-ajedrez` y `#puntos-mes` vivían
+  dentro del `<details>` «Tus clases»; se mueven (el mismo nodo, con su id) a
+  `#jornada-perfil`. «Tus clases» se abre solo: en esta forma es lo que hay
+  en la pestaña Clases.
+- **En el celular y la tableta (hasta 1023 px)** las pestañas van en una
+  barra fija abajo, con el margen de la muesca del teléfono; la burbuja de
+  «en línea» sube por encima. **En la computadora**, en un menú a la
+  izquierda que se queda fijo al bajar.
+- **Mientras se busca se ve todo**, como en el panel de siempre: un
+  resultado en otra pestaña no se vería. `clases.html#entrenar` y compañía
+  abren la pestaña donde vive lo pedido. La pestaña abierta se recuerda en
+  la sesión del navegador (`sessionStorage`): al volver de un ejercicio se
+  vuelve a la misma; al abrir el sitio otro día, a Inicio.
+- **Lector de pantalla.** La barra es un `<nav>` con botones, y la pestaña
+  abierta lleva `aria-current="page"` además de su fondo. Al cambiar de
+  pestaña el foco va a un título escondido con el nombre de la pestaña.
+- **Dónde no se aplica**: a un árbitro (quien da clase y quien administra
+  tienen cada uno su versión, abajo), al panel adaptado (alumno ciego: ese ya es corto y pensado para el
+  lector, y las pestañas le agregarían pasos) y en «Ver como» (quien
+  administra mira con su sesión, que no está anotada).
+- **El panel docente, con pestañas** (pedido del dueño el 21/11/2026, para
+  probarlo con la cuenta «Profe Oscar»). La misma vista, `panel_jornada`, y
+  el mismo módulo, con otro mapa (`DOCENTE` en `js/panel-jornada.js`): a un
+  alumno anotado le toca el suyo y a quien da clase (`role` «profesor», sin
+  administrar), este. Cinco pestañas: **Inicio** (un banner con el saludo y
+  un atajo a cada pestaña, «También eres alumno», abrir y cerrar la clase,
+  lo urgente, «Tus números», lo de supervisión, las favoritas, lo que más
+  usa y el grupo «Clase en vivo»), **Alumnos** («Tus alumnos»,
+  «Coordinación», el aviso a los alumnos y «Lo que costó»), **Clases** («Tus
+  clases», el registro de clases, el calendario del taller y otra vez abrir
+  la clase), **Recursos** («Aprender», «Jugar y competir» y «Herramientas»)
+  y **Cuenta** («Tu cuenta» y «Otras»).
+  - **Seis salas y cuatro gráficos en Inicio** (pedido del dueño el mismo
+    día, después de ver los de administración; la primera versión no los
+    traía). Tus alumnos, Sin entrenar, Tareas sin hacer y Tareas vencidas
+    **copian** los cuatro números de «Tu semana» (`#progreso-profe`, de
+    `panel_profesor()`), sin volver a preguntar. Clases este mes, Ejercicios
+    de tus alumnos y los gráficos (tus clases por mes, alumnos activos,
+    ejercicios de tus alumnos y tareas del mes) salen de
+    `actividad_profesor()`, la del informe mensual, que a quien da clase solo
+    le contesta de sí mismo. Seis meses: medido en SQL con la cuenta del
+    profe Oscar, tres meses tardan 0,7 s. Ninguna función nueva en la base.
+    Una consulta que falla deja su sala en «—» con «No se pudo cargar»; un
+    mes que falló no se dibuja como cero.
+  - Los grupos son los de `PANEL_DOCENTE` en `clases.js`, buscados por su
+    título. Uno nuevo que no esté en el mapa se ve en todas las pestañas, y
+    `verificar-panel-jornada.js` pide que ninguno quede sin pestaña.
+  - La pestaña se llama «Recursos» y no «Herramientas» porque en un celular
+    de 360 px, con cinco pestañas, «Herramientas» no entra en su columna.
+  - **Mirando el panel de un alumno («Ver como») no se aplica**: lo que se
+    pinta es el panel de esa persona. El tema sí queda puesto.
+- **El panel de quien administra, con pestañas, salas y gráficos** (pedido
+  del dueño el 21/11/2026; la cuenta «Administrador» quedó anotada con la
+  migración `20261121135542`). Tercer mapa del mismo módulo (`ADMIN`), sobre
+  los grupos de `js/paginas-admin.js`: **Inicio**, **Gestión**
+  («Administración», «Supervisión y coordinación», «Formularios» y
+  «Resultados de las pruebas»), **Cobros** («Cobros y accesos»), **Torneos**
+  («Torneos» y «Herramientas») y **Más** («Revisar el contenido» y «Tu
+  cuenta»). No trae nada de dar clase: quien administra no da clase.
+  - **Seis salas**, de toda la plataforma: Estudiantes, Profesores y Sin
+    entrenar **copian** los tres números de «Toda la plataforma»
+    (`#progreso-supervisor`, que llena `cargarPanelAdmin()`), sin volver a
+    preguntar: así no pueden decir otra cosa. Solicitudes de ingreso y Pagos
+    por confirmar los cuenta `js/pendientes.js`, el mismo de «Lo urgente».
+    Clases este mes sale de `tablero_academias()`.
+  - **Cuatro gráficos**, todos de `tablero_academias()` (la del Tablero por
+    academia), cada uno con sus números escritos debajo: estudiantes por
+    academia (las seis mayores, numeradas; el nombre va en la lista),
+    estudiantes activos del mes, clases por mes y clases del mes por
+    modalidad. En «activos», quien está en dos academias cuenta en las dos,
+    como en el tablero; por eso el total dice «en academias» y no es el de la
+    sala Estudiantes.
+  - **Tres meses, no seis**: `tablero_academias()` tarda unos 2 s por mes
+    (medido impersonando la cuenta en SQL), y se llama una vez por mes.
+  - Una consulta que falla deja su sala en «—» con «No se pudo cargar» y su
+    gráfico diciéndolo; un mes que falló no se dibuja como cero.
+  - **Mirando «como» otro rol u otra persona no se aplica** (se pinta ese
+    panel). Sin la fila en `vistas_en_prueba`, tampoco.
+- **La marca la pone la base, no la pantalla.** `vistas_en_prueba`
+  (migraciones `20261118214820` y `20261118231559`): sin política de
+  escritura y, desde afuera, solo `SELECT` para `authenticated` (Supabase
+  daba todos los permisos por omisión, TRUNCATE incluido, que no pasa por la
+  RLS). Cada quien lee solo sus filas. No reparte permisos ni datos —quien la
+  tiene ve sus mismos datos, acomodados de otra forma—, así que no lleva
+  auditoría. Para sumar a alguien:
+  `insert into public.vistas_en_prueba (profile_id, vista) values ('<id>', 'panel_jornada');`
+  y para sacarlo, borrar su fila.
+- **El aspecto de Chessgora, en todo el sitio** (pedido del dueño el
+  19/11/2026; **reemplazado el 20/11** por el de tablero de control, abajo:
+  lo que sigue vale igual salvo los colores y el Inicio). Es un tema más de
+  `js/temas-plataforma.js`, «jornada», con
+  `oculto: true` (Configuración no lo ofrece) y `estilo: "jornada"`:
+  - **Colores**: crema en brand-50 y 100 (el fondo y los bordes), azul marino
+    del 200 en adelante y dorado de acento. Cada tono tiene la misma
+    luminancia que el Clásico, así que los 49 pares del sitio dan el mismo
+    contraste (`verificar-temas-plataforma.js`). Por eso el dorado es
+    `#c69b38` y no el de Chessgora: el de ellos no da la luminancia.
+  - **Formas** (`estiloDeTema()` en `herramientas/css-construir.js`): el
+    encabezado blanco con borde fino (solo en modo claro), el logo crema
+    pintado de azul marino con una máscara de su misma forma, las sombras
+    cambiadas por un anillo de 1 px, las esquinas algo más redondas, los
+    botones de fondo dorado en píldora y los títulos en Inter, como el texto.
+    No se toca ninguna página: todo va por las utilidades que ya usan.
+  - **Cómo llega a todo el sitio**: los temas son una preferencia del
+    navegador que el `<head>` de cada página pone antes de pintar, sin
+    parpadeo. `js/panel-jornada.js` lo deja puesto al entrar al panel si la
+    cuenta está anotada (y es alumno, y no es el panel adaptado), guardando
+    el tema que había en `panel_jornada_tema_previo_v1`. Si entra una cuenta
+    que no está anotada y el tema es «jornada», devuelve el de antes (o el
+    Clásico). Si la base no contesta, no se toca nada: un error de red no le
+    cambia el tema a nadie. A quien tenía otro tema y no está en la prueba no
+    se le toca. Mientras dure la prueba, si Oscarov elige otro tema en
+    Configuración, el panel le vuelve a poner «jornada».
+- **El Inicio nuevo**, como el de Chessgora: arriba la clase en una tarjeta
+  azul («Tu clase está abierta» con «Entrar a la clase», o «Tu próxima
+  clase: mañana a las 5:00 p. m.»), debajo seis «salas» con un número grande
+  (hoy entrenaste, tareas por hacer, Puntos Ajedrez, tu rango, tu nivel y
+  clases de la semana) que llevan a su lugar, y «Lo que viene» (las próximas
+  clases y lo que vence, por fecha) a la derecha en la computadora y debajo
+  en el celular. Todo sale de funciones que el panel del alumno ya usa
+  (`mi_proxima_clase`, `mis_clases`, `mis_clases_proximas`,
+  `tareas_con_avance`, `entreno_mi_semana`, `mi_rango`,
+  `informes_diagnosticos_alumnos`, `saldo_de_puntos`): ninguna consulta
+  nueva a la base. Cada consulta va aparte, y una sala cuya consulta falla
+  queda en «—» con «No se pudo cargar»: un número inventado se creería.
+  «Hoy te toca» completo pasó a Entrenar, porque en Inicio ya lo resume su
+  sala. **Volvió a Inicio, y solo ahí, el 20/11/2026**: en Entrenar salía en
+  la portada y encima de cada sección, y al dueño le estorbaba («que solo
+  al inicio del perfil»).
+- **La ilustración del banner, con volumen y en movimiento** (pedido del
+  dueño el 21/11/2026: «que se vea en 3D y se mueva»). El volumen va
+  dibujado en el SVG (`ilustracion()` en `js/panel-jornada.js`): el canto del
+  tablero, la sombra de cada pieza y un borde oscuro detrás de cada figura.
+  El movimiento es CSS (`css/panel-jornada.css`, «La ilustración»): el
+  conjunto se mece en perspectiva (`rotateY`/`rotateX`), el tablero flota y
+  las piezas suben y bajan a destiempo. Solo `transform` y `opacity`, solo
+  con `prefers-reduced-motion: no-preference`; quien pide menos movimiento
+  la ve quieta e igual de completa. Sigue siendo adorno (`aria-hidden`). Es
+  la misma en los tres paneles (alumno, docente y administración).
+- **Las animaciones** (pedido del dueño el 19/11/2026). Son cuatro, todas
+  en `css/panel-jornada.css` («Las animaciones») y `js/panel-jornada.js`
+  (`animarEntrada`, `contar`):
+  - **Al cambiar de pestaña** (y al entrar al panel), lo que queda a la vista
+    entra con un fundido y sube 8 px en 0,28 s.
+  - **Las tarjetas y las salas, una detrás de otra**: 40 ms entre cada una,
+    con tope en la quinta (`TOPE_ESCALON`), para que la última no se haga
+    esperar: todo está quieto en poco más de medio segundo.
+  - **Los números de las salas cuentan desde 0** (hoy entrenaste, tareas,
+    Puntos Ajedrez y clases de la semana) en 0,8 s. El texto de
+    `.jornada-sala-grande` es el número de verdad desde el principio,
+    transparente mientras dura el conteo: lo lee el lector, guarda el ancho
+    (con `tabular-nums`) y es lo que mide el verificador. El que va contando
+    se pinta encima con `::after` y `content: attr(data-contando) / ""`, cuyo
+    `/ ""` le dice al lector que ese dibujo no se lee.
+  - **Las salas y el botón de la clase suben 2 px con el ratón o con el foco
+    del teclado**, y las tarjetas del panel, que ya subían con el ratón,
+    también con Tab.
+  - **Reglas**: todo va dentro de `prefers-reduced-motion: no-preference`, en
+    el CSS **y** en el JS (si el sistema pide menos movimiento, ni se ponen las
+    clases ni se cuenta). Mientras se busca, nada se anima. Las clases se quitan
+    solas a los 0,9 s, y la animación usa `backwards`, no `forwards`: al
+    terminar no queda ningún `transform` puesto, porque un transform que se
+    queda le cambia la caja a lo que va fijo adentro (un diálogo, la burbuja).
+    El panel adaptado no las tiene porque este módulo no se aplica ahí.
+- **El aspecto de tablero de control** (20/11/2026: el dueño trajo de
+  muestra un tablero de control turquesa y pidió reemplazar el de Chessgora,
+  solo para la misma cuenta). Mismo tema «jornada» (así la cuenta no tiene
+  que volver a encenderlo), con otra paleta y otro Inicio:
+  - **Colores**: gris azulado en brand-50 y 100, turquesa del 200 en
+    adelante y rosado de acento; cada tono con la luminancia del Clásico,
+    como siempre.
+  - **Menú lateral oscuro** (brand-800) de alto completo en la computadora,
+    con la opción abierta en blanco. En el celular la barra de abajo sigue
+    clara.
+  - **Banner** en lugar de la tarjeta de la clase: degradado turquesa, la
+    marca de la academia, la clase (o «Sin clase programada»), atajos a lo
+    que más se usa, el saludo con la fecha de Costa Rica, tres botones y una
+    ilustración de ajedrez dibujada para el sitio (un tablero en perspectiva
+    con un caballo y un rey; adorno, con `aria-hidden`). La ilustración se
+    esconde por debajo de 900 px.
+  - **Tarjetas de color**: las seis salas, cada una con su degradado
+    (escrito en el CSS, no en el tema) y el dato abajo en una pastilla. Texto
+    blanco con 5,1:1 o más; cada una se reconoce por su nombre y su número
+    escritos, no solo por el color.
+  - **Cuatro gráficos** en SVG dibujado en `js/panel-jornada.js` (sin
+    librerías): los ejercicios de cada día de la semana (barras, la de hoy
+    distinta), el camino al próximo rango (dona: los puntos desde donde
+    empieza el rango actual, con los umbrales de `js/rangos.js`, que ahora
+    carga `clases.html`), las tareas completadas, por hacer y vencidas
+    (barra apilada; las programadas no cuentan) y el entrenamiento de los
+    últimos seis meses (línea, con `entreno_mi_mes`). Cada uno lleva sus
+    números escritos debajo, que son lo que lee el lector de pantalla; el
+    SVG es adorno. Para contar las completadas, `tareas_con_avance` se pide
+    ahora con `p_pendientes: false`.
+- **Las otras pestañas, con la forma del Inicio** (20/11/2026, a pedido del
+  dueño). Clases, Entrenar, Jugar y Perfil abren con su banner (sus piezas
+  en la ilustración, dos botones) y cuatro salas de color
+  (`armarCabeceras`). Los números salen de las MISMAS consultas del Inicio:
+  una sala puede estar en varias pestañas y `sala()` pinta todas las que se
+  llamen igual (lo mismo `grafico()`). Las salas nuevas (semana, mes,
+  próxima clase) se calculan de lo que ya se pedía; las de atajo (repasar,
+  cuaderno, preparar a un rival, competir) no piden nada. Con una sección
+  elegida, las salas de la cabecera se apartan: se busca una tarjeta.
+- **Entrenar abre con una portada, no con todo** (mismo día: «en vez de
+  salirle todo»). Eran más de treinta tarjetas de golpe. Ahora la pestaña
+  entera muestra una carta por sección (con cuántas herramientas trae y las primeras tres, leídas de la grilla real
+  por `llenarPortada`, así que nunca promete una que no está; un grupo que
+  la cuenta no tiene no lleva carta) y los gráficos de la semana y de los
+  meses (el plan de hoy, «Hoy te toca», no: va solo en Inicio). Una carta
+  abre su sección, igual que el menú; en el celular el
+  primer botón de la fila dice «Resumen» en vez de «Todo». Buscar sigue
+  destapando todas las tarjetas, y `clases.html#<grupo>` abre ese grupo
+  como sección (si no, la portada lo dejaría tapado).
+- **El tema «jornada» es de la Academia, no del sitio público** (mismo día:
+  en el Inicio del sitio el turquesa «perdió color»). La guardia de sesión
+  (`academia-cabecera.py`) marca `data-academia` en `<html>`, y el bloque
+  del tema (`tema-cabecera.py`), si el tema guardado es «jornada» y la
+  página no tiene esa marca, usa el de antes
+  (`panel_jornada_tema_previo_v1`; sin él, el Clásico). Cambiaron los dos
+  bloques en línea, así que se corrió `csp-hashes.js`. Las tres páginas de
+  la Academia sin guardia (`SIN_GUARDIA`: cobros, batalla naval y «Aprende
+  a jugar») quedan también con el tema de antes: es aceptable para una
+  cuenta en prueba.
+- **El tema que la cuenta elige manda** (21/11/2026, «respetar el fondo o
+  tema elegido»). El panel pone «jornada» solo mientras la persona no haya
+  elegido un tema en Configuración: `setPreference()` de
+  `js/temas-plataforma.js` deja `plataforma_tema_elegido_v1` y, con esa
+  marca, `temaDeLaPrueba()` ya no toca el tema. La forma del panel (menú,
+  banner, salas, portada) no depende del tema: se ve con los colores y el
+  fondo del que eligió. Para poder volver, el tema «jornada» se llama ahora
+  «Tablero de control» y Configuración lo ofrece a quien está en la prueba
+  (el panel deja `panel_jornada_en_prueba_v1`) o a quien ya lo tiene
+  puesto; a los demás sigue oculto.
+- Lo revisa `verificar-panel-jornada.js`: sin la fila, el panel no cambia;
+  con ella, cinco pestañas, cada sección en la suya, buscar destapa todo, los
+  puntos en Perfil y la barra abajo en el celular y a la izquierda en la
+  computadora. También que el tema se pone y se devuelve, el aspecto (el
+  encabezado blanco, el fondo crema, el borde fino, los títulos en Inter y
+  el logo con su máscara) y que cada sala diga exactamente lo que contesta
+  la base, también cuando una consulta falla; y las animaciones: que entran y cuentan
+  con movimiento, que al terminar no queda nada puesto, que mientras cuenta
+  el texto ya es el número de verdad, y que con «reducir movimiento» nada se
+  mueve.

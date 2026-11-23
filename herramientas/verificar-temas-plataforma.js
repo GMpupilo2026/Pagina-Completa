@@ -194,7 +194,10 @@ function pruebaCompilado() {
 function pruebaCabecera() {
   console.log("\n=== El script que aplica el tema está en el <head> de todas ===");
   const pwa = fs.readFileSync(path.join(__dirname, "pwa-cabecera.py"), "utf8");
-  const fuera = [...pwa.matchAll(/"([a-z0-9-]+\.html)"/g)].map((m) => m[1]);
+  // Solo el conjunto FUERA: el resto del archivo nombra páginas por otras
+  // razones (PROPIAS, las que se instalan como su propia app).
+  const bloqueFuera = (pwa.match(/^FUERA = \{[\s\S]*?\}/m) || [""])[0];
+  const fuera = [...bloqueFuera.matchAll(/"([a-z0-9-]+\.html)"/g)].map((m) => m[1]);
   const paginas = [];
   (function anda(dir) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -307,7 +310,8 @@ async function pruebaConfiguracion(navegador) {
   await page.waitForSelector("#tema-plataforma-grid button", { timeout: 15000 });
 
   const cuantos = await page.locator("#tema-plataforma-grid button").count();
-  igual("se ofrecen todos los temas", cuantos, Object.keys(TEMAS).length);
+  // Un tema oculto (el de la prueba del panel jornada) no se ofrece.
+  igual("se ofrecen todos los temas, menos los ocultos", cuantos, Object.values(TEMAS).filter((t) => !t.oculto).length);
   const marcados = await page.locator('#tema-plataforma-grid button[aria-checked="true"]').count();
   igual("y arranca marcado uno solo (el Clásico)", marcados, 1);
 
@@ -678,3 +682,5 @@ async function pruebaLetra(navegador) {
   console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron\n` : "\n✓ Todo bien\n");
   process.exit(fallos ? 1 : 0);
 })();
+
+/*! rev bfb5bbb0d2d82f9f */
