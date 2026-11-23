@@ -100,7 +100,7 @@ ok(/PdfDiapositivas\.partir\(/.test(pres) && !/getViewport/.test(pres), "la clas
 ok(/PdfDiapositivas\.partir\(/.test(leer("js/seminarios-admin.js")), "y los seminarios también");
 ok(/<script src="js\/pdf-diapositivas\.js"><\/script>\s*<script src="js\/clase-presentacion\.js">/.test(leer("sesion.html")), "sesion.html carga el módulo antes de clase-presentacion.js");
 // El archivo de temas lo arma su generador, y cada tema tiene su presentación.
-const temasGen = require("./seminario-temas.js");
+const temasGen = require(path.join(RAIZ, "herramientas/seminario-temas.js"));
 igual("js/seminario-temas.js está al día con su generador", leer("js/seminario-temas.js") === temasGen.armar().replace(/\r\n/g, "\n"), true);
 const ctx = { window: {} };
 require("vm").runInNewContext(leer("js/seminario-temas.js"), ctx);
