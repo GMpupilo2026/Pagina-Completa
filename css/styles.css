@@ -2588,6 +2588,8 @@ body.pi-imprimiendo-plantilla.pi-imprimiendo-firmas .pi-plantilla { break-after:
 .pi-diploma-texto { font-size: 1.15rem; margin-top: 0.4rem; }
 .pi-diploma-firmas { display: flex; justify-content: space-around; gap: 2rem; margin-top: 3rem; }
 .pi-diploma-firmas .pi-firma-linea { min-width: 16rem; }
+/* El logo de Ajedrez Integral al pie de cada diploma: a la vista, no como la marca de agua. */
+.pi-diploma-logo { display: block; width: 3.4cm; height: auto; margin: 1.5rem auto 0; }
 
 /* La barra al buscar el Elo Nacional (buscarEloNacional() en
    js/pareo/pagina.js): UNA sola llamada que puede tardar varios segundos y

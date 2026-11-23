@@ -281,7 +281,10 @@ async function pruebaDelAlumno(browser) {
   await page.waitForFunction(() => /Lámina 3 de 7/.test(document.getElementById("formacion-cuenta").textContent));
   igual("← del teclado también la pasa", await page.textContent("#formacion-cuenta"), "Lámina 3 de 7 · 1 de 7 completadas");
 
-  await page.waitForFunction(() => (window.__tracks || []).some((x) => x.formacion), null, { timeout: 6000 });
+  // Se espera el anuncio que ya trae la lámina hecha, no el primero que llegue:
+  // en una máquina lenta el primero sale antes de que se anote la lámina, y la
+  // prueba leía ese (falló así en el CI del PR 1491, con h: []).
+  await page.waitForFunction(() => { const u = (window.__tracks || []).filter((x) => x.formacion).slice(-1)[0]; return !!u && (u.formacion.h || []).length > 0; }, null, { timeout: 6000 }).catch(() => {});
   igual("anuncia en la presencia lo que lleva (el profe lo ve)", await page.evaluate(() => (window.__tracks.filter((x) => x.formacion).slice(-1)[0].formacion)), { id: "abcd1234", h: [24], r: 0 });
   igual("y lo guarda en el aparato (al recargar sigue donde iba)", await page.evaluate(() => JSON.parse(localStorage.getItem(formacionMia.clave))), { hechas: [24], i: 2 });
 

@@ -1382,14 +1382,19 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
       // Lo que se escribe en el lienzo, para ver que dice «certificado».
       const escrito = [], fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { escrito.push(String(t)); return fill.call(this, t, ...r); };
+      const dibujos = [], draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (img, ...r) { if (img && img.src) dibujos.push([img.src.split("/").slice(-2).join("/"), ...r.slice(0, 4).map(Math.round)]); return draw.call(this, img, ...r); };
       const c = await window.CentroamericanoTablas.diploma(V.jugadores().find((y) => y.j.no === 2));
-      CanvasRenderingContext2D.prototype.fillText = fill;
+      CanvasRenderingContext2D.prototype.fillText = fill; CanvasRenderingContext2D.prototype.drawImage = draw;
       const px = (x, y) => Array.from(c.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
-      return { arriba: px(1169, 40), abajo: px(1169, 1620), pildora: px(c.width / 2 - 700, 650), escrito };
+      return { arriba: px(1169, 40), abajo: px(1169, 1620), pildora: px(c.width / 2 - 700, 650), escrito, dibujos };
     });
     const cerca = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 14);
     ok("el certificado lleva el morado de las bases y la píldora roja del evento", cerca(colores.arriba, [64, 71, 143]) && cerca(colores.abajo, [90, 95, 163]) && cerca(colores.pildora, [206, 19, 40]), JSON.stringify(colores));
     ok("dice «CERTIFICADO» arriba y en ningún lado «diploma»", colores.escrito.includes("CERTIFICADO") && !colores.escrito.some((t) => /diploma/i.test(t)), JSON.stringify(colores.escrito));
+    // El logo de Ajedrez Integral abajo, a la vista (no solo la marca de agua): el dibujo, de 60 px de alto o más, y el nombre escrito.
+    const logoAI = colores.dibujos.find((d) => d[0] === "img/logo-marca.png");
+    ok("el certificado lleva abajo el logo de Ajedrez Integral con su nombre, a la vista", !!logoAI && logoAI[2] > 1400 && logoAI[4] >= 60 && colores.escrito.includes("Ajedrez Integral"), JSON.stringify(colores.dibujos));
     await pDip.evaluate(() => { const m = window.TablaImagen.marcar; window.__marcas = 0; window.TablaImagen.marcar = (c) => { window.__marcas++; return m(c); }; });
     const [dImg] = await Promise.all([pDip.waitForEvent("download", { timeout: 20000 }), pDip.click('#buscador-resultados [data-accion="diploma-imagen"]')]);
     const pngDip = fs.readFileSync(await dImg.path());
