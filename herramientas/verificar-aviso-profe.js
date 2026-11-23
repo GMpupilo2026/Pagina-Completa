@@ -40,9 +40,11 @@ function pruebaPaginas() {
     (s.includes("js/aviso-profe.js") ? con : sin).push(p);
   });
   // arbitro.html es el panel de una cuenta de árbitro: no tiene profe (ver
-  // «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md).
-  igual("solo examen.html y arbitro.html se quedan sin la ventana", sin.slice().sort(), ["arbitro.html", "examen.html"]);
-  igual("y son todas las demás (" + con.length + ")", con.length, lista.length - 2);
+  // «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md), ni
+  // seminario.html, que abre gente de afuera con esa cuenta (ver «Los
+  // seminarios de arbitraje»).
+  igual("solo examen.html, arbitro.html y seminario.html se quedan sin la ventana", sin.slice().sort(), ["arbitro.html", "examen.html", "seminario.html"]);
+  igual("y son todas las demás (" + con.length + ")", con.length, lista.length - 3);
 }
 
 const AVISOS = [

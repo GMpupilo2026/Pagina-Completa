@@ -381,8 +381,10 @@ function pruebaPaginas() {
      DEBAJO de ella — la burbuja flota fija en esa esquina y no dejaba
      comprar. */
   /* Y arbitro.html, el panel de una cuenta de árbitro: no tiene a quién
-     anunciarse (ver «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md). */
-  igual("las cuatro exceptuadas están escritas", sin.slice().sort().join(","), "arbitro.html,examen.html,sesion.html,tienda.html");
+     anunciarse (ver «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md).
+     Ni seminario.html, que abre gente de afuera con esa misma cuenta (ver
+     «Los seminarios de arbitraje»). */
+  igual("las cinco exceptuadas están escritas", sin.slice().sort().join(","), "arbitro.html,examen.html,seminario.html,sesion.html,tienda.html");
 
   igual("sesion.html la lleva solo para anunciar", solo.join(","), "sesion.html");
 
