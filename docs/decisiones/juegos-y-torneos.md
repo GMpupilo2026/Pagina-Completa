@@ -11137,6 +11137,48 @@ la sesión siguiente habría tenido que inventarlo de nuevo. Quedó guardado as�
 Lo prueba `verificar-planillas-transcribir.js` (sin navegador, con lo escrito en una mesa de verdad y
 nombres de prueba): el PGN con su resultado, los avisos, el SQL y la huella.
 
+### Las fotos de las planillas de rondas anteriores
+
+Lo pidió el dueño el 22/11, al ver cuántas mesas de la Eliminatoria de Pérez Zeledón se habían quedado
+sin foto (unas 30): «permitir a las tablets de los árbitros poder tomarle las fotos a las planillas de
+rondas anteriores en caso de que les hiciera falta». Hasta entonces la función rechazaba con un 409
+cualquier foto que no fuera de la ronda abierta, y la tablet solo mostraba las mesas de esa ronda: una
+foto que no se tomó a tiempo ya no se podía subir.
+
+- **Dónde: en «Mis pareos»**, que ya mostraba al árbitro los pareos de sus mesas en todas las rondas. En
+  las rondas ya cerradas del torneo de su enlace, cada mesa trae su camarita: «Tomar foto», o
+  «✓ Cambiar foto» si ya la tiene, y «+ Planilla 2» (y 3) si la partida siguió en otra hoja. La ronda
+  abierta no las trae: sus fotos se toman en la página, mesa por mesa, como siempre. No se hizo una
+  pantalla nueva.
+- **Solo las del torneo de ESE enlace** (`propio`). «Mis pareos» muestra también las mesas de sus otros
+  enlaces, pero la foto se sube con el enlace con que se entró: para las de otro torneo, se cambia de
+  enlace. Tampoco salen en el Rápido y el Blitz (no se fotografían) ni con las labores concluidas (la
+  función rechaza toda escritura; la organización puede reabrirlas).
+- **La función** (`centroamericano-mesa`, acción `planilla`): acepta la ronda abierta o una **anterior**;
+  una que todavía no existe sigue dando 409. **Quiénes jugaron sale del pareo de ESA ronda**, no de la
+  pantalla (`mesaDeRondaAnterior`): con Pareo Integral, del torneo publicado, que trae todas las rondas;
+  con chess-results, de lo que guarda el sorteo de Fair Play y, si esa mesa no está, de la página pública
+  de pareos de esa ronda. Una mesa sin rival (bye, retirado) no tuvo partida: 404. La mesa tiene que ser
+  de su rango, como siempre. La foto se guarda con SU ronda (la ruta, la fila y la carpeta del Drive).
+- **`mis_pareos` dice qué fotos ya hay** en sus mesas (`fotos`: ronda, mesa y hoja; la foto no viaja),
+  para marcar las que tiene y no pedirle una que ya subió.
+- **La ventana se cierra mientras se toma la foto** y vuelve a abrirse en la misma ronda, diciendo cómo
+  quedó («✓ … guardada», o en rojo lo que contestó la función) y con el foco en esa camarita. La cámara
+  con guía es una capa de la página: debajo de un diálogo modal no se vería.
+- **El foco no se pierde con la relectura.** «Mis pareos» se vuelve a dibujar cada 30 s; el foco que
+  estaba en una camarita vuelve a la misma (antes no había nada enfocable en la tabla).
+- **Sin señal**, la foto queda en la cola de la tablet como cualquier otra y se manda sola. De paso: una
+  foto de la ronda abierta que quedó en la cola y salió cuando la ronda ya había cambiado antes se
+  rechazaba (409) y se perdía; ahora entra, con su ronda.
+- **En el celular** la columna quedaba fuera de la pantalla (había que deslizar la tabla): en pantallas
+  angostas cada mesa es un renglón con sus camaritas debajo, a todo el ancho.
+
+Lo prueban `verificar-centroamericano-mesas.js` (la función: la ronda anterior, de dónde sale el pareo,
+la ruta con su ronda, las fotos de «Mis pareos») y `verificar-centroamericano-mesas-pagina.js` (la
+tablet: las camaritas solo en las rondas cerradas de su enlace, la foto con su ronda, la ventana que
+vuelve, el foco, la planilla 2, el rechazo dicho con palabras). **Sin probar de verdad**: la función
+desplegada con una tablet y un torneo abierto.
+
 ### Mesas de varios torneos, presencia y control de tiempos (Centroamericano)
 
 Lo que pidió el dueño después: que **un árbitro pueda tener mesas de torneos distintos**; que
