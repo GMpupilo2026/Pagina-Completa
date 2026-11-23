@@ -7433,10 +7433,11 @@ alcance de cursos de árbitro, de entrenadores, de Ajedrez Integral y charlas.
 - **Los certificados se nombran, no se enlazan**: son archivos privados de
   Oscar. Solo llevan enlace las fuentes públicas (arbiters.fide.com). La
   cédula, que está en la misma carpeta, no se abrió.
-- **Una diferencia que queda para el dueño**: «Sobre Oscar» dice «Entrenador
-  Categoría A (2009)», y el certificado de la Comisión Técnica es del 15 de
-  julio de 2016; lo de 2009 es el certificado de participación en el curso de
-  Nogueiras. La página de seminarios usa las fechas de los certificados.
+- **Entrenador Categoría A es de 2016, no de 2009**: «Sobre Oscar» decía
+  2009, pero el certificado de la Comisión Técnica es del 15 de julio de 2016;
+  lo de 2009 es el certificado de participación en el curso de Nogueiras. El
+  dueño pidió corregirlo el 22/11/2026, y las dos páginas usan las fechas de
+  los certificados.
 - Es HTML fijo, sin JavaScript propio: no hay nada que calcular. Para sumar
   un seminario se copia un `<li>` con su fecha, su nombre y su «Fuente: …», y
   si es de formación se corrige el número del resumen.
