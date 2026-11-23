@@ -278,6 +278,7 @@ const texto = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].ma
         todo.includes("ELIMINATORIA CANTONAL JDN · PÉREZ ZELEDÓN 2026") && todo.includes("Hotel del Sur · Pérez Zeledón · domingo 22 de noviembre de 2026") && /GIORDANO ULCIGRAI RAMÍREZ/.test(todo), todo);
       ok("y nada del Centroamericano (ni el festival, ni La Sabana, ni chess-results)", !/Centroamericano|Festival|Sabana|chess-results/i.test(todo), todo);
       ok("con el logo de ADAPZ y el del CCDR, sin el pizote ni las hojas", cert.dibujos.includes("adapz/logo.jpg") && cert.dibujos.includes("adapz/ccdr-pz.jpg") && !cert.dibujos.some((d) => /centroamericano/.test(d)), JSON.stringify(cert.dibujos));
+      ok("y abajo el logo de Ajedrez Integral con su nombre, a la vista", cert.dibujos.includes("img/logo-marca.png") && cert.escritos.includes("Ajedrez Integral"), JSON.stringify(cert.dibujos));
       ok("las imágenes, «¡Hoy juega!» y el calendario hablan de la eliminatoria",
         cert.imgAntes === "La eliminatoria es el domingo 22 de noviembre" && /Eliminatoria JDN de Pérez Zeledón/.test(cert.fin) && /Eliminatoria JDN de Pérez Zeledón\.$/.test(cert.hoy)
         && cert.lugar === "Hotel del Sur, Pérez Zeledón" && !/Centroamericano|Sabana/.test(cert.cal) && /Pérez Zeledón/.test(cert.cal), JSON.stringify(cert).slice(0, 600));

@@ -1,0 +1,6 @@
+{
+  "_nota": "Copia de los `campos` de la fila de public.formularios con slug campeones-colegiales-cierre-2026, tal cual se insertó el 23/11/2026. La página campeones-cierre.html manda estas claves; verificar-campeones-cierre.js comprueba que sean las mismas que CAMPOS de js/campeones-cierre.js. Si se cambia la fila en la base, se cambia acá también.",
+  "slug": "campeones-colegiales-cierre-2026",
+  "ids": ["estudiante", "en_lista", "dr", "colegio", "estado_proyecto", "encargado", "telefono", "asistencia", "hospedaje", "adulto_nombre", "adulto_parentesco", "adulto_telefono", "personas_hospedaje", "parqueo", "placa", "alimentacion", "acepta_bases", "necesita", "detalle_necesita", "razon_no", "detalle_no"],
+  "requeridos": ["estudiante", "dr", "colegio", "estado_proyecto", "encargado", "telefono", "asistencia"]
+}

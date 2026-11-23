@@ -2427,3 +2427,47 @@ ancla, que cada enlace a la guía apunte al capítulo que dice su texto, a qué
 parte manda `js/ayuda.js` a cada rol y que la tarjeta esté en el panel de
 todos. Probado que falla: con un `#cap-` corrido, un tema quitado y quien
 coordina sin la parte de profesor.
+
+## La confirmación del torneo de cierre de Campeones Colegiales
+
+`campeones-cierre.html` (pública, con `noindex`): los estudiantes de Campeones
+Colegiales 2026 confirman si van al II Torneo Campeones Colegiales, el martes
+15 de diciembre de 2026 en el albergue del Estadio Nacional (lo convoca la FCA;
+las bases las firma la coordinadora del proyecto). Verificador:
+`node herramientas/verificar-todo.js campeones-cierre`.
+
+- **Página propia, guardado del sistema de formularios.** El armador no sabe de
+  ramas ni de buscar a alguien en una lista, así que la página es a mano; pero
+  manda a `responder_formulario('campeones-colegiales-cierre-2026', …)`, la
+  fila de `public.formularios` se insertó a mano (grupo «Campeones
+  Colegiales», de Administrador) y las respuestas se ven, se cierran y se bajan
+  en CSV en `formularios.html`, como cualquier otro. Se gana el freno de envíos
+  públicos y la aceptación de la privacidad guardada sin una migración.
+- **Las claves que manda la página son los `id` de esa fila**, y una clave que
+  no esté ahí la base la descarta sin decir nada. Están en `CAMPOS` de
+  `js/campeones-cierre.js` y copiadas en `herramientas/campeones-cierre-campos.json`;
+  el verificador comprueba que coincidan y que cada envío mande solo esas.
+  Cambiar una pregunta es cambiar las tres cosas (la fila, el JSON y la página).
+- **La lista sale de «Información Total.xlsx» del Drive y lleva solo nombre,
+  apellidos, DR y colegio** (`js/campeones-cierre-lista.js`): la hoja trae
+  también correos, cédulas, usuarios y contraseñas, y esta lista está en una
+  página pública. Va en orden alfabético por nombre, con un buscador que no
+  mira tildes; elegirse llena la DR y el colegio (se pueden corregir), y «No
+  estoy en la lista» pide el nombre y la DR de las 27 del MEP, o escrita.
+- **Pueden venir todos los inscritos, también los que se dieron de baja**: se
+  pregunta si sigue en las clases y a quien se dio de baja se le dice que igual
+  puede venir.
+- **Tres caminos.** «Sí»: hospedaje la noche del 14 (con el adulto que se queda
+  con el estudiante, obligatorio, y cuántas personas), parqueo con la placa
+  (sin placa no se manda: sin ella el carro no entra), alergias y aceptar las
+  bases con el uso de imagen; al final, el enlace al grupo de WhatsApp. «Tal
+  vez»: qué necesitaría para venir; al final, el WhatsApp de María (la
+  encargada, +506 8652 1516) con el mensaje ya escrito. «No»: la razón; a las
+  que pueden tener arreglo (transporte, acompañante, costo, permiso) se les
+  ofrece escribirle a María.
+- **El aspecto es el del afiche** (`css/campeones-cierre.css`, solo en modo
+  claro): celeste, amarillo y tarjetas blancas con letra azul marino, sin el
+  dibujo ni el logo. El celeste del afiche con letra blanca daba 4,10, por eso
+  el encabezado usa dos azules más oscuros; los contrastes medidos están en la
+  cabecera del archivo.
+- El formulario no tiene fecha de cierre: se cierra en `formularios.html`.

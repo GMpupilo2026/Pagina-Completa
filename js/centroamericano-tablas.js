@@ -1634,6 +1634,7 @@
     const nombre = partes.length === 2 ? partes[1] + " " + partes[0] : partes.join(" ");
     return (j.titulo ? j.titulo + " " : "") + nombre;
   }
+  const NOMBRE_AI = "Ajedrez Integral";
   async function diploma(x) {
     const tx = T();
     const D = Object.assign({
@@ -1718,9 +1719,18 @@
     const cat = V.conModalidad(V.categoria(x.j.grupo));
     centrado(podio ? tx.dipPodio(p, cat) : tx.dipParticipa(cat), 1150, "700 54px " + letra, 1700, 3);
     if (de) centrado(tx.dipDetalle(x.j.puntos || "0", x.torneo.ronda || x.torneo.rondas || 0, p, de), 1230, "600 42px " + letra);
-    centrado(D.lugar, 1390, "600 34px " + letra, 1650);
-    centrado(tx.dipPie + " · " + URL_PAGINA, 1470, "500 28px " + letra, 1500);
-    ctx.textAlign = "start";
+    centrado(D.lugar, 1368, "600 34px " + letra, 1650);
+    centrado(tx.dipPie + " · " + URL_PAGINA, 1432, "500 28px " + letra, 1500);
+    // Abajo, el logo de Ajedrez Integral con su nombre, a la vista (pedido del
+    // dueño: todo certificado de torneo lo lleva). La marca de agua sola no
+    // alcanza: es oscura y sobre estos fondos casi no se ve. Blanco sobre el
+    // fondo, ya medido arriba; el nombre va escrito, no solo el dibujo.
+    const logoAI = await cargarImagen("img/logo-marca.png");
+    ctx.textAlign = "start"; ctx.font = "800 44px " + letra;
+    const altoAI = 70, anchoAI = logoAI ? Math.round((altoAI * logoAI.width) / logoAI.height) : 0, sepAI = logoAI ? 20 : 0;
+    const xAI = cx - (anchoAI + sepAI + ctx.measureText(NOMBRE_AI).width) / 2;
+    if (logoAI) ctx.drawImage(logoAI, xAI, 1476, anchoAI, altoAI);
+    conSombra(() => ctx.fillText(NOMBRE_AI, xAI + anchoAI + sepAI, 1527), 3);
     if (window.TablaImagen && window.TablaImagen.marcar) await window.TablaImagen.marcar(c);
     return c;
   }
