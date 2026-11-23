@@ -3,6 +3,8 @@
  * «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md.
  *
  * No es la sala de seminario de arbitro.html (verificar-seminario-arbitraje.js).
+ * También comprueba que js/seminario-temas.js esté al día con su generador,
+ * herramientas/seminario-temas.js.
  *
  * Lo que se rompe acá se rompe CALLADO:
  *  - una política de escritura en seminario_inscritos, o una función sin su
