@@ -47,9 +47,10 @@ function igual(nombre, hallado, esperado) {
 
 // ---------------------------------------------------------------- la base
 console.log("\nLa base (migración seminarios_base)");
-const mig = fs.readdirSync(path.join(RAIZ, "supabase", "migraciones")).filter((f) => /_seminarios_base\.sql$/.test(f));
-ok(mig.length === 1, "hay una migración seminarios_base");
-const sql = mig.length ? leer("supabase/migraciones/" + mig[0]) : "";
+// Nombrada, no buscada en la carpeta: así el CI sabe que este verificador la lee.
+const MIGRACION = "supabase/migraciones/20261123180000_seminarios_base.sql";
+ok(fs.existsSync(path.join(RAIZ, MIGRACION)), "está la migración seminarios_base");
+const sql = fs.existsSync(path.join(RAIZ, MIGRACION)) ? leer(MIGRACION) : "";
 const sinComentarios = sql.replace(/^\s*--.*$/gm, "");
 const funcion = (nombre) => (sql.match(new RegExp("create or replace function " + nombre.replace(/\./g, "\\.") + "\\([\\s\\S]*?\\$function\\$;")) || [""])[0];
 ["seminarios", "seminario_clases", "seminario_inscritos"].forEach((t) => ok(new RegExp("alter table public\\." + t + " enable row level security").test(sql), t + " tiene RLS"));
