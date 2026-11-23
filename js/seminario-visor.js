@@ -113,7 +113,12 @@ window.SeminarioVisor = (function () {
         if (esc.requestFullscreen) esc.requestFullscreen().catch(() => {});
     }
 
+    /* El evento «close» llega después, en otra vuelta: si para entonces ya se
+       volvió a abrir (Esc y enseguida otra clase), es un cierre viejo y no
+       se toca nada. Sin esta guarda borraba lo que acababa de abrir y el visor
+       quedaba vacío, sin láminas ni selector (visto en el sitio el 23/11). */
     function alCerrar() {
+        if (dialogo.open) return;
         turno++;
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         $d('[data-sv="escenario"]').textContent = "";

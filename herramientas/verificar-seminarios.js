@@ -232,6 +232,10 @@ const RPC_ARB = { mi_acceso: { vigente: false, motivo: "arbitro" } };
     await page.waitForFunction(() => document.querySelector(".sv-escenario figure.vista-diapositiva") || /No se pudieron/.test(document.querySelector(".sv-escenario").textContent), null, { timeout: 20000 });
     const nPptx = await page.$$eval('[data-sv="selector"] option', (o) => o.length);
     ok(nPptx > 1 && await visible(page, ".sv-escenario figure.vista-diapositiva"), "sin PDF propio, abre las diapositivas del tema del curso (" + nPptx + ")");
+    // Un «close» viejo (Esc y enseguida otra clase) que llega con el visor ya abierto no borra nada.
+    await page.evaluate(() => document.querySelector("dialog.sv-dialogo").dispatchEvent(new Event("close")));
+    ok(await visible(page, ".sv-escenario figure.vista-diapositiva") && (await page.$$eval('[data-sv="selector"] option', (o) => o.length)) === nPptx,
+      "un cierre viejo que llega con el visor abierto no lo deja vacío");
     igual("sin errores en la consola", errores, []);
     await c.close();
   }
