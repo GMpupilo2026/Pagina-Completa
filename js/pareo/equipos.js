@@ -204,26 +204,30 @@
   // La clasificación: en un torneo individual, la de siempre; en uno por
   // equipos, la misma (puntos de encuentro y los desempates de FIDE sobre
   // los encuentros) con los puntos de tablero calculados acá.
+  //
+  // El orden lo arma D.clasificacion(), con cada desempate aplicado solo al
+  // subgrupo que sigue empatado (art. 4.2): PT y TB entran como `extra`, y
+  // no se vuelve a ordenar acá comparando valores, porque el encuentro
+  // directo no es un número que se compare (art. 6). En equipos el encuentro
+  // directo va primero con los puntos de encuentro y, si no separa a nadie,
+  // con los de tablero de esos mismos encuentros (art. 13.3.1).
+  function opcionesDeEquipos(t, lista) {
+    const extra = {};
+    if (lista.includes("PT")) extra.PT = (id) => puntosTablero(t, id);
+    if (lista.includes("TB")) extra.TB = (id) => codificarTableros(puntosPorTablero(t, id));
+    const deTablero = (id, x) => {
+      const m = t.rondas[x.ronda].mesas.find((y) => y.n !== null && (y.b === id || y.n === id));
+      if (!m) return 0;
+      const p = puntosDelEncuentro(t, m);
+      return m.b === id ? p.b : p.n;
+    };
+    return { extra, marcadoresDE: [{ puntos: (id, x) => x.puntos, tope: 1 }, { puntos: deTablero, tope: nTableros(t) }] };
+  }
   function clasificacion(t, codigos) {
     const lista = codigos || t.desempates || [];
-    if (!esDeEquipos(t) || !(lista.includes("PT") || lista.includes("TB"))) return D.clasificacion(t, lista);
-    const deFide = lista.filter((c) => c !== "PT" && c !== "TB");
-    const base = D.clasificacion(t, deFide);
-    for (const f of base) {
-      if (lista.includes("PT")) f.valores.PT = puntosTablero(t, f.id);
-      if (lista.includes("TB")) f.valores.TB = codificarTableros(puntosPorTablero(t, f.id));
-    }
-    const cmp = (a, b) => {
-      if (b.puntos !== a.puntos) return b.puntos - a.puntos;
-      for (const c of lista) if (b.valores[c] !== a.valores[c]) return D.diferencia(c, a.valores[c] || 0, b.valores[c] || 0);
-      return 0;
-    };
-    const orden = new Map(base.map((f, i) => [f.id, i]));
-    base.sort((a, b) => cmp(a, b) || orden.get(a.id) - orden.get(b.id));
-    base.forEach((f, i) => { f.puesto = i > 0 && cmp(base[i - 1], f) === 0 ? base[i - 1].puesto : i + 1; });
-    return base;
+    if (!esDeEquipos(t)) return D.clasificacion(t, lista);
+    return D.clasificacion(t, lista, opcionesDeEquipos(t, lista));
   }
-
   const desempatesPara = (sistema) => (sistema === "todos" ? DESEMPATES_TODOS : DESEMPATES_SUIZO).slice();
 
   // Mover un integrante en el orden de tableros (solo antes de la ronda 1:

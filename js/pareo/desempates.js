@@ -275,17 +275,90 @@
     return Object.assign({}, tb, { reg, puntaje, ajustado });
   }
 
+  /* ===== El encuentro directo (DE, art. 6 del C.07) =====
+   *
+   * No es un número que se calcula una vez por jugador: es un PROCEDIMIENTO
+   * sobre el subgrupo que sigue empatado cuando le toca el turno en la lista
+   * (art. 4.2), y lo que da es un orden.
+   *   6.1    con lo jugado entre los empatados se arma una tabla aparte;
+   *   6.1.1  las incomparecencias no cuentan, salvo con el calendario fijo
+   *          (15.2: todos contra todos, Scheveningen);
+   *   6.1.2  si dos se enfrentaron más de una vez, cuenta el promedio;
+   *   6.2    si TODOS jugaron entre sí, esa tabla los ordena, y a los que
+   *          sigan empatados se les vuelve a aplicar el artículo, solo entre
+   *          ellos;
+   *   6.3    en un suizo donde no todos jugaron entre sí, va primero el que
+   *          queda solo arriba pase lo que pase en las partidas que faltan,
+   *          igual el segundo, y a los que quedan sin puesto se les vuelve a
+   *          aplicar el artículo. Si nadie queda solo arriba, el encuentro
+   *          directo NO decide nada (aunque las sumas sean distintas) y pasa
+   *          al desempate que sigue.
+   * En equipos (13.3.1) se aplica primero con los puntos de encuentro y, si
+   * así no separa a nadie, con los de tablero: `marcadores` trae uno o dos
+   * { puntos(id, x), tope }, donde `tope` es lo más que da un encuentro.
+   */
+  const MARCADOR_PARTIDA = { puntos: (id, x) => x.puntos, tope: 1 };
+  const cuentaEnDirecto = (x, tb) => x.jugada || (tb.todos && (x.cat === GANA_INCOMP || x.cat === PIERDE_INCOMP));
+  const claveNum = (v) => Math.round(v * 1e6);
+
+  // La tabla aparte de un grupo: lo que sumó cada uno contra los demás del
+  // grupo y cuántos de ellos le faltan por enfrentar.
+  function sumasDirecto(grupo, tb, marcador) {
+    const m = marcador || MARCADOR_PARTIDA;
+    const en = new Set(grupo);
+    const s = new Map(), faltan = new Map();
+    for (const a of grupo) {
+      const contra = new Map();
+      for (const x of tb.reg.get(a)) {
+        if (x.rival == null || x.rival === a || !en.has(x.rival) || !cuentaEnDirecto(x, tb)) continue;
+        if (!contra.has(x.rival)) contra.set(x.rival, []);
+        contra.get(x.rival).push(m.puntos(a, x));
+      }
+      let suma = 0;
+      for (const l of contra.values()) suma += l.reduce((p, q) => p + q, 0) / l.length;
+      s.set(a, suma);
+      faltan.set(a, grupo.length - 1 - contra.size);
+    }
+    return { s, faltan };
+  }
+
+  // Una pasada del artículo con un marcador: los subgrupos, en orden. Un
+  // solo subgrupo quiere decir que no separó a nadie.
+  function pasadaDirecto(grupo, tb, marcador) {
+    const { s, faltan } = sumasDirecto(grupo, tb, marcador);
+    if (grupo.every((x) => faltan.get(x) === 0)) {
+      const partes = new Map();
+      for (const x of grupo) { const k = claveNum(s.get(x)); if (!partes.has(k)) partes.set(k, []); partes.get(k).push(x); }
+      return [...partes.entries()].sort((a, b) => b[0] - a[0]).map((p) => p[1]);
+    }
+    if (tb.todos) return [grupo]; // el 6.3 es solo del suizo
+    const resto = grupo.slice(), primeros = [];
+    while (resto.length > 1) {
+      const solo = resto.find((x) => resto.every((y) => y === x || claveNum(s.get(x)) > claveNum(s.get(y) + faltan.get(y) * marcador.tope)));
+      if (solo === undefined) break;
+      primeros.push([solo]);
+      resto.splice(resto.indexOf(solo), 1);
+    }
+    return primeros.length ? primeros.concat([resto]) : [grupo];
+  }
+
+  function directo(grupo, tb, marcadores) {
+    if (grupo.length < 2) return [grupo];
+    for (const m of marcadores) {
+      const partes = pasadaDirecto(grupo, tb, m);
+      // Cada subgrupo nuevo arranca otra vez desde el primer marcador (13.3.3).
+      if (partes.length > 1) return partes.flatMap((p) => directo(p, tb, marcadores));
+    }
+    return [grupo];
+  }
+
+  // El valor de DE a secas, para calcular(): la suma contra TODOS los
+  // empatados en puntos (lo que vale cuando DE es el primer desempate). El
+  // que se muestra en la clasificación es el del subgrupo donde se aplicó.
   function encuentroDirecto(id, tb, t, contexto) {
     const empatados = contexto.empatados.get(id);
     if (!empatados || empatados.size <= 1) return 0;
-    let s = 0;
-    for (const x of tb.reg.get(id)) {
-      if (!empatados.has(x.rival)) continue;
-      const comoPartida = tb.todos && (x.cat === GANA_INCOMP || x.cat === PIERDE_INCOMP);
-      if (!x.jugada && !comoPartida) continue;
-      s += x.puntos;
-    }
-    return s;
+    return sumasDirecto([...empatados], tb).s.get(id);
   }
 
   function koya(id, tb) {
@@ -422,42 +495,84 @@
   // Calcula todos los desempates pedidos y devuelve la clasificación:
   // [{ id, puntos, valores: {BH: …}, puesto }], con los empatados en todo
   // compartiendo puesto (lo resuelve quien arbitra: un sorteo o un desempate rápido).
-  function clasificacion(t, codigos) {
-    const lista = (codigos || t.desempates || []).filter((c) => C[c]);
-    const tb = registros(t);
+  //
+  // Art. 4.2: se va de arriba abajo por la lista y cada desempate se aplica
+  // SOLO al subgrupo que sigue empatado. Para casi todos da lo mismo que
+  // comparar los números, pero no para el encuentro directo, que se calcula
+  // dentro de ese subgrupo y puede no decidir aunque las sumas sean
+  // distintas (art. 6, arriba). Por eso el orden sale de este procedimiento
+  // y no de comparar `valores`: quien necesite saber si dos filas quedaron
+  // empatadas mira `puesto`.
+  //
+  // `opciones.extra`: { CODIGO: (id) => valor } con desempates que no son de
+  // este catálogo (los puntos de tablero de un torneo por equipos).
+  // `opciones.marcadoresDE`: los del encuentro directo en equipos (13.3.1).
+  function ordenar(t, lista, tb, opciones) {
+    const op = opciones || {};
+    const extra = op.extra || {};
     const contexto = contextoDe(t, tb);
+    const marcadores = op.marcadoresDE || [MARCADOR_PARTIDA];
     const filas = t.jugadores.map((j) => {
       const valores = {};
-      for (const c of lista) valores[c] = C[c].f(j.id, tb, t, contexto);
+      for (const c of lista) valores[c] = c === "DE" ? 0 : extra[c] ? extra[c](j.id) : C[c].f(j.id, tb, t, contexto);
       return { id: j.id, puntos: tb.puntaje.get(j.id), valores };
     });
-    const num = T.numeros(t);
-    const cmp = (a, b) => {
-      if (b.puntos !== a.puntos) return b.puntos - a.puntos;
-      for (const c of lista) if (b.valores[c] !== a.valores[c]) return diferencia(c, a.valores[c], b.valores[c]);
-      return 0;
+    const fila = new Map(filas.map((f) => [f.id, f]));
+    // Dónde se aplicó el encuentro directo a cada uno (para explicar()).
+    const de = new Map();
+    const porValor = (g, valor, menor) => {
+      const partes = new Map();
+      for (const id of g) { const k = claveNum(valor(id)); if (!partes.has(k)) partes.set(k, []); partes.get(k).push(id); }
+      return [...partes.entries()].sort((a, b) => (menor ? a[0] - b[0] : b[0] - a[0])).map((p) => p[1]);
     };
+    const pasos = [];
+    // En el Sistema Keizer mandan los puntos Keizer, estén o no en la lista de
+    // desempates; después, los puntos de siempre y lo que diga la lista.
+    if (t.sistema === "keizer") { const kz = keizerDe(tb, t).total; pasos.push((g) => porValor(g, (id) => kz.get(id) || 0)); }
+    pasos.push((g) => porValor(g, (id) => fila.get(id).puntos));
+    for (const c of lista) {
+      if (c === "DE") {
+        pasos.push((g) => {
+          const partes = directo(g, tb, marcadores);
+          const { s, faltan } = sumasDirecto(g, tb, marcadores[0]);
+          for (const id of g) {
+            if (de.has(id)) continue; // DE puede ir más de una vez en la lista: se muestra la primera
+            fila.get(id).valores.DE = s.get(id);
+            de.set(id, { grupo: g.slice(), partes, completo: g.every((x) => faltan.get(x) === 0) });
+          }
+          return partes;
+        });
+      } else {
+        const menor = !extra[c] && C[c].menor;
+        pasos.push((g) => porValor(g, (id) => fila.get(id).valores[c] || 0, menor));
+      }
+    }
+    const resolver = (g, i) => (g.length < 2 || i >= pasos.length ? [g] : pasos[i](g).flatMap((p) => resolver(p, i + 1)));
+    return { filas, fila, de, partes: resolver(t.jugadores.map((j) => j.id), 0) };
+  }
+
+  function clasificacion(t, codigos, opciones) {
+    const extra = (opciones && opciones.extra) || {};
+    const lista = (codigos || t.desempates || []).filter((c) => C[c] || extra[c]);
+    const tb = registros(t);
+    const num = T.numeros(t);
     // En la eliminación directa el puesto no sale de los puntos sino de hasta
     // dónde llegó cada uno: campeón, finalista, los dos de semifinales
     // comparten el 3.º, los de cuartos el 5.º… (las semillas solo ordenan la lista).
     if (t.sistema === "eliminacion") {
+      const { filas } = ordenar(t, lista, tb, opciones);
       const llego = T.alcanceEliminacion(t);
       filas.sort((a, b) => llego.get(b.id) - llego.get(a.id) || num.get(a.id) - num.get(b.id));
       filas.forEach((f, i) => { f.puesto = i > 0 && llego.get(filas[i - 1].id) === llego.get(f.id) ? filas[i - 1].puesto : i + 1; });
       return filas;
     }
-    // En el Sistema Keizer mandan los puntos Keizer, estén o no en la lista de
-    // desempates; después, los puntos de siempre y lo que diga la lista.
-    if (t.sistema === "keizer") {
-      const kz = keizerDe(tb, t).total;
-      const cmpK = (a, b) => (kz.get(b.id) || 0) - (kz.get(a.id) || 0) || cmp(a, b);
-      filas.sort((a, b) => cmpK(a, b) || num.get(a.id) - num.get(b.id));
-      filas.forEach((f, i) => { f.puesto = i > 0 && cmpK(filas[i - 1], f) === 0 ? filas[i - 1].puesto : i + 1; });
-      return filas;
+    const { fila, partes } = ordenar(t, lista, tb, opciones);
+    const out = [];
+    for (const parte of partes) {
+      const puesto = out.length + 1;
+      for (const id of parte.slice().sort((a, b) => num.get(a) - num.get(b))) out.push(Object.assign(fila.get(id), { puesto }));
     }
-    filas.sort((a, b) => cmp(a, b) || num.get(a.id) - num.get(b.id));
-    filas.forEach((f, i) => { f.puesto = i > 0 && cmp(filas[i - 1], f) === 0 ? filas[i - 1].puesto : i + 1; });
-    return filas;
+    return out;
   }
 
   function calcular(t, codigo) {
@@ -560,23 +675,41 @@
     const base = aportesBuchholz(id, fb).map((x) => Object.assign({ cortado: false }, x));
     return { tipo: "rondas", filas: filasDeAportes(base), total: suma(base), nota: "Como si la última ronda hubiera terminado en tablas para todos los que la jugaron." };
   }
-  function gridEncuentroDirecto(id, tb, t) {
-    const contexto = contextoDe(t, tb);
-    const empatados = contexto.empatados.get(id);
-    const grupoGrande = !!empatados && empatados.size > 1;
+  // `lista`: los desempates del torneo, en orden. El encuentro directo
+  // depende de ellos: se aplica al subgrupo que seguía empatado cuando le
+  // tocó (sin la lista, se toma que va primero: todos los empatados en puntos).
+  function gridEncuentroDirecto(id, tb, t, lista, opciones) {
+    const extra = (opciones && opciones.extra) || {};
+    const codigos = (lista || ["DE"]).filter((c) => C[c] || extra[c]);
+    const { de } = ordenar(t, codigos.includes("DE") ? codigos : ["DE"], tb, opciones);
+    const d = de.get(id);
+    const grupo = d ? new Set(d.grupo) : null;
     const filas = [];
-    let total = 0;
+    const contra = new Map();
     for (const x of tb.reg.get(id)) {
       if (x.rival == null) continue;
-      const comoPartida = tb.todos && (x.cat === GANA_INCOMP || x.cat === PIERDE_INCOMP);
-      const enElGrupo = grupoGrande && empatados.has(x.rival);
-      const cuenta = enElGrupo && (x.jugada || comoPartida);
-      filas.push({ ronda: x.ronda + 1, rivalId: x.rival, color: x.color, resultado: etiquetaRonda(x), valor: x.puntos, incluido: !!cuenta,
-        motivo: enElGrupo ? null : "ese rival no terminó con tu mismo puntaje final" });
-      if (cuenta) total += x.puntos;
+      const enElGrupo = !!grupo && grupo.has(x.rival);
+      const cuenta = enElGrupo && cuentaEnDirecto(x, tb);
+      const f = { ronda: x.ronda + 1, rivalId: x.rival, color: x.color, resultado: etiquetaRonda(x), valor: x.puntos, incluido: !!cuenta,
+        motivo: !enElGrupo ? "ese rival no seguía empatado contigo cuando tocó el encuentro directo"
+          : cuenta ? null : "una incomparecencia no cuenta en el encuentro directo de un suizo (art. 6.1.1)" };
+      filas.push(f);
+      if (cuenta) { if (!contra.has(x.rival)) contra.set(x.rival, []); contra.get(x.rival).push(f); }
     }
-    return { tipo: "rondas", filas, total,
-      nota: grupoGrande ? "Solo cuenta lo jugado contra quienes terminaron con tu mismo puntaje final." : "No hay nadie más con tu mismo puntaje final: el encuentro directo no decide nada aquí." };
+    let total = 0;
+    for (const l of contra.values()) {
+      total += l.reduce((p, q) => p + q.valor, 0) / l.length;
+      if (l.length > 1) for (const f of l) f.motivo = "se enfrentaron " + l.length + " veces: cuenta el promedio (art. 6.1.2)";
+    }
+    let nota;
+    if (!d) nota = "Cuando tocó el encuentro directo ya no estabas empatado con nadie: aquí no decide nada.";
+    else if (d.partes.length === 1 && !d.completo) nota = tb.todos
+      ? "No todos los empatados jugaron entre sí: el encuentro directo no decide nada aquí (art. 6.2) y se pasa al desempate que sigue."
+      : "No todos los empatados jugaron entre sí y ninguno queda solo arriba pase lo que pase en las partidas que faltan: el encuentro directo no decide nada aquí, aunque las sumas sean distintas (art. 6.3), y se pasa al desempate que sigue.";
+    else if (d.partes.length === 1) nota = "Todos los empatados sumaron lo mismo entre sí: el encuentro directo no los separa.";
+    else if (!d.completo) nota = "No todos los empatados jugaron entre sí: solo sube quien queda solo arriba pase lo que pase en las partidas que faltan (art. 6.3); a los demás se les vuelve a aplicar entre ellos.";
+    else nota = "Solo cuenta lo jugado entre quienes seguían empatados cuando tocó este desempate (" + d.grupo.length + "); si después de eso algunos siguen iguales, se vuelve a aplicar solo entre ellos (art. 6.2).";
+    return { tipo: "rondas", filas, total, nota, grupo: d ? d.grupo.slice() : [id], orden: d ? d.partes.map((p) => p.slice()) : [[id]] };
   }
   function gridKoya(id, tb) {
     const umbral = tb.rondas / 2;
@@ -695,7 +828,8 @@
     return { tipo: "formula", filas: [], total: valor, partes: [{ etiqueta: que, valor }], nota: orden };
   }
 
-  function explicar(t, id, codigo) {
+  // `lista` y `opciones` solo le importan al encuentro directo (ver arriba).
+  function explicar(t, id, codigo, lista, opciones) {
     if (!C[codigo]) return null;
     const tb = registros(t);
     switch (codigo) {
@@ -707,7 +841,7 @@
       case "SB": return gridSonneborn(id, tb, false);
       case "SB-C1": return gridSonneborn(id, tb, true);
       case "FB": return gridForeBuchholz(id, tb, t);
-      case "DE": return gridEncuentroDirecto(id, tb, t);
+      case "DE": return gridEncuentroDirecto(id, tb, t, lista, opciones);
       case "WIN": return gridConteo(id, tb, (x) => (x.jugada && x.puntos === 1) || x.cat === GANA_INCOMP || x.cat === BYE_ENTERO);
       case "WON": return gridConteo(id, tb, (x) => (x.jugada || (tb.todos && x.cat === GANA_INCOMP)) && x.puntos === 1);
       case "BPG": return gridConteo(id, tb, (x) => x.color === "b" && (x.jugada || (tb.todos && x.cat === GANA_INCOMP)));
@@ -733,7 +867,12 @@
 
   const CATALOGO = Object.keys(C).filter((c) => !C[c].legado && !C[c].propio).map((c) => ({ codigo: c, es: C[c].es, en: C[c].en, menor: !!C[c].menor }));
   const CATALOGO_KEIZER = Object.keys(C).filter((c) => C[c].propio).map((c) => ({ codigo: c, es: C[c].es, en: C[c].en, menor: false }));
-  const api = { CATALOGO, CATALOGO_KEIZER, clasificacion, calcular, dpDeP, explicar, codigosAlDia, diferencia };
+  // El art. 6 dentro de un grupo dado (lo practica el Aula de Arbitraje):
+  // los subgrupos en orden, y la tabla aparte de ese grupo.
+  const objeto = (m) => Object.fromEntries(m);
+  function encuentroDirectoDe(t, grupo, marcadores) { return directo(grupo.slice(), registros(t), marcadores || [MARCADOR_PARTIDA]); }
+  function sumasEncuentroDirecto(t, grupo) { const x = sumasDirecto(grupo, registros(t)); return { s: objeto(x.s), faltan: objeto(x.faltan) }; }
+  const api = { CATALOGO, CATALOGO_KEIZER, clasificacion, calcular, dpDeP, explicar, codigosAlDia, diferencia, encuentroDirectoDe, sumasEncuentroDirecto };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.PareoDesempates = api;
 })(typeof self !== "undefined" ? self : this);
