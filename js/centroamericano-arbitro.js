@@ -628,6 +628,46 @@
         }
     }
 
+    // La foto de las planillas de una mesa de una ronda ANTERIOR, desde «Mis pareos» (por si se le pasó alguna). La misma cámara
+    // (con guía o la del aparato) y la misma acción «planilla», con SU ronda: la función comprueba que esa mesa jugó esa ronda y
+    // pone quiénes jugaron. Devuelve cómo quedó ({ ok, pendiente, error, texto }); sin foto (se canceló), texto vacío.
+    async function fotoDeRondaAnterior(x) {
+        const hoja = x.hoja || 1;
+        const que = "Foto de " + dePlanilla(hoja) + " de la mesa " + x.mesa + ", ronda " + x.ronda;
+        let imagen = null;
+        Conc.pausa(90000);
+        try {
+            const G = window.GuiaPlanillas;
+            let conLaDelAparato = true;
+            if (G && G.disponible()) {
+                const r = await G.abrir({ titulo: "Foto de las planillas · Ronda " + x.ronda + " · Mesa " + x.mesa + (hoja > 1 ? " · Planilla " + hoja : ""), rotulos: ["Blancas · " + x.blancas, "Negras · " + x.negras] });
+                if (r.imagen) { imagen = r.imagen; conLaDelAparato = false; }
+                else if (r.cancelado) conLaDelAparato = false;
+            }
+            if (conLaDelAparato) {
+                // la cámara del aparato: se espera a que elija la foto o cierre sin elegir
+                const archivo = await new Promise((ok) => {
+                    const entrada = document.createElement("input");
+                    entrada.type = "file"; entrada.accept = "image/*"; entrada.setAttribute("capture", "environment");
+                    entrada.addEventListener("change", () => ok(entrada.files && entrada.files[0]));
+                    entrada.addEventListener("cancel", () => ok(null));
+                    entrada.click();
+                });
+                if (archivo) imagen = await reducir(archivo);
+            }
+        } catch (e) {
+            return { ok: false, error: true, texto: e && e.message ? e.message : "No se pudo tomar la foto." };
+        } finally { Conc.pausa(0); }
+        if (!imagen) return { ok: false, texto: "" };
+        try {
+            const r = await escribir("planilla", hoja > 1 ? { ronda: x.ronda, mesa: x.mesa, hoja, imagen } : { ronda: x.ronda, mesa: x.mesa, imagen }, que, { mesa: x.mesa, hoja, ronda: x.ronda });
+            if (r.encolado) return { ok: true, pendiente: true, texto: "Sin señal: la foto de " + dePlanilla(hoja) + " de la mesa " + x.mesa + " (ronda " + x.ronda + ") quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página." };
+            return { ok: true, texto: "✓ " + que + " guardada" + (r.d.drive === "enviada" ? " y ya está en el Drive." : r.d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : ".") };
+        } catch (e) {
+            return { ok: false, error: true, texto: "✗ " + e.message };
+        }
+    }
+
     function subirConLaCamaraDelAparato(m, hoja = 1) {
         const entrada = document.createElement("input");
         entrada.type = "file";
@@ -2152,7 +2192,8 @@
             const m = estado.mesas.find((y) => y.mesa === x.meta.mesa);
             if (m) resultadoGuardado(m, d, x.meta.antes, x.meta.valor);
         }
-        if (estado && x.accion === "planilla") estado.planillas = conFoto(subidas(), x.meta.mesa, x.meta.hoja || 1, d);
+        // (la foto de una ronda anterior, tomada desde «Mis pareos», no es de las mesas que se ven aquí)
+        if (estado && x.accion === "planilla" && (!x.meta.ronda || x.meta.ronda === estado.ronda)) estado.planillas = conFoto(subidas(), x.meta.mesa, x.meta.hoja || 1, d);
         avisar("Ya se mandó: " + x.etiqueta + ".");
         if (estado) pintar();
         if (cola && !cola.lista().length && sinNadaPendiente()) leer(true);
@@ -2533,7 +2574,9 @@
         $("ver-todas-mesas").addEventListener("click", () => window.CentroamericanoEmparejamientos.abrir(dondeJuega()));
         $("donde-juega").addEventListener("click", () => window.CentroamericanoEmparejamientos.abrir(dondeJuega()));
         // El logo y la «Ronda abierta» abren «Mis pareos»: los pareos de SUS mesas, de todas las rondas (la abierta al abrir).
-        const misPareos = () => window.CentroamericanoMisPareos.abrir({ pedir: (c) => invocar("mis_pareos", c, { intentos: 2 }), ronda: estado && estado.ronda });
+        // Con las camaritas de las rondas anteriores, salvo en el Rápido y el Blitz (no se fotografían) y con las labores concluidas.
+        const misPareos = () => window.CentroamericanoMisPareos.abrir({ pedir: (c) => invocar("mis_pareos", c, { intentos: 2 }), ronda: estado && estado.ronda,
+            foto: estado && !rapido() && !concluida() ? fotoDeRondaAnterior : null });
         $("logo-pareos").addEventListener("click", misPareos);
         $("ver-rondas").addEventListener("click", misPareos);
         $("presencia-todos").addEventListener("click", marcarTodosLlegaron);

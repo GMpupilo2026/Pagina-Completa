@@ -947,6 +947,40 @@ const CONTRASTE = `(sel) => {
     igual("una ronda anterior: los pareos de entonces con su resultado, en los dos torneos, y la pestaña elegida marcada", await p.evaluate(() => [[...document.querySelectorAll("#mis-pareos .cam-mp-torneo")].map((t) => [...t.querySelectorAll("tbody tr")].map((r) => r.dataset.mesa + ":" + r.children[1].textContent + " – " + r.children[2].textContent + " " + r.children[3].textContent)), document.querySelector('#mis-pareos [data-ronda="1"]').getAttribute("aria-pressed")]),
         [[["1:Pérez Mora, Ana – Rojas Vega, Lía 1-0", "2:Solís Arce, Eva – Mora Cruz, Isa ½-½", "3:Vargas Ríos, Zoe – Núñez Soto, Mía 0-1"], ["5:Castro Vega, Luis – Jiménez Mora, Sofía 0-1", "6:Solano Brenes, Diego – Mora Ugalde, Camila 1-0"]], "true"]);
     igual("dice de cuándo son los datos y los pide a la función con el token, solo leyendo", await p.evaluate(() => [/^Actualizado hace \d+ s$/.test(document.getElementById("mp-estado").textContent), window.__llamadas.filter((l) => l.body.action === "mis_pareos").every((l) => /^[0-9a-f]{64}$/.test(l.body.token) && Object.keys(l.body).sort().join() === "action,token")]), [true, true]);
+
+    // La foto de las planillas de una ronda ANTERIOR, por si al árbitro se le pasó alguna.
+    console.log("\n=== «Mis pareos»: la foto de las planillas de una ronda anterior ===");
+    const camaritas = () => p.evaluate(() => [...document.querySelectorAll("#mis-pareos .cam-mp-torneo")].map((t) => [...t.querySelectorAll('[data-accion="mp-foto"]')].map((b) => b.dataset.mesa + ":" + b.textContent)));
+    igual("en una ronda ya cerrada, cada mesa del torneo de ESTE enlace trae su camarita («Tomar foto»); las del otro enlace, no (cada foto se sube con su enlace)", await camaritas(),
+        [["1:Tomar foto", "2:Tomar foto", "3:Tomar foto"], []]);
+    igual("cada camarita dice de qué mesa, de qué ronda y quién jugó, y la columna tiene su título", await p.evaluate(() => [document.querySelector('#mis-pareos [data-accion="mp-foto"][data-mesa="2"]').getAttribute("aria-label"), [...document.querySelectorAll('#mis-pareos [data-tnr="1529737"] thead th')].map((th) => th.textContent)]),
+        ["Tomar la foto de las dos planillas de la mesa 2, ronda 1 (Solís Arce, Eva contra Mora Cruz, Isa)", ["Mesa", "Blancas", "Negras", "Resultado", "Foto de las planillas"]]);
+    await p.click('#mis-pareos [data-ronda="3"]');
+    igual("la ronda abierta no las trae: sus fotos se toman en la página, mesa por mesa", await camaritas(), [[], []]);
+    await p.click('#mis-pareos [data-ronda="1"]');
+    const antesDeLaFoto = await p.evaluate(() => [window.__planillas.length, window.__llamadas.filter((l) => l.body.action === "planilla").length]);
+    const [selAnt] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="2"]')]);
+    igual("al tocarla, la ventana se cierra para dejarle la pantalla a la cámara", await p.evaluate(() => !document.getElementById("mis-pareos")), true);
+    await selAnt.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForSelector('#mis-pareos[open] [data-accion="mp-foto"][data-mesa="2"][data-hecho="si"]');
+    igual("la foto sube como JPG con SU ronda (la 1, no la abierta) y su mesa", await p.evaluate((n) => window.__llamadas.filter((l) => l.body.action === "planilla").slice(n).map((l) => [l.body.ronda, l.body.mesa, "hoja" in l.body, l.body.imagen.startsWith("data:image/jpeg;base64,")]), antesDeLaFoto[1]), [[1, 2, false, true]]);
+    igual("la ventana vuelve a abrirse en la misma ronda, dice cómo quedó y deja el foco en esa camarita", await p.evaluate(() => [document.querySelector('#mis-pareos [data-ronda="1"]').getAttribute("aria-pressed"), document.getElementById("mp-foto-estado").textContent, document.getElementById("mp-foto-estado").checkVisibility(),
+        document.activeElement.dataset.accion + ":" + document.activeElement.dataset.mesa + ":" + document.activeElement.dataset.hoja]), ["true", "✓ Foto de las planillas de la mesa 2, ronda 1 guardada.", true, "mp-foto:2:1"]);
+    igual("la mesa queda marcada («✓ Cambiar foto») y ofrece la planilla 2, por si la partida siguió en otra hoja; las demás siguen igual", await camaritas(), [["1:Tomar foto", "2:✓ Cambiar foto", "2:+ Planilla 2", "3:Tomar foto"], []]);
+    igual("no toca las fotos de la ronda abierta (las de la página)", await p.evaluate(() => window.__planillas.length), antesDeLaFoto[0]);
+    // la planilla 2 de esa mesa
+    const [selAnt2] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="2"][data-hoja="2"]')]);
+    await selAnt2.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForSelector('#mis-pareos[open] [data-accion="mp-foto"][data-mesa="2"][data-hoja="3"]');
+    igual("la planilla 2 sube con hoja 2 de la misma ronda, y ahora ofrece la 3", [await p.evaluate(() => window.__llamadas.filter((l) => l.body.action === "planilla").slice(-1).map((l) => [l.body.ronda, l.body.mesa, l.body.hoja])[0]), (await camaritas())[0]], [[1, 2, 2], ["1:Tomar foto", "2:✓ Cambiar foto", "2:+ Planilla 3", "3:Tomar foto"]]);
+    // la función la rechaza (esa mesa no jugó esa ronda): se dice con palabras y la mesa no se marca
+    await p.evaluate(() => { window.__fotoAntFalla = true; });
+    const [selAnt3] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="3"]')]);
+    await selAnt3.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForFunction(() => { const e = document.getElementById("mp-foto-estado"); return e && /^✗/.test(e.textContent); });
+    igual("si la función la rechaza, lo dice en rojo con palabras y la mesa sigue sin marcar", await p.evaluate(() => [document.getElementById("mp-foto-estado").textContent, document.getElementById("mp-foto-estado").classList.contains("cam-fallo"), document.querySelector('#mis-pareos [data-accion="mp-foto"][data-mesa="3"]').textContent]),
+        ["✗ La mesa 3 no tuvo partida en la ronda 1, o no se pudo leer su pareo. Intenta de nuevo.", true, "Tomar foto"]);
+    await p.evaluate(() => { window.__fotoAntFalla = false; });
     await p.click('#mis-pareos [data-accion="cerrar-mp"]');
     await p.waitForFunction(() => !document.getElementById("mis-pareos"));
     igual("cerrar la quita y devuelve el foco al logo", await p.evaluate(() => document.activeElement && document.activeElement.id), "logo-pareos");

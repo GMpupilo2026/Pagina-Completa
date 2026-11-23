@@ -1260,3 +1260,18 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
 .cam-evento-barra .cam-select { min-height: 44px; width: auto; max-width: 100%; }
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* «Mis pareos»: la camarita de cada mesa de una ronda anterior (por si faltó la foto de sus planillas). */
+.cam-mp-foto { white-space: nowrap; }
+.cam-mp-foto .cam-btn { margin: 0.15rem 0.35rem 0.15rem 0; }
+.cam-mp-foto .cam-btn[data-hecho="si"] { font-weight: 700; }
+/* En el celular la columna quedaba fuera de la pantalla (había que deslizar la tabla para verla): cada mesa pasa a ser un
+   renglón con sus camaritas DEBAJO, a todo el ancho. Solo en las tablas que las traen (las rondas anteriores de su enlace). */
+@media (max-width: 600px) {
+    .cam-mp-tabla[data-con-foto="si"] thead tr, .cam-mp-tabla[data-con-foto="si"] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; }
+    .cam-mp-tabla[data-con-foto="si"] th[scope="row"], .cam-mp-tabla[data-con-foto="si"] thead th:first-child { flex: 0 0 2.6rem; }
+    .cam-mp-tabla[data-con-foto="si"] td, .cam-mp-tabla[data-con-foto="si"] thead th { flex: 1 1 0; min-width: 0; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-res, .cam-mp-tabla[data-con-foto="si"] thead th:nth-child(4) { flex: 0 0 5.4rem; }
+    .cam-mp-tabla[data-con-foto="si"] thead th:last-child { display: none; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-foto { flex: 0 0 100%; white-space: normal; padding-top: 0; }
+}
