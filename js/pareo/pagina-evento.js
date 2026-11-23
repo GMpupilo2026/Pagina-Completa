@@ -628,6 +628,23 @@
     window.print();
   }
 
+  // El logo de Ajedrez Integral al pie de cada diploma, constancia y
+  // certificado, a la vista (pedido del dueño: todo certificado de torneo lo
+  // lleva). La marca de agua de la hoja es tenue a propósito; este se ve. El
+  // dibujo ya trae el nombre escrito, y es el mismo archivo de la marca de
+  // agua de pareo.html, así que casi siempre ya está cargado.
+  // Se imprime cuando el logo ya está: si no, puede salir en blanco en la
+  // primera hoja (como los números de mesa, js/pareo/pagina-impresion.js).
+  // Si no carga, se imprime igual, sin él.
+  function imprimirConElLogo() {
+    document.body.classList.add("pi-imprimiendo-firmas");
+    const imgs = [...$("pi-firmas").querySelectorAll("img")];
+    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; })))).then(() => window.print());
+  }
+  function logoDeAjedrezIntegral() {
+    return el("img", { class: "pi-diploma-logo", src: "img/marca-agua-ajedrez-integral.png", alt: "Ajedrez Integral", width: "760", height: "564" });
+  }
+
   // Las constancias de participación: como los diplomas, una por hoja.
   function imprimirConstancias(lista) {
     if (!lista.length) { Avisos.avisar(tx("constanciasNadie"), { tipo: "error" }); return; }
@@ -645,10 +662,10 @@
         el("p", { class: "pi-diploma-texto", texto: x.motivo }),
         el("div", { class: "pi-diploma-firmas" },
           el("p", { class: "pi-firma-linea", texto: "Árbitro principal" + (primero.arbitro ? ": " + primero.arbitro : "") }),
-          el("p", { class: "pi-firma-linea", texto: "Comité Organizador" }))));
+          el("p", { class: "pi-firma-linea", texto: "Comité Organizador" })),
+        logoDeAjedrezIntegral()));
     }
-    document.body.classList.add("pi-imprimiendo-firmas");
-    window.print();
+    imprimirConElLogo();
   }
 
   // Los certificados de los árbitros: como las constancias, uno por hoja.
@@ -666,10 +683,10 @@
         el("p", { class: "pi-diploma-texto", texto: x.motivo }),
         el("div", { class: "pi-diploma-firmas" },
           el("p", { class: "pi-firma-linea", texto: "Comité Organizador" }),
-          el("p", { class: "pi-firma-linea", texto: "Comisión de Árbitros" }))));
+          el("p", { class: "pi-firma-linea", texto: "Comisión de Árbitros" })),
+        logoDeAjedrezIntegral()));
     }
-    document.body.classList.add("pi-imprimiendo-firmas");
-    window.print();
+    imprimirConElLogo();
   }
 
   // El cartel para la entrada: el nombre del evento, el QR del enlace en
@@ -720,10 +737,10 @@
         el("p", { class: "pi-diploma-texto", texto: x.motivo }),
         el("div", { class: "pi-diploma-firmas" },
           el("p", { class: "pi-firma-linea", texto: "Árbitro principal" + (primero.arbitro ? ": " + primero.arbitro : "") }),
-          el("p", { class: "pi-firma-linea", texto: "Comité Organizador" }))));
+          el("p", { class: "pi-firma-linea", texto: "Comité Organizador" })),
+        logoDeAjedrezIntegral()));
     }
-    document.body.classList.add("pi-imprimiendo-firmas");
-    window.print();
+    imprimirConElLogo();
   }
 
   // «Cuánto duró cada ronda»: de cada torneo del evento, cuándo se emparejó,

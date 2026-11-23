@@ -17946,6 +17946,39 @@ Tacho»): el texto y los dibujos del certificado, «Así terminó mi torneo» y 
 mensaje, la clasificación sin «Elo» ni «Rend.» y el fondo del proyector. Sin
 `textos` y `diploma` en `js/tacho-chess.js`, saltan.
 
+### El logo de Ajedrez Integral, a la vista en todo certificado de torneo
+
+Pedido del dueño el 23/11/2026: «a todos los certificados que se generen en
+torneos por la participación, que traigan el logo de Ajedrez Integral», y
+revisar los de los torneos que ya pasaron. Se revisó sacando la imagen de cada
+uno: **todos traían la marca de agua, pero casi no se veía**. El dibujo de la
+marca es gris oscuro y en el certificado de las páginas va al 10 % sobre un
+fondo azul o morado; en los de Pareo Integral, al 7 % en el centro de la hoja.
+
+- **El certificado de las páginas** (`diploma()` de
+  `js/centroamericano-tablas.js`: Centroamericano 2026, Tacho Chess 2, la
+  Eliminatoria JDN de Pérez Zeledón y las páginas universitarias) lleva ahora
+  abajo, centrado, `img/logo-marca.png` (el caballo crema del encabezado) con
+  «Ajedrez Integral» escrito al lado en blanco con su sombra, como la franja
+  de «¡Hoy juega!». La sede y el renglón de la fuente subieron un poco para
+  hacerle lugar dentro del marco. La marca de agua sigue.
+- **Los de los torneos que ya pasaron no hubo que rehacerlos**: el certificado
+  no se guarda, se dibuja cada vez que alguien lo baja, así que el de un torneo
+  terminado sale ya con el logo. Los que alguien bajó antes a su aparato siguen
+  como estaban.
+- **Los diplomas, las constancias de participación y los certificados de
+  árbitro de Pareo Integral** (`js/pareo/pagina-evento.js`) llevan al pie
+  `img/marca-agua-ajedrez-integral.png` entero (3,4 cm, con el nombre en el
+  dibujo), además de la marca de agua de la hoja. Se imprime cuando la imagen
+  ya cargó (`imprimirConElLogo()`): si no, puede salir en blanco en la primera
+  hoja. El diploma con el logo de quien organiza no cambia de dueño: el de
+  Ajedrez Integral va siempre (ver «La marca de agua de Ajedrez Integral en
+  todos los documentos»).
+- Lo revisan `verificar-centroamericano.js`, `verificar-tacho-chess.js` y
+  `verificar-jdn-pz-resultados.js` (el dibujo y el nombre en el lienzo) y
+  `verificar-pareo-jde-dia.js`, `verificar-pareo-jde-arbitraje.js` y
+  `verificar-pareo-actas.js` (el logo de cada hoja, medido en modo impresión).
+
 ### El profe ayuda en Tacho Chess 2
 
 Pedido del dueño el 12/11/2026: «agrega el avatar del profe Oscar para el
