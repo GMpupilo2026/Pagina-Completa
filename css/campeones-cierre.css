@@ -1,0 +1,58 @@
+/* campeones-cierre.html: el aspecto del afiche del torneo de cierre de
+   Campeones Colegiales (celeste, amarillo, tarjetas blancas y letra azul
+   marino). Solo en modo claro: en modo oscuro la página queda con los colores
+   de siempre del sitio, que ya traen sus clases dark:.
+
+   Contrastes medidos (WCAG AA, contra el fondo real):
+   - blanco sobre el degradado del encabezado: 5,93 (#0369a1) a 7,56 (#075985);
+   - amarillo #fde047 del título sobre el mismo degradado: 4,6 o más;
+   - azul marino #0c3b7a sobre blanco 10,92, sobre el celeste #e0f2fe 9,52 y
+     sobre el amarillo del botón #facc15 7,13.
+   El celeste claro del afiche (#0284c7) con letra blanca daba 4,10: por eso
+   el encabezado usa los dos azules más oscuros. */
+
+html:not(.dark) body.cc-pagina {
+    background-color: #e0f2fe;
+    background-image:
+        repeating-conic-gradient(rgb(255 255 255 / 0.35) 0 25%, transparent 0 50%);
+    background-size: 64px 64px;
+    color: #0c3b7a;
+}
+
+.cc-hero {
+    background-color: #0369a1;
+    background-image:
+        repeating-conic-gradient(rgb(255 255 255 / 0.06) 0 25%, transparent 0 50%),
+        linear-gradient(165deg, #0369a1 0%, #075985 100%);
+    background-size: 48px 48px, 100% 100%;
+    color: #ffffff;
+}
+.cc-titulo { letter-spacing: -0.02em; }
+.cc-titulo span { text-shadow: 0 3px 0 #0c3b7a, 0 6px 14px rgb(12 59 122 / 0.45); }
+.cc-titulo-amarillo { color: #fde047; }
+.cc-cinta, .cc-ficha, .cc-gratis {
+    background-color: #ffffff;
+    color: #0c3b7a;
+}
+.cc-ficha { box-shadow: 0 0 0 3px #7dd3fc; }
+.cc-gratis { box-shadow: 0 6px 0 #facc15; }
+
+html:not(.dark) .cc-pagina main > section:not(.cc-hero),
+html:not(.dark) .cc-pagina main > form,
+html:not(.dark) .cc-pagina main > #listo {
+    border: 3px solid #bae6fd;
+    border-radius: 1.5rem;
+}
+html:not(.dark) .cc-pagina main h2,
+html:not(.dark) .cc-pagina main legend { color: #0c3b7a; }
+
+.cc-boton {
+    background-color: #facc15;
+    color: #0c3b7a;
+    font-weight: 800;
+    border-radius: 9999px;
+}
+.cc-boton:hover { background-color: #fde047; }
+.cc-boton:focus-visible { outline: 3px solid #0c3b7a; outline-offset: 3px; }
+
+/*! rev bfb5bbb0d2d82f9f */
