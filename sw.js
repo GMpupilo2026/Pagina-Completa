@@ -52,6 +52,7 @@ const NUNCA = [
   // worker.js): a quien no la tiene el worker le manda un aviso en su lugar, y
   // ni el aviso ni el código se guardan en el teléfono.
   /^\/js\/(bases-torneo|bases-torneo-pagina|inscripcion-jde|inscripcion-jde-reglas|normas-titulo|ajedrez-estudiantil|estadisticas-colegios|historial-jugador|ranking-estudiantil|ranking-estudiantil-pagina)\.js$/,
+  /^\/js\/aula-arbitraje\/examen-seminario-215\.js$/,
   // Los archivos que se bajan con la licencia (ARCHIVOS_CON_LICENCIA en worker.js).
   /^\/descargas\//,
   /^\/api\//,

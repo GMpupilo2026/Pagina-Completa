@@ -9743,6 +9743,7 @@ tienen nada público**:
 | `js/bases-torneo.js`, `js/bases-torneo-pagina.js` | `bases-torneo` |
 | `js/inscripcion-jde.js`, `js/inscripcion-jde-reglas.js` | `inscripcion-jde` |
 | `js/normas-titulo.js` (el motor de B.01) | `normas-titulo` |
+| `js/aula-arbitraje/examen-seminario-215.js` (el examen con sus respuestas) | `aula-arbitraje` |
 
 **Pareo Integral y Notara quedan abiertas, a propósito**: lo que ve el público
 (el enlace de solo lectura, el del adjunto, el QR de una mesa) usa el mismo
@@ -14042,6 +14043,81 @@ revista. Para quien lo usaba, no había forma de volver.
   `verificar-aula-arbitraje-pagina.js` lo acepta (hasta 20 px) y comprueba
   que la ficha abre arriba con su botón, que «Atrás» vuelve a la revista y que
   el botón la encuentra sin venir de la lista.
+
+## El examen del seminario de árbitros
+
+La pestaña «Examen» del Aula de Arbitraje (`#examen`, y cada examen en
+`#examen-<id>`). Lo pidió el dueño (24/11/2026), con el PDF del examen del
+**215.º Seminario en línea para norma de Árbitro FIDE (CCA), 9 al 12 de enero
+de 2026** —de las lectoras IA/FI/WIM Carolina Muñoz Solís y IA/FI/OA Oscar
+Angulo Cubero, con las respuestas—: «revisa este examen; hagamos exactamente
+el mismo, pero que se pueda contestar digital desde el aula del árbitro, que
+sea 100 % medible y que al contestarlo se dé una nota de inmediato».
+
+- **Las mismas 37 preguntas y los mismos 100 puntos.** Cada pregunta abierta
+  se partió en ítems, **uno por cada punto de la rúbrica de las autoras**: si
+  la clave daba «se pausa el reloj y se explica… (1 punto); se sanciona…
+  (1 punto)», hay dos ítems de 1 punto que preguntan eso. Las de cálculo piden
+  el número (Elo, normas, desempates: se acepta coma o punto), las de pareo
+  se contestan mesa por mesa (P-29 con colores; P-30 sin ellos, con los
+  grupos de la rúbrica: 1, 1, 1, 0,5 y 0,5) y el orden inicial de P-29 vale la
+  parte de los puestos bien puestos (redondeada a 0,5). Son 109 ítems.
+- **Los distractores tientan**: la sanción equivocada (2 minutos donde no
+  van), la regla vieja (la primera ilegal pierde en relámpago), la excepción
+  de los 5 minutos con incremento de 30 s, la triple repetición que no lo es.
+  Nada que se descarte sin saber el reglamento.
+- **La corrección vive en un solo lugar**, `js/aula-arbitraje/examen.js`, sin
+  pantalla (tipos `opcion`, `numero`, `multiple`, `orden`, `pareo`); la usan la
+  página y el verificador. Un pareo con un jugador en dos mesas da 0, y en
+  «múltiple» marcar de más da 0, para que no se pueda acertar marcándolo todo.
+- **La nota sale al entregar** y queda con cada parte corregida: la opción
+  elegida con ✓ o ✗ escrito, la respuesta correcta, la explicación y, donde el
+  resultado depende del material, la serie de jugadas legales que termina en
+  mate (la misma pieza del Taller). Para aprobar, 80 de 100. Entregar con
+  partes en blanco pide confirmar con `Avisos`. El borrador y el último
+  resultado se guardan **solo en el aparato** (`aula_arbitraje_examen_v1`),
+  como el resto del Aula: no es un acta ni lo ve nadie más. Si el dueño quiere
+  que el instructor vea las notas de un seminario, eso va en la base, con su
+  RLS y la nota calculada allá.
+- **El archivo con las respuestas va con licencia**
+  (`js/aula-arbitraje/examen-seminario-215.js` en `CODIGO_CON_LICENCIA`,
+  `run_worker_first` y `NUNCA` de sw.js): sin la licencia del Aula no se baja
+  la clave. Quien tiene la licencia la puede leer en el navegador: sirve para
+  practicar, no para un examen con nota oficial.
+- **Ninguna posición se inventa**: los diagramas del PDF se pasaron a FEN y
+  `verificar-aula-examen.js` comprueba con chess.js cada cosa que la respuesta
+  afirma (9.Ca5 ilegal, 42.Cxb4 clavado y 42.Dxb4 la única captura, 1.a8=D
+  ahoga, 50.Rc6 ahoga, 1.a7 mate, la posición muerta tras 2.b3 recorriendo
+  todas las posiciones, las repeticiones de P-18, el 0-0-0 que no existe, las
+  cuatro posiciones de P-20 y la serie de mate de la A) y rehace las cuentas
+  con `js/normas-titulo.js` y la tabla de Elo de FIDE.
+
+**Lo que se corrigió de la clave original** (va dicho en la explicación de
+cada ítem, para que las autoras lo puedan revisar):
+
+- **P-11 b**: la clave daba ganadas a las negras porque las blancas
+  «convalidan» la ilegal 50…Rf7. Pero 50.Rc6 ahoga, y el ahogado termina la
+  partida en ese instante (art. 5.2.1), en relámpago igual: es tablas.
+- **P-25**: la clave pedía 2496 (una suma de 22 680). El promedio se redondea
+  con 0,5 hacia arriba (B.01, 1.4.7): con 2492 da 2519,56 → 2520 y alcanza;
+  con 2491 no. El mínimo es **2492**.
+- **P-26**: el evento de al menos 100 jugadores pide **tres** federaciones (el
+  Manual del Árbitro 2025), no dos.
+- **P-6**: la pieza que clava al caballo es la dama **negra** de g6 (la clave
+  decía «blanca»).
+
+Quedaron como las autoras, avisado al dueño: **P-2** (jugar dos veces
+seguidas se trata como molestar al rival y no como jugada ilegal; es
+discutible), **P-12** (la pieza tocada obliga a 1.a7 mate y por eso son
+tablas), **P-21 b** (el orden alfabético para elegir sobre en las Varma) y
+**P-27** (una norma por cada 25 jugadores o fracción), que no se pudieron
+confirmar contra el texto vigente.
+
+Lo prueban `verificar-aula-examen.js` (sin navegador: puntos, corrección,
+posiciones y cuentas) y `verificar-aula-examen-pagina.js` (el borrador al
+recargar, entregar en blanco con su confirmación, 100 de 100 con la
+respuesta modelo metida campo por campo, 96 con P-25 en 2496 y P-30 a
+medias, volver a empezar, el contraste en claro y en oscuro, y 390 px).
 
 ## Desempates explicados
 
