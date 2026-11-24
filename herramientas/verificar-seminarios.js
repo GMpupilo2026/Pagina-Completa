@@ -218,6 +218,8 @@ const RPC_ARB = { mi_acceso: { vigente: false, motivo: "arbitro" } };
     igual("«Siguiente» pasa a la segunda, con su texto", [await estado(), await page.textContent('[data-sv="texto-cuerpo"]')], ["Diapositiva 2 de 3", "Dos"]);
     await page.keyboard.press("End");
     igual("Fin va a la última y apaga «Siguiente»", [await estado(), await page.isDisabled('[data-sv="siguiente"]')], ["Diapositiva 3 de 3", true]);
+    // Con el foco en «Siguiente», al apagarse el foco se iba al <body> y las flechas dejaban de andar.
+    igual("el foco sigue dentro del visor (pasa a «Anterior»)", await page.evaluate(() => document.activeElement && document.activeElement.dataset.sv), "anterior");
     await page.keyboard.press("ArrowLeft");
     igual("flecha izquierda vuelve una", await estado(), "Diapositiva 2 de 3");
     await page.selectOption('[data-sv="selector"]', "0");
@@ -232,6 +234,10 @@ const RPC_ARB = { mi_acceso: { vigente: false, motivo: "arbitro" } };
     await page.waitForFunction(() => document.querySelector(".sv-escenario figure.vista-diapositiva") || /No se pudieron/.test(document.querySelector(".sv-escenario").textContent), null, { timeout: 20000 });
     const nPptx = await page.$$eval('[data-sv="selector"] option', (o) => o.length);
     ok(nPptx > 1 && await visible(page, ".sv-escenario figure.vista-diapositiva"), "sin PDF propio, abre las diapositivas del tema del curso (" + nPptx + ")");
+    // Un «close» viejo (Esc y enseguida otra clase) que llega con el visor ya abierto no borra nada.
+    await page.evaluate(() => document.querySelector("dialog.sv-dialogo").dispatchEvent(new Event("close")));
+    ok(await visible(page, ".sv-escenario figure.vista-diapositiva") && (await page.$$eval('[data-sv="selector"] option', (o) => o.length)) === nPptx,
+      "un cierre viejo que llega con el visor abierto no lo deja vacío");
     igual("sin errores en la consola", errores, []);
     await c.close();
   }
