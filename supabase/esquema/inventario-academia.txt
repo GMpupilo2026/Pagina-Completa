@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261124203648
+# al-dia-con: 20261124220749
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2152,6 +2152,8 @@ columna  metropolitano_tareas.cambiada_por  uuid
 columna  metropolitano_tareas.creada_en  timestamp with time zone
 columna  metropolitano_tareas.creada_por  uuid
 columna  metropolitano_tareas.detalle  text
+columna  metropolitano_tareas.externo  text
+columna  metropolitano_tareas.externo_detalle  text
 columna  metropolitano_tareas.hecho  boolean
 columna  metropolitano_tareas.hecho_en  timestamp with time zone
 columna  metropolitano_tareas.hecho_por  uuid
@@ -3846,6 +3848,7 @@ funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_asignar(p_id text, p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_externo(p_id text, p_externo text, p_detalle text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true

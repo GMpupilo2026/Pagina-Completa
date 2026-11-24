@@ -128,3 +128,11 @@
 .metro-org .hidden { display: none !important; }
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* «Le corresponde a» (alguien de afuera del equipo) y su recordatorio */
+.metro-org { --mo-ext: #3b2f86; --mo-ext-bg: #ebe8fb; }
+.dark .metro-org { --mo-ext: #cfc8ff; --mo-ext-bg: #2a2552; }
+.metro-org .mo-chip.externo { background: var(--mo-ext-bg); color: var(--mo-ext); }
+.metro-org #externos { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.metro-org .mo-recuerda { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
+.metro-org .mo-recuerda .mo-chip { font-size: .75rem; }

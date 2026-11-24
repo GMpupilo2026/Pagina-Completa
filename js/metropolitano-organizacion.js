@@ -30,8 +30,17 @@
   let gente = {};          // id -> { nombre, coordina, es_admin, en_equipo, yo }
   let yo = null, coordino = false, soyAdmin = false;
   let filtro = "todo";
-  const abiertas = { nota: new Set(), hist: new Set(), editar: new Set() };
+  const abiertas = { nota: new Set(), hist: new Set(), editar: new Set(), otros: new Set() };
   const seccionesCerradas = new Set();
+
+  /* A quién de AFUERA del equipo le corresponde una tarea: solo un registro
+     (esas áreas no entran a la página). Las mismas claves que la base
+     (metropolitano_tarea_externo). «Otros» lleva su nombre escrito. */
+  const EXTERNOS = { tesoreria: "Tesorería", elo: "Elo", admin_fca: "Administrador FCA", otros: "Otros" };
+  const nombreExterno = (t) => (t.externo === "otros" ? t.externo_detalle || "Otros" : EXTERNOS[t.externo] || "");
+  // Cada encargado de afuera que se ve en el filtro y en «Fuera del equipo»:
+  // los tres fijos y cada «Otros» por su nombre.
+  const claveExterno = (t) => (t.externo === "otros" ? "otros:" + (t.externo_detalle || "") : t.externo);
 
   const plano = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const nombre = (id) => (id && gente[id] ? gente[id].nombre : id ? "Alguien que ya no está" : "");
@@ -109,9 +118,10 @@
     if (filtro === "pendientes" && t.hecho) return false;
     if (filtro === "hechas" && !t.hecho) return false;
     const p = $("persona").value;
-    if (p && t.responsable_id !== p && t.hecho_por !== p) return false;
+    if (p && p.startsWith("ext:")) { if (!t.externo || claveExterno(t) !== p.slice(4)) return false; }
+    else if (p && t.responsable_id !== p && t.hecho_por !== p) return false;
     const q = plano($("buscar").value.trim());
-    if (q && !plano([t.titulo, t.detalle, t.nota, t.seccion, nombre(t.responsable_id)].join(" ")).includes(q)) return false;
+    if (q && !plano([t.titulo, t.detalle, t.nota, t.seccion, nombre(t.responsable_id), nombreExterno(t)].join(" ")).includes(q)) return false;
     return true;
   }
 
@@ -122,6 +132,7 @@
     pintarPersonas();
     pintarLista();
     pintarEquipo();
+    pintarExternos();
     pintarActividad();
     if (foco && $(foco)) $(foco).focus();
   }
@@ -151,8 +162,26 @@
   function pintarPersonas() {
     const sel = $("persona"), antes = sel.value;
     while (sel.options.length > 1) sel.remove(1);
-    miembros().forEach((p) => { const o = el("option", null, p.nombre + (p.yo ? " (tú)" : "")); o.value = p.persona_id; sel.append(o); });
-    sel.value = gente[antes] ? antes : "";
+    while (sel.querySelector("optgroup")) sel.querySelector("optgroup").remove();
+    const g1 = el("optgroup"); g1.label = "Del equipo";
+    miembros().forEach((p) => { const o = el("option", null, p.nombre + (p.yo ? " (tú)" : "")); o.value = p.persona_id; g1.append(o); });
+    sel.append(g1);
+    const ext = externosConTareas();
+    if (ext.length) {
+      const g2 = el("optgroup"); g2.label = "Le corresponde a (fuera del equipo)";
+      ext.forEach((x) => { const o = el("option", null, x.nombre); o.value = "ext:" + x.clave; g2.append(o); });
+      sel.append(g2);
+    }
+    sel.value = [...sel.options].some((o) => o.value === antes) ? antes : "";
+  }
+
+  // Los encargados de afuera que tienen alguna tarea, en el orden de EXTERNOS
+  // y los «Otros» por nombre.
+  function externosConTareas() {
+    const vistos = new Map();
+    tareas.filter((t) => t.externo).forEach((t) => { const k = claveExterno(t); if (!vistos.has(k)) vistos.set(k, { clave: k, nombre: nombreExterno(t), externo: t.externo }); });
+    const orden = Object.keys(EXTERNOS);
+    return [...vistos.values()].sort((a, b) => orden.indexOf(a.externo) - orden.indexOf(b.externo) || a.nombre.localeCompare(b.nombre, "es"));
   }
 
   function pintarLista() {
@@ -203,6 +232,7 @@
     const u = urgencia(t);
     chips.append(el("span", "mo-chip" + (u ? " " + u : ""), t.hecho ? "Hecha" : textoFecha(t)));
     if (t.plataforma) chips.append(el("span", "mo-chip plataforma", "En la plataforma"));
+    if (t.externo) chips.append(el("span", "mo-chip externo", "Le corresponde a: " + nombreExterno(t)));
     chips.append(el("span", "mo-chip responsable", t.responsable_id ? "Responsable: " + nombre(t.responsable_id) + (t.responsable_id === yo ? " (tú)" : "") : "Sin responsable"));
     cuerpo.append(chips);
     if (t.hecho && t.hecho_por) cuerpo.append(el("p", "mo-quien", "✓ La marcó " + nombre(t.hecho_por) + " el " + H.fechaHora(t.hecho_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
@@ -223,6 +253,23 @@
       sel.addEventListener("change", () => llamar("metropolitano_tarea_asignar", { p_id: t.id, p_persona: sel.value || null },
         sel.value ? "Asignada a " + nombre(sel.value) + "." : "Quedó sin responsable."));
       lab.append(sel); acc.append(lab);
+      // A quién de afuera le corresponde (Tesorería, Elo…): solo un registro.
+      const idx = "ext-" + t.id;
+      const labx = el("label", "mo-asignar");
+      labx.htmlFor = idx;
+      labx.append(el("span", null, "Le corresponde a"));
+      const selx = el("select");
+      selx.id = idx;
+      const x0 = el("option", null, "Nadie de afuera"); x0.value = ""; selx.append(x0);
+      Object.entries(EXTERNOS).forEach(([k, v]) => { const o = el("option", null, k === "otros" ? "Otros…" : v); o.value = k; selx.append(o); });
+      selx.value = abiertas.otros.has(t.id) ? "otros" : t.externo || "";
+      selx.addEventListener("change", () => {
+        if (selx.value === "otros") { abiertas.otros.add(t.id); pintar(); if ($("otro-" + t.id)) $("otro-" + t.id).focus(); return; }
+        abiertas.otros.delete(t.id);
+        llamar("metropolitano_tarea_externo", { p_id: t.id, p_externo: selx.value || null, p_detalle: null },
+          selx.value ? "Le corresponde a " + EXTERNOS[selx.value] + "." : "Ya no le corresponde a nadie de afuera.");
+      });
+      labx.append(selx); acc.append(labx);
     } else if (!t.responsable_id && !t.hecho) {
       acc.append(boton("Me encargo yo", null, () => llamar("metropolitano_tarea_asignar", { p_id: t.id, p_persona: yo }, "Ahora es tuya.")));
     } else if (t.responsable_id === yo) {
@@ -242,6 +289,7 @@
     }
     cuerpo.append(acc);
 
+    if (coordino && abiertas.otros.has(t.id)) cuerpo.append(formOtros(t));
     if (abiertas.nota.has(t.id)) cuerpo.append(formNota(t));
     if (abiertas.hist.has(t.id)) cuerpo.append(listaHistorial(suyos, false));
     if (abiertas.editar.has(t.id)) cuerpo.append(formTarea(t));
@@ -261,6 +309,26 @@
     return l;
   }
 
+  // «Otros»: a quién de afuera le corresponde, escrito (ICODER, Cruz Roja…).
+  function formOtros(t) {
+    const f = el("form", "mo-form");
+    const inp = el("input", "mo-caja"); inp.id = "otro-" + t.id; inp.maxLength = 80; inp.required = true;
+    inp.placeholder = "Por ejemplo: ICODER, Cruz Roja, Estadio Nacional";
+    inp.value = t.externo === "otros" ? t.externo_detalle || "" : "";
+    f.append(campo("¿A quién le corresponde?", inp));
+    const fila2 = el("div", "mo-acciones");
+    const b = el("button", "mo-primario", "Guardar"); b.type = "submit";
+    fila2.append(b, boton("Cancelar", null, () => { abiertas.otros.delete(t.id); pintar(); }));
+    f.append(fila2);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (await llamar("metropolitano_tarea_externo", { p_id: t.id, p_externo: "otros", p_detalle: inp.value }, "Le corresponde a " + inp.value.trim() + ".")) {
+        abiertas.otros.delete(t.id); pintar();
+      }
+    });
+    return f;
+  }
+
   function formNota(t) {
     const f = el("form", "mo-form");
     const ta = el("textarea", "mo-caja"); ta.id = "nota-" + t.id; ta.rows = 3; ta.maxLength = 1000; ta.value = t.nota || "";
@@ -277,7 +345,15 @@
   }
 
   const VERBO = { creo: "creó la tarea", marco: "la marcó como hecha", desmarco: "la volvió a dejar pendiente", asigno: "se la asignó a", solto: "la dejó sin responsable",
-    tomo: "se encargó de ella", nota: "escribió una nota", edito: "la editó", archivo: "la archivó", reactivo: "la volvió a activar" };
+    tomo: "se encargó de ella", nota: "escribió una nota", edito: "la editó", archivo: "la archivó", reactivo: "la volvió a activar",
+    externo: "anotó que le corresponde a" };
+  // Lo que va después del verbo: a quién se asignó o a quién de afuera le corresponde.
+  function complemento(h) {
+    if (h.accion === "asigno" && h.detalle) return " " + h.detalle;
+    if (h.accion === "externo") return h.detalle === "(nadie de afuera)" ? "" : " " + h.detalle;
+    return "";
+  }
+  const verbo = (h) => (h.accion === "externo" && h.detalle === "(nadie de afuera)" ? "quitó a quién de afuera le corresponde" : VERBO[h.accion]);
 
   function listaHistorial(lineas, conTarea) {
     const ol = el("ol", conTarea ? null : "mo-historial");
@@ -285,7 +361,7 @@
     lineas.forEach((h) => {
       const li = el("li");
       const t = conTarea ? tareas.find((x) => x.id === h.tarea_id) : null;
-      li.append(el("strong", null, nombre(h.persona_id)), document.createTextNode(" " + VERBO[h.accion] + (h.accion === "asigno" && h.detalle ? " " + h.detalle : "")));
+      li.append(el("strong", null, nombre(h.persona_id)), document.createTextNode(" " + verbo(h) + complemento(h)));
       if (t) li.append(document.createTextNode(": «" + t.titulo + "»"));
       if (h.accion === "nota" && h.detalle && !conTarea) li.append(el("span", "mo-det block", "«" + h.detalle + "»"));
       li.append(el("span", "mo-cuando", H.fechaHora(h.en, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
@@ -386,6 +462,38 @@
           $("buscar-persona").value = ""; ul.textContent = "";
         }
       }));
+      ul.append(li);
+    });
+  }
+
+  /* «Fuera del equipo»: el recordatorio de qué le toca a Tesorería, a Elo, al
+     Administrador FCA y a los demás, con lo que vence primero arriba. Solo
+     las pendientes (las hechas ya no hay que recordarlas). */
+  const MAX_POR_ENCARGADO = 4;
+  function pintarExternos() {
+    const ul = $("externos"); ul.textContent = "";
+    const lista = externosConTareas();
+    $("externos-vacio").hidden = lista.length > 0;
+    lista.forEach((x) => {
+      const suyas = tareas.filter((t) => t.externo && claveExterno(t) === x.clave);
+      const pend = suyas.filter((t) => !t.hecho).sort((a, b) => (a.para || "9999").localeCompare(b.para || "9999"));
+      const li = el("li");
+      li.append(el("p", "mo-persona-nombre", x.nombre),
+        el("p", "mo-persona-dato", pend.length + " por hacer · " + (suyas.length - pend.length) + " hechas"));
+      if (pend.length) {
+        const ol = el("ul", "mo-recuerda");
+        pend.slice(0, MAX_POR_ENCARGADO).forEach((t) => {
+          const r = el("li");
+          const u = urgencia(t);
+          r.append(el("span", "mo-chip" + (u ? " " + u : ""), t.para ? H.fecha(t.para, { day: "numeric", month: "short" }) + (u === "vencida" ? " · vencida" : "") : "Sin fecha"),
+            document.createTextNode(" " + t.titulo));
+          ol.append(r);
+        });
+        li.append(ol);
+      }
+      const acc = el("div", "mo-acciones");
+      acc.append(boton(pend.length > MAX_POR_ENCARGADO ? "Ver sus " + suyas.length + " tareas" : "Ver sus tareas", null, () => { $("persona").value = "ext:" + x.clave; ponerFiltro("todo"); }));
+      li.append(acc);
       ul.append(li);
     });
   }
