@@ -115,6 +115,7 @@ async function enviar(page) {
     ok(await visible(page, "caja-si") && !(await visible(page, "caja-talvez")) && !(await visible(page, "caja-no")), "muestra solo lo de «Sí»");
     await page.check('input[name="hospedaje"][value="Sí"]');
     ok(await visible(page, "caja-hospedaje"), "hospedaje abre los datos del adulto");
+    ok(await visible(page, "aviso-ropa-cama"), "y avisa que traigan sábanas, cobijas y almohada");
     await page.check('input[name="parqueo"][value="Sí"]');
     ok(await visible(page, "caja-placa"), "parqueo abre la placa");
     await page.check("#acepto-datos");
