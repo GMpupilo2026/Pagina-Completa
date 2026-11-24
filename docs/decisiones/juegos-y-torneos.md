@@ -5532,6 +5532,63 @@ SUB-10», «Mujeres · inter»…), y se borraron todos a pedido del dueño.
 - En la máquina y en el CI, la publicación falla callada (y se reintenta cada
   minuto), como cuando no hay red: el resto de Pareo Integral no cambia.
 
+### El modo práctica de Pareo Integral
+
+Pedido del dueño (23/11/2026), para la Sesión 6 de Formación Ajedrez: que los
+asesores practiquen en Pareo Integral y con los enlaces de los árbitros de sala
+«como si fuera real». Dos cosas lo impedían: todo torneo se publica solo al
+emparejar la ronda 1, sin poder apagarlo (veinte asesores serían veinte torneos
+falsos en la lista pública), y Pareo pide la licencia. Se le ofrecieron tres
+caminos (un modo práctica, licencias temporales o practicar solo en las
+láminas) y eligió el modo práctica.
+
+- **La puerta es el curso, no la licencia.** `pareo.html#practica=<id>` pide
+  `cursos/recursos/formacion-ajedrez/practica-pareo/<id>.json`, que el worker
+  entrega solo a quien tiene acceso al curso (la misma regla de todo
+  `cursos/recursos/`). Si llega, la página se destapa
+  (`CandadoHerramienta.liberar()`) aunque no haya licencia; si no llega, el
+  candado sigue y dice que la práctica es del curso (`js/candado-herramienta.js`,
+  con su propio texto cuando la dirección es `#practica=`). Antes de pedirla se
+  renueva la cookie de la sesión (`SesionCursos.renovar`), y con un 401 se
+  vuelve a intentar una vez forzando la renovación.
+- **El torneo de práctica nunca se publica**: lleva `practica`, y
+  `esPractica()` (`js/pareo/pagina-publicar.js`) frena `publicarSolo`,
+  `actualizarPublicado` y `publicarTorneos`; Archivos dice «no se publica
+  nunca» en lugar de los botones, la ficha Torneo esconde el aviso de que se
+  publica y la ronda 1 no lo anuncia. El freno vive en la página, como la
+  publicación misma.
+- **Sin la licencia, solo ese torneo** (`estado.practica.soloEsta`, clase
+  `pi-solo-practica` en el `body`): sin la barra de los torneos guardados,
+  `crear()` y `abrir()` no dejan pasar a uno que no sea de práctica, y abrir
+  un archivo dice que hace falta la licencia. Con la licencia, el torneo de
+  práctica es uno más de la lista, con su aviso.
+- **Un archivo con la marca `practica` no se abre como archivo suelto**: si
+  no, un respaldo editado a mano sería un torneo que no se publica. El
+  freno es de navegador, como todo el candado de Pareo.
+- **Volver al enlace sigue donde iba** (`pareo_practica_v1_<id>` guarda qué
+  torneo es), y «Empezar la práctica de cero» lo vuelve a cargar sin rondas y
+  borra la copia anterior. El torneo vacío que la página crea en un
+  navegador sin torneos se quita al abrir la práctica.
+- **Los enlaces de los adjuntos funcionan sin publicar**: el celular del
+  adjunto manda por el canal en vivo cuando la base no toma el resultado (un
+  torneo sin publicar). Se comprobó en la página: el adjunto ve sus mesas,
+  manda resultados y notas, y dos notas de jugada ilegal marcan «ii» junto
+  al jugador en la pestaña del principal.
+- **El torneo** lo arma `herramientas/formacion-practica-pareo.js`: los 30
+  inscritos de la Categoría C Abierto de la Regional de Alajuela 2026, con
+  **nombres inventados** (el Excel solo trae cuántos hubo; los nombres de
+  menores no van a ningún lado) y los centros educativos reales de la hoja
+  «Por centro». Empareja las rondas 1 y 2 con el mismo bbpPairings de la
+  página, con la acreditación y los resultados de la práctica, y de ahí salen
+  las respuestas de la Sesión 6.
+
+Lo prueba `verificar-formacion-practica-pareo.js`: el torneo al día, que el
+curso y las láminas digan lo que sale del motor, que la ronda 1 de la página
+sea la misma, que emparejar no mande nada a `pareo-publicar`, Archivos, el
+enlace que sigue donde iba, «Empezar de cero», sin licencia solo ese torneo y
+sin el curso la herramienta tapada. Quitándole el freno a `publicarSolo`,
+saltan tres comprobaciones.
+
 ### Torneos en Pareo Integral: el correo del organizador, el sello y el historial
 
 Lo pidió el dueño del sitio (la 1, la 2, la 3 y la 8 de una lista de

@@ -5278,6 +5278,66 @@ por esta.
   - La foto de la mesa que mandó el dueño por el chat no quedó en ningún
     archivo, así que la mesa se dibujó; si llega la foto, va como `foto`.
 
+**La Sesión 6: un evento de principio a fin.** Pedido del dueño (23/11/2026):
+rehacer la Sesión 6 («Talleres prácticos y simulacros de arbitraje») para
+explicar de principio a fin cómo se organiza un evento, con los asesores
+tomando decisiones según los datos que se les van dando, y practicar en Pareo
+Integral y con los enlaces de los árbitros de sala «como si fuera real». Los
+datos son los de las estadísticas de inscripción de la Etapa Regional de los
+JDE 2026 en la DRE Alajuela (el mismo Excel de la Sesión 5: 310 estudiantes de
+65 centros, 16 torneos). El dueño eligió quedarse de lo viejo solo con el
+reparto de roles para la presencial y la tarea (la lámina 40).
+
+- **Cómo quedó** (`archivo` `06-evento-de-principio-a-fin`, 40 láminas): los
+  ocho pasos de un evento, la mesa de control con Pareo, los árbitros de sala
+  con el celular y la práctica (temas); nueve decisiones, cada una en dos
+  láminas, la pregunta con los datos y la decisión fundamentada (los torneos y
+  sus sistemas, mesas y tableros, relojes, árbitros, horario, la ronda 1 de la
+  C Abierto, el acomodo, quien llega tarde y los resultados que no coinciden);
+  la práctica en Pareo (láminas 29 a 35) y el reparto de roles. Las
+  decisiones usan las mismas reglas y cuentas que la Sesión 5 (suizo de 7 con
+  más de 8, 142 tableros, 76 mesas dobles, 157 relojes, 9 árbitros): no se
+  contradicen.
+- **Los casos de la sesión preguntan «¿Qué decides?»**: un caso decide como
+  quien organiza, no solo como la persona árbitra. La lección puede traer
+  `"casos_pregunta"` (`presentacion()` de `curso-generar-formacion.py`); sin
+  ella, la de siempre.
+- **La práctica es en Pareo Integral de verdad**, con el torneo de práctica
+  de la C Abierto (`pareo.html#practica=regional-alajuela-c-abierto`; ver «El
+  modo práctica de Pareo Integral» en juegos-y-torneos.md): configuración de
+  los JDE, pasar lista, emparejar, enlaces de adjunto, la hoja de resultados
+  de la ronda 1 (con una ilegal, dos ilegales y un resultado mal anotado),
+  corregirlo y la ronda 2. **Las respuestas no se escribieron a ojo**: salen
+  de emparejar ese torneo con el mismo motor de la página
+  (`herramientas/formacion-practica-pareo.js --ver`), y
+  `verificar-formacion-practica-pareo.js` comprueba que el curso y las
+  láminas digan lo que sale (la mesa 1 de cada ronda, contra quién juega el
+  que llega tarde, quién queda libre, cuántas mesas dobles).
+- **Lo que dicen las respuestas se comprobó en la página**, y dos cosas se
+  corrigieron así: aplicar la configuración de los JDE deja fijos el ritmo,
+  el sistema, los puntos y los desempates, **pero no el número de rondas**
+  (las 7 del congresillo se ponen directo en «Número de rondas»); y corregir
+  un resultado de la ronda en juego **no pide motivo**, pide confirmarlo y
+  deja la constancia («de 1-0 a ½-½») en las incidencias. El motivo lo pide
+  solo una ronda ya cerrada. Las ilegales que manda el árbitro de sala (nota
+  «Sanción», artículo 7.5) se marcan «i» por cada una junto al jugador.
+- **Las claves** de las seis láminas de ejercicios (30 a 35) van en la
+  migración `practica_claves_sesion6_evento` (versión `20261123234312`,
+  aplicada el 23/11 con `apply_migration`, con permiso del dueño; se
+  comprobó en la base que las claves quedaron en las láminas 30 a 35, y el
+  esquema no cambió: solo el `# al-dia-con:` del retrato), que además borra las de las
+  láminas 18 y 19 viejas. Antes de escribirla se comprobó en la base que no
+  había ninguna respuesta guardada de esa práctica.
+- **Generado en Windows**, como la Sesión 5: íconos con Segoe UI Emoji, y la
+  huella de las láminas y la del .pptx calculadas con los archivos en LF (con
+  `core.autocrlf` el sello del generador no se quita y la huella sale
+  distinta de la del CI). El generador del curso redibuja **todas** las
+  sesiones y reescribe la cabecera de las páginas del curso: lo de las otras
+  sesiones se devolvió con `git checkout` (también el `grabacion.json` de la
+  Clase 2, que borraba al rehacer la carpeta), y de las páginas solo se dejó
+  la línea de la Sesión 6. La fuente de medir (Carlito) se cambió por
+  Calibri, que tiene la misma métrica.
+
 #### El ejercicio del tablero mal colocado
 
 Pedido del dueño (11/11/2026): un ejercicio para el tema «El tablero y el

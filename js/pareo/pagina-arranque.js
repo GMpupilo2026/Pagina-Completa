@@ -32,6 +32,7 @@
   }
 
   function abrirTexto(nombre, texto) {
+    if (estado.practica && estado.practica.soloEsta) throw new Error(tx("practicaSoloEste"));
     let nuevo;
     if (/\.json$/i.test(nombre) || /^\s*\{/.test(texto)) {
       const datos = JSON.parse(texto);
@@ -41,6 +42,9 @@
         return;
       }
       if (!datos || datos.formato !== 1 || !Array.isArray(datos.jugadores) || !Array.isArray(datos.rondas)) throw new Error(tx("jsonNoEs"));
+      // Un torneo de práctica de un curso solo se abre con su enlace: como
+      // archivo suelto sería un torneo que no se publica (ver iniciarPractica).
+      if (datos.practica) throw new Error(tx("practicaArchivo"));
       nuevo = T.nuevo(datos);
     } else {
       nuevo = T.deTrf(texto);
@@ -51,6 +55,106 @@
     Avisos.avisar(tx("abierto", { n: nuevo.nombre || tx("sinNombre") }));
   }
 
+  // ---------- El torneo de práctica de un curso ----------
+  // pareo.html#practica=<id> abre el torneo de práctica de Formación Ajedrez
+  // (la Sesión 6: un evento de los JDE de principio a fin). El archivo vive en
+  // cursos/recursos/formacion-ajedrez/practica-pareo/, que el worker entrega
+  // solo a quien tiene acceso al curso: esa es la puerta, y por eso se abre
+  // también sin la licencia de Pareo Integral. Sin la licencia, la página
+  // queda con ese torneo y nada más (pi-solo-practica). El torneo lleva
+  // `practica` y NUNCA se publica (esPractica en pagina-publicar.js). Ver «El
+  // modo práctica de Pareo Integral» en docs/decisiones/juegos-y-torneos.md.
+  const RUTA_PRACTICA = "cursos/recursos/formacion-ajedrez/practica-pareo/";
+  const CLAVE_PRACTICA = "pareo_practica_v1_";
+  async function pedirPractica(id) {
+    const url = RUTA_PRACTICA + encodeURIComponent(id) + ".json";
+    const S = window.SesionCursos;
+    try {
+      // La cookie con la sesión de AHORA (la del arranque vence en una hora).
+      if (S && S.renovar) await S.renovar();
+      let r = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+      if (r.status === 401 && S && S.renovar) { await S.renovar(true); r = await fetch(url, { cache: "no-store", credentials: "same-origin" }); }
+      if (!r.ok) return null;
+      const datos = await r.json();
+      return datos && datos.formato === 1 && Array.isArray(datos.jugadores) ? datos : null;
+    } catch (e) { return null; }
+  }
+  function torneoDePractica(id, datos) {
+    const v = T.nuevo(Object.assign({}, datos, { rondas: [], numeracion: null }));
+    v.practica = { id, curso: "formacion-ajedrez" };
+    delete v.publicado;
+    return v;
+  }
+  function quitarTorneo(id) {
+    quitar(PREFIJO + id);
+    estado.lista = estado.lista.filter((x) => x.id !== id);
+    escribir(CLAVE_LISTA, JSON.stringify(estado.lista));
+  }
+  async function iniciarPractica(id) {
+    if (!/^[a-z0-9-]{1,60}$/.test(id)) return;
+    const candado = window.CandadoHerramienta;
+    // true: con la licencia (o quien administra); false: sin sesión o sin licencia.
+    const conLicencia = candado ? await candado.listo : true;
+    const datos = await pedirPractica(id);
+    if (!datos) {
+      // Sin licencia, el candado ya dice qué falta (con el texto de la práctica).
+      if (conLicencia) Avisos.avisar(tx("practicaNoAbre"), { tipo: "error" });
+      return;
+    }
+    // El torneo vacío que arrancar() crea en un navegador sin torneos no
+    // queda dando vueltas en la lista.
+    const vacio = estado.lista.length === 1 && !t().jugadores.length && !t().rondas.length && !String(t().nombre || "").trim() ? estado.id : null;
+    estado.practica = { id, datos, soloEsta: !conLicencia };
+    const ya = leer(CLAVE_PRACTICA + id);
+    if (!(ya && abrir(ya) && t().practica && t().practica.id === id)) {
+      crear(torneoDePractica(id, datos));
+      escribir(CLAVE_PRACTICA + id, estado.id);
+    }
+    if (vacio && vacio !== estado.id) quitarTorneo(vacio);
+    if (estado.practica.soloEsta) document.body.classList.add("pi-solo-practica");
+    if (candado && candado.estado !== "abierta") candado.liberar();
+    estado.ficha = "torneo";
+    pintarTodo();
+    Avisos.avisar(tx("practicaAbierta", { n: t().nombre || tx("sinNombre") }));
+  }
+  async function practicaDeCero() {
+    const p = estado.practica || (t().practica ? { id: t().practica.id } : null);
+    if (!p) return;
+    const ok = await Avisos.confirmar(tx("practicaDeCeroConfirma"), { aceptar: tx("practicaDeCero"), peligro: true });
+    if (!ok) return;
+    const datos = p.datos || await pedirPractica(p.id);
+    if (!datos) { Avisos.avisar(tx("practicaNoAbre"), { tipo: "error" }); return; }
+    const viejo = estado.id;
+    crear(torneoDePractica(p.id, datos));
+    escribir(CLAVE_PRACTICA + p.id, estado.id);
+    if (viejo !== estado.id) quitarTorneo(viejo);
+    estado.ficha = "torneo";
+    pintarTodo();
+    Avisos.avisar(tx("practicaDeCeroHecho"));
+    const b = $("pi-practica-cero"); if (b) b.focus();
+  }
+  // El aviso de arriba, en cada pintarTodo(): solo con un torneo de práctica abierto.
+  function pintarPractica() {
+    const caja = $("pi-practica");
+    const v = t();
+    const es = !!(v && v.practica);
+    const aviso = $("pi-publico-aviso");
+    if (aviso) aviso.hidden = es;
+    if (!caja) return;
+    caja.hidden = !es;
+    if (!es) { caja.replaceChildren(); return; }
+    const el = Pagina.el;
+    const boton = el("button", { type: "button", id: "pi-practica-cero", class: C.botonSec + " mt-3" }, tx("practicaDeCero"));
+    boton.addEventListener("click", practicaDeCero);
+    caja.replaceChildren(
+      el("h2", { id: "pi-practica-titulo", class: "font-serif text-lg font-bold" },
+        el("span", { "aria-hidden": "true", texto: "🎓 " }), document.createTextNode(tx("practicaTitulo"))),
+      el("p", { class: "text-sm mt-1", texto: tx("practicaTexto") }),
+      document.body.classList.contains("pi-solo-practica") ? el("p", { class: C.nota + " mt-1", texto: tx("practicaSoloEste") }) : null,
+      boton);
+  }
+  Pagina.pintarPractica = pintarPractica;
+
   // ---------- Arranque ----------
   function enganchar() {
     $("pi-idioma").addEventListener("click", () => {
@@ -59,8 +163,9 @@
       pintarTodo();
     });
     $("pi-evento-filtro").addEventListener("change", (e) => cambiarFiltroEvento(e.target.value));
-    $("pi-lista").addEventListener("change", (e) => { if (abrir(e.target.value)) { $("pi-otra-pestana").hidden = true; pintarTodo(); avisarPestanas(); } });
+    $("pi-lista").addEventListener("change", (e) => { if (estado.practica && estado.practica.soloEsta) return; if (abrir(e.target.value)) { $("pi-otra-pestana").hidden = true; pintarTodo(); avisarPestanas(); } });
     $("pi-nuevo").addEventListener("click", () => {
+      if (estado.practica && estado.practica.soloEsta) return;
       crear();
       estado.ficha = "torneo";
       pintarTodo();
@@ -395,6 +500,7 @@
     if (location.hash.startsWith("#recibir=")) recibirEvento(location.hash.slice(9));
     if (location.hash === "#desde=inscripcion-jde") recogerDeInscripcion();
     if (/^#org-(correo|recuperar)=/.test(location.hash)) enlaceOrganizacion(location.hash);
+    if (location.hash.startsWith("#practica=")) iniciarPractica(decodeURIComponent(location.hash.slice(10)));
     // Después de pintar: que no compita con lo que se ve primero.
     setTimeout(() => { prepararSinRed(); }, 1500);
     window.addEventListener("offline", () => decirSinRed(leer(CLAVE_SIN_RED) ? "sinRedAhora" : "sinRedAhoraSinGuardar"));

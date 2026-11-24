@@ -321,7 +321,7 @@ async function pruebaDelProfe(browser) {
   igual("tiene el espacio en Preguntar, con las seis prácticas", await page.evaluate(() => [...document.querySelectorAll("#formacion-select option")].map((o) => o.textContent.replace(/ \(.*$/, ""))), [
     "Sesión 1: Encuadre del curso y reglas básicas del ajedrez", "Sesión 2: Reglas de competición",
     "Sesión 3: Apéndices de las Leyes de Ajedrez, normativa JDE y sistemas de emparejamiento", "Sesión 4: Uso, configuración y control del reloj de ajedrez",
-    "Sesión 5: Resolución de casos en grupos y experiencias regionales", "Sesión 6: Talleres prácticos y simulacros de arbitraje"]);
+    "Sesión 5: Resolución de casos en grupos y experiencias regionales", "Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral"]);
   igual("sin práctica enviada no hay seguimiento ni «Quitar»", [await seVe(page, "#formacion-seguimiento"), await seVe(page, "#formacion-quitar-btn")], [false, false]);
   await page.evaluate(() => activateTeacherTab("preguntar"));
   await page.click("#formacion-caja > summary");

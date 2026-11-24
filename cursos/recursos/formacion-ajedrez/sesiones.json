@@ -128,20 +128,20 @@
   },
   {
    "n": 6,
-   "titulo": "Talleres prácticos y simulacros de arbitraje",
-   "resumen": "Simulacros de arbitraje entre pares y preparación de roles para la sesión presencial.",
+   "titulo": "Un evento de principio a fin: decisiones y simulacro en Pareo Integral",
+   "resumen": "La Etapa Regional de Alajuela, decisión por decisión con sus datos reales, y un simulacro de la mesa de control en Pareo Integral.",
    "presencial": false,
    "archivos": [
     {
-     "archivo": "06-talleres-y-simulacros-de-arbitraje-material.pdf",
+     "archivo": "06-evento-de-principio-a-fin-material.pdf",
      "texto": "📚 Material de estudio (PDF)"
     },
     {
-     "archivo": "06-talleres-y-simulacros-de-arbitraje.pptx",
+     "archivo": "06-evento-de-principio-a-fin.pptx",
      "texto": "📊 Descargar presentación"
     },
     {
-     "archivo": "06-talleres-y-simulacros-de-arbitraje-ejercicios.pdf",
+     "archivo": "06-evento-de-principio-a-fin-ejercicios.pdf",
      "texto": "📄 Descargar ejercicios (PDF)"
     }
    ],

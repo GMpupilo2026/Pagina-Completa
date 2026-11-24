@@ -52,7 +52,7 @@ window.PresentacionClase = (function () {
         { deck: "formacion-ajedrez/clase-03", titulo: "Formación Ajedrez · Sesión 3: Apéndices de las Leyes de Ajedrez, normativa JDE y sistemas de emparejamiento" },
         { deck: "formacion-ajedrez/clase-04", titulo: "Formación Ajedrez · Sesión 4: Uso, configuración y control del reloj de ajedrez" },
         { deck: "formacion-ajedrez/clase-05", titulo: "Formación Ajedrez · Sesión 5: Resolución de casos en grupos y experiencias regionales" },
-        { deck: "formacion-ajedrez/clase-06", titulo: "Formación Ajedrez · Sesión 6: Talleres prácticos y simulacros de arbitraje" },
+        { deck: "formacion-ajedrez/clase-06", titulo: "Formación Ajedrez · Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral" },
     ];
     const FORMA_DECK = /^[a-z0-9-]{1,60}\/[a-z0-9-]{1,40}$/;
     const BUCKET = "presentaciones";
