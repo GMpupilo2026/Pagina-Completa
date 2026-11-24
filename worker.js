@@ -93,7 +93,8 @@ const PROTEGIDO = /^\/(cursos\/(protegido|recursos)|material)\//;
 // usa) y su licencia, sin nada público, así que el worker lo entrega solo con
 // la licencia. Pareo, Notara, los reclamos de tablas (los comparten las páginas
 // del árbitro del Centroamericano) y la lista de árbitros NO van: tienen partes
-// públicas o código compartido. (Sin comentarios DENTRO del objeto: verificar-
+// públicas o código compartido. Del Aula de Arbitraje va el examen del
+// seminario, que trae las respuestas (el resto del Aula es contenido de estudio). (Sin comentarios DENTRO del objeto: verificar-
 // worker.js lo lee con JSON.parse.)
 const CODIGO_CON_LICENCIA = {
   "/js/bases-torneo.js": "bases-torneo",
@@ -106,6 +107,7 @@ const CODIGO_CON_LICENCIA = {
   "/js/historial-jugador.js": "historial-jugador",
   "/js/ranking-estudiantil.js": "ranking-estudiantil",
   "/js/ranking-estudiantil-pagina.js": "ranking-estudiantil",
+  "/js/aula-arbitraje/examen-seminario-215.js": "aula-arbitraje",
 };
 
 // ---- Los archivos que se bajan con la licencia de una herramienta ----

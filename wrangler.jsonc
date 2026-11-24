@@ -21,6 +21,7 @@
 			"/js/inscripcion-jde-reglas.js", "/js/normas-titulo.js",
 			"/js/ajedrez-estudiantil.js", "/js/estadisticas-colegios.js", "/js/historial-jugador.js",
 			"/js/ranking-estudiantil.js", "/js/ranking-estudiantil-pagina.js",
+			"/js/aula-arbitraje/examen-seminario-215.js",
 			// Los PDF de la revista del Aula de Arbitraje (ARCHIVOS_CON_LICENCIA).
 			"/descargas/*"]
 	}

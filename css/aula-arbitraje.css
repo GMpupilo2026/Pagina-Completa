@@ -287,4 +287,40 @@ table.aula-torneo td { white-space: nowrap; }
 .aula-calc-eco { font-size: .8rem; font-weight: 700; color: rgb(var(--c-brand-700)); min-height: 1.1em; }
 .dark .aula-calc-eco { color: rgb(var(--c-accent-400)); }
 
+
+/* Examen (#examen): cada opción es un <label> con su radio o casilla, para
+   poder cambiar la respuesta hasta entregar. Al corregir, la opción lleva
+   ✓ o ✗ escrito además del color (los mismos pares de .aula-opciones). */
+.aula-ex-preg { gap: .85rem; }
+.aula-ex-preg h3 { margin-right: auto; }
+.aula-ex-escenario { font-weight: 600; border-left: 4px solid rgb(var(--c-accent-500)); padding-left: .75rem; margin-top: .5rem; }
+.aula-ex-item { display: flex; flex-direction: column; gap: .5rem; padding-top: .75rem; border-top: 1px solid rgb(var(--c-brand-100)); min-width: 0; }
+.dark .aula-ex-item { border-color: rgb(var(--c-brand-800)); }
+.aula-ex-texto { font-weight: 600; }
+.aula-ex-opciones { display: flex; flex-direction: column; gap: .45rem; }
+.aula-ex-op { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid rgb(var(--c-brand-200)); background: #fff; border-radius: .6rem; padding: .55rem .8rem; cursor: pointer; }
+.dark .aula-ex-op { background: rgb(var(--c-brand-900)); border-color: rgb(var(--c-brand-700)); }
+.aula-ex-op:hover { border-color: rgb(var(--c-accent-500)); }
+.aula-ex-op:has(input:checked) { border-color: rgb(var(--c-brand-700)); box-shadow: inset 0 0 0 1px rgb(var(--c-brand-700)); }
+.dark .aula-ex-op:has(input:checked) { border-color: rgb(var(--c-accent-400)); box-shadow: inset 0 0 0 1px rgb(var(--c-accent-400)); }
+.aula-ex-op:has(input:focus-visible) { outline: 3px solid rgb(var(--c-accent-500)); outline-offset: 2px; }
+#aula-vista .aula-ex-op input { width: auto; flex: none; margin-top: .2rem; accent-color: rgb(var(--c-brand-700)); }
+.aula-ex-op:has(input:disabled) { cursor: default; }
+.aula-ex-op.ok { border-color: #15803d; background: #dcfce7; color: #14532d; }
+.aula-ex-op.mal { border-color: #b91c1c; background: #fee2e2; color: #7f1d1d; }
+.dark .aula-ex-op.ok { background: #14532d; color: #dcfce7; }
+.dark .aula-ex-op.mal { background: #7f1d1d; color: #fee2e2; }
+.aula-ex-num { max-width: 14rem; }
+.aula-ex-orden { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .45rem; }
+.aula-ex-orden label, .aula-ex-mesa label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; font-weight: 600; min-width: 0; }
+.aula-ex-pareo { display: flex; flex-direction: column; gap: .5rem; }
+.aula-ex-mesa { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; align-items: end; }
+.aula-ex-mesa-n { font-weight: 700; padding-bottom: .5rem; }
+.aula-ex-nota h3 { font-size: 1.5rem; }
+.aula-ex-acciones { margin-top: 1.25rem; }
+@media (max-width: 480px) {
+  .aula-ex-mesa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .aula-ex-mesa-n { grid-column: 1 / -1; padding-bottom: 0; }
+}
+
 /*! rev bfb5bbb0d2d82f9f */

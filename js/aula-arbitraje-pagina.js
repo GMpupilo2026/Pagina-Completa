@@ -22,6 +22,8 @@
    - Calculadoras: desempates (el motor de Pareo Integral), normas
      (js/normas-titulo.js) y rendimiento, cada una con su fórmula a la vista.
    - Reloj: el reloj suelto y la calculadora del método proporcional.
+   - Examen (#examen, #examen-<id>): un examen completo de seminario, que se
+     contesta en la pantalla y da la nota al entregar (ver «EXAMEN» más abajo).
 
    Las preguntas y los casos con «fen» muestran el tablero; los que traen
    «mate» enseñan, después de contestar, la serie de jugadas legales que
@@ -234,6 +236,8 @@
         if (r === "reales") return vistaReales();
         if (r.startsWith("calculadoras")) return vistaCalculadoras(r.slice(13) || "desempates");
         if (r === "reloj") return vistaReloj();
+        if (r === "examen") return vistaExamenes();
+        if (r.startsWith("examen-")) return vistaExamen(r.slice(7));
         return vistaEstudiar();
     }
     window.addEventListener("hashchange", ruta);
@@ -1108,6 +1112,234 @@
             relojActivo.leerAlPanel();
             q("#aula-rc").insertAdjacentHTML("beforeend", '<p class="aula-nota">Listo: el reloj quedó con esos tiempos, en pausa. Pulsa «Iniciar» para seguir.</p>');
         });
+    }
+
+    /* ---------- EXAMEN ----------
+       Un examen completo (js/aula-arbitraje/examen-*.js) para contestar en
+       la pantalla y recibir la nota al entregar. La corrección es la de
+       js/aula-arbitraje/examen.js (la misma que repite el verificador). El
+       borrador y el último resultado se guardan solo en este aparato, como
+       el resto del avance del Aula. Ver «El examen del seminario de árbitros»
+       en docs/decisiones/juegos-y-torneos.md. */
+    const EX = window.AulaExamen;
+    const CLAVE_EX = "aula_arbitraje_examen_v1";
+    const examenes = () => window.AULA_EXAMENES || [];
+    function leerEx() { try { return JSON.parse(localStorage.getItem(CLAVE_EX)) || {}; } catch (e) { return {}; } }
+    function guardarEx(id, datos) { const t = leerEx(); t[id] = datos; try { localStorage.setItem(CLAVE_EX, JSON.stringify(t)); } catch (e) { /* sin almacenamiento: se contesta igual */ } }
+    const coma = (x) => String(Math.round(x * 100) / 100).replace(".", ",");
+    const pts = (x) => coma(x) + (x === 1 ? " punto" : " puntos");
+
+    function vistaExamenes() {
+        const lista = examenes();
+        if (!EX || !lista.length) {
+            pintar('<h2 class="aula-titulo">Examen</h2><div class="aula-fb aviso"><p>El examen no se pudo cargar. Si acabas de activar la licencia del Aula, recarga la página.</p></div>');
+            return;
+        }
+        const guardado = leerEx();
+        pintar('<h2 class="aula-titulo">Examen</h2><p class="aula-intro">Exámenes completos de los seminarios de árbitros, para contestar aquí. Cada respuesta se corrige sola: al entregar recibes la nota de inmediato, con la respuesta correcta y la explicación de cada parte.</p>' +
+            '<div class="aula-rejilla aula-ex-lista">' + lista.map((x) => {
+                const g = guardado[x.id] || {};
+                const nItems = EX.items(x).length;
+                const estado = g.resultado ? '<span class="aula-chip ' + (g.resultado.aprobado ? "ok" : "mal") + '">Última nota: ' + coma(g.resultado.puntos) + " de " + coma(g.resultado.total) + "</span>"
+                    : g.respuestas && Object.keys(g.respuestas).length ? '<span class="aula-chip aviso">En curso</span>' : "";
+                return '<article class="aula-tarjeta"><span class="aula-art">' + esc(x.subtitulo) + "</span><h3>" + esc(x.titulo) + "</h3><p>" + esc(x.autores) + "</p>" +
+                    "<p>" + x.preguntas.length + " preguntas (" + nItems + " partes), " + coma(EX.calificar(x, {}).total) + " puntos. Para aprobar: " + x.aprobar + ".</p>" +
+                    '<div class="aula-pie"><a class="aula-btn aula-btn-pri" href="#examen-' + esc(x.id) + '">' + (g.resultado ? "Ver mi resultado" : g.respuestas ? "Seguir" : "Empezar") + "</a>" + estado + "</div></article>";
+            }).join("") + '</div><p class="aula-nota">Tus respuestas y tu nota se guardan solo en este aparato.</p>');
+    }
+
+    function controlItem(it) {
+        const nom = "ex-" + it.id;
+        if (it.tipo === "opcion") {
+            return '<div class="aula-ex-opciones" role="radiogroup" aria-labelledby="' + nom + '-t">' + it.opciones.map((o, i) =>
+                '<label class="aula-ex-op" data-i="' + i + '"><input type="radio" name="' + nom + '" value="' + i + '"><span>' + esc(o) + "</span></label>").join("") + "</div>";
+        }
+        if (it.tipo === "multiple") {
+            return '<div class="aula-ex-opciones" role="group" aria-labelledby="' + nom + '-t">' + it.opciones.map((o, i) =>
+                '<label class="aula-ex-op" data-i="' + i + '"><input type="checkbox" name="' + nom + '" value="' + i + '"><span>' + esc(o) + "</span></label>").join("") + "</div>";
+        }
+        if (it.tipo === "numero") {
+            return '<label class="aula-ex-num"><span class="sr-only">Tu respuesta</span><input type="text" inputmode="decimal" autocomplete="off" name="' + nom + '" aria-labelledby="' + nom + '-t"></label>';
+        }
+        if (it.tipo === "orden") {
+            const ops = '<option value="">—</option>' + it.elementos.map((e, i) => '<option value="' + i + '">' + esc(e) + "</option>").join("");
+            return '<ol class="aula-ex-orden">' + it.correcto.map((x, k) => '<li><label>Puesto ' + (k + 1) + ' <select name="' + nom + '" data-k="' + k + '">' + ops + "</select></label></li>").join("") + "</ol>";
+        }
+        if (it.tipo === "pareo") {
+            const ops = '<option value="">—</option>' + it.jugadores.map((j, i) => '<option value="' + i + '">' + esc(j) + "</option>").join("");
+            const lado = it.conColor ? ["Blancas", "Negras"] : ["Jugador", "Jugador"];
+            let h = '<div class="aula-ex-pareo">';
+            for (let m = 0; m < it.mesas; m++) {
+                h += '<div class="aula-ex-mesa"><span class="aula-ex-mesa-n">Mesa ' + (m + 1) + "</span>" +
+                    '<label>' + lado[0] + ' <select name="' + nom + '" data-m="' + m + '" data-l="0">' + ops + "</select></label>" +
+                    '<label>' + lado[1] + ' <select name="' + nom + '" data-m="' + m + '" data-l="1">' + ops + "</select></label></div>";
+            }
+            if (it.conBye) h += '<div class="aula-ex-mesa"><span class="aula-ex-mesa-n">Libre</span><label>Bye <select name="' + nom + '" data-bye="1">' + ops + "</select></label></div>";
+            return h + "</div>";
+        }
+        return "";
+    }
+
+    function tablaExamen(t) {
+        return '<div class="aula-tabla"><table><thead><tr>' + t.cabecera.map((c) => '<th scope="col">' + esc(c) + "</th>").join("") + "</tr></thead><tbody>" +
+            t.filas.map((f) => "<tr>" + f.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+    }
+
+    /* Lo que hay en la pantalla, como respuestas para EX.calificar. */
+    function leerRespuestas(x) {
+        const r = {};
+        EX.items(x).forEach((it) => {
+            const els = qa('[name="ex-' + it.id + '"]');
+            if (it.tipo === "opcion") { const e = els.find((el) => el.checked); if (e) r[it.id] = Number(e.value); }
+            else if (it.tipo === "multiple") { const v = els.filter((el) => el.checked).map((el) => Number(el.value)); if (v.length) r[it.id] = v; }
+            else if (it.tipo === "numero") { if (els[0] && els[0].value.trim()) r[it.id] = els[0].value.trim(); }
+            else if (it.tipo === "orden") { const v = els.map((el) => (el.value === "" ? null : Number(el.value))); if (v.some((y) => y != null)) r[it.id] = v; }
+            else if (it.tipo === "pareo") {
+                const mesas = [];
+                let bye = null;
+                els.forEach((el) => {
+                    const v = el.value === "" ? null : Number(el.value);
+                    if (el.dataset.bye) { bye = v; return; }
+                    const m = Number(el.dataset.m);
+                    mesas[m] = mesas[m] || [null, null];
+                    mesas[m][Number(el.dataset.l)] = v;
+                });
+                if (mesas.some((m) => m && (m[0] != null || m[1] != null)) || bye != null) r[it.id] = { mesas, bye };
+            }
+        });
+        return r;
+    }
+    function ponerRespuestas(x, r) {
+        EX.items(x).forEach((it) => {
+            const v = r[it.id];
+            if (v == null) return;
+            const els = qa('[name="ex-' + it.id + '"]');
+            if (it.tipo === "opcion") els.forEach((el) => { el.checked = Number(el.value) === Number(v); });
+            else if (it.tipo === "multiple") els.forEach((el) => { el.checked = v.map(Number).includes(Number(el.value)); });
+            else if (it.tipo === "numero") { if (els[0]) els[0].value = v; }
+            else if (it.tipo === "orden") els.forEach((el, k) => { el.value = v[k] == null ? "" : String(v[k]); });
+            else if (it.tipo === "pareo") els.forEach((el) => {
+                const y = el.dataset.bye ? v.bye : (v.mesas[Number(el.dataset.m)] || [])[Number(el.dataset.l)];
+                el.value = y == null ? "" : String(y);
+            });
+        });
+    }
+
+    /* La respuesta correcta de un ítem, escrita, para mostrarla al corregir. */
+    function correctaTexto(it) {
+        if (it.tipo === "opcion") return it.opciones[it.correcta];
+        if (it.tipo === "numero") return coma(it.correcta);
+        if (it.tipo === "multiple") return "cualquiera de estas: " + it.correctas.map((i) => it.opciones[i]).join("; ");
+        if (it.tipo === "orden") return it.correcto.map((i, k) => (k + 1) + ". " + it.elementos[i]).join(" · ");
+        if (it.tipo === "pareo") {
+            const n = (i) => it.jugadores[i];
+            const mesas = [];
+            let bye = null;
+            it.grupos.forEach((g) => { (g.pares || []).forEach((p) => mesas.push(n(p[0]) + " – " + n(p[1]))); if (g.bye != null) bye = g.bye; });
+            return mesas.join(" · ") + (bye != null ? " · libre: " + n(bye) : "");
+        }
+        return "";
+    }
+
+    function vistaExamen(id) {
+        const x = examenes().find((e) => e.id === id);
+        if (!EX || !x) return vistaExamenes();
+        const g = leerEx()[id] || {};
+        const corregido = !!g.resultado;
+        const total = EX.calificar(x, {}).total;
+        let html = '<p class="aula-eyebrow"><a href="#examen">Examen</a> · ' + esc(x.subtitulo) + '</p><h2 class="aula-titulo">' + esc(x.titulo) + '</h2><p class="aula-intro">' + esc(x.autores) + "</p>" +
+            '<div id="aula-ex-resultado" aria-live="polite"></div>' +
+            '<details class="aula-detalle aula-ex-condiciones"' + (corregido ? "" : " open") + "><summary>Antes de empezar</summary><ul class=\"aula-pasos\">" + x.condiciones.map((c) => "<li>" + esc(c) + "</li>").join("") +
+            "<li>Total: " + coma(total) + " puntos. Para aprobar hacen falta " + x.aprobar + ".</li></ul></details>" +
+            '<p class="aula-marcador aula-ex-cuenta" aria-live="polite"></p><form id="aula-ex-form" class="aula-columna" novalidate>';
+        x.preguntas.forEach((pr) => {
+            html += '<section class="aula-panel-ej aula-ex-preg" data-preg="' + esc(pr.n) + '" aria-labelledby="t-' + esc(pr.n) + '">' +
+                '<div class="aula-fila-ctrl"><h3 id="t-' + esc(pr.n) + '">' + esc(pr.n) + '</h3><span class="aula-chip">' + pts(pr.puntos) + '</span><span class="aula-ex-nota-preg"></span></div>' +
+                (pr.fen ? diagrama(pr.fen, pr.pie) : "") + '<p class="aula-enunciado">' + esc(pr.enunciado) + "</p>" + (pr.tabla ? tablaExamen(pr.tabla) : "") + (pr.nota ? '<p class="aula-enunciado">' + esc(pr.nota) + "</p>" : "");
+            pr.items.forEach((it) => {
+                html += (it.escenario ? '<p class="aula-ex-escenario">' + esc(it.escenario) + "</p>" : "") +
+                    '<div class="aula-ex-item" data-item="' + esc(it.id) + '">' + (it.fen ? diagrama(it.fen, it.pie) : "") +
+                    '<p class="aula-ex-texto" id="ex-' + esc(it.id) + '-t">' + esc(it.texto) + ' <span class="aula-nota">(' + pts(it.puntos) + ")</span></p>" + controlItem(it) +
+                    '<div class="aula-ex-fb"></div></div>';
+            });
+            html += "</section>";
+        });
+        html += '</form><div class="aula-fila-ctrl aula-ex-acciones">' +
+            (corregido ? '<button type="button" class="aula-btn aula-btn-pri" id="aula-ex-otra">Volver a hacer el examen</button>'
+                : '<button type="button" class="aula-btn aula-btn-pri" id="aula-ex-entregar">Entregar y ver mi nota</button>') +
+            '<a class="aula-btn aula-btn-sec" href="#examen">Volver a la lista</a></div>';
+        pintar(html);
+        const form = q("#aula-ex-form");
+        form.addEventListener("submit", (e) => e.preventDefault());
+        ponerRespuestas(x, corregido ? g.resultado.respuestas : g.respuestas || {});
+        function contar() {
+            const r = leerRespuestas(x), its = EX.items(x);
+            const hechas = its.filter((it) => !EX.enBlanco(it, r[it.id])).length;
+            q(".aula-ex-cuenta").textContent = corregido ? "" : "Contestadas: " + hechas + " de " + its.length + " partes.";
+            return { r, faltan: its.length - hechas };
+        }
+        if (corregido) { mostrarCorreccion(x, g.resultado); return; }
+        contar();
+        form.addEventListener("change", () => { guardarEx(id, { respuestas: contar().r }); });
+        form.addEventListener("input", () => { guardarEx(id, { respuestas: contar().r }); });
+        q("#aula-ex-entregar").addEventListener("click", async () => {
+            const { r, faltan } = contar();
+            if (faltan && window.Avisos) {
+                const ok = await window.Avisos.confirmar("Te faltan " + faltan + (faltan === 1 ? " parte" : " partes") + " por contestar. Lo que quede en blanco vale 0.", { titulo: "¿Entregar el examen?", aceptar: "Entregar así", cancelar: "Seguir contestando" });
+                if (!ok) return;
+            }
+            const res = EX.calificar(x, r);
+            res.respuestas = r;
+            guardarEx(id, { resultado: res });
+            vistaExamen(id);
+        });
+    }
+
+    function mostrarCorreccion(x, res) {
+        const porItem = {}, porPreg = {};
+        res.preguntas.forEach((p) => { porPreg[p.n] = p; p.items.forEach((i) => { porItem[i.id] = i; }); });
+        q("#aula-ex-resultado").innerHTML = '<section class="aula-panel-ej aula-ex-nota" aria-labelledby="aula-ex-nota-t"><h3 id="aula-ex-nota-t" tabindex="-1">Tu nota: ' + coma(res.puntos) + " de " + coma(res.total) + "</h3>" +
+            '<p><span class="aula-chip ' + (res.aprobado ? "ok" : "mal") + '">' + (res.aprobado ? "✓ Aprobado" : "✗ No aprobado") + "</span> Para aprobar hacen falta " + res.minimo + " puntos.</p>" +
+            '<div class="aula-datos">' + res.preguntas.map((p) => '<div class="aula-dato"><span>' + esc(p.n) + "</span><b>" + coma(p.puntos) + " de " + coma(p.total) + "</b></div>").join("") + "</div>" +
+            '<p class="aula-nota">Abajo está cada pregunta con tu respuesta, la correcta y la explicación.</p></section>';
+        qa("#aula-ex-form input, #aula-ex-form select").forEach((el) => { el.disabled = true; });
+        x.preguntas.forEach((pr) => {
+            const sp = q('[data-preg="' + pr.n + '"] .aula-ex-nota-preg'), pp = porPreg[pr.n];
+            sp.className = "aula-ex-nota-preg aula-chip " + (pp.puntos >= pp.total ? "ok" : pp.puntos > 0 ? "aviso" : "mal");
+            sp.textContent = "Obtuviste " + coma(pp.puntos) + " de " + coma(pp.total);
+            pr.items.forEach((it) => {
+                const c = porItem[it.id], caja = q('[data-item="' + it.id + '"]');
+                const r = res.respuestas[it.id];
+                if (it.tipo === "opcion" || it.tipo === "multiple") {
+                    const elegidas = it.tipo === "opcion" ? (r == null ? [] : [Number(r)]) : (r || []).map(Number);
+                    const buenas = it.tipo === "opcion" ? [it.correcta] : it.correctas;
+                    qa(".aula-ex-op", caja).forEach((l) => {
+                        const i = Number(l.dataset.i);
+                        if (elegidas.includes(i)) { l.classList.add(buenas.includes(i) ? "ok" : "mal"); l.insertAdjacentText("afterbegin", buenas.includes(i) ? "✓ " : "✗ "); }
+                        else if (it.tipo === "opcion" && i === it.correcta) { l.classList.add("ok"); l.insertAdjacentText("afterbegin", "✓ "); }
+                    });
+                }
+                const clase = c.estado === "bien" ? "ok" : c.estado === "parcial" ? "aviso" : "mal";
+                const titulo = c.estado === "bien" ? "✓ Correcto" : c.estado === "parcial" ? "◐ En parte" : c.estado === "blanco" ? "✗ Sin contestar" : "✗ No es correcto";
+                const fb = q(".aula-ex-fb", caja);
+                fb.innerHTML = '<div class="aula-fb ' + clase + '"><p><b>' + titulo + " · " + coma(c.puntos) + " de " + coma(c.total) + "</b></p>" +
+                    (c.estado === "bien" && it.tipo === "opcion" ? "" : "<p><b>Respuesta correcta:</b> " + esc(correctaTexto(it)) + "</p>") +
+                    "<p>" + esc(it.explicacion || "") + "</p></div>";
+                if (it.fen) pruebaMaterial(it, q(".aula-fb", fb));
+            });
+        });
+        q("#aula-ex-otra").addEventListener("click", async () => {
+            if (window.Avisos) {
+                const ok = await window.Avisos.confirmar("Se borran tus respuestas y la nota guardadas en este aparato.", { titulo: "¿Volver a hacer el examen?", aceptar: "Empezar de nuevo", cancelar: "Quedarme con esta nota" });
+                if (!ok) return;
+            }
+            guardarEx(x.id, {});
+            vistaExamen(x.id);
+            irA(0);
+        });
+        const h = q("#aula-ex-nota-t");
+        h.focus({ preventScroll: true });
+        irA(h.getBoundingClientRect().top + window.scrollY - 90);
     }
 
     ruta();
