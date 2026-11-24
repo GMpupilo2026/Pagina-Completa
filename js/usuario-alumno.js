@@ -74,12 +74,63 @@
         return [pedazos[0], apellido].filter(Boolean).join(".").slice(0, 40);
     }
 
+    /*
+     * La pista que da login.html cuando Supabase rechaza el ingreso.
+     *
+     * Lo que más se repite no es la contraseña: es no saber CON QUÉ se entra.
+     * El 23/11/2026 una alumna probó nueve veces con un usuario que no existe
+     * —su cuenta es el correo de su mamá— antes de pedir una contraseña nueva.
+     * El «Correo, usuario o contraseña incorrectos» de siempre no la orientaba.
+     *
+     * LA PISTA SALE DE LO QUE SE ESCRIBIÓ, NUNCA DE SI LA CUENTA EXISTE.
+     * Decir «ese usuario no existe» le serviría a cualquiera para averiguar qué
+     * cuentas hay. Por eso la misma entrada da siempre la misma pista, exista o
+     * no la cuenta. Ver «La pista del ingreso» en
+     * docs/decisiones/cuentas-y-formularios.md.
+     */
+    var DOMINIOS_COMUNES = {
+        "gmail.com": ["gmial.com", "gmal.com", "gamil.com", "gmai.com", "gnail.com", "gmail.co", "gmail.con", "gmail.cm", "gmaill.com", "gimail.com"],
+        "hotmail.com": ["hotmial.com", "hotmal.com", "hotmai.com", "hotmail.co", "hotmail.con", "hotmil.com", "hotamil.com"],
+        "yahoo.com": ["yaho.com", "yahoo.con", "yahoo.co", "yhoo.com"],
+        "outlook.com": ["outlok.com", "outlook.con", "outllok.com", "otlook.com"],
+        "icloud.com": ["iclod.com", "icloud.con", "icoud.com"],
+    };
+
+    function pista(valor) {
+        var limpio = String(valor == null ? "" : valor).trim().toLowerCase();
+        if (!limpio) return "";
+        if (/\s/.test(limpio)) {
+            return "Lo que escribiste tiene un espacio en medio: un correo o un usuario van todo junto.";
+        }
+        var arroba = limpio.lastIndexOf("@");
+        if (arroba === -1) {
+            return "Escribiste un usuario. Si tu cuenta es con un correo —el tuyo o el de tu casa—, " +
+                "escríbelo completo, con la @. Si te dieron un usuario, revisa que esté igual que en el " +
+                "correo de bienvenida.";
+        }
+        var dominio = limpio.slice(arroba + 1);
+        if (dominio === DOMINIO) {
+            return "Revisa que el usuario esté igual que en el correo de bienvenida, y la contraseña.";
+        }
+        var bueno = null;
+        Object.keys(DOMINIOS_COMUNES).forEach(function (d) {
+            if (DOMINIOS_COMUNES[d].indexOf(dominio) !== -1) bueno = d;
+        });
+        if (!bueno && /\.con$/.test(dominio)) bueno = dominio.replace(/\.con$/, ".com");
+        if (bueno) {
+            return "¿Quisiste decir " + limpio.slice(0, arroba) + "@" + bueno + "? Revisa cómo escribiste el correo.";
+        }
+        return "Si te dieron un usuario de la Academia (como sofia.munoz), escríbelo sin la @. " +
+            "Si entras con este correo, revisa la contraseña o usa «¿Olvidaste tu contraseña?».";
+    }
+
     global.UsuarioAlumno = {
         DOMINIO: DOMINIO,
         base: base,
         esInterno: esInterno,
         completar: completar,
         soloUsuario: soloUsuario,
+        pista: pista,
     };
 })(window);
 
