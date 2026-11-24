@@ -4504,6 +4504,10 @@ cuentas, después de validar la captura.
   
   Sin respuesta de la base, el panel de siempre. Mirando a otra persona («Ver
   como») no se pregunta: contestaría por quien mira.
+- **«Para practicar»** (`#practicas-taller`, 23/11/2026): con la misma
+  respuesta, el panel muestra dos tarjetas para practicar solos, el reloj de
+  la clase (`reloj-practica.html`) y el torneo de práctica de Pareo Integral.
+  Ver «El reloj de práctica, fuera de la clase» en clase-en-vivo.md.
 - **Las sesiones son el horario del profe**, no una tabla nueva: una fila de
   `horario_clases` por sesión, con `desde` = `hasta` (el horario ya admitía
   fechas de inicio y fin). Así «Tu próxima clase», el `.ics` y el calendario
