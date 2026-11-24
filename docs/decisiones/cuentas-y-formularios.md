@@ -2277,6 +2277,66 @@ página (`js/visor-documento.js`, que sirve para cualquier página):
 - En la inscripción, la privacidad, las bases y «toda la información del
   torneo» también se abren encima: nadie pierde lo que llevaba escrito.
 
+### La organización del Metropolitano 2026
+
+Pedido del dueño (24/11/2026): «una página de organización del Metropolitano
+para compartir la checklist con mis colaboradores… a ellos les daré un usuario
+para saber quién le dio check y quién ha estado trabajando en cada tema, y así
+poder asignar tareas a cada uno». Nombró a Karina Rojas, Jean Quesada y María
+Herrera. `metropolitano-organizacion.html` (Academia, con sesión; en la lista
+de `js/paginas-admin.js` y colgada del panel en las migas, porque la usan
+profesores que no administran). Migración
+`20261124190038_metropolitano_organizacion`. Verificador:
+`node herramientas/verificar-todo.js metropolitano-organizacion`.
+
+- **No se crearon cuentas nuevas: ya las tenían.** Los tres eran profesores
+  del sitio y habían entrado antes; se agregaron al equipo con sus cuentas de
+  siempre. Una cuenta aparte por persona habría sido otra contraseña que
+  olvidar, y el «quién marcó» habría quedado a nombre de una cuenta que no es
+  la suya de todos los días. Para alguien sin cuenta, primero se le da de alta
+  como siempre y después se agrega al equipo.
+- **Quién entra lo decide la base**: `metropolitano_equipo` (con su bitácora
+  `interno.auditar` y en `VIGILADAS`: reparte un permiso) más administración.
+  `interno.metropolitano_en_equipo()` y `interno.metropolitano_coordina()`
+  no dependen de la fila, así que las políticas las preguntan una vez por
+  consulta. Quien no es del equipo ve el candado de la página, y la base le
+  devuelve cero filas.
+- **Nadie escribe las tablas desde afuera**; todo cambio es una función que
+  valida y deja su línea en `metropolitano_tareas_historial` (quién, qué,
+  cuándo):
+  - `metropolitano_tarea_marcar`: cualquiera del equipo. Guarda `hecho_por`
+    y `hecho_en`, que es el «quién le dio check».
+  - `metropolitano_tarea_nota`: cualquiera; el texto de la nota queda en el
+    historial.
+  - `metropolitano_tarea_asignar`: quien coordina asigna a cualquiera del
+    equipo; los demás solo «Me encargo yo» (una sin responsable) o «Soltar
+    esta tarea» (la suya). Así nadie le tira trabajo a otro, y nadie le quita
+    una tarea a otra persona.
+  - `metropolitano_tarea_guardar`: quien coordina crea, edita o archiva
+    (archivar no borra: el historial se queda).
+  - `metropolitano_equipo_fijar` / `_quitar` / `_buscar`: solo
+    administración. Quitar a alguien suelta sus tareas sin hacer y deja lo
+    que marcó.
+  - `metropolitano_equipo_ver` da los nombres del equipo: pueden ser de
+    academias distintas y no leerse en `profiles`.
+- **«Coordina»** lo da administración a quien quiera (además de ella misma):
+  asigna y crea tareas sin administrar el sitio.
+- **La checklist de partida son las 113 tareas** del artefacto del 24/11
+  (bases 2025 y 2026, Reglamento de Elo de FIDE, Decreto 43432-S de Salud y
+  lo ya construido en la plataforma), con fechas sugeridas hacia atrás desde
+  el 26/12. Ese mismo día se agregó a mano la de la ambulancia
+  (`leg-ambulancia`), después de que el dueño preguntó si era obligatoria:
+  depende del Área Rectora de Salud según cuánta gente esté al mismo tiempo.
+- **La lista se vuelve a leer cada minuto**, salvo si alguien está
+  escribiendo (una nota, una tarea nueva): no hace falta Realtime, y una
+  tabla en Realtime pide su política de dos pasos.
+- Probado en la base, impersonando roles en una transacción que se deshizo:
+  Karina ve las 113, marca y toma una tarea; no asigna a otro, no arma el
+  equipo, no crea tareas ni hace un `update` directo; una cuenta ajena ve
+  cero y no marca; `anon` no lee. El verificador lo repite en la página con
+  un doble que aplica las mismas reglas, y se rompió a propósito (la
+  colaboradora con el selector de asignar y sin «La marcó…») y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
