@@ -13,6 +13,9 @@
  * La lista se vuelve a leer cada minuto (si nadie está escribiendo), para ver
  * lo que marcan los demás.
  *
+ * El aspecto (la franja azul marino de las bases, los chips por urgencia) va
+ * en css/metropolitano-organizacion.css, con las clases mo-*.
+ *
  * Ver «La organización del Metropolitano 2026» en
  * docs/decisiones/cuentas-y-formularios.md.
  */
@@ -46,7 +49,7 @@
     return e;
   }
   function boton(texto, clase, alHacer) {
-    const b = el("button", clase || "text-sm font-semibold text-accent-700 dark:text-accent-300 underline underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", texto);
+    const b = el("button", clase || "mo-enlace", texto);
     b.type = "button";
     b.addEventListener("click", alHacer);
     return b;
@@ -130,12 +133,15 @@
     const urg = tareas.filter((t) => ["vencida", "pronto"].includes(urgencia(t))).length;
     const mias = tareas.filter((t) => t.responsable_id === yo && !t.hecho).length;
     const dias = Math.max(0, diasHasta(INICIO));
-    [["Días para la ronda 1", String(dias)], ["Hecho", pct + " % (" + hechas + " de " + tareas.length + ")"],
-      ["Urgentes o vencidas", String(urg)], ["Mis tareas por hacer", String(mias)]].forEach(([k, v]) => {
-      const d = el("div", "bg-white dark:bg-brand-900 rounded-xl shadow p-3");
-      d.append(el("p", "text-xs text-brand-500 dark:text-brand-300", k), el("p", "text-xl font-bold text-brand-800 dark:text-white tabular-nums", v));
+    [[String(dias), "días para la ronda 1"], [pct + " %", "hecho (" + hechas + " de " + tareas.length + ")"],
+      [String(urg), "urgentes o vencidas"], [String(mias), "mis tareas por hacer"]].forEach(([v, k]) => {
+      const d = el("div", "mo-cifra");
+      d.append(el("b", null, v), el("span", null, k));
       caja.append(d);
     });
+    const b = $("barra");
+    b.setAttribute("aria-valuenow", String(pct));
+    b.firstElementChild.style.width = pct + "%";
   }
 
   function miembros() {
@@ -154,75 +160,62 @@
     const secciones = [];
     tareas.forEach((t) => { if (!secciones.includes(t.seccion)) secciones.push(t.seccion); });
     let visibles = 0;
-    secciones.forEach((s, i) => {
+    secciones.forEach((s) => {
       const todas = tareas.filter((t) => t.seccion === s);
       const muestra = todas.filter(pasa);
       if (!muestra.length) return;
       visibles += muestra.length;
       const hechas = todas.filter((t) => t.hecho).length;
-      const det = el("details", "bg-white dark:bg-brand-900 rounded-2xl shadow-md");
+      const det = el("details", "mo-sec mo-panel");
       det.open = !seccionesCerradas.has(s) || filtro !== "todo" || !!$("buscar").value.trim() || !!$("persona").value;
       det.addEventListener("toggle", () => { if (det.open) seccionesCerradas.delete(s); else seccionesCerradas.add(s); });
-      const sum = el("summary", "cursor-pointer p-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400");
-      sum.append(el("h3", "font-serif text-lg font-bold text-brand-800 dark:text-white", s),
-        el("span", "text-sm text-brand-600 dark:text-brand-300 tabular-nums", hechas + " de " + todas.length + " hechas"));
-      const barra = el("div", "w-full h-1.5 rounded bg-brand-100 dark:bg-brand-800 overflow-hidden");
-      const lleno = el("div", "h-full bg-green-700 dark:bg-green-500");
+      const sum = el("summary");
+      sum.append(el("h3", null, s), el("span", "mo-cuenta", hechas + " de " + todas.length));
+      const mini = el("div", "mo-mini"), lleno = el("i");
       lleno.style.width = (todas.length ? (hechas / todas.length) * 100 : 0) + "%";
-      barra.append(lleno); sum.append(barra);
+      mini.append(lleno); sum.append(mini);
       det.append(sum);
-      const ul = el("ul", "divide-y divide-brand-100 dark:divide-brand-800");
+      const ul = el("ul", "mo-items");
       ul.setAttribute("aria-label", s);
       muestra.forEach((t) => ul.append(fila(t)));
       det.append(ul);
       caja.append(det);
-      det.dataset.seccion = String(i);
     });
-    if (!visibles) caja.append(el("p", "bg-white dark:bg-brand-900 rounded-2xl shadow p-6 text-center text-brand-600 dark:text-brand-300",
+    if (!visibles) caja.append(el("p", "mo-panel mo-vacio",
       filtro === "mias" ? "No tienes tareas asignadas. Mira «Sin responsable» y tómate una." : "Ninguna tarea coincide con lo que elegiste."));
   }
 
-  const CHIP = "inline-block text-xs font-semibold px-2 py-0.5 rounded-full ";
-  const CHIPS = {
-    vencida: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200",
-    pronto: "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100",
-    hecha: "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-200",
-    normal: "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100",
-    plataforma: "bg-teal-100 text-teal-900 dark:bg-teal-900/50 dark:text-teal-100",
-    responsable: "border border-brand-300 text-brand-800 dark:border-brand-600 dark:text-brand-100",
-  };
-
   function fila(t) {
-    const li = el("li", "p-4 flex gap-3");
+    const li = el("li", "mo-item" + (t.hecho ? " mo-hecha" : ""));
     li.id = "tarea-" + t.id;
-    const cb = el("input", "mt-1 w-5 h-5 shrink-0 accent-green-700 cursor-pointer");
+    const cb = el("input");
     cb.type = "checkbox"; cb.id = "c-" + t.id; cb.checked = !!t.hecho;
     cb.addEventListener("change", () => {
       llamar("metropolitano_tarea_marcar", { p_id: t.id, p_hecho: cb.checked }, cb.checked ? "Marcada como hecha." : "Vuelve a estar pendiente.");
     });
-    const cuerpo = el("div", "grow min-w-0 space-y-1");
-    const lb = el("label", "font-semibold cursor-pointer " + (t.hecho ? "line-through text-brand-500 dark:text-brand-400" : "text-brand-800 dark:text-white"), t.titulo);
+    const cuerpo = el("div", "mo-txt");
+    const lb = el("label", null, t.titulo);
     lb.htmlFor = cb.id;
     cuerpo.append(lb);
-    if (t.detalle) cuerpo.append(el("p", "text-sm text-brand-600 dark:text-brand-300", t.detalle));
+    if (t.detalle) cuerpo.append(el("p", "mo-det", t.detalle));
 
-    const chips = el("div", "flex flex-wrap gap-1.5 items-center");
+    const chips = el("div", "mo-chips");
     const u = urgencia(t);
-    chips.append(el("span", CHIP + (CHIPS[u] || CHIPS.normal), t.hecho ? "Hecha" : textoFecha(t)));
-    if (t.plataforma) chips.append(el("span", CHIP + CHIPS.plataforma, "En la plataforma"));
-    chips.append(el("span", CHIP + CHIPS.responsable, t.responsable_id ? "Responsable: " + nombre(t.responsable_id) + (t.responsable_id === yo ? " (tú)" : "") : "Sin responsable"));
+    chips.append(el("span", "mo-chip" + (u ? " " + u : ""), t.hecho ? "Hecha" : textoFecha(t)));
+    if (t.plataforma) chips.append(el("span", "mo-chip plataforma", "En la plataforma"));
+    chips.append(el("span", "mo-chip responsable", t.responsable_id ? "Responsable: " + nombre(t.responsable_id) + (t.responsable_id === yo ? " (tú)" : "") : "Sin responsable"));
     cuerpo.append(chips);
-    if (t.hecho && t.hecho_por) cuerpo.append(el("p", "text-xs text-green-800 dark:text-green-300", "✓ La marcó " + nombre(t.hecho_por) + " el " + H.fechaHora(t.hecho_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
-    if (t.nota && !abiertas.nota.has(t.id)) cuerpo.append(el("p", "text-sm bg-brand-50 dark:bg-brand-950 rounded-lg px-3 py-2 whitespace-pre-line", "Nota: " + t.nota));
+    if (t.hecho && t.hecho_por) cuerpo.append(el("p", "mo-quien", "✓ La marcó " + nombre(t.hecho_por) + " el " + H.fechaHora(t.hecho_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
+    if (t.nota && !abiertas.nota.has(t.id)) cuerpo.append(el("p", "mo-nota", "Nota: " + t.nota));
 
     // Las acciones
-    const acc = el("div", "flex flex-wrap items-center gap-x-4 gap-y-2 pt-1");
+    const acc = el("div", "mo-acciones");
     if (coordino) {
       const id = "resp-" + t.id;
-      const lab = el("label", "text-sm flex items-center gap-2");
+      const lab = el("label", "mo-asignar");
       lab.htmlFor = id;
-      lab.append(el("span", "text-brand-600 dark:text-brand-300", "Asignar a"));
-      const sel = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400");
+      lab.append(el("span", null, "Asignar a"));
+      const sel = el("select");
       sel.id = id;
       const o0 = el("option", null, "Sin responsable"); o0.value = ""; sel.append(o0);
       miembros().forEach((p) => { const o = el("option", null, p.nombre + (p.yo ? " (tú)" : "")); o.value = p.persona_id; sel.append(o); });
@@ -263,18 +256,16 @@
   }
 
   function campo(etiqueta, control) {
-    const l = el("label", "block text-sm space-y-1");
-    l.append(el("span", "block font-semibold", etiqueta), control);
+    const l = el("label", "mo-campo");
+    l.append(el("span", null, etiqueta), control);
     return l;
   }
-  const CAJA = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-  const PRIMARIO = "bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
 
   function formNota(t) {
-    const f = el("form", "space-y-2 pt-2");
-    const ta = el("textarea", CAJA); ta.id = "nota-" + t.id; ta.rows = 3; ta.maxLength = 1000; ta.value = t.nota || "";
+    const f = el("form", "mo-form");
+    const ta = el("textarea", "mo-caja"); ta.id = "nota-" + t.id; ta.rows = 3; ta.maxLength = 1000; ta.value = t.nota || "";
     f.append(campo("Nota (la ve todo el equipo)", ta));
-    const b = el("button", PRIMARIO, "Guardar la nota"); b.type = "submit";
+    const b = el("button", "mo-primario", "Guardar la nota"); b.type = "submit";
     f.append(b);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -289,15 +280,15 @@
     tomo: "se encargó de ella", nota: "escribió una nota", edito: "la editó", archivo: "la archivó", reactivo: "la volvió a activar" };
 
   function listaHistorial(lineas, conTarea) {
-    const ol = el("ol", conTarea ? "space-y-2" : "space-y-1 pt-2 text-sm border-l-2 border-brand-200 dark:border-brand-700 pl-3");
-    if (!lineas.length) { ol.append(el("li", "text-brand-500 dark:text-brand-300", "Todavía nadie ha tocado esta tarea.")); return ol; }
+    const ol = el("ol", conTarea ? null : "mo-historial");
+    if (!lineas.length) { ol.append(el("li", "mo-persona-dato", conTarea ? "Todavía nadie ha marcado ni asignado nada." : "Todavía nadie ha tocado esta tarea.")); return ol; }
     lineas.forEach((h) => {
-      const li = el("li", "text-brand-700 dark:text-brand-200");
+      const li = el("li");
       const t = conTarea ? tareas.find((x) => x.id === h.tarea_id) : null;
       li.append(el("strong", null, nombre(h.persona_id)), document.createTextNode(" " + VERBO[h.accion] + (h.accion === "asigno" && h.detalle ? " " + h.detalle : "")));
       if (t) li.append(document.createTextNode(": «" + t.titulo + "»"));
-      if (h.accion === "nota" && h.detalle && !conTarea) li.append(el("span", "block text-brand-600 dark:text-brand-300 whitespace-pre-line", "«" + h.detalle + "»"));
-      li.append(el("span", "block text-xs text-brand-500 dark:text-brand-400", H.fechaHora(h.en, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
+      if (h.accion === "nota" && h.detalle && !conTarea) li.append(el("span", "mo-det block", "«" + h.detalle + "»"));
+      li.append(el("span", "mo-cuando", H.fechaHora(h.en, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
       ol.append(li);
     });
     return ol;
@@ -307,22 +298,22 @@
   function formTarea(t) {
     const nueva = !t;
     const pref = nueva ? "n-" : "e-" + t.id + "-";
-    const f = el("form", "space-y-3 pt-3 grid");
-    const tit = el("input", CAJA); tit.id = pref + "titulo"; tit.maxLength = 300; tit.required = true; tit.value = t ? t.titulo : "";
-    const det = el("textarea", CAJA); det.id = pref + "detalle"; det.rows = 2; det.maxLength = 1000; det.value = t ? t.detalle || "" : "";
-    const sec = el("input", CAJA); sec.id = pref + "seccion"; sec.maxLength = 80; sec.required = true; sec.value = t ? t.seccion : "";
+    const f = el("form", "mo-form");
+    const tit = el("input", "mo-caja"); tit.id = pref + "titulo"; tit.maxLength = 300; tit.required = true; tit.value = t ? t.titulo : "";
+    const det = el("textarea", "mo-caja"); det.id = pref + "detalle"; det.rows = 2; det.maxLength = 1000; det.value = t ? t.detalle || "" : "";
+    const sec = el("input", "mo-caja"); sec.id = pref + "seccion"; sec.maxLength = 80; sec.required = true; sec.value = t ? t.seccion : "";
     sec.setAttribute("list", "lista-secciones");
-    const para = el("input", CAJA); para.id = pref + "para"; para.type = "date"; para.value = t && t.para ? t.para : "";
-    const plat = el("input", "w-4 h-4 accent-green-700"); plat.type = "checkbox"; plat.id = pref + "plataforma"; plat.checked = !!(t && t.plataforma);
-    const lp = el("label", "flex items-center gap-2 text-sm"); lp.append(plat, document.createTextNode("Ya está construida en la plataforma"));
+    const para = el("input", "mo-caja"); para.id = pref + "para"; para.type = "date"; para.value = t && t.para ? t.para : "";
+    const plat = el("input"); plat.type = "checkbox"; plat.id = pref + "plataforma"; plat.checked = !!(t && t.plataforma);
+    const lp = el("label", "mo-casilla"); lp.append(plat, document.createTextNode("Ya está construida en la plataforma"));
     f.append(campo("Tarea", tit), campo("Detalle (opcional)", det), campo("Sección", sec), campo("Fecha límite", para), lp);
     const dl = el("datalist"); dl.id = "lista-secciones";
     [...new Set(tareas.map((x) => x.seccion))].forEach((s) => { const o = el("option"); o.value = s; dl.append(o); });
     f.append(dl);
-    const fila2 = el("div", "flex flex-wrap gap-3 items-center");
-    const b = el("button", PRIMARIO, nueva ? "Agregar la tarea" : "Guardar los cambios"); b.type = "submit";
+    const fila2 = el("div", "mo-acciones");
+    const b = el("button", "mo-primario", nueva ? "Agregar la tarea" : "Guardar los cambios"); b.type = "submit";
     fila2.append(b);
-    if (!nueva) fila2.append(boton("Archivar esta tarea", "text-sm font-semibold text-red-800 dark:text-red-300 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", async () => {
+    if (!nueva) fila2.append(boton("Archivar esta tarea", "mo-enlace mo-peligro", async () => {
       const ok = await window.Avisos.confirmar("«" + t.titulo + "» deja de verse en la lista. Su historial se guarda.", { titulo: "Archivar la tarea", aceptar: "Archivar", peligro: true });
       if (ok) { abiertas.editar.delete(t.id); llamar("metropolitano_tarea_guardar", { p: { id: t.id, seccion: t.seccion, titulo: t.titulo, detalle: t.detalle, para: t.para, plataforma: t.plataforma, activa: false } }, "Tarea archivada."); }
     }));
@@ -351,24 +342,24 @@
     const ul = $("equipo"); ul.textContent = "";
     const hace7 = Date.now() - 7 * 86400000;
     miembros().forEach((p) => {
-      const li = el("li", "space-y-1");
-      const cab = el("p", "font-semibold text-brand-800 dark:text-white");
-      cab.textContent = p.nombre + (p.yo ? " (tú)" : "");
-      if (p.coordina) cab.append(el("span", CHIP + CHIPS.normal + " ml-2", p.es_admin ? "Administra" : "Coordina"));
+      const li = el("li");
+      const cab = el("p", "mo-persona-nombre");
+      cab.textContent = p.nombre + (p.yo ? " (tú)" : "") + " ";
+      if (p.coordina) cab.append(el("span", "mo-chip", p.es_admin ? "Administra" : "Coordina"));
       const asign = tareas.filter((t) => t.responsable_id === p.persona_id);
       const pend = asign.filter((t) => !t.hecho).length;
       const marco = tareas.filter((t) => t.hecho_por === p.persona_id).length;
       const suyos = historial.filter((h) => h.persona_id === p.persona_id);
       const semana = suyos.filter((h) => new Date(h.en).getTime() >= hace7).length;
-      li.append(cab, el("p", "text-sm text-brand-600 dark:text-brand-300",
-        pend + (pend === 1 ? " por hacer" : " por hacer") + " · " + marco + (marco === 1 ? " marcada" : " marcadas") + " · " + semana + (semana === 1 ? " cambio" : " cambios") + " esta semana"));
-      if (suyos[0]) li.append(el("p", "text-xs text-brand-500 dark:text-brand-400", "Lo último: " + H.fechaHora(suyos[0].en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
-      const acc = el("div", "flex flex-wrap gap-3");
+      li.append(cab, el("p", "mo-persona-dato",
+        pend + " por hacer · " + marco + (marco === 1 ? " marcada" : " marcadas") + " · " + semana + (semana === 1 ? " cambio" : " cambios") + " esta semana"));
+      if (suyos[0]) li.append(el("p", "mo-cuando", "Lo último: " + H.fechaHora(suyos[0].en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
+      const acc = el("div", "mo-acciones");
       acc.append(boton("Ver sus tareas", null, () => { $("persona").value = p.persona_id; ponerFiltro("todo"); }));
       if (soyAdmin && !p.es_admin) {
         acc.append(boton(p.coordina ? "Quitar «coordina»" : "Que coordine", null, () =>
           llamar("metropolitano_equipo_fijar", { p_persona: p.persona_id, p_coordina: !p.coordina }, p.coordina ? corto(p.persona_id) + " ya no asigna tareas." : corto(p.persona_id) + " ahora asigna y crea tareas.")));
-        acc.append(boton("Sacar del equipo", "text-sm font-semibold text-red-800 dark:text-red-300 underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", async () => {
+        acc.append(boton("Sacar del equipo", "mo-enlace mo-peligro", async () => {
           const ok = await window.Avisos.confirmar(p.nombre + " deja de ver esta página. Lo que marcó y su historial se quedan; sus tareas sin hacer quedan sin responsable.", { titulo: "Sacar del equipo", aceptar: "Sacar del equipo", peligro: true });
           if (ok) llamar("metropolitano_equipo_quitar", { p_persona: p.persona_id }, p.nombre + " ya no es del equipo.");
         }));
@@ -384,11 +375,11 @@
     const q = $("buscar-persona").value.trim();
     if (q.length < 2) return;
     const { data, error } = await window.sb.rpc("metropolitano_equipo_buscar", { p_texto: q });
-    if (error) { ul.append(el("li", "text-sm text-red-800 dark:text-red-300", error.message)); return; }
+    if (error) { ul.append(el("li", "mo-det", error.message)); return; }
     const fuera = (data || []).filter((p) => !(gente[p.persona_id] && gente[p.persona_id].en_equipo));
-    if (!fuera.length) { ul.append(el("li", "text-sm text-brand-500 dark:text-brand-300", "No hay más cuentas de profesor con ese nombre.")); return; }
+    if (!fuera.length) { ul.append(el("li", "mo-det", "No hay más cuentas de profesor con ese nombre.")); return; }
     fuera.forEach((p) => {
-      const li = el("li", "flex items-center justify-between gap-2 text-sm");
+      const li = el("li");
       li.append(el("span", null, p.nombre));
       li.append(boton("Agregar", null, async () => {
         if (await llamar("metropolitano_equipo_fijar", { p_persona: p.persona_id, p_coordina: false }, p.nombre + " ya es del equipo.")) {
@@ -407,11 +398,7 @@
   /* ---------------------------------------------------------------- controles */
   function ponerFiltro(f) {
     filtro = f;
-    document.querySelectorAll(".filtro").forEach((b) => {
-      const on = b.dataset.filtro === f;
-      b.setAttribute("aria-pressed", String(on));
-      b.classList.toggle("bg-brand-800", on); b.classList.toggle("text-white", on);
-    });
+    document.querySelectorAll(".filtro").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtro === f)));
     pintar();
   }
 

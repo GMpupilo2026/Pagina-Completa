@@ -150,7 +150,7 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.check("#c-sede-contrato");
   await p.waitForFunction(() => /La marcó Karina Rojas/.test(document.getElementById("tarea-sede-contrato").textContent));
   igual("al marcarla, la base anota quién (se pinta «La marcó Karina Rojas»)", await p.evaluate(() => window.__llamadas.includes("metropolitano_tarea_marcar")), true);
-  igual("el avance sube a 1 de 3", (await p.textContent("#cifras")).includes("33 % (1 de 3)"), true);
+  igual("el avance sube a 1 de 3", (await p.textContent("#cifras")).includes("33 %hecho (1 de 3)"), true);
   igual("«Lo último que se hizo» lo cuenta", (await p.textContent("#actividad")).includes("Karina Rojas la marcó como hecha"), true);
 
   await p.locator("#tarea-insc-camas button", { hasText: "Me encargo yo" }).click();

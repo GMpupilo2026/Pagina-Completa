@@ -9,6 +9,7 @@
     <meta name="robots" content="noindex">
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/metropolitano-organizacion.css">
     <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
     <script src="js/adaptive-mode.js"></script>
 
@@ -17,67 +18,75 @@
 <body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
     <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Academia"><div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2"><a id="marca-enlace" href="clases.html" class="flex items-center gap-2 text-white min-w-0"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold tracking-tight">Ajedrez <span class="text-accent-400">Integral</span></span><span class="sr-only"> — panel de la Academia</span></a><div class="flex items-center gap-2"><button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"><span id="theme-icon" aria-hidden="true">☀️</span></button></div></div></nav></header><!-- migas: inicio --><div class="bg-brand-900"><nav id="migas" aria-label="Estás en" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-sm"><ol class="flex flex-wrap items-center gap-x-2 gap-y-1"><li class="flex items-center gap-2"><a href="clases.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏛️ </span>Academia</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><span aria-current="page" class="font-semibold text-white">Organización del Metropolitano 2026</span></li></ol></nav></div><!-- migas: fin -->
-    <main id="main-content">
+    <main id="main-content" class="metro-org">
 
+    <div id="loading" role="status" class="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4 text-center"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p class="text-sm">Cargando…</p></div>
 
-    <div id="loading" role="status" class="min-h-[50vh] flex flex-col items-center justify-center gap-3 px-4 text-center text-brand-500 dark:text-brand-300"><span aria-hidden="true" class="w-8 h-8 rounded-full border-4 border-brand-200 dark:border-brand-700 border-t-accent-500 animate-spin motion-reduce:animate-none"></span><p class="text-sm">Cargando…</p></div>
-
-    <div id="denegado" class="hidden pt-20 min-h-[60vh] flex items-center justify-center px-4">
-        <div class="text-center max-w-md">
-            <p class="text-5xl mb-3" aria-hidden="true">🔒</p>
-            <p class="text-brand-600 dark:text-brand-300">Esta página es del equipo organizador del Torneo Metropolitano 2026. Si te toca ayudar a organizarlo, pídele a la administración que te agregue al equipo.</p>
-            <a href="clases.html" class="inline-block mt-4 text-accent-700 dark:text-accent-400 underline">← Volver a la Academia</a>
+    <div id="denegado" class="hidden">
+        <div class="mo-candado">
+            <div>
+                <p class="text-5xl mb-3" aria-hidden="true">🔒</p>
+                <p>Esta página es del equipo organizador del Torneo Metropolitano 2026. Si te toca ayudar a organizarlo, pídele a la administración que te agregue al equipo.</p>
+                <a href="clases.html" class="mo-enlace inline-block mt-4">← Volver a la Academia</a>
+            </div>
         </div>
     </div>
 
-    <div id="app" class="hidden pt-8 pb-16">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📋</span> Organización del Metropolitano 2026</h1>
-            <p class="text-brand-600 dark:text-brand-300 mb-1">Todo lo que tiene que estar listo antes del 26 de diciembre en el Estadio Nacional. Marca una tarea cuando se cumpla: queda anotado quién la marcó y cuándo, y lo ve todo el equipo.</p>
-            <p id="quien-soy" class="text-sm text-brand-500 dark:text-brand-300 mb-4"></p>
-
-            <div id="cifras" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4" aria-live="polite"></div>
-
-            <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 space-y-3">
-                <div class="flex flex-wrap gap-2" role="group" aria-label="Qué tareas mostrar">
-                    <button type="button" data-filtro="todo" aria-pressed="true" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Todas</button>
-                    <button type="button" data-filtro="mias" aria-pressed="false" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mis tareas</button>
-                    <button type="button" data-filtro="libres" aria-pressed="false" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Sin responsable</button>
-                    <button type="button" data-filtro="urgentes" aria-pressed="false" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Urgentes (7 días)</button>
-                    <button type="button" data-filtro="pendientes" aria-pressed="false" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Pendientes</button>
-                    <button type="button" data-filtro="hechas" aria-pressed="false" class="filtro px-3 py-1.5 rounded-full border border-brand-200 dark:border-brand-700 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Hechas</button>
-                </div>
-                <div class="grid sm:grid-cols-2 gap-3">
-                    <div><label for="persona" class="block text-sm font-semibold mb-1">De quién</label>
-                        <select id="persona" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><option value="">De todo el equipo</option></select></div>
-                    <div><label for="buscar" class="block text-sm font-semibold mb-1">Buscar</label>
-                        <input id="buscar" type="search" autocomplete="off" placeholder="árbitro, relojes, camas…" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
-                </div>
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="button" id="nueva" aria-expanded="false" aria-controls="form-nueva" class="hidden bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">+ Agregar una tarea</button>
-                    <p id="estado" class="text-sm text-brand-500 dark:text-brand-300" role="status" aria-live="polite"></p>
-                </div>
-                <form id="form-nueva" class="hidden"></form>
+    <div id="app" class="hidden">
+        <section class="mo-franja" aria-labelledby="titulo">
+            <div class="mo-ancho">
+                <p class="mo-ojo">XLVII Torneo Internacional · Estadio Nacional, La Sabana · 26 al 30 de diciembre de 2026</p>
+                <h1 id="titulo">Organización del Metropolitano 2026</h1>
+                <p class="mo-sub">Todo lo que tiene que estar listo antes del primer reloj. Marca cada tarea cuando se cumpla: queda anotado quién la marcó y cuándo, y lo ve todo el equipo.</p>
+                <p id="quien-soy" class="mo-sub text-sm"></p>
+                <div id="cifras" class="mo-cifras" aria-live="polite"></div>
+                <div class="mo-avance" role="progressbar" aria-label="Avance total" aria-valuemin="0" aria-valuemax="100" id="barra"><i></i></div>
             </div>
+        </section>
 
-            <div class="grid lg:grid-cols-3 gap-6">
-                <div class="lg:col-span-2 min-w-0">
-                    <h2 class="sr-only">Tareas</h2>
-                    <div id="lista" class="space-y-4"></div>
+        <div class="mo-controles">
+            <div class="mo-ancho">
+                <div class="mo-fila" role="group" aria-label="Qué tareas mostrar">
+                    <button type="button" data-filtro="todo" aria-pressed="true" class="filtro">Todas</button>
+                    <button type="button" data-filtro="mias" aria-pressed="false" class="filtro">Mis tareas</button>
+                    <button type="button" data-filtro="libres" aria-pressed="false" class="filtro">Sin responsable</button>
+                    <button type="button" data-filtro="urgentes" aria-pressed="false" class="filtro">Urgentes (7 días)</button>
+                    <button type="button" data-filtro="pendientes" aria-pressed="false" class="filtro">Pendientes</button>
+                    <button type="button" data-filtro="hechas" aria-pressed="false" class="filtro">Hechas</button>
                 </div>
-                <aside class="space-y-6 min-w-0">
-                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="equipo-titulo">
-                        <h2 id="equipo-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white mb-2">El equipo</h2>
-                        <ul id="equipo" class="space-y-3"></ul>
-                        <form id="form-equipo" class="hidden mt-4 space-y-2">
-                            <label for="buscar-persona" class="block text-sm font-semibold">Agregar a alguien del equipo</label>
-                            <input id="buscar-persona" type="search" autocomplete="off" placeholder="Nombre de la profesora o el profesor" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
-                            <ul id="encontrados" class="space-y-1" aria-label="Cuentas encontradas"></ul>
+                <div class="mo-campos">
+                    <label for="persona">De quién
+                        <select id="persona" class="mo-caja"><option value="">De todo el equipo</option></select></label>
+                    <label for="buscar">Buscar
+                        <input id="buscar" type="search" autocomplete="off" placeholder="árbitro, relojes, camas…" class="mo-caja"></label>
+                </div>
+                <div class="mo-fila">
+                    <button type="button" id="nueva" aria-expanded="false" aria-controls="form-nueva" class="mo-primario hidden">+ Agregar una tarea</button>
+                    <p id="estado" class="mo-estado" role="status" aria-live="polite"></p>
+                </div>
+                <form id="form-nueva" class="mo-form mo-panel p-4 hidden"></form>
+            </div>
+        </div>
+
+        <div class="mo-ancho">
+            <div class="mo-cuerpo">
+                <div class="min-w-0">
+                    <h2 class="sr-only">Tareas</h2>
+                    <div id="lista"></div>
+                </div>
+                <aside>
+                    <section class="mo-panel" aria-labelledby="equipo-titulo">
+                        <h2 id="equipo-titulo">El equipo</h2>
+                        <ul id="equipo"></ul>
+                        <form id="form-equipo" class="hidden">
+                            <label for="buscar-persona">Agregar a alguien del equipo</label>
+                            <input id="buscar-persona" type="search" autocomplete="off" placeholder="Nombre de la profesora o el profesor" class="mo-caja">
+                            <ul id="encontrados" aria-label="Cuentas encontradas"></ul>
                         </form>
                     </section>
-                    <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4" aria-labelledby="actividad-titulo">
-                        <h2 id="actividad-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white mb-2">Lo último que se hizo</h2>
-                        <ol id="actividad" class="space-y-2 text-sm"></ol>
+                    <section class="mo-panel" aria-labelledby="actividad-titulo">
+                        <h2 id="actividad-titulo">Lo último que se hizo</h2>
+                        <ol id="actividad"></ol>
                     </section>
                 </aside>
             </div>
