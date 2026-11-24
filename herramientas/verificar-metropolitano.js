@@ -273,9 +273,13 @@ const FILAS_FIDE = [
     igual("con 1950 y nacida en 2013: A, U14 o ninguno", habilitados, ["A", "U14", ""]);
     cierto("el B dice por qué no", /menos de 1900.*1950/.test(await t1.locator("[data-clasicos]").textContent()));
     cierto("el responsable aparece por ser menor", await t1.locator("[data-caja-responsable]").isVisible());
+    cierto("y la emergencia es el mismo responsable, sin escribirlo dos veces", await t1.locator('[data-c="emer_es_resp"]').isChecked()
+      && await t1.locator('[data-c="emer_es_resp"]').isVisible() && !(await t1.locator('[data-c="emer_nombre"]').isVisible()));
+    cierto("con la WCM de FIDE el sexo ya viene llenado", (await t1.locator('[data-c="sexo"]').inputValue()) === "f");
+    cierto("de otro país se pregunta dónde vive", await t1.locator('[data-c="pais_residencia"]').isVisible());
     await t1.locator('input[name="p1-clasico"][value="A"]').check();
     await t1.locator("[data-blitz]").check();
-    await llenar(t1, { nacionalidad: "Panamá", pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000", emer_nombre: "Luis Mora", emer_telefono: "88880000" });
+    await llenar(t1, { nacionalidad: "Panamá", pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -311,10 +315,10 @@ const FILAS_FIDE = [
     cierto("sin foto no avanza, y lo dice", /foto/.test(await p.textContent("#msg")));
     await t1.locator("[data-foto]").setInputFiles(FOTO);
     await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
-    await p.check("#acepta-reglamento"); await p.check("#acepta-imagen"); await p.check("#acepta-datos");
+    await p.check("#acepta-reglamento"); await p.check("#acepta-datos");
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
-    cierto("sin aceptar el seguro y la exoneración no avanza", /cuatro casillas/.test(await p.textContent("#msg")), await p.textContent("#msg"));
+    cierto("sin aceptar el seguro y la exoneración no avanza", /tres casillas/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     cierto("quien viene de otro país declara también su seguro de viaje", /seguro de viaje/.test(await p.textContent("#acepta-seguro-texto")) && /acompañante/.test(await p.textContent("#acepta-seguro-texto")));
     await p.check("#acepta-seguro");
     await p.click("#revisar");
@@ -337,6 +341,8 @@ const FILAS_FIDE = [
     await p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
     const e1 = anotado.enviado, x1 = e1 && e1.personas[0];
+    cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
+    cierto("la casilla de las bases manda también la de las fotos, como pide la base", e1 && e1.acepta_reglamento === true && e1.acepta_imagen === true);
     cierto("lo que se manda es lo que se llenó", e1 && e1.modo === "individual" && e1.personas.length === 1 && x1.rol === "jugador" && x1.fide_id === "6400000" && x1.elo_estandar === 1950 && x1.titulo === "WCM"
       && JSON.stringify(x1.torneos) === '["A","BLITZ"]' && JSON.stringify(x1.comidas) === '["desayuno","cena"]' && x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
@@ -409,7 +415,7 @@ const FILAS_FIDE = [
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('[data-c="acepta_hospedaje"]').check();
     await gm.locator("[data-foto]").setInputFiles(FOTO);
-    await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-imagen"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
+    await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
     await s3.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s3.p.click("#revisar");
     cierto("sin el vuelo no avanza", /datos del vuelo/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
@@ -450,7 +456,7 @@ const FILAS_FIDE = [
     await llenar(im, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
     await im.locator('input[name="p1-clasico"][value="A"]').check();
     await im.locator("[data-foto]").setInputFiles(FOTO);
-    await s4.p.check("#acepta-reglamento"); await s4.p.check("#acepta-imagen"); await s4.p.check("#acepta-seguro"); await s4.p.check("#acepta-datos");
+    await s4.p.check("#acepta-reglamento"); await s4.p.check("#acepta-seguro"); await s4.p.check("#acepta-datos");
     await s4.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s4.p.click("#revisar");
     cierto("sin los días en el Estadio Nacional no avanza", /llega al Estadio Nacional/.test(await s4.p.textContent("#msg")), await s4.p.textContent("#msg"));
@@ -494,7 +500,7 @@ const FILAS_FIDE = [
       && /Parqueo: \$10\.00/.test(await s5.p.textContent("#total")) && /Total: \$10\.00/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
     await s5.p.check('input[name="metodo"][value="dolares"]');
     await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
-    await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-imagen"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
+    await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
     await s5.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s5.p.click("#revisar");
     cierto("sin la placa no avanza", /placa del vehículo/.test(await s5.p.textContent("#msg")), await s5.p.textContent("#msg"));
@@ -564,7 +570,7 @@ const FILAS_FIDE = [
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_compartir"]').isVisible()) await t.locator('[data-c="acepta_compartir"]').check();
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_hospedaje"]').isVisible()) await t.locator('[data-c="acepta_hospedaje"]').check();
     cierto("si todos son de Costa Rica, no se les pide seguro de viaje: la póliza del evento", !/seguro de viaje/.test(await g.p.textContent("#acepta-seguro-texto")) && /póliza de seguro/.test(await g.p.textContent("#acepta-seguro-texto")));
-    await g.p.check("#acepta-reglamento"); await g.p.check("#acepta-imagen"); await g.p.check("#acepta-seguro"); await g.p.check("#acepta-datos");
+    await g.p.check("#acepta-reglamento"); await g.p.check("#acepta-seguro"); await g.p.check("#acepta-datos");
     await g.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 3);
     await g.p.click("#revisar");
     cierto("sin las otras señas, la factura no deja seguir y lo dice", /Factura: falta la dirección/.test(await g.p.textContent("#msg")), await g.p.textContent("#msg"));
@@ -618,9 +624,10 @@ const FILAS_FIDE = [
     const ingles = await abrir(null, "?lang=en");
     const ip = ingles.p, it = tarjeta(ip, 0);
     igual("con ?lang=en la página sale en inglés", await ip.evaluate(() => document.documentElement.lang), "en");
-    igual("por pasos: arranca en el primero", await ip.textContent("#paso-titulo"), "Step 1 of 5: Who registers");
+    igual("por pasos: arranca en el primero", await ip.textContent("#paso-titulo"), "Step 1 of 4: Who registers");
     cierto("en el paso 1 se ve quién es, y no los torneos, la estadía ni el pago", await it.locator('[data-c="nombre"]').isVisible() && !(await it.locator("[data-bloque-torneos]").isVisible())
       && !(await it.locator('[data-c="provincia"]').isVisible()) && !(await ip.isVisible("#caja-pago")) && !(await ip.isVisible("#atras")));
+    cierto("de Costa Rica no se pregunta el país donde vive", !(await it.locator('[data-c="pais_residencia"]').isVisible()) && await it.locator('[data-c="nacionalidad"]').isVisible());
     cierto("y abajo, siempre a la vista, el total y «Siguiente»", await ip.isVisible("#barra") && /Total/.test(await ip.textContent("#barra-total")) && await ip.isVisible("#siguiente"));
     await ip.click("#ver-todo");
     cierto("«Ver todo en una página» junta los pasos", await ip.isVisible("#caja-pago") && await it.locator("[data-bloque-torneos]").isVisible() && !(await ip.isVisible("#siguiente")));
@@ -644,7 +651,7 @@ const FILAS_FIDE = [
     await ip.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     igual("en inglés, nada del paso 1 queda en español", await enEspanol(ip), []);
     await ip.click("#siguiente");
-    igual("con el paso completo, «Siguiente» lleva al de los torneos", await ip.textContent("#paso-titulo"), "Step 2 of 5: Tournaments");
+    igual("con el paso completo, «Siguiente» lleva al de los torneos", await ip.textContent("#paso-titulo"), "Step 2 of 4: Tournaments");
     cierto("donde ya no se ve lo del paso 1, y sí «Atrás»", !(await it.locator('[data-c="nombre"]').isVisible()) && await it.locator("[data-bloque-torneos]").isVisible() && await ip.isVisible("#atras"));
     cierto("sin Elo y nacida en 1990: el B, elegido solo", await it.locator('input[name="p1-clasico"][value="B"]').isChecked());
     igual("en inglés, nada de los torneos queda en español", await enEspanol(ip), []);
@@ -658,16 +665,16 @@ const FILAS_FIDE = [
     await it.locator('[data-c="acepta_compartir"]').check(); await it.locator('[data-c="acepta_hospedaje"]').check();
     igual("en inglés, nada de la estadía queda en español", await enEspanol(ip), []);
     await ip.click("#siguiente");
-    igual("después, el pago", await ip.textContent("#paso-titulo"), "Step 4 of 5: Payment");
+    igual("después, el pago y confirmar, en el mismo paso", await ip.textContent("#paso-titulo"), "Step 4 of 4: Payment and confirmation");
     await ip.check('input[name="metodo"][value="sinpe"]');
     await ip.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await ip.check("#quiere-factura");
     igual("en inglés, nada del pago queda en español", await enEspanol(ip), []);
+    cierto("los datos opcionales de la factura vienen plegados", !(await ip.isVisible("#fac_comercial")) && await ip.isVisible("#fac_correo"));
     await ip.uncheck("#quiere-factura");
-    await ip.click("#siguiente");
-    cierto("y al final, confirmar: el seguro corto en la casilla, con su texto entero plegado", (await ip.textContent("#paso-titulo")).startsWith("Step 5")
+    cierto("y en el mismo paso, confirmar: el seguro corto en la casilla, con su texto entero plegado", (await ip.textContent("#paso-titulo")).startsWith("Step 4")
       && await ip.isVisible("#acepta-seguro") && !(await ip.isVisible("#acepta-seguro-texto")) && /valid insurance policy/.test(await ip.textContent("#acepta-seguro-texto")));
-    await ip.check("#acepta-reglamento"); await ip.check("#acepta-imagen"); await ip.check("#acepta-seguro"); await ip.check("#acepta-datos");
+    await ip.check("#acepta-reglamento"); await ip.check("#acepta-seguro"); await ip.check("#acepta-datos");
     await ip.waitForTimeout(600);
     cierto("lo llenado se guarda en el aparato, sin las fotos", await ip.evaluate(() => { const b = JSON.parse(localStorage.getItem("metro_borrador_v1") || "null");
       return !!b && b.personas[0].campos.nombre === "Andrea" && !/blob:|data:image/.test(JSON.stringify(b)) && !("acepta_hospedaje" in b.personas[0].campos); }));
@@ -741,7 +748,7 @@ const FILAS_FIDE = [
     await at.locator('[data-c="acepta_compartir"]').check(); await at.locator('[data-c="acepta_hospedaje"]').check();
     await at.locator("[data-foto]").setInputFiles(FOTO);
     await ar.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
-    await ar.p.check("#acepta-reglamento"); await ar.p.check("#acepta-imagen"); await ar.p.check("#acepta-seguro"); await ar.p.check("#acepta-datos");
+    await ar.p.check("#acepta-reglamento"); await ar.p.check("#acepta-seguro"); await ar.p.check("#acepta-datos");
     await ar.p.click("#revisar");
     cierto("una noche sin camas no deja seguir, y lo dice", /ya no tiene camas para la noche del 25 de diciembre/.test(await ar.p.textContent("#msg")), await ar.p.textContent("#msg"));
     await llenar(at, { hospedaje_desde: "2026-12-26", hospedaje_hasta: "2026-12-28" });
@@ -803,7 +810,7 @@ const FILAS_FIDE = [
     await tm.locator('[data-c="provincia"]').selectOption("San José"); await tm.locator('[data-c="canton"]').selectOption("Escazú");
     await tm.locator("[data-foto]").setInputFiles(FOTO);
     await mn.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
-    await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-imagen"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
+    await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
     await mn.p.click("#revisar");
     const faltaPlato = (await mn.p.textContent("#msg")) + " " + (await mn.p.textContent("#errores"));
     cierto("sin elegir el plato no avanza, y dice cuál falta", /Elige el plato del desayuno y quién lo prepara/.test(faltaPlato) && /Elige el plato del almuerzo/.test(faltaPlato), faltaPlato);
@@ -838,7 +845,7 @@ const FILAS_FIDE = [
     await tvt.locator('[data-c="provincia"]').selectOption("San José"); await tvt.locator('[data-c="canton"]').selectOption("Escazú");
     await tvt.locator("[data-foto]").setInputFiles(FOTO);
     await tv1.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
-    await tv1.p.check("#acepta-reglamento"); await tv1.p.check("#acepta-imagen"); await tv1.p.check("#acepta-seguro"); await tv1.p.check("#acepta-datos");
+    await tv1.p.check("#acepta-reglamento"); await tv1.p.check("#acepta-seguro"); await tv1.p.check("#acepta-datos");
     await tv1.p.click("#revisar");
     cierto("con «Aún no lo sé» se pide qué comidas podría necesitar", /Marca qué comidas cree que podría necesitar/.test(await tv1.p.textContent("#msg")), await tv1.p.textContent("#msg"));
     await tvt.locator('[data-comida][value="cena"]').check();

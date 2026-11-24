@@ -165,7 +165,7 @@
           <div><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
           <div><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
           <div><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
+          <div data-caja-pais><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
           <div><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
           <div><label for="${id("doc")}" class="block text-sm font-semibold mb-1">Número de documento${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
           <div><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
@@ -186,7 +186,9 @@
 
         <div data-paso="1" class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
           <p class="font-semibold">Contacto para una emergencia</p>
-          <div class="grid sm:grid-cols-3 gap-4">
+          <!-- Para un menor, casi siempre es su responsable: así no se escribe dos veces. -->
+          <label data-emer-igual class="hidden flex items-start gap-2 text-sm"><input type="checkbox" data-c="emer_es_resp" class="mt-1 h-4 w-4 shrink-0"> <span>Es la misma persona responsable de arriba</span></label>
+          <div data-emer-campos class="grid sm:grid-cols-3 gap-4">
             <div><label for="${id("enom")}" class="block text-sm font-semibold mb-1">Nombre${AST}</label><input id="${id("enom")}" data-campo data-c="emer_nombre" maxlength="100"></div>
             <div><label for="${id("epar")}" class="block text-sm font-semibold mb-1">Parentesco</label><input id="${id("epar")}" data-campo data-c="emer_parentesco" maxlength="40"></div>
             <div><label for="${id("etel")}" class="block text-sm font-semibold mb-1">Teléfono${AST}</label><input id="${id("etel")}" data-campo data-c="emer_telefono" type="tel" maxlength="25"></div>
@@ -410,6 +412,10 @@
     yo.placa = placa;
     const v = (n) => { const x = c(n); return x ? String(x.value || "").trim() : ""; };
     yo.v = v;
+    // Menor de edad y «Es la misma persona responsable» marcado.
+    const emerEsResp = () => { const e = R.edad(v("nacimiento"), R.INICIO); return e !== null && e < 18 && c("emer_es_resp").checked; };
+    // En una inscripción de una persona, lo normal es que sí; en un grupo, la emergencia es el delegado.
+    c("emer_es_resp").checked = !esGrupo();
 
     /* ---------- la federación de quien no tiene ID FIDE ---------- */
     const selFed = q("[data-federacion]");
@@ -584,6 +590,14 @@
       } else if (!desdeNombre) {
         if (no) { c("nombre").value = no; c("apellidos").value = ap; } else if (!c("apellidos").value) c("apellidos").value = ap;
       }
+      // Lo que ya dice FIDE no se vuelve a pedir: un título femenino (WGM, WIM…)
+      // dice el sexo, y la federación de quien viene de afuera, su nacionalidad.
+      // Solo si está vacío: lo escrito por la persona manda.
+      if (!v("sexo") && /^W/.test(String(f.titulo || "").toUpperCase())) c("sexo").value = "f";
+      if (deAfuera() && !v("nacionalidad")) {
+        const iso = window.GafetesBanderas.FIDE[f.fed];
+        try { if (iso && iso.length === 2) c("nacionalidad").value = new Intl.DisplayNames(["es"], { type: "region" }).of(iso.toUpperCase()) || ""; } catch (e) { /* se escribe a mano */ }
+      }
       const est = q("[data-estado-nombre]");
       est.textContent = "✓ ID FIDE " + f.fideId + " cargado: " + (f.titulo ? f.titulo + " " : "") + f.nombre + " · " + f.fed
         + (f.nacimiento ? " · nacido en " + f.nacimiento : "") + " · Elo estándar " + (f.estandar || "sin Elo") + ". Si no es esta persona, búsquela arriba.";
@@ -721,6 +735,12 @@
       q("[data-aviso-nac]").textContent = anioFide && nac && Number(nac.slice(0, 4)) !== anioFide ? "En FIDE aparece nacido en " + anioFide + ". Revisa la fecha." : "";
       const e = R.edad(nac, R.INICIO);
       q("[data-caja-responsable]").classList.toggle("hidden", !(e !== null && e < 18));
+      // El menor: su contacto de emergencia puede ser el mismo responsable.
+      q("[data-emer-igual]").classList.toggle("hidden", !(e !== null && e < 18));
+      q("[data-emer-campos]").classList.toggle("hidden", emerEsResp());
+      // De Costa Rica, vive en Costa Rica: no se pregunta.
+      q("[data-caja-pais]").classList.toggle("hidden", !afuera);
+      if (!afuera) c("pais_residencia").value = "Costa Rica";
       if (juega) {
         pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
@@ -861,6 +881,7 @@
       // Para una emergencia, si no se dice otra cosa, se llama al delegado.
       c("emer_nombre").value = [otra.v("nombre"), otra.v("apellidos")].filter(Boolean).join(" ");
       c("emer_parentesco").value = "Delegado";
+      c("emer_es_resp").checked = false;
       c("emer_telefono").value = otra.v("telefono");
       if (c("habitacion").value === "organizacion") c("habitacion").value = "compartida";
     };
@@ -953,7 +974,7 @@
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
-      if (!v("emer_nombre") || !v("emer_telefono")) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
+      if (!emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
       if (hospeda() && !c("acepta_compartir").checked) falta(c("acepta_compartir"), "Falta aceptar que la habitación es compartida.");
@@ -991,7 +1012,8 @@
         documento_tipo: v("documento_tipo"), documento: v("documento"), correo: v("correo"), telefono: v("telefono"), club: v("club"),
         torneos: yo.torneos(),
         responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
-        emergencia: { nombre: v("emer_nombre"), parentesco: v("emer_parentesco"), telefono: v("emer_telefono") },
+        emergencia: emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
+          : { nombre: v("emer_nombre"), parentesco: v("emer_parentesco"), telefono: v("emer_telefono") },
         // El viaje, solo de quien viene de otro país; de Costa Rica, la provincia y el cantón
         // (y el titulado de Costa Rica, sus días en el Estadio Nacional).
         viaje: esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), vuelo: "", traslado: false }
@@ -1240,7 +1262,7 @@
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
-    if (!$("acepta-reglamento").checked || !$("acepta-imagen").checked || !$("acepta-seguro").checked || !$("acepta-datos").checked) errores.push([$("acepta-reglamento"), "Falta marcar las cuatro casillas del final."]);
+    if (!$("acepta-reglamento").checked || !$("acepta-seguro").checked || !$("acepta-datos").checked) errores.push([$("acepta-reglamento"), "Falta marcar las tres casillas del final."]);
     return { errores, lista, t };
   }
 
@@ -1324,7 +1346,7 @@
   }));
 
   /* ===================== Los pasos ===================== */
-  const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago", "Confirmar"];
+  const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];
   let paso = 1;
   // «Ver todo en una página» se recuerda en el aparato; ?todo=1 lo abre así sin recordarlo.
   let porPasos = true;
@@ -1459,6 +1481,8 @@
       $(id).value = fac[id];
       if (["fac_tipo", "fac_provincia", "fac_canton"].includes(id)) $(id).dispatchEvent(new Event("change"));
     });
+    // Lo opcional de la factura viene plegado: se abre si ya tenía algo.
+    if (["fac_comercial", "fac_copia", "fac_tel", "fac_actividad"].some((id) => fac[id])) $("fac_mas").open = true;
     if (b.metodo && R.METODOS[b.metodo]) { metodo = b.metodo; totales(); const m = document.querySelector('input[name="metodo"][value="' + b.metodo + '"]'); if (m) m.checked = true; }
     personas.forEach((p) => p.recalcular());
   }
@@ -1645,7 +1669,7 @@
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
-        acepta_reglamento: $("acepta-reglamento").checked, acepta_imagen: $("acepta-imagen").checked, acepta_seguro: $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
+        acepta_reglamento: $("acepta-reglamento").checked, acepta_imagen: $("acepta-reglamento").checked, acepta_seguro: $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
         validado: true,
       };
       const { data, error } = await window.sb.rpc("metropolitano_inscribir", { p });

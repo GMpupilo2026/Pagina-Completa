@@ -1600,8 +1600,8 @@ el primer error «(y 12 cosas más)» y llevaba hasta él; una delegación de
 quince personas perdía todo si se cerraba la pestaña, y la inscripción la
 llenan delegaciones de afuera que no leen español.
 
-- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago,
-  5 Confirmar), con la barra de avance arriba y, abajo y siempre a la vista
+- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago y
+  confirmar; eran cinco hasta «Más corto», abajo), con la barra de avance arriba y, abajo y siempre a la vista
   (`#barra`, `position: sticky`), el total y «Atrás / Siguiente». No hay un
   formulario por paso: cada bloque lleva `data-paso="N"` (la tarjeta de una
   persona, `"1 2 3"`, y adentro cada parte el suyo) y el CSS
@@ -1674,6 +1674,45 @@ llenan delegaciones de afuera que no leen español.
   datos de prueba no cuentan), prueba el borrador en un aparato aparte y un
   grupo a medias en francés con el aviso de quitar a alguien. Se rompió a
   propósito el mapa (una entrada menos) y el guardado del borrador, y saltó.
+
+### Más corto: no se pide lo que ya se sabe (24/11/2026)
+
+Pedido del dueño: «hazlo más corto y fácil de llenar para que no sea tan
+tedioso», y enseguida «pero que pida toda la información necesaria». Así que
+**no se quitó ningún dato que guarde la base**: se dejó de preguntar lo que ya
+se sabe o lo que se escribía dos veces. Todo es de la página
+(`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
+
+- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+  Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
+  se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
+  extranjeros que viven acá).
+- **Lo que dice FIDE se llena solo, si está vacío**: un título femenino
+  (WGM, WIM, WFM, WCM) pone el sexo en femenino, y a quien viene de afuera, su
+  federación pone la nacionalidad. Lo que escribió la persona manda. (La
+  búsqueda de FIDE no trae el sexo: ver `leer-listas.ts`.)
+- **Al menor, «Es la misma persona responsable de arriba»** en el contacto de
+  emergencia (`emer_es_resp`), marcado en la inscripción de una persona: los
+  campos de la emergencia se esconden y se manda la emergencia con el nombre,
+  el parentesco y el teléfono del responsable. En un grupo viene sin marcar,
+  porque la emergencia de cada integrante ya es el delegado (`copiarDe`).
+- **Pago y confirmar en un solo paso**: cuatro pasos en vez de cinco.
+- **Las bases y las fotos del torneo, en una casilla**: las dos eran «lo que
+  dicen las bases». `#acepta-reglamento` manda `acepta_reglamento` y
+  `acepta_imagen`, que la base sigue exigiendo por separado. Los datos
+  personales (con su enlace a la política de privacidad) y el seguro siguen
+  en su propia casilla: son otra cosa y se aceptan aparte. El permiso de
+  publicidad sigue opcional y en la tarjeta de cada persona.
+- **Lo opcional de la factura, plegado** («Más datos de la factura
+  (opcionales)», `#fac_mas`): nombre comercial, correo de copia, teléfono y
+  código de actividad. Se abre solo con un error adentro o si el borrador ya
+  traía algo.
+- La entrada del paso 1, de dos párrafos a uno.
+
+`verificar-metropolitano.js` lo prueba (el país que no se pregunta, el sexo
+de la WCM, la emergencia que se manda con los datos del responsable, las dos
+aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
+confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
 
 ### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
 
