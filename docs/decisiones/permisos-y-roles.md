@@ -2836,3 +2836,41 @@ el teclado, el `.pptx` del curso de verdad, que `acceso-vigente.js` no lo saque)
 el que no tiene acceso, «Mis seminarios» en `arbitro.html` y la pantalla de
 administración. Rompiendo a propósito la política del bucket, el regreso de
 `acceso-vigente.js` o el `textContent` del título, salta.
+
+## El panel de arbitraje
+
+El dueño lo pidió el 23/11/2026, con una captura del encabezado del sitio: «que el acceso para el instructor y los árbitros lo puedan hacer desde la Academia, que al iniciar sesión les abra todo lo relacionado a arbitraje», con una presentación elegante, de movimientos suaves y finos. Se le preguntó y eligió:
+
+- **Instructor:** administración **y** cada organizador, es decir, quien puede dar herramientas (`arbitros_puedo_dar()` no vacío), como en la sala de seminario en vivo.
+- **Al entrar:** directo al panel de arbitraje, también el instructor. Desde ahí, «Ir a la Academia» lo lleva a su panel de siempre.
+
+**Cómo llega cada uno.** El «Academia» del encabezado público lleva a `clases.html`, y la guardia de sesión manda al login con `next=clases.html`. `js/login.js` (`panelDeEntrada()`), justo antes de salir, hace dos preguntas a la base: el rol y `arbitros_puedo_dar()`. Si es una cuenta de árbitro o alguien que instruye, cambia el destino por `arbitro.html`.
+
+- Solo cuando el destino es el panel de la Academia. Si venía de otra página (una herramienta, un seminario), vuelve a esa.
+- Si la pregunta falla, va a la Academia como siempre.
+- No es un permiso: el panel de la Academia sigue abierto para quien instruye, y una cuenta de árbitro igual termina en su panel por `js/acceso-vigente.js`.
+- Quien ya tenía la sesión abierta y aprieta «Academia» llega a la Academia: el cambio es al iniciar sesión.
+
+**`arbitro.html` es el panel de las dos cuentas** (el nombre del archivo se quedó; en las migas se llama «Panel de arbitraje»):
+
+- **Encabezado:** el saludo, el rol («Árbitro», «Instructor» o «Administración»), «Ir a la Academia» (no para la cuenta de árbitro) y «Cerrar sesión».
+- **La barra de secciones,** fija debajo del encabezado, con una píldora por cada sección que se ve. La sección que se está leyendo queda marcada (`aria-current`, con IntersectionObserver).
+- **Las secciones, en este orden:**
+  - **Seminarios:** los suyos; administración ve todos, también los borradores, con «Administrar los seminarios».
+  - **Gestión:** solo quien instruye. «Mis árbitros», la vitrina y la Academia para todos; «Seminarios de arbitraje» y «Licencias» solo para administración, porque esas páginas no dejarían entrar a un organizador.
+  - **Sala en vivo:** la sala de seminario, que decide sola si mostrarse.
+  - **Herramientas:** al final, porque administración tiene más de veinte.
+
+**El movimiento** (`css/panel-arbitraje.css`), fino y nunca obligatorio:
+
+- Las tarjetas suben 10 px con un fundido al entrar en pantalla, una detrás de otra (60 ms entre una y otra). Al pasar el puntero o el foco, se elevan 3 px con una sombra más honda.
+- El contenido solo se esconde para animarlo si el programa puso `pa-mueve` en `<html>`. Sin el programa, todo está a la vista.
+- Con «reducir movimiento» o con el Modo Adaptado no se anima nada. Tampoco hay desplazamiento suave: `styles.css` lo pone en todo el sitio, y acá se apaga.
+- Los colores son los del tema (`--c-brand-*`, `--c-accent-*`), los mismos pares ya medidos del sitio: siguen al tema elegido y al modo oscuro.
+
+`verificar-panel-arbitraje.js` comprueba:
+
+- los tres roles: lo que ve cada uno, lo que no se le ofrece a un organizador, la barra y su marca, que nada quede transparente y que con «reducir movimiento» nada se esconda ni se anime;
+- el login: administración, un organizador y una cuenta de árbitro van al panel de arbitraje; un profesor sin licencias, a la Academia; y quien venía de otra página vuelve a esa.
+
+Rompiendo a propósito la redirección del login o la condición del movimiento, salta.

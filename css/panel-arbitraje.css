@@ -110,6 +110,10 @@
   html.pa-mueve .pa-revelar.pa-visible { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* styles.css pone el desplazamiento suave en todo el sitio; acá se apaga. */
+  html.pa-suave { scroll-behavior: auto; }
   .pa-tarjeta, .pa-flecha, .pa-pildora { transition: none; }
   .pa-tarjeta:hover, .pa-tarjeta:focus-visible, .pa-tarjeta:hover .pa-flecha { transform: none; }
 }
+
+/*! rev bfb5bbb0d2d82f9f */

@@ -184,7 +184,8 @@
        movimiento», todo queda a la vista de entrada. */
     function revelar() {
         const raiz = document.documentElement;
-        const quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // Con el Modo Adaptado (lector de pantalla) tampoco: ahí todo va quieto.
+        const quieto = (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || raiz.classList.contains("adaptive-mode");
         raiz.classList.add("pa-suave");
         if (quieto || !("IntersectionObserver" in window)) return;
         raiz.classList.add("pa-mueve");
@@ -271,3 +272,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar);
     else iniciar();
 })();
+
+/*! rev bfb5bbb0d2d82f9f */
