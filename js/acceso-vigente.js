@@ -518,7 +518,7 @@
         const sep = document.querySelector("#migas li:first-child > span[aria-hidden]");
         if (sep) sep.remove();
       } else {
-        migaPanel.textContent = "Mis herramientas";
+        migaPanel.textContent = "Panel de arbitraje";
       }
     }
     if (aqui === "arbitro.html" || FUERA_DE_LA_ACADEMIA.has(aqui)) return;
