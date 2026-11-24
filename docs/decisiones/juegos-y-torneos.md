@@ -2274,6 +2274,11 @@ crea va arriba**, sin ordenar nada a mano.
   sala que inserta lleva su `created_at`; `verificar-salas-torneo.js` prueba
   que la recién creada queda primera y que no hay botones para subir o bajar.
   Volviendo a ordenar por `orden`, saltan tres comprobaciones.
+- **Para subir una sala vieja a la primera fila** no hay botón: se le trae
+  `created_at` a hoy en la base (`update salas_torneo set created_at = now()
+  where clave = '…'`). Así se subió el Metropolitano el 24/11/2026, el día en
+  que se le quitó el candado (`proximamente` en `js/salas-torneo.js`, que
+  tenía desde el 12/11).
 
 ## Las posiciones oficiales vienen de chess-results
 
