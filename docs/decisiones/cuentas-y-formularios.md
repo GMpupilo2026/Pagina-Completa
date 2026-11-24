@@ -1600,8 +1600,8 @@ el primer error «(y 12 cosas más)» y llevaba hasta él; una delegación de
 quince personas perdía todo si se cerraba la pestaña, y la inscripción la
 llenan delegaciones de afuera que no leen español.
 
-- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago,
-  5 Confirmar), con la barra de avance arriba y, abajo y siempre a la vista
+- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago y
+  confirmar; eran cinco hasta «Más corto», abajo), con la barra de avance arriba y, abajo y siempre a la vista
   (`#barra`, `position: sticky`), el total y «Atrás / Siguiente». No hay un
   formulario por paso: cada bloque lleva `data-paso="N"` (la tarjeta de una
   persona, `"1 2 3"`, y adentro cada parte el suyo) y el CSS
@@ -1674,6 +1674,81 @@ llenan delegaciones de afuera que no leen español.
   datos de prueba no cuentan), prueba el borrador en un aparato aparte y un
   grupo a medias en francés con el aviso de quitar a alguien. Se rompió a
   propósito el mapa (una entrada menos) y el guardado del borrador, y saltó.
+
+### Más corto: no se pide lo que ya se sabe (24/11/2026)
+
+Pedido del dueño: «hazlo más corto y fácil de llenar para que no sea tan
+tedioso», y enseguida «pero que pida toda la información necesaria». Así que
+**no se quitó ningún dato que guarde la base**: se dejó de preguntar lo que ya
+se sabe o lo que se escribía dos veces. Todo es de la página
+(`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
+
+- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+  Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
+  se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
+  extranjeros que viven acá).
+- **Lo que dice FIDE se llena solo, si está vacío**: un título femenino
+  (WGM, WIM, WFM, WCM) pone el sexo en femenino, y a quien viene de afuera, su
+  federación pone la nacionalidad. Lo que escribió la persona manda. (La
+  búsqueda de FIDE no trae el sexo: ver `leer-listas.ts`.)
+- **Al menor, «Es la misma persona responsable de arriba»** en el contacto de
+  emergencia (`emer_es_resp`), marcado en la inscripción de una persona: los
+  campos de la emergencia se esconden y se manda la emergencia con el nombre,
+  el parentesco y el teléfono del responsable. En un grupo viene sin marcar,
+  porque la emergencia de cada integrante ya es el delegado (`copiarDe`).
+- **Pago y confirmar en un solo paso**: cuatro pasos en vez de cinco.
+- **Las bases y las fotos del torneo, en una casilla**: las dos eran «lo que
+  dicen las bases». `#acepta-reglamento` manda `acepta_reglamento` y
+  `acepta_imagen`, que la base sigue exigiendo por separado. Los datos
+  personales (con su enlace a la política de privacidad) y el seguro siguen
+  en su propia casilla: son otra cosa y se aceptan aparte. El permiso de
+  publicidad sigue opcional y en la tarjeta de cada persona.
+- **Lo opcional de la factura, plegado** («Más datos de la factura
+  (opcionales)», `#fac_mas`): nombre comercial, correo de copia, teléfono y
+  código de actividad. Se abre solo con un error adentro o si el borrador ya
+  traía algo.
+- La entrada del paso 1, de dos párrafos a uno.
+
+`verificar-metropolitano.js` lo prueba (el país que no se pregunta, el sexo
+de la WCM, la emergencia que se manda con los datos del responsable, las dos
+aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
+confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
+
+### La foto con la cámara
+
+Pedido del dueño: «que se puedan tomar la foto con la cámara del celular o
+dispositivo que estén llenando, no solo adjuntarla». La foto tamaño pasaporte
+lleva dos botones: **«📸 Tomar la foto con la cámara»** y «📷 Elegir una foto
+guardada». En «Corregir mi inscripción» (`metropolitano-mi-inscripcion.html`)
+también, con el mismo módulo.
+
+- **La cámara se abre dentro de la página** (`js/camara-foto.js`, estilos en
+  `css/camara-foto.css`, igual que la de las planillas del árbitro): sirve en
+  el celular, en la tableta y en la computadora con cámara, que con un simple
+  `<input type="file">` solo dejaría elegir un archivo. Un marco vertical 3:4
+  con el óvalo de la cara (y lo dice escrito, no solo el dibujo), la cámara de
+  adelante al abrir y «🔄 Cambiar de cámara» si el aparato tiene más de una
+  (para tomársela a otra persona). Se toma, se **revisa** («Usar esta foto» o
+  «Repetir la foto») y se guarda solo lo de adentro del marco, a 1200 px de
+  alto como máximo. La vista previa de la cámara de adelante es un espejo,
+  como uno de verdad; la foto se guarda derecha.
+- Es una ventanita con nombre (`role="dialog"`, `aria-modal`): el foco entra y
+  no se sale con Tab, Escape la cierra sin tocar la foto que ya había y el foco
+  vuelve al botón. Al cerrarse, **la cámara se apaga**.
+- **Nunca deja a nadie sin foto**: si el aparato no da la cámara en la página
+  (sin permiso, sin cámara, un navegador que no la ofrece), lo dice y abre la
+  cámara del aparato (`<input type="file" accept="image/*" capture="user">`,
+  que en una computadora es elegir el archivo).
+- **La cámara la apaga `_headers` en todo el sitio**: estas dos páginas van con
+  `camera=(self)` (las dos rutas, con y sin `.html`), y
+  `verificar-camara-tablero.js` lleva la lista de las únicas páginas que la
+  tienen. La foto no sale del aparato hasta que se manda la inscripción, como
+  la que se adjunta: no hay servicio nuevo que recibirla.
+
+`verificar-metropolitano.js` lo prueba con la cámara de mentira de Chromium
+(se abre, el marco es 3:4, se revisa, se repite, la foto queda recortada 3:4,
+Escape, y sin permiso se abre la del aparato con `capture`). Se rompió a
+propósito el recorte, y saltó.
 
 ### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
 
