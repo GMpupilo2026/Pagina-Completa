@@ -46,7 +46,7 @@
     return e;
   }
   function boton(texto, clase, alHacer) {
-    const b = el("button", clase || "text-sm font-semibold text-accent-800 dark:text-accent-300 underline underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", texto);
+    const b = el("button", clase || "text-sm font-semibold text-accent-700 dark:text-accent-300 underline underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", texto);
     b.type = "button";
     b.addEventListener("click", alHacer);
     return b;
