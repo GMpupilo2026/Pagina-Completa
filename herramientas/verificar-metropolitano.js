@@ -873,6 +873,57 @@ const FILAS_FIDE = [
     await mnEn.p.click("#metro-idioma"); await mnEn.p.click("#metro-idiomas [data-idioma='es']");
     await mnEn.p.close();
 
+    /* ----- La foto con la cámara (js/camara-foto.js) ----- */
+    console.log("   La foto con la cámara");
+    // Un Chromium con una cámara de mentira (el patrón de prueba que trae) y el permiso ya dado.
+    const navCam = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+    try {
+      const ctxCam = await navCam.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block", permissions: ["camera"] });
+      const { p: pc, anotado: ac } = await abrir(null, "?todo=1", ctxCam);
+      const tc = tarjeta(pc, 0);
+      cierto("la foto se puede tomar con la cámara o elegir una guardada", await tc.locator("[data-tomar-foto]").isVisible() && /Elegir una foto guardada/.test(await tc.locator('label:has([data-foto])').textContent()));
+      await tc.locator("[data-tomar-foto]").click();
+      await pc.waitForSelector('.cam-foto[data-listo="si"]', { timeout: 10000 });
+      cierto("se abre la cámara dentro de la página, como ventanita con nombre, y el foco va adentro", await pc.locator('.cam-foto[role="dialog"][aria-modal="true"]').isVisible()
+        && await pc.evaluate(() => document.querySelector(".cam-foto").contains(document.activeElement)));
+      cierto("con el marco de la foto y el óvalo de la cara, y lo dice escrito", await pc.locator(".cam-foto-marco").isVisible() && await pc.locator(".cam-foto-cara").isVisible()
+        && /óvalo/.test(await pc.textContent(".cam-foto-estado")));
+      const mm = await pc.locator(".cam-foto-marco").boundingBox();
+      cierto("el marco es vertical, 3 de ancho por 4 de alto", mm && Math.abs(mm.width / mm.height - 0.75) < 0.03, mm);
+      await pc.click(".cam-foto-disparador");
+      await pc.waitForSelector(".cam-foto-revision:not([hidden]) img[src]", { timeout: 8000 });
+      cierto("al tomarla, se revisa antes de usarla", await pc.locator('[data-accion="usar"]').isVisible() && await pc.locator('[data-accion="repetir"]').isVisible() && !(await pc.locator(".cam-foto-disparador").isVisible()));
+      await pc.click('[data-accion="repetir"]');
+      cierto("«Repetir la foto» vuelve a la cámara", await pc.locator(".cam-foto-disparador").isVisible() && !(await pc.locator(".cam-foto-revision").isVisible()));
+      await pc.click(".cam-foto-disparador");
+      await pc.waitForSelector(".cam-foto-revision:not([hidden]) img[src]", { timeout: 8000 });
+      await pc.click('[data-accion="usar"]');
+      await tc.locator("[data-foto-lista] img").waitFor({ timeout: 8000 });
+      const lado = await tc.locator("[data-foto-lista] img").evaluate(async (i) => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
+      cierto("la foto de la cámara queda como la de la persona, recortada 3:4", Math.abs(lado[0] / lado[1] - 0.75) < 0.02 && /tomada con la cámara/.test(await tc.locator("[data-foto-estado]").textContent()), lado);
+      cierto("y la cámara se cierra (la ventanita se va y el foco vuelve al botón)", (await pc.locator(".cam-foto").count()) === 0
+        && await pc.evaluate(() => document.activeElement && document.activeElement.matches("[data-tomar-foto]")));
+      await tc.locator("[data-tomar-foto]").click();
+      await pc.waitForSelector('.cam-foto[data-listo="si"]', { timeout: 10000 });
+      await pc.keyboard.press("Escape");
+      cierto("Escape la cierra sin tocar la foto que ya había", (await pc.locator(".cam-foto").count()) === 0 && (await tc.locator("[data-foto-lista] img").count()) === 1);
+      igual("sin errores con la cámara", ac.errores, []);
+      await pc.close(); await ctxCam.close();
+    } finally { await navCam.close(); }
+    // Sin cámara en la página (sin permiso): se abre la cámara del aparato, que en el celular es la cámara.
+    {
+      const { p: ps, anotado: as } = await abrir();
+      const ts = tarjeta(ps, 0);
+      const [selector] = await Promise.all([ps.waitForEvent("filechooser", { timeout: 10000 }), ts.locator("[data-tomar-foto]").click()]);
+      cierto("sin la cámara en la página, se abre la del aparato (con capture) y dice por qué", await selector.element().evaluate((x) => x.hasAttribute("capture") && x.accept === "image/*")
+        && /Se abre la cámara del aparato\./.test(await ts.locator("[data-foto-estado]").textContent()), await ts.locator("[data-foto-estado]").textContent());
+      await selector.setFiles(FOTO);
+      await ts.locator("[data-foto-lista] img").waitFor({ timeout: 8000 });
+      cierto("y la foto que toma ahí también queda", /tomada con la cámara/.test(await ts.locator("[data-foto-estado]").textContent()));
+      igual("sin errores sin la cámara", as.errores, []);
+      await ps.close();
+    }
+
     /* ----- Corregir la inscripción con el enlace ----- */
     console.log("   Corregir la inscripción");
     const TOK = "ef".repeat(32);
@@ -895,6 +946,7 @@ const FILAS_FIDE = [
     igual("el enlace se lee del # (no viaja en la dirección)", leidoMi, { p_token: TOK });
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
+    cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));
     await mi.fill('[id$="-tel"]', "+506 7000 0000");
     await mi.fill('[id$="-vuelo"]', "CM 456");
     await mi.locator('[data-comida="desayuno"]').check();

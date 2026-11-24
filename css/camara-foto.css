@@ -1,0 +1,32 @@
+/* La cámara para la foto tamaño pasaporte: la usan inscripcion-metropolitano.html y
+   metropolitano-mi-inscripcion.html (js/camara-foto.js). Pantalla completa y oscura, con los
+   mismos colores que la cámara de las planillas (css/guia-planillas.css). */
+body.cam-foto-abierta { overflow: hidden; }
+.cam-foto { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: #0a1426; color: #fff; }
+.cam-foto [hidden] { display: none !important; }
+.cam-foto button:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+.cam-foto-arriba { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1rem; background: #0a1426; }
+.cam-foto-arriba strong { font-size: 1.15rem; }
+.cam-foto-estado { margin: 0; font-size: 1rem; font-weight: 700; }
+.cam-foto-sub { display: block; font-size: 0.95rem; }
+.cam-foto-cerrar { margin-left: auto; flex: none; width: 3rem; height: 3rem; border-radius: 999px; border: 2px solid rgb(255 255 255 / 0.8); background: rgb(255 255 255 / 0.14); color: #fff; font-size: 1.3rem; cursor: pointer; }
+.cam-foto-vivo { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+.cam-foto-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* La vista previa de la cámara de adelante, como un espejo (la foto se guarda derecha). */
+.cam-foto-espejo { transform: scaleX(-1); }
+/* El marco 3:4 con todo lo de afuera oscurecido (la sombra enorme), y el óvalo de la cara adentro. */
+.cam-foto-marco { position: absolute; box-sizing: border-box; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(8 16 30 / 0.55); pointer-events: none; }
+.cam-foto-cara { position: absolute; left: 20%; right: 20%; top: 12%; height: 58%; border: 3px dashed rgb(255 255 255 / 0.9); border-radius: 50%; }
+.cam-foto-abajo { display: flex; align-items: center; justify-content: center; gap: 1.6rem; padding: 0.7rem 1rem; background: #0a1426; flex-wrap: wrap; }
+.cam-foto-disparador { flex: none; width: 5.2rem; height: 5.2rem; border-radius: 999px; border: 0; padding: 0; background: #fff; box-shadow: 0 0 0 4px #fff; cursor: pointer; display: grid; place-items: center; }
+.cam-foto-disparador-aro { width: 100%; height: 100%; box-sizing: border-box; border-radius: 999px; border: 7px solid #40478f; background: #fff; }
+.cam-foto-disparador:disabled { opacity: 0.5; cursor: default; }
+.cam-foto-aux { flex: none; min-height: 3rem; padding: 0 1rem; border-radius: 1rem; border: 2px solid rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.14); color: #fff; font-weight: 700; cursor: pointer; }
+.cam-foto-revision { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cam-foto-revision .cam-foto-abajo { gap: 1.2rem; }
+.cam-foto-foto { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
+.cam-foto-boton { min-height: 3.4rem; padding: 0.7rem 1.8rem; border-radius: 14px; border: 3px solid #fff; font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+.cam-foto-boton-claro { background: #fff; color: #1e2453; }
+.cam-foto-boton-verde { background: #1f6e41; color: #fff; }
+
+/*! rev bfb5bbb0d2d82f9f */

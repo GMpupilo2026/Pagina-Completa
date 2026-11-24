@@ -1714,6 +1714,42 @@ de la WCM, la emergencia que se manda con los datos del responsable, las dos
 aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
 confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
 
+### La foto con la cámara
+
+Pedido del dueño: «que se puedan tomar la foto con la cámara del celular o
+dispositivo que estén llenando, no solo adjuntarla». La foto tamaño pasaporte
+lleva dos botones: **«📸 Tomar la foto con la cámara»** y «📷 Elegir una foto
+guardada». En «Corregir mi inscripción» (`metropolitano-mi-inscripcion.html`)
+también, con el mismo módulo.
+
+- **La cámara se abre dentro de la página** (`js/camara-foto.js`, estilos en
+  `css/camara-foto.css`, igual que la de las planillas del árbitro): sirve en
+  el celular, en la tableta y en la computadora con cámara, que con un simple
+  `<input type="file">` solo dejaría elegir un archivo. Un marco vertical 3:4
+  con el óvalo de la cara (y lo dice escrito, no solo el dibujo), la cámara de
+  adelante al abrir y «🔄 Cambiar de cámara» si el aparato tiene más de una
+  (para tomársela a otra persona). Se toma, se **revisa** («Usar esta foto» o
+  «Repetir la foto») y se guarda solo lo de adentro del marco, a 1200 px de
+  alto como máximo. La vista previa de la cámara de adelante es un espejo,
+  como uno de verdad; la foto se guarda derecha.
+- Es una ventanita con nombre (`role="dialog"`, `aria-modal`): el foco entra y
+  no se sale con Tab, Escape la cierra sin tocar la foto que ya había y el foco
+  vuelve al botón. Al cerrarse, **la cámara se apaga**.
+- **Nunca deja a nadie sin foto**: si el aparato no da la cámara en la página
+  (sin permiso, sin cámara, un navegador que no la ofrece), lo dice y abre la
+  cámara del aparato (`<input type="file" accept="image/*" capture="user">`,
+  que en una computadora es elegir el archivo).
+- **La cámara la apaga `_headers` en todo el sitio**: estas dos páginas van con
+  `camera=(self)` (las dos rutas, con y sin `.html`), y
+  `verificar-camara-tablero.js` lleva la lista de las únicas páginas que la
+  tienen. La foto no sale del aparato hasta que se manda la inscripción, como
+  la que se adjunta: no hay servicio nuevo que recibirla.
+
+`verificar-metropolitano.js` lo prueba con la cámara de mentira de Chromium
+(se abre, el marco es 3:4, se revisa, se repite, la foto queda recortada 3:4,
+Escape, y sin permiso se abre la del aparato con `capture`). Se rompió a
+propósito el recorte, y saltó.
+
 ### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
 
 Pedido del dueño: «hazlos todos de una vez» (las siete mejoras propuestas) y

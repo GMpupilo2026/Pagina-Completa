@@ -315,7 +315,13 @@
         <div data-paso="1" class="space-y-2">
           <p class="font-semibold">Foto tamaño pasaporte${AST}</p>
           <p class="text-sm text-brand-600 dark:text-brand-300">De frente, de los hombros hacia arriba, con fondo claro y sin lentes oscuros ni gorra. Va en el gafete.</p>
-          <label for="${id("foto")}" class="metro-boton inline-block cursor-pointer">📷 Elegir la foto<input id="${id("foto")}" data-foto type="file" accept="image/*" class="sr-only"></label>
+          <!-- Tomarla con la cámara de este aparato (js/camara-foto.js) o elegir una guardada.
+               Si la cámara no se abre en la página, la del aparato (data-foto-camara, con capture). -->
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-tomar-foto class="metro-boton">📸 Tomar la foto con la cámara</button>
+            <label for="${id("foto")}" class="metro-boton inline-block cursor-pointer">📷 Elegir una foto guardada<input id="${id("foto")}" data-foto type="file" accept="image/*" class="sr-only"></label>
+            <input data-foto-camara type="file" accept="image/*" capture="user" class="sr-only" tabindex="-1" aria-hidden="true">
+          </div>
           <ul data-foto-lista class="flex flex-wrap gap-3"></ul>
           <p data-foto-estado class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
         </div>
@@ -794,7 +800,7 @@
     }
 
     el.addEventListener("input", (ev) => { if (ev.target.matches('[data-c="nombre"], [data-c="apellidos"]')) pintarTitulo(); });
-    el.addEventListener("change", (ev) => { if (!ev.target.matches("[data-foto]")) recalcular(); });
+    el.addEventListener("change", (ev) => { if (!ev.target.matches("[data-foto], [data-foto-camara]")) recalcular(); });
     c("pais_residencia").addEventListener("change", () => {
       if (!/^costa rica$/i.test(v("pais_residencia")) && c("documento_tipo").value === "cedula") c("documento_tipo").value = "pasaporte";
     });
@@ -809,11 +815,25 @@
     });
 
     /* ---------- la foto ---------- */
-    const inFoto = q("[data-foto]");
-    inFoto.addEventListener("change", async () => {
-      const a = inFoto.files[0];
-      inFoto.value = "";
-      if (!a) return;
+    const inFoto = q("[data-foto]"), inCamara = q("[data-foto-camara]");
+    // Una foto guardada, la de la cámara del aparato o la de la cámara en la página: todas pasan por acá.
+    [inFoto, inCamara].forEach((inp) => inp.addEventListener("change", () => {
+      const a = inp.files[0];
+      inp.value = "";
+      if (a) ponerFoto(a, inp === inCamara);
+    }));
+    q("[data-tomar-foto]").addEventListener("click", async () => {
+      const estado = q("[data-foto-estado]");
+      const C = window.CamaraFoto;
+      const r = C && C.disponible() ? await C.abrir({ titulo: "Foto tamaño pasaporte" }) : { sin_camara: true, motivo: "" };
+      if (r.archivo) { ponerFoto(r.archivo, true); return; }
+      if (r.sin_camara) {
+        // La cámara del aparato (en el celular abre la cámara; en una computadora, elegir el archivo).
+        estado.textContent = (r.motivo ? r.motivo + " " : "") + "Se abre la cámara del aparato.";
+        inCamara.click();
+      }
+    });
+    async function ponerFoto(a, deCamara) {
       const estado = q("[data-foto-estado]");
       if (!/^image\//.test(a.type)) { estado.textContent = "«" + a.name + "» no sirve: sube una foto (JPG o PNG)."; return; }
       if (yo.foto && yo.foto.url) URL.revokeObjectURL(yo.foto.url);
@@ -825,8 +845,8 @@
       const li = document.createElement("li");
       const img = document.createElement("img"); img.src = yo.foto.url; img.alt = "Vista previa de la foto"; img.className = "w-24 h-32 object-cover rounded-lg border border-brand-200 dark:border-brand-700";
       li.append(img); lista.append(li);
-      estado.textContent = "Elegida: " + a.name;
-    });
+      estado.textContent = deCamara ? "Foto tomada con la cámara. Si no quedó bien, tómala otra vez." : "Elegida: " + a.name;
+    }
 
     /* ---------- el código de descuento ---------- */
     yo.codigo = null;   // { codigo, porcentaje } ya comprobado con la base

@@ -12,6 +12,7 @@
          dentro del navegador en cada visita. -->
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/camara-foto.css">
     <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
     <script src="js/adaptive-mode.js"></script>
 <!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
@@ -125,7 +126,7 @@
                 </div>
 
                 <div data-paso="1" class="text-sm text-brand-700 dark:text-brand-200 space-y-2">
-                    <p>Ten a mano una <strong>foto tamaño pasaporte</strong> de cada persona y el <strong>comprobante de pago</strong>. El ID FIDE se busca solo con el nombre. Lee las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> o <a class="underline font-semibold" href="metropolitano-2026.html" data-visor="Toda la información del torneo">toda la información del torneo</a>: calendario, premios y costos.</p>
+                    <p>Ten a mano una <strong>foto tamaño pasaporte</strong> de cada persona (o tómala aquí con la cámara) y el <strong>comprobante de pago</strong>. El ID FIDE se busca solo con el nombre. Lee las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> o <a class="underline font-semibold" href="metropolitano-2026.html" data-visor="Toda la información del torneo">toda la información del torneo</a>: calendario, premios y costos.</p>
                     <p id="aviso-plazo" class="font-semibold text-accent-700 dark:text-accent-400"></p>
                     <p class="text-xs text-brand-500 dark:text-brand-300">Los campos con <span class="text-red-700 dark:text-red-400">*</span> son obligatorios. Lo que llenas se guarda en este aparato mientras tanto, por si se cierra la página (sin las fotos ni el comprobante), y se borra al mandar la inscripción.</p>
                 </div>
@@ -307,6 +308,7 @@
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-gafete.js"></script>
     <script src="js/visor-documento.js"></script>
+    <script src="js/camara-foto.js"></script>
     <script src="js/metropolitano-hospedaje.js"></script>
     <script src="js/metropolitano-menu.js"></script>
     <script src="js/idioma-pagina.js"></script>
