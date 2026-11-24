@@ -79,6 +79,37 @@
         const errorMsg = document.getElementById("error-msg");
         const submitBtn = document.getElementById("submit-btn");
 
+        /* Por qué no entró, dicho para quien lo lee. Antes todo error decía
+           «Correo, usuario o contraseña incorrectos», también una red caída o
+           el freno por muchos intentos: la persona seguía cambiando la
+           contraseña, que estaba bien. Con credenciales malas va además la
+           pista de UsuarioAlumno.pista(), que sale de lo que se escribió y
+           nunca de si la cuenta existe. Ver «La pista del ingreso» en
+           docs/decisiones/cuentas-y-formularios.md. */
+        function mostrarError(error, escrito) {
+            const codigo = error.code || "";
+            const lineas = [];
+            if (codigo === "over_request_rate_limit" || error.status === 429) {
+                lineas.push("Hubo demasiados intentos seguidos. Espera un par de minutos y vuelve a probar.");
+            } else if (codigo === "email_not_confirmed") {
+                lineas.push("Esta cuenta todavía no está confirmada. Usa «¿Olvidaste tu contraseña?» para recibir un enlace nuevo.");
+            } else if (error.status === 0 || error.name === "AuthRetryableFetchError" || /fetch|network/i.test(error.message || "")) {
+                lineas.push("No se pudo conectar con la plataforma. Revisa el internet y vuelve a probar.");
+            } else {
+                lineas.push("Correo, usuario o contraseña incorrectos.");
+                const p = UsuarioAlumno.pista ? UsuarioAlumno.pista(escrito) : "";
+                if (p) lineas.push(p);
+            }
+            errorMsg.replaceChildren();
+            lineas.forEach((t, i) => {
+                const s = document.createElement("span");
+                s.className = i ? "block mt-1 text-brand-700 dark:text-brand-200" : "block font-semibold";
+                s.textContent = t;
+                errorMsg.append(s);
+            });
+            errorMsg.classList.remove("hidden");
+        }
+
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             errorMsg.classList.add("hidden");
@@ -88,14 +119,19 @@
             // Quien tiene usuario escribe "sofia.munoz" y no el correo entero:
             // UsuarioAlumno.completar() le pega el dominio. Un correo de verdad
             // pasa igual que siempre.
-            const email = UsuarioAlumno.completar(document.getElementById("email").value);
+            const escrito = document.getElementById("email").value;
+            const email = UsuarioAlumno.completar(escrito);
             const password = document.getElementById("password").value;
 
-            const { error } = await sb.auth.signInWithPassword({ email, password });
+            let error = null;
+            try {
+                ({ error } = await sb.auth.signInWithPassword({ email, password }));
+            } catch (err) {
+                error = err || { status: 0 };
+            }
 
             if (error) {
-                errorMsg.textContent = "Correo, usuario o contraseña incorrectos.";
-                errorMsg.classList.remove("hidden");
+                mostrarError(error, escrito);
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Iniciar sesión";
                 return;

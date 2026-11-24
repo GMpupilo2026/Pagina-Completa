@@ -69,6 +69,32 @@ function pruebaDominio() {
     "un usuario en el dominio raíz recibiría correo de verdad y se perdería la separación");
 }
 
+/* La pista de login.html cuando el ingreso se rechaza (ver «La pista del
+   ingreso» en docs/decisiones/cuentas-y-formularios.md). Sale de lo escrito,
+   NUNCA de si la cuenta existe: por eso se prueba como función pura, sin base. */
+function pruebaPista() {
+  console.log("\n=== La pista del ingreso sale de lo que se escribió ===");
+  const ventana = {};
+  require("vm").runInNewContext(fs.readFileSync(path.join(RAIZ, "js/usuario-alumno.js"), "utf8"), { window: ventana });
+  const pista = ventana.UsuarioAlumno && ventana.UsuarioAlumno.pista;
+  cierto("UsuarioAlumno.pista existe", typeof pista === "function");
+  if (typeof pista !== "function") return;
+  const D = ventana.UsuarioAlumno.DOMINIO;
+  cierto("un usuario pelado: que escriba el correo completo si su cuenta es con correo",
+    /con la @/.test(pista("sofia.cordova")), pista("sofia.cordova"));
+  cierto("un correo de verdad: que escriba el usuario sin @ si le dieron uno",
+    /sin la @/.test(pista("mama@empresa.cr")), pista("mama@empresa.cr"));
+  igual("gmial.com se corrige", pista("Mama@Gmial.com").includes("mama@gmail.com"), "true");
+  igual("hotmail.con se corrige", pista("ana@hotmail.con").includes("ana@hotmail.com"), "true");
+  igual("cualquier .con se corrige a .com", pista("ana@empresa.con").includes("ana@empresa.com"), "true");
+  cierto("un espacio en medio se dice", /espacio/.test(pista("sofia munoz")), pista("sofia munoz"));
+  cierto("el usuario entero de la Academia no recibe la pista de «escríbelo sin @»",
+    !/sin la @/.test(pista("sofia.munoz@" + D)), pista("sofia.munoz@" + D));
+  igual("vacío, sin pista", pista("   "), "");
+  cierto("la pista nunca dice si la cuenta existe",
+    ["sofia.cordova", "mama@empresa.cr", "x@" + D].every((v) => !/no existe|no hay ninguna cuenta|no encontr/i.test(pista(v))));
+}
+
 /* El archivo compartido de las Edge Functions, ejecutado de verdad. Los tipos
    los quita el propio Node (22.13+): a mano, con expresiones regulares, cada
    función nueva con un tipo un poco más largo rompía la prueba entera. */
@@ -182,7 +208,14 @@ async function pruebaLogin(browser) {
       window.sb = {
         auth: {
           getSession: () => Promise.resolve({ data: { session: null } }),
-          signInWithPassword: (c) => { window.__login.push(c); return Promise.resolve({ error: { message: "no" } }); },
+          // Contesta «credenciales malas» como Supabase, salvo que la prueba pida
+          // otra cosa en window.__siguiente (un error dado, o "revienta": la red).
+          signInWithPassword: (c) => {
+            window.__login.push(c);
+            const s = window.__siguiente; window.__siguiente = null;
+            if (s === "revienta") return Promise.reject(new TypeError("Failed to fetch"));
+            return Promise.resolve({ error: s || { code: "invalid_credentials", status: 400, message: "Invalid login credentials" } });
+          },
         },
       };`,
   }));
@@ -215,6 +248,38 @@ async function pruebaLogin(browser) {
     await entrar("mama@gmail.com"), "mama@gmail.com");
   igual("con mayúsculas y espacios, también entra",
     await entrar("  Sofia.Munoz  "), "sofia.munoz@" + dominio);
+
+  /* El rechazo dice por qué, con la pista de lo escrito (UsuarioAlumno.pista).
+     Se mide lo que se VE, no la clase. */
+  const mensaje = () => page.evaluate(() => {
+    const m = document.getElementById("error-msg");
+    return m.checkVisibility() ? m.innerText : "(no se ve)";
+  });
+  await entrar("sofia.cordova");
+  const conUsuario = await mensaje();
+  cierto("con un usuario rechazado, se ve el error y la pista de escribir el correo completo",
+    /incorrectos/.test(conUsuario) && /con la @/.test(conUsuario), conUsuario);
+  await entrar("mama@gmial.com");
+  const conTypo = await mensaje();
+  cierto("con gmial.com, pregunta si quiso decir gmail.com", /mama@gmail\.com/.test(conTypo), conTypo);
+  igual("el mensaje se anuncia al lector de pantalla",
+    await page.evaluate(() => document.getElementById("error-msg").getAttribute("role")), "alert");
+  await entrar("<b>x</b>@gmial.com");
+  cierto("lo escrito vuelve en la pista como texto, nunca como HTML",
+    await page.evaluate(() => document.querySelector("#error-msg b") === null && /<b>x<\/b>@gmail\.com/.test(document.getElementById("error-msg").textContent)));
+
+  /* Muchos intentos seguidos NO es «contraseña incorrecta»: la persona
+     seguiría cambiando una contraseña que estaba bien. */
+  await page.evaluate(() => { window.__siguiente = { code: "over_request_rate_limit", status: 429, message: "x" }; });
+  await entrar("sofia.cordova");
+  const frenado = await mensaje();
+  cierto("con el freno por intentos, lo dice y no habla de la contraseña",
+    /demasiados intentos/i.test(frenado) && !/incorrectos/.test(frenado), frenado);
+  await page.evaluate(() => { window.__siguiente = "revienta"; });
+  await entrar("sofia.cordova");
+  const sinRed = await mensaje();
+  cierto("sin conexión, lo dice y no habla de la contraseña",
+    /conectar/.test(sinRed) && !/incorrectos/.test(sinRed), sinRed);
 
   cierto("la página no tiró ningún error", errores.length === 0, errores.join("\n      "));
   await page.close();
@@ -604,6 +669,7 @@ async function pruebaSinAcceso(browser) {
 
 (async () => {
   pruebaDominio();
+  pruebaPista();
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaMismaRegla(browser);

@@ -707,6 +707,35 @@ entero sigue funcionando, porque es lo que dice el correo que recibió la casa.
   enseñárselo entero debajo de la palabra "Tu correo" es decirle que le escriban
   ahí, y ahí no llega nada.
 
+### La pista del ingreso
+
+Lo que más se repite en un ingreso fallido no es la contraseña: es **no saber
+con qué se entra**. El 23/11/2026 una alumna probó nueve veces con un usuario
+que no existe (su cuenta es el correo de su mamá) y siete con la contraseña
+mala, antes de pedir una nueva. En los registros de Supabase se distinguen
+porque el rechazo de una cuenta que no existe tarda ~1 ms y el de una
+contraseña mala ~90 ms (Supabase no guarda qué se escribió). El mensaje
+«Correo, usuario o contraseña incorrectos» no la orientaba.
+
+- **`UsuarioAlumno.pista()` (`js/usuario-alumno.js`) da la pista, y sale de lo
+  que se ESCRIBIÓ, nunca de si la cuenta existe.** «Ese usuario no existe» le
+  diría a cualquiera qué cuentas hay. La misma entrada da siempre la misma
+  pista:
+  - sin @ → «si tu cuenta es con un correo, escríbelo completo»;
+  - un correo con un dominio mal escrito (`gmial.com`, `hotmail.con`, cualquier
+    `.con`) → «¿Quisiste decir …@gmail.com?»;
+  - un correo cualquiera → «si te dieron un usuario, escríbelo sin la @»;
+  - un espacio en medio → se dice;
+  - el usuario entero de la Academia → que revise el usuario y la contraseña.
+- **No todo rechazo es «contraseña incorrecta»** (`mostrarError()` de
+  `js/login.js`). El freno por muchos intentos (429) dice que espere. Una red
+  caída dice que revise el internet. Antes, las dos decían «incorrectos», y la
+  persona seguía cambiando una contraseña que estaba bien.
+- El mensaje lleva `role="alert"` para el lector de pantalla, y lo escrito vuelve
+  como texto (`textContent`), nunca como HTML.
+- Lo prueba `verificar-alumno-sin-correo.js` («La pista del ingreso sale de lo
+  que se escribió» y, en la página, «Se entra escribiendo el usuario»).
+
 ### El olvido de contraseña, que es donde esto se podía romper callado
 
 `sb.auth.resetPasswordForEmail()` manda el enlace **a la dirección de la
