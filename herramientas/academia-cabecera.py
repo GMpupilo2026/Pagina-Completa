@@ -711,7 +711,7 @@ NOMBRE_Y_PADRE = {
     "accesos.html": ("Accesos y cupos", "clases.html"),
     "licencias.html": ("Licencias de herramientas", "clases.html"),
     "mis-arbitros.html": ("Mis árbitros", "clases.html"),
-    "arbitro.html": ("Mis herramientas", "clases.html"),
+    "arbitro.html": ("Panel de arbitraje", "clases.html"),
     "seminario.html": ("Seminario de arbitraje", "clases.html"),
     "seminarios-admin.html": ("Seminarios de arbitraje", "admin.html"),
     "seleccion-codicader.html": ("Selección por parámetros", "clases.html"),

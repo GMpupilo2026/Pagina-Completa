@@ -38,13 +38,36 @@
            «La contraseña provisional» en docs/decisiones/cuentas-y-formularios.md. */
         async function irAlDestino() {
             let provisional = false;
+            let session = null;
             try {
-                const { data: { session } } = await sb.auth.getSession();
+                ({ data: { session } } = await sb.auth.getSession());
                 provisional = session?.user?.user_metadata?.contrasena_provisional === true;
             } catch (_) { }
+            const final = await panelDeEntrada(session, destination);
             window.location.href = provisional
-                ? "bienvenida.html?provisional=1&next=" + encodeURIComponent(destination)
-                : destination;
+                ? "bienvenida.html?provisional=1&next=" + encodeURIComponent(final)
+                : final;
+        }
+
+        /* Quien arbitra o instruye entra a su panel de arbitraje. El dueño lo
+           pidió el 23/11/2026: que árbitros e instructores (administración y
+           cada organizador, quien puede dar herramientas) entren por
+           «Academia» y al iniciar sesión les abra todo lo de arbitraje. Solo
+           cuando el destino es el panel de la Academia (lo que pasa al entrar
+           por «Academia»): si venía de otra página, vuelve a esa. Si la
+           pregunta falla, se va a la Academia como siempre. Ver «El panel de
+           arbitraje» en docs/decisiones/permisos-y-roles.md. */
+        async function panelDeEntrada(session, destino) {
+            if (destino !== "clases.html" || !session) return destino;
+            try {
+                const [perfil, puede] = await Promise.all([
+                    sb.from("profiles").select("role").eq("id", session.user.id).maybeSingle(),
+                    sb.rpc("arbitros_puedo_dar"),
+                ]);
+                const esArbitro = perfil.data && perfil.data.role === "arbitro";
+                const instruye = !puede.error && Array.isArray(puede.data) && puede.data.length > 0;
+                return esArbitro || instruye ? "arbitro.html" : destino;
+            } catch (_) { return destino; }
         }
 
         (async () => {
