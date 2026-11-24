@@ -3161,6 +3161,12 @@
                     ClaseBuscar.montar({ activarPestana: (btn) => btn.click() });
                 }
                 await arrancarModoSencillo();
+                // El riel (en prueba, solo las cuentas de vistas_en_prueba con
+                // «clase_riel»): js/clase-riel.js. Sin la fila no toca nada.
+                if (window.ClaseRiel && !modoProyector && !modoControl) {
+                    ClaseRiel.montar({ sb, uid: profile.id, activarPestana: (btn) => btn.click(),
+                        apagarModoSencillo: () => aplicarModoSencillo(false) });
+                }
                 cargarPlanesEnClase();
                 setupTeacherLessonTools();
                 setupArchivosTools();

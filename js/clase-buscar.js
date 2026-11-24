@@ -88,6 +88,9 @@ window.ClaseBuscar = (function () {
         for (let n = el; n && n !== document.body; n = n.parentElement) {
             if (!escondido(n)) continue;
             if (n.matches(ABRIBLES)) continue;
+            // El riel (en prueba, js/clase-riel.js) esconde lo que no es de la
+            // categoría abierta: el buscador la sabe abrir.
+            if (window.ClaseRiel && ClaseRiel.esconde(n)) continue;
             return false;
         }
         return true;
@@ -158,6 +161,8 @@ window.ClaseBuscar = (function () {
             if (pestana && panel.classList.contains("hidden")) {
                 if (activarPestana) activarPestana(pestana); else pestana.click();
             }
+            // Con el riel, la categoría donde vive (antes de dejar el foco).
+            if (window.ClaseRiel) ClaseRiel.mostrar(el);
         };
 
         let resultados = [];
