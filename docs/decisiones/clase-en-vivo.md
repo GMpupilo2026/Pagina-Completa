@@ -3150,6 +3150,53 @@ sesión y vuelve) y `verificar-panel-taller.js` (la ficha con sus dos enlaces
 para la asesora; ni para un alumno sin taller ni si la base no contesta).
 Arrancándolo con 10 + 5, salta.
 
+#### El diagnóstico del curso, junto al reloj
+
+Pedido del dueño (24/11/2026): un diagnóstico para los asesores que les salga
+junto a la práctica del reloj, con preguntas básicas de lo que se vio en el
+curso, unas cinco de cada clase.
+
+- **La página es `diagnostico-asesores.html`** (de la Academia, colgando de
+  `clases.html` en las migas) y su código, `js/diagnostico-asesores.js`. La
+  tarjeta «Diagnóstico del curso» va en «Para practicar»
+  (`#practicas-taller`), entre el reloj y el torneo de práctica: la destapa
+  el mismo `pintarPanelTaller()`.
+- **Treinta preguntas de opción, cinco de cada una de las seis clases
+  virtuales**, todas a la vista y agrupadas por clase. Son básicas a
+  propósito (pieza tocada, jugada ilegal, ritmos, suizo, reloj, casos, lista
+  de cotejo), con la respuesta que da el curso y el artículo de las Leyes
+  cuando lo hay; las que tientan son las confusiones de siempre (la N del
+  inglés por el caballo, la demora por el incremento, las 15 partidas por las
+  5 rondas, el Sonneborn-Berger por el Buchholz). Ninguna lleva posición.
+- **La buena se escribe primero** en el banco y `lugarDe(i)` le da su lugar:
+  en cada grupo de cuatro preguntas seguidas cae una vez en A, B, C y D, en un
+  orden que cambia. Al azar, una letra salía 11 veces de 30 y se aprendía «es
+  la C».
+- **Al final, «Ver mi resultado»**: cuántas de 30 y cuántas de cada clase,
+  con la nota escrita («Dominada», «Bien», «Para repasar», «Para estudiar de
+  nuevo»), y en cada pregunta lo que eligió, cuál era y por qué. Las
+  respuestas quedan bloqueadas; «Hacerlo de nuevo» empieza de cero. Si faltan
+  preguntas lo dice un aviso de la página (`Avisos.confirmar`) y las que no
+  contestó cuentan como no acertadas.
+- **Lo corrige el navegador y nada va a la base**, como el reloj fuera de la
+  clase: es para uno mismo y no lleva nota para nadie; quien busque la
+  respuesta en la consola solo se engaña a sí mismo. El último resultado (la
+  fecha, en hora de Costa Rica, y los aciertos) se guarda en el aparato
+  (`diagnostico_asesores_v1:<cuenta>`) y se ve al volver. **Si el profe
+  quiere ver los resultados de cada asesor**, hace falta una tabla y una
+  función que corrija en la base, como `responder_practica()`: la respuesta
+  tendría que salir de `js/`.
+- Las marcas «✓ / ✗» llevan la palabra escrita; su contraste se midió contra
+  el fondo de la tarjeta: más de 7:1 en claro y en oscuro.
+
+Lo prueba `verificar-diagnostico-asesores.js`: el banco (seis clases de cinco,
+cuatro opciones distintas, la buena una vez, su porqué), la buena pareja entre
+las cuatro letras y nunca tres veces seguida (dejándola siempre en la A,
+salta), la corrección, y en el navegador las 30 preguntas, el teclado, el
+aviso si faltan, el resultado por clase y de cada pregunta, el último
+resultado al volver, «Hacerlo de nuevo», el celular y sin sesión. La tarjeta,
+`verificar-panel-taller.js`.
+
 ### La participación pareja
 
 Arriba de las pestañas del profe, y solo para él (nunca lo ve la clase):

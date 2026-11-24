@@ -335,10 +335,10 @@ async function pruebaTaller(browser) {
   const { page, errores, cerrar } = await abrir(browser, cfg());
   igual("«Hoy te toca» no se ve", await vis(page, "#progreso-alumno"), false);
   igual("el calendario de clases sí", await vis(page, "#calendario-taller"), true);
-  // La ficha «Para practicar»: el reloj de la clase y el torneo de práctica de Pareo, para practicar solos.
-  igual("la ficha «Para practicar» sí, con el reloj y el torneo de práctica", [await vis(page, "#practicas-taller"),
+  // La ficha «Para practicar»: el reloj de la clase, el diagnóstico del curso y el torneo de práctica de Pareo, para practicar solos.
+  igual("la ficha «Para practicar» sí, con el reloj, el diagnóstico y el torneo de práctica", [await vis(page, "#practicas-taller"),
     await page.$$eval("#practicas-taller a", (as) => as.map((x) => [x.getAttribute("href"), x.checkVisibility()]))],
-    [true, [["reloj-practica.html", true], ["pareo.html#practica=regional-alajuela-c-abierto", true]]]);
+    [true, [["reloj-practica.html", true], ["diagnostico-asesores.html", true], ["pareo.html#practica=regional-alajuela-c-abierto", true]]]);
   igual("las sesiones se piden para 90 días", (await llamadas(page, "mis_clases_proximas"))[0], { p_dias: 90 });
   // Sin el ícono del principio (💻, 🏫) y con los espacios del navegador («p. m.» lleva uno que no corta) parejos.
   const filas = await page.$$eval("#calendario-taller li", (ls) => ls.map((l) => l.innerText.replace(/\s+/g, " ").replace(/^[^\p{L}]+/u, "").trim()));
