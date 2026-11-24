@@ -35,6 +35,9 @@ const VIGILADAS = [
   "entrenador_ia_personas",
   // Quién entra a un seminario de arbitraje y hasta cuándo (seminario.html).
   "seminario_inscritos",
+  // Quién es del equipo organizador del Metropolitano y quién coordina
+  // (metropolitano-organizacion.html): ve la logística y asigna tareas.
+  "metropolitano_equipo",
   // El enlace secreto de la página de la familia: quien lo tiene ve a un alumno.
   "familia_enlaces",
   // A qué profesor se le asigna un grupo de un proyecto (y con eso, sus planes).
