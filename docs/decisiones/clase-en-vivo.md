@@ -3113,6 +3113,43 @@ en otra página.
     `verificar-reloj-practica.js`, que monta el reloj solo, lo maneja con sus
     botones y comprueba que cada error se rechace con su aviso.
 
+#### El reloj de práctica, fuera de la clase
+
+Pedido del dueño (23/11/2026): que los asesores tengan en su cuenta la práctica
+con los relojes «como ficha», para practicar cuando quieran y no solo cuando
+el profe pone el reloj en la clase.
+
+- **La página es `reloj-practica.html`** (de la Academia: pide sesión, con su
+  lugar en la cabecera y en las migas, colgando de `clases.html`), y su código,
+  `js/reloj-practica.js`. **No hay una segunda copia del reloj**: carga
+  `js/clase-reloj.js` entero y llama a `RelojPractica.montar()`, el mismo
+  reloj de la clase con la guía, los escenarios, los retos y las situaciones
+  de jugada ilegal. La parte de abajo de `clase-reloj.js` (la de la clase) no
+  hace nada fuera de `sesion.html`: espera las cajas del profe, que acá no
+  están.
+- **Arranca con 10 min + 2 s**, el ritmo mínimo de las etapas Regional e
+  Interregional de los JDE, y desde ahí se configura cualquier otro con los
+  botones o los escenarios.
+- **Nada va a la base**: los retos cumplidos se guardan en el aparato, aparte
+  de los de cada clase (`reloj_practica_v1:<cuenta>`). Las situaciones que
+  pone el profe en la clase siguen anotando sus intentos allá
+  (`reloj_situacion_intento`); acá no hay `alComprobar`.
+- **La ficha** está en el panel de los asesores (`clases.html`, panel de
+  taller): «Para practicar» (`#practicas-taller`), debajo del calendario y de
+  las horas del taller, con dos tarjetas: el reloj y el torneo de práctica de
+  la Sesión 6 en Pareo Integral (`pareo.html#practica=regional-alajuela-c-abierto`,
+  que nunca se publica). La destapa `pintarPanelTaller()`, con la misma
+  respuesta de `mi_panel_taller()` que el calendario: sin panel de taller, o
+  si la base no contesta, no se ve.
+
+Lo prueban `verificar-reloj-practica-pagina.js` (la página carga el reloj de
+la clase y no uno propio, arranca con 10 + 2 —leído en la pantalla escrita y
+en la fórmula de 60 jugadas, porque los números se dibujan en 7 segmentos—, la
+palanca lo pone en marcha, cabe en el celular y sin sesión manda a iniciar
+sesión y vuelve) y `verificar-panel-taller.js` (la ficha con sus dos enlaces
+para la asesora; ni para un alumno sin taller ni si la base no contesta).
+Arrancándolo con 10 + 5, salta.
+
 ### La participación pareja
 
 Arriba de las pestañas del profe, y solo para él (nunca lo ve la clase):
