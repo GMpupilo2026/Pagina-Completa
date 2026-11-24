@@ -140,8 +140,16 @@ window.SeminarioVisor = (function () {
         const l = laminas[indice];
         if (l.preparar) l.preparar();
         esc.append(l.nodo);
-        $d('[data-sv="anterior"]').disabled = indice === 0;
-        $d('[data-sv="siguiente"]').disabled = indice === laminas.length - 1;
+        const ant = $d('[data-sv="anterior"]'), sig = $d('[data-sv="siguiente"]');
+        ant.disabled = indice === 0;
+        sig.disabled = indice === laminas.length - 1;
+        /* Un botón apagado pierde el foco y el foco se va al <body>, fuera del
+           diálogo: las flechas dejaban de andar justo en la primera o la
+           última. Se pasa al otro botón (o al escenario, si hay una sola). */
+        if (document.activeElement === document.body || (document.activeElement && document.activeElement.disabled)) {
+            const otro = !sig.disabled ? sig : !ant.disabled ? ant : $d('[data-sv="escenario"]');
+            otro.focus();
+        }
         $d('[data-sv="selector"]').value = String(indice);
         $d('[data-sv="estado"]').textContent = "Diapositiva " + (indice + 1) + " de " + laminas.length;
         const caja = $d('[data-sv="texto"]');
