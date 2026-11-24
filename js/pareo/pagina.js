@@ -438,13 +438,15 @@
       el("option", { value: "-", texto: tx("filtroSueltos") }));
     f.value = filtro;
     f.closest("label").hidden = eventos.size < 2;
+    // Con la práctica de un curso y sin la licencia, solo los torneos de práctica.
+    const deVer = soloPractica() ? lista.filter((x) => x.id === estado.id || (leerJSON(PREFIJO + x.id, null) || {}).practica) : lista;
     const pasa = (x) => {
       if (x.id === estado.id || !filtro) return true;
       const e = eventoDeItem(x);
       return filtro === "-" ? !e : !!e && e.id === filtro;
     };
     const grupos = new Map();
-    for (const x of lista.filter(pasa)) {
+    for (const x of deVer.filter(pasa)) {
       const e = eventoDeItem(x);
       const k = e ? e.id : "";
       if (!grupos.has(k)) grupos.set(k, []);

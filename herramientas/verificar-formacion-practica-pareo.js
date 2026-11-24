@@ -15,9 +15,10 @@
  *     ronda 1, ni a mano, ni lo pone al día; Archivos lo dice;
  *   - el enlace abre el torneo con su aviso, y al volver a abrirlo sigue
  *     donde iba; «Empezar la práctica de cero» lo deja sin rondas;
- *   - sin la licencia de Pareo (pero con el curso), la página queda con ese
- *     torneo y nada más: sin la barra de los torneos guardados, sin crear
- *     otro, sin abrir un archivo;
+ *   - sin la licencia de Pareo (pero con el curso), la página queda con los
+ *     torneos de práctica y nada más: sin crear otro ni abrir un archivo; el
+ *     asesor sí sube el Excel de su regional, y cada torneo que sale de ahí
+ *     es de práctica y no se publica al emparejar;
  *   - un archivo con la marca `practica` no se abre como archivo suelto.
  *
  * Ver «El modo práctica de Pareo Integral» en docs/decisiones/juegos-y-torneos.md.
@@ -103,6 +104,7 @@ async function sinNavegador() {
   const arr = leer("js/pareo/pagina-arranque.js");
   ok(/if \(datos\.practica\) throw new Error\(tx\("practicaArchivo"\)\)/.test(arr), "un archivo con la marca de práctica no se abre suelto");
   ok(/cursos\/recursos\/formacion-ajedrez\/practica-pareo\//.test(arr), "la práctica se pide a cursos/recursos/ (la cuida el worker: solo con el curso)");
+  ok(/if \(actual\.practica\) datos\.practica = /.test(leer("js/pareo/pagina-grupos.js")), "los torneos que salen de un Excel subido a una práctica son de práctica");
 }
 
 async function conNavegador() {
@@ -158,21 +160,25 @@ async function conNavegador() {
     ok(!errores.length, "sin errores en la página", errores.join(" | "));
     await ctx.close();
 
-    console.log("\n=== Sin la licencia (pero con el curso): solo ese torneo ===");
+    console.log("\n=== Sin la licencia (pero con el curso): solo torneos de práctica ===");
+    const publicadosSolo = [];
     const s = await P.abrirPagina(browser, BASE, HASH, async (p) => {
       await p.addInitScript(() => {
         window.CandadoHerramienta = { herramienta: "pareo", estado: "cerrada", listo: Promise.resolve(false), liberar() { this.estado = "libre"; window.__liberado = true; } };
       });
+      await p.route("**/functions/v1/pareo-publicar", (r) => { publicadosSolo.push(r.request().postData() || ""); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, id: "x", clave: "y" }) }); });
     });
     await s.page.waitForFunction(() => window.PareoPagina && PareoPagina.t() && PareoPagina.t().practica);
     const solo = await s.page.evaluate(() => ({
       liberado: !!window.__liberado,
       clase: document.body.classList.contains("pi-solo-practica"),
-      barra: document.querySelector(".pi-barra-herramientas").checkVisibility(),
+      lista: document.getElementById("pi-lista").checkVisibility(),
+      nuevo: document.getElementById("pi-nuevo").checkVisibility(),
       texto: document.getElementById("pi-practica").textContent,
+      excel: !!document.getElementById("pi-practica-excel"),
     }));
     ok(solo.liberado && solo.clase, "el curso abre la herramienta sin la licencia", JSON.stringify(solo));
-    ok(!solo.barra, "sin la barra de los torneos guardados (ni «Nuevo torneo»)");
+    ok(solo.lista && !solo.nuevo, "queda la lista de torneos, pero sin «Nuevo torneo»", JSON.stringify(solo));
     ok(/licencia/.test(solo.texto), "y el aviso dice que para torneos de verdad hace falta la licencia");
     const intento = await s.page.evaluate(() => {
       const antes = PareoPagina.estado.id;
@@ -182,7 +188,30 @@ async function conNavegador() {
       const abrio = PareoPagina.abrir("otro");
       return { mismo: PareoPagina.estado.id === antes, abrio };
     });
-    ok(intento.mismo && !intento.abrio, "no se puede crear ni abrir otro torneo", JSON.stringify(intento));
+    ok(intento.mismo && !intento.abrio, "no se puede crear ni abrir un torneo que no sea de práctica", JSON.stringify(intento));
+
+    // El Excel de la regional de un asesor (nombres inventados, dos categorías y dos ramas).
+    ok(solo.excel, "el aviso ofrece subir el Excel de la regional");
+    const nombres = ["Ana Mora", "Luis Rojas", "Carla Díaz", "Pedro Solís", "Marta León", "Juan Vargas", "Sofía Castro", "Diego Arias"];
+    const csv = "Nombre,Centro educativo,Categoría,Modalidad,Sexo\n" + nombres.map((n, i) => [n, "LICEO " + (i % 3), i < 4 ? "B" : "C", "Individual", i % 2 ? "M" : "F"].join(",")).join("\n") + "\n";
+    await s.page.setInputFiles("#pi-practica-excel", { name: "inscripcion.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+    await s.page.waitForSelector("#pi-sugerencia button", { state: "visible" });
+    await s.page.locator("#pi-sugerencia button", { hasText: /^Crear/ }).click();
+    // La etapa de los JDE: la Regional y su Dirección Regional.
+    await s.page.click('dialog[data-avisos][open] [data-avisos-aceptar]');
+    await s.page.selectOption('dialog[data-avisos][open] select', "Alajuela");
+    await s.page.click('dialog[data-avisos][open] [data-avisos-aceptar]');
+    await s.page.waitForFunction(() => PareoPagina.estado.lista.length >= 5);
+    const creados = await s.page.evaluate(() => PareoPagina.estado.lista.map((x) => JSON.parse(localStorage.getItem("pareo_torneo_v1_" + x.id))).filter((y) => y.jugadores.length && y.jugadores.length < 30)
+      .map((y) => ({ n: y.jugadores.length, practica: y.practica && y.practica.id })));
+    ok(creados.length === 4 && creados.every((x) => x.practica === "propia"), "se arma un torneo de práctica por categoría y rama, cada uno con la marca de práctica", JSON.stringify(creados));
+    const enLista = await s.page.$$eval("#pi-lista option", (os) => os.length);
+    ok(enLista === 5, "la lista muestra los cinco torneos de práctica (para pasar de uno a otro)", enLista + " opciones");
+    await s.page.evaluate(() => PareoPagina.irA("rondas"));
+    await s.page.click("#pi-emparejar");
+    await s.page.waitForFunction(() => PareoPagina.t().rondas.length === 1);
+    await s.page.waitForTimeout(6500);
+    ok(!publicadosSolo.length && !(await s.page.evaluate(() => !!PareoPagina.t().publicado)), "emparejar uno de esos torneos no publica nada", publicadosSolo.length + " pedidos");
     ok(!s.errores.length, "sin errores en la página", s.errores.join(" | "));
     await s.ctx.close();
 
