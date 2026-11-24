@@ -2640,7 +2640,8 @@ html.dark .comparar-serie-3 { background: #199e70; }
 /* «Solo lo de los JDE» (pareo.html): esconde lo que un día de JDE no usa. */
 body.pi-modo-jde .pi-no-jde { display: none !important; }
 /* La práctica de un curso sin la licencia de Pareo Integral: solo ese torneo, sin la barra de los torneos guardados (pareo.html#practica=…). */
-body.pi-solo-practica #pi-editor .pi-barra-herramientas { display: none !important; }
+/* Queda la lista (con solo los torneos de práctica, pintarLista) para pasar de uno a otro. */
+body.pi-solo-practica #pi-nuevo, body.pi-solo-practica #pi-mas, body.pi-solo-practica #pi-archivar-caja { display: none !important; }
 /* Imprimir todo de una ronda: la plantilla de la pared, en su propia hoja. */
 body.pi-imprimiendo-plantilla.pi-imprimiendo-firmas .pi-plantilla { break-after: page; }
 /* El enlace del adjunto con «Letra grande», para anotar desde una tableta. */

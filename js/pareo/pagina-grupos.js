@@ -496,6 +496,11 @@
       });
       if (!deEquipos) { delete datos.tipo; delete datos.tableros; }
       if (g.amistoso) datos.amistoso = true;
+      // Subido a un torneo de práctica (la del curso o el Excel de la regional
+      // de un asesor): cada torneo que sale de ahí es de práctica y nunca se
+      // publica. Sin esto, los nombres de la inscripción se publicarían solos
+      // al emparejar. Ver «El modo práctica de Pareo Integral».
+      if (actual.practica) datos.practica = Object.assign({}, actual.practica);
       if (!jde) delete datos.jde;
       if (i === 0 && reusar) estado.t = T.nuevo(Object.assign({}, actual, datos));
       else { estado.id = nuevoId(); estado.t = T.nuevo(datos); }

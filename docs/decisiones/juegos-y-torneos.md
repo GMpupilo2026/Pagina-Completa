@@ -5557,11 +5557,23 @@ láminas) y eligió el modo práctica.
   nunca» en lugar de los botones, la ficha Torneo esconde el aviso de que se
   publica y la ronda 1 no lo anuncia. El freno vive en la página, como la
   publicación misma.
-- **Sin la licencia, solo ese torneo** (`estado.practica.soloEsta`, clase
-  `pi-solo-practica` en el `body`): sin la barra de los torneos guardados,
-  `crear()` y `abrir()` no dejan pasar a uno que no sea de práctica, y abrir
-  un archivo dice que hace falta la licencia. Con la licencia, el torneo de
+- **Sin la licencia, solo torneos de práctica** (`estado.practica.soloEsta`,
+  clase `pi-solo-practica` en el `body`): `crear()` y `abrir()` no dejan
+  pasar a uno que no sea de práctica, y abrir un archivo dice que hace falta
+  la licencia. Con la licencia, el torneo de
   práctica es uno más de la lista, con su aviso.
+- **Cada asesor sube el Excel de su regional** (pedido del dueño, 24/11/2026):
+  el aviso de la práctica trae «Subir el Excel de tu regional». Crea un
+  torneo de práctica vacío (`practica.id = "propia"`) y le pasa el archivo a
+  la misma «Subir una lista» de siempre; con varias categorías, la sugerencia
+  arma un torneo por grupo, y **cada uno hereda `practica`**
+  (`pagina-grupos.js`). Sin eso, esos torneos —con los nombres reales de la
+  inscripción— se habrían publicado solos al emparejar, también con la
+  licencia. Quedan solo en esa computadora (y en la cuenta, si tiene la nube
+  encendida). Sin la licencia, la lista de torneos se ve con solo los de
+  práctica (`pintarLista`), para pasar de uno a otro; «Nuevo torneo» y «Más
+  opciones» no. «Empezar la práctica de cero» es solo del torneo del curso:
+  en uno armado con un Excel, no sale.
 - **Un archivo con la marca `practica` no se abre como archivo suelto**: si
   no, un respaldo editado a mano sería un torneo que no se publica. El
   freno es de navegador, como todo el candado de Pareo.

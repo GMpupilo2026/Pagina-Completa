@@ -144,14 +144,34 @@
     caja.hidden = !es;
     if (!es) { caja.replaceChildren(); return; }
     const el = Pagina.el;
-    const boton = el("button", { type: "button", id: "pi-practica-cero", class: C.botonSec + " mt-3" }, tx("practicaDeCero"));
-    boton.addEventListener("click", practicaDeCero);
+    // «Empezar de cero» es del torneo del curso: uno armado con el Excel de
+    // un asesor no se vuelve a cargar de ningún lado (se borra como cualquiera).
+    const delCurso = v.practica.id !== PRACTICA_PROPIA;
+    const cero = delCurso ? el("button", { type: "button", id: "pi-practica-cero", class: C.botonSec }, tx("practicaDeCero")) : null;
+    if (cero) cero.addEventListener("click", practicaDeCero);
+    // Subir el Excel de inscripción de su regional: torneos de práctica con
+    // sus propios inscritos, que tampoco se publican.
+    const archivo = el("input", { type: "file", id: "pi-practica-excel", accept: ".xlsx,.xls,.csv,.docx", class: "sr-only" });
+    archivo.addEventListener("change", () => { if (archivo.files && archivo.files.length) practicaConExcel(archivo.files); archivo.value = ""; });
+    const subir = el("label", { for: "pi-practica-excel", class: C.boton + " cursor-pointer focus-within:ring-2 focus-within:ring-accent-400" },
+      el("span", { "aria-hidden": "true", texto: "📥 " }), document.createTextNode(tx("practicaExcel")));
     caja.replaceChildren(
       el("h2", { id: "pi-practica-titulo", class: "font-serif text-lg font-bold" },
         el("span", { "aria-hidden": "true", texto: "🎓 " }), document.createTextNode(tx("practicaTitulo"))),
       el("p", { class: "text-sm mt-1", texto: tx("practicaTexto") }),
+      el("p", { class: C.nota + " mt-1", texto: tx("practicaExcelAyuda") }),
       document.body.classList.contains("pi-solo-practica") ? el("p", { class: C.nota + " mt-1", texto: tx("practicaSoloEste") }) : null,
-      boton);
+      el("div", { class: "mt-3 flex flex-wrap items-center gap-2" }, subir, archivo, cero));
+  }
+  // Un torneo de práctica nuevo y vacío, y en él el Excel: con varias
+  // categorías, Pareo arma un torneo por cada una (pagina-grupos.js), y cada
+  // uno hereda `practica`.
+  const PRACTICA_PROPIA = "propia";
+  function practicaConExcel(archivos) {
+    crear(T.nuevo({ nombre: "", practica: { id: PRACTICA_PROPIA, curso: "formacion-ajedrez" } }));
+    estado.ficha = "torneo";
+    pintarTodo();
+    subirLista(archivos);
   }
   Pagina.pintarPractica = pintarPractica;
 
@@ -163,7 +183,7 @@
       pintarTodo();
     });
     $("pi-evento-filtro").addEventListener("change", (e) => cambiarFiltroEvento(e.target.value));
-    $("pi-lista").addEventListener("change", (e) => { if (estado.practica && estado.practica.soloEsta) return; if (abrir(e.target.value)) { $("pi-otra-pestana").hidden = true; pintarTodo(); avisarPestanas(); } });
+    $("pi-lista").addEventListener("change", (e) => { if (abrir(e.target.value)) { $("pi-otra-pestana").hidden = true; pintarTodo(); avisarPestanas(); } });
     $("pi-nuevo").addEventListener("click", () => {
       if (estado.practica && estado.practica.soloEsta) return;
       crear();
