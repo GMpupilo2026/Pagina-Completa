@@ -410,6 +410,11 @@
             // usuario pudo salir con un número al final si ya estaba tomado, y
             // quien da de alta tiene que ver el que de verdad quedó.
             const entra = out.usuario || out.email;
+            // Crear la cuenta no la suma a ningún paquete: con el acceso exigido,
+            // el alumno entra y ve todo tapado. Se dice ahora, no cuando se queje
+            // (js/acceso-del-alta.js; vacío si no hace falta o si no se pudo saber).
+            const sinAcceso = window.AccesoDelAlta ? await window.AccesoDelAlta.aviso(out) : "";
+            const encargadoYAcceso = encargado + (sinAcceso ? "\n\n" + sinAcceso : "");
 
             if (out.ya_tenia_cuenta) {
                 await Avisos.alerta(`Esta respuesta ya tenía su cuenta creada, así que no se mandó otra invitación. ` +
@@ -420,19 +425,23 @@
                 // dominio, que es lo que el niño escribe en la pantalla de acceso.
                 await Avisos.alerta(`${alumnoNombre || "El alumno"} ya puede entrar con:\n\n` +
                       `    Usuario: ${UsuarioAlumno.soloUsuario(entra)}\n    Contraseña: ${contrasena}\n\n` +
-                      `Dáselos en la clase: no salió ningún correo.${encargado}`, { titulo: "Cuenta creada" });
+                      `Dáselos en la clase: no salió ningún correo.${encargadoYAcceso}`, { titulo: "Cuenta creada" });
             } else if (out.correo_enviado === false) {
                 // La cuenta quedó creada y el correo no salió: se dice, o el alumno
                 // nunca aparece y nadie sabe por qué.
                 await Avisos.alerta(`La cuenta quedó creada (entra con ${entra}), pero el correo NO salió. ` +
-                      `Dile que entre con «¿Olvidaste tu contraseña?» en la pantalla de acceso.${encargado}`, { titulo: "El correo no salió" });
+                      `Dile que entre con «¿Olvidaste tu contraseña?» en la pantalla de acceso.${encargadoYAcceso}`, { titulo: "El correo no salió" });
             } else if (out.sin_correo) {
                 // El dato nuevo es el usuario, y hay que enseñarlo: no es un correo
                 // y nadie lo adivina. El correo salió hacia la casa, no hacia el
                 // alumno, y quien da de alta tiene que saberlo para poder decírselo.
                 await Avisos.alerta(`${alumnoNombre || "El alumno"} entra con:\n\n    ${entra}\n\n` +
                       `El usuario y la contraseña provisional salieron a ${out.correo_destino || encargadoCorreo}, ` +
-                      `no al alumno — ese usuario no recibe correo.${encargado}`, { titulo: "Cuenta creada" });
+                      `no al alumno — ese usuario no recibe correo.${encargadoYAcceso}`, { titulo: "Cuenta creada" });
+            } else if (sinAcceso) {
+                // El aviso corto se va solo: el de «sin acceso» no se puede perder.
+                await Avisos.alerta(`Invitación enviada a ${entra}: le llega un correo con su ` +
+                      `contraseña provisional y los pasos para entrar.${encargadoYAcceso}`, { titulo: "Cuenta creada, sin acceso" });
             } else {
                 Avisos.avisar(`Invitación enviada a ${entra}: le llega un correo con su ` +
                       `contraseña provisional y los pasos para entrar.${encargado}`);

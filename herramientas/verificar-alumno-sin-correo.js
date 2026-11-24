@@ -534,6 +534,9 @@ async function pruebaAlta(browser) {
     JSON.stringify(avisosDeLucia));
   cierto("y no dice que salió un correo", !avisosDeLucia.some((a) => /salió a|NO salió/.test(a)),
     JSON.stringify(avisosDeLucia));
+  // Este doble no exige el acceso (mi_acceso() no trae `exigido`): no se avisa.
+  cierto("sin el acceso exigido, no se avisa que quedó sin acceso",
+    !avisosDeLucia.some((a) => /no tiene acceso/.test(a)), JSON.stringify(avisosDeLucia));
 
   /* Al abrir otra alta, la contraseña de la anterior no se le queda puesta.
      Las respuestas ya tienen todas su cuenta: se abre «＋ Alumno nuevo». */
@@ -549,6 +552,56 @@ async function pruebaAlta(browser) {
   await page.close();
 }
 
+/* Con el acceso exigido, crear la cuenta NO la suma a ningún paquete: el
+   alumno entra y ve todo tapado. La caja lo tiene que decir al terminar (ver
+   «Crear la cuenta no da acceso: la pantalla lo avisa» en
+   docs/decisiones/cobros-acceso-y-tienda.md). La regla sola la revisa
+   verificar-aviso-alta-sin-acceso.js; esto revisa que la página la use. */
+async function pruebaSinAcceso(browser) {
+  console.log("\n=== Con el acceso exigido, el alta avisa que quedó sin acceso ===");
+  const page = await browser.newPage();
+  const errores = [];
+  page.on("pageerror", (e) => errores.push(String(e)));
+  await instalarAvisos(page);
+  await page.route("**/cdn.jsdelivr.net/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: "" }));
+  await page.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page.route("**/fonts.gstatic.com/**", (r) => r.abort());
+  await page.route("**/js/supabase-client.js", (r) => r.fulfill({
+    status: 200, contentType: "application/javascript",
+    body: clienteFalso({
+      rpc: {
+        informes_resumen_alumnos: [{ id: "a1", grupo: "7A" }],
+        mi_acceso: { vigente: true, motivo: "equipo", exigido: true },
+      },
+      tablas: {
+        profiles: [{ id: "u-karina", role: "profesor", is_admin: false, es_coordinador: true, full_name: "Karina" }],
+        formularios: [FORM],
+        formulario_respuestas: RESPUESTAS,
+      },
+    }, "u-karina"),
+  }));
+  await page.goto(BASE + "/formularios.html", { waitUntil: "networkidle" });
+  await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+  await page.evaluate(() => [...document.querySelectorAll("#lista button")]
+    .find((b) => /respuestas/i.test(b.textContent)).click());
+  await page.waitForFunction(() => document.querySelectorAll("#respuestas-cuerpo tr").length > 0, null, { timeout: 20000 });
+  await page.evaluate(() => {
+    const fila = [...document.querySelectorAll("#respuestas-cuerpo tr")].find((tr) => tr.textContent.includes("Juan Muñoz"));
+    [...fila.querySelectorAll("button")].find((b) => /Crear cuenta/.test(b.textContent)).click();
+  });
+  await page.waitForSelector("#alta-fondo:not(.hidden)");
+  await page.click("#alta-enviar");
+  await page.waitForFunction(() => window.__edge.length > 0);
+  await page.waitForFunction(() => window.__avisos.length > 0, null, { timeout: 10000 });
+  const avisos = await page.evaluate(() => window.__avisos);
+  cierto("el aviso de cuenta creada dice que todavía no tiene acceso",
+    avisos.some((a) => /no tiene acceso/.test(a) && /Accesos/.test(a)), JSON.stringify(avisos));
+  cierto("y sigue enseñando el usuario con el que entra",
+    avisos.some((a) => a.includes("juan.munoz@") && /no tiene acceso/.test(a)), JSON.stringify(avisos));
+  cierto("la página no tiró ningún error", errores.length === 0, errores.join("\n      "));
+  await page.close();
+}
+
 (async () => {
   pruebaDominio();
   const browser = await chromium.launch({ executablePath: CHROME });
@@ -558,6 +611,7 @@ async function pruebaAlta(browser) {
     await pruebaLogin(browser);
     await pruebaOlvido(browser);
     await pruebaAlta(browser);
+    await pruebaSinAcceso(browser);
   } finally {
     await browser.close();
   }
