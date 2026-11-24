@@ -1,0 +1,130 @@
+/* metropolitano-organizacion.html: el aspecto del Metropolitano 2026, como la
+ * primera checklist que vio el dueño (la franja azul marino de las bases, los
+ * títulos de torneo, los chips por urgencia). Todo va dentro de .metro-org,
+ * debajo del encabezado del sitio, que no se toca.
+ *
+ * Cada color se midió contra su fondo real (WCAG AA, 4,5:1 o más) y nunca va
+ * solo: la urgencia también va escrita en el chip. Ver «La organización del
+ * Metropolitano 2026» en docs/decisiones/cuentas-y-formularios.md.
+ */
+@font-face {
+  font-family: "League Spartan";
+  src: url("../fonts/gafetes/league-spartan-700.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.metro-org {
+  --mo-bg: #f4f6fa; --mo-panel: #ffffff; --mo-fg: #142033; --mo-muted: #4f5b6e; --mo-line: #d8dee8;
+  --mo-navy: #043576; --mo-sub: #d6e2f5; --mo-verde: #2c6e3b; --mo-barra: #377746;
+  --mo-bad: #a3172f; --mo-bad-bg: #fbe3e7; --mo-warn: #8a5300; --mo-warn-bg: #fdf0d9;
+  --mo-ok: #2c6e3b; --mo-ok-bg: #e3f1e6; --mo-plat: #0e5f68; --mo-plat-bg: #dcf1f2; --mo-chip: #e8edf5;
+  --mo-titulo: "League Spartan", "Arial Narrow", system-ui, sans-serif;
+  background: var(--mo-bg); color: var(--mo-fg);
+}
+.dark .metro-org {
+  --mo-bg: #0d1420; --mo-panel: #152033; --mo-fg: #e6ecf5; --mo-muted: #a3afc2; --mo-line: #2a3a52;
+  --mo-navy: #12305c; --mo-sub: #d6e2f5; --mo-verde: #8fd9a0; --mo-barra: #6cc282;
+  --mo-bad: #ff9aab; --mo-bad-bg: #431821; --mo-warn: #f3c372; --mo-warn-bg: #3a2a0e;
+  --mo-ok: #8fd9a0; --mo-ok-bg: #173523; --mo-plat: #7fd6dd; --mo-plat-bg: #12383c; --mo-chip: #22324b;
+}
+.metro-org .mo-ancho { max-width: 64rem; margin: 0 auto; padding-left: 1rem; padding-right: 1rem; }
+
+/* La franja de arriba */
+.metro-org .mo-franja { background: var(--mo-navy); color: #fff; padding: 1.75rem 0 1.5rem; }
+.metro-org .mo-franja .mo-ancho { display: grid; gap: .9rem; }
+.metro-org .mo-ojo { font-family: var(--mo-titulo); letter-spacing: .12em; text-transform: uppercase; font-size: .9rem; color: var(--mo-sub); }
+.metro-org h1 { font-family: var(--mo-titulo); font-weight: 700; font-size: clamp(2rem, 6vw, 3.1rem); line-height: 1.02; margin: 0; text-wrap: balance; color: #fff; }
+.metro-org .mo-sub { margin: 0; max-width: 62ch; color: var(--mo-sub); }
+.metro-org .mo-cifras { display: flex; flex-wrap: wrap; gap: .6rem 1.75rem; align-items: end; }
+.metro-org .mo-cifra b { display: block; font-family: var(--mo-titulo); font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
+.metro-org .mo-cifra span { font-size: .875rem; color: var(--mo-sub); }
+.metro-org .mo-avance { height: .6rem; border-radius: 999px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.metro-org .mo-avance > i { display: block; height: 100%; width: 0; background: #fff; transition: width .3s; }
+
+/* Los controles */
+.metro-org .mo-controles { border-bottom: 1px solid var(--mo-line); padding: .9rem 0; }
+.metro-org .mo-controles .mo-ancho { display: grid; gap: .75rem; }
+.metro-org .mo-fila { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.metro-org .filtro { font: inherit; font-size: .9rem; font-weight: 600; padding: .35rem .8rem; border-radius: 999px; border: 1px solid var(--mo-line); background: var(--mo-panel); color: var(--mo-fg); cursor: pointer; }
+.metro-org .filtro[aria-pressed="true"] { background: var(--mo-navy); color: #fff; border-color: var(--mo-navy); }
+.metro-org .mo-campos { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.metro-org .mo-campos label { display: grid; gap: .2rem; font-size: .875rem; font-weight: 600; }
+.metro-org .mo-caja { font: inherit; width: 100%; min-width: 0; padding: .45rem .7rem; border-radius: .5rem; border: 1px solid var(--mo-line); background: var(--mo-panel); color: var(--mo-fg); }
+.metro-org .mo-estado { font-size: .875rem; color: var(--mo-muted); }
+.metro-org button:focus-visible, .metro-org input:focus-visible, .metro-org select:focus-visible, .metro-org textarea:focus-visible, .metro-org summary:focus-visible, .metro-org a:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+
+/* El cuerpo: la lista y, al lado, el equipo y la actividad */
+.metro-org .mo-cuerpo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.25rem; padding: 1.25rem 0 3.5rem; align-items: start; }
+.metro-org .mo-panel { background: var(--mo-panel); border: 1px solid var(--mo-line); border-radius: .75rem; }
+.metro-org .mo-panel h2 { font-family: var(--mo-titulo); font-size: 1.35rem; margin: 0 0 .5rem; line-height: 1.1; }
+.metro-org aside { display: grid; gap: 1rem; }
+.metro-org aside .mo-panel { padding: 1rem; }
+.metro-org #lista { display: grid; gap: .9rem; }
+
+/* Cada sección */
+.metro-org details.mo-sec > summary { list-style: none; cursor: pointer; padding: .9rem 1rem; display: grid; grid-template-columns: 1fr auto; gap: .35rem .75rem; align-items: center; border-radius: .75rem; }
+.metro-org details.mo-sec > summary::-webkit-details-marker { display: none; }
+.metro-org .mo-sec h3 { font-family: var(--mo-titulo); font-size: 1.35rem; margin: 0; line-height: 1.1; }
+.metro-org .mo-sec h3::before { content: "▸ "; color: var(--mo-muted); }
+.metro-org details.mo-sec[open] h3::before { content: "▾ "; }
+.metro-org .mo-cuenta { font-variant-numeric: tabular-nums; color: var(--mo-muted); font-size: .9rem; white-space: nowrap; }
+.metro-org .mo-mini { grid-column: 1 / -1; height: .4rem; border-radius: 999px; background: var(--mo-chip); overflow: hidden; }
+.metro-org .mo-mini > i { display: block; height: 100%; background: var(--mo-barra); width: 0; transition: width .3s; }
+.metro-org ul.mo-items { list-style: none; margin: 0; padding: 0; }
+
+/* Cada tarea */
+.metro-org li.mo-item { border-top: 1px solid var(--mo-line); padding: .75rem 1rem; display: grid; grid-template-columns: 1.6rem minmax(0, 1fr); gap: .25rem .6rem; }
+.metro-org li.mo-item input[type="checkbox"] { width: 1.35rem; height: 1.35rem; margin: .1rem 0 0; accent-color: var(--mo-barra); cursor: pointer; }
+.metro-org .mo-txt { min-width: 0; display: grid; gap: .3rem; }
+.metro-org .mo-txt > label { cursor: pointer; font-weight: 700; }
+.metro-org li.mo-item.mo-hecha .mo-txt > label { text-decoration: line-through; color: var(--mo-muted); font-weight: 400; }
+.metro-org .mo-det { margin: 0; color: var(--mo-muted); font-size: .925rem; }
+.metro-org .mo-quien { margin: 0; color: var(--mo-ok); font-size: .825rem; }
+.metro-org .mo-nota { margin: 0; font-size: .925rem; background: var(--mo-bg); border-radius: .5rem; padding: .45rem .7rem; white-space: pre-line; }
+.metro-org .mo-chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.metro-org .mo-chip { display: inline-block; font-size: .8rem; font-weight: 600; padding: .1rem .55rem; border-radius: 999px; background: var(--mo-chip); color: var(--mo-fg); }
+.metro-org .mo-chip.vencida { background: var(--mo-bad-bg); color: var(--mo-bad); font-weight: 700; }
+.metro-org .mo-chip.pronto { background: var(--mo-warn-bg); color: var(--mo-warn); font-weight: 700; }
+.metro-org .mo-chip.hecha { background: var(--mo-ok-bg); color: var(--mo-ok); }
+.metro-org .mo-chip.plataforma { background: var(--mo-plat-bg); color: var(--mo-plat); }
+.metro-org .mo-chip.responsable { background: transparent; border: 1px solid var(--mo-line); font-weight: 400; }
+.metro-org .mo-acciones { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; padding-top: .15rem; }
+.metro-org .mo-enlace { font: inherit; font-size: .875rem; font-weight: 600; background: none; border: 0; padding: .1rem .15rem; color: var(--mo-verde); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: .25rem; }
+.metro-org .mo-enlace.mo-peligro { color: var(--mo-bad); }
+.metro-org .mo-asignar { display: flex; align-items: center; gap: .4rem; font-size: .875rem; }
+.metro-org .mo-asignar span { color: var(--mo-muted); }
+.metro-org .mo-asignar select { font: inherit; font-size: .875rem; padding: .2rem .4rem; border-radius: .4rem; border: 1px solid var(--mo-line); background: var(--mo-bg); color: var(--mo-fg); }
+.metro-org .mo-form { display: grid; gap: .6rem; padding-top: .5rem; }
+.metro-org .mo-form label.mo-campo { display: grid; gap: .2rem; font-size: .875rem; font-weight: 600; }
+.metro-org .mo-form label.mo-casilla { display: flex; gap: .5rem; align-items: center; font-size: .875rem; }
+.metro-org .mo-primario { font: inherit; font-weight: 700; background: var(--mo-navy); color: #fff; border: 0; border-radius: .5rem; padding: .5rem 1rem; cursor: pointer; justify-self: start; }
+.metro-org .mo-primario:hover { filter: brightness(1.15); }
+.metro-org .mo-historial { list-style: none; margin: 0; padding: .35rem 0 0 .75rem; border-left: 2px solid var(--mo-line); display: grid; gap: .35rem; font-size: .875rem; }
+.metro-org .mo-cuando { display: block; font-size: .78rem; color: var(--mo-muted); }
+.metro-org .mo-vacio { padding: 1.5rem 1rem; text-align: center; color: var(--mo-muted); }
+
+/* El equipo y la actividad */
+.metro-org #equipo, .metro-org #actividad { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.metro-org #actividad { gap: .55rem; font-size: .875rem; }
+.metro-org .mo-persona-nombre { margin: 0; font-weight: 700; }
+.metro-org .mo-persona-dato { margin: 0; font-size: .875rem; color: var(--mo-muted); }
+.metro-org #encontrados { list-style: none; margin: .25rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.metro-org #encontrados li { display: flex; justify-content: space-between; gap: .5rem; font-size: .875rem; }
+.metro-org #form-equipo { margin-top: 1rem; display: grid; gap: .35rem; }
+.metro-org #form-equipo label { font-size: .875rem; font-weight: 600; }
+
+/* El candado de quien no es del equipo */
+.metro-org .mo-candado { min-height: 60vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 5rem 1rem; }
+.metro-org .mo-candado p { color: var(--mo-muted); max-width: 28rem; }
+
+@media (max-width: 860px) { .metro-org .mo-cuerpo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .metro-org .mo-campos { grid-template-columns: 1fr; } .metro-org .mo-cifra b { font-size: 1.7rem; } }
+@media (prefers-reduced-motion: reduce) { .metro-org * { transition: none !important; } }
+
+/* .hidden de Tailwind pesa menos que las reglas de arriba (.metro-org .mo-form,
+   #form-equipo): sin esto, el formulario de tarea nueva y el del equipo se
+   verían aunque la página los esconda. */
+.metro-org .hidden { display: none !important; }
+
+/*! rev bfb5bbb0d2d82f9f */

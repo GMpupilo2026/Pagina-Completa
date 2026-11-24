@@ -2394,6 +2394,7 @@ profesores que no administran). Migración
     que marcó.
   - `metropolitano_equipo_ver` da los nombres del equipo: pueden ser de
     academias distintas y no leerse en `profiles`.
+- **El aspecto es el del Metropolitano, como la primera checklist** (pedido del dueño, 24/11: «así no se veía la página cuando me la enseñó al inicio»): la franja azul marino de las bases con las cifras y la barra de avance, los títulos en League Spartan (la de los gafetes: el sitio solo carga fuentes propias, así que no la letra angosta del artefacto) y los chips por urgencia. Va en `css/metropolitano-organizacion.css`, todo dentro de `.metro-org` y con sus clases `mo-*`, debajo del encabezado del sitio, que no se toca. Cada color se midió contra su fondo (claro y oscuro, todos 5,1:1 o más). Ojo: `.hidden` de Tailwind pesa menos que esas reglas, y la hoja lo vuelve a decir con `!important`; sin eso, los formularios de tarea nueva y del equipo se veían aunque la página los escondiera.
 - **«Coordina»** lo da administración a quien quiera (además de ella misma):
   asigna y crea tareas sin administrar el sitio.
 - **La checklist de partida son las 113 tareas** del artefacto del 24/11
