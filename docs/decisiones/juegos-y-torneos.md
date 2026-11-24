@@ -6060,6 +6060,72 @@ ronda.
 Lo comprueba `verificar-pareo-incrustar.js`: abre la página dentro del
 iframe de otro sitio y compara la clasificación con la de Pareo Integral.
 
+### Los resultados de un evento en dos sitios, con las visitas juntas
+
+Lo pidió el dueño para el Metropolitano 2026: que los resultados de Pareo
+Integral se vean a la vez en la página de la FCA
+(`fcacostarica.com/torneo-metropolitano-2026/`, un WordPress) y en
+`torneos-en-vivo.html`, y que las visitas de cualquiera de las dos cuenten
+para las dos.
+
+- **Es la misma página en los dos lados**: `/incrustar/evento/<id>`, que arma
+  el worker (está bajo `/incrustar/*`, ya en `run_worker_first`). La FCA la
+  pega en un `<iframe>` y `torneos-en-vivo.html` pone el mismo iframe. No se
+  copia nada: los resultados salen de `pareo_publicados` en el momento, así
+  que se ven a la vez.
+- **El evento** es el torneo de la dirección y sus hermanos: mismo
+  organizador, misma fecha de inicio y mismo nombre de evento. Hace falta
+  así porque las categorías casi nunca traen `evento` (los cinco del Tacho
+  Chess 2 lo tenían vacío). Sin organizador, es el torneo solo.
+  - Van en pestañas. El título es lo que comparten los nombres
+    («XLVII Metropolitano 2026») y cada pestaña dice lo demás («Abierto»,
+    «Sub-16»). Si no comparten nada, la pestaña lleva el nombre entero.
+  - **Las pestañas son enlaces** (`?t=<id>&ver=ronda`), no estado en la
+    página: la página se vuelve a pedir sola cada minuto con la misma
+    dirección y se queda en la pestaña elegida. Sin pedir nada, abre en el
+    torneo de la dirección.
+- **Las visitas suman desde cualquier sitio** porque, esté donde esté el
+  iframe, el navegador le pide la página a NUESTRO worker. El worker llama a
+  `public.pareo_sumar_visita(torneo, origen)` y pinta el total abajo
+  («👁 1 287 visitas, sumando todas las páginas que muestran estos
+  resultados»).
+  - Se guarda por evento, día de Costa Rica y sitio (`public.pareo_visitas`;
+    la clave la arma `interno.pareo_clave_evento`), así que cualquier
+    categoría que haya pegado cada sitio suma al mismo número.
+  - El sitio es el host del `Referer` sin `www.` (o «directo»). No se guarda
+    la IP ni el navegador: es un contador sin datos de nadie, y por eso no
+    entra en `privacidad.html`.
+  - **No suman**: el refresco de cada minuto ni el cambio de pestaña (los dos
+    llevan `&r=1`), los robots (por su User-Agent) ni lo que el navegador
+    carga por adelantado (`Sec-Purpose: prefetch`). Por eso la respuesta va
+    con `Cache-Control: private, no-store`: una caché en el camino se
+    comería visitas.
+  - El total lo ve cualquiera. El desglose por sitio y día solo quien
+    administra (`public.pareo_visitas_detalle(<id>)`, desde SQL).
+  - `pareo_sumar_visita` la puede llamar `anon` **a propósito**: la llama el
+    worker con la clave pública. Que alguien infle el número llamándola a mano
+    se acepta (no reparte permisos, accesos ni dinero, así que no va a la
+    bitácora). Lo que no puede es inventar eventos: la clave sale de una fila
+    visible de `pareo_publicados`.
+  - Con el contador caído, la página sale igual, sin el número.
+- **Los torneos se guardan 20 segundos en la caché de Cloudflare**
+  (`caches.default`), no la página. Con doscientas personas mirando, Supabase
+  contesta unas pocas veces por minuto y no doscientas, y cada una baja todos
+  los torneos del evento con sus rondas.
+- **En `torneos-en-vivo.html`** el iframe sale arriba de las fichas, para cada
+  sala visible que tenga entre sus enlaces `torneos-pareo.html#t=<id>` o
+  `/incrustar/evento/<id>`. Para encenderlo no hace falta tocar código: en
+  `admin.html#torneos` se le pone a la sala el enlace «Resultados en Pareo
+  Integral» con el `#t=` de uno de sus torneos. Al quitar el enlace o apagar
+  la sala, desaparece.
+- **El código para la otra página** lo da «Ponerlo en tu página» en la ficha
+  del torneo, con «Qué torneos: Todos los del evento». Empieza con «Solo este
+  torneo», como antes, para no cambiarle el código a quien ya lo usaba.
+
+Lo comprueba `verificar-pareo-incrustar-evento.js`: lo que suma y lo que no,
+el sitio que se anota, las pestañas dentro del iframe de otro sitio, la
+sección de `torneos-en-vivo.html` y el código para copiar.
+
 ### Torneos en Pareo Integral: el mismo jugador en todos sus torneos
 
 La ficha del jugador (`#p=<nombre>`) buscaba su nombre escrito igual, así

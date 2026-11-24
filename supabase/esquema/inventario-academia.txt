@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261124034830
+# al-dia-con: 20261124203648
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -219,6 +219,7 @@ tabla  pareo_reportes  rls=true
 tabla  pareo_solicitudes_sello  rls=true
 tabla  pareo_suscripciones  rls=true
 tabla  pareo_suscripciones_push  rls=true
+tabla  pareo_visitas  rls=true
 tabla  partida_latidos  rls=true
 tabla  partida_mediciones  rls=true
 tabla  partidas_alumno  rls=true
@@ -2321,6 +2322,10 @@ columna  pareo_suscripciones_push.endpoint  text
 columna  pareo_suscripciones_push.id  uuid
 columna  pareo_suscripciones_push.ident  text
 columna  pareo_suscripciones_push.p256dh  text
+columna  pareo_visitas.clave  text
+columna  pareo_visitas.dia  date
+columna  pareo_visitas.origen  text
+columna  pareo_visitas.visitas  integer
 columna  partida_latidos.desde  timestamp with time zone
 columna  partida_latidos.room_id  uuid
 columna  partida_latidos.user_id  uuid
@@ -3658,6 +3663,7 @@ funcion  interno.otorgar_puntos_de_clase()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_entrenamiento()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_examen()  definer  anon=false  auth=false
 funcion  interno.pagar(p_pagos jsonb, p_metodo text, p_referencia text, p_nota text, p_fecha date)  definer  anon=false  auth=false
+funcion  interno.pareo_clave_evento(p_torneo uuid)  definer  anon=false  auth=false
 funcion  interno.periodo_texto(p_desde date, p_hasta date)  invoker  anon=false  auth=false
 funcion  interno.pizarras_de_sala_validas(p jsonb)  invoker  anon=true  auth=true
 funcion  interno.plantillas_casa_tope()  definer  anon=false  auth=false
@@ -3871,11 +3877,14 @@ funcion  pareo_provincia(p_lugar text)  invoker  anon=true  auth=true
 funcion  pareo_ranking(p_anio integer, p_orden text, p_categoria text, p_institucion text)  invoker  anon=true  auth=true
 funcion  pareo_reportar_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  pareo_resultados()  invoker  anon=true  auth=true
+funcion  pareo_sumar_visita(p_torneo uuid, p_origen text)  definer  anon=true  auth=true
 funcion  pareo_suscribir(p_correo text, p_nombre text, p_ident text, p_token_hash text, p_vence timestamp with time zone)  definer  anon=false  auth=false
 funcion  pareo_suscribir_push(p_endpoint text, p_p256dh text, p_auth text, p_nombre text, p_ident text)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_push_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_torneos_de(p_nombre text, p_ident text)  invoker  anon=true  auth=true
+funcion  pareo_visitas_detalle(p_torneo uuid)  definer  anon=false  auth=true
+funcion  pareo_visitas_total(p_torneo uuid)  definer  anon=true  auth=true
 funcion  partida_alumno_analizar(p_partida uuid)  definer  anon=false  auth=true
 funcion  personas_con_dos_pasos()  definer  anon=false  auth=true
 funcion  personas_para_ver_como()  definer  anon=false  auth=true
@@ -5383,6 +5392,7 @@ indice  pareo_suscripciones_push  pareo_suscripciones_push_clave_idx
 indice  pareo_suscripciones_push  pareo_suscripciones_push_ident_idx
 indice  pareo_suscripciones_push  pareo_suscripciones_push_pkey
 indice  pareo_suscripciones_push  pareo_suscripciones_push_una
+indice  pareo_visitas  pareo_visitas_pkey
 indice  partida_latidos  partida_latidos_pkey
 indice  partida_latidos  partida_latidos_user_id_fk
 indice  partida_mediciones  partida_mediciones_actualizado_en
