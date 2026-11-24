@@ -3560,6 +3560,60 @@ por pestaña. Arriba de la columna del profe va **«¿Qué quieres hacer?»**
   se ofrece, Ctrl + K sin salir, el modo sencillo y la alumna. Haciendo que
   apriete el botón al llegar, salta.
 
+### El riel de la clase en vivo (en prueba)
+
+Lo pidió el dueño el 24/11/2026: «tenemos demasiadas herramientas… siento que
+todo está desordenado y a veces es hasta muy difícil encontrar cada una», y
+la llamada «abarca demasiado espacio, es muy invasiva». Con la llamada
+abierta, su caja medía 975 px de alto (más del doble que el tablero) y las
+herramientas vivían en seis lugares: cinco pestañas, cajas plegadas, «Tu
+material», la barra del tablero, la tarjeta de alumnos y la llamada. Se le
+mostraron tres maquetas (riel lateral, barra inferior como Meet, momentos de
+la clase) y eligió la A, **solo para la cuenta «Profe Oscar», para probar
+primero**.
+
+- **Solo las cuentas de `vistas_en_prueba` con «clase_riel»** (migración
+  `20261124034830`; hoy solo la cuenta «Profe Oscar»). Sin la fila,
+  `js/clase-riel.js` no toca la página: a nadie más le cambia nada. Se saca a
+  alguien de la prueba borrando su fila.
+- **Nueve categorías en el orden de la clase**: Plan, Material, Táctica,
+  Entrenar, Preguntar, Practicar, Alumnos, Análisis y Llamada. Una sola
+  abierta a la vez; tocar la abierta la cierra y el tablero queda solo. En un
+  monitor ancho (1440 × 801 o más) el riel va vertical en una cuarta columna,
+  pegado al panel; debajo de eso, en dos filas arriba de la columna.
+- **No se mueve ningún nodo.** Todo es CSS sobre `<html class="clase-riel"
+  data-riel="…">`: lo que no es de la categoría abierta no se pinta. Las
+  pestañas de siempre siguen por debajo (escondida su barra): el riel aprieta
+  el botón de la pestaña, así `sesion.js` hace lo de siempre (cargar Táctica,
+  recordarla, pintar los entrenamientos). Si el código abre otra pestaña por
+  su cuenta, el riel la sigue. Quitar la clase devuelve la pantalla de
+  siempre sin recargar: es lo que hace «↩︎ Vista de siempre», y «🧭 Probar el
+  riel» la vuelve a poner (se recuerda en el aparato).
+- **Lo que no está en el mapa se ve siempre**, como en el panel jornada: una
+  tarjeta nueva de la columna nunca queda escondida por olvido. La lista de
+  alumnos (con «Piden la palabra») se ve siempre; elegir al azar, puntos,
+  equipos, invitados, bromas y stickers son «Alumnos».
+- **El motor deja de estar siempre a la vista**: va en «Análisis» con las
+  aperturas de maestros. Es lo que mostraba la maqueta elegida; si en la
+  prueba hace falta verlo siempre, se saca del mapa.
+- **La llamada, achicada**: fuera de la llamada es un solo botón («Abrir la
+  llamada a la clase»); dentro, micrófono, quién puede hablar, siguiente mano
+  y terminar (unos 300 px). «⚙️ Más opciones de la llamada» abre la categoría
+  «Llamada» con todo lo demás (grupos, ronda, tiempo de cada turno, sí o no,
+  dictar, marcar, ajustes, quién está), y «▴ Achicar la llamada» la cierra.
+  `#llamada-estado`, la región viva, nunca se esconde.
+- **El modo sencillo se apaga** con el riel: cada cosa ya tiene su categoría.
+- **El buscador sigue llevando a todo**: `alcanzable()` le pregunta a
+  `ClaseRiel.esconde()` si algo está detrás de una categoría, y `ir()` llama
+  a `ClaseRiel.mostrar()` antes de dejar el foco.
+- **El CSS esconde y `grupoDe()` contesta**: las dos listas tienen que decir
+  lo mismo. `verificar-clase-riel.js` compara lo que se ve con el riel
+  apagado y con todo cerrado: algo escondido sin categoría, o una categoría
+  que el CSS no esconde, salta. También prueba que sin la fila no cambie
+  nada, abrir y cerrar categorías, la llamada achicada, el buscador abriendo
+  la categoría, «Vista de siempre» y que a la alumna no se le pinte. Rompiendo
+  la regla del motor o la consulta de la fila, salta.
+
 ### La sesión en vivo se abre cuando el profesor la abre
 
 El alumno entraba al tablero a cualquier hora. Veía la posición que hubiera

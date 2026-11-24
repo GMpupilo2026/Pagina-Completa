@@ -1529,6 +1529,86 @@ html.adaptive-mode .vc-tablero { width: min(calc(100vw - 3rem), 60vh); }
 .herramientas-en-grande #grandes-abrir-btn { display: none; }
 .dark .proyector-contenido > aside.herramientas-en-grande { background: rgb(0 0 0 / 0.6); }
 html.con-herramientas-en-grande { overflow: hidden; }
+
+/* El riel de la clase en vivo (EN PRUEBA, js/clase-riel.js): solo cuando
+   <html> lleva .clase-riel, que lo pone únicamente a las cuentas de
+   vistas_en_prueba con «clase_riel». Sin esa clase, nada de esto aplica.
+   data-riel dice qué categoría está abierta ("" = ninguna: el tablero solo).
+   Lo que no es de la categoría abierta no se pinta; ningún nodo se mueve.
+   Estas listas dicen lo mismo que grupoDe() de js/clase-riel.js
+   (verificar-clase-riel.js compara las dos). Ver «El riel de la clase en
+   vivo (en prueba)» en docs/decisiones/clase-en-vivo.md. */
+.clase-riel-nav, .clase-riel-volver, .clase-riel-llamada-mas { display: none; }
+html.clase-riel .clase-riel-nav:not([hidden]) {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem;
+}
+html:not(.clase-riel) .clase-riel-volver:not([hidden]) { display: inline-block; }
+html.clase-riel .clase-riel-llamada-mas:not([hidden]) { display: block; }
+.clase-riel-nav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+    min-height: 3.25rem; padding: 0.375rem 0.125rem; border-radius: 0.625rem;
+    font-size: 0.6875rem; font-weight: 600; line-height: 1.15; text-align: center;
+    background: rgb(255 255 255); color: rgb(var(--c-brand-700, 36 59 83));
+    border: 1px solid rgb(var(--c-brand-200, 188 204 220)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.clase-riel-nav button:hover { border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.clase-riel-nav button:focus-visible,
+.clase-riel-volver:focus-visible,
+.clase-riel-llamada-mas:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.clase-riel-nav button[aria-pressed="true"] {
+    background: rgb(var(--c-brand-800, 36 59 83)); border-color: rgb(var(--c-brand-800, 36 59 83)); color: rgb(255 255 255);
+}
+.clase-riel-icono { font-size: 1.125rem; line-height: 1; }
+.clase-riel-nav .clase-riel-siempre { font-weight: 500; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .clase-riel-nav button { background: rgb(var(--c-brand-900, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .clase-riel-nav button[aria-pressed="true"] { background: rgb(var(--c-accent-500, 222 145 29)); border-color: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 16 42 67)); }
+.dark .clase-riel-nav .clase-riel-siempre { color: rgb(var(--c-brand-200, 188 204 220)); }
+.clase-riel-volver, .clase-riel-llamada-mas {
+    font-size: 0.75rem; font-weight: 600; padding: 0.375rem 0.75rem; border-radius: 0.5rem;
+    background: rgb(255 255 255); color: rgb(var(--c-brand-700, 36 59 83)); border: 1px solid rgb(var(--c-brand-200, 188 204 220));
+}
+.clase-riel-llamada-mas { width: 100%; min-height: 2.25rem; }
+.dark .clase-riel-volver, .dark .clase-riel-llamada-mas { background: rgb(var(--c-brand-800, 36 59 83)); color: rgb(255 255 255); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+
+/* Lo que se va a una categoría. */
+html.clase-riel #teacher-tabs,
+html.clase-riel #modo-sencillo-btn,
+html.clase-riel:not([data-riel="analisis"]) :is(#engine-panel, #explorador-panel),
+html.clase-riel:not([data-riel="material"]) #teacher-toolbar,
+html.clase-riel:not([data-riel="plan"]) #plan-panel,
+html.clase-riel:not([data-riel="tactica"]) #tactics-panel,
+html.clase-riel:not([data-riel="entrenar"]) #tipos-panel,
+html.clase-riel:not([data-riel="preguntar"]) #question-panel,
+html.clase-riel:not([data-riel="practicar"]) #practice-panel,
+html.clase-riel:not([data-riel="alumnos"]) #students-panel > :not(#students-panel-titulo, #students-panel-titulo + p, #students-list, #sacados-caja, #notas-en-clase, #trofeos-en-clase),
+html.clase-riel:not([data-riel="llamada"]) :is(#llamada-pregunta, #llamada-ronda, #llamada-dictar, #llamada-marcar, #llamada-grupos, #llamada-grabar, #llamada-quien, #llamada-habla, #llamada-guia, #llamada-ptt-caja, #llamada-volumenes, #llamada-ajustes, #llamada-gente, #llamada-faltan),
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos label:has(#llamada-turno-tiempo),
+html.clase-riel:not([data-riel="llamada"]) #llamada > p:not([id]) { display: none !important; }
+/* Fuera de la llamada, la caja es un solo botón: la fila de turnos
+   («Siguiente mano») sale recién al entrar. */
+html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) #llamada-turnos { display: none !important; }
+html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) #clase-riel-llamada-mas { display: none; }
+html.clase-riel:not([data-riel="llamada"]) #llamada { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos-titulo { display: none; }
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos > .grid { grid-template-columns: minmax(0, 1fr); }
+/* La lista de alumnos va debajo del panel abierto (debajo de 1440 px la
+   columna es una sola; arriba, los alumnos tienen la suya a la izquierda). */
+@media (max-width: 1439px), (max-height: 800px) {
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) { display: flex; flex-direction: column; gap: 1rem; }
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) > * { margin-top: 0; margin-bottom: 0; }
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) > #students-panel { order: 1; }
+}
+/* En el monitor ancho: el riel, vertical, en una cuarta columna pegada al
+   panel. Los alumnos quedan a la izquierda, como siempre. */
+@media (min-width: 1440px) and (min-height: 801px) {
+    html.clase-riel:not(.modo-proyector):not(.modo-control) #app .proyector-contenido:has(> aside:not(.herramientas-en-grande) > #students-panel:not(.hidden)) {
+        grid-template-columns: 270px minmax(0, 1fr) 340px 76px;
+    }
+    html.clase-riel:not(.modo-proyector):not(.modo-control) #app .proyector-contenido > aside:not(.herramientas-en-grande):has(> #students-panel:not(.hidden)) > #clase-riel.clase-riel-nav {
+        grid-column: 4; grid-row: 1 / -1; align-self: start; position: sticky; top: 1rem;
+        grid-template-columns: minmax(0, 1fr); margin-bottom: 0;
+    }
+}
 .solo-tactil { display: none; }
 @media (pointer: coarse) {
     .solo-tactil { display: inline; }
