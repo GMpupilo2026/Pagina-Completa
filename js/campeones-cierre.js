@@ -265,7 +265,7 @@
             boton.textContent = "Entrar al grupo de WhatsApp";
             boton.href = GRUPO_WHATSAPP;
             $("listo-extra").textContent = r.hospedaje === "Sí"
-                ? "La entrada al albergue es el lunes 14 a partir de las 4:00 p. m., con la persona mayor de edad que se queda contigo."
+                ? "La entrada al albergue es el lunes 14 a partir de las 4:00 p. m., con la persona mayor de edad que se queda contigo. No olviden su ropa de cama: solo se da la cama con el colchón, sin sábanas, cobijas ni almohadas."
                 : "La ronda 1 empieza a las 9:00 a. m.: llega con tiempo y ya desayunado (el desayuno es solo para quienes se quedan en el albergue desde el lunes; el almuerzo es para todos).";
         } else if (r.asistencia === "Tal vez") {
             $("listo-emoji").textContent = "🤝";

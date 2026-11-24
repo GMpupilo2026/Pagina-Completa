@@ -2462,7 +2462,9 @@ las bases las firma la coordinadora del proyecto). Verificador:
   (sin placa no se manda: sin ella el carro no entra), alergias y aceptar las
   bases con el uso de imagen; al final, el enlace al grupo de WhatsApp. La
   cena del 14 y el desayuno del 15 son solo para quienes se quedan en el
-  albergue desde el lunes; el almuerzo del 15, para todos. «Tal
+  albergue desde el lunes; el almuerzo del 15, para todos. Al elegir el
+  hospedaje se avisa que traigan su ropa de cama: el albergue da solo la
+  cama y el colchón, sin sábanas, cobijas ni almohadas. «Tal
   vez»: qué necesitaría para venir; al final, el WhatsApp de María (la
   encargada, +506 8652 1516) con el mensaje ya escrito. «No»: la razón; a las
   que pueden tener arreglo (transporte, acompañante, costo, permiso) se les
