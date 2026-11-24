@@ -1115,7 +1115,7 @@
         async function pintarPanelTaller(tallerP) {
             if (!(await tallerP)) return;
             document.getElementById("progreso-alumno").hidden = true;
-            // Lo que practican solos: el reloj de la clase y el torneo de práctica de Pareo.
+            // Lo que practican solos: el reloj de la clase, el diagnóstico del curso y el torneo de práctica de Pareo.
             document.getElementById("practicas-taller").hidden = false;
             // Las grabaciones van aparte: si esa consulta falla, el calendario sale igual.
             // Las sesiones del curso dicen qué presentación va con cada grabación;
