@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261124034830
+# al-dia-con: 20261124160312
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -123,6 +123,7 @@ tabla  curso_contenido  rls=true
 tabla  datos_facturacion  rls=true
 tabla  desafios  rls=true
 tabla  desempates_cache  rls=true
+tabla  diagnostico_asesores  rls=true
 tabla  diagnostico_items  rls=true
 tabla  diagnostico_sesiones  rls=true
 tabla  diagnosticos_publicos  rls=true
@@ -1410,6 +1411,13 @@ columna  desafios.room_id  uuid
 columna  desempates_cache.clave  text
 columna  desempates_cache.datos  jsonb
 columna  desempates_cache.leido_en  timestamp with time zone
+columna  diagnostico_asesores.aciertos  smallint
+columna  diagnostico_asesores.hecho_en  timestamp with time zone
+columna  diagnostico_asesores.id  uuid
+columna  diagnostico_asesores.persona_id  uuid
+columna  diagnostico_asesores.por_clase  smallint[]
+columna  diagnostico_asesores.respuestas  smallint[]
+columna  diagnostico_asesores.version  smallint
 columna  diagnostico_items.alternas  jsonb
 columna  diagnostico_items.area  text
 columna  diagnostico_items.correcta  integer
@@ -3435,6 +3443,7 @@ funcion  detalle_mensual_profesor(p_profesor uuid, p_periodo date)  definer  ano
 funcion  detalle_para_mi(p_profesor uuid, p_detalle jsonb)  definer  anon=false  auth=false
 funcion  devolver_invitacion(p_profesor uuid)  definer  anon=false  auth=false
 funcion  diagnostico_armar()  definer  anon=true  auth=true
+funcion  diagnostico_asesores_enviar(p_version smallint, p_respuestas smallint[])  definer  anon=false  auth=true
 funcion  diagnostico_items_para_examen(p_ids text[])  definer  anon=false  auth=true
 funcion  diagnostico_responder(p_sesion uuid, p_item text, p_respuesta jsonb)  definer  anon=true  auth=true
 funcion  diagnostico_sesion_estado(p_sesion uuid)  definer  anon=true  auth=true
@@ -4289,6 +4298,7 @@ politica  desafios  desafios_insert  INSERT
 politica  desafios  desafios_select  SELECT
 politica  desafios  desafios_update  UPDATE
 politica  desafios  verificacion_en_dos_pasos  ALL  restrictiva
+politica  diagnostico_asesores  diagnostico_asesores_ver  SELECT
 politica  diagnosticos_publicos  diagnosticos_publicos_insert  INSERT
 politica  diagnosticos_publicos  diagnosticos_publicos_select  SELECT
 politica  diagnosticos_publicos  diagnosticos_publicos_update  UPDATE
@@ -5134,6 +5144,8 @@ indice  desafios  desafios_para_pendiente
 indice  desafios  desafios_pkey
 indice  desafios  desafios_room_id_fk
 indice  desempates_cache  desempates_cache_pkey
+indice  diagnostico_asesores  diagnostico_asesores_persona_idx
+indice  diagnostico_asesores  diagnostico_asesores_pkey
 indice  diagnostico_items  diagnostico_items_pkey
 indice  diagnostico_sesiones  diagnostico_sesiones_pkey
 indice  diagnostico_sesiones  diagnostico_sesiones_user_idx
@@ -6169,6 +6181,7 @@ grant  desafios  authenticated  SELECT
 grant  desafios  authenticated  TRIGGER
 grant  desafios  authenticated  TRUNCATE
 grant  desafios  authenticated  UPDATE
+grant  diagnostico_asesores  authenticated  SELECT
 grant  diagnostico_items  anon  DELETE
 grant  diagnostico_items  anon  INSERT
 grant  diagnostico_items  anon  REFERENCES
