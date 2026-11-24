@@ -2717,6 +2717,22 @@
                 if (result.temporal_error) {
                     avisoCrear([`La cuenta de ${result.email} quedó creada y se le mandó la invitación, pero SIN fecha de cierre: ${result.temporal_error}`], "text-red-600 dark:text-red-400");
                 }
+                /* Crear la cuenta no la suma a ningún paquete: con el acceso
+                   exigido, entra y ve todo tapado. Va debajo de lo de arriba,
+                   en rojo y con el enlace a Accesos, que es donde se arregla
+                   (js/acceso-del-alta.js). */
+                const sinAcceso = window.AccesoDelAlta ? await window.AccesoDelAlta.aviso(result, role) : "";
+                if (sinAcceso) {
+                    const p = document.createElement("p");
+                    p.className = "mt-2 font-semibold text-red-600 dark:text-red-400";
+                    p.textContent = sinAcceso + " ";
+                    const a = document.createElement("a");
+                    a.href = "accesos.html";
+                    a.className = "underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+                    a.textContent = "Ir a Accesos";
+                    p.append(a);
+                    crear("msg").append(p);
+                }
                 crear("form").reset();
                 pintarCrear();
                 loadUsers();
