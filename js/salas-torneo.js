@@ -127,10 +127,8 @@
       clase: "metro-sala", imagen: "/img/metropolitano-2026/logo.png", ancho: 900, alto: 397,
       pagina: "/metropolitano-2026.html",
       marca: true,
-      // Todavía no se entra (lo pidió el dueño el 12/11/2026): la ficha se ve
-      // con el candado y sus botones dicen «Próximamente» al tocarlos. Se
-      // quita esta línea para abrirla.
-      proximamente: true,
+      // Abierta desde el 24/11/2026 (estuvo con «🔒 Próximamente» desde el
+      // 12/11). Para volver a cerrarla: `proximamente: true`.
       fichas: [[/chess-results\.com\//i, "resultados", "Resultados en vivo"], [/bases-metropolitano-2026(-2)?\.pdf$/i, "bases"]],
     },
     // Las universidades, con su azul y su logo (css/universidades.css). Lo
