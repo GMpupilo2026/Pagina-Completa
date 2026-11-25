@@ -950,6 +950,45 @@ El examen de Torre lleva, además de sus 10 tácticas de 1500 a 1799:
 
 El tiempo del examen suma 2 minutos por cada una de rey y peón (31 en Torre).
 
+## El examen de Dama o Rey
+
+Decisión del dueño (24/11/2026): a las 10 tácticas de 1800 a 2099 se suman
+**la posición de Lucena** contra el servidor (5 minutos, obligatoria), **dos
+de «Aguanta»** (la única defensa) y **dos de «El Detective»** (¿qué jugada se
+acaba de hacer?). En total son 34 minutos.
+
+- **Lucena se arbitra con la tabla de finales de Lichess**
+  (`tablebase.lichess.ovh`, exacta hasta 7 piezas). El sitio no tiene tabla
+  propia para torres y peones, y Stockfish no sirve para decidir «todavía
+  gana». En cada jugada, `examen-mate` le pregunta a la tabla por la
+  posición: si ya no gana, «tablas»; si coronó ganando, «corona»; si no, el
+  negro juega la primera jugada de la lista de la tabla, que es la mejor. Solo
+  viaja la posición (ni nombre ni nada del alumno), y la tabla está en los
+  proveedores de `privacidad.html` (la política subió de fecha).
+- **Si la tabla no contesta** (dos intentos de 4 s), la pregunta queda
+  **«anulada» y cuenta como acertada**. Es un final obligatorio: perderlo por
+  culpa del servicio haría reprobar el examen entero.
+- **Las posiciones de Lucena no se inventan**: `herramientas/rangos-lucena.js`
+  arma las candidatas con la forma de Lucena (peones de b a g, el rey negro
+  cortado a dos columnas, la torre negra del otro lado) y se queda con las que
+  la tabla da ganadas, sin resolverse en la primera jugada (la mejor no
+  captura ni corona) y con dtz de 8 a 30. El resultado de la tabla queda en
+  `herramientas/rangos/lucena.json`, y el verificador lo vuelve a exigir sin
+  red. Probado contra la tabla real: con blancas perfectas se corona
+  construyendo el puente, y una jugada que suelta la victoria da tablas.
+- **«Aguanta»** entra solo con la defensa SOLA según Stockfish: la segunda
+  mejor pierde 2 peones (200 centipeones) o más, o recibe mate. Las 55 de los
+  niveles 3 y 4 cumplen. **«El Detective»** usa el nivel 2: cuatro opciones,
+  una sola posible (lo demostró `retro()` al generar el banco de Tipos), con
+  las opciones barajadas con una semilla del id para que el orden sea siempre
+  el mismo. Las dos tienen su forma compacta en el banco (`agu` y `det`).
+- `revisar_examen_rango()` sortea **dos de cada tipo propio del rango**
+  (`kp1`, `agu`, `det`) y suma 2 minutos por cada una.
+- **El banco de Dama o Rey se carga con su PR, no antes.** El banco que salió
+  con Alfil y Torre ya traía 40 tácticas de Dama o Rey; se cargó sin ellas,
+  para que nadie recibiera un examen de Dama sin Lucena antes de que
+  `examen-mate` supiera jugarla.
+
 ## Todos rinden los rangos que ya tienen
 
 Hasta el 18/11 los rangos se ganaban juntando puntos, y nadie había rendido un
