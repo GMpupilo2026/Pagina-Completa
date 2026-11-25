@@ -33,6 +33,65 @@
             <p id="intro" class="text-brand-500 dark:text-brand-300 mt-1">Los inscritos de cada comité de deportes en la próxima eliminatoria de los Juegos Deportivos y Paradeportivos Nacionales, con en qué paso del trámite va cada quien y si se le encontró actividad reciente en los torneos estudiantiles de chess-results.</p>
             <p id="error" class="hidden mt-3 rounded-xl bg-accent-100 text-brand-900 px-4 py-3 text-sm" role="alert"></p>
 
+            <section id="trayectoria" class="mt-6" aria-labelledby="trayectoria-titulo">
+                <h2 id="trayectoria-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Jugadores 2025–2027</h2>
+                <p class="text-sm text-brand-500 dark:text-brand-300 mt-1">Con qué comité jugó cada quien en 2025 y en 2026, con cuál está inscrito oficialmente para 2027 y en qué categoría, y su Elo de hoy. «Posibles 2027» son quienes jugaron en 2025 o 2026, todavía no están inscritos para 2027 y les da la edad.</p>
+                <ul class="text-sm text-brand-600 dark:text-brand-300 mt-2 list-disc pl-5 space-y-1">
+                    <li>La categoría sale de la edad que cumple en 2027 (Reglamento General, art. 19.1 f): U-12 de 7 a 12 años (nacidos de 2015 a 2020), U-16 de 13 a 16 (2011 a 2014) y U-20 de 17 a 20 (2007 a 2010). Se puede subir una categoría, nunca bajar (Normas de ajedrez 2027, art. 2.0).</li>
+                    <li>Quien juega con un comité distinto al de antes necesita pase cantonal o no convocatoria (art. 19.1 c), con cierre el viernes 4 de diciembre de 2026. Las inscripciones de ajedrez cierran el viernes 18 de diciembre de 2026, el congresillo es el miércoles 20 de enero de 2027 y la eliminatoria, del 4 al 7 de febrero de 2027.</li>
+                </ul>
+                <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+                    <div>
+                        <label for="tr-equipo" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Equipo (comité)</label>
+                        <select id="tr-equipo" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none"></select>
+                    </div>
+                    <div>
+                        <label for="tr-situacion" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Para 2027</label>
+                        <select id="tr-situacion" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                            <option value="">Oficiales y posibles</option>
+                            <option value="oficial">Oficiales 2027</option>
+                            <option value="posible">Posibles 2027</option>
+                            <option value="cambia">Cambian de comité</option>
+                            <option value="todos">Todos, también a quienes ya no les da la edad</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tr-categoria" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Categoría 2027</label>
+                        <select id="tr-categoria" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                            <option value="">Todas</option>
+                            <option value="U-12">U-12</option>
+                            <option value="U-16">U-16</option>
+                            <option value="U-20">U-20</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tr-orden" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Ordenar por</label>
+                        <select id="tr-orden" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                            <option value="nacional">Elo nacional</option>
+                            <option value="fide">Elo FIDE estándar</option>
+                            <option value="nombre">Nombre</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tr-buscar" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Buscar nombre o cédula</label>
+                        <input id="tr-buscar" type="search" autocomplete="off" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                    </div>
+                </div>
+                <p id="tr-cuenta" class="text-sm text-brand-600 dark:text-brand-300 mt-3" role="status" aria-live="polite"></p>
+                <div class="overflow-x-auto mt-2 bg-white dark:bg-brand-900 rounded-2xl shadow-md">
+                    <table id="tabla-trayectoria" class="w-full text-sm">
+                        <caption class="sr-only">Jugadores con su comité de 2025, 2026 y 2027, su Elo y sus cuentas en línea</caption>
+                        <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300">
+                            <tr><th scope="col" class="px-3 py-2">Jugador</th><th scope="col" class="px-3 py-2">Categoría 2027</th><th scope="col" class="px-3 py-2">2025</th><th scope="col" class="px-3 py-2">2026</th><th scope="col" class="px-3 py-2">2027 (oficial)</th><th scope="col" class="px-3 py-2 text-right">Elo nacional</th><th scope="col" class="px-3 py-2">FIDE (estándar · rápido · blitz)</th><th scope="col" class="px-3 py-2">Lichess</th><th scope="col" class="px-3 py-2">Chess.com</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p id="tr-lista" class="text-xs text-brand-500 dark:text-brand-300 mt-2"></p>
+            </section>
+
+            <h2 class="font-serif text-xl font-bold text-brand-800 dark:text-white mt-10">Inscripciones de Limón 2026 por comité</h2>
+
             <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mt-6 flex flex-wrap gap-3 items-end">
                 <div class="flex-1 min-w-[16rem]">
                     <label for="comite" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Comité de deportes</label>
@@ -42,7 +101,7 @@
             </div>
 
             <section id="general" class="mt-6" aria-labelledby="general-titulo">
-                <h2 id="general-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Los 41 comités</h2>
+                <h2 id="general-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Los comités</h2>
                 <p id="general-texto" class="text-sm text-brand-500 dark:text-brand-300 mt-1">Tus comités (<span id="mis-comites-nombres"></span>) van primero, marcados con ⭐. «Activos 2026» son los que se les encontró algún torneo estudiantil de chess-results en 2026 por su nombre: la ausencia no quiere decir que no jueguen, solo que no se les encontró ahí. «Elo Nacional» cuenta a quienes se encontraron, por su nombre, entre los menores de 20 años activos del Elo Nacional de la FCA, con su club.</p>
                 <div class="overflow-x-auto mt-3 bg-white dark:bg-brand-900 rounded-2xl shadow-md">
                     <table id="tabla-comites" class="w-full text-sm">
