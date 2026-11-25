@@ -92,8 +92,43 @@ no tapar la pieza. Afuera sigue siendo lo de siempre.
   casillas es elegible): primero el de la otra casilla, como en Lichess; si no
   llega a 4,5:1, el azul de la marca y luego negro o blanco
   (`_colorCoordsAdentro`).
-- Solo en los tableros de la clase (`externalCoords`). El resto del sitio sigue
-  con `js/coordenadas-tablero.js`, siempre afuera.
+- Al principio era solo de la clase. Desde el 24/11/2026 **vale en todo el
+  sitio**: ver la sección siguiente.
+
+### Afuera o adentro en toda la plataforma
+
+Se pidió que «coordenadas adentro o afuera» no fuera solo de la clase sino de
+todo el contenido. **Es la misma preferencia**, no una nueva: la misma clave
+(`clasesBoardCoordsAdentro_v1`, `"1"` = adentro) y la misma clase
+`html.coords-adentro`. Así el botón ⤢ de la clase y Configuración mandan sobre
+lo mismo, y lo elegido en un lado se ve en el otro. Dos preferencias habrían
+dejado al alumno con el tablero adentro en la clase y afuera en los ejercicios
+sin entender por qué.
+
+- **Se elige en Configuración**, tarjeta «Letras y números del tablero»
+  (`#coords-lugar-grid`, al lado de los colores de casilla), con una muestra de
+  la esquina de a1 en los colores elegidos. En la clase sigue el botón ⤢.
+- **`js/coordenadas-tablero.js` es quien la lee y la escribe** fuera de la
+  clase: `Coordenadas.lugar()` («afuera» o «adentro») y
+  `Coordenadas.fijarLugar(v)`. Al cargar, cualquier página con tablero pone
+  `html.coords-adentro` según la clave; y escucha el evento `storage`, así que
+  cambiarla en una pestaña repinta las demás. No lleva la cuenta de los
+  tableros: cada uno ya se repintaba al cambiar las clases de `<html>` (el modo
+  oscuro), y eso alcanza.
+- **Adentro, el ayudante usa la misma capa** (`.coord-marco`), no toca el
+  tablero: solo coloca cada etiqueta en la esquina de su casilla del borde
+  (`.coord-adentro`), más chica (8 a 12 px). Lee el nombre de la casilla igual
+  que afuera, así que girado, el 4×4 y el de cuatro jugadores salen bien.
+- **El color, contra la casilla que la lleva** (`colorAdentro`): primero el de
+  la casilla vecina del mismo borde (la del otro color), como en Lichess y en la
+  clase; si no llega a 4,5:1, el azul de la marca o negro o blanco.
+- **El margen de abajo (18 px) solo afuera**: adentro se le devuelve al tablero
+  el que tenía (`quitarAire`), para no dejar un hueco debajo.
+- Los PDF y las láminas de los cursos (`herramientas/lib/tablero-svg.js`) no
+  cambian: son documentos impresos, iguales para todos.
+- `verificar-coordenadas-fuera.js` lo mide en la portada, a 1200 y a 390 px:
+  cada letra y número dentro de su casilla, 4,5:1 contra ella, sin el margen, y
+  de vuelta afuera sin recargar. Y que el ayudante y la clase usen la misma clave.
 
 ### a1 es oscura
 
