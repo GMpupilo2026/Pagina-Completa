@@ -816,8 +816,9 @@ hacer, y la lista quedaba abajo de la pantalla.
   tipo. Antes de abrirlo se cargan los tipos que traen algo aparte (el
   maestro, rey y peón); si uno no carga, sus ejercicios quedan fuera hoy. El
   repaso no pisa `tipos_ultimo_v1`, que sigue siendo «el nivel que quedó a
-  medias» del hub. Repasar no vuelve a registrar nada: ya contó la primera
-  vez.
+  medias» del hub. Repasar no vuelve a registrar nada en `training_progress`:
+  ya contó la primera vez (sí cuenta para la racha: ver «Los repasos cuentan
+  para la racha»).
 - **Finales tiene la misma cola** (`entreno_finales_repaso_v1`):
   - un final perdido, o unas tablas cuando había que ganar, vuelve hoy mismo;
   - uno logrado con pista vuelve pronto;
@@ -989,7 +990,8 @@ navegador.
   es la de hoy, fija: lo que se vuelve a fallar queda para la próxima, no se
   repite en la misma sesión. **Repasar no vuelve a registrar el ejercicio en
   `training_progress`**: ya contó la primera vez, y contarlo de nuevo inflaría
-  lo que ve el profesor. «Saltar» en el repaso no lo reprograma.
+  lo que ve el profesor. Sí cuenta para la racha y la semana, aparte (ver «Los
+  repasos cuentan para la racha»). «Saltar» en el repaso no lo reprograma.
 - **El hub de Entrenamiento dice qué toca hoy** (`#hoy`, hasta tres cosas,
   cada una con cuántas son y a dónde lleva): los repasos vencidos de Temas, las
   líneas de Aperturas ya empezadas cuyo repaso venció (las nuevas no cuentan:
@@ -5229,3 +5231,48 @@ Al tocar esto, `node herramientas/verificar-todo.js entrenador-ia`. Rompiendo
 a propósito el permiso (`tengo_entrenador_ia` siempre true en el doble) o la
 conversión del puntaje a «desde las blancas», salta.
 
+## Los repasos cuentan para la racha
+
+Pasó el 24/11/2026: un alumno de PZ dijo que entrenaba dos veces al día y que
+no le salía nada. Tenía razón. Repasaba sus «Mates que te costaron» (al menos
+38 el 19/11 y 29 el 23/11, según su cola), pero repasar no escribía nada en
+`training_progress`, y de ahí salen la racha, la meta del día, «Esta semana»
+con sus barras y la semana sin entrenar. Veía la semana en cero, y el lunes
+23/11 perdió la mitad de sus puntos por «no entrenar». La misma tarjeta de
+«Hoy te toca» lo mandaba primero a repasar. Se rompía callado: cada pantalla
+contaba bien, pero se contradecían entre sí.
+
+- **El repaso no vuelve a `training_progress`** (ya contó la primera vez,
+  y contarlo de nuevo inflaría Informes, las tareas y los puntos por
+  ejercicio). Va a `public.entreno_repasos`: un repaso por ejercicio y por
+  día de Costa Rica. Lo garantiza el índice único `entreno_repasos_uno_por_dia`
+  (el repetido da 23505 y la página lo ignora), y el trigger
+  `interno.entreno_repasos_fijar` pone la hora y el día: desde la consola no
+  se anota un repaso en otro día. RLS igual que `training_progress` (cada uno
+  escribe lo suyo, con el acceso vigente; lo ven su profe, su supervisor y
+  administración), sin update ni delete.
+- **Lo anota `RepasoFallados.anotar()`** (`js/repaso-fallados.js`) cuando
+  el ejercicio ya estaba en la cola, con `EntrenoProgress.repaso()`. Así
+  cubre de una vez Temas, Mates, Visualización, Practicar, Tipos, Finales y
+  los ejercicios sin internet (`ACTIVIDAD`). La cola de la clase
+  (`clase_repaso_v1`) no anota: esas preguntas no son ejercicios de
+  Entrenamiento. Lo que entra a la cola por primera vez tampoco: ese intento
+  ya lo registró la página.
+- **La vista `public.entreno_constancia`** (`security_invoker`) junta
+  `training_progress` con los repasos. **No cuenta un repaso si ese mismo
+  ejercicio quedó en `training_progress` ese día** (`puzzle_id` o
+  `final_id`): en Finales, Tipos y Visualización, el primer acierto de uno
+  que se había fallado se registra como ejercicio normal y además es un
+  repaso. Sería el mismo esfuerzo contado dos veces.
+- **Leen de la vista solo las cuentas de constancia**: `progreso_dias_y_racha`
+  (días, racha y «hoy»; el total, los tipos y `por_actividad` siguen con
+  `training_progress`, porque de ahí salen las medallas), `entreno_mi_semana`,
+  `entreno_resumen_hoy` (con la clave nueva `repasos`), `entreno_mi_mes`,
+  `entreno_hoy_de_mis_alumnos`, `informes_inactivos` (quien solo repasa no
+  está inactivo) e `interno.dias_entrenados` (la semana sin entrenar). Lo
+  demás —Informes, tareas, el plan, puntos, `se_caen_del_plan`— no cambia.
+- No se recupera lo de antes: la cola guarda solo la última vez que se tocó
+  cada ejercicio, así que no hay forma de saber cuántos repasó cada día.
+- Migración `20261125040956_repasos_cuentan_para_la_racha.sql`. Lo revisa
+  `verificar-entreno-repaso.js`: el repaso de Temas y el de Mates se anotan
+  en `entreno_repasos`, y el primer intento no.

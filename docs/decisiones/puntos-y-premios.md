@@ -512,7 +512,9 @@ Migración `20261024172538_puntos_semana_sin_entrenar.sql`.
 
 - **La semana** es de lunes a domingo en hora de Costa Rica, la misma de los
   retos. **Un día cuenta** si tiene al menos un ejercicio en
-  `training_progress` (`interno.dias_entrenados()`). El reto «Cuatro días de
+  `training_progress` o un repaso en `entreno_repasos` (`interno.dias_entrenados()`,
+  sobre la vista `entreno_constancia`; antes del 25/11/2026 los repasos no
+  contaban, ver «Los repasos cuentan para la racha» en entrenamiento.md). El reto «Cuatro días de
   entrenamiento» pide 5 por día; aquí se eligió la vara más baja porque esto
   es un castigo, no un premio. La clase en vivo no cuenta como entrenar.
 - **Lo cobra la base, no la página**: pg_cron
