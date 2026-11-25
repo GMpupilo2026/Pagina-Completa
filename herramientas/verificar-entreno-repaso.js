@@ -6,7 +6,8 @@
      la primera no entra.
    - La cola se ofrece en la lista de temas, se abre, trae el que costó, y al
      repasarlo limpio se reprograma para más adelante. Repasar no vuelve a
-     registrar el ejercicio en training_progress (ya contó la primera vez).
+     registrar el ejercicio en training_progress (ya contó la primera vez):
+     va a entreno_repasos, que cuenta para la racha y la semana.
    - Tres repasos limpios seguidos lo sacan de la cola, con una marca y no un
      borrado (la cola se funde entre aparatos sumando fichas).
    - El hub dice qué toca hoy: la semana del plan del diagnóstico (primero,
@@ -47,6 +48,15 @@ function sinErrores(errores, pagina) {
 const diaCR = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
 const hoy = () => diaCR(Date.now());
 const inserts = (page) => page.evaluate(() => window.__inserts.filter((i) => i.tabla === "training_progress").length);
+// Los repasos van a entreno_repasos (cuentan para la racha y la semana, no
+// para Informes). El insert sale después de esperar la sesión: se espera.
+const repasos = (page) => page.evaluate(() => window.__inserts.filter((i) => i.tabla === "entreno_repasos").flatMap((i) => i.rows)
+  .map((r) => [r.activity, r.item, r.limpio]));
+async function esperarRepasos(page, n) {
+  try { await page.waitForFunction((n) => window.__inserts.filter((i) => i.tabla === "entreno_repasos").length >= n, n, { timeout: 5000 }); }
+  catch (e) { /* lo dice la comprobación de abajo */ }
+  return repasos(page);
+}
 
 async function temas(browser) {
   console.log("\n=== Ejercicios por tema: la cola de «Repasar fallados» ===");
@@ -83,6 +93,8 @@ async function temas(browser) {
   const ficha = await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k))[id], [CLAVE, fallado]);
   igual("repasado limpio, vuelve más adelante", ficha.vence > hoy(), "true");
   igual("y no se registra otra vez en training_progress", (await inserts(page)) - antes, "0");
+  igual("pero el repaso se anota en entreno_repasos (cuenta para la racha), y el primer intento no",
+    await esperarRepasos(page, 1), [["temas", fallado, true]]);
   await page.click("#fin-ejercicio .primary");   // «Siguiente ejercicio →»: ya no salta solo
   await page.waitForFunction(() => document.getElementById("celebration").checkVisibility(), { timeout: 5000 });
   igual("al terminar, «¡Repaso terminado!»",
@@ -152,6 +164,8 @@ async function mates(browser) {
   igual("repasado limpio, vuelve más adelante",
     await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k))[id].vence, [CLAVE_M, fallado]) > hoy(), "true");
   igual("y no se registra otra vez", (await inserts(page)) - antes, "0");
+  igual("pero el repaso de Mates se anota en entreno_repasos",
+    await esperarRepasos(page, 1), [["mates", fallado, true]]);
   await page.click("#fin-ejercicio .primary");   // «Siguiente ejercicio →»: ya no salta solo
   await page.waitForFunction(() => document.getElementById("celebration").checkVisibility(), { timeout: 5000 });
   igual("al terminar, «¡Repaso terminado!» y sin «volver a empezar»", await page.evaluate(() =>
