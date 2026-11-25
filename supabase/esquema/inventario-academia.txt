@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261125171718
+# al-dia-con: 20261125181625
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -182,6 +182,7 @@ tabla  interno.rango_examen_banco  rls=false
 tabla  interno.salud_base  rls=true
 tabla  jde_eventos  rls=true
 tabla  jdn_correcciones  rls=true
+tabla  jdn_equipos_plan  rls=true
 tabla  jdn_inscripciones  rls=true
 tabla  jdn_jugadores  rls=true
 tabla  jdn_partidas  rls=true
@@ -1915,6 +1916,15 @@ columna  jdn_correcciones.edicion  text
 columna  jdn_correcciones.id  bigint
 columna  jdn_correcciones.nombre  text
 columna  jdn_correcciones.nota  text
+columna  jdn_equipos_plan.actualizado  timestamp with time zone
+columna  jdn_equipos_plan.categoria  text
+columna  jdn_equipos_plan.comite  text
+columna  jdn_equipos_plan.destino  text
+columna  jdn_equipos_plan.equipo  smallint
+columna  jdn_equipos_plan.identificacion  text
+columna  jdn_equipos_plan.owner_id  uuid
+columna  jdn_equipos_plan.rama  text
+columna  jdn_equipos_plan.tablero  smallint
 columna  jdn_inscripciones.categoria  text
 columna  jdn_inscripciones.comite  text
 columna  jdn_inscripciones.edicion  text
@@ -1979,6 +1989,9 @@ columna  jdn_trayectoria.comite_2026  text
 columna  jdn_trayectoria.comite_2027  text
 columna  jdn_trayectoria.elo_lista  text
 columna  jdn_trayectoria.elo_nacional  integer
+columna  jdn_trayectoria.equipo_2026  smallint
+columna  jdn_trayectoria.estado_2025  text
+columna  jdn_trayectoria.estado_2026  text
 columna  jdn_trayectoria.estado_2027  text
 columna  jdn_trayectoria.fide_blitz  integer
 columna  jdn_trayectoria.fide_estandar  integer
@@ -1988,6 +2001,7 @@ columna  jdn_trayectoria.identificacion  text
 columna  jdn_trayectoria.lichess  text
 columna  jdn_trayectoria.nacimiento  date
 columna  jdn_trayectoria.nombre  text
+columna  jdn_trayectoria.rama  text
 columna  jdn_trayectoria.titulo  text
 columna  justificaciones_ausencia.adjuntos  jsonb
 columna  justificaciones_ausencia.created_at  timestamp with time zone
@@ -4502,6 +4516,7 @@ politica  jdn_correcciones  jdn_correcciones_admin_borra  DELETE
 politica  jdn_correcciones  jdn_correcciones_admin_cambia  UPDATE
 politica  jdn_correcciones  jdn_correcciones_admin_crea  INSERT
 politica  jdn_correcciones  jdn_correcciones_con_herramienta  SELECT
+politica  jdn_equipos_plan  jdn_equipos_plan_propio  ALL
 politica  jdn_inscripciones  jdn_inscripciones_con_herramienta  SELECT
 politica  jdn_jugadores  jdn_jugadores_con_herramienta  SELECT
 politica  jdn_partidas  jdn_partidas_con_herramienta  SELECT
@@ -5396,6 +5411,7 @@ indice  jde_eventos  jde_eventos_anio_fase_idx
 indice  jde_eventos  jde_eventos_pkey
 indice  jdn_correcciones  jdn_correcciones_pkey
 indice  jdn_correcciones  jdn_correcciones_una
+indice  jdn_equipos_plan  jdn_equipos_plan_pkey
 indice  jdn_inscripciones  jdn_inscripciones_edicion_comite
 indice  jdn_inscripciones  jdn_inscripciones_pkey
 indice  jdn_jugadores  jdn_jugadores_pkey
@@ -6601,6 +6617,10 @@ grant  jdn_correcciones  authenticated  REFERENCES
 grant  jdn_correcciones  authenticated  SELECT
 grant  jdn_correcciones  authenticated  TRIGGER
 grant  jdn_correcciones  authenticated  UPDATE
+grant  jdn_equipos_plan  authenticated  DELETE
+grant  jdn_equipos_plan  authenticated  INSERT
+grant  jdn_equipos_plan  authenticated  SELECT
+grant  jdn_equipos_plan  authenticated  UPDATE
 grant  jdn_inscripciones  authenticated  REFERENCES
 grant  jdn_inscripciones  authenticated  SELECT
 grant  jdn_inscripciones  authenticated  TRIGGER
@@ -6617,9 +6637,7 @@ grant  jdn_resultados  authenticated  TRIGGER
 grant  jdn_tableros  authenticated  REFERENCES
 grant  jdn_tableros  authenticated  SELECT
 grant  jdn_tableros  authenticated  TRIGGER
-grant  jdn_trayectoria  authenticated  REFERENCES
 grant  jdn_trayectoria  authenticated  SELECT
-grant  jdn_trayectoria  authenticated  TRIGGER
 grant  justificaciones_ausencia  authenticated  REFERENCES
 grant  justificaciones_ausencia  authenticated  SELECT
 grant  justificaciones_ausencia  authenticated  TRIGGER

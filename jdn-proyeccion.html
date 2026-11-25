@@ -52,6 +52,7 @@
                             <option value="oficial">Oficiales 2027</option>
                             <option value="posible">Posibles 2027</option>
                             <option value="cambia">Cambian de comité</option>
+                            <option value="traslado">Tuvieron pase cantonal o no convocatoria</option>
                             <option value="todos">Todos, también a quienes ya no les da la edad</option>
                         </select>
                     </div>
@@ -88,6 +89,34 @@
                     </table>
                 </div>
                 <p id="tr-lista" class="text-xs text-brand-500 dark:text-brand-300 mt-2"></p>
+            </section>
+
+            <section id="equipos" class="mt-10" aria-labelledby="equipos-titulo">
+                <h2 id="equipos-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Posibles equipos 2027</h2>
+                <p class="text-sm text-brand-500 dark:text-brand-300 mt-1">Por comité, categoría y rama: los cuatro de más Elo nacional en el Equipo 1, los cuatro siguientes en el Equipo 2, y así. Entran los oficiales de 2027 y los posibles, con su último comité y por equipos o individual según jugaron la última vez. Mueve a quien quieras (de tablero, de equipo, a individual, de rama o una categoría arriba): tus ajustes quedan guardados en tu cuenta y solo los ves tú. «Todos los comités» ordena los equipos de la categoría de más fuerte a menos, para estudiar a los rivales.</p>
+                <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mt-3 grid gap-3 sm:grid-cols-3 items-end">
+                    <div>
+                        <label for="eq-comite" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Comité</label>
+                        <select id="eq-comite" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none"></select>
+                    </div>
+                    <div>
+                        <label for="eq-categoria" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Categoría</label>
+                        <select id="eq-categoria" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                            <option value="U-12">U-12</option>
+                            <option value="U-16" selected>U-16</option>
+                            <option value="U-20">U-20</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="eq-rama" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Rama</label>
+                        <select id="eq-rama" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
+                            <option value="abierta">Abierta</option>
+                            <option value="femenina">Femenina</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="eq-contenido" aria-live="polite"></div>
+                <p class="text-xs text-brand-500 dark:text-brand-300 mt-3">La rama sale del informe de 2026 (abierta si no se sabe); el de 2025 no la trae. Una mujer puede jugar en la rama abierta: muévela si es el caso.</p>
             </section>
 
             <h2 class="font-serif text-xl font-bold text-brand-800 dark:text-white mt-10">Inscripciones de Limón 2026 por comité</h2>
@@ -136,6 +165,7 @@
     <script src="js/hora-cr.js"></script>
     <script src="js/main.js"></script>
     <script src="js/jde-datos.js"></script>
+    <script src="js/jdn-equipos.js"></script>
     <script src="js/jdn-proyeccion.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
