@@ -181,7 +181,7 @@ async function pruebaEvento(browser) {
   console.log("\n=== La nota de un adjunto ===");
   await page.click('[data-ficha="rondas"]');
   await P.anotar(page, "1-0");
-  await page.click("#pi-adjunto");
+  await P.clicEnMenu(page, "#pi-adjunto");
   await page.waitForSelector(dialogo);
   await page.fill(dialogo + ' [name="arbitro"]', "PRUEBA ADJUNTA");
   await page.click(dialogo + " [data-avisos-aceptar]");
@@ -236,6 +236,13 @@ async function pruebaEvento(browser) {
   await page.click("#pi-evento-certificados");
   const cert = await page.$$eval("#pi-firmas .pi-diploma", (l) => l.map((d) => d.textContent));
   ok(cert.length === 2 && cert.every((x) => /Certificado de arbitraje/.test(x)) && cert.some((x) => /PRUEBA ÁRBITRA.*fue árbitro principal de/.test(x)), "uno por árbitro, con su cargo", JSON.stringify(cert).slice(0, 300));
+  // El logo de Ajedrez Integral al pie de cada uno, a la vista al imprimir (se mide, no se mira la clase).
+  await page.emulateMedia({ media: "print" });
+  await page.waitForFunction(() => [...document.querySelectorAll("#pi-firmas img")].every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
+  const logosCert = await page.$$eval("#pi-firmas .pi-diploma", (l) => l.map((d) => { const i = d.querySelector("img.pi-diploma-logo");
+    return !!i && /img\/marca-agua-ajedrez-integral\.png$/.test(i.src) && i.alt === "Ajedrez Integral" && i.complete && i.naturalWidth > 0 && i.checkVisibility() && i.getBoundingClientRect().width > 80 && Number(getComputedStyle(i).opacity) === 1; }));
+  await page.emulateMedia({ media: "screen" });
+  ok(logosCert.length > 0 && logosCert.every(Boolean), "cada certificado de árbitro lleva al pie el logo de Ajedrez Integral, a la vista al imprimir", JSON.stringify(logosCert));
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.click("#pi-evento-cartel");
   await page.waitForSelector(confirmar);

@@ -2575,6 +2575,23 @@ preguntaron cuatro cosas y eligió:
   día, `js/arbitro-seminario/contenido.js`), preguntas con tiempo (quién
   contestó qué) y el examen de práctica de 25 preguntas con su nota sobre 100
   (se aprueba con 80).
+- **Cómo se ven (18/11/2026):** el dueño pidió que las diapositivas se vieran
+  como las del seminario de asesores (Formación Ajedrez). Se dibujan en HTML
+  con el mismo diseño de `herramientas/formacion-laminas.js`: 16:9, franja azul
+  #1d5c99 con la sección y el título, tarjetas blancas con ícono y la portada
+  azul mientras el instructor no proyecta nada. Todo se mide en `cqw`, así que
+  la lámina escala entera; si un texto no cabe, `ajustar()` baja la letra
+  (hasta el 70 %). En una pantalla de menos de 600 px la lámina deja el 16:9 y
+  se apila con letra legible. Las preguntas usan la misma franja.
+- **El instructor de la sala de administración (18/11/2026):** el dueño pidió
+  que se viera como «IA Oscar Angulo Cubero», con el avatar del profe Oscar,
+  y que el avatar fuera cambiando. `seminario_salas_para_mi` devuelve ese
+  nombre cuando quien abrió la sala es administración
+  (migración `…_seminario_instructor_ia.sql`); las salas de un organizador
+  siguen con el nombre de su perfil. La página, al ver ese nombre, pone el
+  avatar (`js/avatar-profe-oscar.js`, siempre los dibujos del profe Oscar) en
+  la tarjeta de la sala, en la cabecera y en la portada, y cambia de pose cada
+  6 s con un fundido; con «reducir movimiento» elige una al azar y no cambia.
 
 **Todo pasa en `arbitro.html`**, en la sección «Sala de seminario»
 (`js/arbitro-seminario.js`, `css/arbitro-seminario.css`): el árbitro la ve
@@ -2633,3 +2650,227 @@ pedir entrar, la diapositiva con su tablero, contestar, el examen con su nota
 exacta) y como instructor (abrir, dejar entrar con el nombre literal,
 proyectar, lanzar sin la buena y revelar la buena ya barajada). Rompiendo a
 propósito lo que recuerda como buena al barajar, salta.
+
+## Los seminarios de arbitraje
+
+El dueño lo pidió el 23/11/2026, después de cursar un seminario de árbitros
+FIDE en el aula virtual de otra escuela: una plataforma propia para dar **sus**
+seminarios de arbitraje a gente de afuera, con un espacio de prácticas. Se
+decidió con él:
+
+- **Participantes de afuera** que se inscriben y reciben acceso. No hay
+  pasarela de pago, por decisión suya: se paga por SINPE y se verifica a mano,
+  como la inscripción del Metropolitano.
+- **Prácticas:** casos de reglamento que se corrigen solos, cálculos de
+  Elo, desempates y normas con números al azar, parear un suizo a mano
+  (`PareoMotor.comprobar`) y retos de reloj (`RelojPractica`).
+- **Contenido:** la base del curso Árbitro Nacional, más las presentaciones
+  propias del docente en PDF.
+- **Cuatro etapas, cada una con su PR:** 1, la base (esta); 2, la inscripción;
+  3, las prácticas; 4, el examen final (sobre los exámenes de seguimiento).
+
+**No es la sala de seminario de `arbitro.html`** (la sección de arriba): aquella
+es una sala en vivo que abre un instructor y a la que se entra por sala de
+espera. Esto es un seminario con fechas, programa, clases y participantes con
+acceso. Por eso los nombres: `seminarios`, `seminario_clases` y
+`seminario_inscritos` (`seminario_participantes` ya era de la sala), y las
+funciones empiezan con `seminarios_`, en plural. Lo que se pidió como «tabla
+`seminario_participantes`» es `seminario_inscritos`.
+
+**El diseño es de Ajedrez Integral:** no se copió ningún texto, diapositiva ni
+diseño de la otra escuela.
+
+### El acceso es una fila de `seminario_inscritos`, no una licencia
+
+Se pensó en usar `licencias_herramientas`, como las herramientas de un
+árbitro, y se descartó:
+
+- Una licencia es de una **herramienta del catálogo** (`js/herramientas-arbitraje.js`),
+  con un id fijo. Un seminario es un evento: hay uno nuevo cada vez, con sus
+  fechas, y no va en la vitrina.
+- Una licencia dada (`otorgada_por`) vale **solo mientras quien la dio tenga la
+  suya** (`interno.herramienta_propia`). Un seminario no depende de la licencia
+  de nadie.
+- El candado de las herramientas (página, Edge Functions, worker) pregunta
+  `tengo_herramienta(id)`: meter ahí los seminarios mezclaba dos cosas que no
+  tienen nada que ver.
+
+`seminario_inscritos` (seminario, persona, `hasta`, nota, quién lo dio) es lo
+que da el permiso:
+
+- Sin política de escritura: la escriben `seminarios_acceso_dar()` (si ya
+  estaba, le cambia la fecha de corte; vuelve a **leer** la fila) y
+  `seminarios_acceso_quitar()`, solo administración, con `coalesce`.
+- Lleva el trigger de la bitácora (la columna es `persona_id`, que
+  `interno.auditar()` ya reconoce como «sobre quién») y está en `VIGILADAS`.
+- `hasta` nulo es sin fecha de corte; el día cuenta en hora de Costa Rica.
+
+### Quién ve qué (migración `seminarios_base`)
+
+- **`interno.seminarios_mios()`**: los seminarios donde quien llama tiene el
+  acceso vigente y que **no están en borrador**. Es el conjunto, una vez, y lo
+  usan las políticas de las tablas y del bucket.
+- `seminarios` y `seminario_clases`: los lee administración o quien está en el
+  seminario; los escribe **solo administración**, directamente (políticas con
+  `soy_admin()`), porque no reparten ningún permiso.
+- `seminario_inscritos`: cada quien su fila (para saber hasta cuándo);
+  administración, todas. Los nombres de los participantes los da
+  `seminarios_inscritos_de()`, solo a administración.
+- **Estados:** borrador (solo administración), publicado (lo ven los
+  participantes), terminado (sigue visible, con las grabaciones).
+- **Todo lo que es de profesores vale para administración**: acá no hay nada
+  de profesores; el seminario lo arma administración y lo da quien el dueño
+  ponga como docente (un texto en cada clase, no una cuenta).
+
+### La cuenta del participante es una cuenta de árbitro
+
+La gente de afuera entra con la **cuenta de árbitro** de siempre (rol
+`arbitro`, usuario y contraseña, sin correo, nada de la Academia: ver «Las
+cuentas de árbitro»). Lo que cambió para eso:
+
+- **`arbitro-cuentas`, acción `crear`, acepta `seminario` (y `hasta`).** Con
+  seminario, la cuenta puede nacer **sin herramientas**; el acceso lo da
+  `seminarios_acceso_dar()` **con el token de quien llama**, así que solo
+  administración puede, y si la base dice que no, la cuenta se borra (nace
+  entera o no nace). Sin seminario, sigue exigiendo al menos una herramienta.
+- **`js/acceso-vigente.js`** lleva la lista `FUERA_DE_LA_ACADEMIA`
+  (`seminario.html`): páginas que exigen sesión pero cuyo acceso decide su
+  propia tabla. Ahí no se tapa nada por el acceso de la Academia y la cuenta de
+  árbitro se queda (antes la mandaba a `arbitro.html`). Sigue cambiando sus
+  enlaces de «Academia» por su panel.
+- **`arbitro.html`** pinta «Mis seminarios» (los suyos vigentes y publicados,
+  cruzados con su propia fila de `seminario_inscritos`), y no dice «Todavía no
+  tienes herramientas» a quien solo tiene un seminario.
+- Un alumno o un profesor de la Academia también puede estar en un seminario:
+  `seminario_inscritos` apunta a cualquier cuenta.
+
+### Las diapositivas
+
+**Las propias del docente:** cada clase puede llevar un PDF partido en una
+imagen por página.
+
+- El partido es **una sola copia**, `js/pdf-diapositivas.js`
+  (`PdfDiapositivas.partir`): pdf.js a 1600 px, WebP (o JPG), con el texto de
+  cada página. Se sacó de `js/clase-presentacion.js`, que ahora lo usa también
+  (ver «La presentación de la clase» en clase-en-vivo.md).
+- Van al bucket privado **`seminarios`**, en
+  `<seminario>/<clase>/<versión>/<n>.webp`. Volver a subir el PDF cambia la
+  versión (`pdf_carpeta`) y después borra la anterior: un participante que
+  tenía la página abierta no ve una mezcla de las dos.
+- La política deja ver **todas** las del seminario a quien está en él (la
+  carpeta de primer nivel tiene que estar en `seminarios_mios()`), no solo la
+  que se proyecta como en la clase en vivo: acá no hay nada que adelantar. Sube
+  y borra solo administración.
+- La página las firma por una hora (`createSignedUrls`) y pone cada imagen
+  recién al mostrarla.
+
+**Sin PDF propio, las del curso:** la clase guarda el tema del curso Árbitro
+Nacional del que parte (`leccion`: el nombre del `.pptx` de
+`cursos/recursos/arbitro-nacional/` sin la extensión). La lista sale de
+`js/seminario-temas.js`, que **arma** `herramientas/seminario-temas.js` desde
+`herramientas/cursos/arbitro-nacional.json` (que no se publica) y no se edita a
+mano. El `.pptx` lo pinta `VistaPrevia.pintarPptx` (js/vista-previa.js), lámina
+por lámina.
+
+- El `.pptx` está detrás del candado del worker, que pregunta
+  `puede_bajar('arbitro-nacional', true)`. Una cuenta de árbitro no tiene el
+  acceso a la Academia, así que **`puede_bajar()` suma
+  `interno.seminario_material_mio()`**: sí al material de un curso que usa
+  alguna clase de un seminario donde la persona está. Solo ese curso, y solo
+  mientras su acceso al seminario esté vigente.
+
+**El visor** (`js/seminario-visor.js`): un `<dialog>` con una diapositiva a la
+vez, «Anterior» / «Siguiente», «Ir a la diapositiva», pantalla completa y el
+aviso «Diapositiva n de N» para el lector de pantalla. Flechas, Inicio y Fin;
+Esc cierra y el foco vuelve al botón que lo abrió. En las del PDF, el texto de
+cada página va debajo, desplegable.
+
+### Las páginas
+
+**`seminario.html#<id>`** (sesión; `js/seminario.js`): el encabezado con
+título, fechas, docentes (los de las clases) y zona horaria; la tarjeta del
+Zoom; el aviso de asistencia; el programa por día en una tabla y las clases
+como tarjetas con sus diapositivas, su grabación y sus enlaces (solo los
+`https`); y «Prácticas» y «Examen final» apagados, con «Pendiente» (sin `href`,
+alcanzables con Tab). Sin `#id`, lista los seminarios que la cuenta puede ver
+(si es uno solo, lo abre). Va sin burbuja, sin aviso de partida y sin aviso del
+profe, como `arbitro.html`.
+
+- **Las horas:** cada clase se escribe en la **zona del seminario**
+  (`zona_horaria`, porque un seminario puede ser para otro país). La página
+  busca el momento que marca esa hora en esa zona y lo muestra también en hora
+  de Costa Rica (una segunda columna; si la zona es la de Costa Rica, una
+  sola). Con eso no importa la zona de la computadora de quien mira.
+
+**`seminarios-admin.html`** (`js/seminarios-admin.js`, en `js/paginas-admin.js`,
+sección Herramientas): crear y editar el seminario, sus clases (con el
+selector de temas del curso), subir o quitar el PDF de cada clase, pegar la
+grabación y los enlaces («Título | https://…», uno por línea), y quién entra:
+buscar una cuenta que ya existe y darle acceso, o crearle una cuenta de
+árbitro con el seminario ya puesto, con el mensaje listo para copiar o mandar
+por WhatsApp (no sale ningún correo). Borrar una clase o el seminario borra
+también sus diapositivas.
+
+### Lo que queda listo para las etapas 2 y 3
+
+- **Etapa 2, la inscripción con comprobante SINPE:** la pantalla pública del
+  formulario y su tabla de solicitudes son lo nuevo. Al verificar el pago,
+  administración crea la cuenta con `arbitro-cuentas` (`crear` con `seminario`
+  y `hasta`, sin herramientas) o, si la persona ya tiene cuenta, llama a
+  `seminarios_acceso_dar(seminario, persona, hasta, nota)`; la nota sirve para
+  anotar el comprobante. Un seminario publicado ya es lo que se le enseña.
+- **Etapa 3, las prácticas:** el lugar está en `seminario.html`
+  (`#practicas-tarjeta`, hoy apagada). Quién puede practicar es la misma
+  pregunta, `interno.seminarios_mios()`; los intentos irán en una tabla propia
+  con `seminario_id` y `persona_id`, con su política armada sobre ese conjunto.
+- **Etapa 4, el examen final:** `#examen-tarjeta`, sobre `js/examen-banco.js`
+  y `responder_examen` / `cerrar_examen`, con el banco de `js/arbitraje-items.js`.
+
+`verificar-seminarios.js` lee las promesas de la migración (sin escritura en
+`seminario_inscritos`, funciones con `coalesce` y su `revoke`, el bucket por
+seminario, `puede_bajar()`, la bitácora), que `js/seminario-temas.js` esté al
+día con su generador, y abre las dos páginas con un Supabase de mentira que
+filtra: el participante (las horas en Costa Rica desde una computadora en
+Tokio, el nombre raro literal, el enlace que no es https fuera, el visor con
+el teclado, el `.pptx` del curso de verdad, que `acceso-vigente.js` no lo saque),
+el que no tiene acceso, «Mis seminarios» en `arbitro.html` y la pantalla de
+administración. Rompiendo a propósito la política del bucket, el regreso de
+`acceso-vigente.js` o el `textContent` del título, salta.
+
+## El panel de arbitraje
+
+El dueño lo pidió el 23/11/2026, con una captura del encabezado del sitio: «que el acceso para el instructor y los árbitros lo puedan hacer desde la Academia, que al iniciar sesión les abra todo lo relacionado a arbitraje», con una presentación elegante, de movimientos suaves y finos. Se le preguntó y eligió:
+
+- **Instructor:** administración **y** cada organizador, es decir, quien puede dar herramientas (`arbitros_puedo_dar()` no vacío), como en la sala de seminario en vivo.
+- **Al entrar:** directo al panel de arbitraje, también el instructor. Desde ahí, «Ir a la Academia» lo lleva a su panel de siempre.
+
+**Cómo llega cada uno.** El «Academia» del encabezado público lleva a `clases.html`, y la guardia de sesión manda al login con `next=clases.html`. `js/login.js` (`panelDeEntrada()`), justo antes de salir, hace dos preguntas a la base: el rol y `arbitros_puedo_dar()`. Si es una cuenta de árbitro o alguien que instruye, cambia el destino por `arbitro.html`.
+
+- Solo cuando el destino es el panel de la Academia. Si venía de otra página (una herramienta, un seminario), vuelve a esa.
+- Si la pregunta falla, va a la Academia como siempre.
+- No es un permiso: el panel de la Academia sigue abierto para quien instruye, y una cuenta de árbitro igual termina en su panel por `js/acceso-vigente.js`.
+- Quien ya tenía la sesión abierta y aprieta «Academia» llega a la Academia: el cambio es al iniciar sesión.
+
+**`arbitro.html` es el panel de las dos cuentas** (el nombre del archivo se quedó; en las migas se llama «Panel de arbitraje»):
+
+- **Encabezado:** el saludo, el rol («Árbitro», «Instructor» o «Administración»), «Ir a la Academia» (no para la cuenta de árbitro) y «Cerrar sesión».
+- **La barra de secciones,** fija debajo del encabezado, con una píldora por cada sección que se ve. La sección que se está leyendo queda marcada (`aria-current`, con IntersectionObserver).
+- **Las secciones, en este orden:**
+  - **Seminarios:** los suyos; administración ve todos, también los borradores, con «Administrar los seminarios».
+  - **Gestión:** solo quien instruye. «Mis árbitros», la vitrina y la Academia para todos; «Seminarios de arbitraje» y «Licencias» solo para administración, porque esas páginas no dejarían entrar a un organizador.
+  - **Sala en vivo:** la sala de seminario, que decide sola si mostrarse.
+  - **Herramientas:** al final, porque administración tiene más de veinte.
+
+**El movimiento** (`css/panel-arbitraje.css`), fino y nunca obligatorio:
+
+- Las tarjetas suben 10 px con un fundido al entrar en pantalla, una detrás de otra (60 ms entre una y otra). Al pasar el puntero o el foco, se elevan 3 px con una sombra más honda.
+- El contenido solo se esconde para animarlo si el programa puso `pa-mueve` en `<html>`. Sin el programa, todo está a la vista.
+- Con «reducir movimiento» o con el Modo Adaptado no se anima nada. Tampoco hay desplazamiento suave: `styles.css` lo pone en todo el sitio, y acá se apaga.
+- Los colores son los del tema (`--c-brand-*`, `--c-accent-*`), los mismos pares ya medidos del sitio: siguen al tema elegido y al modo oscuro.
+
+`verificar-panel-arbitraje.js` comprueba:
+
+- los tres roles: lo que ve cada uno, lo que no se le ofrece a un organizador, la barra y su marca, que nada quede transparente y que con «reducir movimiento» nada se esconda ni se anime;
+- el login: administración, un organizador y una cuenta de árbitro van al panel de arbitraje; un profesor sin licencias, a la Academia; y quien venía de otra página vuelve a esa.
+
+Rompiendo a propósito la redirección del login o la condición del movimiento, salta.

@@ -1055,6 +1055,39 @@ WhatsApp escribir.
   caída no pueden dejar fuera a todos los que sí pagaron.
 - **La pantalla es solo la cara: el candado está en la base** (ver abajo).
 
+### Crear la cuenta no da acceso: la pantalla lo avisa
+
+**Ninguna de las puertas de alta suma al alumno a un paquete** (`create-student`,
+`inscribir-alumno`, «Crear cuenta nueva» de `admin-manage-users`). Con el
+acceso exigido, la cuenta nueva entra, ve la Academia **tapada** y la base le
+rechaza todo lo que guarda (42501 en `platform_activity_log` y
+`training_state`). El 23/11/2026 llegó como «algunos alumnos reportan
+problemas para ingresar»: el ingreso funcionaba, pero seis alumnos creados
+desde el 18/11 no estaban en ningún paquete y llevaban días así. Para
+encontrarlo hubo que ir a los registros de Supabase; nada en la pantalla lo
+decía.
+
+- **`js/acceso-del-alta.js` lo dice al terminar el alta**, en las dos
+  pantallas: la caja compartida (`js/alta-alumno.js`: formularios, alumno
+  nuevo) y «Crear cuenta nueva» de `admin.js`, que además enlaza a Accesos.
+  Con un aviso corto que se va solo no basta: si hay que avisar, va en un
+  diálogo que hay que cerrar.
+- **La regla no copia `acceso_vigente()`.** Una cuenta recién creada no puede
+  tener paquete ni cuenta de cobro: esas se ponen después. Lo único que trae
+  al nacer es la fecha de cierre de una cuenta temporal (`vence`). Así que:
+  acceso exigido (`mi_acceso().exigido`, que lo contesta a cualquiera) +
+  alumno + sin `vence` = sin acceso. No avisa a una cuenta que ya existía
+  (`ya_tenia_cuenta`): esa pudo tener su paquete.
+- **Si la pregunta falla, no avisa**, igual que `acceso-vigente.js` no tapa:
+  un aviso falso mandaría a arreglar algo que está bien.
+- **Los paquetes se llenan**: casi todos estaban con los cupos completos, así
+  que sumar a alguien pide subirle los cupos al paquete primero
+  (`paquete_guardar()`, y después `paquete_set_alumnos()` con la UNIÓN).
+- Verificadores: `verificar-aviso-alta-sin-acceso.js` (la regla, y que toda
+  página que carga una pantalla de alta cargue antes el módulo: sin él no avisa
+  y no da error) y `verificar-alumno-sin-correo.js` («Con el acceso exigido, el
+  alta avisa que quedó sin acceso», en la página de verdad).
+
 ### El candado de verdad: políticas RESTRICTIVAS
 
 `public.acceso_vigente()` contesta lo mismo que `mi_acceso()` —de hecho

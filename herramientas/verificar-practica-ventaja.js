@@ -50,7 +50,7 @@ console.log("\nLas puertas de los puntos");
 const resumen = leer("js/resumen-clase.js");
 ok(/sb\.rpc\("ventajas_perdidas", args\)/.test(resumen), "los puntos de la clase piden ventajas_perdidas");
 ok(/sb\.rpc\("ventajas_perdidas_del_mes", args\)/.test(leer("js/puntos-clase.js")), "los del mes piden ventajas_perdidas_del_mes");
-const sesion = leer("js/sesion.js");
+const sesion = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
 const lectura = (sesion.match(/RPC_DE_LECTURA = new Set\(\[([\s\S]*?)\]\)/) || [])[1] || "";
 ok(/"ventajas_perdidas"/.test(lectura) && /"ventajas_perdidas_del_mes"/.test(lectura), "«Ver como alumno» las deja pasar como lectura");
 

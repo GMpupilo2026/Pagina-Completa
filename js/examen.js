@@ -553,11 +553,12 @@ function prepararLinea(it) {
     `La línea tiene ${jugadas.length} jugadas en total. Da las tuyas: no hay pistas y no se puede deshacer.` + empieza;
 }
 
-/* Un mate contra el rey solo (examen de rango Caballo): no se contesta, se
-   juega. Cada jugada va a la Edge Function examen-mate, que la valida,
-   contesta con la defensa del rey y anota el resultado en la base; el reloj
-   de 2 minutos también es de la base (esta página solo lo muestra). Al
-   terminar —mate, tablas o tiempo— la respuesta ya quedó guardada y
+/* Un final contra el rey solo (exámenes de rango Caballo y Alfil): no se
+   contesta, se juega. Cada jugada va a la Edge Function examen-mate, que la
+   valida, contesta con la defensa del rey y anota el resultado en la base; el
+   reloj de cada final (2 a 4 minutos) también es de la base (esta página solo
+   lo muestra). En rey y peón la meta es coronar, no dar mate. Al terminar
+   —mate, corona, tablas o tiempo— la respuesta ya quedó guardada y
    «Responder» solo pasa a la siguiente. Ver «Los mates del examen de
    Caballo» en docs/decisiones/puntos-y-premios.md. */
 let relojMate = null;
@@ -565,9 +566,12 @@ async function prepararMate(it) {
   clearInterval(relojMate);
   const pista = $("q-pista");
   let fin = 0;
+  // Rey y peón («kp») y Lucena («krp»): la meta es coronar. Lo dice el servidor:
+  // la clave de la pregunta no llega al alumno.
+  let corona = false;
   const mostrarReloj = () => {
     const quedan = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
-    $("q-status").textContent = `⏱ Te quedan ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, "0")} para dar mate.`;
+    $("q-status").textContent = `⏱ Te quedan ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, "0")} para ${corona ? "coronar" : "dar mate"}.`;
     return quedan;
   };
   const llamar = async (cuerpo) => {
@@ -582,9 +586,14 @@ async function prepararMate(it) {
   const terminar = (estado) => {
     clearInterval(relojMate);
     if (tablero) tablero.bloquear();
+    const minutos = Math.round((estado.segundos || 120) / 60);
     const texto = estado.resultado === "mate" ? "✅ ¡Mate! Lo diste a tiempo."
-      : estado.resultado === "tablas" ? "❌ Quedó en tablas (ahogado, repetición o te comió una pieza). Esta pregunta vale cero."
-      : "❌ Se acabaron los 2 minutos. Esta pregunta vale cero.";
+      : estado.resultado === "corona" ? "✅ ¡Coronaste! Lo lograste a tiempo."
+      : estado.resultado === "anulada" ? "⚠️ No se pudo consultar la tabla de finales: esta pregunta queda anulada y no te resta."
+      : estado.resultado === "tablas" ? (corona
+        ? "❌ Quedó en tablas (se escapó la victoria, ahogado o te comió el peón o la pieza nueva). Esta pregunta vale cero."
+        : "❌ Quedó en tablas (ahogado, repetición o te comió una pieza). Esta pregunta vale cero.")
+      : `❌ Se acabaron los ${minutos} minutos. Esta pregunta vale cero.`;
     $("q-status").textContent = "";
     pista.textContent = texto + " Responde para pasar a la siguiente.";
     respuestaActual = { mate: estado.resultado };
@@ -594,6 +603,7 @@ async function prepararMate(it) {
 
   pista.textContent = "Preparando la partida…";
   const estado = await llamar({ accion: "estado" });
+  corona = !!estado && (estado.final === "kp" || estado.final === "krp");
   if (!estado || estado.error) { pista.textContent = (estado && estado.error) || "No se pudo empezar."; respuestaActual = { mate: "error" }; $("responder-btn").disabled = false; return; }
   if (estado.terminado) { montarTablero(estado.fen, "mirar"); terminar(estado); return; }
 
@@ -623,7 +633,7 @@ async function prepararMate(it) {
     if (nuevo.terminado) { terminar(nuevo); return; }
     tablero.desbloquear();
     const dijo = nuevo.rival ? "El rey jugó " + ComandosTablero.jugadaParaMostrar(nuevo.rival.san) + "." : "";
-    pista.textContent = dijo + " Sigue: da mate antes de que se acabe el tiempo.";
+    pista.textContent = dijo + (corona ? " Sigue: corona antes de que se acabe el tiempo." : " Sigue: da mate antes de que se acabe el tiempo.");
     if (comandos && dijo) comandos.decir(dijo);
   });
   pista.textContent = it.visible.enunciado + " Juegas con las blancas; cada jugada tuya la contesta el rey.";

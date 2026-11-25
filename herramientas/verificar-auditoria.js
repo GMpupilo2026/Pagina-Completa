@@ -33,8 +33,15 @@ const VIGILADAS = [
   "academias", "academia_miembros", "academia_ia", "arbitraje_consulta_config", "preparacion_rivales_profesores",
   // A quién se le encendió el entrenador de IA (cada explicación cuesta dinero).
   "entrenador_ia_personas",
+  // Quién entra a un seminario de arbitraje y hasta cuándo (seminario.html).
+  "seminario_inscritos",
+  // Quién es del equipo organizador del Metropolitano y quién coordina
+  // (metropolitano-organizacion.html): ve la logística y asigna tareas.
+  "metropolitano_equipo",
   // El enlace secreto de la página de la familia: quien lo tiene ve a un alumno.
   "familia_enlaces",
+  // Los enlaces de solo lectura de la organización del Metropolitano (federación).
+  "metropolitano_org_enlaces",
   // A qué profesor se le asigna un grupo de un proyecto (y con eso, sus planes).
   "proyecto_grupos",
   "acceso_config", "paquetes_acceso", "paquete_alumnos", "pruebas_gratis", "cuentas_temporales",

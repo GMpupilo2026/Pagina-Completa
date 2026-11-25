@@ -222,7 +222,7 @@ async function pruebaPagina(browser) {
   await page.click(`#pi-enc-${i}-b-3`);
   ok(/juega con 3: pierde por incomparecencia 1 tablero/.test(await page.textContent(`#pi-enc-${i}-avisos`)), "con tres, el aviso del tablero que se pierde", await page.textContent(`#pi-enc-${i}`).catch(() => ""));
   await page.click(`#pi-enc-${i}-b-3`);
-  await page.click("#pi-alineaciones");
+  await P.clicEnMenu(page, "#pi-alineaciones");
   const hojas = await page.$$eval("#pi-firmas .pi-firma-mesa", (l) => l.map((x) => x.textContent));
   igual("una hoja de alineación por equipo en cada encuentro (3 equipos: un encuentro y uno libre)", hojas.length, 2);
   ok(/Alineación · Ronda 1 · Mesa/.test(hojas[0]) && /☐  Tablero 1: PRUEBA/.test(hojas[0]) && /Firma del capitán/.test(hojas[0]) && /Hora de entrega/.test(hojas[0]), "con la casilla de cada integrante, la firma y la hora", hojas[0]);
@@ -243,6 +243,13 @@ async function pruebaPagina(browser) {
   await page.click("#pi-evento-diplomas");
   const diplomas = await page.$$eval("#pi-firmas .pi-diploma", (l) => l.map((x) => x.textContent));
   ok(diplomas.length >= 3 && diplomas.every((d) => /Se otorga el presente reconocimiento a/.test(d)), "un diploma por persona premiada", diplomas.length);
+  // El logo de Ajedrez Integral al pie de cada uno, a la vista al imprimir (se mide, no se mira la clase).
+  await page.emulateMedia({ media: "print" });
+  await page.waitForFunction(() => [...document.querySelectorAll("#pi-firmas img")].every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
+  const logosDip = await page.$$eval("#pi-firmas .pi-diploma", (l) => l.map((d) => { const i = d.querySelector("img.pi-diploma-logo");
+    return !!i && /img\/marca-agua-ajedrez-integral\.png$/.test(i.src) && i.alt === "Ajedrez Integral" && i.complete && i.naturalWidth > 0 && i.checkVisibility() && i.getBoundingClientRect().width > 80 && Number(getComputedStyle(i).opacity) === 1; }));
+  await page.emulateMedia({ media: "screen" });
+  ok(logosDip.length > 0 && logosDip.every(Boolean), "cada diploma lleva al pie el logo de Ajedrez Integral, a la vista al imprimir", JSON.stringify(logosDip));
   ok(diplomas.some((d) => /por obtener el primer lugar en Individual · Mujeres\./.test(d)), "con lo que ganó y en qué torneo", diplomas[0]);
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 

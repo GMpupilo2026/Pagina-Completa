@@ -65,6 +65,7 @@
             { emoji: "🔎", label: "Ficha del jugador federado", desc: "Busca a una persona: su historial de torneos de chess-results, su rendimiento y su Elo nacional", href: "admin-jugador.html", zona: "contenido" },
             { emoji: "♟️", label: "Inscritos al Metropolitano 2026", desc: "Las inscripciones al torneo de la FCA: datos, foto, comprobante, pago verificado y gafete de cada jugador", href: "metropolitano-inscritos.html", zona: "contenido" },
             { emoji: "🎫", label: "Acreditación del Metropolitano 2026", desc: "En la entrada del torneo: escanear el QR del gafete o buscar por nombre, código o placa, y marcar quién llegó", href: "metropolitano-acreditacion.html", zona: "contenido" },
+            { emoji: "📋", label: "Organización del Metropolitano 2026", desc: "La checklist del equipo organizador: tareas con fecha, a quién le toca cada una, quién la marcó y el historial; aquí se arma el equipo", href: "metropolitano-organizacion.html", zona: "contenido" },
             { emoji: "🪪", label: "Creación de gafetes", desc: "Los gafetes de un evento desde un Excel: diseño con vista previa y PDF listo para la imprenta", href: "gafetes.html", zona: "contenido" },
             { emoji: "🏅", label: "Selección por parámetros", desc: "La selección CODICADER desde chess-results, en vivo ronda a ronda", href: "seleccion-codicader.html", zona: "contenido" },
             { emoji: "🏆", label: "Resultados JDN por comité", desc: "Medallero y ficha de cada comité en los Juegos Deportivos Nacionales, de 2018 a hoy", href: "jdn-comites.html", zona: "contenido" },
@@ -73,6 +74,7 @@
             { emoji: "📋", label: "Proyección JDN por comité", desc: "Quién sigue en carrera por comité para la próxima eliminatoria, cruzado con su actividad 2026 en chess-results", href: "jdn-proyeccion.html", zona: "contenido" },
         ] },
         { title: "Herramientas", tiles: [
+            { emoji: "⚖️", label: "Seminarios de arbitraje", desc: "Arma un seminario con su programa y sus clases, sube las diapositivas en PDF y da acceso a los participantes", href: "seminarios-admin.html", zona: "contenido" },
             { emoji: "♟️", label: "Pareo Integral", desc: "Empareja un torneo con el Sistema Holandés de FIDE: rondas, resultados, desempates y el TRF. Con licencia", href: "pareo.html", zona: "contenido" },
             { emoji: "📡", label: "Pareo para DGT", desc: "Cada ronda de chess-results, lista para importar en DGT LiveChess, y su transmisión en Lichess", href: "pareo-dgt.html", zona: "contenido" },
             { emoji: "⚖️", label: "Desempates explicados", desc: "Recalcula la clasificación de un torneo de chess-results y explica, paso a paso, por qué cada persona queda arriba de la otra", href: "desempates.html", zona: "contenido" },
@@ -90,6 +92,7 @@
             { emoji: "📖", label: "Artículos", desc: "Lecturas técnicas y pedagógicas", href: "articulos.html", zona: "contenido" },
             { emoji: "📺", label: "TV en vivo", desc: "Las partidas de la Academia en directo", href: "tv.html", zona: "contenido" },
             { emoji: "📘", label: "Guía del profesor", desc: "Todo lo que la plataforma deja hacer y cómo se hace", href: "guia-del-profesor-accesible.html", zona: "contenido" },
+            { emoji: "❓", label: "Ayuda de la Academia", desc: "Lo que puede hacer cada rol, en pasos cortos: para mandarle a quien pregunta", href: "ayuda.html", zona: "contenido" },
             { emoji: "📝", label: "Lector de planilla", desc: "Todavía en prueba: fotografía una planilla y conviértela en PGN", href: "lector-planilla.html", zona: "contenido" },
             { emoji: "🗂️", label: "Actualizaciones", desc: "Todo lo que se le ha hecho a la plataforma desde el primer día", href: "novedades.html", zona: "contenido" },
         ] },

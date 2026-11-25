@@ -63,10 +63,60 @@ herramientas/datos
 herramientas/libro-ninos
 herramientas/mil-lecciones
 herramientas/pareo-cli
-# Los cuestionarios de «Formación Ajedrez» traen las respuestas: los lee
-# herramientas/formacion-cuestionarios.js, no una página, y en la base solo
-# los ven quienes tienen el curso compartido.
-herramientas/cursos/*-kahoot.json
+# Las fuentes editoriales de la revista «Arbitraje de Ajedrez» del Aula de
+# Arbitraje: el producto de pago son los PDF, que sirve el worker con la
+# licencia (/descargas/aula-arbitraje/). Estas fuentes (notas, originales) no
+# las pide ninguna página; publicadas, regalaban el material. OJO: otras
+# carpetas de herramientas/ SÍ sirven scripts de página (p. ej.
+# herramientas/torneos-universitarios/*.js en cenfotec/utn/tacho), así que la
+# exclusión va carpeta por carpeta, nunca herramientas/ entera.
+herramientas/revistas-arbitraje
+# Los cuestionarios de «Formación Ajedrez» traen las respuestas (el campo
+# "correcta"): los lee herramientas/formacion-cuestionarios.js, no una página,
+# y en la base solo los ven quienes tienen el curso compartido. Son los tres:
+# el kahoot, el banco y la prueba final; el patrón los cubre a todos. Lo único
+# de herramientas/cursos/ que el navegador SÍ pide es catalogo.json (el armador
+# de planes, la tienda), que no cae en este patrón.
+herramientas/cursos/formacion-ajedrez*.json
+# Y las fuentes de los cursos de pago (las clases enteras, con sus partidas y
+# ejercicios): las leen los generadores del disco, y lo que ve quien compró el
+# curso lo sirve el worker desde cursos/protegido/ con el candado. Publicadas
+# acá, el candado no servía de nada: estuvieron abiertas hasta el 21/11/2026.
+# Van una por una (y no con «!catalogo.json») para no depender de que el
+# despliegue entienda la negación; verificar-herramientas-publicadas.js falla
+# si un curso nuevo no está en esta lista.
+herramientas/cursos/arbitro-nacional.json
+herramientas/cursos/cambiar-o-no-cambiar.json
+herramientas/cursos/estrategia-en-el-final.json
+herramientas/cursos/ganar-con-poco.json
+herramientas/cursos/ganar-con-poco-partidas.json
+herramientas/cursos/ideas-que-ganan-partidas.json
+herramientas/cursos/los-cimientos-del-ajedrez.json
+# Las preguntas de cada tema del mismo curso, con la respuesta correcta: las
+# lee herramientas/los-cimientos-practica.js; quien estudia las ve en la
+# lección, detrás del candado, y el profesor en los cuestionarios listos.
+herramientas/cursos/los-cimientos-preguntas-*.json
+herramientas/cursos/rompe-el-estancamiento.json
+
+# El resto de herramientas/ que tampoco pide ninguna página: el banco del
+# examen de rango CON la solución de cada ítem (herramientas/rangos/banco.sql,
+# el mismo caso que js/diagnostico-items.js), el SQL que retrata la base (por
+# la misma razón que supabase/), las grabaciones originales del rival del
+# profe (la página sirve audio/rival-profe/) y los datos de trabajo de los
+# generadores. De herramientas/ el navegador solo pide cursos/catalogo.json y
+# torneos-universitarios/*.js: verificar-herramientas-publicadas.js lo revisa.
+herramientas/*.sql
+herramientas/*.json
+herramientas/*.txt
+herramientas/rangos
+herramientas/arbitros-cr
+herramientas/jdn-comites
+herramientas/jdn-proyeccion
+herramientas/libros
+herramientas/proyectos
+herramientas/rival-profe
+herramientas/historia-ajedrez
+herramientas/universidades
 
 # El estado local de `wrangler dev`: no es del sitio.
 .wrangler
@@ -93,8 +143,9 @@ img/redes
 entreno/data/finales_dificiles.json
 
 # Los originales de los avatares de los profes (en alta resolución): de ahí
-# salen img/avatar-profe-oscar/, img/avatar-profe-pame/ e img/avatar-profe-karina/
-# con herramientas/avatar-profe-oscar.py.
+# salen img/avatar-profe-oscar/, img/avatar-profe-pame/, img/avatar-profe-karina/ e
+# img/avatar-profe-sebas/ con herramientas/avatar-profe-oscar.py.
 herramientas/avatar-profe-oscar
 herramientas/avatar-profe-pame
 herramientas/avatar-profe-karina
+herramientas/avatar-profe-sebas

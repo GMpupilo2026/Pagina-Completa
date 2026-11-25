@@ -111,16 +111,30 @@
     if (x.parqueo) c.append(campo("Placa del vehículo (parqueo)", Object.assign(entrada(id("placa"), x.placa, "text", 12), { autocapitalize: "characters", spellcheck: false })));
     // Otra foto para el gafete.
     const df = document.createElement("div"); df.className = "space-y-1";
-    const lf = document.createElement("label"); lf.htmlFor = id("foto"); lf.className = "metro-boton inline-block cursor-pointer"; lf.textContent = "📷 Cambiar la foto del gafete";
+    // Tomarla con la cámara (js/camara-foto.js; si no se abre en la página, la del aparato) o elegir una guardada.
+    const botones = document.createElement("div"); botones.className = "flex flex-wrap gap-2";
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "metro-boton"; bt.dataset.tomarFoto = ""; bt.textContent = "📸 Tomar otra foto con la cámara";
+    const lf = document.createElement("label"); lf.htmlFor = id("foto"); lf.className = "metro-boton inline-block cursor-pointer"; lf.textContent = "📷 Elegir otra foto guardada";
     const inf = document.createElement("input"); inf.type = "file"; inf.id = id("foto"); inf.accept = "image/*"; inf.className = "sr-only"; lf.append(inf);
+    const inc = document.createElement("input"); inc.type = "file"; inc.accept = "image/*"; inc.setAttribute("capture", "user"); inc.className = "sr-only"; inc.tabIndex = -1; inc.setAttribute("aria-hidden", "true");
     const ef = document.createElement("p"); ef.className = "text-xs"; ef.setAttribute("aria-live", "polite");
-    inf.addEventListener("change", () => {
-      const a = inf.files[0]; inf.value = "";
-      if (!a) return;
+    const ponerFoto = (a, deCamara) => {
       if (!/^image\//.test(a.type)) { ef.textContent = "«" + a.name + "» no sirve: elige una foto (JPG o PNG)."; return; }
-      fotos.set(x.id, { archivo: a, ruta: null }); ef.textContent = "Foto nueva: " + a.name + " (se sube al guardar).";
+      fotos.set(x.id, { archivo: a, ruta: null });
+      ef.textContent = (deCamara ? "Foto nueva tomada con la cámara" : "Foto nueva: " + a.name) + " (se sube al guardar).";
+    };
+    [inf, inc].forEach((inp) => inp.addEventListener("change", () => {
+      const a = inp.files[0]; inp.value = "";
+      if (a) ponerFoto(a, inp === inc);
+    }));
+    bt.addEventListener("click", async () => {
+      const C = window.CamaraFoto;
+      const r = C && C.disponible() ? await C.abrir({ titulo: "Foto del gafete" }) : { sin_camara: true, motivo: "" };
+      if (r.archivo) { ponerFoto(r.archivo, true); return; }
+      if (r.sin_camara) { ef.textContent = (r.motivo ? r.motivo + " " : "") + "Se abre la cámara del aparato."; inc.click(); }
     });
-    df.append(lf, ef);
+    botones.append(bt, lf, inc);
+    df.append(botones, ef);
     c.append(df);
     sec.append(h, c);
     return sec;

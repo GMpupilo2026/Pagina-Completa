@@ -10,12 +10,9 @@
      y los pasos (qué desempate, a quiénes, con qué valores), que es lo que la
      página le pide calcular a quien practica.
    - El encuentro directo (DE, art. 6) se calcula DENTRO del subgrupo que
-     sigue empatado, no en todo el grupo de puntos: si separa a unos y deja a
-     otros empatados, se vuelve a aplicar entre esos (6.2); en un suizo donde
-     no todos jugaron entre sí, va primero el que queda solo arriba pase lo
-     que pase en las partidas que faltan, y así con el segundo (6.3). Las
-     incomparecencias no cuentan, salvo en todos contra todos (6.1.1 y 15.2);
-     si dos se enfrentaron más de una vez, cuenta el promedio (6.1.2).
+     sigue empatado, con el 6.2 y el 6.3: es el mismo del motor
+     (encuentroDirectoDe y sumasEncuentroDirecto), que es el que arma la
+     clasificación de Pareo Integral.
    - generarSuizo / generarTodos: torneos al azar, creíbles (emparejamiento
      por puntos sin repetir rival, colores parejos, bye al de abajo), para
      los ejercicios que nunca se acaban.
@@ -39,64 +36,16 @@
     const menor = (codigo) => (D.CATALOGO.find((c) => c.codigo === codigo) || {}).menor;
     const nombreDe = (codigo) => { const c = D.CATALOGO.find((x) => x.codigo === codigo); return c ? c.es : codigo; };
 
-    /* Las partidas entre dos jugadores: [{ ronda, puntos, cuenta }]. */
-    function encuentros(t, a, b) {
-        const out = [];
-        t.rondas.forEach((R, r) => {
-            const s = T.situacion(t, r, a);
-            if (s.rival !== b) return;
-            const cuenta = s.tipo === "partida" || (t.sistema === "todos" && s.tipo === "incomparecencia");
-            out.push({ ronda: r + 1, puntos: s.tipo === "partida" ? (s.codigo === "1" ? 1 : s.codigo === "0" ? 0 : 0.5) : (s.codigo === "+" ? 1 : 0), cuenta });
-        });
-        return out.filter((x) => x.cuenta);
-    }
-
-    /* Suma de DE de cada uno dentro de `grupo`, y cuántos rivales del grupo
-       le faltan por enfrentar. */
-    function sumasDE(t, grupo) {
-        const s = {}, faltan = {};
-        grupo.forEach((a) => {
-            s[a] = 0; faltan[a] = 0;
-            grupo.forEach((b) => {
-                if (a === b) return;
-                const e = encuentros(t, a, b);
-                if (!e.length) { faltan[a]++; return; }
-                s[a] += e.reduce((x, y) => x + y.puntos, 0) / e.length;
-            });
-        });
-        return { s, faltan };
-    }
+    /* El art. 6 no tiene una segunda copia aquí: la tabla aparte de un grupo
+       (lo que sumó cada uno contra los demás y cuántos le faltan por
+       enfrentar) y los subgrupos en orden salen del motor de Pareo Integral. */
+    const sumasDE = (t, grupo) => D.sumasEncuentroDirecto(t, grupo);
+    const encuentroDirecto = (t, grupo) => D.encuentroDirectoDe(t, grupo);
 
     function porValor(ids, val, alReves) {
         const grupos = new Map();
         ids.forEach((id) => { const k = val[id]; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(id); });
         return [...grupos.entries()].sort((a, b) => (alReves ? a[0] - b[0] : b[0] - a[0])).map((x) => x[1]);
-    }
-
-    /* El art. 6 completo dentro de un grupo. Devuelve los subgrupos en orden. */
-    function encuentroDirecto(t, grupo, prof) {
-        prof = prof || 0;
-        if (grupo.length < 2 || prof > 8) return [grupo];
-        const { s, faltan } = sumasDE(t, grupo);
-        const todosJugaron = grupo.every((x) => faltan[x] === 0);
-        if (todosJugaron) {
-            const partes = porValor(grupo, s);
-            if (partes.length === 1) return [grupo];
-            // 6.2: a cada subgrupo que siga empatado se le vuelve a aplicar.
-            return partes.flatMap((p) => (p.length > 1 ? encuentroDirecto(t, p, prof + 1) : [p]));
-        }
-        // 6.3: el que queda solo arriba pase lo que pase.
-        const resto = grupo.slice(), primeros = [];
-        for (;;) {
-            const { s: s2, faltan: f2 } = sumasDE(t, resto);
-            const solo = resto.find((x) => resto.every((y) => y === x || s2[x] > s2[y] + f2[y]));
-            if (!solo || resto.length < 2) break;
-            primeros.push([solo]);
-            resto.splice(resto.indexOf(solo), 1);
-        }
-        if (!primeros.length) return [grupo];
-        // El art. 6 se vuelve a aplicar a los que quedaron sin puesto.
-        return primeros.concat(resto.length > 1 ? encuentroDirecto(t, resto, prof + 1) : resto.length ? [resto] : []);
     }
 
     /* El procedimiento del art. 4.2. */

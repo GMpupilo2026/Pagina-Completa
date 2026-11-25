@@ -43,7 +43,7 @@ const ORIGINAL_MESAS = "mesas: MESAS.map((m) => conFed(Object.assign({}, m)))";
 function doble(pareo) {
     let d = dobleArbitro();
     if (!d.includes(ORIGINAL_LEER) || !d.includes(ORIGINAL_MESAS)) throw new Error("El doble del árbitro cambió: no se encontró «leer».");
-    d = d.replace(ORIGINAL_MESAS, "mesas: (window.__mesasPareo || MESAS).map((m) => conFed(Object.assign({}, m)))");
+    d = d.replace(ORIGINAL_MESAS, "mandados: (window.__mandadosPareo || []), mesas: (window.__mesasPareo || MESAS).map((m) => conFed(Object.assign({}, m)))");
     if (pareo) d = d.replace(ORIGINAL_LEER, 'fuente: "pareo", marca: "ajedrez-integral", tnr: "' + TNR + '", torneo: "Abierto de prueba", categoria: "Abierto", rama: "Mixto"');
     return d + `
 (function(){
@@ -120,6 +120,15 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
             await correr(p, 8000);
             igual("al soltarlo, lee en la vuelta siguiente y la mesa 2 dice 0-1",
                 [(await lecturas(p)) > l0 + 1, await enPareo(p, 2)], [true, "En Pareo Integral: 0-1 (ganan negras)"]);
+            // Otro árbitro que comparte la mesa 1 manda un resultado distinto desde su tablet: todavía no está publicado (el principal
+            // no lo tomó), pero «avisos» trae otro `ajeno` y la lectura lo trae en `mandados` con su nombre.
+            const l1 = await lecturas(p);
+            await p.evaluate(() => { window.__mandadosPareo = [{ mesa: 1, valor: "2", creado: "2026-11-14T15:01:00Z", de: "PRUEBA OTRO ARBITRO" }]; window.__avisos.ajeno = "2026-11-14T15:01:00Z|l9"; });
+            await correr(p, 21000);
+            igual("lo que mandó OTRO árbitro en una mesa compartida hace que la tablet vuelva a leer, sin esperar a que se publique", (await lecturas(p)) > l1, true);
+            igual("y sale escrito «Mandado … por» con su nombre",
+                await p.evaluate(() => { const n = document.querySelector('[data-mandado-de="PRUEBA OTRO ARBITRO"]'); return n && n.checkVisibility() ? n.textContent : null; }),
+                "⏳ Mandado (½-½ (tablas)) por PRUEBA OTRO ARBITRO: espera al árbitro principal.");
             igual("sin errores de la página", errores, []);
             await ctx.close();
         }
@@ -143,7 +152,7 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
     } finally { await browser.close(); }
 
     console.log("\nEl Pareo del principal:");
-    const pagina = fs.readFileSync(path.join(__dirname, "..", "js", "pareo", "pagina.js"), "utf8");
+    const pagina = require("./lib/pareo-pagina-fuente").leer();   // js/pareo/pagina.js y sus partes
     const espera = /const ESPERA_PUBLICAR_MESA = (\d+);/.exec(pagina);
     igual("en un evento de la Mesa publica a los pocos segundos (10 s o menos)", !!espera && Number(espera[1]) > 0 && Number(espera[1]) <= 10000, true);
     igual("y es la espera que usa programarPublicacion cuando el torneo es de la Mesa",
@@ -155,8 +164,11 @@ const correr = async (p, ms) => { await p.clock.runFor(ms); await p.waitForTimeo
     console.log("\nLa función centroamericano-mesa:");
     const fn = fs.readFileSync(path.join(__dirname, "..", "supabase", "functions", "centroamericano-mesa", "index.ts"), "utf8");
     const avisos = (/if \(cuerpo\.action === "avisos"\) \{[\s\S]*?\n    \}/.exec(fn) || [""])[0];
-    igual("«avisos» trae `ajeno`: solo con chess-results, de otros enlaces, en las mesas del enlace",
-        ["esPareo ?", '.neq("asignacion_id", a.id)', '.gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta)', "ajeno:"].every((x) => avisos.includes(x)), true);
+    const mand = (/async function mandadosPareo[\s\S]*?\n  \}/.exec(fn) || [""])[0];
+    igual("con Pareo, «leer» trae lo mandado por CUALQUIER árbitro de la Mesa en las mesas del enlace (no solo lo propio), con su nombre",
+        ['.eq("publicado_id", torneoInfo?.pareo_id)', '.not("asignacion_id", "is", null)', "enRango(mesa)", "x.asignacion_id === a.id", "de:"].every((x) => mand.includes(x)) && !mand.includes('.eq("asignacion_id", a.id).eq("evento"'), true);
+    igual("«avisos» trae `ajeno` (también con Pareo: lo de otra tablet sale «Mandado por …»), de otros enlaces, en las mesas del enlace",
+        ["const ajeno = servicio.from", '.neq("asignacion_id", a.id)', '.gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta)', "ajeno:"].every((x) => avisos.includes(x)), true);
 
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
     process.exit(fallos ? 1 : 0);

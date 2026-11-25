@@ -124,6 +124,15 @@ trae un enlace por cada archivo del producto, sacados de
 el catálogo de premios sale con sus enlaces sin tocar `js/puntos.js`. Lo
 revisa la prueba «4 bis» de `verificar-puntos.js`.
 
+### Una herramienta: la preparación de rivales por 15 000 puntos
+
+El premio más caro (`herramienta_preparacion_rivales`, tipo `herramienta`)
+no abre un material: abre para siempre `preparacion-rivales.html`, la
+herramienta del profesor. El canje mismo es el permiso
+(`puedo_preparar_rivales()` lo mira), un trigger le avisa a quien administra
+y rechaza el canje de quien ya la tenía, y en «Mis premios» trae «Abrir la
+herramienta». Ver «Desbloquearla con 15 000 puntos» en `paneles.md`.
+
 ## Los accesorios de avatar: lo único que otros alumnos (no solo quien lo tiene) llegan a ver
 
 Los títulos y los marcos de perfil solo se ven en el panel y la tienda de
@@ -249,6 +258,11 @@ misma academia, el mismo conjunto que la rama de compañeros de
 Suma solo lo GANADO en la semana o el mes: lo gastado en canjes, regalos y
 bromas no resta, para que regalar no castigue. Sale quien sumó algo, y uno
 mismo siempre (marcado con `aria-current`).
+La base devuelve el salón entero, pero **la página pinta solo el podio**
+(los tres primeros que sumaron algo, en tarjetas) y, si uno no está en él,
+una línea con su propio puesto («Tú vas en el 4.º lugar, con 80 puntos.»):
+la lista completa, de trece o más filas, no le gustó al dueño (19/11/2026)
+y al que iba 13.º no le servía de nada.
 
 **Regalos.** `public.regalar_premio()` compra para un compañero
 (`es_companero()`) una tarjeta (estrella, flores, trofeo, pastel, caballito)
@@ -498,7 +512,9 @@ Migración `20261024172538_puntos_semana_sin_entrenar.sql`.
 
 - **La semana** es de lunes a domingo en hora de Costa Rica, la misma de los
   retos. **Un día cuenta** si tiene al menos un ejercicio en
-  `training_progress` (`interno.dias_entrenados()`). El reto «Cuatro días de
+  `training_progress` o un repaso en `entreno_repasos` (`interno.dias_entrenados()`,
+  sobre la vista `entreno_constancia`; antes del 25/11/2026 los repasos no
+  contaban, ver «Los repasos cuentan para la racha» en entrenamiento.md). El reto «Cuatro días de
   entrenamiento» pide 5 por día; aquí se eligió la vara más baja porque esto
   es un castigo, no un premio. La clase en vivo no cuenta como entrenar.
 - **Lo cobra la base, no la página**: pg_cron
@@ -797,7 +813,7 @@ migración: solo las que terminan después de que el trigger existe.
 ## Los rangos se ganan con un examen
 
 Cada alumno tiene un **rango**: Peón, Caballo (1000), Alfil (3000), Torre
-(7000), Dama o Rey (15 000) y Dragón (30 000). Juntar los puntos ya no basta:
+(10 000; eran 7000 hasta el 24/11), Dama o Rey (15 000) y Dragón (30 000). Juntar los puntos ya no basta:
 al llegar al umbral del siguiente, la base le arma **sola** el examen de ese
 rango, y solo si lo aprueba sube y recibe su diploma. La idea de los rangos es
 de Chessgora («sube de rango al asistir y entrenar»); el examen es del dueño.
@@ -883,6 +899,125 @@ defensa armada al día, 12 partidas completas de dama donde el mate llega en
 exactamente las jugadas que dice la tabla (si el rey defendiera peor, llegaría
 antes), y en la base el 90 %, los mates obligatorios, un pendiente por alumno,
 la resta solo en el avance y los permisos de las funciones de mate.
+
+## Los finales del examen de Alfil
+
+El examen de Alfil (24/11/2026) lleva, además de sus 10 tácticas de 1200 a
+1499, **tres finales obligatorios** contra el servidor, en la misma función
+`examen-mate`: mate con rey y torre (3 minutos), mate con los dos alfiles (4
+minutos) y rey y peón contra rey desde una posición ganada (3 minutos). El
+reloj de cada final va en su clave (`segundos`, que pone
+`interno.pregunta_de_rango()`) y el tiempo del examen es 20 minutos más, por
+cada final, sus minutos y uno de margen (33 en Alfil, 26 en Caballo).
+
+- **La torre se defiende con la distancia exacta**, como la dama: su tabla
+  sale en 0,15 s. Los dos alfiles, con el rey de «Con lo justo»
+  (`defensaRey`), porque su tabla tarda unos 10 s.
+- **Rey y peón no termina en mate sino al coronar.** Las posiciones son las
+  del nivel 4 de «Rey y peón» («Llévalo a coronar»), blancas al mover y
+  ganadas. La partida es «corona» (acierto) si la pieza nueva queda viva y el
+  rey negro no está ahogado, y «tablas» en cuanto una jugada deja escapar la
+  victoria: lo dice la tabla entera de `herramientas/lib/kpk.js` (0,15 s),
+  la misma de `entreno/data/kpk.json`. El rey negro juega
+  `TiposReglasMas.defensaKpk`, el de Entrenamiento. `corona` entró al CHECK
+  de `examen_mate_partidas` y `mate_finalizar()` lo cuenta como correcta.
+- **kpk.js va encerrado en una función** dentro de
+  `_compartido/defensa-mate.js`: suelto choca con las constantes de
+  `finales-dtm.js` (las dos declaran `ADY`) y su `module.exports` no existe
+  en Deno, y el error no sale hasta que la función arranca.
+- La pantalla del examen no ve la clave de la pregunta, así que sabe que es
+  rey y peón por el `final` que devuelve el servidor (dice «coronar» en vez
+  de «dar mate»).
+
+## El examen de Torre y su umbral de 10 000
+
+El mismo día el dueño subió **Torre de 7000 a 10 000 puntos ganados**
+(`interno.umbral_rango()` y `js/rangos.js`; el verificador lee la ÚLTIMA
+migración que define el umbral). Quien ya era Torre no baja por eso: rinde
+sus exámenes como todos.
+
+El examen de Torre lleva, además de sus 10 tácticas de 1500 a 1799:
+
+- **El mate de alfil y caballo**, 6 minutos, obligatorio (de 22 a 30
+  jugadas como mínimo en el banco, el nivel 5 de «Con lo justo»). El rey se
+  defiende con `defensaRey`, que huye de las esquinas del color del alfil: la
+  tabla exacta tarda unos 13 s y no cabe en la función. `examen-mate` no
+  cambió: todo final que no es dama, torre ni rey y peón ya iba a esa defensa.
+- **Dos de «La única jugada» de Rey y peón** (nivel 3): solo una jugada gana.
+  Son preguntas de jugada como las tácticas, pero no son de Lichess, así que
+  van en el banco con su propia forma compacta (`{"t":"kp1",…}`) y su
+  enunciado y explicación propios en `pregunta_de_rango()`; la base sortea
+  dos (`banco = 'peones'`). El verificador comprueba contra la tabla entera
+  que de todas las jugadas legales gane UNA, la de la clave.
+
+El tiempo del examen suma 2 minutos por cada una de rey y peón (31 en Torre).
+
+## El examen de Dama o Rey
+
+Decisión del dueño (24/11/2026): a las 10 tácticas de 1800 a 2099 se suman
+**la posición de Lucena** contra el servidor (5 minutos, obligatoria), **dos
+de «Aguanta»** (la única defensa) y **dos de «El Detective»** (¿qué jugada se
+acaba de hacer?). En total son 34 minutos.
+
+- **Lucena se arbitra con la tabla de finales de Lichess**
+  (`tablebase.lichess.ovh`, exacta hasta 7 piezas). El sitio no tiene tabla
+  propia para torres y peones, y Stockfish no sirve para decidir «todavía
+  gana». En cada jugada, `examen-mate` le pregunta a la tabla por la
+  posición: si ya no gana, «tablas»; si coronó ganando, «corona»; si no, el
+  negro juega la primera jugada de la lista de la tabla, que es la mejor. Solo
+  viaja la posición (ni nombre ni nada del alumno), y la tabla está en los
+  proveedores de `privacidad.html` (la política subió de fecha).
+- **Si la tabla no contesta** (dos intentos de 4 s), la pregunta queda
+  **«anulada» y cuenta como acertada**. Es un final obligatorio: perderlo por
+  culpa del servicio haría reprobar el examen entero.
+- **Las posiciones de Lucena no se inventan**: `herramientas/rangos-lucena.js`
+  arma las candidatas con la forma de Lucena (peones de b a g, el rey negro
+  cortado a dos columnas, la torre negra del otro lado) y se queda con las que
+  la tabla da ganadas, sin resolverse en la primera jugada (la mejor no
+  captura ni corona) y con dtz de 8 a 30. El resultado de la tabla queda en
+  `herramientas/rangos/lucena.json`, y el verificador lo vuelve a exigir sin
+  red. Probado contra la tabla real: con blancas perfectas se corona
+  construyendo el puente, y una jugada que suelta la victoria da tablas.
+- **«Aguanta»** entra solo con la defensa SOLA según Stockfish: la segunda
+  mejor pierde 2 peones (200 centipeones) o más, o recibe mate. Las 55 de los
+  niveles 3 y 4 cumplen. **«El Detective»** usa el nivel 2: cuatro opciones,
+  una sola posible (lo demostró `retro()` al generar el banco de Tipos), con
+  las opciones barajadas con una semilla del id para que el orden sea siempre
+  el mismo. Las dos tienen su forma compacta en el banco (`agu` y `det`).
+- `revisar_examen_rango()` sortea **dos de cada tipo propio del rango**
+  (`kp1`, `agu`, `det`) y suma 2 minutos por cada una.
+- **El banco de Dama o Rey se carga con su PR, no antes.** El banco que salió
+  con Alfil y Torre ya traía 40 tácticas de Dama o Rey; se cargó sin ellas,
+  para que nadie recibiera un examen de Dama sin Lucena antes de que
+  `examen-mate` supiera jugarla.
+
+## Todos rinden los rangos que ya tienen
+
+Hasta el 18/11 los rangos se ganaban juntando puntos, y nadie había rendido un
+examen (el banco nunca se había cargado). El dueño pidió que, como es nuevo,
+**todos rindan los exámenes de los rangos que ya tienen**, de abajo hacia
+arriba, para ir juntando los diplomas: un Torre rinde Caballo, después Alfil y
+después Torre.
+
+- **Primero lo que tiene, después lo siguiente.** `interno.rango_por_verificar()`
+  da el rango más bajo, hasta el actual, sin un examen aprobado; si hay uno,
+  `revisar_examen_rango()` arma ESE examen (`rango_examenes.verifica = true`),
+  sin mirar los puntos. Sin ninguno, sigue el camino de siempre.
+- **Aprobar el de verificación no cambia el rango**: da el diploma de ese
+  rango. **Reprobarlo lo deja en el rango de abajo del examen** (Torre que
+  reprueba Caballo queda en Peón: conserva solo lo que demostró; decisión del
+  dueño frente a «bajar un nivel»). Desde ahí sigue el camino normal, y como
+  los puntos ya le alcanzan, los exámenes siguientes le salen uno tras otro.
+- **Reintentar pide 500 puntos ganados más** (`puntos_al_resolver`, los
+  ganados al reprobar), en los dos casos. La resta de 500 del avance no
+  alcanzaba: a quien baja de Torre a Peón el avance le sobra y el examen le
+  habría vuelto a salir en el acto. `mi_rango()` devuelve cuántos le faltan
+  (`puntos_para_reintentar`).
+- **Los diplomas se juntan**: `mi_rango()` devuelve `diplomas` (uno por rango
+  aprobado) y la tienda los muestra todos, no solo el del rango actual. Dice
+  también de qué rango es el examen pendiente y si es de verificación.
+- El examen sale cuando el alumno gana puntos o abre la tienda, y vence a los
+  7 días como todos: vencido sin entregar cuenta como reprobado.
 
 ## El diploma de rango
 

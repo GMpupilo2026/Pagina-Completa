@@ -42,8 +42,14 @@
 //   "anular"  { id }                      -> deshace una ilegal o irregularidad
 //   "lista"   { ronda, paso }             -> aprueba un paso de la lista previa de la ronda (relojes, tableros; en ese orden).
 //                                             Sin los dos aprobados, "guardar" responde 409.
-//   "planilla" { ronda, mesa, imagen }    -> UNA foto por mesa con las dos planillas juntas (la parte de «lado» ya no se usa):
-//                                             se guarda en el bucket privado y pasa al Drive («Planillas Centroamericano»)
+//   "planilla" { ronda, mesa, imagen, hoja? } -> UNA foto por mesa con las dos planillas juntas (la parte de «lado» ya no se usa):
+//                                             se guarda en el bucket privado y pasa al Drive («Planillas Centroamericano»).
+//                                             `ronda`: la abierta o una ANTERIOR (desde «Mis pareos»: al árbitro se le pasó la
+//                                             foto de una mesa); quiénes jugaron sale del pareo de esa ronda. Una que todavía
+//                                             no existe se rechaza.
+//                                             `hoja` (1, 2 o 3; sin ella, 1): la partida larga sigue en otra planilla. La 2 y la 3
+//                                             se guardan APARTE (lado «hoja2» y «hoja3»), no reemplazan a la primera, y solo
+//                                             se admiten si ya está la anterior
 //   "finalizar" { ronda, revision }       -> el árbitro finaliza la ronda (todas sus mesas con resultado y
 //                                             confirmó que revisó resultados y planillas ordenadas y firmadas)
 //   "presencia" { ronda, mesa, color, presente, ocurrio?, inicio? } -> marca si el jugador de esa mesa llegó (la organización ve a los que faltan).
@@ -103,6 +109,7 @@ import { pareosPublicos } from "./pareos-publicos.ts";
 import { conRival, fedDe, fedsDe, sinRival } from "./inscritos-fed.ts";
 import { A_PAREO, ARTICULO_PAREO, DE_PAREO, filaCola, leerPareo, type LecturaPareo } from "./fuente-pareo.ts";
 import { limpiarEnvio } from "./pareo-adjuntos.ts";
+import { tocar } from "./toque-vivo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -278,19 +285,28 @@ Deno.serve(async (req) => {
     if (!datos || !torneoInfo?.pareo_id) return false;
     const { error } = await servicio.from("pareo_cola").insert(filaCola(a, torneoInfo.pareo_id, datosTorneo, evento, p.ronda, datos));
     if (error) console.error("centroamericano-mesa: pareo_cola", a.tnr, error.code);
+    // El toque: el Pareo del principal lee la cola en el momento (ver toque-vivo.ts). Si no llega, la lee en su vuelta.
+    else await tocar(SUPABASE_URL, SERVICE_ROLE_KEY, "pareo-cola-" + torneoInfo.pareo_id, "cola");
     return !error;
   };
   const leerPareoFresco = () => leerPareo(servicio, torneoInfo?.pareo_id, a.tnr, torneoInfo?.nombre ?? "");
   const ladoPareo = (color: string | null) => (color === "blancas" ? "b" : color === "negras" ? "n" : undefined);
 
-  // Lo que este árbitro mandó y sigue en la cola (el principal todavía no lo tomó), en mesas físicas; y el registro al día.
+  // Lo que se mandó a SUS mesas y sigue en la cola (el principal todavía no lo tomó), en mesas físicas; y el registro al día.
+  // Lo de OTRO árbitro de la Mesa que comparte esas mesas también (con `de`, su nombre): si uno sube un resultado, al otro le
+  // sale «Mandado por …» en vez de la mesa vacía (ver «Lo que manda un árbitro lo ve el que comparte sus mesas»). Solo lo de la
+  // Mesa (asignacion_id) y solo las mesas de este enlace; de cada mesa, lo último.
   async function mandadosPareo(p: LecturaPareo, filas: Fila[]) {
     const fisica: Record<number, number> = {};
     for (const [f, i] of Object.entries(p.indices)) fisica[i] = Number(f);
-    const { data } = await servicio.from("pareo_cola").select("datos, creado").eq("asignacion_id", a.id).eq("evento", "resultado").eq("ronda", p.ronda).order("id").range(0, 199);
-    const mandados = ((data ?? []) as { datos: { mesa?: number; r?: string }; creado: string }[])
-      .map((x) => ({ mesa: fisica[Number(x.datos.mesa)] ?? 0, valor: DE_PAREO[String(x.datos.r)] ?? "0", creado: x.creado }))
-      .filter((x) => x.mesa && x.valor !== "0");
+    const { data } = await servicio.from("pareo_cola").select("datos, creado, asignacion_id, nombre").eq("publicado_id", torneoInfo?.pareo_id).not("asignacion_id", "is", null).eq("evento", "resultado").eq("ronda", p.ronda).order("id").range(0, 399);
+    const porMesa = new Map<number, { mesa: number; valor: string; creado: string; de?: string }>();
+    for (const x of (data ?? []) as { datos: { mesa?: number; r?: string }; creado: string; asignacion_id: string; nombre: string | null }[]) {
+      const mesa = fisica[Number(x.datos.mesa)] ?? 0, valor = DE_PAREO[String(x.datos.r)] ?? "0";
+      if (!mesa || valor === "0" || !enRango(mesa)) continue;
+      porMesa.set(mesa, x.asignacion_id === a.id ? { mesa, valor, creado: x.creado } : { mesa, valor, creado: x.creado, de: String(x.nombre || "otro árbitro").slice(0, 80) });
+    }
+    const mandados = [...porMesa.values()];
     // «Enviado»: el resultado que se mandó ya está en el torneo publicado. Es la única vez que esta función cambia una línea
     // del registro (solo `enviado`, de false a true): con Pareo la confirmación llega después (ver la cabecera de fuente-pareo.ts).
     const porConfirmar = filas.filter((f) => !f.enviado && (f.tipo === "resultado" || f.tipo === "correccion"));
@@ -361,6 +377,30 @@ Deno.serve(async (req) => {
     p.then((l) => { if (!l.ok) memoLeer.delete(tnr); }, () => memoLeer.delete(tnr));
     return p;
   };
+
+  // Quiénes jugaron en una mesa de una ronda ANTERIOR (para la foto de sus planillas). Con Pareo, del torneo publicado, que
+  // trae todas las rondas; con chess-results, de lo que guarda el sorteo de Fair Play y, si esa mesa no está, de la página
+  // PÚBLICA de pareos de esa ronda (lo mismo que «Mis pareos»). Una mesa sin rival (bye, retirado) no tuvo partida: null.
+  const mesaDeRondaAnterior = async (ronda: number, mesa: number, p: { mesas: unknown }): Promise<{ blancas: string; negras: string } | null> => {
+    let x: { blancas?: string | null; negras?: string | null } | null | undefined;
+    if (esPareo) x = (((p as unknown as LecturaPareo).rondas ?? [])[ronda - 1] ?? []).find((y) => y.mesa === mesa);
+    else {
+      const { data } = await servicio.from("centroamericano_fp_partidas").select("blancas, negras").eq("tnr", a.tnr).eq("ronda", ronda).eq("mesa", mesa).maybeSingle();
+      x = data;
+      if (!x) { try { x = (await pareosPublicos(a.tnr, ronda, 8000)).find((y) => y.mesa === mesa); } catch (_e) { x = null; } }
+    }
+    const blancas = String(x?.blancas ?? "").trim(), negras = String(x?.negras ?? "").trim();
+    return blancas && negras && !sinRival(blancas) && !sinRival(negras) ? { blancas, negras } : null;
+  };
+  // Las fotos de planillas que ya hay en las mesas de unos enlaces, de todas las rondas (para «Mis pareos»): la ronda, la
+  // mesa y la hoja (1, 2 o 3). Solo dice que existen: la foto no viaja.
+  const fotosDe = async (enlaces: { tnr: string; desde: number; hasta: number }[]) => {
+    const { data } = await servicio.from("centroamericano_planillas").select("tnr, ronda, mesa, lado").in("tnr", [...new Set(enlaces.map((e) => e.tnr))]).range(0, 4999);
+    return ((data ?? []) as { tnr: string; ronda: number; mesa: number; lado: string }[])
+      .map((f) => ({ tnr: f.tnr, ronda: f.ronda, mesa: f.mesa, hoja: f.lado === "hoja2" ? 2 : f.lado === "hoja3" ? 3 : 1 }));
+  };
+  const fotosDelEnlace = (fotos: Awaited<ReturnType<typeof fotosDe>>, e: { tnr: string; desde: number; hasta: number }) =>
+    fotos.filter((f) => f.tnr === e.tnr && f.mesa >= e.desde && f.mesa <= e.hasta).map(({ ronda, mesa, hoja }) => ({ ronda, mesa, hoja }));
 
   try {
     if (cuerpo.action === "leer") {
@@ -740,6 +780,11 @@ Deno.serve(async (req) => {
       const mesa = Number(cuerpo.mesa);
       // UNA foto por mesa, con las dos planillas juntas: el árbitro cuida que salgan las dos.
       // Se guarda con lado = «blancas» (la fila de siempre; la base solo admite blancas o negras).
+      // La partida de más de 60 jugadas sigue en otra planilla: hasta dos fotos más por mesa (hoja 2 y hoja 3), cada una
+      // en su fila («hoja2», «hoja3») y con su archivo. Volver a tomar una hoja reemplaza solo esa hoja.
+      const hoja = cuerpo.hoja === undefined || cuerpo.hoja === null ? 1 : Number(cuerpo.hoja);
+      if (hoja !== 1 && hoja !== 2 && hoja !== 3) return json({ error: "La planilla tiene que ser la 1, la 2 o la 3." }, 400);
+      const lado = hoja === 1 ? "blancas" : "hoja" + hoja;
       const imagen = String(cuerpo.imagen ?? "");
       if (!enRango(mesa)) return json({ error: "La mesa " + mesa + " no es de tu rango (" + a.mesa_desde + " a " + a.mesa_hasta + ")." }, 403);
       const m64 = imagen.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
@@ -751,15 +796,25 @@ Deno.serve(async (req) => {
       const lectura = await leerCompartida(MAX_COMUN_MS);
       if (!lectura.ok) return json({ error: lectura.error }, lectura.estado);
       const p = lectura.lectura;
-      if (!Number.isInteger(ronda) || p.ronda !== ronda) return json({ error: "La ronda abierta " + DONDE + " es la " + p.ronda + ", no la " + cuerpo.ronda + ". Actualiza la página." }, 409);
-      const m = p.mesas.find((x) => x.mesa === mesa);
-      if (!m) return json({ error: "La mesa " + mesa + " no está en la ronda " + p.ronda + "." }, 404);
+      // También de una ronda ANTERIOR a la abierta (desde «Mis pareos» de la tablet): al árbitro se le pasó la foto de una
+      // mesa, o hay que repetirla. Quiénes jugaron sale del pareo de ESA ronda, no de la pantalla (mesaDeRondaAnterior).
+      // Una ronda que todavía no existe sigue sin aceptarse.
+      const esAnterior = Number.isInteger(ronda) && ronda >= 1 && ronda < p.ronda;
+      if (!Number.isInteger(ronda) || (p.ronda !== ronda && !esAnterior)) return json({ error: "La ronda abierta " + DONDE + " es la " + p.ronda + ", no la " + cuerpo.ronda + ". Actualiza la página." }, 409);
+      const m = esAnterior ? await mesaDeRondaAnterior(ronda, mesa, p) : p.mesas.find((x) => x.mesa === mesa);
+      if (!m) return json({ error: esAnterior ? "La mesa " + mesa + " no tuvo partida en la ronda " + ronda + ", o no se pudo leer su pareo. Intenta de nuevo." : "La mesa " + mesa + " no está en la ronda " + p.ronda + "." }, 404);
       const jugador = m.blancas, rival = m.negras;
-      const ruta = a.tnr + "/ronda-" + p.ronda + "/mesa-" + mesa + "-planillas.jpg";
+      if (hoja > 1) {
+        // en orden: la planilla 2 sigue a la 1, y la 3 a la 2
+        const anterior = hoja === 2 ? "blancas" : "hoja" + (hoja - 1);
+        const { count } = await servicio.from("centroamericano_planillas").select("id", { count: "exact", head: true }).eq("tnr", a.tnr).eq("ronda", ronda).eq("mesa", mesa).eq("lado", anterior);
+        if (!count) return json({ error: "Primero va la foto de la planilla " + (hoja - 1) + " de la mesa " + mesa + "." }, 409);
+      }
+      const ruta = a.tnr + "/ronda-" + ronda + "/mesa-" + mesa + "-planillas" + (hoja === 1 ? "" : "-" + hoja) + ".jpg";
       const { error: eSubida } = await servicio.storage.from(BUCKET).upload(ruta, bytes, { contentType: "image/jpeg", upsert: true });
       if (eSubida) { console.error("centroamericano-mesa: planilla", a.tnr, eSubida.message); return json({ error: "No se pudo guardar la foto. Intenta de nuevo." }, 500); }
       const { data: fila, error: eFila } = await servicio.from("centroamericano_planillas").upsert({
-        asignacion_id: a.id, arbitro: a.arbitro, tnr: a.tnr, ronda: p.ronda, mesa, lado: "blancas", jugador: jugador.slice(0, 120), rival: rival.slice(0, 120),
+        asignacion_id: a.id, arbitro: a.arbitro, tnr: a.tnr, ronda, mesa, lado, jugador: jugador.slice(0, 120), rival: rival.slice(0, 120),
         ruta, subida: new Date().toISOString(), bytes: bytes.length, drive_ok: false, drive_en: null, drive_error: "",
       }, { onConflict: "tnr,ronda,mesa,lado" }).select("id").single();
       if (eFila || !fila) { console.error("centroamericano-mesa: planilla fila", a.tnr, eFila?.code); return json({ error: "La foto se guardó pero no se pudo anotar. Intenta de nuevo." }, 500); }
@@ -769,12 +824,12 @@ Deno.serve(async (req) => {
       const puente = (Array.isArray(dr) ? dr[0] : dr) as { url: string; secreto: string } | null;
       if (puente?.url && puente?.secreto) {
         const r = await llamarPuente(puente.url, puente.secreto, {
-          accion: "planilla", torneo: torneoInfo?.nombre ?? p.torneo, ronda: p.ronda, mesa, lado: "ambas", blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
+          accion: "planilla", torneo: torneoInfo?.nombre ?? p.torneo, ronda, mesa, lado: "ambas", hoja, blancas: m.blancas, negras: m.negras, jugador, imagen: aBase64(bytes),
         });
         drive = r.ok ? "enviada" : "pendiente";
         await servicio.from("centroamericano_planillas").update(r.ok ? { drive_ok: true, drive_en: new Date().toISOString(), drive_error: "" } : { drive_error: String(r.error ?? "").slice(0, 300) }).eq("id", fila.id);
       }
-      return json({ ok: true, mesa, lado: "ambas", drive, subida: new Date().toISOString() });
+      return json({ ok: true, ronda, mesa, lado: "ambas", hoja, drive, subida: new Date().toISOString() });
     }
 
     if (cuerpo.action === "finalizar") {
@@ -904,10 +959,14 @@ Deno.serve(async (req) => {
       const RES: Record<string, string> = { "0": "", "1": "1-0", "2": "½-½", "3": "0-1", "4": "1-0 (inc.)", "5": "0-1 (inc.)", "6": "0-0 (inc.)" };
       const dentro = (m: number) => m >= a.mesa_desde && m <= a.mesa_hasta;
       const abierta = l.lectura.rondas.length;
+      const mio = { tnr: a.tnr, desde: a.mesa_desde, hasta: a.mesa_hasta };
+      const fotos = fotosDelEnlace(await fotosDe([mio]), mio);
       return json({
         ok: true, generado: new Date().toISOString(),
         torneos: [{
           tnr: a.tnr, nombre: torneoInfo?.nombre ?? "", categoria: torneoInfo?.categoria ?? "", rama: torneoInfo?.rama ?? "", desde: a.mesa_desde, hasta: a.mesa_hasta,
+          // `propio`: el torneo y el rango de ESTE enlace (la foto de una ronda anterior solo se sube con su enlace).
+          propio: true, fotos,
           abierta, leida: l.desde,
           rondas: l.lectura.rondas.map((mesas, i) => ({ ronda: i + 1, vivo: i + 1 === abierta, mesas: mesas.filter((m) => dentro(m.mesa)).map((m) => ({
             mesa: m.mesa, blancas: m.blancas, negras: m.negras, resultado: RES[m.valor] ?? "", fed_b: fedDe(l.lectura.feds, m.blancas), fed_n: fedDe(l.lectura.feds, m.negras) })) })).filter((r) => r.mesas.length),
@@ -919,10 +978,11 @@ Deno.serve(async (req) => {
       const tnrs = [...new Set(enlaces.map((e) => e.tnr))];
       const fedsPor = new Map<string, Map<string, string>>();
       const lasFeds = Promise.race([Promise.all(tnrs.map(async (t) => { fedsPor.set(t, await fedsDe(t, 3000).catch(() => new Map<string, string>())); })), new Promise((ok) => setTimeout(ok, 3_000))]);
-      const [{ data: ts }, { data: copias }, { data: guardados }] = await Promise.all([
+      const [{ data: ts }, { data: copias }, { data: guardados }, fotosTodas] = await Promise.all([
         servicio.from("centroamericano_torneos").select("tnr, nombre, categoria, rama").in("tnr", tnrs),
         servicio.from("centroamericano_lecturas").select("tnr, ronda, mesas, leida").in("tnr", tnrs),
         servicio.from("centroamericano_fp_partidas").select("tnr, ronda, mesa, snr_b, snr_n, blancas, negras, elo_b, elo_n, resultado, leida").in("tnr", tnrs).range(0, 4999),
+        fotosDe(enlaces),
       ]);
       type Guardada = { tnr: string; ronda: number; mesa: number; snr_b?: number | null; snr_n?: number | null; blancas: string; negras: string; elo_b?: number | null; elo_n?: number | null; resultado: string; leida?: string };
       type Copia = { tnr: string; ronda: number; mesas: { mesa: number; blancas: string; negras: string; valor: string }[]; leida: string };
@@ -990,6 +1050,7 @@ Deno.serve(async (req) => {
           const abierta = copia?.ronda ?? Math.max(0, ...porRonda.keys());
           return {
             tnr: e.tnr, nombre: t?.nombre ?? e.tnr, categoria: t?.categoria ?? "", rama: t?.rama ?? "", desde: e.desde, hasta: e.hasta,
+            propio: e.tnr === a.tnr && e.desde === a.mesa_desde && e.hasta === a.mesa_hasta, fotos: fotosDelEnlace(fotosTodas, e),
             abierta, leida: copia?.leida ?? null,
             rondas: [...porRonda.entries()].sort((x, y) => x[0] - y[0]).map(([ronda, mesas]) => ({ ronda, vivo: ronda === abierta, mesas: mesas.sort((x, y) => x.mesa - y.mesa).map((m) => ({ ...m, fed_b: fedDe(fedsPor.get(e.tnr), m.blancas), fed_n: fedDe(fedsPor.get(e.tnr), m.negras) })) })),
           };
@@ -1037,9 +1098,8 @@ Deno.serve(async (req) => {
       visto();
       // `ajeno`: la última línea de resultado que OTRO enlace anotó en una de sus mesas. Si cambia, la tablet vuelve a leer sus
       // mesas: así ve en segundos lo que guardó otro árbitro en otra tablet (con chess-results lo guardar ya dejó en la copia
-      // compartida). Con Pareo no hace falta: lo de otra tablet es solo «mandado» hasta que el principal lo publica, y eso la
-      // tablet lo ve sola (ver «El resultado del principal llega solo a las tablets»).
-      const ajeno = esPareo ? Promise.resolve({ data: null }) : servicio.from("centroamericano_registro").select("id, ocurrio")
+      // compartida; con Pareo es «Mandado por …» hasta que el principal lo publica: ver `mandadosPareo`).
+      const ajeno = servicio.from("centroamericano_registro").select("id, ocurrio")
         .eq("tnr", a.tnr).neq("asignacion_id", a.id).in("tipo", ["resultado", "correccion"])
         .gte("mesa", a.mesa_desde).lte("mesa", a.mesa_hasta).order("ocurrio", { ascending: false }).limit(1);
       const [av, { data: ult }] = await Promise.all([avisosDe(), ajeno]);

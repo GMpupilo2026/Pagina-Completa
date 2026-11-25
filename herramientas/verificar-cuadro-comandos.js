@@ -61,6 +61,10 @@ const BANCO_POR_ID = {};
 BANCO_ITEMS.forEach((i) => { BANCO_POR_ID[i.id] = i; });
 const ITEM_OPCION_REAL = BANCO_ITEMS.find((i) => i.tipo === "opcion" && i.opciones && i.opciones.length === 4);
 const ITEM_JUGADA_REAL = BANCO_ITEMS.find((i) => i.tipo === "jugada" && i.fen);
+/* La versión de la prueba se lee de la página: con un número escrito acá, la
+   prueba sembrada se descartaba al subir VERSION (pasó con la 7) y el camino
+   de la casilla quedaba sin probar. */
+const VERSION_DIAGNOSTICO = Number(/const VERSION = (\d+);/.exec(fs.readFileSync(path.join(RAIZ, "js/entreno-diagnostico.js"), "utf8"))[1]);
 const ITEMS_CASILLA_REALES = ["fin_oposicion", "cal_jaque_doble"].map((id) => BANCO_POR_ID[id]).filter(Boolean);
 const visible = (it) => ({ id: it.id, area: it.area, peso: it.peso, elo: it.elo, eloBase: it.eloBase,
   tipo: it.tipo, enunciado: it.enunciado, opciones: it.opciones || null, fen: it.fen || null });
@@ -446,10 +450,14 @@ async function pruebaDiagnostico(browser) {
   else {
     igual("la posición va contada en palabras, encima del cuadro",
       await page.evaluate(() => /Blancas:.*Negras:/.test(document.querySelector("#q-comandos .cc-pos").textContent)), "true");
+    /* La lectura y el campo van en bloques hermanos: «Piezas» y la lista
+       juntos en .cc-piezas (con la cuenta ciega, ese bloque se muda antes del
+       tablero; ver «Las piezas, arriba del tablero»). */
     igual("y el cuadro va justo después de esa lectura",
       await page.evaluate(() => {
         const pos = document.querySelector("#q-comandos .cc-pos");
-        return !!pos && pos.nextElementSibling && pos.nextElementSibling.classList.contains("cc-form");
+        const b = pos && pos.closest(".cc-piezas");
+        return !!b && !!b.nextElementSibling && b.nextElementSibling.classList.contains("cc-form");
       }), "true");
     const fen = await fenDeLaPantalla(page, "#q-board", "#q-comandos .cc-pos");
     const { Chess } = require("chess.js");
@@ -513,16 +521,16 @@ async function pruebaCasilla(browser) {
   await ctx.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await ctx.route("**/fonts.gstatic.com/**", (r) => r.abort());
   await ctx.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: STUB }));
-  await ctx.addInitScript((items) => {
+  await ctx.addInitScript(({ items, version }) => {
     localStorage.setItem("oscarBlindMode_v1", "1");
     localStorage.setItem("__sesiones_diagnostico_falsas", JSON.stringify({
       "sesion-casillas": { items, respondidas: {} },
     }));
     localStorage.setItem("diagnostico_estado_v1", JSON.stringify({
-      version: 6,
+      version,
       estado: { perfil: {}, sesion: "sesion-casillas", idx: 0, respuestas: {}, items: items.map((i) => i.id) },
     }));
-  }, ITEMS_CASILLA_REALES.map(visible));
+  }, { items: ITEMS_CASILLA_REALES.map(visible), version: VERSION_DIAGNOSTICO });
   const page = await ctx.newPage();
   await page.goto(BASE + "/entreno/diagnostico.html", { waitUntil: "networkidle" });
   await page.click("#start-btn");
@@ -914,10 +922,12 @@ async function pruebaContrarreloj(browser, ruta, nombre) {
   igual("el cuadro de comandos se ve",
     await page.evaluate(() => { const c = document.querySelector(".cc-caja"); return c ? getComputedStyle(c).display : "no se montó"; }), "block");
   /* Acá la posición va en dos listas, cada una bajo su encabezado: «Piezas»
-     (h2) y debajo «Blancas» y «Negras» (h3), para llegar con la tecla H. */
+     (h2) y debajo «Blancas» y «Negras» (h3), para llegar con la tecla H. Con
+     la cuenta ciega ese bloque (.cc-piezas) ya no está en el recuadro: va
+     antes del tablero (ver «Las piezas, arriba del tablero»). */
   igual("con la posición en dos listas, «Blancas» y «Negras», bajo «Piezas»",
     await page.evaluate(() => {
-      const caja = document.querySelector("#q-comandos .cc-caja");
+      const caja = document.querySelector(".cc-piezas");
       const hs = Array.from(caja.querySelectorAll(":scope > h2, .cc-pos h3")).map((h) => h.tagName + ":" + h.textContent);
       const listas = Array.from(caja.querySelectorAll(".cc-pos h3 + ul")).map((u) => u.children.length > 0);
       return hs.join("|") + " " + listas.join(",");

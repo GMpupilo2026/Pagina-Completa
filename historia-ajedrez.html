@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"><!-- guardia: inicio --><script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("sb-bgtijpimpcokxatxxbki-auth-token"))return;}catch(e){return;}try{window.stop()}catch(e){}var p=location.pathname.replace(/^\/+/,'');if(!p||/\/$/.test(p))p+='index.html';else if(!/\.html$/.test(p))p+='.html';location.replace('/login.html?next='+encodeURIComponent(p));})();</script><!-- guardia: fin -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>La historia del ajedrez — Ajedrez Integral</title>
+    <meta name="description" content="La historia del ajedrez contada por sus campeones, de Philidor a Fischer: un resumen fácil de leer, en orden, con las partidas de «Mis geniales predecesores» para pasarlas en el tablero.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/adaptive-mode.js"></script>
+    <!-- tablero: inicio -->
+    <script src="js/board-color-themes.js"></script>
+    <script src="js/piece-color-themes.js"></script>
+    <script src="js/piece-style-themes.js"></script>
+    <!-- tablero: fin -->
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin --><!-- fuentes: inicio --><link rel="stylesheet" href="css/fuentes.css"><!-- fuentes: fin --><!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="font-sans bg-brand-50 text-brand-800 dark:bg-brand-950 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+    <header id="header" class="sticky top-0 z-50 bg-brand-800 shadow-lg transition-all duration-300"><nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Academia"><div class="flex items-center justify-between min-h-[4rem] md:min-h-[5rem] py-2"><a id="marca-enlace" href="clases.html" class="flex items-center gap-2 text-white min-w-0"><img src="/img/logo-marca.png" alt="" width="78" height="48" class="h-10 md:h-12 w-auto shrink-0"><span class="font-serif text-xl md:text-2xl font-bold tracking-tight">Ajedrez <span class="text-accent-400">Integral</span></span><span class="sr-only"> — panel de la Academia</span></a><div class="flex items-center gap-2"><button id="theme-toggle" class="text-white text-lg w-9 h-9 flex items-center justify-center rounded-lg hover:bg-brand-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-800" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"><span id="theme-icon" aria-hidden="true">☀️</span></button></div></div></nav></header><!-- migas: inicio --><div class="bg-brand-900"><nav id="migas" aria-label="Estás en" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 text-sm"><ol class="flex flex-wrap items-center gap-x-2 gap-y-1"><li class="flex items-center gap-2"><a href="clases.html" class="text-brand-200 underline underline-offset-2 hover:text-accent-400 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏛️ </span>Academia</a></li><li class="flex items-center gap-2"><span aria-hidden="true" class="text-brand-400">›</span><span aria-current="page" class="font-semibold text-white">La historia del ajedrez</span></li></ol></nav></div><!-- migas: fin -->
+
+    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <header class="max-w-3xl">
+            <p class="text-sm font-semibold uppercase tracking-wide text-accent-700 dark:text-accent-400"><span aria-hidden="true">📜 </span>Material de estudio</p>
+            <h1 class="font-serif text-3xl md:text-4xl font-bold text-brand-800 dark:text-white mt-1">La historia del ajedrez</h1>
+            <p class="text-brand-600 dark:text-brand-200 mt-3 text-lg">De Philidor a Fischer: cómo fue cambiando el ajedrez, contado por sus campeones. Cada capítulo trae un resumen corto, lo que conviene recordar y sus partidas para pasarlas en el tablero.</p>
+            <p id="historia-fuente" class="text-sm text-brand-500 dark:text-brand-300 mt-2"></p>
+        </header>
+
+        <p id="historia-cargando" class="mt-8 text-brand-500 dark:text-brand-300" role="status">Cargando la historia…</p>
+
+        <div id="historia-sin-acceso" class="mt-8 max-w-2xl rounded-xl border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 p-6" hidden>
+            <h2 class="font-serif text-xl font-bold text-brand-800 dark:text-white">Este material no está abierto para tu cuenta</h2>
+            <p class="text-brand-600 dark:text-brand-200 mt-2">«La historia del ajedrez» se abre cuando tu profe te la comparte. Pídesela en la próxima clase.</p>
+            <a href="clases.html" class="inline-block mt-4 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Volver al panel</a>
+        </div>
+
+        <div id="historia-contenido" hidden>
+            <p id="historia-admin" class="mt-6 max-w-3xl text-sm rounded-lg bg-brand-100 dark:bg-brand-900 px-4 py-3 text-brand-700 dark:text-brand-200" hidden>Administración: para compartirla con una persona, una academia o todos los profesores, ve a <a href="admin.html#materiales" class="historia-enlace">Materiales de clase</a>.</p>
+
+            <section id="historia-compartir" class="mt-6 max-w-3xl rounded-xl border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 p-5" aria-labelledby="historia-compartir-titulo" hidden>
+                <h2 id="historia-compartir-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🤝 </span>Compártela con tus alumnos</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-200 mt-1">El alumno a quien se la compartes la encuentra en su panel, en «Aprender». La puedes quitar cuando quieras.</p>
+                <p id="historia-compartir-estado" class="text-sm font-semibold text-brand-700 dark:text-brand-100 mt-3" role="status"></p>
+                <div class="flex flex-wrap items-end gap-3 mt-3">
+                    <div class="grow min-w-[12rem]">
+                        <label for="historia-compartir-filtro" class="block text-xs font-semibold text-brand-500 dark:text-brand-300 uppercase tracking-wide mb-1">Buscar alumno o grupo</label>
+                        <input id="historia-compartir-filtro" type="search" autocomplete="off" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                    </div>
+                    <button id="historia-compartir-todos" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60">Compartir con todos mis alumnos</button>
+                </div>
+                <ul id="historia-compartir-lista" class="historia-alumnos mt-3" aria-label="Tus alumnos"></ul>
+            </section>
+
+            <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10 mt-8">
+                <div class="min-w-0">
+                    <nav aria-labelledby="historia-indice-titulo" class="historia-indice">
+                        <h2 id="historia-indice-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Índice</h2>
+                        <ol id="historia-indice-lista" class="mt-2"></ol>
+                    </nav>
+
+                    <section class="historia-campeones mt-8" aria-labelledby="historia-campeones-titulo">
+                        <h2 id="historia-campeones-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white">Los campeones del mundo de esta historia</h2>
+                        <ol id="historia-campeones" class="mt-3 space-y-1"></ol>
+                    </section>
+
+                    <section id="introduccion" class="mt-10" aria-labelledby="introduccion-titulo">
+                        <h2 id="introduccion-titulo" class="font-serif text-3xl font-bold text-brand-800 dark:text-white"></h2>
+                        <div id="introduccion-texto"></div>
+                    </section>
+
+                    <div id="historia-tomos"></div>
+                </div>
+                <aside id="historia-lado" class="historia-lado" aria-label="Tablero de la partida">
+                    <p class="historia-lado-ayuda">Abre «Las partidas del capítulo» y elige una: se reproduce aquí, jugada por jugada.</p>
+                </aside>
+            </div>
+        </div>
+    </main>
+
+    <footer class="bg-brand-900 text-brand-300 py-8"><div class="max-w-7xl mx-auto px-4 text-center text-sm"><p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin --></div></footer>
+    <!-- tablero-js: inicio -->
+    <script src="js/board-themes.js"></script>
+    <script src="js/chess-piece-svg.js"></script>
+    <script src="js/pieza-preferida.js"></script>
+    <script src="js/coordenadas-tablero.js"></script>
+    <script src="js/coronacion.js"></script>
+    <!-- tablero-js: fin -->
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/vendor/chess.js"></script>
+    <script src="js/blind-notation.js"></script>
+    <script src="js/tablero-accesible.js"></script>
+    <script src="js/comandos-tablero.js"></script>
+    <script src="js/cuadro-comandos.js"></script>
+    <script src="js/visor-linea.js"></script>
+    <script src="js/historia-ajedrez.js"></script>
+<!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

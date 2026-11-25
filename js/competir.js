@@ -547,6 +547,51 @@
             banner.classList.remove("hidden");
             setTimeout(() => banner.classList.add("hidden"), 6000);
         }
+        /* La tarjeta de la preparación de rivales completa: abierta para quien
+           puede usarla (puedo_preparar_rivales: administración, el profesor
+           activado o el alumno que la canjeó), y para el alumno que todavía no
+           la tiene, la puerta a la tienda de puntos, donde se desbloquea con
+           15 000. Un profesor sin activar no ve nada: a él se la activa
+           administración. Ver «Desbloquearla con 15 000 puntos» en paneles.md. */
+        async function mostrarPreparacion() {
+            const tarjeta = document.getElementById("preparacion-completa");
+            const { data: puede } = await sb.rpc("puedo_preparar_rivales");
+            if (puede !== true) {
+                if (isTeacher) return;
+                tarjeta.href = "puntos-tienda.html";
+                document.getElementById("preparacion-completa-icono").textContent = "🔒";
+                document.getElementById("preparacion-completa-desc").textContent = "La herramienta completa de los profesores para estudiar a un rival. Se desbloquea para siempre con 15 000 Puntos Ajedrez en la tienda de puntos.";
+            }
+            tarjeta.classList.remove("hidden");
+            tarjeta.classList.add("block");
+        }
+
+        /* «Tu Elo de Ajedrez Integral»: uno por modalidad, de la más jugada a la
+           menos. Lo lleva la base; acá solo se lee lo propio (la RLS de
+           elo_juego) y se dice. */
+        async function mostrarMiElo() {
+            const caja = document.getElementById("mi-elo");
+            if (!caja || !window.EloJuego) return;
+            const filas = (await EloJuego.leer(sb, session.user.id)).filter((f) => f.partidas > 0);
+            filas.sort((a, b) => b.partidas - a.partidas);
+            const lista = document.getElementById("mi-elo-lista");
+            lista.replaceChildren();
+            filas.forEach((f) => {
+                const v = VARIANTS.find((x) => x.id === f.variant);
+                const elo = Math.round(Number(f.elo)), mejor = Math.round(Number(f.mejor));
+                const li = document.createElement("li");
+                const nombre = document.createElement("span");
+                nombre.className = "font-semibold";
+                nombre.textContent = v ? v.label : f.variant;
+                li.append(nombre, ": " + elo + " · " + f.partidas + (f.partidas === 1 ? " partida" : " partidas")
+                    + (mejor > elo ? " · tu mejor: " + mejor : "")
+                    + (f.partidas < EloJuego.PROVISIONAL ? " · todavía se está acomodando" : ""));
+                lista.appendChild(li);
+            });
+            document.getElementById("mi-elo-vacio").hidden = filas.length > 0;
+            caja.hidden = false;
+        }
+
         async function init() {
             const { data } = await sb.auth.getSession();
             session = data.session;
@@ -562,6 +607,8 @@
             // A quien arma torneos no se le dice «los que arma tu profesor».
             if (isTeacher) document.getElementById("torneos-desc").textContent = "Arma torneos para tus alumnos, con sus rondas y su tabla.";
             if (profile.is_admin) mostrarMediciones();
+            mostrarPreparacion().catch((e) => console.error(e));
+            mostrarMiElo().catch((e) => console.error(e));
 
             // Quién está en línea y los retos: para todos, alumnos y profesores.
             await iniciarPresencia();

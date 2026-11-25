@@ -1,7 +1,9 @@
 /* ===== Pareo Integral — la partida de una mesa, de la foto de las planillas =====
  *
  * En cada mesa de una ronda, «📷 Planilla» toma una foto (o dos: una por
- * planilla, o las dos hojas en una sola foto) y la pasa a PGN, para que la
+ * planilla, o las dos hojas en una sola foto; y, si la partida pasó de la
+ * jugada 60, las de la segunda y la tercera planilla, que se leen como la
+ * continuación) y la pasa a PGN, para que la
  * partida se publique con el torneo y salga en torneos-pareo.html con «Ver
  * partida». No es un lector nuevo: es el mismo del Centroamericano (ver «Leer
  * la partida de las planillas» en docs/decisiones/juegos-y-torneos.md):
@@ -30,7 +32,8 @@
 
   const ES = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
   const enEspanol = (san) => String(san).replace(/^[KQRBN]/, (p) => ES[p]).replace(/=([QRBN])/, (m, p) => "=" + ES[p]);
-  const MAX_FOTOS = 2;
+  const MAX_FOTOS = 2;      // fotos de UNA planilla: una por jugador, o las dos hojas en una foto
+  const MAX_PLANILLAS = 3;  // la planilla y hasta dos más, si la partida siguió en otra
   const MAX_DUDOSAS = 12;
   const FOTO_MINIMA = 1600; // px del lado largo: por debajo, se avisa que la foto es chica
 
@@ -96,17 +99,24 @@
   }
 
 
-  /* fotos: los archivos que eligió quien organiza (una o dos). decir(clave,
-     datos): para contar en qué va. Las dos planillas en una foto o en dos
-     fotos dan lo mismo: cada foto aporta las hojas que se le encuentren.
+  /* fotos: los archivos de la planilla 1 que eligió quien organiza (una o dos).
+     decir(clave, datos): para contar en qué va. Las dos planillas en una foto
+     o en dos fotos dan lo mismo: cada foto aporta las hojas que se le
+     encuentren.
+     o.sigue: [fotos de la planilla 2, fotos de la planilla 3], cuando la
+     partida pasó de la jugada 60 y siguió en otra planilla (hasta
+     MAX_PLANILLAS en total, cada una con una o dos fotos). Esas no son otra
+     copia de la partida: van DESPUÉS (PlanillaReconstruir.encadenar), y el
+     renglón 1 de la planilla 2 es la jugada 61.
      Devuelve también `lectura` (lectura() abajo), y si no sale ninguna jugada
      el error la lleva en `e.lectura`: la que sale mal es la que hay que ver. */
   async function leer(fotos, o) {
     const decir = o.decir || (() => {});
     if (!raiz.PlanillaOcr) await cargar("js/planilla-ocr.js");
     if (!raiz.PlanillaReconstruir) await cargar("js/planilla-reconstruir.js");
-    const lista = [...fotos].slice(0, MAX_FOTOS);
-    let hojas = [], metodo = "numeros";
+    const planillas = [fotos].concat(o.sigue || []).slice(0, MAX_PLANILLAS).map((f) => [...(f || [])].slice(0, MAX_FOTOS)).filter((f) => f.length);
+    const lista = planillas.flat();
+    let metodo = "numeros";
     const leidas = [];
     // La foto chica se lee mal: la primera de verdad (17/11) llegó de unos 400 × 620 px, con la letra de 15 px.
     // Se mide antes de mandarla, para decirlo.
@@ -118,22 +128,28 @@
         if (bm.close) bm.close();
       } catch (e) { /* no se pudo medir: se lee igual */ }
     }
-    for (let k = 0; k < lista.length; k++) {
-      decir("planillaLeyendo", { k: k + 1, n: lista.length });
-      const { words } = await raiz.PlanillaOcr.leerFoto(lista[k], o.token, { maxLado: 2600 });
-      const h = raiz.PlanillaReconstruir.hojasDeLaFoto(words);
-      if (h.metodo === "filas") metodo = "filas";
-      leidas.push({ palabras: words || [], metodo: h.metodo, hojas: h.hojas });
-      hojas = hojas.concat(h.hojas);
+    const porPlanilla = [];
+    let k = 0;
+    for (let pl = 0; pl < planillas.length; pl++) {
+      let suyas = [];
+      for (const foto of planillas[pl]) {
+        decir("planillaLeyendo", { k: ++k, n: lista.length });
+        const { words } = await raiz.PlanillaOcr.leerFoto(foto, o.token, { maxLado: 2600 });
+        const h = raiz.PlanillaReconstruir.hojasDeLaFoto(words);
+        if (h.metodo === "filas") metodo = "filas";
+        leidas.push({ planilla: pl + 1, palabras: words || [], metodo: h.metodo, hojas: h.hojas });
+        suyas = suyas.concat(h.hojas);
+      }
+      porPlanilla.push(suyas.filter((h) => h && h.length).slice(0, 2));
     }
-    hojas = hojas.filter((h) => h && h.length).slice(0, 2);
+    const hojas = raiz.PlanillaReconstruir.encadenar(porPlanilla);
     const vacia = () => { const e = new Error("vacia"); e.lectura = lectura(leidas, null, o.datos); e.chica = chica; return e; };
     if (!hojas.length) throw vacia();
     decir("planillaArmando", { p: 0 });
     // el hilo es el de PlanillaReconstruir.enHilo(): una sola copia para todas las páginas que leen planillas
     const resultado = await raiz.PlanillaReconstruir.enHilo(hojas, (x) => decir("planillaArmando", { p: Math.round(x * 100) }));
     if (!resultado.jugadas || !resultado.jugadas.length) throw vacia();
-    return { resultado, hojas: hojas.length, metodo, chica, lectura: lectura(leidas, resultado, o.datos) };
+    return { resultado, hojas: hojas.length, planillas: porPlanilla.filter((h) => h.length).length, metodo, chica, lectura: lectura(leidas, resultado, o.datos) };
   }
 
   /* «⬇ Lectura»: lo que devolvió Google Vision de cada foto (cada palabra con
@@ -146,7 +162,7 @@
      entrada por foto. `datos`: el torneo, la ronda y la mesa. */
   function lectura(leidas, r, datos) {
     return Object.assign({ que: "Lectura de la foto de las planillas («📷 Planilla», Pareo Integral)", version: 1 }, datos || {}, {
-      fotos: leidas.map((f) => ({ metodo: f.metodo, hojas: f.hojas, palabras: f.palabras.map((w) => ({ text: w.text, bbox: w.bbox })) })),
+      fotos: leidas.map((f) => ({ planilla: f.planilla, metodo: f.metodo, hojas: f.hojas, palabras: f.palabras.map((w) => ({ text: w.text, bbox: w.bbox })) })),
       partida: r ? {
         jugadas: r.jugadas.map((j) => ({ san: j.san, estado: j.estado, escrito: j.escrito || [], alternativa: j.alternativa || null })),
         ilegibleDesde: r.ilegibleDesde, resto: r.resto || [], costo: r.costo,
@@ -154,7 +170,7 @@
     });
   }
 
-  const api = { leer, pgn, resumen, lectura, MAX_FOTOS };
+  const api = { leer, pgn, resumen, lectura, MAX_FOTOS, MAX_PLANILLAS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.PareoPlanilla = api;
 })(typeof self !== "undefined" ? self : this);

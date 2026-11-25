@@ -59,6 +59,7 @@ window.ClaseBuscar = (function () {
         { nombre: "Tiempo para pensar", donde: "Tablero", claves: "tiempo pensar cuenta regresiva segundos reloj", destino: "pensar-abrir-btn" },
         { nombre: "Girar el tablero", donde: "Tablero", claves: "girar voltear rotar tablero negras", destino: "flip-board-btn" },
         { nombre: "El nombre en cada casilla", donde: "Tablero", claves: "coordenadas casillas nombre letras numeros", destino: "show-coords-btn" },
+        { nombre: "Letras y números dentro del tablero (más grande)", donde: "Tablero", claves: "coordenadas letras numeros adentro dentro tablero grande espacio", destino: "coords-adentro-btn" },
         { nombre: "Borrar flechas y círculos", donde: "Tablero", claves: "borrar flechas circulos marcas limpiar", destino: "clear-marks-btn" },
         { nombre: "Ocultar las piezas a los alumnos", donde: "Tablero", claves: "ocultar esconder piezas ciegas", destino: "toggle-hide-btn" },
         { nombre: "Guardar el PGN de la clase", donde: "Tablero", claves: "guardar pgn descargar partida", destino: "save-game-btn" },
@@ -87,6 +88,9 @@ window.ClaseBuscar = (function () {
         for (let n = el; n && n !== document.body; n = n.parentElement) {
             if (!escondido(n)) continue;
             if (n.matches(ABRIBLES)) continue;
+            // El riel (en prueba, js/clase-riel.js) esconde lo que no es de la
+            // categoría abierta: el buscador la sabe abrir.
+            if (window.ClaseRiel && ClaseRiel.esconde(n)) continue;
             return false;
         }
         return true;
@@ -157,6 +161,8 @@ window.ClaseBuscar = (function () {
             if (pestana && panel.classList.contains("hidden")) {
                 if (activarPestana) activarPestana(pestana); else pestana.click();
             }
+            // Con el riel, la categoría donde vive (antes de dejar el foco).
+            if (window.ClaseRiel) ClaseRiel.mostrar(el);
         };
 
         let resultados = [];

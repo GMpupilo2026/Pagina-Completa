@@ -11,7 +11,7 @@
  */
 (function () {
     "use strict";
-    const { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, decidir, mezclarCal, cambiarCoronacion, deducirCoronacion, diferentes, casilla } = window.LectorTablero;
+    const { homografia, aplicar, ESQUINAS_TABLERO, INICIAL, muestras, calibrar, leer, leerDetalle, esperada, decidir, alcanzar, asentar, frentes, mezclarCal, cambiarCoronacion, deducirCoronacion, diferentes, casilla } = window.LectorTablero;
     /* ── La página ───────────────────────────────────────────────────────── */
     if (!document.getElementById("lienzo")) return;
 
@@ -117,6 +117,8 @@
         $("btn-seguir").disabled = !t.h;
         $("btn-armado").disabled = !t.h;
         $("btn-ahorro").disabled = !fuente;
+        // Cuántas esquinas lleva: verificar-camara-tablero.js comprueba que sus toques llegaron.
+        lienzo.dataset.esquinas = String(t.esquinas.length);
     }
 
     function tamano(ancho, alto) {
@@ -146,6 +148,12 @@
             return;
         }
         if (typeof id !== "string") { try { id = localStorage.getItem(CAMARA) || ""; } catch (e) { id = ""; } }
+        /* Abrir la cámara tarda (el permiso, el celular ocupado): si mientras
+         * tanto se eligió una foto o se soltó la cámara, este pedido ya no
+         * vale. Antes la cámara llegaba tarde, le ganaba a la foto y borraba
+         * las esquinas ya tocadas (en la mesa por QR, que la abre sola). */
+        const pedido = ++pedidoCamara;
+        const vigente = () => pedido === pedidoCamara;
         dejarVideo();
         if (video.srcObject) { video.srcObject.getTracks().forEach((x) => x.stop()); video.srcObject = null; }
         /* Lo justo: la imagen se trabaja a 640 (o 960 con dos tableros) y se
@@ -162,8 +170,10 @@
                 if (!id || e.name === "NotAllowedError") throw e;
                 flujo = await pedir(""); // la que se recordaba ya no está conectada
             }
+            if (!vigente()) { flujo.getTracks().forEach((x) => x.stop()); return; }
             video.srcObject = flujo;
             await video.play();
+            if (!vigente()) return; // quien lo dejó sin vigencia ya soltó el flujo
             mantenerEncendida();
             const pista = flujo.getVideoTracks()[0];
             const usada = pista && pista.getSettings ? pista.getSettings().deviceId || "" : "";
@@ -177,6 +187,7 @@
             pintarVar();
             if (sola) avisar("La cámara volvió: sigue leyendo la partida.", "bien");
         } catch (e) {
+            if (!vigente()) return;
             if (sola && !(e && e.name === "NotAllowedError")) { camaraCortada(); return; }
             avisar(e && e.name === "NotAllowedError"
                 ? "No se dio permiso para usar la cámara. Actívalo en los permisos del sitio y vuelve a tocar «Abrir la cámara»."
@@ -209,7 +220,7 @@
      * la pantalla no se apaga; en un torneo eso y la batería le llegan a
      * Pareo con un latido cada 30 s, que también le dice que la cámara sigue
      * viva aunque nadie mueva. */
-    let camaraAbierta = false, intentosCamara = 0, reabriendo = null;
+    let camaraAbierta = false, intentosCamara = 0, reabriendo = null, pedidoCamara = 0;
     const espera = (n) => Math.min(30000, 1000 * 2 ** n);
     function vigilarPista(flujo) {
         const pista = flujo && flujo.getVideoTracks()[0];
@@ -552,9 +563,29 @@
         if (!mejor || mejor.bien < 48 || !mejor.claras) return mejor ? -mejor.bien - 1 : null;
         t.esquinas = mejor.q; t.h = mejor.hk; t.cal = mejor.c; t.a1 = mejor.q[0].slice();
         t.recientes = []; t.quieta = null;
+        t.patron = patronDe(t);
         t.luz = luzDe(muestrasDe(t));
         pintarEquipo();
         return mejor.bien;
+    }
+    /* Qué tan bien calza el patrón de ajedrez con la cuadrícula de ahora
+     * (`DetectarTablero.puntaje`). Se guarda al calibrar (`t.patron`) y dice
+     * después si el tablero o la cámara SE MOVIERON: si las líneas siguen
+     * donde estaban, lo que no calza son piezas o manos, no la cuadrícula.
+     * Sin esto (22/11, en un torneo: «se vuelve loca al buscar el tablero»),
+     * cinco jugadas de atraso —diez casillas distintas— se tomaban por «la
+     * cámara se movió»: con cada jugada nueva se buscaba el tablero en toda
+     * la imagen y se volvía a calibrar con una posición que ya no era. */
+    function patronDe(t, img) {
+        if (!fuente || t.esquinas.length !== 4) return null;
+        return D.puntaje(img || imagenGris(), t.esquinas, D.FINO);
+    }
+    // ¿El patrón ya no calza con la cuadrícula? `cuanto`: qué parte del de
+    // la calibración tiene que quedar para decir que no se movió.
+    function seMovio(t, cuanto, img) {
+        if (!(t.patron > 0)) return true; // no se sabe (una calibración vieja): como antes
+        const p = patronDe(t, img);
+        return p === null || p < cuanto * t.patron;
     }
     // Cuál de los cuatro giros de las esquinas explica mejor la posición
     // sabida, con su calibración y su lectura. null si no hay esquinas.
@@ -569,7 +600,7 @@
             const q = D.girar(base, k), hk = homografia(ESQUINAS_TABLERO, q);
             if (!hk) continue;
             const todas = muestras(pix, limpio.width, limpio.height, hk);
-            const c = calibrar(todas, sabida), lectura = leer(todas, c);
+            const c = calibrar(todas, sabida), lectura = asentar(leer(todas, c), sabida);
             const bien = 64 - diferentes(lectura, sabida).length;
             const claras = !hayDos || (c.blanca[true] + c.blanca[false]) - (c.negra[true] + c.negra[false]) > 0;
             const cerca = t.a1 ? Math.hypot(q[0][0] - t.a1[0], q[0][1] - t.a1[1]) / 1e4 : 0;
@@ -591,7 +622,7 @@
     function revisarArmado(t, juego) {
         const sabida = esperada(juego);
         let lectura = null;
-        if (t.cal && t.h) { const todas = muestrasDe(t); lectura = leer(todas, t.cal); }
+        if (t.cal && t.h) { const todas = muestrasDe(t); lectura = asentar(leer(todas, t.cal), sabida); }
         else { const g = buscarGiro(t, sabida); lectura = g ? g.lectura : null; }
         if (!lectura) return null;
         return diferencias(lectura, juego);
@@ -663,6 +694,69 @@
         return true;
     }
 
+    /* El tablero se corrió un poco (un roce, la mesa que se mueve): la
+     * cuadrícula lo sigue sola, sin esperar a que todo esté quieto y sin
+     * volver a calibrar los colores. Se mira cuando la lectura no calza con
+     * la partida en 3 casillas o más (cada SEGUIR_MS como mucho), y la
+     * cuadrícula nueva solo se acepta si con ella se lee claramente mejor la
+     * partida anotada: una mano encima o una jugada a medias no la corren. */
+    const SEGUIR_MS = 1200;
+    // Devuelve cuánto se corrió, en casillas (0 si no se tocó nada).
+    function seguirTablero(t, forzar, ahora) {
+        if (!fuente || !t.h || !t.cal || t.esquinas.length !== 4 || buscando) return 0;
+        ahora = ahora || performance.now();
+        if (!forzar && ahora - (t.seguido || 0) < SEGUIR_MS) return 0;
+        t.seguido = ahora;
+        const W = limpio.width, H = limpio.height;
+        cctx.drawImage(fuente, 0, 0, W, H);
+        const pix = cctx.getImageData(0, 0, W, H).data;
+        const img = D.gris(pix, W, H);
+        if (!seMovio(t, 0.97, img)) return 0;
+        const r = D.seguir(img, t.esquinas);
+        const corrida = Math.max(...r.esquinas.map((p, k) => Math.hypot(p[0] - t.esquinas[k][0], p[1] - t.esquinas[k][1])));
+        if (!(corrida >= 1)) return 0;
+        const hk = homografia(ESQUINAS_TABLERO, r.esquinas);
+        if (!hk) return 0;
+        const sabida = esperada(t.juego);
+        const bien = (h) => 64 - diferentes(leer(muestras(pix, W, H, h), t.cal), sabida).length;
+        const antes = bien(t.h), despues = bien(hk);
+        if (despues < 56 || despues < antes + 2) return 0;
+        const e = t.esquinas, casilla = Math.max(1, Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) / 8);
+        t.esquinas = r.esquinas;
+        t.a1 = r.esquinas[0].slice();
+        rehacerHomografia(t);
+        t.patron = Math.max(t.patron || 0, patronDe(t, img) || 0);
+        gasto.seguidas++;
+        return corrida / casilla;
+    }
+
+    /* Se corrió mucho (la cámara se cayó o el tablero quedó en otro lado):
+     * se busca el tablero en toda la imagen, solo, y se sigue con la partida
+     * anotada. Si no aparece, se dice qué hacer; lo anotado no se pierde. */
+    async function buscarSolo(t) {
+        if (!fuente || buscando) return;
+        buscando = true;
+        botones();
+        avisar(cual(t) + "Parece que la cámara se movió: buscando el tablero…");
+        let listo = false;
+        try {
+            const excluir = tableros.filter((o) => o !== t && o.h).map((o) => o.esquinas);
+            const r = await D.buscar(imagenGris(), null, { excluir });
+            if (r) {
+                const antes = { esquinas: t.esquinas, h: t.h, cal: t.cal, a1: t.a1 };
+                t.esquinas = r.esquinas;
+                rehacerHomografia(t);
+                const bien = calibrarCon(t, esperada(t.juego));
+                if (bien === null || bien < 56) { Object.assign(t, antes); rehacerHomografia(t); } else listo = true;
+            }
+        } catch (e) { /* se dice abajo qué hacer */ } finally {
+            buscando = false;
+            botones();
+        }
+        if (listo) { pintarPartida(); avisar(cual(t) + "La cámara se movió: encontré el tablero otra vez y la partida sigue.", "bien"); return; }
+        avisar(cual(t) + "Parece que la cámara se movió. Toca «Buscar el tablero» (o marca las esquinas) y después «Seguir con esta partida»: no se pierde nada de lo anotado.", "error");
+    }
+
     /* Lo que cambia la partida: se pinta, se transmite y se guarda en el
      * celular (si la página se recarga, se ofrece seguirla). */
     function partidaCambio(t) {
@@ -697,6 +791,7 @@
         });
         if (t.reloj && !t.reloj.leido) t.reloj.corre = t.juego.game_over() ? null : t.juego.turn();
         t.recientes = [];
+        t.pregunta = null;
         $("dudas").hidden = true;
         partidaCambio(t);
         const corona = jugadas.some((x) => /=Q/.test(x));
@@ -705,7 +800,8 @@
         const tablas = V.reglaDeTablas(t.juego);
         const alArbitro = tablas && alertarArbitro(t, tablas);
         if (tablas) tomarFoto(t, tablas);
-        avisar(cual(t) + (jugadas.length === 2 ? "Se escapó una jugada: se anotaron " + jugadas.map(es).join(" y ") : "Se anotó " + es(jugadas[0])) + "." + (corona ? " Coronó: se anotó dama. Si fue otra pieza, elígela abajo; si se mueve como caballo, se corrige sola." : "")
+        avisar(cual(t) + (jugadas.length > 2 ? "Se escaparon " + (jugadas.length - 1) + " jugadas: se anotaron " + jugadas.map(es).join(", ") + ". La posición es la del tablero, pero el orden de las que se escaparon puede no ser el que se jugó: revísalo con la planilla"
+            : jugadas.length === 2 ? "Se escapó una jugada: se anotaron " + jugadas.map(es).join(" y ") : "Se anotó " + es(jugadas[0])) + "." + (corona ? " Coronó: se anotó dama. Si fue otra pieza, elígela abajo; si se mueve como caballo, se corrige sola." : "")
             + (tablas ? " " + TABLAS[tablas] + (alArbitro ? " Se le avisó al árbitro." : "") : ""), "bien");
     }
     /* ── El reloj de la partida ──────────────────────────────────────────
@@ -938,6 +1034,36 @@
         if (c) $("coronacion-texto").textContent = "Coronó en " + c.donde + " (se anotó dama). ¿Qué pieza puso?";
     }
 
+    // Dos o tres maneras parecidas de explicar lo que se ve: que la persona
+    // elija, con un toque.
+    function preguntar(t, listas) {
+        const caja = $("dudas-botones");
+        caja.textContent = "";
+        listas.forEach((js) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+            b.textContent = js.map(es).join(js.length > 2 ? ", " : " y ");
+            b.addEventListener("click", () => (t.guion ? jugadaEntrenando : anotar)(t, js));
+            caja.append(b);
+        });
+        $("dudas").hidden = false;
+        t.dudas = (t.dudas || 0) + 1;
+        /* En un torneo no hay nadie al lado del celular para contestar, y la
+         * partida quedaba detenida en la pregunta. Si nadie elige, se anota
+         * la primera, que es la que mejor explica lo que se ve, y se dice.
+         * Entrenando no: ahí quien juega está mirando. */
+        const pregunta = t.pregunta = { listas };
+        if (t.guion) return;
+        setTimeout(() => {
+            if (t.pregunta !== pregunta || $("dudas").hidden) return;
+            anotar(t, listas[0]);
+            t.solas = (t.solas || 0) + 1;
+            avisar(cual(t) + "Nadie eligió en " + ESPERA_DUDA_S + " segundos: se anotó la más probable (" + listas[0].map(es).join(", ") + "). Si fue otra, toca «Deshacer» y escríbela.", "bien");
+        }, ESPERA_DUDA_S * 1000);
+    }
+    const ESPERA_DUDA_S = 20;
+
     /* Una lectura quieta que no es la esperada: se busca la jugada. */
     function revisar(t, lectura, seguridad) {
         const antes = esperada(t.juego);
@@ -946,13 +1072,15 @@
             if (lectura === antes) { t.guion.volver = false; avisar(cual(t) + "Bien, de vuelta en su lugar. Prueba otra jugada.", "bien"); }
             return;
         }
-        if (lectura === antes) return;
-        const r = decidir(t.juego, lectura, seguridad);
+        // Para buscar la jugada, la lectura como salió: con lo que «puede ser
+        // la pieza de adelante» marcado, que cada jugada posible explica a su modo.
+        const cruda = t.cruda || lectura, o = { frente: frenteDe(t), cambio: t.cambio };
+        const r = decidir(t.juego, cruda, seguridad, o);
         if (r && r.jugadas && t.guion) { jugadaEntrenando(t, r.jugadas); return; }
         if (r && r.jugadas) { anotar(t, r.jugadas); return; }
         // La pieza coronada se movió como no puede una dama: era otra.
         const c = !r && coronacionDe(t);
-        const otra = c && deducirCoronacion(t.juego, c.ply, c.donde, lectura, seguridad);
+        const otra = c && deducirCoronacion(t.juego, c.ply, c.donde, cruda, seguridad, o);
         if (otra && cambiarCoronacion(t.juego, c.ply, otra.pieza)) {
             t.confirmadas.add(c.ply);
             anotar(t, otra.jugadas);
@@ -960,28 +1088,36 @@
             return;
         }
         if (r && r.dudas) {
-            // Dos o tres parecidas: que la persona elija, con un toque.
-            const caja = $("dudas-botones");
-            caja.textContent = "";
-            r.dudas.forEach((js) => {
-                const b = document.createElement("button");
-                b.type = "button";
-                b.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-                b.textContent = js.map(es).join(" y ");
-                b.addEventListener("click", () => (t.guion ? jugadaEntrenando : anotar)(t, js));
-                caja.append(b);
-            });
-            $("dudas").hidden = false;
-            t.dudas = (t.dudas || 0) + 1;
-            avisar(cual(t) + "No estoy seguro de cuál fue: elige la jugada abajo, o escríbela.", "error");
+            preguntar(t, r.dudas);
+            avisar(cual(t) + "No estoy seguro de cuál fue: elige la jugada abajo, o escríbela. Si nadie elige en " + ESPERA_DUDA_S + " segundos, anoto la primera.", "error");
             return;
         }
+        // Lo que se ve calza con la partida (con lo de «la de adelante»
+        // asentado) y ninguna jugada lo explica mejor: no pasó nada.
+        if (lectura === antes) return;
         const cambiaron = diferentes(lectura, antes);
         // Ninguna jugada lo explica: ¿fue la luz? Con la de ahora, ¿se lee la partida entera?
         if (luzNueva(t)) { avisar(cual(t) + "Cambió la luz: la cámara se volvió a calibrar sola y la partida sigue.", "bien"); return; }
-        if (cambiaron.length >= 10) {
+        // ¿Se corrió el tablero un poco? Con pocas casillas mal no se llegaba
+        // a lo de abajo y se avisaba una jugada ilegal que nadie hizo.
+        if (seguirTablero(t, true)) { avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien"); return; }
+        /* ¿Se escaparon varias jugadas? (La apertura jugada de corrido, un
+         * brazo encima un rato.) Sin esto la cámara quedaba trabada en la
+         * última jugada que entendió y no anotaba nada más en toda la
+         * partida. Entrenando no: ahí se pide una jugada a la vez. */
+        const al = !t.guion && alcanzar(t.juego, cruda, seguridad, 0, o);
+        if (al && al.jugadas) { anotar(t, al.jugadas); return; }
+        if (al && al.dudas) {
+            preguntar(t, al.dudas);
+            avisar(cual(t) + "Se escaparon varias jugadas y lo que se ve se explica de más de una manera: elige abajo cuáles fueron, o escríbelas una por una. Si nadie elige en " + ESPERA_DUDA_S + " segundos, anoto la primera.", "error");
+            return;
+        }
+        // Buscar el tablero de nuevo solo si las líneas ya no están donde
+        // estaban: muchas casillas distintas con el patrón en su lugar son
+        // jugadas que se escaparon, no la cámara que se movió.
+        if (cambiaron.length >= 10 && seMovio(t, 0.8)) {
             if (recuperar(t)) { avisar(cual(t) + "La cámara se movió: el tablero se volvió a ubicar y la partida sigue.", "bien"); return; }
-            avisar(cual(t) + "Parece que la cámara se movió. Toca «Buscar el tablero» (o marca las esquinas) y después «Seguir con esta partida»: no se pierde nada de lo anotado.", "error");
+            buscarSolo(t);
             return;
         }
         // Una o dos piezas en otro lugar sin que salga ninguna jugada legal:
@@ -1152,7 +1288,7 @@
         if (!t.h || !t.cal || !t.lectura) { avisar(cual(t) + "Primero ubica el tablero y calibra: el color de cada pieza lo dice la lectura de siempre.", "error"); return; }
         const c = enderezado(t);
         if (!c) return;
-        const r = PiezasModelo.posicion(modelo, c.getContext("2d").getImageData(0, 0, LADO_FOTO, LADO_FOTO).data, LADO_FOTO, t.lectura);
+        const r = PiezasModelo.posicion(modelo, c.getContext("2d").getImageData(0, 0, LADO_FOTO, LADO_FOTO).data, LADO_FOTO, (t.cruda || t.lectura).toUpperCase());
         // El enroque y la captura al paso no se ven: se deducen de dónde están el rey y las torres.
         const filas = r.colocacion.split("/"), en = (fila, col) => { let i = 0; for (const ch of filas[7 - fila]) { if (/\d/.test(ch)) { i += Number(ch); continue; } if (i === col) return ch; i++; } return ""; };
         const enroques = (en(0, 4) === "K" ? (en(0, 7) === "R" ? "K" : "") + (en(0, 0) === "R" ? "Q" : "") : "") + (en(7, 4) === "k" ? (en(7, 7) === "r" ? "k" : "") + (en(7, 0) === "r" ? "q" : "") : "");
@@ -2116,6 +2252,7 @@
     const horaPartida = () => (archivoVideo && fuente === video ? archivoVideo.inicio + video.currentTime * 1000 : Date.now());
     const mmss = (seg) => { const s = Math.max(0, Math.floor(seg)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
     function soltarCamara() {
+        pedidoCamara++; // una cámara que todavía se estaba abriendo ya no entra
         camaraAbierta = false; clearTimeout(reabriendo); reabriendo = null;
         if (video.srcObject) { video.srcObject.getTracks().forEach((x) => x.stop()); video.srcObject = null; }
         if (pantalla) { pantalla.release().catch(() => {}); pantalla = null; $("pantalla-encendida").hidden = true; }
@@ -2823,7 +2960,7 @@
      *    traba, y en camaras.html cada cámara lee en el suyo. Si el navegador
      *    no puede (sin OffscreenCanvas o createImageBitmap), se lee acá. */
     const LENTO_MS = 500, QUIETO_MS = 10000;
-    const gasto = { lecturas: 0, pixeles: 0, dibujos: 0, enHilo: 0, afinadas: 0 };
+    const gasto = { lecturas: 0, pixeles: 0, dibujos: 0, enHilo: 0, afinadas: 0, seguidas: 0 };
     function recorte() {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         for (const t of tableros) {
@@ -2869,7 +3006,28 @@
         t.recientes = []; t.quieta = null;
         return true;
     }
+    /* Cómo se veía cada casilla en la posición de la partida, la última vez
+     * que la lectura estuvo quieta y calzó entera: con eso el lector sabe qué
+     * casillas NO cambiaron (ver `leerDetalle`). Vale solo para la posición y
+     * la cuadrícula con que se tomó. */
+    // Las casillas de adelante de cada una, para la cuadrícula de ahora.
+    function frenteDe(t) {
+        if (!t.h) return null;
+        if (!t.frente || t.frente.h !== t.h) t.frente = { h: t.h, lista: frentes(t.h) };
+        return t.frente.lista;
+    }
+    // De qué pedazo de la imagen se leyó: con otro recorte (se calibró otro
+    // tablero) los puntos caen en otro lugar y la referencia ya no vale.
+    function deDonde() { const r = recorte(); return r ? [r.x, r.y, r.w, r.h, !!hilo].join() : ""; }
+    function refDe(t) {
+        const r = t.ref;
+        return r && r.h === t.h && r.cal === t.cal && r.de === deDonde() && r.pos === esperada(t.juego) ? { puntos: r.puntos, pos: r.pos } : null;
+    }
     function procesar(t, det, ahora) {
+        // Lo que «puede ser la pieza de adelante» se toma como lo que dice la
+        // partida; la lectura como salió queda aparte, para buscar la jugada.
+        t.cruda = det.lectura; t.cambio = det.cambio || null;
+        det = { lectura: t.cal ? asentar(det.lectura, esperada(t.juego), frenteDe(t)) : det.lectura, seguridad: det.seguridad, puntos: det.puntos };
         if (det.lectura !== t.lectura) { ultimoCambio = ahora; pintarYa = true; }
         // Para el VAR: la primera lectura distinta de la partida es una mano
         // que entra al tablero (o una pieza que se movió), con sus casillas.
@@ -2889,12 +3047,34 @@
             t.tapado = distinto;
         }
         t.lectura = det.lectura; t.seguridad = det.seguridad;
-        if (t.cal && det.lectura === esperada(t.juego)) afinarLuz(t, ahora);
-        t.recientes.push(t.lectura);
+        // «Quieta» se mira en la lectura como salió: un peón que avanza detrás
+        // de otro puede dejar igual la asentada.
+        t.recientes.push(t.cruda);
         if (t.recientes.length > QUIETA) t.recientes.shift();
-        if (t.recientes.length === QUIETA && t.recientes.every((x) => x === t.lectura) && t.lectura !== t.quieta) {
-            t.quieta = t.lectura;
+        if (t.cal && det.lectura === esperada(t.juego)) {
+            // Quieta y calzando entera: así se ve esta posición.
+            afinarLuz(t, ahora);
+        }
+        // Sin esperar a que todo quede quieto: dos lecturas iguales que no
+        // calzan con la partida en 3 casillas o más, y la cuadrícula se mira.
+        const n = t.recientes.length;
+        // Un corrimiento chico se arregla callado; uno de un cuarto de
+        // casilla o más se dice, para que nadie se pregunte qué pasó.
+        if (t.cal && n >= 2 && t.recientes[n - 2] === t.cruda && diferentes(t.lectura, esperada(t.juego)).length >= 3) {
+            const corrida = seguirTablero(t, false, ahora);
+            if (corrida >= 0.25) avisar(cual(t) + "El tablero se corrió: la cuadrícula lo siguió y la partida sigue.", "bien");
+            if (corrida) return;
+        }
+        if (t.recientes.length === QUIETA && t.recientes.every((x) => x === t.cruda) && t.cruda !== t.quieta) {
+            t.quieta = t.cruda;
             revisar(t, t.lectura, t.seguridad);
+        }
+        /* Quieta, ya revisada y calzando entera con la partida: así se ve
+         * esta posición (la referencia de `refDe`). Va después de revisar: si
+         * lo que se ve era una jugada, primero se anota. */
+        if (t.cal && det.puntos && t.cruda === t.quieta && t.recientes.length === QUIETA && t.recientes.every((x) => x === t.cruda)) {
+            const esp = esperada(t.juego);
+            if (asentar(t.cruda, esp, frenteDe(t)) === esp) t.ref = { puntos: det.puntos, pos: esp, h: t.h, cal: t.cal, de: deDonde() };
         }
     }
     function despuesDeLeer() {
@@ -2940,7 +3120,7 @@
         const listos = tableros.filter((t) => t.h && t.cal);
         if (abrirHilo()) {
             const ex = anchoFuente() / limpio.width, ey = altoFuente() / limpio.height;
-            const pedido = { id: ++pedidos, fuenteVer, tableros: listos.map((t) => ({ i: t.i, h: t.h, cal: t.cal })) };
+            const pedido = { id: ++pedidos, fuenteVer, tableros: listos.map((t) => ({ i: t.i, h: t.h, cal: t.cal, ref: refDe(t) })) };
             enCamino = pedido;
             gasto.enHilo++;
             createImageBitmap(fuente, Math.round(r.x * ex), Math.round(r.y * ey), Math.max(1, Math.round(r.w * ex)), Math.max(1, Math.round(r.h * ey)), { resizeWidth: r.w, resizeHeight: r.h, resizeQuality: "low" })
@@ -2962,7 +3142,7 @@
         // Acá mismo: solo el recorte.
         cctx.drawImage(fuente, r.x * anchoFuente() / limpio.width, r.y * altoFuente() / limpio.height, r.w * anchoFuente() / limpio.width, r.h * altoFuente() / limpio.height, r.x, r.y, r.w, r.h);
         const pix = cctx.getImageData(r.x, r.y, r.w, r.h).data;
-        for (const t of listos) procesar(t, leerDetalle(muestras(pix, r.w, r.h, t.h, r.x, r.y), t.cal), ahora);
+        for (const t of listos) procesar(t, leerDetalle(muestras(pix, r.w, r.h, t.h, r.x, r.y), t.cal, refDe(t)), ahora);
         despuesDeLeer();
     }
     // Para el verificador y para «Cómo van las cámaras»: cuánto trabaja.
@@ -3145,7 +3325,7 @@
         (t.guion ? jugadaEntrenando : anotar)(t, [m.san]);
         if (m.promotion) { t.confirmadas.add(t.juego.history().length - 1); pintarCoronacion(); } // la escribió: ya dijo cuál
         // Lo que la cámara ve ahora ya es esta jugada: no se vuelve a buscar.
-        t.quieta = t.lectura;
+        t.quieta = t.cruda || t.lectura;
     });
     /* Seguir desde otra posición (si la partida no estaba anotada): un FEN o
      * un PGN, que chess.js tiene que aceptar. Después, «Seguir con esta

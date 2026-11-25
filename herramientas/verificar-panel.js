@@ -191,10 +191,10 @@ async function pruebaAlumna(browser) {
     ["cursos/academia/index.html", "repasar-clases.html", "audios-clases.html"]);
   igual("Entrenamiento básico",
     grupo(grupos, "Entrenamiento básico").tiles.map((t) => t.enlace),
-    ["entreno/coordenadas.html", "entreno/memoria.html", "entreno/mates.html", "entreno/practicas.html", "entreno/4x4.html"]);
+    ["entreno/coordenadas.html", "entreno/memoria.html", "entreno/oido.html", "entreno/mates.html", "entreno/practicas.html", "entreno/4x4.html"]);
   igual("Entrenamiento intermedio",
     grupo(grupos, "Entrenamiento intermedio").tiles.map((t) => t.enlace),
-    ["entreno/temas.html", "entreno/aperturas.html", "entreno/estilo.html", "entreno/mis-estudios.html", "entreno/sin-internet.html"]);
+    ["entreno/temas.html", "entreno/aperturas.html", "entreno/estilo.html", "mis-partidas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html"]);
   igual("Entrenamiento avanzado",
     grupo(grupos, "Entrenamiento avanzado").tiles.map((t) => t.enlace),
     ["entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html"]);
@@ -237,7 +237,7 @@ async function pruebaAlumna(browser) {
      tiene a quién calificar (la prueba del profesor, más abajo, lo dice). */
   igual("Tu cuenta, en su orden, con su cuaderno y la encuesta sobre su profesor",
     grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta),
-    ["Configuración", "Informes", "Logros", "Mi cuaderno", "Justificar una ausencia", "¿Cómo van tus clases?"]);
+    ["Configuración", "Informes", "Logros", "Mi cuaderno", "Justificar una ausencia", "¿Cómo van tus clases?", "Ayuda"]);
   igual("y a la alumna no se le ofrecen los cobros por ninguna parte",
     grupos.flatMap((g) => g.tiles).filter((t) => /cobros\.html/.test(t.enlace || "")).length, "0");
   igual("«Cerrar sesión» no está dos veces: en el grid ya no",
@@ -286,9 +286,9 @@ async function pruebaProfesora(browser) {
   igual("cada destino una sola vez", enlacesProfe.filter((h, i) => enlacesProfe.indexOf(h) !== i), []);
   /* Informes es de sus alumnos, no de su cuenta; y el diagnóstico ya no es
      una segunda puerta a Informes (informes.html?tema=diagnostico). */
-  igual("«Tus alumnos»: crear la cuenta de uno nuevo, tareas, exámenes, informes, justificaciones, la libreta de torneos y subgrupos",
+  igual("«Tus alumnos»: crear la cuenta de uno nuevo, tareas, exámenes, informes, justificaciones, la libreta de torneos, las partidas y subgrupos",
     grupo(grupos, "Tus alumnos").tiles.map((t) => t.enlace),
-    ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"]);
+    ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "mis-partidas.html", "subgrupos.html"]);
   igual("una sola puerta a Informes", enlacesProfe.filter((h) => h.startsWith("informes.html")), ["informes.html"]);
   /* Las dos pruebas son el diagnóstico de nivel y el examen de arbitraje
      (nivel-de-arbitraje.html, y su revisión, arbitraje.html). La vitrina de
@@ -333,15 +333,15 @@ async function pruebaProfesora(browser) {
   igual("«Herramientas»: Pareo Integral y la vitrina",
     (grupo(grupos, "Herramientas") || { tiles: [] }).tiles.map((t) => t.enlace),
     ["pareo.html", "herramientas-arbitraje.html"]);
-  igual("«Tu cuenta»: configuración, la guía del profesor y logros",
+  igual("«Tu cuenta»: configuración, la guía del profesor, logros y la ayuda",
     grupo(grupos, "Tu cuenta").tiles.map((t) => t.enlace),
-    ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html"]);
+    ["configuracion.html", "guia-del-profesor-accesible.html", "logros.html", "ayuda.html"]);
 
   /* "Mis pagos" es el recibo de la familia del alumno: a una profesora le
      ofrecía "lo que se te ha cobrado" sobre una cuenta a la que no se le cobra
      nada. Y como no coordina, tampoco le toca la página entera de Cobros. */
   igual("a quien da clase no se le ofrece su propio recibo",
-    grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta), ["Configuración", "Guía del profesor", "Logros"]);
+    grupo(grupos, "Tu cuenta").tiles.map((t) => t.etiqueta), ["Configuración", "Guía del profesor", "Logros", "Ayuda"]);
   igual("y sin coordinar, los cobros no le aparecen por ningún lado",
     grupos.flatMap((g) => g.tiles).filter((t) => t.enlace === "mensualidades.html" || t.enlace === "cobros.html").length, "0");
   igual("sin errores en consola", errores.join(" | ") || "ninguno", "ninguno");
@@ -2185,6 +2185,29 @@ async function pruebaPrimerPasoProfesor(browser) {
 
 /* Que la página SE VEA, no solo que funcione. Es lo que verificar-css.js no
    puede mirar acá, porque todo esto solo existe con la sesión iniciada. */
+/* El encabezado en el celular. Las cosas de la derecha (el rol, «Ver como»,
+   la campana, Contraseña y Cerrar sesión) iban en una fila que no partía: en
+   un celular de 360 px la página quedaba más ancha que la pantalla y «Cerrar
+   sesión» salía cortado, sobre todo a quien administra (lleva además el
+   selector «Ver como»). Se mide la página y cada control, no la clase. */
+async function pruebaEncabezadoCelular(browser) {
+  console.log("\n=== El encabezado entra en el celular ===");
+  for (const [quien, perfil] of [["la alumna", ALUMNA], ["la profesora", PROFE], ["quien administra", ADMIN]]) {
+    for (const ancho of [360, 320]) {
+      const { page, ctx } = await panel(browser, [perfil], perfil.id, { viewport: { width: ancho, height: 740 } });
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const fila = document.getElementById("logout-btn").parentElement;
+        const fuera = Array.from(fila.children).filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > window.innerWidth + 1)
+          .map((e) => e.id || e.tagName);
+        return { pagina: document.documentElement.scrollWidth <= window.innerWidth, fuera, cerrar: document.getElementById("logout-btn").checkVisibility() };
+      });
+      igual(quien + ", a " + ancho + " px: la página no se ensancha y ningún control se sale", m, { pagina: true, fuera: [], cerrar: true });
+      await ctx.close();
+    }
+  }
+}
+
 async function pruebaPantalla(browser) {
   console.log("\n=== Que la página se vea ===");
   const { page, ctx } = await panel(browser, [PROFE], "u-profe", { colorScheme: "dark" });
@@ -3168,7 +3191,11 @@ async function pruebaMasDelPanel(browser) {
   let c = await cuenta(r.page);
   igual("en el celular van de a dos por fila", c.cols, 2);
   igual("y sin la descripción, que el nombre ya dice a dónde lleva", c.desc.every((v) => !v), true);
-  cierto("el grupo entero mide menos de 300 px (" + c.alto + " px, con " + c.n + " tarjetas)", c.alto < 300);
+  /* Se mide por fila y no con un tope fijo: lo que se cuida es que sean
+     tarjetas CHICAS (una grande mide casi una pantalla), no cuántas hay. Con
+     la «Ayuda» son siete, cuatro filas de a dos: 332 px. */
+  const filas = Math.ceil(c.n / 2);
+  cierto("el grupo entero mide menos de 90 px por fila (" + c.alto + " px, con " + c.n + " tarjetas en " + filas + " filas)", c.alto < 90 * filas);
   await r.ctx.close();
   r = await panel(browser, [ALUMNA, PROFE], "u-ana", null, datosAlumna(false));
   c = await cuenta(r.page);
@@ -3563,6 +3590,7 @@ const PRUEBAS = [
   pruebaRegistroResumen,
   pruebaUltimaClase,
   pruebaPantalla,
+  pruebaEncabezadoCelular,
 ];
 
 (async () => {

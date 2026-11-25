@@ -322,6 +322,17 @@ Rica:
 - Comprobado impersonando roles en SQL: el uso 31 de un alumno se frena con
   el mensaje, quien administra pasa de 30, el techo total frena a todos y
   `anon` no tiene `execute`.
+- **Para un torneo grande, desde `20261119061009`** (lo pidió el dueño el
+  18/11, para la Eliminatoria Cantonal JDN del CCDRPZ, con las fotos leídas
+  por varios árbitros con «📷 Planilla» de Pareo): el techo total sube a
+  **2000** al día (unos 3 dólares de Google Vision), y quien tiene la
+  licencia de Pareo Integral o de la Mesa del árbitro llega a **250** por
+  día; las demás cuentas siguen en 30. Lo decide `tengo_herramienta()`, que
+  ya sabe de licencias dadas por un organizador, vencidas y anuladas: si al
+  organizador se le apaga la suya, sus árbitros vuelven a 30. Comprobado
+  impersonando roles (19/11, en una transacción que se deshizo): una cuenta
+  común con 30 usos se frena en la 31; una con licencia de Pareo pasa de 30 y
+  se frena en la 251.
 
 La subida de la foto vive en `js/planilla-ocr.js` (`leerFoto`), una sola
 copia para el Lector de planilla, «Anota tu partida» de «Tus propios errores»
@@ -695,6 +706,35 @@ entero sigue funcionando, porque es lo que dice el correo que recibió la casa.
   entrar con algo que no tiene. Y se le enseña el usuario **sin el dominio**:
   enseñárselo entero debajo de la palabra "Tu correo" es decirle que le escriban
   ahí, y ahí no llega nada.
+
+### La pista del ingreso
+
+Lo que más se repite en un ingreso fallido no es la contraseña: es **no saber
+con qué se entra**. El 23/11/2026 una alumna probó nueve veces con un usuario
+que no existe (su cuenta es el correo de su mamá) y siete con la contraseña
+mala, antes de pedir una nueva. En los registros de Supabase se distinguen
+porque el rechazo de una cuenta que no existe tarda ~1 ms y el de una
+contraseña mala ~90 ms (Supabase no guarda qué se escribió). El mensaje
+«Correo, usuario o contraseña incorrectos» no la orientaba.
+
+- **`UsuarioAlumno.pista()` (`js/usuario-alumno.js`) da la pista, y sale de lo
+  que se ESCRIBIÓ, nunca de si la cuenta existe.** «Ese usuario no existe» le
+  diría a cualquiera qué cuentas hay. La misma entrada da siempre la misma
+  pista:
+  - sin @ → «si tu cuenta es con un correo, escríbelo completo»;
+  - un correo con un dominio mal escrito (`gmial.com`, `hotmail.con`, cualquier
+    `.con`) → «¿Quisiste decir …@gmail.com?»;
+  - un correo cualquiera → «si te dieron un usuario, escríbelo sin la @»;
+  - un espacio en medio → se dice;
+  - el usuario entero de la Academia → que revise el usuario y la contraseña.
+- **No todo rechazo es «contraseña incorrecta»** (`mostrarError()` de
+  `js/login.js`). El freno por muchos intentos (429) dice que espere. Una red
+  caída dice que revise el internet. Antes, las dos decían «incorrectos», y la
+  persona seguía cambiando una contraseña que estaba bien.
+- El mensaje lleva `role="alert"` para el lector de pantalla, y lo escrito vuelve
+  como texto (`textContent`), nunca como HTML.
+- Lo prueba `verificar-alumno-sin-correo.js` («La pista del ingreso sale de lo
+  que se escribió» y, en la página, «Se entra escribiendo el usuario»).
 
 ### El olvido de contraseña, que es donde esto se podía romper callado
 
@@ -1560,8 +1600,8 @@ el primer error «(y 12 cosas más)» y llevaba hasta él; una delegación de
 quince personas perdía todo si se cerraba la pestaña, y la inscripción la
 llenan delegaciones de afuera que no leen español.
 
-- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago,
-  5 Confirmar), con la barra de avance arriba y, abajo y siempre a la vista
+- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago y
+  confirmar; eran cinco hasta «Más corto», abajo), con la barra de avance arriba y, abajo y siempre a la vista
   (`#barra`, `position: sticky`), el total y «Atrás / Siguiente». No hay un
   formulario por paso: cada bloque lleva `data-paso="N"` (la tarjeta de una
   persona, `"1 2 3"`, y adentro cada parte el suyo) y el CSS
@@ -1634,6 +1674,81 @@ llenan delegaciones de afuera que no leen español.
   datos de prueba no cuentan), prueba el borrador en un aparato aparte y un
   grupo a medias en francés con el aviso de quitar a alguien. Se rompió a
   propósito el mapa (una entrada menos) y el guardado del borrador, y saltó.
+
+### Más corto: no se pide lo que ya se sabe (24/11/2026)
+
+Pedido del dueño: «hazlo más corto y fácil de llenar para que no sea tan
+tedioso», y enseguida «pero que pida toda la información necesaria». Así que
+**no se quitó ningún dato que guarde la base**: se dejó de preguntar lo que ya
+se sabe o lo que se escribía dos veces. Todo es de la página
+(`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
+
+- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+  Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
+  se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
+  extranjeros que viven acá).
+- **Lo que dice FIDE se llena solo, si está vacío**: un título femenino
+  (WGM, WIM, WFM, WCM) pone el sexo en femenino, y a quien viene de afuera, su
+  federación pone la nacionalidad. Lo que escribió la persona manda. (La
+  búsqueda de FIDE no trae el sexo: ver `leer-listas.ts`.)
+- **Al menor, «Es la misma persona responsable de arriba»** en el contacto de
+  emergencia (`emer_es_resp`), marcado en la inscripción de una persona: los
+  campos de la emergencia se esconden y se manda la emergencia con el nombre,
+  el parentesco y el teléfono del responsable. En un grupo viene sin marcar,
+  porque la emergencia de cada integrante ya es el delegado (`copiarDe`).
+- **Pago y confirmar en un solo paso**: cuatro pasos en vez de cinco.
+- **Las bases y las fotos del torneo, en una casilla**: las dos eran «lo que
+  dicen las bases». `#acepta-reglamento` manda `acepta_reglamento` y
+  `acepta_imagen`, que la base sigue exigiendo por separado. Los datos
+  personales (con su enlace a la política de privacidad) y el seguro siguen
+  en su propia casilla: son otra cosa y se aceptan aparte. El permiso de
+  publicidad sigue opcional y en la tarjeta de cada persona.
+- **Lo opcional de la factura, plegado** («Más datos de la factura
+  (opcionales)», `#fac_mas`): nombre comercial, correo de copia, teléfono y
+  código de actividad. Se abre solo con un error adentro o si el borrador ya
+  traía algo.
+- La entrada del paso 1, de dos párrafos a uno.
+
+`verificar-metropolitano.js` lo prueba (el país que no se pregunta, el sexo
+de la WCM, la emergencia que se manda con los datos del responsable, las dos
+aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
+confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
+
+### La foto con la cámara
+
+Pedido del dueño: «que se puedan tomar la foto con la cámara del celular o
+dispositivo que estén llenando, no solo adjuntarla». La foto tamaño pasaporte
+lleva dos botones: **«📸 Tomar la foto con la cámara»** y «📷 Elegir una foto
+guardada». En «Corregir mi inscripción» (`metropolitano-mi-inscripcion.html`)
+también, con el mismo módulo.
+
+- **La cámara se abre dentro de la página** (`js/camara-foto.js`, estilos en
+  `css/camara-foto.css`, igual que la de las planillas del árbitro): sirve en
+  el celular, en la tableta y en la computadora con cámara, que con un simple
+  `<input type="file">` solo dejaría elegir un archivo. Un marco vertical 3:4
+  con el óvalo de la cara (y lo dice escrito, no solo el dibujo), la cámara de
+  adelante al abrir y «🔄 Cambiar de cámara» si el aparato tiene más de una
+  (para tomársela a otra persona). Se toma, se **revisa** («Usar esta foto» o
+  «Repetir la foto») y se guarda solo lo de adentro del marco, a 1200 px de
+  alto como máximo. La vista previa de la cámara de adelante es un espejo,
+  como uno de verdad; la foto se guarda derecha.
+- Es una ventanita con nombre (`role="dialog"`, `aria-modal`): el foco entra y
+  no se sale con Tab, Escape la cierra sin tocar la foto que ya había y el foco
+  vuelve al botón. Al cerrarse, **la cámara se apaga**.
+- **Nunca deja a nadie sin foto**: si el aparato no da la cámara en la página
+  (sin permiso, sin cámara, un navegador que no la ofrece), lo dice y abre la
+  cámara del aparato (`<input type="file" accept="image/*" capture="user">`,
+  que en una computadora es elegir el archivo).
+- **La cámara la apaga `_headers` en todo el sitio**: estas dos páginas van con
+  `camera=(self)` (las dos rutas, con y sin `.html`), y
+  `verificar-camara-tablero.js` lleva la lista de las únicas páginas que la
+  tienen. La foto no sale del aparato hasta que se manda la inscripción, como
+  la que se adjunta: no hay servicio nuevo que recibirla.
+
+`verificar-metropolitano.js` lo prueba con la cámara de mentira de Chromium
+(se abre, el marco es 3:4, se revisa, se repite, la foto queda recortada 3:4,
+Escape, y sin permiso se abre la del aparato con `capture`). Se rompió a
+propósito el recorte, y saltó.
 
 ### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
 
@@ -2237,3 +2352,331 @@ página (`js/visor-documento.js`, que sirve para cualquier página):
 - En la inscripción, la privacidad, las bases y «toda la información del
   torneo» también se abren encima: nadie pierde lo que llevaba escrito.
 
+### La organización del Metropolitano 2026
+
+Pedido del dueño (24/11/2026): «una página de organización del Metropolitano
+para compartir la checklist con mis colaboradores… a ellos les daré un usuario
+para saber quién le dio check y quién ha estado trabajando en cada tema, y así
+poder asignar tareas a cada uno». Nombró a Karina Rojas, Jean Quesada y María
+Herrera. `metropolitano-organizacion.html` (Academia, con sesión; en la lista
+de `js/paginas-admin.js` y colgada del panel en las migas, porque la usan
+profesores que no administran). Migración
+`20261124190038_metropolitano_organizacion`. Verificador:
+`node herramientas/verificar-todo.js metropolitano-organizacion`.
+
+- **No se crearon cuentas nuevas: ya las tenían.** Los tres eran profesores
+  del sitio y habían entrado antes; se agregaron al equipo con sus cuentas de
+  siempre. Una cuenta aparte por persona habría sido otra contraseña que
+  olvidar, y el «quién marcó» habría quedado a nombre de una cuenta que no es
+  la suya de todos los días. Para alguien sin cuenta, primero se le da de alta
+  como siempre y después se agrega al equipo.
+- **Quién entra lo decide la base**: `metropolitano_equipo` (con su bitácora
+  `interno.auditar` y en `VIGILADAS`: reparte un permiso) más administración.
+  `interno.metropolitano_en_equipo()` y `interno.metropolitano_coordina()`
+  no dependen de la fila, así que las políticas las preguntan una vez por
+  consulta. Quien no es del equipo ve el candado de la página, y la base le
+  devuelve cero filas.
+- **Nadie escribe las tablas desde afuera**; todo cambio es una función que
+  valida y deja su línea en `metropolitano_tareas_historial` (quién, qué,
+  cuándo):
+  - `metropolitano_tarea_marcar`: cualquiera del equipo. Guarda `hecho_por`
+    y `hecho_en`, que es el «quién le dio check».
+  - `metropolitano_tarea_nota`: cualquiera; el texto de la nota queda en el
+    historial.
+  - `metropolitano_tarea_asignar`: quien coordina asigna a cualquiera del
+    equipo; los demás solo «Me encargo yo» (una sin responsable) o «Soltar
+    esta tarea» (la suya). Así nadie le tira trabajo a otro, y nadie le quita
+    una tarea a otra persona.
+  - `metropolitano_tarea_guardar`: quien coordina crea, edita o archiva
+    (archivar no borra: el historial se queda).
+  - `metropolitano_equipo_fijar` / `_quitar` / `_buscar`: solo
+    administración. Quitar a alguien suelta sus tareas sin hacer y deja lo
+    que marcó.
+  - `metropolitano_equipo_ver` da los nombres del equipo: pueden ser de
+    academias distintas y no leerse en `profiles`.
+- **El aspecto es el del Metropolitano, como la primera checklist** (pedido del dueño, 24/11: «así no se veía la página cuando me la enseñó al inicio»): la franja azul marino de las bases con las cifras y la barra de avance, los títulos en League Spartan (la de los gafetes: el sitio solo carga fuentes propias, así que no la letra angosta del artefacto) y los chips por urgencia. Va en `css/metropolitano-organizacion.css`, todo dentro de `.metro-org` y con sus clases `mo-*`, debajo del encabezado del sitio, que no se toca. Cada color se midió contra su fondo (claro y oscuro, todos 5,1:1 o más). Ojo: `.hidden` de Tailwind pesa menos que esas reglas, y la hoja lo vuelve a decir con `!important`; sin eso, los formularios de tarea nueva y del equipo se veían aunque la página los escondiera.
+- **«Le corresponde a»: los encargados de afuera** (pedido del dueño, 24/11: «ellos no entrarán a modificar nada, pero nos recordará a nosotros a quién le corresponde algo, al igual que las fechas»). Cada tarea puede decir que le toca a **Tesorería, Elo, el Administrador FCA u Otros** (con el nombre escrito: «ICODER»). Es solo un registro: esas áreas no tienen cuenta ni entran. Va **aparte del responsable del equipo**, no en su lugar: le corresponde a Tesorería y Karina le da seguimiento. Lo pone quien coordina (`metropolitano_tarea_externo`, migración `20261124220749_metropolitano_encargados_externos`; la base exige el nombre de «Otros» y lo anota en el historial con la acción `externo`). La página lo enseña en el chip morado de la tarea, en «De quién» (para filtrar lo de Tesorería) y en el recuadro **«Fuera del equipo»**, que recuerda a cada encargado sus tareas pendientes con la fecha más próxima arriba.
+- **«Coordina»** lo da administración a quien quiera (además de ella misma):
+  asigna y crea tareas sin administrar el sitio.
+- **La checklist de partida son las 113 tareas** del artefacto del 24/11
+  (bases 2025 y 2026, Reglamento de Elo de FIDE, Decreto 43432-S de Salud y
+  lo ya construido en la plataforma), con fechas sugeridas hacia atrás desde
+  el 26/12. Ese mismo día se agregó a mano la de la ambulancia
+  (`leg-ambulancia`), después de que el dueño preguntó si era obligatoria:
+  depende del Área Rectora de Salud según cuánta gente esté al mismo tiempo.
+- **La lista se vuelve a leer cada minuto**, salvo si alguien está
+  escribiendo (una nota, una tarea nueva): no hace falta Realtime, y una
+  tabla en Realtime pide su política de dos pasos.
+- Probado en la base, impersonando roles en una transacción que se deshizo:
+  Karina ve las 113, marca y toma una tarea; no asigna a otro, no arma el
+  equipo, no crea tareas ni hace un `update` directo; una cuenta ajena ve
+  cero y no marca; `anon` no lee. El verificador lo repite en la página con
+  un doble que aplica las mismas reglas, y se rompió a propósito (la
+  colaboradora con el selector de asignar y sin «La marcó…») y saltó.
+
+#### La vista de la federación: un enlace para solo mirar
+
+El 24/11/2026 el dueño pidió darle a la Federación Central de Ajedrez una vista
+general del avance «que no pueda tocar ni mover nada». Es
+`metropolitano-avance.html#k=<64 hex>`: se abre sin cuenta, con un enlace
+secreto que crea y apaga la administración desde el recuadro «Compartir solo
+para mirar» de `metropolitano-organizacion.html`
+(`20261125040856_metropolitano_vista_federacion.sql`).
+
+- **Un enlace y no una cuenta.** Quien mira desde la federación no es del
+  equipo, y una cuenta para mirar es una puerta a todo lo demás de la
+  Academia. El enlace abre solo esta vista, dice para quién es («Federación
+  Central de Ajedrez») y se apaga cuando se quiera; cada enlace cuenta sus
+  visitas y la última, para saber si lo abrieron. El secreto va detrás del
+  `#`, que no viaja al servidor ni queda en sus registros (como la página de
+  la familia).
+- **La tabla es `metropolitano_org_enlaces`, no `metropolitano_enlaces`**: ese
+  nombre ya era de los enlaces para corregir una inscripción. La primera
+  migración chocó con él y se le cambió el nombre antes de aplicarla.
+- **Qué ve la federación lo decide `metropolitano_org_avance(token)`**, la
+  única función para `anon`: las tareas activas, su fecha, si están hechas,
+  cuándo y quién la marcó, el responsable y a quién de afuera le corresponde,
+  y las últimas cumplidas, sacadas de las tareas mismas. **No** las notas
+  internas ni el historial (que trae las notas): lo que el equipo se dice
+  entre sí no sale de la página del equipo.
+- **La página no tiene un solo control que cambie algo**: en lugar de la
+  casilla, un sello que no se toca, con «Hecha:» o «Pendiente:» escrito para
+  el lector de pantalla; solo los filtros y el buscador. Los pedidos van con
+  `fetch` y la clave pública, sin la sesión de quien mira. Se vuelve a leer
+  cada minuto, y si apagan el enlace con la página abierta deja de mostrar el
+  avance en la lectura siguiente.
+- El trigger de auditoría anota al crear y al apagar, no en cada visita: la
+  visita actualiza `visto_at` y `visitas`, y anotarla llenaría la bitácora
+  sin repartir nada.
+- Probado en la base: `anon` con un token falso recibe `{ok:false}`; con uno
+  verdadero, las 114 tareas sin la llave `nota`; Karina (colaboradora, no
+  administra) no crea enlaces ni ve los que hay. Lo repite
+  `verificar-metropolitano-avance.js`.
+
+## La inscripción configurable por evento
+
+Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
+mano —`inscripcion-metropolitano.html`, `inscripcion-jde.html`, la ventana
+de `jdn-pz-2026.html` (`js/jdn-pz-inscripcion.js`), `inscripcion.html` y el
+de `torneos-pareo.html`— y todos repetían lo mismo con variaciones: la
+categoría por el año de nacimiento y a qué torneo va, el cierre con su
+hora, qué campos se piden y cuáles son obligatorios, los valores por
+defecto y los textos. Ahora hay **un solo módulo**,
+`js/inscripcion-evento.js` (`window.InscripcionEvento`), que arma el
+formulario con una configuración y manda con `PareoPublicar.inscribir`
+(`js/pareo/publicar.js`) a la Edge Function `pareo-publicar`: queda en
+`pareo_preinscripciones` hasta que quien organiza la acepta en Pareo
+Integral, como antes.
+
+- **La configuración**: `torneo` (el id publicado al que va por omisión),
+  `abierta` y `hasta` (un día que entra completo), `cierre`
+  (`"AAAA-MM-DDTHH:MM"`, hora de Costa Rica: desde ese minuto, cerrada),
+  `categorias` (`{ nombre, desde, hasta, torneo, juegaEn }`, por AÑO de
+  nacimiento; `torneo` es un id o una clave de `torneos`, que la página
+  puede llenar después de buscar sus torneos), `ramaEnCategoria` («U16
+  Femenino»), `campos` (`nombre.forma` `"uno"` o `"apellidos"` →
+  «Apellidos, Nombre»; `nacimiento`, `sexo`, `categoria`, `institucion`
+  con `defecto`, `elo`, `fide` con `buscar` y `federacion`, `nota`; cada uno
+  con `pedir` y `obligatorio`), `declaraciones` (casillas obligatorias cuya
+  `nota` viaja en la nota, como «afiliado a la ADAPZ»), `notaFija`,
+  `conservar` (lo que se queda al inscribir al siguiente), `idioma` (`es`
+  o `en`), `textos` (cualquier texto del formulario) y `privacidad` (el
+  enlace del consentimiento, siempre a una página `.html` del sitio; por
+  omisión `privacidad.html#torneos`). Sin nada, es el formulario de siempre
+  de `torneos-pareo.html`. Con categorías por año, la fecha se pide y es
+  obligatoria y la categoría ya no se elige a mano.
+- **Incrustarla en una página de evento** son pocas líneas:
+  `<script src="js/pareo/publicar.js">`, `js/pareo/elo-nacional.js` (si se
+  busca el ID FIDE), `js/inscripcion-evento.js` y
+  `InscripcionEvento.montar(contenedor, { … })` desde el archivo de `js/` de
+  la página (nunca en un `<script>` escrito dentro: CSP). `prefijo` decide
+  los ids (`<prefijo>-nombre`…) para que dos formularios convivan.
+- **Dónde vive la configuración de un torneo, sin migración**: en
+  `pareo_publicados.datos.inscripcion` (jsonb), junto a `{ abierta, hasta }`.
+  Pareo la manda desde `t.inscripcionEvento` (aparte de `t.inscripcion`,
+  porque la casilla «Recibir inscripciones» de `js/pareo/pagina.js` vuelve
+  a escribir `t.inscripcion` entero y la borraría); `datosPublicos` solo
+  pasa las claves conocidas y, sin configuración, publica `{ abierta, hasta }`
+  igual que siempre. `torneos-pareo.html` la lee con
+  `InscripcionEvento.desdePublicado()`.
+- **La función no le cree al navegador**: `supabase/functions/pareo-publicar/inscripcion.ts`
+  limpia la configuración campo por campo al publicar (`limpiarInscripcion`:
+  solo claves conocidas, categorías con los años en orden y torneos que son
+  un id) y, al inscribir, vuelve a comprobar el cierre con su hora
+  (`cerrada`), lo obligatorio y la categoría por el año (`revisar`: la
+  categoría la pone el año, de lo que llega solo se respeta la rama; una
+  categoría que juega en otro torneo se rechaza). Un torneo sin
+  configuración acepta exactamente lo mismo que antes. La función se
+  despliega sola al entrar a `main`: hasta entonces, la de producción guarda
+  solo `{ abierta, hasta }` y la página usa el formulario de siempre.
+- **Se configura desde Pareo Integral** (ficha Archivos, «Inscripción
+  antes del torneo» → «Configurar el formulario»; `js/pareo/inscripcion-config.js`,
+  con una sola línea de enganche en `cajaInscripcion` de
+  `js/pareo/pagina-publicar.js`). Ahí se pone el cierre con hora, las
+  categorías por año (con «juega junto con»), si la rama va en la
+  categoría, qué se pide y qué es obligatorio, la escuela ya escrita, la
+  búsqueda del ID FIDE, el aviso de arriba y el idioma. Solo se guarda lo
+  que se aparta del formulario de siempre (`armar()`): sin nada distinto,
+  `t.inscripcionEvento` no existe y se publica `{ abierta, hasta }`.
+  «Volver al formulario de siempre» la borra entera.
+  - **Cada cambio se publica sin redibujar la ficha**
+    (`publicarConfigInscripcion`). Con `actualizarPublicado`, la respuesta
+    redibujaba la ficha y movía la caja: si llegaba mientras alguien
+    escribía un año, se perdían teclas y la categoría quedaba a medias
+    (la prueba lo vio fallar una de cada dos veces). Además salen de a uno:
+    si llega otro cambio mientras uno va en camino, se manda una vez más
+    con lo último, para que uno viejo no pise a uno nuevo. Si falla, se
+    deja al camino de siempre.
+  - **La caja sobrevive a los redibujos de la ficha** (abrir o cerrar la
+    inscripción, por ejemplo): se recuerda por torneo publicado, con lo que
+    se estaba escribiendo (una categoría sin año todavía no entra en la
+    configuración, pero no se borra), abierta o cerrada y con el foco donde
+    estaba.
+  - **La vista previa es el formulario de verdad**
+    (`InscripcionEvento.montar`), siempre abierto para ver los campos, y
+    **nunca manda nada**: el envío se ataja antes de llegar al formulario.
+  - Lo prueba `verificar-pareo-configurar-inscripcion.js` (con `CAPTURA=`
+    guarda una imagen de la caja).
+- **El ID FIDE solo** es el de la Eliminatoria JDN de Pérez Zeledón,
+  generalizado (`coincideFide`, con la federación del evento). La copia de
+  `js/jdn-pz-inscripcion.js` se borra cuando esa página pase al módulo.
+
+### Migrar por edición, nunca a medio evento
+
+**Un formulario vivo no se cambia mientras su evento recibe inscripciones.**
+Cada uno pasa al módulo nuevo en su **próxima edición**, cuando se arma la
+página del evento siguiente: cambiarlo a medio evento arriesga perder
+inscripciones de gente que ya está llenando, y lo que se rompe en un
+formulario no da ningún error. Este cambio (20/11/2026) no tocó ninguno:
+
+- **Eliminatoria JDN de Pérez Zeledón** (`jdn-pz-2026.html`,
+  `js/jdn-pz-inscripcion.js`; la eliminatoria es el domingo 22/11). En la
+  próxima edición: la página busca sus torneos como hoy
+  (`buscarTorneos`), llena `torneos: { U12, U20 }` y monta con
+  `categorias` (U12 2015-2020 → U12; U16 2011-2014 y U20 2007-2010 → U20,
+  con `juegaEn`), `ramaEnCategoria`, `cierre`, `nombre.forma: "apellidos"`,
+  `sexo` obligatorio, institución «ADAPZ» por defecto, `fide.buscar` y la
+  declaración de afiliado. Se borra el formulario del HTML y lo propio de
+  `js/jdn-pz-inscripcion.js` (queda `buscarTorneos`, que usan los gafetes).
+- **Metropolitano** (`inscripcion-metropolitano.html` y sus `js/`): no es una
+  inscripción a Pareo sino a su propia base, con pago, hospedaje, delegación
+  y factura. Lo que pasa al módulo en la próxima edición es lo común
+  —categoría por año, cierre, ID FIDE, textos en `en`— usando las cuentas de
+  `InscripcionEvento` (`categoriaDe`, `estado`, `coincideFide`); el envío
+  sigue siendo el suyo hasta que Pareo reciba esos datos.
+- **JDE** (`inscripcion-jde.html`, `js/inscripcion-jde*.js`): igual, sus
+  reglas de categorías y modalidades se pasan a la configuración en la
+  próxima edición; el resto (el Excel para Pareo) queda.
+- **`inscripcion.html`** (`js/inscripcion.js`): en su próxima edición, si
+  inscribe a un torneo de Pareo, se cambia por `montar()`.
+
+Al migrar uno, su verificador sigue pasando con los mismos ids (el
+`prefijo` del módulo los reproduce, como `tp-i` en `torneos-pareo.html`), y
+`verificar-inscripcion-evento.js` cubre lo común.
+
+`herramientas/verificar-inscripcion-evento.js` lo prueba con dobles de la
+tabla (filtra por id), de la función y de la búsqueda de FIDE: la categoría
+por el año y sus límites, el torneo de cada categoría (también desde otro
+torneo), el cierre en hora de Costa Rica (un minuto antes, en el minuto, el
+día «hasta» que en UTC ya es el siguiente, y el cierre que llega con la
+página abierta), lo obligatorio, los valores por defecto que vuelven al
+inscribir al siguiente, lo que llega a `PareoPublicar.inscribir`, la
+configuración que viaja en lo publicado sin cambiar lo de antes, la función
+(`inscripcion.ts`, cargada con Node) y la caja incrustada en inglés.
+Rompiendo a propósito el límite de la categoría, el cierre (en UTC), la rama
+obligatoria, el valor por defecto, el torneo de la categoría, el cierre en la
+función o la configuración en lo publicado, salta.
+
+## La ayuda de la Academia, una parte por rol
+
+`ayuda.html` (tarjeta «❓ Ayuda» al final de «Tu cuenta» en los paneles del
+alumno, del equipo docente, del adaptado y de quien supervisa; «Ayuda de la
+Academia» en «Revisar el contenido» de administración) cuenta en pasos cortos
+lo que puede hacer cada rol: **alumno, familia, profesor, coordinación y
+supervisión**, y en cada uno tareas, clase en vivo, informes a la casa, puntos
+y premios, torneos y cobros. Se hizo porque casi todo lo que hace el sitio
+estaba escrito para Claude (estas notas) y no para la gente que lo usa, y
+llegaban consultas que una guía evita.
+
+- **No duplica la guía del profesor; la amplía.** La guía (ver «La guía del
+  profesor» en `cursos-y-material.md`) sigue siendo el detalle del equipo
+  docente. Las partes de profesor, coordinación y supervisión de la ayuda son
+  el resumen y terminan en «Más detalle en la guía: «…»». Alumno y familia
+  son nuevas: la guía no les hablaba.
+- **Los enlaces a la guía van por el `id` del capítulo**
+  (`<a data-capitulo="tareas" …>`), y el `#cap-N` lo escribe
+  `academia-cabecera.py` (`poner_capitulos()`) con la misma cuenta que el «?»
+  del encabezado. Reordenar la guía no deja un enlace en el capítulo de al
+  lado; un `id` que no existe hace fallar el script.
+- **La familia no tiene cuenta propia** (le llega todo al correo), y la página
+  exige sesión como el resto de la Academia: su parte está escrita para leerse
+  con la cuenta del alumno, o para que el profe se la explique. A quien entra
+  como alumno, `js/ayuda.js` le ofrece arriba las dos partes.
+- **El texto entero va en el HTML**; `js/ayuda.js` solo agrega «Empieza por
+  tu parte: …» según el perfil (quien coordina: Coordinación y Profesor;
+  administración «como» un rol: la de ese rol; administración a secas: nada,
+  lo ve todo). Si falla, la ayuda se lee igual y no queda nunca en
+  «Cargando…».
+- **Cobros va con el sistema de ahora** (`mensualidades.html`, ver «Cobros,
+  versión 2» en `cobros-acceso-y-tienda.md`). El apartado de cobros de la
+  guía del profesor todavía describe el de antes; corregirlo es rehacer sus
+  PDF.
+- **Cada paso sale de lo que el sitio hace**: los nombres entre comillas son
+  los de las tarjetas y botones (`js/clases.js`, `js/paginas-supervisor.js`,
+  las páginas). Al cambiar el nombre de una tarjeta o un botón que la ayuda
+  nombra, corregir también la ayuda.
+
+Lo revisa `node herramientas/verificar-ayuda.js` (sin navegador): las cinco
+partes con sus temas y pasos cortos, encabezados sin saltos, el índice y cada
+ancla, que cada enlace a la guía apunte al capítulo que dice su texto, a qué
+parte manda `js/ayuda.js` a cada rol y que la tarjeta esté en el panel de
+todos. Probado que falla: con un `#cap-` corrido, un tema quitado y quien
+coordina sin la parte de profesor.
+
+## La confirmación del torneo de cierre de Campeones Colegiales
+
+`campeones-cierre.html` (pública, con `noindex`): los estudiantes de Campeones
+Colegiales 2026 confirman si van al II Torneo Campeones Colegiales, el martes
+15 de diciembre de 2026 en el albergue del Estadio Nacional (lo convoca la FCA;
+las bases las firma la coordinadora del proyecto). Verificador:
+`node herramientas/verificar-todo.js campeones-cierre`.
+
+- **Página propia, guardado del sistema de formularios.** El armador no sabe de
+  ramas ni de buscar a alguien en una lista, así que la página es a mano; pero
+  manda a `responder_formulario('campeones-colegiales-cierre-2026', …)`, la
+  fila de `public.formularios` se insertó a mano (grupo «Campeones
+  Colegiales», de Administrador) y las respuestas se ven, se cierran y se bajan
+  en CSV en `formularios.html`, como cualquier otro. Se gana el freno de envíos
+  públicos y la aceptación de la privacidad guardada sin una migración.
+- **Las claves que manda la página son los `id` de esa fila**, y una clave que
+  no esté ahí la base la descarta sin decir nada. Están en `CAMPOS` de
+  `js/campeones-cierre.js` y copiadas en `herramientas/campeones-cierre-campos.json`;
+  el verificador comprueba que coincidan y que cada envío mande solo esas.
+  Cambiar una pregunta es cambiar las tres cosas (la fila, el JSON y la página).
+- **La lista sale de «Información Total.xlsx» del Drive y lleva solo nombre,
+  apellidos, DR y colegio** (`js/campeones-cierre-lista.js`): la hoja trae
+  también correos, cédulas, usuarios y contraseñas, y esta lista está en una
+  página pública. Va en orden alfabético por nombre, con un buscador que no
+  mira tildes; elegirse llena la DR y el colegio (se pueden corregir), y «No
+  estoy en la lista» pide el nombre y la DR de las 27 del MEP, o escrita.
+- **Pueden venir todos los inscritos, también los que se dieron de baja**: se
+  pregunta si sigue en las clases y a quien se dio de baja se le dice que igual
+  puede venir.
+- **Tres caminos.** «Sí»: hospedaje la noche del 14 (con el adulto que se queda
+  con el estudiante, obligatorio, y cuántas personas), parqueo con la placa
+  (sin placa no se manda: sin ella el carro no entra), alergias y aceptar las
+  bases con el uso de imagen; al final, el enlace al grupo de WhatsApp. La
+  cena del 14 y el desayuno del 15 son solo para quienes se quedan en el
+  albergue desde el lunes; el almuerzo del 15, para todos. Al elegir el
+  hospedaje se avisa que traigan su ropa de cama: el albergue da solo la
+  cama y el colchón, sin sábanas, cobijas ni almohadas. «Tal
+  vez»: qué necesitaría para venir; al final, el WhatsApp de María (la
+  encargada, +506 8652 1516) con el mensaje ya escrito. «No»: la razón; a las
+  que pueden tener arreglo (transporte, acompañante, costo, permiso) se les
+  ofrece escribirle a María.
+- **El aspecto es el del afiche** (`css/campeones-cierre.css`, solo en modo
+  claro): celeste, amarillo y tarjetas blancas con letra azul marino, sin el
+  dibujo ni el logo. El celeste del afiche con letra blanca daba 4,10, por eso
+  el encabezado usa dos azules más oscuros; los contrastes medidos están en la
+  cabecera del archivo.
+- El formulario no tiene fecha de cierre: se cierra en `formularios.html`.

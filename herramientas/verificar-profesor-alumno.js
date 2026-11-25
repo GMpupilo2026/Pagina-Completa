@@ -210,7 +210,7 @@ async function main() {
 
   // ---------- 4) la clase en vivo y el panel ----------
   {
-    const s = leer("js/sesion.js");
+    const s = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
     ok(/comoAlumnoDeOtro \? "alumno" : profile\.role/.test(s),
       "entrando como alumno de otro, la presencia sigue diciendo «profesor»: no saldría en «Alumnos conectados» de su profesor");
     ok(/get\("como_alumno"\) === "1"/.test(s) && /!profile\.is_admin/.test(s.split('get("como_alumno")')[0].slice(-200)),

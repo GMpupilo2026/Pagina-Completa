@@ -1634,12 +1634,13 @@
     const nombre = partes.length === 2 ? partes[1] + " " + partes[0] : partes.join(" ");
     return (j.titulo ? j.titulo + " " : "") + nombre;
   }
+  const NOMBRE_AI = "Ajedrez Integral";
   async function diploma(x) {
     const tx = T();
     const D = Object.assign({
       evento: tx.dipEvento, lugar: tx.dipLugar, fondo: ["#40478f", "#5a5fa3"], pildora: "#ce1328",
       dibujo: "img/centroamericano-2026/mascota-trofeo.png", hojas: "img/centroamericano-2026/hojas.png",
-      sombra: "rgba(30, 36, 83, 0.45)", marco: null, escudo: null,
+      sombra: "rgba(30, 36, 83, 0.45)", marco: null, escudo: null, escudoDerecha: null,
     }, CONFIG.diploma || {});
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const letra = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
@@ -1670,6 +1671,12 @@
     if (escudo) {
       ctx.save(); ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(250, 250, 128, 0, Math.PI * 2); ctx.fill(); ctx.clip();
       ctx.drawImage(escudo, 130, 130, 240, 240); ctx.restore();
+    }
+    // Un segundo escudo, arriba a la derecha (en Pérez Zeledón, el del CCDR).
+    const escudo2 = D.escudoDerecha ? await cargarImagen(D.escudoDerecha) : null;
+    if (escudo2) {
+      ctx.save(); ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(W - 250, 250, 128, 0, Math.PI * 2); ctx.fill(); ctx.clip();
+      ctx.drawImage(escudo2, W - 370, 130, 240, 240); ctx.restore();
     }
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     // Letra blanca con la sombra de las bases (#1E2453 al 45 %, corrida hacia abajo).
@@ -1712,9 +1719,18 @@
     const cat = V.conModalidad(V.categoria(x.j.grupo));
     centrado(podio ? tx.dipPodio(p, cat) : tx.dipParticipa(cat), 1150, "700 54px " + letra, 1700, 3);
     if (de) centrado(tx.dipDetalle(x.j.puntos || "0", x.torneo.ronda || x.torneo.rondas || 0, p, de), 1230, "600 42px " + letra);
-    centrado(D.lugar, 1390, "600 34px " + letra, 1650);
-    centrado(tx.dipPie + " · " + URL_PAGINA, 1470, "500 28px " + letra, 1500);
-    ctx.textAlign = "start";
+    centrado(D.lugar, 1368, "600 34px " + letra, 1650);
+    centrado(tx.dipPie + " · " + URL_PAGINA, 1432, "500 28px " + letra, 1500);
+    // Abajo, el logo de Ajedrez Integral con su nombre, a la vista (pedido del
+    // dueño: todo certificado de torneo lo lleva). La marca de agua sola no
+    // alcanza: es oscura y sobre estos fondos casi no se ve. Blanco sobre el
+    // fondo, ya medido arriba; el nombre va escrito, no solo el dibujo.
+    const logoAI = await cargarImagen("img/logo-marca.png");
+    ctx.textAlign = "start"; ctx.font = "800 44px " + letra;
+    const altoAI = 70, anchoAI = logoAI ? Math.round((altoAI * logoAI.width) / logoAI.height) : 0, sepAI = logoAI ? 20 : 0;
+    const xAI = cx - (anchoAI + sepAI + ctx.measureText(NOMBRE_AI).width) / 2;
+    if (logoAI) ctx.drawImage(logoAI, xAI, 1476, anchoAI, altoAI);
+    conSombra(() => ctx.fillText(NOMBRE_AI, xAI + anchoAI + sepAI, 1527), 3);
     if (window.TablaImagen && window.TablaImagen.marcar) await window.TablaImagen.marcar(c);
     return c;
   }

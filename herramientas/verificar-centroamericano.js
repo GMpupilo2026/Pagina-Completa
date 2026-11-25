@@ -829,15 +829,21 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
     const rondas = await p6.evaluate(() => {
       const b = document.querySelector('#buscador-resultados [data-rondas="1494141-2"]');
       const caja = document.getElementById(b.getAttribute("aria-controls"));
-      return { abierto: b.getAttribute("aria-expanded"), foco: document.activeElement === b, filas: caja ? [...caja.querySelectorAll("li")].map((l) => l.textContent) : [],
-        rend: caja ? caja.querySelector("p").textContent : "" };
+      // Cada fila de la tabla: ronda, color, rival, su federación y Elo, y el resultado.
+      const txt = (n) => (n ? n.textContent.trim() : "");
+      const fila = (tr) => [txt(tr.querySelector(".cac-rondas-numero")), txt(tr.querySelector(".cac-rondas-color")), txt(tr.querySelector(".cac-rondas-nombre")),
+        txt(tr.querySelector(".cac-rondas-extra")), [...tr.querySelector(".cac-res").childNodes].map(txt).join(" ")].join(" | ");
+      return { abierto: b.getAttribute("aria-expanded"), foco: document.activeElement === b, filas: caja ? [...caja.querySelectorAll("tbody tr")].map(fila) : [],
+        encabezados: caja ? [...caja.querySelectorAll("thead th")].map(txt) : [],
+        rend: caja ? txt(caja.querySelector(".cac-rondas-resumen p")) : "" };
     });
     ok("«Sus rondas» se abre, dice que está abierta y no pierde el foco", rondas.abierto === "true" && rondas.foco, JSON.stringify(rondas));
-    ok("cada ronda con su color, lo que hizo y el rival; la de hoy, «juega contra»", JSON.stringify(rondas.filas) === JSON.stringify([
-      "Ronda 1 · blancas · ganó a FM Guevara Ruiz, Santiago Jose (ESA, 2252)",
-      "Ronda 2 · negras · ganó a FM Ordonez Bonilla, Ricardo Andres (GUA, 2145)",
-      "Ronda 3 · blancas · ganó a WFM Ferrer Naranjo, Liennys (CUB, 1994)",
-      "Ronda 4 · blancas · juega contra FM Guevara Ruiz, Santiago Jose (ESA, 2252)"]), JSON.stringify(rondas.filas));
+    ok("«Sus rondas» es una tabla: ronda, rival, resultado y puesto", JSON.stringify(rondas.encabezados) === JSON.stringify(["Ronda", "Rival", "Resultado", "Puesto"]), JSON.stringify(rondas.encabezados));
+    ok("cada ronda con su color, el rival y el resultado escrito; la de hoy, «Por jugar»", JSON.stringify(rondas.filas) === JSON.stringify([
+      "R1 | blancas | FM Guevara Ruiz, Santiago Jose | ESA · 2252 | 1 Ganó",
+      "R2 | negras | FM Ordonez Bonilla, Ricardo Andres | GUA · 2145 | 1 Ganó",
+      "R3 | blancas | WFM Ferrer Naranjo, Liennys | CUB · 1994 | 1 Ganó",
+      "R4 | blancas | FM Guevara Ruiz, Santiago Jose | ESA · 2252 | Por jugar"]), JSON.stringify(rondas.filas));
     // 2252, 2145 y 1994: promedio 2130 (2130,3), con 3 de 3 → +800 (tabla 8.1b de FIDE).
     ok("y su rendimiento según FIDE (promedio de los rivales + dp)", rondas.rend === "Rendimiento: 2930 en 3 partidas (sus rivales tienen 2130 de promedio).", rondas.rend);
     // Su Elo con las reglas de FIDE (js/pareo/elo.js): lo esperado de la tabla
@@ -850,11 +856,13 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
     // Su puesto después de cada ronda, por puntos y del cuadro cruzado (la ronda 4 todavía no).
     await buscar("guevara");
     await p6.click('#buscador-resultados [data-rondas="1494141-1"]');
-    const puestos = await p6.evaluate(() => { const c = document.querySelector("#buscador-resultados .cac-jugador-rondas"); return { linea: c.querySelector(".cac-puestos").textContent, nota: c.textContent.includes("se comparte el puesto") }; });
-    ok("«Sus rondas» trae su puesto ronda a ronda; empatado en puntos, el puesto compartido", puestos.linea === "Su puesto en la categoría después de cada ronda: R1 2.º–3.º · R2 2.º · R3 2.º" && puestos.nota, JSON.stringify(puestos));
+    const lugares = () => p6.evaluate(() => [...document.querySelectorAll("#buscador-resultados .cac-jugador-rondas tbody tr")].map((tr) => tr.querySelector(".cac-rondas-puesto").textContent).slice(0, 3).join(" · "));
+    const puestos = await p6.evaluate(() => ({ nota: document.querySelector("#buscador-resultados .cac-jugador-rondas").textContent.includes("se comparte el puesto") }));
+    puestos.linea = await lugares();
+    ok("«Sus rondas» trae su puesto y sus puntos ronda a ronda; empatado en puntos, el puesto compartido", puestos.linea === "2.º–3.º0 pts · 2.º1 pt · 2.º2 pts" && puestos.nota, JSON.stringify(puestos));
     await cambiarIdioma(p6);
-    const puestosEn = await p6.evaluate(() => document.querySelector("#buscador-resultados .cac-puestos").textContent);
-    ok("y en inglés, con sus ordinales", puestosEn === "Their place in the section after each round: R1 2nd–3rd · R2 2nd · R3 2nd", puestosEn);
+    const puestosEn = await lugares();
+    ok("y en inglés, con sus ordinales", puestosEn === "2nd–3rd0 pts · 2nd1 pt · 2nd2 pts", puestosEn);
     await cambiarIdioma(p6);
     await p6.click('#buscador-resultados [data-rondas="1494141-1"]');
     await buscar("mayorga");
@@ -1382,14 +1390,19 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
       // Lo que se escribe en el lienzo, para ver que dice «certificado».
       const escrito = [], fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (t, ...r) { escrito.push(String(t)); return fill.call(this, t, ...r); };
+      const dibujos = [], draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (img, ...r) { if (img && img.src) dibujos.push([img.src.split("/").slice(-2).join("/"), ...r.slice(0, 4).map(Math.round)]); return draw.call(this, img, ...r); };
       const c = await window.CentroamericanoTablas.diploma(V.jugadores().find((y) => y.j.no === 2));
-      CanvasRenderingContext2D.prototype.fillText = fill;
+      CanvasRenderingContext2D.prototype.fillText = fill; CanvasRenderingContext2D.prototype.drawImage = draw;
       const px = (x, y) => Array.from(c.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3));
-      return { arriba: px(1169, 40), abajo: px(1169, 1620), pildora: px(c.width / 2 - 700, 650), escrito };
+      return { arriba: px(1169, 40), abajo: px(1169, 1620), pildora: px(c.width / 2 - 700, 650), escrito, dibujos };
     });
     const cerca = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 14);
     ok("el certificado lleva el morado de las bases y la píldora roja del evento", cerca(colores.arriba, [64, 71, 143]) && cerca(colores.abajo, [90, 95, 163]) && cerca(colores.pildora, [206, 19, 40]), JSON.stringify(colores));
     ok("dice «CERTIFICADO» arriba y en ningún lado «diploma»", colores.escrito.includes("CERTIFICADO") && !colores.escrito.some((t) => /diploma/i.test(t)), JSON.stringify(colores.escrito));
+    // El logo de Ajedrez Integral abajo, a la vista (no solo la marca de agua): el dibujo, de 60 px de alto o más, y el nombre escrito.
+    const logoAI = colores.dibujos.find((d) => d[0] === "img/logo-marca.png");
+    ok("el certificado lleva abajo el logo de Ajedrez Integral con su nombre, a la vista", !!logoAI && logoAI[2] > 1400 && logoAI[4] >= 60 && colores.escrito.includes("Ajedrez Integral"), JSON.stringify(colores.dibujos));
     await pDip.evaluate(() => { const m = window.TablaImagen.marcar; window.__marcas = 0; window.TablaImagen.marcar = (c) => { window.__marcas++; return m(c); }; });
     const [dImg] = await Promise.all([pDip.waitForEvent("download", { timeout: 20000 }), pDip.click('#buscador-resultados [data-accion="diploma-imagen"]')]);
     const pngDip = fs.readFileSync(await dImg.path());

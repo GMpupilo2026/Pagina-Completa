@@ -44,6 +44,10 @@ window.EntrenoProgress = (function () {
         return { ok: false, motivo: "error", error };
       }
       avisarTemaTerminado();
+      /* Quien quiera saber que algo quedó anotado (el rating táctico, que se
+         vuelve a pedir: js/rating-tactico.js) escucha este evento. Solo se
+         dispara si la base lo aceptó. */
+      try { document.dispatchEvent(new CustomEvent("entreno:anotado", { detail: { activity } })); } catch (e) { /* sin DOM */ }
       return { ok: true };
     } catch (e) {
       console.error("No se pudo registrar el avance de Entrenamiento:", e);
@@ -106,6 +110,32 @@ window.EntrenoProgress = (function () {
     return faltas >= 2 ? 1 : faltas === 1 ? 2 : 3;
   }
 
+  /* Un repaso de «Repasar fallados» (lo anota js/repaso-fallados.js). No va a
+     training_progress: ese ejercicio ya contó la primera vez, y contarlo de
+     nuevo inflaría Informes y pagaría puntos dos veces. Va a entreno_repasos,
+     que cuenta solo para la constancia (la racha, la meta del día, la semana
+     y la semana sin entrenar; vista entreno_constancia). Antes no se anotaba
+     en ningún lado, y quien solo repasaba veía su semana en cero. La base
+     deja uno por ejercicio y por día: el repetido (23505) no es un error.
+     Ver «Los repasos cuentan para la racha» en docs/decisiones/entrenamiento.md. */
+  async function repaso(activity, item, limpio) {
+    if (!ready) await init();
+    if (!userId || !activity || !item) return { ok: false, motivo: "sin-sesion" };
+    try {
+      const { error } = await window.sb.from("entreno_repasos").insert([
+        { student_id: userId, activity, item: String(item), limpio: !!limpio },
+      ]);
+      if (error && error.code !== "23505") {
+        console.error("No se pudo anotar el repaso:", error);
+        return { ok: false, motivo: "error", error };
+      }
+      return { ok: true, repetido: !!error };
+    } catch (e) {
+      console.error("No se pudo anotar el repaso:", e);
+      return { ok: false, motivo: "error", error: e };
+    }
+  }
+
   /* Cómo salió un ejercicio, para el `detail` de training_progress. Va en el
      detalle y no como actividad nueva: el CHECK de la tabla no cambia, y las
      filas viejas (sin estos campos) siguen valiendo. `limpio` es sin error y
@@ -144,7 +174,7 @@ window.EntrenoProgress = (function () {
     return texto;
   }
 
-  return { init, log, estrellasDeLaRonda, comoSalio, volver, hasSession: () => !!userId };
+  return { init, log, repaso, estrellasDeLaRonda, comoSalio, volver, hasSession: () => !!userId };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

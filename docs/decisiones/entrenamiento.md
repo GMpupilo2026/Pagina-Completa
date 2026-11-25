@@ -283,11 +283,13 @@ que el alumno de 1800 vuelve a empezar en los de 1000.
   orden:
   1. `?desde=<rating>` en el enlace.
   2. Lo que eligió el alumno (`entreno_temas_desde`, del aparato).
-  3. Su nivel **menos 300**: el Elo del último diagnóstico (el resultado
-     guardado trae `elo`) o, si no hay, el de su perfil. Se resta porque el
-     rating de un ejercicio de Lichess no es un Elo FIDE: a igual fuerza, el de
-     Lichess suele ser más alto, así que quedarse corto es lo seguro.
-  4. Desde el más fácil.
+  3. Su **rating táctico menos 200**, cuando ya se asentó (20 ejercicios o
+     más): es lo que de verdad resuelve, en la misma escala de los ejercicios
+     (ver «El banco grande: ejercicios a tu nivel sin tope»).
+  4. Su nivel **menos 300**: el Elo del último diagnóstico (el resultado
+     guardado trae `elo`) o, si no hay, el de su perfil. El rating de un
+     ejercicio de Lichess no es un Elo FIDE.
+  5. Desde el más fácil.
   Los temas sin rating (táctica de la casa) no muestran el selector y no se
   filtran.
 - **«Saltar» y el paso al siguiente van al próximo SIN resolver** a esa
@@ -345,6 +347,49 @@ que el alumno de 1800 vuelve a empezar en los de 1000.
   ahí. Antes volvía a la lista sin decir nada. Solo festeja el cambio (el
   nivel estaba incompleto y ahora no): repasar un nivel ya completo no vuelve
   a festejar.
+
+## El rating táctico
+
+Un número propio de cada alumno que **sube al resolver limpio y baja cuando
+cuesta** (18/11/2026). La idea salió del «Coliseo de táctica» de Chessgora.
+Se ve en Ejercicios por tema (en la portada, con su detalle, y en la barra del
+ejercicio, corto) y en el informe de cada alumno («Rating táctico: 1871 (+12
+hoy) · 1540 ejercicios · su mejor: 2001»).
+
+- **No se guarda: se calcula** (`public.rating_tactico(p_alumno)`, migración
+  `20261118131646_rating_tactico.sql`) desde lo que Ejercicios por tema ya
+  anota en `training_progress`: la actividad `temas`, con el rating del
+  ejercicio y si salió limpio. Lo que se deriva no se guarda: así no hay un
+  número que se desfase de su historia ni una tabla más que proteger.
+- **La cuenta es Elo, ejercicio por ejercicio y en orden**: arranca en 1200,
+  K = 40 los primeros 20 ejercicios (para que llegue rápido a su nivel), 24
+  hasta los 60 y 16 después; se queda entre 400 y 3000. Limpio cuenta como
+  ganar; con error o con pista, como perder. Las filas viejas sin `limpio` no
+  cuentan (no se sabe cómo salieron). Solo se anota la PRIMERA vez que se
+  resuelve un ejercicio (el repaso no anota): el rating no se infla
+  repitiendo el mismo.
+- **SECURITY INVOKER**: la RLS de `training_progress` decide quién ve el de
+  quién (el alumno, el suyo; su profe y quien administra, el de sus alumnos).
+  Otra alumna recibe 1200 y 0 ejercicios; anon no la puede llamar. Probado
+  impersonando roles en SQL.
+- Con los datos de noviembre de 2026, los alumnos que más resuelven quedan
+  entre 1000 y 2100, en orden con cuánto resuelven limpio y qué tan difícil.
+  **No es el Elo** y la pantalla lo dice: no se compara con el del diagnóstico
+  ni con el de la federación.
+- **Se refresca solo**: `EntrenoProgress.log` dispara el evento
+  `entreno:anotado` cuando la base ACEPTÓ la fila, y `js/rating-tactico.js`
+  lo vuelve a pedir si fue de `temas`. Así `entreno-temas.js` no se tocó y la
+  página no tiene que acordarse de llamar a nada.
+- Los primeros 20 ejercicios dice que se está acomodando; sin ejercicios no
+  inventa un «1200»: dice cuándo aparece. Una baja se escribe con el signo
+  menos de verdad («−8»), y sin cambio no dice «+0».
+
+Lo prueba `verificar-rating-tactico.js`: las frases en Node; la página con el
+marcado de `entreno/temas.html` (se pide al cargar, se vuelve a pedir con un
+ejercicio anotado, no con uno rechazado ni con otra actividad); y el
+cableado (el orden de los scripts, el informe con el id del alumno, la
+función INVOKER y sin anon). Con el evento disparado también en el rechazo,
+salta.
 
 ## El puzzle del día
 
@@ -771,8 +816,9 @@ hacer, y la lista quedaba abajo de la pantalla.
   tipo. Antes de abrirlo se cargan los tipos que traen algo aparte (el
   maestro, rey y peón); si uno no carga, sus ejercicios quedan fuera hoy. El
   repaso no pisa `tipos_ultimo_v1`, que sigue siendo «el nivel que quedó a
-  medias» del hub. Repasar no vuelve a registrar nada: ya contó la primera
-  vez.
+  medias» del hub. Repasar no vuelve a registrar nada en `training_progress`:
+  ya contó la primera vez (sí cuenta para la racha: ver «Los repasos cuentan
+  para la racha»).
 - **Finales tiene la misma cola** (`entreno_finales_repaso_v1`):
   - un final perdido, o unas tablas cuando había que ganar, vuelve hoy mismo;
   - uno logrado con pista vuelve pronto;
@@ -944,7 +990,8 @@ navegador.
   es la de hoy, fija: lo que se vuelve a fallar queda para la próxima, no se
   repite en la misma sesión. **Repasar no vuelve a registrar el ejercicio en
   `training_progress`**: ya contó la primera vez, y contarlo de nuevo inflaría
-  lo que ve el profesor. «Saltar» en el repaso no lo reprograma.
+  lo que ve el profesor. Sí cuenta para la racha y la semana, aparte (ver «Los
+  repasos cuentan para la racha»). «Saltar» en el repaso no lo reprograma.
 - **El hub de Entrenamiento dice qué toca hoy** (`#hoy`, hasta tres cosas,
   cada una con cuántas son y a dónde lleva): los repasos vencidos de Temas, las
   líneas de Aperturas ya empezadas cuyo repaso venció (las nuevas no cuentan:
@@ -1282,6 +1329,51 @@ Está probado que fallan: una FEN inventada en el banco hace saltar 2
 comprobaciones; dejar la lectura escrita al reconstruir, o guardar el récord
 de una con errores, las que corresponden.
 
+## De oído
+
+`entreno/oido.html` (tarjeta **«👂 De oído»** en Entreno y en el panel,
+Entrenamiento básico), pedida el 19/11 para los alumnos ciegos: es la
+visualización que más necesita quien no ve el tablero, y le sirve a todos.
+No hay tablero a la vista, porque eso es lo que se entrena. Todo se contesta
+escribiendo («e4», «eva 4», «efe tres», «sí», «3»). La pregunta se escribe, se
+dice en una región viva (`#oido-voz`) y, con «Activar voz», también en voz
+alta. Tres ejercicios, cada uno con nivel fácil, medio y difícil:
+
+- **¿A dónde llega?** Una pieza sola en el tablero vacío. En fácil se dicen
+  todas las casillas a las que llega un rey o un caballo del centro; en medio,
+  un caballo de cualquier lado o «¿llega a…?» con alfil o torre; en difícil,
+  sobre todo «¿llega?» con dama, caballo y alfil. En el «¿llega?» la mitad de
+  las veces sí llega: si no, casi siempre sería «no». Si a la lista le falta
+  una casilla o le sobra otra, se dice cuál.
+- **El camino del caballo:** de una casilla a otra, ¿en cuántas jugadas como
+  mínimo? Se calcula con una búsqueda a lo ancho, así que la respuesta es
+  exacta. Fácil 1-2, medio 3-4, difícil 5-6. La corrección da además un camino.
+- **La partida dictada:** se dictan las primeras jugadas de una apertura REAL
+  del banco de Aperturas (`js/aperturas-lineas.js`): 4 en fácil, 8 en medio,
+  12 en difícil. Después se pregunta dónde quedó una pieza que se movió («el
+  caballo negro que empezó en g8»). La posición la arma chess.js jugando esas
+  jugadas: «ninguna posición se inventa». `seguirPiezas` sigue cada pieza
+  desde su casilla de salida, con capturas, enroques (la torre también se
+  mueve) y capturas al paso. El dictado nombra al peón («peón eva 4»), porque
+  `sanSpoken` lo dice solo con la casilla y para seguir la partida de oído hay
+  que saber qué se movió.
+
+La lógica es pura y está aparte (`js/oido-ejercicios.js`, con el azar que le
+pasan): la prueba `verificar-oido.js` sin navegador, con el alcance de cada
+pieza contado a mano, los caminos, la lectura de lo escrito o dicho, el
+seguimiento con enroque y captura al paso, 180 dictados de los tres niveles
+contra el banco y 600 preguntas de alcance y camino. Con navegador prueba los
+tres ejercicios de punta a punta. Lo que no se entiende («ni idea») no cuenta
+como respuesta: se dice cómo escribirla.
+
+**Cada respuesta cuenta en Entrenamiento**: `training_progress` con la
+actividad `oido` (meta del día, racha, tareas). La base solo acepta las
+actividades de su lista, así que va con su migración
+(`training_progress_oido`); sin ella las filas se rechazarían sin avisar.
+Está en las tareas (`material-plataforma.js`, «preguntas»), en el plan
+(`plan-entrenamiento.js`) y cuenta como entrenamiento de visión
+(`direcciones-entrenamiento.js`).
+
 ## Aperturas y celadas: memorizar jugando, con repaso espaciado
 
 `entreno/aperturas.html` es un banco de 40 líneas —12 celadas y 28 aperturas—
@@ -1494,6 +1586,69 @@ escribiendo, la variante, el signo y el comentario, lo que se guarda, llevar
 al repertorio, las marcas, importar, el estudio del repertorio, la vista del
 profe y, con el motor de verdad, el mate en uno y «Buscar mejoras». Rompiendo
 «Hacerla la principal», salta.
+
+## Mis partidas: las partidas de torneo que carga la academia, para analizar y compartir
+
+«♟️ Mis partidas» (`mis-partidas.html`, tarjeta en Entrenamiento intermedio,
+al lado de «Mis estudios») trae las partidas de torneo de cada alumno que la
+academia transcribió de las planillas (la primera carga: las 100 de la
+Eliminatoria Cantonal de Pérez Zeledón, 22/11/2026). El alumno las analiza y
+las comparte con su profesor.
+
+- **No es la libreta de torneos.** En «Mi libreta de torneos»
+  (`partidas_torneo`) el alumno anota él mismo su planilla y su profe la ve
+  desde el principio. Acá las partidas las carga la academia, y lo que se
+  comparte es el análisis, cuando el alumno decide. El dueño eligió la ficha
+  aparte (23/11/2026).
+- **El análisis no se volvió a programar: es un estudio de «Mis estudios».**
+  «Analizar esta partida» llama a `partida_alumno_analizar(partida)`, que la
+  primera vez crea un estudio suyo con la partida como capítulo (visto desde
+  su color) y deja el enlace en `partidas_alumno.estudio_id`; llamarla otra
+  vez devuelve el mismo, así que dos toques no hacen dos estudios. De ahí en
+  adelante el alumno tiene variantes, comentarios, signos, flechas y el motor.
+  Una segunda pantalla de análisis se habría ido separando de la primera.
+- **Compartir es el `compartido` del estudio**, una sola copia de ese permiso:
+  el botón «Compartirla con mi profe» de la lista y la casilla «Que lo vea mi
+  profe» del estudio escriben lo mismo. La tarjeta cambia con lo que DEVUELVE
+  la base, no con lo que se mandó: si el acceso está vencido, no dice
+  «compartida».
+- **La tabla `public.partidas_alumno`** (migración `20261123051612`) no tiene
+  política de escritura: ni el alumno ni su profe insertan, cambian o borran.
+  La leen el alumno, sus profesores (`interno.alumnos_de`), quien lo supervisa
+  y administración: son partidas de un torneo, ya publicadas en su página. El
+  análisis, solo si lo compartió (la RLS de `estudios`): para el profe, una
+  partida en análisis sin compartir «todavía no la compartió». `(alumno_id,
+  origen)` es único (`pareo:<tnr>:<ronda>:<mesa>`): una partida no se carga
+  dos veces.
+- **Se cargan desde lo publicado en Pareo Integral**, en la base, sin pasar los
+  PGN por ningún lado: el paso 6 de `.claude/skills/planillas-a-pgn/SKILL.md`.
+  Cada jugador se empareja con su cuenta por el nombre (las mismas palabras,
+  sin tildes ni orden) **solo si hay exactamente una cuenta así**; los
+  parecidos (falta un segundo nombre) y los que tienen dos cuentas se le
+  muestran al dueño antes: la partida de un menor no puede caer en la cuenta
+  de otra persona. `nota` avisa si la planilla fue difícil de leer o se llenó
+  antes del final.
+- **Quien da clase** entra por el informe del alumno («♟️ Sus partidas», en
+  «Con este alumno») y ve la lista con el estado de cada una; el análisis
+  compartido se abre en `mis-estudios.html?id=…&alumno=…`, en solo lectura.
+  Sin `?alumno=`, ve los análisis que le compartieron; y si además jugó (un
+  profesor inscrito en el torneo), ve las suyas, con un enlace a lo
+  compartido. Por eso su panel tiene la tarjeta «♟️ Partidas de tus
+  alumnos», en «Tus alumnos» (el dueño la pidió el 23/11/2026, por un profesor
+  que jugó la Eliminatoria).
+- Comprobado impersonando roles (23/11/2026): el alumno ve 5 suyas y 0
+  ajenas; analizar dos veces da el mismo estudio; otra alumna no ve ni puede
+  analizar la partida ajena; `update` e `insert` del alumno, «permission
+  denied»; su profe ve las 5 partidas y 0 análisis, y 1 cuando se comparte;
+  sin sesión, ni la tabla ni la función.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js mis-partidas`**
+(y `mis-estudios`, `panel` e `informes` si cambia el enlace). Mira la lista de
+la alumna (rival, cómo le fue según su color, estado en palabras), compartir y
+dejar de compartir, «Analizar» (crea una vez, va al estudio), lo que pasa si la
+base no deja, la vista del profe con y sin alumno, y en Node que la partida
+con encabezados la lea el editor de estudios. Rompiendo «la tarjeta cambia con
+lo que devolvió la base», salta.
 
 ## Ejercicios sin internet
 
@@ -2705,6 +2860,50 @@ inflado respecto al Elo de lo que se supuso, y en el diagnóstico no hay reloj.
     `PlanEntrenamiento.medir()` sobre `detalle.items` y `detalle.respuestas`, y
     cada `update` exige la fecha exacta del diagnóstico y que todavía no tenga
     `recalibrado` (así no se aplica dos veces).
+
+#### La calibración del 21 de noviembre de 2026 (y la versión 7)
+
+Con 163 diagnósticos que cuentan (73 con Elo declarado, 35 de ellos de la
+versión 6), la prueba de la versión 6 se apartaba del Elo en **+151 puntos**
+(desvío 281, correlación 0,44). Al calibrar con el modelo de antes, el
+corrimiento de las de mover daba −530 y el banco se quedaba sin escalón 5.
+
+- **Un Elo FIDE por debajo de 1400 cuenta como «sin Elo»** en el calibrador
+  (`FIDE_MINIMO`): no existe desde 2024, y en los datos había un 135 y varios
+  400 marcados FIDE que, con el margen de ± 100, anclaban la escala a un número
+  falso. Eran seis; **no era la causa**: con o sin ellos, el corrimiento daba
+  −560 o −530.
+- **La causa es que el diagnóstico pide solo la PRIMERA jugada.** El rating de
+  Lichess mide el ejercicio entero, y en los de rating alto lo difícil viene
+  después de la primera jugada: los de 1400 salían ~350 puntos más difíciles de
+  lo previsto y los de 2800, ~250 más fáciles. Una primera jugada que es captura
+  o jaque se encuentra antes que una tranquila.
+- **El calibrador estima ahora cuatro números por grupo** (mover, opción), con
+  todas las respuestas juntas: corrimiento + pendiente × (rating − 2400)/100 +
+  captura + jaque. Salió, en las de mover, −500, −78 por cada 100 de rating,
+  −100 si es captura, −60 si es jaque; en las de opción, −340, −66, +90 y −30.
+  Con un corrimiento parejo, una pregunta nueva de rating 3000 habría entrado al
+  escalón 5 sin que nadie la contestara, cuando los mismos datos dicen que vale
+  unos 200 puntos menos: **por eso no se agregaron preguntas nuevas de Lichess**.
+  Para llegar a 2000 aquí, un ejercicio necesita rating ≥ ~3200 y una primera
+  jugada tranquila, y en la tabla hay 48 de 3000 o más (ninguno con el filtro de
+  calidad), 3 mates de 2900 o más y 1 apertura.
+- **La versión 7 casi no tiene escalón 5.** Tras calibrar quedaron dos preguntas
+  de escalón 5 en todo el banco (una de finales, una de maestría). Las cuotas de
+  escalón 5 de material, apertura, táctica, mate, estrategia y cálculo, y una de
+  finales, pasaron al escalón 4 (`FORMA`). La mitad de la prueba sigue siendo de
+  escalones 4 y 5, y vale 186 puntos en vez de 198. Reglas no se tocó: con la
+  calibración tiene sus dos de escalón 4. **Ojo:** material y mate usan hoy todas
+  sus preguntas de escalón 4 (3 de 3 y 4 de 4), así que esa parte de la prueba
+  sale siempre igual hasta que haya más preguntas de ~1700-2000 en esas áreas.
+- Después de calibrar, versión 6: +151 → **−40** (desvío 281 → 240, correlación
+  0,44 → 0,48); versión 5: +59 → +22 (desvío 188, correlación 0,78); versión 4,
+  sin cambio (+135, desvío 255, correlación 0,68). Correlación con el Elo de las
+  73 personas: 0,61 la fuerza medida, 0,53 el porcentaje. Es cota optimista
+  (mismas personas con que se calibró).
+- **Los resultados ya rendidos no se recalcularon**: guardan su `medicion` y se
+  siguen leyendo así. Una prueba de la versión 6 a medias se descarta con aviso,
+  como en cada cambio de `VERSION`.
 
 #### Cómo se rehace
 
@@ -3978,6 +4177,90 @@ enroques de B saltan las 3 que corresponden.
 - Lo prueba `herramientas/verificar-dificultad-adaptable.js`, incluido el
   caso en que se nota buscar desde el principio (arrancó en 1400 y se traba).
 
+## El banco grande: ejercicios a tu nivel sin tope
+
+Varios alumnos decían que les salían ejercicios muy fáciles (21/11/2026). Los
+datos lo confirmaron: los diez que resolvían limpio más del 90 % tenían un
+rating táctico de ~1980 y les tocaban ejercicios de ~1460. Y al revés: a
+cuarenta que resolvían limpio menos del 55 % les tocaban 300 puntos por
+encima del suyo.
+
+- **No faltaban ejercicios en la base: la página no los usaba.** Trabajaba
+  solo con `entreno/data/temas.json` (7274, unos 100 por tema; de 2000 para
+  arriba, unos 13 por tema), y la tabla «Ejercicios Lichess» tenía 343 mil.
+  Cuando al alumno se le acababan los de su altura, `siguienteIndice()` le
+  daba «cualquiera sin resolver»: los fáciles. No daba ningún error.
+- **No se cargó la base entera de Lichess** (6,2 millones, ~1,6 GB en
+  Postgres contra los 384 MB que pesaba toda la base): con los 343 mil
+  alcanza, y de los poco jugados muchos tienen la dificultad mal medida.
+- **El que sigue se busca dentro del tramo elegido** (desde ese escalón del
+  selector hasta el siguiente: «desde 1800» es de 1800 a 1999). Si en el tema
+  no queda ninguno sin resolver ahí, `js/banco-grande.js` le pide una tanda de
+  20 a la base, de ese tema y ese tramo: `public.ejercicios_a_mi_nivel`
+  (migración `20261121133513`), sorteados entre los de calidad (popularidad
+  ≥ 85 y al menos 500 partidas jugadas). Si de ese tema no hay nada en el
+  tramo (los mates con nombre casi no pasan de 2000), lo que haya más arriba;
+  y si tampoco, o sin conexión, sigue como antes.
+- **Cada fila se reproduce con chess.js antes de mostrarse** (`convertir()`,
+  la misma cuenta de `construir_temas.py`): una jugada ilegal o un «mate» que
+  no termina en mate descartan el ejercicio. Ninguna posición se da por buena
+  sin comprobar.
+- **Los del banco son «extra»**: se anotan igual (actividad `temas`, con el
+  tema abierto y `banco: true` en el detalle), dan Puntos Ajedrez y mueven el
+  rating táctico, pero no cuentan en el «37/100» del tema ni en el premio de
+  tema completo: el tema sigue siendo su lista. La barra lo dice: «ejercicio
+  extra a tu nivel, del banco de Lichess». Quedan como resueltos en la misma
+  lista (`entreno_temas_solved`), así que no se repiten.
+- **Las tareas los cuentan**: `tareas_con_avance` contaba solo los ids de la
+  lista del tema, así que diez del banco dejaban la tarea en cero. Ahora suma
+  los que llevan `banco` y ese `theme` (migración `20261121134200`). La página
+  no trae del banco uno que ya esté en `temas.json`, así que no se cuenta dos
+  veces.
+- **Con el tema completo vienen otros 100, y después otros 100**: para que
+  siempre haya qué hacer. Los del banco van en tandas de 100 con su propio
+  avance («Tanda 2 · 37/100 adicionales»; la tanda 1 es el tema). El festejo
+  de tema completo dice «Ahora tienes otros 100, a tu nivel» con el botón
+  «Seguir con otros 100»; al cerrar cada tanda se festeja («¡Tanda 2
+  completa!») y sigue la próxima. En la lista, la tarjeta dice «completo ✓ ·
+  tanda 2: 37/100» y su botón «Otros 100», que va directo al ejercicio (el
+  festejo solo sale al terminar, o si el banco no contesta).
+  - Cuántos extras lleva cada tema se guarda en `entreno_temas_extra_v1`
+    (tema → cantidad) y va a la cuenta con `js/progreso-usuario.js` (el mayor
+    de cada tema): la lista de resueltos no dice de qué tema fue cada uno.
+  - Los extras hechos antes de completar el tema ya cuentan para la tanda 2.
+  - Quien terminó el tema «desde el más fácil» no arranca los otros 100 desde
+    cero: van a la altura que le conviene o, si no se sabe, a la del medio
+    del tema.
+  - Cambiar la dificultad en el selector también trae del banco.
+- **Uno del banco que costó entra a «Repasar fallados»** como cualquiera. Como
+  no está en `temas.json`, al cargar la página se vuelve a traer por su id
+  (`BancoGrande.porId`), o la cola lo daría por inexistente.
+- **El nivel sale del rating táctico** (menos 200) cuando ya tiene 20
+  ejercicios: es lo que de verdad resuelve y está en la misma escala. Antes
+  salía solo del Elo. Lo que el alumno eligió en el selector sigue mandando.
+  El selector llega ahora hasta 2600 (antes 2200).
+- **«Desde el más fácil» recorre el tema entero en orden**, como siempre: el
+  banco no entra hasta que el tema se completa.
+- Los índices `ejercicios_lichess_temas_idx` (GIN sobre los temas partidos) y
+  `ejercicios_lichess_rating_idx`: un pedido tarda 30-50 ms; sin ellos
+  recorría las 343 mil filas. A lo sumo 50 filas por llamada.
+- **La tabla se completó con 114 926 ejercicios más de la base de Lichess**
+  (21/11/2026): de 343 161 pasó a 458 087, y los de calidad de 148 780 a
+  263 706 (la tabla, de 91 a 137 MB). No se cargaron los 2,7 millones de
+  calidad que tiene Lichess (≈700 MB): `herramientas/lichess-sumar.py`
+  completa cada casilla (tema de la página × tramo del selector) hasta 500,
+  con los más jugados primero, y donde Lichess no tiene tantos entran todos.
+  Quedan 340 de 876 casillas con menos de 500 (los mates con nombre de 2000
+  para arriba, sobre todo): ahí Lichess no tiene más de calidad.
+  - Cada uno se reprodujo con python-chess antes de entrar (ninguno falló).
+  - **La carga no es una migración**: son datos. Se hizo con una función
+    temporal `SECURITY DEFINER` que pedía una clave de un solo uso y se borró
+    al terminar; la tabla sigue sin política de escritura. Para repetirla
+    (Lichess publica la base cada mes), el script dice cómo en su cabecera.
+  - Los archivos de Lichess y lo bajado de la tabla no van al repositorio.
+- Lo prueba `herramientas/verificar-banco-grande.js`. Está probado que salta
+  sin la marca `banco` en lo anotado y sin el tope del tramo.
+
 ## Los finales difíciles (Ejercicios por tema)
 
 - `construir_temas.py` elige 100 por tema **entre los más jugados de Lichess**,
@@ -4888,6 +5171,13 @@ las clases de ADAES, con su propia actividad (`finales_clases`) y la posición
 en `detail.theme` para mandarla de tarea una por una. Ver «Y para jugarlas en
 casa, de tarea» en `docs/decisiones/accesibilidad.md`.
 
+Con más de 60 posiciones, el tablero queda muy abajo de la lista y el clic
+parecía no hacer nada: al elegir una pestaña, la página baja hasta el título
+de la posición (descontando el encabezado fijo; sin animación si la persona
+pidió menos movimiento) y el foco pasa a ese título, para que el lector de
+pantalla diga cuál se cargó (`irAlTablero()` en `js/entreno-finales.js`;
+lo mide `verificar-finales-pagina.js`).
+
 ## El entrenador de IA
 
 Salió de comparar la Academia con otras plataformas (18/11/2026): varias
@@ -4942,6 +5232,52 @@ construirlo con una condición: **«yo decido a quién se le activa»**.
 Al tocar esto, `node herramientas/verificar-todo.js entrenador-ia`. Rompiendo
 a propósito el permiso (`tengo_entrenador_ia` siempre true en el doble) o la
 conversión del puntaje a «desde las blancas», salta.
+
+## Los repasos cuentan para la racha
+
+Pasó el 24/11/2026: un alumno de PZ dijo que entrenaba dos veces al día y que
+no le salía nada. Tenía razón. Repasaba sus «Mates que te costaron» (al menos
+38 el 19/11 y 29 el 23/11, según su cola), pero repasar no escribía nada en
+`training_progress`, y de ahí salen la racha, la meta del día, «Esta semana»
+con sus barras y la semana sin entrenar. Veía la semana en cero, y el lunes
+23/11 perdió la mitad de sus puntos por «no entrenar». La misma tarjeta de
+«Hoy te toca» lo mandaba primero a repasar. Se rompía callado: cada pantalla
+contaba bien, pero se contradecían entre sí.
+
+- **El repaso no vuelve a `training_progress`** (ya contó la primera vez,
+  y contarlo de nuevo inflaría Informes, las tareas y los puntos por
+  ejercicio). Va a `public.entreno_repasos`: un repaso por ejercicio y por
+  día de Costa Rica. Lo garantiza el índice único `entreno_repasos_uno_por_dia`
+  (el repetido da 23505 y la página lo ignora), y el trigger
+  `interno.entreno_repasos_fijar` pone la hora y el día: desde la consola no
+  se anota un repaso en otro día. RLS igual que `training_progress` (cada uno
+  escribe lo suyo, con el acceso vigente; lo ven su profe, su supervisor y
+  administración), sin update ni delete.
+- **Lo anota `RepasoFallados.anotar()`** (`js/repaso-fallados.js`) cuando
+  el ejercicio ya estaba en la cola, con `EntrenoProgress.repaso()`. Así
+  cubre de una vez Temas, Mates, Visualización, Practicar, Tipos, Finales y
+  los ejercicios sin internet (`ACTIVIDAD`). La cola de la clase
+  (`clase_repaso_v1`) no anota: esas preguntas no son ejercicios de
+  Entrenamiento. Lo que entra a la cola por primera vez tampoco: ese intento
+  ya lo registró la página.
+- **La vista `public.entreno_constancia`** (`security_invoker`) junta
+  `training_progress` con los repasos. **No cuenta un repaso si ese mismo
+  ejercicio quedó en `training_progress` ese día** (`puzzle_id` o
+  `final_id`): en Finales, Tipos y Visualización, el primer acierto de uno
+  que se había fallado se registra como ejercicio normal y además es un
+  repaso. Sería el mismo esfuerzo contado dos veces.
+- **Leen de la vista solo las cuentas de constancia**: `progreso_dias_y_racha`
+  (días, racha y «hoy»; el total, los tipos y `por_actividad` siguen con
+  `training_progress`, porque de ahí salen las medallas), `entreno_mi_semana`,
+  `entreno_resumen_hoy` (con la clave nueva `repasos`), `entreno_mi_mes`,
+  `entreno_hoy_de_mis_alumnos`, `informes_inactivos` (quien solo repasa no
+  está inactivo) e `interno.dias_entrenados` (la semana sin entrenar). Lo
+  demás —Informes, tareas, el plan, puntos, `se_caen_del_plan`— no cambia.
+- No se recupera lo de antes: la cola guarda solo la última vez que se tocó
+  cada ejercicio, así que no hay forma de saber cuántos repasó cada día.
+- Migración `20261125040956_repasos_cuentan_para_la_racha.sql`. Lo revisa
+  `verificar-entreno-repaso.js`: el repaso de Temas y el de Mates se anotan
+  en `entreno_repasos`, y el primer intento no.
 
 ## Desafíos: la variante hasta el final, y el tablero sin girar
 

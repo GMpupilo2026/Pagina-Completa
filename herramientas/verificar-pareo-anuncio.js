@@ -144,6 +144,20 @@ async function pruebaAnuncio(browser) {
   igual("se publica sin jugadores, con el anuncio", [crear.torneo.jugadores.length, crear.torneo.anuncio.hora, crear.torneo.anuncio.contacto], [0, "08:30", "prueba@ejemplo.com"]);
   igual("y con el código del enlace en vivo de su evento", crear.torneo.codigoEvento, "evt12345");
 
+  console.log("\n=== La sala: dónde está cada mesa (el plano del QR del gafete) ===");
+  ok(await P.vis(page, "#pi-sala-plano"), "publicado, ofrece «La sala»");
+  await page.fill("#pi-sala-primera", "8");
+  await page.fill("#pi-sala-filas", "3");
+  await page.fill("#pi-sala-porfila", "4");
+  await page.press("#pi-sala-porfila", "Tab");
+  await page.waitForSelector("#pi-sala-vista svg");
+  igual("la vista previa dice dónde queda su primera mesa (la 8: fila 2, la 4.ª desde la derecha)", await page.textContent("#pi-sala-vista p"), "Así lo ve el jugador de la mesa 8: fila 2, la 4.ª mesa desde la derecha.");
+  const [gs] = await P.esperarGuardado(page, (l) => l[0].sala && l[0].sala.porFila === 4);
+  igual("se guarda en el torneo, con la primera mesa", [gs.sala.filas, gs.sala.porFila, gs.sala.derecha, gs.mesaInicial], [3, 4, true, 8]);
+  let conSala = null;
+  for (let i = 0; i < 30 && !conSala; i++) { conSala = pedidos.filter((x) => x.accion === "actualizar" && x.torneo.sala && x.torneo.sala.filas === 3).pop(); if (!conSala) await page.waitForTimeout(500); }
+  ok(conSala && conSala.torneo.sala.filas === 3 && conSala.torneo.mesaInicial === 8, "y se publica sola", JSON.stringify(conSala && conSala.torneo.sala));
+
   console.log("\n=== Abrir la inscripción y revisarla ===");
   await page.check("#pi-insc-abierta");
   await page.waitForFunction(() => true);
@@ -257,6 +271,9 @@ async function pruebaPublica(browser) {
   anuncio.inscripcion = { abierta: true, hasta: "2099-01-09" };
   const jugado = torneo("PRUEBA JUGADO");
   jugado.rondas[0].mesas[0].pgn = PGN_ES;
+  jugado.rondas[0].mesas[2].pgn = "1. Cf3 d5 2. g3 1/2-1/2";   // las tablas de la mesa 3
+  // una segunda ronda, todavía en juego (sin resultados: no cambia las estadísticas), con la partida de su mesa 2
+  jugado.rondas.push({ mesas: [{ b: "a", n: "e", r: null }, { b: "b", n: "f", r: null, pgn: "1. d4 d5 2. c4 e6 3. Cc3 Cf6" }, { b: "d", n: "c", r: null }], ausencias: {} });
   const fila = (id, t, fecha) => ({ id, nombre: t.nombre, evento: "", lugar: t.ciudad || "", fecha, rondas: t.rondas.length ? 1 : 0, rondas_total: 3,
     jugadores: t.jugadores.length, actualizado: "2026-10-22T15:00:00Z", datos: PP.datosPublicos(t) });
   const filas = [fila("33333333-3333-4333-8333-333333333333", anuncio, "2099-01-10"), fila("44444444-4444-4444-8444-444444444444", jugado, "2026-10-22")];
@@ -287,13 +304,38 @@ async function pruebaPublica(browser) {
   igual("manda la inscripción con su contacto y el consentimiento", [ins.id.slice(0, 1), ins.inscripcion.nombre, ins.inscripcion.contacto, ins.consentimiento], ["3", "PRUEBA ESTUDIANTE", "8888-8888", true]);
 
   console.log("\n=== La partida en un tablero ===");
-  await page.goto(BASE + "/torneos-pareo.html#t=44444444-4444-4444-8444-444444444444&v=rondas", { waitUntil: "networkidle" });
+  await page.goto(BASE + "/torneos-pareo.html#t=44444444-4444-4444-8444-444444444444&v=rondas&r=1", { waitUntil: "networkidle" });
   await page.waitForSelector('[data-ver-pgn="0"]');
   ok(!(await page.$('[data-ver-pgn="1"]')), "solo las mesas con partida tienen el botón");
   await page.click('[data-ver-pgn="0"]');
   await page.waitForSelector("#tp-visor");
   ok(await page.evaluate(() => document.querySelectorAll("#tp-visor button[data-sq], #tp-visor [data-square], #tp-visor .square, #tp-visor button").length >= 64), "se ve el tablero de la partida");
   ok(/Mesa 1: PRUEBA A – PRUEBA D/.test(await page.textContent("#tp-partida-titulo")), "con la mesa y quién jugó");
+
+  console.log("\n=== La pestaña «Partidas»: todas las del torneo juntas ===");
+  await page.click('nav[aria-label="Partes del torneo"] >> text=Partidas');
+  await page.waitForSelector("#tp-tabla-partidas");
+  igual("una fila por partida, bajo el título de su ronda, con la mesa, quién jugó y el resultado", await page.$$eval("#tp-tabla-partidas tbody tr", (l) => l.map((tr) => [tr.closest("[data-ronda]").querySelector("h3").textContent].concat([...tr.children].slice(0, 4).map((td) => td.textContent.trim())))),
+    [["Ronda 1", "1", "PRUEBA A", "1 – 0", "PRUEBA D"], ["Ronda 1", "3", "PRUEBA C", "½ – ½", "PRUEBA F"], ["Ronda 2", "2", "PRUEBA B", "jugando", "PRUEBA F"]]);
+  ok(await page.getAttribute('nav[aria-label="Partes del torneo"] a[aria-current="page"]', "href").then((h) => /v=partidas/.test(h)), "la pestaña dice que es la actual");
+  await page.click('[data-ver-partida="1.1"]');
+  await page.waitForSelector("#tp-visor");
+  igual("«Ver partida» abre el tablero y el título dice la ronda, la mesa y quién jugó", await page.textContent("#tp-partida-titulo"), "Ronda 2, mesa 2: PRUEBA B – PRUEBA F");
+  ok(await page.evaluate(() => document.querySelectorAll("#tp-visor button, #tp-visor [data-square]").length >= 64) && await page.evaluate(() => document.getElementById("tp-visor").checkVisibility()), "con el tablero a la vista");
+  await page.fill("#tp-buscar-partida", "prueba d");
+  igual("el buscador deja solo las partidas de ese jugador, y la ronda que se queda sin ninguna no deja su título solo", [await page.$$eval("#tp-tabla-partidas tbody tr", (l) => l.filter((tr) => tr.checkVisibility()).map((tr) => tr.dataset.partida)), await page.$$eval("#tp-tabla-partidas h3", (l) => l.filter((h) => h.checkVisibility()).map((h) => h.textContent))], [["0.0"], ["Ronda 1"]]);
+  await page.fill("#tp-buscar-partida", "nadie así");
+  ok(await page.evaluate(() => [...document.querySelectorAll("#tp-tabla-partidas tbody tr")].every((tr) => !tr.checkVisibility())) && await page.evaluate(() => document.getElementById("tp-partidas-nadie").checkVisibility() && /Ninguna partida/.test(document.getElementById("tp-partidas-nadie").textContent)), "y si no hay ninguna, lo dice");
+  await page.fill("#tp-buscar-partida", "");
+  const [bajada] = await Promise.all([page.waitForEvent("download"), page.click("#tp-bajar-pgn")]);
+  const pgnTodas = require("fs").readFileSync(await bajada.path(), "utf8");
+  igual("«Descargar las 3 partidas (PGN)» baja un archivo con el nombre del torneo, sin tildes", [await page.textContent("#tp-bajar-pgn"), bajada.suggestedFilename()], ["Descargar las 3 partidas (PGN)", "partidas-prueba-jugado.pgn"]);
+  const juegos = pgnTodas.trim().split(/\n\n(?=\[Event )/);
+  ok(juegos.length === 3 && juegos.every((j) => { const g = new Chess(); return g.load_pgn(j) && g.history().length > 0; }), "son tres partidas que chess.js abre", pgnTodas.slice(0, 400));
+  ok(/\[Event "PRUEBA JUGADO"\]/.test(juegos[0]) && /\[Round "1"\]/.test(juegos[0]) && /\[Board "1"\]/.test(juegos[0]) && /\[White "PRUEBA A"\]/.test(juegos[0]) && /\[Black "PRUEBA D"\]/.test(juegos[0]) && /\[Result "1-0"\]/.test(juegos[0]) && /\[Date "2026\.10\.22"\]/.test(juegos[0]) && /Ajedrez Integral/.test(juegos[0]),
+    "cada una con el torneo, la fecha, la ronda, la mesa, los jugadores, el resultado y de dónde sale", juegos[0].slice(0, 300));
+  ok(/1\. e4 e5 2\. Nf3 Nc6 3\. Bb5 a6/.test(juegos[0]) && /\[Result "1\/2-1\/2"\]/.test(juegos[1]) && /2\. g3 1\/2-1\/2\s*$/.test(juegos[1]) && /\[Round "2"\]/.test(juegos[2]) && /\[Result "\*"\]/.test(juegos[2]) && /3\. Nc3 Nf6 \*\s*$/.test(juegos[2]), "las jugadas van en inglés (la planilla estaba en español), las tablas son «1/2-1/2» y la de la ronda 2, que sigue en juego, «*»", juegos[0].slice(-200));
+  ok(/Se descargó el PGN con 3 partidas/.test(await page.textContent("#tp-partidas-estado")), "y la página dice que se descargó");
 
   console.log("\n=== Las estadísticas ===");
   await page.click('nav[aria-label="Partes del torneo"] >> text=Estadísticas');
@@ -328,6 +370,13 @@ async function pruebaEquiposPublica(browser) {
   ok(await page.evaluate(() => document.querySelectorAll("#tp-visor button, #tp-visor [data-square]").length >= 64), "en el tablero");
   await page.click('[data-ver-pgn="0.1"]');
   igual("y la del tablero 1, con su resultado", await page.textContent("#tp-partida-titulo"), "Mesa 1, tablero 1: PRUEBA A1 – PRUEBA B1 (1 – 0)");
+  await page.click('nav[aria-label="Partes del torneo"] >> text=Partidas');
+  await page.waitForSelector("#tp-tabla-partidas");
+  igual("en la pestaña «Partidas», una fila por tablero con quién jugó cada color", await page.$$eval("#tp-tabla-partidas tbody tr", (l) => l.map((tr) => [...tr.children].slice(0, 4).map((td) => td.textContent.trim()).join(" | "))),
+    ["1 T1 | PRUEBA A1 | 1 – 0 | PRUEBA B1", "1 T2 | PRUEBA B2 | jugando | PRUEBA A2"]);
+  await page.click('[data-ver-partida="0.0.1"]');
+  await page.waitForSelector("#tp-visor");
+  igual("y su «Ver partida» abre la de ese tablero", await page.textContent("#tp-partida-titulo"), "Ronda 1, mesa 1, tablero 2: PRUEBA B2 – PRUEBA A2");
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();
 }

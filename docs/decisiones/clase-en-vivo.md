@@ -463,6 +463,204 @@ profe: lo pidió así).
   volver no mueve el foco (puede estar en el tablero); el profe, si estaba
   grabando, sigue en una parte nueva. El «Disconnected» de un intento fallido
   llega con la sala vieja y no corta los reintentos (`room !== sala`).
+- **El micrófono, la señal y las voces** (pedido del 18/11, «hacerlas
+  todas»). Antes de entrar se elige el micrófono (se recuerda en el aparato;
+  dentro de la llamada se cambia con `switchActiveDevice`) y «Probar el
+  micrófono» graba 3 segundos, dice si se oyó bien, bajo o nada, y los hace
+  sonar: sin ver la pantalla cuesta darse cuenta de que el navegador tomó el
+  micrófono equivocado. La prueba no sale del aparato. Dentro de la llamada se
+  esconde (dos capturas del mismo micrófono hacen eco). El ruido de la casa lo
+  quita el navegador: supresión de ruido, cancelación de eco y aislar la voz
+  (`voiceIsolation`, donde el navegador lo sepa hacer). El filtro Krisp de
+  LiveKit no se usó: es de pago. Lo que sí: **el profe apaga el micrófono de
+  quien mete ruido** («Apagar su micrófono» junto a su nombre, solo si lo tiene
+  encendido). Lo hace el servidor (`MutePublishedTrack` en «silenciar» de
+  `clase-llamada`, solo el profe), y al alumno se le dice con su tono. No le
+  quita la palabra (eso es el turno): si la tiene, lo vuelve a encender. Para no
+  confundir el apagado del profe con el propio, la página anota cuándo lo
+  apagó uno mismo (`yoApague`).
+  **La señal:** a uno mismo se le dice cuando se pone débil (una vez por minuto
+  como mucho, con tono grave) y cuando mejora; el profe ve «señal débil» en la
+  lista y en Alt+Q.
+  **Los tonos:** recibir la palabra ya sonaba; ahora perderla tiene el suyo
+  (baja, distinto del de «alguien salió»), y en el celular vibra.
+  **Quién habló último:** si nadie habla, Alt+W dice quién habló último y hace
+  cuánto.
+  **Cada voz en su lugar** (casilla, con audífonos): el profe al centro y los
+  alumnos repartidos de izquierda a derecha, por nombre, para que cada uno
+  suene siempre en el mismo lugar. Va por WebAudio (`webAudioMix` de LiveKit y
+  un `StereoPannerNode` por voz), que se pide al entrar. Por eso cambiar la
+  casilla dentro de la llamada vuelve a entrar sola (se muda, como con los
+  grupos). Sin la casilla, la llamada no pasa por WebAudio, como antes, que es
+  lo más probado en Safari.
+- **Grupos en la llamada.** El profe parte la clase en grupos de voz («De a
+  2/3/4» y «Armar grupos», sorteados entre los alumnos que están en la clase;
+  si sobra uno, se suma al último grupo y nadie queda hablando solo). Cada
+  grupo habla en su propia sala de LiveKit (`clase-<sesión>-g<n>`), y dentro
+  de un grupo hablan todos, con la misma regla de la grabación. Quién va en qué
+  grupo lo guarda `game_state.llamada_grupos` (migración `llamada_grupos`), y
+  solo el profe la escribe (`protect_game_state_teacher_columns`). **La sala
+  del alumno la decide la base** (`llamada_de_la_clase` le da la de su grupo, y
+  la Edge Function firma el pase con esa): la página solo se muda cuando ve el
+  cambio, sin decir «saliste». El profe pasa de un grupo a otro con un botón
+  por sala, y la suya dice «✓ … (estás aquí)» con `aria-pressed`. Si está
+  grabando, graba el grupo donde está, en una parte nueva. Los minutos
+  hablados cuentan solo lo que él oyó. «Terminar los grupos» devuelve a todos
+  a la sala grande. «Sincronizar» recorre la sala grande y las de los grupos
+  (también las de grupos que ya terminaron: la página del profe se las manda en
+  `viejos`) y saca de cada una a quien no es de ella. Abrir o terminar la
+  llamada borra los grupos. El tablero sigue siendo uno solo para toda la
+  clase: los grupos son de voz (para comentar en pareja la posición que muestra
+  el profe).
+- **El resumen de la clase** (en «Repasar mis clases», arriba de la
+  grabación): cuánto dura, los temas en orden (cada uno lleva a su parte y
+  minuto; sin los «De vuelta a») y, si las partes ya se pasaron a texto, las
+  cinco frases principales. Las elige la página, sin mandar el texto a ningún
+  lado y sin un modelo que escriba: son las frases que más repiten las
+  palabras más dichas en la clase, sin contar las vacías («el», «que», «de»…),
+  tal como se dijeron y en su orden. Así no inventa nada: lo peor que puede
+  pasar es que elija una frase poco útil, nunca una que nadie dijo.
+- **Reacciones y preguntas de sí o no** (pedido del 19/11, «agrega
+  todas»). El alumno le dice algo al profe sin interrumpir ni esperar el
+  turno: «No entendí», «Más lento», «Sí» y «No» (botones, o Alt+1 a Alt+4).
+  Al profe le suena un tono corto, se le dice quién y qué, y la lista lo
+  muestra un minuto. El profe puede abrir una pregunta de sí o no: cada alumno
+  contesta con Sí o No (los botones dicen «(contestar)»), y el profe ve el
+  conteo y quién falta («1 sí, 0 no; falta Zoe»). No es región viva: se le
+  anuncia cuando contestaron todos y al cerrarla. Las respuestas no se dicen
+  de a una, porque taparían la clase. **Va por la presencia de la clase**
+  (`reaccion`, `respuesta` y `pregunta_si_no` en `metaDePresencia`), como la
+  mano. No se guarda en ningún lado, y respeta el tope de anuncios de la
+  presencia (`anunciarPresencia`). La encuesta que ya existía es otra cosa: es
+  el mapa de jugadas, no sirve para un sí o no. Al recargar la página, el
+  profe no vuelve a oír las reacciones de hace más de un minuto.
+- **Solo oír al profe** (casilla del alumno): los compañeros quedan en
+  silencio en ese aparato (`setVolume(0)`), nadie más se entera. Se recuerda.
+- **«Estás hablando con el micrófono apagado»**, como Meet. Desde la primera
+  vez que se enciende el micrófono en la llamada, la página escucha una COPIA
+  de la pista (`mediaStreamTrack.clone()`: la de LiveKit se apaga al callarse,
+  la copia no) y mide el volumen, sin grabar ni mandar nada. Un segundo y
+  medio de voz con el micrófono apagado se avisa (una vez cada 30 s como
+  mucho), diciendo qué hacer: Alt+M, mantener Alt+P o levantar la mano. Antes
+  de encenderlo por primera vez no avisa: abrir el micrófono solo para eso
+  sería abrirlo sin que la persona lo pidiera. La copia se suelta al salir.
+  **El eco**, con la misma copia: si con el micrófono encendido LiveKit marca a
+  la persona «hablando» en más del 60 % del tiempo en que habla otro (en
+  ventanas de 20 s), es que su micrófono capta la llamada. Se le sugiere usar
+  audífonos, una vez por llamada. Es una sospecha y así se dice («Parece
+  que…»): la cancelación de eco del navegador casi siempre basta, y esto es
+  para cuando no.
+- **Marcar este momento** (Alt+K o el botón, en la llamada). Queda anotada la
+  hora en `clase_marcas` (migración `clase_marcas`). La hora la pone la base
+  (`marcar_momento_de_clase`), nunca la página, y solo puede marcar quien está
+  en una clase abierta (su asistencia, o el profe que la abrió), con un tope de
+  200 por persona y clase. Cada uno ve y borra solo las suyas. En «Repasar mis
+  clases», «Tus marcas» lleva la grabación a ese momento, 5 segundos antes para
+  oír la frase entera. Cada parte se guardó al terminarla (`creado_en`) y
+  empezó `segundos` antes, y con eso se sabe dónde cae cada marca. Una marca de
+  cuando no se grababa lo dice. La hora va en hora de Costa Rica. Está en
+  privacidad.html («Marcas de la clase»).
+- **Decir quién empieza a hablar** (casilla opcional, se recuerda). Cuando
+  la voz pasa a otra persona, se dice su nombre («Habla Zoe Álvarez»; el profe,
+  «…, el profe»). Para no hablar encima a cada rato, la persona tiene que
+  seguir hablando 700 ms, y a quien ya se nombró no se lo vuelve a nombrar
+  hasta que pasen 15 s sin que hable. A uno mismo no se lo nombra.
+- **Siguiente mano y el tiempo de cada turno** (el profe, en «Turnos»).
+  «Siguiente mano» (Alt+N) le da la palabra a la primera mano de la fila, en
+  el orden que ve el profe (`hand_at`), sin la de quien ya la tenía. Sin manos
+  levantadas, solo se termina el turno. «Tiempo para cada turno» (sin límite,
+  30 s, 1, 2 o 3 min, recordado en el aparato) va con el turno:
+  `game_state.elegido.hasta`, que solo escribe el profe. Así el alumno sabe
+  cuánto le queda sin ninguna otra señal. A los 10 s del final suena un aviso
+  al profe y al alumno del turno (a los demás no). Al terminar, la página del
+  PROFE pasa la palabra a la siguiente mano o termina el turno: si la tiene
+  cerrada, el turno no se termina solo, y está bien así. El cálculo es
+  `planDelTurno` (pura, la prueba el verificador). Un turno nuevo deshace el
+  reloj del anterior, y al recargar se vuelve a armar desde `hasta`.
+- **Sala de espera**: el alumno que está en la sala grande sin el profe lo
+  sabe («Tu profe todavía no está en la llamada: te aviso cuando entre», y
+  si el profe sale, «… te aviso cuando vuelva»). Que entre ya se anunciaba. En
+  un grupo no se dice: ahí lo normal es estar sin el profe.
+- **La batería**: donde el navegador lo deja saber (`navigator.getBattery`:
+  Chrome y Edge; Safari y Firefox no), si el aparato no está cargando, se avisa
+  una vez al 15 % y otra al 5 %, para que lo conecte antes de que se corte la
+  llamada.
+- **La participación del mes** (informes.html, «Participación en la
+  llamada»; js/participacion-llamada.js, una sola copia para la vista del
+  profe y la del alumno). Para los últimos tres meses: cuántos minutos habló,
+  en cuántas clases habló y en cuántas estuvo, y clase por clase. Una clase
+  sin minutos puede haber sido una en la que no habló o una sin llamada (eso
+  no se guarda). Por eso no se dice «no habló en 2 clases»: el profe sabe
+  cuáles tuvieron llamada. Junta `llamada_participacion` y `class_attendance`
+  (de a mil, con `range`), por mes en hora de Costa Rica, y la RLS decide qué
+  ve cada uno. Sin minutos hablados, el bloque no se destapa.
+- **Los tonos, a gusto de cada uno** (19/11): normales, más bajos, más altos o
+  apagados, y la vibración del celular aparte. Se recuerdan en el aparato. Lo
+  escrito y lo que dice el lector no cambian: los tonos son un extra, y un
+  niño al que le molestan los puede apagar sin perder ningún aviso.
+- **La guía de atajos (Alt+H** o «Atajos»). Son muchos atajos para
+  recordarlos. Alt+H los dice de a un grupo, según quién eres (alumno o profe),
+  y cada vez que se vuelve a apretar sigue con el siguiente. Pasados 20 s sin
+  apretarla, vuelve a empezar. Al alumno no le dice los atajos del profe, ni al
+  revés.
+- **La primera vez**: la primera vez que alguien entra a una llamada en ese
+  aparato (`llamadaPrimeraVez_v1`), se le dice lo más importante (Alt+M, y
+  Alt+Y o Alt+N) y que Alt+H dice el resto. No vuelve a salir sola, ni al
+  volver a entrar después de un corte. Se pidió como «recorrido», pero sale
+  como un aviso corto: varios avisos seguidos se pisarían con lo que dice el
+  lector al entrar.
+- **La sala de práctica** («Practicar la llamada», para el alumno mientras
+  no hay llamada). No hay profe ni nadie más, y no se conecta a nada: los
+  atajos y los botones hacen lo mismo que en la llamada (los tonos, lo que se
+  dice), pero nada sale del aparato. Ni la mano de la clase, ni las
+  reacciones, ni un pedido a la Edge Function. Sirve para aprenderse los
+  atajos con calma antes de la primera clase. «Probar el micrófono» sí
+  funciona de verdad. Si el profe abre la llamada mientras tanto, se le
+  avisa, y entra al terminar la práctica.
+- **Quién no entró a la llamada y quién se cayó** (el profe). Los alumnos que
+  tienen la clase abierta (la presencia) y no están en la sala del profe salen
+  aparte, en «En la clase pero no en la llamada», y en Alt+Q. Solo sin grupos:
+  con grupos, cada uno está en la sala de su grupo y no es que falte.
+  «Avisarle» le suena un tono en su página y le dice que su profe lo espera
+  (`llamar_a` en la presencia del profe). Y si un alumno sale de la llamada y
+  pasa un minuto sin volver, se le dice al profe, para que no lo siga
+  esperando. No con grupos ni al mudarse de sala, porque ahí salir es lo
+  normal.
+- **La ronda** («Ronda», el profe): la palabra pasa por todos los alumnos
+  conectados, por nombre, uno tras otro, con el tiempo de cada turno si hay.
+  Mientras dura, «Siguiente mano» (Alt+N) y el fin del tiempo pasan al
+  siguiente de la ronda, no a las manos levantadas. Quien se desconectó se
+  salta, y al terminar se dice «Terminó la ronda: hablaron todos». El turno
+  queda en `clase_elegidos` con origen `profe` (lo eligió él), un valor que ya
+  existía: no hizo falta migración.
+- **Hablarle en privado a un alumno** («En privado», junto a cada alumno en la
+  lista del profe). Usa los permisos de suscripción de LiveKit
+  (`setTrackSubscriptionPermissions`), que **los hace cumplir el servidor**:
+  solo ese alumno recibe la voz del profe, y la página del alumno hace lo mismo
+  con la suya (solo la recibe el profe). Por la presencia (`privado`) se le
+  dice a él «Tu profe te habla solo a ti», y a los demás «Tu profe está
+  ayudando a un compañero». **Lo privado no se graba**: mientras dura, la
+  grabación del profe queda en silencio (`acomodarFuentes` no conecta ninguna
+  pista). Termina con «Volver a hablarle a todos», si el alumno sale, o si el
+  profe se cae o se muda de sala.
+- **Decir una jugada por voz** (Alt+J o «Decir una jugada»). Graba 3 segundos
+  y los pasa a texto con Whisper EN EL APARATO, el mismo de «Pasar a texto»
+  (js/reporte-transcribir.js, ahora también en sesion.html): el audio no sale
+  de ahí. `jugadaDicha` (pura) junta las columnas dichas como se pronuncian y
+  los números en palabras («caballo efe tres» → «caballo f3»), y eso entra al
+  cuadro de comandos de la clase como si se hubiera escrito. Es el cuadro el
+  que decide si es una jugada y si le toca: no hay otra puerta para mover. Sin
+  el Modo Adaptado no hay cuadro, y se dice cómo encenderlo. La primera vez se
+  baja el reconocedor (unos 80 MB, desde el mismo CDN que ya permite la CSP) y
+  queda guardado. (Se había dicho que usaría «el dictado del cuadro de
+  comandos»: ese dictado lee la posición en voz alta, no reconoce la voz.)
+- **Modo concentración** (casilla del alumno, se recuerda): mientras el profe
+  explica, se callan los avisos menores, como quién entra o sale (menos el
+  profe) y quién empieza a hablar. Quedan la palabra, las preguntas y todo lo
+  del profe.
+- **Saltar entre la llamada y el tablero** (Alt+T): desde la llamada, a la
+  casilla del tablero que tenía el foco; desde cualquier otra parte, a la
+  llamada (el micrófono, o «Entrar»). Sin recorrer la página con el lector.
 - **Se borra sola a los 90 días**: pg_cron `limpiar-grabaciones` (1:40 a.m.
   CR) llama a `clase-grabaciones-limpiar` con el secreto de la bóveda, que
   borra primero el archivo y después la fila (la base no puede borrar archivos
@@ -1768,6 +1966,51 @@ Se comprobó que el código movido es idéntico, línea por línea sin la sangr�
   página. Sin esa línea, un verificador que busca algo del código de la clase
   dejaría de encontrarlo, y podría pasar sin comprobar nada.
 
+#### El 21/11: partido por herramienta
+
+Seguía en 8600 líneas, y era lo que más se usa y lo que más miedo daba
+tocar. Se partió en seis archivos más, uno por herramienta:
+
+- `js/clase-tablero.js`: el historial con sus variantes y comentarios, la
+  vista que siguen los alumnos, girar y coordenadas, el color de las flechas,
+  navegar, ocultar las piezas, el editor y el modo libre, deshacer y el motor;
+- `js/clase-turnos.js`: la mano y la fila de manos, el elegido, los turnos,
+  la ronda de voz y el fin del turno (la llamada en sí sigue en
+  `js/clase-llamada.js`) y el tiempo para pensar;
+- `js/clase-proyector.js`: el proyector, «Ver como alumno» y el control remoto;
+- `js/clase-preguntas.js`: preguntar, la pregunta de salida, opciones y
+  resultados, las respuestas en el tablero, la referencia del motor y la
+  tarjeta de la pregunta del alumno;
+- `js/clase-ejercicios.js`: Táctica por tema y Habilidades;
+- `js/clase-practica.js`: practicar contra el motor y entre alumnos, el
+  reloj, mirar y ayudar, revisar los intentos y la tarjeta del alumno.
+
+Presentaciones, invitados y la llamada ya tenían su archivo. En `sesion.js`
+queda el estado compartido, la presencia, el plan, el chat, abrir y cerrar la
+clase y el arranque.
+
+- **Esta vez los módulos SOLO DECLARAN** (funciones y variables con un valor
+  fijo), no enganchan nada arriba. Lo que `sesion.js` hacía suelto en medio
+  de esas funciones (enganchar botones, un `setInterval`, una
+  `const x = document.getElementById(…)`) o se quedó en `sesion.js` en su
+  lugar, o va tal cual dentro de una función `conectar…()` del módulo que
+  `sesion.js` llama en el mismo punto exacto (ahí queda la línea
+  «→ js/clase-….js»). Así el orden en que corre todo es el de antes. Partirlo
+  en pedazos seguidos habría sido más fácil y no servía: el
+  `setInterval(tickRelojPractica, 250)` arrancaba en un pedazo y, con la red
+  lenta, podía llamar a una función del pedazo siguiente antes de que el
+  navegador lo bajara.
+- **Se movió con un script (acorn) y se comprobó con otro**: quitando lo que
+  pasó a los módulos y metiendo cada `conectar…()` en su llamada, la lista de
+  sentencias de `sesion.js` es la de antes, una por una sin la sangría; y las
+  3834 cadenas y plantillas son idénticas (las líneas de adentro de una
+  plantilla no se tocaron al quitar la sangría).
+- **Los verificadores ya no leen `js/sesion.js` solo**: leen
+  `leerCodigo("sesion.html")` de `herramientas/lib/codigo-de-pagina.js`, que
+  junta todas las partes. Los que recortaban una función hasta la llave con
+  8 espacios ahora buscan la llave con la misma sangría que su `function`: en
+  un módulo es ninguna, y una llave de 8 espacios es de adentro.
+
 ### Treinta alumnos a la vez: la reconexión y los anuncios de la tanda
 
 Revisión del 3/10/2026, antes de una clase con 30 alumnos (la más grande hasta
@@ -2870,6 +3113,90 @@ en otra página.
     `verificar-reloj-practica.js`, que monta el reloj solo, lo maneja con sus
     botones y comprueba que cada error se rechace con su aviso.
 
+#### El reloj de práctica, fuera de la clase
+
+Pedido del dueño (23/11/2026): que los asesores tengan en su cuenta la práctica
+con los relojes «como ficha», para practicar cuando quieran y no solo cuando
+el profe pone el reloj en la clase.
+
+- **La página es `reloj-practica.html`** (de la Academia: pide sesión, con su
+  lugar en la cabecera y en las migas, colgando de `clases.html`), y su código,
+  `js/reloj-practica.js`. **No hay una segunda copia del reloj**: carga
+  `js/clase-reloj.js` entero y llama a `RelojPractica.montar()`, el mismo
+  reloj de la clase con la guía, los escenarios, los retos y las situaciones
+  de jugada ilegal. La parte de abajo de `clase-reloj.js` (la de la clase) no
+  hace nada fuera de `sesion.html`: espera las cajas del profe, que acá no
+  están.
+- **Arranca con 10 min + 2 s**, el ritmo mínimo de las etapas Regional e
+  Interregional de los JDE, y desde ahí se configura cualquier otro con los
+  botones o los escenarios.
+- **Nada va a la base**: los retos cumplidos se guardan en el aparato, aparte
+  de los de cada clase (`reloj_practica_v1:<cuenta>`). Las situaciones que
+  pone el profe en la clase siguen anotando sus intentos allá
+  (`reloj_situacion_intento`); acá no hay `alComprobar`.
+- **La ficha** está en el panel de los asesores (`clases.html`, panel de
+  taller): «Para practicar» (`#practicas-taller`), debajo del calendario y de
+  las horas del taller, con dos tarjetas: el reloj y el torneo de práctica de
+  la Sesión 6 en Pareo Integral (`pareo.html#practica=regional-alajuela-c-abierto`,
+  que nunca se publica). La destapa `pintarPanelTaller()`, con la misma
+  respuesta de `mi_panel_taller()` que el calendario: sin panel de taller, o
+  si la base no contesta, no se ve.
+
+Lo prueban `verificar-reloj-practica-pagina.js` (la página carga el reloj de
+la clase y no uno propio, arranca con 10 + 2 —leído en la pantalla escrita y
+en la fórmula de 60 jugadas, porque los números se dibujan en 7 segmentos—, la
+palanca lo pone en marcha, cabe en el celular y sin sesión manda a iniciar
+sesión y vuelve) y `verificar-panel-taller.js` (la ficha con sus dos enlaces
+para la asesora; ni para un alumno sin taller ni si la base no contesta).
+Arrancándolo con 10 + 5, salta.
+
+#### El diagnóstico del curso, junto al reloj
+
+Pedido del dueño (24/11/2026): un diagnóstico para los asesores que les salga
+junto a la práctica del reloj, con preguntas básicas de lo que se vio en el
+curso, unas cinco de cada clase.
+
+- **La página es `diagnostico-asesores.html`** (de la Academia, colgando de
+  `clases.html` en las migas) y su código, `js/diagnostico-asesores.js`. La
+  tarjeta «Diagnóstico del curso» va en «Para practicar»
+  (`#practicas-taller`), entre el reloj y el torneo de práctica: la destapa
+  el mismo `pintarPanelTaller()`.
+- **Treinta preguntas de opción, cinco de cada una de las seis clases
+  virtuales**, todas a la vista y agrupadas por clase. Son básicas a
+  propósito (pieza tocada, jugada ilegal, ritmos, suizo, reloj, casos, lista
+  de cotejo), con la respuesta que da el curso y el artículo de las Leyes
+  cuando lo hay; las que tientan son las confusiones de siempre (la N del
+  inglés por el caballo, la demora por el incremento, las 15 partidas por las
+  5 rondas, el Sonneborn-Berger por el Buchholz). Ninguna lleva posición.
+- **La buena se escribe primero** en el banco y `lugarDe(i)` le da su lugar:
+  en cada grupo de cuatro preguntas seguidas cae una vez en A, B, C y D, en un
+  orden que cambia. Al azar, una letra salía 11 veces de 30 y se aprendía «es
+  la C».
+- **Al final, «Ver mi resultado»**: cuántas de 30 y cuántas de cada clase,
+  con la nota escrita («Dominada», «Bien», «Para repasar», «Para estudiar de
+  nuevo»), y en cada pregunta lo que eligió, cuál era y por qué. Las
+  respuestas quedan bloqueadas; «Hacerlo de nuevo» empieza de cero. Si faltan
+  preguntas lo dice un aviso de la página (`Avisos.confirmar`) y las que no
+  contestó cuentan como no acertadas.
+- **Lo corrige el navegador y nada va a la base**, como el reloj fuera de la
+  clase: es para uno mismo y no lleva nota para nadie; quien busque la
+  respuesta en la consola solo se engaña a sí mismo. El último resultado (la
+  fecha, en hora de Costa Rica, y los aciertos) se guarda en el aparato
+  (`diagnostico_asesores_v1:<cuenta>`) y se ve al volver. **Si el profe
+  quiere ver los resultados de cada asesor**, hace falta una tabla y una
+  función que corrija en la base, como `responder_practica()`: la respuesta
+  tendría que salir de `js/`.
+- Las marcas «✓ / ✗» llevan la palabra escrita; su contraste se midió contra
+  el fondo de la tarjeta: más de 7:1 en claro y en oscuro.
+
+Lo prueba `verificar-diagnostico-asesores.js`: el banco (seis clases de cinco,
+cuatro opciones distintas, la buena una vez, su porqué), la buena pareja entre
+las cuatro letras y nunca tres veces seguida (dejándola siempre en la A,
+salta), la corrección, y en el navegador las 30 preguntas, el teclado, el
+aviso si faltan, el resultado por clase y de cada pregunta, el último
+resultado al volver, «Hacerlo de nuevo», el celular y sin sesión. La tarjeta,
+`verificar-panel-taller.js`.
+
 ### La participación pareja
 
 Arriba de las pestañas del profe, y solo para él (nunca lo ve la clase):
@@ -3279,6 +3606,75 @@ por pestaña. Arriba de la columna del profe va **«¿Qué quieres hacer?»**
   foco), que «¿qué jugarías?» no se mande, flechas y Escape, lo que no está no
   se ofrece, Ctrl + K sin salir, el modo sencillo y la alumna. Haciendo que
   apriete el botón al llegar, salta.
+
+### El riel de la clase en vivo (en prueba)
+
+Lo pidió el dueño el 24/11/2026: «tenemos demasiadas herramientas… siento que
+todo está desordenado y a veces es hasta muy difícil encontrar cada una», y
+la llamada «abarca demasiado espacio, es muy invasiva». Con la llamada
+abierta, su caja medía 975 px de alto (más del doble que el tablero) y las
+herramientas vivían en seis lugares: cinco pestañas, cajas plegadas, «Tu
+material», la barra del tablero, la tarjeta de alumnos y la llamada. Se le
+mostraron tres maquetas (riel lateral, barra inferior como Meet, momentos de
+la clase) y eligió la A, **solo para la cuenta «Profe Oscar», para probar
+primero**.
+
+- **Solo las cuentas de `vistas_en_prueba` con «clase_riel»** (migración
+  `20261124034830`; hoy solo la cuenta «Profe Oscar»). Sin la fila,
+  `js/clase-riel.js` no toca la página: a nadie más le cambia nada. Se saca a
+  alguien de la prueba borrando su fila.
+- **Nueve categorías en el orden de la clase**: Plan, Material, Táctica,
+  Entrenar, Preguntar, Practicar, Alumnos, Aperturas y Llamada. Una sola
+  abierta a la vez; tocar la abierta la cierra y el tablero queda solo. En un
+  monitor ancho (1440 × 801 o más) el riel va vertical en una cuarta columna,
+  pegado al panel; debajo de eso, en dos filas arriba de la columna.
+- **No se mueve ningún nodo.** Todo es CSS sobre `<html class="clase-riel"
+  data-riel="…">`: lo que no es de la categoría abierta no se pinta. Las
+  pestañas de siempre siguen por debajo (escondida su barra): el riel aprieta
+  el botón de la pestaña, así `sesion.js` hace lo de siempre (cargar Táctica,
+  recordarla, pintar los entrenamientos). Si el código abre otra pestaña por
+  su cuenta, el riel la sigue. Quitar la clase devuelve la pantalla de
+  siempre sin recargar: es lo que hace «↩︎ Vista de siempre», y «🧭 Probar el
+  riel» la vuelve a poner (se recuerda en el aparato).
+- **Lo que no está en el mapa se ve siempre**, como en el panel jornada: una
+  tarjeta nueva de la columna nunca queda escondida por olvido. La lista de
+  alumnos (con «Piden la palabra») se ve siempre; elegir al azar, puntos,
+  equipos, invitados, bromas y stickers son «Alumnos».
+- **El motor se ve siempre**, con cualquier categoría abierta y también con
+  todas cerradas. Al principio iba en «Análisis» con las aperturas de
+  maestros, como en la maqueta; probándolo, el dueño pidió el 25/11/2026 «que
+  el motor siempre se vea, no solo en Análisis», que es lo que la clase en
+  vivo ya decía de él («se consulta todo el tiempo mientras se enseña»). La
+  categoría quedó con las aperturas y pasó a llamarse «Aperturas».
+- **La llamada, achicada**: fuera de la llamada no queda nada debajo del
+  tablero (lo pidió el dueño el 25/11/2026, ya probándolo: «si la llamada no
+  está abierta en el botón de la izquierda, que no salga nada abajo del
+  tablero»). La caja sale con «🎧 Llamada» del riel, que trae «Abrir la
+  llamada a la clase», o cuando el profe ya está dentro; dentro, micrófono, quién puede hablar, siguiente mano
+  y terminar (unos 300 px). «⚙️ Más opciones de la llamada» abre la categoría
+  «Llamada» con todo lo demás (grupos, ronda, tiempo de cada turno, sí o no,
+  dictar, marcar, ajustes, quién está), y «▴ Achicar la llamada» la cierra.
+  `#llamada-estado`, la región viva, nunca se esconde.
+- **Los tableros de los alumnos, a todo el ancho.** Durante la práctica,
+  dentro de la columna del tablero cabían dos miniaturas por fila y los lados
+  quedaban vacíos (lo pidió el dueño el 25/11/2026: «no me gusta así,
+  aprovechar más a lo largo»). Con el riel, `#practice-boards-section` sube
+  arriba del tablero, a todo el ancho de la página (seis por fila en 1920):
+  mientras practican, lo que el profe mira son sus partidas. Es el único nodo
+  que el riel mueve, y «Vista de siempre» lo devuelve a su lugar (un
+  comentario marcador). Las tarjetas siguen en 190 px (ver «Las miniaturas
+  de la práctica»).
+- **El modo sencillo se apaga** con el riel: cada cosa ya tiene su categoría.
+- **El buscador sigue llevando a todo**: `alcanzable()` le pregunta a
+  `ClaseRiel.esconde()` si algo está detrás de una categoría, y `ir()` llama
+  a `ClaseRiel.mostrar()` antes de dejar el foco.
+- **El CSS esconde y `grupoDe()` contesta**: las dos listas tienen que decir
+  lo mismo. `verificar-clase-riel.js` compara lo que se ve con el riel
+  apagado y con todo cerrado: algo escondido sin categoría, o una categoría
+  que el CSS no esconde, salta. También prueba que sin la fila no cambie
+  nada, abrir y cerrar categorías, la llamada achicada, el buscador abriendo
+  la categoría, «Vista de siempre» y que a la alumna no se le pinte. Rompiendo
+  la regla del motor o la consulta de la fila, salta.
 
 ### La sesión en vivo se abre cuando el profesor la abre
 
@@ -4428,7 +4824,10 @@ al tablero que sigue en vivo. Código en `js/clase-presentacion.js`.
 - **«Las tuyas»**: sube un PDF desde el mismo panel (PowerPoint y Google Slides
   lo exportan; un `.pptx` no, porque el navegador no sabe dibujarlo). pdf.js —el
   mismo de «📄 PDF»— dibuja cada página a 1600 px y se guarda en WebP (JPG si el
-  navegador no hace WebP) en el bucket privado `presentaciones`
+  navegador no hace WebP; desde el 23/11/2026 el partido es
+  `js/pdf-diapositivas.js`, la misma copia que usan los seminarios de
+  arbitraje: ver «Los seminarios de arbitraje» en permisos-y-roles.md) en el
+  bucket privado `presentaciones`
   (`<profe>/<id>/<n>.webp`), con el texto de cada página en
   `presentaciones_profe.textos`. **Las imágenes se suben primero y la fila
   después**: una subida a medias no aparece en la lista, y lo que alcanzó a
@@ -5031,6 +5430,66 @@ por esta.
     agregar láminas, para que la práctica no se moviera.
   - La foto de la mesa que mandó el dueño por el chat no quedó en ningún
     archivo, así que la mesa se dibujó; si llega la foto, va como `foto`.
+
+**La Sesión 6: un evento de principio a fin.** Pedido del dueño (23/11/2026):
+rehacer la Sesión 6 («Talleres prácticos y simulacros de arbitraje») para
+explicar de principio a fin cómo se organiza un evento, con los asesores
+tomando decisiones según los datos que se les van dando, y practicar en Pareo
+Integral y con los enlaces de los árbitros de sala «como si fuera real». Los
+datos son los de las estadísticas de inscripción de la Etapa Regional de los
+JDE 2026 en la DRE Alajuela (el mismo Excel de la Sesión 5: 310 estudiantes de
+65 centros, 16 torneos). El dueño eligió quedarse de lo viejo solo con el
+reparto de roles para la presencial y la tarea (la lámina 40).
+
+- **Cómo quedó** (`archivo` `06-evento-de-principio-a-fin`, 40 láminas): los
+  ocho pasos de un evento, la mesa de control con Pareo, los árbitros de sala
+  con el celular y la práctica (temas); nueve decisiones, cada una en dos
+  láminas, la pregunta con los datos y la decisión fundamentada (los torneos y
+  sus sistemas, mesas y tableros, relojes, árbitros, horario, la ronda 1 de la
+  C Abierto, el acomodo, quien llega tarde y los resultados que no coinciden);
+  la práctica en Pareo (láminas 29 a 35) y el reparto de roles. Las
+  decisiones usan las mismas reglas y cuentas que la Sesión 5 (suizo de 7 con
+  más de 8, 142 tableros, 76 mesas dobles, 157 relojes, 9 árbitros): no se
+  contradicen.
+- **Los casos de la sesión preguntan «¿Qué decides?»**: un caso decide como
+  quien organiza, no solo como la persona árbitra. La lección puede traer
+  `"casos_pregunta"` (`presentacion()` de `curso-generar-formacion.py`); sin
+  ella, la de siempre.
+- **La práctica es en Pareo Integral de verdad**, con el torneo de práctica
+  de la C Abierto (`pareo.html#practica=regional-alajuela-c-abierto`; ver «El
+  modo práctica de Pareo Integral» en juegos-y-torneos.md): configuración de
+  los JDE, pasar lista, emparejar, enlaces de adjunto, la hoja de resultados
+  de la ronda 1 (con una ilegal, dos ilegales y un resultado mal anotado),
+  corregirlo y la ronda 2. **Las respuestas no se escribieron a ojo**: salen
+  de emparejar ese torneo con el mismo motor de la página
+  (`herramientas/formacion-practica-pareo.js --ver`), y
+  `verificar-formacion-practica-pareo.js` comprueba que el curso y las
+  láminas digan lo que sale (la mesa 1 de cada ronda, contra quién juega el
+  que llega tarde, quién queda libre, cuántas mesas dobles).
+- **Lo que dicen las respuestas se comprobó en la página**, y dos cosas se
+  corrigieron así: aplicar la configuración de los JDE deja fijos el ritmo,
+  el sistema, los puntos y los desempates, **pero no el número de rondas**
+  (las 7 del congresillo se ponen directo en «Número de rondas»); y corregir
+  un resultado de la ronda en juego **no pide motivo**, pide confirmarlo y
+  deja la constancia («de 1-0 a ½-½») en las incidencias. El motivo lo pide
+  solo una ronda ya cerrada. Las ilegales que manda el árbitro de sala (nota
+  «Sanción», artículo 7.5) se marcan «i» por cada una junto al jugador.
+- **Las claves** de las seis láminas de ejercicios (30 a 35) van en la
+  migración `practica_claves_sesion6_evento` (versión `20261123234312`,
+  aplicada el 23/11 con `apply_migration`, con permiso del dueño; se
+  comprobó en la base que las claves quedaron en las láminas 30 a 35, y el
+  esquema no cambió: solo el `# al-dia-con:` del retrato), que además borra las de las
+  láminas 18 y 19 viejas. Antes de escribirla se comprobó en la base que no
+  había ninguna respuesta guardada de esa práctica.
+- **Generado en Windows**, como la Sesión 5: íconos con Segoe UI Emoji, y la
+  huella de las láminas y la del .pptx calculadas con los archivos en LF (con
+  `core.autocrlf` el sello del generador no se quita y la huella sale
+  distinta de la del CI). El generador del curso redibuja **todas** las
+  sesiones y reescribe la cabecera de las páginas del curso: lo de las otras
+  sesiones se devolvió con `git checkout` (también el `grabacion.json` de la
+  Clase 2, que borraba al rehacer la carpeta), y de las páginas solo se dejó
+  la línea de la Sesión 6. La fuente de medir (Carlito) se cambió por
+  Calibri, que tiene la misma métrica.
 
 #### El ejercicio del tablero mal colocado
 
@@ -5883,6 +6342,65 @@ profe Pame para CCDR POCOCI.
   su tarjeta).
 - **En la página del torneo** la ve todo el que entra, con o sin sesión:
   ver «La profe Karina ayuda en la página» en `juegos-y-torneos.md`.
+
+### El profe Sebas: el avatar de un profesor, no de una academia
+
+Pedido del dueño el 21/11/2026: «crear el avatar del profe Sebas», desde sus
+fotos, y después: «solo agrega al profe Sebas para que pueda enviarle sus
+avatares a sus estudiantes». Es el primer avatar **de un profesor** y no de
+una academia.
+
+- **Lo que él manda sale con su dibujo**: los stickers de SU clase, en su
+  pantalla (el cuadro para elegirlos) y en la de sus alumnos, sea cual sea la
+  academia de quien mira. `PROFE_DE_PROFESOR` (`js/avatar-profe-oscar.js`)
+  guarda el id de su cuenta (por id: el nombre puede cambiar) y
+  `profeDeProfesor(idDelProfesor)` contesta su avatar o, si ese profesor no
+  tiene uno, el de la academia de quien mira, como siempre.
+- **No cambia el resto de la plataforma de sus alumnos**: el bot, el «¿Te
+  ayudo?» y las páginas siguen saliendo de la academia (`PROFE`). No tiene
+  línea en `PROFE_DE_ACADEMIA`.
+- **Sin migración**: `game_state.sticker` sigue siendo `{id, texto, para,
+  at}`. Quién lo manda ya se sabe —el dueño de la clase, `boardOwnerId` en
+  `js/sesion.js`—, así que `ClaseStickers.mostrar()` y `montarProfe()`
+  reciben `profe` y no hace falta guardarlo en la fila ni tocar el CHECK.
+- Otro profesor con avatar propio: sus originales, su carpeta en `PROFES` y
+  su línea en `PROFE_DE_PROFESOR`.
+
+- **Los mismos 44 dibujos**, en `herramientas/avatar-profe-sebas/originales/`
+  (sin publicar) e `img/avatar-profe-sebas/`. Hechos con la generación de
+  imágenes de Canva: pelo castaño ondulado y despeinado, lentes de marco
+  negro arriba y transparente abajo, ojos verde avellana, polo azul marino con
+  el logo blanco en el pecho, pantalón negro y tenis negros de lona.
+- **La cara costó cinco intentos, y la aprobó el dueño.** Las tres primeras
+  salieron genéricas y aniñadas (ojos grandes y redondos, cachetes): se
+  juzgaron en la miniatura de Canva, que no deja ver la cara. Lo que sirvió:
+  una foto de frente y bien iluminada como referencia principal, describir
+  los rasgos uno por uno y **mirar el dibujo de cerca antes de mostrarlo**
+  (pegándolo agrandado en un borrador de Canva que se descarta).
+- **Las demás poses salen de la pose base aprobada**, como única imagen de
+  referencia y con el mismo texto del personaje en cada pedido: así no cambia
+  de cara de un dibujo a otro. Quedaron en el diseño de Canva «Avatar profe
+  Sebas — originales», en hojas de varias poses a tamaño nativo (una página
+  de Canva no pasa de 25 millones de píxeles), que se exportan y se cortan.
+- **El fondo** se quita con un relleno desde el borde, y además los huecos
+  blancos encerrados (entre el brazo y el cuerpo), que ese relleno no
+  alcanza. El logo de la camisa también es un blanco encerrado: se distingue
+  porque lo rodea la camisa y no toca piel.
+- **Los tableros**: se pidieron vacíos (el mural, con la mano fuera; la
+  pantalla, en blanco) y en los dos se pegó la Italiana (1.e4 e5 2.Cf3 Cc6
+  3.Ac4 Ac5, comprobada con chess.js) dibujada con
+  `herramientas/lib/tablero-svg.js`. En la primera versión del mural la mano
+  tapaba f3, justo donde va el caballo: se volvió a pedir. «jugando» y
+  «ensenando» son de adorno.
+- **El texto alternativo**: `altDe()` ya sabe decir «del profe Sebas» (antes
+  armaba «de » + el nombre, que con un profe daba «de el profe»). Lo suyo en
+  `ALT_PROPIO`: no tiene barba («mmm») y de árbitro lleva tabla de planillas.
+- **Si algún día lo ve una academia entera**: su línea en
+  `PROFE_DE_ACADEMIA` y revisar `js/profe-ayuda.js`, que hasta hoy solo
+  habló con profesoras.
+- Lo revisa `verificar-clase-stickers.js` («Los otros profes», «El avatar de
+  un profesor» y, en la página, el sticker del profe Sebas visto por una
+  alumna). Roto a propósito (pintando el dibujo de la academia), salta.
 
 ### La profe Pame ayuda en el panel
 

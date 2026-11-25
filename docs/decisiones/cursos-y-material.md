@@ -295,6 +295,22 @@ ninguna con un error en pantalla:
 Para poner la posición en un tablero de verdad está «dictar» (ver «El dictado:
 la posición pieza por pieza, y la voz más lenta»).
 
+**6. Los diagramas fijos también dicen su posición.** Al revisar, el 24/11/2026,
+si en todos los cursos se puede leer de qué posición se habla, quedaban los
+diagramas FIJOS (`.cp-static`: un dibujo con su pie, sin línea que recorrer;
+hoy los trece de «Desequilibrios de material»). No tienen visor, así que nadie
+contaba su posición: el SVG era una imagen sin nombre y el pie habla de ella
+(«Dama y alfil contra dos alfiles…») sin decir dónde está nada. Era lo único de
+esas lecciones que en Modo Adaptado no se podía leer, y no daba ningún error.
+Ahora `curso-adaptado.js` le pone la misma `.curso-posicion` que a los visores,
+contada con el MISMO `describe()` de `curso-partidas.js` (que por eso se exporta
+en `CursoPartidas.describe`) a partir del `data-fen-actual` que el diagrama ya
+traía escrito para el botón de `sesion.js`. Va en la columna del pie, encima de
+él (primero qué hay, después qué significa), y el SVG queda `aria-hidden`: lo
+que cuenta la posición es el párrafo. Todos los demás cursos con posiciones
+pasan por los dos visores, que ya la contaban; los cursos solo de texto no
+hablan de ninguna posición concreta.
+
 **Lo que decide qué se ve es el CSS** (`html.adaptive-mode` en `css/styles.css`),
 no el JavaScript: así encender y apagar el modo surte efecto al instante, sin
 volver a recorrer el contenido del curso.
@@ -2167,6 +2183,88 @@ certificado (`20261007043501_curso_los_cimientos_del_ajedrez.sql`). El libro
 está en `admin.html#materiales` (se comparte como los otros) y en «Archivos».
 No está en la tienda: venderlo es una decisión de precio del dueño.
 
+### La práctica en el curso: ejercicios, preguntas, repaso, cuestionarios y planes
+
+Pedido del 21/11/2026: que cada tema se pueda **ver, preguntar, practicar,
+dejar de tarea y repasar**, a partir de los cuatro tomos de *El método Yusupov
+— Fundamentos*. El cuarto tomo es el repaso de los tres primeros. No se copió
+nada de los libros (siguen con derechos vigentes), y tampoco hizo falta escribir
+lecciones nuevas: el temario ya era este curso. Lo que faltaba se armó con lo
+que ya estaba comprobado:
+
+- **Los ejercicios para resolver** son los 288 del libro (4 por lección) y los
+  36 de repaso (12 por nivel), que ya estaban en `material/…/banco.js`
+  comprobados con Stockfish. `herramientas/los-cimientos-practica.js` los pasa
+  al campo `ejercicios` de cada lección y al `repaso` de cada bloque del
+  JSON del curso: son las mismas posiciones, con la línea traducida al inglés
+  y jugada con chess.js. Ninguna posición se eligió de nuevo.
+- **Las preguntas de cada tema** (4 por lección, 288) están escritas a mano en
+  `herramientas/cursos/los-cimientos-preguntas-{1,2,3}.json`, una tanda por
+  nivel y por la `clave` de cada lección. Cada una contesta algo que la
+  lección dice, con la correcta aparte. El script le reparte el lugar parejo
+  entre A, B, C y D según la huella del texto, así que correrlo dos veces da lo
+  mismo (72 de cada letra). Ninguna opción pasa los 75 caracteres que admite
+  el editor de cuestionarios.
+- **En la página** salen con el visor de `js/curso-partidas.js`: los huecos
+  `.cp-ejercicio` y `.cp-quiz` los escribe `curso-generar.py` (antes solo
+  escribía `f100-diag` y `cp-partida`) y los datos los expande
+  `curso-posiciones.js` en `ejercicios` y `quizzes`. Lo hace solo para los
+  cursos que los traen, así que el archivo de los demás no cambia. Una lección
+  con preguntas no se marca estudiada hasta contestarlas
+  (`cuestionarioHecho()` de `curso-academia.js`), y por eso «Estudiar la lección
+  N» en Tareas ya incluye las preguntas.
+- **El repaso de cada nivel va fuera de los `<details>`**: la Academia cuenta
+  cada `<details>` de primer nivel como una lección. Con el repaso adentro
+  habría una lección 25, 50 y 75 y se correría el número de todas las tareas.
+  El cuadro de comandos de cada ejercicio del repaso trae su propio
+  `<details>` de ayuda. Hoy la Academia cuenta las lecciones antes de que
+  `curso-partidas.js` arme los visores, pero eso depende del orden de carga:
+  `leccionesDe()` de `curso-academia.js` y `detallesDeLeccion()` de
+  `sesion.js` descartan lo que está dentro de `.cp-repaso`.
+- **`curso-generar.py --solo-html`** reescribe solo la portada y el fragmento.
+  Las 72 presentaciones y los 72 PDF de ejercicios saldrían iguales por dentro
+  y distintos byte a byte. La portada que escribe, además, trae el JSON-LD del
+  molde (`datos-estructurados.py` lo corrige después): si el cambio no toca la
+  portada, se vuelve a la versión de `main`.
+- **Los cuestionarios listos** (`herramientas/los-cimientos-cuestionarios.js`)
+  son 75: uno por lección y un «Repaso del nivel N» con dos preguntas de cada
+  lección (48). Llevan `material = 'los-cimientos-del-ajedrez'`, así que los
+  ven administración y quien tenga el libro compartido, y salen agrupados en
+  `cuestionarios.html` y en la clase en vivo (`CQ_MATERIALES`). Se mandan de
+  tarea como cualquier cuestionario y la nota la pone el servidor. El SQL
+  (`herramientas/cuestionarios/los-cimientos-del-ajedrez.sql`, no se commitea)
+  actualiza por título y no borra.
+- **Los planes** (`herramientas/los-cimientos-planes.js`, a
+  `herramientas/planes/los-cimientos.sql`) son 78 planes de clase del profesor
+  de la semilla:
+  - uno por lección: la idea, la lección del curso (renglón `leccion`,
+    numerado desde 0), los ejemplos, los 4 ejercicios con la solución como
+    chuleta, las preguntas con su respuesta y qué mandar de tarea;
+  - uno de repaso por nivel;
+  - un **plan de entrenamiento de 13 semanas** por nivel: dos temas por semana
+    y el repaso al final.
+
+  Se borran y se vuelven a sembrar por la marca « · LC», que no choca con la
+  « · AI» de `planes-semilla.js`.
+
+Lo revisa `verificar-los-cimientos-practica.js`:
+
+- que los ejercicios sean exactamente los del libro y cada jugada lleve número
+  y color (sin eso la lista del visor decía «undefined…Tf8+»);
+- el reparto de la correcta, los topes, el grupo en `CQ_MATERIALES` y que cada
+  plan abra su lección;
+- en la página: 72 lecciones con sus 4 tableros y sus preguntas armados, tres
+  repasos de 12, y que resolver y contestar funcionen.
+
+Para regenerar todo esto, después de `los-cimientos-generar.js`:
+
+    node herramientas/los-cimientos-practica.js
+    node herramientas/curso-posiciones.js los-cimientos-del-ajedrez
+    python3 herramientas/curso-generar.py los-cimientos-del-ajedrez --solo-html
+    node herramientas/curso-material-enlazar.js
+    node herramientas/los-cimientos-cuestionarios.js   # y aplicar su SQL
+    node herramientas/los-cimientos-planes.js          # y aplicar su SQL
+
 ## El curso y el libro «Ideas que ganan partidas»
 
 Un curso (36 lecciones en seis capítulos) y su libro, de Oscar Angulo Cubero,
@@ -2793,3 +2891,73 @@ el programa en dos partes y el planeamiento en un documento por unidad, más el
   rastro de la herramienta, que la carpeta esté bajo el candado y fuera de la
   tienda. `verificar-admin.js` mira la ficha en el panel.
 
+
+## La historia del ajedrez
+
+Pedido del dueño el 21/11/2026: el contenido de la carpeta de Drive «Mis
+geniales predecesores» (los cuatro tomos de Kasparov en PDF) hecho fácil de
+leer, en orden, resumido, para aprender la historia del ajedrez y **con las
+partidas tal como vienen en el libro**; que se llame «La historia del
+ajedrez», que el profe Oscar lo tenga con la opción de compartirlo a sus
+alumnos y que esté también en administración.
+
+`historia-ajedrez.html` (Academia, con sesión) lo pinta `js/historia-ajedrez.js`:
+la línea de los once campeones, el índice, una introducción (de dónde viene el
+juego) y los cuatro tomos en quince capítulos —uno por campeón o figura, en el
+orden del libro—, cada uno con su resumen corto, «Para recordar» y «Las
+partidas del capítulo», agrupadas por las secciones del libro. Cada partida se
+pasa en el tablero de `js/visor-linea.js` (botones, teclado, lector de pantalla
+y escribiendo). En la computadora el tablero queda fijo al costado; en el
+celular se pone debajo de la partida elegida.
+
+### De dónde sale cada cosa
+
+- **Los PDF son escaneos** (no traen texto). En el disco G: de la Biblioteca
+  están los mismos cuatro tomos en PGN, de la edición de Everyman («My Great
+  Predecessors», parte 1 a 4). De ahí salen las partidas.
+- **Solo los hechos, nunca el texto de Kasparov**: de cada partida se toman los
+  jugadores, el lugar, el año, el resultado y la línea principal. Los
+  comentarios y las variantes son su obra y se tiran. Los PGN no van al
+  repositorio por lo mismo.
+- **Solo las partidas numeradas**, con su número del libro (489: 148 + 149 +
+  85 + 107). Lo que el libro trae sin número son fragmentos de teoría o de
+  análisis. 45 empiezan a mitad de partida desde la posición del libro (FEN), y
+  la página lo dice.
+- **El texto es un resumen propio** (`herramientas/historia-ajedrez/textos.js`):
+  hechos de la historia (quién, cuándo, qué ganó) en frases cortas, tuteo, sin
+  traducir a Kasparov. Los títulos de las secciones van en español y los
+  lugares también (tabla `LUGARES`).
+
+### Cómo se regenera
+
+```
+node herramientas/historia-ajedrez/generar.js <carpeta con mgp1.pgn … mgp4.pgn>
+```
+
+Escribe `material/historia-del-ajedrez/historia.json`. **Se detiene** si una
+jugada no es legal con chess.js, si la numeración salta, si falta el texto de
+un capítulo o la traducción de una sección. Después: `node
+herramientas/sello-estampar.js` y `verificar-historia-ajedrez.js`.
+
+### Quién la ve lo decide la base
+
+- El contenido está en `material/historia-del-ajedrez/`, detrás del candado del
+  worker: `puede_bajar('historia-del-ajedrez')`. La página lo pide con el
+  token de la sesión (como `clase-presentacion.js`); sin permiso el worker
+  contesta 403 y la página dice que se abre cuando el profe la comparte.
+- Se comparte con la tabla de siempre, `material_compartido` (con su
+  auditoría). La migración `20261122043644_historia_del_ajedrez.sql` se la da
+  a la cuenta «Profe Oscar» y crea `material_compartir_alumno()`: un
+  profesor se la pasa a **sus** alumnos solo si él la puede bajar y es su
+  profesor (`soy_profesor_de`), y solo este material —los libros de
+  Materiales de clase los sigue repartiendo administración—. Un profesor solo
+  quita lo que dio él. `material_mis_alumnos()` le dice a cuáles de sus
+  alumnos ya se les compartió, sin abrirle la tabla.
+- La tarjeta «📜 La historia del ajedrez» aparece en «Aprender» (panel del
+  alumno, docente y adaptado) solo si `puede_bajar()` contesta que sí;
+  mirando el panel de otra persona, si a ESA persona se le compartió.
+- Administración la tiene en `admin.html#materiales`, donde la comparte con
+  una persona, una academia o todos los profesores como cualquier material.
+
+Lo revisa `verificar-historia-ajedrez.js` (el contenido entero con chess.js,
+que no haya texto en inglés, la migración y las puertas).

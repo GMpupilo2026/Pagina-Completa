@@ -70,7 +70,7 @@ const texto = (page, sel) => page.evaluate((s) => { const e = document.querySele
 (async () => {
   console.log("\n=== js/sesion.js guarda lo que el visor necesita ===");
   {
-    const src = fs.readFileSync(path.join(__dirname, "..", "js", "sesion.js"), "utf8");
+    const src = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
     const inserts = src.split('sb.from("saved_games").insert(').slice(1).map((t) => t.slice(0, 400));
     igual("los tres inserts de saved_games llevan `datos`", inserts.map((t) => /datos: datosDeLaClase\(/.test(t)), [true, true, true]);
     const cerrar = src.slice(src.indexOf("async function cerrarClaseDesdeAqui"));

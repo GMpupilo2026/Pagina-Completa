@@ -30,7 +30,7 @@
     const M = window.MesaArbitro;
     const $ = (id) => document.getElementById(id);
     const avisar = (texto, error) => Avisos.avisar(texto, { tipo: error ? "error" : "ok" });
-    const REFRESCO_MS = 45000; // las mesas (hablan con chess-results)
+    const REFRESCO_MS = 45000; // las mesas (hablan con chess-results); en el modo liviano, cada 90 s
     // La tablet vieja o lenta (js/modo-liviano.js): algunas consultas van menos seguido. Los avisos de la organización
     // y lo que se anota NO: eso no se demora nunca.
     const liviano = () => !!(window.ModoLiviano && window.ModoLiviano.activo());
@@ -140,14 +140,30 @@
     // verdad (enlace vencido, mesa fuera de rango…) se devuelve de una vez.
     async function invocar(accion, cuerpo, { intentos = 3, ms } = {}) {
         const tiempo = ms || (accion === "planilla" ? TIEMPO_FOTO_MS : TIEMPO_MS);
+        const inicio = Date.now();
         try {
             const d = await Cola.conReintentos(() => llamar(accion, cuerpo, tiempo), { esperas: Cola.ESPERAS_MS.slice(0, intentos) });
             ponerSenal(true);
+            medirSenal(accion, Date.now() - inicio, false);
             return d;
         } catch (e) {
             ponerSenal(!Cola.esDeRed(e));
+            medirSenal(accion, Date.now() - inicio, Cola.esDeRed(e));
             throw e;
         }
+    }
+
+    // ¿La señal está débil? (el router lejos, mucha gente en la misma red). Se miran los últimos pedidos chicos (leer y
+    // avisos; la foto tarda por su tamaño y no cuenta): si 3 de los últimos 6 tardaron más de 6 s o se perdieron, se
+    // enciende el modo liviano, que pide menos y menos seguido. Solo si la persona no eligió con el botón, y solo por
+    // esta visita (la señal cambia de un lugar a otro: no se recuerda).
+    const SENAL_LENTA_MS = 6000;
+    const ultimosPedidos = [];
+    function medirSenal(accion, ms, perdido) {
+        if (accion !== "leer" && accion !== "avisos") return;
+        ultimosPedidos.push(perdido || ms > SENAL_LENTA_MS);
+        if (ultimosPedidos.length > 6) ultimosPedidos.shift();
+        if (ultimosPedidos.filter(Boolean).length >= 3 && window.ModoLiviano && window.ModoLiviano.senalDebil) window.ModoLiviano.senalDebil();
     }
 
     function ponerSenal(hay) {
@@ -500,6 +516,21 @@
     const subidas = () => (estado && estado.planillas) || [];
     // Una foto por mesa. (Las fotos de prueba de antes eran una por lado: cualquiera cuenta.)
     const tienePlanilla = (mesa) => subidas().some((x) => x.mesa === mesa);
+    // La partida larga sigue en otra planilla: hasta dos fotos más por mesa, la hoja 2 y la 3, que NO reemplazan a la
+    // primera (la base las guarda con lado «hoja2» y «hoja3»). Ver «La partida larga: hasta tres planillas por mesa» en
+    // docs/decisiones/juegos-y-torneos.md.
+    const MAX_HOJAS = 3;
+    const hojaDe = (x) => (x.lado === "hoja2" ? 2 : x.lado === "hoja3" ? 3 : 1);
+    const ladoDe = (hoja) => (hoja === 1 ? "blancas" : "hoja" + hoja);
+    // cuántas planillas seguidas tiene la mesa (0 a 3): la 2 solo cuenta si está la 1, y la 3 si está la 2
+    function hojasDeMesa(mesa) {
+        const hay = new Set(subidas().filter((x) => x.mesa === mesa).map(hojaDe));
+        let n = 0;
+        while (n < MAX_HOJAS && hay.has(n + 1)) n++;
+        return n;
+    }
+    const conFoto = (lista, mesa, hoja, d) => lista.filter((x) => !(x.mesa === mesa && hojaDe(x) === hoja)).concat([{ mesa, lado: ladoDe(hoja), subida: d.subida, drive_ok: d.drive === "enviada" }]);
+    const dePlanilla = (hoja) => (hoja === 1 ? "las planillas" : "la planilla " + hoja);
 
     // Un botón de icono de una fila de jugador. El texto va solo para lectores de pantalla y como pista (title): lo que se ve es
     // el icono (la leyenda de arriba los explica). 46 px: se toca con el dedo y con prisa.
@@ -518,9 +549,23 @@
                 sube ? "Subiendo la foto de las planillas de la mesa " + m.mesa
                     : (hecha ? "Cambiar la foto de las planillas de la mesa " + m.mesa + ": tiene que salir las dos planillas juntas" : "Tomar la foto de las dos planillas de la mesa " + m.mesa + " (las dos juntas)"),
                 () => subirPlanilla(m), { hecho: hecha, ocupado: sube, deshabilitado: ocupada || sube }),
+            hecha ? botonOtraPlanilla(m, ocupada || sube) : null,
             pendiente ? botonIcono("tiempo", "reloj", "Control de tiempos de la mesa " + m.mesa + (hayLectura ? " (ya hay una lectura)" : ""), () => abrirTiempos(false, m.mesa), { hecho: hayLectura }) : null,
             botonIcono("hablar", "hablar", "Hablar con el jugador de la mesa " + m.mesa + " (frases en inglés y francés, y traductor)", () => abrirHablar(m), { deshabilitado: ocupada }),
             sube ? el("span", { class: "cam-iconos-estado", role: "status", texto: "Subiendo…" }) : null);
+    }
+
+    // «+2» y «+3»: con la foto de las planillas ya tomada, la camarita de al lado agrega la planilla que sigue (la partida
+    // pasó de la jugada 60). Con las tres, vuelve a tomar la tercera. Lo que se ve es el número; el nombre entero va
+    // en aria-label y title, como en los demás iconos.
+    function botonOtraPlanilla(m, deshabilitado) {
+        const hay = hojasDeMesa(m.mesa);
+        const hoja = Math.min(MAX_HOJAS, Math.max(2, hay + 1)), repetir = hay >= MAX_HOJAS;
+        const etiqueta = repetir ? "Cambiar la foto de la planilla " + hoja + " de la mesa " + m.mesa
+            : "Agregar la foto de la planilla " + hoja + " de la mesa " + m.mesa + ": la partida siguió en otra planilla (las dos juntas)";
+        return el("button", { type: "button", class: "cam-btn-icono", "data-accion": "planilla-mas", "data-hoja": String(hoja), "data-hecho": repetir ? "si" : null, disabled: deshabilitado,
+            "aria-label": etiqueta, title: etiqueta, onclick: () => subirPlanilla(m, hoja) },
+            icono("camara"), el("span", { class: "cam-icono-num", "aria-hidden": "true", texto: repetir ? String(hoja) : "+" + hoja }));
     }
 
     // La foto se achica y se pasa a JPG en el aparato (lado largo de 2600 px como máximo: son dos planillas en una foto):
@@ -541,38 +586,40 @@
     // El botón de la camarita. Primero la cámara CON GUÍA (dos marcos para acomodar las planillas; ver
     // js/guia-planillas.js); si el aparato no la da (sin permiso, sin cámara, o el árbitro prefiere la suya),
     // la cámara del aparato de siempre. Nunca se queda sin poder subir la foto.
-    async function subirPlanilla(m) {
+    async function subirPlanilla(m, hoja = 1) {
         // La cámara saca al navegador de la página a propósito: no cuenta como salirse del modo concentración.
         Conc.pausa(90000);
         const G = window.GuiaPlanillas;
         if (G && G.disponible()) {
             const r = await G.abrir({
-                titulo: "Foto de las planillas · Mesa " + m.mesa,
+                titulo: "Foto de las planillas · Mesa " + m.mesa + (hoja > 1 ? " · Planilla " + hoja : ""),
                 rotulos: ["Blancas · " + m.blancas, "Negras · " + m.negras],
             });
             Conc.pausa(0);
-            if (r.imagen) { await enviarPlanilla(m, r.imagen); enfocarCamarita(m.mesa); return; }
-            if (r.cancelado) { enfocarCamarita(m.mesa); return; }
+            if (r.imagen) { await enviarPlanilla(m, r.imagen, hoja); enfocarCamarita(m.mesa, hoja); return; }
+            if (r.cancelado) { enfocarCamarita(m.mesa, hoja); return; }
             if (!r.elegida && r.motivo) avisar(r.motivo + " Se usa la cámara del aparato.", true);
         }
-        subirConLaCamaraDelAparato(m);
+        subirConLaCamaraDelAparato(m, hoja);
     }
 
     // Al volver de la cámara, el foco del teclado vuelve a la camarita de esa mesa (la página se vuelve a dibujar al subir).
-    function enfocarCamarita(mesa) {
-        const b = document.querySelector('.cam-mesa[data-mesa="' + mesa + '"] [data-accion="planilla"]');
+    function enfocarCamarita(mesa, hoja = 1) {
+        const en = '.cam-mesa[data-mesa="' + mesa + '"] ';
+        const b = (hoja > 1 && document.querySelector(en + '[data-accion="planilla-mas"]')) || document.querySelector(en + '[data-accion="planilla"]');
         if (b && !b.disabled) b.focus();
     }
 
-    async function enviarPlanilla(m, imagen) {
+    async function enviarPlanilla(m, imagen, hoja = 1) {
+        const que = "Foto de " + dePlanilla(hoja) + " de la mesa " + m.mesa;
         subiendo.add(m.mesa);
         pintar();
         try {
-            const r = await escribir("planilla", { ronda: estado.ronda, mesa: m.mesa, imagen }, "Foto de las planillas de la mesa " + m.mesa, { mesa: m.mesa });
-            if (r.encolado) { avisar("Sin señal: la foto de la mesa " + m.mesa + " quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página."); return; }
+            const r = await escribir("planilla", hoja > 1 ? { ronda: estado.ronda, mesa: m.mesa, hoja, imagen } : { ronda: estado.ronda, mesa: m.mesa, imagen }, que, { mesa: m.mesa, hoja });
+            if (r.encolado) { avisar("Sin señal: la foto de " + dePlanilla(hoja) + " de la mesa " + m.mesa + " quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página."); return; }
             const d = r.d;
-            estado.planillas = subidas().filter((x) => x.mesa !== m.mesa).concat([{ mesa: m.mesa, lado: "blancas", subida: d.subida, drive_ok: d.drive === "enviada" }]);
-            avisar("Foto de las planillas de la mesa " + m.mesa + " guardada" + (d.drive === "enviada" ? " y ya está en el Drive." : d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : "."));
+            estado.planillas = conFoto(subidas(), m.mesa, hoja, d);
+            avisar(que + " guardada" + (d.drive === "enviada" ? " y ya está en el Drive." : d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : "."));
         } catch (e) {
             avisar(e.message, true);
         } finally {
@@ -581,7 +628,47 @@
         }
     }
 
-    function subirConLaCamaraDelAparato(m) {
+    // La foto de las planillas de una mesa de una ronda ANTERIOR, desde «Mis pareos» (por si se le pasó alguna). La misma cámara
+    // (con guía o la del aparato) y la misma acción «planilla», con SU ronda: la función comprueba que esa mesa jugó esa ronda y
+    // pone quiénes jugaron. Devuelve cómo quedó ({ ok, pendiente, error, texto }); sin foto (se canceló), texto vacío.
+    async function fotoDeRondaAnterior(x) {
+        const hoja = x.hoja || 1;
+        const que = "Foto de " + dePlanilla(hoja) + " de la mesa " + x.mesa + ", ronda " + x.ronda;
+        let imagen = null;
+        Conc.pausa(90000);
+        try {
+            const G = window.GuiaPlanillas;
+            let conLaDelAparato = true;
+            if (G && G.disponible()) {
+                const r = await G.abrir({ titulo: "Foto de las planillas · Ronda " + x.ronda + " · Mesa " + x.mesa + (hoja > 1 ? " · Planilla " + hoja : ""), rotulos: ["Blancas · " + x.blancas, "Negras · " + x.negras] });
+                if (r.imagen) { imagen = r.imagen; conLaDelAparato = false; }
+                else if (r.cancelado) conLaDelAparato = false;
+            }
+            if (conLaDelAparato) {
+                // la cámara del aparato: se espera a que elija la foto o cierre sin elegir
+                const archivo = await new Promise((ok) => {
+                    const entrada = document.createElement("input");
+                    entrada.type = "file"; entrada.accept = "image/*"; entrada.setAttribute("capture", "environment");
+                    entrada.addEventListener("change", () => ok(entrada.files && entrada.files[0]));
+                    entrada.addEventListener("cancel", () => ok(null));
+                    entrada.click();
+                });
+                if (archivo) imagen = await reducir(archivo);
+            }
+        } catch (e) {
+            return { ok: false, error: true, texto: e && e.message ? e.message : "No se pudo tomar la foto." };
+        } finally { Conc.pausa(0); }
+        if (!imagen) return { ok: false, texto: "" };
+        try {
+            const r = await escribir("planilla", hoja > 1 ? { ronda: x.ronda, mesa: x.mesa, hoja, imagen } : { ronda: x.ronda, mesa: x.mesa, imagen }, que, { mesa: x.mesa, hoja, ronda: x.ronda });
+            if (r.encolado) return { ok: true, pendiente: true, texto: "Sin señal: la foto de " + dePlanilla(hoja) + " de la mesa " + x.mesa + " (ronda " + x.ronda + ") quedó guardada en la tablet y se manda sola cuando vuelva la conexión. No cierres la página." };
+            return { ok: true, texto: "✓ " + que + " guardada" + (r.d.drive === "enviada" ? " y ya está en el Drive." : r.d.drive === "pendiente" ? ". El Drive la recibirá en un rato." : ".") };
+        } catch (e) {
+            return { ok: false, error: true, texto: "✗ " + e.message };
+        }
+    }
+
+    function subirConLaCamaraDelAparato(m, hoja = 1) {
         const entrada = document.createElement("input");
         entrada.type = "file";
         entrada.accept = "image/*";
@@ -593,7 +680,7 @@
             subiendo.add(m.mesa);
             pintar();
             try {
-                await enviarPlanilla(m, await reducir(archivo));
+                await enviarPlanilla(m, await reducir(archivo), hoja);
             } catch (e) {
                 avisar(e.message, true);
                 subiendo.delete(m.mesa);
@@ -695,7 +782,7 @@
         const casilla = (id, texto) => el("label", { class: "cam-check cam-check-revision" }, el("input", { type: "checkbox", id, class: "w-6 h-6", checked: !!revisadas[id], onchange: (e) => { revisadas[id] = e.target.checked; $("finalizar").disabled = !completas(); } }), el("span", { texto }));
         const filas = estado.mesas.slice().sort((a, b) => a.mesa - b.mesa).map((m) => el("tr", {},
             el("td", { texto: String(m.mesa) }), el("td", { texto: m.blancas + " – " + m.negras }), el("td", { texto: M.textoResultado(m.valor) }),
-            el("td", { texto: tienePlanilla(m.mesa) ? "✓" : "—" })));
+            el("td", { texto: hojasDeMesa(m.mesa) > 1 ? "✓ " + hojasDeMesa(m.mesa) + " planillas seguidas" : tienePlanilla(m.mesa) ? "✓" : "—" })));
         caja.replaceChildren(
             el("h2", { id: "revision-titulo", class: "font-bold text-xl", texto: "Terminaste tus mesas: revisa antes de cerrar la ronda" }),
             el("p", { class: "mt-2", texto: "Repasa cada resultado contra su planilla. Cuando todo esté bien, confirma las tres cosas y finaliza la ronda: la organización recibe el aviso." }),
@@ -1448,11 +1535,40 @@
         Avisos.alerta(H.lineas(new Date(), (d) => hora(d), dia, iniciosMarcados()), { titulo: "Horarios y tiempo de espera", aceptar: "Cerrar" });
     }
 
+    // Los filtros de «Lo que se ha anotado»: por grupo (resultados, ilegales e irregularidades, controles de tiempo…) y por mesa.
+    // Solo deciden qué filas se pintan; lo elegido se conserva entre una lectura y otra (y al cambiar de ronda vuelve a «Todo»
+    // si el grupo o la mesa ya no tienen nada). Cada botón dice cuántas líneas tiene: el dato va escrito, no solo el color.
+    let filtroAnotado = { grupo: "", mesa: "" };
+    function pintarFiltrosAnotado(todas) {
+        const B = window.CentroamericanoBitacora;
+        const deMesa = todas.filter((f) => !filtroAnotado.mesa || String(f.mesa) === filtroAnotado.mesa);
+        const cuenta = {};
+        for (const f of deMesa) { const g = B.grupoDe(f); cuenta[g] = (cuenta[g] || 0) + 1; }
+        if (filtroAnotado.grupo && !todas.some((f) => B.grupoDe(f) === filtroAnotado.grupo)) filtroAnotado.grupo = "";
+        const boton = (clave, texto, n) => el("button", { type: "button", class: "cam-filtro", "data-grupo": clave, "aria-pressed": filtroAnotado.grupo === clave ? "true" : "false",
+            onclick: () => { filtroAnotado.grupo = clave; pintarAnotado(); } }, texto + " ", el("span", { class: "cam-filtro-n", texto: "(" + n + ")" }));
+        // Un grupo sin ninguna línea en la ronda no sale (en el Blitz no hay «Se levantó» ni irregularidades); el elegido, siempre.
+        const hay = new Set(todas.map((f) => B.grupoDe(f)));
+        $("anotado-grupos").replaceChildren(boton("", "Todo", deMesa.length), ...B.GRUPOS.filter((g) => hay.has(g.clave)).map((g) => boton(g.clave, g.texto, cuenta[g.clave] || 0)));
+        const sel = $("anotado-mesa");
+        const mesas = [...new Set(todas.map((f) => String(f.mesa)))].sort((a, b) => Number(a) - Number(b));
+        if (filtroAnotado.mesa && !mesas.includes(filtroAnotado.mesa)) filtroAnotado.mesa = "";
+        sel.replaceChildren(el("option", { value: "", texto: "Todas" }), ...mesas.map((m) => el("option", { value: m, texto: "Mesa " + m })));
+        sel.value = filtroAnotado.mesa;
+    }
+
     function pintarAnotado() {
         const filas = $("anotado-filas");
         filas.replaceChildren();
-        const lista = (estado.anotaciones || []).slice().reverse();
+        const todas = (estado.anotaciones || []).slice().reverse();
+        pintarFiltrosAnotado(todas);
+        const B = window.CentroamericanoBitacora;
+        const lista = todas.filter((f) => (!filtroAnotado.mesa || String(f.mesa) === filtroAnotado.mesa) && (!filtroAnotado.grupo || B.grupoDe(f) === filtroAnotado.grupo));
+        const filtrando = !!(filtroAnotado.grupo || filtroAnotado.mesa);
         $("anotado-vacio").hidden = lista.length > 0;
+        $("anotado-vacio").textContent = todas.length ? "Nada con ese filtro." : "Todavía no hay nada anotado.";
+        $("anotado-cuenta").textContent = filtrando && todas.length ? "Se ven " + lista.length + " de " + todas.length + (todas.length === 1 ? " línea." : " líneas.") : "";
+        $("anotado-quitar").hidden = !filtrando;
         const nombre = { resultado: "Resultado", correccion: "Corrección", ilegal: "Ilegal", irregularidad: "Irregularidad", incidencia: "Incidencia", nota: "Nota" };
         for (const f of lista) {
             let detalle = "";
@@ -1624,19 +1740,68 @@
 
     // La bitácora en PDF, con la marca de agua de Ajedrez Integral: la función la arma con todo lo que anotó con sus enlaces.
     // La bitácora ya armada (los datos de la función + el PDF con la marca de agua), para descargarla o mandarla por correo.
-    async function armarBitacora() {
+    // En PDF o en Word (`cual` = "docx"; el mismo documento, con la marca de agua: js/reporte-docx.js). El evento que dice es
+    // el Centroamericano solo en sus eventos; con la cara neutra de Ajedrez Integral, ninguno.
+    let marcaEvento = "";
+    async function armarBitacora(cual) {
         const d = await invocar("bitacora", {}, { ms: 60000 });
-        const F = { hora: (x) => hora(x, { hour: "numeric", minute: "2-digit" }), fechaHora: (x) => window.HoraCR.fechaHora(x, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }) };
-        const blob = await window.ReportePDF.generar(window.CentroamericanoBitacora.armar(d, F));
-        return { blob, nombre: window.CentroamericanoBitacora.nombreArchivo(d) };
+        const F = { hora: (x) => hora(x, { hour: "numeric", minute: "2-digit" }), fechaHora: (x) => window.HoraCR.fechaHora(x, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }),
+            evento: marcaEvento === "ajedrez-integral" ? "" : "Centroamericano 2026", extension: cual === "docx" ? "docx" : "pdf" };
+        const doc = window.CentroamericanoBitacora.armar(d, F);
+        let blob;
+        if (cual === "docx") {
+            try { doc.marca = await window.MarcaAgua.preparar(); } catch (e) { /* sin conexión: sin marca */ }
+            blob = window.ReporteDOCX.generar(doc);
+        } else blob = await window.ReportePDF.generar(doc);
+        return { blob, nombre: window.CentroamericanoBitacora.nombreArchivo(d, F) };
     }
 
-    async function bajarBitacora() {
-        const boton = $("bajar-bitacora"), estadoEl = $("concluido-estado");
+    // «📖 Consultar»: corregir un reloj (art. 6.10), lo que dice el reglamento y el ritmo del torneo. Lo traía la mesa de
+    // «Dirijo solo», retirada el 19/11/2026 (una sola Mesa del árbitro); los cuadros son de js/mesa-arbitro-consultas.js. El
+    // ritmo lo escribe el árbitro y se recuerda en la tablet por torneo; el reloj se puede anotar como incidencia de una mesa.
+    const claveRitmo = () => "mesa:" + (estado && estado.tnr ? estado.tnr : "sin-torneo");
+    async function consultar() {
+        const C2 = window.MesaConsultas;
+        if (!C2) return;
+        const ritmo = C2.ritmo(claveRitmo());
+        const r = await Avisos.formulario({
+            titulo: "Consultar",
+            texto: "Ritmo de este torneo: " + M.textoRitmo(ritmo || M.RITMO_POR_DEFECTO) + (ritmo ? "." : " (sin confirmar)."),
+            campos: [{ nombre: "que", etiqueta: "¿Qué quieres consultar?", tipo: "select", valor: "reloj", opciones: [["reloj", "Corregir un reloj (art. 6.10)"], ["reglamento", "Lo que dice el reglamento de una irregularidad"], ["ritmo", "El ritmo del torneo"]] }],
+            aceptar: "Seguir",
+        });
+        if (r === null) return;
+        if (r.que === "ritmo") { const n = await C2.cambiarRitmo(claveRitmo()); if (n) avisar("Ritmo guardado: " + M.textoRitmo(n) + "."); return; }
+        if (r.que === "reglamento") { await C2.reglamento({ ritmo }); return; }
+        const mesas = estado && !concluida() ? estado.mesas : [];
+        let mesa = null;
+        if (mesas.length) {
+            const e = await Avisos.formulario({
+                titulo: "Corregir un reloj",
+                texto: "Si eliges una mesa, al final puedes anotarlo en tu bitácora.",
+                campos: [{ nombre: "mesa", etiqueta: "¿De qué mesa?", tipo: "select", valor: "", opciones: [["", "Solo consultar (no anotar)"], ...mesas.map((m) => [String(m.mesa), "Mesa " + m.mesa + ": " + m.blancas + " – " + m.negras])] }],
+                aceptar: "Seguir",
+            });
+            if (e === null) return;
+            mesa = e.mesa ? mesas.find((m) => String(m.mesa) === e.mesa) || null : null;
+        }
+        await C2.reloj({
+            ritmo, donde: mesa ? "mesa " + mesa.mesa : "",
+            anotar: mesa ? async (texto, articulo) => {
+                try {
+                    const w = await escribir("anotar", { ronda: estado.ronda, mesa: mesa.mesa, tipo: "incidencia", texto, articulo }, "Reloj de la mesa " + mesa.mesa, { mesa: mesa.mesa });
+                    avisar(w.encolado ? "Sin señal: el reloj de la mesa " + mesa.mesa + " queda en la cola y se manda solo." : "Reloj de la mesa " + mesa.mesa + " anotado en tu bitácora.");
+                } catch (err) { avisar(err.message || String(err), true); }
+            } : null,
+        });
+    }
+
+    async function bajarBitacora(cual) {
+        const boton = $(cual === "docx" ? "bajar-bitacora-word" : "bajar-bitacora"), estadoEl = $("concluido-estado");
         boton.disabled = true;
         estadoEl.textContent = "Armando tu bitácora…";
         try {
-            const { blob, nombre } = await armarBitacora();
+            const { blob, nombre } = await armarBitacora(cual);
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = nombre;
@@ -1672,26 +1837,29 @@
         } finally { boton.disabled = false; }
     }
 
-    // La píldora «XXI Campeonato» y el pizote son del Centroamericano (su enlace es de chess-results). En un torneo de
-    // Pareo Integral la píldora no va, y si el torneo tiene mascota propia (Tacho Chess: Tacho), esa reemplaza al pizote.
-    const PIZOTE = { src: "img/centroamericano-2026/mascota-tablero.png", w: 266, h: 231, alta: false };
+    // La píldora «XXI Campeonato» es del Centroamericano (su enlace es de chess-results): en un torneo de Pareo Integral no va.
+    // El botón de la derecha lleva el logo de Ajedrez Integral, salvo que el torneo tenga mascota propia (Tacho Chess: Tacho).
+    const LOGO = { src: "img/logo-marca.png", w: 155, h: 96, alta: false, logo: true };
     const MASCOTAS = [{ re: /tacho\s*chess/i, src: "img/tacho-chess-2/mascota.png", w: 450, h: 755, alta: true }];
     function pintarMarca() {
         const pareo = esPareo();
         $("pildora-evento").hidden = pareo;
-        const m = (pareo && MASCOTAS.find((x) => x.re.test(estado.torneo || ""))) || PIZOTE;
+        const m = (pareo && MASCOTAS.find((x) => x.re.test(estado.torneo || ""))) || LOGO;
         const img = $("mascota-evento");
         if (img.getAttribute("src") === m.src) return;
         img.src = m.src;
         img.width = m.w;
         img.height = m.h;
         img.classList.toggle("cam-mascota-alta", m.alta);
+        img.classList.toggle("cam-mascota-logo", !!m.logo);
     }
 
     function pintarCabecera() {
         pintarMarca();
         const r = rapido();
-        $("titulo-torneo").textContent = (estado.categoria ? estado.categoria + " " + estado.rama : estado.torneo) + (r && estado.categoria ? (r === "blitz" ? " · Blitz" : " · Rápido") : "");
+        // El nombre del torneo va en el medio de la franja; debajo de «Mis mesas», la categoría (si el torneo tiene).
+        $("torneo-centro").textContent = estado.torneo || "";
+        $("titulo-torneo").textContent = estado.categoria ? estado.categoria + " " + estado.rama + (r ? (r === "blitz" ? " · Blitz" : " · Rápido") : "") : "";
         // Modo rápido: sin control de tiempos (no se anotan en el Rápido ni en el Blitz) y la regla con sus minutos.
         document.body.dataset.ritmo = r || "clasico";
         $("regla-minutos").textContent = textoMinutos();
@@ -1740,7 +1908,7 @@
         $("nombre-caja").hidden = nombrado;
     }
 
-    // «Todas las mesas» (el pizote): la organización lo habilita o deshabilita por enlace. Deshabilitado, el botón queda apagado y sin la pista
+    // «Todas las mesas» (el logo de la derecha): la organización lo habilita o deshabilita por enlace. Deshabilitado, el botón queda apagado y sin la pista
     // (la función también lo rechaza: esto solo lo esconde).
     function pintarTodasMesas(si) {
         const b = $("ver-todas-mesas");
@@ -1897,8 +2065,9 @@
     const esPareo = () => !!estado && estado.fuente === "pareo";
     const DONDE = () => (esPareo() ? "Pareo Integral" : "chess-results");
     const mandadoDe = (m) => (esPareo() && (estado.mandados || []).find((x) => x.mesa === m.mesa && x.valor !== m.valor)) || null;
-    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", texto: "⏳ Mandado (" + M.textoResultado(x.valor) + "): espera al árbitro principal." }) : null; };
+    const lineaMandado = (m) => { const x = mandadoDe(m); return x ? el("p", { class: "cam-resultado-actual", "data-mandado": x.valor, role: "status", "data-mandado-de": x.de || null, texto: "⏳ Mandado (" + M.textoResultado(x.valor) + ")" + (x.de ? " por " + x.de : "") + ": espera al árbitro principal." }) : null; };
     function ponerMarca(d) {
+        marcaEvento = d.marca || "";
         if (d.marca === "ajedrez-integral") document.documentElement.setAttribute("data-marca", "ajedrez-integral");
         else document.documentElement.removeAttribute("data-marca");
         // Los horarios son los del Centroamericano (js/centroamericano-horario.js): en otro evento no se ofrecen.
@@ -1912,6 +2081,7 @@
         if (cambioRonda) fairPlay = [];
         d.fair_play = fairPlay;
         if (cambioRonda) corrigiendoInicio = false;
+        const primera = !estado;
         conservarInicio(d);
         // Si llegó lo mismo que ya está pintado (lo de siempre al actualizar cada 45 s con la ronda quieta), las
         // tarjetas no se vuelven a armar. `leido_en` cambia siempre y no se ve en ellas.
@@ -1919,7 +2089,9 @@
         const firmaAnuladas = (a) => JSON.stringify(Array.from(a).sort());
         const igual = !!estado && !cambioRonda && firma(estado) === firma(d) && firmaAnuladas(anuladas) === firmaAnuladas(d.anuladas || []);
         estado = d;
-        cargarFairPlay();
+        // Fair Play tiene su propio intervalo: aquí solo al abrir y al cambiar de ronda (antes iba en cada «leer», y con
+        // el intervalo eran dos pedidos donde bastaba uno).
+        if (primera || cambioRonda) cargarFairPlay();
         anuladas = new Set(d.anuladas || []);
         if (cambioRonda) { elegido = {}; mensajes = {}; revisadas = {}; }
         $("problema").hidden = true;
@@ -1939,7 +2111,7 @@
         const boton = $("actualizar");
         boton.disabled = true;
         try {
-            const d = await invocar("leer");
+            const d = await leerAhorrando();
             mostrar(d);
             if (dueno) Cola.guardarEstado(dueno, d);
             $("actualizado").textContent = "Actualizado a las " + hora(d.leido_en);
@@ -1964,6 +2136,22 @@
             leyendo = false;
             boton.disabled = false;
         }
+    }
+
+    // AHORRO DE DATOS: «leer» trae su `firma`; la siguiente vez se la mandamos y, si nada cambió (lo de siempre con la
+    // ronda quieta), la función contesta solo «igual» con la hora, en vez de los 40–80 KB de un final de ronda. Lo que
+    // se usa entonces es una copia de la ÚLTIMA RESPUESTA COMPLETA (no de `estado`, que la página va tocando), así que
+    // la pantalla queda exactamente como la dejaría la respuesta entera.
+    let ultimaCompleta = null, firmaCompleta = null;
+    async function leerAhorrando() {
+        const d = await invocar("leer", ultimaCompleta && firmaCompleta ? { firma: firmaCompleta } : null);
+        if (d.igual) {
+            if (ultimaCompleta && d.firma === firmaCompleta) return Object.assign(JSON.parse(ultimaCompleta), { leido_en: d.leido_en, datos: d.datos });
+            ultimaCompleta = firmaCompleta = null;   // no debería pasar: se pide entera
+            return leerAhorrando();
+        }
+        if (d.firma) { ultimaCompleta = JSON.stringify(d); firmaCompleta = d.firma; }
+        return d;
     }
 
     // Con Pareo Integral, el resultado que pone el árbitro principal en su Pareo llega a la tablet en segundos, no en los
@@ -2004,7 +2192,8 @@
             const m = estado.mesas.find((y) => y.mesa === x.meta.mesa);
             if (m) resultadoGuardado(m, d, x.meta.antes, x.meta.valor);
         }
-        if (estado && x.accion === "planilla") estado.planillas = subidas().filter((y) => y.mesa !== x.meta.mesa).concat([{ mesa: x.meta.mesa, lado: "blancas", subida: d.subida, drive_ok: d.drive === "enviada" }]);
+        // (la foto de una ronda anterior, tomada desde «Mis pareos», no es de las mesas que se ven aquí)
+        if (estado && x.accion === "planilla" && (!x.meta.ronda || x.meta.ronda === estado.ronda)) estado.planillas = conFoto(subidas(), x.meta.mesa, x.meta.hoja || 1, d);
         avisar("Ya se mandó: " + x.etiqueta + ".");
         if (estado) pintar();
         if (cola && !cola.lista().length && sinNadaPendiente()) leer(true);
@@ -2380,11 +2569,14 @@
         $("problema-reintentar").addEventListener("click", () => { $("problema").hidden = true; $("cargando").hidden = false; leer(false); });
         $("pedir-ayuda").addEventListener("click", () => pedirAyuda(null));
         $("horarios").addEventListener("click", verHorarios);
+        $("consultar").addEventListener("click", consultar);
         // El pizote abre los emparejamientos de todas las categorías (para ayudar a un atleta a encontrar su mesa).
         $("ver-todas-mesas").addEventListener("click", () => window.CentroamericanoEmparejamientos.abrir(dondeJuega()));
         $("donde-juega").addEventListener("click", () => window.CentroamericanoEmparejamientos.abrir(dondeJuega()));
         // El logo y la «Ronda abierta» abren «Mis pareos»: los pareos de SUS mesas, de todas las rondas (la abierta al abrir).
-        const misPareos = () => window.CentroamericanoMisPareos.abrir({ pedir: (c) => invocar("mis_pareos", c, { intentos: 2 }), ronda: estado && estado.ronda });
+        // Con las camaritas de las rondas anteriores, salvo en el Rápido y el Blitz (no se fotografían) y con las labores concluidas.
+        const misPareos = () => window.CentroamericanoMisPareos.abrir({ pedir: (c) => invocar("mis_pareos", c, { intentos: 2 }), ronda: estado && estado.ronda,
+            foto: estado && !rapido() && !concluida() ? fotoDeRondaAnterior : null });
         $("logo-pareos").addEventListener("click", misPareos);
         $("ver-rondas").addEventListener("click", misPareos);
         $("presencia-todos").addEventListener("click", marcarTodosLlegaron);
@@ -2400,7 +2592,8 @@
         $("ir-corregir").addEventListener("click", () => { corrigiendoInicio = true; pintarInicio(); $("ir-hora").focus(); });
         $("ir-cerrar").addEventListener("click", () => { corrigiendoInicio = false; pintarInicio(); $("ir-corregir").focus(); });
         $("concluir").addEventListener("click", concluirLabores);
-        $("bajar-bitacora").addEventListener("click", bajarBitacora);
+        $("bajar-bitacora").addEventListener("click", () => bajarBitacora("pdf"));
+        $("bajar-bitacora-word").addEventListener("click", () => bajarBitacora("docx"));
         setInterval(() => { if (!document.hidden && estado) pintarEspera(); }, 30000);
         setInterval(() => { if (!document.hidden) latirCuentas(); }, 1000);
         $("nombre-guardar").addEventListener("click", guardarNombre);
@@ -2408,14 +2601,17 @@
         $("ir-mesa").addEventListener("change", irAMesa);
         $("ir-mesa").addEventListener("keydown", (e) => { if (e.key === "Enter") irAMesa(); });
         $("solo-faltan").addEventListener("change", pintar);
-        setInterval(() => { if (!document.hidden && estado && sinNadaPendiente()) leer(true); }, REFRESCO_MS);
+        $("anotado-mesa").addEventListener("change", () => { filtroAnotado.mesa = $("anotado-mesa").value; if (estado) pintarAnotado(); });
+        $("anotado-quitar").addEventListener("click", () => { filtroAnotado = { grupo: "", mesa: "" }; if (estado) pintarAnotado(); });
+        let vueltaLeer = 0;
+        setInterval(() => { if (document.hidden) return; if (liviano() && (vueltaLeer++ % 2)) return; if (estado && sinNadaPendiente()) leer(true); }, REFRESCO_MS);
         // Pareo Integral: la pregunta liviana (en el modo liviano, una vuelta sí y otra no).
         let vueltaPareo = 0;
         setInterval(() => { if (document.hidden || !esPareo()) return; if (liviano() && (vueltaPareo++ % 2)) return; revisarPareo(); }, PAREO_MS);
         setInterval(() => { if (!document.hidden) consultarAvisos(); }, AVISOS_MS);
         // Fair Play: cada 20 s; en el modo liviano, cada 40 s (una vuelta sí y otra no).
         let vueltaFp = 0;
-        setInterval(() => { if (document.hidden) return; if (liviano() && (vueltaFp++ % 2)) return; cargarFairPlay(); }, 20000);
+        setInterval(() => { if (document.hidden) return; if (liviano() && (vueltaFp++ % 3)) return; cargarFairPlay(); }, 20000);
         // «Mis mesas en vivo»: solo aparece si la organización conectó la transmisión privada sin atraso.
         if (window.CentroamericanoArbitroVivo) {
             window.CentroamericanoArbitroVivo.iniciar({ token, boton: $("ver-vivo"), alAlertar: alertaDeTablas, alActualizar: alActualizarVivo,

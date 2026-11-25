@@ -53,30 +53,31 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # forma confiable por convención de nombre — sí se puede, y ya se hizo,
 # revisando el patrón de cada archivo antes de escribir esta lista.
 PAGINAS = [
-    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "arbitraje.html", "asistencia.html",
+    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "metropolitano-organizacion.html", "arbitraje.html", "asistencia.html",
     "cartas.html",
     "ciegos.html", "clases.html", "cobros.html", "mensualidades.html", "concentracion.html",
     "configuracion.html", "crazyhouse.html", "cuatro-jugadores.html",
     "duelo.html", "estandar.html", "formularios.html", "ilumina-tablero.html",
     "informes.html", "inscripciones.html", "sala-admin.html", "juegos.html", "competir.html",
-    "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
+    "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "mis-partidas.html", "reloj-practica.html", "diagnostico-asesores.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
     "examen.html", "examenes.html",
     "planes.html", "proyecto.html", "cuestionarios.html", "tablero-preguntas.html", "maestros-dijeron.html", "cuestionario-tarea.html", "racha-tactica.html", "reportes.html", "sesion.html",
     "coordinacion.html", "subgrupos.html", "alumno-nuevo.html", "tareas.html", "temporada.html",
     "informe-mensual.html", "supervision.html", "supervisor.html", "academias.html", "tablero-academias.html", "prospectos.html", "premios-academia.html",
     "novedades.html", "repasar-clases.html", "audios-clases.html", "camaras.html",
     "tienda.html", "accesos.html",
-    "licencias.html", "mis-arbitros.html", "arbitro.html", "seleccion-codicader.html", "desempates.html", "variacion-elo.html", "normas-titulo.html", "acta-jde.html", "mesa-arbitro.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
+    "licencias.html", "mis-arbitros.html", "arbitro.html", "seminario.html", "seminarios-admin.html", "seleccion-codicader.html", "desempates.html", "variacion-elo.html", "normas-titulo.html", "acta-jde.html", "mesa-arbitro.html", "jdn-comites.html", "universidades.html", "torneos-universitarios.html", "jdn-proyeccion.html", "arbitros-cr.html",
     "encuesta-profesor.html", "satisfaccion.html", "encuestas-curso.html",
-    "justificaciones.html",
+    "justificaciones.html", "ayuda.html",
     "preparacion-rivales.html", "plan-rival.html", "libreta-torneos.html",
+    "historia-ajedrez.html",
     "torneo.html", "torneos.html", "variante.html", "relevo.html", "partida-perdida.html",
     "entreno/4x4.html", "entreno/aprender.html", "entreno/aprende-a-jugar.html", "entreno/coordenadas.html",
     "entreno/desafios.html", "entreno/estudio.html", "entreno/index.html",
     "entreno/mates.html", "entreno/practicas.html", "entreno/temas.html",
     "entreno/visualizacion.html", "entreno/aperturas.html", "entreno/sin-internet.html",
     "entreno/precision-posicional.html", "entreno/tipos.html", "entreno/finales.html",
-    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html",
+    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/oido.html",
     "sonar.html", "batalla-naval.html", "ajedrez-4x8.html",
     "cursos/academia/aperturas-y-defensas.html",
     "cursos/academia/arbitro-nacional.html",
@@ -121,8 +122,10 @@ JUEGO_AVISO_FIN = "<!-- juego-aviso: fin -->"
 #     de ella y no se podía apretar. No daba ningún error —se veía perfecto— y
 #     lo habría descubierto quien quisiera comprar. Encima, "0 alumnos en
 #     línea" no tiene nada que decir en una página de venta.
-SIN_BURBUJA = {"sesion.html", "examen.html", "tienda.html", "arbitro.html"}
-# arbitro.html es el panel de una cuenta de árbitro, que no es de la Academia:
+SIN_BURBUJA = {"sesion.html", "examen.html", "tienda.html", "arbitro.html", "seminario.html"}
+# arbitro.html es el panel de una cuenta de árbitro, que no es de la Academia
+# (y seminario.html, la página de un seminario de arbitraje, la abre gente de
+# afuera con esa misma cuenta):
 # no tiene profesor a quien anunciarse, ni partidas, ni avisos del profe. Ver
 # «Las cuentas de árbitro» en docs/decisiones/permisos-y-roles.md.
 
@@ -139,7 +142,7 @@ SOLO_ANUNCIA = {"sesion.html"}
 # te asignó una partida en Juegos" no tiene nada que ver con la clase en vivo
 # que ya ocupa esa pantalla — la única razón por la que sesion.html no lleva
 # burbuja es que YA tiene su propia lista de conectados, y eso no aplica acá.
-SIN_JUEGO_AVISO = {"examen.html", "arbitro.html"}
+SIN_JUEGO_AVISO = {"examen.html", "arbitro.html", "seminario.html"}
 
 # El control del acceso (js/acceso-vigente.js) va en todas menos dos, y las dos
 # por lo mismo: son las que alguien con el acceso vencido TIENE que poder abrir.
@@ -221,7 +224,7 @@ AYUDA_GUIA = {
     "alumno-nuevo.html": "empezar",
     "cuestionarios.html": "clase-en-vivo", "tablero-preguntas.html": "clase-en-vivo", "maestros-dijeron.html": "clase-en-vivo",
     "proyecto.html": "planes",
-    "cuaderno.html": "informes", "libreta-torneos.html": "informes",
+    "cuaderno.html": "informes", "libreta-torneos.html": "informes", "mis-partidas.html": "informes",
     "calendario.html": "tareas",
     "preparacion-rivales.html": "juegos",
     "repasar-clases.html": "archivos",
@@ -357,7 +360,7 @@ def juego_aviso(ruta):
 # antitrampa evita. El aviso lo ve al salir del examen, en la página que abra.
 AVISO_PROFE_INICIO = "<!-- aviso-profe: inicio -->"
 AVISO_PROFE_FIN = "<!-- aviso-profe: fin -->"
-SIN_AVISO_PROFE = {"examen.html", "arbitro.html"}
+SIN_AVISO_PROFE = {"examen.html", "arbitro.html", "seminario.html"}
 
 
 def poner_aviso_profe(ruta, s):
@@ -501,7 +504,7 @@ def guardia():
     login solo acepta un `next` que termine en .html, así que se le devuelve
     la extensión. El login va con ruta absoluta por lo mismo: una relativa
     cambiaría con la profundidad de la carpeta."""
-    return (GUARDIA_INICIO + "<script>(function(){try{if(window.sb||localStorage.getItem("
+    return (GUARDIA_INICIO + "<script>(function(){document.documentElement.setAttribute('data-academia','');try{if(window.sb||localStorage.getItem("
             + json.dumps("sb-" + proyecto_supabase() + "-auth-token") + "))return;}catch(e){return;}"
             + "try{window.stop()}catch(e){}"
             + "var p=location.pathname.replace(/^\\/+/,'');"
@@ -656,6 +659,8 @@ NOMBRE_Y_PADRE = {
     "gafetes.html": ("Creación de gafetes", "admin.html"),
     "metropolitano-inscritos.html": ("Inscritos al Metropolitano 2026", "admin.html"),
     "metropolitano-acreditacion.html": ("Acreditación del Metropolitano 2026", "metropolitano-inscritos.html"),
+    # La usa el equipo organizador (profesores que no administran): cuelga del panel.
+    "metropolitano-organizacion.html": ("Organización del Metropolitano 2026", "clases.html"),
     "admin-pareo.html": ("Moderación de Pareo Integral", "admin.html"),
     "inscripciones.html": ("Inscripciones a torneos", "admin.html"),
     "sala-admin.html": ("Sala de arena", "admin.html"),
@@ -675,6 +680,9 @@ NOMBRE_Y_PADRE = {
     "logros.html": ("Logros", "clases.html"),
     "puntos-tienda.html": ("Tienda de puntos", "clases.html"),
     "cuaderno.html": ("Mi cuaderno", "clases.html"),
+    "mis-partidas.html": ("Mis partidas", "clases.html"),
+    "reloj-practica.html": ("Reloj de práctica", "clases.html"),
+    "diagnostico-asesores.html": ("Diagnóstico del curso", "clases.html"),
     "calendario.html": ("Mi calendario", "clases.html"),
     "reto-ejercicios.html": ("Retos de ejercicios", "competir.html"),
     "partidas.html": ("Archivos", "clases.html"),
@@ -706,7 +714,9 @@ NOMBRE_Y_PADRE = {
     "accesos.html": ("Accesos y cupos", "clases.html"),
     "licencias.html": ("Licencias de herramientas", "clases.html"),
     "mis-arbitros.html": ("Mis árbitros", "clases.html"),
-    "arbitro.html": ("Mis herramientas", "clases.html"),
+    "arbitro.html": ("Panel de arbitraje", "clases.html"),
+    "seminario.html": ("Seminario de arbitraje", "clases.html"),
+    "seminarios-admin.html": ("Seminarios de arbitraje", "admin.html"),
     "seleccion-codicader.html": ("Selección por parámetros", "clases.html"),
     "desempates.html": ("Desempates explicados", "clases.html"),
     "variacion-elo.html": ("Variación de Elo del torneo", "clases.html"),
@@ -720,10 +730,12 @@ NOMBRE_Y_PADRE = {
     "arbitros-cr.html": ("Árbitros de Costa Rica", "clases.html"),
     "encuesta-profesor.html": ("¿Cómo van tus clases?", "clases.html"),
     "justificaciones.html": ("Justificaciones de ausencia", "clases.html"),
+    "ayuda.html": ("Ayuda", "clases.html"),
     "satisfaccion.html": ("Satisfacción con los profesores", "clases.html"),
     "encuestas-curso.html": ("Encuestas anónimas de cursos", "clases.html"),
     "preparacion-rivales.html": ("Preparación de rivales", "clases.html"),
     "plan-rival.html": ("Tu plan contra un rival", "tareas.html"),
+    "historia-ajedrez.html": ("La historia del ajedrez", "clases.html"),
     "libreta-torneos.html": ("Libreta de torneos", "competir.html"),
     "cuestionario-tarea.html": ("Cuestionario", "tareas.html"),
     "torneos.html": ("Torneos", "competir.html"),
@@ -765,6 +777,7 @@ NOMBRE_Y_PADRE = {
     "entreno/tipos.html": ("Habilidades", "clases.html"),
     "entreno/finales.html": ("Finales contra la máquina", "clases.html"),
     "entreno/memoria.html": ("Memoria", "clases.html"),
+    "entreno/oido.html": ("De oído", "clases.html"),
     "entreno/estilo.html": ("Tu estilo de juego", "clases.html"),
     "cursos/academia/index.html": ("Mis cursos", "clases.html"),
 }
@@ -868,6 +881,29 @@ def poner_atajo(ruta, s):
             + ATAJO_FIN + s[cierre:])
 
 
+# Los enlaces «Más detalle en la guía» de ayuda.html (y de cualquier página
+# que los use) van por el `id` del capítulo: `<a data-capitulo="tareas" …>`.
+# El número del ancla se escribe acá, con la misma cuenta que el «?», así que
+# reordenar la guía no deja un enlace apuntando al capítulo de al lado, y un
+# `id` que no existe hace fallar el script. Ver «La ayuda de la Academia, una
+# parte por rol» en docs/decisiones/cuentas-y-formularios.md.
+CAPITULO_RE = re.compile(r'<a data-capitulo="([a-z0-9-]+)" href="[^"]*"')
+
+
+def poner_capitulos(ruta, s):
+    global CAPITULOS
+    if CAPITULOS is None:
+        CAPITULOS = capitulos_de_la_guia()
+    arriba = "../" * ruta.count("/")
+
+    def cambiar(m):
+        cap = m.group(1)
+        if cap not in CAPITULOS:
+            raise SystemExit(f"❌ {ruta}: el capítulo «{cap}» no está en herramientas/guia/contenido.json.")
+        return f'<a data-capitulo="{cap}" href="{arriba}guia-del-profesor-accesible.html#cap-{CAPITULOS[cap][0]}"'
+    return CAPITULO_RE.sub(cambiar, s)
+
+
 def procesar(ruta):
     ruta_abs = os.path.join(RAIZ, ruta)
     s = open(ruta_abs, encoding="utf-8").read()
@@ -896,6 +932,7 @@ def procesar(ruta):
     s = poner_marca(ruta, s)
     s = poner_ayuda(ruta, s)
     s = poner_atajo(ruta, s)
+    s = poner_capitulos(ruta, s)
 
     if s != original:
         open(ruta_abs, "w", encoding="utf-8").write(s)

@@ -1,4 +1,4 @@
-// examen-mate: los mates básicos del examen de rango (Caballo), jugados contra el servidor.
+// examen-mate: los finales de los exámenes de rango (Caballo y Alfil), jugados contra el servidor.
 //
 // Una pregunta de mate («da mate con la dama y el rey en menos de 2 minutos»)
 // no se contesta con una jugada: se juega una partida contra el rey solo. Si
@@ -6,15 +6,28 @@
 // consola. Por eso pasa por acá:
 //   - recibe cada jugada del alumno y la valida con chess.js (la misma 0.10.3
 //     del sitio);
-//   - contesta con la defensa del rey: para la dama, la distancia EXACTA al
-//     mate (FinalesDTM, se calcula en 0,3 s) y el rey elige la que más tarda;
-//     para las dos torres, la heurística de «Con lo justo»
-//     (TiposReglas.defensaRey), porque esa tabla tarda 19 s. Las dos vienen de
-//     _compartido/defensa-mate.js, que arma herramientas/defensa-mate-armar.js
-//     desde las fuentes del sitio (una sola copia);
+//   - contesta con la defensa del rey: para la dama y la torre sola, la
+//     distancia EXACTA al mate (FinalesDTM, se calcula en 0,3 s) y el rey
+//     elige la que más tarda; para las dos torres, los dos alfiles y alfil y
+//     caballo, la
+//     heurística de «Con lo justo» (TiposReglas.defensaRey), porque esas
+//     tablas tardan 10-19 s; para rey y peón, la tabla entera de quién gana
+//     (Kpk, 0,15 s) y la defensa de «Rey y peón» (TiposReglasMas.defensaKpk).
+//     Todo viene de _compartido/defensa-mate.js, que arma
+//     herramientas/defensa-mate-armar.js desde las fuentes del sitio (una
+//     sola copia);
 //   - decide si hubo mate o tablas (ahogado, material insuficiente, triple
-//     repetición, 50 jugadas).
-// El reloj de 2 minutos y el estado viven en la base (examen_mate_partidas):
+//     repetición, 50 jugadas). En rey y peón la meta no es el mate sino
+//     coronar: «corona» si la pieza nueva queda viva y sin ahogado, y
+//     «tablas» en cuanto la jugada deja escapar la victoria (lo dice la
+//     tabla), como en Entrenamiento.
+//   - Lucena («krp», examen de Dama o Rey): no hay tabla propia para torres
+//     y peones, así que cada jugada se le pregunta a la tabla de finales de
+//     Lichess (tablebase.lichess.ovh, exacta hasta 7 piezas; solo viaja la
+//     posición). Si la jugada deja de ganar, «tablas»; si corona con el
+//     final todavía ganado, «corona»; el rey negro juega la mejor defensa de
+//     la tabla. Si la tabla no contesta, «anulada»: no le resta al alumno.
+// El reloj de cada final (clave.segundos) y el estado viven en la base (examen_mate_partidas):
 // mate_estado() y mate_registrar() solo las llama esta función, con la clave
 // de servicio, y la base rechaza la jugada que llega tarde o que no sigue a la
 // posición anterior. El resultado entra a examen_respuestas como cualquier
@@ -27,7 +40,10 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Chess } from "npm:chess.js@0.10.3";
-import { FinalesDTM, TiposReglas } from "./defensa-mate.js";
+import { FinalesDTM, Kpk as KpkJs, TiposReglas, TiposReglasMas } from "./defensa-mate.js";
+// kpk.js va encerrado en una función dentro del armado: TypeScript no ve sus funciones.
+// deno-lint-ignore no-explicit-any
+const Kpk = KpkJs as any;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -59,21 +75,27 @@ function sesionAMedias(factores: { status: string }[] | undefined, jwt: string):
 // La posición sin los contadores, para contar repeticiones.
 const clave = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
 
-let tablaDama: { dtm(fen: string): number | null } | null = null;
+const tablas: Record<string, { dtm(fen: string): number | null }> = {};
+let bitsKpk: Uint8Array | null = null;
+function kpk(): Uint8Array {
+  if (!bitsKpk) bitsKpk = Kpk.bits(Kpk.resolver());
+  return bitsKpk!;
+}
 
 // La jugada del rey negro.
 // deno-lint-ignore no-explicit-any
 function defensa(fen: string, final: string): any {
-  if (final === "q") {
-    tablaDama = tablaDama || FinalesDTM.resolver("q");
+  if (final === "kp") return TiposReglasMas.defensaKpk(Chess, kpk(), fen);
+  if (final === "q" || final === "r") {
+    const tabla = tablas[final] = tablas[final] || FinalesDTM.resolver(final);
     const g = new Chess(fen);
     // deno-lint-ignore no-explicit-any
     let mejor: any = null, mejorV = -Infinity;
     for (const m of g.moves({ verbose: true })) {
       g.move(m);
-      // Comerse la dama o ahogarse son tablas: lo mejor para el negro.
+      // Comerse la pieza o ahogarse son tablas: lo mejor para el negro.
       // Si no, la que deja el mate más lejos (dtm 0 = ya no se gana).
-      const d = g.insufficient_material() || g.in_stalemate() ? 0 : tablaDama.dtm(g.fen());
+      const d = g.insufficient_material() || g.in_stalemate() ? 0 : tabla.dtm(g.fen());
       const v = d === 0 ? 1e6 : (d ?? 0);
       g.undo();
       if (v > mejorV) { mejorV = v; mejor = m; }
@@ -81,6 +103,22 @@ function defensa(fen: string, final: string): any {
     return mejor;
   }
   return TiposReglas.defensaRey(Chess, fen);
+}
+
+// La tabla de finales de Lichess (exacta hasta 7 piezas), para los finales
+// con torres y peones que no tienen tabla propia (Lucena, en Dama o Rey).
+// Solo viaja la posición. Devuelve null si no contesta: la pregunta queda
+// anulada, nunca perdida por culpa del servicio.
+// deno-lint-ignore no-explicit-any
+async function tablaLichess(fen: string): Promise<any> {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch("https://tablebase.lichess.ovh/standard?fen=" + encodeURIComponent(fen),
+        { signal: AbortSignal.timeout(4000) });
+      if (r.ok) return await r.json();
+    } catch { /* se reintenta una vez */ }
+  }
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -124,7 +162,24 @@ Deno.serve(async (req) => {
   let rival: any = null;
   if (g.in_checkmate()) resultado = "mate";
   else if (g.in_draw()) resultado = "tablas";   // ahogado, material insuficiente o 50 jugadas
-  else {
+  else if (estado.final === "kp" && mia.promotion) {
+    // Coronó: vale si el rey negro no se come la pieza nueva (el ahogado ya cayó arriba).
+    resultado = g.moves({ verbose: true }).some((m: { to: string }) => m.to === mia.to) ? "tablas" : "corona";
+  } else if (estado.final === "kp" && !TiposReglasMas.kpkGana(kpk(), g.fen())) {
+    resultado = "tablas";                       // dejó escapar la victoria: así son tablas
+  } else if (estado.final === "krp") {
+    // Lucena: la tabla de Lichess juzga cada jugada y elige la defensa (la primera de su lista es la mejor).
+    const t = await tablaLichess(g.fen());
+    if (!t) resultado = "anulada";
+    else if (t.category !== "loss") resultado = "tablas";   // la jugada dejó escapar la victoria
+    else if (mia.promotion) resultado = "corona";            // coronó con el final todavía ganado
+    else {
+      const u = String(t.moves?.[0]?.uci ?? "");
+      rival = u.length >= 4 ? g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }) : null;
+      if (!rival) resultado = "anulada";
+      else if (g.in_draw()) resultado = "tablas";
+    }
+  } else {
     rival = defensa(g.fen(), estado.final);
     if (rival) g.move(rival);
     if (g.in_draw()) resultado = "tablas";      // se comió una pieza, o 50 jugadas
