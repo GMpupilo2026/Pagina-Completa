@@ -295,6 +295,22 @@ ninguna con un error en pantalla:
 Para poner la posición en un tablero de verdad está «dictar» (ver «El dictado:
 la posición pieza por pieza, y la voz más lenta»).
 
+**6. Los diagramas fijos también dicen su posición.** Al revisar, el 24/11/2026,
+si en todos los cursos se puede leer de qué posición se habla, quedaban los
+diagramas FIJOS (`.cp-static`: un dibujo con su pie, sin línea que recorrer;
+hoy los trece de «Desequilibrios de material»). No tienen visor, así que nadie
+contaba su posición: el SVG era una imagen sin nombre y el pie habla de ella
+(«Dama y alfil contra dos alfiles…») sin decir dónde está nada. Era lo único de
+esas lecciones que en Modo Adaptado no se podía leer, y no daba ningún error.
+Ahora `curso-adaptado.js` le pone la misma `.curso-posicion` que a los visores,
+contada con el MISMO `describe()` de `curso-partidas.js` (que por eso se exporta
+en `CursoPartidas.describe`) a partir del `data-fen-actual` que el diagrama ya
+traía escrito para el botón de `sesion.js`. Va en la columna del pie, encima de
+él (primero qué hay, después qué significa), y el SVG queda `aria-hidden`: lo
+que cuenta la posición es el párrafo. Todos los demás cursos con posiciones
+pasan por los dos visores, que ya la contaban; los cursos solo de texto no
+hablan de ninguna posición concreta.
+
 **Lo que decide qué se ve es el CSS** (`html.adaptive-mode` en `css/styles.css`),
 no el JavaScript: así encender y apagar el modo surte efecto al instante, sin
 volver a recorrer el contenido del curso.
