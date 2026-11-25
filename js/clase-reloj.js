@@ -1,4 +1,5 @@
-/* El código de sesion.html.
+/* El código de sesion.html (y RelojPractica, también de reloj-practica.html:
+   el mismo reloj fuera de la clase, ver js/reloj-practica.js).
 
    El reloj de práctica en la clase en vivo (game_state.reloj). Para la Sesión 4
    de «Formación Ajedrez» (uso, configuración y control del reloj): el profe

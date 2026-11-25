@@ -353,6 +353,34 @@ const CONTRASTE = `(sel) => {
     igual("cada toque es una vez: el contador del botón pasa a «2» (sin «×», solo el número) y el nombre accesible dice cuántas van", await p.evaluate(() => [document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"]').getAttribute("aria-label"), document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .sr-only').textContent, document.querySelector('.cam-mesa[data-mesa="2"] .cam-jugador[data-color="negras"] [data-accion="levanto"] .cam-insignia').getAttribute("aria-hidden")]), ["2", "Anotar que Acuña Porras Fabio se levantó de la mesa (van 2)", "Se levantó: 2 veces", "true"]);
     await p.click("#anotado summary");
     igual("queda en la bitácora de la mesa con su hora, dos veces, y dice QUIÉN se levantó (nombre y color) y que fue «Se levantó», no una nota cualquiera", await p.$$eval("#anotado-filas tr", (l) => l.filter((tr) => /se levantó de la mesa/.test(tr.textContent)).map((tr) => [tr.children[1].textContent, tr.children[2].textContent, tr.children[3].textContent])), [["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"], ["2", "Se levantó", "Acuña Porras Fabio (negras) se levantó de la mesa"]]);
+
+    console.log("\n=== Los filtros de lo anotado ===");
+    await p.evaluate(() => { document.getElementById("anotado").open = true; });
+    const filasAnotado = () => p.$$eval("#anotado-filas tr", (l) => l.map((tr) => tr.children[2].textContent.replace(" (anulada)", "")));
+    const botonesFiltro = () => p.$$eval("#anotado-grupos .cam-filtro", (l) => l.map((b) => [b.dataset.grupo, b.textContent.replace(/\s+/g, " ").trim(), b.getAttribute("aria-pressed")]));
+    const todasAnotado = await filasAnotado();
+    const cuantas = (re) => todasAnotado.filter((x) => re.test(x)).length;
+    igual("hay un botón por grupo que tiene líneas, cada uno con su cuenta ESCRITA, y «Todo» va marcado",
+        (await botonesFiltro()).filter((b) => ["", "resultado", "ilegal", "levanto"].includes(b[0])),
+        [["", "Todo (" + todasAnotado.length + ")", "true"], ["resultado", "Resultados (" + cuantas(/^(Resultado|Corrección)/) + ")", "false"], ["ilegal", "Ilegales e irregularidades (" + cuantas(/^(Ilegal|Irregularidad)/) + ")", "false"], ["levanto", "Se levantó (2)", "false"]]);
+    igual("un grupo sin ninguna línea no sale (nadie ha llegado tarde todavía)", (await botonesFiltro()).some((b) => b[0] === "tarde"), false);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="ilegal"]');
+    igual("«Ilegales e irregularidades» deja solo esas (las anuladas también: el registro no se esconde), marca el botón y dice cuántas se ven",
+        [await filasAnotado(), (await botonesFiltro()).filter((b) => b[2] === "true").map((b) => b[0]), await p.textContent("#anotado-cuenta"), await p.$eval("#anotado-quitar", (b) => b.checkVisibility())],
+        [["Irregularidad", "Ilegal", "Ilegal"], ["ilegal"], "Se ven 3 de " + todasAnotado.length + " líneas.", true]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="levanto"]');
+    igual("«Se levantó» deja solo las dos veces que se levantó", await filasAnotado(), ["Se levantó", "Se levantó"]);
+    await p.selectOption("#anotado-mesa", "1");
+    igual("con la mesa 1 elegida no queda ninguna (se levantó el de la mesa 2): lo dice, y la cuenta de cada botón pasa a ser la de esa mesa",
+        [await filasAnotado(), await p.$eval("#anotado-vacio", (x) => [x.checkVisibility(), x.textContent]), (await botonesFiltro()).find((b) => b[0] === "levanto")[1]], [[], [true, "Nada con ese filtro."], "Se levantó (0)"]);
+    await p.click('#anotado-grupos .cam-filtro[data-grupo="resultado"]');
+    igual("y los resultados de la mesa 1 son solo los de la mesa 1", await p.$$eval("#anotado-filas tr", (l) => [l.length > 0, l.every((tr) => tr.children[1].textContent === "1" && /^(Resultado|Corrección)/.test(tr.children[2].textContent))]), [true, true]);
+    await p.click("#anotado-quitar");
+    igual("«Quitar los filtros» vuelve a todo y se esconde", [await filasAnotado(), await p.$eval("#anotado-quitar", (b) => b.checkVisibility()), await p.textContent("#anotado-cuenta"), await p.inputValue("#anotado-mesa")], [todasAnotado, false, "", ""]);
+    const B2 = require("../js/centroamericano-bitacora.js");
+    igual("cada línea cae en un solo grupo: el control de tiempos, la llegada tarde y el comunicado no son «notas» cualquiera",
+        [{ tipo: "correccion" }, { tipo: "irregularidad" }, { tipo: "nota", articulo: "Control de tiempos" }, { tipo: "nota", texto: "Control de tiempos de la mesa 7 · Blancas" }, { tipo: "nota", articulo: "Llegó tarde" }, { tipo: "nota", articulo: "Levantó" }, { tipo: "nota", articulo: "Comunicado" }, { tipo: "nota", texto: "Se fue la luz" }, { tipo: "incidencia" }].map(B2.grupoDe),
+        ["resultado", "ilegal", "tiempo", "tiempo", "tarde", "levanto", "comunicado", "nota", "nota"]);
     await p.click(acc(2, "negras", "anular-levanto"));
     await p.waitForSelector("dialog[open]");
     igual("se puede anular la última (por un toque de más): pregunta primero", await p.evaluate(() => /la última vez que se levantó/.test(document.querySelector("dialog[open]").textContent)), true);
@@ -746,6 +774,22 @@ const CONTRASTE = `(sel) => {
     await p.waitForSelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"][data-hecho="si"]');
     igual("la foto sube como JPG de esa mesa, sin decir de qué lado (son las dos juntas), y la cámara se marca con su ✓", await p.evaluate(() => [window.__llamadas.filter((l) => l.body.action === "planilla").map((l) => [l.body.mesa, "lado" in l.body, l.body.ronda, l.body.imagen.startsWith("data:image/jpeg;base64,")]), document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"]').getAttribute("aria-label"), document.querySelector('.cam-mesa[data-mesa="2"] .cam-icono-marca').textContent]),
         [[[2, false, 3, true]], "Cambiar la foto de las planillas de la mesa 2: tiene que salir las dos planillas juntas", "✓"]);
+    // La partida larga: con la foto ya tomada, al lado aparece la camarita «+2» (y después «+3»), que NO reemplaza a la primera.
+    const otra = '.cam-mesa[data-mesa="2"] [data-accion="planilla-mas"]';
+    igual("la mesa sin foto no ofrece agregar otra planilla; la que ya la tiene, sí: «+2», con su nombre entero para el lector de pantalla",
+        [await p.$$eval('.cam-mesa[data-mesa="1"] [data-accion="planilla-mas"]', (l) => l.length), await p.$eval(otra, (b) => [b.textContent.trim(), b.dataset.hoja, b.getAttribute("aria-label"), b.checkVisibility(), b.getBoundingClientRect().width >= 44])],
+        [0, ["+2", "2", "Agregar la foto de la planilla 2 de la mesa 2: la partida siguió en otra planilla (las dos juntas)", true, true]]);
+    for (const hoja of [2, 3]) {
+        const [sel2] = await Promise.all([p.waitForEvent("filechooser"), p.click(otra)]);
+        await sel2.setFiles({ name: "planilla-" + hoja + ".png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+        await p.waitForFunction((h) => window.__planillas.some((x) => x.mesa === 2 && x.lado === "hoja" + h) && !document.querySelector(".cam-iconos-estado"), hoja);
+    }
+    igual("la planilla 2 y la 3 suben con su número y quedan APARTE: la primera foto sigue ahí",
+        await p.evaluate(() => [window.__llamadas.filter((l) => l.body.action === "planilla").map((l) => [l.body.mesa, l.body.hoja === undefined ? 1 : l.body.hoja]), window.__planillas.filter((x) => x.mesa === 2).map((x) => x.lado).sort()]),
+        [[[2, 1], [2, 2], [2, 3]], ["blancas", "hoja2", "hoja3"]]);
+    igual("con las tres, la camarita de al lado vuelve a tomar la tercera (y lo dice), y la de siempre sigue cambiando la primera",
+        await p.evaluate((o) => [document.querySelector(o).textContent.trim(), document.querySelector(o).getAttribute("aria-label"), document.querySelector(o).dataset.hecho, document.querySelector('.cam-mesa[data-mesa="2"] [data-accion="planilla"]').getAttribute("aria-label")], otra),
+        ["3", "Cambiar la foto de la planilla 3 de la mesa 2", "si", "Cambiar la foto de las planillas de la mesa 2: tiene que salir las dos planillas juntas"]);
     igual("mientras falta una mesa, la revisión final no sale", await p.$eval("#revision", (c) => c.hidden), true);
     await p.selectOption("#res-2", "2");
     await p.click(boton(2));
@@ -903,6 +947,40 @@ const CONTRASTE = `(sel) => {
     igual("una ronda anterior: los pareos de entonces con su resultado, en los dos torneos, y la pestaña elegida marcada", await p.evaluate(() => [[...document.querySelectorAll("#mis-pareos .cam-mp-torneo")].map((t) => [...t.querySelectorAll("tbody tr")].map((r) => r.dataset.mesa + ":" + r.children[1].textContent + " – " + r.children[2].textContent + " " + r.children[3].textContent)), document.querySelector('#mis-pareos [data-ronda="1"]').getAttribute("aria-pressed")]),
         [[["1:Pérez Mora, Ana – Rojas Vega, Lía 1-0", "2:Solís Arce, Eva – Mora Cruz, Isa ½-½", "3:Vargas Ríos, Zoe – Núñez Soto, Mía 0-1"], ["5:Castro Vega, Luis – Jiménez Mora, Sofía 0-1", "6:Solano Brenes, Diego – Mora Ugalde, Camila 1-0"]], "true"]);
     igual("dice de cuándo son los datos y los pide a la función con el token, solo leyendo", await p.evaluate(() => [/^Actualizado hace \d+ s$/.test(document.getElementById("mp-estado").textContent), window.__llamadas.filter((l) => l.body.action === "mis_pareos").every((l) => /^[0-9a-f]{64}$/.test(l.body.token) && Object.keys(l.body).sort().join() === "action,token")]), [true, true]);
+
+    // La foto de las planillas de una ronda ANTERIOR, por si al árbitro se le pasó alguna.
+    console.log("\n=== «Mis pareos»: la foto de las planillas de una ronda anterior ===");
+    const camaritas = () => p.evaluate(() => [...document.querySelectorAll("#mis-pareos .cam-mp-torneo")].map((t) => [...t.querySelectorAll('[data-accion="mp-foto"]')].map((b) => b.dataset.mesa + ":" + b.textContent)));
+    igual("en una ronda ya cerrada, cada mesa del torneo de ESTE enlace trae su camarita («Tomar foto»); las del otro enlace, no (cada foto se sube con su enlace)", await camaritas(),
+        [["1:Tomar foto", "2:Tomar foto", "3:Tomar foto"], []]);
+    igual("cada camarita dice de qué mesa, de qué ronda y quién jugó, y la columna tiene su título", await p.evaluate(() => [document.querySelector('#mis-pareos [data-accion="mp-foto"][data-mesa="2"]').getAttribute("aria-label"), [...document.querySelectorAll('#mis-pareos [data-tnr="1529737"] thead th')].map((th) => th.textContent)]),
+        ["Tomar la foto de las dos planillas de la mesa 2, ronda 1 (Solís Arce, Eva contra Mora Cruz, Isa)", ["Mesa", "Blancas", "Negras", "Resultado", "Foto de las planillas"]]);
+    await p.click('#mis-pareos [data-ronda="3"]');
+    igual("la ronda abierta no las trae: sus fotos se toman en la página, mesa por mesa", await camaritas(), [[], []]);
+    await p.click('#mis-pareos [data-ronda="1"]');
+    const antesDeLaFoto = await p.evaluate(() => [window.__planillas.length, window.__llamadas.filter((l) => l.body.action === "planilla").length]);
+    const [selAnt] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="2"]')]);
+    igual("al tocarla, la ventana se cierra para dejarle la pantalla a la cámara", await p.evaluate(() => !document.getElementById("mis-pareos")), true);
+    await selAnt.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForSelector('#mis-pareos[open] [data-accion="mp-foto"][data-mesa="2"][data-hecho="si"]');
+    igual("la foto sube como JPG con SU ronda (la 1, no la abierta) y su mesa", await p.evaluate((n) => window.__llamadas.filter((l) => l.body.action === "planilla").slice(n).map((l) => [l.body.ronda, l.body.mesa, "hoja" in l.body, l.body.imagen.startsWith("data:image/jpeg;base64,")]), antesDeLaFoto[1]), [[1, 2, false, true]]);
+    igual("la ventana vuelve a abrirse en la misma ronda, dice cómo quedó y deja el foco en esa camarita", await p.evaluate(() => [document.querySelector('#mis-pareos [data-ronda="1"]').getAttribute("aria-pressed"), document.getElementById("mp-foto-estado").textContent, document.getElementById("mp-foto-estado").checkVisibility(),
+        document.activeElement.dataset.accion + ":" + document.activeElement.dataset.mesa + ":" + document.activeElement.dataset.hoja]), ["true", "✓ Foto de las planillas de la mesa 2, ronda 1 guardada.", true, "mp-foto:2:1"]);
+    igual("la mesa queda marcada («✓ Cambiar foto») y ofrece la planilla 2, por si la partida siguió en otra hoja; las demás siguen igual", await camaritas(), [["1:Tomar foto", "2:✓ Cambiar foto", "2:+ Planilla 2", "3:Tomar foto"], []]);
+    igual("no toca las fotos de la ronda abierta (las de la página)", await p.evaluate(() => window.__planillas.length), antesDeLaFoto[0]);
+    // la planilla 2 de esa mesa
+    const [selAnt2] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="2"][data-hoja="2"]')]);
+    await selAnt2.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForSelector('#mis-pareos[open] [data-accion="mp-foto"][data-mesa="2"][data-hoja="3"]');
+    igual("la planilla 2 sube con hoja 2 de la misma ronda, y ahora ofrece la 3", [await p.evaluate(() => window.__llamadas.filter((l) => l.body.action === "planilla").slice(-1).map((l) => [l.body.ronda, l.body.mesa, l.body.hoja])[0]), (await camaritas())[0]], [[1, 2, 2], ["1:Tomar foto", "2:✓ Cambiar foto", "2:+ Planilla 3", "3:Tomar foto"]]);
+    // la función la rechaza (esa mesa no jugó esa ronda): se dice con palabras y la mesa no se marca
+    await p.evaluate(() => { window.__fotoAntFalla = true; });
+    const [selAnt3] = await Promise.all([p.waitForEvent("filechooser"), p.click('#mis-pareos [data-accion="mp-foto"][data-mesa="3"]')]);
+    await selAnt3.setFiles({ name: "planilla.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+    await p.waitForFunction(() => { const e = document.getElementById("mp-foto-estado"); return e && /^✗/.test(e.textContent); });
+    igual("si la función la rechaza, lo dice en rojo con palabras y la mesa sigue sin marcar", await p.evaluate(() => [document.getElementById("mp-foto-estado").textContent, document.getElementById("mp-foto-estado").classList.contains("cam-fallo"), document.querySelector('#mis-pareos [data-accion="mp-foto"][data-mesa="3"]').textContent]),
+        ["✗ La mesa 3 no tuvo partida en la ronda 1, o no se pudo leer su pareo. Intenta de nuevo.", true, "Tomar foto"]);
+    await p.evaluate(() => { window.__fotoAntFalla = false; });
     await p.click('#mis-pareos [data-accion="cerrar-mp"]');
     await p.waitForFunction(() => !document.getElementById("mis-pareos"));
     igual("cerrar la quita y devuelve el foco al logo", await p.evaluate(() => document.activeElement && document.activeElement.id), "logo-pareos");
@@ -988,7 +1066,7 @@ const CONTRASTE = `(sel) => {
         await p.evaluate(() => { const bs = [...document.querySelectorAll(".cam-jugador .cam-btn-icono")].filter((b) => b.checkVisibility()); return [bs.length > 0, bs.every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44), bs.every((b) => b.getAttribute("aria-label") && b.title && b.querySelector("svg") && b.querySelector(".sr-only")), [...new Set(bs.map((b) => b.dataset.accion))].sort()]; }),
         [true, true, true, ["anular-ilegal", "anular-irregularidad", "ilegal", "irregularidad", "levanto", "presente"]]);
     igual("la leyenda de arriba explica todos los iconos con su palabra", await p.evaluate(() => [...document.querySelectorAll(".cam-leyenda span:not(.cam-color-punto)")].map((x) => x.textContent)),
-        ["Blancas", "Negras", "Llegó", "No ha llegado", "Jugada ilegal", "Irregularidad (tocó una pieza u otra falta)", "Se levantó de la mesa (cada toque cuenta una vez)", "Anular", "Principal en esta mesa", "Foto de las dos planillas, juntas", "Control de tiempos de la mesa"]);
+        ["Blancas", "Negras", "Llegó", "No ha llegado", "Jugada ilegal", "Irregularidad (tocó una pieza u otra falta)", "Se levantó de la mesa (cada toque cuenta una vez)", "Anular", "Principal en esta mesa", "Foto de las dos planillas, juntas (con «+2» y «+3», las planillas que siguen de una partida larga)", "Control de tiempos de la mesa"]);
     igual("ilegal es un peón tachado (rojo, con relleno y una raya diagonal) e irregularidad es una mano (cuatro trazos): no el triángulo ni la bandera de antes, y la leyenda usa los mismos dibujos", await p.evaluate(() => {
         const il = document.querySelector('.cam-mesa [data-accion="ilegal"] svg'), ir = document.querySelector('.cam-mesa [data-accion="irregularidad"] svg');
         const leyenda = [...document.querySelectorAll(".cam-leyenda svg")];
@@ -2126,6 +2204,113 @@ const CONTRASTE = `(sel) => {
     await q.click('.cam-lp-fila [data-accion="volver-a-leer"]');
     await q.waitForFunction(() => document.querySelector(".cam-lp-fila .cam-lp-titular"), null, { timeout: 120000 });
     igual("«Volver a leer la foto» sí la vuelve a leer", lecturasVision, 2);
+
+    // «Corregir a mano»: las jugadas en un cuadro; cada una se comprueba con chess.js y lo corregido queda marcado ✎
+    const filaLp = q.locator(".cam-lp-fila").first();
+    const cuentaFp = () => q.evaluate(() => window.__llamadas.filter((l) => l.f === "centroamericano-fair-play" && l.body.action === "planilla_guardar").map((l) => l.body.jugadas.length));
+    const enviosAntes = (await cuentaFp()).length;
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    const cuadroMano = filaLp.locator(".cam-lp-mano-cuadro");
+    const textoLeido = await cuadroMano.inputValue();
+    igual("«Corregir a mano» abre un cuadro con las jugadas en español, y el botón dice que está abierto", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), textoLeido.startsWith("1. e4 c6\n2. "), /\n16\. Thf1 Thf8$/.test(textoLeido), await cuadroMano.evaluate((c) => document.activeElement === c && !!document.querySelector('label[for="' + c.id + '"]'))],
+        [true, "true", true, true, true]);
+    await cuadroMano.fill("1. e4 c6 2. Dd9 e5");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    igual("una jugada que no es legal se dice cuál es y no se guarda nada", [await filaLp.locator(".cam-lp-mano-editor [role='alert']").textContent(), await cuadroMano.getAttribute("aria-invalid"), await filaLp.locator(".cam-lp-jugada").count(), await q.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("cam-partida-leida:") === 0).some((k) => !!JSON.parse(localStorage.getItem(k)).original))],
+        ["La jugada 2 de las blancas («Dd9») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar.", "true", 32, false]);
+    await filaLp.locator('[data-accion="cancelar-mano"]').click();
+    igual("«Cancelar» cierra el cuadro sin cambiar nada", [await filaLp.locator(".cam-lp-mano-editor").evaluate((e) => e.checkVisibility()), await filaLp.locator('[data-accion="corregir-a-mano"]').getAttribute("aria-expanded"), await filaLp.locator(".cam-lp-jugada").count()], [false, "false", 32]);
+    // se quita la última jugada: la partida sigue cortada, una jugada antes, y va otra vez a Fair Play
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 31);
+    igual("quitar una jugada la quita, las demás conservan cómo se leyeron, sigue «ilegible» desde ahí y la corregida va otra vez a Fair Play", [await filaLp.locator(".cam-lp-jugada").nth(30).textContent(), await filaLp.locator(".cam-lp-ilegible strong").textContent(), (await cuentaFp()).slice(enviosAntes), lecturasVision],
+        ["Thf1 *", "⚠ Ilegible desde la jugada 16 de las negras.", [31], 2]);
+    // otra partida, con piezas en español y en inglés, sin algunos números y con su resultado
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill("1. e4 e5 2. Ac4 Nc6\nQh5 g6 3... 1/2-1/2");
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 6);
+    igual("lo cambiado sale marcado ✎ (escrito, no solo en color), lo que quedó igual conserva su marca, y con el resultado puesto deja de ser «ilegible»",
+        [await filaLp.locator(".cam-lp-jugada").allTextContents(), await filaLp.locator(".cam-lp-ilegible").count(), (await filaLp.locator(".cam-lp-resumen").textContent()).includes("5 puestas a mano (✎)"), (await filaLp.locator(".cam-lp-leyenda").textContent()).includes("✎ puesta a mano"), await filaLp.locator(".cam-lp-linea").textContent()],
+        [["e4", "e5 ✎ puesta a mano", "Ac4 ✎ puesta a mano", "Cc6 ✎ puesta a mano", "Dh5 ✎ puesta a mano", "g6 ✎ puesta a mano"], 0, true, true, "3… g6 — puesta a mano."]);
+    const [pgnMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-pgn"]').click()]);
+    const pgnManoTexto = fs.readFileSync(await pgnMano.path(), "utf8");
+    igual("el PGN lleva la partida corregida (en inglés), el resultado que se escribió y dice que se corrigió a mano", [/\n1\. e4 e5 2\. Bc4 Nc6 3\. Qh5 g6 1\/2-1\/2\s*$/.test(pgnManoTexto), pgnManoTexto.includes('[Result "1/2-1/2"]'), pgnManoTexto.includes('[Annotator "Leída de la foto de las planillas (mesa 2) y corregida a mano"]'), pgnManoTexto.includes("ilegible")], [true, true, true, false]);
+    const [lecturaMano] = await Promise.all([q.waitForEvent("download"), filaLp.locator('[data-accion="bajar-lectura"]').click()]);
+    const lecturaManoJson = JSON.parse(fs.readFileSync(await lecturaMano.path(), "utf8"));
+    igual("«Descargar la lectura» sigue trayendo lo que salió del lector, y aparte cómo quedó a mano", [lecturaManoJson.partida.jugadas.length, lecturaManoJson.partida.ilegibleDesde, lecturaManoJson.corregidaAMano], [32, 32, { jugadas: ["e4", "e5", "Bc4", "Nc6", "Qh5", "g6"], resultado: "1/2-1/2" }]);
+    igual("en claro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", await (async () => { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); const c = Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro, .cam-lp-fila p") + ")")); await filaLp.locator('[data-accion="cancelar-mano"]').click(); return c >= 4.5; })(), true);
+    if (process.env.CAPTURA) { await filaLp.locator('[data-accion="corregir-a-mano"]').click(); await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-corregir-a-mano.png", fullPage: true }); await filaLp.locator('[data-accion="cancelar-mano"]').click(); }
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector(".cam-lp-fila .cam-lp-titular");
+    igual("lo corregido queda guardado en este navegador: al abrirla otra vez sigue ahí, sin leer la foto", [await filaLp.locator(".cam-lp-jugada").count(), lecturasVision], [6, 2]);
+    await filaLp.locator('[data-accion="deshacer-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
+    igual("«Volver a lo leído de la foto» deja la partida como la leyó el lector, sin gastar otra lectura, y la manda otra vez a Fair Play", [await filaLp.locator(".cam-lp-ilegible strong").textContent(), await filaLp.locator('[data-accion="deshacer-mano"]').count(), await filaLp.locator(".cam-lp-mano").count(), lecturasVision, (await cuentaFp()).slice(enviosAntes)],
+        ["⚠ Ilegible desde la jugada 17 de las blancas.", 0, 0, 2, [31, 32]]);
+    // «Aprobar y publicar»: ahí mismo, en el cuadro de corregir, y solo en los torneos de Pareo Integral; la partida va por la función de la base a la cola de Pareo
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("en un torneo de chess-results el cuadro de corregir no trae «Aprobar y publicar» (no tiene página de Pareo Integral donde salir)", [await filaLp.locator('[data-accion="aprobar-pgn"]').count(), await filaLp.locator(".cam-lp-aprobar").count(), await filaLp.locator('[data-accion="corregir-a-mano"]').textContent(), await filaLp.locator('[data-accion="guardar-mano"]').textContent()], [0, 0, "Corregir a mano", "Guardar la corrección"]);
+    await filaLp.locator('[data-accion="cancelar-mano"]').click();
+    const PAREO_ID = "316d073e-54fb-41f5-83b3-80e308504918";
+    await q.evaluate((id) => { Object.assign(window.__torneos.find((t) => t.tnr === "1529733"), { fuente: "pareo", pareo_id: id }); window.__publicados.push({ id, datos: { mesaInicial: 2, rondas: [{ mesas: [] }, { mesas: [] }, { mesas: [{ b: "a", n: "b" }] }] } }); }, PAREO_ID);
+    // la página vuelve a leer los torneos al cambiar de modo: ida y vuelta por «Modo ensayo»
+    const releerTorneos = async () => { for (let i = 0; i < 2; i++) { await q.evaluate(() => document.getElementById("modo-ensayo").click()); await q.waitForTimeout(700); } await q.waitForSelector("#planillas tr.cam-pl-fila"); };
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click(); else for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForSelector(".cam-lp-fila .cam-lp-aprobada-estado");
+    const botonAprobar = filaLp.locator('[data-accion="aprobar-pgn"]');
+    igual("en un torneo de Pareo Integral dice que todavía no la ve el público y dónde se aprueba, trae el enlace a la página pública, y el botón de aprobar no anda suelto: está en el cuadro de corregir",
+        [await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await filaLp.locator('[data-accion="ver-pagina-torneo"]').getAttribute("href"), await filaLp.locator('[data-accion="corregir-a-mano"]').textContent(), await botonAprobar.isVisible(), await filaLp.locator(".cam-lp-aprobar button").count()],
+        ["Todavía no está aprobada: el público no la ve. Se aprueba en «Corregir y aprobar», con las jugadas a la vista.", "torneos-pareo.html#t=" + PAREO_ID + "&v=rondas", "Corregir y aprobar", false, 0]);
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("al abrir el cuadro de corregir, ahí mismo está «Aprobar y publicar», junto a guardar sin publicar y cancelar", [await botonAprobar.isVisible(), await filaLp.locator(".cam-lp-mano-editor button").allTextContents()], [true, ["Aprobar y publicar", "Guardar sin publicar", "Cancelar"]]);
+    await cuadroMano.fill("1. e4 c6 2. Dd9 e5");
+    await botonAprobar.click();
+    igual("con una jugada que no es legal en el cuadro, no pregunta ni manda nada: dice cuál es", [await filaLp.locator(".cam-lp-mano-editor [role='alert']").textContent(), await q.locator("dialog[open]").count(), await q.evaluate(() => (window.__aprobadas || []).length)],
+        ["La jugada 2 de las blancas («Dd9») no es legal en esa posición. No se guardó nada: corrígela y vuelve a guardar.", 0, 0]);
+    await cuadroMano.fill(textoLeido);
+    await botonAprobar.click();
+    await q.waitForSelector("dialog[open]");
+    igual("antes de publicar pregunta, con la mesa y los jugadores, y avisa que está incompleta; el botón dice lo que hace", await q.evaluate(() => { const d = document.querySelector("dialog[open]"); return [d.textContent.includes("mesa 2 (Harvey Ian vs Acuña Porras Fabio, ronda 3)"), d.textContent.includes("a la vista del público"), d.textContent.includes("Está incompleta: llega hasta la jugada 16 de las negras."), [...d.querySelectorAll("button")].map((b) => b.textContent.trim()).filter((t) => /Aprobar|Todav/.test(t))]; }),
+        [true, true, true, ["Todavía no", "Aprobar y publicar"]]);
+    await q.locator("dialog[open] button", { hasText: "Todavía no" }).click();
+    igual("«Todavía no» no manda nada y deja el cuadro abierto, como estaba", [await q.evaluate(() => (window.__aprobadas || []).length), await botonAprobar.isVisible()], [0, true]);
+    await q.evaluate(() => { window.__aprobarFalla = "Ese torneo no es de tu evento"; });
+    await botonAprobar.click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /No se pudo aprobar/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    igual("si la base la rechaza, lo dice con su motivo y no queda como aprobada", [await filaLp.locator(".cam-lp-aprobada-estado").textContent(), await q.evaluate(() => Object.keys(localStorage).filter((k) => k.indexOf("cam-partida-leida:") === 0).some((k) => !!JSON.parse(localStorage.getItem(k)).aprobada))], ["No se pudo aprobar: Ese torneo no es de tu evento. No se publicó nada.", false]);
+    await q.evaluate(() => { window.__aprobarFalla = null; });
+    // se corrige y se aprueba en un solo paso: lo que está en el cuadro (una jugada menos) es lo que se guarda y lo que se publica
+    const enviosFp = (await cuentaFp()).length;
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    await cuadroMano.fill(textoLeido.replace(/ Thf8$/, ""));
+    await botonAprobar.click();
+    await q.locator("dialog[open] button", { hasText: "Aprobar y publicar" }).click();
+    await q.waitForFunction(() => /Va en camino/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    const aprobada = await q.evaluate(() => window.__aprobadas[window.__aprobadas.length - 1]);
+    igual("al aprobar desde el cuadro, lo corregido queda guardado (y va a Fair Play) y la base recibe el torneo, la ronda, la mesa física y ESE PGN (con los jugadores, sin las marcas de «dudosa»)",
+        [aprobada.p_tnr, aprobada.p_ronda, aprobada.p_mesa, aprobada.p_pgn.includes('[White "Harvey Ian"]'), /\n1\. e4 c6 /.test(aprobada.p_pgn), /16\. Rhf1 \{/.test(aprobada.p_pgn.replace(/\s+/g, " ")), aprobada.p_pgn.includes("{dudosa}"), await filaLp.locator(".cam-lp-jugada").count(), (await cuentaFp()).slice(enviosFp)], ["1529733", 3, 2, true, true, true, false, 31, [31]]);
+    igual("queda «aprobada» y dice que va en camino a Pareo Integral", /^✓ Aprobada .*Va en camino: Pareo Integral la toma/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), true);
+    // el Pareo del principal la tomó y la publicó: mesa física 2 con mesa inicial 2 → la primera de la ronda 3
+    await q.evaluate((pgn) => { window.__publicados[0].datos.rondas[2].mesas[0].pgn = pgn; }, aprobada.p_pgn);
+    for (let i = 0; i < 2; i++) await botonPgn(2).click();
+    await q.waitForFunction(() => /Ya está en Pareo Integral/.test((document.querySelector(".cam-lp-aprobada-estado") || {}).textContent || ""));
+    igual("cuando ya salió en el torneo publicado, lo dice (y sigue aprobada al abrirla otra vez)", /^✓ Aprobada .*Ya está en Pareo Integral y en la página pública del torneo\.$/.test(await filaLp.locator(".cam-lp-aprobada-estado").textContent()), true);
+    await filaLp.locator('[data-accion="corregir-a-mano"]').click();
+    igual("en claro, el cuadro con «Aprobar y publicar», el estado de la aprobación y su enlace dan 4,5:1 o más", Math.min(...await q.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-aprobada-estado, .cam-lp-aprobar a, .cam-lp-mano-editor button, .cam-lp-mano-editor p") + ")")) >= 4.5, true);
+    if (process.env.CAPTURA) { await filaLp.scrollIntoViewIfNeeded(); await q.screenshot({ path: process.env.CAPTURA + "-aprobar-pgn.png", fullPage: true }); }
+    // si después se corrige sin publicar, lo publicado es lo anterior: lo dice y manda a aprobar otra vez
+    await cuadroMano.fill(textoLeido);
+    await filaLp.locator('[data-accion="guardar-mano"]').click();
+    await q.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-jugada").length === 32);
+    igual("si la partida cambia después de aprobarla («Guardar sin publicar»), dice que el público ve la anterior y dónde aprobarla otra vez", await filaLp.locator(".cam-lp-aprobada-estado").textContent(), "⚠ La partida cambió después de aprobarla: lo que ve el público es la versión anterior. Para publicar esta, apruébala otra vez en «Corregir y aprobar».");
+    await q.evaluate(() => { const t = window.__torneos.find((x) => x.tnr === "1529733"); delete t.fuente; delete t.pareo_id; });
+    await releerTorneos();
+    if (!(await q.locator(".cam-lp-fila").count())) await botonPgn(2).click();
     await botonPgn(2).click();
     await q.evaluate(() => { document.getElementById("drive-conectar-caja").open = true; });
     await q.fill("#drive-url", "https://script.google.com/macros/s/" + "A".repeat(30) + "/exec");
@@ -2410,10 +2595,50 @@ const CONTRASTE = `(sel) => {
     await o.p.waitForSelector("#planillas tr");
     for (const n of [0, 1]) await o.p.locator("#planillas tr.cam-pl-fila").nth(n).locator('[data-accion="generar-pgn"]').click();
     await o.p.waitForFunction(() => document.querySelectorAll(".cam-lp-fila .cam-lp-titular").length === 2, null, { timeout: 120000 });
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    await o.p.fill(".cam-lp-mano-cuadro", "1. e4 e5 2. Cf3");
+    await o.p.click('.cam-lp-fila [data-accion="guardar-mano"]');
+    await o.p.waitForSelector(".cam-lp-fila .cam-lp-mano");
+    await o.p.locator('.cam-lp-fila [data-accion="corregir-a-mano"]').click();
+    igual("en oscuro, lo puesto a mano y el cuadro de corregir dan 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-mano, .cam-lp-mano-editor label, .cam-lp-mano-editor p, .cam-lp-mano-cuadro") + ")")) >= 4.5, true);
     igual("en oscuro, la partida (de la foto y de la transmisión: lo marcado, el aviso de ilegible, el texto) da 4,5:1 o más", Math.min(...await o.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify(".cam-lp-jugada, .cam-lp-ilegible, .cam-lp-ilegible strong, .cam-lp-linea, .cam-lp-num, .cam-lp-nota, .cam-lp-titular, .cam-lp-leyenda, .cam-lp-fuente, .cam-lp-fila p, .cam-lp-enlace") + ")")) >= 4.5, true);
     if (process.env.CAPTURA) { await o.p.locator(".cam-lp-fila").first().scrollIntoViewIfNeeded(); await o.p.screenshot({ path: process.env.CAPTURA + "-leer-partida-oscuro.png", fullPage: true }); }
     if (process.env.CAPTURA) { await o.p.click("#pest-ronda"); await o.p.screenshot({ path: process.env.CAPTURA + "-organizacion-oscuro.png", fullPage: true }); }
     await o.ctx.close();
+
+    console.log("\n=== La partida larga: la planilla 2 en «Planillas y Drive» y «Generar PGN» con las dos fotos ===");
+    {
+        const LARGA = require("./lib/partida-larga").partidaLarga(require("chess.js").Chess);
+        const l = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { ancho: 1100 });
+        await l.p.waitForSelector(".cam-pedido");
+        // Vision de mentira: la primera foto que se le manda es la planilla 1 (jugadas 1 a 60) y la segunda, la que sigue
+        const fotosLargas = [palabrasDePlanillas([LARGA.hoja1, LARGA.hoja1], { giro: 2 }), palabrasDePlanillas([LARGA.hoja2, LARGA.hoja2], { giro: -1 })];
+        let leidas = 0;
+        await l.ctx.route("**/functions/v1/ocr-scoresheet", (rr) => rr.fulfill({ contentType: "application/json", body: JSON.stringify({ words: fotosLargas[Math.min(leidas++, 1)] }) }));
+        await simularLichess(l.p, []);
+        await l.p.evaluate(() => window.__planillas.push(Object.assign({}, window.__planillas[0], { id: "pl1b", lado: "hoja2", ruta: "1529733/ronda-3/mesa-2-planillas-2.jpg", subida: new Date().toISOString(), drive_ok: false })));
+        await l.p.click("#pest-planillas");
+        await l.p.waitForSelector("#planillas tr.cam-pl-fila");
+        igual("la planilla 2 sale en su fila, debajo de la primera, con su etiqueta escrita y los mismos jugadores; solo la primera lleva «Generar PGN»",
+            await l.p.$$eval("#planillas tr.cam-pl-fila", (f) => f.map((tr) => [tr.children[2].textContent, tr.children[3].textContent, [...tr.lastElementChild.querySelectorAll("button")].map((b) => b.textContent)])),
+            [["2", "Harvey Ian vs Acuña Porras Fabio", ["Ver", "Generar PGN"]], ["2", "Harvey Ian vs Acuña Porras FabioPlanilla 2 (sigue la partida)", ["Ver"]], ["3", "Hopkins John vs Baquero Graterol", ["Ver", "Generar PGN"]]]);
+        igual("la etiqueta «Planilla 2» se lee: 4,5:1 o más", Math.min(...await l.p.evaluate("(" + CONTRASTE + ")(" + JSON.stringify("#planillas .cam-chip[data-hoja]") + ")")) >= 4.5, true);
+        await l.p.locator("#planillas tr.cam-pl-fila").nth(1).locator('[data-accion="ver-foto"]').click();
+        await l.p.waitForSelector("dialog.cam-dialogo[open] img");
+        igual("«Ver» de la planilla 2 abre SU foto y lo dice", await l.p.evaluate(() => [window.__llamadas.filter((x) => x.foto).map((x) => x.foto).pop(), document.querySelector("dialog.cam-dialogo img").alt]),
+            ["centroamericano-planillas/1529733/ronda-3/mesa-2-planillas-2.jpg", "Foto de las dos planillas de la mesa 2 (planilla 2, la continuación): Harvey Ian vs Acuña Porras Fabio"]);
+        await l.p.click("dialog.cam-dialogo [data-accion='cerrar']");
+        await l.p.waitForFunction(() => [...document.querySelectorAll(".cam-lp-fuente")].every((x) => x.dataset.fuente && x.dataset.fuente !== "buscando"));
+        await l.p.locator("#planillas tr.cam-pl-fila").nth(0).locator('[data-accion="generar-pgn"]').click();
+        await l.p.waitForSelector(".cam-lp-fila .cam-lp-titular", { timeout: 180000 });
+        igual("«Generar PGN» lee las dos fotos (una lectura por foto) y dice que son planillas seguidas", [leidas, /126 medias jugadas/.test(await l.p.textContent(".cam-lp-fila .cam-lp-titular")), /2 planillas seguidas: la partida continúa de una a la otra/.test(await l.p.textContent(".cam-lp-fila"))], [2, true, true]);
+        const ES_ = { K: "R", Q: "D", R: "T", B: "A", N: "C" };
+        const enPagina = await l.p.evaluate(() => { const js = [...document.querySelectorAll(".cam-lp-fila .cam-lp-jugada")]; const j = js[120]; return [js.length, j && j.dataset.ply, j && j.closest("li").querySelector(".cam-lp-num").textContent, j && j.firstChild.textContent]; });
+        igual("la partida sale entera: las 126 medias jugadas, y el renglón 1 de la planilla 2 es la jugada 61 (no otra jugada 1)",
+            enPagina, [126, "120", "61.", LARGA.sanes[120].replace(/^[KQRBN]/, (x) => ES_[x])]);
+        igual("sin errores en la página", l.errores, []);
+        await l.ctx.close();
+    }
 
     await browser.close();
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");

@@ -170,7 +170,24 @@ console.log("\n=== Antes de la ronda, planillas y finalizar: lo que hace cumplir
 igual("«guardar» exige la lista previa completa de ESA ronda (los dos pasos) y responde 409 antes de tocar chess-results", [/const PASOS = \["relojes", "tableros"\]/.test(mesa), cuerpoDe("guardar").indexOf("centroamericano_listas") > 0 && cuerpoDe("guardar").indexOf("centroamericano_listas") < cuerpoDe("guardar").indexOf("guardarYComprobar"), /faltan\.length\) return json\(.*409/.test(cuerpoDe("guardar"))], [true, true, true]);
 igual("la lista es paso a paso: el siguiente no se aprueba sin el anterior, y el paso tiene que ser uno de la lista", [/PASOS\.slice\(0, i\)\.some\(\(x\) => !ok\.includes\(x\)\)\) return json\([^)]*409/.test(cuerpoDe("lista")), /PASOS\.indexOf\(paso\)/.test(cuerpoDe("lista")) && /i < 0\) return json\([^)]*400/.test(cuerpoDe("lista"))], [true, true]);
 igual("«planilla»: la mesa tiene que ser de su rango (403), solo JPG con tope de tamaño, y el enfrentamiento sale de chess-results", [/enRango\(mesa\)/.test(cuerpoDe("planilla")) && /403/.test(cuerpoDe("planilla")), /image\\\/jpeg;base64/.test(cuerpoDe("planilla")) && /MAX_IMAGEN/.test(cuerpoDe("planilla")), cuerpoDe("planilla").indexOf("leerCompartida") > 0 && /const jugador = m\.blancas, rival = m\.negras/.test(cuerpoDe("planilla"))], [true, true, true]);
-igual("«planilla» es UNA foto por mesa con las dos planillas juntas: no pide el lado, guarda con lado «blancas», la ruta termina en «-planillas.jpg» y al Drive va como «ambas»", [/cuerpo\.lado/.test(cuerpoDe("planilla")), /lado: "blancas"/.test(cuerpoDe("planilla")), /mesa-" \+ mesa \+ "-planillas\.jpg"/.test(cuerpoDe("planilla")), /lado: "ambas"/.test(cuerpoDe("planilla"))], [false, true, true, true]);
+igual("«planilla» es UNA foto por mesa con las dos planillas juntas: no pide el lado, guarda con lado «blancas», la ruta termina en «-planillas.jpg» y al Drive va como «ambas»", [/cuerpo\.lado/.test(cuerpoDe("planilla")), /const lado = hoja === 1 \? "blancas" : "hoja" \+ hoja;/.test(cuerpoDe("planilla")), /mesa-" \+ mesa \+ "-planillas" \+ \(hoja === 1 \? "" : "-" \+ hoja\) \+ "\.jpg"/.test(cuerpoDe("planilla")), /lado: "ambas"/.test(cuerpoDe("planilla"))], [false, true, true, true]);
+igual("«planilla» acepta también una ronda ANTERIOR a la abierta (la de «Mis pareos»), nunca una que todavía no existe (409); quiénes jugaron sale del pareo de ESA ronda, y la foto se guarda con su ronda (la ruta, la fila y el Drive)",
+  [/const esAnterior = Number\.isInteger\(ronda\) && ronda >= 1 && ronda < p\.ronda;/.test(cuerpoDe("planilla")), /p\.ronda !== ronda && !esAnterior\)\) return json\([^;]*409\)/.test(cuerpoDe("planilla")),
+    /esAnterior \? await mesaDeRondaAnterior\(ronda, mesa, p\) : p\.mesas\.find/.test(cuerpoDe("planilla")), /"\/ronda-" \+ ronda \+ "\/mesa-"/.test(cuerpoDe("planilla")), /tnr: a\.tnr, ronda, mesa, lado,/.test(cuerpoDe("planilla")),
+    /p\.ronda/.test(cuerpoDe("planilla").slice(cuerpoDe("planilla").indexOf("const jugador = m.blancas")))], [true, true, true, true, true, false]);
+igual("…el pareo de una ronda anterior: con Pareo, del torneo publicado; con chess-results, de lo que guarda Fair Play y, si falta, de la página pública; una mesa sin rival no tuvo partida",
+  [/const mesaDeRondaAnterior = async/.test(mesa), /\.rondas \?\? \[\]\)\[ronda - 1\]/.test(mesa), /from\("centroamericano_fp_partidas"\)\.select\("blancas, negras"\)\.eq\("tnr", a\.tnr\)\.eq\("ronda", ronda\)\.eq\("mesa", mesa\)/.test(mesa),
+    /pareosPublicos\(a\.tnr, ronda, 8000\)\)\.find/.test(mesa), /!sinRival\(blancas\) && !sinRival\(negras\) \? \{ blancas, negras \} : null/.test(mesa)], [true, true, true, true, true]);
+igual("«Mis pareos» dice qué fotos de planillas ya hay en SUS mesas (ronda, mesa y hoja; la foto no viaja) y cuál torneo es el de este enlace",
+  [/const fotosDe = async/.test(mesa), /from\("centroamericano_planillas"\)\.select\("tnr, ronda, mesa, lado"\)/.test(mesa), /f\.mesa >= e\.desde && f\.mesa <= e\.hasta/.test(mesa),
+    /propio: e\.tnr === a\.tnr && e\.desde === a\.mesa_desde && e\.hasta === a\.mesa_hasta, fotos: fotosDelEnlace\(fotosTodas, e\)/.test(cuerpoDe("mis_pareos")), /propio: true, fotos,/.test(cuerpoDe("mis_pareos"))], [true, true, true, true, true]);
+igual("la partida larga: «planilla» admite la hoja 2 y la 3 (no otra), cada una en su fila y su archivo, solo si ya está la anterior (409), y al Drive va con su número",
+  [/hoja !== 1 && hoja !== 2 && hoja !== 3\) return json\([^)]*400/.test(cuerpoDe("planilla")), /cuerpo\.hoja === undefined \|\| cuerpo\.hoja === null \? 1/.test(cuerpoDe("planilla")),
+    /if \(hoja > 1\) \{[\s\S]*?\.eq\("lado", anterior\)[\s\S]*?if \(!count\) return json\(.*, 409\)/.test(cuerpoDe("planilla")),
+    /onConflict: "tnr,ronda,mesa,lado"/.test(cuerpoDe("planilla")), /lado: "ambas", hoja,/.test(cuerpoDe("planilla"))], [true, true, true, true, true]);
+igual("la base admite «hoja2» y «hoja3» sin cambiar la clave única (la función desplegada sigue sirviendo mientras tanto)",
+  [/check \(lado in \('blancas', 'negras', 'hoja2', 'hoja3'\)\)/.test(leer("supabase", "migraciones", "20261122152539_centroamericano_planillas_partida_larga.sql")),
+    /unique|add column/i.test(leer("supabase", "migraciones", "20261122152539_centroamericano_planillas_partida_larga.sql").replace(/^--.*$/gm, ""))], [true, false]);
 // El script del Drive, con un Drive de mentira: carpetas y archivos en memoria.
 {
   const vm = require("vm");
@@ -208,6 +225,17 @@ igual("«planilla» es UNA foto por mesa con las dos planillas juntas: no pide e
   d1.ctx.guardarPlanilla(foto("Sub-18 Femenino", 1, 3));
   d1.ctx.guardarPlanilla(foto("PRUEBA grupo A", 2, 7));
   d1.ctx.guardarPlanilla(foto("Sub-18 Femenino", 1, 3));   // la misma mesa otra vez: la anterior a la papelera
+  {
+    // La partida larga: la hoja 2 y la 3 van aparte, con su número; repetir una hoja manda a la papelera solo esa.
+    const d3 = fabricar();
+    const hoja = (n) => Object.assign(foto("Sub-18 Femenino", 1, 3), n ? { hoja: n } : {});
+    [0, 2, 3, 2, 0].forEach((n) => d3.ctx.guardarPlanilla(hoja(n)));
+    const B = "Planillas Centroamericano / Centroamericano 2026 / Sub-18 Femenino / Ronda 1 / Mesa 03 - Ana vs Beto - Planillas (las dos)";
+    igual("el Drive con una partida larga: la hoja 2 y la 3 quedan al lado de la primera, y volver a tomar una no borra las otras", d3.lineas(), [B + " - hoja 2.jpg", B + " - hoja 3.jpg", B + ".jpg"].sort());
+    let error = "";
+    try { d3.ctx.guardarPlanilla(hoja(4)); } catch (e) { error = e.message; }
+    igual("y una hoja 4 no existe", error, "hoja no válida");
+  }
   igual("el Drive: Planillas Centroamericano / Centroamericano 2026 / <torneo y categoría> / Ronda N / foto; los torneos de ensayo van en «Ensayo (pruebas)»; la misma mesa no queda dos veces",
     d1.lineas(), ["Planillas Centroamericano / Centroamericano 2026 / Sub-18 Femenino / Ronda 1 / Mesa 03 - Ana vs Beto - Planillas (las dos).jpg", "Planillas Centroamericano / Ensayo (pruebas) / PRUEBA grupo A / Ronda 2 / Mesa 07 - Ana vs Beto - Planillas (las dos).jpg"]);
   // `reorganizar`: lo que ya estaba con el orden de antes entra en su lugar, sin perder ninguna foto y juntando lo repetido.
@@ -285,7 +313,7 @@ igual("«planilla» es UNA foto por mesa con las dos planillas juntas: no pide e
   igual("el PDF solo usa letras de Helvetica: ningún «→» ni «✓» que saldría como «->» o desaparecería", /[→✓✔]/.test(JSON.stringify(doc)), false);
 igual("el documento lleva título, quién y cuándo, la hora a la que concluyó, y el nombre del archivo sale del árbitro", [doc.titulo, doc.subtitulo, doc.bloques[0].texto.startsWith("Concluyó sus labores el 2026-11-02 20:00 y este documento"), B.nombreArchivo(datos)], ["Bitácora del árbitro", "Ana Árbitra · Centroamericano 2026 · generada el 2026-11-02 20:05", true, "bitacora-arbitro-ana-arbitra-centroamericano-2026.pdf"]);
 }
-igual("el reintento al Drive manda las fotos nuevas como «ambas» y las viejas como eran, y el script del Drive las entiende", [/-planillas\\\.jpg\$\/\.test\(f\.ruta\)/.test(leer("supabase", "functions", "centroamericano-clave", "index.ts")), /lado: ambas \? "ambas" : f\.lado/.test(leer("supabase", "functions", "centroamericano-clave", "index.ts")), /d\.lado !== "ambas" && d\.lado !== "blancas" && d\.lado !== "negras"/.test(leer("documentos", "centroamericano", "puente-drive.gs")), /Planillas \(las dos\)/.test(leer("documentos", "centroamericano", "puente-drive.gs"))], [true, true, true, true]);
+igual("el reintento al Drive manda las fotos nuevas como «ambas» y las viejas como eran, y el script del Drive las entiende", [/-planillas\(-\[23\]\)\?\\\.jpg\$\/\.test\(f\.ruta\)/.test(leer("supabase", "functions", "centroamericano-clave", "index.ts")) && /const hoja = f\.lado === "hoja2" \? 2 : f\.lado === "hoja3" \? 3 : 1;/.test(leer("supabase", "functions", "centroamericano-clave", "index.ts")), /lado: ambas \? "ambas" : f\.lado, hoja,/.test(leer("supabase", "functions", "centroamericano-clave", "index.ts")), /d\.lado !== "ambas" && d\.lado !== "blancas" && d\.lado !== "negras"/.test(leer("documentos", "centroamericano", "puente-drive.gs")), /Planillas \(las dos\)/.test(leer("documentos", "centroamericano", "puente-drive.gs"))], [true, true, true, true]);
 igual("«planilla» guarda PRIMERO la foto a salvo en el bucket privado y después intenta el Drive (si el Drive falla, la foto no se pierde)", [cuerpoDe("planilla").indexOf("storage.from(BUCKET).upload") > 0 && cuerpoDe("planilla").indexOf("storage.from(BUCKET).upload") < cuerpoDe("planilla").indexOf("llamarPuente"), /drive_ok: false/.test(cuerpoDe("planilla")), /drive = r\.ok \? "enviada" : "pendiente"/.test(cuerpoDe("planilla"))], [true, true, true]);
 igual("«finalizar» exige las tres confirmaciones, la ronda abierta y TODAS las mesas con resultado (409), y avisa a la cuenta principal", [/revision\.resultados \|\| !revision\.planillas \|\| !revision\.firmadas\) return json\([^)]*400/.test(cuerpoDe("finalizar")), /av\.pendientes\.length\) return json\(.*409/.test(cuerpoDe("finalizar")), /tipo: "finalizo"/.test(cuerpoDe("finalizar"))], [true, true, true]);
 igual("el avance de cada árbitro se anota al leer y al guardar, y «terminó» avisa una sola vez por ronda (índice único)", [(cuerpoDe("leer").match(/guardarAvance/g) || []).length, /guardarAvance/.test(cuerpoDe("guardar")), /23505/.test(avance), /tipo: "termino"/.test(avance)], [1, true, true, true]);

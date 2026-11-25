@@ -216,7 +216,9 @@ window.__funcion = [];
           if (limite !== null) d = d.slice(0, limite);
           if (unica) d = d.length ? d[0] : null;
         }
-        return Promise.resolve({ data: d, error: null }).then(res, rej);
+        /* «count» como la base: cuántas filas quedaron tras los filtros (lo que
+           pide un select con count exact y head). */
+        return Promise.resolve({ data: d, count: Array.isArray(d) ? d.length : null, error: null }).then(res, rej);
       },
     };
     return b;
@@ -1068,6 +1070,24 @@ async function pruebaProfesor(browser) {
   igual("descargar pide el MISMO informe que sale por correo, del periodo elegido",
     await page.evaluate(() => window.__funcion[0]),
     { action: "vista_previa", student_id: "a-1", frecuencia: "mensual" });
+
+  /* «El mismo día y hora para todos»: dos escrituras sobre los alumnos del
+     informe, la hora a todos y el día solo a los semanales. */
+  igual("el mismo día y hora para todos: se ve y dice a cuántos alumnos", await page.evaluate(() =>
+    [document.getElementById("enc-todos").checkVisibility(), document.getElementById("enc-todos-ayuda").textContent.match(/tus \d+ alumnos/)[0]]),
+    [true, "tus 3 alumnos"]);
+  await page.evaluate(() => { window.__escrituras.length = 0; });
+  await page.selectOption("#enc-todos-dia", "2");
+  await page.selectOption("#enc-todos-hora", "15");
+  await page.click("#enc-todos-aplicar");
+  await page.waitForFunction(() => window.__escrituras.length >= 2);
+  igual("la hora a todos los encargados de esos alumnos, el día solo a los semanales", await page.evaluate(() =>
+    window.__escrituras.map((e) => ({ accion: e.accion, fila: e.fila, donde: e.donde, dentro: e.dentro }))),
+    [{ accion: "update", fila: { hora_envio: 15 }, donde: [], dentro: [["student_id", ["a-1", "a-2", "a-3"]]] },
+     { accion: "update", fila: { dia_semana: 2 }, donde: [["frecuencia", "semanal"]], dentro: [["student_id", ["a-1", "a-2", "a-3"]]] }]);
+  await page.waitForFunction(() => /Listo/.test(document.getElementById("enc-todos-msg").textContent));
+  igual("y dice cuántos cambió", await page.evaluate(() => document.getElementById("enc-todos-msg").textContent),
+    "Listo: 2 encargados ahora lo reciben los martes a las 3:00 p. m.");
 
   console.log("-- Sus aperturas");
   await page.click("#aperturas-alumno-report > summary");
@@ -1961,7 +1981,8 @@ async function pruebaConEsteAlumno(browser) {
   console.log("\n=== «Con este alumno» ===");
   const datos = (perfil) => ({
     rpc: { informes_resumen_alumnos: [ANA, BRUNO, CARLA], informes_totales: { clases_cerradas: 0, preguntas: 0, partidas: 0 } },
-    tablas: { profiles: [perfil], training_plans: [], diagnosticos_publicos: [], arbitrajes_publicos: [] },
+    tablas: { profiles: [perfil], training_plans: [], diagnosticos_publicos: [], arbitrajes_publicos: [],
+              estudios: [{ id: "e-1", alumno_id: "a-1", compartido: true }, { id: "e-2", alumno_id: "a-2", compartido: false }] },
   });
   const leer = (page) => page.evaluate(() => {
     const nav = document.getElementById("informe-acciones");
@@ -1976,7 +1997,7 @@ async function pruebaConEsteAlumno(browser) {
   await r.page.waitForFunction(() => !document.getElementById("student-report").classList.contains("hidden"), null, { timeout: 10000 });
   let v = await leer(r.page);
   igual("al elegir un alumno, se ve", v.seVe, true);
-  igual("con sus atajos, cada uno con el alumno ya elegido", v.enlaces, [
+  igual("con sus atajos, cada uno con el alumno ya elegido", v.enlaces.filter((e) => !e.includes("Sus estudios")), [
     "👁Ver su panel → clases.html?ver_como=a-1",
     "📋Ponerle una tarea → tareas.html?alumno=a-1",
     "📝Ponerle un examen → examenes.html?alumno=a-1",
@@ -1984,7 +2005,7 @@ async function pruebaConEsteAlumno(browser) {
     "📧Informes a la casa → #encargados-report",
     "📓Su cuaderno → cuaderno.html?alumno=a-1",
     "🏆Su libreta de torneos → libreta-torneos.html?alumno=a-1",
-    "🔬Sus estudios → entreno/mis-estudios.html?alumno=a-1",
+    "♟️Sus partidas → mis-partidas.html?alumno=a-1",
   ]);
   igual("el emoji no se lee", await r.page.evaluate(() =>
     [...document.querySelectorAll("#informe-acciones a > span")].every((s) => s.getAttribute("aria-hidden") === "true")), true);
@@ -1993,6 +2014,15 @@ async function pruebaConEsteAlumno(browser) {
     [document.getElementById("encargados-report").open, !!document.activeElement.closest("#encargados-report")]), [true, true]);
   igual("y no cambia de página", await r.page.evaluate(() => location.pathname + location.hash), "/informes.html");
   await r.page.selectOption("#student-filter", "");
+  await r.page.selectOption("#student-filter", "a-2");
+  await r.page.waitForFunction(() => document.getElementById("informe-acciones-lista").dataset.alumno === "a-2");
+  await r.page.waitForTimeout(500);
+  igual("sin estudios compartidos, no sale «Sus estudios»", (await leer(r.page)).enlaces.some((e) => e.includes("Sus estudios")), false);
+  await r.page.selectOption("#student-filter", "a-1");
+  await r.page.waitForFunction(() => document.querySelector("#informe-acciones a[href^='entreno/mis-estudios.html']"), null, { timeout: 10000 });
+  igual("con un estudio compartido, sale «Sus estudios» con su alumno", (await leer(r.page)).enlaces.filter((e) => e.includes("Sus estudios")),
+    ["🔬Sus estudios → entreno/mis-estudios.html?alumno=a-1"]);
+  await r.page.selectOption("#student-filter", "");
   igual("al volver al grupo, se va", (await leer(r.page)).seVe, false);
   igual("sin errores", r.errores.join(" | "), "");
   await r.page.close();
@@ -2000,8 +2030,8 @@ async function pruebaConEsteAlumno(browser) {
   r = await abrir(browser, datos({ id: "adm-1", role: "admin", is_admin: true, full_name: "Oscar", email: "o@x.cr" }), "adm-1", "/informes.html?alumno=a-1");
   await r.page.waitForFunction(() => !document.getElementById("student-report").classList.contains("hidden"), null, { timeout: 10000 });
   v = await leer(r.page);
-  igual("a quien administra (no da clase) no le ofrece poner tareas ni exámenes; su panel sí", v.enlaces.map((e) => e.split(" → ")[1].split("?")[0]),
-    ["clases.html", "#notas-report", "#encargados-report", "cuaderno.html", "libreta-torneos.html", "entreno/mis-estudios.html"]);
+  igual("a quien administra (no da clase) no le ofrece poner tareas ni exámenes; su panel sí", v.enlaces.filter((e) => !e.includes("Sus estudios")).map((e) => e.split(" → ")[1].split("?")[0]),
+    ["clases.html", "#notas-report", "#encargados-report", "cuaderno.html", "libreta-torneos.html", "mis-partidas.html"]);
   await r.page.close();
 }
 

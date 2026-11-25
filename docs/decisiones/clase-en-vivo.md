@@ -3145,6 +3145,119 @@ en otra página.
     `verificar-reloj-practica.js`, que monta el reloj solo, lo maneja con sus
     botones y comprueba que cada error se rechace con su aviso.
 
+#### El reloj de práctica, fuera de la clase
+
+Pedido del dueño (23/11/2026): que los asesores tengan en su cuenta la práctica
+con los relojes «como ficha», para practicar cuando quieran y no solo cuando
+el profe pone el reloj en la clase.
+
+- **La página es `reloj-practica.html`** (de la Academia: pide sesión, con su
+  lugar en la cabecera y en las migas, colgando de `clases.html`), y su código,
+  `js/reloj-practica.js`. **No hay una segunda copia del reloj**: carga
+  `js/clase-reloj.js` entero y llama a `RelojPractica.montar()`, el mismo
+  reloj de la clase con la guía, los escenarios, los retos y las situaciones
+  de jugada ilegal. La parte de abajo de `clase-reloj.js` (la de la clase) no
+  hace nada fuera de `sesion.html`: espera las cajas del profe, que acá no
+  están.
+- **Arranca con 10 min + 2 s**, el ritmo mínimo de las etapas Regional e
+  Interregional de los JDE, y desde ahí se configura cualquier otro con los
+  botones o los escenarios.
+- **Nada va a la base**: los retos cumplidos se guardan en el aparato, aparte
+  de los de cada clase (`reloj_practica_v1:<cuenta>`). Las situaciones que
+  pone el profe en la clase siguen anotando sus intentos allá
+  (`reloj_situacion_intento`); acá no hay `alComprobar`.
+- **La ficha** está en el panel de los asesores (`clases.html`, panel de
+  taller): «Para practicar» (`#practicas-taller`), debajo del calendario y de
+  las horas del taller, con dos tarjetas: el reloj y el torneo de práctica de
+  la Sesión 6 en Pareo Integral (`pareo.html#practica=regional-alajuela-c-abierto`,
+  que nunca se publica). La destapa `pintarPanelTaller()`, con la misma
+  respuesta de `mi_panel_taller()` que el calendario: sin panel de taller, o
+  si la base no contesta, no se ve.
+
+Lo prueban `verificar-reloj-practica-pagina.js` (la página carga el reloj de
+la clase y no uno propio, arranca con 10 + 2 —leído en la pantalla escrita y
+en la fórmula de 60 jugadas, porque los números se dibujan en 7 segmentos—, la
+palanca lo pone en marcha, cabe en el celular y sin sesión manda a iniciar
+sesión y vuelve) y `verificar-panel-taller.js` (la ficha con sus dos enlaces
+para la asesora; ni para un alumno sin taller ni si la base no contesta).
+Arrancándolo con 10 + 5, salta.
+
+#### El diagnóstico del curso, junto al reloj
+
+Pedido del dueño (24/11/2026): un diagnóstico para los asesores que les salga
+junto a la práctica del reloj, con preguntas básicas de lo que se vio en el
+curso, unas cinco de cada clase.
+
+- **La página es `diagnostico-asesores.html`** (de la Academia, colgando de
+  `clases.html` en las migas) y su código, `js/diagnostico-asesores.js`. La
+  tarjeta «Diagnóstico del curso» va en «Para practicar»
+  (`#practicas-taller`), entre el reloj y el torneo de práctica: la destapa
+  el mismo `pintarPanelTaller()`.
+- **Treinta preguntas de opción, cinco de cada una de las seis clases
+  virtuales**, todas a la vista y agrupadas por clase. Son básicas a
+  propósito (pieza tocada, jugada ilegal, ritmos, suizo, reloj, casos, lista
+  de cotejo), con la respuesta que da el curso y el artículo de las Leyes
+  cuando lo hay; las que tientan son las confusiones de siempre (la N del
+  inglés por el caballo, la demora por el incremento, las 15 partidas por las
+  5 rondas, el Sonneborn-Berger por el Buchholz). Ninguna lleva posición.
+- **La buena se escribe primero** en el banco y `lugarDe(i)` le da su lugar:
+  en cada grupo de cuatro preguntas seguidas cae una vez en A, B, C y D, en un
+  orden que cambia. Al azar, una letra salía 11 veces de 30 y se aprendía «es
+  la C».
+- **Al final, «Ver mi resultado»**: cuántas de 30 y cuántas de cada clase,
+  con la nota escrita («Dominada», «Bien», «Para repasar», «Para estudiar de
+  nuevo»), y en cada pregunta lo que eligió, cuál era y por qué. Las
+  respuestas quedan bloqueadas; «Hacerlo de nuevo» empieza de cero. Si faltan
+  preguntas lo dice un aviso de la página (`Avisos.confirmar`) y las que no
+  contestó cuentan como no acertadas.
+- **El profe ve el resultado de cada asesor** (pedido del dueño el mismo
+  24/11, al día siguiente de estrenarlo solo en el aparato). La página lo
+  corrige al instante para mostrarlo y manda lo que eligió en cada pregunta
+  (0 = A … 3 = D, null la que no contestó, en el orden de la prueba) a
+  `diagnostico_asesores_enviar(versión, respuestas)`, que **lo vuelve a
+  corregir en la base** y guarda el intento en `diagnostico_asesores`. La
+  nota que vale es la de la base: nadie se pone un 30 desde la consola. Cada
+  intento queda como acta (lo que eligió y la nota de ese día).
+- **La clave no está copiada en la base**: el lugar de la buena es la fórmula
+  de `lugarDe()`, `(i*3 + i/4) % 4`, y la función usa la misma (en la base
+  `i / 4` es división entera). El verificador lee la migración y compara las
+  dos en las 30 preguntas. **Si la prueba cambia de forma** (otra cantidad de
+  preguntas o de clases, otra fórmula), sube `VERSION` en la página y la
+  función rechaza la versión vieja hasta que una migración le enseñe la nueva.
+  Cambiar el TEXTO de una pregunta o de una opción no toca la base.
+- **Quién lo lee**: la persona, quien administra y sus profes
+  (`interno.alumnos_de()`, como conjunto). Sin política de escritura: entra
+  solo por la función, que exige sesión y pone un tope de 50 intentos por día.
+  No reparte permisos ni dinero, así que no lleva auditoría.
+- **En la ficha Asesores de `admin.html`**, la última columna, «Diag.»: los
+  aciertos de la última vez (de 30), la fecha, cuántas veces lo hizo y
+  «Repasar C3, C5» con las clases donde acertó 3 o menos de 5 (escrito, no
+  solo en color); quien no lo hizo, «—» y «No lo ha hecho» para el lector de
+  pantalla. Arriba, cuántos lo hicieron, el promedio del grupo y las dos
+  clases donde más falla: lo que conviene repasar en la próxima sesión.
+- **Si no se puede guardar**, el resultado se ve igual y abajo dice «✗ No se
+  pudo guardar el resultado para tu profe (…)». El último resultado se lee de
+  la base (sirve en otra computadora o en el celular) y, si no se puede, de la
+  copia del aparato (`diagnostico_asesores_v1:<cuenta>`); siempre filtrado
+  por la propia cuenta, porque a quien administra la RLS le deja ver todos.
+- Las marcas «✓ / ✗» llevan la palabra escrita; su contraste se midió contra
+  el fondo de la tarjeta: más de 7:1 en claro y en oscuro.
+
+Lo prueba `verificar-diagnostico-asesores.js`: el banco (seis clases de cinco,
+cuatro opciones distintas, la buena una vez, su porqué), la buena pareja entre
+las cuatro letras y nunca tres veces seguida (dejándola siempre en la A,
+salta), la corrección, y en el navegador las 30 preguntas, el teclado, el
+aviso si faltan, el resultado por clase y de cada pregunta, el último
+resultado al volver (leído de la base, con el aparato vacío), «Hacerlo de
+nuevo», el celular y sin sesión; y lo de la base: que la fórmula de la
+migración dé la misma buena que `lugarDe` (con la fórmula rota, o la versión
+de la página distinta de la de la base, salta), lo que se manda a la función
+y el aviso si no se puede guardar. La tarjeta, `verificar-panel-taller.js`;
+la columna «Diag.» de la ficha Asesores, `verificar-admin.js`. La migración
+es `20261124160312_diagnostico_asesores.sql`; se probó impersonando cuentas
+en SQL: 30, 7 y 0 aciertos según lo que se manda, sus profes lo ven y una
+cuenta sin relación no ve nada.
+
 ### La participación pareja
 
 Arriba de las pestañas del profe, y solo para él (nunca lo ve la clase):
@@ -3554,6 +3667,75 @@ por pestaña. Arriba de la columna del profe va **«¿Qué quieres hacer?»**
   foco), que «¿qué jugarías?» no se mande, flechas y Escape, lo que no está no
   se ofrece, Ctrl + K sin salir, el modo sencillo y la alumna. Haciendo que
   apriete el botón al llegar, salta.
+
+### El riel de la clase en vivo (en prueba)
+
+Lo pidió el dueño el 24/11/2026: «tenemos demasiadas herramientas… siento que
+todo está desordenado y a veces es hasta muy difícil encontrar cada una», y
+la llamada «abarca demasiado espacio, es muy invasiva». Con la llamada
+abierta, su caja medía 975 px de alto (más del doble que el tablero) y las
+herramientas vivían en seis lugares: cinco pestañas, cajas plegadas, «Tu
+material», la barra del tablero, la tarjeta de alumnos y la llamada. Se le
+mostraron tres maquetas (riel lateral, barra inferior como Meet, momentos de
+la clase) y eligió la A, **solo para la cuenta «Profe Oscar», para probar
+primero**.
+
+- **Solo las cuentas de `vistas_en_prueba` con «clase_riel»** (migración
+  `20261124034830`; hoy solo la cuenta «Profe Oscar»). Sin la fila,
+  `js/clase-riel.js` no toca la página: a nadie más le cambia nada. Se saca a
+  alguien de la prueba borrando su fila.
+- **Nueve categorías en el orden de la clase**: Plan, Material, Táctica,
+  Entrenar, Preguntar, Practicar, Alumnos, Aperturas y Llamada. Una sola
+  abierta a la vez; tocar la abierta la cierra y el tablero queda solo. En un
+  monitor ancho (1440 × 801 o más) el riel va vertical en una cuarta columna,
+  pegado al panel; debajo de eso, en dos filas arriba de la columna.
+- **No se mueve ningún nodo.** Todo es CSS sobre `<html class="clase-riel"
+  data-riel="…">`: lo que no es de la categoría abierta no se pinta. Las
+  pestañas de siempre siguen por debajo (escondida su barra): el riel aprieta
+  el botón de la pestaña, así `sesion.js` hace lo de siempre (cargar Táctica,
+  recordarla, pintar los entrenamientos). Si el código abre otra pestaña por
+  su cuenta, el riel la sigue. Quitar la clase devuelve la pantalla de
+  siempre sin recargar: es lo que hace «↩︎ Vista de siempre», y «🧭 Probar el
+  riel» la vuelve a poner (se recuerda en el aparato).
+- **Lo que no está en el mapa se ve siempre**, como en el panel jornada: una
+  tarjeta nueva de la columna nunca queda escondida por olvido. La lista de
+  alumnos (con «Piden la palabra») se ve siempre; elegir al azar, puntos,
+  equipos, invitados, bromas y stickers son «Alumnos».
+- **El motor se ve siempre**, con cualquier categoría abierta y también con
+  todas cerradas. Al principio iba en «Análisis» con las aperturas de
+  maestros, como en la maqueta; probándolo, el dueño pidió el 25/11/2026 «que
+  el motor siempre se vea, no solo en Análisis», que es lo que la clase en
+  vivo ya decía de él («se consulta todo el tiempo mientras se enseña»). La
+  categoría quedó con las aperturas y pasó a llamarse «Aperturas».
+- **La llamada, achicada**: fuera de la llamada no queda nada debajo del
+  tablero (lo pidió el dueño el 25/11/2026, ya probándolo: «si la llamada no
+  está abierta en el botón de la izquierda, que no salga nada abajo del
+  tablero»). La caja sale con «🎧 Llamada» del riel, que trae «Abrir la
+  llamada a la clase», o cuando el profe ya está dentro; dentro, micrófono, quién puede hablar, siguiente mano
+  y terminar (unos 300 px). «⚙️ Más opciones de la llamada» abre la categoría
+  «Llamada» con todo lo demás (grupos, ronda, tiempo de cada turno, sí o no,
+  dictar, marcar, ajustes, quién está), y «▴ Achicar la llamada» la cierra.
+  `#llamada-estado`, la región viva, nunca se esconde.
+- **Los tableros de los alumnos, a todo el ancho.** Durante la práctica,
+  dentro de la columna del tablero cabían dos miniaturas por fila y los lados
+  quedaban vacíos (lo pidió el dueño el 25/11/2026: «no me gusta así,
+  aprovechar más a lo largo»). Con el riel, `#practice-boards-section` sube
+  arriba del tablero, a todo el ancho de la página (seis por fila en 1920):
+  mientras practican, lo que el profe mira son sus partidas. Es el único nodo
+  que el riel mueve, y «Vista de siempre» lo devuelve a su lugar (un
+  comentario marcador). Las tarjetas siguen en 190 px (ver «Las miniaturas
+  de la práctica»).
+- **El modo sencillo se apaga** con el riel: cada cosa ya tiene su categoría.
+- **El buscador sigue llevando a todo**: `alcanzable()` le pregunta a
+  `ClaseRiel.esconde()` si algo está detrás de una categoría, y `ir()` llama
+  a `ClaseRiel.mostrar()` antes de dejar el foco.
+- **El CSS esconde y `grupoDe()` contesta**: las dos listas tienen que decir
+  lo mismo. `verificar-clase-riel.js` compara lo que se ve con el riel
+  apagado y con todo cerrado: algo escondido sin categoría, o una categoría
+  que el CSS no esconde, salta. También prueba que sin la fila no cambie
+  nada, abrir y cerrar categorías, la llamada achicada, el buscador abriendo
+  la categoría, «Vista de siempre» y que a la alumna no se le pinte. Rompiendo
+  la regla del motor o la consulta de la fila, salta.
 
 ### La sesión en vivo se abre cuando el profesor la abre
 
@@ -4703,7 +4885,10 @@ al tablero que sigue en vivo. Código en `js/clase-presentacion.js`.
 - **«Las tuyas»**: sube un PDF desde el mismo panel (PowerPoint y Google Slides
   lo exportan; un `.pptx` no, porque el navegador no sabe dibujarlo). pdf.js —el
   mismo de «📄 PDF»— dibuja cada página a 1600 px y se guarda en WebP (JPG si el
-  navegador no hace WebP) en el bucket privado `presentaciones`
+  navegador no hace WebP; desde el 23/11/2026 el partido es
+  `js/pdf-diapositivas.js`, la misma copia que usan los seminarios de
+  arbitraje: ver «Los seminarios de arbitraje» en permisos-y-roles.md) en el
+  bucket privado `presentaciones`
   (`<profe>/<id>/<n>.webp`), con el texto de cada página en
   `presentaciones_profe.textos`. **Las imágenes se suben primero y la fila
   después**: una subida a medias no aparece en la lista, y lo que alcanzó a
@@ -5306,6 +5491,66 @@ por esta.
     agregar láminas, para que la práctica no se moviera.
   - La foto de la mesa que mandó el dueño por el chat no quedó en ningún
     archivo, así que la mesa se dibujó; si llega la foto, va como `foto`.
+
+**La Sesión 6: un evento de principio a fin.** Pedido del dueño (23/11/2026):
+rehacer la Sesión 6 («Talleres prácticos y simulacros de arbitraje») para
+explicar de principio a fin cómo se organiza un evento, con los asesores
+tomando decisiones según los datos que se les van dando, y practicar en Pareo
+Integral y con los enlaces de los árbitros de sala «como si fuera real». Los
+datos son los de las estadísticas de inscripción de la Etapa Regional de los
+JDE 2026 en la DRE Alajuela (el mismo Excel de la Sesión 5: 310 estudiantes de
+65 centros, 16 torneos). El dueño eligió quedarse de lo viejo solo con el
+reparto de roles para la presencial y la tarea (la lámina 40).
+
+- **Cómo quedó** (`archivo` `06-evento-de-principio-a-fin`, 40 láminas): los
+  ocho pasos de un evento, la mesa de control con Pareo, los árbitros de sala
+  con el celular y la práctica (temas); nueve decisiones, cada una en dos
+  láminas, la pregunta con los datos y la decisión fundamentada (los torneos y
+  sus sistemas, mesas y tableros, relojes, árbitros, horario, la ronda 1 de la
+  C Abierto, el acomodo, quien llega tarde y los resultados que no coinciden);
+  la práctica en Pareo (láminas 29 a 35) y el reparto de roles. Las
+  decisiones usan las mismas reglas y cuentas que la Sesión 5 (suizo de 7 con
+  más de 8, 142 tableros, 76 mesas dobles, 157 relojes, 9 árbitros): no se
+  contradicen.
+- **Los casos de la sesión preguntan «¿Qué decides?»**: un caso decide como
+  quien organiza, no solo como la persona árbitra. La lección puede traer
+  `"casos_pregunta"` (`presentacion()` de `curso-generar-formacion.py`); sin
+  ella, la de siempre.
+- **La práctica es en Pareo Integral de verdad**, con el torneo de práctica
+  de la C Abierto (`pareo.html#practica=regional-alajuela-c-abierto`; ver «El
+  modo práctica de Pareo Integral» en juegos-y-torneos.md): configuración de
+  los JDE, pasar lista, emparejar, enlaces de adjunto, la hoja de resultados
+  de la ronda 1 (con una ilegal, dos ilegales y un resultado mal anotado),
+  corregirlo y la ronda 2. **Las respuestas no se escribieron a ojo**: salen
+  de emparejar ese torneo con el mismo motor de la página
+  (`herramientas/formacion-practica-pareo.js --ver`), y
+  `verificar-formacion-practica-pareo.js` comprueba que el curso y las
+  láminas digan lo que sale (la mesa 1 de cada ronda, contra quién juega el
+  que llega tarde, quién queda libre, cuántas mesas dobles).
+- **Lo que dicen las respuestas se comprobó en la página**, y dos cosas se
+  corrigieron así: aplicar la configuración de los JDE deja fijos el ritmo,
+  el sistema, los puntos y los desempates, **pero no el número de rondas**
+  (las 7 del congresillo se ponen directo en «Número de rondas»); y corregir
+  un resultado de la ronda en juego **no pide motivo**, pide confirmarlo y
+  deja la constancia («de 1-0 a ½-½») en las incidencias. El motivo lo pide
+  solo una ronda ya cerrada. Las ilegales que manda el árbitro de sala (nota
+  «Sanción», artículo 7.5) se marcan «i» por cada una junto al jugador.
+- **Las claves** de las seis láminas de ejercicios (30 a 35) van en la
+  migración `practica_claves_sesion6_evento` (versión `20261123234312`,
+  aplicada el 23/11 con `apply_migration`, con permiso del dueño; se
+  comprobó en la base que las claves quedaron en las láminas 30 a 35, y el
+  esquema no cambió: solo el `# al-dia-con:` del retrato), que además borra las de las
+  láminas 18 y 19 viejas. Antes de escribirla se comprobó en la base que no
+  había ninguna respuesta guardada de esa práctica.
+- **Generado en Windows**, como la Sesión 5: íconos con Segoe UI Emoji, y la
+  huella de las láminas y la del .pptx calculadas con los archivos en LF (con
+  `core.autocrlf` el sello del generador no se quita y la huella sale
+  distinta de la del CI). El generador del curso redibuja **todas** las
+  sesiones y reescribe la cabecera de las páginas del curso: lo de las otras
+  sesiones se devolvió con `git checkout` (también el `grabacion.json` de la
+  Clase 2, que borraba al rehacer la carpeta), y de las páginas solo se dejó
+  la línea de la Sesión 6. La fuente de medir (Carlito) se cambió por
+  Calibri, que tiene la misma métrica.
 
 #### El ejercicio del tablero mal colocado
 

@@ -639,19 +639,30 @@
   // docs/decisiones/juegos-y-torneos.md.
   let incrustarAbierto = false;
   let incrustarVer = "";
-  function codigoIncrustar(fila, ver) {
-    const src = SITIO + "/incrustar/" + encodeURIComponent(fila.id) + (ver ? "?ver=" + ver : "");
-    const titulo = (ver === "ronda" ? "Mesas de la ronda de " : "Clasificación de ") + fila.nombre;
-    return '<iframe src="' + src + '" title="' + titulo.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]) + '" width="100%" height="520" style="border:0" loading="lazy"></iframe>';
+  // «Todo el evento» da /incrustar/evento/<id>: sus categorías en pestañas y
+  // el contador de visitas que suma desde todos los sitios que la muestran
+  // (ver «Los resultados de un evento en dos sitios, con las visitas juntas»).
+  let incrustarEvento = false;
+  function codigoIncrustar(fila, ver, evento) {
+    const src = SITIO + "/incrustar/" + (evento ? "evento/" : "") + encodeURIComponent(fila.id) + (ver ? "?ver=" + ver : "");
+    const titulo = evento ? "Resultados de " + (fila.evento || fila.nombre) : (ver === "ronda" ? "Mesas de la ronda de " : "Clasificación de ") + fila.nombre;
+    return '<iframe src="' + src + '" title="' + titulo.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]) + '" width="100%" height="' + (evento ? 640 : 520) + '" style="border:0" loading="lazy"></iframe>';
   }
   function cajaIncrustar(fila, t) {
     const codigo = el("textarea", { id: "tp-incrustar-codigo", rows: "3", readonly: true, class: C.campo + " w-full font-mono text-xs" });
-    codigo.value = codigoIncrustar(fila, incrustarVer);
+    codigo.value = codigoIncrustar(fila, incrustarVer, incrustarEvento);
+    const alcance = el("fieldset", { class: "mb-2" },
+      el("legend", { class: "text-sm font-semibold mb-1", texto: "Qué torneos" }),
+      [[false, "uno", "Solo este torneo"], [true, "evento", "Todos los del evento, en pestañas, con el contador de visitas"]].map(([v, clave, texto]) => {
+        const r = el("input", { type: "radio", name: "tp-incrustar-alcance", id: "tp-incrustar-alcance-" + clave, value: clave, checked: v === incrustarEvento, class: "mr-1" });
+        r.addEventListener("change", () => { incrustarEvento = v; codigo.value = codigoIncrustar(fila, incrustarVer, v); });
+        return el("label", { class: "inline-flex items-center text-sm mr-4" }, r, texto);
+      }));
     const opciones = E.esDeEquipos(t) ? null : el("fieldset", { class: "mb-2" },
       el("legend", { class: "text-sm font-semibold mb-1", texto: "Qué mostrar" }),
       [["", "La clasificación"], ["ronda", "Las mesas de la última ronda"]].map(([v, texto]) => {
         const r = el("input", { type: "radio", name: "tp-incrustar-ver", id: "tp-incrustar-ver-" + (v || "clas"), value: v, checked: v === incrustarVer, class: "mr-1" });
-        r.addEventListener("change", () => { incrustarVer = v; codigo.value = codigoIncrustar(fila, v); });
+        r.addEventListener("change", () => { incrustarVer = v; codigo.value = codigoIncrustar(fila, v, incrustarEvento); });
         return el("label", { class: "inline-flex items-center text-sm mr-4" }, r, texto);
       }));
     const copiar = el("button", { type: "button", id: "tp-incrustar-copiar", class: C.pestana + " bg-white dark:bg-brand-900 mt-2" }, "Copiar el código");
@@ -660,8 +671,8 @@
       catch (e) { codigo.select(); Avisos.avisar("No se pudo copiar solo: el código quedó marcado, cópialo con Ctrl + C.", { tipo: "error" }); }
     });
     return el("div", { id: "tp-incrustar-caja", class: C.tarjeta + " mt-3", hidden: !incrustarAbierto },
-      el("p", { class: "text-sm mb-2", texto: "Pega este código en la página de tu club o tu federación: se ve la clasificación de este torneo y se pone al día sola cada minuto." }),
-      opciones,
+      el("p", { class: "text-sm mb-2", texto: "Pega este código en la página de tu club o tu federación: se ve la clasificación de este torneo y se pone al día sola cada minuto. Con «Todos los del evento», las visitas de tu página y las de Ajedrez Integral suman al mismo contador." }),
+      alcance, opciones,
       el("label", { for: "tp-incrustar-codigo", class: "block text-sm font-semibold mb-1", texto: "Código para tu página" }), codigo, copiar);
   }
 
@@ -695,10 +706,13 @@
       acciones(fila, t));
   }
 
-  function pestanas(actual) {
+  function pestanas(actual, t) {
     const p = (v, texto) => el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v }).toString(), class: C.pestana + (actual === v ? " bg-accent-500 text-brand-900" : " bg-white dark:bg-brand-900"), "aria-current": actual === v ? "page" : null, texto });
     return el("nav", { class: "flex flex-wrap gap-2 mb-5", "aria-label": "Partes del torneo" },
-      p("clasificacion", "Clasificación"), p("rondas", "Rondas"), p("jugadores", "Jugadores"), p("estadisticas", "Estadísticas"));
+      p("clasificacion", "Clasificación"), p("rondas", "Rondas"), p("jugadores", "Jugadores"),
+      // «Partidas» solo si el torneo tiene alguna (o si ya se está ahí: un enlace viejo no deja la barra sin su pestaña)
+      t && (partidasDe(t).length || actual === "partidas") ? p("partidas", "Partidas") : null,
+      p("estadisticas", "Estadísticas"));
   }
 
   function vistaClasificacion(t) {
@@ -706,6 +720,8 @@
     const caja = el("section", { class: C.tarjeta, "aria-labelledby": "tp-clas-titulo" },
       el("h2", { id: "tp-clas-titulo", class: "font-serif text-xl font-bold mb-1", texto: k ? "Clasificación tras la ronda " + k : "Clasificación" }));
     if (!k) { caja.append(el("p", { class: C.nota, texto: "Todavía no hay una ronda completa." })); return caja; }
+    if (!E.esDeEquipos(t)) caja.append(el("p", { class: C.nota + " mb-2" }, "Toca la estrella ", el("span", { "aria-hidden": "true", texto: "☆ " }), "de un jugador para seguirlo: sale arriba en cada torneo donde juegue."),
+      el("p", { id: "tp-clas-estado", class: "text-sm font-semibold mb-2", role: "status" }));
     if (k < (t.sistema === "scheveningen" || t.sistema === "eliminacion" ? Number(t.rondasTotales) || 0 : t.sistema === "todos" ? T.rondasTodos(t) : Number(t.rondasTotales) || 0)) caja.append(el("p", { class: C.nota + " mb-2", texto: "Provisional: faltan rondas." }));
     const des = t.desempates || [];
     caja.append(el("div", { class: "overflow-x-auto" }, el("table", { id: "tp-tabla-clas", class: "pi-tabla" },
@@ -718,7 +734,7 @@
         const suyo = !E.esDeEquipos(t) && sigo(j.nombre);
         return el("tr", { "data-id": f.id, class: suyo ? "tp-seguido" : null, "data-seguido": suyo ? "1" : null },
           el("td", { class: "num", texto: f.puesto }),
-          el("td", {}, suyo ? marcaSeguido() : null, el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: f.id }).toString(), class: C.enlace + " font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") })),
+          el("td", {}, E.esDeEquipos(t) ? null : estrellaSeguir(j.nombre, f.id), el("a", { href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: f.id }).toString(), class: C.enlace + " font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") })),
           el("td", {}, E.esDeEquipos(t) || !j.institucion ? "" : enlaceColegio(j.institucion)),
           el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
           el("td", { class: "num font-bold", texto: puntosTexto(f.puntos) }),
@@ -796,7 +812,8 @@
   // jugada con chess.js (js/pareo/partida.js) y se recorre en el tablero de
   // js/visor-linea.js, con el teclado y el lector de pantalla.
   // En equipos, `b` es el tablero (desde 0): su partida y sus jugadores.
-  function verPartida(t, r, k, b) {
+  // conRonda: desde la pestaña «Partidas» (todas las rondas juntas) el título dice también la ronda.
+  function verPartida(t, r, k, b, conRonda) {
     const caja = $("tp-partida");
     const m = t.rondas[r].mesas[k];
     let pgn = m.pgn, titulo = "Mesa " + V.mesaFisica(t, k) + ": " + nombreDe(t, m.b) + " – " + nombreDe(t, m.n) + (m.r ? " (" + (RESULTADO[m.r] || m.r) + ")" : "");
@@ -808,6 +825,7 @@
       pgn = p.pgn;
       titulo = "Mesa " + V.mesaFisica(t, k) + ", tablero " + (b + 1) + ": " + (b % 2 === 0 ? izq + " – " + der : der + " – " + izq) + (p.r ? " (" + (RESULTADO[p.r] || p.r) + ")" : "");
     }
+    if (conRonda) titulo = "Ronda " + (r + 1) + ", " + titulo.charAt(0).toLowerCase() + titulo.slice(1);
     const lectura = window.Chess ? PareoPartida.leer(pgn, window.Chess) : { ok: false };
     caja.hidden = false;
     caja.replaceChildren(el("h3", { id: "tp-partida-titulo", class: "font-serif text-lg font-bold mb-2", tabindex: "-1", texto: titulo }));
@@ -820,6 +838,131 @@
       visor.cargar(lectura.jugadas, { en: 0 });
     }
     $("tp-partida-titulo").focus();
+  }
+
+  // ---------- La pestaña «Partidas»: todas las del torneo en un solo lugar ----------
+  // Antes cada partida se veía solo desde su mesa, ronda por ronda («Ver partida»): con 36 partidas en tres
+  // rondas nadie las encontraba. Aquí van todas, por ronda y mesa, con el mismo tablero y la descarga del PGN
+  // de todas. Ver «La pestaña Partidas de un torneo» en docs/decisiones/juegos-y-torneos.md.
+  // Cada partida: { r, k, b (tablero, solo en equipos), blancas, negras, res, pgn }.
+  function partidasDe(t) {
+    const lista = [];
+    const deEquipos = E.esDeEquipos(t);
+    (t.rondas || []).forEach((R, r) => (R.mesas || []).forEach((m, k) => {
+      if (!m.n) return;
+      if (deEquipos) {
+        if (!m.alineacion || !Array.isArray(m.partidas)) return;
+        const eqB = t.jugadores.find((x) => x.id === m.b) || {}, eqN = t.jugadores.find((x) => x.id === m.n) || {};
+        const de = (eq, id) => ((eq.integrantes || []).find((x) => x.id === id) || {}).nombre || "—";
+        m.partidas.forEach((p, b) => {
+          if (!p || !p.pgn) return;
+          const izq = de(eqB, (m.alineacion.b || [])[b]), der = de(eqN, (m.alineacion.n || [])[b]);
+          // el equipo de la izquierda juega con blancas en los tableros impares
+          lista.push({ r, k, b, blancas: b % 2 === 0 ? izq : der, negras: b % 2 === 0 ? der : izq, res: p.r, pgn: p.pgn });
+        });
+      } else if (m.pgn) lista.push({ r, k, b: null, blancas: nombreDe(t, m.b), negras: nombreDe(t, m.n), res: m.r, pgn: m.pgn });
+    }));
+    return lista;
+  }
+
+  // El PGN de todas, armado de nuevo con las jugadas que chess.js acepta (en inglés, como lo abre cualquier
+  // programa), con el torneo, la ronda, la mesa y los jugadores. Una partida que no se puede leer no entra.
+  const RESULTADO_PGN = { "1-0": "1-0", "0-1": "0-1", "=": "1/2-1/2", "+-": "1-0", "-+": "0-1" };
+  function pgnDeTodas(t, fila, lista) {
+    const limpio = (x) => String(x == null ? "" : x).replace(/[\\"\n\r]/g, " ").trim() || "?";
+    const fecha = /^\d{4}-\d{2}-\d{2}/.test(String(t.fechaInicio || fila.fecha || "")) ? String(t.fechaInicio || fila.fecha).slice(0, 10).replace(/-/g, ".") : "????.??.??";
+    const juegos = [];
+    for (const p of lista) {
+      const lectura = window.Chess ? PareoPartida.leer(p.pgn, window.Chess) : { ok: false };
+      if (!lectura.ok || !lectura.jugadas.length) continue;
+      const res = RESULTADO_PGN[p.res] || "*";
+      const cab = [["Event", fila.nombre], ["Site", t.ciudad || fila.lugar], ["Date", fecha], ["Round", p.b == null ? String(p.r + 1) : (p.r + 1) + "." + (p.b + 1)],
+        ["White", p.blancas], ["Black", p.negras], ["Result", res], ["Board", String(V.mesaFisica(t, p.k))], ["Source", "Ajedrez Integral, ajedrez-integral.com"]];
+      let cuerpo = "";
+      lectura.jugadas.forEach((san, i) => { cuerpo += (i % 2 === 0 ? (i / 2 + 1) + ". " : "") + san + " "; });
+      juegos.push(cab.map(([c, v]) => "[" + c + " \"" + limpio(v) + "\"]").join("\n") + "\n\n" + (cuerpo + res).replace(/(.{1,79})(\s|$)/g, "$1\n").trim() + "\n");
+    }
+    return juegos;
+  }
+
+  function vistaPartidas(t, fila) {
+    const lista = partidasDe(t);
+    const caja = el("section", { class: C.tarjeta, "aria-labelledby": "tp-partidas-titulo" },
+      el("h2", { id: "tp-partidas-titulo", class: "font-serif text-xl font-bold mb-1", texto: "Partidas" }));
+    if (!lista.length) { caja.append(el("p", { class: C.nota, texto: "Este torneo todavía no tiene partidas publicadas." })); return caja; }
+    const deEquipos = E.esDeEquipos(t);
+    const rondas = new Set(lista.map((p) => p.r)).size;
+    const estado = el("p", { id: "tp-partidas-estado", class: "text-sm font-semibold mt-2", role: "status" });
+    const buscar = el("input", { id: "tp-buscar-partida", type: "search", class: C.campo + " w-full sm:w-64", autocomplete: "off" });
+    const bajar = el("button", { type: "button", id: "tp-bajar-pgn", class: C.pestana + " bg-white dark:bg-brand-900", onclick: () => {
+      const juegos = pgnDeTodas(t, fila, lista);
+      if (!juegos.length) { estado.textContent = "No se pudo leer ninguna partida para descargar."; return; }
+      const a = el("a", { href: URL.createObjectURL(new Blob([juegos.join("\n")], { type: "application/x-chess-pgn" })),
+        download: "partidas-" + (clave(fila.nombre).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "torneo") + ".pgn" });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      estado.textContent = "Se descargó el PGN con " + (juegos.length === 1 ? "1 partida" : juegos.length + " partidas") + (juegos.length < lista.length ? " (" + (lista.length - juegos.length) + " no se pudieron leer)." : ".");
+    } }, "Descargar " + (lista.length === 1 ? "la partida" : "las " + lista.length + " partidas") + " (PGN)");
+    caja.append(
+      el("p", { class: C.nota + " mb-3", texto: (lista.length === 1 ? "1 partida" : lista.length + " partidas") + " de " + (rondas === 1 ? "1 ronda" : rondas + " rondas") + ". Toca «Ver partida» para recorrerla en el tablero." }),
+      el("div", { class: "flex flex-wrap items-end justify-between gap-3 mb-3" },
+        el("label", { for: "tp-buscar-partida", class: "flex flex-col text-sm" }, el("span", { class: "font-semibold", texto: "Buscar a un jugador" }), buscar), bajar));
+    // Una tabla por ronda, con su título: la misma tabla de «Rondas» (en el celular cada mesa es una tarjeta; una
+    // columna más con la ronda dejaba el número suelto debajo de la tarjeta).
+    const bloques = [];
+    [...new Set(lista.map((p) => p.r))].forEach((r) => {
+      const tbody = el("tbody");
+      lista.filter((p) => p.r === r).forEach((p) => {
+        const cual = p.r + "." + p.k + (p.b == null ? "" : "." + p.b);
+        const donde = "la mesa " + V.mesaFisica(t, p.k) + (p.b == null ? "" : ", tablero " + (p.b + 1)) + " de la ronda " + (p.r + 1);
+        tbody.append(el("tr", { "data-partida": cual, "data-nombres": clave(p.blancas + " " + p.negras) },
+          el("td", { class: "tp-mesa" }, el("span", { class: "tp-mesa-n", texto: V.mesaFisica(t, p.k) }), deEquipos ? " T" + (p.b + 1) : null),
+          el("td", { class: "tp-lado tp-blancas" }, p.blancas, el("span", { class: "tp-pieza tp-pieza-b", "aria-hidden": "true" })),
+          el("td", { class: "tp-res" }, el("span", { class: "tp-res-pill " + (p.res ? "es-final" : "es-jugando"), texto: p.res ? RESULTADO[p.res] || p.res : "jugando" })),
+          el("td", { class: "tp-lado tp-negras" }, el("span", { class: "tp-pieza tp-pieza-n", "aria-hidden": "true" }), p.negras),
+          el("td", {}, el("button", { type: "button", class: C.pestana + " bg-white dark:bg-brand-900 text-xs px-2 py-1", "data-ver-partida": cual,
+            "aria-label": "Ver la partida de " + donde + ": " + p.blancas + " contra " + p.negras, onclick: () => verPartida(t, p.r, p.k, p.b == null ? undefined : p.b, true) }, "Ver partida"))));
+      });
+      const titulo = el("h3", { id: "tp-partidas-r" + (r + 1), class: "font-serif text-lg font-bold mt-4 mb-1", texto: "Ronda " + (r + 1) });
+      bloques.push({ tbody, caja: el("div", { "data-ronda": String(r + 1) }, titulo,
+        el("div", { class: "overflow-x-auto" }, el("table", { class: "pi-tabla tp-tabla-ronda", "aria-labelledby": titulo.id },
+          el("thead", {}, el("tr", {}, el("th", { class: "tp-mesa", scope: "col", texto: "Mesa" }), el("th", { class: "tp-lado tp-blancas", scope: "col", texto: "Blancas" }),
+            el("th", { class: "tp-res", scope: "col", texto: "Resultado" }), el("th", { class: "tp-lado tp-negras", scope: "col", texto: "Negras" }),
+            el("th", { scope: "col" }, el("span", { class: "sr-only", texto: "Partida" })))), tbody))) });
+    });
+    const nadie = el("p", { id: "tp-partidas-nadie", class: C.nota + " mt-2", role: "status", hidden: true, texto: "Ninguna partida de alguien con ese nombre." });
+    buscar.addEventListener("input", () => {
+      const q = clave(buscar.value);
+      let hay = 0;
+      bloques.forEach((b) => {
+        let suyas = 0;
+        for (const tr of b.tbody.children) { const si = !q || tr.dataset.nombres.includes(q); tr.hidden = !si; if (si) suyas++; }
+        b.caja.hidden = !suyas;   // una ronda sin ninguna partida que mostrar no deja su título solo
+        hay += suyas;
+      });
+      nadie.hidden = !!hay;
+    });
+    caja.append(el("div", { id: "tp-tabla-partidas" }, bloques.map((b) => b.caja)), nadie, estado, el("div", { id: "tp-partida", class: "mt-6", hidden: true }));
+    return caja;
+  }
+
+  // La estrella de cada fila de la clasificación: seguir sin tener que abrir
+  // la ficha (ahí estaba el único botón, y nadie lo encontraba). La forma
+  // dice el estado (☆/★) y aria-pressed se lo dice al lector.
+  function estrellaSeguir(nombre, jid) {
+    const si = sigo(nombre), id = "tp-est-" + jid;
+    const b = el("button", { type: "button", id, "data-estrella": jid, "aria-pressed": si ? "true" : "false", "aria-label": "Seguir a " + nombre,
+      class: C.pestana + " text-xs px-2 py-1 mr-2 " + (si ? "bg-accent-500 text-brand-900" : "bg-white dark:bg-brand-900") },
+      el("span", { "aria-hidden": "true", texto: si ? "★" : "☆" }));
+    b.addEventListener("click", () => {
+      const antes = sigo(nombre);
+      const ahora = alternarSeguir(nombre);
+      const decir = (m) => { const e = $("tp-clas-estado"); if (e) e.textContent = m; };
+      if (!antes && !ahora) { decir("Ya sigues a " + MAX_SEGUIDOS + " jugadores: deja de seguir a alguno para agregar otro."); return; }
+      if (abierto) mostrarTorneo(abierto.fila, leerRuta(), id);
+      decir(ahora ? "Ahora sigues a " + nombre + ": sale arriba en cada torneo donde juegue." : "Dejaste de seguir a " + nombre + ".");
+    });
+    return b;
   }
 
   // El botón de la ficha: dice a quién y si ya lo sigues (aria-pressed).
@@ -931,6 +1074,7 @@
       cajaAhora(t, jid, suFila, filas.length, k),
       cajaSala(t, jid),
       el("p", { class: C.nota + " mt-3", texto: "Esta página se pone al día sola cada minuto." }),
+      botonSeguir(j.nombre),
       el("p", { class: "mt-3" }, el("a", { id: "tp-gafete-todo", href: "#" + new URLSearchParams({ t: leerRuta().t, v: "jugadores", j: jid }).toString(), class: C.enlace + " text-sm font-semibold", texto: "Ver todo el torneo →" })));
   }
 
@@ -1225,8 +1369,8 @@
     }
     const previo = !t.rondas.length ? [tarjetaAnuncio(t), inscripcionAbierta(t) ? formularioInscripcion(t, fila) : null] : [];
     if (!t.jugadores.length) { caja.replaceChildren(cabecera(fila, t), ...previo.filter(Boolean)); if (!foco) $("tp-titulo").focus(); return; }
-    caja.replaceChildren(cabecera(fila, t), ...previo.filter(Boolean), ...[cajaSeguidos(t)].filter(Boolean), pestanas(vista),
-      vista === "rondas" ? vistaRondas(t, ruta.r) : vista === "jugadores" ? vistaJugadores(t, jid, fila) : vista === "estadisticas" ? vistaEstadisticas(t) : vistaClasificacion(t));
+    caja.replaceChildren(cabecera(fila, t), ...previo.filter(Boolean), ...[cajaSeguidos(t)].filter(Boolean), pestanas(vista, t),
+      vista === "rondas" ? vistaRondas(t, ruta.r) : vista === "partidas" ? vistaPartidas(t, fila) : vista === "jugadores" ? vistaJugadores(t, jid, fila) : vista === "estadisticas" ? vistaEstadisticas(t) : vistaClasificacion(t));
     if (buscado && $("tp-buscar-mesa")) { $("tp-buscar-mesa").value = buscado; $("tp-buscar-mesa").dispatchEvent(new Event("input")); }
     if (foco && $(foco)) $(foco).focus();
     else if (!foco) $("tp-titulo").focus();

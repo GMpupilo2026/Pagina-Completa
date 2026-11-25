@@ -452,9 +452,12 @@
         // Un <details> de nivel superior (con su propio <summary>) es una lección; se
         // ignoran los que están anidados dentro de otro <details> (por ejemplo, alguna
         // aclaración interna de un cuestionario) — mismo filtro que usa curso-academia.js.
+        // Igual que leccionesDe() de js/curso-academia.js: el repaso de un nivel
+        // (.cp-repaso) va fuera de las lecciones y no es una.
         function detallesDeLeccion(root) {
             return Array.from(root.querySelectorAll("details")).filter((d) =>
-                !(d.parentElement && d.parentElement.closest("details")) && d.querySelector(":scope > summary")
+                !(d.parentElement && d.parentElement.closest("details")) && !d.closest(".cp-repaso") &&
+                d.querySelector(":scope > summary")
             );
         }
 
@@ -3172,6 +3175,12 @@
                     ClaseBuscar.montar({ activarPestana: (btn) => btn.click() });
                 }
                 await arrancarModoSencillo();
+                // El riel (en prueba, solo las cuentas de vistas_en_prueba con
+                // «clase_riel»): js/clase-riel.js. Sin la fila no toca nada.
+                if (window.ClaseRiel && !modoProyector && !modoControl) {
+                    ClaseRiel.montar({ sb, uid: profile.id, activarPestana: (btn) => btn.click(),
+                        apagarModoSencillo: () => aplicarModoSencillo(false) });
+                }
                 cargarPlanesEnClase();
                 setupTeacherLessonTools();
                 setupArchivosTools();

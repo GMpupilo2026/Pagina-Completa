@@ -410,6 +410,20 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; background: #f4f4fb; border: 1px solid #c9cbee; border-radius: 0.5rem; padding: 0.45rem 0.6rem; }
 .dark .cam-herramientas { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.18); }
 .cam-herramientas-nota { font-size: 0.85rem; }
+/* Los filtros de «Lo que se ha anotado» en la tablet del árbitro: un botón por grupo, con su cuenta escrita. El elegido va
+   en morado con letra blanca (8,35:1) y además lo dice aria-pressed; en oscuro, lila claro con letra morada honda (7,98:1). */
+.cam-filtros { align-items: flex-start; }
+.cam-filtros-botones { display: flex; flex-wrap: wrap; gap: 0.4rem; flex: 1 1 100%; }
+.cam-filtros .cam-select { width: auto; }
+.cam-filtros [hidden] { display: none; }
+.cam-filtro { min-height: 44px; border-radius: 9999px; border: 2px solid var(--cac-morado); background: #fff; color: var(--cac-morado-hondo); font-weight: 700; font-size: 0.9rem; padding: 0.3rem 0.85rem; cursor: pointer; }
+.cam-filtro:hover { background: #e8e9f7; }
+.cam-filtro:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 2px; }
+.cam-filtro[aria-pressed="true"] { background: var(--cac-morado); color: #fff; }
+.cam-filtro-n { font-weight: 600; }
+.dark .cam-filtro { background: transparent; color: #fff; border-color: #b8bbf2; }
+.dark .cam-filtro:hover { background: rgb(255 255 255 / 0.08); }
+.dark .cam-filtro[aria-pressed="true"] { background: #b8bbf2; border-color: #b8bbf2; color: #1e2453; }
 .cam-herramientas-campo { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; font-size: 0.9rem; }
 .cam-subtitulo { font-weight: 800; font-size: 1.05rem; margin-top: 0.9rem; margin-bottom: 0.4rem; padding-bottom: 0.2rem; border-bottom: 2px solid #c9cbee; }
 .dark .cam-subtitulo { border-bottom-color: rgb(255 255 255 / 0.2); }
@@ -496,6 +510,10 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-icono { width: 2rem; height: 2rem; }
 .cam-icono-boton { width: 1.3rem; height: 1.3rem; vertical-align: -0.25rem; }
 .cam-icono-marca { position: absolute; top: -0.45rem; right: -0.45rem; width: 1.4rem; height: 1.4rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-verde); color: #fff; font-size: 0.85rem; font-weight: 800; line-height: 1; }
+/* «+2» y «+3» en la camarita que agrega la planilla que sigue de una partida larga. Los mismos pares de color del
+   botón al pasarle el dedo (blanco sobre morado; en oscuro, morado hondo sobre lila): ya medidos. */
+.cam-icono-num { position: absolute; top: -0.45rem; right: -0.45rem; min-width: 1.5rem; height: 1.4rem; padding: 0 0.25rem; display: grid; place-items: center; border-radius: 999px; background: var(--cac-morado); color: #fff; font-size: 0.8rem; font-weight: 800; line-height: 1; }
+.dark .cam-icono-num { background: #b8bbf2; color: var(--cac-morado-hondo); }
 .cam-iconos-estado { font-size: 0.85rem; font-weight: 700; }
 .cam-leyenda { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.85rem; margin: 0.4rem 0 0.8rem; }
 .cam-leyenda svg { width: 1.2rem; height: 1.2rem; vertical-align: -0.2rem; }
@@ -1053,6 +1071,17 @@ html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[
 .cam-lp-jugada:focus-visible { outline: 3px solid var(--cac-naranja); outline-offset: 1px; }
 .cam-lp-corregida { background: #e0f2fe; border-color: #0369a1; color: #0c4a6e; }
 .cam-lp-dudosa { background: #fef3c7; border-color: #b45309; color: #78350f; font-weight: 700; }
+.cam-lp-mano { background: #dcfce7; border-color: #15803d; color: #14532d; }
+/* «Corregir a mano»: el cuadro con las jugadas */
+.cam-lp-mano-editor { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.7rem 0.8rem; }
+.cam-lp-mano-editor[hidden] { display: none; }
+.cam-lp-mano-rotulo { font-weight: 800; }
+.cam-lp-mano-cuadro { width: 100%; max-width: 34rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; resize: vertical; }
+.dark .cam-lp-mano-editor { border-color: #b8bbf2; }
+/* «Aprobar y publicar»: el estado va escrito (✓ / ⚠), el borde solo acompaña */
+.cam-lp-aprobar { display: grid; gap: 0.4rem; border: 2px solid var(--cac-morado-hondo); border-radius: 0.6rem; padding: 0.6rem 0.8rem; }
+.cam-lp-aprobada-estado { font-weight: 700; }
+.dark .cam-lp-aprobar { border-color: #b8bbf2; }
 /* la jugada que está en el tablero: gana sobre corregida/dudosa, también en oscuro */
 .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: var(--cac-morado-hondo); color: #fff; border-color: var(--cac-morado-hondo); outline: 2px solid var(--cac-naranja); outline-offset: 1px; }
 .dark .cam-lp-lista .cam-lp-jugada[aria-current="true"] { background: #fff; color: #1e1b4b; border-color: #fff; }
@@ -1062,6 +1091,7 @@ html[data-liviano="si"] .cam-mensaje, html[data-liviano="si"] .cam-estado-ayuda[
 .dark .cam-lp-ilegible { background: #451a03; color: #fde68a; border-color: #f59e0b; }
 .dark .cam-lp-corregida { background: #0c4a6e; color: #e0f2fe; border-color: #7dd3fc; }
 .dark .cam-lp-dudosa { background: #78350f; color: #fef3c7; border-color: #fcd34d; }
+.dark .cam-lp-mano { background: #14532d; color: #dcfce7; border-color: #86efac; }
 .dark .cam-lp-num { color: #c9cbee; }
 
 /* «Planillas y Drive»: un encabezado por torneo y ronda, como las carpetas del Drive. */
@@ -1230,3 +1260,18 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
 .cam-evento-barra .cam-select { min-height: 44px; width: auto; max-width: 100%; }
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* «Mis pareos»: la camarita de cada mesa de una ronda anterior (por si faltó la foto de sus planillas). */
+.cam-mp-foto { white-space: nowrap; }
+.cam-mp-foto .cam-btn { margin: 0.15rem 0.35rem 0.15rem 0; }
+.cam-mp-foto .cam-btn[data-hecho="si"] { font-weight: 700; }
+/* En el celular la columna quedaba fuera de la pantalla (había que deslizar la tabla para verla): cada mesa pasa a ser un
+   renglón con sus camaritas DEBAJO, a todo el ancho. Solo en las tablas que las traen (las rondas anteriores de su enlace). */
+@media (max-width: 600px) {
+    .cam-mp-tabla[data-con-foto="si"] thead tr, .cam-mp-tabla[data-con-foto="si"] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; }
+    .cam-mp-tabla[data-con-foto="si"] th[scope="row"], .cam-mp-tabla[data-con-foto="si"] thead th:first-child { flex: 0 0 2.6rem; }
+    .cam-mp-tabla[data-con-foto="si"] td, .cam-mp-tabla[data-con-foto="si"] thead th { flex: 1 1 0; min-width: 0; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-res, .cam-mp-tabla[data-con-foto="si"] thead th:nth-child(4) { flex: 0 0 5.4rem; }
+    .cam-mp-tabla[data-con-foto="si"] thead th:last-child { display: none; }
+    .cam-mp-tabla[data-con-foto="si"] .cam-mp-foto { flex: 0 0 100%; white-space: normal; padding-top: 0; }
+}

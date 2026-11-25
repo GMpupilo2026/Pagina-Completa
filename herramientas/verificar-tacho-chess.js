@@ -532,6 +532,8 @@ async function fichaResultados(nav, publicados, reloj) {
         /TORNEO INTEREDUCATIVO TACHO CHESS 2/.test(dip) && /Gimnasio del Centro, Liceo Anastasio Alfaro/.test(dip) && /14 de noviembre de 2026/.test(dip) && /por obtener el 1\.er lugar en Primer grado/.test(dip) && !/categoría/i.test(dip), dip);
       ok("el certificado dibuja a Tacho y el escudo del liceo, sin el pizote ni las hojas del Centroamericano, y sin decir nada del Centroamericano",
         /\[imagen\] .*img\/tacho-chess-2\/mascota\.png/.test(dip) && /\[imagen\] .*img\/tacho-chess-2\/logo-liceo\.png/.test(dip) && !cac.test(dip), dip);
+      ok("el certificado lleva abajo el logo de Ajedrez Integral con su nombre, a la vista",
+        /\[imagen\] .*img\/logo-marca\.png/.test(dip) && /^Ajedrez Integral$/m.test(dip), dip);
       await pg.evaluate(() => { window.__compartido.length = 0; });
       const fin = await lienzoDe('button:has-text("Así terminó")');
       const texto = await pg.evaluate(() => window.__compartido.join("\n"));

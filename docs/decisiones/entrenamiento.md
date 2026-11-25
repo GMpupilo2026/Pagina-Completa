@@ -816,8 +816,9 @@ hacer, y la lista quedaba abajo de la pantalla.
   tipo. Antes de abrirlo se cargan los tipos que traen algo aparte (el
   maestro, rey y peón); si uno no carga, sus ejercicios quedan fuera hoy. El
   repaso no pisa `tipos_ultimo_v1`, que sigue siendo «el nivel que quedó a
-  medias» del hub. Repasar no vuelve a registrar nada: ya contó la primera
-  vez.
+  medias» del hub. Repasar no vuelve a registrar nada en `training_progress`:
+  ya contó la primera vez (sí cuenta para la racha: ver «Los repasos cuentan
+  para la racha»).
 - **Finales tiene la misma cola** (`entreno_finales_repaso_v1`):
   - un final perdido, o unas tablas cuando había que ganar, vuelve hoy mismo;
   - uno logrado con pista vuelve pronto;
@@ -989,7 +990,8 @@ navegador.
   es la de hoy, fija: lo que se vuelve a fallar queda para la próxima, no se
   repite en la misma sesión. **Repasar no vuelve a registrar el ejercicio en
   `training_progress`**: ya contó la primera vez, y contarlo de nuevo inflaría
-  lo que ve el profesor. «Saltar» en el repaso no lo reprograma.
+  lo que ve el profesor. Sí cuenta para la racha y la semana, aparte (ver «Los
+  repasos cuentan para la racha»). «Saltar» en el repaso no lo reprograma.
 - **El hub de Entrenamiento dice qué toca hoy** (`#hoy`, hasta tres cosas,
   cada una con cuántas son y a dónde lleva): los repasos vencidos de Temas, las
   líneas de Aperturas ya empezadas cuyo repaso venció (las nuevas no cuentan:
@@ -1051,7 +1053,9 @@ Desafíos y Visualización vive ahora en `js/ejercicio-tablero.js`:
   `data-estado` («seleccionada», «de la última jugada», «pista: la pieza que se
   mueve»), que es lo que `js/tablero-accesible.js` le suma a lo que oye el
   lector de pantalla. Con eso, **Practicar y Desafíos también se miran desde el
-  bando que juega** (hay series con negras que se veían al revés) y **Mates
+  bando que juega** (hay series con negras que se veían al revés; Desafíos
+  volvió después a las blancas siempre, ver «Desafíos: la variante hasta el
+  final, y el tablero sin girar») y **Mates
   marca la respuesta del rival**, como ya hacía Temas. Desafíos dejaba su
   propio `aria-label` en cada casilla; ahora lo escribe `tablero-accesible.js`,
   igual que en las demás.
@@ -1582,6 +1586,69 @@ escribiendo, la variante, el signo y el comentario, lo que se guarda, llevar
 al repertorio, las marcas, importar, el estudio del repertorio, la vista del
 profe y, con el motor de verdad, el mate en uno y «Buscar mejoras». Rompiendo
 «Hacerla la principal», salta.
+
+## Mis partidas: las partidas de torneo que carga la academia, para analizar y compartir
+
+«♟️ Mis partidas» (`mis-partidas.html`, tarjeta en Entrenamiento intermedio,
+al lado de «Mis estudios») trae las partidas de torneo de cada alumno que la
+academia transcribió de las planillas (la primera carga: las 100 de la
+Eliminatoria Cantonal de Pérez Zeledón, 22/11/2026). El alumno las analiza y
+las comparte con su profesor.
+
+- **No es la libreta de torneos.** En «Mi libreta de torneos»
+  (`partidas_torneo`) el alumno anota él mismo su planilla y su profe la ve
+  desde el principio. Acá las partidas las carga la academia, y lo que se
+  comparte es el análisis, cuando el alumno decide. El dueño eligió la ficha
+  aparte (23/11/2026).
+- **El análisis no se volvió a programar: es un estudio de «Mis estudios».**
+  «Analizar esta partida» llama a `partida_alumno_analizar(partida)`, que la
+  primera vez crea un estudio suyo con la partida como capítulo (visto desde
+  su color) y deja el enlace en `partidas_alumno.estudio_id`; llamarla otra
+  vez devuelve el mismo, así que dos toques no hacen dos estudios. De ahí en
+  adelante el alumno tiene variantes, comentarios, signos, flechas y el motor.
+  Una segunda pantalla de análisis se habría ido separando de la primera.
+- **Compartir es el `compartido` del estudio**, una sola copia de ese permiso:
+  el botón «Compartirla con mi profe» de la lista y la casilla «Que lo vea mi
+  profe» del estudio escriben lo mismo. La tarjeta cambia con lo que DEVUELVE
+  la base, no con lo que se mandó: si el acceso está vencido, no dice
+  «compartida».
+- **La tabla `public.partidas_alumno`** (migración `20261123051612`) no tiene
+  política de escritura: ni el alumno ni su profe insertan, cambian o borran.
+  La leen el alumno, sus profesores (`interno.alumnos_de`), quien lo supervisa
+  y administración: son partidas de un torneo, ya publicadas en su página. El
+  análisis, solo si lo compartió (la RLS de `estudios`): para el profe, una
+  partida en análisis sin compartir «todavía no la compartió». `(alumno_id,
+  origen)` es único (`pareo:<tnr>:<ronda>:<mesa>`): una partida no se carga
+  dos veces.
+- **Se cargan desde lo publicado en Pareo Integral**, en la base, sin pasar los
+  PGN por ningún lado: el paso 6 de `.claude/skills/planillas-a-pgn/SKILL.md`.
+  Cada jugador se empareja con su cuenta por el nombre (las mismas palabras,
+  sin tildes ni orden) **solo si hay exactamente una cuenta así**; los
+  parecidos (falta un segundo nombre) y los que tienen dos cuentas se le
+  muestran al dueño antes: la partida de un menor no puede caer en la cuenta
+  de otra persona. `nota` avisa si la planilla fue difícil de leer o se llenó
+  antes del final.
+- **Quien da clase** entra por el informe del alumno («♟️ Sus partidas», en
+  «Con este alumno») y ve la lista con el estado de cada una; el análisis
+  compartido se abre en `mis-estudios.html?id=…&alumno=…`, en solo lectura.
+  Sin `?alumno=`, ve los análisis que le compartieron; y si además jugó (un
+  profesor inscrito en el torneo), ve las suyas, con un enlace a lo
+  compartido. Por eso su panel tiene la tarjeta «♟️ Partidas de tus
+  alumnos», en «Tus alumnos» (el dueño la pidió el 23/11/2026, por un profesor
+  que jugó la Eliminatoria).
+- Comprobado impersonando roles (23/11/2026): el alumno ve 5 suyas y 0
+  ajenas; analizar dos veces da el mismo estudio; otra alumna no ve ni puede
+  analizar la partida ajena; `update` e `insert` del alumno, «permission
+  denied»; su profe ve las 5 partidas y 0 análisis, y 1 cuando se comparte;
+  sin sesión, ni la tabla ni la función.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js mis-partidas`**
+(y `mis-estudios`, `panel` e `informes` si cambia el enlace). Mira la lista de
+la alumna (rival, cómo le fue según su color, estado en palabras), compartir y
+dejar de compartir, «Analizar» (crea una vez, va al estudio), lo que pasa si la
+base no deja, la vista del profe con y sin alumno, y en Node que la partida
+con encabezados la lea el editor de estudios. Rompiendo «la tarjeta cambia con
+lo que devolvió la base», salta.
 
 ## Ejercicios sin internet
 
@@ -5166,3 +5233,94 @@ Al tocar esto, `node herramientas/verificar-todo.js entrenador-ia`. Rompiendo
 a propósito el permiso (`tengo_entrenador_ia` siempre true en el doble) o la
 conversión del puntaje a «desde las blancas», salta.
 
+## Los repasos cuentan para la racha
+
+Pasó el 24/11/2026: un alumno de PZ dijo que entrenaba dos veces al día y que
+no le salía nada. Tenía razón. Repasaba sus «Mates que te costaron» (al menos
+38 el 19/11 y 29 el 23/11, según su cola), pero repasar no escribía nada en
+`training_progress`, y de ahí salen la racha, la meta del día, «Esta semana»
+con sus barras y la semana sin entrenar. Veía la semana en cero, y el lunes
+23/11 perdió la mitad de sus puntos por «no entrenar». La misma tarjeta de
+«Hoy te toca» lo mandaba primero a repasar. Se rompía callado: cada pantalla
+contaba bien, pero se contradecían entre sí.
+
+- **El repaso no vuelve a `training_progress`** (ya contó la primera vez,
+  y contarlo de nuevo inflaría Informes, las tareas y los puntos por
+  ejercicio). Va a `public.entreno_repasos`: un repaso por ejercicio y por
+  día de Costa Rica. Lo garantiza el índice único `entreno_repasos_uno_por_dia`
+  (el repetido da 23505 y la página lo ignora), y el trigger
+  `interno.entreno_repasos_fijar` pone la hora y el día: desde la consola no
+  se anota un repaso en otro día. RLS igual que `training_progress` (cada uno
+  escribe lo suyo, con el acceso vigente; lo ven su profe, su supervisor y
+  administración), sin update ni delete.
+- **Lo anota `RepasoFallados.anotar()`** (`js/repaso-fallados.js`) cuando
+  el ejercicio ya estaba en la cola, con `EntrenoProgress.repaso()`. Así
+  cubre de una vez Temas, Mates, Visualización, Practicar, Tipos, Finales y
+  los ejercicios sin internet (`ACTIVIDAD`). La cola de la clase
+  (`clase_repaso_v1`) no anota: esas preguntas no son ejercicios de
+  Entrenamiento. Lo que entra a la cola por primera vez tampoco: ese intento
+  ya lo registró la página.
+- **La vista `public.entreno_constancia`** (`security_invoker`) junta
+  `training_progress` con los repasos. **No cuenta un repaso si ese mismo
+  ejercicio quedó en `training_progress` ese día** (`puzzle_id` o
+  `final_id`): en Finales, Tipos y Visualización, el primer acierto de uno
+  que se había fallado se registra como ejercicio normal y además es un
+  repaso. Sería el mismo esfuerzo contado dos veces.
+- **Leen de la vista solo las cuentas de constancia**: `progreso_dias_y_racha`
+  (días, racha y «hoy»; el total, los tipos y `por_actividad` siguen con
+  `training_progress`, porque de ahí salen las medallas), `entreno_mi_semana`,
+  `entreno_resumen_hoy` (con la clave nueva `repasos`), `entreno_mi_mes`,
+  `entreno_hoy_de_mis_alumnos`, `informes_inactivos` (quien solo repasa no
+  está inactivo) e `interno.dias_entrenados` (la semana sin entrenar). Lo
+  demás —Informes, tareas, el plan, puntos, `se_caen_del_plan`— no cambia.
+- No se recupera lo de antes: la cola guarda solo la última vez que se tocó
+  cada ejercicio, así que no hay forma de saber cuántos repasó cada día.
+- Migración `20261125040956_repasos_cuentan_para_la_racha.sql`. Lo revisa
+  `verificar-entreno-repaso.js`: el repaso de Temas y el de Mates se anotan
+  en `entreno_repasos`, y el primer intento no.
+
+## Desafíos: la variante hasta el final, y el tablero sin girar
+
+Antes cada desafío terminaba en la primera jugada buena: «¿A qué casilla
+llevas el alfil para capturar el peón?» se contestaba con Ac5 y ahí se
+cortaba, sin ver nunca al alfil comerse el peón. Ahora **el rival contesta y
+el alumno sigue jugando hasta que la idea se cumple**: Ac5 a7 Axa7; Cd6+ Rc7
+Cxf5; b8=D Txb8 cxb8=D.
+
+- **Las variantes no se inventan ni se escriben a mano**: las saca
+  `herramientas/desafios-variantes.js` (negamax con poda alfa-beta y búsqueda
+  de capturas, 6 medias jugadas) sobre `js/mini-chess.js`, el mismo motor sin
+  reyes de la página, y las escribe en `solution.lineas` de
+  `entreno/data/desafios.json`: por cada primera jugada aceptada, la variante
+  entera en origen-destino. Al cambiar un desafío, se vuelve a correr.
+- **Dónde termina**: con un mate a la vista, hasta darlo. Si no, en cuanto el
+  buscador no ve nada más que cambie el material, o el alumno ya ganó
+  material y el rival no lo recupera. La excepción es la recaptura en la
+  casilla de la última jugada, que se juega porque es parte de la idea («si
+  la torre come la dama, el otro peón corona»). Una primera versión seguía
+  mientras el buscador viera algo más que comer, y la dama recién coronada se
+  pasaba veinte jugadas cazando peones. Otra acercaba el valor a cero en cada
+  media jugada (para preferir lo más corto) y, mezclado con la poda, daba
+  valores falsos; lo corto sale del orden de las jugadas (capturas y
+  coronaciones primero, a igual valor la primera).
+- Solo se guardan las de más de una jugada, y no se guarda la que no cumple
+  la idea en ocho jugadas del alumno: los mates en una, las defensas y los
+  desafíos cuya ganancia queda más allá de lo que ve el buscador siguen como
+  antes, de una jugada.
+- En la página, la primera jugada puede ser cualquiera de las aceptadas (y
+  elige la variante); las siguientes, la de la variante, o cualquier mate. Un
+  error vuelve a la posición de ese turno, no al principio. Las pistas son de
+  la jugada que toca (la escrita del desafío, solo para la primera) y se
+  suman para las estrellas. **«Ver solución» juega la variante entera sola**
+  y no cuenta como resuelto: pedirla jugada por jugada era pedirla cinco
+  veces. Lo que espera en un `setTimeout` (la respuesta del rival) mira que
+  siga siendo la misma vuelta (`vuelta`): si no, «Reiniciar» o «Saltar»
+  mientras el rival pensaba dejaba caer su jugada en el desafío siguiente.
+- **El tablero de Desafíos ya no se gira**: siempre desde las blancas, aunque
+  jueguen las negras. Girarlo enredaba (la «h» a la izquierda y la fila 1
+  arriba en un ejercicio, y al revés en el siguiente).
+- Lo prueban `verificar-desafios-variantes.js` (cada variante legal en
+  MiniChess, empieza por una jugada aceptada y termina en el alumno o en la
+  recaptura que cierra la idea) y el recorrido de Modo Adaptado de
+  `verificar-entreno-accesible.js`, que juega cada desafío de una serie hasta
+  el final de su variante.

@@ -32,7 +32,7 @@ const CRECEN = [
   "datos_facturacion", "cobros_recordatorios_programados",
   "training_progress", "training_state", "platform_activity_log", "class_attendance",
   "class_presence_log", "question_answers", "profiles", "formulario_respuestas",
-  "tareas", "class_sessions",
+  "tareas", "class_sessions", "entreno_repasos",
 ];
 // Las que preguntan sobre UNA persona: con una columna adentro, se llaman por fila.
 const POR_FILA = [

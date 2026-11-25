@@ -34,7 +34,7 @@ const SERVIDOR_ARBITRO = `
   // Lo que la organización le mandó y lo que él pidió: la prueba lo cambia desde afuera.
   window.__avisos = { nombrado: true, arbitro: "Ana Árbitra", mensajes: [], ayuda: null, abiertas: [] };
   window.__filas = filas;
-  window.__lista = []; window.__planillas = []; window.__finalizada = null; window.__presencia = []; window.__tiempos = []; window.__hermanas = [];
+  window.__lista = []; window.__planillas = []; window.__fotosAnt = []; window.__finalizada = null; window.__presencia = []; window.__tiempos = []; window.__hermanas = [];
   const PASOS = ["relojes", "tableros"];
   window.__servidor = (b) => {
     if (b.token !== TOKEN && b.token !== TOKEN_B) return falla(404, "Este enlace no es válido. Pídele a la organización que te mande el QR de nuevo.");
@@ -65,11 +65,11 @@ const SERVIDOR_ARBITRO = `
       if (window.__misFalla) return falla(502, "chess-results no contestó.");
       const m = (mesa, bl, ne, res) => conFed({ mesa, blancas: bl, negras: ne, resultado: res });
       return { data: { ok: true, generado: new Date().toISOString(), torneos: [
-        { tnr: "1529737", nombre: "Sub-10 Femenino", categoria: "Sub-10", rama: "Femenino", desde: 1, hasta: 3, abierta: 3, leida: new Date().toISOString(), rondas: [
+        { tnr: "1529737", nombre: "Sub-10 Femenino", categoria: "Sub-10", rama: "Femenino", desde: 1, hasta: 3, propio: true, fotos: window.__fotosAnt.slice(), abierta: 3, leida: new Date().toISOString(), rondas: [
           { ronda: 1, vivo: false, mesas: [m(1, "Pérez Mora, Ana", "Rojas Vega, Lía", "1-0"), m(2, "Solís Arce, Eva", "Mora Cruz, Isa", "½-½"), m(3, "Vargas Ríos, Zoe", "Núñez Soto, Mía", "0-1")] },
           { ronda: 2, vivo: false, mesas: [m(1, "Rojas Vega, Lía", "Solís Arce, Eva", "1-0"), m(2, "Pérez Mora, Ana", "Vargas Ríos, Zoe", "1-0"), m(3, "Mora Cruz, Isa", "Núñez Soto, Mía", "½-½")] },
           { ronda: 3, vivo: true, mesas: [m(1, "Muñoz Feliz Alejandro", "Gramajo Tovar Marco", ""), m(2, "Harvey Ian", "Acuña Porras Fabio", "1-0"), m(3, "Hopkins John", "Baquero Graterol", "½-½")] }] },
-        { tnr: "1529738", nombre: "Sub-12 Absoluto", categoria: "Sub-12", rama: "Absoluto", desde: 5, hasta: 6, abierta: 2, leida: new Date().toISOString(), rondas: [
+        { tnr: "1529738", nombre: "Sub-12 Absoluto", categoria: "Sub-12", rama: "Absoluto", desde: 5, hasta: 6, propio: false, fotos: [], abierta: 2, leida: new Date().toISOString(), rondas: [
           { ronda: 1, vivo: false, mesas: [m(5, "Castro Vega, Luis", "Jiménez Mora, Sofía", "0-1"), m(6, "Solano Brenes, Diego", "Mora Ugalde, Camila", "1-0")] },
           { ronda: 2, vivo: true, mesas: [m(5, "Jiménez Mora, Sofía", "Solano Brenes, Diego", ""), m(6, "Mora Ugalde, Camila", "Castro Vega, Luis", "")] }] },
       ] }, error: null }; }
@@ -160,8 +160,21 @@ const SERVIDOR_ARBITRO = `
     if (b.action === "planilla") {
       if (b.mesa < 1 || b.mesa > 3) return falla(403, "La mesa " + b.mesa + " no es de tu rango (1 a 3).");
       if (!/^data:image\\/jpeg;base64,/.test(b.imagen)) return falla(400, "La foto tiene que ser una imagen JPG.");
-      window.__planillas = window.__planillas.filter((x) => x.mesa !== b.mesa).concat([{ mesa: b.mesa, lado: "blancas", subida: "2026-11-02T15:50:00Z", drive_ok: false }]);
-      return { data: { ok: true, mesa: b.mesa, lado: "ambas", drive: window.__drive || "sin_conectar", subida: "2026-11-02T15:50:00Z" }, error: null }; }
+      // la partida larga: la hoja 2 y la 3 van aparte (lado «hoja2», «hoja3») y solo si ya está la anterior, como la función
+      const hoja = b.hoja === undefined ? 1 : b.hoja;
+      if (hoja !== 1 && hoja !== 2 && hoja !== 3) return falla(400, "La planilla tiene que ser la 1, la 2 o la 3.");
+      // una ronda ANTERIOR a la abierta (la 3), desde «Mis pareos»: se guarda con SU ronda; una que todavía no existe, no
+      if (b.ronda !== 3) {
+        if (!(Number.isInteger(b.ronda) && b.ronda >= 1 && b.ronda < 3)) return falla(409, "La ronda abierta en chess-results es la 3, no la " + b.ronda + ". Actualiza la página.");
+        if (window.__fotoAntFalla) return falla(404, "La mesa " + b.mesa + " no tuvo partida en la ronda " + b.ronda + ", o no se pudo leer su pareo. Intenta de nuevo.");
+        if (hoja > 1 && !window.__fotosAnt.some((x) => x.ronda === b.ronda && x.mesa === b.mesa && x.hoja === hoja - 1)) return falla(409, "Primero va la foto de la planilla " + (hoja - 1) + " de la mesa " + b.mesa + ".");
+        window.__fotosAnt = window.__fotosAnt.filter((x) => !(x.ronda === b.ronda && x.mesa === b.mesa && x.hoja === hoja)).concat([{ ronda: b.ronda, mesa: b.mesa, hoja }]);
+        return { data: { ok: true, ronda: b.ronda, mesa: b.mesa, lado: "ambas", hoja, drive: window.__drive || "sin_conectar", subida: "2026-11-02T15:50:00Z" }, error: null };
+      }
+      const lado = hoja === 1 ? "blancas" : "hoja" + hoja, anterior = hoja === 2 ? "blancas" : "hoja" + (hoja - 1);
+      if (hoja > 1 && !window.__planillas.some((x) => x.mesa === b.mesa && x.lado === anterior)) return falla(409, "Primero va la foto de la planilla " + (hoja - 1) + " de la mesa " + b.mesa + ".");
+      window.__planillas = window.__planillas.filter((x) => !(x.mesa === b.mesa && x.lado === lado)).concat([{ mesa: b.mesa, lado, subida: "2026-11-02T15:50:00Z", drive_ok: false }]);
+      return { data: { ok: true, mesa: b.mesa, lado: "ambas", hoja, drive: window.__drive || "sin_conectar", subida: "2026-11-02T15:50:00Z" }, error: null }; }
     if (b.action === "finalizar") {
       if (!b.revision.resultados || !b.revision.planillas || !b.revision.firmadas) return falla(400, "Para finalizar tienes que confirmar las tres revisiones.");
       const faltan = MESAS.filter((m) => m.valor === "0").map((m) => m.mesa);

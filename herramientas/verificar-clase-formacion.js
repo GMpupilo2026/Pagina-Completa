@@ -281,7 +281,10 @@ async function pruebaDelAlumno(browser) {
   await page.waitForFunction(() => /Lámina 3 de 7/.test(document.getElementById("formacion-cuenta").textContent));
   igual("← del teclado también la pasa", await page.textContent("#formacion-cuenta"), "Lámina 3 de 7 · 1 de 7 completadas");
 
-  await page.waitForFunction(() => (window.__tracks || []).some((x) => x.formacion), null, { timeout: 6000 });
+  // Se espera el anuncio que ya trae la lámina hecha, no el primero que llegue:
+  // en una máquina lenta el primero sale antes de que se anote la lámina, y la
+  // prueba leía ese (falló así en el CI del PR 1491, con h: []).
+  await page.waitForFunction(() => { const u = (window.__tracks || []).filter((x) => x.formacion).slice(-1)[0]; return !!u && (u.formacion.h || []).length > 0; }, null, { timeout: 6000 }).catch(() => {});
   igual("anuncia en la presencia lo que lleva (el profe lo ve)", await page.evaluate(() => (window.__tracks.filter((x) => x.formacion).slice(-1)[0].formacion)), { id: "abcd1234", h: [24], r: 0 });
   igual("y lo guarda en el aparato (al recargar sigue donde iba)", await page.evaluate(() => JSON.parse(localStorage.getItem(formacionMia.clave))), { hechas: [24], i: 2 });
 
@@ -318,7 +321,7 @@ async function pruebaDelProfe(browser) {
   igual("tiene el espacio en Preguntar, con las seis prácticas", await page.evaluate(() => [...document.querySelectorAll("#formacion-select option")].map((o) => o.textContent.replace(/ \(.*$/, ""))), [
     "Sesión 1: Encuadre del curso y reglas básicas del ajedrez", "Sesión 2: Reglas de competición",
     "Sesión 3: Apéndices de las Leyes de Ajedrez, normativa JDE y sistemas de emparejamiento", "Sesión 4: Uso, configuración y control del reloj de ajedrez",
-    "Sesión 5: Resolución de casos en grupos y experiencias regionales", "Sesión 6: Talleres prácticos y simulacros de arbitraje"]);
+    "Sesión 5: Resolución de casos en grupos y experiencias regionales", "Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral"]);
   igual("sin práctica enviada no hay seguimiento ni «Quitar»", [await seVe(page, "#formacion-seguimiento"), await seVe(page, "#formacion-quitar-btn")], [false, false]);
   await page.evaluate(() => activateTeacherTab("preguntar"));
   await page.click("#formacion-caja > summary");

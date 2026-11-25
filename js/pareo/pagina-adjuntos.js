@@ -13,7 +13,7 @@
   "use strict";
 
   const Pagina = window.PareoPagina;
-  const { E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
+  const { T, E, V, PREFIJO, C, leer, escribir, leerJSON, $, el, tx, estado, nuevoCodigoVivo, nuevoId, guardar, t,
     jugador, nombreDe, retirosAuto, avisarRetiros, CLAVE_HORARIO, pintarRondas, horaCR, textoIncidencia,
     anotarCorreccion } = Pagina;
 
@@ -48,6 +48,8 @@
   }
   async function conectarAdjuntos() {
     const v = t();
+    // El candado del torneo abierto, apenas se abre (ver «Los otros torneos»).
+    tomarCandado();
     const activos = (v.adjuntos || []).filter((a) => a.activo);
     if (!estado.adjuntos || estado.adjuntos.idTorneo !== estado.id) {
       if (!activos.length && !v.publicado) return true;
@@ -159,6 +161,8 @@
         const quien = virtual ? virtual.codigo : x.codigo;
         if (x.evento === "resultado") recibirDeAdjunto(quien, d, virtual);
         else if (x.evento === "nota") recibirNotaDeAdjunto(quien, d, virtual);
+        // La partida que aprobó la organización: si chess.js no cargó (sin red), se deja en la cola para la vuelta siguiente.
+        else if (x.evento === "partida" && !x.codigo && !x.asignacion_id && !(await recibirPartidaAprobada(d))) break;
         ultimo = x.id;
       }
       if (ultimo) await PareoPublicar.colaBorrar(v0.publicado, ultimo);
@@ -169,15 +173,114 @@
       if (otraVezCola) { otraVezCola = false; setTimeout(leerCola, 1500); }
     }
   }
+  // ---------- Los otros torneos: su cola también se recoge ----------
+  // La cola de arriba es la del torneo ABIERTO. En un evento con dos torneos
+  // a la vez (la Eliminatoria Cantonal del 22/11/2026: U20-U16 y U12), lo que
+  // los árbitros anotaban en el que NO estaba abierto se quedaba en la base
+  // sin que nadie lo recogiera: en sus tablets «Mandado» para siempre, y la
+  // página pública sin moverse. Ahora esta pestaña recoge también la cola de
+  // los demás torneos publicados de este navegador (los tocados en los últimos
+  // días), con las MISMAS reglas (recibirDeAdjunto…), sobre la copia guardada,
+  // y los publica. Ver «Pareo recoge la cola de todos sus torneos».
+  //  - Nunca el que otra pestaña tiene abierto: esa pestaña lo tiene en
+  //    memoria y al guardar pisaría lo que se escribiera acá. Cada pestaña
+  //    toma un candado (Web Locks) con su torneo abierto; sin Web Locks, no se
+  //    recoge nada ajeno (queda como antes).
+  //  - Primero se escribe el torneo, después se borra la cola: nada se pierde.
+  //  - Los que están en un evento de la Mesa, cada 6 s; los demás, cada minuto.
+  const OTROS_MS = 6000, OTROS_LENTO = 10, OTROS_DIAS = 7, OTROS_TOPE = 12;
+  const candadoDe = (id) => "pareo-abierto-" + id;
+  let candado = null;          // { id, soltar } del torneo abierto en esta pestaña
+  let otros = [];              // ids de los demás torneos publicados
+  const otrosDeMesa = new Set();
+  let vueltaOtros = 0, leyendoOtros = false;
+  function tomarCandado() {
+    if (!navigator.locks || !navigator.locks.request || (candado && candado.id === estado.id)) return;
+    if (candado) { candado.soltar(); candado = null; }
+    const id = estado.id;
+    if (!id) return;
+    const mio = { id, soltar: () => {} };
+    candado = mio;
+    navigator.locks.request(candadoDe(id), { ifAvailable: true }, (c) => {
+      // Lo tiene otra pestaña (el mismo torneo abierto dos veces): se vuelve a intentar en la próxima vuelta.
+      if (!c || candado !== mio) { if (candado === mio) candado = null; return null; }
+      return new Promise((soltar) => { mio.soltar = soltar; });
+    }).catch(() => { if (candado === mio) candado = null; });
+  }
+  function buscarOtros() {
+    const desde = Date.now() - OTROS_DIAS * 86400000;
+    otros = (leerJSON(Pagina.CLAVE_LISTA, []) || [])
+      .filter((x) => x && x.id && x.id !== estado.id && (x.actualizado || 0) > desde)
+      .sort((a, b) => (b.actualizado || 0) - (a.actualizado || 0))
+      .filter((x) => { const y = leerJSON(PREFIJO + x.id, null); return y && y.publicado && y.publicado.id && y.publicado.clave; })
+      .slice(0, OTROS_TOPE).map((x) => x.id);
+  }
+  async function leerColaDe(id) {
+    const v0 = leerJSON(PREFIJO + id, null);
+    if (!v0 || !v0.publicado) return;
+    const r = await PareoPublicar.cola(v0.publicado);
+    if (!r.ok || !Array.isArray(r.cola)) return;
+    if (r.mesa) otrosDeMesa.add(id); else otrosDeMesa.delete(id);
+    if (!r.cola.length) return;
+    let hayChess = true;
+    if (r.cola.some((x) => x.evento === "partida")) { try { await Pagina.cargarChess(); } catch (e) { hayChess = false; } }
+    // Desde acá, sin esperas hasta haber escrito. Si mientras tanto se abrió
+    // en esta pestaña, lo recoge su cola de siempre.
+    if (estado.id === id) return;
+    const crudo = leerJSON(PREFIJO + id, null);
+    if (!crudo || !crudo.publicado) return;
+    const v = T.nuevo(crudo);
+    let ultimo = 0;
+    deOtro = { id, v };
+    try {
+      for (const x of r.cola) {
+        const d = Object.assign({}, x.datos || {}, { ronda: x.ronda });
+        const virtual = x.asignacion_id && Number(x.desde) >= 1 && Number(x.hasta) >= Number(x.desde) ? adjuntoDeMesa(x) : null;
+        const quien = virtual ? virtual.codigo : x.codigo;
+        if (x.evento === "resultado") recibirDeAdjunto(quien, d, virtual);
+        else if (x.evento === "nota") recibirNotaDeAdjunto(quien, d, virtual);
+        else if (x.evento === "partida" && !x.codigo && !x.asignacion_id) { if (!hayChess) break; ponerPartidaAprobada(d); }
+        ultimo = x.id;
+      }
+    } finally { deOtro = null; }
+    if (!ultimo) return;
+    await PareoPublicar.colaBorrar(v0.publicado, ultimo);
+    // A la página pública y a las tablets (leen lo publicado), ya.
+    await Pagina.actualizarPublicado(id);
+    if (Pagina.pintarLista) Pagina.pintarLista();
+  }
+  async function recogerOtros() {
+    if (leyendoOtros || !window.PareoPublicar || !navigator.locks || !navigator.locks.request) return;
+    leyendoOtros = true;
+    try {
+      tomarCandado();
+      const lenta = vueltaOtros++ % OTROS_LENTO === 0;
+      if (lenta) buscarOtros();
+      for (const id of otros) {
+        if (id === estado.id || (!lenta && !otrosDeMesa.has(id))) continue;
+        try { await navigator.locks.request(candadoDe(id), { ifAvailable: true }, (c) => (c ? leerColaDe(id) : null)); }
+        catch (e) { /* sin red o el torneo se borró: la próxima vuelta */ }
+      }
+    } finally { leyendoOtros = false; }
+  }
+  setInterval(recogerOtros, OTROS_MS);
+
   // La lista de enlaces de adjunto, a la base apenas cambia (sin esperar los
   // 5 segundos de la publicación): un enlace nuevo ya anota por la base.
   function sincronizarAdjuntos(v) {
     if (v && v.publicado && window.PareoPublicar) PareoPublicar.adjuntos(v).catch(() => {});
   }
-  const torneoDelAdjunto = () => estado.adjuntos && (estado.adjuntos.idTorneo === estado.id ? t() : leerJSON(PREFIJO + estado.adjuntos.idTorneo, null));
+  // `deOtro`: mientras se pasa la cola de un torneo que NO es el abierto (ver
+  // «Los otros torneos»), el torneo «del adjunto» es ese. Solo vale dentro de
+  // un tramo sin esperas (se pone y se quita sin ningún await en el medio).
+  let deOtro = null;
+  const torneoDelAdjunto = () => (deOtro ? deOtro.v : estado.adjuntos && (estado.adjuntos.idTorneo === estado.id ? t() : leerJSON(PREFIJO + estado.adjuntos.idTorneo, null)));
+  // (Las horas de la ronda —cuándo quedó completa— las pone guardar() en el abierto; acá, lo mismo.)
+  const escribirDelAdjunto = (v) => { V.marcarTiempos(v, Date.now()); return escribir(PREFIJO + (deOtro ? deOtro.id : estado.adjuntos.idTorneo), JSON.stringify(v)); };
   const adjuntoActivo = (v, codigo) => (v.adjuntos || []).find((a) => a.codigo === codigo && a.activo);
   function enviarAdjunto(codigo) {
-    const v = torneoDelAdjunto();
+    // Los adjuntos tampoco ven la ronda en revisión: siguen con la anterior.
+    const v = T.publico(torneoDelAdjunto());
     const canal = estado.adjuntos && estado.adjuntos.canales.get(codigo);
     if (!v || !canal || !v.rondas.length) return;
     const R = v.rondas[v.rondas.length - 1];
@@ -219,6 +322,8 @@
     const v = torneoDelAdjunto();
     const a = v && (virtual || adjuntoActivo(v, codigo));
     if (!a) return;
+    // Con la ronda en revisión no se anota nada desde afuera.
+    if (T.enRevision(v)) return enviarAdjunto(codigo);
     const [desde, hasta] = a.rango.split("-").map(Number);
     const mesa = Number(p.mesa);
     const R = v.rondas[v.rondas.length - 1];
@@ -251,7 +356,7 @@
     m.porAdjunto = a.nombre || true;
     m.adjunto = codigo;
     if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === v.rondas.length - 1) pintarRondas(); }
-    else { avisarRetiros(v, retirosAuto(v)); escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v)); }
+    else { avisarRetiros(v, retirosAuto(v)); escribirDelAdjunto(v); }
     Avisos.avisar(texto, { tipo: "info" });
     enviarAdjunto(codigo);
   }
@@ -265,7 +370,7 @@
   const chatDe = (v, codigo) => (v.chat || []).filter((x) => x.para === "todos" || x.para === codigo || x.de === codigo);
   function guardarDelAdjunto(v) {
     if (v === t()) guardar();
-    else { escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v)); enviarAdjuntos(); }
+    else { escribirDelAdjunto(v); enviarAdjuntos(); }
   }
   function agregarChat(v, x) { v.chat = (v.chat || []).concat(Object.assign({ hora: Date.now() }, x)).slice(-300); }
   function recibirChatDeAdjunto(codigo, p) {
@@ -366,10 +471,45 @@
     if (elegido) nueva.jugador = elegido[1];
     R.incidencias = (R.incidencias || []).concat(nueva);
     if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === v.rondas.length - 1) pintarRondas(); }
-    else escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v));
+    else escribirDelAdjunto(v);
     Avisos.avisar(tx("notaAdjuntoLlego", { a: autor }), { tipo: "info" });
     const canal = estado.adjuntos && estado.adjuntos.canales.get(codigo);
     if (canal) canal.send({ type: "broadcast", event: "notaRecibida", payload: { hora: Date.now() } });
+  }
+
+  // La partida (PGN) que aprobó la organización del evento en «Planillas y Drive»
+  // de la Mesa del árbitro (ver «Aprobar el PGN: a Pareo Integral y a la página
+  // del torneo»). SOLO sale de una fila de la cola, leída con la clave del
+  // torneo, que la base escribió después de comprobar que quien aprueba es
+  // dueño del evento. Vale para cualquier ronda, no solo la última. Se
+  // comprueba jugada por jugada, como la que se pega a mano; aprobada por una
+  // persona, reemplaza a la que hubiera y la cámara ya no la cambia. Devuelve
+  // false solo si no se pudo comprobar ahora (chess.js no cargó): se reintenta.
+  async function recibirPartidaAprobada(p) {
+    const texto = typeof p.pgn === "string" ? p.pgn.trim().slice(0, 12000) : "";
+    if (!texto) return true;
+    try { await Pagina.cargarChess(); } catch (e) { return false; }
+    // el torneo se lee DESPUÉS de esperar a chess.js: mientras tanto pudo cambiar
+    ponerPartidaAprobada(p);
+    return true;
+  }
+  // La parte sin esperas (chess.js ya cargó): la usa también la cola de los
+  // otros torneos, que no puede esperar con `deOtro` puesto.
+  function ponerPartidaAprobada(p) {
+    const texto = typeof p.pgn === "string" ? p.pgn.trim().slice(0, 12000) : "";
+    if (!texto || !PareoPartida.leer(texto, window.Chess).ok) return;
+    const v = torneoDelAdjunto();
+    const r = Number(p.ronda) - 1, i = Number(p.mesa) - 1;
+    const R = v && v.rondas[r];
+    const m = R && R.mesas[i];
+    if (!m || m.n == null || m.partidas) return;
+    if (m.pgn !== texto || m.pgnCamara) {
+      m.pgn = texto;
+      delete m.pgnCamara;
+      if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === r) pintarRondas(); }
+      else escribirDelAdjunto(v);
+    }
+    Avisos.avisar(tx("partidaAprobadaLlego", { m: V.mesaFisica(v, i), r: r + 1 }), { tipo: "info" });
   }
 
   // Un adjunto mandó otro resultado para una mesa (o tablero) que ya estaba
@@ -379,7 +519,7 @@
     if (R.discrepancias.some((y) => y.mesa === x.mesa && y.tablero === x.tablero && y.r === x.r && !y.resuelta)) return;
     R.discrepancias.push(Object.assign({ hora: Date.now() }, x));
     if (v === t()) { guardar(); if (estado.ficha === "rondas" && estado.ronda === v.rondas.length - 1) pintarRondas(); }
-    else escribir(PREFIJO + estado.adjuntos.idTorneo, JSON.stringify(v));
+    else escribirDelAdjunto(v);
     Avisos.avisar(tx("discrepanciaLlego", { m: x.mesa }), { tipo: "error" });
   }
 
@@ -472,7 +612,7 @@
   }
 
   function enviarCapitan(codigo) {
-    const v = torneoDeCapitanes();
+    const v = T.publico(torneoDeCapitanes());
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
     if (!v || !x) return;
     const e = v.jugadores.find((y) => y.id === x.idE);
@@ -494,7 +634,7 @@
   function recibirDeCapitan(codigo, p) {
     const v = torneoDeCapitanes();
     const x = estado.capitanes && estado.capitanes.canales.get(codigo);
-    if (!v || !x || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
+    if (!v || !x || T.enRevision(v) || Number(p.ronda) !== v.rondas.length) return enviarCapitan(codigo);
     // Pasado el plazo, ya no (lo decide esta pestaña, no el celular).
     const limite = limiteAlineacion(v);
     if (limite && Date.now() > limite) return enviarCapitan(codigo);
@@ -546,7 +686,7 @@
 
   Object.assign(Pagina, { RESULTADOS_VALIDOS, enlaceAdjunto, conectarAdjuntos, sincronizarAdjuntos,
     enviarAdjuntos, pintarLlamadas, pintarChat, nombreDeQuien, jugadoresDeMesa, asegurarCapitanes,
-    conectarCapitanes, limiteAlineacion, enviarCapitan, mostrarCapitanes });
+    conectarCapitanes, limiteAlineacion, enviarCapitan, mostrarCapitanes, recogerOtros });
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

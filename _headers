@@ -119,6 +119,24 @@
   ! Permissions-Policy
   Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
 
+# La inscripción del Metropolitano y «Corregir mi inscripción» dejan tomarse la
+# foto tamaño pasaporte con la cámara dentro de la página (js/camara-foto.js).
+/inscripcion-metropolitano
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/inscripcion-metropolitano.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-mi-inscripcion
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-mi-inscripcion.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
 # El service worker y el manifest NO se cachean. Si el navegador se queda con
 # un sw.js viejo, la app deja de actualizarse y no hay forma de avisarle a
 # nadie: sigue sirviendo lo de antes sin dar ningún error.

@@ -52,7 +52,7 @@ window.PresentacionClase = (function () {
         { deck: "formacion-ajedrez/clase-03", titulo: "Formación Ajedrez · Sesión 3: Apéndices de las Leyes de Ajedrez, normativa JDE y sistemas de emparejamiento" },
         { deck: "formacion-ajedrez/clase-04", titulo: "Formación Ajedrez · Sesión 4: Uso, configuración y control del reloj de ajedrez" },
         { deck: "formacion-ajedrez/clase-05", titulo: "Formación Ajedrez · Sesión 5: Resolución de casos en grupos y experiencias regionales" },
-        { deck: "formacion-ajedrez/clase-06", titulo: "Formación Ajedrez · Sesión 6: Talleres prácticos y simulacros de arbitraje" },
+        { deck: "formacion-ajedrez/clase-06", titulo: "Formación Ajedrez · Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral" },
     ];
     const FORMA_DECK = /^[a-z0-9-]{1,60}\/[a-z0-9-]{1,40}$/;
     const BUCKET = "presentaciones";
@@ -875,115 +875,44 @@ async function borrarPresentacion(pr) {
 }
 
 /* ---------- Subir una presentación: un PDF, una imagen por página ----------
-   pdf.js (el mismo de «📄 PDF», vendorizado) dibuja cada página a 1600 px de
-   ancho y se guarda en WebP (o JPG si el navegador no sabe hacer WebP, como
-   Safari viejo), con el texto de la página para el lector de pantalla. Se
-   suben las imágenes y RECIÉN después la fila: una subida a medias no aparece
-   en la lista, y lo que alcanzó a subir se borra. */
-const PRESENTACION_MAX_PAGINAS = 200;
-const PRESENTACION_MAX_MB = 60;
-const PRESENTACION_TOPE_IMAGEN = 3 * 1024 * 1024; // el del bucket
-
-let presentacionPdfjs = null;
-function cargarPdfjsPresentacion() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    if (!presentacionPdfjs) {
-        presentacionPdfjs = new Promise((resolve, reject) => {
-            const s = document.createElement("script");
-            s.src = "js/pdf.min.js";
-            s.onload = () => (window.pdfjsLib ? resolve(window.pdfjsLib) : reject(new Error("sin pdfjsLib")));
-            s.onerror = () => reject(new Error("no se pudo bajar pdf.js"));
-            document.head.appendChild(s);
-        }).catch((e) => { presentacionPdfjs = null; throw e; });
-    }
-    return presentacionPdfjs;
-}
-
-function textoDePagina(contenido) {
-    let s = "";
-    (contenido.items || []).forEach((it) => { s += (it.str || "") + (it.hasEOL ? "\n" : " "); });
-    return s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 4000);
-}
-
-function lienzoABlob(canvas, tipo, calidad) {
-    return new Promise((r) => canvas.toBlob(r, tipo, calidad));
-}
-
+   El partido lo hace js/pdf-diapositivas.js (la misma copia que usan los
+   seminarios de arbitraje): pdf.js a 1600 px, WebP (o JPG), con el texto de
+   cada página para el lector de pantalla. Se suben las imágenes y RECIÉN
+   después la fila: una subida a medias no aparece en la lista, y lo que
+   alcanzó a subir se borra. */
 async function subirPresentacion(archivo, tituloEscrito) {
-    if (!archivo) { avisoSubida("Elige el PDF de tu presentación."); return false; }
-    if (!(archivo.type === "application/pdf" || /\.pdf$/i.test(archivo.name))) {
-        avisoSubida("Tiene que ser un PDF. En PowerPoint: Archivo → Exportar → PDF. En Google Slides: Archivo → Descargar → PDF.");
-        return false;
-    }
-    if (archivo.size > PRESENTACION_MAX_MB * 1024 * 1024) {
-        avisoSubida("El PDF pesa más de " + PRESENTACION_MAX_MB + " MB. Expórtalo con las imágenes comprimidas y vuelve a intentarlo.");
-        return false;
-    }
+    const problema = PdfDiapositivas.problema(archivo);
+    if (problema) { avisoSubida(problema); return false; }
     const titulo = (String(tituloEscrito || "").trim() || archivo.name.replace(/\.pdf$/i, "")).slice(0, 120);
-    avisoSubida("Preparando el lector de PDF…");
-    let doc;
-    try {
-        const pdfjs = await cargarPdfjsPresentacion();
-        if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = "js/pdf.worker.min.js";
-        doc = await pdfjs.getDocument({ data: await archivo.arrayBuffer() }).promise;
-    } catch (e) {
-        console.error(e);
-        avisoSubida("No se pudo leer ese PDF. ¿Está protegido con contraseña o dañado?");
-        return false;
-    }
-    const total = doc.numPages;
-    if (total > PRESENTACION_MAX_PAGINAS) {
-        avisoSubida("Tiene " + total + " páginas: el tope es " + PRESENTACION_MAX_PAGINAS + ". Pártela en dos presentaciones.");
-        return false;
-    }
     const id = crypto.randomUUID();
     const base = session.user.id + "/" + id + "/";
-    const subidas = [];
-    const textos = [];
-    let formato = null;
-    const deshacer = async (texto) => {
-        if (subidas.length) await sb.storage.from(PresentacionClase.BUCKET).remove(subidas);
-        avisoSubida(texto);
+    let r;
+    try {
+        r = await PdfDiapositivas.partir(archivo, {
+            alPaso: avisoSubida,
+            subir: async (n, blob, formato) => {
+                const ruta = base + n + "." + formato;
+                const { error } = await sb.storage.from(PresentacionClase.BUCKET).upload(ruta, blob, { contentType: blob.type, upsert: false });
+                if (error) throw new Error("No se pudo subir la diapositiva " + n + ": " + error.message);
+                return ruta;
+            },
+        });
+    } catch (e) {
+        if (e.subidas && e.subidas.length) await sb.storage.from(PresentacionClase.BUCKET).remove(e.subidas);
+        avisoSubida(e.message);
         return false;
-    };
-    for (let n = 1; n <= total; n++) {
-        avisoSubida("Preparando la diapositiva " + n + " de " + total + "…");
-        let blob;
-        try {
-            const pagina = await doc.getPage(n);
-            const v1 = pagina.getViewport({ scale: 1 });
-            const vista = pagina.getViewport({ scale: 1600 / v1.width });
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.round(vista.width);
-            canvas.height = Math.round(vista.height);
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            await pagina.render({ canvasContext: ctx, viewport: vista }).promise;
-            textos.push(textoDePagina(await pagina.getTextContent()));
-            if (!formato) {
-                blob = await lienzoABlob(canvas, "image/webp", 0.8);
-                formato = blob && blob.type === "image/webp" ? "webp" : "jpg";
-            }
-            if (!blob || formato === "jpg") blob = await lienzoABlob(canvas, formato === "webp" ? "image/webp" : "image/jpeg", 0.85);
-            if (blob && blob.size > PRESENTACION_TOPE_IMAGEN) blob = await lienzoABlob(canvas, formato === "webp" ? "image/webp" : "image/jpeg", 0.55);
-            pagina.cleanup();
-        } catch (e) {
-            console.error(e);
-            return deshacer("No se pudo dibujar la página " + n + " del PDF.");
-        }
-        if (!blob || blob.size > PRESENTACION_TOPE_IMAGEN) return deshacer("La página " + n + " queda demasiado pesada aun comprimida.");
-        const ruta = base + n + "." + formato;
-        const { error } = await sb.storage.from(PresentacionClase.BUCKET).upload(ruta, blob, { contentType: blob.type, upsert: false });
-        if (error) { console.error(error); return deshacer("No se pudo subir la diapositiva " + n + ": " + error.message); }
-        subidas.push(ruta);
     }
-    const fila = { id, profesor_id: session.user.id, titulo, paginas: total, formato, textos };
+    const fila = { id, profesor_id: session.user.id, titulo, paginas: r.paginas, formato: r.formato, textos: r.textos };
     const { error } = await sb.from("presentaciones_profe").insert(fila);
-    if (error) { console.error(error); return deshacer("No se pudo guardar la presentación: " + error.message); }
+    if (error) {
+        console.error(error);
+        await sb.storage.from(PresentacionClase.BUCKET).remove(r.subidas);
+        avisoSubida("No se pudo guardar la presentación: " + error.message);
+        return false;
+    }
     presentacionesMias = [Object.assign({ created_at: new Date().toISOString() }, fila)].concat(presentacionesMias || []);
     pintarPresentacionPanel();
-    avisoSubida("Lista: «" + titulo + "», " + total + (total === 1 ? " diapositiva" : " diapositivas") + ". Ya la puedes mostrar a la clase.");
+    avisoSubida("Lista: «" + titulo + "», " + r.paginas + (r.paginas === 1 ? " diapositiva" : " diapositivas") + ". Ya la puedes mostrar a la clase.");
     return true;
 }
 

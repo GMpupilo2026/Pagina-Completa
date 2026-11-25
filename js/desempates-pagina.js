@@ -240,7 +240,15 @@
         for (const c of desempatesElegidos) {
             const info = D.CATALOGO.find((x) => x.codigo === c) || { es: c };
             const vMenor = puestoMenor.valores[c], vMayor = puestoMayor.valores[c];
-            const distinto = vMenor !== vMayor;
+            // El encuentro directo no decide por tener sumas distintas, sino
+            // por el lugar en que deja a cada uno (art. 6: si no todos jugaron
+            // entre sí puede no decidir nada).
+            let distinto = vMenor !== vMayor;
+            if (c === "DE") {
+                const orden = D.explicar(conv.t, puestoMenor.id, c, desempatesElegidos).orden;
+                const lugar = (id) => orden.findIndex((p) => p.includes(id));
+                distinto = lugar(puestoMayor.id) >= 0 && lugar(puestoMenor.id) !== lugar(puestoMayor.id);
+            }
             out.append(el("div", { class: "mt-4 pt-4 border-t border-brand-100 dark:border-brand-800" },
                 el("p", {}, el("span", { class: "font-semibold" }, info.es + " (" + c + "): "),
                     `${nombreDe(puestoMenor.id)} ${num(vMenor)} — ${nombreDe(puestoMayor.id)} ${num(vMayor)}`,
@@ -248,8 +256,8 @@
             if (distinto && !decidido) {
                 decidido = true;
                 const grid = el("div", { class: "grid md:grid-cols-2 gap-4 mt-2" },
-                    el("div", {}, el("p", { class: "font-semibold" }, nombreDe(puestoMenor.id)), tablaDesglose(D.explicar(conv.t, puestoMenor.id, c))),
-                    el("div", {}, el("p", { class: "font-semibold" }, nombreDe(puestoMayor.id)), tablaDesglose(D.explicar(conv.t, puestoMayor.id, c))));
+                    el("div", {}, el("p", { class: "font-semibold" }, nombreDe(puestoMenor.id)), tablaDesglose(D.explicar(conv.t, puestoMenor.id, c, desempatesElegidos))),
+                    el("div", {}, el("p", { class: "font-semibold" }, nombreDe(puestoMayor.id)), tablaDesglose(D.explicar(conv.t, puestoMayor.id, c, desempatesElegidos))));
                 out.append(grid);
             }
         }

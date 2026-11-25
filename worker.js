@@ -93,7 +93,8 @@ const PROTEGIDO = /^\/(cursos\/(protegido|recursos)|material)\//;
 // usa) y su licencia, sin nada público, así que el worker lo entrega solo con
 // la licencia. Pareo, Notara, los reclamos de tablas (los comparten las páginas
 // del árbitro del Centroamericano) y la lista de árbitros NO van: tienen partes
-// públicas o código compartido. (Sin comentarios DENTRO del objeto: verificar-
+// públicas o código compartido. Del Aula de Arbitraje va el examen del
+// seminario, que trae las respuestas (el resto del Aula es contenido de estudio). (Sin comentarios DENTRO del objeto: verificar-
 // worker.js lo lee con JSON.parse.)
 const CODIGO_CON_LICENCIA = {
   "/js/bases-torneo.js": "bases-torneo",
@@ -106,6 +107,7 @@ const CODIGO_CON_LICENCIA = {
   "/js/historial-jugador.js": "historial-jugador",
   "/js/ranking-estudiantil.js": "ranking-estudiantil",
   "/js/ranking-estudiantil-pagina.js": "ranking-estudiantil",
+  "/js/aula-arbitraje/examen-seminario-215.js": "aula-arbitraje",
 };
 
 // ---- Los archivos que se bajan con la licencia de una herramienta ----
@@ -205,6 +207,9 @@ export default {
     const organizador = url.pathname.match(ORGANIZADOR);
     if (organizador) return tarjetaOrganizador(organizador[1].toLowerCase());
     if (url.pathname === CALENDARIO) return calendarioTorneos(url.searchParams.get("o"));
+    // ---- Los resultados de un evento entero, para incrustar (/incrustar/evento/<id>) ----
+    const incrustarEv = url.pathname.match(INCRUSTAR_EVENTO);
+    if (incrustarEv) return incrustarEvento(incrustarEv[1].toLowerCase(), request, url);
     // ---- La clasificación para incrustar en otra página (/incrustar/<id>) ----
     const incrustar = url.pathname.match(INCRUSTAR);
     if (incrustar) return incrustarTorneo(incrustar[1].toLowerCase(), url.searchParams.get("tema") === "oscuro");
@@ -830,5 +835,126 @@ ${SCRIPTS_INCRUSTAR.map((f) => `<script src="/js/${f}"></script>`).join("\n")}` 
     },
   });
 }
+
+// ---- Los resultados de un evento entero, para incrustar (/incrustar/evento/<id>) ----
+//
+// Lo mismo que /incrustar/<id>, pero con TODOS los torneos del evento (sus
+// categorías) en pestañas, y con un contador de visitas que suma desde
+// cualquier sitio que la muestre. Es lo que pega la FCA en su página del
+// Metropolitano y lo que muestra torneos-en-vivo.html: la misma página en los
+// dos lados, así que los resultados salen a la vez y cada visita, venga de
+// donde venga, pasa por acá y suma al mismo número (public.pareo_sumar_visita).
+//
+// - El evento es el grupo que se publica junto: el torneo de la dirección y
+//   los que tienen su mismo organizador, su misma fecha de inicio y su mismo
+//   nombre de evento. Sin organizador, es el torneo solo.
+// - Las pestañas son enlaces (?t=<id>&ver=ronda), no estado en la página: la
+//   página se vuelve a pedir sola cada minuto y así no se pierde la pestaña.
+// - Volver a pedirla sola, cambiar de pestaña y los robots no suman: el
+//   refresco y las pestañas llevan &r=1, y los robots se reconocen por su
+//   User-Agent. El sitio que la mostró es el host del Referer.
+// - Los torneos se guardan 20 segundos en la caché de Cloudflare: con
+//   doscientas personas mirando, Supabase contesta unas pocas veces por minuto
+//   y no doscientas.
+//
+// Ver «Los resultados de un evento en dos sitios, con las visitas juntas» en
+// docs/decisiones/juegos-y-torneos.md.
+const INCRUSTAR_EVENTO = /^\/incrustar\/evento\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const ROBOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless|lighthouse/i;
+
+// El sitio que mostró la página, para el contador: el host del Referer, sin www.
+function origenVisita(request) {
+  const ref = request.headers.get("Referer");
+  if (!ref) return "directo";
+  try {
+    const h = new URL(ref).hostname.toLowerCase().replace(/^www\./, "");
+    return /^[a-z0-9.-]{1,80}$/.test(h) ? h : "otro";
+  } catch (e) { return "otro"; }
+}
+
+async function torneosDelEvento(id) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const llave = new Request("https://ajedrez-integral.com/__cache/incrustar-evento/" + id);
+  if (cache) {
+    const guardado = await cache.match(llave);
+    if (guardado) return guardado.json();
+  }
+  const base = await fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=id,organizador_id,fecha,evento&id=eq." + id, { headers: LECTURA, signal: AbortSignal.timeout(4000) });
+  if (!base.ok) throw new Error("Supabase contestó " + base.status);
+  const b = (await base.json())[0];
+  if (!b) return [];
+  const filtro = b.organizador_id
+    ? "organizador_id=eq." + b.organizador_id + "&fecha=" + (b.fecha ? "eq." + b.fecha : "is.null") + "&evento=eq." + encodeURIComponent(b.evento || "")
+    : "id=eq." + id;
+  const res = await fetch(SUPABASE_URL + "/rest/v1/pareo_publicados?select=id,nombre,evento,lugar,fecha,datos&" + filtro + "&order=nombre.asc&limit=40", { headers: LECTURA, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error("Supabase contestó " + res.status);
+  const lista = await res.json();
+  if (cache) await cache.put(llave, new Response(JSON.stringify(lista), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=20" } }));
+  return lista;
+}
+
+// Suma la visita (o solo lee el total) y devuelve el número, o null si el
+// contador no contesta: la página sale igual, sin el número.
+async function visitasDelEvento(id, sumar, origen) {
+  try {
+    const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + (sumar ? "pareo_sumar_visita" : "pareo_visitas_total"), {
+      method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, LECTURA),
+      body: JSON.stringify(sumar ? { p_torneo: id, p_origen: origen } : { p_torneo: id }), signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return null;
+    const n = await res.json();
+    return typeof n === "number" ? n : null;
+  } catch (e) { return null; }
+}
+
+async function incrustarEvento(id, request, url) {
+  const oscuro = url.searchParams.get("tema") === "oscuro";
+  const sumar = request.method === "GET" && url.searchParams.get("r") !== "1"
+    && !ROBOT.test(request.headers.get("User-Agent") || "")
+    && !/prefetch|prerender/i.test(request.headers.get("Sec-Purpose") || request.headers.get("Purpose") || "");
+  const [lista, visitas] = await Promise.all([
+    torneosDelEvento(id).catch((e) => { console.error("incrustar evento: Supabase no contestó", String(e)); return null; }),
+    visitasDelEvento(id, sumar, origenVisita(request)),
+  ]);
+  const fallo = lista === null;
+  const torneos = lista && lista.length ? lista : null;
+  // Se vuelve a pedir con &r=1: eso no es otra visita.
+  const otra = new URLSearchParams(url.search);
+  otra.set("r", "1");
+  const datos = torneos ? JSON.stringify({ ancla: id, visitas, torneos }).replace(/</g, "\\u003c") : "";
+  const mensaje = torneos ? "Cargando…" : fallo ? "No se pudieron leer los resultados. Se vuelve a intentar en un minuto." : "Este torneo no está publicado en Pareo Integral.";
+  const titulo = torneos ? (torneos[0].evento || torneos[0].nombre) : "Pareo Integral";
+  const html = `<!DOCTYPE html>
+<html lang="es"${oscuro ? ' class="oscuro"' : ""}><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escaparHtml(titulo)} | Pareo Integral</title>
+<meta name="robots" content="noindex">
+${torneos || fallo ? `<meta http-equiv="refresh" content="60;url=?${escaparHtml(otra.toString())}">` : ""}
+<style>${ESTILO_INCRUSTAR}${ESTILO_EVENTO}</style>
+</head><body>
+<main id="pi-inc" aria-live="polite"><p class="nota">${escaparHtml(mensaje)}</p></main>
+${torneos ? `<script type="application/json" id="pi-inc-datos">${datos}</script>
+${SCRIPTS_INCRUSTAR.map((f) => `<script src="/js/${f}"></script>`).join("\n")}` : ""}
+</body></html>`;
+  return new Response(html, {
+    status: torneos ? 200 : fallo ? 503 : 404,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      // Cada visita tiene que llegar acá para contarse: nada de caché en el camino.
+      "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors *",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    },
+  });
+}
+// Las pestañas: el texto con el contraste de siempre (14,6:1 / 13,3:1); la
+// elegida se marca con el subrayado grueso y aria-current, no solo con color.
+const ESTILO_EVENTO = `
+.pestanas{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;list-style:none;border-bottom:1px solid var(--linea)}
+.pestanas a{display:inline-block;padding:6px 2px;text-decoration:none;border-bottom:3px solid transparent}
+.pestanas a[aria-current]{font-weight:700;border-bottom-color:currentColor}
+.pestanas a:hover{text-decoration:underline}
+.vistas{margin:8px 0 0}`;
 
 /*! rev bfb5bbb0d2d82f9f */

@@ -80,7 +80,10 @@ function dobleOrganizacion(licencia) {
   window.__leerAviso = () => { const a = AVISOS.find((x) => x.de === "organizacion" && x.asignacion_id === "asig-ana"); if (a) a.leido_en = new Date().toISOString(); };
   // Los eventos con su cara (ver «La Mesa del árbitro con torneos de Pareo Integral»); un torneo sin evento cuenta como del Centroamericano.
   const EVENTOS = [{ evento: "Centroamericano 2026", marca: "centroamericano" }];
-  const TABLAS = { centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
+  // Para probar «Aprobar y publicar»: el verificador vuelve de Pareo Integral un torneo y pone lo publicado.
+  window.__torneos = TORNEOS;
+  window.__publicados = [];
+  const TABLAS = { pareo_publicados: window.__publicados, centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
     // La sala pública del torneo, con su plano (vacío hasta que se guarda uno: «Plano de la sala»).
     salas_torneo: [{ clave: "centroamericano-2026", plano: null, enlaces: [
       { url: "https://ajedrez-integral.com/centroamericano-2026.html", texto: "Toda la información del torneo" },
@@ -98,6 +101,7 @@ function dobleOrganizacion(licencia) {
   const filtrar = (tabla, f, fin, fgt) => TABLAS[tabla].filter((r) => Object.entries(f).every(([c, v]) => r[c] === v) && Object.entries(fin || {}).every(([c, vs]) => vs.includes(r[c])) && Object.entries(fgt || {}).every(([c, v]) => r[c] > v));
   // Para que un verificador agregue árbitros o incidencias a la prueba (el reparto desde el plano).
   window.__asig = ASIG;
+  window.__planillas = PLANILLAS;   // para agregarle la hoja 2 de una partida larga
   window.__tasas = [];
   window.sb = {
     auth: { getSession: () => R({ session: { user: { id: "yo" }, access_token: "x" } }), getUser: () => R({ user: { id: "yo" } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
@@ -131,6 +135,10 @@ function dobleOrganizacion(licencia) {
         });
         return R(c); }
       if (f === "centroamericano_copia_manual") return R(COPIA(0));
+      // «Aprobar y publicar» la partida de una mesa: window.__aprobarFalla = «mensaje» hace que la base la rechace.
+      if (f === "centroamericano_partida_aprobar") { (window.__aprobadas = window.__aprobadas || []).push(JSON.parse(JSON.stringify(a)));
+        if (window.__aprobarFalla) return R(null, { message: window.__aprobarFalla });
+        return R({ ok: true, pareo_id: (TORNEOS.find((t) => t.tnr === a.p_tnr) || {}).pareo_id, ronda: a.p_ronda, indice: a.p_mesa }); }
       if (f === "centroamericano_actividad") { window.__actividadPedida = [a.p_tnr, a.p_limite]; return R([
         { cuando: hace(60), tnr: "1529733", torneo: "Sub-10 Absoluto", arbitro: "Beto", ronda: 1, mesa: null, tipo: "finalizo", detalle: "Finalizó la ronda 1" },
         { cuando: hace(120), tnr: "1529733", torneo: "Sub-10 Absoluto", arbitro: "Ana", ronda: 1, mesa: 7, tipo: "ayuda", detalle: "Pidió ayuda: Necesito al principal" },

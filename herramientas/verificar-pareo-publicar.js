@@ -107,9 +107,12 @@ function pruebaSinNavegador() {
   const actualizar = fn.slice(fn.indexOf('from("pareo_publicados").update(cambio)'), fn.indexOf('return json({ ok: true, id: pid });'));
   ok(/tocar\(SUPABASE_URL, SERVICE_ROLE_KEY, "pareo-publico-" \+ pid, "actualizado"\)/.test(actualizar),
     "al poner al día un torneo, la función toca su canal pareo-publico-<id> (la página pública lo vuelve a leer ya)");
-  ok(/const conMesa = \(q: any\) => \(body\.mesa === true \? q : q\.not\("codigo", "is", null\)\)/.test(fn)
+  ok(/const q2 = body\.mesa === true \? q : q\.not\("codigo", "is", null\);/.test(fn)
     && /conMesa\(admin\.from\("pareo_cola"\)\.select\(/.test(fn) && /conMesa\(admin\.from\("pareo_cola"\)\.delete\(\)/.test(fn),
     "las filas de la Mesa del árbitro solo se le dan —y se le dejan borrar— a un Pareo que dice que las entiende (un Pareo viejo las borraba sin anotarlas)");
+  // Igual con la partida que aprobó la organización (evento «partida»): solo para el Pareo que manda partidas: true.
+  ok(/return body\.partidas === true \? q2 : q2\.neq\("evento", "partida"\);/.test(fn),
+    "y las partidas que aprobó la organización, solo a un Pareo que dice que las entiende (partidas: true)");
   const mesa = leer("supabase/functions/centroamericano-mesa/index.ts");
   const aCola = mesa.slice(mesa.indexOf("const aCola = async"), mesa.indexOf("const leerPareoFresco"));
   ok(/from\("pareo_cola"\)\.insert\(/.test(aCola) && /else await tocar\(SUPABASE_URL, SERVICE_ROLE_KEY, "pareo-cola-" \+ torneoInfo\.pareo_id, "cola"\)/.test(aCola),
@@ -254,7 +257,7 @@ async function pruebaPagina(browser) {
   await page.waitForSelector("#tp-tabla-clas");
   igual("abre en la clasificación, con el foco en el título", await page.evaluate(() => document.activeElement.id), "tp-titulo");
   const clas = await page.$$eval("#tp-tabla-clas tbody tr", (l) => l.map((tr) => [...tr.children].slice(0, 2).map((td) => td.textContent).join(" ")));
-  igual("la clasificación tras la ronda 1 (la 2 está a medias)", clas.slice(0, 2), ["1 PRUEBA A 12", "1 PRUEBA B 12"]);
+  igual("la clasificación tras la ronda 1 (la 2 está a medias)", clas.slice(0, 2), ["1 ☆PRUEBA A 12", "1 ☆PRUEBA B 12"]);
   ok(/Clasificación tras la ronda 1/.test(await page.textContent("#tp-clas-titulo")), "dice tras qué ronda");
 
   console.log("\n=== Las rondas ===");

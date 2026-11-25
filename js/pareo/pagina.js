@@ -158,7 +158,7 @@
     if (estado.respaldoArchivo && estado.t.evento && estado.t.evento.id === estado.respaldoArchivo.id) Pagina.programarRespaldo();
     avisarRondaCompleta();
     if (estado.t.publicado) Pagina.programarPublicacion();
-    else if (estado.t.rondas.length) Pagina.publicarSolo(estado.id);
+    else if (T.publico(estado.t).rondas.length) Pagina.publicarSolo(estado.id);
   }
   const TOPE_HISTORIAL = 40;
 
@@ -201,9 +201,14 @@
     } catch (e) { /* sin audio */ }
   }
 
+  // Con la práctica de un curso y sin la licencia (estado.practica.soloEsta),
+  // la página queda con ese torneo y nada más: ni otro de la lista, ni uno
+  // nuevo, ni uno de un archivo. Ver iniciarPractica (pagina-arranque.js).
+  const soloPractica = () => !!(estado.practica && estado.practica.soloEsta);
   function abrir(id) {
     const t = leerJSON(PREFIJO + id, null);
     if (!t) return false;
+    if (soloPractica() && !t.practica) return false;
     apagarEnVivo();
     estado.id = id;
     estado.t = T.nuevo(t);
@@ -224,6 +229,7 @@
   }
 
   function crear(t) {
+    if (soloPractica() && !(t && t.practica)) return;
     apagarEnVivo();
     estado.id = nuevoId();
     estado.t = t || T.nuevo({ fechaInicio: window.HoraCR ? HoraCR.hoy() : "" });
@@ -432,13 +438,15 @@
       el("option", { value: "-", texto: tx("filtroSueltos") }));
     f.value = filtro;
     f.closest("label").hidden = eventos.size < 2;
+    // Con la práctica de un curso y sin la licencia, solo los torneos de práctica.
+    const deVer = soloPractica() ? lista.filter((x) => x.id === estado.id || (leerJSON(PREFIJO + x.id, null) || {}).practica) : lista;
     const pasa = (x) => {
       if (x.id === estado.id || !filtro) return true;
       const e = eventoDeItem(x);
       return filtro === "-" ? !e : !!e && e.id === filtro;
     };
     const grupos = new Map();
-    for (const x of lista.filter(pasa)) {
+    for (const x of deVer.filter(pasa)) {
       const e = eventoDeItem(x);
       const k = e ? e.id : "";
       if (!grupos.has(k)) grupos.set(k, []);
@@ -480,6 +488,7 @@
     pintarFichas();
     pintarPanel();
     pintarEstado();
+    if (Pagina.pintarPractica) Pagina.pintarPractica();
     if (window.PareoNube) window.PareoNube.pintar();
   }
 
@@ -580,7 +589,9 @@
     estado.ronda = r;
     irA("rondas");
     const sel = buscarPendiente && [...document.querySelectorAll("#pi-ronda select[data-resultado]")].find((s) => !s.value && s.checkVisibility());
+    const publicar = $("pi-publicar-ronda");
     if (sel) sel.focus();
+    else if (publicar) publicar.focus();
     else $("pi-f-rondas").focus();
   }
   function primeroDeLaClasificacion(v) {
@@ -605,6 +616,11 @@
         ] };
     }
     const ultima = hay ? v.rondas[hay - 1] : null;
+    // La ronda en revisión: lo que sigue es publicarla (nadie más la ve).
+    if (ultima && ultima.borrador) {
+      return { titulo: tx("sigPublicarT", { r: hay }), detalle: tx("sigPublicarD"), ficha: "rondas", ronda: hay - 1, alerta: true,
+        botones: [{ texto: tx("sigPublicarBoton", { r: hay }), hacer: () => irARonda(hay - 1) }] };
+    }
     if (ultima && !T.rondaCompleta(ultima)) {
       const m = mesasDe(ultima);
       return { titulo: tx("sigResultadosT", { r: hay }), detalle: tx(m.faltan === 1 ? "sigResultadosD1" : "sigResultadosD", { k: m.faltan, m: m.total }), ficha: "rondas", ronda: hay - 1, alerta: true,
@@ -760,6 +776,8 @@
   const proy = { ronda: null, seguirUltima: true, id: null, lado: null };
   const torneoPorId = (id) => (id === estado.id ? estado.t : (id ? leerJSON(PREFIJO + id, null) : null));
   function modeloDe(v, rondaFija) {
+    // La ronda en revisión no se proyecta: la sala la ve al publicarla.
+    v = T.publico(v);
     const hay = v.rondas.length;
     const r = rondaFija == null || rondaFija >= hay ? hay - 1 : rondaFija;
     let k = 0;

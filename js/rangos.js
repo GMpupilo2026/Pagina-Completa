@@ -1,12 +1,16 @@
 /* Los rangos: se ganan aprobando un examen.
 
-   Peón → Caballo (1000) → Alfil (3000) → Torre (7000) → Dama o Rey (15 000,
+   Peón → Caballo (1000) → Alfil (3000) → Torre (10 000) → Dama o Rey (15 000,
    el alumno elige el nombre) → Dragón (30 000). Al juntar los puntos GANADOS
    del siguiente rango, la base le arma SOLA el examen de ese rango; se
-   aprueba con el 90 % (y en Caballo, dando los dos mates básicos). Si lo
-   aprueba sube y recibe su diploma; si no, se le restan 500 puntos del avance
-   y, al volver a juntarlos, le sale otra vez. Todo eso lo decide la base
-   (migraciones rangos_con_examen y rangos_examen_mates); esta página pinta lo
+   aprueba con el 90 % (y en Caballo y Alfil, ganando sus finales contra el
+   servidor). Si lo aprueba sube y recibe su diploma; si no, se le restan 500
+   puntos del avance y el examen vuelve a salir cuando junta 500 puntos más.
+   Quien ya tenía un rango (se ganaban por puntos hasta el 18/11) rinde los
+   de los rangos que tiene, de abajo hacia arriba, y va juntando los
+   diplomas: si reprueba uno, queda en el rango de abajo de ese examen.
+   Todo eso lo decide la base (migraciones rangos_con_examen,
+   rangos_examen_mates y rangos_examen_alfil_y_verificacion); esta página pinta lo
    que devuelve public.mi_rango(). Ver «Los rangos se ganan con un examen» en
    docs/decisiones/puntos-y-premios.md.
 
@@ -21,11 +25,19 @@
         { id: "peon", nombre: "Peón", pieza: "♙", desde: 0 },
         { id: "caballo", nombre: "Caballo", pieza: "♘", desde: 1000 },
         { id: "alfil", nombre: "Alfil", pieza: "♗", desde: 3000 },
-        { id: "torre", nombre: "Torre", pieza: "♖", desde: 7000 },
+        { id: "torre", nombre: "Torre", pieza: "♖", desde: 10000 },
         { id: "dama_rey", nombre: "Dama o Rey", pieza: "♕", desde: 15000 },
         { id: "dragon", nombre: "Dragón", pieza: "🐉", desde: 30000 },
     ];
     const PIEZA_TITULO = { dama: "♕", rey: "♔" };
+    // Los finales obligatorios de cada examen (los mismos de interno.pregunta_de_rango).
+    const FINALES = {
+        caballo: "dando los dos mates (dama y dos torres)",
+        alfil: "ganando los tres finales (mate de torre, mate de dos alfiles y coronar en rey y peón)",
+        torre: "ganando el mate de alfil y caballo (lleva además dos de rey y peón donde solo una jugada gana)",
+        dama_rey: "ganando la posición de Lucena (lleva además dos de defensa y dos de qué jugada se acaba de hacer)",
+        dragon: "ganando la dama contra peón en séptima y salvando las tablas en la defensa de Philidor, con negras",
+    };
 
     const fmt = (n) => new Intl.NumberFormat("es-CR").format(n);
     const rango = (id) => RANGOS.find((r) => r.id === id) || RANGOS[0];
@@ -52,8 +64,14 @@
         const puntos = (estado && estado.puntos) || 0;
         const detalle = el("p", "text-sm text-brand-600 dark:text-brand-200");
         detalle.setAttribute("data-rango-detalle", "");
-        if (estado && estado.examen_id) {
-            detalle.textContent = "Juntaste los puntos para " + estado.siguiente_nombre + ": te toca el examen.";
+        const examenDe = estado && (estado.examen_rango_nombre || estado.siguiente_nombre);
+        if (estado && estado.examen_id && estado.examen_verifica) {
+            detalle.textContent = "Los rangos ahora se ganan con un examen: te toca el de " + examenDe + " para conservar tu rango.";
+        } else if (estado && estado.examen_id) {
+            detalle.textContent = "Juntaste los puntos para " + examenDe + ": te toca el examen.";
+        } else if (estado && estado.puntos_para_reintentar > 0 && estado.siguiente) {
+            detalle.textContent = "Para volver a rendir el examen de " + estado.siguiente_nombre + ", junta "
+                + fmt(estado.puntos_para_reintentar) + " puntos más.";
         } else if (estado && estado.siguiente) {
             detalle.textContent = fmt(puntos) + " puntos hacia el examen de " + estado.siguiente_nombre + ": te faltan "
                 + fmt(Math.max(0, estado.umbral_siguiente - puntos)) + ".";
@@ -77,9 +95,13 @@
         if (estado && estado.examen_id) {
             const ex = el("div", "mt-4 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-800 p-3");
             const vence = estado.examen_vence ? new Date(estado.examen_vence).toLocaleDateString("es-CR", { day: "numeric", month: "long", timeZone: "America/Costa_Rica" }) : "";
+            const de = estado.examen_rango || estado.siguiente;
+            const abajo = RANGOS[Math.max(0, RANGOS.findIndex((x) => x.id === de) - 1)].nombre;
             ex.appendChild(el("p", "text-sm text-brand-700 dark:text-brand-100",
-                "Examen de rango " + estado.siguiente_nombre + ": se aprueba con el 90 %" + (estado.siguiente === "caballo" ? ", y dando los dos mates (dama y dos torres)" : "") +
-                (vence ? ". Tienes hasta el " + vence + "." : ".")));
+                "Examen de rango " + examenDe + ": se aprueba con el 90 %" + (FINALES[de] ? ", y " + FINALES[de] : "") +
+                (vence ? ". Tienes hasta el " + vence + "." : ".") +
+                (estado.examen_verifica ? " Si lo apruebas, sigues en tu rango y recibes el diploma de " + examenDe +
+                    "; si no, quedas en el rango " + abajo + "." : "")));
             const a = el("a", "inline-block mt-2 text-sm font-semibold px-4 py-2 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
                 estado.examen_estado === "en_curso" ? "Seguir el examen" : "Rendir el examen");
             a.href = "examen.html?id=" + encodeURIComponent(estado.examen_id);
@@ -111,17 +133,27 @@
             caja.appendChild(elegir);
         }
 
-        // El diploma del rango que tiene.
-        if (estado && estado.diploma) {
-            const d = el("a", "inline-block mt-3 text-sm font-semibold text-accent-700 dark:text-accent-400 underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
-                "📜 Ver tu diploma de " + estado.nombre);
-            d.href = "certificado.html?c=" + encodeURIComponent(estado.diploma);
-            caja.appendChild(d);
+        // Los diplomas que juntó, uno por rango aprobado.
+        const diplomas = (estado && Array.isArray(estado.diplomas) && estado.diplomas.length) ? estado.diplomas
+            : (estado && estado.diploma ? [{ rango: estado.rango, nombre: estado.nombre, codigo: estado.diploma }] : []);
+        if (diplomas.length) {
+            const lista = el("ul", "mt-3 flex flex-wrap gap-x-4 gap-y-1");
+            lista.setAttribute("aria-label", "Tus diplomas de rango");
+            diplomas.forEach((x) => {
+                const li = el("li");
+                const d = el("a", "text-sm font-semibold text-accent-700 dark:text-accent-400 underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400",
+                    "📜 Diploma de " + x.nombre);
+                d.href = "certificado.html?c=" + encodeURIComponent(x.codigo);
+                li.appendChild(d);
+                lista.appendChild(li);
+            });
+            caja.appendChild(lista);
         }
 
         const escala = el("p", "text-xs text-brand-500 dark:text-brand-300 mt-3",
             "Los rangos: " + RANGOS.map((x) => x.nombre + " (" + fmt(x.desde) + ")").join(" · ") +
-            ". Al juntar los puntos ganados del siguiente, te sale su examen: se aprueba con el 90 %. Si no lo apruebas, se te restan 500 del avance y lo vuelves a intentar al juntarlos." +
+            ". Al juntar los puntos ganados del siguiente, te sale su examen: se aprueba con el 90 %. Si no lo apruebas, se te restan 500 del avance y lo vuelves a intentar cuando juntes 500 puntos más." +
+            " Si ya tenías un rango, rindes los exámenes de los rangos que tienes, de abajo hacia arriba, y juntas sus diplomas." +
             (estado && estado.reprobados ? " Exámenes de rango no aprobados: " + estado.reprobados + "." : ""));
         caja.appendChild(escala);
         return r;

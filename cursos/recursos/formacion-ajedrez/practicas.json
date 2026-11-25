@@ -862,16 +862,16 @@
     {
       "n": 6,
       "deck": "formacion-ajedrez/clase-06",
-      "titulo": "Sesión 6: Talleres prácticos y simulacros de arbitraje",
+      "titulo": "Sesión 6: Un evento de principio a fin: decisiones y simulacro en Pareo Integral",
       "laminas": [
         {
-          "n": 17,
-          "titulo": "Práctica · Simulacro de arbitraje con observación entre pares",
+          "n": 29,
+          "titulo": "Práctica · Simulacro en Pareo Integral: la Categoría C Abierto",
           "preguntas": []
         },
         {
-          "n": 18,
-          "titulo": "Ejercicio 1 de 2",
+          "n": 30,
+          "titulo": "Ejercicio 1 de 6",
           "preguntas": [
             {
               "id": "respuesta",
@@ -881,8 +881,52 @@
           ]
         },
         {
-          "n": 19,
-          "titulo": "Ejercicio 2 de 2",
+          "n": 31,
+          "titulo": "Ejercicio 2 de 6",
+          "preguntas": [
+            {
+              "id": "respuesta",
+              "tipo": "texto",
+              "texto": "Tu respuesta"
+            }
+          ]
+        },
+        {
+          "n": 32,
+          "titulo": "Ejercicio 3 de 6",
+          "preguntas": [
+            {
+              "id": "respuesta",
+              "tipo": "texto",
+              "texto": "Tu respuesta"
+            }
+          ]
+        },
+        {
+          "n": 33,
+          "titulo": "Ejercicio 4 de 6",
+          "preguntas": [
+            {
+              "id": "respuesta",
+              "tipo": "texto",
+              "texto": "Tu respuesta"
+            }
+          ]
+        },
+        {
+          "n": 34,
+          "titulo": "Ejercicio 5 de 6",
+          "preguntas": [
+            {
+              "id": "respuesta",
+              "tipo": "texto",
+              "texto": "Tu respuesta"
+            }
+          ]
+        },
+        {
+          "n": 35,
+          "titulo": "Ejercicio 6 de 6",
           "preguntas": [
             {
               "id": "respuesta",

@@ -950,6 +950,7 @@
             const foto = document.getElementById("informe-persona-foto");
             if (window.FotoPerfil) FotoPerfil.poner(foto, persona.id, nombre);
             else foto.dataset.inicial = nombre.trim().charAt(0).toUpperCase();
+            pintarNivel(persona.id);
             pintarRatingTactico(persona.id);
             pintarEloDeJuego(persona.id);
         }
@@ -972,6 +973,23 @@
             if (!texto) return;
             el.textContent = "Elo de partidas: " + texto;
             el.hidden = false;
+        }
+
+        /* Su nivel en la academia: lo ve todo el que llega a su informe (la RLS
+           decide); se lo cambia quien da clase o administra, nunca mirando como
+           otra persona (lo pondría a su nombre), ni el propio alumno. Ver «Los
+           niveles de la academia» en docs/decisiones/paneles.md. */
+        let nivelPedido = null;
+        function pintarNivel(alumnoId) {
+            const caja = document.getElementById("informe-persona-nivel");
+            if (!caja || !window.Niveles) return;
+            nivelPedido = alumnoId;
+            const esOtro = alumnoId !== (profile && profile.id);
+            Niveles.montarFicha({
+                caja, alumnoId,
+                puedeCambiar: esOtro && (profile.role === "profesor" || profile.is_admin) && !profile._persona,
+                vigente: () => nivelPedido === alumnoId,
+            }).catch(() => { caja.hidden = true; });
         }
 
         /* Su rating táctico: el mismo número que ve el alumno en Ejercicios por
@@ -1008,6 +1026,7 @@
             const lista = document.getElementById("informe-acciones-lista");
             if (!caja || !lista) return;
             lista.replaceChildren();
+            lista.dataset.alumno = studentId || "";
             caja.hidden = !studentId;
             if (!studentId) return;
             const id = encodeURIComponent(studentId);
@@ -1025,9 +1044,9 @@
                 { emoji: "📧", texto: "Informes a la casa", seccion: "encargados-report" },
                 { emoji: "📓", texto: "Su cuaderno", href: "cuaderno.html?alumno=" + id },
                 { emoji: "🏆", texto: "Su libreta de torneos", href: "libreta-torneos.html?alumno=" + id },
-                { emoji: "🔬", texto: "Sus estudios", href: "entreno/mis-estudios.html?alumno=" + id },
+                { emoji: "♟️", texto: "Sus partidas", href: "mis-partidas.html?alumno=" + id },
             ].filter(Boolean);
-            acciones.forEach((a) => {
+            const pintarAccion = (a) => {
                 const li = document.createElement("li");
                 const el = document.createElement("a");
                 el.className = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-900 text-sm font-medium text-brand-700 dark:text-brand-100 hover:border-accent-400 hover:text-accent-700 dark:hover:text-accent-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
@@ -1054,7 +1073,17 @@
                 el.append(ic, document.createTextNode(a.texto));
                 li.appendChild(el);
                 lista.appendChild(li);
-            });
+            };
+            acciones.forEach(pintarAccion);
+            /* «Sus estudios»: solo si el alumno marcó alguno «Que lo vea mi
+               profe» (lo que no compartió, la RLS no lo da). Se cuenta sin
+               bajar los PGN; si ya eligieron a otro alumno, no se pinta. */
+            sb.from("estudios").select("id", { count: "exact", head: true })
+                .eq("alumno_id", studentId).eq("compartido", true)
+                .then(({ count, error }) => {
+                    if (error || !count || lista.dataset.alumno !== studentId) return;
+                    pintarAccion({ emoji: "🔬", texto: "Sus estudios", href: "entreno/mis-estudios.html?alumno=" + id });
+                });
         }
 
         function hideAllReportPanels() {
@@ -2227,6 +2256,7 @@
 
         async function renderEncargados(studentId, nombreAlumno) {
             encargadoAlumno = { id: studentId, nombre: nombreAlumno };
+            pintarParaTodos();
             document.getElementById("encargados-report").classList.remove("hidden");
             document.getElementById("enc-msg").textContent = "";
             document.getElementById("enc-ver-msg").textContent = "";
@@ -2452,6 +2482,66 @@
         }
         document.getElementById("enc-frecuencia").addEventListener("change", actualizarCajaDia);
         actualizarCajaDia();
+
+        /* «El mismo día y hora para todos»: cambiar la hora del informe alumno
+           por alumno, con veinte alumnos, eran cuarenta selectores. Lo pidió el
+           dueño para la profe Pame. Toca a los encargados de los alumnos que el
+           informe muestra (el filtro de grupo los acota) y a los que quien mira
+           les da clase; quién puede escribir lo decide la RLS de encargados.
+           El día solo se le pone a los que reciben el informe cada semana: con
+           otra frecuencia no significa nada. Ver «El mismo día y hora para
+           todos» en docs/decisiones/informes.md. */
+        function alumnosParaTodos() {
+            if (!teacherData) return [];
+            const s = teacherData.planEscribible;
+            return filteredStudents().filter((a) => !s || s.has(a.id));
+        }
+        function pintarParaTodos() {
+            const caja = document.getElementById("enc-todos");
+            const puede = !profile._persona && (profile.is_admin || profile.role === "profesor");
+            const n = puede ? alumnosParaTodos().length : 0;
+            caja.classList.toggle("hidden", n < 2);
+            document.getElementById("enc-todos-ayuda").textContent =
+                `Se les cambia a todos los encargados de tus ${n} alumnos del informe (el filtro de grupo de arriba los acota). El día solo cuenta para quienes lo reciben cada semana.`;
+        }
+        document.getElementById("enc-todos-dia").innerHTML = diasOptionsHTML(1);
+        document.getElementById("enc-todos-hora").innerHTML = horasOptionsHTML(13);
+        document.getElementById("enc-todos-aplicar").addEventListener("click", async () => {
+            const btn = document.getElementById("enc-todos-aplicar");
+            const msg = document.getElementById("enc-todos-msg");
+            const ids = alumnosParaTodos().map((a) => a.id);
+            if (!ids.length) return;
+            const diaValor = document.getElementById("enc-todos-dia").value;
+            const dia = diaValor === "" ? null : Number(diaValor);
+            const hora = Number(document.getElementById("enc-todos-hora").value);
+            const cuando = (dia == null ? "el día que caiga" : "los " + DIAS_SEMANA[dia]) + " a las " + horaLabel(hora);
+            if (!(await Avisos.confirmar(`A los encargados de tus ${ids.length} alumnos les va a llegar el informe ${cuando}. Los que lo reciben todos los días, cada mes o cada año solo cambian la hora.`,
+                { titulo: "¿Cambiar el día y la hora a todos?", aceptar: "Cambiarlo a todos" }))) return;
+            btn.disabled = true;
+            msg.textContent = "Guardando…"; msg.className = "text-xs w-full text-brand-500 dark:text-brand-300";
+            try {
+                // De cien en cien: los id van en la dirección del pedido.
+                let cambiados = 0;
+                for (let i = 0; i < ids.length; i += 100) {
+                    const tanda = ids.slice(i, i + 100);
+                    const r1 = await sb.from("encargados").update({ hora_envio: hora }).in("student_id", tanda).select("id");
+                    if (r1.error) throw r1.error;
+                    cambiados += (r1.data || []).length;
+                    const r2 = await sb.from("encargados").update({ dia_semana: dia }).in("student_id", tanda).eq("frecuencia", "semanal").select("id");
+                    if (r2.error) throw r2.error;
+                }
+                msg.textContent = cambiados
+                    ? `Listo: ${cambiados === 1 ? "1 encargado" : cambiados + " encargados"} ahora lo reciben ${cuando}` + (cuando.endsWith(".") ? "" : ".")
+                    : "Ninguno de esos alumnos tiene todavía a alguien apuntado.";
+                msg.className = "text-xs w-full text-green-700 dark:text-green-400";
+                if (encargadoAlumno) renderEncargados(encargadoAlumno.id, encargadoAlumno.nombre);
+            } catch (e) {
+                msg.textContent = "No se pudo cambiar: " + e.message;
+                msg.className = "text-xs w-full text-red-600 dark:text-red-400";
+            } finally {
+                btn.disabled = false;
+            }
+        });
 
         document.getElementById("enc-agregar").addEventListener("click", async () => {
             if (!encargadoAlumno) return;
@@ -2812,6 +2902,7 @@
         document.getElementById("student-filter").addEventListener("change", applyTeacherFilters);
         document.getElementById("topic-filter").addEventListener("change", applyTeacherFilters);
         document.getElementById("group-filter").addEventListener("change", applyTeacherFilters);
+        document.getElementById("group-filter").addEventListener("change", () => { if (encargadoAlumno) pintarParaTodos(); });
 
         /* El buscador y el orden del panel de alumnos NO pasan por
            applyTeacherFilters: repintarían los diagnósticos, los conteos de

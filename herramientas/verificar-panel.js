@@ -194,7 +194,7 @@ async function pruebaAlumna(browser) {
     ["entreno/coordenadas.html", "entreno/memoria.html", "entreno/oido.html", "entreno/mates.html", "entreno/practicas.html", "entreno/4x4.html"]);
   igual("Entrenamiento intermedio",
     grupo(grupos, "Entrenamiento intermedio").tiles.map((t) => t.enlace),
-    ["entreno/temas.html", "entreno/aperturas.html", "entreno/estilo.html", "entreno/mis-estudios.html", "entreno/sin-internet.html"]);
+    ["entreno/temas.html", "entreno/aperturas.html", "entreno/estilo.html", "mis-partidas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html"]);
   igual("Entrenamiento avanzado",
     grupo(grupos, "Entrenamiento avanzado").tiles.map((t) => t.enlace),
     ["entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html"]);
@@ -286,9 +286,9 @@ async function pruebaProfesora(browser) {
   igual("cada destino una sola vez", enlacesProfe.filter((h, i) => enlacesProfe.indexOf(h) !== i), []);
   /* Informes es de sus alumnos, no de su cuenta; y el diagnóstico ya no es
      una segunda puerta a Informes (informes.html?tema=diagnostico). */
-  igual("«Tus alumnos»: crear la cuenta de uno nuevo, tareas, exámenes, informes, justificaciones, la libreta de torneos y subgrupos",
+  igual("«Tus alumnos»: crear la cuenta de uno nuevo, tareas, exámenes, informes, justificaciones, la libreta de torneos, las partidas y subgrupos",
     grupo(grupos, "Tus alumnos").tiles.map((t) => t.enlace),
-    ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "subgrupos.html"]);
+    ["alumno-nuevo.html", "tareas.html", "examenes.html", "informes.html", "justificaciones.html", "libreta-torneos.html", "mis-partidas.html", "subgrupos.html"]);
   igual("una sola puerta a Informes", enlacesProfe.filter((h) => h.startsWith("informes.html")), ["informes.html"]);
   /* Las dos pruebas son el diagnóstico de nivel y el examen de arbitraje
      (nivel-de-arbitraje.html, y su revisión, arbitraje.html). La vitrina de

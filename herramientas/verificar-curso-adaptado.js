@@ -254,6 +254,45 @@ async function pruebaVisores(browser) {
   }
 }
 
+/* Los diagramas FIJOS (.cp-static, sin visor): eran un dibujo sin nombre y lo
+   único de la lección cuya posición no se podía leer en Modo Adaptado. */
+async function pruebaDiagramasFijos(browser) {
+  console.log("\n=== Los diagramas fijos también dicen su posición ===");
+  for (const adaptado of [false, true]) {
+    const { page, ctx } = await abrirCurso(browser, "desequilibrios-de-material", adaptado);
+    await page.waitForFunction(() => document.querySelector(".cp-static[data-fen-actual] .curso-posicion"), null, { timeout: 20000 });
+    const r = await page.evaluate(() => {
+      const todos = Array.from(document.querySelectorAll(".cp-static[data-fen-actual]"));
+      const sin = todos.filter((d) => {
+        const p = d.querySelector(".curso-posicion");
+        return !p || !/rey en /.test(p.textContent);
+      });
+      const d = todos[0];
+      const desc = d.querySelector(".curso-posicion");
+      const svg = d.querySelector(".cp-static-board svg");
+      return {
+        total: todos.length,
+        sin: sin.length,
+        position: getComputedStyle(desc).position,
+        // En la columna del pie, no como tercer hijo de la rejilla.
+        enColumna: desc.parentElement.classList.contains("cp-static-texto") && desc.parentElement.parentElement === d,
+        pieDebajo: !!(desc.nextElementSibling && desc.nextElementSibling.textContent.trim().length > 20),
+        svgOculto: svg ? svg.getAttribute("aria-hidden") : "sin svg",
+        hijos: d.children.length,
+      };
+    });
+    const et = "desequilibrios-de-material · " + (adaptado ? "adaptado" : "normal");
+    igual(et + " · hay diagramas fijos que revisar", r.total > 0, true);
+    igual(et + " · todos cuentan la posición pieza por pieza", r.sin, 0);
+    igual(et + " · " + (adaptado ? "y se ve en pantalla" : "y fuera del modo no se ve (solo la oye el lector)"),
+      r.position, adaptado ? "static" : "absolute");
+    igual(et + " · la posición va en la columna del pie, encima de él", r.enColumna && r.pieDebajo, true);
+    igual(et + " · la rejilla sigue con dos columnas (dibujo | texto)", r.hijos, 2);
+    igual(et + " · el dibujo ya no se anuncia como una imagen sin nombre", r.svgOculto, "true");
+    await ctx.close();
+  }
+}
+
 /* ============ 4. Los plurales ============ */
 
 function pruebaPlurales() {
@@ -778,6 +817,7 @@ async function pruebaAvanzar(browser) {
     await pruebaEncabezados(browser);
     await pruebaMaterial(browser);
     await pruebaVisores(browser);
+    await pruebaDiagramasFijos(browser);
     await pruebaRecuadro(browser);
     await pruebaPluralesEnPantalla(browser);
     await pruebaTableroTeclado(browser);

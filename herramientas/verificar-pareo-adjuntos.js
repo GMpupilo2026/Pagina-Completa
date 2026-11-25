@@ -18,6 +18,8 @@
  *     otra ronda no entra), «La cámara dice» con «Confirmar» (manda ese
  *     resultado, como tocarlo a mano) y «No es así» (lo esconde). La partida
  *     de prueba es el mate del pastor, comprobado con chess.js;
+ *   - la cola de un torneo que NO es el abierto también se recoge (y se
+ *     publica), salvo que otra pestaña lo tenga abierto;
  *   - entrar con el código, sin enlace ni cuenta (#codigo): un código mal
  *     escrito o que no existe se dice; el bueno, escrito como venga, lleva a
  *     sus mesas con el rango que dice la base; #codigo=… entra solo.
@@ -232,6 +234,18 @@ async function pruebaBase(browser) {
   ok(g.rondas[0].mesas[2].porAdjunto === "PRUEBA MESA", "con el toque de la Mesa del árbitro (canal del torneo publicado), su resultado entra ya, a nombre del árbitro de la Mesa");
   ok(pedidos.filter((x) => x.accion === "cola" || x.accion === "cola_borrar").every((x) => x.mesa === true),
     "y cada lectura y borrado de la cola dice que entiende las filas de la Mesa (sin eso, la función no se las da ni las deja borrar)");
+  // La partida que aprobó la organización del evento («Planillas y Drive» de la Mesa del árbitro): fila sin código ni
+  // asignación, evento «partida». Una con una jugada ilegal no entra; la buena queda en la mesa y pisa la de la cámara.
+  cola = [{ id: 12, codigo: null, evento: "partida", ronda: 1, datos: { mesa: 2, pgn: "1. e4 e5 2. Dd9 *" } },
+    { id: 13, codigo: null, evento: "partida", ronda: 1, datos: { mesa: 1, pgn: '[White "PRUEBA"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *' } }];
+  await page.evaluate((c) => window.__llega(c, "cola", {}), "pareo-cola-11111111-2222-3333-4444-555555555555");
+  [g] = await P.esperarGuardado(page, (l) => !!l[0].rondas[0].mesas[0].pgn);
+  igual("la partida aprobada por la organización entra a su mesa (comprobada jugada por jugada) y la que trae una jugada ilegal no",
+    [g.rondas[0].mesas[0].pgn, g.rondas[0].mesas[0].pgnCamara, g.rondas[0].mesas[1].pgn], ['[White "PRUEBA"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *', undefined, undefined]);
+  await page.waitForTimeout(500);
+  igual("y se borra de la cola hasta la última", pedidos.filter((x) => x.accion === "cola_borrar").pop().hasta, 13);
+  ok(pedidos.filter((x) => x.accion === "cola" || x.accion === "cola_borrar").every((x) => x.partidas === true),
+    "y cada lectura y borrado de la cola dice que entiende las partidas aprobadas (sin eso, la función no se las da ni las deja borrar)");
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();
 
@@ -334,12 +348,80 @@ async function pruebaCodigo(browser) {
   await c2.close();
 }
 
+// La cola de un torneo que NO es el abierto: el 22/11/2026, con dos torneos a
+// la vez, lo que los árbitros anotaban en el que no estaba abierto se quedaba
+// en la base. Ver «Pareo recoge la cola de todos sus torneos».
+async function pruebaOtros(browser) {
+  console.log("\n=== La cola de los otros torneos también se recoge ===");
+  const ID_A = "11111111-2222-3333-4444-555555555555", ID_B = "99999999-2222-3333-4444-555555555555";
+  const abierto = torneo(), otro = torneo();
+  abierto.publicado = { id: ID_A, clave: "CLAVE-A", hora: 1 };
+  otro.nombre = "PRUEBA OTRO";
+  otro.publicado = { id: ID_B, clave: "CLAVE-B", hora: 1 };
+  const pedidos = [];
+  let colaB = [{ id: 21, codigo: null, asignacion_id: "PRUEBA-ASIG", nombre: "PRUEBA MESA", desde: 1, hasta: 3, evento: "resultado", ronda: 1, datos: { mesa: 2, r: "0-1" } },
+    { id: 22, codigo: null, asignacion_id: "PRUEBA-ASIG", nombre: "PRUEBA MESA", desde: 1, hasta: 3, evento: "nota", ronda: 1, datos: { texto: "PRUEBA nota del otro torneo", autor: "PRUEBA MESA", mesa: 2, tipo: "otra" } }];
+  const doble = (lista) => (p) => p.route("**/functions/v1/pareo-publicar", (r) => {
+    const b = JSON.parse(r.request().postData() || "{}");
+    lista.push(b);
+    const responder = (x) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(x) });
+    if (b.accion === "cola") return responder({ ok: true, mesa: true, cola: b.id === ID_B ? colaB : [], vistos: [] });
+    if (b.accion === "cola_borrar") { if (b.id === ID_B) colaB = colaB.filter((x) => x.id > b.hasta); return responder({ ok: true }); }
+    return responder({ ok: true });
+  });
+  const { ctx, page, errores } = await P.abrirPagina(browser, BASE, "", async (p) => {
+    await p.addInitScript((x) => {
+      if (localStorage.getItem("pareo_lista_v1")) return;
+      localStorage.setItem("pareo_lista_v1", JSON.stringify([{ id: "tp", nombre: x.abierto.nombre, actualizado: Date.now() }, { id: "tq", nombre: x.otro.nombre, actualizado: Date.now() }]));
+      localStorage.setItem("pareo_torneo_v1_tp", JSON.stringify(x.abierto));
+      localStorage.setItem("pareo_torneo_v1_tq", JSON.stringify(x.otro));
+      localStorage.setItem("pareo_abierto_v1", "tp");
+    }, { abierto, otro });
+    await doble(pedidos)(p);
+  });
+  const leerOtro = () => page.evaluate(() => JSON.parse(localStorage.getItem("pareo_torneo_v1_tq")));
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("pareo_torneo_v1_tq")).rondas[0].mesas[1].r === "0-1", null, { timeout: 15000 }).catch(() => {});
+  let q = await leerOtro();
+  igual("el resultado que un árbitro de la Mesa dejó en el torneo que NO está abierto entra a su mesa, a su nombre",
+    [q.rondas[0].mesas[1].r, q.rondas[0].mesas[1].porAdjunto], ["0-1", "PRUEBA MESA"]);
+  ok((q.rondas[0].incidencias || []).some((x) => x.texto === "PRUEBA nota del otro torneo" && x.mesa === 2), "y su nota también", JSON.stringify(q.rondas[0].incidencias));
+  await page.waitForFunction(() => true);
+  await page.waitForTimeout(600);
+  igual("se borra de la cola de ESE torneo, con SU clave, hasta lo último leído",
+    pedidos.filter((x) => x.accion === "cola_borrar").map((x) => [x.id, x.clave, x.hasta]), [[ID_B, "CLAVE-B", 22]]);
+  ok(pedidos.some((x) => x.accion === "actualizar" && x.id === ID_B && x.clave === "CLAVE-B"), "y ese torneo se publica enseguida (la página pública y las tablets leen lo publicado)",
+    JSON.stringify(pedidos.map((x) => [x.accion, x.id])));
+  const [a] = await P.leerTodos(page);
+  igual("el torneo abierto no se toca", a.rondas[0].mesas.map((m) => m.r), [null, null, null]);
+  igual("y sigue siendo el abierto", await page.evaluate(() => localStorage.getItem("pareo_abierto_v1")), "tp");
+  // Otra pestaña con ESE torneo abierto: lo tiene en memoria y al guardar pisaría lo que se escribiera acá. No se toca.
+  const page2 = await ctx.newPage();
+  const pedidos2 = [];
+  await page2.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page2.route("**/fonts.gstatic.com/**", (r) => r.abort());
+  await page2.addInitScript(P.dobleSupabase);
+  await page2.addInitScript(() => localStorage.setItem("pareo_abierto_v1", "tq"));
+  await doble(pedidos2)(page2);
+  await page2.goto(BASE + "/pareo.html", { waitUntil: "networkidle" });
+  await page.waitForFunction(async () => (await navigator.locks.query()).held.some((x) => x.name === "pareo-abierto-tq"), null, { timeout: 15000 }).catch(() => {});
+  ok(await page.evaluate(async () => (await navigator.locks.query()).held.some((x) => x.name === "pareo-abierto-tq")), "la pestaña que tiene un torneo abierto lo dice con un candado, apenas lo abre");
+  await page.waitForTimeout(500);
+  const antes = pedidos.filter((x) => x.id === ID_B).length;
+  await page.evaluate(() => window.PareoPagina.recogerOtros());
+  await page.waitForTimeout(7000);
+  igual("y entonces esta pestaña ya no recoge su cola: lo hace la que lo tiene abierto", pedidos.filter((x) => x.id === ID_B).length, antes);
+  ok(pedidos2.some((x) => x.accion === "cola" && x.id === ID_B), "que la sigue leyendo por su vía de siempre");
+  ok(!errores.length, "sin errores en la página", errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaPrincipal(browser);
     await pruebaCelular(browser);
     await pruebaBase(browser);
+    await pruebaOtros(browser);
     await pruebaCamaras(browser);
     await pruebaCodigo(browser);
   } finally {

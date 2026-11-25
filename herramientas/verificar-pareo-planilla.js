@@ -127,9 +127,20 @@ async function abrir(browser, conSesion, palabras) {
   return { ctx, page, errores, pedidos };
 }
 
-async function subirFoto(page, sel) {
+// Elige la foto de la planilla y contesta el cuadro «¿La partida siguió en otra planilla?»: con `planillas` = 1 (lo de
+// siempre) dice «Leer así»; con 2 o 3, agrega la foto de cada planilla que sigue. Devuelve lo que dijo el cuadro.
+async function subirFoto(page, sel, planillas = 1) {
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(sel)]);
   await chooser.setFiles({ name: "planillas.png", mimeType: "image/png", buffer: PNG });
+  const dichos = [];
+  for (let n = 2; n <= 3; n++) {
+    await page.waitForSelector(confirmar);
+    dichos.push([(await page.textContent(confirmar)).replace(/\s+/g, " ").trim(), (await page.textContent(confirmar + " [data-avisos-aceptar]")).trim(), (await page.textContent(confirmar + " [data-avisos-cancelar]")).trim()]);
+    if (n > planillas) { await page.click(confirmar + " [data-avisos-cancelar]"); break; }
+    const [otra] = await Promise.all([page.waitForEvent("filechooser"), page.click(confirmar + " [data-avisos-aceptar]")]);
+    await otra.setFiles({ name: "planilla-" + n + ".png", mimeType: "image/png", buffer: PNG });
+  }
+  return dichos;
 }
 
 async function pruebaPagina(browser) {
@@ -138,9 +149,11 @@ async function pruebaPagina(browser) {
   const b = '#pi-ronda [data-planilla="0"]';
   ok(await P.vis(page, b), "cada mesa tiene «📷 Planilla», al lado de «Partida (PGN)»");
   ok(/Pasar a PGN la partida de la mesa/.test(await page.getAttribute(b, "aria-label")), "y dice en palabras qué hace (para el lector de pantalla)");
-  await subirFoto(page, b);
+  const dicho = await subirFoto(page, b);
+  ok(dicho.length === 1 && /¿La partida siguió en otra planilla\? Si pasó de la jugada 61, agrega la foto de la planilla 2/.test(dicho[0][0]) && dicho[0][1] === "Agregar la planilla 2" && dicho[0][2] === "Leer así",
+    "después de elegir la foto pregunta si la partida siguió en otra planilla, con botones que dicen lo que hacen", JSON.stringify(dicho));
   await page.waitForSelector(formulario, { timeout: 60000 });
-  igual("la foto fue una sola vez a ocr-scoresheet, con el token de la sesión", [pedidos.length, pedidos[0] && pedidos[0].auth], [1, "Bearer token-de-prueba"]);
+  igual("con «Leer así», la foto fue una sola vez a ocr-scoresheet, con el token de la sesión", [pedidos.length, pedidos[0] && pedidos[0].auth], [1, "Bearer token-de-prueba"]);
   ok(pedidos[0] && pedidos[0].cuerpo.image_base64 && pedidos[0].cuerpo.image_base64.length > 20, "y lleva la foto");
   const dialogoTxt = await page.textContent(formulario);
   ok(/Leída de la foto: \d+ medias jugadas/.test(dialogoTxt) && /Revísala con la planilla/.test(dialogoTxt), "se abre «Partida (PGN)» con lo leído y lo que conviene revisar", dialogoTxt.slice(0, 300));
@@ -168,6 +181,33 @@ async function pruebaPagina(browser) {
   igual("al cancelar no se manda ninguna foto", pedidos.length, 1);
   ok(!errores.length, "sin errores en la página", errores.join(" | "));
   await ctx.close();
+
+  console.log("\n=== La partida larga: la planilla 2 se lee como la continuación ===");
+  {
+    // Vision de mentira: la primera foto es la planilla 1 (jugadas 1 a 60) y la segunda, la que sigue (61 a 63)
+    const LARGA = require("./lib/partida-larga.js").partidaLarga(Chess);
+    const fotos = [palabrasDePlanillas([LARGA.hoja1, LARGA.hoja1], { giro: 2 }), palabrasDePlanillas([LARGA.hoja2, LARGA.hoja2], { giro: -1 })];
+    const l = await abrir(browser, true, []);
+    let n = 0;
+    await l.page.route("**/functions/v1/ocr-scoresheet", async (route) => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "ok" });
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ words: fotos[Math.min(n++, 1)] }) });
+    });
+    const dichoL = await subirFoto(l.page, '#pi-ronda [data-planilla="0"]', 2);
+    ok(dichoL.length === 2 && /jugada 121, agrega la foto de la planilla 3/.test(dichoL[1][0]) && dichoL[1][1] === "Agregar la planilla 3", "con la planilla 2 agregada, ofrece la 3 (de la jugada 121 en adelante)", JSON.stringify(dichoL[1]));
+    await l.page.waitForSelector(formulario, { timeout: 180000 });
+    igual("cada planilla se manda una vez al lector", n, 2);
+    const txt = await l.page.textContent(formulario);
+    ok(/Se leyeron 2 planillas seguidas/.test(txt) && /126 medias jugadas/.test(txt), "el cuadro dice que se leyeron 2 planillas seguidas y cuántas jugadas salieron", txt.slice(0, 200));
+    const leida = PP.leer(await l.page.inputValue(formulario + " textarea"), Chess);
+    igual("la partida sale entera y en orden: el renglón 1 de la planilla 2 es la jugada 61, no otra jugada 1", [leida.ok, leida.jugadas.length, leida.jugadas.slice(118, 123)], [true, 126, LARGA.sanes.slice(118, 123)]);
+    await l.page.click(formulario + " [data-avisos-cancelar]");
+    const [bajadaL] = await Promise.all([l.page.waitForEvent("download"), l.page.click('#pi-ronda [data-lectura="0"]')]);
+    const jsonL = JSON.parse(require("fs").readFileSync(await bajadaL.path(), "utf8"));
+    igual("«⬇ Lectura» dice de qué planilla es cada foto", jsonL.fotos.map((f) => f.planilla), [1, 2]);
+    ok(!l.errores.length, "sin errores en la página", l.errores.join(" | "));
+    await l.ctx.close();
+  }
 
   console.log("\n=== Sin sesión no se manda nada ===");
   const s = await abrir(browser, false, []);

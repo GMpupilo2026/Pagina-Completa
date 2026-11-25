@@ -94,7 +94,7 @@ console.log("\nLas páginas");
 const acceso = leer("js/acceso-vigente.js");
 ok(/a\.motivo === "arbitro"/.test(acceso) && /arbitro\.html/.test(acceso), "acceso-vigente.js lleva al árbitro a su panel");
 const cab = leer("herramientas/academia-cabecera.py");
-ok(/"mis-arbitros\.html": \("Mis árbitros"/.test(cab) && /"arbitro\.html": \("Mis herramientas"/.test(cab), "las dos páginas en las migas de la Academia");
+ok(/"mis-arbitros\.html": \("Mis árbitros"/.test(cab) && /"arbitro\.html": \("Panel de arbitraje"/.test(cab), "las dos páginas en las migas de la Academia");
 
 // ---------------------------------------------------------------- en el navegador
 function cliente(c) {
@@ -276,8 +276,8 @@ const visible = (page, sel) => page.evaluate((s) => { const e = document.querySe
     if (queda) {
       await page.waitForTimeout(2500);
       igual(ruta + ": página de una herramienta, se queda", new URL(page.url()).pathname, "/" + ruta);
-      igual(ruta + ": su miga de partida dice «Mis herramientas» y lleva a su panel",
-        await page.$eval("#migas li:first-child a", (a) => [a.textContent.trim(), a.getAttribute("href").endsWith("arbitro.html")]), ["Mis herramientas", true]);
+      igual(ruta + ": su miga de partida dice «Panel de arbitraje» y lleva a su panel",
+        await page.$eval("#migas li:first-child a", (a) => [a.textContent.trim(), a.getAttribute("href").endsWith("arbitro.html")]), ["Panel de arbitraje", true]);
     } else {
       await page.waitForURL("**/arbitro.html", { timeout: 15000 }).catch(() => {});
       igual(ruta + ": no es de sus herramientas, va a su panel", new URL(page.url()).pathname, "/arbitro.html");

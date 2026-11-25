@@ -116,11 +116,16 @@ function guardarPlanilla(d) {
   var torneo = subcarpeta(carpetaEvento(d.torneo), limpio(d.torneo || "Sin torneo", 60));
   var rondaCarpeta = subcarpeta(torneo, "Ronda " + ronda);
   var ambas = d.lado === "ambas";
+  // La partida larga sigue en otra planilla: la hoja 2 y la 3 van APARTE, con su número en el nombre
+  // («… - Planillas (las dos) - hoja 2.jpg»), y no mandan la primera a la papelera.
+  var hoja = d.hoja === undefined || d.hoja === null ? 1 : Number(d.hoja);
+  if (hoja !== 1 && hoja !== 2 && hoja !== 3) throw new Error("hoja no válida");
+  var deHoja = hoja === 1 ? "" : " - hoja " + hoja;
   var nombre = "Mesa " + dosCifras(mesa) + " - " + limpio(d.blancas, 45) + " vs " + limpio(d.negras, 45) +
-    (ambas ? " - Planillas (las dos).jpg" : " - Planilla de " + d.lado + " (" + limpio(d.jugador, 45) + ").jpg");
-  // La misma foto vuelta a subir: la anterior (misma mesa) a la papelera.
+    (ambas ? " - Planillas (las dos)" + deHoja + ".jpg" : " - Planilla de " + d.lado + " (" + limpio(d.jugador, 45) + ").jpg");
+  // La misma foto vuelta a subir: la anterior (misma mesa y misma hoja) a la papelera.
   var prefijo = "Mesa " + dosCifras(mesa) + " - ";
-  var sufijo = ambas ? " - Planillas (las dos)" : " - Planilla de " + d.lado + " (";
+  var sufijo = ambas ? " - Planillas (las dos)" + deHoja + ".jpg" : " - Planilla de " + d.lado + " (";
   var archivos = rondaCarpeta.getFiles();
   while (archivos.hasNext()) {
     var f = archivos.next();

@@ -335,6 +335,10 @@ async function pruebaTaller(browser) {
   const { page, errores, cerrar } = await abrir(browser, cfg());
   igual("«Hoy te toca» no se ve", await vis(page, "#progreso-alumno"), false);
   igual("el calendario de clases sí", await vis(page, "#calendario-taller"), true);
+  // La ficha «Para practicar»: el reloj de la clase, el diagnóstico del curso y el torneo de práctica de Pareo, para practicar solos.
+  igual("la ficha «Para practicar» sí, con el reloj, el diagnóstico y el torneo de práctica", [await vis(page, "#practicas-taller"),
+    await page.$$eval("#practicas-taller a", (as) => as.map((x) => [x.getAttribute("href"), x.checkVisibility()]))],
+    [true, [["reloj-practica.html", true], ["diagnostico-asesores.html", true], ["pareo.html#practica=regional-alajuela-c-abierto", true]]]);
   igual("las sesiones se piden para 90 días", (await llamadas(page, "mis_clases_proximas"))[0], { p_dias: 90 });
   // Sin el ícono del principio (💻, 🏫) y con los espacios del navegador («p. m.» lleva uno que no corta) parejos.
   const filas = await page.$$eval("#calendario-taller li", (ls) => ls.map((l) => l.innerText.replace(/\s+/g, " ").replace(/^[^\p{L}]+/u, "").trim()));
@@ -778,6 +782,7 @@ async function pruebaSinTaller(browser) {
   const { page, errores, cerrar } = await abrir(browser, cfg({ taller: false }));
   igual("ve «Hoy te toca»", await vis(page, "#progreso-alumno"), true);
   igual("no ve el calendario", await vis(page, "#calendario-taller"), false);
+  igual("ni la ficha «Para practicar»", await vis(page, "#practicas-taller"), false);
   igual("ni se le piden las sesiones de 90 días", (await llamadas(page, "mis_clases_proximas")).filter((a) => a && a.p_dias === 90).length, 0);
   igual("ni las grabaciones", (await llamadas(page, "mis_grabaciones")).length, 0);
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
@@ -785,7 +790,7 @@ async function pruebaSinTaller(browser) {
 
   console.log("\n=== Si la base no contesta si es un taller ===");
   const caida = await abrir(browser, cfg({ fallan: ["mi_panel_taller"] }));
-  igual("queda el panel de siempre", [await vis(caida.page, "#progreso-alumno"), await vis(caida.page, "#calendario-taller")], [true, false]);
+  igual("queda el panel de siempre", [await vis(caida.page, "#progreso-alumno"), await vis(caida.page, "#calendario-taller"), await vis(caida.page, "#practicas-taller")], [true, false, false]);
   await caida.cerrar();
 }
 

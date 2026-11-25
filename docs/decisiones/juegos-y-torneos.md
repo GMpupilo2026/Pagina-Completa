@@ -2274,6 +2274,11 @@ crea va arriba**, sin ordenar nada a mano.
   sala que inserta lleva su `created_at`; `verificar-salas-torneo.js` prueba
   que la recién creada queda primera y que no hay botones para subir o bajar.
   Volviendo a ordenar por `orden`, saltan tres comprobaciones.
+- **Para subir una sala vieja a la primera fila** no hay botón: se le trae
+  `created_at` a hoy en la base (`update salas_torneo set created_at = now()
+  where clave = '…'`). Así se subió el Metropolitano el 24/11/2026, el día en
+  que se le quitó el candado (`proximamente` en `js/salas-torneo.js`, que
+  tenía desde el 12/11).
 
 ## Las posiciones oficiales vienen de chess-results
 
@@ -2927,6 +2932,54 @@ emparejamiento entero, y con partidas ya empezadas eso no sirve.
   torneos al azar con los valores de chesspairing, que el CI compara siempre.
   Está probado que discrimina: quitando la regla del corte del 16.5 y la del
   bye pedido seguido de partidas saltaron 24 862 diferencias.
+- **El encuentro directo es un procedimiento, no un número** (arts. 4.2, 6 y
+  13.3 del C.07 vigente desde el 1/3/2026). Hasta el 23/11/2026 `DE` era la
+  suma de lo jugado contra **todos los empatados en puntos** y la
+  clasificación comparaba ese número, como hace chesspairing. Eso ordenaba
+  distinto que FIDE sin dar ningún error, en cuatro cosas: (1) no se aplicaba
+  al subgrupo que seguía empatado después de los desempates anteriores
+  (4.2); (2) si todos jugaron entre sí y algunos seguían iguales, no se
+  volvía a aplicar entre ellos (6.2); (3) en un suizo donde no todos jugaron
+  entre sí, quien sumaba más subía igual, cuando el 6.3 solo sube a quien
+  queda **solo arriba pase lo que pase en las partidas que faltan** (si no
+  hay nadie así, el encuentro directo no decide y se pasa al que sigue); y
+  (4) dos que se enfrentaron dos veces sumaban las dos partidas en vez del
+  promedio (6.1.2). Con `DE` como primer desempate de un suizo —lo que
+  usaron todos los torneos publicados hasta ese día— el punto 3 cambiaba
+  puestos: en 6 de los 7 torneos publicados, ninguno en el podio.
+  Ahora `D.clasificacion()` recorre la lista aplicando cada desempate **solo
+  al subgrupo que sigue empatado** (`ordenar()`), y para `DE` llama al art. 6
+  completo (`directo()`: `pasadaDirecto()` hace el 6.2 o el 6.3 y cada
+  subgrupo nuevo vuelve a empezar). Consecuencias que hay que respetar:
+  - **El orden no sale de comparar `valores`.** Dos filas con `valores.DE`
+    distinto pueden compartir puesto, o quedar al revés por el desempate que
+    sigue. Quien necesite saber si dos quedaron empatados mira `puesto`.
+    Por eso `E.clasificacion()` (equipos) ya no vuelve a ordenar por su
+    cuenta: PT y TB entran a `D.clasificacion()` como `opciones.extra`.
+  - `valores.DE` es la suma dentro del subgrupo donde se aplicó (0 si a esa
+    persona no le llegó a tocar). `D.calcular(t, "DE")` sigue siendo la suma
+    contra todos los empatados en puntos (lo que vale si `DE` va primero), ya
+    con el promedio del 6.1.2.
+  - `D.explicar(t, id, "DE", lista)` necesita la **lista de desempates** para
+    saber a qué subgrupo se aplicó; sin lista, toma que `DE` va primero. Su
+    nota dice cuándo no decide y por qué, y devuelve `grupo` y `orden`.
+  - **En equipos (13.3.1)** va primero con los puntos de encuentro y, si así
+    no separa a nadie, con los puntos de tablero de esos mismos encuentros
+    (`opciones.marcadoresDE`, que arma `equipos.js`); cada subgrupo nuevo
+    vuelve a empezar por los de encuentro (13.3.3).
+  - El 6.3 se aplica a todo lo que no tiene el calendario fijo (suizo y
+    Keizer); con calendario fijo (todos contra todos, Scheveningen), si no
+    todos jugaron entre sí el encuentro directo no decide.
+  - La referencia de chesspairing **no** se compara en `DE` cuando dos se
+    enfrentaron más de una vez (suma en vez de promediar). Lo del art. 6 lo
+    comprueba `verificar-pareo-encuentro-directo.js`, con un torneo armado a
+    mano por artículo donde la cuenta vieja y la del reglamento dan órdenes
+    distintos (probado: quitando el 6.3 o la reaplicación del 6.2, salta).
+  - **Los torneos ya publicados se corrigen solos** al entrar el cambio,
+    porque la clasificación se calcula al abrir la página; lo único guardado
+    es `datos.resumen` (el puesto que usan el ranking y la ficha de cada
+    jugador), que se corrigió en la base el mismo día para los 26 puestos que
+    cambiaban.
 - Los ejercicios de desempate de FIDE de 2023 (los de Mario Held) **no** se
   usan: son de la versión 2023, sin el tope del rival ficticio.
 - El Elo de un rival sin Elo cuenta como 0 en ARO, TPR y compañía: la ayuda de
@@ -4806,6 +4859,92 @@ no contestó, que parece un problema de FIDE.
   parámetro; quitarlo lo hace saltar. Si FIDE cambia de opinión, se vuelve a
   medir región por región antes de moverlo.
 
+### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
+
+El 22/11/2026 el dueño pidió dos cosas para los pareos: «poder elegir Elo
+nacional o Elo FIDE» y «poder revisar la ronda antes de que los demás lo
+vean, habilitar un botón de publicar».
+
+**Elo FIDE o Elo Nacional**
+
+- **Cada jugador puede llevar los dos** (`eloFide`, `eloNac`), y **`elo`
+  sigue siendo el que usa el torneo**: el orden inicial, el TRF, los
+  desempates, la variación de Elo, lo publicado. No se tocó ninguno de esos
+  lugares: leen `j.elo` como siempre. Cambiar todos los `j.elo` del código por
+  una función era tocar cientos de líneas en una docena de archivos, y un Elo
+  mal elegido no da ningún error: el pareo sale igual de prolijo.
+- **El torneo elige** en la ficha Torneo, «Elo para emparejar» (`t.eloUso`):
+  - sin elegir (lo de siempre): queda el que se anotó a cada jugador;
+  - `fide`: el FIDE, y quien no tenga, con el Nacional;
+  - `nacional`: el Nacional, y quien no tenga, con el FIDE.
+  Al cambiarlo, `T.aplicarElo(t)` reescribe `elo` de cada jugador.
+- **Nadie se queda sin Elo por elegir.** Con «solo el elegido», un torneo con
+  la lista nacional cargada quedaba entero sin Elo al elegir FIDE, y el
+  orden inicial pasaba a ser alfabético sin avisar. Por eso el otro Elo es
+  siempre el respaldo.
+- **Un jugador de antes** (solo `elo`, sin decir de cuál) cuenta como FIDE
+  —así se llamaba el campo—, salvo en un torneo «válido solo para Elo
+  Nacional», donde cuenta como Nacional (`T.elosDe`). Como tiene uno solo,
+  elegir no le cambia nada.
+- **Sin elegir, nada cambia**: el Elo de quien entró desde la lista nacional
+  sigue siendo el nacional aunque se le corrija el nombre (al editar, `elo`
+  solo se recalcula si se cambió alguno de los dos campos).
+- **El CSV de jugadores trae los dos** («Exportar jugadores (.csv)»): al
+  final, «Elo FIDE» y «Elo Nacional», después de las columnas de siempre
+  —«Elo» sigue siendo el que usa el torneo, en su lugar, para no moverle
+  las columnas a quien ya tiene una hoja armada—. Quien no tiene uno lleva
+  la celda vacía, no un cero. **Al subir un archivo, «Elo FIDE» manda sobre
+  «Elo»**: con el Nacional elegido, «Elo» trae el Nacional, y leído como
+  FIDE el mismo torneo volvía a entrar con los dos Elo iguales, sin ningún
+  error. Lo prueba `verificar-pareo-revisar.js`, de ida y vuelta.
+- **De la lista nacional entran los dos** (el Nacional y el FIDE Estándar de
+  la misma fila: los dos son de la lista, ninguno se inventa); de las de
+  FIDE, solo el FIDE. «Buscar el Elo Nacional» lo pone en `eloNac`; con el
+  Nacional elegido busca a quien no tiene el Nacional, aunque tenga FIDE.
+- En el formulario de alta y en «Editar» hay dos campos, «Elo FIDE» (`elo`,
+  como lo traen las listas pegadas y los archivos) y «Elo Nacional»
+  (`eloNac`). Una lista subida reconoce las columnas «Elo FIDE» y «Elo
+  Nacional» por su etiqueta.
+- **Después de la ronda 1 los números de emparejamiento no cambian** (ya era
+  así al editar un Elo): la página lo dice al cambiar el Elo con rondas hechas.
+- **En equipos no**: el Elo del equipo es el promedio de sus tableros; el
+  selector se esconde.
+
+**Revisar la ronda antes de publicarla**
+
+- Es una **casilla junto a «Emparejar la ronda N»**, apagada de entrada (sin
+  tocarla todo sigue como siempre) y recordada en el torneo
+  (`t.revisarRondas`). Con ella, la ronda nace con `borrador: true`.
+- **La ronda en revisión vive en `t.rondas` como cualquier otra**, así que
+  quien organiza la ve y le sirve todo lo de siempre: modificarla sin
+  deshacerla, deshacerla, imprimirla. Se pensó guardarla aparte de
+  `t.rondas` (nada podía filtrarse), pero entonces no se podía modificar
+  antes de publicar, que es para lo que se revisa.
+- **Lo que sale de la computadora pasa por `T.publico(t)`**, que devuelve el
+  torneo sin la ronda en revisión (solo la última puede estarlo):
+  - lo publicado (`PareoPublicar.datosPublicos`, y con eso los avisos a
+    quien sigue a un jugador): con la ronda 1 en revisión el torneo todavía
+    no se publica solo;
+  - el enlace en vivo y el del evento (`difundirEnVivo`, `difundirEvento`);
+  - los árbitros adjuntos y los capitanes (`enviarAdjunto`, `enviarCapitan`),
+    y lo que ellos manden a esa ronda no entra;
+  - el proyector (`modeloDe`): sigue con la última publicada.
+  Una salida nueva tiene que pasar por ahí también.
+- **«Publicar la ronda N»** (arriba de la ronda, con el foco al emparejar)
+  quita la marca y el `guardar()` de siempre la reparte. La hora de la ronda
+  cuenta desde que se publica. Mientras está en revisión no hay «Compartir»
+  ni «Árbitros y cámaras», la barra de rondas dice «en revisión» y «Lo
+  siguiente» manda a publicarla.
+- **Lo que no se frena**: imprimir y el respaldo del evento (son de quien
+  organiza), y los torneos guardados en la cuenta (es su propia copia).
+
+Lo comprueba `verificar-pareo-revisar.js`. Se rompió a propósito cada filtro
+(lo publicado, el enlace en vivo, el adjunto, el resultado que llega del
+adjunto, el proyector, la marca al emparejar, el respaldo del otro Elo y el
+Elo que no se toca al editar) y saltó en todos. Ojo: fuera de
+`verificar-todo.js` la página queda tapada por el candado de la licencia y la
+prueba se corta antes de probar nada.
+
 ### Pareo Integral como programa de computadora
 
 El 31/10/2026 el dueño pidió que Pareo Integral se viera «tipo programa de
@@ -5330,6 +5469,44 @@ encuentre su mesa al entrar**, de lejos.
 - **El color de la franja** se elige de cinco (`NUMEROS_COLORES`): blanco
   sobre cada uno y cada uno sobre blanco pasan AA (el peor, 6,7). La raya
   dorada es adorno, sin texto.
+- **El color del número** se elige aparte (lo pidió el dueño el mismo 21/11):
+  de entrada «El mismo de la franja»; si no, uno de la misma lista, así que
+  también pasa AA sobre blanco. Va en `--color-n`; «MESA» y la categoría
+  siguen con el de la franja. Queda guardado con lo demás.
+- **El color de la categoría** se elige igual que el del número (lo pidió el
+  dueño el mismo 21/11): de entrada el de la franja, si no uno de la misma
+  lista (`--color-cat`). Sin «Escribir la categoría abajo», el campo se apaga
+  y la muestra no la trae; con ella, la muestra pone la categoría de la
+  primera mesa. «MESA» sigue con el color de la franja.
+- **La letra del número** también se elige (lo pidió el dueño el mismo
+  21/11), **solo de las que el sitio trae consigo** (`css/fuentes.css`, todas
+  con negrita): Merriweather (la de siempre), Inter, Atkinson Hyperlegible,
+  Cinzel, Quicksand y Comic Neue (`NUMEROS_LETRAS`). Una letra instalada en la
+  computadora no se ofrece: en otra computadora el número saldría con la de
+  respaldo sin avisar. Va en `--letra-n`; «MESA», el título y la categoría
+  siguen con la de la página. La ventana trae una muestra («MESA 12») con la
+  letra y el color elegidos.
+- **El tamaño del número** se elige en cuatro (lo pidió el dueño el mismo
+  21/11): Pequeño, Mediano, Grande (el de siempre) y Muy grande
+  (`NUMEROS_TAMANOS`: 0,7 · 0,85 · 1 · 1,15 del tamaño automático, en
+  `--escala-n`). Sigue ajustándose a cuántos van por hoja. Medido con dos
+  cifras, las seis letras y de 1 a 12 por hoja, «Muy grande» se salía 3 px
+  por arriba y por abajo con 6 por hoja: el CSS le pone un tope de alto
+  (54cqh con «MESA» encima, 64cqh al lado), así es lo más grande que entra.
+  El de siempre entraba en todas.
+- **El color del fondo** del cartel se elige en siete (lo pidió el dueño el
+  mismo 21/11): blanco (el de siempre), celeste, crema, gris claro, menta,
+  amarillo claro y rosado (`NUMEROS_FONDOS`, en `--fondo`). Solo tonos
+  claros, medidos: cada color del número y de la franja (que tiñe «MESA» y la
+  categoría) pasa AA sobre cada fondo, el peor el azul sobre el rosado (5,7).
+  Ninguno oscuro: obligaría a un número blanco, y una hoja entera de color
+  gasta mucha tinta. El logo de Ajedrez Integral del pie es un PNG
+  transparente, así que no deja un recuadro blanco.
+- Con seis opciones, la ventana pone los campos en dos columnas donde hay
+  lugar (`sm:grid-cols-2`); en el celular, uno debajo del otro.
+- **La impresión espera a la letra** (`document.fonts.load`, además de los
+  logos): una que todavía no se usó en la página no está bajada, y la primera
+  hoja saldría con la de respaldo.
 - La impresión espera a que carguen los logos: si no, el primero podía salir
   en blanco.
 
@@ -5359,6 +5536,75 @@ SUB-10», «Mujeres · inter»…), y se borraron todos a pedido del dueño.
   el candado siga ahí, antes de leer el cuerpo.
 - En la máquina y en el CI, la publicación falla callada (y se reintenta cada
   minuto), como cuando no hay red: el resto de Pareo Integral no cambia.
+
+### El modo práctica de Pareo Integral
+
+Pedido del dueño (23/11/2026), para la Sesión 6 de Formación Ajedrez: que los
+asesores practiquen en Pareo Integral y con los enlaces de los árbitros de sala
+«como si fuera real». Dos cosas lo impedían: todo torneo se publica solo al
+emparejar la ronda 1, sin poder apagarlo (veinte asesores serían veinte torneos
+falsos en la lista pública), y Pareo pide la licencia. Se le ofrecieron tres
+caminos (un modo práctica, licencias temporales o practicar solo en las
+láminas) y eligió el modo práctica.
+
+- **La puerta es el curso, no la licencia.** `pareo.html#practica=<id>` pide
+  `cursos/recursos/formacion-ajedrez/practica-pareo/<id>.json`, que el worker
+  entrega solo a quien tiene acceso al curso (la misma regla de todo
+  `cursos/recursos/`). Si llega, la página se destapa
+  (`CandadoHerramienta.liberar()`) aunque no haya licencia; si no llega, el
+  candado sigue y dice que la práctica es del curso (`js/candado-herramienta.js`,
+  con su propio texto cuando la dirección es `#practica=`). Antes de pedirla se
+  renueva la cookie de la sesión (`SesionCursos.renovar`), y con un 401 se
+  vuelve a intentar una vez forzando la renovación.
+- **El torneo de práctica nunca se publica**: lleva `practica`, y
+  `esPractica()` (`js/pareo/pagina-publicar.js`) frena `publicarSolo`,
+  `actualizarPublicado` y `publicarTorneos`; Archivos dice «no se publica
+  nunca» en lugar de los botones, la ficha Torneo esconde el aviso de que se
+  publica y la ronda 1 no lo anuncia. El freno vive en la página, como la
+  publicación misma.
+- **Sin la licencia, solo torneos de práctica** (`estado.practica.soloEsta`,
+  clase `pi-solo-practica` en el `body`): `crear()` y `abrir()` no dejan
+  pasar a uno que no sea de práctica, y abrir un archivo dice que hace falta
+  la licencia. Con la licencia, el torneo de
+  práctica es uno más de la lista, con su aviso.
+- **Cada asesor sube el Excel de su regional** (pedido del dueño, 24/11/2026):
+  el aviso de la práctica trae «Subir el Excel de tu regional». Crea un
+  torneo de práctica vacío (`practica.id = "propia"`) y le pasa el archivo a
+  la misma «Subir una lista» de siempre; con varias categorías, la sugerencia
+  arma un torneo por grupo, y **cada uno hereda `practica`**
+  (`pagina-grupos.js`). Sin eso, esos torneos —con los nombres reales de la
+  inscripción— se habrían publicado solos al emparejar, también con la
+  licencia. Quedan solo en esa computadora (y en la cuenta, si tiene la nube
+  encendida). Sin la licencia, la lista de torneos se ve con solo los de
+  práctica (`pintarLista`), para pasar de uno a otro; «Nuevo torneo» y «Más
+  opciones» no. «Empezar la práctica de cero» es solo del torneo del curso:
+  en uno armado con un Excel, no sale.
+- **Un archivo con la marca `practica` no se abre como archivo suelto**: si
+  no, un respaldo editado a mano sería un torneo que no se publica. El
+  freno es de navegador, como todo el candado de Pareo.
+- **Volver al enlace sigue donde iba** (`pareo_practica_v1_<id>` guarda qué
+  torneo es), y «Empezar la práctica de cero» lo vuelve a cargar sin rondas y
+  borra la copia anterior. El torneo vacío que la página crea en un
+  navegador sin torneos se quita al abrir la práctica.
+- **Los enlaces de los adjuntos funcionan sin publicar**: el celular del
+  adjunto manda por el canal en vivo cuando la base no toma el resultado (un
+  torneo sin publicar). Se comprobó en la página: el adjunto ve sus mesas,
+  manda resultados y notas, y dos notas de jugada ilegal marcan «ii» junto
+  al jugador en la pestaña del principal.
+- **El torneo** lo arma `herramientas/formacion-practica-pareo.js`: los 30
+  inscritos de la Categoría C Abierto de la Regional de Alajuela 2026, con
+  **nombres inventados** (el Excel solo trae cuántos hubo; los nombres de
+  menores no van a ningún lado) y los centros educativos reales de la hoja
+  «Por centro». Empareja las rondas 1 y 2 con el mismo bbpPairings de la
+  página, con la acreditación y los resultados de la práctica, y de ahí salen
+  las respuestas de la Sesión 6.
+
+Lo prueba `verificar-formacion-practica-pareo.js`: el torneo al día, que el
+curso y las láminas digan lo que sale del motor, que la ronda 1 de la página
+sea la misma, que emparejar no mande nada a `pareo-publicar`, Archivos, el
+enlace que sigue donde iba, «Empezar de cero», sin licencia solo ese torneo y
+sin el curso la herramienta tapada. Quitándole el freno a `publicarSolo`,
+saltan tres comprobaciones.
 
 ### Torneos en Pareo Integral: el correo del organizador, el sello y el historial
 
@@ -5728,6 +5974,35 @@ no existe, y no da ningún error.
 Los comprueban `verificar-worker.js`, `verificar-pareo-organizador.js` y
 `verificar-torneos-externos-pagina.js`.
 
+### La pestaña Partidas de un torneo
+
+Lo pidió el dueño el 22/11, con las 36 partidas de la Eliminatoria Cantonal de Pérez Zeledón ya
+publicadas: cada una se veía solo desde su mesa, ronda por ronda («Ver partida» en «Rondas»), y nadie
+las encontraba. `torneos-pareo.html` tiene ahora la pestaña **«Partidas»** (`#t=…&v=partidas`), entre
+«Jugadores» y «Estadísticas».
+
+- **Solo sale si el torneo tiene alguna partida** (o si ya se está ahí por un enlace viejo: entonces
+  dice que todavía no hay). Un torneo sin partidas no gana una pestaña vacía.
+- **Todas juntas, por ronda**: un título por ronda y debajo la misma tabla de «Rondas» (mesa, blancas,
+  resultado, negras, «Ver partida»). La primera versión era una sola tabla con una columna «Ronda»: en
+  el celular, donde cada mesa es una tarjeta, el número de la ronda quedaba suelto debajo. En equipos,
+  una fila por tablero, con quién jugó cada color.
+- **«Ver partida» es el mismo tablero** (`verPartida`, `js/visor-linea.js`); desde aquí el título dice
+  también la ronda («Ronda 2, mesa 2: …»), porque están todas a la vista.
+- **«Buscar a un jugador»** deja sus partidas; la ronda que se queda sin ninguna esconde su título, y si
+  no hay ninguna lo dice.
+- **«Descargar las N partidas (PGN)»**: un solo archivo con todas. Cada partida se arma de nuevo con las
+  jugadas que chess.js acepta (`PareoPartida.leer`), **en inglés** aunque la planilla estuviera en
+  español, para que la abra cualquier programa, con el torneo, la fecha, la ronda (en equipos,
+  «ronda.tablero»), la mesa, los jugadores, el resultado («=» es `1/2-1/2`; sin resultado, `*`) y
+  `[Source "Ajedrez Integral, ajedrez-integral.com"]`. La que no se puede leer no entra, y la página
+  dice cuántas quedaron fuera. El nombre del archivo va sin tildes. Se arma en el navegador con lo que
+  ya está publicado: no pide nada más a la base.
+
+Lo prueba `verificar-pareo-anuncio.js`: las filas bajo su ronda, el título con la ronda, el tablero a
+la vista, el buscador, el archivo descargado (que chess.js abre, con sus encabezados y las jugadas en
+inglés) y, en equipos, una fila por tablero.
+
 ### La ficha de un jugador en todos sus torneos
 
 `torneos-pareo.html#p=<nombre>` muestra cada torneo individual publicado
@@ -5789,6 +6064,72 @@ ronda.
 
 Lo comprueba `verificar-pareo-incrustar.js`: abre la página dentro del
 iframe de otro sitio y compara la clasificación con la de Pareo Integral.
+
+### Los resultados de un evento en dos sitios, con las visitas juntas
+
+Lo pidió el dueño para el Metropolitano 2026: que los resultados de Pareo
+Integral se vean a la vez en la página de la FCA
+(`fcacostarica.com/torneo-metropolitano-2026/`, un WordPress) y en
+`torneos-en-vivo.html`, y que las visitas de cualquiera de las dos cuenten
+para las dos.
+
+- **Es la misma página en los dos lados**: `/incrustar/evento/<id>`, que arma
+  el worker (está bajo `/incrustar/*`, ya en `run_worker_first`). La FCA la
+  pega en un `<iframe>` y `torneos-en-vivo.html` pone el mismo iframe. No se
+  copia nada: los resultados salen de `pareo_publicados` en el momento, así
+  que se ven a la vez.
+- **El evento** es el torneo de la dirección y sus hermanos: mismo
+  organizador, misma fecha de inicio y mismo nombre de evento. Hace falta
+  así porque las categorías casi nunca traen `evento` (los cinco del Tacho
+  Chess 2 lo tenían vacío). Sin organizador, es el torneo solo.
+  - Van en pestañas. El título es lo que comparten los nombres
+    («XLVII Metropolitano 2026») y cada pestaña dice lo demás («Abierto»,
+    «Sub-16»). Si no comparten nada, la pestaña lleva el nombre entero.
+  - **Las pestañas son enlaces** (`?t=<id>&ver=ronda`), no estado en la
+    página: la página se vuelve a pedir sola cada minuto con la misma
+    dirección y se queda en la pestaña elegida. Sin pedir nada, abre en el
+    torneo de la dirección.
+- **Las visitas suman desde cualquier sitio** porque, esté donde esté el
+  iframe, el navegador le pide la página a NUESTRO worker. El worker llama a
+  `public.pareo_sumar_visita(torneo, origen)` y pinta el total abajo
+  («👁 1 287 visitas, sumando todas las páginas que muestran estos
+  resultados»).
+  - Se guarda por evento, día de Costa Rica y sitio (`public.pareo_visitas`;
+    la clave la arma `interno.pareo_clave_evento`), así que cualquier
+    categoría que haya pegado cada sitio suma al mismo número.
+  - El sitio es el host del `Referer` sin `www.` (o «directo»). No se guarda
+    la IP ni el navegador: es un contador sin datos de nadie, y por eso no
+    entra en `privacidad.html`.
+  - **No suman**: el refresco de cada minuto ni el cambio de pestaña (los dos
+    llevan `&r=1`), los robots (por su User-Agent) ni lo que el navegador
+    carga por adelantado (`Sec-Purpose: prefetch`). Por eso la respuesta va
+    con `Cache-Control: private, no-store`: una caché en el camino se
+    comería visitas.
+  - El total lo ve cualquiera. El desglose por sitio y día solo quien
+    administra (`public.pareo_visitas_detalle(<id>)`, desde SQL).
+  - `pareo_sumar_visita` la puede llamar `anon` **a propósito**: la llama el
+    worker con la clave pública. Que alguien infle el número llamándola a mano
+    se acepta (no reparte permisos, accesos ni dinero, así que no va a la
+    bitácora). Lo que no puede es inventar eventos: la clave sale de una fila
+    visible de `pareo_publicados`.
+  - Con el contador caído, la página sale igual, sin el número.
+- **Los torneos se guardan 20 segundos en la caché de Cloudflare**
+  (`caches.default`), no la página. Con doscientas personas mirando, Supabase
+  contesta unas pocas veces por minuto y no doscientas, y cada una baja todos
+  los torneos del evento con sus rondas.
+- **En `torneos-en-vivo.html`** el iframe sale arriba de las fichas, para cada
+  sala visible que tenga entre sus enlaces `torneos-pareo.html#t=<id>` o
+  `/incrustar/evento/<id>`. Para encenderlo no hace falta tocar código: en
+  `admin.html#torneos` se le pone a la sala el enlace «Resultados en Pareo
+  Integral» con el `#t=` de uno de sus torneos. Al quitar el enlace o apagar
+  la sala, desaparece.
+- **El código para la otra página** lo da «Ponerlo en tu página» en la ficha
+  del torneo, con «Qué torneos: Todos los del evento». Empieza con «Solo este
+  torneo», como antes, para no cambiarle el código a quien ya lo usaba.
+
+Lo comprueba `verificar-pareo-incrustar-evento.js`: lo que suma y lo que no,
+el sitio que se anota, las pestañas dentro del iframe de otro sitio, la
+sección de `torneos-en-vivo.html` y el código para copiar.
 
 ### Torneos en Pareo Integral: el mismo jugador en todos sus torneos
 
@@ -6184,6 +6525,15 @@ sin cuenta, vea primero cómo le va a su hijo en cada torneo publicado.
   el buscador ni al volver a la portada).
 - **Los de equipos no.** En un torneo por equipos los jugadores de la lista
   son equipos: ahí no hay botón ni marca (como «Otros torneos de…»).
+- **La estrella está donde se mira, no solo en la ficha** (22/11/2026). El
+  dueño avisó, con la Eliminatoria Cantonal de Pérez Zeledón en curso, que la
+  página «no lo dejaba» seguir a un jugador: el botón funcionaba, pero vivía
+  solo en la ficha (pestaña «Jugadores» → elegir al jugador) y nadie llegaba
+  hasta ahí. Ahora cada fila de la clasificación lleva su estrella (☆/★,
+  `aria-pressed`, «Seguir a…»; la forma dice el estado), con un renglón que
+  explica para qué sirve y otro, a la vista, que dice lo que pasó (también
+  cuando ya se siguen 30). Y la vista corta del QR del gafete trae el mismo
+  botón de la ficha: quien llega por ahí es justo el papá que quiere seguirlo.
 
 Lo comprueba `verificar-pareo-seguir.js`.
 
@@ -6417,6 +6767,29 @@ Lo pidió el dueño del sitio, de una lista de propuestas (las 1, 4, 5, 6 y 8).
     aprendió a devolverla: si la casilla de las Negras quedó vacía y la última
     palabra de las Blancas va aparte y empieza pasada la mitad del bloque, es
     de las Negras. Las 46 comprobaciones de las fotos de verdad siguen igual.
+    El 21/11 pidió **dos planillas por hoja** y **el logo a color**:
+    `planilla-pareo-integral-dos-por-hoja.pdf` (`--dos-por-hoja`) trae dos
+    de media carta en una hoja carta acostada, con una raya punteada para
+    cortar: el mismo tamaño de las planillas de la FCA del Centroamericano,
+    que el lector ya leyó bien. Las casillas quedan de 18,5 mm y los
+    renglones de 8,1 mm (MEDIA en el generador; CARTA es la de una por hoja).
+    El logo es el dibujo de la marca de agua (sin el nombre de Oscar) como
+    máscara, pintado del azul de la marca (#102a43) y sin transparencia: no
+    hay otro logo de Ajedrez Integral a color sin el nombre. La prueba mide
+    también la hoja de dos y lee las dos planillas de una sola foto.
+    Ese mismo día pidió más espacio: **la de 40 jugadas** (`--jugadas 40`)
+    trae dos bloques de 20 en vez de tres (el lector los entiende igual: sus
+    bloques son siempre de 20) y reparte el mismo ancho entre los dos, así
+    que las casillas salen de unos 27 mm en media carta y 43 mm en carta, con
+    los renglones iguales. 50 no se hizo: con bloques de 20 la tercera
+    columna quedaba a medias, y dos columnas de 25 obligaban a cambiar cómo
+    el lector encuentra las columnas (y bajaban los renglones). Una partida
+    de más de 40 jugadas sigue en otra planilla, que el lector no junta. Y
+    **cada nombre tiene su renglón entero** (Blancas y Negras por separado);
+    para que quepa, los renglones bajaron a 9,9 mm en carta y 7,8 en media
+    carta. Al probar la de 40 apareció que la vuelta de la jugada de las
+    Negras pegada a la raya no miraba la última casilla de la hoja (la de las
+    Negras de la última jugada, que todavía no existía en la lista): ahora sí.
     La prueba
     `verificar-planilla-pareo-pdf.js` mide la planilla en el navegador, le
     escribe una partida de 60 jugadas (al centro y pegada a la raya, con una
@@ -7246,6 +7619,43 @@ octubre de 2026, «cuáles son válidos aunque ya las tenga».
   rondas, 99 y 100 jugadores, 29 % y 30 % con Elo, el Sub-16 que no es la
   final…). `verificar-oscar-angulo-fide.js` prueba la página.
 
+## La trayectoria de seminarios
+
+`oscar-angulo-seminarios.html` es la tercera hermana de las páginas de
+trayectoria (chess-results y FIDE): los seminarios y cursos en que Oscar
+Angulo fue lector y los que tomó para formarse. La pidió el dueño
+(noviembre de 2026, «haz la página de trayectoria de seminarios»), con el
+alcance de cursos de árbitro, de entrenadores, de Ajedrez Integral y charlas.
+
+- **Nada se cuenta sin papel.** La búsqueda en la web solo trajo lo de FIDE:
+  el informe del 215.º seminario en línea de Árbitro FIDE (enero de 2026),
+  donde fue lector asistente local, y el del 44.º seminario de la
+  Confederación de Ajedrez para América (diciembre de 2015), donde aprobó.
+  Lo demás salió de la carpeta de la hoja de vida en su Drive (certificados
+  y diplomas, leídos uno por uno el 22/11/2026): el curso de entrenadores de
+  2009 con el GM Jesús Nogueiras, el seminario de entrenadores de Panamá
+  (mayo de 2015), los diplomas de FIDE (Instructor 2015, Árbitro FIDE 2016,
+  Árbitro Internacional 2020), Entrenador Categoría A (15/7/2016), el
+  seminario de administración de torneos de la Confederación (julio de 2020),
+  el certificado de la Fundación Kaspárov (sin fecha, y así lo dice la
+  página) y los resultados del seminario de entrenadores en línea de
+  noviembre de 2024 (título propuesto: FIDE Trainer). De cursos de Ajedrez
+  Integral y charlas no apareció ningún papel, y por eso no hay ninguno.
+- **Los certificados se nombran, no se enlazan**: son archivos privados de
+  Oscar. Solo llevan enlace las fuentes públicas (arbiters.fide.com). La
+  cédula, que está en la misma carpeta, no se abrió.
+- **Entrenador Categoría A es de 2016, no de 2009**: «Sobre Oscar» decía
+  2009, pero el certificado de la Comisión Técnica es del 15 de julio de 2016;
+  lo de 2009 es el certificado de participación en el curso de Nogueiras. El
+  dueño pidió corregirlo el 22/11/2026, y las dos páginas usan las fechas de
+  los certificados.
+- Es HTML fijo, sin JavaScript propio: no hay nada que calcular. Para sumar
+  un seminario se copia un `<li>` con su fecha, su nombre y su «Fuente: …», y
+  si es de formación se corrige el número del resumen.
+- `verificar-oscar-angulo-seminarios.js` revisa que cada uno tenga fecha y
+  fuente, que ningún enlace vaya a Google Drive, que el resumen cuente lo
+  mismo que la lista, y que estén el sitemap y el enlace desde «Sobre Oscar».
+
 ## Árbitros de Costa Rica en FIDE
 
 `arbitros-cr.html` es una de las herramientas con licencia (`id: "arbitros-cr"`
@@ -7745,7 +8155,17 @@ no de AF.
     Inactivos eran 3 (Luis Manuel Araya, IA y sin licencia; Gustavo Murillo
     Ortiz y Diego Redondo Vargas, FA). De los nuestros, 41 no figuran,
     casi todos los que solo están en chess-results.
-- **Cómo se lee la lista**: FIDE no contesta desde el contenedor, y desde la
+  - El 21/11/2026 se puso al día con la lista del 16/11/2026 (538 páginas):
+    149 de Costa Rica. Entró Keicy Pamela Hernández Brenes (NA, 6520170) y a
+    nadie más le cambió el título, la licencia ni la marca «i». En la base se
+    hizo puntual (la fecha `lista` de las 148 y un insert), y la huella md5 de
+    `fide_id|nombre|titulo|inactivo|categoria|licencia|lista` dio igual a la
+    del JSON.
+- **Cómo se lee la lista**: desde la PC del dueño (Windows) FIDE sí contesta:
+  `curl` baja el PDF y `pypdf` lo pasa a texto, y la regla de abajo sacó 149
+  de las 149 veces que aparece « CRC ». La fecha de publicación es la del
+  `Last-Modified` y la `/CreationDate` del PDF: la cabecera ya no la dice.
+  FIDE no contesta desde el contenedor, y desde la
   base `net.http_get` corta el PDF en el primer byte nulo (llegaron 4475
   bytes de 530 páginas). Lo convierte a texto `https://r.jina.ai/<url>`,
   pedido con pg_net. Las filas de Costa Rica se sacan con
@@ -9429,6 +9849,7 @@ tienen nada público**:
 | `js/bases-torneo.js`, `js/bases-torneo-pagina.js` | `bases-torneo` |
 | `js/inscripcion-jde.js`, `js/inscripcion-jde-reglas.js` | `inscripcion-jde` |
 | `js/normas-titulo.js` (el motor de B.01) | `normas-titulo` |
+| `js/aula-arbitraje/examen-seminario-215.js` (el examen con sus respuestas) | `aula-arbitraje` |
 
 **Pareo Integral y Notara quedan abiertas, a propósito**: lo que ve el público
 (el enlace de solo lectura, el del adjunto, el QR de una mesa) usa el mismo
@@ -10589,6 +11010,21 @@ transmiten**.
 - **No se paga dos veces**: lo leído se guarda en ese navegador por foto (`cam-partida-leida:`,
   con la hora de subida: una foto nueva de la misma mesa se vuelve a leer). «Volver a leer la
   foto» sí gasta otra lectura.
+- **«Corregir a mano»** (solo en las de la foto; lo pidió el dueño el 22/11, con una lectura donde
+  8 de 9 jugadas salieron corregidas y la última dudosa): abre un cuadro con las jugadas en español,
+  como se ven en la lista, para cambiar, agregar o quitar. Acepta las piezas en español (R D T A C)
+  o en inglés (K Q R B N) —«Rd1» se prueba primero como rey y después como torre—, con o sin
+  números, y al final, si se quiere, el resultado. **Cada jugada se comprueba con chess.js en su
+  posición**: la primera que no es legal se dice cuál es y no se guarda nada. La jugada que quedó
+  igual en su lugar conserva cómo se leyó; la que cambió o es nueva queda «puesta a mano» (✎,
+  escrito y no solo en color). Una partida cortada que se completa (más jugadas, o con su
+  resultado) deja de ser «ilegible»; si solo se le corrige algo, sigue cortada donde termina. El
+  PGN lleva la corregida, el resultado escrito (si no termina en mate) y «… y corregida a mano» en
+  `Annotator`. La corregida **va otra vez a Fair Play** (es la que se mide). Lo leído de la foto se
+  guarda aparte: «Volver a lo leído de la foto» lo devuelve sin gastar otra lectura, y «Descargar
+  la lectura» sigue trayendo en `partida` lo que salió del lector y, en `corregidaAMano`, cómo
+  quedó (la respuesta buena, para afinar el corrector). Queda **solo en ese navegador**, como la
+  lectura; «Volver a leer la foto» la borra. Sigue sin cambiar ningún resultado del torneo.
 - **El tablero** es el de solo mirar (`js/tablero-fen.js`), con las coordenadas por fuera y las
   piezas y casillas que eligió cada quien (la página entró a `tablero-cabecera.py`).
 - **Cómo anotan los niños** (lo que salió al leer a mano las 41 planillas del Centroamericano, 5/11):
@@ -10611,10 +11047,124 @@ transmiten**.
   `verificar-centroamericano-mesas-pagina.js` (la pantalla: la mesa que se transmite sale de un
   Lichess de mentira sin leer la foto, con su PGN y sus relojes; la que no, de un Vision de mentira:
   lo salvado, lo ilegible, las marcas, el tablero, el PGN, que la fila sigue abierta al refrescar,
-  que abrirla otra vez no gasta, y el contraste en claro y en oscuro). **Sin probar de verdad**: Google Vision con estas fotos (la función pide la sesión de
+  que abrirla otra vez no gasta, «Corregir a mano» —la jugada ilegal que no se guarda, lo marcado ✎,
+  el PGN, el reenvío a Fair Play y la vuelta a lo leído—, y el contraste en claro y en oscuro). **Sin probar de verdad**: Google Vision con estas fotos (la función pide la sesión de
   una cuenta). Las planillas que se usaron para probar se transcribieron mirando las fotos; lo
   que Vision lea de la letra a mano puede ser peor, y los costos (1,5, 3, el promedio de 1,5)
   conviene ajustarlos con las primeras fotos de verdad.
+
+### La partida larga: hasta tres planillas por mesa
+
+Lo pidió el dueño el 22/11/2026: «cuando el árbitro toma la foto a la planilla, habilitar la opción de poder agregar
+otras 2; a veces las partidas son más largas; que al habilitar la opción de segunda planilla las cuente como el
+consecutivo». Una planilla tiene 60 jugadas; la partida que pasa de ahí sigue en otra hoja, que vuelve a empezar en el
+renglón 1. Hasta ese día la tablet guardaba UNA foto por mesa y la nueva reemplazaba a la anterior, y Pareo leía a lo
+sumo dos fotos como dos copias de la misma partida. Va en las dos pantallas donde se toma la foto: la tablet de la Mesa
+del árbitro (con «Planillas y Drive» de su organización) y «📷 Planilla» de Pareo Integral. La mesa de «Dirijo solo»
+(`arbitro_planillas`) ya no tiene pantalla (ver «Una sola Mesa del árbitro»): no se tocó.
+
+- **El lector las pega, no las compara** (`PlanillaReconstruir.encadenar(porFoto)`, en `js/planilla-reconstruir.js`):
+  recibe las hojas de la planilla 1, de la 2 y de la 3 y devuelve las copias enteras para `reconstruir()`. El renglón 1
+  de la planilla 2 es la jugada 61, y el de la 3, la 121. Leídas sueltas, `reconstruir()` tomaría la planilla 2 por otra
+  copia de la partida desde la jugada 1 y lo echaría todo a perder (la prueba lo comprueba: sin pegarlas NO sale).
+  - Una planilla casi llena (de la jugada 50 en adelante) se completa hasta la 60 con celdas vacías: si el lector no
+    vio las últimas, la que sigue no se corre. Una más corta se deja como está: quien cambió de hoja antes de llenarla
+    sigue donde lo dejó.
+  - La hoja de la izquierda sigue a la de la izquierda. Son dos copias de la misma partida: si el árbitro las acomodó
+    al revés en la segunda foto, la lectura sale igual.
+  - **Lo que no cubre**: una planilla de continuación cuyos números impresos sean 61–120 (el lector busca del 1 al 60;
+    las de la FCA y la de Pareo vuelven a empezar en 1), y más de tres planillas (181 jugadas o más).
+- **La tablet: la camarita «+2» y «+3»** (`botonOtraPlanilla` en `js/centroamericano-arbitro.js`). Aparece al lado de la
+  camarita de siempre **cuando la mesa ya tiene su foto**; agrega la planilla que sigue y, con las tres, vuelve a tomar
+  la tercera. La camarita de siempre sigue cambiando la primera. Lo que se ve es el número; el nombre entero va en
+  `aria-label` y `title`, como los demás iconos, y la leyenda lo dice. La revisión antes de finalizar escribe
+  «✓ 2 planillas seguidas». Sin señal, la foto queda en la cola con su hoja (`meta.hoja`).
+- **La base: `lado` dice qué foto es** (migración `20261122152539_centroamericano_planillas_partida_larga.sql`):
+  «blancas» es la de siempre y «hoja2» y «hoja3» las que siguen. **No se agregó una columna `hoja` a propósito**: ese día
+  la tablet se estaba usando en un torneo, y la función desplegada hace `upsert` con `onConflict: tnr,ronda,mesa,lado`.
+  Con una columna nueva en la clave única, ese `upsert` habría fallado («La foto se guardó pero no se pudo anotar»)
+  desde la migración hasta el despliegue. Así la clave única no cambia, la función vieja siguió sirviendo, y las copias
+  de seguridad y `centroamericano_restaurar` (que ya copian `lado`) no se tocaron. En esas filas `jugador` es quien
+  lleva las blancas, igual que en «blancas»: quien arma el enfrentamiento pregunta `lado === "negras"`, no
+  `lado === "blancas"`.
+- **La función** (`centroamericano-mesa`, acción `planilla`, con `hoja` 1, 2 o 3; sin ella, 1): cada hoja tiene su fila y
+  su archivo (`…/mesa-N-planillas.jpg`, `…-planillas-2.jpg`, `…-planillas-3.jpg`); la 2 solo se admite si ya está la 1,
+  y la 3 si está la 2 (409). Volver a tomar una hoja reemplaza solo esa.
+- **El Drive** (`puente-drive.gs`, que ahora recibe `hoja`): la 2 y la 3 quedan al lado de la primera como
+  «… - Planillas (las dos) - hoja 2.jpg», y repetir una hoja manda a la papelera solo esa. **Hay que volver a pegar el
+  código en el Apps Script** («Implementar» → «Gestionar implementaciones» → «Nueva versión»). Con el script viejo, la
+  hoja 2 llega con el nombre de la primera y la manda a la papelera del Drive; las fotos siguen a salvo en el bucket y
+  en «Planillas y Drive». El reintento (`centroamericano-clave`, `drive_reintentar`) manda cada una con su número.
+- **«Planillas y Drive»**: la hoja 2 y la 3 salen en su fila, con la etiqueta «Planilla 2 (sigue la partida)» y «Ver».
+  **«Generar PGN» va solo en la primera**, que lleva las demás en `p.siguen` y las lee seguidas (una lectura del tope
+  diario por foto). Lo guardado en el navegador vale mientras sean las mismas fotos (`firmaDeSiguen`): si se agrega o
+  se cambia una planilla que sigue, se vuelve a leer, **y una corrección a mano hecha antes se pierde** (se leyó otra
+  partida). «Descargar la lectura» trae lo de la planilla 2 y la 3 en `continuacion`, cada una por separado.
+- **Pareo** (`js/pareo/planilla.js`, `leer(fotos, { sigue })`): después de elegir la foto, un cuadro pregunta si la
+  partida siguió en otra planilla («Agregar la planilla 2» / «Leer así»), y con la 2, lo mismo para la 3
+  (`MAX_PLANILLAS` = 3; de cada planilla, hasta dos fotos, como antes). El resumen dice «Se leyeron 2 planillas
+  seguidas».
+- **Lo que no se probó**: una partida larga de verdad fotografiada (la prueba usa una partida de 150 medias jugadas
+  armada con chess.js y fotos sintéticas); la función desplegada con una hoja 2 real; y el Drive de verdad con el
+  script nuevo (se prueba con un Drive de mentira).
+- Lo prueban `verificar-planilla-reconstruir.js` («La partida larga que sigue en otra planilla»),
+  `verificar-centroamericano-mesas.js` (la función, la migración, el reintento y el Drive con las tres hojas),
+  `verificar-centroamericano-mesas-pagina.js` (la camarita «+2», la fila de la planilla 2 y «Generar PGN» con las dos
+  fotos) y `verificar-pareo-planilla.js` (el cuadro y la lectura seguida).
+### Aprobar el PGN: a Pareo Integral y a la página del torneo
+
+Pedido del dueño el 22/11 (Eliminatoria Cantonal JDN de Pérez Zeledón): que la partida leída de la
+foto, ya revisada o corregida a mano en «Planillas y Drive», **al aprobarla se cargue en Pareo
+Integral y la vea el público en la página del torneo**.
+
+- **Se aprueba ahí mismo donde se corrige.** La primera versión traía el botón en una zona aparte,
+  debajo de los botones, y el dueño lo pidió así el mismo día: «que se apruebe ahí mismo donde se
+  corrige». «Aprobar y publicar» está **dentro del cuadro de «Corregir a mano»** (que en estos
+  torneos se llama «Corregir y aprobar»), al lado de «Guardar sin publicar» y «Cancelar»: lo que
+  está en el cuadro es lo que se guarda como corrección y lo que se publica, en un solo paso. Con
+  una jugada ilegal en el cuadro no pregunta ni manda nada. Afuera queda solo el estado, escrito, y
+  el enlace a la página pública.
+- **Solo en los torneos de Pareo Integral** (`fuente = 'pareo'` con su `pareo_id`): el botón
+  «Aprobar y publicar» no sale en los de chess-results, que no tienen página pública nuestra donde
+  mostrar una partida (el Centroamericano 2026 solo muestra las transmitidas). Solo las de la foto:
+  la que se transmite ya es pública en Lichess.
+- **Por qué viaja por la cola y no se escribe en lo publicado.** Pareo Integral no tiene tabla de
+  partidas: el PGN vive dentro del torneo (`m.pgn` de cada mesa), en la computadora del árbitro
+  principal, y cada publicación reemplaza `pareo_publicados.datos` entero. Escrito directo ahí, lo
+  borraría la publicación siguiente, sin aviso. Así que va a `pareo_cola`, como los resultados de
+  la Mesa del árbitro (ver «Pareo Integral: lo que anotan los adjuntos queda en la base»): el Pareo
+  del principal la toma, la comprueba jugada por jugada (`PareoPartida.leer`), la guarda en su mesa
+  y la publicación automática la lleva a `torneos-pareo.html` («Ver partida»). Con eso queda en los
+  dos lados con una sola copia.
+- **La cola tiene una tercera vía**: además del código de un adjunto y del enlace de la Mesa
+  (`asignacion_id`), la organización del evento (`organizacion`, quién aprobó), solo con el evento
+  nuevo `partida` (lo ata la restricción). La escribe únicamente
+  `centroamericano_partida_aprobar(tnr, ronda, mesa, pgn)`: pide la licencia, que el torneo sea de
+  un evento de quien llama (`interno.ca_mis_tnr()`), que sea de Pareo y que esa mesa tenga partida
+  en esa ronda de lo publicado. La mesa llega **física** y se guarda en índice de Pareo (menos la
+  mesa inicial). **Una mesa no tiene dos partidas esperando** (índice único): aprobar otra vez
+  reemplaza a la que seguía en la cola, con un id nuevo.
+- **Un Pareo viejo no la pierde.** `pareo-publicar` solo da (y deja borrar) las filas `partida` al
+  Pareo que manda `partidas: true`, igual que con `mesa: true`: uno cargado antes del cambio las
+  ignoraría y las borraría con el resto (lo que pasó con los resultados en el Tacho Chess 2). Con
+  el Pareo de antes abierto, la partida espera en la cola hasta que se recargue.
+- **En Pareo**, la aprobada es una decisión de una persona: reemplaza a la que hubiera en la mesa y
+  quita `pgnCamara` (la cámara ya no la cambia). Vale para cualquier ronda, no solo la última. Una
+  con una jugada ilegal se descarta; si chess.js no cargó (sin red), se deja en la cola para la
+  vuelta siguiente. No entra en torneos por equipos.
+- **Lo que se publica** es el PGN de la descarga sin las marcas `{dudosa}` (quien aprueba ya la
+  revisó). Antes de mandar pregunta, y avisa si quedan dudosas o si está incompleta.
+- **El estado va escrito**: «Todavía no está aprobada», «✓ Aprobada… va en camino» (Pareo la toma
+  cuando la computadora del principal tiene el torneo abierto), «✓ … ya está en Pareo Integral y en
+  la página pública» (se mira la mesa en lo publicado) y «⚠ cambió después de aprobarla» (el
+  público ve la anterior; se aprueba otra vez en el cuadro). Que se aprobó queda en ese navegador, con la
+  lectura, y se conserva aunque se vuelva a leer la foto.
+- Probado en la base impersonando: sin sesión se rechaza; el dueño del evento la deja en la cola;
+  la segunda aprobación reemplaza (una sola fila); una mesa que no existe se rechaza. Lo prueban
+  `verificar-centroamericano-mesas-pagina.js` (el botón solo en Pareo, la pregunta, el rechazo de
+  la base, lo que recibe la función, los estados) y `verificar-pareo-adjuntos.js` (la partida entra
+  a su mesa, la ilegal no, y cada lectura de la cola dice `partidas: true`). **Sin probar de
+  verdad**: el recorrido completo con un Pareo abierto y un torneo publicado.
 
 ### El Lector de planilla lee por columnas
 
@@ -10671,6 +11221,176 @@ en una foto por `planilla-sintetica.js`, girada y con jugadas partidas), las jug
 `reconstruir()` con sus marcas, ningún «≈», lo ilegible sin inventar, el guardado y el contraste del
 aviso en claro y en oscuro. Se comprobó que salta con la página vieja y quitando las marcas o el
 aviso. **Sin probar de verdad**: Google Vision con la planilla del 17/11.
+
+### El pie impreso de la hoja no es de la partida (22/11)
+
+El dueño lo dijo el 22/11: «está cometiendo demasiados errores». Se midió con las dos lecturas de
+verdad de Google Vision que hay guardadas (`herramientas/lib/lectura-real-pareo*.js`): la de las dos
+planillas en una foto nítida daba 47 de 55 medias jugadas y **terminaba «ilegible»** aunque la
+partida estaba completa. Ahora da 53 de 55, completa, y tarda menos. Lo que se encontró, todo en
+`js/planilla-reconstruir.js`:
+
+- **El pie impreso entraba como jugadas.** La imprenta, un teléfono y «negro», impresos al pie de la
+  hoja, caen en el renglón 60: cada hoja quedaba de 120 celdas, con 60 vacías en medio. La partida
+  nunca «terminaba», se cortaba por ilegible, perdía la última jugada (28.Td2) y, por el camino,
+  **desde la jugada 18 seguía una sola de las dos hojas** (de ahí 22… Tae8 por Ted8 y 25… h5 por
+  Tab8). Ahora, al limpiar cada hoja, lo que viene después de dos renglones en blanco y no se
+  parece a ninguna jugada (`forma()`), o son menos de ocho celdas después de cinco renglones en
+  blanco, se quita. Lo que sí parece una jugada después del hueco se queda. «Descargar la lectura»
+  sigue trayendo las celdas tal cual, con el pie.
+- **«D+» | «3D7» era «Df3» | «Dd7».** La f a mano leída como «+» ya se arreglaba delante de un
+  número (`normalizar`), pero aquí Vision le pegó el 3 a la celda de las negras. `forma()` lee ese
+  «+» como f y el número vuelve a las blancas también cuando la celda de las negras queda igual de
+  parecida a una jugada, si la de las blancas pasa a serlo.
+- **Escribir sin desambiguar cuesta un poco** (`SIN_DESAMBIGUAR`, 0,2). Con «fe8» en la planilla
+  (Vision se comió la T de Tfe8), Tfe8 y Tde8 empataban, porque «fe8» está a una letra de «Te8», y
+  salía cualquiera. No pasa de «leída»: «Cd2» con dos caballos sigue saliendo sin marca (y dudosa
+  si de verdad podían ir los dos).
+- **Confusiones nuevas de la letra**, vistas en esas lecturas: «Od» por Dd7, «CFB» por Cf6, «96»
+  por a6, «Tas» por Ta8, «Te%» por Te8, «43» por d3.
+- **Más rápido**: la posición que deja cada jugada se guarda una vez y se juega con las casillas,
+  no con la SAN (para entender una SAN, chess.js escribe la de todas las jugadas legales). De 7,5 s
+  a 5,5 s en esa lectura.
+- **Lo que se probó y no quedó.** Limitar cuántas veces entra al haz la misma posición con las
+  celdas repartidas de otra forma, y contar el haz en posiciones: con el pie quitado no mejora
+  ninguna de las dos lecturas, con el tope en 4 falla «si una planilla deja de coincidir», con el
+  tope en 1 cae a 24 de 55 y contado en posiciones tarda el triple. Un haz más ancho (600) tampoco
+  da más con el pie quitado.
+- **Lo que sigue mal y por qué**: en la primera lectura, 6… Cc6 (Vision leyó solo «6», una sola
+  hoja); en la segunda, 26… Cf5 y 27.Tfe1 («c5» | «CES» y «Tfe» | «e»). Es el límite de lo que lee
+  Vision de la letra a mano: afinar más el corrector pide más lecturas de verdad («Descargar la
+  lectura», con «Corregir a mano» hecho, trae la respuesta buena).
+
+Lo prueba `verificar-planilla-reconstruir.js` (la partida completa con su última jugada, las dos
+hojas leídas hasta el final, Df3 Dd7, Tfe8, y el pie sin foto); se comprobó que salta quitando cada
+arreglo.
+
+### La foto en perspectiva, el renglón repetido y la forma larga (22/11, segunda vuelta)
+
+El mismo 22/11, ya con el pie impreso arreglado, el dueño mandó la lectura descargada de una foto de la
+Eliminatoria Cantonal de Pérez Zeledón (U12, ronda 1, mesa 1): «sigue saliendo mal». Daba **11 medias
+jugadas de 61**; ahora da las 61, hasta el mate. La lectura quedó, sin el encabezado ni las firmas, en
+`herramientas/lib/lectura-real-pareo-3.js`. Lo que tenía, todo en `js/planilla-reconstruir.js`:
+
+- **Los renglones de abajo eran más altos que los de arriba** (de 50 a 57 px: la foto se tomó de lado).
+  El alto de cada renglón se ajustaba con una recta; los números de arriba se apartaban más de 0,4
+  renglones, se quitaban «como si fueran a mano» y la hoja derecha entera quedaba **corrida un renglón**
+  (el encabezado «BLANCAS / NEGRAS» salía como la jugada 1). Ahora el ajuste lleva curva (`curva()`: a +
+  b·u + c·u², con seis números o más; una curva exagerada vuelve a la recta) y se quita de a un número, el
+  que más se aparta.
+- **Las columnas se inclinaban y los renglones no.** Se suponía la foto girada: lo que la columna de
+  números se corre al bajar, el renglón lo sube al ir a la derecha. En perspectiva no es así, y las Negras
+  de la hoja izquierda caían medio renglón arriba o en ninguno (se perdieron 5… Cc6, 8… Ac8, 10… Ab7…).
+  Ahora la pendiente del renglón **se mide** con la columna del bloque de al lado (su número n ± 20 está
+  en el mismo renglón: `pendienteDeRenglon()`), y también el ancho del bloque en ese renglón. Solo sin
+  columna de al lado se supone la foto girada, como antes.
+- **Un número impreso repetido o mal leído** (un 21 como «24», un 22 dos veces) entraba a la celda de al
+  lado («e522»). Un número suelto que está en una columna de números no es una jugada (`esImpreso()`).
+- **Una hoja con un renglón repetido.** La hoja izquierda repite el renglón 4; la derecha no. El camino
+  que se salta esas dos celdas paga el salto ya y recién gana varias jugadas después: se caía del haz. Con
+  el haz en 150 salían de 6 a 42 de 61 según el día (cualquier cambio chico lo movía); con 1000, 58, en
+  50 s. Ahora el haz **se ordena** también por cuánto se parece lo que viene en una hoja y en la otra por
+  donde va cada una (`desalineo()`, seis celdas hacia adelante, sin la letra de la pieza, peso 0,25): no
+  entra al costo de la partida ni sabe de ajedrez. Con eso, 61 de 61 con el haz en 150 y en 7 s. Con peso
+  0,5 la lectura real del 18/11 perdía dos jugadas del final.
+- **La forma larga de los niños** («Cg1f3», «Ce7xAd5», «Db6xAe3+», «e2-e4»): es una forma más de cada
+  jugada (`formasDe`), con su casilla de salida, así «Cb1d2» dice cuál caballo. Cuesta un poco, como la
+  forma sin desambiguar: son largas y se parecen a cualquier garabato largo. Se probó quitarle la casilla
+  de salida al normalizar: perdía justamente cuál pieza va.
+- **Si la planilla termina en mate, la partida también.** Con «#» o «++» en la última celda de una hoja,
+  entre las partidas terminadas casi empatadas (hasta 2 de costo) se prefiere la que termina en mate. En
+  el U12, ronda 2, mesa 7, las dos hojas dicen «Td1» en la 22 (podían ir las dos torres) y «Td8#» al
+  final: solo con 22.Tad1 es mate. Sin «#» escrito no se busca ningún mate.
+- **Confusiones nuevas de la letra**: «£3» por f3, «TdG» por Td6, «AcH» y «Act» por Ac4, «Jh6» por Dh6,
+  «Q5» por a5; y una «k» en medio es la «x» mal leída («CKC», «Dkf6»).
+
+**Las 36 fotos de ese día, transcritas a mano.** El dueño pidió además ver qué se podía transcribir de
+las fotos que se estaban subiendo. Se leyeron las 36 (U12 y U20-U16, rondas 1 a 3) mirando cada foto
+celda por celda y pasando lo leído por `reconstruir()`: las 36 dan una partida legal completa y 25
+terminan en el mate que anota la planilla. Lo que se aprendió ahí es lo de la forma larga y lo del mate.
+Lo que el corrector no puede arreglar: partidas con jugadas ilegales de verdad (un enroque pasando por
+jaque, un rey que vuelve a enrocar) y planillas que se llenan en la jugada 60 con la partida sin terminar.
+Las transcripciones llevan nombres: **no van al repositorio**; del día solo quedó, en
+`planillas-reales.js`, lo escrito en la mesa 7 (las jugadas).
+
+Lo prueba `verificar-planilla-reconstruir.js` (77 comprobaciones): las celdas de la foto en perspectiva,
+la partida entera con su mate, que sin la guía del haz salen menos de 50, la forma larga y el mate
+preferido solo cuando está escrito. **Sin probar de verdad**: Google Vision con las otras 35 fotos.
+
+### Las partidas que faltan: de la foto al PGN, paso a paso
+
+El 22/11, con 36 partidas de la Eliminatoria de Pérez Zeledón ya transcritas y publicadas, el dueño
+pidió «dejar listo para luego subir todas las partidas que faltan del torneo» (quedaban 16 con foto y
+unas 30 mesas sin foto todavía). Lo de ese día se hizo en la carpeta temporal de la sesión, que se borra:
+la sesión siguiente habría tenido que inventarlo de nuevo. Quedó guardado así:
+
+- **La habilidad `.claude/skills/planillas-a-pgn/`**: el paso a paso para cualquier sesión (qué falta,
+  dónde están las fotos, cómo se lee cada una, cómo se arma y cómo se publica), con las consultas a la
+  base escritas. Se dispara con «subir las partidas que faltan» o «transcribir las planillas».
+- **`herramientas/planillas-transcribir.js`**, dos pasos:
+  - `armar`: de un JSON por mesa (lo escrito en las dos planillas, celda por celda) al PGN, con
+    `reconstruir()`. El resultado es **el oficial de Pareo**, no el de la casilla de la planilla; el PGN
+    de publicar va sin las marcas de duda. Avisa lo que una persona tiene que mirar: una partida que se
+    corta, un mate que no cuadra con el resultado oficial, una de cada cinco jugadas dudosa.
+  - `sql`: los archivos `publicar-N.sql` (doce partidas cada uno) que llaman a
+    `centroamericano_partida_aprobar`, la misma función de «Aprobar y publicar», **con la sesión de quien
+    organiza el evento**: así comprueba la licencia, que el torneo sea suyo y que la mesa exista, igual
+    que desde la página. No se escribe en `pareo_cola` a mano. No arma nada para un torneo que no es de
+    Pareo ni con un id mal escrito.
+- **Por qué una huella.** El SQL llega a la base copiando texto, y una letra cambiada sería otra
+  partida, legal y distinta, sin ningún error. `huellas.json` guarda el md5 de las jugadas de cada
+  partida (sin encabezados ni espacios, que es lo que Pareo conserva) y la habilidad trae la consulta
+  que saca la misma huella de lo publicado y de la cola. El 22/11 las 36 coincidieron.
+- **Se leen a ojo, no con Google Vision.** La función `ocr-scoresheet` pide la sesión de una cuenta, y
+  leídas a ojo las fotos salieron mucho mejor: de las 36, las 36 dieron una partida legal completa.
+- **Publicar lo decide el dueño cada vez**: son partidas de menores con su nombre. La habilidad lo
+  dice: sin que lo pida en esa conversación, se entregan los PGN y no se publica nada.
+- **Nada del torneo va al repositorio** (fotos, nombres, lo escrito): todo en la carpeta temporal.
+
+Lo prueba `verificar-planillas-transcribir.js` (sin navegador, con lo escrito en una mesa de verdad y
+nombres de prueba): el PGN con su resultado, los avisos, el SQL y la huella.
+
+### Las fotos de las planillas de rondas anteriores
+
+Lo pidió el dueño el 22/11, al ver cuántas mesas de la Eliminatoria de Pérez Zeledón se habían quedado
+sin foto (unas 30): «permitir a las tablets de los árbitros poder tomarle las fotos a las planillas de
+rondas anteriores en caso de que les hiciera falta». Hasta entonces la función rechazaba con un 409
+cualquier foto que no fuera de la ronda abierta, y la tablet solo mostraba las mesas de esa ronda: una
+foto que no se tomó a tiempo ya no se podía subir.
+
+- **Dónde: en «Mis pareos»**, que ya mostraba al árbitro los pareos de sus mesas en todas las rondas. En
+  las rondas ya cerradas del torneo de su enlace, cada mesa trae su camarita: «Tomar foto», o
+  «✓ Cambiar foto» si ya la tiene, y «+ Planilla 2» (y 3) si la partida siguió en otra hoja. La ronda
+  abierta no las trae: sus fotos se toman en la página, mesa por mesa, como siempre. No se hizo una
+  pantalla nueva.
+- **Solo las del torneo de ESE enlace** (`propio`). «Mis pareos» muestra también las mesas de sus otros
+  enlaces, pero la foto se sube con el enlace con que se entró: para las de otro torneo, se cambia de
+  enlace. Tampoco salen en el Rápido y el Blitz (no se fotografían) ni con las labores concluidas (la
+  función rechaza toda escritura; la organización puede reabrirlas).
+- **La función** (`centroamericano-mesa`, acción `planilla`): acepta la ronda abierta o una **anterior**;
+  una que todavía no existe sigue dando 409. **Quiénes jugaron sale del pareo de ESA ronda**, no de la
+  pantalla (`mesaDeRondaAnterior`): con Pareo Integral, del torneo publicado, que trae todas las rondas;
+  con chess-results, de lo que guarda el sorteo de Fair Play y, si esa mesa no está, de la página pública
+  de pareos de esa ronda. Una mesa sin rival (bye, retirado) no tuvo partida: 404. La mesa tiene que ser
+  de su rango, como siempre. La foto se guarda con SU ronda (la ruta, la fila y la carpeta del Drive).
+- **`mis_pareos` dice qué fotos ya hay** en sus mesas (`fotos`: ronda, mesa y hoja; la foto no viaja),
+  para marcar las que tiene y no pedirle una que ya subió.
+- **La ventana se cierra mientras se toma la foto** y vuelve a abrirse en la misma ronda, diciendo cómo
+  quedó («✓ … guardada», o en rojo lo que contestó la función) y con el foco en esa camarita. La cámara
+  con guía es una capa de la página: debajo de un diálogo modal no se vería.
+- **El foco no se pierde con la relectura.** «Mis pareos» se vuelve a dibujar cada 30 s; el foco que
+  estaba en una camarita vuelve a la misma (antes no había nada enfocable en la tabla).
+- **Sin señal**, la foto queda en la cola de la tablet como cualquier otra y se manda sola. De paso: una
+  foto de la ronda abierta que quedó en la cola y salió cuando la ronda ya había cambiado antes se
+  rechazaba (409) y se perdía; ahora entra, con su ronda.
+- **En el celular** la columna quedaba fuera de la pantalla (había que deslizar la tabla): en pantallas
+  angostas cada mesa es un renglón con sus camaritas debajo, a todo el ancho.
+
+Lo prueban `verificar-centroamericano-mesas.js` (la función: la ronda anterior, de dónde sale el pareo,
+la ruta con su ronda, las fotos de «Mis pareos») y `verificar-centroamericano-mesas-pagina.js` (la
+tablet: las camaritas solo en las rondas cerradas de su enlace, la foto con su ronda, la ventana que
+vuelve, el foco, la planilla 2, el rechazo dicho con palabras). **Sin probar de verdad**: la función
+desplegada con una tablet y un torneo abierto.
 
 ### Mesas de varios torneos, presencia y control de tiempos (Centroamericano)
 
@@ -13051,7 +13771,7 @@ pueda). Es una herramienta con licencia más, id `aula-arbitraje`, en la
 vitrina, ficha Arbitraje (ver «Herramientas de arbitraje»), cerrada con
 `js/candado-herramienta.js` porque todo pasa en el navegador. Cuatro partes,
 cada una con su dirección para mandar el enlace abierto en ella (`#estudiar`,
-`#ficha-<id>`, `#practicar-<tipo>`, `#casos`, `#caso-<id>`, `#reloj`):
+`#ficha-<id>`, `#practicar-<tipo>`, `#casos`, `#caso-<id>`, `#reloj`; después se sumaron `#reales` y `#real-<id>`, ver «Los casos reales, con video»):
 
 - **Estudiar**: fichas por tema con lo que dice la norma, las ideas clave y
   los errores frecuentes. La primera tanda es la revista «Arbitraje de
@@ -13122,6 +13842,98 @@ Cómo está armado, y por qué:
   `position: absolute` y, si el contenedor no es `relative`, se salen y
   ensanchan la página en el celular (pasó con la tabla del Koya).
 
+### Los casos reales, con video
+
+La pestaña «Casos reales» del Aula (`#reales`, y cada caso en
+`#real-<id>`): incidentes que de verdad pasaron en torneos, para decidir como
+árbitro. El dueño los eligió de una lista de ideas para un módulo de formación
+arbitral («casos con video»), que salió de mirar la Escuela Arbitral de
+Ajedrez (arbitrosajedrez.com), que enseña con casos de video en Zoom.
+
+**Primero fueron una página pública, y quedaron solo en el Aula.** Se armaron
+como `casos-arbitraje.html`, gratis y sin cuenta, para atraer gente. Antes de
+mergearla, el dueño pidió «meter todo esto dentro del aula de árbitro», y al
+preguntarle qué hacer con la página pública eligió quitarla. Los casos quedaron
+solo aquí, con la licencia del Aula. El examen público
+(`nivel-de-arbitraje.html`) enlaza al Aula. `verificar-aula-casos-reales.js`
+revisa que la página pública no vuelva.
+
+Qué tiene cada caso: los hechos hasta el momento en que el árbitro tiene que
+actuar, el video si lo hay, **tres preguntas de una en una** (qué compruebas,
+qué decides, qué haces después), cada una con su explicación y su fuente, y al
+final qué pasó de verdad, en qué cambió el reglamento desde entonces y de
+dónde sale cada dato. No es lo mismo que los casos de sala (de la revista, sin
+video) ni que los Casos del VAR de `arbitraje.html`, que son videos propios
+solo para profesores (ver «Los casos del VAR para el curso de árbitros»).
+
+Cómo está armado, y por qué:
+
+- **Ningún caso se inventa** (la misma regla que las posiciones). Los seis
+  primeros —Kasparov–Polgar 1994, Wesley So 2015, Carlsen–Inarkiev 2017,
+  Harika–Divya 2026, Dubov–Nepomniachtchi 2023 y los jeans de Carlsen 2024—
+  se investigaron uno por uno contra la prensa (ChessBase, chess.com, The
+  Guardian), los documentos de la FIDE (el informe del Comité de Apelación de
+  2023, la declaración de 2015 sobre So, los comunicados de 2024) y el
+  Handbook. Las jugadas de Carlsen–Inarkiev se comprobaron con chess.js:
+  después de 27.Txb7+ las negras tienen cuatro jugadas legales y 27...Ce3+ no
+  es una de ellas. En Harika–Divya se comprobó con el PGN de The Week in Chess
+  que ninguna posición aparece tres veces. **Lo que no se pudo confirmar no se
+  cuenta**: el ritmo de Linares 1994 no aparece en ninguna fuente leída, así
+  que el caso no lo dice, y de Harika–Divya no se sabe qué respondieron los
+  árbitros (el caso lo dice así). Una corrección que salió de investigar:
+  Harika–Divya no fue en el Mundial de Doha, como se creía, sino en el Tata
+  Steel India 2026.
+- **Rausis 2019 y Hou Yifan 2009 llegaron después** (22/11/2026), de una
+  versión paralela de esta pestaña que se cerró sin mergear porque esta ya
+  estaba en `main`. Van sin video: no se encontró ninguno comprobable. Las
+  fuentes no dicen contra quién jugaba Rausis ni qué resultado se anotó en
+  esa partida, y el caso lo dice así; de Hou Yifan solo se sabe el año, no el
+  día.
+- **Las respuestas siguen las Leyes vigentes** (2023, Handbook E.I.01), con
+  la fuente en el mismo formato que el examen de arbitraje. Cuando entonces
+  regía otra regla, `hoy` lo explica: en 2017, en relámpago, la primera jugada
+  ilegal reclamada a tiempo perdía la partida, y desde 2018 da tiempo al rival.
+  El código de vestimenta no está en las Leyes: esas fuentes citan el
+  reglamento del torneo.
+- **El contenido va en su propio archivo**, `js/aula-arbitraje/casos-reales.js`
+  (`window.AULA_CASOS_REALES`), y las dos vistas (`vistaReales`, `vistaReal`)
+  en `js/aula-arbitraje-pagina.js`, con las piezas del Aula (`aula-tarjeta`,
+  `aula-opciones`, `elegirOpcion`, `aula-fb`) y el texto escapado con `esc`.
+  Agregar un caso es copiar un bloque, investigado igual que estos: hechos con
+  su fuente, jugadas con chess.js y el id del video con el oEmbed de YouTube.
+- **El video no se carga solo.** Hasta que se pulsa «Ver el video», la página
+  no le pide nada a YouTube. Después va por youtube-nocookie.com, lo único que
+  la CSP deja incrustar, con la dirección que arma `js/video-embebido.js` (la
+  misma copia de la TV y las salas). Cada id se comprobó con el oEmbed (que el
+  video existe, con ese título y ese canal), y el caso dice de quién es.
+  `inicio` (desde qué segundo) solo va si una fuente dice en qué minuto está el
+  momento: en estos seis no lo dice ninguna, así que arrancan desde el
+  principio. Si el único video está en otro sitio (Harika–Divya, en X), va como
+  enlace (`videoEnlace`), sin incrustar. La política de privacidad ya cubría
+  el modo de privacidad mejorada de YouTube.
+- **Las opciones se barajan con una semilla** sacada del id del caso y del
+  número de pregunta: la correcta no queda siempre en el mismo lugar, y dos
+  visitas la ven igual. En el banco la correcta va siempre en la posición 0,
+  que es más fácil de revisar.
+- **Lo hecho queda en el mismo avance del Aula** (`aula_arbitraje_avance_v1`,
+  clave `reales`: cuántas acertó a la primera en cada caso), solo en el aparato.
+- Los enlaces nuevos (`.aula-enlace`, acento 700 en claro y 300 en oscuro)
+  miden 5,08 en claro y 10,67 en oscuro. Los colores de bien y mal son los del
+  Aula, que ya mide `verificar-aula-arbitraje-pagina.js`.
+
+Lo prueban `verificar-aula-casos-reales.js`, sin navegador (fuentes https en
+cada caso, tres preguntas de cuatro opciones con su fuente citada como en el
+examen, ninguna opción que se acierte por el largo, la forma del id del video,
+el Aula cargando el banco y `video-embebido.js` antes de su lógica, la
+pestaña, que no vuelva la página pública, y la CSP con youtube-nocookie), y
+`verificar-aula-casos-reales-pagina.js`, con navegador (la lista con todos los
+casos y la pestaña marcada, que abrir un caso no le pida nada a YouTube hasta
+pulsar, las tres preguntas de una en una con ✓ y ✗, el desenlace con sus
+fuentes, lo hecho en la lista, el enlace directo, el contraste de los enlaces
+en claro y en oscuro, y los 390 px). Rotos a propósito (una fuente http, un id
+de video corto, una fuente sin documento, la página sin guardar lo hecho),
+saltan.
+
 ### El Taller del árbitro, las calculadoras y el PDF de cada revista
 
 Lo pidió el dueño: más casos de triple repetición; casos de bandera y de
@@ -13158,9 +13970,10 @@ PDF, que se baja **solo después de completar todo lo de ese número**.
   el art. 4.2 (cada desempate solo al subgrupo que sigue empatado) y el
   encuentro directo del art. 6 **dentro de ese subgrupo**, con el 6.2 (se
   vuelve a aplicar) y el 6.3 (en un suizo, el que queda solo arriba pase lo
-  que pase). **Ojo:** el DE de Pareo Integral se calcula sobre todo el grupo de
-  empatados en puntos y no hace el 6.2 ni el 6.3; en el Aula manda el de
-  `desempates.js`. Los torneos de los casos salieron de suizos y todos contra
+  que pase). Desde el 23/11/2026 ese art. 6 ya no tiene una copia en el Aula:
+  es el del motor (`encuentroDirectoDe`, `sumasEncuentroDirecto`), el mismo
+  que arma la clasificación de Pareo Integral (ver «El encuentro directo es
+  un procedimiento, no un número»). Los torneos de los casos salieron de suizos y todos contra
   todos al azar, elegidos porque enseñan algo (que BH-C1 dé otro orden que BH,
   que el TPR y el ARO se contradigan por un bye…), y el verificador comprueba
   que las bases rompen el empate y que cada norma sale como cuenta el relato.
@@ -13336,6 +14149,81 @@ revista. Para quien lo usaba, no había forma de volver.
   `verificar-aula-arbitraje-pagina.js` lo acepta (hasta 20 px) y comprueba
   que la ficha abre arriba con su botón, que «Atrás» vuelve a la revista y que
   el botón la encuentra sin venir de la lista.
+
+## El examen del seminario de árbitros
+
+La pestaña «Examen» del Aula de Arbitraje (`#examen`, y cada examen en
+`#examen-<id>`). Lo pidió el dueño (24/11/2026), con el PDF del examen del
+**215.º Seminario en línea para norma de Árbitro FIDE (CCA), 9 al 12 de enero
+de 2026** —de las lectoras IA/FI/WIM Carolina Muñoz Solís y IA/FI/OA Oscar
+Angulo Cubero, con las respuestas—: «revisa este examen; hagamos exactamente
+el mismo, pero que se pueda contestar digital desde el aula del árbitro, que
+sea 100 % medible y que al contestarlo se dé una nota de inmediato».
+
+- **Las mismas 37 preguntas y los mismos 100 puntos.** Cada pregunta abierta
+  se partió en ítems, **uno por cada punto de la rúbrica de las autoras**: si
+  la clave daba «se pausa el reloj y se explica… (1 punto); se sanciona…
+  (1 punto)», hay dos ítems de 1 punto que preguntan eso. Las de cálculo piden
+  el número (Elo, normas, desempates: se acepta coma o punto), las de pareo
+  se contestan mesa por mesa (P-29 con colores; P-30 sin ellos, con los
+  grupos de la rúbrica: 1, 1, 1, 0,5 y 0,5) y el orden inicial de P-29 vale la
+  parte de los puestos bien puestos (redondeada a 0,5). Son 109 ítems.
+- **Los distractores tientan**: la sanción equivocada (2 minutos donde no
+  van), la regla vieja (la primera ilegal pierde en relámpago), la excepción
+  de los 5 minutos con incremento de 30 s, la triple repetición que no lo es.
+  Nada que se descarte sin saber el reglamento.
+- **La corrección vive en un solo lugar**, `js/aula-arbitraje/examen.js`, sin
+  pantalla (tipos `opcion`, `numero`, `multiple`, `orden`, `pareo`); la usan la
+  página y el verificador. Un pareo con un jugador en dos mesas da 0, y en
+  «múltiple» marcar de más da 0, para que no se pueda acertar marcándolo todo.
+- **La nota sale al entregar** y queda con cada parte corregida: la opción
+  elegida con ✓ o ✗ escrito, la respuesta correcta, la explicación y, donde el
+  resultado depende del material, la serie de jugadas legales que termina en
+  mate (la misma pieza del Taller). Para aprobar, 80 de 100. Entregar con
+  partes en blanco pide confirmar con `Avisos`. El borrador y el último
+  resultado se guardan **solo en el aparato** (`aula_arbitraje_examen_v1`),
+  como el resto del Aula: no es un acta ni lo ve nadie más. Si el dueño quiere
+  que el instructor vea las notas de un seminario, eso va en la base, con su
+  RLS y la nota calculada allá.
+- **El archivo con las respuestas va con licencia**
+  (`js/aula-arbitraje/examen-seminario-215.js` en `CODIGO_CON_LICENCIA`,
+  `run_worker_first` y `NUNCA` de sw.js): sin la licencia del Aula no se baja
+  la clave. Quien tiene la licencia la puede leer en el navegador: sirve para
+  practicar, no para un examen con nota oficial.
+- **Ninguna posición se inventa**: los diagramas del PDF se pasaron a FEN y
+  `verificar-aula-examen.js` comprueba con chess.js cada cosa que la respuesta
+  afirma (9.Ca5 ilegal, 42.Cxb4 clavado y 42.Dxb4 la única captura, 1.a8=D
+  ahoga, 50.Rc6 ahoga, 1.a7 mate, la posición muerta tras 2.b3 recorriendo
+  todas las posiciones, las repeticiones de P-18, el 0-0-0 que no existe, las
+  cuatro posiciones de P-20 y la serie de mate de la A) y rehace las cuentas
+  con `js/normas-titulo.js` y la tabla de Elo de FIDE.
+
+**Lo que se corrigió de la clave original** (va dicho en la explicación de
+cada ítem, para que las autoras lo puedan revisar):
+
+- **P-11 b**: la clave daba ganadas a las negras porque las blancas
+  «convalidan» la ilegal 50…Rf7. Pero 50.Rc6 ahoga, y el ahogado termina la
+  partida en ese instante (art. 5.2.1), en relámpago igual: es tablas.
+- **P-25**: la clave pedía 2496 (una suma de 22 680). El promedio se redondea
+  con 0,5 hacia arriba (B.01, 1.4.7): con 2492 da 2519,56 → 2520 y alcanza;
+  con 2491 no. El mínimo es **2492**.
+- **P-26**: el evento de al menos 100 jugadores pide **tres** federaciones (el
+  Manual del Árbitro 2025), no dos.
+- **P-6**: la pieza que clava al caballo es la dama **negra** de g6 (la clave
+  decía «blanca»).
+
+Quedaron como las autoras, avisado al dueño: **P-2** (jugar dos veces
+seguidas se trata como molestar al rival y no como jugada ilegal; es
+discutible), **P-12** (la pieza tocada obliga a 1.a7 mate y por eso son
+tablas), **P-21 b** (el orden alfabético para elegir sobre en las Varma) y
+**P-27** (una norma por cada 25 jugadores o fracción), que no se pudieron
+confirmar contra el texto vigente.
+
+Lo prueban `verificar-aula-examen.js` (sin navegador: puntos, corrección,
+posiciones y cuentas) y `verificar-aula-examen-pagina.js` (el borrador al
+recargar, entregar en blanco con su confirmación, 100 de 100 con la
+respuesta modelo metida campo por campo, 96 con P-25 en 2496 y P-30 a
+medias, volver a empezar, el contraste en claro y en oscuro, y 390 px).
 
 ## Desempates explicados
 
@@ -14868,6 +15756,14 @@ Es una página estática, sin cuenta y sin base: nada se guarda.
     lista ENTERA cada vez que cambia (como las `set_*`: mandar solo el nuevo
     dejaba de seguir a los demás) y también al cambiar el idioma; con la
     lista vacía, la página da de baja el aparato.
+  - **El torneo de un seguido es un número o un id de Pareo** (22/11/2026).
+    Las páginas que leen de Pareo Integral con este mismo módulo
+    (`js/torneo-pareo-datos.js`: la eliminatoria de Pérez Zeledón, Tacho
+    Chess) traen como `tnr` el id del torneo publicado. `seguidos()` solo
+    aceptaba el número de chess-results, así que la estrella guardaba al
+    jugador y lo descartaba al leerlo: no daba error, simplemente «no dejaba
+    marcarlo». Lo avisó el dueño con la eliminatoria en curso; lo comprueba
+    `verificar-jdn-pz-resultados.js`.
   - **Un aparato nuevo** pasa por `sala_avisos_frenar()` (40 por hora por
     conexión y 300 en total) y recibe un aviso de prueba; **uno que ya estaba**
     (mismo endpoint y mismas llaves) solo cambia su lista, sin freno ni otra
@@ -17338,6 +18234,39 @@ Tacho»): el texto y los dibujos del certificado, «Así terminó mi torneo» y 
 mensaje, la clasificación sin «Elo» ni «Rend.» y el fondo del proyector. Sin
 `textos` y `diploma` en `js/tacho-chess.js`, saltan.
 
+### El logo de Ajedrez Integral, a la vista en todo certificado de torneo
+
+Pedido del dueño el 23/11/2026: «a todos los certificados que se generen en
+torneos por la participación, que traigan el logo de Ajedrez Integral», y
+revisar los de los torneos que ya pasaron. Se revisó sacando la imagen de cada
+uno: **todos traían la marca de agua, pero casi no se veía**. El dibujo de la
+marca es gris oscuro y en el certificado de las páginas va al 10 % sobre un
+fondo azul o morado; en los de Pareo Integral, al 7 % en el centro de la hoja.
+
+- **El certificado de las páginas** (`diploma()` de
+  `js/centroamericano-tablas.js`: Centroamericano 2026, Tacho Chess 2, la
+  Eliminatoria JDN de Pérez Zeledón y las páginas universitarias) lleva ahora
+  abajo, centrado, `img/logo-marca.png` (el caballo crema del encabezado) con
+  «Ajedrez Integral» escrito al lado en blanco con su sombra, como la franja
+  de «¡Hoy juega!». La sede y el renglón de la fuente subieron un poco para
+  hacerle lugar dentro del marco. La marca de agua sigue.
+- **Los de los torneos que ya pasaron no hubo que rehacerlos**: el certificado
+  no se guarda, se dibuja cada vez que alguien lo baja, así que el de un torneo
+  terminado sale ya con el logo. Los que alguien bajó antes a su aparato siguen
+  como estaban.
+- **Los diplomas, las constancias de participación y los certificados de
+  árbitro de Pareo Integral** (`js/pareo/pagina-evento.js`) llevan al pie
+  `img/marca-agua-ajedrez-integral.png` entero (3,4 cm, con el nombre en el
+  dibujo), además de la marca de agua de la hoja. Se imprime cuando la imagen
+  ya cargó (`imprimirConElLogo()`): si no, puede salir en blanco en la primera
+  hoja. El diploma con el logo de quien organiza no cambia de dueño: el de
+  Ajedrez Integral va siempre (ver «La marca de agua de Ajedrez Integral en
+  todos los documentos»).
+- Lo revisan `verificar-centroamericano.js`, `verificar-tacho-chess.js` y
+  `verificar-jdn-pz-resultados.js` (el dibujo y el nombre en el lienzo) y
+  `verificar-pareo-jde-dia.js`, `verificar-pareo-jde-arbitraje.js` y
+  `verificar-pareo-actas.js` (el logo de cada hoja, medido en modo impresión).
+
 ### El profe ayuda en Tacho Chess 2
 
 Pedido del dueño el 12/11/2026: «agrega el avatar del profe Oscar para el
@@ -17755,10 +18684,11 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   (`ordenar`). Sin eso, e4 se anotaría d4.
 - **Calibrar es mirar la posición inicial**: las filas 3 a 6 enseñan cómo se
   ve una casilla vacía de cada color, las 1 y 2 una pieza blanca y las 7 y 8
-  una negra. Por cada casilla se miden tres rasgos contra el fondo vacío de su
-  color: qué parte se aparta, cuánto borde tiene (una pieza blanca en casilla
-  blanca casi no cambia el color, pero sí el contorno) y el tono de lo que se
-  aparta. Si con lo aprendido no se leen al menos 48 de las 64 casillas de la
+  una negra. Por cada casilla se miden tres rasgos: cuánto borde tiene (una
+  pieza blanca en casilla blanca casi no cambia el color, pero sí el
+  contorno), cuánto se aparta la luz de sus puntos y la luz media (ver «La
+  calibración que no se deja ensuciar»: hasta el 22/11 se medían contra un
+  fondo promediado, y fallaba con un tablero de verdad). Si con lo aprendido no se leen al menos 48 de las 64 casillas de la
   posición inicial, no se calibra: casi seguro la esquina 1 no es a1.
 - **La lectura se cree cuando se queda quieta**: 6 lecturas iguales seguidas,
   una cada 200 ms. Mientras la mano está encima, cambia y no se anota.
@@ -17819,6 +18749,120 @@ función (anota, transmite, lleva el reloj y tiene el VAR). Viene de
   recién si no aparece pide «Buscar el tablero». Lo cuenta
   `gastoCamara().seguidas`, y lo prueba `verificar-camara-tablero.js` con
   un roce sin jugada, un giro de 4° con jugada y un golpe grande.
+- **Notara se pone al día sola** (22/11, en un torneo de verdad: «Notara no
+  funcionó»; la foto mostraba la partida en el medio juego y la cámara en
+  «1. d4», leyendo 49 de 64). Solo sabía recuperar UNA jugada escapada (las
+  parejas). Con dos o más de atraso —la apertura jugada de corrido, un brazo
+  encima un rato, una duda que nadie contestó porque en un torneo no hay
+  nadie al lado del celular— ninguna jugada ni pareja explicaba ya la
+  lectura, y como cada jugada nueva la alejaba más, quedaba trabada para el
+  resto de la partida sin dar ningún error: leía bien y no anotaba.
+  `LectorTablero.alcanzar` busca cadenas de 3 a 5 jugadas legales, de la más
+  corta a la más larga, y `revisar` la llama cuando ni `decidir`, ni la luz,
+  ni la cuadrícula corrida explican la lectura (entrenando no: ahí se pide
+  una jugada a la vez). Lo que se decidió y por qué:
+  - **La cámara ve colores, no piezas, y dos posiciones distintas se ven
+    igual** (peón en c4 y caballo en c3, o caballo en c4 y peón en c3). Por
+    eso no alcanza con encontrar UNA cadena: se cuentan TODAS las que llegan
+    a verse así con esa cantidad de jugadas y con una más
+    (`todasLasQueLlegan`), y se anota solo si todas terminan en la misma
+    posición, pieza por pieza. Si no, se pregunta con los botones de las
+    dudas. Sin esa cuenta, con partidas de maestros anotaba una posición que
+    no era en 4 de cada 100 con tres jugadas escapadas y en 9 de cada 100
+    con cuatro; con la cuenta, ninguna en 200 y 200 (y 2 de 200 con cinco).
+    Mirar DOS jugadas más allá se probó y se dejó: preguntaba de más y
+    tardaba el doble sin bajar los errores.
+  - **El orden de las jugadas de en medio puede no ser el que se jugó**: la
+    posición a la que se llega es la que hay, pero «1… e6 2. c4 Cf6» y
+    «1… Cf6 2. c4 e6» se ven igual. Se dice al anotar («…revísalo con la
+    planilla»). Ninguna posición se inventa.
+  - **Se pone al día sola en 88 de cada 100 con tres escapadas, 61 con
+    cuatro y 58 con cinco**; el resto pregunta o espera. Más de cinco no se
+    busca: las posiciones que se ven igual se multiplican.
+  - **A chess.js no se le pregunta en cada paso**: un `moves()` tarda 2 ms
+    (escribe cada jugada, y para eso las juega todas) y un `move()` vuelve a
+    armar todas; así la búsqueda tardaba más de un segundo en una
+    computadora. Las posiciones se llevan en 64 letras y sus jugadas legales
+    se arman en el lector (`legales`: iguales a las de chess.js en miles de
+    posiciones de maestros, salvo si todavía se puede enrocar o tomar al
+    paso, que no se sabe mirando la posición). La cadena que se anota la
+    juega chess.js entera; si no la acepta, no se anota.
+  - Un brazo encima no inventa jugadas: una lectura que cambió más de 14
+    casillas ni se busca, y cada casilla que no calza cuesta como en
+    `decidir`.
+  Lo prueba `verificar-lector-alcanzar.js` (sin navegador, con las partidas
+  de maestros del repositorio; roto a propósito, salta) y
+  `verificar-camara-tablero.js` con tres jugadas entre una foto y la otra.
+  **Lo que esto no arregla**: si la cámara lee mal (muy baja y de costado,
+  las piezas altas tapan las casillas de atrás), sigue sin anotar; el
+  celular va lo más alto y lo más encima del tablero que se pueda, y
+  «¿Está lista esta mesa?» tiene que decir 64 de 64 antes de empezar.
+- **La calibración que no se deja ensuciar** (22/11, el mismo torneo: «la
+  calibración que se hace es pésima»). Se midió con la foto de esa mesa
+  (tablero de vinilo verde y crema, piezas crema y negras, la cámara de
+  lado), etiquetando a mano las 57 casillas que se veían: calibrando con la
+  posición exacta de esa misma foto, el lector leía **mal 18**. No veía
+  ninguna pieza crema sobre casilla crema ni varias negras sobre verde. Lo
+  que mostraron los números de cada casilla:
+  - una casilla vacía de verdad es lisísima (borde 1 a 2, desvío de la luz
+    1 a 4) y una pieza crema sobre crema, con la misma luz media, da borde 7
+    a 14 y desvío 11 a 18: **se distinguen de sobra**;
+  - lo que lo arruinaba eran unas pocas casillas vacías **ensuciadas por la
+    pieza de adelante** (con la cámara de lado, la pieza se levanta sobre la
+    casilla de atrás): daban desvío 30 a 60, entraban al PROMEDIO de
+    «vacía» y lo corrían hasta que el umbral de «se aparta del fondo» era de
+    65 a 78 de luz. Nada lo pasaba.
+  Lo que cambió en `js/lector-tablero.js`:
+  - **Medianas, no promedios**, y tres clases por color de casilla (vacía,
+    blanca, negra), cada una con el centro y el ancho de tres rasgos (borde,
+    desvío, luz). Las vacías con una pieza adelante no se usan para
+    aprender. Cada casilla es de la clase que mejor la explica.
+  - **«Puede ser la de adelante»** (`frentes`): una casilla que se ve
+    ocupada detrás de una pieza del mismo color se lee en minúscula («b»,
+    «n»). No se sabe mirando si es una pieza propia o la de adelante: lo
+    decide la partida. En `costo`, cada jugada candidata paga casi nada por
+    una minúscula si ella misma tiene adelante una pieza que lo explique, y
+    entero si no. Cuál es «adelante» sale de la homografía, y solo con la
+    cámara de lado (por el escorzo de la casilla): desde arriba ninguna
+    pieza tapa a otra.
+  - **Lo que no cambió sigue como estaba** (`ref`): de cada posición quieta
+    que calza con la partida se guarda cómo se veía cada casilla, punto por
+    punto. Una casilla que se ve igual tiene lo que tenía, por sucia que
+    esté; y un cambio tiene que quedar explicado por la jugada (o por una de
+    adelante que cambió). Sin eso, con la fila de atrás de los peones toda
+    en «puede ser la de adelante», Cf3 se confundía con Ch3 y e3 con e4. La
+    referencia vale solo para la misma posición, cuadrícula, calibración y
+    recorte de la imagen, y si «cambió» más de 16 casillas no se usa: con
+    cuatro tableros, calibrar otro cambiaba el recorte y todo parecía haber
+    cambiado.
+  - La rejilla corrida 14 % hacia la cámara se probó otra vez con la foto:
+    sin correr, 2 casillas mal; corrida al revés, 4. Queda como estaba.
+  Con eso, la foto del torneo: **0 de 57 mal**, y 0 también leyendo
+  casillas que no se usaron para calibrar (de a cuartos). Es UNA foto, y
+  tomada desde más arriba que el celular: lo de «la de adelante» y la
+  referencia están probados con casillas armadas con esos números
+  (`verificar-lector-calibrar.js`), no con video de verdad. Lo que sigue
+  haciendo falta es un video de dos minutos desde el trípode («Leer un
+  video grabado» lo deja probar acá).
+- **No busca el tablero si el tablero no se movió** (22/11: «se vuelve
+  loca al buscar el tablero»). En la foto la partida iba cinco jugadas
+  adelante de lo anotado: **diez casillas distintas, justo el umbral** con
+  que `revisar` decía «la cámara se movió». Con cada jugada nueva buscaba el
+  tablero en toda la imagen (segundos de trabajo en el celular) y volvía a
+  calibrar con una posición que ya no era, que además se da la razón sola:
+  calibrar con etiquetas equivocadas y leer con eso calza de más. Ahora al
+  calibrar se guarda cuánto calza el patrón de ajedrez con la cuadrícula
+  (`t.patron`, `DetectarTablero.puntaje`), y solo se busca de nuevo
+  (`recuperar`, `buscarSolo`) si bajó a menos del 80 %; `seguirTablero`,
+  si bajó del 97 %. Si las líneas siguen donde estaban, lo que no calza
+  son piezas o manos.
+- **Contesta sola si nadie elige** (lo pidió el dueño el 22/11: en un torneo
+  no hay nadie al lado del celular, y una pregunta dejaba la mesa detenida).
+  A los 20 segundos anota la primera opción —la que mejor explica lo que se
+  ve; al ponerse al día, la cadena más corta— y lo dice («Nadie eligió…»);
+  se corrige con «Deshacer». Entrenando no: ahí quien juega está mirando.
+  Es una apuesta y puede salir mal: por eso primero se achicó cuándo
+  pregunta (la referencia de arriba) y recién después se le puso plazo.
 - **Dos tableros con un celular, opcional y apagado por omisión** (lo pidió
   el dueño: «siempre dando prioridad a que sea 1 para más confianza»). La
   casilla «Leer también un segundo tablero» lo dice al lado: lo más confiable
@@ -20053,11 +21097,81 @@ en pasar a resultado.
   se enteraban hasta su lectura de los 45 s. Ahora «avisos» (que ya se pide cada 20 s y solo toca la base) trae
   `ajeno`: la última línea de resultado o corrección del registro que **otro enlace** anotó en **las mesas de este
   enlace**. Si cambia, la tablet vuelve a leer sus mesas (`revisarAjeno`), con la misma regla de no pisar lo que se
-  está anotando. Sin pedidos nuevos: una consulta más dentro de «avisos», sobre el índice de la partida. Con Pareo no
-  se arma (lo de otra tablet es solo «mandado» hasta que el principal lo publica).
+  está anotando. Sin pedidos nuevos: una consulta más dentro de «avisos», sobre el índice de la partida. (Con Pareo
+  no se armaba; desde el 22/11/2026 sí: ver «Lo que manda un árbitro lo ve el que comparte sus mesas».)
 
 Lo prueba `verificar-arbitro-pareo-al-dia.js` con el reloj de Playwright: la pregunta es solo `actualizado` con el
 uuid bien armado; sin cambios no lee; con una publicación nueva la mesa cambia sin tocar nada; con el foco en una mesa
 espera; con chess-results no pregunta a `pareo_publicados`, y con otro `ajeno` en «avisos» la mesa cambia antes de los
 45 s; las esperas cortas de Pareo y que la función arme `ajeno` solo con chess-results, sin lo propio y en las mesas
 del enlace. Rotos a propósito el repintado, la espera del foco o `revisarAjeno`, salta.
+
+### Pareo recoge la cola de todos sus torneos
+
+El dueño lo avisó desde la sala el 22/11/2026 (Eliminatoria Cantonal JDN, dos torneos a la vez en Pareo Integral,
+U20-U16 y U12, con los mismos árbitros en las tablets): «los resultados del U20-U16 se quedan en verde y los del U12
+no», «los del U12 tampoco se van actualizando en vivo».
+
+**Lo que pasó.** En la base, el U12 tenía 9 resultados y 8 notas de la ronda 2 en `pareo_cola` desde hacía casi dos
+horas, y su torneo publicado no cambiaba desde que se emparejó esa ronda. Nada estaba perdido: nadie lo recogía. El
+Pareo del principal leía **solo la cola del torneo abierto** (`estado.adjuntos.idTorneo`), y el abierto era el
+U20-U16. Sin ningún error en ninguna pantalla: en la tablet, «⏳ Mandado» para siempre.
+
+- **La pestaña de Pareo recoge también la cola de los demás torneos publicados de ese navegador** (`recogerOtros`,
+  `leerColaDe` en `js/pareo/pagina-adjuntos.js`): los de la lista tocados en los últimos 7 días, hasta 12. Pasa cada
+  fila por las MISMAS reglas (`recibirDeAdjunto`, `recibirNotaDeAdjunto`, `ponerPartidaAprobada`) sobre la copia
+  guardada del torneo (`deOtro`, que solo vale en un tramo sin esperas), **primero escribe el torneo y después borra
+  la cola**, y lo publica en el momento (`actualizarPublicado`): la página pública y las tablets leen lo publicado.
+  Los que están en un evento de la Mesa, cada 6 s; los demás, cada minuto.
+- **Nunca el que otra pestaña tiene abierto**: esa pestaña lo tiene en memoria y al guardar pisaría lo que se
+  escribiera acá (y la cola ya se habría borrado). Cada pestaña toma un candado del navegador (Web Locks,
+  `pareo-abierto-<id>`) con su torneo abierto, apenas lo abre; la que recoge pide ese candado «si está libre» y, si no,
+  no toca nada. Una pestaña cerrada o descartada suelta el suyo sola. Sin Web Locks no se recoge nada ajeno (queda
+  como antes). **Lo que esto no cubre**: el torneo abierto en OTRA computadora o en otro navegador (cada uno con su
+  copia); ahí vale lo de siempre, lo recoge quien lo tenga abierto.
+- Si el torneo se abre en esa misma pestaña mientras se recogía, se deja y lo lee su cola de siempre.
+
+### Lo que manda un árbitro lo ve el que comparte sus mesas
+
+El mismo día: «los resultados no se están compartiendo entre árbitros cuando comparten partidas; si uno sube, que
+le salga ese resultado al otro». Con Pareo, lo que manda una tablet es «Mandado» hasta que el principal lo publica, y
+`leer` solo devolvía lo mandado por ESE enlace: el otro árbitro de las mismas mesas veía la mesa vacía (y con la cola
+sin recoger, para siempre).
+
+- **`mandadosPareo` (`centroamericano-mesa`) trae lo mandado por cualquier árbitro de la Mesa** (filas con
+  `asignacion_id`) del torneo publicado, **solo en las mesas del enlace** (`enRango`) y, de cada mesa, lo último. Lo
+  ajeno lleva `de` (el nombre del árbitro). La tablet lo dice: «⏳ Mandado (1-0) por Fulano: espera al árbitro
+  principal.» (`lineaMandado`, `data-mandado-de`).
+- **Y se entera en segundos**: `ajeno` de «avisos» (cada 20 s) ahora se arma también con Pareo, así que la tablet
+  vuelve a leer cuando otro enlace anota un resultado en sus mesas (`revisarAjeno`, que ya existía).
+- Sigue decidiendo el principal: dos árbitros con resultados distintos en la misma mesa dan una discrepancia en su
+  Pareo, como siempre.
+
+Lo prueban `verificar-pareo-adjuntos.js` («La cola de los otros torneos también se recoge»: entra a su mesa y su
+nota, se borra con SU clave, se publica, el abierto no se toca, y con otra pestaña que lo tiene abierto no se recoge)
+y `verificar-arbitro-pareo-al-dia.js` (otro `ajeno` con Pareo hace leer, y sale «Mandado … por» con el nombre; la
+función trae lo de todos los enlaces de la Mesa en las mesas del enlace). Rotos a propósito el candado y el nombre
+del otro árbitro, saltan.
+
+## Los filtros de lo anotado en la tablet del árbitro
+
+El dueño lo pidió desde la sala (22/11/2026), con una foto de «Lo que se ha anotado en tus mesas»: con siete u ocho
+mesas, los controles de tiempo tapan lo demás y para encontrar una ilegal había que leer la lista entera.
+
+- **Un botón por grupo, con su cuenta escrita** (`#anotado-grupos`, `.cam-filtro` con `aria-pressed`): Todo,
+  Resultados (con las correcciones), Ilegales e irregularidades, Controles de tiempo, Llegadas tarde, Se levantó,
+  Comunicados y Notas e incidencias. Un grupo sin ninguna línea en la ronda no sale (en el Blitz no hay «Se levantó»).
+  Al lado, **«Mesa»** (`#anotado-mesa`), y los dos se combinan; con una mesa elegida la cuenta de cada botón es la de
+  esa mesa. «Quitar los filtros» solo aparece si hay alguno puesto, y la línea `#anotado-cuenta` dice «Se ven 3 de 14».
+- **Una sola copia de qué es cada línea**: `CentroamericanoBitacora.GRUPOS` y `grupoDe()` en
+  `js/centroamericano-bitacora.js`. Una línea de tipo `nota` se reparte por su `articulo` («Control de tiempos»,
+  «Llegó tarde», «Levantó», «Comunicado»); el control de tiempos se reconoce también por el texto («Control de
+  tiempos…»), por si una línea llega sin su artículo.
+- **Solo decide qué se pinta**: el registro es el mismo, lo anulado sigue en su grupo (tachado) y el PDF de la
+  bitácora no cambia. Lo elegido se conserva entre una lectura y otra; si al cambiar de ronda el grupo o la mesa ya
+  no tienen nada, vuelve a «Todo».
+- El elegido va en morado con letra blanca (8,35:1) y en oscuro en lila con letra morada honda (7,98:1), medidos; y
+  no depende del color: lo dice `aria-pressed`.
+
+Lo prueba `verificar-centroamericano-mesas-pagina.js` («Los filtros de lo anotado»). Roto a propósito el filtro por
+grupo, saltan cuatro comprobaciones.

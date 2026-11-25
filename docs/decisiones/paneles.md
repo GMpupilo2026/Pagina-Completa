@@ -4504,6 +4504,10 @@ cuentas, después de validar la captura.
   
   Sin respuesta de la base, el panel de siempre. Mirando a otra persona («Ver
   como») no se pregunta: contestaría por quien mira.
+- **«Para practicar»** (`#practicas-taller`, 23/11/2026): con la misma
+  respuesta, el panel muestra dos tarjetas para practicar solos, el reloj de
+  la clase (`reloj-practica.html`) y el torneo de práctica de Pareo Integral.
+  Ver «El reloj de práctica, fuera de la clase» en clase-en-vivo.md.
 - **Las sesiones son el horario del profe**, no una tabla nueva: una fila de
   `horario_clases` por sesión, con `desde` = `hasta` (el horario ya admitía
   fechas de inicio y fin). Así «Tu próxima clase», el `.ics` y el calendario
@@ -5069,9 +5073,9 @@ grabación es de **(horario, fecha, parte)**:
 - **El tema va sin «Parte N»**: lo dice la tarjeta. Con «· Parte 1» pegado,
   el tema ya no empieza como el título de la sesión del curso y la tarjeta se
   quedaba sin «Ver la presentación».
-- **Los capítulos y las láminas** (`grabacion.json`) son de UN video por
-  sesión y la página los compara con la duración: una parte no los tiene
-  hasta que se armen los suyos, y el video se ve igual, sin guía.
+- **Los capítulos y las láminas** se arman por parte (ver «La guía de una
+  sesión en partes», abajo): sin el archivo de esa parte, el video se ve
+  igual, sin guía.
 
 `verificar-panel-taller.js` revisa la migración (la columna, las tres llaves,
 las seis apartadas, los permisos y que cada función busque SU parte) y abre
@@ -5082,6 +5086,49 @@ foco que vuelve a la parte y la ficha que abre la parte que le toca. Se
 rompió a propósito (anotar siempre en la parte 1, una tarjeta por parte, la
 ficha abriendo siempre la última) y saltó cada vez.
 `verificar-admin.js` prueba las columnas por parte de la ficha.
+
+#### La guía de una sesión en partes
+
+El dueño pidió (17/11/2026) que las Sesiones IV (2 partes) y V (3 partes)
+tuvieran lo mismo que la I a la III: capítulos, la lámina de cada momento, las
+aclaraciones del profe y las preguntas que detienen el video.
+
+- **Una entrada de la fuente por parte**, con `"parte": N` y los minutos
+  medidos desde el inicio de ESE video (cada parte es otro video, con su
+  duración). `formacion-grabaciones.js` escribe la parte 1 en
+  `grabacion.json` y la 2 en adelante en `grabacion-parte-N.json`, en la misma
+  carpeta de la presentación; la página pide el de la parte de la tarjeta
+  (`g.parte`) y lo compara con la duración de ese video, como siempre. Una
+  sesión de un solo video no lleva `parte` y nada cambia para ella.
+- **Las preguntas son por video**: `n` vuelve a empezar en 1 en cada parte, y
+  las correctas van en `grabacion_preguntas` con el id de cada parte. Siguen
+  siendo **diez por sesión**, repartidas entre sus partes según lo que
+  explica cada una: la parte 2 de la IV es toda práctica en la plataforma
+  (mover piezas, jugar contra el bot) y no explica nada del banco, así que las
+  diez van en la 1; la V quedó 5, 2 y 3. El generador se planta si el mismo video está en dos
+  entradas (tendría dos juegos de preguntas con los mismos números) o si una
+  parte no es de 1 a 9; un `grabacion-parte-N.json` sin fuente también lo
+  frena, igual que un `grabacion.json`.
+- **Una parte dura menos**: el verificador le pide al menos 3 capítulos (a una
+  sesión entera, 6 y 10 láminas). Una parte puede no mostrar ninguna lámina
+  (`"laminas": []`, solo en una entrada con `parte`): la página no pinta ese
+  panel, en vez de dejar fija la última lámina de la parte anterior durante
+  una hora y tres cuartos de práctica. Y puede no tener aclaraciones si no
+  dice nada que haya que corregir.
+- **Lo que se aclaró** (comprobado contra las láminas): en la IV, que tener
+  una pieza no basta para ganar por tiempo si no hay mate posible (lámina 14,
+  art. 6.9); en la V, que «10 + 2» son 2 segundos por jugada y no 12 minutos
+  (lámina 12) y que la decisión se comunica con su artículo (láminas 4, 26
+  y 38: el video dice que eso no se hace). Una tercera de la V («tiene
+  todavía 5 minutos») se quitó porque el video puede hablar de la
+  tolerancia, y entonces no dice nada mal.
+- Los minutos salieron, como siempre, de los subtítulos automáticos
+  (`yt-dlp --write-auto-subs`), leídos de punta a punta.
+
+`verificar-grabacion-interactiva.js` abre una sesión en dos partes y comprueba
+que la parte 2 pida `grabacion-parte-2.json` (y no el de la 1) y pinte sus
+capítulos y sus preguntas, que la parte 1 siga leyendo `grabacion.json`, y que
+una parte cuyo video no dura lo que dice su archivo se quede sin guía.
 
 ### Lo que no es clase no se le exige a nadie
 
@@ -5407,6 +5454,47 @@ una imagen JPEG de 1772 × 2480 por página, fondos compartidos, el .zip por
 país, y que el diseño aprobado sobreviva a recargar la página y viaje en su
 archivo. Se rompieron a propósito la cuenta del código y el tamaño de la
 placa del QR, y saltaron los dos.
+
+## Los niveles de la academia
+
+Cada academia tiene sus niveles, en orden (Iniciación, Básico, Intermedio…),
+y cada alumno va en uno, con su historial (18/11/2026). La idea salió del
+«itinerario de aprendizaje» de Chessgora. Migración `…_niveles_academia.sql`.
+
+- **`niveles_academia`**: los niveles de UNA academia. Los arma quien la
+  supervisa o quien administra, en `academias.html` («🪜 Los niveles de la
+  academia», `Niveles.montarEditor` de `js/niveles.js`): agregar, subir,
+  bajar, quitar y **Guardar la lista entera** con `set_niveles_academia()`,
+  que la deja exactamente como llega (un nivel que no viene se borra; la regla
+  de las `set_*`). El orden es único por academia (diferido, para poder
+  reordenar en una sola pasada) y el nombre también, sin importar mayúsculas.
+- **`niveles_alumno`** es el **historial**: una fila cada vez que un profe le
+  cambia el nivel a un alumno. El nivel de hoy es la última fila; no se guarda
+  aparte. La fila guarda el nombre del nivel en ese momento (el acta): si el
+  nivel se borra, la historia sigue diciendo lo que fue y la ficha avisa «ese
+  nivel ya no existe».
+- **Se cambia en el informe del alumno** (`Niveles.montarFicha`, bajo su
+  nombre): lo ve todo el que llega a su informe y la RLS deja; se lo cambia
+  quien da clase o administra, nunca mirando como otra persona ni el propio
+  alumno. `poner_nivel_alumno()` exige ser profe de ese alumno (o administrar)
+  y que el nivel sea de una academia del alumno; si ya estaba ahí, no deja
+  otra fila. Después de cambiarlo se vuelve a leer: lo que manda es la base.
+- **Quién ve qué**: los niveles, quien es de la academia, quien la supervisa,
+  el profe de un alumno de esa academia y quien administra (el conjunto lo arma
+  una vez `interno.academias_de_niveles()`, `SECURITY DEFINER` para no depender
+  de la RLS de `academia_miembros` dentro de la política); el historial, el
+  alumno, sus profes y quien administra. Las tablas no tienen política de
+  escritura: solo las dos funciones, que validan con `coalesce` y no son de
+  anon. No reparte permisos ni dinero: no va en la bitácora.
+- Al abrir otra academia en la misma página el editor se vuelve a montar con
+  copias limpias de sus botones: con los listeners viejos, «Guardar» habría
+  guardado también en la academia anterior.
+
+Lo prueba `verificar-niveles.js`: las cuentas (`validar`, `actual`, la fecha
+de Costa Rica), el editor con el marcado de `academias.html` y un doble (orden,
+foco, lista entera con sus ids, texto y no HTML, otra academia sin listeners
+viejos) y la ficha (nivel y desde cuándo, cambiarlo, historial, el alumno sin
+poder cambiarlo). Con los botones sin limpiar, salta.
 
 ## El encabezado del panel, en el celular
 

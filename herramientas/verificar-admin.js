@@ -88,6 +88,14 @@ function clienteFalso(usuario, perfiles, parejas) {
 window.__consultas = [];
 (function () {
   const TABLAS = {
+    /* El diagnóstico del curso (admin.html#asesores): Ana lo hizo dos veces,
+       la más nueva primero (como lo pide la página); Beto, nunca. Una fila de
+       alguien que no es del taller no se pide. */
+    diagnostico_asesores: [
+      { persona_id: "u-ase1", aciertos: 22, por_clase: [5, 4, 2, 4, 3, 4], hecho_en: "2026-11-20T15:00:00Z" },
+      { persona_id: "u-ase1", aciertos: 15, por_clase: [3, 3, 2, 2, 2, 3], hecho_en: "2026-11-18T15:00:00Z" },
+      { persona_id: "u-otro", aciertos: 30, por_clase: [5, 5, 5, 5, 5, 5], hecho_en: "2026-11-19T15:00:00Z" },
+    ],
     profiles: ${JSON.stringify(perfiles)},
     profile_teachers: ${JSON.stringify(parejas)},
     /* Un equipo con UN alumno dentro, que es lo que hace falta para que se
@@ -862,7 +870,7 @@ async function pruebaAsesores(browser) {
     Array.from(document.querySelectorAll("#ase-grupo tbody tr")).map((tr) => Array.from(tr.children).slice(0, 5).map((c) => c.textContent.replace(/\s+/g, " ").trim()))),
     [["Ana Asesora · Heredia", "9 oct, 11:24 a. m.", "2", "13/223 veces", "—No lo contestó"],
      ['<img src=x onerror="window.__xss=1">Beto', "Nunca entró", "0", "—No lo contestó", "—No lo contestó"]]);
-  igual("una columna por sesión, una por tarea inicial y una por grabación (cada parte, la suya)", await page.evaluate(() => document.querySelectorAll("#ase-grupo thead th").length), 3 + 7 + 1 + 3);
+  igual("una columna por sesión, una por tarea inicial y una por grabación (cada parte, la suya)", await page.evaluate(() => document.querySelectorAll("#ase-grupo thead th").length), 3 + 7 + 1 + 3 + 1);
   igual("la tarea inicial va después de las sesiones, con su nombre para el lector de pantalla", await page.evaluate(() => {
     const th = document.querySelectorAll("#ase-grupo thead th")[10];
     return [th.textContent, th.getAttribute("aria-label")];
@@ -875,17 +883,27 @@ async function pruebaAsesores(browser) {
   igual("cuánto vio de cada grabación se pide a la base, por taller", await page.evaluate(() => window.__grabaciones),
     [{ p_detalle: "Taller Formación Ajedrez del MEP" }]);
   igual("las grabaciones, en orden de la sesión y con su nombre para el lector de pantalla", await page.evaluate(() =>
-    Array.from(document.querySelectorAll("#ase-grupo thead th")).slice(11).map((th) => [th.textContent, th.getAttribute("aria-label")])),
+    Array.from(document.querySelectorAll("#ase-grupo thead th")).slice(11, 14).map((th) => [th.textContent, th.getAttribute("aria-label")])),
     [["▶ I", "Grabación de la Sesión I: cuánto la vio y cuántas preguntas acertó"],
      ["▶ II·1", "Grabación de la Sesión II, parte 1: cuánto la vio"], ["▶ II·2", "Grabación de la Sesión II, parte 2: cuánto la vio"]]);
   igual("las preguntas dentro del video se piden a la base, por taller", await page.evaluate(() => window.__preguntasVideo),
     [{ p_detalle: "Taller Formación Ajedrez del MEP" }]);
   igual("cuánto vio cada uno (el porcentaje de lo que hay que ver —sin los tramos sin clase— y el tiempo, y lo que no vio lo dice escrito) y, debajo, cuántas preguntas acertó", await page.evaluate(() =>
-    Array.from(document.querySelectorAll("#ase-grupo tbody tr")).map((tr) => Array.from(tr.children).slice(11).map((c) => c.textContent.replace(/\s+/g, " ").trim()))),
+    Array.from(document.querySelectorAll("#ase-grupo tbody tr")).map((tr) => Array.from(tr.children).slice(11, 14).map((c) => c.textContent.replace(/\s+/g, " ").trim()))),
     [["50 %1 h 36 min✓ 2/10, acertó 2 de 10 preguntas (contestó 3)", "<1 %45 s", "—No la vio"],
      ["—No la vio❓ 0/10, no contestó ninguna de sus 10 preguntas", "—No la vio", "25 %10 min"]]);
   igual("y arriba, cuántos empezaron a ver cada una y qué quiere decir lo de las preguntas", await page.evaluate(() => document.querySelectorAll("#ase-grupo > p")[2].textContent),
     "En las grabaciones (▶), cuánto vio cada uno aquí en la plataforma, sin contar lo que repitió, lo que adelantó ni los recesos y silencios (no se le exigen a nadie), y debajo cuántas de las preguntas del video acertó la primera vez (✓ 8/10). Sesión I: 1 de 2 empezó a verla; Sesión II, parte 1: 1 de 2; Sesión II, parte 2: 1 de 2.");
+  igual("el diagnóstico del curso va al final, con su nombre para el lector de pantalla", await page.evaluate(() => {
+    const th = [...document.querySelectorAll("#ase-grupo thead th")].pop();
+    return [th.textContent, th.getAttribute("aria-label")];
+  }), ["Diag.", "Diagnóstico del curso: aciertos de la última vez, de 30, y las clases que le conviene repasar"]);
+  igual("la última vez de cada uno, cuántas veces y qué clases repasar; quien no lo hizo, escrito", await page.evaluate(() =>
+    Array.from(document.querySelectorAll("#ase-grupo tbody tr")).map((tr) => [...tr.children].pop().textContent.replace(/\s+/g, " ").trim())),
+    ["22/3020 nov · 2 vecesRepasar C3, C5", "—No lo ha hecho"]);
+  igual("y arriba, cuántos lo hicieron y dónde falla más el grupo", await page.evaluate(() =>
+    [...document.querySelectorAll("#ase-grupo > p")].map((p) => p.textContent).find((t) => t.startsWith("Diagnóstico del curso"))),
+    "Diagnóstico del curso (Diag.): 1 de 2 lo hizo. Se muestra la última vez de cada uno, de 30, y las clases donde acertó 3 o menos de 5 (C1 a C6). Promedio del grupo: 22,0 de 30. Donde más falla: clase 3 (2,0 de 5) y clase 5 (3,0 de 5).");
   igual("el nombre ajeno no se ejecuta", await page.evaluate(() => !window.__xss), true);
   igual("sin cuestionario no hay nada que mandar", await page.evaluate(() =>
     !document.querySelector("#ase-lista article:nth-child(2) a[href^='tareas.html']")), true);

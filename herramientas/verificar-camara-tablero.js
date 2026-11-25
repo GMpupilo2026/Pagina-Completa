@@ -614,6 +614,14 @@ async function esperarJugadas(p, n) {
     await esperarAviso(pb, /sigo con la partida|no se ve/);
     j.move("O-O"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 7);
     igual("y la sigue donde quedó", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6 4. O-O");
+    // Se escapan TRES jugadas entre una lectura quieta y la otra (la apertura
+    // jugada de corrido): antes la cámara quedaba trabada para siempre.
+    ["d6", "d3", "Be7"].forEach((x) => j.move(x));
+    await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 10);
+    igual("si se escapan tres jugadas, se pone al día sola", await jugadasDe(pb), "1. e4 e5 2. Cf3 Cc6 3. Ac4 Cf6 4. O-O d6 5. d3 Ae7");
+    igual("y dice que se escaparon y que revisen el orden", /^Se escaparon 2 jugadas: se anotaron d6, d3, Ae7\. .*el orden/.test(await aviso(pb)), true);
+    j.move("Bg5"); await foto(pb, j.fen(), LEJOS); await esperarJugadas(pb, 11);
+    igual("y después sigue anotando de a una", (await jugadasDe(pb)).endsWith("5. d3 Ae7 6. Ag5"), true);
     igual("sin errores en la consola", b.errores, []);
     await cerrar(b);
 
@@ -638,6 +646,42 @@ async function esperarJugadas(p, n) {
     k.move("Bg5"); await foto(pc2, k.fen(), ESQ0); await esperarJugadas(pc2, 1);
     igual("y anota la jugada siguiente", await jugadasDe(pc2), "4. Ag5");
     igual("sin errores en la consola", c.errores, []);
+
+    /* En un torneo no hay nadie al lado del celular (22/11). Lo que pregunta
+     * lo contesta sola a los 20 segundos, y con varias jugadas de atraso no
+     * se pone a buscar el tablero: el tablero no se movió. */
+    const d = await abrir(browser, "camara-tablero.html");
+    const pd = d.page;
+    await pd.waitForSelector("#app:not(.hidden)");
+    const m = new Chess();
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /esquinas/);
+    await tocar(pd, aLienzo(ESQ0));
+    await pd.click("#btn-calibrar");
+    await esperarAviso(pd, /Calibrado/);
+    m.move("d4"); await foto(pd, m.fen(), ESQ0); await esperarJugadas(pd, 1);
+    // Cinco jugadas juntas que se ven igual con otras piezas (c4 y Cc3, o Cc4 y c3): pregunta.
+    ["Nf6", "c4", "e6", "Nc3", "Bb4"].forEach((x) => m.move(x));
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /Se escaparon varias jugadas/, 15000).catch(() => {});
+    igual("si lo que se ve se explica de dos maneras, pregunta y dice cuánto espera", [/Si nadie elige en 20 segundos, anoto la primera\.$/.test(await aviso(pd)), await pd.locator("#dudas-botones button").count() >= 2, await jugadasDe(pd)], [true, true, "1. d4"]);
+    await esperarAviso(pd, /Nadie eligió/, 30000).catch(() => {});
+    igual("y si nadie elige en 20 segundos, anota la más probable y lo dice", [(await aviso(pd)).startsWith("Nadie eligió en 20 segundos: se anotó la más probable ("), (await pd.textContent("#fen")).split(" ")[0]], [true, m.fen().split(" ")[0]]);
+    igual("la pregunta se va", await pd.locator("#dudas").isHidden(), true);
+    // Siete jugadas de atraso (14 casillas distintas, más de las que busca): antes
+    // decía «la cámara se movió», buscaba el tablero entero y volvía a calibrar.
+    const antesDeAtrasarse = await jugadasDe(pd);
+    ["e3", "O-O", "Bd3", "d5", "Nf3", "c5", "O-O"].forEach((x) => m.move(x));
+    await foto(pd, m.fen(), ESQ0);
+    await esperarAviso(pd, /No reconozco|cámara se movió|buscando/, 20000).catch(() => {});
+    igual("con muchas jugadas de atraso no dice que la cámara se movió ni busca el tablero", [(await aviso(pd)).startsWith("No reconozco lo que cambió"), await jugadasDe(pd)], [true, antesDeAtrasarse]);
+    // Catorce casillas distintas; las que quedan detrás de una pieza del mismo
+    // color «pueden ser la de adelante» y no se cuentan: por eso algo más de 50.
+    const calzan = Number((await pd.textContent("#acierto")).split(" ")[0]);
+    igual("y la cuadrícula sigue donde estaba: lee esa posición, con las casillas de las jugadas que faltan sin calzar", calzan >= 50 && calzan <= 54, true);
+    igual("y no gastó ninguna búsqueda ni corrió la cuadrícula", (await pd.evaluate(() => window.gastoCamara())).seguidas, 0);
+    igual("sin errores en la consola", d.errores, []);
+    await cerrar(d);
     await cerrar(c);
   }
 
@@ -2839,8 +2883,11 @@ async function esperarJugadas(p, n) {
   for (const r of ["/metropolitano-acreditacion", "/metropolitano-acreditacion.html"]) {
     igual(r + " (el QR del gafete en la entrada) también la tiene, y solo para el sitio", /camera=\(self\)/.test(pp(r)) && !/camera=\(\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
   }
-  igual("ninguna otra página tiene la cámara (tampoco la de mirar la partida); la del árbitro del Centroamericano sí, para su guía de planillas, y la acreditación del Metropolitano, para el QR del gafete", [...conCamara].sort(),
-    ["/camara-tablero", "/camara-tablero.html", "/camaras", "/camaras.html", "/centroamericano-arbitro", "/centroamericano-arbitro.html", "/metropolitano-acreditacion", "/metropolitano-acreditacion.html"]);
+  for (const r of ["/inscripcion-metropolitano", "/inscripcion-metropolitano.html", "/metropolitano-mi-inscripcion", "/metropolitano-mi-inscripcion.html"]) {
+    igual(r + " (la foto tamaño pasaporte con la cámara) también la tiene, y solo para el sitio", /camera=\(self\)/.test(pp(r)) && !/camera=\(\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
+  }
+  igual("ninguna otra página tiene la cámara (tampoco la de mirar la partida); la del árbitro del Centroamericano sí, para su guía de planillas, la acreditación del Metropolitano, para el QR del gafete, y su inscripción y «Corregir», para la foto", [...conCamara].sort(),
+    ["/camara-tablero", "/camara-tablero.html", "/camaras", "/camaras.html", "/centroamericano-arbitro", "/centroamericano-arbitro.html", "/inscripcion-metropolitano", "/inscripcion-metropolitano.html", "/metropolitano-acreditacion", "/metropolitano-acreditacion.html", "/metropolitano-mi-inscripcion", "/metropolitano-mi-inscripcion.html"]);
 
   await browser.close();
   console.log(fallos ? `\n✗ ${fallos} comprobaciones fallaron.` : "\nLa cámara que lee el tablero y la partida en vivo están como se pidió.");

@@ -120,8 +120,21 @@ async function pruebaSeguir(browser) {
   await page.click('nav[aria-label="Partes del torneo"] >> text=Clasificación');
   await page.waitForSelector("#tp-tabla-clas");
   igual("en la clasificación, solo su fila lleva la marca", await page.$$eval("#tp-tabla-clas tr[data-seguido]", (l) => l.map((x) => x.dataset.id)), ["e"]);
-  const texto = await page.$eval('#tp-tabla-clas tr[data-id="e"]', (x) => x.textContent);
-  ok(/★/.test(texto) && /\(lo sigues\)/.test(texto), "con la estrella escrita y «lo sigues» para el lector (no solo un color)", texto);
+  igual("con la estrella escrita y, para el lector, el botón apretado (no solo un color)",
+    await page.$eval('#tp-tabla-clas tr[data-id="e"] button[data-estrella]', (x) => [x.textContent, x.getAttribute("aria-pressed"), x.getAttribute("aria-label")]), ["★", "true", "Seguir a PRUEBA E"]);
+
+  console.log("\n=== La estrella de cada fila de la clasificación (sin abrir la ficha) ===");
+  igual("las otras filas llevan la estrella vacía, a la vista", await page.$$eval("#tp-tabla-clas button[data-estrella]", (l) => l.filter((x) => x.checkVisibility() && x.textContent === "☆" && x.getAttribute("aria-pressed") === "false").length), 5);
+  await page.click("#tp-est-a");
+  await page.waitForSelector('#tp-est-a[aria-pressed="true"]');
+  igual("tocarla lo sigue: queda guardado, la fila marcada y el foco en la estrella",
+    [await page.evaluate((k) => localStorage.getItem(k), CLAVE), await page.$$eval("#tp-tabla-clas tr[data-seguido]", (l) => l.map((x) => x.dataset.id).sort()), await page.evaluate(() => document.activeElement.id)],
+    ['["PRUEBA E","PRUEBA A"]', ["a", "e"], "tp-est-a"]);
+  ok(/Ahora sigues a PRUEBA A/.test(await page.textContent("#tp-clas-estado")) && await page.isVisible("#tp-clas-estado"), "y lo dice, a la vista");
+  ok(/PRUEBA A/.test(await page.textContent("#tp-mis-jugadores")), "y sale arriba, en «Los jugadores que sigues»");
+  await page.click("#tp-est-a");
+  await page.waitForSelector('#tp-est-a[aria-pressed="false"]');
+  igual("tocarla otra vez lo deja de seguir", await page.evaluate((k) => localStorage.getItem(k), CLAVE), '["PRUEBA E"]');
   await page.click('nav[aria-label="Partes del torneo"] >> text=Rondas');
   await page.waitForSelector("#tp-solo-mios");
   igual("la ronda tiene sus tres mesas a la vista", await visibles(page, "#tp-tabla-ronda tbody tr"), 3);
@@ -235,6 +248,7 @@ async function pruebaQrGafete(browser) {
   ok(await page.$eval("#tp-sala-foto", (x) => x.checkVisibility() && x.src.startsWith("data:image/png")), "y la foto del salón, debajo");
   igual("la vista corta: su nombre arriba, y nada de la inscripción, las pestañas ni las tablas",
     [await page.textContent("#tp-titulo"), await page.$$eval("#tp-i-form, nav[aria-label='Partes del torneo'], #tp-tabla-jugador, #tp-tabla-clas", (l) => l.length)], ["PRUEBA E", 0]);
+  ok(await page.isVisible("#tp-seguir"), "y el botón de seguirlo, que es lo que busca el papá que llega por el QR");
   igual("sin scroll de costado en el celular", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await page.click("#tp-gafete-todo");
   await page.waitForSelector("#tp-tabla-jugador");

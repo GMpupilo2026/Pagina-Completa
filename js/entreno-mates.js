@@ -516,8 +516,9 @@ function finishPuzzle(){
   if(!limpio) resetStreak();
   setStatus('✅ ¡Jaque mate!' + (limpio && !suma ? ' Ya lo habías resuelto: no suma a la racha.' : ''), 'ok');
   // La cola de repaso: lo que costó entra, lo que se repasa se reprograma. Lo
-  // limpio a la primera no entra nunca. Repasar no vuelve a registrar nada:
-  // lo que está en la cola ya se resolvió (y contó) una vez.
+  // limpio a la primera no entra nunca. Repasar no vuelve a training_progress:
+  // lo que está en la cola ya se resolvió (y contó) una vez. Sí cuenta para la
+  // racha y la semana: RepasoFallados lo anota en entreno_repasos.
   if(window.RepasoFallados) RepasoFallados.anotar(CLAVE_REPASO, puzzle.id, missedThisPuzzle, usedHintThisPuzzle, { category: puzzle.category });
   if(!alreadySolved){
     markSolved(puzzle.id);

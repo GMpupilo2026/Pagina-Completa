@@ -154,9 +154,16 @@
   // ---------- página de un curso ----------
   var slug, titulo, uid, lecciones = [], hechas = {}, prog, live, unlockHasta = 0;
 
+  // Una lección es un <details> de primer nivel. Lo que vive fuera de las
+  // lecciones (el repaso de un nivel, .cp-repaso) arma sus propios <details>
+  // —la ayuda del cuadro de comandos de cada ejercicio— y no son lecciones.
+  // Hoy se cuenta antes de que los visores terminen de armarse, pero eso
+  // depende del orden de carga: contados, «Los cimientos del ajedrez» tendría
+  // 108 lecciones y se correría el número de las tareas.
   function leccionesDe(root) {
     return Array.from(root.querySelectorAll("details")).filter(function (d) {
-      return !(d.parentElement && d.parentElement.closest("details")) && d.querySelector(":scope > summary");
+      return !(d.parentElement && d.parentElement.closest("details")) && !d.closest(".cp-repaso") &&
+        d.querySelector(":scope > summary");
     });
   }
   function tituloDe(d) {

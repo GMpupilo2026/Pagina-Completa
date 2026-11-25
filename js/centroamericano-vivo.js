@@ -168,8 +168,11 @@
       imagenResumen: "Compartir imagen",
       hojaPdf: "Hoja de la delegación para imprimir (PDF)",
       diplomaPdf: "Certificado (PDF)", diplomaImagen: "Certificado (imagen)", asiTermino: "🏁 Así terminó mi torneo", hoyJuega: "📣 ¡Hoy juega!",
-      puestosTitulo: "Su puesto en la categoría después de cada ronda:",
-      puestoRonda: (r, p) => "R" + r + " " + p,
+      rondasColRonda: "Ronda", rondasColRival: "Rival", rondasColResultado: "Resultado", rondasColPuesto: "Puesto",
+      rondaCorta: (r) => "R" + r,
+      resGano: "Ganó", resTablas: "Tablas", resPerdio: "Perdió", resPendiente: "Por jugar", resBye: "Bye",
+      resGanoInc: "Ganó sin jugar", resPerdioInc: "Perdió sin jugar",
+      puntosLlevaba: (s, n) => s + (n === 1 ? " pt" : " pts"),
       puestosNota: "Con los mismos puntos se comparte el puesto (por ejemplo, 3.º–5.º): el desempate lo decide al final del torneo.",
       calendario: "📅 Sus rondas en mi calendario",
       calendarioListo: (n) => "Listo: se bajaron sus " + n + " rondas. Ábrelo para agregarlas al calendario del celular; cada una avisa 30 minutos antes.",
@@ -280,8 +283,11 @@
       imagenResumen: "Share image",
       hojaPdf: "Delegation sheet to print (PDF)",
       diplomaPdf: "Certificate (PDF)", diplomaImagen: "Certificate (image)", asiTermino: "🏁 How my tournament ended", hoyJuega: "📣 Playing today!",
-      puestosTitulo: "Their place in the section after each round:",
-      puestoRonda: (r, p) => "R" + r + " " + p,
+      rondasColRonda: "Round", rondasColRival: "Opponent", rondasColResultado: "Result", rondasColPuesto: "Place",
+      rondaCorta: (r) => "R" + r,
+      resGano: "Won", resTablas: "Draw", resPerdio: "Lost", resPendiente: "To play", resBye: "Bye",
+      resGanoInc: "Won (forfeit)", resPerdioInc: "Lost (forfeit)",
+      puntosLlevaba: (s, n) => s + (n === 1 ? " pt" : " pts"),
       puestosNota: "Players on the same points share the place (for example, 3rd–5th): tiebreaks decide it at the end of the tournament.",
       calendario: "📅 Their rounds in my calendar",
       calendarioListo: (n) => "Done: their " + n + " rounds were downloaded. Open the file to add them to your phone's calendar; each one reminds you 30 minutes before.",
@@ -706,6 +712,61 @@
     return { que, rival: rivalTexto(o.rival) };
   }
 
+  // «Sus rondas» como tabla: una fila por ronda con su color, el rival (y su
+  // federación y Elo debajo), el resultado escrito además del color de la
+  // etiqueta, y el puesto en la categoría con los puntos que lleva.
+  function tablaDeRondas(rondas, puestos, tx) {
+    const envoltura = el("div", "cac-rondas-envoltura");
+    const tabla = el("table", "cac-rondas-tabla");
+    tabla.appendChild(el("caption", "sr-only", tx.susRondas));
+    const cab = el("tr");
+    [tx.rondasColRonda, tx.rondasColRival, tx.rondasColResultado, tx.rondasColPuesto].forEach((s) => { const th = el("th", "", s); th.scope = "col"; cab.appendChild(th); });
+    tabla.appendChild(el("thead")).appendChild(cab);
+    const cuerpo = el("tbody");
+    rondas.forEach((o) => {
+      const tr = el("tr");
+      const ronda = el("th", "cac-rondas-ronda");
+      ronda.scope = "row";
+      ronda.appendChild(el("span", "cac-rondas-numero", tx.rondaCorta(o.ronda)));
+      if (o.color === "blancas" || o.color === "negras") {
+        const color = el("span", "cac-rondas-color cac-rondas-" + o.color);
+        color.appendChild(el("span", "cac-rondas-ficha")).setAttribute("aria-hidden", "true");
+        color.appendChild(document.createTextNode(o.color === "blancas" ? tx.blancas : tx.negras));
+        ronda.appendChild(color);
+      }
+      tr.appendChild(ronda);
+      const rival = el("td", "cac-rondas-rival");
+      if (o.bye) rival.appendChild(el("span", "cac-rondas-bye", queHizo(o, tx).que));
+      else if (o.rival) {
+        rival.appendChild(el("span", "cac-rondas-nombre", (o.rival.titulo ? o.rival.titulo + " " : "") + o.rival.nombre));
+        const extra = [o.rival.fed, o.rival.elo || ""].filter(Boolean).join(" · ");
+        if (extra) rival.appendChild(el("span", "cac-rondas-extra", extra));
+      }
+      tr.appendChild(rival);
+      const res = el("td", "cac-rondas-res");
+      const tipo = o.bye ? "bye" : o.puntos === null ? "pendiente" : o.puntos === 1 ? "gano" : o.puntos === 0.5 ? "tablas" : "perdio";
+      const etiqueta = el("span", "cac-res cac-res-" + tipo);
+      if (o.puntos !== null && !o.bye) etiqueta.appendChild(el("b", "", fmtPuntos(o.puntos)));
+      etiqueta.appendChild(document.createTextNode(o.bye ? tx.resBye
+        : tipo === "gano" ? (o.incomparecencia ? tx.resGanoInc : tx.resGano)
+        : tipo === "perdio" ? (o.incomparecencia ? tx.resPerdioInc : tx.resPerdio)
+        : tipo === "tablas" ? tx.resTablas : tx.resPendiente));
+      res.appendChild(etiqueta);
+      tr.appendChild(res);
+      const puesto = el("td", "cac-rondas-puesto");
+      const p = puestos.get(o.ronda);
+      if (p) {
+        puesto.appendChild(el("span", "cac-rondas-lugar", puestoTexto(p, idioma())));
+        puesto.appendChild(el("span", "cac-rondas-extra", tx.puntosLlevaba(fmtPuntos(p.puntos), p.puntos)));
+      } else puesto.textContent = "—";
+      tr.appendChild(puesto);
+      cuerpo.appendChild(tr);
+    });
+    tabla.appendChild(cuerpo);
+    envoltura.appendChild(tabla);
+    return envoltura;
+  }
+
   // Cuántas partidas de la ronda emparejada ya tienen resultado (sin los byes).
   // Con un torneo por categoría, cada uno va a su paso: la barra es la de la
   // ronda más alta emparejada (solo las mesas de esa ronda) y «cerrada» es la
@@ -989,28 +1050,18 @@
       caja.id = idLista;
       if (!rondas.length) caja.appendChild(el("p", "text-sm", tx.sinRondas));
       else {
-        const ol = el("ol", "");
-        rondas.forEach((o) => {
-          const q = queHizo(o, tx);
-          const color = o.color ? (o.color === "blancas" ? tx.blancas : tx.negras) : "";
-          ol.appendChild(el("li", "", tx.rondaFila(o.ronda, color, q.que, q.rival)));
-        });
-        caja.appendChild(ol);
-        const rend = rendimiento(x);
-        if (rend) caja.appendChild(el("p", "mt-2 text-sm font-semibold", tx.rendimiento(rend.rp, rend.n, rend.ra)));
-        const ex = eloDe(x);
-        if (ex) caja.appendChild(el("p", "cac-elo mt-1 text-sm", tx.eloLinea(textoElo(ex.cambio), ex.partidas, ex.k)));
-        const c = porColor(rondas);
-        if (c.blancas.n || c.negras.n) caja.appendChild(el("p", "cac-colores mt-1 text-sm", tx.colores(c)));
-        if (ex) caja.appendChild(el("p", "mt-1 text-xs text-brand-600 dark:text-brand-300", tx.eloNota));
         const puestos = puestosDe(x);
-        if (puestos.length) {
-          const linea = el("p", "cac-puestos mt-2 text-sm");
-          linea.appendChild(el("span", "font-semibold", tx.puestosTitulo + " "));
-          linea.appendChild(document.createTextNode(puestos.map((p) => tx.puestoRonda(p.ronda, puestoTexto(p, idioma()))).join(" · ")));
-          caja.appendChild(linea);
-          if (puestos.some((p) => p.hasta > p.desde)) caja.appendChild(el("p", "mt-1 text-xs text-brand-600 dark:text-brand-300", tx.puestosNota));
-        }
+        caja.appendChild(tablaDeRondas(rondas, new Map(puestos.map((p) => [p.ronda, p])), tx));
+        if (puestos.some((p) => p.hasta > p.desde)) caja.appendChild(el("p", "cac-rondas-nota", tx.puestosNota));
+        const resumen = el("div", "cac-rondas-resumen");
+        const rend = rendimiento(x);
+        if (rend) resumen.appendChild(el("p", "font-semibold", tx.rendimiento(rend.rp, rend.n, rend.ra)));
+        const ex = eloDe(x);
+        if (ex) resumen.appendChild(el("p", "cac-elo", tx.eloLinea(textoElo(ex.cambio), ex.partidas, ex.k)));
+        const c = porColor(rondas);
+        if (c.blancas.n || c.negras.n) resumen.appendChild(el("p", "cac-colores", tx.colores(c)));
+        if (ex) resumen.appendChild(el("p", "cac-rondas-nota", tx.eloNota));
+        if (resumen.childNodes.length) caja.appendChild(resumen);
       }
       li.appendChild(caja);
     }
@@ -1079,10 +1130,15 @@
   // Cada seguido es { tnr, no, nombre }: el torneo de chess-results, su número
   // inicial y su nombre, que es lo que dice el aviso.
   const claveDe = (s) => s.tnr + "-" + s.no;
+  // El torneo: el número de chess-results o, si los datos vienen de Pareo
+  // Integral (js/torneo-pareo-datos.js), el id del torneo publicado. Con solo
+  // el número, la estrella de un torneo de Pareo se guardaba y se descartaba
+  // al leerla: «no deja marcarlo».
+  const ES_TORNEO = /^(\d{1,9}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
   function seguidos() {
     try {
       const l = JSON.parse(localStorage.getItem(CLAVE_SEGUIDOS) || "[]");
-      return Array.isArray(l) ? l.filter((s) => s && /^\d{1,9}$/.test(String(s.tnr)) && Number.isInteger(s.no) && s.no > 0 && typeof s.nombre === "string").slice(0, MAX_SEGUIDOS) : [];
+      return Array.isArray(l) ? l.filter((s) => s && ES_TORNEO.test(String(s.tnr)) && Number.isInteger(s.no) && s.no > 0 && typeof s.nombre === "string").slice(0, MAX_SEGUIDOS) : [];
     } catch (e) { return []; }
   }
   function guardarSeguidos(l) {

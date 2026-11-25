@@ -56,7 +56,9 @@ console.log("\n=== Quién lo carga y quién lo llama ===");
   ok("el juego de Coordenadas NO rotula su tablero", !/Coordenadas\.aplicar\(/.test(juego));
 
   // Las páginas con tablero, reconocidas igual que en tablero-cabecera.py.
-  const TIENE_TABLERO = /piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
+  // «(?<!-)»: «var(--piece-white)» es el color de un SVG ya dibujado (los
+  // diagramas fijos de un curso), no una clase de tablero.
+  const TIENE_TABLERO = /(?<!-)piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
   const { execSync } = require("child_process");
   const paginas = execSync("git ls-files '*.html'", { cwd: RAIZ, encoding: "utf8" }).split("\n").filter((p) => p && !p.startsWith("node_modules/"));
   const sin = paginas.filter((p) => {
@@ -203,6 +205,56 @@ async function main() {
     revisar("Portada a " + vp.width + " px", await medir(page, "#chessboard"), { abajo: "a b c d e f g h", izq: "8 7 6 5 4 3 2 1" });
     ok("sin errores en consola", !errores.length, errores.join(" | "));
     await ctx.close();
+  }
+
+  console.log("\n=== Adentro: la preferencia de Configuración (y del botón ⤢ de la clase) vale en todo el sitio ===");
+  for (const vp of [{ width: 1200, height: 900 }, { width: 390, height: 844 }]) {
+    // Es la misma clave que ya usaba la clase en vivo: elegida en un lado, se ve en todos.
+    const { page, ctx, errores } = await abrir(browser, "index.html", { viewport: vp });
+    await page.evaluate(() => { localStorage.setItem("clasesBoardCoordsAdentro_v1", "1"); });
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("#chessboard [data-square]");
+    await page.evaluate(() => document.getElementById("chessboard").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const v = await page.evaluate(() => {
+      const t = document.getElementById("chessboard");
+      const casillas = [...t.querySelectorAll("[data-square]")].map((c) => ({ c, n: c.dataset.square, r: c.getBoundingClientRect() }));
+      const L = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const rgb = (x) => (x.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const etiquetas = [...t.__coordenadas.children].filter((s) => s.checkVisibility({ visibilityProperty: true })).map((s) => {
+        const r = s.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const en = casillas.find((q) => cx > q.r.left && cx < q.r.right && cy > q.r.top && cy < q.r.bottom);
+        const a = L(rgb(getComputedStyle(s).color)), b = en ? L(rgb(getComputedStyle(en.c).backgroundColor)) : 1;
+        return { texto: s.textContent, casilla: en ? en.n : null, contraste: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+      });
+      return { html: document.documentElement.classList.contains("coords-adentro"), etiquetas, margen: t.style.marginBottom };
+    });
+    const esperadas = "a@a1 b@b1 c@c1 d@d1 e@e1 f@f1 g@g1 h@h1 8@a8 7@a7 6@a6 5@a5 4@a4 3@a3 2@a2 1@a1";
+    const vistas = v.etiquetas.map((e) => e.texto + "@" + e.casilla).join(" ");
+    ok("a " + vp.width + " px: <html> lleva coords-adentro", v.html);
+    ok("a " + vp.width + " px: cada letra y número dentro de su casilla del borde", vistas === esperadas, "se ve «" + vistas + "»");
+    const flojas = v.etiquetas.filter((e) => e.contraste < 4.5).map((e) => e.texto + " " + e.contraste.toFixed(2));
+    ok("a " + vp.width + " px: contraste 4,5:1 o más contra su casilla", !flojas.length, flojas.join(" | "));
+    ok("a " + vp.width + " px: adentro el tablero no lleva el margen de las letras de afuera", !v.margen, v.margen);
+
+    // Volver a afuera sin recargar: los tableros abiertos se repintan solos.
+    await page.evaluate(() => Coordenadas.fijarLugar("afuera"));
+    revisar("De vuelta afuera, sin recargar", await medir(page, "#chessboard"), { abajo: "a b c d e f g h", izq: "8 7 6 5 4 3 2 1" });
+    ok("sin errores en consola", !errores.length, errores.join(" | "));
+    await ctx.close();
+  }
+
+  console.log("\n=== Configuración ofrece elegir afuera o adentro ===");
+  {
+    const html = fs.readFileSync(path.join(RAIZ, "configuracion.html"), "utf8");
+    const js = fs.readFileSync(path.join(RAIZ, "js/configuracion.js"), "utf8");
+    ok("configuracion.html carga js/coordenadas-tablero.js y tiene la tarjeta", /js\/coordenadas-tablero\.js/.test(html) && /id="coords-lugar-grid"/.test(html));
+    ok("la tarjeta guarda con Coordenadas.fijarLugar (una sola copia de la preferencia)", /Coordenadas\.fijarLugar\(/.test(js));
+    const mod = fs.readFileSync(path.join(RAIZ, "js/coordenadas-tablero.js"), "utf8");
+    const clase = fs.readFileSync(path.join(RAIZ, "js/clases-board.js"), "utf8");
+    const clave = (mod.match(/CLAVE = "([^"]+)"/) || [])[1];
+    ok("el ayudante y la clase en vivo usan la MISMA clave", clave && clase.includes('"' + clave + '"'), clave);
   }
 
   console.log("\n=== Tablero girado (el bot, jugando con negras) ===");

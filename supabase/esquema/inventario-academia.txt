@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261121223320
+# al-dia-con: 20261125040956
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -123,6 +123,7 @@ tabla  curso_contenido  rls=true
 tabla  datos_facturacion  rls=true
 tabla  desafios  rls=true
 tabla  desempates_cache  rls=true
+tabla  diagnostico_asesores  rls=true
 tabla  diagnostico_items  rls=true
 tabla  diagnostico_sesiones  rls=true
 tabla  diagnosticos_publicos  rls=true
@@ -138,6 +139,7 @@ tabla  encuestas_profesor  rls=true
 tabla  enlaces_diagnostico  rls=true
 tabla  entrenador_ia_personas  rls=true
 tabla  entreno_pedidos  rls=true
+tabla  entreno_repasos  rls=true
 tabla  equipo_alumnos  rls=true
 tabla  equipo_entrenadores  rls=true
 tabla  equipos  rls=true
@@ -192,11 +194,15 @@ tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
 tabla  metropolitano_codigos  rls=true
 tabla  metropolitano_enlaces  rls=true
+tabla  metropolitano_equipo  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
 tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
+tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
+tabla  metropolitano_tareas  rls=true
+tabla  metropolitano_tareas_historial  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -219,8 +225,10 @@ tabla  pareo_reportes  rls=true
 tabla  pareo_solicitudes_sello  rls=true
 tabla  pareo_suscripciones  rls=true
 tabla  pareo_suscripciones_push  rls=true
+tabla  pareo_visitas  rls=true
 tabla  partida_latidos  rls=true
 tabla  partida_mediciones  rls=true
+tabla  partidas_alumno  rls=true
 tabla  partidas_revision  rls=true
 tabla  partidas_torneo  rls=true
 tabla  permisos_grabar_voz  rls=true
@@ -290,10 +298,13 @@ tabla  salas_torneo  rls=true
 tabla  saved_games  rls=true
 tabla  seleccion_cache  rls=true
 tabla  selecciones_arbitraje  rls=true
+tabla  seminario_clases  rls=true
 tabla  seminario_examenes  rls=true
+tabla  seminario_inscritos  rls=true
 tabla  seminario_participantes  rls=true
 tabla  seminario_respuestas  rls=true
 tabla  seminario_salas  rls=true
+tabla  seminarios  rls=true
 tabla  solicitudes_academia  rls=true
 tabla  subgrupo_alumnos  rls=true
 tabla  subgrupos  rls=true
@@ -1406,6 +1417,13 @@ columna  desafios.room_id  uuid
 columna  desempates_cache.clave  text
 columna  desempates_cache.datos  jsonb
 columna  desempates_cache.leido_en  timestamp with time zone
+columna  diagnostico_asesores.aciertos  smallint
+columna  diagnostico_asesores.hecho_en  timestamp with time zone
+columna  diagnostico_asesores.id  uuid
+columna  diagnostico_asesores.persona_id  uuid
+columna  diagnostico_asesores.por_clase  smallint[]
+columna  diagnostico_asesores.respuestas  smallint[]
+columna  diagnostico_asesores.version  smallint
 columna  diagnostico_items.alternas  jsonb
 columna  diagnostico_items.area  text
 columna  diagnostico_items.correcta  integer
@@ -1543,6 +1561,13 @@ columna  entreno_pedidos.id  uuid
 columna  entreno_pedidos.profe_id  uuid
 columna  entreno_pedidos.slug  text
 columna  entreno_pedidos.titulo  text
+columna  entreno_repasos.activity  text
+columna  entreno_repasos.created_at  timestamp with time zone
+columna  entreno_repasos.dia  date
+columna  entreno_repasos.id  bigint
+columna  entreno_repasos.item  text
+columna  entreno_repasos.limpio  boolean
+columna  entreno_repasos.student_id  uuid
 columna  equipo_alumnos.alumno_id  uuid
 columna  equipo_alumnos.created_at  timestamp with time zone
 columna  equipo_alumnos.equipo_id  uuid
@@ -1997,6 +2022,10 @@ columna  metropolitano_codigos.usado_por  uuid
 columna  metropolitano_enlaces.creado  timestamp with time zone
 columna  metropolitano_enlaces.inscripcion  uuid
 columna  metropolitano_enlaces.token  text
+columna  metropolitano_equipo.agregado_en  timestamp with time zone
+columna  metropolitano_equipo.agregado_por  uuid
+columna  metropolitano_equipo.coordina  boolean
+columna  metropolitano_equipo.persona_id  uuid
 columna  metropolitano_hospedaje.actualizado  timestamp with time zone
 columna  metropolitano_hospedaje.actualizado_por  uuid
 columna  metropolitano_hospedaje.camas  integer
@@ -2120,12 +2149,43 @@ columna  metropolitano_menu_cocinas.detalle  text
 columna  metropolitano_menu_cocinas.id  uuid
 columna  metropolitano_menu_cocinas.nombre  text
 columna  metropolitano_menu_cocinas.orden  integer
+columna  metropolitano_org_enlaces.creado  timestamp with time zone
+columna  metropolitano_org_enlaces.creado_por  uuid
+columna  metropolitano_org_enlaces.para  text
+columna  metropolitano_org_enlaces.token  text
+columna  metropolitano_org_enlaces.visitas  integer
+columna  metropolitano_org_enlaces.visto_at  timestamp with time zone
 columna  metropolitano_parqueo.activo  boolean
 columna  metropolitano_parqueo.actualizado  timestamp with time zone
 columna  metropolitano_parqueo.actualizado_por  uuid
 columna  metropolitano_parqueo.cupos  integer
 columna  metropolitano_parqueo.id  boolean
 columna  metropolitano_parqueo.precio_usd  numeric(8,2)
+columna  metropolitano_tareas.activa  boolean
+columna  metropolitano_tareas.cambiada_en  timestamp with time zone
+columna  metropolitano_tareas.cambiada_por  uuid
+columna  metropolitano_tareas.creada_en  timestamp with time zone
+columna  metropolitano_tareas.creada_por  uuid
+columna  metropolitano_tareas.detalle  text
+columna  metropolitano_tareas.externo  text
+columna  metropolitano_tareas.externo_detalle  text
+columna  metropolitano_tareas.hecho  boolean
+columna  metropolitano_tareas.hecho_en  timestamp with time zone
+columna  metropolitano_tareas.hecho_por  uuid
+columna  metropolitano_tareas.id  text
+columna  metropolitano_tareas.nota  text
+columna  metropolitano_tareas.orden  integer
+columna  metropolitano_tareas.para  date
+columna  metropolitano_tareas.plataforma  boolean
+columna  metropolitano_tareas.responsable_id  uuid
+columna  metropolitano_tareas.seccion  text
+columna  metropolitano_tareas.titulo  text
+columna  metropolitano_tareas_historial.accion  text
+columna  metropolitano_tareas_historial.detalle  text
+columna  metropolitano_tareas_historial.en  timestamp with time zone
+columna  metropolitano_tareas_historial.id  bigint
+columna  metropolitano_tareas_historial.persona_id  uuid
+columna  metropolitano_tareas_historial.tarea_id  text
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -2217,6 +2277,7 @@ columna  pareo_cola.evento  text
 columna  pareo_cola.hasta  smallint
 columna  pareo_cola.id  bigint
 columna  pareo_cola.nombre  text
+columna  pareo_cola.organizacion  uuid
 columna  pareo_cola.publicado_id  uuid
 columna  pareo_cola.ronda  smallint
 columna  pareo_moderaciones.cuando  timestamp with time zone
@@ -2316,6 +2377,10 @@ columna  pareo_suscripciones_push.endpoint  text
 columna  pareo_suscripciones_push.id  uuid
 columna  pareo_suscripciones_push.ident  text
 columna  pareo_suscripciones_push.p256dh  text
+columna  pareo_visitas.clave  text
+columna  pareo_visitas.dia  date
+columna  pareo_visitas.origen  text
+columna  pareo_visitas.visitas  integer
 columna  partida_latidos.desde  timestamp with time zone
 columna  partida_latidos.room_id  uuid
 columna  partida_latidos.user_id  uuid
@@ -2330,6 +2395,21 @@ columna  partida_mediciones.rapidas  integer
 columna  partida_mediciones.room_id  uuid
 columna  partida_mediciones.user_id  uuid
 columna  partida_mediciones.variante  text
+columna  partidas_alumno.alumno_id  uuid
+columna  partidas_alumno.blancas  text
+columna  partidas_alumno.color  text
+columna  partidas_alumno.created_at  timestamp with time zone
+columna  partidas_alumno.estudio_id  uuid
+columna  partidas_alumno.fecha  date
+columna  partidas_alumno.id  uuid
+columna  partidas_alumno.mesa  smallint
+columna  partidas_alumno.negras  text
+columna  partidas_alumno.nota  text
+columna  partidas_alumno.origen  text
+columna  partidas_alumno.pgn  text
+columna  partidas_alumno.resultado  text
+columna  partidas_alumno.ronda  smallint
+columna  partidas_alumno.torneo  text
 columna  partidas_revision.creado_en  timestamp with time zone
 columna  partidas_revision.detalle  text
 columna  partidas_revision.jugada  integer
@@ -2716,9 +2796,11 @@ columna  rango_examenes.certificado_id  uuid
 columna  rango_examenes.created_at  timestamp with time zone
 columna  rango_examenes.examen_id  uuid
 columna  rango_examenes.porcentaje  numeric(5,2)
+columna  rango_examenes.puntos_al_resolver  integer
 columna  rango_examenes.rango  text
 columna  rango_examenes.resuelto_at  timestamp with time zone
 columna  rango_examenes.resultado  text
+columna  rango_examenes.verifica  boolean
 columna  rangos_alumno.alumno_id  uuid
 columna  rangos_alumno.desde  timestamp with time zone
 columna  rangos_alumno.rango  text
@@ -2876,12 +2958,35 @@ columna  selecciones_arbitraje.creada_en  timestamp with time zone
 columna  selecciones_arbitraje.creada_por  uuid
 columna  selecciones_arbitraje.id  uuid
 columna  selecciones_arbitraje.nombre  text
+columna  seminario_clases.actualizado_en  timestamp with time zone
+columna  seminario_clases.curso  text
+columna  seminario_clases.dia  date
+columna  seminario_clases.docente  text
+columna  seminario_clases.enlaces  jsonb
+columna  seminario_clases.grabacion_url  text
+columna  seminario_clases.hora_fin  time without time zone
+columna  seminario_clases.hora_inicio  time without time zone
+columna  seminario_clases.id  uuid
+columna  seminario_clases.leccion  text
+columna  seminario_clases.orden  smallint
+columna  seminario_clases.pdf_carpeta  uuid
+columna  seminario_clases.pdf_formato  text
+columna  seminario_clases.pdf_paginas  smallint
+columna  seminario_clases.pdf_textos  jsonb
+columna  seminario_clases.seminario_id  uuid
+columna  seminario_clases.titulo  text
 columna  seminario_examenes.aciertos  integer
 columna  seminario_examenes.arbitro_id  uuid
 columna  seminario_examenes.entregado_en  timestamp with time zone
 columna  seminario_examenes.nota  numeric(5,2)
 columna  seminario_examenes.sala_id  uuid
 columna  seminario_examenes.total  integer
+columna  seminario_inscritos.hasta  date
+columna  seminario_inscritos.nota  text
+columna  seminario_inscritos.otorgado_en  timestamp with time zone
+columna  seminario_inscritos.otorgado_por  uuid
+columna  seminario_inscritos.persona_id  uuid
+columna  seminario_inscritos.seminario_id  uuid
 columna  seminario_participantes.arbitro_id  uuid
 columna  seminario_participantes.decidido_en  timestamp with time zone
 columna  seminario_participantes.decidido_por  uuid
@@ -2906,6 +3011,19 @@ columna  seminario_salas.pregunta_hasta  timestamp with time zone
 columna  seminario_salas.pregunta_id  text
 columna  seminario_salas.tema  text
 columna  seminario_salas.titulo  text
+columna  seminarios.actualizado_en  timestamp with time zone
+columna  seminarios.asistencia  text
+columna  seminarios.creado_en  timestamp with time zone
+columna  seminarios.creado_por  uuid
+columna  seminarios.estado  text
+columna  seminarios.fecha_fin  date
+columna  seminarios.fecha_inicio  date
+columna  seminarios.id  uuid
+columna  seminarios.subtitulo  text
+columna  seminarios.titulo  text
+columna  seminarios.zona_horaria  text
+columna  seminarios.zoom_detalle  text
+columna  seminarios.zoom_url  text
 columna  solicitudes_academia.created_at  timestamp with time zone
 columna  solicitudes_academia.edad_nivel  text
 columna  solicitudes_academia.email  text
@@ -3199,6 +3317,7 @@ columna  vistas_en_prueba.profile_id  uuid
 columna  vistas_en_prueba.vista  text
 vista  cobros_vista
 vista  cuentas_cobro_vista
+vista  entreno_constancia
 vista  recibos_vista
 funcion  abrir_clase_en_vivo(p_alumnos uuid[], p_titulo text)  definer  anon=false  auth=true
 funcion  academia_borrar(p_id uuid)  definer  anon=false  auth=true
@@ -3307,6 +3426,7 @@ funcion  centroamericano_inicio_ronda(p_ronda integer, p_prueba boolean, p_inici
 funcion  centroamericano_livechess_publico()  definer  anon=true  auth=true
 funcion  centroamericano_mis_eventos()  definer  anon=false  auth=true
 funcion  centroamericano_pareo_vincular(p_evento text, p_pareo uuid, p_clave text, p_nombre text, p_categoria text, p_rama text, p_ritmo text, p_prueba boolean)  definer  anon=false  auth=true
+funcion  centroamericano_partida_aprobar(p_tnr text, p_ronda integer, p_mesa integer, p_pgn text)  definer  anon=false  auth=true
 funcion  centroamericano_quitar_enlace(p_id uuid, p_borrar boolean)  definer  anon=false  auth=true
 funcion  centroamericano_reabrir_labores(p_id uuid)  definer  anon=false  auth=true
 funcion  centroamericano_reabrir_por_ronda()  definer  anon=false  auth=false
@@ -3378,6 +3498,7 @@ funcion  detalle_mensual_profesor(p_profesor uuid, p_periodo date)  definer  ano
 funcion  detalle_para_mi(p_profesor uuid, p_detalle jsonb)  definer  anon=false  auth=false
 funcion  devolver_invitacion(p_profesor uuid)  definer  anon=false  auth=false
 funcion  diagnostico_armar()  definer  anon=true  auth=true
+funcion  diagnostico_asesores_enviar(p_version smallint, p_respuestas smallint[])  definer  anon=false  auth=true
 funcion  diagnostico_items_para_examen(p_ids text[])  definer  anon=false  auth=true
 funcion  diagnostico_responder(p_sesion uuid, p_item text, p_respuesta jsonb)  definer  anon=true  auth=true
 funcion  diagnostico_sesion_estado(p_sesion uuid)  definer  anon=true  auth=true
@@ -3548,6 +3669,7 @@ funcion  interno.entrenamiento_clave(p_activity text, p_detail jsonb, p_creado t
 funcion  interno.entrenamiento_logrado(p_detail jsonb)  invoker  anon=true  auth=true
 funcion  interno.entrenamiento_premio(p_activity text, p_detail jsonb)  invoker  anon=false  auth=false
 funcion  interno.entreno_pedido_de_la_base()  definer  anon=false  auth=false
+funcion  interno.entreno_repasos_fijar()  invoker  anon=false  auth=false
 funcion  interno.estilo_opiniones_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_pruebas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=false
@@ -3576,10 +3698,12 @@ funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
+funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
+funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
@@ -3601,6 +3725,7 @@ funcion  interno.otorgar_puntos_de_clase()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_entrenamiento()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_examen()  definer  anon=false  auth=false
 funcion  interno.pagar(p_pagos jsonb, p_metodo text, p_referencia text, p_nota text, p_fecha date)  definer  anon=false  auth=false
+funcion  interno.pareo_clave_evento(p_torneo uuid)  definer  anon=false  auth=false
 funcion  interno.periodo_texto(p_desde date, p_hasta date)  invoker  anon=false  auth=false
 funcion  interno.pizarras_de_sala_validas(p jsonb)  invoker  anon=true  auth=true
 funcion  interno.plantillas_casa_tope()  definer  anon=false  auth=false
@@ -3631,6 +3756,8 @@ funcion  interno.puntos_para_rango(p_alumno uuid)  definer  anon=false  auth=fal
 funcion  interno.purgar_auditoria()  definer  anon=false  auth=false
 funcion  interno.rango_al_entregar()  definer  anon=false  auth=false
 funcion  interno.rango_al_ganar()  definer  anon=false  auth=false
+funcion  interno.rango_anterior(p_rango text)  invoker  anon=false  auth=false
+funcion  interno.rango_por_verificar(p_alumno uuid)  definer  anon=false  auth=false
 funcion  interno.rango_siguiente(p_rango text)  invoker  anon=false  auth=false
 funcion  interno.relevo_a_quien_le_toca(p_relevo uuid, p_fen text, p_jugadas integer)  definer  anon=false  auth=false
 funcion  interno.repertorio_coherente()  definer  anon=false  auth=false
@@ -3645,10 +3772,13 @@ funcion  interno.segundos_para_reclamar()  invoker  anon=false  auth=false
 funcion  interno.segundos_utiles(p_vistos int4multirange, p_sin_clase int4multirange, p_duracion integer)  invoker  anon=false  auth=false
 funcion  interno.segundos_vistos(p_tramos int4multirange)  invoker  anon=false  auth=false
 funcion  interno.seminario_admitido_en()  definer  anon=false  auth=true
+funcion  interno.seminario_material_mio(p_producto text)  definer  anon=false  auth=true
 funcion  interno.seminario_mia_abierta(p_sala uuid)  definer  anon=false  auth=false
 funcion  interno.seminario_mis_salas()  definer  anon=false  auth=true
 funcion  interno.seminario_puede_pedir(p_sala uuid, p_persona uuid)  definer  anon=false  auth=false
 funcion  interno.seminario_puedo_instruir()  definer  anon=false  auth=false
+funcion  interno.seminarios_mios()  definer  anon=false  auth=true
+funcion  interno.seminarios_tocar()  invoker  anon=false  auth=false
 funcion  interno.sesiones_de_supervisados()  definer  anon=false  auth=true
 funcion  interno.subgrupo_del_equipo_al_dia(p_equipo uuid, p_profesor uuid)  definer  anon=false  auth=false
 funcion  interno.supervisados_de(p_supervisor uuid)  definer  anon=false  auth=false
@@ -3700,6 +3830,8 @@ funcion  marcar_vision(p_persona uuid, p_vision text)  definer  anon=false  auth
 funcion  mate_estado(p_item uuid, p_alumno uuid)  definer  anon=false  auth=false
 funcion  mate_registrar(p_item uuid, p_alumno uuid, p_fen_antes text, p_fen_despues text, p_jugada jsonb, p_posicion text, p_resultado text)  definer  anon=false  auth=false
 funcion  material_compartir(p_producto text, p_persona uuid, p_academia uuid, p_todos boolean, p_compartir boolean)  definer  anon=false  auth=true
+funcion  material_compartir_alumno(p_producto text, p_alumno uuid, p_compartir boolean)  definer  anon=false  auth=true
+funcion  material_mis_alumnos(p_producto text)  definer  anon=false  auth=true
 funcion  mediciones_de_partidas(p_dias integer)  definer  anon=false  auth=true
 funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_hasta timestamp with time zone)  definer  anon=false  auth=true
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
@@ -3715,6 +3847,10 @@ funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  metropolitano_drive_leer()  definer  anon=false  auth=false
+funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=true
+funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
+funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_equipo_ver()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_configurar(p_camas integer)  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_estado()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
@@ -3725,6 +3861,10 @@ funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_menu_quitar(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_menu_ver()  definer  anon=true  auth=true
 funcion  metropolitano_mi_inscripcion(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_org_avance(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  auth=true
+funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
+funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio numeric, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
@@ -3732,6 +3872,11 @@ funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_asignar(p_id text, p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_externo(p_id text, p_externo text, p_detalle text)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_guardar(p jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -3809,11 +3954,15 @@ funcion  pareo_provincia(p_lugar text)  invoker  anon=true  auth=true
 funcion  pareo_ranking(p_anio integer, p_orden text, p_categoria text, p_institucion text)  invoker  anon=true  auth=true
 funcion  pareo_reportar_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  pareo_resultados()  invoker  anon=true  auth=true
+funcion  pareo_sumar_visita(p_torneo uuid, p_origen text)  definer  anon=true  auth=true
 funcion  pareo_suscribir(p_correo text, p_nombre text, p_ident text, p_token_hash text, p_vence timestamp with time zone)  definer  anon=false  auth=false
 funcion  pareo_suscribir_push(p_endpoint text, p_p256dh text, p_auth text, p_nombre text, p_ident text)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_push_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_torneos_de(p_nombre text, p_ident text)  invoker  anon=true  auth=true
+funcion  pareo_visitas_detalle(p_torneo uuid)  definer  anon=false  auth=true
+funcion  pareo_visitas_total(p_torneo uuid)  definer  anon=true  auth=true
+funcion  partida_alumno_analizar(p_partida uuid)  definer  anon=false  auth=true
 funcion  personas_con_dos_pasos()  definer  anon=false  auth=true
 funcion  personas_para_ver_como()  definer  anon=false  auth=true
 funcion  plan_compartido_conmigo(p_plan uuid)  definer  anon=true  auth=true
@@ -3912,6 +4061,7 @@ funcion  respuestas_reveladas_practica(p_envio text)  definer  anon=false  auth=
 funcion  respuestas_satisfaccion(p_desde date, p_hasta date, p_profesor uuid, p_solo_se_van boolean)  invoker  anon=false  auth=true
 funcion  resultados_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  resumen_de_la_clase(p_clase uuid)  invoker  anon=false  auth=true
+funcion  resumen_de_las_clases(p_clases uuid[])  invoker  anon=false  auth=true
 funcion  resumen_del_mes(p_profesor uuid)  invoker  anon=false  auth=true
 funcion  resumen_encuesta_curso(p_encuesta uuid)  invoker  anon=false  auth=true
 funcion  resumen_profesores_supervisados(p_periodo date)  definer  anon=false  auth=true
@@ -3958,6 +4108,9 @@ funcion  seminario_responder(p_sala uuid, p_pregunta_id text, p_opcion integer) 
 funcion  seminario_respuestas_de(p_sala uuid, p_pregunta_id text)  definer  anon=false  auth=true
 funcion  seminario_revelar(p_sala uuid, p_correcta integer)  definer  anon=false  auth=true
 funcion  seminario_salas_para_mi()  definer  anon=false  auth=true
+funcion  seminarios_acceso_dar(p_seminario uuid, p_persona uuid, p_hasta date, p_nota text)  definer  anon=false  auth=true
+funcion  seminarios_acceso_quitar(p_seminario uuid, p_persona uuid)  definer  anon=false  auth=true
+funcion  seminarios_inscritos_de(p_seminario uuid)  definer  anon=false  auth=true
 funcion  sesion_de_supervisado(p_sesion uuid)  definer  anon=false  auth=true
 funcion  set_cuentas_del_supervisor(p_supervisor uuid, p_cuentas uuid[])  definer  anon=false  auth=true
 funcion  set_niveles_academia(p_academia uuid, p_niveles jsonb)  definer  anon=false  auth=true
@@ -3995,6 +4148,7 @@ funcion  trofeos_de(p_alumno uuid)  definer  anon=false  auth=true
 funcion  uuid_seguro(p_texto text)  invoker  anon=false  auth=true
 funcion  validar_marca_training_progress()  definer  anon=false  auth=false
 funcion  ventajas_perdidas(p_clase uuid)  invoker  anon=false  auth=true
+funcion  ventajas_perdidas_de_las_clases(p_clases uuid[])  invoker  anon=false  auth=true
 funcion  ventajas_perdidas_del_mes(p_profesor uuid)  invoker  anon=false  auth=true
 funcion  vigilar_base()  definer  anon=false  auth=false
 politica  Ejercicios Lichess  Ejercicios Lichess: lectura publica  SELECT
@@ -4221,6 +4375,7 @@ politica  desafios  desafios_insert  INSERT
 politica  desafios  desafios_select  SELECT
 politica  desafios  desafios_update  UPDATE
 politica  desafios  verificacion_en_dos_pasos  ALL  restrictiva
+politica  diagnostico_asesores  diagnostico_asesores_ver  SELECT
 politica  diagnosticos_publicos  diagnosticos_publicos_insert  INSERT
 politica  diagnosticos_publicos  diagnosticos_publicos_select  SELECT
 politica  diagnosticos_publicos  diagnosticos_publicos_update  UPDATE
@@ -4242,6 +4397,9 @@ politica  entrenador_ia_personas  entrenador_ia_personas_ver  SELECT
 politica  entreno_pedidos  entreno_pedidos_inserta_profe  INSERT
 politica  entreno_pedidos  entreno_pedidos_lee  SELECT
 politica  entreno_pedidos  verificacion_en_dos_pasos  ALL  restrictiva
+politica  entreno_repasos  entreno_repasos_exige_acceso_ins  INSERT  restrictiva
+politica  entreno_repasos  entreno_repasos_insert_own  INSERT
+politica  entreno_repasos  entreno_repasos_select  SELECT
 politica  equipo_alumnos  equipo_alumnos_select  SELECT
 politica  equipo_entrenadores  equipo_entrenadores_select  SELECT
 politica  equipos  equipos_select  SELECT
@@ -4336,11 +4494,14 @@ politica  mensajes_casa  mensajes_casa_delete  DELETE
 politica  mensajes_casa  mensajes_casa_insert  INSERT
 politica  mensajes_casa  mensajes_casa_select  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
+politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
+politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
+politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -4370,6 +4531,7 @@ politica  pareo_organizadores  pareo_organizadores_lectura  SELECT
 politica  pareo_publicados  pareo_publicados_lectura_publica  SELECT
 politica  pareo_reportes  pareo_reportes_admin  SELECT
 politica  pareo_solicitudes_sello  pareo_solicitudes_sello_admin  SELECT
+politica  partidas_alumno  partidas_alumno_lee  SELECT
 politica  partidas_revision  partidas_revision_select  SELECT
 politica  partidas_torneo  partidas_torneo_anota  INSERT
 politica  partidas_torneo  partidas_torneo_borra  DELETE
@@ -4541,13 +4703,22 @@ politica  selecciones_arbitraje  selecciones_arbitraje_borrar  DELETE
 politica  selecciones_arbitraje  selecciones_arbitraje_cambiar  UPDATE
 politica  selecciones_arbitraje  selecciones_arbitraje_crear  INSERT
 politica  selecciones_arbitraje  selecciones_arbitraje_ver  SELECT
+politica  seminario_clases  seminario_clases_admin_alta  INSERT
+politica  seminario_clases  seminario_clases_admin_baja  DELETE
+politica  seminario_clases  seminario_clases_admin_cambio  UPDATE
+politica  seminario_clases  seminario_clases_ver  SELECT
 politica  seminario_examenes  seminario_examenes_ver  SELECT
+politica  seminario_inscritos  seminario_inscritos_ver  SELECT
 politica  seminario_participantes  seminario_participantes_ver  SELECT
 politica  seminario_participantes  verificacion_en_dos_pasos  ALL  restrictiva
 politica  seminario_respuestas  seminario_respuestas_ver  SELECT
 politica  seminario_respuestas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  seminario_salas  seminario_salas_ver  SELECT
 politica  seminario_salas  verificacion_en_dos_pasos  ALL  restrictiva
+politica  seminarios  seminarios_admin_alta  INSERT
+politica  seminarios  seminarios_admin_baja  DELETE
+politica  seminarios  seminarios_admin_cambio  UPDATE
+politica  seminarios  seminarios_ver  SELECT
 politica  solicitudes_academia  solicitudes_academia_select  SELECT
 politica  solicitudes_academia  solicitudes_academia_update  UPDATE
 politica  subgrupo_alumnos  subgrupo_alumnos_delete  DELETE
@@ -4680,6 +4851,7 @@ trigger  diagnosticos_publicos  diagnosticos_publicos_avisa
 trigger  diagnosticos_publicos  diagnosticos_publicos_supervisor
 trigger  entrenador_ia_personas  auditar
 trigger  entreno_pedidos  entreno_pedido_de_la_base
+trigger  entreno_repasos  entreno_repasos_fijar
 trigger  equipo_alumnos  auditar
 trigger  equipo_alumnos  equipo_alumnos_subgrupo
 trigger  equipo_entrenadores  auditar
@@ -4713,6 +4885,7 @@ trigger  licencias_herramientas  auditar
 trigger  material_compartido  auditar
 trigger  mensajes_casa  mensajes_casa_al_crear
 trigger  metropolitano_codigos  auditar
+trigger  metropolitano_equipo  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
@@ -4720,6 +4893,7 @@ trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa
 trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
+trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
 trigger  notas_alumno  notas_alumno_clase_propia
 trigger  notas_alumno  notas_alumno_proteger
@@ -4769,7 +4943,10 @@ trigger  repertorio  repertorio_coherente
 trigger  retos_ejercicios  retos_ejercicios_tope
 trigger  salas_torneo  salas_torneo_sello
 trigger  saved_games  saved_games_ligar_a_la_clase
+trigger  seminario_clases  tocar
+trigger  seminario_inscritos  auditar
 trigger  seminario_participantes  auditar
+trigger  seminarios  tocar
 trigger  supervisor_cuentas  auditar
 trigger  suscripciones  auditar
 trigger  taller_practicas  auditar
@@ -5053,6 +5230,8 @@ indice  desafios  desafios_para_pendiente
 indice  desafios  desafios_pkey
 indice  desafios  desafios_room_id_fk
 indice  desempates_cache  desempates_cache_pkey
+indice  diagnostico_asesores  diagnostico_asesores_persona_idx
+indice  diagnostico_asesores  diagnostico_asesores_pkey
 indice  diagnostico_items  diagnostico_items_pkey
 indice  diagnostico_sesiones  diagnostico_sesiones_pkey
 indice  diagnostico_sesiones  diagnostico_sesiones_user_idx
@@ -5090,6 +5269,9 @@ indice  entrenador_ia_personas  entrenador_ia_personas_pkey
 indice  entreno_pedidos  entreno_pedidos_clase
 indice  entreno_pedidos  entreno_pedidos_pkey
 indice  entreno_pedidos  entreno_pedidos_profe
+indice  entreno_repasos  entreno_repasos_alumno_dia
+indice  entreno_repasos  entreno_repasos_pkey
+indice  entreno_repasos  entreno_repasos_uno_por_dia
 indice  equipo_alumnos  equipo_alumnos_alumno_idx
 indice  equipo_alumnos  equipo_alumnos_pkey
 indice  equipo_entrenadores  equipo_entrenadores_pkey
@@ -5227,6 +5409,7 @@ indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
+indice  metropolitano_equipo  metropolitano_equipo_pkey
 indice  metropolitano_hospedaje  metropolitano_hospedaje_pkey
 indice  metropolitano_inscripciones  metropolitano_inscripciones_numero_key
 indice  metropolitano_inscripciones  metropolitano_inscripciones_pkey
@@ -5239,7 +5422,13 @@ indice  metropolitano_inscripciones  metropolitano_una_placa
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
 indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
+indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
+indice  metropolitano_tareas  metropolitano_tareas_pkey
+indice  metropolitano_tareas  metropolitano_tareas_responsable
+indice  metropolitano_tareas_historial  metropolitano_historial_persona
+indice  metropolitano_tareas_historial  metropolitano_historial_tarea
+indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre
@@ -5272,6 +5461,8 @@ indice  pareo_avisos_push_enviados  pareo_avisos_push_enviados_pkey
 indice  pareo_avisos_push_enviados  pareo_avisos_push_enviados_torneo_idx
 indice  pareo_cola  pareo_cola_asignacion_idx
 indice  pareo_cola  pareo_cola_codigo_idx
+indice  pareo_cola  pareo_cola_organizacion_idx
+indice  pareo_cola  pareo_cola_partida_una
 indice  pareo_cola  pareo_cola_pkey
 indice  pareo_cola  pareo_cola_publicado_idx
 indice  pareo_moderaciones  pareo_moderaciones_cuando_idx
@@ -5300,11 +5491,16 @@ indice  pareo_suscripciones_push  pareo_suscripciones_push_clave_idx
 indice  pareo_suscripciones_push  pareo_suscripciones_push_ident_idx
 indice  pareo_suscripciones_push  pareo_suscripciones_push_pkey
 indice  pareo_suscripciones_push  pareo_suscripciones_push_una
+indice  pareo_visitas  pareo_visitas_pkey
 indice  partida_latidos  partida_latidos_pkey
 indice  partida_latidos  partida_latidos_user_id_fk
 indice  partida_mediciones  partida_mediciones_actualizado_en
 indice  partida_mediciones  partida_mediciones_pkey
 indice  partida_mediciones  partida_mediciones_user_id_fk
+indice  partidas_alumno  partidas_alumno_alumno_fecha
+indice  partidas_alumno  partidas_alumno_alumno_id_origen_key
+indice  partidas_alumno  partidas_alumno_estudio
+indice  partidas_alumno  partidas_alumno_pkey
 indice  partidas_revision  partidas_revision_pkey
 indice  partidas_torneo  partidas_torneo_alumno
 indice  partidas_torneo  partidas_torneo_pkey
@@ -5466,12 +5662,18 @@ indice  saved_games  saved_games_pkey
 indice  seleccion_cache  seleccion_cache_pkey
 indice  selecciones_arbitraje  selecciones_arbitraje_creada_por_idx
 indice  selecciones_arbitraje  selecciones_arbitraje_pkey
+indice  seminario_clases  seminario_clases_pkey
+indice  seminario_clases  seminario_clases_seminario_id_orden_key
+indice  seminario_clases  seminario_clases_seminario_idx
 indice  seminario_examenes  seminario_examenes_pkey
+indice  seminario_inscritos  seminario_inscritos_persona_idx
+indice  seminario_inscritos  seminario_inscritos_pkey
 indice  seminario_participantes  seminario_participantes_arbitro_idx
 indice  seminario_participantes  seminario_participantes_pkey
 indice  seminario_respuestas  seminario_respuestas_pkey
 indice  seminario_salas  seminario_salas_pkey
 indice  seminario_salas  seminario_salas_una_abierta_por_instructor
+indice  seminarios  seminarios_pkey
 indice  solicitudes_academia  solicitudes_academia_pkey
 indice  solicitudes_academia  solicitudes_academia_revisado_por_fk
 indice  subgrupo_alumnos  subgrupo_alumnos_pkey
@@ -6076,6 +6278,7 @@ grant  desafios  authenticated  SELECT
 grant  desafios  authenticated  TRIGGER
 grant  desafios  authenticated  TRUNCATE
 grant  desafios  authenticated  UPDATE
+grant  diagnostico_asesores  authenticated  SELECT
 grant  diagnostico_items  anon  DELETE
 grant  diagnostico_items  anon  INSERT
 grant  diagnostico_items  anon  REFERENCES
@@ -6136,6 +6339,13 @@ grant  encuestas_curso  authenticated  SELECT
 grant  encuestas_curso  authenticated  UPDATE
 grant  encuestas_profesor  authenticated  SELECT
 grant  entrenador_ia_personas  authenticated  SELECT
+grant  entreno_constancia  authenticated  DELETE
+grant  entreno_constancia  authenticated  INSERT
+grant  entreno_constancia  authenticated  REFERENCES
+grant  entreno_constancia  authenticated  SELECT
+grant  entreno_constancia  authenticated  TRIGGER
+grant  entreno_constancia  authenticated  TRUNCATE
+grant  entreno_constancia  authenticated  UPDATE
 grant  entreno_pedidos  anon  DELETE
 grant  entreno_pedidos  anon  INSERT
 grant  entreno_pedidos  anon  REFERENCES
@@ -6150,6 +6360,13 @@ grant  entreno_pedidos  authenticated  SELECT
 grant  entreno_pedidos  authenticated  TRIGGER
 grant  entreno_pedidos  authenticated  TRUNCATE
 grant  entreno_pedidos  authenticated  UPDATE
+grant  entreno_repasos  authenticated  DELETE
+grant  entreno_repasos  authenticated  INSERT
+grant  entreno_repasos  authenticated  REFERENCES
+grant  entreno_repasos  authenticated  SELECT
+grant  entreno_repasos  authenticated  TRIGGER
+grant  entreno_repasos  authenticated  TRUNCATE
+grant  entreno_repasos  authenticated  UPDATE
 grant  equipo_alumnos  anon  DELETE
 grant  equipo_alumnos  anon  INSERT
 grant  equipo_alumnos  anon  REFERENCES
@@ -6402,6 +6619,7 @@ grant  mensajes_casa  authenticated  REFERENCES
 grant  mensajes_casa  authenticated  SELECT
 grant  mensajes_casa  authenticated  TRIGGER
 grant  metropolitano_codigos  authenticated  SELECT
+grant  metropolitano_equipo  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
 grant  metropolitano_inscripciones  authenticated  SELECT
@@ -6410,6 +6628,8 @@ grant  metropolitano_inscripciones  authenticated  TRUNCATE
 grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
+grant  metropolitano_tareas  authenticated  SELECT
+grant  metropolitano_tareas_historial  authenticated  SELECT
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT
 grant  misiones_secretas  anon  REFERENCES
@@ -6465,6 +6685,7 @@ grant  pareo_nube_torneos  authenticated  SELECT
 grant  pareo_nube_torneos  authenticated  UPDATE
 grant  pareo_reportes  authenticated  SELECT
 grant  pareo_solicitudes_sello  authenticated  SELECT
+grant  partidas_alumno  authenticated  SELECT
 grant  partidas_revision  authenticated  REFERENCES
 grant  partidas_revision  authenticated  SELECT
 grant  partidas_revision  authenticated  TRIGGER
@@ -6862,10 +7083,19 @@ grant  selecciones_arbitraje  authenticated  DELETE
 grant  selecciones_arbitraje  authenticated  INSERT
 grant  selecciones_arbitraje  authenticated  SELECT
 grant  selecciones_arbitraje  authenticated  UPDATE
+grant  seminario_clases  authenticated  DELETE
+grant  seminario_clases  authenticated  INSERT
+grant  seminario_clases  authenticated  SELECT
+grant  seminario_clases  authenticated  UPDATE
 grant  seminario_examenes  authenticated  SELECT
+grant  seminario_inscritos  authenticated  SELECT
 grant  seminario_participantes  authenticated  SELECT
 grant  seminario_respuestas  authenticated  SELECT
 grant  seminario_salas  authenticated  SELECT
+grant  seminarios  authenticated  DELETE
+grant  seminarios  authenticated  INSERT
+grant  seminarios  authenticated  SELECT
+grant  seminarios  authenticated  UPDATE
 grant  solicitudes_academia  anon  DELETE
 grant  solicitudes_academia  anon  INSERT
 grant  solicitudes_academia  anon  REFERENCES

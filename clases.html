@@ -279,6 +279,33 @@
                  del taller» en docs/decisiones/paneles.md. -->
             <section id="horas-taller" hidden aria-labelledby="horas-taller-titulo" class="mb-8 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 md:p-6"></section>
 
+            <!-- ===== Para practicar (panel de taller) =====
+                 Lo que los asesores practican solos, cuando quieran: el reloj de
+                 la clase (reloj-practica.html, js/reloj-practica.js), el diagnóstico
+                 del curso (diagnostico-asesores.html) y el torneo de práctica de la
+                 Sesión 6 en Pareo Integral (nunca se publica). Se
+                 ve solo con el panel de taller (pintarPanelTaller en js/clases.js).
+                 Ver «El reloj de práctica, fuera de la clase» en
+                 docs/decisiones/clase-en-vivo.md. -->
+            <section id="practicas-taller" hidden aria-labelledby="practicas-taller-titulo" class="mb-8 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 md:p-6">
+                <h2 id="practicas-taller-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white mb-1">Para practicar</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-4">Las herramientas del taller, para practicar solo cuando quieras.</p>
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <a id="practica-reloj" href="reloj-practica.html" class="flex items-start gap-3 rounded-xl border border-brand-200 dark:border-brand-700 p-4 hover:bg-brand-50 dark:hover:bg-brand-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        <span class="text-3xl" aria-hidden="true">⏱️</span>
+                        <span><span class="block font-semibold text-brand-800 dark:text-white">Reloj de práctica</span><span class="block text-sm text-brand-600 dark:text-brand-300">Configurar el reloj, ponerlo en marcha y corregirlo como la persona árbitra, con retos y situaciones de jugada ilegal.</span></span>
+                    </a>
+                    <a id="practica-diagnostico" href="diagnostico-asesores.html" class="flex items-start gap-3 rounded-xl border border-brand-200 dark:border-brand-700 p-4 hover:bg-brand-50 dark:hover:bg-brand-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        <span class="text-3xl" aria-hidden="true">🩺</span>
+                        <span><span class="block font-semibold text-brand-800 dark:text-white">Diagnóstico del curso</span><span class="block text-sm text-brand-600 dark:text-brand-300">Cinco preguntas básicas de cada clase, para ver qué dominas y qué conviene repasar. Al final, la respuesta de cada una y por qué.</span></span>
+                    </a>
+                    <a id="practica-pareo" href="pareo.html#practica=regional-alajuela-c-abierto" class="flex items-start gap-3 rounded-xl border border-brand-200 dark:border-brand-700 p-4 hover:bg-brand-50 dark:hover:bg-brand-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        <span class="text-3xl" aria-hidden="true">♟️</span>
+                        <span><span class="block font-semibold text-brand-800 dark:text-white">Torneo de práctica en Pareo Integral</span><span class="block text-sm text-brand-600 dark:text-brand-300">Carga las listas de tu regional.</span></span>
+                    </a>
+                </div>
+            </section>
+
             <!-- ===== Hoy te toca (solo alumno) =====
                  UNA tarjeta con lo que da ganas de volver: la meta del día y la
                  racha, lo que toca hoy (repasos vencidos, lo que quedó a medias)

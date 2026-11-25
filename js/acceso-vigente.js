@@ -491,6 +491,13 @@
     });
   }
 
+  /* Las páginas que no son de la Academia aunque exijan sesión: su acceso lo
+     decide su propia tabla (la RLS), no el paquete de la Academia. Ahí no se
+     tapa nada y la cuenta de árbitro se queda. Hoy, la de un seminario de
+     arbitraje (seminario.html: la ve quien está en seminario_inscritos). Ver
+     «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md. */
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html"]);
+
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
   }
@@ -511,10 +518,10 @@
         const sep = document.querySelector("#migas li:first-child > span[aria-hidden]");
         if (sep) sep.remove();
       } else {
-        migaPanel.textContent = "Mis herramientas";
+        migaPanel.textContent = "Panel de arbitraje";
       }
     }
-    if (aqui === "arbitro.html") return;
+    if (aqui === "arbitro.html" || FUERA_DE_LA_ACADEMIA.has(aqui)) return;
     const H = await cargarLista(base);
     const deHerramientas = new Set(((H && H.LISTA) || [])
       .map((h) => String(h.href || "").split(/[?#]/)[0].split("/").pop())
@@ -551,6 +558,9 @@
       await alPanelDelArbitro();
       return;
     }
+
+    // Una página con su propio acceso: ni aviso ni tapa.
+    if (FUERA_DE_LA_ACADEMIA.has(paginaActual())) return;
 
     // Cobros: la cuenta de la familia decide (mi_acceso() dice «cobro»).
     if (a.motivo === "cobro") {

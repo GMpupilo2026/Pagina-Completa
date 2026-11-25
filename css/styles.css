@@ -1529,6 +1529,89 @@ html.adaptive-mode .vc-tablero { width: min(calc(100vw - 3rem), 60vh); }
 .herramientas-en-grande #grandes-abrir-btn { display: none; }
 .dark .proyector-contenido > aside.herramientas-en-grande { background: rgb(0 0 0 / 0.6); }
 html.con-herramientas-en-grande { overflow: hidden; }
+
+/* El riel de la clase en vivo (EN PRUEBA, js/clase-riel.js): solo cuando
+   <html> lleva .clase-riel, que lo pone únicamente a las cuentas de
+   vistas_en_prueba con «clase_riel». Sin esa clase, nada de esto aplica.
+   data-riel dice qué categoría está abierta ("" = ninguna: el tablero solo).
+   Lo que no es de la categoría abierta no se pinta; ningún nodo se mueve.
+   Estas listas dicen lo mismo que grupoDe() de js/clase-riel.js
+   (verificar-clase-riel.js compara las dos). Ver «El riel de la clase en
+   vivo (en prueba)» en docs/decisiones/clase-en-vivo.md. */
+.clase-riel-nav, .clase-riel-volver, .clase-riel-llamada-mas { display: none; }
+html.clase-riel .clase-riel-nav:not([hidden]) {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem;
+}
+html:not(.clase-riel) .clase-riel-volver:not([hidden]) { display: inline-block; }
+html.clase-riel .clase-riel-llamada-mas:not([hidden]) { display: block; }
+.clase-riel-nav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+    min-height: 3.25rem; padding: 0.375rem 0.125rem; border-radius: 0.625rem;
+    font-size: 0.6875rem; font-weight: 600; line-height: 1.15; text-align: center;
+    background: rgb(255 255 255); color: rgb(var(--c-brand-700, 36 59 83));
+    border: 1px solid rgb(var(--c-brand-200, 188 204 220)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.clase-riel-nav button:hover { border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.clase-riel-nav button:focus-visible,
+.clase-riel-volver:focus-visible,
+.clase-riel-llamada-mas:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.clase-riel-nav button[aria-pressed="true"] {
+    background: rgb(var(--c-brand-800, 36 59 83)); border-color: rgb(var(--c-brand-800, 36 59 83)); color: rgb(255 255 255);
+}
+.clase-riel-icono { font-size: 1.125rem; line-height: 1; }
+.clase-riel-nav .clase-riel-siempre { font-weight: 500; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .clase-riel-nav button { background: rgb(var(--c-brand-900, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .clase-riel-nav button[aria-pressed="true"] { background: rgb(var(--c-accent-500, 222 145 29)); border-color: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 16 42 67)); }
+.dark .clase-riel-nav .clase-riel-siempre { color: rgb(var(--c-brand-200, 188 204 220)); }
+.clase-riel-volver, .clase-riel-llamada-mas {
+    font-size: 0.75rem; font-weight: 600; padding: 0.375rem 0.75rem; border-radius: 0.5rem;
+    background: rgb(255 255 255); color: rgb(var(--c-brand-700, 36 59 83)); border: 1px solid rgb(var(--c-brand-200, 188 204 220));
+}
+.clase-riel-llamada-mas { width: 100%; min-height: 2.25rem; }
+.dark .clase-riel-volver, .dark .clase-riel-llamada-mas { background: rgb(var(--c-brand-800, 36 59 83)); color: rgb(255 255 255); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+
+/* Lo que se va a una categoría. */
+html.clase-riel #teacher-tabs,
+html.clase-riel #modo-sencillo-btn,
+html.clase-riel:not([data-riel="aperturas"]) #explorador-panel,
+html.clase-riel:not([data-riel="material"]) #teacher-toolbar,
+html.clase-riel:not([data-riel="plan"]) #plan-panel,
+html.clase-riel:not([data-riel="tactica"]) #tactics-panel,
+html.clase-riel:not([data-riel="entrenar"]) #tipos-panel,
+html.clase-riel:not([data-riel="preguntar"]) #question-panel,
+html.clase-riel:not([data-riel="practicar"]) #practice-panel,
+html.clase-riel:not([data-riel="alumnos"]) #students-panel > :not(#students-panel-titulo, #students-panel-titulo + p, #students-list, #sacados-caja, #notas-en-clase, #trofeos-en-clase),
+html.clase-riel:not([data-riel="llamada"]) :is(#llamada-pregunta, #llamada-ronda, #llamada-dictar, #llamada-marcar, #llamada-grupos, #llamada-grabar, #llamada-quien, #llamada-habla, #llamada-guia, #llamada-ptt-caja, #llamada-volumenes, #llamada-ajustes, #llamada-gente, #llamada-faltan),
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos label:has(#llamada-turno-tiempo),
+html.clase-riel:not([data-riel="llamada"]) #llamada > p:not([id]) { display: none !important; }
+/* Fuera de la llamada no queda nada debajo del tablero (pedido del dueño
+   el 25/11/2026): la caja sale con «🎧 Llamada» del riel, que trae el botón
+   para abrirla, o cuando el profe ya está dentro. */
+html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) { display: none !important; }
+html.clase-riel:not([data-riel="llamada"]) #llamada { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos-titulo { display: none; }
+html.clase-riel:not([data-riel="llamada"]) #llamada-turnos > .grid { grid-template-columns: minmax(0, 1fr); }
+/* Los tableros de los alumnos, con el riel, van arriba del tablero
+   (js/clase-riel.js, moverPractica): el espacio va debajo, no arriba. */
+html.clase-riel #practice-boards-section { margin-top: 0; margin-bottom: 1.5rem; }
+/* La lista de alumnos va debajo del panel abierto (debajo de 1440 px la
+   columna es una sola; arriba, los alumnos tienen la suya a la izquierda). */
+@media (max-width: 1439px), (max-height: 800px) {
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) { display: flex; flex-direction: column; gap: 1rem; }
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) > * { margin-top: 0; margin-bottom: 0; }
+    html.clase-riel #herramientas-profe:not(.herramientas-en-grande) > #students-panel { order: 1; }
+}
+/* En el monitor ancho: el riel, vertical, en una cuarta columna pegada al
+   panel. Los alumnos quedan a la izquierda, como siempre. */
+@media (min-width: 1440px) and (min-height: 801px) {
+    html.clase-riel:not(.modo-proyector):not(.modo-control) #app .proyector-contenido:has(> aside:not(.herramientas-en-grande) > #students-panel:not(.hidden)) {
+        grid-template-columns: 270px minmax(0, 1fr) 340px 76px;
+    }
+    html.clase-riel:not(.modo-proyector):not(.modo-control) #app .proyector-contenido > aside:not(.herramientas-en-grande):has(> #students-panel:not(.hidden)) > #clase-riel.clase-riel-nav {
+        grid-column: 4; grid-row: 1 / -1; align-self: start; position: sticky; top: 1rem;
+        grid-template-columns: minmax(0, 1fr); margin-bottom: 0;
+    }
+}
 .solo-tactil { display: none; }
 @media (pointer: coarse) {
     .solo-tactil { display: inline; }
@@ -2559,6 +2642,9 @@ html.dark .comparar-serie-3 { background: #199e70; }
 .pi-pl-firmas { margin-top: 0.75cm; }
 /* «Solo lo de los JDE» (pareo.html): esconde lo que un día de JDE no usa. */
 body.pi-modo-jde .pi-no-jde { display: none !important; }
+/* La práctica de un curso sin la licencia de Pareo Integral: solo ese torneo, sin la barra de los torneos guardados (pareo.html#practica=…). */
+/* Queda la lista (con solo los torneos de práctica, pintarLista) para pasar de uno a otro. */
+body.pi-solo-practica #pi-nuevo, body.pi-solo-practica #pi-mas, body.pi-solo-practica #pi-archivar-caja { display: none !important; }
 /* Imprimir todo de una ronda: la plantilla de la pared, en su propia hoja. */
 body.pi-imprimiendo-plantilla.pi-imprimiendo-firmas .pi-plantilla { break-after: page; }
 /* El enlace del adjunto con «Letra grande», para anotar desde una tableta. */
@@ -2588,6 +2674,8 @@ body.pi-imprimiendo-plantilla.pi-imprimiendo-firmas .pi-plantilla { break-after:
 .pi-diploma-texto { font-size: 1.15rem; margin-top: 0.4rem; }
 .pi-diploma-firmas { display: flex; justify-content: space-around; gap: 2rem; margin-top: 3rem; }
 .pi-diploma-firmas .pi-firma-linea { min-width: 16rem; }
+/* El logo de Ajedrez Integral al pie de cada diploma: a la vista, no como la marca de agua. */
+.pi-diploma-logo { display: block; width: 3.4cm; height: auto; margin: 1.5rem auto 0; }
 
 /* La barra al buscar el Elo Nacional (buscarEloNacional() en
    js/pareo/pagina.js): UNA sola llamada que puede tardar varios segundos y
@@ -3101,7 +3189,14 @@ body.pi-sorteo-abierto { overflow: hidden; }
    carteles, y todo lo de adentro se mide contra el cartel (cqh/cqw: container
    queries), así 1, 4, 8 o 12 por hoja salen bien sin un CSS para cada uno.
    Un cartel más ancho que alto pone «MESA» al lado del número. --color es el
-   elegido: blanco sobre él y él sobre blanco pasan AA (lo mide
+   de la franja y --color-n el del número (de la misma lista; de entrada, el
+   mismo), --letra-n la letra del número (de css/fuentes.css) y --escala-n
+   cuánto del tamaño automático (0,7 a 1,15), --color-cat el de la categoría
+   (de la misma lista; de entrada, el de la franja), --fondo el del cartel (blanco o
+   un tono claro: cada color sobre cada fondo pasa AA), con un tope de alto (54cqh
+   encima de «MESA», 64cqh al lado) para que «Muy grande» no pise la franja
+   ni el pie: blanco sobre
+   cada color y cada color sobre blanco pasan AA (lo mide
    verificar-pareo-numeros-mesa.js). La raya dorada de la franja es adorno:
    no lleva texto. */
 @page numeros { size: letter; margin: 6mm; }
@@ -3109,7 +3204,7 @@ body.pi-sorteo-abierto { overflow: hidden; }
   grid-auto-rows: calc((279.4mm - 12mm - 1mm) / var(--filas)); break-after: page; color: #000;
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pi-numeros-hoja:last-child { break-after: auto; }
-.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: #fff; }
+.pi-numero { container-type: size; display: flex; flex-direction: column; overflow: hidden; border: 1px dashed #9fb3c8; background: var(--fondo, #fff); }
 .pi-numero-cab { display: flex; align-items: center; gap: 3cqw; padding: 2.2cqh 4cqw; background: var(--color); color: #fff;
   border-bottom: max(2px, 1.6cqh) solid #f0b429; }
 .pi-numero-logo { height: 14cqh; width: 14cqh; max-width: 18cqw; max-height: 18cqw; object-fit: contain; background: #fff; border-radius: 18%; padding: 1.2cqh; flex: none; }
@@ -3117,14 +3212,19 @@ body.pi-sorteo-abierto { overflow: hidden; }
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pi-numero-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pi-numero-mesa { margin: 0; font-weight: 800; letter-spacing: 0.3em; padding-left: 0.3em; text-transform: uppercase; color: var(--color); font-size: min(8cqh, 7cqw); }
-.pi-numero-n { margin: 0; font-family: Merriweather, Georgia, serif; font-weight: 700; line-height: 0.95; color: var(--color); font-size: min(50cqh, 44cqw); }
+.pi-numero-n { margin: 0; font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; line-height: 0.95; color: var(--color-n, var(--color)); font-size: min(calc(min(50cqh, 44cqw) * var(--escala-n, 1)), 54cqh); }
 @container (min-aspect-ratio: 13 / 10) {
   .pi-numero-cuerpo { flex-direction: row; gap: 5cqw; }
-  .pi-numero-n { font-size: min(56cqh, 32cqw); }
+  .pi-numero-n { font-size: min(calc(min(56cqh, 32cqw) * var(--escala-n, 1)), 64cqh); }
 }
 .pi-numero-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 2cqw; padding: 0 4cqw 2.4cqh; min-height: 15cqh; }
-.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
+.pi-numero-cat { margin: 0; font-weight: 700; color: var(--color-cat, var(--color)); font-size: min(7cqh, 5.5cqw); overflow-wrap: anywhere; }
 .pi-numero-ai { height: 15cqh; max-width: 22cqw; object-fit: contain; flex: none; }
+/* La muestra de la ventana: «MESA 12» con la letra y el color elegidos. */
+.pi-numeros-muestra { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.4rem 0.8rem; border-radius: 0.5rem; background: var(--fondo, #fff); border: 1px solid #bcccdc; }
+.pi-numeros-muestra-mesa { font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.85rem; color: var(--color); }
+.pi-numeros-muestra-cat { margin-left: auto; font-weight: 700; font-size: 0.95rem; color: var(--color-cat, var(--color)); }
+.pi-numeros-muestra-n { font-family: var(--letra-n, Merriweather, Georgia, serif); font-weight: 700; font-size: calc(2.6rem * var(--escala-n, 1)); line-height: 1; color: var(--color-n, var(--color)); }
 @media print {
   /* El logo de Ajedrez Integral ya va en cada cartel: la marca del centro de
      la hoja caería encima de un número. */
@@ -3685,3 +3785,58 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 @media (prefers-reduced-motion: reduce) { .interruptor, .interruptor::before { transition: none; } }
 
 /*! rev bfb5bbb0d2d82f9f */
+
+/* ===== La historia del ajedrez (historia-ajedrez.html, js/historia-ajedrez.js) =====
+   Texto largo para leer: renglones cortos (máx. 70 caracteres), interlineado
+   amplio y los colores de siempre (brand-800 sobre blanco, brand-100 sobre
+   brand-950), que ya están medidos para WCAG AA. */
+.historia-parrafo { margin-top: 0.9rem; max-width: 70ch; line-height: 1.75; font-size: 1.05rem; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-parrafo { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace { color: rgb(var(--c-brand-700, 51 78 104)); text-decoration: underline; text-underline-offset: 2px; border-radius: 0.25rem; }
+.historia-enlace:hover { text-decoration: none; }
+.dark .historia-enlace { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-enlace:focus-visible, .historia-partida:focus-visible, .historia-partidas-resumen:focus-visible,
+.historia-boton-dar:focus-visible, .historia-boton-quitar:focus-visible { outline: 3px solid rgb(var(--c-accent-500, 222 145 29)); outline-offset: 2px; }
+.historia-indice, .historia-campeones { border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; padding: 1.1rem 1.25rem; }
+.dark .historia-indice, .dark .historia-campeones { border-color: rgb(var(--c-brand-700, 51 78 104)); background: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-campeon { display: flex; gap: 0.5rem; line-height: 1.5; }
+.historia-campeon-n { min-width: 1.8rem; font-weight: 700; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-campeon-n { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-tomo { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 3px solid rgb(var(--c-accent-500, 222 145 29)); }
+.historia-capitulo { margin-top: 2.5rem; scroll-margin-top: 6rem; }
+.historia-figura { margin-top: 0.25rem; font-weight: 600; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-figura { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-recordar { margin-top: 1.1rem; max-width: 70ch; border-left: 4px solid rgb(var(--c-accent-500, 222 145 29)); background: rgb(var(--c-brand-100, 217 226 236) / 0.6); border-radius: 0 0.5rem 0.5rem 0; padding: 0.8rem 1rem; line-height: 1.6; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-recordar { background: rgb(var(--c-brand-900, 16 42 67)); color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-recordar-titulo { font-weight: 700; margin-bottom: 0.3rem; }
+.historia-partidas { margin-top: 1.1rem; }
+.historia-partidas-resumen { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem 0.9rem; border-radius: 0.5rem; font-weight: 600; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-partidas-resumen { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-seccion { margin-top: 1rem; font-weight: 700; font-size: 0.95rem; color: rgb(var(--c-brand-700, 51 78 104)); }
+.dark .historia-seccion { color: rgb(var(--c-brand-100, 217 226 236)); }
+.historia-lista { margin-top: 0.4rem; display: grid; gap: 0.35rem; }
+.historia-partida { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 0.1rem; min-height: 44px; padding: 0.45rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; color: rgb(var(--c-brand-800, 36 59 83)); }
+.historia-partida:hover { border-color: rgb(var(--c-accent-500, 222 145 29)); }
+.historia-partida[aria-pressed="true"] { border-color: rgb(var(--c-accent-500, 222 145 29)); box-shadow: inset 4px 0 0 rgb(var(--c-accent-500, 222 145 29)); }
+.dark .historia-partida { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); color: #fff; }
+.historia-partida-nombre { font-weight: 600; }
+.historia-partida-detalle { font-size: 0.85rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-partida-detalle { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado { margin-top: 2rem; }
+@media (min-width: 1024px) { .historia-lado { margin-top: 0; position: sticky; top: 6.5rem; align-self: start; max-height: calc(100vh - 7.5rem); overflow-y: auto; } }
+.historia-lado-ayuda { font-size: 0.9rem; color: rgb(var(--c-brand-600, 72 101 129)); }
+.dark .historia-lado-ayuda { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-lado .historia-visor ~ .historia-lado-ayuda, .historia-lado:has(.historia-visor) .historia-lado-ayuda { display: none; }
+.historia-visor { margin: 0.75rem 0 1rem; padding: 0.9rem; border-radius: 0.75rem; border: 1px solid rgb(var(--c-brand-200, 188 204 220)); background: #fff; }
+.dark .historia-visor { background: rgb(var(--c-brand-900, 16 42 67)); border-color: rgb(var(--c-brand-700, 51 78 104)); }
+.historia-alumnos { display: grid; gap: 0.35rem; max-height: 22rem; overflow-y: auto; }
+.historia-alumno { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: rgb(var(--c-brand-50, 240 244 248)); }
+.dark .historia-alumno { background: rgb(var(--c-brand-950, 10 25 41)); }
+.historia-alumno-nombre { font-size: 0.95rem; }
+.historia-alumno-grupo { color: rgb(var(--c-brand-600, 72 101 129)); font-size: 0.85rem; }
+.dark .historia-alumno-grupo { color: rgb(var(--c-brand-200, 188 204 220)); }
+.historia-boton-dar, .historia-boton-quitar { flex-shrink: 0; min-height: 36px; padding: 0.3rem 0.8rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.historia-boton-dar { background: rgb(var(--c-accent-500, 222 145 29)); color: rgb(var(--c-brand-900, 16 42 67)); }
+.historia-boton-quitar { background: transparent; border: 1px solid rgb(var(--c-brand-300, 159 179 200)); color: rgb(var(--c-brand-800, 36 59 83)); }
+.dark .historia-boton-quitar { color: #fff; border-color: rgb(var(--c-brand-600, 72 101 129)); }
+.historia-boton-dar:disabled, .historia-boton-quitar:disabled { opacity: 0.7; cursor: default; }

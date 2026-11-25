@@ -19,6 +19,10 @@
  *     taller» en docs/decisiones/paneles.md) y las prácticas de la sesión
  *     presencial que subieron, para aprobarlas o devolverlas con una nota
  *     (taller_practica_revisar): aprobada, esa sesión les cuenta entera;
+ *   - el diagnóstico del curso (diagnostico-asesores.html): el último
+ *     resultado de cada uno, con las clases que le conviene repasar, y las
+ *     clases donde más falla el grupo. Lo corrige y lo guarda la base
+ *     (diagnostico_asesores_enviar); acá solo se lee la tabla;
  *   - «Mandarlo como tarea a los asesores»: abre Tareas con ese cuestionario
  *     en el renglón y marcadas las cuentas temporales abiertas del taller
  *     (tareas.html?temporales=<detalle>), para que lo practiquen en su casa
@@ -48,6 +52,7 @@
   let talleres = [];         // [detalle, cuántas cuentas temporales abiertas]
   let grupos = [];           // [detalle, filas de asesores_tablero(), de asesores_grabaciones(), de asesores_preguntas_video() y de asesores_horas()]
   let practicas = [];        // filas de taller_practicas (administración las lee todas)
+  let diagnosticos = null;   // persona_id → sus intentos del diagnóstico del curso, el más nuevo primero
   let pedido = null;
 
   function el(tag, clase, texto) {
@@ -95,7 +100,28 @@
       return [detalle, t.error ? null : (t.data || []), g.error ? null : (g.data || []), q.error ? [] : (q.data || []), h.error ? null : (h.data || [])];
     }));
     await cargarPracticas();
+    await cargarDiagnosticos();
   }
+
+  /* El diagnóstico del curso de los asesores de todos los grupos. Si falla,
+     la tabla sale sin esa columna. */
+  async function cargarDiagnosticos() {
+    const ids = [...new Set(grupos.flatMap(([, filas]) => (filas || []).map((f) => f.persona_id)))];
+    diagnosticos = new Map();
+    if (!ids.length) return;
+    const { data, error } = await sb.from("diagnostico_asesores")
+      .select("persona_id, aciertos, por_clase, hecho_en")
+      .in("persona_id", ids).order("hecho_en", { ascending: false }).range(0, 999);
+    if (error) { console.error(error); diagnosticos = null; return; }
+    (data || []).forEach((d) => {
+      if (!diagnosticos.has(d.persona_id)) diagnosticos.set(d.persona_id, []);
+      diagnosticos.get(d.persona_id).push(d);
+    });
+  }
+
+  // Las clases del diagnóstico con 3 o menos de 5: «Para repasar» o peor.
+  const POR_CLASE_DIAG = 5;
+  const flojasDe = (porClase) => (porClase || []).map((a, i) => [i + 1, a]).filter(([, a]) => a <= POR_CLASE_DIAG - 2).map(([n]) => n);
 
   async function cargarPracticas() {
     const { data, error } = await sb.from("taller_practicas")
@@ -331,6 +357,24 @@
     td.appendChild(linea);
   }
 
+  /* El diagnóstico: los aciertos de la última vez, cuántas veces lo hizo y las
+     clases flojas (C3 = clase 3), escrito y no solo en un color. */
+  function celdaDiagnostico(td, intentos) {
+    if (!intentos || !intentos.length) {
+      td.appendChild(el("span", "text-brand-500 dark:text-brand-300", "—"));
+      td.appendChild(el("span", "sr-only", "No lo ha hecho"));
+      return;
+    }
+    const u = intentos[0];
+    td.appendChild(el("span", "font-semibold text-brand-800 dark:text-white", u.aciertos + "/30"));
+    const flojas = flojasDe(u.por_clase);
+    td.appendChild(el("span", "block text-xs text-brand-500 dark:text-brand-300",
+      HoraCR.fecha(u.hecho_en, { day: "numeric", month: "short" })
+      + (intentos.length > 1 ? " · " + intentos.length + " veces" : "")));
+    td.appendChild(el("span", "block text-xs " + (flojas.length ? "font-semibold text-red-700 dark:text-red-300" : "text-green-800 dark:text-green-300"),
+      flojas.length ? "Repasar " + flojas.map((n) => "C" + n).join(", ") : "Sin clases flojas"));
+  }
+
   /* Las horas de cada persona, sumadas de las filas de asesores_horas() (una
      por persona y sesión, ya contadas por la base). */
   function horasDe(filasHoras) {
@@ -377,6 +421,11 @@
       c.setAttribute("aria-label", "Grabación de la " + v.titulo + (enPartes ? ", parte " + v.parte : "") + ": cuánto la vio" + (v.preguntas.size ? " y cuántas preguntas acertó" : ""));
       cab.appendChild(c);
     });
+    if (diagnosticos) {
+      const c = th("Diag.", "text-center whitespace-nowrap");
+      c.setAttribute("aria-label", "Diagnóstico del curso: aciertos de la última vez, de 30, y las clases que le conviene repasar");
+      cab.appendChild(c);
+    }
     t.appendChild(el("thead")).appendChild(cab);
     const cuerpo = t.appendChild(el("tbody"));
     filas.forEach((f) => {
@@ -410,6 +459,11 @@
         celdaPreguntas(td, v.preguntas.get(f.persona_id));
         tr.appendChild(td);
       });
+      if (diagnosticos) {
+        const td = el("td", "px-2 py-2 text-center tabular-nums whitespace-nowrap");
+        celdaDiagnostico(td, diagnosticos.get(f.persona_id));
+        tr.appendChild(td);
+      }
       cuerpo.appendChild(tr);
     });
     envoltura.appendChild(t);
@@ -469,9 +523,26 @@
           + "cada sesión hasta lo que dura; la presencial cuenta con la práctica aprobada). " + cumplen + " de " + filas.length
           + (cumplen === 1 ? " ya las cumplió." : " ya las cumplieron.") + " Cada asesor ve su barra en su panel."));
       }
+      if (diagnosticos) cont.appendChild(resumenDiagnostico(filas));
       cont.appendChild(tablaDelGrupo(filas, sesiones, tareas, videos, horas));
       cont.appendChild(bloquePracticas(filas, filasHoras));
     });
+  }
+
+  /* Cuántos hicieron el diagnóstico y, con la última vez de cada uno, en qué
+     clases falla más el grupo: lo que conviene repasar en la próxima sesión. */
+  function resumenDiagnostico(filas) {
+    const ultimos = filas.map((f) => (diagnosticos.get(f.persona_id) || [])[0]).filter(Boolean);
+    let texto = "Diagnóstico del curso (Diag.): " + ultimos.length + " de " + filas.length
+      + (ultimos.length === 1 ? " lo hizo" : " lo hicieron") + ". Se muestra la última vez de cada uno, de 30, y las clases donde acertó 3 o menos de 5 (C1 a C6).";
+    if (ultimos.length) {
+      const prom = [0, 1, 2, 3, 4, 5].map((i) => [i + 1, ultimos.reduce((s, d) => s + (Number((d.por_clase || [])[i]) || 0), 0) / ultimos.length]);
+      const media = (ultimos.reduce((s, d) => s + d.aciertos, 0) / ultimos.length).toFixed(1).replace(".", ",");
+      const peores = prom.slice().sort((a, b) => a[1] - b[1]).slice(0, 2);
+      texto += " Promedio del grupo: " + media + " de 30. Donde más falla: "
+        + peores.map(([n, p]) => "clase " + n + " (" + p.toFixed(1).replace(".", ",") + " de 5)").join(" y ") + ".";
+    }
+    return el("p", "text-sm text-brand-700 dark:text-brand-200 mb-3", texto);
   }
 
   /* ---------------------------------------------------------- las prácticas

@@ -540,6 +540,84 @@
         }
         renderBoardThemeGrid();
 
+        // ---------- Letras y números: afuera o adentro (js/coordenadas-tablero.js) ----------
+        // La misma preferencia que el botón ⤢ de la clase en vivo, ahora para todos los
+        // tableros. La muestra es la esquina de a1 (cuatro por cuatro) con los colores de
+        // casilla elegidos. Adentro, el color de la letra se MIDE contra cada casilla
+        // (negro o blanco, el que más contraste), como hace el ayudante en los tableros.
+        function renderCoordsLugarGrid() {
+            const grid = document.getElementById("coords-lugar-grid");
+            if (!grid || !window.Coordenadas || !Coordenadas.lugar) return;
+            const actual = Coordenadas.lugar();
+            const OPCIONES = [
+                { id: "afuera", label: "Afuera", ayuda: "Como un tablero de madera" },
+                { id: "adentro", label: "Adentro", ayuda: "El tablero, más grande" },
+            ];
+            const raiz = getComputedStyle(document.documentElement);
+            const hexARgb = (t) => {
+                t = String(t || "").trim();
+                const m = /^#([0-9a-f]{6})$/i.exec(t);
+                if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+                const r = /rgba?\(([^)]+)\)/.exec(t);
+                return r ? r[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number) : null;
+            };
+            const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const letraSobre = (fondo) => {
+                const c = hexARgb(fondo);
+                if (!c) return "#000";
+                const l = lum(c);
+                return (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.05) ? "#fff" : "#000";
+            };
+            // Solo un color que se pudo leer como tal entra al HTML de la muestra.
+            const comoRgb = (t, porOmision) => "rgb(" + (hexARgb(t) || porOmision).map((v) => Math.round(Number(v)) || 0).join(",") + ")";
+            const clara = comoRgb(raiz.getPropertyValue("--sq-light"), [240, 217, 181]);
+            const oscura = comoRgb(raiz.getPropertyValue("--sq-dark"), [181, 136, 99]);
+            const LADO = 18;
+            function muestra(adentro) {
+                const pad = adentro ? 0 : 14;
+                let html = '<span class="relative inline-block mb-2" style="padding:0 0 ' + pad + "px " + pad + 'px" aria-hidden="true">' +
+                    '<span style="display:grid;grid-template-columns:repeat(4,' + LADO + "px);grid-template-rows:repeat(4," + LADO + 'px)">';
+                for (let f = 4; f >= 1; f--) {
+                    for (let c = 0; c < 4; c++) {
+                        const esOscura = (c + f) % 2 === 1;   // a1 (c=0, f=1) es oscura
+                        const fondo = esOscura ? oscura : clara;
+                        const tinta = letraSobre(fondo);
+                        let dentro = "";
+                        if (adentro && c === 0) dentro += '<span style="position:absolute;left:1px;top:1px;font-size:8px;line-height:1;font-weight:700;color:' + tinta + '">' + f + "</span>";
+                        if (adentro && f === 1) dentro += '<span style="position:absolute;right:1px;bottom:1px;font-size:8px;line-height:1;font-weight:700;color:' + tinta + '">' + "abcd"[c] + "</span>";
+                        html += '<span style="position:relative;background:' + fondo + '">' + dentro + "</span>";
+                    }
+                }
+                html += "</span>";
+                if (!adentro) {
+                    for (let f = 4; f >= 1; f--) html += '<span class="text-brand-600 dark:text-brand-300" style="position:absolute;left:3px;top:' + ((4 - f) * LADO + 5) + 'px;font-size:9px;line-height:1;font-weight:600">' + f + "</span>";
+                    for (let c = 0; c < 4; c++) html += '<span class="text-brand-600 dark:text-brand-300" style="position:absolute;bottom:2px;left:' + (pad + c * LADO + 6) + 'px;font-size:9px;line-height:1;font-weight:600">' + "abcd"[c] + "</span>";
+                }
+                return html + "</span>";
+            }
+            grid.innerHTML = "";
+            OPCIONES.forEach((o) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = o.id === actual ? THEME_ACTIVE : THEME_INACTIVE;
+                btn.setAttribute("role", "radio");
+                btn.setAttribute("aria-checked", o.id === actual ? "true" : "false");
+                btn.innerHTML = muestra(o.id === "adentro") +
+                    '<span class="block text-sm font-semibold text-brand-700 dark:text-brand-200">' + o.label + "</span>" +
+                    '<span class="block text-xs text-brand-500 dark:text-brand-300">' + o.ayuda + "</span>";
+                btn.addEventListener("click", () => {
+                    Coordenadas.fijarLugar(o.id);
+                    renderCoordsLugarGrid();
+                });
+                grid.appendChild(btn);
+            });
+            radiosConFlechas(grid);
+        }
+        renderCoordsLugarGrid();
+        // Cambiado desde la clase en otra pestaña, o cambiados los colores de casilla.
+        window.addEventListener("storage", (e) => { if (e.key === "clasesBoardCoordsAdentro_v1") renderCoordsLugarGrid(); });
+        new MutationObserver(() => renderCoordsLugarGrid()).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-tema"] });
+
         // ---------- Tema de TODA la plataforma (js/temas-plataforma.js) ----------
         // La vista previa es una "pantallita" con seis colores del tema: la barra del
         // encabezado, el fondo de la página, una tarjeta, el botón de acento y las dos
