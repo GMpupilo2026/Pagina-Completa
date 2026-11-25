@@ -868,7 +868,7 @@
   }
   document.addEventListener("cp:progreso", () => marcarProgreso(document));
 
-  window.CursoPartidas = { init, loadData, boardSvg, progreso };
+  window.CursoPartidas = { init, loadData, boardSvg, progreso, describe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

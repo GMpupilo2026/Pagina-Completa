@@ -211,7 +211,48 @@
         if (cmd && cmd.parentNode) cmd.parentNode.insertBefore(desc, cmd);
       });
     });
+    adaptarDiagramasFijos(body);
   }
+
+  /* Los diagramas FIJOS (.cp-static: un dibujo con su pie, sin línea que
+     recorrer; hoy los de «Desequilibrios de material») no tienen visor, así que
+     nadie contaba su posición: el SVG era una imagen sin nombre y el pie habla
+     de ella («Dama y alfil contra dos alfiles…») sin decir dónde está nada. En
+     Modo Adaptado eran lo único de la lección que no se podía leer, y no daba
+     ningún error. La posición sale del data-fen-actual que el diagrama ya trae
+     escrito (el mismo que usa el botón «Al tablero de la clase» de sesion.js) y
+     se cuenta con el MISMO describe() de los visores. */
+  function adaptarDiagramasFijos(body) {
+    var describir = window.CursoPartidas && window.CursoPartidas.describe;
+    if (!describir) return;
+    body.querySelectorAll(".cp-static[data-fen-actual]").forEach(function (diag) {
+      if (diag.dataset.cursoPos === "1") return;
+      var texto;
+      try { texto = describir(diag.dataset.fenActual); } catch (e) { return; }
+      if (!texto) return;
+      diag.dataset.cursoPos = "1";
+      // El diagrama es una rejilla de dos columnas (dibujo | pie): la posición
+      // va en la columna del pie, ENCIMA de él (primero qué hay, después qué
+      // significa), y no como tercer hijo, que caería en una fila nueva. Es el
+      // mismo envoltorio que arma sesion.js para su botón.
+      var columna = diag.querySelector(".cp-static-texto");
+      if (!columna) {
+        var pie = diag.querySelector(":scope > p");
+        columna = document.createElement("div");
+        columna.className = "cp-static-texto space-y-2";
+        if (pie) { pie.replaceWith(columna); columna.appendChild(pie); } else diag.appendChild(columna);
+      }
+      var desc = document.createElement("p");
+      desc.className = "curso-posicion";
+      desc.textContent = texto;
+      columna.insertBefore(desc, columna.firstChild);
+      // La imagen ya no es lo que cuenta la posición: sin nombre, el lector
+      // decía solo «imagen». Lo que cuenta es el párrafo de arriba.
+      var svg = diag.querySelector(".cp-static-board svg");
+      if (svg) svg.setAttribute("aria-hidden", "true");
+    });
+  }
+
 
   /* El rótulo de cada visor («Final 1 · diagrama 2», «Jálifman – Svéshnikov»)
      pasa a ser un encabezado: una lección trae hasta veinticuatro diagramas, y
