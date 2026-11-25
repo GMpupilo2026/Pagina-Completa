@@ -46,6 +46,7 @@ const base = migr("rangos_con_examen");
 const mates = migr("rangos_examen_mates");
 const alfil = migr("rangos_examen_alfil_y_verificacion");
 const torre = migr("rangos_examen_torre");
+const dama = migr("rangos_examen_dama_rey");
 
 // 1) Umbrales: JS == SQL.
 const R = require(path.join(RAIZ, "js/rangos.js"));
@@ -66,8 +67,9 @@ const finalesDe = (r) => [...new Set(B.mates().filter((x) => x.rango === r).map(
 ok(finalesDe("caballo") === "q,rr", "el banco de Caballo tiene que traer los mates de dama y de dos torres: " + finalesDe("caballo"));
 ok(finalesDe("alfil") === "bb,kp,r", "el banco de Alfil tiene que traer torre, dos alfiles y rey y peón: " + finalesDe("alfil"));
 ok(finalesDe("torre") === "bn", "el banco de Torre tiene que traer el mate de alfil y caballo: " + finalesDe("torre"));
+ok(finalesDe("dama_rey") === "krp", "el banco de Dama o Rey tiene que traer la posición de Lucena: " + finalesDe("dama_rey"));
 ok(B.unicas().length >= 10 && B.unicas().every((x) => x.rango === "torre"), "el banco de Torre tiene que traer «La única jugada» de rey y peón");
-for (const fin of ["q", "rr", "r", "bb", "kp", "bn"]) ok(B.mates().filter((x) => x.compacta.fin === fin).length >= 10, "muy pocas posiciones del final " + fin);
+for (const fin of ["q", "rr", "r", "bb", "kp", "bn", "krp"]) ok(B.mates().filter((x) => x.compacta.fin === fin).length >= 10, "muy pocas posiciones del final " + fin);
 let malRearmado = 0, ilegales = 0;
 for (const f of filas) {
     const { item_id, ...resto } = f.item;
@@ -83,7 +85,7 @@ for (const x of B.mates()) {
     const g = new Chess(x.compacta.f);
     const piezas = piezasDe(x.compacta.f);
     ok(g.turn() === "w" && !g.in_checkmate() && !g.in_stalemate() && !g.in_check(), `la posición de mate ${x.item_id} tiene que ser legal, sin mate ni ahogado, y con blancas al mover`);
-    const PIEZAS = { q: "KQk", rr: "KRRk", r: "KRk", bb: "BBKk", kp: "KPk", bn: "BKNk" };
+    const PIEZAS = { q: "KQk", rr: "KRRk", r: "KRk", bb: "BBKk", kp: "KPk", bn: "BKNk", krp: "KPRkr" };
     ok(piezas === PIEZAS[x.compacta.fin], `la posición ${x.item_id} no trae las piezas de su final ${x.compacta.fin} (${piezas})`);
 }
 const generado = (() => { const { execFileSync } = require("child_process"); return execFileSync(process.execPath, [path.join(__dirname, "rangos-examen-banco.js")], { encoding: "utf8", maxBuffer: 1 << 24 }); })();
@@ -112,6 +114,9 @@ ok(/if \(final === "q" \|\| final === "r"\) \{/.test(funcion)
     "la defensa de la dama y la torre de examen-mate se separó de la que prueba este verificador");
 ok(/TiposReglas\.defensaRey\(Chess, fen\)/.test(funcion), "las dos torres y los dos alfiles defienden con TiposReglas.defensaRey");
 ok(/if \(final === "kp"\) return TiposReglasMas\.defensaKpk\(Chess, kpk\(\), fen\);/.test(funcion), "rey y peón defiende con TiposReglasMas.defensaKpk y la tabla kpk");
+ok(/https:\/\/tablebase\.lichess\.ovh\/standard\?fen=/.test(funcion) && /AbortSignal\.timeout\(/.test(funcion)
+   && /estado\.final === "krp"[\s\S]{0,400}if \(!t\) resultado = "anulada";\s*else if \(t\.category !== "loss"\) resultado = "tablas";[^\n]*\s*else if \(mia\.promotion\) resultado = "corona";/.test(funcion),
+    "Lucena: la tabla de Lichess juzga cada jugada (con tiempo límite); sin respuesta, anulada; si deja de ganar, tablas; coronar ganando, corona");
 ok(/estado\.final === "kp" && mia\.promotion[\s\S]{0,200}"tablas" : "corona"/.test(funcion)
    && /estado\.final === "kp" && !TiposReglasMas\.kpkGana\(kpk\(\), g\.fen\(\)\)\) \{\s*resultado = "tablas";/.test(funcion),
     "rey y peón: coronar con la pieza viva es «corona», y dejar escapar la victoria son tablas");
@@ -229,6 +234,39 @@ for (const x of B.unicas()) {
         `${x.item_id}: tiene que ganar UNA sola jugada, la de la clave (${de}-${a}); ganan ${ganan.map((m) => m.san).join(", ") || "ninguna"}`);
 }
 
+// Dama o Rey. Lucena: cada posición tiene la forma de Lucena (sale de las
+// candidatas del generador) y la tabla de Lichess la dio ganada, sin resolverse
+// en la primera jugada y con trabajo (dtz de 8 a 30).
+const Lu = require("./rangos-lucena.js");
+const lucena = JSON.parse(leer("herramientas/rangos/lucena.json")).posiciones;
+const formas = new Set(Lu.candidatas());
+ok(lucena.length >= 8, "muy pocas posiciones de Lucena");
+for (const x of lucena) {
+    ok(formas.has(x.fen) && x.tabla && x.tabla.category === "win" && x.tabla.dtz >= 8 && x.tabla.dtz <= 30,
+        `${x.id}: tiene que ser una posición de Lucena que la tabla de Lichess dio ganada (dtz de 8 a 30)`);
+}
+// Aguanta: solo las de defensa SOLA, con la jugada de la clave legal. Detective:
+// cuatro opciones y la correcta es la única sin motivo de imposible.
+const tiposDatos = JSON.parse(leer("entreno/data/tipos.json"));
+const otras = B.otrasDeDama();
+const agu = otras.filter((x) => x.compacta.t === "agu"), det = otras.filter((x) => x.compacta.t === "det");
+ok(agu.length >= 10 && det.length >= 10, `Dama o Rey necesita preguntas de defensa y de Detective (${agu.length} y ${det.length})`);
+for (const x of agu) {
+    const o = tiposDatos.aguanta.find((y) => "agu-" + y.id === x.item_id);
+    const g = new Chess(x.compacta.f);
+    const [de, a] = x.compacta.j[0];
+    ok(o && B.defensaSola(o) && g.moves({ verbose: true }).some((m) => m.from === de && m.to === a),
+        `${x.item_id}: tiene que ser una defensa SOLA (la segunda pierde ${B.DEFENSA_SOLA} centipeones o más, o recibe mate) y legal`);
+}
+const TRr = require(path.join(RAIZ, "js/tipos-reglas.js"));
+for (const x of det) {
+    const o = tiposDatos.detective.find((y) => "det-" + y.id === x.item_id);
+    const buena = o && o.opciones.find((y) => !y.motivo);
+    ok(o && x.compacta.o.length === 4 && o.opciones.filter((y) => !y.motivo).length === 1
+       && x.compacta.o[Number(x.compacta.c)] === TRr.etiquetaRetro(buena),
+        `${x.item_id}: cuatro opciones, una sola posible, y la clave apunta a esa`);
+}
+
 // 4) La base.
 ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(alfil), "un examen de rango se aprueba con el 90 %");
 ok(/v_bien boolean := p_resultado in \('mate', 'corona'\);/.test(alfil) && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas'\)\)/.test(alfil)
@@ -239,6 +277,18 @@ ok(/'segundos', case p_item->>'fin' when 'bn' then 360 when 'bb' then 240 when '
 ok(/when p_item->>'t' = 'kp1' then\s+jsonb_build_object\(\s*'tipo', 'jugada'/.test(torre)
    && /item->>'t' = 'kp1' order by random\(\) limit 2\)/.test(torre),
     "«La única jugada» es una pregunta de jugada y el examen de Torre sortea dos");
+ok(/v_bien boolean := p_resultado in \('mate', 'corona', 'anulada'\);/.test(dama)
+   && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas', 'anulada'\)\)/.test(dama)
+   && /if p_resultado in \('mate', 'corona', 'tablas', 'anulada'\) then perform interno\.mate_finalizar/.test(dama),
+    "un final anulado (la tabla de Lichess no contestó) no le resta al alumno");
+ok(/'segundos', case p_item->>'fin' when 'bn' then 360 when 'krp' then 300 when 'bb' then 240/.test(dama), "Lucena con 5 minutos");
+ok(/when p_item->>'t' = 'agu' then\s+jsonb_build_object\(\s*'tipo', 'jugada'/.test(dama)
+   && /when p_item->>'t' = 'det' then\s+jsonb_build_object\(\s*'tipo', 'opcion_tablero'/.test(dama)
+   && /row_number\(\) over \(partition by item->>'t' order by random\(\)\) n[\s\S]{0,200}where n <= 2\)/.test(dama),
+    "defensa (jugada) y Detective (opción con tablero), y el examen sortea dos de cada tipo propio del rango");
+ok(/v_sig := interno\.rango_por_verificar\(p_alumno\);\s*v_verifica := v_sig is not null;/.test(dama)
+   && /interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.test(dama),
+    "el armado de Dama o Rey sigue verificando primero los rangos que tiene y pidiendo 500 puntos para reintentar");
 ok(/v_sig := interno\.rango_por_verificar\(p_alumno\);\s*v_verifica := v_sig is not null;/.test(torre)
    && /interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.test(torre),
     "el armado nuevo sigue verificando primero los rangos que tiene y pidiendo 500 puntos para reintentar");
@@ -264,7 +314,9 @@ ok(/- 500 \* \(select count\(\*\) from public\.rango_examenes r where r\.alumno_
 const examen = leer("js/examen.js");
 ok(/it\.tipo === "mate"\) \{\s*prepararMate\(it\);/.test(examen) && /sb\.functions\.invoke\("examen-mate"/.test(examen), "examen.js tiene que jugar el mate contra examen-mate");
 ok(/pendientes\[indice\]\.tipo === "mate"\) \{\s*clearInterval\(relojMate\);/.test(examen), "un mate no se manda a responder_examen: ya lo guardó el servidor");
-ok(/estado\.resultado === "corona"/.test(examen) && /corona = !!estado && estado\.final === "kp";/.test(examen), "examen.js entiende rey y peón (coronar) por lo que dice el servidor");
+ok(/estado\.resultado === "corona"/.test(examen) && /corona = !!estado && \(estado\.final === "kp" \|\| estado\.final === "krp"\);/.test(examen)
+   && /estado\.resultado === "anulada"/.test(examen), "examen.js entiende coronar (rey y peón, Lucena) y la pregunta anulada");
+ok(/tabla de finales de Lichess/.test(leer("privacidad.html")), "la tabla de finales de Lichess tiene que estar en los proveedores de privacidad.html");
 ok(/desbloquear, escribir,/.test(leer("js/tablero-pregunta.js")), "TableroPregunta tiene que poder desbloquearse (el mate se juega en varias jugadas)");
 ok(/"examen-mate": \["defensa-mate\.js"\]/.test(leer("herramientas/funciones-armar.js")), "examen-mate tiene que estar en el armado con defensa-mate.js");
 ok(/^examen-mate\s+true\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")), "examen-mate tiene que estar en las desplegadas con verify_jwt true");

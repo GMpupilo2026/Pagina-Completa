@@ -35,6 +35,7 @@
         caballo: "dando los dos mates (dama y dos torres)",
         alfil: "ganando los tres finales (mate de torre, mate de dos alfiles y coronar en rey y peón)",
         torre: "ganando el mate de alfil y caballo (lleva además dos de rey y peón donde solo una jugada gana)",
+        dama_rey: "ganando la posición de Lucena (lleva además dos de defensa y dos de qué jugada se acaba de hacer)",
     };
 
     const fmt = (n) => new Intl.NumberFormat("es-CR").format(n);

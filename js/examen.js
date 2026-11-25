@@ -566,7 +566,8 @@ async function prepararMate(it) {
   clearInterval(relojMate);
   const pista = $("q-pista");
   let fin = 0;
-  // Rey y peón («kp»): lo dice el servidor, la clave de la pregunta no llega al alumno.
+  // Rey y peón («kp») y Lucena («krp»): la meta es coronar. Lo dice el servidor:
+  // la clave de la pregunta no llega al alumno.
   let corona = false;
   const mostrarReloj = () => {
     const quedan = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
@@ -588,6 +589,7 @@ async function prepararMate(it) {
     const minutos = Math.round((estado.segundos || 120) / 60);
     const texto = estado.resultado === "mate" ? "✅ ¡Mate! Lo diste a tiempo."
       : estado.resultado === "corona" ? "✅ ¡Coronaste! Lo lograste a tiempo."
+      : estado.resultado === "anulada" ? "⚠️ No se pudo consultar la tabla de finales: esta pregunta queda anulada y no te resta."
       : estado.resultado === "tablas" ? (corona
         ? "❌ Quedó en tablas (se escapó la victoria, ahogado o te comió el peón o la pieza nueva). Esta pregunta vale cero."
         : "❌ Quedó en tablas (ahogado, repetición o te comió una pieza). Esta pregunta vale cero.")
@@ -601,7 +603,7 @@ async function prepararMate(it) {
 
   pista.textContent = "Preparando la partida…";
   const estado = await llamar({ accion: "estado" });
-  corona = !!estado && estado.final === "kp";
+  corona = !!estado && (estado.final === "kp" || estado.final === "krp");
   if (!estado || estado.error) { pista.textContent = (estado && estado.error) || "No se pudo empezar."; respuestaActual = { mate: "error" }; $("responder-btn").disabled = false; return; }
   if (estado.terminado) { montarTablero(estado.fen, "mirar"); terminar(estado); return; }
 

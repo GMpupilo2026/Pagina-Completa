@@ -21,6 +21,12 @@
 //     coronar: «corona» si la pieza nueva queda viva y sin ahogado, y
 //     «tablas» en cuanto la jugada deja escapar la victoria (lo dice la
 //     tabla), como en Entrenamiento.
+//   - Lucena («krp», examen de Dama o Rey): no hay tabla propia para torres
+//     y peones, así que cada jugada se le pregunta a la tabla de finales de
+//     Lichess (tablebase.lichess.ovh, exacta hasta 7 piezas; solo viaja la
+//     posición). Si la jugada deja de ganar, «tablas»; si corona con el
+//     final todavía ganado, «corona»; el rey negro juega la mejor defensa de
+//     la tabla. Si la tabla no contesta, «anulada»: no le resta al alumno.
 // El reloj de cada final (clave.segundos) y el estado viven en la base (examen_mate_partidas):
 // mate_estado() y mate_registrar() solo las llama esta función, con la clave
 // de servicio, y la base rechaza la jugada que llega tarde o que no sigue a la
@@ -34,7 +40,10 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { Chess } from "npm:chess.js@0.10.3";
-import { FinalesDTM, Kpk, TiposReglas, TiposReglasMas } from "./defensa-mate.js";
+import { FinalesDTM, Kpk as KpkJs, TiposReglas, TiposReglasMas } from "./defensa-mate.js";
+// kpk.js va encerrado en una función dentro del armado: TypeScript no ve sus funciones.
+// deno-lint-ignore no-explicit-any
+const Kpk = KpkJs as any;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -96,6 +105,22 @@ function defensa(fen: string, final: string): any {
   return TiposReglas.defensaRey(Chess, fen);
 }
 
+// La tabla de finales de Lichess (exacta hasta 7 piezas), para los finales
+// con torres y peones que no tienen tabla propia (Lucena, en Dama o Rey).
+// Solo viaja la posición. Devuelve null si no contesta: la pregunta queda
+// anulada, nunca perdida por culpa del servicio.
+// deno-lint-ignore no-explicit-any
+async function tablaLichess(fen: string): Promise<any> {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch("https://tablebase.lichess.ovh/standard?fen=" + encodeURIComponent(fen),
+        { signal: AbortSignal.timeout(4000) });
+      if (r.ok) return await r.json();
+    } catch { /* se reintenta una vez */ }
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -142,6 +167,18 @@ Deno.serve(async (req) => {
     resultado = g.moves({ verbose: true }).some((m: { to: string }) => m.to === mia.to) ? "tablas" : "corona";
   } else if (estado.final === "kp" && !TiposReglasMas.kpkGana(kpk(), g.fen())) {
     resultado = "tablas";                       // dejó escapar la victoria: así son tablas
+  } else if (estado.final === "krp") {
+    // Lucena: la tabla de Lichess juzga cada jugada y elige la defensa (la primera de su lista es la mejor).
+    const t = await tablaLichess(g.fen());
+    if (!t) resultado = "anulada";
+    else if (t.category !== "loss") resultado = "tablas";   // la jugada dejó escapar la victoria
+    else if (mia.promotion) resultado = "corona";            // coronó con el final todavía ganado
+    else {
+      const u = String(t.moves?.[0]?.uci ?? "");
+      rival = u.length >= 4 ? g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }) : null;
+      if (!rival) resultado = "anulada";
+      else if (g.in_draw()) resultado = "tablas";
+    }
   } else {
     rival = defensa(g.fen(), estado.final);
     if (rival) g.move(rival);
