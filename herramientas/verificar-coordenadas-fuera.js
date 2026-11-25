@@ -56,7 +56,9 @@ console.log("\n=== Quién lo carga y quién lo llama ===");
   ok("el juego de Coordenadas NO rotula su tablero", !/Coordenadas\.aplicar\(/.test(juego));
 
   // Las páginas con tablero, reconocidas igual que en tablero-cabecera.py.
-  const TIENE_TABLERO = /piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
+  // «(?<!-)»: «var(--piece-white)» es el color de un SVG ya dibujado (los
+  // diagramas fijos de un curso), no una clase de tablero.
+  const TIENE_TABLERO = /(?<!-)piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
   const { execSync } = require("child_process");
   const paginas = execSync("git ls-files '*.html'", { cwd: RAIZ, encoding: "utf8" }).split("\n").filter((p) => p && !p.startsWith("node_modules/"));
   const sin = paginas.filter((p) => {

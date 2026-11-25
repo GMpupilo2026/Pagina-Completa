@@ -49,7 +49,9 @@ MODULOS = [
     "coronacion",
 ]
 TIENE_TABLERO = re.compile(
-    r"piece-white|PiezaPreferida|js/[a-z0-9-]*board\.js|tablero-pregunta\.js"
+    # «(?<!-)»: «var(--piece-white)» es el color de un SVG ya dibujado (los
+    # diagramas fijos de un curso), no una clase de tablero.
+    r"(?<!-)piece-white|PiezaPreferida|js/[a-z0-9-]*board\.js|tablero-pregunta\.js"
     r"|ficha-render\.js|visor-linea\.js|finales-100\.js|curso-partidas\.js"
     # Los que arman su tablero entero desde su js/ y no dejan rastro en el HTML.
     r"|js/(?:partida-en-vivo|racha-tactica|te-reto|entreno-diagnostico|entreno-practicas|entreno-aprender|transmision|centroamericano-partidas|centroamericano-leer-partida"

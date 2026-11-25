@@ -27,6 +27,7 @@ repositorio** (los intermedios pesan cientos de megas), y en este orden:
     python3 $H/motor.py                       # Stockfish: momentos clave y ejercicios (~15 min)
     python3 $H/armar.py                       # arma cada clase
     python3 $H/datos.py <repo>                # escribe los datos del curso
+    python3 $H/diagramas_teoria.py <repo> ext/reconocidos.json   # los diagramas de la prosa
     python3 $H/fragmento.py <repo>            # la página protegida con las 360 lecciones
     python3 $H/paginas.py <repo>              # portada pública y página de la Academia
     node <repo>/herramientas/mil-lecciones-pdf.js
@@ -61,3 +62,12 @@ repositorio** (los intermedios pesan cientos de megas), y en este orden:
   es la que queda a 0,3 peones de la mejor o menos; las que empatan con ella
   van como alternativas. Un ejercicio de táctica tiene que ganar (+1,5 o
   más) y su solución no puede quedar a más de medio peón de la mejor.
+- **diagramas_teoria.py** — los diagramas que el texto nombra fuera de una
+  partida («la estructura del diagrama siguiente:»). `armar.py` los perdía al
+  partir la prosa en párrafos; este paso los vuelve a poner como items
+  «diagrama» con su FEN, comparada a ojo con la imagen del libro y, si es de
+  partida, comprobada con sus jugadas. Las estructuras van con solo los peones,
+  como en el libro.
+- En Windows (24/11/2026): `py -3` con `PYTHONUTF8=1` (si no, `extraer.py`
+  muere al imprimir; `procesar.py` ya trae el `import os` arriba de todo, que le faltaba
+  para correr suelto).
