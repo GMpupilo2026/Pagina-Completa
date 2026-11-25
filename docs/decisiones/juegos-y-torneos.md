@@ -15201,6 +15201,74 @@ nombre escrito distinto en los dos lados no se encuentra).
   PR con el workflow y dispararlo desde esa rama, como si fuera cualquier
   otro cambio.
 
+### La trayectoria de cada jugador, de 2025 a 2027
+
+Arriba de todo en `jdn-proyeccion.html`, la sección «Jugadores 2025–2027»
+(tabla `jdn_trayectoria`, migración `20261125171718`, misma licencia
+`jdn-proyeccion`): una fila por atleta con su comité de 2025 y de 2026, su
+inscripción oficial de 2027 (comité, categoría y estado), su Elo nacional y
+FIDE y su usuario de Lichess y de Chess.com. Se filtra por equipo, por
+situación de 2027, por categoría y por nombre o cédula. La tabla de
+«Inscripciones de Limón 2026 por comité» quedó debajo, sin cambios: es la de
+`jdn_inscripciones`, que en realidad es el export de Limón 2026 (su `edicion`
+dice «2027» desde la primera carga, pero casi todas sus personas son las del
+informe de 2026).
+
+- **Fuentes: tres informes del ICODER y la lista nacional.** 2025 y 2026 salen
+  de los PDF «Inscripciones Individuales por Pruebas» (quien quedó en alguna
+  prueba, o sea, quien jugó; el de 2025 dice «Edición: Guanacaste 2024»), y
+  2027 del «Inscripciones Individuales» de la edición ICODER 2027, ya oficial.
+  Una persona juega con un solo comité por año (comprobado en los dos
+  informes), por eso va una columna por año y no una tabla aparte. Los PDF, el
+  SQL de carga y los nombres **no van al repositorio** (datos de menores de
+  edad), igual que el export de `jdn_inscripciones`.
+- **Al leer los PDF, el corte de página se cuela en el nombre del comité**
+  («<comité> 25/11/2026 11:01 a. m. 26 Informe Inscripciones…»): sin limpiarlo
+  salían comités falsos y sus jugadores quedaban partidos. Se corta el nombre
+  en la primera fecha o en «Informe».
+- **La categoría de 2027 no se guarda: se calcula con la edad que cumple en
+  2027.** El Reglamento General de los JDPN (art. 19.1 f) dice «cumplidos o a
+  cumplir a partir del 1 de enero», y las Normas de ajedrez 2027 (art. 1)
+  ponen U-12 de 7 a 12, U-16 de 13 a 16 y U-20 de 17 a 20; se puede subir una
+  categoría y nunca bajar (art. 2.0). Así, 2027 − año de nacimiento da la
+  categoría: U-12 nacidos de 2015 a 2020, U-16 de 2011 a 2014, U-20 de 2007 a
+  2010. Coincide con los oficiales de 2027, incluido quien va una categoría
+  arriba (la página dice «le toca U-16, sube una»). «Posibles 2027» son los de
+  2025 o 2026 sin inscribir a quienes todavía les da la edad.
+- **Lo que no cuadra con las listas viejas no es la regla.** En 2025 y 2026
+  hubo U-20 de 21 años; no se tomó como regla porque el reglamento vigente
+  dice 20, y la página manda a quien no le da la edad a «Todos», no lo esconde
+  del todo.
+- **«Cambia de comité» se calcula** (más de un comité entre los tres años): es
+  lo que el ICODER marca como «ADVERTENCIA - ATLETA DE OTRO CCDR» y lo que
+  pide pase cantonal o no convocatoria (art. 19.1 c, cierre el 4 de diciembre
+  de 2026). Las fechas del cuadro de inscripciones del ICODER 2027 están
+  escritas en la página, a mano: cambian cada edición.
+- **El Elo sale de la lista nacional completa de ajedrezcostarica.com** (las
+  164 páginas, unos 8160 jugadores, noviembre de 2026), que trae el nacional y
+  los tres de FIDE. El cruce es por nombre: todas las palabras del nombre de
+  la FCA («Apellidos, Nombre») tienen que estar en el del ICODER, una sola
+  persona, y la edad tiene que cuadrar ± 1. La FCA pone «126 años» a quien no
+  tiene fecha de nacimiento: a esos se les acepta el nombre completo (tres
+  palabras o más) si es único. Quedó con Elo más del 95 %; a los pocos cuya
+  edad no cuadra se les dejó sin Elo (pueden ser otra persona, y en un caso la
+  FCA parece tener cambiadas las fechas de dos hermanos).
+- **Lichess y Chess.com no dejan buscar a alguien por su nombre real.** No se
+  adivina ningún usuario: solo se llenan los que la Academia ya tiene en
+  `analisis_partidas_alumno`, cruzados por nombre. Para el resto, la columna
+  dice «—».
+- **Un informe del ICODER puede traer una cédula mal escrita**: en el de 2027
+  una persona venía con un dígito de más y la fecha de nacimiento corrida un
+  día respecto de 2026, y las dos filas cruzaban con el mismo código FIDE.
+  Quedó una sola, con la cédula de 2026. Al volver a cargar, buscar repetidos
+  por `fide_id` antes de insertar.
+
+`verificar-jdn-proyeccion.js` prueba la sección con cuatro jugadores
+inventados: el orden por Elo nacional, que a quien no le da la edad no sale
+por defecto y sí en «Todos», la categoría por edad (y el «sube una» de un
+oficial), el filtro por equipo mirando los tres años, «Cambian de comité», la
+categoría, la búsqueda por cédula y el enlace a Lichess.
+
 ## Juegos Estudiantiles MEP, modo árbitro
 
 `jde-arbitro.html` arma cada fase de los Juegos Deportivos Estudiantiles

@@ -108,6 +108,8 @@
     }
     const TD = "px-3 py-2 border-t border-brand-100 dark:border-brand-800 whitespace-nowrap";
     const TDN = TD + " text-right tabular-nums";
+    // Una celda que sí puede partirse en dos líneas (textos largos de la tabla de jugadores).
+    const TDP = "px-3 py-2 border-t border-brand-100 dark:border-brand-800";
     const td = (v, num) => el("td", { class: num ? TDN : TD }, v);
     function tabla(caption, cabeza, filas) {
         const t = el("table", { class: "w-full text-sm" }, el("caption", { class: "sr-only" }, caption),
@@ -203,6 +205,142 @@
         })));
     }
 
+    /* ---- Jugadores 2025–2027 (jdn_trayectoria) ----
+       La categoría de 2027 se calcula con la edad que cumple en 2027, como
+       manda el Reglamento General de los JDPN (art. 19.1 f: «cumplidos o a
+       cumplir a partir del 1 de enero»), y los tramos de las Normas de
+       ajedrez 2027 (art. 1). Nada de esto se guarda: sale del nacimiento. */
+    const ANIO = 2027;
+    const TRAMOS = [["U-12", 7, 12], ["U-16", 13, 16], ["U-20", 17, 20]];
+    const ESTADOS_2027 = {
+        "REGISTRADO": "Registrado",
+        "APROBADO ICODER": "Aprobado por ICODER",
+        "ADVERTENCIA ATLETA DE OTRO CCDR": "Advertencia: atleta de otro comité",
+        "NO CONVOCATORIA": "No convocatoria",
+        "PASE CANTONAL": "Pase cantonal",
+        "DEBEN CORREGIR LO SOLICITADO": "Debe corregir",
+    };
+    function edadEn(anio, iso) {
+        const m = /^(\d{4})-/.exec(iso || "");
+        return m ? anio - Number(m[1]) : null;
+    }
+    function categoriaPorEdad(edad) {
+        if (edad == null) return null;
+        const t = TRAMOS.find(([, a, b]) => edad >= a && edad <= b);
+        return t ? t[0] : null;
+    }
+    const siguiente = (cat) => { const i = TRAMOS.findIndex((t) => t[0] === cat); return i >= 0 && i < TRAMOS.length - 1 ? TRAMOS[i + 1][0] : null; };
+
+    let jugadores = [];
+
+    function prepararTrayectoria(filas) {
+        return filas.map((f) => {
+            const edad = edadEn(ANIO, f.nacimiento);
+            const natural = categoriaPorEdad(edad);
+            const oficial = !!f.comite_2027;
+            const comites = [f.comite_2025, f.comite_2026, f.comite_2027].filter(Boolean);
+            return {
+                ...f, edad, natural, oficial,
+                categoria: oficial ? String(f.categoria_2027 || "").slice(0, 4) : natural,
+                posible: !oficial && !!natural,
+                cambia: new Set(comites).size > 1,
+                comites: new Set(comites),
+            };
+        });
+    }
+
+    function armarFiltrosTrayectoria() {
+        const todos = new Set();
+        for (const j of jugadores) for (const c of j.comites) todos.add(c);
+        const lista = [...todos].sort((a, b) => (MIS_COMITES.includes(b) - MIS_COMITES.includes(a)) || a.localeCompare(b, "es"));
+        const sel = $("tr-equipo");
+        sel.replaceChildren(el("option", { value: "" }, "Todos los comités"));
+        for (const c of lista) sel.append(el("option", { value: c }, (MIS_COMITES.includes(c) ? "⭐ " : "") + c));
+        for (const id of ["tr-equipo", "tr-situacion", "tr-categoria", "tr-orden"]) $(id).addEventListener("change", pintarTrayectoria);
+        $("tr-buscar").addEventListener("input", pintarTrayectoria);
+    }
+
+    function celdaComite(comite, cats) {
+        if (!comite) return el("td", { class: TD + " text-brand-500 dark:text-brand-300" }, "No jugó");
+        return el("td", { class: TD }, el("span", { class: "font-semibold" }, comite),
+            cats && cats.length ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, cats.join(", ")) : null);
+    }
+
+    function enlaceCuenta(url, usuario) {
+        if (!usuario) return el("td", { class: TD }, "—");
+        return el("td", { class: TD }, el("a", { href: url + encodeURIComponent(usuario), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, usuario));
+    }
+
+    function pintarTrayectoria() {
+        const equipo = $("tr-equipo").value, sit = $("tr-situacion").value, cat = $("tr-categoria").value, orden = $("tr-orden").value;
+        const q = JdeDatos.normalizar($("tr-buscar").value || "");
+        const vis = jugadores.filter((j) => {
+            if (equipo && !j.comites.has(equipo)) return false;
+            if (sit === "oficial" && !j.oficial) return false;
+            if (sit === "posible" && !j.posible) return false;
+            if (sit === "cambia" && !j.cambia) return false;
+            if (sit === "" && !(j.oficial || j.posible)) return false;
+            if (cat && j.categoria !== cat) return false;
+            if (q && !(JdeDatos.normalizar(j.nombre).includes(q) || String(j.identificacion).includes(q))) return false;
+            return true;
+        });
+        const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+        const desc = (k) => (a, b) => ((b[k] || 0) - (a[k] || 0)) || porNombre(a, b);
+        vis.sort(orden === "nombre" ? porNombre : orden === "fide" ? desc("fide_estandar") : desc("elo_nacional"));
+
+        const of = vis.filter((j) => j.oficial).length, po = vis.filter((j) => j.posible).length;
+        $("tr-cuenta").textContent = `${vis.length} jugador${vis.length === 1 ? "" : "es"}: ${of} oficial${of === 1 ? "" : "es"} 2027 y ${po} posible${po === 1 ? "" : "s"}.`;
+
+        const tb = document.querySelector("#tabla-trayectoria tbody");
+        tb.replaceChildren();
+        for (const j of vis) {
+            const nombre = el("td", { class: TD }, el("span", { class: "font-semibold" }, j.nombre),
+                el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, j.identificacion + " · " + fechaCorta(j.nacimiento)));
+            let catTexto;
+            if (j.oficial) {
+                const sube = j.natural && j.categoria !== j.natural ? ` (le toca ${j.natural}, sube una)` : "";
+                catTexto = j.categoria_2027 + sube;
+            } else if (j.natural) {
+                const s = siguiente(j.natural);
+                catTexto = j.natural + (s ? ` · puede subir a ${s}` : "");
+            } else {
+                catTexto = j.edad != null && j.edad > 20 ? "Ya no le da la edad" : "Sin dato de edad";
+            }
+            const catCel = el("td", { class: TDP }, catTexto,
+                j.edad != null ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, `cumple ${j.edad} años en ${ANIO}`) : null);
+            let c27;
+            if (j.oficial) {
+                c27 = el("td", { class: TDP }, el("span", { class: "font-semibold" }, j.comite_2027),
+                    el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, ESTADOS_2027[j.estado_2027] || j.estado_2027 || ""));
+            } else {
+                c27 = el("td", { class: TDP + " text-brand-500 dark:text-brand-300" }, j.posible ? "Posible, sin inscribir" : "No juega 2027");
+            }
+            if (j.cambia) c27.append(el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-accent-300" }, el("span", { "aria-hidden": "true" }, "↔ "), "Cambia de comité"));
+            const fide = [j.fide_estandar, j.fide_rapido, j.fide_blitz].map((x) => x || "—").join(" · ");
+            const fideCel = el("td", { class: TD + " tabular-nums" },
+                j.fide_id ? el("a", { href: "https://ratings.fide.com/profile/" + encodeURIComponent(j.fide_id), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, (j.titulo ? j.titulo + " " : "") + fide) : "No encontrado");
+            tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025), celdaComite(j.comite_2026, j.categorias_2026), c27,
+                td(j.elo_nacional || "—", 1), fideCel,
+                enlaceCuenta("https://lichess.org/@/", j.lichess), enlaceCuenta("https://www.chess.com/member/", j.chesscom)));
+        }
+        if (!vis.length) tb.append(el("tr", {}, el("td", { class: TD, colspan: "9" }, jugadores.length ? "Nadie cumple esos filtros." : "Todavía no hay jugadores cargados.")));
+        const lista = jugadores.find((j) => j.elo_lista);
+        $("tr-lista").textContent = lista ? `Elo de la lista nacional de ${lista.elo_lista} (ajedrezcostarica.com), que trae el nacional y los tres de FIDE. Lichess y Chess.com, solo las cuentas que ya se conocen: ninguno de los dos deja buscar a alguien por su nombre.` : "";
+    }
+
+    async function leerTrayectoria() {
+        const filas = [];
+        for (let desde = 0; ; desde += 1000) {
+            const { data, error } = await sb.from("jdn_trayectoria")
+                .select("identificacion,nombre,nacimiento,comite_2025,categorias_2025,comite_2026,categorias_2026,comite_2027,categoria_2027,estado_2027,fide_id,titulo,elo_nacional,fide_estandar,fide_rapido,fide_blitz,elo_lista,lichess,chesscom")
+                .order("nombre")
+                .range(desde, desde + 999);
+            if (error) throw error;
+            filas.push(...data);
+            if (data.length < 1000) return filas;
+        }
+    }
+
     function elegir(s) {
         try { history.replaceState(null, "", s ? "#" + s : location.pathname); } catch (e) { /* sin historial */ }
         pintarFicha(s);
@@ -239,10 +377,18 @@
         try { filasElo = await leerEloNacional(); } catch (e) {
             avisos.push("No se pudo leer el Elo Nacional: " + (e.message || e) + ".");
         }
-        if (avisos.length) { $("error").textContent = avisos.join(" ") + " La tabla se ve igual, sin esas columnas."; $("error").classList.remove("hidden"); }
+        let filasTr = [];
+        try { filasTr = await leerTrayectoria(); } catch (e) {
+            avisos.push("No se pudieron leer los jugadores de 2025 a 2027: " + (e.message || e) + ".");
+        }
+        if (avisos.length) { $("error").textContent = avisos.join(" ") + " El resto de la página se ve igual."; $("error").classList.remove("hidden"); }
+        jugadores = prepararTrayectoria(filasTr);
+        armarFiltrosTrayectoria();
+        pintarTrayectoria();
         comites = preparar(filas, datosJde, eloPorNombreDe(filasElo));
         const totalAtletas = comites.reduce((s, x) => s + x.u12 + x.u16 + x.u20, 0);
-        $("intro").textContent = `${filas.length ? comites.length : 0} comités, ${totalAtletas} atletas inscritos en la próxima eliminatoria de los JDN(P). Elige un comité para ver a todos sus atletas, su categoría y en qué paso del trámite van.`;
+        const oficiales = jugadores.filter((j) => j.oficial).length, posibles = jugadores.filter((j) => j.posible).length;
+        $("intro").textContent = `${oficiales} jugador${oficiales === 1 ? "" : "es"} ya inscrito${oficiales === 1 ? "" : "s"} oficialmente para 2027 y ${posibles} posible${posibles === 1 ? "" : "s"}, con su comité de 2025 y de 2026. Abajo, las inscripciones de Limón 2026: ${filas.length ? comites.length : 0} comités y ${totalAtletas} atletas.`;
         armarControles();
         pintarGeneral();
         $("loading").classList.add("hidden"); $("app").classList.remove("hidden");

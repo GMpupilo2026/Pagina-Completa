@@ -14,7 +14,12 @@
      color) y el enlace a su historial si se encontró a alguien;
    - «Elo Nacional» cuenta, por comité y en la ficha de cada atleta, a quien
      se encuentra por el nombre completo (no por palabra suelta) entre los
-     menores de 20 años activos de elo_nacional_activos, con su club.
+     menores de 20 años activos de elo_nacional_activos, con su club;
+   - «Jugadores 2025–2027» (jdn_trayectoria): por defecto solo oficiales y
+     posibles de 2027 (a quien ya no le da la edad no), ordenados por Elo
+     nacional; la categoría de 2027 sale de la edad que cumple en 2027 (y
+     dice si un oficial sube una), el filtro por equipo mira los tres años,
+     «Cambian de comité» y la búsqueda por cédula, y Lichess enlaza.
 
    Ver «Proyección JDN por comité» en docs/decisiones/juegos-y-torneos.md.
 
@@ -34,12 +39,12 @@ const FILAS = [];
 function fila(comite, tipo, nombre, categoria, estado, identificacion, nacimiento) {
     FILAS.push({ comite, tipo, nombre, categoria, estado, identificacion: identificacion || null, nacimiento: nacimiento || null });
 }
-fila("San José", "Atleta", "Mora Vargas, Ana", "U-12 INDIVIDUAL", "REGISTRADO", "121090928", "2013-12-02");
-fila("San José", "Atleta", "Solis Rojas, Juan", "U-16 POR EQUIPOS", "PASE CANTONAL", "209400455", "2011-01-06");
-fila("San José", "Atleta", "Quesada Mena, Eva", "U-20 INDIVIDUAL", "NO CONVOCATORIA", "120330900", "2008-08-25");
-fila("San José", "Entrenador", "Perez Soto, Carlos", "CUERPO TÉCNICO", "REGISTRADO", "117930237", "2000-10-21");
-fila("Alajuela", "Atleta", "Rojas Arias, Luis", "U-12 POR EQUIPOS", "APROBADO ICODER", "121700034", "2013-04-19");
-fila("Alajuela", "Atleta", "Brenes Soto, Laura", "U-16 INDIVIDUAL", "DEBEN CORREGIR LO SOLICITADO", "306220866", "2014-11-22");
+fila("San José", "Atleta", "Mora Vargas, Ana", "U-12 INDIVIDUAL", "REGISTRADO", "900000011", "2013-12-02");
+fila("San José", "Atleta", "Solis Rojas, Juan", "U-16 POR EQUIPOS", "PASE CANTONAL", "900000012", "2011-01-06");
+fila("San José", "Atleta", "Quesada Mena, Eva", "U-20 INDIVIDUAL", "NO CONVOCATORIA", "900000013", "2008-08-25");
+fila("San José", "Entrenador", "Perez Soto, Carlos", "CUERPO TÉCNICO", "REGISTRADO", "900000014", "2000-10-21");
+fila("Alajuela", "Atleta", "Rojas Arias, Luis", "U-12 POR EQUIPOS", "APROBADO ICODER", "900000015", "2013-04-19");
+fila("Alajuela", "Atleta", "Brenes Soto, Laura", "U-16 INDIVIDUAL", "DEBEN CORREGIR LO SOLICITADO", "900000016", "2014-11-22");
 
 // Ana y Laura están en el Elo Nacional (con su club de hoy); Juan y Eva no
 // se encuentran (ninguno de los dos está en ELO, a propósito: Juan SÍ se
@@ -48,6 +53,17 @@ fila("Alajuela", "Atleta", "Brenes Soto, Laura", "U-16 INDIVIDUAL", "DEBEN CORRE
 const ELO = [
     { nombre: "Mora Vargas, Ana", club: "San José", edad: 12 },
     { nombre: "Brenes Soto, Laura", club: "Alajuela", edad: 15 },
+];
+
+// Jugadores 2025–2027. Lía: oficial con Escazú en U-20 aunque por edad
+// (cumple 15) le toca U-16, y antes jugó con Desamparados (cambia de comité).
+// Leo: posible, cumple 13 en 2027 (U-16, puede subir a U-20). Ana: ya no le
+// da la edad (cumple 22). Mía: oficial con San José, sin historial ni Elo.
+const TRAY = [
+    { identificacion: "900000001", nombre: "Lía Prueba Uno", nacimiento: "2012-02-29", comite_2025: "Desamparados", categorias_2025: ["U-16 INDIVIDUAL"], comite_2026: "Desamparados", categorias_2026: ["U-16 INDIVIDUAL"], comite_2027: "Escazú", categoria_2027: "U-20 INDIVIDUAL", estado_2027: "ADVERTENCIA ATLETA DE OTRO CCDR", fide_id: "9000001", titulo: null, elo_nacional: 1503, fide_estandar: 1539, fide_rapido: 1515, fide_blitz: null, elo_lista: "noviembre de 2026", lichess: "lia_prueba", chesscom: null },
+    { identificacion: "900000002", nombre: "Leo Prueba Dos", nacimiento: "2014-08-27", comite_2025: null, categorias_2025: [], comite_2026: "San José", categorias_2026: ["U-12 POR EQUIPOS"], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: "9000002", titulo: "WCM", elo_nacional: 1700, fide_estandar: 1600, fide_rapido: null, fide_blitz: null, elo_lista: "noviembre de 2026", lichess: null, chesscom: "leo_prueba" },
+    { identificacion: "900000003", nombre: "Ana Prueba Tres", nacimiento: "2005-01-14", comite_2025: "Cartago", categorias_2025: ["U-20 POR EQUIPOS"], comite_2026: null, categorias_2026: [], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: null, titulo: null, elo_nacional: 1900, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
+    { identificacion: "900000004", nombre: "Mía Prueba Cuatro", nacimiento: "2009-10-19", comite_2025: null, categorias_2025: [], comite_2026: null, categorias_2026: [], comite_2027: "San José", categoria_2027: "U-20 POR EQUIPOS", estado_2027: "REGISTRADO", fide_id: null, titulo: null, elo_nacional: null, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
 ];
 
 const T = (clave, anio) => [clave, anio, "Regional", "C", "JDE de prueba " + anio, anio + "-05-01", "", "", 10, 5, "Individual", "Clásico"];
@@ -74,6 +90,7 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
 (function () {
   const FILAS = ${JSON.stringify(FILAS)};
   const ELO = ${JSON.stringify(ELO)};
+  const TRAY = ${JSON.stringify(TRAY)};
   const LICENCIA = ${tieneLicencia ? "true" : "false"};
   window.__pedidos = [];
   function respuesta(data, error) { return Promise.resolve({ data, error: error || null }); }
@@ -90,6 +107,10 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       if (tabla === "elo_nacional_activos") {
         window.__pedidos.push("elo_nacional_activos " + q._desde);
         data = LICENCIA ? ELO.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
+      }
+      if (tabla === "jdn_trayectoria") {
+        window.__pedidos.push("jdn_trayectoria " + q._desde);
+        data = LICENCIA ? TRAY.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
       }
       return Promise.resolve({ data, error: null }).then(ok, mal);
     };
@@ -138,7 +159,7 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     let { ctx, p } = await abrir(browser, "jdn-proyeccion.html", false);
     await p.waitForFunction(() => !document.getElementById("loading").checkVisibility());
     igual("se ve el candado y no la página", [await visible(p, "#denegado"), await visible(p, "#app")], [true, false]);
-    igual("no pide los inscritos", await p.evaluate(() => window.__pedidos.filter((x) => x.startsWith("jdn_inscripciones")).length), 0);
+    igual("no pide los inscritos ni la trayectoria", await p.evaluate(() => window.__pedidos.filter((x) => x.startsWith("jdn_")).length), 0);
     await ctx.close();
 
     console.log("\n=== Con licencia: la tabla general ===");
@@ -165,7 +186,7 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el enlace lleva el comité", await p.evaluate(() => location.hash), "#san-jose");
     const filaAna = await p.$eval("#ficha tbody tr:has-text('Mora Vargas')", (t) => [...t.cells].map((c) => c.textContent.trim()));
     igual("a Ana se le ve la cédula, la fecha de nacimiento (DD/MM/AAAA), el estado escrito y el enlace de activa en 2026",
-        [filaAna[1], filaAna[2], filaAna[4], /Sí, ver historial/.test(filaAna[5])], ["121090928", "02/12/2013", "✅ Registrado", true]);
+        [filaAna[1], filaAna[2], filaAna[4], /Sí, ver historial/.test(filaAna[5])], ["900000011", "02/12/2013", "✅ Registrado", true]);
     igual("a Ana se le ve su club y edad del Elo Nacional", filaAna[6], "San José · 12 años");
     const filaEva = await p.$eval("#ficha tbody tr:has-text('Quesada Mena')", (t) => [...t.cells].map((c) => c.textContent.trim()));
     igual("a Eva (sin dato en Ajedrez estudiantil) le dice «Sin dato», no que no esté activa",
@@ -173,6 +194,42 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     const filaJuan = await p.$eval("#ficha tbody tr:has-text('Solis Rojas')", (t) => [...t.cells].map((c) => c.textContent.trim()));
     igual("a Juan (encontrado en Ajedrez estudiantil pero no en el Elo Nacional) el Elo Nacional le dice «No encontrado»",
         filaJuan[6], "No encontrado");
+    await ctx.close();
+
+    console.log("\n=== Jugadores 2025–2027 ===");
+    ({ ctx, p } = await abrir(browser, "jdn-proyeccion.html", true));
+    await p.waitForFunction(() => document.getElementById("app").checkVisibility());
+    const tr = () => p.$$eval("#tabla-trayectoria tbody tr", (trs) => trs.map((t) => [...t.cells].map((c) => c.textContent.trim())));
+    const filtrar = async (id, v) => { await p.selectOption("#" + id, v); };
+    let t = await tr();
+    igual("por defecto: oficiales y posibles, por Elo nacional (Leo 1700, Lía 1503, Mía sin Elo); Ana (cumple 22) no sale",
+        t.map((f) => f[0].replace(/\d.*$/, "").trim()), ["Leo Prueba Dos", "Lía Prueba Uno", "Mía Prueba Cuatro"]);
+    igual("la cuenta lo dice escrito", await p.textContent("#tr-cuenta"), "3 jugadores: 2 oficiales 2027 y 1 posible.");
+    const fLía = t.find((f) => f[0].startsWith("Lía")), fLeo = t.find((f) => f[0].startsWith("Leo"));
+    igual("Lía: oficial U-20 aunque le toca U-16 (sube una), con su comité de cada año y que cambia",
+        [/U-20 INDIVIDUAL \(le toca U-16, sube una\)/.test(fLía[1]), /cumple 15 años en 2027/.test(fLía[1]), fLía[2].startsWith("Desamparados"), /^Escazú/.test(fLía[4]), /Advertencia: atleta de otro comité/.test(fLía[4]), /Cambia de comité/.test(fLía[4])],
+        [true, true, true, true, true, true]);
+    igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
+        [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
+        [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
+    igual("el usuario de Lichess enlaza a su perfil",
+        await p.$eval("#tabla-trayectoria a[href*='lichess']", (a) => a.getAttribute("href")), "https://lichess.org/@/lia_prueba");
+    await filtrar("tr-equipo", "Desamparados");
+    igual("filtro por equipo: Desamparados trae a Lía (jugó ahí en 2025 y 2026, aunque en 2027 va con Escazú)",
+        (await tr()).map((f) => f[0].startsWith("Lía")), [true]);
+    await filtrar("tr-equipo", "San José");
+    igual("filtro por equipo: San José trae a Leo (2026) y a Mía (2027)", (await tr()).length, 2);
+    await filtrar("tr-equipo", "");
+    await filtrar("tr-situacion", "cambia");
+    igual("«Cambian de comité» solo trae a Lía", (await tr()).map((f) => f[0].startsWith("Lía")), [true]);
+    await filtrar("tr-situacion", "todos");
+    igual("«Todos» también trae a Ana, que ya no le da la edad", (await tr()).some((f) => f[0].startsWith("Ana") && /Ya no le da la edad/.test(f[1])), true);
+    await filtrar("tr-situacion", "");
+    await filtrar("tr-categoria", "U-16");
+    igual("categoría U-16 de 2027: solo Leo (Lía va inscrita en U-20)", (await tr()).map((f) => f[0].startsWith("Leo")), [true]);
+    await filtrar("tr-categoria", "");
+    await p.fill("#tr-buscar", "900000004");
+    igual("la búsqueda por cédula encuentra a Mía", (await tr()).map((f) => f[0].startsWith("Mía")), [true]);
     await ctx.close();
 
     await browser.close();

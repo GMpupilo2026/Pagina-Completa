@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261125040956
+# al-dia-con: 20261125171718
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -187,6 +187,7 @@ tabla  jdn_jugadores  rls=true
 tabla  jdn_partidas  rls=true
 tabla  jdn_resultados  rls=true
 tabla  jdn_tableros  rls=true
+tabla  jdn_trayectoria  rls=true
 tabla  justificaciones_ausencia  rls=true
 tabla  licencias_herramientas  rls=true
 tabla  llamada_participacion  rls=true
@@ -1968,6 +1969,26 @@ columna  jdn_tableros.puesto  smallint
 columna  jdn_tableros.puntos  numeric(4,1)
 columna  jdn_tableros.tablero  smallint
 columna  jdn_tableros.tnr  integer
+columna  jdn_trayectoria.categoria_2027  text
+columna  jdn_trayectoria.categorias_2025  text[]
+columna  jdn_trayectoria.categorias_2026  text[]
+columna  jdn_trayectoria.chesscom  text
+columna  jdn_trayectoria.club_fca  text
+columna  jdn_trayectoria.comite_2025  text
+columna  jdn_trayectoria.comite_2026  text
+columna  jdn_trayectoria.comite_2027  text
+columna  jdn_trayectoria.elo_lista  text
+columna  jdn_trayectoria.elo_nacional  integer
+columna  jdn_trayectoria.estado_2027  text
+columna  jdn_trayectoria.fide_blitz  integer
+columna  jdn_trayectoria.fide_estandar  integer
+columna  jdn_trayectoria.fide_id  text
+columna  jdn_trayectoria.fide_rapido  integer
+columna  jdn_trayectoria.identificacion  text
+columna  jdn_trayectoria.lichess  text
+columna  jdn_trayectoria.nacimiento  date
+columna  jdn_trayectoria.nombre  text
+columna  jdn_trayectoria.titulo  text
 columna  justificaciones_ausencia.adjuntos  jsonb
 columna  justificaciones_ausencia.created_at  timestamp with time zone
 columna  justificaciones_ausencia.detalle  text
@@ -4486,6 +4507,7 @@ politica  jdn_jugadores  jdn_jugadores_con_herramienta  SELECT
 politica  jdn_partidas  jdn_partidas_con_herramienta  SELECT
 politica  jdn_resultados  jdn_resultados_lectura_publica  SELECT
 politica  jdn_tableros  jdn_tableros_con_herramienta  SELECT
+politica  jdn_trayectoria  jdn_trayectoria_con_herramienta  SELECT
 politica  justificaciones_ausencia  justificaciones_select  SELECT
 politica  licencias_herramientas  licencias_herramientas_ver  SELECT
 politica  llamada_participacion  llamada_participacion_select  SELECT
@@ -5384,6 +5406,7 @@ indice  jdn_resultados  jdn_resultados_edicion_codigo_orden_key
 indice  jdn_resultados  jdn_resultados_pkey
 indice  jdn_tableros  jdn_tableros_pkey
 indice  jdn_tableros  jdn_tableros_tnr_tablero_orden_key
+indice  jdn_trayectoria  jdn_trayectoria_pkey
 indice  justificaciones_ausencia  justificaciones_ausencia_pkey
 indice  justificaciones_ausencia  justificaciones_por_fecha
 indice  justificaciones_ausencia  justificaciones_revisada_por_fk
@@ -6594,6 +6617,9 @@ grant  jdn_resultados  authenticated  TRIGGER
 grant  jdn_tableros  authenticated  REFERENCES
 grant  jdn_tableros  authenticated  SELECT
 grant  jdn_tableros  authenticated  TRIGGER
+grant  jdn_trayectoria  authenticated  REFERENCES
+grant  jdn_trayectoria  authenticated  SELECT
+grant  jdn_trayectoria  authenticated  TRIGGER
 grant  justificaciones_ausencia  authenticated  REFERENCES
 grant  justificaciones_ausencia  authenticated  SELECT
 grant  justificaciones_ausencia  authenticated  TRIGGER
