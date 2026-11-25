@@ -125,16 +125,96 @@ function principal() {
    dama y rey contra rey, y dos torres contra rey, en menos de 2 minutos cada
    uno. Las posiciones son las de «Con lo justo» (entreno/data/tipos.json,
    niveles 1 y 2), ya verificadas por herramientas/tipos-generar.js. La base
-   elige una de cada final al armar el examen. */
-const MATES = { caballo: [{ nivel: 1, fin: "rr" }, { nivel: 2, fin: "q" }] };
+   elige una de cada final al armar el examen.
+   Los del examen de Alfil (24/11/2026): mate de torre (nivel 3, 3 minutos),
+   mate de dos alfiles (nivel 4, 4 minutos) y, de «Rey y peón», el nivel 4
+   («Llévalo a coronar»: blancas al mover y ganado según la tabla entera de
+   herramientas/lib/kpk.js), 3 minutos. El reloj de cada uno lo pone la base
+   (interno.pregunta_de_rango).
+   El de Torre (24/11/2026): mate de alfil y caballo (nivel 5, 6 minutos).
+   El de Dama o Rey (24/11/2026): la posición de Lucena («krp», 5 minutos),
+   de herramientas/rangos/lucena.json, confirmadas con la tabla de finales de
+   Lichess (herramientas/rangos-lucena.js); examen-mate le pregunta a la misma
+   tabla en cada jugada. */
+const MATES = {
+    caballo: [{ nivel: 1, fin: "rr" }, { nivel: 2, fin: "q" }],
+    alfil: [{ nivel: 3, fin: "r" }, { nivel: 4, fin: "bb" }, { nivel: 4, fin: "kp", juego: "peones" }],
+    torre: [{ nivel: 5, fin: "bn" }],
+    dama_rey: [{ fin: "krp", archivo: "herramientas/rangos/lucena.json" }],
+};
 function mates() {
-    const tipos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"))["con-lo-justo"] || [];
+    const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
     const filas = [];
     for (const [rango, lista] of Object.entries(MATES)) {
         for (const m of lista) {
-            const pos = tipos.filter((t) => t.nivel === m.nivel && t.piezas === m.fin);
-            if (pos.length < 5) throw new Error(`«Con lo justo» nivel ${m.nivel} trae muy pocas posiciones`);
+            const pos = m.archivo ? JSON.parse(fs.readFileSync(path.join(RAIZ, m.archivo), "utf8")).posiciones
+                : m.juego
+                ? (datos[m.juego] || []).filter((t) => t.nivel === m.nivel)
+                : (datos["con-lo-justo"] || []).filter((t) => t.nivel === m.nivel && t.piezas === m.fin);
+            if (pos.length < 5) throw new Error(`«${m.archivo || m.juego || "con-lo-justo"}» nivel ${m.nivel} trae muy pocas posiciones`);
             pos.forEach((t) => filas.push({ rango, item_id: "mate-" + t.id, compacta: { t: "mate", fin: m.fin, f: t.fen } }));
+        }
+    }
+    return filas;
+}
+
+/* «La única jugada» de Rey y peón (nivel 3), en el examen de Torre: una
+   pregunta de jugada como las tácticas, pero no de Lichess, así que va con su
+   propia forma compacta: {"t":"kp1","f":fen,"j":[[desde, hasta]],"s":"la jugada en español"}.
+   La base sortea dos (interno.revisar_examen_rango). Que sea la ÚNICA que gana
+   lo comprueba verificar-rangos-examen.js contra la tabla entera de kpk.js. */
+const UNICAS = { torre: { juego: "peones", nivel: 3 } };
+
+/* Las de Dama o Rey (24/11/2026), dos de cada una:
+   - «Aguanta» (niveles 3 y 4): el rival amenaza algo serio y una sola jugada lo
+     frena. {"t":"agu","f":fen,"j":[[desde, hasta]],"s":defensa,"a":amenaza}.
+     Solo entran las que Stockfish dejó con la defensa SOLA: la segunda mejor
+     pierde 2 peones o más, o recibe mate (lo vuelve a exigir el verificador).
+   - «El Detective» (nivel 2): ¿qué jugada se acaba de hacer? Cuatro opciones
+     y una sola posible (retro() de js/tipos-reglas.js lo demostró al generar
+     el banco de Tipos). {"t":"det","f":fen,"o":[opciones],"c":"índice","x":explicación}.
+     Las opciones se barajan con una semilla del id: el mismo orden siempre. */
+const DEFENSA_SOLA = 200;
+function defensaSola(x) {
+    return !!x.segunda && (x.segunda.mateEn != null || (x.eval - x.segunda.eval) >= DEFENSA_SOLA) && x.eval >= -150;
+}
+function semilla(texto) { let h = 2166136261; for (const ch of texto) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296); }
+function otrasDeDama() {
+    const { Chess } = require(path.join(RAIZ, "node_modules/chess.js"));
+    const R = require(path.join(RAIZ, "js/tipos-reglas.js"));
+    const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
+    const filas = [];
+    for (const x of (datos.aguanta || []).filter((y) => y.nivel >= 3 && defensaSola(y))) {
+        const mv = new Chess(x.fen).move(x.defensa);
+        if (!mv) throw new Error(`${x.id}: ${x.defensa} no es legal`);
+        filas.push({ rango: "dama_rey", item_id: "agu-" + x.id, compacta: { t: "agu", f: x.fen, j: [[mv.from, mv.to]], s: x.defensaEs, a: x.amenazaEs } });
+    }
+    for (const x of (datos.detective || []).filter((y) => y.nivel === 2)) {
+        const rnd = semilla(x.id);
+        const ops = x.opciones.map((o) => ({ o, k: rnd() })).sort((p, q) => p.k - q.k).map((p) => p.o);
+        const c = ops.findIndex((o) => !o.motivo);
+        const turno = x.fen.split(" ")[1];
+        // Las imposibles, agrupadas por motivo: «A y B: por qué no».
+        const porMotivo = new Map();
+        ops.filter((o) => o.motivo).forEach((o) => porMotivo.set(o.motivo, (porMotivo.get(o.motivo) || []).concat(R.etiquetaRetro(o))));
+        const malas = [...porMotivo].map(([motivo, et]) => (et.length > 1 ? et.slice(0, -1).join(", ") + " y " + et[et.length - 1] : et[0]) + ": " + R.explicacionRetro(motivo, turno).replace(/^Imposible: /, "")).join(" ");
+        filas.push({ rango: "dama_rey", item_id: "det-" + x.id, compacta: { t: "det", f: x.fen, o: ops.map((o) => R.etiquetaRetro(o)), c: String(c),
+            x: "La última jugada fue " + R.etiquetaRetro(ops[c]) + ". Las otras eran imposibles. " + malas } });
+    }
+    return filas;
+}
+function unicas() {
+    const { Chess } = require(path.join(RAIZ, "node_modules/chess.js"));
+    const R = require(path.join(RAIZ, "js/tipos-reglas.js"));
+    const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
+    const filas = [];
+    for (const [rango, u] of Object.entries(UNICAS)) {
+        const pos = (datos[u.juego] || []).filter((x) => x.nivel === u.nivel);
+        if (pos.length < 10) throw new Error(`«${u.juego}» nivel ${u.nivel} trae muy pocas posiciones`);
+        for (const x of pos) {
+            const mv = new Chess(x.fen).move(x.jugada);
+            if (!mv) throw new Error(`${x.id}: ${x.jugada} no es legal`);
+            filas.push({ rango, item_id: "unica-" + x.id, compacta: { t: "kp1", f: x.fen, j: [[mv.from, mv.to]], s: R.sanEs(mv.san) } });
         }
     }
     return filas;
@@ -144,13 +224,13 @@ if (require.main === module) {
     const filas = principal();
     const esc = (s) => String(s).replace(/'/g, "''");
     const lineas = filas.map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(compacta(f.item, f.ej)))}'::jsonb)`)
-        .concat(mates().map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(f.compacta))}'::jsonb)`));
+        .concat(mates().concat(unicas(), otrasDeDama()).map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(f.compacta))}'::jsonb)`));
     process.stdout.write(
         "-- Generado por herramientas/rangos-examen-banco.js: no se edita a mano.\n" +
         "delete from interno.rango_examen_banco;\n" +
         "insert into interno.rango_examen_banco (rango, item_id, item) values\n" + lineas.join(",\n") + ";\n");
 } else {
-    module.exports = { principal, compacta, rearmar, mates, MATES, FRANJAS, POR_RANGO };
+    module.exports = { principal, compacta, rearmar, mates, MATES, unicas, UNICAS, otrasDeDama, defensaSola, DEFENSA_SOLA, FRANJAS, POR_RANGO };
 }
 
 /*! rev bfb5bbb0d2d82f9f */

@@ -44,7 +44,7 @@ function cliente(yo) {
   const coordina = (id) => admin(id) || equipo[id] === true;
   const tareas = [
     { id: "sede-contrato", seccion: "Sede: Estadio Nacional", orden: 2110, titulo: "Contrato con el Estadio", detalle: "Fechas y montaje", para: "2026-11-27", plataforma: false, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: ${JSON.stringify(XSS)}, activa: true },
-    { id: "sede-visita", seccion: "Sede: Estadio Nacional", orden: 2130, titulo: "Visita técnica", detalle: null, para: "2026-12-20", plataforma: false, responsable_id: "${JEAN}", hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true },
+    { id: "sede-visita", seccion: "Sede: Estadio Nacional", orden: 2130, titulo: "Visita técnica", detalle: null, para: "2026-12-20", plataforma: false, responsable_id: "${JEAN}", hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true, externo: "admin_fca", externo_detalle: null },
     { id: "insc-camas", seccion: "Inscripciones", orden: 6550, titulo: "Poner las camas", detalle: null, para: "2026-12-01", plataforma: true, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true },
   ];
   const historial = [];
@@ -91,8 +91,31 @@ function cliente(yo) {
       if (p_persona === "m-1") perfiles["m-1"] = "Maria Herrera";
       equipo[p_persona] = !!p_coordina; return bien(!!p_coordina);
     },
+    metropolitano_tarea_externo({ p_id, p_externo, p_detalle }) {
+      if (!coordina(YO)) return mal("Solo quien coordina dice a quién le corresponde una tarea.");
+      if (p_externo === "otros" && !(p_detalle || "").trim()) return mal("Escribe a quién le corresponde (por ejemplo, ICODER).");
+      const t = tareas.find((x) => x.id === p_id);
+      t.externo = p_externo || null; t.externo_detalle = p_externo === "otros" ? p_detalle.trim() : null;
+      const nombres = { tesoreria: "Tesorería", elo: "Elo", admin_fca: "Administrador FCA" };
+      anotar(p_id, "externo", p_externo === "otros" ? t.externo_detalle : nombres[p_externo] || "(nadie de afuera)");
+      return bien(t);
+    },
+    // «Compartir solo para mirar»: los enlaces de la vista de la federación.
+    metropolitano_org_enlaces_ver() { return admin(YO) ? bien(enlaces.slice()) : bien([]); },
+    metropolitano_org_enlace_crear({ p_para }) {
+      if (!admin(YO)) return mal("Solo la administración comparte la organización del Metropolitano.");
+      if (!(p_para || "").trim()) return mal("Escribe para quién es el enlace (hasta 80 letras).");
+      const token = "ef".repeat(32);
+      enlaces.unshift({ token, para: p_para.trim(), creado: new Date().toISOString(), creado_por: "Administrador", visto_at: null, visitas: 0 });
+      return bien(token);
+    },
+    metropolitano_org_enlace_apagar({ p_token }) {
+      if (!admin(YO)) return mal("Solo la administración comparte la organización del Metropolitano.");
+      enlaces = enlaces.filter((e) => e.token !== p_token); return bien(null);
+    },
     metropolitano_equipo_quitar({ p_persona }) { if (!admin(YO)) return mal("no"); delete equipo[p_persona]; return bien(true); },
   };
+  let enlaces = [];
   function consulta(tabla) {
     const filtros = [];
     let orden = null, asc = true;
@@ -144,13 +167,18 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
     [await p.locator("#lista select").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [0, false, false]);
   igual("la nota con HTML se ve literal y no se ejecuta",
     await p.evaluate(() => [!!window.__xss, document.querySelectorAll("#lista img").length, document.getElementById("tarea-sede-contrato").textContent.includes("<img")]), [false, 0, true]);
+  igual("ve a quién de afuera le corresponde la visita, en la tarea y en «Fuera del equipo»",
+    await p.evaluate(() => [document.getElementById("tarea-sede-visita").textContent.includes("Le corresponde a: Administrador FCA"),
+      document.getElementById("externos").textContent.includes("Administrador FCA"), document.getElementById("externos").textContent.includes("Visita técnica")]), [true, true, true]);
+  igual("pero no puede cambiarlo (no hay selector de «Le corresponde a»)", await p.locator("#lista select[id^=ext-]").count(), 0);
+  igual("ni ve «Compartir solo para mirar» (eso es de la administración)", [await seVe(p, "#compartir"), await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlaces_ver"))], [false, false]);
   igual("la tarea de Jean dice su responsable y no ofrece tomarla",
     await p.evaluate(() => { const li = document.getElementById("tarea-sede-visita"); return [li.textContent.includes("Responsable: Jean Quesada"), [...li.querySelectorAll("button")].some((b) => b.textContent === "Me encargo yo")]; }), [true, false]);
 
   await p.check("#c-sede-contrato");
   await p.waitForFunction(() => /La marcó Karina Rojas/.test(document.getElementById("tarea-sede-contrato").textContent));
   igual("al marcarla, la base anota quién (se pinta «La marcó Karina Rojas»)", await p.evaluate(() => window.__llamadas.includes("metropolitano_tarea_marcar")), true);
-  igual("el avance sube a 1 de 3", (await p.textContent("#cifras")).includes("33 % (1 de 3)"), true);
+  igual("el avance sube a 1 de 3", (await p.textContent("#cifras")).includes("33 %hecho (1 de 3)"), true);
   igual("«Lo último que se hizo» lo cuenta", (await p.textContent("#actividad")).includes("Karina Rojas la marcó como hecha"), true);
 
   await p.locator("#tarea-insc-camas button", { hasText: "Me encargo yo" }).click();
@@ -178,7 +206,23 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   p = a.page;
   await p.waitForSelector("#lista li");
   igual("ve «Asignar a» en cada tarea, «Agregar una tarea» y el formulario del equipo",
-    [await p.locator("#lista select").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [3, true, true]);
+    [await p.locator("#lista select[id^=resp-]").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [3, true, true]);
+  igual("y «Le corresponde a» en cada tarea", await p.locator("#lista select[id^=ext-]").count(), 3);
+  await p.selectOption("#ext-sede-contrato", "tesoreria");
+  await p.waitForFunction(() => /Le corresponde a: Tesorería/.test(document.getElementById("tarea-sede-contrato").textContent));
+  igual("Tesorería sale en «Fuera del equipo» con la fecha de la tarea", await p.evaluate(() => { const x = document.getElementById("externos").textContent; return x.includes("Tesorería") && x.includes("Contrato con el Estadio") && /27 nov/.test(x); }), true);
+  igual("y queda en la actividad", (await p.textContent("#actividad")).includes("anotó que le corresponde a Tesorería"), true);
+  await p.selectOption("#ext-insc-camas", "otros");
+  await p.waitForSelector("#otro-insc-camas");
+  await p.locator("#tarea-insc-camas form button[type=submit]").click();
+  igual("«Otros» sin nombre no se guarda", await p.evaluate(() => !/Le corresponde a/.test(document.getElementById("tarea-insc-camas").querySelector(".mo-chips").textContent)), true);
+  await p.fill("#otro-insc-camas", "ICODER");
+  await p.locator("#tarea-insc-camas form button[type=submit]").click();
+  await p.waitForFunction(() => /Le corresponde a: ICODER/.test(document.getElementById("tarea-insc-camas").textContent));
+  igual("«Otros» con nombre: ICODER, en la tarea y en «Fuera del equipo»", (await p.textContent("#externos")).includes("ICODER"), true);
+  await p.selectOption("#persona", "ext:tesoreria");
+  igual("«De quién: Tesorería» deja solo lo de Tesorería", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-sede-contrato"]);
+  await p.selectOption("#persona", "");
   await p.selectOption("#resp-sede-contrato", KARINA);
   await p.waitForFunction(() => /Responsable: Karina Rojas/.test(document.getElementById("tarea-sede-contrato").textContent));
   igual("asignar a Karina queda en la actividad", (await p.textContent("#actividad")).includes("se la asignó a Karina Rojas"), true);
@@ -193,6 +237,18 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.locator("#encontrados button", { hasText: "Agregar" }).click();
   await p.waitForFunction(() => /Maria Herrera/.test(document.getElementById("equipo").textContent));
   igual("agregar a María la suma al equipo", (await p.textContent("#equipo")).includes("Maria Herrera"), true);
+  igual("ve «Compartir solo para mirar», todavía sin enlaces", [await seVe(p, "#compartir"), (await p.textContent("#enlaces")).includes("Todavía no hay ningún enlace")], [true, true]);
+  await p.locator("#form-enlace button[type=submit]").click();
+  igual("sin decir para quién, no crea nada", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_crear")), false);
+  await p.fill("#enlace-para", "Federación Central de Ajedrez");
+  await p.locator("#form-enlace button[type=submit]").click();
+  await p.waitForFunction(() => /Federación Central de Ajedrez/.test(document.getElementById("enlaces").textContent));
+  igual("el enlace nuevo sale con su dirección de solo mirar",
+    await p.evaluate(() => { const i = document.querySelector("#enlaces .mo-url"); return [i.readOnly, /\/metropolitano-avance\.html#k=(ef){32}$/.test(i.value), /Todavía nadie lo ha abierto/.test(document.getElementById("enlaces").textContent)]; }), [true, true, true]);
+  await p.locator("#enlaces button", { hasText: "Apagar" }).click();
+  await p.getByRole("button", { name: "Apagar el enlace", exact: true }).click();
+  await p.waitForFunction(() => /Todavía no hay ningún enlace/.test(document.getElementById("enlaces").textContent));
+  igual("apagarlo (con su confirmación) lo saca de la lista", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_apagar")), true);
   igual("sin errores en la consola", a.errores, []);
   await a.ctx.close();
 

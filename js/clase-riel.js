@@ -3,15 +3,18 @@
    El riel de la clase en vivo (EN PRUEBA): la columna de herramientas del
    profe ordenada en categorías, con un botón por categoría y un solo panel
    abierto a la vez. Tocar la categoría abierta la cierra y deja el tablero
-   solo. La llamada se achica a lo que se usa todo el tiempo (micrófono,
-   quién habla, siguiente mano y terminar) y lo demás vive en su categoría.
+   solo. Fuera de la llamada no queda nada debajo del tablero: la caja sale
+   con la categoría «Llamada». Dentro, se achica a lo que se usa todo el
+   tiempo (micrófono, quién habla, siguiente mano y terminar) y lo demás vive
+   en su categoría.
    Ver «El riel de la clase en vivo (en prueba)» en
    docs/decisiones/clase-en-vivo.md.
 
    - SOLO para las cuentas anotadas en vistas_en_prueba con «clase_riel»
      (al principio, la del profe Oscar). A nadie más le cambia nada: sin la
      fila, este archivo no toca la página.
-   - NO SE MUEVE NINGÚN NODO. Todo es CSS sobre <html class="clase-riel"
+   - NO SE MUEVE NINGÚN NODO, salvo los tableros de los alumnos durante la
+     práctica, que suben arriba del tablero (moverPractica). Lo demás es CSS sobre <html class="clase-riel"
      data-riel="…">: lo que no es de la categoría abierta no se pinta. Las
      pestañas de siempre siguen funcionando por debajo (el riel aprieta su
      botón), así sesion.js hace lo de siempre: cargar Táctica, recordar la
@@ -46,8 +49,10 @@ window.ClaseRiel = (function () {
         { id: "preguntar", icono: "❓", nombre: "Preguntar", titulo: "Preguntar a la clase, calentamiento, ronda y cuestionario", pestana: "preguntar" },
         { id: "practicar", icono: "🎯", nombre: "Practicar", titulo: "Practicar contra el motor y partidas entre alumnos", pestana: "practicar" },
         { id: "alumnos", icono: "👥", nombre: "Alumnos", titulo: "Elegir al azar, puntos, equipos, invitados, bromas y stickers" },
-        { id: "analisis", icono: "♞", nombre: "Análisis", titulo: "El motor y las aperturas de maestros" },
-        { id: "llamada", icono: "🎧", nombre: "Llamada", titulo: "Todas las opciones de la llamada de la clase" },
+        // El motor NO es de ninguna categoría: se ve siempre (pedido del dueño
+        // el 25/11/2026, probando el riel).
+        { id: "aperturas", icono: "📖", nombre: "Aperturas", titulo: "Aperturas de maestros: qué jugaron en la posición del tablero" },
+        { id: "llamada", icono: "🎧", nombre: "Llamada", titulo: "La llamada de la clase: abrirla y todas sus opciones" },
     ];
     const DE_PESTANA = {};
     GRUPOS.forEach((g) => { if (g.pestana) DE_PESTANA[g.pestana] = g.id; });
@@ -56,7 +61,7 @@ window.ClaseRiel = (function () {
        mismo que las reglas «html.clase-riel» de css/styles.css: el CSS
        esconde y esto le contesta al buscador qué categoría abrir. */
     const PANELES = {
-        "engine-panel": "analisis", "explorador-panel": "analisis",
+        "explorador-panel": "aperturas",
         "teacher-toolbar": "material",
         "plan-panel": "plan", "tactics-panel": "tactica", "tipos-panel": "entrenar",
         "question-panel": "preguntar", "practice-panel": "practicar",
@@ -75,6 +80,8 @@ window.ClaseRiel = (function () {
     let nav = null;
     let volverBtn = null;
     let llamadaBtn = null;
+    let practica = null;        // «Tableros de los alumnos» durante la práctica
+    let lugarPractica = null;   // dónde vive sin el riel (un comentario marcador)
 
     const raiz = document.documentElement;
     const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -88,6 +95,12 @@ window.ClaseRiel = (function () {
         if (padre && padre.id === "students-panel" && !ALUMNOS_FIJOS.includes(n.id)
             && !(n.tagName === "P" && n.previousElementSibling && n.previousElementSibling.id === "students-panel-titulo")) return "alumnos";
         if (LLAMADA_COMPLETA.includes(n.id)) return "llamada";
+        // Fuera de la llamada, la caja entera es de la categoría «Llamada»:
+        // debajo del tablero no queda nada hasta que el profe entra.
+        if (n.id === "llamada") {
+            const mic = document.getElementById("llamada-mic");
+            return mic && mic.hidden ? "llamada" : null;
+        }
         // El tiempo de cada turno no tiene id: es la etiqueta de su <select>.
         if (n.tagName === "LABEL" && n.querySelector("#llamada-turno-tiempo")) return "llamada";
         // Los atajos de la llamada: el párrafo sin id al pie de la caja.
@@ -146,6 +159,7 @@ window.ClaseRiel = (function () {
         if (nav) nav.hidden = !si;
         if (volverBtn) volverBtn.hidden = si;
         if (llamadaBtn) llamadaBtn.hidden = !si;
+        moverPractica(si);
         guardar(APAGADO_KEY, si ? null : "1");
     }
 
@@ -180,6 +194,12 @@ window.ClaseRiel = (function () {
         siempre.addEventListener("click", () => { encender(false); volverBtn.focus(); });
         nav.appendChild(siempre);
 
+        practica = document.getElementById("practice-boards-section");
+        if (practica) {
+            lugarPractica = document.createComment(" aquí va #practice-boards-section sin el riel ");
+            practica.before(lugarPractica);
+        }
+
         // Va justo después del buscador: arriba de todo lo que abre.
         const buscador = document.getElementById("buscar-herramienta");
         const aside = document.getElementById("herramientas-profe");
@@ -210,6 +230,19 @@ window.ClaseRiel = (function () {
             });
             grilla.appendChild(llamadaBtn);
         }
+    }
+
+    /* Los tableros de los alumnos durante la práctica: dentro de la columna
+       del tablero cabían dos por fila y quedaban vacíos los lados (pedido del
+       dueño el 25/11/2026: «aprovechar más a lo largo»). Con el riel van
+       ARRIBA del tablero, a todo el ancho de la página: mientras practican, lo
+       que el profe mira son sus partidas. Es el único nodo que el riel mueve,
+       y vuelve a su lugar (el comentario marcador) con «Vista de siempre». */
+    function moverPractica(arriba) {
+        const grilla = document.querySelector("#app .proyector-contenido");
+        if (!practica || !lugarPractica || !grilla) return;
+        if (arriba) grilla.before(practica);
+        else lugarPractica.after(practica);
     }
 
     function enfocarLlamada() {

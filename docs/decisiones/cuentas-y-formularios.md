@@ -1600,8 +1600,8 @@ el primer error «(y 12 cosas más)» y llevaba hasta él; una delegación de
 quince personas perdía todo si se cerraba la pestaña, y la inscripción la
 llenan delegaciones de afuera que no leen español.
 
-- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago,
-  5 Confirmar), con la barra de avance arriba y, abajo y siempre a la vista
+- **Por pasos** (1 Quién se inscribe, 2 Torneos, 3 Viaje y estadía, 4 Pago y
+  confirmar; eran cinco hasta «Más corto», abajo), con la barra de avance arriba y, abajo y siempre a la vista
   (`#barra`, `position: sticky`), el total y «Atrás / Siguiente». No hay un
   formulario por paso: cada bloque lleva `data-paso="N"` (la tarjeta de una
   persona, `"1 2 3"`, y adentro cada parte el suyo) y el CSS
@@ -1674,6 +1674,81 @@ llenan delegaciones de afuera que no leen español.
   datos de prueba no cuentan), prueba el borrador en un aparato aparte y un
   grupo a medias en francés con el aviso de quitar a alguien. Se rompió a
   propósito el mapa (una entrada menos) y el guardado del borrador, y saltó.
+
+### Más corto: no se pide lo que ya se sabe (24/11/2026)
+
+Pedido del dueño: «hazlo más corto y fácil de llenar para que no sea tan
+tedioso», y enseguida «pero que pida toda la información necesaria». Así que
+**no se quitó ningún dato que guarde la base**: se dejó de preguntar lo que ya
+se sabe o lo que se escribía dos veces. Todo es de la página
+(`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
+
+- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+  Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
+  se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
+  extranjeros que viven acá).
+- **Lo que dice FIDE se llena solo, si está vacío**: un título femenino
+  (WGM, WIM, WFM, WCM) pone el sexo en femenino, y a quien viene de afuera, su
+  federación pone la nacionalidad. Lo que escribió la persona manda. (La
+  búsqueda de FIDE no trae el sexo: ver `leer-listas.ts`.)
+- **Al menor, «Es la misma persona responsable de arriba»** en el contacto de
+  emergencia (`emer_es_resp`), marcado en la inscripción de una persona: los
+  campos de la emergencia se esconden y se manda la emergencia con el nombre,
+  el parentesco y el teléfono del responsable. En un grupo viene sin marcar,
+  porque la emergencia de cada integrante ya es el delegado (`copiarDe`).
+- **Pago y confirmar en un solo paso**: cuatro pasos en vez de cinco.
+- **Las bases y las fotos del torneo, en una casilla**: las dos eran «lo que
+  dicen las bases». `#acepta-reglamento` manda `acepta_reglamento` y
+  `acepta_imagen`, que la base sigue exigiendo por separado. Los datos
+  personales (con su enlace a la política de privacidad) y el seguro siguen
+  en su propia casilla: son otra cosa y se aceptan aparte. El permiso de
+  publicidad sigue opcional y en la tarjeta de cada persona.
+- **Lo opcional de la factura, plegado** («Más datos de la factura
+  (opcionales)», `#fac_mas`): nombre comercial, correo de copia, teléfono y
+  código de actividad. Se abre solo con un error adentro o si el borrador ya
+  traía algo.
+- La entrada del paso 1, de dos párrafos a uno.
+
+`verificar-metropolitano.js` lo prueba (el país que no se pregunta, el sexo
+de la WCM, la emergencia que se manda con los datos del responsable, las dos
+aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
+confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
+
+### La foto con la cámara
+
+Pedido del dueño: «que se puedan tomar la foto con la cámara del celular o
+dispositivo que estén llenando, no solo adjuntarla». La foto tamaño pasaporte
+lleva dos botones: **«📸 Tomar la foto con la cámara»** y «📷 Elegir una foto
+guardada». En «Corregir mi inscripción» (`metropolitano-mi-inscripcion.html`)
+también, con el mismo módulo.
+
+- **La cámara se abre dentro de la página** (`js/camara-foto.js`, estilos en
+  `css/camara-foto.css`, igual que la de las planillas del árbitro): sirve en
+  el celular, en la tableta y en la computadora con cámara, que con un simple
+  `<input type="file">` solo dejaría elegir un archivo. Un marco vertical 3:4
+  con el óvalo de la cara (y lo dice escrito, no solo el dibujo), la cámara de
+  adelante al abrir y «🔄 Cambiar de cámara» si el aparato tiene más de una
+  (para tomársela a otra persona). Se toma, se **revisa** («Usar esta foto» o
+  «Repetir la foto») y se guarda solo lo de adentro del marco, a 1200 px de
+  alto como máximo. La vista previa de la cámara de adelante es un espejo,
+  como uno de verdad; la foto se guarda derecha.
+- Es una ventanita con nombre (`role="dialog"`, `aria-modal`): el foco entra y
+  no se sale con Tab, Escape la cierra sin tocar la foto que ya había y el foco
+  vuelve al botón. Al cerrarse, **la cámara se apaga**.
+- **Nunca deja a nadie sin foto**: si el aparato no da la cámara en la página
+  (sin permiso, sin cámara, un navegador que no la ofrece), lo dice y abre la
+  cámara del aparato (`<input type="file" accept="image/*" capture="user">`,
+  que en una computadora es elegir el archivo).
+- **La cámara la apaga `_headers` en todo el sitio**: estas dos páginas van con
+  `camera=(self)` (las dos rutas, con y sin `.html`), y
+  `verificar-camara-tablero.js` lleva la lista de las únicas páginas que la
+  tienen. La foto no sale del aparato hasta que se manda la inscripción, como
+  la que se adjunta: no hay servicio nuevo que recibirla.
+
+`verificar-metropolitano.js` lo prueba con la cámara de mentira de Chromium
+(se abre, el marco es 3:4, se revisa, se repite, la foto queda recortada 3:4,
+Escape, y sin permiso se abre la del aparato con `capture`). Se rompió a
+propósito el recorte, y saltó.
 
 ### Lo que necesita la organización: árbitros, camas, logística, Swiss-Manager, la entrada, el pago y corregir
 
@@ -2319,6 +2394,8 @@ profesores que no administran). Migración
     que marcó.
   - `metropolitano_equipo_ver` da los nombres del equipo: pueden ser de
     academias distintas y no leerse en `profiles`.
+- **El aspecto es el del Metropolitano, como la primera checklist** (pedido del dueño, 24/11: «así no se veía la página cuando me la enseñó al inicio»): la franja azul marino de las bases con las cifras y la barra de avance, los títulos en League Spartan (la de los gafetes: el sitio solo carga fuentes propias, así que no la letra angosta del artefacto) y los chips por urgencia. Va en `css/metropolitano-organizacion.css`, todo dentro de `.metro-org` y con sus clases `mo-*`, debajo del encabezado del sitio, que no se toca. Cada color se midió contra su fondo (claro y oscuro, todos 5,1:1 o más). Ojo: `.hidden` de Tailwind pesa menos que esas reglas, y la hoja lo vuelve a decir con `!important`; sin eso, los formularios de tarea nueva y del equipo se veían aunque la página los escondiera.
+- **«Le corresponde a»: los encargados de afuera** (pedido del dueño, 24/11: «ellos no entrarán a modificar nada, pero nos recordará a nosotros a quién le corresponde algo, al igual que las fechas»). Cada tarea puede decir que le toca a **Tesorería, Elo, el Administrador FCA u Otros** (con el nombre escrito: «ICODER»). Es solo un registro: esas áreas no tienen cuenta ni entran. Va **aparte del responsable del equipo**, no en su lugar: le corresponde a Tesorería y Karina le da seguimiento. Lo pone quien coordina (`metropolitano_tarea_externo`, migración `20261124220749_metropolitano_encargados_externos`; la base exige el nombre de «Otros» y lo anota en el historial con la acción `externo`). La página lo enseña en el chip morado de la tarea, en «De quién» (para filtrar lo de Tesorería) y en el recuadro **«Fuera del equipo»**, que recuerda a cada encargado sus tareas pendientes con la fecha más próxima arriba.
 - **«Coordina»** lo da administración a quien quiera (además de ella misma):
   asigna y crea tareas sin administrar el sitio.
 - **La checklist de partida son las 113 tareas** del artefacto del 24/11
@@ -2336,6 +2413,45 @@ profesores que no administran). Migración
   cero y no marca; `anon` no lee. El verificador lo repite en la página con
   un doble que aplica las mismas reglas, y se rompió a propósito (la
   colaboradora con el selector de asignar y sin «La marcó…») y saltó.
+
+#### La vista de la federación: un enlace para solo mirar
+
+El 24/11/2026 el dueño pidió darle a la Federación Central de Ajedrez una vista
+general del avance «que no pueda tocar ni mover nada». Es
+`metropolitano-avance.html#k=<64 hex>`: se abre sin cuenta, con un enlace
+secreto que crea y apaga la administración desde el recuadro «Compartir solo
+para mirar» de `metropolitano-organizacion.html`
+(`20261125040856_metropolitano_vista_federacion.sql`).
+
+- **Un enlace y no una cuenta.** Quien mira desde la federación no es del
+  equipo, y una cuenta para mirar es una puerta a todo lo demás de la
+  Academia. El enlace abre solo esta vista, dice para quién es («Federación
+  Central de Ajedrez») y se apaga cuando se quiera; cada enlace cuenta sus
+  visitas y la última, para saber si lo abrieron. El secreto va detrás del
+  `#`, que no viaja al servidor ni queda en sus registros (como la página de
+  la familia).
+- **La tabla es `metropolitano_org_enlaces`, no `metropolitano_enlaces`**: ese
+  nombre ya era de los enlaces para corregir una inscripción. La primera
+  migración chocó con él y se le cambió el nombre antes de aplicarla.
+- **Qué ve la federación lo decide `metropolitano_org_avance(token)`**, la
+  única función para `anon`: las tareas activas, su fecha, si están hechas,
+  cuándo y quién la marcó, el responsable y a quién de afuera le corresponde,
+  y las últimas cumplidas, sacadas de las tareas mismas. **No** las notas
+  internas ni el historial (que trae las notas): lo que el equipo se dice
+  entre sí no sale de la página del equipo.
+- **La página no tiene un solo control que cambie algo**: en lugar de la
+  casilla, un sello que no se toca, con «Hecha:» o «Pendiente:» escrito para
+  el lector de pantalla; solo los filtros y el buscador. Los pedidos van con
+  `fetch` y la clave pública, sin la sesión de quien mira. Se vuelve a leer
+  cada minuto, y si apagan el enlace con la página abierta deja de mostrar el
+  avance en la lectura siguiente.
+- El trigger de auditoría anota al crear y al apagar, no en cada visita: la
+  visita actualiza `visto_at` y `visitas`, y anotarla llenaría la bitácora
+  sin repartir nada.
+- Probado en la base: `anon` con un token falso recibe `{ok:false}`; con uno
+  verdadero, las 114 tareas sin la llave `nota`; Karina (colaboradora, no
+  administra) no crea enlaces ni ve los que hay. Lo repite
+  `verificar-metropolitano-avance.js`.
 
 ## La inscripción configurable por evento
 

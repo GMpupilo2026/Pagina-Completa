@@ -639,19 +639,30 @@
   // docs/decisiones/juegos-y-torneos.md.
   let incrustarAbierto = false;
   let incrustarVer = "";
-  function codigoIncrustar(fila, ver) {
-    const src = SITIO + "/incrustar/" + encodeURIComponent(fila.id) + (ver ? "?ver=" + ver : "");
-    const titulo = (ver === "ronda" ? "Mesas de la ronda de " : "Clasificación de ") + fila.nombre;
-    return '<iframe src="' + src + '" title="' + titulo.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]) + '" width="100%" height="520" style="border:0" loading="lazy"></iframe>';
+  // «Todo el evento» da /incrustar/evento/<id>: sus categorías en pestañas y
+  // el contador de visitas que suma desde todos los sitios que la muestran
+  // (ver «Los resultados de un evento en dos sitios, con las visitas juntas»).
+  let incrustarEvento = false;
+  function codigoIncrustar(fila, ver, evento) {
+    const src = SITIO + "/incrustar/" + (evento ? "evento/" : "") + encodeURIComponent(fila.id) + (ver ? "?ver=" + ver : "");
+    const titulo = evento ? "Resultados de " + (fila.evento || fila.nombre) : (ver === "ronda" ? "Mesas de la ronda de " : "Clasificación de ") + fila.nombre;
+    return '<iframe src="' + src + '" title="' + titulo.replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[c]) + '" width="100%" height="' + (evento ? 640 : 520) + '" style="border:0" loading="lazy"></iframe>';
   }
   function cajaIncrustar(fila, t) {
     const codigo = el("textarea", { id: "tp-incrustar-codigo", rows: "3", readonly: true, class: C.campo + " w-full font-mono text-xs" });
-    codigo.value = codigoIncrustar(fila, incrustarVer);
+    codigo.value = codigoIncrustar(fila, incrustarVer, incrustarEvento);
+    const alcance = el("fieldset", { class: "mb-2" },
+      el("legend", { class: "text-sm font-semibold mb-1", texto: "Qué torneos" }),
+      [[false, "uno", "Solo este torneo"], [true, "evento", "Todos los del evento, en pestañas, con el contador de visitas"]].map(([v, clave, texto]) => {
+        const r = el("input", { type: "radio", name: "tp-incrustar-alcance", id: "tp-incrustar-alcance-" + clave, value: clave, checked: v === incrustarEvento, class: "mr-1" });
+        r.addEventListener("change", () => { incrustarEvento = v; codigo.value = codigoIncrustar(fila, incrustarVer, v); });
+        return el("label", { class: "inline-flex items-center text-sm mr-4" }, r, texto);
+      }));
     const opciones = E.esDeEquipos(t) ? null : el("fieldset", { class: "mb-2" },
       el("legend", { class: "text-sm font-semibold mb-1", texto: "Qué mostrar" }),
       [["", "La clasificación"], ["ronda", "Las mesas de la última ronda"]].map(([v, texto]) => {
         const r = el("input", { type: "radio", name: "tp-incrustar-ver", id: "tp-incrustar-ver-" + (v || "clas"), value: v, checked: v === incrustarVer, class: "mr-1" });
-        r.addEventListener("change", () => { incrustarVer = v; codigo.value = codigoIncrustar(fila, v); });
+        r.addEventListener("change", () => { incrustarVer = v; codigo.value = codigoIncrustar(fila, v, incrustarEvento); });
         return el("label", { class: "inline-flex items-center text-sm mr-4" }, r, texto);
       }));
     const copiar = el("button", { type: "button", id: "tp-incrustar-copiar", class: C.pestana + " bg-white dark:bg-brand-900 mt-2" }, "Copiar el código");
@@ -660,8 +671,8 @@
       catch (e) { codigo.select(); Avisos.avisar("No se pudo copiar solo: el código quedó marcado, cópialo con Ctrl + C.", { tipo: "error" }); }
     });
     return el("div", { id: "tp-incrustar-caja", class: C.tarjeta + " mt-3", hidden: !incrustarAbierto },
-      el("p", { class: "text-sm mb-2", texto: "Pega este código en la página de tu club o tu federación: se ve la clasificación de este torneo y se pone al día sola cada minuto." }),
-      opciones,
+      el("p", { class: "text-sm mb-2", texto: "Pega este código en la página de tu club o tu federación: se ve la clasificación de este torneo y se pone al día sola cada minuto. Con «Todos los del evento», las visitas de tu página y las de Ajedrez Integral suman al mismo contador." }),
+      alcance, opciones,
       el("label", { for: "tp-incrustar-codigo", class: "block text-sm font-semibold mb-1", texto: "Código para tu página" }), codigo, copiar);
   }
 
