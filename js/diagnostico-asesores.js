@@ -6,10 +6,14 @@
  * una respuesta en cada pregunta y al final ve cuántas acertó, cuántas de cada
  * clase (así sabe qué repasar) y, en cada pregunta, la buena con su porqué.
  *
- * Lo corrige el navegador, a propósito, como las situaciones del reloj: es un
- * diagnóstico para uno mismo, sin nota para nadie, y quien mire la respuesta
- * en la consola solo se engaña a sí mismo. Nada va a la base: el último
- * resultado se guarda en este aparato (`diagnostico_asesores_v1:<cuenta>`).
+ * El navegador lo corrige al instante para mostrarlo, y lo que eligió va a
+ * la base: diagnostico_asesores_enviar() lo vuelve a corregir y lo guarda en
+ * diagnostico_asesores, que el profe lee en la ficha Asesores de admin.html.
+ * La nota que vale es la de la base (nadie se pone un 30 desde la consola).
+ * El lugar de la buena es la fórmula lugarDe(), la misma que usa la función:
+ * si se cambia acá, se cambia allá y sube VERSION. Una copia del último
+ * resultado queda también en este aparato (`diagnostico_asesores_v1:<cuenta>`),
+ * por si no se puede leer la base.
  *
  * La parte pura (DiagnosticoAsesores: el banco, el lugar de la buena y la
  * corrección) no toca la página, para poder probarla sola
@@ -182,6 +186,8 @@ window.DiagnosticoAsesores = (function () {
   const LETRAS = "ABCD";
   const D = window.DiagnosticoAsesores;
   const CLASES = D.armar();
+  const TOTAL = CLASES.reduce((s, c) => s + c.preguntas.length, 0);
+  let cuenta = null;         // el id de quien hace el diagnóstico
   let clave = null;          // dónde se guarda el último resultado en este aparato
   let corregido = false;
 
@@ -199,11 +205,52 @@ window.DiagnosticoAsesores = (function () {
     try { localStorage.setItem(clave, JSON.stringify({ fecha: new Date().toISOString(), aciertos: r.aciertos, total: r.total, porClase: r.porClase.map((c) => c.aciertos) })); } catch (e) { /* sin almacenamiento: no pasa nada */ }
   }
 
-  function pintarUltimo() {
-    const u = leerUltimo();
+  /* La última vez: primero la de la base (vale en cualquier aparato); si no se
+     puede leer, la que quedó guardada en este. Se filtra por la cuenta propia:
+     a quien administra la RLS le deja ver las de todos. */
+  async function pintarUltimo() {
+    let u = null;
+    try {
+      const { data, error } = await sb.from("diagnostico_asesores").select("aciertos, hecho_en")
+        .eq("persona_id", cuenta).order("hecho_en", { ascending: false }).limit(1);
+      if (error) throw error;
+      if (data && data.length) u = { fecha: data[0].hecho_en, aciertos: data[0].aciertos, total: TOTAL };
+    } catch (e) {
+      console.error(e);
+    }
+    if (!u) u = leerUltimo();
     const p = $("diagnostico-ultimo");
     p.hidden = !u;
     if (u) p.textContent = "La última vez que lo hiciste (" + HoraCR.fecha(u.fecha) + ") acertaste " + u.aciertos + " de " + u.total + ".";
+  }
+
+  /* Lo que eligió, en el orden de la prueba (null = no la contestó): eso es lo
+     que corrige la base, diagnostico_asesores_enviar(). La nota de la página
+     se muestra al instante; la de la base es la que ve el profe. */
+  const VERSION = 1;
+  function respuestasEnOrden(e) {
+    const r = [];
+    CLASES.forEach((c) => c.preguntas.forEach((q) => r.push(Number.isInteger(e[q.id]) ? e[q.id] : null)));
+    return r;
+  }
+  async function guardarEnBase(e, local) {
+    const p = $("diagnostico-guardado");
+    p.className = "text-sm mt-3 text-brand-600 dark:text-brand-200";
+    p.textContent = "Guardando tu resultado para tu profe…";
+    p.hidden = false;
+    try {
+      const { data, error } = await sb.rpc("diagnostico_asesores_enviar", { p_version: VERSION, p_respuestas: respuestasEnOrden(e) });
+      if (error) throw error;
+      const fila = Array.isArray(data) ? data[0] : data;
+      if (!fila || fila.aciertos !== local.aciertos) throw new Error("La base corrigió distinto. Vuelve a cargar la página.");
+      p.className = "text-sm mt-3 font-semibold text-green-800 dark:text-green-300";
+      p.textContent = "✓ Guardado: tu profe ya puede ver este resultado.";
+      pintarUltimo();
+    } catch (err) {
+      console.error(err);
+      p.className = "text-sm mt-3 font-semibold text-red-800 dark:text-red-300";
+      p.textContent = "✗ No se pudo guardar el resultado para tu profe (" + ((err && err.message) || "sin conexión") + "). Lo que ves aquí sigue valiendo; puedes hacerlo de nuevo más tarde.";
+    }
   }
 
   function elegidas() {
@@ -217,8 +264,7 @@ window.DiagnosticoAsesores = (function () {
 
   function pintarCuenta() {
     const n = Object.keys(elegidas()).length;
-    const total = CLASES.reduce((s, c) => s + c.preguntas.length, 0);
-    $("diagnostico-cuenta").textContent = "Llevas " + n + " de " + total + " contestadas.";
+    $("diagnostico-cuenta").textContent = "Llevas " + n + " de " + TOTAL + " contestadas.";
   }
 
   function pintarPreguntas() {
@@ -305,11 +351,16 @@ window.DiagnosticoAsesores = (function () {
     });
     tabla.appendChild(tb);
     res.appendChild(tabla);
+    const guardado = el("p", "text-sm mt-3");
+    guardado.id = "diagnostico-guardado";
+    guardado.setAttribute("role", "status");
+    guardado.hidden = true;
+    res.appendChild(guardado);
     res.hidden = false;
     $("diagnostico-ver").hidden = true;
     $("diagnostico-otra").hidden = false;
     guardarUltimo(r);
-    pintarUltimo();
+    guardarEnBase(e, r);
     res.scrollIntoView({ block: "start" });
     h.focus({ preventScroll: true });
   }
@@ -336,8 +387,9 @@ window.DiagnosticoAsesores = (function () {
     $("diagnostico-titulo").focus({ preventScroll: true });
   }
 
-  function abrir(cuenta) {
-    clave = "diagnostico_asesores_v1:" + cuenta;
+  function abrir(id) {
+    cuenta = id;
+    clave = "diagnostico_asesores_v1:" + id;
     $("gate").classList.add("hidden");
     $("app").classList.remove("hidden");
     pintarUltimo();

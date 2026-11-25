@@ -2629,6 +2629,11 @@ sesión**. Lo pinta `js/admin-asesores.js`.
   `preparacion_sesiones` (clave curso + sesión). Es cosa de administración: la
   RLS solo deja leer y escribir a `soy_admin()`, y quién y cuándo lo pone un
   trigger, no la pantalla. La página pinta lo que devuelve la base.
+- **El diagnóstico del curso** (`diagnostico-asesores.html`) va en la última
+  columna de la tabla del grupo, «Diag.», con la última vez de cada uno y las
+  clases que le conviene repasar; arriba, dónde falla más el grupo. Lo corrige
+  y lo guarda la base (ver «El diagnóstico del curso, junto al reloj» en
+  `clase-en-vivo.md`).
 - **La presentación** se mira ahí mismo con `VistaPrevia` (las imágenes de
   `presentaciones/clase-NN/`).
 - **El cuestionario al estilo Kahoot** de cada sesión: la fuente es

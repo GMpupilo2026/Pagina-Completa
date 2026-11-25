@@ -11,7 +11,12 @@
  *     contestadas, el aviso si faltan (de la página, no del navegador), el
  *     resultado por clase escrito y, en cada pregunta, la buena con su porqué;
  *     el último resultado queda al volver, «Hacerlo de nuevo» empieza de cero;
+ *   - lo que eligió va a la base (diagnostico_asesores_enviar), que lo vuelve
+ *     a corregir con la MISMA fórmula del lugar de la buena (se compara con la
+ *     migración); si no se puede guardar, lo dice y el resultado sigue;
+ *   - el último resultado se lee de la base (sirve en otro aparato);
  *   - sin sesión manda a iniciar sesión y vuelve; cabe en el celular.
+ * La columna del profe (admin.html#asesores) la prueba verificar-admin.js.
  * La tarjeta que lleva hasta acá (clases.html, panel de taller) la prueba
  * verificar-panel-taller.js.
  *
@@ -94,14 +99,37 @@ function sinNavegador() {
     return a > 0 && b > a && b < s.indexOf("</section>");
   })());
   const js = fs.readFileSync(path.join(RAIZ, "js", "diagnostico-asesores.js"), "utf8");
+  console.log("\n=== La base corrige con la misma fórmula ===");
+  const DIRM = path.join(RAIZ, "supabase", "migraciones");
+  const mig = fs.readdirSync(DIRM).filter((m) => m.endsWith(".sql")).sort()
+    .map((m) => fs.readFileSync(path.join(DIRM, m), "utf8"))
+    .filter((t) => /function public\.diagnostico_asesores_enviar/.test(t)).pop() || "";
+  const formula = (mig.match(/if r = \(\((i \* 3 \+ i \/ 4)\) % 4\) then/) || [])[1];
+  cierto("la migración tiene diagnostico_asesores_enviar con su fórmula", !!formula);
+  if (formula) {
+    // En la base i es integer: i / 4 es división entera.
+    const enBase = new Function("i", "return (" + formula.replace(/i \/ 4/g, "Math.floor(i / 4)") + ") % 4;");
+    igual("la fórmula de la base da la misma buena que lugarDe, en las 30",
+      Array.from({ length: 30 }, (_, i) => enBase(i)), Array.from({ length: 30 }, (_, i) => D.lugarDe(i)));
+  }
+  const vBase = (mig.match(/p_version is distinct from (\d+)/) || [])[1];
+  const vPagina = (fs.readFileSync(path.join(RAIZ, "js", "diagnostico-asesores.js"), "utf8").match(/const VERSION = (\d+);/) || [])[1];
+  cierto("la base cuenta cinco por clase y acepta la versión de la página", /v_por\[i \/ 5 \+ 1\]/.test(mig) && vBase && vBase === vPagina, vBase + " / " + vPagina);
+  cierto("la tabla no tiene política de escritura: entra solo por la función",
+    /create table public\.diagnostico_asesores/.test(mig) && !/policy[^;]*on public\.diagnostico_asesores[^;]*for (insert|update|delete|all)/i.test(mig));
+
   cierto("ni alert, ni confirm, ni innerHTML", !/\b(alert|confirm|prompt)\(|innerHTML/.test(js.replace(/Avisos\.confirmar\(/g, "")));
 }
 
-// Un cliente de Supabase de mentira: con o sin sesión; lo demás contesta vacío.
-function clienteFalso(conSesion) {
+/* Un cliente de Supabase de mentira: con o sin sesión. La tabla
+   diagnostico_asesores vive en sessionStorage (sobrevive al recargar) y la
+   función la corrige como la base, con la fórmula de la migración. Con falla,
+   la función contesta error. Lo demás contesta vacío. */
+function clienteFalso(conSesion, falla) {
   return `
 (function () {
   const vacio = () => { const q = new Proxy(function () {}, { get: (t, k) => (k === "then" ? (res) => res({ data: [], error: null, count: 0 }) : () => q), apply: () => q }); return q; };
+  const leer = () => JSON.parse(sessionStorage.getItem("doble_diag") || "[]");
   const sesion = ${conSesion ? '{ user: { id: "u-asesora", email: "asesora@ejemplo.com" }, access_token: "x", expires_at: Math.floor(Date.now() / 1000) + 3600 }' : "null"};
   window.sb = {
     auth: {
@@ -110,8 +138,34 @@ function clienteFalso(conSesion) {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
       signOut: () => Promise.resolve({}),
     },
-    from: () => vacio(),
-    rpc: () => Promise.resolve({ data: null, error: null }),
+    from: (tabla) => {
+      if (tabla !== "diagnostico_asesores") return vacio();
+      const f = { eq: [], orden: null, lim: null };
+      const q = {
+        select: () => q,
+        eq: (c, v) => { f.eq.push([c, v]); return q; },
+        order: (c, o) => { f.orden = [c, !!(o && o.ascending === false)]; return q; },
+        limit: (n) => { f.lim = n; return q; },
+        range: () => q,
+        then: (res, rej) => {
+          let filas = leer().filter((x) => f.eq.every(([c, v]) => x[c] === v));
+          if (f.orden) filas.sort((a, b) => (a[f.orden[0]] < b[f.orden[0]] ? -1 : 1) * (f.orden[1] ? -1 : 1));
+          if (f.lim != null) filas = filas.slice(0, f.lim);
+          return Promise.resolve({ data: filas, error: null }).then(res, rej);
+        },
+      };
+      return q;
+    },
+    rpc: (fn, args) => {
+      if (fn !== "diagnostico_asesores_enviar") return Promise.resolve({ data: null, error: null });
+      window.__enviado = args;
+      if (${falla ? "true" : "false"}) return Promise.resolve({ data: null, error: { message: "sin conexión de prueba" } });
+      const por = [0, 0, 0, 0, 0, 0];
+      args.p_respuestas.forEach((r, i) => { if (r === ((i * 3 + Math.floor(i / 4)) % 4)) por[Math.floor(i / 5)]++; });
+      const fila = { persona_id: sesion.user.id, aciertos: por.reduce((a, b) => a + b, 0), por_clase: por, hecho_en: new Date().toISOString() };
+      const t = leer(); t.push(fila); sessionStorage.setItem("doble_diag", JSON.stringify(t));
+      return Promise.resolve({ data: [{ aciertos: fila.aciertos, por_clase: por, hecho_en: fila.hecho_en }], error: null });
+    },
     channel: () => ({ on() { return this; }, subscribe() { return this; }, send() { return Promise.resolve(); }, track() { return Promise.resolve(); }, unsubscribe() { return Promise.resolve(); } }),
     removeChannel: () => Promise.resolve(),
   };
@@ -127,9 +181,9 @@ async function abrir(ctx) {
   return { page, errores };
 }
 
-async function contexto(browser, conSesion, viewport) {
+async function contexto(browser, conSesion, viewport, falla) {
   const ctx = await browser.newContext({ serviceWorkers: "block", viewport: viewport || { width: 1200, height: 900 } });
-  await ctx.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: clienteFalso(conSesion) }));
+  await ctx.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: clienteFalso(conSesion, falla) }));
   await ctx.route("**/login.html*", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>login</title>" }));
   return ctx;
 }
@@ -205,13 +259,22 @@ async function conNavegador() {
     cierto("la que no contestó lo dice", res.fb.c6p5.startsWith("— No la contestaste. Era la " + "ABCD"[q65.buena]), res.fb.c6p5);
     cierto("ya no se puede cambiar una respuesta", res.bloqueadas);
     igual("en lugar de «Ver mi resultado», «Hacerlo de nuevo»", [res.ver, res.otra], [false, true]);
+    await page.waitForFunction(() => /^✓ Guardado/.test((document.getElementById("diagnostico-guardado") || {}).textContent || ""), null, { timeout: 4000 }).catch(() => {});
+    const env = await page.evaluate(() => ({ g: document.getElementById("diagnostico-guardado").textContent, e: window.__enviado, filas: JSON.parse(sessionStorage.getItem("doble_diag") || "[]") }));
+    igual("dice que el profe ya lo puede ver", env.g, "✓ Guardado: tu profe ya puede ver este resultado.");
+    const esperadas = armadas.flatMap((c) => c.preguntas.map((q) => (q.id in elegir ? elegir[q.id] : null)));
+    igual("manda la versión y lo que eligió, en orden, con null la que no contestó", env.e, { p_version: 1, p_respuestas: esperadas });
+    igual("la base lo guarda con su propia nota: 27, por clase", env.filas.map((x) => [x.aciertos, x.por_clase]), [[27, [5, 4, 5, 4, 5, 4]]]);
     cierto("sin errores en la página", !errores.length, errores.join(" | "));
 
     console.log("\n=== Al volver, el último resultado; «Hacerlo de nuevo» empieza de cero ===");
+    // Sin la copia de este aparato: lo tiene que leer de la base.
+    await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: "domcontentloaded" });
     await listo(page);
+    await page.waitForFunction(() => document.getElementById("diagnostico-ultimo").checkVisibility(), null, { timeout: 4000 }).catch(() => {});
     const ultimo = await page.evaluate(() => { const p = document.getElementById("diagnostico-ultimo"); return [p.checkVisibility(), p.textContent]; });
-    cierto("dice cuándo fue y cuántas acertó", ultimo[0] && /^La última vez que lo hiciste \(\d{1,2} de [a-z]+ de \d{4}\) acertaste 27 de 30\.$/.test(ultimo[1]), JSON.stringify(ultimo));
+    cierto("dice cuándo fue y cuántas acertó, leído de la base (sirve en otro aparato)", ultimo[0] && /^La última vez que lo hiciste \(\d{1,2} de [a-z]+ de \d{4}\) acertaste 27 de 30\.$/.test(ultimo[1]), JSON.stringify(ultimo));
     igual("y las preguntas, sin contestar", await page.evaluate(() => document.querySelectorAll("#diagnostico-host input:checked").length), 0);
     await page.check('input[name="c3p2"][value="1"]');
     await page.click("#diagnostico-ver");
@@ -222,6 +285,19 @@ async function conNavegador() {
       [await seVe(page, "#diagnostico-resultado"), await page.evaluate(() => [document.querySelectorAll("#diagnostico-host input:checked").length, document.querySelectorAll("#diagnostico-host input:disabled").length]), await seVe(page, "#diagnostico-ver")],
       [false, [0, 0], true]);
     await ctx.close();
+
+    console.log("\n=== Si no se puede guardar ===");
+    const fctx = await contexto(browser, true, null, true);
+    const fal = await abrir(fctx);
+    await listo(fal.page);
+    await fal.page.check('input[name="c1p1"][value="' + armadas[0].preguntas[0].buena + '"]');
+    await fal.page.click("#diagnostico-ver");
+    await fal.page.getByRole("button", { name: "Ver el resultado igual" }).click();
+    await fal.page.waitForFunction(() => /^✗/.test((document.getElementById("diagnostico-guardado") || {}).textContent || ""), null, { timeout: 4000 }).catch(() => {});
+    const gf = await fal.page.evaluate(() => [document.querySelector("#diagnostico-resultado h2").textContent, document.getElementById("diagnostico-guardado").textContent]);
+    igual("el resultado se ve igual", gf[0], "Tu resultado: 1 de 30");
+    cierto("y dice que no se guardó para el profe, y por qué", /^✗ No se pudo guardar el resultado para tu profe \(sin conexión de prueba\)/.test(gf[1]), gf[1]);
+    await fctx.close();
 
     console.log("\n=== En el celular ===");
     const cctx = await contexto(browser, true, { width: 375, height: 812 });

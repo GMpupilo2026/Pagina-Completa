@@ -3178,14 +3178,36 @@ curso, unas cinco de cada clase.
   respuestas quedan bloqueadas; «Hacerlo de nuevo» empieza de cero. Si faltan
   preguntas lo dice un aviso de la página (`Avisos.confirmar`) y las que no
   contestó cuentan como no acertadas.
-- **Lo corrige el navegador y nada va a la base**, como el reloj fuera de la
-  clase: es para uno mismo y no lleva nota para nadie; quien busque la
-  respuesta en la consola solo se engaña a sí mismo. El último resultado (la
-  fecha, en hora de Costa Rica, y los aciertos) se guarda en el aparato
-  (`diagnostico_asesores_v1:<cuenta>`) y se ve al volver. **Si el profe
-  quiere ver los resultados de cada asesor**, hace falta una tabla y una
-  función que corrija en la base, como `responder_practica()`: la respuesta
-  tendría que salir de `js/`.
+- **El profe ve el resultado de cada asesor** (pedido del dueño el mismo
+  24/11, al día siguiente de estrenarlo solo en el aparato). La página lo
+  corrige al instante para mostrarlo y manda lo que eligió en cada pregunta
+  (0 = A … 3 = D, null la que no contestó, en el orden de la prueba) a
+  `diagnostico_asesores_enviar(versión, respuestas)`, que **lo vuelve a
+  corregir en la base** y guarda el intento en `diagnostico_asesores`. La
+  nota que vale es la de la base: nadie se pone un 30 desde la consola. Cada
+  intento queda como acta (lo que eligió y la nota de ese día).
+- **La clave no está copiada en la base**: el lugar de la buena es la fórmula
+  de `lugarDe()`, `(i*3 + i/4) % 4`, y la función usa la misma (en la base
+  `i / 4` es división entera). El verificador lee la migración y compara las
+  dos en las 30 preguntas. **Si la prueba cambia de forma** (otra cantidad de
+  preguntas o de clases, otra fórmula), sube `VERSION` en la página y la
+  función rechaza la versión vieja hasta que una migración le enseñe la nueva.
+  Cambiar el TEXTO de una pregunta o de una opción no toca la base.
+- **Quién lo lee**: la persona, quien administra y sus profes
+  (`interno.alumnos_de()`, como conjunto). Sin política de escritura: entra
+  solo por la función, que exige sesión y pone un tope de 50 intentos por día.
+  No reparte permisos ni dinero, así que no lleva auditoría.
+- **En la ficha Asesores de `admin.html`**, la última columna, «Diag.»: los
+  aciertos de la última vez (de 30), la fecha, cuántas veces lo hizo y
+  «Repasar C3, C5» con las clases donde acertó 3 o menos de 5 (escrito, no
+  solo en color); quien no lo hizo, «—» y «No lo ha hecho» para el lector de
+  pantalla. Arriba, cuántos lo hicieron, el promedio del grupo y las dos
+  clases donde más falla: lo que conviene repasar en la próxima sesión.
+- **Si no se puede guardar**, el resultado se ve igual y abajo dice «✗ No se
+  pudo guardar el resultado para tu profe (…)». El último resultado se lee de
+  la base (sirve en otra computadora o en el celular) y, si no se puede, de la
+  copia del aparato (`diagnostico_asesores_v1:<cuenta>`); siempre filtrado
+  por la propia cuenta, porque a quien administra la RLS le deja ver todos.
 - Las marcas «✓ / ✗» llevan la palabra escrita; su contraste se midió contra
   el fondo de la tarjeta: más de 7:1 en claro y en oscuro.
 
@@ -3194,8 +3216,15 @@ cuatro opciones distintas, la buena una vez, su porqué), la buena pareja entre
 las cuatro letras y nunca tres veces seguida (dejándola siempre en la A,
 salta), la corrección, y en el navegador las 30 preguntas, el teclado, el
 aviso si faltan, el resultado por clase y de cada pregunta, el último
-resultado al volver, «Hacerlo de nuevo», el celular y sin sesión. La tarjeta,
-`verificar-panel-taller.js`.
+resultado al volver (leído de la base, con el aparato vacío), «Hacerlo de
+nuevo», el celular y sin sesión; y lo de la base: que la fórmula de la
+migración dé la misma buena que `lugarDe` (con la fórmula rota, o la versión
+de la página distinta de la de la base, salta), lo que se manda a la función
+y el aviso si no se puede guardar. La tarjeta, `verificar-panel-taller.js`;
+la columna «Diag.» de la ficha Asesores, `verificar-admin.js`. La migración
+es `20261124160312_diagnostico_asesores.sql`; se probó impersonando cuentas
+en SQL: 30, 7 y 0 aciertos según lo que se manda, sus profes lo ven y una
+cuenta sin relación no ve nada.
 
 ### La participación pareja
 
