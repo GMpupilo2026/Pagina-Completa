@@ -18,6 +18,15 @@
  * tal cual porque las columnas se llaman igual a propósito) da el tiempo
  * activo real, no "desde que abrió hasta que cerró".
  *
+ * Desde el 21/11/2026 se ESCRIBE una vez por minuto, no cada 20 s: cada
+ * toque es una escritura que Realtime tiene que leer, y este latido era de
+ * lo que más se escribía en la base. La actividad se sigue MIRANDO cada
+ * 20 s (sin escribir), y al quedar inactiva o al ocultarse la pestaña se
+ * toca una última vez: la hora la pone el servidor
+ * (proteger_tiempos_de_presencia), así que el corte queda a menos de 20 s
+ * del de verdad, igual que antes. El primer toque sigue a los 20 s, porque
+ * minutos_por_tramos() le da 20 s a la fila que nunca se tocó.
+ *
  * Uso — una sola línea, en cualquier página de ejercicios, después de que
  * ya exista `sb` (ver js/supabase-client.js):
  *   <script src="js/tiempo-plataforma.js" data-activity="mates"></script>
@@ -29,7 +38,10 @@
   "use strict";
 
   const IDLE_MS = 60000; // sin interacción por más de esto = inactivo
-  const HEARTBEAT_MS = 20000; // igual que class_presence_log en sesion.html
+  const MIRAR_MS = 20000; // cada cuánto se mira si sigue activo (no escribe)
+  const PRIMER_TOQUE_MS = 20000; // minutos_por_tramos() le da 20 s a la fila sin tocar
+  const TOQUE_MS = 60000; // igual que class_presence_log en sesion.html
+  const HOLGURA_MS = 2000; // un setInterval nunca llega exacto
 
   const scriptTag = document.currentScript;
   let activity = (scriptTag && scriptTag.getAttribute("data-activity")) || "otro";
@@ -44,6 +56,8 @@
 
   let studentId = null;
   let rowId = null;
+  let abiertaEn = 0;    // cuándo se abrió la fila de ahora
+  let ultimoToque = 0;  // cuándo se tocó por última vez (0: todavía no)
   let lastActivityAt = Date.now();
 
   function marcarActividad() { lastActivityAt = Date.now(); }
@@ -61,27 +75,36 @@
       const { data, error } = await sb.from("platform_activity_log")
         .insert({ student_id: studentId, activity: activity, pagina: window.location.pathname })
         .select().single();
-      if (!error && data) rowId = data.id;
+      if (!error && data) { rowId = data.id; abiertaEn = Date.now(); ultimoToque = 0; }
     } catch (e) { /* sin red: este tramo no queda anotado, no rompe la página */ }
   }
 
-  async function tocarFila() {
-    if (!rowId) return;
-    try { await sb.from("platform_activity_log").update({ left_at: new Date().toISOString() }).eq("id", rowId); }
+  // left_at lo pone el servidor con su hora (proteger_tiempos_de_presencia):
+  // lo que se manda acá se ignora, solo dispara la actualización.
+  async function tocarFila(id) {
+    if (!id) return;
+    ultimoToque = Date.now();
+    try { await sb.from("platform_activity_log").update({ left_at: new Date().toISOString() }).eq("id", id); }
     catch (e) {}
   }
 
   async function latido() {
     if (!studentId) return;
     if (activoAhora()) {
-      if (!rowId) await abrirFila();
-      else await tocarFila();
+      if (!rowId) { await abrirFila(); return; }
+      // Se mira cada 20 s, pero se escribe al cumplir el plazo: el primer
+      // toque a los 20 s de abierta, después uno por minuto.
+      const desde = ultimoToque || abiertaEn;
+      const plazo = ultimoToque ? TOQUE_MS : PRIMER_TOQUE_MS;
+      if (Date.now() - desde >= plazo - HOLGURA_MS) await tocarFila(rowId);
     } else if (rowId) {
-      // Se acaba de detectar inactividad: se deja de tocar esta fila (su
-      // último left_at real ya quedó marcado en el latido anterior, o en
-      // joined_at si nunca llegó a tocarse) — NO se toca ahora, porque eso
-      // metería el propio rato inactivo dentro de la ventana contada.
+      // Se acaba de quedar inactiva o se ocultó la pestaña: un último toque
+      // cierra la fila con la hora de ahora (a menos de 20 s del corte de
+      // verdad, porque se mira cada 20 s) y se deja de tocar. Si la actividad
+      // vuelve, se abre una fila NUEVA: el rato inactivo nunca cuenta.
+      const id = rowId;
       rowId = null;
+      await tocarFila(id);
     }
   }
 
@@ -91,7 +114,7 @@
       if (!data || !data.session) return;
       studentId = data.session.user.id;
     } catch (e) { return; }
-    setInterval(latido, HEARTBEAT_MS);
+    setInterval(latido, MIRAR_MS);
     latido();
     document.addEventListener("visibilitychange", latido);
   }

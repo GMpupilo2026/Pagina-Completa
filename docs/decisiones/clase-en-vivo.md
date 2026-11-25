@@ -2127,7 +2127,7 @@ migración `20261004005032`, pg_cron corre cada 10 minutos
   cierra **con la hora de la última señal**, no con la de ahora: una clase de
   2 horas olvidada 4 días no puede contar 4 días en los informes. Las señales
   las junta `interno.ultima_actividad_de_clase()`: el latido de cada alumno
-  conectado (`class_presence_log`, cada 20 s), el tablero del profe
+  conectado (`class_presence_log`, uno por minuto), el tablero del profe
   (`game_state.updated_at`), las preguntas, rondas de práctica y tandas de esa
   clase, y los invitados que la miran (`clase_espectadores.visto_at`).
 - **Mientras un alumno tenga la clase abierta en su pantalla, no se cierra**:
@@ -2153,6 +2153,38 @@ Ensayada en un bloque que se deshace solo: una clase de 3 h sin actividad se
 cerró a su hora de inicio, una de 30 min siguió abierta y una segunda pasada no
 cerró nada. Con las dos clases del 29/9, la función da la misma hora de cierre
 que se les puso a mano.
+
+### Los latidos de presencia, uno por minuto
+
+Desde el 21/11/2026, el latido de `class_presence_log` (la clase en vivo,
+`js/sesion.js`) y el de `platform_activity_log` (ejercicios y entrenamiento,
+`js/tiempo-plataforma.js`) **escriben una vez por minuto**, no cada 20 s.
+
+- **Por qué.** La lectura de cambios de Realtime (`realtime.list_changes`) era
+  lo que más tiempo de base gastaba: 97 000 s desde el 30/9, más del doble que
+  todas las consultas de los usuarios juntas. Lee el registro de cambios de
+  TODA la base, así que su costo crece con cuánto se escribe, se escuche o no
+  esa tabla. Estos dos latidos sumaban unas 276 000 actualizaciones.
+- **El primer toque sigue a los 20 s.** `minutos_por_tramos()` le da 20 s a la
+  fila que nunca se tocó («se fue antes del primer latido»). Si el primer
+  toque llegara al minuto, una fila de 50 s sin tocar contaría 20, y cambiar
+  esa regla en la base habría inflado los informes viejos. Así no se toca la
+  base ni lo ya contado.
+- **Al cerrar se toca una última vez.** En la clase, al cerrar la pestaña
+  (`pagehide`, si el navegador alcanza a mandarlo). En ejercicios, la
+  actividad se sigue MIRANDO cada 20 s, sin escribir, y al quedar inactiva
+  (60 s sin tocar nada) o al ocultarse la pestaña se cierra la fila con un
+  último toque. La hora la pone el servidor (`proteger_tiempos_de_presencia`
+  ignora la del navegador), así que el corte queda a menos de 20 s del de
+  verdad, como antes (antes se perdían hasta 20 s; ahora se suman hasta 20 s
+  de inactividad).
+- **Lo que no cambia.** El cierre de clases olvidadas espera 1 hora sin señal,
+  muy por encima de un minuto, y nadie usa `left_at` para decir «está
+  conectado ahora» (comprobado en el JS y en las funciones de la base).
+- `verificar-latidos.js` corre `tiempo-plataforma.js` con un reloj de mentira:
+  5 escrituras en 5 minutos (eran 15), el primer toque a los 20 s, el toque de
+  cierre al quedar inactiva o al ocultar la pestaña; revisa el latido y el
+  `pagehide` de la clase, y que `minutos_por_tramos()` siga dando 20 s.
 
 ### Lo de la clase se limpia al cerrar
 
