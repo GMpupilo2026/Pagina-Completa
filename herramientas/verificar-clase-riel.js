@@ -67,13 +67,14 @@ async function pruebaRiel(browser) {
 
   igual("nueve categorías y «Vista de siempre»", await page.evaluate(() =>
     [...document.querySelectorAll("#clase-riel button")].map((b) => b.textContent.trim())),
-    ["📋Plan", "📚Material", "🧩Táctica", "🧠Entrenar", "❓Preguntar", "🎯Practicar", "👥Alumnos", "♞Análisis", "🎧Llamada", "↩︎ Vista de siempre"]);
+    ["📋Plan", "📚Material", "🧩Táctica", "🧠Entrenar", "❓Preguntar", "🎯Practicar", "👥Alumnos", "📖Aperturas", "🎧Llamada", "↩︎ Vista de siempre"]);
   igual("arranca en «Plan»", await abierto(page), "plan");
   igual("…con su botón apretado", await page.evaluate(() =>
     document.querySelector('[data-riel-grupo="plan"]').getAttribute("aria-pressed")), "true");
   igual("se ve el plan", await seVe(page, "#plan-panel"), true);
   igual("las pestañas de siempre no se ven (el riel las reemplaza)", await seVe(page, "#teacher-tabs"), false);
-  igual("el motor no se ve fuera de «Análisis»", await seVe(page, "#engine-panel"), false);
+  igual("el motor se ve siempre", await seVe(page, "#engine-panel"), true);
+  igual("las aperturas de maestros, solo en «Aperturas»", await seVe(page, "#explorador-panel"), false);
   igual("«Tu material» no se ve fuera de «Material»", await seVe(page, "#teacher-toolbar"), false);
   igual("el botón del modo sencillo no se ve (con el riel no hace falta)", await seVe(page, "#modo-sencillo-btn"), false);
   igual("la lista de alumnos se ve siempre", await seVe(page, "#students-list"), true);
@@ -88,14 +89,15 @@ async function pruebaRiel(browser) {
   await page.click('[data-riel-grupo="preguntar"]');
   igual("tocarla otra vez la cierra", await abierto(page), "");
   igual("…y no queda ningún panel", await page.evaluate(() =>
-    ["#plan-panel", "#question-panel", "#engine-panel", "#teacher-toolbar", "#tactics-panel", "#practice-panel"]
+    ["#plan-panel", "#question-panel", "#explorador-panel", "#teacher-toolbar", "#tactics-panel", "#practice-panel"]
       .some((s) => document.querySelector(s).checkVisibility())), false);
   igual("…pero los alumnos siguen", await seVe(page, "#students-list"), true);
 
   await page.click('[data-riel-grupo="alumnos"]');
   igual("«Alumnos» trae elegir al azar", await seVe(page, "#elegir-azar"), true);
-  await page.click('[data-riel-grupo="analisis"]');
-  igual("«Análisis» trae el motor", await seVe(page, "#engine-panel"), true);
+  await page.click('[data-riel-grupo="aperturas"]');
+  igual("«Aperturas» trae las aperturas de maestros", await seVe(page, "#explorador-panel"), true);
+  igual("…y el motor sigue a la vista", await seVe(page, "#engine-panel"), true);
   await page.click('[data-riel-grupo="material"]');
   igual("«Material» trae tu material", await seVe(page, "#toggle-pdf-btn"), true);
 
@@ -110,9 +112,12 @@ async function pruebaLlamada(browser) {
   const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, PRUEBA);
   await page.waitForSelector("#clase-riel", { timeout: 15000 });
   await page.waitForTimeout(400);
-  igual("fuera de la llamada: el botón para abrirla", await seVe(page, "#llamada-entrar"), true);
-  igual("…sin la fila de turnos", await seVe(page, "#llamada-siguiente"), false);
-  igual("…sin los ajustes", await seVe(page, "#llamada-ajustes"), false);
+  igual("fuera de la llamada: nada debajo del tablero", await seVe(page, "#llamada"), false);
+  await page.click('[data-riel-grupo="llamada"]');
+  igual("«Llamada» del riel trae la caja", await seVe(page, "#llamada"), true);
+  igual("…con el botón para abrirla", await seVe(page, "#llamada-entrar"), true);
+  await page.click('[data-riel-grupo="llamada"]');
+  igual("cerrar «Llamada» la vuelve a esconder", await seVe(page, "#llamada"), false);
 
   await entrarALaLlamada(page);
   igual("dentro: el micrófono", await seVe(page, "#llamada-mic"), true);
@@ -194,7 +199,7 @@ async function pruebaBuscador(browser) {
   await page.fill("#buscar-herramienta-campo", "stockfish");
   await page.waitForTimeout(150);
   await page.keyboard.press("Enter");
-  igual("«stockfish» abre «Análisis»", await abierto(page), "analisis");
+  igual("«stockfish» no cambia de categoría: el motor ya está a la vista", await abierto(page), "preguntar");
   igual("…con el foco en el botón del motor", await page.evaluate(() => document.activeElement.id), "engine-toggle-btn");
 
   await page.waitForTimeout(300);
@@ -231,6 +236,39 @@ async function pruebaVistaDeSiempre(browser) {
   await ctx.close();
 }
 
+/* Los tableros de los alumnos durante la práctica: con el riel, arriba del
+   tablero y a todo el ancho (caben más por fila); sin él, donde siempre. */
+async function pruebaPractica(browser) {
+  console.log("\n=== Los tableros de la práctica, a todo el ancho ===");
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, PRUEBA);
+  await page.setViewportSize({ width: 1920, height: 950 });
+  await page.waitForSelector("#clase-riel", { timeout: 15000 });
+  await page.waitForTimeout(400);
+  // Como si hubiera una ronda: la sección a la vista con ocho tarjetas de 190 px.
+  const medir = () => page.evaluate(() => {
+    const sec = document.getElementById("practice-boards-section");
+    sec.classList.remove("hidden");
+    const grid = document.getElementById("practice-boards-grid");
+    if (!grid.children.length) {
+      grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(190px, 100%), 190px))";
+      for (let i = 0; i < 8; i++) { const d = document.createElement("div"); d.style.height = "40px"; grid.appendChild(d); }
+    }
+    const tops = [...grid.children].map((c) => Math.round(c.getBoundingClientRect().top));
+    const tablero = document.querySelector(".proyector-columna").getBoundingClientRect();
+    return { porFila: tops.filter((t) => t === tops[0]).length, arribaDelTablero: sec.getBoundingClientRect().bottom <= tablero.top + 1,
+             enLaColumna: Boolean(sec.closest(".proyector-columna")) };
+  });
+  const con = await medir();
+  igual("con el riel, arriba del tablero", con.arribaDelTablero, true);
+  igual("…fuera de la columna del tablero", con.enLaColumna, false);
+  igual("…y caben al menos cinco por fila", con.porFila >= 5, true);
+  await page.click(".clase-riel-siempre");
+  const sin = await medir();
+  igual("con la vista de siempre, vuelve a la columna del tablero", sin.enLaColumna, true);
+  igual("sin errores en la página", errores, []);
+  await ctx.close();
+}
+
 async function pruebaAlumna(browser) {
   console.log("\n=== A la alumna, nada ===");
   const semilla = { vistas_en_prueba: [{ profile_id: "u-ana", vista: "clase_riel" }] };
@@ -249,6 +287,7 @@ async function pruebaAlumna(browser) {
     await pruebaCssYMapa(browser);
     await pruebaBuscador(browser);
     await pruebaVistaDeSiempre(browser);
+    await pruebaPractica(browser);
     await pruebaAlumna(browser);
   } finally {
     await browser.close();
