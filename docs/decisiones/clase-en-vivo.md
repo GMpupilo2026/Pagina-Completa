@@ -3652,6 +3652,15 @@ primero**.
   «Llamada» con todo lo demás (grupos, ronda, tiempo de cada turno, sí o no,
   dictar, marcar, ajustes, quién está), y «▴ Achicar la llamada» la cierra.
   `#llamada-estado`, la región viva, nunca se esconde.
+- **Los tableros de los alumnos, a todo el ancho.** Durante la práctica,
+  dentro de la columna del tablero cabían dos miniaturas por fila y los lados
+  quedaban vacíos (lo pidió el dueño el 25/11/2026: «no me gusta así,
+  aprovechar más a lo largo»). Con el riel, `#practice-boards-section` sube
+  arriba del tablero, a todo el ancho de la página (seis por fila en 1920):
+  mientras practican, lo que el profe mira son sus partidas. Es el único nodo
+  que el riel mueve, y «Vista de siempre» lo devuelve a su lugar (un
+  comentario marcador). Las tarjetas siguen en 190 px (ver «Las miniaturas
+  de la práctica»).
 - **El modo sencillo se apaga** con el riel: cada cosa ya tiene su categoría.
 - **El buscador sigue llevando a todo**: `alcanzable()` le pregunta a
   `ClaseRiel.esconde()` si algo está detrás de una categoría, y `ir()` llama

@@ -1591,6 +1591,9 @@ html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) { 
 html.clase-riel:not([data-riel="llamada"]) #llamada { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 html.clase-riel:not([data-riel="llamada"]) #llamada-turnos-titulo { display: none; }
 html.clase-riel:not([data-riel="llamada"]) #llamada-turnos > .grid { grid-template-columns: minmax(0, 1fr); }
+/* Los tableros de los alumnos, con el riel, van arriba del tablero
+   (js/clase-riel.js, moverPractica): el espacio va debajo, no arriba. */
+html.clase-riel #practice-boards-section { margin-top: 0; margin-bottom: 1.5rem; }
 /* La lista de alumnos va debajo del panel abierto (debajo de 1440 px la
    columna es una sola; arriba, los alumnos tienen la suya a la izquierda). */
 @media (max-width: 1439px), (max-height: 800px) {

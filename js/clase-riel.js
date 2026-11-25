@@ -13,7 +13,8 @@
    - SOLO para las cuentas anotadas en vistas_en_prueba con «clase_riel»
      (al principio, la del profe Oscar). A nadie más le cambia nada: sin la
      fila, este archivo no toca la página.
-   - NO SE MUEVE NINGÚN NODO. Todo es CSS sobre <html class="clase-riel"
+   - NO SE MUEVE NINGÚN NODO, salvo los tableros de los alumnos durante la
+     práctica, que suben arriba del tablero (moverPractica). Lo demás es CSS sobre <html class="clase-riel"
      data-riel="…">: lo que no es de la categoría abierta no se pinta. Las
      pestañas de siempre siguen funcionando por debajo (el riel aprieta su
      botón), así sesion.js hace lo de siempre: cargar Táctica, recordar la
@@ -77,6 +78,8 @@ window.ClaseRiel = (function () {
     let nav = null;
     let volverBtn = null;
     let llamadaBtn = null;
+    let practica = null;        // «Tableros de los alumnos» durante la práctica
+    let lugarPractica = null;   // dónde vive sin el riel (un comentario marcador)
 
     const raiz = document.documentElement;
     const leer = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -154,6 +157,7 @@ window.ClaseRiel = (function () {
         if (nav) nav.hidden = !si;
         if (volverBtn) volverBtn.hidden = si;
         if (llamadaBtn) llamadaBtn.hidden = !si;
+        moverPractica(si);
         guardar(APAGADO_KEY, si ? null : "1");
     }
 
@@ -188,6 +192,12 @@ window.ClaseRiel = (function () {
         siempre.addEventListener("click", () => { encender(false); volverBtn.focus(); });
         nav.appendChild(siempre);
 
+        practica = document.getElementById("practice-boards-section");
+        if (practica) {
+            lugarPractica = document.createComment(" aquí va #practice-boards-section sin el riel ");
+            practica.before(lugarPractica);
+        }
+
         // Va justo después del buscador: arriba de todo lo que abre.
         const buscador = document.getElementById("buscar-herramienta");
         const aside = document.getElementById("herramientas-profe");
@@ -218,6 +228,19 @@ window.ClaseRiel = (function () {
             });
             grilla.appendChild(llamadaBtn);
         }
+    }
+
+    /* Los tableros de los alumnos durante la práctica: dentro de la columna
+       del tablero cabían dos por fila y quedaban vacíos los lados (pedido del
+       dueño el 25/11/2026: «aprovechar más a lo largo»). Con el riel van
+       ARRIBA del tablero, a todo el ancho de la página: mientras practican, lo
+       que el profe mira son sus partidas. Es el único nodo que el riel mueve,
+       y vuelve a su lugar (el comentario marcador) con «Vista de siempre». */
+    function moverPractica(arriba) {
+        const grilla = document.querySelector("#app .proyector-contenido");
+        if (!practica || !lugarPractica || !grilla) return;
+        if (arriba) grilla.before(practica);
+        else lugarPractica.after(practica);
     }
 
     function enfocarLlamada() {

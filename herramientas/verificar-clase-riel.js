@@ -234,6 +234,39 @@ async function pruebaVistaDeSiempre(browser) {
   await ctx.close();
 }
 
+/* Los tableros de los alumnos durante la práctica: con el riel, arriba del
+   tablero y a todo el ancho (caben más por fila); sin él, donde siempre. */
+async function pruebaPractica(browser) {
+  console.log("\n=== Los tableros de la práctica, a todo el ancho ===");
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, PRUEBA);
+  await page.setViewportSize({ width: 1920, height: 950 });
+  await page.waitForSelector("#clase-riel", { timeout: 15000 });
+  await page.waitForTimeout(400);
+  // Como si hubiera una ronda: la sección a la vista con ocho tarjetas de 190 px.
+  const medir = () => page.evaluate(() => {
+    const sec = document.getElementById("practice-boards-section");
+    sec.classList.remove("hidden");
+    const grid = document.getElementById("practice-boards-grid");
+    if (!grid.children.length) {
+      grid.style.gridTemplateColumns = "repeat(auto-fill, minmax(min(190px, 100%), 190px))";
+      for (let i = 0; i < 8; i++) { const d = document.createElement("div"); d.style.height = "40px"; grid.appendChild(d); }
+    }
+    const tops = [...grid.children].map((c) => Math.round(c.getBoundingClientRect().top));
+    const tablero = document.querySelector(".proyector-columna").getBoundingClientRect();
+    return { porFila: tops.filter((t) => t === tops[0]).length, arribaDelTablero: sec.getBoundingClientRect().bottom <= tablero.top + 1,
+             enLaColumna: Boolean(sec.closest(".proyector-columna")) };
+  });
+  const con = await medir();
+  igual("con el riel, arriba del tablero", con.arribaDelTablero, true);
+  igual("…fuera de la columna del tablero", con.enLaColumna, false);
+  igual("…y caben al menos cinco por fila", con.porFila >= 5, true);
+  await page.click(".clase-riel-siempre");
+  const sin = await medir();
+  igual("con la vista de siempre, vuelve a la columna del tablero", sin.enLaColumna, true);
+  igual("sin errores en la página", errores, []);
+  await ctx.close();
+}
+
 async function pruebaAlumna(browser) {
   console.log("\n=== A la alumna, nada ===");
   const semilla = { vistas_en_prueba: [{ profile_id: "u-ana", vista: "clase_riel" }] };
@@ -252,6 +285,7 @@ async function pruebaAlumna(browser) {
     await pruebaCssYMapa(browser);
     await pruebaBuscador(browser);
     await pruebaVistaDeSiempre(browser);
+    await pruebaPractica(browser);
     await pruebaAlumna(browser);
   } finally {
     await browser.close();
