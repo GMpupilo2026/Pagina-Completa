@@ -63,7 +63,7 @@ const TRAY = [
     { identificacion: "900000001", nombre: "Lía Prueba Uno", nacimiento: "2012-02-29", comite_2025: "Desamparados", categorias_2025: ["U-16 INDIVIDUAL"], comite_2026: "Desamparados", categorias_2026: ["U-16 INDIVIDUAL"], comite_2027: "Escazú", categoria_2027: "U-20 INDIVIDUAL", estado_2027: "ADVERTENCIA ATLETA DE OTRO CCDR", fide_id: "9000001", titulo: null, elo_nacional: 1503, fide_estandar: 1539, fide_rapido: 1515, fide_blitz: null, elo_lista: "noviembre de 2026", lichess: "lia_prueba", chesscom: null },
     { identificacion: "900000002", nombre: "Leo Prueba Dos", nacimiento: "2014-08-27", comite_2025: null, categorias_2025: [], comite_2026: "San José", categorias_2026: ["U-12 POR EQUIPOS"], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: "9000002", titulo: "WCM", elo_nacional: 1700, fide_estandar: 1600, fide_rapido: null, fide_blitz: null, elo_lista: "noviembre de 2026", lichess: null, chesscom: "leo_prueba" },
     { identificacion: "900000003", nombre: "Ana Prueba Tres", nacimiento: "2005-01-14", comite_2025: "Cartago", categorias_2025: ["U-20 POR EQUIPOS"], comite_2026: null, categorias_2026: [], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: null, titulo: null, elo_nacional: 1900, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
-    { identificacion: "900000004", nombre: "Mía Prueba Cuatro", nacimiento: "2009-10-19", comite_2025: null, categorias_2025: [], comite_2026: null, categorias_2026: [], comite_2027: "San José", categoria_2027: "U-20 POR EQUIPOS", estado_2027: "REGISTRADO", fide_id: null, titulo: null, elo_nacional: null, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
+    { identificacion: "0900000004", nombre: "Mía Prueba Cuatro", nacimiento: "2009-10-19", comite_2025: null, categorias_2025: [], comite_2026: null, categorias_2026: [], comite_2027: "San José", categoria_2027: "U-20 POR EQUIPOS", estado_2027: "REGISTRADO", fide_id: null, titulo: null, elo_nacional: null, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
 ];
 // Para los posibles equipos: siete posibles de Pérez Zeledón en U-16 (cumplen
 // 15 en 2027). Cinco por equipos en la rama abierta (Equipo 1 con los cuatro de
@@ -270,6 +270,24 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     await filtrar("tr-categoria", "");
     await p.fill("#tr-buscar", "900000004");
     igual("la búsqueda por cédula encuentra a Mía", (await tr()).map((f) => f[0].startsWith("Mía")), [true]);
+    await p.fill("#tr-buscar", "");
+
+    // El .xlsx de js/tabla-excel.js va sin comprimir: los XML de las hojas se
+    // leen tal cual dentro del archivo.
+    const bajar = async (selector) => {
+        const [d] = await Promise.all([p.waitForEvent("download"), p.click(selector)]);
+        const ruta = await d.path();
+        return { nombre: d.suggestedFilename(), texto: require("fs").readFileSync(ruta).toString("utf8") };
+    };
+    const hojas = (texto) => texto.split(/<\?xml[^>]*\?>/).filter((x) => x.startsWith("\n<worksheet"));
+    await filtrar("tr-equipo", "San José");
+    let xl = await bajar("#tr-excel");
+    let h = hojas(xl.texto);
+    igual("«Bajar en Excel lo que se ve» baja jdn-jugadores-2025-2027.xlsx con lo filtrado (San José: Leo y Mía, no Lía)",
+        [xl.nombre, h.length, /Leo Prueba Dos/.test(h[0]), /Mía Prueba Cuatro/.test(h[0]), /Lía Prueba Uno/.test(h[0])], ["jdn-jugadores-2025-2027.xlsx", 1, true, true, false]);
+    igual("la cédula con cero adelante va como texto (0900000004) y el Elo como número",
+        [/<t xml:space="preserve">0900000004<\/t>/.test(h[0]), /<v>1700<\/v>/.test(h[0])], [true, true]);
+    await filtrar("tr-equipo", "");
 
     console.log("\n=== Posibles equipos 2027 ===");
     const equipos = () => p.$$eval("#eq-contenido article", (as) => as.map((a) => ({
@@ -316,6 +334,14 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     await p.waitForFunction(() => window.__plan.length === 0);
     igual("«Volver a lo automático» borra lo guardado y vuelve a armar por Elo",
         (await equipos()).map((e) => e.jugadores[0]), ["Eva Equipo Uno", "Eri Equipo Cinco"]);
+
+    xl = await bajar("#eq-excel");
+    h = hojas(xl.texto);
+    igual("«Bajar los equipos en Excel» trae U-16 abierta de todos los comités en tres hojas (ranking, equipos, individuales)",
+        [xl.nombre, h.length, /Ranking U-16 rama abierta/.test(xl.texto)], ["jdn-equipos-2027-U-16-abierta.xlsx", 3, true]);
+    igual("el ranking pone primero a San José (Leo, 1700) y la hoja de equipos trae a cada quien con su tablero",
+        [h[0].indexOf("San José") < h[0].indexOf("Pérez Zeledón"), /Eva Equipo Uno/.test(h[1]), /Leo Prueba Dos/.test(h[1]), /Ivo Individual Siete/.test(h[2]), /Fe Femenina Seis/.test(xl.texto)],
+        [true, true, true, true, false]);
     await ctx.close();
 
     await browser.close();
