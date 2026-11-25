@@ -3,8 +3,10 @@
    El riel de la clase en vivo (EN PRUEBA): la columna de herramientas del
    profe ordenada en categorías, con un botón por categoría y un solo panel
    abierto a la vez. Tocar la categoría abierta la cierra y deja el tablero
-   solo. La llamada se achica a lo que se usa todo el tiempo (micrófono,
-   quién habla, siguiente mano y terminar) y lo demás vive en su categoría.
+   solo. Fuera de la llamada no queda nada debajo del tablero: la caja sale
+   con la categoría «Llamada». Dentro, se achica a lo que se usa todo el
+   tiempo (micrófono, quién habla, siguiente mano y terminar) y lo demás vive
+   en su categoría.
    Ver «El riel de la clase en vivo (en prueba)» en
    docs/decisiones/clase-en-vivo.md.
 
@@ -47,7 +49,7 @@ window.ClaseRiel = (function () {
         { id: "practicar", icono: "🎯", nombre: "Practicar", titulo: "Practicar contra el motor y partidas entre alumnos", pestana: "practicar" },
         { id: "alumnos", icono: "👥", nombre: "Alumnos", titulo: "Elegir al azar, puntos, equipos, invitados, bromas y stickers" },
         { id: "analisis", icono: "♞", nombre: "Análisis", titulo: "El motor y las aperturas de maestros" },
-        { id: "llamada", icono: "🎧", nombre: "Llamada", titulo: "Todas las opciones de la llamada de la clase" },
+        { id: "llamada", icono: "🎧", nombre: "Llamada", titulo: "La llamada de la clase: abrirla y todas sus opciones" },
     ];
     const DE_PESTANA = {};
     GRUPOS.forEach((g) => { if (g.pestana) DE_PESTANA[g.pestana] = g.id; });
@@ -88,6 +90,12 @@ window.ClaseRiel = (function () {
         if (padre && padre.id === "students-panel" && !ALUMNOS_FIJOS.includes(n.id)
             && !(n.tagName === "P" && n.previousElementSibling && n.previousElementSibling.id === "students-panel-titulo")) return "alumnos";
         if (LLAMADA_COMPLETA.includes(n.id)) return "llamada";
+        // Fuera de la llamada, la caja entera es de la categoría «Llamada»:
+        // debajo del tablero no queda nada hasta que el profe entra.
+        if (n.id === "llamada") {
+            const mic = document.getElementById("llamada-mic");
+            return mic && mic.hidden ? "llamada" : null;
+        }
         // El tiempo de cada turno no tiene id: es la etiqueta de su <select>.
         if (n.tagName === "LABEL" && n.querySelector("#llamada-turno-tiempo")) return "llamada";
         // Los atajos de la llamada: el párrafo sin id al pie de la caja.

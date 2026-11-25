@@ -110,9 +110,12 @@ async function pruebaLlamada(browser) {
   const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, PRUEBA);
   await page.waitForSelector("#clase-riel", { timeout: 15000 });
   await page.waitForTimeout(400);
-  igual("fuera de la llamada: el botón para abrirla", await seVe(page, "#llamada-entrar"), true);
-  igual("…sin la fila de turnos", await seVe(page, "#llamada-siguiente"), false);
-  igual("…sin los ajustes", await seVe(page, "#llamada-ajustes"), false);
+  igual("fuera de la llamada: nada debajo del tablero", await seVe(page, "#llamada"), false);
+  await page.click('[data-riel-grupo="llamada"]');
+  igual("«Llamada» del riel trae la caja", await seVe(page, "#llamada"), true);
+  igual("…con el botón para abrirla", await seVe(page, "#llamada-entrar"), true);
+  await page.click('[data-riel-grupo="llamada"]');
+  igual("cerrar «Llamada» la vuelve a esconder", await seVe(page, "#llamada"), false);
 
   await entrarALaLlamada(page);
   igual("dentro: el micrófono", await seVe(page, "#llamada-mic"), true);

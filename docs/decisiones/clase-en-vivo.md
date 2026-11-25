@@ -3643,8 +3643,11 @@ primero**.
 - **El motor deja de estar siempre a la vista**: va en «Análisis» con las
   aperturas de maestros. Es lo que mostraba la maqueta elegida; si en la
   prueba hace falta verlo siempre, se saca del mapa.
-- **La llamada, achicada**: fuera de la llamada es un solo botón («Abrir la
-  llamada a la clase»); dentro, micrófono, quién puede hablar, siguiente mano
+- **La llamada, achicada**: fuera de la llamada no queda nada debajo del
+  tablero (lo pidió el dueño el 25/11/2026, ya probándolo: «si la llamada no
+  está abierta en el botón de la izquierda, que no salga nada abajo del
+  tablero»). La caja sale con «🎧 Llamada» del riel, que trae «Abrir la
+  llamada a la clase», o cuando el profe ya está dentro; dentro, micrófono, quién puede hablar, siguiente mano
   y terminar (unos 300 px). «⚙️ Más opciones de la llamada» abre la categoría
   «Llamada» con todo lo demás (grupos, ronda, tiempo de cada turno, sí o no,
   dictar, marcar, ajustes, quién está), y «▴ Achicar la llamada» la cierra.

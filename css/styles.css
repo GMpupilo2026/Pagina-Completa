@@ -1584,10 +1584,10 @@ html.clase-riel:not([data-riel="alumnos"]) #students-panel > :not(#students-pane
 html.clase-riel:not([data-riel="llamada"]) :is(#llamada-pregunta, #llamada-ronda, #llamada-dictar, #llamada-marcar, #llamada-grupos, #llamada-grabar, #llamada-quien, #llamada-habla, #llamada-guia, #llamada-ptt-caja, #llamada-volumenes, #llamada-ajustes, #llamada-gente, #llamada-faltan),
 html.clase-riel:not([data-riel="llamada"]) #llamada-turnos label:has(#llamada-turno-tiempo),
 html.clase-riel:not([data-riel="llamada"]) #llamada > p:not([id]) { display: none !important; }
-/* Fuera de la llamada, la caja es un solo botón: la fila de turnos
-   («Siguiente mano») sale recién al entrar. */
-html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) #llamada-turnos { display: none !important; }
-html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) #clase-riel-llamada-mas { display: none; }
+/* Fuera de la llamada no queda nada debajo del tablero (pedido del dueño
+   el 25/11/2026): la caja sale con «🎧 Llamada» del riel, que trae el botón
+   para abrirla, o cuando el profe ya está dentro. */
+html.clase-riel:not([data-riel="llamada"]) #llamada:has(#llamada-mic[hidden]) { display: none !important; }
 html.clase-riel:not([data-riel="llamada"]) #llamada { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 html.clase-riel:not([data-riel="llamada"]) #llamada-turnos-titulo { display: none; }
 html.clase-riel:not([data-riel="llamada"]) #llamada-turnos > .grid { grid-template-columns: minmax(0, 1fr); }
