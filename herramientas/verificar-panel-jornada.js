@@ -491,7 +491,7 @@ async function pruebaInicio(browser) {
   igual("hoy entrenaste: el último día de la semana", de("hoy").slice(1), ["3 ejercicios", "Esta semana: 21"]);
   igual("tareas por hacer: las que no vencieron, la más cercana primero", de("tareas").slice(1), ["2", "«Mates en una jugada», vence pasado ".replace("pasado ", "") + "el " + new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", weekday: "long" }).format(pasado)]);
   igual("los Puntos Ajedrez", de("puntos").slice(1), ["1250".replace(/\B(?=(\d{3})+(?!\d))/g, " "), "Canjéalos en la tienda"].map((x, i) => i === 0 ? new Intl.NumberFormat("es-CR").format(1250) : x));
-  igual("el rango y cuánto falta para el siguiente", de("rango").slice(1), ["Alfil", "Para Torre: " + new Intl.NumberFormat("es-CR").format(3800) + " puntos"]);
+  igual("el rango y cuánto falta para el siguiente", de("rango").slice(1), ["Alfil", "Para Torre: " + new Intl.NumberFormat("es-CR").format(6800) + " puntos"]);
   igual("el nivel del último diagnóstico", de("diagnostico")[1], "Intermedio");
   igual("clases en los próximos 7 días", de("clases")[1], "2");
   const clase = await page.evaluate(() => {
