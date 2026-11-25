@@ -35,6 +35,13 @@ let fallos = 0;
 const mal = (t) => { fallos += 1; console.log("  ✗ " + t); };
 const bien = (t) => console.log("  ✓ " + t);
 const fen3 = (f) => f.split(" ").slice(0, 3).join(" ");
+// Lecciones cuyo texto nombra un diagrama que ya está en el visor de una
+// partida (su posición inicial o la de una jugada): no les falta ninguno.
+// 246: «los tres primeros diagramas que siguen» son los de sus tres partidas;
+// 260: el de Van Vliet – Znosko Borovsky después de 8.cxd4; 296: «ver el
+// diagrama 3» de la partida modelo (19.c5); 351: el inicial de Gurevich –
+// Hjartarson.
+const DIAGRAMA_EN_PARTIDA = new Set([246, 260, 296, 351]);
 
 const indice = JSON.parse(fs.readFileSync(path.join(DATOS, SLUG + ".json"), "utf8"));
 const bloques = indice.curso.bloques;
@@ -115,6 +122,42 @@ lecciones.forEach((l) => {
   if (!html.includes(`href="../recursos/${SLUG}/tomo-${t}-accesible.html#leccion-${l.n}"`)) mal(`la lección ${l.n} no enlaza su tomo accesible`);
 });
 if (!fallos) bien(`360 lecciones, ${enPagina.size} partidas y ejercicios montados, cada una con su tomo`);
+
+console.log("\n=== Los diagramas de la teoría ===");
+/* La canalización de herramientas/mil-lecciones/ solo guardaba los diagramas
+   que caen dentro de una partida o un ejercicio: los de la teoría («la
+   estructura del diagrama siguiente:») se perdían y el texto hablaba de un
+   diagrama que no estaba. Son items «diagrama» de la lección (los pone
+   herramientas/mil-lecciones/diagramas_teoria.py, reconocidos del libro y
+   comprobados), y la página los monta como diagrama fijo con su
+   data-fen-actual, que es lo que js/curso-adaptado.js cuenta en palabras en
+   Modo Adaptado. */
+const htmlDeLeccion = new Map();
+html.split("<details ").slice(1).forEach((trozo) => {
+  const m = trozo.match(/<summary[^>]*>(\d+)\./);
+  if (m) htmlDeLeccion.set(+m[1], trozo);
+});
+let nDiag = 0;
+const antesDiag = fallos;
+lecciones.forEach((l) => {
+  const d = JSON.parse(fs.readFileSync(path.join(DATOS, SLUG, l.archivo + ".json"), "utf8"));
+  const diags = d.leccion.items.filter((it) => it.tipo === "diagrama");
+  const trozo = htmlDeLeccion.get(l.n) || "";
+  diags.forEach((it) => {
+    nDiag += 1;
+    const v = new Chess().validate_fen(it.fen || "");
+    if (!v.valid) mal(`lección ${l.n}: el diagrama «${it.pie}» trae una FEN que no vale (${v.error})`);
+    if (!it.pie) mal(`lección ${l.n}: un diagrama de la teoría sin pie`);
+    if (!trozo.includes(`<div class="cp-static" data-fen-actual="${it.fen}">`)) mal(`lección ${l.n}: la página no monta el diagrama «${it.pie}»`);
+  });
+  const enPag = (trozo.match(/class="cp-static"/g) || []).length;
+  if (enPag !== diags.length) mal(`lección ${l.n}: la página monta ${enPag} diagramas fijos y los datos traen ${diags.length}`);
+  const textos = d.leccion.items.filter((it) => it.tipo === "texto").map((it) => it.texto);
+  if (textos.some((t) => /diagrama/i.test(t)) && !diags.length && !DIAGRAMA_EN_PARTIDA.has(l.n))
+    mal(`lección ${l.n}: el texto habla de un diagrama y la lección no trae ninguno`);
+  if (d.leccion.que_veras.some((t) => /diagrama/i.test(t))) mal(`lección ${l.n}: «Qué verás» habla de un diagrama (se le coló la teoría)`);
+});
+if (fallos === antesDiag) bien(`${nDiag} diagramas de la teoría, cada uno con su FEN y en su lección; toda lección que habla de un diagrama lo trae`);
 
 console.log("\n=== Los doce tomos ===");
 bloques.forEach((b) => {

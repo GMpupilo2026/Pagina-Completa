@@ -11,7 +11,9 @@
  * original (herramientas/mil-lecciones/) y aquí se vuelven a jugar enteras con
  * chess.js antes de imprimir: un tomo con una jugada imposible se imprime igual.
  * Los diagramas se dibujan de nuevo con herramientas/lib/tablero-svg.js en las
- * mismas jugadas donde el libro original ponía los suyos.
+ * mismas jugadas donde el libro original ponía los suyos; los de la teoría
+ * (fuera de una partida: «la estructura del diagrama siguiente») son items
+ * «diagrama» de la lección, con su FEN y su pie.
  *
  * Por qué doce tomos y no uno: son casi dos mil partidas. Un solo PDF pasaría
  * de dos mil páginas, y el tomo es lo que se lleva a la clase: el del bloque
@@ -147,6 +149,7 @@ function leccionPdf(d, numEj) {
     if (it.tipo === "texto") h += `<p>${esc(it.texto)}</p>`;
     else if (it.tipo === "subtitulo") h += `<h4>${esc(it.texto)}</h4>`;
     else if (it.tipo === "partida") h += partidaPdf(d.partidas[it.id]);
+    else if (it.tipo === "diagrama") h += diagrama(it.fen, it.pie);
     else if (it.tipo === "ejercicio") ejs.push(d.ejercicios[it.id]);
   });
   if (L.conclusiones.length) h += `<div class="nota"><strong>Conclusiones</strong><ul>${L.conclusiones.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
@@ -354,6 +357,7 @@ function accesible(b, ds) {
       if (it.tipo === "texto") h += `<p>${esc(oido(it.texto))}</p>`;
       else if (it.tipo === "subtitulo") h += `<h3>${esc(it.texto)}</h3>`;
       else if (it.tipo === "partida") h += partidaA(d.partidas[it.id]);
+      else if (it.tipo === "diagrama") h += posicionA(it.fen, it.pie);
       else if (it.tipo === "ejercicio") {
         const x = d.ejercicios[it.id]; x.num = ++k; ejs.push(x);
         h += `<h3>${esc(x.titulo)} (número ${x.num})</h3><p>${esc(oido(x.pregunta))}</p>${posicionA(x.fen, "La posición.")}<p>La solución está al final, con el número ${x.num}.</p>`;

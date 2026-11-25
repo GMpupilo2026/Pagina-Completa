@@ -2434,6 +2434,54 @@ exactamente lo que hay en los datos y que cada tomo tenga sus lecciones) y
 `verificar-mil-lecciones-pdf.py` (protección, autor, permiso, marca de agua en
 todas las páginas y todas las lecciones de cada tomo).
 
+### Los diagramas de la teoría (24/11/2026)
+
+`armar.py` solo guardaba los diagramas que caen **dentro de una partida o un
+ejercicio**: ahí la posición sale de las jugadas. Los de la prosa («la
+estructura del diagrama siguiente:», «la posición del diagrama corresponde a
+una partida Martín – García Palermo…») se perdían al partir el texto en
+párrafos, y diecisiete lecciones hablaban de un diagrama que no estaba, para
+todos y no solo en Modo Adaptado. No daba ningún error: el texto se leía bien
+hasta los dos puntos.
+
+- Se recuperaron del PDF con la misma canalización (`extraer.py`,
+  `detectar_todos.py`, `procesar.py`, `etiquetar.py`, `reconocer.py`: 1696
+  diagramas etiquetados y 99,7 % de casillas bien, como la primera vez) y
+  **cada FEN se comparó a ojo con su imagen**. La de la lección 204 el
+  reconocedor la leyó mal (confianza 0,5, la rejilla corrida) y se copió de
+  la imagen ampliada.
+- Son veinte, y los pone `herramientas/mil-lecciones/diagramas_teoria.py`
+  como items `{"tipo": "diagrama", "fen", "pie", "libro"}` de la lección
+  (`libro` es la imagen del PDF de la que salió). Es idempotente y, con
+  `ext/reconocidos.json` como segundo argumento, comprueba que cada FEN sea la
+  que se reconoció. **Las que son de partida se comprueban con sus jugadas**:
+  la de Martín – García Palermo con el 17.Ah6!! gxh6 del texto, la de
+  Rubinstein con sus diez jugadas de rey y la de la lección 213 jugando desde
+  el principio las doce jugadas que da el texto.
+- **Las estructuras van tal cual el libro**: solo los peones (a veces con los
+  reyes), y el pie lo dice («Solo los peones, como en el libro»). No son
+  posiciones legales y no se les inventan piezas; `sesion.js` ya explica por
+  qué una así no se puede llevar al tablero de la clase
+  (`motivoPosicionInvalida`).
+- En la página son un diagrama fijo (`.cp-static` con su `data-fen-actual`),
+  dibujado con el mismo `lib/tablero-svg.js` de los tomos: lo cuenta en
+  palabras `js/curso-adaptado.js` en Modo Adaptado y tiene su botón «Al
+  tablero de la clase». En el tomo es una figura más, y en el accesible su
+  posición contada pieza por pieza.
+- En la lección 155 (clase 14) la teoría que nombra sus dos diagramas se le
+  había colado a «Qué verás en esta clase» (`separar()` sigue en ese modo
+  hasta el primer item que no es texto): volvió al cuerpo de la lección.
+- `verificar-mil-lecciones.js` exige que **toda lección cuyo texto dice
+  «diagrama» traiga uno**, salvo las cuatro en que el diagrama nombrado es el
+  de una partida (`DIAGRAMA_EN_PARTIDA`: 246, 260, 296 y 351), que cada
+  diagrama tenga una FEN válida y pie, que la página monte exactamente los de
+  los datos y que «Qué verás» no hable de ningún diagrama.
+
+Queda aparte, y no es de diagramas: unas cuantas partidas de fragmento que el
+lector no logró jugar quedaron como texto suelto («Aquí se realiza la otra
+ruptura. 18.d5!…» en la lección 152, los dos Andersson – Hübner de la 351),
+sin su posición.
+
 ### Dónde quedó dado de alta
 
 En el catálogo (Avanzado, después de «Rompe el estancamiento», con su

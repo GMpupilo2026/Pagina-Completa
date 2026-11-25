@@ -1,4 +1,4 @@
-import sys, json, re
+import os, sys, json, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from leer import *
 from lecciones import lecciones
