@@ -24,7 +24,9 @@ const { execSync } = require("child_process");
 
 const RAIZ = path.resolve(__dirname, "..");
 const MODULOS = ["board-themes", "board-color-themes", "piece-color-themes", "piece-style-themes", "chess-piece-svg", "pieza-preferida"];
-const TIENE_TABLERO = /piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
+// «(?<!-)»: «var(--piece-white)» es el color de un SVG ya dibujado (los diagramas
+// fijos de un curso), no una clase de tablero que pinte piezas.
+const TIENE_TABLERO = /(?<!-)piece-white|PiezaPreferida|js\/[a-z0-9-]*board\.js|tablero-pregunta\.js|ficha-render\.js|finales-100\.js|curso-partidas\.js/;
 // Los que no pintan "blancas contra negras" o tienen su propia decisión escrita:
 // el de 4 jugadores (rojo/azul/amarillo/verde), el 4×4 (una pieza dorada), la
 // vista previa de Configuración, ClasesBoard (que además fuerza el dibujo en

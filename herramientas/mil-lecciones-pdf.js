@@ -357,7 +357,9 @@ function accesible(b, ds) {
       if (it.tipo === "texto") h += `<p>${esc(oido(it.texto))}</p>`;
       else if (it.tipo === "subtitulo") h += `<h3>${esc(it.texto)}</h3>`;
       else if (it.tipo === "partida") h += partidaA(d.partidas[it.id]);
-      else if (it.tipo === "diagrama") h += posicionA(it.fen, it.pie);
+      // El pie se dice como el resto del texto («doce, torre efe de uno») y sin
+      // su «Juegan las negras»: posicionHtml ya dice de quién es el turno.
+      else if (it.tipo === "diagrama") h += posicionA(it.fen, oido(it.pie.replace(/\s*Juegan las (blancas|negras)\.$/, "")));
       else if (it.tipo === "ejercicio") {
         const x = d.ejercicios[it.id]; x.num = ++k; ejs.push(x);
         h += `<h3>${esc(x.titulo)} (número ${x.num})</h3><p>${esc(oido(x.pregunta))}</p>${posicionA(x.fen, "La posición.")}<p>La solución está al final, con el número ${x.num}.</p>`;
