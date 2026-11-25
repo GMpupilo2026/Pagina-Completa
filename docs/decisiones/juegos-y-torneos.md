@@ -6767,6 +6767,29 @@ Lo pidió el dueño del sitio, de una lista de propuestas (las 1, 4, 5, 6 y 8).
     aprendió a devolverla: si la casilla de las Negras quedó vacía y la última
     palabra de las Blancas va aparte y empieza pasada la mitad del bloque, es
     de las Negras. Las 46 comprobaciones de las fotos de verdad siguen igual.
+    El 21/11 pidió **dos planillas por hoja** y **el logo a color**:
+    `planilla-pareo-integral-dos-por-hoja.pdf` (`--dos-por-hoja`) trae dos
+    de media carta en una hoja carta acostada, con una raya punteada para
+    cortar: el mismo tamaño de las planillas de la FCA del Centroamericano,
+    que el lector ya leyó bien. Las casillas quedan de 18,5 mm y los
+    renglones de 8,1 mm (MEDIA en el generador; CARTA es la de una por hoja).
+    El logo es el dibujo de la marca de agua (sin el nombre de Oscar) como
+    máscara, pintado del azul de la marca (#102a43) y sin transparencia: no
+    hay otro logo de Ajedrez Integral a color sin el nombre. La prueba mide
+    también la hoja de dos y lee las dos planillas de una sola foto.
+    Ese mismo día pidió más espacio: **la de 40 jugadas** (`--jugadas 40`)
+    trae dos bloques de 20 en vez de tres (el lector los entiende igual: sus
+    bloques son siempre de 20) y reparte el mismo ancho entre los dos, así
+    que las casillas salen de unos 27 mm en media carta y 43 mm en carta, con
+    los renglones iguales. 50 no se hizo: con bloques de 20 la tercera
+    columna quedaba a medias, y dos columnas de 25 obligaban a cambiar cómo
+    el lector encuentra las columnas (y bajaban los renglones). Una partida
+    de más de 40 jugadas sigue en otra planilla, que el lector no junta. Y
+    **cada nombre tiene su renglón entero** (Blancas y Negras por separado);
+    para que quepa, los renglones bajaron a 9,9 mm en carta y 7,8 en media
+    carta. Al probar la de 40 apareció que la vuelta de la jugada de las
+    Negras pegada a la raya no miraba la última casilla de la hoja (la de las
+    Negras de la última jugada, que todavía no existía en la lista): ahora sí.
     La prueba
     `verificar-planilla-pareo-pdf.js` mide la planilla en el navegador, le
     escribe una partida de 60 jugadas (al centro y pegada a la raya, con una

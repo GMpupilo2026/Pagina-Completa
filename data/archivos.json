@@ -23,7 +23,7 @@
     "nombre": "Formación docente"
    }
   ],
-  "total": 917,
+  "total": 918,
   "material": [
    {
     "ruta": "material/cambiar-o-no-cambiar/cambiar-o-no-cambiar.pdf",
@@ -8318,10 +8318,16 @@
     "kb": 26
    },
    {
+    "ruta": "planilla-pareo-integral-dos-por-hoja.pdf",
+    "titulo": "Planilla pareo integral dos por hoja",
+    "tipo": "otro",
+    "kb": 115
+   },
+   {
     "ruta": "planilla-pareo-integral.pdf",
     "titulo": "Planilla pareo integral",
     "tipo": "otro",
-    "kb": 107
+    "kb": 109
    }
   ]
  },
