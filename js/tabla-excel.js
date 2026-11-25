@@ -12,7 +12,8 @@
  * encabezado) y cada celda como texto o como número. Un texto que es un
  * número a la tica («15,0», «+5,4», «−0,7», «1 234») se guarda como número,
  * para que la hoja pueda sumar; lo demás («1 de 3», «1½», «5·0·0») queda
- * como texto. Los textos van como «inlineStr»: sin tabla de textos
+ * como texto. Una celda { texto: "0122520257" } va siempre como texto, aunque
+ * parezca número: una cédula con cero adelante no se puede volver número. Los textos van como «inlineStr»: sin tabla de textos
  * compartidos, que no hace falta para unas cientos de filas.
  *
  *   TablaExcel.armar(hojas) → Uint8Array con el .xlsx
@@ -91,17 +92,22 @@
 
   function hoja(filas) {
     const ancho = filas.reduce((a, f) => Math.max(a, f.length), 0);
-    const largos = Array.from({ length: ancho }, (_, c) => Math.min(60, Math.max(6, ...filas.map((f) => String(f[c] == null ? "" : f[c]).length + 2))));
+    const largo = (x) => String(x == null ? "" : (typeof x === "object" && "texto" in x ? x.texto : x)).length;
+    const largos = Array.from({ length: ancho }, (_, c) => Math.min(60, Math.max(6, ...filas.map((f) => largo(f[c]) + 2))));
     let s = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
       + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
       + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
       + "<cols>" + largos.map((l, c) => '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + l + '" customWidth="1"/>').join("") + "</cols><sheetData>";
     filas.forEach((f, r) => {
       s += '<row r="' + (r + 1) + '">';
-      f.forEach((v, c) => {
+      f.forEach((celda, c) => {
+        // { texto: "0122520257" }: siempre texto, aunque parezca número (una
+        // cédula con cero adelante, un código que no se suma).
+        const soloTexto = celda !== null && typeof celda === "object" && "texto" in celda;
+        const v = soloTexto ? celda.texto : celda;
         if (v == null || v === "") return;
         const ref = columna(c) + (r + 1), estilo = r === 0 ? ' s="1"' : "";
-        const n = r === 0 ? null : numero(v);
+        const n = r === 0 || soloTexto ? null : numero(v);
         s += n !== null ? '<c r="' + ref + '"' + estilo + "><v>" + n + "</v></c>"
           : '<c r="' + ref + '"' + estilo + ' t="inlineStr"><is><t xml:space="preserve">' + xml(v) + "</t></is></c>";
       });

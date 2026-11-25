@@ -14712,7 +14712,9 @@ ficha de un comité trae «Informe del comité en PDF».
   para que la hoja sume; lo demás («1 de 3», «1½») queda como texto. El enlace
   a chess-results va escrito como dirección. Comprobado abriéndolo con
   openpyxl (sin advertencias, después de agregarle el estilo «Normal» que
-  pedía).
+  pedía). Una celda `{ texto: "…" }` va siempre como texto, aunque parezca
+  número: lo pidió la proyección JDN, porque una cédula con cero adelante
+  («0122520257») se volvía el número 122520257.
 - **La imagen la dibuja `js/tabla-imagen.js` en un canvas**, con la letra de
   la página: horizontal como la tabla, o para el celular (1080 de ancho) con
   cada fila como una tarjeta «Encabezado: valor». Los colores están medidos
@@ -15343,6 +15345,28 @@ rama femenina aparte, el individual, el detalle del equipo de 2026 y del pase,
 bajar de tablero (y que se guarde el grupo entero), mover de equipo, el
 ranking con los ajustes y «Volver a lo automático». Se rompió a propósito el
 tamaño del equipo (3 en vez de 4) y saltó.
+
+### Bajar en Excel
+
+Las dos secciones bajan un .xlsx con `js/tabla-excel.js` (el de toda la página
+de torneos, sin librería):
+
+- **«Bajar en Excel lo que se ve»** (Jugadores 2025–2027) baja exactamente las
+  filas que dejan los filtros, en el orden elegido, pero con **una columna por
+  dato** (comité, categorías, equipo, rama y estado de cada año, situación y
+  categoría de 2027, Elo nacional, los tres FIDE, Lichess y Chess.com), no
+  como se ven en la pantalla, donde van varios en una celda: en la hoja se
+  ordena y se filtra por cualquiera.
+- **«Bajar los equipos en Excel»** baja la categoría y la rama elegidas **de
+  todos los comités**, con los ajustes de quien baja, en tres hojas: el
+  ranking por Elo promedio, cada equipo tablero por tablero y los
+  individuales. Es para estudiar a los rivales fuera de la página, así que no
+  depende del comité que esté a la vista.
+- La cédula y el código FIDE van como `{ texto }`: si no, una cédula con cero
+  adelante pierde el cero. El verificador lo prueba con una cédula
+  «0900000004» inventada, y se rompió a propósito (la cédula sin `{ texto }`)
+  y saltó. Los dos archivos se comprobaron abriéndolos como ZIP y leyendo
+  cada XML (Python `zipfile` y `minidom`).
 
 ## Juegos Estudiantiles MEP, modo árbitro
 

@@ -259,6 +259,28 @@
         for (const c of lista) sel.append(el("option", { value: c }, (MIS_COMITES.includes(c) ? "⭐ " : "") + c));
         for (const id of ["tr-equipo", "tr-situacion", "tr-categoria", "tr-orden"]) $(id).addEventListener("change", pintarTrayectoria);
         $("tr-buscar").addEventListener("input", pintarTrayectoria);
+        $("tr-excel").addEventListener("click", bajarTrayectoria);
+    }
+
+    /* «Bajar en Excel»: lo que la tabla muestra con los filtros puestos, una
+       columna por dato (no como se ve en pantalla, donde van juntos), para
+       poder ordenar y filtrar en la hoja. La cédula y el código FIDE van como
+       texto: una cédula con cero adelante no se vuelve número. */
+    let visibles = [];
+    const situacion = (j) => (j.oficial ? "Oficial 2027" : j.posible ? "Posible 2027" : "No juega 2027");
+    const categoria2027 = (j) => (j.oficial ? j.categoria_2027 : j.natural || (j.edad > 20 ? "Ya no le da la edad" : ""));
+    function bajarTrayectoria() {
+        const cab = ["Jugador", "Cédula", "Nacimiento", "Edad en 2027", "Situación 2027", "Categoría 2027", "Puede subir a",
+            "Comité 2025", "Categorías 2025", "Estado 2025", "Comité 2026", "Categorías 2026", "Equipo 2026", "Rama 2026", "Estado 2026",
+            "Comité 2027", "Estado 2027", "Cambia de comité", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz", "Lichess", "Chess.com"];
+        const filas = visibles.map((j) => [
+            j.nombre, { texto: j.identificacion }, fechaCorta(j.nacimiento), j.edad, situacion(j), categoria2027(j), (!j.oficial && siguiente(j.natural)) || "",
+            j.comite_2025 || "", (j.categorias_2025 || []).join(", "), j.estado_2025 || "",
+            j.comite_2026 || "", (j.categorias_2026 || []).join(", "), j.equipo_2026 || "", j.rama || "", j.estado_2026 || "",
+            j.comite_2027 || "", ESTADOS_2027[j.estado_2027] || j.estado_2027 || "", j.cambia ? "Sí" : "No",
+            j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
+            j.lichess || "", j.chesscom || ""]);
+        TablaExcel.bajar("jdn-jugadores-2025-2027.xlsx", [{ nombre: "Jugadores 2025-2027", filas: [cab].concat(filas) }]);
     }
 
     // El comité de un año, con sus categorías, el equipo (solo 2026 lo trae)
@@ -295,6 +317,8 @@
         const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
         const desc = (k) => (a, b) => ((b[k] || 0) - (a[k] || 0)) || porNombre(a, b);
         vis.sort(orden === "nombre" ? porNombre : orden === "fide" ? desc("fide_estandar") : desc("elo_nacional"));
+        visibles = vis;
+        $("tr-excel").disabled = !vis.length;
 
         const of = vis.filter((j) => j.oficial).length, po = vis.filter((j) => j.posible).length;
         $("tr-cuenta").textContent = `${vis.length} jugador${vis.length === 1 ? "" : "es"}: ${of} oficial${of === 1 ? "" : "es"} 2027 y ${po} posible${po === 1 ? "" : "s"}.`;

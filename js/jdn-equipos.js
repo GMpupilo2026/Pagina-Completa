@@ -337,8 +337,41 @@
         }
     }
 
+    /* «Bajar en Excel»: la categoría y la rama elegidas, de TODOS los comités
+       y con tus ajustes, en tres hojas: el ranking de equipos, cada equipo
+       tablero por tablero y los individuales. Sirve para estudiar a los
+       rivales fuera de la página. La cédula y el código FIDE, como texto. */
+    function bajarExcel() {
+        const cat = $("eq-categoria").value, rama = $("eq-rama").value;
+        const grupos = [...armar().values()].filter((G) => G.categoria === cat && G.rama === rama)
+            .sort((a, b) => a.comite.localeCompare(b.comite, "es"));
+        const traslado = (j) => ["2025", "2026"].map((a) => ESTADO_CORTO[j["estado_" + a]] && /PASE|CONVOCATORIA/.test(j["estado_" + a]) ? `${ESTADO_CORTO[j["estado_" + a]]} en ${a}` : "").filter(Boolean).join(", ");
+        const datos = (j) => [j.nombre, { texto: j.identificacion }, j.oficial ? "Oficial 2027" : "Posible 2027",
+            j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
+            j.comite_2026 || "", j.equipo_2026 || "", traslado(j), j.cambia ? "Sí" : "No", j.lichess || "", j.chesscom || ""];
+        const cabDatos = ["Jugador", "Cédula", "Situación", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz",
+            "Comité 2026", "Equipo 2026", "Pase o no convocatoria", "Cambia de comité", "Lichess", "Chess.com"];
+        const ranking = [], equipos = [], individuales = [];
+        for (const G of grupos) {
+            G.equipos.forEach((e, i) => {
+                ranking.push({ comite: G.comite, n: i + 1, pn: promedio(e, "elo_nacional"), pf: promedio(e, "fide_estandar"), e });
+                e.forEach((j, t) => equipos.push([G.comite, i + 1, t + 1, ...datos(j)]));
+            });
+            G.individuales.forEach((j) => individuales.push([G.comite, ...datos(j)]));
+        }
+        ranking.sort((a, b) => (b.pn || 0) - (a.pn || 0));
+        const etiqueta = `${cat} ${RAMAS[rama].toLowerCase()}`;
+        TablaExcel.bajar(`jdn-equipos-2027-${cat}-${rama}.xlsx`, [
+            { nombre: "Ranking " + etiqueta, filas: [["Puesto", "Comité", "Equipo", "Promedio Elo nacional", "Promedio FIDE estándar", "Jugadores", "Integrantes"]]
+                .concat(ranking.map((r, k) => [k + 1, r.comite, "Equipo " + r.n, r.pn || "", r.pf || "", r.e.length, r.e.map((j) => `${j.nombre} (${j.elo_nacional || "—"})`).join(", ")])) },
+            { nombre: "Equipos", filas: [["Comité", "Equipo", "Tablero", ...cabDatos]].concat(equipos) },
+            { nombre: "Individuales", filas: [["Comité", ...cabDatos]].concat(individuales) },
+        ]);
+    }
+
     async function iniciar(opciones) {
         ctx = opciones;
+        $("eq-excel").addEventListener("click", bajarExcel);
         jugadores = opciones.jugadores;
         const { data: { session } } = await sb.auth.getSession();
         yo = session && session.user ? session.user.id : null;
