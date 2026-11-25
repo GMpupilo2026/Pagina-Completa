@@ -90,6 +90,16 @@
                         <p id="externos-vacio" class="mo-persona-dato">Todavía ninguna tarea dice que le corresponde a alguien de afuera.</p>
                         <ul id="externos"></ul>
                     </section>
+                    <section id="compartir" class="mo-panel hidden" aria-labelledby="compartir-titulo">
+                        <h2 id="compartir-titulo">Compartir solo para mirar</h2>
+                        <p class="mo-persona-dato mb-2">Un enlace para la federación (o quien haga falta): ve el avance sin cuenta y sin poder tocar nada. No ve las notas ni el historial. Lo puedes apagar cuando quieras.</p>
+                        <ul id="enlaces"></ul>
+                        <form id="form-enlace" class="mo-form">
+                            <label class="mo-campo" for="enlace-para"><span>¿Para quién es?</span>
+                                <input id="enlace-para" class="mo-caja" maxlength="80" required placeholder="Por ejemplo: Federación Central de Ajedrez"></label>
+                            <button type="submit" class="mo-primario">Crear el enlace</button>
+                        </form>
+                    </section>
                     <section class="mo-panel" aria-labelledby="actividad-titulo">
                         <h2 id="actividad-titulo">Lo último que se hizo</h2>
                         <ol id="actividad"></ol>

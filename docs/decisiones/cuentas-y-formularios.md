@@ -2414,6 +2414,45 @@ profesores que no administran). Migración
   un doble que aplica las mismas reglas, y se rompió a propósito (la
   colaboradora con el selector de asignar y sin «La marcó…») y saltó.
 
+#### La vista de la federación: un enlace para solo mirar
+
+El 24/11/2026 el dueño pidió darle a la Federación Central de Ajedrez una vista
+general del avance «que no pueda tocar ni mover nada». Es
+`metropolitano-avance.html#k=<64 hex>`: se abre sin cuenta, con un enlace
+secreto que crea y apaga la administración desde el recuadro «Compartir solo
+para mirar» de `metropolitano-organizacion.html`
+(`20261125040856_metropolitano_vista_federacion.sql`).
+
+- **Un enlace y no una cuenta.** Quien mira desde la federación no es del
+  equipo, y una cuenta para mirar es una puerta a todo lo demás de la
+  Academia. El enlace abre solo esta vista, dice para quién es («Federación
+  Central de Ajedrez») y se apaga cuando se quiera; cada enlace cuenta sus
+  visitas y la última, para saber si lo abrieron. El secreto va detrás del
+  `#`, que no viaja al servidor ni queda en sus registros (como la página de
+  la familia).
+- **La tabla es `metropolitano_org_enlaces`, no `metropolitano_enlaces`**: ese
+  nombre ya era de los enlaces para corregir una inscripción. La primera
+  migración chocó con él y se le cambió el nombre antes de aplicarla.
+- **Qué ve la federación lo decide `metropolitano_org_avance(token)`**, la
+  única función para `anon`: las tareas activas, su fecha, si están hechas,
+  cuándo y quién la marcó, el responsable y a quién de afuera le corresponde,
+  y las últimas cumplidas, sacadas de las tareas mismas. **No** las notas
+  internas ni el historial (que trae las notas): lo que el equipo se dice
+  entre sí no sale de la página del equipo.
+- **La página no tiene un solo control que cambie algo**: en lugar de la
+  casilla, un sello que no se toca, con «Hecha:» o «Pendiente:» escrito para
+  el lector de pantalla; solo los filtros y el buscador. Los pedidos van con
+  `fetch` y la clave pública, sin la sesión de quien mira. Se vuelve a leer
+  cada minuto, y si apagan el enlace con la página abierta deja de mostrar el
+  avance en la lectura siguiente.
+- El trigger de auditoría anota al crear y al apagar, no en cada visita: la
+  visita actualiza `visto_at` y `visitas`, y anotarla llenaría la bitácora
+  sin repartir nada.
+- Probado en la base: `anon` con un token falso recibe `{ok:false}`; con uno
+  verdadero, las 114 tareas sin la llave `nota`; Karina (colaboradora, no
+  administra) no crea enlaces ni ve los que hay. Lo repite
+  `verificar-metropolitano-avance.js`.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
