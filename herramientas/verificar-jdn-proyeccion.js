@@ -65,6 +65,20 @@ const TRAY = [
     { identificacion: "900000003", nombre: "Ana Prueba Tres", nacimiento: "2005-01-14", comite_2025: "Cartago", categorias_2025: ["U-20 POR EQUIPOS"], comite_2026: null, categorias_2026: [], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: null, titulo: null, elo_nacional: 1900, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
     { identificacion: "900000004", nombre: "Mía Prueba Cuatro", nacimiento: "2009-10-19", comite_2025: null, categorias_2025: [], comite_2026: null, categorias_2026: [], comite_2027: "San José", categoria_2027: "U-20 POR EQUIPOS", estado_2027: "REGISTRADO", fide_id: null, titulo: null, elo_nacional: null, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null },
 ];
+// Para los posibles equipos: siete posibles de Pérez Zeledón en U-16 (cumplen
+// 15 en 2027). Cinco por equipos en la rama abierta (Equipo 1 con los cuatro de
+// más Elo, Equipo 2 con el quinto), una en la femenina y uno que jugó
+// individual. Ema Dos tuvo pase cantonal en 2026; Eva Uno era del Equipo 1.
+const pz = (n, nombre, elo, extra) => Object.assign({ identificacion: "90000010" + n, nombre, nacimiento: "2012-05-05", comite_2025: null, categorias_2025: [], comite_2026: "Pérez Zeledón", categorias_2026: ["U-16 POR EQUIPOS"], comite_2027: null, categoria_2027: null, estado_2027: null, fide_id: null, titulo: null, elo_nacional: elo, fide_estandar: null, fide_rapido: null, fide_blitz: null, elo_lista: null, lichess: null, chesscom: null, estado_2025: null, estado_2026: "REGISTRADO", rama: "abierta", equipo_2026: null }, extra || {});
+TRAY.push(
+    pz(1, "Eva Equipo Uno", 1800, { equipo_2026: 1 }),
+    pz(2, "Ema Equipo Dos", 1650, { estado_2026: "PASE CANTONAL" }),
+    pz(3, "Eli Equipo Tres", 1600),
+    pz(4, "Edu Equipo Cuatro", 1550),
+    pz(5, "Eri Equipo Cinco", 1500),
+    pz(6, "Fe Femenina Seis", 1580, { rama: "femenina" }),
+    pz(7, "Ivo Individual Siete", 1900, { categorias_2026: ["U-16 INDIVIDUAL"] }),
+);
 
 const T = (clave, anio) => [clave, anio, "Regional", "C", "JDE de prueba " + anio, anio + "-05-01", "", "", 10, 5, "Individual", "Clásico"];
 const TORNEOS = {
@@ -93,13 +107,31 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   const TRAY = ${JSON.stringify(TRAY)};
   const LICENCIA = ${tieneLicencia ? "true" : "false"};
   window.__pedidos = [];
+  // jdn_equipos_plan de verdad: el upsert junta por identificación y el
+  // delete borra solo las filas que cumplen TODOS los eq() (en el resolver).
+  window.__plan = [];
+  window.__guardados = [];
   function respuesta(data, error) { return Promise.resolve({ data, error: error || null }); }
   function consulta(tabla) {
-    const q = { _tabla: tabla, _desde: 0, _hasta: 999 };
-    ["select", "eq", "order", "in", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    const q = { _tabla: tabla, _desde: 0, _hasta: 999, _filtros: [] };
+    ["select", "order", "in", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    q.eq = (c, v) => { q._filtros.push([c, v]); return q; };
+    q.upsert = (filas) => { q._upsert = filas; return q; };
+    q.delete = () => { q._borrar = true; return q; };
     q.range = (a, b) => { q._desde = a; q._hasta = b; return q; };
     q.then = (ok, mal) => {
       let data = [];
+      if (tabla === "jdn_equipos_plan") {
+        if (!LICENCIA) return Promise.resolve({ data: null, error: { message: "sin licencia" } }).then(ok, mal);
+        if (q._upsert) {
+          window.__guardados.push(q._upsert.length);
+          for (const f of q._upsert) { window.__plan = window.__plan.filter((x) => x.identificacion !== f.identificacion); window.__plan.push(f); }
+          data = null;
+        } else if (q._borrar) {
+          window.__plan = window.__plan.filter((x) => !q._filtros.every(([c, v]) => x[c] === v));
+          data = null;
+        } else data = window.__plan.slice(q._desde, q._hasta + 1);
+      }
       if (tabla === "jdn_inscripciones") {
         window.__pedidos.push("jdn_inscripciones " + q._desde);
         data = LICENCIA ? FILAS.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
@@ -202,9 +234,13 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     const tr = () => p.$$eval("#tabla-trayectoria tbody tr", (trs) => trs.map((t) => [...t.cells].map((c) => c.textContent.trim())));
     const filtrar = async (id, v) => { await p.selectOption("#" + id, v); };
     let t = await tr();
-    igual("por defecto: oficiales y posibles, por Elo nacional (Leo 1700, Lía 1503, Mía sin Elo); Ana (cumple 22) no sale",
-        t.map((f) => f[0].replace(/\d.*$/, "").trim()), ["Leo Prueba Dos", "Lía Prueba Uno", "Mía Prueba Cuatro"]);
-    igual("la cuenta lo dice escrito", await p.textContent("#tr-cuenta"), "3 jugadores: 2 oficiales 2027 y 1 posible.");
+    igual("por defecto: oficiales y posibles, por Elo nacional (Mía sin Elo al final); Ana (cumple 22) no sale",
+        t.map((f) => f[0].replace(/\d.*$/, "").trim()),
+        ["Ivo Individual Siete", "Eva Equipo Uno", "Leo Prueba Dos", "Ema Equipo Dos", "Eli Equipo Tres", "Fe Femenina Seis", "Edu Equipo Cuatro", "Lía Prueba Uno", "Eri Equipo Cinco", "Mía Prueba Cuatro"]);
+    igual("la cuenta lo dice escrito", await p.textContent("#tr-cuenta"), "10 jugadores: 2 oficiales 2027 y 8 posibles.");
+    const fEva = t.find((f) => f[0].startsWith("Eva")), fEma = t.find((f) => f[0].startsWith("Ema"));
+    igual("2026 dice el equipo con que jugó (Eva, Equipo 1) y si llegó por pase cantonal (Ema)",
+        [/Equipo 1/.test(fEva[3]), /Pase cantonal/.test(fEva[3]), /Pase cantonal/.test(fEma[3])], [true, false, true]);
     const fLía = t.find((f) => f[0].startsWith("Lía")), fLeo = t.find((f) => f[0].startsWith("Leo"));
     igual("Lía: oficial U-20 aunque le toca U-16 (sube una), con su comité de cada año y que cambia",
         [/U-20 INDIVIDUAL \(le toca U-16, sube una\)/.test(fLía[1]), /cumple 15 años en 2027/.test(fLía[1]), fLía[2].startsWith("Desamparados"), /^Escazú/.test(fLía[4]), /Advertencia: atleta de otro comité/.test(fLía[4]), /Cambia de comité/.test(fLía[4])],
@@ -222,14 +258,64 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     await filtrar("tr-equipo", "");
     await filtrar("tr-situacion", "cambia");
     igual("«Cambian de comité» solo trae a Lía", (await tr()).map((f) => f[0].startsWith("Lía")), [true]);
+    await filtrar("tr-situacion", "traslado");
+    igual("«Tuvieron pase cantonal o no convocatoria» solo trae a Ema", (await tr()).map((f) => f[0].startsWith("Ema")), [true]);
     await filtrar("tr-situacion", "todos");
     igual("«Todos» también trae a Ana, que ya no le da la edad", (await tr()).some((f) => f[0].startsWith("Ana") && /Ya no le da la edad/.test(f[1])), true);
     await filtrar("tr-situacion", "");
     await filtrar("tr-categoria", "U-16");
-    igual("categoría U-16 de 2027: solo Leo (Lía va inscrita en U-20)", (await tr()).map((f) => f[0].startsWith("Leo")), [true]);
+    const u16 = (await tr()).map((f) => f[0]);
+    igual("categoría U-16 de 2027: Leo y los siete de Pérez Zeledón, no Lía (va inscrita en U-20)",
+        [u16.length, u16.some((n) => n.startsWith("Leo")), u16.some((n) => n.startsWith("Lía"))], [8, true, false]);
     await filtrar("tr-categoria", "");
     await p.fill("#tr-buscar", "900000004");
     igual("la búsqueda por cédula encuentra a Mía", (await tr()).map((f) => f[0].startsWith("Mía")), [true]);
+
+    console.log("\n=== Posibles equipos 2027 ===");
+    const equipos = () => p.$$eval("#eq-contenido article", (as) => as.map((a) => ({
+        titulo: a.querySelector("h4").textContent.trim(),
+        resumen: a.querySelector("p").textContent.trim(),
+        jugadores: [...a.querySelectorAll("li")].map((li) => li.querySelector(".font-semibold").textContent.trim()),
+    })));
+    igual("arranca en un comité mío (Pérez Zeledón va antes que San José), U-16, rama abierta",
+        [await p.inputValue("#eq-comite"), await p.inputValue("#eq-categoria"), await p.inputValue("#eq-rama")], ["Pérez Zeledón", "U-16", "abierta"]);
+    let eqs = await equipos();
+    igual("los cuatro de más Elo en el Equipo 1, en orden de tablero; el quinto en el Equipo 2; ni la de la rama femenina ni el individual",
+        eqs.map((e) => [e.titulo, e.jugadores]),
+        [["Equipo 1", ["Eva Equipo Uno", "Ema Equipo Dos", "Eli Equipo Tres", "Edu Equipo Cuatro"]], ["Equipo 2", ["Eri Equipo Cinco"]]]);
+    igual("el Equipo 1 dice su promedio de Elo nacional", /Promedio Elo nacional 1650/.test(eqs[0].resumen), true);
+    igual("quien jugó individual en 2026 sale entre los individuales",
+        await p.$eval("#eq-contenido details", (d) => d.textContent.includes("Ivo Individual Siete")), true);
+    igual("el detalle dice su equipo de 2026 y el pase cantonal",
+        await p.$$eval("#eq-contenido article li", (lis) => [/Equipo 1 de Pérez Zeledón en 2026/.test(lis[0].textContent), /pase cantonal en 2026/.test(lis[1].textContent)]), [true, true]);
+    igual("sin ajustes no se ofrece «Volver a lo automático»", await p.$$eval("#eq-contenido button", (bs) => bs.some((b) => b.textContent === "Volver a lo automático")), false);
+
+    await p.click("#eq-contenido button[aria-label='Bajar a Eva Equipo Uno un tablero']");
+    await p.waitForFunction(() => window.__guardados.length === 1);
+    eqs = await equipos();
+    igual("bajar a Eva un tablero la deja en el T2 y sube a Ema", eqs[0].jugadores.slice(0, 2), ["Ema Equipo Dos", "Eva Equipo Uno"]);
+    igual("se guarda TODO el grupo (cinco por equipos y el individual), con el tablero de cada quien",
+        await p.evaluate(() => [window.__guardados[0], window.__plan.find((f) => f.identificacion === "900000101").tablero, window.__plan.find((f) => f.identificacion === "900000102").tablero]),
+        [6, 2, 1]);
+    await p.selectOption("#eq-contenido select[aria-label='Mover a Edu Equipo Cuatro']", "e2");
+    await p.waitForFunction(() => window.__guardados.length === 2);
+    eqs = await equipos();
+    igual("mover a Edu al Equipo 2 lo saca del 1 y lo pone después de Eri", eqs.map((e) => e.jugadores), [["Ema Equipo Dos", "Eva Equipo Uno", "Eli Equipo Tres"], ["Eri Equipo Cinco", "Edu Equipo Cuatro"]]);
+
+    await p.selectOption("#eq-comite", "__todos__");
+    const ranking = await p.$$eval("#eq-contenido tbody tr", (trs) => trs.map((t) => [...t.cells].map((c) => c.textContent.trim()).slice(0, 4)));
+    igual("«Todos los comités» ordena los equipos de U-16 abierta por Elo promedio (con los ajustes)",
+        ranking, [["1", "⭐ San José", "Equipo 1", "1700"], ["2", "⭐ Pérez Zeledón", "Equipo 1", "1683"], ["3", "⭐ Pérez Zeledón", "Equipo 2", "1525"]]);
+    await p.selectOption("#eq-comite", "Pérez Zeledón");
+    await p.selectOption("#eq-rama", "femenina");
+    igual("en la rama femenina sale Fe sola", (await equipos()).map((e) => e.jugadores), [["Fe Femenina Seis"]]);
+    await p.selectOption("#eq-rama", "abierta");
+
+    await p.click("#eq-contenido button:text-is('Volver a lo automático')");
+    await p.click("dialog button:text-is('Volver a lo automático'), [role=dialog] button:text-is('Volver a lo automático')");
+    await p.waitForFunction(() => window.__plan.length === 0);
+    igual("«Volver a lo automático» borra lo guardado y vuelve a armar por Elo",
+        (await equipos()).map((e) => e.jugadores[0]), ["Eva Equipo Uno", "Eri Equipo Cinco"]);
     await ctx.close();
 
     await browser.close();

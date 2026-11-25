@@ -245,6 +245,7 @@
                 posible: !oficial && !!natural,
                 cambia: new Set(comites).size > 1,
                 comites: new Set(comites),
+                traslado: [f.estado_2025, f.estado_2026].some((e) => e === "PASE CANTONAL" || e === "NO CONVOCATORIA"),
             };
         });
     }
@@ -260,10 +261,16 @@
         $("tr-buscar").addEventListener("input", pintarTrayectoria);
     }
 
-    function celdaComite(comite, cats) {
+    // El comité de un año, con sus categorías, el equipo (solo 2026 lo trae)
+    // y si llegó por pase cantonal o no convocatoria (el estado del trámite
+    // en el informe del ICODER de ese año).
+    const TRASLADOS = { "PASE CANTONAL": "Pase cantonal", "NO CONVOCATORIA": "No convocatoria" };
+    function celdaComite(comite, cats, estado, equipo) {
         if (!comite) return el("td", { class: TD + " text-brand-500 dark:text-brand-300" }, "No jugó");
+        const detalle = (cats || []).join(", ") + (equipo ? ` · Equipo ${equipo}` : "");
         return el("td", { class: TD }, el("span", { class: "font-semibold" }, comite),
-            cats && cats.length ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, cats.join(", ")) : null);
+            detalle ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle) : null,
+            TRASLADOS[estado] ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-accent-300" }, TRASLADOS[estado]) : null);
     }
 
     function enlaceCuenta(url, usuario) {
@@ -279,6 +286,7 @@
             if (sit === "oficial" && !j.oficial) return false;
             if (sit === "posible" && !j.posible) return false;
             if (sit === "cambia" && !j.cambia) return false;
+            if (sit === "traslado" && !j.traslado) return false;
             if (sit === "" && !(j.oficial || j.posible)) return false;
             if (cat && j.categoria !== cat) return false;
             if (q && !(JdeDatos.normalizar(j.nombre).includes(q) || String(j.identificacion).includes(q))) return false;
@@ -319,7 +327,7 @@
             const fide = [j.fide_estandar, j.fide_rapido, j.fide_blitz].map((x) => x || "—").join(" · ");
             const fideCel = el("td", { class: TD + " tabular-nums" },
                 j.fide_id ? el("a", { href: "https://ratings.fide.com/profile/" + encodeURIComponent(j.fide_id), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, (j.titulo ? j.titulo + " " : "") + fide) : "No encontrado");
-            tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025), celdaComite(j.comite_2026, j.categorias_2026), c27,
+            tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025, j.estado_2025), celdaComite(j.comite_2026, j.categorias_2026, j.estado_2026, j.equipo_2026), c27,
                 td(j.elo_nacional || "—", 1), fideCel,
                 enlaceCuenta("https://lichess.org/@/", j.lichess), enlaceCuenta("https://www.chess.com/member/", j.chesscom)));
         }
@@ -332,7 +340,7 @@
         const filas = [];
         for (let desde = 0; ; desde += 1000) {
             const { data, error } = await sb.from("jdn_trayectoria")
-                .select("identificacion,nombre,nacimiento,comite_2025,categorias_2025,comite_2026,categorias_2026,comite_2027,categoria_2027,estado_2027,fide_id,titulo,elo_nacional,fide_estandar,fide_rapido,fide_blitz,elo_lista,lichess,chesscom")
+                .select("identificacion,nombre,nacimiento,comite_2025,categorias_2025,comite_2026,categorias_2026,comite_2027,categoria_2027,estado_2027,fide_id,titulo,elo_nacional,fide_estandar,fide_rapido,fide_blitz,elo_lista,lichess,chesscom,estado_2025,estado_2026,rama,equipo_2026")
                 .order("nombre")
                 .range(desde, desde + 999);
             if (error) throw error;
@@ -385,6 +393,7 @@
         jugadores = prepararTrayectoria(filasTr);
         armarFiltrosTrayectoria();
         pintarTrayectoria();
+        if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });
         comites = preparar(filas, datosJde, eloPorNombreDe(filasElo));
         const totalAtletas = comites.reduce((s, x) => s + x.u12 + x.u16 + x.u20, 0);
         const oficiales = jugadores.filter((j) => j.oficial).length, posibles = jugadores.filter((j) => j.posible).length;

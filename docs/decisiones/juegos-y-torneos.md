@@ -15269,6 +15269,81 @@ por defecto y sí en «Todos», la categoría por edad (y el «sube una» de un
 oficial), el filtro por equipo mirando los tres años, «Cambian de comité», la
 categoría, la búsqueda por cédula y el enlace a Lichess.
 
+### Pase cantonal y no convocatoria de cada año
+
+Los informes «por Pruebas» de 2025 y 2026 traen el estado del trámite de cada
+inscripción, y ahí aparecen «PASE CANTONAL» y «NO CONVOCATORIA»: es la única
+fuente para saber si alguien llegó a un comité por traslado. Van en
+`jdn_trayectoria.estado_2025` y `estado_2026` (migración `20261125180810`).
+Una persona tiene una fila por prueba, a veces con estados distintos; se
+guarda el que más dice (pase cantonal, no convocatoria, debe corregir,
+aprobado, registrado). La tabla de jugadores lo escribe debajo del comité de
+ese año, y el filtro «Tuvieron pase cantonal o no convocatoria» los junta.
+
+Al leer el estado hay que limpiar el corte de página: el PDF parte
+«REGISTRAD O» y «NO CONVOCAT ORIA» y mete la fecha y la hora del informe en el
+medio. Se busca la palabra sin espacios en el tramo hasta la cédula
+siguiente, quitando antes la fecha y la hora.
+
+### Los posibles equipos de 2027 y los ajustes a mano
+
+Sección «Posibles equipos 2027» (`js/jdn-equipos.js`, llamado desde
+`js/jdn-proyeccion.js` con los jugadores ya preparados): por comité, categoría
+y rama, los cuatro de más Elo nacional en el Equipo 1, los cuatro siguientes en
+el Equipo 2, y así. Sirve para estudiar a los rivales.
+
+- **Quién entra y dónde.** Los oficiales de 2027 con su categoría (a la lista
+  de individuales si se inscribieron individual: las Normas, art. 2.2, no
+  dejan jugar las dos cosas) y los posibles con su último comité, su categoría
+  por edad y por equipos o individual según jugaron la última vez. Sin Elo
+  nacional se ordena por el FIDE estándar.
+- **La rama sale del informe de 2026** (pruebas «Rama abierta» y «Rama
+  femenina»), guardada en `jdn_trayectoria.rama`; el de 2025 no la trae. Si no
+  se sabe, abierta. Una mujer puede jugar en la abierta (art. 2.4), así que la
+  página no lo da por cierto: se mueve a mano.
+- **El equipo de 2026 sale del mismo informe** («Absoluto - abierto Equipo 2»):
+  el sistema del ICODER agrupa por número y dentro van todas las categorías y
+  las dos ramas, así que el equipo es comité + categoría + rama + número. Se
+  guarda en `equipo_2026` **solo si ese grupo tiene cuatro o menos**: algunos
+  comités pusieron a todos en «Equipo 1» (uno, con 28 jugadores de U-12) y ese
+  número no dice nada.
+- **Los ajustes son de cada quien** (`jdn_equipos_plan`, una fila por jugador
+  con `owner_id`; la RLS deja leer y escribir solo las propias, con la
+  licencia). Es un estudio personal de los rivales, no un dato compartido, y
+  no reparte permisos, accesos ni dinero: sin auditoría. Sin llave foránea a
+  `jdn_trayectoria`, para que volver a cargarla no borre los ajustes de nadie.
+  Comprobado impersonando en SQL (y deshecho con `rollback`): sin licencia no
+  se ve ni se escribe nada; con licencia, A no escribe a nombre de B, B no ve
+  la fila de A y el `delete` de B no le borra nada a A.
+- **Un `grant` no quita lo que ya dieron los permisos por defecto.** La
+  migración que creó la tabla hizo `grant select, insert, update, delete`,
+  pero `authenticated` ya tenía TODO por los permisos por defecto del
+  esquema, TRUNCATE incluido, y TRUNCATE no pasa por la RLS: cualquier cuenta
+  podía vaciar los ajustes de todas. Se vio al rearmar el retrato del esquema
+  y lo arregló `20261125181625` con `revoke truncate, references, trigger`.
+  Una tabla nueva con escritura revoca lo que no usa, no solo concede lo que
+  sí.
+- **Al mover a uno se guarda todo su grupo** (y el de destino, si cambia de
+  rama o de categoría), con el equipo y el tablero de cada quien. Si se
+  guardara solo al que se movió, el resto se reacomodaría por Elo en cada
+  vuelta y se perdería lo ajustado. «Volver a lo automático» borra lo guardado
+  del grupo y solo aparece cuando hay algo guardado.
+- **Mover sin arrastrar.** Cada jugador tiene ↑ y ↓ para el tablero y un
+  selector «Mover a…» (otro equipo o uno nuevo, individual, no juega, la otra
+  rama, subir una categoría o volver a la suya), para que se pueda hacer con
+  teclado y lector de pantalla.
+- **«Todos los comités»** es el ranking de los equipos de la categoría y rama
+  por Elo nacional promedio, con los ajustes ya aplicados; tocar un comité lo
+  abre para ajustarlo.
+
+`verificar-jdn-proyeccion.js` lo prueba con siete posibles inventados de un
+mismo comité y un doble de `jdn_equipos_plan` que guarda y borra de verdad
+(el `delete` filtra por todos los `eq()` en el resolver): el armado por Elo, la
+rama femenina aparte, el individual, el detalle del equipo de 2026 y del pase,
+bajar de tablero (y que se guarde el grupo entero), mover de equipo, el
+ranking con los ajustes y «Volver a lo automático». Se rompió a propósito el
+tamaño del equipo (3 en vez de 4) y saltó.
+
 ## Juegos Estudiantiles MEP, modo árbitro
 
 `jde-arbitro.html` arma cada fase de los Juegos Deportivos Estudiantiles
