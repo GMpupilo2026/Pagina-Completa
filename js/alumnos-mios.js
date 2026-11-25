@@ -9,10 +9,28 @@
  *
  * Si la llamada falla, la lista queda como estaba: sumar es un extra, no
  * puede dejar la pantalla sin alumnos.
+ *
+ * Y al revés: quien estudia con otro ve también a sus COMPAÑEROS (la RLS de
+ * `profiles` los deja ver), que no son alumnos suyos. Salían en la lista y, al
+ * marcar uno, `crear_tarea` rechazaba la tarea entera por la RLS (le pasó a
+ * Sebastián el 25/11). Por eso la lista se recorta a lo que devuelve
+ * `mis_alumnos_para_mandar()`: sus alumnos, o {todos: true} para quien
+ * administra. Si esa llamada falla, tampoco se recorta nada: la base vuelve a
+ * comprobarlo al mandar.
  */
 (function () {
+    async function soloMios(sb, alumnos) {
+        try {
+            const { data, error } = await sb.rpc("mis_alumnos_para_mandar");
+            if (error || !data || data.todos || !Array.isArray(data.ids)) return alumnos;
+            const mios = new Set(data.ids);
+            return alumnos.filter((a) => mios.has(a.id));
+        } catch (e) {
+            return alumnos;
+        }
+    }
     async function sumarProfesores(sb, alumnos) {
-        const base = alumnos || [];
+        const base = await soloMios(sb, alumnos || []);
         try {
             const { data, error } = await sb.rpc("profesores_que_estudian_conmigo");
             if (error || !data || !data.length) return base;
