@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261125023109
+# al-dia-con: 20261125040956
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -139,6 +139,7 @@ tabla  encuestas_profesor  rls=true
 tabla  enlaces_diagnostico  rls=true
 tabla  entrenador_ia_personas  rls=true
 tabla  entreno_pedidos  rls=true
+tabla  entreno_repasos  rls=true
 tabla  equipo_alumnos  rls=true
 tabla  equipo_entrenadores  rls=true
 tabla  equipos  rls=true
@@ -1559,6 +1560,13 @@ columna  entreno_pedidos.id  uuid
 columna  entreno_pedidos.profe_id  uuid
 columna  entreno_pedidos.slug  text
 columna  entreno_pedidos.titulo  text
+columna  entreno_repasos.activity  text
+columna  entreno_repasos.created_at  timestamp with time zone
+columna  entreno_repasos.dia  date
+columna  entreno_repasos.id  bigint
+columna  entreno_repasos.item  text
+columna  entreno_repasos.limpio  boolean
+columna  entreno_repasos.student_id  uuid
 columna  equipo_alumnos.alumno_id  uuid
 columna  equipo_alumnos.created_at  timestamp with time zone
 columna  equipo_alumnos.equipo_id  uuid
@@ -3302,6 +3310,7 @@ columna  vistas_en_prueba.profile_id  uuid
 columna  vistas_en_prueba.vista  text
 vista  cobros_vista
 vista  cuentas_cobro_vista
+vista  entreno_constancia
 vista  recibos_vista
 funcion  abrir_clase_en_vivo(p_alumnos uuid[], p_titulo text)  definer  anon=false  auth=true
 funcion  academia_borrar(p_id uuid)  definer  anon=false  auth=true
@@ -3653,6 +3662,7 @@ funcion  interno.entrenamiento_clave(p_activity text, p_detail jsonb, p_creado t
 funcion  interno.entrenamiento_logrado(p_detail jsonb)  invoker  anon=true  auth=true
 funcion  interno.entrenamiento_premio(p_activity text, p_detail jsonb)  invoker  anon=false  auth=false
 funcion  interno.entreno_pedido_de_la_base()  definer  anon=false  auth=false
+funcion  interno.entreno_repasos_fijar()  invoker  anon=false  auth=false
 funcion  interno.estilo_opiniones_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_pruebas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=false
@@ -4376,6 +4386,9 @@ politica  entrenador_ia_personas  entrenador_ia_personas_ver  SELECT
 politica  entreno_pedidos  entreno_pedidos_inserta_profe  INSERT
 politica  entreno_pedidos  entreno_pedidos_lee  SELECT
 politica  entreno_pedidos  verificacion_en_dos_pasos  ALL  restrictiva
+politica  entreno_repasos  entreno_repasos_exige_acceso_ins  INSERT  restrictiva
+politica  entreno_repasos  entreno_repasos_insert_own  INSERT
+politica  entreno_repasos  entreno_repasos_select  SELECT
 politica  equipo_alumnos  equipo_alumnos_select  SELECT
 politica  equipo_entrenadores  equipo_entrenadores_select  SELECT
 politica  equipos  equipos_select  SELECT
@@ -4827,6 +4840,7 @@ trigger  diagnosticos_publicos  diagnosticos_publicos_avisa
 trigger  diagnosticos_publicos  diagnosticos_publicos_supervisor
 trigger  entrenador_ia_personas  auditar
 trigger  entreno_pedidos  entreno_pedido_de_la_base
+trigger  entreno_repasos  entreno_repasos_fijar
 trigger  equipo_alumnos  auditar
 trigger  equipo_alumnos  equipo_alumnos_subgrupo
 trigger  equipo_entrenadores  auditar
@@ -5243,6 +5257,9 @@ indice  entrenador_ia_personas  entrenador_ia_personas_pkey
 indice  entreno_pedidos  entreno_pedidos_clase
 indice  entreno_pedidos  entreno_pedidos_pkey
 indice  entreno_pedidos  entreno_pedidos_profe
+indice  entreno_repasos  entreno_repasos_alumno_dia
+indice  entreno_repasos  entreno_repasos_pkey
+indice  entreno_repasos  entreno_repasos_uno_por_dia
 indice  equipo_alumnos  equipo_alumnos_alumno_idx
 indice  equipo_alumnos  equipo_alumnos_pkey
 indice  equipo_entrenadores  equipo_entrenadores_pkey
@@ -6309,6 +6326,13 @@ grant  encuestas_curso  authenticated  SELECT
 grant  encuestas_curso  authenticated  UPDATE
 grant  encuestas_profesor  authenticated  SELECT
 grant  entrenador_ia_personas  authenticated  SELECT
+grant  entreno_constancia  authenticated  DELETE
+grant  entreno_constancia  authenticated  INSERT
+grant  entreno_constancia  authenticated  REFERENCES
+grant  entreno_constancia  authenticated  SELECT
+grant  entreno_constancia  authenticated  TRIGGER
+grant  entreno_constancia  authenticated  TRUNCATE
+grant  entreno_constancia  authenticated  UPDATE
 grant  entreno_pedidos  anon  DELETE
 grant  entreno_pedidos  anon  INSERT
 grant  entreno_pedidos  anon  REFERENCES
@@ -6323,6 +6347,13 @@ grant  entreno_pedidos  authenticated  SELECT
 grant  entreno_pedidos  authenticated  TRIGGER
 grant  entreno_pedidos  authenticated  TRUNCATE
 grant  entreno_pedidos  authenticated  UPDATE
+grant  entreno_repasos  authenticated  DELETE
+grant  entreno_repasos  authenticated  INSERT
+grant  entreno_repasos  authenticated  REFERENCES
+grant  entreno_repasos  authenticated  SELECT
+grant  entreno_repasos  authenticated  TRIGGER
+grant  entreno_repasos  authenticated  TRUNCATE
+grant  entreno_repasos  authenticated  UPDATE
 grant  equipo_alumnos  anon  DELETE
 grant  equipo_alumnos  anon  INSERT
 grant  equipo_alumnos  anon  REFERENCES

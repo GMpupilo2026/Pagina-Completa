@@ -41,6 +41,29 @@
     clase: "clase_repaso_v1",
   };
 
+  // La actividad con que cada cola anota sus repasos en entreno_repasos (la
+  // misma de training_progress). La de la clase no: esas preguntas no son
+  // ejercicios de Entrenamiento y no cuentan para la racha.
+  var ACTIVIDAD = {};
+  ACTIVIDAD[CLAVES.temas] = "temas";
+  ACTIVIDAD[CLAVES.mates] = "mates";
+  ACTIVIDAD[CLAVES.visualizacion] = "visualizacion";
+  ACTIVIDAD[CLAVES.practicas] = "practicar";
+  ACTIVIDAD[CLAVES.tipos] = "tipos";
+  ACTIVIDAD[CLAVES.finales] = "finales";
+
+  /* Repasar uno que estaba en la cola es entrenar: cuenta para la racha, la
+     meta y la semana (EntrenoProgress.repaso → entreno_repasos). No vuelve a
+     training_progress (ya contó la primera vez). Si en ese mismo acierto la
+     página lo registra por primera vez (Finales, Tipos y Visualización lo
+     hacen con lo que había fallado), la base no lo cuenta dos veces. */
+  function anotarRepasoEnLaBase(clave, id, limpio) {
+    var act = ACTIVIDAD[clave];
+    var EP = typeof window !== "undefined" ? window.EntrenoProgress : null;
+    if (!act || !EP || typeof EP.repaso !== "function") return;
+    try { EP.repaso(act, id, limpio); } catch (e) { /* sin red: el repaso igual quedó en la cola */ }
+  }
+
   function leer(clave) {
     try {
       var o = JSON.parse(localStorage.getItem(clave) || "{}");
@@ -79,6 +102,7 @@
     f.fuera = f.limpiosSeguidos >= SALE_CON;
     estado[id] = f;
     guardar(clave, estado);
+    if (!afuera) anotarRepasoEnLaBase(clave, id, nota === "bien");
     return f.fuera ? null : f;
   }
 
@@ -116,7 +140,7 @@
     return Object.keys(estado).filter(function (id) { return !estado[id].fuera; }).length;
   }
 
-  var api = { CLAVES: CLAVES, SALE_CON: SALE_CON, leer: leer, anotar: anotar, volverEn: volverEn, pendientes: pendientes, enLaCola: enLaCola, notaDe: notaDe };
+  var api = { CLAVES: CLAVES, ACTIVIDAD: ACTIVIDAD, SALE_CON: SALE_CON, leer: leer, anotar: anotar, volverEn: volverEn, pendientes: pendientes, enLaCola: enLaCola, notaDe: notaDe };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.RepasoFallados = api;
 })();
