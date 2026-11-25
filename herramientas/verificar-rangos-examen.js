@@ -7,15 +7,21 @@
    - El banco (herramientas/rangos/banco.sql) es exactamente lo que genera
      herramientas/rangos-examen-banco.js; cada pregunta de táctica rearmada
      desde lo compacto es la misma que arma ExamenBanco; sus jugadas son
-     legales; las posiciones de mate son legales, juegan blancas y llevan las
-     piezas de su final.
+     legales; las posiciones de los finales son legales, juegan blancas y
+     llevan las piezas de su final; las de rey y peón se ganan (tabla kpk).
    - _compartido/defensa-mate.js está al día con sus fuentes.
-   - La defensa de la dama: partidas completas con las blancas jugando
-     perfecto (la tabla exacta) y el rey eligiendo como examen-mate (la
-     jugada que deja el mate más lejos): el mate llega en exactamente las
+   - La defensa de la dama y de la torre: partidas completas con las blancas
+     jugando perfecto (la tabla exacta) y el rey eligiendo como examen-mate
+     (la jugada que deja el mate más lejos): el mate llega en exactamente las
      jugadas que dice la tabla. Si el rey defendiera peor, el mate llegaría
-     antes.
-   - La base: 90 % y los mates obligatorios, un examen pendiente por alumno,
+     antes. Los dos alfiles: con blancas perfectas (su tabla) contra el rey de
+     «Con lo justo» el mate llega, y no después de lo que dice la tabla. Rey y
+     peón: jugando solo jugadas que siguen ganando, se corona.
+   - La base: 90 % y los finales obligatorios, un examen pendiente por alumno,
+     «corona» cuenta como acertar, el reloj de cada final, los exámenes de
+     verificación (primero los rangos que ya tiene; aprobado no cambia el
+     rango, reprobado lo deja en el de abajo), el reintento con 500 puntos
+     más y los diplomas juntados en mi_rango(),
      responder_examen() no acepta mates, mate_estado()/mate_registrar() solo
      para la clave de servicio, la resta de 500 solo en el avance.
    - examen.js juega el mate contra examen-mate y no lo manda a
@@ -38,6 +44,7 @@ const migr = (nombre) => {
 };
 const base = migr("rangos_con_examen");
 const mates = migr("rangos_examen_mates");
+const alfil = migr("rangos_examen_alfil_y_verificacion");
 
 // 1) Umbrales: JS == SQL.
 const R = require(path.join(RAIZ, "js/rangos.js"));
@@ -51,7 +58,10 @@ ok(R.RANGOS.some((r) => r.id === "dama_rey") && R.RANGOS[R.RANGOS.length - 1].id
 // 2) El banco.
 const B = require("./rangos-examen-banco.js");
 const filas = B.principal();
-ok(B.mates().length >= 20, "el banco de Caballo tiene que traer las posiciones de mate de dama y de dos torres");
+const finalesDe = (r) => [...new Set(B.mates().filter((x) => x.rango === r).map((x) => x.compacta.fin))].sort().join(",");
+ok(finalesDe("caballo") === "q,rr", "el banco de Caballo tiene que traer los mates de dama y de dos torres: " + finalesDe("caballo"));
+ok(finalesDe("alfil") === "bb,kp,r", "el banco de Alfil tiene que traer torre, dos alfiles y rey y peón: " + finalesDe("alfil"));
+for (const fin of ["q", "rr", "r", "bb", "kp"]) ok(B.mates().filter((x) => x.compacta.fin === fin).length >= 10, "muy pocas posiciones del final " + fin);
 let malRearmado = 0, ilegales = 0;
 for (const f of filas) {
     const { item_id, ...resto } = f.item;
@@ -67,7 +77,8 @@ for (const x of B.mates()) {
     const g = new Chess(x.compacta.f);
     const piezas = piezasDe(x.compacta.f);
     ok(g.turn() === "w" && !g.in_checkmate() && !g.in_stalemate() && !g.in_check(), `la posición de mate ${x.item_id} tiene que ser legal, sin mate ni ahogado, y con blancas al mover`);
-    ok(piezas === (x.compacta.fin === "q" ? "KQk" : "KRRk"), `la posición ${x.item_id} no trae las piezas de su final (${piezas})`);
+    const PIEZAS = { q: "KQk", rr: "KRRk", r: "KRk", bb: "BBKk", kp: "KPk" };
+    ok(piezas === PIEZAS[x.compacta.fin], `la posición ${x.item_id} no trae las piezas de su final ${x.compacta.fin} (${piezas})`);
 }
 const generado = (() => { const { execFileSync } = require("child_process"); return execFileSync(process.execPath, [path.join(__dirname, "rangos-examen-banco.js")], { encoding: "utf8", maxBuffer: 1 << 24 }); })();
 ok(generado === leer("herramientas/rangos/banco.sql"), "herramientas/rangos/banco.sql no es lo que genera rangos-examen-banco.js: vuelve a generarlo");
@@ -76,9 +87,9 @@ ok(generado === leer("herramientas/rangos/banco.sql"), "herramientas/rangos/banc
 const D = require("./defensa-mate-armar.js");
 ok(D.armar() === leer("supabase/functions/_compartido/defensa-mate.js"), "_compartido/defensa-mate.js está viejo: corre node herramientas/defensa-mate-armar.js");
 const F = require(path.join(RAIZ, "herramientas/lib/finales-dtm.js"));
-const q = F.resolver("q");
+const TABLAS = { q: F.resolver("q"), r: F.resolver("r") };
 // La regla de examen-mate: el rey elige la jugada que deja el mate más lejos (tablas = lo mejor).
-function reyDeExamen(fen) {
+function reyDeExamen(fen, q) {
     const g = new Chess(fen); let mejor = null, mejorV = -Infinity;
     for (const mv of g.moves({ verbose: true })) {
         g.move(mv);
@@ -90,10 +101,16 @@ function reyDeExamen(fen) {
     return mejor;
 }
 const funcion = leer("supabase/functions/examen-mate/index.ts");
-ok(/const d = g\.insufficient_material\(\) \|\| g\.in_stalemate\(\) \? 0 : tablaDama\.dtm\(g\.fen\(\)\);/.test(funcion) && /const v = d === 0 \? 1e6 : \(d \?\? 0\);/.test(funcion),
-    "la defensa de la dama de examen-mate se separó de la que prueba este verificador");
-ok(/TiposReglas\.defensaRey\(Chess, fen\)/.test(funcion), "las dos torres defienden con TiposReglas.defensaRey");
-for (const x of B.mates().filter((y) => y.compacta.fin === "q")) {
+ok(/if \(final === "q" \|\| final === "r"\) \{/.test(funcion)
+   && /const d = g\.insufficient_material\(\) \|\| g\.in_stalemate\(\) \? 0 : tabla\.dtm\(g\.fen\(\)\);/.test(funcion) && /const v = d === 0 \? 1e6 : \(d \?\? 0\);/.test(funcion),
+    "la defensa de la dama y la torre de examen-mate se separó de la que prueba este verificador");
+ok(/TiposReglas\.defensaRey\(Chess, fen\)/.test(funcion), "las dos torres y los dos alfiles defienden con TiposReglas.defensaRey");
+ok(/if \(final === "kp"\) return TiposReglasMas\.defensaKpk\(Chess, kpk\(\), fen\);/.test(funcion), "rey y peón defiende con TiposReglasMas.defensaKpk y la tabla kpk");
+ok(/estado\.final === "kp" && mia\.promotion[\s\S]{0,200}"tablas" : "corona"/.test(funcion)
+   && /estado\.final === "kp" && !TiposReglasMas\.kpkGana\(kpk\(\), g\.fen\(\)\)\) \{\s*resultado = "tablas";/.test(funcion),
+    "rey y peón: coronar con la pieza viva es «corona», y dejar escapar la victoria son tablas");
+for (const x of B.mates().filter((y) => y.compacta.fin === "q" || y.compacta.fin === "r")) {
+    const q = TABLAS[x.compacta.fin];
     const g = new Chess(x.compacta.f);
     const esperado = q.dtm(x.compacta.f);
     let jugadas = 0;
@@ -102,20 +119,88 @@ for (const x of B.mates().filter((y) => y.compacta.fin === "q")) {
         let mejor = null, mejorD = Infinity;
         for (const mv of g.moves({ verbose: true })) {
             g.move(mv);
-            const d = g.in_checkmate() ? -1 : (g.in_stalemate() || g.insufficient_material() ? 1e9 : (() => { const r = reyDeExamen(g.fen()); g.move(r); const dd = q.dtm(g.fen()); g.undo(); return (dd === 0 || dd == null) ? 1e9 : dd; })());   // 0 o null (se comió la dama) = ya no se gana
+            const d = g.in_checkmate() ? -1 : (g.in_stalemate() || g.insufficient_material() ? 1e9 : (() => { const r = reyDeExamen(g.fen(), q); g.move(r); const dd = q.dtm(g.fen()); g.undo(); return (dd === 0 || dd == null) ? 1e9 : dd; })());   // 0 o null (se comió la dama) = ya no se gana
             g.undo();
             if (d < mejorD) { mejorD = d; mejor = mv; }
         }
         g.move(mejor); jugadas++;
         if (g.in_checkmate()) break;
-        g.move(reyDeExamen(g.fen()));
+        g.move(reyDeExamen(g.fen(), q));
     }
     ok(g.in_checkmate() && jugadas === esperado, `${x.item_id}: con blancas perfectas el mate tiene que llegar en ${esperado} y llegó en ${jugadas} (${g.in_checkmate() ? "mate" : "sin mate"})`);
 }
 
+// Los dos alfiles: blancas perfectas (su tabla, unos 10 s) contra el rey de «Con lo justo».
+const TR = require(path.join(RAIZ, "js/tipos-reglas.js"));
+const bb = F.resolver("bb");
+// Cuatro posiciones alcanzan: cada partida con blancas perfectas mira todas sus jugadas.
+for (const x of B.mates().filter((y) => y.compacta.fin === "bb").slice(0, 4)) {
+    const g = new Chess(x.compacta.f);
+    const esperado = bb.dtm(x.compacta.f);
+    let jugadas = 0;
+    while (!g.game_over() && jugadas < 40) {
+        let mejor = null, mejorD = Infinity;
+        for (const mv of g.moves({ verbose: true })) {
+            g.move(mv);
+            let d;
+            if (g.in_checkmate()) d = -1;
+            else if (g.in_draw()) d = 1e9;
+            else { const r = TR.defensaRey(Chess, g.fen()); g.move(r); const dd = bb.dtm(g.fen()); g.undo(); d = dd ? dd : 1e9; }
+            g.undo();
+            if (d < mejorD) { mejorD = d; mejor = mv; }
+        }
+        g.move(mejor); jugadas++;
+        if (g.game_over()) break;
+        g.move(TR.defensaRey(Chess, g.fen()));
+    }
+    ok(g.in_checkmate() && jugadas <= esperado, `${x.item_id}: con los dos alfiles perfectos el mate tiene que llegar en ${esperado} o menos (${g.in_checkmate() ? "llegó en " + jugadas : "no llegó"})`);
+}
+
+// Rey y peón: la misma tabla del sitio, posiciones ganadas, y que se puede coronar.
+const Kpk = require(path.join(RAIZ, "herramientas/lib/kpk.js"));
+const TRM = require(path.join(RAIZ, "js/tipos-reglas-mas.js"));
+const bits = Kpk.bits(Kpk.resolver());
+ok(Buffer.from(bits).toString("base64") === JSON.parse(leer("entreno/data/kpk.json")).bits, "la tabla kpk de examen-mate tiene que ser la misma de entreno/data/kpk.json");
+for (const x of B.mates().filter((y) => y.compacta.fin === "kp")) {
+    ok(TRM.kpkGana(bits, x.compacta.f) === true, `${x.item_id}: la posición de rey y peón tiene que estar ganada`);
+    // Las blancas juegan solo jugadas que siguen ganando, como pide examen-mate: primero
+    // coronar, después avanzar el peón, después acercar el rey, sin repetir posiciones.
+    const g = new Chess(x.compacta.f);
+    const vistas = new Set();
+    let corona = false;
+    for (let i = 0; i < 60 && !corona; i++) {
+        const cands = g.moves({ verbose: true }).map((mv) => {
+            g.move(mv);
+            const sigue = mv.promotion ? !g.in_stalemate() && !g.moves({ verbose: true }).some((y) => y.to === mv.to) : TRM.kpkGana(bits, g.fen());
+            const k = g.fen().split(" ").slice(0, 2).join(" ");
+            g.undo();
+            const dist = mv.piece === "k" ? 8 - +mv.to[1] : 0;
+            return { mv, sigue, k, v: (mv.promotion === "q" ? -100 : 0) + (mv.piece === "p" ? -10 : 0) + dist };
+        }).filter((c) => c.sigue && !vistas.has(c.k)).sort((a, b) => a.v - b.v);
+        if (!cands.length) break;
+        g.move(cands[0].mv); vistas.add(cands[0].k);
+        if (cands[0].mv.promotion) { corona = true; break; }
+        g.move(TRM.defensaKpk(Chess, bits, g.fen()));
+    }
+    ok(corona, `${x.item_id}: jugando solo jugadas que ganan, el peón tiene que coronar`);
+}
+
 // 4) La base.
-ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(mates), "un examen de rango se aprueba con el 90 %");
-ok(/it\.tipo = 'mate'\s+and not exists \(select 1 from public\.examen_respuestas er where er\.item_id = it\.id and er\.correcta\)/.test(mates), "los mates son obligatorios: sin todos dados no se aprueba");
+ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(alfil), "un examen de rango se aprueba con el 90 %");
+ok(/v_bien boolean := p_resultado in \('mate', 'corona'\);/.test(alfil) && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas'\)\)/.test(alfil)
+   && /if p_resultado in \('mate', 'corona', 'tablas'\) then perform interno\.mate_finalizar/.test(alfil),
+    "«corona» (rey y peón) cuenta como acertar el final");
+ok(/'segundos', case p_item->>'fin' when 'bb' then 240 when 'r' then 180 when 'kp' then 180 else 120 end/.test(alfil),
+    "cada final con su reloj: dos alfiles 4 minutos, torre y rey y peón 3, dama y dos torres 2");
+ok(/v_sig := interno\.rango_por_verificar\(p_alumno\);\s*v_verifica := v_sig is not null;/.test(alfil),
+    "antes del siguiente rango, los rangos que ya tiene y no rindió");
+ok(/if not r\.verifica then\s+insert into public\.rangos_alumno/.test(alfil), "aprobar el examen de un rango que ya tenía no le cambia el rango");
+ok(/if r\.verifica then\s+v_abajo := interno\.rango_anterior\(r\.rango\);/.test(alfil), "reprobar el de verificación lo deja en el rango de abajo del examen");
+ok(/interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.test(alfil) && /puntos_al_resolver = interno\.puntos_ganados\(r\.alumno_id\)/.test(alfil),
+    "después de reprobar, el examen vuelve a salir con 500 puntos ganados más");
+ok(/diplomas jsonb\)/.test(alfil) && /'codigo', c\.codigo/.test(alfil), "mi_rango() devuelve los diplomas juntados");
+ok(/revoke execute on function public\.mi_rango\(uuid\) from public, anon;\s*grant execute on function public\.mi_rango\(uuid\) to authenticated;/.test(alfil), "mi_rango() vuelve a tener sus permisos");
+ok(/it\.tipo = 'mate'\s+and not exists \(select 1 from public\.examen_respuestas er where er\.item_id = it\.id and er\.correcta\)/.test(alfil), "los finales son obligatorios: sin todos ganados no se aprueba");
 ok(/create unique index rango_examenes_uno_pendiente on public\.rango_examenes \(alumno_id\) where resultado = 'pendiente'/.test(base), "un examen de rango pendiente por alumno, con un índice único");
 ok(/if it\.tipo = 'mate' then\s+return jsonb_build_object\('guardada', false, 'motivo', 'se_juega'\);/.test(mates), "responder_examen() no puede aceptar una pregunta de mate");
 ok(/revoke execute on function public\.mate_estado\(uuid, uuid\) from public, anon, authenticated;\s*grant execute on function public\.mate_estado\(uuid, uuid\) to service_role;/.test(mates)
@@ -129,6 +214,7 @@ ok(/- 500 \* \(select count\(\*\) from public\.rango_examenes r where r\.alumno_
 const examen = leer("js/examen.js");
 ok(/it\.tipo === "mate"\) \{\s*prepararMate\(it\);/.test(examen) && /sb\.functions\.invoke\("examen-mate"/.test(examen), "examen.js tiene que jugar el mate contra examen-mate");
 ok(/pendientes\[indice\]\.tipo === "mate"\) \{\s*clearInterval\(relojMate\);/.test(examen), "un mate no se manda a responder_examen: ya lo guardó el servidor");
+ok(/estado\.resultado === "corona"/.test(examen) && /corona = !!estado && estado\.final === "kp";/.test(examen), "examen.js entiende rey y peón (coronar) por lo que dice el servidor");
 ok(/desbloquear, escribir,/.test(leer("js/tablero-pregunta.js")), "TableroPregunta tiene que poder desbloquearse (el mate se juega en varias jugadas)");
 ok(/"examen-mate": \["defensa-mate\.js"\]/.test(leer("herramientas/funciones-armar.js")), "examen-mate tiene que estar en el armado con defensa-mate.js");
 ok(/^examen-mate\s+true\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")), "examen-mate tiene que estar en las desplegadas con verify_jwt true");

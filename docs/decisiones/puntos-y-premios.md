@@ -898,6 +898,63 @@ exactamente las jugadas que dice la tabla (si el rey defendiera peor, llegaría
 antes), y en la base el 90 %, los mates obligatorios, un pendiente por alumno,
 la resta solo en el avance y los permisos de las funciones de mate.
 
+## Los finales del examen de Alfil
+
+El examen de Alfil (24/11/2026) lleva, además de sus 10 tácticas de 1200 a
+1499, **tres finales obligatorios** contra el servidor, en la misma función
+`examen-mate`: mate con rey y torre (3 minutos), mate con los dos alfiles (4
+minutos) y rey y peón contra rey desde una posición ganada (3 minutos). El
+reloj de cada final va en su clave (`segundos`, que pone
+`interno.pregunta_de_rango()`) y el tiempo del examen es 20 minutos más, por
+cada final, sus minutos y uno de margen (33 en Alfil, 26 en Caballo).
+
+- **La torre se defiende con la distancia exacta**, como la dama: su tabla
+  sale en 0,15 s. Los dos alfiles, con el rey de «Con lo justo»
+  (`defensaRey`), porque su tabla tarda unos 10 s.
+- **Rey y peón no termina en mate sino al coronar.** Las posiciones son las
+  del nivel 4 de «Rey y peón» («Llévalo a coronar»), blancas al mover y
+  ganadas. La partida es «corona» (acierto) si la pieza nueva queda viva y el
+  rey negro no está ahogado, y «tablas» en cuanto una jugada deja escapar la
+  victoria: lo dice la tabla entera de `herramientas/lib/kpk.js` (0,15 s),
+  la misma de `entreno/data/kpk.json`. El rey negro juega
+  `TiposReglasMas.defensaKpk`, el de Entrenamiento. `corona` entró al CHECK
+  de `examen_mate_partidas` y `mate_finalizar()` lo cuenta como correcta.
+- **kpk.js va encerrado en una función** dentro de
+  `_compartido/defensa-mate.js`: suelto choca con las constantes de
+  `finales-dtm.js` (las dos declaran `ADY`) y su `module.exports` no existe
+  en Deno, y el error no sale hasta que la función arranca.
+- La pantalla del examen no ve la clave de la pregunta, así que sabe que es
+  rey y peón por el `final` que devuelve el servidor (dice «coronar» en vez
+  de «dar mate»).
+
+## Todos rinden los rangos que ya tienen
+
+Hasta el 18/11 los rangos se ganaban juntando puntos, y nadie había rendido un
+examen (el banco nunca se había cargado). El dueño pidió que, como es nuevo,
+**todos rindan los exámenes de los rangos que ya tienen**, de abajo hacia
+arriba, para ir juntando los diplomas: un Torre rinde Caballo, después Alfil y
+después Torre.
+
+- **Primero lo que tiene, después lo siguiente.** `interno.rango_por_verificar()`
+  da el rango más bajo, hasta el actual, sin un examen aprobado; si hay uno,
+  `revisar_examen_rango()` arma ESE examen (`rango_examenes.verifica = true`),
+  sin mirar los puntos. Sin ninguno, sigue el camino de siempre.
+- **Aprobar el de verificación no cambia el rango**: da el diploma de ese
+  rango. **Reprobarlo lo deja en el rango de abajo del examen** (Torre que
+  reprueba Caballo queda en Peón: conserva solo lo que demostró; decisión del
+  dueño frente a «bajar un nivel»). Desde ahí sigue el camino normal, y como
+  los puntos ya le alcanzan, los exámenes siguientes le salen uno tras otro.
+- **Reintentar pide 500 puntos ganados más** (`puntos_al_resolver`, los
+  ganados al reprobar), en los dos casos. La resta de 500 del avance no
+  alcanzaba: a quien baja de Torre a Peón el avance le sobra y el examen le
+  habría vuelto a salir en el acto. `mi_rango()` devuelve cuántos le faltan
+  (`puntos_para_reintentar`).
+- **Los diplomas se juntan**: `mi_rango()` devuelve `diplomas` (uno por rango
+  aprobado) y la tienda los muestra todos, no solo el del rango actual. Dice
+  también de qué rango es el examen pendiente y si es de verificación.
+- El examen sale cuando el alumno gana puntos o abre la tienda, y vence a los
+  7 días como todos: vencido sin entregar cuenta como reprobado.
+
 ## El diploma de rango
 
 El diploma de un rango sale en la misma página que el certificado de un curso,
