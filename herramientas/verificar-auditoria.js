@@ -40,6 +40,8 @@ const VIGILADAS = [
   "metropolitano_equipo",
   // El enlace secreto de la página de la familia: quien lo tiene ve a un alumno.
   "familia_enlaces",
+  // Los enlaces de solo lectura de la organización del Metropolitano (federación).
+  "metropolitano_org_enlaces",
   // A qué profesor se le asigna un grupo de un proyecto (y con eso, sus planes).
   "proyecto_grupos",
   "acceso_config", "paquetes_acceso", "paquete_alumnos", "pruebas_gratis", "cuentas_temporales",

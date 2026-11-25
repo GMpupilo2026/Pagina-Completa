@@ -498,6 +498,43 @@
     });
   }
 
+  /* «Compartir solo para mirar» (solo administración): los enlaces de la vista
+     de la federación, metropolitano-avance.html#k=<token>. */
+  const enlaceDe = (token) => new URL("metropolitano-avance.html#k=" + token, location.href).href;
+  async function pintarEnlaces() {
+    const ul = $("enlaces"); ul.textContent = "";
+    const { data, error } = await window.sb.rpc("metropolitano_org_enlaces_ver");
+    if (error) { ul.append(el("li", "mo-det", error.message)); return; }
+    if (!(data || []).length) { ul.append(el("li", "mo-persona-dato", "Todavía no hay ningún enlace.")); return; }
+    data.forEach((e) => {
+      const li = el("li", "mo-enlace-compartido");
+      li.append(el("p", "mo-persona-nombre", e.para),
+        el("p", "mo-persona-dato", e.visitas ? "Lo abrieron " + e.visitas + (e.visitas === 1 ? " vez" : " veces") + "; la última, el " + H.fechaHora(e.visto_at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + "." : "Todavía nadie lo ha abierto."));
+      const inp = el("input", "mo-caja mo-url"); inp.readOnly = true; inp.value = enlaceDe(e.token);
+      inp.setAttribute("aria-label", "Enlace para " + e.para);
+      inp.addEventListener("focus", () => inp.select());
+      li.append(inp);
+      const acc = el("div", "mo-acciones");
+      acc.append(boton("Copiar el enlace", null, async () => {
+        try { await navigator.clipboard.writeText(inp.value); $("estado").textContent = "Enlace copiado: pégalo en el correo o el WhatsApp."; }
+        catch (x) { inp.focus(); inp.select(); $("estado").textContent = "Selecciónalo y cópialo con Ctrl+C."; }
+      }));
+      const abrir = el("a", "mo-enlace", "Abrir la vista");
+      abrir.href = inp.value; abrir.target = "_blank"; abrir.rel = "noopener";
+      acc.append(abrir);
+      acc.append(boton("Apagar", "mo-enlace mo-peligro", async () => {
+        const ok = await window.Avisos.confirmar("Quien tenga el enlace de «" + e.para + "» deja de ver el avance. Si después lo necesitan, creas otro.", { titulo: "Apagar el enlace", aceptar: "Apagar el enlace", peligro: true });
+        if (!ok) return;
+        const r = await window.sb.rpc("metropolitano_org_enlace_apagar", { p_token: e.token });
+        if (r.error) { window.Avisos.avisar(r.error.message, { tipo: "error" }); return; }
+        $("estado").textContent = "Enlace apagado.";
+        pintarEnlaces();
+      }));
+      li.append(acc);
+      ul.append(li);
+    });
+  }
+
   function pintarActividad() {
     const ol = $("actividad"); ol.textContent = "";
     ol.append(...listaHistorial(historial.slice(0, 25), true).childNodes);
@@ -549,6 +586,16 @@
       $("form-equipo").classList.remove("hidden");
       $("form-equipo").addEventListener("submit", (e) => e.preventDefault());
       $("buscar-persona").addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(buscarPersona, 300); });
+      $("compartir").classList.remove("hidden");
+      pintarEnlaces();
+      $("form-enlace").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const { error } = await window.sb.rpc("metropolitano_org_enlace_crear", { p_para: $("enlace-para").value });
+        if (error) { window.Avisos.avisar(error.message, { tipo: "error" }); return; }
+        $("enlace-para").value = "";
+        $("estado").textContent = "Enlace creado: cópialo y mándalo.";
+        pintarEnlaces();
+      });
     }
     document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", () => ponerFiltro(b.dataset.filtro)));
     $("persona").addEventListener("change", pintar);

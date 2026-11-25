@@ -100,8 +100,22 @@ function cliente(yo) {
       anotar(p_id, "externo", p_externo === "otros" ? t.externo_detalle : nombres[p_externo] || "(nadie de afuera)");
       return bien(t);
     },
+    // «Compartir solo para mirar»: los enlaces de la vista de la federación.
+    metropolitano_org_enlaces_ver() { return admin(YO) ? bien(enlaces.slice()) : bien([]); },
+    metropolitano_org_enlace_crear({ p_para }) {
+      if (!admin(YO)) return mal("Solo la administración comparte la organización del Metropolitano.");
+      if (!(p_para || "").trim()) return mal("Escribe para quién es el enlace (hasta 80 letras).");
+      const token = "ef".repeat(32);
+      enlaces.unshift({ token, para: p_para.trim(), creado: new Date().toISOString(), creado_por: "Administrador", visto_at: null, visitas: 0 });
+      return bien(token);
+    },
+    metropolitano_org_enlace_apagar({ p_token }) {
+      if (!admin(YO)) return mal("Solo la administración comparte la organización del Metropolitano.");
+      enlaces = enlaces.filter((e) => e.token !== p_token); return bien(null);
+    },
     metropolitano_equipo_quitar({ p_persona }) { if (!admin(YO)) return mal("no"); delete equipo[p_persona]; return bien(true); },
   };
+  let enlaces = [];
   function consulta(tabla) {
     const filtros = [];
     let orden = null, asc = true;
@@ -157,6 +171,7 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
     await p.evaluate(() => [document.getElementById("tarea-sede-visita").textContent.includes("Le corresponde a: Administrador FCA"),
       document.getElementById("externos").textContent.includes("Administrador FCA"), document.getElementById("externos").textContent.includes("Visita técnica")]), [true, true, true]);
   igual("pero no puede cambiarlo (no hay selector de «Le corresponde a»)", await p.locator("#lista select[id^=ext-]").count(), 0);
+  igual("ni ve «Compartir solo para mirar» (eso es de la administración)", [await seVe(p, "#compartir"), await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlaces_ver"))], [false, false]);
   igual("la tarea de Jean dice su responsable y no ofrece tomarla",
     await p.evaluate(() => { const li = document.getElementById("tarea-sede-visita"); return [li.textContent.includes("Responsable: Jean Quesada"), [...li.querySelectorAll("button")].some((b) => b.textContent === "Me encargo yo")]; }), [true, false]);
 
@@ -222,6 +237,18 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.locator("#encontrados button", { hasText: "Agregar" }).click();
   await p.waitForFunction(() => /Maria Herrera/.test(document.getElementById("equipo").textContent));
   igual("agregar a María la suma al equipo", (await p.textContent("#equipo")).includes("Maria Herrera"), true);
+  igual("ve «Compartir solo para mirar», todavía sin enlaces", [await seVe(p, "#compartir"), (await p.textContent("#enlaces")).includes("Todavía no hay ningún enlace")], [true, true]);
+  await p.locator("#form-enlace button[type=submit]").click();
+  igual("sin decir para quién, no crea nada", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_crear")), false);
+  await p.fill("#enlace-para", "Federación Central de Ajedrez");
+  await p.locator("#form-enlace button[type=submit]").click();
+  await p.waitForFunction(() => /Federación Central de Ajedrez/.test(document.getElementById("enlaces").textContent));
+  igual("el enlace nuevo sale con su dirección de solo mirar",
+    await p.evaluate(() => { const i = document.querySelector("#enlaces .mo-url"); return [i.readOnly, /\/metropolitano-avance\.html#k=(ef){32}$/.test(i.value), /Todavía nadie lo ha abierto/.test(document.getElementById("enlaces").textContent)]; }), [true, true, true]);
+  await p.locator("#enlaces button", { hasText: "Apagar" }).click();
+  await p.getByRole("button", { name: "Apagar el enlace", exact: true }).click();
+  await p.waitForFunction(() => /Todavía no hay ningún enlace/.test(document.getElementById("enlaces").textContent));
+  igual("apagarlo (con su confirmación) lo saca de la lista", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_apagar")), true);
   igual("sin errores en la consola", a.errores, []);
   await a.ctx.close();
 
