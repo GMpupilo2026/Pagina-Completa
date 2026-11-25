@@ -125,16 +125,51 @@ function principal() {
    dama y rey contra rey, y dos torres contra rey, en menos de 2 minutos cada
    uno. Las posiciones son las de «Con lo justo» (entreno/data/tipos.json,
    niveles 1 y 2), ya verificadas por herramientas/tipos-generar.js. La base
-   elige una de cada final al armar el examen. */
-const MATES = { caballo: [{ nivel: 1, fin: "rr" }, { nivel: 2, fin: "q" }] };
+   elige una de cada final al armar el examen.
+   Los del examen de Alfil (24/11/2026): mate de torre (nivel 3, 3 minutos),
+   mate de dos alfiles (nivel 4, 4 minutos) y, de «Rey y peón», el nivel 4
+   («Llévalo a coronar»: blancas al mover y ganado según la tabla entera de
+   herramientas/lib/kpk.js), 3 minutos. El reloj de cada uno lo pone la base
+   (interno.pregunta_de_rango).
+   El de Torre (24/11/2026): mate de alfil y caballo (nivel 5, 6 minutos). */
+const MATES = {
+    caballo: [{ nivel: 1, fin: "rr" }, { nivel: 2, fin: "q" }],
+    alfil: [{ nivel: 3, fin: "r" }, { nivel: 4, fin: "bb" }, { nivel: 4, fin: "kp", juego: "peones" }],
+    torre: [{ nivel: 5, fin: "bn" }],
+};
 function mates() {
-    const tipos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"))["con-lo-justo"] || [];
+    const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
     const filas = [];
     for (const [rango, lista] of Object.entries(MATES)) {
         for (const m of lista) {
-            const pos = tipos.filter((t) => t.nivel === m.nivel && t.piezas === m.fin);
-            if (pos.length < 5) throw new Error(`«Con lo justo» nivel ${m.nivel} trae muy pocas posiciones`);
+            const pos = m.juego
+                ? (datos[m.juego] || []).filter((t) => t.nivel === m.nivel)
+                : (datos["con-lo-justo"] || []).filter((t) => t.nivel === m.nivel && t.piezas === m.fin);
+            if (pos.length < 5) throw new Error(`«${m.juego || "con-lo-justo"}» nivel ${m.nivel} trae muy pocas posiciones`);
             pos.forEach((t) => filas.push({ rango, item_id: "mate-" + t.id, compacta: { t: "mate", fin: m.fin, f: t.fen } }));
+        }
+    }
+    return filas;
+}
+
+/* «La única jugada» de Rey y peón (nivel 3), en el examen de Torre: una
+   pregunta de jugada como las tácticas, pero no de Lichess, así que va con su
+   propia forma compacta: {"t":"kp1","f":fen,"j":[[desde, hasta]],"s":"la jugada en español"}.
+   La base sortea dos (interno.revisar_examen_rango). Que sea la ÚNICA que gana
+   lo comprueba verificar-rangos-examen.js contra la tabla entera de kpk.js. */
+const UNICAS = { torre: { juego: "peones", nivel: 3 } };
+function unicas() {
+    const { Chess } = require(path.join(RAIZ, "node_modules/chess.js"));
+    const R = require(path.join(RAIZ, "js/tipos-reglas.js"));
+    const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
+    const filas = [];
+    for (const [rango, u] of Object.entries(UNICAS)) {
+        const pos = (datos[u.juego] || []).filter((x) => x.nivel === u.nivel);
+        if (pos.length < 10) throw new Error(`«${u.juego}» nivel ${u.nivel} trae muy pocas posiciones`);
+        for (const x of pos) {
+            const mv = new Chess(x.fen).move(x.jugada);
+            if (!mv) throw new Error(`${x.id}: ${x.jugada} no es legal`);
+            filas.push({ rango, item_id: "unica-" + x.id, compacta: { t: "kp1", f: x.fen, j: [[mv.from, mv.to]], s: R.sanEs(mv.san) } });
         }
     }
     return filas;
@@ -144,13 +179,13 @@ if (require.main === module) {
     const filas = principal();
     const esc = (s) => String(s).replace(/'/g, "''");
     const lineas = filas.map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(compacta(f.item, f.ej)))}'::jsonb)`)
-        .concat(mates().map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(f.compacta))}'::jsonb)`));
+        .concat(mates().concat(unicas()).map((f) => `  ('${f.rango}', '${esc(f.item_id)}', '${esc(JSON.stringify(f.compacta))}'::jsonb)`));
     process.stdout.write(
         "-- Generado por herramientas/rangos-examen-banco.js: no se edita a mano.\n" +
         "delete from interno.rango_examen_banco;\n" +
         "insert into interno.rango_examen_banco (rango, item_id, item) values\n" + lineas.join(",\n") + ";\n");
 } else {
-    module.exports = { principal, compacta, rearmar, mates, MATES, FRANJAS, POR_RANGO };
+    module.exports = { principal, compacta, rearmar, mates, MATES, unicas, UNICAS, FRANJAS, POR_RANGO };
 }
 
 /*! rev bfb5bbb0d2d82f9f */

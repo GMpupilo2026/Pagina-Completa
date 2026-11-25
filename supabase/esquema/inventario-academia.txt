@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261124220749
+# al-dia-con: 20261125010253
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2781,9 +2781,11 @@ columna  rango_examenes.certificado_id  uuid
 columna  rango_examenes.created_at  timestamp with time zone
 columna  rango_examenes.examen_id  uuid
 columna  rango_examenes.porcentaje  numeric(5,2)
+columna  rango_examenes.puntos_al_resolver  integer
 columna  rango_examenes.rango  text
 columna  rango_examenes.resuelto_at  timestamp with time zone
 columna  rango_examenes.resultado  text
+columna  rango_examenes.verifica  boolean
 columna  rangos_alumno.alumno_id  uuid
 columna  rangos_alumno.desde  timestamp with time zone
 columna  rangos_alumno.rango  text
@@ -3737,6 +3739,8 @@ funcion  interno.puntos_para_rango(p_alumno uuid)  definer  anon=false  auth=fal
 funcion  interno.purgar_auditoria()  definer  anon=false  auth=false
 funcion  interno.rango_al_entregar()  definer  anon=false  auth=false
 funcion  interno.rango_al_ganar()  definer  anon=false  auth=false
+funcion  interno.rango_anterior(p_rango text)  invoker  anon=false  auth=false
+funcion  interno.rango_por_verificar(p_alumno uuid)  definer  anon=false  auth=false
 funcion  interno.rango_siguiente(p_rango text)  invoker  anon=false  auth=false
 funcion  interno.relevo_a_quien_le_toca(p_relevo uuid, p_fen text, p_jugadas integer)  definer  anon=false  auth=false
 funcion  interno.repertorio_coherente()  definer  anon=false  auth=false
