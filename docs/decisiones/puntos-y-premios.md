@@ -989,6 +989,38 @@ acaba de hacer?). En total son 34 minutos.
   para que nadie recibiera un examen de Dama sin Lucena antes de que
   `examen-mate` supiera jugarla.
 
+## El examen de Dragón
+
+Decisión del dueño (24/11/2026): a las 10 tácticas de 2100 a 2700 se suman
+**dos finales obligatorios** contra el servidor, arbitrados con la misma tabla
+de Lichess que Lucena, de 5 minutos cada uno (32 minutos el examen):
+
+- **Dama contra peón en séptima** («qp», con blancas): el peón negro a un paso
+  de coronar, apoyado por su rey. «Gana» al comerse el peón con el final
+  todavía ganado (o al dar mate); una jugada que suelta la victoria da
+  «tablas». Los peones de alfil y de torre suelen ser tablas: la tabla los
+  descarta sola al armar las posiciones.
+- **La defensa de Philidor** («phil»): torre contra torre y peón, **el alumno
+  juega con NEGRAS** y defiende. La tabla ataca con la mejor jugada.
+  «Salva» si aguanta 20 jugadas sin que la tabla diga que las blancas ganan,
+  o si llega antes a unas tablas (repetición, ahogado, material) o se come el
+  peón; «pierde» si una jugada deja la posición perdida. Entran solo las
+  posiciones donde salvan de 1 a 6 jugadas: si casi todo salva, no hay nada
+  que saber.
+- **El alumno juega con el color que le toca.** `examen-mate` ya no da por
+  hecho que juega con blancas (en Philidor exige negras), y la pantalla da
+  vuelta el tablero (`orientacion` de `TableroPregunta`) y dice «Las blancas
+  jugaron…». Antes decía «El rey jugó…», que ya estaba mal en Lucena, donde
+  también mueve la torre.
+- **Ojo con la categoría de la tabla:** la de cada jugada es la del bando que
+  mueve DESPUÉS de ella. Con negras al mover, «win» en una jugada quiere decir
+  que las blancas ganan, o sea que esa jugada pierde. La primera versión del
+  generador lo leía al revés.
+- Las posiciones salen de `herramientas/rangos-dragon.js` →
+  `herramientas/rangos/dragon.json`, con lo que dijo la tabla; el verificador
+  lo vuelve a exigir sin red. «gana» y «salva» cuentan como acertar,
+  «pierde» como fallar.
+
 ## Todos rinden los rangos que ya tienen
 
 Hasta el 18/11 los rangos se ganaban juntando puntos, y nadie había rendido un

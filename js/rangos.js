@@ -36,6 +36,7 @@
         alfil: "ganando los tres finales (mate de torre, mate de dos alfiles y coronar en rey y peón)",
         torre: "ganando el mate de alfil y caballo (lleva además dos de rey y peón donde solo una jugada gana)",
         dama_rey: "ganando la posición de Lucena (lleva además dos de defensa y dos de qué jugada se acaba de hacer)",
+        dragon: "ganando la dama contra peón en séptima y salvando las tablas en la defensa de Philidor, con negras",
     };
 
     const fmt = (n) => new Intl.NumberFormat("es-CR").format(n);

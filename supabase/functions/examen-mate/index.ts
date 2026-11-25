@@ -27,6 +27,12 @@
 //     posición). Si la jugada deja de ganar, «tablas»; si corona con el
 //     final todavía ganado, «corona»; el rey negro juega la mejor defensa de
 //     la tabla. Si la tabla no contesta, «anulada»: no le resta al alumno.
+//   - Dragón, con la misma tabla: dama contra peón en séptima («qp», con
+//     blancas: «gana» al comerse el peón con el final todavía ganado) y la
+//     defensa de Philidor («phil», el alumno juega con NEGRAS: «salva» si
+//     aguanta 20 jugadas sin que la tabla diga que las blancas ganan, o si
+//     llega antes a unas tablas o se come el peón; «pierde» si la posición se
+//     pierde).
 // El reloj de cada final (clave.segundos) y el estado viven en la base (examen_mate_partidas):
 // mate_estado() y mate_registrar() solo las llama esta función, con la clave
 // de servicio, y la base rechaza la jugada que llega tarde o que no sigue a la
@@ -151,8 +157,11 @@ Deno.serve(async (req) => {
   const promotion = /^[qrbn]$/.test(String(body?.jugada?.promotion ?? "")) ? body.jugada.promotion : "q";
   if (!CASILLA.test(from) || !CASILLA.test(to)) return json({ ...estado, error: "Esa jugada no se entiende." }, 400);
 
+  // En la defensa de Philidor el alumno juega con negras; en los demás, con blancas.
+  const defiende = estado.final === "phil";
+  const conTabla = estado.final === "krp" || estado.final === "qp" || defiende;
   const g = new Chess(estado.fen);
-  if (g.turn() !== "w") return json({ ...estado, error: "No es tu turno." }, 400);
+  if (g.turn() !== (defiende ? "b" : "w")) return json({ ...estado, error: "No es tu turno." }, 400);
   const mia = g.move({ from, to, promotion });
   if (!mia) return json({ ...estado, error: "Esa jugada no es legal." }, 400);
 
@@ -161,23 +170,32 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let rival: any = null;
   if (g.in_checkmate()) resultado = "mate";
-  else if (g.in_draw()) resultado = "tablas";   // ahogado, material insuficiente o 50 jugadas
+  else if (g.in_draw()) resultado = defiende ? "salva" : "tablas";   // ahogado, material insuficiente o 50 jugadas
   else if (estado.final === "kp" && mia.promotion) {
     // Coronó: vale si el rey negro no se come la pieza nueva (el ahogado ya cayó arriba).
     resultado = g.moves({ verbose: true }).some((m: { to: string }) => m.to === mia.to) ? "tablas" : "corona";
   } else if (estado.final === "kp" && !TiposReglasMas.kpkGana(kpk(), g.fen())) {
     resultado = "tablas";                       // dejó escapar la victoria: así son tablas
-  } else if (estado.final === "krp") {
-    // Lucena: la tabla de Lichess juzga cada jugada y elige la defensa (la primera de su lista es la mejor).
+  } else if (conTabla) {
+    // Lucena, dama contra peón y Philidor: la tabla de Lichess juzga cada jugada y elige la
+    // respuesta (la primera de su lista es la mejor). Su categoría es la del bando que mueve
+    // ahora, el rival del alumno.
     const t = await tablaLichess(g.fen());
+    const tablero = g.fen().split(" ")[0];
     if (!t) resultado = "anulada";
-    else if (t.category !== "loss") resultado = "tablas";   // la jugada dejó escapar la victoria
-    else if (mia.promotion) resultado = "corona";            // coronó con el final todavía ganado
-    else {
+    else if (defiende) {
+      if (!["draw", "loss", "blessed-loss", "cursed-win"].includes(t.category)) resultado = "pierde";   // la posición se perdió
+      else if (!tablero.includes("P")) resultado = "salva";                   // se comió el peón
+      else if ((Array.isArray(estado.jugadas) ? estado.jugadas.length : 0) + 1 >= 20) resultado = "salva";   // aguantó 20 jugadas
+    } else if (t.category !== "loss") resultado = "tablas";                  // la jugada dejó escapar la victoria
+    else if (estado.final === "krp" && mia.promotion) resultado = "corona";  // coronó con el final todavía ganado
+    else if (estado.final === "qp" && !tablero.includes("p")) resultado = "gana";   // se comió el peón ganando
+    if (t && !resultado) {
       const u = String(t.moves?.[0]?.uci ?? "");
       rival = u.length >= 4 ? g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }) : null;
       if (!rival) resultado = "anulada";
-      else if (g.in_draw()) resultado = "tablas";
+      else if (g.in_checkmate()) resultado = defiende ? "pierde" : "tablas";
+      else if (g.in_draw()) resultado = defiende ? "salva" : "tablas";
     }
   } else {
     rival = defensa(g.fen(), estado.final);
@@ -186,11 +204,12 @@ Deno.serve(async (req) => {
   }
   const fen = g.fen();
   const k = clave(fen);
-  if (!resultado && posiciones.filter((p) => p === k).length >= 2) resultado = "tablas";   // triple repetición
+  if (!resultado && posiciones.filter((p) => p === k).length >= 2) resultado = defiende ? "salva" : "tablas";   // triple repetición
 
   const { data: nuevo, error: e2 } = await admin.rpc("mate_registrar", {
     p_item: item, p_alumno: alumno, p_fen_antes: estado.fen, p_fen_despues: fen,
-    p_jugada: { blancas: mia.san, negras: rival ? rival.san : null }, p_posicion: k, p_resultado: resultado,
+    p_jugada: defiende ? { negras: mia.san, blancas: rival ? rival.san : null } : { blancas: mia.san, negras: rival ? rival.san : null },
+    p_posicion: k, p_resultado: resultado,
   });
   if (e2) return json({ error: "No se pudo guardar la jugada." }, 500);
   if (nuevo?.error) return json(nuevo, 409);

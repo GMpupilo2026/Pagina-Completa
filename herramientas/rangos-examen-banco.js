@@ -135,24 +135,32 @@ function principal() {
    El de Dama o Rey (24/11/2026): la posición de Lucena («krp», 5 minutos),
    de herramientas/rangos/lucena.json, confirmadas con la tabla de finales de
    Lichess (herramientas/rangos-lucena.js); examen-mate le pregunta a la misma
-   tabla en cada jugada. */
+   tabla en cada jugada.
+   El de Dragón (24/11/2026): dama contra peón en séptima («qp») y la defensa
+   de Philidor («phil», con negras), 5 minutos cada uno, de
+   herramientas/rangos/dragon.json (herramientas/rangos-dragon.js, con la
+   misma tabla). */
 const MATES = {
     caballo: [{ nivel: 1, fin: "rr" }, { nivel: 2, fin: "q" }],
     alfil: [{ nivel: 3, fin: "r" }, { nivel: 4, fin: "bb" }, { nivel: 4, fin: "kp", juego: "peones" }],
     torre: [{ nivel: 5, fin: "bn" }],
     dama_rey: [{ fin: "krp", archivo: "herramientas/rangos/lucena.json" }],
+    // La tabla confirmó cientos (246 y 118): al banco van 20 de cada uno, repartidas en la lista.
+    dragon: [{ fin: "qp", archivo: "herramientas/rangos/dragon.json", lista: "qp", max: 20 },
+             { fin: "phil", archivo: "herramientas/rangos/dragon.json", lista: "phil", max: 20 }],
 };
 function mates() {
     const datos = JSON.parse(fs.readFileSync(path.join(RAIZ, "entreno/data/tipos.json"), "utf8"));
     const filas = [];
     for (const [rango, lista] of Object.entries(MATES)) {
         for (const m of lista) {
-            const pos = m.archivo ? JSON.parse(fs.readFileSync(path.join(RAIZ, m.archivo), "utf8")).posiciones
+            const pos = m.archivo ? JSON.parse(fs.readFileSync(path.join(RAIZ, m.archivo), "utf8"))[m.lista || "posiciones"]
                 : m.juego
                 ? (datos[m.juego] || []).filter((t) => t.nivel === m.nivel)
                 : (datos["con-lo-justo"] || []).filter((t) => t.nivel === m.nivel && t.piezas === m.fin);
+            const elegidas = m.max && pos.length > m.max ? Array.from({ length: m.max }, (_, i) => pos[Math.floor(i * pos.length / m.max)]) : pos;
             if (pos.length < 5) throw new Error(`«${m.archivo || m.juego || "con-lo-justo"}» nivel ${m.nivel} trae muy pocas posiciones`);
-            pos.forEach((t) => filas.push({ rango, item_id: "mate-" + t.id, compacta: { t: "mate", fin: m.fin, f: t.fen } }));
+            elegidas.forEach((t) => filas.push({ rango, item_id: "mate-" + t.id, compacta: { t: "mate", fin: m.fin, f: t.fen } }));
         }
     }
     return filas;

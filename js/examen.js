@@ -454,12 +454,12 @@ function contestarEscribiendo(texto, api) {
     : `${eleccionEscrita} Escribe «responder» para entregarla, o escribe otra para cambiarla.`.trim());
 }
 
-function montarTablero(fen, tipo, alSeleccionar) {
+function montarTablero(fen, tipo, alSeleccionar, orientacion) {
   const wrap = $("q-board-wrap");
   wrap.classList.remove("hidden");
   wrap.classList.add("flex");
   tablero = TableroPregunta.montar($("q-board"), {
-    fen: fen, tipo: tipo,
+    fen: fen, tipo: tipo, orientacion: orientacion || "w",
     alSeleccionar: alSeleccionar || function (r, texto) {
       respuestaActual = r;
       eleccionEscrita = texto;
@@ -566,12 +566,15 @@ async function prepararMate(it) {
   clearInterval(relojMate);
   const pista = $("q-pista");
   let fin = 0;
-  // Rey y peón («kp») y Lucena («krp»): la meta es coronar. Lo dice el servidor:
-  // la clave de la pregunta no llega al alumno.
-  let corona = false;
+  // La meta de cada final la dice el servidor (la clave de la pregunta no llega al
+  // alumno): coronar en rey y peón («kp») y Lucena («krp»), ganar el peón en dama
+  // contra peón («qp»), salvar las tablas en Philidor («phil», con negras) y, en
+  // los demás, dar mate.
+  let meta = "mate";
+  const QUE = { mate: "dar mate", corona: "coronar", gana: "ganar", salva: "salvar las tablas" };
   const mostrarReloj = () => {
     const quedan = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
-    $("q-status").textContent = `⏱ Te quedan ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, "0")} para ${corona ? "coronar" : "dar mate"}.`;
+    $("q-status").textContent = `⏱ Te quedan ${Math.floor(quedan / 60)}:${String(quedan % 60).padStart(2, "0")} para ${QUE[meta]}.`;
     return quedan;
   };
   const llamar = async (cuerpo) => {
@@ -589,9 +592,12 @@ async function prepararMate(it) {
     const minutos = Math.round((estado.segundos || 120) / 60);
     const texto = estado.resultado === "mate" ? "✅ ¡Mate! Lo diste a tiempo."
       : estado.resultado === "corona" ? "✅ ¡Coronaste! Lo lograste a tiempo."
+      : estado.resultado === "gana" ? "✅ ¡Te comiste el peón con el final ganado!"
+      : estado.resultado === "salva" ? "✅ ¡Salvaste las tablas!"
+      : estado.resultado === "pierde" ? "❌ Esa jugada pierde: la tabla de finales dice que ahora las blancas ganan. Esta pregunta vale cero."
       : estado.resultado === "anulada" ? "⚠️ No se pudo consultar la tabla de finales: esta pregunta queda anulada y no te resta."
-      : estado.resultado === "tablas" ? (corona
-        ? "❌ Quedó en tablas (se escapó la victoria, ahogado o te comió el peón o la pieza nueva). Esta pregunta vale cero."
+      : estado.resultado === "tablas" ? (meta !== "mate"
+        ? "❌ Quedó en tablas: se escapó la victoria. Esta pregunta vale cero."
         : "❌ Quedó en tablas (ahogado, repetición o te comió una pieza). Esta pregunta vale cero.")
       : `❌ Se acabaron los ${minutos} minutos. Esta pregunta vale cero.`;
     $("q-status").textContent = "";
@@ -603,9 +609,12 @@ async function prepararMate(it) {
 
   pista.textContent = "Preparando la partida…";
   const estado = await llamar({ accion: "estado" });
-  corona = !!estado && (estado.final === "kp" || estado.final === "krp");
+  meta = !estado ? "mate" : (estado.final === "kp" || estado.final === "krp") ? "corona"
+    : estado.final === "qp" ? "gana" : estado.final === "phil" ? "salva" : "mate";
+  // El alumno juega con el bando que mueve al empezar (negras en Philidor): el tablero se mira desde ahí.
+  const lado = estado && estado.fen && estado.fen.split(" ")[1] === "b" && meta === "salva" ? "b" : "w";
   if (!estado || estado.error) { pista.textContent = (estado && estado.error) || "No se pudo empezar."; respuestaActual = { mate: "error" }; $("responder-btn").disabled = false; return; }
-  if (estado.terminado) { montarTablero(estado.fen, "mirar"); terminar(estado); return; }
+  if (estado.terminado) { montarTablero(estado.fen, "mirar", null, lado); terminar(estado); return; }
 
   fin = Date.now() + estado.restantes * 1000;
   mostrarReloj();
@@ -632,11 +641,12 @@ async function prepararMate(it) {
     if (comandos) comandos.posicion(new Chess(fenActual));
     if (nuevo.terminado) { terminar(nuevo); return; }
     tablero.desbloquear();
-    const dijo = nuevo.rival ? "El rey jugó " + ComandosTablero.jugadaParaMostrar(nuevo.rival.san) + "." : "";
-    pista.textContent = dijo + (corona ? " Sigue: corona antes de que se acabe el tiempo." : " Sigue: da mate antes de que se acabe el tiempo.");
+    const dijo = nuevo.rival ? (lado === "b" ? "Las blancas jugaron " : "Las negras jugaron ") + ComandosTablero.jugadaParaMostrar(nuevo.rival.san) + "." : "";
+    const sigue = { mate: " Sigue: da mate", corona: " Sigue: corona", gana: " Sigue: gánale el peón", salva: " Sigue: aguanta las tablas" }[meta];
+    pista.textContent = dijo + sigue + " antes de que se acabe el tiempo.";
     if (comandos && dijo) comandos.decir(dijo);
-  });
-  pista.textContent = it.visible.enunciado + " Juegas con las blancas; cada jugada tuya la contesta el rey.";
+  }, lado);
+  pista.textContent = it.visible.enunciado + (lado === "b" ? " Juegas con las negras" : " Juegas con las blancas") + "; cada jugada tuya la contesta el servidor.";
 }
 
 /* ---------------- Responder ---------------- */
