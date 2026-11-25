@@ -29,6 +29,21 @@
  * Requisito: cada casilla debe llevar su nombre en `data-square` ("e4"), o en
  * `data-coordenada` si el de `data-square` es otra cosa. El
  * orden en el DOM no importa: se mide dónde quedó cada una.
+ *
+ * AFUERA O ADENTRO. Cada quien elige en Configuración dónde las quiere, y vale
+ * en todo el sitio (no solo en la clase): afuera (lo de siempre, como un
+ * tablero de madera) o adentro, en la esquina de las casillas del borde —los
+ * números arriba a la izquierda de la columna de la izquierda y las letras
+ * abajo a la derecha de la fila de abajo—, como en Lichess, que deja el
+ * tablero más grande en un celular. Es la misma preferencia del botón ⤢ de la
+ * clase en vivo (`clasesBoardCoordsAdentro_v1` y `html.coords-adentro`): la
+ * clase dibuja las suyas por su cuenta (ClasesBoard, externalCoords) y este
+ * ayudante, las de todos los demás tableros. Al cambiarla se vuelven a pintar
+ * todos los tableros abiertos, también los de otras pestañas. Adentro, el
+ * color se mide contra la casilla que la lleva, no contra la página.
+ *
+ *     Coordenadas.lugar()             // "afuera" | "adentro"
+ *     Coordenadas.fijarLugar("adentro")
  */
 window.Coordenadas = (function () {
   "use strict";
@@ -53,6 +68,8 @@ window.Coordenadas = (function () {
     }
     .coord-columna { transform: translateX(-50%); }
     .coord-fila { transform: translate(-100%, -50%); }
+    .coord-adentro.coord-columna { transform: translate(-100%, -100%); }
+    .coord-adentro.coord-fila { transform: none; }
     @media (forced-colors: active) { .coord-fuera { color: CanvasText !important; } }
   `;
 
@@ -65,6 +82,34 @@ window.Coordenadas = (function () {
   }
 
   const ESPACIO = 4;   // px entre el tablero y la etiqueta
+  const MARGEN_ADENTRO = 2;   // px entre la etiqueta y el borde de su casilla
+
+  /* ---------- Afuera o adentro: la preferencia de cada quien ----------
+     Es la MISMA que ya tenía la clase en vivo (el botón ⤢, ClasesBoard
+     .setCoordsAdentro): la misma clave y la misma clase en <html>. Así el botón
+     de la clase y Configuración mandan sobre lo mismo, y lo elegido en un lado
+     se ve en todos. Cada tablero ya se repinta cuando cambian las clases de
+     <html> (ver aplicar), así que cambiarla no necesita llevar la cuenta de
+     ningún tablero. */
+  const CLAVE = "clasesBoardCoordsAdentro_v1";   // "1" = adentro; cualquier otra cosa, afuera
+  const LUGARES = ["afuera", "adentro"];
+  function lugar() {
+    let v = null;
+    try { v = localStorage.getItem(CLAVE); } catch (e) { }
+    return v === "1" ? "adentro" : "afuera";
+  }
+  function marcarHtml() {
+    document.documentElement.classList.toggle("coords-adentro", lugar() === "adentro");
+  }
+  function fijarLugar(v) {
+    if (LUGARES.indexOf(v) < 0) return;
+    try { localStorage.setItem(CLAVE, v === "adentro" ? "1" : "0"); } catch (e) { }
+    marcarHtml();
+  }
+  // Al cargar, en cualquier página (la hoja de la clase lee html.coords-adentro),
+  // y cuando se elige en otra pestaña (Configuración abierta al lado de la clase).
+  marcarHtml();
+  window.addEventListener("storage", (e) => { if (e.key === CLAVE || e.key === null) marcarHtml(); });
 
   /* El color de las etiquetas, según el fondo real. Se suben los ancestros del
      tablero mezclando cada fondo (con su transparencia) hasta llegar a uno
@@ -113,7 +158,21 @@ window.Coordenadas = (function () {
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   }
   function colorPara(tablero) {
-    const f = fondoDe(tablero.parentElement || tablero);
+    return colorContra(fondoDe(tablero.parentElement || tablero));
+  }
+  /* Adentro, contra la casilla que la lleva. Primero el color de la casilla
+     vecina (la del otro color), como en Lichess y como la clase en vivo
+     (ClasesBoard._colorCoordsAdentro); si no llega a 4,5:1, el azul de la marca
+     o negro o blanco, como afuera. */
+  function colorAdentro(e, vecina) {
+    const f = fondoDe(e.el);
+    if (vecina && vecina.el) {
+      const otra = fondoDe(vecina.el);
+      if (contraste(otra, f) >= 4.5) return "rgb(" + otra.map(Math.round).join(",") + ")";
+    }
+    return colorContra(f);
+  }
+  function colorContra(f) {
     let c = contraste(OSCURO, f) >= contraste(CLARO, f) ? OSCURO : CLARO;
     if (contraste(c, f) < 4.5) c = contraste(NEGRO, f) >= contraste(BLANCO, f) ? NEGRO : BLANCO;
     return "rgb(" + c.join(",") + ")";
@@ -134,7 +193,7 @@ window.Coordenadas = (function () {
       if (!m) return;
       const r = c.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      medidas.push({ r, letra: m[1], numero: m[2], x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) });
+      medidas.push({ el: c, r, letra: m[1], numero: m[2], x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) });
     });
     if (medidas.length < 4) return null;
     const abajo = {}, izquierda = {};
@@ -154,8 +213,8 @@ window.Coordenadas = (function () {
     const letrasAbajo = distintos(filaAbajo, "letra") >= distintos(filaAbajo, "numero");
     const letrasIzq = distintos(colIzquierda, "letra") > distintos(colIzquierda, "numero");
     return {
-      abajo: filaAbajo.map((m) => ({ r: m.r, texto: letrasAbajo ? m.letra : m.numero })),
-      izquierda: colIzquierda.map((m) => ({ r: m.r, texto: letrasIzq ? m.letra : m.numero })),
+      abajo: filaAbajo.map((m) => ({ el: m.el, r: m.r, texto: letrasAbajo ? m.letra : m.numero })),
+      izquierda: colIzquierda.map((m) => ({ el: m.el, r: m.r, texto: letrasIzq ? m.letra : m.numero })),
       bajo: Math.max(...medidas.map((m) => m.r.bottom)),
       izq: Math.min(...medidas.map((m) => m.r.left)),
     };
@@ -185,6 +244,11 @@ window.Coordenadas = (function () {
   }
 
   function posicionar(tablero, marco) {
+    const adentro = lugar() === "adentro";
+    // El margen de abajo solo hace falta con las letras afuera; adentro se le
+    // devuelve el que tenía, para no dejar un hueco debajo del tablero.
+    if (!adentro) darAire(tablero);
+    else quitarAire(tablero);
     const visible = tablero.isConnected && tablero.getClientRects().length > 0;
     const b = visible && bordes(tablero);
     if (!b) { marco.hidden = true; return; }
@@ -200,8 +264,11 @@ window.Coordenadas = (function () {
     const origen = marco.getBoundingClientRect();
     const rt = tablero.getBoundingClientRect();
     const lado = b.abajo[0].r.width;
-    const letra = Math.max(9, Math.min(13, Math.round(lado * 0.24)));
-    marco.style.color = colorPara(tablero);
+    // Adentro, más chicas: comparten la casilla con la pieza.
+    const letra = adentro
+      ? Math.max(8, Math.min(12, Math.round(lado * 0.2)))
+      : Math.max(9, Math.min(13, Math.round(lado * 0.24)));
+    marco.style.color = adentro ? "" : colorPara(tablero);
     const cajas = cajasQueRecortan(tablero, marco);
     cajas.forEach((c) => {
       if (marco.__cajas && marco.__cajas.has(c)) return;
@@ -212,12 +279,26 @@ window.Coordenadas = (function () {
 
     todas.forEach((e, i) => {
       const span = marco.children[i];
-      span.className = "coord-fuera " + (e.columna ? "coord-columna" : "coord-fila");
+      span.className = "coord-fuera " + (e.columna ? "coord-columna" : "coord-fila") + (adentro ? " coord-adentro" : "");
       if (span.textContent !== e.texto) span.textContent = e.texto;
       span.style.fontSize = letra + "px";
-      // En el borde de verdad, por fuera del marco del tablero; si la casilla
-      // no llega al borde (las esquinas del de cuatro), justo al lado de ella.
-      if (e.columna) {
+      // La vecina del mismo borde (la de al lado en la fila de abajo, o la de
+      // arriba o abajo en la columna de la izquierda) es del otro color.
+      const vecina = todas[i + 1] && !!todas[i + 1].columna === !!e.columna ? todas[i + 1] : todas[i - 1];
+      span.style.color = adentro ? colorAdentro(e, vecina) : "";
+      if (adentro) {
+        // En la esquina de su casilla: la letra abajo a la derecha, el número
+        // arriba a la izquierda (la a1 lleva las dos sin que se toquen).
+        if (e.columna) {
+          span.style.left = (e.r.right - MARGEN_ADENTRO - origen.left) + "px";
+          span.style.top = (e.r.bottom - MARGEN_ADENTRO - origen.top) + "px";
+        } else {
+          span.style.left = (e.r.left + MARGEN_ADENTRO - origen.left) + "px";
+          span.style.top = (e.r.top + MARGEN_ADENTRO - origen.top) + "px";
+        }
+      } else if (e.columna) {
+        // En el borde de verdad, por fuera del marco del tablero; si la casilla
+        // no llega al borde (las esquinas del de cuatro), justo al lado de ella.
         const y = e.r.bottom >= b.bajo - 1 ? Math.max(rt.bottom, e.r.bottom) : e.r.bottom;
         span.style.left = (e.r.left + e.r.width / 2 - origen.left) + "px";
         span.style.top = (y + ESPACIO - origen.top) + "px";
@@ -244,7 +325,16 @@ window.Coordenadas = (function () {
   function darAire(tablero) {
     const cs = getComputedStyle(tablero);
     if (cs.position === "absolute" || cs.position === "fixed") return;
-    if ((parseFloat(cs.marginBottom) || 0) < AIRE) tablero.style.marginBottom = AIRE + "px";
+    if (tablero.__aireAnterior !== undefined) return;   // ya se lo dimos
+    if ((parseFloat(cs.marginBottom) || 0) < AIRE) {
+      tablero.__aireAnterior = tablero.style.marginBottom;
+      tablero.style.marginBottom = AIRE + "px";
+    }
+  }
+  function quitarAire(tablero) {
+    if (tablero.__aireAnterior === undefined) return;
+    tablero.style.marginBottom = tablero.__aireAnterior;
+    delete tablero.__aireAnterior;
   }
 
   function aplicar(tablero) {
@@ -255,7 +345,6 @@ window.Coordenadas = (function () {
     marco.setAttribute("aria-hidden", "true");   // el nombre de la casilla ya está en data-square
     tablero.after(marco);
     tablero.__coordenadas = marco;
-    darAire(tablero);
 
     // Se recoloca en el cuadro siguiente, una sola vez aunque lleguen muchos avisos.
     let pedido = 0;
@@ -298,7 +387,13 @@ window.Coordenadas = (function () {
     posicionar(tablero, marco);
   }
 
-  return { aplicar, pintar: (tablero) => tablero && tablero.__coordenadas && posicionar(tablero, tablero.__coordenadas) };
+  return {
+    aplicar,
+    pintar: (tablero) => tablero && tablero.__coordenadas && posicionar(tablero, tablero.__coordenadas),
+    lugar,
+    fijarLugar,
+    LUGARES: LUGARES.slice(),
+  };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
