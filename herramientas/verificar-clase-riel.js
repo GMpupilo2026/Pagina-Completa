@@ -67,13 +67,14 @@ async function pruebaRiel(browser) {
 
   igual("nueve categorías y «Vista de siempre»", await page.evaluate(() =>
     [...document.querySelectorAll("#clase-riel button")].map((b) => b.textContent.trim())),
-    ["📋Plan", "📚Material", "🧩Táctica", "🧠Entrenar", "❓Preguntar", "🎯Practicar", "👥Alumnos", "♞Análisis", "🎧Llamada", "↩︎ Vista de siempre"]);
+    ["📋Plan", "📚Material", "🧩Táctica", "🧠Entrenar", "❓Preguntar", "🎯Practicar", "👥Alumnos", "📖Aperturas", "🎧Llamada", "↩︎ Vista de siempre"]);
   igual("arranca en «Plan»", await abierto(page), "plan");
   igual("…con su botón apretado", await page.evaluate(() =>
     document.querySelector('[data-riel-grupo="plan"]').getAttribute("aria-pressed")), "true");
   igual("se ve el plan", await seVe(page, "#plan-panel"), true);
   igual("las pestañas de siempre no se ven (el riel las reemplaza)", await seVe(page, "#teacher-tabs"), false);
-  igual("el motor no se ve fuera de «Análisis»", await seVe(page, "#engine-panel"), false);
+  igual("el motor se ve siempre", await seVe(page, "#engine-panel"), true);
+  igual("las aperturas de maestros, solo en «Aperturas»", await seVe(page, "#explorador-panel"), false);
   igual("«Tu material» no se ve fuera de «Material»", await seVe(page, "#teacher-toolbar"), false);
   igual("el botón del modo sencillo no se ve (con el riel no hace falta)", await seVe(page, "#modo-sencillo-btn"), false);
   igual("la lista de alumnos se ve siempre", await seVe(page, "#students-list"), true);
@@ -88,14 +89,15 @@ async function pruebaRiel(browser) {
   await page.click('[data-riel-grupo="preguntar"]');
   igual("tocarla otra vez la cierra", await abierto(page), "");
   igual("…y no queda ningún panel", await page.evaluate(() =>
-    ["#plan-panel", "#question-panel", "#engine-panel", "#teacher-toolbar", "#tactics-panel", "#practice-panel"]
+    ["#plan-panel", "#question-panel", "#explorador-panel", "#teacher-toolbar", "#tactics-panel", "#practice-panel"]
       .some((s) => document.querySelector(s).checkVisibility())), false);
   igual("…pero los alumnos siguen", await seVe(page, "#students-list"), true);
 
   await page.click('[data-riel-grupo="alumnos"]');
   igual("«Alumnos» trae elegir al azar", await seVe(page, "#elegir-azar"), true);
-  await page.click('[data-riel-grupo="analisis"]');
-  igual("«Análisis» trae el motor", await seVe(page, "#engine-panel"), true);
+  await page.click('[data-riel-grupo="aperturas"]');
+  igual("«Aperturas» trae las aperturas de maestros", await seVe(page, "#explorador-panel"), true);
+  igual("…y el motor sigue a la vista", await seVe(page, "#engine-panel"), true);
   await page.click('[data-riel-grupo="material"]');
   igual("«Material» trae tu material", await seVe(page, "#toggle-pdf-btn"), true);
 
@@ -197,7 +199,7 @@ async function pruebaBuscador(browser) {
   await page.fill("#buscar-herramienta-campo", "stockfish");
   await page.waitForTimeout(150);
   await page.keyboard.press("Enter");
-  igual("«stockfish» abre «Análisis»", await abierto(page), "analisis");
+  igual("«stockfish» no cambia de categoría: el motor ya está a la vista", await abierto(page), "preguntar");
   igual("…con el foco en el botón del motor", await page.evaluate(() => document.activeElement.id), "engine-toggle-btn");
 
   await page.waitForTimeout(300);

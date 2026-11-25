@@ -3624,7 +3624,7 @@ primero**.
   `js/clase-riel.js` no toca la página: a nadie más le cambia nada. Se saca a
   alguien de la prueba borrando su fila.
 - **Nueve categorías en el orden de la clase**: Plan, Material, Táctica,
-  Entrenar, Preguntar, Practicar, Alumnos, Análisis y Llamada. Una sola
+  Entrenar, Preguntar, Practicar, Alumnos, Aperturas y Llamada. Una sola
   abierta a la vez; tocar la abierta la cierra y el tablero queda solo. En un
   monitor ancho (1440 × 801 o más) el riel va vertical en una cuarta columna,
   pegado al panel; debajo de eso, en dos filas arriba de la columna.
@@ -3640,9 +3640,12 @@ primero**.
   tarjeta nueva de la columna nunca queda escondida por olvido. La lista de
   alumnos (con «Piden la palabra») se ve siempre; elegir al azar, puntos,
   equipos, invitados, bromas y stickers son «Alumnos».
-- **El motor deja de estar siempre a la vista**: va en «Análisis» con las
-  aperturas de maestros. Es lo que mostraba la maqueta elegida; si en la
-  prueba hace falta verlo siempre, se saca del mapa.
+- **El motor se ve siempre**, con cualquier categoría abierta y también con
+  todas cerradas. Al principio iba en «Análisis» con las aperturas de
+  maestros, como en la maqueta; probándolo, el dueño pidió el 25/11/2026 «que
+  el motor siempre se vea, no solo en Análisis», que es lo que la clase en
+  vivo ya decía de él («se consulta todo el tiempo mientras se enseña»). La
+  categoría quedó con las aperturas y pasó a llamarse «Aperturas».
 - **La llamada, achicada**: fuera de la llamada no queda nada debajo del
   tablero (lo pidió el dueño el 25/11/2026, ya probándolo: «si la llamada no
   está abierta en el botón de la izquierda, que no salga nada abajo del

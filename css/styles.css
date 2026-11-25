@@ -1573,7 +1573,7 @@ html.clase-riel .clase-riel-llamada-mas:not([hidden]) { display: block; }
 /* Lo que se va a una categoría. */
 html.clase-riel #teacher-tabs,
 html.clase-riel #modo-sencillo-btn,
-html.clase-riel:not([data-riel="analisis"]) :is(#engine-panel, #explorador-panel),
+html.clase-riel:not([data-riel="aperturas"]) #explorador-panel,
 html.clase-riel:not([data-riel="material"]) #teacher-toolbar,
 html.clase-riel:not([data-riel="plan"]) #plan-panel,
 html.clase-riel:not([data-riel="tactica"]) #tactics-panel,

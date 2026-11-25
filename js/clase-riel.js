@@ -49,7 +49,9 @@ window.ClaseRiel = (function () {
         { id: "preguntar", icono: "❓", nombre: "Preguntar", titulo: "Preguntar a la clase, calentamiento, ronda y cuestionario", pestana: "preguntar" },
         { id: "practicar", icono: "🎯", nombre: "Practicar", titulo: "Practicar contra el motor y partidas entre alumnos", pestana: "practicar" },
         { id: "alumnos", icono: "👥", nombre: "Alumnos", titulo: "Elegir al azar, puntos, equipos, invitados, bromas y stickers" },
-        { id: "analisis", icono: "♞", nombre: "Análisis", titulo: "El motor y las aperturas de maestros" },
+        // El motor NO es de ninguna categoría: se ve siempre (pedido del dueño
+        // el 25/11/2026, probando el riel).
+        { id: "aperturas", icono: "📖", nombre: "Aperturas", titulo: "Aperturas de maestros: qué jugaron en la posición del tablero" },
         { id: "llamada", icono: "🎧", nombre: "Llamada", titulo: "La llamada de la clase: abrirla y todas sus opciones" },
     ];
     const DE_PESTANA = {};
@@ -59,7 +61,7 @@ window.ClaseRiel = (function () {
        mismo que las reglas «html.clase-riel» de css/styles.css: el CSS
        esconde y esto le contesta al buscador qué categoría abrir. */
     const PANELES = {
-        "engine-panel": "analisis", "explorador-panel": "analisis",
+        "explorador-panel": "aperturas",
         "teacher-toolbar": "material",
         "plan-panel": "plan", "tactics-panel": "tactica", "tipos-panel": "entrenar",
         "question-panel": "preguntar", "practice-panel": "practicar",
