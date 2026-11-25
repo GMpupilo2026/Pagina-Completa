@@ -476,7 +476,7 @@ async function pruebaInicio(browser) {
     ],
     entreno_mi_mes: { ejercicios: 40 },
     entreno_mi_semana: { dias: [{ dia: "a", n: 4 }, { dia: "b", n: 0 }, { dia: "c", n: 6 }, { dia: "d", n: 2 }, { dia: "e", n: 5 }, { dia: "f", n: 1 }, { dia: "hoy", n: 3 }] },
-    mi_rango: [{ rango: "alfil", nombre: "Alfil", puntos: 3200, siguiente: "torre", siguiente_nombre: "Torre", umbral_siguiente: 7000 }],
+    mi_rango: [{ rango: "alfil", nombre: "Alfil", puntos: 3200, siguiente: "torre", siguiente_nombre: "Torre", umbral_siguiente: 10000 }],
     informes_diagnosticos_alumnos: [{ student_id: ALUMNO.id, fecha: "2026-10-26T16:00:00Z", detalle: { nivel: "intermedio", nivel_etiqueta: "intermedio" } }],
     saldo_de_puntos: 1250,
   } });
@@ -525,7 +525,7 @@ async function pruebaInicio(browser) {
   const datosDe = (id) => page.$$eval('#jornada-inicio .jornada-grafico[data-grafico="' + id + '"] .jornada-grafico-datos li', (lis) => lis.map((li) => li.textContent.trim()));
   igual("los cuatro gráficos", await page.$$eval("#jornada-inicio .jornada-grafico", (g) => g.map((x) => x.dataset.grafico)), ["semana", "rango", "tareas", "meses"]);
   igual("la semana, con sus números escritos", await datosDe("semana"), ["Esta semana21 ejercicios", "Hoy3", "Tu mejor día6"]);
-  igual("el camino al rango: de Alfil (3000) a Torre (7000) con 3200", await datosDe("rango"), ["Rango actualAlfil", "Hacia Torre5 %", "Te faltan" + new Intl.NumberFormat("es-CR").format(3800) + " puntos"]);
+  igual("el camino al rango: de Alfil (3000) a Torre (10 000) con 3200", await datosDe("rango"), ["Rango actualAlfil", "Hacia Torre3 %", "Te faltan" + new Intl.NumberFormat("es-CR").format(6800) + " puntos"]);
   igual("las tareas por cómo van (la programada no cuenta)", await datosDe("tareas"), ["Completadas1", "Por hacer2", "Vencidas1"]);
   igual("el entrenamiento por mes", await datosDe("meses"), ["Este mes40", "El mes pasado40", "En seis meses240"]);
   igual("cada gráfico dibuja su SVG, que es adorno", await page.$$eval("#jornada-inicio .jornada-grafico-dibujo svg", (s) => s.map((x) => x.getAttribute("aria-hidden"))), ["true", "true", "true", "true"]);

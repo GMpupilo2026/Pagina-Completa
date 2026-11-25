@@ -45,10 +45,14 @@ const migr = (nombre) => {
 const base = migr("rangos_con_examen");
 const mates = migr("rangos_examen_mates");
 const alfil = migr("rangos_examen_alfil_y_verificacion");
+const torre = migr("rangos_examen_torre");
 
 // 1) Umbrales: JS == SQL.
 const R = require(path.join(RAIZ, "js/rangos.js"));
-const m = base.match(/function interno\.umbral_rango[\s\S]*?select case p_rango ([\s\S]*?) end;/);
+// La ÚLTIMA migración que define interno.umbral_rango() es la que vale (Torre subió de 7000 a 10 000 el 24/11).
+const conUmbral = fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((x) => x.endsWith(".sql")).sort()
+    .map((x) => leer("supabase/migraciones/" + x)).filter((x) => /function interno\.umbral_rango/.test(x));
+const m = (conUmbral[conUmbral.length - 1] || "").match(/function interno\.umbral_rango[\s\S]*?select case p_rango ([\s\S]*?) end;/);
 const sql = {};
 if (m) for (const x of m[1].matchAll(/when '([a-z_]+)' then (\d+)/g)) sql[x[1]] = Number(x[2]);
 ok(R.RANGOS.length === 6 && R.RANGOS.every((r) => sql[r.id] === r.desde),
@@ -61,7 +65,9 @@ const filas = B.principal();
 const finalesDe = (r) => [...new Set(B.mates().filter((x) => x.rango === r).map((x) => x.compacta.fin))].sort().join(",");
 ok(finalesDe("caballo") === "q,rr", "el banco de Caballo tiene que traer los mates de dama y de dos torres: " + finalesDe("caballo"));
 ok(finalesDe("alfil") === "bb,kp,r", "el banco de Alfil tiene que traer torre, dos alfiles y rey y peón: " + finalesDe("alfil"));
-for (const fin of ["q", "rr", "r", "bb", "kp"]) ok(B.mates().filter((x) => x.compacta.fin === fin).length >= 10, "muy pocas posiciones del final " + fin);
+ok(finalesDe("torre") === "bn", "el banco de Torre tiene que traer el mate de alfil y caballo: " + finalesDe("torre"));
+ok(B.unicas().length >= 10 && B.unicas().every((x) => x.rango === "torre"), "el banco de Torre tiene que traer «La única jugada» de rey y peón");
+for (const fin of ["q", "rr", "r", "bb", "kp", "bn"]) ok(B.mates().filter((x) => x.compacta.fin === fin).length >= 10, "muy pocas posiciones del final " + fin);
 let malRearmado = 0, ilegales = 0;
 for (const f of filas) {
     const { item_id, ...resto } = f.item;
@@ -77,7 +83,7 @@ for (const x of B.mates()) {
     const g = new Chess(x.compacta.f);
     const piezas = piezasDe(x.compacta.f);
     ok(g.turn() === "w" && !g.in_checkmate() && !g.in_stalemate() && !g.in_check(), `la posición de mate ${x.item_id} tiene que ser legal, sin mate ni ahogado, y con blancas al mover`);
-    const PIEZAS = { q: "KQk", rr: "KRRk", r: "KRk", bb: "BBKk", kp: "KPk" };
+    const PIEZAS = { q: "KQk", rr: "KRRk", r: "KRk", bb: "BBKk", kp: "KPk", bn: "BKNk" };
     ok(piezas === PIEZAS[x.compacta.fin], `la posición ${x.item_id} no trae las piezas de su final ${x.compacta.fin} (${piezas})`);
 }
 const generado = (() => { const { execFileSync } = require("child_process"); return execFileSync(process.execPath, [path.join(__dirname, "rangos-examen-banco.js")], { encoding: "utf8", maxBuffer: 1 << 24 }); })();
@@ -156,6 +162,31 @@ for (const x of B.mates().filter((y) => y.compacta.fin === "bb").slice(0, 4)) {
     ok(g.in_checkmate() && jugadas <= esperado, `${x.item_id}: con los dos alfiles perfectos el mate tiene que llegar en ${esperado} o menos (${g.in_checkmate() ? "llegó en " + jugadas : "no llegó"})`);
 }
 
+// Alfil y caballo: blancas perfectas (su tabla, unos 13 s) contra el rey de «Con lo justo».
+const bn = F.resolver("bn");
+// Dos posiciones alcanzan: son las partidas más largas (hasta 30 jugadas).
+for (const x of B.mates().filter((y) => y.compacta.fin === "bn").slice(0, 2)) {
+    const g = new Chess(x.compacta.f);
+    const esperado = bn.dtm(x.compacta.f);
+    let jugadas = 0;
+    while (!g.game_over() && jugadas < 60) {
+        let mejor = null, mejorD = Infinity;
+        for (const mv of g.moves({ verbose: true })) {
+            g.move(mv);
+            let d;
+            if (g.in_checkmate()) d = -1;
+            else if (g.in_draw()) d = 1e9;
+            else { const r = TR.defensaRey(Chess, g.fen()); g.move(r); const dd = bn.dtm(g.fen()); g.undo(); d = dd ? dd : 1e9; }
+            g.undo();
+            if (d < mejorD) { mejorD = d; mejor = mv; }
+        }
+        g.move(mejor); jugadas++;
+        if (g.game_over()) break;
+        g.move(TR.defensaRey(Chess, g.fen()));
+    }
+    ok(g.in_checkmate() && jugadas <= esperado, `${x.item_id}: con alfil y caballo perfectos el mate tiene que llegar en ${esperado} o menos (${g.in_checkmate() ? "llegó en " + jugadas : "no llegó"})`);
+}
+
 // Rey y peón: la misma tabla del sitio, posiciones ganadas, y que se puede coronar.
 const Kpk = require(path.join(RAIZ, "herramientas/lib/kpk.js"));
 const TRM = require(path.join(RAIZ, "js/tipos-reglas-mas.js"));
@@ -184,14 +215,33 @@ for (const x of B.mates().filter((y) => y.compacta.fin === "kp")) {
     }
     ok(corona, `${x.item_id}: jugando solo jugadas que ganan, el peón tiene que coronar`);
 }
+// «La única jugada»: de todas las jugadas legales, gana UNA y es la de la clave.
+for (const x of B.unicas()) {
+    const g = new Chess(x.compacta.f);
+    const ganan = g.moves({ verbose: true }).filter((mv) => {
+        g.move(mv);
+        const gana = mv.promotion ? !g.in_stalemate() && !g.moves({ verbose: true }).some((y) => y.to === mv.to) : TRM.kpkGana(bits, g.fen()) === true;
+        g.undo();
+        return gana;
+    });
+    const [de, a] = x.compacta.j[0];
+    ok(g.turn() === "w" && ganan.length === 1 && ganan[0].from === de && ganan[0].to === a,
+        `${x.item_id}: tiene que ganar UNA sola jugada, la de la clave (${de}-${a}); ganan ${ganan.map((m) => m.san).join(", ") || "ninguna"}`);
+}
 
 // 4) La base.
 ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(alfil), "un examen de rango se aprueba con el 90 %");
 ok(/v_bien boolean := p_resultado in \('mate', 'corona'\);/.test(alfil) && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas'\)\)/.test(alfil)
    && /if p_resultado in \('mate', 'corona', 'tablas'\) then perform interno\.mate_finalizar/.test(alfil),
     "«corona» (rey y peón) cuenta como acertar el final");
-ok(/'segundos', case p_item->>'fin' when 'bb' then 240 when 'r' then 180 when 'kp' then 180 else 120 end/.test(alfil),
-    "cada final con su reloj: dos alfiles 4 minutos, torre y rey y peón 3, dama y dos torres 2");
+ok(/'segundos', case p_item->>'fin' when 'bn' then 360 when 'bb' then 240 when 'r' then 180 when 'kp' then 180 else 120 end/.test(torre),
+    "cada final con su reloj: alfil y caballo 6 minutos, dos alfiles 4, torre y rey y peón 3, dama y dos torres 2");
+ok(/when p_item->>'t' = 'kp1' then\s+jsonb_build_object\(\s*'tipo', 'jugada'/.test(torre)
+   && /item->>'t' = 'kp1' order by random\(\) limit 2\)/.test(torre),
+    "«La única jugada» es una pregunta de jugada y el examen de Torre sortea dos");
+ok(/v_sig := interno\.rango_por_verificar\(p_alumno\);\s*v_verifica := v_sig is not null;/.test(torre)
+   && /interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.test(torre),
+    "el armado nuevo sigue verificando primero los rangos que tiene y pidiendo 500 puntos para reintentar");
 ok(/v_sig := interno\.rango_por_verificar\(p_alumno\);\s*v_verifica := v_sig is not null;/.test(alfil),
     "antes del siguiente rango, los rangos que ya tiene y no rindió");
 ok(/if not r\.verifica then\s+insert into public\.rangos_alumno/.test(alfil), "aprobar el examen de un rango que ya tenía no le cambia el rango");

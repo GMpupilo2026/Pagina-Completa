@@ -8,7 +8,8 @@
 //     del sitio);
 //   - contesta con la defensa del rey: para la dama y la torre sola, la
 //     distancia EXACTA al mate (FinalesDTM, se calcula en 0,3 s) y el rey
-//     elige la que más tarda; para las dos torres y los dos alfiles, la
+//     elige la que más tarda; para las dos torres, los dos alfiles y alfil y
+//     caballo, la
 //     heurística de «Con lo justo» (TiposReglas.defensaRey), porque esas
 //     tablas tardan 10-19 s; para rey y peón, la tabla entera de quién gana
 //     (Kpk, 0,15 s) y la defensa de «Rey y peón» (TiposReglasMas.defensaKpk).

@@ -811,7 +811,7 @@ migración: solo las que terminan después de que el trigger existe.
 ## Los rangos se ganan con un examen
 
 Cada alumno tiene un **rango**: Peón, Caballo (1000), Alfil (3000), Torre
-(7000), Dama o Rey (15 000) y Dragón (30 000). Juntar los puntos ya no basta:
+(10 000; eran 7000 hasta el 24/11), Dama o Rey (15 000) y Dragón (30 000). Juntar los puntos ya no basta:
 al llegar al umbral del siguiente, la base le arma **sola** el examen de ese
 rango, y solo si lo aprueba sube y recibe su diploma. La idea de los rangos es
 de Chessgora («sube de rango al asistir y entrenar»); el examen es del dueño.
@@ -926,6 +926,29 @@ cada final, sus minutos y uno de margen (33 en Alfil, 26 en Caballo).
 - La pantalla del examen no ve la clave de la pregunta, así que sabe que es
   rey y peón por el `final` que devuelve el servidor (dice «coronar» en vez
   de «dar mate»).
+
+## El examen de Torre y su umbral de 10 000
+
+El mismo día el dueño subió **Torre de 7000 a 10 000 puntos ganados**
+(`interno.umbral_rango()` y `js/rangos.js`; el verificador lee la ÚLTIMA
+migración que define el umbral). Quien ya era Torre no baja por eso: rinde
+sus exámenes como todos.
+
+El examen de Torre lleva, además de sus 10 tácticas de 1500 a 1799:
+
+- **El mate de alfil y caballo**, 6 minutos, obligatorio (de 22 a 30
+  jugadas como mínimo en el banco, el nivel 5 de «Con lo justo»). El rey se
+  defiende con `defensaRey`, que huye de las esquinas del color del alfil: la
+  tabla exacta tarda unos 13 s y no cabe en la función. `examen-mate` no
+  cambió: todo final que no es dama, torre ni rey y peón ya iba a esa defensa.
+- **Dos de «La única jugada» de Rey y peón** (nivel 3): solo una jugada gana.
+  Son preguntas de jugada como las tácticas, pero no son de Lichess, así que
+  van en el banco con su propia forma compacta (`{"t":"kp1",…}`) y su
+  enunciado y explicación propios en `pregunta_de_rango()`; la base sortea
+  dos (`banco = 'peones'`). El verificador comprueba contra la tabla entera
+  que de todas las jugadas legales gane UNA, la de la clave.
+
+El tiempo del examen suma 2 minutos por cada una de rey y peón (31 en Torre).
 
 ## Todos rinden los rangos que ya tienen
 

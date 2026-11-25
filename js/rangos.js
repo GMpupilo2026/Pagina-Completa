@@ -1,6 +1,6 @@
 /* Los rangos: se ganan aprobando un examen.
 
-   Peón → Caballo (1000) → Alfil (3000) → Torre (7000) → Dama o Rey (15 000,
+   Peón → Caballo (1000) → Alfil (3000) → Torre (10 000) → Dama o Rey (15 000,
    el alumno elige el nombre) → Dragón (30 000). Al juntar los puntos GANADOS
    del siguiente rango, la base le arma SOLA el examen de ese rango; se
    aprueba con el 90 % (y en Caballo y Alfil, ganando sus finales contra el
@@ -25,7 +25,7 @@
         { id: "peon", nombre: "Peón", pieza: "♙", desde: 0 },
         { id: "caballo", nombre: "Caballo", pieza: "♘", desde: 1000 },
         { id: "alfil", nombre: "Alfil", pieza: "♗", desde: 3000 },
-        { id: "torre", nombre: "Torre", pieza: "♖", desde: 7000 },
+        { id: "torre", nombre: "Torre", pieza: "♖", desde: 10000 },
         { id: "dama_rey", nombre: "Dama o Rey", pieza: "♕", desde: 15000 },
         { id: "dragon", nombre: "Dragón", pieza: "🐉", desde: 30000 },
     ];
@@ -34,6 +34,7 @@
     const FINALES = {
         caballo: "dando los dos mates (dama y dos torres)",
         alfil: "ganando los tres finales (mate de torre, mate de dos alfiles y coronar en rey y peón)",
+        torre: "ganando el mate de alfil y caballo (lleva además dos de rey y peón donde solo una jugada gana)",
     };
 
     const fmt = (n) => new Intl.NumberFormat("es-CR").format(n);
