@@ -1,0 +1,4219 @@
+{
+ "fuente": "Armadas por herramientas/rangos-dragon.js y confirmadas con la tabla de finales de Lichess (tablebase.lichess.ovh). No se editan a mano.",
+ "qp": [
+  {
+   "id": "qp-K6Q-8-8-8-8-8-1p6-k7",
+   "fen": "K6Q/8/8/8/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 31,
+    "mejor": "Kb7"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-1p6-k7",
+   "fen": "4K2Q/8/8/8/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Kd7"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-1p6-k7",
+   "fen": "7Q/8/7K/8/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Kg5"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-1p6-k7",
+   "fen": "7Q/8/K7/8/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 11,
+    "dtm": 21,
+    "mejor": "Kb5"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-1p6-k7",
+   "fen": "Q7/8/K7/8/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 17,
+    "mejor": "Kb5+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-1p6-k7",
+   "fen": "7K/8/8/7Q/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-1p6-k7",
+   "fen": "K7/8/8/7Q/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-1p6-k7",
+   "fen": "4K3/8/8/7Q/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-1p6-k7",
+   "fen": "8/8/7K/7Q/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-1p6-k7",
+   "fen": "8/8/K7/7Q/8/8/1p6/k7 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-1p6-2k5",
+   "fen": "K6Q/8/8/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-1p6-2k5",
+   "fen": "4K2Q/8/8/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-1p6-2k5",
+   "fen": "7Q/8/7K/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-1p6-2k5",
+   "fen": "7Q/8/K7/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 10,
+    "dtm": 13,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-1p6-2k5",
+   "fen": "Q6K/8/8/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 43,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-1p6-2k5",
+   "fen": "Q3K3/8/8/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-1p6-2k5",
+   "fen": "Q7/8/7K/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-1p6-2k5",
+   "fen": "Q7/8/K7/8/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-1p6-2k5",
+   "fen": "7K/8/8/7Q/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 43,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-1p6-2k5",
+   "fen": "K7/8/8/7Q/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-1p6-2k5",
+   "fen": "4K3/8/8/7Q/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-1p6-2k5",
+   "fen": "8/8/7K/7Q/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-1p6-2k5",
+   "fen": "8/8/K7/7Q/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-1p6-2k5",
+   "fen": "7K/8/8/Q7/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-1p6-2k5",
+   "fen": "K7/8/8/Q7/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-1p6-2k5",
+   "fen": "4K3/8/8/Q7/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-1p6-2k5",
+   "fen": "8/8/7K/Q7/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-1p6-2k5",
+   "fen": "8/8/K7/Q7/8/8/1p6/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 10,
+    "dtm": 13,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-kp6-8",
+   "fen": "K6Q/8/8/8/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 43,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-kp6-8",
+   "fen": "4K2Q/8/8/8/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 43,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-kp6-8",
+   "fen": "7Q/8/7K/8/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qa8+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-kp6-8",
+   "fen": "7Q/8/K7/8/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-kp6-8",
+   "fen": "Q7/8/K7/8/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 19,
+    "mejor": "Kb5+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-kp6-8",
+   "fen": "7K/8/8/7Q/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 39,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-kp6-8",
+   "fen": "K7/8/8/7Q/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-kp6-8",
+   "fen": "4K3/8/8/7Q/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-kp6-8",
+   "fen": "8/8/7K/7Q/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-kp6-8",
+   "fen": "8/8/K7/7Q/8/8/kp6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qd5+"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-1pk5-8",
+   "fen": "K6Q/8/8/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qh7+"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-1pk5-8",
+   "fen": "4K2Q/8/8/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qh7+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-1pk5-8",
+   "fen": "7Q/8/7K/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 31,
+    "dtm": 37,
+    "mejor": "Qc8+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-1pk5-8",
+   "fen": "7Q/8/K7/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qh7+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-1pk5-8",
+   "fen": "Q6K/8/8/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 41,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-1pk5-8",
+   "fen": "Q3K3/8/8/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-1pk5-8",
+   "fen": "Q7/8/7K/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-1pk5-8",
+   "fen": "Q7/8/K7/8/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 16,
+    "dtm": 23,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-1pk5-8",
+   "fen": "7K/8/8/7Q/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 41,
+    "mejor": "Qe2+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-1pk5-8",
+   "fen": "K7/8/8/7Q/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qf5+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-1pk5-8",
+   "fen": "4K3/8/8/7Q/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qf5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-1pk5-8",
+   "fen": "8/8/7K/7Q/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qe2+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-1pk5-8",
+   "fen": "8/8/K7/7Q/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qf5+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-1pk5-8",
+   "fen": "7K/8/8/Q7/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 41,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-1pk5-8",
+   "fen": "K7/8/8/Q7/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-1pk5-8",
+   "fen": "4K3/8/8/Q7/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-1pk5-8",
+   "fen": "8/8/7K/Q7/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-1pk5-8",
+   "fen": "8/8/K7/Q7/8/8/1pk5/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 16,
+    "dtm": 23,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-1k6-1p6-8",
+   "fen": "K6Q/8/8/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qh7"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-1k6-1p6-8",
+   "fen": "4K2Q/8/8/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qh7"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-1k6-1p6-8",
+   "fen": "7Q/8/7K/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qh7"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-1k6-1p6-8",
+   "fen": "7Q/8/K7/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qh7"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-1k6-1p6-8",
+   "fen": "Q6K/8/8/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qe4"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-1k6-1p6-8",
+   "fen": "Q3K3/8/8/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qe4"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-1k6-1p6-8",
+   "fen": "Q7/8/7K/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qe4"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-1k6-1p6-8",
+   "fen": "Q7/8/K7/8/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qe4"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-1k6-1p6-8",
+   "fen": "7K/8/8/7Q/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qd1+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-1k6-1p6-8",
+   "fen": "K7/8/8/7Q/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qd1+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-1k6-1p6-8",
+   "fen": "4K3/8/8/7Q/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qd1+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-1k6-1p6-8",
+   "fen": "8/8/7K/7Q/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qd1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-1k6-1p6-8",
+   "fen": "8/8/K7/7Q/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qd1+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-1k6-1p6-8",
+   "fen": "7K/8/8/Q7/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 39,
+    "mejor": "Qf5"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-1k6-1p6-8",
+   "fen": "K7/8/8/Q7/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-1k6-1p6-8",
+   "fen": "4K3/8/8/Q7/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-1k6-1p6-8",
+   "fen": "8/8/7K/Q7/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qf5"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-1k6-1p6-8",
+   "fen": "8/8/K7/Q7/8/1k6/1p6/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 25,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-3p4-2k5",
+   "fen": "K6Q/8/8/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-3p4-2k5",
+   "fen": "4K2Q/8/8/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-3p4-2k5",
+   "fen": "7Q/8/7K/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-3p4-2k5",
+   "fen": "7Q/8/K7/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-3p4-2k5",
+   "fen": "Q7/8/7K/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-3p4-2k5",
+   "fen": "Q7/8/K7/8/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qc6+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-3p4-2k5",
+   "fen": "8/8/7K/7Q/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qc5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-3p4-2k5",
+   "fen": "8/8/K7/7Q/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qc5+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-3p4-2k5",
+   "fen": "7K/8/8/Q7/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 39,
+    "dtm": 41,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-3p4-2k5",
+   "fen": "K7/8/8/Q7/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-3p4-2k5",
+   "fen": "4K3/8/8/Q7/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-3p4-2k5",
+   "fen": "8/8/7K/Q7/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-3p4-2k5",
+   "fen": "8/8/K7/Q7/8/8/3p4/2k5 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qc3+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-3p4-4k3",
+   "fen": "7Q/8/7K/8/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qc3"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-3p4-4k3",
+   "fen": "7Q/8/K7/8/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-3p4-4k3",
+   "fen": "Q7/8/7K/8/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-3p4-4k3",
+   "fen": "Q7/8/K7/8/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-3p4-4k3",
+   "fen": "8/8/7K/7Q/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-3p4-4k3",
+   "fen": "8/8/K7/7Q/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-3p4-4k3",
+   "fen": "7K/8/8/Q7/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 39,
+    "dtm": 41,
+    "mejor": "Kg7"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-3p4-4k3",
+   "fen": "K7/8/8/Q7/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Kb7"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-3p4-4k3",
+   "fen": "4K3/8/8/Q7/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Kd7"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-3p4-4k3",
+   "fen": "8/8/7K/Q7/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Kg5"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-3p4-4k3",
+   "fen": "8/8/K7/Q7/8/8/3p4/4k3 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Kb5"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-2kp4-8",
+   "fen": "7Q/8/7K/8/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qc8+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-2kp4-8",
+   "fen": "7Q/8/K7/8/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qc8+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-2kp4-8",
+   "fen": "Q7/8/7K/8/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa2+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-2kp4-8",
+   "fen": "Q7/8/K7/8/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-2kp4-8",
+   "fen": "8/8/7K/7Q/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-2kp4-8",
+   "fen": "8/8/K7/7Q/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qe2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-2kp4-8",
+   "fen": "8/8/7K/Q7/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa2+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-2kp4-8",
+   "fen": "8/8/K7/Q7/8/8/2kp4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa4+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-3pk3-8",
+   "fen": "7Q/8/7K/8/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qb2"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-3pk3-8",
+   "fen": "7Q/8/K7/8/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qb2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-3pk3-8",
+   "fen": "Q7/8/7K/8/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-3pk3-8",
+   "fen": "Q7/8/K7/8/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qe4+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-3pk3-8",
+   "fen": "8/8/7K/Q7/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-3pk3-8",
+   "fen": "8/8/K7/Q7/8/8/3pk3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-3k4-3p4-8",
+   "fen": "7Q/8/7K/8/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh7+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-3k4-3p4-8",
+   "fen": "7Q/8/K7/8/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh1"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-3k4-3p4-8",
+   "fen": "Q7/8/7K/8/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa4"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-3k4-3p4-8",
+   "fen": "Q7/8/K7/8/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh1"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-3k4-3p4-8",
+   "fen": "7K/8/8/7Q/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 23,
+    "mejor": "Qd1"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-3k4-3p4-8",
+   "fen": "K7/8/8/7Q/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 23,
+    "mejor": "Qd1"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-3k4-3p4-8",
+   "fen": "4K3/8/8/7Q/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 21,
+    "mejor": "Qd1"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-3k4-3p4-8",
+   "fen": "8/8/7K/7Q/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 21,
+    "mejor": "Qd1"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-3k4-3p4-8",
+   "fen": "8/8/K7/7Q/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 21,
+    "mejor": "Qd1"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-3k4-3p4-8",
+   "fen": "8/8/7K/Q7/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa4"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-3k4-3p4-8",
+   "fen": "8/8/K7/Q7/8/3k4/3p4/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qb5+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-4p3-3k4",
+   "fen": "7Q/8/7K/8/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-4p3-3k4",
+   "fen": "7Q/8/K7/8/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-4p3-3k4",
+   "fen": "Q7/8/7K/8/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-4p3-3k4",
+   "fen": "Q7/8/K7/8/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qf3"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-4p3-3k4",
+   "fen": "7K/8/8/7Q/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Kg7"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-4p3-3k4",
+   "fen": "K7/8/8/7Q/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 39,
+    "dtm": 41,
+    "mejor": "Kb7"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-4p3-3k4",
+   "fen": "4K3/8/8/7Q/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Kd7"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-4p3-3k4",
+   "fen": "8/8/7K/7Q/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Kg5"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-4p3-3k4",
+   "fen": "8/8/K7/7Q/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Kb5"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-4p3-3k4",
+   "fen": "8/8/7K/Q7/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-4p3-3k4",
+   "fen": "8/8/K7/Q7/8/8/4p3/3k4 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-4p3-5k2",
+   "fen": "7Q/8/7K/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qf6+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-4p3-5k2",
+   "fen": "7Q/8/K7/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qh1+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-4p3-5k2",
+   "fen": "Q6K/8/8/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-4p3-5k2",
+   "fen": "Q3K3/8/8/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-4p3-5k2",
+   "fen": "Q7/8/7K/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-4p3-5k2",
+   "fen": "Q7/8/K7/8/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-4p3-5k2",
+   "fen": "7K/8/8/7Q/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-4p3-5k2",
+   "fen": "K7/8/8/7Q/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 39,
+    "dtm": 41,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-4p3-5k2",
+   "fen": "4K3/8/8/7Q/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 41,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-4p3-5k2",
+   "fen": "8/8/7K/7Q/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-4p3-5k2",
+   "fen": "8/8/K7/7Q/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-4p3-5k2",
+   "fen": "8/8/7K/Q7/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qf5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-4p3-5k2",
+   "fen": "8/8/K7/Q7/8/8/4p3/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qf5+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-3kp3-8",
+   "fen": "7Q/8/7K/8/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-3kp3-8",
+   "fen": "7Q/8/K7/8/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 22,
+    "dtm": 29,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-3kp3-8",
+   "fen": "Q7/8/7K/8/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qa2+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-3kp3-8",
+   "fen": "Q7/8/K7/8/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qg2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-3kp3-8",
+   "fen": "8/8/7K/7Q/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-3kp3-8",
+   "fen": "8/8/K7/7Q/8/8/3kp3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa5+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-4pk2-8",
+   "fen": "7Q/8/7K/8/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-4pk2-8",
+   "fen": "7Q/8/K7/8/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh2+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-4pk2-8",
+   "fen": "Q7/8/7K/8/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qf8+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-4pk2-8",
+   "fen": "Q7/8/K7/8/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 28,
+    "dtm": 35,
+    "mejor": "Qf8+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-4pk2-8",
+   "fen": "8/8/7K/7Q/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh4+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-4pk2-8",
+   "fen": "8/8/K7/7Q/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qh2+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-4pk2-8",
+   "fen": "8/8/7K/Q7/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-4pk2-8",
+   "fen": "8/8/K7/Q7/8/8/4pk2/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-4k3-4p3-8",
+   "fen": "7Q/8/7K/8/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa1"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-4k3-4p3-8",
+   "fen": "7Q/8/K7/8/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh4"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-4k3-4p3-8",
+   "fen": "Q7/8/7K/8/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 33,
+    "mejor": "Qa1"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-4k3-4p3-8",
+   "fen": "Q7/8/K7/8/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa7+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-4k3-4p3-8",
+   "fen": "8/8/7K/7Q/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qg5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-4k3-4p3-8",
+   "fen": "8/8/K7/7Q/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qh4"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-4k3-4p3-8",
+   "fen": "7K/8/8/Q7/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 23,
+    "mejor": "Qe1"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-4k3-4p3-8",
+   "fen": "K7/8/8/Q7/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 23,
+    "mejor": "Qe1"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-4k3-4p3-8",
+   "fen": "4K3/8/8/Q7/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 12,
+    "dtm": 21,
+    "mejor": "Qe1"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-4k3-4p3-8",
+   "fen": "8/8/7K/Q7/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 21,
+    "mejor": "Qe1"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-4k3-4p3-8",
+   "fen": "8/8/K7/Q7/8/4k3/4p3/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 21,
+    "mejor": "Qe1"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-6p1-5k2",
+   "fen": "K6Q/8/8/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 43,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-6p1-5k2",
+   "fen": "4K2Q/8/8/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-6p1-5k2",
+   "fen": "7Q/8/7K/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-6p1-5k2",
+   "fen": "7Q/8/K7/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-6p1-5k2",
+   "fen": "Q6K/8/8/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-6p1-5k2",
+   "fen": "Q3K3/8/8/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-6p1-5k2",
+   "fen": "Q7/8/7K/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 10,
+    "dtm": 13,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-6p1-5k2",
+   "fen": "Q7/8/K7/8/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-6p1-5k2",
+   "fen": "7K/8/8/7Q/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-6p1-5k2",
+   "fen": "K7/8/8/7Q/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-6p1-5k2",
+   "fen": "4K3/8/8/7Q/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-6p1-5k2",
+   "fen": "8/8/7K/7Q/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 10,
+    "dtm": 13,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-6p1-5k2",
+   "fen": "8/8/K7/7Q/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Qf3+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-6p1-5k2",
+   "fen": "7K/8/8/Q7/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-6p1-5k2",
+   "fen": "K7/8/8/Q7/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 43,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-6p1-5k2",
+   "fen": "4K3/8/8/Q7/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-6p1-5k2",
+   "fen": "8/8/7K/Q7/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-6p1-5k2",
+   "fen": "8/8/K7/Q7/8/8/6p1/5k2 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 29,
+    "dtm": 35,
+    "mejor": "Qa1+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-6p1-7k",
+   "fen": "7Q/8/7K/8/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 17,
+    "mejor": "Kg5+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-6p1-7k",
+   "fen": "Q6K/8/8/8/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 26,
+    "dtm": 31,
+    "mejor": "Kg7"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-6p1-7k",
+   "fen": "Q3K3/8/8/8/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 29,
+    "mejor": "Ke7"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-6p1-7k",
+   "fen": "Q7/8/7K/8/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 11,
+    "dtm": 21,
+    "mejor": "Kg5"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-6p1-7k",
+   "fen": "Q7/8/K7/8/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 21,
+    "dtm": 27,
+    "mejor": "Kb5"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-6p1-7k",
+   "fen": "7K/8/8/Q7/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qh5+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-6p1-7k",
+   "fen": "K7/8/8/Q7/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qh5+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-6p1-7k",
+   "fen": "4K3/8/8/Q7/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qh5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-6p1-7k",
+   "fen": "8/8/7K/Q7/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qh5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-6p1-7k",
+   "fen": "8/8/K7/Q7/8/8/6p1/7k w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qh5+"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-8-5kp1-8",
+   "fen": "K6Q/8/8/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 41,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-8-5kp1-8",
+   "fen": "4K2Q/8/8/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-5kp1-8",
+   "fen": "7Q/8/7K/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 16,
+    "dtm": 23,
+    "mejor": "Qd4+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-8-5kp1-8",
+   "fen": "7Q/8/K7/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-5kp1-8",
+   "fen": "Q6K/8/8/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qa7+"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-5kp1-8",
+   "fen": "Q3K3/8/8/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qa7+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-5kp1-8",
+   "fen": "Q7/8/7K/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qa7+"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-5kp1-8",
+   "fen": "Q7/8/K7/8/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 31,
+    "dtm": 37,
+    "mejor": "Qf8+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-8-5kp1-8",
+   "fen": "7K/8/8/7Q/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-8-5kp1-8",
+   "fen": "K7/8/8/7Q/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 41,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-8-5kp1-8",
+   "fen": "4K3/8/8/7Q/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 30,
+    "dtm": 35,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-8-5kp1-8",
+   "fen": "8/8/7K/7Q/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 16,
+    "dtm": 23,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-8-5kp1-8",
+   "fen": "8/8/K7/7Q/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qh2"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-5kp1-8",
+   "fen": "7K/8/8/Q7/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qc5+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-5kp1-8",
+   "fen": "K7/8/8/Q7/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 41,
+    "mejor": "Qd2+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-5kp1-8",
+   "fen": "4K3/8/8/Q7/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qc5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-5kp1-8",
+   "fen": "8/8/7K/Q7/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qc5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-5kp1-8",
+   "fen": "8/8/K7/Q7/8/8/5kp1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 33,
+    "mejor": "Qd2+"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-8-6pk-8",
+   "fen": "7Q/8/7K/8/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 9,
+    "dtm": 19,
+    "mejor": "Kg5+"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-8-6pk-8",
+   "fen": "Q6K/8/8/8/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 43,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-8-6pk-8",
+   "fen": "Q3K3/8/8/8/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 38,
+    "dtm": 43,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-8-6pk-8",
+   "fen": "Q7/8/7K/8/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 24,
+    "dtm": 31,
+    "mejor": "Qa2"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-8-6pk-8",
+   "fen": "Q7/8/K7/8/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qh8+"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-8-6pk-8",
+   "fen": "7K/8/8/Q7/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-8-6pk-8",
+   "fen": "K7/8/8/Q7/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 37,
+    "dtm": 39,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-8-6pk-8",
+   "fen": "4K3/8/8/Q7/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-8-6pk-8",
+   "fen": "8/8/7K/Q7/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qe5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-8-6pk-8",
+   "fen": "8/8/K7/Q7/8/8/6pk/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qd2"
+   }
+  },
+  {
+   "id": "qp-K6Q-8-8-8-8-6k1-6p1-8",
+   "fen": "K6Q/8/8/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qd4"
+   }
+  },
+  {
+   "id": "qp-4K2Q-8-8-8-8-6k1-6p1-8",
+   "fen": "4K2Q/8/8/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qd4"
+   }
+  },
+  {
+   "id": "qp-7Q-8-7K-8-8-6k1-6p1-8",
+   "fen": "7Q/8/7K/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qd4"
+   }
+  },
+  {
+   "id": "qp-7Q-8-K7-8-8-6k1-6p1-8",
+   "fen": "7Q/8/K7/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qd4"
+   }
+  },
+  {
+   "id": "qp-Q6K-8-8-8-8-6k1-6p1-8",
+   "fen": "Q6K/8/8/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qa7"
+   }
+  },
+  {
+   "id": "qp-Q3K3-8-8-8-8-6k1-6p1-8",
+   "fen": "Q3K3/8/8/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 34,
+    "dtm": 39,
+    "mejor": "Qa7"
+   }
+  },
+  {
+   "id": "qp-Q7-8-7K-8-8-6k1-6p1-8",
+   "fen": "Q7/8/7K/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 27,
+    "mejor": "Qa7"
+   }
+  },
+  {
+   "id": "qp-Q7-8-K7-8-8-6k1-6p1-8",
+   "fen": "Q7/8/K7/8/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qa7"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-7Q-8-6k1-6p1-8",
+   "fen": "7K/8/8/7Q/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qg5+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-7Q-8-6k1-6p1-8",
+   "fen": "K7/8/8/7Q/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 39,
+    "mejor": "Qc5"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-7Q-8-6k1-6p1-8",
+   "fen": "4K3/8/8/7Q/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qg5+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-7Q-8-6k1-6p1-8",
+   "fen": "8/8/7K/7Q/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 20,
+    "dtm": 25,
+    "mejor": "Qg5+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-7Q-8-6k1-6p1-8",
+   "fen": "8/8/K7/7Q/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 27,
+    "dtm": 31,
+    "mejor": "Qc5"
+   }
+  },
+  {
+   "id": "qp-7K-8-8-Q7-8-6k1-6p1-8",
+   "fen": "7K/8/8/Q7/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qe1+"
+   }
+  },
+  {
+   "id": "qp-K7-8-8-Q7-8-6k1-6p1-8",
+   "fen": "K7/8/8/Q7/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 35,
+    "dtm": 37,
+    "mejor": "Qe1+"
+   }
+  },
+  {
+   "id": "qp-4K3-8-8-Q7-8-6k1-6p1-8",
+   "fen": "4K3/8/8/Q7/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 32,
+    "dtm": 37,
+    "mejor": "Qe1+"
+   }
+  },
+  {
+   "id": "qp-8-8-7K-Q7-8-6k1-6p1-8",
+   "fen": "8/8/7K/Q7/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 18,
+    "dtm": 25,
+    "mejor": "Qe1+"
+   }
+  },
+  {
+   "id": "qp-8-8-K7-Q7-8-6k1-6p1-8",
+   "fen": "8/8/K7/Q7/8/6k1/6p1/8 w - - 0 1",
+   "tabla": {
+    "category": "win",
+    "dtz": 25,
+    "dtm": 29,
+    "mejor": "Qe1+"
+   }
+  }
+ ],
+ "phil": [
+  {
+   "id": "phil-2k5-7R-3r4-KP6-8-8-8-8",
+   "fen": "2k5/7R/3r4/KP6/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Rd8",
+     "Kb8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-4r3-KP6-8-8-8-8",
+   "fen": "2k5/7R/4r3/KP6/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd6",
+     "Rf6",
+     "Rg6",
+     "Re8",
+     "Kb8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-5r2-KP6-8-8-8-8",
+   "fen": "2k5/7R/5r2/KP6/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd6",
+     "Re6",
+     "Rg6",
+     "Rf8",
+     "Kb8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-6r1-KP6-8-8-8-8",
+   "fen": "2k5/7R/6r1/KP6/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd6",
+     "Re6",
+     "Rf6",
+     "Rg8",
+     "Kb8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-k7-8-3r4-1PK5-8-8-8-7R",
+   "fen": "k7/8/3r4/1PK5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Rd8"
+    ],
+    "jugadas": 17
+   }
+  },
+  {
+   "id": "phil-2k5-7R-3r4-1PK5-8-8-8-8",
+   "fen": "2k5/7R/3r4/1PK5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Rd8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-8-3r4-1PK5-8-8-8-7R",
+   "fen": "2k5/8/3r4/1PK5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Rd8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-2k5-7R-4r3-1PK5-8-8-8-8",
+   "fen": "2k5/7R/4r3/1PK5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Re8",
+     "Kb8",
+     "Kd8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-5r2-1PK5-8-8-8-8",
+   "fen": "2k5/7R/5r2/1PK5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rg6",
+     "Rf8",
+     "Kb8",
+     "Kd8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-6r1-1PK5-8-8-8-8",
+   "fen": "2k5/7R/6r1/1PK5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg8",
+     "Kb8",
+     "Kd8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-r7-1KP5-8-8-8-8",
+   "fen": "2k5/7R/r7/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra1",
+     "Ra2",
+     "Ra3",
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-8-r7-1KP5-8-8-8-7R",
+   "fen": "2k5/8/r7/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra2",
+     "Ra3",
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-1k6-7R-r7-1KP5-8-8-8-8",
+   "fen": "1k6/7R/r7/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra1",
+     "Ra2",
+     "Ra3",
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-1k6-8-r7-1KP5-8-8-8-7R",
+   "fen": "1k6/8/r7/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra2",
+     "Ra3",
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-7R-r7-1KP5-8-8-8-8",
+   "fen": "3k4/7R/r7/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-r7-1KP5-8-8-8-7R",
+   "fen": "3k4/8/r7/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-4r3-1KP5-8-8-8-8",
+   "fen": "3k4/R7/4r3/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Rh6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-4r3-1KP5-8-8-8-8",
+   "fen": "3k4/7R/4r3/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-4r3-1KP5-8-8-8-R7",
+   "fen": "3k4/8/4r3/1KP5/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Rh6",
+     "Kc7",
+     "Kd7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-4r3-1KP5-8-8-8-7R",
+   "fen": "3k4/8/4r3/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Kc7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-5r2-1KP5-8-8-8-8",
+   "fen": "3k4/R7/5r2/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rg6",
+     "Rh6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-5r2-1KP5-8-8-8-8",
+   "fen": "3k4/7R/5r2/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rg6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-5r2-1KP5-8-8-8-R7",
+   "fen": "3k4/8/5r2/1KP5/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rg6",
+     "Rh6",
+     "Kc7",
+     "Kd7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-5r2-1KP5-8-8-8-7R",
+   "fen": "3k4/8/5r2/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rg6",
+     "Kc7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-6r1-1KP5-8-8-8-8",
+   "fen": "3k4/R7/6r1/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rh6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-6r1-1KP5-8-8-8-8",
+   "fen": "3k4/7R/6r1/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-6r1-1KP5-8-8-8-R7",
+   "fen": "3k4/8/6r1/1KP5/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rh6",
+     "Kc7",
+     "Kd7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-6r1-1KP5-8-8-8-7R",
+   "fen": "3k4/8/6r1/1KP5/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Kc7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-7r-1KP5-8-8-8-8",
+   "fen": "3k4/R7/7r/1KP5/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-7r-1KP5-8-8-8-R7",
+   "fen": "3k4/8/7r/1KP5/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re6",
+     "Rf6",
+     "Rg6",
+     "Kc7",
+     "Kd7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-2k5-R7-4r3-2PK4-8-8-8-8",
+   "fen": "2k5/R7/4r3/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re1",
+     "Re2",
+     "Re3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-8-4r3-2PK4-8-8-8-R7",
+   "fen": "2k5/8/4r3/2PK4/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re2",
+     "Re3",
+     "Rf6",
+     "Rg6",
+     "Rh6",
+     "Re7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-7R-r7-2PK4-8-8-8-8",
+   "fen": "3k4/7R/r7/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Kc8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-r7-2PK4-8-8-8-7R",
+   "fen": "3k4/8/r7/2PK4/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Kc7",
+     "Ke7",
+     "Kc8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-4r3-2PK4-8-8-8-8",
+   "fen": "3k4/R7/4r3/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Re1",
+     "Re2",
+     "Re3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-4r3-2PK4-8-8-8-8",
+   "fen": "3k4/7R/4r3/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-4r3-2PK4-8-8-8-R7",
+   "fen": "3k4/8/4r3/2PK4/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-4r3-2PK4-8-8-8-7R",
+   "fen": "3k4/8/4r3/2PK4/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-7R-5r2-2PK4-8-8-8-8",
+   "fen": "3k4/7R/5r2/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rg6",
+     "Kc8",
+     "Ke8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-6r1-2PK4-8-8-8-8",
+   "fen": "3k4/7R/6r1/2PK4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rf6",
+     "Kc8",
+     "Ke8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-R7-1r6-2KP4-8-8-8-8",
+   "fen": "3k4/R7/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-1r6-2KP4-8-8-8-8",
+   "fen": "3k4/7R/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-1r6-2KP4-8-8-8-R7",
+   "fen": "3k4/8/1r6/2KP4/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb2",
+     "Rb3",
+     "Rf6",
+     "Rg6",
+     "Rh6",
+     "Rb7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-1r6-2KP4-8-8-8-7R",
+   "fen": "3k4/8/1r6/2KP4/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-2k5-R7-1r6-2KP4-8-8-8-8",
+   "fen": "2k5/R7/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-7R-1r6-2KP4-8-8-8-8",
+   "fen": "2k5/7R/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-8-1r6-2KP4-8-8-8-7R",
+   "fen": "2k5/8/1r6/2KP4/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-1r6-2KP4-8-8-8-8",
+   "fen": "4k3/R7/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-1r6-2KP4-8-8-8-8",
+   "fen": "4k3/7R/1r6/2KP4/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb1",
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-1r6-2KP4-8-8-8-R7",
+   "fen": "4k3/8/1r6/2KP4/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb2",
+     "Rb3",
+     "Rf6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-1r6-2KP4-8-8-8-7R",
+   "fen": "4k3/8/1r6/2KP4/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb2",
+     "Rb3",
+     "Ra6",
+     "Rf6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-5r2-3PK3-8-8-8-8",
+   "fen": "3k4/R7/5r2/3PK3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf1",
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-5r2-3PK3-8-8-8-R7",
+   "fen": "3k4/8/5r2/3PK3/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-2k5-R7-5r2-3PK3-8-8-8-8",
+   "fen": "2k5/R7/5r2/3PK3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf1",
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-2k5-8-5r2-3PK3-8-8-8-R7",
+   "fen": "2k5/8/5r2/3PK3/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6",
+     "Rf7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-5r2-3PK3-8-8-8-8",
+   "fen": "4k3/R7/5r2/3PK3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf1",
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-5r2-3PK3-8-8-8-8",
+   "fen": "4k3/7R/5r2/3PK3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf1",
+     "Rf2",
+     "Rf3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-5r2-3PK3-8-8-8-R7",
+   "fen": "4k3/8/5r2/3PK3/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf2",
+     "Rf3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-5r2-3PK3-8-8-8-7R",
+   "fen": "4k3/8/5r2/3PK3/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rf2",
+     "Rf3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-7R-2r5-3KP3-8-8-8-8",
+   "fen": "4k3/7R/2r5/3KP3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc1",
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-2r5-3KP3-8-8-8-7R",
+   "fen": "4k3/8/2r5/3KP3/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-2r5-3KP3-8-8-8-8",
+   "fen": "3k4/R7/2r5/3KP3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc1",
+     "Rc2",
+     "Rc3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-2r5-3KP3-8-8-8-8",
+   "fen": "3k4/7R/2r5/3KP3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc1",
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-2r5-3KP3-8-8-8-R7",
+   "fen": "3k4/8/2r5/3KP3/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc2",
+     "Rc3",
+     "Rb6",
+     "Rg6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-2r5-3KP3-8-8-8-7R",
+   "fen": "3k4/8/2r5/3KP3/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-5k2-7R-2r5-3KP3-8-8-8-8",
+   "fen": "5k2/7R/2r5/3KP3/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc1",
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-8-2r5-3KP3-8-8-8-7R",
+   "fen": "5k2/8/2r5/3KP3/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc2",
+     "Rc3",
+     "Ra6",
+     "Rb6",
+     "Rg6",
+     "Rc7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-6r1-4PK2-8-8-8-8",
+   "fen": "4k3/R7/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-6r1-4PK2-8-8-8-8",
+   "fen": "4k3/7R/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-6r1-4PK2-8-8-8-R7",
+   "fen": "4k3/8/6r1/4PK2/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-6r1-4PK2-8-8-8-7R",
+   "fen": "4k3/8/6r1/4PK2/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg2",
+     "Rg3",
+     "Ra6",
+     "Rb6",
+     "Rc6",
+     "Rg7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-R7-6r1-4PK2-8-8-8-8",
+   "fen": "3k4/R7/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-7R-6r1-4PK2-8-8-8-8",
+   "fen": "3k4/7R/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-3k4-8-6r1-4PK2-8-8-8-R7",
+   "fen": "3k4/8/6r1/4PK2/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-3k4-8-6r1-4PK2-8-8-8-7R",
+   "fen": "3k4/8/6r1/4PK2/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg2",
+     "Rg3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-5k2-R7-6r1-4PK2-8-8-8-8",
+   "fen": "5k2/R7/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-7R-6r1-4PK2-8-8-8-8",
+   "fen": "5k2/7R/6r1/4PK2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg1",
+     "Rg2",
+     "Rg3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-8-6r1-4PK2-8-8-8-R7",
+   "fen": "5k2/8/6r1/4PK2/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rg2",
+     "Rg3",
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-5k2-7R-3r4-4KP2-8-8-8-8",
+   "fen": "5k2/7R/3r4/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd1",
+     "Rd2",
+     "Rd3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-8-3r4-4KP2-8-8-8-7R",
+   "fen": "5k2/8/3r4/4KP2/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd2",
+     "Rd3",
+     "Ra6",
+     "Rb6",
+     "Rc6",
+     "Rd7"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-1r6-4KP2-8-8-8-8",
+   "fen": "4k3/R7/1r6/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc6",
+     "Rh6",
+     "Kd8",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-R7-2r5-4KP2-8-8-8-8",
+   "fen": "4k3/R7/2r5/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rh6",
+     "Kd8",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-R7-3r4-4KP2-8-8-8-8",
+   "fen": "4k3/R7/3r4/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-3r4-4KP2-8-8-8-8",
+   "fen": "4k3/7R/3r4/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rd1",
+     "Rd2",
+     "Rd3",
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-3r4-4KP2-8-8-8-R7",
+   "fen": "4k3/8/3r4/4KP2/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rh6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-3r4-4KP2-8-8-8-7R",
+   "fen": "4k3/8/3r4/4KP2/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rb6",
+     "Rc6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-7r-4KP2-8-8-8-8",
+   "fen": "4k3/R7/7r/4KP2/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-7r-4KP2-8-8-8-R7",
+   "fen": "4k3/8/7r/4KP2/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Kd7",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-5k2-R7-7r-5PK1-8-8-8-8",
+   "fen": "5k2/R7/7r/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rh1",
+     "Rh2",
+     "Rh3",
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-8-7r-5PK1-8-8-8-R7",
+   "fen": "5k2/8/7r/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rh2",
+     "Rh3",
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-7R-r7-5PK1-8-8-8-8",
+   "fen": "4k3/7R/r7/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-r7-5PK1-8-8-8-7R",
+   "fen": "4k3/8/r7/5PK1/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Ke7",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-1r6-5PK1-8-8-8-8",
+   "fen": "4k3/R7/1r6/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc6",
+     "Rd6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-1r6-5PK1-8-8-8-8",
+   "fen": "4k3/7R/1r6/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rc6",
+     "Rd6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-1r6-5PK1-8-8-8-R7",
+   "fen": "4k3/8/1r6/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc6",
+     "Rd6",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-1r6-5PK1-8-8-8-7R",
+   "fen": "4k3/8/1r6/5PK1/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rc6",
+     "Rd6",
+     "Ke7",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-2r5-5PK1-8-8-8-8",
+   "fen": "4k3/R7/2r5/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rd6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-2r5-5PK1-8-8-8-8",
+   "fen": "4k3/7R/2r5/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rb6",
+     "Rd6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-2r5-5PK1-8-8-8-R7",
+   "fen": "4k3/8/2r5/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rd6",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-2r5-5PK1-8-8-8-7R",
+   "fen": "4k3/8/2r5/5PK1/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rb6",
+     "Rd6",
+     "Ke7",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-3r4-5PK1-8-8-8-8",
+   "fen": "4k3/R7/3r4/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-7R-3r4-5PK1-8-8-8-8",
+   "fen": "4k3/7R/3r4/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rb6",
+     "Rc6",
+     "Kf8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-3r4-5PK1-8-8-8-R7",
+   "fen": "4k3/8/3r4/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-8-3r4-5PK1-8-8-8-7R",
+   "fen": "4k3/8/3r4/5PK1/8/8/8/7R b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Ra6",
+     "Rb6",
+     "Rc6",
+     "Ke7",
+     "Kf7",
+     "Kf8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-4k3-R7-7r-5PK1-8-8-8-8",
+   "fen": "4k3/R7/7r/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-4k3-8-7r-5PK1-8-8-8-R7",
+   "fen": "4k3/8/7r/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-6k1-R7-7r-5PK1-8-8-8-8",
+   "fen": "6k1/R7/7r/5PK1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rh1",
+     "Rh2",
+     "Rh3",
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-6k1-8-7r-5PK1-8-8-8-R7",
+   "fen": "6k1/8/7r/5PK1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rh2",
+     "Rh3",
+     "Rb6",
+     "Rc6",
+     "Rd6"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-5k2-R7-1r6-5KP1-8-8-8-8",
+   "fen": "5k2/R7/1r6/5KP1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc6",
+     "Rd6",
+     "Rb8",
+     "Ke8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-2r5-5KP1-8-8-8-8",
+   "fen": "5k2/R7/2r5/5KP1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rd6",
+     "Rc8",
+     "Ke8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-3r4-5KP1-8-8-8-8",
+   "fen": "5k2/R7/3r4/5KP1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd8",
+     "Ke8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-4r3-5KP1-8-8-8-8",
+   "fen": "5k2/R7/4r3/5KP1/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Re8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-8-4r3-5KP1-8-8-8-R7",
+   "fen": "5k2/8/4r3/5KP1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Re8"
+    ],
+    "jugadas": 19
+   }
+  },
+  {
+   "id": "phil-7k-8-4r3-5KP1-8-8-8-R7",
+   "fen": "7k/8/4r3/5KP1/8/8/8/R7 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Re8"
+    ],
+    "jugadas": 17
+   }
+  },
+  {
+   "id": "phil-5k2-R7-1r6-6PK-8-8-8-8",
+   "fen": "5k2/R7/1r6/6PK/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rc6",
+     "Rd6",
+     "Re6",
+     "Rb8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-2r5-6PK-8-8-8-8",
+   "fen": "5k2/R7/2r5/6PK/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rd6",
+     "Re6",
+     "Rc8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-3r4-6PK-8-8-8-8",
+   "fen": "5k2/R7/3r4/6PK/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Re6",
+     "Rd8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  },
+  {
+   "id": "phil-5k2-R7-4r3-6PK-8-8-8-8",
+   "fen": "5k2/R7/4r3/6PK/8/8/8/8 b - - 0 1",
+   "tabla": {
+    "category": "draw",
+    "salvan": [
+     "Rb6",
+     "Rc6",
+     "Rd6",
+     "Re8",
+     "Kg8"
+    ],
+    "jugadas": 16
+   }
+  }
+ ]
+}
