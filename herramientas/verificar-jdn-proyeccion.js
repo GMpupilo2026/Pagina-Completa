@@ -88,11 +88,12 @@ const TORNEOS = {
 };
 const JUGADORES = {
     actualizado: "2026-10-08",
-    jugadores: [["Mora Vargas, Ana", "mora vargas ana"], ["Solis Rojas, Juan", "solis rojas juan"], ["Brenes Soto, Laura", "brenes soto laura"]],
+    // El cuarto, Leo de los jugadores 2025–2027: su historial (un torneo de 2026, 4 de 5).
+    jugadores: [["Mora Vargas, Ana", "mora vargas ana"], ["Solis Rojas, Juan", "solis rojas juan"], ["Brenes Soto, Laura", "brenes soto laura"], ["Prueba Dos, Leo", "prueba dos leo"]],
     instituciones: [],
     columnas_participaciones: ["clave", "jugador", "institucion", "puesto", "puntos", "elo"],
     // Ana jugó en 2026 (activa); Juan solo en 2024 (se le encuentra, pero no activo); a Eva no se le encuentra.
-    participaciones: [[201, 0, null, 1, 4, null], [202, 1, null, 2, 3, null], [201, 2, null, 1, 5, null]],
+    participaciones: [[201, 0, null, 1, 4, null], [202, 1, null, 2, 3, null], [201, 2, null, 1, 5, null], [201, 3, null, 2, 4, null]],
     columnas_equipos: ["clave", "institucion", "puesto", "puntos"],
     equipos: [],
 };
@@ -248,6 +249,12 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
         [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
         [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
+    igual("el nombre de Leo lleva a su historial y dice lo de 2026; Lía (sin torneos estudiantiles) no enlaza",
+        await p.evaluate(() => {
+            const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
+            const a = fila("Leo").cells[0].querySelector("a");
+            return [a && a.getAttribute("href"), /2026: 1 torneo · 4 de 5 puntos \(80 %\)/.test(fila("Leo").cells[0].textContent), !!fila("Lía").cells[0].querySelector("a")];
+        }), ["historial-jugador.html?j=prueba%20dos%20leo", true, false]);
     igual("el usuario de Lichess enlaza a su perfil",
         await p.$eval("#tabla-trayectoria a[href*='lichess']", (a) => a.getAttribute("href")), "https://lichess.org/@/lia_prueba");
     await filtrar("tr-equipo", "Desamparados");

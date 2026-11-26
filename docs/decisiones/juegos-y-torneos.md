@@ -15224,6 +15224,16 @@ informe de 2026).
   informes), por eso va una columna por año y no una tabla aparte. Los PDF, el
   SQL de carga y los nombres **no van al repositorio** (datos de menores de
   edad), igual que el export de `jdn_inscripciones`.
+- **El lector de Google Drive corta los textos largos sin avisar.** La primera
+  carga leyó los PDF con la lectura de Drive del conector, que devolvió unos
+  128 000 caracteres de cada uno: del de 2026 llegaron 32 de sus 41 comités y
+  del de 2025, 19 de 38 (cortados en orden alfabético, todos los de después de
+  «San José» faltaban). Las cuentas «cuadraban» porque se comparaban contra el
+  mismo texto cortado. Lo notó el dueño: en el filtro no salían todos los
+  comités. Se rehizo bajando cada PDF entero y leyéndolo con `pypdf`; quedaron
+  743 personas en 2025 (antes 422) y 947 en 2026 (antes 765). **Un informe del
+  ICODER se lee del PDF bajado, nunca del texto que devuelve Drive**, y la
+  cuenta se compara contra los comités que dice el propio informe.
 - **Al leer los PDF, el corte de página se cuela en el nombre del comité**
   («<comité> 25/11/2026 11:01 a. m. 26 Informe Inscripciones…»): sin limpiarlo
   salían comités falsos y sus jugadores quedaban partidos. Se corta el nombre
@@ -15367,6 +15377,26 @@ de torneos, sin librería):
   «0900000004» inventada, y se rompió a propósito (la cédula sin `{ texto }`)
   y saltó. Los dos archivos se comprobaron abriéndolos como ZIP y leyendo
   cada XML (Python `zipfile` y `minidom`).
+
+### El historial de cada jugador
+
+En «Jugadores 2025–2027» y en las tarjetas de los equipos, el nombre de cada
+jugador lleva a su `historial-jugador.html` (todos sus torneos estudiantiles de
+chess-results, con sus partidas desde 2024), y debajo dice lo de 2026: cuántos
+torneos y cuántos puntos de cuántas rondas. El Excel trae las mismas columnas
+y el enlace.
+
+- **Sale de los mismos datos de «Ajedrez estudiantil»** que la página ya carga
+  para «Activos 2026» (`js/jde-datos.js`), sin pedir nada más.
+- **El cruce es más estricto que el de «Activos 2026»**, porque acá se manda a
+  una persona: todas las palabras del nombre de chess-results (al menos tres)
+  tienen que estar en el del ICODER, o los dos nombres ser iguales, y tiene que
+  haber una sola persona así. «Activos 2026» busca cada palabra como pedazo de
+  la clave («ana» está en «mariana»): sirve para contar, no para enlazar. Si
+  hay dos personas con ese nombre, no enlaza a ninguna y lo dice.
+- **Los puntos son los de la clasificación** de cada torneo (`puntos` de la
+  participación) sobre sus `rondas`; un torneo sin puntos leídos no suma a
+  ninguno de los dos lados, para que el porcentaje no mienta.
 
 ## Juegos Estudiantiles MEP, modo árbitro
 
