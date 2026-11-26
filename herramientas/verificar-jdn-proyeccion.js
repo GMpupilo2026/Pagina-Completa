@@ -293,28 +293,25 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
         [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
         [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
-    igual("Leo: debajo del nombre, su ficha en Resultados JDN y su historial estudiantil con lo de 2026",
+    igual("Leo: en la tabla, debajo del nombre solo la cédula y el nacimiento (los enlaces a Resultados JDN y al historial están en su ficha)",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
-            const as = [...fila("Leo").cells[0].querySelectorAll("a")];
-            return [as.map((a) => a.getAttribute("href")), /Estudiantiles · 2026: 1 torneo · 4 de 5 puntos \(80 %\)/.test(fila("Leo").cells[0].textContent)];
-        }), [["jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"], true]);
-    igual("lo que jugó en los JDN va debajo del comité de su ciclo: la eliminatoria 2025 en 2026 (Leo) y la final 2024 en 2025 (Lía, «Lia» sin tilde en chess-results)",
+            const c = fila("Leo").cells[0];
+            return [c.querySelectorAll("a").length, /Estudiantiles/.test(c.textContent), c.textContent.replace("Leo Prueba Dos", "").trim()];
+        }), [0, false, "900000002 · 27/08/2014"]);
+    igual("las columnas de cada año dicen el comité, la categoría y el pase cantonal, sin las líneas de torneos de los JDN (están en la ficha)",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
-            return [/Eliminatoria 2025: individual · 4,5 de 7 · rivales 1600/.test(fila("Leo").cells[3].textContent),
-                /Final clásico 2024: individual femenino · 3 de 6/.test(fila("Lía").cells[2].textContent),
-                /Final|Eliminatoria/.test(fila("Lía").cells[3].textContent),
-                !!fila("Mía").cells[0].querySelector("a")];
-        }), [true, true, false, false]);
-    igual("Actividad 2026 de Leo: torneos, partidas, puntos, rivales con Elo, lo esperado (5 contra 1600 con 1700 esperaban 3,2; sacó 3,5) y los ritmos; Mía sin torneos",
+            return [/Eliminatoria|Final/.test(fila("Leo").cells[3].textContent + fila("Lía").cells[2].textContent),
+                /^San José/.test(fila("Leo").cells[3].textContent.trim())];
+        }), [false, true]);
+    igual("Actividad 2026 de Leo, corta: torneos, partidas, puntos, rivales con Elo y lo esperado (5 contra 1600 con 1700 esperaban 3,2; sacó 3,5), sin la lista de torneos (está en la ficha); Mía sin torneos",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
             const c = fila("Leo").cells[9];
             return [/2 torneos · 9 partidas · 5,5 pts \(61 %\)/.test(c.textContent), /Rivales con Elo: 1600 de media · \+0,3 sobre lo esperado/.test(c.textContent),
-                /Clásico 1 · Rápido 1/.test(c.textContent), [...c.querySelectorAll("details a")].map((a) => a.getAttribute("href")),
-                /01\/03\/2026 · Abierto de Prueba \(clásico\): 3,5 de 5 · rivales 1600/.test(c.textContent), fila("Mía").cells[9].textContent.trim()];
-        }), [true, true, true, ["https://chess-results.com/tnr1001.aspx?lan=2", "https://chess-results.com/tnr1002.aspx?lan=2"], true, "Sin torneos en 2026"]);
+                c.querySelectorAll("details, a").length, fila("Mía").cells[9].textContent.trim()];
+        }), [true, true, 0, "Sin torneos en 2026"]);
     // La ficha del jugador: su nombre es un botón que abre un <dialog> con
     // todos sus torneos de 2026 (js/jdn-ficha-jugador.js).
     await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Leo")).cells[0].querySelector("button").click());
@@ -335,9 +332,11 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
         await p.evaluate(() => [...document.getElementById("ficha-jugador").querySelectorAll("table")[0].tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim()).join("|"))),
         ["Clásico|1|5|3,5|70 %|1600|1760", "Rápido|1|4|2|50 %|—|—", "Todo 2026|2|9|5,5|61 %|1600|1760"]);
     igual("la ficha trae sus datos (comités, FIDE) y los enlaces a Resultados JDN y al historial estudiantil",
-        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Comité 2026\s*San José/.test(d.textContent), /WCM 1600/.test(d.textContent), [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !h.includes("chess-results"))]; }),
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Comité 2026\s*San José/.test(d.textContent) && /2026 · Eliminatoria 2025: individual · 4,5 de 7 · rivales 1600/.test(d.textContent), /WCM 1600/.test(d.textContent), [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !h.includes("chess-results"))]; }),
         [true, true, ["https://ratings.fide.com/profile/9000002", "https://www.chess.com/member/leo_prueba", "jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"]]);
     await p.keyboard.press("Escape");
+    // El foco vuelve en el evento «close», que llega un instante después de la tecla.
+    await p.waitForFunction(() => !document.getElementById("ficha-jugador").open && document.activeElement && document.activeElement.textContent === "Leo Prueba Dos", null, { timeout: 3000 }).catch(() => {});
     igual("Escape la cierra y el foco vuelve al nombre de Leo",
         await p.evaluate(() => [document.getElementById("ficha-jugador").open, document.activeElement.textContent]), [false, "Leo Prueba Dos"]);
     await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Mía")).cells[0].querySelector("button").click());
@@ -405,8 +404,8 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el Equipo 1 dice su promedio de Elo nacional", /Promedio Elo nacional 1650/.test(eqs[0].resumen), true);
     igual("quien jugó individual en 2026 sale entre los individuales",
         await p.$eval("#eq-contenido details", (d) => d.textContent.includes("Ivo Individual Siete")), true);
-    igual("el detalle dice su equipo de 2026 y el pase cantonal",
-        await p.$$eval("#eq-contenido article li", (lis) => [/Equipo 1 de Pérez Zeledón en 2026/.test(lis[0].textContent), /pase cantonal en 2026/.test(lis[1].textContent)]), [true, true]);
+    igual("la tarjeta dice con qué comité jugó cada año y el pase cantonal",
+        await p.$$eval("#eq-contenido article li", (lis) => [/2026: Pérez Zeledón/.test(lis[0].textContent), /2026: Pérez Zeledón, pase cantonal/.test(lis[1].textContent)]), [true, true]);
     igual("sin ajustes no se ofrece «Volver a lo automático»", await p.$$eval("#eq-contenido button", (bs) => bs.some((b) => b.textContent === "Volver a lo automático")), false);
 
     await p.click("#eq-contenido button[aria-label='Bajar a Eva Equipo Uno un tablero']");
@@ -444,8 +443,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
         [h[0].indexOf("San José") < h[0].indexOf("Pérez Zeledón"), /Eva Equipo Uno/.test(h[1]), /Leo Prueba Dos/.test(h[1]), /Ivo Individual Siete/.test(h[2]), /Fe Femenina Seis/.test(xl.texto)],
         [true, true, true, true, false]);
     await p.selectOption("#eq-comite", "San José");
-    igual("la tarjeta de Leo en su equipo dice su actividad de 2026",
-        await p.$eval("#eq-contenido article", (a) => /2026: 2 torneos · 9 partidas · 5,5 pts \(61 %\) · rivales 1600/.test(a.textContent)), true);
+    igual("la tarjeta de Leo es corta: el comité de cada año y su Elo, sin sus torneos (están en la ficha)",
+        await p.$eval("#eq-contenido article li[data-ced='900000002']", (li) => [/2026: San José/.test(li.textContent), /posible 2027/.test(li.textContent), /Nac\. 1700/.test(li.textContent), /torneos|Eliminatoria|Estudiantiles/.test(li.textContent)]),
+        [true, true, true, false]);
     await p.evaluate(() => [...document.querySelectorAll("#eq-contenido button")].find((b) => b.textContent === "Leo Prueba Dos").click());
     igual("en la tarjeta, el nombre de Leo también abre su ficha con sus torneos",
         await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);

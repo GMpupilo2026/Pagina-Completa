@@ -15499,6 +15499,15 @@ El dueño los pidió así: «permitir que se pueda crear una lista para ir guard
 - `JdnEquipos` llama a `JdnAnalisis.pintarGrupo()` cada vez que pinta. Así el panel sigue al grupo también cuando el cambio no viene de un `change`, por ejemplo al tocar un comité en el ranking.
 - Lo comprueba `verificar-jdn-proyeccion.js` (sección «Mis análisis»). Para probarlo se rompió a propósito: si la edición inserta otro en vez de cambiar el mismo, falla; si equipos deja de llamar a `pintarGrupo()`, también.
 
+### Tabla y tarjetas cortas: lo de los torneos va en la ficha
+
+El dueño mandó una captura de la tabla, donde la fila de un jugador se cortaba, y pidió para la tarjeta del equipo: «acá no me interesa ver su información de torneos, ya que lo tengo al entrar al nombre, solo coloca con qué comité jugó cada año y si usó pase cantonal o no convocatoria, algo pequeño».
+
+- **La tarjeta del equipo** dice «2025: San José · 2026: Turrialba, pase cantonal · 2027: Escazú» (y «posible 2027» si todavía no está inscrito) y su Elo. Ya no trae la actividad de 2026, ni lo que jugó en los JDN, ni los estudiantiles.
+- **En la tabla de jugadores**, las columnas de cada año traen el comité, la categoría, el equipo y el pase cantonal o la no convocatoria, sin las líneas de los torneos de los JDN. Debajo del nombre quedan solo la cédula y el nacimiento. La actividad de 2026 se reduce a dos líneas, sin la lista desplegable de torneos.
+- **Todo eso sigue en la ficha del jugador**: cada torneo de 2026, lo que jugó en los JDN y los enlaces a Resultados JDN y al historial estudiantil.
+- Las celdas se alinean arriba (`align-top`). Las de texto se pueden partir en varias líneas y tienen un ancho mínimo: antes, una línea larga que no se partía ensanchaba toda la columna.
+
 ### Las inscripciones de 2027, puestas al día
 
 El 26/11 se volvió a sacar el informe de inscripciones de ajedrez de la eliminatoria 2027, el mismo del visor de reportes del ICODER que la vez anterior, leído en memoria. Hay 34 atletas en cinco comités: Alajuela 1, Escazú 9, León Cortés 4, Naranjo 9 y San José 11. Lo nuevo son dos de Escazú en U-12 individual. Se cargaron con su FIDE y su Elo nacional de la lista de noviembre. La cédula mal escrita de Naranjo (con un cero de más) sigue unida a la persona de siempre, como se explicó arriba.
