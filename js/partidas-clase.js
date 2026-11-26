@@ -98,7 +98,49 @@ window.PartidasClase = (function () {
         return pendientes[Math.floor(r() * pendientes.length)];
     }
 
-    return { RITMOS, RELOJES_PRACTICA, emparejar, estado, reloj, elegirConMenos, ventajaDeMaterial };
+    /* Ajedrez 960: la fila de atrás sale del número de la posición (0 a 959),
+       con la numeración de siempre (la de Scharnagl, la que usan FIDE y
+       Lichess): la 518 es la posición normal. Así cada posición se puede
+       nombrar («la 734») y repetir, y ninguna se inventa a mano: todas cumplen
+       las dos reglas (alfiles en casillas de distinto color, rey entre las
+       torres), y verificar-clase-partidas.js las carga las 960 en chess.js. */
+    const CABALLOS_960 = ["NNRKR", "NRNKR", "NRKNR", "NRKRN", "RNNKR", "RNKNR", "RNKRN", "RKNNR", "RKNRN", "RKRNN"];
+    function filaDe960(numero) {
+        let n = numero;
+        const fila = new Array(8).fill(null);
+        fila[(n % 4) * 2 + 1] = "B"; n = Math.floor(n / 4); // alfil de casillas claras: b, d, f, h
+        fila[(n % 4) * 2] = "B"; n = Math.floor(n / 4);     // alfil de casillas oscuras: a, c, e, g
+        const libres = () => fila.map((p, i) => (p ? -1 : i)).filter((i) => i >= 0);
+        fila[libres()[n % 6]] = "Q"; n = Math.floor(n / 6);
+        const resto = CABALLOS_960[n];
+        libres().forEach((i, k) => { fila[i] = resto[k]; });
+        return fila.join("");
+    }
+
+    /* La FEN de una posición 960. Va SIN enroque: la sala de partidas
+       (estandar.html, y partida-fin en el servidor) usa chess.js 0.10.3, que
+       solo sabe enrocar con el rey en e1 y las torres en a1 y h1. Con los
+       derechos puestos, en una posición 960 dejaría hacer enroques que no son
+       los del 960 o se rompería; sin ellos, se juega todo lo demás igual. */
+    function fen960(numero) {
+        const fila = filaDe960(numero);
+        return fila.toLowerCase() + "/pppppppp/8/8/8/8/PPPPPPPP/" + fila + " w - - 0 1";
+    }
+
+    function azar960(azar) {
+        return Math.floor((azar || Math.random)() * 960);
+    }
+
+    // El número de la posición 960 de una FEN de arranque, o null si no es una.
+    function numeroDe960(fen) {
+        const m = /^([rnbqk]{8})\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/([RNBQK]{8}) w - - 0 1$/.exec(fen || "");
+        if (!m || m[1].toUpperCase() !== m[2]) return null;
+        for (let i = 0; i < 960; i++) if (filaDe960(i) === m[2]) return i;
+        return null;
+    }
+
+    return { RITMOS, RELOJES_PRACTICA, emparejar, estado, reloj, elegirConMenos, ventajaDeMaterial,
+        filaDe960, fen960, azar960, numeroDe960 };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

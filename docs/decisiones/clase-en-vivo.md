@@ -1062,6 +1062,21 @@ impersonando roles.
 - **A ciegas**: con «Ocultar» puesto, el alumno no tenía nada que seguir. Ahora
   ve la partida escrita (`#jugadas-a-ciegas`) hasta la jugada que se está
   mirando: eso es el ejercicio de visualización.
+- **Ajedrez 960** (25/11/2026): «Arrancan desde» ofrece, además de la
+  posición inicial y la del tablero, el 960 con una posición sorteada para
+  cada pareja o la misma para todos (para comparar después). La posición sale
+  de su número, 0 a 959, con la numeración de Scharnagl que usan FIDE y
+  Lichess (`PartidasClase.filaDe960`; la 518 es la normal): ninguna se arma a
+  mano, el verificador comprueba las 960 contra las reglas y en chess.js, y el
+  profe puede nombrarla («la 734»). La lista dice «960 n.º N» leyendo
+  `fen_inicial`, que fija la base.
+  - **Va sin enroque, a propósito.** Es la misma sala estándar arrancando
+    desde otra FEN, y tanto `estandar.html` como `partida-fin` usan chess.js
+    0.10.3, que solo enroca con el rey en e1 y las torres en a1/h1. Con los
+    derechos de enroque puestos en una FEN de 960 habría enroques que no son
+    los del 960; sin ellos, todo lo demás se juega y se cierra igual. El
+    enroque del 960 de verdad pide enseñárselo a la sala y a `partida-fin`.
+    La pantalla lo dice (la nota bajo «Arrancan desde» y el mensaje al armar).
 
 **Al tocar esto, correr `node herramientas/verificar-todo.js clase-partidas`.**
 Está probado que falla de verdad: sin descontar el reloj al mover, o sin

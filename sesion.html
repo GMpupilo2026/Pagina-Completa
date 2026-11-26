@@ -1875,9 +1875,16 @@
                                 <label for="partidas-ritmo" class="text-xs text-brand-500 dark:text-brand-300">Ritmo:</label>
                                 <select id="partidas-ritmo" class="text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500"></select>
                             </div>
-                            <label class="flex items-center gap-2 text-xs text-brand-600 dark:text-brand-300 mb-2">
-                                <input id="partidas-desde-tablero" type="checkbox"> Desde la posición del tablero de la clase
-                            </label>
+                            <div class="mb-2">
+                                <label for="partidas-posicion" class="block text-xs text-brand-500 dark:text-brand-300 mb-1">Arrancan desde:</label>
+                                <select id="partidas-posicion" aria-describedby="partidas-posicion-nota" class="w-full text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                    <option value="inicial">La posición inicial</option>
+                                    <option value="tablero">La posición del tablero de la clase</option>
+                                    <option value="960-cada">Ajedrez 960: una al azar para cada pareja</option>
+                                    <option value="960-misma">Ajedrez 960: la misma al azar para todos</option>
+                                </select>
+                            </div>
+                            <p id="partidas-posicion-nota" hidden class="text-xs text-brand-450 dark:text-brand-350 mb-2">En el 960 las piezas de atrás arrancan en otro orden, sorteado entre las 960 posiciones posibles. Por ahora se juega sin enroque.</p>
                             <button id="emparejar-btn" type="button" class="w-full text-xs font-semibold px-3 py-2 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors">Emparejar a los alumnos conectados</button>
                             <p id="partidas-msg" class="text-xs text-brand-600 dark:text-brand-300 mt-2" aria-live="polite"></p>
                             <ul id="partidas-lista" class="mt-2 space-y-1.5 text-xs"></ul>

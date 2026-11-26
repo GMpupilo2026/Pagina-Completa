@@ -136,6 +136,11 @@ function montarControlesDePractica() {
     });
     ritmo.value = "1";
     document.getElementById("emparejar-btn").addEventListener("click", emparejarAlumnos);
+    // La nota del 960 (qué es y que va sin enroque) solo cuando se elige.
+    const posicion = document.getElementById("partidas-posicion");
+    posicion.addEventListener("change", () => {
+        document.getElementById("partidas-posicion-nota").hidden = !posicion.value.startsWith("960");
+    });
     cargarPartidasDeLaClase();
     /* Cada jugada de cada partida de la clase actualiza su fila y avisa:
        con 25 parejas eran decenas de recargas de la lista por segundo. Se
@@ -160,18 +165,25 @@ async function emparejarAlumnos() {
     const ids = [...onlineStudents.keys()];
     if (ids.length < 2) { msg.textContent = "Hacen falta al menos dos alumnos conectados."; return; }
     const ritmo = PartidasClase.RITMOS[parseInt(document.getElementById("partidas-ritmo").value, 10)] || PartidasClase.RITMOS[1];
+    const desde = document.getElementById("partidas-posicion").value;
     let fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    if (document.getElementById("partidas-desde-tablero").checked) {
+    if (desde === "tablero") {
         fen = board.fen();
         const motivo = motivoPosicionInvalida(fen);
         if (motivo) { msg.textContent = motivo; return; }
         if (new Chess(fen).game_over()) { msg.textContent = "En la posición del tablero la partida ya terminó: no hay nada que jugar."; return; }
     }
     const { parejas, sobra } = PartidasClase.emparejar(ids);
+    /* En el 960, cada pareja con su posición sorteada, o una sola para todos
+       (para comparar después cómo la jugó cada uno). La partida es la misma
+       sala estándar, solo que arranca desde esa FEN (ver fen960). */
+    const misma960 = PartidasClase.azar960();
+    const numeros = parejas.map(() => desde === "960-cada" ? PartidasClase.azar960() : desde === "960-misma" ? misma960 : null);
     const btn = document.getElementById("emparejar-btn");
     btn.disabled = true;
-    const filas = parejas.map((p) => ({
-        variant: "estandar", white_id: p.blancas, black_id: p.negras, created_by: session.user.id, fen,
+    const filas = parejas.map((p, i) => ({
+        variant: "estandar", white_id: p.blancas, black_id: p.negras, created_by: session.user.id,
+        fen: numeros[i] === null ? fen : PartidasClase.fen960(numeros[i]),
         initial_seconds: ritmo.inicial, increment_seconds: ritmo.incremento,
         white_time_left: ritmo.inicial, black_time_left: ritmo.inicial,
     }));
@@ -180,7 +192,10 @@ async function emparejarAlumnos() {
     if (error) { console.error(error); msg.textContent = "No se pudieron armar las partidas: " + error.message; return; }
     const nombre = (id) => (onlineStudents.get(id) || {}).full_name || (onlineStudents.get(id) || {}).email || "Alumno";
     msg.textContent = (parejas.length === 1 ? "Se armó 1 partida" : "Se armaron " + parejas.length + " partidas")
-        + " (" + ritmo.texto + "). A cada uno le llega el aviso para entrar."
+        + " (" + ritmo.texto + ")"
+        + (desde === "960-misma" ? ", de ajedrez 960 desde la posición n.º " + misma960 + " (" + PartidasClase.filaDe960(misma960) + "), sin enroque"
+            : desde === "960-cada" ? ", de ajedrez 960, cada una con su posición al azar, sin enroque" : "")
+        + ". A cada uno le llega el aviso para entrar."
         + (sobra ? " " + nombre(sobra) + " quedó sin pareja: puede jugar contra el motor o contigo." : "");
     cargarPartidasDeLaClase();
 }
@@ -190,7 +205,7 @@ async function cargarPartidasDeLaClase() {
     if (!lista) return;
     if (!currentOpenSessionId) { lista.innerHTML = ""; return; }
     const { data, error } = await sb.from("game_rooms")
-        .select("id, white_id, black_id, status, result, moves, fen")
+        .select("id, white_id, black_id, status, result, moves, fen, fen_inicial")
         .eq("class_session_id", currentOpenSessionId).order("created_at");
     if (error) { console.error(error); return; }
     const { data: nombres } = await sb.rpc("nombres_de_jugadores", {
@@ -204,7 +219,10 @@ async function cargarPartidasDeLaClase() {
         li.className = "flex items-center justify-between gap-2 border-b border-brand-50 dark:border-brand-800/60 pb-1.5";
         const t = document.createElement("span");
         t.className = "text-brand-700 dark:text-brand-200";
-        t.textContent = nombre(r.white_id) + " (blancas) – " + nombre(r.black_id) + " (negras) · " + PartidasClase.estado(r, nombre);
+        // fen_inicial la fija la base al crear la sala (fijar_fen_inicial).
+        const n960 = PartidasClase.numeroDe960(r.fen_inicial);
+        t.textContent = nombre(r.white_id) + " (blancas) – " + nombre(r.black_id) + " (negras) · "
+            + (n960 === null ? "" : "960 n.º " + n960 + " · ") + PartidasClase.estado(r, nombre);
         const a = document.createElement("a");
         a.href = "estandar.html?room=" + encodeURIComponent(r.id);
         a.target = "_blank";
