@@ -14,6 +14,9 @@
    ponen después. Lo único que puede traer de nacimiento es la fecha de cierre
    de una cuenta temporal (`vence`, solo desde «Crear cuenta nueva» de
    administración). Así que: acceso exigido + alumno + sin `vence` = sin acceso.
+   Desde el 25/11 la caja de alumnos (js/alta-alumno.js) exige elegir el
+   paquete y la Edge Function contesta `paquete`: con eso no hay nada que
+   avisar. Queda para «Crear cuenta nueva» de administración, que no lo pide.
    No se copia acá `acceso_vigente()`: solo se le pregunta a la base si el
    acceso se exige, con `mi_acceso()`, que eso lo contesta a cualquiera.
 
@@ -52,6 +55,7 @@
         if ((rol || "alumno") !== "alumno") return "";
         if (!out || out.ya_tenia_cuenta) return "";   // una cuenta vieja pudo tener su paquete
         if (out.vence) return "";                     // cuenta temporal: entra hasta esa fecha
+        if (out.paquete) return "";                   // la caja de alumnos ya lo metió en un paquete
         return (await accesoExigido()) ? TEXTO : "";
     }
 

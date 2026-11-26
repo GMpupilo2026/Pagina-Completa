@@ -453,7 +453,9 @@ window.SUPABASE_ANON_KEY = "anon-de-mentira";
        siempre, la página lo lee como «le quitaron todas» y no pinta nada: era
        el doble el que estaba incompleto, no la página (ver CLAUDE.md). */
     rpc: (n) => constructor("rpc:" + n, DATOS.rpc[n] !== undefined ? DATOS.rpc[n]
-      : n === "mis_funciones_coordinacion" ? ["formularios","altas","solicitudes","cuentas","acceso","roles","cobros","equipos","subgrupos"] : []),
+      : n === "mis_funciones_coordinacion" ? ["formularios","altas","solicitudes","cuentas","acceso","roles","cobros","equipos","subgrupos"]
+      // La caja de alta exige elegir un paquete con cupo.
+      : n === "paquetes_para_alta" ? [{ id: "00000000-0000-4000-8000-0000000000aa", nombre: "Paquete de prueba", cupos: 10, usados: 3, vigente_hasta: "2026-12-15" }] : []),
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
   };
 })();

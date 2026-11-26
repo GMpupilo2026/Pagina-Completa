@@ -39,8 +39,8 @@ const FUNCIONES = {
   // haya que acordarse de subirla aparte.
   // Su correo de bienvenida es el mismo de las otras dos puertas de alta.
   "admin-manage-users": ["invitacion-email.ts", "usuario-alumno.ts", "marca-correo.ts"],
-  "create-student": ["invitacion-email.ts", "usuario-alumno.ts", "profesor-elegido.ts", "marca-correo.ts"],
-  "inscribir-alumno": ["invitacion-email.ts", "usuario-alumno.ts", "profesor-elegido.ts", "marca-correo.ts"],
+  "create-student": ["invitacion-email.ts", "usuario-alumno.ts", "profesor-elegido.ts", "marca-correo.ts", "paquete-del-alta.ts"],
+  "inscribir-alumno": ["invitacion-email.ts", "usuario-alumno.ts", "profesor-elegido.ts", "marca-correo.ts", "paquete-del-alta.ts"],
   "recuperar-acceso": ["usuario-alumno.ts", "recuperacion-email.ts", "envio-resend.ts"],
   "reenviar-acceso": ["usuario-alumno.ts", "recuperacion-email.ts", "envio-resend.ts", "invitacion-email.ts", "marca-correo.ts"],
   "correos-alumno": ["usuario-alumno.ts"],
