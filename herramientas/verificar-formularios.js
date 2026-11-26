@@ -102,7 +102,9 @@ window.SUPABASE_ANON_KEY = "anon-de-mentira";
       // Quien administra, supervisa o coordina sin academia recibe todas.
       if (n === "mis_funciones_coordinacion") return Promise.resolve({ data: (window.__misFunciones || ["formularios","altas","solicitudes","cuentas","acceso","roles","cobros","equipos","subgrupos"]), error: null });
       window.__rpc.push({ nombre: n, args: args || null });
-      const v = DATOS.rpc[n];
+      const v = DATOS.rpc[n] !== undefined ? DATOS.rpc[n]
+        // La caja de alta exige elegir un paquete con cupo.
+        : n === "paquetes_para_alta" ? [{ id: "00000000-0000-4000-8000-0000000000aa", nombre: "Paquete de prueba", cupos: 10, usados: 3, vigente_hasta: "2026-12-15" }] : undefined;
       return constructor("rpc:" + n, typeof v === "function" ? v : v !== undefined ? v : []);
     },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }),
@@ -410,7 +412,9 @@ async function pruebaAlta(page) {
     { respuesta_id: "resp-1", alumno_nombre: "Ana Rojas", alumno_email: "ana@x.cr",
       sin_correo: false, usuario: "",
       encargado_nombre: "Gina Rojas", encargado_email: "mama@x.cr",
-      frecuencia: "semanal", grupo: "7A", contrasena: "" });
+      frecuencia: "semanal", grupo: "7A", contrasena: "",
+      // El único paquete con cupo queda elegido solo, y viaja.
+      paquete_id: "00000000-0000-4000-8000-0000000000aa" });
   igual("va firmada con la sesión de quien lo hace", envio.auth, "Bearer t");
 
   await page.waitForFunction(() =>

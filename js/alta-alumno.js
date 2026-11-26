@@ -105,6 +105,17 @@
                     </div>
                 </div>
 
+                <!-- Obligatorio: en cuál de sus paquetes vigentes entra. Sin
+                     esto la cuenta nacía sin acceso y veía la Academia tapada.
+                     La lista la da la base (paquetes_para_alta) y quien decide
+                     de verdad, con el cupo, es paquete_alta_meter(): un
+                     paquete lleno sale apagado y la cuenta no se crea. -->
+                <div id="alta-paquete-fila">
+                    <label for="alta-paquete" class="block text-xs font-semibold text-brand-700 dark:text-brand-200 mb-1">Paquete de acceso <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span></label>
+                    <select id="alta-paquete" required aria-describedby="alta-paquete-ayuda" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm text-brand-800 dark:text-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+                    <p id="alta-paquete-ayuda" class="text-xs text-brand-450 dark:text-brand-350 mt-1">Con esto entra a la Academia desde hoy. Un paquete lleno no se puede elegir: pídele a administración más cupos.</p>
+                </div>
+
                 <!-- Solo para quien administra o supervisa: de quién queda
                      alumno. Quien lo decide de verdad es la Edge Function
                      (profesor-elegido.ts), que rechaza a un profesor fuera
@@ -191,6 +202,76 @@
         $("alta-profesor-fila").classList.remove("hidden");
     }
 
+    /* Los paquetes en los que puede meter al alumno: los vigentes de sus
+       academias (o a su nombre; quien administra, todos), con cuántos cupos
+       quedan. Se piden CADA VEZ que se abre la caja: entre un alta y otra el
+       paquete se pudo llenar. Uno lleno sale apagado, con el dato escrito (no
+       solo el color). Con uno solo libre, queda elegido. Si no queda ninguno,
+       o la lista no se pudo traer, el botón se apaga y se dice por qué: la
+       Edge Function rechazaría igual, pero después de que llenaran todo. */
+    const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+        "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+    // Un día de calendario ("2026-12-15") se lee a mano: new Date() lo corre de día.
+    const diaEnTexto = (iso) => {
+        const [a, m, d] = String(iso || "").split("-").map(Number);
+        return a && m && d ? `${d} de ${MESES[m - 1]}` : "";
+    };
+    let paquetesListos = false;
+    async function cargarPaquetes() {
+        const sel = $("alta-paquete");
+        const ayuda = $("alta-paquete-ayuda");
+        paquetesListos = false;
+        sel.textContent = "";
+        const cargando = document.createElement("option");
+        cargando.value = "";
+        cargando.textContent = "Cargando tus paquetes…";
+        sel.appendChild(cargando);
+        sel.disabled = true;
+        let filas = null;
+        try {
+            const { data, error } = await sb.rpc("paquetes_para_alta");
+            if (!error && Array.isArray(data)) filas = data;
+        } catch (e) { /* queda null: se dice abajo */ }
+        sel.textContent = "";
+        const libres = (filas || []).filter((p) => p.usados < p.cupos);
+        if (filas === null || !libres.length) {
+            const o = document.createElement("option");
+            o.value = "";
+            o.textContent = filas === null ? "No se pudieron traer tus paquetes" : "Ningún paquete con cupo";
+            sel.appendChild(o);
+            ayuda.textContent = filas === null
+                ? "No se pudo saber en qué paquete puede entrar. Cierra la caja y vuelve a abrirla."
+                : filas.length
+                ? "Tus paquetes están llenos: pídele a administración más cupos antes de crear la cuenta."
+                : "No tienes ningún paquete de acceso vigente: pídele a administración que te asigne uno.";
+            ayuda.className = "text-xs text-red-600 dark:text-red-400 mt-1";
+            $("alta-enviar").disabled = true;
+            (filas || []).forEach((p) => sel.appendChild(opcionPaquete(p)));
+            sel.disabled = !(filas && filas.length);
+            return;
+        }
+        const primera = document.createElement("option");
+        primera.value = "";
+        primera.textContent = "— Elige el paquete —";
+        sel.appendChild(primera);
+        filas.forEach((p) => sel.appendChild(opcionPaquete(p)));
+        if (libres.length === 1) sel.value = libres[0].id;
+        ayuda.textContent = "Con esto entra a la Academia desde hoy. Un paquete lleno no se puede elegir: pídele a administración más cupos.";
+        ayuda.className = "text-xs text-brand-450 dark:text-brand-350 mt-1";
+        sel.disabled = false;
+        paquetesListos = true;
+    }
+    function opcionPaquete(p) {
+        const o = document.createElement("option");
+        o.value = p.id;
+        const lleno = p.usados >= p.cupos;
+        o.disabled = lleno;
+        const hasta = diaEnTexto(p.vigente_hasta);
+        o.textContent = `${p.nombre} · ${lleno ? "lleno, " : ""}${p.usados} de ${p.cupos} cupos` +
+            (hasta ? ` · hasta el ${hasta}` : "");
+        return o;
+    }
+
     /* Qué se ve y qué se pide según haya correo propio o no. Es UNA sola función
        y la llaman el abrir y la casilla: si cada uno pintara lo suyo, marcar la
        casilla y volver a abrir el diálogo dejarían la pantalla en dos estados
@@ -270,6 +351,7 @@
         msg.textContent = "";
         msg.className = "text-sm mt-4";
         $("alta-enviar").disabled = false;
+        cargarPaquetes();
         $("alta-fondo").classList.remove("hidden");
         $(respuestaId ? "alta-alumno-correo" : "alta-alumno-nombre").focus();
     }
@@ -335,12 +417,21 @@
 
         // Solo viaja si se eligió a alguien: sin él, la función decide como siempre.
         if (profesorElegido) cuerpo.profesor_id = profesorElegido;
+        const paqueteId = $("alta-paquete").value;
+        cuerpo.paquete_id = paqueteId;
 
         const fallar = (texto, campo) => {
             msg.textContent = texto;
             msg.className = "text-sm mt-4 text-red-600 dark:text-red-400";
             $(campo).focus();
         };
+
+        if (!paquetesListos) {
+            return fallar("Todavía no hay un paquete con cupo para elegir: sin él la cuenta no tendría acceso.", "alta-paquete");
+        }
+        if (!paqueteId) {
+            return fallar("Elige en qué paquete de acceso entra: sin él vería la Academia tapada.", "alta-paquete");
+        }
 
         if (sinCorreo) {
             // Sin buzón propio y sin contraseña, el de la casa es la ÚNICA forma
@@ -400,7 +491,11 @@
             if (despues) despues(out);
             // Quien administra sin dar clase no queda como su profesor: el alumno
             // queda sin nadie, y sin profesor no sale en los informes de nadie.
-            const encargado = (out.encargado_guardado
+            const enPaquete = out.paquete && out.paquete.paquete
+                ? ` Entró al paquete ${out.paquete.paquete}` +
+                  (diaEnTexto(out.paquete.vigente_hasta) ? `, con acceso hasta el ${diaEnTexto(out.paquete.vigente_hasta)}.` : ".")
+                : "";
+            const encargado = enPaquete + (out.encargado_guardado
                 ? " La persona encargada quedó apuntada para los informes a la casa." : "") +
                 (out.asignado === false
                 ? " Quedó sin profesor: asígnaselo en Administración."

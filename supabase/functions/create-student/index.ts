@@ -42,9 +42,16 @@
 // sale ningún correo: quien le da clase le da el usuario y la contraseña en
 // la mano. Por eso ahí el correo de la casa deja de ser obligatorio —ya no
 // hay enlace que mandar—, aunque si viene se guarda igual para los informes.
+//
+// EL PAQUETE DE ACCESO ES OBLIGATORIO
+// `paquete_id` dice en cuál de sus paquetes vigentes entra el alumno. Se
+// revisa antes de gastar la invitación (lleno o ajeno: no se crea nada) y se
+// mete al alumno después de crearlo. Sin esto la cuenta nacía sin acceso y
+// veía la Academia tapada. Ver paquete-del-alta.ts.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { invitarConBienvenida } from "./invitacion-email.ts";
+import { meterEnPaquete, paquetePedido, revisarPaquete } from "./paquete-del-alta.ts";
 import { crearConContrasena, esCorreoInterno, problemaDeContrasena, usuarioLibre } from "./usuario-alumno.ts";
 import { profesorElegido } from "./profesor-elegido.ts";
 
@@ -106,7 +113,7 @@ Deno.serve(async (req) => {
     email?: string; full_name?: string;
     sin_correo?: boolean; encargado_email?: string; encargado_nombre?: string;
     usuario?: string; grupo?: string; frecuencia?: string; profesor_id?: string;
-    contrasena?: string;
+    contrasena?: string; paquete_id?: string;
   };
   try {
     body = await req.json();
@@ -207,6 +214,14 @@ Deno.serve(async (req) => {
     }
   }
 
+  // El paquete de acceso, antes de gastar nada: lleno o ajeno, no se crea la
+  // cuenta (la regla del dueño: no se pasa del cupo).
+  const paqueteId = paquetePedido(body.paquete_id);
+  const revision = await revisarPaquete(adminClient, paqueteId, userData.user.id);
+  if (revision.error) {
+    return json({ error: revision.error, paquete_lleno: !!revision.lleno }, paqueteId ? 409 : 400);
+  }
+
   // El cupo se gasta primero: así dos invitaciones simultáneas no pueden
   // pasarse del límite. La función es SECURITY DEFINER y solo la puede llamar
   // la service role.
@@ -279,6 +294,17 @@ Deno.serve(async (req) => {
               { onConflict: "student_id,teacher_id" });
   }
 
+  // Al paquete: ya se revisó arriba, pero entre tanto pudo entrar otra alta.
+  // Si se llenó justo ahora, la cuenta ya existe: se dice, como con la casa.
+  const enPaquete = await meterEnPaquete(adminClient, paqueteId!, invitacion.user.id, userData.user.id);
+  if (enPaquete.error) {
+    return json({
+      error: "La cuenta quedó creada, pero no entró al paquete de acceso: " + enPaquete.error +
+        " Hasta que esté en uno, ve la Academia tapada.",
+      user_id: invitacion.user.id, usuario: usuarioFinal, sin_acceso: true,
+    }, 500);
+  }
+
   // Con un alumno sin buzón, la persona encargada no es un extra: es la ÚNICA
   // forma de escribirle a esa familia, y ya se validó arriba como obligatoria.
   // Con un alumno que sí tiene correo propio, apuntar a la persona encargada
@@ -327,5 +353,7 @@ Deno.serve(async (req) => {
     correo_enviado: invitacion.correoEnviado,
     restantes: cupo.ilimitado ? null : cupo.restantes,
     ilimitado: !!cupo.ilimitado,
+    // En qué paquete quedó y hasta cuándo: la pantalla lo dice.
+    paquete: enPaquete.ok,
   });
 });

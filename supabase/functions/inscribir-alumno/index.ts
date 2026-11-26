@@ -52,11 +52,18 @@
 // correo propio — el alumno del formulario recibía solo la invitación de
 // Supabase, sin explicación y sin el PDF de instrucciones adaptadas que sí
 // recibía el invitado por el profesor.
+//
+// EL PAQUETE DE ACCESO ES OBLIGATORIO
+// Igual que en create-student: `paquete_id` es uno de los paquetes vigentes
+// de quien da de alta; lleno o ajeno, no se crea la cuenta. En un reintento
+// con la cuenta ya hecha se mete igual (si ya estaba, no gasta otro cupo).
+// Ver paquete-del-alta.ts.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { invitarConBienvenida } from "./invitacion-email.ts";
 import { crearConContrasena, esCorreoInterno, problemaDeContrasena, usuarioLibre } from "./usuario-alumno.ts";
 import { profesorElegido } from "./profesor-elegido.ts";
+import { meterEnPaquete, paquetePedido, revisarPaquete } from "./paquete-del-alta.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -251,6 +258,18 @@ Deno.serve(async (req) => {
     }
   }
 
+  // El paquete de acceso, antes de gastar la invitación: lleno o ajeno, no se
+  // crea nada. Un reintento con la cuenta ya hecha y ya en el paquete pasa
+  // igual: no ocupa un cupo nuevo.
+  const paqueteId = paquetePedido(body.paquete_id);
+  const revision = alumnoId
+    ? await meterEnPaquete(adminClient, paqueteId!, alumnoId, quienInvita)
+    : await revisarPaquete(adminClient, paqueteId, quienInvita);
+  if (revision.error) {
+    return json({ error: revision.error, paquete_lleno: !!revision.lleno }, paqueteId ? 409 : 400);
+  }
+  let paqueteFinal = revision.ok;
+
   if (!alumnoId) {
     const { data: cupo, error: cupoError } = await adminClient
       .rpc("consumir_invitacion", { p_profesor: quienInvita });
@@ -309,6 +328,17 @@ Deno.serve(async (req) => {
     correoEnviado = invitacion.correoEnviado;
     conContrasena = clave !== null;
     correoDestino = invitacion.destino;
+
+    // Al paquete: ya se revisó arriba, pero entre tanto pudo entrar otra alta.
+    const enPaquete = await meterEnPaquete(adminClient, paqueteId!, alumnoId, quienInvita);
+    if (enPaquete.error) {
+      return json({
+        error: "La cuenta quedó creada, pero no entró al paquete de acceso: " + enPaquete.error +
+          " Hasta que esté en uno, ve la Academia tapada.",
+        alumno_id: alumnoId, ya_tenia_cuenta: false, sin_acceso: true,
+      }, 500);
+    }
+    paqueteFinal = enPaquete.ok;
   }
 
   // ---- 2. El nombre y el equipo ----
@@ -400,5 +430,7 @@ Deno.serve(async (req) => {
     // dejar una cuenta muda de la que nadie se entera.
     correo_enviado: correoEnviado,
     restantes, ilimitado,
+    // En qué paquete quedó y hasta cuándo: la pantalla lo dice.
+    paquete: paqueteFinal,
   });
 });

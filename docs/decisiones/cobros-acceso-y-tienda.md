@@ -1088,6 +1088,45 @@ decía.
   y no da error) y `verificar-alumno-sin-correo.js` («Con el acceso exigido, el
   alta avisa que quedó sin acceso», en la página de verdad).
 
+### Al crear la cuenta se elige el paquete, y lleno no se crea
+
+Avisar después no bastó: el 25/11 Luis Angel León, alumno nuevo de Sebastián
+Mora, quedó sin acceso y lo que llegó fue «la cuenta no está activa». La
+regla del dueño: **quien crea la cuenta elige en cuál de SUS paquetes entra,
+y si está lleno, la cuenta no se crea** (no se pasa del cupo; se le piden más
+cupos a administración).
+
+- **La caja de alumnos** (`js/alta-alumno.js`: alumno-nuevo, formularios) trae
+  el selector «Paquete de acceso», obligatorio. Lo llena
+  `paquetes_para_alta()` cada vez que se abre la caja (el cupo cambia entre
+  un alta y otra): nombre, «60 de 62 cupos», hasta cuándo. Un lleno sale
+  apagado y dice «lleno» escrito; con uno solo libre, queda elegido; sin
+  ninguno libre, o si la lista no se pudo traer, el botón se apaga y dice a
+  quién pedirlo. El aviso final dice en qué paquete quedó y hasta cuándo.
+- **«Sus paquetes»** (`interno.paquetes_de_alta()`): los vigentes hoy de las
+  academias donde es miembro o supervisor, o con él de titular; quien
+  administra, todos. Solo para quien da clase, administra o supervisa: un
+  alumno también es miembro de su academia y no ve ninguno.
+- **Lo decide el servidor, dos veces.** `create-student` e `inscribir-alumno`
+  llaman a `paquete_alta_meter()` (solo la service role) ANTES de gastar la
+  invitación —lleno o ajeno, no se crea nada— y otra vez con el alumno ya
+  creado, para meterlo. Esa función bloquea la fila del paquete (`for update`)
+  antes de contar, así que dos altas a la vez no se pasan. Si se llenó justo
+  entre las dos, la cuenta ya existe y se dice («quedó creada, pero no entró
+  al paquete»), como con el correo de la casa. Un reintento de una respuesta
+  que ya tiene cuenta no gasta otro cupo. La pieza compartida es
+  `_compartido/paquete-del-alta.ts`.
+- **`js/acceso-del-alta.js` sigue** para «Crear cuenta nueva» de
+  administración, que no pide paquete; con `out.paquete` no avisa nada.
+- **Al aplicarlo, casi todos los paquetes estaban llenos** (ADAES 16/16, UNED
+  89/89, ADAPZ 70/70…): con esta regla, un profesor de esas academias no puede
+  crear cuentas hasta que le suban los cupos. Es a propósito.
+- Verificador: `verificar-alumno-nuevo.js` («El paquete de acceso…» en la
+  página, y «El paquete lo decide el servidor…»: el orden revisar → gastar,
+  el candado y los permisos de la migración). Los dobles de
+  `verificar-formularios.js` y `verificar-alumno-sin-correo.js` traen un
+  paquete con cupo: sin él, el botón de crear queda apagado.
+
 ### El candado de verdad: políticas RESTRICTIVAS
 
 `public.acceso_vigente()` contesta lo mismo que `mi_acceso()` —de hecho
