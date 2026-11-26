@@ -15506,7 +15506,7 @@ El dueño mandó una captura de la tabla, donde la fila de un jugador se cortaba
 - **La tarjeta del equipo** dice «2025: San José · 2026: Turrialba, pase cantonal · 2027: Escazú» (y «posible 2027» si todavía no está inscrito) y su Elo. Ya no trae la actividad de 2026, ni lo que jugó en los JDN, ni los estudiantiles.
 - **En la tabla de jugadores**, las columnas de cada año traen el comité, la categoría, el equipo y el pase cantonal o la no convocatoria, sin las líneas de los torneos de los JDN. Debajo del nombre quedan solo la cédula y el nacimiento. La actividad de 2026 se reduce a dos líneas, sin la lista desplegable de torneos.
 - **Todo eso sigue en la ficha del jugador**: cada torneo de 2026, lo que jugó en los JDN y los enlaces a Resultados JDN y al historial estudiantil.
-- Las celdas se alinean arriba (). Las de texto se pueden partir en varias líneas y tienen un ancho mínimo: antes, una línea larga que no se partía ensanchaba toda la columna.
+- Las celdas se alinean arriba (`align-top`). Las de texto se pueden partir en varias líneas y tienen un ancho mínimo: antes, una línea larga que no se partía ensanchaba toda la columna.
 
 ### Las inscripciones de 2027, puestas al día
 
