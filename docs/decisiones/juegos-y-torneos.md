@@ -15484,6 +15484,24 @@ El dueño la pidió así: «cuando se abra un jugador, ver su trayectoria de tod
 - Los ayudantes (`el`, `fechaCorta`, `esperado`, `textoActividad`…) se los pasa `js/jdn-proyeccion.js` en `JdnFicha.iniciar()`: así hay una sola copia de cada uno.
 - Lo comprueba `verificar-jdn-proyeccion.js`. Rompiendo el rendimiento o abriendo la ficha con `show()` en vez de `showModal()`, saltan cinco comprobaciones.
 
+### Los análisis del entrenador
+
+El dueño los pidió así: «permitir que se pueda crear una lista para ir guardando los análisis que se hacen como entrenador». En el mismo pedido, «Posibles equipos 2027» pasó a ser la primera sección de la página: es la que se usa para preparar a los rivales. Luego van «Mis análisis», «Jugadores 2025–2027» y las inscripciones de Limón 2026.
+
+- **Tabla `jdn_analisis`** (migración `20261126184424`): título, texto y, si se quiere, comité, categoría, rama y cédula del jugador del que trata. La RLS es la de `jdn_equipos_plan`: cada quien ve, cambia y borra solo los suyos, y solo con la licencia `jdn-proyeccion`. Se probó impersonando: alguien con licencia ve el suyo; alguien sin licencia no ve nada. Un `update` que intenta pasarle la fila a otro dueño no lo logra, porque el trigger `tocar` deja `owner_id` y `creado` como estaban y pone `actualizado` con la hora de la base, no la del navegador. Se le quitaron TRUNCATE, REFERENCES y TRIGGER, como a las otras tablas de la herramienta.
+- **Dónde se ven** (`js/jdn-analisis.js`):
+  - **La sección «Mis análisis»:** el formulario, la lista (el último que cambió va primero), un filtro por comité, la búsqueda y el Excel.
+  - **«Posibles equipos 2027»:** los análisis del grupo que se está mirando (comité, categoría y rama), con «Anotar un análisis de este grupo». Un análisis sin categoría o sin rama vale para todas. Con «Todos los comités», salen los de esa categoría y rama.
+  - **La ficha de cada jugador:** sus análisis y «Anotar un análisis de este jugador», que cierra la ficha y deja el formulario con el jugador puesto.
+- El jugador se elige escribiendo el nombre, con sugerencias en «Nombre (cédula)». Un nombre que no está en la lista no se guarda, para que no quede un análisis colgando de nadie.
+- Después de guardar, la lista se vuelve a leer de la base: lo que se ve es lo que quedó. El título y el texto van siempre por `textContent`.
+- Borrar pide confirmación con `Avisos.confirmar`, con un botón que dice «Borrar el análisis».
+- `JdnEquipos` llama a `JdnAnalisis.pintarGrupo()` cada vez que pinta. Así el panel sigue al grupo también cuando el cambio no viene de un `change`, por ejemplo al tocar un comité en el ranking.
+- Lo comprueba `verificar-jdn-proyeccion.js` (sección «Mis análisis»). Para probarlo se rompió a propósito: si la edición inserta otro en vez de cambiar el mismo, falla; si equipos deja de llamar a `pintarGrupo()`, también.
+
+### Las inscripciones de 2027, puestas al día
+
+El 26/11 se volvió a sacar el informe de inscripciones de ajedrez de la eliminatoria 2027, el mismo del visor de reportes del ICODER que la vez anterior, leído en memoria. Hay 34 atletas en cinco comités: Alajuela 1, Escazú 9, León Cortés 4, Naranjo 9 y San José 11. Lo nuevo son dos de Escazú en U-12 individual. Se cargaron con su FIDE y su Elo nacional de la lista de noviembre. La cédula mal escrita de Naranjo (con un cero de más) sigue unida a la persona de siempre, como se explicó arriba.
 
 ## Juegos Estudiantiles MEP, modo árbitro
 

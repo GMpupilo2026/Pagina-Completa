@@ -639,6 +639,7 @@
         armarFiltrosTrayectoria();
         pintarTrayectoria();
         if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });
+        if (window.JdnAnalisis) JdnAnalisis.iniciar({ jugadores, el, misComites: MIS_COMITES });
         comites = preparar(filas, datosJde, eloPorNombreDe(filasElo));
         const totalAtletas = comites.reduce((s, x) => s + x.u12 + x.u16 + x.u20, 0);
         const oficiales = jugadores.filter((j) => j.oficial).length, posibles = jugadores.filter((j) => j.posible).length;

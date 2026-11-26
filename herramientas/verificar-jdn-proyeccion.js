@@ -125,10 +125,17 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   // delete borra solo las filas que cumplen TODOS los eq() (en el resolver).
   window.__plan = [];
   window.__guardados = [];
+  // jdn_analisis de verdad: uno ya anotado de Leo. La base pone el id y la
+  // fecha (cada escritura, un minuto más tarde que la anterior).
+  window.__analisis = [{ id: "a1", titulo: "Leo en la apertura", texto: "Juega 1.e4 siempre.\\nCuidado con la Siciliana.", comite: "San José", categoria: "U-16", rama: "abierta", identificacion: "900000002", creado: "2026-11-20T15:00:00Z", actualizado: "2026-11-20T15:00:00Z" }];
+  let reloj = 0;
+  const ahora = () => new Date(Date.UTC(2026, 10, 26, 15, ++reloj)).toISOString();
   function respuesta(data, error) { return Promise.resolve({ data, error: error || null }); }
   function consulta(tabla) {
     const q = { _tabla: tabla, _desde: 0, _hasta: 999, _filtros: [] };
-    ["select", "order", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    ["select", "order", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    q.update = (v) => { q._update = v; return q; };
+    q.insert = (v) => { q._insert = v; return q; };
     q.in = (c, v) => { q._in = Object.assign(q._in || {}, { [c]: v }); return q; };
     q.eq = (c, v) => { q._filtros.push([c, v]); return q; };
     q.upsert = (filas) => { q._upsert = filas; return q; };
@@ -146,6 +153,21 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
           window.__plan = window.__plan.filter((x) => !q._filtros.every(([c, v]) => x[c] === v));
           data = null;
         } else data = window.__plan.slice(q._desde, q._hasta + 1);
+      }
+      if (tabla === "jdn_analisis") {
+        if (!LICENCIA) return Promise.resolve({ data: null, error: { message: "sin licencia" } }).then(ok, mal);
+        const cumple = (x) => q._filtros.every(([c, v]) => x[c] === v);
+        if (q._insert) {
+          const t = ahora();
+          window.__analisis.push(Object.assign({ id: "a" + (window.__analisis.length + 10), texto: "", comite: null, categoria: null, rama: null, identificacion: null }, q._insert, { creado: t, actualizado: t }));
+          data = null;
+        } else if (q._update) {
+          window.__analisis.forEach((x) => { if (cumple(x)) Object.assign(x, q._update, { actualizado: ahora() }); });
+          data = null;
+        } else if (q._borrar) {
+          window.__analisis = window.__analisis.filter((x) => !cumple(x));
+          data = null;
+        } else data = window.__analisis.slice().sort((a, b) => b.actualizado.localeCompare(a.actualizado)).slice(q._desde, q._hasta + 1).map((x) => Object.assign({}, x));
       }
       if (tabla === "jdn_inscripciones") {
         window.__pedidos.push("jdn_inscripciones " + q._desde);
@@ -428,6 +450,75 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("en la tarjeta, el nombre de Leo también abre su ficha con sus torneos",
         await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);
     await p.keyboard.press("Escape");
+
+    // ---- Mis análisis (js/jdn-analisis.js) ----
+    console.log("\n=== Mis análisis ===");
+    igual("«Posibles equipos 2027» va primero, después «Mis análisis» y luego los jugadores",
+        await p.evaluate(() => ["equipos", "analisis", "trayectoria", "general"].map((id) => document.getElementById(id)).every((e, i, a) => !i || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))), true);
+    igual("la lista trae el análisis ya anotado de Leo: título, de qué trata, el texto con su salto de línea y el botón a su ficha",
+        await p.evaluate(() => {
+            const li = document.querySelector("#an-lista li");
+            return [document.querySelectorAll("#an-lista li").length, li.querySelector("h3").textContent, /San José · U-16 · rama abierta · Leo Prueba Dos/.test(li.textContent),
+                li.querySelector("p.whitespace-pre-wrap").textContent, !!li.querySelector("button[aria-haspopup=dialog]"), document.getElementById("an-cuenta").textContent];
+        }), [1, "Leo en la apertura", true, "Juega 1.e4 siempre.\nCuidado con la Siciliana.", true, "1 de 1 análisis."]);
+    await p.selectOption("#eq-comite", "San José");
+    await p.selectOption("#eq-categoria", "U-16");
+    await p.selectOption("#eq-rama", "abierta");
+    igual("en «Posibles equipos», San José · U-16 · abierta muestra el análisis de ese grupo",
+        await p.evaluate(() => [document.getElementById("eq-analisis-titulo").textContent, /Leo en la apertura/.test(document.getElementById("eq-analisis-lista").textContent)]),
+        ["Tus análisis de San José · U-16 · rama abierta", true]);
+    await p.selectOption("#eq-categoria", "U-12");
+    igual("en U-12 ese análisis (de U-16) no sale", await p.$eval("#eq-analisis-lista", (u) => u.textContent.trim()), "Todavía ninguno.");
+    await p.click("#eq-anotar");
+    igual("«Anotar un análisis de este grupo» deja el formulario con San José · U-12 · abierta y el foco en el título",
+        await p.evaluate(() => [document.getElementById("an-comite").value, document.getElementById("an-categoria").value, document.getElementById("an-rama").value, document.activeElement.id]),
+        ["San José", "U-12", "abierta", "an-titulo"]);
+    await p.click("#an-guardar");
+    igual("sin título no se guarda y lo dice",
+        await p.evaluate(() => [window.__analisis.length, document.getElementById("an-estado").textContent]), [1, "Ponle un título al análisis."]);
+    await p.fill("#an-titulo", "San José U-12: <b>los gemelos</b>");
+    await p.fill("#an-texto", "Fuertes en finales.");
+    await p.fill("#an-jugador", "Nadie Que Exista");
+    await p.click("#an-guardar");
+    igual("un jugador que no está en la lista no se guarda", await p.evaluate(() => [window.__analisis.length, /no está en la lista/.test(document.getElementById("an-estado").textContent)]), [1, true]);
+    await p.fill("#an-jugador", "");
+    await p.click("#an-guardar");
+    await p.waitForFunction(() => window.__analisis.length === 2);
+    igual("se guarda con su grupo, y la lista lo pone primero (el último que cambió), con el título como texto y no como HTML",
+        await p.evaluate(() => {
+            const n = window.__analisis.find((x) => x.id !== "a1");
+            const li = document.querySelector("#an-lista li");
+            return [n.titulo, n.comite, n.categoria, n.rama, n.identificacion, li.querySelector("h3").textContent, !!li.querySelector("h3 b"), document.getElementById("an-estado").textContent, document.getElementById("an-titulo").value];
+        }), ["San José U-12: <b>los gemelos</b>", "San José", "U-12", "abierta", null, "San José U-12: <b>los gemelos</b>", false, "Análisis guardado.", ""]);
+    igual("y sale en el grupo de «Posibles equipos»", await p.$eval("#eq-analisis-lista", (u) => /los gemelos/.test(u.textContent)), true);
+    await p.click("#an-lista li[data-id='a1'] button[aria-label^='Editar']");
+    igual("«Editar» lo carga en el formulario, con el jugador escrito como «Nombre (cédula)»",
+        await p.evaluate(() => [document.getElementById("an-titulo").value, document.getElementById("an-jugador").value, document.getElementById("an-guardar").textContent, document.getElementById("an-cancelar").checkVisibility()]),
+        ["Leo en la apertura", "Leo Prueba Dos (900000002)", "Guardar los cambios", true]);
+    await p.fill("#an-texto", "Ahora juega 1.d4.");
+    await p.click("#an-guardar");
+    await p.waitForFunction(() => window.__analisis.find((x) => x.id === "a1").texto === "Ahora juega 1.d4.");
+    igual("guardar los cambios actualiza ese mismo, sin crear otro", await p.evaluate(() => [window.__analisis.length, document.querySelector("#an-lista li").getAttribute("data-id")]), [2, "a1"]);
+    await p.fill("#an-buscar", "gemelos");
+    igual("buscar filtra la lista", await p.evaluate(() => [document.querySelectorAll("#an-lista li").length, document.getElementById("an-cuenta").textContent]), [1, "1 de 2 análisis."]);
+    await p.fill("#an-buscar", "");
+    // La ficha de Leo trae su análisis y deja anotar otro.
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Leo")).cells[0].querySelector("button").click());
+    igual("la ficha de Leo trae sus análisis",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Tus análisis de este jugador/.test(d.textContent), /Ahora juega 1\.d4\./.test(d.textContent), /los gemelos/.test(d.textContent)]; }), [true, true, false]);
+    await p.evaluate(() => [...document.querySelectorAll("#ficha-jugador button")].find((b) => b.textContent === "Anotar un análisis de este jugador").click());
+    igual("«Anotar un análisis de este jugador» cierra la ficha y pone a Leo en el formulario",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").open, document.getElementById("an-jugador").value, document.getElementById("an-comite").value, document.activeElement.id]),
+        [false, "Leo Prueba Dos (900000002)", "San José", "an-titulo"]);
+    await p.click("#an-cancelar");
+    // Borrar pide confirmar con un aviso de la página.
+    await p.click("#an-lista li[data-id='a1'] button[aria-label^='Borrar']");
+    await p.waitForSelector("dialog.avisos-dialogo[open]");
+    await p.evaluate(() => [...document.querySelectorAll("dialog.avisos-dialogo[open] button")].find((b) => b.textContent === "Borrar el análisis").click());
+    await p.waitForFunction(() => window.__analisis.length === 1);
+    igual("borrar, después de confirmar, lo quita de la base y de la lista", await p.evaluate(() => [window.__analisis[0].id !== "a1", document.querySelectorAll("#an-lista li").length]), [true, 1]);
+    const xa = await bajar("#an-excel");
+    igual("«Bajar mis análisis en Excel» baja mis-analisis-jdn.xlsx con lo que se ve", [xa.nombre, /los gemelos/.test(xa.texto)], ["mis-analisis-jdn.xlsx", true]);
     await ctx.close();
 
     await browser.close();
