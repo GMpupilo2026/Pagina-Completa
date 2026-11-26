@@ -136,6 +136,74 @@
     }
     const enlaceHistorial = (h) => (h && h.clave ? "historial-jugador.html?j=" + encodeURIComponent(h.clave) : null);
 
+    /* Lo que jugó en los JDN mismos (no en los estudiantiles): jdn_jugadores,
+       los torneos de chess-results que lee «Resultados JDN por comité»
+       (jdn-comites.html, licencia jdn-comites; sin ella la tabla llega vacía y
+       acá no se muestra nada). Cada año de la trayectoria es un ciclo del
+       ICODER: el informe «2025» es la edición Guanacaste 2024 (eliminatoria
+       2024-E y final 2024-F) y el «2026» la de Limón 2026 (eliminatoria
+       2025-E y final 2026-F). Una persona es su nombre, como en esa
+       herramienta: la clave es el nombre sin tildes, en minúscula, solo
+       letras (la misma clave() de jdn-comites.js, para que el enlace a su
+       ficha la encuentre). Para cruzarla con el ICODER, todas las palabras de
+       la clave (al menos tres) tienen que estar en el nombre del ICODER, la
+       última puede venir cortada por chess-results. */
+    const CICLOS = { 2025: ["2024-E", "2024-F"], 2026: ["2025-E", "2026-F"] };
+    const EDICIONES_JDN = [].concat(...Object.values(CICLOS));
+    const claveJdn = (n) => String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
+    async function leerResultadosJdn() {
+        const filas = [];
+        for (let desde = 0; ; desde += 1000) {
+            const { data, error } = await sb.from("jdn_jugadores")
+                .select("edicion,codigo,tnr,equipo,tablero,nombre,elo,partidas,puntos,elo_rivales")
+                .in("edicion", EDICIONES_JDN)
+                .order("id")
+                .range(desde, desde + 999);
+            if (error) throw error;
+            filas.push(...data);
+            if (data.length < 1000) return filas;
+        }
+    }
+    function indiceJdn(filas) {
+        const m = new Map();
+        for (const f of filas) {
+            const k = claveJdn(f.nombre);
+            if (!k) continue;
+            if (!m.has(k)) m.set(k, []);
+            m.get(k).push(f);
+        }
+        return m;
+    }
+    function resultadosJdnDe(nombre, idx) {
+        if (!idx || !idx.size) return null;
+        const mias = claveJdn(nombre).split(" ").filter(Boolean);
+        if (mias.length < 2) return null;
+        const set = new Set(mias);
+        const esta = (w, ultima) => set.has(w) || (ultima && w.length >= 4 && mias.some((x) => x.startsWith(w)));
+        const claves = [...idx.keys()].filter((k) => {
+            const w = k.split(" ");
+            const iguales = w.length === set.size && w.every((x) => set.has(x));
+            return iguales || (w.length >= 3 && w.every((x, i) => esta(x, i === w.length - 1)));
+        });
+        if (!claves.length) return null;
+        const filas = [].concat(...claves.map((k) => idx.get(k)));
+        const clave = claves.sort((a, b) => b.length - a.length)[0];
+        return { clave, filas };
+    }
+    const RITMOS = { C: "clásico", R: "rápido", B: "blitz" };
+    function lineaJdn(f) {
+        const m = /^(Z1|Z2|C|R|B|)-U(\d+)-([IE])([AF])$/.exec(f.codigo || "");
+        const fase = /-E$/.test(f.edicion) ? "Eliminatoria" : "Final" + (m && RITMOS[m[1]] ? " " + RITMOS[m[1]] : "");
+        const modo = m ? (m[3] === "I" ? "individual" : "por equipos") + (m[4] === "F" ? " femenino" : "") : "";
+        const donde = f.equipo ? `«${f.equipo}», tablero ${f.tablero || "—"}` : modo;
+        const pts = f.partidas ? `${decimal(Number(f.puntos))} de ${f.partidas}` : "sin partidas";
+        return `${fase} ${f.edicion.slice(0, 4)}: ${donde} · ${pts}` + (f.elo_rivales ? ` · rivales ${f.elo_rivales}` : "");
+    }
+    const lineasCiclo = (r, anio) => (r ? r.filas.filter((f) => CICLOS[anio].includes(f.edicion))
+        .sort((a, b) => a.edicion.localeCompare(b.edicion) || a.codigo.localeCompare(b.codigo)).map(lineaJdn) : []);
+    // La ficha del jugador en «Resultados JDN por comité»: «#~~j=<clave>» (la lee su init).
+    const enlaceFichaJdn = (r) => (r ? "jdn-comites.html#~~" + new URLSearchParams({ j: r.clave }).toString() : null);
+
     function el(tag, attrs, ...hijos) {
         const e = document.createElement(tag);
         for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") e.className = v; else e.setAttribute(k, v); }
@@ -269,8 +337,9 @@
 
     let jugadores = [];
 
-    function prepararTrayectoria(filas, datosJde) {
+    function prepararTrayectoria(filas, datosJde, idxJdn) {
         return filas.map((f) => {
+            const jdn = resultadosJdnDe(f.nombre, idxJdn);
             const hist = historialDe(f.nombre, datosJde);
             const edad = edadEn(ANIO, f.nacimiento);
             const natural = categoriaPorEdad(edad);
@@ -284,6 +353,7 @@
                 comites: new Set(comites),
                 traslado: [f.estado_2025, f.estado_2026].some((e) => e === "PASE CANTONAL" || e === "NO CONVOCATORIA"),
                 hist, historial: enlaceHistorial(hist), resumenHistorial: resumenHistorial(hist),
+                jdn, fichaJdn: enlaceFichaJdn(jdn), jdn2025: lineasCiclo(jdn, 2025), jdn2026: lineasCiclo(jdn, 2026),
             };
         });
     }
@@ -311,7 +381,8 @@
         const cab = ["Jugador", "Cédula", "Nacimiento", "Edad en 2027", "Situación 2027", "Categoría 2027", "Puede subir a",
             "Comité 2025", "Categorías 2025", "Estado 2025", "Comité 2026", "Categorías 2026", "Equipo 2026", "Rama 2026", "Estado 2026",
             "Comité 2027", "Estado 2027", "Cambia de comité", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz", "Lichess", "Chess.com",
-            "Torneos estudiantiles 2026", "Puntos 2026", "Rondas 2026", "Historial"];
+            "Torneos estudiantiles 2026", "Puntos 2026", "Rondas 2026", "Historial",
+            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN"];
         const filas = visibles.map((j) => [
             j.nombre, { texto: j.identificacion }, fechaCorta(j.nacimiento), j.edad, situacion(j), categoria2027(j), (!j.oficial && siguiente(j.natural)) || "",
             j.comite_2025 || "", (j.categorias_2025 || []).join(", "), j.estado_2025 || "",
@@ -320,7 +391,8 @@
             j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
             j.lichess || "", j.chesscom || "",
             j.hist && j.hist.clave ? j.hist.torneos : "", j.hist && j.hist.rondas ? decimal(j.hist.puntos) : "", j.hist && j.hist.rondas ? j.hist.rondas : "",
-            j.historial ? new URL(j.historial, location.href).href : ""]);
+            j.historial ? new URL(j.historial, location.href).href : "",
+            j.jdn2025.join(" | "), j.jdn2026.join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : ""]);
         TablaExcel.bajar("jdn-jugadores-2025-2027.xlsx", [{ nombre: "Jugadores 2025-2027", filas: [cab].concat(filas) }]);
     }
 
@@ -328,12 +400,16 @@
     // y si llegó por pase cantonal o no convocatoria (el estado del trámite
     // en el informe del ICODER de ese año).
     const TRASLADOS = { "PASE CANTONAL": "Pase cantonal", "NO CONVOCATORIA": "No convocatoria" };
-    function celdaComite(comite, cats, estado, equipo) {
-        if (!comite) return el("td", { class: TD + " text-brand-500 dark:text-brand-300" }, "No jugó");
+    // Debajo, lo que jugó en los JDN de ese ciclo (eliminatoria y final), de
+    // chess-results: modalidad o equipo y tablero, puntos y Elo de los rivales.
+    function celdaComite(comite, cats, estado, equipo, lineasJdn) {
+        const jdn = (lineasJdn || []).map((t) => el("span", { class: "block text-xs text-brand-700 dark:text-brand-200 whitespace-nowrap" }, t));
+        if (!comite) return el("td", { class: TDP + " text-brand-500 dark:text-brand-300" }, "No jugó", ...jdn);
         const detalle = (cats || []).join(", ") + (equipo ? ` · Equipo ${equipo}` : "");
-        return el("td", { class: TD }, el("span", { class: "font-semibold" }, comite),
+        return el("td", { class: TDP }, el("span", { class: "font-semibold" }, comite),
             detalle ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle) : null,
-            TRASLADOS[estado] ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-accent-300" }, TRASLADOS[estado]) : null);
+            TRASLADOS[estado] ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-accent-300" }, TRASLADOS[estado]) : null,
+            ...jdn);
     }
 
     function enlaceCuenta(url, usuario) {
@@ -367,12 +443,18 @@
         const tb = document.querySelector("#tabla-trayectoria tbody");
         tb.replaceChildren();
         for (const j of vis) {
+            // El nombre lleva a su ficha en «Resultados JDN» (todas sus
+            // ediciones); el historial estudiantil va aparte, debajo.
             const nombre = el("td", { class: TD },
-                j.historial
-                    ? el("a", { href: j.historial, class: "font-semibold underline underline-offset-2 hover:no-underline", title: "Su historial en los torneos estudiantiles" }, j.nombre)
+                j.fichaJdn
+                    ? el("a", { href: j.fichaJdn, class: "font-semibold underline underline-offset-2 hover:no-underline", title: "Su ficha en Resultados JDN: todas sus ediciones" }, j.nombre)
                     : el("span", { class: "font-semibold" }, j.nombre),
                 el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, j.identificacion + " · " + fechaCorta(j.nacimiento)),
-                j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, j.resumenHistorial) : null);
+                j.resumenHistorial
+                    ? (j.historial
+                        ? el("a", { href: j.historial, class: "block text-xs text-brand-600 dark:text-brand-300 underline underline-offset-2 hover:no-underline" }, "Estudiantiles · " + j.resumenHistorial)
+                        : el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, "Estudiantiles · " + j.resumenHistorial))
+                    : null);
             let catTexto;
             if (j.oficial) {
                 const sube = j.natural && j.categoria !== j.natural ? ` (le toca ${j.natural}, sube una)` : "";
@@ -396,7 +478,7 @@
             const fide = [j.fide_estandar, j.fide_rapido, j.fide_blitz].map((x) => x || "—").join(" · ");
             const fideCel = el("td", { class: TD + " tabular-nums" },
                 j.fide_id ? el("a", { href: "https://ratings.fide.com/profile/" + encodeURIComponent(j.fide_id), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, (j.titulo ? j.titulo + " " : "") + fide) : "No encontrado");
-            tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025, j.estado_2025), celdaComite(j.comite_2026, j.categorias_2026, j.estado_2026, j.equipo_2026), c27,
+            tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025, j.estado_2025, null, j.jdn2025), celdaComite(j.comite_2026, j.categorias_2026, j.estado_2026, j.equipo_2026, j.jdn2026), c27,
                 td(j.elo_nacional || "—", 1), fideCel,
                 enlaceCuenta("https://lichess.org/@/", j.lichess), enlaceCuenta("https://www.chess.com/member/", j.chesscom)));
         }
@@ -459,7 +541,13 @@
             avisos.push("No se pudieron leer los jugadores de 2025 a 2027: " + (e.message || e) + ".");
         }
         if (avisos.length) { $("error").textContent = avisos.join(" ") + " El resto de la página se ve igual."; $("error").classList.remove("hidden"); }
-        jugadores = prepararTrayectoria(filasTr, datosJde);
+        // Sin la licencia de «Resultados JDN» la RLS devuelve la tabla vacía:
+        // no es un error, solo no se muestran los resultados de los JDN.
+        let filasJdn = [];
+        try { filasJdn = await leerResultadosJdn(); } catch (e) {
+            avisos.push("No se pudieron leer los resultados de los JDN: " + (e.message || e) + ".");
+        }
+        jugadores = prepararTrayectoria(filasTr, datosJde, indiceJdn(filasJdn));
         armarFiltrosTrayectoria();
         pintarTrayectoria();
         if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });

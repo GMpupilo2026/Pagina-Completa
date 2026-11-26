@@ -222,14 +222,16 @@
         const cab = el("div", { class: "flex items-start gap-2" });
         if (tablero) cab.append(el("span", { class: "font-bold text-brand-800 dark:text-white tabular-nums w-7 shrink-0" }, "T" + tablero));
         const cuerpo = el("div", { class: "flex-1 min-w-0" },
-            // El nombre lleva a su historial en los torneos estudiantiles (lo
-            // arma js/jdn-proyeccion.js solo cuando hay UNA persona con ese nombre).
-            j.historial
-                ? el("a", { href: j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: "Su historial en los torneos estudiantiles" }, j.nombre)
+            // El nombre lleva a su ficha en «Resultados JDN» (o, si no se le
+            // encontró ahí, a su historial estudiantil); debajo, lo que jugó en
+            // los JDN del último ciclo. Lo arma js/jdn-proyeccion.js.
+            (j.fichaJdn || j.historial)
+                ? el("a", { href: j.fichaJdn || j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: j.fichaJdn ? "Su ficha en Resultados JDN" : "Su historial en los torneos estudiantiles" }, j.nombre)
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
             el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
             elos(j),
-            j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, j.resumenHistorial) : null);
+            ...(j.jdn2026 && j.jdn2026.length ? j.jdn2026 : (j.jdn2025 || [])).map((t) => el("span", { class: "block text-xs text-brand-700 dark:text-brand-200" }, t)),
+            j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, "Estudiantiles · " + j.resumenHistorial) : null);
         cab.append(cuerpo);
         if (tablero) {
             const btn = (txt, paso, etiqueta, apagado) => {
@@ -354,9 +356,11 @@
         const datos = (j) => [j.nombre, { texto: j.identificacion }, j.oficial ? "Oficial 2027" : "Posible 2027",
             j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
             j.comite_2026 || "", j.equipo_2026 || "", traslado(j), j.cambia ? "Sí" : "No", j.lichess || "", j.chesscom || "",
-            j.resumenHistorial || "", j.historial ? new URL(j.historial, location.href).href : ""];
+            j.resumenHistorial || "", j.historial ? new URL(j.historial, location.href).href : "",
+            (j.jdn2025 || []).join(" | "), (j.jdn2026 || []).join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : ""];
         const cabDatos = ["Jugador", "Cédula", "Situación", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz",
-            "Comité 2026", "Equipo 2026", "Pase o no convocatoria", "Cambia de comité", "Lichess", "Chess.com", "Torneos estudiantiles 2026", "Historial"];
+            "Comité 2026", "Equipo 2026", "Pase o no convocatoria", "Cambia de comité", "Lichess", "Chess.com", "Torneos estudiantiles 2026", "Historial",
+            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN"];
         const ranking = [], equipos = [], individuales = [];
         for (const G of grupos) {
             G.equipos.forEach((e, i) => {
