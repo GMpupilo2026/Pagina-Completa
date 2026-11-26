@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261126013843
+# al-dia-con: 20261126164226
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -205,6 +205,7 @@ tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_tareas  rls=true
+tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_historial  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
@@ -2228,6 +2229,13 @@ columna  metropolitano_tareas.plataforma  boolean
 columna  metropolitano_tareas.responsable_id  uuid
 columna  metropolitano_tareas.seccion  text
 columna  metropolitano_tareas.titulo  text
+columna  metropolitano_tareas_adjuntos.bytes  integer
+columna  metropolitano_tareas_adjuntos.id  bigint
+columna  metropolitano_tareas_adjuntos.nombre  text
+columna  metropolitano_tareas_adjuntos.ruta  text
+columna  metropolitano_tareas_adjuntos.subido_en  timestamp with time zone
+columna  metropolitano_tareas_adjuntos.subido_por  uuid
+columna  metropolitano_tareas_adjuntos.tarea_id  text
 columna  metropolitano_tareas_historial.accion  text
 columna  metropolitano_tareas_historial.detalle  text
 columna  metropolitano_tareas_historial.en  timestamp with time zone
@@ -3886,6 +3894,8 @@ funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_has
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
 funcion  mes_es(d date)  invoker  anon=true  auth=true
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
+funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
+funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
@@ -3914,6 +3924,7 @@ funcion  metropolitano_org_avance(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
+funcion  metropolitano_org_inscritos()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio numeric, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
@@ -4556,6 +4567,7 @@ politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
+politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
@@ -5484,6 +5496,9 @@ indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
+indice  metropolitano_tareas_adjuntos  metropolitano_adjuntos_tarea
+indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_pkey
+indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_ruta_key
 indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
@@ -6693,6 +6708,7 @@ grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
+grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT

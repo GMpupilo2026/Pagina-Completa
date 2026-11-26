@@ -27,10 +27,14 @@
 
   let tareas = [];
   let historial = [];
+  let adjuntos = [];       // los archivos de cada tarea (bucket metropolitano-organizacion)
+  let inscritos = [];      // jugadores por torneo (metropolitano_org_inscritos)
+  const BUCKET = "metropolitano-organizacion";
   let gente = {};          // id -> { nombre, coordina, es_admin, en_equipo, yo }
   let yo = null, coordino = false, soyAdmin = false;
   let filtro = "todo";
-  const abiertas = { nota: new Set(), hist: new Set(), editar: new Set(), otros: new Set() };
+  const abiertas = { nota: new Set(), hist: new Set(), editar: new Set(), otros: new Set(), adj: new Set() };
+  let subiendo = false;
   const seccionesCerradas = new Set();
 
   /* A quién de AFUERA del equipo le corresponde una tarea: solo un registro
@@ -66,14 +70,19 @@
 
   /* ---------------------------------------------------------------- datos */
   async function cargar() {
-    const [r1, r2, r3] = await Promise.all([
+    const [r1, r2, r3, r4, r5] = await Promise.all([
       window.sb.rpc("metropolitano_equipo_ver"),
       window.sb.from("metropolitano_tareas").select("*").eq("activa", true).order("orden").range(0, 999),
       window.sb.from("metropolitano_tareas_historial").select("*").order("en", { ascending: false }).range(0, 999),
+      window.sb.from("metropolitano_tareas_adjuntos").select("*").order("subido_en").range(0, 999),
+      window.sb.rpc("metropolitano_org_inscritos"),
     ]);
     if (r1.error) throw r1.error;
     if (r2.error) throw r2.error;
     if (r3.error) throw r3.error;
+    // Los archivos y los inscritos no tumban la página: sin ellos, se ve el resto.
+    adjuntos = r4.error ? [] : r4.data || [];
+    inscritos = r5.error ? [] : r5.data || [];
     gente = {};
     (r1.data || []).forEach((p) => { gente[p.persona_id] = p; if (p.yo) yo = p.persona_id; });
     tareas = r2.data || [];
@@ -133,6 +142,7 @@
     pintarLista();
     pintarEquipo();
     pintarExternos();
+    pintarInscritos();
     pintarActividad();
     if (foco && $(foco)) $(foco).focus();
   }
@@ -233,6 +243,8 @@
     chips.append(el("span", "mo-chip" + (u ? " " + u : ""), t.hecho ? "Hecha" : textoFecha(t)));
     if (t.plataforma) chips.append(el("span", "mo-chip plataforma", "En la plataforma"));
     if (t.externo) chips.append(el("span", "mo-chip externo", "Le corresponde a: " + nombreExterno(t)));
+    const archivos = adjuntos.filter((a) => a.tarea_id === t.id);
+    if (archivos.length) chips.append(el("span", "mo-chip adjuntos", "📎 " + archivos.length + (archivos.length === 1 ? " archivo" : " archivos")));
     chips.append(el("span", "mo-chip responsable", t.responsable_id ? "Responsable: " + nombre(t.responsable_id) + (t.responsable_id === yo ? " (tú)" : "") : "Sin responsable"));
     cuerpo.append(chips);
     if (t.hecho && t.hecho_por) cuerpo.append(el("p", "mo-quien", "✓ La marcó " + nombre(t.hecho_por) + " el " + H.fechaHora(t.hecho_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
@@ -278,6 +290,9 @@
     const bNota = boton(abiertas.nota.has(t.id) ? "Cerrar la nota" : t.nota ? "Cambiar la nota" : "Escribir una nota", null, () => alternar("nota", t.id));
     bNota.id = "bn-" + t.id; bNota.setAttribute("aria-expanded", String(abiertas.nota.has(t.id)));
     acc.append(bNota);
+    const bAdj = boton(abiertas.adj.has(t.id) ? "Cerrar los archivos" : "Archivos (" + archivos.length + ")", null, () => alternar("adj", t.id));
+    bAdj.id = "ba-" + t.id; bAdj.setAttribute("aria-expanded", String(abiertas.adj.has(t.id)));
+    acc.append(bAdj);
     const suyos = historial.filter((h) => h.tarea_id === t.id);
     const bHist = boton(abiertas.hist.has(t.id) ? "Cerrar el historial" : "Historial (" + suyos.length + ")", null, () => alternar("hist", t.id));
     bHist.id = "bh-" + t.id; bHist.setAttribute("aria-expanded", String(abiertas.hist.has(t.id)));
@@ -291,6 +306,7 @@
 
     if (coordino && abiertas.otros.has(t.id)) cuerpo.append(formOtros(t));
     if (abiertas.nota.has(t.id)) cuerpo.append(formNota(t));
+    if (abiertas.adj.has(t.id)) cuerpo.append(listaAdjuntos(t, archivos));
     if (abiertas.hist.has(t.id)) cuerpo.append(listaHistorial(suyos, false));
     if (abiertas.editar.has(t.id)) cuerpo.append(formTarea(t));
 
@@ -329,6 +345,77 @@
     return f;
   }
 
+  /* Los archivos de una tarea: cada uno con quién lo subió y cuándo, para
+     abrirlo o descargarlo (se enseña como blob:, js/adjuntos.js), y «Quitar»
+     para quien lo subió o quien coordina. Abajo, para adjuntar más: foto, PDF,
+     Word o Excel de hasta 10 MB (la foto del celular se achica antes). */
+  const bajar = async (ruta) => { const { data, error } = await window.sb.storage.from(BUCKET).download(ruta); if (error) throw error; return data; };
+  function listaAdjuntos(t, archivos) {
+    const caja = el("div", "mo-adjuntos");
+    if (!archivos.length) caja.append(el("p", "mo-persona-dato", "Todavía no tiene archivos."));
+    const ul = el("ul", "mo-adj-lista");
+    archivos.forEach((a) => {
+      const li = el("li", "mo-adj");
+      li.append(window.Adjuntos.celda([a.ruta], bajar, t.titulo));
+      const dato = el("div", "mo-adj-dato");
+      dato.append(el("span", "mo-adj-nombre", a.nombre),
+        el("span", "mo-cuando", "Lo subió " + nombre(a.subido_por) + " el " + H.fechaHora(a.subido_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })));
+      if (a.subido_por === yo || coordino) {
+        const q = boton("Quitar", "mo-enlace mo-peligro", async () => {
+          const ok = await window.Avisos.confirmar("«" + a.nombre + "» deja de estar en la tarea y se borra.", { titulo: "Quitar el archivo", aceptar: "Quitar el archivo", peligro: true });
+          if (!ok) return;
+          const { data: ruta, error } = await window.sb.rpc("metropolitano_adjunto_quitar", { p_id: a.id });
+          if (error) { window.Avisos.avisar(error.message, { tipo: "error" }); return; }
+          await window.sb.storage.from(BUCKET).remove([ruta]);
+          try { await cargar(); } catch (e) { /* se pinta lo que hay */ }
+          pintar();
+          $("estado").textContent = "Archivo quitado.";
+        });
+        q.setAttribute("aria-label", "Quitar el archivo " + a.nombre);
+        dato.append(q);
+      }
+      li.append(dato);
+      ul.append(li);
+    });
+    caja.append(ul);
+    const id = "adj-" + t.id;
+    const lab = el("label", "mo-adj-subir");
+    lab.htmlFor = id;
+    lab.append(el("span", null, "📎 Adjuntar una foto o un documento"));
+    const inp = el("input"); inp.type = "file"; inp.id = id; inp.multiple = true; inp.accept = window.Adjuntos.aceptar(false);
+    inp.className = "mo-adj-input";
+    inp.addEventListener("change", () => subirArchivos(t, [...inp.files]));
+    lab.append(inp);
+    caja.append(lab, el("p", "mo-persona-dato", "Foto, PDF, Word o Excel, de 10 MB como máximo. Los ve todo el equipo."));
+    return caja;
+  }
+
+  async function subirArchivos(t, lista) {
+    if (!lista.length) return;
+    subiendo = true;
+    let listos = 0;
+    for (const archivo of lista) {
+      $("estado").textContent = "Subiendo «" + archivo.name + "»…";
+      try {
+        const p = await window.Adjuntos.preparar(archivo, false);
+        const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+        const ruta = t.id + "/" + id + "/" + p.nombre;
+        const st = window.sb.storage.from(BUCKET);
+        const up = await st.upload(ruta, p.blob, { contentType: p.tipo, upsert: false });
+        if (up.error) throw new Error("No se pudo subir «" + archivo.name + "»: " + up.error.message);
+        const { error } = await window.sb.rpc("metropolitano_adjunto_agregar", { p_tarea: t.id, p_ruta: ruta, p_bytes: p.blob.size });
+        if (error) { await st.remove([ruta]); throw new Error(error.message); }
+        listos += 1;
+      } catch (e) {
+        window.Avisos.avisar(e.message || "No se pudo subir el archivo.", { tipo: "error" });
+      }
+    }
+    subiendo = false;
+    try { await cargar(); } catch (e) { /* se pinta lo que hay */ }
+    pintar();
+    $("estado").textContent = listos ? (listos === 1 ? "Archivo adjuntado. Lo ve todo el equipo." : listos + " archivos adjuntados. Los ve todo el equipo.") : "";
+  }
+
   function formNota(t) {
     const f = el("form", "mo-form");
     const ta = el("textarea", "mo-caja"); ta.id = "nota-" + t.id; ta.rows = 3; ta.maxLength = 1000; ta.value = t.nota || "";
@@ -346,10 +433,11 @@
 
   const VERBO = { creo: "creó la tarea", marco: "la marcó como hecha", desmarco: "la volvió a dejar pendiente", asigno: "se la asignó a", solto: "la dejó sin responsable",
     tomo: "se encargó de ella", nota: "escribió una nota", edito: "la editó", archivo: "la archivó", reactivo: "la volvió a activar",
-    externo: "anotó que le corresponde a" };
+    externo: "anotó que le corresponde a", adjunto: "adjuntó", quito_adjunto: "quitó el archivo" };
   // Lo que va después del verbo: a quién se asignó o a quién de afuera le corresponde.
   function complemento(h) {
     if (h.accion === "asigno" && h.detalle) return " " + h.detalle;
+    if ((h.accion === "adjunto" || h.accion === "quito_adjunto") && h.detalle) return " «" + h.detalle + "»";
     if (h.accion === "externo") return h.detalle === "(nadie de afuera)" ? "" : " " + h.detalle;
     return "";
   }
@@ -535,6 +623,32 @@
     });
   }
 
+  /* «Inscritos»: los jugadores que pagan en cada torneo contra los que hacen
+     falta para cubrir sus premios (MetropolitanoReglas.coberturaPremios, la
+     misma cuenta que la lista de inscritos). Rojo mientras falten, verde al
+     llegar, y siempre escrito. La lista con nombres es de administración. */
+  function pintarInscritos() {
+    const ul = $("inscritos-torneos"); ul.textContent = "";
+    const R = window.MetropolitanoReglas;
+    if (!inscritos.length) { ul.append(el("li", "mo-persona-dato", "No se pudieron leer los inscritos.")); return; }
+    ["A", "B", "U14", "BLITZ"].forEach((tor) => {
+      const x = inscritos.find((i) => i.torneo === tor) || { jugadores: 0, pagan: 0, verificados: 0 };
+      const c = R.coberturaPremios(tor, x.pagan);
+      const premios = R.dinero(c.premios).replace(".00", "");
+      const li = el("li", "mo-ins " + (c.cubierto ? "cubierto" : "faltan"));
+      li.dataset.torneo = tor;
+      const f1 = el("p", "mo-area-fila");
+      f1.append(el("span", null, R.TORNEOS[tor].nombre), el("span", "mo-cuenta", c.pagan + " de " + c.minimo));
+      const mini = el("div", "mo-mini"), lleno = el("i");
+      mini.setAttribute("role", "progressbar"); mini.setAttribute("aria-valuemin", "0"); mini.setAttribute("aria-valuemax", String(c.minimo)); mini.setAttribute("aria-valuenow", String(Math.min(c.pagan, c.minimo)));
+      mini.setAttribute("aria-label", R.TORNEOS[tor].nombre + ": " + c.pagan + " de " + c.minimo + " jugadores que pagan");
+      lleno.style.width = c.pct + "%"; mini.append(lleno);
+      const estado = el("p", "mo-ins-estado", c.cubierto ? "✓ Premios cubiertos (" + premios + ")" : "Faltan " + c.faltan + " para cubrir " + premios + " en premios");
+      li.append(f1, mini, estado, el("p", "mo-persona-dato", x.verificados + " con el pago verificado" + (x.jugadores !== x.pagan ? " · " + (x.jugadores - x.pagan) + " titulado(s) gratis" : "")));
+      ul.append(li);
+    });
+  }
+
   function pintarActividad() {
     const ol = $("actividad"); ol.textContent = "";
     ol.append(...listaHistorial(historial.slice(0, 25), true).childNodes);
@@ -549,7 +663,7 @@
 
   function escribiendo() {
     const a = document.activeElement;
-    return (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.type !== "checkbox") || abiertas.nota.size || abiertas.editar.size || !$("form-nueva").classList.contains("hidden");
+    return (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && a.type !== "checkbox") || subiendo || abiertas.adj.size || abiertas.nota.size || abiertas.editar.size || !$("form-nueva").classList.contains("hidden");
   }
 
   async function iniciar() {
@@ -587,6 +701,7 @@
       $("form-equipo").addEventListener("submit", (e) => e.preventDefault());
       $("buscar-persona").addEventListener("input", () => { clearTimeout(tBusca); tBusca = setTimeout(buscarPersona, 300); });
       $("compartir").classList.remove("hidden");
+      $("inscritos-enlace").classList.remove("hidden");
       pintarEnlaces();
       $("form-enlace").addEventListener("submit", async (e) => {
         e.preventDefault();

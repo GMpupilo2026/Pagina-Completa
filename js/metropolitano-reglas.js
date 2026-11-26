@@ -222,13 +222,26 @@
     return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos };
   }
 
+  /* Cuántos jugadores que PAGAN hacen falta en cada torneo para cubrir sus
+     premios con las inscripciones: lo que reparte, entre lo que cuesta
+     inscribirse (el precio normal), hacia arriba. Los GM, IM y WGM no cuentan:
+     juegan gratis. Lo usan los inscritos y la checklist de la organización.
+     `pagan` es cuántos van; devuelve { premios, minimo, pagan, faltan,
+     cubierto, pct }. */
+  function coberturaPremios(torneo, pagan) {
+    const premios = PREMIOS[torneo].reduce((s, p) => s + p[1], 0);
+    const minimo = Math.ceil(premios / TORNEOS[torneo].usd);
+    const n = Math.max(0, Number(pagan) || 0);
+    return { premios, minimo, pagan: n, faltan: Math.max(0, minimo - n), cubierto: n >= minimo, pct: Math.min(100, Math.round((n / minimo) * 100)) };
+  }
+
   const dinero = (usd) => "$" + usd.toFixed(2);
   const colones = (crc) => "₡" + crc.toLocaleString("es-CR");
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS,
-    edad, elegibles, abierto, precio, dinero, colones,
+    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios,
   };
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
