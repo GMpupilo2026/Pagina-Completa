@@ -101,6 +101,11 @@ const FUNCIONES = {
   // dispara pg_cron). Su lector de las dos páginas es compartido con
   // pareo-elo-nacional. Ver su cabecera.
   "elo-fide": ["ajedrezcostarica.ts"],
+  // Los confirmados 2027 de la proyección JDN, cada día a las 5 p. m.
+  // (verify_jwt en false: la dispara pg_cron con el secreto). Su cambios.ts
+  // es suyo; el Elo de alguien nuevo lo lee con el lector de
+  // ajedrezcostarica.com de elo-fide. Ver su cabecera.
+  "jdn-2027-diario": ["ajedrezcostarica.ts"],
   // El robo de puntos al perder una partida ganada (verify_jwt en false: la
   // dispara el trigger de game_rooms). Su calculo.ts es suyo. Ver su cabecera.
   "partida-fin": [],

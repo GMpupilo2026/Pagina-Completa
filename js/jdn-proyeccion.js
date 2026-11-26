@@ -579,6 +579,29 @@
         $("volver").addEventListener("click", () => elegir(""));
     }
 
+    /* La última puesta al día de los confirmados 2027: la Edge Function
+       jdn-2027-diario corre todos los días a las 5 p. m. (pg_cron) y deja su
+       fila en jdn_actualizaciones. Se dice cuándo, cuántos atletas trajo el
+       informe del ICODER y qué cambió; si falló, el error. */
+    async function pintarActualizacion() {
+        const p = $("act-2027");
+        const { data, error } = await sb.from("jdn_actualizaciones")
+            .select("cuando,atletas,nuevos,cambios,quitados,sin_quitar,error")
+            .order("cuando", { ascending: false }).limit(1);
+        if (error) return;
+        const f = data && data[0];
+        const cuando = (x) => HoraCR.fecha(x, { day: "numeric", month: "long" }) + ", " + HoraCR.hora(x);
+        if (!f) { p.textContent = "Los confirmados 2027 se ponen al día solos todos los días a las 5 p. m., con el informe de inscripciones del ICODER."; return; }
+        if (f.error) { p.textContent = `La puesta al día de los confirmados 2027 del ${cuando(f.cuando)} falló: ${f.error}. Se vuelve a intentar todos los días a las 5 p. m.`; return; }
+        const nombres = (l) => l.map((x) => x.nombre + (x.comite ? ` (${x.comite})` : "")).join(", ");
+        const partes = [];
+        if (f.nuevos.length) partes.push(`entr${f.nuevos.length === 1 ? "ó" : "aron"} ${nombres(f.nuevos)}`);
+        if (f.cambios.length) partes.push(`cambi${f.cambios.length === 1 ? "ó algo de" : "aron datos de"} ${f.cambios.map((x) => x.nombre).join(", ")}`);
+        if (f.quitados.length) partes.push(`ya no ${f.quitados.length === 1 ? "sale" : "salen"} ${nombres(f.quitados)}`);
+        if (f.sin_quitar) partes.push(`${f.sin_quitar} ya no salían, pero el informe venía muy corto y no se quitó a nadie`);
+        p.textContent = `Confirmados 2027 puestos al día el ${cuando(f.cuando)} (${f.atletas} atletas en el informe del ICODER): ${partes.length ? partes.join("; ") : "sin cambios"}. Se ponen al día solos todos los días a las 5 p. m.`;
+    }
+
     async function init() {
         const { data: { session } } = await sb.auth.getSession();
         if (!session) { location.href = "login.html?next=jdn-proyeccion.html"; return; }
@@ -593,6 +616,7 @@
             return;
         }
         const avisos = [];
+        pintarActualizacion().catch(() => { /* sin la línea, la página sigue */ });
         let datosJde = null;
         try { datosJde = await JdeDatos.cargar(); } catch (e) {
             avisos.push("No se pudo cruzar con la actividad de chess-results en 2026: " + (e.message || e) + ".");

@@ -169,6 +169,10 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
           data = null;
         } else data = window.__analisis.slice().sort((a, b) => b.actualizado.localeCompare(a.actualizado)).slice(q._desde, q._hasta + 1).map((x) => Object.assign({}, x));
       }
+      if (tabla === "jdn_actualizaciones") {
+        // La última puesta al día de los confirmados 2027 (jdn-2027-diario).
+        data = LICENCIA ? [{ cuando: "2026-11-26T23:00:30Z", atletas: 34, nuevos: [{ nombre: "Eli Prueba Cinco", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", elo: null }], cambios: [{ nombre: "Leo Prueba Dos" }], quitados: [], sin_quitar: 0, error: null }] : [];
+      }
       if (tabla === "jdn_inscripciones") {
         window.__pedidos.push("jdn_inscripciones " + q._desde);
         data = LICENCIA ? FILAS.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
@@ -451,6 +455,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
         await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);
     await p.keyboard.press("Escape");
 
+    igual("arriba dice cuándo se pusieron al día los confirmados 2027 (en hora de Costa Rica) y qué cambió",
+        await p.$eval("#act-2027", (e) => e.textContent),
+        "Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas en el informe del ICODER): entró Eli Prueba Cinco (Naranjo); cambió algo de Leo Prueba Dos. Se ponen al día solos todos los días a las 5 p. m.");
     // ---- Mis análisis (js/jdn-analisis.js) ----
     console.log("\n=== Mis análisis ===");
     igual("«Posibles equipos 2027» va primero, después «Mis análisis» y luego los jugadores",

@@ -15512,6 +15512,24 @@ El dueño mandó una captura de la tabla, donde la fila de un jugador se cortaba
 
 El 26/11 se volvió a sacar el informe de inscripciones de ajedrez de la eliminatoria 2027, el mismo del visor de reportes del ICODER que la vez anterior, leído en memoria. Hay 34 atletas en cinco comités: Alajuela 1, Escazú 9, León Cortés 4, Naranjo 9 y San José 11. Lo nuevo son dos de Escazú en U-12 individual. Se cargaron con su FIDE y su Elo nacional de la lista de noviembre. La cédula mal escrita de Naranjo (con un cero de más) sigue unida a la persona de siempre, como se explicó arriba.
 
+### Los confirmados 2027 se ponen al día solos
+
+El dueño lo pidió así: «volver a actualizar la lista de 2027 confirmados todos los días a las 5 p. m. hora Costa Rica».
+
+- **Quién lo hace:** pg_cron `jdn-2027-diario` (`0 23 * * *`, las 23:00 UTC son las 5 p. m. en Costa Rica) llama a `public.disparar_jdn_2027()`, y esta a la Edge Function `jdn-2027-diario` con el secreto `jdn_2027_secreto` de la bóveda. La función va con `verify_jwt` en false y compara ese secreto, como `clase-grabaciones-limpiar`. Se despliega sola al entrar a `main`. Migración `20261126201118`.
+- **De dónde lee:** el mismo informe del visor de reportes del ICODER que se leyó a mano (`InscriptionIBasic`, edición «ICODER 2027», ajedrez, etapa eliminatoria, todas las agrupaciones), bajado en CSV y leído en memoria.
+- **Qué cambia en `jdn_trayectoria`** (lo decide `planear()` en `cambios.ts`, que se prueba sin red):
+  - **Quien cambió de comité, categoría o estado:** se le actualiza.
+  - **Quien es nuevo:** se agrega con su nombre y su nacimiento. Si la lista nacional de ajedrezcostarica.com trae a UNA sola persona con las mismas palabras en el nombre, se agregan también su código FIDE y su Elo; si no, queda sin Elo, porque un Elo nunca se adivina.
+  - **Quien ya no sale:** se le quita la inscripción de 2027 y conserva lo de 2025 y 2026.
+- **Una persona se busca por la cédula**, y si no aparece, por el mismo nombre y la misma fecha de nacimiento. El ICODER escribe a veces la cédula con un cero de más, y así no se crea a la misma persona dos veces.
+- **El comité se escribe como ya está en la base** («León Cortes» del informe queda como «León Cortés»).
+- **Lo que no se hace nunca:**
+  - Si el informe no trae ningún atleta, o sus columnas cambiaron de orden, no se toca nada y se anota el error.
+  - Si trae menos del 80 % de los atletas que había, no se quita a nadie: es más probable que el informe saliera a medias que que se hayan ido tantos. Se anota a cuántos se habría quitado.
+- **La bitácora `jdn_actualizaciones`** guarda una fila por corrida: cuántos atletas trajo el informe, quién entró, a quién le cambió algo, a quién se le quitó, o el error. La escribe solo la función con la service role; la leen quienes tienen la licencia. La página la muestra arriba: «Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas…): entró…».
+- Lo comprueban `verificar-jdn-2027-diario.js` (el CSV y el plan) y `verificar-jdn-proyeccion.js` (la línea de la página). Para probar el primero se quitó la regla del 80 %, y saltó.
+
 ## Juegos Estudiantiles MEP, modo árbitro
 
 `jde-arbitro.html` arma cada fase de los Juegos Deportivos Estudiantiles
