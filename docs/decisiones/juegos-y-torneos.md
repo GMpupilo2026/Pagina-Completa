@@ -15380,11 +15380,36 @@ de torneos, sin librería):
 
 ### El historial de cada jugador
 
-En «Jugadores 2025–2027» y en las tarjetas de los equipos, el nombre de cada
-jugador lleva a su `historial-jugador.html` (todos sus torneos estudiantiles de
-chess-results, con sus partidas desde 2024), y debajo dice lo de 2026: cuántos
-torneos y cuántos puntos de cuántas rondas. El Excel trae las mismas columnas
-y el enlace.
+En «Jugadores 2025–2027» y en las tarjetas de los equipos, debajo del nombre
+va un enlace a su `historial-jugador.html` (todos sus torneos estudiantiles de
+chess-results, con sus partidas desde 2024) con lo de 2026: cuántos torneos y
+cuántos puntos de cuántas rondas. El Excel trae las mismas columnas y el
+enlace.
+
+**Lo estudiantil no es lo de los JDN.** La primera versión enlazaba solo eso
+y el dueño lo vio enseguida: a la mayoría le salía que no había jugado, porque
+los JDE son otra competencia. Lo que se pedía era lo de los JDN mismos, y eso
+ya estaba en la base: `jdn_jugadores`, los torneos de chess-results de las
+eliminatorias y finales que lee «Resultados JDN por comité». Ahora:
+
+- **Debajo del comité de cada año va lo que jugó en los JDN de ese ciclo**:
+  el informe «2025» es la edición Guanacaste 2024 (eliminatoria `2024-E` y
+  final `2024-F`) y el «2026» la de Limón 2026 (eliminatoria `2025-E` y final
+  `2026-F`). Cada torneo en una línea: eliminatoria o final con su ritmo,
+  individual o el equipo con su tablero, puntos de partidas y Elo medio de sus
+  rivales. Comprobado con los oficiales de 2027 en la base: 24 de 32 tienen
+  algo en esos cuatro torneos; los otros no salen en chess-results esos años.
+- **El nombre lleva a su ficha en `jdn-comites.html`** (`#~~j=<clave>`, que su
+  init ya lee): todas sus ediciones, partidas contra el Elo y su camino por
+  categorías. La clave es la misma `clave()` de `js/jdn-comites.js` (sin
+  tildes, minúscula, solo letras), para que la ficha lo encuentre.
+- **El cruce con el ICODER** pide que todas las palabras del nombre de
+  chess-results (al menos tres) estén en el del ICODER; la última puede venir
+  cortada («Christophe» por «Christopher»). Si varias claves cumplen, son
+  formas de escribir a la misma persona y se juntan.
+- **Licencia**: `jdn_jugadores` se lee con la de `jdn-comites`. Quien tenga
+  solo la de la proyección recibe la tabla vacía por la RLS y no ve esas
+  líneas ni el enlace (no es un error). No se amplió el permiso de la tabla.
 
 - **Sale de los mismos datos de «Ajedrez estudiantil»** que la página ya carga
   para «Activos 2026» (`js/jde-datos.js`), sin pedir nada más.

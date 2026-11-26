@@ -106,6 +106,13 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   const FILAS = ${JSON.stringify(FILAS)};
   const ELO = ${JSON.stringify(ELO)};
   const TRAY = ${JSON.stringify(TRAY)};
+  // jdn_jugadores (Resultados JDN): Leo en la eliminatoria 2025 y Lía en la
+  // final 2024; uno de 2019, que la página no pide, no debe salir.
+  const JDNJ = [
+    { edicion: "2025-E", codigo: "Z2-U16-IA", tnr: 1, equipo: null, tablero: null, nombre: "Prueba Dos, Leo", elo: 1700, partidas: 7, puntos: "4.5", elo_rivales: 1600 },
+    { edicion: "2024-F", codigo: "C-U16-IF", tnr: 2, equipo: null, tablero: null, nombre: "Prueba Uno, Lia", elo: 1500, partidas: 6, puntos: "3.0", elo_rivales: 1550 },
+    { edicion: "2019-E", codigo: "Z2-U12-IA", tnr: 3, equipo: null, tablero: null, nombre: "Prueba Uno, Lia", elo: 1400, partidas: 7, puntos: "7.0", elo_rivales: 1400 },
+  ];
   const LICENCIA = ${tieneLicencia ? "true" : "false"};
   window.__pedidos = [];
   // jdn_equipos_plan de verdad: el upsert junta por identificación y el
@@ -115,7 +122,8 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   function respuesta(data, error) { return Promise.resolve({ data, error: error || null }); }
   function consulta(tabla) {
     const q = { _tabla: tabla, _desde: 0, _hasta: 999, _filtros: [] };
-    ["select", "order", "in", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    ["select", "order", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    q.in = (c, v) => { q._in = Object.assign(q._in || {}, { [c]: v }); return q; };
     q.eq = (c, v) => { q._filtros.push([c, v]); return q; };
     q.upsert = (filas) => { q._upsert = filas; return q; };
     q.delete = () => { q._borrar = true; return q; };
@@ -140,6 +148,11 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       if (tabla === "elo_nacional_activos") {
         window.__pedidos.push("elo_nacional_activos " + q._desde);
         data = LICENCIA ? ELO.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
+      }
+      if (tabla === "jdn_jugadores") {
+        // Filtra de verdad por el in("edicion", …) que pide la página.
+        const eds = q._in && q._in.edicion;
+        data = LICENCIA ? JDNJ.filter((f) => !eds || eds.includes(f.edicion)).slice(q._desde, q._hasta + 1) : [];
       }
       if (tabla === "jdn_trayectoria") {
         window.__pedidos.push("jdn_trayectoria " + q._desde);
@@ -249,12 +262,20 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
         [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
         [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
-    igual("el nombre de Leo lleva a su historial y dice lo de 2026; Lía (sin torneos estudiantiles) no enlaza",
+    igual("Leo: el nombre lleva a su ficha en Resultados JDN y, aparte, a su historial estudiantil con lo de 2026",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
-            const a = fila("Leo").cells[0].querySelector("a");
-            return [a && a.getAttribute("href"), /2026: 1 torneo · 4 de 5 puntos \(80 %\)/.test(fila("Leo").cells[0].textContent), !!fila("Lía").cells[0].querySelector("a")];
-        }), ["historial-jugador.html?j=prueba%20dos%20leo", true, false]);
+            const as = [...fila("Leo").cells[0].querySelectorAll("a")];
+            return [as.map((a) => a.getAttribute("href")), /Estudiantiles · 2026: 1 torneo · 4 de 5 puntos \(80 %\)/.test(fila("Leo").cells[0].textContent)];
+        }), [["jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"], true]);
+    igual("lo que jugó en los JDN va debajo del comité de su ciclo: la eliminatoria 2025 en 2026 (Leo) y la final 2024 en 2025 (Lía, «Lia» sin tilde en chess-results)",
+        await p.evaluate(() => {
+            const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
+            return [/Eliminatoria 2025: individual · 4,5 de 7 · rivales 1600/.test(fila("Leo").cells[3].textContent),
+                /Final clásico 2024: individual femenino · 3 de 6/.test(fila("Lía").cells[2].textContent),
+                /Final|Eliminatoria/.test(fila("Lía").cells[3].textContent),
+                !!fila("Mía").cells[0].querySelector("a")];
+        }), [true, true, false, false]);
     igual("el usuario de Lichess enlaza a su perfil",
         await p.$eval("#tabla-trayectoria a[href*='lichess']", (a) => a.getAttribute("href")), "https://lichess.org/@/lia_prueba");
     await filtrar("tr-equipo", "Desamparados");
