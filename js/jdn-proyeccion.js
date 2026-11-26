@@ -100,6 +100,42 @@
         return { activo: !!conTorneo2026, clave: (conTorneo2026 || candidatos[0] || {}).clave || null };
     }
 
+    /* El historial de un jugador de los JDN en «Ajedrez estudiantil»
+       (historial-jugador.html): todos los torneos de chess-results que jugó y
+       lo de 2026 resumido. Más estricto que activoEn2026, porque acá se
+       enlaza a una persona: todas las palabras del nombre de chess-results
+       (al menos tres) tienen que estar en el del ICODER, o los dos nombres ser
+       iguales, y tiene que haber UNA sola persona así. Con dos que se llaman
+       igual no se enlaza a ninguna: mandar al historial de otro es peor que
+       no mandar. */
+    const ANIO_HISTORIAL = 2026;
+    function historialDe(nombre, datosJde) {
+        if (!datosJde) return null;
+        const partes = JdeDatos.normalizar(nombre).split(" ").filter(Boolean);
+        if (partes.length < 2) return null;
+        const mias = new Set(partes);
+        const cands = datosJde.jugadores.filter((j) => {
+            if (!j.part.length) return false;
+            const w = j.clave.split(" ").filter(Boolean);
+            const iguales = w.length === mias.size && w.every((x) => mias.has(x));
+            return iguales || (w.length >= 3 && w.every((x) => mias.has(x)));
+        });
+        if (cands.length !== 1) return cands.length ? { varios: cands.length } : null;
+        const j = cands[0];
+        const del = j.part.filter((p) => p.torneo.anio === ANIO_HISTORIAL);
+        let puntos = 0, rondas = 0;
+        for (const p of del) if (p.puntos != null && p.torneo.rondas) { puntos += p.puntos; rondas += p.torneo.rondas; }
+        return { clave: j.clave, torneos: del.length, total: j.part.length, puntos, rondas };
+    }
+    const decimal = (n) => n.toLocaleString("es-CR", { maximumFractionDigits: 1 });
+    function resumenHistorial(h) {
+        if (!h) return "";
+        if (h.varios) return `Hay ${h.varios} personas con ese nombre en los torneos estudiantiles`;
+        if (!h.torneos) return `Sin torneos estudiantiles en ${ANIO_HISTORIAL} (${h.total} antes)`;
+        return `${ANIO_HISTORIAL}: ${h.torneos} torneo${h.torneos === 1 ? "" : "s"}` + (h.rondas ? ` · ${decimal(h.puntos)} de ${h.rondas} puntos (${Math.round(100 * h.puntos / h.rondas)} %)` : "");
+    }
+    const enlaceHistorial = (h) => (h && h.clave ? "historial-jugador.html?j=" + encodeURIComponent(h.clave) : null);
+
     function el(tag, attrs, ...hijos) {
         const e = document.createElement(tag);
         for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") e.className = v; else e.setAttribute(k, v); }
@@ -233,8 +269,9 @@
 
     let jugadores = [];
 
-    function prepararTrayectoria(filas) {
+    function prepararTrayectoria(filas, datosJde) {
         return filas.map((f) => {
+            const hist = historialDe(f.nombre, datosJde);
             const edad = edadEn(ANIO, f.nacimiento);
             const natural = categoriaPorEdad(edad);
             const oficial = !!f.comite_2027;
@@ -246,6 +283,7 @@
                 cambia: new Set(comites).size > 1,
                 comites: new Set(comites),
                 traslado: [f.estado_2025, f.estado_2026].some((e) => e === "PASE CANTONAL" || e === "NO CONVOCATORIA"),
+                hist, historial: enlaceHistorial(hist), resumenHistorial: resumenHistorial(hist),
             };
         });
     }
@@ -272,14 +310,17 @@
     function bajarTrayectoria() {
         const cab = ["Jugador", "Cédula", "Nacimiento", "Edad en 2027", "Situación 2027", "Categoría 2027", "Puede subir a",
             "Comité 2025", "Categorías 2025", "Estado 2025", "Comité 2026", "Categorías 2026", "Equipo 2026", "Rama 2026", "Estado 2026",
-            "Comité 2027", "Estado 2027", "Cambia de comité", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz", "Lichess", "Chess.com"];
+            "Comité 2027", "Estado 2027", "Cambia de comité", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz", "Lichess", "Chess.com",
+            "Torneos estudiantiles 2026", "Puntos 2026", "Rondas 2026", "Historial"];
         const filas = visibles.map((j) => [
             j.nombre, { texto: j.identificacion }, fechaCorta(j.nacimiento), j.edad, situacion(j), categoria2027(j), (!j.oficial && siguiente(j.natural)) || "",
             j.comite_2025 || "", (j.categorias_2025 || []).join(", "), j.estado_2025 || "",
             j.comite_2026 || "", (j.categorias_2026 || []).join(", "), j.equipo_2026 || "", j.rama || "", j.estado_2026 || "",
             j.comite_2027 || "", ESTADOS_2027[j.estado_2027] || j.estado_2027 || "", j.cambia ? "Sí" : "No",
             j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
-            j.lichess || "", j.chesscom || ""]);
+            j.lichess || "", j.chesscom || "",
+            j.hist && j.hist.clave ? j.hist.torneos : "", j.hist && j.hist.rondas ? decimal(j.hist.puntos) : "", j.hist && j.hist.rondas ? j.hist.rondas : "",
+            j.historial ? new URL(j.historial, location.href).href : ""]);
         TablaExcel.bajar("jdn-jugadores-2025-2027.xlsx", [{ nombre: "Jugadores 2025-2027", filas: [cab].concat(filas) }]);
     }
 
@@ -326,8 +367,12 @@
         const tb = document.querySelector("#tabla-trayectoria tbody");
         tb.replaceChildren();
         for (const j of vis) {
-            const nombre = el("td", { class: TD }, el("span", { class: "font-semibold" }, j.nombre),
-                el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, j.identificacion + " · " + fechaCorta(j.nacimiento)));
+            const nombre = el("td", { class: TD },
+                j.historial
+                    ? el("a", { href: j.historial, class: "font-semibold underline underline-offset-2 hover:no-underline", title: "Su historial en los torneos estudiantiles" }, j.nombre)
+                    : el("span", { class: "font-semibold" }, j.nombre),
+                el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, j.identificacion + " · " + fechaCorta(j.nacimiento)),
+                j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, j.resumenHistorial) : null);
             let catTexto;
             if (j.oficial) {
                 const sube = j.natural && j.categoria !== j.natural ? ` (le toca ${j.natural}, sube una)` : "";
@@ -414,7 +459,7 @@
             avisos.push("No se pudieron leer los jugadores de 2025 a 2027: " + (e.message || e) + ".");
         }
         if (avisos.length) { $("error").textContent = avisos.join(" ") + " El resto de la página se ve igual."; $("error").classList.remove("hidden"); }
-        jugadores = prepararTrayectoria(filasTr);
+        jugadores = prepararTrayectoria(filasTr, datosJde);
         armarFiltrosTrayectoria();
         pintarTrayectoria();
         if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });
