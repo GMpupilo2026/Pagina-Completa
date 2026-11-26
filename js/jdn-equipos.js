@@ -170,14 +170,17 @@
     }
 
     /* ---- Pintar ---- */
+    // «2025: San José · 2026: Turrialba, pase cantonal · 2027: Escazú»: con
+    // qué comité jugó cada año y si fue con pase cantonal o no convocatoria.
+    // Lo de sus torneos está en su ficha (se abre con el nombre).
     function detalle(j) {
         const partes = [];
-        partes.push(j.oficial ? "Oficial 2027" : "Posible");
-        if (j.equipo_2026 && j.comite_2026) partes.push(`Equipo ${j.equipo_2026} de ${j.comite_2026} en 2026`);
-        else if (j.comite_2026) partes.push(`${j.comite_2026} en 2026`);
-        else if (j.comite_2025) partes.push(`${j.comite_2025} en 2025`);
-        for (const [anio, est] of [["2025", j.estado_2025], ["2026", j.estado_2026]]) if (ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est)) partes.push(`${ESTADO_CORTO[est]} en ${anio}`);
-        if (j.cambia) partes.push("cambia de comité");
+        for (const [anio, comite, est] of [["2025", j.comite_2025, j.estado_2025], ["2026", j.comite_2026, j.estado_2026], ["2027", j.comite_2027, j.estado_2027]]) {
+            if (!comite) continue;
+            const traslado = ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est) ? ", " + ESTADO_CORTO[est] : "";
+            partes.push(`${anio}: ${comite}${traslado}`);
+        }
+        if (!j.oficial) partes.push("posible 2027");
         return partes.join(" · ");
     }
 
@@ -231,10 +234,7 @@
                 ? el("a", { href: j.fichaJdn || j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: j.fichaJdn ? "Su ficha en Resultados JDN" : "Su historial en los torneos estudiantiles" }, j.nombre)
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
             el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
-            elos(j),
-            j.resumenActividad ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-white" }, j.resumenActividad) : null,
-            ...(j.jdn2026 && j.jdn2026.length ? j.jdn2026 : (j.jdn2025 || [])).map((t) => el("span", { class: "block text-xs text-brand-700 dark:text-brand-200" }, t)),
-            j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, "Estudiantiles · " + j.resumenHistorial) : null);
+            elos(j));
         cab.append(cuerpo);
         if (tablero) {
             const btn = (txt, paso, etiqueta, apagado) => {
