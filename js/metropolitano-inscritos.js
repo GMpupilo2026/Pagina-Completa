@@ -69,14 +69,17 @@
     const datos = [
       ["Inscritos", act.length], ["Jugadores", n((x) => x.rol === "jugador")], ["Entrenadores", n((x) => x.rol === "entrenador")], ["Árbitros", n((x) => x.rol === "arbitro")],
       ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size],
-      ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", n((x) => x.clasico === "A")], ["Metropolitano B", n((x) => x.clasico === "B")],
-      ["U14", n((x) => x.clasico === "U14")], ["Blitz", n((x) => x.torneos.includes("BLITZ"))],
+      ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", { torneo: "A" }], ["Metropolitano B", { torneo: "B" }],
+      ["U14", { torneo: "U14" }], ["Blitz", { torneo: "BLITZ" }],
       ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
       ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
       ["De otro país", n((x) => !/^costa rica$/i.test(x.pais_residencia))], ["Menores de edad", n((x) => R.edad(x.nacimiento, R.INICIO) < 18)],
     ];
     const caja = $("cifras"); caja.textContent = "";
+    // Los jugadores de un torneo que pagan (los GM, IM y WGM juegan gratis).
+    const pagan = (t) => n((x) => x.rol === "jugador" && x.torneos.includes(t) && !R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase()));
     datos.forEach(([k, v]) => {
+      if (v && v.torneo) { caja.append(casillaPremios(k, v.torneo, pagan(v.torneo), n((x) => x.rol === "jugador" && x.torneos.includes(v.torneo)))); return; }
       const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = k;
       const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = v;
@@ -92,6 +95,32 @@
       const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white"; b.textContent = prov.map(([p, k]) => p + " " + k).join(" · ");
       d.append(a, b); caja.append(d);
     }
+  }
+
+  /* La casilla de un torneo: en rojo hasta tener los jugadores que pagan sus
+     premios (R.coberturaPremios) y en verde desde ahí, con su barra. El color
+     nunca va solo: «Faltan N» o «Premios cubiertos» va escrito. */
+  function casillaPremios(titulo, torneo, pagan, todos) {
+    const c = R.coberturaPremios(torneo, pagan);
+    const d = document.createElement("div");
+    d.className = "rounded-xl shadow p-3 border-2 " + (c.cubierto
+      ? "bg-green-100 border-green-700 text-green-900 dark:bg-green-900 dark:border-green-400 dark:text-green-100"
+      : "bg-red-100 border-red-700 text-red-900 dark:bg-red-900 dark:border-red-400 dark:text-red-100");
+    d.dataset.premios = c.cubierto ? "cubiertos" : "faltan";
+    d.dataset.torneo = torneo;
+    const a = document.createElement("p"); a.className = "text-xs font-semibold"; a.textContent = titulo;
+    const b = document.createElement("p"); b.className = "text-xl font-bold"; b.textContent = todos;
+    const m = document.createElement("p"); m.className = "text-xs";
+    m.textContent = (todos !== pagan ? pagan + " pagan · " : "") + "mínimo " + c.minimo + " para los premios (" + R.dinero(c.premios).replace(".00", "") + ")";
+    const barra = document.createElement("div"); barra.className = "h-2 rounded-full bg-white/70 dark:bg-black/30 overflow-hidden my-1";
+    barra.setAttribute("role", "progressbar"); barra.setAttribute("aria-valuemin", "0"); barra.setAttribute("aria-valuemax", String(c.minimo)); barra.setAttribute("aria-valuenow", String(Math.min(pagan, c.minimo)));
+    barra.setAttribute("aria-label", titulo + ": " + pagan + " de " + c.minimo + " jugadores que pagan");
+    const lleno = document.createElement("i"); lleno.className = "block h-full " + (c.cubierto ? "bg-green-700 dark:bg-green-300" : "bg-red-700 dark:bg-red-300"); lleno.style.width = c.pct + "%";
+    barra.append(lleno);
+    const e = document.createElement("p"); e.className = "text-xs font-bold";
+    e.textContent = c.cubierto ? "✓ Premios cubiertos" : "Faltan " + c.faltan + (c.faltan === 1 ? " jugador" : " jugadores");
+    d.append(a, b, barra, m, e);
+    return d;
   }
 
   function celda(tr, hijos, clase) { const td = document.createElement("td"); td.className = "p-3 align-top " + (clase || ""); hijos.forEach((h) => td.append(h)); tr.append(td); return td; }

@@ -48,6 +48,8 @@ function cliente(yo) {
     { id: "insc-camas", seccion: "Inscripciones", orden: 6550, titulo: "Poner las camas", detalle: null, para: "2026-12-01", plataforma: true, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true },
   ];
   const historial = [];
+  let adjuntos = [];
+  const archivos = {};   // el bucket: ruta -> dueño
   let nid = 1;
   window.__llamadas = [];
   const anotar = (tarea_id, accion, detalle) => historial.unshift({ id: nid++, tarea_id, persona_id: YO, accion, detalle: detalle || null, en: new Date().toISOString() });
@@ -113,6 +115,27 @@ function cliente(yo) {
       if (!admin(YO)) return mal("Solo la administración comparte la organización del Metropolitano.");
       enlaces = enlaces.filter((e) => e.token !== p_token); return bien(null);
     },
+    // Los archivos de las tareas: la fila solo si el archivo está en el bucket
+    // y es de quien llama; quitar, quien lo subió o quien coordina.
+    metropolitano_adjunto_agregar({ p_tarea, p_ruta, p_bytes }) {
+      if (!enEquipo(YO)) return mal("Solo el equipo del Metropolitano adjunta archivos.");
+      if (p_ruta.split("/")[0] !== p_tarea) return mal("Ese archivo no es de esta tarea.");
+      if (archivos[p_ruta] !== YO) return mal("El archivo no terminó de subirse. Prueba otra vez.");
+      const a = { id: nid++, tarea_id: p_tarea, ruta: p_ruta, nombre: p_ruta.split("/")[2], bytes: p_bytes, subido_por: YO, subido_en: new Date().toISOString() };
+      adjuntos.push(a); anotar(p_tarea, "adjunto", a.nombre); return bien(a.id);
+    },
+    metropolitano_adjunto_quitar({ p_id }) {
+      const a = adjuntos.find((x) => x.id === p_id);
+      if (!a) return mal("Ese archivo ya no está.");
+      if (!(enEquipo(YO) && (a.subido_por === YO || coordina(YO)))) return mal("Solo quien subió el archivo o quien coordina lo puede quitar.");
+      adjuntos = adjuntos.filter((x) => x.id !== p_id); anotar(a.tarea_id, "quito_adjunto", a.nombre); return bien(a.ruta);
+    },
+    // Un jugador que paga en el A y el blitz, y un GM gratis en el A.
+    metropolitano_org_inscritos() {
+      if (!enEquipo(YO)) return bien([]);
+      return bien([{ torneo: "A", jugadores: 2, pagan: 1, verificados: 1 }, { torneo: "B", jugadores: 30, pagan: 30, verificados: 12 },
+        { torneo: "U14", jugadores: 0, pagan: 0, verificados: 0 }, { torneo: "BLITZ", jugadores: 1, pagan: 1, verificados: 1 }]);
+    },
     metropolitano_equipo_quitar({ p_persona }) { if (!admin(YO)) return mal("no"); delete equipo[p_persona]; return bien(true); },
   };
   let enlaces = [];
@@ -125,7 +148,7 @@ function cliente(yo) {
       order(c, o) { orden = c; asc = !o || o.ascending !== false; return q; },
       range(a, b) {
         if (!enEquipo(YO)) return bien([]);
-        let filas = (tabla === "metropolitano_tareas" ? tareas : tabla === "metropolitano_tareas_historial" ? historial : []).filter((f) => filtros.every((p) => p(f)));
+        let filas = (tabla === "metropolitano_tareas" ? tareas : tabla === "metropolitano_tareas_historial" ? historial : tabla === "metropolitano_tareas_adjuntos" ? adjuntos : []).filter((f) => filtros.every((p) => p(f)));
         if (orden) filas = filas.slice().sort((x, y) => (x[orden] > y[orden] ? 1 : -1) * (asc ? 1 : -1));
         return bien(filas.slice(a, b + 1).map((f) => Object.assign({}, f)));
       },
@@ -135,6 +158,11 @@ function cliente(yo) {
   window.sb = {
     auth: { getSession: () => Promise.resolve({ data: { session: { user: { id: YO }, access_token: "t" } } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     from: consulta,
+    storage: { from: (b) => ({
+      upload(ruta, blob) { window.__llamadas.push("upload:" + b); if (!enEquipo(YO)) return mal("new row violates row-level security policy"); archivos[ruta] = YO; return bien({ path: ruta }); },
+      download(ruta) { return ruta in archivos ? bien(new Blob(["x"], { type: "image/png" })) : mal("not found"); },
+      remove(rutas) { rutas.forEach((r) => delete archivos[r]); window.__llamadas.push("remove"); return bien([]); },
+    }) },
     rpc(fn, args) { window.__llamadas.push(fn); return funciones[fn] ? funciones[fn](args || {}) : bien(null); },
     channel() { const c = { on: () => c, subscribe: () => c }; return c; }, removeChannel() {},
   };
@@ -171,6 +199,25 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
     await p.evaluate(() => [document.getElementById("tarea-sede-visita").textContent.includes("Le corresponde a: Administrador FCA"),
       document.getElementById("externos").textContent.includes("Administrador FCA"), document.getElementById("externos").textContent.includes("Visita técnica")]), [true, true, true]);
   igual("pero no puede cambiarlo (no hay selector de «Le corresponde a»)", await p.locator("#lista select[id^=ext-]").count(), 0);
+  igual("«Inscritos»: el A en rojo (1 de 30, el GM no cuenta), el B en verde, escrito",
+    await p.evaluate(() => { const li = (t) => document.querySelector('#inscritos-torneos li[data-torneo="' + t + '"]');
+      return [li("A").className, /1 de 30/.test(li("A").textContent), /Faltan 29 para cubrir \$2200/.test(li("A").textContent), /1 titulado\(s\) gratis/.test(li("A").textContent),
+        li("B").className, /✓ Premios cubiertos/.test(li("B").textContent), /18/.test(li("U14").textContent), /de 75/.test(li("BLITZ").textContent)]; }),
+    ["mo-ins faltan", true, true, true, "mo-ins cubierto", true, true, true]);
+  igual("y el rojo se distingue del verde (color medido, no la clase)",
+    await p.evaluate(() => { const c = (t) => getComputedStyle(document.querySelector('#inscritos-torneos li[data-torneo="' + t + '"]')).backgroundColor; return c("A") !== c("B"); }), true);
+  igual("sin el enlace a la lista de inscritos (es de administración)", await seVe(p, "#inscritos-enlace"), false);
+  await p.click("#ba-sede-contrato");
+  await p.setInputFiles("#adj-sede-contrato", { name: "Cotización del Estadio.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 prueba") });
+  await p.waitForFunction(() => /Cotizacion-del-Estadio\.pdf/.test(document.getElementById("tarea-sede-contrato").textContent));
+  igual("adjunta un PDF: sale en la tarea con quién lo subió, el chip 📎 y el historial",
+    await p.evaluate(() => { const li = document.getElementById("tarea-sede-contrato"); return [/Lo subió Karina Rojas/.test(li.textContent), /📎 1 archivo/.test(li.textContent), window.__llamadas.includes("upload:metropolitano-organizacion") && window.__llamadas.includes("metropolitano_adjunto_agregar"), /adjuntó «Cotizacion-del-Estadio\.pdf»/.test(document.getElementById("actividad").textContent)]; }),
+    [true, true, true, true]);
+  await p.locator("#tarea-sede-contrato button", { hasText: "Quitar" }).click();
+  await p.getByRole("button", { name: "Quitar el archivo", exact: true }).click();
+  await p.waitForFunction(() => /Todavía no tiene archivos/.test(document.getElementById("tarea-sede-contrato").textContent));
+  igual("y lo quita (con su confirmación): se borra la fila y el archivo del bucket", await p.evaluate(() => window.__llamadas.includes("metropolitano_adjunto_quitar") && window.__llamadas.includes("remove")), true);
+  await p.click("#ba-sede-contrato");
   igual("ni ve «Compartir solo para mirar» (eso es de la administración)", [await seVe(p, "#compartir"), await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlaces_ver"))], [false, false]);
   igual("la tarea de Jean dice su responsable y no ofrece tomarla",
     await p.evaluate(() => { const li = document.getElementById("tarea-sede-visita"); return [li.textContent.includes("Responsable: Jean Quesada"), [...li.querySelectorAll("button")].some((b) => b.textContent === "Me encargo yo")]; }), [true, false]);
@@ -237,6 +284,7 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.locator("#encontrados button", { hasText: "Agregar" }).click();
   await p.waitForFunction(() => /Maria Herrera/.test(document.getElementById("equipo").textContent));
   igual("agregar a María la suma al equipo", (await p.textContent("#equipo")).includes("Maria Herrera"), true);
+  igual("ve el enlace a la lista de inscritos", await seVe(p, "#inscritos-enlace"), true);
   igual("ve «Compartir solo para mirar», todavía sin enlaces", [await seVe(p, "#compartir"), (await p.textContent("#enlaces")).includes("Todavía no hay ningún enlace")], [true, true]);
   await p.locator("#form-enlace button[type=submit]").click();
   igual("sin decir para quién, no crea nada", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_crear")), false);

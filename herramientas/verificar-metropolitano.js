@@ -1317,6 +1317,13 @@ const FILAS_FIDE = [
     await a.goto(BASE + "/metropolitano-inscritos.html");
     await a.waitForSelector("#filas tr", { timeout: 15000 });
     await a.waitForFunction(() => /se ofrece/.test(document.getElementById("menu-estado").textContent));
+    // Las casillas de cada torneo: rojo hasta los jugadores que pagan sus
+    // premios, verde desde ahí, con la barra y el estado escrito.
+    const casillas = await a.$$eval("#cifras [data-torneo]", (ds) => ds.map((d) => ({ t: d.dataset.torneo, p: d.dataset.premios, txt: d.textContent, barra: !!d.querySelector('[role="progressbar"]'), fondo: getComputedStyle(d).backgroundColor })));
+    igual("cada torneo tiene su casilla con el mínimo para los premios (A 30, B 30, U14 18, Blitz 75)",
+      casillas.map((c) => c.t + ":" + (/mínimo (\d+) para los premios/.exec(c.txt) || [])[1]), ["A:30", "B:30", "U14:18", "BLITZ:75"]);
+    cierto("con su barra y el estado escrito («Faltan…» en rojo o «Premios cubiertos» en verde)",
+      casillas.every((c) => c.barra && (c.p === "faltan" ? /Faltan \d+ jugador/.test(c.txt) && /^rgb\(254, 226, 226\)$/.test(c.fondo) : /Premios cubiertos/.test(c.txt))), JSON.stringify(casillas));
     const pl = await a.textContent("#platos");
     cierto("los platos salen por comida, con quién los prepara, el precio por día y cuántos lo eligieron (y el quitado lo dice)",
       /Gallo pinto/.test(pl) && /Lo prepara: Soda <i>Tala<\/i>/.test(pl) && /\$6\.50 por día/.test(pl) && /Lo eligieron 4 personas/.test(pl) && /Sopa negra \(ya no se ofrece\)/.test(pl) && /Lo prepara: La organización/.test(pl), pl);

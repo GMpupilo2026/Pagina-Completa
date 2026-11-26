@@ -2453,6 +2453,44 @@ para mirar» de `metropolitano-organizacion.html`
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
 
+#### Adjuntos de las tareas y los inscritos que cubren los premios
+
+El 26/11/2026 el dueño pidió tres cosas para la organización
+(`20261126164226_metropolitano_adjuntos_y_minimos.sql`):
+
+- **Adjuntar fotos o documentos a cada tarea** (la cotización, el contrato
+  firmado, la foto de la sala). Van al bucket **privado**
+  `metropolitano-organizacion`, en `<tarea>/<id al azar>/<nombre>`, con
+  `js/adjuntos.js` (la foto del celular se achica; foto, PDF, Word o Excel de
+  hasta 10 MB) y se enseñan como `blob:`. Cada archivo tiene su fila en
+  `metropolitano_tareas_adjuntos`, que escribe
+  `metropolitano_adjunto_agregar()`: solo anota una ruta de esa tarea que
+  **ya está en el bucket y es de quien llama**, así no queda una fila que
+  apunta a nada. Lo ve y lo sube el equipo; lo quita quien lo subió o quien
+  coordina (`metropolitano_adjunto_quitar()` borra la fila y devuelve la
+  ruta, y la página borra el archivo: desde SQL no se puede borrar de
+  Storage). Agregar y quitar quedan en el historial de la tarea.
+- **Cuántos jugadores hacen falta para cubrir los premios**, en rojo hasta
+  llegar y en verde desde ahí, con su barra. La cuenta tiene una sola copia,
+  `MetropolitanoReglas.coberturaPremios()` en `js/metropolitano-reglas.js`: lo
+  que reparte cada torneo entre su inscripción normal, hacia arriba (A 30,
+  B 30, U14 18, Blitz 75). **Cuentan los que pagan: los GM, IM y WGM juegan
+  gratis** y no ayudan a cubrir nada. Sale en las casillas de cada torneo de
+  `metropolitano-inscritos.html` y en el recuadro «Inscritos» de la
+  checklist. El color nunca va solo: «Faltan N» o «Premios cubiertos» va
+  escrito, y la barra es un `progressbar` con su valor.
+- **Un acceso directo a los inscritos desde la checklist.** La lista con
+  nombres sigue siendo solo de administración (trae documentos, correos y
+  teléfonos): el enlace lo ve quien administra. El resto del equipo ve los
+  números por torneo que da `metropolitano_org_inscritos()`, sin un solo
+  nombre (jugadores, los que pagan y, de esos, con el pago verificado).
+
+Probado en la base: el equipo recibe los cuatro torneos y una cuenta ajena,
+nada. `verificar-metropolitano-organizacion.js` sube y quita un PDF y mira
+el rojo y el verde medidos; se rompió a propósito (todo en rojo, sin
+«Quitar») y saltó. `verificar-metropolitano.js` revisa las casillas de la
+lista de inscritos.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
