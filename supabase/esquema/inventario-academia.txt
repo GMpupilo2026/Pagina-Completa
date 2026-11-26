@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261126184424
+# al-dia-con: 20261126201118
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -184,6 +184,7 @@ tabla  interno.rango_examen_banco  rls=false
 tabla  interno.salud_base  rls=true
 tabla  jde_eventos  rls=true
 tabla  jdn_actividad  rls=true
+tabla  jdn_actualizaciones  rls=true
 tabla  jdn_analisis  rls=true
 tabla  jdn_correcciones  rls=true
 tabla  jdn_equipos_plan  rls=true
@@ -1934,6 +1935,14 @@ columna  jdn_actividad.ritmo  text
 columna  jdn_actividad.tipo  text
 columna  jdn_actividad.tnr  integer
 columna  jdn_actividad.torneo  text
+columna  jdn_actualizaciones.atletas  integer
+columna  jdn_actualizaciones.cambios  jsonb
+columna  jdn_actualizaciones.cuando  timestamp with time zone
+columna  jdn_actualizaciones.error  text
+columna  jdn_actualizaciones.id  bigint
+columna  jdn_actualizaciones.nuevos  jsonb
+columna  jdn_actualizaciones.quitados  jsonb
+columna  jdn_actualizaciones.sin_quitar  integer
 columna  jdn_analisis.actualizado  timestamp with time zone
 columna  jdn_analisis.categoria  text
 columna  jdn_analisis.comite  text
@@ -3585,6 +3594,7 @@ funcion  disparar_avisos_arbitros()  definer  anon=false  auth=false
 funcion  disparar_avisos_cuentas()  definer  anon=false  auth=false
 funcion  disparar_fin_de_partida()  definer  anon=false  auth=false
 funcion  disparar_informes_encargados()  definer  anon=false  auth=false
+funcion  disparar_jdn_2027()  definer  anon=false  auth=false
 funcion  disparar_recordatorios_cobro()  definer  anon=false  auth=false
 funcion  disparar_recordatorios_programados()  definer  anon=false  auth=false
 funcion  disparar_sala_avisos()  definer  anon=false  auth=false
@@ -4169,6 +4179,7 @@ funcion  se_caen_del_plan(p_dias integer)  invoker  anon=false  auth=true
 funcion  secreto_alerta_base()  definer  anon=false  auth=false
 funcion  secreto_aviso_diagnostico()  definer  anon=false  auth=false
 funcion  secreto_grabaciones_limpiar()  definer  anon=false  auth=false
+funcion  secreto_jdn_2027()  definer  anon=false  auth=false
 funcion  secreto_pareo_identidad()  definer  anon=false  auth=false
 funcion  secreto_partida_robo()  definer  anon=false  auth=false
 funcion  secreto_sala_avisos()  definer  anon=false  auth=false
@@ -4565,6 +4576,7 @@ politica  insignias  verificacion_en_dos_pasos  ALL  restrictiva
 politica  insignias_tipos  insignias_tipos_ver  SELECT
 politica  jde_eventos  jde_eventos_lectura_publica  SELECT
 politica  jdn_actividad  jdn_actividad_con_herramienta  SELECT
+politica  jdn_actualizaciones  jdn_actualizaciones_leer  SELECT
 politica  jdn_analisis  jdn_analisis_propio  ALL
 politica  jdn_correcciones  jdn_correcciones_admin_borra  DELETE
 politica  jdn_correcciones  jdn_correcciones_admin_cambia  UPDATE
@@ -5469,6 +5481,8 @@ indice  interno.salud_base  salud_base_pkey
 indice  jde_eventos  jde_eventos_anio_fase_idx
 indice  jde_eventos  jde_eventos_pkey
 indice  jdn_actividad  jdn_actividad_pkey
+indice  jdn_actualizaciones  jdn_actualizaciones_cuando
+indice  jdn_actualizaciones  jdn_actualizaciones_pkey
 indice  jdn_analisis  jdn_analisis_owner
 indice  jdn_analisis  jdn_analisis_pkey
 indice  jdn_correcciones  jdn_correcciones_pkey
@@ -5916,6 +5930,7 @@ cron  cobros-recordatorios  30 12 * * *
 cron  cobros-recordatorios-programados  */5 * * * *
 cron  elo-fide-nacional  10 9 * * *
 cron  informes-a-encargados  0 * * * *
+cron  jdn-2027-diario  0 23 * * *
 cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
@@ -6677,6 +6692,7 @@ grant  jde_eventos  authenticated  REFERENCES
 grant  jde_eventos  authenticated  SELECT
 grant  jde_eventos  authenticated  TRIGGER
 grant  jdn_actividad  authenticated  SELECT
+grant  jdn_actualizaciones  authenticated  SELECT
 grant  jdn_analisis  authenticated  DELETE
 grant  jdn_analisis  authenticated  INSERT
 grant  jdn_analisis  authenticated  SELECT
