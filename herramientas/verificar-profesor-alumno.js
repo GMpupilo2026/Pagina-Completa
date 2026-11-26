@@ -74,6 +74,9 @@ window.__llamadas = [];
         if (OPC.fallaSumar) return Promise.resolve({ data: null, error: { message: "boom" } });
         return Promise.resolve({ data: OPC.estudian || [], error: null });
       }
+      if (nombre === "mis_alumnos_para_mandar") {
+        return Promise.resolve({ data: OPC.mios || null, error: null });
+      }
       if (nombre === "tareas_con_avance") {
         return Promise.resolve({ data: OPC.tareas || [], error: null });
       }
@@ -156,6 +159,28 @@ async function main() {
       ok(r.length === 1 && r[0].id === "a1", "si la llamada falla, la lista de alumnos debería quedar como estaba");
       r = await M.sumarProfesores({ rpc: async () => { throw new Error("red"); } }, [{ id: "a1" }]);
       ok(r.length === 1, "si la llamada lanza, la lista de alumnos debería quedar como estaba");
+      // Los compañeros (la RLS de profiles los deja ver) no son alumnos suyos:
+      // al marcar uno, crear_tarea rechazaba la tarea entera (Sebastián, 25/11).
+      const porNombre = (mios, estudian) => ({ rpc: async (n) => n === "mis_alumnos_para_mandar"
+        ? { data: mios, error: null } : { data: estudian, error: null } });
+      r = await M.sumarProfesores(porNombre({ todos: false, ids: ["a1", "p1"] }, [{ id: "p1", full_name: "Zeta" }]),
+        [{ id: "a1", full_name: "Ana" }, { id: "c1", full_name: "Compañera" }]);
+      ok(r.map((x) => x.id).join() === "a1,p1", `la compañera (no es alumna suya) debería salir de la lista, salió ${r.map((x) => x.id)}`);
+      r = await M.sumarProfesores(porNombre({ todos: true }, []), [{ id: "a1" }, { id: "c1" }]);
+      ok(r.length === 2, "a quien administra (todos: true) no se le debería recortar la lista");
+      r = await M.sumarProfesores(porNombre({ todos: false, ids: [] }, []), [{ id: "c1" }]);
+      ok(r.length === 0, "sin alumnos propios, la lista debería quedar vacía aunque vea compañeros");
+      ok(/rpc\("mis_alumnos_para_mandar"\)/.test(src), "js/alumnos-mios.js no recorta con mis_alumnos_para_mandar()");
+      const dirM = path.join(RAIZ, "supabase", "migraciones");
+      const mig = fs.readdirSync(dirM).find((f) => /_mis_alumnos_para_mandar\.sql$/.test(f));
+      ok(!!mig, "falta la migración mis_alumnos_para_mandar");
+      if (mig) {
+        const sql = fs.readFileSync(path.join(dirM, mig), "utf8");
+        ok(/security invoker/i.test(sql) && !/security definer/i.test(sql), "mis_alumnos_para_mandar debe ser SECURITY INVOKER");
+        ok(/interno\.alumnos_de\(\(select auth\.uid\(\)\)\)/.test(sql), "mis_alumnos_para_mandar debe preguntar con interno.alumnos_de(), como soy_profesor_de()");
+        ok(/revoke execute on function public\.mis_alumnos_para_mandar\(\) from public, anon/.test(sql),
+          "mis_alumnos_para_mandar no le quita el execute a public y anon");
+      }
       ok(await M.estudioConAlguien(llamar([{ profesor_id: "x" }])) === true, "estudioConAlguien debería ser verdadero con un profesor");
       ok(await M.estudioConAlguien(llamar([])) === false, "estudioConAlguien debería ser falso sin profesores");
       ok(await M.estudioConAlguien(llamar(null, { message: "boom" })) === false, "estudioConAlguien debería ser falso si falla");
@@ -191,6 +216,17 @@ async function main() {
     const { ctx, pagina } = await abrirTareas(navegador, MORA, { clases: [], estudian: [], tareas: [] });
     ok(await pagina.isVisible("#vista-profesor"), "el profesor sin profesor perdió su vista");
     ok(!(await pagina.isVisible("#vista-alumno")), "un profesor que no estudia con nadie no debería ver un lado de alumno");
+    await ctx.close();
+  }
+  {
+    // Mora estudia con Ronaldo y por eso VE a Ana (compañera), pero Ana no es
+    // alumna suya: no debe salir en «Para quién», o crear_tarea rechaza todo.
+    const { ctx, pagina } = await abrirTareas(navegador, MORA, { clases: [], estudian: [], tareas: [],
+      mios: { todos: false, ids: [] } });
+    const marcables = await pagina.$$eval(".alumno-check", (els) => els.map((e) => e.value));
+    ok(!marcables.includes("u-ana"), `Ana es compañera de Mora, no alumna suya, y salió en «Para quién»: ${marcables}`);
+    ok(await pagina.evaluate(() => { const e = document.getElementById("sin-alumnos"); return !!e && e.checkVisibility(); }),
+      "sin alumnos propios debería decir que todavía no tiene alumnos");
     await ctx.close();
   }
   {

@@ -183,6 +183,18 @@ base y no salía en nada de Oscar.
   profesores que estudian con `js/alumnos-mios.js`
   (`profesores_que_estudian_conmigo()`, `SECURITY INVOKER`, así que pasa por la
   RLS). Si la llamada falla, la lista queda como estaba.
+- **Y la misma lista se recorta a SUS alumnos** (`mis_alumnos_para_mandar()`,
+  25/11). Quien estudia con otro ve a sus compañeros de la misma academia (la
+  rama de compañeros de `profiles_select`), y con `role = 'alumno'` salían en
+  «Para quién» como si fueran alumnos suyos. Al marcar uno, `crear_tarea`
+  chocaba con `tareas_insert` («new row violates row-level security policy»)
+  y no salía la tarea para nadie: Sebastián Mora lo intentó diez veces el
+  25/11 (veía 63 alumnos y tiene 53). La función es `SECURITY INVOKER`,
+  pregunta con `interno.alumnos_de()` —la misma que decide `soy_profesor_de()`—
+  y devuelve una sola fila jsonb (`{todos: false, ids: […]}`, o `{todos: true}`
+  para quien administra) para no pasar por el corte de mil filas. Si falla,
+  tampoco se recorta: la base vuelve a comprobarlo al mandar. Lo hace
+  `sumarProfesores()`, así que vale en las seis pantallas (también Temporada).
 - **Su lado de alumno**: la tarjeta «También eres alumno» en su panel
   (`cargarLadoAlumno()` de `js/clases.js`, solo si `mis_clases()` trae a
   alguien) lleva a la clase de su profesor con `sesion.html?como_alumno=1&profe=<id>`;

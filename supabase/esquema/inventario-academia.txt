@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261125181625
+# al-dia-con: 20261125235134
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3926,6 +3926,7 @@ funcion  minutos_minimos_por_ejercicio(p_grupo text)  invoker  anon=false  auth=
 funcion  minutos_por_tramos(p_tramos tramo_crudo[])  invoker  anon=true  auth=true
 funcion  mis_academias_audios()  definer  anon=false  auth=true
 funcion  mis_academias_supervisadas()  definer  anon=false  auth=true
+funcion  mis_alumnos_para_mandar()  invoker  anon=false  auth=true
 funcion  mis_avisos_enviados(p_limite integer)  invoker  anon=false  auth=true
 funcion  mis_avisos_sin_leer()  definer  anon=false  auth=true
 funcion  mis_bromas()  invoker  anon=false  auth=true
