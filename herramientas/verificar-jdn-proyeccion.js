@@ -108,6 +108,12 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   const TRAY = ${JSON.stringify(TRAY)};
   // jdn_jugadores (Resultados JDN): Leo en la eliminatoria 2025 y Lía en la
   // final 2024; uno de 2019, que la página no pide, no debe salir.
+  // jdn_actividad: Leo jugó dos torneos en 2026 (un suizo clásico con rivales
+  // con Elo y una liga por equipos rápida, sin rivales); nadie más.
+  const ACT = [
+    { identificacion: "900000002", tnr: 1001, torneo: "Abierto de Prueba", tipo: "suizo", inicio: "2026-03-01", ritmo: "clásico", elo: 1700, partidas: 5, puntos: "3.5", con_elo: 5, puntos_elo: "3.5", elo_rivales: 1600 },
+    { identificacion: "900000002", tnr: 1002, torneo: "Liga de Prueba", tipo: "equipos", inicio: "2026-05-10", ritmo: "rápido", elo: null, partidas: 4, puntos: "2.0", con_elo: 0, puntos_elo: "0.0", elo_rivales: null },
+  ];
   const JDNJ = [
     { edicion: "2025-E", codigo: "Z2-U16-IA", tnr: 1, equipo: null, tablero: null, nombre: "Prueba Dos, Leo", elo: 1700, partidas: 7, puntos: "4.5", elo_rivales: 1600 },
     { edicion: "2024-F", codigo: "C-U16-IF", tnr: 2, equipo: null, tablero: null, nombre: "Prueba Uno, Lia", elo: 1500, partidas: 6, puntos: "3.0", elo_rivales: 1550 },
@@ -148,6 +154,9 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       if (tabla === "elo_nacional_activos") {
         window.__pedidos.push("elo_nacional_activos " + q._desde);
         data = LICENCIA ? ELO.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
+      }
+      if (tabla === "jdn_actividad") {
+        data = LICENCIA ? ACT.slice(q._desde, q._hasta + 1) : [];
       }
       if (tabla === "jdn_jugadores") {
         // Filtra de verdad por el in("edicion", …) que pide la página.
@@ -276,6 +285,17 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
                 /Final|Eliminatoria/.test(fila("Lía").cells[3].textContent),
                 !!fila("Mía").cells[0].querySelector("a")];
         }), [true, true, false, false]);
+    igual("Actividad 2026 de Leo: torneos, partidas, puntos, rivales con Elo, lo esperado (5 contra 1600 con 1700 esperaban 3,2; sacó 3,5) y los ritmos; Mía sin torneos",
+        await p.evaluate(() => {
+            const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
+            const c = fila("Leo").cells[9];
+            return [/2 torneos · 9 partidas · 5,5 pts \(61 %\)/.test(c.textContent), /Rivales con Elo: 1600 de media · \+0,3 sobre lo esperado/.test(c.textContent),
+                /Clásico 1 · Rápido 1/.test(c.textContent), [...c.querySelectorAll("details a")].map((a) => a.getAttribute("href")),
+                /01\/03\/2026 · Abierto de Prueba \(clásico\): 3,5 de 5 · rivales 1600/.test(c.textContent), fila("Mía").cells[9].textContent.trim()];
+        }), [true, true, true, ["https://chess-results.com/tnr1001.aspx?lan=2", "https://chess-results.com/tnr1002.aspx?lan=2"], true, "Sin torneos en 2026"]);
+    await filtrar("tr-orden", "actividad");
+    igual("ordenar por actividad pone primero a quien más partidas jugó (Leo)", (await tr())[0][0].startsWith("Leo"), true);
+    await filtrar("tr-orden", "nacional");
     igual("el usuario de Lichess enlaza a su perfil",
         await p.$eval("#tabla-trayectoria a[href*='lichess']", (a) => a.getAttribute("href")), "https://lichess.org/@/lia_prueba");
     await filtrar("tr-equipo", "Desamparados");
@@ -312,7 +332,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     let xl = await bajar("#tr-excel");
     let h = hojas(xl.texto);
     igual("«Bajar en Excel lo que se ve» baja jdn-jugadores-2025-2027.xlsx con lo filtrado (San José: Leo y Mía, no Lía)",
-        [xl.nombre, h.length, /Leo Prueba Dos/.test(h[0]), /Mía Prueba Cuatro/.test(h[0]), /Lía Prueba Uno/.test(h[0])], ["jdn-jugadores-2025-2027.xlsx", 1, true, true, false]);
+        [xl.nombre, h.length, /Leo Prueba Dos/.test(h[0]), /Mía Prueba Cuatro/.test(h[0]), /Lía Prueba Uno/.test(h[0])], ["jdn-jugadores-2025-2027.xlsx", 2, true, true, false]);
+    igual("la segunda hoja trae cada torneo de 2026 de los que se ven (los dos de Leo, con su enlace)",
+        [/Abierto de Prueba/.test(h[1]), /Liga de Prueba/.test(h[1]), /tnr1001\.aspx/.test(h[1])], [true, true, true]);
     igual("la cédula con cero adelante va como texto (0900000004) y el Elo como número",
         [/<t xml:space="preserve">0900000004<\/t>/.test(h[0]), /<v>1700<\/v>/.test(h[0])], [true, true]);
     await filtrar("tr-equipo", "");
@@ -370,6 +392,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el ranking pone primero a San José (Leo, 1700) y la hoja de equipos trae a cada quien con su tablero",
         [h[0].indexOf("San José") < h[0].indexOf("Pérez Zeledón"), /Eva Equipo Uno/.test(h[1]), /Leo Prueba Dos/.test(h[1]), /Ivo Individual Siete/.test(h[2]), /Fe Femenina Seis/.test(xl.texto)],
         [true, true, true, true, false]);
+    await p.selectOption("#eq-comite", "San José");
+    igual("la tarjeta de Leo en su equipo dice su actividad de 2026",
+        await p.$eval("#eq-contenido article", (a) => /2026: 2 torneos · 9 partidas · 5,5 pts \(61 %\) · rivales 1600/.test(a.textContent)), true);
     await ctx.close();
 
     await browser.close();

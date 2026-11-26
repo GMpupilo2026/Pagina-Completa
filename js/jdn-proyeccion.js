@@ -337,7 +337,61 @@
 
     let jugadores = [];
 
-    function prepararTrayectoria(filas, datosJde, idxJdn) {
+    /* Actividad 2026: todos los torneos de 2026 de chess-results en que jugó
+       (jdn_actividad, una fila por jugador y torneo, ya cruzada con la cédula
+       al cargarla; ver herramientas/jdn-actividad/leer.py). Se resume en
+       torneos, partidas, puntos, Elo medio de los rivales con Elo y cuánto
+       sacó contra ellos frente a lo que su Elo hacía esperar. El esperado es
+       aproximado: por torneo, con el Elo medio de sus rivales (no partida por
+       partida) y solo cuando el jugador tenía Elo en ese torneo. */
+    async function leerActividad() {
+        const filas = [];
+        for (let desde = 0; ; desde += 1000) {
+            const { data, error } = await sb.from("jdn_actividad")
+                .select("identificacion,tnr,torneo,tipo,inicio,ritmo,elo,partidas,puntos,con_elo,puntos_elo,elo_rivales")
+                .order("identificacion").order("tnr")
+                .range(desde, desde + 999);
+            if (error) throw error;
+            filas.push(...data);
+            if (data.length < 1000) return filas;
+        }
+    }
+    const esperado = (elo, rival) => 1 / (1 + Math.pow(10, (rival - elo) / 400));
+    function resumirActividad(lista) {
+        if (!lista || !lista.length) return null;
+        const t = { torneos: lista.length, partidas: 0, puntos: 0, conElo: 0, sumaRiv: 0, ptsElo: 0, esp: 0, conEsp: 0, ptsEsp: 0, ritmos: {}, lista };
+        for (const f of lista) {
+            t.partidas += f.partidas; t.puntos += Number(f.puntos);
+            if (f.ritmo) t.ritmos[f.ritmo] = (t.ritmos[f.ritmo] || 0) + 1;
+            if (f.con_elo && f.elo_rivales) {
+                t.conElo += f.con_elo; t.sumaRiv += f.con_elo * f.elo_rivales; t.ptsElo += Number(f.puntos_elo);
+                if (f.elo) { t.esp += f.con_elo * esperado(f.elo, f.elo_rivales); t.ptsEsp += Number(f.puntos_elo); t.conEsp += f.con_elo; }
+            }
+        }
+        t.eloRivales = t.conElo ? Math.round(t.sumaRiv / t.conElo) : null;
+        t.dif = t.conEsp ? t.ptsEsp - t.esp : null;
+        t.lista = [...lista].sort((a, b) => String(a.inicio || "").localeCompare(String(b.inicio || "")) || a.tnr - b.tnr);
+        return t;
+    }
+    const pct = (p, n) => (n ? Math.round(100 * p / n) + " %" : "—");
+    const signo1 = (x) => (x >= 0 ? "+" : "−") + decimal(Math.abs(Math.round(x * 10) / 10));
+    function textoActividad(a) {
+        if (!a) return "";
+        return `${a.torneos} torneo${a.torneos === 1 ? "" : "s"} · ${a.partidas} partidas · ${decimal(a.puntos)} pts (${pct(a.puntos, a.partidas)})`;
+    }
+    function textoFuerza(a) {
+        if (!a || !a.eloRivales) return "";
+        return `Rivales con Elo: ${a.eloRivales} de media` + (a.dif != null ? ` · ${signo1(a.dif)} sobre lo esperado` : "");
+    }
+    const RITMO_ORDEN = ["clásico", "rápido", "blitz"];
+    const textoRitmos = (a) => (a ? RITMO_ORDEN.filter((r) => a.ritmos[r]).map((r) => `${r[0].toUpperCase() + r.slice(1)} ${a.ritmos[r]}`).join(" · ") : "");
+    const enlaceCr = (tnr) => "https://chess-results.com/tnr" + encodeURIComponent(tnr) + ".aspx?lan=2";
+    function lineaTorneo(f) {
+        return `${f.inicio ? fechaCorta(f.inicio) + " · " : ""}${f.torneo}${f.ritmo ? " (" + f.ritmo + ")" : ""}: ${decimal(Number(f.puntos))} de ${f.partidas}` +
+            (f.con_elo && f.elo_rivales ? ` · rivales ${f.elo_rivales}` : "");
+    }
+
+    function prepararTrayectoria(filas, datosJde, idxJdn, actividad) {
         return filas.map((f) => {
             const jdn = resultadosJdnDe(f.nombre, idxJdn);
             const hist = historialDe(f.nombre, datosJde);
@@ -354,6 +408,8 @@
                 traslado: [f.estado_2025, f.estado_2026].some((e) => e === "PASE CANTONAL" || e === "NO CONVOCATORIA"),
                 hist, historial: enlaceHistorial(hist), resumenHistorial: resumenHistorial(hist),
                 jdn, fichaJdn: enlaceFichaJdn(jdn), jdn2025: lineasCiclo(jdn, 2025), jdn2026: lineasCiclo(jdn, 2026),
+                actividad: resumirActividad(actividad && actividad.get(f.identificacion)),
+                get resumenActividad() { return this.actividad ? "2026: " + textoActividad(this.actividad) + (this.actividad.eloRivales ? " · rivales " + this.actividad.eloRivales : "") : ""; },
             };
         });
     }
@@ -382,7 +438,8 @@
             "Comité 2025", "Categorías 2025", "Estado 2025", "Comité 2026", "Categorías 2026", "Equipo 2026", "Rama 2026", "Estado 2026",
             "Comité 2027", "Estado 2027", "Cambia de comité", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz", "Lichess", "Chess.com",
             "Torneos estudiantiles 2026", "Puntos 2026", "Rondas 2026", "Historial",
-            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN"];
+            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN",
+            "Torneos 2026", "Partidas 2026", "Puntos 2026", "% 2026", "Elo medio de los rivales 2026", "Sobre lo esperado 2026"];
         const filas = visibles.map((j) => [
             j.nombre, { texto: j.identificacion }, fechaCorta(j.nacimiento), j.edad, situacion(j), categoria2027(j), (!j.oficial && siguiente(j.natural)) || "",
             j.comite_2025 || "", (j.categorias_2025 || []).join(", "), j.estado_2025 || "",
@@ -392,8 +449,16 @@
             j.lichess || "", j.chesscom || "",
             j.hist && j.hist.clave ? j.hist.torneos : "", j.hist && j.hist.rondas ? decimal(j.hist.puntos) : "", j.hist && j.hist.rondas ? j.hist.rondas : "",
             j.historial ? new URL(j.historial, location.href).href : "",
-            j.jdn2025.join(" | "), j.jdn2026.join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : ""]);
-        TablaExcel.bajar("jdn-jugadores-2025-2027.xlsx", [{ nombre: "Jugadores 2025-2027", filas: [cab].concat(filas) }]);
+            j.jdn2025.join(" | "), j.jdn2026.join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : "",
+            ...(j.actividad ? [j.actividad.torneos, j.actividad.partidas, decimal(j.actividad.puntos), j.actividad.partidas ? Math.round(100 * j.actividad.puntos / j.actividad.partidas) : "",
+                j.actividad.eloRivales || "", j.actividad.dif != null ? decimal(Math.round(j.actividad.dif * 10) / 10) : ""] : [0, 0, "", "", "", ""])]);
+        // Segunda hoja: cada torneo de 2026 de los jugadores que se ven.
+        const torneos = [["Jugador", "Cédula", "Fecha", "Torneo", "Ritmo", "Tipo", "Su Elo", "Partidas", "Puntos", "Contra rivales con Elo", "Puntos contra ellos", "Elo medio de esos rivales", "chess-results"]];
+        for (const j of visibles) for (const f of (j.actividad ? j.actividad.lista : [])) {
+            torneos.push([j.nombre, { texto: j.identificacion }, fechaCorta(f.inicio), f.torneo, f.ritmo || "", { suizo: "Suizo", rr: "Todos contra todos", equipos: "Por equipos" }[f.tipo] || f.tipo,
+                f.elo || "", f.partidas, decimal(Number(f.puntos)), f.con_elo, decimal(Number(f.puntos_elo)), f.elo_rivales || "", enlaceCr(f.tnr)]);
+        }
+        TablaExcel.bajar("jdn-jugadores-2025-2027.xlsx", [{ nombre: "Jugadores 2025-2027", filas: [cab].concat(filas) }, { nombre: "Torneos 2026", filas: torneos }]);
     }
 
     // El comité de un año, con sus categorías, el equipo (solo 2026 lo trae)
@@ -410,6 +475,21 @@
             detalle ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle) : null,
             TRASLADOS[estado] ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-accent-300" }, TRASLADOS[estado]) : null,
             ...jdn);
+    }
+
+    // La actividad de 2026: el resumen y, desplegable, cada torneo con su
+    // enlace a chess-results.
+    function celdaActividad(a) {
+        if (!a) return el("td", { class: TDP + " text-brand-500 dark:text-brand-300" }, "Sin torneos en 2026");
+        const det = el("details", { class: "mt-1" }, el("summary", { class: "text-xs font-semibold cursor-pointer underline underline-offset-2" }, `Ver ${a.torneos === 1 ? "el torneo" : "los " + a.torneos + " torneos"}`));
+        const ul = el("ul", { class: "mt-1 space-y-1" });
+        for (const f of a.lista) ul.append(el("li", { class: "text-xs" }, el("a", { href: enlaceCr(f.tnr), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, lineaTorneo(f))));
+        det.append(ul);
+        return el("td", { class: TDP },
+            el("span", { class: "font-semibold" }, textoActividad(a)),
+            textoFuerza(a) ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, textoFuerza(a)) : null,
+            textoRitmos(a) ? el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, textoRitmos(a)) : null,
+            det);
     }
 
     function enlaceCuenta(url, usuario) {
@@ -433,7 +513,8 @@
         });
         const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
         const desc = (k) => (a, b) => ((b[k] || 0) - (a[k] || 0)) || porNombre(a, b);
-        vis.sort(orden === "nombre" ? porNombre : orden === "fide" ? desc("fide_estandar") : desc("elo_nacional"));
+        const porActividad = (a, b) => ((b.actividad ? b.actividad.partidas : 0) - (a.actividad ? a.actividad.partidas : 0)) || porNombre(a, b);
+        vis.sort(orden === "nombre" ? porNombre : orden === "fide" ? desc("fide_estandar") : orden === "actividad" ? porActividad : desc("elo_nacional"));
         visibles = vis;
         $("tr-excel").disabled = !vis.length;
 
@@ -480,9 +561,9 @@
                 j.fide_id ? el("a", { href: "https://ratings.fide.com/profile/" + encodeURIComponent(j.fide_id), target: "_blank", rel: "noopener", class: "underline underline-offset-2 hover:no-underline" }, (j.titulo ? j.titulo + " " : "") + fide) : "No encontrado");
             tb.append(el("tr", {}, nombre, catCel, celdaComite(j.comite_2025, j.categorias_2025, j.estado_2025, null, j.jdn2025), celdaComite(j.comite_2026, j.categorias_2026, j.estado_2026, j.equipo_2026, j.jdn2026), c27,
                 td(j.elo_nacional || "—", 1), fideCel,
-                enlaceCuenta("https://lichess.org/@/", j.lichess), enlaceCuenta("https://www.chess.com/member/", j.chesscom)));
+                enlaceCuenta("https://lichess.org/@/", j.lichess), enlaceCuenta("https://www.chess.com/member/", j.chesscom), celdaActividad(j.actividad)));
         }
-        if (!vis.length) tb.append(el("tr", {}, el("td", { class: TD, colspan: "9" }, jugadores.length ? "Nadie cumple esos filtros." : "Todavía no hay jugadores cargados.")));
+        if (!vis.length) tb.append(el("tr", {}, el("td", { class: TD, colspan: "10" }, jugadores.length ? "Nadie cumple esos filtros." : "Todavía no hay jugadores cargados.")));
         const lista = jugadores.find((j) => j.elo_lista);
         $("tr-lista").textContent = lista ? `Elo de la lista nacional de ${lista.elo_lista} (ajedrezcostarica.com), que trae el nacional y los tres de FIDE. Lichess y Chess.com, solo las cuentas que ya se conocen: ninguno de los dos deja buscar a alguien por su nombre.` : "";
     }
@@ -547,7 +628,13 @@
         try { filasJdn = await leerResultadosJdn(); } catch (e) {
             avisos.push("No se pudieron leer los resultados de los JDN: " + (e.message || e) + ".");
         }
-        jugadores = prepararTrayectoria(filasTr, datosJde, indiceJdn(filasJdn));
+        let filasAct = [];
+        try { filasAct = await leerActividad(); } catch (e) {
+            avisos.push("No se pudo leer la actividad de 2026: " + (e.message || e) + ".");
+        }
+        const actividad = new Map();
+        for (const f of filasAct) { if (!actividad.has(f.identificacion)) actividad.set(f.identificacion, []); actividad.get(f.identificacion).push(f); }
+        jugadores = prepararTrayectoria(filasTr, datosJde, indiceJdn(filasJdn), actividad);
         armarFiltrosTrayectoria();
         pintarTrayectoria();
         if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });

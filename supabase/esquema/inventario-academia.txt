@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261126002926
+# al-dia-con: 20261126013843
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -181,6 +181,7 @@ tabla  interno.premio_temas  rls=true
 tabla  interno.rango_examen_banco  rls=false
 tabla  interno.salud_base  rls=true
 tabla  jde_eventos  rls=true
+tabla  jdn_actividad  rls=true
 tabla  jdn_correcciones  rls=true
 tabla  jdn_equipos_plan  rls=true
 tabla  jdn_inscripciones  rls=true
@@ -1909,6 +1910,18 @@ columna  jde_eventos.nombre  text
 columna  jde_eventos.rama  text
 columna  jde_eventos.region  text
 columna  jde_eventos.sede  text
+columna  jdn_actividad.con_elo  smallint
+columna  jdn_actividad.elo  smallint
+columna  jdn_actividad.elo_rivales  smallint
+columna  jdn_actividad.identificacion  text
+columna  jdn_actividad.inicio  date
+columna  jdn_actividad.partidas  smallint
+columna  jdn_actividad.puntos  numeric(4,1)
+columna  jdn_actividad.puntos_elo  numeric(4,1)
+columna  jdn_actividad.ritmo  text
+columna  jdn_actividad.tipo  text
+columna  jdn_actividad.tnr  integer
+columna  jdn_actividad.torneo  text
 columna  jdn_correcciones.comite  text
 columna  jdn_correcciones.creado  timestamp with time zone
 columna  jdn_correcciones.creado_por  uuid
@@ -4516,6 +4529,7 @@ politica  insignias  insignias_ver  SELECT
 politica  insignias  verificacion_en_dos_pasos  ALL  restrictiva
 politica  insignias_tipos  insignias_tipos_ver  SELECT
 politica  jde_eventos  jde_eventos_lectura_publica  SELECT
+politica  jdn_actividad  jdn_actividad_con_herramienta  SELECT
 politica  jdn_correcciones  jdn_correcciones_admin_borra  DELETE
 politica  jdn_correcciones  jdn_correcciones_admin_cambia  UPDATE
 politica  jdn_correcciones  jdn_correcciones_admin_crea  INSERT
@@ -5413,6 +5427,7 @@ indice  interno.rango_examen_banco  rango_examen_banco_pkey
 indice  interno.salud_base  salud_base_pkey
 indice  jde_eventos  jde_eventos_anio_fase_idx
 indice  jde_eventos  jde_eventos_pkey
+indice  jdn_actividad  jdn_actividad_pkey
 indice  jdn_correcciones  jdn_correcciones_pkey
 indice  jdn_correcciones  jdn_correcciones_una
 indice  jdn_equipos_plan  jdn_equipos_plan_pkey
@@ -6615,6 +6630,7 @@ grant  jde_eventos  anon  TRIGGER
 grant  jde_eventos  authenticated  REFERENCES
 grant  jde_eventos  authenticated  SELECT
 grant  jde_eventos  authenticated  TRIGGER
+grant  jdn_actividad  authenticated  SELECT
 grant  jdn_correcciones  authenticated  DELETE
 grant  jdn_correcciones  authenticated  INSERT
 grant  jdn_correcciones  authenticated  REFERENCES

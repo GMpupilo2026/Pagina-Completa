@@ -15411,6 +15411,57 @@ eliminatorias y finales que lee «Resultados JDN por comité». Ahora:
   solo la de la proyección recibe la tabla vacía por la RLS y no ve esas
   líneas ni el enlace (no es un error). No se amplió el permiso de la tabla.
 
+### Lo que jugó cada uno en 2026 en chess-results
+
+Columna «Actividad 2026» de «Jugadores 2025–2027» (y una línea en las tarjetas
+de equipos y columnas en los dos Excel, más una hoja «Torneos 2026» con cada
+torneo de cada jugador): todos los torneos de 2026 de chess-results en que
+jugó, para ver qué tan activo y qué tan fuerte anda. Tabla `jdn_actividad`
+(migración `20261126013843`), una fila por cédula y torneo, cargada con
+`herramientas/jdn-actividad/leer.py`; los datos no se commitean.
+
+- **Los torneos**: los de 2026 que ya tiene `arbitros_cr_cr` (Costa Rica, y
+  los de afuera donde jugaron ticos: Panamericano, Centroamericano, Honduras,
+  México…), los estudiantiles de 2026 de `data/ajedrez-estudiantil.json` y la
+  final de los JDN 2026: 623 en total.
+- **Una página por torneo, la tabla cruzada (`art=4`)**, no la de cada
+  jugador (`art=9`, la del historial estudiantil), que serían miles de
+  pedidos. En un suizo cada ronda viene como «16b1»: el rival por su puesto
+  en esa misma tabla, el color y el resultado, y el Elo del rival sale de su
+  fila. En un todos contra todos, la matriz de resultados (dos vueltas: «1
+  ½»). En uno por equipos chess-results da solo «Pts.» y «Partidas» de cada
+  jugador, sin rivales. Una ganada sin jugar, un bye o la casilla propia no es
+  partida; un Elo 0 es «sin Elo».
+- **chess-results contesta 503 si se le pide seguido**: el lector espera 2,5 s
+  entre torneos y, ante un error, reintenta esperando 10, 20 y 30 s. Así tardó
+  unas dos horas. Desde esta sesión sí hubo salida al sitio (antes no la
+  había: ver arriba, «la búsqueda se hizo desde la base con `pg_net`»).
+- **En Windows, `py -3 -I` ignora `PYTHONUTF8`**: el primer intento se cayó al
+  imprimir el nombre de un torneo con un emoji. Se corre con `py -3 -I -X utf8`.
+- **El cruce con la cédula es por el nombre** (la tabla cruzada no trae
+  código FIDE): sin tildes ni títulos (GM, IM…) ni «de/del/la/los/y», ni el
+  «No» que el ICODER escribe como segundo apellido de quien no tiene. Todas
+  las palabras de chess-results (al menos tres) en el nombre del ICODER, la
+  última puede venir cortada; o, si viene «Apellidos, Nombres», todos los
+  apellidos y el primer nombre (un segundo nombre o una inicial que el ICODER
+  no tiene no importa). Un nombre que calza con dos personas no se usa. En la
+  final de los JDN 2026, cuyos jugadores están todos en la proyección, calzó
+  el 98 %: lo que falta son nombres escritos distinto («Naomi»/«Naomy»), que
+  no se adivinan.
+- **«Sobre lo esperado» es aproximado**: por torneo, con el Elo medio de sus
+  rivales con Elo y la fórmula del Elo (1 / (1 + 10^((rival − propio)/400))),
+  no partida por partida, y solo en los torneos donde el jugador tenía Elo.
+  La página lo dice.
+- **El ritmo** sale del control escrito en `arbitros_cr_cr` (minutos +
+  incremento ≥ 60 es clásico, ≥ 10 rápido, si no blitz); el de un torneo
+  estudiantil que no está ahí, de su `ritmo` en el JSON.
+
+`verificar-jdn-proyeccion.js` lo prueba con dos torneos de un jugador (un suizo
+clásico con rivales con Elo y una liga rápida por equipos): el resumen, el
+Elo de los rivales, lo esperado, los ritmos, la lista con el enlace a cada
+torneo, el orden por actividad, la tarjeta del equipo y la hoja nueva del
+Excel. Se rompió a propósito la fórmula de lo esperado y saltó.
+
 - **Sale de los mismos datos de «Ajedrez estudiantil»** que la página ya carga
   para «Activos 2026» (`js/jde-datos.js`), sin pedir nada más.
 - **El cruce es más estricto que el de «Activos 2026»**, porque acá se manda a
