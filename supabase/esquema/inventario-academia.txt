@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261125235134
+# al-dia-con: 20261126002926
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3760,6 +3760,7 @@ funcion  interno.otorgar_puntos_de_clase()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_entrenamiento()  definer  anon=false  auth=false
 funcion  interno.otorgar_puntos_de_examen()  definer  anon=false  auth=false
 funcion  interno.pagar(p_pagos jsonb, p_metodo text, p_referencia text, p_nota text, p_fecha date)  definer  anon=false  auth=false
+funcion  interno.paquetes_de_alta(p_quien uuid)  definer  anon=false  auth=false
 funcion  interno.pareo_clave_evento(p_torneo uuid)  definer  anon=false  auth=false
 funcion  interno.periodo_texto(p_desde date, p_hasta date)  invoker  anon=false  auth=false
 funcion  interno.pizarras_de_sala_validas(p jsonb)  invoker  anon=true  auth=true
@@ -3956,10 +3957,12 @@ funcion  pago_reporte_rechazar(p_id uuid, p_motivo text)  definer  anon=false  a
 funcion  panel_profesor()  invoker  anon=false  auth=true
 funcion  panel_profesor_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  panel_supervisor_de(p_supervisor uuid)  definer  anon=false  auth=true
+funcion  paquete_alta_meter(p_paquete uuid, p_alumno uuid, p_quien uuid)  definer  anon=false  auth=false
 funcion  paquete_borrar(p_id uuid)  definer  anon=false  auth=true
 funcion  paquete_guardar(p_id uuid, p_nombre text, p_titular uuid, p_academia uuid, p_cupos integer, p_desde date, p_hasta date, p_precio numeric, p_moneda text, p_notas text)  definer  anon=false  auth=true
 funcion  paquete_set_alumnos(p_id uuid, p_alumnos uuid[])  definer  anon=false  auth=true
 funcion  paquetes_con_uso()  invoker  anon=false  auth=true
+funcion  paquetes_para_alta()  definer  anon=false  auth=true
 funcion  pareo_baja_push(p_endpoint text, p_nombre text, p_ident text)  definer  anon=false  auth=false
 funcion  pareo_buscar_jugador(p_texto text)  invoker  anon=true  auth=true
 funcion  pareo_cifras()  definer  anon=false  auth=true
