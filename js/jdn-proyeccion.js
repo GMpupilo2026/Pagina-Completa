@@ -524,13 +524,13 @@
         const tb = document.querySelector("#tabla-trayectoria tbody");
         tb.replaceChildren();
         for (const j of vis) {
-            // El nombre lleva a su ficha en «Resultados JDN» (todas sus
-            // ediciones); el historial estudiantil va aparte, debajo.
+            // El nombre abre su ficha (js/jdn-ficha-jugador.js): todos sus
+            // torneos de 2026. Su ficha de «Resultados JDN» y el historial
+            // estudiantil van aparte, debajo.
             const nombre = el("td", { class: TD },
-                j.fichaJdn
-                    ? el("a", { href: j.fichaJdn, class: "font-semibold underline underline-offset-2 hover:no-underline", title: "Su ficha en Resultados JDN: todas sus ediciones" }, j.nombre)
-                    : el("span", { class: "font-semibold" }, j.nombre),
+                window.JdnFicha ? JdnFicha.boton(j) : el("span", { class: "font-semibold" }, j.nombre),
                 el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, j.identificacion + " · " + fechaCorta(j.nacimiento)),
+                j.fichaJdn ? el("a", { href: j.fichaJdn, class: "block text-xs text-brand-600 dark:text-brand-300 underline underline-offset-2 hover:no-underline" }, "Ficha en Resultados JDN") : null,
                 j.resumenHistorial
                     ? (j.historial
                         ? el("a", { href: j.historial, class: "block text-xs text-brand-600 dark:text-brand-300 underline underline-offset-2 hover:no-underline" }, "Estudiantiles · " + j.resumenHistorial)
@@ -635,6 +635,7 @@
         const actividad = new Map();
         for (const f of filasAct) { if (!actividad.has(f.identificacion)) actividad.set(f.identificacion, []); actividad.get(f.identificacion).push(f); }
         jugadores = prepararTrayectoria(filasTr, datosJde, indiceJdn(filasJdn), actividad);
+        if (window.JdnFicha) JdnFicha.iniciar({ el, td, TDP, decimal, fechaCorta, enlaceCr, esperado, textoActividad, textoFuerza, traslados: TRASLADOS });
         armarFiltrosTrayectoria();
         pintarTrayectoria();
         if (window.JdnEquipos) JdnEquipos.iniciar({ jugadores, el, td, TD, TDP, misComites: MIS_COMITES });

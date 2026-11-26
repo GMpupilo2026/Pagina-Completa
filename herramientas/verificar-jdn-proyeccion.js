@@ -271,7 +271,7 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
         [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
         [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
-    igual("Leo: el nombre lleva a su ficha en Resultados JDN y, aparte, a su historial estudiantil con lo de 2026",
+    igual("Leo: debajo del nombre, su ficha en Resultados JDN y su historial estudiantil con lo de 2026",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
             const as = [...fila("Leo").cells[0].querySelectorAll("a")];
@@ -293,6 +293,35 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
                 /Clásico 1 · Rápido 1/.test(c.textContent), [...c.querySelectorAll("details a")].map((a) => a.getAttribute("href")),
                 /01\/03\/2026 · Abierto de Prueba \(clásico\): 3,5 de 5 · rivales 1600/.test(c.textContent), fila("Mía").cells[9].textContent.trim()];
         }), [true, true, true, ["https://chess-results.com/tnr1001.aspx?lan=2", "https://chess-results.com/tnr1002.aspx?lan=2"], true, "Sin torneos en 2026"]);
+    // La ficha del jugador: su nombre es un botón que abre un <dialog> con
+    // todos sus torneos de 2026 (js/jdn-ficha-jugador.js).
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Leo")).cells[0].querySelector("button").click());
+    igual("el nombre de Leo abre su ficha: un diálogo modal, a la vista, con su nombre de título",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [!!d && d.matches(":modal"), !!d && d.checkVisibility(), document.getElementById("ficha-jugador-titulo").textContent]; }),
+        [true, true, "Leo Prueba Dos"]);
+    igual("la ficha trae cada torneo de 2026 en orden de fecha, con su enlace, ritmo, sistema, puntos, %, rivales, rendimiento (1600 + 400 × (2 × 0,7 − 1) = 1760) y lo esperado",
+        await p.evaluate(() => {
+            const d = document.getElementById("ficha-jugador");
+            const tablas = d.querySelectorAll("table");
+            const filas = [...tablas[1].tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim()));
+            return [filas.length, filas[0], filas[1], [...tablas[1].querySelectorAll("a")].map((a) => a.getAttribute("href"))];
+        }),
+        [2, ["01/03/2026", "Abierto de Prueba", "clásico", "Suizo", "1700", "5", "3,5", "70 %", "1600 (5)", "1760", "+0,3"],
+            ["10/05/2026", "Liga de Prueba", "rápido", "Por equipos", "—", "4", "2", "50 %", "—", "—", "—"],
+            ["https://chess-results.com/tnr1001.aspx?lan=2", "https://chess-results.com/tnr1002.aspx?lan=2"]]);
+    igual("la ficha suma por ritmo y el total de 2026 (2 torneos, 9 partidas, 5,5 puntos, 61 %)",
+        await p.evaluate(() => [...document.getElementById("ficha-jugador").querySelectorAll("table")[0].tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim()).join("|"))),
+        ["Clásico|1|5|3,5|70 %|1600|1760", "Rápido|1|4|2|50 %|—|—", "Todo 2026|2|9|5,5|61 %|1600|1760"]);
+    igual("la ficha trae sus datos (comités, FIDE) y los enlaces a Resultados JDN y al historial estudiantil",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Comité 2026\s*San José/.test(d.textContent), /WCM 1600/.test(d.textContent), [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !h.includes("chess-results"))]; }),
+        [true, true, ["https://ratings.fide.com/profile/9000002", "https://www.chess.com/member/leo_prueba", "jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"]]);
+    await p.keyboard.press("Escape");
+    igual("Escape la cierra y el foco vuelve al nombre de Leo",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").open, document.activeElement.textContent]), [false, "Leo Prueba Dos"]);
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Mía")).cells[0].querySelector("button").click());
+    igual("la ficha de Mía, sin torneos, lo dice",
+        await p.evaluate(() => /No aparece en ningún torneo de 2026/.test(document.getElementById("ficha-jugador").textContent)), true);
+    await p.keyboard.press("Escape");
     await filtrar("tr-orden", "actividad");
     igual("ordenar por actividad pone primero a quien más partidas jugó (Leo)", (await tr())[0][0].startsWith("Leo"), true);
     await filtrar("tr-orden", "nacional");
@@ -395,6 +424,10 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     await p.selectOption("#eq-comite", "San José");
     igual("la tarjeta de Leo en su equipo dice su actividad de 2026",
         await p.$eval("#eq-contenido article", (a) => /2026: 2 torneos · 9 partidas · 5,5 pts \(61 %\) · rivales 1600/.test(a.textContent)), true);
+    await p.evaluate(() => [...document.querySelectorAll("#eq-contenido button")].find((b) => b.textContent === "Leo Prueba Dos").click());
+    igual("en la tarjeta, el nombre de Leo también abre su ficha con sus torneos",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);
+    await p.keyboard.press("Escape");
     await ctx.close();
 
     await browser.close();
