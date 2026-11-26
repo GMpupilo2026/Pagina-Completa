@@ -230,6 +230,7 @@
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
             el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
             elos(j),
+            j.resumenActividad ? el("span", { class: "block text-xs font-semibold text-brand-800 dark:text-white" }, j.resumenActividad) : null,
             ...(j.jdn2026 && j.jdn2026.length ? j.jdn2026 : (j.jdn2025 || [])).map((t) => el("span", { class: "block text-xs text-brand-700 dark:text-brand-200" }, t)),
             j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, "Estudiantiles · " + j.resumenHistorial) : null);
         cab.append(cuerpo);
@@ -357,10 +358,13 @@
             j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
             j.comite_2026 || "", j.equipo_2026 || "", traslado(j), j.cambia ? "Sí" : "No", j.lichess || "", j.chesscom || "",
             j.resumenHistorial || "", j.historial ? new URL(j.historial, location.href).href : "",
-            (j.jdn2025 || []).join(" | "), (j.jdn2026 || []).join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : ""];
+            (j.jdn2025 || []).join(" | "), (j.jdn2026 || []).join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : "",
+            j.actividad ? j.actividad.torneos : 0, j.actividad ? j.actividad.partidas : 0, j.actividad && j.actividad.partidas ? Math.round(100 * j.actividad.puntos / j.actividad.partidas) : "",
+            j.actividad && j.actividad.eloRivales ? j.actividad.eloRivales : ""];
         const cabDatos = ["Jugador", "Cédula", "Situación", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz",
             "Comité 2026", "Equipo 2026", "Pase o no convocatoria", "Cambia de comité", "Lichess", "Chess.com", "Torneos estudiantiles 2026", "Historial",
-            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN"];
+            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN",
+            "Torneos 2026", "Partidas 2026", "% 2026", "Elo medio de los rivales 2026"];
         const ranking = [], equipos = [], individuales = [];
         for (const G of grupos) {
             G.equipos.forEach((e, i) => {

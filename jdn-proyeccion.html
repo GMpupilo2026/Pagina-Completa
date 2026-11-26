@@ -39,6 +39,7 @@
                 <ul class="text-sm text-brand-600 dark:text-brand-300 mt-2 list-disc pl-5 space-y-1">
                     <li>La categoría sale de la edad que cumple en 2027 (Reglamento General, art. 19.1 f): U-12 de 7 a 12 años (nacidos de 2015 a 2020), U-16 de 13 a 16 (2011 a 2014) y U-20 de 17 a 20 (2007 a 2010). Se puede subir una categoría, nunca bajar (Normas de ajedrez 2027, art. 2.0).</li>
                     <li>Quien juega con un comité distinto al de antes necesita pase cantonal o no convocatoria (art. 19.1 c), con cierre el viernes 4 de diciembre de 2026. Las inscripciones de ajedrez cierran el viernes 18 de diciembre de 2026, el congresillo es el miércoles 20 de enero de 2027 y la eliminatoria, del 4 al 7 de febrero de 2027.</li>
+                    <li>«Actividad 2026» son todos los torneos de 2026 de chess-results en que jugó (los de Costa Rica y los de afuera donde jugaron ticos): partidas, puntos, el Elo medio de sus rivales con Elo y cuánto sacó contra ellos frente a lo que su Elo hacía esperar (aproximado, por torneo). En un torneo por equipos chess-results no da los rivales: cuenta partidas y puntos. El cruce con cada jugador es por el nombre.</li>
                 </ul>
                 <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
                     <div>
@@ -70,6 +71,7 @@
                         <select id="tr-orden" class="w-full px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 text-sm focus:ring-2 focus:ring-accent-500 outline-none">
                             <option value="nacional">Elo nacional</option>
                             <option value="fide">Elo FIDE estándar</option>
+                            <option value="actividad">Actividad 2026 (partidas)</option>
                             <option value="nombre">Nombre</option>
                         </select>
                     </div>
@@ -86,7 +88,7 @@
                     <table id="tabla-trayectoria" class="w-full text-sm">
                         <caption class="sr-only">Jugadores con su comité de 2025, 2026 y 2027, su Elo y sus cuentas en línea</caption>
                         <thead class="text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300">
-                            <tr><th scope="col" class="px-3 py-2">Jugador</th><th scope="col" class="px-3 py-2">Categoría 2027</th><th scope="col" class="px-3 py-2">2025</th><th scope="col" class="px-3 py-2">2026</th><th scope="col" class="px-3 py-2">2027 (oficial)</th><th scope="col" class="px-3 py-2 text-right">Elo nacional</th><th scope="col" class="px-3 py-2">FIDE (estándar · rápido · blitz)</th><th scope="col" class="px-3 py-2">Lichess</th><th scope="col" class="px-3 py-2">Chess.com</th></tr>
+                            <tr><th scope="col" class="px-3 py-2">Jugador</th><th scope="col" class="px-3 py-2">Categoría 2027</th><th scope="col" class="px-3 py-2">2025</th><th scope="col" class="px-3 py-2">2026</th><th scope="col" class="px-3 py-2">2027 (oficial)</th><th scope="col" class="px-3 py-2 text-right">Elo nacional</th><th scope="col" class="px-3 py-2">FIDE (estándar · rápido · blitz)</th><th scope="col" class="px-3 py-2">Lichess</th><th scope="col" class="px-3 py-2">Chess.com</th><th scope="col" class="px-3 py-2">Actividad 2026 (chess-results)</th></tr>
                         </thead>
                         <tbody></tbody>
                     </table>
