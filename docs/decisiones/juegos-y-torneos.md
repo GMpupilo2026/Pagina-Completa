@@ -15474,6 +15474,17 @@ Excel. Se rompió a propósito la fórmula de lo esperado y saltó.
   participación) sobre sus `rondas`; un torneo sin puntos leídos no suma a
   ninguno de los dos lados, para que el porcentaje no mienta.
 
+### La ficha de cada jugador
+
+El dueño la pidió así: «cuando se abra un jugador, ver su trayectoria de todos los torneos jugados en 2026 de todo lo que salga en chess-results, no solo de estudiantiles o JDN». Antes el nombre llevaba a la ficha de Resultados JDN, que solo trae los JDN, y la lista de torneos estaba escondida en un desplegable de la última columna.
+
+- **El nombre abre una ficha** (`js/jdn-ficha-jugador.js`), en la tabla de jugadores y en las tarjetas de «Posibles equipos 2027». Es un `<dialog>` con `showModal()`: encierra el foco, Escape lo cierra y el foco vuelve al nombre que la abrió. El nombre es un botón con `aria-haspopup="dialog"`, no un enlace: no lleva a otra página.
+- **Trae todo `jdn_actividad` del jugador**, un torneo por fila en orden de fecha: el ritmo, el sistema, su Elo en ese torneo, partidas, puntos, porcentaje, el Elo medio de los rivales que tenían Elo (con cuántas partidas), el rendimiento y lo que sacó sobre lo esperado. Arriba van los totales por ritmo. Abajo, lo que jugó en los JDN y los enlaces a su ficha de Resultados JDN y a su historial estudiantil, que siguen también debajo del nombre en la tabla.
+- **El rendimiento es el lineal**: Elo medio de los rivales con Elo + 400 × (2 × porcentaje − 1) contra ellos. No es la tabla de FIDE, y la ficha lo dice («aprox.»). Con 100 % da +400 y no más.
+- Los ayudantes (`el`, `fechaCorta`, `esperado`, `textoActividad`…) se los pasa `js/jdn-proyeccion.js` en `JdnFicha.iniciar()`: así hay una sola copia de cada uno.
+- Lo comprueba `verificar-jdn-proyeccion.js`. Rompiendo el rendimiento o abriendo la ficha con `show()` en vez de `showModal()`, saltan cinco comprobaciones.
+
+
 ## Juegos Estudiantiles MEP, modo árbitro
 
 `jde-arbitro.html` arma cada fase de los Juegos Deportivos Estudiantiles

@@ -222,10 +222,12 @@
         const cab = el("div", { class: "flex items-start gap-2" });
         if (tablero) cab.append(el("span", { class: "font-bold text-brand-800 dark:text-white tabular-nums w-7 shrink-0" }, "T" + tablero));
         const cuerpo = el("div", { class: "flex-1 min-w-0" },
-            // El nombre lleva a su ficha en «Resultados JDN» (o, si no se le
-            // encontró ahí, a su historial estudiantil); debajo, lo que jugó en
-            // los JDN del último ciclo. Lo arma js/jdn-proyeccion.js.
-            (j.fichaJdn || j.historial)
+            // El nombre abre su ficha (js/jdn-ficha-jugador.js: todos sus
+            // torneos de 2026); sin ella, lleva a su ficha en «Resultados JDN»
+            // o a su historial estudiantil. Debajo, lo que jugó en los JDN del
+            // último ciclo. Lo arma js/jdn-proyeccion.js.
+            window.JdnFicha ? JdnFicha.boton(j, "font-semibold text-brand-800 dark:text-white")
+            : (j.fichaJdn || j.historial)
                 ? el("a", { href: j.fichaJdn || j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: j.fichaJdn ? "Su ficha en Resultados JDN" : "Su historial en los torneos estudiantiles" }, j.nombre)
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
             el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
