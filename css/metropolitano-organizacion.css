@@ -176,3 +176,27 @@
 .metro-org .mo-adj-nombre { font-weight: 600; overflow-wrap: anywhere; }
 .metro-org .mo-adj-subir { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .875rem; font-weight: 600; color: var(--mo-verde); }
 .metro-org .mo-adj-input { font: inherit; font-size: .8rem; max-width: 100%; color: var(--mo-fg); }
+
+/* El modo widget (?widget): la ventanita del escritorio con solo lo que falta.
+   Sin el encabezado del sitio, las migas, el pie, la columna del equipo ni las
+   herramientas de coordinar; la franja, en chico. */
+html.mo-widget #header, html.mo-widget #migas, html.mo-widget body > footer, html.mo-widget .metro-org aside,
+html.mo-widget .metro-org .mo-ojo, html.mo-widget .metro-org .mo-sub, html.mo-widget .metro-org #persona,
+html.mo-widget .metro-org label[for="persona"], html.mo-widget .metro-org #nueva, html.mo-widget .metro-org #form-nueva,
+html.mo-widget .metro-org .filtro:not([data-filtro="pendientes"]):not([data-filtro="mias"]):not([data-filtro="urgentes"]) { display: none !important; }
+html.mo-widget .metro-org .mo-franja { padding: .7rem 0 .8rem; }
+html.mo-widget .metro-org .mo-franja .mo-ancho { gap: .5rem; }
+html.mo-widget .metro-org h1 { font-size: 1.35rem; }
+html.mo-widget .metro-org .mo-cifras { gap: .3rem 1rem; }
+html.mo-widget .metro-org .mo-cifra b { font-size: 1.35rem; }
+html.mo-widget .metro-org .mo-cifra span { font-size: .75rem; }
+html.mo-widget .metro-org .mo-controles { padding: .5rem 0; }
+html.mo-widget .metro-org .mo-controles .mo-ancho { gap: .45rem; }
+html.mo-widget .metro-org .mo-campos { grid-template-columns: 1fr; }
+html.mo-widget .metro-org .filtro { font-size: .8rem; padding: .25rem .6rem; }
+html.mo-widget .metro-org .mo-cuerpo { grid-template-columns: minmax(0, 1fr); padding: .6rem 0 1.5rem; }
+html.mo-widget .metro-org .mo-ancho { padding-left: .6rem; padding-right: .6rem; }
+html.mo-widget .metro-org li.mo-widget-item { padding: .5rem .7rem; }
+html.mo-widget .metro-org li.mo-widget-item:first-child { border-top: 0; }
+html.mo-widget .metro-org .mo-widget-item .mo-txt > label { font-size: .9rem; }
+html.mo-widget .metro-org .mo-widget-abrir { display: inline-block; margin-bottom: .5rem; }

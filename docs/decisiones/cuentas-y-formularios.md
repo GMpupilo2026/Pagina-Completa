@@ -2491,6 +2491,27 @@ el rojo y el verde medidos; se rompió a propósito (todo en rojo, sin
 «Quitar») y saltó. `verificar-metropolitano.js` revisa las casillas de la
 lista de inscritos.
 
+#### El widget del escritorio
+
+El 26/11/2026 el dueño pidió «un widget para mi escritorio con todos los
+pendientes». Es la misma página en modo widget,
+`metropolitano-organizacion?widget`: solo lo que falta, lo que vence primero
+arriba (sin fecha al final), con su fecha y urgencia, el responsable y a quién
+de afuera le corresponde, y la casilla para marcarla. Los filtros se reducen a
+Pendientes, Mis tareas y Urgentes; el encabezado del sitio, las migas, el pie
+y la columna del equipo se esconden con CSS (`html.mo-widget`). Se pone al día
+cada minuto, como la página entera, y lleva un enlace a la organización
+completa.
+
+No es una página aparte: los datos, los permisos y el marcar son los mismos, y
+una segunda copia se habría quedado atrás. En la computadora se abre con un
+acceso directo que lanza el navegador en modo aplicación
+(`--app=…?widget --window-size=400,760`): una ventana propia, sin barra, del
+tamaño de un widget. La primera vez pide iniciar sesión en ese navegador; la
+guardia de sesión devuelve a la página sin el `?widget`, así que hay que volver
+a abrir el acceso directo. `verificar-metropolitano-organizacion.js` lo abre a
+380 px: sin encabezado ni columna (medido), el orden por fecha y marcar una.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

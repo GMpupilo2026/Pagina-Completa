@@ -169,15 +169,15 @@ function cliente(yo) {
 })();`;
 }
 
-async function abrir(browser, yo) {
-  const ctx = await browser.newContext({ serviceWorkers: "block" });
+async function abrir(browser, yo, sufijo, viewport) {
+  const ctx = await browser.newContext(viewport ? { serviceWorkers: "block", viewport } : { serviceWorkers: "block" });
   const page = await ctx.newPage();
   const errores = [];
   page.on("pageerror", (e) => errores.push(String(e)));
   await page.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   await page.route("**/fonts.gstatic.com/**", (r) => r.abort());
   await page.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: cliente(yo) }));
-  await page.goto(BASE + "/metropolitano-organizacion.html", { waitUntil: "networkidle" });
+  await page.goto(BASE + "/metropolitano-organizacion.html" + (sufijo || ""), { waitUntil: "networkidle" });
   return { ctx, page, errores };
 }
 
@@ -299,6 +299,27 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   igual("apagarlo (con su confirmación) lo saca de la lista", await p.evaluate(() => window.__llamadas.includes("metropolitano_org_enlace_apagar")), true);
   igual("sin errores en la consola", a.errores, []);
   await a.ctx.close();
+
+  console.log("\nEl widget del escritorio (?widget), en una ventanita");
+  const w = await abrir(browser, KARINA, "?widget", { width: 380, height: 720 });
+  p = w.page;
+  await p.waitForSelector("#lista li");
+  igual("sin el encabezado del sitio, las migas, la columna del equipo ni el pie (medido)",
+    await p.evaluate(() => ["#header", "#migas", "aside", "body > footer", "#persona"].map((s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); })), [false, false, false, false, false]);
+  igual("solo lo pendiente, lo que vence primero arriba", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-sede-contrato", "tarea-insc-camas", "tarea-sede-visita"]);
+  igual("con la fecha, el responsable y a quién de afuera le corresponde, escritos",
+    await p.evaluate(() => { const x = document.getElementById("tarea-sede-visita").textContent; return [/Para el/.test(x), /Jean/.test(x), /Administrador FCA/.test(x)]; }), [true, true, true]);
+  igual("solo los filtros de lo que falta: Pendientes, Mis tareas y Urgentes",
+    await p.$$eval(".filtro", (bs) => bs.filter((b) => b.checkVisibility()).map((b) => b.dataset.filtro)), ["mias", "urgentes", "pendientes"]);
+  igual("el título de la ventana y el enlace a la página completa",
+    [await p.title(), await p.evaluate(() => { const a = document.querySelector(".mo-widget-abrir"); return !!a && a.checkVisibility() && /metropolitano-organizacion\.html$/.test(a.getAttribute("href")); })], ["Pendientes del Metropolitano", true]);
+  igual("no desborda la ventanita", await p.evaluate(() => document.documentElement.scrollWidth <= 380), true);
+  await p.click("#c-insc-camas");   // click y no check: al marcarla, sale de la lista
+  await p.waitForFunction(() => !document.getElementById("tarea-insc-camas"));
+  igual("al marcar una, la base lo anota y sale de la lista", await p.evaluate(() => window.__llamadas.includes("metropolitano_tarea_marcar")), true);
+  if (process.env.FOTOS) await p.screenshot({ path: require("path").join(process.env.FOTOS, "metropolitano-widget.png") });
+  igual("sin errores en la consola", w.errores, []);
+  await w.ctx.close();
 
   console.log("\nAlguien que no es del equipo");
   const x = await abrir(browser, AJENO);

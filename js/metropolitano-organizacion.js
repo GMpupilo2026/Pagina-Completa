@@ -24,6 +24,11 @@
   const $ = (id) => document.getElementById(id);
   const H = window.HoraCR;
   const INICIO = "2026-12-26";
+  /* El modo widget (…/metropolitano-organizacion?widget): la ventanita del
+     escritorio con solo lo que falta, por fecha, lo que vence primero arriba.
+     La misma página y los mismos datos: el CSS esconde el resto. */
+  const WIDGET = new URLSearchParams(location.search).has("widget");
+  if (WIDGET) document.documentElement.classList.add("mo-widget");
 
   let tareas = [];
   let historial = [];
@@ -194,7 +199,35 @@
     return [...vistos.values()].sort((a, b) => orden.indexOf(a.externo) - orden.indexOf(b.externo) || a.nombre.localeCompare(b.nombre, "es"));
   }
 
+  // Lo que falta, por fecha (sin fecha al final): la lista del widget.
+  function pintarWidget() {
+    const caja = $("lista"); caja.textContent = "";
+    const lista = tareas.filter((t) => !t.hecho && pasa(t))
+      .sort((a, b) => (a.para || "9999").localeCompare(b.para || "9999") || a.orden - b.orden);
+    if (!lista.length) { caja.append(el("p", "mo-panel mo-vacio", filtro === "mias" ? "No tienes tareas pendientes." : "No queda nada pendiente aquí.")); return; }
+    const ul = el("ul", "mo-items mo-panel mo-widget-lista");
+    ul.setAttribute("aria-label", "Pendientes, lo que vence primero arriba");
+    lista.forEach((t) => {
+      const li = el("li", "mo-item mo-widget-item");
+      li.id = "tarea-" + t.id;
+      const cb = el("input"); cb.type = "checkbox"; cb.id = "c-" + t.id;
+      cb.addEventListener("change", () => llamar("metropolitano_tarea_marcar", { p_id: t.id, p_hecho: cb.checked }, "Marcada como hecha."));
+      const cuerpo = el("div", "mo-txt");
+      const lb = el("label", null, t.titulo); lb.htmlFor = cb.id;
+      const chips = el("div", "mo-chips");
+      const u = urgencia(t);
+      chips.append(el("span", "mo-chip" + (u ? " " + u : ""), textoFecha(t)));
+      if (t.externo) chips.append(el("span", "mo-chip externo", nombreExterno(t)));
+      chips.append(el("span", "mo-chip responsable", t.responsable_id ? corto(t.responsable_id) + (t.responsable_id === yo ? " (tú)" : "") : "Sin responsable"));
+      cuerpo.append(lb, chips);
+      li.append(cb, cuerpo);
+      ul.append(li);
+    });
+    caja.append(ul);
+  }
+
   function pintarLista() {
+    if (WIDGET) { pintarWidget(); return; }
     const caja = $("lista"); caja.textContent = "";
     const secciones = [];
     tareas.forEach((t) => { if (!secciones.includes(t.seccion)) secciones.push(t.seccion); });
@@ -716,7 +749,14 @@
     $("persona").addEventListener("change", pintar);
     let tq;
     $("buscar").addEventListener("input", () => { clearTimeout(tq); tq = setTimeout(pintar, 200); });
-    ponerFiltro("todo");
+    if (WIDGET) {
+      document.title = "Pendientes del Metropolitano";
+      $("titulo").textContent = "Pendientes del Metropolitano 2026";
+      const abrir = el("a", "mo-enlace mo-widget-abrir", "Abrir la organización completa ↗");
+      abrir.href = "metropolitano-organizacion.html"; abrir.target = "_blank"; abrir.rel = "noopener";
+      $("lista").before(abrir);
+    }
+    ponerFiltro(WIDGET ? "pendientes" : "todo");
     setInterval(async () => {
       if (document.hidden || escribiendo()) return;
       try { await cargar(); pintar(); } catch (e) { /* la próxima vez */ }
