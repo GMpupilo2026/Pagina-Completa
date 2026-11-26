@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261126164226
+# al-dia-con: 20261126184424
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -176,12 +176,15 @@ tabla  interno.clase_espectadores_ip  rls=true
 tabla  interno.curso_lecciones  rls=false
 tabla  interno.envios_publicos  rls=true
 tabla  interno.lector_planilla_uso  rls=true
+tabla  interno.pareo_visitas  rls=true
+tabla  interno.pareo_visitas_sal  rls=true
 tabla  interno.premio_tema_items  rls=true
 tabla  interno.premio_temas  rls=true
 tabla  interno.rango_examen_banco  rls=false
 tabla  interno.salud_base  rls=true
 tabla  jde_eventos  rls=true
 tabla  jdn_actividad  rls=true
+tabla  jdn_analisis  rls=true
 tabla  jdn_correcciones  rls=true
 tabla  jdn_equipos_plan  rls=true
 tabla  jdn_inscripciones  rls=true
@@ -1883,6 +1886,14 @@ columna  interno.envios_publicos.tipo  text
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
+columna  interno.pareo_visitas.dia  date
+columna  interno.pareo_visitas.huella  text
+columna  interno.pareo_visitas.origen  text
+columna  interno.pareo_visitas.red  text
+columna  interno.pareo_visitas.sitio  text
+columna  interno.pareo_visitas.torneo_id  uuid
+columna  interno.pareo_visitas_sal.dia  date
+columna  interno.pareo_visitas_sal.sal  text
 columna  interno.premio_tema_items.grupo  text
 columna  interno.premio_tema_items.item  text
 columna  interno.premio_tema_items.tema  text
@@ -1923,6 +1934,16 @@ columna  jdn_actividad.ritmo  text
 columna  jdn_actividad.tipo  text
 columna  jdn_actividad.tnr  integer
 columna  jdn_actividad.torneo  text
+columna  jdn_analisis.actualizado  timestamp with time zone
+columna  jdn_analisis.categoria  text
+columna  jdn_analisis.comite  text
+columna  jdn_analisis.creado  timestamp with time zone
+columna  jdn_analisis.id  uuid
+columna  jdn_analisis.identificacion  text
+columna  jdn_analisis.owner_id  uuid
+columna  jdn_analisis.rama  text
+columna  jdn_analisis.texto  text
+columna  jdn_analisis.titulo  text
 columna  jdn_correcciones.comite  text
 columna  jdn_correcciones.creado  timestamp with time zone
 columna  jdn_correcciones.creado_por  uuid
@@ -3744,6 +3765,7 @@ funcion  interno.herramienta_propia(p_persona uuid, p_herramienta text)  definer
 funcion  interno.horarios_del_alumno(p_alumno uuid)  definer  anon=false  auth=false
 funcion  interno.items_del_tema(p_grupo text, p_tema text)  definer  anon=false  auth=true
 funcion  interno.items_del_tema_conjunto(p_grupo text, p_tema text)  definer  anon=false  auth=true
+funcion  interno.jdn_analisis_tocar()  invoker  anon=false  auth=false
 funcion  interno.jsonb_o_nulo(p text)  invoker  anon=false  auth=true
 funcion  interno.leccion_abierta(p_alumno uuid, p_curso text)  definer  anon=false  auth=false
 funcion  interno.lecciones_hechas(p_alumno uuid, p_curso text)  definer  anon=false  auth=false
@@ -3991,6 +4013,7 @@ funcion  pareo_baja_push(p_endpoint text, p_nombre text, p_ident text)  definer 
 funcion  pareo_buscar_jugador(p_texto text)  invoker  anon=true  auth=true
 funcion  pareo_cifras()  definer  anon=false  auth=true
 funcion  pareo_clave(p text)  invoker  anon=true  auth=true
+funcion  pareo_contar_visita(p_torneo uuid, p_origen text, p_sitio text)  definer  anon=true  auth=true
 funcion  pareo_correo_frenar(p_ip text, p_ambito text)  definer  anon=false  auth=false
 funcion  pareo_elo_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  pareo_fide_de_aceptados(p_publicado uuid)  definer  anon=false  auth=true
@@ -4024,6 +4047,7 @@ funcion  pareo_suscriptores_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_push_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_torneos_de(p_nombre text, p_ident text)  invoker  anon=true  auth=true
 funcion  pareo_visitas_detalle(p_torneo uuid)  definer  anon=false  auth=true
+funcion  pareo_visitas_resumen(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_visitas_total(p_torneo uuid)  definer  anon=true  auth=true
 funcion  partida_alumno_analizar(p_partida uuid)  definer  anon=false  auth=true
 funcion  personas_con_dos_pasos()  definer  anon=false  auth=true
@@ -4541,6 +4565,7 @@ politica  insignias  verificacion_en_dos_pasos  ALL  restrictiva
 politica  insignias_tipos  insignias_tipos_ver  SELECT
 politica  jde_eventos  jde_eventos_lectura_publica  SELECT
 politica  jdn_actividad  jdn_actividad_con_herramienta  SELECT
+politica  jdn_analisis  jdn_analisis_propio  ALL
 politica  jdn_correcciones  jdn_correcciones_admin_borra  DELETE
 politica  jdn_correcciones  jdn_correcciones_admin_cambia  UPDATE
 politica  jdn_correcciones  jdn_correcciones_admin_crea  INSERT
@@ -4948,6 +4973,7 @@ trigger  game_rooms  reloj_de_partida
 trigger  game_state  protect_game_state_teacher_columns_trigger
 trigger  habilidad_resultados  habilidad_resultado_de_la_base
 trigger  ia_uso  ia_uso_avisa_tope
+trigger  jdn_analisis  tocar
 trigger  licencias_herramientas  auditar
 trigger  material_compartido  auditar
 trigger  mensajes_casa  mensajes_casa_al_crear
@@ -5432,6 +5458,9 @@ indice  interno.envios_publicos  envios_publicos_pkey
 indice  interno.envios_publicos  envios_publicos_tipo_ambito
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
+indice  interno.pareo_visitas  pareo_visitas_pkey
+indice  interno.pareo_visitas  pareo_visitas_red_idx
+indice  interno.pareo_visitas_sal  pareo_visitas_sal_pkey
 indice  interno.premio_tema_items  premio_tema_items_item
 indice  interno.premio_tema_items  premio_tema_items_pkey
 indice  interno.premio_temas  premio_temas_pkey
@@ -5440,6 +5469,8 @@ indice  interno.salud_base  salud_base_pkey
 indice  jde_eventos  jde_eventos_anio_fase_idx
 indice  jde_eventos  jde_eventos_pkey
 indice  jdn_actividad  jdn_actividad_pkey
+indice  jdn_analisis  jdn_analisis_owner
+indice  jdn_analisis  jdn_analisis_pkey
 indice  jdn_correcciones  jdn_correcciones_pkey
 indice  jdn_correcciones  jdn_correcciones_una
 indice  jdn_equipos_plan  jdn_equipos_plan_pkey
@@ -6646,6 +6677,10 @@ grant  jde_eventos  authenticated  REFERENCES
 grant  jde_eventos  authenticated  SELECT
 grant  jde_eventos  authenticated  TRIGGER
 grant  jdn_actividad  authenticated  SELECT
+grant  jdn_analisis  authenticated  DELETE
+grant  jdn_analisis  authenticated  INSERT
+grant  jdn_analisis  authenticated  SELECT
+grant  jdn_analisis  authenticated  UPDATE
 grant  jdn_correcciones  authenticated  DELETE
 grant  jdn_correcciones  authenticated  INSERT
 grant  jdn_correcciones  authenticated  REFERENCES

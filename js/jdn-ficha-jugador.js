@@ -145,6 +145,7 @@
         } else {
             partes.push(el("p", { class: "text-sm text-brand-600 dark:text-brand-300" }, "No aparece en ningún torneo de 2026 de chess-results con este nombre."));
         }
+        if (window.JdnAnalisis) partes.push(...analisis(j));
         const jdn = [...(j.jdn2025 || []).map((t) => "2025 · " + t), ...(j.jdn2026 || []).map((t) => "2026 · " + t)];
         if (jdn.length || j.fichaJdn || j.historial) {
             partes.push(el("h3", { class: "font-serif text-lg font-bold text-brand-800 dark:text-white" }, "En los JDN y los estudiantiles"),
@@ -154,6 +155,30 @@
                     j.historial ? enlace(j.historial, "Su historial estudiantil" + (j.resumenHistorial ? " (" + j.resumenHistorial + ")" : "")) : null));
         }
         cuerpo.replaceChildren(...partes.filter(Boolean));
+    }
+
+    // Los análisis que el entrenador anotó de este jugador (js/jdn-analisis.js)
+    // y el botón para anotar uno nuevo: cierra la ficha y deja listo el
+    // formulario de «Mis análisis» con el jugador puesto.
+    function analisis(j) {
+        const el = ctx.el;
+        const suyos = JdnAnalisis.de(String(j.identificacion));
+        const anotar = el("button", { type: "button", class: "text-sm font-semibold px-4 py-2 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500" }, "Anotar un análisis de este jugador");
+        anotar.addEventListener("click", () => {
+            volverA = null;
+            dialogo.close();
+            JdnAnalisis.nuevo({ identificacion: String(j.identificacion), comite: j.comite_2027 || j.comite_2026 || j.comite_2025 || null, categoria: j.categoria || null });
+        });
+        return [
+            el("h3", { class: "font-serif text-lg font-bold text-brand-800 dark:text-white" }, "Tus análisis de este jugador"),
+            suyos.length
+                ? el("ul", { class: "space-y-2" }, ...suyos.map((a) => el("li", { class: "rounded-xl border border-brand-100 dark:border-brand-800 p-3" },
+                    el("p", { class: "font-semibold" }, a.titulo),
+                    el("p", { class: "text-xs text-brand-500 dark:text-brand-300" }, JdnAnalisis.cuando(a)),
+                    a.texto ? el("p", { class: "mt-1 text-sm whitespace-pre-wrap break-words" }, a.texto) : null)))
+                : el("p", { class: "text-sm text-brand-600 dark:text-brand-300" }, "Todavía no has anotado ninguno."),
+            el("p", {}, anotar),
+        ];
     }
 
     function abrir(j, desde) {

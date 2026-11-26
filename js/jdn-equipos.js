@@ -314,7 +314,14 @@
             el("div", { class: "overflow-x-auto mt-2 bg-white dark:bg-brand-900 rounded-2xl shadow-md" }, t));
     }
 
+    // Cada vez que cambia lo que se mira, también los análisis de ese grupo
+    // (js/jdn-analisis.js).
     function pintar() {
+        pintarEquipos();
+        if (window.JdnAnalisis) JdnAnalisis.pintarGrupo();
+    }
+
+    function pintarEquipos() {
         const grupos = armar();
         const sel = $("eq-comite");
         const actual = sel.value;
