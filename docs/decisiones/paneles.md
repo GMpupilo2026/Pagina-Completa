@@ -5322,6 +5322,36 @@ alargada (cuenta más de lo programado y lo dice), el
 contraste en claro y en oscuro y el celular. Se rompieron a propósito el
 tope y el `aria-expanded`, y saltaron.
 
+### El 26/11: el recorte a una hora de la presencia, y cómo se deshizo
+
+El 26/11/2026 a las 2:27 p. m. se corrió a mano en la base (por la conexión
+MCP, no desde el sitio) una «limpieza» de `class_presence_log`: a cada alumno
+con algún tramo que terminaba después del cierre de la clase le dejó TODOS
+sus tramos de esa clase en «la primera entrada + 60 minutos». Lo hizo con
+`session_replication_role = replica`, así que `proteger_tiempos_de_presencia`
+no lo frenó, y no guardó los valores de antes. Cambió 438 filas de
+septiembre a noviembre, ninguna quedó en más de 1 h, y a los asesores les
+bajó las horas del taller sin que nada diera error: un asesor que había
+estado las 4 h de la Sesión II pasó a «1 h de 4 h».
+
+- **No hacía falta**: un tramo que se pasa del cierre ya no suma nada de más,
+  porque `taller_horas_de()` y los informes lo recortan a lo que la clase
+  estuvo abierta. Recortarlo en la tabla solo borra tiempo de verdad.
+- **Cómo se encontró**: filas de exactamente 1:00:00, todas con el mismo
+  `xmin`, y la consulta en los registros de Postgres de ese día.
+- **Cómo se deshizo (27/11, solo asesores)**: «Restore to new project» con el
+  respaldo diario del 26/11 a las 07:35 UTC (el proyecto no tiene PITR), y de
+  ahí la hora de salida original de las 129 filas de asesores en las clases
+  del taller. Primero se simuló en un bloque revertido (26 asesores, de 0 a
+  +9 h; nadie pasa de lo que dura cada sesión), se comprobó con una huella
+  `md5` que los valores eran idénticos en las dos bases, y se aplicó solo a
+  las filas que seguían como las dejó el recorte. Las grabaciones vistas no
+  se tocaron (`grabaciones_vistas` es otra tabla). Las otras 309 filas, de
+  alumnos fuera del taller, quedaron como están.
+- **Regla**: no se reescriben tiempos de presencia a mano. Si una fila está
+  mal, se corrige esa fila con su dato real; nunca un tope fijo para todas, y
+  nunca con los triggers apagados sin guardar antes lo que había.
+
 ## `verificar-panel.js` no puede colgar la tanda del CI
 
 Es el verificador más largo de la tanda 2/4 (unos 200 s), y en el CI se quedó
