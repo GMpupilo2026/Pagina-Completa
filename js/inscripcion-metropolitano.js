@@ -235,8 +235,8 @@
           <p data-hosp-lleno class="hidden text-sm font-semibold rounded-xl bg-brand-50 dark:bg-brand-950 p-3">El hospedaje del Estadio Nacional ya está lleno: no quedan camas para las noches del torneo.</p>
           <div data-hosp-pregunta class="flex flex-wrap items-center gap-4"><span class="text-sm font-semibold">¿Necesita hospedaje?</span><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="no" checked> No</label><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="si"> Sí</label></div>
           <div data-caja-hosp class="hidden grid sm:grid-cols-2 gap-4">
-            <div><label for="${id("hdes")}" class="block text-sm font-semibold mb-1">Desde (noche de llegada)${AST}</label><input id="${id("hdes")}" data-campo data-c="hospedaje_desde" type="date" min="2026-12-20" max="2027-01-02" value="2026-12-25"></div>
-            <div><label for="${id("hhas")}" class="block text-sm font-semibold mb-1">Hasta (día de salida)${AST}</label><input id="${id("hhas")}" data-campo data-c="hospedaje_hasta" type="date" min="2026-12-21" max="2027-01-03" value="2026-12-31"></div>
+            <div><label for="${id("hdes")}" class="block text-sm font-semibold mb-1">Desde (noche de llegada)${AST}</label><input id="${id("hdes")}" data-campo data-c="hospedaje_desde" type="date" min="2026-12-25" max="2027-01-02" value="2026-12-25"></div>
+            <div><label for="${id("hhas")}" class="block text-sm font-semibold mb-1">Hasta (día de salida)${AST}</label><input id="${id("hhas")}" data-campo data-c="hospedaje_hasta" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-31"></div>
             <div class="sm:col-span-2 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><p class="font-semibold">Las habitaciones no son individuales: son compartidas.</p><p class="mt-1">La organización asigna con quién se comparte, y procura ubicar juntas a las familias y a las delegaciones.</p></div>
             <div><label for="${id("hab")}" class="block text-sm font-semibold mb-1">¿Con quién prefiere compartir?</label><select id="${id("hab")}" data-campo data-c="habitacion"><option value="organizacion">Con quien asigne la organización</option><option value="compartida">Con su familia, su delegación o sus acompañantes</option></select></div>
             <div><label for="${id("acomp")}" class="block text-sm font-semibold mb-1">Acompañantes que vienen con esta persona y no se inscriben aparte</label><input id="${id("acomp")}" data-campo data-c="acompanantes" type="number" min="0" max="6" value="0"></div>
@@ -265,8 +265,8 @@
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="cena"> Cena</label></div>
           <div data-caja-comidas class="hidden grid sm:grid-cols-2 gap-4">
-            <div><label for="${id("cdes")}" class="block text-sm font-semibold mb-1">Desde${AST}</label><input id="${id("cdes")}" data-campo data-c="comidas_desde" type="date" min="2026-12-20" max="2027-01-03" value="2026-12-26"></div>
-            <div><label for="${id("chas")}" class="block text-sm font-semibold mb-1">Hasta${AST}</label><input id="${id("chas")}" data-campo data-c="comidas_hasta" type="date" min="2026-12-20" max="2027-01-03" value="2026-12-30"></div>
+            <div><label for="${id("cdes")}" class="block text-sm font-semibold mb-1">Desde${AST}</label><input id="${id("cdes")}" data-campo data-c="comidas_desde" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-26"></div>
+            <div><label for="${id("chas")}" class="block text-sm font-semibold mb-1">Hasta${AST}</label><input id="${id("chas")}" data-campo data-c="comidas_hasta" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-30"></div>
           </div>
           <fieldset data-alim-ver class="hidden"><legend class="text-sm font-semibold">¿Quiere ver cuáles serán las opciones y sus precios?</legend>
             <div class="flex flex-wrap gap-4 mt-1">

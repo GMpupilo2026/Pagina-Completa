@@ -2512,6 +2512,51 @@ guardia de sesión devuelve a la página sin el `?widget`, así que hay que volv
 a abrir el acceso directo. `verificar-metropolitano-organizacion.js` lo abre a
 380 px: sin encabezado ni columna (medido), el orden por fecha y marcar una.
 
+#### El oficio del INS Estadio: el albergue, las camas y el parqueo
+
+El 27/11/2026 el dueño compartió el oficio **ENCR-GG-377-2026** del INS
+Estadio (23/11/2026, con el aval del ICODER ICODER-DN-2699-11-2026) y pidió
+«ajustar todo a ese comunicado, ya que es el oficial». Dice:
+
+- Las instalaciones se **entregan el 24/12 a las 8:00 y se devuelven a más
+  tardar el 4/01/27 a las 8:00**. El torneo es del 26 al 30, de 8:00 a 19:00,
+  hasta 480 personas, con **165 parqueos** (Puesto 1 y frente a Producción;
+  se entra por el puesto Hilton, con staff siempre).
+- **Albergue «del 26 al 31.12.26» para 370 personas** (110 mujeres y 260
+  hombres), con solo **159 colchonetas**: las demás las pone la organización.
+- La organización trae mobiliario, menaje, insumos de limpieza e internet;
+  limpia durante y después; lleva la basura al centro de acopio; delimita con
+  carrileras; supervisa a los menores; en el albergue, carné visible, sin
+  visitas y nada en las ventanas. Si no se cumple, el Estadio pide el desalojo.
+
+Lo que cambió en la plataforma (`20261127191452`, `20261127191529` y
+`20261127191707`):
+
+- **El hospedaje se pide del 25/12 (noche de llegada) al 3/01 (salida)** y
+  la alimentación, del 26 al 3. Antes era del 20/12 al 3/01. El dueño decidió
+  recibir desde el 25 y hasta el 3, dentro del préstamo, aunque el oficio diga
+  «del 26 al 31»: la checklist lleva la tarea de que el Estadio lo confirme
+  por escrito. Lo validan las funciones de la base (`metropolitano_persona`,
+  `metropolitano_corregir`, `metropolitano_tal_vez`) y los formularios
+  (`inscripcion-metropolitano` y `metropolitano-mi-inscripcion`); las camas
+  se cuentan de la noche del 25 a la del 2.
+- **Esas migraciones no copian las funciones enteras**: toman su definición
+  de la base (`pg_get_functiondef`) y reemplazan solo las fechas, y cada
+  reemplazo tiene que encontrar su texto o la migración falla. Copiar a mano
+  diez mil caracteres para cambiar cuatro fechas es la forma segura de
+  cambiar algo más sin querer.
+- **El tope de camas quedó en 370** y el parqueo en **165 espacios**
+  (todavía apagado y sin precio: lo decide la administración).
+- **Las condiciones del hospedaje pasaron a la versión 2**
+  (`js/metropolitano-hospedaje.js`): el gafete visible siempre y nada colgado
+  en las ventanas ni cosas personales en las zonas comunes. La base anota la
+  versión aceptada; las inscripciones viejas conservan la suya.
+- En la checklist: «Contrato o convenio con el Estadio», el parqueo y las
+  camas, marcados; lo que dice el oficio, en la nota de cada tarea que toca; y
+  tareas nuevas: confirmar el albergue del 25 al 3 y el horario del 30/12 (el
+  blitz y la clausura pasan de las 19:00), las carrileras, las colchonetas
+  que faltan y el staff del puesto Hilton.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

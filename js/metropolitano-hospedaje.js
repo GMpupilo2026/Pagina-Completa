@@ -16,7 +16,7 @@
  */
 window.MetropolitanoHospedaje = (function () {
   "use strict";
-  const VERSION = "metropolitano-2026-hospedaje-v1";
+  const VERSION = "metropolitano-2026-hospedaje-v2";   // v2 (27/11): el gafete visible y nada en las ventanas, del oficio del INS Estadio
 
   const TX = {
     es: {
@@ -34,6 +34,8 @@ window.MetropolitanoHospedaje = (function () {
         ["No se cocina en los dormitorios", "ni se usan aparatos de calor (cocinas, planchas, calentadores), ni se pega o cuelga nada en las paredes."],
         ["Limpieza y cuidado.", "La basura va a los basureros, y lo que se dañe lo paga quien lo dañó."],
         ["Solo duermen las personas inscritas con hospedaje.", "No se reciben visitas en los dormitorios ni se admiten mascotas."],
+        ["El gafete se lleva visible siempre", "dentro del hospedaje: lo pide el INS Estadio."],
+        ["No se cuelga nada en las ventanas", "(ropa, toallas, cobijas) ni se dejan cosas personales en las zonas comunes."],
         ["Los menores de edad", "están siempre con su responsable o con el delegado de su delegación, que responde por ellos."],
         ["Las pertenencias son de cada quien.", "La organización no responde por objetos perdidos o robados."],
         ["Se siguen las indicaciones", "de la organización y del personal de seguridad del estadio."],
@@ -61,6 +63,8 @@ window.MetropolitanoHospedaje = (function () {
         ["No cooking in the bedrooms", "and no heating appliances (stoves, irons, heaters); nothing is stuck or hung on the walls."],
         ["Cleanliness and care.", "Rubbish goes in the bins, and whoever damages something pays for it."],
         ["Only people registered with lodging sleep there.", "No visitors in the bedrooms and no pets."],
+        ["Your badge must be visible at all times", "inside the lodging: the INS Estadio requires it."],
+        ["Nothing is hung on the windows", "(clothes, towels, blankets), and no personal belongings are left in the common areas."],
         ["Minors", "are always with their guardian or with their delegation's delegate, who is responsible for them."],
         ["Belongings are each person's responsibility.", "The organisers are not liable for lost or stolen items."],
         ["Follow the instructions", "of the organisers and of the stadium security staff."],
@@ -88,6 +92,8 @@ window.MetropolitanoHospedaje = (function () {
         ["On ne cuisine pas dans les dortoirs", "et on n’utilise pas d’appareils chauffants (réchauds, fers à repasser, radiateurs) ; on ne colle ni n’accroche rien aux murs."],
         ["Propreté et soin.", "Les déchets vont à la poubelle, et ce qui est abîmé est payé par la personne responsable."],
         ["Seules les personnes inscrites avec hébergement y dorment.", "Pas de visites dans les dortoirs ni d’animaux."],
+        ["Le badge doit être visible en permanence", "dans l’hébergement : l’INS Estadio l’exige."],
+        ["Rien n’est suspendu aux fenêtres", "(vêtements, serviettes, couvertures), et aucune affaire personnelle n’est laissée dans les espaces communs."],
         ["Les mineurs", "sont toujours avec leur responsable ou avec le délégué de leur délégation, qui répond d’eux."],
         ["Chacun est responsable de ses affaires.", "L’organisation ne répond pas des objets perdus ou volés."],
         ["On suit les indications", "de l’organisation et du personnel de sécurité du stade."],
