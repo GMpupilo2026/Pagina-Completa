@@ -408,8 +408,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el Equipo 1 dice su promedio de Elo nacional", /Promedio Elo nacional 1650/.test(eqs[0].resumen), true);
     igual("quien jugó individual en 2026 sale entre los individuales",
         await p.$eval("#eq-contenido details", (d) => d.textContent.includes("Ivo Individual Siete")), true);
-    igual("la tarjeta dice con qué comité jugó cada año y el pase cantonal",
-        await p.$$eval("#eq-contenido article li", (lis) => [/2026: Pérez Zeledón/.test(lis[0].textContent), /2026: Pérez Zeledón, pase cantonal/.test(lis[1].textContent)]), [true, true]);
+    igual("la tarjeta trae un renglón por año: «No jugó», el comité con su pase cantonal, y 2027 sin inscribir e inactivo",
+        await p.$$eval("#eq-contenido article li", (lis) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(lis[0]), r(lis[1])]; }),
+        [["2025: No jugó", "2026: Pérez Zeledón", "2027: Sin inscribir · Inactivo"], ["2025: No jugó", "2026: Pérez Zeledón · pase cantonal", "2027: Sin inscribir · Inactivo"]]);
     igual("sin ajustes no se ofrece «Volver a lo automático»", await p.$$eval("#eq-contenido button", (bs) => bs.some((b) => b.textContent === "Volver a lo automático")), false);
 
     await p.click("#eq-contenido button[aria-label='Bajar a Eva Equipo Uno un tablero']");
@@ -447,9 +448,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
         [h[0].indexOf("San José") < h[0].indexOf("Pérez Zeledón"), /Eva Equipo Uno/.test(h[1]), /Leo Prueba Dos/.test(h[1]), /Ivo Individual Siete/.test(h[2]), /Fe Femenina Seis/.test(xl.texto)],
         [true, true, true, true, false]);
     await p.selectOption("#eq-comite", "San José");
-    igual("la tarjeta de Leo es corta: el comité de cada año y su Elo, sin sus torneos (están en la ficha)",
-        await p.$eval("#eq-contenido article li[data-ced='900000002']", (li) => [/2026: San José/.test(li.textContent), /posible 2027/.test(li.textContent), /Nac\. 1700/.test(li.textContent), /torneos|Eliminatoria|Estudiantiles/.test(li.textContent)]),
-        [true, true, true, false]);
+    igual("la tarjeta de Leo: un renglón por año, Activo con sus 2 torneos de la temporada y su Elo, sin el detalle de los torneos (está en la ficha)",
+        await p.$eval("#eq-contenido article li[data-ced='900000002']", (li) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(li), /Nac\. 1700/.test(li.textContent), /Eliminatoria|Estudiantiles|partidas/.test(li.textContent)]; }),
+        [["2025: No jugó", "2026: San José", "2027: Sin inscribir · Activo (2 torneos)"], true, false]);
     await p.evaluate(() => [...document.querySelectorAll("#eq-contenido button")].find((b) => b.textContent === "Leo Prueba Dos").click());
     igual("en la tarjeta, el nombre de Leo también abre su ficha con sus torneos",
         await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);
@@ -526,6 +527,30 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("borrar, después de confirmar, lo quita de la base y de la lista", await p.evaluate(() => [window.__analisis[0].id !== "a1", document.querySelectorAll("#an-lista li").length]), [true, 1]);
     const xa = await bajar("#an-excel");
     igual("«Bajar mis análisis en Excel» baja mis-analisis-jdn.xlsx con lo que se ve", [xa.nombre, /los gemelos/.test(xa.texto)], ["mis-analisis-jdn.xlsx", true]);
+    // ---- Pasar a un jugador a otro comité y el INSCRITO de 2027 ----
+    console.log("\n=== Pasar a otro comité ===");
+    await p.selectOption("#eq-comite", "Escazú");
+    await p.selectOption("#eq-categoria", "U-20");
+    await p.selectOption("#eq-rama", "abierta");
+    igual("quien ya está inscrito en 2027 dice INSCRITO (Lía, en Escazú)",
+        await p.$eval("#eq-contenido li[data-ced='900000001']", (li) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(li), li.querySelector("strong").textContent]; }),
+        [["2025: Desamparados", "2026: Desamparados", "2027: Escazú · INSCRITO · Inactivo"], "INSCRITO"]);
+    await p.selectOption("#eq-comite", "Pérez Zeledón");
+    await p.selectOption("#eq-categoria", "U-16");
+    igual("«Mover a…» ofrece pasar a otro comité, sin el propio",
+        await p.$eval("#eq-contenido select[aria-label='Mover a Eri Equipo Cinco']", (s) => { const g = s.querySelector("optgroup"); return [g.label, [...g.querySelectorAll("option")].some((o) => o.value === "mSan José"), [...g.querySelectorAll("option")].some((o) => o.value === "mPérez Zeledón")]; }),
+        ["Pasar a otro comité", true, false]);
+    const antes = await p.evaluate(() => window.__guardados.length);
+    await p.selectOption("#eq-contenido select[aria-label='Mover a Eri Equipo Cinco']", "mSan José");
+    await p.waitForFunction((n) => window.__guardados.length > n, antes);
+    igual("pasar a Eri a San José lo guarda allá (con su categoría y su rama), lo saca de Pérez Zeledón y lo dice",
+        await p.evaluate(() => {
+            const f = window.__plan.find((x) => x.identificacion === "900000105");
+            return [f.comite, f.categoria, f.rama, document.querySelector("#eq-contenido").textContent.includes("Eri Equipo Cinco"), /Eri Equipo Cinco pasó a San José/.test(document.body.textContent)];
+        }), ["San José", "U-16", "abierta", false, true]);
+    await p.selectOption("#eq-comite", "San José");
+    igual("en San José ya sale Eri", await p.$eval("#eq-contenido", (c) => c.textContent.includes("Eri Equipo Cinco")), true);
+
     await ctx.close();
 
     await browser.close();

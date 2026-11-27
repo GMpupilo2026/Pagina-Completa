@@ -15508,6 +15508,14 @@ El dueño mandó una captura de la tabla, donde la fila de un jugador se cortaba
 - **Todo eso sigue en la ficha del jugador**: cada torneo de 2026, lo que jugó en los JDN y los enlaces a Resultados JDN y al historial estudiantil.
 - Las celdas se alinean arriba (`align-top`). Las de texto se pueden partir en varias líneas y tienen un ancho mínimo: antes, una línea larga que no se partía ensanchaba toda la columna.
 
+### La tarjeta del equipo, año por año, y pasar a alguien a otro comité
+
+El dueño pidió que la tarjeta se viera más ordenada: «2025, 2026, 2027 cada uno en un renglón, si no jugó ponerle que no jugó, si no ha jugado nada ponerle inactivo [...] si ha jugado colocarle activo y entre paréntesis la cantidad de torneos, y si ya está inscrito en 2027 colocar INSCRITO». También pidió «permitir enviar jugadores que ya sé que se pasaron de un equipo a otro».
+
+- **Un renglón por año**: «2025: No jugó», «2026: Turrialba · pase cantonal», «2027: Escazú · INSCRITO · Activo (7 torneos)». En 2027 va INSCRITO (en negrita, y además escrito) o «Sin inscribir». Después va «Activo (n torneos)», con los torneos de chess-results de esta temporada (los de 2026 de `jdn_actividad`), o «Inactivo» si no jugó ninguno. Los torneos de 2027 todavía no empiezan, así que la actividad que sirve para decidir es la de la temporada que corre.
+- **«Mover a…» trae el grupo «Pasar a otro comité»**, con todos los comités menos el propio. Lleva al jugador a ese comité con su misma categoría y rama, y lo guarda en `jdn_equipos_plan` como cualquier otro ajuste: lo que ya tenía la tabla (`comite`) y `mover({ tipo: "grupo", comite })`. El aviso dice adónde pasó, solo si se guardó (`guardar()` devuelve si lo logró). «Volver a lo automático» lo devuelve.
+- Lo comprueba `verificar-jdn-proyeccion.js` («Pasar a otro comité» y los renglones de la tarjeta). Si se rompe el paso a otro comité, saltan dos comprobaciones.
+
 ### Las inscripciones de 2027, puestas al día
 
 El 26/11 se volvió a sacar el informe de inscripciones de ajedrez de la eliminatoria 2027, el mismo del visor de reportes del ICODER que la vez anterior, leído en memoria. Hay 34 atletas en cinco comités: Alajuela 1, Escazú 9, León Cortés 4, Naranjo 9 y San José 11. Lo nuevo son dos de Escazú en U-12 individual. Se cargaron con su FIDE y su Elo nacional de la lista de noviembre. La cédula mal escrita de Naranjo (con un cero de más) sigue unida a la persona de siempre, como se explicó arriba.
