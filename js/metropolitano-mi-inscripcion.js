@@ -88,8 +88,8 @@
     // El hospedaje (las fechas; pedirlo o quitarlo, con la organización).
     if (x.hospedaje) {
       const gh = document.createElement("div"); gh.className = "grid sm:grid-cols-2 gap-4";
-      gh.append(campo("Hospedaje desde (noche de llegada)", Object.assign(entrada(id("hdes"), x.hospedaje_desde, "date"), { min: "2026-12-20", max: "2027-01-02" })),
-        campo("Hospedaje hasta (día de salida)", Object.assign(entrada(id("hhas"), x.hospedaje_hasta, "date"), { min: "2026-12-21", max: "2027-01-03" })));
+      gh.append(campo("Hospedaje desde (noche de llegada)", Object.assign(entrada(id("hdes"), x.hospedaje_desde, "date"), { min: "2026-12-25", max: "2027-01-02" })),
+        campo("Hospedaje hasta (día de salida)", Object.assign(entrada(id("hhas"), x.hospedaje_hasta, "date"), { min: "2026-12-26", max: "2027-01-03" })));
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Hospedaje en el Estadio Nacional" + (x.acompanantes ? " (con " + x.acompanantes + (x.acompanantes === 1 ? " acompañante)" : " acompañantes)") : "");
       c.append(t, gh);
     }
@@ -103,8 +103,8 @@
         l.append(cb, " " + m[0].toUpperCase() + m.slice(1)); fila.append(l);
       });
       const gc = document.createElement("div"); gc.className = "grid sm:grid-cols-2 gap-4";
-      gc.append(campo("Desde", Object.assign(entrada(id("cdes"), x.comidas_desde || "2026-12-26", "date"), { min: "2026-12-20", max: "2027-01-03" })),
-        campo("Hasta", Object.assign(entrada(id("chas"), x.comidas_hasta || "2026-12-30", "date"), { min: "2026-12-20", max: "2027-01-03" })),
+      gc.append(campo("Desde", Object.assign(entrada(id("cdes"), x.comidas_desde || "2026-12-26", "date"), { min: "2026-12-26", max: "2027-01-03" })),
+        campo("Hasta", Object.assign(entrada(id("chas"), x.comidas_hasta || "2026-12-30", "date"), { min: "2026-12-26", max: "2027-01-03" })),
         Object.assign(campo("Dieta especial o alergias", entrada(id("dieta"), x.dieta, "text", 300)), { className: "sm:col-span-2" }));
       c.append(t, fila, gc);
     }
