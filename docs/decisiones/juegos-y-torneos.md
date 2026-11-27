@@ -15530,7 +15530,8 @@ El dueño lo pidió así: «volver a actualizar la lista de 2027 confirmados tod
   - **Quien cambió de comité, categoría o estado:** se le actualiza.
   - **Quien es nuevo:** se agrega con su nombre y su nacimiento. Si la lista nacional de ajedrezcostarica.com trae a UNA sola persona con las mismas palabras en el nombre, se agregan también su código FIDE y su Elo; si no, queda sin Elo, porque un Elo nunca se adivina.
   - **Quien ya no sale:** se le quita la inscripción de 2027 y conserva lo de 2025 y 2026.
-- **Una persona se busca por la cédula**, y si no aparece, por el mismo nombre y la misma fecha de nacimiento. El ICODER escribe a veces la cédula con un cero de más, y así no se crea a la misma persona dos veces.
+- **Una persona se busca por la cédula**, y si no aparece, por el mismo nombre (sin tildes ni mayúsculas) con un nacimiento a lo sumo a 3 días del suyo, si hay UNA sola persona así. Si calzan dos (gemelos con el mismo nombre), no se adivina y entra como nuevo.
+  - La primera corrida (26/11) enseñó por qué: el ICODER tenía a un jugador con un cero de más en la cédula y además con el nacimiento corrido un día. Con la regla de entonces (misma fecha exacta) lo agregó como nuevo y le quitó la inscripción de 2027 al de siempre, que tiene su Elo y su historia. Se arregló a mano en la base el 27/11 y se agregó la tolerancia de 3 días.
 - **El comité se escribe como ya está en la base** («León Cortes» del informe queda como «León Cortés»).
 - **Lo que no se hace nunca:**
   - Si el informe no trae ningún atleta, o sus columnas cambiaron de orden, no se toca nada y se anota el error.
