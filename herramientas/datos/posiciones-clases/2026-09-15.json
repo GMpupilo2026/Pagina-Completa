@@ -1,0 +1,20 @@
+{
+ "fecha": "2026-09-15",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 750,
+   "titulo": "Carrera de peones: rey negro en b3 contra rey blanco en f6",
+   "fen": "8/5p2/5K2/1p5p/5P1P/1k6/8/8 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras y ganan con rey a c4: el rey se queda cerca de la batalla, el peón de b corona primero y la dama, con un zigzag de jaques, deja acercar al rey. Rey a c3 no sirve."
+  },
+  {
+   "seg": 1854,
+   "titulo": "Después del cambio de damas: rey negro en d5, rey blanco en f8",
+   "fen": "5K2/8/8/3k3p/7P/8/8/8 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras y ganan solo con rey a e6, que estorba al rey blanco; con rey a e4 o a e5 las blancas encierran al rey negro en la esquina y hacen tablas."
+  }
+ ]
+}

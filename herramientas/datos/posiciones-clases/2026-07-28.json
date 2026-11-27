@@ -1,0 +1,41 @@
+{
+ "fecha": "2026-07-28",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 55,
+   "titulo": "Dos peones contra uno: rey a d4 y la oposición",
+   "fen": "8/8/p2k4/8/PP6/3K4/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a c4 solo empata por rey a c6; rey a d4 gana la oposición. Después, peón a a5 (nunca peón a b5, que deja peón de torre) y meterse en b6 para comerse el peón de a."
+  },
+  {
+   "seg": 1460,
+   "titulo": "Peón contra dos peones: rey a h1 y las casillas impares",
+   "fen": "8/8/8/4p1p1/8/5P2/6K1/3k4 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas y hacen tablas. Rey a h1 mantiene la oposición con tres casillas entre los reyes; rey a f1 pierde. Si las negras regalan el peón con peón a g4, no capturar: rey a g2."
+  },
+  {
+   "seg": 2427,
+   "titulo": "Tres peones contra dos: la entrega en e3",
+   "fen": "8/8/4p2p/8/3kp3/6P1/3K1P2/8 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras y ganan. Todas las variantes pasan por peón a e3, regalando el peón para ganar tiempos y dejar a las blancas sin jugadas de peón; peón a h5 de Rolando también sirve, pero es más difícil."
+  },
+  {
+   "seg": 3511,
+   "titulo": "Caballo y peón contra peón: rey a e5",
+   "fen": "8/7p/5K2/5N2/6k1/6P1/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a e5 es la única: el caballo no se puede mover sin perder el peón. Si el peón negro llega a h4, se captura con el peón, no con el caballo."
+  },
+  {
+   "seg": 4152,
+   "titulo": "Tarea: final de torre con el rey en jaque",
+   "fen": "8/8/5p2/8/6k1/R4p2/5PK1/2r5 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas, en jaque del peón de f3, y deben salvar las tablas. Es la tarea para estudiar y revisar en la próxima clase."
+  }
+ ]
+}

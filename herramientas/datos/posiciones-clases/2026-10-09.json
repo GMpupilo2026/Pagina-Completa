@@ -1,0 +1,34 @@
+{
+ "fecha": "2026-10-09",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 294,
+   "titulo": "Peón en d6 contra el alfil: alfil a f3",
+   "fen": "5k2/2K5/3P4/1b5B/8/8/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El alfil negro cuida d7 desde las diagonales de a4 a e8 y de c8 a h3. El profe enseñó alfil a f3, que amenaza alfil a c6: tras el cambio de alfiles el peón siempre corona."
+  },
+  {
+   "seg": 2588,
+   "titulo": "El alfil negro con dos diagonales largas",
+   "fen": "4B3/2K5/3P4/2k5/8/7b/8/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. El profe mostró que aquí no se gana: si el alfil blanco tapa una diagonal (por ejemplo alfil a d7), el negro se pasa a la otra (alfil a f1 y luego a b5). Con dos diagonales largas siempre vuelve a cuidar d7."
+  },
+  {
+   "seg": 3274,
+   "titulo": "Peón en b6: la diagonal corta sí se puede dominar",
+   "fen": "8/K7/1P6/k4B2/8/5b2/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El alfil negro cuida b7 desde la diagonal larga y desde la corta de a6 a c8. El plan: echarlo de la diagonal larga (alfil a c8 y alfil a b7) y después dominar c8, como en la variante alfil a c6, alfil a c8, alfil a d7, alfil a a6."
+  },
+  {
+   "seg": 4027,
+   "titulo": "Alfil blanco en d7, alfil negro en a6: las negras no pueden mover el alfil",
+   "fen": "8/K2B4/bP6/k7/8/8/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El profe pidió imaginar que jugaban las negras: su alfil no se puede mover sin soltar b7. Por eso el alfil blanco sale de d7 por la diagonal que cuida c8 (a f5, g4 o h3); el rey negro va a b5 y alfil a d3 jaque gana el alfil de a6."
+  }
+ ]
+}

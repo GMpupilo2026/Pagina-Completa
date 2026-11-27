@@ -862,7 +862,7 @@
   },
   {
    "clave": "pastor-refutacion",
-   "label": "Cómo parar el mate del pastor",
+   "label": "CÃ³mo parar el mate del pastor",
    "grupo": "Apertura italiana",
    "total": 1,
    "actividades": [
@@ -880,7 +880,7 @@
   },
   {
    "clave": "celada-legal",
-   "label": "Celada de Légal",
+   "label": "Celada de LÃ©gal",
    "grupo": "Defensa Philidor",
    "total": 1,
    "actividades": [
@@ -898,8 +898,8 @@
   },
   {
    "clave": "arca-de-noe",
-   "label": "Trampa del Arca de Noé",
-   "grupo": "Apertura española",
+   "label": "Trampa del Arca de NoÃ©",
+   "grupo": "Apertura espaÃ±ola",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -907,7 +907,7 @@
   },
   {
    "clave": "fegatello",
-   "label": "Ataque Fegatello (hígado frito)",
+   "label": "Ataque Fegatello (hÃ­gado frito)",
    "grupo": "Defensa de los dos caballos",
    "total": 1,
    "actividades": [
@@ -916,7 +916,7 @@
   },
   {
    "clave": "dos-caballos-bien",
-   "label": "Contra el hígado frito: la jugada de Polerio",
+   "label": "Contra el hÃ­gado frito: la jugada de Polerio",
    "grupo": "Defensa de los dos caballos",
    "total": 1,
    "actividades": [
@@ -943,7 +943,7 @@
   },
   {
    "clave": "gambito-dama-b5",
-   "label": "Aferrarse al peón del gambito",
+   "label": "Aferrarse al peÃ³n del gambito",
    "grupo": "Gambito de dama aceptado",
    "total": 1,
    "actividades": [
@@ -961,8 +961,8 @@
   },
   {
    "clave": "espanola-cerrada",
-   "label": "Española, variante cerrada",
-   "grupo": "Apertura española",
+   "label": "EspaÃ±ola, variante cerrada",
+   "grupo": "Apertura espaÃ±ola",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -970,8 +970,8 @@
   },
   {
    "clave": "espanola-cambio",
-   "label": "Española, variante del cambio",
-   "grupo": "Apertura española",
+   "label": "EspaÃ±ola, variante del cambio",
+   "grupo": "Apertura espaÃ±ola",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1024,7 +1024,7 @@
   },
   {
    "clave": "siciliana-dragon",
-   "label": "Siciliana, variante del dragón",
+   "label": "Siciliana, variante del dragÃ³n",
    "grupo": "Defensa siciliana",
    "total": 1,
    "actividades": [
@@ -1060,7 +1060,7 @@
   },
   {
    "clave": "caro-kann-clasica",
-   "label": "Caro-Kann clásica",
+   "label": "Caro-Kann clÃ¡sica",
    "grupo": "Defensa Caro-Kann",
    "total": 1,
    "actividades": [
@@ -1141,7 +1141,7 @@
   },
   {
    "clave": "grunfeld",
-   "label": "Defensa Grünfeld",
+   "label": "Defensa GrÃ¼nfeld",
    "grupo": "Defensa india",
    "total": 1,
    "actividades": [
@@ -1249,8 +1249,8 @@
   },
   {
    "clave": "reti",
-   "label": "Apertura Réti",
-   "grupo": "Apertura Réti",
+   "label": "Apertura RÃ©ti",
+   "grupo": "Apertura RÃ©ti",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1267,7 +1267,7 @@
   },
   {
    "clave": "gambito-escoces",
-   "label": "Gambito escocés",
+   "label": "Gambito escocÃ©s",
    "grupo": "Apertura escocesa",
    "total": 1,
    "actividades": [
@@ -1339,7 +1339,7 @@
   },
   {
    "clave": "gambito-danes",
-   "label": "Gambito danés",
+   "label": "Gambito danÃ©s",
    "grupo": "Apertura del centro",
    "total": 1,
    "actividades": [
@@ -1348,8 +1348,8 @@
   },
   {
    "clave": "berlin",
-   "label": "Defensa Berlín contra la española",
-   "grupo": "Apertura española",
+   "label": "Defensa BerlÃ­n contra la espaÃ±ola",
+   "grupo": "Apertura espaÃ±ola",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1357,7 +1357,7 @@
   },
   {
    "clave": "inglesa-simetrica",
-   "label": "Inglesa simétrica",
+   "label": "Inglesa simÃ©trica",
    "grupo": "Apertura inglesa",
    "total": 1,
    "actividades": [
@@ -1394,7 +1394,7 @@
   {
    "clave": "stonewall",
    "label": "Ataque Stonewall",
-   "grupo": "Peón de dama",
+   "grupo": "PeÃ³n de dama",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1403,7 +1403,7 @@
   {
    "clave": "gambito-budapest",
    "label": "Gambito Budapest",
-   "grupo": "Peón de dama",
+   "grupo": "PeÃ³n de dama",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1466,7 +1466,7 @@
   {
    "clave": "bogoindia",
    "label": "Defensa Bogoindia",
-   "grupo": "Peón de dama",
+   "grupo": "PeÃ³n de dama",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1475,7 +1475,7 @@
   {
    "clave": "india-antigua",
    "label": "Defensa india antigua",
-   "grupo": "Peón de dama",
+   "grupo": "PeÃ³n de dama",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1493,7 +1493,7 @@
   {
    "clave": "ataque-torre",
    "label": "Ataque Torre",
-   "grupo": "Peón de dama",
+   "grupo": "PeÃ³n de dama",
    "total": 1,
    "actividades": [
     "aperturas"
@@ -1519,7 +1519,7 @@
   },
   {
    "clave": "dragon-acelerado",
-   "label": "Dragón acelerado",
+   "label": "DragÃ³n acelerado",
    "grupo": "Defensa siciliana",
    "total": 1,
    "actividades": [
@@ -1555,7 +1555,7 @@
   },
   {
    "clave": "espanola",
-   "label": "Apertura española",
+   "label": "Apertura espaÃ±ola",
    "grupo": "Aperturas",
    "total": 1,
    "actividades": []
@@ -1681,7 +1681,7 @@
   },
   {
    "clave": "grunfeld",
-   "label": "Defensa Grünfeld",
+   "label": "Defensa GrÃ¼nfeld",
    "grupo": "Defensas",
    "total": 1,
    "actividades": []
@@ -1709,7 +1709,7 @@
   },
   {
    "clave": "siciliana-dragon",
-   "label": "Siciliana dragón",
+   "label": "Siciliana dragÃ³n",
    "grupo": "Defensas",
    "total": 1,
    "actividades": []
@@ -1744,7 +1744,7 @@
   },
   {
    "clave": "desviacion",
-   "label": "La desviación",
+   "label": "La desviaciÃ³n",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
@@ -1807,7 +1807,7 @@
   },
   {
    "clave": "atraccion",
-   "label": "La atracción",
+   "label": "La atracciÃ³n",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
@@ -1821,7 +1821,7 @@
   },
   {
    "clave": "bateria",
-   "label": "La batería",
+   "label": "La baterÃ­a",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
@@ -1877,7 +1877,7 @@
   },
   {
    "clave": "peon-pasado",
-   "label": "El peón pasado",
+   "label": "El peÃ³n pasado",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -1919,14 +1919,14 @@
   },
   {
    "clave": "oposicion",
-   "label": "La oposición",
+   "label": "La oposiciÃ³n",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "torre-detras-del-peon",
-   "label": "La torre va detrás del peón",
+   "label": "La torre va detrÃ¡s del peÃ³n",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -1947,7 +1947,7 @@
   },
   {
    "clave": "peon-dama-aislado",
-   "label": "El peón dama aislado",
+   "label": "El peÃ³n dama aislado",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -1996,7 +1996,7 @@
   },
   {
    "clave": "reti",
-   "label": "Apertura Réti",
+   "label": "Apertura RÃ©ti",
    "grupo": "Aperturas",
    "total": 1,
    "actividades": []
@@ -2010,7 +2010,7 @@
   },
   {
    "clave": "gambito-escoces",
-   "label": "Gambito escocés",
+   "label": "Gambito escocÃ©s",
    "grupo": "Aperturas",
    "total": 1,
    "actividades": []
@@ -2129,21 +2129,21 @@
   },
   {
    "clave": "mate-legal",
-   "label": "El mate de Légal",
+   "label": "El mate de LÃ©gal",
    "grupo": "Mates",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "eliminacion-defensor",
-   "label": "La eliminación del defensor",
+   "label": "La eliminaciÃ³n del defensor",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "cuando-cambiar",
-   "label": "Cuándo cambiar piezas",
+   "label": "CuÃ¡ndo cambiar piezas",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2178,7 +2178,7 @@
   },
   {
    "clave": "ataque-minorias",
-   "label": "El ataque de minorías",
+   "label": "El ataque de minorÃ­as",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2199,28 +2199,28 @@
   },
   {
    "clave": "rey-peon-contra-rey",
-   "label": "Rey y peón contra rey",
+   "label": "Rey y peÃ³n contra rey",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "posicion-lucena",
-   "label": "La posición de Lucena",
+   "label": "La posiciÃ³n de Lucena",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "posicion-philidor",
-   "label": "La posición de Philidor",
+   "label": "La posiciÃ³n de Philidor",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "triangulacion",
-   "label": "La triangulación",
+   "label": "La triangulaciÃ³n",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2234,14 +2234,14 @@
   },
   {
    "clave": "peon-de-torre",
-   "label": "El peón de torre",
+   "label": "El peÃ³n de torre",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "dama-contra-peon",
-   "label": "Dama contra peón en séptima",
+   "label": "Dama contra peÃ³n en sÃ©ptima",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2269,21 +2269,21 @@
   },
   {
    "clave": "gambito-danes",
-   "label": "Gambito danés",
+   "label": "Gambito danÃ©s",
    "grupo": "Aperturas",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "berlin",
-   "label": "Defensa Berlín",
+   "label": "Defensa BerlÃ­n",
    "grupo": "Defensas",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "inglesa-simetrica",
-   "label": "Inglesa simétrica",
+   "label": "Inglesa simÃ©trica",
    "grupo": "Defensas",
    "total": 1,
    "actividades": []
@@ -2304,7 +2304,7 @@
   },
   {
    "clave": "defensa",
-   "label": "Cómo defenderse",
+   "label": "CÃ³mo defenderse",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
@@ -2325,7 +2325,7 @@
   },
   {
    "clave": "mate-arabe",
-   "label": "El mate árabe",
+   "label": "El mate Ã¡rabe",
    "grupo": "Mates",
    "total": 1,
    "actividades": []
@@ -2346,14 +2346,14 @@
   },
   {
    "clave": "armar-un-plan",
-   "label": "Cómo armar un plan",
+   "label": "CÃ³mo armar un plan",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "torre-en-septima",
-   "label": "La torre en séptima",
+   "label": "La torre en sÃ©ptima",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2367,14 +2367,14 @@
   },
   {
    "clave": "mayoria-de-peones",
-   "label": "La mayoría de peones",
+   "label": "La mayorÃ­a de peones",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "casillas-debiles",
-   "label": "Las casillas débiles de un color",
+   "label": "Las casillas dÃ©biles de un color",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2402,14 +2402,14 @@
   },
   {
    "clave": "peon-pasado-alejado",
-   "label": "El peón pasado alejado",
+   "label": "El peÃ³n pasado alejado",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "torre-contra-peon",
-   "label": "Torre contra peón",
+   "label": "Torre contra peÃ³n",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2430,7 +2430,7 @@
   },
   {
    "clave": "caballo-contra-peon",
-   "label": "Caballo contra peón",
+   "label": "Caballo contra peÃ³n",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2486,7 +2486,7 @@
   },
   {
    "clave": "coronacion",
-   "label": "La coronación",
+   "label": "La coronaciÃ³n",
    "grupo": "Táctica",
    "total": 1,
    "actividades": []
@@ -2528,14 +2528,14 @@
   },
   {
    "clave": "atacar-al-rey",
-   "label": "Cómo atacar al rey enrocado",
+   "label": "CÃ³mo atacar al rey enrocado",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "peon-retrasado",
-   "label": "El peón retrasado",
+   "label": "El peÃ³n retrasado",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2563,7 +2563,7 @@
   },
   {
    "clave": "coordinacion",
-   "label": "La coordinación de las piezas",
+   "label": "La coordinaciÃ³n de las piezas",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2584,7 +2584,7 @@
   },
   {
    "clave": "oposicion-lejana",
-   "label": "La oposición lejana",
+   "label": "La oposiciÃ³n lejana",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2647,7 +2647,7 @@
   },
   {
    "clave": "peon-pasado-protegido",
-   "label": "El peón pasado protegido",
+   "label": "El peÃ³n pasado protegido",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2668,7 +2668,7 @@
   },
   {
    "clave": "posicion-vancura",
-   "label": "La posición de Vancura",
+   "label": "La posiciÃ³n de Vancura",
    "grupo": "Finales",
    "total": 1,
    "actividades": []
@@ -2682,7 +2682,7 @@
   },
   {
    "clave": "mantener-la-tension",
-   "label": "Mantener la tensión",
+   "label": "Mantener la tensiÃ³n",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2703,28 +2703,28 @@
   },
   {
    "clave": "compensacion",
-   "label": "La compensación",
+   "label": "La compensaciÃ³n",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "evaluar-la-posicion",
-   "label": "Cómo evaluar una posición",
+   "label": "CÃ³mo evaluar una posiciÃ³n",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "centro-movil",
-   "label": "El centro móvil y el centro fijo",
+   "label": "El centro mÃ³vil y el centro fijo",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "mate-opera",
-   "label": "El mate de la Ópera",
+   "label": "El mate de la Ã“pera",
    "grupo": "Mates",
    "total": 1,
    "actividades": []
@@ -2864,21 +2864,21 @@
   },
   {
    "clave": "salir-del-jaque",
-   "label": "Cómo salir de un jaque",
+   "label": "CÃ³mo salir de un jaque",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "notacion-algebraica",
-   "label": "La notación algebraica",
+   "label": "La notaciÃ³n algebraica",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
   },
   {
    "clave": "como-calcular",
-   "label": "Cómo calcular",
+   "label": "CÃ³mo calcular",
    "grupo": "Conceptos",
    "total": 1,
    "actividades": []
@@ -2920,7 +2920,7 @@
   },
   {
    "clave": "dragon-acelerado",
-   "label": "Dragón acelerado",
+   "label": "DragÃ³n acelerado",
    "grupo": "Defensas",
    "total": 1,
    "actividades": []
@@ -2951,7 +2951,7 @@
   },
   {
    "clave": "amenaza",
-   "label": "¿Qué quiere el rival?",
+   "label": "Â¿QuÃ© quiere el rival?",
    "total": 100,
    "actividades": [
     "tipos"
@@ -2983,7 +2983,7 @@
   },
   {
    "clave": "fotografia",
-   "label": "Fotografía",
+   "label": "FotografÃ­a",
    "total": 100,
    "actividades": [
     "tipos"
@@ -3023,7 +3023,7 @@
   },
   {
    "clave": "construye",
-   "label": "Constrúyela tú",
+   "label": "ConstrÃºyela tÃº",
    "total": 100,
    "actividades": [
     "tipos"
@@ -3031,7 +3031,7 @@
   },
   {
    "clave": "peones",
-   "label": "Rey y peón",
+   "label": "Rey y peÃ³n",
    "total": 80,
    "actividades": [
     "tipos"
@@ -3047,7 +3047,7 @@
   },
   {
    "clave": "apertura",
-   "label": "¿Qué apertura es?",
+   "label": "Â¿QuÃ© apertura es?",
    "total": 113,
    "actividades": [
     "tipos"
@@ -3104,6 +3104,30 @@
  ],
  "finales-clases": [
   {
+   "clave": "clase-0709-1",
+   "label": "09/07 · Rey y tres peones contra rey y alfil",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0709-2",
+   "label": "09/07 · El rey blanco ya metido: momento de avanzar",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0709-3",
+   "label": "09/07 · Dos peones contra alfil: la fortaleza",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
    "clave": "clase-0710-1",
    "label": "10/07 · Alfiles del mismo color con un peón de más",
    "total": 1,
@@ -3138,6 +3162,110 @@
   {
    "clave": "clase-0721-1",
    "label": "21/07 · Rey y peón contra torre: salvar las tablas",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0724-1",
+   "label": "24/07 · Torre contra dos peones separados",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0724-2",
+   "label": "24/07 · Mate en tres con torre",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0724-3",
+   "label": "24/07 · Alfil y tres peones contra caballo y dos peones",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0728-1",
+   "label": "28/07 · Dos peones contra uno: rey a d4 y la oposición",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0728-2",
+   "label": "28/07 · Peón contra dos peones: rey a h1 y las casillas impares",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0728-3",
+   "label": "28/07 · Tres peones contra dos: la entrega en e3",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0728-4",
+   "label": "28/07 · Caballo y peón contra peón: rey a e5",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0728-5",
+   "label": "28/07 · Tarea: final de torre con el rey en jaque",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0804-1",
+   "label": "04/08 · Tarea de torre: empatar con un peón de menos",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0804-2",
+   "label": "04/08 · El recurso: regalar el peón en f4",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0804-3",
+   "label": "04/08 · Peón pasado y defendido: se empata con la oposición",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0804-4",
+   "label": "04/08 · Cuatro peones contra cuatro: invadir con la oposición",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0804-5",
+   "label": "04/08 · Tarea: juegan negras y ganan",
    "total": 1,
    "actividades": [
     "finales_clases"
@@ -3224,6 +3352,46 @@
    ]
   },
   {
+   "clave": "clase-0825-1",
+   "label": "25/08 · Peones en a2 y c4 contra c5: rey a a3",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0825-2",
+   "label": "25/08 · Rey en d2 ante rey a a4: rey a e3",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0825-3",
+   "label": "25/08 · Rey e1, c2 y d3 contra rey e3 y c3: casillas conjugadas",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0825-4",
+   "label": "25/08 · El rey blanco en a1: la respuesta es rey a b5",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0825-5",
+   "label": "25/08 · Tarea: a4 y b4 contra a6",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
    "clave": "clase-0901-1",
    "label": "01/09 · Cuando las casillas conjugadas se rompen",
    "total": 1,
@@ -3304,6 +3472,22 @@
    ]
   },
   {
+   "clave": "clase-0915-1",
+   "label": "15/09 · Carrera de peones: rey negro en b3 contra rey blanco en f6",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0915-2",
+   "label": "15/09 · Después del cambio de damas: rey negro en d5, rey blanco en f8",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
    "clave": "clase-0918-1",
    "label": "18/09 · Desequilibrios: dos alfiles y caballo contra dama",
    "total": 1,
@@ -3314,6 +3498,126 @@
   {
    "clave": "clase-0922-1",
    "label": "22/09 · Desequilibrios: torre y caballo contra dama",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-0929-1",
+   "label": "29/09 · Calidad de menos, pero aguantable",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1002-1",
+   "label": "02/10 · La variante: el peón de g5 captura en f4",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1002-2",
+   "label": "02/10 · Torre contra alfil: el rey negro en la esquina equivocada",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1009-1",
+   "label": "09/10 · Peón en d6 contra el alfil: alfil a f3",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1009-2",
+   "label": "09/10 · El alfil negro con dos diagonales largas",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1009-3",
+   "label": "09/10 · Peón en b6: la diagonal corta sí se puede dominar",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1009-4",
+   "label": "09/10 · Alfil blanco en d7, alfil negro en a6: las negras no pueden mover el alfil",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1013-1",
+   "label": "13/10 · Rey y dos peones contra rey y peón: rey a f6",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1013-2",
+   "label": "13/10 · Triangulación con los peones de a bloqueados",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1013-3",
+   "label": "13/10 · Sin los peones de a: tablas por la oposición",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1020-1",
+   "label": "20/10 · Dama blanca contra torre y alfil: la variante de la partida de Luis",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1023-1",
+   "label": "23/10 · Torre y dos peones en d4 y d5 contra torre",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1023-2",
+   "label": "23/10 · Rey negro fuera de la columna del peón",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1027-1",
+   "label": "27/10 · Peones en b4 y b5 contra el rey en b7",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1027-2",
+   "label": "27/10 · Peones en f4 y h4 contra el rey en f5",
    "total": 1,
    "actividades": [
     "finales_clases"
@@ -3514,6 +3818,70 @@
   {
    "clave": "clase-1112-22",
    "label": "12/11 · Mate de alfil y caballo 3: desde el centro",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1113-1",
+   "label": "13/11 · Las piezas en el aire: la dama de e4",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1113-2",
+   "label": "13/11 · Tarea: después de rey captura en g7",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1120-1",
+   "label": "20/11 · Torre contra peones en b y c: tablas por ahogado",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1120-2",
+   "label": "20/11 · Torre contra peones en c y d: aquí sí se gana",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1120-3",
+   "label": "20/11 · La partida de Sandy: rey a c2 neutraliza los peones",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1120-4",
+   "label": "20/11 · Torre a b3: la única para seguir ganando",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1120-5",
+   "label": "20/11 · Torre contra peones en a y b: tablas directas",
+   "total": 1,
+   "actividades": [
+    "finales_clases"
+   ]
+  },
+  {
+   "clave": "clase-1124-1",
+   "label": "24/11 · Torre y cinco peones contra alfil y cuatro peones",
    "total": 1,
    "actividades": [
     "finales_clases"

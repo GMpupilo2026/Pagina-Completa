@@ -1,0 +1,41 @@
+{
+ "fecha": "2026-11-20",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 266,
+   "titulo": "Torre contra peones en b y c: tablas por ahogado",
+   "fen": "8/8/8/8/8/1p6/1kpK4/7R w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. Es tablas: si intentas ganar con torre a c1, rey a c3 y torre captura en c2 clavando el peón, el rey negro va a a1 y queda ahogado."
+  },
+  {
+   "seg": 614,
+   "titulo": "Torre contra peones en c y d: aquí sí se gana",
+   "fen": "8/8/8/8/8/2p5/2kpK3/7R w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Torre a d1; si el rey negro va a b2, rey a d3 y el peón queda clavado. Si no se deja clavar, mete el rey a d3 y las negras no pueden avanzar."
+  },
+  {
+   "seg": 2540,
+   "titulo": "La partida de Sandy: rey a c2 neutraliza los peones",
+   "fen": "1R6/8/8/8/2k5/2p5/3p4/3K4 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El profe dijo que lo sencillo es rey a c2; no bajes la torre a la primera fila sin motivo."
+  },
+  {
+   "seg": 2640,
+   "titulo": "Torre a b3: la única para seguir ganando",
+   "fen": "8/8/8/8/8/2pk4/3p4/1R1K4 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas. Amenazan peón a c2 mate; torre a b3 clava el peón, luego la torre vuelve arriba y con jaque en d8 se aparta el rey para jugar rey a c2."
+  },
+  {
+   "seg": 2951,
+   "titulo": "Torre contra peones en a y b: tablas directas",
+   "fen": "8/8/8/8/8/p7/kpK5/7R w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. El rey negro tiene muy pocas salidas: torre a b1 ahoga, y cualquier otra jugada en la primera fila deja coronar y al comer la dama queda ahogado."
+  }
+ ]
+}
