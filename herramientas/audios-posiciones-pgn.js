@@ -70,7 +70,14 @@ function limpio(t) { return String(t || "").replace(/[{}]/g, "").replace(/\s+/g,
       buenas += 1;
       const juegan = g.turn() === "w" ? "Juegan blancas" : "Juegan negras";
       const titulo = dd + "/" + mm + " · " + limpio(p.titulo);
-      const comentario = [juegan + (obj_.dice ? " " + obj_.dice : "") + ".", limpio(p.nota)].filter(Boolean).join(" ");
+      /* Si la nota ya empieza diciendo quién juega, no se repite. */
+      const nota = limpio(p.nota);
+      const cabeza = /^juegan (blancas|negras)\b/i.test(nota) ? "" : juegan + (obj_.dice ? " " + obj_.dice : "") + ".";
+      const comentario = [cabeza, nota].filter(Boolean).join(" ");
+      /* Las clases transcritas con los minutos de Whisper desde el principio
+         llevan "minutos": "exactos"; las primeras 19 tenían minutos repartidos
+         a proporción del texto (ver «Las guías armadas sin los minutos de Whisper»). */
+      const aprox = obj.minutos === "exactos" ? "" : " (aproximado)";
       console.error("✓ " + nombre + (s == null ? "" : " (" + s + ")"));
       salida.push([
         '[Event "' + titulo.replace(/"/g, "'") + '"]',
@@ -79,7 +86,7 @@ function limpio(t) { return String(t || "").replace(/[{}]/g, "").replace(/\s+/g,
         '[Round "-"]', '[White "?"]', '[Black "?"]', '[Result "*"]',
         '[SetUp "1"]', '[FEN "' + new Chess(fen).fen() + '"]',
         '[Annotator "Ajedrez Integral"]',
-        "", "{" + comentario + (p.seg != null ? " Se ve en la clase, minuto " + Math.floor(+p.seg / 60) + " (aproximado)." : "") + "} *", "",
+        "", "{" + comentario + (p.seg != null ? " Se ve en la clase, minuto " + Math.floor(+p.seg / 60) + aprox + "." : "") + "} *", "",
       ].join("\n"));
     }
   }

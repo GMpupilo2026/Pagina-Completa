@@ -1,0 +1,48 @@
+{
+ "fecha": "2026-08-25",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 176,
+   "titulo": "Peones en a2 y c4 contra c5: rey a a3",
+   "fen": "8/8/8/k1p5/2P5/1K6/P7/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a a3 con oposición; ceder el turno con rey a b2 y b3, defender c4 desde d3 o d5 cuando el rey negro llegue a b4 y entrar por e4 y d5 para comerse c5."
+  },
+  {
+   "seg": 934,
+   "titulo": "La misma posición, pero juegan negras",
+   "fen": "8/8/8/k1p5/2P5/1K6/P7/8 b - - 0 1",
+   "objetivo": "perder",
+   "nota": "Juegan negras y pierden. Es la posición que buscan las blancas tras rey a a3, rey a b6, rey a b2, rey a a5 y rey a b3: el rey negro tiene que ceder terreno."
+  },
+  {
+   "seg": 1490,
+   "titulo": "Rey en d2 ante rey a a4: rey a e3",
+   "fen": "8/8/8/2p5/k1P5/8/P2K4/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a e3 rumbo al flanco de rey; si el rey negro ataca c4 desde b4, el blanco va a d3 o d5."
+  },
+  {
+   "seg": 2366,
+   "titulo": "Rey e1, c2 y d3 contra rey e3 y c3: casillas conjugadas",
+   "fen": "8/8/8/8/8/2pPk3/2P5/4K3 b - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan negras y empatan. Rey a f3; contestar cada jugada blanca con su conjugada (e1 con f3, f1 con e3, c1 con d4, b1 con c5, a2 con b4) para que el rey blanco nunca pise e3 ni b3."
+  },
+  {
+   "seg": 3892,
+   "titulo": "El rey blanco en a1: la respuesta es rey a b5",
+   "fen": "8/8/8/8/1k6/2pP4/2P5/K7 b - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan negras y empatan. Rey a b5, listo para rey a b4 si el blanco va a a2 y para rey a c5 si va a b1. Rey a a3 pierde el hilo."
+  },
+  {
+   "seg": 4439,
+   "titulo": "Tarea: a4 y b4 contra a6",
+   "fen": "8/4k3/p7/8/PP6/4K3/8/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas; las negras empatan si contestan cada jugada del rey blanco con su casilla conjugada. La tarea es hacer esa lista en las columnas c, d, e y f."
+  }
+ ]
+}

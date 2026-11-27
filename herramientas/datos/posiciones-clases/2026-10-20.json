@@ -1,0 +1,13 @@
+{
+ "fecha": "2026-10-20",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 5853,
+   "titulo": "Dama blanca contra torre y alfil: la variante de la partida de Luis",
+   "fen": "1r3rk1/1p3ppp/p4n2/4p3/2R1P3/bB3Q2/P4PPP/5K2 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas. Es la posición tras dama a a1, alfil a a3, dama captura en f1 con jaque, rey captura en f1 y alfil captura en a3 en la partida de Luis Fernando. El material está igualado en puntos, pero el profe dijo que hay ventaja blanca: con fuerza bruta se ataca, con peón a g4 y peón a g5 contra el caballo de f6 y torre a c7 contra f7. Simplifica solo si ganas material y quítale al negro el alfil."
+  }
+ ]
+}
