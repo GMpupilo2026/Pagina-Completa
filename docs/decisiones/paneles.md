@@ -5239,9 +5239,24 @@ pantalla contara por su lado, el asesor vería una cifra y administración otra.
   tramos sin clase (ver «Lo que no es clase no se le exige a nadie»),
   sumando las partes si la sesión quedó en varias, por la duración de la
   sesión.
-- **Cada sesión cuenta, como mucho, lo que dura**: clase + grabación, con
-  tope. Quien estuvo 3 h y ve una hora de la grabación queda en 4 h; no hay
-  manera de pasar de las 30.
+- **El tiempo en clase cuenta entero, aunque la sesión se alargue**; la
+  grabación solo repone hasta lo que dura la sesión. Una sesión en línea
+  cuenta `greatest(min_clase, least(duracion_min, min_clase + min_grabacion))`:
+  quien estuvo 3 h y ve una hora de la grabación queda en 4 h, y quien se
+  quedó 3 h 55 min en una sesión de 3 h que se alargó tiene 3 h 55 min. Ver
+  la grabación no pasa nunca de lo programado: nadie «cumple» sin estar.
+
+  Hasta el 27/11/2026 cada sesión contaba, como mucho, lo programado
+  (`duracion_min`). El dueño pidió quitar ese tope para los asesores: la
+  Sesión VI estaba programada de 8:00 a 11:00 y la clase siguió hasta las
+  12:03 (la II y la V también se pasaron unos minutos), y a quien se quedó no
+  se le contaba la hora de más. Migración
+  `20261127150122_taller_horas_tiempo_real`: con los datos de ese día, 5
+  sesiones-persona pasaron de lo programado (la de más, 3 h 55 min en la VI).
+  La sesión que vale completa por asistencia cuenta lo programado o, si
+  estuvo más, lo que estuvo. Las pantallas ya no recortan nada: suman
+  `min_contados` tal cual, y una sesión alargada dice «4 h 30 min
+  (programada de 4 h)» y que se alargó. El total puede pasar de la meta.
 - **La sesión que vale completa con asistencia** se marca en la base, no en
   el código: `horario_clases.asistencia_cuenta_completa` (hoy solo la IV). Lo
   que cuenta es tener la asistencia de esa clase (`class_attendance`), como
@@ -5297,12 +5312,13 @@ presencial pasa a contar 480 min; aprobada ya no se reenvía (22023); en
 
 **Al tocar esto, correr `node herramientas/verificar-horas-taller.js`**: lee
 la migración (la RLS, sin política de escritura, la bitácora, el bucket
-privado y la carpeta como texto, los permisos con `coalesce`, el tope por
-sesión y la presencial solo con la práctica aprobada) y en el navegador arma
+privado y la carpeta como texto, los permisos con `coalesce`, en la última
+definición el tiempo en clase sin tope y la grabación hasta lo programado, y la presencial solo con la práctica aprobada) y en el navegador arma
 la tarjeta con filas de ejemplo: lo que lleva y lo que falta escritos, la
 barra con su valor, la sesión que se repone con la grabación, la que vale por
 asistencia, el título del profe como texto, subir la práctica (cerrada,
-abierta, sin archivos, enviada), devuelta con su nota, aprobada, el tope, el
+abierta, sin archivos, enviada), devuelta con su nota, aprobada, la sesión
+alargada (cuenta más de lo programado y lo dice), el
 contraste en claro y en oscuro y el celular. Se rompieron a propósito el
 tope y el `aria-expanded`, y saltaron.
 

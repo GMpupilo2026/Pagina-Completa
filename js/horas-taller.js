@@ -44,7 +44,9 @@ window.HorasTaller = (function () {
     function resumir(filas) {
         const lista = Array.isArray(filas) ? filas : [];
         const meta = lista.reduce((a, f) => a + num(f.duracion_min), 0);
-        const llevas = lista.reduce((a, f) => a + Math.min(num(f.min_contados), num(f.duracion_min)), 0);
+        // Lo que cuenta la base, tal cual: una sesión que se alargó cuenta el tiempo
+        // real en clase, más de lo programado (ver «Las horas del taller»).
+        const llevas = lista.reduce((a, f) => a + num(f.min_contados), 0);
         return { meta, llevas, faltan: Math.max(0, meta - llevas), pct: meta ? Math.min(100, (100 * llevas) / meta) : 0 };
     }
 
@@ -67,7 +69,7 @@ window.HorasTaller = (function () {
     /* Lo que se dice debajo de cada sesión: de dónde salió lo que cuenta y,
        si le falta, cómo reponerlo. */
     function detalle(f, ahora, conGrabacion, practica) {
-        const dura = num(f.duracion_min), cuenta = Math.min(num(f.min_contados), dura), falta = dura - cuenta;
+        const dura = num(f.duracion_min), cuenta = num(f.min_contados), falta = Math.max(0, dura - cuenta);
         const paso = new Date(f.fin) <= ahora, empezo = new Date(f.inicio) <= ahora;
         if (f.modalidad === "presencial") {
             const estado = practica && practica.estado;
@@ -77,7 +79,9 @@ window.HorasTaller = (function () {
             return ["Esta sesión vale " + tiempo(dura) + " cuando subas la práctica que te vamos a pedir y la aprobemos."];
         }
         if (!empezo) return ["Todavía no ha pasado."];
-        if (f.completa_por_asistencia) return ["Te conectaste a la clase: cuenta la sesión entera."];
+        if (f.completa_por_asistencia) return [cuenta > dura
+            ? "Te conectaste a la clase y la sesión se alargó: cuenta todo el tiempo que estuviste."
+            : "Te conectaste a la clase: cuenta la sesión entera."];
         const partes = [];
         const deClase = num(f.min_clase), deVideo = num(f.min_grabacion);
         if (deClase || deVideo) {
@@ -86,6 +90,7 @@ window.HorasTaller = (function () {
         } else if (paso) {
             partes.push("No estuviste en esta sesión.");
         }
+        if (cuenta > dura) partes.push("La sesión se alargó: te cuenta todo el tiempo que estuviste en la clase.");
         if (falta > 0 && paso) {
             partes.push(conGrabacion
                 ? "Te faltan " + tiempo(falta) + ": repónlos viendo la grabación, más abajo. Completa, vale la sesión entera."
@@ -190,19 +195,19 @@ window.HorasTaller = (function () {
 
         const ul = el("ul", "mt-5 space-y-4");
         lista.forEach((f) => {
-            const dura = num(f.duracion_min), cuenta = Math.min(num(f.min_contados), dura);
+            const dura = num(f.duracion_min), cuenta = num(f.min_contados);
             const li = el("li", "border-t border-brand-100 pt-4 dark:border-brand-800");
             li.dataset.sesion = f.horario_id;
             const fila = el("div", "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1");
             const nombre = el("p", "font-semibold text-brand-800 dark:text-white");
             nombre.append(el("span", "", f.titulo || "Sesión"),                     // del profe: textContent
                 el("span", "font-normal text-brand-700 dark:text-brand-200", " · " + dia(f.inicio)));
-            const valor = el("p", "text-sm font-semibold text-brand-800 dark:text-white", tiempo(cuenta) + " de " + tiempo(dura));
+            const valor = el("p", "text-sm font-semibold text-brand-800 dark:text-white", tiempo(cuenta) + (cuenta > dura ? " (programada de " + tiempo(dura) + ")" : " de " + tiempo(dura)));
             fila.append(nombre, valor);
             li.appendChild(fila);
-            const pct = dura ? (100 * cuenta) / dura : 0;
+            const pct = dura ? Math.min(100, (100 * cuenta) / dura) : 0;
             const b = el("div", "mt-2");
-            b.appendChild(barra(pct, (f.titulo || "Sesión") + ": " + tiempo(cuenta) + " de " + tiempo(dura), "h-1.5"));
+            b.appendChild(barra(pct, (f.titulo || "Sesión") + ": " + tiempo(cuenta) + (cuenta > dura ? ", programada de " : " de ") + tiempo(dura), "h-1.5"));
             li.appendChild(b);
             const practica = practicaDe.get(f.horario_id) || null;
             detalle(f, ahora, conGrabacion.has(f.horario_id), practica).forEach((t) => {
