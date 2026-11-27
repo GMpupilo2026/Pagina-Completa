@@ -157,7 +157,7 @@ async function tableroVisto(page) {
   return page.$$eval("#tablero [data-square]", (celdas) => {
     const out = {};
     celdas.forEach((c) => {
-      const sp = c.querySelector(".tp-pieza");
+      const sp = c.querySelector(".hab-pieza");
       if (sp && sp.checkVisibility({ visibilityProperty: true })) out[c.dataset.square] = (c.getAttribute("aria-label") || "").split(", ")[1] || "?";
     });
     return out;
@@ -171,6 +171,14 @@ function ocupadasDe(fen) {
 async function mismaPosicion(page, fen, nombre) {
   const visto = await tableroVisto(page);
   ok(nombre, Object.keys(visto).sort().join(",") === ocupadasDe(fen), "se ve " + Object.keys(visto).sort().join(",") + "\n      esperaba " + ocupadasDe(fen));
+  /* La pieza va sola en su casilla: sin borde ni fondo. Las piezas llevaban
+     la clase «tp-pieza», que css/styles.css usa en Pareo Integral para la
+     cajita de blancas/negras, y cada pieza salía con un cuadrito encima. */
+  const conCaja = await page.$$eval("#tablero [data-square] .hab-pieza", (sps) => sps.filter((s) => {
+    const cs = getComputedStyle(s);
+    return parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0 || cs.backgroundColor !== "rgba(0, 0, 0, 0)";
+  }).map((s) => s.parentElement.dataset.square));
+  ok(nombre + ": las piezas no llevan cajita", conCaja.length === 0, "con borde o fondo: " + conCaja.join(","));
 }
 async function estrellas(page) {
   return page.evaluate(() => { try { return JSON.parse(localStorage.getItem("tipos_estrellas_v1") || "{}"); } catch (e) { return {}; } });
@@ -300,7 +308,7 @@ async function main() {
     const { page, ctx, errores } = await abrir(browser, true, "#diferencias/2/" + item.id);
     await page.waitForSelector("#vista-juego:not(.hidden) #tablero-a [data-square]");
     await mismaPosicion(page, item.fen, "el tablero B pinta la posición B");
-    const vistoA = await page.$$eval("#tablero-a [data-square]", (cs) => cs.filter((c) => { const s = c.querySelector(".tp-pieza"); return s && s.checkVisibility(); }).map((c) => c.dataset.square).sort().join(","));
+    const vistoA = await page.$$eval("#tablero-a [data-square]", (cs) => cs.filter((c) => { const s = c.querySelector(".hab-pieza"); return s && s.checkVisibility(); }).map((c) => c.dataset.square).sort().join(","));
     ok("el tablero A pinta la posición A", vistoA === ocupadasDe(item.fenA), vistoA);
     ok("A se ve", await page.$eval("#tablero-a-caja", (e) => e.checkVisibility()));
     // una casilla igual en las dos
