@@ -112,13 +112,15 @@
         const filas = gruposTocados.flatMap(filasDe);
         for (const f of filas) planes.set(f.identificacion, f);
         pintar();
-        if (!filas.length) return;
+        if (!filas.length) return true;
         const { error } = await sb.from("jdn_equipos_plan").upsert(filas, { onConflict: "owner_id,identificacion" });
         if (error) {
             Avisos.avisar("No se pudo guardar el ajuste: " + (error.message || error) + ". Vuelve a intentarlo.", { tipo: "error" });
             await leerPlanes();
             pintar();
+            return false;
         }
+        return true;
     }
 
     /* Mueve a un jugador dentro de su grupo o a otro grupo y guarda los dos. */
@@ -153,9 +155,10 @@
             tocados.push(D);
         }
         G.equipos = G.equipos.filter((e) => e.length);
-        await guardar(tocados);
+        const ok = await guardar(tocados);
         const foco = document.querySelector(`[data-ced="${CSS.escape(j.identificacion)}"] select`);
         if (foco) foco.focus();
+        return ok;
     }
 
     async function volverAutomatico(G) {
@@ -170,18 +173,29 @@
     }
 
     /* ---- Pintar ---- */
-    // «2025: San José · 2026: Turrialba, pase cantonal · 2027: Escazú»: con
-    // qué comité jugó cada año y si fue con pase cantonal o no convocatoria.
-    // Lo de sus torneos está en su ficha (se abre con el nombre).
+    /* Un renglón por año, para decidir de un vistazo:
+         2025: San José
+         2026: Turrialba · pase cantonal
+         2027: Escazú · INSCRITO · Activo (7 torneos)
+       «No jugó» si ese año no jugó. En 2027, INSCRITO si ya lo está, y si
+       juega: Activo con cuántos torneos lleva esta temporada en chess-results
+       (jdn_actividad, los de 2026) o Inactivo si ninguno. Lo de cada torneo
+       está en su ficha (se abre con el nombre). */
     function detalle(j) {
-        const partes = [];
-        for (const [anio, comite, est] of [["2025", j.comite_2025, j.estado_2025], ["2026", j.comite_2026, j.estado_2026], ["2027", j.comite_2027, j.estado_2027]]) {
-            if (!comite) continue;
-            const traslado = ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est) ? ", " + ESTADO_CORTO[est] : "";
-            partes.push(`${anio}: ${comite}${traslado}`);
-        }
-        if (!j.oficial) partes.push("posible 2027");
-        return partes.join(" · ");
+        const el = ctx.el;
+        const traslado = (est) => (ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est) ? " · " + ESTADO_CORTO[est] : "");
+        const renglon = (anio, ...partes) => el("span", { class: "block" }, el("span", { class: "font-semibold text-brand-700 dark:text-brand-200" }, anio + ": "), ...partes);
+        const anio = (a, comite, est) => renglon(a, comite ? comite + traslado(est) : "No jugó");
+        const torneos = j.actividad ? j.actividad.torneos : 0;
+        const actividad = torneos
+            ? el("span", { class: "font-semibold" }, ` · Activo (${torneos} torneo${torneos === 1 ? "" : "s"})`)
+            : el("span", {}, " · Inactivo");
+        actividad.title = "Torneos de esta temporada (2026) en chess-results";
+        const r2027 = j.oficial
+            ? renglon("2027", j.comite_2027 + " · ", el("strong", { class: "text-brand-800 dark:text-white" }, "INSCRITO"), traslado(j.estado_2027), actividad)
+            : renglon("2027", "Sin inscribir", actividad);
+        return el("span", { class: "block text-xs text-brand-500 dark:text-brand-300 mt-0.5" },
+            anio("2025", j.comite_2025, j.estado_2025), anio("2026", j.comite_2026, j.estado_2026), r2027);
     }
 
     function elos(j) {
@@ -193,6 +207,13 @@
         const c = el("span", {});
         cuentas.forEach((a, i) => { c.append(i ? " · " : " · ", a); });
         return el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, s, c);
+    }
+
+    // Todos los comités que aparecen en algún año (los míos primero).
+    function comitesTodos() {
+        const todos = new Set();
+        for (const j of jugadores) for (const c of j.comites) todos.add(c);
+        return [...todos].sort((a, b) => (ctx.misComites.includes(b) - ctx.misComites.includes(a)) || a.localeCompare(b, "es"));
     }
 
     function selectorMover(j, G, dondeEsta) {
@@ -207,6 +228,10 @@
         sel.append(el("option", { value: "r" }, "Pasar a " + RAMAS[otraRama].toLowerCase()));
         if (j.natural && G.categoria === j.natural && subeA(j.natural)) sel.append(el("option", { value: "c" + subeA(j.natural) }, `Subir a ${subeA(j.natural)}`));
         if (j.natural && G.categoria !== j.natural) sel.append(el("option", { value: "c" + j.natural }, `Volver a ${j.natural} (su edad)`));
+        // Quien ya se sabe que se pasó a otro comité: se lleva allá, con su
+        // categoría y su rama, y queda guardado como cualquier ajuste.
+        const otros = comitesTodos().filter((c) => c !== G.comite);
+        if (otros.length) sel.append(el("optgroup", { label: "Pasar a otro comité" }, ...otros.map((c) => el("option", { value: "m" + c }, "Pasar a " + c))));
         sel.addEventListener("change", () => {
             const v = sel.value;
             if (!v) return;
@@ -215,6 +240,7 @@
             else if (v === "f") mover(j, { tipo: "fuera" });
             else if (v === "r") mover(j, { tipo: "grupo", rama: otraRama });
             else if (v[0] === "c") mover(j, { tipo: "grupo", categoria: v.slice(1) });
+            else if (v[0] === "m") mover(j, { tipo: "grupo", comite: v.slice(1) }).then((ok) => ok && Avisos.avisar(`${j.nombre} pasó a ${v.slice(1)}. Para verlo allá, elige ese comité.`));
         });
         return sel;
     }
@@ -233,7 +259,7 @@
             : (j.fichaJdn || j.historial)
                 ? el("a", { href: j.fichaJdn || j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: j.fichaJdn ? "Su ficha en Resultados JDN" : "Su historial en los torneos estudiantiles" }, j.nombre)
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
-            el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
+            detalle(j),
             elos(j));
         cab.append(cuerpo);
         if (tablero) {
