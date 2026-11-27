@@ -71,6 +71,23 @@ const fila = (comite, tipo, cat, ced, nombre, nac, estado) =>
 
     const muchos = Array.from({ length: 10 }, (_, i) => ({ identificacion: "9100000" + i, nombre: "Persona " + i, nacimiento: "2010-01-01", comite_2027: "Escazú", categoria_2027: "U-20 INDIVIDUAL", estado_2027: "REGISTRADO" }));
     const aMedias = m.planear({ informe: [{ ced: "91000000", comite: "Escazú", categoria: "U-20 INDIVIDUAL", nombre: "PERSONA 0", nacimiento: "2010-01-01", estado: "REGISTRADO" }], base: muchos, comitesConocidos: ["Escazú"] });
+    // El caso real del 26/11: cédula con un cero de más Y el nacimiento corrido un día.
+    const corrida = m.planear({
+        informe: [{ ced: "9000000600", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", nombre: "FELI PRUEBA SEIS", nacimiento: "2010-02-25", estado: "REGISTRADO" }],
+        base: [{ identificacion: "900000060", nombre: "Feli Prueba Seis", nacimiento: "2010-02-26", comite_2027: "Naranjo", categoria_2027: "U-20 INDIVIDUAL", estado_2027: "REGISTRADO" }],
+        comitesConocidos: ["Naranjo"] });
+    igual("cédula distinta y nacimiento corrido un día: es la misma persona, ni nueva ni quitada",
+        [corrida.unidos, corrida.nuevos.length, corrida.quitar.length, corrida.actualizar.length], [[{ informe: "9000000600", base: "900000060" }], 0, 0, 0]);
+    const lejos = m.planear({
+        informe: [{ ced: "9000000700", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", nombre: "GABI PRUEBA SIETE", nacimiento: "2010-06-01", estado: "REGISTRADO" }],
+        base: [{ identificacion: "900000070", nombre: "Gabi Prueba Siete", nacimiento: "2010-02-01", comite_2027: null, categoria_2027: null, estado_2027: null }],
+        comitesConocidos: ["Naranjo"] });
+    igual("mismo nombre pero nacida meses después: es otra persona (nueva)", [lejos.unidos.length, lejos.nuevos.length], [0, 1]);
+    const dos = m.planear({
+        informe: [{ ced: "9000000800", comite: "Naranjo", categoria: "U-12 INDIVIDUAL", nombre: "HUGO PRUEBA OCHO", nacimiento: "2016-05-02", estado: "REGISTRADO" }],
+        base: [{ identificacion: "900000081", nombre: "Hugo Prueba Ocho", nacimiento: "2016-05-01", comite_2027: null }, { identificacion: "900000082", nombre: "Hugo Prueba Ocho", nacimiento: "2016-05-03", comite_2027: null }],
+        comitesConocidos: ["Naranjo"] });
+    igual("si dos personas de la base calzan (gemelos con el mismo nombre), no se adivina: entra como nuevo", [dos.unidos.length, dos.nuevos.length], [0, 1]);
     igual("si el informe trae menos del 80 % de los que había, no se quita a nadie y se cuenta a cuántos se habría quitado",
         [aMedias.quitar.length, aMedias.sinQuitar], [0, 9]);
 

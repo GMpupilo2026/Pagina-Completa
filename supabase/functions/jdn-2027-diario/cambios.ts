@@ -48,9 +48,12 @@ export const tituloNombre = (s) => String(s || "").toLowerCase().replace(/(^|[\s
 
 /* El plan: a quién cambiarle comité, categoría o estado de 2027, a quién
    agregar y a quién quitarle la inscripción de 2027.
-   - Una persona se busca por su cédula; si no está, por el mismo nombre y la
-     misma fecha de nacimiento (el ICODER a veces escribe mal la cédula: un
-     cero de más), y se le deja la cédula que ya tenía.
+   - Una persona se busca por su cédula; si no está, por el mismo nombre (sin
+     tildes ni mayúsculas) y una fecha de nacimiento a lo sumo a 3 días de la
+     suya, si hay UNA sola persona así, y se le deja la cédula que ya tenía.
+     El ICODER a veces escribe mal la cédula (un cero de más) y a la vez corre
+     un día el nacimiento. La primera corrida (26/11) tomó así como nuevo a un
+     jugador y le quitó la inscripción al de siempre; por eso la tolerancia.
    - El comité se escribe como ya está en la base («León Cortes» del informe
      es «León Cortés»); si es nuevo, como venga.
    - Quitar: quien tenía comité 2027 y ya no sale en el informe. Pero si el
@@ -60,14 +63,25 @@ export const tituloNombre = (s) => String(s || "").toLowerCase().replace(/(^|[\s
 export function planear({ informe, base, comitesConocidos }) {
   const porCed = new Map(base.map((b) => [String(b.identificacion), b]));
   const porNombre = new Map();
-  for (const b of base) if (b.nacimiento) porNombre.set(normalizar(b.nombre) + "|" + b.nacimiento, b);
+  for (const b of base) {
+    if (!b.nacimiento) continue;
+    const k = normalizar(b.nombre);
+    if (!porNombre.has(k)) porNombre.set(k, []);
+    porNombre.get(k).push(b);
+  }
+  // Días entre dos fechas AAAA-MM-DD (días de calendario: en UTC, sin horas).
+  const dias = (x, y) => Math.abs(Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10)) - Date.UTC(+y.slice(0, 4), +y.slice(5, 7) - 1, +y.slice(8, 10))) / 864e5;
+  const mismaPersona = (a) => {
+    const cands = (porNombre.get(normalizar(a.nombre)) || []).filter((b) => dias(b.nacimiento, a.nacimiento) <= 3);
+    return cands.length === 1 ? cands[0] : null;
+  };
   const comites = new Map((comitesConocidos || []).filter(Boolean).map((c) => [normalizar(c), c]));
   const actualizar = [], nuevos = [], vistos = new Set(), unidos = [];
   for (const a of informe) {
     const comite = comites.get(normalizar(a.comite)) || a.comite;
     let b = porCed.get(a.ced);
     if (!b && a.nacimiento) {
-      b = porNombre.get(normalizar(a.nombre) + "|" + a.nacimiento);
+      b = mismaPersona(a);
       if (b) unidos.push({ informe: a.ced, base: String(b.identificacion) });
     }
     if (b) {
