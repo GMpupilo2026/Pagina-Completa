@@ -2547,8 +2547,13 @@ abre y se marca listo, se programa
 solo con el verde. Es seguro porque el ruleset «main protegida» exige las
 cinco comprobaciones de «Verificar» (`Sin navegador` y `Con navegador (1/4)`
 a `(4/4)`); sin esa regla, `--auto` mergearía al instante. Un PR que solo
-cambia `docs/` deja las tandas con navegador en «skipped», que GitHub cuenta
-como pasadas. Si se cambian los nombres de las tandas o su número, hay que
+cambia `docs/` hace arrancar igual las cuatro tandas con navegador, pero con
+todos sus pasos saltados: terminan en segundos con su nombre y en verde. **No
+se salta el trabajo entero** con un `if:` a nivel del trabajo: un trabajo con
+matriz que se salta no se expande, su comprobación sale como «Con navegador
+(${{ matrix.parte }})» y la regla se queda esperando «(1/4)» a «(4/4)» para
+siempre. Pasó con el #1543 (27/11), el primer PR solo de `docs/` desde la
+auto-mezcla. Si se cambian los nombres de las tandas o su número, hay que
 cambiar también el ruleset, o los PR se quedan esperando una comprobación que
 ya no existe. El `--subject` va siempre: sin él, un PR de un solo commit se
 mergea con el título del commit y sin el `(#NN)`.
