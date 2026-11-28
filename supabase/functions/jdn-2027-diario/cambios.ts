@@ -102,3 +102,34 @@ export function planear({ informe, base, comitesConocidos }) {
     sinQuitar: aMedias ? sobra.length : 0,
   };
 }
+
+/* El aviso por correo a quien administra cuando algo cambió (o falló): el
+   asunto y los renglones, en texto. index.ts lo escapa y lo arma en HTML.
+   Si no cambió nada, null: no se escribe. */
+export function aviso(r) {
+  if (r.error) {
+    return { asunto: "⚠️ No se pudieron poner al día los confirmados JDN 2027", secciones: [{ titulo: "Qué pasó", lineas: [r.error, "Se vuelve a intentar mañana a las 5 p. m."] }] };
+  }
+  const inscritos = (r.cambios || []).filter((c) => !c.antes || !c.antes.comite);
+  const cambiados = (r.cambios || []).filter((c) => c.antes && c.antes.comite);
+  const nuevos = r.nuevos || [], quitados = r.quitados || [];
+  if (!nuevos.length && !inscritos.length && !cambiados.length && !quitados.length && !r.sin_quitar) return null;
+  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  const partes = [];
+  if (nuevos.length + inscritos.length) partes.push(n(nuevos.length + inscritos.length, "inscrito nuevo", "inscritos nuevos"));
+  if (cambiados.length) partes.push(n(cambiados.length, "cambio", "cambios"));
+  if (quitados.length) partes.push(n(quitados.length, "ya no sale", "ya no salen"));
+  if (r.sin_quitar) partes.push("revisar: el informe vino corto");
+  const ahora = (x) => [x.comite, x.categoria, x.estado].filter(Boolean).join(" · ");
+  const secciones = [];
+  if (inscritos.length || nuevos.length) {
+    secciones.push({ titulo: "Se inscribieron", lineas: [
+      ...inscritos.map((c) => `${c.nombre}: ${ahora(c.ahora)}`),
+      ...nuevos.map((x) => `${x.nombre}: ${[x.comite, x.categoria].filter(Boolean).join(" · ")} (nuevo en la herramienta${x.elo ? ", Elo nacional " + x.elo : ", sin Elo encontrado"})`),
+    ] });
+  }
+  if (cambiados.length) secciones.push({ titulo: "Cambiaron", lineas: cambiados.map((c) => `${c.nombre}: antes ${ahora(c.antes)}; ahora ${ahora(c.ahora)}`) });
+  if (quitados.length) secciones.push({ titulo: "Ya no salen en el informe", lineas: quitados.map((q) => `${q.nombre} (${q.comite})`) });
+  if (r.sin_quitar) secciones.push({ titulo: "Para revisar", lineas: [`${r.sin_quitar} ya no salían, pero el informe trajo muchos menos atletas de los que había y no se le quitó la inscripción a nadie.`] });
+  return { asunto: `Confirmados JDN 2027: ${partes.join(", ")} (${r.atletas} atletas)`, secciones };
+}

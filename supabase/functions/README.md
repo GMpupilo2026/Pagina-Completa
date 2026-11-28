@@ -97,7 +97,8 @@ sesión de persona. A cambio, la función exige el secreto `jdn_2027_secreto`
 de la bóveda y lo vuelve a leer con la service role (`secreto_jdn_2027()`).
 Con `verify_jwt` en true el disparo recibiría un 401 y los confirmados 2027
 dejarían de ponerse al día sin que nada avise, salvo la bitácora
-`jdn_actualizaciones`. Ver «Los confirmados 2027 se ponen al día solos» en
+`jdn_actualizaciones`. Cuando algo cambia o la corrida falla, le escribe a
+administración con `RESEND_API_KEY`. Ver «Los confirmados 2027 se ponen al día solos» en
 `docs/decisiones/juegos-y-torneos.md`.
 
 ## `alerta-base` va con `verify_jwt` en **false**

@@ -91,6 +91,20 @@ const fila = (comite, tipo, cat, ced, nombre, nac, estado) =>
     igual("si el informe trae menos del 80 % de los que había, no se quita a nadie y se cuenta a cuántos se habría quitado",
         [aMedias.quitar.length, aMedias.sinQuitar], [0, 9]);
 
+    console.log("\n=== El aviso por correo ===");
+    igual("un día sin cambios no escribe", m.aviso({ atletas: 34, nuevos: [], cambios: [], quitados: [], sin_quitar: 0 }), null);
+    const a1 = m.aviso({ atletas: 36, nuevos: [{ nombre: "Eli Prueba Cinco", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", elo: 1500 }], quitados: [{ nombre: "Caro Prueba Tres", comite: "Naranjo" }], sin_quitar: 0, cambios: [
+        { nombre: "Ana Prueba Uno", antes: { comite: null, categoria: null, estado: null }, ahora: { comite: "Goicoechea", categoria: "U-20 POR EQUIPOS", estado: "REGISTRADO" } },
+        { nombre: "Beto Prueba Dos", antes: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "REGISTRADO" }, ahora: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "APROBADO ICODER" } }] });
+    igual("el asunto resume (inscritos nuevos, cambios, quienes ya no salen y el total)", a1.asunto, "Confirmados JDN 2027: 2 inscritos nuevos, 1 cambio, 1 ya no sale (36 atletas)");
+    igual("las secciones: quien se inscribió (también quien ya estaba en la herramienta), qué cambió y quién ya no sale",
+        a1.secciones, [
+            { titulo: "Se inscribieron", lineas: ["Ana Prueba Uno: Goicoechea · U-20 POR EQUIPOS · REGISTRADO", "Eli Prueba Cinco: Naranjo · U-20 INDIVIDUAL (nuevo en la herramienta, Elo nacional 1500)"] },
+            { titulo: "Cambiaron", lineas: ["Beto Prueba Dos: antes León Cortés · U-16 INDIVIDUAL · REGISTRADO; ahora León Cortés · U-16 INDIVIDUAL · APROBADO ICODER"] },
+            { titulo: "Ya no salen en el informe", lineas: ["Caro Prueba Tres (Naranjo)"] }]);
+    igual("si falló, avisa con el error", m.aviso({ error: "El visor de reportes contestó 500" }).asunto, "⚠️ No se pudieron poner al día los confirmados JDN 2027");
+    igual("si el informe vino corto, avisa para revisar aunque no se haya quitado a nadie", m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }).asunto, "Confirmados JDN 2027: revisar: el informe vino corto (5 atletas)");
+
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
     process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

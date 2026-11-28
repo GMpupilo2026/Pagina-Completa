@@ -16,6 +16,8 @@
 //   de los que había: ver planear() en cambios.ts.
 // - Cada corrida deja su fila en jdn_actualizaciones (lo nuevo, lo cambiado,
 //   lo quitado o el error), que la página muestra.
+// - Si algo cambió (o falló), le escribe a quien administra (cada cuenta con
+//   is_admin, como alerta-base) qué cambió. Un día sin cambios no escribe.
 //
 // El informe sale de la API del visor (Telerik Reporting) que usa la página
 // del ICODER: se piden los parámetros (la edición «ICODER 2027», ajedrez, la
@@ -28,8 +30,9 @@
 // role.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { atletasDelInforme, leerCsv, normalizar, planear } from "./cambios.ts";
+import { atletasDelInforme, aviso, leerCsv, normalizar, planear } from "./cambios.ts";
 import { busquedasPorNombre, leerListaNacional } from "./ajedrezcostarica.ts";
+import { cabeceraCorreo } from "./marca-correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -40,6 +43,38 @@ const INFORME = "InscriptionIBasic.trdp";
 const AJEDREZ = "8b82b3e6-6b0f-a42d-930b-3a0315cf2af4";
 const ELIMINATORIA = 1;
 const NACIONAL = "https://ajedrezcostarica.com/es/national-rating";
+const DE = "Ajedrez Integral <informes@ajedrez-integral.com>";
+const PAGINA = "https://ajedrez-integral.com/jdn-proyeccion.html";
+const CORREO = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
+
+const escapar = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+/* El aviso a quien administra: solo si algo cambió o falló (aviso() devuelve
+   null si no). Un correo que no sale no deshace la puesta al día: se anota en
+   la respuesta y listo. */
+async function avisar(resumen: Record<string, unknown>) {
+  const a = aviso(resumen);
+  if (!a) return "sin cambios: no se escribió";
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  if (!apiKey) return "falta RESEND_API_KEY";
+  const { data: admins, error } = await admin.from("profiles").select("email").eq("is_admin", true);
+  if (error) return "no se leyó a quién escribir: " + error.message;
+  const para = [...new Set((admins ?? []).map((x: { email: string | null }) => (x.email ?? "").trim()).filter((e) => CORREO.test(e)))];
+  if (!para.length) return "no hay a quién escribir";
+  const cuerpo = a.secciones.map((s: { titulo: string; lineas: string[] }) =>
+    `<h2 style="font:bold 16px Arial,sans-serif;color:#102a43;margin:20px 0 6px">${escapar(s.titulo)}</h2>` +
+    `<ul style="font:14px Arial,sans-serif;color:#243b53;margin:0;padding-left:20px">${s.lineas.map((l) => `<li style="margin:4px 0">${escapar(l)}</li>`).join("")}</ul>`).join("");
+  const html = `<div style="max-width:600px;margin:0 auto">${cabeceraCorreo(null, "Confirmados JDN 2027")}` +
+    `<div style="padding:16px 20px">${cuerpo}` +
+    `<p style="font:14px Arial,sans-serif;color:#243b53;margin-top:24px"><a href="${PAGINA}" style="color:#102a43">Abrir la Proyección JDN</a></p>` +
+    `<p style="font:12px Arial,sans-serif;color:#627d98">Se revisa solo todos los días a las 5 p. m. con el informe de inscripciones del ICODER. Este correo llega solo los días en que algo cambia.</p></div></div>`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: DE, to: para, subject: a.asunto, html }),
+  });
+  return res.ok ? `avisado a ${para.length}` : `Resend contestó ${res.status}`;
+}
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json" } });
@@ -167,10 +202,12 @@ Deno.serve(async (req) => {
       sin_quitar: plan.sinQuitar,
     };
     await registro(resumen);
-    return json({ ok: true, ...resumen });
+    const correo = await avisar(resumen).catch((e) => "no se avisó: " + (e instanceof Error ? e.message : String(e)));
+    return json({ ok: true, ...resumen, correo });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await registro({ error: error.slice(0, 1000) });
+    await avisar({ error }).catch(() => { /* el error ya quedó en la bitácora */ });
     return json({ ok: false, error }, 500);
   }
 });
