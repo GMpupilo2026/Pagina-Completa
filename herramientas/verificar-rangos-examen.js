@@ -17,7 +17,8 @@
      antes. Los dos alfiles: con blancas perfectas (su tabla) contra el rey de
      «Con lo justo» el mate llega, y no después de lo que dice la tabla. Rey y
      peón: jugando solo jugadas que siguen ganando, se corona.
-   - La base: 90 % y los finales obligatorios, un examen pendiente por alumno,
+   - La base: 90 % (los finales cuentan sus puntos, pero desde el 28/11 no
+     son obligatorios), un examen pendiente por alumno,
      «corona» cuenta como acertar, el reloj de cada final, los exámenes de
      verificación (primero los rangos que ya tiene; aprobado no cambia el
      rango, reprobado lo deja en el de abajo), el reintento con 500 puntos
@@ -48,6 +49,7 @@ const alfil = migr("rangos_examen_alfil_y_verificacion");
 const torre = migr("rangos_examen_torre");
 const dama = migr("rangos_examen_dama_rey");
 const dragon = migr("rangos_examen_dragon");
+const con90 = migr("rangos_examen_aprueba_con_90");
 
 // 1) Umbrales: JS == SQL.
 const R = require(path.join(RAIZ, "js/rangos.js"));
@@ -294,7 +296,11 @@ for (const x of det) {
 }
 
 // 4) La base.
-ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(alfil), "un examen de rango se aprueba con el 90 %");
+// La ÚLTIMA definición de resolver_examen_rango es la que vale.
+const resolverVigente = fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((x) => x.endsWith(".sql")).sort()
+    .map((x) => leer("supabase/migraciones/" + x)).filter((x) => /function interno\.resolver_examen_rango/.test(x)).pop() || "";
+ok(resolverVigente === con90, "la última definición de resolver_examen_rango es la del 90 % sin finales obligatorios");
+ok(/v_aprobo := e\.estado = 'entregado' and coalesce\(e\.porcentaje, 0\) >= 90;/.test(con90), "un examen de rango se aprueba con el 90 %, y nada más");
 ok(/v_bien boolean := p_resultado in \('mate', 'corona'\);/.test(alfil) && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas'\)\)/.test(alfil)
    && /if p_resultado in \('mate', 'corona', 'tablas'\) then perform interno\.mate_finalizar/.test(alfil),
     "«corona» (rey y peón) cuenta como acertar el final");
@@ -331,7 +337,11 @@ ok(/interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.tes
     "después de reprobar, el examen vuelve a salir con 500 puntos ganados más");
 ok(/diplomas jsonb\)/.test(alfil) && /'codigo', c\.codigo/.test(alfil), "mi_rango() devuelve los diplomas juntados");
 ok(/revoke execute on function public\.mi_rango\(uuid\) from public, anon;\s*grant execute on function public\.mi_rango\(uuid\) to authenticated;/.test(alfil), "mi_rango() vuelve a tener sus permisos");
-ok(/it\.tipo = 'mate'\s+and not exists \(select 1 from public\.examen_respuestas er where er\.item_id = it\.id and er\.correcta\)/.test(alfil), "los finales son obligatorios: sin todos ganados no se aprueba");
+ok(!/it\.tipo = 'mate'/.test(con90), "los finales ya no son obligatorios: con el 90 % se aprueba aunque se pierda uno");
+ok(/if not r\.verifica then\s+insert into public\.rangos_alumno/.test(con90) && /if r\.verifica then\s+v_abajo := interno\.rango_anterior\(r\.rango\);/.test(con90)
+   && /puntos_al_resolver = interno\.puntos_ganados\(r\.alumno_id\)/.test(con90)
+   && /revoke all on function interno\.resolver_examen_rango\(uuid\) from public, anon, authenticated;/.test(con90),
+    "el resto de resolver_examen_rango sigue igual (verificación, reintento y permisos)");
 ok(/create unique index rango_examenes_uno_pendiente on public\.rango_examenes \(alumno_id\) where resultado = 'pendiente'/.test(base), "un examen de rango pendiente por alumno, con un índice único");
 ok(/if it\.tipo = 'mate' then\s+return jsonb_build_object\('guardada', false, 'motivo', 'se_juega'\);/.test(mates), "responder_examen() no puede aceptar una pregunta de mate");
 ok(/revoke execute on function public\.mate_estado\(uuid, uuid\) from public, anon, authenticated;\s*grant execute on function public\.mate_estado\(uuid, uuid\) to service_role;/.test(mates)

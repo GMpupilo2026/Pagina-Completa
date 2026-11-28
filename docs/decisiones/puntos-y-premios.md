@@ -832,7 +832,15 @@ de Chessgora («sube de rango al asistir y entrenar»); el examen es del dueño.
   de trabajo. No se escribe en `puntos_ajustes`: un cobro de 500 dejaría el
   saldo en negativo a quien ya canjeó, y movería las tareas que llegan solas
   por puntos, que no tienen nada que ver.
-- **Se aprueba con el 90 %**, en todos los rangos (lo pidió así el dueño).
+- **Se aprueba con el 90 %**, en todos los rangos (lo pidió así el dueño), y
+  **desde el 28/11/2026 con eso alcanza**: los finales contra el servidor
+  (mates, rey y peón, Lucena, dama contra peón, Philidor) cuentan sus puntos
+  como cualquier pregunta, pero ya no son obligatorios. Hasta entonces, uno
+  perdido reprobaba aunque el porcentaje llegara: del 25 al 27/11 reprobaron
+  así exámenes de 90,91 %, 94,44 % y 96,30 %, y a los alumnos les parecía que
+  hacía falta el 100 (el dueño: «si pegan el 90 puedan pasar»). Migración
+  `20261128153219_rangos_examen_aprueba_con_90.sql`; los exámenes ya
+  resueltos no se vuelven a calificar solos.
 - **Dama y Rey son un solo rango**, y el alumno elige con cuál nombre quedarse
   (`public.elegir_titulo_rango`, en la tienda; se puede cambiar). El más alto
   es Dragón.
@@ -867,7 +875,8 @@ de Chessgora («sube de rango al asistir y entrenar»); el examen es del dueño.
 El examen de Caballo lleva, además de las 10 tácticas, **dos mates
 obligatorios**: dama y rey contra rey, y dos torres contra rey, con **2 minutos
 cada uno** (se suman al tiempo del examen: 20 + 3 por mate). Sin los dos mates
-dados no se aprueba, aunque el porcentaje llegue al 90 %.
+dados no se aprobaba, aunque el porcentaje llegara al 90 % (hasta el 28/11/2026: desde
+entonces cuentan sus puntos y con el 90 % alcanza; ver «Los rangos se ganan con un examen»).
 
 - **Se juegan contra el servidor**, no en el navegador: si la partida la
   arbitrara la página, bastaría con avisar «di mate» desde la consola. La Edge
@@ -968,8 +977,8 @@ acaba de hacer?). En total son 34 minutos.
   viaja la posición (ni nombre ni nada del alumno), y la tabla está en los
   proveedores de `privacidad.html` (la política subió de fecha).
 - **Si la tabla no contesta** (dos intentos de 4 s), la pregunta queda
-  **«anulada» y cuenta como acertada**. Es un final obligatorio: perderlo por
-  culpa del servicio haría reprobar el examen entero.
+  **«anulada» y cuenta como acertada**: perderlo por culpa del servicio le
+  restaría puntos (cuando el final era obligatorio, reprobaba el examen entero).
 - **Las posiciones de Lucena no se inventan**: `herramientas/rangos-lucena.js`
   arma las candidatas con la forma de Lucena (peones de b a g, el rey negro
   cortado a dos columnas, la torre negra del otro lado) y se queda con las que
