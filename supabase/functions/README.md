@@ -91,13 +91,15 @@ para no reemplazar los de nadie. Ver «La ficha de los JDN 2027» en
 
 ## `jdn-2027-diario` va con `verify_jwt` en **false**
 
-La dispara pg_cron (`jdn-2027-diario`, todos los días a las 23:00 UTC, las
-5 p. m. de Costa Rica) por medio de `public.disparar_jdn_2027()`, que no trae
+La dispara pg_cron (`jdn-2027-diario`, cada hora de 14:00 a 23:00 UTC, de
+8 a. m. a 5 p. m. en Costa Rica) por medio de `public.disparar_jdn_2027()`, que no trae
 sesión de persona. A cambio, la función exige el secreto `jdn_2027_secreto`
 de la bóveda y lo vuelve a leer con la service role (`secreto_jdn_2027()`).
 Con `verify_jwt` en true el disparo recibiría un 401 y los confirmados 2027
 dejarían de ponerse al día sin que nada avise, salvo la bitácora
-`jdn_actualizaciones`. Ver «Los confirmados 2027 se ponen al día solos» en
+`jdn_actualizaciones`. Cuando hay inscritos nuevos le escribe a
+administración la lista, con `RESEND_API_KEY` (un error, solo en la revisión de
+las 5 p. m.). Ver «Los confirmados 2027 se ponen al día solos» en
 `docs/decisiones/juegos-y-torneos.md`.
 
 ## `alerta-base` va con `verify_jwt` en **false**

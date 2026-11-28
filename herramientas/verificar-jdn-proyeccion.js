@@ -458,7 +458,7 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
 
     igual("arriba dice cuándo se pusieron al día los confirmados 2027 (en hora de Costa Rica) y qué cambió",
         await p.$eval("#act-2027", (e) => e.textContent),
-        "Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas en el informe del ICODER): entró Eli Prueba Cinco (Naranjo); cambió algo de Leo Prueba Dos. Se ponen al día solos todos los días a las 5 p. m.");
+        "Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas en el informe del ICODER): entró Eli Prueba Cinco (Naranjo); cambió algo de Leo Prueba Dos. Se ponen al día solos cada hora de 8 a. m. a 5 p. m.");
     // ---- Mis análisis (js/jdn-analisis.js) ----
     console.log("\n=== Mis análisis ===");
     igual("«Posibles equipos 2027» va primero, después «Mis análisis» y luego los jugadores",

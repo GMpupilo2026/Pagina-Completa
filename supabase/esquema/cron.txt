@@ -13,4 +13,4 @@ cerrar-clases-inactivas  */10 * * * *  activo=true   (cada 10 min — cierra la 
 limpiar-grabaciones     40 7 * * *    activo=true   (1:40 a.m. CR — borra las grabaciones de la llamada de la clase de mas de 90 dias)
 avisos-arbitros          7 14 1 * *    activo=true   (el dia 1 a las 8:07 a.m. CR — le escribe a cada arbitro lo que se le vence en 90 dias)
 cobros-cuentas-avisos   30 13 * * *   activo=true   (7:30 a.m. CR — los recordatorios de las cuentas de mensualidades.html; no manda nada si «Recordatorios por correo solos» está apagado)
-jdn-2027-diario          0 23 * * *   activo=true   (5:00 p.m. CR — pone al día los confirmados 2027 de la proyección JDN con el informe del ICODER)
+jdn-2027-diario          0 14-23 * * *   activo=true   (cada hora de 8 a.m. a 5 p.m. CR — pone al día los confirmados 2027 de la proyección JDN con el informe del ICODER y avisa si hay inscritos nuevos)
