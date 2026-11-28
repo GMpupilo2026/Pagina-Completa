@@ -111,8 +111,10 @@ export function fichaDe(x: Fila): string {
     l("Nombre en FIDE", x.nombre_fide),
     l("Federación", x.federacion),
     l("Nacimiento", x.nacimiento),
-    l("Sexo", x.sexo === "f" ? "Femenino" : "Masculino"),
-    l("Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia),
+    // Del entrenador y el acompañante no se piden el sexo ni la nacionalidad: sin ellos, la línea no sale.
+    l("Sexo", x.sexo === "f" ? "Femenino" : x.sexo === "m" ? "Masculino" : null),
+    l("Nacionalidad / vive en", x.nacionalidad ? x.nacionalidad + " / " + (x.pais_residencia || "") : null),
+    l("Acompaña a", x.visita ? x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "") : null),
     l("De dónde viene", x.provincia ? x.canton + ", " + x.provincia : null),
     l("Documento", x.documento_tipo + " " + x.documento),
     l("Correo", x.correo),

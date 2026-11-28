@@ -143,6 +143,7 @@
       ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + x.descuento_pct + " %)"],
       ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m." + (R.TITULOS_GRATIS.includes(x.titulo || "") && x.rol === "jugador" ? "; la ropa de cama la da la organización" : "; trae su ropa de cama") : (x.hospedaje ? "No las aceptó" : "")],
       ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+      ["Acompaña a", x.visita && x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "")],
       ["Viene de", x.provincia && [x.canton, x.provincia].filter(Boolean).join(", ")],
       ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia], ["Correo", x.correo], ["Teléfono", x.telefono], ["Club", x.club],
       ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
@@ -280,7 +281,7 @@
     boton.disabled = true;
     try {
       let foto = null;
-      try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+      if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
       const bytes = await window.MetropolitanoGafete.pdf(Object.assign({}, x, { codigo: codigo(x) }), foto);
       descargar(new Blob([bytes], { type: "application/pdf" }), "Gafete " + codigo(x) + " - " + window.Adjuntos.nombreSeguro(x.nombre + " " + x.apellidos) + ".pdf");
     } catch (e) {

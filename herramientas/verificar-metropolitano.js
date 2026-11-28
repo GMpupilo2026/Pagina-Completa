@@ -171,7 +171,7 @@ if (ultimaPersona && ultimaInscribir) {
     new RegExp(`hoy > date '${R.CIERRE_REGULAR}' and hoy <= date '${R.CIERRE_CLASICOS}'`));
   tiene(`el recargo es del ${R.RECARGO * 100} %`, new RegExp(`v_monto \\* ${(1 + R.RECARGO).toFixed(2)}`));
   tiene(`el descuento senior es del ${R.DESCUENTO_SENIOR * 100} %`, new RegExp(`v_monto \\* ${(1 - R.DESCUENTO_SENIOR).toFixed(2)}`));
-  tiene(`senior desde los ${R.EDAD_SENIOR}, contados por año (${R.ANIO_TORNEO})`, new RegExp(`v_senior := ${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
+  tiene(`senior desde los ${R.EDAD_SENIOR}, contados por año (${R.ANIO_TORNEO})`, new RegExp(`v_senior := (coalesce\\()?${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
   tiene(`el A pide ${R.ELO_A}`, new RegExp(`v_clasico = 'A' and \\(v_elo is null or v_elo < ${R.ELO_A}\\)`));
   tiene(`el U14 es desde ${R.NACIDOS_U14_DESDE}`, new RegExp(`v_clasico = 'U14' and extract\\(year from v_nac\\) < ${R.NACIDOS_U14_DESDE}`));
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
@@ -349,6 +349,7 @@ const FILAS_FIDE = [
     await p.check("#confirmo");
     await p.click("#enviar");
     await p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    cierto("y lleva a la página del torneo", await p.isVisible("#listo-pagina") && (await p.getAttribute("#listo-pagina", "href")) === "metropolitano-2026.html");
     cierto("al mandar, invita al grupo de WhatsApp del torneo y avisa que el correo puede llegar al spam", await p.isVisible("#listo-whatsapp")
       && (await p.getAttribute("#listo-whatsapp", "href")) === "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" && await p.isVisible("#listo-spam") && /spam/.test(await p.textContent("#listo-spam")));
     igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
@@ -576,6 +577,36 @@ const FILAS_FIDE = [
     igual("sin errores en la inscripción con parqueo", s5.anotado.errores, []);
     await s5.p.close();
 
+    /* ----- El acompañante: solo nombre, documento, correo, teléfono y las autorizaciones ----- */
+    const sa = await abrir();
+    const ta = tarjeta(sa.p, 0);
+    await ta.locator("[data-rol]").selectOption("acompanante");
+    await ta.locator("[data-rol]").dispatchEvent("change");
+    const verAc = async (sel) => ta.locator(sel).first().evaluate((x) => x.checkVisibility());
+    cierto("al acompañante no se le piden ni de dónde viene, ni FIDE, ni nacimiento, sexo, nacionalidad, emergencia o accesibilidad",
+      !(await verAc('input[name="p1-origen"]')) && !(await verAc("[data-bloque-fide]")) && !(await verAc('[data-c="nacimiento"]')) && !(await verAc('[data-c="sexo"]'))
+      && !(await verAc('[data-c="nacionalidad"]')) && !(await verAc('[data-c="emer_nombre"]')) && !(await verAc("[data-plegable-condicion]")));
+    cierto("sí el nombre, el documento, el correo, el teléfono, a quién acompaña (opcional) y la foto opcional", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
+      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]') && await verAc("[data-foto-opcional]"));
+    cierto("sin acompañar a un atleta que se hospede, no se le ofrecen hospedaje ni alimentación", !(await verAc("[data-caja-hosp-alim]")));
+    await llenar(ta, { nombre: "Rosa", apellidos: "Vega Mora", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", visita: "Ana Mora Solís" });
+    await ta.locator('[data-c="visita_hospeda"]').check();
+    cierto("si acompaña a un atleta que se hospeda en el Estadio, sí puede pedir hospedaje y alimentación", await verAc("[data-caja-hosp-alim]"));
+    await ta.locator('[data-c="visita_hospeda"]').uncheck();
+    await sa.p.check("#acepta-reglamento"); await sa.p.check("#acepta-seguro"); await sa.p.check("#acepta-datos");
+    await sa.p.click("#revisar");
+    await sa.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("pasa a la revisión sin foto, y el resumen dice a quién acompaña", /Acompaña a.*Ana Mora Solís/.test(await sa.p.textContent("#resumen-personas")), await sa.p.textContent("#msg"));
+    await sa.p.check("#confirmo");
+    await sa.p.click("#enviar");
+    await sa.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const xa = sa.anotado.enviado.personas[0];
+    cierto("se manda solo lo necesario: sin foto, sin nacimiento ni emergencia, con a quién acompaña", xa.rol === "acompanante" && xa.foto === null && !xa.nacimiento && xa.emergencia === null
+      && xa.visita === "Ana Mora Solís" && xa.visita_hospeda === false && xa.hospedaje === false && xa.documento === "1-3333-4444" && xa.documento_tipo === "cedula"
+      && !sa.anotado.subidos.some((x) => /\/foto\//.test(x)), xa);
+    igual("sin errores en la inscripción del acompañante", sa.anotado.errores, []);
+    await sa.p.close();
+
     /* ----- Un grupo: el delegado, una jugadora y un entrenador ----- */
     console.log("   La inscripción de grupo");
     const g = await abrir();
@@ -616,8 +647,10 @@ const FILAS_FIDE = [
     await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
     await j.locator('input[name="p3-clasico"][value="B"]').check();
     await j.locator("[data-foto]").setInputFiles(FOTO);
-    await en.locator('input[name="p4-fide"][value="no"]').check();
-    await llenar(en, { nombre: "Pedro", apellidos: "Solano", nacimiento: "1975-01-01", sexo: "m", documento: "2-3333-4444" });
+    cierto("al entrenador solo se le pide lo necesario: ni ID FIDE, ni nacimiento, ni sexo, ni emergencia; la foto es opcional", !(await en.locator("[data-bloque-fide]").isVisible())
+      && !(await en.locator('[data-c="nacimiento"]').isVisible()) && !(await en.locator('[data-c="sexo"]').isVisible()) && !(await en.locator('[data-c="emer_nombre"]').isVisible())
+      && await en.locator('[data-c="documento"]').isVisible() && await en.locator("[data-foto-opcional]").isVisible());
+    await llenar(en, { nombre: "Pedro", apellidos: "Solano", documento: "2-3333-4444" });
     await en.locator("[data-foto]").setInputFiles(FOTO);
     cierto("el total del grupo suma solo a la jugadora", /\$45\.00/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
     await g.p.check('input[name="metodo"][value="dolares"]');
