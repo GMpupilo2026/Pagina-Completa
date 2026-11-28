@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261128153219
+# al-dia-con: 20261128154649
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -1631,6 +1631,8 @@ columna  examen_mate_partidas.alumno_id  uuid
 columna  examen_mate_partidas.empezo_at  timestamp with time zone
 columna  examen_mate_partidas.examen_id  uuid
 columna  examen_mate_partidas.fen  text
+columna  examen_mate_partidas.intento  integer
+columna  examen_mate_partidas.intentos_anteriores  jsonb
 columna  examen_mate_partidas.item_id  uuid
 columna  examen_mate_partidas.jugadas  jsonb
 columna  examen_mate_partidas.posiciones  jsonb
@@ -2092,6 +2094,7 @@ columna  mensajes_casa.created_at  timestamp with time zone
 columna  mensajes_casa.id  uuid
 columna  mensajes_casa.texto  text
 columna  metropolitano_codigos.anulado  boolean
+columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
 columna  metropolitano_codigos.creado  timestamp with time zone
 columna  metropolitano_codigos.creado_por  uuid
@@ -2143,6 +2146,7 @@ columna  metropolitano_inscripciones.corregido_en  timestamp with time zone
 columna  metropolitano_inscripciones.correo  text
 columna  metropolitano_inscripciones.creado  timestamp with time zone
 columna  metropolitano_inscripciones.delegacion  text
+columna  metropolitano_inscripciones.descuento_aplica  text[]
 columna  metropolitano_inscripciones.descuento_pct  integer
 columna  metropolitano_inscripciones.dieta  text
 columna  metropolitano_inscripciones.documento  text
@@ -3950,7 +3954,7 @@ funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_codigo_anular(p_codigo text)  definer  anon=false  auth=true
 funcion  metropolitano_codigo_ver(p_codigo text)  definer  anon=true  auth=true
-funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p_nota text, p_aplica text[])  definer  anon=false  auth=true
 funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false

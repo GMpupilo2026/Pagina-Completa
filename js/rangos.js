@@ -3,8 +3,9 @@
    Peón → Caballo (1000) → Alfil (3000) → Torre (10 000) → Dama o Rey (15 000,
    el alumno elige el nombre) → Dragón (30 000). Al juntar los puntos GANADOS
    del siguiente rango, la base le arma SOLA el examen de ese rango; se
-   aprueba con el 90 % (los finales contra el servidor cuentan sus puntos,
-   pero desde el 28/11/2026 no son obligatorios). Si lo aprueba sube y recibe su diploma; si no, se le restan 500
+   aprueba con el 90 % y ganando sus finales contra el servidor, que son
+   obligatorios (desde el 28/11/2026, con 3 intentos cada uno). Si lo
+   aprueba sube y recibe su diploma; si no, se le restan 500
    puntos del avance y el examen vuelve a salir cuando junta 500 puntos más.
    Quien ya tenía un rango (se ganaban por puntos hasta el 18/11) rinde los
    de los rangos que tiene, de abajo hacia arriba, y va juntando los
@@ -30,13 +31,13 @@
         { id: "dragon", nombre: "Dragón", pieza: "🐉", desde: 30000 },
     ];
     const PIEZA_TITULO = { dama: "♕", rey: "♔" };
-    // Lo que trae cada examen además de las tácticas (lo mismo de interno.pregunta_de_rango).
+    // Los finales obligatorios de cada examen (los mismos de interno.pregunta_de_rango).
     const FINALES = {
-        caballo: "dos mates: dama y dos torres",
-        alfil: "tres finales: mate de torre, mate de dos alfiles y coronar en rey y peón",
-        torre: "el mate de alfil y caballo y dos de rey y peón donde solo una jugada gana",
-        dama_rey: "la posición de Lucena, dos de defensa y dos de qué jugada se acaba de hacer",
-        dragon: "la dama contra peón en séptima y la defensa de Philidor, con negras",
+        caballo: "dando los dos mates (dama y dos torres)",
+        alfil: "ganando los tres finales (mate de torre, mate de dos alfiles y coronar en rey y peón)",
+        torre: "ganando el mate de alfil y caballo (lleva además dos de rey y peón donde solo una jugada gana)",
+        dama_rey: "ganando la posición de Lucena (lleva además dos de defensa y dos de qué jugada se acaba de hacer)",
+        dragon: "ganando la dama contra peón en séptima y salvando las tablas en la defensa de Philidor, con negras",
     };
 
     const fmt = (n) => new Intl.NumberFormat("es-CR").format(n);
@@ -98,7 +99,7 @@
             const de = estado.examen_rango || estado.siguiente;
             const abajo = RANGOS[Math.max(0, RANGOS.findIndex((x) => x.id === de) - 1)].nombre;
             ex.appendChild(el("p", "text-sm text-brand-700 dark:text-brand-100",
-                "Examen de rango " + examenDe + ": se aprueba con el 90 %" + (FINALES[de] ? ". Además de las tácticas trae " + FINALES[de] + "; cada uno cuenta sus puntos" : "") +
+                "Examen de rango " + examenDe + ": se aprueba con el 90 %" + (FINALES[de] ? ", y " + FINALES[de] + " (son obligatorios; tienes 3 intentos en cada uno)" : "") +
                 (vence ? ". Tienes hasta el " + vence + "." : ".") +
                 (estado.examen_verifica ? " Si lo apruebas, sigues en tu rango y recibes el diploma de " + examenDe +
                     "; si no, quedas en el rango " + abajo + "." : "")));
