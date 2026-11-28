@@ -2790,6 +2790,53 @@ a $5,25 = $10,50; sin plato, un día repetido o lo que no cuadra, no pasa; la
 logística cuenta por celda). Se rompió a propósito la exigencia del plato de
 cada día, y saltó.
 
+#### Comprar solo el parqueo, el código del país y el total en colones
+
+Pedido del dueño (28/11/2026): «que la gente pueda acceder únicamente a
+comprar espacios de vehículo, sin que se le pida tanto, que sea más directo,
+nombre, número, correo y las placas, que pague y se le guarde el campo». Sus
+decisiones: el número es el teléfono (sin cédula) y solo se acepta la casilla
+de los datos. Y en la misma tanda: «para los nacionales, no pedir el código de
+país; para los extranjeros, que puedan buscar el código de país y luego
+agregar su número», y «que a los nacionales les salga el total en colones
+mientras va cargando los montos, a los extranjeros en dólares»
+(`20261128152059_metropolitano_solo_parqueo.sql`, renombrada con la versión
+que le dio la base).
+
+- **Solo el parqueo** es un tercer modo («🚗 Solo el parqueo», aparece cuando
+  el parqueo está abierto). Una sola persona de rol `parqueo`: nombre,
+  teléfono, correo, días y placas; sin pasos, sin documento, sin foto, sin
+  hospedaje ni alimentación, y solo la casilla de los datos. Lo que no le toca
+  lleva `data-no-parqueo` y lo esconde la CSS con `data-modo="parqueo"` en el
+  formulario; `#bajar-gafete` está fuera del formulario y lo esconde el JS.
+  Sin gafete: la revisión no dibuja lienzos y el correo cambia la línea del
+  gafete por la de la placa.
+- En la base: el rol `parqueo` solo existe en el modo `parqueo` (y ese modo es
+  de una persona que pide el parqueo); documento y documento_tipo dejan de ser
+  obligatorios; las bases, las fotos y el seguro se guardan como **no
+  aceptados** (no se le pidieron), así que los checks de `acepta_imagen` y
+  `acepta_reglamento` valen para todos salvo ese rol. El espacio se aparta como
+  el de todos: cuando administración verifica el pago.
+- **El teléfono**: a quien es de Costa Rica no se le pide el código (se le pone
+  +506 al mandarlo). A quien viene de afuera, y al acompañante, entrenador o
+  quien compra solo el parqueo, una caja «Código del país» con lista para
+  buscar por nombre (`js/codigos-telefono.js`, una sola copia: 213 países);
+  con un ID FIDE de afuera se pone sola por la federación. Si el número ya
+  empieza con «+», se respeta tal cual.
+- **El total**: si quien se inscribe es nacional y no hay método de pago
+  elegido, «Total: ₡X ($Y)» y la barra «Total: ₡X»; si viene de afuera, en
+  dólares como antes. El parqueo cuenta exacto en colones (2 días son ₡3 000,
+  no los ₡2 999 de pasar por $6,52): `precio()` y `monto_crc` en la base
+  llevan esa diferencia (`parqueo_crc`).
+
+`verificar-metropolitano.js` compra solo el parqueo de punta a punta (lo que
+se ve y lo que no, lo que se manda, sin gafete, el texto del final), el correo
+del rol `parqueo`, la caja del código con más de 200 países para quien viene
+de afuera, y el total en colones y en dólares. La migración se probó en la
+base dentro de una transacción deshecha (la compra pasó con las otras
+casillas en falso). Se rompió a propósito el esconder `#bajar-gafete`, y
+saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
