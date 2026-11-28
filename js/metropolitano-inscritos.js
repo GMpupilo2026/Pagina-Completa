@@ -155,7 +155,7 @@
         : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
       ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
       ["Dieta", x.dieta],
-      ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, x.viaje.vuelo, x.viaje.traslado && "traslado"].filter(Boolean).join(" · ")],
+      ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
       ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],
       ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
         x.factura.correo, x.factura.correo_copia, x.factura.telefono, x.factura.actividad && "actividad " + x.factura.actividad,
@@ -307,7 +307,7 @@
       "Sexo", "Nacimiento", "Edad al 26/12", "Nacionalidad", "Vive en", "Documento", "Número", "Correo", "Teléfono", "Club",
       "Responsable", "Teléfono responsable", "Emergencia", "Teléfono emergencia",
       "Hospedaje desde", "Hospedaje hasta", "Habitación", "Acompañantes", "Alimentación", "Comidas", "Comidas desde", "Comidas hasta", "Platos", "Alimentación USD", "Podría comer", "Dieta",
-      "Llegada", "Salida", "Vuelo", "Traslado", "Condición", "Accesibilidad",
+      "Llegada", "Salida", "Cómo llega", "Vuelo, bus o placa", "Condición", "Accesibilidad",
       "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Acompañantes (datos)", "Nota", "Se inscribió"],
     l.map((x) => [codigo(x), x.estado, R.rolDe(x.rol, x.sexo), x.es_delegado ? "Sí" : "", x.delegacion, x.acepta_publicidad ? "Sí" : "No", x.apellidos, x.nombre, x.fide_id, x.sin_fide ? "Sí" : "", x.titulo, x.federacion, x.elo_estandar, x.elo_rapido, x.elo_blitz,
       x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + "), x.sexo === "f" ? "F" : "M", x.nacimiento, R.edad(x.nacimiento, R.INICIO), x.nacionalidad, x.pais_residencia,
@@ -316,7 +316,7 @@
       x.hospedaje_desde, x.hospedaje_hasta, x.habitacion, x.hospedaje ? x.acompanantes : "", { si: "Sí", tal_vez: "Aún no lo sabe", no: "No" }[x.alimentacion] || "", x.comidas.join(", "), x.comidas_desde, x.comidas_hasta,
       (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + ": " + m.nombre + " (" + (m.cocina || "la organización") + ")").join(" | "), x.comidas_usd,
       x.tal_vez ? x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta : "", x.dieta,
-      x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && x.viaje.vuelo, x.viaje && x.viaje.traslado ? "Sí" : "", x.condicion.join(", "), x.accesibilidad,
+      x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && R.MEDIOS[x.viaje.medio] || "", x.viaje && x.viaje.vuelo, x.condicion.join(", "), x.accesibilidad,
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
       x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
@@ -541,8 +541,9 @@
         (d.dietas || []).map((x) => [x.codigo, x.quien, x.delegacion || "", x.dieta, x.titulado ? "todas (titulado invitado)" : (x.comidas || []).map((c) => COMIDA[c] || c).join(", ") + (x.desde ? " del " + x.desde + " al " + x.hasta : "")])],
       ["Condición y accesibilidad", ["Código", "Persona", "Delegación", "Condición", "Necesita", "Hospedaje"],
         (d.accesibilidad || []).map((x) => [x.codigo, x.quien, x.delegacion || "", (x.condicion || []).map((c) => ({ sordo: "sordo", ciego: "ciego o baja visión", silla: "silla de ruedas" })[c] || c).join(", "), x.accesibilidad || "", x.hospedaje ? "Sí" : "No"])],
-      ["Traslados del aeropuerto", ["Llega", "Sale", "Vuelo", "Código", "Persona", "Delegación", "Teléfono"],
-        (d.traslados || []).map((x) => [x.llegada || "", x.salida || "", x.vuelo || "", x.codigo, x.quien + (x.titulado ? " (titulado invitado)" : ""), x.delegacion || "", x.telefono || ""])],
+      // Quién llega de otro país y cómo (la organización no da transporte).
+      ["Llegadas de otro país", ["Llega", "Sale", "Cómo llega", "Vuelo, bus o placa", "Código", "Persona", "Delegación", "Teléfono"],
+        (d.traslados || []).map((x) => [x.llegada || "", x.salida || "", R.MEDIOS[x.medio] || "", x.vuelo || "", x.codigo, x.quien + (x.titulado ? " (titulado invitado)" : ""), x.delegacion || "", x.telefono || ""])],
       ["Llegadas de otro país, por día", ["Día", "Personas"], (d.llegadas || []).map((x) => [diaCorto(x.dia), x.personas])],
     ];
   }

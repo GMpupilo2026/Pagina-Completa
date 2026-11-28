@@ -408,8 +408,17 @@ const FILAS_FIDE = [
     cierto("un GM no ve hospedaje ni alimentación: se los da la organización",
       await gm.locator("[data-caja-titulado]").isVisible() && /hospedaje y la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
-    cierto("y se le piden el vuelo, el tiquete, el pasaporte y el transporte del aeropuerto",
-      await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible() && /aeropuerto al Estadio Nacional/.test(await gm.locator("[data-caja-viaje]").textContent()));
+    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, y se le dice que no hay transporte",
+      await gm.locator('[data-c="medio"]').isVisible() && await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible()
+      && /no da transporte del aeropuerto ni de la terminal/.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
+    // Cómo llega: lo que se pide al lado y el tiquete cambian con el medio.
+    await gm.locator('[data-c="medio"]').selectOption("carro");
+    cierto("en carro se pide la placa y no el tiquete", /Placa del carro/.test(await gm.locator("[data-lbl-vuelo]").textContent())
+      && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => !x.checkVisibility()));
+    await gm.locator('[data-c="medio"]').selectOption("bus");
+    cierto("en bus se pide la empresa y la hora, y el tiquete (de avión o de bus)", /Empresa de bus/.test(await gm.locator("[data-lbl-vuelo]").textContent())
+      && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
+    await gm.locator('[data-c="medio"]').selectOption("");
     await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", nacionalidad: "Guatemala", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
@@ -418,9 +427,9 @@ const FILAS_FIDE = [
     await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
     await s3.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s3.p.click("#revisar");
-    cierto("sin el vuelo no avanza", /datos del vuelo/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
+    cierto("sin el viaje no avanza", /datos del viaje/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
     await llenar(gm, { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "TA 391" });
-    await gm.locator('[data-c="traslado"]').check();
+    await gm.locator('[data-c="medio"]').selectOption("avion");
     await s3.p.click("#revisar");
     cierto("sin el tiquete no avanza", /tiquete/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
     await gm.locator('[data-doc="tiquete"]').setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
@@ -428,13 +437,13 @@ const FILAS_FIDE = [
     cierto("y no paga", /sin costo|\$0\.00/.test(await s3.p.textContent("#total")), await s3.p.textContent("#total"));
     await s3.p.click("#revisar");
     await s3.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice que la organización le da el hospedaje y la alimentación según su vuelo", /Los da la organización, del .*24 de diciembre.* según su vuelo/.test(await s3.p.textContent("#resumen-personas")));
+    cierto("el resumen dice que la organización le da el hospedaje y la alimentación según su viaje", /Los da la organización, del .*24 de diciembre.* según su viaje/.test(await s3.p.textContent("#resumen-personas")));
     await s3.p.check("#confirmo");
     await s3.p.click("#enviar");
     await s3.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xg = s3.anotado.enviado.personas[0];
     cierto("se manda sin hospedaje ni comidas, con su vuelo, el tiquete y el pasaporte",
-      xg.hospedaje === false && xg.comidas.length === 0 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.traslado === true
+      xg.hospedaje === false && xg.comidas.length === 0 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.medio === "avion" && xg.viaje.traslado === false
       && /^documento\//.test(xg.tiquete) && /^documento\//.test(xg.pasaporte) && xg.titulo === "GM", xg);
     igual("se subieron la foto, el tiquete y el pasaporte", s3.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "documento", "documento"]);
 
@@ -443,10 +452,10 @@ const FILAS_FIDE = [
     const im = tarjeta(s4.p, 0);
     await llenar(im, { nombre: "Luis", apellidos: "Brenes Arias" });
     await im.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    cierto("un IM de Costa Rica ve los días de llegada y de salida del Estadio Nacional, sin vuelo, traslado ni documentos",
+    cierto("un IM de Costa Rica ve los días de llegada y de salida del Estadio Nacional, sin cómo llega, vuelo ni documentos",
       await im.locator("[data-caja-titulado]").isVisible() && await im.locator('[data-c="llegada"]').isVisible() && await im.locator('[data-c="salida"]').isVisible()
       && /llegada al Estadio Nacional/.test(await im.locator("[data-caja-viaje]").textContent())
-      && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="traslado"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
+      && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="medio"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
       && !(await im.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await im.locator('[data-c="provincia"]').isVisible());
     cierto("el titulado también ve y acepta las condiciones del hospedaje, con la ropa de cama de la organización", await im.locator("[data-caja-condiciones]").isVisible()
       && /la organización les da la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && !/Trae sábanas/.test(await im.locator("[data-condiciones-texto]").textContent()));
@@ -949,12 +958,14 @@ const FILAS_FIDE = [
     cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));
     await mi.fill('[id$="-tel"]', "+506 7000 0000");
     await mi.fill('[id$="-vuelo"]', "CM 456");
+    await mi.selectOption('[id$="-medio"]', "avion");
+    cierto("al corregir no se ofrece transporte del aeropuerto", !(await mi.locator('[id$="-tras"]').count()) && !/transporte del aeropuerto/.test(await mi.textContent("#personas")));
     await mi.locator('[data-comida="desayuno"]').check();
     await mi.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await mi.click("#guardar");
     await mi.waitForFunction(() => /Listo: se guardaron los cambios/.test(document.getElementById("msg").textContent), null, { timeout: 10000 });
     const pc = corregido && corregido.p.personas[0];
-    cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.traslado === true
+    cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.medio === "avion" && pc.viaje.traslado === false
       && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && /^comprobante\//.test(corregido.p.comprobante) && subidosMi.some((x) => /\/comprobante\//.test(x)), JSON.stringify(corregido));
     cierto("y dice que el pago volvió a quedar por revisar", /volvió a quedar por revisar/.test(await mi.textContent("#msg")) && /por revisar/.test(await mi.textContent("#pago-estado")));
     igual("sin errores al corregir", miErr, []);
