@@ -139,10 +139,10 @@
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1"><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
-        <div data-paso="1" class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
+        <div data-paso="1" data-no-simple class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
         <!-- Condición y accesibilidad: al principio del paso 1 (lo pidió el dueño, 27/11/2026), para
              que quien la necesita la diga antes de todo lo demás. -->
-        <details data-paso="1" data-plegable-condicion class="metro-plegable space-y-2"><summary><span>Condición y accesibilidad</span> <span data-resumen-condicion class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
+        <details data-paso="1" data-no-simple data-plegable-condicion class="metro-plegable space-y-2"><summary><span>Condición y accesibilidad</span> <span data-resumen-condicion class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="sordo" class="mt-1"> <span>Atleta sordo (opta por el premio de mejor atleta sordo del Metropolitano B)</span></label>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="ciego" class="mt-1"> <span>Atleta ciego o de baja visión (opta por el premio de mejor atleta ciego o de baja visión)</span></label>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="silla" class="mt-1"> <span>Usa silla de ruedas o necesita una mesa accesible</span></label>
@@ -177,15 +177,21 @@
             <p data-estado-nombre class="text-sm" role="status" aria-live="polite"></p>
             <ul data-resultados-nombre class="space-y-2" aria-label="Jugadores de FIDE con ese nombre"></ul>
           </div>
-          <div><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
-          <div><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
-          <div><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
-          <div data-caja-pais><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
-          <div><label for="${id("doc")}" class="block text-sm font-semibold mb-1">Número de documento${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
+          <div data-no-simple><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
+          <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
+          <div data-no-simple><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
+          <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
+          <div data-no-simple><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
+          <div><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
           <div><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
           <div><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp, con el código del país<span data-ast-contacto>${AST}</span></label><input id="${id("tel")}" data-campo data-c="telefono" type="tel" maxlength="25" autocomplete="tel" placeholder="+506 8888 1234"></div>
-          <div class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
+          <div data-no-simple class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
+        </div>
+        <!-- El acompañante: a qué jugador acompaña (opcional); si ese jugador se hospeda en el
+             Estadio, puede pedir hospedaje y alimentación (lo decidió el dueño, 27/11/2026). -->
+        <div data-paso="1" data-solo-acomp class="hidden space-y-2">
+          <div><label for="${id("visita")}" class="block text-sm font-semibold mb-1">¿A qué jugador acompaña? (opcional)</label><input id="${id("visita")}" data-campo data-c="visita" maxlength="120" placeholder="Nombre del jugador"></div>
+          <label data-visita-hospeda class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="visita_hospeda" class="mt-1 h-4 w-4 shrink-0"> <span>Ese jugador se hospeda en el Estadio Nacional (así puedo pedir hospedaje y alimentación)</span></label>
         </div>
         <p data-paso="1" data-nota-contacto class="hidden text-xs text-brand-500 dark:text-brand-300">En un grupo, el correo y el teléfono de cada integrante son opcionales: la organización le escribe al delegado.</p>
 
@@ -199,7 +205,7 @@
           </div>
         </div>
 
-        <div data-paso="1" class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
+        <div data-paso="1" data-no-simple class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
           <p class="font-semibold">Contacto para una emergencia</p>
           <!-- Para un menor, casi siempre es su responsable: así no se escribe dos veces. -->
           <label data-emer-igual class="hidden flex items-start gap-2 text-sm"><input type="checkbox" data-c="emer_es_resp" class="mt-1 h-4 w-4 shrink-0"> <span>Es la misma persona responsable de arriba</span></label>
@@ -227,14 +233,14 @@
         <div data-paso="3" class="space-y-4">
           <p class="font-semibold" data-titulo-viaje>Viaje, hospedaje y alimentación</p>
           <!-- De Costa Rica no se pide el viaje: la provincia y el cantón, para las estadísticas. -->
-          <div data-caja-procedencia class="grid sm:grid-cols-2 gap-4">
+          <div data-caja-procedencia data-no-simple class="grid sm:grid-cols-2 gap-4">
             <div><label for="${id("prov")}" class="block text-sm font-semibold mb-1">Provincia donde vive${AST}</label><select id="${id("prov")}" data-campo data-c="provincia"></select></div>
             <div><label for="${id("cant")}" class="block text-sm font-semibold mb-1">Cantón${AST}</label><select id="${id("cant")}" data-campo data-c="canton"></select></div>
           </div>
           <!-- GM, IM y WGM: la organización les da hospedaje y alimentación; de afuera, se pide solo el viaje;
                de Costa Rica, los días en que llega al Estadio Nacional y en que sale. -->
           <div data-caja-titulado class="hidden rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-4 text-sm space-y-1"><p class="font-semibold"><span aria-hidden="true">🏆 </span>Invitado titulado</p><p data-titulado-texto></p></div>
-          <div data-caja-viaje class="space-y-4">
+          <div data-caja-viaje data-no-simple class="space-y-4">
           <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div><label for="${id("lleg")}" class="block text-sm font-semibold mb-1"><span data-lbl-llegada>Día de llegada</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("lleg")}" data-campo data-c="llegada" type="date" min="2026-12-15" max="2027-01-05"></div>
             <div><label for="${id("sal")}" class="block text-sm font-semibold mb-1"><span data-lbl-salida>Día de salida</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("sal")}" data-campo data-c="salida" type="date" min="2026-12-15" max="2027-01-05"></div>
@@ -330,7 +336,7 @@
         </div>
 
         <div data-paso="1" class="space-y-2">
-          <p class="font-semibold">Foto tamaño pasaporte${AST}</p>
+          <p class="font-semibold">Foto tamaño pasaporte<span data-foto-ast>${AST}</span><span data-foto-opcional class="hidden font-normal text-sm"> (opcional)</span></p>
           <p class="text-sm text-brand-600 dark:text-brand-300">De frente, de los hombros hacia arriba, con fondo claro y sin lentes oscuros ni gorra. Va en el gafete.</p>
           <!-- Tomarla con la cámara de este aparato (js/camara-foto.js) o elegir una guardada.
                Si la cámara no se abre en la página, la del aparato (data-foto-camara, con capture). -->
@@ -376,10 +382,18 @@
     yo.titulado = esTitulado;
     // Lleno, no se ofrece (y lo que estaba marcado se quita).
     const hospedajeLleno = () => !!(HOSPEDAJE.limite && HOSPEDAJE.lleno);
-    const hospeda = () => !esTitulado() && !hospedajeLleno() && el.querySelector('input[name="' + k + '-hosp"]:checked').value === "si";
+    /* El entrenador y el acompañante: solo nombre, documento, correo, teléfono,
+       parqueo y las autorizaciones (la foto, opcional). El hospedaje y la
+       alimentación, solo si vienen con una delegación o el acompañante acompaña
+       a un atleta que se hospeda (lo decidió el dueño, 27/11/2026; la base lo exige). */
+    const esSimple = () => yo.rol() === "entrenador" || yo.rol() === "acompanante";
+    yo.esSimple = esSimple;
+    const visitaHospeda = () => yo.rol() === "acompanante" && v("visita").length >= 3 && c("visita_hospeda").checked;
+    const permiteEstadia = () => !esSimple() || esGrupo() || visitaHospeda();
+    const hospeda = () => permiteEstadia() && !esTitulado() && !hospedajeLleno() && el.querySelector('input[name="' + k + '-hosp"]:checked').value === "si";
     // La alimentación: «si», «tal_vez», «no» o "" (sin responder). Al titulado
     // se la da la organización: no se le pregunta.
-    const alim = () => { if (esTitulado()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
+    const alim = () => { if (esTitulado() || !permiteEstadia()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
     const marcadas = () => [...el.querySelectorAll("[data-comida]:checked")].map((x) => x.value);
     const comidas = () => (alim() === "si" ? marcadas() : []);
     // Con «Aún no lo sé»: las comidas y los días que podría necesitar.
@@ -744,8 +758,15 @@
     function recalcular() {
       const rol = yo.rol();
       const juega = rol === "jugador";
-      // El entrenador y el árbitro ponen su ID FIDE si tienen.
-      const fideSi = juega || rol === "entrenador" || rol === "arbitro";
+      // El árbitro pone su ID FIDE si tiene; al entrenador y al acompañante no se les pide.
+      const fideSi = juega || rol === "arbitro";
+      const simple = esSimple();
+      el.dataset.simple = simple ? "si" : "no";
+      q("[data-solo-acomp]").classList.toggle("hidden", rol !== "acompanante");
+      q("[data-visita-hospeda]").classList.toggle("hidden", esGrupo());
+      q("[data-foto-ast]").classList.toggle("hidden", simple);
+      q("[data-foto-opcional]").classList.toggle("hidden", !simple);
+      q("[data-lbl-doc]").textContent = simple ? "Número de cédula o pasaporte" : "Número de documento";
       q("[data-bloque-fide]").classList.toggle("hidden", !fideSi);
       q("[data-fide-pregunta]").textContent = juega ? "ID FIDE" : "ID FIDE (si tiene)";
       if (!fideSi && !sinFide()) el.querySelector('input[name="' + k + '-fide"][value="no"]').checked = true;
@@ -762,7 +783,7 @@
       pintarMedio();
       q("[data-lbl-llegada]").textContent = titCR ? "Día de llegada al Estadio Nacional" : "Día de llegada";
       q("[data-lbl-salida]").textContent = titCR ? "Día de salida del Estadio Nacional" : "Día de salida";
-      q("[data-caja-hosp-alim]").classList.toggle("hidden", tit);
+      q("[data-caja-hosp-alim]").classList.toggle("hidden", tit || !permiteEstadia());
       q("[data-caja-titulado]").classList.toggle("hidden", !tit);
       q("[data-caja-docs]").classList.toggle("hidden", !(tit && afuera));
       q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
@@ -1059,25 +1080,27 @@
 
     /* ---------- lo que se manda, y lo que falta ---------- */
     yo.armar = (metodo) => {
-      const rol = yo.rol(), nac = v("nacimiento"), e = R.edad(nac, R.INICIO);
+      // El entrenador y el acompañante: solo nombre, documento, correo y teléfono (y lo de abajo que pidan).
+      const simple = esSimple();
+      const rol = yo.rol(), nac = simple ? "" : v("nacimiento"), e = simple ? null : R.edad(nac, R.INICIO);
       const f = sinFide() ? null : yo.elegido;
       const errores = [];
       const contactoObligatorio = !esGrupo() || yo.esDelegado;
       const falta = (campo, texto) => errores.push([campo, texto]);
-      if ((rol === "jugador" || rol === "entrenador" || rol === "arbitro") && !sinFide() && !f) falta(deAfuera() ? buscarEl : c("apellidos"), deAfuera()
+      if ((rol === "jugador" || rol === "arbitro") && !sinFide() && !f) falta(deAfuera() ? buscarEl : c("apellidos"), deAfuera()
         ? "Escribe el ID FIDE para cargar el nombre, o marca «No tiene ID FIDE»."
         : "Escribe el nombre y los apellidos para cargar el ID FIDE y elige a la persona, o marca «No tiene ID FIDE».");
       if (rol === "jugador" && sinFide() && !selFed.value) falta(selFed, "Elige el país de su federación.");
       if (!v("nombre") || !v("apellidos")) falta(c(!v("nombre") ? "nombre" : "apellidos"), "Falta el nombre completo.");
-      if (!nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
-      if (!v("sexo")) falta(c("sexo"), "Falta el sexo.");
-      if (v("nacionalidad").length < 2 || v("pais_residencia").length < 2) falta(c("nacionalidad"), "Falta la nacionalidad o el país donde vive.");
+      if (!simple && !nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
+      if (!simple && !v("sexo")) falta(c("sexo"), "Falta el sexo.");
+      if (!simple && (v("nacionalidad").length < 2 || v("pais_residencia").length < 2)) falta(c("nacionalidad"), "Falta la nacionalidad o el país donde vive.");
       if (v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
-      if (!deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
+      if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
-      if (!emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
+      if (!simple && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
       if (hospeda() && !c("acepta_compartir").checked) falta(c("acepta_compartir"), "Falta aceptar que la habitación es compartida.");
@@ -1095,7 +1118,7 @@
       if (marcadas().length && (alim() === "si" || alim() === "tal_vez") && (!v("comidas_desde") || !v("comidas_hasta") || v("comidas_desde") > v("comidas_hasta"))) falta(c("comidas_desde"), "Revisa los días de la alimentación.");
       if (alim() === "si") costoComidas().faltan.forEach((cm) => falta(q('[data-menus] [data-menu-comida="' + cm + '"] input') || q("[data-menus]"),
         { desayuno: "Elige el plato del desayuno y quién lo prepara.", almuerzo: "Elige el plato del almuerzo y quién lo prepara.", cena: "Elige el plato de la cena y quién lo prepara." }[cm]));
-      if (!yo.foto) falta(inFoto, "Falta la foto tamaño pasaporte.");
+      if (!simple && !yo.foto) falta(inFoto, "Falta la foto tamaño pasaporte.");
       if (parquea() && !parqueoDias().length) falta(q("[data-parqueo-dia]:not(:disabled)") || c("parqueo"), "Marca qué días usa el parqueo.");
       if (parquea() && !/^[A-Z0-9]{2,10}$/.test(placa())) falta(c("placa"), "Falta la placa del vehículo para el parqueo (de 2 a 10 letras y números).");
       if (parquea() && v("placa2") && !/^[A-Z0-9]{2,10}$/.test(v("placa2").toUpperCase().replace(/[^A-Z0-9]/g, ""))) falta(c("placa2"), "Revisa la otra placa (de 2 a 10 letras y números).");
@@ -1112,26 +1135,29 @@
         rol, es_delegado: yo.esDelegado,
         sin_fide: !f, fide_id: f ? f.fideId : null, nombre_fide: f ? f.nombre : null, federacion: f ? f.fed : (rol === "jugador" ? selFed.value : null), titulo: f ? f.titulo : "",
         elo_estandar: f ? f.estandar : null, elo_rapido: f ? f.rapido : null, elo_blitz: f ? f.blitz : null,
-        nombre: v("nombre"), apellidos: v("apellidos"), sexo: v("sexo"), nacimiento: nac,
-        nacionalidad: v("nacionalidad"), pais_residencia: v("pais_residencia"),
-        documento_tipo: v("documento_tipo"), documento: v("documento"), correo: v("correo"), telefono: v("telefono"), club: v("club"),
+        nombre: v("nombre"), apellidos: v("apellidos"), sexo: simple ? null : v("sexo"), nacimiento: nac,
+        nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : v("pais_residencia"),
+        // Al entrenador y al acompañante solo se les pide el número: cédula de Costa Rica si lo parece, si no pasaporte.
+        documento_tipo: simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
+        documento: v("documento"), correo: v("correo"), telefono: v("telefono"), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
         responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
-        emergencia: emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
+        emergencia: simple ? null : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
           : { nombre: v("emer_nombre"), parentesco: v("emer_parentesco"), telefono: v("emer_telefono") },
+        visita: rol === "acompanante" ? v("visita") : "", visita_hospeda: visitaHospeda(),
         // El viaje, solo de quien viene de otro país; de Costa Rica, la provincia y el cantón
         // (y el titulado de Costa Rica, sus días en el Estadio Nacional).
-        viaje: esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), medio: "", vuelo: "", traslado: false }
+        viaje: simple ? null : esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), medio: "", vuelo: "", traslado: false }
           : deAfuera() && (v("llegada") || v("salida") || v("medio") || v("vuelo")) ? { llegada: v("llegada"), salida: v("salida"), medio: v("medio"), vuelo: v("vuelo"), traslado: false } : null,
-        provincia: deAfuera() ? null : v("provincia"), canton: deAfuera() ? null : v("canton"),
+        provincia: simple || deAfuera() ? null : v("provincia"), canton: simple || deAfuera() ? null : v("canton"),
         hospedaje: hospeda(), hospedaje_desde: hospeda() ? v("hospedaje_desde") : null, hospedaje_hasta: hospeda() ? v("hospedaje_hasta") : null,
         habitacion: hospeda() ? v("habitacion") : null, acompanantes: hospeda() ? Number(v("acompanantes")) || 0 : 0,
         acepta_compartir: hospeda() && c("acepta_compartir").checked,
         acepta_hospedaje: (hospeda() || esTitulado()) && c("acepta_hospedaje").checked, acompanantes_detalle: hospeda() ? yo.acompanantes() : [],
-        origen: deAfuera() ? "fuera" : "cr",
+        origen: simple ? null : deAfuera() ? "fuera" : "cr",
         alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? v("comidas_desde") : null, comidas_hasta: comidas().length ? v("comidas_hasta") : null,
         menu: comidas().length ? eleccion() : null, tal_vez: talVez(),
-        dieta: alim() === "si" ? v("dieta") : "", condicion: condicion(), accesibilidad: v("accesibilidad"),
+        dieta: alim() === "si" ? v("dieta") : "", condicion: simple ? [] : condicion(), accesibilidad: simple ? "" : v("accesibilidad"),
         parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
       };
@@ -1673,14 +1699,16 @@
       filas.push(["Torneos", d.torneos.map((t) => R.TORNEOS[t].nombre + " (" + R.TORNEOS[t].ritmo + ")").join(" y ")]);
       if (d.codigo) filas.push(["Código de descuento", d.codigo + (d.codigo_pct === 100 ? ": inscripción sin costo" : ": " + d.codigo_pct + " % de descuento")]);
     }
+    // Del entrenador y el acompañante no se piden nacimiento, nacionalidad ni emergencia.
+    if (d.nacimiento) filas.push(["Nacimiento", fechaLarga(d.nacimiento) + " (" + R.edad(d.nacimiento, R.INICIO) + " años al 26 de diciembre)"]);
+    if (d.nacionalidad) filas.push(["Nacionalidad / vive en", d.nacionalidad + " / " + d.pais_residencia]);
     filas.push(
-      ["Nacimiento", fechaLarga(d.nacimiento) + " (" + R.edad(d.nacimiento, R.INICIO) + " años al 26 de diciembre)"],
-      ["Nacionalidad / vive en", d.nacionalidad + " / " + d.pais_residencia],
       [NOMBRE_DOC[d.documento_tipo], d.documento],
       ["Contacto", [d.correo, d.telefono].filter(Boolean).join(" · ") || "Por medio del delegado"],
     );
+    if (d.visita) filas.push(["Acompaña a", d.visita + (d.visita_hospeda ? " (se hospeda en el Estadio)" : "")]);
     if (d.responsable) filas.push(["Responsable", d.responsable.nombre + " · " + d.responsable.telefono]);
-    filas.push(["Emergencias", d.emergencia.nombre + (d.emergencia.parentesco ? " (" + d.emergencia.parentesco + ")" : "") + " · " + d.emergencia.telefono]);
+    if (d.emergencia) filas.push(["Emergencias", d.emergencia.nombre + (d.emergencia.parentesco ? " (" + d.emergencia.parentesco + ")" : "") + " · " + d.emergencia.telefono]);
     if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")]);
     else filas.push(
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
@@ -1806,7 +1834,8 @@
       const lista = [];
       for (const [i, x] of envio.personas.entries()) {
         msg.textContent = "Subiendo la foto" + (envio.personas.length > 1 ? " " + (i + 1) + " de " + envio.personas.length : "") + "…";
-        const extra = { foto: await subir(x.p.foto, "foto") };
+        // La foto: al entrenador y al acompañante, opcional.
+        const extra = { foto: x.p.foto ? await subir(x.p.foto, "foto") : null };
         if (x.p.titulado() && x.p.deAfuera()) {
           msg.textContent = "Subiendo el tiquete y el pasaporte…";
           extra.tiquete = await subir(x.p.docs.tiquete, "documento");

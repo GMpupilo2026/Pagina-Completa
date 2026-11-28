@@ -2709,6 +2709,51 @@ mandar, que el correo empiece con el grupo y la nacionalidad bloqueada (la de
 Costa Rica y la del GM de Guatemala). Se rompió a propósito el bloqueo de la
 nacionalidad, y saltó.
 
+#### El acompañante y el entrenador, solo lo necesario
+
+Pedido del dueño (27/11/2026): «al acompañante y entrenador solo solicitarle
+el nombre completo, número de cédula, correo, teléfono, luego si ocupa
+parqueo en caso de tener espacio, más todas las autorizaciones; opcional para
+el acompañante decir a qué jugador va a visitar». Y sus decisiones: **la foto,
+opcional**; **el hospedaje y la alimentación, solo si viene con una delegación
+o acompaña a un atleta que se hospeda** en el Estadio
+(`20261128043242_metropolitano_acompanante_entrenador.sql`, renombrada con la
+versión que le dio la base).
+
+- En su tarjeta (rol entrenador o acompañante) se esconde todo lo marcado con
+  `data-no-simple` (`.metro-persona[data-simple="si"]` en `css/styles.css`):
+  de dónde viene, condición y accesibilidad, ID FIDE (ya no se le pide al
+  entrenador), nacimiento, sexo, nacionalidad, país, tipo de documento (se
+  deduce: cédula si lo parece, si no pasaporte), club, emergencia y el viaje.
+  Queda el nombre, «Número de cédula o pasaporte», el correo, el teléfono, el
+  parqueo, la foto «(opcional)», el permiso de publicidad y las casillas del
+  final.
+- El acompañante dice, si quiere, a qué jugador acompaña (`visita`) y si ese
+  jugador se hospeda en el Estadio (`visita_hospeda`): solo entonces se le
+  ofrecen el hospedaje y la alimentación (en una delegación se ofrecen
+  siempre, copiados del delegado). La base lo exige en
+  `metropolitano_inscribir()`.
+- En la base dejaron de ser obligatorias las columnas sexo, nacimiento,
+  nacionalidad, país donde vive, emergencia y foto; para jugadores, árbitros y
+  delegados las sigue exigiendo `interno.metropolitano_persona()`. Al corregir,
+  su emergencia es opcional. El gafete sale sin foto si no la subió; la ficha
+  del Drive no dice «Masculino» ni la nacionalidad si no se pidieron, y dice a
+  quién acompaña; la acreditación y administración no intentan bajar una foto
+  que no hay.
+
+En el mismo cambio, **al terminar la inscripción** «¡Quedó la inscripción!»
+lleva también a la página del torneo (`#listo-pagina`), junto al grupo de
+WhatsApp.
+
+`verificar-metropolitano.js` llena una inscripción entera de una acompañante
+solo con lo mínimo y sin foto (lo que se ve y lo que no, el hospedaje que
+aparece al acompañar a quien se hospeda, el resumen y lo que se manda), mira
+que al entrenador de un grupo no se le pidan FIDE, nacimiento, sexo ni
+emergencia, y el botón a la página del torneo. La migración se probó en la
+base dentro de una transacción deshecha (la acompañante sin foto ni
+nacimiento pasa; el árbitro sin foto, no). Se rompió a propósito la regla del
+entrenador y el acompañante, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

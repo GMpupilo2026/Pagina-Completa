@@ -3527,6 +3527,9 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-opcion:has(input:disabled):hover { border-color: #c9cbe0; background: transparent; }
 .metro-opcion:has(input:focus-visible) { outline: 2px solid #f0b429; outline-offset: 2px; }
 .metro-boton { border: 1px solid #1d134d; color: #1d134d; background: #fff; font-weight: 600; font-size: .875rem; padding: .55rem 1rem; border-radius: .5rem; }
+/* Al entrenador y al acompañante solo se les pide lo necesario (js/inscripcion-metropolitano.js, recalcular):
+   lo marcado con data-no-simple no se ve en su tarjeta. */
+.metro-persona[data-simple="si"] [data-no-simple] { display: none !important; }
 .metro-boton:hover { background: #f3f2fa; }
 .metro-boton[aria-pressed="true"], .dark .metro-boton[aria-pressed="true"] { background: #1d134d; color: #fff; border-color: #1d134d; }
 .metro-boton:focus-visible, .metro-boton:focus-within { outline: 2px solid #f0b429; outline-offset: 2px; }
