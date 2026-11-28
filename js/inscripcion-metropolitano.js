@@ -179,7 +179,7 @@
           </div>
           <div><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
           <div><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
-          <div><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica"></div>
+          <div><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
           <div><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
           <div><label for="${id("doc")}" class="block text-sm font-semibold mb-1">Número de documento${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
@@ -540,8 +540,9 @@
     yo.deAfuera = deAfuera;
     let sinResultadoPorNombre = false;
     function bloquearNombre(si) {
-      [c("nombre"), c("apellidos")].forEach((x) => { x.readOnly = si; x.classList.toggle("metro-bloqueado", si); });
+      [c("nombre"), c("apellidos"), c("nacionalidad")].forEach((x) => { x.readOnly = si; x.classList.toggle("metro-bloqueado", si); });
       q("[data-nombre-bloqueado]").classList.toggle("hidden", !si);
+      q("[data-nac-bloqueada]").classList.toggle("hidden", !si);
     }
     el.querySelectorAll('input[name="' + k + '-origen"]').forEach((r) => r.addEventListener("change", () => {
       const afuera = deAfuera();
@@ -650,9 +651,11 @@
       // dice el sexo, y la federación de quien viene de afuera, su nacionalidad.
       // Solo si está vacío: lo escrito por la persona manda.
       if (!v("sexo") && /^W/.test(String(f.titulo || "").toUpperCase())) c("sexo").value = "f";
-      if (deAfuera() && !v("nacionalidad")) {
+      // De otro país con ID FIDE: la nacionalidad (y la bandera del gafete, que es su
+      // federación) son las de FIDE y no se cambian (lo pidió el dueño, 27/11/2026).
+      if (deAfuera()) {
         const iso = window.GafetesBanderas.FIDE[f.fed];
-        try { if (iso && iso.length === 2) c("nacionalidad").value = new Intl.DisplayNames(["es"], { type: "region" }).of(iso.toUpperCase()) || ""; } catch (e) { /* se escribe a mano */ }
+        try { if (iso && iso.length === 2) c("nacionalidad").value = new Intl.DisplayNames(["es"], { type: "region" }).of(iso.toUpperCase()) || v("nacionalidad"); } catch (e) { /* queda la escrita */ }
       }
       const est = q("[data-estado-nombre]");
       est.textContent = "✓ ID FIDE " + f.fideId + " cargado: " + (f.titulo ? f.titulo + " " : "") + f.nombre + " · " + f.fed
