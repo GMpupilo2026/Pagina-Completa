@@ -2837,8 +2837,11 @@ comparte como cualquiera de los que arma él.
   +0,5 y tres jugadas razonables; las que daban 0.00 en todas se descartaron
   (perpetuo o fortaleza). No van al cuestionario: no tienen una respuesta.
   La chuleta cuenta el error de la partida real, comprobado jugada por jugada.
-  **Pendiente al escribir esto: sembrarlas en la base** (resembrar reemplaza
-  el plan entero; antes hay que ver que Oscar no lo haya cambiado).
+  Se agregaron el 28/11/2026 al plan que ya estaba, sin recrearlo (así
+  conserva su id, que la clase en vivo recuerda en `plan_en_clase`), después
+  de comprobar que Oscar no lo había cambiado; lo guardado se comparó con el
+  script (md5 de los 22 renglones). Resembrar con el SQL completo, en cambio,
+  recrea el plan.
 
 **Al tocarlo, correr `node herramientas/verificar-desequilibrios-clase.js`**
 (sin navegador). Probado que salta con una jugada de Lichess cambiada, con una
