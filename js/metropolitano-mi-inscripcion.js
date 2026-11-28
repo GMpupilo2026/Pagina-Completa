@@ -66,9 +66,10 @@
     const principal = k === 0;
     g.append(campo("Correo electrónico" + (principal ? " *" : " (opcional)"), Object.assign(entrada(id("correo"), x.correo, "email", 120), { autocomplete: "email" })),
       campo("Teléfono o WhatsApp" + (principal ? " *" : ""), Object.assign(entrada(id("tel"), x.telefono, "tel", 25), { autocomplete: "tel" })));
-    const em = x.emergencia || {};
-    g.append(campo("Emergencia: nombre *", entrada(id("enom"), em.nombre, "text", 100)), campo("Emergencia: parentesco", entrada(id("epar"), em.parentesco, "text", 40)),
-      campo("Emergencia: teléfono *", entrada(id("etel"), em.telefono, "tel", 25)));
+    // Al entrenador y al acompañante la emergencia no se les pide: aquí es opcional.
+    const em = x.emergencia || {}, emOpc = x.rol === "entrenador" || x.rol === "acompanante";
+    g.append(campo("Emergencia: nombre" + (emOpc ? " (opcional)" : " *"), entrada(id("enom"), em.nombre, "text", 100)), campo("Emergencia: parentesco", entrada(id("epar"), em.parentesco, "text", 40)),
+      campo("Emergencia: teléfono" + (emOpc ? " (opcional)" : " *"), entrada(id("etel"), em.telefono, "tel", 25)));
     c.append(g);
     // El viaje: de quien viene de otro país y de los titulados invitados.
     if (x.origen === "fuera" || x.titulado) {

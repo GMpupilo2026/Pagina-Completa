@@ -73,7 +73,7 @@
     li.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 flex gap-4" + (x.acreditado_en ? " ring-2 ring-green-600" : "");
     const foto = document.createElement("img"); foto.alt = "Foto de " + x.nombre + " " + x.apellidos;
     foto.className = "w-20 h-28 object-cover rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 shrink-0";
-    window.sb.storage.from(BUCKET).download(x.foto).then(({ data }) => { if (data) foto.src = URL.createObjectURL(data); }).catch(() => { /* sin foto */ });
+    if (x.foto) window.sb.storage.from(BUCKET).download(x.foto).then(({ data }) => { if (data) foto.src = URL.createObjectURL(data); }).catch(() => { /* sin foto */ });
     const cuerpo = document.createElement("div"); cuerpo.className = "grow space-y-1 min-w-0";
     const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
     const t = document.createElement("p"); t.className = "font-bold text-lg text-brand-800 dark:text-white"; t.textContent = codigo(x) + " · " + (x.titulo ? x.titulo + " " : "") + x.nombre + " " + x.apellidos;
