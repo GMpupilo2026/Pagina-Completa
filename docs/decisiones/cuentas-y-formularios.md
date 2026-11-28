@@ -2754,6 +2754,42 @@ base dentro de una transacción deshecha (la acompañante sin foto ni
 nacimiento pasa; el árbitro sin foto, no). Se rompió a propósito la regla del
 entrenador y el acompañante, y saltó.
 
+#### La alimentación día por día
+
+Pedido del dueño (27/11/2026): «en la alimentación también marcar el día y el
+tiempo de comida que va a adquirir». Y su decisión: **el plato y quién lo
+prepara se eligen cada día por separado**
+(`20261128045912_metropolitano_comidas_por_dia.sql`, renombrada con la
+versión que le dio la base).
+
+- Con «Sí», una cuadrícula: una fila por día (del 26 de diciembre al 3 de
+  enero, `MetroMenu.DIAS`) con sus tres tiempos. Al marcar un tiempo de una
+  comida con menú aparece su lista de platos de ese día (plato, quién lo
+  prepara y precio); los menús con foto se siguen viendo abajo, solo para
+  mirar. «Aún no lo sé» sigue como antes (comidas y del primer al último día,
+  sin costo).
+- Se cobra el plato de cada celda (`MetroMenu.costoDias`, en céntimos enteros;
+  `interno.metropolitano_menu_dias` en la base, la misma cuenta). Sin plato
+  elegido en una comida con menú no avanza, y dice qué día falta.
+- Se manda y se guarda `comidas_dias` ([{ dia, comida, menu }]); las comidas y
+  del primer al último día se siguen guardando y la base comprueba que
+  cuadren. `menu` guarda un plato por celda, con su día. Sin `comidas_dias`
+  (la forma de antes), todo sigue como antes.
+- La logística cuenta los platos de cada día por celda
+  (`interno.metropolitano_come`); el correo dice cada plato con su día y lo sin
+  menú con sus días; la ficha de administración, los días de cada comida. Al
+  corregir (solo lo sin costo), cambiar las comidas o sus días borra
+  `comidas_dias` y vuelve a valer el rango.
+
+`verificar-metropolitano.js` marca días sueltos (27 casillas, el resumen por
+día y lo que se manda), elige platos distintos cada día con el menú de prueba
+(el total por plato y por día, quitar un día baja el total), el plato que
+falta, el menú en inglés y el correo día por día. La migración se probó en la
+base dentro de una transacción deshecha, con un plato de prueba (dos almuerzos
+a $5,25 = $10,50; sin plato, un día repetido o lo que no cuadra, no pasa; la
+logística cuenta por celda). Se rompió a propósito la exigencia del plato de
+cada día, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

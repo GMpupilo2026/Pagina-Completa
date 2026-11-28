@@ -38,7 +38,8 @@ export type Fila = {
   acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null; placa2?: string | null; parqueo_dias?: string[] | null;
   comidas?: string[] | null; viaje?: { llegada?: string; salida?: string } | null;
   comidas_desde?: string | null; comidas_hasta?: string | null; alimentacion?: string | null;
-  menu?: { comida: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
+  menu?: { comida: string; dia?: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
+  comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
 };
 export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[] };
@@ -92,10 +93,15 @@ function lineas(x: Fila): [string, string][] {
     // La alimentación: los platos elegidos (con quién los prepara), lo pedido
     // sin menú, o «aún no lo sabe». Ver «Los menús de la alimentación».
     const COMIDA: Record<string, string> = { desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena" };
+    // Día por día (comidas_dias, desde el 27/11/2026): cada plato con su día; lo sin menú, los días de cada comida.
+    const porDia = Array.isArray(x.comidas_dias) && x.comidas_dias.length > 0;
     (x.menu || []).forEach((m) => l.push([COMIDA[m.comida] || m.comida,
-      m.nombre + (m.cocina ? ", de " + m.cocina : "") + ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + " (" + dinero(m.precio_usd) + " por día: " + dinero(m.usd) + ")"]));
+      m.nombre + (m.cocina ? ", de " + m.cocina : "") + (m.dia ? ", el " + dia(m.dia) + " (" + dinero(m.usd) + ")"
+        : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + " (" + dinero(m.precio_usd) + " por día: " + dinero(m.usd) + ")")]));
     const sinMenu = (x.comidas || []).filter((c) => !(x.menu || []).some((m) => m.comida === c));
-    if (sinMenu.length) l.push(["Alimentación", "Solicitada: " + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()).join(", ") + ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + ". La organización confirma la disponibilidad y el costo por correo."]);
+    if (sinMenu.length) l.push(["Alimentación", "Solicitada: " + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()
+      + (porDia ? " (" + (x.comidas_dias || []).filter((e) => e.comida === c).map((e) => dia(e.dia)).join(", ") + ")" : "")).join(", ")
+      + (porDia ? "" : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta)) + ". La organización confirma la disponibilidad y el costo por correo."]);
     if (x.alimentacion === "tal_vez") l.push(["Alimentación", "Aún no lo sabe. Si decide comer con nosotros, escribe a " + CONTACTO + "."]);
   }
   // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.

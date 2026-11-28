@@ -109,6 +109,13 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correo: cada plato elegido, con quién lo prepara, los días y lo que cuesta; lo pedido sin menú, como solicitud",
     /Desayuno: Gallo <b>pinto<\/b>, de Soda Tala, del 26 de diciembre al 30 de diciembre \(\$6\.00 por día: \$30\.00\)/.test(conMenu.texto)
     && /Alimentación: Solicitada: cena, del 26 de diciembre al 30 de diciembre/.test(conMenu.texto) && conMenu.html.includes("Gallo &lt;b&gt;pinto&lt;/b&gt;"), conMenu.texto);
+  // Día por día (comidas_dias): el plato de cada día y, lo sin menú, los días de esa comida.
+  const porDia = C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 6,
+    alimentacion: "si", comidas: ["desayuno", "cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-28",
+    comidas_dias: [{ dia: "2026-12-26", comida: "desayuno", menu: "x" }, { dia: "2026-12-26", comida: "cena", menu: null }, { dia: "2026-12-28", comida: "cena", menu: null }],
+    menu: [{ comida: "desayuno", dia: "2026-12-26", nombre: "Gallo pinto", cocina: "Soda Tala", precio_usd: 6, dias: 1, usd: 6 }] }])[0];
+  cierto("correo día por día: el plato con su día, y lo sin menú con sus días", /Desayuno: Gallo pinto, de Soda Tala, el 26 de diciembre \(\$6\.00\)/.test(porDia.texto)
+    && /Alimentación: Solicitada: cena \(26 de diciembre, 28 de diciembre\)\. La organización confirma/.test(porDia.texto), porDia.texto);
   cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
     /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
@@ -300,12 +307,13 @@ const FILAS_FIDE = [
     await t1.locator('[data-acomp-campo="documento"]').fill("PA123456");
     await t1.locator('[data-acomp-campo="nacimiento"]').fill("1975-02-02");
     await t1.locator('[data-acomp-campo="parentesco"]').fill("Padre");
-    cierto("la alimentación viene plegada y su título dice la respuesta", !(await t1.locator('[data-comida][value="desayuno"]').isVisible()) && (await t1.locator("[data-resumen-comidas]").textContent()) === "(No)");
+    cierto("la alimentación viene plegada y su título dice la respuesta", !(await t1.locator("[data-caja-dias-comida]").isVisible()) && (await t1.locator("[data-resumen-comidas]").textContent()) === "(No)");
     await t1.locator("[data-plegable-comidas] > summary").click();
-    cierto("con «No», no se despliega nada", !(await t1.locator('[data-comida][value="desayuno"]').isVisible()));
+    cierto("con «No», no se despliega nada", !(await t1.locator("[data-caja-dias-comida]").isVisible()));
     await t1.locator('[data-alim][value="si"]').check();
-    cierto("con «Sí», se piden las comidas", await t1.locator('[data-comida][value="desayuno"]').isVisible() && /¿Qué comidas necesita\?/.test(await t1.locator("[data-alim-texto-si]").textContent()));
-    await t1.locator('[data-comida][value="desayuno"]').check(); await t1.locator('[data-comida][value="cena"]').check();
+    cierto("con «Sí», se marcan día por día los tiempos de comida: del 26 de diciembre al 3 de enero, tres por día",
+      await t1.locator("[data-caja-dias-comida]").isVisible() && (await t1.locator("[data-celda]").count()) === 27 && !(await t1.locator('[data-comida][value="desayuno"]').isVisible()));
+    await t1.locator('[data-celda="2026-12-26|desayuno"]').check(); await t1.locator('[data-celda="2026-12-26|cena"]').check(); await t1.locator('[data-celda="2026-12-28|cena"]').check();
     igual("y su título dice que sí", await t1.locator("[data-resumen-comidas]").textContent(), "(Sí)");
     cierto("sin menús, la alimentación es una solicitud sin costo (y lo dice)", await t1.locator("[data-alim-nota-solicitud]").isVisible() && !(await t1.locator("[data-alim-nota-menu]").isVisible())
       && (await t1.locator("[data-menus] *").count()) === 0);
@@ -357,7 +365,8 @@ const FILAS_FIDE = [
     cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
     cierto("la casilla de las bases manda también la de las fotos, como pide la base", e1 && e1.acepta_reglamento === true && e1.acepta_imagen === true);
     cierto("lo que se manda es lo que se llenó", e1 && e1.modo === "individual" && e1.personas.length === 1 && x1.rol === "jugador" && x1.fide_id === "6400000" && x1.elo_estandar === 1950 && x1.titulo === "WCM"
-      && JSON.stringify(x1.torneos) === '["A","BLITZ"]' && JSON.stringify(x1.comidas) === '["desayuno","cena"]' && x1.hospedaje === true && x1.acepta_publicidad === true
+      && JSON.stringify(x1.torneos) === '["A","BLITZ"]' && JSON.stringify(x1.comidas) === '["desayuno","cena"]' && x1.comidas_desde === "2026-12-26" && x1.comidas_hasta === "2026-12-28"
+      && JSON.stringify(x1.comidas_dias.map((e) => e.dia + " " + e.comida)) === '["2026-12-26 desayuno","2026-12-26 cena","2026-12-28 cena"]' &&x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
       && x1.responsable && x1.responsable.nombre === "Luis Mora" && x1.nombre_fide === "Mora Solis, Ana" && e1.acepta_seguro === true
       && x1.origen === "fuera" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
@@ -624,7 +633,7 @@ const FILAS_FIDE = [
     await d.locator('input[name="p2-hosp"][value="si"]').check();
     await d.locator("[data-plegable-comidas] > summary").click();
     await d.locator('[data-alim][value="si"]').check();
-    await d.locator('[data-comida][value="almuerzo"]').check();
+    await d.locator('[data-celda="2026-12-27|almuerzo"]').check();
     await d.locator("[data-foto]").setInputFiles(FOTO);
     await g.p.click('[data-agregar="jugador"]');
     await g.p.click('[data-agregar="entrenador"]');
@@ -638,7 +647,7 @@ const FILAS_FIDE = [
     await d.locator("[data-plegar]").click();
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
       (await j.locator('[data-c="provincia"]').inputValue()) === "Heredia" && (await j.locator('[data-c="canton"]').inputValue()) === "Barva" && await j.locator('input[name="p3-hosp"][value="si"]').isChecked()
-      && await j.locator('[data-comida][value="almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
+      && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
     igual("y la emergencia la atiende el delegado", await j.locator('[data-c="emer_nombre"]').inputValue(), "Carlos Rojas Vega");
     cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
@@ -898,9 +907,11 @@ const FILAS_FIDE = [
     await tm.locator('[data-alim-ver-op][value="no"]').check();
     cierto("con «Por ahora no» se esconden y se sigue", (await tm.locator("[data-menus] .metro-plato").count()) === 0);
     await tm.locator('[data-alim][value="si"]').check();
-    await tm.locator('[data-comida][value="desayuno"]').check(); await tm.locator('[data-comida][value="almuerzo"]').check();
-    igual("con «Sí», cada comida marcada trae su menú para elegir el plato y quién lo prepara",
-      await tm.locator("[data-menus] [data-menu-plato]").evaluateAll((xs) => xs.map((x) => x.dataset.menuPlato + ":" + x.value.slice(0, 2))), ["desayuno:a1", "desayuno:a2", "almuerzo:a3"]);
+    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|almuerzo"]').check();
+    igual("con «Sí», cada día y tiempo marcado con menú trae su lista para elegir el plato de ese día",
+      await tm.locator("[data-plato-celda]:not([hidden])").evaluateAll((xs) => xs.map((x) => x.dataset.platoCelda + ":" + [...x.options].map((o) => o.value.slice(0, 2)).filter(Boolean).join(","))),
+      ["2026-12-26|desayuno:a1,a2", "2026-12-26|almuerzo:a3", "2026-12-27|desayuno:a1,a2"]);
+    cierto("y los menús se ven para mirar (con foto, quién prepara y precio), sin elegir ahí", (await tm.locator("[data-menus] .metro-plato").count()) === 2 && (await tm.locator("[data-menus] input").count()) === 0);
     await llenar(tm, { nombre: "Rosa", apellidos: "Vega Mora", nacimiento: "1980-04-04", sexo: "f", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", emer_nombre: "Luis Vega", emer_telefono: "88880000" });
     await tm.locator('[data-c="provincia"]').selectOption("San José"); await tm.locator('[data-c="canton"]').selectOption("Escazú");
     await tm.locator("[data-foto]").setInputFiles(FOTO);
@@ -908,25 +919,28 @@ const FILAS_FIDE = [
     await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
     await mn.p.click("#revisar");
     const faltaPlato = (await mn.p.textContent("#msg")) + " " + (await mn.p.textContent("#errores"));
-    cierto("sin elegir el plato no avanza, y dice cuál falta", /Elige el plato del desayuno y quién lo prepara/.test(faltaPlato) && /Elige el plato del almuerzo/.test(faltaPlato), faltaPlato);
-    await tm.locator('[data-menu-plato="desayuno"][value^="a2"]').check();
-    await tm.locator('[data-menu-plato="almuerzo"]').check();
+    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato del almuerzo del /.test(faltaPlato)
+      && (faltaPlato.match(/Elige el plato del desayuno del /g) || []).length >= 2, faltaPlato);
+    const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
+    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|almuerzo", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
-    cierto("el total suma cada plato por los días (del 26 al 30: 5 días): $30 de desayuno y $45 de almuerzo",
-      /Gallo pinto \(Doña Rosa\), \$6\.00 × 5 días: \$30\.00/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 5 días: \$45\.00/.test(totMenu) && /Total: \$75\.00/.test(totMenu), totMenu);
-    await llenar(tm, { comidas_hasta: "2026-12-27" });
-    cierto("y al cambiar los días, cambia el total (2 días: $30)", /Total: \$30\.00/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
+    cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
+      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: \$21\.50/.test(totMenu), totMenu);
+    await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
+    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: \$15\.00/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
     await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await mn.p.click("#revisar");
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
-    cierto("el resumen dice cada plato, quién lo prepara y cuánto", /Gallo pinto \(Doña Rosa\), \$6\.00 × 2 días = \$12\.00/.test(resMenu) && /Casado/.test(resMenu), await mn.p.textContent("#msg"));
+    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
+      && /26 dic.*: desayuno, almuerzo/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const em = mn.anotado.enviado.personas[0];
-    igual("se manda la respuesta, las comidas y el plato elegido de cada una (la base recalcula el monto)",
-      [em.alimentacion, em.comidas, em.menu, em.tal_vez], ["si", ["desayuno", "almuerzo"], { desayuno: MENU[1].id, almuerzo: MENU[2].id }, null]);
+    igual("se manda la respuesta y, día por día, cada tiempo con su plato (la base recalcula el monto)",
+      [em.alimentacion, em.comidas, em.comidas_desde, em.comidas_hasta, em.comidas_dias, em.menu, em.tal_vez],
+      ["si", ["desayuno", "almuerzo"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "almuerzo", menu: MENU[2].id }], null, null]);
     igual("sin errores en la inscripción con menú", mn.anotado.errores, []);
     await mn.p.close();
     // «Aún no lo sé» se manda sin costo, con lo que podría necesitar.
@@ -958,11 +972,12 @@ const FILAS_FIDE = [
     const te = tarjeta(mnEn.p, 0);
     await te.locator("[data-plegable-comidas] > summary").click();
     await te.locator('[data-alim][value="si"]').check();
-    await te.locator('[data-comida][value="desayuno"]').check();
+    await te.locator('[data-celda="2026-12-26|desayuno"]').check();
     await mnEn.p.click("#metro-idioma"); await mnEn.p.click("#metro-idiomas [data-idioma='en']");
     await mnEn.p.waitForFunction(() => /Prepared by/.test(document.querySelector("#personas [data-menus]").textContent));
     const enMenu = await te.locator("[data-menus]").textContent();
-    cierto("English: el menú dice quién prepara y el precio por día en inglés", /Choose the breakfast/.test(enMenu) && /Prepared by: Soda Tala/.test(enMenu) && /\$6\.50 per day/.test(enMenu), enMenu);
+    cierto("English: el menú dice quién prepara y el precio por día en inglés, y la lista del día también", /Breakfast options/.test(enMenu) && /Prepared by: Soda Tala/.test(enMenu) && /\$6\.50 per day/.test(enMenu)
+      && /Choose the breakfast/.test(await te.locator('[data-plato-celda="2026-12-26|desayuno"]').textContent()) && /Breakfast/.test(await te.locator("[data-dias-comida]").textContent()), enMenu);
     cierto("English: la pregunta y sus respuestas, en inglés", /Will they need meals during the tournament\?/.test(await te.locator("[data-caja-alim-pregunta]").textContent())
       && /I don’t know yet/.test(await te.locator("[data-caja-alim-pregunta]").textContent()));
     await mnEn.p.click("#metro-idioma"); await mnEn.p.click("#metro-idiomas [data-idioma='es']");

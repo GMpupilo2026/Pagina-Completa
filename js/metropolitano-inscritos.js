@@ -152,9 +152,12 @@
       ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
         + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : "No"],
       ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto).join(" · ")],
-      ["Comidas", x.comidas.length ? x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta
+      // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
+      ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
+        ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
+        : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
         : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
-      ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
+      ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
       ["Dieta", x.dieta],
       ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
       ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],

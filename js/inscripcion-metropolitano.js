@@ -280,9 +280,13 @@
             </div></fieldset>
           </div>
           <div data-caja-alim class="hidden space-y-3 mt-3">
-          <p data-alim-texto-si class="text-sm font-semibold">¿Qué comidas necesita?${AST}</p>
+          <!-- Con «Sí»: día por día, los tiempos de comida que va a adquirir y, si esa comida
+               tiene menú, el plato de ese día (lo pidió el dueño, 27/11/2026). -->
+          <fieldset data-caja-dias-comida class="hidden space-y-2"><legend class="text-sm font-semibold">Marca cada día los tiempos de comida que va a adquirir${AST}</legend>
+            <div data-dias-comida class="space-y-2"></div>
+          </fieldset>
           <p data-alim-texto-tal-vez class="text-sm font-semibold">¿Qué comidas cree que podría necesitar?${AST}</p>
-          <div class="flex flex-wrap items-center gap-4">
+          <div data-comidas-tal-vez class="flex flex-wrap items-center gap-4">
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="desayuno"> Desayuno</label>
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="cena"> Cena</label></div>
@@ -296,7 +300,7 @@
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim-ver" value="no" data-alim-ver-op> Por ahora no</label>
             </div></fieldset>
           <div data-menus class="space-y-4"></div>
-          <p data-alim-nota-menu class="text-xs text-brand-500 dark:text-brand-300">La alimentación con menú se paga con la inscripción: elige un plato de cada comida y quién te lo prepara. El precio es por día y se suma al total.</p>
+          <p data-alim-nota-menu class="text-xs text-brand-500 dark:text-brand-300">La alimentación con menú se paga con la inscripción: en cada día marcado elige el plato y quién te lo prepara. Se cobra cada plato y se suma al total.</p>
           <p data-alim-nota-solicitud class="text-xs text-brand-500 dark:text-brand-300">La alimentación sin menú es una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les da sin costo, como dicen las bases).</p>
           <p data-alim-nota-tal-vez class="text-xs text-brand-500 dark:text-brand-300">No se cobra ni se reserva nada: nos sirve para preparar platos de más, por si al final decide comer con nosotros.</p>
           <div data-caja-dieta><label for="${id("dieta")}" class="block text-sm font-semibold mb-1">Dieta especial o alergias</label><input id="${id("dieta")}" data-campo data-c="dieta" maxlength="300" placeholder="Vegetariana, sin gluten, alergia a los mariscos…"></div>
@@ -394,16 +398,68 @@
     // La alimentación: «si», «tal_vez», «no» o "" (sin responder). Al titulado
     // se la da la organización: no se le pregunta.
     const alim = () => { if (esTitulado() || !permiteEstadia()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
-    const marcadas = () => [...el.querySelectorAll("[data-comida]:checked")].map((x) => x.value);
+    /* Con «Sí», la alimentación se marca día por día: cada celda es un día y un
+       tiempo de comida, con el plato de ese día si esa comida tiene menú.
+       `yo.celdas` guarda lo marcado (dia|comida → id del plato o ""), también
+       mientras la cuadrícula se vuelve a pintar. */
+    yo.celdas = new Map();
+    const celdas = () => [...yo.celdas.entries()].map(([kk, menu]) => { const [dia, comida] = kk.split("|"); return { dia, comida, menu: menu || null }; })
+      .sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : window.MetroMenu.COMIDAS.indexOf(a.comida) - window.MetroMenu.COMIDAS.indexOf(b.comida)));
+    // Con «Aún no lo sé», las comidas que podría necesitar (casillas de siempre).
+    const marcadasTalVez = () => [...el.querySelectorAll("[data-comida]:checked")].map((x) => x.value);
+    const marcadas = () => (alim() === "si" ? window.MetroMenu.COMIDAS.filter((cm) => celdas().some((x) => x.comida === cm)) : marcadasTalVez());
     const comidas = () => (alim() === "si" ? marcadas() : []);
+    // Del primero al último día marcado (las cuentas de la base y la logística los usan).
+    const diasComida = () => { const ds = celdas().map((x) => x.dia).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : [null, null]; };
+    const celdasSi = () => (alim() === "si" ? celdas() : []);
     // Con «Aún no lo sé»: las comidas y los días que podría necesitar.
-    const talVez = () => (alim() === "tal_vez" ? { comidas: marcadas(), desde: v("comidas_desde"), hasta: v("comidas_hasta") } : null);
+    const talVez = () => (alim() === "tal_vez" ? { comidas: marcadasTalVez(), desde: v("comidas_desde"), hasta: v("comidas_hasta") } : null);
     const verMenu = () => { const r = el.querySelector('input[name="' + k + '-alim-ver"]:checked'); return r ? r.value === "si" : false; };
-    // El plato elegido de cada comida (el id del menú), de los radios pintados.
-    const eleccion = () => { const o = {}; el.querySelectorAll("[data-menu-plato]:checked").forEach((x) => { o[x.dataset.menuPlato] = x.value; }); return o; };
+    // (Antes se elegía un plato por comida para todos los días; queda para el borrador viejo.)
+    const eleccion = () => ({});
     yo.menuElegido = yo.menuElegido || {};
-    const costoComidas = () => window.MetroMenu.costo(comidas(), eleccion(), v("comidas_desde"), v("comidas_hasta"), idioma);
-    yo.alim = alim; yo.talVez = talVez; yo.eleccion = eleccion; yo.costoComidas = costoComidas;
+    const costoComidas = () => window.MetroMenu.costoDias(celdasSi(), idioma);
+    yo.alim = alim; yo.talVez = talVez; yo.eleccion = eleccion; yo.costoComidas = costoComidas; yo.celdasSi = celdasSi;
+    /* La cuadrícula: una fila por día, con sus tres tiempos; al marcar uno con
+       menú aparece la lista de platos de ese día. Se vuelve a pintar solo si
+       cambia el idioma o el menú, y lo marcado se conserva. */
+    let claveDiasComida = "";
+    function pintarDiasComida() {
+      const M = window.MetroMenu, caja = q("[data-dias-comida]");
+      const clave = idioma + "|" + M.COMIDAS.map((cm) => M.de(cm).map((p) => p.id).join(",")).join(";");
+      if (clave === claveDiasComida) return;
+      claveDiasComida = clave;
+      caja.textContent = "";
+      const nombres = M.TX[idioma] || M.TX.es;
+      M.DIAS.forEach((dia) => {
+        const fila = document.createElement("div"); fila.className = "rounded-lg border border-brand-200 dark:border-brand-700 p-2 flex flex-wrap items-start gap-x-5 gap-y-2";
+        const d = document.createElement("p"); d.className = "w-full sm:w-28 text-sm font-semibold"; d.textContent = diaCorto(dia); d.dataset.noTraducir = ""; d.lang = idioma;
+        fila.append(d);
+        M.COMIDAS.forEach((cm) => {
+          const kk = dia + "|" + cm, caja2 = document.createElement("div"); caja2.className = "space-y-1";
+          const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
+          const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "h-4 w-4"; cb.dataset.celda = kk; cb.checked = yo.celdas.has(kk);
+          cb.setAttribute("aria-label", nombres.comida[cm] + ", " + diaCorto(dia));
+          const s = document.createElement("span"); s.textContent = nombres.comida[cm]; s.dataset.noTraducir = ""; s.lang = idioma;
+          l.append(cb, s); caja2.append(l);
+          if (M.hay(cm)) {
+            const sel = document.createElement("select"); sel.dataset.platoCelda = kk; sel.className = "text-sm rounded border border-brand-200 dark:border-brand-700 bg-white dark:bg-brand-950 px-1 py-1 max-w-[16rem]";
+            sel.setAttribute("aria-label", nombres.elige[cm] + ", " + diaCorto(dia)); sel.dataset.noTraducir = ""; sel.lang = idioma;
+            const o0 = document.createElement("option"); o0.value = ""; o0.textContent = nombres.elige[cm] + "…"; sel.append(o0);
+            M.de(cm).forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.nombre + " · " + (p.cocina || nombres.organizacion) + " · " + (Number(p.precio_usd) > 0 ? M.dinero(p.precio_usd) : nombres.sinCosto); sel.append(o); });
+            sel.value = yo.celdas.get(kk) || ""; sel.hidden = !cb.checked;
+            sel.addEventListener("change", () => { if (yo.celdas.has(kk)) yo.celdas.set(kk, sel.value); });
+            caja2.append(sel);
+          }
+          cb.addEventListener("change", () => {
+            if (cb.checked) yo.celdas.set(kk, (caja2.querySelector("select") || {}).value || ""); else yo.celdas.delete(kk);
+            const sel = caja2.querySelector("select"); if (sel) sel.hidden = !cb.checked;
+          });
+          fila.append(caja2);
+        });
+        caja.append(fila);
+      });
+    }
 
     /* Lo que se ve de la alimentación según la respuesta. Los menús se vuelven
        a pintar solo cuando cambia lo que muestran (no a cada tecla: se perdería
@@ -413,9 +469,11 @@
       const M = window.MetroMenu, a = alim(), tit = esTitulado();
       q("[data-caja-alim-pregunta]").classList.toggle("hidden", tit);
       q("[data-caja-alim]").classList.toggle("hidden", tit || !(a === "si" || a === "tal_vez"));
-      q("[data-alim-texto-si]").classList.toggle("hidden", a !== "si");
+      q("[data-caja-dias-comida]").classList.toggle("hidden", a !== "si");
+      if (a === "si") pintarDiasComida();
+      q("[data-comidas-tal-vez]").classList.toggle("hidden", a !== "tal_vez");
       q("[data-alim-texto-tal-vez]").classList.toggle("hidden", a !== "tal_vez");
-      q("[data-caja-comidas]").classList.toggle("hidden", !marcadas().length);
+      q("[data-caja-comidas]").classList.toggle("hidden", a !== "tal_vez" || !marcadas().length);
       const conMenu = marcadas().filter((c) => M.hay(c));
       q("[data-alim-ver]").classList.toggle("hidden", a !== "tal_vez" || !M.hayAlguno());
       q("[data-alim-nota-menu]").classList.toggle("hidden", a !== "si" || !conMenu.length);
@@ -433,7 +491,8 @@
         caja.textContent = "";
         mostrar.forEach((c) => {
           const d = document.createElement("div");
-          M.pintar(d, c, { idioma, nombre: a === "si" ? k + "-menu-" + c : null, elegido: yo.menuElegido[c] });
+          // Solo para mirar: el plato de cada día se elige en la cuadrícula.
+          M.pintar(d, c, { idioma, nombre: null });
           caja.append(d);
         });
       }
@@ -997,7 +1056,8 @@
       if (suAlim) { const r = el.querySelector('input[name="' + k + '-alim"][value="' + suAlim + '"]'); if (r) r.checked = true; }
       const suyas = [...otra.el.querySelectorAll("[data-comida]:checked")].map((x) => x.value);
       el.querySelectorAll("[data-comida]").forEach((x) => { x.checked = suyas.includes(x.value); });
-      Object.assign(yo.menuElegido, otra.menuElegido, otra.eleccion());
+      // Los mismos días, tiempos y platos del delegado (cada quien los cambia en su tarjeta).
+      yo.celdas = new Map(otra.celdas); claveDiasComida = "";
       // Para una emergencia, si no se dice otra cosa, se llama al delegado.
       c("emer_nombre").value = [otra.v("nombre"), otra.v("apellidos")].filter(Boolean).join(" ");
       c("emer_parentesco").value = "Delegado";
@@ -1038,6 +1098,7 @@
         menu: Object.assign({}, yo.menuElegido, eleccion()),
         campos, acomp: yo.acompanantes(), codigo: yo.codigo, buscar: buscarEl.value, sinNombre: sinResultadoPorNombre,
         parqueoDias: [...el.querySelectorAll("[data-parqueo-dia]:checked")].map((x) => x.value),
+        celdas: [...yo.celdas.entries()],
       };
     };
     yo.restaurar = (e) => {
@@ -1062,6 +1123,9 @@
       if (suAlim) marcar("alim", suAlim);
       if (e.verMenu) marcar("alim-ver", "si");
       yo.menuElegido = Object.assign({}, e.menu || {});
+      // Los días y tiempos de comida marcados (con su plato), y la cuadrícula se vuelve a pintar.
+      yo.celdas = new Map(Array.isArray(e.celdas) ? e.celdas.filter((x) => Array.isArray(x) && /^\d{4}-\d{2}-\d{2}\|(desayuno|almuerzo|cena)$/.test(x[0])) : []);
+      claveDiasComida = "";
       el.querySelectorAll("[data-condicion]").forEach((x) => { x.checked = (e.condicion || []).includes(x.value); });
       q("[data-blitz]").checked = !!e.blitz;
       yo.elegido = e.elegido && e.elegido.fideId ? e.elegido : null;
@@ -1113,11 +1177,12 @@
         }
       });
       if (!esTitulado() && !alim()) falta(el.querySelector('input[name="' + k + '-alim"]'), "Responde si va a necesitar alimentación durante el torneo.");
-      if (alim() === "si" && !marcadas().length) falta(q("[data-comida]"), "Marca qué comidas necesita.");
+      if (alim() === "si" && !celdas().length) falta(q("[data-celda]") || q("[data-caja-dias-comida]"), "Marca cada día los tiempos de comida que va a adquirir.");
       if (alim() === "tal_vez" && !marcadas().length) falta(q("[data-comida]"), "Marca qué comidas cree que podría necesitar.");
-      if (marcadas().length && (alim() === "si" || alim() === "tal_vez") && (!v("comidas_desde") || !v("comidas_hasta") || v("comidas_desde") > v("comidas_hasta"))) falta(c("comidas_desde"), "Revisa los días de la alimentación.");
-      if (alim() === "si") costoComidas().faltan.forEach((cm) => falta(q('[data-menus] [data-menu-comida="' + cm + '"] input') || q("[data-menus]"),
-        { desayuno: "Elige el plato del desayuno y quién lo prepara.", almuerzo: "Elige el plato del almuerzo y quién lo prepara.", cena: "Elige el plato de la cena y quién lo prepara." }[cm]));
+      if (marcadas().length && alim() === "tal_vez" && (!v("comidas_desde") || !v("comidas_hasta") || v("comidas_desde") > v("comidas_hasta"))) falta(c("comidas_desde"), "Revisa los días de la alimentación.");
+      // Cada día marcado de una comida con menú lleva su plato.
+      if (alim() === "si") costoComidas().faltan.forEach((x) => falta(q('[data-plato-celda="' + x.dia + "|" + x.comida + '"]') || q("[data-caja-dias-comida]"),
+        { desayuno: "Elige el plato del desayuno del ", almuerzo: "Elige el plato del almuerzo del ", cena: "Elige el plato de la cena del " }[x.comida] + diaCorto(x.dia) + "."));
       if (!simple && !yo.foto) falta(inFoto, "Falta la foto tamaño pasaporte.");
       if (parquea() && !parqueoDias().length) falta(q("[data-parqueo-dia]:not(:disabled)") || c("parqueo"), "Marca qué días usa el parqueo.");
       if (parquea() && !/^[A-Z0-9]{2,10}$/.test(placa())) falta(c("placa"), "Falta la placa del vehículo para el parqueo (de 2 a 10 letras y números).");
@@ -1155,8 +1220,9 @@
         acepta_compartir: hospeda() && c("acepta_compartir").checked,
         acepta_hospedaje: (hospeda() || esTitulado()) && c("acepta_hospedaje").checked, acompanantes_detalle: hospeda() ? yo.acompanantes() : [],
         origen: simple ? null : deAfuera() ? "fuera" : "cr",
-        alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? v("comidas_desde") : null, comidas_hasta: comidas().length ? v("comidas_hasta") : null,
-        menu: comidas().length ? eleccion() : null, tal_vez: talVez(),
+        // Día por día (comidas_dias); las comidas y del primero al último día salen de ahí.
+        alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? diasComida()[0] : null, comidas_hasta: comidas().length ? diasComida()[1] : null,
+        comidas_dias: celdasSi(), menu: null, tal_vez: talVez(),
         dieta: alim() === "si" ? v("dieta") : "", condicion: simple ? [] : condicion(), accesibilidad: simple ? "" : v("accesibilidad"),
         parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
@@ -1689,6 +1755,13 @@
     $("paso-titulo").focus();
   });
 
+  // Las comidas marcadas día por día, juntas por día.
+  function porDiaTexto(celdas) {
+    const dias = [];
+    (celdas || []).forEach((x) => { let g = dias.find((y) => y.dia === x.dia); if (!g) { g = { dia: x.dia, cs: [] }; dias.push(g); } g.cs.push(x.comida); });
+    const nombres = (window.MetroMenu.TX[idioma] || window.MetroMenu.TX.es).comida;
+    return dias.map((g) => diaCorto(g.dia) + ": " + g.cs.map((c) => nombres[c].toLowerCase()).join(", ")).join(" · ");
+  }
   function resumenDe(d, p) {
     const filas = [
       ["Se inscribe como", p.esDelegado ? (d.rol === "delegado" ? "Delegado" : d.rol === "jugador" ? "Delegado y jugador" : d.rol === "arbitro" ? "Delegado y árbitro" : "Delegado y entrenador") : R.rolDe(d.rol, d.sexo)],
@@ -1714,7 +1787,8 @@
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
         + (d.habitacion === "compartida" ? "con su familia, su delegación o sus acompañantes" : "con quien asigne la organización")
         + (d.acompanantes_detalle.length ? ". Acompañantes: " + d.acompanantes_detalle.map((a) => a.nombre + (a.parentesco ? " (" + a.parentesco + ")" : "")).join(", ") : "") : "No requiere"],
-      ["Alimentación", d.comidas.length ? d.comidas.join(", ") + " del " + fechaLarga(d.comidas_desde) + " al " + fechaLarga(d.comidas_hasta) + (d.dieta ? " · " + d.dieta : "")
+      // Día por día: «sáb 26 dic: almuerzo, cena · dom 27 dic: desayuno».
+      ["Alimentación", d.comidas.length ? porDiaTexto(d.comidas_dias) + (d.dieta ? " · " + d.dieta : "")
         : d.tal_vez ? "Aún no lo sé" : "No requiere"],
     );
     // Los platos elegidos (en el idioma de la página: los arma js/metropolitano-menu.js).
