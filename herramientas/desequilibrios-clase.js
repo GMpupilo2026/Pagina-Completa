@@ -7,6 +7,9 @@
    - un CUESTIONARIO (cuestionarios.html → la clase en vivo, estilo Kahoot, o
      como tarea), con cuatro opciones por posición.
 
+   El plan lleva además cinco posiciones PARA JUGAR ENTRE ALUMNOS (abajo,
+   `PARA_JUGAR`), que no van al cuestionario.
+
    Ver «Los 15 ejercicios de desequilibrio de material del profe Oscar» en
    docs/decisiones/clase-en-vivo.md.
 
@@ -233,6 +236,62 @@ function cuestionario() {
   return { titulo: TITULO, nivel: NIVEL, preguntas: preguntas() };
 }
 
+// ============================================== PARA JUGAR ENTRE ALUMNOS
+/* Cinco posiciones para que los alumnos las jueguen entre ellos, una partida
+   con cada color, y decidan con qué bando fue más fácil jugar. Van solo al
+   plan (no al cuestionario: no tienen una respuesta única).
+
+   Son posiciones de partidas reales: la FEN de un ejercicio de Lichess TAL
+   CUAL, antes de la jugada del rival, que en la partida fue un error. Se
+   aceptaron solo si Stockfish 16 (profundidad 24) las ve parejas —la mejor
+   jugada entre −0,5 y +0,5— y con al menos tres jugadas razonables (la
+   tercera a menos de 0,6 de la mejor): una posición con una sola jugada que
+   aguanta no se juega, se resuelve. Las que daban 0.00 en todas las jugadas
+   se descartaron: suelen ser jaque perpetuo o una fortaleza, tablas sin
+   partida. `motor` guarda las tres mejores, desde el bando que mueve. */
+const PARA_JUGAR = [
+  {
+    lichess: { id: "QA58x", rating: 1553, fen: "5r2/7k/3Q4/4p3/ppP5/8/PP3r2/4K3 w - - 0 47", jugadas: "d6e5 f2f1 e1d2 f8f2 d2d3 f1d1 d3e3 d1e1 e3f2 e1e5" },
+    tema: "Dama contra dos torres",
+    material: "Las blancas tienen dama y tres peones; las negras, dos torres y tres peones. Para la cuenta clásica, las negras van un punto arriba.",
+    motor: "Db4 +0.20 · Dd3+ +0.05 · De7+ +0.05",
+    ideas: "Blancas: la dama vive de jaques y de peones sueltos, y tiene que impedir que las torres se junten contra su rey. Negras: las torres juntas en la segunda fila o en una columna abierta mandan; separadas, son blancos de un jaque doble.",
+    partida: "En la partida se jugó 47.Dxe5?, que parece ganar un peón, y las torres cazaron la dama con jaques: 47...Tf1+ 48.Rd2 T8f2+ 49.Rd3 Td1+ 50.Re3 Te1+ 51.Rxf2 Txe5.",
+  },
+  {
+    lichess: { id: "ZhTKG", rating: 2144, fen: "r4r2/pp1nn2k/2p2b2/5bBP/2P1p3/6Q1/PP3P2/3RR1K1 w - - 1 28", jugadas: "g1h1 f8g8 f2f4 e4f3 d1d7 f5d7" },
+    tema: "Dama contra tres piezas menores",
+    material: "Las blancas tienen dama, dos torres y un alfil; las negras, dos torres, dos alfiles y dos caballos. Dama contra alfil y dos caballos, con un peón de más para las blancas.",
+    motor: "f4 +0.20 · Txe4 +0.02 · Txd7 0.00",
+    ideas: "Blancas: la dama necesita blancos: abrir líneas hacia el rey negro y atacar piezas que no estén defendidas. Negras: las piezas menores juntas se defienden entre sí y buscan casillas fijas; el peón de e4 les da espacio.",
+    partida: "En la partida se jugó 28.Rh1?, una jugada de espera, y tras 28...Tg8 29.f4 exf3 al paso 30.Txd7 Axd7 las negras quedaron mejor.",
+  },
+  {
+    lichess: { id: "2WIPG", rating: 2131, fen: "4r1k1/1R3pp1/2p4p/2Qb4/8/5PPP/2R4K/4q3 w - - 1 41", jugadas: "c2f2 d5f3 b7b1 e1b1" },
+    tema: "La calidad contra un peón, con damas",
+    material: "Las blancas tienen dama y dos torres; las negras, dama, torre y alfil, y un peón de más. Calidad contra peón.",
+    motor: "Df2 −0.04 · Dg1 −0.04 · Tg2 −0.36",
+    ideas: "Blancas: la torre de séptima y la calidad de más piden actividad, pero el rey de h2 está a la vista. Negras: la dama de e1 y el alfil de d5 apuntan al rey blanco y al peón de f3; con damas, el alfil vale más que en un final.",
+    partida: "En la partida se jugó 41.Tf2?, y 41...Axf3! 42.Tb1 Dxb1 dejó a las negras con ventaja decisiva.",
+  },
+  {
+    lichess: { id: "2PyQx", rating: 1753, fen: "8/5pkp/1nRn2p1/1P4P1/7P/6K1/8/8 b - - 6 49", jugadas: "d6c4 g3f4 b6d5 f4e4" },
+    tema: "Torre contra dos caballos",
+    material: "Las blancas tienen torre y tres peones; las negras, dos caballos y tres peones. Para la cuenta clásica, las negras van un punto arriba.",
+    motor: "Cdc8 0.00 · Cf5+ −0.06 · Cxb5 −0.09",
+    ideas: "Blancas: la torre activa y el peón pasado de b, en la banda, donde los caballos son lentos. Negras: los caballos juntos se defienden y tienen que frenar el peón de b sin dejar solo al rey.",
+    partida: "En la partida se jugó 49...Cdc4?, y tras 50.Rf4 Cd5+ 51.Re4 las blancas quedaron mejor.",
+  },
+  {
+    lichess: { id: "MrE9n", rating: 2007, fen: "1r3rk1/p1p1qpp1/2Bb1n1p/3Pp3/4P3/7P/3B1PP1/1R1QR1K1 b - - 9 23", jugadas: "d6b4 d2b4 b8b4 d5d6 c7d6 b1b4" },
+    tema: "La pareja de alfiles contra un peón",
+    material: "Las blancas tienen la pareja de alfiles; las negras, alfil y caballo y un peón de más. Damas y torres en el tablero.",
+    motor: "Txb1 +0.38 · Ac5 +0.29 · Tb6 +0.20",
+    ideas: "Negras: el peón de más y casillas fijas para el caballo; cambiar un alfil blanco acerca el final bueno. Blancas: los dos alfiles piden abrir el juego, y el peón de d5 corta en dos la posición negra.",
+    partida: "En la partida se jugó 23...Ab4?, y tras 24.Axb4 Txb4 llegó la intermedia 25.d6! cxd6 26.Txb4, con ventaja decisiva para las blancas.",
+  },
+];
+
 // El plan: una nota de cómo se da y un renglón por posición. La pregunta y la
 // solución van en la chuleta (`pregunta`, `nota`), que solo ve el profe.
 const NOTAS_PLAN =
@@ -240,7 +299,8 @@ const NOTAS_PLAN =
   "dama contra piezas menores, la calidad, torre contra dos menores, alfil contra caballo, " +
   "alfiles de distinto color y la pareja de alfiles. Posiciones nuevas, de la base abierta de " +
   "Lichess, comprobadas con Stockfish: en cada una hay una sola jugada buena. Son las mismas del " +
-  "cuestionario «" + TITULO + "».";
+  "cuestionario «" + TITULO + "». Al final, cinco posiciones parejas de partidas reales para que " +
+  "los alumnos las jueguen entre ellos, con los dos colores, y decidan con qué bando fue más fácil jugar.";
 
 function plan() {
   const items = [{
@@ -257,6 +317,24 @@ function plan() {
       fen: posicion(e),
       pregunta: e.texto,
       nota: "Solución: " + solucion(e) + ". " + e.explicacion + " (Lichess " + e.lichess.id + ", rating " + e.lichess.rating + ".)",
+    });
+  });
+  items.push({
+    tipo: "nota", titulo: "Para jugar entre ustedes: ¿qué bando es más fácil?",
+    nota: "Cinco posiciones parejas para el motor, con material distinto. Manda la posición al tablero y, " +
+      "en Practicar, «Emparejar a los alumnos conectados» desde la posición del tablero (sugerido: 5 minutos " +
+      "y 3 segundos por jugada). Al terminar, otra ronda con los colores cambiados. Después, que cada pareja " +
+      "diga con qué bando fue más fácil jugar y por qué, y compara con lo que ganó cada bando en la clase: " +
+      "la posición más fácil de jugar no siempre es la que el motor prefiere.",
+  });
+  PARA_JUGAR.forEach((e, i) => {
+    const turno = e.lichess.fen.split(" ")[1] === "w" ? "blancas" : "negras";
+    items.push({
+      tipo: "posicion",
+      titulo: "Para jugar " + (i + 1) + " · " + e.tema,
+      fen: e.lichess.fen,
+      pregunta: e.material + " Empiezan las " + turno + ". Jueguen una partida con cada color: ¿con qué bando fue más fácil jugar, y por qué?",
+      nota: "Motor: pareja (" + e.motor + "). " + e.ideas + " " + e.partida + " (Lichess " + e.lichess.id + ", rating " + e.lichess.rating + ".)",
     });
   });
   return { titulo: TITULO_PLAN, notas: NOTAS_PLAN, items: items.map((it, i) => Object.assign({ orden: i + 1 }, it)) };
@@ -287,14 +365,14 @@ function sql() {
   ].join("\n");
 }
 
-module.exports = { PROFE_OSCAR, TITULO, TITULO_PLAN, NIVEL, EJERCICIOS, espanol, posicion, solucion, juegan, cuestionario, plan, sql };
+module.exports = { PROFE_OSCAR, TITULO, TITULO_PLAN, NIVEL, EJERCICIOS, PARA_JUGAR, espanol, posicion, solucion, juegan, cuestionario, plan, sql };
 
 if (require.main === module) {
   const dir = path.join(__dirname, "cuestionarios");
   fs.mkdirSync(dir, { recursive: true });
   const salida = path.join(dir, "desequilibrios.sql");
   fs.writeFileSync(salida, sql());
-  console.log("Escrito " + path.relative(process.cwd(), salida) + " (" + EJERCICIOS.length + " posiciones: plan y cuestionario).");
+  console.log("Escrito " + path.relative(process.cwd(), salida) + " (" + EJERCICIOS.length + " posiciones en el plan y el cuestionario, y " + PARA_JUGAR.length + " para jugar entre alumnos en el plan).");
 }
 
 /*! rev bfb5bbb0d2d82f9f */

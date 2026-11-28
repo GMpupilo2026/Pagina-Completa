@@ -46,6 +46,7 @@ try { c = D.cuestionario(); plan = D.plan(); } catch (err) {
   console.log("  ✗ no se pudo armar el plan ni el cuestionario: " + err.message); process.exit(1);
 }
 const E = D.EJERCICIOS;
+const J = D.PARA_JUGAR;
 
 console.log("\n=== Las posiciones ===");
 igual("15 posiciones", E.length, 15);
@@ -77,6 +78,7 @@ E.forEach((e) => {
   tableros.set(D.posicion(e).split(" ")[0], e.lichess.id);
   tableros.set(e.lichess.fen.split(" ")[0], e.lichess.id);
 });
+J.forEach((e) => tableros.set(e.lichess.fen.split(" ")[0], e.lichess.id));
 // La salida del generador (herramientas/cuestionarios/, no se commitea) tampoco cuenta.
 const propios = new Set([path.join(__dirname, "desequilibrios-clase.js"), __filename,
   path.join(__dirname, "cuestionarios", "desequilibrios.sql")]);
@@ -121,14 +123,50 @@ console.log("      (A, B, C, D: " + cuenta.join(", ") + ")");
 
 console.log("\n=== El plan de clase ===");
 const pos = plan.items.filter((it) => it.tipo === "posicion");
-igual("una nota y quince posiciones", [plan.items.length, pos.length], [16, 15]);
+igual("dos notas y veinte posiciones (15 + 5 para jugar)", [plan.items.length, pos.length], [22, 20]);
 igual("el orden va de 1 en 1", plan.items.map((it) => it.orden), plan.items.map((_, i) => i + 1));
-igual("las mismas posiciones que el cuestionario", pos.map((it) => it.fen), c.preguntas.map((p) => p.fen));
+igual("las 15 primeras, las mismas del cuestionario", pos.slice(0, 15).map((it) => it.fen), c.preguntas.map((p) => p.fen));
 igual("caben en la base (título 200, pregunta 500, nota 2000, FEN 120; notas del plan 4000)",
   plan.items.filter((it) => it.titulo.length > 200 || (it.pregunta || "").length > 500 ||
     (it.nota || "").length > 2000 || (it.fen || "").length > 120).map((it) => it.titulo).concat(plan.notas.length > 4000 ? ["notas"] : []), []);
 igual("la chuleta de cada una empieza por la jugada correcta",
   E.filter((e, i) => !pos[i].nota.startsWith("Solución: ") || !pos[i].nota.includes(D.espanol(e.correcta))).map((e) => e.lichess.id), []);
+
+
+console.log("\n=== Las cinco para jugar entre alumnos ===");
+igual("5 posiciones, de temas distintos y que no repiten ninguna de las 15",
+  [J.length, new Set(J.map((e) => e.tema)).size, J.filter((e) => E.some((x) => x.lichess.id === e.lichess.id)).length], [5, 5, 0]);
+const malJ = [], partidaMal = [];
+J.forEach((e) => {
+  const m = PosicionValida.motivo(e.lichess.fen);
+  if (m) malJ.push(e.lichess.id + ": " + m);
+  // La línea que cuenta la chuleta tiene que ser la de la partida, jugada por jugada.
+  const g = new Chess(e.lichess.fen);
+  const sans = [];
+  for (const u of e.lichess.jugadas.split(" ")) {
+    const mv = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    if (!mv) { partidaMal.push(e.lichess.id + ": " + u + " no es legal"); return; }
+    sans.push(D.espanol(mv.san));
+  }
+  const texto = e.partida.replace(/(^|\s)\d+\.(\.\.)?/g, " ").replace(/[!?]/g, "");
+  let desde = 0;
+  for (const s of sans) {
+    const k = texto.indexOf(s, desde);
+    if (k < 0) { partidaMal.push(e.lichess.id + ": falta " + s); break; }
+    desde = k + s.length;
+  }
+});
+igual("la clase en vivo puede poner cada posición", malJ, []);
+igual("la chuleta cuenta la partida tal cual, en orden", partidaMal, []);
+igual("el motor las ve parejas: la mejor entre −0,5 y +0,5",
+  J.filter((e) => { const v = parseFloat(e.motor.split(" ")[1].replace("−", "-")); return !(Math.abs(v) <= 0.5); }).map((e) => e.lichess.id), []);
+const jugar = plan.items.filter((it) => it.tipo === "posicion" && it.titulo.startsWith("Para jugar "));
+igual("van al final del plan, con su nota antes, y no al cuestionario",
+  [plan.items.length, jugar.length, plan.items[plan.items.length - 6].tipo,
+   c.preguntas.filter((p) => J.some((e) => e.lichess.fen === p.fen)).length], [22, 5, "nota", 0]);
+igual("cada una pregunta qué bando es más fácil y dice quién empieza",
+  jugar.filter((it, i) => !/más fácil/.test(it.pregunta) ||
+    !it.pregunta.includes("Empiezan las " + (J[i].lichess.fen.split(" ")[1] === "w" ? "blancas" : "negras"))).map((it) => it.titulo), []);
 
 console.log("\n=== El SQL ===");
 const s = D.sql();

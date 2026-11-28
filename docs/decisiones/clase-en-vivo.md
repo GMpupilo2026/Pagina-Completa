@@ -2828,6 +2828,18 @@ comparte como cualquiera de los que arma él.
   las FEN del plan). **Volver a sembrarlo pisa lo que Oscar les haya
   cambiado.**
 
+- **Cinco más, para jugar entre alumnos** (`PARA_JUGAR`), al final del plan
+  con su nota: posiciones parejas de partidas reales (la FEN de Lichess tal
+  cual, antes de la jugada del rival, que fue un error) para jugarlas en
+  parejas con «Emparejar a los alumnos conectados» desde la posición del
+  tablero, una partida con cada color, y decidir con qué bando fue más fácil
+  jugar. Stockfish 16 (profundidad 24) las aceptó con la mejor entre −0,5 y
+  +0,5 y tres jugadas razonables; las que daban 0.00 en todas se descartaron
+  (perpetuo o fortaleza). No van al cuestionario: no tienen una respuesta.
+  La chuleta cuenta el error de la partida real, comprobado jugada por jugada.
+  **Pendiente al escribir esto: sembrarlas en la base** (resembrar reemplaza
+  el plan entero; antes hay que ver que Oscar no lo haya cambiado).
+
 **Al tocarlo, correr `node herramientas/verificar-desequilibrios-clase.js`**
 (sin navegador). Probado que salta con una jugada de Lichess cambiada, con una
 correcta que no es la de la solución, con el turno mal dicho en el texto y con
