@@ -2686,6 +2686,29 @@ manda (con el documento ya subido). La migración se probó en la base dentro
 de una transacción deshecha: sin datos, sin documento o con el 150 %, la base
 no la acepta. Se rompió a propósito la exigencia del documento, y saltó.
 
+#### El grupo de WhatsApp, el spam y la nacionalidad de FIDE
+
+Pedidos del dueño (27/11/2026), sin tocar la base:
+
+- **Al mandar la inscripción**, «¡Quedó la inscripción!» invita de una vez al
+  grupo de WhatsApp del torneo (`#listo-whatsapp`, el mismo enlace de
+  `metropolitano-2026.html`) y dice, aparte y bien visible (`#listo-spam`), que
+  el correo de confirmación puede llegar a la bandeja de spam o de correo no
+  deseado.
+- **El correo de confirmación abre con el grupo de WhatsApp**: un recuadro con
+  su botón antes que todo lo demás, y en el texto plano la primera línea
+  (`metropolitano-correo/correo.ts`, `WHATSAPP`).
+- **La nacionalidad de quien viene de otro país con ID FIDE no se cambia**: al
+  elegir el ID se llena con el país de su federación en FIDE y queda bloqueada
+  como el nombre, con su frase («Es la de su federación en FIDE, como la
+  bandera del gafete»). La bandera del gafete ya salía de la federación de
+  FIDE (`js/metropolitano-gafete.js`), que no se escribe a mano.
+
+`verificar-metropolitano.js` mira el botón del grupo y el aviso del spam al
+mandar, que el correo empiece con el grupo y la nacionalidad bloqueada (la de
+Costa Rica y la del GM de Guatemala). Se rompió a propósito el bloqueo de la
+nacionalidad, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

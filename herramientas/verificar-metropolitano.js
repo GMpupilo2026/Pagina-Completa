@@ -71,6 +71,8 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"] });
   const pedro = Object.assign({}, base, { id: "c", numero: 15, rol: "entrenador", sexo: "m", nombre: "Pedro", apellidos: "Solano", correo: "carlos@ejemplo.com" });
   const cs = C.correosDeEnvio([ana, pedro, del]);
+  cierto("correo: lo primero es el grupo de WhatsApp del torneo, en el texto y en el HTML", cs[0].texto.startsWith("Entra al grupo de WhatsApp del torneo")
+    && cs[0].html.indexOf("chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV") < cs[0].html.indexOf("MET-0013"));
   igual("correo: la delegación va al delegado (con todos) y a la integrante con su correo; una dirección repetida no recibe dos",
     cs.map((c) => [c.para, c.ids.join(",")]), [["carlos@ejemplo.com", "a,b,c"], ["ana@ejemplo.com", "b"]]);
   cierto("correo: el del delegado trae cada código, los torneos, el total y lo del pago por revisar", /MET-0013 · Carlos Rojas Vega/.test(cs[0].texto) && /MET-0014 · Ana Mora Solís/.test(cs[0].texto)
@@ -285,7 +287,9 @@ const FILAS_FIDE = [
     cierto("de otro país se pregunta dónde vive", await t1.locator('[data-c="pais_residencia"]').isVisible());
     await t1.locator('input[name="p1-clasico"][value="A"]').check();
     await t1.locator("[data-blitz]").check();
-    await llenar(t1, { nacionalidad: "Panamá", pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
+    cierto("de otro país con ID FIDE, la nacionalidad es la de su federación y no se puede cambiar", (await t1.locator('[data-c="nacionalidad"]').inputValue()) === "Costa Rica"
+      && await t1.locator('[data-c="nacionalidad"]').evaluate((x) => x.readOnly) && await t1.locator("[data-nac-bloqueada]").isVisible());
+    await llenar(t1, { pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -345,6 +349,8 @@ const FILAS_FIDE = [
     await p.check("#confirmo");
     await p.click("#enviar");
     await p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    cierto("al mandar, invita al grupo de WhatsApp del torneo y avisa que el correo puede llegar al spam", await p.isVisible("#listo-whatsapp")
+      && (await p.getAttribute("#listo-whatsapp", "href")) === "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" && await p.isVisible("#listo-spam") && /spam/.test(await p.textContent("#listo-spam")));
     igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
     const e1 = anotado.enviado, x1 = e1 && e1.personas[0];
     cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
@@ -425,7 +431,8 @@ const FILAS_FIDE = [
     cierto("en bus se pide la empresa y la hora, y el tiquete (de avión o de bus)", /Empresa de bus/.test(await gm.locator("[data-lbl-vuelo]").textContent())
       && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
     await gm.locator('[data-c="medio"]').selectOption("");
-    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", nacionalidad: "Guatemala", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
+    igual("la nacionalidad del GM de Guatemala sale de su federación en FIDE", await gm.locator('[data-c="nacionalidad"]').inputValue(), "Guatemala");
+    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('[data-c="acepta_hospedaje"]').check();

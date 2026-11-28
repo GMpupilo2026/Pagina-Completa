@@ -143,8 +143,12 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
       + (titul ? "La ropa de cama la da la organización." : "Se da solo el espacio y la cama: trae sábanas, almohada, cobija o saco de dormir y toalla (no hay ropa de cama ni cortinas; a los GM, IM y WGM se la da la organización).")
       + ` <a href="${PAGINA}#hospedaje" style="color:#0b5cad">Todas las condiciones →</a></p></div>`
     : "";
+  // El grupo de WhatsApp del torneo, lo primero del correo (lo pidió el dueño, 27/11/2026): ahí van los avisos.
   const html = marco("Inscripción recibida · XLVII Torneo Internacional Metropolitano 2026",
-    `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(intro)}</p>`
+    `<div style="border:2px solid #1f8f4e;background:#effaf3;border-radius:12px;padding:12px 14px;margin:0 0 14px">`
+    + `<p style="margin:0 0 8px;font-size:15px;font-weight:bold;color:#1d4d2f">Entra al grupo de WhatsApp del torneo: ahí van todos los avisos de la organización.</p>`
+    + `<p style="margin:0"><a href="${WHATSAPP}" style="display:inline-block;background:#1f6e41;color:#ffffff;font-weight:bold;text-decoration:none;padding:10px 16px;border-radius:8px">Entrar al grupo de WhatsApp</a></p></div>`
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(intro)}</p>`
     + bloquesHtml
     + (conTotal ? `<p style="margin:0 0 14px;font-size:15px;font-weight:bold;color:#102a43">${esc(pagoTexto(filas))}</p>` : "")
     + avisoHosp
@@ -152,7 +156,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
-  const texto = [intro, "",
+  const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
     ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + (titul ? "La ropa de cama la da la organización." : "Trae tu ropa de cama: no hay sábanas ni cortinas.") + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
