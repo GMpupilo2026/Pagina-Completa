@@ -2586,6 +2586,70 @@ tiquete, que en bus se pida la empresa y el tiquete, que no haya casilla de
 transporte (ni al corregir) y lo que se manda; se rompió a propósito (el
 tiquete siempre) y saltó.
 
+#### El parqueo por día, con dos placas y la entrada anotada
+
+Pedido del dueño (27/11/2026): «permitir poder agregar al menos 2 placas de
+vehículo en caso de ir con un carro diferente, pero que cuando se ingrese con
+una en el sistema salga que ya ingresó ese cupo»; «el precio por vehículo es
+de 1500 colones por día, aplica para moto y carro»; «que indique qué días
+exactamente ocupa el espacio y así le queda apartado ese día, la cantidad de
+espacios es por día». Cambia lo de «El parqueo», arriba
+(`20261128033739_metropolitano_parqueo_por_dia.sql`):
+
+- **El precio es en colones por día** (`metropolitano_parqueo.precio_crc_dia`,
+  ₡1 500, carro o moto). Lo demás se cuenta en dólares, así que lo de una
+  persona es `round(días × colones / 460, 2)`: `R.parqueoUsd()` en la página e
+  `interno.metropolitano_parqueo_usd()` en la base, la misma cuenta. Al pagar
+  en colones puede quedar un colón o dos de diferencia por el redondeo a
+  céntimos; `precio_usd` queda sin uso.
+- **Se marcan los días** (`parqueo_dias`), de los del torneo: del 26 al 30 de
+  diciembre (`R.DIAS_PARQUEO` y `interno.metropolitano_parqueo_dias()`, la
+  misma lista). **Los espacios son por día**: cada día se llena por su lado,
+  con las inscripciones activas con el pago verificado que lo apartaron
+  (`interno.metropolitano_parqueo_por_dia()`). Un día lleno sale bloqueado y
+  dice «(lleno)»; con 20 o menos, «(quedan N)». La base vuelve a contar día
+  por día con la fila del parqueo bloqueada, y los espacios que configura
+  administración no pueden bajar del día más lleno. Administración ve cuántos
+  hay apartados cada día en «🚗 Parqueo».
+- **Dos placas** (`placa` y `placa2`, opcional, `R.MAX_PLACAS`): un mismo
+  espacio por día, entra un vehículo a la vez. Ninguna placa puede estar en dos
+  inscripciones activas en ninguna de las dos columnas: un índice único por
+  columna y el cruce lo revisan inscribir y corregir con la fila del parqueo
+  bloqueada. Al corregir se cambian las placas, no los días (cambiarían el
+  precio).
+- **La entrada al parqueo** se anota en `metropolitano-acreditacion.html`: la
+  tarjeta de quien tiene parqueo dice sus placas y sus días (con «hoy») y,
+  si hoy lo apartó, un botón «Entra con la placa …» por placa. Lo decide la
+  base (`metropolitano_parqueo_entrada`), que guarda una fila por inscripción
+  y día en `metropolitano_parqueo_entradas` (la clave primaria es la que
+  impide dos entradas el mismo día): la primera placa entra; la misma placa
+  otra vez es el mismo vehículo que vuelve; **la otra placa recibe «Ya ingresó
+  ese cupo hoy, con la placa …»** y no se anota. Si en la búsqueda se escribió
+  la otra placa, la tarjeta ya lo dice en rojo; si otro celular de la entrada
+  lo dejó pasar y este no se había enterado, la base contesta igual y sale un
+  aviso que hay que cerrar. Con el pago sin verificar o en un día que no
+  apartó, no entra.
+- El correo de confirmación dice las placas y los días; la lista de placas
+  para la entrada trae una fila por placa, con cuál comparte el espacio y sus
+  días. La política de privacidad dice que se guardan las dos placas, los días
+  y a qué hora entra.
+- **La migración va ANTES del merge**: `metropolitano-correo` se despliega sola
+  al entrar a `main` y pide `placa2` y `parqueo_dias`; sin las columnas, los
+  correos de confirmación fallarían.
+
+En el mismo cambio, **«Condición y accesibilidad» pasó al principio del paso
+1** (justo después de «¿De dónde viene?»): lo pidió el dueño, para que quien
+la necesita la diga antes de todo lo demás.
+
+`verificar-metropolitano.js` prueba los días (el lleno bloqueado, lo que
+queda), las dos placas, el precio por día, lo que se manda, el resumen, el
+correo, corregir, la lista y el estado de administración y la entrada (entra,
+la otra placa «ya ingresó ese cupo», el aviso de la base, el día no
+apartado). La migración se probó en la base dentro de una transacción
+deshecha: con un espacio por día, el 27 y el 28 se llenaron y los demás no;
+la primera placa entró, la misma volvió a entrar y la otra recibió «Ya ingresó
+ese cupo hoy». Se rompió a propósito el bloqueo del día lleno, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

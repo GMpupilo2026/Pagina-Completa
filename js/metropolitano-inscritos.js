@@ -142,7 +142,7 @@
       ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
       ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + x.descuento_pct + " %)"],
       ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m." + (R.TITULOS_GRATIS.includes(x.titulo || "") && x.rol === "jugador" ? "; la ropa de cama la da la organización" : "; trae su ropa de cama") : (x.hospedaje ? "No las aceptó" : "")],
-      ["Parqueo", x.parqueo ? "Placa " + x.placa + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+      ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
       ["Viene de", x.provincia && [x.canton, x.provincia].filter(Boolean).join(", ")],
       ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia], ["Correo", x.correo], ["Teléfono", x.telefono], ["Club", x.club],
       ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
@@ -308,7 +308,7 @@
       "Responsable", "Teléfono responsable", "Emergencia", "Teléfono emergencia",
       "Hospedaje desde", "Hospedaje hasta", "Habitación", "Acompañantes", "Alimentación", "Comidas", "Comidas desde", "Comidas hasta", "Platos", "Alimentación USD", "Podría comer", "Dieta",
       "Llegada", "Salida", "Cómo llega", "Vuelo, bus o placa", "Condición", "Accesibilidad",
-      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Acompañantes (datos)", "Nota", "Se inscribió"],
+      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Acompañantes (datos)", "Nota", "Se inscribió"],
     l.map((x) => [codigo(x), x.estado, R.rolDe(x.rol, x.sexo), x.es_delegado ? "Sí" : "", x.delegacion, x.acepta_publicidad ? "Sí" : "No", x.apellidos, x.nombre, x.fide_id, x.sin_fide ? "Sí" : "", x.titulo, x.federacion, x.elo_estandar, x.elo_rapido, x.elo_blitz,
       x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + "), x.sexo === "f" ? "F" : "M", x.nacimiento, R.edad(x.nacimiento, R.INICIO), x.nacionalidad, x.pais_residencia,
       x.documento_tipo, x.documento, x.correo, x.telefono, x.club,
@@ -318,7 +318,7 @@
       x.tal_vez ? x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta : "", x.dieta,
       x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && R.MEDIOS[x.viaje.medio] || "", x.viaje && x.viaje.vuelo, x.condicion.join(", "), x.accesibilidad,
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
-      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
+      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
   });
 
@@ -463,16 +463,27 @@
 
   /* ===================== El parqueo ===================== */
   // Lo configura la base (metropolitano_parqueo_configurar, solo
-  // administración): el precio, los espacios y si se ofrece; cuenta los ya
-  // tomados (inscripciones activas con el pago no rechazado).
+  // administración): el precio por día en colones, los espacios POR DÍA y si
+  // se ofrece; cuenta los apartados de cada día (inscripciones activas con el
+  // pago verificado). Un día lleno deja de ofrecerse; los otros siguen.
   function pintarParqueo(d) {
-    $("parq-precio").value = Number(d.precio_usd || 0).toFixed(2);
+    $("parq-precio").value = Number(d.precio_crc_dia || 0);
     $("parq-cupos").value = d.cupos || 0;
     $("parq-activo").checked = !!d.activo;
-    const quedan = Math.max((d.cupos || 0) - (d.usados || 0), 0);
-    $("parq-estado").textContent = !d.activo ? "No se ofrece en la inscripción. " + d.usados + " espacios tomados."
-      : quedan === 0 ? "Lleno: " + d.usados + " de " + d.cupos + " espacios tomados. La inscripción ya no lo ofrece."
-      : d.usados + " de " + d.cupos + " espacios tomados; quedan " + quedan + ". Se ofrece a " + R.dinero(Number(d.precio_usd)) + " por vehículo.";
+    const dias = d.por_dia || [], cupos = d.cupos || 0;
+    const llenos = dias.filter((x) => x.usados >= cupos).length;
+    $("parq-estado").textContent = (!d.activo ? "No se ofrece en la inscripción."
+      : llenos === dias.length && dias.length ? "Lleno todos los días: la inscripción ya no lo ofrece."
+      : "Se ofrece a " + R.colones(Number(d.precio_crc_dia)) + " por día (" + R.dinero(R.parqueoUsd(1, d.precio_crc_dia)) + "), carro o moto; " + cupos + " espacios por día.")
+      + " Cuentan las inscripciones con el pago verificado.";
+    const ul = $("parq-dias"); ul.textContent = "";
+    dias.forEach((x) => {
+      const li = document.createElement("li"); li.className = "rounded-lg bg-brand-50 dark:bg-brand-950 p-2";
+      const a = document.createElement("span"); a.className = "block text-xs"; a.textContent = diaCorto(x.dia);
+      const b = document.createElement("span"); b.className = "block font-semibold";
+      b.textContent = x.usados + " de " + cupos + (x.usados >= cupos ? " · lleno" : " · quedan " + (cupos - x.usados));
+      li.append(a, b); ul.append(li);
+    });
   }
   async function cargarParqueo() {
     const { data, error } = await window.sb.rpc("metropolitano_parqueo_estado");
@@ -482,10 +493,10 @@
   $("parqueo-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const precio = Number($("parq-precio").value), cupos = Number($("parq-cupos").value);
-    if (!(precio >= 0 && precio <= 500)) { $("parq-msg").textContent = "El precio va de $0 a $500."; return; }
+    if (!(Number.isInteger(precio) && precio >= 0 && precio <= 20000)) { $("parq-msg").textContent = "El precio por día va de ₡0 a ₡20 000, en colones enteros."; return; }
     if (!(Number.isInteger(cupos) && cupos >= 0 && cupos <= 5000)) { $("parq-msg").textContent = "Los espacios van de 0 a 5000, en número entero."; return; }
     $("parq-guardar").disabled = true; $("parq-msg").textContent = "Guardando…";
-    const { data, error } = await window.sb.rpc("metropolitano_parqueo_configurar", { p_precio: precio, p_cupos: cupos, p_activo: $("parq-activo").checked });
+    const { data, error } = await window.sb.rpc("metropolitano_parqueo_configurar", { p_precio_crc: precio, p_cupos: cupos, p_activo: $("parq-activo").checked });
     $("parq-guardar").disabled = false;
     if (error) { $("parq-msg").textContent = "No se pudo guardar: " + error.message; return; }
     $("parq-msg").textContent = "Listo: guardado.";
@@ -494,8 +505,13 @@
   // Para quien cuida la entrada: las placas de las inscripciones activas.
   $("parq-placas").addEventListener("click", () => {
     const l = filas.filter((x) => x.parqueo && x.estado === "activa").sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
-    csv(["Placa", "Código", "Apellidos", "Nombre", "Rol", "Delegación", "Teléfono", "Estado del pago"],
-      l.map((x) => [x.placa, codigo(x), x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.delegacion, x.telefono, PAGO[x.pago_estado].texto]),
+    // Una fila por placa (la otra placa también), con los días: es el mismo espacio.
+    const filasPlacas = [];
+    l.forEach((x) => [x.placa, x.placa2].filter(Boolean).forEach((pl) => filasPlacas.push([pl, x.placa2 ? (pl === x.placa ? x.placa2 : x.placa) : "", (x.parqueo_dias || []).map(diaCorto).join(", "),
+      codigo(x), x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.delegacion, x.telefono, PAGO[x.pago_estado].texto])));
+    filasPlacas.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    csv(["Placa", "Comparte el espacio con la placa", "Días", "Código", "Apellidos", "Nombre", "Rol", "Delegación", "Teléfono", "Estado del pago"],
+      filasPlacas,
       "Metropolitano 2026 - placas del parqueo.csv");
   });
 

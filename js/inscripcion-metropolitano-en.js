@@ -283,7 +283,6 @@ window.InscripcionMetroEN = {
     "Nacimiento": "Birth",
     "Nacionalidad": "Nationality",
     "Nacionalidad / vive en": "Nationality / lives in",
-    "Necesita parqueo en el Estadio Nacional": "Needs parking at the Estadio Nacional",
     "La organización no da transporte del aeropuerto ni de la terminal de buses al Estadio Nacional.": "The organisers do not provide transport from the airport or the bus terminal to the Estadio Nacional.",
     "Necesito factura electrónica": "I need an electronic invoice",
     "Ningún clásico (solo el blitz)": "No classical (blitz only)",
@@ -344,6 +343,16 @@ window.InscripcionMetroEN = {
     "De frente, con la cara completa, buena luz y sin lentes oscuros ni gorra.": "Facing forward, the whole face visible, good light, no sunglasses or cap.",
     "Repetir la foto": "Retake the photo",
     "Usar esta foto": "Use this photo",
+    "Necesita parqueo en el Estadio Nacional, para carro o moto": "Needs parking at the Estadio Nacional, for a car or a motorcycle",
+    "¿Qué días lo usa?": "Which days will they use it?",
+    "El espacio queda apartado solo los días que marques, y se cobra por día.": "The space is reserved only on the days you tick, and it is charged per day.",
+    "Otra placa (si a veces viene en otro vehículo)": "Another plate (if they sometimes come in another vehicle)",
+    "Es un solo espacio por día: entra un vehículo a la vez. Si un día ya entró con una de las placas, ese día el espacio cuenta como usado. Se paga con la inscripción.": "It is one space per day: one vehicle at a time. If one of the plates already came in on a day, the space counts as used that day. It is paid with the registration.",
+    "(lleno)": "(full)",
+    "(queda 1)": "(1 left)",
+    "(sin costo)": "(free)",
+    "Marca qué días usa el parqueo.": "Tick the days they will use the parking.",
+    "Revisa la otra placa (de 2 a 10 letras y números).": "Check the other plate (2 to 10 letters and numbers).",
     "Para terminar": "To finish",
     "Parentesco": "Relationship",
     "Parqueo": "Parking",
@@ -390,7 +399,6 @@ window.InscripcionMetroEN = {
     "Si tiene, el que aparece en su inscripción en Hacienda (ATV).": "If you have one, the one in your Hacienda registration (ATV).",
     "Siguiente →": "Next →",
     "Solo desde una cuenta de Costa Rica": "Only from a Costa Rican account",
-    "Solo entra el vehículo de esta placa, y es un espacio por vehículo: si vienen juntos, lo pide una sola persona. Se paga con la inscripción.": "Only the vehicle with this plate gets in, and it is one space per vehicle: if you come together, only one person asks for it. It is paid with the registration.",
     "Soy delegado e inscribo a varias personas (club, colegio, academia o país) en un solo formulario y un solo pago.": "I am a delegate and register several people (club, school, academy or country) in a single form and a single payment.",
     "Su viaje": "Their trip",
     "Subiendo el comprobante…": "Uploading the proof of payment…",
@@ -482,8 +490,8 @@ window.InscripcionMetroEN = {
     if (m) return m[1] + " (" + m[2].split(", ").map(nota).join(", ") + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Discount code (−" + m[1] + " %)";
-    m = /^Parqueo(?: \(placa (.+)\))?$/.exec(x);
-    if (m) return "Parking" + (m[1] ? " (plate " + m[1] + ")" : "");
+    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa (.+)\))?$/.exec(x);
+    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " day" : " days") : "") + (m[2] ? " (plate " + m[2] + ")" : "");
     return t(x);
   };
   const quienBorrador = (x) => {
@@ -492,7 +500,6 @@ window.InscripcionMetroEN = {
     return x === "una persona sin nombre todavía" ? "a person with no name yet" : x;
   };
   window.InscripcionMetroEN.patrones = [
-    [/^\((\$[\d.,]+|sin costo)(?:; quedan (\d+))?\)$/, (m) => "(" + (m[1] === "sin costo" ? "free" : m[1]) + (m[2] ? "; " + m[2] + " left" : "") + ")"],
     [/^\((\d+) personas? hasta ahora\)$/, (m) => "(" + plural(m[1], "person", "people") + " so far)"],
     [/^\(((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*)\)$/, (m) => "(" + comidas(m[1]) + ")"],
     [/^Acompañante (\d+)$/, "Companion $1"],
@@ -523,6 +530,10 @@ window.InscripcionMetroEN = {
     [/^✓ Código (\S+): (\d+) % de descuento\.$/, "✓ Code $1: $2 % discount."],
     [/^✓ Código (\S+): la inscripción no tiene costo\.$/, "✓ Code $1: the entry is free."],
     [/^(.+?) Se abre la cámara del aparato\.$/, (m, t) => t(m[1]) + " The device’s camera opens."],
+    [/^\((₡[^)]+) por día\)$/, "($1 per day)"],
+    [/^\(quedan (\d+)\)$/, "($1 left)"],
+    [/^Para el vehículo de placa (\S+)(?: o el de placa (\S+))?, los días (.+)$/, (m) => "For the vehicle with plate " + m[1] + (m[2] ? " or the one with plate " + m[2] : "") + ", on " + m[3]],
+    [/^Solo quedan (\d+) espacios de parqueo el (.+) y esta inscripción pide (\d+)\.$/, "Only $1 parking spaces are left on $2 and this registration asks for $3."],
     [/^Paso (\d) de (\d): (.+)$/, (m, t) => "Step " + m[1] + " of " + m[2] + ": " + t(m[3])],
     [/^Como (\S+), (.+)$/, (m, t) => "As a " + m[1] + ", " + t(m[2])],
     [/^Guardada el (.+?): (.+)\. Las fotos, los documentos y el comprobante no se guardan: hay que volver a elegirlos\.$/, (m) => "Saved on " + m[1] + ": " + quienBorrador(m[2]) + ". Photos, documents and the proof of payment are not saved: they must be chosen again."],
@@ -538,7 +549,6 @@ window.InscripcionMetroEN = {
     [/^Del (.+?) al (.+?), en habitación compartida (con su familia, su delegación o sus acompañantes|con quien asigne la organización)(?:\. Acompañantes: (.+))?$/, (m) => "From " + m[1] + " to " + m[2] + ", in a shared room " + (/familia/.test(m[3]) ? "with their family, delegation or companions" : "with whoever the organisers assign") + (m[4] ? ". Companions: " + m[4] : "")],
     [/^((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*) del (.+?) al (.+?)(?: · (.+))?$/, (m) => comidas(m[1]) + " from " + m[2] + " to " + m[3] + (m[4] ? " · " + m[4] : "")],
     [/^((?:llega el |sale el |con transporte del aeropuerto).*)$/, (m) => m[1].split(" · ").map((x) => x.replace(/^llega el /, "arrives on ").replace(/^sale el /, "leaves on ").replace(/^con transporte del aeropuerto al Estadio Nacional$/, "with transport from the airport to the Estadio Nacional")).join(" · ")],
-    [/^Para el vehículo de placa (.+)$/, "For the vehicle with plate $1"],
     [/^Esta es la información resumida de la delegación (.+): (\d+) personas\. Revisa a cada una: así queda su inscripción y así sale su gafete\.$/, "This is the summary of the delegation $1: $2 people. Check each one: this is how their registration is saved and how their badge comes out."],
     [/^Factura electrónica a nombre de (.+) \((.+?) (\S+)\), a (\S+?)(?:\. Dirección: (.+))?\.$/, (m, t) => "Electronic invoice in the name of " + m[1] + " (" + t(m[2]) + " " + m[3] + "), to " + m[4] + (m[5] ? ". Address: " + m[5] : "") + "."],
     [/^¡Quedó la inscripción! El código es (\S+)\.$/, "The registration is done! The code is $1."],
@@ -553,7 +563,6 @@ window.InscripcionMetroEN = {
     [/^(?:En FIDE hay (\d+) personas con ese nombre|(\d+) jugadores encontrados)( \(hay más: escribe más del nombre\))?\. Toca el que es\.$/, (m) => (m[1] ? "FIDE has " + m[1] + " people with that name" : m[2] + " players found") + (m[3] ? " (there are more: write more of the name)" : "") + ". Tap the right one."],
     [/^Buscando el ID FIDE (\d+)…$/, "Looking for FIDE ID $1…"],
     [/^No hay ningún jugador con el ID FIDE (\d+)\. Revisa el número en ratings\.fide\.com; si no tiene ID FIDE, marca «No tiene ID FIDE»\.$/, "There is no player with FIDE ID $1. Check the number at ratings.fide.com; if they have no FIDE ID, tick «No FIDE ID»."],
-    [/^Solo quedan (\d+) espacios de parqueo y esta inscripción pide (\d+)\.$/, "Only $1 parking spaces are left and this registration asks for $2."],
     [/^La placa (\S+) está dos veces: es un espacio por vehículo, que lo pida una sola persona\.$/, "Plate $1 appears twice: it is one space per vehicle, so only one person should ask for it."],
     [/^No se pudo armar el PDF de los gafetes: (.+)$/, "The badges PDF could not be made: $1"],
     [/^Factura: revisa el número de identificación \((.+)\)\.$/, (m, t) => "Invoice: check the identification number (" + t(m[1]) + ")."],

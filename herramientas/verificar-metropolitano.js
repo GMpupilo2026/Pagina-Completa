@@ -30,6 +30,8 @@ const R = require("../js/metropolitano-reglas.js");
 
 const RAIZ = path.join(__dirname, "..");
 const BASE = process.env.BASE_URL || "http://localhost:8777";
+// Hoy en Costa Rica, como lo cuenta la página (js/hora-cr.js): el parqueo de la acreditación se aparta para hoy.
+const HOY_CR = new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
 let fallos = 0;
 function cierto(nombre, v, detalle) {
   if (v) console.log("  ✓ " + nombre);
@@ -66,14 +68,15 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   const base = { grupo: "g1", delegacion: "Club Ajedrez Heredia", pago_estado: "por_revisar", torneos: [], monto_usd: 0, iva_usd: 0 };
   const del = Object.assign({}, base, { id: "a", numero: 13, es_delegado: true, rol: "delegado", sexo: "m", nombre: "Carlos", apellidos: "Rojas Vega", correo: "Carlos@Ejemplo.com" });
   const ana = Object.assign({}, base, { id: "b", numero: 14, rol: "jugador", sexo: "f", nombre: "Ana", apellidos: "Mora Solís", nombre_fide: "Mora Solis, Ana", fide_id: "6400000", titulo: "WCM", correo: "ana@ejemplo.com",
-    torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123" });
+    torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"] });
   const pedro = Object.assign({}, base, { id: "c", numero: 15, rol: "entrenador", sexo: "m", nombre: "Pedro", apellidos: "Solano", correo: "carlos@ejemplo.com" });
   const cs = C.correosDeEnvio([ana, pedro, del]);
   igual("correo: la delegación va al delegado (con todos) y a la integrante con su correo; una dirección repetida no recibe dos",
     cs.map((c) => [c.para, c.ids.join(",")]), [["carlos@ejemplo.com", "a,b,c"], ["ana@ejemplo.com", "b"]]);
   cierto("correo: el del delegado trae cada código, los torneos, el total y lo del pago por revisar", /MET-0013 · Carlos Rojas Vega/.test(cs[0].texto) && /MET-0014 · Ana Mora Solís/.test(cs[0].texto)
     && /Metropolitano A y Metropolitano Blitz/.test(cs[0].texto) && /Total: \$87\.00\. La organización revisa el comprobante/.test(cs[0].texto) && /delegación Club Ajedrez Heredia/.test(cs[0].asunto), cs[0].texto);
-  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo su placa", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu ropa de cama/.test(cs[0].texto) && /placa BCD123/.test(cs[0].texto));
+  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu ropa de cama/.test(cs[0].texto)
+    && /placa BCD123 o el de placa MOT456 \(un solo espacio: entra un vehículo a la vez\), los días 26 de diciembre, 28 de diciembre\./.test(cs[0].texto), cs[0].texto);
   cierto("correo: la jugadora trae su enlace a «Mi ronda y mi mesa», el mismo del QR del gafete", cs[1].texto.includes("https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana")
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
@@ -132,7 +135,7 @@ igual("GM: gratis", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", titulo: "GM
 igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100 }).usd, 0);
 igual("código del 20 % sobre A + blitz: 87 − 17,40", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 20 }).usd, 69.6);
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
-cierto("y sale en su línea con la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /placa BCD123/.test(l.texto)));
+cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
 igual("código del 10 % y factura: el IVA va sobre lo que queda", pr({ torneos: ["B"], metodo: "dolares", descuento: 10, factura: true }).usd, 45.77);
 igual("con factura, el 13 % de IVA lo paga quien se inscribe", [pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).iva, pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).usd], [11.31, 98.31]);
 igual("sin costo, la factura no suma IVA", pr({ torneos: ["A"], metodo: "dolares", titulo: "GM", factura: true }).usd, 0);
@@ -485,17 +488,23 @@ const FILAS_FIDE = [
     // (en una página recién abierta, cuando ya contestó la base: lleno, no se ofrece)
     const s0p = await ctx.newPage();
     await s0p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
-    await s0p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ disponible: false, precio_usd: null, quedan: 0 }) }));
+    await s0p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ disponible: false, precio_crc_dia: null, precio_usd_dia: null, dias: [] }) }));
     const [s0r] = await Promise.all([s0p.waitForResponse("**/rest/v1/rpc/metropolitano_parqueo_ver"), s0p.goto(BASE + "/inscripcion-metropolitano.html?todo=1")]);
     await s0r.finished(); await s0p.waitForTimeout(300);
     cierto("sin espacios de parqueo, la inscripción no lo ofrece", await s0p.locator("#personas > section [data-c='nombre']").first().isVisible()
       && !(await s0p.locator("#personas > section [data-caja-parqueo]").first().evaluate((x) => x.checkVisibility())));
     await s0p.close();
-    const s5 = await abrir({ disponible: true, precio_usd: 10, quedan: 3 });
+    // Los espacios son POR DÍA: el 27 está lleno, el 26 casi; los demás, holgados.
+    const PARQ = { disponible: true, precio_crc_dia: 1500, precio_usd_dia: 3.26,
+      dias: [{ dia: "2026-12-26", quedan: 3 }, { dia: "2026-12-27", quedan: 0 }, { dia: "2026-12-28", quedan: 12 }, { dia: "2026-12-29", quedan: 30 }, { dia: "2026-12-30", quedan: 30 }] };
+    const s5 = await abrir(PARQ);
     const pq = tarjeta(s5.p, 0);
     await pq.locator("[data-caja-parqueo]").waitFor({ state: "visible", timeout: 8000 });
-    cierto("con espacios, ofrece el parqueo con su precio y cuántos quedan, y la placa aparece al marcarlo",
-      /\$10\.00; quedan 3/.test(await pq.locator("[data-caja-parqueo]").textContent()) && !(await pq.locator('[data-c="placa"]').isVisible()));
+    cierto("con espacios, ofrece el parqueo a ₡1 500 por día, para carro o moto, y los días y las placas aparecen al marcarlo",
+      /carro o moto \(₡1\s?500 por día\)/.test(await pq.locator("[data-caja-parqueo]").textContent()) && !(await pq.locator('[data-c="placa"]').isVisible()),
+      await pq.locator("[data-caja-parqueo]").textContent());
+    igual("cuánto cuesta en dólares: días × ₡1 500 / 460, como en la base", [R.parqueoUsd(1, 1500), R.parqueoUsd(2, 1500), R.parqueoUsd(5, 1500)], [3.26, 6.52, 16.3]);
+    igual("los días del parqueo son los del torneo", R.DIAS_PARQUEO, ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]);
     await llenar(pq, { nombre: "Luis", apellidos: "Brenes Arias" });
     await pq.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     await pq.locator('[data-c="provincia"]').selectOption("Cartago");
@@ -505,23 +514,34 @@ const FILAS_FIDE = [
     await pq.locator("[data-foto]").setInputFiles(FOTO);
     await pq.locator('[data-c="parqueo"]').check();
     await pq.locator('[data-c="acepta_hospedaje"]').check();
-    cierto("al marcarlo pide la placa y el total suma el parqueo (el IM no paga la inscripción)", await pq.locator('[data-c="placa"]').isVisible()
-      && /Parqueo: \$10\.00/.test(await s5.p.textContent("#total")) && /Total: \$10\.00/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
-    await s5.p.check('input[name="metodo"][value="dolares"]');
-    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    const diasParq = await pq.locator("[data-parqueo-dia]").evaluateAll((xs) => xs.map((x) => [x.value, x.disabled]));
+    igual("al marcarlo pide los días del torneo, y el día lleno no se puede marcar", diasParq,
+      [["2026-12-26", false], ["2026-12-27", true], ["2026-12-28", false], ["2026-12-29", false], ["2026-12-30", false]]);
+    const textoDias = await pq.locator("[data-parqueo-dias]").textContent();
+    cierto("y dice cuál está lleno y cuántos quedan cuando son pocos", /\(lleno\)/.test(textoDias) && /\(quedan 3\)/.test(textoDias) && /\(quedan 12\)/.test(textoDias) && !/quedan 30/.test(textoDias), textoDias);
+    cierto("pide la placa y deja una segunda placa, opcional", await pq.locator('[data-c="placa"]').isVisible() && await pq.locator('[data-c="placa2"]').isVisible()
+      && /un solo espacio por día: entra un vehículo a la vez/i.test(await pq.locator("[data-caja-placa]").textContent()));
     await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
     await s5.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s5.p.click("#revisar");
-    cierto("sin la placa no avanza", /placa del vehículo/.test(await s5.p.textContent("#msg")), await s5.p.textContent("#msg"));
-    await llenar(pq, { placa: "bcd-123" });
+    cierto("sin días ni placa no avanza, y dice las dos cosas", /días usa el parqueo/.test(await s5.p.textContent("#errores-lista")) && /placa del vehículo/.test(await s5.p.textContent("#errores-lista")), await s5.p.textContent("#errores-lista"));
+    await pq.locator('[data-parqueo-dia][value="2026-12-26"]').check();
+    await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
+    await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
+    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el IM no paga la inscripción)", /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
+      && /Total: \$6\.52/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    // Con algo que cobrar, ya se paga.
+    await s5.p.check('input[name="metodo"][value="dolares"]');
+    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await s5.p.click("#revisar");
     await s5.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice la placa del parqueo", /Para el vehículo de placa BCD123/.test(await s5.p.textContent("#resumen-personas")));
+    cierto("el resumen dice las dos placas y los días", /Para el vehículo de placa BCD123 o el de placa MOT456, los días /.test(await s5.p.textContent("#resumen-personas")), await s5.p.textContent("#resumen-personas"));
     await s5.p.check("#confirmo");
     await s5.p.click("#enviar");
     await s5.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xp = s5.anotado.enviado.personas[0];
-    cierto("se manda con el parqueo y la placa como la guarda la base", xp.parqueo === true && xp.placa === "BCD123" && s5.anotado.enviado.pago_metodo === "dolares", xp);
+    cierto("se manda con las dos placas como las guarda la base y los días marcados", xp.parqueo === true && xp.placa === "BCD123" && xp.placa2 === "MOT456"
+      && JSON.stringify(xp.parqueo_dias) === '["2026-12-26","2026-12-28"]' && s5.anotado.enviado.pago_metodo === "dolares", xp);
     igual("sin errores en la inscripción con parqueo", s5.anotado.errores, []);
     await s5.p.close();
 
@@ -636,6 +656,8 @@ const FILAS_FIDE = [
     igual("por pasos: arranca en el primero", await ip.textContent("#paso-titulo"), "Step 1 of 4: Who registers");
     cierto("en el paso 1 se ve quién es, y no los torneos, la estadía ni el pago", await it.locator('[data-c="nombre"]').isVisible() && !(await it.locator("[data-bloque-torneos]").isVisible())
       && !(await it.locator('[data-c="provincia"]').isVisible()) && !(await ip.isVisible("#caja-pago")) && !(await ip.isVisible("#atras")));
+    cierto("«Condición y accesibilidad» está al principio del paso 1, antes del nombre", await it.locator("[data-plegable-condicion] > summary").isVisible()
+      && await it.evaluate((sec) => !!(sec.querySelector("[data-plegable-condicion]").compareDocumentPosition(sec.querySelector('[data-c="nombre"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
     cierto("de Costa Rica no se pregunta el país donde vive", !(await it.locator('[data-c="pais_residencia"]').isVisible()) && await it.locator('[data-c="nacionalidad"]').isVisible());
     cierto("y abajo, siempre a la vista, el total y «Siguiente»", await ip.isVisible("#barra") && /Total/.test(await ip.textContent("#barra-total")) && await ip.isVisible("#siguiente"));
     await ip.click("#ver-todo");
@@ -941,7 +963,7 @@ const FILAS_FIDE = [
       personas: [{ id: "22222222-2222-2222-2222-222222222222", codigo: "MET-0030", nombre: "Ana", apellidos: "Mora Solis", rol: "jugador", es_delegado: false, sexo: "f", torneos: ["B"], estado: "activa",
         correo: "ana@ejemplo.com", telefono: "+506 8888 1234", emergencia: { nombre: "Luis Mora", telefono: "88880000" }, origen: "fuera", titulado: false, viaje: { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "AV 123", traslado: true },
         hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acompanantes: 0, comidas: ["cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-30", dieta: null,
-        parqueo: true, placa: "BCD123", monto_usd: 45, pago_estado: "rechazado" }] };
+        parqueo: true, placa: "BCD123", placa2: null, parqueo_dias: ["2026-12-26", "2026-12-28"], monto_usd: 45, pago_estado: "rechazado" }] };
     const mi = await ctx.newPage();
     const miErr = []; mi.on("pageerror", (e) => miErr.push(e.message));
     let leidoMi = null, corregido = null, pedido = null, subidosMi = [];
@@ -961,11 +983,15 @@ const FILAS_FIDE = [
     await mi.selectOption('[id$="-medio"]', "avion");
     cierto("al corregir no se ofrece transporte del aeropuerto", !(await mi.locator('[id$="-tras"]').count()) && !/transporte del aeropuerto/.test(await mi.textContent("#personas")));
     await mi.locator('[data-comida="desayuno"]').check();
+    cierto("del parqueo se corrigen las dos placas, y los días se ven pero no se cambian", await mi.isVisible('[id$="-placa2"]')
+      && /Días con el espacio apartado: .*26.*28.*escribe a metropolitano@fcacostarica\.com/.test(await mi.textContent("#personas")) && !(await mi.locator("[data-parqueo-dia]").count()));
+    await mi.fill('[id$="-placa2"]', "mot-456");
     await mi.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await mi.click("#guardar");
     await mi.waitForFunction(() => /Listo: se guardaron los cambios/.test(document.getElementById("msg").textContent), null, { timeout: 10000 });
     const pc = corregido && corregido.p.personas[0];
     cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.medio === "avion" && pc.viaje.traslado === false
+      && pc.placa === "BCD123" && pc.placa2 === "mot-456"
       && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && /^comprobante\//.test(corregido.p.comprobante) && subidosMi.some((x) => /\/comprobante\//.test(x)), JSON.stringify(corregido));
     cierto("y dice que el pago volvió a quedar por revisar", /volvió a quedar por revisar/.test(await mi.textContent("#msg")) && /por revisar/.test(await mi.textContent("#pago-estado")));
     igual("sin errores al corregir", miErr, []);
@@ -983,7 +1009,11 @@ const FILAS_FIDE = [
     console.log("   La acreditación");
     const filaAcr = (o) => Object.assign({ estado: "activa", torneos: [], condicion: [], comidas: [], acompanantes: 0, foto: "foto/x/f.png", pago_estado: "verificado", nacimiento: "1990-01-01", sexo: "f", hospedaje: false, parqueo: false }, o);
     const filasAcr = [filaAcr({ id: "a1", numero: 40, rol: "jugador", nombre: "Ana", apellidos: "Mora Solís", nombre_fide: "Mora Solis, Ana", torneos: ["A"], titulo: "WCM", pago_estado: "por_revisar" }),
-      filaAcr({ id: "a2", numero: 41, rol: "arbitro", nombre: "Rosa", apellidos: "Vega", parqueo: true, placa: "BCD123" })];
+      // El parqueo, con dos placas y apartado hoy (sea cual sea el día en que corre la prueba) y otro día.
+      filaAcr({ id: "a2", numero: 41, rol: "arbitro", nombre: "Rosa", apellidos: "Vega", parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: [HOY_CR, "2030-01-01"].sort() }),
+      filaAcr({ id: "a3", numero: 42, rol: "entrenador", nombre: "Juan", apellidos: "Solís", parqueo: true, placa: "JKL789", placa2: "XYZ321", parqueo_dias: [HOY_CR] }),
+      filaAcr({ id: "a4", numero: 43, rol: "acompanante", nombre: "Eva", apellidos: "Ríos", parqueo: true, placa: "QRS555", parqueo_dias: ["2030-01-01"] })];
+    let entradaPedida = [];
     const ac = await ctx.newPage();
     const acErr = []; ac.on("pageerror", (e) => acErr.push(e.message));
     let acreditado = null;
@@ -999,11 +1029,38 @@ const FILAS_FIDE = [
     await ac.route("**/rest/v1/rpc/metropolitano_acreditar", (r) => { acreditado = JSON.parse(r.request().postData());
       const x = filasAcr.find((f) => f.id === acreditado.p_id); x.acreditado_en = acreditado.p_llego ? "2026-12-26T13:30:00Z" : null;
       r.fulfill({ contentType: "application/json", body: JSON.stringify(x) }); });
+    // La entrada al parqueo, como la contesta metropolitano_parqueo_entrada: la primera placa entra;
+    // a Juan (otro celular de la entrada ya lo dejó pasar) la base le dice que ese cupo ya ingresó.
+    await ac.route("**/rest/v1/rpc/metropolitano_parqueo_entrada", (r) => {
+      const q = JSON.parse(r.request().postData()); entradaPedida.push(q.p_placa);
+      const base = { dia: HOY_CR, entro: HOY_CR + "T14:05:00Z" };
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(q.p_placa === "BCD123" ? Object.assign(base, { ok: true, estado: "entra", entro_placa: "BCD123" })
+        : Object.assign(base, { ok: false, estado: "ya_ingreso", entro_placa: "JKL789", error: "Ya ingresó ese cupo hoy, con la placa JKL789." })) }); });
     await ac.goto(BASE + "/metropolitano-acreditacion.html");
-    await ac.waitForFunction(() => /0 de 2/.test(document.getElementById("cifras").textContent), null, { timeout: 15000 });
+    await ac.waitForFunction(() => /0 de 4/.test(document.getElementById("cifras").textContent), null, { timeout: 15000 });
     await ac.fill("#buscar", "bcd 123");
     await ac.waitForSelector("#resultados li");
-    cierto("se busca por la placa, y la tarjeta dice el parqueo", /MET-0041 · Rosa Vega/.test(await ac.textContent("#resultados")) && /Parqueo para la placa BCD123/.test(await ac.textContent("#resultados")));
+    const tarjetaRosa = await ac.textContent("#resultados");
+    cierto("se busca por la placa, y la tarjeta dice las dos placas (un solo espacio) y los días, con hoy marcado", /MET-0041 · Rosa Vega/.test(tarjetaRosa)
+      && /placas BCD123 o MOT456 \(un solo espacio: entra un vehículo a la vez\)/.test(tarjetaRosa) && /\(hoy\)/.test(tarjetaRosa), tarjetaRosa);
+    cierto("hoy tiene el espacio: un botón por placa para anotar la entrada", (await ac.locator("[data-entra-placa]").evaluateAll((xs) => xs.map((x) => x.dataset.entraPlaca))).join() === "BCD123,MOT456");
+    await ac.click('[data-entra-placa="BCD123"]');
+    await ac.waitForFunction(() => /Entra al parqueo: placa BCD123/.test(document.getElementById("estado").textContent));
+    cierto("al entrar, la base lo anota y la tarjeta dice con qué placa entró hoy (sin más botones)", entradaPedida.join() === "BCD123"
+      && /Hoy ya entró con la placa BCD123/.test(await ac.textContent("#resultados")) && (await ac.locator("[data-entra-placa]").count()) === 0);
+    await ac.fill("#buscar", "MOT456");
+    await ac.waitForFunction(() => /Ya ingresó ese cupo hoy, con la placa BCD123/.test(document.getElementById("resultados").textContent));
+    cierto("si llega la otra placa, la tarjeta dice en grande que ese cupo ya ingresó hoy", /La placa MOT456 no tiene espacio hoy/.test(await ac.textContent("#resultados")));
+    await ac.fill("#buscar", "XYZ321");
+    await ac.waitForSelector('[data-entra-placa="XYZ321"]');
+    await ac.click('[data-entra-placa="XYZ321"]');
+    await ac.waitForSelector("dialog[open]", { timeout: 5000 });
+    cierto("si otro celular ya lo dejó pasar, la base contesta que ese cupo ya ingresó y sale el aviso que hay que cerrar", /Ese cupo ya ingresó hoy/.test(await ac.textContent("body"))
+      && /con la placa JKL789/.test(await ac.textContent("body")));
+    await ac.keyboard.press("Escape");
+    await ac.fill("#buscar", "QRS555");
+    await ac.waitForSelector("#resultados li");
+    cierto("quien no apartó hoy: lo dice y no hay botón", /Hoy no tiene el espacio apartado/.test(await ac.textContent("#resultados")) && (await ac.locator("[data-entra-placa]").count()) === 0);
     await ac.fill("#buscar", "");
     await ac.click("#escanear");
     await ac.waitForFunction(() => /Encontrado con el QR/.test(document.getElementById("estado").textContent), null, { timeout: 8000 });
@@ -1011,7 +1068,7 @@ const FILAS_FIDE = [
     await ac.click("#resultados button:has-text('Llegó')");
     await ac.waitForFunction(() => /✓ Llegó:/.test(document.getElementById("resultados").textContent));
     igual("«Llegó» lo anota la base", acreditado, { p_id: "a1", p_llego: true });
-    cierto("y cuenta quién llegó y quién falta", /1 de 2/.test(await ac.textContent("#cifras")) && /Árbitros: falta 1 de 1/.test(await ac.textContent("#faltan")));
+    cierto("y cuenta quién llegó y quién falta", /1 de 4/.test(await ac.textContent("#cifras")) && /Árbitros: falta 1 de 1/.test(await ac.textContent("#faltan")));
     igual("sin errores en la acreditación", acErr, []);
     await ac.close();
 
@@ -1278,7 +1335,7 @@ const FILAS_FIDE = [
     void s2;
     const fila = Object.assign({}, enviado, { id: "11111111-1111-1111-1111-111111111111", numero: 12, creado: "2026-11-04T15:00:00Z", clasico: "A", monto_usd: 87, monto_crc: 40020,
       comprobante: "comprobante/abcdef12/sinpe.png", foto: "foto/abcdef12/foto.png", pago_estado: "por_revisar", estado: "activa", club: "<b>Club</b>",
-      parqueo: true, placa: "BCD123", parqueo_usd: 10 });
+      parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"], parqueo_usd: 6.52 });
     let revisado = null;
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
@@ -1290,9 +1347,11 @@ const FILAS_FIDE = [
     await a.route("**/functions/v1/metropolitano-correo", (rt) => { reenvio = JSON.parse(rt.request().postData());
       rt.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, para: ["ana@ejemplo.com"] }) }); });
     let parqueoGuardado = null;
-    await a.route("**/rest/v1/rpc/metropolitano_parqueo_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_usd: 10, cupos: 1, activo: true, usados: 1 }) }));
+    // Los espacios apartados de cada día: con 1 por día, el 26 y el 28 se llenaron.
+    const porDia = [["2026-12-26", 1], ["2026-12-27", 0], ["2026-12-28", 1], ["2026-12-29", 0], ["2026-12-30", 0]].map(([dia, usados]) => ({ dia, usados }));
+    await a.route("**/rest/v1/rpc/metropolitano_parqueo_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_crc_dia: 1500, cupos: 1, activo: true, usados: 1, por_dia: porDia }) }));
     await a.route("**/rest/v1/rpc/metropolitano_parqueo_configurar", (r) => { parqueoGuardado = JSON.parse(r.request().postData());
-      r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_usd: parqueoGuardado.p_precio, cupos: parqueoGuardado.p_cupos, activo: parqueoGuardado.p_activo, usados: 1 }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_crc_dia: parqueoGuardado.p_precio_crc, cupos: parqueoGuardado.p_cupos, activo: parqueoGuardado.p_activo, usados: 1, por_dia: porDia }) }); });
     let codigosLista = [{ codigo: "MET-AAAA-BBBB", porcentaje: 100, nota: "Rifa de diciembre", creado: "2026-11-04T15:00:00Z", anulado: false, usado_por: fila.id, usado_en: "2026-11-04T16:00:00Z" }];
     let creados = null;
     await a.route("**/rest/v1/metropolitano_codigos**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(codigosLista) }));
@@ -1379,15 +1438,19 @@ const FILAS_FIDE = [
     await a.getByRole("button", { name: "Reenviar el correo", exact: true }).click();
     await a.waitForFunction(() => /se reenvió a ana@ejemplo\.com/.test(document.body.textContent));
     igual("«Reenviar el correo de confirmación» le pide a la función esa inscripción", reenvio, { accion: "reenviar", id: "11111111-1111-1111-1111-111111111111" });
-    await a.waitForFunction(() => /Lleno/.test(document.getElementById("parq-estado").textContent));
-    cierto("el parqueo dice cuántos espacios se tomaron y que ya está lleno", /Lleno: 1 de 1 espacios tomados/.test(await a.textContent("#parq-estado")), await a.textContent("#parq-estado"));
-    await a.fill("#parq-precio", "12.5"); await a.fill("#parq-cupos", "40");
+    await a.waitForFunction(() => document.querySelectorAll("#parq-dias li").length === 5);
+    cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
+      && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",
+      [await a.textContent("#parq-estado"), await a.locator("#parq-dias li").allTextContents()]);
+    cierto("la ficha dice las dos placas, los días y el monto", /Placas BCD123 o MOT456 \(un espacio\) · .*26.*28.* \(\$6\.52\)/.test(await a.textContent("#filas")));
+    await a.fill("#parq-precio", "2000"); await a.fill("#parq-cupos", "40");
     await a.click("#parq-guardar");
-    await a.waitForFunction(() => /quedan 39/.test(document.getElementById("parq-estado").textContent));
-    igual("guardar el parqueo manda el precio, los espacios y si se ofrece", parqueoGuardado, { p_precio: 12.5, p_cupos: 40, p_activo: true });
+    await a.waitForFunction(() => /40 espacios por día/.test(document.getElementById("parq-estado").textContent));
+    igual("guardar el parqueo manda el precio por día en colones, los espacios por día y si se ofrece", parqueoGuardado, { p_precio_crc: 2000, p_cupos: 40, p_activo: true });
     const [dpl] = await Promise.all([a.waitForEvent("download"), a.click("#parq-placas")]);
     const placasCsv = fs.readFileSync(await dpl.path(), "utf8");
-    cierto("la lista de placas para la entrada trae la placa con su inscripción", /^\uFEFF?Placa;Código;Apellidos/.test(placasCsv) && /BCD123;MET-0012;/.test(placasCsv), placasCsv.slice(0, 200));
+    cierto("la lista de placas para la entrada trae cada placa, con cuál comparte el espacio, sus días y su inscripción", /^\uFEFF?Placa;Comparte el espacio con la placa;Días;Código;Apellidos/.test(placasCsv)
+      && /BCD123;MOT456;[^;]*26[^;]*28[^;]*;MET-0012;/.test(placasCsv) && /MOT456;BCD123;[^;]*;MET-0012;/.test(placasCsv), placasCsv.slice(0, 300));
     cierto("los códigos dicen quién usó cada uno", /Usado por MET-0012 — Ana Mora Solis/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     await a.selectOption("#cod-pct", "20");
     await a.fill("#cod-cantidad", "3");

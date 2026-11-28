@@ -111,7 +111,18 @@
         Object.assign(campo("Dieta especial o alergias", entrada(id("dieta"), x.dieta, "text", 300)), { className: "sm:col-span-2" }));
       c.append(t, fila, gc);
     }
-    if (x.parqueo) c.append(campo("Placa del vehículo (parqueo)", Object.assign(entrada(id("placa"), x.placa, "text", 12), { autocapitalize: "characters", spellcheck: false })));
+    // El parqueo: las dos placas se corrigen; los días no (cambiarían el precio: con la organización).
+    if (x.parqueo) {
+      const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Parqueo";
+      const dias = document.createElement("p"); dias.className = "text-sm";
+      dias.textContent = "Días con el espacio apartado: " + (x.parqueo_dias || []).map((d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")
+        + ". Para cambiar los días, escribe a metropolitano@fcacostarica.com.";
+      const gp = document.createElement("div"); gp.className = "grid sm:grid-cols-2 gap-4";
+      gp.append(campo("Placa del vehículo *", Object.assign(entrada(id("placa"), x.placa, "text", 12), { autocapitalize: "characters", spellcheck: false })),
+        campo("Otra placa (opcional)", Object.assign(entrada(id("placa2"), x.placa2, "text", 12), { autocapitalize: "characters", spellcheck: false })));
+      const ay = document.createElement("p"); ay.className = "text-xs"; ay.textContent = "Es un solo espacio por día: entra un vehículo a la vez.";
+      c.append(t, dias, gp, ay);
+    }
     // Otra foto para el gafete.
     const df = document.createElement("div"); df.className = "space-y-1";
     // Tomarla con la cámara (js/camara-foto.js; si no se abre en la página, la del aparato) o elegir una guardada.
@@ -214,6 +225,7 @@
           x.comidas_desde = v("cdes"); x.comidas_hasta = v("chas"); x.dieta = v("dieta");
         }
         if (sec.querySelector('[id$="-placa"]')) x.placa = v("placa");
+        if (sec.querySelector('[id$="-placa2"]')) x.placa2 = v("placa2");
         const f = fotos.get(x.id);
         if (f) { msg.textContent = "Subiendo la foto…"; x.foto = await subir(f, "foto"); }
         personas.push(x);

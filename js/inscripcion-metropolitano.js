@@ -91,10 +91,16 @@
   /* ===================== Una persona: su tarjeta ===================== */
   let siguiente = 0;
   const personas = [];
-  /* El parqueo: si administración lo ofrece, su precio y cuántos espacios
-     quedan (metropolitano_parqueo_ver). Mientras no conteste, o si no se
-     ofrece o se llenó, no aparece. Lo cuenta y lo cobra la base. */
-  let PARQUEO = { disponible: false, precio_usd: null, quedan: null };
+  /* El parqueo: si administración lo ofrece, su precio por día en colones y
+     cuántos espacios quedan cada día (metropolitano_parqueo_ver: { disponible,
+     precio_crc_dia, dias: [{ dia, quedan }] }). Mientras no conteste, o si no
+     se ofrece o todos los días se llenaron, no aparece. Lo cuenta y lo cobra
+     la base. */
+  let PARQUEO = { disponible: false, precio_crc_dia: null, dias: [] };
+  // Cuántos espacios quedan un día (null: no se sabe, decide la base).
+  const quedanParqueo = (dia) => { const d = (PARQUEO.dias || []).find((x) => x.dia === dia); return d ? Number(d.quedan) : null; };
+  // «sáb 26 dic», en el idioma de la página.
+  const diaCorto = (d) => new Date(d + "T12:00:00-06:00").toLocaleDateString(LOCALES[idioma], { weekday: "short", day: "numeric", month: "short", timeZone: "America/Costa_Rica" });
   /* Las camas del hospedaje (metropolitano_hospedaje_ver): si administración
      puso un tope, cuántas quedan cada noche; con todas las noches del torneo
      llenas, deja de ofrecerse. Sin respuesta, se ofrece y decide la base. */
@@ -134,6 +140,15 @@
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1"><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
         <div data-paso="1" class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
+        <!-- Condición y accesibilidad: al principio del paso 1 (lo pidió el dueño, 27/11/2026), para
+             que quien la necesita la diga antes de todo lo demás. -->
+        <details data-paso="1" data-plegable-condicion class="metro-plegable space-y-2"><summary><span>Condición y accesibilidad</span> <span data-resumen-condicion class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="sordo" class="mt-1"> <span>Atleta sordo (opta por el premio de mejor atleta sordo del Metropolitano B)</span></label>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="ciego" class="mt-1"> <span>Atleta ciego o de baja visión (opta por el premio de mejor atleta ciego o de baja visión)</span></label>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="silla" class="mt-1"> <span>Usa silla de ruedas o necesita una mesa accesible</span></label>
+          <p data-aviso-condicion class="hidden text-xs text-brand-600 dark:text-brand-300">Para optar por esos premios hay que estar validado antes por la asociación: sordos, adas.costarica@gmail.com (8333-2510, solo texto o video en LESCO); ciegos y baja visión, ADAES, adaescr@gmail.com (6021-0579).</p>
+          <div><label for="${id("acc")}" class="block text-sm font-semibold mb-1">¿Algo más que necesite? (tablero para ciegos, intérprete, otra)</label><input id="${id("acc")}" data-campo data-c="accesibilidad" maxlength="300"></div>
+        </details>
 
         <div data-paso="1" data-bloque-fide class="space-y-3">
           <p class="font-semibold" data-fide-pregunta>ID FIDE</p>
@@ -294,24 +309,25 @@
           <label class="flex items-start gap-3 text-sm font-semibold"><input type="checkbox" data-c="acepta_hospedaje" class="mt-1 h-4 w-4 shrink-0"> <span><span data-acepto-hospedaje data-no-traducir></span>${AST}</span></label>
         </div>
 
-        <!-- El parqueo: solo si administración lo ofrece y quedan espacios
-             (metropolitano_parqueo_ver); lleno, no se muestra. -->
+        <!-- El parqueo: solo si administración lo ofrece y queda algún día con
+             espacio (metropolitano_parqueo_ver). Se aparta por día: se marcan
+             los días que lo usa (un día lleno no se puede marcar) y hasta dos
+             placas, que comparten el mismo espacio. -->
         <div data-paso="3" data-caja-parqueo class="hidden space-y-2">
           <p class="font-semibold"><span aria-hidden="true">🚗 </span>Parqueo</p>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="parqueo" class="mt-1 h-4 w-4 shrink-0"> <span>Necesita parqueo en el Estadio Nacional <span data-parqueo-precio></span></span></label>
-          <div data-caja-placa class="hidden space-y-1">
-            <div class="max-w-xs"><label for="${id("placa")}" class="block text-sm font-semibold mb-1">Placa del vehículo${AST}</label><input id="${id("placa")}" data-campo data-c="placa" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BCD123" aria-describedby="${id("placa-ayuda")}"></div>
-            <p id="${id("placa-ayuda")}" class="text-xs text-brand-600 dark:text-brand-300">Solo entra el vehículo de esta placa, y es un espacio por vehículo: si vienen juntos, lo pide una sola persona. Se paga con la inscripción.</p>
+          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="parqueo" class="mt-1 h-4 w-4 shrink-0"> <span>Necesita parqueo en el Estadio Nacional, para carro o moto <span data-parqueo-precio></span></span></label>
+          <div data-caja-placa class="hidden space-y-3">
+            <fieldset><legend class="text-sm font-semibold">¿Qué días lo usa?${AST}</legend>
+              <p class="text-xs text-brand-600 dark:text-brand-300">El espacio queda apartado solo los días que marques, y se cobra por día.</p>
+              <div data-parqueo-dias class="mt-1 flex flex-wrap gap-x-4 gap-y-2"></div>
+            </fieldset>
+            <div class="grid sm:grid-cols-2 gap-3 max-w-lg">
+              <div><label for="${id("placa")}" class="block text-sm font-semibold mb-1">Placa del vehículo${AST}</label><input id="${id("placa")}" data-campo data-c="placa" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BCD123" aria-describedby="${id("placa-ayuda")}"></div>
+              <div><label for="${id("placa2")}" class="block text-sm font-semibold mb-1">Otra placa (si a veces viene en otro vehículo)</label><input id="${id("placa2")}" data-campo data-c="placa2" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MOT456" aria-describedby="${id("placa-ayuda")}"></div>
+            </div>
+            <p id="${id("placa-ayuda")}" class="text-xs text-brand-600 dark:text-brand-300">Es un solo espacio por día: entra un vehículo a la vez. Si un día ya entró con una de las placas, ese día el espacio cuenta como usado. Se paga con la inscripción.</p>
           </div>
         </div>
-
-        <details data-paso="3" data-plegable-condicion class="metro-plegable space-y-2"><summary><span>Condición y accesibilidad</span> <span data-resumen-condicion class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="sordo" class="mt-1"> <span>Atleta sordo (opta por el premio de mejor atleta sordo del Metropolitano B)</span></label>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="ciego" class="mt-1"> <span>Atleta ciego o de baja visión (opta por el premio de mejor atleta ciego o de baja visión)</span></label>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-condicion value="silla" class="mt-1"> <span>Usa silla de ruedas o necesita una mesa accesible</span></label>
-          <p data-aviso-condicion class="hidden text-xs text-brand-600 dark:text-brand-300">Para optar por esos premios hay que estar validado antes por la asociación: sordos, adas.costarica@gmail.com (8333-2510, solo texto o video en LESCO); ciegos y baja visión, ADAES, adaescr@gmail.com (6021-0579).</p>
-          <div><label for="${id("acc")}" class="block text-sm font-semibold mb-1">¿Algo más que necesite? (tablero para ciegos, intérprete, otra)</label><input id="${id("acc")}" data-campo data-c="accesibilidad" maxlength="300"></div>
-        </details>
 
         <div data-paso="1" class="space-y-2">
           <p class="font-semibold">Foto tamaño pasaporte${AST}</p>
@@ -415,8 +431,41 @@
     const parquea = () => PARQUEO.disponible && c("parqueo").checked;
     // La placa como la guarda la base: sin espacios ni guiones, en mayúscula.
     const placa = () => v("placa").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    // La otra placa (opcional); igual a la primera, es como si no estuviera.
+    const placa2 = () => { const p2 = v("placa2").toUpperCase().replace(/[^A-Z0-9]/g, ""); return p2 && p2 !== placa() ? p2 : ""; };
+    // Los días marcados, en orden.
+    const parqueoDias = () => (parquea() ? [...el.querySelectorAll("[data-parqueo-dia]:checked")].map((x) => x.value).sort() : []);
     yo.parquea = parquea;
     yo.placa = placa;
+    yo.placa2 = placa2;
+    yo.parqueoDias = parqueoDias;
+    yo.diasMarcados = [];   // del borrador, hasta que se pintan las casillas
+    /* Una casilla por día del torneo, con lo que queda ese día; un día lleno
+       no se puede marcar. Se vuelven a pintar solo si cambia lo que muestran
+       (el idioma o lo que queda), y lo marcado se conserva. */
+    let claveDias = "";
+    function pintarDiasParqueo() {
+      const caja = q("[data-parqueo-dias]");
+      const clave = idioma + "|" + JSON.stringify(PARQUEO.dias || []);
+      const marcados = caja.childElementCount ? [...caja.querySelectorAll("[data-parqueo-dia]:checked")].map((x) => x.value) : yo.diasMarcados;
+      if (clave === claveDias) return;
+      claveDias = clave;
+      caja.textContent = "";
+      R.DIAS_PARQUEO.forEach((dia) => {
+        const quedan = quedanParqueo(dia), lleno = quedan === 0;
+        const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = dia; cb.dataset.parqueoDia = ""; cb.className = "h-4 w-4";
+        cb.checked = !lleno && marcados.includes(dia); cb.disabled = lleno;
+        const t = document.createElement("span"); t.textContent = diaCorto(dia); t.dataset.noTraducir = ""; t.lang = idioma;
+        l.append(cb, t);
+        if (lleno || (quedan != null && quedan <= 20)) {
+          const s = document.createElement("span"); s.className = "text-xs font-semibold " + (lleno ? ROJO : "text-brand-600 dark:text-brand-300");
+          s.textContent = lleno ? "(lleno)" : quedan === 1 ? "(queda 1)" : "(quedan " + quedan + ")";
+          l.append(s);
+        }
+        caja.append(l);
+      });
+    }
     const v = (n) => { const x = c(n); return x ? String(x.value || "").trim() : ""; };
     yo.v = v;
     // Menor de edad y «Es la misma persona responsable» marcado.
@@ -769,8 +818,9 @@
       q("[data-caja-parqueo]").classList.toggle("hidden", !PARQUEO.disponible);
       if (!PARQUEO.disponible) c("parqueo").checked = false;
       q("[data-parqueo-precio]").textContent = PARQUEO.disponible
-        ? "(" + (Number(PARQUEO.precio_usd) > 0 ? R.dinero(Number(PARQUEO.precio_usd)) : "sin costo") + (PARQUEO.quedan != null && PARQUEO.quedan <= 20 ? "; quedan " + PARQUEO.quedan : "") + ")" : "";
+        ? "(" + (Number(PARQUEO.precio_crc_dia) > 0 ? R.colones(Number(PARQUEO.precio_crc_dia)) + " por día" : "sin costo") + ")" : "";
       q("[data-caja-placa]").classList.toggle("hidden", !parquea());
+      pintarDiasParqueo();
       // Las condiciones del hospedaje: a quien lo pide y al titulado invitado
       // (a él la ropa de cama se la da la organización).
       const conCondiciones = hospeda() || tit;
@@ -963,10 +1013,14 @@
         alim: (el.querySelector('input[name="' + k + '-alim"]:checked') || {}).value || "", verMenu: verMenu(),
         menu: Object.assign({}, yo.menuElegido, eleccion()),
         campos, acomp: yo.acompanantes(), codigo: yo.codigo, buscar: buscarEl.value, sinNombre: sinResultadoPorNombre,
+        parqueoDias: [...el.querySelectorAll("[data-parqueo-dia]:checked")].map((x) => x.value),
       };
     };
     yo.restaurar = (e) => {
       const marcar = (nombre, valor) => { const r = el.querySelector('input[name="' + k + "-" + nombre + '"][value="' + valor + '"]'); if (r) r.checked = true; };
+      // Los días del parqueo: si las casillas ya están, se marcan; si no, al pintarlas.
+      yo.diasMarcados = Array.isArray(e.parqueoDias) ? e.parqueoDias.filter((d) => R.DIAS_PARQUEO.includes(d)) : [];
+      el.querySelectorAll("[data-parqueo-dia]").forEach((x) => { x.checked = !x.disabled && yo.diasMarcados.includes(x.value); });
       if (roles.includes(e.rol)) selRol.value = e.rol;
       marcar("origen", e.origen === "fuera" ? "fuera" : "cr");
       marcar("fide", e.fide === "no" ? "no" : "si");
@@ -1039,7 +1093,9 @@
       if (alim() === "si") costoComidas().faltan.forEach((cm) => falta(q('[data-menus] [data-menu-comida="' + cm + '"] input') || q("[data-menus]"),
         { desayuno: "Elige el plato del desayuno y quién lo prepara.", almuerzo: "Elige el plato del almuerzo y quién lo prepara.", cena: "Elige el plato de la cena y quién lo prepara." }[cm]));
       if (!yo.foto) falta(inFoto, "Falta la foto tamaño pasaporte.");
+      if (parquea() && !parqueoDias().length) falta(q("[data-parqueo-dia]:not(:disabled)") || c("parqueo"), "Marca qué días usa el parqueo.");
       if (parquea() && !/^[A-Z0-9]{2,10}$/.test(placa())) falta(c("placa"), "Falta la placa del vehículo para el parqueo (de 2 a 10 letras y números).");
+      if (parquea() && v("placa2") && !/^[A-Z0-9]{2,10}$/.test(v("placa2").toUpperCase().replace(/[^A-Z0-9]/g, ""))) falta(c("placa2"), "Revisa la otra placa (de 2 a 10 letras y números).");
       if (esTitulado() && !deAfuera() && (!v("llegada") || !v("salida") || v("salida") <= v("llegada"))) {
         falta(c("llegada"), "Faltan el día en que llega al Estadio Nacional y el día en que sale (después del de llegada).");
       }
@@ -1073,12 +1129,12 @@
         alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? v("comidas_desde") : null, comidas_hasta: comidas().length ? v("comidas_hasta") : null,
         menu: comidas().length ? eleccion() : null, tal_vez: talVez(),
         dieta: alim() === "si" ? v("dieta") : "", condicion: condicion(), accesibilidad: v("accesibilidad"),
-        parqueo: parquea(), placa: parquea() ? placa() : null,
+        parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
       };
       const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(),
         descuento: yo.codigo && !esTitulado() ? yo.codigo.porcentaje : 0,
-        parqueo: parquea() ? Number(PARQUEO.precio_usd) || 0 : 0, placa: parquea() ? placa() : "",
+        parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length, placa: parquea() ? placa() : "",
         comidas: esTitulado() ? [] : costoComidas().lineas });
       const conCodigo = !!yo.codigo && rol === "jugador" && datos.torneos.length > 0 && !esTitulado();
       datos.codigo = conCodigo ? yo.codigo.codigo : null;
@@ -1298,12 +1354,19 @@
       r.errores.forEach(([campo, t]) => errores.push([campo, quien + t, t]));
       return Object.assign({ p }, r);
     });
-    // El parqueo del envío: una placa es un espacio, y no más de los que quedan.
+    // El parqueo del envío: ninguna placa en dos personas (las dos de cada una
+    // cuentan), y cada día no más espacios de los que quedan ese día.
     const conParqueo = lista.filter((x) => x.datos.parqueo);
-    const placas = conParqueo.map((x) => x.datos.placa);
-    const repetida = placas.find((pl, i) => pl && placas.indexOf(pl) !== i);
-    if (repetida) errores.push([conParqueo[placas.lastIndexOf(repetida)].p.el.querySelector('[data-c="placa"]'), "La placa " + repetida + " está dos veces: es un espacio por vehículo, que lo pida una sola persona."]);
-    if (PARQUEO.quedan != null && conParqueo.length > PARQUEO.quedan) errores.push([conParqueo[0].p.el.querySelector('[data-c="parqueo"]'), "Solo quedan " + PARQUEO.quedan + " espacios de parqueo y esta inscripción pide " + conParqueo.length + "."]);
+    const placas = [];
+    conParqueo.forEach((x) => [["placa", x.datos.placa], ["placa2", x.datos.placa2]].forEach(([campo, pl]) => { if (pl) placas.push({ pl, campo, p: x.p }); }));
+    const repetida = placas.find((a, i) => placas.findIndex((b) => b.pl === a.pl) !== i);
+    if (repetida) errores.push([repetida.p.el.querySelector('[data-c="' + repetida.campo + '"]'), "La placa " + repetida.pl + " está dos veces: es un espacio por vehículo, que lo pida una sola persona."]);
+    R.DIAS_PARQUEO.forEach((dia) => {
+      const piden = conParqueo.filter((x) => x.datos.parqueo_dias.includes(dia));
+      const quedan = quedanParqueo(dia);
+      if (quedan != null && piden.length > quedan) errores.push([piden[0].p.el.querySelector('[data-parqueo-dia][value="' + dia + '"]'),
+        "Solo quedan " + quedan + " espacios de parqueo el " + fechaLarga(dia) + " y esta inscripción pide " + piden.length + "."]);
+    });
     const t = totales();
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
@@ -1592,7 +1655,7 @@
     if (!p.titulado() && d.tal_vez) filas.push(["Podría necesitar", d.tal_vez.comidas.join(", ") + " del " + fechaLarga(d.tal_vez.desde) + " al " + fechaLarga(d.tal_vez.hasta)]);
     if (d.provincia) filas.push(["Viene de", d.canton + ", " + d.provincia]);
     if (d.viaje && p.deAfuera()) filas.push(["Viaje", [d.viaje.llegada && "llega el " + fechaLarga(d.viaje.llegada), d.viaje.salida && "sale el " + fechaLarga(d.viaje.salida), R.MEDIOS[d.viaje.medio], d.viaje.vuelo].filter(Boolean).join(" · ")]);
-    if (d.parqueo) filas.push(["Parqueo", "Para el vehículo de placa " + d.placa]);
+    if (d.parqueo) filas.push(["Parqueo", "Para el vehículo de placa " + d.placa + (d.placa2 ? " o el de placa " + d.placa2 : "") + ", los días " + d.parqueo_dias.map(diaCorto).join(", ")]);
     if (d.acepta_hospedaje) filas.push(["Condiciones del hospedaje", "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale" + (p.titulado() ? "" : "; trae la ropa de cama (no hay sábanas ni cortinas)")]);
     if (d.condicion.length || d.accesibilidad) filas.push(["Condición", [...d.condicion.map((c) => ({ sordo: "atleta sordo", ciego: "atleta ciego o de baja visión", silla: "silla de ruedas" })[c]), d.accesibilidad].filter(Boolean).join(", ")]);
     filas.push(["Publicidad", d.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"]);
