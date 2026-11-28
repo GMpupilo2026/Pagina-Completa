@@ -1132,7 +1132,7 @@
         parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
       };
-      const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(),
+      const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
         descuento: yo.codigo && !esTitulado() ? yo.codigo.porcentaje : 0,
         parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length, placa: parquea() ? placa() : "",
         comidas: esTitulado() ? [] : costoComidas().lineas });
@@ -1223,7 +1223,8 @@
     });
     usd = Math.round(usd * 100) / 100;
     iva = Math.round(iva * 100) / 100;
-    if (iva > 0) lineas.push("IVA del 13 % (factura electrónica): " + R.dinero(iva));
+    if (pctExoneracion() === 100 && usd > 0) lineas.push("IVA: exonerado (100 %), con el documento adjunto");
+    else if (iva > 0) lineas.push("IVA del 13 % (factura electrónica)" + (pctExoneracion() ? ", con el " + pctExoneracion() + " % exonerado" : "") + ": " + R.dinero(iva));
     const crc = Math.round(usd * R.TIPO_CAMBIO);
     const caja = $("total"); caja.textContent = "";
     const ul = document.createElement("ul"); ul.className = "text-sm space-y-1";
@@ -1301,13 +1302,34 @@
   $("fac_tipo").addEventListener("change", tipoFactura);
   tipoFactura();
   $("quiere-factura").addEventListener("change", () => { $("caja-factura").classList.toggle("hidden", !quiereFactura()); totales(); });
-  const datosFactura = () => ({
+  /* La exoneración del IVA: sus datos y el documento (se sube al mandar, a
+     documento/…, y la base comprueba que exista). Con ella el IVA baja en su
+     porcentaje: con el 100 %, no se cobra. */
+  let docExoneracion = null;   // { archivo, ruta }
+  const exonerado = () => quiereFactura() && $("fac_exonerado").checked;
+  const pctExoneracion = () => { const n = Number($("fac_exo_pct").value); return exonerado() && Number.isInteger(n) && n >= 1 && n <= 100 ? n : 0; };
+  $("fac_exonerado").addEventListener("change", () => { $("caja-exoneracion").classList.toggle("hidden", !$("fac_exonerado").checked); totales(); });
+  $("fac_exo_pct").addEventListener("input", () => totales());
+  $("fac_exo_fecha").max = hoy;
+  $("fac_exo_doc").addEventListener("change", () => {
+    const a = $("fac_exo_doc").files[0];
+    $("fac_exo_doc").value = "";
+    if (!a) return;
+    if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { $("fac_exo_estado").textContent = "«" + a.name + "» no sirve: adjunta un PDF o una foto."; return; }
+    docExoneracion = { archivo: a, ruta: null };
+    $("fac_exo_estado").textContent = "Adjunta: " + a.name;
+  });
+  const datosFactura = () => Object.assign({
     tipo: $("fac_tipo").value, identificacion: $("fac_id").value.replace(/[\s-]/g, ""), nombre: $("fac_nombre").value.trim(),
     comercial: $("fac_comercial").value.trim(), correo: $("fac_correo").value.trim(), correo_copia: $("fac_copia").value.trim(),
     telefono: $("fac_tel").value.trim(), actividad: $("fac_actividad").value.trim(),
     provincia: $("fac_tipo").value === "extranjero" ? "" : $("fac_provincia").value, canton: $("fac_tipo").value === "extranjero" ? "" : $("fac_canton").value,
     distrito: $("fac_tipo").value === "extranjero" ? "" : $("fac_distrito").value, senas: $("fac_tipo").value === "extranjero" ? "" : $("fac_senas").value.trim(),
-  });
+    exonerado: exonerado(),
+  }, exonerado() ? { exoneracion: {
+    numero: $("fac_exo_numero").value.trim(), institucion: $("fac_exo_institucion").value.trim(), ley: $("fac_exo_ley").value.trim(),
+    fecha: $("fac_exo_fecha").value, porcentaje: String(pctExoneracion() || $("fac_exo_pct").value), documento: docExoneracion && docExoneracion.ruta,
+  } } : {});
   // Lo mismo que revisa interno.metropolitano_factura(), dicho antes de mandar.
   function erroresFactura() {
     const f = datosFactura(), T = R.FACTURA_TIPOS[f.tipo], e = [];
@@ -1320,6 +1342,15 @@
     if (f.telefono && !/^\d{8,15}$/.test(f.telefono.replace(/\D/g, ""))) e.push([$("fac_tel"), "Factura: revisa el teléfono."]);
     if (f.actividad && !/^[0-9.]{4,10}$/.test(f.actividad)) e.push([$("fac_actividad"), "Factura: revisa el código de actividad económica."]);
     if (f.tipo !== "extranjero" && (!f.provincia || !f.canton || !f.distrito || !f.senas)) e.push([$("fac_provincia"), "Factura: falta la dirección (provincia, cantón, distrito y otras señas)."]);
+    if (f.exonerado) {
+      const x = f.exoneracion;
+      if (x.numero.length < 3) e.push([$("fac_exo_numero"), "Exoneración: falta el número del documento."]);
+      if (x.institucion.length < 3) e.push([$("fac_exo_institucion"), "Exoneración: falta la institución que la emitió."]);
+      if (x.ley.length < 3) e.push([$("fac_exo_ley"), "Exoneración: falta la ley o norma que la autoriza."]);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(x.fecha) || x.fecha > hoy) e.push([$("fac_exo_fecha"), "Exoneración: revisa la fecha de emisión."]);
+      if (!pctExoneracion()) e.push([$("fac_exo_pct"), "Exoneración: el porcentaje exonerado va de 1 a 100."]);
+      if (!docExoneracion) e.push([$("fac_exo_doc"), "Exoneración: falta adjuntar el documento, como lo pide la ley."]);
+    }
     return e;
   }
 
@@ -1542,7 +1573,9 @@
      comprobante), por si se cierra la página o se acaba la batería. Al volver,
      se ofrece seguir donde quedó. Se borra al mandar la inscripción. */
   const CLAVE_BORRADOR = "metro_borrador_v1";
-  const FACTURA_CAMPOS = ["fac_tipo", "fac_id", "fac_nombre", "fac_comercial", "fac_correo", "fac_copia", "fac_tel", "fac_actividad", "fac_provincia", "fac_canton", "fac_distrito", "fac_senas"];
+  // (los datos de la exoneración se guardan; el documento no, como las fotos)
+  const FACTURA_CAMPOS = ["fac_tipo", "fac_id", "fac_nombre", "fac_comercial", "fac_correo", "fac_copia", "fac_tel", "fac_actividad", "fac_provincia", "fac_canton", "fac_distrito", "fac_senas",
+    "fac_exo_numero", "fac_exo_institucion", "fac_exo_ley", "fac_exo_fecha", "fac_exo_pct"];
   let borradorEnEspera = false, enviada = false, esperaGuardar = null;
   function guardarBorrador() {
     if (borradorEnEspera || enviada || !personas.length) return;
@@ -1551,6 +1584,7 @@
     if (!algo) return;
     const fac = {};
     FACTURA_CAMPOS.forEach((id) => { fac[id] = $(id).value; });
+    fac.exonerado = $("fac_exonerado").checked;
     try {
       localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
         v: 1, guardado: new Date().toISOString(), modo: esGrupo() ? "grupo" : "individual", delegacion: $("delegacion").value,
@@ -1592,6 +1626,8 @@
     });
     // Lo opcional de la factura viene plegado: se abre si ya tenía algo.
     if (["fac_comercial", "fac_copia", "fac_tel", "fac_actividad"].some((id) => fac[id])) $("fac_mas").open = true;
+    $("fac_exonerado").checked = !!fac.exonerado;
+    $("caja-exoneracion").classList.toggle("hidden", !fac.exonerado);
     if (b.metodo && R.METODOS[b.metodo]) { metodo = b.metodo; totales(); const m = document.querySelector('input[name="metodo"][value="' + b.metodo + '"]'); if (m) m.checked = true; }
     personas.forEach((p) => p.recalcular());
   }
@@ -1707,12 +1743,17 @@
     const t = document.createElement("p"); t.className = "font-bold mt-2";
     t.textContent = envio.total.usd === 0 ? "Total: sin costo" : "Total: " + R.dinero(envio.total.usd) + (R.METODOS[metodo].moneda === "CRC" ? " = " + R.colones(envio.total.crc) : "") + " por " + R.METODOS[metodo].nombre;
     tot.append(t);
-    if (envio.total.iva > 0) {
+    if (quiereFactura() && envio.total.usd > 0) {
       const f = datosFactura(), T = R.FACTURA_TIPOS[f.tipo];
       const fp = document.createElement("p"); fp.className = "mt-2";
       fp.textContent = "Factura electrónica a nombre de " + f.nombre + " (" + T.nombre + " " + f.identificacion + "), a " + f.correo
         + (f.tipo !== "extranjero" ? ". Dirección: " + [f.distrito, f.canton, f.provincia].join(", ") + ", " + f.senas : "") + ".";
       tot.append(fp);
+      if (f.exonerado) {
+        const fe = document.createElement("p");
+        fe.textContent = "Exoneración del IVA del " + f.exoneracion.porcentaje + " %: documento " + f.exoneracion.numero + " de " + f.exoneracion.institucion + " (" + f.exoneracion.ley + "), del " + fechaLarga(f.exoneracion.fecha) + ".";
+        tot.append(fe);
+      }
     }
     $("resumen").focus();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1772,6 +1813,8 @@
       }
       let rutaComp = null;
       if (envio.total.usd > 0) { msg.textContent = "Subiendo el comprobante…"; rutaComp = await subir(comprobante, "comprobante"); }
+      // El documento de la exoneración del IVA (la ruta va en factura.exoneracion.documento).
+      if (envio.total.usd > 0 && exonerado() && docExoneracion) { msg.textContent = "Subiendo la exoneración…"; await subir(docExoneracion, "documento"); }
       msg.textContent = "Enviando la inscripción…";
       const p = {
         modo: esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
