@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261128045912
+# al-dia-con: 20261128052145
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -5951,7 +5951,7 @@ cron  cobros-recordatorios  30 12 * * *
 cron  cobros-recordatorios-programados  */5 * * * *
 cron  elo-fide-nacional  10 9 * * *
 cron  informes-a-encargados  0 * * * *
-cron  jdn-2027-diario  0 23 * * *
+cron  jdn-2027-diario  0 14-23 * * *
 cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
