@@ -2650,6 +2650,42 @@ deshecha: con un espacio por día, el 27 y el 28 se llenaron y los demás no;
 la primera placa entró, la misma volvió a entrar y la otra recibió «Ya ingresó
 ese cupo hoy». Se rompió a propósito el bloqueo del día lleno, y saltó.
 
+#### La factura de quien está exonerado del IVA
+
+Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está
+exonerado debe adjuntar la exoneración según la ley». Y su decisión: con la
+exoneración adjunta **no se cobra el IVA** (o solo la parte que no cubre), y
+administración revisa el documento al verificar el pago; si no vale, rechaza
+el pago como siempre (`20261128040536_metropolitano_factura_exoneracion.sql`).
+
+- En los datos de la factura, «Estoy exonerado del IVA» abre lo que lleva una
+  factura exonerada: el número del documento de exoneración, la institución
+  que la emitió, la ley o norma que la autoriza, la fecha de emisión (no en el
+  futuro), el porcentaje exonerado (de 1 a 100; 100 por defecto) y **el
+  documento mismo** (PDF o foto). Sin el documento no avanza ni la página ni la
+  base (`interno.metropolitano_factura`, que comprueba que el archivo exista).
+- El documento se sube al mandar a `documento/…` del bucket privado (la
+  carpeta que ya recibe los tiquetes y pasaportes: no hizo falta tocar los
+  permisos del almacenamiento) y queda en `factura.exoneracion`, con sus datos.
+- **El IVA baja en el porcentaje**: `round(base × 0,13 × (100 − %) / 100, 2)`,
+  persona por persona, igual en `R.precio()` (`exoneracion`) y en
+  `metropolitano_inscribir()`. En la página la cuenta va **en céntimos
+  enteros**: en coma flotante, 75 × 0,13 × 50 % = 4,875 redondeaba a 4,87 y la
+  base (decimal exacto) a 4,88. El total dice «IVA: exonerado (100 %)» o el
+  IVA que queda con su porcentaje.
+- Administración ve la exoneración en la ficha («⚠ Revisar antes de verificar
+  el pago»), el documento en la columna de archivos y sus datos en el Excel.
+  La política de privacidad dice que se guardan los datos y el documento.
+- El borrador guarda los datos de la exoneración, no el documento (como las
+  fotos).
+
+`verificar-metropolitano.js` prueba las cuentas (100 %, 50 %, sin
+exoneración), que los campos aparezcan al marcarla, que sin datos ni
+documento no avance y diga cada cosa, el total sin IVA, el resumen y lo que se
+manda (con el documento ya subido). La migración se probó en la base dentro
+de una transacción deshecha: sin datos, sin documento o con el 150 %, la base
+no la acepta. Se rompió a propósito la exigencia del documento, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

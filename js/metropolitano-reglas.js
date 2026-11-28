@@ -225,7 +225,13 @@
     // Con factura electrónica, el IVA lo asume quien se inscribe (lo decidió
     // la FCA): el 13 % sobre lo de esta persona, redondeado a céntimos.
     const subtotal = total;
-    const iva = o.factura && subtotal > 0 ? redondear(subtotal * IVA) : 0;
+    // Con una exoneración del IVA adjunta (`exoneracion`, el porcentaje de 1 a
+    // 100), el IVA baja en ese porcentaje: con el 100 %, no se cobra. La misma
+    // cuenta que metropolitano_inscribir(): round(base × 0,13 × (100 − %) / 100, 2).
+    // En céntimos enteros: 45 × 0,13 × 50 % = 2,925 en coma flotante redondea a
+    // 2,92, y la base (decimal exacto) a 2,93.
+    const exo = Math.min(100, Math.max(0, Math.round(Number(o.exoneracion) || 0)));
+    const iva = o.factura && subtotal > 0 ? Math.round(Math.round(subtotal * 100) * Math.round(IVA * 100) * (100 - exo) / 10000) / 100 : 0;
     total = redondear(subtotal + iva);
     const M = METODOS[metodo] || METODOS.dolares;
     if (metodo === "paypal") avisos.push("El monto de PayPal ya trae su comisión, como dicen las bases.");

@@ -160,6 +160,9 @@
       ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
         x.factura.correo, x.factura.correo_copia, x.factura.telefono, x.factura.actividad && "actividad " + x.factura.actividad,
         [x.factura.distrito, x.factura.canton, x.factura.provincia].filter(Boolean).join(", "), x.factura.senas].filter(Boolean).join(" · ")],
+      // La exoneración del IVA: revisarla (el documento está en la columna de archivos) antes de verificar el pago.
+      ["Exoneración del IVA", x.factura && x.factura.exoneracion && "⚠ Revisar antes de verificar el pago: " + x.factura.exoneracion.porcentaje + " % · documento " + x.factura.exoneracion.numero
+        + " · " + x.factura.exoneracion.institucion + " · " + x.factura.exoneracion.ley + " · emitida el " + window.HoraCR.fecha(x.factura.exoneracion.fecha)],
       ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
       ["Se inscribió", window.HoraCR.fechaHora(x.creado)],
       ["Correo de confirmación", estadoCorreo(x)],
@@ -229,6 +232,8 @@
       // Los titulados de afuera: la foto del tiquete aéreo y la del pasaporte.
       if (x.tiquete) archivos.append(window.Adjuntos.celda([x.tiquete], bajar, x.nombre + " " + x.apellidos, "tiquete"));
       if (x.pasaporte) archivos.append(window.Adjuntos.celda([x.pasaporte], bajar, x.nombre + " " + x.apellidos, "pasaporte"));
+      // El documento de la exoneración del IVA (va con la factura, en quien mandó la inscripción).
+      if (x.factura && x.factura.exoneracion && x.factura.exoneracion.documento) archivos.append(window.Adjuntos.celda([x.factura.exoneracion.documento], bajar, x.nombre + " " + x.apellidos, "exoneración"));
       const gaf = document.createElement("button"); gaf.type = "button"; gaf.className = "text-xs underline mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
       gaf.textContent = "⬇ Gafete (PDF)"; gaf.addEventListener("click", () => gafete(x, gaf));
       celda(tr, [archivos, gaf]);
@@ -290,9 +295,11 @@
 
   // Los datos de la factura electrónica, una columna por cada uno (los del receptor de Hacienda).
   const FACTURA_CSV = ["Factura: tipo de identificación", "Factura: identificación", "Factura: nombre o razón social", "Factura: nombre comercial",
-    "Factura: correo", "Factura: correo de copia", "Factura: teléfono", "Factura: actividad económica", "Factura: provincia", "Factura: cantón", "Factura: distrito", "Factura: otras señas"];
-  const facturaCsv = (f) => (!f ? FACTURA_CSV.map(() => "")
-    : [(R.FACTURA_TIPOS[f.tipo] || {}).nombre || f.tipo, f.identificacion, f.nombre, f.comercial, f.correo, f.correo_copia, f.telefono, f.actividad, f.provincia, f.canton, f.distrito, f.senas]);
+    "Factura: correo", "Factura: correo de copia", "Factura: teléfono", "Factura: actividad económica", "Factura: provincia", "Factura: cantón", "Factura: distrito", "Factura: otras señas",
+    "Exoneración: porcentaje", "Exoneración: número", "Exoneración: institución", "Exoneración: ley o norma", "Exoneración: fecha de emisión"];
+  const facturaCsv = (f) => { const e = (f && f.exoneracion) || {}; return !f ? FACTURA_CSV.map(() => "")
+    : [(R.FACTURA_TIPOS[f.tipo] || {}).nombre || f.tipo, f.identificacion, f.nombre, f.comercial, f.correo, f.correo_copia, f.telefono, f.actividad, f.provincia, f.canton, f.distrito, f.senas,
+      e.porcentaje, e.numero, e.institucion, e.ley, e.fecha]; };
 
   // CSV con punto y coma y BOM: lo que Excel en español abre de un doble clic.
   function csv(cabeza, cuerpo, nombre) {

@@ -136,6 +136,9 @@ igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dol
 igual("código del 20 % sobre A + blitz: 87 − 17,40", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 20 }).usd, 69.6);
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
 cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
+igual("exonerado del IVA: al 100 % no se cobra, y a medias baja en su porcentaje (en céntimos, como la base: 75 × 0,13 × 50 % = 4,875 → 4,88)",
+  [pr({ torneos: ["A"], metodo: "dolares", factura: true }).iva, pr({ torneos: ["A"], metodo: "dolares", factura: true, exoneracion: 100 }).iva, pr({ torneos: ["A"], metodo: "dolares", factura: true, exoneracion: 50 }).iva],
+  [9.75, 0, 4.88]);
 igual("código del 10 % y factura: el IVA va sobre lo que queda", pr({ torneos: ["B"], metodo: "dolares", descuento: 10, factura: true }).usd, 45.77);
 igual("con factura, el 13 % de IVA lo paga quien se inscribe", [pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).iva, pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).usd], [11.31, 98.31]);
 igual("sin costo, la factura no suma IVA", pr({ torneos: ["A"], metodo: "dolares", titulo: "GM", factura: true }).usd, 0);
@@ -533,8 +536,25 @@ const FILAS_FIDE = [
     // Con algo que cobrar, ya se paga.
     await s5.p.check('input[name="metodo"][value="dolares"]');
     await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    // Con factura electrónica y exonerado del IVA: los datos y el documento, como lo pide la ley; sin IVA.
+    await s5.p.check("#quiere-factura");
+    cierto("con factura, el IVA del 13 % se suma", /IVA del 13 % \(factura electrónica\): \$0\.85/.test(await s5.p.textContent("#total")) && /Total: \$7\.37/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    await s5.p.selectOption("#fac_tipo", "fisica"); await s5.p.fill("#fac_id", "105430678"); await s5.p.fill("#fac_nombre", "Luis Brenes Arias"); await s5.p.fill("#fac_correo", "im@ejemplo.com");
+    await s5.p.selectOption("#fac_provincia", "Cartago"); await s5.p.selectOption("#fac_canton", "Cartago"); await s5.p.selectOption("#fac_distrito", { index: 1 }); await s5.p.fill("#fac_senas", "Frente al parque");
+    cierto("los datos de la exoneración no se ven hasta marcar que está exonerado", !(await s5.p.isVisible("#fac_exo_numero")));
+    await s5.p.check("#fac_exonerado");
+    cierto("exonerado al 100 %: no se cobra el IVA, y lo dice", !/IVA del 13 %/.test(await s5.p.textContent("#total")) && /IVA: exonerado \(100 %\), con el documento adjunto/.test(await s5.p.textContent("#total"))
+      && /Total: \$6\.52/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    await s5.p.click("#revisar");
+    const faltaExo = await s5.p.textContent("#errores-lista");
+    cierto("sin los datos ni el documento de la exoneración no avanza, y dice cada cosa", /falta el número del documento/.test(faltaExo) && /falta la institución/.test(faltaExo)
+      && /falta la ley o norma/.test(faltaExo) && /revisa la fecha de emisión/.test(faltaExo) && /falta adjuntar el documento, como lo pide la ley/.test(faltaExo), faltaExo);
+    await s5.p.fill("#fac_exo_numero", "AL-00123-2026"); await s5.p.fill("#fac_exo_institucion", "Ministerio de Hacienda"); await s5.p.fill("#fac_exo_ley", "Ley 7800, artículo 87");
+    await s5.p.fill("#fac_exo_fecha", "2026-01-15");
+    await s5.p.setInputFiles("#fac_exo_doc", path.join(RAIZ, "img", "fca-logo.png"));
     await s5.p.click("#revisar");
     await s5.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("el resumen dice la exoneración", /Exoneración del IVA del 100 %: documento AL-00123-2026 de Ministerio de Hacienda \(Ley 7800, artículo 87\)/.test(await s5.p.textContent("#resumen-total")), await s5.p.textContent("#resumen-total"));
     cierto("el resumen dice las dos placas y los días", /Para el vehículo de placa BCD123 o el de placa MOT456, los días /.test(await s5.p.textContent("#resumen-personas")), await s5.p.textContent("#resumen-personas"));
     await s5.p.check("#confirmo");
     await s5.p.click("#enviar");
@@ -542,6 +562,10 @@ const FILAS_FIDE = [
     const xp = s5.anotado.enviado.personas[0];
     cierto("se manda con las dos placas como las guarda la base y los días marcados", xp.parqueo === true && xp.placa === "BCD123" && xp.placa2 === "MOT456"
       && JSON.stringify(xp.parqueo_dias) === '["2026-12-26","2026-12-28"]' && s5.anotado.enviado.pago_metodo === "dolares", xp);
+    const fx = s5.anotado.enviado.factura;
+    cierto("la factura va exonerada, con los datos de la exoneración y el documento ya subido", fx && fx.exonerado === true && fx.exoneracion.numero === "AL-00123-2026"
+      && fx.exoneracion.porcentaje === "100" && fx.exoneracion.fecha === "2026-01-15" && /^documento\/[a-z0-9-]+\/.+\.(png|jpg|webp|pdf)$/.test(fx.exoneracion.documento)
+      && s5.anotado.subidos.some((x) => x.includes(fx.exoneracion.documento)), fx);
     igual("sin errores en la inscripción con parqueo", s5.anotado.errores, []);
     await s5.p.close();
 

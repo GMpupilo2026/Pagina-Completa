@@ -174,7 +174,7 @@
                             <p id="comprobante-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
                         </div>
                         <div id="caja-factura-todo" class="space-y-4">
-                        <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe.</span></span></label>
+                        <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.</span></span></label>
                         <fieldset id="caja-factura" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-4">
                             <legend class="px-1 font-semibold">Datos para la factura electrónica</legend>
                             <div class="grid sm:grid-cols-2 gap-4">
@@ -198,6 +198,26 @@
                                 <div><label for="fac_actividad" class="block text-sm font-semibold mb-1">Código de actividad económica</label><input id="fac_actividad" data-campo maxlength="10" inputmode="decimal" aria-describedby="fac_act_ayuda"><p id="fac_act_ayuda" class="text-xs text-brand-500 dark:text-brand-300 mt-1">Si tiene, el que aparece en su inscripción en Hacienda (ATV).</p></div>
                             </div>
                             </details>
+                            <!-- La exoneración del IVA: con sus datos y el documento adjunto, como lo pide la ley.
+                                 Con ella no se cobra el IVA (o solo lo que no cubre); administración la revisa al
+                                 verificar el pago. La base lo exige (interno.metropolitano_factura). -->
+                            <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="fac_exonerado" class="mt-1"> <span><strong>Estoy exonerado del IVA</strong> (tengo una exoneración vigente a nombre de quien recibe la factura). <span class="block text-brand-600 dark:text-brand-300">Hay que adjuntar el documento de la exoneración, como lo pide la ley: sin él no se aplica. La organización lo revisa al verificar el pago.</span></span></label>
+                            <fieldset id="caja-exoneracion" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-4">
+                                <legend class="px-1 font-semibold">Datos de la exoneración</legend>
+                                <div class="grid sm:grid-cols-2 gap-4">
+                                    <div><label for="fac_exo_numero" class="block text-sm font-semibold mb-1">Número del documento de exoneración <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_numero" data-campo maxlength="40" autocomplete="off"></div>
+                                    <div><label for="fac_exo_institucion" class="block text-sm font-semibold mb-1">Institución que la emitió <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_institucion" data-campo maxlength="100" placeholder="Ministerio de Hacienda"></div>
+                                    <div><label for="fac_exo_ley" class="block text-sm font-semibold mb-1">Ley o norma que la autoriza <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_ley" data-campo maxlength="120" placeholder="Ley n.º …, artículo …"></div>
+                                    <div><label for="fac_exo_fecha" class="block text-sm font-semibold mb-1">Fecha de emisión <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_fecha" data-campo type="date" min="1990-01-01"></div>
+                                    <div><label for="fac_exo_pct" class="block text-sm font-semibold mb-1">Porcentaje exonerado del IVA <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_pct" data-campo type="number" min="1" max="100" step="1" value="100" inputmode="numeric"></div>
+                                </div>
+                                <div class="space-y-2">
+                                    <p class="font-semibold text-sm">Documento de la exoneración <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p>
+                                    <p class="text-xs text-brand-500 dark:text-brand-300">El PDF o una foto donde se lean el número, la institución, la fecha y a nombre de quién está.</p>
+                                    <label for="fac_exo_doc" class="metro-boton inline-block cursor-pointer">📎 Adjuntar la exoneración<input id="fac_exo_doc" type="file" accept="image/*,.pdf" class="sr-only"></label>
+                                    <p id="fac_exo_estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
+                                </div>
+                            </fieldset>
                         </fieldset>
                         </div>
                     </div>
