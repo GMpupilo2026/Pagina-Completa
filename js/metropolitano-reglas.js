@@ -44,6 +44,8 @@
     // gafete y para pedir hospedaje y alimentación. Blanco sobre este
     // marrón: 9,4 a 1.
     arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#7a2e0e" },
+    // Quien no se inscribe al torneo y solo compra un espacio de parqueo (28/11/2026): sin gafete.
+    parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };
   const rolDe = (rol, sexo) => (ROLES[rol] ? (sexo === "f" ? ROLES[rol].femenino : ROLES[rol].nombre) : "");
   const MAX_GRUPO = 80;
@@ -236,7 +238,10 @@
     const M = METODOS[metodo] || METODOS.dolares;
     if (metodo === "paypal") avisos.push("El monto de PayPal ya trae su comisión, como dicen las bases.");
     else avisos.push("La comisión de la transferencia la cubre quien se inscribe.");
-    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos };
+    // En colones, el parqueo va exacto (días × ₡ por día, `parqueoCrc`): 2 días a ₡1 500 son
+    // ₡3 000, no los ₡2 999 de pasar por los $6,52. La misma cuenta que metropolitano_inscribir().
+    const ajusteParqueo = parqueo > 0 && Number(o.parqueoCrc) > 0 ? Number(o.parqueoCrc) - parqueo * TIPO_CAMBIO : 0;
+    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos };
   }
 
   /* Cuántos jugadores que PAGAN hacen falta en cada torneo para cubrir sus

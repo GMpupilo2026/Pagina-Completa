@@ -53,6 +53,7 @@ const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitan
 const ROLES: Record<string, [string, string]> = {
   jugador: ["Jugador", "Jugadora"], entrenador: ["Entrenador", "Entrenadora"],
   acompanante: ["Acompañante", "Acompañante"], delegado: ["Delegado", "Delegada"], arbitro: ["Árbitro", "Árbitra"],
+  parqueo: ["Solo parqueo", "Solo parqueo"],
 };
 const TITULADOS = ["GM", "IM", "WGM"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -158,7 +159,10 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     + bloquesHtml
     + (conTotal ? `<p style="margin:0 0 14px;font-size:15px;font-weight:bold;color:#102a43">${esc(pagoTexto(filas))}</p>` : "")
     + avisoHosp
-    + `<p style="margin:0 0 6px;font-size:14px;color:#243b53">Lleva tu gafete, impreso o en el celular, el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.</p>`
+    // Quien compra solo el parqueo no lleva gafete: entra con la placa.
+    + (filas.every((x) => x.rol === "parqueo")
+      ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa.</p>`
+      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">Lleva tu gafete, impreso o en el celular, el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.</p>`)
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
@@ -220,7 +224,8 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
   if (estado === "verificado") {
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
-    mas = "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. Lleva tu gafete, impreso o en el celular.";
+    mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa."
+      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. Lleva tu gafete, impreso o en el celular.";
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";

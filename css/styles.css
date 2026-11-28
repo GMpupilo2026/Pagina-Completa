@@ -3530,6 +3530,9 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 /* Al entrenador y al acompañante solo se les pide lo necesario (js/inscripcion-metropolitano.js, recalcular):
    lo marcado con data-no-simple no se ve en su tarjeta. */
 .metro-persona[data-simple="si"] [data-no-simple] { display: none !important; }
+/* Solo el parqueo (form data-modo="parqueo"): una sola página, sin lo que no le toca. */
+.metro-pasos[data-modo="parqueo"] [data-no-parqueo] { display: none !important; }
+.metro-pasos:not([data-modo="parqueo"]) [data-solo-parqueo] { display: none !important; }
 .metro-boton:hover { background: #f3f2fa; }
 .metro-boton[aria-pressed="true"], .dark .metro-boton[aria-pressed="true"] { background: #1d134d; color: #fff; border-color: #1d134d; }
 .metro-boton:focus-visible, .metro-boton:focus-within { outline: 2px solid #f0b429; outline-offset: 2px; }

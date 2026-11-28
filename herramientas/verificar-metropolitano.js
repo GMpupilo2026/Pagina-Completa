@@ -116,6 +116,10 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     menu: [{ comida: "desayuno", dia: "2026-12-26", nombre: "Gallo pinto", cocina: "Soda Tala", precio_usd: 6, dias: 1, usd: 6 }] }])[0];
   cierto("correo día por día: el plato con su día, y lo sin menú con sus días", /Desayuno: Gallo pinto, de Soda Tala, el 26 de diciembre \(\$6\.00\)/.test(porDia.texto)
     && /Alimentación: Solicitada: cena \(26 de diciembre, 28 de diciembre\)\. La organización confirma/.test(porDia.texto), porDia.texto);
+  const soloPq = C.correosDeEnvio([{ id: "k", numero: 21, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], monto_usd: 6.52,
+    parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29", "2026-12-30"] }])[0];
+  cierto("correo de quien compra solo el parqueo: «Solo parqueo», sus días y su placa, y sin gafete", /Se inscribe como: Solo parqueo/.test(soloPq.texto)
+    && /placa XYZ111, los días 29 de diciembre, 30 de diciembre/.test(soloPq.texto) && !/gafete/.test(soloPq.html) && /se busca tu placa/.test(soloPq.html), soloPq.texto);
   cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
     /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
@@ -185,7 +189,12 @@ if (ultimaPersona && ultimaInscribir) {
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
   tiene(`el tipo de cambio es ₡${R.TIPO_CAMBIO}`, new RegExp(`round\\(v_total \\* ${R.TIPO_CAMBIO}\\)`), inscribir);
-  tiene("los mismos roles", new RegExp(`v_rol not in \\(${Object.keys(R.ROLES).map((t) => `'${t}'`).join(", ")}\\)`));
+  // Los roles: los de la migración más nueva que los cambia (desde «Solo el parqueo», con un reemplazo de texto).
+  {
+    const conRoles = definida(/v_rol not in \(/);
+    const lista = [...fs.readFileSync(path.join(MIG, conRoles), "utf8").matchAll(/v_rol not in \(([^)]*)\)/g)].pop()[1];
+    igual("los mismos roles", lista, Object.keys(R.ROLES).map((t) => `'${t}'`).join(", "));
+  }
   tiene("solo el jugador juega (y paga)", /if v_rol = 'jugador' then[\s\S]*?else\s+v_torneos := '\{\}';/);
   tiene(`un grupo lleva hasta ${R.MAX_GRUPO}`, new RegExp(`n > ${R.MAX_GRUPO}`), inscribir);
   tiene(`el IVA de la factura es del ${R.IVA * 100} %, persona por persona`, new RegExp(`round\\(v_base \\* ${R.IVA}, 2\\)`), inscribir);
@@ -318,6 +327,9 @@ const FILAS_FIDE = [
     cierto("sin menús, la alimentación es una solicitud sin costo (y lo dice)", await t1.locator("[data-alim-nota-solicitud]").isVisible() && !(await t1.locator("[data-alim-nota-menu]").isVisible())
       && (await t1.locator("[data-menus] *").count()) === 0);
     await t1.locator('[data-c="acepta_publicidad"]').check();
+    cierto("a quien viene de afuera, mientras llena, el total en dólares", /Total: \$87\.00/.test(await p.textContent("#barra-total")) && !/₡/.test(await p.textContent("#barra-total")), await p.textContent("#barra-total"));
+    cierto("de afuera, el teléfono lleva el código de su país (el de su federación en FIDE, que se puede buscar)", await t1.locator('[data-c="tel_pais"]').isVisible()
+      && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
     await p.check('input[name="metodo"][value="sinpe"]');
     cierto("el total sale en colones por SINPE", /\$87\.00 = ₡40\s?020/.test(await p.textContent("#total")));
     await p.click("#revisar");
@@ -548,8 +560,9 @@ const FILAS_FIDE = [
     await pq.locator('[data-parqueo-dia][value="2026-12-26"]').check();
     await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
     await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
-    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el IM no paga la inscripción)", /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
-      && /Total: \$6\.52/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el IM no paga la inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
+      /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
+      && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
     // Con algo que cobrar, ya se paga.
     await s5.p.check('input[name="metodo"][value="dolares"]');
     await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
@@ -615,6 +628,44 @@ const FILAS_FIDE = [
       && !sa.anotado.subidos.some((x) => /\/foto\//.test(x)), xa);
     igual("sin errores en la inscripción del acompañante", sa.anotado.errores, []);
     await sa.p.close();
+
+    /* ----- Solo el parqueo: nombre, teléfono, correo, días y placas; paga y listo ----- */
+    const sp = await abrir(PARQ);
+    await sp.p.locator("#opcion-solo-parqueo").waitFor({ state: "visible", timeout: 8000 });
+    await sp.p.check('input[name="modo"][value="parqueo"]');
+    const tp = tarjeta(sp.p, 0);
+    const verSp = async (sel) => sp.p.locator(sel).first().evaluate((x) => x.checkVisibility());
+    cierto("«Solo el parqueo» va en una sola página, sin los pasos", !(await verSp("#pasos")) && await verSp("#caja-pago") && await verSp('[data-c="nombre"]'));
+    cierto("pide solo nombre, teléfono y correo: ni documento, ni foto, ni FIDE, ni de dónde viene, ni hospedaje ni alimentación",
+      await verSp('[data-c="telefono"]') && await verSp('[data-c="correo"]') && !(await verSp('[data-c="documento"]')) && !(await verSp("[data-foto]"))
+      && !(await verSp("[data-bloque-fide]")) && !(await tp.locator('[aria-label="¿De dónde viene?"]').evaluate((x) => x.checkVisibility())) && !(await verSp("[data-caja-hosp-alim]")) && !(await verSp("[data-bloque-torneos]")));
+    cierto("y el parqueo ya pedido: los días y las placas a la vista", await verSp("[data-parqueo-dia]") && await verSp('[data-c="placa"]') && await verSp('[data-c="placa2"]') && !(await verSp('[data-c="parqueo"]')));
+    cierto("de las casillas del final, solo la de los datos", await verSp("#acepta-datos") && !(await verSp("#acepta-reglamento")) && !(await verSp("#acepta-seguro")));
+    cierto("el teléfono de quien no dice de dónde viene trae el código de Costa Rica, y se puede buscar otro", /Costa Rica \(\+506\)/.test(await tp.locator('[data-c="tel_pais"]').inputValue()));
+    await llenar(tp, { nombre: "Marta", apellidos: "Quesada Solís", correo: "marta@ejemplo.com", telefono: "8888 2222", placa: "xyz-111" });
+    await tp.locator('[data-parqueo-dia][value="2026-12-29"]').check();
+    await tp.locator('[data-parqueo-dia][value="2026-12-30"]').check();
+    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000 \(\$6\.52\)/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
+    await sp.p.check('input[name="metodo"][value="sinpe"]');
+    cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
+    await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await sp.p.click("#revisar");
+    cierto("sin aceptar los datos no avanza", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.check("#acepta-datos");
+    await sp.p.click("#revisar");
+    await sp.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("pasa a la revisión, sin gafete", (await sp.p.locator("#resumen-personas canvas").count()) === 0 || !(await sp.p.locator("#resumen-personas canvas").first().evaluate((c) => c.width > 100)), await sp.p.textContent("#msg"));
+    await sp.p.check("#confirmo");
+    await sp.p.click("#enviar");
+    await sp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const ep = sp.anotado.enviado, xpq = ep.personas[0];
+    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, y solo la casilla de los datos",
+      ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
+      && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
+      && ep.acepta_seguro === false && ep.pago_metodo === "sinpe" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+    cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
+    igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
+    await sp.p.close();
 
     /* ----- Un grupo: el delegado, una jugadora y un entrenador ----- */
     console.log("   La inscripción de grupo");
@@ -925,9 +976,9 @@ const FILAS_FIDE = [
     await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|almuerzo", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
     cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
-      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: \$21\.50/.test(totMenu), totMenu);
+      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
     await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
-    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: \$15\.00/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
+    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900 \(\$15\.00\)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
     await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await mn.p.click("#revisar");

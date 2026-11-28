@@ -112,6 +112,8 @@
       if (!pq.error && pq.data && typeof pq.data === "object") PARQUEO = pq.data;
       if (!hs.error && hs.data && typeof hs.data === "object") HOSPEDAJE = hs.data;
     } catch (e) { /* sin la base, no se ofrece el parqueo y el hospedaje lo decide la base */ }
+    // «Solo el parqueo» se ofrece mientras haya algún día con espacio.
+    $("opcion-solo-parqueo").classList.toggle("hidden", !PARQUEO.disponible);
     personas.forEach((p) => p.recalcular());
   }
   // La primera noche del rango [desde, hasta) sin camas para `n` personas, o null.
@@ -123,6 +125,18 @@
     return null;
   }
   const esGrupo = () => document.querySelector('input[name="modo"]:checked').value === "grupo";
+  // Solo el parqueo (lo pidió el dueño, 28/11/2026): una persona que solo compra el espacio.
+  const soloParqueo = () => document.querySelector('input[name="modo"]:checked').value === "parqueo";
+  /* El código del país del teléfono: a quien es de Costa Rica no se le pide
+     (es el +506); a quien viene de afuera (y al entrenador, al acompañante y a
+     quien compra solo el parqueo, a quienes no se pregunta de dónde vienen) se
+     le deja buscarlo por el nombre del país (js/codigos-telefono.js). */
+  const CT = window.CodigosTelefono;
+  const textoCR = () => (CT.lista(idioma).find((x) => x.iso === "CR") || {}).texto || "Costa Rica (+506)";
+  function pintarCodigosTel() {
+    const dl = $("codigos-tel"); dl.textContent = "";
+    CT.lista(idioma).forEach((x) => { const o = document.createElement("option"); o.value = x.texto; dl.append(o); });
+  }
 
   /* El HTML de la tarjeta es fijo: lo único que cambia es `k`, el prefijo de
      los id que arma esta página («p1», «p2»…). Ningún dato que escribe una
@@ -138,7 +152,7 @@
         <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
-        <div data-paso="1"><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
+        <div data-paso="1" data-no-parqueo><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
         <div data-paso="1" data-no-simple class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
         <!-- Condición y accesibilidad: al principio del paso 1 (lo pidió el dueño, 27/11/2026), para
              que quien la necesita la diga antes de todo lo demás. -->
@@ -182,9 +196,11 @@
           <div data-no-simple><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
           <div data-no-simple><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
-          <div><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
+          <div data-no-parqueo><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
           <div><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
-          <div><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp, con el código del país<span data-ast-contacto>${AST}</span></label><input id="${id("tel")}" data-campo data-c="telefono" type="tel" maxlength="25" autocomplete="tel" placeholder="+506 8888 1234"></div>
+          <div><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
+            <div data-caja-tel-pais class="hidden mb-2"><label for="${id("telpais")}" class="block text-xs font-semibold mb-1">Código del país (escribe el país para buscarlo)</label><input id="${id("telpais")}" data-campo data-c="tel_pais" list="codigos-tel" maxlength="60" autocomplete="off" placeholder="Guatemala (+502)"></div>
+            <input id="${id("tel")}" data-campo data-c="telefono" type="tel" maxlength="25" autocomplete="tel-national" placeholder="8888 1234"></div>
           <div data-no-simple class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
         </div>
         <!-- El acompañante: a qué jugador acompaña (opcional); si ese jugador se hospeda en el
@@ -216,8 +232,8 @@
           </div>
         </div>
 
-        <p data-paso="2" data-no-juega class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">No juega: no elige torneo. Sigue con el paso siguiente.</p>
-        <div data-paso="2" data-bloque-torneos class="space-y-3">
+        <p data-paso="2" data-no-parqueo data-no-juega class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">No juega: no elige torneo. Sigue con el paso siguiente.</p>
+        <div data-paso="2" data-no-parqueo data-bloque-torneos class="space-y-3">
           <p class="font-semibold">En qué torneo juega</p>
           <p class="text-sm text-brand-600 dark:text-brand-300">Se habilitan los que puede jugar según su Elo FIDE estándar y su fecha de nacimiento. A, B y U14 se juegan a la vez: se elige uno. El blitz se suma aparte.</p>
           <div data-clasicos class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Torneo clásico"></div>
@@ -231,7 +247,7 @@
         </div>
 
         <div data-paso="3" class="space-y-4">
-          <p class="font-semibold" data-titulo-viaje>Viaje, hospedaje y alimentación</p>
+          <p class="font-semibold" data-titulo-viaje data-no-parqueo>Viaje, hospedaje y alimentación</p>
           <!-- De Costa Rica no se pide el viaje: la provincia y el cantón, para las estadísticas. -->
           <div data-caja-procedencia data-no-simple class="grid sm:grid-cols-2 gap-4">
             <div><label for="${id("prov")}" class="block text-sm font-semibold mb-1">Provincia donde vive${AST}</label><select id="${id("prov")}" data-campo data-c="provincia"></select></div>
@@ -253,7 +269,7 @@
             <div><p class="text-sm font-semibold mb-1">Foto del pasaporte${AST}</p><label for="${id("pas")}" class="metro-boton inline-block cursor-pointer">🛂 Elegir el pasaporte<input id="${id("pas")}" data-doc="pasaporte" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="pasaporte" class="text-xs mt-1" aria-live="polite"></p></div>
           </div>
           </div>
-          <div data-caja-hosp-alim class="space-y-4">
+          <div data-caja-hosp-alim data-no-parqueo class="space-y-4">
           <p data-hosp-lleno class="hidden text-sm font-semibold rounded-xl bg-brand-50 dark:bg-brand-950 p-3">El hospedaje del Estadio Nacional ya está lleno: no quedan camas para las noches del torneo.</p>
           <div data-hosp-pregunta class="flex flex-wrap items-center gap-4"><span class="text-sm font-semibold">¿Necesita hospedaje?</span><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="no" checked> No</label><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="si"> Sí</label></div>
           <div data-caja-hosp class="hidden grid sm:grid-cols-2 gap-4">
@@ -325,7 +341,7 @@
              placas, que comparten el mismo espacio. -->
         <div data-paso="3" data-caja-parqueo class="hidden space-y-2">
           <p class="font-semibold"><span aria-hidden="true">🚗 </span>Parqueo</p>
-          <label class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="parqueo" class="mt-1 h-4 w-4 shrink-0"> <span>Necesita parqueo en el Estadio Nacional, para carro o moto <span data-parqueo-precio></span></span></label>
+          <label data-no-parqueo class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="parqueo" class="mt-1 h-4 w-4 shrink-0"> <span>Necesita parqueo en el Estadio Nacional, para carro o moto <span data-parqueo-precio></span></span></label>
           <div data-caja-placa class="hidden space-y-3">
             <fieldset><legend class="text-sm font-semibold">¿Qué días lo usa?${AST}</legend>
               <p class="text-xs text-brand-600 dark:text-brand-300">El espacio queda apartado solo los días que marques, y se cobra por día.</p>
@@ -339,7 +355,7 @@
           </div>
         </div>
 
-        <div data-paso="1" class="space-y-2">
+        <div data-paso="1" data-no-parqueo class="space-y-2">
           <p class="font-semibold">Foto tamaño pasaporte<span data-foto-ast>${AST}</span><span data-foto-opcional class="hidden font-normal text-sm"> (opcional)</span></p>
           <p class="text-sm text-brand-600 dark:text-brand-300">De frente, de los hombros hacia arriba, con fondo claro y sin lentes oscuros ni gorra. Va en el gafete.</p>
           <!-- Tomarla con la cámara de este aparato (js/camara-foto.js) o elegir una guardada.
@@ -353,7 +369,7 @@
           <p data-foto-estado class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
         </div>
 
-        <label data-paso="1" class="flex items-start gap-3 rounded-xl bg-brand-50 dark:bg-brand-950 p-4 text-sm"><input type="checkbox" data-c="acepta_publicidad" class="mt-1 h-4 w-4 shrink-0"> <span><strong>Permiso para publicidad (opcional):</strong> <span data-texto-publicidad></span></span></label>
+        <label data-paso="1" data-no-parqueo class="flex items-start gap-3 rounded-xl bg-brand-50 dark:bg-brand-950 p-4 text-sm"><input type="checkbox" data-c="acepta_publicidad" class="mt-1 h-4 w-4 shrink-0"> <span><strong>Permiso para publicidad (opcional):</strong> <span data-texto-publicidad></span></span></label>
       </div>`;
   }
 
@@ -369,7 +385,7 @@
     const yo = { el, k, esDelegado: !!opciones.esDelegado, elegido: null, clasico: null, tocado: false, foto: null, fotoImg: null, codigo: null };
 
     // Los roles que puede tener esta tarjeta.
-    const roles = yo.esDelegado ? ["delegado", "jugador", "entrenador", "arbitro"] : ["jugador", "entrenador", "arbitro", "acompanante"];
+    const roles = opciones.soloParqueo ? ["parqueo"] : yo.esDelegado ? ["delegado", "jugador", "entrenador", "arbitro"] : ["jugador", "entrenador", "arbitro", "acompanante"];
     const selRol = q("[data-rol]");
     roles.forEach((r) => {
       const o = document.createElement("option"); o.value = r;
@@ -390,7 +406,11 @@
        parqueo y las autorizaciones (la foto, opcional). El hospedaje y la
        alimentación, solo si vienen con una delegación o el acompañante acompaña
        a un atleta que se hospeda (lo decidió el dueño, 27/11/2026; la base lo exige). */
-    const esSimple = () => yo.rol() === "entrenador" || yo.rol() === "acompanante";
+    const esSimple = () => yo.rol() === "entrenador" || yo.rol() === "acompanante" || yo.rol() === "parqueo";
+    // El teléfono con su código: de Costa Rica, el +506 sin pedirlo; si no, el que buscó.
+    const conCodigoTel = () => deAfuera() || esSimple();
+    const telefonoCompleto = () => (v("telefono") ? CT.componer(conCodigoTel() ? CT.codigoDe(v("tel_pais")) || "+506" : "+506", v("telefono")) : "");
+    yo.telefonoCompleto = telefonoCompleto;
     yo.esSimple = esSimple;
     const visitaHospeda = () => yo.rol() === "acompanante" && v("visita").length >= 3 && c("visita_hospeda").checked;
     const permiteEstadia = () => !esSimple() || esGrupo() || visitaHospeda();
@@ -626,6 +646,8 @@
         ["nacionalidad", "pais_residencia"].forEach((n) => { if (/^costa rica$/i.test(v(n))) c(n).value = ""; });
         if (c("documento_tipo").value === "cedula") c("documento_tipo").value = "pasaporte";
         if (selFed.value === "CRC") selFed.value = "";
+        // El teléfono de afuera: se busca su código (el de Costa Rica no le sirve).
+        if (CT.codigoDe(v("tel_pais")) === "+506") c("tel_pais").value = "";
       } else {
         ["nacionalidad", "pais_residencia"].forEach((n) => { if (!v(n)) c(n).value = "Costa Rica"; });
         if (!selFed.value) selFed.value = "CRC";
@@ -716,6 +738,10 @@
       if (deAfuera()) {
         // De otro país: el nombre es el de FIDE, y no se cambia.
         c("nombre").value = no || ""; c("apellidos").value = ap || "";
+        // Y el código del teléfono, el de su país (si no eligió otro).
+        const isoTel = window.GafetesBanderas.FIDE[f.fed];
+        const deSuPais = isoTel && CT.lista(idioma).find((x) => x.iso === String(isoTel).toUpperCase());
+        if (deSuPais && !CT.codigoDe(v("tel_pais"))) c("tel_pais").value = deSuPais.texto;
         bloquearNombre(true);
       } else if (!desdeNombre) {
         if (no) { c("nombre").value = no; c("apellidos").value = ap; } else if (!c("apellidos").value) c("apellidos").value = ap;
@@ -900,6 +926,10 @@
       // El parqueo se ofrece mientras queden espacios; si se acabó, se quita.
       q("[data-caja-parqueo]").classList.toggle("hidden", !PARQUEO.disponible);
       if (!PARQUEO.disponible) c("parqueo").checked = false;
+      // Quien compra solo el parqueo, lo pide: la casilla va marcada (y no se ve).
+      if (rol === "parqueo" && PARQUEO.disponible) c("parqueo").checked = true;
+      q("[data-caja-tel-pais]").classList.toggle("hidden", !conCodigoTel());
+      if (conCodigoTel() && !v("tel_pais") && !deAfuera()) c("tel_pais").value = textoCR();
       q("[data-parqueo-precio]").textContent = PARQUEO.disponible
         ? "(" + (Number(PARQUEO.precio_crc_dia) > 0 ? R.colones(Number(PARQUEO.precio_crc_dia)) + " por día" : "sin costo") + ")" : "";
       q("[data-caja-placa]").classList.toggle("hidden", !parquea());
@@ -1159,7 +1189,9 @@
       if (!simple && !nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
       if (!simple && !v("sexo")) falta(c("sexo"), "Falta el sexo.");
       if (!simple && (v("nacionalidad").length < 2 || v("pais_residencia").length < 2)) falta(c("nacionalidad"), "Falta la nacionalidad o el país donde vive.");
-      if (v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
+      if (rol !== "parqueo" && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
+      if (rol === "parqueo" && !parquea()) falta(c("nombre"), "El parqueo ya no está disponible.");
+      if (v("telefono") && !v("telefono").startsWith("+") && conCodigoTel() && !CT.codigoDe(v("tel_pais"))) falta(c("tel_pais"), "Busca y elige el código del país del teléfono.");
       if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
@@ -1203,8 +1235,8 @@
         nombre: v("nombre"), apellidos: v("apellidos"), sexo: simple ? null : v("sexo"), nacimiento: nac,
         nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : v("pais_residencia"),
         // Al entrenador y al acompañante solo se les pide el número: cédula de Costa Rica si lo parece, si no pasaporte.
-        documento_tipo: simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
-        documento: v("documento"), correo: v("correo"), telefono: v("telefono"), club: simple ? "" : v("club"),
+        documento_tipo: rol === "parqueo" ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
+        documento: rol === "parqueo" ? "" : v("documento"), correo: v("correo"), telefono: telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
         responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
         emergencia: simple ? null : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
@@ -1229,7 +1261,8 @@
       };
       const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
         descuento: yo.codigo && !esTitulado() ? yo.codigo.porcentaje : 0,
-        parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length, placa: parquea() ? placa() : "",
+        parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length,
+        parqueoCrc: parquea() ? parqueoDias().length * (Number(PARQUEO.precio_crc_dia) || 0) : 0, placa: parquea() ? placa() : "",
         comidas: esTitulado() ? [] : costoComidas().lineas });
       const conCodigo = !!yo.codigo && rol === "jugador" && datos.torneos.length > 0 && !esTitulado();
       datos.codigo = conCodigo ? yo.codigo.codigo : null;
@@ -1244,7 +1277,7 @@
   /* ===================== Las personas de la inscripción ===================== */
   function agregar(rol) {
     const delegado = personas[0];
-    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0 });
+    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0, soloParqueo: soloParqueo() });
     personas.push(p);
     $("personas").append(p.el);
     if (esGrupo() && delegado && p !== delegado) p.copiarDe(delegado);
@@ -1254,16 +1287,21 @@
 
   function cambiarModo() {
     const grupo = esGrupo();
+    // Solo el parqueo: en una sola página, sin los pasos (lo que no le toca lo esconde el CSS).
+    if (soloParqueo()) form.dataset.modo = "parqueo"; else delete form.dataset.modo;
+    if (typeof pintarPasos === "function") pintarPasos();
     $("caja-grupo").classList.toggle("hidden", !grupo);
     $("agregar").classList.toggle("hidden", !grupo);
     // Se empieza de nuevo: la primera tarjeta cambia de papel (delegado o no).
     personas.splice(0).forEach((p) => p.el.remove());
-    agregar(grupo ? "delegado" : "jugador");
+    agregar(soloParqueo() ? "parqueo" : grupo ? "delegado" : "jugador");
   }
   document.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async (ev) => {
     const lleno = personas.some((p) => p.v("nombre") || p.v("apellidos") || p.foto);
     if (lleno && !(await window.Avisos.confirmar("Al cambiar la forma de inscribirse se empieza de nuevo y se borra lo que llenaste de cada persona.", { titulo: "¿Empezar de nuevo?", aceptar: "Cambiar y empezar de nuevo" }))) {
-      document.querySelector('input[name="modo"][value="' + (ev.target.value === "grupo" ? "individual" : "grupo") + '"]').checked = true;
+      // Vuelve a la que estaba (la tarjeta de ahora dice cuál era).
+      const antes = personas[0] && personas[0].rol() === "parqueo" ? "parqueo" : personas[0] && personas[0].esDelegado ? "grupo" : "individual";
+      document.querySelector('input[name="modo"][value="' + antes + '"]').checked = true;
       return;
     }
     cambiarModo();
@@ -1302,7 +1340,7 @@
     pintarSeguro();
     if (!personas.length) return null;
     const lineas = [], avisos = new Set();
-    let usd = 0, iva = 0, gratisTodo = true;
+    let usd = 0, iva = 0, crc = 0, gratisTodo = true;
     personas.forEach((p, i) => {
       const { datos, precio, errores } = p.armar(metodo);
       p.pintarEstado(errores.length);
@@ -1314,19 +1352,24 @@
       if (!(datos.rol === "jugador" && datos.torneos.length)) precio.lineas.filter((l) => l.torneo === "PARQUEO" || l.torneo === "COMIDA").forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
       usd += precio.usd;
       iva += precio.iva;
+      crc += precio.crc;
       if (datos.rol === "jugador" && !precio.gratis) gratisTodo = false;
     });
     usd = Math.round(usd * 100) / 100;
     iva = Math.round(iva * 100) / 100;
     if (pctExoneracion() === 100 && usd > 0) lineas.push("IVA: exonerado (100 %), con el documento adjunto");
     else if (iva > 0) lineas.push("IVA del 13 % (factura electrónica)" + (pctExoneracion() ? ", con el " + pctExoneracion() + " % exonerado" : "") + ": " + R.dinero(iva));
-    const crc = Math.round(usd * R.TIPO_CAMBIO);
     const caja = $("total"); caja.textContent = "";
     const ul = document.createElement("ul"); ul.className = "text-sm space-y-1";
     lineas.forEach((l) => { const li = document.createElement("li"); li.textContent = l; ul.append(li); });
     const tot = document.createElement("p"); tot.className = "font-bold text-lg mt-2";
     const enColones = metodo && R.METODOS[metodo].moneda === "CRC";
-    tot.textContent = usd === 0 ? "Total: sin costo" : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) + " (a ₡" + R.TIPO_CAMBIO + " por dólar)" : "");
+    /* Mientras no elige cómo pagar, quien es de Costa Rica ve el total en colones y
+       quien viene de afuera, en dólares (lo pidió el dueño, 28/11/2026). Con el
+       método elegido, manda su moneda. */
+    const nacional = !metodo && personas[0] && !personas[0].deAfuera();
+    tot.textContent = usd === 0 ? "Total: sin costo" : nacional ? "Total: " + R.colones(crc) + " (" + R.dinero(usd) + ")"
+      : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) + " (a ₡" + R.TIPO_CAMBIO + " por dólar)" : "");
     caja.append(ul, tot);
     if (usd > 0) {
       // Cada aviso en su propio pedazo, para que se traduzca solo.
@@ -1341,7 +1384,7 @@
     $("caja-factura-todo").classList.toggle("hidden", usd === 0 && iva === 0);
     // La barra de abajo: el total, siempre a la vista.
     $("barra-total").textContent = (esGrupo() ? (personas.length === 1 ? "1 persona" : personas.length + " personas") + " · " : "")
-      + (usd === 0 ? "Total: sin costo" : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) : ""));
+      + (usd === 0 ? "Total: sin costo" : nacional ? "Total: " + R.colones(crc) : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) : ""));
     guardarLuego();
     return { usd, crc, iva, lineas, gratisTodo };
   }
@@ -1497,7 +1540,8 @@
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
-    if (!$("acepta-reglamento").checked || !$("acepta-seguro").checked || !$("acepta-datos").checked) errores.push([$("acepta-reglamento"), "Falta marcar las tres casillas del final."]);
+    if (soloParqueo()) { if (!$("acepta-datos").checked) errores.push([$("acepta-datos"), "Falta aceptar el uso de los datos."]); }
+    else if (!$("acepta-reglamento").checked || !$("acepta-seguro").checked || !$("acepta-datos").checked) errores.push([$("acepta-reglamento"), "Falta marcar las tres casillas del final."]);
     return { errores, lista, t };
   }
 
@@ -1596,7 +1640,7 @@
     b.append(n, t); li.append(b); $("pasos-lista").append(li);
   });
   function pintarPasos() {
-    if (porPasos) form.dataset.pasoActual = String(paso); else delete form.dataset.pasoActual;
+    if (porPasos && !soloParqueo()) form.dataset.pasoActual = String(paso); else delete form.dataset.pasoActual;
     $("pasos-lista").querySelectorAll("[data-ir]").forEach((b) => {
       const n = Number(b.dataset.ir);
       if (n === paso) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
@@ -1682,7 +1726,7 @@
     fac.exonerado = $("fac_exonerado").checked;
     try {
       localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
-        v: 1, guardado: new Date().toISOString(), modo: esGrupo() ? "grupo" : "individual", delegacion: $("delegacion").value,
+        v: 1, guardado: new Date().toISOString(), modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: $("delegacion").value,
         metodo, referencia: $("referencia").value, pago_fecha: $("pago_fecha").value, factura: quiereFactura(), fac, personas: ps,
       }));
     } catch (e) { /* sin lugar o sin localStorage: no se guarda */ }
@@ -1701,7 +1745,7 @@
     return null;
   }
   function restaurarBorrador(b) {
-    const r = document.querySelector('input[name="modo"][value="' + (b.modo === "grupo" ? "grupo" : "individual") + '"]');
+    const r = document.querySelector('input[name="modo"][value="' + (b.modo === "grupo" || b.modo === "parqueo" ? b.modo : "individual") + '"]');
     r.checked = true;
     cambiarModo();
     $("delegacion").value = b.delegacion || "";
@@ -1840,7 +1884,8 @@
         return cv;
       });
       x.error = document.createElement("p"); x.error.className = "hidden text-sm " + ROJO; x.error.setAttribute("role", "alert");
-      cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
+      // Quien compra solo el parqueo no tiene gafete.
+      if (soloParqueo()) cuerpo.append(x.error, resumenDe(x.datos, x.p)); else cuerpo.append(g, x.error, resumenDe(x.datos, x.p));
       art.append(h, cuerpo); caja.append(art);
     });
     const tot = $("resumen-total"); tot.textContent = "";
@@ -1866,6 +1911,7 @@
   }
 
   async function pintarGafetes() {
+    if (soloParqueo()) return;
     for (const x of envio.personas) {
       x.error.classList.add("hidden");
       try {
@@ -1923,11 +1969,13 @@
       if (envio.total.usd > 0 && exonerado() && docExoneracion) { msg.textContent = "Subiendo la exoneración…"; await subir(docExoneracion, "documento"); }
       msg.textContent = "Enviando la inscripción…";
       const p = {
-        modo: esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
+        modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
-        acepta_reglamento: $("acepta-reglamento").checked, acepta_imagen: $("acepta-reglamento").checked, acepta_seguro: $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
+        // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
+        acepta_reglamento: !soloParqueo() && $("acepta-reglamento").checked, acepta_imagen: !soloParqueo() && $("acepta-reglamento").checked,
+        acepta_seguro: !soloParqueo() && $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
         validado: true,
       };
       const { data, error } = await window.sb.rpc("metropolitano_inscribir", { p });
@@ -1937,13 +1985,17 @@
       borrarBorrador();
       $("validar").classList.add("hidden");
       $("listo").classList.remove("hidden");
+      $("bajar-gafete").hidden = soloParqueo();
       const varios = envio.personas.length > 1;
       $("listo-texto").textContent = varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
       const ul = $("listo-codigos"); ul.textContent = "";
       if (varios) envio.personas.forEach((x) => { const li = document.createElement("li"); li.textContent = x.p.codigo + " — " + x.datos.nombre + " " + x.datos.apellidos; ul.append(li); });
       const correo = envio.personas[0].datos.correo;
       // El correo de confirmación lo manda la base sola, en un minuto (metropolitano-correo).
-      $("listo-pago").textContent = (Number(data.monto_usd) > 0
+      // Quien compra solo el parqueo no lleva gafete: el espacio queda apartado cuando se verifica el pago.
+      if (soloParqueo()) $("listo-pago").textContent = "La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días. En un momento te llega a "
+        + correo + " el correo de confirmación con tu código. En la entrada del parqueo se busca tu placa.";
+      else $("listo-pago").textContent = (Number(data.monto_usd) > 0
         ? "La organización revisa el comprobante de " + R.dinero(Number(data.monto_usd)) + " y te avisa cuando quede verificado. "
         : "La inscripción no tiene costo. ")
         + "En un momento te llega a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). Lleven el gafete (impreso o en el celular) el día del torneo.";
@@ -1997,12 +2049,14 @@
     clave: "metro_idioma_v1", boton: "metro-idioma", menu: "metro-idiomas",
     alCambiar: (nuevo) => {
       idioma = nuevo;
+      pintarCodigosTel();
       personas.forEach((p) => { p.pintarFederaciones(); p.recalcular(); });
       pintarBorrador();
       if (envio && !enviada && !$("resumen").classList.contains("hidden")) mostrarResumen();
     },
   });
   idioma = idiomas.idioma();
+  pintarCodigosTel();
   pintarBorrador();
 
   cambiarModo();
