@@ -238,12 +238,6 @@
           <p class="text-sm text-brand-600 dark:text-brand-300">Se habilitan los que puede jugar según su Elo FIDE estándar y su fecha de nacimiento. A, B y U14 se juegan a la vez: se elige uno. El blitz se suma aparte.</p>
           <div data-clasicos class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Torneo clásico"></div>
           <label class="metro-opcion"><input type="checkbox" data-blitz class="mt-1 h-5 w-5"><span><span class="font-semibold block">Sumar el Metropolitano Blitz</span><span class="text-sm text-brand-600 dark:text-brand-300">3 min + 2 s · 30 de diciembre, 16:00 · abierto a todos</span></span></label>
-          <!-- El código de descuento que da la organización (rifas, inscripciones donadas): vale una vez. -->
-          <div data-caja-codigo class="space-y-1">
-            <label for="${id("cod")}" class="block text-sm font-semibold">¿Tiene un código de descuento?</label>
-            <div class="flex flex-wrap gap-2"><input id="${id("cod")}" data-campo data-codigo-entrada maxlength="13" placeholder="MET-XXXX-XXXX" autocomplete="off" autocapitalize="characters" class="max-w-[14rem]"><button type="button" data-codigo-aplicar class="metro-boton">Aplicar el código</button></div>
-            <p data-codigo-estado class="text-sm" aria-live="polite"></p>
-          </div>
         </div>
 
         <div data-paso="3" class="space-y-4">
@@ -353,6 +347,14 @@
             </div>
             <p id="${id("placa-ayuda")}" class="text-xs text-brand-600 dark:text-brand-300">Es un solo espacio por día: entra un vehículo a la vez. Si un día ya entró con una de las placas, ese día el espacio cuenta como usado. Se paga con la inscripción.</p>
           </div>
+        </div>
+
+        <!-- El código de descuento que da la organización (rifas, inscripciones donadas): vale una
+             vez y sirve para lo que diga (la inscripción, la alimentación o el parqueo), a cualquier rol. -->
+        <div data-paso="3" data-caja-codigo class="space-y-1">
+          <label for="${id("cod")}" class="block text-sm font-semibold">¿Tiene un código de descuento?</label>
+          <div class="flex flex-wrap gap-2"><input id="${id("cod")}" data-campo data-codigo-entrada maxlength="13" placeholder="MET-XXXX-XXXX" autocomplete="off" autocapitalize="characters" class="max-w-[14rem]"><button type="button" data-codigo-aplicar class="metro-boton">Aplicar el código</button></div>
+          <p data-codigo-estado class="text-sm" aria-live="polite"></p>
         </div>
 
         <div data-paso="1" data-no-parqueo class="space-y-2">
@@ -893,7 +895,7 @@
       q("[data-fed-fuera]").classList.toggle("hidden", selFed.value === "CRC");
       q("[data-bloque-torneos]").classList.toggle("hidden", !juega);
       q("[data-no-juega]").classList.toggle("hidden", juega);
-      q("[data-caja-codigo]").classList.toggle("hidden", !juega || esTitulado());
+      // La casilla del código se ve para todos: un código puede ser de la alimentación o del parqueo.
       const contactoOpcional = esGrupo() && !yo.esDelegado;
       el.querySelectorAll("[data-ast-contacto]").forEach((x) => x.classList.toggle("hidden", contactoOpcional));
       q("[data-nota-contacto]").classList.toggle("hidden", !contactoOpcional);
@@ -1016,13 +1018,15 @@
     }
 
     /* ---------- el código de descuento ---------- */
-    yo.codigo = null;   // { codigo, porcentaje } ya comprobado con la base
+    yo.codigo = null;   // { codigo, porcentaje, aplica } ya comprobado con la base
     const entradaCodigo = q("[data-codigo-entrada]"), estadoCodigo = q("[data-codigo-estado]");
     function pintarCodigo() {
       estadoCodigo.textContent = "";
       if (!yo.codigo) return;
       const t = document.createElement("span"); t.className = "font-semibold";
-      t.textContent = "✓ Código " + yo.codigo.codigo + ": " + (yo.codigo.porcentaje === 100 ? "la inscripción no tiene costo." : yo.codigo.porcentaje + " % de descuento.");
+      const pct = yo.codigo.porcentaje, aplica = yo.codigo.aplica;
+      t.textContent = "✓ Código " + yo.codigo.codigo + ": " + (R.soloInscripcion(aplica) ? (pct === 100 ? "la inscripción no tiene costo." : pct + " % de descuento.")
+        : (pct === 100 ? "sin costo en " : pct + " % de descuento en ") + R.alcanceCodigo(aplica) + ".");
       const b = document.createElement("button"); b.type = "button"; b.className = "ml-2 underline text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"; b.textContent = "Quitar el código";
       b.addEventListener("click", () => { yo.codigo = null; entradaCodigo.value = ""; entradaCodigo.disabled = false; pintarCodigo(); recalcular(); entradaCodigo.focus(); });
       estadoCodigo.append(t, b);
@@ -1034,7 +1038,7 @@
       estadoCodigo.textContent = "Revisando el código…";
       const { data, error } = await window.sb.rpc("metropolitano_codigo_ver", { p_codigo: cod });
       if (error || !data || !data.ok) { estadoCodigo.textContent = (data && data.error) || "No se pudo revisar el código. Intenta de nuevo."; return; }
-      yo.codigo = { codigo: data.codigo, porcentaje: data.porcentaje };
+      yo.codigo = { codigo: data.codigo, porcentaje: data.porcentaje, aplica: Array.isArray(data.aplica) && data.aplica.length ? data.aplica : ["inscripcion"] };
       entradaCodigo.value = data.codigo; entradaCodigo.disabled = true;
       pintarCodigo(); recalcular();
     });
@@ -1260,13 +1264,16 @@
         acepta_publicidad: c("acepta_publicidad").checked,
       };
       const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
-        descuento: yo.codigo && !esTitulado() ? yo.codigo.porcentaje : 0,
+        descuento: yo.codigo ? yo.codigo.porcentaje : 0, descuentoAplica: yo.codigo ? yo.codigo.aplica : null,
         parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length,
         parqueoCrc: parquea() ? parqueoDias().length * (Number(PARQUEO.precio_crc_dia) || 0) : 0, placa: parquea() ? placa() : "",
         comidas: esTitulado() ? [] : costoComidas().lineas });
-      const conCodigo = !!yo.codigo && rol === "jugador" && datos.torneos.length > 0 && !esTitulado();
+      // El código cuenta si le baja algo a lo que pide (la inscripción, la alimentación o el parqueo).
+      const conCodigo = !!yo.codigo && precio.descuentoUsd > 0;
+      if (yo.codigo && !conCodigo) errores.push([entradaCodigo, "El código no le descuenta nada a lo que pide esta persona: es para " + R.alcanceCodigo(yo.codigo.aplica) + ". Quítalo o revisa lo que pide."]);
       datos.codigo = conCodigo ? yo.codigo.codigo : null;
       datos.codigo_pct = conCodigo ? yo.codigo.porcentaje : null;
+      datos.codigo_aplica = conCodigo ? yo.codigo.aplica : null;
       return { errores, datos, precio };
     };
 
@@ -1319,6 +1326,8 @@
 
   /* ===================== El total y el pago ===================== */
   let metodo = null;
+  // Sin nada que cobrar (un código del 100 %, o nadie paga): no se pregunta nada del pago.
+  let sinCobro = false;
   /* «Seguro y responsabilidad»: a los nacionales se les pide la póliza que
      cubre el evento; el seguro de viaje, solo si en la inscripción viene
      alguien de otro país. La base guarda cuál de los dos textos se aceptó
@@ -1349,7 +1358,7 @@
         precio.lineas.forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
         precio.avisos.forEach((a) => avisos.add(a));
       } else if (datos.rol !== "jugador") lineas.push(quien + " — " + (p.esDelegado ? "delegado" : R.rolDe(datos.rol, datos.sexo).toLowerCase()) + ": sin costo de inscripción");
-      if (!(datos.rol === "jugador" && datos.torneos.length)) precio.lineas.filter((l) => l.torneo === "PARQUEO" || l.torneo === "COMIDA").forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
+      if (!(datos.rol === "jugador" && datos.torneos.length)) precio.lineas.filter((l) => l.torneo === "PARQUEO" || l.torneo === "COMIDA" || l.torneo === "CODIGO").forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
       usd += precio.usd;
       iva += precio.iva;
       crc += precio.crc;
@@ -1378,6 +1387,11 @@
       caja.append(av);
     }
     $("con-pago").classList.toggle("hidden", usd === 0);
+    // Sin nada que cobrar, el paso no es «el pago»: solo se confirma (lo pidió el dueño, 28/11/2026).
+    sinCobro = usd === 0;
+    $("caja-pago").querySelector("legend").textContent = sinCobro ? "Confirmar: no hay nada que pagar" : "El pago";
+    const boton4 = $("pasos-lista").querySelector('[data-ir="4"] span:last-child');
+    if (boton4) boton4.textContent = sinCobro ? "Confirmar" : "Pago y confirmar";
     pintarMetodos(usd, crc);
     $("cuenta-personas").textContent = "(" + (personas.length === 1 ? "1 persona" : personas.length + " personas") + " hasta ahora)";
     // Sin nada que cobrar no hay factura que pedir.
@@ -1647,7 +1661,7 @@
       if (n < paso) b.dataset.hecho = ""; else delete b.dataset.hecho;
     });
     $("pasos-avance").style.width = ((paso - 1) / (PASOS.length - 1)) * 100 + "%";
-    $("paso-titulo").textContent = "Paso " + paso + " de " + PASOS.length + ": " + PASOS[paso - 1];
+    $("paso-titulo").textContent = "Paso " + paso + " de " + PASOS.length + ": " + (paso === 4 && sinCobro ? "Confirmar" : PASOS[paso - 1]);
     $("ver-todo").textContent = porPasos ? "Ver todo en una página" : "Ver por pasos";
     $("atras").hidden = paso === 1;
     $("siguiente").hidden = paso === PASOS.length;
@@ -1814,8 +1828,8 @@
     if (d.rol === "jugador") {
       if (!d.sin_fide) filas.push(["Elo FIDE", "Estándar " + (d.elo_estandar || "sin Elo") + " · Rápido " + (d.elo_rapido || "—") + " · Blitz " + (d.elo_blitz || "—")]);
       filas.push(["Torneos", d.torneos.map((t) => R.TORNEOS[t].nombre + " (" + R.TORNEOS[t].ritmo + ")").join(" y ")]);
-      if (d.codigo) filas.push(["Código de descuento", d.codigo + (d.codigo_pct === 100 ? ": inscripción sin costo" : ": " + d.codigo_pct + " % de descuento")]);
     }
+    if (d.codigo) filas.push(["Código de descuento", d.codigo + ": " + R.textoCodigo(d.codigo_pct, d.codigo_aplica)]);
     // Del entrenador y el acompañante no se piden nacimiento, nacionalidad ni emergencia.
     if (d.nacimiento) filas.push(["Nacimiento", fechaLarga(d.nacimiento) + " (" + R.edad(d.nacimiento, R.INICIO) + " años al 26 de diciembre)"]);
     if (d.nacionalidad) filas.push(["Nacionalidad / vive en", d.nacionalidad + " / " + d.pais_residencia]);

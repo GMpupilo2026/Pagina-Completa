@@ -398,6 +398,7 @@ window.InscripcionMetroFR = {
     "Solo parqueo": "Parking seulement",
     "Falta aceptar el uso de los datos.": "Il faut accepter l’utilisation des données.",
     "El parqueo ya no está disponible.": "Le parking n’est plus disponible.",
+    "Confirmar: no hay nada que pagar": "Confirmer : il n’y a rien à payer",
     "Para terminar": "Pour terminer",
     "Parentesco": "Lien de parenté",
     "Parqueo": "Parking",
@@ -543,7 +544,15 @@ window.InscripcionMetroFR = {
     if (m) return "la délégation " + m[1] + ", avec " + plural(m[2], "personne", "personnes");
     return x === "una persona sin nombre todavía" ? "une personne sans nom pour l’instant" : x;
   };
+  // Para qué sirve un código («la inscripción, la alimentación y el parqueo»).
+  const ALCANCE = { "la inscripción": "l’inscription", "la alimentación": "les repas", "el parqueo": "le parking" };
+  const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " et " : ", ") + k, "");
   window.InscripcionMetroFR.patrones = [
+    [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + " : gratuit pour " + alcance(m[2]) + "."],
+    [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + " : " + m[2] + " % de réduction sur " + alcance(m[3]) + "."],
+    [/^(MET-\S+): sin costo en (.+)$/, (m) => m[1] + " : gratuit pour " + alcance(m[2])],
+    [/^(MET-\S+): (\d+) % de descuento en (.+)$/, (m) => m[1] + " : " + m[2] + " % de réduction sur " + alcance(m[3])],
+    [/^El código no le descuenta nada a lo que pide esta persona: es para (.+)\. Quítalo o revisa lo que pide\.$/, (m) => "Le code ne réduit rien de ce que demande cette personne : il est pour " + alcance(m[1]) + ". Retirez-le ou vérifiez ce qu’elle demande."],
     [/^\((\d+) personas? hasta ahora\)$/, (m) => "(" + plural(m[1], "personne", "personnes") + " pour l’instant)"],
     [/^\(((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*)\)$/, (m) => "(" + comidas(m[1]) + ")"],
     [/^Acompañante (\d+)$/, "Accompagnateur $1"],

@@ -667,6 +667,49 @@ const FILAS_FIDE = [
     igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
     await sp.p.close();
 
+    /* ----- Los códigos de descuento sirven para lo que digan: el parqueo, la alimentación, la inscripción ----- */
+    console.log("   Los códigos para el parqueo y la alimentación");
+    const cp = await abrir(PARQ);
+    const CODIGOS = { "MET-PRQ1-AAAA": [100, ["parqueo"]], "MET-PRQ5-AAAA": [50, ["alimentacion", "parqueo"]], "MET-INS1-AAAA": [100, ["inscripcion"]] };
+    await cp.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { const k = JSON.parse(r.request().postData()).p_codigo, c = CODIGOS[k];
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(c ? { ok: true, codigo: k, porcentaje: c[0], aplica: c[1] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+    await cp.p.locator("#opcion-solo-parqueo").waitFor({ state: "visible", timeout: 8000 });
+    await cp.p.check('input[name="modo"][value="parqueo"]');
+    const tc = tarjeta(cp.p, 0);
+    await llenar(tc, { nombre: "Rocío", apellidos: "Vargas Mora", correo: "rocio@ejemplo.com", telefono: "8888 3333", placa: "abc-222" });
+    await tc.locator('[data-parqueo-dia][value="2026-12-29"]').check();
+    await tc.locator('[data-parqueo-dia][value="2026-12-30"]').check();
+    const aplicar = async (cod, texto) => {
+      if (await tc.locator("[data-codigo-estado] button").count()) await tc.locator("[data-codigo-estado] button").click();
+      await tc.locator("[data-codigo-entrada]").fill(cod);
+      await tc.locator("[data-codigo-aplicar]").click();
+      await tc.locator("[data-codigo-estado]").filter({ hasText: texto }).waitFor({ timeout: 5000 });
+    };
+    cierto("quien compra solo el parqueo también ve la casilla del código", await tc.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility()));
+    await aplicar("met-ins1-aaaa", "la inscripción no tiene costo");
+    await cp.p.check("#acepta-datos");
+    await cp.p.click("#revisar");
+    cierto("un código solo de la inscripción no le sirve a quien no se inscribe: lo dice y no avanza",
+      /no le descuenta nada a lo que pide esta persona: es para la inscripción/.test(await cp.p.textContent("#errores-lista")) && /Total: ₡3\s?000/.test(await cp.p.textContent("#total")), await cp.p.textContent("#errores-lista"));
+    await aplicar("met-prq5-aaaa", "50 % de descuento en la alimentación y el parqueo");
+    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500 \(\$3\.26\)/.test(await cp.p.textContent("#total"))
+      && /Código de descuento \(−50 %\)/.test(await cp.p.textContent("#total")) && await cp.p.locator("#con-pago").isVisible(), await cp.p.textContent("#total"));
+    await aplicar("met-prq1-aaaa", "sin costo en el parqueo");
+    cierto("con un código del 100 % del parqueo no hay nada que pagar y no se pregunta nada del pago",
+      /Total: sin costo/.test(await cp.p.textContent("#total")) && !(await cp.p.locator("#con-pago").isVisible()) && !(await cp.p.locator("#metodos").isVisible())
+      && /Confirmar: no hay nada que pagar/.test(await cp.p.textContent("#caja-pago legend")), await cp.p.textContent("#caja-pago legend"));
+    await cp.p.click("#revisar");
+    await cp.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("el resumen dice para qué fue el código", /MET-PRQ1-AAAA: sin costo en el parqueo/.test(await cp.p.textContent("#resumen")), await cp.p.textContent("#resumen"));
+    await cp.p.check("#confirmo");
+    await cp.p.click("#enviar");
+    await cp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const ec = cp.anotado.enviado;
+    cierto("y se manda sin método ni comprobante, con el código en la persona", ec.pago_metodo === null && !ec.comprobante && ec.personas[0].codigo === "MET-PRQ1-AAAA"
+      && !cp.anotado.subidos.some((x) => /comprobante\//.test(x)), ec);
+    igual("sin errores con los códigos del parqueo", cp.anotado.errores, []);
+    await cp.p.close();
+
     /* ----- Un grupo: el delegado, una jugadora y un entrenador ----- */
     console.log("   La inscripción de grupo");
     const g = await abrir();
@@ -1486,7 +1529,7 @@ const FILAS_FIDE = [
     let creados = null;
     await a.route("**/rest/v1/metropolitano_codigos**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(codigosLista) }));
     await a.route("**/rest/v1/rpc/metropolitano_codigos_crear", (r) => { creados = JSON.parse(r.request().postData());
-      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: creados.p_porcentaje, nota: creados.p_nota, creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
+      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: creados.p_porcentaje, nota: creados.p_nota, aplica: creados.p_aplica, creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
       codigosLista = nuevos.concat(codigosLista);
       r.fulfill({ contentType: "application/json", body: JSON.stringify(nuevos) }); });
     let driveEnviado = false;
@@ -1585,9 +1628,11 @@ const FILAS_FIDE = [
     await a.selectOption("#cod-pct", "20");
     await a.fill("#cod-cantidad", "3");
     await a.fill("#cod-nota", "Torneo de navidad");
+    await a.check('input[name="cod-aplica"][value="parqueo"]');
     await a.click("#cod-generar");
     await a.waitForFunction(() => /MET-CCCC-DDDD/.test(document.getElementById("codigos-filas").textContent));
-    igual("generar códigos llama a la base con el porcentaje, cuántos y la nota", creados, { p_porcentaje: 20, p_cantidad: 3, p_nota: "Torneo de navidad" });
+    igual("generar códigos llama a la base con el porcentaje, cuántos, la nota y para qué sirve", creados, { p_porcentaje: 20, p_cantidad: 3, p_nota: "Torneo de navidad", p_aplica: ["inscripcion", "parqueo"] });
+    cierto("y la lista dice para qué sirve cada código", /20 % · la inscripción y el parqueo/.test(await a.textContent("#codigos-filas")) && /100 % \(gratis\) · la inscripción/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     cierto("y el nuevo sale libre, con su botón de anular", /Libre: sin usar/.test(await a.textContent("#codigos-filas")) && (await a.locator("#codigos-filas button:has-text('Anular')").count()) === 1);
     await a.selectOption("#filas select", "verificado");
     await a.click("#filas button:has-text('Guardar')");

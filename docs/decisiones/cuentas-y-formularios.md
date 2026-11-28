@@ -2293,7 +2293,7 @@ inscripción.
   `metropolitano_inscripciones.codigo_descuento` y la función lo deja gastado
   con la inscripción que lo usó (`usado_por`); si dos envíos lo usan a la vez,
   el segundo se deshace entero. La lista dice quién usó cada código.
-- **En el formulario**, la tarjeta de cada jugador trae «¿Tiene un código de
+- **En el formulario**, la tarjeta de cada persona (desde el 28/11, de cualquier rol: ver «Los códigos de descuento para la alimentación y el parqueo») trae «¿Tiene un código de
   descuento?»: `metropolitano_codigo_ver()` dice si sirve y de cuánto (nada
   más), y el total baja. La cuenta es la misma en la página
   (`MetropolitanoReglas.precio`, `descuento`) y en la base: el porcentaje
@@ -2836,6 +2836,43 @@ de afuera, y el total en colones y en dólares. La migración se probó en la
 base dentro de una transacción deshecha (la compra pasó con las otras
 casillas en falso). Se rompió a propósito el esconder `#bajar-gafete`, y
 saltó.
+
+#### Los códigos de descuento para la alimentación y el parqueo
+
+Pedido del dueño (28/11/2026): «agregar los códigos de descuento a los otros
+para que puedan exonerar comidas o parqueo» y «al que tenga código de 100 % de
+descuento, no preguntar sobre el pago»
+(`20261128154024_metropolitano_codigos_alcance.sql`, renombrada con la versión
+que le dio la base).
+
+- **Cada código dice para qué sirve** (`metropolitano_codigos.aplica`): la
+  inscripción, la alimentación, el parqueo o varias. Administración lo marca
+  al generarlos («Sirve para», con la inscripción marcada de entrada;
+  `metropolitano_codigos_crear` tiene ahora un cuarto parámetro, `p_aplica`,
+  y se borró la de tres para que no queden dos). Los códigos de antes son de
+  la inscripción, como siempre. La lista dice para qué es cada uno.
+- **La casilla del código se ve para todos los roles** (al final del paso 3),
+  también el entrenador, el acompañante y quien compra solo el parqueo: no
+  pagan inscripción, pero sí comidas o parqueo.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoAplica`, y
+  `metropolitano_inscribir()`, la misma): el código se aplica al final, con lo
+  de la persona ya sumado, y baja su porcentaje en cada cosa que cubre, cada
+  una redondeada a céntimos, antes del IVA. El parqueo descontado baja también
+  en colones, exacto en el mismo porcentaje (2 días a ₡1 500 con 50 % son
+  ₡1 500). Un código que no le baja nada a lo que pide la persona no se acepta
+  y lo dice. Se guarda para qué servía (`descuento_aplica`) y la ficha lo
+  muestra.
+- **Sin nada que cobrar no se pregunta nada del pago**: ya se escondían el
+  método, el comprobante y la factura con el total en cero; ahora además el
+  paso se llama «Confirmar» y el título dice «Confirmar: no hay nada que
+  pagar». La base, con el total en cero, ya no pedía método ni comprobante.
+
+`verificar-metropolitano.js` compra solo el parqueo con tres códigos (uno de
+la inscripción que no le sirve, uno del 50 % del parqueo que da ₡1 500 y uno
+del 100 % que deja el total en cero sin preguntar el pago y se manda sin
+método ni comprobante) y en administración genera códigos con «Sirve para».
+La migración se probó en la base dentro de una transacción deshecha con esos
+tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 
 ## La inscripción configurable por evento
 
