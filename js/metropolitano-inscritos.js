@@ -140,7 +140,7 @@
       ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
       ["Nombre en FIDE", x.nombre_fide],
       ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
-      ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + x.descuento_pct + " %)"],
+      ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
       ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m." + (R.TITULOS_GRATIS.includes(x.titulo || "") && x.rol === "jugador" ? "; la ropa de cama la da la organización" : "; trae su ropa de cama") : (x.hospedaje ? "No las aceptó" : "")],
       ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
       ["Acompaña a", x.visita && x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "")],
@@ -433,7 +433,7 @@
       const usado = c.usado_por && porId.get(c.usado_por);
       const estado = c.anulado ? "Anulado" : c.usado_por ? "Usado" + (usado ? " por " + codigo(usado) + " — " + usado.nombre + " " + usado.apellidos : "") + (c.usado_en ? " (" + window.HoraCR.fechaHora(c.usado_en) + ")" : "") : "Libre: sin usar";
       celda(tr, [texto(c.codigo, "font-mono font-semibold")]);
-      celda(tr, [texto(c.porcentaje === 100 ? "100 % (gratis)" : c.porcentaje + " %")]);
+      celda(tr, [texto((c.porcentaje === 100 ? "100 % (gratis)" : c.porcentaje + " %") + " · " + R.alcanceCodigo(c.aplica))]);
       celda(tr, [texto(c.nota || "—", "text-xs")]);
       celda(tr, [texto(estado, "text-xs font-semibold")]);
       const acc = document.createElement("div"); acc.className = "flex gap-2";
@@ -463,8 +463,11 @@
     const cantidad = Number($("cod-cantidad").value);
     if (!(pct >= 1 && pct <= 100)) { $("cod-msg").textContent = "El descuento va de 1 a 100 %."; return; }
     if (!(cantidad >= 1 && cantidad <= 100)) { $("cod-msg").textContent = "Se generan de 1 a 100 códigos de una vez."; return; }
+    // Para qué sirve: la inscripción, la alimentación o el parqueo (al menos uno).
+    const aplica = [...document.querySelectorAll('input[name="cod-aplica"]:checked')].map((x) => x.value);
+    if (!aplica.length) { $("cod-msg").textContent = "Marca para qué sirve el código: la inscripción, la alimentación o el parqueo."; return; }
     $("cod-generar").disabled = true; $("cod-msg").textContent = "Generando…";
-    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentaje: pct, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim() });
+    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentaje: pct, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim(), p_aplica: aplica });
     $("cod-generar").disabled = false;
     if (error) { $("cod-msg").textContent = "No se pudieron generar: " + error.message; return; }
     $("cod-msg").textContent = (data.length === 1 ? "Listo: 1 código nuevo, " : "Listo: " + data.length + " códigos nuevos, ") + "arriba de la lista. Entrégalo a quien lo ganó: vale una sola vez.";

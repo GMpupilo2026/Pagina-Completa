@@ -398,6 +398,7 @@ window.InscripcionMetroEN = {
     "Solo parqueo": "Parking only",
     "Falta aceptar el uso de los datos.": "The use of the data must be accepted.",
     "El parqueo ya no está disponible.": "The parking is no longer available.",
+    "Confirmar: no hay nada que pagar": "Confirm: there is nothing to pay",
     "Para terminar": "To finish",
     "Parentesco": "Relationship",
     "Parqueo": "Parking",
@@ -543,7 +544,15 @@ window.InscripcionMetroEN = {
     if (m) return "the delegation " + m[1] + ", with " + plural(m[2], "person", "people");
     return x === "una persona sin nombre todavía" ? "a person with no name yet" : x;
   };
+  // Para qué sirve un código («la inscripción, la alimentación y el parqueo»).
+  const ALCANCE = { "la inscripción": "the entry", "la alimentación": "the meals", "el parqueo": "the parking" };
+  const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " and " : ", ") + k, "");
   window.InscripcionMetroEN.patrones = [
+    [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ") + "."],
+    [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + ": " + m[2] + " % discount on " + alcance(m[3]) + "."],
+    [/^(MET-\S+): sin costo en (.+)$/, (m) => m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ")],
+    [/^(MET-\S+): (\d+) % de descuento en (.+)$/, (m) => m[1] + ": " + m[2] + " % discount on " + alcance(m[3])],
+    [/^El código no le descuenta nada a lo que pide esta persona: es para (.+)\. Quítalo o revisa lo que pide\.$/, (m) => "The code takes nothing off what this person asks for: it is for " + alcance(m[1]) + ". Remove it or check what they ask for."],
     [/^\((\d+) personas? hasta ahora\)$/, (m) => "(" + plural(m[1], "person", "people") + " so far)"],
     [/^\(((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*)\)$/, (m) => "(" + comidas(m[1]) + ")"],
     [/^Acompañante (\d+)$/, "Companion $1"],
