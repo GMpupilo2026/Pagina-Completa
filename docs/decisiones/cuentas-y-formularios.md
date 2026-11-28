@@ -2557,6 +2557,35 @@ Lo que cambió en la plataforma (`20261127191452`, `20261127191529` y
   blitz y la clausura pasan de las 19:00), las carrileras, las colchonetas
   que faltan y el staff del puesto Hilton.
 
+#### Cómo llega quien viene de afuera (y no hay transporte)
+
+El 27/11/2026 el dueño preguntó si el formulario dejaba poner transporte
+terrestre además del vuelo, y aclaró que **no hay servicio de transporte del
+aeropuerto**. Antes había un solo campo, «Vuelo o medio de llegada», con el
+ejemplo de un vuelo, y la casilla «Necesita transporte del aeropuerto al
+Estadio Nacional»; y a un GM, IM o WGM de afuera la base le exigía la foto del
+**tiquete aéreo**: uno que viniera en bus desde Nicaragua o Panamá no podía
+inscribirse (`20261128003711_metropolitano_medio_de_llegada.sql`).
+
+- **«¿Cómo llega?»**: en avión, en bus internacional, en carro o de otra forma
+  (`viaje.medio`, la lista en `MetropolitanoReglas.MEDIOS`). Lo de al lado
+  cambia con el medio: aerolínea, vuelo y hora; empresa de bus y hora de
+  llegada; o la placa (sigue en `viaje.vuelo`).
+- **El tiquete (de avión o de bus)** se pide a los titulados de afuera solo si
+  llegan en avión o en bus; en carro, no. Lo exige igual la base.
+- **No se ofrece transporte**: la casilla salió del formulario y de la
+  corrección, el formulario dice que la organización no lo da, y la base
+  guarda `traslado` siempre en `false`. La logística lista las **llegadas de
+  otro país** con cómo llega cada quien, en lugar de los «traslados del
+  aeropuerto».
+- En la checklist, «Traslados del aeropuerto» quedó archivada con su porqué, y
+  «Llegadas de afuera» ahora dice cuándo y cómo llega cada quien.
+
+`verificar-metropolitano.js` mira que en carro se pida la placa y no el
+tiquete, que en bus se pida la empresa y el tiquete, que no haya casilla de
+transporte (ni al corregir) y lo que se manda; se rompió a propósito (el
+tiquete siempre) y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

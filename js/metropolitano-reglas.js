@@ -235,13 +235,17 @@
     return { premios, minimo, pagan: n, faltan: Math.max(0, minimo - n), cubierto: n >= minimo, pct: Math.min(100, Math.round((n / minimo) * 100)) };
   }
 
+  /* Cómo llega quien viene de otro país (viaje.medio). La organización no
+     da transporte del aeropuerto ni de la terminal (27/11/2026). */
+  const MEDIOS = { avion: "En avión", bus: "En bus internacional", carro: "En carro", otro: "De otra forma" };
+
   const dinero = (usd) => "$" + usd.toFixed(2);
   const colones = (crc) => "₡" + crc.toLocaleString("es-CR");
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS,
-    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios,
+    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS,
   };
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -76,14 +76,17 @@
       const gv = document.createElement("div"); gv.className = "grid sm:grid-cols-3 gap-4";
       gv.append(campo(x.titulado && x.origen !== "fuera" ? "Llega al Estadio Nacional" : "Día de llegada", Object.assign(entrada(id("lleg"), v.llegada, "date"), { min: "2026-12-15", max: "2027-01-05" })),
         campo(x.titulado && x.origen !== "fuera" ? "Sale del Estadio Nacional" : "Día de salida", Object.assign(entrada(id("sal"), v.salida, "date"), { min: "2026-12-15", max: "2027-01-05" })));
-      if (x.origen === "fuera") gv.append(campo("Vuelo o medio de llegada", entrada(id("vuelo"), v.vuelo, "text", 60)));
+      if (x.origen === "fuera") {
+        // Cómo llega (la organización no da transporte del aeropuerto ni de la terminal).
+        const sel = document.createElement("select"); sel.id = id("medio");
+        sel.className = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm";
+        [["", "Elige…"], ...Object.entries(window.MetropolitanoReglas.MEDIOS)].forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; sel.append(o); });
+        sel.value = v.medio || "";
+        gv.className = "grid sm:grid-cols-2 lg:grid-cols-4 gap-4";
+        gv.append(campo("¿Cómo llega?", sel), campo("Vuelo, bus o placa", entrada(id("vuelo"), v.vuelo, "text", 60)));
+      }
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Viaje";
       c.append(t, gv);
-      if (x.origen === "fuera") {
-        const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
-        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = id("tras"); cb.checked = !!v.traslado;
-        l.append(cb, " Necesita transporte del aeropuerto al Estadio Nacional"); c.append(l);
-      }
     }
     // El hospedaje (las fechas; pedirlo o quitarlo, con la organización).
     if (x.hospedaje) {
@@ -204,7 +207,7 @@
       for (const sec of $("personas").querySelectorAll("section[data-id]")) {
         const v = (s) => { const el = sec.querySelector('[id$="-' + s + '"]'); return el ? el.value.trim() : ""; };
         const x = { id: sec.dataset.id, correo: v("correo"), telefono: v("tel"), emergencia: { nombre: v("enom"), parentesco: v("epar"), telefono: v("etel") } };
-        if (sec.querySelector('[id$="-lleg"]')) x.viaje = { llegada: v("lleg"), salida: v("sal"), vuelo: v("vuelo"), traslado: !!(sec.querySelector('[id$="-tras"]') || {}).checked };
+        if (sec.querySelector('[id$="-lleg"]')) x.viaje = { llegada: v("lleg"), salida: v("sal"), medio: v("medio"), vuelo: v("vuelo"), traslado: false };
         if (sec.querySelector('[id$="-hdes"]')) { x.hospedaje_desde = v("hdes"); x.hospedaje_hasta = v("hhas"); }
         if (sec.querySelector("[data-comida]")) {
           x.comidas = [...sec.querySelectorAll("[data-comida]:checked")].map((c) => c.dataset.comida);

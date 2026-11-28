@@ -220,14 +220,15 @@
                de Costa Rica, los días en que llega al Estadio Nacional y en que sale. -->
           <div data-caja-titulado class="hidden rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-4 text-sm space-y-1"><p class="font-semibold"><span aria-hidden="true">🏆 </span>Invitado titulado</p><p data-titulado-texto></p></div>
           <div data-caja-viaje class="space-y-4">
-          <div class="grid sm:grid-cols-3 gap-4">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div><label for="${id("lleg")}" class="block text-sm font-semibold mb-1"><span data-lbl-llegada>Día de llegada</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("lleg")}" data-campo data-c="llegada" type="date" min="2026-12-15" max="2027-01-05"></div>
             <div><label for="${id("sal")}" class="block text-sm font-semibold mb-1"><span data-lbl-salida>Día de salida</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("sal")}" data-campo data-c="salida" type="date" min="2026-12-15" max="2027-01-05"></div>
-            <div data-viaje-vuelo><label for="${id("vuelo")}" class="block text-sm font-semibold mb-1">Vuelo o medio de llegada<span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("vuelo")}" data-campo data-c="vuelo" maxlength="60" placeholder="AV 123, 14:30"></div>
+            <div data-viaje-medio><label for="${id("medio")}" class="block text-sm font-semibold mb-1">¿Cómo llega?<span data-ast-viaje class="hidden">${AST}</span></label><select id="${id("medio")}" data-campo data-c="medio" class="w-full"><option value="">Elige…</option><option value="avion">En avión</option><option value="bus">En bus internacional</option><option value="carro">En carro</option><option value="otro">De otra forma</option></select></div>
+            <div data-viaje-vuelo><label for="${id("vuelo")}" class="block text-sm font-semibold mb-1"><span data-lbl-vuelo>Vuelo, bus o placa</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("vuelo")}" data-campo data-c="vuelo" maxlength="60" placeholder="AV 123, 14:30"></div>
           </div>
-          <label data-viaje-traslado class="flex items-center gap-2 text-sm"><input type="checkbox" data-c="traslado"> Necesita transporte del aeropuerto al Estadio Nacional</label>
+          <p data-viaje-sin-transporte class="text-xs text-brand-600 dark:text-brand-300">La organización no da transporte del aeropuerto ni de la terminal de buses al Estadio Nacional.</p>
           <div data-caja-docs class="hidden grid sm:grid-cols-2 gap-4">
-            <div><p class="text-sm font-semibold mb-1">Foto del tiquete aéreo${AST}</p><label for="${id("tiq")}" class="metro-boton inline-block cursor-pointer">🎫 Elegir el tiquete<input id="${id("tiq")}" data-doc="tiquete" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="tiquete" class="text-xs mt-1" aria-live="polite"></p></div>
+            <div><p class="text-sm font-semibold mb-1">Foto del tiquete (de avión o de bus)${AST}</p><label for="${id("tiq")}" class="metro-boton inline-block cursor-pointer">🎫 Elegir el tiquete<input id="${id("tiq")}" data-doc="tiquete" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="tiquete" class="text-xs mt-1" aria-live="polite"></p></div>
             <div><p class="text-sm font-semibold mb-1">Foto del pasaporte${AST}</p><label for="${id("pas")}" class="metro-boton inline-block cursor-pointer">🛂 Elegir el pasaporte<input id="${id("pas")}" data-doc="pasaporte" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="pasaporte" class="text-xs mt-1" aria-live="polite"></p></div>
           </div>
           </div>
@@ -703,16 +704,19 @@
       q("[data-caja-viaje]").classList.toggle("hidden", !afuera && !tit);
       // El titulado de Costa Rica: solo los días en el Estadio Nacional, sin vuelo ni traslado.
       const titCR = tit && !afuera;
+      q("[data-viaje-medio]").classList.toggle("hidden", titCR);
       q("[data-viaje-vuelo]").classList.toggle("hidden", titCR);
-      q("[data-viaje-traslado]").classList.toggle("hidden", titCR);
+      q("[data-viaje-sin-transporte]").classList.toggle("hidden", titCR);
+      pintarMedio();
       q("[data-lbl-llegada]").textContent = titCR ? "Día de llegada al Estadio Nacional" : "Día de llegada";
       q("[data-lbl-salida]").textContent = titCR ? "Día de salida del Estadio Nacional" : "Día de salida";
       q("[data-caja-hosp-alim]").classList.toggle("hidden", tit);
       q("[data-caja-titulado]").classList.toggle("hidden", !tit);
       q("[data-caja-docs]").classList.toggle("hidden", !(tit && afuera));
+      q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
       el.querySelectorAll("[data-ast-viaje]").forEach((x) => x.classList.toggle("hidden", !tit));
       if (tit) q("[data-titulado-texto]").textContent = "Como " + yo.elegido.titulo + ", no paga la inscripción y la organización le da el hospedaje y la alimentación"
-        + (afuera ? " según las fechas de su vuelo. Solo necesitamos su viaje: los días de llegada y de salida como en el tiquete, el número de vuelo, la foto del tiquete aéreo y la del pasaporte, y si necesita transporte del aeropuerto al Estadio Nacional."
+        + (afuera ? " según las fechas de su viaje. Solo necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte."
           : " según los días en que esté en el Estadio Nacional. Solo necesitamos el día en que llega y el día en que sale.");
       q("[data-titulo-viaje]").textContent = tit ? (afuera ? "Su viaje" : "De dónde viene y sus días en el torneo")
         : afuera ? "Viaje, hospedaje y alimentación" : "De dónde viene, hospedaje y alimentación";
@@ -872,6 +876,29 @@
       pintarCodigo(); recalcular();
     });
 
+    /* ---------- cómo llega (de otro país): avión, bus, carro u otro ----------
+       Lo que se pide al lado cambia con el medio, y el tiquete (de los
+       titulados de afuera) se pide si llega en avión o en bus. La organización
+       no da transporte: no se ofrece (27/11/2026). */
+    function conTiquete() { return v("medio") === "avion" || v("medio") === "bus" || v("medio") === ""; }
+    // (una función y no una constante: se llama antes de llegar a esta línea)
+    function pintarMedio() {
+      const MEDIO = {
+        "": ["Vuelo, bus o placa", "AV 123, 14:30"],
+        avion: ["Aerolínea, vuelo y hora", "AV 123, 14:30"],
+        bus: ["Empresa de bus y hora de llegada", "Tica Bus, 14:00"],
+        carro: ["Placa del carro", "ABC123"],
+        otro: ["¿Cómo llega?", "Cuéntanos cómo llega"],
+      };
+      const m = MEDIO[v("medio")] || MEDIO[""];
+      q("[data-lbl-vuelo]").textContent = m[0];
+      c("vuelo").placeholder = m[1];
+    }
+    c("medio").addEventListener("change", () => {
+      pintarMedio();
+      q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
+    });
+
     /* ---------- el tiquete y el pasaporte (titulados de afuera) ---------- */
     yo.docs = { tiquete: null, pasaporte: null };
     el.querySelectorAll("[data-doc]").forEach((inp) => inp.addEventListener("change", () => {
@@ -886,9 +913,8 @@
 
     /* ---------- copiar lo del delegado a una persona nueva ---------- */
     yo.copiarDe = (otra) => {
-      ["nacionalidad", "pais_residencia", "club", "llegada", "salida", "vuelo", "hospedaje_desde", "hospedaje_hasta", "habitacion", "comidas_desde", "comidas_hasta", "documento_tipo"]
+      ["nacionalidad", "pais_residencia", "club", "llegada", "salida", "medio", "vuelo", "hospedaje_desde", "hospedaje_hasta", "habitacion", "comidas_desde", "comidas_hasta", "documento_tipo"]
         .forEach((n) => { if (c(n) && otra.el.querySelector('[data-c="' + n + '"]')) c(n).value = otra.el.querySelector('[data-c="' + n + '"]').value; });
-      c("traslado").checked = otra.el.querySelector('[data-c="traslado"]').checked;
       el.querySelector('input[name="' + k + '-origen"][value="' + (otra.deAfuera() ? "fuera" : "cr") + '"]').checked = true;
       yo.ponerProcedencia(otra.v("provincia"), otra.v("canton"));
       el.querySelector('input[name="' + k + '-hosp"][value="' + (otra.hospeda() ? "si" : "no") + '"]').checked = true;
@@ -1018,8 +1044,8 @@
         falta(c("llegada"), "Faltan el día en que llega al Estadio Nacional y el día en que sale (después del de llegada).");
       }
       if (esTitulado() && deAfuera()) {
-        if (!v("llegada") || !v("salida") || v("salida") <= v("llegada") || v("vuelo").length < 3) falta(c("llegada"), "Faltan los datos del vuelo: el día de llegada, el de salida y el número de vuelo.");
-        if (!yo.docs.tiquete) falta(q('[data-doc="tiquete"]'), "Falta la foto del tiquete aéreo.");
+        if (!v("llegada") || !v("salida") || v("salida") <= v("llegada") || !v("medio") || v("vuelo").length < 3) falta(c("llegada"), "Faltan los datos del viaje: el día de llegada, el de salida, cómo llega y el vuelo, el bus o la placa.");
+        if (conTiquete() && !yo.docs.tiquete) falta(q('[data-doc="tiquete"]'), "Falta la foto del tiquete (de avión o de bus).");
         if (!yo.docs.pasaporte) falta(q('[data-doc="pasaporte"]'), "Falta la foto del pasaporte.");
         if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo")) || v("telefono").replace(/\D/g, "").length < 7) falta(c("correo"), "Faltan su correo y su teléfono, para coordinar el viaje.");
       }
@@ -1036,8 +1062,8 @@
           : { nombre: v("emer_nombre"), parentesco: v("emer_parentesco"), telefono: v("emer_telefono") },
         // El viaje, solo de quien viene de otro país; de Costa Rica, la provincia y el cantón
         // (y el titulado de Costa Rica, sus días en el Estadio Nacional).
-        viaje: esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), vuelo: "", traslado: false }
-          : deAfuera() && (v("llegada") || v("salida") || v("vuelo") || c("traslado").checked) ? { llegada: v("llegada"), salida: v("salida"), vuelo: v("vuelo"), traslado: c("traslado").checked } : null,
+        viaje: esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), medio: "", vuelo: "", traslado: false }
+          : deAfuera() && (v("llegada") || v("salida") || v("medio") || v("vuelo")) ? { llegada: v("llegada"), salida: v("salida"), medio: v("medio"), vuelo: v("vuelo"), traslado: false } : null,
         provincia: deAfuera() ? null : v("provincia"), canton: deAfuera() ? null : v("canton"),
         hospedaje: hospeda(), hospedaje_desde: hospeda() ? v("hospedaje_desde") : null, hospedaje_hasta: hospeda() ? v("hospedaje_hasta") : null,
         habitacion: hospeda() ? v("habitacion") : null, acompanantes: hospeda() ? Number(v("acompanantes")) || 0 : 0,
@@ -1553,7 +1579,7 @@
     );
     if (d.responsable) filas.push(["Responsable", d.responsable.nombre + " · " + d.responsable.telefono]);
     filas.push(["Emergencias", d.emergencia.nombre + (d.emergencia.parentesco ? " (" + d.emergencia.parentesco + ")" : "") + " · " + d.emergencia.telefono]);
-    if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su vuelo" : "") : "")]);
+    if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")]);
     else filas.push(
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
         + (d.habitacion === "compartida" ? "con su familia, su delegación o sus acompañantes" : "con quien asigne la organización")
@@ -1565,7 +1591,7 @@
     if (!p.titulado() && d.comidas.length) p.costoComidas().lineas.forEach((l) => filas.push(["Plato", l.texto + " = " + R.dinero(l.usd)]));
     if (!p.titulado() && d.tal_vez) filas.push(["Podría necesitar", d.tal_vez.comidas.join(", ") + " del " + fechaLarga(d.tal_vez.desde) + " al " + fechaLarga(d.tal_vez.hasta)]);
     if (d.provincia) filas.push(["Viene de", d.canton + ", " + d.provincia]);
-    if (d.viaje && p.deAfuera()) filas.push(["Viaje", [d.viaje.llegada && "llega el " + fechaLarga(d.viaje.llegada), d.viaje.salida && "sale el " + fechaLarga(d.viaje.salida), d.viaje.vuelo, d.viaje.traslado && "con transporte del aeropuerto al Estadio Nacional"].filter(Boolean).join(" · ")]);
+    if (d.viaje && p.deAfuera()) filas.push(["Viaje", [d.viaje.llegada && "llega el " + fechaLarga(d.viaje.llegada), d.viaje.salida && "sale el " + fechaLarga(d.viaje.salida), R.MEDIOS[d.viaje.medio], d.viaje.vuelo].filter(Boolean).join(" · ")]);
     if (d.parqueo) filas.push(["Parqueo", "Para el vehículo de placa " + d.placa]);
     if (d.acepta_hospedaje) filas.push(["Condiciones del hospedaje", "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale" + (p.titulado() ? "" : "; trae la ropa de cama (no hay sábanas ni cortinas)")]);
     if (d.condicion.length || d.accesibilidad) filas.push(["Condición", [...d.condicion.map((c) => ({ sordo: "atleta sordo", ciego: "atleta ciego o de baja visión", silla: "silla de ruedas" })[c]), d.accesibilidad].filter(Boolean).join(", ")]);
