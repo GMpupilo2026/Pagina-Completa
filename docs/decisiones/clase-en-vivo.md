@@ -2782,47 +2782,56 @@ jugarlo, saltan.
 
 #### Los 15 ejercicios de desequilibrio de material del profe Oscar
 
-«Desequilibrios de material: 15 ejercicios» es un cuestionario **propio de la
-cuenta «Profe Oscar»** (`30761e7a-…`, la misma de `vistas_en_prueba`), no uno
-listo: el dueño lo pidió para usarlo en clase y asignado a él. Lo ve en
-`cuestionarios.html` como suyo, lo juega con la clase (▶️) o lo manda como
-tarea, y lo puede copiar o cambiar como cualquiera de los suyos. Nivel
-avanzado, como el curso del que sale.
+Quince posiciones de material desigual que el dueño pidió para dar en clase,
+**asignadas a la cuenta «Profe Oscar»** (`30761e7a-…`, la misma de
+`vistas_en_prueba`) y **nuevas**: ninguna estaba en el sitio. Salen en dos
+formas, de la misma lista (`herramientas/desequilibrios-clase.js`):
 
-- **Ninguna posición se inventa**: las quince son momentos clave (`claves`)
-  de partidas del curso «Desequilibrios de material»
-  (`cursos/protegido/data/desequilibrios-de-material.json`), ya verificadas
-  con python-chess y Stockfish. Ninguna es de los 30 ejercicios del examen
-  final del curso, para no adelantarlo. Un momento clave de `ply` N es la
-  posición ANTES de `moves[N-1]` y su respuesta es esa jugada (así lo lee
-  `js/curso-partidas.js`); el verificador lo comprueba carácter por carácter.
-- **Un desequilibrio distinto en cada una**: torre contra caballo, material
-  igual con estructuras distintas, torre y caballo contra torre, dama y pieza
-  contra dama (dos), alfil contra caballo (los dos lados), alfiles de
-  distinto color, pareja de alfiles, torre contra dos menores, calidad por
-  peones pasados, por la iniciativa y la compensación por la calidad, dama
-  contra dos torres y pieza contra peones pasados.
-- **Una sola jugada buena y distractores que tientan**: Stockfish 16 a
-  profundidad 20 evaluó cada opción (queda en `motor` de cada ejercicio). La
-  correcta gana o es la única que salva; los distractores son jaques,
-  capturas y la jugada natural, y pierden o tiran la ventaja. Dos que se
-  descartaban sin saber ajedrez se cambiaron: una dama que se dejaba tomar
-  por el rey y una jugada que permitía mate en una. Y `Axe4` de la idea
-  primera era ilegal (el alfil de g2 está clavado): lo encontró chess.js.
-- **El texto dice quién juega** («Juegan las blancas / negras»): el tablero
-  de la clase no lo dice solo. La correcta cae 4, 4, 4 y 3 veces en A, B, C
-  y D, en un orden barajado con un hash fijo.
-- Como los listos, el cuestionario no trae la explicación (el armador no
-  tiene dónde): está en `explicacion` de cada ejercicio, para el profe.
-- La fuente es `herramientas/cuestionario-desequilibrios.js`, que escribe
-  `herramientas/cuestionarios/desequilibrios.sql` (no se commitea): borra el
-  de Oscar con ese título y lo vuelve a crear, sin tocar nada más. Se corrió
-  con `execute_sql` el 28/11/2026 y lo guardado se comparó con el script.
-  Ojo: volver a sembrarlo **pisa lo que Oscar le haya cambiado** a mano.
+- el **plan de clase** «Desequilibrios de material: 15 posiciones»
+  (`planes.html` y el panel del plan en la clase en vivo): una nota de cómo
+  se da y un renglón `posicion` por ejercicio, con la pregunta y la solución
+  entera en la chuleta (`pregunta`, `nota`), que solo ve el profe;
+- el **cuestionario** «Desequilibrios de material: 15 ejercicios»
+  (`cuestionarios.html`, estilo Kahoot o como tarea), nivel avanzado, con
+  cuatro opciones por posición.
 
-**Al tocarlo, correr `node herramientas/verificar-cuestionario-desequilibrios.js`**
-(sin navegador). Probado que salta con una FEN cambiada, con una correcta que
-no es la de la partida y con la correcta repetida en la misma letra.
+Los dos son **suyos**, no listos ni compartidos: los cambia, copia o
+comparte como cualquiera de los que arma él.
+
+- **Primero salieron del curso y no servían**: la primera versión usaba
+  momentos clave de «Desequilibrios de material» (curso) y el dueño pidió
+  posiciones nuevas. Ahora salen de la base abierta de ejercicios de Lichess
+  (CC0, tabla «Ejercicios Lichess»), filtrada por el material **en la
+  posición del ejercicio** (después de la jugada del rival, que a veces
+  captura): dama contra torres, dama contra piezas menores, la calidad, torre
+  contra dos menores, alfil contra caballo, alfiles del mismo y de distinto
+  color, la pareja de alfiles. Cada ejercicio guarda la fila tal cual
+  (`lichess`: FEN de antes y jugadas) y la posición se calcula, no se copia.
+- **«Nueva» se comprueba, no se supone**: el verificador busca el tablero de
+  cada una (y el de antes) en todo el repositorio. La primera tanda traía una
+  que estaba en las candidatas de «Mide tu fuerza 4»
+  (`herramientas/datos/mide-tu-fuerza-4-candidatas.txt`) y se cambió.
+- **Una sola jugada buena**: Stockfish 16 la aceptó solo si la de Lichess es
+  la mejor y la segunda no pasa de +1,5 (la regla del diagnóstico). Cada
+  distractor —jaques, capturas, la jugada natural— se evaluó a profundidad 20
+  (queda en `motor`). Se cambiaron los que se descartaban sin saber ajedrez:
+  una dama que se dejaba tomar por el rey, un alfil regalado, una torre que
+  se entregaba con jaque.
+- **El texto dice quién juega** («Juegan las blancas / negras») y qué material
+  tiene cada bando. La correcta cae 4, 4, 4 y 3 veces en A, B, C y D, en un
+  orden barajado con un hash fijo. Las explicaciones solo afirman la línea de
+  la solución y la idea: la chuleta de un plan se lee en voz alta en clase.
+- Se siembra con `herramientas/cuestionarios/desequilibrios.sql` (lo escribe
+  el script, no se commitea): borra el plan y el cuestionario de Oscar con
+  esos títulos y los vuelve a crear, sin tocar nada más. Se corrió con
+  `execute_sql` el 28/11/2026 y lo guardado se comparó con el script (md5 de
+  las FEN del plan). **Volver a sembrarlo pisa lo que Oscar les haya
+  cambiado.**
+
+**Al tocarlo, correr `node herramientas/verificar-desequilibrios-clase.js`**
+(sin navegador). Probado que salta con una jugada de Lichess cambiada, con una
+correcta que no es la de la solución, con el turno mal dicho en el texto y con
+una posición que ya estaba en otro archivo.
 
 #### El tablero de preguntas
 
