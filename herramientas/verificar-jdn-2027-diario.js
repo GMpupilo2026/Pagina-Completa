@@ -92,18 +92,20 @@ const fila = (comite, tipo, cat, ced, nombre, nac, estado) =>
         [aMedias.quitar.length, aMedias.sinQuitar], [0, 9]);
 
     console.log("\n=== El aviso por correo ===");
-    igual("un día sin cambios no escribe", m.aviso({ atletas: 34, nuevos: [], cambios: [], quitados: [], sin_quitar: 0 }), null);
+    igual("una hora sin inscritos nuevos no escribe", m.aviso({ atletas: 34, nuevos: [], cambios: [], quitados: [], sin_quitar: 0 }, false), null);
     const a1 = m.aviso({ atletas: 36, nuevos: [{ nombre: "Eli Prueba Cinco", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", elo: 1500 }], quitados: [{ nombre: "Caro Prueba Tres", comite: "Naranjo" }], sin_quitar: 0, cambios: [
         { nombre: "Ana Prueba Uno", antes: { comite: null, categoria: null, estado: null }, ahora: { comite: "Goicoechea", categoria: "U-20 POR EQUIPOS", estado: "REGISTRADO" } },
-        { nombre: "Beto Prueba Dos", antes: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "REGISTRADO" }, ahora: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "APROBADO ICODER" } }] });
-    igual("el asunto resume (inscritos nuevos, cambios, quienes ya no salen y el total)", a1.asunto, "Confirmados JDN 2027: 2 inscritos nuevos, 1 cambio, 1 ya no sale (36 atletas)");
-    igual("las secciones: quien se inscribió (también quien ya estaba en la herramienta), qué cambió y quién ya no sale",
-        a1.secciones, [
-            { titulo: "Se inscribieron", lineas: ["Ana Prueba Uno: Goicoechea · U-20 POR EQUIPOS · REGISTRADO", "Eli Prueba Cinco: Naranjo · U-20 INDIVIDUAL (nuevo en la herramienta, Elo nacional 1500)"] },
-            { titulo: "Cambiaron", lineas: ["Beto Prueba Dos: antes León Cortés · U-16 INDIVIDUAL · REGISTRADO; ahora León Cortés · U-16 INDIVIDUAL · APROBADO ICODER"] },
-            { titulo: "Ya no salen en el informe", lineas: ["Caro Prueba Tres (Naranjo)"] }]);
-    igual("si falló, avisa con el error", m.aviso({ error: "El visor de reportes contestó 500" }).asunto, "⚠️ No se pudieron poner al día los confirmados JDN 2027");
-    igual("si el informe vino corto, avisa para revisar aunque no se haya quitado a nadie", m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }).asunto, "Confirmados JDN 2027: revisar: el informe vino corto (5 atletas)");
+        { nombre: "Beto Prueba Dos", antes: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "REGISTRADO" }, ahora: { comite: "León Cortés", categoria: "U-16 INDIVIDUAL", estado: "APROBADO ICODER" } }] }, false);
+    igual("el asunto dice cuántos inscritos nuevos hay y el total", a1.asunto, "Confirmados JDN 2027: 2 inscritos nuevos (36 atletas)");
+    igual("el correo trae solo la lista de nuevos: quien ya estaba en la herramienta y quien es nuevo en ella; no los cambios de estado ni quien ya no sale",
+        a1.secciones, [{ titulo: "Los inscritos nuevos", lineas: ["Ana Prueba Uno: Goicoechea · U-20 POR EQUIPOS · REGISTRADO", "Eli Prueba Cinco: Naranjo · U-20 INDIVIDUAL (nuevo en la herramienta, Elo nacional 1500)"] }]);
+    igual("solo un cambio de estado o alguien que ya no sale: no escribe",
+        m.aviso({ atletas: 36, nuevos: [], quitados: [{ nombre: "Caro Prueba Tres", comite: "Naranjo" }], sin_quitar: 0, cambios: [{ nombre: "Beto Prueba Dos", antes: { comite: "León Cortés" }, ahora: { comite: "León Cortés", estado: "APROBADO ICODER" } }] }, true), null);
+    igual("un error escribe solo en la última revisión del día (5 p. m.), no cada hora",
+        [m.aviso({ error: "El visor de reportes contestó 500" }, false), m.aviso({ error: "El visor de reportes contestó 500" }, true).asunto], [null, "⚠️ No se pudieron poner al día los confirmados JDN 2027"]);
+    igual("un informe corto también, solo a las 5 p. m.",
+        [m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }, false), m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }, true).asunto],
+        [null, "Confirmados JDN 2027: revisar, el informe vino corto (5 atletas)"]);
 
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
     process.exit(fallos ? 1 : 0);

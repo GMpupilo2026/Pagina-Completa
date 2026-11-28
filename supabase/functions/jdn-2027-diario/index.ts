@@ -1,6 +1,6 @@
 // Edge Function: jdn-2027-diario
 //
-// Pone al día, todos los días a las 5 p. m. de Costa Rica, a los confirmados
+// Pone al día, cada hora de 8 a. m. a 5 p. m. de Costa Rica, a los confirmados
 // de 2027 de la «Proyección JDN por comité» (jdn-proyeccion.html): lee el
 // informe de inscripciones de ajedrez de la eliminatoria 2027 del visor de
 // reportes del ICODER y deja en jdn_trayectoria el comité, la categoría y el
@@ -16,8 +16,9 @@
 //   de los que había: ver planear() en cambios.ts.
 // - Cada corrida deja su fila en jdn_actualizaciones (lo nuevo, lo cambiado,
 //   lo quitado o el error), que la página muestra.
-// - Si algo cambió (o falló), le escribe a quien administra (cada cuenta con
-//   is_admin, como alerta-base) qué cambió. Un día sin cambios no escribe.
+// - Si hay inscritos nuevos, le escribe a quien administra (cada cuenta con
+//   is_admin, como alerta-base) la lista. Una hora sin inscritos nuevos no
+//   escribe; un error o un informe corto, solo en la revisión de las 5 p. m.
 //
 // El informe sale de la API del visor (Telerik Reporting) que usa la página
 // del ICODER: se piden los parámetros (la edición «ICODER 2027», ajedrez, la
@@ -49,12 +50,16 @@ const CORREO = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 
 const escapar = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-/* El aviso a quien administra: solo si algo cambió o falló (aviso() devuelve
-   null si no). Un correo que no sale no deshace la puesta al día: se anota en
-   la respuesta y listo. */
+// La última revisión del día: la de las 5 p. m. de Costa Rica (23:00 UTC).
+const esLaUltima = () => new Date().getUTCHours() === 23;
+
+/* El aviso a quien administra: solo si hay inscritos nuevos (o, en la última
+   revisión del día, si falló o el informe vino corto); aviso() devuelve null
+   si no. Un correo que no sale no deshace la puesta al día: se anota en la
+   respuesta y listo. */
 async function avisar(resumen: Record<string, unknown>) {
-  const a = aviso(resumen);
-  if (!a) return "sin cambios: no se escribió";
+  const a = aviso(resumen, esLaUltima());
+  if (!a) return "sin inscritos nuevos: no se escribió";
   const apiKey = Deno.env.get("RESEND_API_KEY");
   if (!apiKey) return "falta RESEND_API_KEY";
   const { data: admins, error } = await admin.from("profiles").select("email").eq("is_admin", true);
@@ -67,7 +72,7 @@ async function avisar(resumen: Record<string, unknown>) {
   const html = `<div style="max-width:600px;margin:0 auto">${cabeceraCorreo(null, "Confirmados JDN 2027")}` +
     `<div style="padding:16px 20px">${cuerpo}` +
     `<p style="font:14px Arial,sans-serif;color:#243b53;margin-top:24px"><a href="${PAGINA}" style="color:#102a43">Abrir la Proyección JDN</a></p>` +
-    `<p style="font:12px Arial,sans-serif;color:#627d98">Se revisa solo todos los días a las 5 p. m. con el informe de inscripciones del ICODER. Este correo llega solo los días en que algo cambia.</p></div></div>`;
+    `<p style="font:12px Arial,sans-serif;color:#627d98">Se revisa sola cada hora de 8 a. m. a 5 p. m. con el informe de inscripciones del ICODER. Este correo llega solo cuando hay inscritos nuevos.</p></div></div>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },

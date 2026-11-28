@@ -103,33 +103,32 @@ export function planear({ informe, base, comitesConocidos }) {
   };
 }
 
-/* El aviso por correo a quien administra cuando algo cambió (o falló): el
-   asunto y los renglones, en texto. index.ts lo escapa y lo arma en HTML.
-   Si no cambió nada, null: no se escribe. */
-export function aviso(r) {
+/* El aviso por correo a quien administra: la lista de los inscritos nuevos
+   (pedido del dueño: «si hay inscritos nuevos enviarme un correo con la lista
+   de nuevos»). Inscrito nuevo es quien no tenía inscripción de 2027 y ahora
+   sí: ya estaba en la herramienta por haber jugado antes, o es nuevo en ella.
+   Los cambios de estado y quienes ya no salen no escriben: se ven en la
+   página. Como se revisa cada hora, un error o un informe corto escriben solo
+   en la última revisión del día (`ultima`, la de las 5 p. m.), no diez veces.
+   Devuelve el asunto y los renglones en texto (index.ts los escapa y los arma
+   en HTML), o null si no hay a quién avisar de nada. */
+export function aviso(r, ultima) {
   if (r.error) {
-    return { asunto: "⚠️ No se pudieron poner al día los confirmados JDN 2027", secciones: [{ titulo: "Qué pasó", lineas: [r.error, "Se vuelve a intentar mañana a las 5 p. m."] }] };
+    return ultima ? { asunto: "⚠️ No se pudieron poner al día los confirmados JDN 2027", secciones: [{ titulo: "Qué pasó", lineas: [r.error, "Se vuelve a intentar mañana desde las 8 a. m."] }] } : null;
   }
   const inscritos = (r.cambios || []).filter((c) => !c.antes || !c.antes.comite);
-  const cambiados = (r.cambios || []).filter((c) => c.antes && c.antes.comite);
-  const nuevos = r.nuevos || [], quitados = r.quitados || [];
-  if (!nuevos.length && !inscritos.length && !cambiados.length && !quitados.length && !r.sin_quitar) return null;
-  const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
-  const partes = [];
-  if (nuevos.length + inscritos.length) partes.push(n(nuevos.length + inscritos.length, "inscrito nuevo", "inscritos nuevos"));
-  if (cambiados.length) partes.push(n(cambiados.length, "cambio", "cambios"));
-  if (quitados.length) partes.push(n(quitados.length, "ya no sale", "ya no salen"));
-  if (r.sin_quitar) partes.push("revisar: el informe vino corto");
+  const nuevos = r.nuevos || [];
   const ahora = (x) => [x.comite, x.categoria, x.estado].filter(Boolean).join(" · ");
+  const lista = [
+    ...inscritos.map((c) => `${c.nombre}: ${ahora(c.ahora)}`),
+    ...nuevos.map((x) => `${x.nombre}: ${[x.comite, x.categoria].filter(Boolean).join(" · ")} (nuevo en la herramienta${x.elo ? ", Elo nacional " + x.elo : ", sin Elo encontrado"})`),
+  ];
   const secciones = [];
-  if (inscritos.length || nuevos.length) {
-    secciones.push({ titulo: "Se inscribieron", lineas: [
-      ...inscritos.map((c) => `${c.nombre}: ${ahora(c.ahora)}`),
-      ...nuevos.map((x) => `${x.nombre}: ${[x.comite, x.categoria].filter(Boolean).join(" · ")} (nuevo en la herramienta${x.elo ? ", Elo nacional " + x.elo : ", sin Elo encontrado"})`),
-    ] });
-  }
-  if (cambiados.length) secciones.push({ titulo: "Cambiaron", lineas: cambiados.map((c) => `${c.nombre}: antes ${ahora(c.antes)}; ahora ${ahora(c.ahora)}`) });
-  if (quitados.length) secciones.push({ titulo: "Ya no salen en el informe", lineas: quitados.map((q) => `${q.nombre} (${q.comite})`) });
-  if (r.sin_quitar) secciones.push({ titulo: "Para revisar", lineas: [`${r.sin_quitar} ya no salían, pero el informe trajo muchos menos atletas de los que había y no se le quitó la inscripción a nadie.`] });
-  return { asunto: `Confirmados JDN 2027: ${partes.join(", ")} (${r.atletas} atletas)`, secciones };
+  if (lista.length) secciones.push({ titulo: lista.length === 1 ? "El inscrito nuevo" : "Los inscritos nuevos", lineas: lista });
+  if (r.sin_quitar && ultima) secciones.push({ titulo: "Para revisar", lineas: [`${r.sin_quitar} ya no salían, pero el informe trajo muchos menos atletas de los que había y no se le quitó la inscripción a nadie.`] });
+  if (!secciones.length) return null;
+  const asunto = lista.length
+    ? `Confirmados JDN 2027: ${lista.length} inscrito${lista.length === 1 ? "" : "s"} nuevo${lista.length === 1 ? "" : "s"} (${r.atletas} atletas)`
+    : `Confirmados JDN 2027: revisar, el informe vino corto (${r.atletas} atletas)`;
+  return { asunto, secciones };
 }

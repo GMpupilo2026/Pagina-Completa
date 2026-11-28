@@ -22,7 +22,7 @@ entrenador-ia                  true         el botón «¿Por qué?» al fallar 
 enviar-resultado-arbitraje     true         manda el detalle de un examen de arbitraje
 informe-examen                 true         manda a la casa el informe de un examen
 jdn-drive                      false        la ficha de los JDN 2027 al Drive, por el Apps Script puente: administracion (sesion, aal2, is_admin) y la familia sin cuenta (freno jdn_frenar); url y secreto en la boveda
-jdn-2027-diario                false        los confirmados 2027 de la proyeccion JDN, del informe de inscripciones del ICODER, y el correo a administracion cuando algo cambia (pg_cron jdn-2027-diario, secreto de la boveda; RESEND_API_KEY)
+jdn-2027-diario                false        los confirmados 2027 de la proyeccion JDN, del informe de inscripciones del ICODER, y el correo a administracion con los inscritos nuevos (pg_cron jdn-2027-diario cada hora de 8 a 17 CR, secreto de la boveda; RESEND_API_KEY)
 informes-encargados            false        la tanda diaria del informe a la casa (pg_cron)
 inscribir-alumno               true         de la respuesta del formulario a la cuenta
 mejorar-informe                true         el botón «Mejorar informe» (Claude, con tope por academia)

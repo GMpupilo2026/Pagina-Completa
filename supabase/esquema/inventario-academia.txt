@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261128040536
+# al-dia-con: 20261128052145
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2130,6 +2130,7 @@ columna  metropolitano_inscripciones.club  text
 columna  metropolitano_inscripciones.codigo_descuento  text
 columna  metropolitano_inscripciones.comidas  text[]
 columna  metropolitano_inscripciones.comidas_desde  date
+columna  metropolitano_inscripciones.comidas_dias  jsonb
 columna  metropolitano_inscripciones.comidas_hasta  date
 columna  metropolitano_inscripciones.comidas_usd  numeric(8,2)
 columna  metropolitano_inscripciones.comprobante  text
@@ -2211,6 +2212,8 @@ columna  metropolitano_inscripciones.titulo  text
 columna  metropolitano_inscripciones.torneos  text[]
 columna  metropolitano_inscripciones.validado_en  timestamp with time zone
 columna  metropolitano_inscripciones.viaje  jsonb
+columna  metropolitano_inscripciones.visita  text
+columna  metropolitano_inscripciones.visita_hospeda  boolean
 columna  metropolitano_menu.activo  boolean
 columna  metropolitano_menu.actualizado  timestamp with time zone
 columna  metropolitano_menu.actualizado_por  uuid
@@ -3795,6 +3798,7 @@ funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
+funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
@@ -3803,6 +3807,7 @@ funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
+funcion  interno.metropolitano_menu_dias(p jsonb, p_comidas jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
 funcion  interno.metropolitano_noches()  definer  anon=false  auth=false
 funcion  interno.metropolitano_pago_envio(p_id uuid)  definer  anon=false  auth=false
@@ -5946,7 +5951,7 @@ cron  cobros-recordatorios  30 12 * * *
 cron  cobros-recordatorios-programados  */5 * * * *
 cron  elo-fide-nacional  10 9 * * *
 cron  informes-a-encargados  0 * * * *
-cron  jdn-2027-diario  0 23 * * *
+cron  jdn-2027-diario  0 14-23 * * *
 cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
