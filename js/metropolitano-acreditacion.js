@@ -18,6 +18,8 @@
   const BUCKET = "metropolitano-2026";
   let filas = [];
   let elegidos = null;   // ids de lo que encontró el QR, o null (se busca con el texto)
+  let entradas = new Map();   // id de la inscripción → su entrada al parqueo de hoy
+  const diaCorto = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const plano = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toLowerCase();
@@ -32,6 +34,9 @@
       if (data.length < 1000) break;
     }
     filas = todas;
+    // Las entradas al parqueo de hoy (metropolitano_parqueo_entradas): una por inscripción.
+    const { data: ent } = await window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", window.HoraCR.hoy()).range(0, 999);
+    entradas = new Map((ent || []).map((e) => [e.inscripcion, e]));
     pintar();
   }
 
@@ -57,7 +62,7 @@
     const placa = $("buscar").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const num = /^(met)?\s*0*(\d{1,6})$/i.exec($("buscar").value.trim().replace(/-/g, ""));
     return filas.filter((x) => (num && x.numero === Number(num[2]))
-      || (placa.length >= 3 && x.placa && x.placa.includes(placa))
+      || (placa.length >= 3 && ((x.placa && x.placa.includes(placa)) || (x.placa2 && x.placa2.includes(placa))))
       || plano([x.nombre, x.apellidos, x.nombre_fide, x.documento, x.delegacion].join(" ")).includes(q)).slice(0, 20);
   }
 
@@ -78,7 +83,7 @@
     cuerpo.append(linea(pago, /⚠/.test(pago) ? "font-bold text-red-800 dark:text-red-300" : "text-green-800 dark:text-green-300"));
     if (esTitulado(x)) cuerpo.append(linea("Invitado titulado: hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida : "")));
     else if (x.hospedaje) cuerpo.append(linea("Hospedaje del " + x.hospedaje_desde + " al " + x.hospedaje_hasta + (x.acompanantes ? ", con " + x.acompanantes + (x.acompanantes === 1 ? " acompañante" : " acompañantes") : "") + (x.acepta_hospedaje ? " · aceptó las condiciones (puerta a las 10:30 p.m.)" : "")));
-    if (x.parqueo) cuerpo.append(linea("🚗 Parqueo para la placa " + x.placa, "font-semibold"));
+    if (x.parqueo) cuerpo.append(...parqueo(x));
     if (R.edad(x.nacimiento, R.INICIO) < 18 && x.responsable) cuerpo.append(linea("Menor de edad · responsable: " + [x.responsable.nombre, x.responsable.telefono].filter(Boolean).join(" · ")));
     if (x.condicion.length || x.accesibilidad) cuerpo.append(linea("Accesibilidad: " + [...x.condicion.map((c) => ({ sordo: "atleta sordo", ciego: "ciego o baja visión", silla: "silla de ruedas" })[c] || c), x.accesibilidad].filter(Boolean).join(", ")));
     const est = linea(x.acreditado_en ? "✓ Llegó: " + window.HoraCR.fechaHora(x.acreditado_en) : "Todavía no llega", x.acreditado_en ? "font-bold text-green-800 dark:text-green-300" : "text-brand-500 dark:text-brand-300");
@@ -91,6 +96,54 @@
     cuerpo.append(est, b);
     li.append(foto, cuerpo);
     return li;
+  }
+
+  /* El parqueo de una persona: sus placas, sus días, si hoy ya entró y un
+     botón por placa para anotar la entrada. Es UN espacio por día: si hoy ya
+     entró con una placa, la otra no puede entrar («ya ingresó ese cupo»), y
+     eso lo decide la base (metropolitano_parqueo_entrada), no la pantalla. */
+  function parqueo(x) {
+    const hoy = window.HoraCR.hoy(), dias = x.parqueo_dias || [], e = entradas.get(x.id);
+    const placas = [x.placa, x.placa2].filter(Boolean);
+    const out = [linea("🚗 Parqueo · " + (placas.length > 1 ? "placas " + placas.join(" o ") + " (un solo espacio: entra un vehículo a la vez)" : "placa " + x.placa), "font-semibold")];
+    out.push(linea("Días: " + (dias.length ? dias.map((d) => diaCorto(d) + (d === hoy ? " (hoy)" : "")).join(", ") : "—")));
+    // Si se buscó la OTRA placa y el espacio ya entró hoy: ese vehículo no tiene espacio.
+    const buscada = $("buscar").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (e && buscada.length >= 3 && placas.some((pl) => pl !== e.placa && pl.includes(buscada)) && !e.placa.includes(buscada)) {
+      out.push(linea("⚠ Ya ingresó ese cupo hoy, con la placa " + e.placa + " a las " + window.HoraCR.hora(e.entro) + ". La placa " + placas.find((pl) => pl !== e.placa) + " no tiene espacio hoy.", "font-bold text-red-800 dark:text-red-300"));
+    } else if (e) out.push(linea("✓ Hoy ya entró con la placa " + e.placa + " a las " + window.HoraCR.hora(e.entro) + ".", "font-bold text-green-800 dark:text-green-300"));
+    else if (!dias.includes(hoy)) out.push(linea("Hoy no tiene el espacio apartado.", "text-brand-600 dark:text-brand-300"));
+    if (dias.includes(hoy) && !e) {
+      const fila = document.createElement("div"); fila.className = "flex flex-wrap gap-2";
+      placas.forEach((pl) => {
+        const b = document.createElement("button"); b.type = "button"; b.dataset.entraPlaca = pl;
+        b.className = "metro-boton text-sm font-semibold px-3 py-1.5 rounded-lg border border-brand-300 dark:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+        b.textContent = "🚗 Entra con la placa " + pl;
+        b.addEventListener("click", () => entrarParqueo(x, pl, b));
+        fila.append(b);
+      });
+      out.push(fila);
+    }
+    return out;
+  }
+
+  async function entrarParqueo(x, placa, boton) {
+    boton.disabled = true;
+    const { data, error } = await window.sb.rpc("metropolitano_parqueo_entrada", { p_placa: placa });
+    boton.disabled = false;
+    if (error || !data) { window.Avisos.avisar("No se pudo anotar la entrada: " + ((error && error.message) || "sin respuesta"), { tipo: "error" }); return; }
+    if (data.entro) entradas.set(x.id, { inscripcion: x.id, dia: data.dia, placa: data.entro_placa, entro: data.entro });
+    const hora = data.entro ? window.HoraCR.hora(data.entro) : "";
+    const texto = {
+      entra: "✓ Entra al parqueo: placa " + placa + " (" + x.nombre + " " + x.apellidos + ").",
+      misma_placa: "Es el mismo vehículo: la placa " + placa + " ya había entrado hoy a las " + hora + ".",
+      ya_ingreso: "⚠ Ya ingresó ese cupo hoy, con la placa " + data.entro_placa + " a las " + hora + ". La placa " + placa + " no tiene espacio hoy.",
+    }[data.estado] || data.error || "No se pudo anotar la entrada.";
+    $("estado").textContent = texto;
+    pintar();
+    // Que no se le pase a quien cuida la entrada: el cupo ya se usó hoy.
+    if (data.estado === "ya_ingreso") await window.Avisos.alerta(texto, { titulo: "Ese cupo ya ingresó hoy", aceptar: "Volver a la entrada" });
+    else if (!data.ok && data.estado !== "misma_placa") window.Avisos.avisar(texto, { tipo: "error" });
   }
 
   async function acreditar(x, llego, boton) {

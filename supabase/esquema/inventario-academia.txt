@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261128003711
+# al-dia-con: 20261128033739
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -208,6 +208,7 @@ tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
+tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_tareas  rls=true
 tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_historial  rls=true
@@ -2191,9 +2192,11 @@ columna  metropolitano_inscripciones.pago_metodo  text
 columna  metropolitano_inscripciones.pago_referencia  text
 columna  metropolitano_inscripciones.pais_residencia  text
 columna  metropolitano_inscripciones.parqueo  boolean
+columna  metropolitano_inscripciones.parqueo_dias  date[]
 columna  metropolitano_inscripciones.parqueo_usd  numeric(8,2)
 columna  metropolitano_inscripciones.pasaporte  text
 columna  metropolitano_inscripciones.placa  text
+columna  metropolitano_inscripciones.placa2  text
 columna  metropolitano_inscripciones.provincia  text
 columna  metropolitano_inscripciones.responsable  jsonb
 columna  metropolitano_inscripciones.revisado_en  timestamp with time zone
@@ -2239,7 +2242,13 @@ columna  metropolitano_parqueo.actualizado  timestamp with time zone
 columna  metropolitano_parqueo.actualizado_por  uuid
 columna  metropolitano_parqueo.cupos  integer
 columna  metropolitano_parqueo.id  boolean
+columna  metropolitano_parqueo.precio_crc_dia  integer
 columna  metropolitano_parqueo.precio_usd  numeric(8,2)
+columna  metropolitano_parqueo_entradas.dia  date
+columna  metropolitano_parqueo_entradas.entro  timestamp with time zone
+columna  metropolitano_parqueo_entradas.inscripcion  uuid
+columna  metropolitano_parqueo_entradas.placa  text
+columna  metropolitano_parqueo_entradas.por  uuid
 columna  metropolitano_tareas.activa  boolean
 columna  metropolitano_tareas.cambiada_en  timestamp with time zone
 columna  metropolitano_tareas.cambiada_por  uuid
@@ -3797,7 +3806,10 @@ funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
 funcion  interno.metropolitano_noches()  definer  anon=false  auth=false
 funcion  interno.metropolitano_pago_envio(p_id uuid)  definer  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_dias()  invoker  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_por_dia()  definer  anon=false  auth=false
 funcion  interno.metropolitano_parqueo_usados()  definer  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_usd(p_dias integer, p_crc integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_correo_obligatorio boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
@@ -3957,7 +3969,8 @@ funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  aut
 funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_org_inscritos()  definer  anon=false  auth=true
-funcion  metropolitano_parqueo_configurar(p_precio numeric, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
@@ -4603,6 +4616,7 @@ politica  metropolitano_inscripciones  metropolitano_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
+politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
 politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
@@ -5534,11 +5548,13 @@ indice  metropolitano_inscripciones  metropolitano_un_codigo
 indice  metropolitano_inscripciones  metropolitano_un_documento
 indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
+indice  metropolitano_inscripciones  metropolitano_una_placa2
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
 indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
 indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
+indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
 indice  metropolitano_tareas_adjuntos  metropolitano_adjuntos_tarea
@@ -6758,6 +6774,7 @@ grant  metropolitano_inscripciones  authenticated  TRUNCATE
 grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
+grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
 grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT

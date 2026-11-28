@@ -35,7 +35,7 @@ export type Fila = {
   torneos?: string[] | null; monto_usd?: number | string | null; iva_usd?: number | string | null;
   pago_estado?: string | null; pago_metodo?: string | null;
   hospedaje?: boolean; hospedaje_desde?: string | null; hospedaje_hasta?: string | null;
-  acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null;
+  acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null; placa2?: string | null; parqueo_dias?: string[] | null;
   comidas?: string[] | null; viaje?: { llegada?: string; salida?: string } | null;
   comidas_desde?: string | null; comidas_hasta?: string | null; alimentacion?: string | null;
   menu?: { comida: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
@@ -98,7 +98,9 @@ function lineas(x: Fila): [string, string][] {
     if (sinMenu.length) l.push(["Alimentación", "Solicitada: " + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()).join(", ") + ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + ". La organización confirma la disponibilidad y el costo por correo."]);
     if (x.alimentacion === "tal_vez") l.push(["Alimentación", "Aún no lo sabe. Si decide comer con nosotros, escribe a " + CONTACTO + "."]);
   }
-  if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + ": solo entra ese vehículo."]);
+  // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.
+  if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + (x.placa2 ? " o el de placa " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
+    + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : "") + "."]);
   return l;
 }
 

@@ -61,6 +61,13 @@
   const TITULOS_GRATIS = ["GM", "IM", "WGM"];
   const TIPO_CAMBIO = 460;                // colones por dólar, según las bases
   const IVA = 0.13;                       // con factura electrónica: lo paga quien se inscribe
+  /* El parqueo: los días en que se puede apartar un espacio (los del torneo;
+     la misma lista que interno.metropolitano_parqueo_dias() en la base) y
+     cuántas placas se pueden anotar (un solo espacio por día: entra un
+     vehículo a la vez). El precio por día, en colones, lo pone administración
+     (₡1 500 para carro o moto). */
+  const DIAS_PARQUEO = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"];
+  const MAX_PLACAS = 2;
 
   /* La factura electrónica de Costa Rica (Hacienda): los datos del receptor.
      El número va sin guiones; cada tipo tiene su largo. */
@@ -159,6 +166,9 @@
   }
 
   const redondear = (x) => Math.round(x * 100) / 100;
+  // El parqueo de una persona en dólares: días × colones por día, al tipo de
+  // cambio de las bases. La misma cuenta que interno.metropolitano_parqueo_usd().
+  const parqueoUsd = (dias, crcDia) => redondear(Math.max(0, Number(dias) || 0) * Math.max(0, Number(crcDia) || 0) / TIPO_CAMBIO);
 
   /* Lo que paga: { lineas: [{ torneo, texto, usd }], usd, crc, gratis,
      moneda, avisos }. `torneos` es la lista elegida (["A", "BLITZ"]),
@@ -194,12 +204,13 @@
       lineas.push({ torneo: "CODIGO", texto: "Código de descuento (−" + descuento + " %)", usd: -menos });
       total = redondear(total - menos);
     }
-    // El parqueo (lo ofrece administración con su precio): se suma después
-    // del código de descuento, que es de la inscripción, y antes del IVA. Las
-    // mismas cuentas que metropolitano_inscribir() en la base.
+    // El parqueo (lo ofrece administración con su precio por día): se suma
+    // después del código de descuento, que es de la inscripción, y antes del
+    // IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
     const parqueo = redondear(Number(o.parqueo) || 0);
     if (parqueo > 0) {
-      lineas.push({ torneo: "PARQUEO", texto: "Parqueo" + (o.placa ? " (placa " + o.placa + ")" : ""), usd: parqueo });
+      const nd = Number(o.parqueoDias) || 0;
+      lineas.push({ torneo: "PARQUEO", texto: "Parqueo" + (nd ? ", " + nd + (nd === 1 ? " día" : " días") : "") + (o.placa ? " (placa " + o.placa + ")" : ""), usd: parqueo });
       total = redondear(total + parqueo);
     }
     // La alimentación con menú (js/metropolitano-menu.js): cada comida con el
@@ -244,8 +255,8 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS,
-    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS,
+    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd,
   };
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
