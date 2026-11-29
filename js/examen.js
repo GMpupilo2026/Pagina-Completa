@@ -601,7 +601,11 @@ async function prepararMate(it) {
         : "❌ Quedó en tablas (ahogado, repetición o te comió una pieza). Esta pregunta vale cero.")
       : `❌ Se acabaron los ${minutos} minutos. Esta pregunta vale cero.`;
     $("q-status").textContent = "";
-    pista.textContent = texto + " Responde para pasar a la siguiente.";
+    // Perdido al tercer intento: los finales son obligatorios, así que se dice ya.
+    const perdido = ["tablas", "tiempo", "pierde"].includes(estado.resultado) || !estado.resultado;
+    const obligatorio = perdido && (estado.intento || 0) >= (estado.intentos || 3)
+      ? " Se acabaron tus 3 intentos, y este final es obligatorio: el examen no se aprueba." : "";
+    pista.textContent = texto + obligatorio + " Responde para pasar a la siguiente.";
     respuestaActual = { mate: estado.resultado };
     $("responder-btn").disabled = false;
     if (comandos) comandos.decir(texto);
@@ -616,16 +620,44 @@ async function prepararMate(it) {
   if (!estado || estado.error) { pista.textContent = (estado && estado.error) || "No se pudo empezar."; respuestaActual = { mate: "error" }; $("responder-btn").disabled = false; return; }
   if (estado.terminado) { montarTablero(estado.fen, "mirar", null, lado); terminar(estado); return; }
 
-  fin = Date.now() + estado.restantes * 1000;
-  mostrarReloj();
-  relojMate = setInterval(async () => {
-    if (mostrarReloj() > 0) return;
-    clearInterval(relojMate);
-    const fuera = await llamar({ accion: "estado" });   // la base la da por perdida
-    terminar(fuera && fuera.terminado ? fuera : { resultado: "tiempo" });
-  }, 500);
+  /* Tres intentos por final: si lo pierde y le quedan, la BASE vuelve a
+     poner la posición inicial con el reloj entero y alarga el examen (la
+     página no puede pedir otro intento). Acá solo se nota que el intento
+     cambió, se dice cómo terminó el anterior y se arranca de nuevo. */
+  let intentoActual = estado.intento || 1;
+  const COMO_TERMINO = { tablas: "quedó en tablas", tiempo: "se acabó el tiempo", pierde: "esa jugada perdía" };
+  const otroIntento = (nuevo) => {
+    if (!nuevo || nuevo.terminado || !(nuevo.intento > intentoActual)) return false;
+    intentoActual = nuevo.intento;
+    if (nuevo.termina_at) { terminaEn = new Date(nuevo.termina_at).getTime(); pintarReloj(); }
+    const texto = `❌ Ese intento no salió (${COMO_TERMINO[nuevo.anterior] || "no se logró"}). ` +
+      `Intento ${nuevo.intento} de ${nuevo.intentos || 3}: vuelve a empezar desde la posición inicial, con el reloj entero.`;
+    jugarIntento(nuevo, texto);
+    if (comandos) comandos.decir(texto);
+    return true;
+  };
 
   let fenActual = estado.fen;
+  const jugarIntento = (est, aviso) => {
+    clearInterval(relojMate);
+    fin = Date.now() + est.restantes * 1000;
+    mostrarReloj();
+    relojMate = setInterval(async () => {
+      if (mostrarReloj() > 0) return;
+      clearInterval(relojMate);
+      const fuera = await llamar({ accion: "estado" });   // la base la da por perdida (o da otro intento)
+      if (otroIntento(fuera)) return;
+      terminar(fuera && fuera.terminado ? fuera : { resultado: "tiempo" });
+    }, 500);
+    fenActual = est.fen;
+    if (tablero && aviso) {
+      tablero.cargar(fenActual);
+      if (comandos) comandos.posicion(new Chess(fenActual));
+      tablero.desbloquear();
+      pista.textContent = aviso;
+    }
+  };
+  jugarIntento(estado, null);
   montarTablero(fenActual, "jugada", async function (r) {
     tablero.bloquear();
     const nuevo = await llamar({ accion: "jugar", jugada: { from: r.from, to: r.to, promotion: r.promotion || "q" } });
@@ -636,6 +668,7 @@ async function prepararMate(it) {
       pista.textContent = (nuevo && nuevo.error) || "No se pudo jugar.";
       return;
     }
+    if (otroIntento(nuevo)) return;
     fenActual = nuevo.fen;
     tablero.cargar(fenActual);
     if (comandos) comandos.posicion(new Chess(fenActual));
@@ -646,7 +679,9 @@ async function prepararMate(it) {
     pista.textContent = dijo + sigue + " antes de que se acabe el tiempo.";
     if (comandos && dijo) comandos.decir(dijo);
   }, lado);
-  pista.textContent = it.visible.enunciado + (lado === "b" ? " Juegas con las negras" : " Juegas con las blancas") + "; cada jugada tuya la contesta el servidor.";
+  pista.textContent = it.visible.enunciado + (lado === "b" ? " Juegas con las negras" : " Juegas con las blancas") +
+    "; cada jugada tuya la contesta el servidor. Es obligatorio ganarlo: tienes 3 intentos" +
+    (intentoActual > 1 ? ` (vas en el ${intentoActual}.º).` : ".");
 }
 
 /* ---------------- Responder ---------------- */

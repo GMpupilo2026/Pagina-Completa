@@ -832,7 +832,9 @@ de Chessgora («sube de rango al asistir y entrenar»); el examen es del dueño.
   de trabajo. No se escribe en `puntos_ajustes`: un cobro de 500 dejaría el
   saldo en negativo a quien ya canjeó, y movería las tareas que llegan solas
   por puntos, que no tienen nada que ver.
-- **Se aprueba con el 90 %**, en todos los rangos (lo pidió así el dueño).
+- **Se aprueba con el 90 %**, en todos los rangos (lo pidió así el dueño), y
+  ganando todos los finales contra el servidor, que son obligatorios **con 3
+  intentos cada uno** (ver «Tres intentos en cada final»).
 - **Dama y Rey son un solo rango**, y el alumno elige con cuál nombre quedarse
   (`public.elegir_titulo_rango`, en la tienda; se puede cambiar). El más alto
   es Dragón.
@@ -899,6 +901,38 @@ defensa armada al día, 12 partidas completas de dama donde el mate llega en
 exactamente las jugadas que dice la tabla (si el rey defendiera peor, llegaría
 antes), y en la base el 90 %, los mates obligatorios, un pendiente por alumno,
 la resta solo en el avance y los permisos de las funciones de mate.
+
+## Tres intentos en cada final
+
+Del 25 al 27/11/2026 reprobaron exámenes con 90,91 %, 94,44 % y 96,30 % por
+perder un solo final, y a los alumnos les parecía que hacía falta el 100. El
+28/11 primero se quitó la obligación (migración
+`20261128153219_rangos_examen_aprueba_con_90`), y el mismo día el dueño lo
+corrigió: «que sea obligatorio hacer los ejercicios contra el servidor y
+ganarlos, solo que le daremos 3 intentos»
+(`20261128154649_rangos_examen_tres_intentos`, que deja
+`resolver_examen_rango` otra vez como estaba).
+
+- **El intento lo decide la base**, como el reloj: si el final se pierde
+  (tablas, tiempo, «pierde» en Philidor) y van menos de 3,
+  `interno.mate_finalizar` no anota la respuesta: la partida vuelve a la
+  posición inicial, con el reloj entero (`empezo_at = now()`), y
+  `intento` sube. La página no puede pedir otro intento.
+- **El examen se alarga lo que dura el final** en cada intento nuevo
+  (`termina_at`): el tiempo de cada final ya estaba sumado una vez al del
+  examen, y sin alargarlo el tercer intento casi nunca cabría. Con el
+  examen cerrado o sin tiempo no hay intento nuevo.
+- Al tercer fallo se anota como siempre: vale cero y, como es obligatorio,
+  el examen no se aprueba. Lo jugado en cada intento perdido queda en
+  `intentos_anteriores` y en la respuesta, para el profesor.
+- `mate_estado` devuelve `intento`, `intentos`, cómo terminó el anterior
+  (`anterior`) y el nuevo `termina_at`; `js/examen.js` lo dice en pantalla
+  («Intento 2 de 3: vuelve a empezar…»), vuelve a poner el tablero, corre
+  los dos relojes y, al tercer fallo, avisa que el examen no se aprueba.
+- Se probó en la base dentro de una transacción que se deshizo (dos fallos
+  vuelven a empezar y alargan 120 s cada uno; el tercero se anota con los
+  dos anteriores). `verificar-rangos-examen.js` revisa la migración y
+  `verificar-examenes.js` la pantalla con un doble del servidor.
 
 ## Los finales del examen de Alfil
 
