@@ -1312,13 +1312,14 @@ const FILAS_FIDE = [
     const qvErr = []; qv.on("pageerror", (e) => qvErr.push(e.message));
     await qv.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await qv.route("**/rest/v1/rpc/metropolitano_quien_viene", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
-      A: { total: 3, lista: [{ nombre: "Luis Brenes", titulo: "IM", fed: "CRC", elo: 2400, delegacion: "Club Heredia" }, { nombre: "Ana <b>Mora</b>", titulo: "WCM", fed: "PAN", elo: 1950, delegacion: null }] },
+      A: { total: 3, lista: [{ nombre: "Luis Brenes", titulo: "IM", fed: "CRC", elo: 2400, delegacion: "Club Heredia" }, { nombre: "Ana <b>Mora</b>", titulo: "WCM", fed: "PAN", elo: 1950, delegacion: null, pendientes: ["foto", "pago"] }] },
       BLITZ: { total: 1, lista: [] } }) }));
     await qv.goto(BASE + "/metropolitano-2026.html");
     await qv.click("#ficha-quien-viene a");
     await qv.waitForFunction(() => { const d = document.getElementById("quien-viene"); return d && d.open && /Luis Brenes/.test(d.textContent); });
     const tq = await qv.textContent("#quien-viene");
     cierto("«¿Quién viene?» lista a los del A por Elo y cuenta a los que no autorizaron su nombre", /1\. IM Luis Brenes/.test(tq) && /2\. WCM Ana <b>Mora<\/b>/.test(tq) && /y 1 más que no autorizó publicar su nombre/.test(tq) && /Metropolitano B \(0\)/.test(tq), tq);
+    cierto("quien fue aceptada con algo pendiente sale en la lista, con lo que le falta escrito", /2\. WCM Ana <b>Mora<\/b>Pendiente: foto, pago/.test(tq) && !/Luis BrenesPendiente/.test(tq), tq);
     await qv.click("#quien-viene button:has-text('Metropolitano Blitz')");
     cierto("y en otro torneo dice cuántos van", /1 jugador inscrito/.test(await qv.textContent("#quien-viene")));
     await qv.keyboard.press("Escape");
@@ -1699,6 +1700,17 @@ const FILAS_FIDE = [
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Verificado/.test(document.querySelector("#filas td:last-child span").textContent));
     igual("guardar el pago llama a metropolitano_revisar", revisado, { p_id: fila.id, p_pago_estado: "verificado", p_estado: "activa", p_nota: "" });
+    // Aceptar con algo pendiente: sale en la lista y se dice qué falta.
+    let aceptado = null;
+    await a.route("**/rest/v1/rpc/metropolitano_aceptar", (r) => { aceptado = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { pago_estado: "por_revisar", aceptada: aceptado.p_aceptada, pendientes: aceptado.p_pendientes })) }); });
+    await a.selectOption("#filas select", "por_revisar");
+    await a.check("#filas [data-aceptada]");
+    await a.check('#filas [data-pendiente="foto"]');
+    await a.click("#filas button:has-text('Guardar')");
+    await a.waitForFunction(() => /Pendiente: pago, foto/.test(document.querySelector("#filas").textContent));
+    igual("aceptar con un pendiente llama a metropolitano_aceptar con las casillas tal cual", aceptado, { p_id: fila.id, p_aceptada: true, p_pendientes: ["foto"] });
+    cierto("y la fila dice «Aceptada» y lo pendiente, con el pago (que no está verificado) incluido", /Aceptada/.test(await a.textContent("#filas")) && /Pendiente: pago, foto/.test(await a.textContent("#filas")));
     // Swiss-Manager: un Excel con una hoja por torneo (un .xlsx sin comprimir: sus XML se leen tal cual).
     const [xl] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-chess-results")]);
     const xlsx = fs.readFileSync(await xl.path()).toString("latin1");

@@ -2949,6 +2949,37 @@ almuerzo con menú, ahora usa una cena con menú. La migración se probó en una
 transacción deshecha: el árbitro con almuerzo se rechaza, con desayuno pasa y
 su dieta se guarda.
 
+#### Aceptar con pendientes
+
+Pedido del dueño (28/11/2026): «que se pueda aceptar para que pueda verse en
+lista, pero que tenga algún pendiente, por ejemplo una foto o el pago: que se
+acepte, pero con la indicación de que está pendiente de algo».
+
+- **Dos columnas**: `aceptada` (administración la aceptó) y `pendientes` (lo que
+  administración marca que falta: `foto`, `documento`, `datos` u `otro`; un
+  check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
+  `pago_estado` (todo lo que no sea `verificado` ni `no_aplica`), así no queda
+  un «pendiente de pago» viejo después de verificarlo.
+- **`metropolitano_aceptar(p_id, p_aceptada, p_pendientes)`**: solo
+  administración, deja los pendientes exactamente como llegan y devuelve la fila
+  vuelta a leer. En `metropolitano-inscritos.html`, la columna de revisión trae
+  «Aceptada (sale en la lista)» y las casillas de lo pendiente, y el mismo
+  «Guardar» guarda el pago y, si cambió, la aceptación. La fila dice «Aceptada»
+  y «Pendiente: pago, foto»; la ficha también, y las cuentas de arriba suman
+  «Aceptadas con algo pendiente».
+- **«¿Quién viene?»** (`metropolitano_quien_viene()`) lista a los jugadores con
+  el pago verificado **o aceptados**, y debajo del nombre de cada aceptado sale
+  lo que le falta, en el idioma de la página. Los cupos (camas, parqueo) siguen
+  contando solo los pagos verificados: aceptar es para la lista, no aparta nada.
+
+`verificar-metropolitano.js`: en administración, aceptar con la foto pendiente
+llama a `metropolitano_aceptar` con las casillas tal cual y la fila dice
+«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale con lo que
+le falta. Se rompió a propósito la línea de lo pendiente de la lista, y saltó.
+La migración se probó en una transacción deshecha: la aceptada con el pago por
+revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
+rechaza.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a
