@@ -87,33 +87,12 @@ window.MetroCompartir = (function () {
         titulados: (l) => l.join(", ").replace(/, ([^,]+)$/, " and $1"),
       },
     },
-    fr: {
-      titulo: "Partagez le tournoi", ficha: "Invitez votre club, votre école ou votre famille : le message prêt pour WhatsApp, les images pour les réseaux et l’affiche avec QR.",
-      accion: "Partager →", cerrar: "Fermer",
-      intro: "Plus il y a de joueurs, meilleur est le tournoi. Envoyez le message à vos groupes ou téléchargez les images et l’affiche.",
-      mensajeTitulo: "Le message", whatsapp: "Envoyer par WhatsApp", copiar: "Copier le message", copiado: "Message copié. Vous pouvez le coller.",
-      noCopiado: "La copie a échoué : sélectionnez le texte et copiez-le.", compartir: "Partager…",
-      imagenesTitulo: "Images et affiche", bajar: "Télécharger",
-      archivos: {
-        historia: ["Story", "Pour Instagram et les statuts WhatsApp (1080 × 1920)."],
-        publicacion: ["Publication", "Pour Instagram et Facebook (1080 × 1350)."],
-        afiche: ["Affiche à imprimer", "Format lettre, avec le code QR vers la page. Pour les clubs, les écoles et les tournois."],
-      },
-      alt: { historia: "La story du Metropolitano 2026 : catégories, prix, récompenses et le code QR vers la page.",
-        publicacion: "La publication du Metropolitano 2026 : catégories, prix, récompenses et le code QR vers la page." },
-      m: {
-        titulo: "XLVIIe Tournoi International Metropolitano 2026",
-        cuando: "Du 26 au 30 décembre · Estadio Nacional, La Sabana, Costa Rica",
-        categorias: (p) => "Tournois A, B, U14 et Blitz · " + p + " de prix",
-        precios: (desde, tit) => "À partir de " + desde + " (blitz) · " + tit + " jouent gratuitement",
-        regular: (dia, rec, hasta) => "Tarif normal jusqu’au " + dia + " ; ensuite, " + rec + " % de plus dans les tournois classiques (jusqu’au " + hasta + ").",
-        recargo: (hasta) => "Derniers jours pour les tournois classiques : clôture le " + hasta + ".",
-        soloBlitz: (hasta) => "Les tournois classiques sont clos ; le blitz reçoit des inscriptions jusqu’au " + hasta + ".",
-        enlace: "Informations et inscription :",
-        titulados: (l) => l.join(", ").replace(/, ([^,]+)$/, " et $1"),
-      },
-    },
+    // El francés vive en js/metropolitano-fr.js (`compartir`), con el resto del
+    // francés de la página: verificar-voseo.py no lee ese archivo (palabras del
+    // francés se confunden con voseo) y sí revisa el español de este.
+    fr: (window.MetropolitanoFR && window.MetropolitanoFR.compartir) || null,
   };
+  if (!TX.fr) delete TX.fr;
   let idioma = "es";
 
   function el(tag, clase, texto) { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }

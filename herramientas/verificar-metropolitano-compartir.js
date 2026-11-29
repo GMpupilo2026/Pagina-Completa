@@ -117,6 +117,14 @@ const textoDe = (p, sel) => p.evaluate((s) => { const e = document.querySelector
     ok(/47th Metropolitano International Tournament 2026/.test(me) && /Regular price until December 16/.test(me) && me.trim().endsWith(URL_PAGINA + "?lang=en"),
       "y el mensaje en inglés, con el enlace en inglés (?lang=en)", me);
     await p.keyboard.press("Escape");
+    // El francés vive en js/metropolitano-fr.js (`compartir`): si no llega, saldría en español.
+    await p.click("#metro-idioma"); await p.click("#metro-idiomas [data-idioma='fr']");
+    await p.click("#ficha-compartir a");
+    await p.waitForFunction(() => document.getElementById("compartir").open);
+    const mf = await textoDe(p, "#compartir-mensaje");
+    ok(/Partagez le tournoi/.test(await textoDe(p, "#compartir-titulo")) && /Tarif normal jusqu’au 16 décembre/.test(mf) && mf.trim().endsWith(URL_PAGINA + "?lang=fr"),
+      "y en francés (sus textos, de js/metropolitano-fr.js)", mf);
+    await p.keyboard.press("Escape");
     await p.click("#metro-idioma"); await p.click("#metro-idiomas [data-idioma='es']");
     ok(p.errores.length === 0, "sin errores en la página", p.errores.join(" | "));
     await p.close();
