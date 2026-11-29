@@ -198,10 +198,87 @@
     const nombreDeRuta = (ruta) => String(ruta).split("/").pop();
     const esImagenRuta = (ruta) => IMAGENES.has(extDe(ruta));
 
+    /* La ventana encima de la página para ver un archivo sin salir de ella
+       (pedido del dueño, 29/11/2026: «que al abrir el comprobante se abra por
+       delante y se pueda cerrar esa ventana sin salir de la página»). Es un
+       <dialog> con showModal(): encierra el foco, Esc la cierra y el foco
+       vuelve a lo que la abrió. Un clic en la imagen la pasa de «ajustada a la
+       ventana» a su tamaño real, para leer la referencia de un comprobante.
+       Un PDF no se puede enseñar adentro (la CSP no deja enmarcar blob:, y así
+       debe seguir): la ventana lo dice y ofrece abrirlo en otra pestaña. */
+    let ventana = null;
+    function armarVentana() {
+        const d = document.createElement("dialog");
+        d.className = "adjunto-ventana w-[min(96vw,64rem)] max-w-none h-[92vh] max-h-none p-0 rounded-2xl bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 shadow-2xl backdrop:bg-black/70";
+        d.setAttribute("aria-labelledby", "adjunto-ventana-titulo");
+        d.innerHTML = '<div class="flex flex-col h-full">'
+            + '<div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-brand-100 dark:border-brand-800">'
+            + '<h2 id="adjunto-ventana-titulo" class="font-semibold flex-1 min-w-0 break-words"></h2>'
+            + '<button type="button" data-ajustar class="hidden border border-brand-300 dark:border-brand-600 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400" aria-pressed="false">Ver en tamaño real</button>'
+            + '<a data-pestana target="_blank" rel="noopener" class="border border-brand-300 dark:border-brand-600 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Abrir en otra pestaña</a>'
+            + '<a data-descargar class="border border-brand-300 dark:border-brand-600 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Descargar</a>'
+            + '<button type="button" data-cerrar class="bg-accent-500 hover:bg-accent-600 text-brand-900 text-sm font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">✕ Cerrar</button>'
+            + '</div>'
+            + '<div data-cuerpo class="flex-1 overflow-auto bg-brand-50 dark:bg-brand-950 p-2 flex items-center justify-center"></div>'
+            + '</div>';
+        document.body.appendChild(d);
+        const cuerpo = d.querySelector("[data-cuerpo]"), ajustar = d.querySelector("[data-ajustar]");
+        const cerrar = () => d.close();
+        d.querySelector("[data-cerrar]").addEventListener("click", cerrar);
+        // Un clic en el fondo oscuro (fuera del recuadro) también la cierra.
+        d.addEventListener("click", (ev) => {
+            if (ev.target !== d) return;
+            const r = d.getBoundingClientRect();
+            if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) cerrar();
+        });
+        const cambiar = () => {
+            const img = cuerpo.querySelector("img");
+            if (!img) return;
+            const real = ajustar.getAttribute("aria-pressed") !== "true";
+            ajustar.setAttribute("aria-pressed", String(real));
+            ajustar.textContent = real ? "Ajustar a la ventana" : "Ver en tamaño real";
+            img.className = real ? "max-w-none cursor-zoom-out" : "max-w-full max-h-full object-contain cursor-zoom-in";
+            cuerpo.classList.toggle("items-center", !real); cuerpo.classList.toggle("justify-center", !real);
+        };
+        ajustar.addEventListener("click", cambiar);
+        d.addEventListener("close", () => { cuerpo.textContent = ""; });
+        return { d, cuerpo, ajustar, cambiar };
+    }
+    function verEnVentana(url, titulo, nombreDescarga, esImagen) {
+        if (!ventana) ventana = armarVentana();
+        const { d, cuerpo, ajustar, cambiar } = ventana;
+        d.querySelector("#adjunto-ventana-titulo").textContent = titulo;
+        d.querySelector("[data-pestana]").href = url;
+        const bajarA = d.querySelector("[data-descargar]");
+        bajarA.href = url; bajarA.download = nombreDescarga || "";
+        cuerpo.textContent = "";
+        cuerpo.classList.add("items-center", "justify-center");
+        ajustar.setAttribute("aria-pressed", "false"); ajustar.textContent = "Ver en tamaño real";
+        ajustar.classList.toggle("hidden", !esImagen);
+        if (esImagen) {
+            const img = document.createElement("img");
+            img.src = url; img.alt = titulo;
+            img.className = "max-w-full max-h-full object-contain cursor-zoom-in";
+            img.addEventListener("click", cambiar);
+            cuerpo.appendChild(img);
+        } else {
+            const p = document.createElement("p");
+            p.className = "text-sm text-center max-w-md";
+            p.textContent = "Este archivo no se puede enseñar aquí. Usa «Abrir en otra pestaña» o «Descargar».";
+            cuerpo.appendChild(p);
+        }
+        if (!d.open) d.showModal();
+        d.querySelector("[data-cerrar]").focus();
+    }
+
     /* Una celda con los adjuntos de una respuesta. `quien` va delante del nombre
        del archivo que se descarga: veinte «cedula.jpg» en la carpeta de
-       descargas no los distingue nadie. */
-    function celda(rutas, bajar, quien, etiqueta) {
+       descargas no los distingue nadie. Con `opciones.ventana`, abrir el
+       archivo lo enseña encima de la página (verEnVentana) en vez de en otra
+       pestaña; Ctrl+clic sigue abriendo la pestaña. `opciones.grande` agranda
+       la miniatura. */
+    function celda(rutas, bajar, quien, etiqueta, opciones) {
+        const enVentana = !!(opciones && opciones.ventana), grande = !!(opciones && opciones.grande);
         const caja = document.createElement("div");
         const lista = (Array.isArray(rutas) ? rutas : []).filter((x) => typeof x === "string");
         if (!lista.length) return caja;
@@ -210,12 +287,12 @@
         lista.forEach((ruta, j) => {
             const original = nombreDeRuta(ruta);
             const fig = document.createElement("figure");
-            fig.className = "flex flex-col items-center gap-1 max-w-[9rem]";
+            fig.className = "flex flex-col items-center gap-1 " + (grande ? "max-w-[12rem]" : "max-w-[9rem]");
             const ver = document.createElement("a");
             ver.target = "_blank"; ver.rel = "noopener";
             ver.setAttribute("aria-label", "Abrir " + (etiqueta ? etiqueta + ", " : "") + "archivo " + (j + 1) + ": " + original);
             if (esImagenRuta(ruta)) {
-                ver.className = "block w-16 h-16 rounded-lg overflow-hidden border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+                ver.className = (grande ? "block w-40 h-40" : "block w-16 h-16") + " rounded-lg overflow-hidden border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
                 const img = document.createElement("img");
                 img.alt = "";
                 img.className = "w-full h-full object-cover";
@@ -235,6 +312,14 @@
                 const img = ver.querySelector("img");
                 if (img) img.src = u;
                 ver.href = u; bajarA.href = u;
+                if (enVentana) {
+                    ver.setAttribute("aria-haspopup", "dialog");
+                    ver.addEventListener("click", (ev) => {
+                        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return;
+                        ev.preventDefault();
+                        verEnVentana(u, (etiqueta ? etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1) + " · " : "") + (quien || original), bajarA.download, esImagenRuta(ruta));
+                    });
+                }
             }).catch(() => {
                 // Se dice, no se deja un cuadro vacío: uno que no se pudo leer
                 // y uno que no existe se ven igual y son cosas distintas.
@@ -255,7 +340,7 @@
 
     window.Adjuntos = {
         MAX_POR_PREGUNTA, aceptar, textoFormatos, preparar, nombreSeguro,
-        montarSelector, celda, soltar, contar, esImagenRuta, nombreDeRuta,
+        montarSelector, celda, soltar, contar, esImagenRuta, nombreDeRuta, verEnVentana,
     };
 })();
 
