@@ -59,7 +59,9 @@ window.MetropolitanoGafete = (function () {
       for (const [k, r] of Object.entries(R().ROLES)) if (r.color) { colores[k] = r.color; etiquetas[k] = r.nombre; }
       diseno = {
         version: 1, nombreDiseno: "Metropolitano 2026", aprobado: true,
-        tamano: { ancho: 100, alto: 140 },
+        // 5,5 × 9 cm vertical (lo pidió el dueño el 29/11; antes, 10 × 14):
+        // el mismo diseño, llevado a esa medida por medidas() del dibujo.
+        tamano: { ancho: 55, alto: 90 },
         imagenes: {},
         titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nESTADIO NACIONAL, COSTA RICA", color: "#1d134d" },
         nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true },
@@ -68,7 +70,7 @@ window.MetropolitanoGafete = (function () {
         franja: { plantilla: "{Rol}" },
         iconos: [{ columna: "", dibujo: "telefono", imagen: null }, { columna: "", dibujo: "camara", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
-        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
+        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
         fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
         salida: { separarPor: "" },

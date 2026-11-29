@@ -412,8 +412,8 @@ const FILAS_FIDE = [
     cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
-    cierto("el gafete se descarga en PDF de 10 × 14 cm, con dos páginas y sin fuentes",
-      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 283\.46 396\.85\]/.test(pdf.toString("latin1"))
+    cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",
+      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 155\.91 255\.12\]/.test(pdf.toString("latin1"))
       && (pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length === 2 && !/\/Font/.test(pdf.toString("latin1")));
     igual("sin errores en la página", anotado.errores, []);
     const enviado = x1;

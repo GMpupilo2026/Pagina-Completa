@@ -1436,6 +1436,14 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   mascota; su fondo no se comparte con nadie) y `fondoJpeg()`, que antes vivía
   en `js/gafetes.js`. Después de enviar, la persona lo descarga en PDF (300
   dpi, letras en curvas); administración lo vuelve a armar desde la lista.
+- **El gafete del Metropolitano mide 5,5 × 9 cm, vertical** (pedido del
+  dueño, 29/11; antes era de 10 × 14, como el del Centroamericano). Es el
+  mismo diseño: `medidas()` de `js/gafetes-dibujo.js` lo lleva a esa medida,
+  y todo cabe (el horario más largo, 12 renglones, y nombres de dos
+  apellidos). El QR va con `qrEscala: 1.25`, como el de 5,5 × 9,5 de la PZ:
+  a la escala del ancho quedaba de 14 mm y costaba leerlo con el celular.
+  Primero se armó acostado (9 × 5,5) por un malentendido; el dueño aclaró
+  que es vertical.
 - **La base decide todo.** El público no toca la tabla
   (`metropolitano_inscripciones`, sin permisos para `anon`, RLS de lectura
   solo para `soy_admin()`); escribe con `metropolitano_inscribir(p jsonb)`, que
