@@ -125,6 +125,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /placa XYZ111, los días 29 de diciembre, 30 de diciembre/.test(soloPq.texto) && !/gafete/.test(soloPq.html) && /se busca tu placa/.test(soloPq.html), soloPq.texto);
   cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
     /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
+  cierto("correo: al árbitro le recuerda que el almuerzo lo da la organización", /Almuerzo: Lo da la organización todos los días del torneo, sin costo/.test(C.correosDeEnvio([{ id: "f2", numero: 19, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", monto_usd: 0 }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
 }
 // Las carpetas del Drive: el mismo código de la Edge Function metropolitano-drive.
@@ -992,6 +993,10 @@ const FILAS_FIDE = [
     await at.locator('[data-c="provincia"]').selectOption("San José"); await at.locator('[data-c="canton"]').selectOption("Escazú");
     await at.locator('input[name="p1-hosp"][value="si"]').check();
     await at.locator('[data-c="acepta_compartir"]').check(); await at.locator('[data-c="acepta_hospedaje"]').check();
+    if (!(await at.locator('[data-alim][value="no"]').isVisible())) await at.locator("[data-plegable-comidas] > summary").click();
+    await at.locator('[data-alim][value="no"]').check();
+    cierto("aunque no aparte comidas, el árbitro dice su dieta o alergias (almuerza con la organización)", await at.locator('[data-c="dieta"]').isVisible());
+    await llenar(at, { dieta: "Vegetariana, alergia al maní" });
     await at.locator("[data-foto]").setInputFiles(FOTO);
     await ar.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     await ar.p.check("#acepta-reglamento"); await ar.p.check("#acepta-seguro"); await ar.p.check("#acepta-datos");
@@ -1001,8 +1006,11 @@ const FILAS_FIDE = [
     await ar.p.click("#revisar");
     await ar.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     cierto("con otras noches sí pasa a la revisión", await ar.p.isVisible("#resumen"), await ar.p.textContent("#msg"));
+    cierto("el resumen del árbitro dice que el almuerzo lo da la organización, con su dieta", /Lo da la organización, sin costo · Vegetariana, alergia al maní/.test(await ar.p.textContent("#resumen-personas")),
+      await ar.p.textContent("#resumen-personas"));
     await ar.p.check("#confirmo"); await ar.p.click("#enviar");
     await ar.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    igual("y su dieta se manda aunque no aparte comidas", ar.anotado.enviado.personas[0].dieta, "Vegetariana, alergia al maní");
     igual("se manda como árbitro, sin torneos y con su hospedaje", [ar.anotado.enviado.personas[0].rol, ar.anotado.enviado.personas[0].torneos, ar.anotado.enviado.personas[0].hospedaje], ["arbitro", [], true]);
     cierto("al terminar, el enlace para corregir la inscripción (con el secreto detrás del #)", await ar.p.isVisible("#listo-enlace-caja")
       && /\/metropolitano-mi-inscripcion\.html#t=(cd){32}$/.test(await ar.p.getAttribute("#listo-enlace", "href")));
@@ -1018,7 +1026,7 @@ const FILAS_FIDE = [
     const MENU = [
       { id: "a1111111-1111-4111-8111-111111111111", comida: "desayuno", nombre: "Gallo pinto", descripcion: "Con huevo y plátano", cocina: "Soda Tala", cocina_detalle: "Frente al estadio", precio_usd: 6.5, imagen: "menu/gallo.jpg" },
       { id: "a2222222-2222-4222-8222-222222222222", comida: "desayuno", nombre: "Gallo pinto", descripcion: null, cocina: "Doña Rosa", cocina_detalle: null, precio_usd: 6, imagen: null },
-      { id: "a3333333-3333-4333-8333-333333333333", comida: "almuerzo", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
+      { id: "a3333333-3333-4333-8333-333333333333", comida: "cena", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
     ];
     const mn = await abrir(null, "?todo=1", null, null, MENU);
     await mn.p.route("**/storage/v1/object/public/metropolitano-menu/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(FOTO) }));
@@ -1026,6 +1034,9 @@ const FILAS_FIDE = [
     await tm.locator("[data-rol]").selectOption("arbitro");
     await tm.locator('input[name="p1-fide"][value="no"]').check();
     await tm.locator("[data-plegable-comidas] > summary").click();
+    cierto("al árbitro se le avisa que el almuerzo se lo da la organización y se le pregunta si quiere apartar desayunos o cenas, con su dieta o alergias a la vista",
+      await tm.locator("[data-alim-arbitro]").isVisible() && /el almuerzo se lo da la organización/.test(await tm.locator("[data-alim-arbitro]").textContent())
+      && /¿Quiere apartar desayunos o cenas\?/.test(await tm.locator("[data-caja-alim-pregunta] legend").textContent()) && await tm.locator('[data-c="dieta"]').isVisible());
     igual("la pregunta tiene tres respuestas: sí, aún no lo sé y no", await tm.locator("[data-alim]").evaluateAll((xs) => xs.map((x) => x.value)), ["si", "tal_vez", "no"]);
     await tm.locator('[data-alim][value="tal_vez"]').check();
     cierto("con «Aún no lo sé» se pregunta si quiere ver las opciones y sus precios, y todavía no se muestran",
@@ -1049,10 +1060,12 @@ const FILAS_FIDE = [
     await tm.locator('[data-alim-ver-op][value="no"]').check();
     cierto("con «Por ahora no» se esconden y se sigue", (await tm.locator("[data-menus] .metro-plato").count()) === 0);
     await tm.locator('[data-alim][value="si"]').check();
-    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|almuerzo"]').check();
+    cierto("y en la cuadrícula del árbitro no está el almuerzo: solo desayunos y cenas", (await tm.locator('[data-celda="2026-12-26|almuerzo"]').count()) === 1
+      && !(await tm.locator('[data-celda="2026-12-26|almuerzo"]').isVisible()) && await tm.locator('[data-celda="2026-12-26|cena"]').isVisible());
+    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|cena"]').check();
     igual("con «Sí», cada día y tiempo marcado con menú trae su lista para elegir el plato de ese día",
       await tm.locator("[data-plato-celda]:not([hidden])").evaluateAll((xs) => xs.map((x) => x.dataset.platoCelda + ":" + [...x.options].map((o) => o.value.slice(0, 2)).filter(Boolean).join(","))),
-      ["2026-12-26|desayuno:a1,a2", "2026-12-26|almuerzo:a3", "2026-12-27|desayuno:a1,a2"]);
+      ["2026-12-26|desayuno:a1,a2", "2026-12-26|cena:a3", "2026-12-27|desayuno:a1,a2"]);
     cierto("y los menús se ven para mirar (con foto, quién prepara y precio), sin elegir ahí", (await tm.locator("[data-menus] .metro-plato").count()) === 2 && (await tm.locator("[data-menus] input").count()) === 0);
     await llenar(tm, { nombre: "Rosa", apellidos: "Vega Mora", nacimiento: "1980-04-04", sexo: "f", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", emer_nombre: "Luis Vega", emer_telefono: "88880000" });
     await tm.locator('[data-c="provincia"]').selectOption("San José"); await tm.locator('[data-c="canton"]').selectOption("Escazú");
@@ -1061,10 +1074,10 @@ const FILAS_FIDE = [
     await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
     await mn.p.click("#revisar");
     const faltaPlato = (await mn.p.textContent("#msg")) + " " + (await mn.p.textContent("#errores"));
-    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato del almuerzo del /.test(faltaPlato)
+    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato de la cena del /.test(faltaPlato)
       && (faltaPlato.match(/Elige el plato del desayuno del /g) || []).length >= 2, faltaPlato);
     const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
-    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|almuerzo", MENU[2].id);
+    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|cena", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
     cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
       && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
@@ -1076,13 +1089,13 @@ const FILAS_FIDE = [
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
     cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
-      && /26 dic.*: desayuno, almuerzo/.test(resMenu), await mn.p.textContent("#msg"));
+      && /26 dic.*: desayuno, cena/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const em = mn.anotado.enviado.personas[0];
     igual("se manda la respuesta y, día por día, cada tiempo con su plato (la base recalcula el monto)",
       [em.alimentacion, em.comidas, em.comidas_desde, em.comidas_hasta, em.comidas_dias, em.menu, em.tal_vez],
-      ["si", ["desayuno", "almuerzo"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "almuerzo", menu: MENU[2].id }], null, null]);
+      ["si", ["desayuno", "cena"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "cena", menu: MENU[2].id }], null, null]);
     igual("sin errores en la inscripción con menú", mn.anotado.errores, []);
     await mn.p.close();
     // «Aún no lo sé» se manda sin costo, con lo que podría necesitar.

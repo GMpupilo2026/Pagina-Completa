@@ -85,6 +85,8 @@ function lineas(x: Fila): [string, string][] {
   if (x.fide_id) l.push(["ID FIDE", String(x.fide_id) + (x.titulo ? " · " + x.titulo : "")]);
   const monto = Number(x.monto_usd) || 0;
   l.push(["Monto", monto > 0 ? dinero(monto) + (Number(x.iva_usd) > 0 ? " (con " + dinero(x.iva_usd) + " de IVA)" : "") : "Sin costo"]);
+  // Al árbitro, el almuerzo se lo da la organización (desde el 28/11/2026).
+  if (x.rol === "arbitro") l.push(["Almuerzo", "Lo da la organización todos los días del torneo, sin costo"]);
   // El invitado que se queda en otro lado no acepta las condiciones del hospedaje (desde el 28/11/2026).
   if (esTitulado(x) && !x.acepta_hospedaje) {
     l.push(["Hospedaje", "No lo necesita: se queda en otro lado"], ["Alimentación", "Sin costo: la da la organización"]);

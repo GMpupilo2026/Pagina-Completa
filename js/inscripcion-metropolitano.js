@@ -287,7 +287,10 @@
                necesitar, sin costo (para la estimación de los platos de más), y si
                quiere, el menú solo para mirar; con «No», nada. -->
           <div data-caja-alim-pregunta>
-          <fieldset class="mt-3"><legend class="text-sm font-semibold">¿Va a necesitar alimentación durante el torneo?${AST}</legend>
+          <!-- Al árbitro la organización le da el almuerzo (pedido del dueño, 28/11/2026): se le avisa y se le
+               pregunta si quiere apartar desayunos o cenas, y qué días. -->
+          <p data-alim-arbitro class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Al árbitro, el almuerzo se lo da la organización</strong> todos los días del torneo, sin costo. Si quiere, también puede apartar desayunos o cenas.</p>
+          <fieldset class="mt-3"><legend class="text-sm font-semibold"><span data-alim-pregunta-texto>¿Va a necesitar alimentación durante el torneo?</span>${AST}</legend>
             <div class="flex flex-wrap gap-4 mt-1">
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim" value="si" data-alim> Sí</label>
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim" value="tal_vez" data-alim> Aún no lo sé</label>
@@ -303,7 +306,7 @@
           <p data-alim-texto-tal-vez class="text-sm font-semibold">¿Qué comidas cree que podría necesitar?${AST}</p>
           <div data-comidas-tal-vez class="flex flex-wrap items-center gap-4">
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="desayuno"> Desayuno</label>
-            <label class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
+            <label data-tal-vez-almuerzo class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
             <label class="flex items-center gap-2"><input type="checkbox" data-comida value="cena"> Cena</label></div>
           <div data-caja-comidas class="hidden grid sm:grid-cols-2 gap-4">
             <div><label for="${id("cdes")}" class="block text-sm font-semibold mb-1">Desde${AST}</label><input id="${id("cdes")}" data-campo data-c="comidas_desde" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-26"></div>
@@ -318,8 +321,9 @@
           <p data-alim-nota-menu class="text-xs text-brand-500 dark:text-brand-300">La alimentación con menú se paga con la inscripción: en cada día marcado elige el plato y quién te lo prepara. Se cobra cada plato y se suma al total.</p>
           <p data-alim-nota-solicitud class="text-xs text-brand-500 dark:text-brand-300">La alimentación sin menú es una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les da sin costo, como dicen las bases).</p>
           <p data-alim-nota-tal-vez class="text-xs text-brand-500 dark:text-brand-300">No se cobra ni se reserva nada: nos sirve para preparar platos de más, por si al final decide comer con nosotros.</p>
-          <div data-caja-dieta><label for="${id("dieta")}" class="block text-sm font-semibold mb-1">Dieta especial o alergias</label><input id="${id("dieta")}" data-campo data-c="dieta" maxlength="300" placeholder="Vegetariana, sin gluten, alergia a los mariscos…"></div>
           </div>
+          <!-- Fuera de la caja de las comidas: el árbitro la llena aunque no aparte nada. -->
+          <div data-caja-dieta class="mt-3"><label for="${id("dieta")}" class="block text-sm font-semibold mb-1">Dieta especial o alergias</label><input id="${id("dieta")}" data-campo data-c="dieta" maxlength="300" placeholder="Vegetariana, sin gluten, alergia a los mariscos…"></div>
           </details>
           </div>
         </div>
@@ -467,7 +471,7 @@
         const d = document.createElement("p"); d.className = "w-full sm:w-28 text-sm font-semibold"; d.textContent = diaCorto(dia); d.dataset.noTraducir = ""; d.lang = idioma;
         fila.append(d);
         M.COMIDAS.forEach((cm) => {
-          const kk = dia + "|" + cm, caja2 = document.createElement("div"); caja2.className = "space-y-1";
+          const kk = dia + "|" + cm, caja2 = document.createElement("div"); caja2.className = "space-y-1"; caja2.dataset.celdaComida = cm; caja2.hidden = cm === "almuerzo" && yo.rol() === "arbitro";
           const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
           const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "h-4 w-4"; cb.dataset.celda = kk; cb.checked = yo.celdas.has(kk);
           cb.setAttribute("aria-label", nombres.comida[cm] + ", " + diaCorto(dia));
@@ -497,8 +501,17 @@
        el foco del plato que se está eligiendo), y lo elegido se conserva. */
     let claveMenus = "";
     function pintarAlimentacion() {
-      const M = window.MetroMenu, a = alim(), tit = esTitulado();
+      const M = window.MetroMenu, a = alim(), tit = esTitulado(), arb = yo.rol() === "arbitro";
       q("[data-caja-alim-pregunta]").classList.toggle("hidden", tit);
+      // El árbitro: el almuerzo es de la organización, así que no se marca ni se cobra.
+      q("[data-alim-arbitro]").classList.toggle("hidden", !arb);
+      q("[data-alim-pregunta-texto]").textContent = arb ? "¿Quiere apartar desayunos o cenas?" : "¿Va a necesitar alimentación durante el torneo?";
+      if (arb) {
+        [...yo.celdas.keys()].filter((kk) => kk.endsWith("|almuerzo")).forEach((kk) => yo.celdas.delete(kk));
+        el.querySelectorAll('[data-comida][value="almuerzo"]').forEach((x) => { x.checked = false; });
+      }
+      el.querySelectorAll('[data-celda-comida="almuerzo"]').forEach((x) => { x.hidden = arb; if (arb) { const cb = x.querySelector("input"); if (cb) cb.checked = false; } });
+      q("[data-tal-vez-almuerzo]").classList.toggle("hidden", arb);
       q("[data-caja-alim]").classList.toggle("hidden", tit || !(a === "si" || a === "tal_vez"));
       q("[data-caja-dias-comida]").classList.toggle("hidden", a !== "si");
       if (a === "si") pintarDiasComida();
@@ -510,7 +523,8 @@
       q("[data-alim-nota-menu]").classList.toggle("hidden", a !== "si" || !conMenu.length);
       q("[data-alim-nota-solicitud]").classList.toggle("hidden", a !== "si" || !marcadas().some((c) => !M.hay(c)));
       q("[data-alim-nota-tal-vez]").classList.toggle("hidden", a !== "tal_vez");
-      q("[data-caja-dieta]").classList.toggle("hidden", a !== "si");
+      // La dieta y las alergias: de quien come con nosotros (el árbitro siempre: almuerza con la organización).
+      q("[data-caja-dieta]").classList.toggle("hidden", a !== "si" && !arb);
       // Con «Sí», el menú de cada comida marcada, para elegir; con «Aún no lo
       // sé» y «Sí, quiero verlas», todos los menús, solo para mirar.
       const mostrar = a === "si" ? conMenu : a === "tal_vez" && verMenu() ? M.COMIDAS.filter((c) => M.hay(c)) : [];
@@ -1280,7 +1294,7 @@
         // Día por día (comidas_dias); las comidas y del primero al último día salen de ahí.
         alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? diasComida()[0] : null, comidas_hasta: comidas().length ? diasComida()[1] : null,
         comidas_dias: celdasSi(), menu: null, tal_vez: talVez(),
-        dieta: alim() === "si" ? v("dieta") : "", condicion: simple ? [] : condicion(), accesibilidad: simple ? "" : v("accesibilidad"),
+        dieta: alim() === "si" || rol === "arbitro" ? v("dieta") : "", condicion: simple ? [] : condicion(), accesibilidad: simple ? "" : v("accesibilidad"),
         parqueo: parquea(), placa: parquea() ? placa() : null, placa2: parquea() ? placa2() || null : null, parqueo_dias: parqueoDias(),
         acepta_publicidad: c("acepta_publicidad").checked,
       };
@@ -1874,6 +1888,8 @@
       ["Alimentación", d.comidas.length ? porDiaTexto(d.comidas_dias) + (d.dieta ? " · " + d.dieta : "")
         : d.tal_vez ? "Aún no lo sé" : "No requiere"],
     );
+    // Al árbitro, el almuerzo de la organización (y su dieta, si la dijo).
+    if (d.rol === "arbitro") filas.push(["Almuerzo", "Lo da la organización, sin costo" + (d.dieta && !d.comidas.length ? " · " + d.dieta : "")]);
     // Los platos elegidos (en el idioma de la página: los arma js/metropolitano-menu.js).
     if (!p.titulado() && d.comidas.length) p.costoComidas().lineas.forEach((l) => filas.push(["Plato", l.texto + " = " + R.dinero(l.usd)]));
     if (!p.titulado() && d.tal_vez) filas.push(["Podría necesitar", d.tal_vez.comidas.join(", ") + " del " + fechaLarga(d.tal_vez.desde) + " al " + fechaLarga(d.tal_vez.hasta)]);

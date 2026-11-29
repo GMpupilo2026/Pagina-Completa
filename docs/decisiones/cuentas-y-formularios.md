@@ -2920,6 +2920,35 @@ migración se probó en la base dentro de una transacción deshecha: el parqueo
 sin la casilla (rechazado) y con ella, el GM sin hospedaje (inscrito en cero,
 sin cama) y el GM sin decir nada (le pide sus días, como antes).
 
+#### El almuerzo de los árbitros
+
+Pedido del dueño (28/11/2026): «a los árbitros la organización les dará el
+almuerzo, entonces avisarles cuando llenen el formulario, pero consultarles si
+desean apartar para desayunos y cenas y qué días», «y que pongan si tienen
+alguna alergia o vegetariana o cosas así».
+
+- **En la tarjeta del árbitro** sale un aviso («Al árbitro, el almuerzo se lo da
+  la organización todos los días del torneo, sin costo») y la pregunta cambia a
+  «¿Quiere apartar desayunos o cenas?». En la cuadrícula día por día y en «Aún
+  no lo sé» no aparece el almuerzo (si cambia de rol a árbitro, lo que tenía
+  marcado del almuerzo se borra). Los desayunos y las cenas se apartan y se
+  pagan como los de cualquiera.
+- **La dieta o las alergias se le piden siempre**, aunque no aparte nada: el
+  almuerzo lo come con la organización. Por eso `data-caja-dieta` salió de la
+  caja de las comidas (que solo se abre con «Sí» o «Aún no lo sé»). A los demás
+  se les sigue pidiendo solo con «Sí».
+- **La base no deja apartar almuerzos al árbitro** (ni día por día ni en «aún no
+  lo sé»: lo dice y no inscribe), y `metropolitano_logistica()` suma un
+  almuerzo por árbitro activo cada día del torneo (26 al 30 de diciembre). El
+  resumen y el correo dicen «Almuerzo: lo da la organización».
+
+`verificar-metropolitano.js`: el árbitro ve el aviso y la pregunta nueva, no ve
+el almuerzo en la cuadrícula, manda su dieta con «No» y el resumen y el correo
+dicen lo del almuerzo. La prueba de los menús, que hacía un árbitro con un
+almuerzo con menú, ahora usa una cena con menú. La migración se probó en una
+transacción deshecha: el árbitro con almuerzo se rechaza, con desayuno pasa y
+su dieta se guarda.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

@@ -452,6 +452,11 @@ window.InscripcionMetroEN = {
     "Leer las condiciones completas del parqueo": "Read the full parking conditions",
     "La organización me aparta un espacio en el parqueo del Estadio Nacional los días que pagué, para el vehículo de las placas que anoté, pero no lo custodia ni lo vigila. Por eso cuido mis pertenencias: dejo el vehículo cerrado con llave, con las ventanas arriba, y no dejo objetos de valor adentro ni a la vista. Respeto las indicaciones del personal del estadio y de la organización, y uso solo el espacio y los días que me corresponden. Eximo a la Federación Costarricense de Ajedrez, a la organización del torneo y a Ajedrez Integral de toda responsabilidad por robos, pérdidas o daños al vehículo, a sus accesorios o a lo que haya adentro, y por accidentes o golpes dentro del parqueo, y renuncio a cobrarles reparaciones, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar.": "The organisers reserve me a space in the Estadio Nacional car park on the days I paid for, for the vehicle with the plates I entered, but they do not guard or watch it. That is why I look after my belongings: I leave the vehicle locked, with the windows up, and I do not leave valuables inside or in sight. I follow the instructions of the stadium staff and the organisers, and I use only the space and the days that are mine. I release the Costa Rican Chess Federation, the tournament organisers and Ajedrez Integral from all liability for theft, loss or damage to the vehicle, its accessories or what is inside it, and for accidents or bumps inside the car park, and I waive any claim against them for repairs, compensation or any other cost, and any lawsuit over those events, except where the law does not allow it to be waived.",
     "Falta aceptar las condiciones del parqueo.": "The parking conditions must be accepted.",
+    // El almuerzo de los árbitros (28/11/2026).
+    "Al árbitro, el almuerzo se lo da la organización": "The organisers provide lunch to arbiters",
+    "todos los días del torneo, sin costo. Si quiere, también puede apartar desayunos o cenas.": "every day of the tournament, free of charge. If they want, they can also book breakfasts or dinners.",
+    "¿Quiere apartar desayunos o cenas?": "Do they want to book breakfasts or dinners?",
+    "Lo da la organización, sin costo": "Provided by the organisers, free of charge",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Sexo": "Sex",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "If none is ticked, it stays as «no meals needed». Lodging and meals are a request: the organisers confirm availability and cost by email (GM, IM and WGM get them free of charge, as the regulations say).",
@@ -562,6 +567,7 @@ window.InscripcionMetroEN = {
   const ALCANCE = { "la inscripción": "the entry", "la alimentación": "the meals", "el parqueo": "the parking" };
   const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " and " : ", ") + k, "");
   window.InscripcionMetroEN.patrones = [
+    [/^Lo da la organización, sin costo · (.+)$/, (m) => "Provided by the organisers, free of charge · " + m[1]],
     [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ") + "."],
     [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + ": " + m[2] + " % discount on " + alcance(m[3]) + "."],
     [/^(MET-\S+): sin costo en (.+)$/, (m) => m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ")],
