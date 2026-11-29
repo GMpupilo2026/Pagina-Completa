@@ -752,7 +752,8 @@
                     el("p", { class: "mt-1" }, el("span", { class: "cam-chip", "data-clave": t.pareo_id ? "si" : "no", texto: t.pareo_id ? "Pareo Integral" : "Ya no está publicado" })),
                     el("p", { class: "text-sm mt-1", texto: "Evento «" + t.evento + "»" }),
                     el("div", { class: "cam-acciones" },
-                        el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "renombrar", "aria-label": "Cambiar el nombre de " + t.nombre, onclick: () => renombrarTorneo(t) }, "Cambiar nombre")),
+                        el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "renombrar", "aria-label": "Cambiar el nombre de " + t.nombre, onclick: () => renombrarTorneo(t) }, "Cambiar nombre"),
+                        el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "desvincular", "aria-label": "Desvincular " + t.nombre, onclick: () => desvincularTorneo(t) }, "Desvincular")),
                     estado);
             }
             return el("div", { class: "cam-estado-torneo", "data-tnr": t.tnr, "data-clave": t.sid_en_boveda ? "si" : "no" },
@@ -802,6 +803,18 @@
             await cargarTorneos();
             await cargarAsignaciones();
         });
+    }
+
+    // Sacar del evento un torneo de Pareo Integral (ver «Desvincular un torneo de Pareo Integral»). La base decide qué pasa:
+    // sin nada anotado se quita del todo; con algo anotado no se borra nada y el torneo queda archivado él solo.
+    async function desvincularTorneo(t) {
+        const ok = await Avisos.confirmar("«" + t.nombre + "» sale del evento «" + t.evento + "»: deja de verse aquí y en las tablets de los árbitros, y sus enlaces dejan de servir. En tu Pareo Integral no cambia nada, y se puede volver a vincular. Si los árbitros ya anotaron algo, no se borra: el torneo queda archivado con lo anotado.",
+            { titulo: "Desvincular «" + t.nombre + "»", aceptar: "Desvincular el torneo" });
+        if (!ok) return;
+        const { data, error } = await sb.rpc("centroamericano_pareo_desvincular", { p_tnr: t.tnr });
+        if (error) { avisar("No se pudo desvincular: " + error.message, true); return; }
+        avisar(data === "archivado" ? "«" + t.nombre + "» salió del evento. Lo que anotaron los árbitros quedó archivado." : "«" + t.nombre + "» ya no está en el evento.");
+        await recargarTodo();
     }
 
     // Lo que dice una clave guardada: a cuántos torneos del Centroamericano abre.
