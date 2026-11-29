@@ -1852,6 +1852,29 @@ const FILAS_FIDE = [
       casillas.map((c) => c.t + ":" + (/mínimo (\d+) para los premios/.exec(c.txt) || [])[1]), ["A:30", "B:30", "U14:18", "BLITZ:75"]);
     cierto("con su barra y el estado escrito («Faltan…» en rojo o «Premios cubiertos» en verde)",
       casillas.every((c) => c.barra && (c.p === "faltan" ? /Faltan \d+ jugador/.test(c.txt) && /^rgb\(254, 226, 226\)$/.test(c.fondo) : /Premios cubiertos/.test(c.txt))), JSON.stringify(casillas));
+    // Cada ficha es un botón que abre una ventana con las personas que cuenta.
+    const abrirFicha = async (k) => {
+      await a.click('#cifras [data-ficha="' + k + '"]');
+      await a.waitForFunction(() => { const d = document.getElementById("ventana-ficha"); return d && d.open && d.checkVisibility(); });
+      return a.evaluate(() => { const d = document.getElementById("ventana-ficha");
+        return { titulo: d.querySelector("h2").textContent, filas: [...d.querySelectorAll("tbody tr")].map((tr) => tr.textContent), html: d.innerHTML, texto: d.textContent }; });
+    };
+    cierto("las fichas son botones que dicen que abren una ventana",
+      await a.$$eval("#cifras [data-ficha]", (ds) => ds.length >= 26 && ds.every((d) => (d.tagName === "BUTTON" || d.getAttribute("role") === "button") && d.getAttribute("aria-haspopup") === "dialog" && d.tabIndex >= 0)));
+    let vf = await abrirFicha("Pagos por revisar");
+    cierto("«Pagos por revisar» abre la ventana con esa inscripción, su monto y el club escrito como texto",
+      /Pagos por revisar · 1 persona/.test(vf.titulo) && vf.filas.length === 1 && /MET-0012/.test(vf.filas[0]) && /\$87\.00/.test(vf.filas[0]) && vf.html.includes("&lt;b&gt;Club&lt;/b&gt;"), JSON.stringify(vf).slice(0, 400));
+    await a.keyboard.press("Escape");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    cierto("Esc la cierra y el foco vuelve a la ficha", await a.evaluate(() => document.activeElement && document.activeElement.dataset.ficha === "Pagos por revisar"));
+    vf = await abrirFicha("Pagos rechazados");
+    cierto("una ficha en cero dice que no hay nadie", /Nadie por ahora/.test(vf.texto) && vf.filas.length === 0);
+    await a.click("#ventana-ficha button");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    vf = await abrirFicha("Con parqueo");
+    cierto("y cada ficha trae su dato (las placas del parqueo)", /Placa BCD123 o MOT456/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
+    await a.keyboard.press("Escape");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
     const pl = await a.textContent("#platos");
     cierto("los platos salen por comida, con quién los prepara, el precio por día y cuántos lo eligieron (y el quitado lo dice)",
       /Gallo pinto/.test(pl) && /Lo prepara: Soda <i>Tala<\/i>/.test(pl) && /\$6\.50 por día/.test(pl) && /Lo eligieron 4 personas/.test(pl) && /Sopa negra \(ya no se ofrece\)/.test(pl) && /Lo prepara: La organización/.test(pl), pl);
