@@ -3085,6 +3085,37 @@ método ni comprobante) y en administración genera códigos con «Sirve para».
 La migración se probó en la base dentro de una transacción deshecha con esos
 tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 
+#### El código de lo ya pagado cubre solo esos torneos
+
+Pedido del dueño (29/11/2026): «que el código solo exonere lo que ya pagaron,
+si agregan algo más deben cancelarlo, por ejemplo si no tenían el blitz pago y
+lo agregan, que les salga la diferencia, al igual que el parqueo»
+(`20261129185135_metropolitano_codigo_torneos.sql`). Los 18 códigos del 100 %
+eran de quienes pagaron por el formulario de Google, para que no volvieran a
+subir el comprobante; pero el descuento era de toda la inscripción, así que
+quien pagó el B y sumaba el Blitz se lo llevaba gratis.
+
+- **Un código puede decir qué torneos cubre** (`metropolitano_codigos.torneos`;
+  `NULL` = toda la inscripción, como los códigos de antes). A los 18 se les
+  puso lo que pagó cada quien en el formulario de Google.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoTorneos`, y
+  `metropolitano_inscribir()`, la misma): el porcentaje se aplica solo a las
+  líneas de esos torneos. Para eso `interno.metropolitano_persona` devuelve
+  también `montos`, lo de cada torneo. Otro torneo que se agregue se paga; el
+  parqueo y la alimentación ya se pagaban, porque esos códigos son de la
+  inscripción (`aplica` = {inscripcion}). Si el código no cubre ninguno de los
+  torneos elegidos (pagó el B y ahora solo pone el Blitz), no se acepta y lo
+  dice.
+- **El formulario lo dice al aplicarlo**: «inscripción sin costo solo en
+  Metropolitano B + Metropolitano Blitz. Otro torneo que se agregue se paga.»
+  (también en inglés y en francés), y el resumen, igual.
+
+En la base se probó dentro de una transacción deshecha: B pagado con B + Blitz
+da $12; B + Blitz pagados, $0; B pagado con 2 días de parqueo, $6,52; B
+pagado con solo el Blitz, el error. `verificar-metropolitano.js` lo prueba en
+las reglas y en el navegador (suma el Blitz y aparecen los $12 y el pago). Se
+rompió a propósito la cuenta, y saltó.
+
 #### Las condiciones del parqueo y los invitados que no se hospedan
 
 Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración

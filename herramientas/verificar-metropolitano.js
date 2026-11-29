@@ -172,6 +172,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
 igual("GM: gratis", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", titulo: "GM" }).usd, 0);
 igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100 }).usd, 0);
 igual("código del 20 % sobre A + blitz: 87 − 17,40", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 20 }).usd, 69.6);
+// El código atado a los torneos ya pagados: lo que se agrega aparte se paga (29/11/2026).
+igual("código del 100 % del B, con B + blitz: paga el blitz", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).usd, 12);
+igual("código del 100 % del B + blitz, con B + blitz: sin costo", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B", "BLITZ"] }).usd, 0);
+igual("código del 100 % del B, con B y parqueo: paga el parqueo", pr({ torneos: ["B"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"], parqueo: 6.52, placa: "ABC123" }).usd, 6.52);
+igual("código del 100 % del B, solo con el blitz: no descuenta nada", pr({ torneos: ["BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).descuentoUsd, 0);
+igual("y el código dice qué cubre", R.textoCodigo(100, ["inscripcion"], ["B", "BLITZ"]), "inscripción sin costo solo en Metropolitano B + Metropolitano Blitz");
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
 cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
 igual("exonerado del IVA: al 100 % no se cobra, y a medias baja en su porcentaje (en céntimos, como la base: 75 × 0,13 × 50 % = 4,875 → 4,88)",
@@ -441,7 +447,8 @@ const FILAS_FIDE = [
     // El código de descuento: la base dice si sirve y de cuánto es; el total baja.
     let codigoVisto = null;
     await s2.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { codigoVisto = JSON.parse(r.request().postData()).p_codigo;
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 }
+        : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
     cierto("el B sin código cuesta $45", /\$45\.00/.test(await s2.p.textContent("#total")));
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
@@ -453,6 +460,17 @@ const FILAS_FIDE = [
     await u.locator("[data-codigo-estado]").filter({ hasText: "no tiene costo" }).waitFor({ timeout: 5000 });
     cierto("con un código del 100 % la inscripción queda sin costo y no pide pago", codigoVisto === "MET-ABCD-EFGH" && /sin costo/.test(await s2.p.textContent("#total"))
       && !(await s2.p.locator("#con-pago").isVisible()) && /Código de descuento \(−100 %\)/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
+    // Un código atado a lo ya pagado (el B): si suma el blitz, el blitz se paga.
+    await u.locator("[data-codigo-estado] button").click();
+    await u.locator("[data-codigo-entrada]").fill("met-solo-bbbb");
+    await u.locator("[data-codigo-aplicar]").click();
+    await u.locator("[data-codigo-estado]").filter({ hasText: "solo en Metropolitano B" }).waitFor({ timeout: 5000 });
+    cierto("un código de lo ya pagado (el B) lo dice, y con solo el B no hay nada que pagar",
+      /inscripción sin costo solo en Metropolitano B\. Otro torneo que se agregue se paga\./.test(await u.locator("[data-codigo-estado]").textContent()) && /sin costo/.test(await s2.p.textContent("#total")),
+      await u.locator("[data-codigo-estado]").textContent());
+    await u.locator("[data-blitz]").check();
+    cierto("y si suma el blitz, le sale la diferencia: $12 y pide el pago", /\$12\.00/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
+    await u.locator("[data-blitz]").uncheck();
     await u.locator("[data-rol]").selectOption("acompanante");
     await u.locator("[data-rol]").dispatchEvent("change");
     cierto("un acompañante no ve ID FIDE ni torneos", !(await u.locator("[data-bloque-fide]").isVisible()) && !(await u.locator("[data-bloque-torneos]").isVisible()));
