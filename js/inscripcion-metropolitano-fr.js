@@ -461,6 +461,10 @@ window.InscripcionMetroFR = {
     "Hora (aproximada)": "Heure (approximative)",
     "Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.": "Avec la date et l’heure, la trésorerie de la FCA retrouve votre paiement sur le relevé bancaire.",
     "Falta la fecha y la hora del depósito o la transferencia.": "Il manque la date et l’heure du dépôt ou du virement.",
+    // Los teléfonos de Costa Rica, de 8 números (28/11/2026).
+    "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez le téléphone.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui du responsable.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui d’urgence.",
     // El invitado elige sus comidas (28/11/2026).
     "Lo da la organización": "Offert par l’organisation",
     "Como invitado, la alimentación no la paga": "En tant qu’invité, il ne paie pas les repas",

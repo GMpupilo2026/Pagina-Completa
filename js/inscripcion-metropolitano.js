@@ -597,6 +597,7 @@
     const v = (n) => { const x = c(n); return x ? String(x.value || "").trim() : ""; };
     yo.v = v;
     // Menor de edad y «Es la misma persona responsable» marcado.
+    const esGrupoNoDelegado = () => esGrupo() && !yo.esDelegado;
     const emerEsResp = () => { const e = R.edad(v("nacimiento"), R.INICIO); return e !== null && e < 18 && c("emer_es_resp").checked; };
     // En una inscripción de una persona, lo normal es que sí; en un grupo, la emergencia es el delegado.
     c("emer_es_resp").checked = !esGrupo();
@@ -1237,6 +1238,18 @@
       if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
+      // Un teléfono de Costa Rica tiene 8 números (pedido del dueño, 28/11/2026): el de la persona
+      // cuando su código es +506, y el del responsable y el de emergencia de quien es de Costa Rica.
+      // Con «+» delante, manda el código que trae: +506 y 8 números.
+      const telCRMal = (tel, nacional) => {
+        const t = String(tel || "").trim(), d = t.replace(/\D/g, "");
+        if (!d) return false;
+        return t.startsWith("+") ? d.startsWith("506") && d.length !== 11 : nacional && d.length !== 8;
+      };
+      const codTel = conCodigoTel() ? CT.codigoDe(v("tel_pais")) || "+506" : "+506";
+      if (telCRMal(v("telefono"), codTel === "+506")) falta(c("telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.");
+      if (e !== null && e < 18 && telCRMal(v("resp_telefono"), !deAfuera())) falta(c("resp_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.");
+      if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
       const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) : null;

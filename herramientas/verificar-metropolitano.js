@@ -710,6 +710,11 @@ const FILAS_FIDE = [
     cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
     await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await sp.p.fill("#pago_fecha", "2026-11-27"); await sp.p.fill("#pago_hora", "14:30");
     await sp.p.click("#revisar");
+    // Un teléfono de Costa Rica tiene 8 números.
+    await tp.locator('[data-c="telefono"]').fill("8888 222");
+    await sp.p.click("#revisar");
+    cierto("un teléfono de Costa Rica con 7 números no pasa: tiene que tener 8", /Un teléfono de Costa Rica tiene 8 números/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await tp.locator('[data-c="telefono"]').fill("8888 2222");
     await sp.p.fill("#pago_hora", "");
     await sp.p.click("#revisar");
     cierto("sin la hora del depósito no avanza (con la fecha, tesorería encuentra el pago)", /Falta la fecha y la hora del depósito/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));

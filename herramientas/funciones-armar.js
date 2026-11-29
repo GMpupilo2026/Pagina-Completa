@@ -140,6 +140,7 @@ const FUNCIONES = {
   "metropolitano-drive": ["drive-puente.ts"],
   // El correo de confirmación de las inscripciones del Metropolitano 2026.
   "metropolitano-correo": ["envio-resend.ts", "marca-correo.ts"],
+  "metropolitano-tesoreria-invitar": ["usuario-alumno.ts", "envio-resend.ts", "marca-correo.ts"],
   // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
   // con él la lectura compartida y sus dos ayudantes.
   "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],

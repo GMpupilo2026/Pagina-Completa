@@ -461,6 +461,10 @@ window.InscripcionMetroEN = {
     "Hora (aproximada)": "Time (approximate)",
     "Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.": "With the date and time, the FCA treasury finds your payment in the bank statement.",
     "Falta la fecha y la hora del depósito o la transferencia.": "The date and time of the deposit or transfer are missing.",
+    // Los teléfonos de Costa Rica, de 8 números (28/11/2026).
+    "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "A Costa Rican phone number has 8 digits: check the phone.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "A Costa Rican phone number has 8 digits: check the guardian's.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "A Costa Rican phone number has 8 digits: check the emergency one.",
     // El invitado elige sus comidas (28/11/2026).
     "Lo da la organización": "Provided by the organisers",
     "Como invitado, la alimentación no la paga": "As a guest, they do not pay for meals",

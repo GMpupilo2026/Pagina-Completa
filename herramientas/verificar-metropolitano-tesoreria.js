@@ -125,19 +125,28 @@ const FILAS = [
     console.log("   Administración");
     const a = await ctx.newPage();
     const aErr = []; a.on("pageerror", (e) => aErr.push(e.message));
-    let agregado = null;
+    let agregado = null; const invitaciones = [];
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS) }));
     await a.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ contentType: "application/json",
-      body: JSON.stringify(agregado ? [{ persona_id: "p1", nombre: "Tesorero FCA", correo: agregado.p_correo, agregado_en: "2026-11-28T16:00:00Z" }] : []) }));
-    await a.route("**/rest/v1/rpc/metropolitano_tesoreria_agregar", (r) => { agregado = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '"p1"' }); });
+      body: JSON.stringify(agregado ? [{ persona_id: "p1", nombre: "Tesorero FCA", correo: agregado.correo, agregado_en: "2026-11-28T16:00:00Z" }] : []) }));
+    // La invitación va por la Edge Function: crea la cuenta si no existe y le manda el correo.
+    await a.route("**/functions/v1/metropolitano-tesoreria-invitar", (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" });
+      const b = JSON.parse(r.request().postData()); invitaciones.push(b); if (!agregado) agregado = b;
+      r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ ok: true, nueva: invitaciones.length === 1, correo_enviado: true, con_contrasena: invitaciones.length === 1 }) }); });
     await a.goto(BASE + "/metropolitano-tesoreria.html");
     await a.locator("#lista-tesoreria").waitFor({ state: "visible", timeout: 10000 });
     cierto("administración ve «Quién es de tesorería», todavía vacío", /Todavía no hay nadie/.test(await a.textContent("#tesoreria-personas")));
+    await a.fill("#tesoreria-nombre", "Tesorero FCA");
     await a.fill("#tesoreria-correo", "tesoreria@fcacostarica.com");
     await a.click("#tesoreria-agregar button[type=submit]");
     await a.waitForFunction(() => /Tesorero FCA/.test(document.getElementById("tesoreria-personas").textContent));
-    igual("agregar va por el correo de la cuenta", agregado, { p_correo: "tesoreria@fcacostarica.com" });
+    igual("agregar un correo (con o sin cuenta) llama a la invitación con el correo y el nombre", agregado, { correo: "tesoreria@fcacostarica.com", nombre: "Tesorero FCA" });
+    cierto("y dice que se creó la cuenta y le llegó la invitación con su usuario y una contraseña provisional", /Se creó su cuenta y quedó en tesorería\. Le llegó la invitación a tesoreria@fcacostarica\.com, con su usuario y una contraseña provisional/.test(await a.textContent("body")));
+    await a.click("#tesoreria-personas button:has-text('Reenviar la invitación')");
+    await a.waitForFunction(() => /Quedó en tesorería\. Le llegó la invitación/.test(document.body.textContent));
+    igual("«Reenviar la invitación» la vuelve a mandar al mismo correo", invitaciones[1], { correo: "tesoreria@fcacostarica.com", nombre: "" });
     cierto("y la persona sale en la lista, con su botón para quitarla", (await a.locator("#tesoreria-personas button:has-text('Quitar')").count()) === 1);
     igual("sin errores en administración", aErr, []);
     await a.close();

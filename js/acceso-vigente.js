@@ -495,8 +495,11 @@
      decide su propia tabla (la RLS), no el paquete de la Academia. Ahí no se
      tapa nada y la cuenta de árbitro se queda. Hoy, la de un seminario de
      arbitraje (seminario.html: la ve quien está en seminario_inscritos). Ver
-     «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md. */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html"]);
+     «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md. Y la
+     tesorería del Metropolitano (metropolitano-tesoreria.html: la ve quien está
+     en metropolitano_tesoreria, aunque su cuenta no tenga paquete; ver «La
+     página de tesorería» en docs/decisiones/cuentas-y-formularios.md). */
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
