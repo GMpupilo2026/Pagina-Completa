@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129014913
+# al-dia-con: 20261129022850
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -212,6 +212,7 @@ tabla  metropolitano_parqueo_entradas  rls=true
 tabla  metropolitano_tareas  rls=true
 tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_historial  rls=true
+tabla  metropolitano_tesoreria  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -2194,6 +2195,7 @@ columna  metropolitano_inscripciones.pago_aviso_intentos  integer
 columna  metropolitano_inscripciones.pago_aviso_tomado  timestamp with time zone
 columna  metropolitano_inscripciones.pago_estado  text
 columna  metropolitano_inscripciones.pago_fecha  date
+columna  metropolitano_inscripciones.pago_hora  time without time zone
 columna  metropolitano_inscripciones.pago_metodo  text
 columna  metropolitano_inscripciones.pago_referencia  text
 columna  metropolitano_inscripciones.pais_residencia  text
@@ -2213,6 +2215,9 @@ columna  metropolitano_inscripciones.sexo  text
 columna  metropolitano_inscripciones.sin_fide  boolean
 columna  metropolitano_inscripciones.tal_vez  jsonb
 columna  metropolitano_inscripciones.telefono  text
+columna  metropolitano_inscripciones.tesoreria_nota  text
+columna  metropolitano_inscripciones.tesoreria_revisado_en  timestamp with time zone
+columna  metropolitano_inscripciones.tesoreria_revisado_por  uuid
 columna  metropolitano_inscripciones.tiquete  text
 columna  metropolitano_inscripciones.titulo  text
 columna  metropolitano_inscripciones.torneos  text[]
@@ -2290,6 +2295,9 @@ columna  metropolitano_tareas_historial.en  timestamp with time zone
 columna  metropolitano_tareas_historial.id  bigint
 columna  metropolitano_tareas_historial.persona_id  uuid
 columna  metropolitano_tareas_historial.tarea_id  text
+columna  metropolitano_tesoreria.agregado_en  timestamp with time zone
+columna  metropolitano_tesoreria.agregado_por  uuid
+columna  metropolitano_tesoreria.persona_id  uuid
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -3803,6 +3811,7 @@ funcion  interno.me_sacaron_de(p_clase uuid)  definer  anon=false  auth=true
 funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
+funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
 funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
@@ -3823,6 +3832,7 @@ funcion  interno.metropolitano_parqueo_usados()  definer  anon=false  auth=false
 funcion  interno.metropolitano_parqueo_usd(p_dias integer, p_crc integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_correo_obligatorio boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
+funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
@@ -3994,6 +4004,11 @@ funcion  metropolitano_tarea_externo(p_id text, p_externo text, p_detalle text) 
 funcion  metropolitano_tarea_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -4632,6 +4647,7 @@ politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SE
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
 politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
+politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -5026,6 +5042,7 @@ trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_tesoreria  auditar
 trigger  notas_alumno  notas_alumno_clase_propia
 trigger  notas_alumno  notas_alumno_proteger
 trigger  pagos  auditar
@@ -5575,6 +5592,7 @@ indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_ruta_key
 indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
+indice  metropolitano_tesoreria  metropolitano_tesoreria_pkey
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre
@@ -6790,6 +6808,7 @@ grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
 grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
+grant  metropolitano_tesoreria  authenticated  SELECT
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT
 grant  misiones_secretas  anon  REFERENCES

@@ -2980,6 +2980,65 @@ La migración se probó en una transacción deshecha: la aceptada con el pago po
 revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
 rechaza.
 
+#### La página de tesorería
+
+Pedidos del dueño (28/11/2026): «una página aparte para que el tesorero de la
+federación pueda ir revisando también la información de pagos, donde se vea la
+información de la persona detallada y que le quede fácil descargar y verificar
+todo», y «que podamos agregar la fecha del depósito y la hora para ayudarle al
+de tesorería a buscar el pago». Decidió que **tesorería ve y descarga todo y
+deja su visto bueno o una nota, sin cambiar el estado del pago ni mandar
+correos**: verificar o rechazar sigue siendo de administración.
+
+- **`metropolitano-tesoreria.html`** (página de la Academia, cuelga de
+  `clases.html` en las migas: el tesorero no siempre administra). Los pagos van
+  **por envío**, porque un comprobante paga a toda una delegación: cada tarjeta
+  dice los códigos, quién pagó, el monto en dólares y colones (y el IVA), el
+  método, la referencia, **la fecha y la hora del depósito** (en hora de Costa
+  Rica), los códigos de descuento, la nota de administración, el comprobante y
+  el documento de exoneración (ver y descargar, con `js/adjuntos.js`), la
+  factura electrónica y, plegado, el detalle de cada persona (documento,
+  correo, teléfono, lo que pidió y su monto). Filtros: buscar (nombre, código,
+  documento, correo, referencia), estado del pago, método, con o sin visto
+  bueno, y mostrar las anuladas. Descargas: un **Excel** con una fila por
+  persona y un **.zip con todos los comprobantes**, cada uno con el código y el
+  nombre (los dos, de lo que se ve con los filtros).
+- **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
+  escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
+  `authenticated`, como `metropolitano_equipo`, porque nació con los permisos
+  por omisión, TRUNCATE incluido, y una segunda migración los quitó) e
+  `interno.metropolitano_soy_tesoreria()` (administración o alguien de la
+  lista). Tesorería **no lee la tabla de inscripciones**: todo le llega por
+  `metropolitano_tesoreria_pagos()`, un solo jsonb (sin el corte de mil filas).
+  En el storage, una política le deja bajar **solo los comprobantes y los
+  documentos de exoneración** (`interno.metropolitano_archivo_de_pago()`), no
+  las fotos, los pasaportes ni los tiquetes.
+- **El visto bueno** (`metropolitano_tesoreria_revisar`) se guarda en
+  `tesoreria_revisado_en`/`_por` y `tesoreria_nota`, para todo el envío, y
+  vuelve a leer las filas.
+- **La lista la arma administración en la misma página** («Quién es de
+  tesorería», que la base solo le contesta a administración), **por el correo
+  de la cuenta**: el tesorero no suele ser profesor, así que el buscador por
+  nombre del equipo no lo encuentra. Si no tiene cuenta, la crea primero. En
+  `metropolitano-inscritos.html` hay un botón a la página.
+- **La fecha y la hora del depósito**: el formulario las pide (obligatorias si
+  hay algo que pagar) con la nota de que así tesorería encuentra el pago, y la
+  base las exige **cuando el envío trae el campo `pago_hora`** (el formulario
+  nuevo siempre lo manda, vacío si no se llenó): un formulario viejo guardado
+  en un celular no lo trae y sigue inscribiendo. Columna nueva `pago_hora`.
+  «Mi inscripción», al subir otro comprobante, todavía no las pide.
+
+`verificar-metropolitano-tesoreria.js` (nuevo): sin permiso, el candado; con
+permiso, los envíos agrupados, la fecha y la hora del depósito, el comprobante,
+la factura, el detalle, los filtros, el visto bueno, el Excel y el .zip; la
+lista de tesorería solo para administración, y agregar por correo. Se rompió a
+propósito la hora del depósito en la tarjeta, y saltó. `verificar-metropolitano.js`
+llena la fecha y la hora en cada pago y comprueba que sin la hora no avanza. La
+migración se probó en una transacción deshecha, con una cuenta de tesorería que
+no administra: ve los pagos por la función pero no la tabla, baja el
+comprobante y no la foto, no puede agregar a nadie, y el envío sin la hora se
+rechaza.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

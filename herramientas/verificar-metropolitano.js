@@ -348,7 +348,7 @@ const FILAS_FIDE = [
     await p.click("#revisar");
     cierto("sin foto no avanza, y lo dice", /foto/.test(await p.textContent("#msg")));
     await t1.locator("[data-foto]").setInputFiles(FOTO);
-    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
     await p.check("#acepta-reglamento"); await p.check("#acepta-datos");
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
@@ -603,7 +603,7 @@ const FILAS_FIDE = [
       && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
     // Con algo que cobrar, ya se paga.
     await s5.p.check('input[name="metodo"][value="dolares"]');
-    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await s5.p.fill("#pago_fecha", "2026-11-27"); await s5.p.fill("#pago_hora", "14:30");
     // Con factura electrónica y exonerado del IVA: los datos y el documento, como lo pide la ley; sin IVA.
     await s5.p.check("#quiere-factura");
     cierto("con factura, el IVA del 13 % se suma", /IVA del 13 % \(factura electrónica\): \$0\.85/.test(await s5.p.textContent("#total")) && /Total: \$7\.37/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
@@ -690,7 +690,12 @@ const FILAS_FIDE = [
     cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000 \(\$6\.52\)/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
     await sp.p.check('input[name="metodo"][value="sinpe"]');
     cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
-    await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await sp.p.fill("#pago_fecha", "2026-11-27"); await sp.p.fill("#pago_hora", "14:30");
+    await sp.p.click("#revisar");
+    await sp.p.fill("#pago_hora", "");
+    await sp.p.click("#revisar");
+    cierto("sin la hora del depósito no avanza (con la fecha, tesorería encuentra el pago)", /Falta la fecha y la hora del depósito/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.fill("#pago_hora", "14:30");
     await sp.p.click("#revisar");
     cierto("sin aceptar las condiciones del parqueo ni los datos no avanza, y dice las dos", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista"))
       && /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
@@ -708,7 +713,7 @@ const FILAS_FIDE = [
     cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
       ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
       && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
-      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && ep.pago_hora === "14:30" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
     cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
     igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
     await sp.p.close();
@@ -809,7 +814,7 @@ const FILAS_FIDE = [
     await g.p.selectOption("#fac_tipo", "juridica");
     await g.p.fill("#fac_id", "3-002-291916"); await g.p.fill("#fac_nombre", "Club Ajedrez Heredia"); await g.p.fill("#fac_correo", "facturas@club.cr");
     await g.p.selectOption("#fac_provincia", "Heredia"); await g.p.selectOption("#fac_canton", "Heredia"); await g.p.selectOption("#fac_distrito", "Heredia");
-    await g.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await g.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await g.p.fill("#pago_fecha", "2026-11-27"); await g.p.fill("#pago_hora", "14:30");
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_compartir"]').isVisible()) await t.locator('[data-c="acepta_compartir"]').check();
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_hospedaje"]').isVisible()) await t.locator('[data-c="acepta_hospedaje"]').check();
     cierto("si todos son de Costa Rica, no se les pide seguro de viaje: la póliza del evento", !/seguro de viaje/.test(await g.p.textContent("#acepta-seguro-texto")) && /póliza de seguro/.test(await g.p.textContent("#acepta-seguro-texto")));
@@ -914,7 +919,7 @@ const FILAS_FIDE = [
     await ip.click("#siguiente");
     igual("después, el pago y confirmar, en el mismo paso", await ip.textContent("#paso-titulo"), "Step 4 of 4: Payment and confirmation");
     await ip.check('input[name="metodo"][value="sinpe"]');
-    await ip.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await ip.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ip.fill("#pago_fecha", "2026-11-27"); await ip.fill("#pago_hora", "14:30");
     await ip.check("#quiere-factura");
     igual("en inglés, nada del pago queda en español", await enEspanol(ip), []);
     cierto("los datos opcionales de la factura vienen plegados", !(await ip.isVisible("#fac_comercial")) && await ip.isVisible("#fac_correo"));
@@ -1084,7 +1089,7 @@ const FILAS_FIDE = [
     await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
     cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900 \(\$15\.00\)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
-    await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await mn.p.fill("#pago_fecha", "2026-11-27"); await mn.p.fill("#pago_hora", "14:30");
     await mn.p.click("#revisar");
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");

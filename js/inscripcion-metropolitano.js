@@ -1588,6 +1588,7 @@
     const t = totales();
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
+    if (t.usd > 0 && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
     if (soloParqueo()) {
       if (!$("acepta-parqueo").checked) errores.push([$("acepta-parqueo"), "Falta aceptar las condiciones del parqueo."]);
@@ -1779,7 +1780,7 @@
     try {
       localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
         v: 1, guardado: new Date().toISOString(), modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: $("delegacion").value,
-        metodo, referencia: $("referencia").value, pago_fecha: $("pago_fecha").value, factura: quiereFactura(), fac, personas: ps,
+        metodo, referencia: $("referencia").value, pago_fecha: $("pago_fecha").value, pago_hora: $("pago_hora").value, factura: quiereFactura(), fac, personas: ps,
       }));
     } catch (e) { /* sin lugar o sin localStorage: no se guarda */ }
   }
@@ -1806,7 +1807,7 @@
       p.restaurar(e);
     });
     personas.forEach((p, i) => p.plegar(esGrupo() && i < personas.length - 1));
-    $("referencia").value = b.referencia || ""; $("pago_fecha").value = b.pago_fecha || "";
+    $("referencia").value = b.referencia || ""; $("pago_fecha").value = b.pago_fecha || ""; $("pago_hora").value = b.pago_hora || "";
     $("quiere-factura").checked = !!b.factura;
     $("caja-factura").classList.toggle("hidden", !b.factura);
     const fac = b.fac || {};
@@ -2026,7 +2027,7 @@
       const p = {
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
-        pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null,
+        pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
         acepta_reglamento: !soloParqueo() && $("acepta-reglamento").checked, acepta_imagen: !soloParqueo() && $("acepta-reglamento").checked,
