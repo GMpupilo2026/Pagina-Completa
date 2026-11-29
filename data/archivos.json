@@ -23,7 +23,7 @@
     "nombre": "Formación docente"
    }
   ],
-  "total": 918,
+  "total": 919,
   "material": [
    {
     "ruta": "material/cambiar-o-no-cambiar/cambiar-o-no-cambiar.pdf",
@@ -443,7 +443,7 @@
         "ruta": "cursos/recursos/fundamentos-del-ajedrez/04-jaque-jaque-mate-y-ahogado-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 5
+        "kb": 4
        }
       ]
      },
@@ -461,7 +461,7 @@
         "ruta": "cursos/recursos/fundamentos-del-ajedrez/05-valor-relativo-de-las-piezas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 5
+        "kb": 4
        }
       ]
      },
@@ -613,7 +613,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/01-los-mates-de-siempre-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -631,7 +631,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/02-mas-dibujos-de-mate-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -649,7 +649,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/03-las-reglas-de-la-apertura-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -811,7 +811,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/12-el-ataque-doble-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -829,7 +829,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/13-como-se-gana-con-material-de-mas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -847,7 +847,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/14-columnas-abiertas-y-casillas-fuertes-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -865,7 +865,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/15-la-combinacion-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -919,7 +919,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/18-las-variantes-forzadas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -973,7 +973,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/21-combinaciones-con-peones-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -991,7 +991,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/22-el-alfil-equivocado-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1045,7 +1045,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/25-el-molino-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1063,7 +1063,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/26-los-peones-debiles-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1081,7 +1081,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/27-la-ultima-fila-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1099,7 +1099,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/28-aprovechar-las-debilidades-del-rey-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1117,7 +1117,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/29-la-septima-fila-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1135,7 +1135,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/30-las-fortalezas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1153,7 +1153,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/31-la-cuna-de-peon-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1189,7 +1189,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/33-como-usar-una-trampa-la-pieza-atrapada-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1207,7 +1207,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/34-combinaciones-de-ahogado-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1243,7 +1243,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/36-mate-con-alfil-y-caballo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1279,7 +1279,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/38-los-puestos-avanzados-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1297,7 +1297,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/39-combinaciones-en-las-diagonales-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1315,7 +1315,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/40-finales-elementales-de-torre-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1333,7 +1333,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/41-combinaciones-con-caballos-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -1351,7 +1351,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/42-desarrollar-las-piezas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1369,7 +1369,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/43-el-jaque-perpetuo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1387,7 +1387,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/44-mate-en-dos-los-candidatos-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1423,7 +1423,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/46-las-piezas-trabajan-juntas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1441,7 +1441,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/47-el-caballo-que-se-entrega-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1477,7 +1477,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/49-combinaciones-con-alfiles-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -1549,7 +1549,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/53-convertir-la-ventaja-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -2267,7 +2267,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/04-calcular-capturas-en-cadena-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 4
+        "kb": 3
        }
       ]
      },
@@ -2357,7 +2357,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/09-calcular-bajo-presion-de-tiempo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 4
+        "kb": 3
        }
       ]
      },
@@ -3281,7 +3281,7 @@
         "ruta": "cursos/recursos/estrategia-y-tactica/02-horquillas-de-caballo-y-de-peon-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 8
+        "kb": 7
        }
       ]
      },
@@ -3569,7 +3569,7 @@
         "ruta": "cursos/recursos/estrategia-y-tactica/18-el-sacrificio-posicional-a-largo-plazo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 4
+        "kb": 3
        }
       ]
      },
@@ -4155,7 +4155,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/03-la-ruta-del-rey-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -4173,7 +4173,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/04-incursiones-y-refugio-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5125,7 +5125,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/20-la-precipitacion-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5197,7 +5197,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/24-ver-mas-lejos-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5269,7 +5269,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/28-quitarle-jugadas-al-rival-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5323,7 +5323,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/31-el-materialismo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5475,7 +5475,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/03-un-tiempo-tambien-es-una-ventaja-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5583,7 +5583,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/09-el-rey-tambien-juega-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5619,7 +5619,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/11-empujar-a-tiempo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5673,7 +5673,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/14-que-piezas-cambiar-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5709,7 +5709,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/16-las-dos-debilidades-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5727,7 +5727,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/17-el-zugzwang-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5745,7 +5745,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/18-finales-de-torres-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5799,7 +5799,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/21-finales-de-damas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5853,7 +5853,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/24-cuando-el-rival-aprieta-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5871,7 +5871,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/25-pasar-el-turno-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5961,7 +5961,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/30-salov-short-las-casillas-negras-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -5979,7 +5979,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/31-kamsky-lautier-la-mejor-estructura-de-peones-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6051,7 +6051,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/35-kramnik-deep-fritz-tecnica-contra-la-maquina-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6087,7 +6087,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/37-kasparov-x3d-fritz-espacio-y-una-casilla-debil-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6123,7 +6123,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/39-rubinstein-grunfeld-paciencia-en-el-final-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6159,7 +6159,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/41-novikov-garcia-recoger-la-cuerda-de-a-poco-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6213,7 +6213,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/44-tu-cuaderno-de-ventajas-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      }
@@ -6223,7 +6223,7 @@
       "ruta": "cursos/recursos/ganar-con-poco/26-tu-cuaderno-de-ventajas-ejercicios.pdf",
       "titulo": "Tu cuaderno de ventajas",
       "tipo": "ejercicios",
-      "kb": 6
+      "kb": 5
      },
      {
       "ruta": "cursos/recursos/ganar-con-poco/26-tu-cuaderno-de-ventajas-material.pdf",
@@ -6630,7 +6630,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/22-ejercicios-13-a-17-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 5
+        "kb": 4
        }
       ]
      },
@@ -6728,7 +6728,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/04-las-piezas-mayores-entran-al-ataque-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6746,7 +6746,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/05-la-ultima-fila-sin-aire-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6764,7 +6764,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/06-los-mates-de-patron-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6782,7 +6782,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/07-castigar-al-rey-que-no-enroco-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6800,7 +6800,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/08-el-punto-debil-de-f7-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6818,7 +6818,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/09-la-ventaja-de-desarrollo-se-usa-o-se-pierde-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6836,7 +6836,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/10-sacar-al-rey-de-su-casa-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -6908,7 +6908,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/14-el-caballo-y-la-doble-amenaza-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 11
+        "kb": 10
        }
       ]
      },
@@ -6980,7 +6980,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/18-el-sacrificio-de-calidad-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -7016,7 +7016,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/20-los-ultimos-metros-hasta-coronar-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -7178,7 +7178,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/29-despejar-el-camino-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -7214,7 +7214,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/31-finales-de-torre-la-torre-activa-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -7304,7 +7304,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/36-tu-plan-de-estudio-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      }
@@ -7324,7 +7324,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-01.pdf",
         "titulo": "Tomo 1 del libro: De la apertura al medio juego",
         "tipo": "otro",
-        "kb": 1944
+        "kb": 1963
        }
       ]
      },
@@ -7348,7 +7348,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-03.pdf",
         "titulo": "Tomo 3 del libro: El ataque al enroque",
         "tipo": "otro",
-        "kb": 5292
+        "kb": 5322
        }
       ]
      },
@@ -7384,7 +7384,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-06.pdf",
         "titulo": "Tomo 6 del libro: Las debilidades de peones",
         "tipo": "otro",
-        "kb": 3805
+        "kb": 3852
        }
       ]
      },
@@ -7396,7 +7396,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-07.pdf",
         "titulo": "Tomo 7 del libro: Estructuras centrales y cadenas de peones",
         "tipo": "otro",
-        "kb": 3715
+        "kb": 3758
        }
       ]
      },
@@ -7408,7 +7408,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-08.pdf",
         "titulo": "Tomo 8 del libro: Peones pasados y mayorías",
         "tipo": "otro",
-        "kb": 2842
+        "kb": 2866
        }
       ]
      },
@@ -7432,7 +7432,7 @@
         "ruta": "cursos/recursos/una-clase-al-dia/tomo-10.pdf",
         "titulo": "Tomo 10 del libro: Los sacrificios posicionales",
         "tipo": "otro",
-        "kb": 2402
+        "kb": 2412
        }
       ]
      },
@@ -7536,7 +7536,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/04-actualizar-el-repertorio-tras-un-torneo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 4
+        "kb": 3
        }
       ]
      },
@@ -7850,7 +7850,7 @@
         "ruta": "cursos/recursos/formacion-ajedrez/03-apendices-normativa-y-emparejamiento-material.pdf",
         "titulo": "Material de estudio",
         "tipo": "material",
-        "kb": 34
+        "kb": 33
        },
        {
         "ruta": "cursos/recursos/formacion-ajedrez/03-apendices-normativa-y-emparejamiento-ejercicios.pdf",
@@ -7874,7 +7874,7 @@
         "ruta": "cursos/recursos/formacion-ajedrez/04-uso-y-control-del-reloj-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 6
+        "kb": 5
        }
       ]
      },
@@ -7972,7 +7972,7 @@
         "ruta": "cursos/recursos/arbitro-nacional/03-puesta-en-marcha-incrementos-y-las-obligaciones-que-cambian-con-el-control-de-tiempo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -7984,7 +7984,7 @@
         "ruta": "cursos/recursos/arbitro-nacional/04-la-caida-de-la-bandera-que-comprobar-antes-de-decidir-un-reclamo-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -8116,7 +8116,7 @@
         "ruta": "cursos/recursos/arbitro-nacional/15-la-carrera-de-arbitro-de-arbitro-nacional-a-arbitro-internacional-ejercicios.pdf",
         "titulo": "Ejercicios",
         "tipo": "ejercicios",
-        "kb": 7
+        "kb": 6
        }
       ]
      },
@@ -8300,6 +8300,12 @@
     "kb": 943
    },
    {
+    "ruta": "documentos/metropolitano-2026/afiche-metropolitano-2026.pdf",
+    "titulo": "Afiche metropolitano 2026",
+    "tipo": "otro",
+    "kb": 633
+   },
+   {
     "ruta": "documentos/metropolitano-2026/bases-metropolitano-2026.pdf",
     "titulo": "Bases metropolitano 2026",
     "tipo": "otro",
@@ -8315,7 +8321,7 @@
     "ruta": "instrucciones-adaptadas.pdf",
     "titulo": "Instrucciones adaptadas (para quien ve poco o no ve)",
     "tipo": "otro",
-    "kb": 26
+    "kb": 25
    },
    {
     "ruta": "planilla-pareo-integral-dos-por-hoja.pdf",
@@ -13859,7 +13865,7 @@
         "ruta": "cursos/recursos/formacion-ajedrez/06-evento-de-principio-a-fin.pptx",
         "titulo": "Presentación",
         "tipo": "presentacion",
-        "kb": 3512
+        "kb": 3474
        }
       ]
      }
@@ -14110,7 +14116,7 @@
     "ruta": "material/cambiar-o-no-cambiar/cambiar-o-no-cambiar-accesible.html",
     "titulo": "Cambiar o no cambiar",
     "tipo": "accesible",
-    "kb": 209,
+    "kb": 206,
     "libro": "Cambiar o no cambiar"
    },
    {
@@ -14124,119 +14130,119 @@
     "ruta": "material/fichas-de-estudio/fichas-de-estudio-accesible.html",
     "titulo": "Fichas de estudio",
     "tipo": "accesible",
-    "kb": 745,
+    "kb": 733,
     "libro": "Fichas de estudio"
    },
    {
     "ruta": "material/ganar-con-poco/ganar-con-poco-accesible.html",
     "titulo": "Ganar con poco",
     "tipo": "accesible",
-    "kb": 292,
+    "kb": 288,
     "libro": "Ganar con poco"
    },
    {
     "ruta": "material/ideas-que-ganan-partidas/ideas-que-ganan-partidas-accesible.html",
     "titulo": "Ideas que ganan partidas",
     "tipo": "accesible",
-    "kb": 239,
+    "kb": 234,
     "libro": "Ideas que ganan partidas"
    },
    {
     "ruta": "material/libro-de-diagnostico/libro-de-diagnostico-accesible.html",
     "titulo": "Libro del diagnóstico de nivel",
     "tipo": "accesible",
-    "kb": 961,
+    "kb": 944,
     "libro": "Libro del diagnóstico de nivel"
    },
    {
     "ruta": "material/los-cimientos-del-ajedrez/los-cimientos-del-ajedrez-accesible.html",
     "titulo": "Los cimientos del ajedrez",
     "tipo": "accesible",
-    "kb": 838,
+    "kb": 823,
     "libro": "Los cimientos del ajedrez"
    },
    {
     "ruta": "material/mide-tu-fuerza-10/mide-tu-fuerza-10-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 10",
     "tipo": "accesible",
-    "kb": 617,
+    "kb": 602,
     "libro": "Mide tu fuerza 10"
    },
    {
     "ruta": "material/mide-tu-fuerza-2/mide-tu-fuerza-2-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 2",
     "tipo": "accesible",
-    "kb": 620,
+    "kb": 606,
     "libro": "Mide tu fuerza 2"
    },
    {
     "ruta": "material/mide-tu-fuerza-3/mide-tu-fuerza-3-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 3",
     "tipo": "accesible",
-    "kb": 617,
+    "kb": 603,
     "libro": "Mide tu fuerza 3"
    },
    {
     "ruta": "material/mide-tu-fuerza-4/mide-tu-fuerza-4-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 4",
     "tipo": "accesible",
-    "kb": 619,
+    "kb": 604,
     "libro": "Mide tu fuerza 4"
    },
    {
     "ruta": "material/mide-tu-fuerza-5/mide-tu-fuerza-5-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 5",
     "tipo": "accesible",
-    "kb": 618,
+    "kb": 603,
     "libro": "Mide tu fuerza 5"
    },
    {
     "ruta": "material/mide-tu-fuerza-6/mide-tu-fuerza-6-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 6",
     "tipo": "accesible",
-    "kb": 613,
+    "kb": 599,
     "libro": "Mide tu fuerza 6"
    },
    {
     "ruta": "material/mide-tu-fuerza-7/mide-tu-fuerza-7-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 7",
     "tipo": "accesible",
-    "kb": 618,
+    "kb": 603,
     "libro": "Mide tu fuerza 7"
    },
    {
     "ruta": "material/mide-tu-fuerza-8/mide-tu-fuerza-8-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 8",
     "tipo": "accesible",
-    "kb": 608,
+    "kb": 593,
     "libro": "Mide tu fuerza 8"
    },
    {
     "ruta": "material/mide-tu-fuerza-9/mide-tu-fuerza-9-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 9",
     "tipo": "accesible",
-    "kb": 615,
+    "kb": 600,
     "libro": "Mide tu fuerza 9"
    },
    {
     "ruta": "material/mide-tu-fuerza/mide-tu-fuerza-accesible.html",
     "titulo": "Mide tu fuerza · Volumen 1",
     "tipo": "accesible",
-    "kb": 615,
+    "kb": 601,
     "libro": "Mide tu fuerza"
    },
    {
     "ruta": "material/peonita-rey/peonita-rey-accesible.html",
     "titulo": "Peonita y el rey escondido",
     "tipo": "accesible",
-    "kb": 50,
+    "kb": 49,
     "libro": "Peonita y el rey escondido"
    },
    {
     "ruta": "material/peonita-trucos/peonita-trucos-accesible.html",
     "titulo": "Peonita, Tizón y los trucos del bosque",
     "tipo": "accesible",
-    "kb": 49,
+    "kb": 48,
     "libro": "Peonita, Tizón y los trucos del bosque"
    },
    {
@@ -14250,21 +14256,21 @@
     "ruta": "material/ponte-a-prueba/ponte-a-prueba-accesible.html",
     "titulo": "Ponte a prueba",
     "tipo": "accesible",
-    "kb": 533,
+    "kb": 525,
     "libro": "Ponte a prueba"
    },
    {
     "ruta": "material/ponte-a-prueba/ponte-a-prueba-versiones-accesible.html",
     "titulo": "Ponte a prueba, las versiones",
     "tipo": "accesible",
-    "kb": 298,
+    "kb": 292,
     "libro": "Ponte a prueba"
    },
    {
     "ruta": "material/rompe-el-estancamiento/rompe-el-estancamiento-accesible.html",
     "titulo": "Rompe el estancamiento",
     "tipo": "accesible",
-    "kb": 250,
+    "kb": 245,
     "libro": "Rompe el estancamiento"
    }
   ],
@@ -14294,7 +14300,7 @@
         "ruta": "cursos/recursos/fundamentos-del-ajedrez/02-movimiento-de-las-piezas-peon-caballo-alfil-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 13
+        "kb": 12
        }
       ]
      },
@@ -14402,7 +14408,7 @@
         "ruta": "cursos/recursos/fundamentos-del-ajedrez/11-mate-con-dos-torres-y-con-dama-y-rey-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -14494,7 +14500,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/06-cuanto-vale-cada-pieza-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -14518,7 +14524,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/08-las-piezas-al-centro-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -14650,7 +14656,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/19-el-peon-que-corona-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -14782,7 +14788,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/30-las-fortalezas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -14794,7 +14800,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/31-la-cuna-de-peon-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -14806,7 +14812,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/32-las-trampas-de-apertura-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -14914,7 +14920,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/41-combinaciones-con-caballos-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -14926,7 +14932,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/42-desarrollar-las-piezas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -14950,7 +14956,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/44-mate-en-dos-los-candidatos-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -14962,7 +14968,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/45-combinaciones-con-piezas-mayores-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -14998,7 +15004,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/48-el-zugzwang-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15070,7 +15076,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/54-dama-y-caballo-al-ataque-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -15118,7 +15124,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/58-dama-y-alfil-al-ataque-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15130,7 +15136,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/59-las-ventajas-que-no-se-ven-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15166,7 +15172,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/62-al-ataque-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15202,7 +15208,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/65-torre-y-caballo-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15226,7 +15232,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/67-combinaciones-de-coronacion-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15286,7 +15292,7 @@
         "ruta": "cursos/recursos/los-cimientos-del-ajedrez/72-dama-contra-torre-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      }
@@ -15318,7 +15324,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/02-defensa-siciliana-variante-najdorf-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15378,7 +15384,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/07-defensa-india-de-rey-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15390,7 +15396,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/08-defensa-eslava-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15402,7 +15408,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/09-apertura-italiana-y-variantes-modernas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15450,7 +15456,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/13-como-elegir-un-repertorio-segun-tu-estilo-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15462,7 +15468,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/14-transposiciones-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15474,7 +15480,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/15-preparacion-contra-rivales-especificos-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15486,7 +15492,7 @@
         "ruta": "cursos/recursos/aperturas-y-defensas/16-partida-comentada-aperturas-en-la-practica-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      }
@@ -15506,7 +15512,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/01-el-arbol-de-variantes-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -15554,7 +15560,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/05-jaques-y-amenazas-forzadas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -15566,7 +15572,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/06-detectar-las-jugadas-intermedias-zwischenzug-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15590,7 +15596,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/08-ajedrez-a-la-ciega-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -15614,7 +15620,7 @@
         "ruta": "cursos/recursos/calculo-y-visualizacion/10-sesion-practica-cronometrada-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      }
@@ -15706,7 +15712,7 @@
         "ruta": "cursos/recursos/finales-practicos/07-torres-activas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -15718,7 +15724,7 @@
         "ruta": "cursos/recursos/finales-practicos/08-finales-de-torres-con-varios-peones-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -15742,7 +15748,7 @@
         "ruta": "cursos/recursos/finales-practicos/10-finales-de-alfiles-de-distinto-color-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 17
+        "kb": 16
        }
       ]
      },
@@ -15870,7 +15876,7 @@
         "ruta": "cursos/recursos/partidas-modelo/06-examen-del-bloque-1-apertura-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -16002,7 +16008,7 @@
         "ruta": "cursos/recursos/partidas-modelo/16-mala-estructura-de-peones-g-kasparov-i-sokolov-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 17
+        "kb": 16
        }
       ]
      },
@@ -16098,7 +16104,7 @@
         "ruta": "cursos/recursos/partidas-modelo/24-la-cadena-de-peones-p-san-segundo-v-topalov-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -16134,7 +16140,7 @@
         "ruta": "cursos/recursos/partidas-modelo/27-sacrificios-posicionales-j-lautier-a-shirov-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -16226,7 +16232,7 @@
         "ruta": "cursos/recursos/estrategia-y-tactica/02-tenedores-de-caballo-y-de-peon-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -16262,7 +16268,7 @@
         "ruta": "cursos/recursos/estrategia-y-tactica/05-sacrificios-de-despeje-y-de-destruccion-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -16462,7 +16468,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/01-examen-de-diagnostico-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 11
+        "kb": 10
        }
       ]
      },
@@ -16510,7 +16516,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/04-dos-peones-contra-rey-y-peones-bloqueados-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -16558,7 +16564,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/08-caballo-contra-peon-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -16618,7 +16624,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/13-alfil-y-peon-contra-alfil-del-mismo-color-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -16642,7 +16648,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/15-alfiles-de-distinto-color-i-peones-ligados-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -16654,7 +16660,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/16-alfiles-de-distinto-color-ii-peones-separados-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 17
+        "kb": 16
        }
       ]
      },
@@ -16690,7 +16696,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/19-los-cortes-vertical-y-horizontal-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 17
+        "kb": 16
        }
       ]
      },
@@ -16738,7 +16744,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/23-el-mate-de-alfil-y-caballo-y-torre-y-alfil-contra-torre-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 21
+        "kb": 20
        }
       ]
      },
@@ -16750,7 +16756,7 @@
         "ruta": "cursos/recursos/el-mapa-de-los-finales/24-torre-y-peon-contra-alfil-y-dama-contra-torre-y-peon-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 17
+        "kb": 16
        }
       ]
      },
@@ -16818,7 +16824,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/03-la-ruta-del-rey-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -16866,7 +16872,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/07-rupturas-de-peones-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -16890,7 +16896,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/09-la-torre-activa-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -16950,7 +16956,7 @@
         "ruta": "cursos/recursos/estrategia-en-el-final/14-zugzwang-triangulacion-y-espera-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -17066,7 +17072,7 @@
         "ruta": "cursos/recursos/desequilibrios-de-material/07-la-pareja-de-alfiles-en-el-medio-juego-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17126,7 +17132,7 @@
         "ruta": "cursos/recursos/desequilibrios-de-material/12-sacrificios-de-calidad-el-caballo-dominante-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17174,7 +17180,7 @@
         "ruta": "cursos/recursos/desequilibrios-de-material/16-dama-contra-piezas-el-modo-supervivencia-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -17290,7 +17296,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/05-lo-basico-que-falta-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17362,7 +17368,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/11-no-des-jugadas-por-hechas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17398,7 +17404,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/14-el-cambio-mal-entendido-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17470,7 +17476,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/20-la-precipitacion-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17518,7 +17524,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/24-ver-mas-lejos-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 11
+        "kb": 10
        }
       ]
      },
@@ -17662,7 +17668,7 @@
         "ruta": "cursos/recursos/rompe-el-estancamiento/36-tu-ficha-de-errores-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 11
+        "kb": 10
        }
       ]
      }
@@ -17778,7 +17784,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/09-el-rey-tambien-juega-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17838,7 +17844,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/14-que-piezas-cambiar-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -17886,7 +17892,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/18-finales-de-torres-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18006,7 +18012,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/28-matulovic-botvinnik-las-casillas-que-deja-un-peon-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18030,7 +18036,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/30-salov-short-las-casillas-negras-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18066,7 +18072,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/33-spassky-petrosian-los-peones-de-d5-y-e5-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18114,7 +18120,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/37-kasparov-x3d-fritz-espacio-y-una-casilla-debil-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18138,7 +18144,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/39-rubinstein-grunfeld-paciencia-en-el-final-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18186,7 +18192,7 @@
         "ruta": "cursos/recursos/ganar-con-poco/43-leyva-pineda-el-peon-pasado-de-c-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18225,7 +18231,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/01-que-cambia-cuando-cambias-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -18261,7 +18267,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/04-todo-menos-el-alfil-malo-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -18285,7 +18291,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/06-la-tactica-al-servicio-del-cambio-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -18309,7 +18315,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/08-la-pareja-de-alfiles-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18345,7 +18351,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/11-el-alfil-malo-que-sirve-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18393,7 +18399,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/15-el-cambio-paradojico-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 18
+        "kb": 17
        }
       ]
      },
@@ -18441,7 +18447,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/19-la-tecnica-moderna-no-hay-reglas-fijas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18489,7 +18495,7 @@
         "ruta": "cursos/recursos/cambiar-o-no-cambiar/23-ejercicios-18-a-22-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 21
+        "kb": 20
        }
       ]
      }
@@ -18509,7 +18515,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/01-cuando-se-puede-atacar-al-rey-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18521,7 +18527,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/02-el-sacrificio-del-alfil-en-h7-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -18557,7 +18563,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/05-la-ultima-fila-sin-aire-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18593,7 +18599,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/08-el-punto-debil-de-f7-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18629,7 +18635,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/11-enroques-opuestos-la-carrera-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18653,7 +18659,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/13-la-torre-en-la-septima-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18665,7 +18671,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/14-el-caballo-y-la-doble-amenaza-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18689,7 +18695,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/16-la-dama-la-jugada-tranquila-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18809,7 +18815,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/26-quitar-al-defensor-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18833,7 +18839,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/28-la-clavada-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 15
+        "kb": 14
        }
       ]
      },
@@ -18917,7 +18923,7 @@
         "ruta": "cursos/recursos/ideas-que-ganan-partidas/35-el-zugzwang-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 14
+        "kb": 13
        }
       ]
      },
@@ -18946,73 +18952,73 @@
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-01-accesible.html",
       "titulo": "Una clase al día, tomo 1",
       "tipo": "accesible",
-      "kb": 628
+      "kb": 625
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-02-accesible.html",
       "titulo": "Una clase al día, tomo 2",
       "tipo": "accesible",
-      "kb": 732
+      "kb": 728
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-03-accesible.html",
       "titulo": "Una clase al día, tomo 3",
       "tipo": "accesible",
-      "kb": 2514
+      "kb": 2500
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-04-accesible.html",
       "titulo": "Una clase al día, tomo 4",
       "tipo": "accesible",
-      "kb": 472
+      "kb": 470
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-05-accesible.html",
       "titulo": "Una clase al día, tomo 5",
       "tipo": "accesible",
-      "kb": 2296
+      "kb": 2285
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-06-accesible.html",
       "titulo": "Una clase al día, tomo 6",
       "tipo": "accesible",
-      "kb": 1895
+      "kb": 1894
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-07-accesible.html",
       "titulo": "Una clase al día, tomo 7",
       "tipo": "accesible",
-      "kb": 1683
+      "kb": 1678
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-08-accesible.html",
       "titulo": "Una clase al día, tomo 8",
       "tipo": "accesible",
-      "kb": 1293
+      "kb": 1287
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-09-accesible.html",
       "titulo": "Una clase al día, tomo 9",
       "tipo": "accesible",
-      "kb": 2628
+      "kb": 2614
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-10-accesible.html",
       "titulo": "Una clase al día, tomo 10",
       "tipo": "accesible",
-      "kb": 899
+      "kb": 895
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-11-accesible.html",
       "titulo": "Una clase al día, tomo 11",
       "tipo": "accesible",
-      "kb": 308
+      "kb": 306
      },
      {
       "ruta": "cursos/recursos/una-clase-al-dia/tomo-12-accesible.html",
       "titulo": "Una clase al día, tomo 12",
       "tipo": "accesible",
-      "kb": 825
+      "kb": 822
      }
     ]
    },
@@ -19029,7 +19035,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/01-como-construir-un-repertorio-solido-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -19041,7 +19047,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/02-preparacion-contra-un-rival-especifico-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 16
+        "kb": 15
        }
       ]
      },
@@ -19053,7 +19059,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/03-uso-de-bases-de-datos-de-partidas-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -19065,7 +19071,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/04-actualizar-el-repertorio-tras-un-torneo-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -19077,7 +19083,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/05-gestion-del-reloj-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -19113,7 +19119,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/08-como-comportarte-tras-un-error-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -19185,7 +19191,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/14-uso-de-un-motor-de-analisis-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 10
+        "kb": 9
        }
       ]
      },
@@ -19197,7 +19203,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/15-bitacora-de-errores-recurrentes-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      },
@@ -19221,7 +19227,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/17-simulacro-de-torneo-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 8
+        "kb": 7
        }
       ]
      },
@@ -19233,7 +19239,7 @@
         "ruta": "cursos/recursos/preparacion-para-torneos/18-plan-de-estudio-personalizado-material-accesible.html",
         "titulo": "Material accesible",
         "tipo": "accesible",
-        "kb": 12
+        "kb": 11
        }
       ]
      }
@@ -19246,12 +19252,12 @@
     "ruta": "guia-del-profesor-accesible.html",
     "titulo": "Guía del profesor",
     "tipo": "accesible",
-    "kb": 108
+    "kb": 107
    }
   ]
  },
  "imagenes": {
-  "total": 1547,
+  "total": 1549,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -23170,7 +23176,7 @@
       "ruta": "img/banderas/bo.svg",
       "titulo": "Bo",
       "tipo": "otro",
-      "kb": 101
+      "kb": 100
      },
      {
       "ruta": "img/banderas/br.svg",
@@ -23320,13 +23326,13 @@
       "ruta": "img/banderas/dm.svg",
       "titulo": "Dm",
       "tipo": "otro",
-      "kb": 16
+      "kb": 15
      },
      {
       "ruta": "img/banderas/do.svg",
       "titulo": "Do",
       "tipo": "otro",
-      "kb": 40
+      "kb": 39
      },
      {
       "ruta": "img/banderas/dz.svg",
@@ -23362,7 +23368,7 @@
       "ruta": "img/banderas/es.svg",
       "titulo": "Es",
       "tipo": "otro",
-      "kb": 80
+      "kb": 79
      },
      {
       "ruta": "img/banderas/et.svg",
@@ -23956,7 +23962,7 @@
       "ruta": "img/banderas/rs.svg",
       "titulo": "Rs",
       "tipo": "otro",
-      "kb": 178
+      "kb": 177
      },
      {
       "ruta": "img/banderas/ru.svg",
@@ -24064,7 +24070,7 @@
       "ruta": "img/banderas/sv.svg",
       "titulo": "Sv",
       "tipo": "otro",
-      "kb": 76
+      "kb": 75
      },
      {
       "ruta": "img/banderas/sy.svg",
@@ -24112,7 +24118,7 @@
       "ruta": "img/banderas/tm.svg",
       "titulo": "Tm",
       "tipo": "otro",
-      "kb": 38
+      "kb": 37
      },
      {
       "ruta": "img/banderas/tn.svg",
@@ -26311,7 +26317,7 @@
       "ruta": "cursos/recursos/formacion-ajedrez/presentaciones/clase-06/11.webp",
       "titulo": "11",
       "tipo": "otro",
-      "kb": 76
+      "kb": 71
      },
      {
       "ruta": "cursos/recursos/formacion-ajedrez/presentaciones/clase-06/12.webp",
@@ -26437,7 +26443,7 @@
       "ruta": "cursos/recursos/formacion-ajedrez/presentaciones/clase-06/32.webp",
       "titulo": "32",
       "tipo": "otro",
-      "kb": 73
+      "kb": 53
      },
      {
       "ruta": "cursos/recursos/formacion-ajedrez/presentaciones/clase-06/33.webp",
@@ -28719,6 +28725,12 @@
       "kb": 144
      },
      {
+      "ruta": "img/metropolitano-2026/historia.jpg",
+      "titulo": "Historia",
+      "tipo": "otro",
+      "kb": 314
+     },
+     {
       "ruta": "img/metropolitano-2026/hojas-abajo.jpg",
       "titulo": "Hojas abajo",
       "tipo": "otro",
@@ -28741,6 +28753,12 @@
       "titulo": "Logo",
       "tipo": "otro",
       "kb": 100
+     },
+     {
+      "ruta": "img/metropolitano-2026/publicacion.jpg",
+      "titulo": "Publicacion",
+      "tipo": "otro",
+      "kb": 230
      }
     ]
    },
