@@ -1436,6 +1436,14 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   mascota; su fondo no se comparte con nadie) y `fondoJpeg()`, que antes vivía
   en `js/gafetes.js`. Después de enviar, la persona lo descarga en PDF (300
   dpi, letras en curvas); administración lo vuelve a armar desde la lista.
+- **El gafete del Metropolitano mide 5,5 × 9 cm, vertical** (pedido del
+  dueño, 29/11; antes era de 10 × 14, como el del Centroamericano). Es el
+  mismo diseño: `medidas()` de `js/gafetes-dibujo.js` lo lleva a esa medida,
+  y todo cabe (el horario más largo, 12 renglones, y nombres de dos
+  apellidos). El QR va con `qrEscala: 1.25`, como el de 5,5 × 9,5 de la PZ:
+  a la escala del ancho quedaba de 14 mm y costaba leerlo con el celular.
+  Primero se armó acostado (9 × 5,5) por un malentendido; el dueño aclaró
+  que es vertical.
 - **La base decide todo.** El público no toca la tabla
   (`metropolitano_inscripciones`, sin permisos para `anon`, RLS de lectura
   solo para `soy_admin()`); escribe con `metropolitano_inscribir(p jsonb)`, que
@@ -2743,9 +2751,11 @@ inscribirse (`20261128003711_metropolitano_medio_de_llegada.sql`).
   llegada; o la placa (sigue en `viaje.vuelo`).
 - **El tiquete (de avión o de bus)** se pide a los titulados de afuera solo si
   llegan en avión o en bus; en carro, no. Lo exige igual la base.
-- **No se ofrece transporte**: la casilla salió del formulario y de la
-  corrección, el formulario dice que la organización no lo da, y la base
-  guarda `traslado` siempre en `false`. La logística lista las **llegadas de
+- **No se ofrece transporte en ningún lado** (lo pidió el dueño el
+  28/11/2026): la casilla salió del formulario y de la corrección, y tampoco
+  se menciona que no lo hay (ni en el formulario ni en la checklist, donde se
+  quitó de los detalles de las tareas); la base guarda `traslado` siempre en
+  `false`. La logística lista las **llegadas de
   otro país** con cómo llega cada quien, en lugar de los «traslados del
   aeropuerto».
 - En la checklist, «Traslados del aeropuerto» quedó archivada con su porqué, y

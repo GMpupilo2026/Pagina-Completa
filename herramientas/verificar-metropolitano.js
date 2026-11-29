@@ -412,8 +412,8 @@ const FILAS_FIDE = [
     cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
-    cierto("el gafete se descarga en PDF de 10 × 14 cm, con dos páginas y sin fuentes",
-      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 283\.46 396\.85\]/.test(pdf.toString("latin1"))
+    cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",
+      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 155\.91 255\.12\]/.test(pdf.toString("latin1"))
       && (pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length === 2 && !/\/Font/.test(pdf.toString("latin1")));
     igual("sin errores en la página", anotado.errores, []);
     const enviado = x1;
@@ -472,9 +472,9 @@ const FILAS_FIDE = [
       await gm.locator("[data-caja-titulado]").isVisible() && /el parqueo ni la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
       && await gm.locator("[data-tit-hosp]").isVisible()
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
-    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, y se le dice que no hay transporte",
+    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, sin ofrecer transporte",
       await gm.locator('[data-c="medio"]').isVisible() && await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible()
-      && /no da transporte del aeropuerto ni de la terminal/.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
+      && !/transporte|traslado/i.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
     // Cómo llega: lo que se pide al lado y el tiquete cambian con el medio.
     await gm.locator('[data-c="medio"]').selectOption("carro");
     cierto("en carro se pide la placa y no el tiquete", /Placa del carro/.test(await gm.locator("[data-lbl-vuelo]").textContent())

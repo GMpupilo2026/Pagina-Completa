@@ -264,7 +264,6 @@
             <div data-viaje-medio><label for="${id("medio")}" class="block text-sm font-semibold mb-1">¿Cómo llega?<span data-ast-viaje class="hidden">${AST}</span></label><select id="${id("medio")}" data-campo data-c="medio" class="w-full"><option value="">Elige…</option><option value="avion">En avión</option><option value="bus">En bus internacional</option><option value="carro">En carro</option><option value="otro">De otra forma</option></select></div>
             <div data-viaje-vuelo><label for="${id("vuelo")}" class="block text-sm font-semibold mb-1"><span data-lbl-vuelo>Vuelo, bus o placa</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("vuelo")}" data-campo data-c="vuelo" maxlength="60" placeholder="AV 123, 14:30"></div>
           </div>
-          <p data-viaje-sin-transporte class="text-xs text-brand-600 dark:text-brand-300">La organización no da transporte del aeropuerto ni de la terminal de buses al Estadio Nacional.</p>
           <div data-caja-docs class="hidden grid sm:grid-cols-2 gap-4">
             <div><p class="text-sm font-semibold mb-1">Foto del tiquete (de avión o de bus)${AST}</p><label for="${id("tiq")}" class="metro-boton inline-block cursor-pointer">🎫 Elegir el tiquete<input id="${id("tiq")}" data-doc="tiquete" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="tiquete" class="text-xs mt-1" aria-live="polite"></p></div>
             <div><p class="text-sm font-semibold mb-1">Foto del pasaporte${AST}</p><label for="${id("pas")}" class="metro-boton inline-block cursor-pointer">🛂 Elegir el pasaporte<input id="${id("pas")}" data-doc="pasaporte" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="pasaporte" class="text-xs mt-1" aria-live="polite"></p></div>
@@ -904,7 +903,6 @@
       const titCR = tit && !afuera;
       q("[data-viaje-medio]").classList.toggle("hidden", titCR);
       q("[data-viaje-vuelo]").classList.toggle("hidden", titCR);
-      q("[data-viaje-sin-transporte]").classList.toggle("hidden", titCR);
       pintarMedio();
       q("[data-lbl-llegada]").textContent = titCR ? "Día de llegada al Estadio Nacional" : "Día de llegada";
       q("[data-lbl-salida]").textContent = titCR ? "Día de salida del Estadio Nacional" : "Día de salida";
