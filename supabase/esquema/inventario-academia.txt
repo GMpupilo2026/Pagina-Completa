@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129013647
+# al-dia-con: 20261129014913
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2121,6 +2121,7 @@ columna  metropolitano_inscripciones.acepta_imagen  boolean
 columna  metropolitano_inscripciones.acepta_publicidad  boolean
 columna  metropolitano_inscripciones.acepta_reglamento  boolean
 columna  metropolitano_inscripciones.acepta_seguro  boolean
+columna  metropolitano_inscripciones.aceptada  boolean
 columna  metropolitano_inscripciones.acompanantes  integer
 columna  metropolitano_inscripciones.acompanantes_detalle  jsonb
 columna  metropolitano_inscripciones.acreditado_en  timestamp with time zone
@@ -2200,6 +2201,7 @@ columna  metropolitano_inscripciones.parqueo  boolean
 columna  metropolitano_inscripciones.parqueo_dias  date[]
 columna  metropolitano_inscripciones.parqueo_usd  numeric(8,2)
 columna  metropolitano_inscripciones.pasaporte  text
+columna  metropolitano_inscripciones.pendientes  text[]
 columna  metropolitano_inscripciones.placa  text
 columna  metropolitano_inscripciones.placa2  text
 columna  metropolitano_inscripciones.provincia  text
@@ -3946,6 +3948,7 @@ funcion  mediciones_de_partidas(p_dias integer)  definer  anon=false  auth=true
 funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_hasta timestamp with time zone)  definer  anon=false  auth=true
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
 funcion  mes_es(d date)  invoker  anon=true  auth=true
+funcion  metropolitano_aceptar(p_id uuid, p_aceptada boolean, p_pendientes text[])  definer  anon=false  auth=true
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true

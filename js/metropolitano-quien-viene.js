@@ -21,6 +21,7 @@ window.MetroQuienViene = (function () {
       ocultos: (k) => (k === 1 ? "y 1 más que no autorizó publicar su nombre." : "y " + k + " más que no autorizaron publicar su nombre."),
       nota: "Salen con su nombre los jugadores que autorizaron el uso de su nombre en la publicidad del torneo; los demás solo se cuentan.",
       inscribete: "¿Todavía no te inscribes? Inscríbete →", sinElo: "sin Elo", torneos: "Torneos",
+      pendiente: "Pendiente", falta: { pago: "pago", foto: "foto", documento: "documento", datos: "datos", otro: "otro trámite" },
     },
     en: {
       titulo: "Who is coming?", ficha: "The players already registered in each tournament, with their title, federation and rating.", accion: "See the list →",
@@ -30,6 +31,7 @@ window.MetroQuienViene = (function () {
       ocultos: (k) => (k === 1 ? "and 1 more who did not authorise publishing their name." : "and " + k + " more who did not authorise publishing their name."),
       nota: "Players appear by name if they authorised the use of their name in the tournament's publicity; the others are only counted.",
       inscribete: "Not registered yet? Register →", sinElo: "unrated", torneos: "Tournaments",
+      pendiente: "Pending", falta: { pago: "payment", foto: "photo", documento: "document", datos: "details", otro: "other step" },
     },
     fr: {
       titulo: "Qui vient ?", ficha: "Les joueurs déjà inscrits dans chaque tournoi, avec leur titre, leur fédération et leur Elo.", accion: "Voir la liste →",
@@ -39,6 +41,7 @@ window.MetroQuienViene = (function () {
       ocultos: (k) => (k === 1 ? "et 1 autre qui n’a pas autorisé la publication de son nom." : "et " + k + " autres qui n’ont pas autorisé la publication de leur nom."),
       nota: "Les joueurs figurent avec leur nom s’ils ont autorisé son utilisation dans la publicité du tournoi ; les autres sont seulement comptés.",
       inscribete: "Pas encore inscrit ? Inscrivez-vous →", sinElo: "sans Elo", torneos: "Tournois",
+      pendiente: "En attente", falta: { pago: "paiement", foto: "photo", documento: "document", datos: "données", otro: "autre démarche" },
     },
   };
   const ORDEN = ["A", "B", "U14", "BLITZ"];
@@ -84,7 +87,10 @@ window.MetroQuienViene = (function () {
       const tb = el("tbody");
       d.lista.forEach((j, i) => {
         const f = el("tr", "border-t border-brand-100");
-        f.append(el("td", "p-1", (i + 1) + ". " + (j.titulo ? j.titulo + " " : "") + j.nombre), el("td", "p-1", j.fed || "—"),
+        // Aceptado con algo pendiente (el pago, la foto…): se dice debajo del nombre.
+        const nom = el("td", "p-1", (i + 1) + ". " + (j.titulo ? j.titulo + " " : "") + j.nombre);
+        if (j.pendientes && j.pendientes.length) nom.append(el("span", "block text-xs font-semibold text-amber-800 dark:text-amber-300", T.pendiente + ": " + j.pendientes.map((k) => T.falta[k] || k).join(", ")));
+        f.append(nom, el("td", "p-1", j.fed || "—"),
           el("td", "p-1", j.elo ? String(j.elo) : T.sinElo), el("td", "p-1", j.delegacion || ""));
         tb.append(f);
       });

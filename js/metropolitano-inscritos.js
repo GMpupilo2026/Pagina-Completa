@@ -27,6 +27,11 @@
     rechazado: { texto: "Rechazado", clase: "bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100" },
     no_aplica: { texto: "Sin costo", clase: "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100" },
   };
+  // Lo que puede quedar pendiente al aceptar una inscripción (el pago se deduce de su estado).
+  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", otro: "otro trámite" };
+  const pendientesDe = (x) => (x.pendientes || []).concat(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])
+    .sort((a, b) => Object.keys(PENDIENTE).indexOf(a) - Object.keys(PENDIENTE).indexOf(b));
+  const textoPendientes = (x) => pendientesDe(x).map((k) => PENDIENTE[k]).join(", ");
   let filas = [];
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
@@ -71,7 +76,7 @@
       ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size],
       ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", { torneo: "A" }], ["Metropolitano B", { torneo: "B" }],
       ["U14", { torneo: "U14" }], ["Blitz", { torneo: "BLITZ" }],
-      ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
+      ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Aceptadas con algo pendiente", n((x) => x.aceptada && pendientesDe(x).length > 0)], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
       ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
       ["De otro país", n((x) => !/^costa rica$/i.test(x.pais_residencia))], ["Menores de edad", n((x) => R.edad(x.nacimiento, R.INICIO) < 18)],
     ];
@@ -136,6 +141,7 @@
     const datos = [
       [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
       ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : "")],
+      ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
       ["Publicidad", x.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"],
       ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
       ["Nombre en FIDE", x.nombre_fide],
@@ -254,6 +260,18 @@
     const sel = document.createElement("select"); sel.className = "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-xs";
     sel.setAttribute("aria-label", "Estado del pago de " + x.nombre + " " + x.apellidos);
     Object.entries(PAGO).forEach(([k, v]) => { const o = document.createElement("option"); o.value = k; o.textContent = v.texto; o.selected = k === x.pago_estado; sel.append(o); });
+    // Aceptar con algo pendiente (pedido del dueño, 28/11/2026): sale en la lista y se dice qué falta.
+    const acep = document.createElement("fieldset"); acep.className = "text-xs space-y-1";
+    const ley = document.createElement("legend"); ley.className = "sr-only"; ley.textContent = "Aceptar la inscripción de " + x.nombre + " " + x.apellidos; acep.append(ley);
+    const casilla = (texto, marcada, datoPend) => {
+      const l = document.createElement("label"); l.className = "flex items-center gap-1";
+      const c = document.createElement("input"); c.type = "checkbox"; c.checked = marcada; if (datoPend) c.dataset.pendiente = datoPend; else c.dataset.aceptada = "";
+      l.append(c, document.createTextNode(" " + texto)); return l;
+    };
+    acep.append(casilla("Aceptada (sale en la lista)", !!x.aceptada));
+    const pend = document.createElement("div"); pend.className = "flex flex-wrap gap-x-3"; pend.append(document.createTextNode("Pendiente:"));
+    ["foto", "documento", "datos", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
+    acep.append(pend);
     const nota = document.createElement("input"); nota.className = sel.className; nota.placeholder = "Nota (opcional)"; nota.value = x.nota_organizacion || ""; nota.maxLength = 500;
     nota.setAttribute("aria-label", "Nota de la organización sobre " + x.nombre + " " + x.apellidos);
     const fila = document.createElement("div"); fila.className = "flex gap-2";
@@ -261,23 +279,34 @@
     guardar.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 text-xs font-semibold px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
     const anular = document.createElement("button"); anular.type = "button"; anular.textContent = x.estado === "anulada" ? "Reactivar" : "Anular";
     anular.className = "border border-brand-300 dark:border-brand-600 text-xs font-semibold px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-    guardar.addEventListener("click", () => revisar(x, sel.value, x.estado, nota.value));
+    const aceptacion = () => ({ aceptada: acep.querySelector("[data-aceptada]").checked, pendientes: [...acep.querySelectorAll("[data-pendiente]:checked")].map((c) => c.dataset.pendiente) });
+    guardar.addEventListener("click", () => revisar(x, sel.value, x.estado, nota.value, aceptacion()));
     anular.addEventListener("click", async () => {
       const a = x.estado === "anulada" ? "activa" : "anulada";
       if (a === "anulada" && !(await window.Avisos.confirmar("La inscripción de " + x.nombre + " " + x.apellidos + " queda anulada: deja de contar y su ID FIDE se puede volver a inscribir.", { titulo: "¿Anular la inscripción?", aceptar: "Anular la inscripción", peligro: true }))) return;
       revisar(x, sel.value, a, nota.value);
     });
     fila.append(guardar, anular);
-    caja.append(insignia, sel, nota, fila);
+    caja.append(insignia);
+    if (x.aceptada) caja.append(texto("Aceptada", "inline-block ml-1 rounded px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100"));
+    if (x.aceptada && pendientesDe(x).length) caja.append(texto("Pendiente: " + textoPendientes(x), "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
+    caja.append(sel, acep, nota, fila);
     return caja;
   }
 
-  async function revisar(x, pago, est, nota) {
+  async function revisar(x, pago, est, nota, ac) {
     const { data, error } = await window.sb.rpc("metropolitano_revisar", { p_id: x.id, p_pago_estado: pago, p_estado: est, p_nota: nota });
     if (error) { window.Avisos.avisar("No se pudo guardar: " + error.message, { tipo: "error" }); return; }
     Object.assign(x, data);
+    // La aceptación va aparte (la deja exactamente como está en las casillas).
+    if (ac && (ac.aceptada !== !!x.aceptada || ac.pendientes.slice().sort().join() !== (x.pendientes || []).slice().sort().join())) {
+      const r = await window.sb.rpc("metropolitano_aceptar", { p_id: x.id, p_aceptada: ac.aceptada, p_pendientes: ac.pendientes });
+      if (r.error) { window.Avisos.avisar("Se guardó el pago, pero no la aceptación: " + r.error.message, { tipo: "error" }); return; }
+      Object.assign(x, r.data);
+    }
     const aviso = pago !== "por_revisar" && pago !== "no_aplica" && x.estado === "activa" ? " Le llega un correo a quien mandó la inscripción." : "";
-    window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso);
+    window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "")
+      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso);
     // En una delegación cambió el pago de todos: se vuelve a leer.
     if (x.grupo) await cargar(); else pintar();
   }
