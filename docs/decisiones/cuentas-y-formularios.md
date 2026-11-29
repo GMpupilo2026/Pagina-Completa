@@ -1883,6 +1883,114 @@ delegación, los códigos, el total, la marca (`/SMask`), el nombre del
 archivo y que no traiga `#t=`. Se quitó a propósito la delegación del
 subtítulo, y saltó.
 
+#### Agregar personas a un grupo ya enviado (29/11/2026)
+
+Pedido del dueño: un jugador que se suma tarde entra al mismo grupo, con el
+mismo delegado y el pago aparte, en vez de una inscripción suelta.
+
+- **Por dónde**: en «Mi inscripción» de un grupo, «➕ Agregar personas a la
+  delegación» (`#agregar-caja`) abre `inscripcion-metropolitano.html#agregar=<token>`
+  (el secreto, detrás del #, como el de corregir). Ahí mismo se ven los ya
+  agregados, con el estado de su pago (`agregados` de
+  `metropolitano_mi_inscripcion()`).
+- **El formulario** (`AGREGAR`, `iniciarAgregar()`): lee el grupo con
+  `metropolitano_mi_inscripcion`, queda en grupo sin dejar elegir el modo
+  (`#modo-opciones` escondido), con la delegación fija (solo lectura), sin
+  tarjeta de delegado (la primera es un jugador) y con un aviso que dice a qué
+  delegación se agrega. La emergencia de cada uno es la del delegado de antes
+  (`d.delegado`), basta una persona, no guarda borrador y manda `agregar_a`.
+  Con el enlace de una persona sola, o ya cerrada la inscripción, lo dice y
+  el formulario queda como siempre.
+- **La base lo hace un envío aparte** (migración
+  `20261129190821_metropolitano_agregar_al_grupo`): con `agregar_a`,
+  `metropolitano_inscribir()` toma la delegación y el grupo del enlace (no lo
+  que diga la página), no pide delegado, no le exige correo a la primera
+  persona y le pone el teléfono del delegado de antes a quien no da el suyo.
+  Las filas nuevas llevan **su propio `grupo`** y `agregado_a` = el grupo de
+  antes (el de la raíz si se agrega desde el enlace de otro agregado). **No van
+  en el mismo grupo** porque `metropolitano_revisar()` aplica el estado del
+  pago a todo el grupo: rechazar el comprobante nuevo rechazaría también a
+  quienes ya estaban pagados. El envío nuevo tiene su propio enlace para
+  corregir.
+- **Los correos** (`metropolitano-correo`): un envío agregado no trae
+  delegado, así que `conDelegado()` le cuelga el del grupo de antes y
+  `correosDeEnvio()`/`principalDe()` le escriben a él («recibimos a las
+  personas que agregaste… en una inscripción aparte con su propio pago»);
+  cada agregado con correo recibe el suyo.
+- **Inscritos**: la delegación cuenta una vez (`agregado_a || grupo`) y la
+  ficha dice «agregado después: envío aparte, con su propio pago».
+
+`verificar-metropolitano.js` lo prueba (el aviso, la delegación fija, sin
+delegado, lo que se manda con `agregar_a` y la emergencia del delegado, el
+mensaje final, el enlace de una persona sola, el botón y los agregados en «Mi
+inscripción», y el correo al delegado de antes). En la base se probó en una
+transacción deshecha (delegación forzada, sin delegado, grupo aparte, teléfono
+del delegado, encadenado a la raíz, enlace falso rechazado). Se rompieron a
+propósito el `agregar_a` y el correo al delegado, y saltaron.
+
+#### El grupo desde una hoja de Excel (29/11/2026)
+
+Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
+llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
+cada uno en FIDE.
+
+- En la caja «Agregar a la delegación» (`#caja-plantilla`): «⬇ Bajar la
+  plantilla (Excel)» la escribe `js/tabla-excel.js` con
+  `MetroPlantilla.hojas()` (la hoja «Personas», con los encabezados, y «Cómo
+  llenarla»); «📄 Subir la hoja llena» la lee `js/reporte-excel.js` (.xlsx o
+  .csv, sin librería) y `MetroPlantilla.leerFilas()` la convierte
+  (`js/metropolitano-plantilla.js`, una sola copia, sin tocar la página: se
+  prueba en Node). Las columnas se reconocen por el nombre (sin tildes ni
+  mayúsculas), no por el orden.
+- Cada fila es una tarjeta (`agregar(rol)` y `yo.llenarDesde()`): copia del
+  delegado lo de viaje, hospedaje y alimentación, como al agregar a mano, y
+  pone lo de la hoja encima. Con ID FIDE se carga esa persona exacta
+  (`buscarId`); sin él, se busca por el nombre como siempre. El clásico de la
+  hoja se aplica en cuanto se puede (`yo.clasicoHoja`, cuando ya llegó el Elo
+  de FIDE): si no le corresponde, queda sin elegir y la tarjeta lo dice.
+- **La foto no va en la hoja**: se agrega en cada tarjeta. Lo que no se
+  entiende se dice por fila («Fila 4 (Luis X): la fecha de nacimiento…»), y la
+  persona se carga igual para corregirla en su tarjeta. Nunca pasa de
+  `MAX_GRUPO`.
+
+`verificar-metropolitano.js` baja la plantilla y sube un CSV de tres
+personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
+rompió a propósito el clásico de la hoja, y saltó.
+
+#### Dónde se queda la gente (29/11/2026)
+
+Pedido del dueño: contar en qué paso se abandona el formulario, sin datos
+personales, para saber qué simplificar después.
+
+- **Lo que se guarda** (`public.metropolitano_embudo`, migración
+  `20261129193833_metropolitano_embudo`): el número de la visita, el paso
+  (1 a 4; 5 = enviada), la forma (una persona, grupo o solo parqueo), el
+  idioma y la hora. **Nada de la persona**: ni nombre, ni correo, ni IP, ni el
+  navegador. El número es `crypto.randomUUID()` en `sessionStorage`
+  (`metro_embudo_v1`): dura lo que la pestaña, sin cookies. La política de
+  privacidad lo dice (en el párrafo del Metropolitano y en lo que se guarda en
+  el aparato).
+- **Quién anota**: la página (`anotarPaso`) al abrir (1), al cambiar de paso
+  (`irA`) y al enviar (5), con `metropolitano_embudo_anotar()` (sin cuenta,
+  `SECURITY DEFINER`). La base calla ante lo inválido, no cuenta dos veces el
+  mismo paso de una visita (índice único), deja de anotar con más de 3000 filas
+  en 10 minutos y cierra con la inscripción. **Un navegador manejado por un
+  programa (`navigator.webdriver`) no anota**: así las pruebas del CI no llenan
+  la tabla real (y `verificar-metropolitano.js` además la intercepta).
+- **Quién ve**: solo administración, en `metropolitano-inscritos.html`
+  («🧭 Dónde se queda la gente en el formulario»), con
+  `metropolitano_embudo_ver()`: lo cuenta la base (nunca bajándose la tabla),
+  por forma (la de la última fila de cada visita, que es la que eligió), con
+  cuántas llegaron a cada paso y el % sobre las que abrieron. Quien usa «Ver
+  todo en una página» no pasa por los pasos: cuenta al abrir y al enviar.
+- La tabla no tiene políticas ni permisos (`revoke all`): nadie la lee ni la
+  escribe directo. Se probó impersonando `anon`: no la lee ni ve el embudo.
+
+`verificar-metropolitano.js` lo prueba (las pruebas no anotan; una visita
+anota el paso 1 con la forma y el idioma, solo esas cuatro cosas, y la misma
+pestaña es la misma visita; la tabla de inscritos con sus %). Se quitó a
+propósito el freno de `navigator.webdriver`, y saltó.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**

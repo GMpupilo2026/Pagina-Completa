@@ -2157,6 +2157,7 @@ columna  metropolitano_inscripciones.acompanantes  integer
 columna  metropolitano_inscripciones.acompanantes_detalle  jsonb
 columna  metropolitano_inscripciones.acreditado_en  timestamp with time zone
 columna  metropolitano_inscripciones.acreditado_por  uuid
+columna  metropolitano_inscripciones.agregado_a  uuid
 columna  metropolitano_inscripciones.alimentacion  text
 columna  metropolitano_inscripciones.apellidos  text
 columna  metropolitano_inscripciones.canton  text
@@ -5644,6 +5645,7 @@ indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
 indice  metropolitano_hospedaje  metropolitano_hospedaje_pkey
+indice  metropolitano_inscripciones  metropolitano_inscripciones_agregado_a
 indice  metropolitano_inscripciones  metropolitano_inscripciones_numero_key
 indice  metropolitano_inscripciones  metropolitano_inscripciones_pkey
 indice  metropolitano_inscripciones  metropolitano_por_correo
