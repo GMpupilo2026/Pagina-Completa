@@ -116,6 +116,15 @@
     $("opcion-solo-parqueo").classList.toggle("hidden", !PARQUEO.disponible);
     personas.forEach((p) => p.recalcular());
   }
+  /* Las camas que quedan para todas las noches del torneo (del 25 al 29, como
+     el «lleno» de la base): la noche con menos. null si no hay tope. */
+  function camasQuedan() {
+    if (!HOSPEDAJE.limite || !HOSPEDAJE.quedan) return null;
+    const xs = Object.entries(HOSPEDAJE.quedan).filter(([n]) => n >= "2026-12-25" && n <= "2026-12-29").map(([, q]) => Number(q));
+    return xs.length ? Math.min(...xs) : null;
+  }
+  // Desde cuántos espacios se dice la cifra (camas y parqueo): antes, «hay cupo».
+  const CUPO_A_LA_VISTA = 30;
   // La primera noche del rango [desde, hasta) sin camas para `n` personas, o null.
   function nocheSinCamas(desde, hasta, n) {
     if (!HOSPEDAJE.limite || !HOSPEDAJE.quedan || !desde || !hasta) return null;
@@ -271,6 +280,10 @@
           </div>
           <div data-caja-hosp-alim data-no-parqueo class="space-y-4">
           <p data-hosp-lleno class="hidden text-sm font-semibold rounded-xl bg-brand-50 dark:bg-brand-950 p-3">El hospedaje del Estadio Nacional ya está lleno: no quedan camas para las noches del torneo.</p>
+          <!-- Lleno: la lista de espera (pedido del dueño, 29/11/2026). No aparta cama; la organización escribe si se libera una. -->
+          <label data-hosp-espera class="hidden flex items-start gap-3 text-sm"><input type="checkbox" data-c="hospedaje_espera" class="mt-1 h-4 w-4 shrink-0"> <span>Anotarme en la lista de espera del hospedaje: si se libera una cama, la organización me escribe.</span></label>
+          <!-- Las camas que quedan, solo cuando de verdad son pocas (30 o menos): la cifra es la real. -->
+          <p data-hosp-cupo class="hidden text-sm font-semibold text-brand-600 dark:text-brand-300"></p>
           <div data-hosp-pregunta class="flex flex-wrap items-center gap-4"><span class="text-sm font-semibold">¿Necesita hospedaje?</span><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="no" checked> No</label><label class="flex items-center gap-2"><input type="radio" name="${id("hosp")}" value="si"> Sí</label></div>
           <div data-caja-hosp class="hidden grid sm:grid-cols-2 gap-4">
             <div><label for="${id("hdes")}" class="block text-sm font-semibold mb-1">Desde (noche de llegada)${AST}</label><input id="${id("hdes")}" data-campo data-c="hospedaje_desde" type="date" min="2026-12-25" max="2027-01-02" value="2026-12-25"></div>
@@ -589,7 +602,7 @@
         cb.checked = !lleno && marcados.includes(dia); cb.disabled = lleno;
         const t = document.createElement("span"); t.textContent = diaCorto(dia); t.dataset.noTraducir = ""; t.lang = idioma;
         l.append(cb, t);
-        if (lleno || (quedan != null && quedan <= 20)) {
+        if (lleno || (quedan != null && quedan <= CUPO_A_LA_VISTA)) {
           const s = document.createElement("span"); s.className = "text-xs font-semibold " + (lleno ? ROJO : "text-brand-600 dark:text-brand-300");
           s.textContent = lleno ? "(lleno)" : quedan === 1 ? "(queda 1)" : "(quedan " + quedan + ")";
           l.append(s);
@@ -965,6 +978,15 @@
       q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || esTitulado());
       q("[data-hosp-pregunta]").classList.toggle("hidden", hospedajeLleno() || esTitulado());
       if (hospedajeLleno()) el.querySelector('input[name="' + k + '-hosp"][value="no"]').checked = true;
+      // Lleno: la lista de espera. Con pocas camas, cuántas quedan (la cifra real, nunca otra).
+      const espera = hospedajeLleno() && !esTitulado() && permiteEstadia();
+      q("[data-hosp-espera]").classList.toggle("hidden", !espera);
+      if (!espera) c("hospedaje_espera").checked = false;
+      const camas = camasQuedan();
+      const hay = !hospedajeLleno() && !esTitulado() && permiteEstadia() && camas != null && camas > 0;
+      q("[data-hosp-cupo]").classList.toggle("hidden", !hay);
+      q("[data-hosp-cupo]").textContent = !hay ? "" : camas > CUPO_A_LA_VISTA ? "Hay camas en el hospedaje del Estadio Nacional."
+        : camas === 1 ? "Queda 1 cama en el hospedaje del Estadio Nacional." : "Quedan " + camas + " camas en el hospedaje del Estadio Nacional.";
       q("[data-caja-hosp]").classList.toggle("hidden", !hospeda());
       pintarAcompanantes();
       pintarAlimentacion();
@@ -1323,6 +1345,7 @@
         hospedaje: hospeda(), hospedaje_desde: hospeda() ? v("hospedaje_desde") : null, hospedaje_hasta: hospeda() ? v("hospedaje_hasta") : null,
         habitacion: hospeda() ? v("habitacion") : null, acompanantes: hospeda() ? Number(v("acompanantes")) || 0 : 0,
         acepta_compartir: hospeda() && c("acepta_compartir").checked,
+        hospedaje_espera: !hospeda() && c("hospedaje_espera").checked,
         acepta_hospedaje: (hospeda() || titHosp()) && c("acepta_hospedaje").checked,
         // El invitado dice si se queda en el Estadio Nacional (para los demás no va).
         tit_hospedaje: esTitulado() ? titHosp() : null, acompanantes_detalle: hospeda() ? yo.acompanantes() : [],
@@ -1922,7 +1945,8 @@
     else filas.push(
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
         + (d.habitacion === "compartida" ? "con su familia, su delegación o sus acompañantes" : "con quien asigne la organización")
-        + (d.acompanantes_detalle.length ? ". Acompañantes: " + d.acompanantes_detalle.map((a) => a.nombre + (a.parentesco ? " (" + a.parentesco + ")" : "")).join(", ") : "") : "No requiere"],
+        + (d.acompanantes_detalle.length ? ". Acompañantes: " + d.acompanantes_detalle.map((a) => a.nombre + (a.parentesco ? " (" + a.parentesco + ")" : "")).join(", ") : "")
+        : d.hospedaje_espera ? "En la lista de espera (el hospedaje está lleno)" : "No requiere"],
       // Día por día: «sáb 26 dic: almuerzo, cena · dom 27 dic: desayuno».
       ["Alimentación", d.comidas.length ? porDiaTexto(d.comidas_dias) + (d.dieta ? " · " + d.dieta : "")
         : d.tal_vez ? "Aún no lo sé" : "No requiere"],
