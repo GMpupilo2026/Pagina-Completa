@@ -3402,6 +3402,29 @@ correos**: verificar o rechazar sigue siendo de administración.
   bueno, y mostrar las anuladas. Descargas: un **Excel** con una fila por
   persona y un **.zip con todos los comprobantes**, cada uno con el código y el
   nombre (los dos, de lo que se ve con los filtros).
+- **«Debe calzar con el comprobante»** (pedido del dueño, 29/11/2026: «que
+  indique qué está pagando para verificar si calza los montos»). Cada tarjeta
+  abre con un recuadro junto al comprobante: el monto **en la moneda del
+  método** (colones con transferencia en colones o SINPE, dólares con
+  transferencia en dólares o PayPal), la fecha y la hora y la referencia, y una
+  tabla de qué paga cada persona: cada torneo a su precio de lista (el de PayPal
+  dice que trae la comisión: $47.93 = $45 + comisión), el parqueo, la
+  alimentación y el IVA, como quedaron guardados. **El total es siempre el
+  monto guardado**: lo que el precio de lista no explica (un código de
+  descuento, el recargo del 30 %, el 10 % senior) sale en su propia línea con
+  la diferencia, nombrado por lo que se sabe de la fila (el código si hay uno;
+  el recargo si se inscribió entre el 17 y el 20 de diciembre). No se vuelve a
+  calcular el precio con `precio()`: la fila no trae la fecha de nacimiento, y
+  un desglose recalculado que no sume el monto guardado confundiría al tesorero.
+- **El comprobante se abre encima de la página** (pedido del dueño, 29/11/2026:
+  «que se abra por delante y se pueda cerrar esa ventana sin salir de la
+  página»): `Adjuntos.celda(…, { ventana: true })` abre `Adjuntos.verEnVentana()`,
+  un `<dialog>` con `showModal()` que se cierra con «Cerrar», Esc o un clic
+  afuera, con «Ver en tamaño real» para leer la referencia, «Abrir en otra
+  pestaña» y «Descargar». Ctrl+clic sigue abriendo la pestaña. Un PDF no se
+  enseña adentro: la CSP no deja enmarcar `blob:` (`frame-src`) ni usar
+  `<object>`, y no se abre ese hueco por esto; la ventana lo dice y ofrece la
+  pestaña. Lo comprueba `verificar-metropolitano-tesoreria.js`.
 - **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
   escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
   `authenticated`, como `metropolitano_equipo`, porque nació con los permisos
