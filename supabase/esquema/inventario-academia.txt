@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261128154024
+# al-dia-con: 20261128154649
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -1631,6 +1631,8 @@ columna  examen_mate_partidas.alumno_id  uuid
 columna  examen_mate_partidas.empezo_at  timestamp with time zone
 columna  examen_mate_partidas.examen_id  uuid
 columna  examen_mate_partidas.fen  text
+columna  examen_mate_partidas.intento  integer
+columna  examen_mate_partidas.intentos_anteriores  jsonb
 columna  examen_mate_partidas.item_id  uuid
 columna  examen_mate_partidas.jugadas  jsonb
 columna  examen_mate_partidas.posiciones  jsonb
