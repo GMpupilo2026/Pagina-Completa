@@ -1560,7 +1560,30 @@ const FILAS_FIDE = [
     await sinRes.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana"));
     await sinRes.waitForFunction(() => /en cuanto el árbitro publique la ronda 1/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
     cierto("antes de que haya torneos en chess-results, dice cuándo salen", true);
+    // Con sus torneos en el QR (&t=…), la fecha de SU ronda 1, no la del A.
+    await sinRes.evaluate(() => localStorage.clear());
+    await sinRes.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Morales Zumbado, Raul") + "&t=BLITZ");
+    await sinRes.reload();
+    await sinRes.waitForFunction(() => /Blitz empieza/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const soloBlitz = await sinRes.textContent("#mi-ronda-resultado");
+    cierto("el QR de quien solo juega el blitz dice la fecha del blitz", /Tus emparejamientos/.test(soloBlitz) && /miércoles, 30 de diciembre a las 4:00/.test(soloBlitz) && !/26 de diciembre/.test(soloBlitz), soloBlitz);
+    igual("y el nombre del QR, sin los torneos", await sinRes.inputValue("#mi-ronda-nombre"), "Morales Zumbado, Raul");
     await sinRes.close();
+    // Ya hay torneos clásicos en chess-results pero el blitz todavía no: no es que el nombre esté mal.
+    const conA = await ctx.newPage();
+    await conA.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await conA.route("**/functions/v1/sala-jugadores", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ torneos: [torneoA], modalidad: "clasico", modalidades: ["clasico"] }) }));
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Morales Zumbado, Raul") + "&t=BLITZ");
+    await conA.waitForFunction(() => /Blitz empieza|No encontramos/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const sinBlitz = await conA.textContent("#mi-ronda-resultado");
+    cierto("con el A ya en chess-results y el blitz no, a quien juega el blitz le dice su fecha y no «No encontramos»", /Blitz empieza/.test(sinBlitz) && !/No encontramos/.test(sinBlitz), sinBlitz);
+    // Juega el A y el blitz: su mesa del A y, aparte, la fecha del blitz.
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A,BLITZ");
+    await conA.reload();
+    await conA.waitForFunction(() => /Mesa 1/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const dos = await conA.textContent("#mi-ronda-resultado");
+    cierto("con dos torneos y uno sin cargar, su mesa del A y la fecha del blitz", /Ronda 3 · Mesa 1/.test(dos) && /Metropolitano Blitz[\s\S]*30 de diciembre/.test(dos), dos);
+    await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
     await ins.goto(BASE + "/inscripcion-metropolitano.html?todo=1");
@@ -1570,8 +1593,10 @@ const FILAS_FIDE = [
     igual("y las bases, desde el formulario, sin enlace a otra pestaña", await ins.locator('a[href*="bases-metropolitano-2026.pdf"][target]').count(), 0);
     igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", nombre: "Ana", apellidos: "Mora Solís" }),
-        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" })]),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", ""]);
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" }),
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["BLITZ", "A"] })]),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A,BLITZ"]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
     const leido = await ins.evaluate(async () => {
@@ -1584,7 +1609,7 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x)];
     });
-    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria$/.test(leido[0]), leido);
+    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B$/.test(leido[0]), leido);
     await ins.close();
 
     // La página de administración.
