@@ -27,7 +27,11 @@ window.MetropolitanoGafete = (function () {
     // Sin tildes: la página las ignora al buscar, y el QR queda más corto
     // (menos cuadritos, se lee mejor de lejos o con un celular viejo).
     const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    return n ? INFO + "#mi-ronda=" + encodeURIComponent(n) : "";
+    if (!n) return "";
+    // Y sus torneos (el clásico primero), para que la página le diga la fecha
+    // de SU ronda 1 mientras su torneo no está en chess-results.
+    const ts = (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ"));
+    return INFO + "#mi-ronda=" + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "");
   }
 
   let diseno = null, recursos = null;

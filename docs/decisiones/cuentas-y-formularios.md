@@ -2270,6 +2270,19 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   enlaces de chess-results en `admin.html#torneos`), dice que los
   emparejamientos salen ahí en cuanto el árbitro publique la ronda 1. No hace
   falta nada más: con los enlaces puestos, funciona sola.
+- **Con la fecha de SU torneo** (pedido del dueño, 28/11): el aviso general
+  decía «el 26 de diciembre; el U14, el 27», y a quien solo juega el Blitz
+  (30/12) lo confundía. Desde entonces el QR y el enlace del correo llevan
+  también sus torneos, el clásico primero: `#mi-ronda=<nombre>&t=A,BLITZ`
+  (`qrDe()` y `enlaceRonda()` en `metropolitano-correo/correo.ts`). La
+  página dice «El Metropolitano Blitz empieza el miércoles, 30 de diciembre a
+  las 4:00 p. m.» con la hora de `MetropolitanoReglas.rondas()`, y lo dice
+  también cuando ya hay otros torneos en chess-results pero el suyo no
+  (antes salía «No encontramos a…», como si el nombre estuviera mal). Si
+  juega dos y uno ya está, sale su mesa de ese y, aparte, la fecha del otro.
+  Los torneos se guardan con el nombre en el aparato y se olvidan si se
+  escribe otro nombre. Un QR impreso antes, sin `&t=`, sigue sirviendo con
+  el aviso general; el lector de la acreditación lee el nombre hasta el `&`.
 - **Llegar por el QR no deja una entrada en el historial**: el nombre se
   quita de la dirección (`#mi-ronda`) y cerrar la ventanita no saca a nadie
   de la página. El nombre se recuerda en el aparato, solo como comodidad.

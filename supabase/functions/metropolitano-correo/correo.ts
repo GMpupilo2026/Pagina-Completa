@@ -73,7 +73,9 @@ const esTitulado = (x: Fila) => x.rol === "jugador" && TITULADOS.includes(String
 export function enlaceRonda(x: Fila) {
   if (x.rol !== "jugador") return "";
   const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-  return n ? PAGINA + "#mi-ronda=" + encodeURIComponent(n) : "";
+  if (!n) return "";
+  const ts = (x.torneos || []).filter((k) => TORNEOS[k]).sort((a, b) => Number(a === "BLITZ") - Number(b === "BLITZ"));
+  return PAGINA + "#mi-ronda=" + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "");
 }
 
 // Las líneas de una persona: [etiqueta, texto].

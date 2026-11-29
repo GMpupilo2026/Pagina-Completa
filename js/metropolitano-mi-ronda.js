@@ -32,6 +32,7 @@ window.MetroMiRonda = (function () {
       titulo: "Mi ronda y mi mesa", cerrar: "Cerrar", etiqueta: "Tu nombre, como en el gafete (Apellidos, Nombre)", buscar: "Buscar",
       ayuda: "El QR de tu gafete ya trae tu nombre. Esto cambia en cada ronda: vuelve a abrirlo (o escanea el QR) cuando salga el pareo.",
       buscando: "Buscando en los emparejamientos…", sinTorneos: "Los emparejamientos salen aquí en cuanto el árbitro publique la ronda 1 (el 26 de diciembre; el U14, el 27).",
+      sinTorneosTuyo: "Tus emparejamientos salen aquí en cuanto el árbitro publique la ronda 1.", cuando: (n, f, h) => conPunto("El " + n + " empieza el " + f + " a las " + h),
       error: "No se pudo leer chess-results ahora mismo. Intenta de nuevo en un rato.", noEsta: (n) => "No encontramos a «" + n + "» en los torneos del Metropolitano. Revisa que esté como en chess-results: Apellidos, Nombre.",
       varios: "Hay más de un nombre parecido. ¿Cuál eres?", sinPareo: "Todavía no sale el pareo de la ronda 1.", ronda: (r) => "Ronda " + r, mesa: (m) => "Mesa " + m,
       blancas: "Juegas con blancas", negras: "Juegas con negras", bye: "Esta ronda tienes bye (descansas).", rival: "Rival", resultado: "Resultado", puesto: (p, pts) => "Vas en el puesto " + p + " con " + pts + " puntos.",
@@ -43,6 +44,7 @@ window.MetroMiRonda = (function () {
       titulo: "My round and my board", cerrar: "Close", etiqueta: "Your name, as on the badge (Surname, Name)", buscar: "Search",
       ayuda: "The QR code on your badge already carries your name. This changes every round: open it again (or scan the QR) when the pairings are out.",
       buscando: "Searching the pairings…", sinTorneos: "The pairings appear here as soon as the arbiter publishes round 1 (on 26 December; the U14, on the 27th).",
+      sinTorneosTuyo: "Your pairings appear here as soon as the arbiter publishes round 1.", cuando: (n, f, h) => "The " + n + " starts on " + f + " at " + h + ".",
       error: "chess-results could not be read right now. Try again in a while.", noEsta: (n) => "We did not find “" + n + "” in the Metropolitano tournaments. Check it is written as in chess-results: Surname, Name.",
       varios: "There is more than one similar name. Which one are you?", sinPareo: "The pairings of round 1 are not out yet.", ronda: (r) => "Round " + r, mesa: (m) => "Board " + m,
       blancas: "You play White", negras: "You play Black", bye: "You have a bye this round (you rest).", rival: "Opponent", resultado: "Result", puesto: (p, pts) => "You are in place " + p + " with " + pts + " points.",
@@ -54,6 +56,7 @@ window.MetroMiRonda = (function () {
       titulo: "Ma ronde et ma table", cerrar: "Fermer", etiqueta: "Votre nom, comme sur le badge (Nom, Prénom)", buscar: "Chercher",
       ayuda: "Le QR de votre badge contient déjà votre nom. Cela change à chaque ronde : ouvrez-le de nouveau (ou scannez le QR) quand l’appariement est publié.",
       buscando: "Recherche dans les appariements…", sinTorneos: "Les appariements apparaissent ici dès que l’arbitre publie la ronde 1 (le 26 décembre ; le U14, le 27).",
+      sinTorneosTuyo: "Votre appariement apparaît ici dès que l’arbitre publie la ronde 1.", cuando: (n, f, h) => "Le " + n + " commence le " + f + " à " + h + ".",
       error: "Impossible de lire chess-results pour le moment. Réessayez dans un moment.", noEsta: (n) => "Nous n’avons pas trouvé « " + n + " » dans les tournois du Metropolitano. Vérifiez qu’il est écrit comme sur chess-results : Nom, Prénom.",
       varios: "Il y a plusieurs noms semblables. Lequel êtes-vous ?", sinPareo: "L’appariement de la ronde 1 n’est pas encore publié.", ronda: (r) => "Ronde " + r, mesa: (m) => "Table " + m,
       blancas: "Vous jouez les Blancs", negras: "Vous jouez les Noirs", bye: "Vous êtes exempt cette ronde (bye).", rival: "Adversaire", resultado: "Résultat", puesto: (p, pts) => "Vous êtes à la place " + p + " avec " + pts + " points.",
@@ -64,7 +67,11 @@ window.MetroMiRonda = (function () {
 
   // «9:00 a. m.» ya termina en punto: la frase no lleva otro.
   const conPunto = (s) => (/\.$/.test(s) ? s : s + ".");
-  let idioma = "es", nombre = "", elegido = null, temporizador = null, pidiendo = 0;
+  // `suyos`: los torneos del jugador según el QR (["A", "BLITZ"]), para decirle
+  // la fecha de SU ronda 1 mientras su torneo no está en chess-results.
+  let idioma = "es", nombre = "", elegido = null, suyos = [], temporizador = null, pidiendo = 0;
+  const CLAVES = ["A", "B", "U14", "BLITZ"];
+  const soloClaves = (l) => [...new Set((Array.isArray(l) ? l : []).map((k) => String(k).toUpperCase()).filter((k) => CLAVES.includes(k)))];
   const t = () => TX[idioma] || TX.es;
   const $ = (id) => document.getElementById(id);
   function el(tag, clase, texto) { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
@@ -139,12 +146,12 @@ window.MetroMiRonda = (function () {
     cu.append(f, ayuda, res, pie);
     d.append(cab, cu);
     document.querySelector("main").append(d);
-    f.addEventListener("submit", (ev) => { ev.preventDefault(); nombre = inp.value.trim(); elegido = null; guardar(); consultar(); });
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); const otro = inp.value.trim(); if (clave(otro) !== clave(nombre)) suyos = []; nombre = otro; elegido = null; guardar(); consultar(); });
     d.addEventListener("close", () => { clearInterval(temporizador); temporizador = null; });
   }
 
-  function guardar() { try { localStorage.setItem(GUARDADO, JSON.stringify({ nombre, elegido })); } catch (e) { /* sin almacenamiento */ } }
-  function recordar() { try { const g = JSON.parse(localStorage.getItem(GUARDADO) || "null"); if (g && typeof g.nombre === "string") { nombre = g.nombre; elegido = typeof g.elegido === "string" ? g.elegido : null; } } catch (e) { /* nada */ } }
+  function guardar() { try { localStorage.setItem(GUARDADO, JSON.stringify({ nombre, elegido, suyos })); } catch (e) { /* sin almacenamiento */ } }
+  function recordar() { try { const g = JSON.parse(localStorage.getItem(GUARDADO) || "null"); if (g && typeof g.nombre === "string") { nombre = g.nombre; elegido = typeof g.elegido === "string" ? g.elegido : null; suyos = soloClaves(g.suyos); } } catch (e) { /* nada */ } }
 
   function textosFijos() {
     $("mi-ronda-titulo").textContent = "🎯 " + t().titulo;
@@ -157,6 +164,18 @@ window.MetroMiRonda = (function () {
 
   const horaCorta = (x) => new Date(x).toLocaleTimeString(LOCALES[idioma], { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" });
   const fechaLarga = (x) => new Date(x).toLocaleDateString(LOCALES[idioma], { weekday: "long", day: "numeric", month: "long", timeZone: "America/Costa_Rica" });
+
+  // «El Metropolitano Blitz empieza el miércoles 30 de diciembre a las 4:00 p. m.»
+  function cuandoEmpieza(k) {
+    const r = R() ? R().rondas(k)[0] : null;
+    return r ? t().cuando(R().TORNEOS[k].nombre, fechaLarga(r.inicio), horaCorta(r.inicio)) : "";
+  }
+  // Sus torneos (los del QR) que todavía no están en chess-results.
+  const faltan = (torneos) => suyos.filter((k) => !torneos.some((x) => torneoDe(x.texto) === k));
+  function avisoSinPareo(caja, ks) {
+    caja.append(el("p", "", t().sinTorneosTuyo));
+    ks.forEach((k) => { const s = cuandoEmpieza(k); if (s) caja.append(el("p", "font-semibold", s)); });
+  }
 
   function tarjeta({ torneo: tor, jugador: j }) {
     const T = t();
@@ -198,10 +217,13 @@ window.MetroMiRonda = (function () {
     catch (e) { if (n === pidiendo) { caja.textContent = t().error; pie.textContent = ""; } return; }
     if (n !== pidiendo) return;
     caja.textContent = "";
-    if (!torneos.length) { caja.textContent = t().sinTorneos; pie.textContent = ""; return; }
+    if (!torneos.length) { if (suyos.length) avisoSinPareo(caja, suyos); else caja.textContent = t().sinTorneos; pie.textContent = ""; return; }
     const hallados = buscarEn(torneos, nombre);
     const personas = [...new Set(hallados.map((h) => clave(h.jugador.nombre)))];
-    if (!hallados.length) caja.textContent = t().noEsta(nombre);
+    const pendientes = faltan(torneos);
+    // Aún no está en chess-results porque su torneo todavía no se cargó: no es que el nombre esté mal.
+    if (!hallados.length && pendientes.length === suyos.length && suyos.length) avisoSinPareo(caja, pendientes);
+    else if (!hallados.length) caja.textContent = t().noEsta(nombre);
     else if (personas.length > 1) {
       caja.append(el("p", "font-semibold", t().varios));
       const ul = el("ul", "grid sm:grid-cols-2 gap-2");
@@ -212,7 +234,11 @@ window.MetroMiRonda = (function () {
         li.append(b); ul.append(li);
       }
       caja.append(ul);
-    } else hallados.forEach((h) => caja.append(tarjeta(h)));
+    } else {
+      hallados.forEach((h) => caja.append(tarjeta(h)));
+      // Juega dos torneos y uno todavía no está en chess-results: su fecha.
+      pendientes.forEach((k) => { const c = el("section", "metro-caja space-y-2"); c.append(el("h3", "font-bold text-lg", R() ? R().TORNEOS[k].nombre : k), el("p", "", t().sinPareo), el("p", "text-sm", cuandoEmpieza(k))); caja.append(c); });
+    }
     pie.textContent = t().actualizado(horaCorta(Date.now())) + (torneos.some((x) => x.viejo) ? " " + t().viejo : "");
   }
 
@@ -220,9 +246,9 @@ window.MetroMiRonda = (function () {
   // guardado. Desde la ficha deja una entrada en el historial («Atrás» la
   // cierra); desde la dirección (el QR) no, para que cerrarla no saque a nadie
   // de la página: solo se limpia el nombre de la dirección.
-  function abrir(desdeQr, porDireccion) {
+  function abrir(desdeQr, porDireccion, torneosQr) {
     armar();
-    if (desdeQr != null) { nombre = desdeQr; elegido = null; guardar(); }
+    if (desdeQr != null) { nombre = desdeQr; elegido = null; suyos = soloClaves(torneosQr); guardar(); }
     textosFijos();
     const d = $("mi-ronda");
     if (!d.open) d.showModal();
@@ -235,13 +261,15 @@ window.MetroMiRonda = (function () {
     if (!nombre) $("mi-ronda-nombre").focus();
   }
 
-  // La dirección del QR: «mi-ronda» o «mi-ronda=<nombre>».
+  // La dirección del QR: «mi-ronda», «mi-ronda=<nombre>» o, desde el
+  // 28/11, «mi-ronda=<nombre>&t=A,BLITZ» (sus torneos; el nombre va con
+  // encodeURIComponent, así que un «&» suyo nunca corta).
   function deDireccion(id) {
-    const m = /^mi-ronda(?:=(.*))?$/.exec(id || "");
+    const m = /^mi-ronda(?:=([^&]*)(?:&t=([A-Za-z0-9,]*))?)?$/.exec(id || "");
     if (!m) return false;
     let n = null;
     if (m[1] != null) { try { n = decodeURIComponent(m[1]).slice(0, 80).trim(); } catch (e) { n = null; } }
-    abrir(n, true);
+    abrir(n, true, m[2] ? m[2].split(",") : []);
     return true;
   }
 
