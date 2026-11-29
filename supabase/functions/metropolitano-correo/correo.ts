@@ -27,6 +27,7 @@
 //   Ver «Los correos del pago» y «Corregir la inscripción».
 
 import { cabeceraCorreo } from "./marca-correo.ts";
+import { NOMBRE_TORNEO, PRIMERA_RONDA } from "./metropolitano-horarios.ts";
 
 export type Fila = {
   id: string; numero: number; grupo?: string | null; delegacion?: string | null; es_delegado?: boolean;
@@ -283,6 +284,66 @@ export function correoPendientes(filas: Fila[], token?: string | null, recordato
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...lineas, "", mas, ...(enlace ? ["", "Completar mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** El correo del día antes (desde el 24 de diciembre; pedido del dueño, 28/11/2026): a quien mandó
+ *  el envío, lo de cada persona —su primera ronda (del horario de las reglas, ver
+ *  metropolitano-horarios.ts), su hospedaje y su parqueo— y lo que hay que llevar. */
+const DIA_LARGO = (fecha: string) => new Date(fecha + "T12:00:00-06:00").toLocaleDateString("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Costa_Rica" });
+export function correoPrevio(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const act = filas.filter((x) => (x as Fila & { estado?: string }).estado !== "anulada");
+  const lineas = act.map((x) => {
+    const partes: string[] = [];
+    (x.torneos || []).forEach((t) => {
+      const r = PRIMERA_RONDA[t];
+      if (r) partes.push((NOMBRE_TORNEO[t] || t) + ": " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + " el " + DIA_LARGO(r.fecha) + " a las " + r.hora);
+    });
+    if (x.hospedaje) partes.push("hospedaje del " + dia(String(x.hospedaje_desde)) + " al " + dia(String(x.hospedaje_hasta)));
+    else if (esTitulado(x) && x.acepta_hospedaje && x.viaje && x.viaje.llegada) partes.push("hospedaje del " + dia(x.viaje.llegada) + " al " + dia(String(x.viaje.salida)));
+    if (x.parqueo && x.placa) partes.push("parqueo para la placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : ""));
+    return codigoDe(x) + " · " + nombreDe(x) + (partes.length ? ": " + partes.join("; ") : "");
+  });
+  const hosp = act.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
+  const parq = act.some((x) => x.parqueo);
+  const enlace = enlaceCorregir(token);
+  const quien = p.delegacion ? "de la delegación " + p.delegacion : "";
+  const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
+  const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
+  const llevar = [
+    "Lleva tu gafete, impreso o en el celular: con él entras y encuentras tu mesa.",
+    "Llega con tiempo: el tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
+    ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
+    ...(parq ? ["Parqueo: en la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
+  ];
+  const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
+  const html = marco("Nos vemos en el Metropolitano 2026",
+    '<p style="margin:0 0 12px;font-size:15px;color:#243b53">' + esc(intro) + "</p>" + ul(lineas)
+    + '<p style="margin:0 0 6px;font-size:15px;font-weight:bold;color:#243b53">Antes de salir</p>' + ul(llevar)
+    + botonCorregir(enlace, "Ver mi inscripción")
+    + '<p style="margin:14px 0 0;font-size:13px;color:#486581">El horario completo está en https://ajedrez-integral.com/metropolitano-2026. Cualquier consulta: responde a este correo o escribe a ' + CONTACTO + ". Organiza la Federación Costarricense de Ajedrez.</p>");
+  const texto = [intro, "", ...lineas, "", "Antes de salir:", ...llevar.map((x) => "- " + x), ...(enlace ? ["", "Ver mi inscripción: " + enlace] : []),
+    "", "Horario completo: https://ajedrez-integral.com/metropolitano-2026", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** La invitación a la encuesta (desde el 30 de diciembre a las 18:00): un minuto para contar cómo le fue,
+ *  con el botón a «Mi inscripción», donde también baja el certificado de participación. */
+export function correoEncuesta(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  const enlace = enlaceCorregir(token);
+  if (!p || !correoOk(p.correo) || !enlace) return null;
+  const conEncuesta = enlace + "&encuesta";
+  const juegan = filas.some((x) => x.rol === "jugador");
+  const intro = "Hola, " + p.nombre + ": gracias por venir al XLVII Torneo Internacional Metropolitano 2026. ¿Cómo te fue? Cuéntanos en un minuto qué estuvo bien y qué podemos mejorar para la edición 2027.";
+  const mas = juegan ? "En la misma página puedes bajar el certificado de participación de cada jugador." : "";
+  const html = marco("¿Cómo te fue en el Metropolitano 2026?",
+    '<p style="margin:0 0 12px;font-size:15px;color:#243b53">' + esc(intro) + "</p>" + botonCorregir(conEncuesta, "Responder la encuesta")
+    + (mas ? '<p style="margin:0 0 14px;font-size:14px;color:#243b53">' + esc(mas) + "</p>" : "")
+    + '<p style="margin:14px 0 0;font-size:13px;color:#486581">La encuesta se responde hasta el 15 de enero. Organiza la Federación Costarricense de Ajedrez.</p>');
+  const texto = [intro, "", "Responder la encuesta: " + conEncuesta, ...(mas ? ["", mas] : []), "", "La encuesta se responde hasta el 15 de enero."].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto: "¿Cómo te fue en el Metropolitano 2026? Cuéntanos en un minuto", html, texto, ids: [p.id] };
 }
 
 /** El enlace para corregir la inscripción, cuando se pide otra vez con el código y el correo. */

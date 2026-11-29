@@ -36,7 +36,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEnlace, correoPago, correoPendientes, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
+import { CONTACTO, correoEncuesta, correoEnlace, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -113,6 +113,21 @@ async function mandarRecordatorios(admin: ReturnType<typeof createClient>, apiKe
   for (const id of ids as string[]) {
     const filas = await filasDelEnvio(admin, id);
     const c = filas.length ? correoPendientes(filas, await tokenDe(admin, filas), true) : null;
+    if (!c) continue;
+    if (await mandar(apiKey, c)) errores++; else enviados++;
+  }
+  return { enviados, errores };
+}
+
+// Lo que una función *_tomar de la base devuelve (ya marcado como enviado): un correo por envío.
+async function mandarTomados(admin: ReturnType<typeof createClient>, apiKey: string, rpc: string,
+  armar: (filas: Fila[], token?: string | null) => Correo | null) {
+  const { data: ids, error } = await admin.rpc(rpc);
+  if (error || !Array.isArray(ids)) return { enviados: 0, errores: 0 };
+  let enviados = 0, errores = 0;
+  for (const id of ids as string[]) {
+    const filas = await filasDelEnvio(admin, id);
+    const c = filas.length ? armar(filas, await tokenDe(admin, filas)) : null;
     if (!c) continue;
     if (await mandar(apiKey, c)) errores++; else enviados++;
   }
@@ -245,5 +260,8 @@ Deno.serve(async (req) => {
   }
   const avisos = await mandarAvisos(admin, apiKey);
   const recordatorios = await mandarRecordatorios(admin, apiKey);
-  return json({ ok: true, enviados, errores, avisos, recordatorios });
+  // El correo del día antes y la invitación a la encuesta: la base decide cuándo (sus funciones *_tomar).
+  const previos = await mandarTomados(admin, apiKey, "metropolitano_previo_tomar", correoPrevio);
+  const encuestas = await mandarTomados(admin, apiKey, "metropolitano_encuesta_tomar", correoEncuesta);
+  return json({ ok: true, enviados, errores, avisos, recordatorios, previos, encuestas });
 });

@@ -3163,6 +3163,56 @@ y el WhatsApp, y saltaron). La migración se probó en una transacción deshecha
 el documento escrito distinto choca con su inscripción, el repetido en un grupo
 se rechaza y el recordatorio se toma una sola vez.
 
+#### El correo del día antes, el certificado y la encuesta
+
+Pedidos del dueño (28/11/2026): un correo de «nos vemos mañana», un
+certificado de participación y una encuesta de satisfacción.
+
+- **El correo del día antes**: desde el **24 de diciembre a las 8:00** hasta que
+  empieza el torneo, a quien mandó cada envío activo (sin el pago rechazado):
+  la primera ronda de cada torneo de cada persona con su día y su hora, su
+  hospedaje, su parqueo (placas y días) y lo que hay que llevar (el gafete,
+  llegar con tiempo por el tiempo de espera de las bases, la ropa de cama, la
+  placa en la entrada del parqueo). `metropolitano_previo_tomar()` decide
+  cuándo y marca `previo_enviado_en` (de a 20); `metropolitano-correo` lo
+  manda en su vuelta de cada 10 minutos (`correoPrevio()` de correo.ts). **El
+  horario es una sola copia**: el de `js/metropolitano-reglas.js` (`HORARIOS`);
+  la Edge Function no puede leer `js/`, así que
+  `herramientas/metropolitano-horarios-ts.js` lo copia a
+  `_compartido/metropolitano-horarios.ts` (no se edita a mano;
+  `verificar-metropolitano.js` lo vuelve a armar y lo compara). Si cambia el
+  horario, se corre ese script.
+- **El certificado de participación**: desde el **30 de diciembre**, en «Mi
+  inscripción», cada jugador con el pago verificado (o sin costo) tiene
+  «Certificado de participación (PDF)». Lo dibuja `js/metropolitano-certificado.js`
+  cada vez que se baja (no se guarda): su nombre, sus torneos, el torneo y la
+  sede, el logo de Ajedrez Integral al pie y la marca de agua
+  (`TablaImagen.marcar`); el PDF, `ReportePDF.deImagen`, como el diploma del
+  Centroamericano (que no sirve tal cual: depende de los datos de
+  chess-results y de la configuración de su página).
+- **La encuesta**: desde el 30 de diciembre, en «Mi inscripción» (el enlace
+  secreto del envío): la organización (obligatoria), la sede, el arbitraje,
+  los horarios, el hospedaje y la alimentación (si los usó), de 1 a 5, si
+  volvería y un comentario. Una respuesta por envío (`metropolitano_encuesta`,
+  sin acceso directo: la escriben `metropolitano_encuesta_responder()`, que
+  valida el enlace y cada respuesta, y se puede cambiar hasta el 15 de enero, y
+  la lee `metropolitano_encuesta_mia()`). La invitación sale sola el **30 de
+  diciembre desde las 18:00** (`metropolitano_encuesta_tomar()`,
+  `correoEncuesta()`), con el botón que abre la encuesta y la mención del
+  certificado. Administración ve los promedios, cuántos volverían y los
+  comentarios en `metropolitano-inscritos.html` («Encuesta de satisfacción»,
+  `metropolitano_encuesta_resultados()`).
+
+`verificar-metropolitano.js`: el horario generado igual al de las reglas, el
+correo del día antes (primera ronda con su día, hospedaje, parqueo, qué
+llevar), el de la encuesta, y «Mi inscripción» el 30 de diciembre (el
+certificado baja un PDF; la encuesta pide la organización y se manda con el
+enlace) y antes del 30 (sin certificado ni encuesta). El reloj de Playwright es
+del contexto entero, así que esas pruebas van en su propio contexto (si no,
+corre la fecha de las pruebas que siguen). Se rompieron a propósito la fecha
+del certificado y el hospedaje del correo, y saltaron. La migración se probó en
+una transacción deshecha (responder, cambiar la respuesta, los resultados).
+
 #### El invitado elige sus comidas
 
 Pedidos del dueño (28/11/2026): «que a todos los titulados que las bases dicen

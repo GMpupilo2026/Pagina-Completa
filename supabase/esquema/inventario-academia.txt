@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129051224
+# al-dia-con: 20261129054710
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -200,6 +200,7 @@ tabla  llamada_participacion  rls=true
 tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
 tabla  metropolitano_hospedaje  rls=true
@@ -2103,6 +2104,11 @@ columna  metropolitano_codigos.nota  text
 columna  metropolitano_codigos.porcentaje  integer
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_encuesta.cambiado  timestamp with time zone
+columna  metropolitano_encuesta.comentario  text
+columna  metropolitano_encuesta.creado  timestamp with time zone
+columna  metropolitano_encuesta.envio  uuid
+columna  metropolitano_encuesta.respuestas  jsonb
 columna  metropolitano_enlaces.creado  timestamp with time zone
 columna  metropolitano_enlaces.inscripcion  uuid
 columna  metropolitano_enlaces.token  text
@@ -2159,6 +2165,7 @@ columna  metropolitano_inscripciones.elo_blitz  integer
 columna  metropolitano_inscripciones.elo_estandar  integer
 columna  metropolitano_inscripciones.elo_rapido  integer
 columna  metropolitano_inscripciones.emergencia  jsonb
+columna  metropolitano_inscripciones.encuesta_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.enlace_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.enlace_error  text
 columna  metropolitano_inscripciones.enlace_pedido_en  timestamp with time zone
@@ -2208,6 +2215,7 @@ columna  metropolitano_inscripciones.pendientes_aviso_en  timestamp with time zo
 columna  metropolitano_inscripciones.pendientes_recordatorios  integer
 columna  metropolitano_inscripciones.placa  text
 columna  metropolitano_inscripciones.placa2  text
+columna  metropolitano_inscripciones.previo_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.provincia  text
 columna  metropolitano_inscripciones.responsable  jsonb
 columna  metropolitano_inscripciones.revisado_en  timestamp with time zone
@@ -3975,6 +3983,10 @@ funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  metropolitano_drive_leer()  definer  anon=false  auth=false
+funcion  metropolitano_encuesta_mia(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_encuesta_responder(p_token text, p_respuestas jsonb, p_comentario text)  definer  anon=true  auth=true
+funcion  metropolitano_encuesta_resultados()  definer  anon=false  auth=true
+funcion  metropolitano_encuesta_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
@@ -4000,6 +4012,7 @@ funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
 funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_previo_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
@@ -5569,6 +5582,7 @@ indice  mensajes_casa  mensajes_casa_autor
 indice  mensajes_casa  mensajes_casa_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
