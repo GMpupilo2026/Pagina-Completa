@@ -38,6 +38,9 @@ window.MetroMiRonda = (function () {
       blancas: "Juegas con blancas", negras: "Juegas con negras", bye: "Esta ronda tienes bye (descansas).", rival: "Rival", resultado: "Resultado", puesto: (p, pts) => "Vas en el puesto " + p + " con " + pts + " puntos.",
       hora: (f, h) => conPunto("Empieza el " + f + " a las " + h), actualizado: (h) => conPunto("Actualizado a las " + h) + " Se vuelve a leer cada minuto.", viejo: "chess-results no contesta: esto es lo último que se leyó.",
       verTodo: "Ver la ronda completa en chess-results →", sinElo: "sin Elo",
+      pqTitulo: "Parqueo", pqSi: "✓ SÍ TIENE PARQUEO", pqPlaca: (p) => "Placa " + p, pqPlacas: (a, b) => "Placas " + a + " o " + b, pqUno: "Un solo espacio: entra un vehículo a la vez.",
+      pqDias: (d) => "Días: " + d, pqHoySi: "✓ Hoy es uno de sus días de parqueo.", pqHoyNo: "⚠ Hoy no es uno de sus días de parqueo.",
+      pqNota: "La entrada se anota en la acreditación, con la lista de la organización.",
     },
     en: {
       ficha: "My round and my board", fichaTexto: "The QR code on your badge brings you here: your board, your colour and your opponent each round, up to date with chess-results.", fichaAccion: "Find my board →",
@@ -50,6 +53,9 @@ window.MetroMiRonda = (function () {
       blancas: "You play White", negras: "You play Black", bye: "You have a bye this round (you rest).", rival: "Opponent", resultado: "Result", puesto: (p, pts) => "You are in place " + p + " with " + pts + " points.",
       hora: (f, h) => "Starts on " + f + " at " + h + ".", actualizado: (h) => "Updated at " + h + ". It is read again every minute.", viejo: "chess-results is not answering: this is the last thing that was read.",
       verTodo: "See the whole round on chess-results →", sinElo: "unrated",
+      pqTitulo: "Parking", pqSi: "✓ PARKING: YES", pqPlaca: (p) => "Plate " + p, pqPlacas: (a, b) => "Plates " + a + " or " + b, pqUno: "One space only: one vehicle at a time.",
+      pqDias: (d) => "Days: " + d, pqHoySi: "✓ Today is one of their parking days.", pqHoyNo: "⚠ Today is not one of their parking days.",
+      pqNota: "The entry is recorded at accreditation, with the organisers’ list.",
     },
     fr: {
       ficha: "Ma ronde et ma table", fichaTexto: "Le QR de votre badge vous amène ici : votre table, votre couleur et votre adversaire à chaque ronde, à jour avec chess-results.", fichaAccion: "Trouver ma table →",
@@ -62,6 +68,9 @@ window.MetroMiRonda = (function () {
       blancas: "Vous jouez les Blancs", negras: "Vous jouez les Noirs", bye: "Vous êtes exempt cette ronde (bye).", rival: "Adversaire", resultado: "Résultat", puesto: (p, pts) => "Vous êtes à la place " + p + " avec " + pts + " points.",
       hora: (f, h) => "Commence le " + f + " à " + h + ".", actualizado: (h) => "Mis à jour à " + h + ". Relu chaque minute.", viejo: "chess-results ne répond pas : voici la dernière lecture.",
       verTodo: "Voir toute la ronde sur chess-results →", sinElo: "sans Elo",
+      pqTitulo: "Parking", pqSi: "✓ PARKING : OUI", pqPlaca: (p) => "Plaque " + p, pqPlacas: (a, b) => "Plaques " + a + " ou " + b, pqUno: "Une seule place : un véhicule à la fois.",
+      pqDias: (d) => "Jours : " + d, pqHoySi: "✓ Aujourd’hui est l’un de ses jours de parking.", pqHoyNo: "⚠ Aujourd’hui n’est pas l’un de ses jours de parking.",
+      pqNota: "L’entrée est enregistrée à l’accréditation, avec la liste des organisateurs.",
     },
   };
 
@@ -70,6 +79,9 @@ window.MetroMiRonda = (function () {
   // `suyos`: los torneos del jugador según el QR (["A", "BLITZ"]), para decirle
   // la fecha de SU ronda 1 mientras su torneo no está en chess-results.
   let idioma = "es", nombre = "", elegido = null, suyos = [], temporizador = null, pidiendo = 0;
+  // El parqueo que trae el QR ({ placas, dias }), o null. No se guarda en el
+  // aparato: lo dice el QR que se acaba de escanear, nada más.
+  let parqueo = null;
   const CLAVES = ["A", "B", "U14", "BLITZ"];
   const soloClaves = (l) => [...new Set((Array.isArray(l) ? l : []).map((k) => String(k).toUpperCase()).filter((k) => CLAVES.includes(k)))];
   const t = () => TX[idioma] || TX.es;
@@ -143,7 +155,8 @@ window.MetroMiRonda = (function () {
     const ayuda = el("p", "text-sm"); ayuda.id = "mi-ronda-ayuda";
     const res = el("div", "space-y-4"); res.id = "mi-ronda-resultado"; res.setAttribute("aria-live", "polite");
     const pie = el("p", "text-xs"); pie.id = "mi-ronda-pie";
-    cu.append(f, ayuda, res, pie);
+    const pq = el("div"); pq.id = "mi-ronda-parqueo";
+    cu.append(pq, f, ayuda, res, pie);
     d.append(cab, cu);
     document.querySelector("main").append(d);
     f.addEventListener("submit", (ev) => { ev.preventDefault(); const otro = inp.value.trim(); if (clave(otro) !== clave(nombre)) suyos = []; nombre = otro; elegido = null; guardar(); consultar(); });
@@ -160,6 +173,64 @@ window.MetroMiRonda = (function () {
     $("mi-ronda-buscar").textContent = t().buscar;
     $("mi-ronda-ayuda").textContent = t().ayuda;
     $("mi-ronda-nombre").value = nombre;
+  }
+
+  /* ---------- el parqueo del QR ---------- */
+  // Un recuadro verde y grande, para que quien cuida la entrada lo vea de un
+  // vistazo: «SÍ TIENE PARQUEO», la placa en letra grande, sus días y si hoy
+  // es uno de ellos. Ver «El QR del gafete dice si tiene parqueo».
+  function cajaParqueo() {
+    const T = t();
+    const c = el("section", "metro-parqueo"); c.setAttribute("role", "status");
+    c.append(el("p", "metro-parqueo-si", T.pqSi));
+    const [a, b] = parqueo.placas;
+    c.append(el("p", "metro-parqueo-placa", b ? T.pqPlacas(a, b) : T.pqPlaca(a)));
+    if (b) c.append(el("p", "", T.pqUno));
+    if (parqueo.dias.length) {
+      c.append(el("p", "font-semibold", T.pqDias(parqueo.dias.map((d) => new Date(d + "T12:00:00-06:00").toLocaleDateString(LOCALES[idioma], { weekday: "short", day: "numeric", timeZone: "America/Costa_Rica" })).join(", "))));
+      const hoy = window.HoraCR ? window.HoraCR.hoy() : "";
+      if (R() && R().DIAS_PARQUEO.includes(hoy)) c.append(el("p", "metro-parqueo-hoy", parqueo.dias.includes(hoy) ? T.pqHoySi : T.pqHoyNo));
+    }
+    c.append(el("p", "text-sm", T.pqNota));
+    return c;
+  }
+  function pintarParqueo() {
+    for (const id of ["mi-ronda-parqueo", "mi-parqueo-cuerpo"]) {
+      const caja = $(id);
+      if (!caja) continue;
+      caja.textContent = "";
+      if (parqueo) caja.append(cajaParqueo());
+    }
+  }
+  // Lo que trae el QR: «&p=ABC123,MOT456» y «&d=26,27» (días de diciembre).
+  function parqueoDe(params) {
+    const placas = String(params.p || "").split(",").map((x) => x.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)).filter(Boolean).slice(0, 2);
+    if (!placas.length) return null;
+    const todos = R() ? R().DIAS_PARQUEO : [];
+    const dias = String(params.d || "").split(",").map((n) => todos.find((d) => Number(d.slice(8)) === Number(n))).filter(Boolean);
+    return { placas, dias: [...new Set(dias)].sort() };
+  }
+
+  // La ventanita de quien no juega y trae parqueo (#parqueo=<nombre>&p=…).
+  function abrirParqueo(quien) {
+    if (!$("mi-parqueo")) {
+      const d = el("dialog", "metro-ventana"); d.id = "mi-parqueo"; d.setAttribute("aria-labelledby", "mi-parqueo-titulo"); d.setAttribute("data-no-traducir", "");
+      const cab = el("div", "metro-ventana-cabeza"); const h2 = el("h2"); h2.id = "mi-parqueo-titulo";
+      const b = el("button", "metro-boton"); b.type = "button"; b.dataset.cerrar = ""; b.id = "mi-parqueo-cerrar";
+      cab.append(h2, b);
+      const cu = el("div", "metro-ventana-cuerpo space-y-4");
+      const n = el("p", "text-xl font-bold"); n.id = "mi-parqueo-nombre";
+      const caja = el("div"); caja.id = "mi-parqueo-cuerpo";
+      cu.append(n, caja); d.append(cab, cu);
+      document.querySelector("main").append(d);
+    }
+    $("mi-parqueo-titulo").textContent = "🚗 " + t().pqTitulo;
+    $("mi-parqueo-cerrar").textContent = t().cerrar;
+    if (quien != null) $("mi-parqueo-nombre").textContent = quien;
+    pintarParqueo();
+    const d = $("mi-parqueo");
+    if (!d.open) d.showModal();
+    history.replaceState(null, "", location.pathname + location.search);
   }
 
   const horaCorta = (x) => new Date(x).toLocaleTimeString(LOCALES[idioma], { hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" });
@@ -249,7 +320,9 @@ window.MetroMiRonda = (function () {
   function abrir(desdeQr, porDireccion, torneosQr) {
     armar();
     if (desdeQr != null) { nombre = desdeQr; elegido = null; suyos = soloClaves(torneosQr); guardar(); }
+    else parqueo = null;
     textosFijos();
+    pintarParqueo();
     const d = $("mi-ronda");
     if (!d.open) d.showModal();
     if (porDireccion) history.replaceState(null, "", location.pathname + location.search + "#mi-ronda");
@@ -263,13 +336,19 @@ window.MetroMiRonda = (function () {
 
   // La dirección del QR: «mi-ronda», «mi-ronda=<nombre>» o, desde el
   // 28/11, «mi-ronda=<nombre>&t=A,BLITZ» (sus torneos; el nombre va con
-  // encodeURIComponent, así que un «&» suyo nunca corta).
+  // encodeURIComponent, así que un «&» suyo nunca corta). Desde el 29/11,
+  // con parqueo, además «&p=ABC123,MOT456&d=26,27»; y quien no juega y tiene
+  // parqueo, «parqueo=<nombre>&p=…&d=…».
   function deDireccion(id) {
-    const m = /^mi-ronda(?:=([^&]*)(?:&t=([A-Za-z0-9,]*))?)?$/.exec(id || "");
+    const m = /^(mi-ronda|parqueo)(?:=([^&]*)((?:&[a-z]=[A-Za-z0-9,]*)*))?$/.exec(id || "");
     if (!m) return false;
     let n = null;
-    if (m[1] != null) { try { n = decodeURIComponent(m[1]).slice(0, 80).trim(); } catch (e) { n = null; } }
-    abrir(n, true, m[2] ? m[2].split(",") : []);
+    if (m[2] != null) { try { n = decodeURIComponent(m[2]).slice(0, 80).trim(); } catch (e) { n = null; } }
+    const params = {};
+    (m[3] || "").split("&").filter(Boolean).forEach((kv) => { const [k, v] = kv.split("="); params[k] = v; });
+    parqueo = parqueoDe(params);
+    if (m[1] === "parqueo") { if (!parqueo) return false; abrirParqueo(n); return true; }
+    abrir(n, true, params.t ? params.t.split(",") : []);
     return true;
   }
 
@@ -285,6 +364,8 @@ window.MetroMiRonda = (function () {
       cajaFicha.append(a);
     }
     if ($("mi-ronda")) { textosFijos(); if ($("mi-ronda").open) consultar(); }
+    if ($("mi-parqueo")) { $("mi-parqueo-titulo").textContent = "🚗 " + t().pqTitulo; $("mi-parqueo-cerrar").textContent = t().cerrar; }
+    pintarParqueo();
   }
 
   recordar();
