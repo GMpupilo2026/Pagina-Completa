@@ -81,9 +81,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /placa BCD123 o el de placa MOT456 \(un solo espacio: entra un vehículo a la vez\), los días 26 de diciembre, 28 de diciembre\./.test(cs[0].texto), cs[0].texto);
   cierto("correo: la jugadora trae su enlace a «Mi ronda y mi mesa», el mismo del QR del gafete", cs[1].texto.includes("https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana")
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
-  const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
+  const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
     && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /La ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+  const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
+  cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
+    && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
     && /<table[^>]*>\s*<tr><td style="background:#102a43/.test(sola[0].html));
@@ -122,6 +125,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /placa XYZ111, los días 29 de diciembre, 30 de diciembre/.test(soloPq.texto) && !/gafete/.test(soloPq.html) && /se busca tu placa/.test(soloPq.html), soloPq.texto);
   cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
     /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
+  cierto("correo: al árbitro le recuerda que el almuerzo lo da la organización", /Almuerzo: Lo da la organización todos los días del torneo, sin costo/.test(C.correosDeEnvio([{ id: "f2", numero: 19, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", monto_usd: 0 }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
 }
 // Las carpetas del Drive: el mismo código de la Edge Function metropolitano-drive.
@@ -440,7 +444,8 @@ const FILAS_FIDE = [
     await gm.locator("[data-buscar]").fill("3500123");
     await gm.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     cierto("un GM no ve hospedaje ni alimentación: se los da la organización",
-      await gm.locator("[data-caja-titulado]").isVisible() && /hospedaje y la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
+      await gm.locator("[data-caja-titulado]").isVisible() && /el parqueo ni la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
+      && await gm.locator("[data-tit-hosp]").isVisible()
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
     cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, y se le dice que no hay transporte",
       await gm.locator('[data-c="medio"]').isVisible() && await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible()
@@ -457,6 +462,7 @@ const FILAS_FIDE = [
     await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
+    await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
     await gm.locator('[data-c="acepta_hospedaje"]').check();
     await gm.locator("[data-foto]").setInputFiles(FOTO);
     await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
@@ -487,6 +493,13 @@ const FILAS_FIDE = [
     const im = tarjeta(s4.p, 0);
     await llenar(im, { nombre: "Luis", apellidos: "Brenes Arias" });
     await im.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("al invitado se le pregunta si necesita hospedaje, y hasta que responda no se le piden días ni condiciones", await im.locator("[data-tit-hosp]").isVisible()
+      && !(await im.locator('[data-c="llegada"]').isVisible()) && !(await im.locator("[data-caja-condiciones]").isVisible()));
+    await im.locator('input[name="p1-tit-hosp"][value="no"]').check();
+    cierto("si se queda en otro lado, no ve los días ni las condiciones del hospedaje, y se le dice que el parqueo y la alimentación no los paga",
+      !(await im.locator('[data-c="llegada"]').isVisible()) && !(await im.locator("[data-caja-condiciones]").isVisible())
+      && /no paga la inscripción, el parqueo ni la alimentación/.test(await im.locator("[data-caja-titulado]").textContent()));
+    await im.locator('input[name="p1-tit-hosp"][value="si"]').check();
     cierto("un IM de Costa Rica ve los días de llegada y de salida del Estadio Nacional, sin cómo llega, vuelo ni documentos",
       await im.locator("[data-caja-titulado]").isVisible() && await im.locator('[data-c="llegada"]').isVisible() && await im.locator('[data-c="salida"]').isVisible()
       && /llegada al Estadio Nacional/.test(await im.locator("[data-caja-viaje]").textContent())
@@ -516,6 +529,31 @@ const FILAS_FIDE = [
     cierto("se manda con sus días, sin vuelo, y con su foto para el gafete", xi.origen === "cr" && xi.viaje && xi.viaje.llegada === "2026-12-25" && xi.viaje.salida === "2026-12-30"
       && xi.viaje.vuelo === "" && xi.viaje.traslado === false && xi.hospedaje === false && !!xi.foto && xi.acepta_hospedaje === true, xi);
 
+    /* ----- Un IM de Costa Rica que se queda en otro lado ----- */
+    const s4b = await abrir();
+    const im2 = tarjeta(s4b.p, 0);
+    await llenar(im2, { nombre: "Luis", apellidos: "Brenes Arias" });
+    await im2.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await im2.locator('input[name="p1-tit-hosp"][value="no"]').check();
+    await im2.locator('[data-c="provincia"]').selectOption("Cartago");
+    await im2.locator('[data-c="canton"]').selectOption("Cartago");
+    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await im2.locator('input[name="p1-clasico"][value="A"]').check();
+    await im2.locator("[data-foto]").setInputFiles(FOTO);
+    await s4b.p.check("#acepta-reglamento"); await s4b.p.check("#acepta-seguro"); await s4b.p.check("#acepta-datos");
+    await s4b.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
+    await s4b.p.click("#revisar");
+    await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
+      && /Sin costo: la da la organización/.test(await s4b.p.textContent("#resumen-personas")), await s4b.p.textContent("#resumen-personas"));
+    await s4b.p.check("#confirmo");
+    await s4b.p.click("#enviar");
+    await s4b.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const xi2 = s4b.anotado.enviado.personas[0];
+    cierto("y se manda diciendo que no se hospeda, sin días y sin aceptar las condiciones", xi2.tit_hospedaje === false && xi2.viaje === null && xi2.acepta_hospedaje === false && xi2.hospedaje === false, xi2);
+    igual("sin errores con el invitado que no se hospeda", s4b.anotado.errores, []);
+    await s4b.p.close();
+
     /* ----- El parqueo: se pide con la placa y se paga con la inscripción ----- */
     // (en una página recién abierta, cuando ya contestó la base: lleno, no se ofrece)
     const s0p = await ctx.newPage();
@@ -537,15 +575,16 @@ const FILAS_FIDE = [
       await pq.locator("[data-caja-parqueo]").textContent());
     igual("cuánto cuesta en dólares: días × ₡1 500 / 460, como en la base", [R.parqueoUsd(1, 1500), R.parqueoUsd(2, 1500), R.parqueoUsd(5, 1500)], [3.26, 6.52, 16.3]);
     igual("los días del parqueo son los del torneo", R.DIAS_PARQUEO, ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]);
-    await llenar(pq, { nombre: "Luis", apellidos: "Brenes Arias" });
-    await pq.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await pq.locator('[data-c="provincia"]').selectOption("Cartago");
-    await pq.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(pq, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000", llegada: "2026-12-25", salida: "2026-12-30" });
-    await pq.locator('input[name="p1-clasico"][value="A"]').check();
-    await pq.locator("[data-foto]").setInputFiles(FOTO);
+    const pInv = R.precio({ rol: "jugador", titulo: "GM", torneos: ["A"], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000, placa: "ABC123" });
+    cierto("al invitado (GM, IM o WGM) el parqueo no se le cobra, tampoco en colones, y la línea lo dice", pInv.usd === 0 && pInv.crc === 0
+      && pInv.lineas.some((l) => /^Parqueo, 2 días \(placa ABC123\) \(sin costo por título GM\)$/.test(l.texto) && l.usd === 0), pInv);
+    const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
+    cierto("pero el IM que viene de árbitro sí paga su parqueo", pArb.usd === 6.52 && pArb.crc === 3000, pArb);
+    // Un entrenador: no paga inscripción y el parqueo sí se le cobra (al invitado titulado, no).
+    await pq.locator("[data-rol]").selectOption("entrenador");
+    await pq.locator("[data-rol]").dispatchEvent("change");
+    await llenar(pq, { nombre: "Luis", apellidos: "Brenes Arias", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111" });
     await pq.locator('[data-c="parqueo"]').check();
-    await pq.locator('[data-c="acepta_hospedaje"]').check();
     const diasParq = await pq.locator("[data-parqueo-dia]").evaluateAll((xs) => xs.map((x) => [x.value, x.disabled]));
     igual("al marcarlo pide los días del torneo, y el día lleno no se puede marcar", diasParq,
       [["2026-12-26", false], ["2026-12-27", true], ["2026-12-28", false], ["2026-12-29", false], ["2026-12-30", false]]);
@@ -554,13 +593,12 @@ const FILAS_FIDE = [
     cierto("pide la placa y deja una segunda placa, opcional", await pq.locator('[data-c="placa"]').isVisible() && await pq.locator('[data-c="placa2"]').isVisible()
       && /un solo espacio por día: entra un vehículo a la vez/i.test(await pq.locator("[data-caja-placa]").textContent()));
     await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
-    await s5.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s5.p.click("#revisar");
     cierto("sin días ni placa no avanza, y dice las dos cosas", /días usa el parqueo/.test(await s5.p.textContent("#errores-lista")) && /placa del vehículo/.test(await s5.p.textContent("#errores-lista")), await s5.p.textContent("#errores-lista"));
     await pq.locator('[data-parqueo-dia][value="2026-12-26"]').check();
     await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
     await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
-    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el IM no paga la inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
+    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el entrenador no paga inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
       /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
       && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
     // Con algo que cobrar, ya se paga.
@@ -640,7 +678,11 @@ const FILAS_FIDE = [
       await verSp('[data-c="telefono"]') && await verSp('[data-c="correo"]') && !(await verSp('[data-c="documento"]')) && !(await verSp("[data-foto]"))
       && !(await verSp("[data-bloque-fide]")) && !(await tp.locator('[aria-label="¿De dónde viene?"]').evaluate((x) => x.checkVisibility())) && !(await verSp("[data-caja-hosp-alim]")) && !(await verSp("[data-bloque-torneos]")));
     cierto("y el parqueo ya pedido: los días y las placas a la vista", await verSp("[data-parqueo-dia]") && await verSp('[data-c="placa"]') && await verSp('[data-c="placa2"]') && !(await verSp('[data-c="parqueo"]')));
-    cierto("de las casillas del final, solo la de los datos", await verSp("#acepta-datos") && !(await verSp("#acepta-reglamento")) && !(await verSp("#acepta-seguro")));
+    cierto("de las casillas del final, la de las condiciones del parqueo y la de los datos", await verSp("#acepta-parqueo") && await verSp("#acepta-datos")
+      && !(await verSp("#acepta-reglamento")) && !(await verSp("#acepta-seguro")));
+    cierto("las condiciones dicen que cuide sus pertenencias y que la organización no responde por robos, pérdidas ni daños",
+      /Cuido mis pertenencias/.test(await sp.p.textContent("[data-solo-parqueo] label")) && /no lo custodia ni lo vigila/.test(await sp.p.textContent("#acepta-parqueo-texto"))
+      && /robos, pérdidas o daños al vehículo/.test(await sp.p.textContent("#acepta-parqueo-texto")));
     cierto("el teléfono de quien no dice de dónde viene trae el código de Costa Rica, y se puede buscar otro", /Costa Rica \(\+506\)/.test(await tp.locator('[data-c="tel_pais"]').inputValue()));
     await llenar(tp, { nombre: "Marta", apellidos: "Quesada Solís", correo: "marta@ejemplo.com", telefono: "8888 2222", placa: "xyz-111" });
     await tp.locator('[data-parqueo-dia][value="2026-12-29"]').check();
@@ -650,8 +692,12 @@ const FILAS_FIDE = [
     cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
     await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await sp.p.click("#revisar");
-    cierto("sin aceptar los datos no avanza", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    cierto("sin aceptar las condiciones del parqueo ni los datos no avanza, y dice las dos", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista"))
+      && /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
     await sp.p.check("#acepta-datos");
+    await sp.p.click("#revisar");
+    cierto("con los datos pero sin las condiciones del parqueo, tampoco", /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.check("#acepta-parqueo");
     await sp.p.click("#revisar");
     await sp.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
     cierto("pasa a la revisión, sin gafete", (await sp.p.locator("#resumen-personas canvas").count()) === 0 || !(await sp.p.locator("#resumen-personas canvas").first().evaluate((c) => c.width > 100)), await sp.p.textContent("#msg"));
@@ -659,10 +705,10 @@ const FILAS_FIDE = [
     await sp.p.click("#enviar");
     await sp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const ep = sp.anotado.enviado, xpq = ep.personas[0];
-    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, y solo la casilla de los datos",
+    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
       ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
       && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
-      && ep.acepta_seguro === false && ep.pago_metodo === "sinpe" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
     cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
     igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
     await sp.p.close();
@@ -687,7 +733,7 @@ const FILAS_FIDE = [
     };
     cierto("quien compra solo el parqueo también ve la casilla del código", await tc.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility()));
     await aplicar("met-ins1-aaaa", "la inscripción no tiene costo");
-    await cp.p.check("#acepta-datos");
+    await cp.p.check("#acepta-datos"); await cp.p.check("#acepta-parqueo");
     await cp.p.click("#revisar");
     cierto("un código solo de la inscripción no le sirve a quien no se inscribe: lo dice y no avanza",
       /no le descuenta nada a lo que pide esta persona: es para la inscripción/.test(await cp.p.textContent("#errores-lista")) && /Total: ₡3\s?000/.test(await cp.p.textContent("#total")), await cp.p.textContent("#errores-lista"));
@@ -742,7 +788,8 @@ const FILAS_FIDE = [
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
       (await j.locator('[data-c="provincia"]').inputValue()) === "Heredia" && (await j.locator('[data-c="canton"]').inputValue()) === "Barva" && await j.locator('input[name="p3-hosp"][value="si"]').isChecked()
       && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
-    igual("y la emergencia la atiende el delegado", await j.locator('[data-c="emer_nombre"]').inputValue(), "Carlos Rojas Vega");
+    cierto("y la emergencia la atiende el delegado: a la persona del grupo no se le pide otro contacto", await j.locator("[data-emer-delegado]").isVisible()
+      && !(await j.locator('[data-c="emer_nombre"]').isVisible()));
     cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
@@ -784,6 +831,8 @@ const FILAS_FIDE = [
       && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
+    cierto("y la emergencia de la jugadora va con el nombre y el teléfono del delegado", ge && ge.personas[1].emergencia && ge.personas[1].emergencia.nombre === "Carlos Rojas Vega"
+      && ge.personas[1].emergencia.telefono === "+506 7000 0000" && ge.personas[1].emergencia.parentesco === "Delegado o encargado del grupo", ge && ge.personas[1].emergencia);
     cierto("y la factura va con los datos de Hacienda, la cédula sin guiones", ge && ge.factura && ge.factura.tipo === "juridica" && ge.factura.identificacion === "3002291916"
       && ge.factura.provincia === "Heredia" && ge.factura.distrito === "Heredia" && ge.factura.senas === "100 m norte del parque", ge && ge.factura);
     igual("se subieron tres fotos y un comprobante", g.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "foto", "foto", "comprobante"]);
@@ -944,6 +993,10 @@ const FILAS_FIDE = [
     await at.locator('[data-c="provincia"]').selectOption("San José"); await at.locator('[data-c="canton"]').selectOption("Escazú");
     await at.locator('input[name="p1-hosp"][value="si"]').check();
     await at.locator('[data-c="acepta_compartir"]').check(); await at.locator('[data-c="acepta_hospedaje"]').check();
+    if (!(await at.locator('[data-alim][value="no"]').isVisible())) await at.locator("[data-plegable-comidas] > summary").click();
+    await at.locator('[data-alim][value="no"]').check();
+    cierto("aunque no aparte comidas, el árbitro dice su dieta o alergias (almuerza con la organización)", await at.locator('[data-c="dieta"]').isVisible());
+    await llenar(at, { dieta: "Vegetariana, alergia al maní" });
     await at.locator("[data-foto]").setInputFiles(FOTO);
     await ar.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     await ar.p.check("#acepta-reglamento"); await ar.p.check("#acepta-seguro"); await ar.p.check("#acepta-datos");
@@ -953,8 +1006,11 @@ const FILAS_FIDE = [
     await ar.p.click("#revisar");
     await ar.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     cierto("con otras noches sí pasa a la revisión", await ar.p.isVisible("#resumen"), await ar.p.textContent("#msg"));
+    cierto("el resumen del árbitro dice que el almuerzo lo da la organización, con su dieta", /Lo da la organización, sin costo · Vegetariana, alergia al maní/.test(await ar.p.textContent("#resumen-personas")),
+      await ar.p.textContent("#resumen-personas"));
     await ar.p.check("#confirmo"); await ar.p.click("#enviar");
     await ar.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    igual("y su dieta se manda aunque no aparte comidas", ar.anotado.enviado.personas[0].dieta, "Vegetariana, alergia al maní");
     igual("se manda como árbitro, sin torneos y con su hospedaje", [ar.anotado.enviado.personas[0].rol, ar.anotado.enviado.personas[0].torneos, ar.anotado.enviado.personas[0].hospedaje], ["arbitro", [], true]);
     cierto("al terminar, el enlace para corregir la inscripción (con el secreto detrás del #)", await ar.p.isVisible("#listo-enlace-caja")
       && /\/metropolitano-mi-inscripcion\.html#t=(cd){32}$/.test(await ar.p.getAttribute("#listo-enlace", "href")));
@@ -970,7 +1026,7 @@ const FILAS_FIDE = [
     const MENU = [
       { id: "a1111111-1111-4111-8111-111111111111", comida: "desayuno", nombre: "Gallo pinto", descripcion: "Con huevo y plátano", cocina: "Soda Tala", cocina_detalle: "Frente al estadio", precio_usd: 6.5, imagen: "menu/gallo.jpg" },
       { id: "a2222222-2222-4222-8222-222222222222", comida: "desayuno", nombre: "Gallo pinto", descripcion: null, cocina: "Doña Rosa", cocina_detalle: null, precio_usd: 6, imagen: null },
-      { id: "a3333333-3333-4333-8333-333333333333", comida: "almuerzo", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
+      { id: "a3333333-3333-4333-8333-333333333333", comida: "cena", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
     ];
     const mn = await abrir(null, "?todo=1", null, null, MENU);
     await mn.p.route("**/storage/v1/object/public/metropolitano-menu/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(FOTO) }));
@@ -978,6 +1034,9 @@ const FILAS_FIDE = [
     await tm.locator("[data-rol]").selectOption("arbitro");
     await tm.locator('input[name="p1-fide"][value="no"]').check();
     await tm.locator("[data-plegable-comidas] > summary").click();
+    cierto("al árbitro se le avisa que el almuerzo se lo da la organización y se le pregunta si quiere apartar desayunos o cenas, con su dieta o alergias a la vista",
+      await tm.locator("[data-alim-arbitro]").isVisible() && /el almuerzo se lo da la organización/.test(await tm.locator("[data-alim-arbitro]").textContent())
+      && /¿Quiere apartar desayunos o cenas\?/.test(await tm.locator("[data-caja-alim-pregunta] legend").textContent()) && await tm.locator('[data-c="dieta"]').isVisible());
     igual("la pregunta tiene tres respuestas: sí, aún no lo sé y no", await tm.locator("[data-alim]").evaluateAll((xs) => xs.map((x) => x.value)), ["si", "tal_vez", "no"]);
     await tm.locator('[data-alim][value="tal_vez"]').check();
     cierto("con «Aún no lo sé» se pregunta si quiere ver las opciones y sus precios, y todavía no se muestran",
@@ -1001,10 +1060,12 @@ const FILAS_FIDE = [
     await tm.locator('[data-alim-ver-op][value="no"]').check();
     cierto("con «Por ahora no» se esconden y se sigue", (await tm.locator("[data-menus] .metro-plato").count()) === 0);
     await tm.locator('[data-alim][value="si"]').check();
-    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|almuerzo"]').check();
+    cierto("y en la cuadrícula del árbitro no está el almuerzo: solo desayunos y cenas", (await tm.locator('[data-celda="2026-12-26|almuerzo"]').count()) === 1
+      && !(await tm.locator('[data-celda="2026-12-26|almuerzo"]').isVisible()) && await tm.locator('[data-celda="2026-12-26|cena"]').isVisible());
+    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|cena"]').check();
     igual("con «Sí», cada día y tiempo marcado con menú trae su lista para elegir el plato de ese día",
       await tm.locator("[data-plato-celda]:not([hidden])").evaluateAll((xs) => xs.map((x) => x.dataset.platoCelda + ":" + [...x.options].map((o) => o.value.slice(0, 2)).filter(Boolean).join(","))),
-      ["2026-12-26|desayuno:a1,a2", "2026-12-26|almuerzo:a3", "2026-12-27|desayuno:a1,a2"]);
+      ["2026-12-26|desayuno:a1,a2", "2026-12-26|cena:a3", "2026-12-27|desayuno:a1,a2"]);
     cierto("y los menús se ven para mirar (con foto, quién prepara y precio), sin elegir ahí", (await tm.locator("[data-menus] .metro-plato").count()) === 2 && (await tm.locator("[data-menus] input").count()) === 0);
     await llenar(tm, { nombre: "Rosa", apellidos: "Vega Mora", nacimiento: "1980-04-04", sexo: "f", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", emer_nombre: "Luis Vega", emer_telefono: "88880000" });
     await tm.locator('[data-c="provincia"]').selectOption("San José"); await tm.locator('[data-c="canton"]').selectOption("Escazú");
@@ -1013,10 +1074,10 @@ const FILAS_FIDE = [
     await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
     await mn.p.click("#revisar");
     const faltaPlato = (await mn.p.textContent("#msg")) + " " + (await mn.p.textContent("#errores"));
-    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato del almuerzo del /.test(faltaPlato)
+    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato de la cena del /.test(faltaPlato)
       && (faltaPlato.match(/Elige el plato del desayuno del /g) || []).length >= 2, faltaPlato);
     const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
-    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|almuerzo", MENU[2].id);
+    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|cena", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
     cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
       && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
@@ -1028,13 +1089,13 @@ const FILAS_FIDE = [
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
     cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
-      && /26 dic.*: desayuno, almuerzo/.test(resMenu), await mn.p.textContent("#msg"));
+      && /26 dic.*: desayuno, cena/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const em = mn.anotado.enviado.personas[0];
     igual("se manda la respuesta y, día por día, cada tiempo con su plato (la base recalcula el monto)",
       [em.alimentacion, em.comidas, em.comidas_desde, em.comidas_hasta, em.comidas_dias, em.menu, em.tal_vez],
-      ["si", ["desayuno", "almuerzo"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "almuerzo", menu: MENU[2].id }], null, null]);
+      ["si", ["desayuno", "cena"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "cena", menu: MENU[2].id }], null, null]);
     igual("sin errores en la inscripción con menú", mn.anotado.errores, []);
     await mn.p.close();
     // «Aún no lo sé» se manda sin costo, con lo que podría necesitar.
