@@ -61,7 +61,7 @@ window.InscripcionMetroEN = {
     "AV 123, 14:30": "AV 123, 14:30",
     "Abrir": "Open",
     "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale": "Accepted: the door closes at 10:30 p.m. and nobody enters or leaves after that",
-    "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale; trae la ropa de cama (no hay sábanas ni cortinas)": "Accepted: the door closes at 10:30 p.m. and nobody enters or leaves after that; they bring bedding (there are no sheets or curtains)",
+    "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale; trae su propia ropa de cama (la organización da solo la cama: no da sábanas, almohada, cobija ni toalla)": "Accepted: the door closes at 10:30 p.m. and nobody enters or leaves after that; they bring their own bedding (the organisers provide only the bed: no sheets, pillow, blanket or towel)",
     "Acepto que estos datos se usen para organizar el torneo y tramitar el ID FIDE de quien no lo tiene, según la": "I agree that this data is used to organise the tournament and to request the FIDE ID of anyone who does not have one, under the",
     "Acepto que la habitación es compartida y que puede tocarme compartirla con otras personas que asigne la organización.": "I accept that the room is shared and that I may share it with other people assigned by the organisers.",
     "Acompañante": "Companion",
