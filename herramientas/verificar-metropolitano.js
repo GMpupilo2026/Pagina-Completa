@@ -906,6 +906,12 @@ const FILAS_FIDE = [
       && ge.factura.provincia === "Heredia" && ge.factura.distrito === "Heredia" && ge.factura.senas === "100 m norte del parque", ge && ge.factura);
     igual("se subieron tres fotos y un comprobante", g.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "foto", "foto", "comprobante"]);
     cierto("dice el código de cada uno", /MET-0012 — Carlos Rojas Vega/.test(await g.p.textContent("#listo-codigos")) && /MET-0014 — Pedro Solano/.test(await g.p.textContent("#listo-codigos")));
+    // La inscripción en PDF (pedido del dueño, 29/11/2026): con la delegación, los códigos y la marca de agua; sin el enlace secreto.
+    const [bajada] = await Promise.all([g.p.waitForEvent("download", { timeout: 15000 }), g.p.click("#bajar-inscripcion")]);
+    const pdfIns = fs.readFileSync(await bajada.path()).toString("latin1");
+    cierto("«Descargar la inscripción» baja un PDF con la delegación, cada código y el total, con la marca de agua y sin el enlace para corregir",
+      pdfIns.startsWith("%PDF") && /Club Ajedrez Heredia/.test(pdfIns) && /MET-0012/.test(pdfIns) && /MET-0014/.test(pdfIns) && /50\.85/.test(pdfIns) && /\/SMask/.test(pdfIns) && !/#t=/.test(pdfIns)
+      && /^Inscripcion Metropolitano 2026 - Club Ajedrez Heredia\.pdf$/.test(bajada.suggestedFilename()), bajada.suggestedFilename());
     const [dg] = await Promise.all([g.p.waitForEvent("download"), g.p.click("#bajar-gafete")]);
     const pdfg = fs.readFileSync(await dg.path()).toString("latin1");
     igual("los gafetes del grupo salen en un solo PDF (frente y dorso de cada uno)", (pdfg.match(/\/Type \/Page\b/g) || []).length, 6);
