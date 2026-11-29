@@ -27,6 +27,8 @@ const CHROME = process.env.CHROME_PATH || "/opt/pw-browsers/chromium-1194/chrome
 const BASE = process.env.BASE_URL || process.env.BASE || "http://localhost:8777";
 const TOKEN = "cd".repeat(32);
 const MIGRACION = "supabase/migraciones/20261125040856_metropolitano_vista_federacion.sql";
+// La que le sumó las esperas y los bloqueos (y la volvió a definir entera).
+const MIGRACION_SEGUIMIENTO = "supabase/migraciones/20261129060043_metropolitano_checklist_seguimiento.sql";
 
 let fallos = 0;
 const mal = (m, d) => { console.log("  ✗ " + m + (d ? "\n      " + String(d).slice(0, 400) : "")); fallos += 1; };
@@ -51,6 +53,12 @@ function laBase() {
   ok(!/\bnota\b|metropolitano_tareas_historial|externo_detalle,|'token'/.test(av.replace(/when 'otros' then coalesce\(t\.externo_detalle, 'Otros'\)/, "")),
     "la vista no devuelve las notas, el historial ni el token");
   ok(/where t\.activa/.test(av), "y solo las tareas activas");
+  const sql2 = fs.readFileSync(path.join(RAIZ, MIGRACION_SEGUIMIENTO), "utf8");
+  const a2 = sql2.indexOf("function public.metropolitano_org_avance(");
+  const av2 = sql2.slice(a2, sql2.indexOf("$$;", a2)).replace(/^\s*--.*$/gm, "");
+  ok(a2 > 0 && /'espera_de'/.test(av2) && /'bloqueada_por'/.test(av2), "la versión del 29/11 suma de quién se espera respuesta y qué la bloquea");
+  ok(!/\bnota\b|metropolitano_tareas_historial|monto|'token'/.test(av2), "y sigue sin las notas, el historial, los montos ni el token");
+  ok(!/to anon/.test(sql2), "esa migración no le abre nada nuevo a quien no tiene cuenta");
 }
 
 function elCodigo() {
@@ -78,9 +86,9 @@ const DATOS = () => {
     ok: true, para: "Federación <b>Central</b>", al_dia: hoy.toISOString(),
     tareas: [
       { seccion: "Dirección, acuerdos y dinero", titulo: "Acuerdo escrito con la FCA", detalle: "Quién cobra y quién paga.", para: dia(-2), hecho: false, hecho_en: null, hecho_por: null, responsable: "Karina Rojas", externo: null },
-      { seccion: "Dirección, acuerdos y dinero", titulo: "Abrir la cuenta del torneo", detalle: null, para: dia(3), hecho: false, hecho_en: null, hecho_por: null, responsable: null, externo: "Tesorería" },
+      { seccion: "Dirección, acuerdos y dinero", titulo: "Abrir la cuenta del torneo", detalle: null, para: dia(3), hecho: false, hecho_en: null, hecho_por: null, responsable: null, externo: "Tesorería", espera_de: "Banco Nacional", espera_volver: dia(2), bloqueada_por: [] },
       { seccion: "Sede", titulo: "Reservar el Estadio <script>window.__inyectado=1</script>", detalle: null, para: dia(-10), hecho: true, hecho_en: new Date(hoy.getTime() - 86400000).toISOString(), hecho_por: "Jean Quesada", responsable: "Jean Quesada", externo: null },
-      { seccion: "Sede", titulo: "Mesas y sillas", detalle: null, para: dia(30), hecho: false, hecho_en: null, hecho_por: null, responsable: null, externo: null },
+      { seccion: "Sede", titulo: "Mesas y sillas", detalle: null, para: dia(30), hecho: false, hecho_en: null, hecho_por: null, responsable: null, externo: null, espera_de: null, espera_volver: null, bloqueada_por: ["Acuerdo escrito con la FCA"] },
     ],
     recientes: [{ titulo: "Reservar el Estadio", quien: "Jean Quesada", en: new Date(hoy.getTime() - 86400000).toISOString() }],
   };
@@ -136,6 +144,15 @@ async function laPagina(browser) {
   ok(/Responsable: Karina Rojas/.test(todo) && /Le corresponde a: Tesorería/.test(todo) && /vencida hace 2 días/.test(todo) && /faltan 3 días/.test(todo), "responsable, encargado de afuera y urgencia escritos");
   ok(/Cumplida el [\s\S]{0,40}la marcó Jean Quesada/.test(todo) && /Lo último que se cumplió[\s\S]*Reservar el Estadio/.test(todo), "lo cumplido: cuándo y quién, y lo último que se cumplió");
   ok(!(await page.evaluate("window.__inyectado")), "un título con código se pinta como texto");
+  const ritmo = await page.textContent("#ritmo");
+  ok(/^Faltan 3 tareas en \d+ días: hay que cerrar [\d,]+ por día\. En los últimos 7 días se cerraron 1 \(0,1 por día\)/.test(ritmo), "el ritmo, con la misma cuenta que ve el equipo", ritmo);
+  ok(/⏳ Esperando a: Banco Nacional · volver a preguntar el/.test(todo) && /🔒 Bloqueada por: «Acuerdo escrito con la FCA»/.test(todo), "de quién se espera respuesta y qué la bloquea, escritos");
+  await page.click('[data-filtro="esperando"]');
+  const esperando = await page.$$eval(".mo-item .mo-titulo", (n) => n.map((e) => e.textContent));
+  await page.click('[data-filtro="bloqueadas"]');
+  const bloqueadas = await page.$$eval(".mo-item .mo-titulo", (n) => n.map((e) => e.textContent));
+  ok(esperando.join() === "Pendiente: Abrir la cuenta del torneo" && bloqueadas.join() === "Pendiente: Mesas y sillas", "los filtros «Esperando respuesta» y «Bloqueadas»", esperando.join() + " / " + bloqueadas.join());
+  await page.click('[data-filtro="todo"]');
   // Ningún control que cambie algo: ni casillas, ni selects, ni textareas, ni
   // botones fuera de los filtros (y el del tema del sitio).
   const controles = await page.$$eval("#app input:not([type=search]), #app select, #app textarea, #app button:not(.filtro), #app form", (n) => n.map((e) => e.outerHTML.slice(0, 80)));

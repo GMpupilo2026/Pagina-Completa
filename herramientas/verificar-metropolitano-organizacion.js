@@ -46,7 +46,12 @@ function cliente(yo) {
     { id: "sede-contrato", seccion: "Sede: Estadio Nacional", orden: 2110, titulo: "Contrato con el Estadio", detalle: "Fechas y montaje", para: "2026-11-27", plataforma: false, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: ${JSON.stringify(XSS)}, activa: true },
     { id: "sede-visita", seccion: "Sede: Estadio Nacional", orden: 2130, titulo: "Visita técnica", detalle: null, para: "2026-12-20", plataforma: false, responsable_id: "${JEAN}", hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true, externo: "admin_fca", externo_detalle: null },
     { id: "insc-camas", seccion: "Inscripciones", orden: 6550, titulo: "Poner las camas", detalle: null, para: "2026-12-01", plataforma: true, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true },
+    { id: "leg-poliza", seccion: "Inscripciones", orden: 6560, titulo: "Póliza del evento", detalle: null, para: "2026-12-10", plataforma: false, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true, pide_adjunto: true },
   ];
+  // La visita técnica depende del contrato (que no está hecho): está bloqueada.
+  let deps = [{ tarea_id: "sede-visita", depende_de: "sede-contrato" }];
+  let agenda = [];
+  const plantillas = [];
   const historial = [];
   let adjuntos = [];
   const archivos = {};   // el bucket: ruta -> dueño
@@ -64,6 +69,8 @@ function cliente(yo) {
     metropolitano_tarea_marcar({ p_id, p_hecho }) {
       if (!enEquipo(YO)) return mal("Solo el equipo organizador marca tareas.");
       const t = tareas.find((x) => x.id === p_id);
+      if (p_hecho && !t.hecho && t.pide_adjunto && !adjuntos.some((a) => a.tarea_id === p_id)) return mal("Esta tarea pide el documento: adjúntalo antes de marcarla como hecha.");
+      if (p_hecho) { t.espera_de = null; t.espera_volver = null; }
       if (t.hecho !== p_hecho) { t.hecho = p_hecho; t.hecho_por = p_hecho ? YO : null; t.hecho_en = p_hecho ? new Date().toISOString() : null; anotar(p_id, p_hecho ? "marco" : "desmarco"); }
       return bien(t);
     },
@@ -81,7 +88,13 @@ function cliente(yo) {
     },
     metropolitano_tarea_guardar({ p }) {
       if (!coordina(YO)) return mal("Solo quien coordina crea o cambia tareas.");
-      const t = { id: "nueva-" + nid, seccion: p.seccion, orden: 9000, titulo: p.titulo, detalle: p.detalle || null, para: p.para, plataforma: p.plataforma, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true };
+      if (p.id) {
+        const v = tareas.find((x) => x.id === p.id);
+        Object.assign(v, { seccion: p.seccion, titulo: p.titulo, detalle: p.detalle || null, para: p.para, plataforma: p.plataforma, activa: p.activa });
+        if (p.pide_adjunto !== undefined) v.pide_adjunto = !!p.pide_adjunto;
+        anotar(v.id, p.activa ? "edito" : "archivo", v.titulo); return bien(v);
+      }
+      const t = { id: "nueva-" + nid, pide_adjunto: !!p.pide_adjunto, seccion: p.seccion, orden: 9000, titulo: p.titulo, detalle: p.detalle || null, para: p.para, plataforma: p.plataforma, responsable_id: null, hecho: false, hecho_por: null, hecho_en: null, nota: null, activa: true };
       tareas.push(t); anotar(t.id, "creo", t.titulo); return bien(t);
     },
     metropolitano_equipo_buscar({ p_texto }) {
@@ -136,6 +149,51 @@ function cliente(yo) {
       return bien([{ torneo: "A", jugadores: 2, pagan: 1, verificados: 1 }, { torneo: "B", jugadores: 30, pagan: 30, verificados: 12 },
         { torneo: "U14", jugadores: 0, pagan: 0, verificados: 0 }, { torneo: "BLITZ", jugadores: 1, pagan: 1, verificados: 1 }]);
     },
+    metropolitano_tarea_esperar({ p_id, p_de, p_volver }) {
+      if (!enEquipo(YO)) return mal("Solo el equipo organizador trabaja las tareas.");
+      const t = tareas.find((x) => x.id === p_id);
+      const de = (p_de || "").trim() || null;
+      if (t.hecho && de) return mal("Esa tarea ya está hecha: no espera a nadie.");
+      t.espera_de = de; t.espera_volver = de ? p_volver : null;
+      anotar(p_id, "espera", de ? de + (p_volver ? " · volver a preguntar el " + p_volver.slice(8) + "/" + p_volver.slice(5, 7) : "") : "(ya respondieron)");
+      return bien(t);
+    },
+    metropolitano_tarea_montos({ p_id, p_estimado, p_real }) {
+      const t = tareas.find((x) => x.id === p_id);
+      if (!(enEquipo(YO) && (coordina(YO) || t.responsable_id === YO))) return mal("Los montos los pone quien coordina o el responsable de la tarea.");
+      if ((p_estimado != null && p_estimado < 0) || (p_real != null && p_real < 0)) return mal("Los montos van en colones, sin negativos.");
+      t.monto_estimado = p_estimado == null ? null : Math.round(p_estimado); t.monto_real = p_real == null ? null : Math.round(p_real);
+      anotar(p_id, "monto", "estimado " + (t.monto_estimado == null ? "sin monto" : "₡" + t.monto_estimado) + " · real " + (t.monto_real == null ? "sin monto" : "₡" + t.monto_real));
+      return bien(t);
+    },
+    // La lista EXACTA que llega; un círculo no se deja.
+    metropolitano_tarea_dependencias({ p_id, p_de }) {
+      if (!coordina(YO)) return mal("Solo quien coordina dice de qué depende una tarea.");
+      const nuevas = [...new Set(p_de || [])];
+      const llega = (desde, vistos) => { if (desde === p_id) return true; if (vistos.has(desde)) return false; vistos.add(desde);
+        return deps.filter((d) => d.tarea_id === desde && d.tarea_id !== p_id).some((d) => llega(d.depende_de, vistos)); };
+      if (nuevas.some((x) => llega(x, new Set()))) return mal("Eso armaría un círculo: una de esas tareas ya depende de esta.");
+      deps = deps.filter((d) => d.tarea_id !== p_id).concat(nuevas.map((x) => ({ tarea_id: p_id, depende_de: x })));
+      anotar(p_id, "depende", nuevas.length ? nuevas.map((x) => "«" + tareas.find((t) => t.id === x).titulo + "»").join(", ") : "(ya no depende de ninguna)");
+      return bien(nuevas);
+    },
+    metropolitano_agenda_guardar({ p }) {
+      if (!coordina(YO)) return mal("Solo quien coordina arma la agenda.");
+      if (!p.dia || p.dia < "2026-12-22" || p.dia > "2027-01-04") return mal("El día va del 22 de diciembre al 4 de enero.");
+      if (p.fin && p.fin <= p.inicio) return mal("La hora de fin va después de la de inicio.");
+      const fila = { dia: p.dia, inicio: p.inicio + ":00", fin: p.fin ? p.fin + ":00" : null, que: p.que.trim(), lugar: (p.lugar || "").trim() || null,
+        encargado_id: p.encargado_id || null, personas: (p.personas || "").trim() || null, nota: (p.nota || "").trim() || null };
+      if (p.id) { Object.assign(agenda.find((a) => a.id === p.id), fila); return bien(fila); }
+      const a = Object.assign({ id: nid++ }, fila); agenda.push(a); return bien(a);
+    },
+    metropolitano_agenda_quitar({ p_id }) { if (!coordina(YO)) return mal("Solo quien coordina arma la agenda."); agenda = agenda.filter((a) => a.id !== p_id); return bien(true); },
+    metropolitano_plantilla_guardar({ p_nombre }) {
+      if (!coordina(YO)) return mal("Solo quien coordina guarda la plantilla.");
+      const pl = { id: nid++, nombre: p_nombre.trim(), inicio: "2026-12-26", creada_por: YO, creada_en: new Date().toISOString(),
+        contenido: { tareas: tareas.map((t) => ({ id: t.id, seccion: t.seccion, titulo: t.titulo, dias_antes: t.para ? Math.round((Date.UTC(2026, 11, 26) - Date.parse(t.para + "T00:00:00Z")) / 864e5) : null,
+          pide_adjunto: !!t.pide_adjunto, depende_de: deps.filter((d) => d.tarea_id === t.id).map((d) => d.depende_de) })), agenda: [] } };
+      plantillas.unshift(pl); return bien(pl.id);
+    },
     metropolitano_equipo_quitar({ p_persona }) { if (!admin(YO)) return mal("no"); delete equipo[p_persona]; return bien(true); },
   };
   let enlaces = [];
@@ -148,7 +206,9 @@ function cliente(yo) {
       order(c, o) { orden = c; asc = !o || o.ascending !== false; return q; },
       range(a, b) {
         if (!enEquipo(YO)) return bien([]);
-        let filas = (tabla === "metropolitano_tareas" ? tareas : tabla === "metropolitano_tareas_historial" ? historial : tabla === "metropolitano_tareas_adjuntos" ? adjuntos : []).filter((f) => filtros.every((p) => p(f)));
+        const TABLAS = { metropolitano_tareas: tareas, metropolitano_tareas_historial: historial, metropolitano_tareas_adjuntos: adjuntos,
+          metropolitano_tareas_dependencias: deps, metropolitano_agenda: agenda, metropolitano_plantillas: plantillas };
+        let filas = (TABLAS[tabla] || []).filter((f) => filtros.every((p) => p(f)));
         if (orden) filas = filas.slice().sort((x, y) => (x[orden] > y[orden] ? 1 : -1) * (asc ? 1 : -1));
         return bien(filas.slice(a, b + 1).map((f) => Object.assign({}, f)));
       },
@@ -190,7 +250,47 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   const k = await abrir(browser, KARINA);
   let p = k.page;
   await p.waitForSelector("#lista li");
-  igual("ve las tres tareas, en dos secciones", [await p.locator("#lista li").count(), await p.locator("#lista details").count()], [3, 2]);
+  igual("ve las cuatro tareas, en dos secciones", [await p.locator("#lista li").count(), await p.locator("#lista details").count()], [4, 2]);
+  igual("el ritmo, escrito debajo de la barra (lo que falta contra los días que quedan)",
+    await p.evaluate(() => /^Faltan 4 tareas en \d+ días: hay que cerrar [\d,]+ por día\. En los últimos 7 días no se cerró ninguna\.$/.test(document.getElementById("ritmo").textContent)), true);
+  igual("la visita técnica dice que está bloqueada por el contrato, y el filtro «Bloqueadas» deja solo esa",
+    [await p.evaluate(() => document.getElementById("tarea-sede-visita").textContent.includes("🔒 Bloqueada por: «Contrato con el Estadio»")),
+      await (async () => { await p.click('.filtro[data-filtro="bloqueadas"]'); return p.$$eval("#lista li", (l) => l.map((x) => x.id)); })()], [true, ["tarea-sede-visita"]]);
+  await p.click('.filtro[data-filtro="todo"]');
+  igual("y el contrato dice que otra tarea lo espera", await p.evaluate(() => document.getElementById("tarea-sede-contrato").textContent.includes("1 tarea espera esta")), true);
+  await p.check("#c-sede-visita");
+  await p.waitForSelector("text=Está bloqueada");
+  igual("marcar la bloqueada pide confirmación («Marcarla igual»)", await p.getByRole("button", { name: "Marcarla igual" }).count(), 1);
+  await p.getByRole("button", { name: "Cancelar" }).click();
+  await p.waitForTimeout(150);
+  igual("y al cancelar no se marcó", [await p.isChecked("#c-sede-visita"), await p.evaluate(() => window.__llamadas.includes("metropolitano_tarea_marcar"))], [false, false]);
+  igual("la póliza dice que pide el documento", await p.evaluate(() => document.getElementById("tarea-leg-poliza").textContent.includes("📎 Pide el documento para marcarla")), true);
+  await p.click("#c-leg-poliza");   // click y no check: la página la vuelve a dejar sin marcar
+  await p.waitForSelector("text=Falta el documento");
+  igual("marcarla sin archivo no llama a la base, la deja sin marcar y abre los archivos",
+    await p.evaluate(() => [window.__llamadas.includes("metropolitano_tarea_marcar"), document.getElementById("c-leg-poliza").checked, !!document.getElementById("adj-leg-poliza")]), [false, false, true]);
+  await p.setInputFiles("#adj-leg-poliza", { name: "Poliza.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 poliza") });
+  await p.waitForFunction(() => /📎 1 archivo/.test(document.getElementById("tarea-leg-poliza").textContent));
+  await p.check("#c-leg-poliza");
+  await p.waitForFunction(() => /La marcó Karina Rojas/.test(document.getElementById("tarea-leg-poliza").textContent));
+  igual("con el documento adjunto, ya se marca", true, true);
+  await p.uncheck("#c-leg-poliza");
+  await p.waitForFunction(() => !document.getElementById("c-leg-poliza").checked);
+  igual("«Montos» no le sale en una tarea que no es suya (no coordina)", await p.locator("#bm-sede-contrato").count(), 0);
+  await p.click("#bw-sede-visita");
+  await p.fill("#esp-de-sede-visita", "Estadio Nacional");
+  await p.fill("#esp-volver-sede-visita", "2026-12-02");
+  await p.locator("#tarea-sede-visita form button[type=submit]").click();
+  await p.waitForFunction(() => /⏳ Esperando a: Estadio Nacional · volver a preguntar el 2 dic/.test(document.getElementById("tarea-sede-visita").textContent));
+  igual("«Esperando respuesta»: de quién y cuándo volver a preguntar, en la tarea y en la actividad",
+    (await p.textContent("#actividad")).includes("anotó que esperan respuesta de Estadio Nacional"), true);
+  await p.click('.filtro[data-filtro="esperando"]');
+  igual("«Esperando respuesta» deja solo esa", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-sede-visita"]);
+  await p.click('.filtro[data-filtro="todo"]');
+  await p.locator("#tarea-sede-visita button", { hasText: "Ya respondieron" }).click();
+  await p.waitForFunction(() => !/Esperando a:/.test(document.getElementById("tarea-sede-visita").textContent));
+  igual("«Ya respondieron» la quita", (await p.textContent("#actividad")).includes("anotó que ya respondieron"), true);
+  igual("no ve la plantilla ni «Agregar a la agenda» (son de quien coordina)", [await seVe(p, "#plantillas"), await p.locator("#agenda-nueva").evaluate((e) => e.checkVisibility())], [false, false]);
   igual("no ve «Asignar a» ni «Agregar una tarea» ni el formulario del equipo",
     [await p.locator("#lista select").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [0, false, false]);
   igual("la nota con HTML se ve literal y no se ejecuta",
@@ -225,7 +325,8 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.check("#c-sede-contrato");
   await p.waitForFunction(() => /La marcó Karina Rojas/.test(document.getElementById("tarea-sede-contrato").textContent));
   igual("al marcarla, la base anota quién (se pinta «La marcó Karina Rojas»)", await p.evaluate(() => window.__llamadas.includes("metropolitano_tarea_marcar")), true);
-  igual("el avance sube a 1 de 3", (await p.textContent("#cifras")).includes("33 %hecho (1 de 3)"), true);
+  igual("el avance sube a 1 de 4", (await p.textContent("#cifras")).includes("25 %hecho (1 de 4)"), true);
+  igual("y el ritmo cuenta la que se cerró hoy", (await p.textContent("#ritmo")).includes("En los últimos 7 días se cerraron 1 (0,1 por día)"), true);
   igual("«Lo último que se hizo» lo cuenta", (await p.textContent("#actividad")).includes("Karina Rojas la marcó como hecha"), true);
 
   await p.locator("#tarea-insc-camas button", { hasText: "Me encargo yo" }).click();
@@ -233,6 +334,12 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.click('.filtro[data-filtro="mias"]');
   igual("«Mis tareas» muestra solo la que tomó", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-insc-camas"]);
   igual("y ahí puede soltarla", await p.locator("#tarea-insc-camas button", { hasText: "Soltar esta tarea" }).count(), 1);
+  await p.click("#bm-insc-camas");
+  await p.fill("#mon-est-insc-camas", "350000");
+  await p.locator("#tarea-insc-camas form button[type=submit]").click();
+  await p.waitForFunction(() => /💰 Estimado ₡350 000/.test(document.getElementById("tarea-insc-camas").textContent));
+  igual("como es suya, pone su monto estimado, y el presupuesto lo suma",
+    await p.evaluate(() => { const x = document.getElementById("presupuesto").textContent; return [/Inscripciones₡350 000₡0/.test(x), /Total₡350 000₡0/.test(x), /1 de 4 tareas tienen un monto/.test(x)]; }), [true, true, true]);
   await p.click('.filtro[data-filtro="todo"]');
 
   await p.click("#bh-sede-contrato");
@@ -253,8 +360,72 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   p = a.page;
   await p.waitForSelector("#lista li");
   igual("ve «Asignar a» en cada tarea, «Agregar una tarea» y el formulario del equipo",
-    [await p.locator("#lista select[id^=resp-]").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [3, true, true]);
-  igual("y «Le corresponde a» en cada tarea", await p.locator("#lista select[id^=ext-]").count(), 3);
+    [await p.locator("#lista select[id^=resp-]").count(), await seVe(p, "#nueva"), await seVe(p, "#form-equipo")], [4, true, true]);
+  igual("y «Le corresponde a» en cada tarea", await p.locator("#lista select[id^=ext-]").count(), 4);
+  await p.click("#be-insc-camas");
+  await p.selectOption("#dep-insc-camas", "sede-contrato");
+  await p.waitForFunction(() => /🔒 Bloqueada por: «Contrato con el Estadio»/.test(document.getElementById("tarea-insc-camas").textContent));
+  igual("dice de qué depende una tarea (sale bloqueada y queda en la actividad)", (await p.textContent("#actividad")).includes("anotó que depende de «Contrato con el Estadio»"), true);
+  igual("y se manda la lista entera, no solo la nueva", await p.evaluate(() => document.getElementById("tarea-insc-camas").textContent.includes("Contrato con el Estadio (pendiente)")), true);
+  await p.click("#be-insc-camas");   // cerrar la edición
+  await p.click("#be-sede-contrato");
+  await p.selectOption("#dep-sede-contrato", "sede-visita");
+  await p.waitForSelector("text=Eso armaría un círculo");
+  igual("un círculo (el contrato no puede depender de la visita, que depende de él) no se deja", await p.evaluate(() => !document.getElementById("tarea-sede-contrato").querySelector(".mo-chips").textContent.includes("Bloqueada")), true);
+  await p.keyboard.press("Escape").catch(() => {});
+  await p.check("#e-sede-contrato-pide");
+  await p.locator("#tarea-sede-contrato form button[type=submit]").first().click();
+  await p.waitForFunction(() => /📎 Pide el documento/.test(document.getElementById("tarea-sede-contrato").textContent));
+  igual("«Pide el documento» se pone al editar", true, true);
+  await p.click("#bm-sede-contrato");
+  await p.fill("#mon-est-sede-contrato", "2000000");
+  await p.fill("#mon-real-sede-contrato", "1850000");
+  await p.locator("#tarea-sede-contrato form button[type=submit]").first().click();
+  await p.waitForFunction(() => /Total₡2 000 000₡1 850 000/.test(document.getElementById("presupuesto").textContent));
+  igual("quien coordina pone los montos de cualquier tarea", true, true);
+  let bajada = p.waitForEvent("download");
+  await p.click("#pdf-checklist");
+  let arch = await bajada;
+  let bytes = fs.readFileSync(await arch.path());
+  igual("«Bajar la checklist en PDF» baja un PDF con su nombre", [arch.suggestedFilename(), bytes.slice(0, 5).toString()], ["metropolitano-2026-checklist.pdf", "%PDF-"]);
+  igual("que lleva la marca de agua (una imagen con su alfa)", /\/SMask/.test(bytes.toString("latin1")), true);
+  await p.click('.mo-vista[data-vista="agenda"]');
+  igual("la agenda se abre en su lugar, con #agenda en la dirección", [await seVe(p, "#vista-agenda"), await seVe(p, "#vista-checklist"), await p.evaluate(() => location.hash)], [true, false, "#agenda"]);
+  igual("todavía vacía, lo dice", (await p.textContent("#agenda-lista")).includes("La agenda todavía está vacía"), true);
+  await p.click("#agenda-nueva");
+  await p.fill("#ag-n-dia", "2026-12-26");
+  await p.fill("#ag-n-inicio", "09:00");
+  await p.fill("#ag-n-fin", "08:00");
+  await p.fill("#ag-n-que", "Ronda 1 del A y el B");
+  await p.locator("#form-agenda-nueva button[type=submit]").click();
+  await p.waitForSelector("text=La hora de fin va después de la de inicio");
+  igual("una hora de fin antes del inicio no se guarda", await p.locator("#agenda-lista li").count(), 0);
+  await p.keyboard.press("Escape").catch(() => {});
+  await p.fill("#ag-n-inicio", "08:30");
+  await p.fill("#ag-n-fin", "13:00");
+  await p.fill("#ag-n-lugar", "Salón principal");
+  await p.selectOption("#ag-n-encargado", KARINA);
+  await p.fill("#ag-n-personas", "Ana y Luis");
+  await p.locator("#form-agenda-nueva button[type=submit]").click();
+  await p.waitForSelector("#agenda-lista li");
+  igual("el momento nuevo sale en su día, con la hora, el lugar, el encargado y los voluntarios",
+    await p.evaluate(() => { const x = document.getElementById("agenda-lista").textContent; return [/Sábado, 26 de diciembre/i.test(x), x.includes("08:30–13:00"), x.includes("📍 Salón principal"), x.includes("Encargado: Karina Rojas"), x.includes("Voluntarios: Ana y Luis")]; }),
+    [true, true, true, true, true]);
+  bajada = p.waitForEvent("download");
+  await p.click("#pdf-agenda");
+  arch = await bajada;
+  igual("«Bajar la agenda en PDF» baja otro PDF", [arch.suggestedFilename(), fs.readFileSync(await arch.path()).slice(0, 5).toString()], ["metropolitano-2026-agenda.pdf", "%PDF-"]);
+  await p.click('.mo-vista[data-vista="checklist"]');
+  igual("ve la plantilla, todavía sin ninguna", [await seVe(p, "#plantillas"), (await p.textContent("#plantillas-lista")).includes("Todavía no hay ninguna")], [true, true]);
+  await p.locator("#form-plantilla button[type=submit]").click();
+  await p.waitForFunction(() => /La guardó Administrador/.test(document.getElementById("plantillas-lista").textContent));
+  bajada = p.waitForEvent("download");
+  await p.locator("#plantillas-lista button", { hasText: "Bajar para Excel" }).click();
+  arch = await bajada;
+  const csv = fs.readFileSync(await arch.path(), "utf8");
+  igual("guardada, se baja para Excel con los días antes de la ronda 1 y de qué depende cada una",
+    [arch.suggestedFilename(), csv.charCodeAt(0) === 0xfeff, /Días antes de la ronda 1/.test(csv), /Contrato con el Estadio;;29;/.test(csv), /Visita técnica;;6;.*;Contrato con el Estadio/.test(csv)],
+    ["plantilla-metropolitano-2026.csv", true, true, true, true]);
   await p.selectOption("#ext-sede-contrato", "tesoreria");
   await p.waitForFunction(() => /Le corresponde a: Tesorería/.test(document.getElementById("tarea-sede-contrato").textContent));
   igual("Tesorería sale en «Fuera del equipo» con la fecha de la tarea", await p.evaluate(() => { const x = document.getElementById("externos").textContent; return x.includes("Tesorería") && x.includes("Contrato con el Estadio") && /27 nov/.test(x); }), true);
@@ -306,7 +477,9 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.waitForSelector("#lista li");
   igual("sin el encabezado del sitio, las migas, la columna del equipo ni el pie (medido)",
     await p.evaluate(() => ["#header", "#migas", "aside", "body > footer", "#persona"].map((s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); })), [false, false, false, false, false]);
-  igual("solo lo pendiente, lo que vence primero arriba", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-sede-contrato", "tarea-insc-camas", "tarea-sede-visita"]);
+  igual("solo lo pendiente, lo que vence primero arriba", await p.$$eval("#lista li", (l) => l.map((x) => x.id)), ["tarea-sede-contrato", "tarea-insc-camas", "tarea-leg-poliza", "tarea-sede-visita"]);
+  igual("sin la agenda, el ritmo ni el PDF (medido)", await p.evaluate(() => [".mo-vistas", "#ritmo", "#pdf-checklist"].map((s) => document.querySelector(s).checkVisibility())), [false, false, false]);
+  igual("con los chips de lo que la bloquea", (await p.textContent("#tarea-sede-visita")).includes("Bloqueada por"), true);
   igual("con la fecha, el responsable y a quién de afuera le corresponde, escritos",
     await p.evaluate(() => { const x = document.getElementById("tarea-sede-visita").textContent; return [/Para el/.test(x), /Jean/.test(x), /Administrador FCA/.test(x)]; }), [true, true, true]);
   igual("solo los filtros de lo que falta: Pendientes, Mis tareas y Urgentes",
