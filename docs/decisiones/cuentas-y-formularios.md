@@ -2706,9 +2706,11 @@ inscribirse (`20261128003711_metropolitano_medio_de_llegada.sql`).
   llegada; o la placa (sigue en `viaje.vuelo`).
 - **El tiquete (de avión o de bus)** se pide a los titulados de afuera solo si
   llegan en avión o en bus; en carro, no. Lo exige igual la base.
-- **No se ofrece transporte**: la casilla salió del formulario y de la
-  corrección, el formulario dice que la organización no lo da, y la base
-  guarda `traslado` siempre en `false`. La logística lista las **llegadas de
+- **No se ofrece transporte en ningún lado** (lo pidió el dueño el
+  28/11/2026): la casilla salió del formulario y de la corrección, y tampoco
+  se menciona que no lo hay (ni en el formulario ni en la checklist, donde se
+  quitó de los detalles de las tareas); la base guarda `traslado` siempre en
+  `false`. La logística lista las **llegadas de
   otro país** con cómo llega cada quien, en lugar de los «traslados del
   aeropuerto».
 - En la checklist, «Traslados del aeropuerto» quedó archivada con su porqué, y
