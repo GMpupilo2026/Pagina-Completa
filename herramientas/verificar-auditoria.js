@@ -38,6 +38,9 @@ const VIGILADAS = [
   // Quién es del equipo organizador del Metropolitano y quién coordina
   // (metropolitano-organizacion.html): ve la logística y asigna tareas.
   "metropolitano_equipo",
+  // Quién es de tesorería del Metropolitano (metropolitano-tesoreria.html): ve los pagos y
+  // los datos de cada persona, y baja los comprobantes.
+  "metropolitano_tesoreria",
   // El enlace secreto de la página de la familia: quien lo tiene ve a un alumno.
   "familia_enlaces",
   // Los enlaces de solo lectura de la organización del Metropolitano (federación).

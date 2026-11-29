@@ -166,10 +166,14 @@
                     <div id="con-pago" class="space-y-4">
                         <div><p class="font-semibold mb-2">¿Cómo pagaste? <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p><div id="metodos" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Método de pago"></div></div>
                         <div id="datos-metodo" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-sm" aria-live="polite"></div>
-                        <div class="grid sm:grid-cols-2 gap-4">
+                        <!-- La fecha y la hora del depósito o la transferencia: con ellas tesorería encuentra el pago
+                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar. -->
+                        <div class="grid sm:grid-cols-3 gap-4">
                             <div><label for="referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="referencia" data-campo maxlength="60"></div>
-                            <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del pago</label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
+                            <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del depósito o la transferencia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
+                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada) <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_hora" data-campo type="time"></div>
                         </div>
+                        <p class="text-xs text-brand-500 dark:text-brand-300">Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.</p>
                         <div class="space-y-2">
                             <p class="font-semibold">Comprobante de pago <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p>
                             <p class="text-xs text-brand-500 dark:text-brand-300">Foto, captura de pantalla o PDF. Con subirlo acá basta: no hace falta mandarlo también por correo.</p>

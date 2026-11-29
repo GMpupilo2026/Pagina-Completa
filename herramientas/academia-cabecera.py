@@ -53,7 +53,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # forma confiable por convención de nombre — sí se puede, y ya se hizo,
 # revisando el patrón de cada archivo antes de escribir esta lista.
 PAGINAS = [
-    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "metropolitano-organizacion.html", "arbitraje.html", "asistencia.html",
+    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "arbitraje.html", "asistencia.html",
     "cartas.html",
     "ciegos.html", "clases.html", "cobros.html", "mensualidades.html", "concentracion.html",
     "configuracion.html", "crazyhouse.html", "cuatro-jugadores.html",
@@ -659,6 +659,8 @@ NOMBRE_Y_PADRE = {
     "gafetes.html": ("Creación de gafetes", "admin.html"),
     "metropolitano-inscritos.html": ("Inscritos al Metropolitano 2026", "admin.html"),
     "metropolitano-acreditacion.html": ("Acreditación del Metropolitano 2026", "metropolitano-inscritos.html"),
+    # La tesorería de la FCA (no siempre administra): cuelga de la Academia.
+    "metropolitano-tesoreria.html": ("Tesorería del Metropolitano 2026", "clases.html"),
     # La usa el equipo organizador (profesores que no administran): cuelga del panel.
     "metropolitano-organizacion.html": ("Organización del Metropolitano 2026", "clases.html"),
     "admin-pareo.html": ("Moderación de Pareo Integral", "admin.html"),
