@@ -133,6 +133,13 @@
     }
     return null;
   }
+  /* Agregar personas a un grupo ya enviado (pedido del dueño, 29/11/2026): con
+     #agregar=<token> (el enlace secreto del grupo, desde «Mi inscripción»), el
+     formulario es de grupo, con la delegación fija y sin tarjeta de delegado:
+     el delegado es el de antes (su emergencia y su teléfono). La base lo manda
+     como un envío aparte, con su propio pago (metropolitano_inscribir, agregar_a).
+     { token, delegacion, delegado: { nombre, apellidos, telefono } } o null. */
+  let AGREGAR = null;
   const esGrupo = () => document.querySelector('input[name="modo"]:checked').value === "grupo";
   // Solo el parqueo (lo pidió el dueño, 28/11/2026): una persona que solo compra el espacio.
   const soloParqueo = () => document.querySelector('input[name="modo"]:checked').value === "parqueo";
@@ -834,6 +841,25 @@
     };
     c("nombre").addEventListener("input", buscarPorNombre);
     c("apellidos").addEventListener("input", buscarPorNombre);
+    // El ID FIDE que trae la hoja de Excel: la persona de ese número exacto, o se dice que no está.
+    async function buscarId(id) {
+      q("[data-estado-fide]").textContent = "Buscando el ID FIDE " + id + "…";
+      let r = cacheFide.get(String(id));
+      if (!r) { r = await window.PareoEloNacional.buscarEnLista("fide", String(id)); if (r && r.ok) cacheFide.set(String(id), r); }
+      const f = r && r.ok && r.filas.find((x) => String(x.fideId) === String(id));
+      if (f) elegir(f, true);
+      else q("[data-estado-fide]").textContent = "No hay ningún jugador con el ID FIDE " + id + " (el de la hoja de Excel): revisa el número y búscalo arriba.";
+    }
+    /* Llenar la tarjeta con una fila de la hoja de Excel (js/metropolitano-plantilla.js;
+       pedido del dueño, 29/11/2026). Lo que la hoja no trae queda como lo copió el delegado. */
+    yo.llenarDesde = (d) => {
+      ["nombre", "apellidos", "nacimiento", "sexo", "documento", "correo", "telefono"].forEach((n) => { if (d[n] && c(n)) c(n).value = d[n]; });
+      if (d.hospedaje !== undefined) { const r = el.querySelector('input[name="' + k + '-hosp"][value="' + (d.hospedaje ? "si" : "no") + '"]'); if (r) r.checked = true; }
+      if (d.blitz !== undefined && q("[data-blitz]")) q("[data-blitz]").checked = d.blitz;
+      if (d.clasico !== undefined) yo.clasicoHoja = d.clasico;
+      recalcular();
+      if (d.fide_id) buscarId(d.fide_id); else buscarPorNombre();
+    };
     function pintarElegido() {
       const caja = q("[data-elegido]"), f = yo.elegido;
       caja.textContent = ""; caja.classList.toggle("hidden", !f);
@@ -868,6 +894,8 @@
       const caja = q("[data-clasicos]");
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
+      // El clásico que pidió la hoja de Excel, en cuanto se puede (con el Elo de FIDE ya cargado).
+      if (yo.clasicoHoja !== undefined && (yo.clasicoHoja === "" || (plazo.clasicos && eleg.si.includes(yo.clasicoHoja)))) { yo.clasico = yo.clasicoHoja || null; yo.tocado = true; yo.clasicoHoja = undefined; }
       if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) yo.clasico = null;
       opciones.forEach((t) => {
         const T = t ? R.TORNEOS[t] : null;
@@ -1290,7 +1318,7 @@
       if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
-      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) : null;
+      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null) : null;
       if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
@@ -1382,7 +1410,7 @@
   /* ===================== Las personas de la inscripción ===================== */
   function agregar(rol) {
     const delegado = personas[0];
-    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0, soloParqueo: soloParqueo() });
+    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0 && !AGREGAR, soloParqueo: soloParqueo() });
     personas.push(p);
     $("personas").append(p.el);
     if (esGrupo() && delegado && p !== delegado) p.copiarDe(delegado);
@@ -1399,7 +1427,7 @@
     $("agregar").classList.toggle("hidden", !grupo);
     // Se empieza de nuevo: la primera tarjeta cambia de papel (delegado o no).
     personas.splice(0).forEach((p) => p.el.remove());
-    agregar(soloParqueo() ? "parqueo" : grupo ? "delegado" : "jugador");
+    agregar(soloParqueo() ? "parqueo" : grupo && !AGREGAR ? "delegado" : "jugador");
   }
   document.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async (ev) => {
     const lleno = personas.some((p) => p.v("nombre") || p.v("apellidos") || p.foto);
@@ -1628,7 +1656,8 @@
   function recogerErrores() {
     const errores = [];
     if (esGrupo() && !$("delegacion").value.trim()) errores.push([$("delegacion"), "Falta el nombre de la delegación."]);
-    if (esGrupo() && personas.length < 2) errores.push([$("agregar").querySelector("button"), "Agrega al menos a una persona a la delegación."]);
+    // Al agregar a un grupo ya enviado basta una persona (el delegado ya está).
+    if (esGrupo() && personas.length < (AGREGAR ? 1 : 2)) errores.push([$("agregar").querySelector("button"), "Agrega al menos a una persona a la delegación."]);
     const lista = personas.map((p, i) => {
       const r = p.armar(metodo);
       const quien = esGrupo() ? (i + 1) + ". " + ([r.datos.nombre, r.datos.apellidos].filter(Boolean).join(" ") || "persona sin nombre") + ": " : "";
@@ -1740,6 +1769,28 @@
     if (campo) quitarMarca(campo);
   }));
 
+  /* ===================== Dónde se queda la gente =====================
+     Pedido del dueño (29/11/2026): contar en qué paso se abandona el formulario,
+     sin datos personales. Cada visita lleva un número al azar en sessionStorage
+     (se borra al cerrar la pestaña; sin cookies) y anota en la base a qué paso
+     llegó (1 a 4; 5 = enviada) con la forma y el idioma: nada más. Un navegador
+     manejado por un programa (las pruebas) no anota. Ver «Dónde se queda la
+     gente» en docs/decisiones/cuentas-y-formularios.md. */
+  const EMBUDO_SESION = (() => {
+    const nuevo = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : null);
+    try { let s = sessionStorage.getItem("metro_embudo_v1"); if (!s) { s = nuevo(); if (s) sessionStorage.setItem("metro_embudo_v1", s); } return s; }
+    catch (e) { return nuevo(); }
+  })();
+  const pasosAnotados = new Set();
+  function anotarPaso(n) {
+    if (!EMBUDO_SESION || navigator.webdriver || pasosAnotados.has(n)) return;
+    pasosAnotados.add(n);
+    try {
+      window.sb.rpc("metropolitano_embudo_anotar", { p_sesion: EMBUDO_SESION, p_paso: n, p_modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", p_idioma: idioma || "es" })
+        .then(() => {}, () => {});
+    } catch (e) { /* contar no puede romper la inscripción */ }
+  }
+
   /* ===================== Los pasos ===================== */
   const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];
   let paso = 1;
@@ -1771,6 +1822,7 @@
   function irA(n, foco) {
     paso = Math.max(1, Math.min(PASOS.length, n));
     pintarPasos();
+    anotarPaso(paso);
     if (foco !== false) {
       $("pasos").scrollIntoView({ block: "start", behavior: "smooth" });
       $("paso-titulo").focus({ preventScroll: true });
@@ -1833,7 +1885,7 @@
     "fac_exo_numero", "fac_exo_institucion", "fac_exo_ley", "fac_exo_fecha", "fac_exo_pct"];
   let borradorEnEspera = false, enviada = false, esperaGuardar = null;
   function guardarBorrador() {
-    if (borradorEnEspera || enviada || !personas.length) return;
+    if (AGREGAR || borradorEnEspera || enviada || !personas.length) return;
     const ps = personas.map((p) => p.estado());
     const algo = $("delegacion").value.trim() || ps.some((x) => x.campos.nombre || x.campos.apellidos || x.elegido);
     if (!algo) return;
@@ -2092,6 +2144,7 @@
       msg.textContent = "Enviando la inscripción…";
       const p = {
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
+        agregar_a: AGREGAR ? AGREGAR.token : null,
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
@@ -2105,6 +2158,7 @@
       if (error || !data || !data.ok) throw new Error((data && data.error) || "No se pudo enviar. Revisa la conexión e intenta de nuevo.");
       (data.personas || [{ codigo: data.codigo }]).forEach((r, i) => { if (envio.personas[i]) envio.personas[i].p.codigo = r.codigo; });
       enviada = true;
+      anotarPaso(5);
       borrarBorrador();
       $("validar").classList.add("hidden");
       $("listo").classList.remove("hidden");
@@ -2112,7 +2166,8 @@
       envio.fecha = window.HoraCR.fechaHora(new Date().toISOString());
       envio.monto = Number(data.monto_usd) || 0;
       const varios = envio.personas.length > 1;
-      $("listo-texto").textContent = varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
+      $("listo-texto").textContent = AGREGAR ? (varios ? "¡Quedaron agregadas " + envio.personas.length + " personas a la delegación " + AGREGAR.delegacion + "!" : "¡Quedó agregada a la delegación " + AGREGAR.delegacion + "! El código es " + data.codigo + ".")
+        : varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
       const ul = $("listo-codigos"); ul.textContent = "";
       if (varios) envio.personas.forEach((x) => { const li = document.createElement("li"); li.textContent = x.p.codigo + " — " + x.datos.nombre + " " + x.datos.apellidos; ul.append(li); });
       const correo = envio.personas[0].datos.correo;
@@ -2169,6 +2224,29 @@
     } finally { b.disabled = false; }
   });
   $("otra").addEventListener("click", () => { location.href = location.pathname; });
+  // Cargar el grupo desde una hoja de Excel: la plantilla y la hoja llena.
+  $("bajar-plantilla").addEventListener("click", () => {
+    try { window.TablaExcel.bajar("Plantilla grupo Metropolitano 2026.xlsx", window.MetroPlantilla.hojas()); }
+    catch (e) { window.Avisos.avisar("No se pudo armar la plantilla: " + (e.message || e), { tipo: "error" }); }
+  });
+  $("subir-plantilla").addEventListener("change", async (ev) => {
+    const archivo = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    const est = $("plantilla-estado"); est.textContent = "";
+    const linea = (t, clase) => { const p = document.createElement("p"); p.textContent = t; if (clase) p.className = clase; est.append(p); };
+    if (!archivo) return;
+    let leida;
+    try { leida = await window.ReporteExcel.leer(archivo); }
+    catch (e) { linea("No se pudo leer la hoja: " + (e.message || e) + " Usa la plantilla (.xlsx) o guárdala como CSV.", ROJO); return; }
+    const { personas: filas, errores } = window.MetroPlantilla.leerFilas(leida.filas, Math.max(0, R.MAX_GRUPO - personas.length));
+    filas.forEach((d) => agregar(d.rol).llenarDesde(d));
+    if (filas.length) {
+      personas.forEach((x, i) => x.plegar(i !== personas.length - filas.length));
+      linea((filas.length === 1 ? "Se cargó 1 persona" : "Se cargaron " + filas.length + " personas") + " de la hoja. Revisa cada tarjeta y agrega su foto.", "font-semibold");
+    }
+    errores.forEach((t) => linea(t, ROJO));
+    personas.forEach((x) => x.recalcular());
+  });
   $("copiar-enlace").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("listo-enlace").href); $("copiar-enlace").textContent = "Copiado"; }
     catch (e) { $("copiar-enlace").textContent = "No se pudo copiar: mantén presionado el enlace"; }
@@ -2197,6 +2275,33 @@
   cambiarModo();
   pintarPasos();
   leerParqueo();
+  iniciarAgregar();
+  anotarPaso(1);
+
+  // El modo «agregar»: lee el grupo con el enlace y deja el formulario listo para sumarle personas.
+  async function iniciarAgregar() {
+    const token = (/[#&]agregar=([0-9a-f]{64})/.exec(location.hash) || [])[1];
+    if (!token) return;
+    const aviso = $("aviso-agregar");
+    aviso.classList.remove("hidden");
+    aviso.textContent = "Leyendo la delegación…";
+    let d = null;
+    try { const r = await window.sb.rpc("metropolitano_mi_inscripcion", { p_token: token }); d = r.error ? null : r.data; } catch (e) { d = null; }
+    if (!d || !d.ok) { aviso.textContent = (d && d.error) || "No se pudo leer la delegación. Revisa el enlace, o pide uno nuevo con tu código y tu correo en «Mi inscripción»."; return; }
+    if (!d.grupo) { aviso.textContent = "Ese enlace es de la inscripción de una persona: solo a un grupo se le agregan personas. Para inscribir a alguien más, usa el formulario de siempre."; return; }
+    if (!d.puede_corregir) { aviso.textContent = "La inscripción del Metropolitano 2026 ya cerró: ya no se agregan personas."; return; }
+    const del = d.delegado || {};
+    AGREGAR = { token, delegacion: d.delegacion || "", delegado: { nombre: del.nombre || "", apellidos: del.apellidos || "", telefono: del.telefono || "" } };
+    $("borrador").classList.add("hidden");
+    document.querySelector('input[name="modo"][value="grupo"]').checked = true;
+    $("modo-opciones").classList.add("hidden");
+    $("caja-grupo-texto").classList.add("hidden");
+    $("delegacion").value = AGREGAR.delegacion;
+    $("delegacion").readOnly = true;
+    aviso.textContent = "Agregas personas a la delegación " + AGREGAR.delegacion + " (" + (del.sexo === "f" ? "delegada" : "delegado") + ": "
+      + [del.nombre, del.apellidos].filter(Boolean).join(" ") + "). Va en una inscripción aparte, con su propio pago: las personas de antes no cambian. En una emergencia se llama al delegado.";
+    cambiarModo();
+  }
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

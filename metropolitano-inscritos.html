@@ -201,6 +201,15 @@
                 <div id="logistica" class="grid lg:grid-cols-2 gap-4"></div>
             </section>
 
+            <!-- Dónde se queda la gente en el formulario (metropolitano_embudo_ver; pedido del dueño, 29/11/2026). -->
+            <section class="mt-10" aria-labelledby="embudo-titulo">
+                <h2 id="embudo-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🧭</span> Dónde se queda la gente en el formulario</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Cuántas visitas del formulario llegaron a cada paso y cuántas terminaron enviando la inscripción, por forma de inscribirse. Sin datos personales: cada visita es un número al azar que se borra al cerrar la pestaña. Quien usa «Ver todo en una página» no pasa por los pasos: cuenta solo al abrir y al enviar.</p>
+                <div class="flex flex-wrap gap-2 mb-3"><button type="button" id="embudo-actualizar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button></div>
+                <p id="embudo-estado" class="text-sm mb-2" role="status" aria-live="polite"></p>
+                <div id="embudo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 overflow-x-auto"></div>
+            </section>
+
             <!-- La encuesta de satisfacción (la responde quien mandó cada envío, desde «Mi inscripción»). -->
             <section class="mt-10" aria-labelledby="t-encuesta">
                 <div class="flex flex-wrap items-center gap-3 mb-3">

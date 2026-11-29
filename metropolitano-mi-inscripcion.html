@@ -110,6 +110,14 @@
                     </section>
                     <p id="solo-ver" class="hidden text-sm font-semibold rounded-xl bg-brand-50 dark:bg-brand-950 p-3">La inscripción ya cerró: para corregir algo, escribe a <a class="underline" href="mailto:metropolitano@fcacostarica.com">metropolitano@fcacostarica.com</a>.</p>
                     <p class="text-sm text-brand-600 dark:text-brand-300">Aquí se corrige lo que no cambia el precio ni el torneo. El nombre, el ID FIDE, el torneo o el rol no se cambian aquí: escribe a <a class="underline font-semibold" href="mailto:metropolitano@fcacostarica.com">metropolitano@fcacostarica.com</a> con el código.</p>
+                    <!-- Agregar personas al grupo (pedido del dueño, 29/11/2026): abre el formulario con #agregar=<token>;
+                         va en un envío aparte, con su propio pago. Y los que ya se agregaron, con su pago. -->
+                    <section id="agregar-caja" class="hidden rounded-xl border-2 border-dashed border-brand-300 dark:border-brand-600 p-4 space-y-3" aria-labelledby="agregar-titulo">
+                        <h2 id="agregar-titulo" class="metro-titulo">¿Se suma alguien más a la delegación?</h2>
+                        <p id="agregar-texto" class="text-sm">Agrega a un jugador, un entrenador o un acompañante: va en una inscripción aparte, con su propio pago. Las personas de antes no cambian.</p>
+                        <a id="agregar-enlace" class="metro-boton inline-block" href="inscripcion-metropolitano.html"><span aria-hidden="true">➕ </span>Agregar personas a la delegación</a>
+                        <div id="agregados" class="hidden space-y-1"><p class="text-sm font-semibold">Ya agregadas después:</p><ul id="agregados-lista" class="text-sm list-disc pl-5 space-y-1"></ul></div>
+                    </section>
                     <div id="personas" class="space-y-6"></div>
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="button" id="guardar" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-6 py-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar los cambios</button>

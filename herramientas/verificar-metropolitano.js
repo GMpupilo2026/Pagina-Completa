@@ -71,6 +71,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"] });
   const pedro = Object.assign({}, base, { id: "c", numero: 15, rol: "entrenador", sexo: "m", nombre: "Pedro", apellidos: "Solano", correo: "carlos@ejemplo.com" });
   const cs = C.correosDeEnvio([ana, pedro, del]);
+  // Un envío agregado a un grupo ya enviado (sin delegado propio): va al delegado de antes (pedido del dueño, 29/11/2026).
+  const agregado = [Object.assign({}, base, { id: "n", numero: 31, grupo: "g2", agregado_a: "g1", rol: "jugador", sexo: "f", nombre: "Nora", apellidos: "Tarde", correo: "", torneos: ["B"], monto_usd: 45 })];
+  agregado.delegado = del;
+  const ca = C.correosDeEnvio(agregado);
+  cierto("correo: un envío agregado a un grupo va al delegado de antes, dice que es aparte y marca solo a los agregados",
+    ca.length === 1 && ca[0].para === "carlos@ejemplo.com" && /las personas que agregaste|la persona que agregaste/.test(ca[0].texto) && /MET-0031 · Nora Tarde/.test(ca[0].texto) && ca[0].ids.join() === "n", ca.map((c) => [c.para, c.ids]));
   cierto("correo: lo primero es el grupo de WhatsApp del torneo, en el texto y en el HTML", cs[0].texto.startsWith("Entra al grupo de WhatsApp del torneo")
     && cs[0].html.indexOf("chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV") < cs[0].html.indexOf("MET-0013"));
   igual("correo: la delegación va al delegado (con todos) y a la integrante con su correo; una dirección repetida no recibe dos",
@@ -264,8 +270,10 @@ const FILAS_FIDE = [
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
-    async function abrir(parqueo, consulta, contexto, hospedaje, menu) {
+    async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
       const p = await (contexto || ctx).newPage();
+      // El grupo que lee el modo «agregar» (metropolitano_mi_inscripcion con el #agregar=).
+      if (mia) await p.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(mia) }));
       // Los menús de la alimentación (metropolitano_menu_ver): sin platos, salvo que la prueba diga otra cosa.
       await p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(menu || []) }));
       await p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json",
@@ -278,6 +286,9 @@ const FILAS_FIDE = [
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
+      // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
+      anotado.embudo = [];
+      await p.route("**/rest/v1/rpc/metropolitano_embudo_anotar", (r) => { anotado.embudo.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204, body: "" }); });
       await p.route("**/rest/v1/rpc/metropolitano_inscribir", (r) => {
         anotado.enviado = JSON.parse(r.request().postData()).p;
         const personas = anotado.enviado.personas.map((x, i) => ({ codigo: "MET-00" + (12 + i), numero: 12 + i, nombre: x.nombre }));
@@ -1036,6 +1047,92 @@ const FILAS_FIDE = [
       && (await b3.p.locator("#personas > section").count()) === 1);
     await ctxB.close();
 
+    // Agregar personas a un grupo ya enviado (pedido del dueño, 29/11/2026): con #agregar=, sin tarjeta de delegado.
+    console.log("   Agregar personas a un grupo ya enviado");
+    const TOKA = "ab".repeat(32);
+    const miaG = { ok: true, grupo: true, puede_corregir: true, delegacion: "Club Ajedrez Heredia", delegado: { nombre: "Carlos", apellidos: "Rojas Vega", telefono: "+506 7000 0000", sexo: "m" }, personas: [], pago: {} };
+    const ag = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, miaG);
+    await ag.p.waitForFunction(() => !document.getElementById("modo-opciones").checkVisibility(), null, { timeout: 8000 });
+    const a0 = tarjeta(ag.p, 0);
+    cierto("con el enlace del grupo, el formulario agrega a esa delegación: sin elegir el modo, la delegación fija y sin tarjeta de delegado",
+      /Agregas personas a la delegación Club Ajedrez Heredia \(delegado: Carlos Rojas Vega\)/.test(await ag.p.textContent("#aviso-agregar"))
+      && (await ag.p.inputValue("#delegacion")) === "Club Ajedrez Heredia" && await ag.p.locator("#delegacion").evaluate((x) => x.readOnly)
+      && (await a0.locator("[data-rol]").inputValue()) === "jugador" && await ag.p.isVisible("#agregar") && !(await ag.p.isVisible("#caja-grupo-texto")), await ag.p.textContent("#aviso-agregar"));
+    cierto("y la emergencia es la del delegado de antes", await a0.locator("[data-emer-delegado]").isVisible() && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
+    await a0.locator('[data-c="nombre"]').fill("Andrea");
+    await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
+    await a0.locator('input[name$="-clasico"][value="B"]').check();
+    await a0.locator("[data-foto]").setInputFiles(FOTO);
+    await ag.p.check('input[name="metodo"][value="dolares"]');
+    await ag.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ag.p.fill("#pago_fecha", "2026-11-28"); await ag.p.fill("#pago_hora", "09:15");
+    await ag.p.check("#acepta-reglamento"); await ag.p.check("#acepta-seguro"); await ag.p.check("#acepta-datos");
+    await ag.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
+    await ag.p.click("#revisar");
+    await ag.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
+    if (!(await ag.p.isVisible("#resumen"))) cierto("lo agregado pasa a la revisión", false, await ag.p.textContent("#msg"));
+    await ag.p.check("#confirmo");
+    await ag.p.click("#enviar");
+    await ag.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    const ae = ag.anotado.enviado;
+    cierto("se manda con el enlace del grupo (agregar_a), sin delegado, y la emergencia es la del delegado de antes",
+      ae && ae.agregar_a === TOKA && ae.modo === "grupo" && ae.delegacion === "Club Ajedrez Heredia" && ae.personas.length === 1 && ae.personas[0].es_delegado === false
+      && ae.personas[0].emergencia && ae.personas[0].emergencia.nombre === "Carlos Rojas Vega" && ae.personas[0].emergencia.telefono === "+506 7000 0000", ae && { a: ae.agregar_a, p: ae.personas[0] });
+    igual("y al terminar lo dice", await ag.p.textContent("#listo-texto"), "¡Quedó agregada a la delegación Club Ajedrez Heredia! El código es MET-0012.");
+    cierto("no se guarda como borrador", await ag.p.evaluate(() => localStorage.getItem("metro_borrador_v1") === null));
+    igual("sin errores al agregar", ag.anotado.errores, []);
+    await ag.p.close();
+    const agMal = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, { ok: true, grupo: false, puede_corregir: true, personas: [] });
+    await agMal.p.waitForFunction(() => /una persona/.test(document.getElementById("aviso-agregar").textContent), null, { timeout: 8000 });
+    cierto("con el enlace de una inscripción de una persona, no agrega y lo dice; el formulario queda como siempre", await agMal.p.isVisible("#modo-opciones")
+      && (await tarjeta(agMal.p, 0).locator("[data-rol]").inputValue()) === "jugador");
+    await agMal.p.close();
+
+    // Dónde se queda la gente (pedido del dueño, 29/11/2026): las pruebas (navigator.webdriver) no anotan;
+    // una persona sí: el paso 1 al abrir, con un número al azar que dura lo que la pestaña.
+    igual("un navegador manejado por un programa no anota nada en el embudo", g.anotado.embudo, []);
+    const ctxE = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+    await ctxE.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    const emb = await abrir(null, "?lang=fr", ctxE);
+    await emb.p.waitForFunction(() => true);
+    await emb.p.waitForTimeout(400);
+    const emb0 = emb.anotado.embudo.slice();
+    await emb.p.reload();
+    await emb.p.waitForTimeout(400);
+    cierto("al abrir, anota el paso 1 con la forma y el idioma, sin nada de la persona; y la misma pestaña es la misma visita",
+      emb0.length === 1 && emb0[0].p_paso === 1 && emb0[0].p_modo === "individual" && emb0[0].p_idioma === "fr" && /^[0-9a-f-]{36}$/.test(emb0[0].p_sesion)
+      && Object.keys(emb0[0]).sort().join() === "p_idioma,p_modo,p_paso,p_sesion" && emb.anotado.embudo.length === 2 && emb.anotado.embudo[1].p_sesion === emb0[0].p_sesion, emb.anotado.embudo);
+    await ctxE.close();
+
+    // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
+    console.log("   El grupo desde Excel");
+    const ex2 = await abrir(null, "?todo=1");
+    await ex2.p.check('input[name="modo"][value="grupo"]');
+    const [plant] = await Promise.all([ex2.p.waitForEvent("download", { timeout: 15000 }), ex2.p.click("#bajar-plantilla")]);
+    const zipPl = fs.readFileSync(await plant.path());
+    cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
+      && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
+    const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
+    fs.writeFileSync(CSV, "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n"
+      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n");
+    await ex2.p.setInputFiles("#subir-plantilla", CSV);
+    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 4, null, { timeout: 8000 });
+    const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
+    await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
+    cierto("la hoja arma una tarjeta por persona: con su ID FIDE la carga de FIDE, con su rol, su documento y sus torneos",
+      (await xl1.locator("[data-rol]").inputValue()) === "jugador" && /Mora Solis, Ana/.test(await xl1.locator("[data-elegido]").textContent())
+      && await xl1.locator('input[name$="-clasico"][value="A"]').isChecked() && await xl1.locator("[data-blitz]").isChecked()
+      && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
+      && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
+      [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
+    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 3 personas/.test(await ex2.p.textContent("#plantilla-estado"))
+      && /Fila 4 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
+    igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
+    await ex2.p.close();
+
     // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
     // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
     const ex = await abrir(null, "?todo=1");
@@ -1316,6 +1413,18 @@ const FILAS_FIDE = [
     await mi.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
     await mi.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
     igual("el enlace se lee del # (no viaja en la dirección)", leidoMi, { p_token: TOK });
+    cierto("a la inscripción de una persona no se le ofrece agregar a nadie", !(await mi.locator("#agregar-caja").evaluate((x) => x.checkVisibility())));
+    {
+      const mg = await ctx.newPage();
+      await mg.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, mia, { grupo: true, delegacion: "Club Ajedrez Heredia",
+        agregados: [{ codigo: "MET-0040", nombre: "Nora", apellidos: "Tarde", rol: "jugador", sexo: "f", estado: "activa", pago_estado: "por_revisar" }] })) }));
+      await mg.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mg.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      cierto("a un grupo, «Agregar personas a la delegación» abre el formulario con su enlace, y dice quiénes ya se agregaron con su pago",
+        await mg.isVisible("#agregar-enlace") && /inscripcion-metropolitano\.html#agregar=(ef){32}$/.test(await mg.getAttribute("#agregar-enlace", "href"))
+        && (await mg.textContent("#agregados-lista")) === "MET-0040 — Nora Tarde (Jugadora, pago por revisar)", await mg.textContent("#agregados-lista"));
+      await mg.close();
+    }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
     cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));
@@ -1826,6 +1935,8 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: 40, noches: [{ noche: "2026-12-25", ocupadas: 12 }, { noche: "2026-12-26", ocupadas: 40 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_configurar", (r) => { camasGuardadas = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: camasGuardadas.p_camas, noches: [{ noche: "2026-12-26", ocupadas: 40 }] }) }); });
+    await a.route("**/rest/v1/rpc/metropolitano_embudo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ desde: "2026-11-29T19:00:00Z", ultimos7: 50,
+      modos: [{ modo: "individual", visitas: 40, p2: 30, p3: 20, p4: 15, enviadas: 10, por_pasos: 35 }, { modo: "grupo", visitas: 10, p2: 8, p3: 6, p4: 5, enviadas: 4, por_pasos: 9 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_logistica", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
       noches: [{ noche: "2026-12-26", inscritos: 30, acompanantes: 8, titulados: 2 }], comidas: [{ dia: "2026-12-27", desayuno: 25, almuerzo: 31, cena: 28 }],
       dietas: [{ codigo: "MET-0012", quien: "Ana Mora", delegacion: null, dieta: "Sin <b>gluten</b>", comidas: ["cena"], desde: "2026-12-26", hasta: "2026-12-30" }],
@@ -1901,6 +2012,10 @@ const FILAS_FIDE = [
     igual("vacío es sin tope de camas", camasGuardadas, { p_camas: null });
     await a.waitForFunction(() => /Quién duerme cada noche/.test(document.getElementById("logistica").textContent));
     const lg = await a.textContent("#logistica");
+    await a.waitForFunction(() => document.querySelectorAll("#embudo tbody tr").length === 2, null, { timeout: 8000 });
+    igual("«Dónde se queda la gente»: cada forma con las visitas de cada paso y el % sobre las que abrieron",
+      await a.locator("#embudo tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent))),
+      [["Una persona", "40", "30 (75 %)", "20 (50 %)", "15 (38 %)", "10 (25 %)"], ["Grupo o familia", "10", "8 (80 %)", "6 (60 %)", "5 (50 %)", "4 (40 %)"]]);
     cierto("la logística cuenta las noches, las comidas, las dietas y los traslados", /30.*8.*2.*40/.test(lg) && /25.*31.*28/.test(lg) && /Sin <b>gluten<\/b>/.test(lg) && /AV 123/.test(lg), lg.slice(0, 400));
     cierto("y la dieta se escribe como texto, no como HTML", (await a.locator("#logistica").innerHTML()).includes("Sin &lt;b&gt;gluten&lt;/b&gt;"));
     cierto("y se filtra por rol árbitro", (await a.locator("#f-rol option").evaluateAll((os) => os.map((o) => o.value))).includes("arbitro"));

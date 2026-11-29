@@ -135,7 +135,9 @@
 
                 <fieldset data-paso="1" class="space-y-3">
                     <legend class="metro-titulo">¿Cómo te inscribes?</legend>
-                    <div class="grid sm:grid-cols-2 gap-3">
+                    <!-- Agregar personas a un grupo ya enviado (#agregar=<token>, desde «Mi inscripción»; pedido del dueño, 29/11/2026). -->
+                    <p id="aviso-agregar" class="hidden text-sm font-semibold rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3" role="status"></p>
+                    <div id="modo-opciones" class="grid sm:grid-cols-2 gap-3">
                         <label class="metro-opcion"><input type="radio" name="modo" value="individual" checked class="mt-1 h-5 w-5"><span><span class="font-semibold block">Una persona</span><span class="text-sm text-brand-600 dark:text-brand-300">Me inscribo yo, o inscribo a mi hija o hijo.</span></span></label>
                         <label class="metro-opcion"><input type="radio" name="modo" value="grupo" class="mt-1 h-5 w-5"><span><span class="font-semibold block">Un grupo, delegación o familia</span><span class="text-sm text-brand-600 dark:text-brand-300">Soy delegado o encargado e inscribo a varias personas (mis hijos o mi familia, un club, colegio, academia o país) en un solo formulario y un solo pago.</span></span></label>
                         <!-- Solo si administración ofrece el parqueo y queda algún día con espacio. -->
@@ -143,7 +145,7 @@
                     </div>
                     <div id="caja-grupo" class="hidden rounded-xl bg-brand-50 dark:bg-brand-950 p-4 space-y-3">
                         <div><label for="delegacion" class="block text-sm font-semibold mb-1">Nombre de la delegación o familia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="delegacion" data-campo maxlength="100" placeholder="Club Ajedrez Heredia, Federación de Panamá, Familia Rojas Mora…"></div>
-                        <p class="text-sm text-brand-700 dark:text-brand-200">Primero llena tus datos como delegado o encargado (si inscribes a tu familia, eres tú). Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una. Para una emergencia se llama a ti: a las demás personas no se les pide otro contacto.</p>
+                        <p id="caja-grupo-texto" class="text-sm text-brand-700 dark:text-brand-200">Primero llena tus datos como delegado o encargado (si inscribes a tu familia, eres tú). Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una. Para una emergencia se llama a ti: a las demás personas no se les pide otro contacto.</p>
                     </div>
                 </fieldset>
 
@@ -156,6 +158,16 @@
                         <button type="button" data-agregar="entrenador" class="metro-boton">+ Entrenador</button>
                         <button type="button" data-agregar="arbitro" class="metro-boton">+ Árbitro</button>
                         <button type="button" data-agregar="acompanante" class="metro-boton">+ Acompañante</button>
+                    </div>
+                    <!-- Cargar el grupo desde Excel (js/metropolitano-plantilla.js; pedido del dueño, 29/11/2026). -->
+                    <div id="caja-plantilla" class="space-y-2 border-t border-brand-200 dark:border-brand-700 pt-3">
+                        <p class="text-sm font-semibold">¿Son muchas personas? Cárgalas desde una hoja de Excel</p>
+                        <p class="text-xs text-brand-600 dark:text-brand-300">Baja la plantilla, llénala (una persona por fila) y súbela: se arma una tarjeta por persona y se busca a cada una en FIDE. Lo de viaje, hospedaje y alimentación se copia de lo tuyo. La foto de cada persona se agrega después en su tarjeta.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="bajar-plantilla" class="metro-boton">⬇ Bajar la plantilla (Excel)</button>
+                            <label for="subir-plantilla" class="metro-boton inline-block cursor-pointer">📄 Subir la hoja llena<input id="subir-plantilla" type="file" accept=".xlsx,.csv" class="sr-only"></label>
+                        </div>
+                        <div id="plantilla-estado" class="text-sm space-y-1" aria-live="polite"></div>
                     </div>
                 </div>
 
@@ -356,6 +368,9 @@
     <script src="js/codigos-telefono.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-inscripcion-pdf.js"></script>
+    <script src="js/metropolitano-plantilla.js"></script>
+    <script src="js/tabla-excel.js"></script>
+    <script src="js/reporte-excel.js"></script>
     <script src="js/metropolitano-gafete.js"></script>
     <script src="js/visor-documento.js"></script>
     <script src="js/camara-foto.js"></script>

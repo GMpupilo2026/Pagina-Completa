@@ -94,7 +94,7 @@
       { k: "Jugadores", f: (x) => x.rol === "jugador", det: (x) => "Elo " + (x.elo_estandar || "—") },
       { k: "Entrenadores", f: (x) => x.rol === "entrenador" }, { k: "Árbitros", f: (x) => x.rol === "arbitro" },
       { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
-      { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size, f: (x) => !!x.grupo,
+      { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size, f: (x) => !!x.grupo,
         det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
       { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
       { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
@@ -244,7 +244,7 @@
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
     const datos = [
       [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
-      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : "")],
+      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : x.agregado_a ? " (agregado después: envío aparte, con su propio pago)" : "")],
       ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
       ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
       ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
@@ -766,6 +766,35 @@
     pintarLogistica();
   }
   $("logistica-actualizar").addEventListener("click", cargarLogistica);
+
+  /* ===================== Dónde se queda la gente en el formulario ===================== */
+  const FORMA = { individual: "Una persona", grupo: "Grupo o familia", parqueo: "Solo el parqueo" };
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + " %" : "—");
+  // [encabezado, filas]: cada forma con cuántas visitas pasaron de cada paso; el % es sobre las que abrieron.
+  function tablaEmbudo(d) {
+    const cab = ["Forma", "Abrieron el formulario", "Llegaron a «Torneos»", "Llegaron a «Viaje y estadía»", "Llegaron a «Pago y confirmar»", "Enviaron la inscripción"];
+    const filas = (d.modos || []).map((m) => [FORMA[m.modo] || m.modo, String(m.visitas), m.p2 + " (" + pct(m.p2, m.visitas) + ")", m.p3 + " (" + pct(m.p3, m.visitas) + ")",
+      m.p4 + " (" + pct(m.p4, m.visitas) + ")", m.enviadas + " (" + pct(m.enviadas, m.visitas) + ")"]);
+    return [cab, filas];
+  }
+  async function cargarEmbudo() {
+    $("embudo-estado").textContent = "Contando…";
+    const { data, error } = await window.sb.rpc("metropolitano_embudo_ver");
+    const caja = $("embudo"); caja.textContent = "";
+    if (error || !data) { $("embudo-estado").textContent = "No se pudo leer el embudo" + (error ? ": " + error.message : "."); return; }
+    $("embudo-estado").textContent = "Al " + window.HoraCR.fechaHora(new Date()) + (data.desde ? ". Cuenta desde el " + window.HoraCR.fechaHora(data.desde) + "; " + data.ultimos7 + " visitas en los últimos 7 días." : ".");
+    const [cab, filas] = tablaEmbudo(data);
+    if (!filas.length) { const p = document.createElement("p"); p.className = "text-sm text-brand-500 dark:text-brand-300"; p.textContent = "Todavía nadie abrió el formulario."; caja.append(p); return; }
+    const t = document.createElement("table"); t.className = "w-full text-sm";
+    const cap = document.createElement("caption"); cap.className = "sr-only"; cap.textContent = "Dónde se queda la gente en el formulario"; t.append(cap);
+    const th = document.createElement("thead"); const trh = document.createElement("tr");
+    cab.forEach((c) => { const e = document.createElement("th"); e.scope = "col"; e.className = "text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 p-1"; e.textContent = c; trh.append(e); });
+    th.append(trh); t.append(th);
+    const tb = document.createElement("tbody");
+    filas.forEach((f) => { const tr = document.createElement("tr"); tr.className = "border-t border-brand-100 dark:border-brand-800"; f.forEach((v, i) => { const td = document.createElement(i ? "td" : "th"); if (!i) td.scope = "row"; td.className = "p-1 align-top text-left"; td.textContent = v; tr.append(td); }); tb.append(tr); });
+    t.append(tb); caja.append(t);
+  }
+  $("embudo-actualizar").addEventListener("click", cargarEmbudo);
   // Los resultados de la encuesta: el promedio de cada pregunta, si volverían y los comentarios.
   const PREGUNTA = { organizacion: "La organización", sede: "La sede y las salas", arbitraje: "El arbitraje", horarios: "Los horarios", hospedaje: "El hospedaje", alimentacion: "La alimentación" };
   $("encuesta-ver").addEventListener("click", async () => {
@@ -807,6 +836,7 @@
     cargarParqueo();
     cargarHospedaje();
     cargarLogistica();
+    cargarEmbudo();
     estadoDrive();
   }
   iniciar();

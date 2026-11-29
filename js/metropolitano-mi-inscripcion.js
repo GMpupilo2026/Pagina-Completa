@@ -184,6 +184,17 @@
     $("pago-nuevo").classList.toggle("hidden", !datos.puede_corregir || !(p.estado === "rechazado" || p.estado === "por_revisar"));
     $("solo-ver").classList.toggle("hidden", !!datos.puede_corregir);
     $("guardar").classList.toggle("hidden", !datos.puede_corregir);
+    // Agregar personas al grupo (un envío aparte, con su pago) y los que ya se agregaron.
+    const agregados = (datos.agregados || []).filter((x) => x.estado === "activa");
+    const puedeAgregar = !!datos.grupo && !!datos.puede_corregir;
+    $("agregar-caja").classList.toggle("hidden", !puedeAgregar && !agregados.length);
+    $("agregar-enlace").classList.toggle("hidden", !puedeAgregar);
+    $("agregar-texto").classList.toggle("hidden", !puedeAgregar);
+    $("agregar-enlace").href = "inscripcion-metropolitano.html#agregar=" + token;
+    $("agregados").classList.toggle("hidden", !agregados.length);
+    const ul = $("agregados-lista"); ul.textContent = "";
+    const PAGO_CORTO = { por_revisar: "pago por revisar", verificado: "pago verificado", rechazado: "pago rechazado", no_aplica: "sin costo" };
+    agregados.forEach((x) => { const li = document.createElement("li"); li.textContent = x.codigo + " — " + x.nombre + " " + x.apellidos + " (" + (R.rolDe(x.rol, x.sexo) || x.rol) + ", " + (PAGO_CORTO[x.pago_estado] || x.pago_estado) + ")"; ul.append(li); });
     const caja = $("personas"); caja.textContent = "";
     datos.personas.filter((x) => x.estado === "activa").forEach((x, k) => caja.append(tarjeta(x, k)));
     caja.querySelectorAll("input").forEach((i) => { i.disabled = !datos.puede_corregir; });
