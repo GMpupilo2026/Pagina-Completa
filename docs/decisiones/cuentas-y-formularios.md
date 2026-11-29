@@ -1881,6 +1881,49 @@ noche llena no deja pasar, que el árbitro entra con su enlace, que corregir
 rechaza un correo malo y un comprobante que no existe, y que pedir el enlace
 solo marca el envío cuando el correo coincide.
 
+#### Comparte el torneo
+
+Pedido del dueño el 29/11/2026, para que más personas se inscriban: al 29/11
+no había ninguna inscripción real (solo dos anuladas), y cubrir los premios
+pide unos 30 jugadores que paguen en el A, 30 en el B, 18 en el U14 y 75 en el
+blitz (el XLVI tuvo 41). Lo que más trae gente es que cada uno invite a sus
+grupos, así que se le dejó listo:
+
+- **Una ficha «Comparte el torneo»** en «Todo el torneo», con su ventana
+  (`#compartir`, `js/metropolitano-compartir.js`, que se pinta solo en
+  español, inglés y francés): el mensaje para WhatsApp (`wa.me/?text=…`, que
+  deja elegir a quién), «Copiar el mensaje» (dice que se copió en un
+  `role="status"`), el botón de compartir del celular donde existe
+  (`navigator.share`), y la historia, la publicación y el afiche para bajar.
+- **El mensaje dice lo que vale HOY**, en hora de Costa Rica
+  (`MetropolitanoReglas.abierto()`): precio regular hasta el 16, «últimos
+  días» del 17 al 20 (nunca promete el precio regular con recargo), solo el
+  blitz hasta el 26, y del 27 en adelante la ficha se esconde: no hay a qué
+  invitar. Las cifras salen de `js/metropolitano-reglas.js`. El enlace lleva
+  el idioma de la página (`?lang=en`) para que quien lo recibe la abra en el
+  mismo. La página ya trae su `og:image`, así que WhatsApp muestra la vista
+  previa con el logo.
+- **Las imágenes y el afiche los genera `herramientas/metropolitano-difusion.js`**
+  y no se editan a mano: `img/metropolitano-2026/historia.jpg` (1080 × 1920,
+  historias y estados; lo de arriba y abajo deja libre lo que tapan los
+  botones de Instagram), `img/metropolitano-2026/publicacion.jpg`
+  (1080 × 1350, el 4:5 que no se recorta en el muro) y
+  `documentos/metropolitano-2026/afiche-metropolitano-2026.pdf` (carta, con
+  el primer premio de cada categoría y el QR grande). Los tres llevan el QR a
+  `ajedrez-integral.com/metropolitano-2026` (de `js/vendor/qrcode.js`) y la
+  marca de agua; el afiche está en `LIBROS` de `verificar-marca-agua.js`.
+  Los precios, los premios y los plazos salen de las reglas: **si la FCA
+  cambia una cifra, se vuelve a correr el generador**. Nada dice «quedan N
+  días»: lo impreso no se puede corregir. Si un texto crece y no cabe, el
+  generador se detiene en vez de cortarlo.
+
+Lo revisa `verificar-metropolitano-compartir.js`: el tamaño de cada imagen y su
+QR leído con jsQR, el afiche tamaño carta, y en la página, con el reloj puesto
+en cada etapa (1, 18, 24 y 27 de diciembre), el mensaje y su plazo, WhatsApp
+con el mensaje entero, copiar, las descargas servidas, el inglés con
+`?lang=en`, 360 px sin desbordar y la ficha escondida al cerrar todo. Se
+comprobó que salta si el mensaje promete el precio regular durante el recargo.
+
 ### Los menús de la alimentación
 
 Antes la alimentación era tres casillas (desayuno, almuerzo, cena) y una
