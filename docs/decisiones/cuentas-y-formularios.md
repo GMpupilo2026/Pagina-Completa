@@ -3434,6 +3434,18 @@ correos**: verificar o rechazar sigue siendo de administración.
   enseña adentro: la CSP no deja enmarcar `blob:` (`frame-src`) ni usar
   `<object>`, y no se abre ese hueco por esto; la ventana lo dice y ofrece la
   pestaña. Lo comprueba `verificar-metropolitano-tesoreria.js`.
+- **El comprobante se adjunta a mano** (pedido del dueño, 29/11/2026: «poder
+  adjuntar comprobante a mano»; el pago llegó por otro lado o por WhatsApp).
+  Un envío sin comprobante trae «Adjuntar comprobante»: el archivo se sube a
+  `comprobante/` del bucket igual que desde el formulario (la política
+  `metropolitano_subir` ya lo deja) y `metropolitano_tesoreria_comprobante()`
+  lo pone en **todas las filas del envío**. La función exige ser de tesorería,
+  que el archivo exista, lo haya subido quien llama (`owner_id`) y no sea de
+  otra inscripción. **Si el envío ya tiene comprobante, solo administración lo
+  cambia** («Cambiar el comprobante»): tesorería no reemplaza la prueba de un
+  pago. Queda quién y cuándo (`comprobante_a_mano_por/_en`, la tarjeta lo dice)
+  y la auditoría anota la columna `comprobante`. No cambia el estado del pago
+  ni manda correos.
 - **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
   escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
   `authenticated`, como `metropolitano_equipo`, porque nació con los permisos

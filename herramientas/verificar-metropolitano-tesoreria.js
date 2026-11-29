@@ -15,6 +15,8 @@
  *     sin salir de ella;
  *   - los filtros (sin visto bueno, buscar, mostrar anuladas);
  *   - el visto bueno llama a metropolitano_tesoreria_revisar con el envío;
+ *   - un envío sin comprobante se lo adjunta a mano: sube el archivo y llama a
+ *     metropolitano_tesoreria_comprobante; cambiarlo es solo de administración;
  *   - el Excel y el .zip de los comprobantes;
  *   - la lista de tesorería solo la ve administración, y agregar va por correo.
  *
@@ -157,8 +159,41 @@ const FILAS = [
     const zb = fs.readFileSync(await zp.path());
     cierto("el .zip trae un comprobante por envío, con el código y el nombre", zb.slice(0, 2).toString() === "PK" && zb.includes("MET-0012 - Rojas-Vega-Carlos - comprobante.png")
       && zb.includes("MET-0014 - Quesada-Ana - comprobante.png") && !zb.includes("Anulado"), zp.suggestedFilename());
+    cierto("tesorería no ve «Cambiar el comprobante» (eso es de administración)", (await t.locator("text=Cambiar el comprobante").count()) === 0);
     igual("sin errores en la página de tesorería", tErr, []);
     await t.close();
+
+    // 2b. Adjuntar el comprobante a mano a un envío que llegó sin él.
+    console.log("   Adjuntar a mano");
+    const m = await ctx.newPage();
+    const mErr = []; m.on("pageerror", (e) => mErr.push(e.message));
+    const FILAS_SIN = FILAS.map((x) => x.id === "d1" ? Object.assign({}, x, { comprobante: null }) : x);
+    let subido = null, adjunto = null;
+    await m.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+    await m.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS_SIN) }));
+    await m.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración" }) }));
+    await m.route("**/rest/v1/rpc/metropolitano_tesoreria_comprobante", (r) => { adjunto = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "d1", comprobante: adjunto.p_ruta, comprobante_a_mano_en: "2026-11-29T20:00:00Z", comprobante_a_mano_por: "Tesorero FCA" }]) }); });
+    await m.route("**/storage/v1/object/**", (r) => {
+      if (r.request().method() === "POST" && /\/object\/metropolitano-2026\/comprobante\//.test(r.request().url())) {
+        subido = decodeURIComponent(r.request().url().split("/object/metropolitano-2026/")[1]);
+        return r.fulfill({ contentType: "application/json", body: JSON.stringify({ Key: "metropolitano-2026/" + subido }) });
+      }
+      r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) });
+    });
+    await m.goto(BASE + "/metropolitano-tesoreria.html");
+    const sin = m.locator('#envios article[data-envio="d1"]');
+    await sin.waitFor({ timeout: 10000 });
+    cierto("el envío sin comprobante lo dice y trae «Adjuntar comprobante»", /Sin comprobante\./.test(await sin.textContent()) && (await sin.locator("label:has-text('Adjuntar comprobante')").count()) === 1);
+    await sin.locator("[data-adjuntar-comprobante]").setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
+    await m.waitForFunction(() => /Adjuntado a mano por Tesorero FCA/.test(document.querySelector('#envios article[data-envio="d1"]').textContent), null, { timeout: 10000 });
+    cierto("sube el archivo a la carpeta comprobante/ del bucket", /^comprobante\/[a-z0-9-]{8,64}\/[A-Za-z0-9._-]+\.(jpg|png|webp|pdf)$/.test(subido || ""), subido);
+    igual("y llama a metropolitano_tesoreria_comprobante con el envío y esa ruta", adjunto, { p_id: "d1", p_ruta: subido });
+    const ya = m.locator('#envios article[data-envio="d1"]');
+    await ya.locator('a[aria-haspopup="dialog"]').first().waitFor({ timeout: 5000 });
+    cierto("la tarjeta muestra el comprobante (se abre en la ventana) y quién lo adjuntó", (await ya.locator('a[aria-haspopup="dialog"]').count()) >= 1 && !/Sin comprobante\./.test(await ya.textContent()));
+    igual("sin errores al adjuntar", mErr, []);
+    await m.close();
 
     // 3. Administración: ve la lista de tesorería y agrega por correo.
     console.log("   Administración");
@@ -187,6 +222,8 @@ const FILAS = [
     await a.waitForFunction(() => /Quedó en tesorería\. Le llegó la invitación/.test(document.body.textContent));
     igual("«Reenviar la invitación» la vuelve a mandar al mismo correo", invitaciones[1], { correo: "tesoreria@fcacostarica.com", nombre: "" });
     cierto("y la persona sale en la lista, con su botón para quitarla", (await a.locator("#tesoreria-personas button:has-text('Quitar')").count()) === 1);
+    await a.locator('#envios article[data-envio="b1"]').waitFor({ timeout: 5000 });
+    cierto("administración sí puede cambiar un comprobante ya recibido", (await a.locator('#envios article[data-envio="b1"] label:has-text("Cambiar el comprobante")').count()) === 1);
     igual("sin errores en administración", aErr, []);
     await a.close();
   } finally {
