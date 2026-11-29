@@ -472,9 +472,9 @@ const FILAS_FIDE = [
       await gm.locator("[data-caja-titulado]").isVisible() && /el parqueo ni la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
       && await gm.locator("[data-tit-hosp]").isVisible()
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
-    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, y se le dice que no hay transporte",
+    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, sin ofrecer transporte",
       await gm.locator('[data-c="medio"]').isVisible() && await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible()
-      && /no da transporte del aeropuerto ni de la terminal/.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
+      && !/transporte|traslado/i.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
     // Cómo llega: lo que se pide al lado y el tiquete cambian con el medio.
     await gm.locator('[data-c="medio"]').selectOption("carro");
     cierto("en carro se pide la placa y no el tiquete", /Placa del carro/.test(await gm.locator("[data-lbl-vuelo]").textContent())
