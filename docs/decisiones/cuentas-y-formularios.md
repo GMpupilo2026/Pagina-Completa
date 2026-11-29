@@ -2413,6 +2413,35 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
 
+#### El QR del gafete dice si tiene parqueo
+
+Pedido del dueño (29/11): que el QR diga también si la persona compró
+parqueo, y que la página que abre lo enseñe bien visible.
+
+- **El QR lleva las placas y los días** (`qrDe()` en
+  `js/metropolitano-gafete.js`): al de un jugador se le suma
+  `&p=ABC123,MOT456&d=26,27` (las placas sin guiones y los días solo con el
+  día del mes: todos son de diciembre de 2026). Quien no juega no tenía QR
+  propio (el suyo llevaba a la página del torneo); con parqueo lleva uno,
+  `#parqueo=<Apellidos, Nombre>&p=…&d=…`. Sin parqueo, el QR queda igual que
+  antes. Con parqueo el QR es más largo: el verificador lo lee con jsQR en el
+  gafete de 5,5 × 9 para asegurar que se sigue leyendo.
+- **La página lo enseña en grande** (`js/metropolitano-mi-ronda.js`): un
+  recuadro verde arriba de «Mi ronda y mi mesa» con «✓ SÍ TIENE PARQUEO», la
+  placa en letra grande, sus días y, durante el torneo, si hoy es uno de
+  ellos. El de quien no juega abre su propia ventanita, solo con su nombre y
+  ese recuadro. El color se midió (8,3:1 en claro, 13,6:1 en oscuro) y el
+  «sí» va escrito. En español, inglés y francés.
+- **Lo que vale es la base, no el QR.** El QR se puede copiar o inventar, así
+  que la página lo dice («la entrada se anota en la acreditación») y la
+  acreditación (`js/metropolitano-acreditacion.js`) lee el QR solo para
+  encontrar a la persona: las placas, los días y la entrada salen de la
+  inscripción y de `metropolitano_parqueo_entrada`. Ahí el parqueo también va
+  en el recuadro verde, y el `#parqueo=` de quien no juega la encuentra igual
+  que el `#mi-ronda=` de un jugador.
+- Un gafete impreso antes de que cambie el parqueo (otro día, otra placa)
+  queda con el QR viejo: se vuelve a imprimir desde la lista de inscritos.
+
 #### Los códigos de descuento
 
 Pedido del dueño: la FCA dona inscripciones (en una rifa, en un evento) o da

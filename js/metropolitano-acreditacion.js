@@ -105,7 +105,14 @@
   function parqueo(x) {
     const hoy = window.HoraCR.hoy(), dias = x.parqueo_dias || [], e = entradas.get(x.id);
     const placas = [x.placa, x.placa2].filter(Boolean);
-    const out = [linea("🚗 Parqueo · " + (placas.length > 1 ? "placas " + placas.join(" o ") + " (un solo espacio: entra un vehículo a la vez)" : "placa " + x.placa), "font-semibold")];
+    // En grande y en verde (como en la página que abre el QR): que se vea de
+    // un vistazo que sí tiene parqueo y con qué placa.
+    const caja = document.createElement("div"); caja.className = "metro-parqueo";
+    const si = document.createElement("p"); si.className = "metro-parqueo-si"; si.textContent = "🚗 ✓ SÍ TIENE PARQUEO";
+    const pl = document.createElement("p"); pl.className = "metro-parqueo-placa"; pl.textContent = (placas.length > 1 ? "Placas " + placas.join(" o ") : "Placa " + x.placa);
+    caja.append(si, pl);
+    if (placas.length > 1) caja.append(linea("Un solo espacio: entra un vehículo a la vez."));
+    const out = [caja];
     out.push(linea("Días: " + (dias.length ? dias.map((d) => diaCorto(d) + (d === hoy ? " (hoy)" : "")).join(", ") : "—")));
     // Si se buscó la OTRA placa y el espacio ya entró hoy: ese vehículo no tiene espacio.
     const buscada = $("buscar").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -186,12 +193,15 @@
 
   /* ---------- el QR del gafete ---------- */
   // El de un jugador: …/metropolitano-2026#mi-ronda=Apellidos, Nombre (como en FIDE, sin tildes).
+  // El de quien no juega y tiene parqueo (desde el 29/11): …#parqueo=Apellidos, Nombre&p=….
+  // Las placas y los días que trae el QR no se creen: se lee la inscripción.
   function deQr(texto) {
-    const m = /#mi-ronda=([^&]+)/.exec(String(texto || ""));
+    const m = /#(mi-ronda|parqueo)=([^&]+)/.exec(String(texto || ""));
     if (!m) return null;
     let n = "";
-    try { n = plano(decodeURIComponent(m[1])); } catch (e) { return null; }
-    const ids = filas.filter((x) => x.rol === "jugador" && (plano(x.nombre_fide) === n || plano(x.apellidos + ", " + x.nombre) === n)).map((x) => x.id);
+    try { n = plano(decodeURIComponent(m[2])); } catch (e) { return null; }
+    const esEl = (x) => (m[1] === "mi-ronda" ? x.rol === "jugador" : x.rol !== "jugador" && x.parqueo);
+    const ids = filas.filter((x) => esEl(x) && (plano(x.nombre_fide) === n || plano(x.apellidos + ", " + x.nombre) === n)).map((x) => x.id);
     return ids;
   }
   let flujo = null, leyendo = false;
@@ -230,7 +240,7 @@
             const b = $("resultados").querySelector("button"); if (b) b.focus();
             return;
           }
-          $("camara-estado").textContent = ids ? "Ese QR no es de ningún jugador inscrito: busca por el nombre." : "Ese no es el QR de un jugador: a los demás se les busca por el nombre o el código.";
+          $("camara-estado").textContent = ids ? "Ese QR no es de ninguna inscripción activa: busca por el nombre." : "Ese no es el QR de un jugador ni de un parqueo: a los demás se les busca por el nombre o el código.";
         }
       } catch (e) { /* un cuadro que no se pudo leer */ }
       setTimeout(paso, 300);
