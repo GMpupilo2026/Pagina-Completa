@@ -62,6 +62,15 @@
     h.textContent = x.codigo + " · " + x.nombre + " " + x.apellidos + " — " + (x.es_delegado && x.rol !== "delegado" ? "Delegado y " + R.rolDe(x.rol, x.sexo).toLowerCase() : R.rolDe(x.rol, x.sexo))
       + (x.torneos && x.torneos.length ? " · " + x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") : "");
     const c = document.createElement("div"); c.className = "p-4 space-y-4";
+    // El certificado de participación (desde el 30 de diciembre): del jugador con su pago al día.
+    if (x.rol === "jugador" && (x.torneos || []).length && (x.pago_estado === "verificado" || x.pago_estado === "no_aplica") && window.MetroCertificado && window.MetroCertificado.disponible()) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.certificado = "";
+      b.className = "bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+      b.textContent = "⬇ Certificado de participación (PDF)";
+      b.setAttribute("aria-label", "Bajar el certificado de participación de " + x.nombre + " " + x.apellidos + " (PDF)");
+      b.addEventListener("click", () => window.MetroCertificado.bajar(x, b).catch(() => window.Avisos.avisar("No se pudo armar el certificado. Intenta de nuevo.", { tipo: "error" })));
+      c.append(b);
+    }
     const g = document.createElement("div"); g.className = "grid sm:grid-cols-2 gap-4";
     const principal = k === 0;
     g.append(campo("Correo electrónico" + (principal ? " *" : " (opcional)"), Object.assign(entrada(id("correo"), x.correo, "email", 120), { autocomplete: "email" })),
@@ -187,7 +196,32 @@
     if (!data.ok) { mostrarPedir(data.error); return; }
     datos = data;
     pintar();
+    encuesta();
   }
+
+  /* ---------- la encuesta (desde el 30 de diciembre) ---------- */
+  const PREGUNTAS = ["organizacion", "sede", "arbitraje", "horarios", "hospedaje", "alimentacion", "volveria"];
+  async function encuesta() {
+    if (!window.MetroCertificado || !window.MetroCertificado.disponible()) return;
+    $("encuesta").classList.remove("hidden");
+    const { data } = await window.sb.rpc("metropolitano_encuesta_mia", { p_token: token });
+    if (data && data.respuestas) {
+      PREGUNTAS.forEach((k) => { const r = document.querySelector('input[name="enc-' + k + '"][value="' + data.respuestas[k] + '"]'); if (r) r.checked = true; });
+      $("enc-comentario").value = data.comentario || "";
+      $("enc-msg").textContent = "Ya la respondiste: si quieres, cámbiala y vuelve a mandarla.";
+    }
+    if (/[#&]encuesta\b/.test(location.hash)) $("encuesta").scrollIntoView({ block: "start" });
+  }
+  $("encuesta-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const respuestas = {};
+    PREGUNTAS.forEach((k) => { const r = document.querySelector('input[name="enc-' + k + '"]:checked'); if (r) respuestas[k] = r.value; });
+    if (!respuestas.organizacion) { $("enc-msg").textContent = "Falta calificar la organización."; document.querySelector('input[name="enc-organizacion"]').focus(); return; }
+    $("enc-enviar").disabled = true; $("enc-msg").textContent = "Mandando…";
+    const { data, error } = await window.sb.rpc("metropolitano_encuesta_responder", { p_token: token, p_respuestas: respuestas, p_comentario: $("enc-comentario").value.trim() });
+    $("enc-enviar").disabled = false;
+    $("enc-msg").textContent = error || !data ? "No se pudo mandar. Revisa la conexión e intenta de nuevo." : data.ok ? "¡Gracias! Recibimos tu encuesta." : data.error;
+  });
 
   /* ---------- subir y guardar ---------- */
   async function subir(x, carpeta) {

@@ -115,6 +115,31 @@
                         <button type="button" id="guardar" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-6 py-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar los cambios</button>
                         <span id="msg" class="text-sm" role="status" aria-live="polite"></span>
                     </div>
+                    <!-- La encuesta de satisfacción (pedido del dueño, 28/11/2026): desde el 30 de diciembre, una por envío;
+                         la guarda metropolitano_encuesta_responder() con el enlace secreto, y se puede cambiar hasta el 15 de enero. -->
+                    <section id="encuesta" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-4" aria-labelledby="encuesta-titulo">
+                        <h2 id="encuesta-titulo" class="metro-titulo">¿Cómo te fue en el Metropolitano 2026?</h2>
+                        <p class="text-sm">Un minuto para contarnos qué estuvo bien y qué podemos mejorar para la edición 2027. Califica de 1 (muy mal) a 5 (excelente); lo que no usaste, déjalo en blanco.</p>
+                        <form id="encuesta-form" class="space-y-4">
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">La organización en general <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-organizacion" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-organizacion" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-organizacion" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-organizacion" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-organizacion" value="5"> 5 (excelente)</label></div></fieldset>
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">La sede y las salas de juego</legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-sede" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-sede" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-sede" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-sede" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-sede" value="5"> 5 (excelente)</label></div></fieldset>
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">El arbitraje</legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-arbitraje" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-arbitraje" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-arbitraje" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-arbitraje" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-arbitraje" value="5"> 5 (excelente)</label></div></fieldset>
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">Los horarios y la puntualidad</legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-horarios" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-horarios" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-horarios" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-horarios" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-horarios" value="5"> 5 (excelente)</label></div></fieldset>
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">El hospedaje (si lo usaste)</legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-hospedaje" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-hospedaje" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-hospedaje" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-hospedaje" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-hospedaje" value="5"> 5 (excelente)</label></div></fieldset>
+                        <fieldset class="space-y-1"><legend class="text-sm font-semibold">La alimentación (si la usaste)</legend>
+                            <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-alimentacion" value="1"> 1 (muy mal)</label><label class="flex items-center gap-1"><input type="radio" name="enc-alimentacion" value="2"> 2</label><label class="flex items-center gap-1"><input type="radio" name="enc-alimentacion" value="3"> 3</label><label class="flex items-center gap-1"><input type="radio" name="enc-alimentacion" value="4"> 4</label><label class="flex items-center gap-1"><input type="radio" name="enc-alimentacion" value="5"> 5 (excelente)</label></div></fieldset>
+                            <fieldset class="space-y-1"><legend class="text-sm font-semibold">¿Volverías al Metropolitano 2027?</legend>
+                                <div class="flex flex-wrap gap-3 text-sm"><label class="flex items-center gap-1"><input type="radio" name="enc-volveria" value="si"> Sí</label><label class="flex items-center gap-1"><input type="radio" name="enc-volveria" value="tal_vez"> Tal vez</label><label class="flex items-center gap-1"><input type="radio" name="enc-volveria" value="no"> No</label></div></fieldset>
+                            <div><label for="enc-comentario" class="block text-sm font-semibold mb-1">¿Algo más que quieras contarnos?</label><textarea id="enc-comentario" data-campo rows="3" maxlength="1500"></textarea></div>
+                            <div class="flex flex-wrap items-center gap-3"><button type="submit" id="enc-enviar" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Mandar la encuesta</button>
+                            <span id="enc-msg" class="text-sm" role="status" aria-live="polite"></span></div>
+                        </form>
+                    </section>
                 </div>
             </div>
             <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-14 sm:h-20 object-cover object-bottom">
@@ -140,6 +165,9 @@
     <script src="js/adjuntos.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/camara-foto.js"></script>
+    <script src="js/tabla-imagen.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/metropolitano-certificado.js"></script>
     <script src="js/metropolitano-mi-inscripcion.js"></script>
 </body>
 </html>

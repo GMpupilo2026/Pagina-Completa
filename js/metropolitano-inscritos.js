@@ -673,6 +673,29 @@
     pintarLogistica();
   }
   $("logistica-actualizar").addEventListener("click", cargarLogistica);
+  // Los resultados de la encuesta: el promedio de cada pregunta, si volverían y los comentarios.
+  const PREGUNTA = { organizacion: "La organización", sede: "La sede y las salas", arbitraje: "El arbitraje", horarios: "Los horarios", hospedaje: "El hospedaje", alimentacion: "La alimentación" };
+  $("encuesta-ver").addEventListener("click", async () => {
+    const caja = $("encuesta-resultados"); caja.textContent = "Leyendo…";
+    const { data, error } = await window.sb.rpc("metropolitano_encuesta_resultados");
+    caja.textContent = "";
+    if (error || !data) { caja.textContent = "No se pudo leer la encuesta" + (error ? ": " + error.message : "."); return; }
+    const p = document.createElement("p"); p.className = "font-semibold mb-2"; p.textContent = data.respuestas === 1 ? "1 respuesta." : data.respuestas + " respuestas."; caja.append(p);
+    if (!data.respuestas) return;
+    const ul = document.createElement("ul"); ul.className = "space-y-1 mb-3";
+    Object.keys(PREGUNTA).filter((k) => data.promedios[k]).forEach((k) => {
+      const li = document.createElement("li"); li.textContent = PREGUNTA[k] + ": " + String(data.promedios[k].promedio).replace(".", ",") + " de 5 (" + data.promedios[k].n + ")"; ul.append(li);
+    });
+    const v = data.volveria || {};
+    if (Object.keys(v).length) { const li = document.createElement("li"); li.textContent = "¿Volverían? Sí: " + (v.si || 0) + " · Tal vez: " + (v.tal_vez || 0) + " · No: " + (v.no || 0); ul.append(li); }
+    caja.append(ul);
+    (data.comentarios || []).forEach((c) => {
+      const b = document.createElement("blockquote"); b.className = "border-l-4 border-brand-300 dark:border-brand-600 pl-3 mb-2";
+      const t = document.createElement("p"); t.textContent = c.comentario;
+      const q = document.createElement("p"); q.className = "text-xs text-brand-500 dark:text-brand-300"; q.textContent = c.codigo + " · " + c.quien + " · " + window.HoraCR.fechaHora(c.cambiado);
+      b.append(t, q); caja.append(b);
+    });
+  });
   $("logistica-excel").addEventListener("click", () => {
     if (!logistica) return;
     window.TablaExcel.bajar("Metropolitano 2026 - logística.xlsx", tablasLogistica(logistica).map(([titulo, cabeza, cuerpo]) => ({ nombre: titulo, filas: [cabeza, ...cuerpo] })));
