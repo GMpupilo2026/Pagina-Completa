@@ -388,6 +388,17 @@ window.InscripcionMetroFR = {
     "La alimentación con menú se paga con la inscripción: en cada día marcado elige el plato y quién te lo prepara. Se cobra cada plato y se suma al total.": "Les repas du menu se paient avec l’inscription : pour chaque jour coché, choisissez le plat et qui le prépare. Chaque plat est facturé et s’ajoute au total.",
     "Marca cada día los tiempos de comida que va a adquirir": "Cochez, jour par jour, les repas qu’il va acheter",
     "Marca cada día los tiempos de comida que va a adquirir.": "Cochez, jour par jour, les repas qu’il va acheter.",
+    "Teléfono o WhatsApp": "Téléphone ou WhatsApp",
+    "Código del país (escribe el país para buscarlo)": "Indicatif du pays (tapez le pays pour le chercher)",
+    "Busca y elige el código del país del teléfono.": "Cherchez et choisissez l’indicatif du pays du téléphone.",
+    "Solo el parqueo": "Parking seulement",
+    "No me inscribo al torneo: solo compro un espacio de parqueo para mi carro o moto.": "Je ne m’inscris pas au tournoi : j’achète seulement une place de parking pour ma voiture ou ma moto.",
+    "Compra tu espacio de parqueo en el Estadio Nacional": "Achetez votre place de parking au Stade national",
+    ": tu nombre, tu teléfono, tu correo, los días que lo usas y las placas. Pagas y el espacio queda apartado esos días cuando la organización verifica el pago.": " : votre nom, votre téléphone, votre courriel, les jours où vous l’utilisez et les plaques. Vous payez, et la place est réservée ces jours-là dès que l’organisation vérifie le paiement.",
+    "Solo parqueo": "Parking seulement",
+    "Falta aceptar el uso de los datos.": "Il faut accepter l’utilisation des données.",
+    "El parqueo ya no está disponible.": "Le parking n’est plus disponible.",
+    "Confirmar: no hay nada que pagar": "Confirmer : il n’y a rien à payer",
     "Para terminar": "Pour terminer",
     "Parentesco": "Lien de parenté",
     "Parqueo": "Parking",
@@ -442,7 +453,6 @@ window.InscripcionMetroFR = {
     "Sumar el Metropolitano Blitz": "Ajouter le Metropolitano Blitz",
     "Sí": "Oui",
     "Teléfono": "Téléphone",
-    "Teléfono o WhatsApp, con el código del país": "Téléphone ou WhatsApp, avec l’indicatif du pays",
     "Ten a mano: el": "Ayez sous la main :",
     "Tiene ID FIDE": "A un ID FIDE",
     "Tienes una inscripción a medio llenar en este aparato": "Vous avez une inscription à moitié remplie sur cet appareil",
@@ -534,7 +544,15 @@ window.InscripcionMetroFR = {
     if (m) return "la délégation " + m[1] + ", avec " + plural(m[2], "personne", "personnes");
     return x === "una persona sin nombre todavía" ? "une personne sans nom pour l’instant" : x;
   };
+  // Para qué sirve un código («la inscripción, la alimentación y el parqueo»).
+  const ALCANCE = { "la inscripción": "l’inscription", "la alimentación": "les repas", "el parqueo": "le parking" };
+  const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " et " : ", ") + k, "");
   window.InscripcionMetroFR.patrones = [
+    [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + " : gratuit pour " + alcance(m[2]) + "."],
+    [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + " : " + m[2] + " % de réduction sur " + alcance(m[3]) + "."],
+    [/^(MET-\S+): sin costo en (.+)$/, (m) => m[1] + " : gratuit pour " + alcance(m[2])],
+    [/^(MET-\S+): (\d+) % de descuento en (.+)$/, (m) => m[1] + " : " + m[2] + " % de réduction sur " + alcance(m[3])],
+    [/^El código no le descuenta nada a lo que pide esta persona: es para (.+)\. Quítalo o revisa lo que pide\.$/, (m) => "Le code ne réduit rien de ce que demande cette personne : il est pour " + alcance(m[1]) + ". Retirez-le ou vérifiez ce qu’elle demande."],
     [/^\((\d+) personas? hasta ahora\)$/, (m) => "(" + plural(m[1], "personne", "personnes") + " pour l’instant)"],
     [/^\(((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*)\)$/, (m) => "(" + comidas(m[1]) + ")"],
     [/^Acompañante (\d+)$/, "Accompagnateur $1"],
@@ -556,6 +574,9 @@ window.InscripcionMetroFR = {
     [/^(.+) — (.+): (-?\$-?[\d.,]+)$/, (m, t) => t(m[1]) + " — " + linea(m[2], t) + " : " + m[3]],
     [/^(\d+\. )?(.+) — ([^·:]+?)(?: · (.+))?$/, (m, t) => (m[1] || "") + t(m[2]) + " — " + t(m[3]) + (m[4] ? " · " + m[4] : "")],
     [/^Paga (.+) por (.+):$/, (m, t) => "Payez " + m[1] + " par " + t(m[2]) + " :"],
+    [/^Total: (₡[^(]+?) \((\$[\d.,]+)\)$/, "Total : $1 ($2)"],
+    [/^Total: (₡[^(]+)$/, "Total : $1"],
+    [/^La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días\. En un momento te llega a (\S+) el correo de confirmación con tu código\. En la entrada del parqueo se busca tu placa\.$/, "L’organisation vérifie le justificatif et vous prévient quand il est vérifié : votre place est alors réservée ces jours-là. Dans un instant, vous recevrez à $1 le courriel de confirmation avec votre code. À l’entrée du parking, on cherche votre plaque."],
     [/^Total: (\$[\d.,]+)(?: = (₡[\d\s]+?))?(?: \(a ₡(\d+) por dólar\))?$/, (m) => "Total : " + m[1] + (m[2] ? " = " + m[2] : "") + (m[3] ? " (à ₡" + m[3] + " par dollar)" : "")],
     [/^Total: (.+?) por (.+)$/, (m, t) => "Total : " + m[1] + " par " + t(m[2])],
     [/^(\d+) personas? · (.+)$/, (m, t) => plural(m[1], "personne", "personnes") + " · " + t(m[2])],

@@ -388,6 +388,17 @@ window.InscripcionMetroEN = {
     "La alimentación con menú se paga con la inscripción: en cada día marcado elige el plato y quién te lo prepara. Se cobra cada plato y se suma al total.": "Meals from the menu are paid with the registration: for each day ticked, choose the dish and who prepares it. Each dish is charged and added to the total.",
     "Marca cada día los tiempos de comida que va a adquirir": "Tick, day by day, the meals they will buy",
     "Marca cada día los tiempos de comida que va a adquirir.": "Tick, day by day, the meals they will buy.",
+    "Teléfono o WhatsApp": "Phone or WhatsApp",
+    "Código del país (escribe el país para buscarlo)": "Country code (type the country to search for it)",
+    "Busca y elige el código del país del teléfono.": "Search for and choose the country code of the phone.",
+    "Solo el parqueo": "Parking only",
+    "No me inscribo al torneo: solo compro un espacio de parqueo para mi carro o moto.": "I am not registering for the tournament: I am only buying a parking space for my car or motorcycle.",
+    "Compra tu espacio de parqueo en el Estadio Nacional": "Buy your parking space at the Estadio Nacional",
+    ": tu nombre, tu teléfono, tu correo, los días que lo usas y las placas. Pagas y el espacio queda apartado esos días cuando la organización verifica el pago.": ": your name, your phone, your email, the days you use it and the plates. You pay, and the space is reserved on those days once the organisers verify the payment.",
+    "Solo parqueo": "Parking only",
+    "Falta aceptar el uso de los datos.": "The use of the data must be accepted.",
+    "El parqueo ya no está disponible.": "The parking is no longer available.",
+    "Confirmar: no hay nada que pagar": "Confirm: there is nothing to pay",
     "Para terminar": "To finish",
     "Parentesco": "Relationship",
     "Parqueo": "Parking",
@@ -442,7 +453,6 @@ window.InscripcionMetroEN = {
     "Sumar el Metropolitano Blitz": "Add the Metropolitano Blitz",
     "Sí": "Yes",
     "Teléfono": "Phone",
-    "Teléfono o WhatsApp, con el código del país": "Phone or WhatsApp, with the country code",
     "Ten a mano: el": "Have at hand: the",
     "Tiene ID FIDE": "Has a FIDE ID",
     "Tienes una inscripción a medio llenar en este aparato": "You have a half-filled registration on this device",
@@ -534,7 +544,15 @@ window.InscripcionMetroEN = {
     if (m) return "the delegation " + m[1] + ", with " + plural(m[2], "person", "people");
     return x === "una persona sin nombre todavía" ? "a person with no name yet" : x;
   };
+  // Para qué sirve un código («la inscripción, la alimentación y el parqueo»).
+  const ALCANCE = { "la inscripción": "the entry", "la alimentación": "the meals", "el parqueo": "the parking" };
+  const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " and " : ", ") + k, "");
   window.InscripcionMetroEN.patrones = [
+    [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ") + "."],
+    [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + ": " + m[2] + " % discount on " + alcance(m[3]) + "."],
+    [/^(MET-\S+): sin costo en (.+)$/, (m) => m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ")],
+    [/^(MET-\S+): (\d+) % de descuento en (.+)$/, (m) => m[1] + ": " + m[2] + " % discount on " + alcance(m[3])],
+    [/^El código no le descuenta nada a lo que pide esta persona: es para (.+)\. Quítalo o revisa lo que pide\.$/, (m) => "The code takes nothing off what this person asks for: it is for " + alcance(m[1]) + ". Remove it or check what they ask for."],
     [/^\((\d+) personas? hasta ahora\)$/, (m) => "(" + plural(m[1], "person", "people") + " so far)"],
     [/^\(((?:desayuno|almuerzo|cena)(?:, (?:desayuno|almuerzo|cena))*)\)$/, (m) => "(" + comidas(m[1]) + ")"],
     [/^Acompañante (\d+)$/, "Companion $1"],
@@ -556,6 +574,9 @@ window.InscripcionMetroEN = {
     [/^(.+) — (.+): (-?\$-?[\d.,]+)$/, (m, t) => t(m[1]) + " — " + linea(m[2], t) + ": " + m[3]],
     [/^(\d+\. )?(.+) — ([^·:]+?)(?: · (.+))?$/, (m, t) => (m[1] || "") + t(m[2]) + " — " + t(m[3]) + (m[4] ? " · " + m[4] : "")],
     [/^Paga (.+) por (.+):$/, (m, t) => "Pay " + m[1] + " by " + t(m[2]) + ":"],
+    [/^Total: (₡[^(]+?) \((\$[\d.,]+)\)$/, "Total: $1 ($2)"],
+    [/^Total: (₡[^(]+)$/, "Total: $1"],
+    [/^La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días\. En un momento te llega a (\S+) el correo de confirmación con tu código\. En la entrada del parqueo se busca tu placa\.$/, "The organisers check the receipt and let you know when it is verified: then your space is reserved on those days. In a moment you will get the confirmation email with your code at $1. At the parking entrance they look up your plate."],
     [/^Total: (\$[\d.,]+)(?: = (₡[\d\s]+?))?(?: \(a ₡(\d+) por dólar\))?$/, (m) => "Total: " + m[1] + (m[2] ? " = " + m[2] : "") + (m[3] ? " (at ₡" + m[3] + " per dollar)" : "")],
     [/^Total: (.+?) por (.+)$/, (m, t) => "Total: " + m[1] + " by " + t(m[2])],
     [/^(\d+) personas? · (.+)$/, (m, t) => plural(m[1], "person", "people") + " · " + t(m[2])],

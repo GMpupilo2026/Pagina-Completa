@@ -2293,7 +2293,7 @@ inscripción.
   `metropolitano_inscripciones.codigo_descuento` y la función lo deja gastado
   con la inscripción que lo usó (`usado_por`); si dos envíos lo usan a la vez,
   el segundo se deshace entero. La lista dice quién usó cada código.
-- **En el formulario**, la tarjeta de cada jugador trae «¿Tiene un código de
+- **En el formulario**, la tarjeta de cada persona (desde el 28/11, de cualquier rol: ver «Los códigos de descuento para la alimentación y el parqueo») trae «¿Tiene un código de
   descuento?»: `metropolitano_codigo_ver()` dice si sirve y de cuánto (nada
   más), y el total baja. La cuenta es la misma en la página
   (`MetropolitanoReglas.precio`, `descuento`) y en la base: el porcentaje
@@ -2789,6 +2789,90 @@ base dentro de una transacción deshecha, con un plato de prueba (dos almuerzos
 a $5,25 = $10,50; sin plato, un día repetido o lo que no cuadra, no pasa; la
 logística cuenta por celda). Se rompió a propósito la exigencia del plato de
 cada día, y saltó.
+
+#### Comprar solo el parqueo, el código del país y el total en colones
+
+Pedido del dueño (28/11/2026): «que la gente pueda acceder únicamente a
+comprar espacios de vehículo, sin que se le pida tanto, que sea más directo,
+nombre, número, correo y las placas, que pague y se le guarde el campo». Sus
+decisiones: el número es el teléfono (sin cédula) y solo se acepta la casilla
+de los datos. Y en la misma tanda: «para los nacionales, no pedir el código de
+país; para los extranjeros, que puedan buscar el código de país y luego
+agregar su número», y «que a los nacionales les salga el total en colones
+mientras va cargando los montos, a los extranjeros en dólares»
+(`20261128152059_metropolitano_solo_parqueo.sql`, renombrada con la versión
+que le dio la base).
+
+- **Solo el parqueo** es un tercer modo («🚗 Solo el parqueo», aparece cuando
+  el parqueo está abierto). Una sola persona de rol `parqueo`: nombre,
+  teléfono, correo, días y placas; sin pasos, sin documento, sin foto, sin
+  hospedaje ni alimentación, y solo la casilla de los datos. Lo que no le toca
+  lleva `data-no-parqueo` y lo esconde la CSS con `data-modo="parqueo"` en el
+  formulario; `#bajar-gafete` está fuera del formulario y lo esconde el JS.
+  Sin gafete: la revisión no dibuja lienzos y el correo cambia la línea del
+  gafete por la de la placa.
+- En la base: el rol `parqueo` solo existe en el modo `parqueo` (y ese modo es
+  de una persona que pide el parqueo); documento y documento_tipo dejan de ser
+  obligatorios; las bases, las fotos y el seguro se guardan como **no
+  aceptados** (no se le pidieron), así que los checks de `acepta_imagen` y
+  `acepta_reglamento` valen para todos salvo ese rol. El espacio se aparta como
+  el de todos: cuando administración verifica el pago.
+- **El teléfono**: a quien es de Costa Rica no se le pide el código (se le pone
+  +506 al mandarlo). A quien viene de afuera, y al acompañante, entrenador o
+  quien compra solo el parqueo, una caja «Código del país» con lista para
+  buscar por nombre (`js/codigos-telefono.js`, una sola copia: 213 países);
+  con un ID FIDE de afuera se pone sola por la federación. Si el número ya
+  empieza con «+», se respeta tal cual.
+- **El total**: si quien se inscribe es nacional y no hay método de pago
+  elegido, «Total: ₡X ($Y)» y la barra «Total: ₡X»; si viene de afuera, en
+  dólares como antes. El parqueo cuenta exacto en colones (2 días son ₡3 000,
+  no los ₡2 999 de pasar por $6,52): `precio()` y `monto_crc` en la base
+  llevan esa diferencia (`parqueo_crc`).
+
+`verificar-metropolitano.js` compra solo el parqueo de punta a punta (lo que
+se ve y lo que no, lo que se manda, sin gafete, el texto del final), el correo
+del rol `parqueo`, la caja del código con más de 200 países para quien viene
+de afuera, y el total en colones y en dólares. La migración se probó en la
+base dentro de una transacción deshecha (la compra pasó con las otras
+casillas en falso). Se rompió a propósito el esconder `#bajar-gafete`, y
+saltó.
+
+#### Los códigos de descuento para la alimentación y el parqueo
+
+Pedido del dueño (28/11/2026): «agregar los códigos de descuento a los otros
+para que puedan exonerar comidas o parqueo» y «al que tenga código de 100 % de
+descuento, no preguntar sobre el pago»
+(`20261128154024_metropolitano_codigos_alcance.sql`, renombrada con la versión
+que le dio la base).
+
+- **Cada código dice para qué sirve** (`metropolitano_codigos.aplica`): la
+  inscripción, la alimentación, el parqueo o varias. Administración lo marca
+  al generarlos («Sirve para», con la inscripción marcada de entrada;
+  `metropolitano_codigos_crear` tiene ahora un cuarto parámetro, `p_aplica`,
+  y se borró la de tres para que no queden dos). Los códigos de antes son de
+  la inscripción, como siempre. La lista dice para qué es cada uno.
+- **La casilla del código se ve para todos los roles** (al final del paso 3),
+  también el entrenador, el acompañante y quien compra solo el parqueo: no
+  pagan inscripción, pero sí comidas o parqueo.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoAplica`, y
+  `metropolitano_inscribir()`, la misma): el código se aplica al final, con lo
+  de la persona ya sumado, y baja su porcentaje en cada cosa que cubre, cada
+  una redondeada a céntimos, antes del IVA. El parqueo descontado baja también
+  en colones, exacto en el mismo porcentaje (2 días a ₡1 500 con 50 % son
+  ₡1 500). Un código que no le baja nada a lo que pide la persona no se acepta
+  y lo dice. Se guarda para qué servía (`descuento_aplica`) y la ficha lo
+  muestra.
+- **Sin nada que cobrar no se pregunta nada del pago**: ya se escondían el
+  método, el comprobante y la factura con el total en cero; ahora además el
+  paso se llama «Confirmar» y el título dice «Confirmar: no hay nada que
+  pagar». La base, con el total en cero, ya no pedía método ni comprobante.
+
+`verificar-metropolitano.js` compra solo el parqueo con tres códigos (uno de
+la inscripción que no le sirve, uno del 50 % del parqueo que da ₡1 500 y uno
+del 100 % que deja el total en cero sin preguntar el pago y se manda sin
+método ni comprobante) y en administración genera códigos con «Sirve para».
+La migración se probó en la base dentro de una transacción deshecha con esos
+tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 
 ## La inscripción configurable por evento
 

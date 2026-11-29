@@ -44,6 +44,8 @@
     // gafete y para pedir hospedaje y alimentación. Blanco sobre este
     // marrón: 9,4 a 1.
     arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#7a2e0e" },
+    // Quien no se inscribe al torneo y solo compra un espacio de parqueo (28/11/2026): sin gafete.
+    parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };
   const rolDe = (rol, sexo) => (ROLES[rol] ? (sexo === "f" ? ROLES[rol].femenino : ROLES[rol].nombre) : "");
   const MAX_GRUPO = 80;
@@ -195,18 +197,9 @@
       lineas.push({ torneo: t, texto: T.nombre + (notas.length ? " (" + notas.join(", ") + ")" : ""), usd: monto });
     }
     total = redondear(total);
-    // El código de descuento que genera administración (una sola vez): baja
-    // lo de esta persona en su porcentaje, antes del IVA. Las mismas cuentas
-    // que metropolitano_inscribir() en la base.
-    const descuento = Number(o.descuento) || 0;
-    if (descuento > 0 && total > 0) {
-      const menos = redondear(total * descuento / 100);
-      lineas.push({ torneo: "CODIGO", texto: "Código de descuento (−" + descuento + " %)", usd: -menos });
-      total = redondear(total - menos);
-    }
+    const inscripcion = total;
     // El parqueo (lo ofrece administración con su precio por día): se suma
-    // después del código de descuento, que es de la inscripción, y antes del
-    // IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
+    // antes del IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
     const parqueo = redondear(Number(o.parqueo) || 0);
     if (parqueo > 0) {
       const nd = Number(o.parqueoDias) || 0;
@@ -214,14 +207,36 @@
       total = redondear(total + parqueo);
     }
     // La alimentación con menú (js/metropolitano-menu.js): cada comida con el
-    // plato elegido por los días, después del código de descuento y antes del
-    // IVA, como el parqueo. Las mismas cuentas que metropolitano_inscribir().
+    // plato elegido por los días, antes del IVA, como el parqueo. Las mismas
+    // cuentas que metropolitano_inscribir().
+    let comidasUsd = 0;
     (o.comidas || []).forEach((l) => {
       const usd = redondear(Number(l.usd) || 0);
       if (usd <= 0) return;
       lineas.push({ torneo: "COMIDA", texto: l.texto, usd });
       total = redondear(total + usd);
+      comidasUsd = redondear(comidasUsd + usd);
     });
+    // El código de descuento que genera administración (una sola vez): baja su
+    // porcentaje en cada cosa que cubre (`descuentoAplica`: la inscripción, la
+    // alimentación, el parqueo), cada una redondeada a céntimos, antes del IVA.
+    // Sin decir para qué, es de la inscripción (los códigos de antes). Las
+    // mismas cuentas que metropolitano_inscribir() en la base.
+    const descuento = Number(o.descuento) || 0;
+    const aplica = Array.isArray(o.descuentoAplica) && o.descuentoAplica.length ? o.descuentoAplica : ["inscripcion"];
+    let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = Number(o.parqueoCrc) || 0;
+    if (descuento > 0) {
+      const de = (x) => redondear(x * descuento / 100);
+      const menosParqueo = aplica.includes("parqueo") ? de(parqueo) : 0;
+      descuentoUsd = redondear((aplica.includes("inscripcion") ? de(inscripcion) : 0) + menosParqueo
+        + (aplica.includes("alimentacion") ? de(comidasUsd) : 0));
+      // El parqueo descontado baja también en colones, exacto y en el mismo porcentaje.
+      if (menosParqueo > 0) { parqueoNeto = redondear(parqueo - menosParqueo); parqueoCrcNeto = Math.round(parqueoCrcNeto * (100 - descuento) / 100); }
+      if (descuentoUsd > 0) {
+        lineas.push({ torneo: "CODIGO", texto: "Código de descuento (−" + descuento + " %)", usd: -descuentoUsd });
+        total = redondear(total - descuentoUsd);
+      }
+    }
     // Con factura electrónica, el IVA lo asume quien se inscribe (lo decidió
     // la FCA): el 13 % sobre lo de esta persona, redondeado a céntimos.
     const subtotal = total;
@@ -236,7 +251,26 @@
     const M = METODOS[metodo] || METODOS.dolares;
     if (metodo === "paypal") avisos.push("El monto de PayPal ya trae su comisión, como dicen las bases.");
     else avisos.push("La comisión de la transferencia la cubre quien se inscribe.");
-    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos };
+    // En colones, el parqueo va exacto (días × ₡ por día, `parqueoCrc`): 2 días a ₡1 500 son
+    // ₡3 000, no los ₡2 999 de pasar por los $6,52. La misma cuenta que metropolitano_inscribir().
+    const ajusteParqueo = parqueo > 0 && Number(o.parqueoCrc) > 0 ? parqueoCrcNeto - parqueoNeto * TIPO_CAMBIO : 0;
+    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd };
+  }
+
+  /* Para qué sirve un código de descuento, en palabras: «la inscripción, la
+     alimentación y el parqueo». Sin decirlo, es de la inscripción. */
+  const ALCANCE_CODIGO = { inscripcion: "la inscripción", alimentacion: "la alimentación", parqueo: "el parqueo" };
+  function alcanceCodigo(aplica) {
+    const l = (Array.isArray(aplica) && aplica.length ? aplica : ["inscripcion"]).map((k) => ALCANCE_CODIGO[k]).filter(Boolean);
+    return l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l[0] || "";
+  }
+  const soloInscripcion = (aplica) => !Array.isArray(aplica) || !aplica.length || (aplica.length === 1 && aplica[0] === "inscripcion");
+  /* Lo que dice un código ya aplicado: «inscripción sin costo» (los de
+     siempre), «50 % de descuento», «sin costo en el parqueo», «50 % de
+     descuento en la alimentación y el parqueo». */
+  function textoCodigo(pct, aplica) {
+    if (soloInscripcion(aplica)) return pct === 100 ? "inscripción sin costo" : pct + " % de descuento";
+    return (pct === 100 ? "sin costo en " : pct + " % de descuento en ") + alcanceCodigo(aplica);
   }
 
   /* Cuántos jugadores que PAGAN hacen falta en cada torneo para cubrir sus
@@ -261,7 +295,7 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd,
   };
   raiz.MetropolitanoReglas = api;
