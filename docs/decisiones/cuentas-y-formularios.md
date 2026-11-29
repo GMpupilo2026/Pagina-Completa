@@ -3039,6 +3039,42 @@ no administra: ve los pagos por la función pero no la tabla, baja el
 comprobante y no la foto, no puede agregar a nadie, y el envío sin la hora se
 rechaza.
 
+#### El invitado elige sus comidas
+
+Pedidos del dueño (28/11/2026): «que a todos los titulados que las bases dicen
+que son invitados automáticamente les salga en 0; igual en la alimentación,
+decirle que no debe pagarla pero que sí debe seleccionar las que va a
+requerir», y «si el titulado elige hospedaje se le dan las 3 comidas; si elige
+sin hospedaje, solo el almuerzo y la cena».
+
+- **Quiénes son invitados**: las bases (punto 10.b, «Condiciones para Grandes
+  Maestros») dicen GM, IM y WGM, que es `R.TITULOS_GRATIS`. No cambió la lista.
+  Su inscripción y su parqueo ya iban en 0; la alimentación también, y ahora
+  **la elige**.
+- **En la tarjeta del invitado** vuelve la caja «Alimentación» (sin la pregunta
+  del hospedaje de los demás, que el invitado responde en su propia caja) con
+  el aviso «Como invitado, la alimentación no la paga» y la pregunta de
+  siempre, que responde y marca día por día (y el plato, si hay menú). Con
+  hospedaje se le ofrecen el desayuno, el almuerzo y la cena; **sin hospedaje,
+  solo el almuerzo y la cena**: el desayuno no aparece y el aviso lo dice (se
+  esconde como el almuerzo del árbitro, con `comidaFuera()`). El total sigue en
+  cero (`precio()` recibe sus comidas vacías) y el resumen dice «Sin costo, la
+  da la organización · …» con lo que marcó.
+- **La base**: con «sí» el invitado tiene que marcar algo, sin hospedaje no
+  puede apartar desayunos, y sus comidas se guardan con su menú y sus días como
+  las de cualquiera, con `comidas_usd = 0` y sin sumarse al monto. La
+  logística cuenta sus comidas por lo que marcó; el invitado de antes, sin
+  comidas marcadas, se sigue contando todos los días de su estadía. El correo
+  lista sus comidas «sin costo» y sin «la organización confirma el costo».
+
+`verificar-metropolitano.js`: el GM de afuera ve el aviso, marca dos cenas y se
+mandan; el IM que no se hospeda ve el almuerzo y la cena pero no el desayuno, y
+manda su almuerzo; el correo del invitado con comidas. Se rompió a propósito el
+desayuno del invitado sin hospedaje (quedaba a la vista), y saltó. La migración
+se probó en transacciones deshechas: el GM con comidas queda en 0 con sus
+comidas y su dieta, con «sí» y nada marcado se rechaza, y sin hospedaje el
+desayuno se rechaza y el almuerzo pasa.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

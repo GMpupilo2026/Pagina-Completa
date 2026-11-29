@@ -83,10 +83,14 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
-    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /La ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+    && /Hospedaje: Lo da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Alimentación: Sin costo: la da la organización/.test(sola[0].texto) && /La ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
   const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
   cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
     && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
+  const conComidas = C.correosDeEnvio([{ id: "d3", numero: 19, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0,
+    acepta_hospedaje: false, alimentacion: "si", comidas: ["almuerzo"], comidas_dias: [{ dia: "2026-12-26", comida: "almuerzo", menu: null }], menu: [] }]);
+  cierto("correo: el invitado que marcó sus comidas las ve, sin costo y sin «confirma el costo»", /Alimentación: Sin costo, la da la organización: almuerzo \(26 de diciembre\)\./.test(conComidas[0].texto)
+    && !/confirma la disponibilidad y el costo/.test(conComidas[0].texto), conComidas[0].texto);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
     && /<table[^>]*>\s*<tr><td style="background:#102a43/.test(sola[0].html));
@@ -443,7 +447,11 @@ const FILAS_FIDE = [
     await gm.locator('input[name="p1-origen"][value="fuera"]').check();
     await gm.locator("[data-buscar]").fill("3500123");
     await gm.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    cierto("un GM no ve hospedaje ni alimentación: se los da la organización",
+    if (!(await gm.locator('[data-alim][value="si"]').isVisible())) await gm.locator("[data-plegable-comidas] > summary").click();
+    cierto("al GM no se le pregunta el hospedaje de los demás; la alimentación sí, con el aviso de que no la paga pero marca lo que va a requerir",
+      !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await gm.locator("[data-alim-titulado]").isVisible()
+      && /Como invitado, la alimentación no la paga.*Marque igual los tiempos de comida que va a requerir/.test(await gm.locator("[data-alim-titulado]").textContent()) && await gm.locator('[data-alim][value="si"]').isVisible());
+    cierto("y su caja dice que no paga la inscripción, el parqueo ni la alimentación",
       await gm.locator("[data-caja-titulado]").isVisible() && /el parqueo ni la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
       && await gm.locator("[data-tit-hosp]").isVisible()
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
@@ -464,6 +472,9 @@ const FILAS_FIDE = [
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
     await gm.locator('[data-c="acepta_hospedaje"]').check();
+    await gm.locator('[data-alim][value="si"]').check();
+    await gm.locator('[data-celda="2026-12-26|cena"]').check();
+    await gm.locator('[data-celda="2026-12-27|cena"]').check();
     await gm.locator("[data-foto]").setInputFiles(FOTO);
     await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
     await s3.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
@@ -478,13 +489,14 @@ const FILAS_FIDE = [
     cierto("y no paga", /sin costo|\$0\.00/.test(await s3.p.textContent("#total")), await s3.p.textContent("#total"));
     await s3.p.click("#revisar");
     await s3.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice que la organización le da el hospedaje y la alimentación según su viaje", /Los da la organización, del .*24 de diciembre.* según su viaje/.test(await s3.p.textContent("#resumen-personas")));
+    cierto("el resumen dice que la organización le da el hospedaje según su viaje, y sus cenas sin costo", /Lo da la organización, del .*24 de diciembre.* según su viaje/.test(await s3.p.textContent("#resumen-personas"))
+      && /Sin costo, la da la organización · .*cena/.test(await s3.p.textContent("#resumen-personas")), await s3.p.textContent("#resumen-personas"));
     await s3.p.check("#confirmo");
     await s3.p.click("#enviar");
     await s3.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xg = s3.anotado.enviado.personas[0];
-    cierto("se manda sin hospedaje ni comidas, con su vuelo, el tiquete y el pasaporte",
-      xg.hospedaje === false && xg.comidas.length === 0 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.medio === "avion" && xg.viaje.traslado === false
+    cierto("se manda sin el hospedaje de los demás, con sus cenas día por día, su vuelo, el tiquete y el pasaporte",
+      xg.hospedaje === false && JSON.stringify(xg.comidas) === '["cena"]' && xg.comidas_dias.length === 2 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.medio === "avion" && xg.viaje.traslado === false
       && /^documento\//.test(xg.tiquete) && /^documento\//.test(xg.pasaporte) && xg.titulo === "GM", xg);
     igual("se subieron la foto, el tiquete y el pasaporte", s3.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "documento", "documento"]);
 
@@ -520,7 +532,7 @@ const FILAS_FIDE = [
     await llenar(im, { llegada: "2026-12-25", salida: "2026-12-30" });
     await s4.p.click("#revisar");
     await s4.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice del 25 al 30 de diciembre, sin «según su vuelo»", /Los da la organización, del .*25 de diciembre.* al .*30 de diciembre/.test(await s4.p.textContent("#resumen-personas"))
+    cierto("el resumen dice del 25 al 30 de diciembre, sin «según su vuelo»", /Lo da la organización, del .*25 de diciembre.* al .*30 de diciembre/.test(await s4.p.textContent("#resumen-personas"))
       && !/según su vuelo/.test(await s4.p.textContent("#resumen-personas")));
     await s4.p.check("#confirmo");
     await s4.p.click("#enviar");
@@ -535,6 +547,12 @@ const FILAS_FIDE = [
     await llenar(im2, { nombre: "Luis", apellidos: "Brenes Arias" });
     await im2.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     await im2.locator('input[name="p1-tit-hosp"][value="no"]').check();
+    if (!(await im2.locator('[data-alim][value="si"]').isVisible())) await im2.locator("[data-plegable-comidas] > summary").click();
+    await im2.locator('[data-alim][value="si"]').check();
+    cierto("sin hospedaje, al invitado se le ofrecen el almuerzo y la cena, no el desayuno, y el aviso lo dice", !(await im2.locator('[data-celda="2026-12-26|desayuno"]').isVisible())
+      && await im2.locator('[data-celda="2026-12-26|almuerzo"]').isVisible() && await im2.locator('[data-celda="2026-12-26|cena"]').isVisible()
+      && /sin hospedaje, la organización le da el almuerzo y la cena \(el desayuno no\)/.test(await im2.locator("[data-alim-titulado]").textContent()));
+    await im2.locator('[data-celda="2026-12-26|almuerzo"]').check();
     await im2.locator('[data-c="provincia"]').selectOption("Cartago");
     await im2.locator('[data-c="canton"]').selectOption("Cartago");
     await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
@@ -545,12 +563,12 @@ const FILAS_FIDE = [
     await s4b.p.click("#revisar");
     await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
     cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
-      && /Sin costo: la da la organización/.test(await s4b.p.textContent("#resumen-personas")), await s4b.p.textContent("#resumen-personas"));
+      && /Sin costo, la da la organización · .*almuerzo/.test(await s4b.p.textContent("#resumen-personas")), await s4b.p.textContent("#resumen-personas"));
     await s4b.p.check("#confirmo");
     await s4b.p.click("#enviar");
     await s4b.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xi2 = s4b.anotado.enviado.personas[0];
-    cierto("y se manda diciendo que no se hospeda, sin días y sin aceptar las condiciones", xi2.tit_hospedaje === false && xi2.viaje === null && xi2.acepta_hospedaje === false && xi2.hospedaje === false, xi2);
+    cierto("y se manda diciendo que no se hospeda, sin días y sin aceptar las condiciones", xi2.tit_hospedaje === false && JSON.stringify(xi2.comidas) === '["almuerzo"]' && xi2.viaje === null && xi2.acepta_hospedaje === false && xi2.hospedaje === false, xi2);
     igual("sin errores con el invitado que no se hospeda", s4b.anotado.errores, []);
     await s4b.p.close();
 
