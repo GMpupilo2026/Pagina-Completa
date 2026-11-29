@@ -841,6 +841,25 @@
     };
     c("nombre").addEventListener("input", buscarPorNombre);
     c("apellidos").addEventListener("input", buscarPorNombre);
+    // El ID FIDE que trae la hoja de Excel: la persona de ese número exacto, o se dice que no está.
+    async function buscarId(id) {
+      q("[data-estado-fide]").textContent = "Buscando el ID FIDE " + id + "…";
+      let r = cacheFide.get(String(id));
+      if (!r) { r = await window.PareoEloNacional.buscarEnLista("fide", String(id)); if (r && r.ok) cacheFide.set(String(id), r); }
+      const f = r && r.ok && r.filas.find((x) => String(x.fideId) === String(id));
+      if (f) elegir(f, true);
+      else q("[data-estado-fide]").textContent = "No hay ningún jugador con el ID FIDE " + id + " (el de la hoja de Excel): revisa el número y búscalo arriba.";
+    }
+    /* Llenar la tarjeta con una fila de la hoja de Excel (js/metropolitano-plantilla.js;
+       pedido del dueño, 29/11/2026). Lo que la hoja no trae queda como lo copió el delegado. */
+    yo.llenarDesde = (d) => {
+      ["nombre", "apellidos", "nacimiento", "sexo", "documento", "correo", "telefono"].forEach((n) => { if (d[n] && c(n)) c(n).value = d[n]; });
+      if (d.hospedaje !== undefined) { const r = el.querySelector('input[name="' + k + '-hosp"][value="' + (d.hospedaje ? "si" : "no") + '"]'); if (r) r.checked = true; }
+      if (d.blitz !== undefined && q("[data-blitz]")) q("[data-blitz]").checked = d.blitz;
+      if (d.clasico !== undefined) yo.clasicoHoja = d.clasico;
+      recalcular();
+      if (d.fide_id) buscarId(d.fide_id); else buscarPorNombre();
+    };
     function pintarElegido() {
       const caja = q("[data-elegido]"), f = yo.elegido;
       caja.textContent = ""; caja.classList.toggle("hidden", !f);
@@ -875,6 +894,8 @@
       const caja = q("[data-clasicos]");
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
+      // El clásico que pidió la hoja de Excel, en cuanto se puede (con el Elo de FIDE ya cargado).
+      if (yo.clasicoHoja !== undefined && (yo.clasicoHoja === "" || (plazo.clasicos && eleg.si.includes(yo.clasicoHoja)))) { yo.clasico = yo.clasicoHoja || null; yo.tocado = true; yo.clasicoHoja = undefined; }
       if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) yo.clasico = null;
       opciones.forEach((t) => {
         const T = t ? R.TORNEOS[t] : null;
@@ -2175,6 +2196,29 @@
     } finally { b.disabled = false; }
   });
   $("otra").addEventListener("click", () => { location.href = location.pathname; });
+  // Cargar el grupo desde una hoja de Excel: la plantilla y la hoja llena.
+  $("bajar-plantilla").addEventListener("click", () => {
+    try { window.TablaExcel.bajar("Plantilla grupo Metropolitano 2026.xlsx", window.MetroPlantilla.hojas()); }
+    catch (e) { window.Avisos.avisar("No se pudo armar la plantilla: " + (e.message || e), { tipo: "error" }); }
+  });
+  $("subir-plantilla").addEventListener("change", async (ev) => {
+    const archivo = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    const est = $("plantilla-estado"); est.textContent = "";
+    const linea = (t, clase) => { const p = document.createElement("p"); p.textContent = t; if (clase) p.className = clase; est.append(p); };
+    if (!archivo) return;
+    let leida;
+    try { leida = await window.ReporteExcel.leer(archivo); }
+    catch (e) { linea("No se pudo leer la hoja: " + (e.message || e) + " Usa la plantilla (.xlsx) o guárdala como CSV.", ROJO); return; }
+    const { personas: filas, errores } = window.MetroPlantilla.leerFilas(leida.filas, Math.max(0, R.MAX_GRUPO - personas.length));
+    filas.forEach((d) => agregar(d.rol).llenarDesde(d));
+    if (filas.length) {
+      personas.forEach((x, i) => x.plegar(i !== personas.length - filas.length));
+      linea((filas.length === 1 ? "Se cargó 1 persona" : "Se cargaron " + filas.length + " personas") + " de la hoja. Revisa cada tarjeta y agrega su foto.", "font-semibold");
+    }
+    errores.forEach((t) => linea(t, ROJO));
+    personas.forEach((x) => x.recalcular());
+  });
   $("copiar-enlace").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("listo-enlace").href); $("copiar-enlace").textContent = "Copiado"; }
     catch (e) { $("copiar-enlace").textContent = "No se pudo copiar: mantén presionado el enlace"; }

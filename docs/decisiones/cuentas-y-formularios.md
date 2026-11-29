@@ -1928,6 +1928,35 @@ transacción deshecha (delegación forzada, sin delegado, grupo aparte, teléfon
 del delegado, encadenado a la raíz, enlace falso rechazado). Se rompieron a
 propósito el `agregar_a` y el correo al delegado, y saltaron.
 
+#### El grupo desde una hoja de Excel (29/11/2026)
+
+Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
+llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
+cada uno en FIDE.
+
+- En la caja «Agregar a la delegación» (`#caja-plantilla`): «⬇ Bajar la
+  plantilla (Excel)» la escribe `js/tabla-excel.js` con
+  `MetroPlantilla.hojas()` (la hoja «Personas», con los encabezados, y «Cómo
+  llenarla»); «📄 Subir la hoja llena» la lee `js/reporte-excel.js` (.xlsx o
+  .csv, sin librería) y `MetroPlantilla.leerFilas()` la convierte
+  (`js/metropolitano-plantilla.js`, una sola copia, sin tocar la página: se
+  prueba en Node). Las columnas se reconocen por el nombre (sin tildes ni
+  mayúsculas), no por el orden.
+- Cada fila es una tarjeta (`agregar(rol)` y `yo.llenarDesde()`): copia del
+  delegado lo de viaje, hospedaje y alimentación, como al agregar a mano, y
+  pone lo de la hoja encima. Con ID FIDE se carga esa persona exacta
+  (`buscarId`); sin él, se busca por el nombre como siempre. El clásico de la
+  hoja se aplica en cuanto se puede (`yo.clasicoHoja`, cuando ya llegó el Elo
+  de FIDE): si no le corresponde, queda sin elegir y la tarjeta lo dice.
+- **La foto no va en la hoja**: se agrega en cada tarjeta. Lo que no se
+  entiende se dice por fila («Fila 4 (Luis X): la fecha de nacimiento…»), y la
+  persona se carga igual para corregirla en su tarjeta. Nunca pasa de
+  `MAX_GRUPO`.
+
+`verificar-metropolitano.js` baja la plantilla y sube un CSV de tres
+personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
+rompió a propósito el clásico de la hoja, y saltó.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**

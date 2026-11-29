@@ -1069,6 +1069,33 @@ const FILAS_FIDE = [
       && (await tarjeta(agMal.p, 0).locator("[data-rol]").inputValue()) === "jugador");
     await agMal.p.close();
 
+    // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
+    console.log("   El grupo desde Excel");
+    const ex2 = await abrir(null, "?todo=1");
+    await ex2.p.check('input[name="modo"][value="grupo"]');
+    const [plant] = await Promise.all([ex2.p.waitForEvent("download", { timeout: 15000 }), ex2.p.click("#bajar-plantilla")]);
+    const zipPl = fs.readFileSync(await plant.path());
+    cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
+      && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
+    const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
+    fs.writeFileSync(CSV, "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n"
+      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n");
+    await ex2.p.setInputFiles("#subir-plantilla", CSV);
+    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 4, null, { timeout: 8000 });
+    const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
+    await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
+    cierto("la hoja arma una tarjeta por persona: con su ID FIDE la carga de FIDE, con su rol, su documento y sus torneos",
+      (await xl1.locator("[data-rol]").inputValue()) === "jugador" && /Mora Solis, Ana/.test(await xl1.locator("[data-elegido]").textContent())
+      && await xl1.locator('input[name$="-clasico"][value="A"]').isChecked() && await xl1.locator("[data-blitz]").isChecked()
+      && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
+      && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
+      [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
+    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 3 personas/.test(await ex2.p.textContent("#plantilla-estado"))
+      && /Fila 4 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
+    igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
+    await ex2.p.close();
+
     // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
     // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
     const ex = await abrir(null, "?todo=1");
