@@ -1863,6 +1863,26 @@ el mismo apuro cuando de verdad quedan pocos:
 27, el parqueo desde 30 y la lista de espera con el hospedaje lleno). Se
 rompieron a propósito el tope de 30 y el «Hay camas», y saltaron.
 
+#### La inscripción en PDF (29/11/2026)
+
+Pedido del dueño: al terminar, el delegado baja un documento con todos sus
+jugadores, para su federación o su club. «⬇ Descargar la inscripción (PDF)»
+(`#bajar-inscripcion`, también en una inscripción de una persona) lo arma con
+`js/metropolitano-inscripcion-pdf.js` (`MetroInscripcionPDF`): una tabla
+con el código, el nombre, el rol, los torneos, el hospedaje (fechas, «De la
+organización», «Lista de espera» o «No») y el monto de cada persona; el
+total, el método y el estado del pago («por revisar»); el detalle de los
+cobros y una nota de cómo corregir. Lo dibuja `js/reporte-pdf.js` con la
+marca de agua (`MarcaAgua.preparar()`). **No lleva el enlace para corregir**:
+es un secreto y este PDF se comparte; la nota manda al correo. Sale en
+español en las tres versiones de la página (lo leen la organización y la
+federación).
+
+`verificar-metropolitano.js` baja el PDF del grupo y comprueba la
+delegación, los códigos, el total, la marca (`/SMask`), el nombre del
+archivo y que no traiga `#t=`. Se quitó a propósito la delegación del
+subtítulo, y saltó.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**

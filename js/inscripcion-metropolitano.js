@@ -2105,6 +2105,8 @@
       $("validar").classList.add("hidden");
       $("listo").classList.remove("hidden");
       $("bajar-gafete").hidden = soloParqueo();
+      envio.fecha = window.HoraCR.fechaHora(new Date().toISOString());
+      envio.monto = Number(data.monto_usd) || 0;
       const varios = envio.personas.length > 1;
       $("listo-texto").textContent = varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
       const ul = $("listo-codigos"); ul.textContent = "";
@@ -2150,6 +2152,16 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) {
       window.Avisos.avisar("No se pudo armar el PDF de los gafetes: " + (e.message || e), { tipo: "error" });
+    } finally { b.disabled = false; }
+  });
+  // La inscripción en PDF (para la federación o el club del delegado): sin el enlace secreto.
+  $("bajar-inscripcion").addEventListener("click", async () => {
+    const b = $("bajar-inscripcion"); b.disabled = true;
+    try {
+      await window.MetroInscripcionPDF.descargar({ delegacion: esGrupo() ? $("delegacion").value.trim() : "", metodo, fecha: envio.fecha, total: envio.monto,
+        personas: envio.personas.map((x) => ({ codigo: x.p.codigo, datos: Object.assign({}, x.datos, { es_delegado: !!x.p.esDelegado }), precio: x.precio })) });
+    } catch (e) {
+      window.Avisos.avisar("No se pudo armar el PDF de la inscripción: " + (e.message || e), { tipo: "error" });
     } finally { b.disabled = false; }
   });
   $("otra").addEventListener("click", () => { location.href = location.pathname; });

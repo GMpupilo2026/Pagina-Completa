@@ -478,6 +478,7 @@ window.InscripcionMetroEN = {
     "Hay camas en el hospedaje del Estadio Nacional.": "There are beds available in the Estadio Nacional accommodation.",
     "Queda 1 cama en el hospedaje del Estadio Nacional.": "1 bed left in the Estadio Nacional accommodation.",
     "En la lista de espera (el hospedaje está lleno)": "On the waiting list (accommodation is full)",
+    "⬇ Descargar la inscripción (PDF)": "⬇ Download the registration (PDF)",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Viene de otro país con el grupo: su documento, su correo y su teléfono no se piden. De todo lo suyo responde el delegado.": "Coming from another country with the group: their ID, email and phone are not requested. The delegate is responsible for everything about them.",
     "Sexo": "Sex",

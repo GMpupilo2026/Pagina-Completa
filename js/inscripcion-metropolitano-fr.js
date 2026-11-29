@@ -478,6 +478,7 @@ window.InscripcionMetroFR = {
     "Hay camas en el hospedaje del Estadio Nacional.": "Il y a des lits disponibles à l’hébergement du Stade national.",
     "Queda 1 cama en el hospedaje del Estadio Nacional.": "Il reste 1 lit à l’hébergement du Stade national.",
     "En la lista de espera (el hospedaje está lleno)": "Sur la liste d’attente (l’hébergement est complet)",
+    "⬇ Descargar la inscripción (PDF)": "⬇ Télécharger l’inscription (PDF)",
     "Seguro y responsabilidad.": "Assurance et responsabilité.",
     "Viene de otro país con el grupo: su documento, su correo y su teléfono no se piden. De todo lo suyo responde el delegado.": "Vient d’un autre pays avec le groupe : sa pièce d’identité, son courriel et son téléphone ne sont pas demandés. Le délégué répond de tout ce qui le concerne.",
     "Sexo": "Sexe",
