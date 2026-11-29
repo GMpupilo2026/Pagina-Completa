@@ -1896,7 +1896,7 @@
     if (d.provincia) filas.push(["Viene de", d.canton + ", " + d.provincia]);
     if (d.viaje && p.deAfuera()) filas.push(["Viaje", [d.viaje.llegada && "llega el " + fechaLarga(d.viaje.llegada), d.viaje.salida && "sale el " + fechaLarga(d.viaje.salida), R.MEDIOS[d.viaje.medio], d.viaje.vuelo].filter(Boolean).join(" · ")]);
     if (d.parqueo) filas.push(["Parqueo", "Para el vehículo de placa " + d.placa + (d.placa2 ? " o el de placa " + d.placa2 : "") + ", los días " + d.parqueo_dias.map(diaCorto).join(", ")]);
-    if (d.acepta_hospedaje) filas.push(["Condiciones del hospedaje", "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale; trae la ropa de cama (no hay sábanas ni cortinas)"]);
+    if (d.acepta_hospedaje) filas.push(["Condiciones del hospedaje", "Aceptadas: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale; trae su propia ropa de cama (la organización da solo la cama: no da sábanas, almohada, cobija ni toalla)"]);
     if (d.condicion.length || d.accesibilidad) filas.push(["Condición", [...d.condicion.map((c) => ({ sordo: "atleta sordo", ciego: "atleta ciego o de baja visión", silla: "silla de ruedas" })[c]), d.accesibilidad].filter(Boolean).join(", ")]);
     filas.push(["Publicidad", d.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"]);
     const dl = document.createElement("dl"); dl.className = "grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm";

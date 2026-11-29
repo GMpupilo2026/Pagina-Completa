@@ -151,7 +151,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     ? `<div style="border-left:4px solid #f0b429;background:#fffbea;padding:12px 14px;margin:0 0 12px;font-size:14px;color:#243b53">`
       + `<p style="margin:0 0 4px;font-weight:bold">El hospedaje en el Estadio Nacional tiene condiciones estrictas</p>`
       + `<p style="margin:0">La puerta se cierra a las 10:30 p.m. y después nadie entra ni sale: quien llegue tarde no entra a dormir esa noche. Silencio, no se camina alrededor del estadio ni se entra a la cancha. `
-      + "Se da solo el espacio y la cama: trae sábanas, almohada, cobija o saco de dormir y toalla (no hay ropa de cama ni cortinas, tampoco para los GM, IM y WGM)."
+      + "<strong>Trae tu propia ropa de cama</strong>: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM. Cada persona trae sábanas, almohada, cobija o saco de dormir y toalla."
       + ` <a href="${PAGINA}#hospedaje" style="color:#0b5cad">Todas las condiciones →</a></p></div>`
     : "";
   // El grupo de WhatsApp del torneo, lo primero del correo (lo pidió el dueño, 27/11/2026): ahí van los avisos.
@@ -173,7 +173,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
   const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
-    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae tu ropa de cama: no hay sábanas ni cortinas." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
+    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae tu propia ropa de cama: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
     "Toda la información: " + PAGINA, ...(enlace ? ["Corregir mi inscripción (guárdalo, es solo tuyo): " + enlace] : []), "Corregir algo: " + CONTACTO].join("\n");
   return { html, texto };
 }

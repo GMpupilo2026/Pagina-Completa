@@ -77,13 +77,13 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     cs.map((c) => [c.para, c.ids.join(",")]), [["carlos@ejemplo.com", "a,b,c"], ["ana@ejemplo.com", "b"]]);
   cierto("correo: el del delegado trae cada código, los torneos, el total y lo del pago por revisar", /MET-0013 · Carlos Rojas Vega/.test(cs[0].texto) && /MET-0014 · Ana Mora Solís/.test(cs[0].texto)
     && /Metropolitano A y Metropolitano Blitz/.test(cs[0].texto) && /Total: \$87\.00\. La organización revisa el comprobante/.test(cs[0].texto) && /delegación Club Ajedrez Heredia/.test(cs[0].asunto), cs[0].texto);
-  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu ropa de cama/.test(cs[0].texto)
+  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu propia ropa de cama/.test(cs[0].texto)
     && /placa BCD123 o el de placa MOT456 \(un solo espacio: entra un vehículo a la vez\), los días 26 de diciembre, 28 de diciembre\./.test(cs[0].texto), cs[0].texto);
   cierto("correo: la jugadora trae su enlace a «Mi ronda y mi mesa», el mismo del QR del gafete", cs[1].texto.includes("https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana")
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
-    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Trae tu ropa de cama/.test(sola[0].texto) && !/la da la organización./.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Trae tu propia ropa de cama/.test(sola[0].texto) && !/la da la organización./.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
   const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
   cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
     && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
@@ -341,7 +341,7 @@ const FILAS_FIDE = [
     await t1.locator('[data-c="acepta_compartir"]').check();
     cierto("con hospedaje se ven sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama", await t1.locator("[data-caja-condiciones]").isVisible()
       && /10:30 p\.m\./.test(await t1.locator("[data-condiciones-texto]").textContent()) && /cancha/.test(await t1.locator("[data-condiciones-texto]").textContent())
-      && /no hay ropa de cama ni cortinas/.test(await t1.locator("[data-condiciones-texto]").textContent()));
+      && /Debes traer tu propia ropa de cama/.test(await t1.locator("[data-condiciones-texto]").textContent()));
     await p.click("#revisar");
     cierto("sin aceptar las condiciones del hospedaje no avanza", /condiciones del hospedaje/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_hospedaje"]').check();
@@ -506,7 +506,7 @@ const FILAS_FIDE = [
       && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="medio"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
       && !(await im.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await im.locator('[data-c="provincia"]').isVisible());
     cierto("el titulado también ve y acepta las condiciones del hospedaje, y trae su ropa de cama como todos", await im.locator("[data-caja-condiciones]").isVisible()
-      && /pero no la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && /Trae sábanas/.test(await im.locator("[data-condiciones-texto]").textContent()));
+      && /pero no la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && /Debes traer tu propia ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()));
     await im.locator('[data-c="acepta_hospedaje"]').check();
     await im.locator('[data-c="provincia"]').selectOption("Cartago");
     await im.locator('[data-c="canton"]').selectOption("Cartago");
@@ -1413,7 +1413,7 @@ const FILAS_FIDE = [
     await i1.pg.waitForFunction(() => { const d = document.getElementById("hospedaje"); return d && d.open; });
     cierto("la ficha «Hospedaje en el Estadio Nacional» abre sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama",
       /La puerta se cierra a las 10:30 p\.m\./.test(await i1.pg.textContent("#hospedaje")) && /No se entra a la cancha/.test(await i1.pg.textContent("#hospedaje"))
-      && /no hay ropa de cama ni cortinas/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
+      && /Debes traer tu propia ropa de cama/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
     await i1.pg.keyboard.press("Escape");
     // Los idiomas: cada texto de la página tiene su inglés y su francés, y lo
     // que se arma con datos se vuelve a pintar en el idioma.
