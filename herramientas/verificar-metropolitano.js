@@ -94,6 +94,9 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   const pend = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "por_revisar" }], "cd".repeat(32));
   cierto("correo: lo pendiente dice qué le falta a cada persona aceptada, con el botón para completarlo", !!pend && /Inscripción aceptada, con algo pendiente/.test(pend.asunto)
     && /MET-0030 · Ana Mora: falta el pago, la foto/.test(pend.texto) && /Completar mi inscripción: https:\/\/ajedrez-integral\.com\/metropolitano-mi-inscripcion\.html#t=/.test(pend.texto), pend && pend.texto);
+  const rec = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "verificado" }], null, true);
+  cierto("correo: el recordatorio de lo pendiente lo dice en el asunto y al saludar", /^Recordatorio: Inscripción aceptada, con algo pendiente/.test(rec.asunto) && /Hola, Ana: te lo recordamos:/.test(rec.texto)
+    && /falta la foto$/m.test(rec.texto), rec.texto);
   igual("correo: sin nada pendiente no se manda", C.correoPendientes([{ id: "p2", numero: 31, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: [], pago_estado: "verificado" }], null), null);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
@@ -1783,6 +1786,15 @@ const FILAS_FIDE = [
     await a.waitForFunction(() => /Le llegó a carlos@ejemplo\.com el aviso de lo que falta/.test(document.body.textContent));
     igual("y le avisa a quien mandó la inscripción qué le falta (metropolitano-correo, «pendientes»)", avisoPend, { accion: "pendientes", id: fila.id });
     cierto("y la fila dice «Aceptada» y lo pendiente, con el pago (que no está verificado) incluido", /Aceptada/.test(await a.textContent("#filas")) && /Pendiente: pago, foto/.test(await a.textContent("#filas")));
+    // El seguimiento: tres filtros nuevos.
+    const filasCon = async (v) => { await a.selectOption("#f-seguimiento", v); return a.locator("#filas tr:has(td)").count(); };
+    igual("«Aceptadas con algo pendiente» la deja ver", await filasCon("pendientes"), 1);
+    igual("«Con pago y sin visto bueno de tesorería» no, porque tesorería ya le dio el visto bueno", await filasCon("sin_tesoreria"), 0);
+    igual("«Pago por revisar hace más de 3 días» sí: se inscribió el 4 de noviembre", await filasCon("viejos"), 1);
+    await a.selectOption("#f-seguimiento", "");
+    const wa = a.locator('#filas details a[href^="https://wa.me/"]').first();
+    cierto("la ficha trae el WhatsApp de la persona con un toque, con el código del país y avisando que abre otra pestaña",
+      /^https:\/\/wa\.me\/506\d{8}$/.test(await wa.getAttribute("href")) && /se abre en otra pestaña/.test(await wa.getAttribute("aria-label")), await wa.getAttribute("href"));
     // Swiss-Manager: un Excel con una hoja por torneo (un .xlsx sin comprimir: sus XML se leen tal cual).
     const [xl] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-chess-results")]);
     const xlsx = fs.readFileSync(await xl.path()).toString("latin1");

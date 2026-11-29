@@ -104,6 +104,21 @@ async function filasDelEnvio(admin: ReturnType<typeof createClient>, id: string)
   return (data ?? [una]) as Fila[];
 }
 
+// Los recordatorios de lo pendiente (desde el 28/11/2026): a los 3 días del último aviso, si
+// sigue faltando algo, hasta 3 veces y antes del torneo. La base los toma (ya quedan contados).
+async function mandarRecordatorios(admin: ReturnType<typeof createClient>, apiKey: string) {
+  const { data: ids, error } = await admin.rpc("metropolitano_pendientes_tomar");
+  if (error || !Array.isArray(ids)) return { enviados: 0, errores: 0 };
+  let enviados = 0, errores = 0;
+  for (const id of ids as string[]) {
+    const filas = await filasDelEnvio(admin, id);
+    const c = filas.length ? correoPendientes(filas, await tokenDe(admin, filas), true) : null;
+    if (!c) continue;
+    if (await mandar(apiKey, c)) errores++; else enviados++;
+  }
+  return { enviados, errores };
+}
+
 // Los avisos pendientes: los del pago y los enlaces pedidos otra vez.
 async function mandarAvisos(admin: ReturnType<typeof createClient>, apiKey: string) {
   const { data: pend, error } = await admin.rpc("metropolitano_avisos_tomar");
@@ -194,6 +209,8 @@ Deno.serve(async (req) => {
       if (!c) return json({ ok: false, error: "No hay nada pendiente que avisar, o el envío no tiene un correo válido." }, 400);
       const problema = await mandar(apiKey, c);
       if (problema) return json({ ok: false, error: problema }, 502);
+      // Desde este aviso se cuentan los 3 días del recordatorio (metropolitano_pendientes_tomar).
+      await admin.from("metropolitano_inscripciones").update({ pendientes_aviso_en: new Date().toISOString(), pendientes_recordatorios: 0 }).eq("id", c.ids[0]);
       return json({ ok: true, para: c.para });
     }
     if (accion !== "reenviar") return json({ error: "Acción desconocida." }, 400);
@@ -227,5 +244,6 @@ Deno.serve(async (req) => {
     if (await mandarEnvio(admin, apiKey, filas)) enviados++; else errores++;
   }
   const avisos = await mandarAvisos(admin, apiKey);
-  return json({ ok: true, enviados, errores, avisos });
+  const recordatorios = await mandarRecordatorios(admin, apiKey);
+  return json({ ok: true, enviados, errores, avisos, recordatorios });
 });

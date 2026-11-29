@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129044203
+# al-dia-con: 20261129051224
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2204,6 +2204,8 @@ columna  metropolitano_inscripciones.parqueo_dias  date[]
 columna  metropolitano_inscripciones.parqueo_usd  numeric(8,2)
 columna  metropolitano_inscripciones.pasaporte  text
 columna  metropolitano_inscripciones.pendientes  text[]
+columna  metropolitano_inscripciones.pendientes_aviso_en  timestamp with time zone
+columna  metropolitano_inscripciones.pendientes_recordatorios  integer
 columna  metropolitano_inscripciones.placa  text
 columna  metropolitano_inscripciones.placa2  text
 columna  metropolitano_inscripciones.provincia  text
@@ -3997,6 +3999,7 @@ funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
+funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
@@ -5575,7 +5578,7 @@ indice  metropolitano_inscripciones  metropolitano_inscripciones_pkey
 indice  metropolitano_inscripciones  metropolitano_por_correo
 indice  metropolitano_inscripciones  metropolitano_por_grupo
 indice  metropolitano_inscripciones  metropolitano_un_codigo
-indice  metropolitano_inscripciones  metropolitano_un_documento
+indice  metropolitano_inscripciones  metropolitano_un_documento_normal
 indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
 indice  metropolitano_inscripciones  metropolitano_una_placa2
