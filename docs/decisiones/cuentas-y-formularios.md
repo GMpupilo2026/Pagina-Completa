@@ -3079,6 +3079,38 @@ formulario (la base sigue pidiendo al menos 7 números): no cambia lo ya
 inscrito. `verificar-metropolitano.js` prueba que 7 números no pasan; se
 rompió a propósito la regla, y saltó.
 
+Desde la migración `metropolitano_cedula_telefono` **también la base lo exige**
+(`interno.metropolitano_tel_cr_mal()`, en `metropolitano_persona()`): el
+teléfono que viene con +506, y el del responsable y el de emergencia de quien
+es de Costa Rica. Y **la cédula de Costa Rica tiene 9 números (1-2345-6789) y
+el DIMEX, 11 o 12**, en el formulario y en la base (para quien no es de los
+roles simples). Los acompañantes que se anotan en el hospedaje no dan
+teléfono, así que no les toca. Probada en una transacción deshecha: la cédula
+de 8, el DIMEX de 9 y los teléfonos de 7 se rechazan; el número extranjero
+pasa.
+
+#### Mejoras del 28/11: lo pendiente, el visto bueno de tesorería y los datos de quien solo parquea
+
+- **Al aceptar con algo pendiente se le avisa a quien mandó la inscripción**:
+  `metropolitano-inscritos.html`, después de `metropolitano_aceptar`, llama a
+  `metropolitano-correo` con la acción nueva `pendientes` (solo
+  administración, con los dos pasos). El correo (`correoPendientes()` de
+  correo.ts) dice que la inscripción ya sale en la lista, qué le falta a cada
+  persona aceptada (lo marcado y el pago si no está verificado, el mismo
+  cálculo que la lista) y trae el botón «Completar mi inscripción» con su
+  enlace secreto. Sin nada pendiente no se manda.
+- **El visto bueno de tesorería se ve en inscritos**: la columna de revisión
+  dice «✓ Tesorería: visto bueno · nota» (o la nota sola, sin visto bueno), y
+  la ficha trae la fecha del visto bueno y la fecha y la hora del depósito.
+- **La casilla de los datos de quien solo compra el parqueo** ya no habla del
+  ID FIDE: dice que su nombre, su teléfono, su correo y las placas se usan para
+  apartar su espacio, dejarlo entrar los días que pagó y avisarle lo necesario.
+
+`verificar-metropolitano.js` lo cubre: el correo de lo pendiente (y que sin
+nada no sale), el aviso al aceptar, el visto bueno en la fila, la cédula de 8
+números y el texto de los datos de quien solo parquea. Se rompieron a
+propósito el aviso, el visto bueno y la cédula, y saltaron.
+
 #### El invitado elige sus comidas
 
 Pedidos del dueño (28/11/2026): «que a todos los titulados que las bases dicen

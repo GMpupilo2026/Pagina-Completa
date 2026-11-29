@@ -470,6 +470,11 @@ window.InscripcionMetroEN = {
     "Como invitado, la alimentación no la paga": "As a guest, they do not pay for meals",
     ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.": ": the organisers provide them (breakfast, lunch and dinner). Still tick the meals they will need (and the dish, if there is a menu), so they can be prepared.",
     ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos.": ": without lodging, the organisers provide lunch and dinner (not breakfast). Still tick the ones they will need (and the dish, if there is a menu), so they can be prepared.",
+    // La cédula, el DIMEX y los datos de quien solo parquea (28/11/2026).
+    "La cédula de Costa Rica tiene 9 números (1-2345-6789).": "A Costa Rican cédula has 9 digits (1-2345-6789).",
+    "El DIMEX tiene 11 o 12 números.": "The DIMEX has 11 or 12 digits.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa los teléfonos.": "A Costa Rican phone number has 8 digits: check the phone numbers.",
+    "Acepto que estos datos (mi nombre, mi teléfono, mi correo y las placas) se usen para apartar mi espacio en el parqueo, dejarme entrar los días que pagué y avisarme lo necesario, según la": "I agree that this data (my name, phone, email and plates) is used to reserve my parking space, let me in on the days I paid for and send me what I need to know, under the",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Sexo": "Sex",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "If none is ticked, it stays as «no meals needed». Lodging and meals are a request: the organisers confirm availability and cost by email (GM, IM and WGM get them free of charge, as the regulations say).",

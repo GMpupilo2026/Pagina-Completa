@@ -91,6 +91,10 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     acepta_hospedaje: false, alimentacion: "si", comidas: ["almuerzo"], comidas_dias: [{ dia: "2026-12-26", comida: "almuerzo", menu: null }], menu: [] }]);
   cierto("correo: el invitado que marcó sus comidas las ve, sin costo y sin «confirma el costo»", /Alimentación: Sin costo, la da la organización: almuerzo \(26 de diciembre\)\./.test(conComidas[0].texto)
     && !/confirma la disponibilidad y el costo/.test(conComidas[0].texto), conComidas[0].texto);
+  const pend = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "por_revisar" }], "cd".repeat(32));
+  cierto("correo: lo pendiente dice qué le falta a cada persona aceptada, con el botón para completarlo", !!pend && /Inscripción aceptada, con algo pendiente/.test(pend.asunto)
+    && /MET-0030 · Ana Mora: falta el pago, la foto/.test(pend.texto) && /Completar mi inscripción: https:\/\/ajedrez-integral\.com\/metropolitano-mi-inscripcion\.html#t=/.test(pend.texto), pend && pend.texto);
+  igual("correo: sin nada pendiente no se manda", C.correoPendientes([{ id: "p2", numero: 31, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: [], pago_estado: "verificado" }], null), null);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
     && /<table[^>]*>\s*<tr><td style="background:#102a43/.test(sola[0].html));
@@ -560,6 +564,10 @@ const FILAS_FIDE = [
     await im2.locator("[data-foto]").setInputFiles(FOTO);
     await s4b.p.check("#acepta-reglamento"); await s4b.p.check("#acepta-seguro"); await s4b.p.check("#acepta-datos");
     await s4b.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
+    await llenar(im2, { documento: "3-0333-033" });
+    await s4b.p.click("#revisar");
+    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await s4b.p.textContent("#errores-lista")), await s4b.p.textContent("#errores-lista"));
+    await llenar(im2, { documento: "3-0333-0333" });
     await s4b.p.click("#revisar");
     await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
     cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
@@ -696,6 +704,8 @@ const FILAS_FIDE = [
       await verSp('[data-c="telefono"]') && await verSp('[data-c="correo"]') && !(await verSp('[data-c="documento"]')) && !(await verSp("[data-foto]"))
       && !(await verSp("[data-bloque-fide]")) && !(await tp.locator('[aria-label="¿De dónde viene?"]').evaluate((x) => x.checkVisibility())) && !(await verSp("[data-caja-hosp-alim]")) && !(await verSp("[data-bloque-torneos]")));
     cierto("y el parqueo ya pedido: los días y las placas a la vista", await verSp("[data-parqueo-dia]") && await verSp('[data-c="placa"]') && await verSp('[data-c="placa2"]') && !(await verSp('[data-c="parqueo"]')));
+    cierto("la casilla de los datos le dice para qué son los suyos (el parqueo), no lo del ID FIDE", /apartar mi espacio en el parqueo/.test(await sp.p.locator("#acepta-datos-texto [data-solo-parqueo]").innerText())
+      && !(await sp.p.locator("#acepta-datos-texto [data-no-parqueo]").evaluate((x) => x.checkVisibility())));
     cierto("de las casillas del final, la de las condiciones del parqueo y la de los datos", await verSp("#acepta-parqueo") && await verSp("#acepta-datos")
       && !(await verSp("#acepta-reglamento")) && !(await verSp("#acepta-seguro")));
     cierto("las condiciones dicen que cuide sus pertenencias y que la organización no responde por robos, pérdidas ni daños",
@@ -1598,7 +1608,8 @@ const FILAS_FIDE = [
     void s2;
     const fila = Object.assign({}, enviado, { id: "11111111-1111-1111-1111-111111111111", numero: 12, creado: "2026-11-04T15:00:00Z", clasico: "A", monto_usd: 87, monto_crc: 40020,
       comprobante: "comprobante/abcdef12/sinpe.png", foto: "foto/abcdef12/foto.png", pago_estado: "por_revisar", estado: "activa", club: "<b>Club</b>",
-      parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"], parqueo_usd: 6.52 });
+      parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"], parqueo_usd: 6.52,
+      tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_nota: "BCR 27/11" });
     let revisado = null;
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
@@ -1732,12 +1743,20 @@ const FILAS_FIDE = [
     let aceptado = null;
     await a.route("**/rest/v1/rpc/metropolitano_aceptar", (r) => { aceptado = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { pago_estado: "por_revisar", aceptada: aceptado.p_aceptada, pendientes: aceptado.p_pendientes })) }); });
+    cierto("la fila dice el visto bueno de tesorería con su nota", /✓ Tesorería: visto bueno · BCR 27\/11/.test(await a.textContent("#filas")));
+    let avisoPend = null;
+    await a.route("**/functions/v1/metropolitano-correo", (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" });
+      avisoPend = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ ok: true, para: "carlos@ejemplo.com" }) }); });
     await a.selectOption("#filas select", "por_revisar");
     await a.check("#filas [data-aceptada]");
     await a.check('#filas [data-pendiente="foto"]');
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Pendiente: pago, foto/.test(document.querySelector("#filas").textContent));
     igual("aceptar con un pendiente llama a metropolitano_aceptar con las casillas tal cual", aceptado, { p_id: fila.id, p_aceptada: true, p_pendientes: ["foto"] });
+    await a.waitForFunction(() => /Le llegó a carlos@ejemplo\.com el aviso de lo que falta/.test(document.body.textContent));
+    igual("y le avisa a quien mandó la inscripción qué le falta (metropolitano-correo, «pendientes»)", avisoPend, { accion: "pendientes", id: fila.id });
     cierto("y la fila dice «Aceptada» y lo pendiente, con el pago (que no está verificado) incluido", /Aceptada/.test(await a.textContent("#filas")) && /Pendiente: pago, foto/.test(await a.textContent("#filas")));
     // Swiss-Manager: un Excel con una hoja por torneo (un .xlsx sin comprimir: sus XML se leen tal cual).
     const [xl] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-chess-results")]);
