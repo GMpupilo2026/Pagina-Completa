@@ -197,7 +197,10 @@
       lineas.push({ torneo: t, texto: T.nombre + (notas.length ? " (" + notas.join(", ") + ")" : ""), usd: monto });
     }
     total = redondear(total);
-    const inscripcion = total;
+    // El código atado a torneos (`descuentoTorneos`, los que ya se pagaron por
+    // otro lado) baja solo esos: otro torneo que se agregue se paga (29/11/2026).
+    const cubiertos = Array.isArray(o.descuentoTorneos) && o.descuentoTorneos.length ? o.descuentoTorneos : null;
+    const inscripcion = cubiertos ? redondear(lineas.filter((l) => cubiertos.includes(l.torneo)).reduce((s, l) => s + l.usd, 0)) : total;
     // El parqueo (lo ofrece administración con su precio por día): se suma
     // antes del IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
     // Al invitado (el jugador GM, IM o WGM) el parqueo no se le cobra (pedido del dueño, 28/11/2026).
@@ -268,11 +271,14 @@
     const l = (Array.isArray(aplica) && aplica.length ? aplica : ["inscripcion"]).map((k) => ALCANCE_CODIGO[k]).filter(Boolean);
     return l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : l[0] || "";
   }
+  const nombresTorneos = (torneos) => torneos.map((t) => (TORNEOS[t] ? TORNEOS[t].nombre : t)).join(" + ");
   const soloInscripcion = (aplica) => !Array.isArray(aplica) || !aplica.length || (aplica.length === 1 && aplica[0] === "inscripcion");
   /* Lo que dice un código ya aplicado: «inscripción sin costo» (los de
      siempre), «50 % de descuento», «sin costo en el parqueo», «50 % de
      descuento en la alimentación y el parqueo». */
-  function textoCodigo(pct, aplica) {
+  function textoCodigo(pct, aplica, torneos) {
+    // Atado a los torneos que ya se pagaron: «inscripción sin costo solo en Metropolitano B + Metropolitano Blitz».
+    if (soloInscripcion(aplica) && Array.isArray(torneos) && torneos.length) return (pct === 100 ? "inscripción sin costo" : pct + " % de descuento") + " solo en " + nombresTorneos(torneos);
     if (soloInscripcion(aplica)) return pct === 100 ? "inscripción sin costo" : pct + " % de descuento";
     return (pct === 100 ? "sin costo en " : pct + " % de descuento en ") + alcanceCodigo(aplica);
   }
@@ -299,7 +305,7 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd,
   };
   raiz.MetropolitanoReglas = api;

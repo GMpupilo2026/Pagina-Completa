@@ -2541,6 +2541,35 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
 
+#### El QR del gafete dice si tiene parqueo
+
+Pedido del dueño (29/11): que el QR diga también si la persona compró
+parqueo, y que la página que abre lo enseñe bien visible.
+
+- **El QR lleva las placas y los días** (`qrDe()` en
+  `js/metropolitano-gafete.js`): al de un jugador se le suma
+  `&p=ABC123,MOT456&d=26,27` (las placas sin guiones y los días solo con el
+  día del mes: todos son de diciembre de 2026). Quien no juega no tenía QR
+  propio (el suyo llevaba a la página del torneo); con parqueo lleva uno,
+  `#parqueo=<Apellidos, Nombre>&p=…&d=…`. Sin parqueo, el QR queda igual que
+  antes. Con parqueo el QR es más largo: el verificador lo lee con jsQR en el
+  gafete de 5,5 × 9 para asegurar que se sigue leyendo.
+- **La página lo enseña en grande** (`js/metropolitano-mi-ronda.js`): un
+  recuadro verde arriba de «Mi ronda y mi mesa» con «✓ SÍ TIENE PARQUEO», la
+  placa en letra grande, sus días y, durante el torneo, si hoy es uno de
+  ellos. El de quien no juega abre su propia ventanita, solo con su nombre y
+  ese recuadro. El color se midió (8,3:1 en claro, 13,6:1 en oscuro) y el
+  «sí» va escrito. En español, inglés y francés.
+- **Lo que vale es la base, no el QR.** El QR se puede copiar o inventar, así
+  que la página lo dice («la entrada se anota en la acreditación») y la
+  acreditación (`js/metropolitano-acreditacion.js`) lee el QR solo para
+  encontrar a la persona: las placas, los días y la entrada salen de la
+  inscripción y de `metropolitano_parqueo_entrada`. Ahí el parqueo también va
+  en el recuadro verde, y el `#parqueo=` de quien no juega la encuentra igual
+  que el `#mi-ronda=` de un jugador.
+- Un gafete impreso antes de que cambie el parqueo (otro día, otra placa)
+  queda con el QR viejo: se vuelve a imprimir desde la lista de inscritos.
+
 #### Los códigos de descuento
 
 Pedido del dueño: la FCA dona inscripciones (en una rifa, en un evento) o da
@@ -3212,6 +3241,37 @@ del 100 % que deja el total en cero sin preguntar el pago y se manda sin
 método ni comprobante) y en administración genera códigos con «Sirve para».
 La migración se probó en la base dentro de una transacción deshecha con esos
 tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
+
+#### El código de lo ya pagado cubre solo esos torneos
+
+Pedido del dueño (29/11/2026): «que el código solo exonere lo que ya pagaron,
+si agregan algo más deben cancelarlo, por ejemplo si no tenían el blitz pago y
+lo agregan, que les salga la diferencia, al igual que el parqueo»
+(`20261129185135_metropolitano_codigo_torneos.sql`). Los 18 códigos del 100 %
+eran de quienes pagaron por el formulario de Google, para que no volvieran a
+subir el comprobante; pero el descuento era de toda la inscripción, así que
+quien pagó el B y sumaba el Blitz se lo llevaba gratis.
+
+- **Un código puede decir qué torneos cubre** (`metropolitano_codigos.torneos`;
+  `NULL` = toda la inscripción, como los códigos de antes). A los 18 se les
+  puso lo que pagó cada quien en el formulario de Google.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoTorneos`, y
+  `metropolitano_inscribir()`, la misma): el porcentaje se aplica solo a las
+  líneas de esos torneos. Para eso `interno.metropolitano_persona` devuelve
+  también `montos`, lo de cada torneo. Otro torneo que se agregue se paga; el
+  parqueo y la alimentación ya se pagaban, porque esos códigos son de la
+  inscripción (`aplica` = {inscripcion}). Si el código no cubre ninguno de los
+  torneos elegidos (pagó el B y ahora solo pone el Blitz), no se acepta y lo
+  dice.
+- **El formulario lo dice al aplicarlo**: «inscripción sin costo solo en
+  Metropolitano B + Metropolitano Blitz. Otro torneo que se agregue se paga.»
+  (también en inglés y en francés), y el resumen, igual.
+
+En la base se probó dentro de una transacción deshecha: B pagado con B + Blitz
+da $12; B + Blitz pagados, $0; B pagado con 2 días de parqueo, $6,52; B
+pagado con solo el Blitz, el error. `verificar-metropolitano.js` lo prueba en
+las reglas y en el navegador (suma el Blitz y aparecen los $12 y el pago). Se
+rompió a propósito la cuenta, y saltó.
 
 #### Las condiciones del parqueo y los invitados que no se hospedan
 
