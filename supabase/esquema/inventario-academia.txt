@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129190821
+# al-dia-con: 20261129193833
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -201,6 +201,7 @@ tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
 tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
@@ -2120,6 +2121,12 @@ columna  metropolitano_codigos.nota  text
 columna  metropolitano_codigos.porcentaje  integer
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_embudo.creado  timestamp with time zone
+columna  metropolitano_embudo.id  bigint
+columna  metropolitano_embudo.idioma  text
+columna  metropolitano_embudo.modo  text
+columna  metropolitano_embudo.paso  smallint
+columna  metropolitano_embudo.sesion  uuid
 columna  metropolitano_encuesta.cambiado  timestamp with time zone
 columna  metropolitano_encuesta.comentario  text
 columna  metropolitano_encuesta.creado  timestamp with time zone
@@ -4016,6 +4023,8 @@ funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  metropolitano_drive_leer()  definer  anon=false  auth=false
+funcion  metropolitano_embudo_anotar(p_sesion uuid, p_paso integer, p_modo text, p_idioma text)  definer  anon=true  auth=true
+funcion  metropolitano_embudo_ver()  definer  anon=false  auth=true
 funcion  metropolitano_encuesta_mia(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_encuesta_responder(p_token text, p_respuestas jsonb, p_comentario text)  definer  anon=true  auth=true
 funcion  metropolitano_encuesta_resultados()  definer  anon=false  auth=true
@@ -5624,6 +5633,9 @@ indice  metropolitano_agenda  metropolitano_agenda_dia
 indice  metropolitano_agenda  metropolitano_agenda_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_embudo  metropolitano_embudo_creado
+indice  metropolitano_embudo  metropolitano_embudo_pkey
+indice  metropolitano_embudo  metropolitano_embudo_una_vez
 indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key

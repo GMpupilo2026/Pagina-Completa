@@ -1957,6 +1957,40 @@ cada uno en FIDE.
 personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
 rompió a propósito el clásico de la hoja, y saltó.
 
+#### Dónde se queda la gente (29/11/2026)
+
+Pedido del dueño: contar en qué paso se abandona el formulario, sin datos
+personales, para saber qué simplificar después.
+
+- **Lo que se guarda** (`public.metropolitano_embudo`, migración
+  `20261129193833_metropolitano_embudo`): el número de la visita, el paso
+  (1 a 4; 5 = enviada), la forma (una persona, grupo o solo parqueo), el
+  idioma y la hora. **Nada de la persona**: ni nombre, ni correo, ni IP, ni el
+  navegador. El número es `crypto.randomUUID()` en `sessionStorage`
+  (`metro_embudo_v1`): dura lo que la pestaña, sin cookies. La política de
+  privacidad lo dice (en el párrafo del Metropolitano y en lo que se guarda en
+  el aparato).
+- **Quién anota**: la página (`anotarPaso`) al abrir (1), al cambiar de paso
+  (`irA`) y al enviar (5), con `metropolitano_embudo_anotar()` (sin cuenta,
+  `SECURITY DEFINER`). La base calla ante lo inválido, no cuenta dos veces el
+  mismo paso de una visita (índice único), deja de anotar con más de 3000 filas
+  en 10 minutos y cierra con la inscripción. **Un navegador manejado por un
+  programa (`navigator.webdriver`) no anota**: así las pruebas del CI no llenan
+  la tabla real (y `verificar-metropolitano.js` además la intercepta).
+- **Quién ve**: solo administración, en `metropolitano-inscritos.html`
+  («🧭 Dónde se queda la gente en el formulario»), con
+  `metropolitano_embudo_ver()`: lo cuenta la base (nunca bajándose la tabla),
+  por forma (la de la última fila de cada visita, que es la que eligió), con
+  cuántas llegaron a cada paso y el % sobre las que abrieron. Quien usa «Ver
+  todo en una página» no pasa por los pasos: cuenta al abrir y al enviar.
+- La tabla no tiene políticas ni permisos (`revoke all`): nadie la lee ni la
+  escribe directo. Se probó impersonando `anon`: no la lee ni ve el embudo.
+
+`verificar-metropolitano.js` lo prueba (las pruebas no anotan; una visita
+anota el paso 1 con la forma y el idioma, solo esas cuatro cosas, y la misma
+pestaña es la misma visita; la tabla de inscritos con sus %). Se quitó a
+propósito el freno de `navigator.webdriver`, y saltó.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**

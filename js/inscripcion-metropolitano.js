@@ -1765,6 +1765,28 @@
     if (campo) quitarMarca(campo);
   }));
 
+  /* ===================== Dónde se queda la gente =====================
+     Pedido del dueño (29/11/2026): contar en qué paso se abandona el formulario,
+     sin datos personales. Cada visita lleva un número al azar en sessionStorage
+     (se borra al cerrar la pestaña; sin cookies) y anota en la base a qué paso
+     llegó (1 a 4; 5 = enviada) con la forma y el idioma: nada más. Un navegador
+     manejado por un programa (las pruebas) no anota. Ver «Dónde se queda la
+     gente» en docs/decisiones/cuentas-y-formularios.md. */
+  const EMBUDO_SESION = (() => {
+    const nuevo = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : null);
+    try { let s = sessionStorage.getItem("metro_embudo_v1"); if (!s) { s = nuevo(); if (s) sessionStorage.setItem("metro_embudo_v1", s); } return s; }
+    catch (e) { return nuevo(); }
+  })();
+  const pasosAnotados = new Set();
+  function anotarPaso(n) {
+    if (!EMBUDO_SESION || navigator.webdriver || pasosAnotados.has(n)) return;
+    pasosAnotados.add(n);
+    try {
+      window.sb.rpc("metropolitano_embudo_anotar", { p_sesion: EMBUDO_SESION, p_paso: n, p_modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", p_idioma: idioma || "es" })
+        .then(() => {}, () => {});
+    } catch (e) { /* contar no puede romper la inscripción */ }
+  }
+
   /* ===================== Los pasos ===================== */
   const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];
   let paso = 1;
@@ -1796,6 +1818,7 @@
   function irA(n, foco) {
     paso = Math.max(1, Math.min(PASOS.length, n));
     pintarPasos();
+    anotarPaso(paso);
     if (foco !== false) {
       $("pasos").scrollIntoView({ block: "start", behavior: "smooth" });
       $("paso-titulo").focus({ preventScroll: true });
@@ -2131,6 +2154,7 @@
       if (error || !data || !data.ok) throw new Error((data && data.error) || "No se pudo enviar. Revisa la conexión e intenta de nuevo.");
       (data.personas || [{ codigo: data.codigo }]).forEach((r, i) => { if (envio.personas[i]) envio.personas[i].p.codigo = r.codigo; });
       enviada = true;
+      anotarPaso(5);
       borrarBorrador();
       $("validar").classList.add("hidden");
       $("listo").classList.remove("hidden");
@@ -2248,6 +2272,7 @@
   pintarPasos();
   leerParqueo();
   iniciarAgregar();
+  anotarPaso(1);
 
   // El modo «agregar»: lee el grupo con el enlace y deja el formulario listo para sumarle personas.
   async function iniciarAgregar() {

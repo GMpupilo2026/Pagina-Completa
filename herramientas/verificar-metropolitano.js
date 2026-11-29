@@ -280,6 +280,9 @@ const FILAS_FIDE = [
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
+      // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
+      anotado.embudo = [];
+      await p.route("**/rest/v1/rpc/metropolitano_embudo_anotar", (r) => { anotado.embudo.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204, body: "" }); });
       await p.route("**/rest/v1/rpc/metropolitano_inscribir", (r) => {
         anotado.enviado = JSON.parse(r.request().postData()).p;
         const personas = anotado.enviado.personas.map((x, i) => ({ codigo: "MET-00" + (12 + i), numero: 12 + i, nombre: x.nombre }));
@@ -1069,6 +1072,22 @@ const FILAS_FIDE = [
       && (await tarjeta(agMal.p, 0).locator("[data-rol]").inputValue()) === "jugador");
     await agMal.p.close();
 
+    // Dónde se queda la gente (pedido del dueño, 29/11/2026): las pruebas (navigator.webdriver) no anotan;
+    // una persona sí: el paso 1 al abrir, con un número al azar que dura lo que la pestaña.
+    igual("un navegador manejado por un programa no anota nada en el embudo", g.anotado.embudo, []);
+    const ctxE = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+    await ctxE.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    const emb = await abrir(null, "?lang=fr", ctxE);
+    await emb.p.waitForFunction(() => true);
+    await emb.p.waitForTimeout(400);
+    const emb0 = emb.anotado.embudo.slice();
+    await emb.p.reload();
+    await emb.p.waitForTimeout(400);
+    cierto("al abrir, anota el paso 1 con la forma y el idioma, sin nada de la persona; y la misma pestaña es la misma visita",
+      emb0.length === 1 && emb0[0].p_paso === 1 && emb0[0].p_modo === "individual" && emb0[0].p_idioma === "fr" && /^[0-9a-f-]{36}$/.test(emb0[0].p_sesion)
+      && Object.keys(emb0[0]).sort().join() === "p_idioma,p_modo,p_paso,p_sesion" && emb.anotado.embudo.length === 2 && emb.anotado.embudo[1].p_sesion === emb0[0].p_sesion, emb.anotado.embudo);
+    await ctxE.close();
+
     // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
     console.log("   El grupo desde Excel");
     const ex2 = await abrir(null, "?todo=1");
@@ -1847,6 +1866,8 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: 40, noches: [{ noche: "2026-12-25", ocupadas: 12 }, { noche: "2026-12-26", ocupadas: 40 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_configurar", (r) => { camasGuardadas = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: camasGuardadas.p_camas, noches: [{ noche: "2026-12-26", ocupadas: 40 }] }) }); });
+    await a.route("**/rest/v1/rpc/metropolitano_embudo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ desde: "2026-11-29T19:00:00Z", ultimos7: 50,
+      modos: [{ modo: "individual", visitas: 40, p2: 30, p3: 20, p4: 15, enviadas: 10, por_pasos: 35 }, { modo: "grupo", visitas: 10, p2: 8, p3: 6, p4: 5, enviadas: 4, por_pasos: 9 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_logistica", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
       noches: [{ noche: "2026-12-26", inscritos: 30, acompanantes: 8, titulados: 2 }], comidas: [{ dia: "2026-12-27", desayuno: 25, almuerzo: 31, cena: 28 }],
       dietas: [{ codigo: "MET-0012", quien: "Ana Mora", delegacion: null, dieta: "Sin <b>gluten</b>", comidas: ["cena"], desde: "2026-12-26", hasta: "2026-12-30" }],
@@ -1899,6 +1920,10 @@ const FILAS_FIDE = [
     igual("vacío es sin tope de camas", camasGuardadas, { p_camas: null });
     await a.waitForFunction(() => /Quién duerme cada noche/.test(document.getElementById("logistica").textContent));
     const lg = await a.textContent("#logistica");
+    await a.waitForFunction(() => document.querySelectorAll("#embudo tbody tr").length === 2, null, { timeout: 8000 });
+    igual("«Dónde se queda la gente»: cada forma con las visitas de cada paso y el % sobre las que abrieron",
+      await a.locator("#embudo tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent))),
+      [["Una persona", "40", "30 (75 %)", "20 (50 %)", "15 (38 %)", "10 (25 %)"], ["Grupo o familia", "10", "8 (80 %)", "6 (60 %)", "5 (50 %)", "4 (40 %)"]]);
     cierto("la logística cuenta las noches, las comidas, las dietas y los traslados", /30.*8.*2.*40/.test(lg) && /25.*31.*28/.test(lg) && /Sin <b>gluten<\/b>/.test(lg) && /AV 123/.test(lg), lg.slice(0, 400));
     cierto("y la dieta se escribe como texto, no como HTML", (await a.locator("#logistica").innerHTML()).includes("Sin &lt;b&gt;gluten&lt;/b&gt;"));
     cierto("y se filtra por rol árbitro", (await a.locator("#f-rol option").evaluateAll((os) => os.map((o) => o.value))).includes("arbitro"));
