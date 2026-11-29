@@ -1883,6 +1883,51 @@ delegación, los códigos, el total, la marca (`/SMask`), el nombre del
 archivo y que no traiga `#t=`. Se quitó a propósito la delegación del
 subtítulo, y saltó.
 
+#### Agregar personas a un grupo ya enviado (29/11/2026)
+
+Pedido del dueño: un jugador que se suma tarde entra al mismo grupo, con el
+mismo delegado y el pago aparte, en vez de una inscripción suelta.
+
+- **Por dónde**: en «Mi inscripción» de un grupo, «➕ Agregar personas a la
+  delegación» (`#agregar-caja`) abre `inscripcion-metropolitano.html#agregar=<token>`
+  (el secreto, detrás del #, como el de corregir). Ahí mismo se ven los ya
+  agregados, con el estado de su pago (`agregados` de
+  `metropolitano_mi_inscripcion()`).
+- **El formulario** (`AGREGAR`, `iniciarAgregar()`): lee el grupo con
+  `metropolitano_mi_inscripcion`, queda en grupo sin dejar elegir el modo
+  (`#modo-opciones` escondido), con la delegación fija (solo lectura), sin
+  tarjeta de delegado (la primera es un jugador) y con un aviso que dice a qué
+  delegación se agrega. La emergencia de cada uno es la del delegado de antes
+  (`d.delegado`), basta una persona, no guarda borrador y manda `agregar_a`.
+  Con el enlace de una persona sola, o ya cerrada la inscripción, lo dice y
+  el formulario queda como siempre.
+- **La base lo hace un envío aparte** (migración
+  `20261129190821_metropolitano_agregar_al_grupo`): con `agregar_a`,
+  `metropolitano_inscribir()` toma la delegación y el grupo del enlace (no lo
+  que diga la página), no pide delegado, no le exige correo a la primera
+  persona y le pone el teléfono del delegado de antes a quien no da el suyo.
+  Las filas nuevas llevan **su propio `grupo`** y `agregado_a` = el grupo de
+  antes (el de la raíz si se agrega desde el enlace de otro agregado). **No van
+  en el mismo grupo** porque `metropolitano_revisar()` aplica el estado del
+  pago a todo el grupo: rechazar el comprobante nuevo rechazaría también a
+  quienes ya estaban pagados. El envío nuevo tiene su propio enlace para
+  corregir.
+- **Los correos** (`metropolitano-correo`): un envío agregado no trae
+  delegado, así que `conDelegado()` le cuelga el del grupo de antes y
+  `correosDeEnvio()`/`principalDe()` le escriben a él («recibimos a las
+  personas que agregaste… en una inscripción aparte con su propio pago»);
+  cada agregado con correo recibe el suyo.
+- **Inscritos**: la delegación cuenta una vez (`agregado_a || grupo`) y la
+  ficha dice «agregado después: envío aparte, con su propio pago».
+
+`verificar-metropolitano.js` lo prueba (el aviso, la delegación fija, sin
+delegado, lo que se manda con `agregar_a` y la emergencia del delegado, el
+mensaje final, el enlace de una persona sola, el botón y los agregados en «Mi
+inscripción», y el correo al delegado de antes). En la base se probó en una
+transacción deshecha (delegación forzada, sin delegado, grupo aparte, teléfono
+del delegado, encadenado a la raíz, enlace falso rechazado). Se rompieron a
+propósito el `agregar_a` y el correo al delegado, y saltaron.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**

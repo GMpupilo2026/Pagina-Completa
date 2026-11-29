@@ -85,7 +85,7 @@
     const usd = act.filter((x) => x.pago_estado === "verificado").reduce((s, x) => s + Number(x.monto_usd), 0);
     const datos = [
       ["Inscritos", act.length], ["Jugadores", n((x) => x.rol === "jugador")], ["Entrenadores", n((x) => x.rol === "entrenador")], ["Árbitros", n((x) => x.rol === "arbitro")],
-      ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size],
+      ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size],
       ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", { torneo: "A" }], ["Metropolitano B", { torneo: "B" }],
       ["U14", { torneo: "U14" }], ["Blitz", { torneo: "BLITZ" }],
       ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Aceptadas con algo pendiente", n((x) => x.aceptada && pendientesDe(x).length > 0)], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
@@ -152,7 +152,7 @@
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
     const datos = [
       [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
-      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : "")],
+      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : x.agregado_a ? " (agregado después: envío aparte, con su propio pago)" : "")],
       ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
       ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
       ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],

@@ -36,7 +36,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEncuesta, correoEnlace, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
+import { CONTACTO, correoEncuesta, correoEnlace, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -69,7 +69,7 @@ function mismoSecreto(a: string, b: string): boolean {
   return d === 0;
 }
 
-const COLUMNAS = "id, numero, grupo, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
+const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
 
 // Manda un correo; null si salió, o por qué no.
 async function mandar(apiKey: string, c: Correo): Promise<string | null> {
@@ -95,13 +95,25 @@ async function tokenDe(admin: ReturnType<typeof createClient>, filas: Fila[]) {
   return (data && data[0] && data[0].token) || null;
 }
 
+/* Un envío agregado a un grupo ya enviado (agregado_a; desde el 29/11/2026) no
+   trae delegado: sus correos van al delegado del grupo de antes. */
+async function conDelegado(admin: ReturnType<typeof createClient>, filas: Fila[]): Promise<Envio> {
+  const envio = filas as Envio;
+  const raiz = filas.find((x) => x.agregado_a)?.agregado_a;
+  if (raiz && !filas.some((x) => x.es_delegado)) {
+    const { data } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("grupo", raiz).eq("es_delegado", true).limit(1);
+    envio.delegado = data && data[0] ? (data[0] as unknown as Fila) : null;
+  }
+  return envio;
+}
+
 // Las filas de un envío, a partir de la de quien lo mandó.
 async function filasDelEnvio(admin: ReturnType<typeof createClient>, id: string) {
   const { data: una } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("id", id).maybeSingle();
   if (!una) return [];
   if (!una.grupo) return [una as Fila];
   const { data } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("grupo", una.grupo).eq("estado", "activa").order("numero");
-  return (data ?? [una]) as Fila[];
+  return await conDelegado(admin, (data ?? [una]) as Fila[]);
 }
 
 // Los recordatorios de lo pendiente (desde el 28/11/2026): a los 3 días del último aviso, si
@@ -167,6 +179,7 @@ async function mandarAvisos(admin: ReturnType<typeof createClient>, apiKey: stri
 
 // Manda los correos de un envío; true si salió el principal (el primero).
 async function mandarEnvio(admin: ReturnType<typeof createClient>, apiKey: string, filas: Fila[]) {
+  filas = await conDelegado(admin, filas);
   const correos = correosDeEnvio(filas, await tokenDe(admin, filas));
   const todos = filas.map((x) => x.id);
   if (!correos.length) {

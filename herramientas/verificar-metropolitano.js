@@ -71,6 +71,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"] });
   const pedro = Object.assign({}, base, { id: "c", numero: 15, rol: "entrenador", sexo: "m", nombre: "Pedro", apellidos: "Solano", correo: "carlos@ejemplo.com" });
   const cs = C.correosDeEnvio([ana, pedro, del]);
+  // Un envío agregado a un grupo ya enviado (sin delegado propio): va al delegado de antes (pedido del dueño, 29/11/2026).
+  const agregado = [Object.assign({}, base, { id: "n", numero: 31, grupo: "g2", agregado_a: "g1", rol: "jugador", sexo: "f", nombre: "Nora", apellidos: "Tarde", correo: "", torneos: ["B"], monto_usd: 45 })];
+  agregado.delegado = del;
+  const ca = C.correosDeEnvio(agregado);
+  cierto("correo: un envío agregado a un grupo va al delegado de antes, dice que es aparte y marca solo a los agregados",
+    ca.length === 1 && ca[0].para === "carlos@ejemplo.com" && /las personas que agregaste|la persona que agregaste/.test(ca[0].texto) && /MET-0031 · Nora Tarde/.test(ca[0].texto) && ca[0].ids.join() === "n", ca.map((c) => [c.para, c.ids]));
   cierto("correo: lo primero es el grupo de WhatsApp del torneo, en el texto y en el HTML", cs[0].texto.startsWith("Entra al grupo de WhatsApp del torneo")
     && cs[0].html.indexOf("chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV") < cs[0].html.indexOf("MET-0013"));
   igual("correo: la delegación va al delegado (con todos) y a la integrante con su correo; una dirección repetida no recibe dos",
@@ -258,8 +264,10 @@ const FILAS_FIDE = [
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
-    async function abrir(parqueo, consulta, contexto, hospedaje, menu) {
+    async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
       const p = await (contexto || ctx).newPage();
+      // El grupo que lee el modo «agregar» (metropolitano_mi_inscripcion con el #agregar=).
+      if (mia) await p.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(mia) }));
       // Los menús de la alimentación (metropolitano_menu_ver): sin platos, salvo que la prueba diga otra cosa.
       await p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(menu || []) }));
       await p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json",
@@ -1018,6 +1026,49 @@ const FILAS_FIDE = [
       && (await b3.p.locator("#personas > section").count()) === 1);
     await ctxB.close();
 
+    // Agregar personas a un grupo ya enviado (pedido del dueño, 29/11/2026): con #agregar=, sin tarjeta de delegado.
+    console.log("   Agregar personas a un grupo ya enviado");
+    const TOKA = "ab".repeat(32);
+    const miaG = { ok: true, grupo: true, puede_corregir: true, delegacion: "Club Ajedrez Heredia", delegado: { nombre: "Carlos", apellidos: "Rojas Vega", telefono: "+506 7000 0000", sexo: "m" }, personas: [], pago: {} };
+    const ag = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, miaG);
+    await ag.p.waitForFunction(() => !document.getElementById("modo-opciones").checkVisibility(), null, { timeout: 8000 });
+    const a0 = tarjeta(ag.p, 0);
+    cierto("con el enlace del grupo, el formulario agrega a esa delegación: sin elegir el modo, la delegación fija y sin tarjeta de delegado",
+      /Agregas personas a la delegación Club Ajedrez Heredia \(delegado: Carlos Rojas Vega\)/.test(await ag.p.textContent("#aviso-agregar"))
+      && (await ag.p.inputValue("#delegacion")) === "Club Ajedrez Heredia" && await ag.p.locator("#delegacion").evaluate((x) => x.readOnly)
+      && (await a0.locator("[data-rol]").inputValue()) === "jugador" && await ag.p.isVisible("#agregar") && !(await ag.p.isVisible("#caja-grupo-texto")), await ag.p.textContent("#aviso-agregar"));
+    cierto("y la emergencia es la del delegado de antes", await a0.locator("[data-emer-delegado]").isVisible() && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
+    await a0.locator('[data-c="nombre"]').fill("Andrea");
+    await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
+    await a0.locator('input[name$="-clasico"][value="B"]').check();
+    await a0.locator("[data-foto]").setInputFiles(FOTO);
+    await ag.p.check('input[name="metodo"][value="dolares"]');
+    await ag.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ag.p.fill("#pago_fecha", "2026-11-28"); await ag.p.fill("#pago_hora", "09:15");
+    await ag.p.check("#acepta-reglamento"); await ag.p.check("#acepta-seguro"); await ag.p.check("#acepta-datos");
+    await ag.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
+    await ag.p.click("#revisar");
+    await ag.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
+    if (!(await ag.p.isVisible("#resumen"))) cierto("lo agregado pasa a la revisión", false, await ag.p.textContent("#msg"));
+    await ag.p.check("#confirmo");
+    await ag.p.click("#enviar");
+    await ag.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    const ae = ag.anotado.enviado;
+    cierto("se manda con el enlace del grupo (agregar_a), sin delegado, y la emergencia es la del delegado de antes",
+      ae && ae.agregar_a === TOKA && ae.modo === "grupo" && ae.delegacion === "Club Ajedrez Heredia" && ae.personas.length === 1 && ae.personas[0].es_delegado === false
+      && ae.personas[0].emergencia && ae.personas[0].emergencia.nombre === "Carlos Rojas Vega" && ae.personas[0].emergencia.telefono === "+506 7000 0000", ae && { a: ae.agregar_a, p: ae.personas[0] });
+    igual("y al terminar lo dice", await ag.p.textContent("#listo-texto"), "¡Quedó agregada a la delegación Club Ajedrez Heredia! El código es MET-0012.");
+    cierto("no se guarda como borrador", await ag.p.evaluate(() => localStorage.getItem("metro_borrador_v1") === null));
+    igual("sin errores al agregar", ag.anotado.errores, []);
+    await ag.p.close();
+    const agMal = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, { ok: true, grupo: false, puede_corregir: true, personas: [] });
+    await agMal.p.waitForFunction(() => /una persona/.test(document.getElementById("aviso-agregar").textContent), null, { timeout: 8000 });
+    cierto("con el enlace de una inscripción de una persona, no agrega y lo dice; el formulario queda como siempre", await agMal.p.isVisible("#modo-opciones")
+      && (await tarjeta(agMal.p, 0).locator("[data-rol]").inputValue()) === "jugador");
+    await agMal.p.close();
+
     // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
     // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
     const ex = await abrir(null, "?todo=1");
@@ -1298,6 +1349,18 @@ const FILAS_FIDE = [
     await mi.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
     await mi.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
     igual("el enlace se lee del # (no viaja en la dirección)", leidoMi, { p_token: TOK });
+    cierto("a la inscripción de una persona no se le ofrece agregar a nadie", !(await mi.locator("#agregar-caja").evaluate((x) => x.checkVisibility())));
+    {
+      const mg = await ctx.newPage();
+      await mg.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, mia, { grupo: true, delegacion: "Club Ajedrez Heredia",
+        agregados: [{ codigo: "MET-0040", nombre: "Nora", apellidos: "Tarde", rol: "jugador", sexo: "f", estado: "activa", pago_estado: "por_revisar" }] })) }));
+      await mg.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mg.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      cierto("a un grupo, «Agregar personas a la delegación» abre el formulario con su enlace, y dice quiénes ya se agregaron con su pago",
+        await mg.isVisible("#agregar-enlace") && /inscripcion-metropolitano\.html#agregar=(ef){32}$/.test(await mg.getAttribute("#agregar-enlace", "href"))
+        && (await mg.textContent("#agregados-lista")) === "MET-0040 — Nora Tarde (Jugadora, pago por revisar)", await mg.textContent("#agregados-lista"));
+      await mg.close();
+    }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
     cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));

@@ -133,6 +133,13 @@
     }
     return null;
   }
+  /* Agregar personas a un grupo ya enviado (pedido del dueño, 29/11/2026): con
+     #agregar=<token> (el enlace secreto del grupo, desde «Mi inscripción»), el
+     formulario es de grupo, con la delegación fija y sin tarjeta de delegado:
+     el delegado es el de antes (su emergencia y su teléfono). La base lo manda
+     como un envío aparte, con su propio pago (metropolitano_inscribir, agregar_a).
+     { token, delegacion, delegado: { nombre, apellidos, telefono } } o null. */
+  let AGREGAR = null;
   const esGrupo = () => document.querySelector('input[name="modo"]:checked').value === "grupo";
   // Solo el parqueo (lo pidió el dueño, 28/11/2026): una persona que solo compra el espacio.
   const soloParqueo = () => document.querySelector('input[name="modo"]:checked').value === "parqueo";
@@ -1287,7 +1294,7 @@
       if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
-      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) : null;
+      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null) : null;
       if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
@@ -1378,7 +1385,7 @@
   /* ===================== Las personas de la inscripción ===================== */
   function agregar(rol) {
     const delegado = personas[0];
-    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0, soloParqueo: soloParqueo() });
+    const p = Persona({ rol, esDelegado: esGrupo() && personas.length === 0 && !AGREGAR, soloParqueo: soloParqueo() });
     personas.push(p);
     $("personas").append(p.el);
     if (esGrupo() && delegado && p !== delegado) p.copiarDe(delegado);
@@ -1395,7 +1402,7 @@
     $("agregar").classList.toggle("hidden", !grupo);
     // Se empieza de nuevo: la primera tarjeta cambia de papel (delegado o no).
     personas.splice(0).forEach((p) => p.el.remove());
-    agregar(soloParqueo() ? "parqueo" : grupo ? "delegado" : "jugador");
+    agregar(soloParqueo() ? "parqueo" : grupo && !AGREGAR ? "delegado" : "jugador");
   }
   document.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener("change", async (ev) => {
     const lleno = personas.some((p) => p.v("nombre") || p.v("apellidos") || p.foto);
@@ -1624,7 +1631,8 @@
   function recogerErrores() {
     const errores = [];
     if (esGrupo() && !$("delegacion").value.trim()) errores.push([$("delegacion"), "Falta el nombre de la delegación."]);
-    if (esGrupo() && personas.length < 2) errores.push([$("agregar").querySelector("button"), "Agrega al menos a una persona a la delegación."]);
+    // Al agregar a un grupo ya enviado basta una persona (el delegado ya está).
+    if (esGrupo() && personas.length < (AGREGAR ? 1 : 2)) errores.push([$("agregar").querySelector("button"), "Agrega al menos a una persona a la delegación."]);
     const lista = personas.map((p, i) => {
       const r = p.armar(metodo);
       const quien = esGrupo() ? (i + 1) + ". " + ([r.datos.nombre, r.datos.apellidos].filter(Boolean).join(" ") || "persona sin nombre") + ": " : "";
@@ -1829,7 +1837,7 @@
     "fac_exo_numero", "fac_exo_institucion", "fac_exo_ley", "fac_exo_fecha", "fac_exo_pct"];
   let borradorEnEspera = false, enviada = false, esperaGuardar = null;
   function guardarBorrador() {
-    if (borradorEnEspera || enviada || !personas.length) return;
+    if (AGREGAR || borradorEnEspera || enviada || !personas.length) return;
     const ps = personas.map((p) => p.estado());
     const algo = $("delegacion").value.trim() || ps.some((x) => x.campos.nombre || x.campos.apellidos || x.elegido);
     if (!algo) return;
@@ -2088,6 +2096,7 @@
       msg.textContent = "Enviando la inscripción…";
       const p = {
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
+        agregar_a: AGREGAR ? AGREGAR.token : null,
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
@@ -2108,7 +2117,8 @@
       envio.fecha = window.HoraCR.fechaHora(new Date().toISOString());
       envio.monto = Number(data.monto_usd) || 0;
       const varios = envio.personas.length > 1;
-      $("listo-texto").textContent = varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
+      $("listo-texto").textContent = AGREGAR ? (varios ? "¡Quedaron agregadas " + envio.personas.length + " personas a la delegación " + AGREGAR.delegacion + "!" : "¡Quedó agregada a la delegación " + AGREGAR.delegacion + "! El código es " + data.codigo + ".")
+        : varios ? "¡Quedó inscrita la delegación! " + envio.personas.length + " personas." : "¡Quedó la inscripción! El código es " + data.codigo + ".";
       const ul = $("listo-codigos"); ul.textContent = "";
       if (varios) envio.personas.forEach((x) => { const li = document.createElement("li"); li.textContent = x.p.codigo + " — " + x.datos.nombre + " " + x.datos.apellidos; ul.append(li); });
       const correo = envio.personas[0].datos.correo;
@@ -2193,6 +2203,32 @@
   cambiarModo();
   pintarPasos();
   leerParqueo();
+  iniciarAgregar();
+
+  // El modo «agregar»: lee el grupo con el enlace y deja el formulario listo para sumarle personas.
+  async function iniciarAgregar() {
+    const token = (/[#&]agregar=([0-9a-f]{64})/.exec(location.hash) || [])[1];
+    if (!token) return;
+    const aviso = $("aviso-agregar");
+    aviso.classList.remove("hidden");
+    aviso.textContent = "Leyendo la delegación…";
+    let d = null;
+    try { const r = await window.sb.rpc("metropolitano_mi_inscripcion", { p_token: token }); d = r.error ? null : r.data; } catch (e) { d = null; }
+    if (!d || !d.ok) { aviso.textContent = (d && d.error) || "No se pudo leer la delegación. Revisa el enlace, o pide uno nuevo con tu código y tu correo en «Mi inscripción»."; return; }
+    if (!d.grupo) { aviso.textContent = "Ese enlace es de la inscripción de una persona: solo a un grupo se le agregan personas. Para inscribir a alguien más, usa el formulario de siempre."; return; }
+    if (!d.puede_corregir) { aviso.textContent = "La inscripción del Metropolitano 2026 ya cerró: ya no se agregan personas."; return; }
+    const del = d.delegado || {};
+    AGREGAR = { token, delegacion: d.delegacion || "", delegado: { nombre: del.nombre || "", apellidos: del.apellidos || "", telefono: del.telefono || "" } };
+    $("borrador").classList.add("hidden");
+    document.querySelector('input[name="modo"][value="grupo"]').checked = true;
+    $("modo-opciones").classList.add("hidden");
+    $("caja-grupo-texto").classList.add("hidden");
+    $("delegacion").value = AGREGAR.delegacion;
+    $("delegacion").readOnly = true;
+    aviso.textContent = "Agregas personas a la delegación " + AGREGAR.delegacion + " (" + (del.sexo === "f" ? "delegada" : "delegado") + ": "
+      + [del.nombre, del.apellidos].filter(Boolean).join(" ") + "). Va en una inscripción aparte, con su propio pago: las personas de antes no cambian. En una emergencia se llama al delegado.";
+    cambiarModo();
+  }
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

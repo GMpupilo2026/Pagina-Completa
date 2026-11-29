@@ -42,7 +42,7 @@ export type Fila = {
   menu?: { comida: string; dia?: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
   comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
-  aceptada?: boolean; pendientes?: string[] | null;
+  aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null;
 };
 export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[] };
 
@@ -189,16 +189,23 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
 const correoOk = (c: unknown) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(c || "").trim());
 
 /** Los correos de un envío (las filas de una persona o de una delegación entera). */
+/* Un envío agregado a un grupo ya enviado (agregado_a) no trae delegado: sus
+   correos van al del grupo de antes, que index.ts le cuelga en `delegado`. */
+export type Envio = Fila[] & { delegado?: Fila | null };
+
 export function correosDeEnvio(filas: Fila[], token?: string | null): Correo[] {
   if (!filas.length) return [];
   const orden = [...filas].sort((a, b) => a.numero - b.numero);
-  const principal = orden.find((x) => x.es_delegado) || orden[0];
+  const delegadoDeAntes = (filas as Envio).delegado || null;
+  const principal = delegadoDeAntes || orden.find((x) => x.es_delegado) || orden[0];
   const salida: Correo[] = [];
   const ya = new Set<string>();
   const dir = (x: Fila) => String(x.correo || "").trim().toLowerCase();
   const grupo = orden.length > 1 || !!principal.grupo;
   if (correoOk(principal.correo)) {
-    const intro = grupo
+    const intro = delegadoDeAntes
+      ? "Hola, " + principal.nombre + ": recibimos " + (orden.length === 1 ? "a la persona que agregaste" : "a las " + orden.length + " personas que agregaste") + " a la delegación " + (principal.delegacion || "") + ", en una inscripción aparte con su propio pago. Este es el resumen con el código de cada una."
+      : grupo
       ? "Recibimos la inscripción de la delegación " + (principal.delegacion || "") + ": " + orden.length + (orden.length === 1 ? " persona" : " personas") + ". Este es el resumen con el código de cada una."
       : "Hola, " + principal.nombre + ": recibimos tu inscripción al XLVII Torneo Internacional Metropolitano 2026. Este es tu resumen.";
     const { html, texto } = cuerpo(orden, intro, true, enlaceCorregir(token));
@@ -222,7 +229,7 @@ export function porEnvio(filas: Fila[]): Fila[][] {
   return [...m.values()];
 }
 
-const principalDe = (filas: Fila[]) => { const o = [...filas].sort((a, b) => a.numero - b.numero); return o.find((x) => x.es_delegado) || o[0]; };
+const principalDe = (filas: Fila[]) => { const o = [...filas].sort((a, b) => a.numero - b.numero); return (filas as Envio).delegado || o.find((x) => x.es_delegado) || o[0]; };
 
 /** El correo del pago de un envío: verificado, o rechazado con su motivo y el enlace para subir otro comprobante. */
 export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", nota: string | null, token?: string | null): Correo | null {
