@@ -594,6 +594,10 @@ window.InscripcionMetroEN = {
   const ALCANCE = { "la inscripción": "the entry", "la alimentación": "the meals", "el parqueo": "the parking" };
   const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " and " : ", ") + k, "");
   window.InscripcionMetroEN.patrones = [
+    [/^✓ Código (\S+): inscripción sin costo solo en (.+)\. Otro torneo que se agregue se paga\.$/, "✓ Code $1: free entry only in $2. Any other tournament added must be paid."],
+    [/^✓ Código (\S+): (\d+) % de descuento solo en (.+)\. Otro torneo que se agregue se paga\.$/, "✓ Code $1: $2 % discount only in $3. Any other tournament added must be paid."],
+    [/^(MET-\S+): inscripción sin costo solo en (.+)$/, "$1: free entry only in $2"],
+    [/^(MET-\S+): (\d+) % de descuento solo en (.+)$/, "$1: $2 % discount only in $3"],
     [/^Lo da la organización, del (.+?) al (.+?)(, según su viaje)?$/, (m) => "Provided by the organisers, from " + m[1] + " to " + m[2] + (m[3] ? ", according to their trip" : "")],
     [/^Sin costo, la da la organización · (.+)$/, (m, t) => "Free, provided by the organisers · " + ({ "aún no lo sabe": "not sure yet", "no requiere": "not needed" }[m[1]] || t(m[1]))],
     [/^Lo da la organización, sin costo · (.+)$/, (m) => "Provided by the organisers, free of charge · " + m[1]],

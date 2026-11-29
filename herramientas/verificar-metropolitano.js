@@ -178,6 +178,12 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
 igual("GM: gratis", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", titulo: "GM" }).usd, 0);
 igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100 }).usd, 0);
 igual("código del 20 % sobre A + blitz: 87 − 17,40", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 20 }).usd, 69.6);
+// El código atado a los torneos ya pagados: lo que se agrega aparte se paga (29/11/2026).
+igual("código del 100 % del B, con B + blitz: paga el blitz", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).usd, 12);
+igual("código del 100 % del B + blitz, con B + blitz: sin costo", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B", "BLITZ"] }).usd, 0);
+igual("código del 100 % del B, con B y parqueo: paga el parqueo", pr({ torneos: ["B"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"], parqueo: 6.52, placa: "ABC123" }).usd, 6.52);
+igual("código del 100 % del B, solo con el blitz: no descuenta nada", pr({ torneos: ["BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).descuentoUsd, 0);
+igual("y el código dice qué cubre", R.textoCodigo(100, ["inscripcion"], ["B", "BLITZ"]), "inscripción sin costo solo en Metropolitano B + Metropolitano Blitz");
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
 cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
 igual("exonerado del IVA: al 100 % no se cobra, y a medias baja en su porcentaje (en céntimos, como la base: 75 × 0,13 × 50 % = 4,875 → 4,88)",
@@ -449,7 +455,8 @@ const FILAS_FIDE = [
     // El código de descuento: la base dice si sirve y de cuánto es; el total baja.
     let codigoVisto = null;
     await s2.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { codigoVisto = JSON.parse(r.request().postData()).p_codigo;
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 }
+        : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
     cierto("el B sin código cuesta $45", /\$45\.00/.test(await s2.p.textContent("#total")));
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
@@ -461,6 +468,17 @@ const FILAS_FIDE = [
     await u.locator("[data-codigo-estado]").filter({ hasText: "no tiene costo" }).waitFor({ timeout: 5000 });
     cierto("con un código del 100 % la inscripción queda sin costo y no pide pago", codigoVisto === "MET-ABCD-EFGH" && /sin costo/.test(await s2.p.textContent("#total"))
       && !(await s2.p.locator("#con-pago").isVisible()) && /Código de descuento \(−100 %\)/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
+    // Un código atado a lo ya pagado (el B): si suma el blitz, el blitz se paga.
+    await u.locator("[data-codigo-estado] button").click();
+    await u.locator("[data-codigo-entrada]").fill("met-solo-bbbb");
+    await u.locator("[data-codigo-aplicar]").click();
+    await u.locator("[data-codigo-estado]").filter({ hasText: "solo en Metropolitano B" }).waitFor({ timeout: 5000 });
+    cierto("un código de lo ya pagado (el B) lo dice, y con solo el B no hay nada que pagar",
+      /inscripción sin costo solo en Metropolitano B\. Otro torneo que se agregue se paga\./.test(await u.locator("[data-codigo-estado]").textContent()) && /sin costo/.test(await s2.p.textContent("#total")),
+      await u.locator("[data-codigo-estado]").textContent());
+    await u.locator("[data-blitz]").check();
+    cierto("y si suma el blitz, le sale la diferencia: $12 y pide el pago", /\$12\.00/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
+    await u.locator("[data-blitz]").uncheck();
     await u.locator("[data-rol]").selectOption("acompanante");
     await u.locator("[data-rol]").dispatchEvent("change");
     cierto("un acompañante no ve ID FIDE ni torneos", !(await u.locator("[data-bloque-fide]").isVisible()) && !(await u.locator("[data-bloque-torneos]").isVisible()));
@@ -1444,7 +1462,7 @@ const FILAS_FIDE = [
     let acreditado = null;
     await ac.addInitScript(() => {
       // Un lector de QR de prueba: «lee» el gafete de la jugadora apenas se abre la cámara.
-      window.BarcodeDetector = class { async detect() { return [{ rawValue: "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") }]; } };
+      window.BarcodeDetector = class { async detect() { return [{ rawValue: window.__qrPrueba || "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") }]; } };
       navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement("canvas"); c.width = 64; c.height = 64; c.getContext("2d").fillRect(0, 0, 64, 64); return c.captureStream(5); };
     });
     await ac.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
@@ -1467,7 +1485,8 @@ const FILAS_FIDE = [
     await ac.waitForSelector("#resultados li");
     const tarjetaRosa = await ac.textContent("#resultados");
     cierto("se busca por la placa, y la tarjeta dice las dos placas (un solo espacio) y los días, con hoy marcado", /MET-0041 · Rosa Vega/.test(tarjetaRosa)
-      && /placas BCD123 o MOT456 \(un solo espacio: entra un vehículo a la vez\)/.test(tarjetaRosa) && /\(hoy\)/.test(tarjetaRosa), tarjetaRosa);
+      && /SÍ TIENE PARQUEO/.test(tarjetaRosa) && /Placas BCD123 o MOT456/.test(tarjetaRosa) && /Un solo espacio: entra un vehículo a la vez/.test(tarjetaRosa) && /\(hoy\)/.test(tarjetaRosa), tarjetaRosa);
+    cierto("y el «sí tiene parqueo» se ve en grande, en su recuadro verde", await ac.locator("#resultados .metro-parqueo .metro-parqueo-si").first().evaluate((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) >= 24));
     cierto("hoy tiene el espacio: un botón por placa para anotar la entrada", (await ac.locator("[data-entra-placa]").evaluateAll((xs) => xs.map((x) => x.dataset.entraPlaca))).join() === "BCD123,MOT456");
     await ac.click('[data-entra-placa="BCD123"]');
     await ac.waitForFunction(() => /Entra al parqueo: placa BCD123/.test(document.getElementById("estado").textContent));
@@ -1494,6 +1513,13 @@ const FILAS_FIDE = [
     await ac.waitForFunction(() => /✓ Llegó:/.test(document.getElementById("resultados").textContent));
     igual("«Llegó» lo anota la base", acreditado, { p_id: "a1", p_llego: true });
     cierto("y cuenta quién llegó y quién falta", /1 de 4/.test(await ac.textContent("#cifras")) && /Árbitros: falta 1 de 1/.test(await ac.textContent("#faltan")));
+    // El QR de quien no juega y tiene parqueo (#parqueo=…): la encuentra por su nombre, y lo que
+    // vale es la inscripción, no las placas que diga el QR.
+    await ac.evaluate(() => { window.__qrPrueba = "https://ajedrez-integral.com/metropolitano-2026#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=ZZZ999&d=26"; });
+    await ac.click("#escanear");
+    await ac.waitForFunction(() => /MET-0043/.test(document.getElementById("resultados").textContent), null, { timeout: 8000 });
+    const tarjetaEva = await ac.textContent("#resultados");
+    cierto("el QR del parqueo de una acompañante la encuentra, con la placa de la inscripción (no la del QR)", /MET-0043 · Eva Ríos/.test(tarjetaEva) && /SÍ TIENE PARQUEO/.test(tarjetaEva) && /Placa QRS555/.test(tarjetaEva) && !/ZZZ999/.test(tarjetaEva), tarjetaEva);
     igual("sin errores en la acreditación", acErr, []);
     await ac.close();
 
@@ -1751,6 +1777,29 @@ const FILAS_FIDE = [
     await conA.waitForFunction(() => /Mesa 1/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
     const dos = await conA.textContent("#mi-ronda-resultado");
     cierto("con dos torneos y uno sin cargar, su mesa del A y la fecha del blitz", /Ronda 3 · Mesa 1/.test(dos) && /Metropolitano Blitz[\s\S]*30 de diciembre/.test(dos), dos);
+    igual("sin parqueo en el QR, no sale ningún recuadro de parqueo", await conA.locator("#mi-ronda-parqueo .metro-parqueo").count(), 0);
+    // Con parqueo (&p=…&d=…): el recuadro verde arriba, grande, con las placas y los días.
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A&p=BCD123,MOT456&d=26,27");
+    await conA.reload();
+    await conA.waitForFunction(() => { const e = document.querySelector("#mi-ronda-parqueo .metro-parqueo-si"); return e && e.checkVisibility(); }, null, { timeout: 15000 });
+    const vRondaPq = await conA.textContent("#mi-ronda-parqueo");
+    cierto("el QR con parqueo lo dice en grande arriba de su ronda: sí, sus placas y sus días", /SÍ TIENE PARQUEO/.test(vRondaPq) && /Placas BCD123 o MOT456/.test(vRondaPq) && /Un solo espacio/.test(vRondaPq) && /26/.test(vRondaPq) && /27/.test(vRondaPq)
+      && await conA.locator("#mi-ronda-parqueo .metro-parqueo-si").evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 28), vRondaPq);
+    cierto("y su ronda sigue saliendo debajo", await conA.waitForFunction(() => /Mesa 1/.test(document.getElementById("mi-ronda-resultado").textContent), null, { timeout: 15000 }).then(() => true));
+    // Quien no juega y tiene parqueo: su ventanita, solo con el parqueo.
+    const pqSolo = await ctx.newPage();
+    const errsPq = []; pqSolo.on("pageerror", (e) => errsPq.push(e.message));
+    await pqSolo.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=QRS555&d=30");
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-parqueo"); return d && d.open; }, null, { timeout: 15000 });
+    const vPq = await pqSolo.textContent("#mi-parqueo");
+    cierto("el QR del parqueo de quien no juega abre su ventanita: nombre, «sí tiene parqueo», placa y día", /Rios, Eva/.test(vPq) && /SÍ TIENE PARQUEO/.test(vPq) && /Placa QRS555/.test(vPq) && /30/.test(vPq) && !(await pqSolo.evaluate(() => (document.getElementById("mi-ronda") || {}).open)), vPq);
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva"));
+    await pqSolo.reload();
+    await pqSolo.waitForTimeout(1500);
+    cierto("un #parqueo= sin placas no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-parqueo") || {}).open)));
+    igual("sin errores en el parqueo del QR", errsPq, []);
+    await pqSolo.close();
     await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
@@ -1765,6 +1814,13 @@ const FILAS_FIDE = [
         window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["BLITZ", "A"] })]),
       ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A,BLITZ"]);
+    igual("con parqueo, el QR lleva sus placas y sus días; quien no juega y tiene parqueo lleva uno propio; sin parqueo, nada de eso",
+      await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: true, placa: "abc-123", placa2: "MOT456", parqueo_dias: ["2026-12-27", "2026-12-26"] }),
+        window.MetropolitanoGafete.qrDe({ rol: "acompanante", nombre: "Eva", apellidos: "Ríos", parqueo: true, placa: "QRS555", parqueo_dias: ["2026-12-30"] }),
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: false, placa: "QRS555", parqueo_dias: ["2026-12-30"] })]),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A&p=ABC123,MOT456&d=26,27",
+        "https://ajedrez-integral.com/metropolitano-2026#parqueo=Rios%2C%20Eva&p=QRS555&d=30",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A"]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
     const leido = await ins.evaluate(async () => {
@@ -1778,6 +1834,19 @@ const FILAS_FIDE = [
       return [q && q.data, window.MetropolitanoGafete.qrDe(x)];
     });
     cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B$/.test(leido[0]), leido);
+    // Con parqueo el QR es más largo: que se siga leyendo, en el gafete de 5,5 × 9.
+    const leidoPq = await ins.evaluate(async () => {
+      const f = document.createElement("canvas"), d = document.createElement("canvas");
+      const w = document.createElement("div"); w.style.width = "600px"; w.append(f, d); document.body.prepend(w);
+      const x = { rol: "jugador", nombre: "José María", apellidos: "Fernández Solís", torneos: ["B", "BLITZ"], sin_fide: true, codigo: "MET-0123",
+        parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"] };
+      await window.MetropolitanoGafete.dibujar(x, null, f, d);
+      const c = d.getContext("2d").getImageData(0, 0, d.width, d.height);
+      const q = window.jsQR(c.data, c.width, c.height);
+      w.remove();
+      return [q && q.data, window.MetropolitanoGafete.qrDe(x), d.getAttribute("aria-label")];
+    });
+    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
     await ins.close();
 
     // La página de administración.

@@ -2118,6 +2118,7 @@ columna  metropolitano_codigos.creado  timestamp with time zone
 columna  metropolitano_codigos.creado_por  uuid
 columna  metropolitano_codigos.nota  text
 columna  metropolitano_codigos.porcentaje  integer
+columna  metropolitano_codigos.torneos  text[]
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
 columna  metropolitano_encuesta.cambiado  timestamp with time zone
@@ -3875,7 +3876,7 @@ funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_corre
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
-funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=true
+funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=false
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
 funcion  interno.modalidad_de_la_ronda()  invoker  anon=false  auth=false
