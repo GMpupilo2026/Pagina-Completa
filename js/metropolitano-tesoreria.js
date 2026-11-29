@@ -254,10 +254,16 @@
     soyAdmin = true;
     $("lista-tesoreria").classList.remove("hidden");
     const ul = $("tesoreria-personas"); ul.textContent = "";
-    if (!data.length) ul.append(el("li", "text-sm text-brand-500 dark:text-brand-300", "Todavía no hay nadie: agrega al tesorero con el correo de su cuenta."));
+    if (!data.length) ul.append(el("li", "text-sm text-brand-500 dark:text-brand-300", "Todavía no hay nadie: agrega al tesorero con su correo."));
     data.forEach((t) => {
       const li = el("li", "flex flex-wrap items-center gap-2 text-sm");
       li.append(el("span", "font-semibold", t.nombre), el("span", "text-brand-500 dark:text-brand-300", t.correo || ""));
+      if (t.correo) {
+        const r = el("button", "border border-brand-300 dark:border-brand-600 text-xs font-semibold px-2 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Reenviar la invitación");
+        r.type = "button"; r.setAttribute("aria-label", "Reenviar la invitación a " + t.nombre);
+        r.addEventListener("click", () => invitar(t.correo, "", r));
+        li.append(r);
+      }
       const q = el("button", "border border-brand-300 dark:border-brand-600 text-xs font-semibold px-2 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Quitar");
       q.type = "button"; q.setAttribute("aria-label", "Quitar a " + t.nombre + " de tesorería");
       q.addEventListener("click", async () => {
@@ -269,15 +275,30 @@
       li.append(q); ul.append(li);
     });
   }
+  /* Agregar (o volver a invitar) por correo: la Edge Function metropolitano-tesoreria-invitar
+     crea la cuenta si no existe, la agrega a la lista y le manda la invitación para entrar
+     directo (pedido del dueño, 28/11/2026). */
+  async function invitar(correo, nombre, boton) {
+    const antes = boton.textContent; boton.disabled = true; boton.textContent = "Mandando…";
+    try {
+      const { data, error } = await window.sb.functions.invoke("metropolitano-tesoreria-invitar", { body: { correo, nombre } });
+      let msg = data && data.error;
+      if (error && !msg) { try { msg = (await error.context.json()).error; } catch (e) { msg = error.message; } }
+      if (msg || !data || !data.ok) { window.Avisos.avisar("No se pudo: " + (msg || "intenta de nuevo en un momento"), { tipo: "error" }); return false; }
+      window.Avisos.avisar((data.nueva ? "Se creó su cuenta y quedó en tesorería. " : "Quedó en tesorería. ")
+        + (data.correo_enviado ? "Le llegó la invitación a " + correo + (data.con_contrasena ? ", con su usuario y una contraseña provisional." : ".")
+          : "Pero la invitación no salió: " + (data.error_correo || "revisa el correo") + "."), { tipo: data.correo_enviado ? "ok" : "error" });
+      cargarLista();
+      return true;
+    } finally { boton.disabled = false; boton.textContent = antes; }
+  }
   $("tesoreria-agregar").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const correo = $("tesoreria-correo").value.trim();
     if (!correo) return;
-    const { error } = await window.sb.rpc("metropolitano_tesoreria_agregar", { p_correo: correo });
-    if (error) { window.Avisos.avisar("No se pudo agregar: " + error.message, { tipo: "error" }); return; }
-    $("tesoreria-correo").value = "";
-    window.Avisos.avisar("Listo: esa cuenta ya ve la página de tesorería.");
-    cargarLista();
+    if (await invitar(correo, $("tesoreria-nombre").value.trim(), ev.submitter || $("tesoreria-agregar").querySelector("button[type=submit]"))) {
+      $("tesoreria-correo").value = ""; $("tesoreria-nombre").value = "";
+    }
   });
 
   /* ---------- arranque ---------- */

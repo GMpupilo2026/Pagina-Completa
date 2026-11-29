@@ -61,11 +61,12 @@
             <!-- Solo administración: quién es de tesorería (la base no contesta a nadie más). -->
             <section id="lista-tesoreria" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mt-8" aria-labelledby="t-lista">
                 <h2 id="t-lista" class="font-semibold text-brand-800 dark:text-white mb-1">Quién es de tesorería</h2>
-                <p class="text-sm text-brand-600 dark:text-brand-300 mb-3">Solo administración ve esto. Agrega al tesorero con el correo de su cuenta de Ajedrez Integral (si no tiene, que la cree primero) y mándale el enlace de esta página.</p>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-3">Solo administración ve esto. Escribe el correo del tesorero: si no tiene cuenta en Ajedrez Integral se le crea, y en los dos casos le llega una invitación con el botón para entrar directo a esta página (y, si la cuenta es nueva, su usuario y una contraseña provisional).</p>
                 <ul id="tesoreria-personas" class="space-y-1 mb-3"></ul>
                 <form id="tesoreria-agregar" class="flex flex-wrap items-end gap-2">
-                    <div><label for="tesoreria-correo" class="block text-xs font-semibold mb-1">Correo de la cuenta</label><input id="tesoreria-correo" type="email" required class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
-                    <button type="submit" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar a tesorería</button>
+                    <div><label for="tesoreria-nombre" class="block text-xs font-semibold mb-1">Nombre (opcional)</label><input id="tesoreria-nombre" maxlength="100" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="tesoreria-correo" class="block text-xs font-semibold mb-1">Correo</label><input id="tesoreria-correo" type="email" required class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <button type="submit" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar y mandar la invitación</button>
                 </form>
             </section>
         </div>

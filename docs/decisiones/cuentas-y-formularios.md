@@ -3025,8 +3025,29 @@ correos**: verificar o rechazar sigue siendo de administración.
 - **La lista la arma administración en la misma página** («Quién es de
   tesorería», que la base solo le contesta a administración), **por el correo
   de la cuenta**: el tesorero no suele ser profesor, así que el buscador por
-  nombre del equipo no lo encuentra. Si no tiene cuenta, la crea primero. En
-  `metropolitano-inscritos.html` hay un botón a la página.
+  nombre del equipo no lo encuentra. En `metropolitano-inscritos.html` hay un
+  botón a la página.
+- **Un correo sin cuenta también se agrega, y le llega una invitación** (pedido
+  del dueño, 28/11/2026: «que pueda agregar correos sin cuentas, que le llegue
+  una invitación al correo para ingresar directo»). Lo hace la Edge Function
+  `metropolitano-tesoreria-invitar` (solo administración: `soy_admin()` por
+  PostgREST con el JWT de quien llama, así que pasa por los dos pasos). Si el
+  correo no tiene cuenta se la crea confirmada, de rol «alumno», con una
+  **contraseña provisional**; la agrega con `metropolitano_tesoreria_agregar()`
+  con la sesión de quien llama (la bitácora anota quién), y le manda el correo
+  con el botón **«Entrar a la tesorería»**, su usuario y la contraseña
+  provisional. **No es un enlace mágico**, a propósito: se usan una vez, se
+  vencen y los filtros de correo los abren antes que la persona (lo que llevó a
+  quitarlos de la invitación de la Academia; ver `reenviar-acceso`). Al entrar,
+  el login la pasa por `bienvenida.html` a cambiar la contraseña y la devuelve
+  a la tesorería con el `next`. Si ya tenía cuenta, el correo solo trae el
+  botón (o una contraseña provisional nueva, si nunca había entrado). Cada
+  persona de la lista tiene «Reenviar la invitación».
+- **La tesorería no la tapa el candado de la Academia**: la cuenta nueva de
+  rol «alumno» no tiene paquete, y con «exigir el acceso» encendido
+  `js/acceso-vigente.js` tapaba la página. Está en `FUERA_DE_LA_ACADEMIA`, como
+  `seminario.html`: su acceso lo decide su tabla (`metropolitano_tesoreria`) y
+  la base, no el paquete. El resto de la Academia sigue cerrada para esa cuenta.
 - **La fecha y la hora del depósito**: el formulario las pide (obligatorias si
   hay algo que pagar) con la nota de que así tesorería encuentra el pago, y la
   base las exige **cuando el envío trae el campo `pago_hora`** (el formulario
