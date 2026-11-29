@@ -605,7 +605,7 @@ const FILAS_FIDE = [
     await s0p.close();
     // Los espacios son POR DÍA: el 27 está lleno, el 26 casi; los demás, holgados.
     const PARQ = { disponible: true, precio_crc_dia: 1500, precio_usd_dia: 3.26,
-      dias: [{ dia: "2026-12-26", quedan: 3 }, { dia: "2026-12-27", quedan: 0 }, { dia: "2026-12-28", quedan: 12 }, { dia: "2026-12-29", quedan: 30 }, { dia: "2026-12-30", quedan: 30 }] };
+      dias: [{ dia: "2026-12-26", quedan: 3 }, { dia: "2026-12-27", quedan: 0 }, { dia: "2026-12-28", quedan: 12 }, { dia: "2026-12-29", quedan: 30 }, { dia: "2026-12-30", quedan: 31 }] };
     const s5 = await abrir(PARQ);
     const pq = tarjeta(s5.p, 0);
     await pq.locator("[data-caja-parqueo]").waitFor({ state: "visible", timeout: 8000 });
@@ -628,7 +628,7 @@ const FILAS_FIDE = [
     igual("al marcarlo pide los días del torneo, y el día lleno no se puede marcar", diasParq,
       [["2026-12-26", false], ["2026-12-27", true], ["2026-12-28", false], ["2026-12-29", false], ["2026-12-30", false]]);
     const textoDias = await pq.locator("[data-parqueo-dias]").textContent();
-    cierto("y dice cuál está lleno y cuántos quedan cuando son pocos", /\(lleno\)/.test(textoDias) && /\(quedan 3\)/.test(textoDias) && /\(quedan 12\)/.test(textoDias) && !/quedan 30/.test(textoDias), textoDias);
+    cierto("y dice cuál está lleno y cuántos quedan cuando son pocos", /\(lleno\)/.test(textoDias) && /\(quedan 3\)/.test(textoDias) && /\(quedan 12\)/.test(textoDias) && /\(quedan 30\)/.test(textoDias) && !/quedan 31/.test(textoDias), textoDias);
     cierto("pide la placa y deja una segunda placa, opcional", await pq.locator('[data-c="placa"]').isVisible() && await pq.locator('[data-c="placa2"]').isVisible()
       && /un solo espacio por día: entra un vehículo a la vez/i.test(await pq.locator("[data-caja-placa]").textContent()));
     await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
@@ -1089,8 +1089,17 @@ const FILAS_FIDE = [
     cierto("al terminar, el enlace para corregir la inscripción (con el secreto detrás del #)", await ar.p.isVisible("#listo-enlace-caja")
       && /\/metropolitano-mi-inscripcion\.html#t=(cd){32}$/.test(await ar.p.getAttribute("#listo-enlace", "href")));
     igual("sin errores en la inscripción del árbitro", ar.anotado.errores, []);
+    // Los cupos a la vista (pedido del dueño, 29/11/2026): la cifra real, solo cuando son 30 o menos.
+    const muchas = await abrir(null, "?todo=1", null, { limite: true, lleno: false, quedan: { "2026-12-25": 120, "2026-12-26": 31, "2026-12-30": 2 } });
+    igual("con más de 30 camas en las noches del torneo, solo «hay camas», sin cifra", await tarjeta(muchas.p, 0).locator("[data-hosp-cupo]").textContent(), "Hay camas en el hospedaje del Estadio Nacional.");
+    await muchas.p.close();
+    const pocas = await abrir(null, "?todo=1", null, { limite: true, lleno: false, quedan: { "2026-12-25": 40, "2026-12-26": 27, "2026-12-27": 50 } });
+    cierto("con 30 o menos, la cifra real de la noche con menos", await tarjeta(pocas.p, 0).locator("[data-hosp-cupo]").isVisible()
+      && (await tarjeta(pocas.p, 0).locator("[data-hosp-cupo]").textContent()) === "Quedan 27 camas en el hospedaje del Estadio Nacional.");
+    await pocas.p.close();
     const lleno = await abrir(null, "?todo=1", null, { limite: true, lleno: true, quedan: {} });
     cierto("con el hospedaje lleno no se ofrece, y lo dice", !(await tarjeta(lleno.p, 0).locator("[data-hosp-pregunta]").isVisible()) && await tarjeta(lleno.p, 0).locator("[data-hosp-lleno]").isVisible());
+    cierto("y ofrece la lista de espera, sin cifra de camas", await tarjeta(lleno.p, 0).locator("[data-hosp-espera]").isVisible() && !(await tarjeta(lleno.p, 0).locator("[data-hosp-cupo]").isVisible()));
     await lleno.p.check('input[name="modo"][value="grupo"]');
     cierto("en un grupo se agrega un árbitro", await lleno.p.isVisible('[data-agregar="arbitro"]'));
     await lleno.p.close();

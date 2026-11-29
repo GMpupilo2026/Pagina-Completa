@@ -72,6 +72,7 @@
       if (seg === "pendientes" && !(x.aceptada && pendientesDe(x).length)) return false;
       if (seg === "sin_tesoreria" && !(Number(x.monto_usd) > 0 && x.pago_estado !== "rechazado" && x.pago_estado !== "no_aplica" && !x.tesoreria_revisado_en)) return false;
       if (seg === "viejos" && !(x.pago_estado === "por_revisar" && Date.parse(x.creado) < hace3)) return false;
+      if (seg === "espera_hospedaje" && !(x.hospedaje_espera && !x.hospedaje)) return false;
       if (!q) return true;
       return [x.nombre, x.apellidos, x.fide_id, x.documento, x.correo, codigo(x), x.club, x.delegacion].join(" ")
         .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q);
@@ -88,7 +89,7 @@
       ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", { torneo: "A" }], ["Metropolitano B", { torneo: "B" }],
       ["U14", { torneo: "U14" }], ["Blitz", { torneo: "BLITZ" }],
       ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Aceptadas con algo pendiente", n((x) => x.aceptada && pendientesDe(x).length > 0)], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
-      ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
+      ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["En espera del hospedaje", n((x) => x.hospedaje_espera && !x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
       ["De otro país", n((x) => !/^costa rica$/i.test(x.pais_residencia))], ["Menores de edad", n((x) => R.edad(x.nacimiento, R.INICIO) < 18)],
     ];
     const caja = $("cifras"); caja.textContent = "";
@@ -171,7 +172,7 @@
         + (x.viaje && x.viaje.llegada ? "; viaja del " + x.viaje.llegada + " al " + x.viaje.salida : "")
         : x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") : ""],
       ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
-        + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : "No"],
+        + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : x.hospedaje_espera ? "En la lista de espera (estaba lleno)" : "No"],
       ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto).join(" · ")],
       // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
       ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
@@ -388,7 +389,7 @@
       "Responsable", "Teléfono responsable", "Emergencia", "Teléfono emergencia",
       "Hospedaje desde", "Hospedaje hasta", "Habitación", "Acompañantes", "Alimentación", "Comidas", "Comidas desde", "Comidas hasta", "Platos", "Alimentación USD", "Podría comer", "Dieta",
       "Llegada", "Salida", "Cómo llega", "Vuelo, bus o placa", "Condición", "Accesibilidad",
-      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Acompañantes (datos)", "Nota", "Se inscribió"],
+      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Lista de espera del hospedaje", "Acompañantes (datos)", "Nota", "Se inscribió"],
     l.map((x) => [codigo(x), x.estado, R.rolDe(x.rol, x.sexo), x.es_delegado ? "Sí" : "", x.delegacion, x.acepta_publicidad ? "Sí" : "No", x.apellidos, x.nombre, x.fide_id, x.sin_fide ? "Sí" : "", x.titulo, x.federacion, x.elo_estandar, x.elo_rapido, x.elo_blitz,
       x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + "), x.sexo === "f" ? "F" : "M", x.nacimiento, R.edad(x.nacimiento, R.INICIO), x.nacionalidad, x.pais_residencia,
       x.documento_tipo, x.documento, x.correo, x.telefono, x.club,
@@ -398,7 +399,7 @@
       x.tal_vez ? x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta : "", x.dieta,
       x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && R.MEDIOS[x.viaje.medio] || "", x.viaje && x.viaje.vuelo, x.condicion.join(", "), x.accesibilidad,
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
-      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
+      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", x.hospedaje_espera && !x.hospedaje ? "Sí" : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
   });
 

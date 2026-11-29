@@ -1832,6 +1832,37 @@ Migraciones 20261105044741 a 20261105045527.
   llenas. Llenas, deja de ofrecer el hospedaje y lo dice; si no, avisa antes de
   mandar cuando las fechas elegidas tocan una noche sin camas.
 
+#### Los cupos a la vista y la lista de espera (29/11/2026)
+
+Pedido del dueño: los cupos a la vista y una lista de espera cuando se
+llene. El dueño pidió además mostrar «quedan 30 espacios» aunque hubiera más,
+para que la gente corriera a inscribirse; **no se hizo así**: una escasez
+inventada es publicidad engañosa (Ley 7472 de Protección al Consumidor) y, si
+alguien lo nota, cuesta más que lo que gana. Se hizo con la cifra real, que da
+el mismo apuro cuando de verdad quedan pocos:
+
+- **El hospedaje** (`[data-hosp-cupo]`): con más de `CUPO_A_LA_VISTA` (30)
+  camas, solo «Hay camas en el hospedaje del Estadio Nacional.», sin cifra;
+  con 30 o menos, «Quedan N camas…», con N la noche del torneo (del 25 al 29,
+  como el «lleno» de la base) con menos camas (`camasQuedan()`). Sin tope, no
+  dice nada. Al invitado titulado no se le dice (no ocupa el cupo que se
+  ofrece).
+- **El parqueo**: cada día dice «(quedan N)» desde 30, igual que las camas
+  (antes desde 20).
+- **Lleno, la lista de espera** (`[data-hosp-espera]`): «Anotarme en la lista
+  de espera del hospedaje…». Se manda `hospedaje_espera` y la base lo guarda
+  solo si no pide hospedaje (migración
+  `20261129184127_metropolitano_hospedaje_espera`). **No aparta cama**: no
+  entra en `interno.metropolitano_noches()`. En `metropolitano-inscritos.html`
+  sale en la ficha («En la lista de espera»), en las cifras, en el filtro de
+  seguimiento «En la lista de espera del hospedaje» y en el Excel, para
+  escribirles si se libera una cama.
+- Los torneos no tienen cupo: no hay nada que mostrar.
+
+`verificar-metropolitano.js` lo prueba (sin cifra con 31, «Quedan 27» con
+27, el parqueo desde 30 y la lista de espera con el hospedaje lleno). Se
+rompieron a propósito el tope de 30 y el «Hay camas», y saltaron.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**
