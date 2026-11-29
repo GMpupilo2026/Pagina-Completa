@@ -2774,6 +2774,15 @@ El 26/11/2026 el dueño pidió tres cosas para la organización
   `metropolitano-inscritos.html` y en el recuadro «Inscritos» de la
   checklist. El color nunca va solo: «Faltan N» o «Premios cubiertos» va
   escrito, y la barra es un `progressbar` con su valor.
+- **Cada ficha de las cifras de arriba abre a quiénes cuenta** (pedido del
+  dueño, 29/11/2026): es un botón (`aria-haspopup="dialog"`) que abre una
+  ventana con esas personas, su código, rol y torneos, el pago y el dato de la
+  ficha (las placas en «Con parqueo», lo que falta en «Aceptadas con algo
+  pendiente», el monto en «Cobrado y verificado»…), con «Todos los datos» como
+  en la tabla. El filtro va al lado de la cifra, en la misma entrada de
+  `cifras()`: la cuenta y la lista no pueden decir cosas distintas. Esc, «Cerrar»
+  o un toque afuera la cierran y el foco vuelve a la ficha. Lo revisa
+  `verificar-metropolitano.js` («La lista de inscritos»).
 - **Un acceso directo a los inscritos desde la checklist.** La lista con
   nombres sigue siendo solo de administración (trae documentos, correos y
   teléfonos): el enlace lo ve quien administra. El resto del equipo ve los
