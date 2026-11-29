@@ -61,7 +61,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
 // (correo.ts, con su marca-correo.ts de _compartido, como lo arma funciones-armar.js).
 {
   const leer = (...p) => fs.readFileSync(path.join(RAIZ, "supabase", "functions", ...p), "utf8");
-  const fuente = leer("_compartido", "marca-correo.ts") + "\n" + leer("metropolitano-correo", "correo.ts").replace(/^import .*$/mg, "");
+  const fuente = leer("_compartido", "marca-correo.ts") + "\n" + leer("_compartido", "metropolitano-horarios.ts") + "\n" + leer("metropolitano-correo", "correo.ts").replace(/^import .*$/mg, "");
   const m = { exports: {} };
   new Function("module", "exports", require("esbuild").transformSync(fuente, { loader: "ts", format: "cjs" }).code)(m, m.exports);
   const C = m.exports;
@@ -97,6 +97,16 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   const rec = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "verificado" }], null, true);
   cierto("correo: el recordatorio de lo pendiente lo dice en el asunto y al saludar", /^Recordatorio: Inscripción aceptada, con algo pendiente/.test(rec.asunto) && /Hola, Ana: te lo recordamos:/.test(rec.texto)
     && /falta la foto$/m.test(rec.texto), rec.texto);
+  // El horario del correo es el de las reglas (lo genera herramientas/metropolitano-horarios-ts.js).
+  igual("el horario de la Edge Function es el de las reglas (vuelve a armarse igual)",
+    require("./lib/sello").quitar(leer("_compartido", "metropolitano-horarios.ts")), require("./metropolitano-horarios-ts.js").armar());
+  const prev = C.correoPrevio([{ id: "v1", numero: 40, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A", "BLITZ"], hospedaje: true,
+    hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", parqueo: true, placa: "BCD123", parqueo_dias: ["2026-12-26"] }], "cd".repeat(32));
+  cierto("correo del día antes: la primera ronda de cada torneo con su día y su hora, el hospedaje, el parqueo y lo que hay que llevar",
+    /Nos vemos en el Metropolitano 2026/.test(prev.asunto) && /Metropolitano A: ronda 1 el sábado,? 26 de diciembre a las 9:00/.test(prev.texto) && /Metropolitano Blitz: blitz el miércoles,? 30 de diciembre a las 16:00/.test(prev.texto)
+    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123/.test(prev.texto) && /Lleva tu gafete/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
+  const enc = C.correoEncuesta([{ id: "e1", numero: 41, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A"] }], "cd".repeat(32));
+  cierto("correo de la encuesta: el botón lleva a «Mi inscripción» en la encuesta, y dice que ahí está el certificado", /#t=(cd){32}&encuesta/.test(enc.texto) && /certificado de participación/.test(enc.texto), enc.texto);
   igual("correo: sin nada pendiente no se manda", C.correoPendientes([{ id: "p2", numero: 31, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: [], pago_estado: "verificado" }], null), null);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
@@ -1279,6 +1289,45 @@ const FILAS_FIDE = [
     await sinEnlace.waitForFunction(() => /te llega el enlace/.test(document.getElementById("pedir-msg").textContent));
     igual("y la base recibe el código y el correo", pedido, { p_codigo: "MET-0030", p_correo: "ana@ejemplo.com" });
     await sinEnlace.close(); await mi.close();
+    // El 30 de diciembre: el certificado de cada jugador y la encuesta.
+    // (con su propio contexto: el reloj de Playwright es del contexto entero, no de la página)
+    const ctxReloj = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block", acceptDownloads: true });
+    const mc = await ctxReloj.newPage();
+    const mcErr = []; mc.on("pageerror", (e) => mcErr.push(e.message));
+    await mc.clock.setFixedTime(new Date("2026-12-30T18:30:00-06:00"));
+    let respondida = null;
+    const miaV = Object.assign({}, mia, { puede_corregir: false, pago: Object.assign({}, mia.pago, { estado: "verificado", nota: null }),
+      personas: mia.personas.map((x) => Object.assign({}, x, { pago_estado: "verificado" })) });
+    await mc.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(miaV) }));
+    await mc.route("**/rest/v1/rpc/metropolitano_encuesta_mia", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await mc.route("**/rest/v1/rpc/metropolitano_encuesta_responder", (r) => { respondida = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+    await mc.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK + "&encuesta");
+    await mc.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+    cierto("el 30 de diciembre, cada jugador con su pago al día tiene su certificado de participación", await mc.locator("[data-certificado]").isVisible());
+    const [cert] = await Promise.all([mc.waitForEvent("download", { timeout: 20000 }), mc.click("[data-certificado]")]);
+    const pdfCert = fs.readFileSync(await cert.path());
+    cierto("y baja un PDF con su nombre", pdfCert.slice(0, 5).toString() === "%PDF-" && /certificado - Ana-Mora-Solis\.pdf$/.test(cert.suggestedFilename()), cert.suggestedFilename());
+    const lienzo = await mc.evaluate(async () => { const c = await window.MetroCertificado.dibujar({ nombre: "Ana", apellidos: "Mora Solis", torneos: ["B"], codigo: "MET-0030" }); return [c.width, c.height]; });
+    igual("el certificado es una hoja horizontal", lienzo, [2339, 1654]);
+    cierto("y la encuesta se ve (el enlace del correo lleva a ella)", await mc.locator("#encuesta").isVisible());
+    await mc.click("#enc-enviar");
+    cierto("sin calificar la organización no se manda, y lo dice", /Falta calificar la organización/.test(await mc.textContent("#enc-msg")) && respondida === null);
+    await mc.check('input[name="enc-organizacion"][value="5"]'); await mc.check('input[name="enc-arbitraje"][value="4"]'); await mc.check('input[name="enc-volveria"][value="si"]');
+    await mc.fill("#enc-comentario", "Todo muy bien");
+    await mc.click("#enc-enviar");
+    await mc.waitForFunction(() => /Gracias/.test(document.getElementById("enc-msg").textContent));
+    igual("se manda con el enlace, lo calificado y el comentario", respondida, { p_token: TOK, p_respuestas: { organizacion: "5", arbitraje: "4", volveria: "si" }, p_comentario: "Todo muy bien" });
+    igual("sin errores en el certificado y la encuesta", mcErr, []);
+    await mc.close();
+    // Antes del 30, no hay certificado ni encuesta.
+    const ctxAntes = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+    const ma = await ctxAntes.newPage();
+    await ma.clock.setFixedTime(new Date("2026-12-20T10:00:00-06:00"));
+    await ma.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(miaV) }));
+    await ma.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+    await ma.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+    cierto("antes del 30 de diciembre no hay certificado ni encuesta", !(await ma.locator("[data-certificado]").count()) && !(await ma.locator("#encuesta").isVisible()));
+    await ma.close(); await ctxReloj.close(); await ctxAntes.close();
 
     /* ----- La acreditación en la entrada ----- */
     console.log("   La acreditación");
