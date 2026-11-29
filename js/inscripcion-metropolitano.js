@@ -1115,14 +1115,16 @@
     }
 
     /* ---------- el código de descuento ---------- */
-    yo.codigo = null;   // { codigo, porcentaje, aplica } ya comprobado con la base
+    yo.codigo = null;   // { codigo, porcentaje, aplica, torneos } ya comprobado con la base
     const entradaCodigo = q("[data-codigo-entrada]"), estadoCodigo = q("[data-codigo-estado]");
     function pintarCodigo() {
       estadoCodigo.textContent = "";
       if (!yo.codigo) return;
       const t = document.createElement("span"); t.className = "font-semibold";
-      const pct = yo.codigo.porcentaje, aplica = yo.codigo.aplica;
-      t.textContent = "✓ Código " + yo.codigo.codigo + ": " + (R.soloInscripcion(aplica) ? (pct === 100 ? "la inscripción no tiene costo." : pct + " % de descuento.")
+      const pct = yo.codigo.porcentaje, aplica = yo.codigo.aplica, torneos = yo.codigo.torneos;
+      // Atado a los torneos ya pagados: lo que se agregue aparte se paga.
+      if (R.soloInscripcion(aplica) && torneos && torneos.length) t.textContent = "✓ Código " + yo.codigo.codigo + ": " + R.textoCodigo(pct, aplica, torneos) + ". Otro torneo que se agregue se paga.";
+      else t.textContent = "✓ Código " + yo.codigo.codigo + ": " + (R.soloInscripcion(aplica) ? (pct === 100 ? "la inscripción no tiene costo." : pct + " % de descuento.")
         : (pct === 100 ? "sin costo en " : pct + " % de descuento en ") + R.alcanceCodigo(aplica) + ".");
       const b = document.createElement("button"); b.type = "button"; b.className = "ml-2 underline text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"; b.textContent = "Quitar el código";
       b.addEventListener("click", () => { yo.codigo = null; entradaCodigo.value = ""; entradaCodigo.disabled = false; pintarCodigo(); recalcular(); entradaCodigo.focus(); });
@@ -1135,7 +1137,8 @@
       estadoCodigo.textContent = "Revisando el código…";
       const { data, error } = await window.sb.rpc("metropolitano_codigo_ver", { p_codigo: cod });
       if (error || !data || !data.ok) { estadoCodigo.textContent = (data && data.error) || "No se pudo revisar el código. Intenta de nuevo."; return; }
-      yo.codigo = { codigo: data.codigo, porcentaje: data.porcentaje, aplica: Array.isArray(data.aplica) && data.aplica.length ? data.aplica : ["inscripcion"] };
+      yo.codigo = { codigo: data.codigo, porcentaje: data.porcentaje, aplica: Array.isArray(data.aplica) && data.aplica.length ? data.aplica : ["inscripcion"],
+        torneos: Array.isArray(data.torneos) && data.torneos.length ? data.torneos : null };
       entradaCodigo.value = data.codigo; entradaCodigo.disabled = true;
       pintarCodigo(); recalcular();
     });
@@ -1386,16 +1389,17 @@
         acepta_publicidad: c("acepta_publicidad").checked,
       };
       const precio = R.precio({ rol, torneos: datos.torneos, metodo: metodo || "dolares", hoy, nacimiento: nac, titulo: datos.titulo, factura: quiereFactura(), exoneracion: pctExoneracion(),
-        descuento: yo.codigo ? yo.codigo.porcentaje : 0, descuentoAplica: yo.codigo ? yo.codigo.aplica : null,
+        descuento: yo.codigo ? yo.codigo.porcentaje : 0, descuentoAplica: yo.codigo ? yo.codigo.aplica : null, descuentoTorneos: yo.codigo ? yo.codigo.torneos : null,
         parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length,
         parqueoCrc: parquea() ? parqueoDias().length * (Number(PARQUEO.precio_crc_dia) || 0) : 0, placa: parquea() ? placa() : "",
         comidas: esTitulado() ? [] : costoComidas().lineas });
       // El código cuenta si le baja algo a lo que pide (la inscripción, la alimentación o el parqueo).
       const conCodigo = !!yo.codigo && precio.descuentoUsd > 0;
-      if (yo.codigo && !conCodigo) errores.push([entradaCodigo, "El código no le descuenta nada a lo que pide esta persona: es para " + R.alcanceCodigo(yo.codigo.aplica) + ". Quítalo o revisa lo que pide."]);
+      if (yo.codigo && !conCodigo) errores.push([entradaCodigo, "El código no le descuenta nada a lo que pide esta persona: es para " + (R.soloInscripcion(yo.codigo.aplica) && yo.codigo.torneos ? R.nombresTorneos(yo.codigo.torneos) : R.alcanceCodigo(yo.codigo.aplica)) + ". Quítalo o revisa lo que pide."]);
       datos.codigo = conCodigo ? yo.codigo.codigo : null;
       datos.codigo_pct = conCodigo ? yo.codigo.porcentaje : null;
       datos.codigo_aplica = conCodigo ? yo.codigo.aplica : null;
+      datos.codigo_torneos = conCodigo ? yo.codigo.torneos : null;
       return { errores, datos, precio };
     };
 
@@ -1956,7 +1960,7 @@
       if (!d.sin_fide) filas.push(["Elo FIDE", "Estándar " + (d.elo_estandar || "sin Elo") + " · Rápido " + (d.elo_rapido || "—") + " · Blitz " + (d.elo_blitz || "—")]);
       filas.push(["Torneos", d.torneos.map((t) => R.TORNEOS[t].nombre + " (" + R.TORNEOS[t].ritmo + ")").join(" y ")]);
     }
-    if (d.codigo) filas.push(["Código de descuento", d.codigo + ": " + R.textoCodigo(d.codigo_pct, d.codigo_aplica)]);
+    if (d.codigo) filas.push(["Código de descuento", d.codigo + ": " + R.textoCodigo(d.codigo_pct, d.codigo_aplica, d.codigo_torneos)]);
     // Del entrenador y el acompañante no se piden nacimiento, nacionalidad ni emergencia.
     if (d.nacimiento) filas.push(["Nacimiento", fechaLarga(d.nacimiento) + " (" + R.edad(d.nacimiento, R.INICIO) + " años al 26 de diciembre)"]);
     if (d.nacionalidad) filas.push(["Nacionalidad", d.nacionalidad]);

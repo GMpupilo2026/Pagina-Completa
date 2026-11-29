@@ -3633,6 +3633,15 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-caja { border: 1px solid #d9dbea; border-radius: .75rem; padding: 1rem; }
 .metro-caja h3 { font-weight: 700; margin-bottom: .35rem; }
 .dark .metro-caja { border-color: #334e68; }
+/* El parqueo que trae el QR del gafete (js/metropolitano-mi-ronda.js): verde y
+   grande, para verlo de un vistazo en la entrada. Medido: #14532d sobre #dcfce7,
+   8,3:1; #dcfce7 sobre #052e16, 13,6:1. El «sí» va también escrito. */
+.metro-parqueo { border: 4px solid #15803d; border-radius: 1rem; padding: 1rem 1.25rem; background: #dcfce7; color: #14532d; }
+.metro-parqueo > * + * { margin-top: .4rem; }
+.metro-parqueo-si { font-size: 2rem; line-height: 1.1; font-weight: 800; letter-spacing: .02em; }
+.metro-parqueo-placa { font-size: 1.6rem; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
+.metro-parqueo-hoy { font-size: 1.15rem; font-weight: 800; }
+.dark .metro-parqueo { background: #052e16; color: #dcfce7; border-color: #22c55e; }
 .metro-cifra { min-width: 3.6rem; padding: .5rem .4rem; border-radius: .6rem; background: rgba(255, 255, 255, .12); }
 .metro-cifra b { display: block; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .metro-cifra span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
