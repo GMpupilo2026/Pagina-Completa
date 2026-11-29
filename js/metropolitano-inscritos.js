@@ -79,39 +79,131 @@
     });
   }
 
+  /* Las cifras de arriba. Cada ficha es un botón: al tocarla se abre una
+     ventana con las personas que cuenta (pedido del dueño, 29/11/2026). Cada
+     una lleva su filtro (f) y, si hace falta, el dato que la explica (det). */
   function cifras() {
     const act = filas.filter((x) => x.estado === "activa");
     const n = (f) => act.filter(f).length;
     const usd = act.filter((x) => x.pago_estado === "verificado").reduce((s, x) => s + Number(x.monto_usd), 0);
+    const esCR = (x) => /^costa rica$/i.test(x.pais_residencia);
+    const deTorneo = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t);
+    const gratis = (x) => R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
     const datos = [
-      ["Inscritos", act.length], ["Jugadores", n((x) => x.rol === "jugador")], ["Entrenadores", n((x) => x.rol === "entrenador")], ["Árbitros", n((x) => x.rol === "arbitro")],
-      ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size],
-      ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", { torneo: "A" }], ["Metropolitano B", { torneo: "B" }],
-      ["U14", { torneo: "U14" }], ["Blitz", { torneo: "BLITZ" }],
-      ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Aceptadas con algo pendiente", n((x) => x.aceptada && pendientesDe(x).length > 0)], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
-      ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["En espera del hospedaje", n((x) => x.hospedaje_espera && !x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
-      ["De otro país", n((x) => !/^costa rica$/i.test(x.pais_residencia))], ["Menores de edad", n((x) => R.edad(x.nacimiento, R.INICIO) < 18)],
+      { k: "Inscritos", f: () => true },
+      { k: "Jugadores", f: (x) => x.rol === "jugador", det: (x) => "Elo " + (x.elo_estandar || "—") },
+      { k: "Entrenadores", f: (x) => x.rol === "entrenador" }, { k: "Árbitros", f: (x) => x.rol === "arbitro" },
+      { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
+      { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size, f: (x) => !!x.grupo,
+        det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
+      { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
+      { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
+      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
+      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
+      { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
+      { k: "Ya llegaron (acreditados)", f: (x) => !!x.acreditado_en, det: (x) => "Llegó " + window.HoraCR.fechaHora(x.acreditado_en) },
+      { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)) },
+      { k: "Piden factura", f: (x) => !!x.factura, det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
+      { k: "Sin ID FIDE", f: (x) => x.sin_fide },
+      { k: "Piden hospedaje", f: (x) => x.hospedaje, det: (x) => x.hospedaje_desde + " a " + x.hospedaje_hasta + (x.acompanantes ? " · " + x.acompanantes + " acompañantes" : "") },
+      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje },
+      { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
+      { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
+      { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") },
+      { k: "Correos que no salieron", f: (x) => !x.confirmacion_en && !!x.confirmacion_error, det: (x) => x.confirmacion_error },
+      { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
+      { k: "Menores de edad", f: (x) => R.edad(x.nacimiento, R.INICIO) < 18, det: (x) => R.edad(x.nacimiento, R.INICIO) + " años" },
     ];
     const caja = $("cifras"); caja.textContent = "";
-    // Los jugadores de un torneo que pagan (los GM, IM y WGM juegan gratis).
-    const pagan = (t) => n((x) => x.rol === "jugador" && x.torneos.includes(t) && !R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase()));
-    datos.forEach(([k, v]) => {
-      if (v && v.torneo) { caja.append(casillaPremios(k, v.torneo, pagan(v.torneo), n((x) => x.rol === "jugador" && x.torneos.includes(v.torneo)))); return; }
-      const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
-      const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = k;
-      const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = v;
-      d.append(a, b); caja.append(d);
+    datos.forEach((c) => {
+      if (c.torneo) {
+        // Los jugadores de un torneo que pagan (los GM, IM y WGM juegan gratis).
+        const f = deTorneo(c.torneo);
+        const b = casillaPremios(c.k, c.torneo, n((x) => f(x) && !gratis(x)), n(f));
+        ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
+        caja.append(b); return;
+      }
+      const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
+      const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
+      const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
+      d.append(a, b);
+      let lista = act.filter(c.f);
+      if (c.orden) lista = lista.slice().sort((p, q) => c.orden(p).localeCompare(c.orden(q), "es"));
+      ficha(d, c.k, lista, c.det);
+      caja.append(d);
     });
     // De dónde vienen los de Costa Rica, por provincia (para las estadísticas).
     const porProv = {};
     act.forEach((x) => { if (x.provincia) porProv[x.provincia] = (porProv[x.provincia] || 0) + 1; });
     const prov = Object.entries(porProv).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (prov.length) {
-      const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 col-span-full";
+      const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 col-span-full";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = "De Costa Rica, por provincia";
       const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white"; b.textContent = prov.map(([p, k]) => p + " " + k).join(" · ");
-      d.append(a, b); caja.append(d);
+      d.append(a, b);
+      const orden = prov.map(([p]) => p);
+      ficha(d, "De Costa Rica, por provincia", act.filter((x) => x.provincia).sort((p, q) => orden.indexOf(p.provincia) - orden.indexOf(q.provincia)),
+        (x) => [x.canton, x.provincia].filter(Boolean).join(", "));
+      caja.append(d);
     }
+  }
+
+  // Vuelve botón una ficha: se alcanza con Tab, se ve el foco y dice que abre una ventana.
+  function ficha(el, titulo, lista, det) {
+    if (el.tagName === "BUTTON") el.type = "button";
+    else { el.setAttribute("role", "button"); el.tabIndex = 0; el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } }); }
+    el.classList.add("text-left", "w-full", "cursor-pointer", "hover:ring-2", "hover:ring-accent-400", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-accent-400");
+    el.setAttribute("aria-haspopup", "dialog");
+    el.dataset.ficha = titulo;
+    el.title = "Ver quiénes son";
+    el.addEventListener("click", () => ventanaFicha(titulo, lista, det, el));
+  }
+
+  /* La ventana de una ficha: quiénes son, con su código, rol, torneos, pago y
+     el dato de la ficha; «Todos los datos» abre lo mismo que la tabla. Todo
+     por textContent (nombres y notas los escribe la gente). */
+  function ventanaFicha(titulo, lista, det, origen) {
+    const vieja = $("ventana-ficha"); if (vieja) vieja.remove();
+    const dlg = document.createElement("dialog"); dlg.id = "ventana-ficha";
+    dlg.className = "w-[calc(100%-2rem)] max-w-4xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50";
+    dlg.setAttribute("aria-labelledby", "ventana-ficha-titulo");
+    const cab = document.createElement("div"); cab.className = "flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 bg-white dark:bg-brand-900";
+    const h = document.createElement("h2"); h.id = "ventana-ficha-titulo"; h.className = "font-serif text-xl font-bold";
+    h.textContent = titulo + " · " + (lista.length === 1 ? "1 persona" : lista.length + " personas");
+    const cerrar = document.createElement("button"); cerrar.type = "button"; cerrar.textContent = "Cerrar";
+    cerrar.className = "shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    cerrar.addEventListener("click", () => dlg.close());
+    cab.append(h, cerrar); dlg.append(cab);
+    const cuerpo = document.createElement("div"); cuerpo.className = "p-4 overflow-x-auto";
+    if (!lista.length) {
+      cuerpo.append(texto("Nadie por ahora.", "text-sm text-brand-600 dark:text-brand-300"));
+    } else {
+      const tabla = document.createElement("table"); tabla.className = "w-full text-sm";
+      const th = document.createElement("thead"); const trh = document.createElement("tr"); trh.className = "text-left text-xs text-brand-500 dark:text-brand-300 border-b border-brand-100 dark:border-brand-800";
+      ["Código", "Nombre", "Rol y torneos", "Pago"].concat(det ? ["Detalle"] : []).forEach((t) => { const c = document.createElement("th"); c.scope = "col"; c.className = "p-2"; c.textContent = t; trh.append(c); });
+      th.append(trh); tabla.append(th);
+      const tb = document.createElement("tbody");
+      lista.forEach((x) => {
+        const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800 align-top";
+        const td = (hijos) => { const c = document.createElement("td"); c.className = "p-2"; hijos.forEach((k) => c.append(k)); tr.append(c); };
+        td([texto(codigo(x), "font-mono font-semibold")]);
+        td([texto(x.nombre + " " + x.apellidos, "font-semibold"), texto(x.delegacion || x.club || "", "text-xs text-brand-500 dark:text-brand-300"), detalles(x)]);
+        td([texto(R.rolDe(x.rol, x.sexo) + (x.es_delegado && x.rol !== "delegado" ? " y delegado" : "")), texto(x.torneos.map((t) => (R.TORNEOS[t] || { corto: t }).corto).join(" + "), "text-xs")]);
+        const pg = PAGO[x.pago_estado] || { texto: x.pago_estado || "—", clase: "" };
+        const et = document.createElement("span"); et.className = "inline-block text-xs font-semibold px-2 py-0.5 rounded-full " + pg.clase; et.textContent = pg.texto;
+        td([et]);
+        if (det) td([texto(det(x) || "—", "text-xs")]);
+        tb.append(tr);
+      });
+      tabla.append(tb); cuerpo.append(tabla);
+    }
+    dlg.append(cuerpo);
+    // Un toque afuera de la ventana (en el fondo oscuro) también la cierra.
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("close", () => { dlg.remove(); if (origen && origen.isConnected) origen.focus(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    cerrar.focus();
   }
 
   /* La casilla de un torneo: en rojo hasta tener los jugadores que pagan sus
