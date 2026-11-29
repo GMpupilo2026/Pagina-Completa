@@ -200,10 +200,14 @@
     const inscripcion = total;
     // El parqueo (lo ofrece administración con su precio por día): se suma
     // antes del IVA. Las mismas cuentas que metropolitano_inscribir() en la base.
-    const parqueo = redondear(Number(o.parqueo) || 0);
+    // Al invitado (el jugador GM, IM o WGM) el parqueo no se le cobra (pedido del dueño, 28/11/2026).
+    const invitado = titulado && (!o.rol || o.rol === "jugador");
+    const parqueo = invitado ? 0 : redondear(Number(o.parqueo) || 0);
+    const nd = Number(o.parqueoDias) || 0;
+    const textoParqueo = "Parqueo" + (nd ? ", " + nd + (nd === 1 ? " día" : " días") : "") + (o.placa ? " (placa " + o.placa + ")" : "");
+    if (invitado && Number(o.parqueo) > 0) lineas.push({ torneo: "PARQUEO", texto: textoParqueo + " (sin costo por título " + String(o.titulo).toUpperCase() + ")", usd: 0 });
     if (parqueo > 0) {
-      const nd = Number(o.parqueoDias) || 0;
-      lineas.push({ torneo: "PARQUEO", texto: "Parqueo" + (nd ? ", " + nd + (nd === 1 ? " día" : " días") : "") + (o.placa ? " (placa " + o.placa + ")" : ""), usd: parqueo });
+      lineas.push({ torneo: "PARQUEO", texto: textoParqueo, usd: parqueo });
       total = redondear(total + parqueo);
     }
     // La alimentación con menú (js/metropolitano-menu.js): cada comida con el
@@ -224,7 +228,7 @@
     // mismas cuentas que metropolitano_inscribir() en la base.
     const descuento = Number(o.descuento) || 0;
     const aplica = Array.isArray(o.descuentoAplica) && o.descuentoAplica.length ? o.descuentoAplica : ["inscripcion"];
-    let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = Number(o.parqueoCrc) || 0;
+    let descuentoUsd = 0, parqueoNeto = parqueo, parqueoCrcNeto = invitado ? 0 : Number(o.parqueoCrc) || 0;
     if (descuento > 0) {
       const de = (x) => redondear(x * descuento / 100);
       const menosParqueo = aplica.includes("parqueo") ? de(parqueo) : 0;

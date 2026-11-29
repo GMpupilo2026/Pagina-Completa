@@ -90,7 +90,7 @@ window.InscripcionMetroFR = {
     "Cancelar": "Annuler",
     "Cantón": "Canton",
     "Cena": "Dîner",
-    "Club Ajedrez Heredia, Federación de Panamá, Liceo…": "Club Ajedrez Heredia, Federación de Panamá, un lycée…",
+    "Club Ajedrez Heredia, Federación de Panamá, Familia Rojas Mora…": "Club Ajedrez Heredia, Federación de Panamá, famille Rojas Mora…",
     "Club, academia o colegio": "Club, académie ou école",
     "Comprobante de pago": "Justificatif de paiement",
     "Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.": "Avec facture, 13 % de TVA s’ajoutent au total, à la charge de qui s’inscrit, sauf s’il est exonéré et joint l’exonération.",
@@ -134,7 +134,7 @@ window.InscripcionMetroFR = {
     "Declaro que cada persona tiene su póliza de seguro durante el torneo y eximo a la organización de toda responsabilidad, como dice el texto completo.": "Je déclare que chaque personne a sa police d’assurance pendant le tournoi et j’exonère l’organisation de toute responsabilité, comme le dit le texte complet.",
     "Delegada": "Déléguée",
     "Delegado": "Délégué",
-    "Delegado (no juega)": "Délégué (ne joue pas)",
+    "Delegado o encargado (no juega)": "Délégué ou responsable (ne joue pas)",
     "Delegado que también juega": "Délégué qui joue aussi",
     "Delegado y entrenador": "Délégué et entraîneur",
     "Delegado y jugador": "Délégué et joueur",
@@ -303,7 +303,7 @@ window.InscripcionMetroFR = {
     "Nombre": "Nom",
     "Nombre comercial": "Nom commercial",
     "Nombre completo": "Nom complet",
-    "Nombre de la delegación": "Nom de la délégation",
+    "Nombre de la delegación o familia": "Nom de la délégation ou de la famille",
     "Nombre o razón social": "Nom ou raison sociale",
     "Nombre(s)": "Prénom(s)",
     "Número de comprobante o referencia": "Numéro de justificatif ou référence",
@@ -414,7 +414,7 @@ window.InscripcionMetroFR = {
     "Por medio del delegado": "Par l’intermédiaire du délégué",
     "Primero el cantón": "D’abord le canton",
     "Primero la provincia": "D’abord la province",
-    "Primero llena tus datos como delegado. Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una.": "Remplissez d’abord vos données de délégué. Ajoutez ensuite chaque personne : le voyage, l’hébergement et les repas sont copiés des vôtres et vous pouvez les modifier pour chacune.",
+    "Primero llena tus datos como delegado o encargado (si inscribes a tu familia, eres tú). Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una. Para una emergencia se llama a ti: a las demás personas no se les pide otro contacto.": "Remplissez d’abord vos données de délégué ou de responsable (si vous inscrivez votre famille, c’est vous). Ajoutez ensuite chaque personne : le voyage, l’hébergement et les repas sont copiés des vôtres et vous pouvez les modifier pour chacune. En cas d’urgence, c’est vous qu’on appelle : on ne demande pas d’autre contact aux autres personnes.",
     "Provincia": "Province",
     "Provincia donde vive": "Province de résidence",
     "Publicidad": "Publicité",
@@ -438,6 +438,20 @@ window.InscripcionMetroFR = {
     "Se inscriben": "S’inscrivent les",
     "Se inscriben jugadores, entrenadores y acompañantes": "S’inscrivent joueurs, entraîneurs et accompagnateurs",
     "Seguir donde quedé": "Reprendre où j’en étais",
+    // Pedidos del 28/11/2026: las condiciones del parqueo, la familia en el grupo y el invitado que no se hospeda.
+    "En una emergencia se llama al delegado o encargado que inscribe al grupo, al teléfono que anotó en sus datos. No hace falta escribir otro.": "En cas d’urgence, on appelle le délégué ou le responsable qui inscrit le groupe, au numéro de téléphone indiqué dans ses données. Inutile d’en écrire un autre.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje.": "il ne paie ni l’inscription, ni le parking, ni les repas, et s’il loge au Stade national, l’organisation lui offre l’hébergement.",
+    "¿Necesita hospedaje en el Estadio Nacional?": "A-t-il besoin d’un hébergement au Stade national ?",
+    "Sí, se queda en el Estadio": "Oui, il loge au Stade",
+    "No, se queda en otro lado": "Non, il loge ailleurs",
+    "Responde si necesita hospedaje en el Estadio Nacional.": "Indiquez s’il a besoin d’un hébergement au Stade national.",
+    "No lo necesita: se queda en otro lado": "Pas nécessaire : il loge ailleurs",
+    "Sin costo: la da la organización": "Gratuit : offert par l’organisation",
+    "Condiciones del parqueo.": "Conditions du parking.",
+    "Cuido mis pertenencias y acepto que la organización no se hace responsable por robos, pérdidas ni daños al vehículo o a lo que haya adentro, como dice el texto completo.": "Je prends soin de mes affaires et j’accepte que l’organisation ne soit pas responsable des vols, pertes ou dommages au véhicule ou à ce qu’il contient, comme le dit le texte complet.",
+    "Leer las condiciones completas del parqueo": "Lire les conditions complètes du parking",
+    "La organización me aparta un espacio en el parqueo del Estadio Nacional los días que pagué, para el vehículo de las placas que anoté, pero no lo custodia ni lo vigila. Por eso cuido mis pertenencias: dejo el vehículo cerrado con llave, con las ventanas arriba, y no dejo objetos de valor adentro ni a la vista. Respeto las indicaciones del personal del estadio y de la organización, y uso solo el espacio y los días que me corresponden. Eximo a la Federación Costarricense de Ajedrez, a la organización del torneo y a Ajedrez Integral de toda responsabilidad por robos, pérdidas o daños al vehículo, a sus accesorios o a lo que haya adentro, y por accidentes o golpes dentro del parqueo, y renuncio a cobrarles reparaciones, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar.": "L’organisation me réserve une place sur le parking du Stade national les jours que j’ai payés, pour le véhicule dont j’ai indiqué les plaques, mais elle ne le garde ni ne le surveille. C’est pourquoi je prends soin de mes affaires : je laisse le véhicule fermé à clé, vitres remontées, et je n’y laisse aucun objet de valeur, ni dedans ni en vue. Je respecte les consignes du personnel du stade et de l’organisation, et j’utilise seulement la place et les jours qui me reviennent. Je dégage la Fédération costaricienne d’échecs, l’organisation du tournoi et Ajedrez Integral de toute responsabilité pour les vols, pertes ou dommages au véhicule, à ses accessoires ou à ce qu’il contient, et pour les accidents ou chocs sur le parking, et je renonce à leur réclamer des réparations, des indemnités ou tout autre coût, et à les poursuivre pour ces faits, sauf dans la mesure où la loi ne permet pas d’y renoncer.",
+    "Falta aceptar las condiciones del parqueo.": "Il faut accepter les conditions du parking.",
     "Seguro y responsabilidad.": "Assurance et responsabilité.",
     "Sexo": "Sexe",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "Si rien n’est coché, cela reste « pas de repas ». L’hébergement et les repas sont une demande : l’organisation confirme la disponibilité et le coût par e-mail (les GM, IM et WGM les reçoivent gratuitement, comme le disent les règles).",
@@ -445,7 +459,7 @@ window.InscripcionMetroFR = {
     "Si tiene, el que aparece en su inscripción en Hacienda (ATV).": "Si vous en avez un, celui de votre inscription à Hacienda (ATV).",
     "Siguiente →": "Suivant →",
     "Solo desde una cuenta de Costa Rica": "Seulement depuis un compte du Costa Rica",
-    "Soy delegado e inscribo a varias personas (club, colegio, academia o país) en un solo formulario y un solo pago.": "Je suis délégué et j’inscris plusieurs personnes (club, école, académie ou pays) dans un seul formulaire et un seul paiement.",
+    "Soy delegado o encargado e inscribo a varias personas (mis hijos o mi familia, un club, colegio, academia o país) en un solo formulario y un solo pago.": "Je suis délégué ou responsable et j’inscris plusieurs personnes (mes enfants ou ma famille, un club, une école, une académie ou un pays) dans un seul formulaire et un seul paiement.",
     "Su viaje": "Son voyage",
     "Subiendo el comprobante…": "Envoi du justificatif…",
     "Subiendo el tiquete y el pasaporte…": "Envoi du billet et du passeport…",
@@ -463,7 +477,7 @@ window.InscripcionMetroFR = {
     "Total: sin costo": "Total : gratuit",
     "Transferencia en colones (BCR)": "Virement en colones (BCR)",
     "Transferencia en dólares (BCR)": "Virement en dollars (BCR)",
-    "Un grupo o delegación": "Un groupe ou une délégation",
+    "Un grupo, delegación o familia": "Un groupe, une délégation ou une famille",
     "Una persona": "Une personne",
     "Usa silla de ruedas o necesita una mesa accesible": "Utilise un fauteuil roulant ou a besoin d’une table accessible",
     "Vegetariana, sin gluten, alergia a los mariscos…": "Végétarien, sans gluten, allergie aux fruits de mer…",
@@ -489,8 +503,8 @@ window.InscripcionMetroFR = {
     "foto tamaño pasaporte": "photo d’identité",
     "gafete": "badge",
     "jugadores, entrenadores y acompañantes": "joueurs, entraîneurs et accompagnateurs",
-    "no paga la inscripción y la organización le da el hospedaje y la alimentación según las fechas de su viaje. Solo necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte.": "il ne paie pas l’inscription et l’organisation lui offre l’hébergement et les repas selon les dates de son voyage. Nous avons seulement besoin de son voyage : les jours d’arrivée et de départ, le moyen d’arrivée (avion, bus ou voiture) avec son vol, son bus ou sa plaque, la photo du billet et celle du passeport.",
-    "no paga la inscripción y la organización le da el hospedaje y la alimentación según los días en que esté en el Estadio Nacional. Solo necesitamos el día en que llega y el día en que sale.": "il ne paie pas l’inscription et l’organisation lui offre l’hébergement et les repas pour les jours où il est au Stade national. Nous avons seulement besoin du jour d’arrivée et du jour de départ.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje. Necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte.": "il ne paie ni l’inscription, ni le parking, ni les repas, et s’il loge au Stade national, l’organisation lui offre l’hébergement. Nous avons besoin de son voyage : les jours d’arrivée et de départ, comment il arrive (avion, bus ou voiture) avec son vol, son bus ou sa plaque, la photo du billet et celle du passeport.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje. Solo necesitamos el día en que llega y el día en que sale.": "il ne paie ni l’inscription, ni le parking, ni les repas, et s’il loge au Stade national, l’organisation lui offre l’hébergement. Nous avons seulement besoin du jour d’arrivée et du jour de départ.",
     "o": "ou",
     "pasaporte o identificación de su país, sin espacios": "passeport ou pièce d’identité de votre pays, sans espaces",
     "persona sin nombre": "personne sans nom",
@@ -535,8 +549,8 @@ window.InscripcionMetroFR = {
     if (m) return m[1] + " (" + m[2].split(", ").map(nota).join(", ") + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Code de réduction (−" + m[1] + " %)";
-    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa (.+)\))?$/.exec(x);
-    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " jour" : " jours") : "") + (m[2] ? " (plaque " + m[2] + ")" : "");
+    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?$/.exec(x);
+    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " jour" : " jours") : "") + (m[2] ? " (plaque " + m[2] + ")" : "") + (m[3] ? " (gratuit pour le titre de " + m[3] + ")" : "");
     return t(x);
   };
   const quienBorrador = (x) => {

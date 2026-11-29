@@ -90,7 +90,7 @@ window.InscripcionMetroEN = {
     "Cancelar": "Cancel",
     "Cantón": "Canton",
     "Cena": "Dinner",
-    "Club Ajedrez Heredia, Federación de Panamá, Liceo…": "Club Ajedrez Heredia, Federación de Panamá, a school…",
+    "Club Ajedrez Heredia, Federación de Panamá, Familia Rojas Mora…": "Club Ajedrez Heredia, Federación de Panamá, the Rojas Mora family…",
     "Club, academia o colegio": "Club, academy or school",
     "Comprobante de pago": "Proof of payment",
     "Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.": "With an invoice, 13 % VAT is added to the total, paid by the person registering, unless they are exempt and attach the exemption.",
@@ -134,7 +134,7 @@ window.InscripcionMetroEN = {
     "Declaro que cada persona tiene su póliza de seguro durante el torneo y eximo a la organización de toda responsabilidad, como dice el texto completo.": "I declare that every person has their insurance policy during the tournament and I release the organisers from all liability, as the full text says.",
     "Delegada": "Delegate",
     "Delegado": "Delegate",
-    "Delegado (no juega)": "Delegate (does not play)",
+    "Delegado o encargado (no juega)": "Delegate or person in charge (does not play)",
     "Delegado que también juega": "Delegate who also plays",
     "Delegado y entrenador": "Delegate and coach",
     "Delegado y jugador": "Delegate and player",
@@ -303,7 +303,7 @@ window.InscripcionMetroEN = {
     "Nombre": "Name",
     "Nombre comercial": "Trade name",
     "Nombre completo": "Full name",
-    "Nombre de la delegación": "Delegation name",
+    "Nombre de la delegación o familia": "Delegation or family name",
     "Nombre o razón social": "Name or company name",
     "Nombre(s)": "First name(s)",
     "Número de comprobante o referencia": "Receipt or reference number",
@@ -414,7 +414,7 @@ window.InscripcionMetroEN = {
     "Por medio del delegado": "Through the delegate",
     "Primero el cantón": "First the canton",
     "Primero la provincia": "First the province",
-    "Primero llena tus datos como delegado. Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una.": "First fill in your details as delegate. Then add each person: travel, lodging and meals are copied from yours and you can change them for each one.",
+    "Primero llena tus datos como delegado o encargado (si inscribes a tu familia, eres tú). Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una. Para una emergencia se llama a ti: a las demás personas no se les pide otro contacto.": "First fill in your details as delegate or person in charge (if you are registering your family, that is you). Then add each person: travel, lodging and meals are copied from yours and you can change them for each one. In an emergency, you are the one who gets called: the other people are not asked for another contact.",
     "Provincia": "Province",
     "Provincia donde vive": "Province of residence",
     "Publicidad": "Publicity",
@@ -438,6 +438,20 @@ window.InscripcionMetroEN = {
     "Se inscriben": "Registration is for",
     "Se inscriben jugadores, entrenadores y acompañantes": "Players, coaches and companions register",
     "Seguir donde quedé": "Continue where I left off",
+    // Pedidos del 28/11/2026: las condiciones del parqueo, la familia en el grupo y el invitado que no se hospeda.
+    "En una emergencia se llama al delegado o encargado que inscribe al grupo, al teléfono que anotó en sus datos. No hace falta escribir otro.": "In an emergency, the delegate or person in charge who registers the group is called, at the phone number in their details. No need to write another one.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje.": "they pay no entry fee, parking or meals, and if they stay at the Estadio Nacional, the organisers provide lodging.",
+    "¿Necesita hospedaje en el Estadio Nacional?": "Do they need lodging at the Estadio Nacional?",
+    "Sí, se queda en el Estadio": "Yes, they stay at the Estadio",
+    "No, se queda en otro lado": "No, they stay somewhere else",
+    "Responde si necesita hospedaje en el Estadio Nacional.": "Say whether they need lodging at the Estadio Nacional.",
+    "No lo necesita: se queda en otro lado": "Not needed: they stay somewhere else",
+    "Sin costo: la da la organización": "Free: provided by the organisers",
+    "Condiciones del parqueo.": "Parking conditions.",
+    "Cuido mis pertenencias y acepto que la organización no se hace responsable por robos, pérdidas ni daños al vehículo o a lo que haya adentro, como dice el texto completo.": "I look after my belongings and accept that the organisers are not responsible for theft, loss or damage to the vehicle or to what is inside it, as the full text says.",
+    "Leer las condiciones completas del parqueo": "Read the full parking conditions",
+    "La organización me aparta un espacio en el parqueo del Estadio Nacional los días que pagué, para el vehículo de las placas que anoté, pero no lo custodia ni lo vigila. Por eso cuido mis pertenencias: dejo el vehículo cerrado con llave, con las ventanas arriba, y no dejo objetos de valor adentro ni a la vista. Respeto las indicaciones del personal del estadio y de la organización, y uso solo el espacio y los días que me corresponden. Eximo a la Federación Costarricense de Ajedrez, a la organización del torneo y a Ajedrez Integral de toda responsabilidad por robos, pérdidas o daños al vehículo, a sus accesorios o a lo que haya adentro, y por accidentes o golpes dentro del parqueo, y renuncio a cobrarles reparaciones, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar.": "The organisers reserve me a space in the Estadio Nacional car park on the days I paid for, for the vehicle with the plates I entered, but they do not guard or watch it. That is why I look after my belongings: I leave the vehicle locked, with the windows up, and I do not leave valuables inside or in sight. I follow the instructions of the stadium staff and the organisers, and I use only the space and the days that are mine. I release the Costa Rican Chess Federation, the tournament organisers and Ajedrez Integral from all liability for theft, loss or damage to the vehicle, its accessories or what is inside it, and for accidents or bumps inside the car park, and I waive any claim against them for repairs, compensation or any other cost, and any lawsuit over those events, except where the law does not allow it to be waived.",
+    "Falta aceptar las condiciones del parqueo.": "The parking conditions must be accepted.",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Sexo": "Sex",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "If none is ticked, it stays as «no meals needed». Lodging and meals are a request: the organisers confirm availability and cost by email (GM, IM and WGM get them free of charge, as the regulations say).",
@@ -445,7 +459,7 @@ window.InscripcionMetroEN = {
     "Si tiene, el que aparece en su inscripción en Hacienda (ATV).": "If you have one, the one in your Hacienda registration (ATV).",
     "Siguiente →": "Next →",
     "Solo desde una cuenta de Costa Rica": "Only from a Costa Rican account",
-    "Soy delegado e inscribo a varias personas (club, colegio, academia o país) en un solo formulario y un solo pago.": "I am a delegate and register several people (club, school, academy or country) in a single form and a single payment.",
+    "Soy delegado o encargado e inscribo a varias personas (mis hijos o mi familia, un club, colegio, academia o país) en un solo formulario y un solo pago.": "I am a delegate or the person in charge and register several people (my children or my family, a club, school, academy or country) in a single form and a single payment.",
     "Su viaje": "Their trip",
     "Subiendo el comprobante…": "Uploading the proof of payment…",
     "Subiendo el tiquete y el pasaporte…": "Uploading the ticket and the passport…",
@@ -463,7 +477,7 @@ window.InscripcionMetroEN = {
     "Total: sin costo": "Total: free of charge",
     "Transferencia en colones (BCR)": "Transfer in colones (BCR)",
     "Transferencia en dólares (BCR)": "Transfer in dollars (BCR)",
-    "Un grupo o delegación": "A group or delegation",
+    "Un grupo, delegación o familia": "A group, delegation or family",
     "Una persona": "One person",
     "Usa silla de ruedas o necesita una mesa accesible": "Uses a wheelchair or needs an accessible table",
     "Vegetariana, sin gluten, alergia a los mariscos…": "Vegetarian, gluten-free, seafood allergy…",
@@ -489,8 +503,8 @@ window.InscripcionMetroEN = {
     "foto tamaño pasaporte": "passport-size photo",
     "gafete": "badge",
     "jugadores, entrenadores y acompañantes": "players, coaches and companions",
-    "no paga la inscripción y la organización le da el hospedaje y la alimentación según las fechas de su viaje. Solo necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte.": "they pay no entry fee, and the organisers provide lodging and meals according to their travel dates. We only need their trip: the arrival and departure days, how they arrive (plane, bus or car) with the flight, bus or licence plate, a photo of the ticket and of the passport.",
-    "no paga la inscripción y la organización le da el hospedaje y la alimentación según los días en que esté en el Estadio Nacional. Solo necesitamos el día en que llega y el día en que sale.": "they pay no entry fee, and the organisers provide lodging and meals for the days they are at the Estadio Nacional. We only need the day they arrive and the day they leave.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje. Necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte.": "they pay no entry fee, parking or meals, and if they stay at the Estadio Nacional, the organisers provide lodging. We need their trip: the arrival and departure days, how they arrive (plane, bus or car) with the flight, bus or plate, the photo of the ticket and of the passport.",
+    "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje. Solo necesitamos el día en que llega y el día en que sale.": "they pay no entry fee, parking or meals, and if they stay at the Estadio Nacional, the organisers provide lodging. We only need the day they arrive and the day they leave.",
     "o": "or",
     "pasaporte o identificación de su país, sin espacios": "passport or ID from your country, no spaces",
     "persona sin nombre": "person with no name",
@@ -535,8 +549,8 @@ window.InscripcionMetroEN = {
     if (m) return m[1] + " (" + m[2].split(", ").map(nota).join(", ") + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Discount code (−" + m[1] + " %)";
-    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa (.+)\))?$/.exec(x);
-    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " day" : " days") : "") + (m[2] ? " (plate " + m[2] + ")" : "");
+    m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?$/.exec(x);
+    if (m) return "Parking" + (m[1] ? ", " + m[1] + (m[1] === "1" ? " day" : " days") : "") + (m[2] ? " (plate " + m[2] + ")" : "") + (m[3] ? " (free for the " + m[3] + " title)" : "");
     return t(x);
   };
   const quienBorrador = (x) => {

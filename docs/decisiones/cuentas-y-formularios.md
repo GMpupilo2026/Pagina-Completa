@@ -2874,6 +2874,52 @@ método ni comprobante) y en administración genera códigos con «Sirve para».
 La migración se probó en la base dentro de una transacción deshecha con esos
 tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
 
+#### Las condiciones del parqueo y los invitados que no se hospedan
+
+Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
+`metropolitano_parqueo_condiciones`):
+
+- **Quien compra solo el parqueo acepta sus condiciones** («que salga lo de
+  cuidar sus pertenencias, y aceptar las políticas de que no nos hacemos
+  responsables por pérdidas»). Es una casilla obligatoria (`#acepta-parqueo`)
+  con su texto completo plegado: la organización aparta el espacio pero no
+  custodia el vehículo, se deja cerrado y sin objetos de valor, y se exime a la
+  FCA, a la organización y a Ajedrez Integral de robos, pérdidas, daños y
+  golpes. No tiene columna propia: es la exoneración de quien solo parquea, así
+  que va en `acepta_seguro` con `exoneracion_version =
+  'metropolitano-2026-parqueo-v1'`. **Si el texto cambia, se sube esa versión
+  en `metropolitano_inscribir()`.** Sin la casilla, la base no inscribe.
+- **En un grupo, la emergencia es el delegado o encargado** («al de grupo o
+  delegación, que no se pida contacto para emergencia»). A quien no es el
+  delegado no se le muestran los campos: un aviso dice que se llama a quien
+  inscribe, y se manda `emergencia` con su nombre y su teléfono (la base sigue
+  exigiendo el contacto, y lo recibe). Al delegado sí se le pide el suyo. El
+  grupo ahora es «Un grupo, delegación o familia»: un familiar puede inscribir a
+  sus hijos o a su familia (el nombre de la delegación es el de la familia).
+- **Al invitado (jugador GM, IM o WGM) se le pregunta si necesita hospedaje**
+  («algunos puede que se queden en otro lado; si no ocupa, que no le aparezcan
+  los datos»), y **no paga ni el parqueo ni la alimentación**. Con «No, se
+  queda en otro lado», el de Costa Rica no da sus días en el Estadio y nadie
+  acepta las condiciones del hospedaje; el de afuera sigue dando su viaje. Se
+  manda `tit_hospedaje`; sin el dato (los envíos de antes) la base entiende que
+  se hospeda. Queda guardado en `hospedaje_version`: el invitado que se hospeda
+  la tiene y el que no, no. Así lo leen el cupo de camas
+  (`interno.metropolitano_noches()`), la logística, la ficha de administración,
+  el correo (por `acepta_hospedaje`) y «Mi inscripción». El parqueo del invitado
+  aparta su espacio (cuenta en el cupo del día) con `parqueo_usd` y
+  `parqueo_crc` en cero; en el total sale «(sin costo por título GM)». El IM que
+  viene de árbitro sí lo paga: el invitado es el jugador.
+
+`verificar-metropolitano.js` lo cubre: las dos casillas de quien solo parquea
+(y que sin la nueva no avanza), la emergencia del grupo con los datos del
+delegado, el GM de afuera que responde «Sí», el IM de Costa Rica que responde
+«No» y se inscribe sin días ni condiciones, el parqueo del invitado en cero y
+el del árbitro cobrado, y el correo de los dos invitados. La prueba del parqueo
+con inscripción ahora la hace un entrenador (al IM ya no se le cobra). La
+migración se probó en la base dentro de una transacción deshecha: el parqueo
+sin la casilla (rechazado) y con ella, el GM sin hospedaje (inscrito en cero,
+sin cama) y el GM sin decir nada (le pide sus días, como antes).
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

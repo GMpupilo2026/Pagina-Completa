@@ -223,6 +223,8 @@
 
         <div data-paso="1" data-no-simple class="rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
           <p class="font-semibold">Contacto para una emergencia</p>
+          <!-- En un grupo, el contacto de cada persona es quien inscribe al grupo (pedido del dueño, 28/11/2026). -->
+          <p data-emer-delegado class="hidden text-sm">En una emergencia se llama al delegado o encargado que inscribe al grupo, al teléfono que anotó en sus datos. No hace falta escribir otro.</p>
           <!-- Para un menor, casi siempre es su responsable: así no se escribe dos veces. -->
           <label data-emer-igual class="hidden flex items-start gap-2 text-sm"><input type="checkbox" data-c="emer_es_resp" class="mt-1 h-4 w-4 shrink-0"> <span>Es la misma persona responsable de arriba</span></label>
           <div data-emer-campos class="grid sm:grid-cols-3 gap-4">
@@ -249,7 +251,10 @@
           </div>
           <!-- GM, IM y WGM: la organización les da hospedaje y alimentación; de afuera, se pide solo el viaje;
                de Costa Rica, los días en que llega al Estadio Nacional y en que sale. -->
-          <div data-caja-titulado class="hidden rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-4 text-sm space-y-1"><p class="font-semibold"><span aria-hidden="true">🏆 </span>Invitado titulado</p><p data-titulado-texto></p></div>
+          <div data-caja-titulado class="hidden rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-4 text-sm space-y-1"><p class="font-semibold"><span aria-hidden="true">🏆 </span>Invitado titulado</p><p data-titulado-texto></p>
+            <!-- Algunos invitados se quedan en otro lado (pedido del dueño, 28/11/2026): se pregunta. Sin hospedaje, no se piden sus días ni las condiciones. -->
+            <fieldset data-tit-hosp class="pt-2"><legend class="font-semibold">¿Necesita hospedaje en el Estadio Nacional?${AST}</legend>
+              <div class="flex flex-wrap gap-4 mt-1"><label class="flex items-center gap-2"><input type="radio" name="${id("tit-hosp")}" value="si"> Sí, se queda en el Estadio</label><label class="flex items-center gap-2"><input type="radio" name="${id("tit-hosp")}" value="no"> No, se queda en otro lado</label></div></fieldset></div>
           <div data-caja-viaje data-no-simple class="space-y-4">
           <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div><label for="${id("lleg")}" class="block text-sm font-semibold mb-1"><span data-lbl-llegada>Día de llegada</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("lleg")}" data-campo data-c="llegada" type="date" min="2026-12-15" max="2027-01-05"></div>
@@ -391,7 +396,7 @@
     const selRol = q("[data-rol]");
     roles.forEach((r) => {
       const o = document.createElement("option"); o.value = r;
-      o.textContent = r === "delegado" ? "Delegado (no juega)" : r === "jugador" && yo.esDelegado ? "Delegado que también juega" : r === "entrenador" && yo.esDelegado ? "Delegado y entrenador" : r === "arbitro" && yo.esDelegado ? "Delegado y árbitro" : R.ROLES[r].nombre;
+      o.textContent = r === "delegado" ? "Delegado o encargado (no juega)" : r === "jugador" && yo.esDelegado ? "Delegado que también juega" : r === "entrenador" && yo.esDelegado ? "Delegado y entrenador" : r === "arbitro" && yo.esDelegado ? "Delegado y árbitro" : R.ROLES[r].nombre;
       selRol.append(o);
     });
     selRol.value = roles.includes(opciones.rol) ? opciones.rol : roles[0];
@@ -402,6 +407,10 @@
     // GM, IM y WGM que juegan: la organización les da hospedaje y alimentación (las bases).
     function esTitulado() { return yo.rol() === "jugador" && !sinFide() && !!yo.elegido && R.TITULOS_GRATIS.includes(String(yo.elegido.titulo || "").toUpperCase()); }
     yo.titulado = esTitulado;
+    // El invitado: ¿se queda en el Estadio Nacional? (null: todavía no responde).
+    const titHospRespuesta = () => { const r = el.querySelector('input[name="' + k + '-tit-hosp"]:checked'); return r ? r.value : null; };
+    const titHosp = () => esTitulado() && titHospRespuesta() === "si";
+    yo.titHosp = titHosp;
     // Lleno, no se ofrece (y lo que estaba marcado se quita).
     const hospedajeLleno = () => !!(HOSPEDAJE.limite && HOSPEDAJE.lleno);
     /* El entrenador y el acompañante: solo nombre, documento, correo, teléfono,
@@ -861,7 +870,7 @@
       const afuera = deAfuera();
       const tit = esTitulado();
       q("[data-caja-procedencia]").classList.toggle("hidden", afuera);
-      q("[data-caja-viaje]").classList.toggle("hidden", !afuera && !tit);
+      q("[data-caja-viaje]").classList.toggle("hidden", !afuera && !titHosp());
       // El titulado de Costa Rica: solo los días en el Estadio Nacional, sin vuelo ni traslado.
       const titCR = tit && !afuera;
       q("[data-viaje-medio]").classList.toggle("hidden", titCR);
@@ -875,9 +884,9 @@
       q("[data-caja-docs]").classList.toggle("hidden", !(tit && afuera));
       q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
       el.querySelectorAll("[data-ast-viaje]").forEach((x) => x.classList.toggle("hidden", !tit));
-      if (tit) q("[data-titulado-texto]").textContent = "Como " + yo.elegido.titulo + ", no paga la inscripción y la organización le da el hospedaje y la alimentación"
-        + (afuera ? " según las fechas de su viaje. Solo necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte."
-          : " según los días en que esté en el Estadio Nacional. Solo necesitamos el día en que llega y el día en que sale.");
+      if (tit) q("[data-titulado-texto]").textContent = "Como " + yo.elegido.titulo + ", no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje"
+        + (afuera ? ". Necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte."
+          : titHosp() ? ". Solo necesitamos el día en que llega y el día en que sale." : ".");
       q("[data-titulo-viaje]").textContent = tit ? (afuera ? "Su viaje" : "De dónde viene y sus días en el torneo")
         : afuera ? "Viaje, hospedaje y alimentación" : "De dónde viene, hospedaje y alimentación";
       q("[data-origen-ayuda]").textContent = sinFide() ? "" : afuera
@@ -907,7 +916,11 @@
       q("[data-caja-responsable]").classList.toggle("hidden", !(e !== null && e < 18));
       // El menor: su contacto de emergencia puede ser el mismo responsable.
       q("[data-emer-igual]").classList.toggle("hidden", !(e !== null && e < 18));
-      q("[data-emer-campos]").classList.toggle("hidden", emerEsResp());
+      // En un grupo, el contacto de quien no es el delegado es el delegado: no se le pide.
+      const emerDelegado = esGrupo() && !yo.esDelegado;
+      q("[data-emer-delegado]").classList.toggle("hidden", !emerDelegado);
+      if (emerDelegado) q("[data-emer-igual]").classList.add("hidden");
+      q("[data-emer-campos]").classList.toggle("hidden", emerDelegado || emerEsResp());
       // De Costa Rica, vive en Costa Rica: no se pregunta.
       q("[data-caja-pais]").classList.toggle("hidden", !afuera);
       if (!afuera) c("pais_residencia").value = "Costa Rica";
@@ -938,7 +951,7 @@
       pintarDiasParqueo();
       // Las condiciones del hospedaje: a quien lo pide y al titulado invitado
       // (a él la ropa de cama se la da la organización).
-      const conCondiciones = hospeda() || tit;
+      const conCondiciones = hospeda() || titHosp();
       q("[data-caja-condiciones]").classList.toggle("hidden", !conCondiciones);
       if (conCondiciones && q("[data-caja-condiciones]").dataset.pintadas !== tit + idioma) {
         q("[data-caja-condiciones]").dataset.pintadas = tit + idioma;
@@ -1126,7 +1139,7 @@
       return {
         rol: yo.rol(), origen: deAfuera() ? "fuera" : "cr", fide: sinFide() ? "no" : "si", fed: selFed.value,
         elegido: yo.elegido, clasico: yo.clasico, blitz: q("[data-blitz]").checked, tocado: yo.tocado,
-        hosp: el.querySelector('input[name="' + k + '-hosp"]:checked').value,
+        hosp: el.querySelector('input[name="' + k + '-hosp"]:checked').value, titHosp: titHospRespuesta(),
         comidas: [...el.querySelectorAll("[data-comida]:checked")].map((x) => x.value), condicion: condicion(),
         alim: (el.querySelector('input[name="' + k + '-alim"]:checked') || {}).value || "", verMenu: verMenu(),
         menu: Object.assign({}, yo.menuElegido, eleccion()),
@@ -1144,6 +1157,7 @@
       marcar("origen", e.origen === "fuera" ? "fuera" : "cr");
       marcar("fide", e.fide === "no" ? "no" : "si");
       marcar("hosp", e.hosp === "si" ? "si" : "no");
+      if (e.titHosp === "si" || e.titHosp === "no") marcar("tit-hosp", e.titHosp);
       selFed.value = e.fed || "";
       Object.entries(e.campos || {}).forEach(([n, x]) => {
         const f = c(n);
@@ -1200,13 +1214,15 @@
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
-      if (!simple && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
+      // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
+      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) : null;
+      if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
       if (hospeda() && !c("acepta_compartir").checked) falta(c("acepta_compartir"), "Falta aceptar que la habitación es compartida.");
       const sinCama = hospeda() && nocheSinCamas(v("hospedaje_desde"), v("hospedaje_hasta"), 1 + (Number(v("acompanantes")) || 0));
       if (sinCama) falta(c("hospedaje_desde"), "El hospedaje ya no tiene camas para la noche del " + fechaLarga(sinCama.noche) + (sinCama.quedan ? " (quedan " + sinCama.quedan + ")" : "") + ": elige otras fechas.");
-      if ((hospeda() || esTitulado()) && !c("acepta_hospedaje").checked) falta(c("acepta_hospedaje"), "Falta aceptar las condiciones del hospedaje en el Estadio Nacional (la puerta se cierra a las 10:30 p.m.).");
+      if ((hospeda() || titHosp()) && !c("acepta_hospedaje").checked) falta(c("acepta_hospedaje"), "Falta aceptar las condiciones del hospedaje en el Estadio Nacional (la puerta se cierra a las 10:30 p.m.).");
       if (hospeda()) yo.acompanantes().forEach((a, i) => {
         if (a.nombre.length < 5 || a.documento.length < 4 || !/^\d{4}-\d{2}-\d{2}$/.test(a.nacimiento || "")) {
           falta(q('[data-acomp="' + i + '"] input'), "Faltan los datos del acompañante " + (i + 1) + ": nombre completo, documento y fecha de nacimiento.");
@@ -1223,7 +1239,8 @@
       if (parquea() && !parqueoDias().length) falta(q("[data-parqueo-dia]:not(:disabled)") || c("parqueo"), "Marca qué días usa el parqueo.");
       if (parquea() && !/^[A-Z0-9]{2,10}$/.test(placa())) falta(c("placa"), "Falta la placa del vehículo para el parqueo (de 2 a 10 letras y números).");
       if (parquea() && v("placa2") && !/^[A-Z0-9]{2,10}$/.test(v("placa2").toUpperCase().replace(/[^A-Z0-9]/g, ""))) falta(c("placa2"), "Revisa la otra placa (de 2 a 10 letras y números).");
-      if (esTitulado() && !deAfuera() && (!v("llegada") || !v("salida") || v("salida") <= v("llegada"))) {
+      if (esTitulado() && !titHospRespuesta()) falta(q("[data-tit-hosp] input"), "Responde si necesita hospedaje en el Estadio Nacional.");
+      if (titHosp() && !deAfuera() && (!v("llegada") || !v("salida") || v("salida") <= v("llegada"))) {
         falta(c("llegada"), "Faltan el día en que llega al Estadio Nacional y el día en que sale (después del de llegada).");
       }
       if (esTitulado() && deAfuera()) {
@@ -1243,18 +1260,22 @@
         documento: rol === "parqueo" ? "" : v("documento"), correo: v("correo"), telefono: telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
         responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
-        emergencia: simple ? null : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
+        emergencia: simple ? null
+          : delegado ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", telefono: delegado.v("telefono") }
+          : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
           : { nombre: v("emer_nombre"), parentesco: v("emer_parentesco"), telefono: v("emer_telefono") },
         visita: rol === "acompanante" ? v("visita") : "", visita_hospeda: visitaHospeda(),
         // El viaje, solo de quien viene de otro país; de Costa Rica, la provincia y el cantón
         // (y el titulado de Costa Rica, sus días en el Estadio Nacional).
-        viaje: simple ? null : esTitulado() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), medio: "", vuelo: "", traslado: false }
+        viaje: simple ? null : titHosp() && !deAfuera() ? { llegada: v("llegada"), salida: v("salida"), medio: "", vuelo: "", traslado: false }
           : deAfuera() && (v("llegada") || v("salida") || v("medio") || v("vuelo")) ? { llegada: v("llegada"), salida: v("salida"), medio: v("medio"), vuelo: v("vuelo"), traslado: false } : null,
         provincia: simple || deAfuera() ? null : v("provincia"), canton: simple || deAfuera() ? null : v("canton"),
         hospedaje: hospeda(), hospedaje_desde: hospeda() ? v("hospedaje_desde") : null, hospedaje_hasta: hospeda() ? v("hospedaje_hasta") : null,
         habitacion: hospeda() ? v("habitacion") : null, acompanantes: hospeda() ? Number(v("acompanantes")) || 0 : 0,
         acepta_compartir: hospeda() && c("acepta_compartir").checked,
-        acepta_hospedaje: (hospeda() || esTitulado()) && c("acepta_hospedaje").checked, acompanantes_detalle: hospeda() ? yo.acompanantes() : [],
+        acepta_hospedaje: (hospeda() || titHosp()) && c("acepta_hospedaje").checked,
+        // El invitado dice si se queda en el Estadio Nacional (para los demás no va).
+        tit_hospedaje: esTitulado() ? titHosp() : null, acompanantes_detalle: hospeda() ? yo.acompanantes() : [],
         origen: simple ? null : deAfuera() ? "fuera" : "cr",
         // Día por día (comidas_dias); las comidas y del primero al último día salen de ahí.
         alimentacion: alim() || "no", comidas: comidas(), comidas_desde: comidas().length ? diasComida()[0] : null, comidas_hasta: comidas().length ? diasComida()[1] : null,
@@ -1554,7 +1575,10 @@
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
-    if (soloParqueo()) { if (!$("acepta-datos").checked) errores.push([$("acepta-datos"), "Falta aceptar el uso de los datos."]); }
+    if (soloParqueo()) {
+      if (!$("acepta-parqueo").checked) errores.push([$("acepta-parqueo"), "Falta aceptar las condiciones del parqueo."]);
+      if (!$("acepta-datos").checked) errores.push([$("acepta-datos"), "Falta aceptar el uso de los datos."]);
+    }
     else if (!$("acepta-reglamento").checked || !$("acepta-seguro").checked || !$("acepta-datos").checked) errores.push([$("acepta-reglamento"), "Falta marcar las tres casillas del final."]);
     return { errores, lista, t };
   }
@@ -1840,7 +1864,8 @@
     if (d.visita) filas.push(["Acompaña a", d.visita + (d.visita_hospeda ? " (se hospeda en el Estadio)" : "")]);
     if (d.responsable) filas.push(["Responsable", d.responsable.nombre + " · " + d.responsable.telefono]);
     if (d.emergencia) filas.push(["Emergencias", d.emergencia.nombre + (d.emergencia.parentesco ? " (" + d.emergencia.parentesco + ")" : "") + " · " + d.emergencia.telefono]);
-    if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")]);
+    if (p.titulado() && !p.titHosp()) filas.push(["Hospedaje", "No lo necesita: se queda en otro lado"], ["Alimentación", "Sin costo: la da la organización"]);
+    else if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")]);
     else filas.push(
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
         + (d.habitacion === "compartida" ? "con su familia, su delegación o sus acompañantes" : "con quien asigne la organización")
@@ -1989,7 +2014,8 @@
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
         acepta_reglamento: !soloParqueo() && $("acepta-reglamento").checked, acepta_imagen: !soloParqueo() && $("acepta-reglamento").checked,
-        acepta_seguro: !soloParqueo() && $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
+        // Quien compra solo el parqueo acepta las condiciones del parqueo en lugar del seguro del torneo.
+        acepta_seguro: soloParqueo() ? $("acepta-parqueo").checked : $("acepta-seguro").checked, acepta_datos: $("acepta-datos").checked,
         validado: true,
       };
       const { data, error } = await window.sb.rpc("metropolitano_inscribir", { p });

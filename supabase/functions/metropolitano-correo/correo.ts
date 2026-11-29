@@ -85,7 +85,10 @@ function lineas(x: Fila): [string, string][] {
   if (x.fide_id) l.push(["ID FIDE", String(x.fide_id) + (x.titulo ? " · " + x.titulo : "")]);
   const monto = Number(x.monto_usd) || 0;
   l.push(["Monto", monto > 0 ? dinero(monto) + (Number(x.iva_usd) > 0 ? " (con " + dinero(x.iva_usd) + " de IVA)" : "") : "Sin costo"]);
-  if (esTitulado(x)) {
+  // El invitado que se queda en otro lado no acepta las condiciones del hospedaje (desde el 28/11/2026).
+  if (esTitulado(x) && !x.acepta_hospedaje) {
+    l.push(["Hospedaje", "No lo necesita: se queda en otro lado"], ["Alimentación", "Sin costo: la da la organización"]);
+  } else if (esTitulado(x)) {
     l.push(["Hospedaje y alimentación", "Los da la organización" + (x.viaje && x.viaje.llegada ? ", del " + dia(x.viaje.llegada) + " al " + dia(x.viaje.salida) : "")]);
   } else if (x.hospedaje) {
     l.push(["Hospedaje", "Solicitado del " + dia(x.hospedaje_desde) + " al " + dia(x.hospedaje_hasta) + ", en habitación compartida. La organización confirma la disponibilidad y el costo por correo."]);
@@ -131,7 +134,7 @@ const botonCorregir = (enlace: string, texto: string) => enlace
   : "";
 
 function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
-  const hosp = filas.filter((x) => x.hospedaje || esTitulado(x));
+  const hosp = filas.filter((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
   const titul = hosp.length > 0 && hosp.every(esTitulado);
   const bloquesHtml = filas.map((x) => {
     const ronda = enlaceRonda(x);

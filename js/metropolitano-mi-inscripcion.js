@@ -72,7 +72,8 @@
       campo("Emergencia: teléfono" + (emOpc ? " (opcional)" : " *"), entrada(id("etel"), em.telefono, "tel", 25)));
     c.append(g);
     // El viaje: de quien viene de otro país y de los titulados invitados.
-    if (x.origen === "fuera" || x.titulado) {
+    // (El invitado de Costa Rica que se queda en otro lado no tiene días en el Estadio.)
+    if (x.origen === "fuera" || (x.titulado && x.viaje && x.viaje.llegada)) {
       const v = x.viaje || {};
       const gv = document.createElement("div"); gv.className = "grid sm:grid-cols-3 gap-4";
       gv.append(campo(x.titulado && x.origen !== "fuera" ? "Llega al Estadio Nacional" : "Día de llegada", Object.assign(entrada(id("lleg"), v.llegada, "date"), { min: "2026-12-15", max: "2027-01-05" })),
