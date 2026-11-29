@@ -2553,6 +2553,77 @@ el rojo y el verde medidos; se rompió a propósito (todo en rojo, sin
 «Quitar») y saltó. `verificar-metropolitano.js` revisa las casillas de la
 lista de inscritos.
 
+#### La checklist del 29/11: esperas, dependencias, documentos, montos, agenda y plantillas
+
+El 29/11/2026 la checklist tenía 125 tareas, 10 hechas, 110 sin responsable
+y dos personas activas en la semana. El dueño eligió, de una lista de mejoras,
+estas ocho (`20261129060043_metropolitano_checklist_seguimiento.sql`):
+
+- **El ritmo, debajo de la barra**: «Faltan 115 tareas en 27 días: hay que
+  cerrar 4,3 por día. En los últimos 7 días se cerraron 10 (1,4 por día): a
+  ese ritmo, el día de la ronda 1 quedarían 77 sin hacer». Lo cuenta
+  `MetropolitanoChecklist.ritmo()` (`js/metropolitano-checklist.js`), **una
+  sola copia** para la checklist y la vista de la federación: si cada página
+  contara a su manera, la federación vería un número y el equipo otro. Cuenta
+  las tareas hechas con su `hecho_en` (en días de Costa Rica), no el
+  historial: una que se marcó y desmarcó no cuenta. Si no alcanza, una raya
+  amarilla al costado, que es decorativa: el estado va escrito.
+- **«Esperando respuesta»** (`espera_de`, `espera_volver`): casi todo depende
+  del Estadio, la FCA o el ICODER, y antes una tarea solo podía estar hecha o
+  sin hacer. La anota cualquiera del equipo (`metropolitano_tarea_esperar`),
+  con la fecha para volver a preguntar; ese día el chip se pone en amarillo y
+  dice «toca volver a preguntar». Marcarla como hecha borra la espera (lo
+  hace `metropolitano_tarea_marcar`). Filtro «Esperando respuesta».
+- **Dependencias** (`metropolitano_tareas_dependencias`): las escribe quien
+  coordina, en «Editar» (`metropolitano_tarea_dependencias`, que deja la
+  lista **exacta** que llega y no deja armar un círculo, ni directo ni con
+  pasos en el medio). La tarea dice «🔒 Bloqueada por: …» mientras la otra no
+  esté hecha, y la otra dice cuántas la esperan. **No impide marcar**: lo que
+  pasó en la realidad manda; la página pide confirmación («Marcarla igual»).
+  Filtro «Bloqueadas».
+- **Pide el documento** (`pide_adjunto`): el contrato, la póliza, el permiso.
+  Una tarea así no se marca como hecha sin un archivo, y el último archivo de
+  una tarea hecha que lo pide no se quita. **Lo exige la base**
+  (`metropolitano_tarea_marcar`, `metropolitano_adjunto_quitar`); la página
+  además abre «Archivos» y lo avisa. Lo pone quien coordina al editar; si
+  `metropolitano_tarea_guardar` no recibe la llave (archivar), se queda como
+  estaba.
+- **Montos en colones** (`monto_estimado`, `monto_real`): los pone quien
+  coordina o el responsable de la tarea (`metropolitano_tarea_montos`); el
+  recuadro «Presupuesto» suma por sección y dice cuántas tareas tienen monto.
+  **La federación no los ve** (`metropolitano_org_avance` sigue sin montos,
+  notas ni historial; sí ve las esperas y qué tarea bloquea a cuál). Si el
+  dueño quiere mostrárselos, es una línea en esa función.
+- **La agenda de los días del torneo** (`metropolitano_agenda`), del montaje
+  (22/12) a la entrega del Estadio (4/01): hora, qué, dónde, el encargado del
+  equipo y los voluntarios del turno (texto: muchos no tienen cuenta). Es otra
+  vista de la misma página («Checklist / Agenda de los días del torneo»,
+  `#agenda` en la dirección), con los mismos permisos: la ve el equipo, la
+  arma quien coordina (`metropolitano_agenda_guardar` / `_quitar`).
+- **PDF con la marca de agua**: «Bajar la checklist en PDF» (cómo va, el
+  ritmo, cada sección con fecha, responsable y estado, y el presupuesto, sin
+  las notas) y «Bajar la agenda en PDF», con `js/reporte-pdf.js`. El ₡ no
+  tiene dibujo en Helvetica: en el PDF va «¢», como se escribe a mano.
+- **Plantilla para el próximo año** (`metropolitano_plantillas`): quien
+  coordina guarda la foto de la checklist y la agenda con cada fecha en **días
+  antes de la ronda 1** (y la agenda en días desde la ronda 1), las
+  dependencias, a quién le corresponde, si pide el documento y los montos. Es
+  un acta: se guarda tal cual y no se recalcula. Se baja para Excel (CSV con
+  BOM y punto y coma). Aplicarla a 2027 queda para cuando exista la edición
+  siguiente: hoy las tablas son de un solo torneo.
+
+Probado en la base, impersonando roles en una transacción que se deshizo (18
+pruebas): una colaboradora anota una espera, no pone montos en una tarea
+ajena pero sí en la suya, no escribe dependencias, ni la agenda, ni la
+plantilla, ni hace un `update` directo; un círculo de dos y de tres pasos se
+rechaza; marcar sin el documento se rechaza y con él pasa (y borra la
+espera); el último archivo no se quita; una cuenta ajena ve cero filas y
+`anon` no lee; la vista de la federación trae los bloqueos y ningún monto.
+`verificar-metropolitano-organizacion.js` lo repite en la página con el doble
+(se rompió a propósito quitándole a la página el freno del documento, y
+saltó); `verificar-metropolitano-avance.js`, el ritmo, los chips y los
+filtros de la federación.
+
 #### El widget del escritorio
 
 El 26/11/2026 el dueño pidió «un widget para mi escritorio con todos los

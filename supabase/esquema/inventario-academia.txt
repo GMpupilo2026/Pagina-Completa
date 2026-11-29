@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129054710
+# al-dia-con: 20261129060043
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -199,6 +199,7 @@ tabla  licencias_herramientas  rls=true
 tabla  llamada_participacion  rls=true
 tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
+tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_codigos  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
@@ -210,8 +211,10 @@ tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
 tabla  metropolitano_parqueo_entradas  rls=true
+tabla  metropolitano_plantillas  rls=true
 tabla  metropolitano_tareas  rls=true
 tabla  metropolitano_tareas_adjuntos  rls=true
+tabla  metropolitano_tareas_dependencias  rls=true
 tabla  metropolitano_tareas_historial  rls=true
 tabla  metropolitano_tesoreria  rls=true
 tabla  misiones_secretas  rls=true
@@ -2095,6 +2098,19 @@ columna  mensajes_casa.autor_id  uuid
 columna  mensajes_casa.created_at  timestamp with time zone
 columna  mensajes_casa.id  uuid
 columna  mensajes_casa.texto  text
+columna  metropolitano_agenda.cambiado_en  timestamp with time zone
+columna  metropolitano_agenda.cambiado_por  uuid
+columna  metropolitano_agenda.creado_en  timestamp with time zone
+columna  metropolitano_agenda.creado_por  uuid
+columna  metropolitano_agenda.dia  date
+columna  metropolitano_agenda.encargado_id  uuid
+columna  metropolitano_agenda.fin  time without time zone
+columna  metropolitano_agenda.id  bigint
+columna  metropolitano_agenda.inicio  time without time zone
+columna  metropolitano_agenda.lugar  text
+columna  metropolitano_agenda.nota  text
+columna  metropolitano_agenda.personas  text
+columna  metropolitano_agenda.que  text
 columna  metropolitano_codigos.anulado  boolean
 columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
@@ -2273,21 +2289,32 @@ columna  metropolitano_parqueo_entradas.entro  timestamp with time zone
 columna  metropolitano_parqueo_entradas.inscripcion  uuid
 columna  metropolitano_parqueo_entradas.placa  text
 columna  metropolitano_parqueo_entradas.por  uuid
+columna  metropolitano_plantillas.contenido  jsonb
+columna  metropolitano_plantillas.creada_en  timestamp with time zone
+columna  metropolitano_plantillas.creada_por  uuid
+columna  metropolitano_plantillas.id  bigint
+columna  metropolitano_plantillas.inicio  date
+columna  metropolitano_plantillas.nombre  text
 columna  metropolitano_tareas.activa  boolean
 columna  metropolitano_tareas.cambiada_en  timestamp with time zone
 columna  metropolitano_tareas.cambiada_por  uuid
 columna  metropolitano_tareas.creada_en  timestamp with time zone
 columna  metropolitano_tareas.creada_por  uuid
 columna  metropolitano_tareas.detalle  text
+columna  metropolitano_tareas.espera_de  text
+columna  metropolitano_tareas.espera_volver  date
 columna  metropolitano_tareas.externo  text
 columna  metropolitano_tareas.externo_detalle  text
 columna  metropolitano_tareas.hecho  boolean
 columna  metropolitano_tareas.hecho_en  timestamp with time zone
 columna  metropolitano_tareas.hecho_por  uuid
 columna  metropolitano_tareas.id  text
+columna  metropolitano_tareas.monto_estimado  numeric(12,0)
+columna  metropolitano_tareas.monto_real  numeric(12,0)
 columna  metropolitano_tareas.nota  text
 columna  metropolitano_tareas.orden  integer
 columna  metropolitano_tareas.para  date
+columna  metropolitano_tareas.pide_adjunto  boolean
 columna  metropolitano_tareas.plataforma  boolean
 columna  metropolitano_tareas.responsable_id  uuid
 columna  metropolitano_tareas.seccion  text
@@ -2299,6 +2326,8 @@ columna  metropolitano_tareas_adjuntos.ruta  text
 columna  metropolitano_tareas_adjuntos.subido_en  timestamp with time zone
 columna  metropolitano_tareas_adjuntos.subido_por  uuid
 columna  metropolitano_tareas_adjuntos.tarea_id  text
+columna  metropolitano_tareas_dependencias.depende_de  text
+columna  metropolitano_tareas_dependencias.tarea_id  text
 columna  metropolitano_tareas_historial.accion  text
 columna  metropolitano_tareas_historial.detalle  text
 columna  metropolitano_tareas_historial.en  timestamp with time zone
@@ -3973,6 +4002,8 @@ funcion  metropolitano_aceptar(p_id uuid, p_aceptada boolean, p_pendientes text[
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true
+funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
@@ -4012,14 +4043,18 @@ funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
 funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_plantilla_guardar(p_nombre text)  definer  anon=false  auth=true
 funcion  metropolitano_previo_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_asignar(p_id text, p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_dependencias(p_id text, p_de text[])  definer  anon=false  auth=true
+funcion  metropolitano_tarea_esperar(p_id text, p_de text, p_volver date)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_externo(p_id text, p_externo text, p_detalle text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeric)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
@@ -4653,6 +4688,7 @@ politica  material_compartido  material_compartido_select  SELECT
 politica  mensajes_casa  mensajes_casa_delete  DELETE
 politica  mensajes_casa  mensajes_casa_insert  INSERT
 politica  mensajes_casa  mensajes_casa_select  SELECT
+politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
@@ -4661,8 +4697,10 @@ politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
+politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
 politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
+politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
@@ -5580,6 +5618,8 @@ indice  material_compartido  material_compartido_todos_unico
 indice  mensajes_casa  mensajes_casa_alumno
 indice  mensajes_casa  mensajes_casa_autor
 indice  mensajes_casa  mensajes_casa_pkey
+indice  metropolitano_agenda  metropolitano_agenda_dia
+indice  metropolitano_agenda  metropolitano_agenda_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
 indice  metropolitano_encuesta  metropolitano_encuesta_pkey
@@ -5602,11 +5642,14 @@ indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
 indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
 indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
+indice  metropolitano_plantillas  metropolitano_plantillas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
 indice  metropolitano_tareas_adjuntos  metropolitano_adjuntos_tarea
 indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_pkey
 indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_ruta_key
+indice  metropolitano_tareas_dependencias  metropolitano_dependencias_de
+indice  metropolitano_tareas_dependencias  metropolitano_tareas_dependencias_pkey
 indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
@@ -6812,6 +6855,7 @@ grant  mensajes_casa  authenticated  INSERT
 grant  mensajes_casa  authenticated  REFERENCES
 grant  mensajes_casa  authenticated  SELECT
 grant  mensajes_casa  authenticated  TRIGGER
+grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
@@ -6823,8 +6867,10 @@ grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
+grant  metropolitano_plantillas  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
 grant  metropolitano_tareas_adjuntos  authenticated  SELECT
+grant  metropolitano_tareas_dependencias  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
 grant  metropolitano_tesoreria  authenticated  SELECT
 grant  misiones_secretas  anon  DELETE

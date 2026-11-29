@@ -15,6 +15,10 @@
  * la familia): quien lo abre en un navegador donde tiene sesión de la Academia
  * no manda su identidad, y la base no le pide la verificación en dos pasos.
  *
+ * El ritmo (cuántas hay que cerrar por día y cuántas se cerraron) sale de
+ * js/metropolitano-checklist.js, la misma cuenta que ve el equipo. También se
+ * ve de quién se espera respuesta y qué tarea bloquea a otra; no los montos.
+ *
  * Ver «La vista de la federación» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -76,6 +80,8 @@
     if (filtro === "urgentes" && !["vencida", "pronto"].includes(urgencia(t))) return false;
     if (filtro === "pendientes" && t.hecho) return false;
     if (filtro === "hechas" && !t.hecho) return false;
+    if (filtro === "esperando" && (t.hecho || !t.espera_de)) return false;
+    if (filtro === "bloqueadas" && (t.hecho || !(t.bloqueada_por || []).length)) return false;
     const q = plano($("buscar").value.trim());
     if (q && !plano([t.titulo, t.detalle, t.seccion, t.responsable, t.externo].join(" ")).includes(q)) return false;
     return true;
@@ -104,6 +110,9 @@
     const b = $("barra");
     b.setAttribute("aria-valuenow", String(pct));
     b.firstElementChild.style.width = pct + "%";
+    const r = window.MetropolitanoChecklist.ritmo(tareas, H.hoy(), H.dia);
+    $("ritmo").textContent = r.texto;
+    $("ritmo").classList.toggle("mal", !r.alcanza);
   }
 
   function pintarLista() {
@@ -148,6 +157,8 @@
     chips.append(el("span", "mo-chip" + (u ? " " + u : ""), t.hecho ? "Hecha" : textoFecha(t)));
     if (t.externo) chips.append(el("span", "mo-chip externo", "Le corresponde a: " + t.externo));
     chips.append(el("span", "mo-chip responsable", t.responsable ? "Responsable: " + t.responsable : "Sin responsable todavía"));
+    if (!t.hecho && t.espera_de) chips.append(el("span", "mo-chip espera", "⏳ Esperando a: " + t.espera_de + (t.espera_volver ? " · volver a preguntar el " + H.fecha(t.espera_volver, { day: "numeric", month: "short" }) : "")));
+    if (!t.hecho && (t.bloqueada_por || []).length) chips.append(el("span", "mo-chip bloqueada", "🔒 Bloqueada por: " + t.bloqueada_por.map((x) => "«" + x + "»").join(", ")));
     cuerpo.append(chips);
     if (t.hecho && t.hecho_en) cuerpo.append(el("p", "mo-quien", "✓ Cumplida el " + H.fechaHora(t.hecho_en, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + (t.hecho_por ? " · la marcó " + t.hecho_por : "")));
     li.append(sello, cuerpo);

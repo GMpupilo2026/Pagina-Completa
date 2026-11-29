@@ -89,6 +89,7 @@
                 <p id="para-quien" class="mo-sub text-sm"></p>
                 <div id="cifras" class="mo-cifras" aria-live="polite"></div>
                 <div class="mo-avance" role="progressbar" aria-label="Avance total" aria-valuemin="0" aria-valuemax="100" id="barra"><i></i></div>
+                <p id="ritmo" class="mo-ritmo" aria-live="polite"></p>
             </div>
         </section>
 
@@ -98,6 +99,8 @@
                     <button type="button" data-filtro="todo" aria-pressed="true" class="filtro">Todas</button>
                     <button type="button" data-filtro="pendientes" aria-pressed="false" class="filtro">Pendientes</button>
                     <button type="button" data-filtro="urgentes" aria-pressed="false" class="filtro">Urgentes (7 días)</button>
+                    <button type="button" data-filtro="esperando" aria-pressed="false" class="filtro">Esperando respuesta</button>
+                    <button type="button" data-filtro="bloqueadas" aria-pressed="false" class="filtro">Bloqueadas</button>
                     <button type="button" data-filtro="hechas" aria-pressed="false" class="filtro">Hechas</button>
                 </div>
                 <div class="mo-campos">
@@ -147,6 +150,7 @@
     <script src="js/main.js"></script>
     <script src="js/avisos.js"></script>
     <script src="js/hora-cr.js"></script>
+    <script src="js/metropolitano-checklist.js"></script>
     <script src="js/metropolitano-avance.js"></script>
 </body>
 </html>
