@@ -3066,6 +3066,19 @@ no administra: ve los pagos por la función pero no la tabla, baja el
 comprobante y no la foto, no puede agregar a nadie, y el envío sin la hora se
 rechaza.
 
+#### Los teléfonos de Costa Rica, de 8 números
+
+Pedido del dueño (28/11/2026): «que los números de teléfono nacionales sean de
+8 números». En el formulario del Metropolitano, un teléfono de Costa Rica
+tiene que tener exactamente 8 números, si no, no avanza y lo dice: el de la
+persona cuando su código es +506 (el de Costa Rica, que es el que se supone si
+no elige otro), y el de la persona responsable y el de emergencia de quien es
+de Costa Rica. Si el número trae «+» delante manda el código que trae: con
++506, 8 números después; con otro código no se cuenta. Es una cortesía del
+formulario (la base sigue pidiendo al menos 7 números): no cambia lo ya
+inscrito. `verificar-metropolitano.js` prueba que 7 números no pasan; se
+rompió a propósito la regla, y saltó.
+
 ## La inscripción configurable por evento
 
 Pedido del dueño (20/11/2026): cada evento tenía su formulario escrito a

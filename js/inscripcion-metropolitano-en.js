@@ -461,6 +461,10 @@ window.InscripcionMetroEN = {
     "Hora (aproximada)": "Time (approximate)",
     "Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.": "With the date and time, the FCA treasury finds your payment in the bank statement.",
     "Falta la fecha y la hora del depósito o la transferencia.": "The date and time of the deposit or transfer are missing.",
+    // Los teléfonos de Costa Rica, de 8 números (28/11/2026).
+    "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "A Costa Rican phone number has 8 digits: check the phone.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "A Costa Rican phone number has 8 digits: check the guardian's.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "A Costa Rican phone number has 8 digits: check the emergency one.",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Sexo": "Sex",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "If none is ticked, it stays as «no meals needed». Lodging and meals are a request: the organisers confirm availability and cost by email (GM, IM and WGM get them free of charge, as the regulations say).",

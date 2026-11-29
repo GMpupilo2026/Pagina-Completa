@@ -461,6 +461,10 @@ window.InscripcionMetroFR = {
     "Hora (aproximada)": "Heure (approximative)",
     "Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.": "Avec la date et l’heure, la trésorerie de la FCA retrouve votre paiement sur le relevé bancaire.",
     "Falta la fecha y la hora del depósito o la transferencia.": "Il manque la date et l’heure du dépôt ou du virement.",
+    // Los teléfonos de Costa Rica, de 8 números (28/11/2026).
+    "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez le téléphone.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui du responsable.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui d’urgence.",
     "Seguro y responsabilidad.": "Assurance et responsabilité.",
     "Sexo": "Sexe",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "Si rien n’est coché, cela reste « pas de repas ». L’hébergement et les repas sont une demande : l’organisation confirme la disponibilité et le coût par e-mail (les GM, IM et WGM les reçoivent gratuitement, comme le disent les règles).",
