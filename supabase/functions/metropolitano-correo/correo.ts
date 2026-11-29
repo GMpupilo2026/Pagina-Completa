@@ -41,6 +41,7 @@ export type Fila = {
   menu?: { comida: string; dia?: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
   comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
+  aceptada?: boolean; pendientes?: string[] | null;
 };
 export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[] };
 
@@ -250,6 +251,37 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     + (estado === "rechazado" ? botonCorregir(enlace, "Subir otro comprobante") : botonCorregir(enlace, "Ver mi inscripción"))
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...codigos, "", mas, ...(enlace ? ["", (estado === "rechazado" ? "Subir otro comprobante: " : "Ver mi inscripción: ") + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** Lo que le falta a cada persona aceptada (pedido del dueño, 28/11/2026): lo que marcó
+ *  administración y, si el pago no está verificado, el pago. El mismo cálculo que
+ *  metropolitano_quien_viene() y la lista de inscritos. */
+const FALTA: Record<string, string> = { pago: "el pago", foto: "la foto", documento: "el documento", datos: "algunos datos", otro: "otro trámite" };
+export function faltaDe(x: Fila): string[] {
+  return [...(x.pendientes || []), ...(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])]
+    .sort((a, b) => Object.keys(FALTA).indexOf(a) - Object.keys(FALTA).indexOf(b));
+}
+
+/** El aviso de lo pendiente: la inscripción ya se aceptó (sale en la lista) y se dice qué le falta a cada persona. */
+export function correoPendientes(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const con = filas.filter((x) => x.aceptada && faltaDe(x).length);
+  if (!con.length) return null;
+  const enlace = enlaceCorregir(token);
+  const quien = p.delegacion ? "de la delegación " + p.delegacion : codigoDe(p);
+  const lineas = con.map((x) => codigoDe(x) + " · " + nombreDe(x) + ": falta " + faltaDe(x).map((k) => FALTA[k] || k).join(", "));
+  const asunto = "Inscripción aceptada, con algo pendiente: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
+  const intro = "Hola, " + p.nombre + ": la organización aceptó la inscripción " + quien + " y ya sale en la lista de jugadores, pero todavía falta algo:";
+  const mas = (enlace ? "Complétalo con el botón de abajo (ahí subes la foto, otro comprobante o corriges los datos)" : "Responde a este correo con lo que falta")
+    + ". Si ya lo mandaste, no tienes que hacer nada: la organización lo revisa.";
+  const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + lineas.map((c) => `<li>${esc(c)}</li>`).join("") + `</ul>`;
+  const html = marco("Algo pendiente · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>` + lista
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` + botonCorregir(enlace, "Completar mi inscripción")
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, "", ...lineas, "", mas, ...(enlace ? ["", "Completar mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
 }
 

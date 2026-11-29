@@ -141,6 +141,8 @@
     const datos = [
       [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
       ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : "")],
+      ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
+      ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
       ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
       ["Publicidad", x.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"],
       ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
@@ -289,6 +291,9 @@
     fila.append(guardar, anular);
     caja.append(insignia);
     if (x.aceptada) caja.append(texto("Aceptada", "inline-block ml-1 rounded px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100"));
+    // El visto bueno de tesorería (metropolitano-tesoreria.html): lo encontró en el estado de cuenta.
+    if (x.tesoreria_revisado_en) caja.append(texto("✓ Tesorería: visto bueno" + (x.tesoreria_nota ? " · " + x.tesoreria_nota : ""), "block text-xs font-semibold text-green-800 dark:text-green-300"));
+    else if (x.tesoreria_nota) caja.append(texto("Tesorería: " + x.tesoreria_nota, "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
     if (x.aceptada && pendientesDe(x).length) caja.append(texto("Pendiente: " + textoPendientes(x), "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
     caja.append(sel, acep, nota, fila);
     return caja;
@@ -303,10 +308,18 @@
       const r = await window.sb.rpc("metropolitano_aceptar", { p_id: x.id, p_aceptada: ac.aceptada, p_pendientes: ac.pendientes });
       if (r.error) { window.Avisos.avisar("Se guardó el pago, pero no la aceptación: " + r.error.message, { tipo: "error" }); return; }
       Object.assign(x, r.data);
+      // Aceptada con algo pendiente: se le avisa qué falta, con el enlace para completarlo (pedido del dueño, 28/11/2026).
+      if (x.aceptada && pendientesDe(x).length) {
+        const env = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "pendientes", id: x.id } });
+        const err = env.error || (env.data && env.data.ok === false);
+        x._avisoPendientes = err ? " El aviso de lo pendiente no salió: " + ((env.data && env.data.error) || (env.error && env.error.message) || "inténtalo otra vez") + "."
+          : " Le llegó a " + env.data.para + " el aviso de lo que falta.";
+      }
     }
     const aviso = pago !== "por_revisar" && pago !== "no_aplica" && x.estado === "activa" ? " Le llega un correo a quien mandó la inscripción." : "";
     window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "")
-      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso);
+      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso + (x._avisoPendientes || ""));
+    delete x._avisoPendientes;
     // En una delegación cambió el pago de todos: se vuelve a leer.
     if (x.grupo) await cargar(); else pintar();
   }

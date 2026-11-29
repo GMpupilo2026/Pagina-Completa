@@ -36,7 +36,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEnlace, correoPago, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
+import { CONTACTO, correoEnlace, correoPago, correoPendientes, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -69,7 +69,7 @@ function mismoSecreto(a: string, b: string): boolean {
   return d === 0;
 }
 
-const COLUMNAS = "id, numero, grupo, delegacion, es_delegado, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
+const COLUMNAS = "id, numero, grupo, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
 
 // Manda un correo; null si salió, o por qué no.
 async function mandar(apiKey: string, c: Correo): Promise<string | null> {
@@ -184,6 +184,18 @@ Deno.serve(async (req) => {
     if (sesionAMedias(usuario.user.factors, jwt)) return json({ error: "Falta el segundo paso de la verificación: vuelve a entrar y escribe el código de tu app." }, 401);
     const { data: perfil } = await admin.from("profiles").select("is_admin").eq("id", usuario.user.id).maybeSingle();
     if (!perfil?.is_admin) return json({ error: "Solo quien administra reenvía los correos de confirmación." }, 403);
+    // Lo pendiente de una inscripción aceptada (desde el 28/11/2026): a quien mandó el envío, con el enlace para completarla.
+    if (accion === "pendientes") {
+      const idp = String(body.id ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(idp)) return json({ error: "Falta la inscripción." }, 400);
+      const filasP = await filasDelEnvio(admin, idp);
+      if (!filasP.length) return json({ error: "Esa inscripción no existe." }, 404);
+      const c = correoPendientes(filasP, await tokenDe(admin, filasP));
+      if (!c) return json({ ok: false, error: "No hay nada pendiente que avisar, o el envío no tiene un correo válido." }, 400);
+      const problema = await mandar(apiKey, c);
+      if (problema) return json({ ok: false, error: problema }, 502);
+      return json({ ok: true, para: c.para });
+    }
     if (accion !== "reenviar") return json({ error: "Acción desconocida." }, 400);
     const id = String(body.id ?? "");
     if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Falta la inscripción." }, 400);

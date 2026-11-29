@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129030938
+# al-dia-con: 20261129044203
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -3834,6 +3834,7 @@ funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_corre
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=true
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
 funcion  interno.modalidad_de_la_ronda()  invoker  anon=false  auth=false

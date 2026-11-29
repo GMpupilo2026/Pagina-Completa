@@ -470,6 +470,11 @@ window.InscripcionMetroFR = {
     "Como invitado, la alimentación no la paga": "En tant qu’invité, il ne paie pas les repas",
     ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.": " : l’organisation les offre (petit-déjeuner, déjeuner et dîner). Cochez quand même les repas dont il aura besoin (et le plat, s’il y a un menu), pour qu’on les prépare.",
     ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos.": " : sans hébergement, l’organisation offre le déjeuner et le dîner (pas le petit-déjeuner). Cochez quand même ceux dont il aura besoin (et le plat, s’il y a un menu), pour qu’on les prépare.",
+    // La cédula, el DIMEX y los datos de quien solo parquea (28/11/2026).
+    "La cédula de Costa Rica tiene 9 números (1-2345-6789).": "La cédula du Costa Rica a 9 chiffres (1-2345-6789).",
+    "El DIMEX tiene 11 o 12 números.": "Le DIMEX a 11 ou 12 chiffres.",
+    "Un teléfono de Costa Rica tiene 8 números: revisa los teléfonos.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez les numéros.",
+    "Acepto que estos datos (mi nombre, mi teléfono, mi correo y las placas) se usen para apartar mi espacio en el parqueo, dejarme entrar los días que pagué y avisarme lo necesario, según la": "J’accepte que ces données (mon nom, mon téléphone, mon courriel et les plaques) soient utilisées pour réserver ma place de parking, me laisser entrer les jours payés et m’informer du nécessaire, selon la",
     "Seguro y responsabilidad.": "Assurance et responsabilité.",
     "Sexo": "Sexe",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "Si rien n’est coché, cela reste « pas de repas ». L’hébergement et les repas sont une demande : l’organisation confirme la disponibilité et le coût par e-mail (les GM, IM et WGM les reçoivent gratuitement, comme le disent les règles).",
