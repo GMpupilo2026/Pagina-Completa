@@ -43,14 +43,7 @@
     const necesario = pendientes ? pendientes / Math.max(1, dias) : 0;
     const hechas7 = tareas.filter((t) => t.hecho && t.hecho_en && (() => { const d = diasEntre(dia(t.hecho_en), hoy); return d >= 0 && d < 7; })()).length;
     const actual = hechas7 / 7;
-    let quedarian = 0, terminaEl = null;
-    if (pendientes) {
-      quedarian = Math.max(0, pendientes - Math.floor(actual * dias));
-      if (actual > 0) {
-        const [y, m, d] = hoy.split("-").map(Number);
-        terminaEl = new Date(Date.UTC(y, m - 1, d + Math.ceil(pendientes / actual))).toISOString().slice(0, 10);
-      }
-    }
+    const quedarian = pendientes ? Math.max(0, pendientes - Math.floor(actual * dias)) : 0;
     const alcanza = !pendientes || (actual > 0 && quedarian === 0);
     let texto;
     if (!pendientes) texto = "No queda nada pendiente.";
@@ -64,7 +57,7 @@
         texto += alcanza ? "a ese ritmo se termina a tiempo." : "a ese ritmo, el día de la ronda 1 quedarían " + quedarian + " sin hacer.";
       }
     }
-    return { pendientes, dias, necesario, hechas7, actual, quedarian, terminaEl, alcanza, texto };
+    return { pendientes, dias, necesario, hechas7, actual, quedarian, alcanza, texto };
   }
 
   // «₡350 000»; en un PDF, «¢350 000». Sin decimales: son colones.
