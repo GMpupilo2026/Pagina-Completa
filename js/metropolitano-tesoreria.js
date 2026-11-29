@@ -94,13 +94,102 @@
 
   /* ---------- cada envío ---------- */
   function fila(dl, k, v) { if (v == null || v === "") return; const d = el("div"); d.append(el("dt", "text-xs text-brand-500 dark:text-brand-300", k), el("dd", "font-semibold break-words", String(v))); dl.append(d); }
+  const etiqueta = (texto) => el("p", "text-xs font-semibold uppercase tracking-wide text-brand-500 dark:text-brand-300", texto);
+  const redondear = (x) => Math.round(x * 100) / 100;
+  const enColones = (m) => m && R.METODOS[m] && R.METODOS[m].moneda === "CRC";
+
+  /* Qué está pagando cada persona, para cotejar el monto con el comprobante
+     (pedido del dueño, 29/11/2026: «que indique qué está pagando para
+     verificar si calza los montos»). Cada torneo a su precio de lista (el de
+     PayPal ya trae la comisión), el parqueo, la alimentación y el IVA, todo
+     como quedó guardado; lo que no se explica con el precio de lista (un
+     código de descuento, el recargo del 30 %, el 10 % senior) sale en su
+     propia línea con la diferencia, así el total SIEMPRE es el monto guardado
+     y nada se inventa. */
+  function conceptos(x, metodoPago) {
+    const L = [];
+    const titulado = R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
+    let lista = 0;
+    (x.torneos || []).forEach((t) => {
+      const T = R.TORNEOS[t];
+      if (!T) return;
+      const precio = titulado ? 0 : (metodoPago === "paypal" ? T.paypal : T.usd);
+      L.push([T.nombre + (titulado ? " (sin costo por título " + String(x.titulo).toUpperCase() + ")" : metodoPago === "paypal" ? " · precio de PayPal ($" + T.usd + " + comisión)" : ""), precio]);
+      lista += precio;
+    });
+    const parqueo = Number(x.parqueo_usd) || 0, comidas = Number(x.comidas_usd) || 0, iva = Number(x.iva_usd) || 0, total = Number(x.monto_usd) || 0;
+    if (parqueo > 0) { const n = (x.parqueo_dias || []).length; L.push(["Parqueo" + (n ? ", " + n + (n === 1 ? " día" : " días") : ""), parqueo]); lista += parqueo; }
+    if (comidas > 0) { L.push(["Alimentación", comidas]); lista += comidas; }
+    const diferencia = redondear(total - iva - lista);
+    if (Math.abs(diferencia) >= 0.01) {
+      const dia = x.creado ? window.HoraCR.dia(x.creado) : "";
+      L.push([x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (−" + x.descuento_pct + " %)"
+        : diferencia > 0 && dia && R.abierto(dia).recargo ? "Recargo del 30 % por inscripción tardía"
+          : diferencia < 0 ? "Descuento sobre el precio de lista (senior u otro)" : "Ajuste sobre el precio de lista", diferencia]);
+    }
+    if (iva > 0) L.push(["IVA (factura electrónica)", iva]);
+    if (!L.length) L.push([x.rol && x.rol !== "jugador" ? "Sin costo: se inscribe como " + R.rolDe(x.rol, x.sexo).toLowerCase() : "Sin costo", 0]);
+    return { lineas: L, total };
+  }
+
+  // El recuadro «Lo que debe calzar»: el monto esperado en la moneda del método,
+  // los datos del depósito y el desglose por persona.
+  function cotejo(v) {
+    const p = v.principal, crc = enColones(p.pago_metodo);
+    const caja = el("section", "rounded-xl border-2 border-accent-400 dark:border-accent-500 bg-brand-50 dark:bg-brand-950 p-4 space-y-3");
+    caja.dataset.cotejo = "";
+    caja.setAttribute("aria-label", "Lo que debe calzar con el estado de cuenta, envío " + codigo(p));
+    const arriba = el("div", "grid sm:grid-cols-2 gap-x-6 gap-y-3");
+    const esperado = el("div");
+    esperado.append(etiqueta("Debe calzar con el comprobante"));
+    const grande = el("p", "text-3xl font-bold text-brand-800 dark:text-white leading-tight", crc ? colones(v.crc) : R.dinero(v.usd));
+    grande.dataset.esperado = "";
+    esperado.append(grande, el("p", "text-sm text-brand-600 dark:text-brand-300", (crc ? "Equivale a " + R.dinero(v.usd) : "Equivale a " + colones(v.crc)) + " · " + metodo(p.pago_metodo)));
+    const dl = el("dl", "grid grid-cols-2 gap-x-4 gap-y-2 text-sm content-start");
+    fila(dl, "Fecha y hora del depósito", deposito(p));
+    fila(dl, "Referencia", p.pago_referencia || "—");
+    arriba.append(esperado, dl);
+    caja.append(arriba);
+
+    // El desglose: una tabla, con un subtítulo por persona si el envío es de varias.
+    const varias = v.personas.length > 1;
+    const tabla = el("table", "w-full text-sm");
+    tabla.append(el("caption", "sr-only", "Qué está pagando el envío " + codigo(p)));
+    const th = el("thead"), trh = el("tr");
+    [["Qué está pagando", "text-left"], ["Monto", "text-right"]].forEach(([t, a]) => { const c = el("th", a + " text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 pb-1", t); c.scope = "col"; trh.append(c); });
+    th.append(trh); tabla.append(th);
+    const tb = el("tbody");
+    const linea = (texto, usd, clase, sangria) => { const r = el("tr", "border-t border-brand-200 dark:border-brand-800 " + (clase || "")); r.append(el("td", "py-1 pr-3 break-words" + (sangria ? " pl-4" : ""), texto),el("td", "py-1 text-right whitespace-nowrap tabular-nums", (usd < 0 ? "−" : "") + R.dinero(Math.abs(usd)))); tb.append(r); };
+    v.personas.forEach((x) => {
+      if (x.estado !== "activa") {
+        if (varias) { const r = el("tr", "border-t border-brand-200 dark:border-brand-800"); r.append(el("td", "py-1 pr-3 line-through text-brand-500 dark:text-brand-300", codigo(x) + " " + nombre(x)), el("td", "py-1 text-right text-xs text-brand-500 dark:text-brand-300", "anulada, no cuenta")); tb.append(r); }
+        return;
+      }
+      const c = conceptos(x, p.pago_metodo);
+      if (varias) { const r = el("tr", "border-t border-brand-200 dark:border-brand-800"); const td = el("td", "pt-2 pb-1 font-semibold", codigo(x) + " · " + nombre(x) + " (" + R.rolDe(x.rol, x.sexo).toLowerCase() + ")"); td.colSpan = 2; r.append(td); tb.append(r); }
+      c.lineas.forEach(([t, u]) => linea(t, u, "", varias));
+      if (varias) linea("Subtotal de " + x.nombre, c.total, "font-semibold");
+    });
+    tabla.append(tb);
+    const tf = el("tfoot"), rt = el("tr", "border-t-2 border-brand-400 dark:border-brand-500 font-bold");
+    rt.append(el("td", "pt-2 pr-3", "Total del envío"), el("td", "pt-2 text-right whitespace-nowrap tabular-nums", R.dinero(v.usd) + (crc ? " = " + colones(v.crc) : "")));
+    tf.append(rt); tabla.append(tf);
+    const envolt = el("div", "overflow-x-auto"); envolt.append(tabla);
+    caja.append(envolt);
+    const notas = [];
+    if (p.pago_metodo === "paypal") notas.push("Con PayPal el precio ya trae la comisión, como dicen las bases.");
+    if (crc) notas.push("En colones se cobra al tipo de cambio de las bases: ₡" + R.TIPO_CAMBIO + " por dólar (el parqueo va exacto en colones).");
+    else if (p.pago_metodo === "dolares") notas.push("La comisión de la transferencia la cubre quien se inscribe: puede entrar un poco menos.");
+    if (notas.length) caja.append(el("p", "text-xs text-brand-600 dark:text-brand-300", notas.join(" ")));
+    return caja;
+  }
 
   function tarjeta(v) {
     const p = v.principal;
-    const art = el("article", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 space-y-3" + (v.anulado ? " opacity-60" : ""));
+    const art = el("article", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 sm:p-5 space-y-4" + (v.anulado ? " opacity-60" : ""));
     art.dataset.envio = v.clave;
     const cab = el("div", "flex flex-wrap items-start justify-between gap-2");
-    const tit = el("h2", "font-semibold text-brand-800 dark:text-white");
+    const tit = el("h2", "font-semibold text-lg text-brand-800 dark:text-white");
     tit.textContent = v.personas.map(codigo).join(", ") + " · " + (p.delegacion ? "Delegación " + p.delegacion + " (" + v.personas.length + (v.personas.length === 1 ? " persona" : " personas") + ")" : nombre(p));
     const ins = el("div", "flex flex-wrap gap-1");
     ins.append(el("span", "inline-block rounded px-2 py-0.5 text-xs font-semibold " + PAGO[v.estado].clase, "Pago: " + PAGO[v.estado].texto));
@@ -110,28 +199,26 @@
     cab.append(tit, ins);
     art.append(cab);
 
-    // El pago.
+    // Lo que debe calzar (izquierda) junto al comprobante (derecha): se cotejan de un vistazo.
+    const f = p.factura;
+    const medio = el("div", "grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] items-start");
+    medio.append(cotejo(v));
+    const arch = el("div", "flex flex-wrap lg:flex-col gap-4 items-start");
+    const tituloArchivo = codigo(p) + " " + nombre(p);
+    if (p.comprobante) { const c = el("div"); c.append(etiqueta("Comprobante"), el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Tócalo para verlo en grande")); c.append(window.Adjuntos.celda([p.comprobante], bajar, tituloArchivo, "comprobante", { ventana: true, grande: true })); arch.append(c); }
+    else arch.append(el("p", "text-sm text-brand-500 dark:text-brand-300", "Sin comprobante."));
+    if (f && f.exoneracion && f.exoneracion.documento) { const c = el("div"); c.append(etiqueta("Exoneración del IVA")); c.append(window.Adjuntos.celda([f.exoneracion.documento], bajar, tituloArchivo, "exoneracion", { ventana: true })); arch.append(c); }
+    medio.append(arch);
+    art.append(medio);
+
+    // Quién pagó.
     const dl = el("dl", "grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-sm");
-    fila(dl, "Monto", R.dinero(v.usd) + " · " + colones(v.crc));
-    if (v.iva > 0) fila(dl, "IVA incluido", R.dinero(v.iva));
-    fila(dl, "Método", metodo(p.pago_metodo));
-    fila(dl, "Fecha y hora del depósito", deposito(p));
-    fila(dl, "Referencia", p.pago_referencia || "—");
     fila(dl, "Pagó", p.delegacion ? nombre(p) + " (delegado)" : nombre(p));
     fila(dl, "Correo", p.correo);
     fila(dl, "Teléfono", p.telefono);
     fila(dl, "Se inscribió", window.HoraCR.fechaHora(p.creado));
-    const codigos = v.personas.filter((x) => x.codigo_descuento).map((x) => x.codigo_descuento + " (" + x.descuento_pct + " %, " + codigo(x) + ")");
-    if (codigos.length) fila(dl, "Códigos de descuento", codigos.join("; "));
     if (p.nota_organizacion) fila(dl, "Nota de administración", p.nota_organizacion);
     art.append(dl);
-
-    // Los archivos: el comprobante y la exoneración del IVA.
-    const arch = el("div", "flex flex-wrap gap-4 items-start");
-    if (p.comprobante) { const c = el("div"); c.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Comprobante")); c.append(window.Adjuntos.celda([p.comprobante], bajar, codigo(p) + " " + nombre(p), "comprobante")); arch.append(c); }
-    const f = p.factura;
-    if (f && f.exoneracion && f.exoneracion.documento) { const c = el("div"); c.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Documento de exoneración del IVA")); c.append(window.Adjuntos.celda([f.exoneracion.documento], bajar, codigo(p) + " " + nombre(p), "exoneracion")); arch.append(c); }
-    if (arch.childElementCount) art.append(arch);
 
     // La factura electrónica.
     if (f) {
