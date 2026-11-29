@@ -2163,8 +2163,14 @@ saber antes, para que después no diga que no sabía (si llega después de las
   después nadie entra ni sale; silencio; no se camina alrededor del estadio;
   no se entra a la cancha; se da solo el espacio y la cama, sin ropa de cama
   ni cortinas (hay que traer sábanas, almohada, cobija o saco de dormir y
-  toalla). A los invitados especiales (GM, IM y WGM) la organización les da
-  la ropa de cama; todas las demás condiciones les aplican igual.
+  toalla). **Tampoco a los invitados especiales (GM, IM y WGM)**: la
+  organización les da el hospedaje y la alimentación, pero no la ropa de cama,
+  y todas las demás condiciones les aplican igual. Al principio la página, la
+  casilla del titulado, el correo y la lista de inscritos decían que a ellos sí
+  se la daba; el 28/11/2026 el dueño lo corrigió («la organización no da la
+  ropa de cama») y se cambió en todos lados. `VERSION` se quedó en `v1`: la
+  base la escribe fija en `metropolitano_inscribir()`, y las condiciones que
+  aceptaron los demás no cambiaron.
 - **Las que se agregaron para la convivencia**, propuestas y a confirmar con
   la organización:
   - no se fuma ni se vapea en el estadio (Ley 9028), ni alcohol ni drogas;
