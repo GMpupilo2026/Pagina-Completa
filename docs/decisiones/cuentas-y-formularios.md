@@ -1691,7 +1691,8 @@ tedioso», y enseguida «pero que pida toda la información necesaria». Así qu
 se sabe o lo que se escribía dos veces. Todo es de la página
 (`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
 
-- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+- **«País donde vive» solo para quien viene de otro país** (desde el
+  29/11/2026 no se pregunta a nadie: ver «Los de otro país en un grupo»). Quien marca «De
   Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
   se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
   extranjeros que viven acá).
@@ -1721,6 +1722,42 @@ se sabe o lo que se escribía dos veces. Todo es de la página
 de la WCM, la emergencia que se manda con los datos del responsable, las dos
 aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
 confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
+
+#### Los de otro país en un grupo (29/11/2026)
+
+Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
+los jugadores que agrega [el delegado], eliminar el colocar lo de documento
+de identidad, número de documento, correo electrónico, teléfono, ya que el
+responsable de ellos para todo será el delegado».
+
+- **«País donde vive» ya no se pregunta a nadie.** `[data-caja-pais]` queda
+  siempre escondida y se manda `pais_residencia` calculado: «Costa Rica» para
+  quien marca «De Costa Rica» y, para quien viene de otro país, el de su
+  nacionalidad (el caso del extranjero que vive en otro país distinto al suyo
+  no le importa a la organización). El resumen dice solo «Nacionalidad». A
+  quien marca «De otro país», el tipo de documento pasa solo a pasaporte.
+- **En un grupo, quien viene de otro país y no es el delegado no da
+  documento, correo ni teléfono** (`sinContactoPropio()`: grupo, no
+  delegado, no acompañante sencillo, de afuera). Sus cuatro cajas llevan
+  `data-contacto-propio` y se esconden; en su lugar sale
+  `[data-nota-extranjero]`, que dice que de todo responde el delegado. La
+  página no reclama esos datos y los manda vacíos (la base los guarda NULL).
+  El delegado de otro país sí los da: es el único contacto del grupo. Su
+  contacto de emergencia ya era el delegado (ver arriba, `copiarDe`).
+- **La base lo acepta** (migración `20261129172944_metropolitano_extranjeros_grupo`):
+  `interno.metropolitano_persona()` deja pasar sin documento a quien trae
+  `origen = fuera` y no es la persona 1 del envío (en un grupo, la 1 es el
+  delegado), y `metropolitano_inscribir()` ya no exige correo y teléfono al
+  titulado invitado de otro país que viene en un grupo (su viaje lo coordina
+  el delegado; el vuelo, el tiquete y el pasaporte se siguen pidiendo). El
+  correo de los integrantes ya era opcional. Se probó en una transacción
+  deshecha: el grupo con un jugador de Guatemala sin documento ni correo
+  entra, y el delegado sin documento sigue rechazado.
+
+`verificar-metropolitano.js` lo prueba: las cajas escondidas al jugador de
+afuera y visibles a su delegado, la nota, que al revisar no se le reclame el
+documento y que vuelvan si resulta que es de Costa Rica. Se rompió a
+propósito `sinContactoPropio()` y saltaron dos comprobaciones.
 
 ### La foto con la cámara
 

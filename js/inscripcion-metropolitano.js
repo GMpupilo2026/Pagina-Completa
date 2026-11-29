@@ -195,10 +195,10 @@
           <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
           <div data-no-simple><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div data-no-simple><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
-          <div data-no-parqueo><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
-          <div><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
-          <div><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
+          <div data-no-simple data-contacto-propio><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
+          <div data-no-parqueo data-contacto-propio><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
+          <div data-contacto-propio><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
+          <div data-contacto-propio><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
             <div data-caja-tel-pais class="hidden mb-2"><label for="${id("telpais")}" class="block text-xs font-semibold mb-1">Código del país (escribe el país para buscarlo)</label><input id="${id("telpais")}" data-campo data-c="tel_pais" list="codigos-tel" maxlength="60" autocomplete="off" placeholder="Guatemala (+502)"></div>
             <input id="${id("tel")}" data-campo data-c="telefono" type="tel" maxlength="25" autocomplete="tel-national" placeholder="8888 1234"></div>
           <div data-no-simple class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
@@ -209,6 +209,8 @@
           <div><label for="${id("visita")}" class="block text-sm font-semibold mb-1">¿A qué jugador acompaña? (opcional)</label><input id="${id("visita")}" data-campo data-c="visita" maxlength="120" placeholder="Nombre del jugador"></div>
           <label data-visita-hospeda class="flex items-start gap-2 text-sm"><input type="checkbox" data-c="visita_hospeda" class="mt-1 h-4 w-4 shrink-0"> <span>Ese jugador se hospeda en el Estadio Nacional (así puedo pedir hospedaje y alimentación)</span></label>
         </div>
+        <!-- Quien viene de otro país en un grupo no da documento, correo ni teléfono: de todo responde el delegado (pedido del dueño, 29/11/2026). -->
+        <p data-paso="1" data-nota-extranjero class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Viene de otro país con el grupo: su documento, su correo y su teléfono no se piden. De todo lo suyo responde el delegado.</p>
         <p data-paso="1" data-nota-contacto class="hidden text-xs text-brand-500 dark:text-brand-300">En un grupo, el correo y el teléfono de cada integrante son opcionales: la organización le escribe al delegado.</p>
 
         <div data-paso="1" data-caja-responsable class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
@@ -413,6 +415,8 @@
     // GM, IM y WGM que juegan: la organización les da hospedaje y alimentación (las bases).
     function esTitulado() { return yo.rol() === "jugador" && !sinFide() && !!yo.elegido && R.TITULOS_GRATIS.includes(String(yo.elegido.titulo || "").toUpperCase()); }
     yo.titulado = esTitulado;
+    // De otro país en un grupo, sin ser el delegado: el delegado responde por todo (sin documento, correo ni teléfono).
+    const sinContactoPropio = () => esGrupo() && !yo.esDelegado && !esSimple() && deAfuera();
     // El invitado: ¿se queda en el Estadio Nacional? (null: todavía no responde).
     const titHospRespuesta = () => { const r = el.querySelector('input[name="' + k + '-tit-hosp"]:checked'); return r ? r.value : null; };
     const titHosp = () => esTitulado() && titHospRespuesta() === "si";
@@ -945,8 +949,15 @@
       if (emerDelegado) q("[data-emer-igual]").classList.add("hidden");
       q("[data-emer-campos]").classList.toggle("hidden", emerDelegado || emerEsResp());
       // De Costa Rica, vive en Costa Rica: no se pregunta.
-      q("[data-caja-pais]").classList.toggle("hidden", !afuera);
-      if (!afuera) c("pais_residencia").value = "Costa Rica";
+      // El país donde vive ya no se pregunta (pedido del dueño, 29/11/2026): de Costa Rica, Costa Rica;
+      // de otro país, el de su nacionalidad. Quien viene de afuera, por omisión, con pasaporte.
+      q("[data-caja-pais]").classList.add("hidden");
+      c("pais_residencia").value = afuera ? (v("nacionalidad") || "") : "Costa Rica";
+      if (afuera && c("documento_tipo").value === "cedula") c("documento_tipo").value = "pasaporte";
+      const sinPropio = sinContactoPropio();
+      el.querySelectorAll("[data-contacto-propio]").forEach((x) => x.classList.toggle("hidden", sinPropio));
+      q("[data-nota-extranjero]").classList.toggle("hidden", !sinPropio);
+      if (sinPropio) q("[data-nota-contacto]").classList.add("hidden");
       if (juega) {
         pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
@@ -1229,8 +1240,9 @@
       if (!v("nombre") || !v("apellidos")) falta(c(!v("nombre") ? "nombre" : "apellidos"), "Falta el nombre completo.");
       if (!simple && !nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
       if (!simple && !v("sexo")) falta(c("sexo"), "Falta el sexo.");
-      if (!simple && (v("nacionalidad").length < 2 || v("pais_residencia").length < 2)) falta(c("nacionalidad"), "Falta la nacionalidad o el país donde vive.");
-      if (rol !== "parqueo" && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
+      if (!simple && v("nacionalidad").length < 2) falta(c("nacionalidad"), "Falta la nacionalidad.");
+      const sinPropio = sinContactoPropio();
+      if (rol !== "parqueo" && !sinPropio && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
       // La cédula de Costa Rica tiene 9 números (1-2345-6789) y el DIMEX, 11 o 12 (pedido del dueño, 28/11/2026).
       else if (!simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
       else if (!simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
@@ -1285,17 +1297,17 @@
         if (!v("llegada") || !v("salida") || v("salida") <= v("llegada") || !v("medio") || v("vuelo").length < 3) falta(c("llegada"), "Faltan los datos del viaje: el día de llegada, el de salida, cómo llega y el vuelo, el bus o la placa.");
         if (conTiquete() && !yo.docs.tiquete) falta(q('[data-doc="tiquete"]'), "Falta la foto del tiquete (de avión o de bus).");
         if (!yo.docs.pasaporte) falta(q('[data-doc="pasaporte"]'), "Falta la foto del pasaporte.");
-        if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo")) || v("telefono").replace(/\D/g, "").length < 7) falta(c("correo"), "Faltan su correo y su teléfono, para coordinar el viaje.");
+        if (!sinPropio && (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo")) || v("telefono").replace(/\D/g, "").length < 7)) falta(c("correo"), "Faltan su correo y su teléfono, para coordinar el viaje.");
       }
       const datos = {
         rol, es_delegado: yo.esDelegado,
         sin_fide: !f, fide_id: f ? f.fideId : null, nombre_fide: f ? f.nombre : null, federacion: f ? f.fed : (rol === "jugador" ? selFed.value : null), titulo: f ? f.titulo : "",
         elo_estandar: f ? f.estandar : null, elo_rapido: f ? f.rapido : null, elo_blitz: f ? f.blitz : null,
         nombre: v("nombre"), apellidos: v("apellidos"), sexo: simple ? null : v("sexo"), nacimiento: nac,
-        nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : v("pais_residencia"),
+        nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : deAfuera() ? v("nacionalidad") : "Costa Rica",
         // Al entrenador y al acompañante solo se les pide el número: cédula de Costa Rica si lo parece, si no pasaporte.
-        documento_tipo: rol === "parqueo" ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
-        documento: rol === "parqueo" ? "" : v("documento"), correo: v("correo"), telefono: telefonoCompleto(), club: simple ? "" : v("club"),
+        documento_tipo: rol === "parqueo" || sinPropio ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
+        documento: rol === "parqueo" || sinPropio ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
         responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
         emergencia: simple ? null
@@ -1895,7 +1907,7 @@
     if (d.codigo) filas.push(["Código de descuento", d.codigo + ": " + R.textoCodigo(d.codigo_pct, d.codigo_aplica)]);
     // Del entrenador y el acompañante no se piden nacimiento, nacionalidad ni emergencia.
     if (d.nacimiento) filas.push(["Nacimiento", fechaLarga(d.nacimiento) + " (" + R.edad(d.nacimiento, R.INICIO) + " años al 26 de diciembre)"]);
-    if (d.nacionalidad) filas.push(["Nacionalidad / vive en", d.nacionalidad + " / " + d.pais_residencia]);
+    if (d.nacionalidad) filas.push(["Nacionalidad", d.nacionalidad]);
     filas.push(
       [NOMBRE_DOC[d.documento_tipo], d.documento],
       ["Contacto", [d.correo, d.telefono].filter(Boolean).join(" · ") || "Por medio del delegado"],

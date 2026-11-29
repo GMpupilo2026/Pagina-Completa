@@ -325,12 +325,12 @@ const FILAS_FIDE = [
     cierto("y la emergencia es el mismo responsable, sin escribirlo dos veces", await t1.locator('[data-c="emer_es_resp"]').isChecked()
       && await t1.locator('[data-c="emer_es_resp"]').isVisible() && !(await t1.locator('[data-c="emer_nombre"]').isVisible()));
     cierto("con la WCM de FIDE el sexo ya viene llenado", (await t1.locator('[data-c="sexo"]').inputValue()) === "f");
-    cierto("de otro país se pregunta dónde vive", await t1.locator('[data-c="pais_residencia"]').isVisible());
+    cierto("ni de otro país se pregunta dónde vive (se toma de la nacionalidad)", !(await t1.locator('[data-c="pais_residencia"]').isVisible()));
     await t1.locator('input[name="p1-clasico"][value="A"]').check();
     await t1.locator("[data-blitz]").check();
     cierto("de otro país con ID FIDE, la nacionalidad es la de su federación y no se puede cambiar", (await t1.locator('[data-c="nacionalidad"]').inputValue()) === "Costa Rica"
       && await t1.locator('[data-c="nacionalidad"]').evaluate((x) => x.readOnly) && await t1.locator("[data-nac-bloqueada]").isVisible());
-    await llenar(t1, { pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
+    await llenar(t1, { documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -484,7 +484,7 @@ const FILAS_FIDE = [
       && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
     await gm.locator('[data-c="medio"]').selectOption("");
     igual("la nacionalidad del GM de Guatemala sale de su federación en FIDE", await gm.locator('[data-c="nacionalidad"]').inputValue(), "Guatemala");
-    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
+    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", documento_tipo: "pasaporte", documento: "G1234567",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
@@ -1011,6 +1011,29 @@ const FILAS_FIDE = [
     cierto("«Empezar de nuevo» lo borra", !(await b3.p.isVisible("#borrador")) && await b3.p.evaluate(() => localStorage.getItem("metro_borrador_v1") === null)
       && (await b3.p.locator("#personas > section").count()) === 1);
     await ctxB.close();
+
+    // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
+    // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
+    const ex = await abrir(null, "?todo=1");
+    await ex.p.check('input[name="modo"][value="grupo"]');
+    await ex.p.click('[data-agregar="jugador"]');
+    const exD = tarjeta(ex.p, 0), exJ = tarjeta(ex.p, 1);
+    await exD.locator("[data-plegar]").click();   // al agregar, la del delegado se plegó
+    await exD.locator('input[name$="-origen"][value="fuera"]').check();
+    await exJ.locator('input[name$="-origen"][value="fuera"]').check();
+    const seVe = (t, sel) => t.locator(sel).evaluate((x) => x.checkVisibility());
+    cierto("al jugador de otro país en un grupo no se le piden documento, correo ni teléfono, y se le dice por qué",
+      !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]')) && !(await seVe(exJ, '[data-c="correo"]')) && !(await seVe(exJ, '[data-c="telefono"]'))
+      && await exJ.locator("[data-nota-extranjero]").isVisible() && !(await exJ.locator("[data-nota-contacto]").isVisible()));
+    cierto("al delegado de otro país, sí", await seVe(exD, '[data-c="documento"]') && await seVe(exD, '[data-c="correo"]') && await seVe(exD, '[data-c="telefono"]')
+      && !(await exD.locator("[data-nota-extranjero]").isVisible()));
+    await ex.p.click("#revisar");
+    const faltasEx = await ex.p.locator("#errores-lista li").allTextContents();
+    cierto("y al revisar no se le reclama el documento", faltasEx.some((x) => /^2./.test(x)) && !faltasEx.some((x) => /^2..*documento/.test(x))
+      && faltasEx.some((x) => /^1..*documento/.test(x)), faltasEx);
+    await exJ.locator('input[name$="-origen"][value="cr"]').check();
+    cierto("si resulta que es de Costa Rica, vuelven a pedirse", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="correo"]') && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    await ex.p.close();
 
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");
