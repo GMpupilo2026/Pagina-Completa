@@ -205,8 +205,19 @@
     medio.append(cotejo(v));
     const arch = el("div", "flex flex-wrap lg:flex-col gap-4 items-start");
     const tituloArchivo = codigo(p) + " " + nombre(p);
-    if (p.comprobante) { const c = el("div"); c.append(etiqueta("Comprobante"), el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Tócalo para verlo en grande")); c.append(window.Adjuntos.celda([p.comprobante], bajar, tituloArchivo, "comprobante", { ventana: true, grande: true })); arch.append(c); }
-    else arch.append(el("p", "text-sm text-brand-500 dark:text-brand-300", "Sin comprobante."));
+    if (p.comprobante) {
+      const c = el("div"); c.append(etiqueta("Comprobante"), el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Tócalo para verlo en grande"));
+      c.append(window.Adjuntos.celda([p.comprobante], bajar, tituloArchivo, "comprobante", { ventana: true, grande: true }));
+      if (p.comprobante_a_mano_en) c.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mt-1 max-w-[12rem]", "Adjuntado a mano por " + (p.comprobante_a_mano_por || "tesorería") + " el " + window.HoraCR.fechaHora(p.comprobante_a_mano_en).replace(/\.?$/, ".")));
+      // Cambiar la prueba de un pago ya recibido es de administración (la base lo exige igual).
+      if (soyAdmin && !v.anulado) c.append(adjuntar(v, "Cambiar el comprobante"));
+      arch.append(c);
+    } else {
+      const c = el("div", "space-y-2"); c.dataset.sinComprobante = "";
+      c.append(el("p", "text-sm text-brand-500 dark:text-brand-300", "Sin comprobante."));
+      if (!v.anulado) c.append(adjuntar(v, "Adjuntar comprobante"));
+      arch.append(c);
+    }
     if (f && f.exoneracion && f.exoneracion.documento) { const c = el("div"); c.append(etiqueta("Exoneración del IVA")); c.append(window.Adjuntos.celda([f.exoneracion.documento], bajar, tituloArchivo, "exoneracion", { ventana: true })); arch.append(c); }
     medio.append(arch);
     art.append(medio);
@@ -270,6 +281,46 @@
     if (v.revisado && v.cuando) tes.append(el("p", "w-full text-xs text-brand-500 dark:text-brand-300", "Visto bueno de " + (v.quien || "tesorería") + " el " + window.HoraCR.fechaHora(v.cuando) + "."));
     art.append(tes);
     return art;
+  }
+
+  /* Adjuntar el comprobante a mano (pedido del dueño, 29/11/2026): un pago que
+     llegó por otro lado o por WhatsApp. Se sube al bucket como lo sube el
+     formulario y metropolitano_tesoreria_comprobante() lo pone en todo el envío;
+     la base exige que sea de tesorería y que, si ya había uno, lo cambie
+     administración. El estado del pago no cambia. */
+  function adjuntar(v, texto) {
+    const caja = el("div");
+    const inp = el("input", "sr-only"); inp.type = "file"; inp.accept = "image/*,.pdf,application/pdf"; inp.dataset.adjuntarComprobante = "";
+    inp.id = "adjuntar-" + v.clave;
+    const lab = el("label", "inline-block cursor-pointer border border-accent-500 text-sm font-semibold px-3 py-1.5 rounded focus-within:ring-2 focus-within:ring-accent-400", texto);
+    lab.htmlFor = inp.id;
+    lab.setAttribute("aria-label", texto + " del envío " + codigo(v.principal) + " (foto o PDF)");
+    const est = el("p", "text-xs text-brand-500 dark:text-brand-300 mt-1"); est.setAttribute("aria-live", "polite");
+    caja.append(inp, lab, est);
+    inp.addEventListener("change", async () => {
+      const a = inp.files[0]; inp.value = "";
+      if (!a) return;
+      inp.disabled = true; est.textContent = "Subiendo «" + a.name + "»…";
+      try {
+        const listo = await window.Adjuntos.preparar(a, false);
+        const ext = (/\.([a-z0-9]+)$/.exec(listo.nombre) || [])[1];
+        if (!["jpg", "png", "webp", "pdf"].includes(ext)) throw new Error("«" + a.name + "» no es una foto ni un PDF.");
+        const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+        const ruta = "comprobante/" + id + "/" + listo.nombre;
+        const sub = await window.sb.storage.from(BUCKET).upload(ruta, listo.blob, { contentType: listo.tipo, upsert: false });
+        if (sub.error) throw new Error("No se pudo subir «" + a.name + "». Revisa la conexión e intenta de nuevo.");
+        const { data, error } = await window.sb.rpc("metropolitano_tesoreria_comprobante", { p_id: v.principal.id, p_ruta: ruta });
+        if (error) throw new Error(error.message);
+        (data || []).forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); });
+        window.Avisos.avisar("Comprobante adjuntado a " + v.personas.map(codigo).join(", ") + ".");
+        pintar();
+      } catch (e) {
+        est.textContent = "";
+        inp.disabled = false;
+        window.Avisos.avisar("No se pudo adjuntar el comprobante: " + (e.message || e), { tipo: "error" });
+      }
+    });
+    return caja;
   }
 
   async function guardar(v, revisado, nota) {
@@ -338,7 +389,8 @@
   async function cargarLista() {
     const { data, error } = await window.sb.rpc("metropolitano_tesoreria_ver");
     if (error) return;
-    soyAdmin = true;
+    // La primera vez que se sabe que es administración, las tarjetas suman «Cambiar el comprobante».
+    if (!soyAdmin) { soyAdmin = true; pintar(); }
     $("lista-tesoreria").classList.remove("hidden");
     const ul = $("tesoreria-personas"); ul.textContent = "";
     if (!data.length) ul.append(el("li", "text-sm text-brand-500 dark:text-brand-300", "Todavía no hay nadie: agrega al tesorero con su correo."));
