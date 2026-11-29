@@ -83,7 +83,7 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
   const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
-    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /La ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Trae tu ropa de cama/.test(sola[0].texto) && !/la da la organización./.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
   const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
   cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
     && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
@@ -505,8 +505,8 @@ const FILAS_FIDE = [
       && /llegada al Estadio Nacional/.test(await im.locator("[data-caja-viaje]").textContent())
       && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="medio"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
       && !(await im.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await im.locator('[data-c="provincia"]').isVisible());
-    cierto("el titulado también ve y acepta las condiciones del hospedaje, con la ropa de cama de la organización", await im.locator("[data-caja-condiciones]").isVisible()
-      && /la organización les da la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && !/Trae sábanas/.test(await im.locator("[data-condiciones-texto]").textContent()));
+    cierto("el titulado también ve y acepta las condiciones del hospedaje, y trae su ropa de cama como todos", await im.locator("[data-caja-condiciones]").isVisible()
+      && /pero no la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && /Trae sábanas/.test(await im.locator("[data-condiciones-texto]").textContent()));
     await im.locator('[data-c="acepta_hospedaje"]').check();
     await im.locator('[data-c="provincia"]').selectOption("Cartago");
     await im.locator('[data-c="canton"]').selectOption("Cartago");

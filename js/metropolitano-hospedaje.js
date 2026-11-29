@@ -43,10 +43,10 @@ window.MetropolitanoHospedaje = (function () {
       ],
       ropaTitulo: "Qué hay que traer",
       ropa: "Se da únicamente el espacio para dormir y la cama: no hay ropa de cama ni cortinas. Trae sábanas, almohada, cobija o saco de dormir, toalla y tus artículos de aseo (un antifaz ayuda a dormir).",
-      ropaTitulado: "A los invitados especiales (GM, IM y WGM) la organización les da la ropa de cama. Todas las demás condiciones les aplican igual.",
+      ropaTitulado: "Esto vale también para los invitados especiales (GM, IM y WGM): la organización les da el hospedaje, pero no la ropa de cama. Todas las demás condiciones les aplican igual.",
       cierre: "Al pedir el hospedaje se aceptan estas condiciones: después no se podrá decir que no se sabían.",
       acepto: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale, y se da solo el espacio y la cama.",
-      aceptoTitulado: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale. La ropa de cama la da la organización.",
+      aceptoTitulado: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale, y se da solo el espacio y la cama (traigo mi ropa de cama).",
     },
     en: {
       titulo: "Lodging at the Estadio Nacional",
@@ -72,10 +72,10 @@ window.MetropolitanoHospedaje = (function () {
       ],
       ropaTitulo: "What to bring",
       ropa: "Only the space to sleep and the bed are provided: there is no bedding and there are no curtains. Bring sheets, a pillow, a blanket or sleeping bag, a towel and your toiletries (an eye mask helps you sleep).",
-      ropaTitulado: "Special guests (GM, IM and WGM) receive bedding from the organisers. All the other conditions apply to them as well.",
+      ropaTitulado: "This also applies to special guests (GM, IM and WGM): the organisers provide their lodging, but not the bedding. All the other conditions apply to them as well.",
       cierre: "Asking for lodging means accepting these conditions: nobody can say afterwards that they did not know them.",
       acepto: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that, and only the space and the bed are provided.",
-      aceptoTitulado: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that. The bedding is provided by the organisers.",
+      aceptoTitulado: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that, and only the space and the bed are provided (I bring my own bedding).",
     },
     fr: {
       titulo: "Hébergement au Stade national",
@@ -101,17 +101,17 @@ window.MetropolitanoHospedaje = (function () {
       ],
       ropaTitulo: "Ce qu’il faut apporter",
       ropa: "On fournit uniquement l’espace pour dormir et le lit : il n’y a ni linge de lit ni rideaux. Apportez draps, oreiller, couverture ou sac de couchage, serviette et affaires de toilette (un masque de nuit aide à dormir).",
-      ropaTitulado: "Les invités spéciaux (GM, IM et WGM) reçoivent le linge de lit de l’organisation. Toutes les autres conditions s’appliquent à eux aussi.",
+      ropaTitulado: "Cela vaut aussi pour les invités spéciaux (GM, IM et WGM) : l’organisation leur fournit l’hébergement, mais pas le linge de lit. Toutes les autres conditions s’appliquent à eux aussi.",
       cierre: "Demander l’hébergement, c’est accepter ces conditions : personne ne pourra dire ensuite qu’il ne les connaissait pas.",
       acepto: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite, et seuls l’espace et le lit sont fournis.",
-      aceptoTitulado: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite. Le linge de lit est fourni par l’organisation.",
+      aceptoTitulado: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite, et seuls l’espace et le lit sont fournis (j’apporte mon linge de lit).",
     },
   };
 
   function el(tag, clase, texto) { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
 
   // Las condiciones en `caja`: la intro, la lista, qué traer y el cierre.
-  // `titulado`: solo cambia lo de la ropa de cama (la da la organización).
+  // `titulado`: la ropa de cama tampoco se la da la organización; se le recuerda.
   function pintar(caja, idioma, opciones) {
     const T = TX[idioma] || TX.es;
     const titulado = !!(opciones && opciones.titulado);
@@ -123,8 +123,8 @@ window.MetropolitanoHospedaje = (function () {
     }
     caja.append(ol);
     caja.append(el("p", "font-semibold mt-3", T.ropaTitulo));
-    caja.append(el("p", "", titulado ? T.ropaTitulado : T.ropa));
-    if (!titulado && !(opciones && opciones.soloUno)) caja.append(el("p", "text-sm mt-1", T.ropaTitulado));
+    caja.append(el("p", "", T.ropa));
+    if (titulado || !(opciones && opciones.soloUno)) caja.append(el("p", "text-sm mt-1", T.ropaTitulado));
     caja.append(el("p", "font-semibold mt-3", T.cierre));
   }
 

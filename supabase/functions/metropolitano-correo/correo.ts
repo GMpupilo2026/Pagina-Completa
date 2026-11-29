@@ -137,7 +137,6 @@ const botonCorregir = (enlace: string, texto: string) => enlace
 
 function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
   const hosp = filas.filter((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
-  const titul = hosp.length > 0 && hosp.every(esTitulado);
   const bloquesHtml = filas.map((x) => {
     const ronda = enlaceRonda(x);
     return `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:14px 16px;margin:0 0 12px">`
@@ -152,7 +151,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     ? `<div style="border-left:4px solid #f0b429;background:#fffbea;padding:12px 14px;margin:0 0 12px;font-size:14px;color:#243b53">`
       + `<p style="margin:0 0 4px;font-weight:bold">El hospedaje en el Estadio Nacional tiene condiciones estrictas</p>`
       + `<p style="margin:0">La puerta se cierra a las 10:30 p.m. y después nadie entra ni sale: quien llegue tarde no entra a dormir esa noche. Silencio, no se camina alrededor del estadio ni se entra a la cancha. `
-      + (titul ? "La ropa de cama la da la organización." : "Se da solo el espacio y la cama: trae sábanas, almohada, cobija o saco de dormir y toalla (no hay ropa de cama ni cortinas; a los GM, IM y WGM se la da la organización).")
+      + "Se da solo el espacio y la cama: trae sábanas, almohada, cobija o saco de dormir y toalla (no hay ropa de cama ni cortinas, tampoco para los GM, IM y WGM)."
       + ` <a href="${PAGINA}#hospedaje" style="color:#0b5cad">Todas las condiciones →</a></p></div>`
     : "";
   // El grupo de WhatsApp del torneo, lo primero del correo (lo pidió el dueño, 27/11/2026): ahí van los avisos.
@@ -174,7 +173,7 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
   const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
-    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + (titul ? "La ropa de cama la da la organización." : "Trae tu ropa de cama: no hay sábanas ni cortinas.") + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
+    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae tu ropa de cama: no hay sábanas ni cortinas." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
     "Toda la información: " + PAGINA, ...(enlace ? ["Corregir mi inscripción (guárdalo, es solo tuyo): " + enlace] : []), "Corregir algo: " + CONTACTO].join("\n");
   return { html, texto };
 }
