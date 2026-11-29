@@ -264,7 +264,7 @@ export function faltaDe(x: Fila): string[] {
 }
 
 /** El aviso de lo pendiente: la inscripción ya se aceptó (sale en la lista) y se dice qué le falta a cada persona. */
-export function correoPendientes(filas: Fila[], token?: string | null): Correo | null {
+export function correoPendientes(filas: Fila[], token?: string | null, recordatorio = false): Correo | null {
   const p = principalDe(filas);
   if (!p || !correoOk(p.correo)) return null;
   const con = filas.filter((x) => x.aceptada && faltaDe(x).length);
@@ -272,8 +272,8 @@ export function correoPendientes(filas: Fila[], token?: string | null): Correo |
   const enlace = enlaceCorregir(token);
   const quien = p.delegacion ? "de la delegación " + p.delegacion : codigoDe(p);
   const lineas = con.map((x) => codigoDe(x) + " · " + nombreDe(x) + ": falta " + faltaDe(x).map((k) => FALTA[k] || k).join(", "));
-  const asunto = "Inscripción aceptada, con algo pendiente: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
-  const intro = "Hola, " + p.nombre + ": la organización aceptó la inscripción " + quien + " y ya sale en la lista de jugadores, pero todavía falta algo:";
+  const asunto = (recordatorio ? "Recordatorio: " : "") + "Inscripción aceptada, con algo pendiente: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
+  const intro = "Hola, " + p.nombre + ": " + (recordatorio ? "te lo recordamos: " : "") + "la organización aceptó la inscripción " + quien + " y ya sale en la lista de jugadores, pero todavía falta algo:";
   const mas = (enlace ? "Complétalo con el botón de abajo (ahí subes la foto, otro comprobante o corriges los datos)" : "Responde a este correo con lo que falta")
     + ". Si ya lo mandaste, no tienes que hacer nada: la organización lo revisa.";
   const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + lineas.map((c) => `<li>${esc(c)}</li>`).join("") + `</ul>`;

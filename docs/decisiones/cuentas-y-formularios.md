@@ -3124,6 +3124,45 @@ nada no sale), el aviso al aceptar, el visto bueno en la fila, la cédula de 8
 números y el texto de los datos de quien solo parquea. Se rompieron a
 propósito el aviso, el visto bueno y la cédula, y saltaron.
 
+#### El recordatorio de lo pendiente y la misma persona dos veces
+
+Más pedidos del dueño del 28/11/2026, para el seguimiento de diciembre:
+
+- **El recordatorio de lo pendiente**: a quien se le avisó (a mano, desde
+  inscritos) que su inscripción quedó aceptada con algo pendiente, si a los 3
+  días sigue faltando, le vuelve a llegar el aviso solo, con «Recordatorio:» en
+  el asunto, **hasta 3 veces y solo antes del 26 de diciembre**. Columnas en la
+  fila de quien mandó el envío: `pendientes_aviso_en` (el último aviso; el
+  aviso a mano la pone y deja `pendientes_recordatorios` en cero) y
+  `pendientes_recordatorios`. `metropolitano_pendientes_tomar()` toma los que
+  tocan en un solo update (como los otros avisos; solo la llama la Edge
+  Function con la clave de servicio) y `metropolitano-correo` los manda en su
+  vuelta de cada 10 minutos. Si ya no falta nada, no sale.
+- **Filtros de seguimiento en inscritos** («Seguimiento»): aceptadas con algo
+  pendiente; con pago y sin visto bueno de tesorería; pago por revisar hace
+  más de 3 días.
+- **WhatsApp con un toque** en la ficha: a la persona, a su responsable y a su
+  contacto de emergencia (`wa.me`, con el +506 si el número no trae código;
+  avisa que se abre en otra pestaña).
+- **La misma persona dos veces**: `metropolitano_inscribir()` compara el
+  documento sin guiones ni espacios (con la nacionalidad) y dice con qué
+  inscripción choca («ya hay una inscripción con el documento … (MET-0045)»), o
+  que está dos veces en el mismo envío. El índice único
+  `metropolitano_un_documento_normal` compara igual (reemplazó a
+  `metropolitano_un_documento`, que comparaba el texto tal cual y dejaba pasar
+  «1-1111-1111» y «111111111»), para que dos envíos a la vez tampoco pasen.
+- **Accesibilidad**: un barrido en el navegador por los cuatro modos del
+  formulario (una persona, árbitro con comidas, grupo y solo el parqueo) no
+  encontró controles visibles sin nombre (solo el de la cámara, que está
+  escondido del lector a propósito: lo reemplaza su botón); las casillas y
+  preguntas nuevas van con su `fieldset`/`legend` o su etiqueta.
+
+`verificar-metropolitano.js`: el recordatorio en el asunto, los tres filtros y
+el WhatsApp de la ficha (se rompieron a propósito el filtro de los pagos viejos
+y el WhatsApp, y saltaron). La migración se probó en una transacción deshecha:
+el documento escrito distinto choca con su inscripción, el repetido en un grupo
+se rechaza y el recordatorio se toma una sola vez.
+
 #### El invitado elige sus comidas
 
 Pedidos del dueño (28/11/2026): «que a todos los titulados que las bases dicen

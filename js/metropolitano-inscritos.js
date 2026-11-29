@@ -32,6 +32,12 @@
   const pendientesDe = (x) => (x.pendientes || []).concat(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])
     .sort((a, b) => Object.keys(PENDIENTE).indexOf(a) - Object.keys(PENDIENTE).indexOf(b));
   const textoPendientes = (x) => pendientesDe(x).map((k) => PENDIENTE[k]).join(", ");
+  // El número para wa.me: solo cifras, con el código del país (sin código y de 8 cifras, es de Costa Rica).
+  const numeroWhatsApp = (tel) => {
+    const t = String(tel || "").trim(), d = t.replace(/\D/g, "");
+    if (d.length < 8) return null;
+    return t.startsWith("+") || d.length > 8 ? d : "506" + d;
+  };
   let filas = [];
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
@@ -53,7 +59,8 @@
   function visibles() {
     const q = $("f-texto").value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     const t = $("f-torneo").value, p = $("f-pago").value, anuladas = $("f-anuladas").checked;
-    const rol = $("f-rol").value, pub = $("f-publicidad").value, llegada = $("f-llegada").value;
+    const rol = $("f-rol").value, pub = $("f-publicidad").value, llegada = $("f-llegada").value, seg = $("f-seguimiento").value;
+    const hace3 = Date.now() - 3 * 86400000;
     return filas.filter((x) => {
       if (!anuladas && x.estado === "anulada") return false;
       if (t && !x.torneos.includes(t)) return false;
@@ -61,6 +68,10 @@
       if (rol && (rol === "delegado" ? !x.es_delegado && x.rol !== "delegado" : x.rol !== rol)) return false;
       if (pub && (pub === "si") !== !!x.acepta_publicidad) return false;
       if (llegada && (llegada === "si") !== !!x.acreditado_en) return false;
+      // El seguimiento: lo aceptado con algo pendiente, lo pagado sin el visto bueno de tesorería y los pagos que esperan.
+      if (seg === "pendientes" && !(x.aceptada && pendientesDe(x).length)) return false;
+      if (seg === "sin_tesoreria" && !(Number(x.monto_usd) > 0 && x.pago_estado !== "rechazado" && x.pago_estado !== "no_aplica" && !x.tesoreria_revisado_en)) return false;
+      if (seg === "viejos" && !(x.pago_estado === "por_revisar" && Date.parse(x.creado) < hace3)) return false;
       if (!q) return true;
       return [x.nombre, x.apellidos, x.fide_id, x.documento, x.correo, codigo(x), x.club, x.delegacion].join(" ")
         .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q);
@@ -186,6 +197,20 @@
     ];
     datos.filter(([, v]) => v).forEach(([k, v]) => { const p = document.createElement("div"); const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + ": "; const dd = document.createElement("dd"); dd.className = "inline"; dd.textContent = v; p.append(dt, dd); dl.append(p); });
     d.append(dl);
+    // WhatsApp con un toque (pedido del dueño, 28/11/2026). Un número de Costa Rica sin código lleva el +506.
+    const wa = [["a la persona", x.telefono], ["a su responsable", x.responsable && x.responsable.telefono], ["a su contacto de emergencia", x.emergencia && x.emergencia.telefono]]
+      .map(([quien, tel]) => [quien, tel, numeroWhatsApp(tel)]).filter(([, , n]) => n);
+    if (wa.length) {
+      const pw = document.createElement("p"); pw.className = "flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2";
+      wa.forEach(([quien, tel, n]) => {
+        const a = document.createElement("a"); a.href = "https://wa.me/" + n; a.target = "_blank"; a.rel = "noopener";
+        a.className = "underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+        const ic = document.createElement("span"); ic.setAttribute("aria-hidden", "true"); ic.textContent = "💬 ";
+        a.setAttribute("aria-label", "WhatsApp " + quien + ", " + tel + " (se abre en otra pestaña)");
+        a.append(ic, document.createTextNode("WhatsApp " + quien + " (" + tel + ")")); pw.append(a);
+      });
+      d.append(pw);
+    }
     // Reenviar el correo de confirmación (a la persona, o a toda su delegación).
     const re = document.createElement("button"); re.type = "button";
     re.className = "text-xs underline mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
@@ -385,7 +410,7 @@
       "Metropolitano 2026 - lista para gafetes y Pareo.csv");
   });
 
-  ["f-texto", "f-torneo", "f-pago", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"].forEach((id) => $(id).addEventListener("input", pintar));
+  ["f-texto", "f-torneo", "f-pago", "f-seguimiento", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"].forEach((id) => $(id).addEventListener("input", pintar));
 
   /* ===================== Para Swiss-Manager / chess-results ===================== */
   // Un Excel con una hoja por torneo: lo que importa Swiss-Manager (nombre como
