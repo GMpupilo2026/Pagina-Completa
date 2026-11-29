@@ -465,6 +465,11 @@ window.InscripcionMetroFR = {
     "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez le téléphone.",
     "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui du responsable.",
     "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "Un numéro de téléphone du Costa Rica a 8 chiffres : vérifiez celui d’urgence.",
+    // El invitado elige sus comidas (28/11/2026).
+    "Lo da la organización": "Offert par l’organisation",
+    "Como invitado, la alimentación no la paga": "En tant qu’invité, il ne paie pas les repas",
+    ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.": " : l’organisation les offre (petit-déjeuner, déjeuner et dîner). Cochez quand même les repas dont il aura besoin (et le plat, s’il y a un menu), pour qu’on les prépare.",
+    ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos.": " : sans hébergement, l’organisation offre le déjeuner et le dîner (pas le petit-déjeuner). Cochez quand même ceux dont il aura besoin (et le plat, s’il y a un menu), pour qu’on les prépare.",
     "Seguro y responsabilidad.": "Assurance et responsabilité.",
     "Sexo": "Sexe",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "Si rien n’est coché, cela reste « pas de repas ». L’hébergement et les repas sont une demande : l’organisation confirme la disponibilité et le coût par e-mail (les GM, IM et WGM les reçoivent gratuitement, comme le disent les règles).",
@@ -575,6 +580,8 @@ window.InscripcionMetroFR = {
   const ALCANCE = { "la inscripción": "l’inscription", "la alimentación": "les repas", "el parqueo": "le parking" };
   const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " et " : ", ") + k, "");
   window.InscripcionMetroFR.patrones = [
+    [/^Lo da la organización, del (.+?) al (.+?)(, según su viaje)?$/, (m) => "Offert par l’organisation, du " + m[1] + " au " + m[2] + (m[3] ? ", selon son voyage" : "")],
+    [/^Sin costo, la da la organización · (.+)$/, (m, t) => "Gratuit, offert par l’organisation · " + ({ "aún no lo sabe": "pas encore sûr", "no requiere": "pas nécessaire" }[m[1]] || t(m[1]))],
     [/^Lo da la organización, sin costo · (.+)$/, (m) => "Offert par l’organisation, gratuitement · " + m[1]],
     [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + " : gratuit pour " + alcance(m[2]) + "."],
     [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + " : " + m[2] + " % de réduction sur " + alcance(m[3]) + "."],

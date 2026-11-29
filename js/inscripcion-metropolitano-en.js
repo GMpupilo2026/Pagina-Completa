@@ -465,6 +465,11 @@ window.InscripcionMetroEN = {
     "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.": "A Costa Rican phone number has 8 digits: check the phone.",
     "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.": "A Costa Rican phone number has 8 digits: check the guardian's.",
     "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.": "A Costa Rican phone number has 8 digits: check the emergency one.",
+    // El invitado elige sus comidas (28/11/2026).
+    "Lo da la organización": "Provided by the organisers",
+    "Como invitado, la alimentación no la paga": "As a guest, they do not pay for meals",
+    ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.": ": the organisers provide them (breakfast, lunch and dinner). Still tick the meals they will need (and the dish, if there is a menu), so they can be prepared.",
+    ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos.": ": without lodging, the organisers provide lunch and dinner (not breakfast). Still tick the ones they will need (and the dish, if there is a menu), so they can be prepared.",
     "Seguro y responsabilidad.": "Insurance and liability.",
     "Sexo": "Sex",
     "Si no se marca ninguna, queda como «no requiere alimentación». El hospedaje y la alimentación son una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les dan sin costo, como dicen las bases).": "If none is ticked, it stays as «no meals needed». Lodging and meals are a request: the organisers confirm availability and cost by email (GM, IM and WGM get them free of charge, as the regulations say).",
@@ -575,6 +580,8 @@ window.InscripcionMetroEN = {
   const ALCANCE = { "la inscripción": "the entry", "la alimentación": "the meals", "el parqueo": "the parking" };
   const alcance = (x) => x.split(/, | y /).map((k) => ALCANCE[k] || k).reduce((a, k, i, l) => a + (i === 0 ? "" : i === l.length - 1 ? " and " : ", ") + k, "");
   window.InscripcionMetroEN.patrones = [
+    [/^Lo da la organización, del (.+?) al (.+?)(, según su viaje)?$/, (m) => "Provided by the organisers, from " + m[1] + " to " + m[2] + (m[3] ? ", according to their trip" : "")],
+    [/^Sin costo, la da la organización · (.+)$/, (m, t) => "Free, provided by the organisers · " + ({ "aún no lo sabe": "not sure yet", "no requiere": "not needed" }[m[1]] || t(m[1]))],
     [/^Lo da la organización, sin costo · (.+)$/, (m) => "Provided by the organisers, free of charge · " + m[1]],
     [/^✓ Código (\S+): sin costo en (.+)\.$/, (m) => "✓ Code " + m[1] + ": free " + alcance(m[2]).replace(/^the /, "for the ") + "."],
     [/^✓ Código (\S+): (\d+) % de descuento en (.+)\.$/, (m) => "✓ Code " + m[1] + ": " + m[2] + " % discount on " + alcance(m[3]) + "."],

@@ -289,6 +289,9 @@
           <div data-caja-alim-pregunta>
           <!-- Al árbitro la organización le da el almuerzo (pedido del dueño, 28/11/2026): se le avisa y se le
                pregunta si quiere apartar desayunos o cenas, y qué días. -->
+          <!-- Al invitado (GM, IM o WGM: las bases le dan la alimentación) no se le cobra, pero marca lo que va a
+               requerir, para preparárselo (pedido del dueño, 28/11/2026). -->
+          <p data-alim-titulado class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Como invitado, la alimentación no la paga</strong><span data-alim-titulado-detalle>: se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.</span></p>
           <p data-alim-arbitro class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Al árbitro, el almuerzo se lo da la organización</strong> todos los días del torneo, sin costo. Si quiere, también puede apartar desayunos o cenas.</p>
           <fieldset class="mt-3"><legend class="text-sm font-semibold"><span data-alim-pregunta-texto>¿Va a necesitar alimentación durante el torneo?</span>${AST}</legend>
             <div class="flex flex-wrap gap-4 mt-1">
@@ -305,9 +308,9 @@
           </fieldset>
           <p data-alim-texto-tal-vez class="text-sm font-semibold">¿Qué comidas cree que podría necesitar?${AST}</p>
           <div data-comidas-tal-vez class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2"><input type="checkbox" data-comida value="desayuno"> Desayuno</label>
-            <label data-tal-vez-almuerzo class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
-            <label class="flex items-center gap-2"><input type="checkbox" data-comida value="cena"> Cena</label></div>
+            <label data-tal-vez-comida="desayuno" class="flex items-center gap-2"><input type="checkbox" data-comida value="desayuno"> Desayuno</label>
+            <label data-tal-vez-comida="almuerzo" class="flex items-center gap-2"><input type="checkbox" data-comida value="almuerzo"> Almuerzo</label>
+            <label data-tal-vez-comida="cena" class="flex items-center gap-2"><input type="checkbox" data-comida value="cena"> Cena</label></div>
           <div data-caja-comidas class="hidden grid sm:grid-cols-2 gap-4">
             <div><label for="${id("cdes")}" class="block text-sm font-semibold mb-1">Desde${AST}</label><input id="${id("cdes")}" data-campo data-c="comidas_desde" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-26"></div>
             <div><label for="${id("chas")}" class="block text-sm font-semibold mb-1">Hasta${AST}</label><input id="${id("chas")}" data-campo data-c="comidas_hasta" type="date" min="2026-12-26" max="2027-01-03" value="2026-12-30"></div>
@@ -415,6 +418,7 @@
     const titHospRespuesta = () => { const r = el.querySelector('input[name="' + k + '-tit-hosp"]:checked'); return r ? r.value : null; };
     const titHosp = () => esTitulado() && titHospRespuesta() === "si";
     yo.titHosp = titHosp;
+    const comidaFuera = (cm) => (yo.rol() === "arbitro" && cm === "almuerzo") || (esTitulado() && titHospRespuesta() === "no" && cm === "desayuno");
     // Lleno, no se ofrece (y lo que estaba marcado se quita).
     const hospedajeLleno = () => !!(HOSPEDAJE.limite && HOSPEDAJE.lleno);
     /* El entrenador y el acompañante: solo nombre, documento, correo, teléfono,
@@ -432,7 +436,7 @@
     const hospeda = () => permiteEstadia() && !esTitulado() && !hospedajeLleno() && el.querySelector('input[name="' + k + '-hosp"]:checked').value === "si";
     // La alimentación: «si», «tal_vez», «no» o "" (sin responder). Al titulado
     // se la da la organización: no se le pregunta.
-    const alim = () => { if (esTitulado() || !permiteEstadia()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
+    const alim = () => { if (!permiteEstadia()) return "no"; const r = el.querySelector('input[name="' + k + '-alim"]:checked'); return r ? r.value : ""; };
     /* Con «Sí», la alimentación se marca día por día: cada celda es un día y un
        tiempo de comida, con el plato de ese día si esa comida tiene menú.
        `yo.celdas` guarda lo marcado (dia|comida → id del plato o ""), también
@@ -471,7 +475,7 @@
         const d = document.createElement("p"); d.className = "w-full sm:w-28 text-sm font-semibold"; d.textContent = diaCorto(dia); d.dataset.noTraducir = ""; d.lang = idioma;
         fila.append(d);
         M.COMIDAS.forEach((cm) => {
-          const kk = dia + "|" + cm, caja2 = document.createElement("div"); caja2.className = "space-y-1"; caja2.dataset.celdaComida = cm; caja2.hidden = cm === "almuerzo" && yo.rol() === "arbitro";
+          const kk = dia + "|" + cm, caja2 = document.createElement("div"); caja2.className = "space-y-1"; caja2.dataset.celdaComida = cm; caja2.hidden = comidaFuera(cm);
           const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
           const cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "h-4 w-4"; cb.dataset.celda = kk; cb.checked = yo.celdas.has(kk);
           cb.setAttribute("aria-label", nombres.comida[cm] + ", " + diaCorto(dia));
@@ -502,17 +506,23 @@
     let claveMenus = "";
     function pintarAlimentacion() {
       const M = window.MetroMenu, a = alim(), tit = esTitulado(), arb = yo.rol() === "arbitro";
-      q("[data-caja-alim-pregunta]").classList.toggle("hidden", tit);
+      q("[data-caja-alim-pregunta]").classList.remove("hidden");
+      q("[data-alim-titulado]").classList.toggle("hidden", !tit);
       // El árbitro: el almuerzo es de la organización, así que no se marca ni se cobra.
       q("[data-alim-arbitro]").classList.toggle("hidden", !arb);
       q("[data-alim-pregunta-texto]").textContent = arb ? "¿Quiere apartar desayunos o cenas?" : "¿Va a necesitar alimentación durante el torneo?";
-      if (arb) {
-        [...yo.celdas.keys()].filter((kk) => kk.endsWith("|almuerzo")).forEach((kk) => yo.celdas.delete(kk));
-        el.querySelectorAll('[data-comida][value="almuerzo"]').forEach((x) => { x.checked = false; });
-      }
-      el.querySelectorAll('[data-celda-comida="almuerzo"]').forEach((x) => { x.hidden = arb; if (arb) { const cb = x.querySelector("input"); if (cb) cb.checked = false; } });
-      q("[data-tal-vez-almuerzo]").classList.toggle("hidden", arb);
-      q("[data-caja-alim]").classList.toggle("hidden", tit || !(a === "si" || a === "tal_vez"));
+      if (tit) q("[data-alim-titulado-detalle]").textContent = titHospRespuesta() === "no" ? ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos." : ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.";
+      // Lo que no se ofrece no se marca: se borra de lo marcado y su casilla se esconde.
+      window.MetroMenu.COMIDAS.forEach((cm) => {
+        const fuera = comidaFuera(cm);
+        if (fuera) {
+          [...yo.celdas.keys()].filter((kk) => kk.endsWith("|" + cm)).forEach((kk) => yo.celdas.delete(kk));
+          el.querySelectorAll('[data-comida][value="' + cm + '"]').forEach((x) => { x.checked = false; });
+        }
+        el.querySelectorAll('[data-celda-comida="' + cm + '"]').forEach((x) => { x.hidden = fuera; if (fuera) { const cb = x.querySelector("input"); if (cb) cb.checked = false; } });
+        const tv = q('[data-tal-vez-comida="' + cm + '"]'); if (tv) tv.classList.toggle("hidden", fuera);
+      });
+      q("[data-caja-alim]").classList.toggle("hidden", !(a === "si" || a === "tal_vez"));
       q("[data-caja-dias-comida]").classList.toggle("hidden", a !== "si");
       if (a === "si") pintarDiasComida();
       q("[data-comidas-tal-vez]").classList.toggle("hidden", a !== "tal_vez");
@@ -520,7 +530,7 @@
       q("[data-caja-comidas]").classList.toggle("hidden", a !== "tal_vez" || !marcadas().length);
       const conMenu = marcadas().filter((c) => M.hay(c));
       q("[data-alim-ver]").classList.toggle("hidden", a !== "tal_vez" || !M.hayAlguno());
-      q("[data-alim-nota-menu]").classList.toggle("hidden", a !== "si" || !conMenu.length);
+      q("[data-alim-nota-menu]").classList.toggle("hidden", a !== "si" || !conMenu.length || tit);
       q("[data-alim-nota-solicitud]").classList.toggle("hidden", a !== "si" || !marcadas().some((c) => !M.hay(c)));
       q("[data-alim-nota-tal-vez]").classList.toggle("hidden", a !== "tal_vez");
       // La dieta y las alergias: de quien come con nosotros (el árbitro siempre: almuerza con la organización).
@@ -542,7 +552,7 @@
         });
       }
       // Lo plegado dice en su título qué tiene, y se abre si ya tiene algo.
-      q("[data-resumen-comidas]").textContent = tit ? "" : a === "si" ? "(Sí)" : a === "tal_vez" ? "(Aún no lo sé)" : a === "no" ? "(No)" : "(Falta responder)";
+      q("[data-resumen-comidas]").textContent = a === "si" ? "(Sí)" : a === "tal_vez" ? "(Aún no lo sé)" : a === "no" ? "(No)" : "(Falta responder)";
       if (a === "si" || a === "tal_vez") q("[data-plegable-comidas]").open = true;
     }
     const condicion = () => [...el.querySelectorAll("[data-condicion]:checked")].map((x) => x.value);
@@ -894,7 +904,7 @@
       pintarMedio();
       q("[data-lbl-llegada]").textContent = titCR ? "Día de llegada al Estadio Nacional" : "Día de llegada";
       q("[data-lbl-salida]").textContent = titCR ? "Día de salida del Estadio Nacional" : "Día de salida";
-      q("[data-caja-hosp-alim]").classList.toggle("hidden", tit || !permiteEstadia());
+      q("[data-caja-hosp-alim]").classList.toggle("hidden", !tit && !permiteEstadia());
       q("[data-caja-titulado]").classList.toggle("hidden", !tit);
       q("[data-caja-docs]").classList.toggle("hidden", !(tit && afuera));
       q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
@@ -943,8 +953,8 @@
         pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
       }
-      q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno());
-      q("[data-hosp-pregunta]").classList.toggle("hidden", hospedajeLleno());
+      q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || esTitulado());
+      q("[data-hosp-pregunta]").classList.toggle("hidden", hospedajeLleno() || esTitulado());
       if (hospedajeLleno()) el.querySelector('input[name="' + k + '-hosp"][value="no"]').checked = true;
       q("[data-caja-hosp]").classList.toggle("hidden", !hospeda());
       pintarAcompanantes();
@@ -1255,7 +1265,7 @@
           falta(q('[data-acomp="' + i + '"] input'), "Faltan los datos del acompañante " + (i + 1) + ": nombre completo, documento y fecha de nacimiento.");
         }
       });
-      if (!esTitulado() && !alim()) falta(el.querySelector('input[name="' + k + '-alim"]'), "Responde si va a necesitar alimentación durante el torneo.");
+      if (!alim()) falta(el.querySelector('input[name="' + k + '-alim"]'), "Responde si va a necesitar alimentación durante el torneo.");
       if (alim() === "si" && !celdas().length) falta(q("[data-celda]") || q("[data-caja-dias-comida]"), "Marca cada día los tiempos de comida que va a adquirir.");
       if (alim() === "tal_vez" && !marcadas().length) falta(q("[data-comida]"), "Marca qué comidas cree que podría necesitar.");
       if (marcadas().length && alim() === "tal_vez" && (!v("comidas_desde") || !v("comidas_hasta") || v("comidas_desde") > v("comidas_hasta"))) falta(c("comidas_desde"), "Revisa los días de la alimentación.");
@@ -1892,8 +1902,10 @@
     if (d.visita) filas.push(["Acompaña a", d.visita + (d.visita_hospeda ? " (se hospeda en el Estadio)" : "")]);
     if (d.responsable) filas.push(["Responsable", d.responsable.nombre + " · " + d.responsable.telefono]);
     if (d.emergencia) filas.push(["Emergencias", d.emergencia.nombre + (d.emergencia.parentesco ? " (" + d.emergencia.parentesco + ")" : "") + " · " + d.emergencia.telefono]);
-    if (p.titulado() && !p.titHosp()) filas.push(["Hospedaje", "No lo necesita: se queda en otro lado"], ["Alimentación", "Sin costo: la da la organización"]);
-    else if (p.titulado()) filas.push(["Hospedaje y alimentación", "Los da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")]);
+    if (p.titulado()) filas.push(
+      ["Hospedaje", !p.titHosp() ? "No lo necesita: se queda en otro lado"
+        : "Lo da la organización" + (d.viaje && d.viaje.llegada ? ", del " + fechaLarga(d.viaje.llegada) + " al " + fechaLarga(d.viaje.salida) + (p.deAfuera() ? ", según su viaje" : "") : "")],
+      ["Alimentación", "Sin costo, la da la organización · " + (d.comidas.length ? porDiaTexto(d.comidas_dias) + (d.dieta ? " · " + d.dieta : "") : d.tal_vez ? "aún no lo sabe" : "no requiere")]);
     else filas.push(
       ["Hospedaje", d.hospedaje ? "Del " + fechaLarga(d.hospedaje_desde) + " al " + fechaLarga(d.hospedaje_hasta) + ", en habitación compartida "
         + (d.habitacion === "compartida" ? "con su familia, su delegación o sus acompañantes" : "con quien asigne la organización")
