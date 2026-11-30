@@ -99,7 +99,10 @@ function cliente(yo) {
     },
     metropolitano_equipo_buscar({ p_texto }) {
       if (!admin(YO)) return mal("Solo administración arma el equipo del Metropolitano.");
-      return bien([{ persona_id: "m-1", nombre: "Maria Herrera", rol: "profesor" }].filter((x) => x.nombre.toLowerCase().includes(p_texto.toLowerCase())));
+      // Cualquier cuenta, por nombre o correo (un voluntario puede ser alumno).
+      return bien([{ persona_id: "m-1", nombre: "Maria Herrera", rol: "profesor", correo: "maria@ejemplo.com" },
+        { persona_id: "v-1", nombre: "Mario Voluntario", rol: "alumno", correo: "mario.vol@ejemplo.com" }]
+        .filter((x) => (x.nombre + " " + x.correo).toLowerCase().includes(p_texto.toLowerCase())));
     },
     metropolitano_equipo_fijar({ p_persona, p_coordina }) {
       if (!admin(YO)) return mal("Solo administración arma el equipo del Metropolitano.");
@@ -452,7 +455,11 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   await p.waitForFunction(() => /Contratar ambulancia a llamado/.test(document.getElementById("lista").textContent));
   igual("la tarea nueva aparece en su sección", await p.locator("#lista details").count(), 3);
   await p.fill("#buscar-persona", "mar");
-  await p.locator("#encontrados button", { hasText: "Agregar" }).click();
+  await p.waitForFunction(() => document.querySelectorAll("#encontrados li").length === 2);
+  const enc = await p.textContent("#encontrados");
+  igual("el buscador encuentra también a un voluntario con cuenta de alumno, con su rol y su correo",
+    [/Mario Voluntario \(alumno · mario\.vol@ejemplo\.com\)/.test(enc), /Maria Herrera \(profesor · maria@ejemplo\.com\)/.test(enc)], [true, true]);
+  await p.locator("#encontrados li", { hasText: "Maria Herrera" }).locator("button", { hasText: "Agregar" }).click();
   await p.waitForFunction(() => /Maria Herrera/.test(document.getElementById("equipo").textContent));
   igual("agregar a María la suma al equipo", (await p.textContent("#equipo")).includes("Maria Herrera"), true);
   igual("ve el enlace a la lista de inscritos", await seVe(p, "#inscritos-enlace"), true);

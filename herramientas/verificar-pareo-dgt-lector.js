@@ -629,6 +629,9 @@ async function pruebaSala(browser) {
   await p.fill("#directo-tableros tr:nth-child(2) input[aria-label^='Mesa']", "2");
   await p.selectOption("#directo-tableros tr:nth-child(2) select[aria-label^='Categoría']", "111");
   await ventana.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length === 2, null, { timeout: 10000 });
+  // La tarjeta aparece antes que su reloj y su aviso: se espera a que esté
+  // completa (en una máquina lenta, leerla enseguida la encontraba a medias).
+  await ventana.waitForFunction(() => { const a = document.querySelectorAll("#sala-mesas article")[1]; return a && a.querySelector(".aviso").textContent.trim() !== ""; }, null, { timeout: 10000 }).catch(() => {});
   const t2 = (await tarjeta())[1];
   // Su partida de la ronda empieza de cero: espera la posición inicial.
   cierto("al darle mesa a otro tablero aparece solo, en su orden, y dice que cayó la bandera",

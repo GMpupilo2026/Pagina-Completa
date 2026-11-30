@@ -2080,6 +2080,17 @@ todo». `metropolitano-guarda.html` es la mesa:
   un formulario de la tarjeta: se le borraría lo escrito), y se pide solo lo
   guardado más lo de hoy, de mil en mil. «Lo que sigue guardado» va por número
   de bolsa, como los estantes, para revisarlo antes de cerrar la bodega.
+- **La mesa la puede atender un voluntario** (pedido del dueño, 30/11/2026:
+  «Es un voluntario, amplía el buscador»). El buscador para agregar a alguien
+  al equipo (`metropolitano_equipo_buscar`, solo de administración) encuentra
+  cualquier cuenta —alumno, árbitro, profesor— por su nombre o su correo, y
+  muestra el rol y el correo para no confundir a dos personas con el mismo
+  nombre. Antes solo encontraba cuentas de profesor. Como un voluntario puede
+  tener cuenta de alumno y sin paquete, `js/acceso-vigente.js` no tapa ni la
+  guarda ni la organización (`FUERA_DE_LA_ACADEMIA`, como la tesorería): quién
+  entra lo decide la base (`metropolitano_en_equipo()`). Estar en el equipo
+  deja ver la checklist de la organización y la guarda, nada más de la
+  Academia: el resto de las páginas se le sigue tapando sin paquete.
 - **El QR se lee con `js/metropolitano-lector-qr.js`**, la misma copia que usa
   la acreditación (antes estaba dentro de `js/metropolitano-acreditacion.js`):
   el día que cambie el QR del gafete, las dos mesas siguen encontrando a la
