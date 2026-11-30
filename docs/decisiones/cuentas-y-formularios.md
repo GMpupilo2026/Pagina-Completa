@@ -3118,6 +3118,46 @@ deshecha: con un espacio por día, el 27 y el 28 se llenaron y los demás no;
 la primera placa entró, la misma volvió a entrar y la otra recibió «Ya ingresó
 ese cupo hoy». Se rompió a propósito el bloqueo del día lleno, y saltó.
 
+#### El control de acceso vehicular
+
+Pedido del dueño (29/11/2026), desde los inscritos del Metropolitano: «crear
+otra página para control de acceso vehicular, que se pueda ver rápidamente
+quiénes tienen derecho a ingresar y seleccionar para saber que no ingresa 2
+veces». En la acreditación ya se podía anotar la entrada al parqueo, pero
+buscando a una persona a la vez: en el portón hace falta la LISTA del día.
+
+- `metropolitano-parqueo.html` (`js/metropolitano-parqueo.js`), para
+  administración y el equipo organizador (`interno.metropolitano_en_equipo()`,
+  como la guarda de dispositivos; pedido del dueño del mismo 29/11: «que
+  también la pueda usar el equipo organizador»). La migración
+  `metropolitano_parqueo_equipo` abrió al equipo la lectura de
+  `metropolitano_parqueo_entradas` y `metropolitano_parqueo_entrada`, y le da
+  la lista con `metropolitano_parqueo_lista`: el equipo no lee las
+  inscripciones, así que la función devuelve solo lo del portón (nombre,
+  código, rol, delegación, placas, días y si el pago está verificado, sí o
+  no; ni el estado del pago ni el monto). Quién entra a la página lo dice esa
+  función (42501 → el candado), no `is_admin`. Elegir OTRO día al anotar
+  (`p_dia`, para probar) sigue siendo solo de administración: el equipo anota
+  siempre hoy. Cuelga de la organización (las migas y el enlace de
+  `metropolitano-organizacion.html`), no de los inscritos, que el equipo no
+  abre.
+- **Tiene derecho** quien apartó ese día y tiene el pago verificado: la misma
+  regla de la base. La pantalla solo la pinta; quien decide al anotar es la
+  base.
+- La lista del día elegido va ordenada por placa, con «Faltan» (por defecto),
+  «Ya entraron» y «Todos». «Entra» va por placa (dos placas, un espacio): la
+  base no anota dos veces el mismo espacio el mismo día (la clave primaria) y,
+  si ya entró con la otra placa, contesta «ya ingresó ese cupo».
+- Lo que se busca y NO tiene derecho (pago por revisar, otro día, placa sin
+  parqueo) sale arriba y en rojo, con el motivo escrito: que no se le pase al
+  portón.
+- La base anota siempre en el día de hoy (hora de Costa Rica): los otros días
+  se miran, sin botones.
+- Los inscritos llevan a esta página y a la guarda de dispositivos.
+
+Verificador: `verificar-metropolitano-parqueo.js` (con el reloj de la página
+puesto el 27/12/2026).
+
 #### La factura de quien está exonerado del IVA
 
 Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está
