@@ -498,8 +498,12 @@
      «Los seminarios de arbitraje» en docs/decisiones/permisos-y-roles.md. Y la
      tesorería del Metropolitano (metropolitano-tesoreria.html: la ve quien está
      en metropolitano_tesoreria, aunque su cuenta no tenga paquete; ver «La
-     página de tesorería» en docs/decisiones/cuentas-y-formularios.md). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html"]);
+     página de tesorería» en docs/decisiones/cuentas-y-formularios.md). Y la
+     organización y la guarda de dispositivos del Metropolitano
+     (metropolitano-organizacion.html y metropolitano-guarda.html: las ve quien
+     está en metropolitano_equipo, que puede ser un voluntario con cuenta de
+     alumno y sin paquete; ver «La guarda de dispositivos»). */
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");

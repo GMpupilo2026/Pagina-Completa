@@ -27,6 +27,8 @@
  *   node herramientas/verificar-metropolitano-guarda.js   (con el sitio en BASE_URL o en el 8777)
  */
 "use strict";
+const fs = require("fs");
+const path = require("path");
 const { chromium } = require("./lib/playwright-con-sesion");
 
 const BASE = process.env.BASE_URL || "http://localhost:8777";
@@ -41,6 +43,15 @@ const PERSONAS = [
   persona({ id: "a3", numero: 42, codigo: "MET-0042", rol: "jugador", sexo: "m", nombre: "Juan", apellidos: "Solís <b>Rojas</b>", nombre_fide: "Solis Rojas, Juan", torneos: ["U14"], menor: true, responsable: { nombre: "Marta Rojas", telefono: "8888-1111" } }),
 ];
 const AHORA = () => new Date().toISOString();
+
+/* La guarda (y la organización) deciden su acceso en la base: quien está en el
+   equipo puede ser un voluntario con cuenta de alumno y sin paquete, así que
+   js/acceso-vigente.js no las tapa. */
+{
+  const av = fs.readFileSync(path.join(__dirname, "..", "js", "acceso-vigente.js"), "utf8");
+  const fuera = (/FUERA_DE_LA_ACADEMIA = new Set\(\[([^\]]*)\]/.exec(av) || [])[1] || "";
+  cierto("acceso-vigente.js no tapa la guarda ni la organización (un voluntario sin paquete)", /"metropolitano-guarda\.html"/.test(fuera) && /"metropolitano-organizacion\.html"/.test(fuera), fuera);
+}
 
 (async () => {
   const nav = await chromium.launch();
@@ -207,7 +218,7 @@ const AHORA = () => new Date().toISOString();
     await p.fill("#fichas-desde", "1"); await p.fill("#fichas-hasta", "20");
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#fichas-bajar")]);
     const ruta = await descarga.path();
-    const pdf = require("fs").readFileSync(ruta, "latin1");
+    const pdf = fs.readFileSync(ruta, "latin1");
     cierto("baja un PDF con 2 páginas (16 + 4 fichas)", pdf.startsWith("%PDF") && (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length === 2 && /fichas de la guarda 1-20\.pdf$/.test(descarga.suggestedFilename()), descarga.suggestedFilename());
     await p.fill("#fichas-hasta", "900");
     await p.click("#fichas-bajar");

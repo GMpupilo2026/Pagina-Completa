@@ -750,10 +750,15 @@
     const { data, error } = await window.sb.rpc("metropolitano_equipo_buscar", { p_texto: q });
     if (error) { ul.append(el("li", "mo-det", error.message)); return; }
     const fuera = (data || []).filter((p) => !(gente[p.persona_id] && gente[p.persona_id].en_equipo));
-    if (!fuera.length) { ul.append(el("li", "mo-det", "No hay más cuentas de profesor con ese nombre.")); return; }
+    if (!fuera.length) { ul.append(el("li", "mo-det", "No hay más cuentas con ese nombre o ese correo.")); return; }
     fuera.forEach((p) => {
       const li = el("li");
       li.append(el("span", null, p.nombre));
+      // El rol y el correo: para no confundir a dos personas con el mismo nombre
+      // (un voluntario puede tener cuenta de alumno).
+      const rol = { alumno: "alumno", profesor: "profesor", coordinador: "coordinador", admin: "administración", arbitro: "árbitro" }[p.rol] || p.rol;
+      const extra = [rol, p.correo].filter(Boolean).join(" · ");
+      if (extra) li.append(el("span", "mo-det", " (" + extra + ")"));
       li.append(boton("Agregar", null, async () => {
         if (await llamar("metropolitano_equipo_fijar", { p_persona: p.persona_id, p_coordina: false }, p.nombre + " ya es del equipo.")) {
           $("buscar-persona").value = ""; ul.textContent = "";
