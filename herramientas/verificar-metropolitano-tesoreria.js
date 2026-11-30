@@ -51,7 +51,7 @@ const FILAS = [
     factura: { tipo: "juridica", identificacion: "3002291916", nombre: "Club Heredia", correo: "facturas@club.cr", provincia: "Heredia", canton: "Heredia", distrito: "Heredia", senas: "Frente al parque" } }),
   Object.assign({}, base, { id: "a2", numero: 13, grupo: "g1", delegacion: "Club <b>Heredia</b>", es_delegado: false, rol: "jugador", sexo: "f", nombre: "Andrea", apellidos: "Mora Solís",
     documento: "1-1111-2222", correo: null, telefono: null, monto_usd: 45, monto_crc: 20700, pago_metodo: "dolares", pago_referencia: "BCR-998877", pago_fecha: "2026-11-27", pago_hora: "14:30:00",
-    pago_estado: "por_revisar", comprobante: null, parqueo: true, parqueo_dias: ["2026-12-26", "2026-12-27"], parqueo_usd: 6.52, codigo_descuento: "MET-ABCD-EFGH", descuento_pct: 20 }),
+    pago_estado: "por_revisar", comprobante: null, parqueo: true, parqueo_dias: ["2026-12-26", "2026-12-27"], parqueo_usd: 6.52, placa: "BCD123", placa2: "MOT456", codigo_descuento: "MET-ABCD-EFGH", descuento_pct: 20 }),
   Object.assign({}, base, { id: "b1", numero: 14, grupo: null, delegacion: null, es_delegado: false, rol: "jugador", sexo: "f", nombre: "Ana", apellidos: "Quesada", documento: "2-2222-3333", torneos: ["B"],
     correo: "ana@ejemplo.com", telefono: "+506 8888 1111", monto_usd: 45, monto_crc: 20700, pago_metodo: "sinpe", pago_referencia: "SINPE 5544", pago_fecha: "2026-11-26", pago_hora: "09:05:00",
     pago_estado: "verificado", comprobante: "comprobante/12345678/sinpe.png", tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_revisado_por: "Tesorero FCA" }),
@@ -167,6 +167,8 @@ const FILAS = [
     const xlsx = fs.readFileSync(await xl.path()).toString("utf8");
     cierto("el Excel trae una fila por persona con la fecha y la hora del depósito y el visto bueno", xl.suggestedFilename() === "Metropolitano 2026 - pagos para tesorería.xlsx"
       && /Hora del depósito/.test(xlsx) && /14:30/.test(xlsx) && /Mora Solís/.test(xlsx) && /BCR-998877/.test(xlsx), xl.suggestedFilename());
+    cierto("el Excel trae los días de parqueo pagados", /Días de parqueo/.test(xlsx) && /pagó 2 días: .*26.* y .*27/.test(xlsx), "sin la columna de días de parqueo");
+    cierto("el Excel trae las placas del parqueo", /Placas/.test(xlsx) && /BCD123 o MOT456/.test(xlsx), "sin la columna de placas");
     // El .zip de los comprobantes.
     const [zp] = await Promise.all([t.waitForEvent("download"), t.click("#bajar-zip")]);
     const zb = fs.readFileSync(await zp.path());
