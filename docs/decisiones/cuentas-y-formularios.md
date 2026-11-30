@@ -3550,7 +3550,9 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   persona con parqueo de los envíos que se ven: su código, el del envío, qué
   días pagó y cuánto. Así se cotejan los días con el comprobante sin abrir la
   página. El Excel de pagos trae lo mismo en la columna «Días de parqueo»
-  (el texto sale de una sola función, `textoDias()`).
+  (el texto sale de una sola función, `textoDias()`). Al lado, «Placas» (la primera y la segunda,
+  que comparten un espacio): `metropolitano_tesoreria_pagos()` devuelve
+  `placa` y `placa2` desde el 30/11.
 - **Tesorería corrige a mano los datos del cobro** (pedido del dueño,
   29/11/2026: «que pueda cambiar manual datos de cobros»). El caso: un envío
   con un código del 100 % («Sin costo», $0.00) que igual pagó por SINPE, o un

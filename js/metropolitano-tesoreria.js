@@ -433,7 +433,7 @@
   }
   // Un Excel con una fila por persona: el pago de su envío y su detalle.
   $("bajar-excel").addEventListener("click", () => {
-    const cab = ["Código", "Envío", "Estado de la inscripción", "Delegación", "Apellidos", "Nombre", "Rol", "Documento", "Correo", "Teléfono", "Torneos", "Parqueo USD", "Días de parqueo", "Alimentación USD",
+    const cab = ["Código", "Envío", "Estado de la inscripción", "Delegación", "Apellidos", "Nombre", "Rol", "Documento", "Correo", "Teléfono", "Torneos", "Parqueo USD", "Días de parqueo", "Placas", "Alimentación USD",
       "Monto USD", "Monto CRC", "IVA USD", "Código de descuento", "Descuento %", "Método", "Referencia", "Fecha del depósito", "Hora del depósito", "Estado del pago",
       "Factura: identificación", "Factura: nombre", "Factura: correo", "Exoneración del IVA", "Nota de administración", "Visto bueno de tesorería", "Nota de tesorería", "Se inscribió"];
     const cuerpo = [];
@@ -442,7 +442,7 @@
       cuerpo.push([codigo(x), codigo(v.principal), x.estado, x.delegacion || "", x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.documento || "", x.correo || "", x.telefono || "",
         (x.torneos || []).join(", "), window.TablaExcel.numero(Number(x.parqueo_usd) || 0),
         // Los días de parqueo pagados (pedido del dueño, 29/11/2026), en el mismo texto que el .zip.
-        x.parqueo ? textoDias(x) : "", window.TablaExcel.numero(Number(x.comidas_usd) || 0),
+        x.parqueo ? textoDias(x) : "", x.parqueo ? [x.placa, x.placa2].filter(Boolean).join(" o ") : "", window.TablaExcel.numero(Number(x.comidas_usd) || 0),
         window.TablaExcel.numero(Number(x.monto_usd) || 0), window.TablaExcel.numero(Number(x.monto_crc) || 0), window.TablaExcel.numero(Number(x.iva_usd) || 0),
         x.codigo_descuento || "", x.descuento_pct || "", metodo(v.principal.pago_metodo), v.principal.pago_referencia || "", v.principal.pago_fecha || "",
         v.principal.pago_hora ? String(v.principal.pago_hora).slice(0, 5) : "", PAGO[x.pago_estado].texto,
