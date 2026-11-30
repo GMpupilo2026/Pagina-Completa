@@ -39,6 +39,7 @@
     return t.startsWith("+") || d.length > 8 ? d : "506" + d;
   };
   let filas = [];
+  let yo = null;
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const bajar = async (ruta) => { const { data, error } = await window.sb.storage.from(BUCKET).download(ruta); if (error) throw error; return data; };
@@ -109,7 +110,7 @@
       { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje },
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
-      { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") },
+      { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
       { k: "Correos que no salieron", f: (x) => !x.confirmacion_en && !!x.confirmacion_error, det: (x) => x.confirmacion_error },
       { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
       { k: "Menores de edad", f: (x) => R.edad(x.nacimiento, R.INICIO) < 18, det: (x) => R.edad(x.nacimiento, R.INICIO) + " años" },
@@ -360,7 +361,9 @@
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
       const archivos = document.createElement("div"); archivos.className = "flex gap-2";
       archivos.append(window.Adjuntos.celda([x.foto], bajar, x.nombre + " " + x.apellidos, "foto"));
-      if (x.comprobante) archivos.append(window.Adjuntos.celda([x.comprobante], bajar, x.nombre + " " + x.apellidos, "comprobante"));
+      // Todos los comprobantes (si pagaron por separado, son varios) y el botón para agregar otro.
+      const comp = window.MetropolitanoComprobante, rutasComp = comp.rutas(x);
+      if (rutasComp.length) archivos.append(window.Adjuntos.celda(rutasComp, bajar, x.nombre + " " + x.apellidos, "comprobante"));
       // Los titulados de afuera: la foto del tiquete aéreo y la del pasaporte.
       if (x.tiquete) archivos.append(window.Adjuntos.celda([x.tiquete], bajar, x.nombre + " " + x.apellidos, "tiquete"));
       if (x.pasaporte) archivos.append(window.Adjuntos.celda([x.pasaporte], bajar, x.nombre + " " + x.apellidos, "pasaporte"));
@@ -368,7 +371,14 @@
       if (x.factura && x.factura.exoneracion && x.factura.exoneracion.documento) archivos.append(window.Adjuntos.celda([x.factura.exoneracion.documento], bajar, x.nombre + " " + x.apellidos, "exoneración"));
       const gaf = document.createElement("button"); gaf.type = "button"; gaf.className = "text-xs underline mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
       gaf.textContent = "⬇ Gafete (PDF)"; gaf.addEventListener("click", () => gafete(x, gaf));
-      celda(tr, [archivos, gaf]);
+      const masComp = [];
+      if (x.estado !== "anulada") {
+        const o = { id: x.id, clave: x.id, etiqueta: codigo(x), yo, admin: true, hayOtro: !!rutasComp.length,
+          listo: (data) => { data.forEach((d) => { const y = filas.find((z) => z.id === d.id); if (y) Object.assign(y, d); }); pintar(); } };
+        if (comp.extras(x).length || x.comprobante_a_mano_en) masComp.push(comp.detalle(x, o));
+        masComp.push(comp.boton(Object.assign({ texto: rutasComp.length ? "+ Otro comprobante" : "+ Comprobante" }, o)));
+      }
+      celda(tr, [archivos, ...masComp, gaf]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
     });
@@ -693,6 +703,9 @@
 
   /* ===================== El hospedaje: camas por noche ===================== */
   const diaCorto = (d) => window.HoraCR.fecha(d, { day: "numeric", month: "short", weekday: "short" });
+  // Los días de parqueo que pagó, para el cuadro «Con parqueo» (pedido del dueño, 29/11/2026).
+  const diasParqueo = (x) => { const d = x.parqueo_dias || []; return !d.length ? "sin días pagados"
+    : "pagó " + (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.slice().sort().map(diaCorto)); };
   function pintarHospedaje(d) {
     $("hosp-camas").value = d.camas == null ? "" : d.camas;
     const noches = (d.noches || []).filter((n) => n.ocupadas > 0 || (n.noche >= "2026-12-25" && n.noche <= "2026-12-29"));
@@ -827,6 +840,7 @@
     const { data } = await window.sb.auth.getSession();
     const session = data.session;
     if (!session) { window.location.href = "login.html"; return; }
+    yo = session.user.id;
     const { data: perfil } = await window.sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
     $("loading").classList.add("hidden");
     if (!perfil || !perfil.is_admin) { $("denegado").classList.remove("hidden"); return; }

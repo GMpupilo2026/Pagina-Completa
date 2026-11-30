@@ -24,6 +24,7 @@
   const $ = (id) => document.getElementById(id);
   const R = window.MetropolitanoReglas;
   const BUCKET = "metropolitano-2026";
+  const MC = window.MetropolitanoComprobante;
   const PAGO = {
     por_revisar: { texto: "Por revisar", clase: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100" },
     verificado: { texto: "Verificado", clase: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100" },
@@ -33,6 +34,7 @@
   const DOC = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" };
   let filas = [];
   let soyAdmin = false;
+  let yo = null;
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const nombre = (x) => x.nombre + " " + x.apellidos;
@@ -209,11 +211,14 @@
     const arch = el("div", "flex flex-wrap lg:flex-col gap-4 items-start");
     const tituloArchivo = codigo(p) + " " + nombre(p);
     if (p.comprobante) {
-      const c = el("div"); c.append(etiqueta("Comprobante"), el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Tócalo para verlo en grande"));
-      c.append(window.Adjuntos.celda([p.comprobante], bajar, tituloArchivo, "comprobante", { ventana: true, grande: true }));
-      if (p.comprobante_a_mano_en) c.append(el("p", "text-xs text-brand-500 dark:text-brand-300 mt-1 max-w-[12rem]", "Adjuntado a mano por " + (p.comprobante_a_mano_por || "tesorería") + " el " + window.HoraCR.fechaHora(p.comprobante_a_mano_en).replace(/\.?$/, ".")));
-      // Cambiar la prueba de un pago ya recibido es de administración (la base lo exige igual).
-      if (soyAdmin && !v.anulado) c.append(adjuntar(v, "Cambiar el comprobante"));
+      const todos = MC.rutas(p);
+      const c = el("div", "space-y-2"); c.dataset.comprobantes = "";
+      c.append(etiqueta(todos.length === 1 ? "Comprobante" : todos.length + " comprobantes"), el("p", "text-xs text-brand-500 dark:text-brand-300 mb-1", "Tócalo para verlo en grande"));
+      c.append(window.Adjuntos.celda(todos, bajar, tituloArchivo, "comprobante", { ventana: true, grande: true }));
+      c.append(MC.detalle(p, comun(v)));
+      // Si pagaron por separado, se agrega otro; cambiar el primero es de administración (la base lo exige igual).
+      if (!v.anulado) c.append(adjuntar(v, "Agregar otro comprobante"));
+      if (soyAdmin && !v.anulado) c.append(adjuntar(v, "Cambiar el primer comprobante", true));
       arch.append(c);
     } else {
       const c = el("div", "space-y-2"); c.dataset.sinComprobante = "";
@@ -289,44 +294,16 @@
     return art;
   }
 
-  /* Adjuntar el comprobante a mano (pedido del dueño, 29/11/2026): un pago que
-     llegó por otro lado o por WhatsApp. Se sube al bucket como lo sube el
-     formulario y metropolitano_tesoreria_comprobante() lo pone en todo el envío;
-     la base exige que sea de tesorería y que, si ya había uno, lo cambie
-     administración. El estado del pago no cambia. */
-  function adjuntar(v, texto) {
-    const caja = el("div");
-    const inp = el("input", "sr-only"); inp.type = "file"; inp.accept = "image/*,.pdf,application/pdf"; inp.dataset.adjuntarComprobante = "";
-    inp.id = "adjuntar-" + v.clave;
-    const lab = el("label", "inline-block cursor-pointer border border-accent-500 text-sm font-semibold px-3 py-1.5 rounded focus-within:ring-2 focus-within:ring-accent-400", texto);
-    lab.htmlFor = inp.id;
-    lab.setAttribute("aria-label", texto + " del envío " + codigo(v.principal) + " (foto o PDF)");
-    const est = el("p", "text-xs text-brand-500 dark:text-brand-300 mt-1"); est.setAttribute("aria-live", "polite");
-    caja.append(inp, lab, est);
-    inp.addEventListener("change", async () => {
-      const a = inp.files[0]; inp.value = "";
-      if (!a) return;
-      inp.disabled = true; est.textContent = "Subiendo «" + a.name + "»…";
-      try {
-        const listo = await window.Adjuntos.preparar(a, false);
-        const ext = (/\.([a-z0-9]+)$/.exec(listo.nombre) || [])[1];
-        if (!["jpg", "png", "webp", "pdf"].includes(ext)) throw new Error("«" + a.name + "» no es una foto ni un PDF.");
-        const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
-        const ruta = "comprobante/" + id + "/" + listo.nombre;
-        const sub = await window.sb.storage.from(BUCKET).upload(ruta, listo.blob, { contentType: listo.tipo, upsert: false });
-        if (sub.error) throw new Error("No se pudo subir «" + a.name + "». Revisa la conexión e intenta de nuevo.");
-        const { data, error } = await window.sb.rpc("metropolitano_tesoreria_comprobante", { p_id: v.principal.id, p_ruta: ruta });
-        if (error) throw new Error(error.message);
-        (data || []).forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); });
-        window.Avisos.avisar("Comprobante adjuntado a " + v.personas.map(codigo).join(", ") + ".");
-        pintar();
-      } catch (e) {
-        est.textContent = "";
-        inp.disabled = false;
-        window.Avisos.avisar("No se pudo adjuntar el comprobante: " + (e.message || e), { tipo: "error" });
-      }
-    });
-    return caja;
+  /* Adjuntar el comprobante a mano o agregar otro (pedidos del dueño, 29/11/2026):
+     un pago que llegó por otro lado o por WhatsApp, o que se pagó por
+     separado. El botón y las reglas están en js/metropolitano-comprobante.js
+     (una sola copia con la lista de administración). El estado del pago no cambia. */
+  const comun = (v) => ({
+    id: v.principal.id, clave: v.clave, etiqueta: "el envío " + codigo(v.principal), yo, admin: soyAdmin, hayOtro: !!v.principal.comprobante,
+    listo: (data) => { data.forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); }); pintar(); },
+  });
+  function adjuntar(v, texto, reemplazar) {
+    return MC.boton(Object.assign(comun(v), { texto, reemplazar: !!reemplazar }));
   }
 
   /* Cambiar el estado del pago de todo el envío: metropolitano_tesoreria_pago()
@@ -412,17 +389,17 @@
   // Todos los comprobantes (de los envíos que se ven) en un .zip, cada uno con el código y el nombre.
   $("bajar-zip").addEventListener("click", async () => {
     const b = $("bajar-zip"), antes = b.textContent;
-    const lista = filtrados().filter((v) => v.principal.comprobante);
+    const lista = filtrados().flatMap((v) => MC.rutas(v.principal).map((ruta, i, t) => ({ p: v.principal, ruta, n: t.length > 1 ? " " + (i + 1) : "" })));
     if (!lista.length) { window.Avisos.avisar("No hay comprobantes en los envíos que se ven."); return; }
     b.disabled = true;
     const partes = [];
     try {
       for (let i = 0; i < lista.length; i++) {
-        const p = lista[i].principal;
+        const { p, ruta, n } = lista[i];
         b.textContent = "Bajando " + (i + 1) + " de " + lista.length + "…";
-        const blob = await bajar(p.comprobante);
-        const ext = (p.comprobante.match(/\.([a-z0-9]+)$/i) || [, "bin"])[1];
-        partes.push({ nombre: codigo(p) + " - " + window.Adjuntos.nombreSeguro(p.apellidos + ", " + p.nombre) + " - comprobante." + ext, bytes: new Uint8Array(await blob.arrayBuffer()) });
+        const blob = await bajar(ruta);
+        const ext = (ruta.match(/\.([a-z0-9]+)$/i) || [, "bin"])[1];
+        partes.push({ nombre: codigo(p) + " - " + window.Adjuntos.nombreSeguro(p.apellidos + ", " + p.nombre) + " - comprobante" + n + "." + ext, bytes: new Uint8Array(await blob.arrayBuffer()) });
       }
       descargar(new Blob([window.TablaExcel.zip(partes)], { type: "application/zip" }), "Metropolitano 2026 - comprobantes.zip");
     } catch (e) {
@@ -434,7 +411,7 @@
   async function cargarLista() {
     const { data, error } = await window.sb.rpc("metropolitano_tesoreria_ver");
     if (error) return;
-    // La primera vez que se sabe que es administración, las tarjetas suman «Cambiar el comprobante».
+    // La primera vez que se sabe que es administración, las tarjetas suman «Cambiar el primer comprobante».
     if (!soyAdmin) { soyAdmin = true; pintar(); }
     $("lista-tesoreria").classList.remove("hidden");
     const ul = $("tesoreria-personas"); ul.textContent = "";
@@ -499,6 +476,7 @@
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
     if (!data.session) { window.location.href = "login.html"; return; }
+    yo = data.session.user.id;
     const error = await cargar();
     $("loading").classList.add("hidden");
     if (error) { $("denegado").classList.remove("hidden"); return; }

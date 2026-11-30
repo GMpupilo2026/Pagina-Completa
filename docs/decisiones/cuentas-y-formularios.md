@@ -2856,7 +2856,8 @@ El 26/11/2026 el dueño pidió tres cosas para la organización
 - **Cada ficha de las cifras de arriba abre a quiénes cuenta** (pedido del
   dueño, 29/11/2026): es un botón (`aria-haspopup="dialog"`) que abre una
   ventana con esas personas, su código, rol y torneos, el pago y el dato de la
-  ficha (las placas en «Con parqueo», lo que falta en «Aceptadas con algo
+  ficha (las placas y los días que pagó en «Con parqueo» —«pagó 2 días: sáb.
+  26 dic. y dom. 27 dic.», pedido del 29/11/2026—, lo que falta en «Aceptadas con algo
   pendiente», el monto en «Cobrado y verificado»…), con «Todos los datos» como
   en la tabla. El filtro va al lado de la cifra, en la misma entrada de
   `cifras()`: la cuenta y la lista no pueden decir cosas distintas. Esc, «Cerrar»
@@ -3527,6 +3528,23 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   pago. Queda quién y cuándo (`comprobante_a_mano_por/_en`, la tarjeta lo dice)
   y la auditoría anota la columna `comprobante`. No cambia el estado del pago
   ni manda correos.
+- **Un envío puede tener varios comprobantes** (pedido del dueño, 29/11/2026:
+  «que se puedan agregar varios comprobantes», en tesorería y en la lista de
+  inscritos, «por si pagan por separado»). El primero sigue en `comprobante`
+  (todo lo que ya leía esa columna no cambia) y los demás van en
+  `comprobantes_extra`, una lista jsonb de `{ruta, por, en}`: cada uno dice
+  quién lo agregó y cuándo. `metropolitano_tesoreria_comprobante(p_id, p_ruta,
+  p_reemplazar)` pone el primero si no hay, y si ya hay **agrega** (tesorería
+  puede); cambiar el primero es `p_reemplazar = true`, solo de administración
+  («Cambiar el primer comprobante»). Hasta 10 extras.
+  `metropolitano_tesoreria_comprobante_quitar()` saca uno agregado: quien lo
+  agregó o administración; el primero no se quita. El archivo quitado queda en
+  el bucket, pero tesorería ya no lo puede bajar:
+  `interno.metropolitano_archivo_de_pago()` reconoce solo los que están en una
+  fila. El botón, la lista de quién agregó qué y el «Quitar» viven en
+  `js/metropolitano-comprobante.js`, una sola copia para las dos páginas; el
+  .zip de tesorería trae todos («comprobante 1», «comprobante 2»…). La
+  auditoría anota también `comprobantes_extra`.
 - **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
   escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
   `authenticated`, como `metropolitano_equipo`, porque nació con los permisos

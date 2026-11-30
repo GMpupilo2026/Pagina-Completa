@@ -1983,7 +1983,7 @@ const FILAS_FIDE = [
     await a.click("#ventana-ficha button");
     await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
     vf = await abrirFicha("Con parqueo");
-    cierto("y cada ficha trae su dato (las placas del parqueo)", /Placa BCD123 o MOT456/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
+    cierto("y cada ficha trae su dato (las placas del parqueo y qué días pagó)", /Placa BCD123 o MOT456 · pagó 2 días: .*26.* y .*28/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
     await a.keyboard.press("Escape");
     await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
     const pl = await a.textContent("#platos");
