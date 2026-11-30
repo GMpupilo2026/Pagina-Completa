@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261130035543
+# al-dia-con: 20261130040812
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2178,6 +2178,7 @@ columna  metropolitano_inscripciones.apellidos  text
 columna  metropolitano_inscripciones.canton  text
 columna  metropolitano_inscripciones.clasico  text
 columna  metropolitano_inscripciones.club  text
+columna  metropolitano_inscripciones.cobro_a_mano  jsonb
 columna  metropolitano_inscripciones.codigo_descuento  text
 columna  metropolitano_inscripciones.comidas  text[]
 columna  metropolitano_inscripciones.comidas_desde  date
@@ -4092,6 +4093,7 @@ funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=f
 funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeric)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_cobro(p_id uuid, p_metodo text, p_referencia text, p_fecha date, p_hora time without time zone, p_montos jsonb, p_motivo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text, p_reemplazar boolean)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_comprobante_quitar(p_id uuid, p_ruta text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pago(p_id uuid, p_pago_estado text, p_motivo text)  definer  anon=false  auth=true
