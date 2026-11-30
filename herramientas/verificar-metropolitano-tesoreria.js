@@ -144,7 +144,7 @@ const FILAS = [
     cierto("y el detalle de cada persona: documento, lo que pidió (con su parqueo) y su monto", /Andrea Mora Solís/.test(det) && /1-1111-2222/.test(det) && /Parqueo 2 día\(s\): \$6\.52/.test(det) && /Metropolitano A/.test(det), det.slice(0, 500));
     cierto("tesorería no ve la lista de quién es de tesorería", !(await t.locator("#lista-tesoreria").isVisible()));
     const cif = await t.textContent("#cifras");
-    cierto("las cifras: envíos con pago, por revisar, verificados y con visto bueno", /Envíos con pago3/.test(cif) && /Por revisar2/.test(cif) && /Verificados1/.test(cif) && /Con visto bueno de tesorería1/.test(cif), cif);
+    cierto("las cifras: envíos con pago, por revisar, verificados y con visto bueno", /3Envíos con pago/.test(cif) && /2Por revisar/.test(cif) && /1Verificados/.test(cif) && /1Con visto bueno de tesorería/.test(cif), cif);
     // Filtros.
     await t.selectOption("#f-tesoreria", "sin");
     igual("«Sin visto bueno» deja la delegación y el de PayPal", await t.locator("#envios article").count(), 2);
