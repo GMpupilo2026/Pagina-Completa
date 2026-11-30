@@ -19,6 +19,9 @@
  *     el motivo (le llega a la persona);
  *   - un envío sin comprobante se lo adjunta a mano: sube el archivo y llama a
  *     metropolitano_tesoreria_comprobante; cambiarlo es solo de administración;
+ *   - varios comprobantes por envío (si pagaron por separado): «Agregar otro
+ *     comprobante» los suma con quién y cuándo, el .zip los trae todos y
+ *     administración quita uno agregado;
  *   - el Excel y el .zip de los comprobantes;
  *   - la lista de tesorería solo la ve administración, y agregar va por correo.
  *
@@ -176,7 +179,8 @@ const FILAS = [
     await t.waitForFunction(() => /Pago: Rechazado/.test(document.querySelector('#envios article[data-envio="g1"]').textContent));
     igual("llama a metropolitano_tesoreria_pago con el envío, el estado y el motivo", pagoPedido, { p_id: "a1", p_pago_estado: "rechazado", p_motivo: "El monto no calza: llegaron $40" });
     cierto("y avisa que le llega un correo a la persona", /Le llega un correo a quien mandó la inscripción/.test(await t.textContent("body")));
-    cierto("tesorería no ve «Cambiar el comprobante» (eso es de administración)", (await t.locator("text=Cambiar el comprobante").count()) === 0);
+    cierto("tesorería no ve «Cambiar el primer comprobante» (eso es de administración), pero sí «Agregar otro comprobante»",
+      (await t.locator("text=Cambiar el primer comprobante").count()) === 0 && (await t.locator('#envios article[data-envio="b1"] label:has-text("Agregar otro comprobante")').count()) === 1);
     igual("sin errores en la página de tesorería", tErr, []);
     await t.close();
 
@@ -189,8 +193,13 @@ const FILAS = [
     await m.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await m.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS_SIN) }));
     await m.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración" }) }));
-    await m.route("**/rest/v1/rpc/metropolitano_tesoreria_comprobante", (r) => { adjunto = JSON.parse(r.request().postData());
-      r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "d1", comprobante: adjunto.p_ruta, comprobante_a_mano_en: "2026-11-29T20:00:00Z", comprobante_a_mano_por: "Tesorero FCA" }]) }); });
+    const adjuntos = [];
+    await m.route("**/rest/v1/rpc/metropolitano_tesoreria_comprobante", (r) => { adjunto = JSON.parse(r.request().postData()); adjuntos.push(adjunto);
+      // El primero pasa a ser el comprobante; el segundo se agrega a la lista.
+      const fila = adjuntos.length === 1 ? { id: "d1", comprobante: adjunto.p_ruta, comprobante_a_mano_en: "2026-11-29T20:00:00Z", comprobante_a_mano_por: "Tesorero FCA", comprobantes_extra: [] }
+        : { id: "d1", comprobante: adjuntos[0].p_ruta, comprobante_a_mano_en: "2026-11-29T20:00:00Z", comprobante_a_mano_por: "Tesorero FCA",
+            comprobantes_extra: [{ ruta: adjunto.p_ruta, por: "otra-persona", en: "2026-11-29T21:00:00Z", por_nombre: "Tesorero FCA" }] };
+      r.fulfill({ contentType: "application/json", body: JSON.stringify([fila]) }); });
     await m.route("**/storage/v1/object/**", (r) => {
       if (r.request().method() === "POST" && /\/object\/metropolitano-2026\/comprobante\//.test(r.request().url())) {
         subido = decodeURIComponent(r.request().url().split("/object/metropolitano-2026/")[1]);
@@ -203,12 +212,24 @@ const FILAS = [
     await sin.waitFor({ timeout: 10000 });
     cierto("el envío sin comprobante lo dice y trae «Adjuntar comprobante»", /Sin comprobante\./.test(await sin.textContent()) && (await sin.locator("label:has-text('Adjuntar comprobante')").count()) === 1);
     await sin.locator("[data-adjuntar-comprobante]").setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
-    await m.waitForFunction(() => /Adjuntado a mano por Tesorero FCA/.test(document.querySelector('#envios article[data-envio="d1"]').textContent), null, { timeout: 10000 });
+    await m.waitForFunction(() => /adjuntado a mano por Tesorero FCA/.test(document.querySelector('#envios article[data-envio="d1"]').textContent), null, { timeout: 10000 });
     cierto("sube el archivo a la carpeta comprobante/ del bucket", /^comprobante\/[a-z0-9-]{8,64}\/[A-Za-z0-9._-]+\.(jpg|png|webp|pdf)$/.test(subido || ""), subido);
-    igual("y llama a metropolitano_tesoreria_comprobante con el envío y esa ruta", adjunto, { p_id: "d1", p_ruta: subido });
+    igual("y llama a metropolitano_tesoreria_comprobante con el envío y esa ruta", adjuntos[0], { p_id: "d1", p_ruta: subido });
     const ya = m.locator('#envios article[data-envio="d1"]');
     await ya.locator('a[aria-haspopup="dialog"]').first().waitFor({ timeout: 5000 });
     cierto("la tarjeta muestra el comprobante (se abre en la ventana) y quién lo adjuntó", (await ya.locator('a[aria-haspopup="dialog"]').count()) >= 1 && !/Sin comprobante\./.test(await ya.textContent()));
+    // Pagaron por separado: se agrega otro comprobante al mismo envío.
+    cierto("con un comprobante puesto, la tarjeta ofrece «Agregar otro comprobante»", (await ya.locator("label:has-text('Agregar otro comprobante')").count()) === 1);
+    const primero = subido;
+    await ya.locator("[data-adjuntar-comprobante]").setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
+    await m.waitForFunction(() => /2 comprobantes/.test(document.querySelector('#envios article[data-envio="d1"]').textContent), null, { timeout: 10000 });
+    cierto("sube otro archivo, distinto del primero", subido && subido !== primero, subido);
+    igual("y lo agrega (sin pedir reemplazar el primero)", adjuntos[1], { p_id: "d1", p_ruta: subido });
+    const ya2 = m.locator('#envios article[data-envio="d1"]');
+    await m.waitForFunction(() => document.querySelectorAll('#envios article[data-envio="d1"] [data-comprobantes] a[aria-haspopup="dialog"]').length >= 2, null, { timeout: 5000 });
+    const detExtra = await ya2.locator("[data-comprobantes-extra]").textContent();
+    cierto("la tarjeta muestra los dos y quién agregó el segundo", /2\.º agregado por Tesorero FCA/.test(detExtra), detExtra);
+    cierto("tesorería no quita un comprobante que agregó otra persona", (await ya2.locator("[data-quitar-comprobante]").count()) === 0);
     igual("sin errores al adjuntar", mErr, []);
     await m.close();
 
@@ -216,9 +237,12 @@ const FILAS = [
     console.log("   Administración");
     const a = await ctx.newPage();
     const aErr = []; a.on("pageerror", (e) => aErr.push(e.message));
-    let agregado = null; const invitaciones = [];
+    let agregado = null, quitado = null; const invitaciones = [];
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
-    await a.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS) }));
+    const FILAS_DOS = FILAS.map((x) => x.id === "b1" ? Object.assign({}, x, { comprobantes_extra: [{ ruta: "comprobante/22223333/segundo.png", por: "otra-persona", en: "2026-11-29T21:00:00Z", por_nombre: "Tesorero FCA" }] }) : x);
+    await a.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS_DOS) }));
+    await a.route("**/rest/v1/rpc/metropolitano_tesoreria_comprobante_quitar", (r) => { quitado = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "b1", comprobantes_extra: [] }]) }); });
     await a.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ contentType: "application/json",
       body: JSON.stringify(agregado ? [{ persona_id: "p1", nombre: "Tesorero FCA", correo: agregado.correo, agregado_en: "2026-11-28T16:00:00Z" }] : []) }));
     // La invitación va por la Edge Function: crea la cuenta si no existe y le manda el correo.
@@ -240,7 +264,14 @@ const FILAS = [
     igual("«Reenviar la invitación» la vuelve a mandar al mismo correo", invitaciones[1], { correo: "tesoreria@fcacostarica.com", nombre: "" });
     cierto("y la persona sale en la lista, con su botón para quitarla", (await a.locator("#tesoreria-personas button:has-text('Quitar')").count()) === 1);
     await a.locator('#envios article[data-envio="b1"]').waitFor({ timeout: 5000 });
-    cierto("administración sí puede cambiar un comprobante ya recibido", (await a.locator('#envios article[data-envio="b1"] label:has-text("Cambiar el comprobante")').count()) === 1);
+    cierto("administración sí puede cambiar un comprobante ya recibido", (await a.locator('#envios article[data-envio="b1"] label:has-text("Cambiar el primer comprobante")').count()) === 1);
+    // Administración quita un comprobante agregado (el de b1 trae uno de más).
+    const b1 = a.locator('#envios article[data-envio="b1"]');
+    cierto("el envío con dos comprobantes los muestra y administración lo puede quitar", /2 comprobantes/.test(await b1.textContent()) && (await b1.locator("[data-quitar-comprobante]").count()) === 1);
+    await b1.locator("[data-quitar-comprobante]").click();
+    await a.locator("button:has-text('Quitar el comprobante')").click();
+    await a.waitForFunction(() => !/2 comprobantes/.test(document.querySelector('#envios article[data-envio="b1"]').textContent), null, { timeout: 5000 });
+    igual("«Quitar» pide confirmar y llama a metropolitano_tesoreria_comprobante_quitar con el envío y la ruta", quitado, { p_id: "b1", p_ruta: "comprobante/22223333/segundo.png" });
     igual("sin errores en administración", aErr, []);
     await a.close();
   } finally {
