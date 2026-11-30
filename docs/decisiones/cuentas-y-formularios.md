@@ -2028,6 +2028,72 @@ propósito el freno de `navigator.webdriver`, y saltó.
   `verificar-camara-tablero.js` lo sabe). Sin `BarcodeDetector` (Safari en
   iPhone, por ahora), se busca a mano.
 
+#### La guarda de dispositivos
+
+Pedido del dueño (29/11/2026): en la sala de juego no se entra con celulares
+ni otros aparatos, y una persona con una mesa y una bodega los guarda. «¿Cómo
+podríamos hacer para que salga bien y que no se pierda nada?» → «Sí, arma
+todo». `metropolitano-guarda.html` es la mesa:
+
+- **El sistema es el del guardarropa**: todo lo de una persona va en UNA bolsa
+  numerada, con una ficha partida en dos (una mitad pegada a la bolsa y la
+  otra para la persona). Las fichas las baja la misma página en PDF: A4, 16
+  por página, con el número dos veces, el borde para recortar y la línea
+  punteada para partir; cada mitad lleva su marca de agua
+  (`TablaImagen.marcar` sobre cada mitad, no sobre la página, para que la
+  lleve también recortada). De a 400 como mucho por PDF.
+- **La usan administración y el equipo organizador**
+  (`interno.metropolitano_en_equipo()`, el mismo de la checklist): quien
+  atiende la mesa no tiene por qué administrar el sitio. Por eso la página no
+  lee `metropolitano_inscripciones` (que es solo de administración) sino
+  `metropolitano_guarda_personas()`, que da lo justo para la mesa: el nombre,
+  el código, el rol, la delegación, la foto, si es menor y el nombre y el
+  teléfono de su responsable, y del documento **solo los últimos 4 dígitos**
+  (para comparar con la identificación de quien perdió el gafete y la
+  ficha). Ni el pago, ni el hospedaje, ni los contactos de los adultos. La
+  foto la baja de Storage si la cuenta puede; si no, sale el recuadro vacío.
+- **Entregar** (`metropolitano_guarda_entregar`): se escanea el QR del gafete
+  o se busca por el nombre o el código MET-…, y se anota el número de bolsa
+  (la página sugiere la más chica libre) y qué deja, con botones rápidos
+  («+ Celular», «+ Reloj inteligente»…). Quien no tiene inscripción (un papá,
+  el público) se anota con su nombre y su teléfono. **Dos índices únicos, no
+  dos if**: una bolsa no puede estar guardada dos veces a la vez, ni una
+  persona inscrita tener dos bolsas (lo nuevo va en la misma). Si otro celular
+  de la mesa ganó la bolsa en el mismo instante, la base lo dice y la página
+  sugiere la siguiente libre.
+- **Devolver** (`metropolitano_guarda_devolver`): se busca por el QR, el
+  nombre o el número de la bolsa (un número solo busca la bolsa Y el código
+  MET-… con ese número), la tarjeta dice en grande qué bolsa buscar y qué
+  había adentro, y se anota **cómo se comprobó que era su dueño**: el gafete
+  (marcado si se llegó por el QR), la ficha (marcada si se llegó por el
+  número) o una identificación, que exige una nota (cuál mostró y cómo
+  describió lo que había). Quien no tiene inscripción no tiene «gafete» para
+  elegir. Si la retira otra persona (el responsable de un menor), se anota su
+  nombre. Antes de anotar, un aviso pide que se revise que está todo.
+- **Deshacer** (`metropolitano_guarda_deshacer`): una devolución marcada por
+  error vuelve a «guardado», salvo que ese número ya se le haya dado a otra
+  persona (lo dice el índice único); una entrega anotada por error queda
+  «anulada», no se borra. Cada fila dice quién la entregó, quién la devolvió y
+  cuándo. No reparte permisos, accesos ni dinero: no va a la bitácora de
+  auditoría.
+- La lista se vuelve a leer cada 20 segundos (no mientras alguien escribe en
+  un formulario de la tarjeta: se le borraría lo escrito), y se pide solo lo
+  guardado más lo de hoy, de mil en mil. «Lo que sigue guardado» va por número
+  de bolsa, como los estantes, para revisarlo antes de cerrar la bodega.
+- **El QR se lee con `js/metropolitano-lector-qr.js`**, la misma copia que usa
+  la acreditación (antes estaba dentro de `js/metropolitano-acreditacion.js`):
+  el día que cambie el QR del gafete, las dos mesas siguen encontrando a la
+  gente. Es la quinta página con la cámara en `_headers`.
+
+`verificar-metropolitano-guarda.js` lo prueba con un doble que lleva la guarda
+en memoria y contesta como la base. En la base se probó, dentro de una
+transacción que se deshizo, impersonando a alguien de afuera, a anon y a una
+persona del equipo que no administra: afuera no ve ni anota nada (42501) ni
+lee filas, anon no tiene execute, nadie escribe directo en la tabla, la misma
+persona no puede tener dos bolsas, una bolsa ocupada no se vuelve a dar, con
+identificación y sin nota no se devuelve, devolver dos veces no pasa, y
+deshacer una devolución cuyo número ya se reusó no pasa.
+
 #### Los correos del pago
 
 - **Un envío se paga una sola vez**: verificar o rechazar el pago de alguien de

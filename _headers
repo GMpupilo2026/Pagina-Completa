@@ -119,6 +119,16 @@
   ! Permissions-Policy
   Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
 
+# La guarda de dispositivos del Metropolitano (metropolitano-guarda.html,
+# administración y el equipo organizador) lee el mismo QR del gafete en la mesa.
+/metropolitano-guarda
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-guarda.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
 # La inscripción del Metropolitano y «Corregir mi inscripción» dejan tomarse la
 # foto tamaño pasaporte con la cámara dentro de la página (js/camara-foto.js).
 /inscripcion-metropolitano
