@@ -128,7 +128,8 @@
     const diferencia = redondear(total - iva - lista);
     if (Math.abs(diferencia) >= 0.01) {
       const dia = x.creado ? window.HoraCR.dia(x.creado) : "";
-      L.push([x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (−" + x.descuento_pct + " %)"
+      L.push([x.cobro_a_mano ? "Corregido a mano: " + (x.cobro_a_mano.motivo || "sin motivo")
+        : x.codigo_descuento ? "Código de descuento " + x.codigo_descuento + " (−" + x.descuento_pct + " %)"
         : diferencia > 0 && dia && R.abierto(dia).recargo ? "Recargo del 30 % por inscripción tardía"
           : diferencia < 0 ? "Descuento sobre el precio de lista (senior u otro)" : "Ajuste sobre el precio de lista", diferencia]);
     }
@@ -186,7 +187,70 @@
     if (crc) notas.push("En colones se cobra al tipo de cambio de las bases: ₡" + R.TIPO_CAMBIO + " por dólar (el parqueo va exacto en colones).");
     else if (p.pago_metodo === "dolares") notas.push("La comisión de la transferencia la cubre quien se inscribe: puede entrar un poco menos.");
     if (notas.length) caja.append(el("p", "text-xs text-brand-600 dark:text-brand-300", notas.join(" ")));
+    const am = p.cobro_a_mano;
+    if (am && am.en) {
+      const n = el("p", "text-xs font-semibold text-brand-700 dark:text-brand-200", "Cobro corregido a mano por " + (am.por_nombre || "tesorería") + " el "
+        + window.HoraCR.fechaHora(am.en) + ". Motivo: " + (am.motivo || "—"));
+      n.dataset.cobroAMano = ""; caja.append(n);
+    }
+    if (!v.anulado) caja.append(corregirCobro(v));
     return caja;
+  }
+
+  /* Corregir a mano los datos del cobro (pedido del dueño, 29/11/2026: «que
+     pueda cambiar manual datos de cobros»): un envío «sin costo» que igual
+     pagó, o un depósito con la fecha, la hora, la referencia o el método mal
+     puestos. El depósito va en todo el envío y el monto por persona; el motivo
+     es obligatorio. Lo valida y lo anota metropolitano_tesoreria_cobro(). */
+  const campo = "bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-sm font-normal";
+  function corregirCobro(v) {
+    const p = v.principal;
+    const det = el("details", "border-t border-brand-200 dark:border-brand-800 pt-2 text-sm"); det.dataset.corregirCobro = "";
+    det.append(el("summary", "cursor-pointer font-semibold", "Corregir los datos del cobro"));
+    const form = el("form", "mt-2 space-y-3");
+    const rotulo = (texto, control) => { const l = el("label", "flex flex-col gap-1 text-xs font-semibold"); l.append(document.createTextNode(texto), control); return l; };
+    const sel = el("select", campo); sel.dataset.cobroMetodo = "";
+    [["", "—"]].concat(Object.keys(R.METODOS).map((k) => [k, R.METODOS[k].nombre])).forEach(([k, t]) => { const o = el("option", null, t); o.value = k; o.selected = (p.pago_metodo || "") === k; sel.append(o); });
+    const ref = el("input", campo); ref.maxLength = 60; ref.value = p.pago_referencia || ""; ref.dataset.cobroReferencia = "";
+    const fec = el("input", campo); fec.type = "date"; fec.max = window.HoraCR.hoy(); fec.min = "2026-01-01"; fec.value = p.pago_fecha || ""; fec.dataset.cobroFecha = "";
+    const hor = el("input", campo); hor.type = "time"; hor.value = p.pago_hora ? String(p.pago_hora).slice(0, 5) : ""; hor.dataset.cobroHora = "";
+    const dep = el("div", "grid grid-cols-2 sm:grid-cols-4 gap-3");
+    dep.append(rotulo("Método", sel), rotulo("Referencia", ref), rotulo("Fecha del depósito", fec), rotulo("Hora del depósito", hor));
+    form.append(dep);
+    // El monto de cada persona activa; los colones se proponen al tipo de cambio de las bases y se pueden cambiar.
+    const montos = [];
+    v.personas.filter((x) => x.estado === "activa").forEach((x) => {
+      const fila = el("div", "grid grid-cols-2 gap-3"); fila.dataset.cobroPersona = x.id;
+      const usd = el("input", campo + " tabular-nums"); usd.type = "number"; usd.min = "0"; usd.max = "5000"; usd.step = "0.01"; usd.value = Number(x.monto_usd || 0).toFixed(2);
+      const crc = el("input", campo + " tabular-nums"); crc.type = "number"; crc.min = "0"; crc.step = "1"; crc.value = String(Number(x.monto_crc || 0));
+      usd.addEventListener("input", () => { const n = Number(usd.value); if (Number.isFinite(n)) crc.value = String(Math.round(n * R.TIPO_CAMBIO)); });
+      fila.append(rotulo("Monto de " + nombre(x) + " en dólares", usd), rotulo("En colones (₡" + R.TIPO_CAMBIO + " por dólar)", crc));
+      form.append(fila); montos.push({ x, usd, crc });
+    });
+    const mot = el("input", campo + " w-full"); mot.maxLength = 500; mot.required = true; mot.dataset.cobroMotivo = "";
+    mot.placeholder = "Por ejemplo: el código era del 50 %, pagó por SINPE";
+    form.append(rotulo("Por qué lo corriges (queda anotado)", mot));
+    const g = el("button", "bg-accent-500 hover:bg-accent-600 text-brand-900 text-sm font-semibold px-3 py-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Guardar la corrección");
+    g.type = "submit";
+    form.append(g);
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (!mot.value.trim()) { window.Avisos.avisar("Escribe por qué corriges el cobro: queda anotado.", { tipo: "error" }); mot.focus(); return; }
+      if (hor.value && !fec.value) { window.Avisos.avisar("Para poner la hora del depósito hace falta la fecha.", { tipo: "error" }); fec.focus(); return; }
+      const lista = montos.map(({ x, usd, crc }) => ({ id: x.id, usd: Math.round(Number(usd.value) * 100) / 100, crc: Math.round(Number(crc.value)) }));
+      if (lista.some((m) => !Number.isFinite(m.usd) || !Number.isFinite(m.crc) || m.usd < 0 || m.crc < 0)) { window.Avisos.avisar("Revisa los montos: tienen que ser números de 0 para arriba.", { tipo: "error" }); return; }
+      g.disabled = true;
+      const { data, error } = await window.sb.rpc("metropolitano_tesoreria_cobro", {
+        p_id: p.id, p_metodo: sel.value || null, p_referencia: ref.value, p_fecha: fec.value || null, p_hora: hor.value || null, p_montos: lista, p_motivo: mot.value,
+      });
+      g.disabled = false;
+      if (error) { window.Avisos.avisar("No se pudo corregir el cobro: " + error.message, { tipo: "error" }); return; }
+      (data || []).forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); });
+      window.Avisos.avisar("Cobro corregido: " + v.personas.map(codigo).join(", ") + ".");
+      pintar();
+    });
+    det.append(form);
+    return det;
   }
 
   function tarjeta(v) {
@@ -386,13 +450,30 @@
     }));
     window.TablaExcel.bajar("Metropolitano 2026 - pagos para tesorería.xlsx", [{ nombre: "Pagos", filas: [cab, ...cuerpo] }]);
   });
+  /* El texto de los días de parqueo pagados, uno por persona con parqueo
+     (pedido del dueño, 29/11/2026: «que en el .zip también salgan los días de
+     parqueo»). Vacío si nadie en esos envíos pidió parqueo. */
+  const diaCorto = (d) => window.HoraCR.fecha(d, { day: "numeric", month: "short", weekday: "short" });
+  function diasDeParqueo(envios) {
+    const lineas = [];
+    envios.forEach((v) => v.personas.filter((x) => x.parqueo && x.estado !== "anulada").forEach((x) => {
+      const d = (x.parqueo_dias || []).slice().sort();
+      lineas.push(codigo(x) + " (envío " + codigo(v.principal) + ") · " + nombre(x) + " · "
+        + (d.length ? "pagó " + (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.map(diaCorto)) : "sin días pagados")
+        + " · " + R.dinero(Number(x.parqueo_usd) || 0));
+    }));
+    const fin = String.fromCharCode(13, 10);
+    return lineas.length ? "Metropolitano 2026 · días de parqueo pagados" + fin + fin + lineas.join(fin) + fin : "";
+  }
   // Todos los comprobantes (de los envíos que se ven) en un .zip, cada uno con el código y el nombre.
   $("bajar-zip").addEventListener("click", async () => {
     const b = $("bajar-zip"), antes = b.textContent;
     const lista = filtrados().flatMap((v) => MC.rutas(v.principal).map((ruta, i, t) => ({ p: v.principal, ruta, n: t.length > 1 ? " " + (i + 1) : "" })));
-    if (!lista.length) { window.Avisos.avisar("No hay comprobantes en los envíos que se ven."); return; }
+    const parqueo = diasDeParqueo(filtrados());
+    if (!lista.length && !parqueo) { window.Avisos.avisar("No hay comprobantes en los envíos que se ven."); return; }
     b.disabled = true;
-    const partes = [];
+    // Los días de parqueo que pagó cada quien, para cotejarlos con el comprobante.
+    const partes = parqueo ? [{ nombre: "Parqueo - días pagados.txt", bytes: new TextEncoder().encode(parqueo) }] : [];
     try {
       for (let i = 0; i < lista.length; i++) {
         const { p, ruta, n } = lista[i];
