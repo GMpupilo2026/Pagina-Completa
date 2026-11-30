@@ -531,6 +531,11 @@ const FILAS_FIDE = [
     await s3.p.click("#revisar");
     cierto("sin el tiquete no avanza", /tiquete/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
     await gm.locator('[data-doc="tiquete"]').setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
+    // La foto del pasaporte es opcional (pedido del dueño, 30/11/2026): se ofrece, pero no se exige.
+    cierto("la foto del pasaporte dice que es opcional y no lleva asterisco",
+      /Foto del pasaporte\s*\(opcional\)/.test(await gm.locator("[data-caja-docs] > div").nth(1).textContent())
+      && !(await gm.locator("[data-caja-docs] > div").nth(1).locator('[aria-hidden="true"]').count()));
+    cierto("y la página no la exige al revisar", !/Falta la foto del pasaporte/.test(fs.readFileSync(path.join(RAIZ, "js", "inscripcion-metropolitano.js"), "utf8")));
     await gm.locator('[data-doc="pasaporte"]').setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
     cierto("y no paga", /sin costo|\$0\.00/.test(await s3.p.textContent("#total")), await s3.p.textContent("#total"));
     await s3.p.click("#revisar");

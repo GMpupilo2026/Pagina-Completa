@@ -2371,9 +2371,10 @@ juega), la tarjeta:
   falso y ninguna comida;
 - **si viene de otro país, pide solo su viaje**: el día de llegada y el de
   salida como en el tiquete, el número de vuelo, si necesita transporte del
-  aeropuerto al Estadio Nacional, la foto del tiquete aéreo y la del
-  pasaporte (carpeta `documento/` del bucket privado), y su correo y
-  teléfono aunque venga en un grupo;
+  aeropuerto al Estadio Nacional, la foto del tiquete aéreo (carpeta
+  `documento/` del bucket privado), y su correo y teléfono aunque venga en
+  un grupo. La foto del pasaporte se ofrece, pero **es opcional** (ver
+  abajo);
 - **si es de Costa Rica, pide el día en que llega al Estadio Nacional y el día
   en que sale** (con eso la organización le reserva el hospedaje y la
   alimentación), sin vuelo, traslado, tiquete ni pasaporte; la provincia y el
@@ -2384,11 +2385,20 @@ Costa Rica: toda inscripción lleva gafete con su foto, y la base no acepta una
 persona sin ella.
 
 La base lo exige a los titulados de afuera (migración
-`metropolitano_titulados`): sin vuelo, tiquete, pasaporte o contacto, no
-entra. Al de Costa Rica, sin los dos días (diciembre de 2026 o enero de 2027,
+`metropolitano_titulados`): sin vuelo, tiquete o contacto, no entra. Al de Costa Rica, sin los dos días (diciembre de 2026 o enero de 2027,
 la salida después de la llegada), tampoco (`metropolitano_titulados_nacionales`). El título lo trae la búsqueda en FIDE; la lista de inscritos lo
 muestra con el enlace a su perfil para confirmarlo, y el tiquete y el
-pasaporte junto a la foto.
+pasaporte (si lo mandó) junto a la foto.
+
+**La foto del pasaporte dejó de ser obligatoria** (pedido del dueño,
+30/11/2026, migración `metropolitano_pasaporte_opcional`): a algunos
+invitados —los GM de Cuba, sobre todo— se les piden los datos por WhatsApp y
+el dueño llena el formulario por ellos, sin esa foto. La tarjeta la sigue
+ofreciendo, con «(opcional)» y sin asterisco; la base ya no rechaza al
+titulado sin ella. Si llega, se sigue comprobando que la ruta tenga la forma
+de `documento/…` y que el archivo exista en el bucket (si no, «la foto del
+pasaporte no se subió bien»), para que no se guarde cualquier texto; sin
+ella, la columna queda en NULL.
 
 #### Las inscripciones en el Drive
 
