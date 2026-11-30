@@ -660,7 +660,7 @@ NOMBRE_Y_PADRE = {
     "metropolitano-inscritos.html": ("Inscritos al Metropolitano 2026", "admin.html"),
     "metropolitano-acreditacion.html": ("Acreditación del Metropolitano 2026", "metropolitano-inscritos.html"),
     "metropolitano-guarda.html": ("Guarda de dispositivos", "metropolitano-organizacion.html"),
-    "metropolitano-parqueo.html": ("Acceso vehicular", "metropolitano-inscritos.html"),
+    "metropolitano-parqueo.html": ("Acceso vehicular", "metropolitano-organizacion.html"),
     # La tesorería de la FCA (no siempre administra): cuelga de la Academia.
     "metropolitano-tesoreria.html": ("Tesorería del Metropolitano 2026", "clases.html"),
     # La usa el equipo organizador (profesores que no administran): cuelga del panel.

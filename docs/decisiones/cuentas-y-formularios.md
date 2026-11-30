@@ -3115,12 +3115,21 @@ quiénes tienen derecho a ingresar y seleccionar para saber que no ingresa 2
 veces». En la acreditación ya se podía anotar la entrada al parqueo, pero
 buscando a una persona a la vez: en el portón hace falta la LISTA del día.
 
-- `metropolitano-parqueo.html` (`js/metropolitano-parqueo.js`), solo para
-  administración, como la acreditación: la función que anota
-  (`metropolitano_parqueo_entrada`) y la RLS de `metropolitano_parqueo_entradas`
-  son de `soy_admin()`. Abrirla al equipo organizador, como la guarda de
-  dispositivos, pide una migración (la función, la política y una lista con
-  solo los datos del portón, porque el equipo no lee las inscripciones).
+- `metropolitano-parqueo.html` (`js/metropolitano-parqueo.js`), para
+  administración y el equipo organizador (`interno.metropolitano_en_equipo()`,
+  como la guarda de dispositivos; pedido del dueño del mismo 29/11: «que
+  también la pueda usar el equipo organizador»). La migración
+  `metropolitano_parqueo_equipo` abrió al equipo la lectura de
+  `metropolitano_parqueo_entradas` y `metropolitano_parqueo_entrada`, y le da
+  la lista con `metropolitano_parqueo_lista`: el equipo no lee las
+  inscripciones, así que la función devuelve solo lo del portón (nombre,
+  código, rol, delegación, placas, días y si el pago está verificado, sí o
+  no; ni el estado del pago ni el monto). Quién entra a la página lo dice esa
+  función (42501 → el candado), no `is_admin`. Elegir OTRO día al anotar
+  (`p_dia`, para probar) sigue siendo solo de administración: el equipo anota
+  siempre hoy. Cuelga de la organización (las migas y el enlace de
+  `metropolitano-organizacion.html`), no de los inscritos, que el equipo no
+  abre.
 - **Tiene derecho** quien apartó ese día y tiene el pago verificado: la misma
   regla de la base. La pantalla solo la pinta; quien decide al anotar es la
   base.

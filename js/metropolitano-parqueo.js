@@ -1,9 +1,12 @@
 /* El código de metropolitano-parqueo.html: el control de acceso vehicular al
- * parqueo del Torneo Metropolitano 2026, para quien administra.
+ * parqueo del Torneo Metropolitano 2026.
  *
  * La pantalla es para el portón: de un vistazo, quién tiene derecho a entrar
  * el día elegido (apartó ese día y su pago está verificado), quién ya entró y
- * quién falta. Se busca por la placa, el nombre o el código MET-… (o con el QR
+ * quién falta. La usan administración y el equipo organizador
+ * (interno.metropolitano_en_equipo()): la lista sale de
+ * metropolitano_parqueo_lista, con lo justo para el portón, porque el equipo
+ * no lee las inscripciones. Se busca por la placa, el nombre o el código MET-… (o con el QR
  * del gafete, js/metropolitano-lector-qr.js, la misma copia de la
  * acreditación y la guarda) y «Entra» lo anota la base
  * (metropolitano_parqueo_entrada): una entrada por espacio y por día, con la
@@ -37,19 +40,16 @@
 
   const placas = (x) => [x.placa, x.placa2].filter(Boolean);
   const aparto = (x) => (x.parqueo_dias || []).includes(dia);
-  const derecho = (x) => x.pago_estado === "verificado" && aparto(x);
+  const derecho = (x) => x.pago_verificado === true && aparto(x);
 
   async function cargar() {
-    const todas = [];
-    for (let desde = 0; ; desde += 1000) {
-      const { data, error } = await window.sb.from("metropolitano_inscripciones")
-        .select("id,numero,nombre,apellidos,nombre_fide,rol,sexo,es_delegado,delegacion,parqueo,placa,placa2,parqueo_dias,pago_estado")
-        .eq("estado", "activa").eq("parqueo", true).order("numero").range(desde, desde + 999);
-      if (error) { $("estado").textContent = "No se pudieron leer las inscripciones: " + error.message; return; }
-      todas.push(...data);
-      if (data.length < 1000) break;
+    // Una función que devuelve un solo jsonb: no la corta el tope de mil filas.
+    const { data, error } = await window.sb.rpc("metropolitano_parqueo_lista");
+    if (error) {
+      if (error.code === "42501") return "denegado";
+      $("estado").textContent = "No se pudo leer quién tiene parqueo: " + error.message; return;
     }
-    filas = todas;
+    filas = Array.isArray(data) ? data : [];
     const { data: ent, error: e2 } = await window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", dia).range(0, 4999);
     if (e2) { $("estado").textContent = "No se pudieron leer las entradas: " + e2.message; return; }
     entradas = new Map((ent || []).map((e) => [e.inscripcion, e]));
@@ -86,7 +86,7 @@
     const conDerecho = filas.filter(derecho);
     const n = { derecho: conDerecho.length, entraron: conDerecho.filter((x) => entradas.has(x.id)).length };
     n.faltan = n.derecho - n.entraron;
-    const sinPago = filas.filter((x) => aparto(x) && x.pago_estado !== "verificado").length;
+    const sinPago = filas.filter((x) => aparto(x) && !x.pago_verificado).length;
     const caja = $("cifras"); caja.textContent = "";
     [["Con derecho " + (dia === hoy ? "hoy" : "ese día"), n.derecho], ["Ya entraron", n.entraron], ["Faltan", n.faltan], ["Apartaron sin pago verificado", sinPago]].forEach(([k, v]) => {
       const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
@@ -111,7 +111,7 @@
 
   // Por qué alguien con parqueo NO entra el día elegido.
   function motivo(x) {
-    if (x.pago_estado !== "verificado") return aparto(x) ? "El pago no está verificado: no tiene el espacio apartado." : "No apartó este día y el pago no está verificado.";
+    if (!x.pago_verificado) return aparto(x) ? "El pago no está verificado: no tiene el espacio apartado." : "No apartó este día y el pago no está verificado.";
     const dias = x.parqueo_dias || [];
     return "No apartó este día. Sus días: " + (dias.length ? dias.map(diaCorto).join(", ") : "—") + ".";
   }
@@ -252,12 +252,12 @@
     const { data } = await window.sb.auth.getSession();
     const session = data.session;
     if (!session) { window.location.href = "login.html"; return; }
-    const { data: perfil } = await window.sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
-    $("loading").classList.add("hidden");
-    if (!perfil || !perfil.is_admin) { $("denegado").classList.remove("hidden"); return; }
-    $("app").classList.remove("hidden");
+    // Quién puede, lo dice la base: la lista contesta 42501 a quien no es del equipo.
     pintarDias();
-    await cargar();
+    const res = await cargar();
+    $("loading").classList.add("hidden");
+    if (res === "denegado") { $("denegado").classList.remove("hidden"); return; }
+    $("app").classList.remove("hidden");
     setInterval(() => { if (!document.hidden) cargar(); }, 20000);
     $("buscar").focus();
   }

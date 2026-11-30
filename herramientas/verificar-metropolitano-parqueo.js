@@ -4,7 +4,7 @@
  *
  * Con un doble de Supabase (nunca la base real) y el reloj de la página
  * puesto el 27/12/2026 a las 9:00 en Costa Rica (un día del parqueo):
- *   - sin ser administración, el candado;
+ *   - sin ser administración ni del equipo (la base contesta 42501), el candado;
  *   - el día de hoy elegido, y la lista de quién tiene derecho a entrar: solo
  *     quien apartó ese día con el pago verificado (no el del pago por revisar,
  *     no el que apartó otro día);
@@ -31,12 +31,12 @@ const cierto = (n, c, extra) => { if (c) console.log("  ✓ " + n); else { falla
 const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), { obtenido: a, esperado: b });
 
 const HOY = "2026-12-27";
-const fila = (o) => Object.assign({ nombre_fide: null, sexo: "f", es_delegado: false, delegacion: null, parqueo: true, placa2: null, pago_estado: "verificado" }, o);
+const fila = (o) => Object.assign({ nombre_fide: null, sexo: "f", es_delegado: false, delegacion: null, parqueo: true, placa2: null, pago_verificado: true }, o);
 const FILAS = [
   fila({ id: "p1", numero: 41, rol: "arbitro", nombre: "Rosa", apellidos: "Vega", placa: "BCD123", placa2: "MOT456", parqueo_dias: [HOY, "2026-12-28"] }),
   fila({ id: "p2", numero: 42, rol: "entrenador", sexo: "m", nombre: "Juan", apellidos: "Solís <b>Rojas</b>", placa: "JKL789", parqueo_dias: [HOY] }),
   fila({ id: "p3", numero: 43, rol: "parqueo", nombre: "Eva", apellidos: "Ríos", placa: "QRS555", parqueo_dias: ["2026-12-28"] }),
-  fila({ id: "p4", numero: 44, rol: "acompanante", sexo: "m", nombre: "Leo", apellidos: "Mata", placa: "TUV111", parqueo_dias: [HOY], pago_estado: "por_revisar" }),
+  fila({ id: "p4", numero: 44, rol: "acompanante", sexo: "m", nombre: "Leo", apellidos: "Mata", placa: "TUV111", parqueo_dias: [HOY], pago_verificado: false }),
   fila({ id: "p5", numero: 45, rol: "delegado", nombre: "Ada", apellidos: "Cruz", placa: "AAA999", parqueo_dias: [HOY], delegacion: "Escazú" }),
 ];
 
@@ -51,10 +51,10 @@ const FILAS = [
     const n = await ctx.newPage();
     const nErr = []; n.on("pageerror", (e) => nErr.push(e.message));
     await n.route("**/rest/v1/**", (r) => json(r, []));
-    await n.route("**/rest/v1/profiles**", (r) => json(r, { is_admin: false }));
+    await n.route("**/rest/v1/rpc/metropolitano_parqueo_lista", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración y el equipo organizador usan el control de acceso vehicular." }) }));
     await n.goto(BASE + "/metropolitano-parqueo.html");
     await n.locator("#denegado").waitFor({ state: "visible", timeout: 10000 });
-    cierto("sin administración, el candado y nada de la lista", await n.locator("#denegado").isVisible() && !(await n.locator("#app").isVisible()));
+    cierto("sin permiso, el candado y nada de la lista", await n.locator("#denegado").isVisible() && !(await n.locator("#app").isVisible()));
     igual("sin errores sin permiso", nErr, []);
     await n.close();
 
@@ -72,9 +72,11 @@ const FILAS = [
       navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement("canvas"); c.width = 64; c.height = 64; c.getContext("2d").fillRect(0, 0, 64, 64); return c.captureStream(5); };
     });
     await p.route("**/rest/v1/**", (r) => json(r, []));
-    await p.route("**/rest/v1/profiles**", (r) => json(r, { is_admin: true }));
-    let pidioInscripciones = "";
-    await p.route("**/rest/v1/metropolitano_inscripciones**", (r) => { pidioInscripciones = decodeURIComponent(r.request().url()); json(r, FILAS); });
+    // Una persona del equipo (no administración): la lista sale de la función, no de la tabla.
+    await p.route("**/rest/v1/profiles**", (r) => json(r, { is_admin: false }));
+    let pidioTabla = false;
+    await p.route("**/rest/v1/metropolitano_inscripciones**", (r) => { pidioTabla = true; json(r, []); });
+    await p.route("**/rest/v1/rpc/metropolitano_parqueo_lista", (r) => json(r, FILAS));
     await p.route("**/rest/v1/metropolitano_parqueo_entradas**", (r) => {
       const dia = (/dia=eq\.([0-9-]+)/.exec(decodeURIComponent(r.request().url())) || [])[1];
       json(r, entradas.filter((e) => e.dia === dia));
@@ -92,7 +94,7 @@ const FILAS = [
     });
     await p.goto(BASE + "/metropolitano-parqueo.html");
     await p.waitForFunction(() => /Faltan/.test(document.getElementById("cifras").textContent), null, { timeout: 15000 });
-    cierto("pide solo las inscripciones activas con parqueo", /estado=eq\.activa/.test(pidioInscripciones) && /parqueo=eq\.true/.test(pidioInscripciones), pidioInscripciones);
+    cierto("la lista sale de metropolitano_parqueo_lista, sin leer la tabla de inscripciones", !pidioTabla);
     cierto("el día elegido es hoy", /27.*\(hoy\)/.test(await p.locator('#dias button[aria-pressed="true"]').textContent()));
     const cif = (await p.textContent("#cifras")).replace(/\s+/g, "");
     cierto("las cifras: 3 con derecho, 0 entraron, 3 faltan, 1 sin pago verificado", /Conderechohoy3/.test(cif) && /Yaentraron0/.test(cif) && /Faltan3/.test(cif) && /pagoverificado1/.test(cif), cif);
