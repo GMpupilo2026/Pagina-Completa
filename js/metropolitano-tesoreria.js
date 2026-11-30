@@ -5,7 +5,10 @@
  * vea la información de la persona detallada y que le quede fácil descargar y
  * verificar todo». Tesorería ve y descarga todo y deja su visto bueno o una
  * nota en cada pago; no cambia el estado del pago ni manda correos (eso es de
- * administración, en metropolitano-inscritos.html).
+ * administración, en metropolitano-inscritos.html). Corrección del 29/11/2026
+ * («que tesorería pueda cambiar el estado del pago»): ahora también lo deja
+ * verificado, rechazado (con el motivo, que le llega a la persona) o por
+ * revisar, con el mismo correo que manda administración.
  *
  * Quién entra lo decide la base: metropolitano_tesoreria_pagos() solo contesta
  * a administración y a quien está en la lista de tesorería
@@ -266,6 +269,9 @@
     const envolt = el("div", "overflow-x-auto"); envolt.append(tabla); det.append(envolt);
     art.append(det);
 
+    // El estado del pago (pedido del dueño, 29/11/2026). «Sin costo» y anular siguen en administración.
+    if (!v.anulado && v.estado !== "no_aplica") art.append(estadoPago(v));
+
     // El visto bueno de tesorería.
     const tes = el("div", "flex flex-wrap items-end gap-3 border-t border-brand-100 dark:border-brand-800 pt-3");
     const lab = el("label", "flex items-center gap-2 text-sm font-semibold");
@@ -278,7 +284,7 @@
     g.type = "button";
     g.addEventListener("click", () => guardar(v, cb.checked, nota.value));
     tes.append(lab, nota, g);
-    if (v.revisado && v.cuando) tes.append(el("p", "w-full text-xs text-brand-500 dark:text-brand-300", "Visto bueno de " + (v.quien || "tesorería") + " el " + window.HoraCR.fechaHora(v.cuando) + "."));
+    if (v.revisado && v.cuando) tes.append(el("p", "w-full text-xs text-brand-500 dark:text-brand-300", "Visto bueno de " + (v.quien || "tesorería") + " el " + window.HoraCR.fechaHora(v.cuando).replace(/\.?$/, ".")));
     art.append(tes);
     return art;
   }
@@ -320,6 +326,45 @@
         window.Avisos.avisar("No se pudo adjuntar el comprobante: " + (e.message || e), { tipo: "error" });
       }
     });
+    return caja;
+  }
+
+  /* Cambiar el estado del pago de todo el envío: metropolitano_tesoreria_pago()
+     lo deja igual que administración y dispara el mismo correo. Rechazar pide
+     el motivo, que es lo que le llega a la persona. */
+  function estadoPago(v) {
+    const p = v.principal;
+    // La fila a la que se le pide el cambio: una activa que se cobra (la base cambia el resto del grupo).
+    const objetivo = v.personas.find((x) => x.estado === "activa" && x.pago_estado !== "no_aplica") || p;
+    const caja = el("div", "flex flex-wrap items-end gap-3 border-t border-brand-100 dark:border-brand-800 pt-3");
+    caja.dataset.estadoPago = "";
+    const lab = el("label", "text-sm font-semibold flex flex-col gap-1");
+    lab.append(document.createTextNode("Estado del pago"));
+    const sel = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-sm font-normal");
+    ["por_revisar", "verificado", "rechazado"].forEach((k) => { const o = el("option", null, PAGO[k].texto); o.value = k; o.selected = k === v.estado; sel.append(o); });
+    sel.setAttribute("aria-label", "Estado del pago del envío " + codigo(p));
+    lab.append(sel);
+    const motivo = el("input", "flex-1 min-w-[12rem] bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-sm");
+    motivo.maxLength = 500; motivo.placeholder = "Motivo del rechazo (le llega a la persona)"; motivo.dataset.motivo = "";
+    motivo.value = v.estado === "rechazado" ? (p.nota_organizacion || "") : "";
+    motivo.setAttribute("aria-label", "Motivo del rechazo del envío " + codigo(p) + " (le llega a la persona)");
+    const verMotivo = () => { motivo.hidden = sel.value !== "rechazado"; };
+    sel.addEventListener("change", verMotivo); verMotivo();
+    const b = el("button", "border border-accent-500 text-sm font-semibold px-3 py-1.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Cambiar el estado");
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      if (sel.value === "rechazado" && !motivo.value.trim()) { window.Avisos.avisar("Escribe el motivo del rechazo: le llega a la persona.", { tipo: "error" }); motivo.focus(); return; }
+      if (sel.value === v.estado && sel.value !== "rechazado") { window.Avisos.avisar("El pago ya está " + PAGO[sel.value].texto.toLowerCase() + "."); return; }
+      b.disabled = true;
+      const { data, error } = await window.sb.rpc("metropolitano_tesoreria_pago", { p_id: objetivo.id, p_pago_estado: sel.value, p_motivo: sel.value === "rechazado" ? motivo.value : null });
+      b.disabled = false;
+      if (error) { window.Avisos.avisar("No se pudo cambiar el estado: " + error.message, { tipo: "error" }); return; }
+      (data || []).forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); });
+      window.Avisos.avisar("Pago " + PAGO[sel.value].texto.toLowerCase() + ": " + v.personas.map(codigo).join(", ") + "."
+        + (sel.value !== "por_revisar" && sel.value !== v.estado ? " Le llega un correo a quien mandó la inscripción." : ""));
+      pintar();
+    });
+    caja.append(lab, motivo, b);
     return caja;
   }
 
