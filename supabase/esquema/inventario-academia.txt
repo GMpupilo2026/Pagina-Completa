@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129212519
+# al-dia-con: 20261129235939
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4091,6 +4091,7 @@ funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeri
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_pago(p_id uuid, p_pago_estado text, p_motivo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true

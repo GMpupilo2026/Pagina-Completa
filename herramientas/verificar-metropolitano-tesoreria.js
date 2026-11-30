@@ -15,6 +15,8 @@
  *     sin salir de ella;
  *   - los filtros (sin visto bueno, buscar, mostrar anuladas);
  *   - el visto bueno llama a metropolitano_tesoreria_revisar con el envío;
+ *   - el estado del pago lo cambia tesorería para todo el envío; rechazar pide
+ *     el motivo (le llega a la persona);
  *   - un envío sin comprobante se lo adjunta a mano: sube el archivo y llama a
  *     metropolitano_tesoreria_comprobante; cambiarlo es solo de administración;
  *   - el Excel y el .zip de los comprobantes;
@@ -77,12 +79,14 @@ const FILAS = [
     console.log("   Tesorería");
     const t = await ctx.newPage();
     const tErr = []; t.on("pageerror", (e) => tErr.push(e.message));
-    let revisado = null;
+    let revisado = null, pagoPedido = null;
     await t.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await t.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS) }));
     await t.route("**/rest/v1/rpc/metropolitano_tesoreria_ver", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración" }) }));
     await t.route("**/rest/v1/rpc/metropolitano_tesoreria_revisar", (r) => { revisado = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify(["a1", "a2"].map((id) => ({ id, tesoreria_revisado_en: "2026-11-28T16:00:00Z", tesoreria_nota: revisado.p_nota, tesoreria_revisado_por: "Tesorero FCA" }))) }); });
+    await t.route("**/rest/v1/rpc/metropolitano_tesoreria_pago", (r) => { pagoPedido = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(["a1", "a2"].map((id) => ({ id, pago_estado: pagoPedido.p_pago_estado, nota_organizacion: pagoPedido.p_motivo, revisado_en: "2026-11-29T21:00:00Z" }))) }); });
     await t.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
     await t.goto(BASE + "/metropolitano-tesoreria.html");
     await t.locator("#envios article").first().waitFor({ timeout: 10000 });
@@ -159,6 +163,19 @@ const FILAS = [
     const zb = fs.readFileSync(await zp.path());
     cierto("el .zip trae un comprobante por envío, con el código y el nombre", zb.slice(0, 2).toString() === "PK" && zb.includes("MET-0012 - Rojas-Vega-Carlos - comprobante.png")
       && zb.includes("MET-0014 - Quesada-Ana - comprobante.png") && !zb.includes("Anulado"), zp.suggestedFilename());
+    // El estado del pago (pedido del dueño, 29/11/2026).
+    const ep = (clave) => t.locator('#envios article[data-envio="' + clave + '"] [data-estado-pago]');
+    igual("cada envío trae su estado del pago para cambiarlo, con el de ahora elegido", [await ep("g1").locator("select").inputValue(), await ep("b1").locator("select").inputValue()], ["por_revisar", "verificado"]);
+    await ep("g1").locator("select").selectOption("rechazado");
+    cierto("al elegir «Rechazado» aparece el motivo", await ep("g1").locator("[data-motivo]").isVisible());
+    await ep("g1").locator("button:has-text('Cambiar el estado')").click();
+    await t.waitForTimeout(300);
+    igual("sin motivo no se rechaza", pagoPedido, null);
+    await ep("g1").locator("[data-motivo]").fill("El monto no calza: llegaron $40");
+    await ep("g1").locator("button:has-text('Cambiar el estado')").click();
+    await t.waitForFunction(() => /Pago: Rechazado/.test(document.querySelector('#envios article[data-envio="g1"]').textContent));
+    igual("llama a metropolitano_tesoreria_pago con el envío, el estado y el motivo", pagoPedido, { p_id: "a1", p_pago_estado: "rechazado", p_motivo: "El monto no calza: llegaron $40" });
+    cierto("y avisa que le llega un correo a la persona", /Le llega un correo a quien mandó la inscripción/.test(await t.textContent("body")));
     cierto("tesorería no ve «Cambiar el comprobante» (eso es de administración)", (await t.locator("text=Cambiar el comprobante").count()) === 0);
     igual("sin errores en la página de tesorería", tErr, []);
     await t.close();

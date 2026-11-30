@@ -2731,6 +2731,19 @@ profesores que no administran). Migración
   olvidar, y el «quién marcó» habría quedado a nombre de una cuenta que no es
   la suya de todos los días. Para alguien sin cuenta, primero se le da de alta
   como siempre y después se agrega al equipo.
+- **Tesorería cambia el estado del pago** (pedido del dueño, 29/11/2026, que
+  corrige la decisión del 28/11). Cada tarjeta trae «Estado del pago» (por
+  revisar, verificado o rechazado) y `metropolitano_tesoreria_pago()` lo deja
+  **para todo el envío**, como `metropolitano_revisar()`: la fila y las activas
+  de su delegación que se cobran. **Rechazar exige el motivo**, que se guarda
+  en `nota_organizacion` porque es lo que le llega a la persona en el correo
+  del rechazo; en los otros estados la nota de administración no se toca. El
+  correo sale igual que desde administración (el trigger
+  `metropolitano_pago_avisa`, con el aviso reiniciado) y la auditoría anota
+  `pago_estado`. Siguen siendo solo de administración «Sin costo»
+  (`no_aplica`: decidir que no se cobra no es revisar un pago) y anular o
+  reactivar una inscripción. El visto bueno queda aparte: dice que lo encontró
+  en el estado de cuenta.
 - **Quién entra lo decide la base**: `metropolitano_equipo` (con su bitácora
   `interno.auditar` y en `VIGILADAS`: reparte un permiso) más administración.
   `interno.metropolitano_en_equipo()` y `interno.metropolitano_coordina()`
@@ -3462,7 +3475,9 @@ información de la persona detallada y que le quede fácil descargar y verificar
 todo», y «que podamos agregar la fecha del depósito y la hora para ayudarle al
 de tesorería a buscar el pago». Decidió que **tesorería ve y descarga todo y
 deja su visto bueno o una nota, sin cambiar el estado del pago ni mandar
-correos**: verificar o rechazar sigue siendo de administración.
+correos**: verificar o rechazar sigue siendo de administración. **Lo corrigió
+el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
+«Tesorería cambia el estado del pago», abajo.
 
 - **`metropolitano-tesoreria.html`** (página de la Academia, cuelga de
   `clases.html` en las migas: el tesorero no siempre administra). Los pagos van
