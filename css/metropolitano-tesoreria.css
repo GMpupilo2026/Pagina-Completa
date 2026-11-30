@@ -1,0 +1,17 @@
+/* metropolitano-tesoreria.html: lo propio de la tesorería sobre el aspecto del
+ * Metropolitano 2026 (css/metropolitano-organizacion.css, todo dentro de
+ * .metro-org): la franja con las cifras de los pagos y las tarjetas de cada
+ * envío con el título en League Spartan. Los chips de estado siguen siendo los
+ * de siempre (ya medidos), con el estado escrito.
+ */
+.metro-org .mt-teso { max-width: 80rem; padding-top: 1.5rem; padding-bottom: 4rem; }
+.metro-org .mo-franja .mo-ancho { max-width: 80rem; }
+.metro-org #cifras.mo-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.5rem; padding-top: .9rem; border-top: 1px solid rgba(255, 255, 255, .22); }
+.metro-org .mo-cifra b { font-size: 1.8rem; }
+.metro-org .mo-envio { box-shadow: 0 1px 2px rgba(4, 53, 118, .06); }
+.metro-org .mo-envio-titulo { font-family: var(--mo-titulo); font-weight: 700; font-size: 1.4rem; line-height: 1.15; margin: 0; color: var(--mo-fg); }
+.metro-org .mo-panel input:not([type="checkbox"]), .metro-org .mo-panel select { background: var(--mo-bg); border-color: var(--mo-line); color: var(--mo-fg); }
+@media (max-width: 760px) { .metro-org #cifras.mo-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .metro-org .mo-cifra b { font-size: 1.45rem; } }
+
+/*! rev bfb5bbb0d2d82f9f */

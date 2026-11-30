@@ -3544,6 +3544,17 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   bueno, y mostrar las anuladas. Descargas: un **Excel** con una fila por
   persona y un **.zip con todos los comprobantes**, cada uno con el código y el
   nombre (los dos, de lo que se ve con los filtros).
+- **El aspecto es el del Metropolitano** (pedido del dueño, 30/11/2026, que lo
+  vio antes en una vista previa): la misma hoja de Organización
+  (`css/metropolitano-organizacion.css`, todo dentro de `.metro-org`), con la
+  franja azul marino, el título en League Spartan y las cifras de los pagos
+  dentro de la franja (`mo-cifra`: el número y debajo lo que cuenta). Lo propio
+  de la tesorería (las cifras en cuadrícula de 4 columnas, 2 en el celular, y
+  el título de cada envío) va en `css/metropolitano-tesoreria.css`; los colores
+  son los ya medidos del tema, y los chips de estado siguen siendo los de
+  siempre. Ojo al probar: en una máquina sin configuración regional UTF-8
+  (`LANG` vacío), Chromium baja el Excel como «download» porque el nombre lleva
+  tilde; con `LANG=C.UTF-8` sale bien: no es la página.
 - **«Debe calzar con el comprobante»** (pedido del dueño, 29/11/2026: «que
   indique qué está pagando para verificar si calza los montos»). Cada tarjeta
   abre con un recuadro junto al comprobante: el monto **en la moneda del
