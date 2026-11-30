@@ -282,7 +282,7 @@
           </div>
           <div data-caja-docs class="hidden grid sm:grid-cols-2 gap-4">
             <div><p class="text-sm font-semibold mb-1">Foto del tiquete (de avión o de bus)${AST}</p><label for="${id("tiq")}" class="metro-boton inline-block cursor-pointer">🎫 Elegir el tiquete<input id="${id("tiq")}" data-doc="tiquete" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="tiquete" class="text-xs mt-1" aria-live="polite"></p></div>
-            <div><p class="text-sm font-semibold mb-1">Foto del pasaporte${AST}</p><label for="${id("pas")}" class="metro-boton inline-block cursor-pointer">🛂 Elegir el pasaporte<input id="${id("pas")}" data-doc="pasaporte" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="pasaporte" class="text-xs mt-1" aria-live="polite"></p></div>
+            <div><p class="text-sm font-semibold mb-1">Foto del pasaporte <span class="font-normal">(opcional)</span></p><label for="${id("pas")}" class="metro-boton inline-block cursor-pointer">🛂 Elegir el pasaporte<input id="${id("pas")}" data-doc="pasaporte" type="file" accept="image/*,.pdf" class="sr-only"></label><p data-doc-estado="pasaporte" class="text-xs mt-1" aria-live="polite"></p></div>
           </div>
           </div>
           <div data-caja-hosp-alim data-no-parqueo class="space-y-4">
@@ -953,7 +953,7 @@
       q("[data-caja-docs] > div:first-child").classList.toggle("hidden", !conTiquete());
       el.querySelectorAll("[data-ast-viaje]").forEach((x) => x.classList.toggle("hidden", !tit));
       if (tit) q("[data-titulado-texto]").textContent = "Como " + yo.elegido.titulo + ", no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje"
-        + (afuera ? ". Necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, la foto del tiquete y la del pasaporte."
+        + (afuera ? ". Necesitamos su viaje: los días de llegada y de salida, cómo llega (avión, bus o carro) con su vuelo, su bus o su placa, y la foto del tiquete."
           : titHosp() ? ". Solo necesitamos el día en que llega y el día en que sale." : ".");
       q("[data-titulo-viaje]").textContent = tit ? (afuera ? "Su viaje" : "De dónde viene y sus días en el torneo")
         : afuera ? "Viaje, hospedaje y alimentación" : "De dónde viene, hospedaje y alimentación";
@@ -1349,7 +1349,7 @@
       if (esTitulado() && deAfuera()) {
         if (!v("llegada") || !v("salida") || v("salida") <= v("llegada") || !v("medio") || v("vuelo").length < 3) falta(c("llegada"), "Faltan los datos del viaje: el día de llegada, el de salida, cómo llega y el vuelo, el bus o la placa.");
         if (conTiquete() && !yo.docs.tiquete) falta(q('[data-doc="tiquete"]'), "Falta la foto del tiquete (de avión o de bus).");
-        if (!yo.docs.pasaporte) falta(q('[data-doc="pasaporte"]'), "Falta la foto del pasaporte.");
+        // La foto del pasaporte es opcional (pedido del dueño, 30/11/2026): a algunos invitados se los inscribe a mano.
         if (!sinPropio && (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo")) || v("telefono").replace(/\D/g, "").length < 7)) falta(c("correo"), "Faltan su correo y su teléfono, para coordinar el viaje.");
       }
       const datos = {
@@ -2131,9 +2131,9 @@
         // La foto: al entrenador y al acompañante, opcional.
         const extra = { foto: x.p.foto ? await subir(x.p.foto, "foto") : null };
         if (x.p.titulado() && x.p.deAfuera()) {
-          msg.textContent = "Subiendo el tiquete y el pasaporte…";
-          extra.tiquete = await subir(x.p.docs.tiquete, "documento");
-          extra.pasaporte = await subir(x.p.docs.pasaporte, "documento");
+          msg.textContent = x.p.docs.pasaporte ? "Subiendo el tiquete y el pasaporte…" : "Subiendo el tiquete…";
+          extra.tiquete = x.p.docs.tiquete ? await subir(x.p.docs.tiquete, "documento") : null;
+          extra.pasaporte = x.p.docs.pasaporte ? await subir(x.p.docs.pasaporte, "documento") : null;
         }
         lista.push(Object.assign({}, x.datos, extra));
       }
