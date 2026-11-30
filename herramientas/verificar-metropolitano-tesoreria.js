@@ -167,6 +167,7 @@ const FILAS = [
     const xlsx = fs.readFileSync(await xl.path()).toString("utf8");
     cierto("el Excel trae una fila por persona con la fecha y la hora del depósito y el visto bueno", xl.suggestedFilename() === "Metropolitano 2026 - pagos para tesorería.xlsx"
       && /Hora del depósito/.test(xlsx) && /14:30/.test(xlsx) && /Mora Solís/.test(xlsx) && /BCR-998877/.test(xlsx), xl.suggestedFilename());
+    cierto("el Excel trae los días de parqueo pagados", /Días de parqueo/.test(xlsx) && /pagó 2 días: .*26.* y .*27/.test(xlsx), "sin la columna de días de parqueo");
     // El .zip de los comprobantes.
     const [zp] = await Promise.all([t.waitForEvent("download"), t.click("#bajar-zip")]);
     const zb = fs.readFileSync(await zp.path());

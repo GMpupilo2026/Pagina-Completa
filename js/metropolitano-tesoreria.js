@@ -433,14 +433,16 @@
   }
   // Un Excel con una fila por persona: el pago de su envío y su detalle.
   $("bajar-excel").addEventListener("click", () => {
-    const cab = ["Código", "Envío", "Estado de la inscripción", "Delegación", "Apellidos", "Nombre", "Rol", "Documento", "Correo", "Teléfono", "Torneos", "Parqueo USD", "Alimentación USD",
+    const cab = ["Código", "Envío", "Estado de la inscripción", "Delegación", "Apellidos", "Nombre", "Rol", "Documento", "Correo", "Teléfono", "Torneos", "Parqueo USD", "Días de parqueo", "Alimentación USD",
       "Monto USD", "Monto CRC", "IVA USD", "Código de descuento", "Descuento %", "Método", "Referencia", "Fecha del depósito", "Hora del depósito", "Estado del pago",
       "Factura: identificación", "Factura: nombre", "Factura: correo", "Exoneración del IVA", "Nota de administración", "Visto bueno de tesorería", "Nota de tesorería", "Se inscribió"];
     const cuerpo = [];
     filtrados().forEach((v) => v.personas.forEach((x) => {
       const f = v.principal.factura;
       cuerpo.push([codigo(x), codigo(v.principal), x.estado, x.delegacion || "", x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.documento || "", x.correo || "", x.telefono || "",
-        (x.torneos || []).join(", "), window.TablaExcel.numero(Number(x.parqueo_usd) || 0), window.TablaExcel.numero(Number(x.comidas_usd) || 0),
+        (x.torneos || []).join(", "), window.TablaExcel.numero(Number(x.parqueo_usd) || 0),
+        // Los días de parqueo pagados (pedido del dueño, 29/11/2026), en el mismo texto que el .zip.
+        x.parqueo ? textoDias(x) : "", window.TablaExcel.numero(Number(x.comidas_usd) || 0),
         window.TablaExcel.numero(Number(x.monto_usd) || 0), window.TablaExcel.numero(Number(x.monto_crc) || 0), window.TablaExcel.numero(Number(x.iva_usd) || 0),
         x.codigo_descuento || "", x.descuento_pct || "", metodo(v.principal.pago_metodo), v.principal.pago_referencia || "", v.principal.pago_fecha || "",
         v.principal.pago_hora ? String(v.principal.pago_hora).slice(0, 5) : "", PAGO[x.pago_estado].texto,
@@ -454,13 +456,15 @@
      (pedido del dueño, 29/11/2026: «que en el .zip también salgan los días de
      parqueo»). Vacío si nadie en esos envíos pidió parqueo. */
   const diaCorto = (d) => window.HoraCR.fecha(d, { day: "numeric", month: "short", weekday: "short" });
+  // «pagó 2 días: sáb. 26 dic. y dom. 27 dic.»: lo usan el .zip y el Excel.
+  function textoDias(x) {
+    const d = (x.parqueo_dias || []).slice().sort();
+    return d.length ? "pagó " + (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.map(diaCorto)) : "sin días pagados";
+  }
   function diasDeParqueo(envios) {
     const lineas = [];
     envios.forEach((v) => v.personas.filter((x) => x.parqueo && x.estado !== "anulada").forEach((x) => {
-      const d = (x.parqueo_dias || []).slice().sort();
-      lineas.push(codigo(x) + " (envío " + codigo(v.principal) + ") · " + nombre(x) + " · "
-        + (d.length ? "pagó " + (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.map(diaCorto)) : "sin días pagados")
-        + " · " + R.dinero(Number(x.parqueo_usd) || 0));
+      lineas.push(codigo(x) + " (envío " + codigo(v.principal) + ") · " + nombre(x) + " · " + textoDias(x) + " · " + R.dinero(Number(x.parqueo_usd) || 0));
     }));
     const fin = String.fromCharCode(13, 10);
     return lineas.length ? "Metropolitano 2026 · días de parqueo pagados" + fin + fin + lineas.join(fin) + fin : "";

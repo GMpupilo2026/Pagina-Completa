@@ -3549,7 +3549,8 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   los comprobantes, va «Parqueo - días pagados.txt», con una línea por cada
   persona con parqueo de los envíos que se ven: su código, el del envío, qué
   días pagó y cuánto. Así se cotejan los días con el comprobante sin abrir la
-  página.
+  página. El Excel de pagos trae lo mismo en la columna «Días de parqueo»
+  (el texto sale de una sola función, `textoDias()`).
 - **Tesorería corrige a mano los datos del cobro** (pedido del dueño,
   29/11/2026: «que pueda cambiar manual datos de cobros»). El caso: un envío
   con un código del 100 % («Sin costo», $0.00) que igual pagó por SINPE, o un
