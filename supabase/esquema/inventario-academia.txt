@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129235939
+# al-dia-con: 20261130035543
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2187,6 +2187,7 @@ columna  metropolitano_inscripciones.comidas_usd  numeric(8,2)
 columna  metropolitano_inscripciones.comprobante  text
 columna  metropolitano_inscripciones.comprobante_a_mano_en  timestamp with time zone
 columna  metropolitano_inscripciones.comprobante_a_mano_por  uuid
+columna  metropolitano_inscripciones.comprobantes_extra  jsonb
 columna  metropolitano_inscripciones.condicion  text[]
 columna  metropolitano_inscripciones.confirmacion_en  timestamp with time zone
 columna  metropolitano_inscripciones.confirmacion_error  text
@@ -3880,6 +3881,7 @@ funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
 funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
 funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_comprobantes_extra(p jsonb)  definer  anon=false  auth=false
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
@@ -4090,7 +4092,8 @@ funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=f
 funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeric)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
-funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text, p_reemplazar boolean)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_comprobante_quitar(p_id uuid, p_ruta text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pago(p_id uuid, p_pago_estado text, p_motivo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
