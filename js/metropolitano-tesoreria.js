@@ -94,7 +94,7 @@
       ["Verificado", R.dinero(suma(ver, "usd")) + " · " + colones(suma(ver, "crc"))],
     ];
     const caja = $("cifras"); caja.textContent = "";
-    datos.forEach(([k, v]) => { const d = el("div", "bg-white dark:bg-brand-900 rounded-xl shadow-sm p-3"); d.append(el("p", "text-xs text-brand-500 dark:text-brand-300", k), el("p", "text-lg font-bold text-brand-800 dark:text-white", String(v))); caja.append(d); });
+    datos.forEach(([k, v]) => { const d = el("div", "mo-cifra"); d.append(el("b", null, String(v)), el("span", null, k)); caja.append(d); });
   }
 
   /* ---------- cada envío ---------- */
@@ -255,10 +255,10 @@
 
   function tarjeta(v) {
     const p = v.principal;
-    const art = el("article", "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 sm:p-5 space-y-4" + (v.anulado ? " opacity-60" : ""));
+    const art = el("article", "mo-panel mo-envio p-4 sm:p-5 space-y-4" + (v.anulado ? " opacity-60" : ""));
     art.dataset.envio = v.clave;
     const cab = el("div", "flex flex-wrap items-start justify-between gap-2");
-    const tit = el("h2", "font-semibold text-lg text-brand-800 dark:text-white");
+    const tit = el("h2", "mo-envio-titulo");
     tit.textContent = v.personas.map(codigo).join(", ") + " · " + (p.delegacion ? "Delegación " + p.delegacion + " (" + v.personas.length + (v.personas.length === 1 ? " persona" : " personas") + ")" : nombre(p));
     const ins = el("div", "flex flex-wrap gap-1");
     ins.append(el("span", "inline-block rounded px-2 py-0.5 text-xs font-semibold " + PAGO[v.estado].clase, "Pago: " + PAGO[v.estado].texto));
