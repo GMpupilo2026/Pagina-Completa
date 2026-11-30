@@ -3,8 +3,8 @@
  *
  * Se escanea el QR del gafete (el de cada jugador lleva a «Mi ronda y mi
  * mesa» con su nombre como en FIDE: js/metropolitano-gafete.js, qrDe) con la
- * cámara —BarcodeDetector, el lector del navegador; si no lo tiene, se busca a
- * mano— o se busca a cualquiera por su nombre, su código MET-…, su documento
+ * cámara (js/metropolitano-lector-qr.js, la misma copia de la guarda de
+ * dispositivos; sin lector, se busca a mano) o se busca a cualquiera por su nombre, su código MET-…, su documento
  * o la placa del vehículo. «Llegó» lo anota la base
  * (metropolitano_acreditar), que es la que vale para todos los celulares de la
  * entrada; la lista se vuelve a leer cada 30 segundos.
@@ -22,7 +22,7 @@
   const diaCorto = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
-  const plano = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/gi, " ").trim().toLowerCase();
+  const plano = window.MetroLectorQr.plano;
   const esTitulado = (x) => x.rol === "jugador" && R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
 
   async function cargar() {
@@ -192,60 +192,42 @@
   $("buscar").addEventListener("input", () => { elegidos = null; $("estado").textContent = ""; pintar(); });
 
   /* ---------- el QR del gafete ---------- */
-  // El de un jugador: …/metropolitano-2026#mi-ronda=Apellidos, Nombre (como en FIDE, sin tildes).
-  // El de quien no juega y tiene parqueo (desde el 29/11): …#parqueo=Apellidos, Nombre&p=….
-  // Las placas y los días que trae el QR no se creen: se lee la inscripción.
-  function deQr(texto) {
-    const m = /#(mi-ronda|parqueo)=([^&]+)/.exec(String(texto || ""));
-    if (!m) return null;
-    let n = "";
-    try { n = plano(decodeURIComponent(m[2])); } catch (e) { return null; }
-    const esEl = (x) => (m[1] === "mi-ronda" ? x.rol === "jugador" : x.rol !== "jugador" && x.parqueo);
-    const ids = filas.filter((x) => esEl(x) && (plano(x.nombre_fide) === n || plano(x.apellidos + ", " + x.nombre) === n)).map((x) => x.id);
-    return ids;
-  }
-  let flujo = null, leyendo = false;
-  async function apagarCamara() {
-    leyendo = false;
-    if (flujo) flujo.getTracks().forEach((t) => t.stop());
-    flujo = null;
+  // Lo lee js/metropolitano-lector-qr.js, la misma copia de la guarda de dispositivos.
+  let camara = null;
+  function apagarCamara() {
+    if (camara) camara.apagar();
+    camara = null;
     $("camara").classList.add("hidden"); $("escanear").setAttribute("aria-expanded", "false");
     $("escanear").lastChild.textContent = " Escanear el QR del gafete";
   }
   $("escanear").addEventListener("click", async () => {
-    if (flujo) { apagarCamara(); return; }
-    if (!("BarcodeDetector" in window)) {
-      window.Avisos.avisar("Este navegador no lee códigos QR. Busca a la persona por su nombre o por el código MET-… del gafete.");
-      $("buscar").focus(); return;
-    }
-    let lector;
-    try { lector = new window.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { window.Avisos.avisar("Este navegador no lee códigos QR: busca por el nombre o el código."); return; }
-    try { flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }); }
-    catch (e) { window.Avisos.avisar("No se pudo abrir la cámara: revisa el permiso del navegador, o busca por el nombre o el código.", { tipo: "error" }); return; }
-    $("camara").classList.remove("hidden"); $("escanear").setAttribute("aria-expanded", "true");
-    $("escanear").lastChild.textContent = " Apagar la cámara";
-    const v = $("video"); v.srcObject = flujo; await v.play().catch(() => {});
-    $("camara-estado").textContent = "Apunta al QR del dorso del gafete.";
-    leyendo = true;
-    const paso = async () => {
-      if (!leyendo) return;
-      try {
-        const res = await lector.detect(v);
-        if (res.length) {
-          const ids = deQr(res[0].rawValue);
-          if (ids && ids.length) {
-            elegidos = ids; $("buscar").value = "";
-            $("estado").textContent = ids.length === 1 ? "Encontrado con el QR." : "El QR coincide con " + ids.length + " personas: elige la correcta.";
-            apagarCamara(); pintar();
-            const b = $("resultados").querySelector("button"); if (b) b.focus();
-            return;
-          }
-          $("camara-estado").textContent = ids ? "Ese QR no es de ninguna inscripción activa: busca por el nombre." : "Ese no es el QR de un jugador ni de un parqueo: a los demás se les busca por el nombre o el código.";
-        }
-      } catch (e) { /* un cuadro que no se pudo leer */ }
-      setTimeout(paso, 300);
+    if (camara) { apagarCamara(); return; }
+    const leido = (texto) => {
+      const ids = window.MetroLectorQr.buscar(texto, filas);
+      if (ids && ids.length) {
+        elegidos = ids; $("buscar").value = "";
+        $("estado").textContent = ids.length === 1 ? "Encontrado con el QR." : "El QR coincide con " + ids.length + " personas: elige la correcta.";
+        camara = null; apagarCamara(); pintar();
+        const b = $("resultados").querySelector("button"); if (b) b.focus();
+        return true;
+      }
+      $("camara-estado").textContent = ids ? "Ese QR no es de ninguna inscripción activa: busca por el nombre." : "Ese no es el QR de un jugador ni de un parqueo: a los demás se les busca por el nombre o el código.";
+      return false;
     };
-    paso();
+    $("camara").classList.remove("hidden");
+    $("camara-estado").textContent = "Apunta al QR del dorso del gafete.";
+    const c = await window.MetroLectorQr.camara($("video"), leido);
+    if (c.error) {
+      $("camara").classList.add("hidden");
+      if (c.error === "sin-lector") { window.Avisos.avisar("Este navegador no lee códigos QR. Busca a la persona por su nombre o por el código MET-… del gafete."); $("buscar").focus(); }
+      else window.Avisos.avisar("No se pudo abrir la cámara: revisa el permiso del navegador, o busca por el nombre o el código.", { tipo: "error" });
+      return;
+    }
+    if (!c.apagar) return;
+    if ($("camara").classList.contains("hidden")) { c.apagar(); return; }   // ya leyó y se apagó
+    camara = c;
+    $("escanear").setAttribute("aria-expanded", "true");
+    $("escanear").lastChild.textContent = " Apagar la cámara";
   });
 
   async function iniciar() {
