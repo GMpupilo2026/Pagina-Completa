@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261129204934
+# al-dia-con: 20261129235939
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -205,6 +205,7 @@ tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
+tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
 tabla  metropolitano_menu  rls=true
@@ -2140,6 +2141,20 @@ columna  metropolitano_equipo.agregado_en  timestamp with time zone
 columna  metropolitano_equipo.agregado_por  uuid
 columna  metropolitano_equipo.coordina  boolean
 columna  metropolitano_equipo.persona_id  uuid
+columna  metropolitano_guarda.bolsa  integer
+columna  metropolitano_guarda.comprobo  text
+columna  metropolitano_guarda.devuelto  timestamp with time zone
+columna  metropolitano_guarda.devuelto_por  uuid
+columna  metropolitano_guarda.entregado  timestamp with time zone
+columna  metropolitano_guarda.entregado_por  uuid
+columna  metropolitano_guarda.estado  text
+columna  metropolitano_guarda.id  uuid
+columna  metropolitano_guarda.inscripcion  uuid
+columna  metropolitano_guarda.nombre  text
+columna  metropolitano_guarda.nota  text
+columna  metropolitano_guarda.que  text
+columna  metropolitano_guarda.retiro  text
+columna  metropolitano_guarda.telefono  text
 columna  metropolitano_hospedaje.actualizado  timestamp with time zone
 columna  metropolitano_hospedaje.actualizado_por  uuid
 columna  metropolitano_hospedaje.camas  integer
@@ -4036,6 +4051,10 @@ funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=tr
 funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_ver()  definer  anon=false  auth=true
+funcion  metropolitano_guarda_deshacer(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_devolver(p_id uuid, p_comprobo text, p_retiro text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_entregar(p_bolsa integer, p_inscripcion uuid, p_nombre text, p_telefono text, p_que text)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_personas()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_configurar(p_camas integer)  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_estado()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
@@ -4072,6 +4091,7 @@ funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeri
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_pago(p_id uuid, p_pago_estado text, p_motivo text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
@@ -4706,6 +4726,7 @@ politica  mensajes_casa  mensajes_casa_select  SELECT
 politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
+politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
@@ -5644,6 +5665,11 @@ indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
+indice  metropolitano_guarda  metropolitano_guarda_bolsa_ocupada
+indice  metropolitano_guarda  metropolitano_guarda_pkey
+indice  metropolitano_guarda  metropolitano_guarda_por_fecha
+indice  metropolitano_guarda  metropolitano_guarda_por_inscripcion
+indice  metropolitano_guarda  metropolitano_guarda_una_por_persona
 indice  metropolitano_hospedaje  metropolitano_hospedaje_pkey
 indice  metropolitano_inscripciones  metropolitano_inscripciones_agregado_a
 indice  metropolitano_inscripciones  metropolitano_inscripciones_numero_key
@@ -6877,6 +6903,7 @@ grant  mensajes_casa  authenticated  TRIGGER
 grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
+grant  metropolitano_guarda  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
 grant  metropolitano_inscripciones  authenticated  SELECT
