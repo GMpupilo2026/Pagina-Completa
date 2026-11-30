@@ -3585,6 +3585,31 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   `js/metropolitano-comprobante.js`, una sola copia para las dos páginas; el
   .zip de tesorería trae todos («comprobante 1», «comprobante 2»…). La
   auditoría anota también `comprobantes_extra`.
+- **El .zip trae los días de parqueo** (pedido del dueño, 29/11/2026): además de
+  los comprobantes, va «Parqueo - días pagados.txt», con una línea por cada
+  persona con parqueo de los envíos que se ven: su código, el del envío, qué
+  días pagó y cuánto. Así se cotejan los días con el comprobante sin abrir la
+  página. El Excel de pagos trae lo mismo en la columna «Días de parqueo»
+  (el texto sale de una sola función, `textoDias()`). Al lado, «Placas» (la primera y la segunda,
+  que comparten un espacio): `metropolitano_tesoreria_pagos()` devuelve
+  `placa` y `placa2` desde el 30/11.
+- **Tesorería corrige a mano los datos del cobro** (pedido del dueño,
+  29/11/2026: «que pueda cambiar manual datos de cobros»). El caso: un envío
+  con un código del 100 % («Sin costo», $0.00) que igual pagó por SINPE, o un
+  depósito con la fecha, la hora, la referencia o el método mal puestos. Cada
+  tarjeta trae «Corregir los datos del cobro», plegado dentro del cuadro que
+  debe calzar. `metropolitano_tesoreria_cobro()` (tesorería o administración)
+  pone el método, la referencia, la fecha y la hora del depósito en todo el
+  envío, y el monto en dólares y colones por persona (solo personas activas
+  del envío). El motivo es obligatorio. Los colones se proponen al tipo de
+  cambio de las bases y se pueden cambiar (el parqueo va exacto en colones).
+  Si una persona «sin costo» pasa a deber algo, su pago queda «por revisar»,
+  que no manda correo. La última corrección queda en `cobro_a_mano`
+  (`{por, en, motivo}`): la tarjeta dice quién la hizo, cuándo y por qué, y la
+  diferencia con el precio de lista sale como «Corregido a mano: motivo», no
+  como el código de descuento. El historial completo está en la auditoría, que
+  anota también el monto en colones, el método, la referencia, la fecha, la
+  hora y `cobro_a_mano`.
 - **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
   escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
   `authenticated`, como `metropolitano_equipo`, porque nació con los permisos

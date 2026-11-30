@@ -22,7 +22,8 @@
  *   - varios comprobantes por envío (si pagaron por separado): «Agregar otro
  *     comprobante» los suma con quién y cuándo, el .zip los trae todos y
  *     administración quita uno agregado;
- *   - el Excel y el .zip de los comprobantes;
+ *   - corregir a mano los datos del cobro (depósito, monto por persona, motivo);
+ *   - el Excel y el .zip de los comprobantes (con los días de parqueo);
  *   - la lista de tesorería solo la ve administración, y agregar va por correo.
  *
  * Ver «La página de tesorería» en docs/decisiones/cuentas-y-formularios.md.
@@ -50,7 +51,7 @@ const FILAS = [
     factura: { tipo: "juridica", identificacion: "3002291916", nombre: "Club Heredia", correo: "facturas@club.cr", provincia: "Heredia", canton: "Heredia", distrito: "Heredia", senas: "Frente al parque" } }),
   Object.assign({}, base, { id: "a2", numero: 13, grupo: "g1", delegacion: "Club <b>Heredia</b>", es_delegado: false, rol: "jugador", sexo: "f", nombre: "Andrea", apellidos: "Mora Solís",
     documento: "1-1111-2222", correo: null, telefono: null, monto_usd: 45, monto_crc: 20700, pago_metodo: "dolares", pago_referencia: "BCR-998877", pago_fecha: "2026-11-27", pago_hora: "14:30:00",
-    pago_estado: "por_revisar", comprobante: null, parqueo: true, parqueo_dias: ["2026-12-26", "2026-12-27"], parqueo_usd: 6.52, codigo_descuento: "MET-ABCD-EFGH", descuento_pct: 20 }),
+    pago_estado: "por_revisar", comprobante: null, parqueo: true, parqueo_dias: ["2026-12-26", "2026-12-27"], parqueo_usd: 6.52, placa: "BCD123", placa2: "MOT456", codigo_descuento: "MET-ABCD-EFGH", descuento_pct: 20 }),
   Object.assign({}, base, { id: "b1", numero: 14, grupo: null, delegacion: null, es_delegado: false, rol: "jugador", sexo: "f", nombre: "Ana", apellidos: "Quesada", documento: "2-2222-3333", torneos: ["B"],
     correo: "ana@ejemplo.com", telefono: "+506 8888 1111", monto_usd: 45, monto_crc: 20700, pago_metodo: "sinpe", pago_referencia: "SINPE 5544", pago_fecha: "2026-11-26", pago_hora: "09:05:00",
     pago_estado: "verificado", comprobante: "comprobante/12345678/sinpe.png", tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_revisado_por: "Tesorero FCA" }),
@@ -90,6 +91,11 @@ const FILAS = [
       r.fulfill({ contentType: "application/json", body: JSON.stringify(["a1", "a2"].map((id) => ({ id, tesoreria_revisado_en: "2026-11-28T16:00:00Z", tesoreria_nota: revisado.p_nota, tesoreria_revisado_por: "Tesorero FCA" }))) }); });
     await t.route("**/rest/v1/rpc/metropolitano_tesoreria_pago", (r) => { pagoPedido = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify(["a1", "a2"].map((id) => ({ id, pago_estado: pagoPedido.p_pago_estado, nota_organizacion: pagoPedido.p_motivo, revisado_en: "2026-11-29T21:00:00Z" }))) }); });
+    let cobroPedido = null;
+    await t.route("**/rest/v1/rpc/metropolitano_tesoreria_cobro", (r) => { cobroPedido = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "b1", pago_metodo: cobroPedido.p_metodo, pago_referencia: cobroPedido.p_referencia, pago_fecha: cobroPedido.p_fecha,
+        pago_hora: cobroPedido.p_hora + ":00", monto_usd: cobroPedido.p_montos[0].usd, monto_crc: cobroPedido.p_montos[0].crc, pago_estado: "verificado",
+        cobro_a_mano: { por: "u-tes", en: "2026-11-29T22:00:00Z", motivo: cobroPedido.p_motivo, por_nombre: "Tesorero FCA" } }]) }); });
     await t.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
     await t.goto(BASE + "/metropolitano-tesoreria.html");
     await t.locator("#envios article").first().waitFor({ timeout: 10000 });
@@ -133,8 +139,8 @@ const FILAS = [
     cierto("y la fecha y la hora del depósito, en hora de Costa Rica", /27 de noviembre de 2026, 2:30\s?p\.\s?m\./.test(td), td.slice(0, 600));
     cierto("el comprobante se puede abrir y descargar", (await del.locator("text=⬇ Descargar").count()) >= 1);
     cierto("con los datos de la factura electrónica", /Factura electrónica/.test(td) && /3002291916/.test(td) && /Frente al parque/.test(td));
-    await del.locator("details > summary").click();
-    const det = await del.locator("details").textContent();
+    await del.locator("details:not([data-corregir-cobro]) > summary").click();
+    const det = await del.locator("details:not([data-corregir-cobro])").textContent();
     cierto("y el detalle de cada persona: documento, lo que pidió (con su parqueo) y su monto", /Andrea Mora Solís/.test(det) && /1-1111-2222/.test(det) && /Parqueo 2 día\(s\): \$6\.52/.test(det) && /Metropolitano A/.test(det), det.slice(0, 500));
     cierto("tesorería no ve la lista de quién es de tesorería", !(await t.locator("#lista-tesoreria").isVisible()));
     const cif = await t.textContent("#cifras");
@@ -152,7 +158,7 @@ const FILAS = [
     // El visto bueno.
     await del.locator("[data-visto-bueno]").check();
     await del.locator("[data-nota-tesoreria]").fill("Visto en el estado de cuenta del BCR");
-    await del.locator("button:has-text('Guardar')").click();
+    await del.locator("button:text-is('Guardar')").click();
     await t.waitForFunction(() => /✓ Visto bueno de tesorería/.test(document.querySelector('#envios article[data-envio="g1"]').textContent));
     igual("el visto bueno llama a metropolitano_tesoreria_revisar con el envío (quien tiene el comprobante)", revisado, { p_id: "a1", p_revisado: true, p_nota: "Visto en el estado de cuenta del BCR" });
     cierto("y la tarjeta lo dice, con quién y cuándo", /Visto bueno de Tesorero FCA el/.test(await t.locator('#envios article[data-envio="g1"]').textContent()));
@@ -161,11 +167,15 @@ const FILAS = [
     const xlsx = fs.readFileSync(await xl.path()).toString("utf8");
     cierto("el Excel trae una fila por persona con la fecha y la hora del depósito y el visto bueno", xl.suggestedFilename() === "Metropolitano 2026 - pagos para tesorería.xlsx"
       && /Hora del depósito/.test(xlsx) && /14:30/.test(xlsx) && /Mora Solís/.test(xlsx) && /BCR-998877/.test(xlsx), xl.suggestedFilename());
+    cierto("el Excel trae los días de parqueo pagados", /Días de parqueo/.test(xlsx) && /pagó 2 días: .*26.* y .*27/.test(xlsx), "sin la columna de días de parqueo");
+    cierto("el Excel trae las placas del parqueo", /Placas/.test(xlsx) && /BCD123 o MOT456/.test(xlsx), "sin la columna de placas");
     // El .zip de los comprobantes.
     const [zp] = await Promise.all([t.waitForEvent("download"), t.click("#bajar-zip")]);
     const zb = fs.readFileSync(await zp.path());
     cierto("el .zip trae un comprobante por envío, con el código y el nombre", zb.slice(0, 2).toString() === "PK" && zb.includes("MET-0012 - Rojas-Vega-Carlos - comprobante.png")
       && zb.includes("MET-0014 - Quesada-Ana - comprobante.png") && !zb.includes("Anulado"), zp.suggestedFilename());
+    cierto("el .zip trae los días de parqueo pagados de cada persona con parqueo", zb.includes("Parqueo - días pagados.txt")
+      && /pagó 2 días: .*26.* y .*27/.test(zb.toString("utf8")), "sin el archivo del parqueo");
     // El estado del pago (pedido del dueño, 29/11/2026).
     const ep = (clave) => t.locator('#envios article[data-envio="' + clave + '"] [data-estado-pago]');
     igual("cada envío trae su estado del pago para cambiarlo, con el de ahora elegido", [await ep("g1").locator("select").inputValue(), await ep("b1").locator("select").inputValue()], ["por_revisar", "verificado"]);
@@ -181,6 +191,25 @@ const FILAS = [
     cierto("y avisa que le llega un correo a la persona", /Le llega un correo a quien mandó la inscripción/.test(await t.textContent("body")));
     cierto("tesorería no ve «Cambiar el primer comprobante» (eso es de administración), pero sí «Agregar otro comprobante»",
       (await t.locator("text=Cambiar el primer comprobante").count()) === 0 && (await t.locator('#envios article[data-envio="b1"] label:has-text("Agregar otro comprobante")').count()) === 1);
+    // Corregir a mano los datos del cobro (pedido del dueño, 29/11/2026).
+    const cc = t.locator('#envios article[data-envio="b1"] [data-corregir-cobro]');
+    await cc.locator("summary").click();
+    igual("«Corregir los datos del cobro» trae lo que está guardado", [await cc.locator("[data-cobro-metodo]").inputValue(), await cc.locator("[data-cobro-referencia]").inputValue(),
+      await cc.locator("[data-cobro-fecha]").inputValue(), await cc.locator("[data-cobro-hora]").inputValue(), await cc.locator('[data-cobro-persona="b1"] input').first().inputValue()],
+      ["sinpe", "SINPE 5544", "2026-11-26", "09:05", "45.00"]);
+    await cc.locator('[data-cobro-persona="b1"] input').first().fill("50");
+    igual("al cambiar los dólares propone los colones al tipo de cambio de las bases", await cc.locator('[data-cobro-persona="b1"] input').nth(1).inputValue(), "23000");
+    await cc.locator("[data-cobro-referencia]").fill("SINPE 7788");
+    await cc.locator("button:has-text('Guardar la corrección')").click();
+    await t.waitForTimeout(300);
+    igual("sin motivo no se corrige", cobroPedido, null);
+    await cc.locator("[data-cobro-motivo]").fill("El código era del 50 %");
+    await cc.locator("button:has-text('Guardar la corrección')").click();
+    await t.waitForFunction(() => /Cobro corregido a mano por Tesorero FCA/.test(document.querySelector('#envios article[data-envio="b1"]').textContent));
+    igual("llama a metropolitano_tesoreria_cobro con el depósito, el monto de cada persona y el motivo", cobroPedido,
+      { p_id: "b1", p_metodo: "sinpe", p_referencia: "SINPE 7788", p_fecha: "2026-11-26", p_hora: "09:05", p_montos: [{ id: "b1", usd: 50, crc: 23000 }], p_motivo: "El código era del 50 %" });
+    const tb1 = await t.locator('#envios article[data-envio="b1"] [data-cotejo]').textContent();
+    cierto("la tarjeta muestra el monto nuevo, quién lo corrigió y por qué", /\$50\.00/.test(tb1) && /Motivo: El código era del 50 %/.test(tb1) && /SINPE 7788/.test(tb1), tb1.slice(0, 400));
     igual("sin errores en la página de tesorería", tErr, []);
     await t.close();
 
