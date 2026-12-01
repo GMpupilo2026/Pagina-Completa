@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261130164458
+# al-dia-con: 20261201223348
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -175,6 +175,8 @@ tabla  insignias_tipos  rls=true
 tabla  interno.clase_espectadores_ip  rls=true
 tabla  interno.curso_lecciones  rls=false
 tabla  interno.envios_publicos  rls=true
+tabla  interno.fca_licencias  rls=true
+tabla  interno.fca_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
 tabla  interno.pareo_visitas  rls=true
 tabla  interno.pareo_visitas_sal  rls=true
@@ -1894,6 +1896,13 @@ columna  interno.envios_publicos.creado  timestamp with time zone
 columna  interno.envios_publicos.id  bigint
 columna  interno.envios_publicos.ip  text
 columna  interno.envios_publicos.tipo  text
+columna  interno.fca_licencias.activo  boolean
+columna  interno.fca_licencias.carnet  text
+columna  interno.fca_licencias.fide_id  text
+columna  interno.fca_lista.cargada  timestamp with time zone
+columna  interno.fca_lista.fecha  date
+columna  interno.fca_lista.filas  integer
+columna  interno.fca_lista.id  boolean
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
@@ -2230,6 +2239,13 @@ columna  metropolitano_inscripciones.hospedaje_hasta  date
 columna  metropolitano_inscripciones.hospedaje_version  text
 columna  metropolitano_inscripciones.id  uuid
 columna  metropolitano_inscripciones.iva_usd  numeric(8,2)
+columna  metropolitano_inscripciones.licencia_avisar  boolean
+columna  metropolitano_inscripciones.licencia_aviso_en  timestamp with time zone
+columna  metropolitano_inscripciones.licencia_crc  integer
+columna  metropolitano_inscripciones.licencia_error  text
+columna  metropolitano_inscripciones.licencia_fca  text
+columna  metropolitano_inscripciones.licencia_revisada_en  timestamp with time zone
+columna  metropolitano_inscripciones.licencia_tomada  timestamp with time zone
 columna  metropolitano_inscripciones.menu  jsonb
 columna  metropolitano_inscripciones.monto_crc  integer
 columna  metropolitano_inscripciones.monto_usd  numeric(8,2)
@@ -3742,6 +3758,8 @@ funcion  familia_enlace(p_encargado uuid, p_renovar boolean)  definer  anon=fals
 funcion  familia_enlace_apagar(p_encargado uuid)  definer  anon=false  auth=true
 funcion  familia_enlaces_de(p_alumno uuid)  definer  anon=false  auth=true
 funcion  familia_pagina(p_token text)  definer  anon=true  auth=true
+funcion  fca_licencia_estado(p_fide text)  definer  anon=true  auth=true
+funcion  fca_licencias_cargar(p_fecha date, p_filas jsonb)  definer  anon=false  auth=false
 funcion  fecha_segura(p_texto text)  invoker  anon=false  auth=true
 funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
@@ -3857,6 +3875,7 @@ funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=fals
 funcion  interno.estilo_seguimiento_partidas_ok(p jsonb)  invoker  anon=false  auth=true
 funcion  interno.estudio_al_guardar()  definer  anon=false  auth=false
 funcion  interno.familia_alumno_si_puedo(p_encargado uuid)  definer  anon=false  auth=false
+funcion  interno.fca_licencia_de(p_fide text)  definer  anon=false  auth=false
 funcion  interno.fin_de_puntos_dobles(p_alumno uuid, p_horas integer)  definer  anon=false  auth=false
 funcion  interno.fp_clave(p text)  invoker  anon=false  auth=false
 funcion  interno.fp_puede()  definer  anon=false  auth=false
@@ -3890,6 +3909,9 @@ funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen text)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
+funcion  interno.metropolitano_licencia_reinicia()  invoker  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_dias(p jsonb, p_comidas jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
@@ -4062,6 +4084,7 @@ funcion  metropolitano_hospedaje_configurar(p_camas integer)  definer  anon=fals
 funcion  metropolitano_hospedaje_estado()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
 funcion  metropolitano_inscribir(p jsonb)  definer  anon=true  auth=true
+funcion  metropolitano_licencia_aviso_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_logistica()  definer  anon=false  auth=true
 funcion  metropolitano_menu_admin()  definer  anon=false  auth=true
 funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
@@ -5133,6 +5156,7 @@ trigger  metropolitano_equipo  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
+trigger  metropolitano_inscripciones  metropolitano_licencia_reinicia
 trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa
 trigger  metropolitano_menu  auditar
@@ -5608,6 +5632,8 @@ indice  interno.envios_publicos  envios_publicos_creado
 indice  interno.envios_publicos  envios_publicos_ip
 indice  interno.envios_publicos  envios_publicos_pkey
 indice  interno.envios_publicos  envios_publicos_tipo_ambito
+indice  interno.fca_licencias  fca_licencias_pkey
+indice  interno.fca_lista  fca_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
 indice  interno.pareo_visitas  pareo_visitas_pkey
@@ -6089,6 +6115,7 @@ cron  cobros-recordatorios-programados  */5 * * * *
 cron  elo-fide-nacional  10 9 * * *
 cron  informes-a-encargados  0 * * * *
 cron  jdn-2027-diario  0 14-23 * * *
+cron  licencia-fca  20 * * * *
 cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *

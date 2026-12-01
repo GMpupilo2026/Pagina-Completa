@@ -36,7 +36,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEncuesta, correoEnlace, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
+import { CONTACTO, correoEncuesta, correoEnlace, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -69,7 +69,7 @@ function mismoSecreto(a: string, b: string): boolean {
   return d === 0;
 }
 
-const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
+const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, licencia_crc, licencia_avisar, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
 
 // Manda un correo; null si salió, o por qué no.
 async function mandar(apiKey: string, c: Correo): Promise<string | null> {
@@ -276,5 +276,7 @@ Deno.serve(async (req) => {
   // El correo del día antes y la invitación a la encuesta: la base decide cuándo (sus funciones *_tomar).
   const previos = await mandarTomados(admin, apiKey, "metropolitano_previo_tomar", correoPrevio);
   const encuestas = await mandarTomados(admin, apiKey, "metropolitano_encuesta_tomar", correoEncuesta);
-  return json({ ok: true, enviados, errores, avisos, recordatorios, previos, encuestas });
+  // El aviso de la licencia de un torneo sumada a quien ya estaba inscrito (desde el 1/12/2026).
+  const licencias = await mandarTomados(admin, apiKey, "metropolitano_licencia_aviso_tomar", correoLicencia);
+  return json({ ok: true, enviados, errores, avisos, recordatorios, previos, encuestas, licencias });
 });

@@ -257,6 +257,7 @@ const FILAS_FIDE = [
   { fideId: "6400000", nombre: "Mora Solis, Ana", titulo: "WCM", fed: "CRC", sexo: "w", nacimiento: 2013, estandar: 1950, rapido: 1900, blitz: 1880 },
   { fideId: "6400099", nombre: "Mora Solis, Andrea", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1990, estandar: null, rapido: null, blitz: null },
   { fideId: "6400555", nombre: "Brenes Arias, Luis", titulo: "IM", fed: "CRC", sexo: "m", nacimiento: 1985, estandar: 2400, rapido: 2390, blitz: 2380 },
+  { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1995, estandar: null, rapido: null, blitz: null },
   { fideId: "3500123", nombre: "Gonzalez Perez, Mario", titulo: "GM", fed: "GUA", sexo: "m", nacimiento: 1990, estandar: 2510, rapido: 2480, blitz: 2470 },
 ];
 
@@ -285,10 +286,10 @@ const FILAS_FIDE = [
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
-      // La licencia de la FCA (licencia-fca): Ana al día, Luis no activa; nadie más está en la lista.
+      // La licencia de la FCA (fca_licencia_estado, la lista que guarda la base): Sofía y Luis (IM) sin la licencia activa; los demás, con ella.
       anotado.licencias = [];
-      await p.route("**/functions/v1/licencia-fca", (r) => { anotado.licencias.push(JSON.parse(r.request().postData()));
-        r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, fecha: "2026-12-01", licencias: { "6400000": { activo: true, carnet: "0123" }, "6400555": { activo: false, carnet: "0456" } } }) }); });
+      await p.route("**/rest/v1/rpc/fca_licencia_estado", (r) => { const b = JSON.parse(r.request().postData()); anotado.licencias.push(b);
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ fecha: "2026-12-01", estado: { "6400555": "sin", "6400777": "sin" }[b.p_fide] || "con" }) }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
       // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
       anotado.embudo = [];
@@ -338,9 +339,9 @@ const FILAS_FIDE = [
     cierto("la tarjeta dice a quién eligió", /Elegido: WCM Mora Solis, Ana/.test(await t1.locator("[data-elegido]").textContent()));
     // La licencia de la FCA: a quien juega por Costa Rica se le revisa por su ID FIDE, y se dice.
     await t1.locator('[data-licencia="al_dia"]').waitFor({ timeout: 8000 });
-    cierto("a la jugadora de CRC se le revisa la licencia de la FCA por su ID FIDE (solo el número) y dice que está al día",
-      JSON.stringify(anotado.licencias[0]) === JSON.stringify({ ids: ["6400000"] }) && /Licencia FCA al día/.test(await t1.locator("[data-licencia]").textContent())
-      && await t1.locator("[data-licencia]").isVisible(), JSON.stringify(anotado.licencias));
+    cierto("a la jugadora de CRC se le pregunta a la base la licencia de la FCA por su ID FIDE (solo el número), dice que está activa y no se le cobra",
+      JSON.stringify(anotado.licencias[0]) === JSON.stringify({ p_fide: "6400000" }) && /Licencia FCA activa/.test(await t1.locator("[data-licencia]").textContent())
+      && await t1.locator("[data-licencia]").isVisible() && (await t1.locator("[data-licencia]").getAttribute("data-cobra")) === "no", JSON.stringify(anotado.licencias));
     await llenar(t1, { nacimiento: "2010-05-02" });
     cierto("avisa si la fecha no cuadra con el año de FIDE", /2013/.test(await t1.locator("[data-aviso-nac]").textContent()));
     await llenar(t1, { nacimiento: "2013-05-02" });
@@ -461,9 +462,12 @@ const FILAS_FIDE = [
     await llenar(u, { nacimiento: "1990-01-01" });
     igual("sin ID FIDE, adulto: B o ninguno", await u.locator('input[name="p1-clasico"]').evaluateAll((xs) => xs.filter((x) => !x.disabled).map((x) => x.value)), ["B", ""]);
     cierto("y le explica que la FCA tramita el ID", await u.locator("[data-sin-fide]").isVisible() && await u.locator("[data-fed-cr]").isVisible());
+    cierto("y que, sin ID FIDE, la licencia de la FCA no se comprueba: se suma la de un torneo (₡5 000)",
+      await u.locator("[data-licencia-sin-fide]").isVisible() && /se suma la licencia de un torneo \(₡5 000\)/.test(await u.locator("[data-licencia-sin-fide]").textContent()));
     await u.locator("[data-federacion]").selectOption("PAN");
     await u.locator("[data-federacion]").dispatchEvent("change");
     cierto("si es de otro país, le dice que lo tramita su federación", await u.locator("[data-fed-fuera]").isVisible() && !(await u.locator("[data-fed-cr]").isVisible()));
+    cierto("y ya no se le cobra la licencia de la FCA", !(await u.locator("[data-licencia-sin-fide]").isVisible()));
     // El código de descuento: la base dice si sirve y de cuánto es; el total baja.
     let codigoVisto = null;
     await s2.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { codigoVisto = JSON.parse(r.request().postData()).p_codigo;
@@ -500,10 +504,25 @@ const FILAS_FIDE = [
     const sLic = await abrir();
     const tLic = tarjeta(sLic.p, 0);
     await tLic.locator('input[name="p1-origen"][value="fuera"]').check();
-    await tLic.locator("[data-buscar]").fill("6400555");
+    await tLic.locator("[data-buscar]").fill("6400777");
     await tLic.locator('[data-licencia="no_activa"]').waitFor({ timeout: 8000 });
-    cierto("si la lista de la FCA dice que no está activa, se avisa (sin impedir la inscripción) que hay que pagar la anualidad",
-      /no está activa: hay que pagar la anualidad con la FCA/.test(await tLic.locator("[data-licencia]").textContent()) && await tLic.locator("[data-licencia]").isVisible());
+    await llenar(tLic, { nacimiento: "1995-05-02" });
+    await tLic.locator('input[name="p1-clasico"][value="B"]').check({ timeout: 3000 }).catch(() => {});
+    cierto("si la lista de la FCA dice que no está activa, se avisa que se suma la licencia de un torneo (₡5 000), como dice el reglamento",
+      /no tiene la licencia activa: se suma la licencia de un torneo \(₡5 000\), como dice el reglamento de la FCA/.test(await tLic.locator("[data-licencia]").textContent())
+      && await tLic.locator("[data-licencia]").isVisible() && (await tLic.locator("[data-licencia]").getAttribute("data-cobra")) === "si", await tLic.locator("[data-licencia]").textContent());
+    await sLic.p.waitForFunction(() => /Licencia FCA de un torneo \(₡5\s000\): \$10\.87/.test(document.getElementById("total").textContent), null, { timeout: 8000 }).catch(() => {});
+    cierto("y el total lo trae en su propia línea: ₡5 000 = $10,87, sin IVA",
+      /Licencia FCA de un torneo \(₡5\s000\): \$10\.87/.test(await sLic.p.textContent("#total")), await sLic.p.textContent("#total"));
+    // El IM de esa misma lista es invitado: aunque no tenga la licencia activa, no la paga.
+    const sIm = await abrir();
+    const tIm = tarjeta(sIm.p, 0);
+    await tIm.locator('input[name="p1-origen"][value="fuera"]').check();
+    await tIm.locator("[data-buscar]").fill("6400555");
+    await tIm.locator('[data-licencia="no_activa"]').waitFor({ timeout: 8000 });
+    cierto("el IM sin la licencia activa no la paga: es invitado (y lo dice)",
+      (await tIm.locator("[data-licencia]").getAttribute("data-cobra")) === "no" && /no paga la licencia de un torneo: es invitado titulado o mayor de 65/.test(await tIm.locator("[data-licencia]").textContent()));
+    await sIm.p.close();
     await sLic.p.close();
     /* ----- Un GM de afuera: sin hospedaje ni alimentación, con su vuelo, tiquete y pasaporte ----- */
     const s3 = await abrir();
@@ -511,7 +530,8 @@ const FILAS_FIDE = [
     await gm.locator('input[name="p1-origen"][value="fuera"]').check();
     await gm.locator("[data-buscar]").fill("3500123");
     await gm.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    cierto("al de otra federación (GUA) no se le revisa la licencia de la FCA", (await gm.locator("[data-licencia]").count()) === 0 && !s3.anotado.licencias.length);
+    cierto("al de otra federación (GUA) no se le cobra ni se le dice nada de la licencia de la FCA",
+      !(await gm.locator("[data-licencia]").isVisible()) && !/Licencia FCA/.test(await s3.p.textContent("#total")));
     if (!(await gm.locator('[data-alim][value="si"]').isVisible())) await gm.locator("[data-plegable-comidas] > summary").click();
     cierto("al GM no se le pregunta el hospedaje de los demás; la alimentación sí, con el aviso de que no la paga pero marca lo que va a requerir",
       !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await gm.locator("[data-alim-titulado]").isVisible()
@@ -1926,7 +1946,7 @@ const FILAS_FIDE = [
     const fila = Object.assign({}, enviado, { id: "11111111-1111-1111-1111-111111111111", numero: 12, creado: "2026-11-04T15:00:00Z", clasico: "A", monto_usd: 87, monto_crc: 40020,
       comprobante: "comprobante/abcdef12/sinpe.png", foto: "foto/abcdef12/foto.png", pago_estado: "por_revisar", estado: "activa", club: "<b>Club</b>",
       parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"], parqueo_usd: 6.52,
-      tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_nota: "BCR 27/11" });
+      tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_nota: "BCR 27/11", licencia_fca: "sin", licencia_crc: 5000 });
     let revisado = null;
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
@@ -1977,17 +1997,14 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_menu_admin", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(menuAdmin) }));
     await a.route("**/rest/v1/rpc/metropolitano_menu_guardar", (r) => { menuGuardado.push(JSON.parse(r.request().postData()).p); r.fulfill({ contentType: "application/json", body: JSON.stringify(menuAdmin) }); });
     await a.route("**/rest/v1/rpc/metropolitano_cocina_guardar", (r) => { menuGuardado.push(JSON.parse(r.request().postData()).p); r.fulfill({ contentType: "application/json", body: JSON.stringify(menuAdmin) }); });
-    let licPedida = null;
-    await a.route("**/functions/v1/licencia-fca", (r) => { licPedida = JSON.parse(r.request().postData());
-      r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, fecha: "2026-12-01", licencias: { "6400000": { activo: false, carnet: "0123" } } }) }); });
     await a.goto(BASE + "/metropolitano-inscritos.html");
     await a.waitForSelector("#filas tr", { timeout: 15000 });
     await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
     const filaLic = await a.$eval('#filas tr[data-licencia="no_activa"]', (tr) => ({ borde: getComputedStyle(tr.firstElementChild).borderLeftColor, ancho: getComputedStyle(tr.firstElementChild).borderLeftWidth,
       etiqueta: tr.querySelector('span[data-licencia="no_activa"]').textContent, ve: tr.querySelector('span[data-licencia="no_activa"]').checkVisibility(), fondo: getComputedStyle(tr.querySelector('span[data-licencia="no_activa"]')).backgroundColor }));
-    cierto("la lista pide la licencia de los jugadores de CRC de una vez, por ID FIDE, y la fila sin licencia lleva el borde rojo y el aviso escrito",
-      JSON.stringify(licPedida) === JSON.stringify({ ids: ["6400000"] }) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
-      && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify([licPedida, filaLic]));
+    cierto("la fila del jugador de CRC sin licencia (licencia_fca de la base) lleva el borde rojo, el aviso escrito y lo que paga de licencia",
+      /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
+      && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
     // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
     // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
     const medirLicencia = () => a.evaluate(() => {

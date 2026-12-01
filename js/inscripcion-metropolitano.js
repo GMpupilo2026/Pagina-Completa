@@ -195,6 +195,8 @@
           <div data-sin-fide class="hidden rounded-xl bg-brand-50 dark:bg-brand-950 p-4 text-sm text-brand-700 dark:text-brand-200 space-y-3">
             <div><label for="${id("fed")}" class="block text-sm font-semibold mb-1">¿De qué país es su federación?${AST}</label><select id="${id("fed")}" data-campo data-federacion></select></div>
             <p data-fed-cr><strong>Es de Costa Rica: la FCA le tramita el ID FIDE</strong> con su nombre completo, cédula, fecha de nacimiento y correo, que se llenan abajo. Sin ID FIDE juega el Metropolitano B, el U14 o el blitz.</p>
+            <!-- Sin ID FIDE no se comprueba la licencia de la FCA: paga la de un torneo (pedido del dueño, 1/12/2026). -->
+            <p data-licencia-sin-fide class="hidden font-semibold ${ROJO}">Sin ID FIDE no se puede comprobar la licencia de la FCA: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA.</p>
             <p data-fed-fuera class="hidden font-semibold ${ROJO}">Para jugar necesita ID FIDE, y fuera de Costa Rica lo tramita su propia federación, no la FCA. Escríbale cuanto antes a su federación para que se lo pida a FIDE; la inscripción se puede mandar ya, y el ID se agrega cuando lo tenga.</p>
           </div>
         </div>
@@ -879,21 +881,41 @@
         recalcular(); buscarEl.value = ""; buscarEl.focus();
       });
       caja.append(t, d, b);
-      // La licencia de la FCA, a quien juega por Costa Rica (columna ACTIVO de la lista
-      // oficial, Edge Function licencia-fca; pedido del dueño, 1/12/2026). Solo avisa: no
-      // impide inscribirse. Si la lista no contesta, no se dice nada. Ver «La licencia de la Federación».
-      if (f.fed === "CRC" && yo.rol() === "jugador") {
-        const lic = document.createElement("p"); lic.className = "text-sm mt-1"; lic.dataset.licencia = ""; lic.setAttribute("role", "status");
-        lic.textContent = "Revisando la licencia de la FCA…";
-        caja.insertBefore(lic, b);
-        window.PareoEloNacional.licencias([f.fideId]).then((r) => {
-          if (yo.elegido !== f) return;
-          const x = r && r.ok && r.licencias[String(f.fideId).replace(/^0+/, "")];
-          lic.textContent = !r || !r.ok ? "" : !x ? "⚠ No aparece en la lista de la FCA con este ID FIDE: revísalo con la Federación." : x.activo ? "✓ Licencia FCA al día." : "⚠ Según la lista de la Federación, la licencia FCA de esta persona no está activa: hay que pagar la anualidad con la FCA. Si ya se pagó, puede tardar unos días en aparecer.";
-          lic.dataset.licencia = !r || !r.ok ? "" : !x ? "no_aparece" : x.activo ? "al_dia" : "no_activa";
-          lic.className = "text-sm mt-1" + (x && x.activo ? "" : " font-semibold " + ROJO);
-        });
-      }
+      // La licencia de la FCA (pintarLicencia), debajo del elegido.
+      const lic = document.createElement("p"); lic.dataset.licencia = ""; lic.setAttribute("role", "status"); lic.className = "hidden";
+      caja.insertBefore(lic, b);
+      pedirLicencia(f.fideId);
+    }
+
+    /* La licencia de la FCA de quien juega por Costa Rica (pedido del dueño, 1/12/2026):
+       sin la licencia activa paga la de un torneo, ₡5 000 (art. 8.b del reglamento de la
+       FCA). El estado sale de la base (fca_licencia_estado: la misma lista de la FCA con la
+       que cobra metropolitano_inscribir) y el cobro, de R.licenciaCrc (las mismas reglas).
+       Ver «La licencia de un torneo» en docs/decisiones/cuentas-y-formularios.md. */
+    function pedirLicencia(id) {
+      if (!id || LIC_ESTADO.has(String(id))) { pintarLicencia(); return; }
+      LIC_ESTADO.set(String(id), "buscando");
+      pintarLicencia();
+      Promise.resolve(window.sb.rpc("fca_licencia_estado", { p_fide: String(id) })).then(({ data, error }) => {
+        LIC_ESTADO.set(String(id), error ? "error" : (data && data.estado) || null);
+      }, () => LIC_ESTADO.set(String(id), "error")).then(() => recalcular());
+    }
+    // Lo que se sabe de la licencia de esta persona: "buscando", "error", "con", "sin", "no_aparece" o null (sin lista).
+    yo.licEstado = () => (yo.elegido && !sinFide() ? LIC_ESTADO.get(String(yo.elegido.fideId)) : undefined);
+    yo.licencia = () => R.licenciaCrc({ rol: yo.rol(), federacion: yo.elegido && !sinFide() ? yo.elegido.fed : selFed.value, origen: deAfuera() ? "fuera" : "cr",
+      fideId: yo.elegido && !sinFide() ? yo.elegido.fideId : null, titulo: yo.elegido && !sinFide() ? yo.elegido.titulo : "", nacimiento: v("nacimiento"), estado: yo.licEstado() });
+    function pintarLicencia() {
+      const lic = q("[data-elegido] [data-licencia]"), sinId = q("[data-licencia-sin-fide]");
+      const porCR = R.juegaPorCR({ rol: yo.rol(), federacion: yo.elegido && !sinFide() ? yo.elegido.fed : selFed.value, origen: deAfuera() ? "fuera" : "cr" });
+      const cobra = yo.licencia() > 0, est = yo.licEstado();
+      if (sinId) { sinId.classList.toggle("hidden", !(porCR && sinFide() && cobra)); }
+      if (!lic) return;
+      const t = !porCR ? "" : est === "buscando" ? "Revisando la licencia de la FCA…" : est === "error" ? "No se pudo revisar la licencia de la FCA. Revise la conexión e intente de nuevo." : est === "con" ? "✓ Licencia FCA activa."
+        : (est === "sin" || est === "no_aparece") ? (cobra ? (est === "sin" ? "⚠ Según la lista de la FCA, esta persona no tiene la licencia activa: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA. Si ya la pagó, la lista puede ir atrasada: escriba a metropolitano@fcacostarica.com con el comprobante." : "⚠ No aparece en la lista de la FCA con este ID FIDE: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA. Si ya tiene la licencia, escriba a metropolitano@fcacostarica.com con el comprobante.") : "La lista de la FCA no la muestra activa, pero no paga la licencia de un torneo: es invitado titulado o mayor de 65 años.") : "";
+      lic.textContent = t;
+      lic.dataset.licencia = !porCR ? "" : est === "con" ? "al_dia" : est === "sin" ? "no_activa" : est === "no_aparece" ? "no_aparece" : est || "";
+      lic.dataset.cobra = cobra ? "si" : "no";
+      lic.className = !t ? "hidden" : "text-sm mt-1" + (est === "con" || !cobra && est !== "error" ? "" : " font-semibold " + ROJO);
     }
     el.querySelectorAll('input[name="' + k + '-fide"]').forEach((r) => r.addEventListener("change", () => {
       if (sinFide()) { yo.elegido = null; pintarElegido(); bloquearNombre(false); }
@@ -936,6 +958,7 @@
     }
 
     function recalcular() {
+      pintarLicencia();
       const rol = yo.rol();
       const juega = rol === "jugador";
       // El árbitro pone su ID FIDE si tiene; al entrenador y al acompañante no se les pide.
@@ -1407,7 +1430,10 @@
         descuento: yo.codigo ? yo.codigo.porcentaje : 0, descuentoAplica: yo.codigo ? yo.codigo.aplica : null, descuentoTorneos: yo.codigo ? yo.codigo.torneos : null,
         parqueo: parquea() ? R.parqueoUsd(parqueoDias().length, PARQUEO.precio_crc_dia) : 0, parqueoDias: parqueoDias().length,
         parqueoCrc: parquea() ? parqueoDias().length * (Number(PARQUEO.precio_crc_dia) || 0) : 0, placa: parquea() ? placa() : "",
-        comidas: esTitulado() ? [] : costoComidas().lineas });
+        comidas: esTitulado() ? [] : costoComidas().lineas, licenciaCrc: yo.licencia() });
+      // La licencia de la FCA: no se manda sin saber si la tiene (la base cobra con la misma lista).
+      if (R.juegaPorCR({ rol, federacion: datos.federacion, origen: datos.origen }) && f && (yo.licEstado() === "buscando" || yo.licEstado() === "error"))
+        errores.push([buscarEl, yo.licEstado() === "error" ? "No se pudo revisar la licencia de la FCA. Revise la conexión e intente de nuevo." : "Todavía se está revisando la licencia de la FCA: espere un momento."]);
       // El código cuenta si le baja algo a lo que pide (la inscripción, la alimentación o el parqueo).
       const conCodigo = !!yo.codigo && precio.descuentoUsd > 0;
       if (yo.codigo && !conCodigo) errores.push([entradaCodigo, "El código no le descuenta nada a lo que pide esta persona: es para " + (R.soloInscripcion(yo.codigo.aplica) && yo.codigo.torneos ? R.nombresTorneos(yo.codigo.torneos) : R.alcanceCodigo(yo.codigo.aplica)) + ". Quítalo o revisa lo que pide."]);
@@ -1805,6 +1831,8 @@
         .then(() => {}, () => {});
     } catch (e) { /* contar no puede romper la inscripción */ }
   }
+
+  const LIC_ESTADO = new Map(); // ID FIDE → estado de su licencia de la FCA (pedirLicencia)
 
   /* ===================== Los pasos ===================== */
   const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];
