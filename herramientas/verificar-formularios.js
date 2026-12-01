@@ -320,6 +320,34 @@ async function pruebaPestanas(page) {
       const mues = [...t.querySelectorAll(".resumen-muestra")].map((m) => getComputedStyle(m).backgroundColor);
       return porc.join() === mues.join() && new Set(porc).size === porc.length && porc.every((c) => c.startsWith("rgb("));
     }), true);
+  // El porcentaje dentro de cada porción, como el «92 %» de Google Forms:
+  // se ve, y su contraste contra el color REAL de la porción llega al 3:1 de
+  // un texto grande en negrita (se mide aquí, no se confía en la cuenta de la página).
+  igual("cada porción grande lleva su porcentaje escrito adentro, grande y con contraste medido",
+    await page.evaluate(() => {
+      const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const con = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const t = [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")][2];
+      return [...t.querySelectorAll(".resumen-rotulo")].map((r) => {
+        const fondo = getComputedStyle(r.previousElementSibling).fill;
+        return [r.textContent, getComputedStyle(r).visibility, con(getComputedStyle(r).fill, fondo) >= 3, r.getBoundingClientRect().height >= 18];
+      });
+    }), [["50 %", "visible", true, true], ["50 %", "visible", true, true]]);
+  // «Sí» y «No» armados como «Varias opciones» (así estaba el formulario de
+  // la actividad presencial): si nadie marcó dos, va en pastel; si alguien
+  // marcó dos («Días que puede», arriba), en barras.
+  igual("una de «Varias opciones» donde nadie marcó más de una va en pastel, como en Google Forms",
+    await page.evaluate(() => {
+      const caja = document.createElement("div");
+      document.getElementById("resumen-graficos").appendChild(caja);
+      FormularioResumen.pintar(caja, [{ id: "h", etiqueta: "Hospedaje", tipo: "varias", opciones: ["Sí", "No"] }],
+        [{ respuestas: { h: ["Sí"] } }, { respuestas: { h: ["Sí"] } }, { respuestas: { h: ["No"] } }]);
+      const t = caja.querySelector(".resumen-tarjeta");
+      const out = [!!t.querySelector("svg.resumen-pastel"), t.querySelectorAll(".resumen-porcion").length,
+        t.querySelector("p").textContent, [...t.querySelectorAll(".resumen-rotulo")].map((r) => r.textContent + ":" + getComputedStyle(r).visibility)];
+      caja.remove();
+      return out;
+    }), [true, 2, "3 de 3 contestaron", ["67 %:visible", "33 %:visible"]]);
   igual("al pasar el mouse por una porción dice qué es", await page.evaluate(() =>
     [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")][2].querySelector(".resumen-porcion title").textContent), "Sí: 1 (50 %)");
 
