@@ -1,0 +1,241 @@
+/* Los gráficos de las respuestas de un formulario (formularios.html).
+ *
+ * La pestaña «Resumen» (y el gráfico de «Por pregunta»): una tarjeta por
+ * pregunta que se puede contar, como en Google Forms. Las de una sola
+ * respuesta van en pastel con su leyenda; «Varias opciones», en barras (ahí
+ * una persona cuenta en varias, y un pastel diría que suman el todo). El dato
+ * va siempre escrito (cuántos y qué porcentaje): el dibujo es de adorno, así
+ * que el color nunca carga la información solo, y el lector de pantalla lee
+ * cada fila como texto.
+ *
+ * Qué preguntas tienen gráfico:
+ *   - «Una opción», «Varias opciones» y «Sí o no», siempre.
+ *   - Un texto corto cuando las respuestas se repiten (a lo sumo
+ *     MAX_DISTINTAS valores distintos y alguno dicho por dos o más): así sale
+ *     «Dirección regional» si la gente escribió lo mismo, y no salen nombres,
+ *     cédulas ni placas, que son todos distintos. Se agrupa sin tildes ni
+ *     mayúsculas, y la fila lleva la forma más escrita.
+ *   Nada de fechas, correos, teléfonos, párrafos, números ni archivos.
+ *
+ * Se cuenta sobre las filas que se le pasan: en la página, las que deja el
+ * buscador, así que buscar «Cartago» enseña los gráficos de esa gente.
+ *
+ *   FormularioResumen.contar(campos, filas) → [{ campo, total, sinContestar, opciones: [{ nombre, n }] }]
+ *   FormularioResumen.pintar(caja, campos, filas)
+ */
+(function (raiz) {
+  "use strict";
+
+  const MAX_DISTINTAS = 12;
+  const TIPOS_TEXTO = ["texto"];
+  const numero = new Intl.NumberFormat("es-CR");
+
+  const sinTildes = (t) => String(t == null ? "" : t).normalize("NFD")
+    .replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+  // Cada respuesta como una lista de opciones (vacía si no contestó).
+  function elegidas(c, v) {
+    if (v === null || v === undefined || v === "") return [];
+    if (c.tipo === "si_no") return v === true ? ["Sí"] : v === false ? ["No"] : [];
+    if (Array.isArray(v)) return v.map(String).filter((x) => x.trim());
+    return String(v).trim() ? [String(v).trim()] : [];
+  }
+
+  function contarCampo(c, filas) {
+    const grupos = new Map();   // clave sin tildes → { n, formas: Map(texto → n) }
+    let contestaron = 0;
+    filas.forEach((r) => {
+      const lista = elegidas(c, (r.respuestas || {})[c.id]);
+      if (!lista.length) return;
+      contestaron += 1;
+      new Set(lista).forEach((t) => {
+        const clave = sinTildes(t);
+        const g = grupos.get(clave) || { n: 0, formas: new Map() };
+        g.n += 1;
+        g.formas.set(t, (g.formas.get(t) || 0) + 1);
+        grupos.set(clave, g);
+      });
+    });
+
+    // El orden: el de las opciones del formulario (Sí antes que No); lo que no
+    // está entre ellas, de más a menos.
+    const fijas = c.tipo === "si_no" ? ["Sí", "No"] : (c.tipo === "opcion" || c.tipo === "varias") ? (c.opciones || []) : [];
+    const opciones = fijas.map((o) => {
+      const g = grupos.get(sinTildes(o));
+      grupos.delete(sinTildes(o));
+      return { nombre: o, n: g ? g.n : 0 };
+    });
+    const resto = [...grupos.values()].map((g) => ({
+      nombre: [...g.formas.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"))[0][0],
+      n: g.n,
+    })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, "es"));
+
+    return { campo: c, total: filas.length, contestaron, sinContestar: filas.length - contestaron, opciones: opciones.concat(resto) };
+  }
+
+  function seCuenta(c, filas) {
+    if (c.tipo === "opcion" || c.tipo === "varias" || c.tipo === "si_no") return true;
+    if (!TIPOS_TEXTO.includes(c.tipo)) return false;
+    const r = contarCampo(c, filas);
+    return r.opciones.length > 0 && r.opciones.length <= MAX_DISTINTAS && r.opciones.some((o) => o.n >= 2);
+  }
+
+  function contar(campos, filas) {
+    return (campos || []).filter((c) => c && c.id && seCuenta(c, filas)).map((c) => contarCampo(c, filas));
+  }
+
+  const porcentaje = (n, de) => (de ? Math.round(n / de * 100) : 0) + " %";
+
+  const SVG = "http://www.w3.org/2000/svg";
+  const MAX_PORCIONES = 8;   // los ocho colores de css/styles.css (--serie-1…8)
+
+  // Más de ocho porciones: las siete mayores y el resto junto en «Otras».
+  // Nunca se inventa un noveno color.
+  function porciones(opciones) {
+    const conDatos = opciones.filter((o) => o.n > 0);
+    if (conDatos.length <= MAX_PORCIONES) return conDatos;
+    const orden = conDatos.slice().sort((a, b) => b.n - a.n);
+    const otras = orden.slice(MAX_PORCIONES - 1);
+    return orden.slice(0, MAX_PORCIONES - 1).concat([{ nombre: `Otras (${otras.length})`, n: otras.reduce((t, o) => t + o.n, 0) }]);
+  }
+
+  // Un gráfico de pastel, como el de Google Forms. Cada porción lleva su
+  // <title> (el globito al pasar el mouse); el dato escrito está en la leyenda.
+  function pastel(partes, total) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", "-1.05 -1.05 2.1 2.1");
+    svg.setAttribute("class", "resumen-pastel w-36 h-36 shrink-0");
+    svg.setAttribute("aria-hidden", "true");
+    let angulo = -Math.PI / 2;
+    partes.forEach((o, i) => {
+      const fraccion = o.n / total;
+      let el;
+      if (fraccion >= 0.9999) {
+        el = document.createElementNS(SVG, "circle");
+        el.setAttribute("r", "1");
+      } else {
+        const fin = angulo + fraccion * 2 * Math.PI;
+        const x1 = Math.cos(angulo), y1 = Math.sin(angulo), x2 = Math.cos(fin), y2 = Math.sin(fin);
+        el = document.createElementNS(SVG, "path");
+        el.setAttribute("d", `M0 0 L${x1.toFixed(4)} ${y1.toFixed(4)} A1 1 0 ${fraccion > 0.5 ? 1 : 0} 1 ${x2.toFixed(4)} ${y2.toFixed(4)} Z`);
+        angulo = fin;
+      }
+      el.setAttribute("class", "resumen-porcion");
+      el.style.fill = `var(--serie-${i + 1})`;
+      // El hueco de 2 px entre porciones, del color de la tarjeta.
+      el.style.stroke = "var(--serie-hueco)";
+      el.style.strokeWidth = "0.03";
+      el.style.strokeLinejoin = "round";
+      const t = document.createElementNS(SVG, "title");
+      t.textContent = `${o.nombre}: ${numero.format(o.n)} (${porcentaje(o.n, total)})`;
+      el.appendChild(t);
+      svg.appendChild(el);
+    });
+    return svg;
+  }
+
+  function encabezado(art, res) {
+    const h = document.createElement("h3");
+    h.className = "text-sm font-semibold text-brand-800 dark:text-white mb-1";
+    h.textContent = res.campo.etiqueta;
+    const sub = document.createElement("p");
+    sub.className = "text-xs text-brand-500 dark:text-brand-300 mb-3";
+    sub.textContent = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron`
+      + (res.campo.tipo === "varias" ? " · se podía marcar más de una" : "");
+    art.append(h, sub);
+  }
+
+  function filaDeDato(o, res) {
+    const fila = document.createElement("div");
+    fila.className = "flex items-baseline justify-between gap-3 text-sm";
+    const nombre = document.createElement("span");
+    nombre.className = "resumen-nombre text-brand-700 dark:text-brand-200 break-words min-w-0";
+    nombre.textContent = o.nombre;
+    const dato = document.createElement("span");
+    dato.className = "resumen-dato text-brand-800 dark:text-white font-semibold whitespace-nowrap tabular-nums";
+    // El porcentaje es sobre quienes contestaron esa pregunta.
+    dato.textContent = `${numero.format(o.n)} · ${porcentaje(o.n, res.contestaron)}`;
+    fila.append(nombre, dato);
+    return fila;
+  }
+
+  /* Una opción sola («Varias opciones») se dibuja con barras: las porciones
+     de un pastel suman el todo, y ahí una persona cuenta en varias. Las demás,
+     con pastel y su leyenda. */
+  function tarjeta(res) {
+    const art = document.createElement("article");
+    art.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 resumen-tarjeta";
+    encabezado(art, res);
+
+    const usarPastel = res.campo.tipo !== "varias" && res.contestaron > 0;
+    if (usarPastel) {
+      const partes = porciones(res.opciones);
+      const caja = document.createElement("div");
+      caja.className = "flex flex-wrap items-center gap-4";
+      caja.appendChild(pastel(partes, res.contestaron));
+      const leyenda = document.createElement("ul");
+      leyenda.className = "resumen-leyenda space-y-1.5 flex-1 min-w-[10rem]";
+      partes.forEach((o, i) => {
+        const li = document.createElement("li");
+        li.className = "resumen-fila flex items-baseline gap-2";
+        const muestra = document.createElement("span");
+        muestra.className = "resumen-muestra inline-block w-3 h-3 rounded-full shrink-0 translate-y-0.5";
+        muestra.style.background = `var(--serie-${i + 1})`;
+        muestra.setAttribute("aria-hidden", "true");
+        const f = filaDeDato(o, res);
+        f.classList.add("flex-1", "min-w-0");
+        li.append(muestra, f);
+        leyenda.appendChild(li);
+      });
+      // Las opciones que nadie eligió se dicen, sin porción.
+      const nadie = res.opciones.filter((o) => o.n === 0);
+      caja.appendChild(leyenda);
+      art.appendChild(caja);
+      if (nadie.length) {
+        const p = document.createElement("p");
+        p.className = "text-xs text-brand-500 dark:text-brand-300 mt-3";
+        p.textContent = "Nadie eligió: " + nadie.map((o) => o.nombre).join(", ") + ".";
+        art.appendChild(p);
+      }
+    } else {
+      const lista = document.createElement("ul");
+      lista.className = "space-y-2";
+      const max = Math.max(1, ...res.opciones.map((o) => o.n));
+      res.opciones.forEach((o) => {
+        const li = document.createElement("li");
+        li.className = "resumen-fila";
+        const pista = document.createElement("div");
+        pista.className = "h-2.5 mt-1 rounded-full bg-brand-100 dark:bg-brand-800 overflow-hidden";
+        pista.setAttribute("aria-hidden", "true");
+        const barra = document.createElement("div");
+        barra.className = "resumen-barra h-full rounded-full bg-brand-600 dark:bg-accent-400";
+        barra.style.width = (o.n / max * 100) + "%";
+        pista.appendChild(barra);
+        li.append(filaDeDato(o, res), pista);
+        lista.appendChild(li);
+      });
+      art.appendChild(lista);
+    }
+
+    if (res.sinContestar && res.contestaron) {
+      const nota = document.createElement("p");
+      nota.className = "text-xs text-brand-500 dark:text-brand-300 mt-3";
+      nota.textContent = `${numero.format(res.sinContestar)} la dejaron en blanco.`;
+      art.appendChild(nota);
+    }
+    return art;
+  }
+
+  function pintar(caja, campos, filas) {
+    const resultados = filas.length ? contar(campos, filas) : [];
+    caja.replaceChildren(...resultados.map(tarjeta));
+    caja.hidden = !resultados.length;
+    return resultados.length;
+  }
+
+  const api = { contar, pintar, MAX_DISTINTAS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else raiz.FormularioResumen = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+/*! rev bfb5bbb0d2d82f9f */

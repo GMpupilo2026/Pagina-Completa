@@ -588,6 +588,8 @@ async function verRespuestas(f) {
     if (error) { Avisos.avisar("No se pudieron cargar: " + error.message, { tipo: "error" }); return; }
     respuestasActuales = { formulario: f, filas: data || [], papeles: papelesDe(f.campos) };
     document.getElementById("buscar-respuestas").value = "";
+    vistaResp.individual = 0;
+    llenarSelectorDePregunta(f);
     pintarRespuestas();
     mostrar("vista-respuestas");
 }
@@ -603,15 +605,80 @@ function textoDeRespuesta(r, campos) {
     ].concat((campos || []).map((c) => valorLegible(r.respuestas[c.id], c))).join(" "));
 }
 
-function pintarRespuestas() {
+/* Las cuatro maneras de ver las respuestas, como en Google Forms: el resumen
+   en gráficos, una pregunta con todo lo que contestaron, una respuesta entera
+   a la vez y la tabla. El buscador vale para las cuatro (y la cuenta de
+   arriba dice cuántas quedan); el CSV sigue bajando todas. Se pinta solo la
+   pestaña abierta, y al cambiar de pestaña se pinta la nueva. */
+const PANELES = ["resumen", "pregunta", "individual", "tabla"];
+const vistaResp = { panel: "resumen", individual: 0 };
+try { const g = localStorage.getItem("formularios_vista_respuestas"); if (PANELES.includes(g)) vistaResp.panel = g; } catch (e) {}
+
+function filasFiltradas() {
     const { formulario: f, filas: todas } = respuestasActuales;
     const palabras = sinTildes(document.getElementById("buscar-respuestas").value).split(/\s+/).filter(Boolean);
     const filas = palabras.length
         ? todas.filter((r) => { const t = textoDeRespuesta(r, f.campos); return palabras.every((p) => t.includes(p)); })
         : todas;
-    document.getElementById("buscar-respuestas-cuenta").textContent = palabras.length && todas.length
-        ? `${filas.length} de ${todas.length} respuesta${todas.length === 1 ? "" : "s"}`
+    return { f, todas, filas, filtrando: palabras.length > 0 };
+}
+
+function pintarRespuestas() {
+    const { f, todas, filas, filtrando } = filasFiltradas();
+    const n = todas.length;
+    document.getElementById("respuestas-total").textContent = n === 1 ? "1 respuesta" : `${n.toLocaleString("es-CR")} respuestas`;
+    document.getElementById("buscar-respuestas-cuenta").textContent = filtrando && n
+        ? `${filas.length} de ${n} respuesta${n === 1 ? "" : "s"}`
         : "";
+    PANELES.forEach((p) => {
+        const abierta = p === vistaResp.panel;
+        document.getElementById("panel-" + p).classList.toggle("hidden", !abierta);
+        const tab = document.getElementById("tab-" + p);
+        tab.setAttribute("aria-selected", String(abierta));
+        tab.tabIndex = abierta ? 0 : -1;
+        tab.className = "resp-tab px-4 py-2.5 text-sm font-semibold rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 " + (abierta
+            ? "bg-white dark:bg-brand-900 text-brand-800 dark:text-white border-b-2 border-accent-500"
+            : "text-brand-500 dark:text-brand-300 hover:text-brand-800 dark:hover:text-white");
+    });
+    if (vistaResp.panel === "resumen") pintarResumen(f, filas, n, filtrando);
+    else if (vistaResp.panel === "pregunta") pintarPregunta(f, filas, n);
+    else if (vistaResp.panel === "individual") pintarIndividual(f, filas, n);
+    else pintarTabla(f, filas, n);
+}
+
+function abrirPanel(p, enfocar) {
+    vistaResp.panel = p;
+    try { localStorage.setItem("formularios_vista_respuestas", p); } catch (e) {}
+    pintarRespuestas();
+    if (enfocar) document.getElementById("tab-" + p).focus();
+}
+
+// Pestañas con teclado: flechas, Inicio y Fin (el patrón de ARIA).
+document.querySelectorAll(".resp-tab").forEach((tab) => {
+    tab.addEventListener("click", () => abrirPanel(tab.dataset.panel));
+    tab.addEventListener("keydown", (e) => {
+        const i = PANELES.indexOf(tab.dataset.panel);
+        const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: PANELES.length - 1 }[e.key];
+        if (destino === undefined) return;
+        e.preventDefault();
+        abrirPanel(PANELES[(destino + PANELES.length) % PANELES.length], true);
+    });
+});
+
+const textoSinRespuestas = (n) => n
+    ? "Ninguna respuesta coincide con esa búsqueda."
+    : "Todavía no ha contestado nadie. Compártelo desde la lista de formularios, con «Copiar enlace».";
+
+function parrafoVacio(texto) {
+    const p = document.createElement("p");
+    p.className = "py-4 text-sm text-brand-450 dark:text-brand-350";
+    p.textContent = texto;
+    return p;
+}
+
+const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-CR", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Costa_Rica" });
+
+function pintarTabla(f, filas, total) {
     const cabecera = document.getElementById("respuestas-cabecera");
     const cuerpo = document.getElementById("respuestas-cuerpo");
     cabecera.innerHTML = "";
@@ -631,9 +698,7 @@ function pintarRespuestas() {
         const td = document.createElement("td");
         td.colSpan = columnas.length;
         td.className = "py-4 text-brand-450 dark:text-brand-350";
-        td.textContent = todas.length
-            ? "Ninguna respuesta coincide con esa búsqueda."
-            : "Todavía no ha contestado nadie. Compártelo desde la lista de formularios, con «Copiar enlace».";
+        td.textContent = textoSinRespuestas(total);
         tr.appendChild(td); cuerpo.appendChild(tr);
         return;
     }
@@ -649,14 +714,172 @@ function pintarRespuestas() {
             } else if (c.tipo === "imagen" || c.tipo === "archivo") {
                 td.appendChild(celdaAdjuntos(r.respuestas[c.id], c, r));
             } else {
-                td.textContent = c.id === "__fecha"
-                    ? new Date(r.created_at).toLocaleDateString("es-CR", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Costa_Rica" })
-                    : valorLegible(r.respuestas[c.id]);
+                td.textContent = c.id === "__fecha" ? fechaCorta(r.created_at) : valorLegible(r.respuestas[c.id]);
             }
             tr.appendChild(td);
         });
         cuerpo.appendChild(tr);
     });
+}
+
+/* «Resumen»: los gráficos (js/formulario-resumen.js), contados sobre las
+   filas que deja el buscador; la nota lo dice. */
+function pintarResumen(f, filas, total, filtrando) {
+    const graficos = document.getElementById("resumen-graficos");
+    const nota = document.getElementById("resumen-nota");
+    if (!filas.length) { graficos.replaceChildren(parrafoVacio(textoSinRespuestas(total))); nota.textContent = ""; return; }
+    const hay = FormularioResumen.pintar(graficos, f.campos, filas);
+    graficos.hidden = false;
+    if (!hay) {
+        graficos.replaceChildren(parrafoVacio("Este formulario no tiene preguntas que se puedan contar (de opción, de sí o no, o con respuestas que se repiten). Lo que contestaron se ve en «Por pregunta» o en «Individual»."));
+        nota.textContent = "";
+        return;
+    }
+    nota.textContent = filtrando
+        ? (filas.length === 1 ? "Cuenta solo la respuesta" : `Cuentan solo las ${filas.length} respuestas`) + ` que deja la búsqueda (de ${total}).`
+        : "Los porcentajes son sobre quienes contestaron cada pregunta.";
+}
+
+/* «Por pregunta»: se elige una y se ve todo lo que contestaron. Si se puede
+   contar, primero su gráfico; después cada respuesta distinta con cuántas
+   veces se dio (como «Pregunta» en Google Forms), o, si son archivos, los de
+   cada quien. */
+function llenarSelectorDePregunta(f) {
+    const sel = document.getElementById("pregunta-elegida");
+    const antes = sel.value;
+    sel.replaceChildren(...(f.campos || []).map((c) => {
+        const o = document.createElement("option");
+        o.value = c.id; o.textContent = c.etiqueta;
+        return o;
+    }));
+    if ((f.campos || []).some((c) => c.id === antes)) sel.value = antes;
+}
+
+function pintarPregunta(f, filas, total) {
+    const caja = document.getElementById("pregunta-detalle");
+    const c = (f.campos || []).find((x) => x.id === document.getElementById("pregunta-elegida").value);
+    if (!c) { caja.replaceChildren(parrafoVacio("Este formulario no tiene preguntas.")); return; }
+    if (!filas.length) { caja.replaceChildren(parrafoVacio(textoSinRespuestas(total))); return; }
+
+    const partes = [];
+    const grafico = document.createElement("div");
+    if (FormularioResumen.pintar(grafico, [c], filas)) partes.push(grafico);
+
+    const conRespuesta = filas.filter((r) => valorLegible(r.respuestas[c.id], c) !== "");
+    const tarjeta = document.createElement("div");
+    tarjeta.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4";
+    const titulo = document.createElement("h3");
+    titulo.className = "text-sm font-semibold text-brand-800 dark:text-white mb-3";
+    titulo.textContent = `${conRespuesta.length} de ${filas.length} contestaron`;
+    tarjeta.appendChild(titulo);
+    const lista = document.createElement("ul");
+    lista.className = "divide-y divide-brand-100 dark:divide-brand-800 text-sm";
+
+    if (c.tipo === "imagen" || c.tipo === "archivo") {
+        conRespuesta.forEach((r) => {
+            const li = document.createElement("li");
+            li.className = "py-2 flex flex-wrap items-start gap-3";
+            const quien = document.createElement("span");
+            quien.className = "text-brand-500 dark:text-brand-300 min-w-[8rem]";
+            quien.textContent = nombreDeRespuesta(r) || fechaCorta(r.created_at);
+            li.append(quien, celdaAdjuntos(r.respuestas[c.id], c, r));
+            lista.appendChild(li);
+        });
+    } else {
+        // Cada respuesta distinta una vez, con cuántas veces se dio.
+        const veces = new Map();
+        conRespuesta.forEach((r) => {
+            const t = valorLegible(r.respuestas[c.id], c);
+            veces.set(t, (veces.get(t) || 0) + 1);
+        });
+        [...veces.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es")).forEach(([t, n]) => {
+            const li = document.createElement("li");
+            li.className = "py-2 flex items-baseline justify-between gap-3";
+            const texto = document.createElement("span");
+            texto.className = "text-brand-700 dark:text-brand-200 whitespace-pre-line break-words min-w-0";
+            texto.textContent = t;
+            li.appendChild(texto);
+            if (n > 1) {
+                const cuantas = document.createElement("span");
+                cuantas.className = "text-xs font-semibold text-brand-600 dark:text-brand-300 whitespace-nowrap";
+                cuantas.textContent = `${n} veces`;
+                li.appendChild(cuantas);
+            }
+            lista.appendChild(li);
+        });
+    }
+    if (!conRespuesta.length) lista.appendChild(parrafoVacio("Nadie contestó esta pregunta."));
+    tarjeta.appendChild(lista);
+    partes.push(tarjeta);
+    caja.replaceChildren(...partes);
+}
+
+// El nombre de quien contestó, si el formulario tiene una pregunta con ese papel.
+function nombreDeRespuesta(r) {
+    const p = respuestasActuales.papeles || {};
+    const id = p.alumno_nombre || p.encargado_nombre;
+    return id ? valorLegible(r.respuestas[id]) : "";
+}
+
+/* «Individual»: una respuesta entera a la vez, con anterior y siguiente (y
+   con las flechas del teclado mientras el foco está en la ficha). */
+function pintarIndividual(f, filas, total) {
+    const ficha = document.getElementById("individual-ficha");
+    const ant = document.getElementById("individual-anterior");
+    const sig = document.getElementById("individual-siguiente");
+    const pos = document.getElementById("individual-posicion");
+    if (!filas.length) {
+        ficha.replaceChildren(parrafoVacio(textoSinRespuestas(total)));
+        pos.textContent = ""; ant.disabled = true; sig.disabled = true;
+        return;
+    }
+    vistaResp.individual = Math.min(Math.max(0, vistaResp.individual), filas.length - 1);
+    const i = vistaResp.individual;
+    const r = filas[i];
+    pos.textContent = `${i + 1} de ${filas.length}`;
+    ant.disabled = i === 0;
+    sig.disabled = i === filas.length - 1;
+
+    const partes = [];
+    const cab = document.createElement("p");
+    cab.className = "text-xs text-brand-500 dark:text-brand-300 mb-4";
+    cab.textContent = "Enviada el " + new Date(r.created_at).toLocaleString("es-CR", { day: "2-digit", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Costa_Rica" });
+    partes.push(cab);
+    const dl = document.createElement("dl");
+    dl.className = "space-y-4";
+    (f.campos || []).forEach((c) => {
+        const dt = document.createElement("dt");
+        dt.className = "text-sm font-semibold text-brand-700 dark:text-brand-200";
+        dt.textContent = c.etiqueta;
+        const dd = document.createElement("dd");
+        dd.className = "text-sm text-brand-800 dark:text-white mt-0.5 whitespace-pre-line break-words";
+        if (c.tipo === "imagen" || c.tipo === "archivo") {
+            dd.appendChild(celdaAdjuntos(r.respuestas[c.id], c, r));
+        } else {
+            const v = valorLegible(r.respuestas[c.id], c);
+            dd.textContent = v || "Sin contestar";
+            if (!v) dd.className = "text-sm text-brand-450 dark:text-brand-350 mt-0.5 italic";
+        }
+        const par = document.createElement("div");
+        par.append(dt, dd);
+        dl.appendChild(par);
+    });
+    const dtC = document.createElement("dt");
+    dtC.className = "text-sm font-semibold text-brand-700 dark:text-brand-200";
+    dtC.textContent = "Cuenta";
+    const ddC = document.createElement("dd");
+    ddC.className = "mt-1";
+    ddC.appendChild(celdaCuenta(r));
+    const parC = document.createElement("div");
+    parC.append(dtC, ddC);
+    dl.appendChild(parC);
+    partes.push(dl);
+    ficha.replaceChildren(...partes);
+}
+
+function moverIndividual(paso) {
+    vistaResp.individual += paso;
+    pintarRespuestas();
 }
 
 /* -------------------------------------------------------------- adjuntos
@@ -782,7 +1005,15 @@ document.getElementById("volver-btn").addEventListener("click", () => mostrar("v
 document.getElementById("volver-btn-2").addEventListener("click", () => mostrar("vista-lista"));
 document.getElementById("guardar-btn").addEventListener("click", guardar);
 document.getElementById("csv-btn").addEventListener("click", bajarCsv);
-document.getElementById("buscar-respuestas").addEventListener("input", pintarRespuestas);
+document.getElementById("buscar-respuestas").addEventListener("input", () => { vistaResp.individual = 0; pintarRespuestas(); });
+document.getElementById("pregunta-elegida").addEventListener("change", pintarRespuestas);
+document.getElementById("individual-anterior").addEventListener("click", () => moverIndividual(-1));
+document.getElementById("individual-siguiente").addEventListener("click", () => moverIndividual(1));
+document.getElementById("panel-individual").addEventListener("keydown", (e) => {
+    if (e.target.matches("input, select, textarea")) return;
+    if (e.key === "ArrowLeft" && !document.getElementById("individual-anterior").disabled) { e.preventDefault(); moverIndividual(-1); }
+    if (e.key === "ArrowRight" && !document.getElementById("individual-siguiente").disabled) { e.preventDefault(); moverIndividual(1); }
+});
 document.getElementById("campo-btn").addEventListener("click", () => { agregarCampo(); pintarCampos(); });
 async function usarPlantilla(plantilla) {
     if (campos.length && !(await Avisos.confirmar("Las preguntas que ya pusiste se cambian por las de la plantilla.", { titulo: "¿Usar la plantilla?", aceptar: "Usar la plantilla" }))) return;

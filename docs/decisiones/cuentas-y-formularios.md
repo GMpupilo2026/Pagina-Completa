@@ -80,6 +80,35 @@ líneas de HTML.
   formulario público al contestar y el alta de abajo — qué dedujo de cada
   etiqueta, qué sale puesto en el diálogo y qué cuerpo se manda de verdad.
 
+### «Sí o no» son dos botones, Sí y No (01/12/2026)
+
+Era UNA casilla «Sí»: sin marcar contaba como «sin contestar» (`vacio()`
+trataba `false` como vacío), así que en una pregunta obligatoria nadie podía
+contestar que no. Ahora son dos radios en un `fieldset`; sin elegir es `null`,
+«No» es `false` y se manda (la base ya aceptaba el booleano).
+
+### Las respuestas en cuatro pestañas, con gráficos (01/12/2026)
+
+Como en Google Forms: arriba el total y las pestañas **Resumen** (gráficos),
+**Por pregunta**, **Individual** (una respuesta entera, con anterior y
+siguiente) y **Tabla** (la de siempre). El buscador vale para las cuatro;
+se pinta solo la pestaña abierta, y la elegida se recuerda en
+`localStorage`. Los gráficos los arma `js/formulario-resumen.js`:
+
+- Se grafican «Una opción», «Sí o no» y «Varias opciones», y un texto corto
+  solo si las respuestas se repiten (≤ 12 distintas y alguna dicha dos veces),
+  agrupando sin tildes ni mayúsculas: así no salen nombres, cédulas ni placas.
+- Las de una respuesta van en **pastel** con leyenda; **«Varias opciones» va
+  en barras**, porque ahí una persona cuenta en varias y un pastel diría que
+  suman el todo. Más de ocho porciones: las siete mayores y «Otras (n)»;
+  nunca un noveno color.
+- Los ocho colores (`--serie-1…8` en `css/styles.css`) pasaron el validador
+  de paletas (daltonismo ΔE ≥ 8 entre vecinos), los claros contra blanco y
+  los oscuros contra brand-900. Cuatro claros quedan bajo 3:1 contra el
+  blanco: por eso cada porción lleva en la leyenda nombre, cuántos y
+  porcentaje escritos. El porcentaje es sobre quienes contestaron esa
+  pregunta.
+
 ### Archivos adjuntos: se suben, se ven y se descargan
 
 Los formularios que arma la coordinación (`formulario.html`) reciben archivos
