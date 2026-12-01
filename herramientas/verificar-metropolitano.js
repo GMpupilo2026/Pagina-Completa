@@ -513,6 +513,14 @@ const FILAS_FIDE = [
     await gm.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     cierto("al de otra federación (GUA) no se le revisa la licencia de la FCA", (await gm.locator("[data-licencia]").count()) === 0 && !s3.anotado.licencias.length);
     if (!(await gm.locator('[data-alim][value="si"]').isVisible())) await gm.locator("[data-plegable-comidas] > summary").click();
+    // El contacto de la alimentación: Angie, con su teléfono y su WhatsApp, y para qué sirve lo que se marca.
+    const contacto = gm.locator("[data-alim-contacto]");
+    cierto("la alimentación dice que la encargada es Angie, con su teléfono y su WhatsApp (que avisa que abre otra pestaña), y que lo marcado es para planificar",
+      await contacto.isVisible() && /La encargada de la alimentación es Angie/.test(await contacto.textContent())
+      && (await contacto.locator('a[href="tel:+50688636822"]').textContent()) === "Llamar al 8863-6822"
+      && await contacto.locator('a[href="https://wa.me/50688636822"][target="_blank"][rel="noopener"]').isVisible()
+      && /se abre en otra pestaña/.test(await contacto.locator('a[href^="https://wa.me/"]').textContent())
+      && /es para planificar.*a algunas se las da la organización/.test(await contacto.textContent()), await contacto.textContent());
     cierto("al GM no se le pregunta el hospedaje de los demás; la alimentación sí, con el aviso de que no la paga pero marca lo que va a requerir",
       !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await gm.locator("[data-alim-titulado]").isVisible()
       && /Como invitado, la alimentación no la paga.*Marque igual los tiempos de comida que va a requerir/.test(await gm.locator("[data-alim-titulado]").textContent()) && await gm.locator('[data-alim][value="si"]').isVisible());
