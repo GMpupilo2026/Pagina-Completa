@@ -108,6 +108,15 @@ se pinta solo la pestaña abierta, y la elegida se recuerda en
   blanco: por eso cada porción lleva en la leyenda nombre, cuántos y
   porcentaje escritos. El porcentaje es sobre quienes contestaron esa
   pregunta.
+- **Una de «Varias opciones» donde nadie marcó más de una va en pastel**:
+  el formulario de la actividad presencial tenía sus preguntas de sí o no
+  armadas así (Sí y No como varias opciones) y salían en barras. Si alguien
+  marcó dos, siguen las barras.
+- **El porcentaje va escrito dentro de cada porción del 15 % o más**, como el
+  «92 %» de Google Forms. Es texto grande en negrita (~19 px), así que pide
+  3:1; la tinta (blanco u oscura) se elige midiendo contra el color real de
+  la porción, y si ninguna llega se queda sin rótulo (el dato está en la
+  leyenda). Las porciones más chicas no lo llevan: el número no cabe.
 - **«Copiar gráfico»** en cada tarjeta, como en Google Forms: dibuja la
   tarjeta en un `<canvas>` (a dos por uno, 1440 px de ancho) con los colores
   leídos de la tarjeta tal como se ve, le pone la marca de agua con

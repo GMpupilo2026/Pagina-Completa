@@ -2,8 +2,9 @@
  *
  * La pestaña «Resumen» (y el gráfico de «Por pregunta»): una tarjeta por
  * pregunta que se puede contar, como en Google Forms. Las de una sola
- * respuesta van en pastel con su leyenda; «Varias opciones», en barras (ahí
- * una persona cuenta en varias, y un pastel diría que suman el todo). El dato
+ * respuesta van en pastel con su leyenda y el porcentaje dentro de cada
+ * porción grande; «Varias opciones» también, si nadie marcó más de una (si
+ * alguien marcó dos, barras: un pastel diría que suman el todo). El dato
  * va siempre escrito (cuántos y qué porcentaje): el dibujo es de adorno, así
  * que el color nunca carga la información solo, y el lector de pantalla lee
  * cada fila como texto.
@@ -44,11 +45,12 @@
 
   function contarCampo(c, filas) {
     const grupos = new Map();   // clave sin tildes → { n, formas: Map(texto → n) }
-    let contestaron = 0;
+    let contestaron = 0, masDeUna = false;
     filas.forEach((r) => {
       const lista = elegidas(c, (r.respuestas || {})[c.id]);
       if (!lista.length) return;
       contestaron += 1;
+      if (new Set(lista.map(sinTildes)).size > 1) masDeUna = true;
       new Set(lista).forEach((t) => {
         const clave = sinTildes(t);
         const g = grupos.get(clave) || { n: 0, formas: new Map() };
@@ -71,7 +73,7 @@
       n: g.n,
     })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, "es"));
 
-    return { campo: c, total: filas.length, contestaron, sinContestar: filas.length - contestaron, opciones: opciones.concat(resto) };
+    return { campo: c, total: filas.length, contestaron, sinContestar: filas.length - contestaron, masDeUna, opciones: opciones.concat(resto) };
   }
 
   function seCuenta(c, filas) {
@@ -131,8 +133,69 @@
       t.textContent = `${o.nombre}: ${numero.format(o.n)} (${porcentaje(o.n, total)})`;
       el.appendChild(t);
       svg.appendChild(el);
+      if (fraccion >= MIN_ROTULO) {
+        const medio = angulo - (fraccion >= 0.9999 ? 0 : fraccion * Math.PI);
+        const rr = fraccion >= 0.9999 ? 0 : 0.6;
+        const rot = document.createElementNS(SVG, "text");
+        rot.setAttribute("class", "resumen-rotulo");
+        rot.setAttribute("x", (Math.cos(medio) * rr).toFixed(3));
+        rot.setAttribute("y", (Math.sin(medio) * rr).toFixed(3));
+        rot.setAttribute("text-anchor", "middle");
+        rot.setAttribute("dominant-baseline", "central");
+        // 0,28 del viewBox de 2,1 en un pastel de 144 px: unos 19 px.
+        rot.setAttribute("font-size", "0.28");
+        rot.setAttribute("font-weight", "700");
+        rot.setAttribute("visibility", "hidden");
+        rot.textContent = porcentaje(o.n, total);
+        svg.appendChild(rot);
+      }
     });
     return svg;
+  }
+
+  /* Pastel cuando las porciones suman el todo: toda pregunta de una sola
+     respuesta, y también una de «Varias opciones» en la que NADIE marcó más de
+     una (pasa mucho: «Sí» y «No» armados como varias opciones). Si alguien
+     marcó dos, barras: un pastel diría que suman el todo y no suman. */
+  const enPastel = (res) => res.contestaron > 0 && (res.campo.tipo !== "varias" || !res.masDeUna);
+
+  /* El porcentaje escrito dentro de cada porción grande, como en Google Forms
+     (el «92 %»). Va en blanco o en tinta oscura, el que más contraste dé
+     contra el color REAL de la porción. Es texto grande y en negrita (~19 px
+     en la página, 20 en la imagen), así que WCAG AA pide 3:1; si no llega,
+     se queda sin rótulo (el dato igual está en la leyenda). Las porciones de
+     menos del 15 % no lo llevan: el número no cabe adentro. */
+  const MIN_ROTULO = 0.15;
+  const MIN_CONTRASTE_ROTULO = 3;
+  const TINTA_OSCURA = "#0b1726";
+  function rgbDe(color) {
+    const m = String(color).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+    if (m) return [+m[1], +m[2], +m[3]];
+    const h = String(color).replace("#", "");
+    if (/^[0-9a-f]{6}$/i.test(h)) return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return null;
+  }
+  function luminancia([r, g, b]) {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  function contraste(a, b) {
+    const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  }
+  function tintaSobre(color) {
+    const rgb = rgbDe(color);
+    if (!rgb) return null;
+    const opciones = [["#ffffff", contraste(rgb, [255, 255, 255])], [TINTA_OSCURA, contraste(rgb, rgbDe(TINTA_OSCURA))]].sort((a, b) => b[1] - a[1]);
+    return opciones[0][1] >= MIN_CONTRASTE_ROTULO ? opciones[0][0] : null;
+  }
+  // Se corre ya puesto en la página: el color de cada porción sale de su CSS.
+  function rotularPorciones(raizEl) {
+    raizEl.querySelectorAll(".resumen-rotulo").forEach((t) => {
+      const porcion = t.previousElementSibling;
+      const tinta = porcion ? tintaSobre(getComputedStyle(porcion).fill) : null;
+      if (tinta) { t.style.fill = tinta; t.removeAttribute("visibility"); } else t.setAttribute("visibility", "hidden");
+    });
   }
 
   function encabezado(art, res) {
@@ -151,7 +214,7 @@
     const sub = document.createElement("p");
     sub.className = "text-xs text-brand-500 dark:text-brand-300 mb-3";
     sub.textContent = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron`
-      + (res.campo.tipo === "varias" ? " · se podía marcar más de una" : "");
+      + (res.campo.tipo === "varias" && !enPastel(res) ? " · se podía marcar más de una" : "");
     art.append(fila, sub);
   }
 
@@ -177,7 +240,7 @@
     art.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 resumen-tarjeta";
     encabezado(art, res);
 
-    const usarPastel = res.campo.tipo !== "varias" && res.contestaron > 0;
+    const usarPastel = enPastel(res);
     if (usarPastel) {
       const partes = porciones(res.opciones);
       const caja = document.createElement("div");
@@ -296,12 +359,12 @@
     ctx.font = `600 22px ${letra}`;
     renglonesDe(ctx, res.campo.etiqueta, ancho).forEach((l) => { y += 14; t(l, pad, y, { font: `600 22px ${letra}`, color: c.titulo }); y += 16; });
     y += 6;
-    const subTexto = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron` + (res.campo.tipo === "varias" ? " · se podía marcar más de una" : "");
+    const subTexto = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron` + (res.campo.tipo === "varias" && !enPastel(res) ? " · se podía marcar más de una" : "");
     t(subTexto, pad, y + 8, { font: `14px ${letra}`, color: c.secundario });
     y += 32;
 
     const valor = (o) => `${numero.format(o.n)} · ${porcentaje(o.n, res.contestaron)}`;
-    if (series.length) {
+    if (enPastel(res)) {
       const partes = porciones(res.opciones);
       const r = 110, cx = pad + r, filaAlto = 32;
       const altoLeyenda = partes.length * filaAlto;
@@ -318,6 +381,18 @@
           ctx.fillStyle = series[i] || c.barra;
           ctx.fill();
           ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = c.fondo; ctx.stroke();
+        });
+        // Los porcentajes dentro de las porciones grandes, como en la página.
+        a = -Math.PI / 2;
+        partes.forEach((o, i) => {
+          const f = o.n / res.contestaron;
+          const medio = a + f * Math.PI;
+          a += f * Math.PI * 2;
+          const tinta = f >= MIN_ROTULO ? tintaSobre(series[i] || c.barra) : null;
+          if (!tinta) return;
+          const rr = f >= 0.9999 ? 0 : r * 0.6;
+          ctx.font = `700 20px ${letra}`; ctx.fillStyle = tinta; ctx.textAlign = "center";
+          ctx.fillText(porcentaje(o.n, res.contestaron), cx + Math.cos(medio) * rr, cy + Math.sin(medio) * rr);
         });
       }
       const lx = pad + r * 2 + 36, ly0 = y + (alto - altoLeyenda) / 2;
@@ -421,6 +496,9 @@
   function pintar(caja, campos, filas) {
     const resultados = filas.length ? contar(campos, filas) : [];
     caja.replaceChildren(...resultados.map(tarjeta));
+    // Los rótulos miden el color real de cada porción, que solo existe ya en
+    // la página: «Por pregunta» pinta en una caja suelta y la pone después.
+    if (caja.isConnected) rotularPorciones(caja); else queueMicrotask(() => rotularPorciones(caja));
     caja.hidden = !resultados.length;
     return resultados.length;
   }
