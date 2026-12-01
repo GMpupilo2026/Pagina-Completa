@@ -133,11 +133,39 @@
                     <h2 id="respuestas-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white"></h2>
                     <button type="button" id="csv-btn" class="bg-brand-700 hover:bg-brand-600 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇️ Bajar en Excel (CSV)</button>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 mb-3">
+                <p id="respuestas-total" class="text-3xl font-bold text-brand-800 dark:text-white mb-3" aria-live="polite"></p>
+                <div class="flex flex-wrap gap-1 mb-4 border-b border-brand-200 dark:border-brand-700" role="tablist" aria-label="Cómo ver las respuestas">
+                    <button type="button" role="tab" id="tab-resumen" aria-controls="panel-resumen" data-panel="resumen" class="resp-tab px-4 py-2.5 text-sm font-semibold rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Resumen</button>
+                    <button type="button" role="tab" id="tab-pregunta" aria-controls="panel-pregunta" data-panel="pregunta" class="resp-tab px-4 py-2.5 text-sm font-semibold rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Por pregunta</button>
+                    <button type="button" role="tab" id="tab-individual" aria-controls="panel-individual" data-panel="individual" class="resp-tab px-4 py-2.5 text-sm font-semibold rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Individual</button>
+                    <button type="button" role="tab" id="tab-tabla" aria-controls="panel-tabla" data-panel="tabla" class="resp-tab px-4 py-2.5 text-sm font-semibold rounded-t-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Tabla</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 mb-4">
                     <input id="buscar-respuestas" type="search" autocomplete="off" spellcheck="false" placeholder="🔍 Buscar en las respuestas…" aria-label="Buscar en las respuestas" class="w-full sm:w-80 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     <p id="buscar-respuestas-cuenta" class="text-sm text-brand-500 dark:text-brand-300" aria-live="polite"></p>
                 </div>
-                <div class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 overflow-x-auto">
+
+                <div id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen" tabindex="0" class="focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded-2xl">
+                    <p id="resumen-nota" class="text-sm text-brand-500 dark:text-brand-300 mb-3"></p>
+                    <div id="resumen-graficos" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+                </div>
+
+                <div id="panel-pregunta" role="tabpanel" aria-labelledby="tab-pregunta" tabindex="0" class="hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded-2xl">
+                    <label for="pregunta-elegida" class="block text-sm font-semibold text-brand-700 dark:text-brand-200 mb-1">Pregunta</label>
+                    <select id="pregunta-elegida" class="w-full sm:w-auto max-w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></select>
+                    <div id="pregunta-detalle" class="space-y-4"></div>
+                </div>
+
+                <div id="panel-individual" role="tabpanel" aria-labelledby="tab-individual" tabindex="0" class="hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded-2xl">
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <button type="button" id="individual-anterior" class="bg-brand-100 dark:bg-brand-800 text-brand-800 dark:text-white font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400" aria-label="Respuesta anterior">← Anterior</button>
+                        <p id="individual-posicion" class="text-sm font-semibold text-brand-700 dark:text-brand-200 px-2" aria-live="polite"></p>
+                        <button type="button" id="individual-siguiente" class="bg-brand-100 dark:bg-brand-800 text-brand-800 dark:text-white font-semibold px-3 py-2 rounded-lg text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400" aria-label="Respuesta siguiente">Siguiente →</button>
+                    </div>
+                    <div id="individual-ficha" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5"></div>
+                </div>
+
+                <div id="panel-tabla" role="tabpanel" aria-labelledby="tab-tabla" tabindex="0" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
                     <table class="w-full text-sm">
                         <thead><tr id="respuestas-cabecera" class="text-left text-brand-450 dark:text-brand-350 uppercase text-xs border-b border-brand-100 dark:border-brand-800"></tr></thead>
                         <tbody id="respuestas-cuerpo"></tbody>
@@ -162,6 +190,8 @@
     <script src="js/alta-alumno.js"></script>
     <script src="js/prueba-nivel-inicial.js"></script>
     <script src="js/hora-cr.js"></script>
+    <script src="js/tabla-imagen.js"></script>
+    <script src="js/formulario-resumen.js"></script>
     <script src="js/formularios.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- ayuda: inicio --><script src="js/ayuda-guia.js" defer></script><!-- ayuda: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>

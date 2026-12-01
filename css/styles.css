@@ -3862,3 +3862,21 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 .historia-boton-quitar { background: transparent; border: 1px solid rgb(var(--c-brand-300, 159 179 200)); color: rgb(var(--c-brand-800, 36 59 83)); }
 .dark .historia-boton-quitar { color: #fff; border-color: rgb(var(--c-brand-600, 72 101 129)); }
 .historia-boton-dar:disabled, .historia-boton-quitar:disabled { opacity: 0.7; cursor: default; }
+
+/* Los colores de las porciones del gráfico de pastel de las respuestas de un
+   formulario (js/formulario-resumen.js). Ocho tonos en orden fijo, validados
+   para daltonismo (ΔE ≥ 8 entre vecinos) con el validador de la guía de
+   gráficos: los claros contra el blanco de la tarjeta y los oscuros contra
+   brand-900. Cuatro de los claros quedan bajo 3:1 contra el blanco, por eso
+   cada porción lleva en la leyenda su nombre, cuántos y el porcentaje
+   escritos: el color nunca va solo. */
+#resumen-graficos, #pregunta-detalle {
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600;
+  --serie-5: #ee7fac; --serie-6: #008a17; --serie-7: #6a4ce2; --serie-8: #ec4647;
+  --serie-hueco: #ffffff;
+}
+.dark #resumen-graficos, .dark #pregunta-detalle {
+  --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05;
+  --serie-5: #e24d8b; --serie-6: #0aac23; --serie-7: #9887ef; --serie-8: #eb6263;
+  --serie-hueco: rgb(var(--c-brand-900));
+}
