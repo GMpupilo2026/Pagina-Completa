@@ -83,7 +83,7 @@ jobs:
           echo "Se despliega (función y verify_jwt):"
           cat "$RUNNER_TEMP/plan.txt"
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 2.122.0
 
