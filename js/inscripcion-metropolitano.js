@@ -879,6 +879,21 @@
         recalcular(); buscarEl.value = ""; buscarEl.focus();
       });
       caja.append(t, d, b);
+      // La licencia de la FCA, a quien juega por Costa Rica (columna ACTIVO de la lista
+      // oficial, Edge Function licencia-fca; pedido del dueño, 1/12/2026). Solo avisa: no
+      // impide inscribirse. Si la lista no contesta, no se dice nada. Ver «La licencia de la Federación».
+      if (f.fed === "CRC" && yo.rol() === "jugador") {
+        const lic = document.createElement("p"); lic.className = "text-sm mt-1"; lic.dataset.licencia = ""; lic.setAttribute("role", "status");
+        lic.textContent = "Revisando la licencia de la FCA…";
+        caja.insertBefore(lic, b);
+        window.PareoEloNacional.licencias([f.fideId]).then((r) => {
+          if (yo.elegido !== f) return;
+          const x = r && r.ok && r.licencias[String(f.fideId).replace(/^0+/, "")];
+          lic.textContent = !r || !r.ok ? "" : !x ? "⚠ No aparece en la lista de la FCA con este ID FIDE: revísalo con la Federación." : x.activo ? "✓ Licencia FCA al día." : "⚠ Según la lista de la Federación, la licencia FCA de esta persona no está activa: hay que pagar la anualidad con la FCA. Si ya se pagó, puede tardar unos días en aparecer.";
+          lic.dataset.licencia = !r || !r.ok ? "" : !x ? "no_aparece" : x.activo ? "al_dia" : "no_activa";
+          lic.className = "text-sm mt-1" + (x && x.activo ? "" : " font-semibold " + ROJO);
+        });
+      }
     }
     el.querySelectorAll('input[name="' + k + '-fide"]').forEach((r) => r.addEventListener("change", () => {
       if (sinFide()) { yo.elegido = null; pintarElegido(); bloquearNombre(false); }

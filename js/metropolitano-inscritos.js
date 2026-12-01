@@ -55,6 +55,45 @@
     }
     filas = todas;
     pintar();
+    cargarLicencias();
+  }
+
+  /* ===================== La licencia de la Federación =====================
+     Pedido del dueño (1/12/2026): si cada jugador de Costa Rica tiene la licencia
+     de la FCA al día, según la columna ACTIVO de la lista oficial
+     (fcacostarica.com, Edge Function licencia-fca), por su ID FIDE. Solo a
+     quien juega por CRC: a los de otra federación no les toca. Ver «La licencia
+     de la Federación» en docs/decisiones/juegos-y-torneos.md. */
+  let LIC = null; // null: todavía no se sabe; { ok, fecha, licencias } cuando contesta
+  const tocaLicencia = (x) => x.rol === "jugador" && x.federacion === "CRC" && !!x.fide_id;
+  // "al_dia" | "no_activa" | "no_aparece" | "sin_fide" | "" (no le toca, o todavía no se sabe)
+  function licenciaDe(x) {
+    if (x.rol !== "jugador" || x.federacion !== "CRC" && !(x.sin_fide && x.origen === "cr")) return "";
+    if (!x.fide_id) return "sin_fide";
+    if (!LIC || !LIC.ok) return "";
+    const l = LIC.licencias[String(x.fide_id).replace(/^0+/, "")];
+    return !l ? "no_aparece" : l.activo ? "al_dia" : "no_activa";
+  }
+  const TEXTO_LICENCIA = { al_dia: "✓ Licencia FCA activa", no_activa: "⚠ Sin licencia FCA activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "" };
+  /* Pedido del dueño (1/12/2026): la fila lleva un borde rojo si no tiene la licencia y
+     verde si la tiene, y el aviso escrito en una etiqueta (el color nunca va solo).
+     Contraste medido contra el fondo real: herramientas/verificar-licencia-fca.js. */
+  const ROJO_LIC = "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200", VERDE_LIC = "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
+  const ETIQUETA_LICENCIA = { al_dia: VERDE_LIC, no_activa: ROJO_LIC, no_aparece: ROJO_LIC };
+  const BORDE_LICENCIA = { al_dia: ["border-l-4", "border-l-green-600", "dark:border-l-green-400"], no_activa: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], no_aparece: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"] };
+  function etiquetaLicencia(lic) {
+    const s = document.createElement("span");
+    s.dataset.licencia = lic;
+    if (!TEXTO_LICENCIA[lic]) { s.className = "hidden"; return s; }
+    s.className = "inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold " + ETIQUETA_LICENCIA[lic];
+    s.textContent = TEXTO_LICENCIA[lic];
+    return s;
+  }
+  async function cargarLicencias() {
+    const ids = filas.filter(tocaLicencia).map((x) => x.fide_id);
+    if (!ids.length) { LIC = { ok: true, fecha: null, licencias: {} }; return; }
+    LIC = await window.PareoEloNacional.licencias(ids);
+    pintar();
   }
 
   function visibles() {
@@ -74,6 +113,7 @@
       if (seg === "sin_tesoreria" && !(Number(x.monto_usd) > 0 && x.pago_estado !== "rechazado" && x.pago_estado !== "no_aplica" && !x.tesoreria_revisado_en)) return false;
       if (seg === "viejos" && !(x.pago_estado === "por_revisar" && Date.parse(x.creado) < hace3)) return false;
       if (seg === "espera_hospedaje" && !(x.hospedaje_espera && !x.hospedaje)) return false;
+      if (seg === "sin_licencia" && !["no_activa", "no_aparece"].includes(licenciaDe(x))) return false;
       if (!q) return true;
       return [x.nombre, x.apellidos, x.fide_id, x.documento, x.correo, codigo(x), x.club, x.delegacion].join(" ")
         .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q);
@@ -236,7 +276,7 @@
   function celda(tr, hijos, clase) { const td = document.createElement("td"); td.className = "p-3 align-top " + (clase || ""); hijos.forEach((h) => td.append(h)); tr.append(td); return td; }
   const HABITACION = { organizacion: "con quien asigne la organización", compartida: "con su familia, delegación o acompañantes", doble: "doble", individual: "individual" };
   const acompananteTexto = (a) => [a.nombre, a.parentesco, a.documento, a.nacimiento && "nació el " + a.nacimiento].filter(Boolean).join(", ");
-  function texto(t, clase) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; return s; }
+  function texto(t, clase, datos) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; Object.assign(s.dataset, datos || {}); return s; }
 
   function detalles(x) {
     const d = document.createElement("details"); d.className = "mt-1";
@@ -352,7 +392,10 @@
       const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]+/gi, " ").trim().toLowerCase();
       const distinto = x.fide_id && x.nombre_fide && sinTildes(x.nombre_fide.replace(",", " ")).split(" ").sort().join(" ") !== sinTildes(x.apellidos + " " + x.nombre).split(" ").sort().join(" ");
       celda(tr, [texto((x.titulo ? x.titulo + " " : "") + x.apellidos + ", " + x.nombre, "font-semibold"), x.fide_id ? fide : texto("Sin ID FIDE: tramitarlo", "text-xs text-amber-800 dark:text-amber-300"),
-        distinto ? texto("⚠ En FIDE se llama «" + x.nombre_fide + "»: revisa el perfil.", "text-xs font-semibold text-amber-800 dark:text-amber-300") : texto(""), detalles(x)], "min-w-[14rem]");
+        distinto ? texto("⚠ En FIDE se llama «" + x.nombre_fide + "»: revisa el perfil.", "text-xs font-semibold text-amber-800 dark:text-amber-300") : texto(""),
+        etiquetaLicencia(licenciaDe(x)), detalles(x)], "min-w-[14rem]");
+      // El borde de la licencia, a lo alto de la fila (en su primera celda).
+      if (BORDE_LICENCIA[licenciaDe(x)]) { tr.firstChild.classList.add(...BORDE_LICENCIA[licenciaDe(x)]); tr.dataset.licencia = licenciaDe(x); }
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
         texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
@@ -491,7 +534,7 @@
       "Responsable", "Teléfono responsable", "Emergencia", "Teléfono emergencia",
       "Hospedaje desde", "Hospedaje hasta", "Habitación", "Acompañantes", "Alimentación", "Comidas", "Comidas desde", "Comidas hasta", "Platos", "Alimentación USD", "Podría comer", "Dieta",
       "Llegada", "Salida", "Cómo llega", "Vuelo, bus o placa", "Condición", "Accesibilidad",
-      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Lista de espera del hospedaje", "Acompañantes (datos)", "Nota", "Se inscribió"],
+      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Licencia FCA", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Lista de espera del hospedaje", "Acompañantes (datos)", "Nota", "Se inscribió"],
     l.map((x) => [codigo(x), x.estado, R.rolDe(x.rol, x.sexo), x.es_delegado ? "Sí" : "", x.delegacion, x.acepta_publicidad ? "Sí" : "No", x.apellidos, x.nombre, x.fide_id, x.sin_fide ? "Sí" : "", x.titulo, x.federacion, x.elo_estandar, x.elo_rapido, x.elo_blitz,
       x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + "), x.sexo === "f" ? "F" : "M", x.nacimiento, R.edad(x.nacimiento, R.INICIO), x.nacionalidad, x.pais_residencia,
       x.documento_tipo, x.documento, x.correo, x.telefono, x.club,
@@ -501,7 +544,7 @@
       x.tal_vez ? x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta : "", x.dieta,
       x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && R.MEDIOS[x.viaje.medio] || "", x.viaje && x.viaje.vuelo, x.condicion.join(", "), x.accesibilidad,
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
-      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", x.hospedaje_espera && !x.hospedaje ? "Sí" : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
+      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, { al_dia: "Al día", no_activa: "No activa", no_aparece: "No aparece en la lista", sin_fide: "Sin ID FIDE" }[licenciaDe(x)] || "", x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", x.hospedaje_espera && !x.hospedaje ? "Sí" : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
   });
 

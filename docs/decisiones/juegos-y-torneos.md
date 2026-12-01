@@ -13685,6 +13685,62 @@ rendimiento, su tendencia y hacia dónde va. Lo que cambió:
   licencia, con licencia, el homónimo que no recibe el Elo). Rompiendo a
   propósito la comparación del Código FIDE, salta.
 
+## La licencia de la Federación
+
+Pedido del dueño (1/12/2026): «¿ya se puede verificar si una persona tiene
+licencia de la federación?». No se podía: de la Federación solo leíamos el Elo
+(ajedrezcostarica.com, que no dice nada de la licencia), y la afiliación a la
+ADAPZ es una casilla que marca la persona.
+
+- **De dónde sale**: la Federación Costarricense de Ajedrez publica en su sitio
+  oficial, **fcacostarica.com** (no es ajedrezcostarica.com), la lista
+  completa de jugadores en CSV (`/sistema/EloCR_CSV.php`, separada por «;»)
+  con el carné (`CARNET`), el ID FIDE (`FIDE ID`) y **`ACTIVO`** (SI/NO): si
+  tiene la anualidad al día. La ficha web de cada jugador dice lo mismo como
+  «Activo hasta: 31-12-AAAA»; el CSV no trae la fecha. El 1/12/2026 había
+  1017 activos y 7428 no activos; 226 tienen solo carné (ID FIDE «0»).
+- **La Edge Function `licencia-fca`** (sin sesión, como `pareo-elo-nacional`:
+  el formulario es público) baja la lista, la guarda **en memoria una hora**
+  (si la Federación no contesta, la de hasta un día antes) y contesta por ID
+  FIDE: `{ ok, fecha, licencias: { id: { activo, carnet } } }`. Quien no está
+  en la lista no viene. Recibe solo ID FIDE, dato público, y contesta lo que
+  la Federación ya publica; por eso **no lleva freno por IP**: por más que la
+  llamen, a fcacostarica.com se le pide la lista a lo sumo una vez por hora.
+  El lector (`lista.ts`) busca las columnas **por el nombre del encabezado**:
+  si la Federación mueve una, se sigue leyendo; si quita una de las tres,
+  contesta que no pudo (nunca adivina).
+- **Se compara solo por ID FIDE**: sin él no hay cómo saber quién es (los
+  homónimos abundan). Quien no tiene ID FIDE queda sin revisar.
+- **Dónde se ve** (el cliente es `PareoEloNacional.licencias(ids)` en
+  `js/pareo/elo-nacional.js`, de a 400 por pedido, y nunca lanza):
+  - la **Ficha del jugador federado** (`admin-jugador.html`), debajo del Elo
+    nacional: «✓ Licencia FCA al día (carné …)», «⚠ Licencia FCA no activa…»
+    o «No aparece en la lista de la FCA con este ID FIDE.»;
+  - el **formulario del Metropolitano**, al elegir el ID FIDE de un jugador
+    que juega por CRC (`[data-licencia]`): **solo avisa, no impide
+    inscribirse** (las bases no lo exigen en el formulario y la lista puede
+    ir atrasada); si la lista no contesta, no dice nada;
+  - la **lista de inscritos del Metropolitano**: en la fila de cada jugador
+    de CRC con ID FIDE (se piden todos de una vez al cargar) **un borde a la
+    izquierda, rojo si no tiene la licencia activa (o no aparece en la lista) y
+    verde si la tiene**, y la etiqueta escrita «⚠ Sin licencia FCA activa»,
+    «⚠ No aparece en la lista de la FCA» o «✓ Licencia FCA activa» (el color
+    nunca va solo; lo pidió el dueño el 1/12/2026). El contraste se mide en la
+    página, contra el fondo real, en claro y en oscuro: la etiqueta pasa de
+    6,8:1 y el borde de 3,3:1 (el verde en claro, el más justo). Además, el filtro «Jugadores de Costa Rica sin licencia FCA al día» en
+    Seguimiento y la columna «Licencia FCA» del CSV.
+- **La lista va atrasada a veces**: la pone al día la Federación cuando
+  quiere, así que quien acaba de pagar puede seguir «no activa» unos días. El
+  aviso del formulario lo dice.
+- Lo prueban `verificar-licencia-fca.js` (el lector con Node, sin red: SI/NO,
+  columnas en otro orden, ID «0», columna que falta; la función y las tres
+  páginas leídas del código), `verificar-ficha-federado.js` (al día con su
+  carné y el homónimo que no aparece) y `verificar-metropolitano.js` (al día,
+  no activa, el de otra federación al que no se le revisa, la fila y el filtro
+  de la lista). Se rompieron a propósito el SI/NO del lector, el formulario,
+  la carga de la lista de inscritos, el borde de la fila y el color de la
+  etiqueta (1,28:1), y saltaron.
+
 ## Generador de bases del torneo
 
 `bases-torneo.html` (gratis y sin cuenta, como Pareo Integral; la pidió el
