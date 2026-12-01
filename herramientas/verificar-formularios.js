@@ -657,7 +657,15 @@ async function pruebaPublica(browser) {
       const c = d.querySelector("input, select, textarea, fieldset");
       return c.tagName.toLowerCase() + (c.type ? ":" + c.type : "");
     })),
-    ["input:text", "input:date", "input:email", "select:select-one", "fieldset:fieldset", "textarea:textarea", "input:checkbox", "input:email", "input:text"]);
+    ["input:text", "input:date", "input:email", "select:select-one", "fieldset:fieldset", "textarea:textarea", "fieldset:fieldset", "input:email", "input:text"]);
+  // «Sí o no» son DOS botones de radio. Era una sola casilla «Sí», y en una
+  // pregunta obligatoria nadie podía contestar que no.
+  igual("una pregunta Sí o no trae las dos opciones, rotuladas con legend",
+    await page.evaluate(() => {
+      const f = document.getElementById("campo-6");
+      return [f.querySelector("legend").textContent.trim(),
+              ...[...f.querySelectorAll("input[type=radio]")].map((r) => r.value + ":" + r.parentElement.textContent.trim())].join(" | ");
+    }), "Autorizo el uso de los datos * | si:Sí | no:No");
   igual("los obligatorios llevan su marca",
     await page.evaluate(() => document.querySelectorAll('#campos span[aria-hidden="true"]').length), 4);
   igual("un grupo de casillas se rotula con legend, no con label",
@@ -677,7 +685,13 @@ async function pruebaPublica(browser) {
   await page.fill("#campo-2", "mama@x.cr");
   await page.selectOption("#campo-3", "En línea");
   await page.check("#campo-4 input[value='Sábado']");
-  await page.check("#campo-6");
+  await page.click("#enviar");
+  igual("una Sí o no obligatoria sin contestar avisa, y el foco va a la primera opción",
+    await page.evaluate(() => document.getElementById("msg").textContent + " · foco: " +
+      (document.activeElement.closest("#campo-6") ? document.activeElement.value : document.activeElement.id)),
+    "Falta llenar: Autorizo el uso de los datos · foco: si");
+  // Contestar «No» es una respuesta: se puede mandar, y llega como false.
+  await page.check("#campo-6 input[value='no']");
   // Con todo lleno pero sin aceptar la Política de privacidad (Ley 8968,
   // art. 5), tampoco se manda: el consentimiento va antes que los datos.
   await page.click("#enviar");
@@ -694,7 +708,7 @@ async function pruebaPublica(browser) {
   igual("manda qué versión de la Política de privacidad se aceptó (la base la guarda)",
     envio.p_version_privacidad, await page.evaluate(() => window.LegalVersion.PRIVACIDAD));
   igual("manda las respuestas con la clave de cada pregunta", envio.p_respuestas,
-    { nombre: "Ana Rojas", nacimiento: "2012-05-03", correo: "mama@x.cr", modalidad: "En línea", dias: ["Sábado"], autoriza: true });
+    { nombre: "Ana Rojas", nacimiento: "2012-05-03", correo: "mama@x.cr", modalidad: "En línea", dias: ["Sábado"], autoriza: false });
   igual("lo que se dejó en blanco no se manda", "notas" in envio.p_respuestas, "false");
 
   errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
