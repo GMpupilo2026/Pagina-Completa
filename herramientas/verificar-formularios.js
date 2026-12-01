@@ -263,6 +263,8 @@ async function pruebaArmador(browser) {
   await page.waitForSelector("#vista-lista:not(.hidden)");
   await page.evaluate(() => [...document.querySelectorAll("#lista button")].find((b) => b.textContent === "Respuestas").click());
   await page.waitForSelector("#vista-respuestas:not(.hidden)");
+  await pruebaPestanas(page);
+  await page.click("#tab-tabla");
   igual("la tabla de respuestas: cabecera",
     await page.evaluate(() => [...document.querySelectorAll("#respuestas-cabecera th")].map((t) => t.textContent)),
     ["Fecha", "Nombre completo", "Fecha de nacimiento", "Correo del encargado", "Modalidad", "Días que puede", "Algo más", "Autorizo el uso de los datos", "Su propio correo", "Nombre de la persona encargada", "Cuenta"]);
@@ -282,6 +284,99 @@ async function pruebaArmador(browser) {
 
   errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
   await page.close();
+}
+
+/* Las cuatro pestañas de las respuestas, como en Google Forms: Resumen (los
+   gráficos), Por pregunta, Individual y Tabla. Se mide lo que se ve. */
+async function pruebaPestanas(page) {
+  console.log("\n=== Resumen, Por pregunta e Individual ===");
+  const visibles = () => page.evaluate(() => ["resumen", "pregunta", "individual", "tabla"]
+    .filter((p) => document.getElementById("panel-" + p).checkVisibility()));
+  igual("arriba dice cuántas respuestas hay", await page.textContent("#respuestas-total"), "2 respuestas");
+  igual("abre en el Resumen, y solo se ve ese panel", await visibles(), ["resumen"]);
+  igual("la pestaña abierta lo dice", await page.evaluate(() =>
+    [...document.querySelectorAll("[role=tab]")].filter((t) => t.closest("#vista-respuestas")).map((t) => t.getAttribute("aria-selected")).join(",")), "true,false,false,false");
+
+  const tarjetas = () => page.evaluate(() => [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")].map((t) => ({
+    titulo: t.querySelector("h3").textContent,
+    pastel: !!t.querySelector("svg.resumen-pastel") && t.querySelector("svg.resumen-pastel").checkVisibility(),
+    porciones: t.querySelectorAll(".resumen-porcion").length,
+    filas: [...t.querySelectorAll(".resumen-fila")].map((f) => f.querySelector(".resumen-nombre").textContent + " " + f.querySelector(".resumen-dato").textContent),
+    notas: [...t.querySelectorAll("p")].map((x) => x.textContent).join(" | "),
+  })));
+  const ts = await tarjetas();
+  igual("hay gráfico de las preguntas que se cuentan, y no de nombres ni correos (todos distintos)",
+    ts.map((t) => t.titulo), ["Modalidad", "Días que puede", "Autorizo el uso de los datos"]);
+  igual("una de opción va en pastel, con cuántos y el porcentaje escritos, y lo que nadie eligió",
+    [ts[0].pastel, ts[0].porciones, ts[0].filas, ts[0].notas],
+    [true, 1, ["En línea 1 · 100 %"], "1 de 2 contestaron | Nadie eligió: Presencial. | 1 la dejaron en blanco."]);
+  igual("«Varias opciones» va en barras, no en pastel (una persona cuenta en varias)",
+    [ts[1].pastel, ts[1].filas, /más de una/.test(ts[1].notas)], [false, ["Sábado 1 · 100 %", "Domingo 1 · 100 %"], true]);
+  igual("Sí o no, en pastel con sus dos porciones", [ts[2].pastel, ts[2].porciones, ts[2].filas], [true, 2, ["Sí 1 · 50 %", "No 1 · 50 %"]]);
+  igual("cada porción tiene el mismo color que su muestra en la leyenda, y son distintos",
+    await page.evaluate(() => {
+      const t = [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")][2];
+      const porc = [...t.querySelectorAll(".resumen-porcion")].map((p) => getComputedStyle(p).fill);
+      const mues = [...t.querySelectorAll(".resumen-muestra")].map((m) => getComputedStyle(m).backgroundColor);
+      return porc.join() === mues.join() && new Set(porc).size === porc.length && porc.every((c) => c.startsWith("rgb("));
+    }), true);
+  igual("al pasar el mouse por una porción dice qué es", await page.evaluate(() =>
+    [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")][2].querySelector(".resumen-porcion title").textContent), "Sí: 1 (50 %)");
+
+  // «Copiar gráfico»: copia un PNG con la marca de agua. El portapapeles se
+  // atrapa para mirar qué se copió de verdad.
+  await page.evaluate(() => {
+    window.__copiado = null; window.__marcas = 0;
+    const marcar = TablaImagen.marcar;
+    TablaImagen.marcar = (c) => { window.__marcas += 1; return marcar(c); };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async (items) => {
+      const b = await items[0].getType("image/png");
+      const bmp = await createImageBitmap(b);
+      window.__copiado = { tipo: b.type, ancho: bmp.width, alto: bmp.height };
+    } } });
+  });
+  igual("cada gráfico tiene su botón «Copiar gráfico», que dice de cuál es",
+    await page.evaluate(() => [...document.querySelectorAll("#resumen-graficos .resumen-copiar")].map((b) => b.getAttribute("aria-label"))),
+    ["Copiar el gráfico de «Modalidad» como imagen", "Copiar el gráfico de «Días que puede» como imagen", "Copiar el gráfico de «Autorizo el uso de los datos» como imagen"]);
+  await page.locator("#resumen-graficos .resumen-copiar").nth(2).click();
+  await page.waitForFunction(() => window.__copiado);
+  igual("copia un PNG nítido (a dos por uno), con la marca de agua de Ajedrez Integral",
+    await page.evaluate(() => [window.__copiado.tipo, window.__copiado.ancho, window.__copiado.alto > 400, window.__marcas]),
+    ["image/png", 1440, true, 1]);
+  igual("y dice que se copió", await page.evaluate(() => document.body.textContent.includes("Gráfico copiado.")), true);
+  // Un navegador que no deja copiar imágenes: se baja el archivo.
+  await page.evaluate(() => { window.__ClipboardItem = window.ClipboardItem; delete window.ClipboardItem; window.ClipboardItem = undefined; });
+  const [bajada] = await Promise.all([page.waitForEvent("download"), page.locator("#resumen-graficos .resumen-copiar").nth(1).click()]);
+  igual("si el navegador no deja copiar imágenes, se baja con un nombre que dice de qué es", bajada.suggestedFilename(), "grafico-dias-que-puede.png");
+  await page.evaluate(() => { window.ClipboardItem = window.__ClipboardItem; });
+
+  await page.fill("#buscar-respuestas", "bruno");
+  igual("el buscador también acota los gráficos, y lo dice",
+    [await page.textContent("#resumen-nota"), (await tarjetas())[2].filas],
+    ["Cuenta solo la respuesta que deja la búsqueda (de 2).", ["No 1 · 100 %"]]);
+  await page.fill("#buscar-respuestas", "");
+
+  // Con el teclado: la flecha pasa a la pestaña de al lado.
+  await page.focus("#tab-resumen");
+  await page.keyboard.press("ArrowRight");
+  igual("la flecha abre «Por pregunta» y le pasa el foco",
+    [await visibles(), await page.evaluate(() => document.activeElement.id)], [["pregunta"], "tab-pregunta"]);
+  await page.selectOption("#pregunta-elegida", "nombre");
+  igual("«Por pregunta» enseña todo lo que contestaron a esa pregunta",
+    await page.evaluate(() => [...document.querySelectorAll("#pregunta-detalle li")].map((l) => l.textContent.trim())), ["Ana Rojas", "Bruno Mena"]);
+  await page.selectOption("#pregunta-elegida", "autoriza");
+  igual("y si se puede contar, también su gráfico",
+    await page.evaluate(() => !!document.querySelector("#pregunta-detalle svg.resumen-pastel")), true);
+
+  await page.click("#tab-individual");
+  const ficha = () => page.evaluate(() => [document.getElementById("individual-posicion").textContent,
+    document.querySelector("#individual-ficha dd").textContent,
+    document.getElementById("individual-anterior").disabled, document.getElementById("individual-siguiente").disabled]);
+  igual("«Individual» enseña una respuesta entera, la más nueva primero", await ficha(), ["1 de 2", "Ana Rojas", true, false]);
+  await page.click("#individual-siguiente");
+  igual("y «Siguiente» pasa a la otra", await ficha(), ["2 de 2", "Bruno Mena", false, true]);
+  igual("lo que no contestó lo dice", await page.evaluate(() =>
+    [...document.querySelectorAll("#individual-ficha dd")][1].textContent), "Sin contestar");
 }
 
 /* El buscador de las respuestas: filtra la tabla sin tildes ni mayúsculas, con
@@ -804,7 +899,10 @@ async function pruebaImagenes(browser) {
   await p2.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
   await p2.evaluate(() => [...document.querySelectorAll("#lista button")].find((b) => b.textContent === "Respuestas").click());
   await p2.waitForSelector("#vista-respuestas:not(.hidden)");
+  await p2.click("#tab-tabla");
+  // La tabla se pinta al abrir su pestaña: se espera a que la foto termine de cargar.
   await p2.waitForFunction(() => document.querySelector("#respuestas-cuerpo img[src^='blob:']")
+    && document.querySelector("#respuestas-cuerpo img").complete
     && document.querySelector("#respuestas-cuerpo td").parentElement.textContent.indexOf("No se pudo abrir") !== -1);
   igual("se piden al bucket privado, no por una URL pública",
     await p2.evaluate(() => window.__bajadas.map((b) => b.bucket)), ["formulario-adjuntos", "formulario-adjuntos", "formulario-adjuntos"]);
