@@ -4141,3 +4141,15 @@ las bases las firma la coordinadora del proyecto). Verificador:
   el encabezado usa dos azules más oscuros; los contrastes medidos están en la
   cabecera del archivo.
 - El formulario no tiene fecha de cierre: se cierra en `formularios.html`.
+
+#### El contacto de la alimentación
+
+Pedido del dueño (1/12/2026): en la caja «Alimentación» del formulario va el
+contacto de la encargada, **Angie (8863-6822)**, con un enlace para llamarla
+(`tel:`) y otro para escribirle por WhatsApp (avisa que abre otra pestaña), y
+la aclaración de que lo que se marca **es para planificar**: dice cuántas
+comidas preparar y cuáles necesita cada persona, porque a algunas se las da la
+organización. Va fuera de la pregunta, así que lo ven todos los roles (también
+el invitado titulado y el árbitro). `verificar-metropolitano.js` lo revisa (el
+número de los dos enlaces y que en inglés no quede nada en español); se
+rompieron a propósito el número del WhatsApp y una traducción, y saltaron.
