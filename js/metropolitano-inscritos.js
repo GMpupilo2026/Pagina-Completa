@@ -74,7 +74,21 @@
     const l = LIC.licencias[String(x.fide_id).replace(/^0+/, "")];
     return !l ? "no_aparece" : l.activo ? "al_dia" : "no_activa";
   }
-  const TEXTO_LICENCIA = { al_dia: "Licencia FCA al día", no_activa: "⚠ Licencia FCA no activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "" };
+  const TEXTO_LICENCIA = { al_dia: "✓ Licencia FCA activa", no_activa: "⚠ Sin licencia FCA activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "" };
+  /* Pedido del dueño (1/12/2026): la fila lleva un borde rojo si no tiene la licencia y
+     verde si la tiene, y el aviso escrito en una etiqueta (el color nunca va solo).
+     Contraste medido contra el fondo real: herramientas/verificar-licencia-fca.js. */
+  const ROJO_LIC = "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200", VERDE_LIC = "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
+  const ETIQUETA_LICENCIA = { al_dia: VERDE_LIC, no_activa: ROJO_LIC, no_aparece: ROJO_LIC };
+  const BORDE_LICENCIA = { al_dia: ["border-l-4", "border-l-green-600", "dark:border-l-green-400"], no_activa: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], no_aparece: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"] };
+  function etiquetaLicencia(lic) {
+    const s = document.createElement("span");
+    s.dataset.licencia = lic;
+    if (!TEXTO_LICENCIA[lic]) { s.className = "hidden"; return s; }
+    s.className = "inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold " + ETIQUETA_LICENCIA[lic];
+    s.textContent = TEXTO_LICENCIA[lic];
+    return s;
+  }
   async function cargarLicencias() {
     const ids = filas.filter(tocaLicencia).map((x) => x.fide_id);
     if (!ids.length) { LIC = { ok: true, fecha: null, licencias: {} }; return; }
@@ -379,7 +393,9 @@
       const distinto = x.fide_id && x.nombre_fide && sinTildes(x.nombre_fide.replace(",", " ")).split(" ").sort().join(" ") !== sinTildes(x.apellidos + " " + x.nombre).split(" ").sort().join(" ");
       celda(tr, [texto((x.titulo ? x.titulo + " " : "") + x.apellidos + ", " + x.nombre, "font-semibold"), x.fide_id ? fide : texto("Sin ID FIDE: tramitarlo", "text-xs text-amber-800 dark:text-amber-300"),
         distinto ? texto("⚠ En FIDE se llama «" + x.nombre_fide + "»: revisa el perfil.", "text-xs font-semibold text-amber-800 dark:text-amber-300") : texto(""),
-        texto(TEXTO_LICENCIA[licenciaDe(x)] || "", "text-xs" + (licenciaDe(x) === "al_dia" ? "" : " font-semibold text-amber-800 dark:text-amber-300"), { licencia: licenciaDe(x) }), detalles(x)], "min-w-[14rem]");
+        etiquetaLicencia(licenciaDe(x)), detalles(x)], "min-w-[14rem]");
+      // El borde de la licencia, a lo alto de la fila (en su primera celda).
+      if (BORDE_LICENCIA[licenciaDe(x)]) { tr.firstChild.classList.add(...BORDE_LICENCIA[licenciaDe(x)]); tr.dataset.licencia = licenciaDe(x); }
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
         texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);

@@ -1983,8 +1983,34 @@ const FILAS_FIDE = [
     await a.goto(BASE + "/metropolitano-inscritos.html");
     await a.waitForSelector("#filas tr", { timeout: 15000 });
     await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
-    cierto("la lista pide la licencia de los jugadores de CRC de una vez, por ID FIDE, y la fila dice que no está activa",
-      JSON.stringify(licPedida) === JSON.stringify({ ids: ["6400000"] }) && /Licencia FCA no activa/.test(await a.textContent("#filas")), JSON.stringify(licPedida));
+    const filaLic = await a.$eval('#filas tr[data-licencia="no_activa"]', (tr) => ({ borde: getComputedStyle(tr.firstElementChild).borderLeftColor, ancho: getComputedStyle(tr.firstElementChild).borderLeftWidth,
+      etiqueta: tr.querySelector('span[data-licencia="no_activa"]').textContent, ve: tr.querySelector('span[data-licencia="no_activa"]').checkVisibility(), fondo: getComputedStyle(tr.querySelector('span[data-licencia="no_activa"]')).backgroundColor }));
+    cierto("la lista pide la licencia de los jugadores de CRC de una vez, por ID FIDE, y la fila sin licencia lleva el borde rojo y el aviso escrito",
+      JSON.stringify(licPedida) === JSON.stringify({ ids: ["6400000"] }) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
+      && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify([licPedida, filaLic]));
+    // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
+    // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
+    const medirLicencia = () => a.evaluate(() => {
+      const rgb = (t) => (t.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+      const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const razon = (x, y) => { const [l1, l2] = [lum(x), lum(y)].sort((m, n) => n - m); return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100; };
+      const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0) return c.slice(0, 3); } return [255, 255, 255]; };
+      const td = document.querySelector('#filas tr[data-licencia="no_activa"] td');
+      const tr = td.parentElement, et = tr.querySelector('span[data-licencia="no_activa"]');
+      const rojo = { etiqueta: razon(rgb(getComputedStyle(et).color), fondo(et)), borde: razon(rgb(getComputedStyle(td).borderLeftColor), fondo(td.parentElement)) };
+      // La verde: la misma fila, pintada como al día.
+      const v = document.createElement("span"); v.className = "inline-block px-2 text-xs font-semibold bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"; v.textContent = "x"; td.append(v);
+      td.classList.add("dark:border-l-green-400", "border-l-green-600"); td.classList.remove("border-l-red-600", "dark:border-l-red-400");
+      const verde = { etiqueta: razon(rgb(getComputedStyle(v).color), fondo(v)), borde: razon(rgb(getComputedStyle(td).borderLeftColor), fondo(td.parentElement)) };
+      td.classList.remove("dark:border-l-green-400", "border-l-green-600"); td.classList.add("border-l-red-600", "dark:border-l-red-400"); v.remove();
+      return { rojo, verde };
+    });
+    const claro = await medirLicencia();
+    await a.evaluate(() => document.documentElement.classList.add("dark"));
+    const oscuro = await medirLicencia();
+    await a.evaluate(() => document.documentElement.classList.remove("dark"));
+    cierto("la etiqueta de la licencia se lee (4,5:1) y el borde se distingue (3:1), rojo y verde, en claro y en oscuro",
+      [claro, oscuro].every((m) => [m.rojo, m.verde].every((x) => x.etiqueta >= 4.5 && x.borde >= 3)), JSON.stringify({ claro, oscuro }));
     await a.selectOption("#f-seguimiento", "sin_licencia");
     igual("el filtro «sin licencia FCA al día» la deja ver", await a.locator("#filas tr:has(td)").count(), 1);
     await a.selectOption("#f-seguimiento", "");

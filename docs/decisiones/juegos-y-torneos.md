@@ -13720,9 +13720,14 @@ ADAPZ es una casilla que marca la persona.
     que juega por CRC (`[data-licencia]`): **solo avisa, no impide
     inscribirse** (las bases no lo exigen en el formulario y la lista puede
     ir atrasada); si la lista no contesta, no dice nada;
-  - la **lista de inscritos del Metropolitano**: una línea en la fila de
-    cada jugador de CRC con ID FIDE (se piden todos de una vez al cargar),
-    el filtro «Jugadores de Costa Rica sin licencia FCA al día» en
+  - la **lista de inscritos del Metropolitano**: en la fila de cada jugador
+    de CRC con ID FIDE (se piden todos de una vez al cargar) **un borde a la
+    izquierda, rojo si no tiene la licencia activa (o no aparece en la lista) y
+    verde si la tiene**, y la etiqueta escrita «⚠ Sin licencia FCA activa»,
+    «⚠ No aparece en la lista de la FCA» o «✓ Licencia FCA activa» (el color
+    nunca va solo; lo pidió el dueño el 1/12/2026). El contraste se mide en la
+    página, contra el fondo real, en claro y en oscuro: la etiqueta pasa de
+    6,8:1 y el borde de 3,3:1 (el verde en claro, el más justo). Además, el filtro «Jugadores de Costa Rica sin licencia FCA al día» en
     Seguimiento y la columna «Licencia FCA» del CSV.
 - **La lista va atrasada a veces**: la pone al día la Federación cuando
   quiere, así que quien acaba de pagar puede seguir «no activa» unos días. El
@@ -13732,8 +13737,9 @@ ADAPZ es una casilla que marca la persona.
   páginas leídas del código), `verificar-ficha-federado.js` (al día con su
   carné y el homónimo que no aparece) y `verificar-metropolitano.js` (al día,
   no activa, el de otra federación al que no se le revisa, la fila y el filtro
-  de la lista). Se rompieron a propósito el SI/NO del lector, el formulario y
-  la carga de la lista de inscritos, y saltaron.
+  de la lista). Se rompieron a propósito el SI/NO del lector, el formulario,
+  la carga de la lista de inscritos, el borde de la fila y el color de la
+  etiqueta (1,28:1), y saltaron.
 
 ## Generador de bases del torneo
 
