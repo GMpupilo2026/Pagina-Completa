@@ -309,6 +309,13 @@
                se cobra con la inscripción; con «Aún no lo sé», lo que podría
                necesitar, sin costo (para la estimación de los platos de más), y si
                quiere, el menú solo para mirar; con «No», nada. -->
+          <!-- El contacto de la alimentación (pedido del dueño, 1/12/2026): Angie, la encargada, y para qué
+               sirve lo que se marca (planificar: a algunas personas la comida se la da la organización). -->
+          <div data-alim-contacto class="mt-3 rounded-xl border border-brand-200 dark:border-brand-700 p-3 text-sm space-y-1">
+            <p><strong>La encargada de la alimentación es Angie</strong><span>: para cualquier consulta sobre la alimentación, contáctala directamente.</span></p>
+            <p class="flex flex-wrap gap-x-4 gap-y-1"><a href="tel:+50688636822" class="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Llamar al 8863-6822</a><a href="https://wa.me/50688636822" target="_blank" rel="noopener" class="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Escribirle por WhatsApp<span class="sr-only"> (se abre en otra pestaña)</span></a></p>
+            <p class="text-xs text-brand-600 dark:text-brand-300">Lo que marques aquí es para planificar: nos dice cuántas comidas preparar y cuáles necesita cada persona, porque a algunas se las da la organización.</p>
+          </div>
           <div data-caja-alim-pregunta>
           <!-- Al árbitro la organización le da el almuerzo (pedido del dueño, 28/11/2026): se le avisa y se le
                pregunta si quiere apartar desayunos o cenas, y qué días. -->

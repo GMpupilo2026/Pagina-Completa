@@ -4232,3 +4232,14 @@ se probó en la base en una transacción deshecha con dos inscripciones iguales,
 una sin la licencia y otra con ella: $97,87 / ₡45 020 y $87,00 / ₡40 020,
 lo mismo que calcula la página. Se rompieron a propósito la regla del sin ID
 FIDE y el aviso del formulario, y saltaron.
+#### El contacto de la alimentación
+
+Pedido del dueño (1/12/2026): en la caja «Alimentación» del formulario va el
+contacto de la encargada, **Angie (8863-6822)**, con un enlace para llamarla
+(`tel:`) y otro para escribirle por WhatsApp (avisa que abre otra pestaña), y
+la aclaración de que lo que se marca **es para planificar**: dice cuántas
+comidas preparar y cuáles necesita cada persona, porque a algunas se las da la
+organización. Va fuera de la pregunta, así que lo ven todos los roles (también
+el invitado titulado y el árbitro). `verificar-metropolitano.js` lo revisa (el
+número de los dos enlaces y que en inglés no quede nada en español); se
+rompieron a propósito el número del WhatsApp y una traducción, y saltaron.
