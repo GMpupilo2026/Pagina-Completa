@@ -64,7 +64,35 @@ window.PareoEloNacional = (function () {
     return datos && typeof datos === "object" ? datos : { ok: false, error: null };
   }
 
-  return { buscar: buscar, buscarEnLista: buscarEnLista };
+  /* (ids FIDE) -> { ok: true, fecha: "AAAA-MM-DD" | null, licencias: { [id]:
+     { activo, carnet } } } o { ok: false, error }. Si la licencia de la
+     Federación Costarricense está al día (columna ACTIVO de su lista oficial,
+     Edge Function `licencia-fca`). Quien no aparece en la lista no viene en
+     `licencias`. Se mandan los ID FIDE, nada más; de a 400 por pedido.
+     Nunca lanza. Ver «La licencia de la Federación». */
+  async function licencias(ids) {
+    const unicos = [...new Set((ids || []).map(limpioId).filter((x) => x.length >= 3))];
+    const salida = { ok: true, fecha: null, licencias: {} };
+    for (let i = 0; i < unicos.length; i += 400) {
+      const r = await pedir("licencia-fca", { ids: unicos.slice(i, i + 400) });
+      if (!r || !r.ok) return { ok: false, error: (r && r.error) || null };
+      salida.fecha = r.fecha || salida.fecha;
+      Object.assign(salida.licencias, r.licencias || {});
+    }
+    return salida;
+  }
+  const limpioId = (x) => String(x || "").replace(/\D+/g, "").replace(/^0+/, "");
+
+  /* El texto de una licencia, igual en todas las páginas. */
+  function textoLicencia(r, id) {
+    if (!r || !r.ok) return "La lista de la FCA no contestó: la licencia no se pudo revisar ahora.";
+    const x = r.licencias[limpioId(id)];
+    if (!x) return "No aparece en la lista de la FCA con este ID FIDE.";
+    const carne = x.carnet ? " (carné " + x.carnet + ")" : "";
+    return x.activo ? "✓ Licencia FCA al día" + carne : "⚠ Licencia FCA no activa" + carne + ": según la lista de la Federación, la anualidad no está pagada.";
+  }
+
+  return { buscar: buscar, buscarEnLista: buscarEnLista, licencias: licencias, textoLicencia: textoLicencia };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

@@ -431,7 +431,8 @@
             card.innerHTML = `
                 <h3 class="font-serif text-lg font-bold text-brand-800 dark:text-white mb-1">${escapeHtml(primerNombre)}</h3>
                 <p class="text-xs text-brand-450 dark:text-brand-350 mb-1">Código FIDE ${escapeHtml(grupo.fideId)} · ${escapeHtml(grupo.club || "sin club registrado")} · ${escapeHtml(grupo.fed)} · ${grupo.filas.length} torneo(s) encontrado(s)</p>
-                <p class="elo-oficial text-sm text-brand-700 dark:text-brand-200 mb-4" role="status">Buscando su Elo en la lista de la Federación…</p>
+                <p class="elo-oficial text-sm text-brand-700 dark:text-brand-200 mb-1" role="status">Buscando su Elo en la lista de la Federación…</p>
+                <p class="licencia-fca text-sm text-brand-700 dark:text-brand-200 mb-4" role="status">Revisando su licencia en la lista de la FCA…</p>
 
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-4 pb-4 border-b border-brand-100 dark:border-brand-800">
                     <button type="button" class="cargar-todo-btn bg-brand-100 dark:bg-brand-800 hover:bg-brand-200 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 font-semibold px-4 py-2 rounded-lg text-xs transition-colors">
@@ -479,6 +480,8 @@
             const list = card.querySelector(".torneos-list");
             grupo.filas.forEach((fila) => list.appendChild(filaTorneoHtml(fila)));
             ponerEloOficial(card.querySelector(".elo-oficial"), primerNombre, grupo.fideId);
+            // La licencia de la Federación (columna ACTIVO de su lista oficial), por el Código FIDE.
+            window.PareoEloNacional.licencias([grupo.fideId]).then((r) => { card.querySelector(".licencia-fca").textContent = window.PareoEloNacional.textoLicencia(r, grupo.fideId); });
 
             const btnCargarTodo = card.querySelector(".cargar-todo-btn");
             const progresoEl = card.querySelector(".carga-progreso");

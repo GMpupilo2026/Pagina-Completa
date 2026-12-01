@@ -25,6 +25,7 @@ const { chromium } = require("./lib/playwright-con-sesion");
 
 const BASE = process.env.BASE_URL || "http://localhost:8777";
 let fallos = 0;
+const pedidosLicencia = []; // lo que la ficha le pidió a licencia-fca
 function igual(nombre, hallado, esperado) {
     const a = JSON.stringify(hallado), b = JSON.stringify(esperado);
     if (a === b) console.log("  ✓ " + nombre);
@@ -81,7 +82,10 @@ async function abrir(browser, admin, licencia, ancho) {
     // La lista de la Federación: el mismo nombre, pero con el Código FIDE del primero.
     await ctx.route("**/functions/v1/pareo-elo-nacional", (r) => r.fulfill({ contentType: "application/json",
         body: JSON.stringify({ ok: true, resultados: [{ nombre: "Ramos Rodriguez, Daniel", estado: "encontrado", nacional: 2040, fideEstandar: 2035, fideId: "6511635" }] }) }));
-    await ctx.route(/bgtijpimpcokxatxxbki\.supabase\.co(?!\/functions\/v1\/pareo-elo-nacional)|sentry|googletagmanager/, (r) => r.abort());
+    // La licencia de la FCA (licencia-fca): el primero, al día; el homónimo no está en la lista.
+    await ctx.route("**/functions/v1/licencia-fca", (r) => { pedidosLicencia.push(JSON.parse(r.request().postData()));
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, fecha: "2026-12-01", licencias: { "6511635": { activo: true, carnet: "0777" } } }) }); });
+    await ctx.route(/bgtijpimpcokxatxxbki\.supabase\.co(?!\/functions\/v1\/(pareo-elo-nacional|licencia-fca))|sentry|googletagmanager/, (r) => r.abort());
     const p = await ctx.newPage();
     const errores = [];
     p.on("pageerror", (e) => errores.push(e.message));
@@ -119,6 +123,10 @@ async function abrir(browser, admin, licencia, ancho) {
     await p.waitForFunction(() => [...document.querySelectorAll(".elo-oficial")].every((x) => !/Buscando/.test(x.textContent)));
     igual("el Elo nacional, solo en la de su Código FIDE; el homónimo no lo recibe", await p.$$eval(".elo-oficial", (l) => l.map((x) => x.textContent)),
         ["Elo nacional 2040 · Elo FIDE estándar 2035 (lista de la Federación, ajedrezcostarica.com)", "No está en la lista de la Federación con este Código FIDE."]);
+    await p.waitForFunction(() => [...document.querySelectorAll(".licencia-fca")].every((x) => !/Revisando/.test(x.textContent)));
+    igual("la licencia de la FCA, por el Código FIDE de cada grupo: al día con su carné, y el que no está en la lista lo dice",
+        await p.$$eval(".licencia-fca", (l) => l.map((x) => x.textContent)), ["✓ Licencia FCA al día (carné 0777)", "No aparece en la lista de la FCA con este ID FIDE."]);
+    igual("se pregunta solo con el Código FIDE", pedidosLicencia.map((x) => Object.keys(x).join() + ":" + x.ids.length), ["ids:1", "ids:1"]);
     await p.setViewportSize({ width: 390, height: 800 });
     igual("a 390 px, la página no se desplaza a lo ancho", await p.evaluate(() => document.documentElement.scrollWidth), 390);
     igual("sin errores en la página", errores, []);
