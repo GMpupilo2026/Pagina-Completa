@@ -22,6 +22,7 @@
  *
  *   FormularioResumen.contar(campos, filas) → [{ campo, total, sinContestar, opciones: [{ nombre, n }] }]
  *   FormularioResumen.pintar(caja, campos, filas)
+ *   FormularioResumen.imagenDe(tarjeta, resultado) → Promise<Blob> (el PNG del botón «Copiar gráfico»)
  */
 (function (raiz) {
   "use strict";
@@ -135,14 +136,23 @@
   }
 
   function encabezado(art, res) {
+    const fila = document.createElement("div");
+    fila.className = "flex items-start justify-between gap-2 mb-1";
     const h = document.createElement("h3");
-    h.className = "text-sm font-semibold text-brand-800 dark:text-white mb-1";
+    h.className = "text-sm font-semibold text-brand-800 dark:text-white";
     h.textContent = res.campo.etiqueta;
+    const copiar = document.createElement("button");
+    copiar.type = "button";
+    copiar.className = "resumen-copiar shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-200 hover:text-brand-800 dark:hover:text-white px-2 py-1 -mt-1 -mr-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    copiar.innerHTML = '<span aria-hidden="true">📋</span> Copiar gráfico';
+    copiar.setAttribute("aria-label", "Copiar el gráfico de «" + res.campo.etiqueta + "» como imagen");
+    copiar.addEventListener("click", () => copiarGrafico(art, res, copiar));
+    fila.append(h, copiar);
     const sub = document.createElement("p");
     sub.className = "text-xs text-brand-500 dark:text-brand-300 mb-3";
     sub.textContent = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron`
       + (res.campo.tipo === "varias" ? " · se podía marcar más de una" : "");
-    art.append(h, sub);
+    art.append(fila, sub);
   }
 
   function filaDeDato(o, res) {
@@ -226,6 +236,188 @@
     return art;
   }
 
+  /* ------------------------------------------------ copiar el gráfico
+     El botón «Copiar gráfico» (como el de Google Forms) dibuja la tarjeta en
+     un <canvas>: título, cuántos contestaron, el pastel o las barras, la
+     leyenda con cuántos y el porcentaje, y las notas. Los colores se leen de
+     la tarjeta tal como se ve (claro u oscuro, y el tema de la plataforma):
+     una sola copia de la paleta, la de css/styles.css. Lleva la marca de agua
+     de Ajedrez Integral (TablaImagen.marcar, la de las tablas que se bajan),
+     como todo documento que sale del sitio. Se copia como PNG; si el
+     navegador no deja copiar imágenes, se baja el archivo. */
+  const ANCHO_IMAGEN = 720;
+
+  function colorDe(el, prop) { return getComputedStyle(el)[prop]; }
+
+  function cortarTexto(ctx, texto, ancho) {
+    let t = String(texto);
+    if (ctx.measureText(t).width <= ancho) return t;
+    while (t.length > 1 && ctx.measureText(t + "…").width > ancho) t = t.slice(0, -1);
+    return t + "…";
+  }
+
+  function renglonesDe(ctx, texto, ancho) {
+    const palabras = String(texto).split(/\s+/);
+    const lineas = [];
+    let actual = "";
+    palabras.forEach((p) => {
+      const prueba = actual ? actual + " " + p : p;
+      if (ctx.measureText(prueba).width > ancho && actual) { lineas.push(actual); actual = p; } else actual = prueba;
+    });
+    if (actual) lineas.push(actual);
+    return lineas.map((l) => cortarTexto(ctx, l, ancho));
+  }
+
+  /* Dibuja (o, con ctx de medir, solo mide) y devuelve el alto. */
+  function dibujar(ctx, art, res, dibujarDeVerdad) {
+    const letra = getComputedStyle(art).fontFamily || "system-ui, sans-serif";
+    const h3 = art.querySelector("h3");
+    const sub = art.querySelector("p");
+    const c = {
+      fondo: colorDe(art, "backgroundColor"),
+      titulo: colorDe(h3, "color"),
+      secundario: colorDe(sub, "color"),
+      texto: art.querySelector(".resumen-nombre") ? colorDe(art.querySelector(".resumen-nombre"), "color") : colorDe(h3, "color"),
+      dato: art.querySelector(".resumen-dato") ? colorDe(art.querySelector(".resumen-dato"), "color") : colorDe(h3, "color"),
+      pista: art.querySelector(".resumen-barra") ? colorDe(art.querySelector(".resumen-barra").parentElement, "backgroundColor") : "",
+      barra: art.querySelector(".resumen-barra") ? colorDe(art.querySelector(".resumen-barra"), "backgroundColor") : "",
+    };
+    const series = [...art.querySelectorAll(".resumen-porcion")].map((p) => colorDe(p, "fill"));
+    const pad = 32, ancho = ANCHO_IMAGEN - pad * 2;
+    let y = pad;
+    const t = (texto, x, yy, opc) => {
+      if (!dibujarDeVerdad) return;
+      ctx.font = opc.font; ctx.fillStyle = opc.color; ctx.textAlign = opc.align || "left";
+      ctx.fillText(texto, x, yy);
+    };
+    if (dibujarDeVerdad) { ctx.fillStyle = c.fondo; ctx.fillRect(0, 0, ANCHO_IMAGEN, ctx.canvas.height); }
+    ctx.textBaseline = "middle";
+
+    ctx.font = `600 22px ${letra}`;
+    renglonesDe(ctx, res.campo.etiqueta, ancho).forEach((l) => { y += 14; t(l, pad, y, { font: `600 22px ${letra}`, color: c.titulo }); y += 16; });
+    y += 6;
+    const subTexto = `${numero.format(res.contestaron)} de ${numero.format(res.total)} contestaron` + (res.campo.tipo === "varias" ? " · se podía marcar más de una" : "");
+    t(subTexto, pad, y + 8, { font: `14px ${letra}`, color: c.secundario });
+    y += 32;
+
+    const valor = (o) => `${numero.format(o.n)} · ${porcentaje(o.n, res.contestaron)}`;
+    if (series.length) {
+      const partes = porciones(res.opciones);
+      const r = 110, cx = pad + r, filaAlto = 32;
+      const altoLeyenda = partes.length * filaAlto;
+      const alto = Math.max(r * 2, altoLeyenda);
+      const cy = y + alto / 2;
+      if (dibujarDeVerdad) {
+        let a = -Math.PI / 2;
+        partes.forEach((o, i) => {
+          const f = o.n / res.contestaron;
+          ctx.beginPath();
+          if (f >= 0.9999) ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          else { ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a, a + f * Math.PI * 2); ctx.closePath(); }
+          a += f * Math.PI * 2;
+          ctx.fillStyle = series[i] || c.barra;
+          ctx.fill();
+          ctx.lineWidth = 3; ctx.lineJoin = "round"; ctx.strokeStyle = c.fondo; ctx.stroke();
+        });
+      }
+      const lx = pad + r * 2 + 36, ly0 = y + (alto - altoLeyenda) / 2;
+      partes.forEach((o, i) => {
+        const yy = ly0 + i * filaAlto + filaAlto / 2;
+        if (dibujarDeVerdad) { ctx.beginPath(); ctx.arc(lx + 7, yy, 7, 0, Math.PI * 2); ctx.fillStyle = series[i] || c.barra; ctx.fill(); }
+        ctx.font = `600 16px ${letra}`;
+        const v = valor(o), anchoValor = ctx.measureText(v).width;
+        t(v, ANCHO_IMAGEN - pad, yy, { font: `600 16px ${letra}`, color: c.dato, align: "right" });
+        ctx.font = `16px ${letra}`;
+        t(cortarTexto(ctx, o.nombre, ANCHO_IMAGEN - pad - anchoValor - 16 - (lx + 24)), lx + 24, yy, { font: `16px ${letra}`, color: c.texto });
+      });
+      y += alto + 16;
+      const nadie = res.opciones.filter((o) => o.n === 0);
+      if (nadie.length) {
+        ctx.font = `13px ${letra}`;
+        renglonesDe(ctx, "Nadie eligió: " + nadie.map((o) => o.nombre).join(", ") + ".", ancho).forEach((l) => { y += 10; t(l, pad, y, { font: `13px ${letra}`, color: c.secundario }); y += 10; });
+        y += 4;
+      }
+    } else {
+      const max = Math.max(1, ...res.opciones.map((o) => o.n));
+      res.opciones.forEach((o) => {
+        ctx.font = `600 16px ${letra}`;
+        const v = valor(o), anchoValor = ctx.measureText(v).width;
+        t(v, ANCHO_IMAGEN - pad, y + 10, { font: `600 16px ${letra}`, color: c.dato, align: "right" });
+        ctx.font = `16px ${letra}`;
+        t(cortarTexto(ctx, o.nombre, ancho - anchoValor - 16), pad, y + 10, { font: `16px ${letra}`, color: c.texto });
+        if (dibujarDeVerdad) {
+          ctx.fillStyle = c.pista; redondo(ctx, pad, y + 26, ancho, 10); ctx.fill();
+          if (o.n) { ctx.fillStyle = c.barra; redondo(ctx, pad, y + 26, Math.max(10, ancho * o.n / max), 10); ctx.fill(); }
+        }
+        y += 50;
+      });
+    }
+    if (res.sinContestar && res.contestaron) {
+      t(`${numero.format(res.sinContestar)} la dejaron en blanco.`, pad, y + 10, { font: `13px ${letra}`, color: c.secundario });
+      y += 24;
+    }
+    y += 8;
+    t("Ajedrez Integral", ANCHO_IMAGEN - pad, y + 8, { font: `12px ${letra}`, color: c.secundario, align: "right" });
+    return y + 16 + pad;
+  }
+
+  function redondo(ctx, x, y, w, h) {
+    const r = Math.min(h / 2, w / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  async function imagenDe(art, res) {
+    const medir = document.createElement("canvas").getContext("2d");
+    const alto = Math.ceil(dibujar(medir, art, res, false));
+    const lienzo = document.createElement("canvas");
+    const escala = 2;   // nítida en una pantalla buena y al pegarla en un documento
+    lienzo.width = ANCHO_IMAGEN * escala; lienzo.height = alto * escala;
+    const ctx = lienzo.getContext("2d");
+    ctx.scale(escala, escala);
+    dibujar(ctx, art, res, true);
+    if (raiz.TablaImagen) { try { await raiz.TablaImagen.marcar(lienzo); } catch (e) { /* sin la marca, la imagen igual */ } }
+    return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo armar la imagen."))), "image/png"));
+  }
+
+  const nombreArchivo = (res) => "grafico-" + (String(res.campo.etiqueta).normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "pregunta") + ".png";
+
+  function avisar(texto, tipo) {
+    if (raiz.Avisos) raiz.Avisos.avisar(texto, { tipo });
+  }
+
+  async function copiarGrafico(art, res, boton) {
+    boton.disabled = true;
+    // La promesa va directo al ClipboardItem: Safari exige que la copia se
+    // pida en el mismo clic, antes de esperar a que se dibuje.
+    const blob = imagenDe(art, res);
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.write || typeof ClipboardItem === "undefined") throw new Error("sin portapapeles de imágenes");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      avisar("Gráfico copiado. Pégalo donde lo necesites (Ctrl+V).", "ok");
+    } catch (e) {
+      // El navegador no deja copiar imágenes (o no dio permiso): se baja.
+      try {
+        const url = URL.createObjectURL(await blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = nombreArchivo(res);
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        avisar("Este navegador no deja copiar imágenes: el gráfico se bajó como archivo.", "ok");
+      } catch (e2) {
+        avisar("No se pudo copiar el gráfico: " + (e2 && e2.message ? e2.message : e2), "error");
+      }
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
   function pintar(caja, campos, filas) {
     const resultados = filas.length ? contar(campos, filas) : [];
     caja.replaceChildren(...resultados.map(tarjeta));
@@ -233,7 +425,7 @@
     return resultados.length;
   }
 
-  const api = { contar, pintar, MAX_DISTINTAS };
+  const api = { contar, pintar, imagenDe, MAX_DISTINTAS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.FormularioResumen = api;
 })(typeof window !== "undefined" ? window : globalThis);

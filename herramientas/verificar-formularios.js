@@ -323,6 +323,33 @@ async function pruebaPestanas(page) {
   igual("al pasar el mouse por una porción dice qué es", await page.evaluate(() =>
     [...document.querySelectorAll("#resumen-graficos .resumen-tarjeta")][2].querySelector(".resumen-porcion title").textContent), "Sí: 1 (50 %)");
 
+  // «Copiar gráfico»: copia un PNG con la marca de agua. El portapapeles se
+  // atrapa para mirar qué se copió de verdad.
+  await page.evaluate(() => {
+    window.__copiado = null; window.__marcas = 0;
+    const marcar = TablaImagen.marcar;
+    TablaImagen.marcar = (c) => { window.__marcas += 1; return marcar(c); };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write: async (items) => {
+      const b = await items[0].getType("image/png");
+      const bmp = await createImageBitmap(b);
+      window.__copiado = { tipo: b.type, ancho: bmp.width, alto: bmp.height };
+    } } });
+  });
+  igual("cada gráfico tiene su botón «Copiar gráfico», que dice de cuál es",
+    await page.evaluate(() => [...document.querySelectorAll("#resumen-graficos .resumen-copiar")].map((b) => b.getAttribute("aria-label"))),
+    ["Copiar el gráfico de «Modalidad» como imagen", "Copiar el gráfico de «Días que puede» como imagen", "Copiar el gráfico de «Autorizo el uso de los datos» como imagen"]);
+  await page.locator("#resumen-graficos .resumen-copiar").nth(2).click();
+  await page.waitForFunction(() => window.__copiado);
+  igual("copia un PNG nítido (a dos por uno), con la marca de agua de Ajedrez Integral",
+    await page.evaluate(() => [window.__copiado.tipo, window.__copiado.ancho, window.__copiado.alto > 400, window.__marcas]),
+    ["image/png", 1440, true, 1]);
+  igual("y dice que se copió", await page.evaluate(() => document.body.textContent.includes("Gráfico copiado.")), true);
+  // Un navegador que no deja copiar imágenes: se baja el archivo.
+  await page.evaluate(() => { window.__ClipboardItem = window.ClipboardItem; delete window.ClipboardItem; window.ClipboardItem = undefined; });
+  const [bajada] = await Promise.all([page.waitForEvent("download"), page.locator("#resumen-graficos .resumen-copiar").nth(1).click()]);
+  igual("si el navegador no deja copiar imágenes, se baja con un nombre que dice de qué es", bajada.suggestedFilename(), "grafico-dias-que-puede.png");
+  await page.evaluate(() => { window.ClipboardItem = window.__ClipboardItem; });
+
   await page.fill("#buscar-respuestas", "bruno");
   igual("el buscador también acota los gráficos, y lo dice",
     [await page.textContent("#resumen-nota"), (await tarjetas())[2].filas],

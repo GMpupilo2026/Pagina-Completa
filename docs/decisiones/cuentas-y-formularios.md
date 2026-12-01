@@ -108,6 +108,13 @@ se pinta solo la pestaña abierta, y la elegida se recuerda en
   blanco: por eso cada porción lleva en la leyenda nombre, cuántos y
   porcentaje escritos. El porcentaje es sobre quienes contestaron esa
   pregunta.
+- **«Copiar gráfico»** en cada tarjeta, como en Google Forms: dibuja la
+  tarjeta en un `<canvas>` (a dos por uno, 1440 px de ancho) con los colores
+  leídos de la tarjeta tal como se ve, le pone la marca de agua con
+  `TablaImagen.marcar()` y copia el PNG al portapapeles. Si el navegador no
+  deja copiar imágenes, se baja como `grafico-<pregunta>.png`. La promesa
+  del PNG va directo al `ClipboardItem`: Safari exige pedir la copia dentro
+  del mismo clic.
 
 ### Archivos adjuntos: se suben, se ven y se descargan
 
