@@ -168,6 +168,25 @@
   }
 
   const redondear = (x) => Math.round(x * 100) / 100;
+
+  /* La licencia de la FCA de un solo torneo (pedido del dueño, 1/12/2026; art. 8.b del
+     «Procedimiento para el cobro de licencias» de la FCA): ₡5 000 para quien juega por
+     Costa Rica sin la licencia activa. No la pagan los titulados invitados ni los
+     mayores de 65 (art. 7.d), y sí quien no tiene ID FIDE (no hay cómo comprobarla).
+     `estado`: lo que dice la lista de la FCA para su ID FIDE («con», «sin»,
+     «no_aparece» o null si no hay lista). Las mismas reglas que
+     interno.metropolitano_licencia_crc() en la base, que es la que cobra. */
+  const LICENCIA_CRC = 5000;
+  function juegaPorCR(o) {
+    const fed = String(o.federacion || "").trim().toUpperCase();
+    return o.rol === "jugador" && (fed === "CRC" || (!fed && o.origen === "cr"));
+  }
+  function licenciaCrc(o) {
+    if (!juegaPorCR(o) || TITULOS_GRATIS.includes(String(o.titulo || "").toUpperCase())) return 0;
+    if (anio(o.nacimiento) !== null && ANIO_TORNEO - anio(o.nacimiento) >= EDAD_SENIOR) return 0;
+    if (!o.fideId) return LICENCIA_CRC;
+    return o.estado === "sin" || o.estado === "no_aparece" ? LICENCIA_CRC : 0;
+  }
   // El parqueo de una persona en dólares: días × colones por día, al tipo de
   // cambio de las bases. La misma cuenta que interno.metropolitano_parqueo_usd().
   const parqueoUsd = (dias, crcDia) => redondear(Math.max(0, Number(dias) || 0) * Math.max(0, Number(crcDia) || 0) / TIPO_CAMBIO);
@@ -255,13 +274,23 @@
     const exo = Math.min(100, Math.max(0, Math.round(Number(o.exoneracion) || 0)));
     const iva = o.factura && subtotal > 0 ? Math.round(Math.round(subtotal * 100) * Math.round(IVA * 100) * (100 - exo) / 10000) / 100 : 0;
     total = redondear(subtotal + iva);
+    // La licencia de la FCA de un torneo: después del IVA (no lo lleva) y sin código de
+    // descuento; en colones va exacta (₡5 000), como el parqueo. La misma cuenta que
+    // metropolitano_inscribir() en la base.
+    const licenciaCrcN = Math.max(0, Number(o.licenciaCrc) || 0);
+    const licenciaUsd = redondear(licenciaCrcN / TIPO_CAMBIO);
+    if (licenciaCrcN > 0) {
+      lineas.push({ torneo: "LICENCIA", texto: "Licencia FCA de un torneo (" + colones(licenciaCrcN) + ")", usd: licenciaUsd });
+      total = redondear(total + licenciaUsd);
+    }
     const M = METODOS[metodo] || METODOS.dolares;
     if (metodo === "paypal") avisos.push("El monto de PayPal ya trae su comisión, como dicen las bases.");
     else avisos.push("La comisión de la transferencia la cubre quien se inscribe.");
     // En colones, el parqueo va exacto (días × ₡ por día, `parqueoCrc`): 2 días a ₡1 500 son
     // ₡3 000, no los ₡2 999 de pasar por los $6,52. La misma cuenta que metropolitano_inscribir().
     const ajusteParqueo = parqueo > 0 && Number(o.parqueoCrc) > 0 ? parqueoCrcNeto - parqueoNeto * TIPO_CAMBIO : 0;
-    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd };
+    const ajusteLicencia = licenciaCrcN - licenciaUsd * TIPO_CAMBIO;
+    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo + ajusteLicencia), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd, licenciaCrc: licenciaCrcN };
   }
 
   /* Para qué sirve un código de descuento, en palabras: «la inscripción, la
@@ -306,7 +335,7 @@
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
     RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
-    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd,
+    edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

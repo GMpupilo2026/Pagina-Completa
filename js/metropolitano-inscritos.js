@@ -55,32 +55,29 @@
     }
     filas = todas;
     pintar();
-    cargarLicencias();
   }
 
   /* ===================== La licencia de la Federación =====================
      Pedido del dueño (1/12/2026): si cada jugador de Costa Rica tiene la licencia
-     de la FCA al día, según la columna ACTIVO de la lista oficial
-     (fcacostarica.com, Edge Function licencia-fca), por su ID FIDE. Solo a
-     quien juega por CRC: a los de otra federación no les toca. Ver «La licencia
-     de la Federación» en docs/decisiones/juegos-y-torneos.md. */
-  let LIC = null; // null: todavía no se sabe; { ok, fecha, licencias } cuando contesta
-  const tocaLicencia = (x) => x.rol === "jugador" && x.federacion === "CRC" && !!x.fide_id;
-  // "al_dia" | "no_activa" | "no_aparece" | "sin_fide" | "" (no le toca, o todavía no se sabe)
+     de la FCA al día, según la columna ACTIVO de la lista oficial de
+     fcacostarica.com. La base guarda la lista (interno.fca_licencias, la carga la
+     Edge Function licencia-fca) y pone en cada inscripción su estado
+     (licencia_fca: «con», «sin», «no_aparece») y lo que paga de licencia de un
+     torneo (licencia_crc). Solo a quien juega por Costa Rica. Ver «La licencia
+     de un torneo» en docs/decisiones/cuentas-y-formularios.md. */
+  // "al_dia" | "no_activa" | "no_aparece" | "sin_fide" | "" (no le toca, o la lista no se ha cargado)
   function licenciaDe(x) {
-    if (x.rol !== "jugador" || x.federacion !== "CRC" && !(x.sin_fide && x.origen === "cr")) return "";
+    if (!R.juegaPorCR(x)) return "";
     if (!x.fide_id) return "sin_fide";
-    if (!LIC || !LIC.ok) return "";
-    const l = LIC.licencias[String(x.fide_id).replace(/^0+/, "")];
-    return !l ? "no_aparece" : l.activo ? "al_dia" : "no_activa";
+    return { con: "al_dia", sin: "no_activa", no_aparece: "no_aparece" }[x.licencia_fca] || "";
   }
-  const TEXTO_LICENCIA = { al_dia: "✓ Licencia FCA activa", no_activa: "⚠ Sin licencia FCA activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "" };
+  const TEXTO_LICENCIA = { al_dia: "✓ Licencia FCA activa", no_activa: "⚠ Sin licencia FCA activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "⚠ Sin ID FIDE: licencia sin comprobar" };
   /* Pedido del dueño (1/12/2026): la fila lleva un borde rojo si no tiene la licencia y
      verde si la tiene, y el aviso escrito en una etiqueta (el color nunca va solo).
      Contraste medido contra el fondo real: herramientas/verificar-licencia-fca.js. */
   const ROJO_LIC = "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200", VERDE_LIC = "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
-  const ETIQUETA_LICENCIA = { al_dia: VERDE_LIC, no_activa: ROJO_LIC, no_aparece: ROJO_LIC };
-  const BORDE_LICENCIA = { al_dia: ["border-l-4", "border-l-green-600", "dark:border-l-green-400"], no_activa: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], no_aparece: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"] };
+  const ETIQUETA_LICENCIA = { al_dia: VERDE_LIC, no_activa: ROJO_LIC, no_aparece: ROJO_LIC, sin_fide: ROJO_LIC };
+  const BORDE_LICENCIA = { al_dia: ["border-l-4", "border-l-green-600", "dark:border-l-green-400"], no_activa: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], no_aparece: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], sin_fide: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"] };
   function etiquetaLicencia(lic) {
     const s = document.createElement("span");
     s.dataset.licencia = lic;
@@ -89,12 +86,7 @@
     s.textContent = TEXTO_LICENCIA[lic];
     return s;
   }
-  async function cargarLicencias() {
-    const ids = filas.filter(tocaLicencia).map((x) => x.fide_id);
-    if (!ids.length) { LIC = { ok: true, fecha: null, licencias: {} }; return; }
-    LIC = await window.PareoEloNacional.licencias(ids);
-    pintar();
-  }
+
 
   function visibles() {
     const q = $("f-texto").value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -113,7 +105,7 @@
       if (seg === "sin_tesoreria" && !(Number(x.monto_usd) > 0 && x.pago_estado !== "rechazado" && x.pago_estado !== "no_aplica" && !x.tesoreria_revisado_en)) return false;
       if (seg === "viejos" && !(x.pago_estado === "por_revisar" && Date.parse(x.creado) < hace3)) return false;
       if (seg === "espera_hospedaje" && !(x.hospedaje_espera && !x.hospedaje)) return false;
-      if (seg === "sin_licencia" && !["no_activa", "no_aparece"].includes(licenciaDe(x))) return false;
+      if (seg === "sin_licencia" && !["no_activa", "no_aparece", "sin_fide"].includes(licenciaDe(x))) return false;
       if (!q) return true;
       return [x.nombre, x.apellidos, x.fide_id, x.documento, x.correo, codigo(x), x.club, x.delegacion].join(" ")
         .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q);
@@ -401,6 +393,7 @@
         texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
         texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
+        texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
       const archivos = document.createElement("div"); archivos.className = "flex gap-2";
       archivos.append(window.Adjuntos.celda([x.foto], bajar, x.nombre + " " + x.apellidos, "foto"));

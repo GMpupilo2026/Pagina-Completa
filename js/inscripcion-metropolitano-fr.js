@@ -488,6 +488,13 @@ window.InscripcionMetroFR = {
     "⬇ Bajar la plantilla (Excel)": "⬇ Télécharger le modèle (Excel)",
     "📄 Subir la hoja llena": "📄 Envoyer la feuille remplie",
     "Revisando la licencia de la FCA…": "Vérification de la licence FCA…",
+    "✓ Licencia FCA activa.": "✓ Licence FCA active.",
+    "⚠ Según la lista de la FCA, esta persona no tiene la licencia activa: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA. Si ya la pagó, la lista puede ir atrasada: escriba a metropolitano@fcacostarica.com con el comprobante.": "⚠ Selon la liste de la FCA, cette personne n’a pas de licence active : la licence pour un seul tournoi (₡5 000) est ajoutée, comme le prévoit le règlement de la FCA. Si elle a déjà été payée, la liste peut être en retard : écrivez à metropolitano@fcacostarica.com avec le reçu.",
+    "⚠ No aparece en la lista de la FCA con este ID FIDE: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA. Si ya tiene la licencia, escriba a metropolitano@fcacostarica.com con el comprobante.": "⚠ N’apparaît pas sur la liste de la FCA avec cet identifiant FIDE : la licence pour un seul tournoi (₡5 000) est ajoutée, comme le prévoit le règlement de la FCA. Si la personne a déjà la licence, écrivez à metropolitano@fcacostarica.com avec le reçu.",
+    "La lista de la FCA no la muestra activa, pero no paga la licencia de un torneo: es invitado titulado o mayor de 65 años.": "La liste de la FCA ne la montre pas active, mais la personne ne paie pas la licence pour un seul tournoi : invité titré ou plus de 65 ans.",
+    "Sin ID FIDE no se puede comprobar la licencia de la FCA: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA.": "Sans identifiant FIDE, la licence FCA ne peut pas être vérifiée : la licence pour un seul tournoi (₡5 000) est ajoutée, comme le prévoit le règlement de la FCA.",
+    "No se pudo revisar la licencia de la FCA. Revise la conexión e intente de nuevo.": "La licence FCA n’a pas pu être vérifiée. Vérifiez la connexion et réessayez.",
+    "Todavía se está revisando la licencia de la FCA: espere un momento.": "La licence FCA est encore en cours de vérification : patientez un instant.",
     "✓ Licencia FCA al día.": "✓ Licence FCA à jour.",
     "⚠ Según la lista de la Federación, la licencia FCA de esta persona no está activa: hay que pagar la anualidad con la FCA. Si ya se pagó, puede tardar unos días en aparecer.": "⚠ Selon la liste de la Fédération, la licence FCA de cette personne n’est pas active : la cotisation annuelle doit être payée à la FCA. Si elle a déjà été payée, cela peut prendre quelques jours pour apparaître.",
     "⚠ No aparece en la lista de la FCA con este ID FIDE: revísalo con la Federación.": "⚠ N’apparaît pas sur la liste de la FCA avec cet identifiant FIDE : vérifiez-le auprès de la Fédération.",
@@ -593,6 +600,8 @@ window.InscripcionMetroFR = {
   const linea = (x, t) => {
     let m = /^(Metropolitano \w+) \((.+)\)$/.exec(x);
     if (m) return m[1] + " (" + m[2].split(", ").map(nota).join(", ") + ")";
+    m = /^Licencia FCA de un torneo \((₡.+)\)$/.exec(x);
+    if (m) return "Licence FCA pour un seul tournoi (" + m[1] + ")";
     m = /^Código de descuento \(−(\d+) %\)$/.exec(x);
     if (m) return "Code de réduction (−" + m[1] + " %)";
     m = /^Parqueo(?:, (\d+) días?)?(?: \(placa ([^)]+)\))?(?: \(sin costo por título (\w+)\))?$/.exec(x);

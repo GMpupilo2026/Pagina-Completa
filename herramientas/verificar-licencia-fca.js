@@ -58,20 +58,55 @@ else {
 console.log("\n=== La función licencia-fca ===");
 const fn = leer("supabase/functions/licencia-fca/index.ts");
 cierto("lee la lista oficial de fcacostarica.com con lista.ts", /fcacostarica\.com\/sistema\/EloCR_CSV\.php/.test(fn) && /from "\.\/lista\.ts"/.test(fn));
-cierto("la guarda en memoria una hora (no le pide la lista a la Federación en cada consulta)", /VIGENCIA = 60 \* 60 \* 1000/.test(fn) && /Date\.now\(\) - guardada\.en < VIGENCIA/.test(fn));
+cierto("la guarda en memoria una hora (no le pide la lista a la Federación en cada consulta)", /VIGENCIA = 60 \* 60 \* 1000/.test(fn) && /Date\.now\(\) - guardada\.en < \(forzar \? MIN_SINCRONIZAR : VIGENCIA\)/.test(fn));
 cierto("recibe solo ID FIDE (dígitos), con un techo por pedido", /body\.ids/.test(fn) && fn.includes(String.raw`.replace(/\D+/g, "")`) && /MAX_IDS/.test(fn) && !/body\.(nombres|documento|correo)/.test(fn));
 const desplegadas = leer("supabase/esquema/funciones-desplegadas.txt");
 cierto("está en el retrato de funciones desplegadas, sin exigir sesión (el formulario es público)", /^licencia-fca\s+false\s+/m.test(desplegadas));
+cierto("cada lista nueva la guarda en la base (fca_licencias_cargar, con la clave de servicio)",
+  /admin\.rpc\("fca_licencias_cargar"/.test(fn) && /SUPABASE_SERVICE_ROLE_KEY/.test(fn) && /cargadaEnLaBase = await guardarEnLaBase\(mapa/.test(fn));
+cierto("y la tarea programada la sincroniza cada hora (sin bajarla más de una vez cada 10 minutos)",
+  /body\.sincronizar === true/.test(fn) && /MIN_SINCRONIZAR = 10 \* 60 \* 1000/.test(fn) && /^licencia-fca\s+20 \* \* \* \*\s+activo=true/m.test(leer("supabase/esquema/cron.txt")));
 
-console.log("\n=== Las páginas ===");
+console.log("\n=== La licencia de un torneo (₡5 000): las reglas ===");
+const R = require("../js/metropolitano-reglas.js");
+const L = (o) => R.licenciaCrc(Object.assign({ rol: "jugador", federacion: "CRC", origen: "cr", fideId: "6544126", estado: "sin", nacimiento: "1990-02-02" }, o));
+cierto("sin la licencia activa o sin aparecer en la lista paga ₡5 000; con ella, nada", L({}) === 5000 && L({ estado: "no_aparece" }) === 5000 && L({ estado: "con" }) === 0);
+cierto("sin ID FIDE la paga (no hay cómo comprobarla); sin lista cargada, a quien tiene ID FIDE no se le cobra", L({ fideId: null, estado: undefined }) === 5000 && L({ estado: null }) === 0);
+cierto("no la pagan el invitado (GM, IM, WGM), el mayor de 65 (por año, desde 1961), el de otra federación ni quien no juega",
+  L({ titulo: "IM" }) === 0 && L({ nacimiento: "1961-12-31" }) === 0 && L({ nacimiento: "1962-01-01" }) === 5000 && L({ federacion: "GUA", origen: "fuera" }) === 0 && L({ rol: "entrenador" }) === 0
+  && L({ federacion: "", origen: "cr", fideId: null }) === 5000);
+const conLic = R.precio({ rol: "jugador", torneos: ["A"], metodo: "colones", hoy: "2026-12-02", nacimiento: "1990-01-01", factura: true, licenciaCrc: 5000 });
+const sinLic = R.precio({ rol: "jugador", torneos: ["A"], metodo: "colones", hoy: "2026-12-02", nacimiento: "1990-01-01", factura: true });
+cierto("en el precio va aparte, después del IVA (no lo lleva) y exacta en colones: ₡5 000 más",
+  conLic.iva === sinLic.iva && conLic.crc - sinLic.crc === 5000 && conLic.lineas.some((l) => l.torneo === "LICENCIA" && l.usd === 10.87), JSON.stringify([conLic.crc, sinLic.crc, conLic.iva, sinLic.iva]));
+const conCodigo = R.precio({ rol: "jugador", torneos: ["A"], metodo: "colones", hoy: "2026-12-02", nacimiento: "1990-01-01", licenciaCrc: 5000, descuento: 100 });
+cierto("y el código de descuento no la baja: con el 100 % queda solo la licencia", conCodigo.usd === 10.87 && conCodigo.crc === 5000, JSON.stringify([conCodigo.usd, conCodigo.crc]));
+
+console.log("\n=== La base ===");
+const mig = fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((f) => /_metropolitano_licencia_cobro\.sql$/.test(f)).map((f) => leer("supabase/migraciones/" + f))[0] || "";
+cierto("la migración guarda la lista y cobra en metropolitano_inscribir con las mismas reglas",
+  /create table interno\.fca_licencias/.test(mig) && /interno\.metropolitano_licencia_crc\(r->>'rol', r->>'titulo'/.test(mig) && /in \('GM', 'IM', 'WGM'\) then return 0/.test(mig)
+  && /2026 - left\(p_nacimiento, 4\)::int >= 65 then return 0/.test(mig) && /if coalesce\(btrim\(p_fide\), ''\) = '' then return 5000/.test(mig));
+cierto("la suma después del IVA (también pide el comprobante) y en colones exacta",
+  /La licencia de la FCA, después del IVA: también pide el comprobante\./.test(mig) && /monto_crc = monto_crc \+ \(r->>'licencia_crc'\)::int/.test(mig));
+cierto("la carga solo la Edge Function, y una lista de menos de mil jugadores se rechaza",
+  /grant execute on function public\.fca_licencias_cargar\(date, jsonb\) to service_role/.test(mig) && /jsonb_array_length\(p_filas\) < 1000/.test(mig));
+
+console.log("\n=== Las páginas y el correo ===");
 const cliente = leer("js/pareo/elo-nacional.js");
-cierto("el cliente pregunta de a 400 y nunca lanza", /pedir\("licencia-fca", \{ ids: unicos\.slice\(i, i \+ 400\) \}\)/.test(cliente));
+cierto("el cliente de la función pregunta de a 400 y nunca lanza", /pedir\("licencia-fca", \{ ids: unicos\.slice\(i, i \+ 400\) \}\)/.test(cliente));
 cierto("la ficha del federado la muestra", /PareoEloNacional\.licencias\(\[grupo\.fideId\]\)/.test(leer("js/admin-jugador.js")));
 const form = leer("js/inscripcion-metropolitano.js");
-cierto("el formulario solo se la revisa a quien juega por Costa Rica", /if \(f\.fed === "CRC" && yo\.rol\(\) === "jugador"\)/.test(form));
+cierto("el formulario le pregunta a la base (la misma lista con la que cobra) y suma la licencia con R.licenciaCrc",
+  /window\.sb\.rpc\("fca_licencia_estado", \{ p_fide: String\(id\) \}\)/.test(form) && /licenciaCrc: yo\.licencia\(\) \}\)/.test(form));
+cierto("y no deja mandar mientras no sabe si la tiene", /yo\.licEstado\(\) === "buscando" \|\| yo\.licEstado\(\) === "error"/.test(form));
 const ins = leer("js/metropolitano-inscritos.js");
-cierto("la lista de inscritos la pide para los jugadores de CRC con ID FIDE", /x\.rol === "jugador" && x\.federacion === "CRC" && !!x\.fide_id/.test(ins));
-cierto("y la página carga el cliente", /<script src="js\/pareo\/elo-nacional\.js"><\/script>\s*<script src="js\/metropolitano-inscritos\.js">/.test(leer("metropolitano-inscritos.html")));
+cierto("la lista de inscritos lee de la fila el estado (licencia_fca) y lo que paga (licencia_crc)",
+  /\[x\.licencia_fca\]/.test(ins) && /x\.licencia_crc/.test(ins) && !/PareoEloNacional/.test(ins));
+const correo = leer("supabase/functions/metropolitano-correo/correo.ts"), correoIdx = leer("supabase/functions/metropolitano-correo/index.ts");
+cierto("el correo de confirmación dice que el monto incluye la licencia, y a los ya inscritos les llega el aviso",
+  /\["Licencia FCA", "Incluye la licencia de un torneo/.test(correo) && /export function correoLicencia/.test(correo)
+  && /mandarTomados\(admin, apiKey, "metropolitano_licencia_aviso_tomar", correoLicencia\)/.test(correoIdx) && /licencia_crc, licencia_avisar/.test(correoIdx));
 
 console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
 process.exit(fallos ? 1 : 0);

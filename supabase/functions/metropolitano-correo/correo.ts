@@ -34,6 +34,7 @@ export type Fila = {
   rol: string; sexo?: string | null; nombre: string; apellidos: string; correo?: string | null;
   fide_id?: string | null; nombre_fide?: string | null; titulo?: string | null;
   torneos?: string[] | null; monto_usd?: number | string | null; iva_usd?: number | string | null;
+  licencia_crc?: number | null; licencia_avisar?: boolean | null;
   pago_estado?: string | null; pago_metodo?: string | null;
   hospedaje?: boolean; hospedaje_desde?: string | null; hospedaje_hasta?: string | null;
   acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null; placa2?: string | null; parqueo_dias?: string[] | null;
@@ -89,6 +90,8 @@ function lineas(x: Fila): [string, string][] {
   if (x.fide_id) l.push(["ID FIDE", String(x.fide_id) + (x.titulo ? " · " + x.titulo : "")]);
   const monto = Number(x.monto_usd) || 0;
   l.push(["Monto", monto > 0 ? dinero(monto) + (Number(x.iva_usd) > 0 ? " (con " + dinero(x.iva_usd) + " de IVA)" : "") : "Sin costo"]);
+  // La licencia de la FCA de un torneo (desde el 1/12/2026): va dentro del monto.
+  if (Number(x.licencia_crc) > 0) l.push(["Licencia FCA", "Incluye la licencia de un torneo (" + colon(Number(x.licencia_crc)) + "): " + (x.fide_id ? "según la lista de la FCA no tiene la licencia activa" : "sin ID FIDE no se puede comprobar la licencia") + ", y el reglamento de la FCA la pide para jugar."]);
   // Al árbitro, el almuerzo se lo da la organización (desde el 28/11/2026).
   if (x.rol === "arbitro") l.push(["Almuerzo", "Lo da la organización todos los días del torneo, sin costo"]);
   // El invitado (GM, IM, WGM): el hospedaje, si se queda en el Estadio (el que se queda en otro lado
@@ -337,6 +340,31 @@ export function correoPrevio(filas: Fila[], token?: string | null): Correo | nul
 
 /** La invitación a la encuesta (desde el 30 de diciembre a las 18:00): un minuto para contar cómo le fue,
  *  con el botón a «Mi inscripción», donde también baja el certificado de participación. */
+/** El aviso de la licencia de un torneo a quien ya estaba inscrito (pedido del dueño,
+ *  1/12/2026): se le sumaron ₡5 000 porque juega por Costa Rica sin la licencia de la
+ *  FCA activa (o sin ID FIDE). Lo toma metropolitano_licencia_aviso_tomar(). */
+export const colon = (crc: number) => "₡" + crc.toLocaleString("es-CR").replace(/\s/g, " ");
+export function correoLicencia(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const con = filas.filter((x) => x.licencia_avisar && Number(x.licencia_crc) > 0);
+  if (!con.length) return null;
+  const enlace = enlaceCorregir(token);
+  const lineas = con.map((x) => codigoDe(x) + " · " + nombreDe(x) + ": licencia de un torneo, " + colon(Number(x.licencia_crc))
+    + (x.fide_id ? " (según la lista de la FCA no tiene la licencia activa)" : " (sin ID FIDE no se puede comprobar la licencia)") + "; nuevo monto " + dinero(Number(x.monto_usd) || 0));
+  const total = con.reduce((s, x) => s + (Number(x.licencia_crc) || 0), 0);
+  const asunto = "Licencia de la FCA: falta pagar " + colon(total) + " · Metropolitano 2026";
+  const intro = "Hola, " + p.nombre + ": el reglamento de licencias de la Federación Costarricense de Ajedrez pide la licencia federativa vigente para jugar el Metropolitano (artículos 3 y 4), y quien no la tiene paga la de un solo torneo, " + colon(5000) + " (artículo 8). Por eso se sumó a la inscripción:";
+  const mas = "Paga " + colon(total) + " por el mismo medio con que pagaste la inscripción y responde a este correo con el comprobante. Si ya tienes la licencia al día (la lista de la FCA a veces va atrasada), responde con el comprobante de la anualidad y se quita el cobro.";
+  const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + lineas.map((t) => `<li>${esc(t)}</li>`).join("") + `</ul>`;
+  const html = marco("Licencia de la FCA · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>` + lista
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` + botonCorregir(enlace, "Ver mi inscripción")
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, "", ...lineas, "", mas, ...(enlace ? ["", "Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
 export function correoEncuesta(filas: Fila[], token?: string | null): Correo | null {
   const p = principalDe(filas);
   const enlace = enlaceCorregir(token);

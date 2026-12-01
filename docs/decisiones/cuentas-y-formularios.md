@@ -4142,6 +4142,96 @@ las bases las firma la coordinadora del proyecto). Verificador:
   cabecera del archivo.
 - El formulario no tiene fecha de cierre: se cierra en `formularios.html`.
 
+#### La licencia de un torneo
+
+Pedido del dueño (1/12/2026): «identificar si la persona tiene la licencia
+activa; si no la tiene, debe pagar 5 mil colones adicionales que equivale a la
+licencia de 1 solo torneo». El **«Procedimiento para el cobro de licencias a
+los jugadores» de la FCA** (Junta Directiva, acta 262, 3/3/2025; en
+fcacostarica.com, «Procedimientos») lo respalda: la licencia federativa es
+obligatoria en los campeonatos oficiales y en los torneos valederos para Elo
+(art. 4.1), el organizador no puede inscribir a quien no la tiene y responde
+solidariamente por su pago (4.2), la anual cuesta ₡13 000 (₡10 000 antes del
+15 de enero, art. 7) y vale del 1 de enero al 31 de diciembre (art. 8.a), y
+para **un único torneo hay una cuota de ₡5 000 netos** (art. 8.b). Lo que
+decidió el dueño:
+
+- **Solo se ofrece la de un torneo.** La anual de 2026 pagada ahora vencería
+  cinco días después del Metropolitano.
+- **Quién la paga:** quien **juega por Costa Rica** (federación CRC, o sin
+  federación y viene de Costa Rica) y la lista de la FCA no lo muestra activo
+  (ACTIVO = NO, o su ID FIDE no aparece). **Quien juega por Costa Rica sin ID
+  FIDE también la paga**: no hay cómo comprobarla.
+- **Quién no:** los titulados invitados (GM, IM, WGM, que no pagan nada) y los
+  **mayores de 65**, contados por año como el descuento senior (el reglamento
+  los exonera, art. 7.d; para el dueño basta la fecha de nacimiento, aunque no
+  hayan mandado el formulario a la FCA). Tampoco los de otra federación ni
+  quien no juega.
+- **No lleva IVA ni la bajan los códigos de descuento**: va aparte, después
+  del IVA, y en colones va exacta (₡5 000 = $10,87 a ₡460; el monto en colones
+  se ajusta como el del parqueo).
+
+**Una sola fuente, y la que cobra es la base.** La lista oficial de la FCA
+(ver «La licencia de la Federación» en juegos-y-torneos.md) se guarda en
+`interno.fca_licencias` (y su fecha en `interno.fca_lista`): la carga la Edge
+Function `licencia-fca` con `public.fca_licencias_cargar()` cada vez que baja
+una lista nueva, y una tarea de pg_cron («licencia-fca», cada hora) le pide que
+la sincronice. Una lista de menos de mil jugadores se rechaza (lista rota, no
+una federación vacía). Con esa tabla:
+
+- `metropolitano_inscribir()` decide por persona con
+  `interno.metropolitano_licencia_crc()` (sin lista cargada, a quien tiene ID
+  FIDE no se le cobra: no se adivina), suma `round(5000 / 460, 2)` a
+  `monto_usd` y 5000 exactos a `monto_crc` después del IVA, pide el
+  comprobante aunque lo demás sea gratis, y guarda `licencia_crc` y el estado
+  (`licencia_fca`: `con`, `sin`, `no_aparece`);
+- el **formulario** pregunta el estado con `fca_licencia_estado()` (la misma
+  tabla, así que la página y la base no se contradicen), lo cobra con
+  `MetropolitanoReglas.licenciaCrc()` (las mismas reglas) en su propia línea
+  del total («Licencia FCA de un torneo (₡5 000)») y lo dice debajo del ID
+  FIDE elegido: activa, «se suma la licencia de un torneo», «no aparece», o
+  que el invitado o el mayor de 65 no la paga. Quien no tiene ID FIDE ve el
+  aviso en la caja de «sin ID FIDE». **No deja mandar mientras no sabe**
+  (revisando o sin conexión): la base cobraría distinto que la página;
+- la **lista de inscritos** lee `licencia_fca` y `licencia_crc` de cada fila
+  (ya no llama a la Edge Function): el borde y la etiqueta, el filtro y «incluye
+  la licencia FCA de un torneo (₡5 000)» en el pago;
+- el **correo de confirmación** dice en «Licencia FCA» que el monto la incluye
+  y por qué.
+
+**El estado se pone al día, el cobro no.** Cada carga de la lista cambia
+`licencia_fca` de los inscritos; el cobro se decide al inscribirse. Si alguien
+paga la anualidad después (o la lista iba atrasada), tesorería le quita el
+cobro a mano.
+
+**Los ya inscritos (migración 20261201223348).** Se les sumó la licencia con
+las mismas reglas: el 1/12/2026 fueron MET-0053, 0054 y 0055 (sin la licencia
+activa) y MET-0082 y 0083 (sin ID FIDE); la que tenía el pago verificado
+(0055) volvió a «por revisar», y cada una lleva la nota. `licencia_avisar`
+deja el correo pendiente: `metropolitano_avisos_hay()` despierta a
+`metropolitano-correo`, que toma un envío a la vez con
+`metropolitano_licencia_aviso_tomar()` y manda `correoLicencia` (cuánto se
+sumó, el reglamento, y que pague por el mismo medio y responda con el
+comprobante, o con el de la anualidad si ya la tenía).
+
+**Reemplaza la revisión por ajedrezcostarica.com** de la migración
+20261201050554 (de otra sesión, que nunca llegó a `main`): leía la licencia
+en la Edge Function `metropolitano-correo`, jugador por jugador, y por eso
+`metropolitano_avisos_hay()` despertaba al correo cada 10 minutos sin que la
+función publicada supiera revisarla. Se quitaron sus funciones
+(`metropolitano_licencias_tomar`, `metropolitano_licencia_toca`) y se dejaron
+sus columnas, que ahora llena la carga de la lista.
+
+Lo prueban `verificar-licencia-fca.js` (las reglas en Node: quién paga y quién
+no, sin IVA, sin descuento y exacta en colones; la migración, la función, el
+formulario, la lista y el correo leídos del código) y `verificar-metropolitano.js`
+(la jugadora activa que no paga, la que no la tiene y ve el aviso y la línea
+del total, el IM que no la paga, el de otra federación, el sin ID FIDE de
+Costa Rica y el de Panamá, y la fila de la lista). `metropolitano_inscribir()`
+se probó en la base en una transacción deshecha con dos inscripciones iguales,
+una sin la licencia y otra con ella: $97,87 / ₡45 020 y $87,00 / ₡40 020,
+lo mismo que calcula la página. Se rompieron a propósito la regla del sin ID
+FIDE y el aviso del formulario, y saltaron.
 #### El contacto de la alimentación
 
 Pedido del dueño (1/12/2026): en la caja «Alimentación» del formulario va el

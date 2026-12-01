@@ -13721,7 +13721,9 @@ ADAPZ es una casilla que marca la persona.
     inscribirse** (las bases no lo exigen en el formulario y la lista puede
     ir atrasada); si la lista no contesta, no dice nada;
   - la **lista de inscritos del Metropolitano**: en la fila de cada jugador
-    de CRC con ID FIDE (se piden todos de una vez al cargar) **un borde a la
+    de CRC con ID FIDE (desde el cobro de la licencia de un torneo, el estado
+    viene en la fila, `licencia_fca`, que pone la base al cargar la lista: ver
+    «La licencia de un torneo» en cuentas-y-formularios.md) **un borde a la
     izquierda, rojo si no tiene la licencia activa (o no aparece en la lista) y
     verde si la tiene**, y la etiqueta escrita «⚠ Sin licencia FCA activa»,
     «⚠ No aparece en la lista de la FCA» o «✓ Licencia FCA activa» (el color
