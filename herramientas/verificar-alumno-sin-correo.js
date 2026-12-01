@@ -493,6 +493,8 @@ async function pruebaAlta(browser) {
   // Entrar a las respuestas del formulario.
   await page.evaluate(() => [...document.querySelectorAll("#lista button")]
     .find((b) => /respuestas/i.test(b.textContent)).click());
+  // Las respuestas abren en «Resumen»: la tabla es su propia pestaña.
+  await page.click("#tab-tabla");
   await page.waitForFunction(() => document.querySelectorAll("#respuestas-cuerpo tr").length > 0, null, { timeout: 20000 });
 
   const abrirAltaDe = async (nombre) => {
@@ -651,6 +653,8 @@ async function pruebaSinAcceso(browser) {
   await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
   await page.evaluate(() => [...document.querySelectorAll("#lista button")]
     .find((b) => /respuestas/i.test(b.textContent)).click());
+  // Las respuestas abren en «Resumen»: la tabla es su propia pestaña.
+  await page.click("#tab-tabla");
   await page.waitForFunction(() => document.querySelectorAll("#respuestas-cuerpo tr").length > 0, null, { timeout: 20000 });
   await page.evaluate(() => {
     const fila = [...document.querySelectorAll("#respuestas-cuerpo tr")].find((tr) => tr.textContent.includes("Juan Muñoz"));
