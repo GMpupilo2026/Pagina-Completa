@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261202190206
+# al-dia-con: 20261202225502
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -201,6 +201,7 @@ tabla  licencias_herramientas  rls=true
 tabla  llamada_participacion  rls=true
 tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
+tabla  metas_tiempo_semanal  rls=true
 tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_albergue  rls=true
 tabla  metropolitano_albergue_cuartos  rls=true
@@ -2111,6 +2112,11 @@ columna  mensajes_casa.autor_id  uuid
 columna  mensajes_casa.created_at  timestamp with time zone
 columna  mensajes_casa.id  uuid
 columna  mensajes_casa.texto  text
+columna  metas_tiempo_semanal.alumno_id  uuid
+columna  metas_tiempo_semanal.created_at  timestamp with time zone
+columna  metas_tiempo_semanal.minutos  integer
+columna  metas_tiempo_semanal.profesor_id  uuid
+columna  metas_tiempo_semanal.updated_at  timestamp with time zone
 columna  metropolitano_agenda.cambiado_en  timestamp with time zone
 columna  metropolitano_agenda.cambiado_por  uuid
 columna  metropolitano_agenda.creado_en  timestamp with time zone
@@ -3780,6 +3786,7 @@ funcion  fca_licencia_estado(p_fide text)  definer  anon=true  auth=true
 funcion  fca_licencias_cargar(p_fecha date, p_filas jsonb)  definer  anon=false  auth=false
 funcion  fecha_segura(p_texto text)  invoker  anon=false  auth=true
 funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
+funcion  fijar_meta_semanal(p_alumnos uuid[], p_minutos integer)  definer  anon=false  auth=true
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
 funcion  formulario_acepta_adjuntos(p_carpeta text)  definer  anon=true  auth=true
 funcion  formulario_compartido_conmigo(p_formulario uuid)  definer  anon=false  auth=true
@@ -4069,6 +4076,7 @@ funcion  mediciones_de_partidas(p_dias integer)  definer  anon=false  auth=true
 funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_hasta timestamp with time zone)  definer  anon=false  auth=true
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
 funcion  mes_es(d date)  invoker  anon=true  auth=true
+funcion  metas_semanales_con_avance(p_alumno uuid)  invoker  anon=false  auth=true
 funcion  metropolitano_aceptar(p_id uuid, p_aceptada boolean, p_pendientes text[])  definer  anon=false  auth=true
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
@@ -4777,6 +4785,7 @@ politica  material_compartido  material_compartido_select  SELECT
 politica  mensajes_casa  mensajes_casa_delete  DELETE
 politica  mensajes_casa  mensajes_casa_insert  INSERT
 politica  mensajes_casa  mensajes_casa_select  SELECT
+politica  metas_tiempo_semanal  metas_tiempo_semanal_select  SELECT
 politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
@@ -5711,6 +5720,8 @@ indice  material_compartido  material_compartido_todos_unico
 indice  mensajes_casa  mensajes_casa_alumno
 indice  mensajes_casa  mensajes_casa_autor
 indice  mensajes_casa  mensajes_casa_pkey
+indice  metas_tiempo_semanal  metas_tiempo_semanal_pkey
+indice  metas_tiempo_semanal  metas_tiempo_semanal_profesor_idx
 indice  metropolitano_agenda  metropolitano_agenda_dia
 indice  metropolitano_agenda  metropolitano_agenda_pkey
 indice  metropolitano_albergue  metropolitano_albergue_cuarto
@@ -6963,6 +6974,7 @@ grant  mensajes_casa  authenticated  INSERT
 grant  mensajes_casa  authenticated  REFERENCES
 grant  mensajes_casa  authenticated  SELECT
 grant  mensajes_casa  authenticated  TRIGGER
+grant  metas_tiempo_semanal  authenticated  SELECT
 grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
