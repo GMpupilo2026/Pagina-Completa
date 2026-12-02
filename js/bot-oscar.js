@@ -16,10 +16,13 @@
  *                    original; null si por lo que sea no se puede simular
  *   material()       cuánto vale la posición para las blancas, en peones
  *
- * y dos opcionales, que si faltan no rompen nada:
+ * y tres opcionales, que si faltan no rompen nada:
  *
  *   enJaque()        para distinguir el mate del ahogado (ver valorSinJugadas)
  *   valorJugada(j)   qué promete una jugada SIN jugarla — ver «El orden» abajo
+ *   captura(j)       cuánto se come esa jugada (0 si es tranquila); con ella
+ *                    los niveles 3 y 4 no cortan la búsqueda a mitad de un
+ *                    cambio de piezas — ver «La quiescencia» abajo
  *
  * `material()` no es solo material a secas — en bot.html incluye tablas de
  * posición, fase de partida y (en Crazyhouse) lo que hay en la reserva —, pero
@@ -43,7 +46,30 @@
  *                lejos y en una complicada no se cuelga. Es el mismo buscador
  *                que el nivel 3, con más tiempo y más profundidad.
  *
- * Por qué no Stockfish: solo sabría jugar el ajedrez normal. Un bot que entiende
+ * ---------------------------------------------------------------------------
+ * LA QUIESCENCIA: NO CORTAR LA CUENTA A MITAD DE UN CAMBIO
+ *
+ * Hasta el 1/12/2026 la búsqueda se detenía en seco al llegar a su
+ * profundidad y contaba el material tal como quedaba. Si la última jugada
+ * de la variante era «la dama se come un peón defendido», el bot la contaba
+ * como un peón ganado: la recaptura quedaba un paso más allá de lo que
+ * miraba. Es el efecto horizonte, y con él el Maestro regalaba piezas
+ * (Oscar lo vio jugando): no daba ningún error, el bot «veía» seis jugadas
+ * y elegía con toda confianza la que perdía material.
+ *
+ * Ahora, al llegar al fondo, se siguen mirando SOLO las capturas (y
+ * coronaciones) hasta que la posición queda tranquila: quien mueve puede
+ * quedarse con lo que hay («no capturar» siempre es una opción, salvo en
+ * jaque) o seguir el cambio, y vale lo mejor de las dos. Así un cambio se
+ * cuenta completo o no se cuenta. Va con tope de jugadas y con poda delta
+ * (una captura que ni gratis alcanza lo que ya se tiene no se prueba),
+ * porque cada jugada probada es un clon de la posición. Si el adaptador no
+ * sabe decir qué es una captura (`captura()`), se vuelve a la cuenta en
+ * seco de antes. Lo comprueba herramientas/verificar-bot-maestro-no-regala.js.
+ *
+ * Por qué no Stockfish: solo sabría jugar el ajedrez normal (el Maestro de
+ * bot.html sí lo usa en el ajedrez de siempre: ver turnoDelBot en js/bot.js).
+ * Un bot que entiende
  * abrazos, camaleón, crazyhouse y cartas vale más acá que uno fortísimo en una
  * sola modalidad.
  *
@@ -98,6 +124,10 @@ window.BotOscar = (function () {
   // el ajedrez normal (Abrazos, Crazyhouse con drops) sin que la búsqueda se
   // dispare en tiempo.
   const RAMAS_POR_NODO = 24;
+  // La quiescencia (ver arriba): cuántas capturas seguidas mira como mucho
+  // al llegar al fondo, y el margen de la poda delta, en peones.
+  const QUIESCENCIA_MAXIMA = 6;
+  const MARGEN_DELTA = 2;
   // Señal interna de "se acabó el tiempo de esta iteración" — nunca sale de
   // este archivo, solo la ve el catch de la propia profundización iterativa.
   const TIEMPO_AGOTADO = {};
@@ -266,9 +296,49 @@ window.BotOscar = (function () {
     return -1000; // el adaptador no distingue mate de ahogado (p. ej. el nodo de una sola jugada de Duelo): se mantiene el criterio de siempre
   }
 
+  /* La quiescencia: al llegar al fondo, solo capturas hasta que la posición
+     queda tranquila. `quedarse` es el valor de NO capturar. En jaque no hay
+     «quedarse» que valga: se miran todas las jugadas, para no tomar por
+     buena una posición en la que se pierde la dama. Sin `captura()` en el
+     adaptador, o agotado el tope, es la cuenta en seco de antes. */
+  function quiescencia(ad, alfa, beta, lado, limiteTiempo, resto) {
+    if (Date.now() > limiteTiempo) throw TIEMPO_AGOTADO;
+    const quedarse = lado * ad.material();
+    if (typeof ad.captura !== "function" || resto <= 0) return quedarse;
+    const enJaque = typeof ad.enJaque === "function" && ad.enJaque();
+    if (!enJaque) {
+      if (quedarse >= beta) return quedarse;
+      if (quedarse > alfa) alfa = quedarse;
+    }
+    const jugadas = ad.jugadas();
+    if (!jugadas.length) return valorSinJugadas(ad, 0);
+    const candidatas = [];
+    for (let i = 0; i < jugadas.length; i++) {
+      const gana = ad.captura(jugadas[i]);
+      if (!enJaque) {
+        if (!(gana > 0)) continue;
+        // Poda delta: ni comiéndose eso gratis se llega a lo que ya se tiene.
+        if (quedarse + gana + MARGEN_DELTA <= alfa) continue;
+      }
+      candidatas.push({ j: jugadas[i], v: typeof ad.valorJugada === "function" ? ad.valorJugada(jugadas[i]) : gana });
+    }
+    candidatas.sort((a, b) => b.v - a.v);
+    if (candidatas.length > RAMAS_POR_NODO) candidatas.length = RAMAS_POR_NODO;
+    let mejor = enJaque ? -INFINITO : quedarse;
+    for (let i = 0; i < candidatas.length; i++) {
+      const despues = ad.probar(candidatas[i].j);
+      if (!despues) continue;
+      const v = -quiescencia(despues, -beta, -alfa, -lado, limiteTiempo, resto - 1);
+      if (v > mejor) mejor = v;
+      if (mejor > alfa) alfa = mejor;
+      if (alfa >= beta) break;
+    }
+    return mejor === -INFINITO ? quedarse : mejor;
+  }
+
   function negamax(ad, profundidad, alfa, beta, lado, limiteTiempo) {
     if (Date.now() > limiteTiempo) throw TIEMPO_AGOTADO;
-    if (profundidad === 0) return lado * ad.material();
+    if (profundidad === 0) return quiescencia(ad, alfa, beta, lado, limiteTiempo, QUIESCENCIA_MAXIMA);
     const jugadas = ad.jugadas();
     if (!jugadas.length) return valorSinJugadas(ad, profundidad);
     const ordenadas = jugadasOrdenadas(ad, jugadas, lado);
@@ -278,13 +348,10 @@ window.BotOscar = (function () {
       const despues = entrada.despues || ad.probar(entrada.j);
       entrada.despues = null; // ya no hace falta: que no quede viva durante todo el subárbol
       if (!despues) continue;
-      // A una jugada del fondo, el valor de la rama ES el material de la
-      // posición que queda: bajar un nivel más solo para que negamax devuelva
-      // `lado * material()` costaba una llamada y una SEGUNDA evaluación de
-      // la misma posición (jugadasOrdenadas ya la había mirado). Da el mismo
-      // número, exactamente.
+      // A una jugada del fondo se pasa directo a la quiescencia, sin la
+      // vuelta por negamax (que solo la llamaría a ella).
       const v = profundidad === 1
-        ? lado * despues.material()
+        ? -quiescencia(despues, -beta, -alfa, -lado, limiteTiempo, QUIESCENCIA_MAXIMA)
         : -negamax(despues, profundidad - 1, -beta, -alfa, -lado, limiteTiempo);
       if (v > mejor) mejor = v;
       if (mejor > alfa) alfa = mejor;
@@ -323,7 +390,7 @@ window.BotOscar = (function () {
           const { j, despues } = raiz[i];
           if (!despues) continue;
           const v = profundidad === 1
-            ? yo * despues.material()
+            ? -quiescencia(despues, -INFINITO, -alfa, -yo, limiteTiempo, QUIESCENCIA_MAXIMA)
             : -negamax(despues, profundidad - 1, -INFINITO, -alfa, -yo, limiteTiempo);
           raiz[i].v = v;
           if (v > alfa) { alfa = v; mejor = j; }
