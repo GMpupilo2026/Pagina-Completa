@@ -379,6 +379,9 @@ const FILAS_FIDE = [
     cierto("sin menús, la alimentación es una solicitud sin costo (y lo dice)", await t1.locator("[data-alim-nota-solicitud]").isVisible() && !(await t1.locator("[data-alim-nota-menu]").isVisible())
       && (await t1.locator("[data-menus] *").count()) === 0);
     await t1.locator('[data-c="acepta_publicidad"]').check();
+    cierto("el permiso de publicidad es solo para la FCA (no nombra a Ajedrez Integral) y habla de la foto que se adjunta en el formulario",
+      /autorizo que la FCA use el nombre de esta persona y la foto que se adjunta en este formulario/.test(await t1.locator("[data-texto-publicidad]").textContent())
+      && !/Ajedrez Integral/.test(await t1.locator("[data-texto-publicidad]").textContent()), await t1.locator("[data-texto-publicidad]").textContent());
     cierto("a quien viene de afuera, mientras llena, el total en dólares", /Total: \$87\.00/.test(await p.textContent("#barra-total")) && !/₡/.test(await p.textContent("#barra-total")), await p.textContent("#barra-total"));
     cierto("de afuera, el teléfono lleva el código de su país (el de su federación en FIDE, que se puede buscar)", await t1.locator('[data-c="tel_pais"]').isVisible()
       && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
