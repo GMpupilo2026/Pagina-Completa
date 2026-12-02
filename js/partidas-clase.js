@@ -83,6 +83,20 @@ window.PartidasClase = (function () {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
 
+    /* Los segundos que le quedan a un color (null si la partida no tiene reloj).
+       Corre solo el del que mueve, desde la hora en que lo arrancó la base
+       (clock_updated_at); antes de que los dos marquen «listo», no corre
+       ninguno. `ahoraMs` es la hora del servidor (js/reloj-servidor.js). */
+    function relojDe(room, color, ahoraMs) {
+        if (!room) return null;
+        const base = color === "w" ? room.white_time_left : room.black_time_left;
+        if (base === null || base === undefined) return null;
+        const turno = (room.fen || "").split(" ")[1];
+        const corre = room.status === "playing" && !room.result && room.clock_updated_at && turno === color;
+        const pasaron = corre ? Math.max(0, (ahoraMs - Date.parse(room.clock_updated_at)) / 1000) : 0;
+        return Math.max(0, Number(base) - pasaron);
+    }
+
     /* A quién le toca responder: al azar, pero entre los conectados que llevan
        MENOS turnos en esta clase. Con el azar puro el mismo alumno sale tres
        veces seguidas y otro nunca; así nadie repite hasta que les toque a
@@ -98,7 +112,7 @@ window.PartidasClase = (function () {
         return pendientes[Math.floor(r() * pendientes.length)];
     }
 
-    return { RITMOS, RELOJES_PRACTICA, emparejar, estado, reloj, elegirConMenos, ventajaDeMaterial };
+    return { RITMOS, RELOJES_PRACTICA, emparejar, estado, reloj, relojDe, elegirConMenos, ventajaDeMaterial };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

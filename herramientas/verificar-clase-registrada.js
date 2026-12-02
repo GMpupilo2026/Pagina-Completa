@@ -610,6 +610,8 @@ async function abrir(browser, quien, claseAbierta, semilla, opciones) {
     r.fulfill({ status: 200, contentType: "application/javascript",
       // opciones.extra: código que se suma al doble (un Storage de mentira, por ejemplo).
       body: clienteFalso(quien, claseAbierta, semilla) + ((opciones && opciones.extra) || "") }));
+  // opciones.antes(ctx): rutas propias de una prueba (una página que se carga en un marco).
+  if (opciones && opciones.antes) await opciones.antes(ctx);
   const page = await ctx.newPage();
   const errores = [];
   page.on("pageerror", (e) => errores.push(String(e)));

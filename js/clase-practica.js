@@ -136,6 +136,7 @@ function montarControlesDePractica() {
     });
     ritmo.value = "1";
     document.getElementById("emparejar-btn").addEventListener("click", emparejarAlumnos);
+    conectarTodasLasPartidas();
     cargarPartidasDeLaClase();
     /* Cada jugada de cada partida de la clase actualiza su fila y avisa:
        con 25 parejas eran decenas de recargas de la lista por segundo. Se
@@ -180,7 +181,7 @@ async function emparejarAlumnos() {
     if (error) { console.error(error); msg.textContent = "No se pudieron armar las partidas: " + error.message; return; }
     const nombre = (id) => (onlineStudents.get(id) || {}).full_name || (onlineStudents.get(id) || {}).email || "Alumno";
     msg.textContent = (parejas.length === 1 ? "Se armó 1 partida" : "Se armaron " + parejas.length + " partidas")
-        + " (" + ritmo.texto + "). A cada uno le llega el aviso para entrar."
+        + " (" + ritmo.texto + "). A cada uno se le abre su partida encima de la clase, sin salir de ella."
         + (sobra ? " " + nombre(sobra) + " quedó sin pareja: puede jugar contra el motor o contigo." : "");
     cargarPartidasDeLaClase();
 }
@@ -188,9 +189,10 @@ async function emparejarAlumnos() {
 async function cargarPartidasDeLaClase() {
     const lista = document.getElementById("partidas-lista");
     if (!lista) return;
-    if (!currentOpenSessionId) { lista.innerHTML = ""; return; }
+    if (!currentOpenSessionId) { lista.innerHTML = ""; guardarPartidasDeLaClase([], () => "Alumno"); return; }
+    // Con los relojes: la ventana de todas las partidas los muestra (js/clase-partidas.js).
     const { data, error } = await sb.from("game_rooms")
-        .select("id, white_id, black_id, status, result, moves, fen")
+        .select("id, white_id, black_id, status, result, moves, fen, white_time_left, black_time_left, clock_updated_at")
         .eq("class_session_id", currentOpenSessionId).order("created_at");
     if (error) { console.error(error); return; }
     const { data: nombres } = await sb.rpc("nombres_de_jugadores", {
@@ -215,6 +217,7 @@ async function cargarPartidasDeLaClase() {
         li.append(t, a);
         lista.appendChild(li);
     });
+    guardarPartidasDeLaClase(data || [], nombre);
 }
 
 /* El reloj del alumno en la práctica. Corre solo en su turno; al mover se

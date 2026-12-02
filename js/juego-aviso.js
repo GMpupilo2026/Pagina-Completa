@@ -69,6 +69,11 @@ window.JuegoAviso = (function () {
   function mostrarAviso(row, tabla) {
     if (yaAvisado) return;
     if (yaEstaAhi(row)) { marcarVista(row.id); return; }
+    /* En la clase en vivo, la partida que armó el profe para la clase se juega
+       ahí mismo, en una ventana encima (js/clase-partidas.js): llevarse al
+       alumno a otra página era sacarlo de la clase. Solo sesion.html define
+       ese gancho. */
+    if (window.PartidaEnLaClase && window.PartidaEnLaClase.laLleva(row, tabla)) { marcarVista(row.id); return; }
     yaAvisado = true;
     marcarVista(row.id);
     const destino = destinoDe(row, tabla);

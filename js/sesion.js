@@ -3393,6 +3393,8 @@
             subscribeQuestions();
             await loadCurrentPractice();
             subscribePractice();
+            // Su partida con un compañero, encima de la clase → js/clase-partidas.js
+            if (!isTeacher && !modoProyector && !vistaPrevia) conectarPartidaEnLaClase();
             if (isTeacher) { await loadChatStudents(); } else { await loadChatMessages(); }
             subscribeChat();
             if (meSacaron) return;

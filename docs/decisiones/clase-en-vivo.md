@@ -1037,8 +1037,9 @@ impersonando roles.
   la del tablero de la clase. Son las partidas de siempre (`game_rooms`,
   variante estándar, en `estandar.html`): mismo reloj que valida el servidor,
   misma política de quién puede armar con quién (`puedo_armar_partida_con`) y
-  el mismo aviso de pareo que llega a cualquier página (`js/juego-aviso.js`,
-  que `sesion.html` ya carga). El que sobra con un número impar **se dice**,
+  el mismo aviso de pareo que llega a cualquier página (`js/juego-aviso.js`)
+  —salvo en la clase, donde se juega encima (ver «Las partidas entre alumnos,
+  dentro de la clase», abajo). El que sobra con un número impar **se dice**,
   por su nombre: dejarlo fuera callado es dejarlo sin jugar sin que nadie se
   entere.
   - Quedan ligadas a la clase con el MISMO trigger de las preguntas
@@ -1049,7 +1050,8 @@ impersonando roles.
     declara nunca: `js/repeticion.js` reproduce desde la posición estándar y,
     si no llega a la FEN guardada, a propósito no declara nada.
   - La lista de la pestaña dice cómo va cada una y trae «Mirar» (se abre en
-    otra pestaña, y el enlace lo dice). Se refresca por Realtime con el filtro
+    otra pestaña, y el enlace lo dice; para verlas todas a la vez, «👀 Ver
+    todas las partidas», abajo). Se refresca por Realtime con el filtro
     `created_by`. Mientras está en juego, no se queda en «N jugadas»: dice
     quién va arriba y por cuánto (`PartidasClase.ventajaDeMaterial`, contado
     de la FEN que ya trae la fila — sin motor, solo piezas, así nunca se
@@ -1066,6 +1068,64 @@ impersonando roles.
 **Al tocar esto, correr `node herramientas/verificar-todo.js clase-partidas`.**
 Está probado que falla de verdad: sin descontar el reloj al mover, o sin
 pintar la partida escrita, se cae.
+
+### Las partidas entre alumnos, dentro de la clase
+
+> «Que cuando jueguen, no salgan de la sesión sino que les salga la partida
+> ahí mismo como los ejercicios, que yo pueda verlos todos y decidir cuándo
+> terminar la práctica.» (1/12/2026)
+
+Antes, «Emparejar» armaba las partidas y el aviso de pareo
+(`js/juego-aviso.js`) se llevaba a cada alumno a `estandar.html` a los 4 s:
+salía de la clase, y el profe solo tenía la lista con un «Mirar» por partida,
+cada uno en otra pestaña. Todo vive en `js/clase-partidas.js`.
+
+- **El alumno juega en una ventana encima de la clase** (`#partida-ventana`),
+  igual que los entrenamientos: `estandar.html?room=…&en-clase=1` en un
+  marco, en su modo «en clase» (`js/main.js`: sin encabezado, migas, pie ni
+  lo que flota). **No se copió el juego a la clase**: es la misma partida de
+  siempre, con el reloj que lleva la base, el «Estoy listo», el tablero
+  accesible y la voz. Rehacerlo en `sesion.html` era otra copia del juego,
+  y la del reloj es justo la que no se puede tener dos veces.
+  - Se abre sola, una vez por partida, cuando llega por su canal (dos
+    filtros, `white_id` y `black_id`, como el aviso) o al entrar con la
+    partida ya armada. **Solo la de la clase en que está**
+    (`class_session_id` = la clase abierta): una vieja que quedó en juego no
+    se le abre.
+  - «Volver a la clase» (o Escape) la esconde sin terminarla, y el aviso
+    debajo del tablero deja volver («Volver a tu partida»).
+  - **El aviso de pareo no se lo lleva**: `juego-aviso.js` pregunta a
+    `window.PartidaEnLaClase.laLleva(row)` antes de avisar, y ese gancho solo
+    existe en `sesion.html` (una partida con `class_session_id` la lleva la
+    clase). En cualquier otra página el aviso sigue como siempre.
+- **El profe las ve todas a la vez**: «👀 Ver todas las partidas» abre
+  `#partidas-todas`, una grilla con un tablero chico por partida
+  (`ClasesBoard` compacto, blancas abajo), quién juega con cada color, los
+  dos relojes y cómo va («le toca a…»). Se pone al día con el mismo canal de
+  la lista (una recarga por segundo como mucho) y los relojes corren cada
+  segundo con `PartidasClase.relojDe`: corre solo el del que mueve, desde el
+  `clock_updated_at` que puso la base, con la hora del servidor
+  (`RelojServidor`); antes del «listo», ninguno.
+- **Y decide cuándo se termina**: «⏹ Terminar la práctica de partidas» (en la
+  tarjeta y en la ventana, solo si hay alguna en juego) pregunta con
+  `Avisos.confirmar` y deja terminadas **sin ganador** las de ESA clase que
+  siguen en juego (`status = finished`, `result` nulo: lo mismo que
+  «Terminar» de Juegos, `js/competir.js`). Las que ya terminaron no se
+  tocan. La política `game_rooms_update` ya deja al profe de esos alumnos
+  cambiarlas; no hizo falta migración. El trigger de fin de partida no hace
+  nada sin resultado (ni revisión ni robo de puntos), que es lo que
+  corresponde a una partida cortada.
+  - Al alumno le llega por su canal: terminada sin resultado mientras estaba
+    en juego = la terminó el profe. Se le cierra la ventana, se vacía el
+    marco y se le dice (en pantalla y en voz). Si en cambio terminó jugando
+    (mate, tablas, tiempo), la ventana se queda, para que vea cómo terminó.
+  - `estandar.js` decía «X ganó con negras» de una partida sin resultado:
+    ahora dice «la terminó el profe, sin ganador».
+
+**Al tocar esto, correr `node herramientas/verificar-todo.js clase-partidas`.**
+Está probado que falla de verdad: sin abrirle la ventana a la alumna, o
+terminando también las partidas que ya habían terminado, o sin cerrarle la
+ventana cuando el profe termina, se cae.
 
 ### Practicar: cuántos intentos tiene cada alumno
 
