@@ -1,0 +1,25 @@
+/* El pedido de alimentación del Metropolitano 2026
+   (metropolitano-alimentacion.html).
+
+   Contrastes medidos (WCAG AA pide 4,5):
+   - .ma-precio: #102a43 sobre #f0b429 = 8,0 (igual en modo oscuro: la
+     etiqueta lleva su propio fondo).
+   - El recibo va siempre en papel blanco con letra #102a43 (14,6), también en
+     modo oscuro: es lo que se imprime. */
+.ma-precio { background: #f0b429; color: #102a43; }
+
+.ma-recibo { position: relative; overflow: hidden; background: #fff; color: #102a43; }
+.ma-recibo > * { position: relative; }
+/* La marca de agua de Ajedrez Integral, detrás del texto. */
+.ma-recibo > .ma-marca { position: absolute; top: 50%; left: 50%; width: min(70%, 11cm); height: auto; transform: translate(-50%, -50%); opacity: 0.07; pointer-events: none; }
+
+@media print {
+  body { background: #fff !important; }
+  body > header, body > footer, body > a, .ma-no-imprimir { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .ma-recibo { box-shadow: none !important; border: 0 !important; padding: 0 !important; overflow: visible; }
+  .ma-recibo > .ma-marca { position: fixed; }
+  @page { margin: 14mm; }
+}
+
+/*! rev bfb5bbb0d2d82f9f */
