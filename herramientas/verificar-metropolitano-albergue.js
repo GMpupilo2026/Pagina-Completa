@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+/* Verifica el albergue del Metropolitano 2026 (metropolitano-albergue.html y
+ * js/metropolitano-albergue.js).
+ *
+ * Con un doble de Supabase (nunca la base real):
+ *   - sin ser administración (la base contesta 42501), el candado;
+ *   - las cifras: 276 camas en 56 habitaciones que se prestan, cuántas personas,
+ *     por asignar, asignadas, sin confirmar y las camas que faltan;
+ *   - el mapa: las 58 habitaciones de los dos pisos, cada una con su cuenta de
+ *     la noche elegida (la de más gente al abrir) y su estado (vacía, con
+ *     gente, llena, sobrecupo, no se presta), la ✓ si todas están confirmadas y
+ *     los ascensores;
+ *   - cambiar de noche cambia la cuenta;
+ *   - abrir una habitación (clic o teclado): quién está, solo se ofrece a quien
+ *     cabe todas sus noches, «Asignar aquí» manda la persona correcta;
+ *   - «Por asignar» con el filtro de sexo y la búsqueda; asignar con los
+ *     compañeros de inscripción manda una llamada por persona; las habitaciones
+ *     llenas alguna noche no se pueden elegir;
+ *   - «Confirmar las N sin confirmar» pregunta y manda solo las sin confirmar;
+ *   - las asignaciones sueltas (alguien anuló) se pueden liberar;
+ *   - las colchonetas fuera de las habitaciones: el espacio sale con su cuenta,
+ *     se ofrece al asignar, se crea con su nombre y capacidad, se abre como una
+ *     habitación y, vacío, se quita;
+ *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
+ *
+ * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
+ *
+ *   node herramientas/verificar-metropolitano-albergue.js   (con el sitio en BASE_URL o en el 8777)
+ */
+"use strict";
+const { chromium } = require("./lib/playwright-con-sesion");
+
+const BASE = process.env.BASE_URL || "http://localhost:8777";
+let fallas = 0;
+const cierto = (n, c, extra) => { if (c) console.log("  ✓ " + n); else { fallas++; console.log("  ✗ " + n + (extra !== undefined ? "\n      " + JSON.stringify(extra).slice(0, 600) : "")); } };
+const igual = (n, a, b) => cierto(n, JSON.stringify(a) === JSON.stringify(b), { obtenido: a, esperado: b });
+
+// Las 58 habitaciones, igual que la semilla de la migración.
+const GRANDES = [401, 408, 409, 420, 421, 428], KING = [309, 310, 321, 322];
+const CUARTOS = [];
+for (let n = 301; n <= 330; n++) CUARTOS.push({ numero: String(n), piso: 3, orden: n - 300, capacidad: n <= 308 ? 4 : 2, camas: n <= 308 ? "4 individuales" : KING.includes(n) ? "1 king" : "2 matrimoniales", area: n <= 308 ? "20-22" : KING.includes(n) ? "50" : "25", se_presta: n !== 312 && n !== 313 });
+for (let n = 401; n <= 428; n++) CUARTOS.push({ numero: String(n), piso: 4, orden: n - 400, capacidad: GRANDES.includes(n) ? 12 : 6, camas: GRANDES.includes(n) ? "12 individuales" : "6 individuales", area: GRANDES.includes(n) ? "44-52" : "24", se_presta: true });
+CUARTOS.forEach((c) => { c.tipo = "habitacion"; c.nombre = null; });
+// Un espacio con colchonetas fuera de las habitaciones.
+CUARTOS.push({ numero: "C1", piso: null, orden: 1, capacidad: 3, camas: "colchonetas", area: null, se_presta: true, tipo: "colchonetas", nombre: "Salón de <i>prensa</i>" });
+
+const per = (o) => Object.assign({ persona: 0, acompanante_de: null, parentesco: null, nacimiento: "1990-05-01", rol: "jugador", delegacion: null, grupo: null, preferencia: "organizacion", pago_estado: "verificado", cuarto: null, confirmada_en: null }, o);
+const PERSONAS = [
+  // Ana y su acompañante (sin dato de sexo), del 26 al 30: sin habitación.
+  per({ inscripcion: "i1", codigo: "MET-0001", nombre: "Ana Mora <b>Solís</b>", sexo: "f", desde: "2026-12-26", hasta: "2026-12-30", delegacion: "Heredia" }),
+  per({ inscripcion: "i1", persona: 1, codigo: "MET-0001", nombre: "Luis Mora", sexo: null, acompanante_de: "Ana Mora <b>Solís</b>", parentesco: "Esposo", rol: "acompanante", desde: "2026-12-26", hasta: "2026-12-30", delegacion: "Heredia" }),
+  // Beto: confirmado en la 315, del 25 al 31.
+  per({ inscripcion: "i2", codigo: "MET-0002", nombre: "Beto Rojas", sexo: "m", desde: "2026-12-25", hasta: "2026-12-31", cuarto: "315", confirmada_en: "2026-12-01T15:00:00Z" }),
+  // Caro: en la 315 sin confirmar, menor, pago por revisar, solo del 27 al 28.
+  per({ inscripcion: "i3", codigo: "MET-0003", nombre: "Caro Vega", sexo: "f", nacimiento: "2011-03-02", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "315", pago_estado: "por_revisar" }),
+  // Dani: sin habitación, del 27 al 29 (la 315 está llena el 27: no se le ofrece).
+  per({ inscripcion: "i4", codigo: "MET-0004", nombre: "Dani Solano", sexo: "m", desde: "2026-12-27", hasta: "2026-12-29" }),
+  // Sobrecupo en la 316 (capacidad 2, tres personas la noche del 27).
+  per({ inscripcion: "i5", codigo: "MET-0005", nombre: "Eva Uno", sexo: "f", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
+  per({ inscripcion: "i6", codigo: "MET-0006", nombre: "Flor Dos", sexo: "f", desde: "2026-12-27", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
+  per({ inscripcion: "i7", codigo: "MET-0007", nombre: "Gaby Tres", sexo: "f", desde: "2026-12-26", hasta: "2026-12-28", cuarto: "316", confirmada_en: "2026-12-01T15:00:00Z" }),
+];
+const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-0009", nombre: "Hugo Anulado" }];
+
+(async () => {
+  const nav = await chromium.launch();
+  try {
+    const ctx = await nav.newContext({ viewport: { width: 1400, height: 1000 }, serviceWorkers: "block" });
+    const json = (r, cuerpo) => r.fulfill({ contentType: "application/json", body: JSON.stringify(cuerpo) });
+
+    /* ----- 1. Sin permiso ----- */
+    console.log("   Sin permiso");
+    const n = await ctx.newPage();
+    const nErr = []; n.on("pageerror", (e) => nErr.push(e.message));
+    await n.route("**/rest/v1/**", (r) => json(r, []));
+    await n.route("**/rest/v1/rpc/metropolitano_albergue_ver", (r) => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ code: "42501", message: "Solo administración asigna el albergue." }) }));
+    await n.goto(BASE + "/metropolitano-albergue.html");
+    await n.locator("#denegado").waitFor({ state: "visible", timeout: 10000 });
+    cierto("sin permiso, el candado y nada del albergue", await n.locator("#denegado").isVisible() && !(await n.locator("#app").isVisible()));
+    igual("sin errores sin permiso", nErr, []);
+    await n.close();
+
+    /* ----- 2. Administración ----- */
+    console.log("   Administración");
+    const p = await ctx.newPage();
+    const pErr = []; p.on("pageerror", (e) => pErr.push(e.message));
+    let datos = { cuartos: CUARTOS, personas: PERSONAS, sueltas: SUELTAS };
+    const llamadas = [];
+    await p.route("**/rest/v1/**", (r) => json(r, []));
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_ver", (r) => json(r, datos));
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar", (r) => { llamadas.push(["asignar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_confirmar", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["confirmar", b]); json(r, b.p_personas.length); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_cuarto", (r) => { llamadas.push(["cuarto", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_crear", (r) => { llamadas.push(["crear", JSON.parse(r.request().postData())]); json(r, "C2"); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_quitar", (r) => { llamadas.push(["quitar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.goto(BASE + "/metropolitano-albergue.html");
+    await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+
+    const cifra = async (k) => (await p.locator(`[data-cifra="${k}"] p`).nth(1).textContent()).trim();
+    igual("276 camas en las habitaciones que se prestan", await cifra("camas"), "276");
+    igual("8 personas se hospedan (con el acompañante)", await cifra("personas"), "8");
+    igual("3 por asignar", await cifra("pendientes"), "3");
+    igual("5 asignadas", await cifra("asignadas"), "5");
+    igual("1 sin confirmar", await cifra("sin-confirmar"), "1");
+    igual("no faltan lugares", await cifra("faltan"), "0");
+    igual("3 colchonetas en el espacio de afuera", await cifra("colchonetas"), "3");
+
+    igual("el mapa trae las 58 habitaciones", await p.locator("#mapas [data-cuarto]").count(), 58);
+    const zona = p.locator('#espacios [data-cuarto="C1"]');
+    cierto("el espacio con colchonetas sale aparte, con su cuenta y su nombre como texto", /Salón de <i>prensa<\/i>/.test(await zona.textContent()) && /0\/3 esta noche/.test(await zona.textContent()) && (await zona.locator("i").count()) === 0,
+      await zona.textContent());
+    igual("al abrir, la noche con más gente (el 27)", await p.locator('[data-noche][aria-pressed="true"]').getAttribute("data-noche"), "2026-12-27");
+    const nivel = (c) => p.locator(`[data-cuarto="${c}"]`).getAttribute("data-nivel");
+    igual("la 315 llena esa noche (Beto y Caro)", await nivel("315"), "llena");
+    igual("la 316 en sobrecupo (3 de 2)", await nivel("316"), "sobre");
+    igual("la 312 no se presta", await nivel("312"), "cerrada");
+    igual("la 301 vacía", await nivel("301"), "vacia");
+    const t315 = await p.locator('[data-cuarto="315"]').textContent();
+    cierto("la 315 dice su cuenta escrita (2/2) y sin ✓ (Caro sin confirmar)", /2\/2/.test(t315) && !/✓/.test(t315), t315);
+    cierto("la 316 lleva la ✓ (todas confirmadas)", /✓/.test(await p.locator('[data-cuarto="316"]').textContent()));
+    cierto("cada habitación dice su estado al lector de pantalla", /Habitación 315: 2 de 2 esta noche, mixta, con asignaciones sin confirmar/.test(await p.locator('[data-cuarto="315"]').getAttribute("aria-label")),
+      await p.locator('[data-cuarto="315"]').getAttribute("aria-label"));
+    cierto("los ascensores, en los dos pisos", (await p.locator("#mapas svg text", { hasText: "ascensores" }).count()) === 2);
+
+    // Otra noche: el 29 la 315 tiene solo a Beto.
+    await p.click('[data-noche="2026-12-29"]');
+    cierto("cambiar de noche cambia la cuenta (el 29, la 315 con 1/2)", /1\/2/.test(await p.locator('[data-cuarto="315"]').textContent()) && (await nivel("315")) === "parte");
+    await p.click('[data-noche="2026-12-27"]');
+
+    // Abrir la 315 con el teclado.
+    await p.locator('[data-cuarto="315"]').focus();
+    await p.keyboard.press("Enter");
+    await p.locator("#cuarto").waitFor({ state: "visible", timeout: 5000 });
+    const caja = await p.locator("#cuarto").textContent();
+    cierto("la habitación abierta dice quién está y su estado", /Beto Rojas/.test(caja) && /Caro Vega/.test(caja) && /✓ Confirmada/.test(caja) && /Sin confirmar/.test(caja) && /menor de edad \(15\)/.test(caja) && /pago por revisar/.test(caja), caja.slice(0, 400));
+    igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
+
+    // Abrir la 301 con un clic y asignar a Dani.
+    await p.locator('[data-cuarto="301"] text').first().click();
+    const opciones = await p.locator("#cuarto-agregar option").allTextContents();
+    cierto("en la 301 se ofrece a los tres por asignar", opciones.length === 4 && opciones.some((o) => /Dani Solano · H/.test(o)), opciones);
+    await p.selectOption("#cuarto-agregar", "i4:0");
+    await p.click("#cuarto button[type=submit]:has-text('Asignar aquí')");
+    await p.waitForFunction(() => /Dani Solano quedó en la 301/.test(document.getElementById("estado").textContent));
+    igual("«Asignar aquí» manda a Dani a la 301", llamadas.pop(), ["asignar", { p_inscripcion: "i4", p_persona: 0, p_cuarto: "301" }]);
+
+    // Cambiar la capacidad de la 301.
+    await p.fill("#cuarto-capacidad", "3");
+    await p.click("#cuarto button:has-text('Guardar la habitación')");
+    await p.waitForFunction(() => /Se guardó la habitación 301/.test(document.getElementById("estado").textContent));
+    igual("la capacidad la guarda la base", llamadas.pop(), ["cuarto", { p_numero: "301", p_capacidad: 3, p_se_presta: true }]);
+
+    // Por asignar: el filtro, la búsqueda y asignar con el acompañante.
+    await p.selectOption("#f-sexo", "-");
+    igual("el filtro «sin dato» deja solo al acompañante", (await p.locator("#pendientes li").allTextContents()).map((t) => t.split(" · ")[0]), ["Luis Mora"]);
+    await p.selectOption("#f-sexo", "");
+    await p.fill("#buscar", "heredia");
+    igual("la búsqueda por delegación encuentra a Ana y a Luis", await p.locator("#pendientes li").count(), 2);
+    await p.fill("#buscar", "");
+    const filaAna = p.locator('#pendientes li[data-persona="i1:0"]');
+    cierto("el nombre con < y > va como texto", (await filaAna.textContent()).includes("Ana Mora <b>Solís</b>") && (await filaAna.locator("b").count()) === 0);
+    cierto("Ana trae la casilla para ir con Luis", /con Luis Mora/.test(await filaAna.textContent()));
+    const op315 = filaAna.locator('select option[value="315"]');
+    cierto("la 315 (llena el 27) no se puede elegir para Ana", await op315.evaluate((o) => o.disabled) && /llena alguna noche/.test(await op315.textContent()));
+    const opC1 = filaAna.locator('select optgroup[label="Colchonetas fuera de las habitaciones"] option[value="C1"]');
+    cierto("las colchonetas también se ofrecen al asignar", (await opC1.count()) === 1 && /3 libres/.test(await opC1.textContent()), await opC1.count() ? await opC1.textContent() : "no está");
+    await filaAna.locator("select").selectOption("402");
+    llamadas.length = 0;
+    await filaAna.locator("button:has-text('Asignar')").click();
+    await p.waitForFunction(() => /2 personas quedaron en la 402/.test(document.getElementById("estado").textContent));
+    igual("con su acompañante: una llamada por persona", llamadas, [
+      ["asignar", { p_inscripcion: "i1", p_persona: 0, p_cuarto: "402" }], ["asignar", { p_inscripcion: "i1", p_persona: 1, p_cuarto: "402" }]]);
+
+    // Confirmar las sin confirmar: pregunta, y manda solo a Caro.
+    llamadas.length = 0;
+    const bTodas = p.locator("#confirmar-todas");
+    igual("el botón dice cuántas faltan", (await bTodas.textContent()).trim(), "Confirmar la que falta");
+    await bTodas.click();
+    await p.locator(".avisos-dialogo").waitFor({ state: "visible", timeout: 5000 });
+    cierto("antes de confirmar, avisa que desde ya la ven", /ve su habitación en «Mi inscripción»/.test(await p.locator(".avisos-dialogo").textContent()));
+    await p.click(".avisos-dialogo button:has-text('Confirmarla')");
+    await p.waitForFunction(() => /Se confirmó 1 persona/.test(document.getElementById("estado").textContent));
+    igual("confirmar manda solo a la sin confirmar", llamadas, [["confirmar", { p_personas: [{ inscripcion: "i3", persona: 0 }], p_si: true }]]);
+
+    // Las sueltas.
+    cierto("la asignación suelta sale arriba, en rojo y con el motivo", await p.locator("#sueltas").isVisible() && /Hugo Anulado — habitación 401/.test(await p.locator("#sueltas").textContent()));
+    llamadas.length = 0;
+    await p.click("#sueltas button:has-text('Liberar')");
+    await p.waitForFunction(() => /Se liberó el lugar de Hugo Anulado/.test(document.getElementById("estado").textContent));
+    igual("«Liberar» quita la asignación", llamadas, [["asignar", { p_inscripcion: "i9", p_persona: 0, p_cuarto: null }]]);
+
+    // Las colchonetas: crear un espacio, abrirlo y quitarlo.
+    llamadas.length = 0;
+    await p.fill("#espacio-nombre", "Gimnasio");
+    await p.fill("#espacio-capacidad", "40");
+    await p.click("#espacio-form button[type=submit]");
+    await p.waitForFunction(() => /Se agregó el espacio «Gimnasio»/.test(document.getElementById("estado").textContent));
+    igual("«Agregar el espacio» lo crea en la base con su nombre y su capacidad", llamadas, [["crear", { p_nombre: "Gimnasio", p_capacidad: 40 }]]);
+    await zona.click();
+    await p.locator("#cuarto").waitFor({ state: "visible", timeout: 5000 });
+    cierto("el espacio se abre como una habitación", /Colchonetas: Salón de <i>prensa<\/i>/.test(await p.locator("#cuarto-titulo").textContent()) && (await p.locator("#cuarto-capacidad").getAttribute("max")) === "400");
+    llamadas.length = 0;
+    await p.click("#cuarto button:has-text('Quitar este espacio')");
+    await p.locator(".avisos-dialogo").waitFor({ state: "visible", timeout: 5000 });
+    await p.click(".avisos-dialogo button:has-text('Quitarlo')");
+    await p.waitForFunction(() => /Se quitó «Salón de <i>prensa<\/i>»/.test(document.getElementById("estado").textContent));
+    igual("vacío, se quita", llamadas, [["quitar", { p_numero: "C1" }]]);
+
+    // Sin lugares suficientes: «Faltan lugares».
+    datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { capacidad: c.numero === "301" ? 2 : 0, se_presta: c.numero === "301" })), personas: PERSONAS.map((x) => Object.assign({}, x, { cuarto: null, confirmada_en: null })), sueltas: [] };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    igual("con 2 camas y 8 personas la noche del 27, faltan 6", await cifra("faltan"), "6");
+    igual("sin errores en la página", pErr, []);
+
+    /* ----- 3. En el celular ----- */
+    console.log("   Celular");
+    await p.setViewportSize({ width: 375, height: 800 });
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    cierto("en el celular, sin barra de desplazamiento de lado", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    await p.close();
+  } finally {
+    await nav.close();
+  }
+  console.log(fallas ? "\n✗ " + fallas + " falla(s)" : "\n✓ Todo bien");
+  process.exit(fallas ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
+
+/*! rev bfb5bbb0d2d82f9f */
