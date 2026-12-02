@@ -37,7 +37,7 @@
 
             <p id="estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200 mb-3" role="status" aria-live="polite"></p>
             <div id="sueltas" class="hidden mb-4"></div>
-            <div id="cifras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4"></div>
+            <div id="cifras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-4"></div>
 
             <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="mapa-titulo">
                 <h2 id="mapa-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-2">El mapa, noche por noche</h2>
@@ -48,6 +48,15 @@
                 <p class="text-xs text-brand-500 dark:text-brand-300 mb-2">Toca una habitación para ver quién está, agregar o sacar gente y cambiar su capacidad. Cada habitación dice cuántas personas tiene esa noche y su capacidad; ✓ es que todas están confirmadas.</p>
                 <div id="mapas" class="space-y-2"></div>
                 <div id="leyenda" class="flex flex-wrap gap-x-4 gap-y-1 text-sm mt-2"></div>
+
+                <h3 class="font-serif text-xl font-bold text-brand-800 dark:text-white mt-6 mb-1">Colchonetas fuera de las habitaciones</h3>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-2 max-w-4xl">El oficio del Estadio presta el albergue para 370 personas con 159 colchonetas, y las habitaciones dan 276 camas: el resto duerme en colchonetas en otros espacios. Crea cada espacio con su nombre y para cuántas personas (un salón, por ejemplo) y asígnalo como una habitación: la misma cuenta noche por noche y la misma confirmación.</p>
+                <div id="espacios" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
+                <form id="espacio-form" class="flex flex-wrap items-end gap-3">
+                    <div><label for="espacio-nombre" class="block text-xs font-semibold mb-1">Nombre del espacio</label><input id="espacio-nombre" type="text" maxlength="60" required placeholder="Salón de prensa" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                    <div><label for="espacio-capacidad" class="block text-xs font-semibold mb-1">Personas</label><input id="espacio-capacidad" type="number" min="1" max="400" required class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
+                    <button type="submit" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Agregar el espacio</button>
+                </form>
             </section>
 
             <section id="cuarto" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="cuarto-titulo" tabindex="-1"></section>

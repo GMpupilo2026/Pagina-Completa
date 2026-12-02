@@ -3240,9 +3240,21 @@ mapa sale de ahí.
   extremo empieza. Los ascensores van al centro del arco: lo pidió así el
   dueño, sin plano que lo diga (los agregaron después de 2010).
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
-  más que las 276 camas de las habitaciones. La cifra «Faltan camas» dice
-  cuántas personas la noche más llena no caben en las habitaciones (van en
-  colchonetas, fuera de ellas). Esas colchonetas no se asignan aquí todavía.
+  más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
+  otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo
+  dice el oficio, así que no se inventa** (pedido del dueño del mismo 2/12:
+  «agrega también las colchonetas fuera de las habitaciones»): administración
+  crea cada espacio con su nombre y su capacidad («Salón de prensa, 40») en
+  «Colchonetas fuera de las habitaciones», y se asigna como una habitación
+  (migración `20261202190206_metropolitano_albergue_colchonetas`). Es una fila
+  más de `metropolitano_albergue_cuartos` con `tipo = 'colchonetas'`, número
+  C1, C2… (lo pone `metropolitano_albergue_espacio_crear`, bajo un candado),
+  su nombre (único) y sin piso, hasta 400 personas: así le sirven sin cambios
+  el cupo noche por noche, la confirmación y «Mi inscripción» («colchoneta en
+  «Salón de prensa»»). Vacío, se quita (`metropolitano_albergue_espacio_quitar`;
+  las habitaciones no se borran). La cifra «Faltan lugares» cuenta las
+  personas de la noche más llena que no caben ni en las habitaciones ni en las
+  colchonetas.
 - **Las tablas** (`20261202181526_metropolitano_albergue`):
   `metropolitano_albergue_cuartos` (el catálogo, con la capacidad que se
   puede cambiar: dos matrimoniales pueden ser 2 o 4 personas) y

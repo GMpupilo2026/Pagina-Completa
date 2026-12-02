@@ -18,6 +18,9 @@
  *     llenas alguna noche no se pueden elegir;
  *   - «Confirmar las N sin confirmar» pregunta y manda solo las sin confirmar;
  *   - las asignaciones sueltas (alguien anuló) se pueden liberar;
+ *   - las colchonetas fuera de las habitaciones: el espacio sale con su cuenta,
+ *     se ofrece al asignar, se crea con su nombre y capacidad, se abre como una
+ *     habitación y, vacío, se quita;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -37,6 +40,9 @@ const GRANDES = [401, 408, 409, 420, 421, 428], KING = [309, 310, 321, 322];
 const CUARTOS = [];
 for (let n = 301; n <= 330; n++) CUARTOS.push({ numero: String(n), piso: 3, orden: n - 300, capacidad: n <= 308 ? 4 : 2, camas: n <= 308 ? "4 individuales" : KING.includes(n) ? "1 king" : "2 matrimoniales", area: n <= 308 ? "20-22" : KING.includes(n) ? "50" : "25", se_presta: n !== 312 && n !== 313 });
 for (let n = 401; n <= 428; n++) CUARTOS.push({ numero: String(n), piso: 4, orden: n - 400, capacidad: GRANDES.includes(n) ? 12 : 6, camas: GRANDES.includes(n) ? "12 individuales" : "6 individuales", area: GRANDES.includes(n) ? "44-52" : "24", se_presta: true });
+CUARTOS.forEach((c) => { c.tipo = "habitacion"; c.nombre = null; });
+// Un espacio con colchonetas fuera de las habitaciones.
+CUARTOS.push({ numero: "C1", piso: null, orden: 1, capacidad: 3, camas: "colchonetas", area: null, se_presta: true, tipo: "colchonetas", nombre: "Salón de <i>prensa</i>" });
 
 const per = (o) => Object.assign({ persona: 0, acompanante_de: null, parentesco: null, nacimiento: "1990-05-01", rol: "jugador", delegacion: null, grupo: null, preferencia: "organizacion", pago_estado: "verificado", cuarto: null, confirmada_en: null }, o);
 const PERSONAS = [
@@ -85,6 +91,8 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar", (r) => { llamadas.push(["asignar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_confirmar", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["confirmar", b]); json(r, b.p_personas.length); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_cuarto", (r) => { llamadas.push(["cuarto", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_crear", (r) => { llamadas.push(["crear", JSON.parse(r.request().postData())]); json(r, "C2"); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_quitar", (r) => { llamadas.push(["quitar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.goto(BASE + "/metropolitano-albergue.html");
     await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
@@ -95,9 +103,13 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     igual("3 por asignar", await cifra("pendientes"), "3");
     igual("5 asignadas", await cifra("asignadas"), "5");
     igual("1 sin confirmar", await cifra("sin-confirmar"), "1");
-    igual("no faltan camas", await cifra("faltan"), "0");
+    igual("no faltan lugares", await cifra("faltan"), "0");
+    igual("3 colchonetas en el espacio de afuera", await cifra("colchonetas"), "3");
 
-    igual("el mapa trae las 58 habitaciones", await p.locator("[data-cuarto]").count(), 58);
+    igual("el mapa trae las 58 habitaciones", await p.locator("#mapas [data-cuarto]").count(), 58);
+    const zona = p.locator('#espacios [data-cuarto="C1"]');
+    cierto("el espacio con colchonetas sale aparte, con su cuenta y su nombre como texto", /Salón de <i>prensa<\/i>/.test(await zona.textContent()) && /0\/3 esta noche/.test(await zona.textContent()) && (await zona.locator("i").count()) === 0,
+      await zona.textContent());
     igual("al abrir, la noche con más gente (el 27)", await p.locator('[data-noche][aria-pressed="true"]').getAttribute("data-noche"), "2026-12-27");
     const nivel = (c) => p.locator(`[data-cuarto="${c}"]`).getAttribute("data-nivel");
     igual("la 315 llena esa noche (Beto y Caro)", await nivel("315"), "llena");
@@ -151,6 +163,8 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     cierto("Ana trae la casilla para ir con Luis", /con Luis Mora/.test(await filaAna.textContent()));
     const op315 = filaAna.locator('select option[value="315"]');
     cierto("la 315 (llena el 27) no se puede elegir para Ana", await op315.evaluate((o) => o.disabled) && /llena alguna noche/.test(await op315.textContent()));
+    const opC1 = filaAna.locator('select optgroup[label="Colchonetas fuera de las habitaciones"] option[value="C1"]');
+    cierto("las colchonetas también se ofrecen al asignar", (await opC1.count()) === 1 && /3 libres/.test(await opC1.textContent()), await opC1.count() ? await opC1.textContent() : "no está");
     await filaAna.locator("select").selectOption("402");
     llamadas.length = 0;
     await filaAna.locator("button:has-text('Asignar')").click();
@@ -176,7 +190,24 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.waitForFunction(() => /Se liberó el lugar de Hugo Anulado/.test(document.getElementById("estado").textContent));
     igual("«Liberar» quita la asignación", llamadas, [["asignar", { p_inscripcion: "i9", p_persona: 0, p_cuarto: null }]]);
 
-    // Sin camas suficientes: «Faltan camas».
+    // Las colchonetas: crear un espacio, abrirlo y quitarlo.
+    llamadas.length = 0;
+    await p.fill("#espacio-nombre", "Gimnasio");
+    await p.fill("#espacio-capacidad", "40");
+    await p.click("#espacio-form button[type=submit]");
+    await p.waitForFunction(() => /Se agregó el espacio «Gimnasio»/.test(document.getElementById("estado").textContent));
+    igual("«Agregar el espacio» lo crea en la base con su nombre y su capacidad", llamadas, [["crear", { p_nombre: "Gimnasio", p_capacidad: 40 }]]);
+    await zona.click();
+    await p.locator("#cuarto").waitFor({ state: "visible", timeout: 5000 });
+    cierto("el espacio se abre como una habitación", /Colchonetas: Salón de <i>prensa<\/i>/.test(await p.locator("#cuarto-titulo").textContent()) && (await p.locator("#cuarto-capacidad").getAttribute("max")) === "400");
+    llamadas.length = 0;
+    await p.click("#cuarto button:has-text('Quitar este espacio')");
+    await p.locator(".avisos-dialogo").waitFor({ state: "visible", timeout: 5000 });
+    await p.click(".avisos-dialogo button:has-text('Quitarlo')");
+    await p.waitForFunction(() => /Se quitó «Salón de <i>prensa<\/i>»/.test(document.getElementById("estado").textContent));
+    igual("vacío, se quita", llamadas, [["quitar", { p_numero: "C1" }]]);
+
+    // Sin lugares suficientes: «Faltan lugares».
     datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { capacidad: c.numero === "301" ? 2 : 0, se_presta: c.numero === "301" })), personas: PERSONAS.map((x) => Object.assign({}, x, { cuarto: null, confirmada_en: null })), sueltas: [] };
     await p.reload();
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });

@@ -64,7 +64,16 @@
     const s = new Set(enCuarto(num).filter((p) => duerme(p, noche) && p.sexo).map((p) => p.sexo));
     return s.size === 2 ? "mixta" : s.has("f") ? "mujeres" : s.has("m") ? "hombres" : "";
   }
-  const camasTotal = () => cuartos.filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
+  // Los espacios con colchonetas (tipo «colchonetas», número C1, C2…) se asignan como una habitación.
+  const esZona = (c) => !!c && c.tipo === "colchonetas";
+  const cuartoDe = (num) => cuartos.find((c) => c.numero === num);
+  const corto = (num) => (esZona(cuartoDe(num)) ? cuartoDe(num).nombre : num);          // «Salón» o «315»
+  const lugar = (num) => (esZona(cuartoDe(num)) ? "«" + cuartoDe(num).nombre + "»" : "la " + num); // «quedó en …»
+  const lugarLargo = (num) => (esZona(cuartoDe(num)) ? "colchonetas en «" + cuartoDe(num).nombre + "»" : "habitación " + num);
+  const habitaciones = () => cuartos.filter((c) => !esZona(c));
+  const zonas = () => cuartos.filter(esZona);
+  const camasTotal = () => habitaciones().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
+  const colchonetasTotal = () => zonas().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
   const necesitan = (n) => personas.filter((p) => duerme(p, n)).length;
   const asignadasLaNoche = (n) => personas.filter((p) => p.cuarto && duerme(p, n)).length;
 
@@ -106,7 +115,7 @@
 
   function pintar() {
     if (!NOCHES.includes(noche)) noche = NOCHES[0];
-    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarCuarto(); pintarPendientes(); pintarAsignadas();
+    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarCuarto(); pintarPendientes(); pintarAsignadas();
   }
 
   function pintarSueltas() {
@@ -118,7 +127,7 @@
     const ul = el("ul", "space-y-1");
     sueltas.forEach((s) => {
       const li = el("li", "flex flex-wrap items-center gap-2");
-      li.append(el("span", "", s.codigo + " · " + s.nombre + " — habitación " + s.cuarto));
+      li.append(el("span", "", s.codigo + " · " + s.nombre + " — " + lugarLargo(s.cuarto)));
       li.append(boton("Liberar", BOTON_SUAVE, () => asignar(s, null, "Se liberó el lugar de " + s.nombre + ".")));
       ul.append(li);
     });
@@ -134,19 +143,21 @@
   }
   function pintarCifras() {
     const caja = $("cifras"); caja.textContent = "";
-    const camas = camasTotal();
+    const camas = camasTotal(), colch = colchonetasTotal();
     const pico = NOCHES.reduce((a, n) => (necesitan(n) > necesitan(a) ? n : a), NOCHES[0]);
     const maxN = necesitan(pico);
     const sinCuarto = personas.filter((p) => !p.cuarto);
     const asignadas = personas.filter((p) => p.cuarto);
     const sinConf = asignadas.filter((p) => !p.confirmada_en);
     caja.append(
-      cifra("Camas en habitaciones", camas, cuartos.filter((c) => c.se_presta).length + " habitaciones que se prestan", "", { cifra: "camas" }),
+      cifra("Camas en habitaciones", camas, habitaciones().filter((c) => c.se_presta).length + " habitaciones que se prestan", "", { cifra: "camas" }),
+      cifra("Colchonetas", colch, zonas().length ? "En " + zonas().length + (zonas().length === 1 ? " espacio" : " espacios") + " fuera de las habitaciones" : "Todavía sin espacios", "", { cifra: "colchonetas" }),
       cifra("Personas que se hospedan", personas.length, maxN ? "La noche con más: " + maxN + " (" + nocheCorta(pico) + ")" : "Nadie todavía", "", { cifra: "personas" }),
       cifra("Por asignar", sinCuarto.length, sinCuarto.length ? "Sin habitación todavía" : "Todas tienen habitación", "", { cifra: "pendientes" }),
       cifra("Asignadas", asignadas.length, "", "", { cifra: "asignadas" }),
       cifra("Sin confirmar", sinConf.length, sinConf.length ? "No saben todavía su habitación" : "", sinConf.length ? "ring-2 ring-accent-500" : "", { cifra: "sin-confirmar" }),
-      cifra("Faltan camas", Math.max(0, maxN - camas), maxN > camas ? "Van en colchonetas, fuera de las habitaciones" : "Alcanzan las habitaciones", maxN > camas ? "ring-2 ring-red-700" : "", { cifra: "faltan" }));
+      cifra("Faltan lugares", Math.max(0, maxN - camas - colch), maxN > camas + colch ? "La noche más llena: agrega espacios con colchonetas" : maxN > camas ? "Las que no caben en habitaciones van en colchonetas" : "Alcanzan las habitaciones",
+        maxN > camas + colch ? "ring-2 ring-red-700" : "", { cifra: "faltan" }));
     $("confirmar-todas").textContent = sinConf.length === 1 ? "Confirmar la que falta" : sinConf.length ? "Confirmar las " + sinConf.length + " sin confirmar" : "Confirmar todas";
     $("confirmar-todas").disabled = !sinConf.length;
     $("confirmar-todas").classList.toggle("opacity-50", !sinConf.length);
@@ -154,12 +165,12 @@
 
   function pintarNoches() {
     const caja = $("noches"); caja.textContent = "";
-    const camas = camasTotal();
+    const camas = camasTotal() + colchonetasTotal();
     NOCHES.forEach((n) => {
       const b = boton(nocheCorta(n) + " · " + asignadasLaNoche(n) + "/" + necesitan(n), "px-3 py-1.5 rounded-lg text-sm font-semibold border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 "
         + (n === noche ? "bg-brand-800 text-white border-brand-800 dark:bg-accent-500 dark:text-brand-900 dark:border-accent-500" : "metro-boton border-brand-300 dark:border-brand-600"), () => { noche = n; pintar(); }, { noche: n });
       b.setAttribute("aria-pressed", n === noche ? "true" : "false");
-      b.setAttribute("aria-label", "Noche del " + nocheLarga(n) + ": " + asignadasLaNoche(n) + " asignadas de " + necesitan(n) + " que se hospedan; " + camas + " camas");
+      b.setAttribute("aria-label", "Noche del " + nocheLarga(n) + ": " + asignadasLaNoche(n) + " asignadas de " + necesitan(n) + " que se hospedan; " + camas + " lugares");
       caja.append(b);
     });
   }
@@ -254,6 +265,35 @@
     ley.append(el("span", "", "M mujeres · H hombres · X mixta (esa noche)"));
   }
 
+  // ---------------------------------------------------------------- las colchonetas fuera de las habitaciones
+  function pintarEspacios() {
+    const caja = $("espacios"); caja.textContent = "";
+    const lista = zonas().sort((a, b) => a.orden - b.orden);
+    if (!lista.length) { caja.append(el("p", "text-sm text-brand-600 dark:text-brand-300", "Todavía no hay espacios con colchonetas.")); return; }
+    lista.forEach((c) => {
+      const n = ocupadasLaNoche(c.numero, noche), gente = enCuarto(c.numero);
+      const todasConf = gente.length > 0 && gente.every((p) => p.confirmada_en);
+      const sx = sexoDelCuarto(c.numero);
+      const b = boton("", "text-left rounded-xl border-2 p-3 focus:outline-none focus-visible:ring-4 focus-visible:ring-accent-400 " + (abierto === c.numero ? "border-accent-500" : "border-brand-300 dark:border-brand-600"),
+        () => { abierto = abierto === c.numero ? null : c.numero; pintar(); if (abierto) $("cuarto").focus(); }, { cuarto: c.numero, nivel: nivel(c) });
+      // Fondo claro fijo (también en modo oscuro): el texto oscuro encima pasa de 10:1.
+      b.style.background = COLOR[nivel(c)]; b.style.color = "#1a1a1a";
+      b.setAttribute("aria-pressed", abierto === c.numero ? "true" : "false");
+      b.setAttribute("aria-label", "Colchonetas en " + c.nombre + ": " + (c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta"));
+      b.append(el("span", "block font-bold", c.nombre), el("span", "block text-sm", (c.se_presta ? n + "/" + c.capacidad + " esta noche" + (todasConf ? " ✓" : "") : "no se presta") + (sx ? " · " + sx : "")));
+      const barra = el("span", "block h-3 rounded mt-2 bg-white border border-brand-700 overflow-hidden");
+      const lleno = el("span", "block h-full"); lleno.style.width = Math.min(100, c.capacidad ? Math.round(100 * n / c.capacidad) : 0) + "%"; lleno.style.background = "#1d4ed8";
+      barra.append(lleno); b.append(barra);
+      caja.append(b);
+    });
+  }
+  $("espacio-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const nombre = $("espacio-nombre").value.trim(), cap = Number($("espacio-capacidad").value);
+    const num = await llamar("metropolitano_albergue_espacio_crear", { p_nombre: nombre, p_capacidad: cap }, "Se agregó el espacio «" + nombre + "».");
+    if (num) { $("espacio-nombre").value = ""; $("espacio-capacidad").value = ""; }
+  });
+
   // ---------------------------------------------------------------- una habitación
   function filaPersona(p, extra) {
     const li = el("li", "border border-brand-200 dark:border-brand-700 rounded-lg p-2 flex flex-wrap items-center gap-2");
@@ -275,21 +315,31 @@
     caja.classList.toggle("hidden", !c);
     if (!c) return;
     const cab = el("div", "flex flex-wrap items-start justify-between gap-2 mb-2");
-    const t = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white", "Habitación " + c.numero); t.id = "cuarto-titulo";
+    const zona = esZona(c);
+    const t = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white", zona ? "Colchonetas: " + c.nombre : "Habitación " + c.numero); t.id = "cuarto-titulo";
     cab.append(t, boton("Cerrar", BOTON_SUAVE, () => { abierto = null; pintar(); }));
     caja.append(cab);
-    caja.append(el("p", "text-sm mb-3", (c.piso === 3 ? "3.er piso" : "4.º piso") + " · " + c.camas + (c.area ? " · " + c.area + " m²" : "") + " · capacidad " + c.capacidad
+    caja.append(el("p", "text-sm mb-3", (zona ? "Fuera de las habitaciones (" + c.numero + ")" : (c.piso === 3 ? "3.er piso" : "4.º piso") + " · " + c.camas + (c.area ? " · " + c.area + " m²" : "")) + " · capacidad " + c.capacidad
       + (c.se_presta ? "" : " · no se presta") + " · la noche del " + nocheLarga(noche) + ": " + ocupadasLaNoche(c.numero, noche) + " de " + c.capacidad));
 
     // Capacidad y si se presta.
     const f = el("form", "flex flex-wrap items-end gap-3 mb-3");
     const lc = el("label", "text-xs font-semibold", "Capacidad");
-    const cap = el("input", "block w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm"); cap.type = "number"; cap.min = "0"; cap.max = "20"; cap.value = c.capacidad; cap.id = "cuarto-capacidad";
+    const cap = el("input", "block w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm"); cap.type = "number"; cap.min = "0"; cap.max = zona ? "400" : "20"; cap.value = c.capacidad; cap.id = "cuarto-capacidad";
     lc.append(cap);
     const lp = el("label", "flex items-center gap-2 text-sm"); const pr = el("input"); pr.type = "checkbox"; pr.checked = c.se_presta; pr.id = "cuarto-presta"; lp.append(pr, document.createTextNode("Se presta"));
-    const g = el("button", BOTON, "Guardar la habitación"); g.type = "submit";
+    const g = el("button", BOTON, zona ? "Guardar el espacio" : "Guardar la habitación"); g.type = "submit";
     f.append(lc, lp, g);
-    f.addEventListener("submit", (ev) => { ev.preventDefault(); llamar("metropolitano_albergue_cuarto", { p_numero: c.numero, p_capacidad: Number(cap.value), p_se_presta: pr.checked }, "Se guardó la habitación " + c.numero + "."); });
+    f.addEventListener("submit", (ev) => { ev.preventDefault(); llamar("metropolitano_albergue_cuarto", { p_numero: c.numero, p_capacidad: Number(cap.value), p_se_presta: pr.checked }, "Se guardó " + (zona ? "«" + c.nombre + "»" : "la habitación " + c.numero) + "."); });
+    // Un espacio con colchonetas vacío se puede quitar (las habitaciones no).
+    if (zona && !enCuarto(c.numero).length) {
+      f.append(boton("Quitar este espacio", BOTON_SUAVE, async () => {
+        if (!(await window.Avisos.confirmar("Se quita el espacio «" + c.nombre + "».", { aceptar: "Quitarlo" }))) return;
+        const hecho = "Se quitó «" + c.nombre + "».";
+        abierto = null;
+        await llamar("metropolitano_albergue_espacio_quitar", { p_numero: c.numero }, hecho);
+      }));
+    }
     caja.append(f);
 
     const gente = enCuarto(c.numero).sort((a, b) => a.desde.localeCompare(b.desde));
@@ -301,10 +351,10 @@
       if (!duerme(p, noche)) li.append(el("span", "text-xs", "(no duerme esta noche)"));
       li.append(p.confirmada_en
         ? boton("Deshacer la confirmación", BOTON_SUAVE, () => confirmar([p], false, p.nombre + " quedó sin confirmar."))
-        : boton("Confirmar", BOTON, () => confirmar([p], true, "Se confirmó a " + p.nombre + " en la " + c.numero + ".")));
+        : boton("Confirmar", BOTON, () => confirmar([p], true, "Se confirmó a " + p.nombre + " en " + lugar(c.numero) + ".")));
       li.append(boton("Sacar", BOTON_SUAVE, async () => {
-        if (p.confirmada_en && !(await window.Avisos.confirmar(p.nombre + " ya tiene confirmada la " + c.numero + " y la ve en «Mi inscripción». ¿Sacarla de todos modos?", { aceptar: "Sacarla" }))) return;
-        asignar(p, null, "Se sacó a " + p.nombre + " de la " + c.numero + ".");
+        if (p.confirmada_en && !(await window.Avisos.confirmar(p.nombre + " ya tiene confirmado su lugar en " + lugar(c.numero) + " y lo ve en «Mi inscripción». ¿Sacarla de todos modos?", { aceptar: "Sacarla" }))) return;
+        asignar(p, null, "Se sacó a " + p.nombre + " de " + lugar(c.numero) + ".");
       }));
     })));
     caja.append(ul);
@@ -323,7 +373,7 @@
       fa.addEventListener("submit", (ev) => {
         ev.preventDefault();
         const p = personas.find((x) => clave(x) === sel.value);
-        if (p) asignar(p, c.numero, p.nombre + " quedó en la " + c.numero + " (sin confirmar).");
+        if (p) asignar(p, c.numero, p.nombre + " quedó en " + lugar(c.numero) + " (sin confirmar).");
       });
       caja.append(fa);
     }
@@ -344,6 +394,19 @@
       });
       sel.append(og);
     });
+    const zs = zonas().filter((c) => c.se_presta);
+    if (zs.length) {
+      const og = document.createElement("optgroup"); og.label = "Colchonetas fuera de las habitaciones";
+      zs.forEach((c) => {
+        const ok = cabe(c, p);
+        const libres = Math.min(...nochesDe(p).map((n) => c.capacidad - ocupadasLaNoche(c.numero, n, clave(p))));
+        const o = new Option(c.nombre + " · " + (ok ? libres + " libre" + (libres === 1 ? "" : "s") : "lleno alguna noche") + (sexoDelCuarto(c.numero) ? " · " + sexoDelCuarto(c.numero) : ""), c.numero);
+        o.disabled = !ok;
+        if (conCompas && libres < conCompas) o.textContent += " (no caben todos)";
+        og.append(o);
+      });
+      sel.append(og);
+    }
   }
 
   function pintarPendientes() {
@@ -374,7 +437,7 @@
           const { error } = await window.sb.rpc("metropolitano_albergue_asignar", { p_inscripcion: x.inscripcion, p_persona: x.persona, p_cuarto: sel.value });
           if (error) { window.Avisos.avisar(x.nombre + ": " + error.message, { tipo: "error" }); break; }
         }
-        $("estado").textContent = (todos.length > 1 ? todos.length + " personas quedaron" : p.nombre + " quedó") + " en la " + sel.value + " (sin confirmar).";
+        $("estado").textContent = (todos.length > 1 ? todos.length + " personas quedaron" : p.nombre + " quedó") + " en " + lugar(sel.value) + " (sin confirmar).";
         await cargar();
       }));
     })));
@@ -387,7 +450,7 @@
     if (!lista.length) { ul.append(el("li", "text-sm text-brand-600 dark:text-brand-300", "Nadie asignado todavía.")); return; }
     lista.forEach((p) => ul.append(filaPersona(p, (li) => {
       li.classList.add("bg-white", "dark:bg-brand-900");
-      li.insertBefore(el("span", "font-bold text-lg w-14", p.cuarto), li.firstChild);
+      li.insertBefore(el("span", "font-bold " + (esZona(cuartoDe(p.cuarto)) ? "text-sm w-28" : "text-lg w-14"), corto(p.cuarto)), li.firstChild);
       li.append(el("span", "text-xs font-semibold " + (p.confirmada_en ? "text-green-800 dark:text-green-300" : "text-amber-800 dark:text-amber-300"),
         p.confirmada_en ? "✓ Confirmada el " + window.HoraCR.fechaHora(p.confirmada_en) : "Sin confirmar"));
       const sel = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
@@ -396,8 +459,8 @@
       sel.value = p.cuarto;
       sel.addEventListener("change", async () => {
         if (!sel.value || sel.value === p.cuarto) return;
-        if (p.confirmada_en && !(await window.Avisos.confirmar(p.nombre + " ya tiene confirmada la " + p.cuarto + ". Al moverla a la " + sel.value + " queda sin confirmar hasta que la vuelvas a confirmar.", { aceptar: "Moverla" }))) { sel.value = p.cuarto; return; }
-        asignar(p, sel.value, p.nombre + " pasó a la " + sel.value + " (sin confirmar).");
+        if (p.confirmada_en && !(await window.Avisos.confirmar(p.nombre + " ya tiene confirmado su lugar en " + lugar(p.cuarto) + ". Al moverla a " + lugar(sel.value) + " queda sin confirmar hasta que la vuelvas a confirmar.", { aceptar: "Moverla" }))) { sel.value = p.cuarto; return; }
+        asignar(p, sel.value, p.nombre + " pasó a " + lugar(sel.value) + " (sin confirmar).");
       });
       li.append(sel);
       li.append(p.confirmada_en

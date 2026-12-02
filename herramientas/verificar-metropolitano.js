@@ -1475,13 +1475,13 @@ const FILAS_FIDE = [
       const ma = await ctx.newPage();
       const conCuarto = JSON.parse(JSON.stringify(mia));
       conCuarto.personas[0].acompanantes = 1;
-      conCuarto.personas[0].albergue = [{ persona: 0, cuarto: "315", piso: 3 }, { persona: 1, cuarto: "401", piso: 4 }];
+      conCuarto.personas[0].albergue = [{ persona: 0, cuarto: "315", piso: 3, tipo: "habitacion", nombre: null }, { persona: 1, cuarto: "C1", piso: null, tipo: "colchonetas", nombre: "Salón de prensa" }];
       await ma.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(conCuarto) }));
       await ma.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
       await ma.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
       const txt = (await ma.locator("[data-albergue]").textContent()) || "";
-      cierto("con la habitación confirmada, la dice (la suya y la del acompañante)", await ma.locator("[data-albergue]").isVisible()
-        && /Ana Mora Solis: habitación 315 \(3\.er piso/.test(txt) && /Acompañante 1: habitación 401 \(4\.º piso/.test(txt), txt);
+      cierto("con su lugar confirmado, lo dice (la habitación de ella y la colchoneta del acompañante)", await ma.locator("[data-albergue]").isVisible()
+        && /Ana Mora Solis: habitación 315 \(3\.er piso/.test(txt) && /Acompañante 1: colchoneta en «Salón de prensa»/.test(txt), txt);
       await ma.close();
     }
     {
