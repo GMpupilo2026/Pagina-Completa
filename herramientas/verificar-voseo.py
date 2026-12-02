@@ -232,7 +232,9 @@ def archivos():
             and f != os.path.join("js", "centroamericano-frases.js")
             # Y la del Metropolitano, por lo mismo.
             and f != os.path.join("js", "metropolitano-fr.js")
-            and f != os.path.join("js", "inscripcion-metropolitano-fr.js")]
+            and f != os.path.join("js", "inscripcion-metropolitano-fr.js")
+            # El menú de Angie trae su francés en el mismo archivo («glacé», «vos repas»).
+            and f != os.path.join("js", "metropolitano-alimentacion.js")]
 
 def hallazgos(ruta):
     """Devuelve [(palabra, contexto)] del voseo que quede en el archivo."""

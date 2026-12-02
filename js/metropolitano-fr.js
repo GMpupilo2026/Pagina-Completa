@@ -219,7 +219,7 @@ window.MetropolitanoFR = {
         "Les GM, MI et GMF ne paient pas d’inscription (pas même pour le blitz) et sont logés et nourris.",
         "En colones, à ₡" + R.TIPO_CAMBIO + " par dollar. Les frais de virement ou de PayPal sont à la charge de la personne qui s’inscrit.",
         "Avec une facture électronique, on ajoute 13 % de TVA, à la charge de la personne qui s’inscrit.",
-        "Les entraîneurs, accompagnateurs et chefs de délégation s’inscrivent gratuitement ; l’hébergement et les repas se demandent dans l’inscription et l’organisation en confirme le prix.",
+        "Les entraîneurs, accompagnateurs et chefs de délégation s’inscrivent gratuitement ; l’hébergement se demande dans l’inscription et l’organisation en confirme le prix. Les repas sont proposés à part par Angie : on commande et on paie directement auprès d’elle.",
       ],
       moneda: { CRC: " (colones)", USD: " (dollars)" } },
     metodos: { colones: "Virement en colones (BCR)", dolares: "Virement en dollars (BCR)", paypal: "PayPal", sinpe: "SINPE Móvil" },
