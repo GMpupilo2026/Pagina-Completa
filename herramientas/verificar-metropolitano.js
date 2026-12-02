@@ -1469,6 +1469,21 @@ const FILAS_FIDE = [
     await mi.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
     igual("el enlace se lee del # (no viaja en la dirección)", leidoMi, { p_token: TOK });
     cierto("a la inscripción de una persona no se le ofrece agregar a nadie", !(await mi.locator("#agregar-caja").evaluate((x) => x.checkVisibility())));
+    // La habitación del albergue: solo la confirmada llega (metropolitano_mi_inscripcion la filtra).
+    cierto("sin habitación confirmada, «Mi inscripción» no dice ninguna", (await mi.locator("[data-albergue]").count()) === 0);
+    {
+      const ma = await ctx.newPage();
+      const conCuarto = JSON.parse(JSON.stringify(mia));
+      conCuarto.personas[0].acompanantes = 1;
+      conCuarto.personas[0].albergue = [{ persona: 0, cuarto: "315", piso: 3, tipo: "habitacion", nombre: null }, { persona: 1, cuarto: "C1", piso: null, tipo: "colchonetas", nombre: "Salón de prensa" }];
+      await ma.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(conCuarto) }));
+      await ma.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await ma.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      const txt = (await ma.locator("[data-albergue]").textContent()) || "";
+      cierto("con su lugar confirmado, lo dice (la habitación de ella y la colchoneta del acompañante)", await ma.locator("[data-albergue]").isVisible()
+        && /Ana Mora Solis: habitación 315 \(3\.er piso/.test(txt) && /Acompañante 1: colchoneta en «Salón de prensa»/.test(txt), txt);
+      await ma.close();
+    }
     {
       const mg = await ctx.newPage();
       await mg.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, mia, { grupo: true, delegacion: "Club Ajedrez Heredia",

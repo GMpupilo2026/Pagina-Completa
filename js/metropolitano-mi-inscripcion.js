@@ -107,6 +107,20 @@
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Hospedaje en el Estadio Nacional" + (x.acompanantes ? " (con " + x.acompanantes + (x.acompanantes === 1 ? " acompañante)" : " acompañantes)") : "");
       c.append(t, gh);
     }
+    // La habitación en el albergue: solo la que la organización ya confirmó
+    // (metropolitano-albergue.html). Persona 0 es quien se inscribió; 1, 2… sus acompañantes.
+    if (Array.isArray(x.albergue) && x.albergue.length) {
+      const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Dónde duerme en el albergue";
+      const ul = document.createElement("ul"); ul.className = "text-sm list-disc pl-5"; ul.dataset.albergue = "";
+      x.albergue.forEach((a) => {
+        const li = document.createElement("li");
+        // Una habitación del hotel deportivo, o una colchoneta en otro espacio del Estadio.
+        li.textContent = (a.persona === 0 ? x.nombre + " " + x.apellidos : "Acompañante " + a.persona) + ": "
+          + (a.tipo === "colchonetas" ? "colchoneta en «" + a.nombre + "»" : "habitación " + a.cuarto + " (" + (a.piso === 3 ? "3.er" : "4.º") + " piso de la gradería este)");
+        ul.append(li);
+      });
+      c.append(t, ul);
+    }
     // La alimentación (los titulados no la piden: se la da la organización).
     if (!x.titulado) {
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Alimentación";
