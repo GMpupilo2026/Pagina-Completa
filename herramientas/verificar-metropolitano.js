@@ -399,7 +399,15 @@ const FILAS_FIDE = [
     await p.click("#revisar");
     cierto("sin foto no avanza, y lo dice", /foto/.test(await p.textContent("#msg")));
     await t1.locator("[data-foto]").setInputFiles(FOTO);
-    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
+    // Pagó en dos partes: dos comprobantes; se elige uno de más y se quita.
+    await p.setInputFiles("#comprobante", [path.join(RAIZ, "img", "fca-logo.png"), path.join(RAIZ, "img", "logo-marca.png")]);
+    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "og-ajedrez-integral.jpg"));
+    cierto("se eligen varios comprobantes (de una vez o de a uno), se ven en la lista y el botón dice «Agregar otro comprobante»",
+      (await p.locator("#comprobante-lista [data-comprobante]").count()) === 3 && /Agregar otro comprobante/.test(await p.textContent("#comprobante-boton"))
+      && /3 de 10 comprobantes elegidos/.test(await p.textContent("#comprobante-estado")), await p.textContent("#comprobante-estado"));
+    await p.locator("#comprobante-lista [data-quitar-comprobante]").nth(2).click();
+    cierto("y uno se quita con su botón", (await p.locator("#comprobante-lista [data-comprobante]").count()) === 2);
+    await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
     await p.check("#acepta-reglamento"); await p.check("#acepta-datos");
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
@@ -427,8 +435,11 @@ const FILAS_FIDE = [
     cierto("y lleva a la página del torneo", await p.isVisible("#listo-pagina") && (await p.getAttribute("#listo-pagina", "href")) === "metropolitano-2026.html");
     cierto("al mandar, invita al grupo de WhatsApp del torneo y avisa que el correo puede llegar al spam", await p.isVisible("#listo-whatsapp")
       && (await p.getAttribute("#listo-whatsapp", "href")) === "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" && await p.isVisible("#listo-spam") && /spam/.test(await p.textContent("#listo-spam")));
-    igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
+    igual("se subieron la foto y los dos comprobantes, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante", "comprobante"]);
     const e1 = anotado.enviado, x1 = e1 && e1.personas[0];
+    cierto("el primero va en «comprobante» y el otro en «comprobantes_extra», ya subidos", e1 && /^comprobante\/.+\.jpg$/.test(e1.comprobante)
+      && Array.isArray(e1.comprobantes_extra) && e1.comprobantes_extra.length === 1 && /^comprobante\//.test(e1.comprobantes_extra[0]) && e1.comprobantes_extra[0] !== e1.comprobante,
+      e1 && JSON.stringify([e1.comprobante, e1.comprobantes_extra]));
     cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
     cierto("la casilla de las bases manda también la de las fotos, como pide la base", e1 && e1.acepta_reglamento === true && e1.acepta_imagen === true);
     cierto("lo que se manda es lo que se llenó", e1 && e1.modo === "individual" && e1.personas.length === 1 && x1.rol === "jugador" && x1.fide_id === "6400000" && x1.elo_estandar === 1950 && x1.titulo === "WCM"
@@ -1451,7 +1462,7 @@ const FILAS_FIDE = [
     /* ----- Corregir la inscripción con el enlace ----- */
     console.log("   Corregir la inscripción");
     const TOK = "ef".repeat(32);
-    const mia = { ok: true, grupo: false, delegacion: null, puede_corregir: true,
+    const mia = { ok: true, grupo: false, delegacion: null, puede_corregir: true, comprobantes: 1,
       pago: { estado: "rechazado", metodo: "sinpe", total: 45, nota: "El comprobante no se lee" },
       personas: [{ id: "22222222-2222-2222-2222-222222222222", codigo: "MET-0030", nombre: "Ana", apellidos: "Mora Solis", rol: "jugador", es_delegado: false, sexo: "f", torneos: ["B"], estado: "activa",
         correo: "ana@ejemplo.com", telefono: "+506 8888 1234", emergencia: { nombre: "Luis Mora", telefono: "88880000" }, origen: "fuera", titulado: false, viaje: { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "AV 123", traslado: true },
@@ -1491,13 +1502,17 @@ const FILAS_FIDE = [
     cierto("del parqueo se corrigen las dos placas, y los días se ven pero no se cambian", await mi.isVisible('[id$="-placa2"]')
       && /Días con el espacio apartado: .*26.*28.*escribe a metropolitano@fcacostarica\.com/.test(await mi.textContent("#personas")) && !(await mi.locator("[data-parqueo-dia]").count()));
     await mi.fill('[id$="-placa2"]', "mot-456");
-    await mi.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    cierto("dice cuántos comprobantes ya tiene la organización y que los nuevos se suman", /La organización tiene 1 comprobante de este pago/.test(await mi.textContent("#pago-comprobantes"))
+      && await mi.isVisible("#pago-comprobantes") && /los que ya mandaste se quedan/.test(await mi.textContent("#pago-nuevo")));
+    await mi.setInputFiles("#comprobante", [path.join(RAIZ, "img", "fca-logo.png"), path.join(RAIZ, "img", "logo-marca.png")]);
+    cierto("se eligen dos comprobantes y se ven en la lista", (await mi.locator("#comprobante-lista [data-comprobante]").count()) === 2 && /2 comprobantes elegidos/.test(await mi.textContent("#comprobante-estado")));
     await mi.click("#guardar");
     await mi.waitForFunction(() => /Listo: se guardaron los cambios/.test(document.getElementById("msg").textContent), null, { timeout: 10000 });
     const pc = corregido && corregido.p.personas[0];
     cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.medio === "avion" && pc.viaje.traslado === false
       && pc.placa === "BCD123" && pc.placa2 === "mot-456"
-      && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && /^comprobante\//.test(corregido.p.comprobante) && subidosMi.some((x) => /\/comprobante\//.test(x)), JSON.stringify(corregido));
+      && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && Array.isArray(corregido.p.comprobantes) && corregido.p.comprobantes.length === 2 && corregido.p.comprobantes.every((r) => /^comprobante\//.test(r))
+      && !("comprobante" in corregido.p) && subidosMi.filter((x) => /\/comprobante\//.test(x)).length === 2, JSON.stringify(corregido));
     cierto("y dice que el pago volvió a quedar por revisar", /volvió a quedar por revisar/.test(await mi.textContent("#msg")) && /por revisar/.test(await mi.textContent("#pago-estado")));
     igual("sin errores al corregir", miErr, []);
     const sinEnlace = await ctx.newPage();

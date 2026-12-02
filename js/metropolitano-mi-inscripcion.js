@@ -24,7 +24,7 @@
   const CAMPO = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2.5 text-sm text-brand-800 dark:text-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
   document.querySelectorAll("[data-campo]").forEach((x) => { x.className = CAMPO; });
   const token = (/[#&]t=([0-9a-f]{64})/.exec(location.hash) || [])[1] || "";
-  let datos = null, comprobante = null;
+  let datos = null, comprobantes = [];
   const fotos = new Map();   // id de la persona → { archivo, ruta }
 
   /* ---------- pedir el enlace ---------- */
@@ -181,6 +181,10 @@
     $("pago").className = "rounded-xl p-4 space-y-3 " + clase;
     $("pago-estado").textContent = texto + (Number(p.total) > 0 ? " Total: " + R.dinero(Number(p.total)) + (p.metodo && R.METODOS[p.metodo] ? " por " + R.METODOS[p.metodo].nombre : "") + "." : "")
       + (p.estado === "rechazado" && p.nota ? " El motivo: " + p.nota + "." : "");
+    // Cuántos comprobantes tiene ya la organización (los nuevos se suman, no reemplazan).
+    const nComp = Number(datos.comprobantes) || 0;
+    $("pago-comprobantes").classList.toggle("hidden", !nComp);
+    $("pago-comprobantes").textContent = nComp === 1 ? "La organización tiene 1 comprobante de este pago." : "La organización tiene " + nComp + " comprobantes de este pago.";
     $("pago-nuevo").classList.toggle("hidden", !datos.puede_corregir || !(p.estado === "rechazado" || p.estado === "por_revisar"));
     $("solo-ver").classList.toggle("hidden", !!datos.puede_corregir);
     $("guardar").classList.toggle("hidden", !datos.puede_corregir);
@@ -247,12 +251,33 @@
     x.ruta = ruta;
     return ruta;
   }
+  // Hasta 5 por vez (pedido del dueño, 2/12/2026: «permitir a las personas
+  // agregar varios comprobantes»). Se suman a los que ya tiene la organización.
+  const MAX_POR_VEZ = 5;
+  function pintarComprobantes() {
+    const ul = $("comprobante-lista"); ul.textContent = "";
+    comprobantes.forEach((c, i) => {
+      const li = document.createElement("li"); li.className = "flex flex-wrap items-center gap-2"; li.dataset.comprobante = "";
+      const s = document.createElement("span"); s.textContent = "📄 " + c.archivo.name; li.append(s);
+      const q = document.createElement("button"); q.type = "button"; q.textContent = "Quitar";
+      q.className = "text-xs underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+      q.setAttribute("aria-label", "Quitar el comprobante " + (i + 1) + ": " + c.archivo.name);
+      q.addEventListener("click", () => { comprobantes.splice(comprobantes.indexOf(c), 1); pintarComprobantes(); $("comprobante").focus(); });
+      li.append(q); ul.append(li);
+    });
+    $("comprobante-estado").textContent = comprobantes.length ? (comprobantes.length === 1 ? "1 comprobante elegido" : comprobantes.length + " comprobantes elegidos") + " (se suben al guardar)." : "";
+    $("comprobante").disabled = comprobantes.length >= MAX_POR_VEZ;
+  }
   $("comprobante").addEventListener("change", () => {
-    const a = $("comprobante").files[0]; $("comprobante").value = "";
-    if (!a) return;
-    if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { $("comprobante-estado").textContent = "«" + a.name + "» no sirve: sube una foto o un PDF."; return; }
-    comprobante = { archivo: a, ruta: null };
-    $("comprobante-estado").textContent = "Elegido: " + a.name + " (se sube al guardar).";
+    const elegidos = [...$("comprobante").files]; $("comprobante").value = "";
+    const malos = [];
+    for (const a of elegidos) {
+      if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { malos.push("«" + a.name + "» no sirve: sube una foto o un PDF."); continue; }
+      if (comprobantes.length >= MAX_POR_VEZ) { malos.push("Se pueden subir hasta " + MAX_POR_VEZ + " comprobantes a la vez."); break; }
+      comprobantes.push({ archivo: a, ruta: null });
+    }
+    pintarComprobantes();
+    if (malos.length) $("comprobante-estado").textContent = malos.join(" ");
   });
 
   let guardando = false;
@@ -278,17 +303,20 @@
         personas.push(x);
       }
       const cambio = { personas };
-      if (comprobante) {
-        msg.textContent = "Subiendo el comprobante…";
-        cambio.comprobante = await subir(comprobante, "comprobante");
+      if (comprobantes.length) {
+        cambio.comprobantes = [];
+        for (const [i, c] of comprobantes.entries()) {
+          msg.textContent = comprobantes.length > 1 ? "Subiendo el comprobante " + (i + 1) + " de " + comprobantes.length + "…" : "Subiendo el comprobante…";
+          cambio.comprobantes.push(await subir(c, "comprobante"));
+        }
         cambio.pago_referencia = $("referencia").value.trim(); cambio.pago_fecha = $("pago_fecha").value || null;
       }
       msg.textContent = "Guardando…";
       const { data, error } = await window.sb.rpc("metropolitano_corregir", { p_token: token, p: cambio });
       if (error || !data || !data.ok) throw new Error((data && data.error) || "No se pudo guardar. Revisa la conexión e intenta de nuevo.");
-      datos = data; fotos.clear(); comprobante = null;
+      datos = data; fotos.clear(); comprobantes = []; pintarComprobantes();
       pintar();
-      msg.className = "text-sm font-semibold"; msg.textContent = "✓ Listo: se guardaron los cambios" + (cambio.comprobante ? ". El pago volvió a quedar por revisar." : ".");
+      msg.className = "text-sm font-semibold"; msg.textContent = "✓ Listo: se guardaron los cambios" + (cambio.comprobantes ? ". El pago volvió a quedar por revisar." : ".");
     } catch (e) {
       msg.className = "text-sm text-red-700 dark:text-red-400"; msg.textContent = e.message || String(e);
     } finally {

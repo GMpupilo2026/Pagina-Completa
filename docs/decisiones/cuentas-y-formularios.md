@@ -1528,7 +1528,9 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   le copia del delegado la nacionalidad, el viaje, el hospedaje y las comidas,
   y la emergencia la atiende el delegado; todo se puede cambiar en su tarjeta.
   El correo y el teléfono de los integrantes son opcionales: se le escribe al
-  delegado. Hay un solo pago, por el total, con un solo comprobante.
+  delegado. Hay un solo pago, por el total; si se pagó en partes, se suben
+  todos los comprobantes (hasta 10; ver «Un envío puede tener varios
+  comprobantes»).
   - **Todo el grupo o nadie.** `metropolitano_inscribir()` recibe `personas`
     (una en la individual) y valida a cada una con
     `interno.metropolitano_persona()` antes de guardar a ninguna; si una falla,
@@ -2176,9 +2178,9 @@ deshacer una devolución cuyo número ya se reusó no pasa.
 - **Con él se corrige lo que no cambia el precio ni el torneo**
   (`metropolitano_corregir`): el correo y el teléfono, la emergencia, el viaje,
   las fechas del hospedaje (con las camas vueltas a contar) y de la
-  alimentación, la dieta, la foto del gafete, la placa, y se sube otro
-  comprobante (el pago vuelve a «por revisar» y se le vuelve a avisar). Todo o
-  nada. El nombre, el ID FIDE, el torneo y el rol, con la organización.
+  alimentación, la dieta, la foto del gafete, la placa, y se suben otros
+  comprobantes, hasta 5 por vez, que se SUMAN a los que ya había (el pago
+  vuelve a «por revisar» y se le vuelve a avisar). Todo o nada. El nombre, el ID FIDE, el torneo y el rol, con la organización.
 - **Sin el enlace**, se pide con el código MET-… y el correo de quien mandó el
   envío (`metropolitano_pedir_enlace`, con el freno de las solicitudes): la
   respuesta es la misma coincida o no, para no decir qué correos existen, y el
@@ -3664,6 +3666,25 @@ el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
   `js/metropolitano-comprobante.js`, una sola copia para las dos páginas; el
   .zip de tesorería trae todos («comprobante 1», «comprobante 2»…). La
   auditoría anota también `comprobantes_extra`.
+- **La persona también manda varios, y ninguno se pierde** (pedido del dueño,
+  2/12/2026: «que se muestren en el sistema todos los comprobantes adjuntos y
+  permitir a las personas agregar varios comprobantes»). En el formulario se
+  eligen hasta 10 (de una vez o de a uno, cada uno con «Quitar»): el primero va
+  en `comprobante` y los demás en `comprobantes_extra`, con `origen:
+  "formulario"` y `por` vacío (no hay cuenta). Con el enlace de «Mi
+  inscripción» se suben hasta 5 por vez y **se agregan** (`origen:
+  "correccion"`): antes el nuevo reemplazaba al anterior, y la organización
+  dejaba de ver el comprobante que había rechazado. La página dice cuántos
+  tiene ya la organización (`comprobantes` de `metropolitano_mi_inscripcion`).
+  Tesorería y la lista de inscritos dicen de dónde vino cada uno («mandado por
+  la persona al inscribirse / con su enlace»); esos solo los quita
+  administración. El Drive (`metropolitano-drive`) copia todos: «Comprobante
+  de pago», «Comprobante de pago 2»… Un comprobante que agrega tesorería a
+  mano no vuelve a mandar el envío al Drive; uno que manda la persona con su
+  enlace, sí. `verificar-metropolitano.js` y
+  `verificar-metropolitano-tesoreria.js` lo prueban; en la base se probó,
+  dentro de una transacción que se deshizo, que se rechaza uno que no existe,
+  uno repetido y uno nuevo sobre un pago ya verificado.
 - **El .zip trae los días de parqueo** (pedido del dueño, 29/11/2026): además de
   los comprobantes, va «Parqueo - días pagados.txt», con una línea por cada
   persona con parqueo de los envíos que se ven: su código, el del envío, qué
