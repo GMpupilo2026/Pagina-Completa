@@ -102,7 +102,17 @@ window.__llamadas = [];
       signOut: () => Promise.resolve({ error: null }),
     },
     from: (n) => tabla(n),
-    functions: { invoke: (n, o) => { window.__llamadas.push({ fn: n, body: o && o.body }); return Promise.resolve({ data: { enviados: 1 }, error: null }); } },
+    functions: { invoke: (n, o) => {
+      window.__llamadas.push({ fn: n, body: o && o.body });
+      // examen-mate: lo que contestaría el servidor, en orden, por acción.
+      if (n === "examen-mate" && OPTS.mate) {
+        const cola = OPTS.mate[o.body.accion] || [];
+        const r = cola.shift() || cola.ultimo;
+        cola.ultimo = r;
+        return Promise.resolve({ data: JSON.parse(JSON.stringify(r)), error: null });
+      }
+      return Promise.resolve({ data: { enviados: 1 }, error: null });
+    } },
     rpc: function (nombre, args) {
       window.__llamadas.push({ rpc: nombre, args: args });
       if (nombre === "diagnostico_items_para_examen") {
@@ -1084,6 +1094,54 @@ async function main() {
 
       await ctx.close();
     }
+  }
+
+  // ---------- Los finales de rango: 3 intentos, y el reloj del examen se corre ----------
+  /* La base decide el intento (mate_finalizar); la página solo tiene que
+     notarlo: decir cómo terminó el anterior, volver a la posición inicial,
+     correr el reloj del examen al nuevo termina_at y, al tercer fallo, decir
+     que el final era obligatorio. Sin esto, el alumno ve el tablero volver
+     al principio sin saber por qué, o un reloj que no coincide con el de la
+     base. */
+  {
+    const FEN = "8/8/8/4k3/8/8/8/4K2Q w - - 0 1";
+    const exMate = Object.assign({}, EXAMEN, {
+      items: [{ id: "it-m", orden: 0, tipo: "mate", area: "finales", peso: 2,
+        visible: { enunciado: "Da mate con la dama y el rey en menos de 2 minutos.", fen: FEN } }],
+      respondidas: [],
+    });
+    const lejos = new Date(Date.now() + 20 * 60000).toISOString();
+    const base = { fen: FEN, final: "q", segundos: 120, restantes: 120, terminado: false, intentos: 3, posiciones: [], jugadas: [] };
+    const mate = {
+      estado: [Object.assign({}, base, { intento: 1 })],
+      jugar: [
+        Object.assign({}, base, { intento: 2, anterior: "tablas", termina_at: lejos, mia: { from: "h1", to: "h5", san: "Qh5+" }, rival: null }),
+        Object.assign({}, base, { intento: 3, terminado: true, resultado: "tablas", mia: { from: "h1", to: "h5", san: "Qh5+" }, rival: null }),
+      ],
+    };
+    const ctx = await contexto(navegador, clienteFalso(ALUMNA, exMate, { mate }));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/examen.html?id=ex-1`, { waitUntil: "networkidle" });
+    await p.waitForSelector("#antesala:not(.hidden)", { timeout: 10000 });
+    await p.click("#empezar-btn");
+    await p.waitForFunction(() => /3 intentos/.test(document.getElementById("q-pista").textContent), { timeout: 10000 });
+    ok(/obligatorio ganarlo: tienes 3 intentos/.test(await p.textContent("#q-pista")), "el final no avisa que es obligatorio y que tiene 3 intentos");
+    await p.click("#q-board button[data-square='h1']");
+    await p.click("#q-board button[data-square='h5']");
+    await p.waitForFunction(() => /Intento 2 de 3/.test(document.getElementById("q-pista").textContent), { timeout: 5000 })
+      .catch(() => {});
+    const pista2 = await p.textContent("#q-pista");
+    ok(/quedó en tablas/.test(pista2) && /Intento 2 de 3/.test(pista2), "al perder con intentos de sobra no dice cómo terminó ni en qué intento va: " + pista2);
+    const reloj = await p.textContent("#reloj");
+    ok(/^(19|20):/.test(reloj), "el reloj del examen no se corrió al nuevo fin que dio la base: " + reloj);
+    ok(await p.evaluate(() => document.getElementById("responder-btn").disabled), "con otro intento por jugar ya deja pasar a la siguiente");
+    await p.click("#q-board button[data-square='h1']");
+    await p.click("#q-board button[data-square='h5']");
+    await p.waitForFunction(() => /Responde para pasar/.test(document.getElementById("q-pista").textContent), { timeout: 5000 })
+      .catch(() => {});
+    const pista3 = await p.textContent("#q-pista");
+    ok(/Se acabaron tus 3 intentos/.test(pista3) && /el examen no se aprueba/.test(pista3), "al tercer fallo no dice que el final era obligatorio: " + pista3);
+    await ctx.close();
   }
 
   await navegador.close();

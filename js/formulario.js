@@ -71,25 +71,36 @@ function pintarCampo(c, i) {
                 </label>`).join("")}
         </fieldset>`;
     } else if (c.tipo === "si_no") {
-        control = `<label class="flex items-center gap-2 text-sm text-brand-700 dark:text-brand-200">
-            <input type="checkbox" id="${idHtml}" class="rounded border-brand-300 text-accent-500 focus:ring-accent-400">
-            Sí
-        </label>`;
+        // Dos botones de radio, Sí y No. Antes era UNA casilla «Sí»: sin
+        // marcar contaba como «sin contestar», y en una pregunta obligatoria
+        // nadie podía responder que no (ni mandar el formulario sin mentir).
+        control = `<div class="flex flex-wrap gap-x-6 gap-y-1.5">
+            ${[["si", "Sí"], ["no", "No"]].map(([v, t]) => `
+                <label class="flex items-center gap-2 text-sm text-brand-700 dark:text-brand-200">
+                    <input type="radio" name="${idHtml}" value="${v}" class="border-brand-300 text-accent-500 focus:ring-accent-400">
+                    ${t}
+                </label>`).join("")}
+        </div>`;
     } else {
         control = `<input type="${TIPO_INPUT[c.tipo] || "text"}" id="${idHtml}" maxlength="2000" class="${clasesEntrada}">`;
     }
 
     // Un <fieldset> se rotula con <legend>, no con <label for>: un label
     // apuntando a un grupo no lo anuncia bien ningún lector de pantalla.
-    const rotulo = c.tipo === "varias"
+    const enGrupo = c.tipo === "varias" || c.tipo === "si_no";
+    const rotulo = enGrupo
         ? `<legend class="block text-sm font-semibold text-brand-700 dark:text-brand-200 mb-1">${escapar(c.etiqueta)}${marca}</legend>`
         : `<label for="${idHtml}" class="block text-sm font-semibold text-brand-700 dark:text-brand-200 mb-1">${escapar(c.etiqueta)}${marca}</label>`;
     const ayuda = c.ayuda ? `<p class="text-xs text-brand-450 dark:text-brand-350 mb-1.5">${escapar(c.ayuda)}</p>` : "";
 
-    caja.innerHTML = c.tipo === "varias"
-        ? control.replace('<fieldset id="' + idHtml + '" class="space-y-1.5">',
-                          '<fieldset id="' + idHtml + '" class="space-y-1.5">' + rotulo + ayuda)
-        : rotulo + ayuda + control;
+    if (c.tipo === "varias") {
+        caja.innerHTML = control.replace('<fieldset id="' + idHtml + '" class="space-y-1.5">',
+                                         '<fieldset id="' + idHtml + '" class="space-y-1.5">' + rotulo + ayuda);
+    } else if (c.tipo === "si_no") {
+        caja.innerHTML = `<fieldset id="${idHtml}">${rotulo}${ayuda}${control}</fieldset>`;
+    } else {
+        caja.innerHTML = rotulo + ayuda + control;
+    }
     return caja;
 }
 
@@ -99,7 +110,10 @@ function leerCampo(c, i) {
     if (c.tipo === "varias") {
         return [...el.querySelectorAll("input:checked")].map((x) => x.value);
     }
-    if (c.tipo === "si_no") return el.checked;
+    if (c.tipo === "si_no") {
+        const marcado = el.querySelector("input:checked");
+        return marcado ? marcado.value === "si" : null;
+    }
     if (esAdjunto(c)) return selectores[c.id] && selectores[c.id].cantidad() ? ["pendiente"] : [];
     if (esPrueba(c)) return pruebas[c.id].leer();
     if (c.tipo === "numero") {
@@ -110,7 +124,8 @@ function leerCampo(c, i) {
 }
 
 function vacio(v) {
-    return v === null || v === undefined || v === "" || v === false
+    // false NO es vacío: es un «No» contestado en una pregunta Sí o no.
+    return v === null || v === undefined || v === ""
         || (Array.isArray(v) && !v.length) || (typeof v === "number" && !Number.isFinite(v));
 }
 
@@ -136,7 +151,8 @@ document.getElementById("formulario").addEventListener("submit", async (e) => {
             msg.textContent = "Falta llenar: " + c.etiqueta;
             msg.className = "text-sm text-red-600 dark:text-red-400";
             const el = document.getElementById("campo-" + i);
-            if (el && el.focus) el.focus();
+            const foco = el && el.matches("fieldset") ? el.querySelector("input") : el;
+            if (foco && foco.focus) foco.focus();
             return;
         }
         if (!vacio(v) && !esAdjunto(c)) respuestas[c.id] = v;

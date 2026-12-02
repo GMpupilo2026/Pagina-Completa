@@ -1,0 +1,20 @@
+{
+ "fecha": "2026-11-13",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 39,
+   "titulo": "Las piezas en el aire: la dama de e4",
+   "fen": "3r1rk1/pp3pp1/2ppb2p/8/P3q3/1B1R2RP/1PQ2PP1/6K1 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas, con dos peones de menos. La dama negra de e4 no tiene defensa: torre captura en g7 con jaque y, si el rey captura, torre de d3 a g3 con jaque destapando la dama de c2. Luego hay que ir comiendo peones y coronar."
+  },
+  {
+   "seg": 3911,
+   "titulo": "Tarea: después de rey captura en g7",
+   "fen": "3r1r2/pp3pk1/2ppb2p/8/P3q3/1B1R3P/1PQ2PP1/6K1 w - - 0 2",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas. Torre a g3 con jaque, comerse la dama, cuidar que no caiga el alfil de b3, ir comiendo peones y coronar el peón de a (o el de b)."
+  }
+ ]
+}

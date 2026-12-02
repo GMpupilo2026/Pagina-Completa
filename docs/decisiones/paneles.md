@@ -5239,9 +5239,24 @@ pantalla contara por su lado, el asesor vería una cifra y administración otra.
   tramos sin clase (ver «Lo que no es clase no se le exige a nadie»),
   sumando las partes si la sesión quedó en varias, por la duración de la
   sesión.
-- **Cada sesión cuenta, como mucho, lo que dura**: clase + grabación, con
-  tope. Quien estuvo 3 h y ve una hora de la grabación queda en 4 h; no hay
-  manera de pasar de las 30.
+- **El tiempo en clase cuenta entero, aunque la sesión se alargue**; la
+  grabación solo repone hasta lo que dura la sesión. Una sesión en línea
+  cuenta `greatest(min_clase, least(duracion_min, min_clase + min_grabacion))`:
+  quien estuvo 3 h y ve una hora de la grabación queda en 4 h, y quien se
+  quedó 3 h 55 min en una sesión de 3 h que se alargó tiene 3 h 55 min. Ver
+  la grabación no pasa nunca de lo programado: nadie «cumple» sin estar.
+
+  Hasta el 27/11/2026 cada sesión contaba, como mucho, lo programado
+  (`duracion_min`). El dueño pidió quitar ese tope para los asesores: la
+  Sesión VI estaba programada de 8:00 a 11:00 y la clase siguió hasta las
+  12:03 (la II y la V también se pasaron unos minutos), y a quien se quedó no
+  se le contaba la hora de más. Migración
+  `20261127150122_taller_horas_tiempo_real`: con los datos de ese día, 5
+  sesiones-persona pasaron de lo programado (la de más, 3 h 55 min en la VI).
+  La sesión que vale completa por asistencia cuenta lo programado o, si
+  estuvo más, lo que estuvo. Las pantallas ya no recortan nada: suman
+  `min_contados` tal cual, y una sesión alargada dice «4 h 30 min
+  (programada de 4 h)» y que se alargó. El total puede pasar de la meta.
 - **La sesión que vale completa con asistencia** se marca en la base, no en
   el código: `horario_clases.asistencia_cuenta_completa` (hoy solo la IV). Lo
   que cuenta es tener la asistencia de esa clase (`class_attendance`), como
@@ -5297,14 +5312,45 @@ presencial pasa a contar 480 min; aprobada ya no se reenvía (22023); en
 
 **Al tocar esto, correr `node herramientas/verificar-horas-taller.js`**: lee
 la migración (la RLS, sin política de escritura, la bitácora, el bucket
-privado y la carpeta como texto, los permisos con `coalesce`, el tope por
-sesión y la presencial solo con la práctica aprobada) y en el navegador arma
+privado y la carpeta como texto, los permisos con `coalesce`, en la última
+definición el tiempo en clase sin tope y la grabación hasta lo programado, y la presencial solo con la práctica aprobada) y en el navegador arma
 la tarjeta con filas de ejemplo: lo que lleva y lo que falta escritos, la
 barra con su valor, la sesión que se repone con la grabación, la que vale por
 asistencia, el título del profe como texto, subir la práctica (cerrada,
-abierta, sin archivos, enviada), devuelta con su nota, aprobada, el tope, el
+abierta, sin archivos, enviada), devuelta con su nota, aprobada, la sesión
+alargada (cuenta más de lo programado y lo dice), el
 contraste en claro y en oscuro y el celular. Se rompieron a propósito el
 tope y el `aria-expanded`, y saltaron.
+
+### El 26/11: el recorte a una hora de la presencia, y cómo se deshizo
+
+El 26/11/2026 a las 2:27 p. m. se corrió a mano en la base (por la conexión
+MCP, no desde el sitio) una «limpieza» de `class_presence_log`: a cada alumno
+con algún tramo que terminaba después del cierre de la clase le dejó TODOS
+sus tramos de esa clase en «la primera entrada + 60 minutos». Lo hizo con
+`session_replication_role = replica`, así que `proteger_tiempos_de_presencia`
+no lo frenó, y no guardó los valores de antes. Cambió 438 filas de
+septiembre a noviembre, ninguna quedó en más de 1 h, y a los asesores les
+bajó las horas del taller sin que nada diera error: un asesor que había
+estado las 4 h de la Sesión II pasó a «1 h de 4 h».
+
+- **No hacía falta**: un tramo que se pasa del cierre ya no suma nada de más,
+  porque `taller_horas_de()` y los informes lo recortan a lo que la clase
+  estuvo abierta. Recortarlo en la tabla solo borra tiempo de verdad.
+- **Cómo se encontró**: filas de exactamente 1:00:00, todas con el mismo
+  `xmin`, y la consulta en los registros de Postgres de ese día.
+- **Cómo se deshizo (27/11, solo asesores)**: «Restore to new project» con el
+  respaldo diario del 26/11 a las 07:35 UTC (el proyecto no tiene PITR), y de
+  ahí la hora de salida original de las 129 filas de asesores en las clases
+  del taller. Primero se simuló en un bloque revertido (26 asesores, de 0 a
+  +9 h; nadie pasa de lo que dura cada sesión), se comprobó con una huella
+  `md5` que los valores eran idénticos en las dos bases, y se aplicó solo a
+  las filas que seguían como las dejó el recorte. Las grabaciones vistas no
+  se tocaron (`grabaciones_vistas` es otra tabla). Las otras 309 filas, de
+  alumnos fuera del taller, quedaron como están.
+- **Regla**: no se reescriben tiempos de presencia a mano. Si una fila está
+  mal, se corrige esa fila con su dato real; nunca un tope fijo para todas, y
+  nunca con los triggers apagados sin guardar antes lo que había.
 
 ## `verificar-panel.js` no puede colgar la tanda del CI
 

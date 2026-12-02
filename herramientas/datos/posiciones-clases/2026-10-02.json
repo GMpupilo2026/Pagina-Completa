@@ -1,0 +1,20 @@
+{
+ "fecha": "2026-10-02",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 1810,
+   "titulo": "La variante: el peón de g5 captura en f4",
+   "fen": "8/8/3R1p2/1p2b3/1k3pP1/3K4/8/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. Es la posición de la clase anterior si, cuando el profe jugó peón a f4, las negras capturaban con el peón de g5 en vez de con el alfil. El profe dijo que sigue igualada: jugó torre a e6 con la idea de peón a g5, y como las negras conservan el peón de f, ya no le sirve el plan de defender b1 con dos piezas."
+  },
+  {
+   "seg": 3278,
+   "titulo": "Torre contra alfil: el rey negro en la esquina equivocada",
+   "fen": "R4bk1/8/6K1/8/8/8/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El rey negro está en g8 y el alfil tapó el jaque en f8. El profe mostró que la torre juega a c8 y las negras tienen que mover el rey o el alfil: rey a h8 y torre captura en f8, mate. Con el rey negro en a8, en cambio, es tablas."
+  }
+ ]
+}

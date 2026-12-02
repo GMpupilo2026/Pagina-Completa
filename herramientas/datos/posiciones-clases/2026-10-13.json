@@ -1,0 +1,27 @@
+{
+ "fecha": "2026-10-13",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 209,
+   "titulo": "Rey y dos peones contra rey y peón: rey a f6",
+   "fen": "5k2/5P1p/4K3/8/8/8/7P/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. La única jugada que gana es rey a f6, que deja al rey negro sin casillas. Cuidado con el peón de h: si el negro juega peón a h6, no conviene peón a h3, porque tras peón a h5 y peón a h4 el negro queda ahogado."
+  },
+  {
+   "seg": 819,
+   "titulo": "Triangulación con los peones de a bloqueados",
+   "fen": "2k5/8/p1P5/P2K4/8/8/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a d6 y rey a c5 no sirven (el negro responde rey a d8 o rey a c7). El profe enseñó la triangulación: rey a d4 (o rey a c4), rey a c4 y rey a d5, para llegar a la misma posición con el turno para las negras. Al coronar con el rey negro en a7, ojo: la dama ahoga."
+  },
+  {
+   "seg": 1288,
+   "titulo": "Sin los peones de a: tablas por la oposición",
+   "fen": "2k5/8/2P5/3K4/8/8/8/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. Es la posición anterior sin los peones de a, que el profe usó para explicar la oposición: si el blanco juega rey a d6, el negro responde rey a d8; si juega rey a c5, rey a c7. Sin una jugada de espera, el blanco no puede ganar."
+  }
+ ]
+}

@@ -101,6 +101,11 @@ const FUNCIONES = {
   // dispara pg_cron). Su lector de las dos páginas es compartido con
   // pareo-elo-nacional. Ver su cabecera.
   "elo-fide": ["ajedrezcostarica.ts"],
+  // Los confirmados 2027 de la proyección JDN, cada día a las 5 p. m.
+  // (verify_jwt en false: la dispara pg_cron con el secreto). Su cambios.ts
+  // es suyo; el Elo de alguien nuevo lo lee con el lector de
+  // ajedrezcostarica.com de elo-fide. Ver su cabecera.
+  "jdn-2027-diario": ["ajedrezcostarica.ts", "marca-correo.ts"],
   // El robo de puntos al perder una partida ganada (verify_jwt en false: la
   // dispara el trigger de game_rooms). Su calculo.ts es suyo. Ver su cabecera.
   "partida-fin": [],
@@ -134,7 +139,8 @@ const FUNCIONES = {
   // El Drive de las inscripciones del Metropolitano 2026: el mismo puente.
   "metropolitano-drive": ["drive-puente.ts"],
   // El correo de confirmación de las inscripciones del Metropolitano 2026.
-  "metropolitano-correo": ["envio-resend.ts", "marca-correo.ts"],
+  "metropolitano-correo": ["envio-resend.ts", "marca-correo.ts", "metropolitano-horarios.ts"],
+  "metropolitano-tesoreria-invitar": ["usuario-alumno.ts", "envio-resend.ts", "marca-correo.ts"],
   // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
   // con él la lectura compartida y sus dos ayudantes.
   "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],

@@ -5,6 +5,54 @@
  "tablasHasta": 100,
  "finales": [
   {
+   "id": "clase-0709-1",
+   "titulo": "09/07 · Rey y tres peones contra rey y alfil",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/b7/5P2/6P1/1k5P/6K1 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El rey negro está lejos: primero hay que llevar el rey blanco al centro (rey a f2, e3, e4, e5, e6) y solo después avanzar los peones. Si se avanzan peones antes, el rey negro llega y entabla.",
+   "pista": null,
+   "motor": {
+    "cp": 657
+   },
+   "clase": {
+    "fecha": "2026-07-09",
+    "seg": 115
+   }
+  },
+  {
+   "id": "clase-0709-2",
+   "titulo": "09/07 · El rey blanco ya metido: momento de avanzar",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "3k4/8/4K3/b4P2/8/6P1/7P/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a f7 es la única: no deja entrar al rey negro. Después peón a f6 y el avance del peón de g deciden. Peón a f6 de una vez deja entrar al rey negro y se arma una fortaleza.",
+   "pista": null,
+   "motor": {
+    "cp": 640
+   },
+   "clase": {
+    "fecha": "2026-07-09",
+    "seg": 2109
+   }
+  },
+  {
+   "id": "clase-0709-3",
+   "titulo": "09/07 · Dos peones contra alfil: la fortaleza",
+   "meta": "tablas",
+   "alumno": "b",
+   "fen": "8/8/8/8/5P2/4PK2/8/4b2k b - - 0 1",
+   "idea": "Juegan negras y hacen tablas. Primero se trae el rey (rey a h2), porque el alfil es rápido; el alfil se mueve solo cuando hace falta, en la diagonal que controla la coronación y lejos del rey rival.",
+   "pista": null,
+   "motor": {
+    "cp": -4
+   },
+   "clase": {
+    "fecha": "2026-07-09",
+    "seg": 3786
+   }
+  },
+  {
    "id": "clase-0710-1",
    "titulo": "10/07 · Alfiles del mismo color con un peón de más",
    "meta": "ganar",
@@ -13,7 +61,7 @@
    "idea": "Las negras van a perder el peón de f6, pero importa cómo te lo ganas: de una forma es tablas y de otra hay chances de ganar. Antes de capturar, piensa dónde quieres tener tu rey.",
    "pista": null,
    "motor": {
-    "cp": 411
+    "cp": 587
    },
    "clase": {
     "fecha": "2026-07-10",
@@ -29,7 +77,7 @@
    "idea": "Te van a ganar el peón, pero con el rey bien colocado y sin cambiar los alfiles la partida no se pierde: con el peón pasado de la mitad del tablero, cambiar alfiles es perder.",
    "pista": null,
    "motor": {
-    "cp": -35
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-07-10",
@@ -45,7 +93,7 @@
    "idea": "No te comas el alfil. Como no sabes por cuál diagonal va a intentar el rival sacarte de la casilla de coronación, coloca tu alfil donde pueda llegar a las dos.",
    "pista": null,
    "motor": {
-    "cp": -37
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-07-10",
@@ -61,7 +109,7 @@
    "idea": "Avanzar el rey de una vez choca con la oposición y lleva a tablas. Busca un camino más paciente para el rey y guarda las jugadas de peón para cuando hagan falta.",
    "pista": null,
    "motor": {
-    "cp": 707
+    "cp": 629
    },
    "clase": {
     "fecha": "2026-07-16",
@@ -85,6 +133,214 @@
    }
   },
   {
+   "id": "clase-0724-1",
+   "titulo": "24/07 · Torre contra dos peones separados",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "8/8/8/7P/2P2K2/2k5/8/r7 b - - 0 1",
+   "idea": "Juegan negras. Primero el rey: rey a d4 (no rey captura en c4, que empata) y luego torre a h1 detrás del peón. Si te defiendes con blancas, deja una columna libre entre tu rey y el peón.",
+   "pista": null,
+   "motor": {
+    "cp": 481
+   },
+   "clase": {
+    "fecha": "2026-07-24",
+    "seg": 137
+   }
+  },
+  {
+   "id": "clase-0724-2",
+   "titulo": "24/07 · Mate en tres con torre",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "7K/5k2/2P4P/8/8/8/8/6r1 b - - 0 1",
+   "idea": "Juegan negras: torre a g6 amenaza mate y gana; cuidado con ahogar al rey blanco.",
+   "pista": null,
+   "motor": {
+    "mate": 4
+   },
+   "clase": {
+    "fecha": "2026-07-24",
+    "seg": 2196
+   }
+  },
+  {
+   "id": "clase-0724-3",
+   "titulo": "24/07 · Alfil y tres peones contra caballo y dos peones",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "8/8/p2N4/8/1P2bpkp/8/5P2/5K2 b - - 0 1",
+   "idea": "Juegan negras. Rey a f3 en vez de alfil a f3; para ganar hay que comerse el peón de f2 y el de b, creando una segunda debilidad.",
+   "pista": null,
+   "motor": {
+    "cp": 608
+   },
+   "clase": {
+    "fecha": "2026-07-24",
+    "seg": 5141
+   }
+  },
+  {
+   "id": "clase-0728-1",
+   "titulo": "28/07 · Dos peones contra uno: rey a d4 y la oposición",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/p2k4/8/PP6/3K4/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a c4 solo empata por rey a c6; rey a d4 gana la oposición. Después, peón a a5 (nunca peón a b5, que deja peón de torre) y meterse en b6 para comerse el peón de a.",
+   "pista": null,
+   "motor": {
+    "cp": 645
+   },
+   "clase": {
+    "fecha": "2026-07-28",
+    "seg": 55
+   }
+  },
+  {
+   "id": "clase-0728-2",
+   "titulo": "28/07 · Peón contra dos peones: rey a h1 y las casillas impares",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/8/4p1p1/8/5P2/6K1/3k4 w - - 0 1",
+   "idea": "Juegan blancas y hacen tablas. Rey a h1 mantiene la oposición con tres casillas entre los reyes; rey a f1 pierde. Si las negras regalan el peón con peón a g4, no capturar: rey a g2.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-07-28",
+    "seg": 1460
+   }
+  },
+  {
+   "id": "clase-0728-3",
+   "titulo": "28/07 · Tres peones contra dos: la entrega en e3",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "8/8/4p2p/8/3kp3/6P1/3K1P2/8 b - - 0 1",
+   "idea": "Juegan negras y ganan. Todas las variantes pasan por peón a e3, regalando el peón para ganar tiempos y dejar a las blancas sin jugadas de peón; peón a h5 de Rolando también sirve, pero es más difícil.",
+   "pista": null,
+   "motor": {
+    "cp": 585
+   },
+   "clase": {
+    "fecha": "2026-07-28",
+    "seg": 2427
+   }
+  },
+  {
+   "id": "clase-0728-4",
+   "titulo": "28/07 · Caballo y peón contra peón: rey a e5",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/7p/5K2/5N2/6k1/6P1/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a e5 es la única: el caballo no se puede mover sin perder el peón. Si el peón negro llega a h4, se captura con el peón, no con el caballo.",
+   "pista": null,
+   "motor": {
+    "cp": 666
+   },
+   "clase": {
+    "fecha": "2026-07-28",
+    "seg": 3511
+   }
+  },
+  {
+   "id": "clase-0728-5",
+   "titulo": "28/07 · Tarea: final de torre con el rey en jaque",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/5p2/8/6k1/R4p2/5PK1/2r5 w - - 0 1",
+   "idea": "Juegan blancas, en jaque del peón de f3, y deben salvar las tablas. Es la tarea para estudiar y revisar en la próxima clase.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-07-28",
+    "seg": 4152
+   }
+  },
+  {
+   "id": "clase-0804-1",
+   "titulo": "04/08 · Tarea de torre: empatar con un peón de menos",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/5p2/8/6k1/R4p2/5PK1/2r5 w - - 0 1",
+   "idea": "Juegan blancas y empatan. Torre captura en f3; si se cambian las torres, el final de peones se empata con la oposición y, si hace falta, con el recurso de regalar el peón en f4.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-08-04",
+    "seg": 115
+   }
+  },
+  {
+   "id": "clase-0804-2",
+   "titulo": "04/08 · El recurso: regalar el peón en f4",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/8/5p2/8/8/5Pk1/4K3 w - - 0 1",
+   "idea": "Juegan blancas. Peón a f4 de una vez; cuando lo capturen, rey a f2 (o a f1 si el rey negro espera en g4) para quedarse con la oposición.",
+   "pista": null,
+   "motor": {
+    "cp": -4
+   },
+   "clase": {
+    "fecha": "2026-08-04",
+    "seg": 769
+   }
+  },
+  {
+   "id": "clase-0804-3",
+   "titulo": "04/08 · Peón pasado y defendido: se empata con la oposición",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/4k3/5p2/5Pp1/8/8/5K2/8 w - - 0 1",
+   "idea": "Juegan blancas. Rey a e3, mantener la oposición, vigilar el cuadrado del peón de g5 (nunca la columna b) y no irse a h5, porque hay que defender los dos flancos. Si capturan en f5, rey a f3.",
+   "pista": null,
+   "motor": {
+    "cp": -49
+   },
+   "clase": {
+    "fecha": "2026-08-04",
+    "seg": 1028
+   }
+  },
+  {
+   "id": "clase-0804-4",
+   "titulo": "04/08 · Cuatro peones contra cuatro: invadir con la oposición",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/4kp2/6p1/2K1PpPp/5P1P/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Descartar el peón a e6, el rey a c6, las jugadas a la cuarta fila y el rey a d5; empujar al rey negro con la oposición y, cuando haya que romperla, contar la carrera.",
+   "pista": null,
+   "motor": {
+    "cp": 797
+   },
+   "clase": {
+    "fecha": "2026-08-04",
+    "seg": 2654
+   }
+  },
+  {
+   "id": "clase-0804-5",
+   "titulo": "04/08 · Tarea: juegan negras y ganan",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "8/4p2p/2K5/7p/3k4/6P1/1P6/8 b - - 0 1",
+   "idea": "Juegan negras y ganan con un peón de más. Es la tarea para jugar entre ustedes la próxima clase.",
+   "pista": null,
+   "motor": {
+    "cp": 651
+   },
+   "clase": {
+    "fecha": "2026-08-04",
+    "seg": 5196
+   }
+  },
+  {
    "id": "clase-0807-1",
    "titulo": "07/08 · Final de peones: oposición y el peón que viene",
    "meta": "ganar",
@@ -93,7 +349,7 @@
    "idea": "Gana la oposición y no dejes entrar al rey blanco. No hace falta correr por el peón de vela, y entre dos caminos iguales elige el que además frena al rey rival.",
    "pista": null,
    "motor": {
-    "cp": 678
+    "cp": 603
    },
    "clase": {
     "fecha": "2026-08-07",
@@ -109,7 +365,7 @@
    "idea": "Acerca tu rey a los peones dominando al rey blanco. Uno de los peones habrá que entregarlo, pero solo en el momento justo.",
    "pista": null,
    "motor": {
-    "cp": 3571
+    "cp": 602
    },
    "clase": {
     "fecha": "2026-08-07",
@@ -125,7 +381,7 @@
    "idea": "Cuando solo hay reyes y peones, la oposición es poder. Fíjate en cómo cortarle al rey negro el camino hacia tu peón sin dejar tu peón a la deriva.",
    "pista": null,
    "motor": {
-    "cp": 3576
+    "cp": 594
    },
    "clase": {
     "fecha": "2026-08-18",
@@ -157,7 +413,7 @@
    "idea": "Primero se mueve el rey y la torre espera. La torre detiene el peón desde atrás, el rey camina sin estorbarle y el plan para ganar es el peón de Héctor.",
    "pista": null,
    "motor": {
-    "cp": 474
+    "cp": 518
    },
    "clase": {
     "fecha": "2026-08-18",
@@ -173,7 +429,7 @@
    "idea": "Cualquier jugada que no sea de rey pierde por el peón de Ana. Busca la jugada de rey que defiende sin estorbar a tus peones y deja al rival sin jugadas buenas.",
    "pista": null,
    "motor": {
-    "cp": 549
+    "cp": 626
    },
    "clase": {
     "fecha": "2026-08-21",
@@ -189,7 +445,7 @@
    "idea": "Los peones ligados se defienden solos: si el rey se come el de atrás, el de adelante corona. Ten paciencia: tu rey va por el peón negro y después vuelve.",
    "pista": null,
    "motor": {
-    "cp": 719
+    "cp": 606
    },
    "clase": {
     "fecha": "2026-08-21",
@@ -205,7 +461,7 @@
    "idea": "A una casilla de distancia y en la misma fila, los peones se defienden solos. No los muevas sin necesidad mientras tu rey va por el peón de Ana.",
    "pista": null,
    "motor": {
-    "cp": 622
+    "cp": 579
    },
    "clase": {
     "fecha": "2026-08-21",
@@ -221,7 +477,7 @@
    "idea": "A dos casillas de distancia los peones no se defienden solos. Trae tu rey, y usa un peón como carnada solo cuando el rey negro ataque.",
    "pista": null,
    "motor": {
-    "cp": 3510
+    "cp": 609
    },
    "clase": {
     "fecha": "2026-08-21",
@@ -245,6 +501,86 @@
    }
   },
   {
+   "id": "clase-0825-1",
+   "titulo": "25/08 · Peones en a2 y c4 contra c5: rey a a3",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/k1p5/2P5/1K6/P7/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a a3 con oposición; ceder el turno con rey a b2 y b3, defender c4 desde d3 o d5 cuando el rey negro llegue a b4 y entrar por e4 y d5 para comerse c5.",
+   "pista": null,
+   "motor": {
+    "cp": 565
+   },
+   "clase": {
+    "fecha": "2026-08-25",
+    "seg": 176
+   }
+  },
+  {
+   "id": "clase-0825-2",
+   "titulo": "25/08 · Rey en d2 ante rey a a4: rey a e3",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/2p5/k1P5/8/P2K4/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a e3 rumbo al flanco de rey; si el rey negro ataca c4 desde b4, el blanco va a d3 o d5.",
+   "pista": null,
+   "motor": {
+    "cp": 588
+   },
+   "clase": {
+    "fecha": "2026-08-25",
+    "seg": 1490
+   }
+  },
+  {
+   "id": "clase-0825-3",
+   "titulo": "25/08 · Rey e1, c2 y d3 contra rey e3 y c3: casillas conjugadas",
+   "meta": "tablas",
+   "alumno": "b",
+   "fen": "8/8/8/8/8/2pPk3/2P5/4K3 b - - 0 1",
+   "idea": "Juegan negras y empatan. Rey a f3; contestar cada jugada blanca con su conjugada (e1 con f3, f1 con e3, c1 con d4, b1 con c5, a2 con b4) para que el rey blanco nunca pise e3 ni b3.",
+   "pista": null,
+   "motor": {
+    "cp": -16
+   },
+   "clase": {
+    "fecha": "2026-08-25",
+    "seg": 2366
+   }
+  },
+  {
+   "id": "clase-0825-4",
+   "titulo": "25/08 · El rey blanco en a1: la respuesta es rey a b5",
+   "meta": "tablas",
+   "alumno": "b",
+   "fen": "8/8/8/8/1k6/2pP4/2P5/K7 b - - 0 1",
+   "idea": "Juegan negras y empatan. Rey a b5, listo para rey a b4 si el blanco va a a2 y para rey a c5 si va a b1. Rey a a3 pierde el hilo.",
+   "pista": null,
+   "motor": {
+    "cp": -7
+   },
+   "clase": {
+    "fecha": "2026-08-25",
+    "seg": 3892
+   }
+  },
+  {
+   "id": "clase-0825-5",
+   "titulo": "25/08 · Tarea: a4 y b4 contra a6",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/4k3/p7/8/PP6/4K3/8/8 w - - 0 1",
+   "idea": "Juegan blancas; las negras empatan si contestan cada jugada del rey blanco con su casilla conjugada. La tarea es hacer esa lista en las columnas c, d, e y f.",
+   "pista": null,
+   "motor": {
+    "cp": 21
+   },
+   "clase": {
+    "fecha": "2026-08-25",
+    "seg": 4439
+   }
+  },
+  {
    "id": "clase-0901-1",
    "titulo": "01/09 · Cuando las casillas conjugadas se rompen",
    "meta": "ganar",
@@ -253,7 +589,7 @@
    "idea": "El negro tiene que cubrir a la vez las conjugadas de César 5 y de David 6. Busca cómo dejarlo sin poder cubrir las dos; la triangulación te ayuda a pasarle el turno.",
    "pista": null,
    "motor": {
-    "cp": 3592
+    "cp": 1192
    },
    "clase": {
     "fecha": "2026-09-01",
@@ -269,7 +605,7 @@
    "idea": "Tienes seis jugadas de rey y solo una gana. Descarta las que le permiten al rey negro tomar la oposición desde Bela 6.",
    "pista": null,
    "motor": {
-    "cp": 615
+    "cp": 604
    },
    "clase": {
     "fecha": "2026-09-01",
@@ -301,7 +637,7 @@
    "idea": "Antes de calcular, descarta las jugadas de rey que pierden la oposición y las que van en contra del avance. Cuando te comas un peón, fíjate si el rey rival llega a la casilla conjugada.",
    "pista": null,
    "motor": {
-    "cp": 453
+    "cp": 596
    },
    "clase": {
     "fecha": "2026-09-04",
@@ -333,7 +669,7 @@
    "idea": "Fíjate en qué cambia el peón negro de a5: sin él, el rey negro se mete en h1 y queda ahogado; con él, ya no hay ahogado.",
    "pista": null,
    "motor": {
-    "cp": 3484
+    "cp": 667
    },
    "clase": {
     "fecha": "2026-09-04",
@@ -349,7 +685,7 @@
    "idea": "Cada vez que la dama se acerca, el rey negro se mete en h1 y, si traes tu rey, queda ahogado. La dama sola no da mate.",
    "pista": null,
    "motor": {
-    "cp": 5
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-09-08",
@@ -381,7 +717,7 @@
    "idea": "Es casi la misma posición, pero con tu rey cerca aparecen los mates. Usa la dama para que el rey negro no pueda subir.",
    "pista": null,
    "motor": {
-    "cp": 3481
+    "cp": 732
    },
    "clase": {
     "fecha": "2026-09-08",
@@ -397,11 +733,43 @@
    "idea": "El material es igual, pero el rey negro está arrinconado. Con jaques en zigzag no lo dejas salir, y acercas tu rey solo cuando la dama negra ya no tiene jaques útiles.",
    "pista": null,
    "motor": {
-    "mate": 12
+    "mate": 13
    },
    "clase": {
     "fecha": "2026-09-08",
     "seg": 2327
+   }
+  },
+  {
+   "id": "clase-0915-1",
+   "titulo": "15/09 · Carrera de peones: rey negro en b3 contra rey blanco en f6",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "8/5p2/5K2/1p5p/5P1P/1k6/8/8 b - - 0 1",
+   "idea": "Juegan negras y ganan con rey a c4: el rey se queda cerca de la batalla, el peón de b corona primero y la dama, con un zigzag de jaques, deja acercar al rey. Rey a c3 no sirve.",
+   "pista": null,
+   "motor": {
+    "cp": 599
+   },
+   "clase": {
+    "fecha": "2026-09-15",
+    "seg": 750
+   }
+  },
+  {
+   "id": "clase-0915-2",
+   "titulo": "15/09 · Después del cambio de damas: rey negro en d5, rey blanco en f8",
+   "meta": "ganar",
+   "alumno": "b",
+   "fen": "5K2/8/8/3k3p/7P/8/8/8 b - - 0 1",
+   "idea": "Juegan negras y ganan solo con rey a e6, que estorba al rey blanco; con rey a e4 o a e5 las blancas encierran al rey negro en la esquina y hacen tablas.",
+   "pista": null,
+   "motor": {
+    "cp": 628
+   },
+   "clase": {
+    "fecha": "2026-09-15",
+    "seg": 1854
    }
   },
   {
@@ -413,7 +781,7 @@
    "idea": "Con un punto menos, las piezas negras coordinadas valen más que la dama sola. Busca la posición ideal, atacar c1 en buenas condiciones, y no regales tus peones de la fila g.",
    "pista": null,
    "motor": {
-    "cp": 356
+    "cp": 570
    },
    "clase": {
     "fecha": "2026-09-18",
@@ -429,11 +797,251 @@
    "idea": "Si la torre blanca llega a e5 arma una fortaleza: la dama sola no da mate. Con negras es muy fácil perder por un ataque doble de caballo; pon tus piezas en casillas de colores distintos.",
    "pista": null,
    "motor": {
-    "cp": 36
+    "cp": 28
    },
    "clase": {
     "fecha": "2026-09-22",
     "seg": 1361
+   }
+  },
+  {
+   "id": "clase-0929-1",
+   "titulo": "29/09 · Calidad de menos, pero aguantable",
+   "meta": "tablas",
+   "alumno": "b",
+   "fen": "8/6p1/1p1b1p2/2kP4/R5P1/5P1K/8/8 b - - 0 1",
+   "idea": "Juegan negras, con alfil y tres peones contra torre y tres peones. El profe dijo que la posición es aguantable (hay igualdad) y que él prefería ser negras: rey captura en d5, peón a g5 y alfil a e5 defienden los peones, y el alfil ayuda a avanzar el peón de b. Con cualquier desliz se puede perder.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-09-29",
+    "seg": 0
+   }
+  },
+  {
+   "id": "clase-1002-1",
+   "titulo": "02/10 · La variante: el peón de g5 captura en f4",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/3R1p2/1p2b3/1k3pP1/3K4/8/8 w - - 0 1",
+   "idea": "Juegan blancas. Es la posición de la clase anterior si, cuando el profe jugó peón a f4, las negras capturaban con el peón de g5 en vez de con el alfil. El profe dijo que sigue igualada: jugó torre a e6 con la idea de peón a g5, y como las negras conservan el peón de f, ya no le sirve el plan de defender b1 con dos piezas.",
+   "pista": null,
+   "motor": {
+    "cp": 1
+   },
+   "clase": {
+    "fecha": "2026-10-02",
+    "seg": 1810
+   }
+  },
+  {
+   "id": "clase-1002-2",
+   "titulo": "02/10 · Torre contra alfil: el rey negro en la esquina equivocada",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "R4bk1/8/6K1/8/8/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El rey negro está en g8 y el alfil tapó el jaque en f8. El profe mostró que la torre juega a c8 y las negras tienen que mover el rey o el alfil: rey a h8 y torre captura en f8, mate. Con el rey negro en a8, en cambio, es tablas.",
+   "pista": null,
+   "motor": {
+    "mate": 2
+   },
+   "clase": {
+    "fecha": "2026-10-02",
+    "seg": 3278
+   }
+  },
+  {
+   "id": "clase-1009-1",
+   "titulo": "09/10 · Peón en d6 contra el alfil: alfil a f3",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "5k2/2K5/3P4/1b5B/8/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El alfil negro cuida d7 desde las diagonales de a4 a e8 y de c8 a h3. El profe enseñó alfil a f3, que amenaza alfil a c6: tras el cambio de alfiles el peón siempre corona.",
+   "pista": null,
+   "motor": {
+    "cp": 652
+   },
+   "clase": {
+    "fecha": "2026-10-09",
+    "seg": 294
+   }
+  },
+  {
+   "id": "clase-1009-2",
+   "titulo": "09/10 · El alfil negro con dos diagonales largas",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "4B3/2K5/3P4/2k5/8/7b/8/8 w - - 0 1",
+   "idea": "Juegan blancas. El profe mostró que aquí no se gana: si el alfil blanco tapa una diagonal (por ejemplo alfil a d7), el negro se pasa a la otra (alfil a f1 y luego a b5). Con dos diagonales largas siempre vuelve a cuidar d7.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-10-09",
+    "seg": 2588
+   }
+  },
+  {
+   "id": "clase-1009-3",
+   "titulo": "09/10 · Peón en b6: la diagonal corta sí se puede dominar",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/K7/1P6/k4B2/8/5b2/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El alfil negro cuida b7 desde la diagonal larga y desde la corta de a6 a c8. El plan: echarlo de la diagonal larga (alfil a c8 y alfil a b7) y después dominar c8, como en la variante alfil a c6, alfil a c8, alfil a d7, alfil a a6.",
+   "pista": null,
+   "motor": {
+    "cp": 637
+   },
+   "clase": {
+    "fecha": "2026-10-09",
+    "seg": 3274
+   }
+  },
+  {
+   "id": "clase-1009-4",
+   "titulo": "09/10 · Alfil blanco en d7, alfil negro en a6: las negras no pueden mover el alfil",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/K2B4/bP6/k7/8/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El profe pidió imaginar que jugaban las negras: su alfil no se puede mover sin soltar b7. Por eso el alfil blanco sale de d7 por la diagonal que cuida c8 (a f5, g4 o h3); el rey negro va a b5 y alfil a d3 jaque gana el alfil de a6.",
+   "pista": null,
+   "motor": {
+    "cp": 809
+   },
+   "clase": {
+    "fecha": "2026-10-09",
+    "seg": 4027
+   }
+  },
+  {
+   "id": "clase-1013-1",
+   "titulo": "13/10 · Rey y dos peones contra rey y peón: rey a f6",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "5k2/5P1p/4K3/8/8/8/7P/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. La única jugada que gana es rey a f6, que deja al rey negro sin casillas. Cuidado con el peón de h: si el negro juega peón a h6, no conviene peón a h3, porque tras peón a h5 y peón a h4 el negro queda ahogado.",
+   "pista": null,
+   "motor": {
+    "mate": 9
+   },
+   "clase": {
+    "fecha": "2026-10-13",
+    "seg": 209
+   }
+  },
+  {
+   "id": "clase-1013-2",
+   "titulo": "13/10 · Triangulación con los peones de a bloqueados",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "2k5/8/p1P5/P2K4/8/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. Rey a d6 y rey a c5 no sirven (el negro responde rey a d8 o rey a c7). El profe enseñó la triangulación: rey a d4 (o rey a c4), rey a c4 y rey a d5, para llegar a la misma posición con el turno para las negras. Al coronar con el rey negro en a7, ojo: la dama ahoga.",
+   "pista": null,
+   "motor": {
+    "cp": 1192
+   },
+   "clase": {
+    "fecha": "2026-10-13",
+    "seg": 819
+   }
+  },
+  {
+   "id": "clase-1013-3",
+   "titulo": "13/10 · Sin los peones de a: tablas por la oposición",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "2k5/8/2P5/3K4/8/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas. Es la posición anterior sin los peones de a, que el profe usó para explicar la oposición: si el blanco juega rey a d6, el negro responde rey a d8; si juega rey a c5, rey a c7. Sin una jugada de espera, el blanco no puede ganar.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-10-13",
+    "seg": 1288
+   }
+  },
+  {
+   "id": "clase-1020-1",
+   "titulo": "20/10 · Dama blanca contra torre y alfil: la variante de la partida de Luis",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "1r3rk1/1p3ppp/p4n2/4p3/2R1P3/bB3Q2/P4PPP/5K2 w - - 0 1",
+   "idea": "Juegan blancas. Es la posición tras dama a a1, alfil a a3, dama captura en f1 con jaque, rey captura en f1 y alfil captura en a3 en la partida de Luis Fernando. El material está igualado en puntos, pero el profe dijo que hay ventaja blanca: con fuerza bruta se ataca, con peón a g4 y peón a g5 contra el caballo de f6 y torre a c7 contra f7. Simplifica solo si ganas material y quítale al negro el alfil.",
+   "pista": null,
+   "motor": {
+    "cp": 366
+   },
+   "clase": {
+    "fecha": "2026-10-20",
+    "seg": 5853
+   }
+  },
+  {
+   "id": "clase-1023-1",
+   "titulo": "23/10 · Torre y dos peones en d4 y d5 contra torre",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "3k4/6R1/7r/2KP4/3P4/8/8/8 w - - 0 1",
+   "idea": "Juegan blancas. El profe dijo que es tablas: las negras mantienen la torre en la sexta fila para que el rey blanco nunca llegue a sexta, y dan jaques por detrás solo cuando un peón avanza a sexta.",
+   "pista": null,
+   "motor": {
+    "cp": 8
+   },
+   "clase": {
+    "fecha": "2026-10-23",
+    "seg": 2
+   }
+  },
+  {
+   "id": "clase-1023-2",
+   "titulo": "23/10 · Rey negro fuera de la columna del peón",
+   "meta": "tablas",
+   "alumno": "b",
+   "fen": "R7/2k3r1/8/2KP4/3P4/8/8/8 b - - 0 1",
+   "idea": "Juegan negras y empatan con cuidado: torre a g6 pierde por peón a d6 jaque; hay que bajar la torre a g1 y, tras el jaque en a7, ir con el rey a c8, no a d8.",
+   "pista": null,
+   "motor": {
+    "cp": -5
+   },
+   "clase": {
+    "fecha": "2026-10-23",
+    "seg": 1591
+   }
+  },
+  {
+   "id": "clase-1027-1",
+   "titulo": "27/10 · Peones en b4 y b5 contra el rey en b7",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/1k6/8/1P6/1P6/1K6/8/8 w - - 0 1",
+   "idea": "Juegan blancas y ganan. La buena es rey a c3, no rey a c4 (por rey a b6). Hay que revisar todas las jugadas del rival y, al coronar, no dejar ahogado al rey negro.",
+   "pista": null,
+   "motor": {
+    "cp": 592
+   },
+   "clase": {
+    "fecha": "2026-10-27",
+    "seg": 407
+   }
+  },
+  {
+   "id": "clase-1027-2",
+   "titulo": "27/10 · Peones en f4 y h4 contra el rey en f5",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/5k2/5P1P/8/8/6K1 w - - 0 1",
+   "idea": "Juegan blancas y ganan con peón a h5: si el rey come en f4, el peón de h se va. Luego se trae el rey y se avanzan los peones juntos, sin ahogar al rey negro.",
+   "pista": null,
+   "motor": {
+    "cp": 629
+   },
+   "clase": {
+    "fecha": "2026-10-27",
+    "seg": 1253
    }
   },
   {
@@ -445,7 +1053,7 @@
    "idea": "Las negras tienen sus piezas metidas en la octava y la séptima fila. Busca cómo aprovechar esa pasividad con un tema de atracción y descubierta, sin dejarlas activarse.",
    "pista": null,
    "motor": {
-    "cp": 646
+    "cp": 834
    },
    "clase": {
     "fecha": "2026-11-03",
@@ -461,7 +1069,7 @@
    "idea": "El profe recomendó cambiar la dama por las dos torres en la columna d. Fíjate en lo que puede hacer después el caballo con la torre en la columna h.",
    "pista": null,
    "motor": {
-    "cp": 473
+    "cp": 662
    },
    "clase": {
     "fecha": "2026-11-03",
@@ -477,7 +1085,7 @@
    "idea": "Se cumplen todas las condiciones del sacrificio en h7: diagonal libre, g5 defendida, peón en e5 y la dama negra a un salto de e6. Juega el ataque sin desesperarte y trae las piezas que falten.",
    "pista": null,
    "motor": {
-    "cp": 527
+    "cp": 724
    },
    "clase": {
     "fecha": "2026-11-06",
@@ -493,7 +1101,7 @@
    "idea": "Tienes una pieza de más (3 puntos). Acerca tu rey al centro, no cambies tus peones sin necesidad y usa el alfil para ganar los peones negros o crear un peón pasado.",
    "pista": null,
    "motor": {
-    "cp": 482
+    "cp": 569
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -509,7 +1117,7 @@
    "idea": "Tienes la calidad (2 puntos de más). Activa la torre en la séptima fila, ataca los peones que el alfil no puede defender y trae tu rey.",
    "pista": null,
    "motor": {
-    "cp": 558
+    "cp": 670
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -525,7 +1133,7 @@
    "idea": "Dos peones de más en el flanco de dama. Centraliza el rey, empuja los peones pasados juntos y no dejes que el rey negro se coma tus peones del flanco de rey.",
    "pista": null,
    "motor": {
-    "cp": 675
+    "cp": 648
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -541,7 +1149,7 @@
    "idea": "Antes de empujar el peón, toma la oposición con el rey: ponlo frente al rey negro con una casilla en medio, y que sea el rival quien tenga que ceder el paso.",
    "pista": null,
    "motor": {
-    "cp": 3557
+    "cp": 595
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -557,7 +1165,7 @@
    "idea": "Tu rey ya está delante del peón. Ponlo frente al rey negro, con una casilla en medio: cuando él se haga a un lado, avanzas por el otro lado.",
    "pista": null,
    "motor": {
-    "cp": 3519
+    "cp": 665
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -573,7 +1181,7 @@
    "idea": "No empujes el peón todavía. Primero el rey: colócalo delante del peón y frente al rey negro, y que mueva él.",
    "pista": null,
    "motor": {
-    "cp": 3571
+    "cp": 629
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -589,7 +1197,7 @@
    "idea": "El peón está cerca de coronar, pero solo no pasa. Pon tu rey en la sexta fila frente al rey negro: con la oposición, el rey rival tiene que dejarte paso.",
    "pista": null,
    "motor": {
-    "cp": 3381
+    "cp": 702
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -605,7 +1213,7 @@
    "idea": "Los reyes también se oponen en la misma fila. Avanza tu rey a la sexta, frente al rey negro con una casilla en medio, y gana el camino del peón.",
    "pista": null,
    "motor": {
-    "cp": 3472
+    "cp": 650
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -621,7 +1229,7 @@
    "idea": "Defiendes con negras. Ponte delante del peón y frente al rey blanco, con una casilla en medio. Si te alejas de esa columna, el blanco gana la oposición y corona.",
    "pista": null,
    "motor": {
-    "cp": -3
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -653,7 +1261,7 @@
    "idea": "Defiendes con negras. Ve justo delante del peón, frente al rey blanco. Cuando el peón llegue a séptima con jaque, retrocede a la casilla de enfrente y el blanco solo puede ahogarte o perder el peón.",
    "pista": null,
    "motor": {
-    "cp": -3
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -685,7 +1293,7 @@
    "idea": "Defiendes con negras. Pon tu rey frente al rey blanco, con una casilla en medio, delante de su peón. Cada vez que él se mueva de lado, tú lo sigues.",
    "pista": null,
    "motor": {
-    "cp": -4
+    "cp": 0
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -701,7 +1309,7 @@
    "idea": "Encierra al rey con la dama a salto de caballo, achica la caja sin darle jaques sueltos, trae tu rey y da el mate en el borde. Cuidado con el ahogado.",
    "pista": null,
    "motor": {
-    "mate": 9
+    "mate": 11
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -717,7 +1325,7 @@
    "idea": "Primero corta al rey negro con la dama para dejarle poco espacio. Luego acerca tu rey: sin él, la dama sola no da mate.",
    "pista": null,
    "motor": {
-    "mate": 9
+    "mate": 8
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -749,7 +1357,7 @@
    "idea": "Corta al rey con la torre, acerca tu rey en oposición y, cada vez que estén frente a frente, da el jaque con la torre para empujarlo una fila hacia el borde.",
    "pista": null,
    "motor": {
-    "cp": 476
+    "cp": 511
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -765,7 +1373,7 @@
    "idea": "Usa la torre para cortar al rey por una columna o una fila, y camina con tu rey hacia él. Si te ataca la torre, aléjala hacia el otro lado.",
    "pista": null,
    "motor": {
-    "cp": 476
+    "cp": 665
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -813,7 +1421,7 @@
    "idea": "El rey negro está en h8, una esquina oscura, y tu alfil es de casillas blancas: ahí no hay mate. Llévalo por la última fila hasta a8 con la maniobra en W del caballo.",
    "pista": null,
    "motor": {
-    "cp": 271
+    "cp": 217
    },
    "clase": {
     "fecha": "2026-11-12",
@@ -829,11 +1437,139 @@
    "idea": "El alfil es de casillas negras: el mate se da en a1 o en h8. Primero lleva el rey negro al borde con tus tres piezas juntas y después empújalo a una de esas esquinas.",
    "pista": null,
    "motor": {
-    "cp": 276
+    "cp": 204
    },
    "clase": {
     "fecha": "2026-11-12",
     "seg": null
+   }
+  },
+  {
+   "id": "clase-1113-1",
+   "titulo": "13/11 · Las piezas en el aire: la dama de e4",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "3r1rk1/pp3pp1/2ppb2p/8/P3q3/1B1R2RP/1PQ2PP1/6K1 w - - 0 1",
+   "idea": "Juegan blancas, con dos peones de menos. La dama negra de e4 no tiene defensa: torre captura en g7 con jaque y, si el rey captura, torre de d3 a g3 con jaque destapando la dama de c2. Luego hay que ir comiendo peones y coronar.",
+   "pista": null,
+   "motor": {
+    "cp": 658
+   },
+   "clase": {
+    "fecha": "2026-11-13",
+    "seg": 39
+   }
+  },
+  {
+   "id": "clase-1113-2",
+   "titulo": "13/11 · Tarea: después de rey captura en g7",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "3r1r2/pp3pk1/2ppb2p/8/P3q3/1B1R3P/1PQ2PP1/6K1 w - - 0 2",
+   "idea": "Juegan blancas. Torre a g3 con jaque, comerse la dama, cuidar que no caiga el alfil de b3, ir comiendo peones y coronar el peón de a (o el de b).",
+   "pista": null,
+   "motor": {
+    "cp": 656
+   },
+   "clase": {
+    "fecha": "2026-11-13",
+    "seg": 3911
+   }
+  },
+  {
+   "id": "clase-1120-1",
+   "titulo": "20/11 · Torre contra peones en b y c: tablas por ahogado",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/8/8/8/1p6/1kpK4/7R w - - 0 1",
+   "idea": "Juegan blancas. Es tablas: si intentas ganar con torre a c1, rey a c3 y torre captura en c2 clavando el peón, el rey negro va a a1 y queda ahogado.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-11-20",
+    "seg": 266
+   }
+  },
+  {
+   "id": "clase-1120-2",
+   "titulo": "20/11 · Torre contra peones en c y d: aquí sí se gana",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/8/8/2p5/2kpK3/7R w - - 0 1",
+   "idea": "Juegan blancas y ganan. Torre a d1; si el rey negro va a b2, rey a d3 y el peón queda clavado. Si no se deja clavar, mete el rey a d3 y las negras no pueden avanzar.",
+   "pista": null,
+   "motor": {
+    "cp": 657
+   },
+   "clase": {
+    "fecha": "2026-11-20",
+    "seg": 614
+   }
+  },
+  {
+   "id": "clase-1120-3",
+   "titulo": "20/11 · La partida de Sandy: rey a c2 neutraliza los peones",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "1R6/8/8/8/2k5/2p5/3p4/3K4 w - - 0 1",
+   "idea": "Juegan blancas y ganan. El profe dijo que lo sencillo es rey a c2; no bajes la torre a la primera fila sin motivo.",
+   "pista": null,
+   "motor": {
+    "cp": 489
+   },
+   "clase": {
+    "fecha": "2026-11-20",
+    "seg": 2540
+   }
+  },
+  {
+   "id": "clase-1120-4",
+   "titulo": "20/11 · Torre a b3: la única para seguir ganando",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/8/8/8/8/2pk4/3p4/1R1K4 w - - 0 1",
+   "idea": "Juegan blancas. Amenazan peón a c2 mate; torre a b3 clava el peón, luego la torre vuelve arriba y con jaque en d8 se aparta el rey para jugar rey a c2.",
+   "pista": null,
+   "motor": {
+    "cp": 389
+   },
+   "clase": {
+    "fecha": "2026-11-20",
+    "seg": 2640
+   }
+  },
+  {
+   "id": "clase-1120-5",
+   "titulo": "20/11 · Torre contra peones en a y b: tablas directas",
+   "meta": "tablas",
+   "alumno": "w",
+   "fen": "8/8/8/8/8/p7/kpK5/7R w - - 0 1",
+   "idea": "Juegan blancas. El rey negro tiene muy pocas salidas: torre a b1 ahoga, y cualquier otra jugada en la primera fila deja coronar y al comer la dama queda ahogado.",
+   "pista": null,
+   "motor": {
+    "cp": 0
+   },
+   "clase": {
+    "fecha": "2026-11-20",
+    "seg": 2951
+   }
+  },
+  {
+   "id": "clase-1124-1",
+   "titulo": "24/11 · Torre y cinco peones contra alfil y cuatro peones",
+   "meta": "ganar",
+   "alumno": "w",
+   "fen": "8/pp3pk1/6p1/8/2b5/6P1/PP3P1P/3R2K1 w - - 0 1",
+   "idea": "Juegan blancas, con un peón y la calidad de más. El profe enseñó a ganar directo: torre a d7 para comer los peones de a y b, torre a b6, peón a f4, llevar el rey al centro, peón a b4 y entregar la torre por el alfil para coronar el peón de b.",
+   "pista": null,
+   "motor": {
+    "cp": 670
+   },
+   "clase": {
+    "fecha": "2026-11-24",
+    "seg": 39
    }
   }
  ]

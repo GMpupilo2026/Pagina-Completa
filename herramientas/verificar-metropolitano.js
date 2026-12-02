@@ -30,6 +30,8 @@ const R = require("../js/metropolitano-reglas.js");
 
 const RAIZ = path.join(__dirname, "..");
 const BASE = process.env.BASE_URL || "http://localhost:8777";
+// Hoy en Costa Rica, como lo cuenta la página (js/hora-cr.js): el parqueo de la acreditación se aparta para hoy.
+const HOY_CR = new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
 let fallos = 0;
 function cierto(nombre, v, detalle) {
   if (v) console.log("  ✓ " + nombre);
@@ -59,26 +61,59 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
 // (correo.ts, con su marca-correo.ts de _compartido, como lo arma funciones-armar.js).
 {
   const leer = (...p) => fs.readFileSync(path.join(RAIZ, "supabase", "functions", ...p), "utf8");
-  const fuente = leer("_compartido", "marca-correo.ts") + "\n" + leer("metropolitano-correo", "correo.ts").replace(/^import .*$/mg, "");
+  const fuente = leer("_compartido", "marca-correo.ts") + "\n" + leer("_compartido", "metropolitano-horarios.ts") + "\n" + leer("metropolitano-correo", "correo.ts").replace(/^import .*$/mg, "");
   const m = { exports: {} };
   new Function("module", "exports", require("esbuild").transformSync(fuente, { loader: "ts", format: "cjs" }).code)(m, m.exports);
   const C = m.exports;
   const base = { grupo: "g1", delegacion: "Club Ajedrez Heredia", pago_estado: "por_revisar", torneos: [], monto_usd: 0, iva_usd: 0 };
   const del = Object.assign({}, base, { id: "a", numero: 13, es_delegado: true, rol: "delegado", sexo: "m", nombre: "Carlos", apellidos: "Rojas Vega", correo: "Carlos@Ejemplo.com" });
   const ana = Object.assign({}, base, { id: "b", numero: 14, rol: "jugador", sexo: "f", nombre: "Ana", apellidos: "Mora Solís", nombre_fide: "Mora Solis, Ana", fide_id: "6400000", titulo: "WCM", correo: "ana@ejemplo.com",
-    torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123" });
+    torneos: ["A", "BLITZ"], monto_usd: 87, hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acepta_hospedaje: true, parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"] });
   const pedro = Object.assign({}, base, { id: "c", numero: 15, rol: "entrenador", sexo: "m", nombre: "Pedro", apellidos: "Solano", correo: "carlos@ejemplo.com" });
   const cs = C.correosDeEnvio([ana, pedro, del]);
+  // Un envío agregado a un grupo ya enviado (sin delegado propio): va al delegado de antes (pedido del dueño, 29/11/2026).
+  const agregado = [Object.assign({}, base, { id: "n", numero: 31, grupo: "g2", agregado_a: "g1", rol: "jugador", sexo: "f", nombre: "Nora", apellidos: "Tarde", correo: "", torneos: ["B"], monto_usd: 45 })];
+  agregado.delegado = del;
+  const ca = C.correosDeEnvio(agregado);
+  cierto("correo: un envío agregado a un grupo va al delegado de antes, dice que es aparte y marca solo a los agregados",
+    ca.length === 1 && ca[0].para === "carlos@ejemplo.com" && /las personas que agregaste|la persona que agregaste/.test(ca[0].texto) && /MET-0031 · Nora Tarde/.test(ca[0].texto) && ca[0].ids.join() === "n", ca.map((c) => [c.para, c.ids]));
+  cierto("correo: lo primero es el grupo de WhatsApp del torneo, en el texto y en el HTML", cs[0].texto.startsWith("Entra al grupo de WhatsApp del torneo")
+    && cs[0].html.indexOf("chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV") < cs[0].html.indexOf("MET-0013"));
   igual("correo: la delegación va al delegado (con todos) y a la integrante con su correo; una dirección repetida no recibe dos",
     cs.map((c) => [c.para, c.ids.join(",")]), [["carlos@ejemplo.com", "a,b,c"], ["ana@ejemplo.com", "b"]]);
   cierto("correo: el del delegado trae cada código, los torneos, el total y lo del pago por revisar", /MET-0013 · Carlos Rojas Vega/.test(cs[0].texto) && /MET-0014 · Ana Mora Solís/.test(cs[0].texto)
     && /Metropolitano A y Metropolitano Blitz/.test(cs[0].texto) && /Total: \$87\.00\. La organización revisa el comprobante/.test(cs[0].texto) && /delegación Club Ajedrez Heredia/.test(cs[0].asunto), cs[0].texto);
-  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo su placa", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu ropa de cama/.test(cs[0].texto) && /placa BCD123/.test(cs[0].texto));
+  cierto("correo: el hospedaje recuerda la puerta a las 10:30 p.m. y la ropa de cama, y el parqueo sus dos placas (un espacio) y sus días", /10:30 p\.m\./.test(cs[0].texto) && /Trae tu propia ropa de cama/.test(cs[0].texto)
+    && /placa BCD123 o el de placa MOT456 \(un solo espacio: entra un vehículo a la vez\), los días 26 de diciembre, 28 de diciembre\./.test(cs[0].texto), cs[0].texto);
   cierto("correo: la jugadora trae su enlace a «Mi ronda y mi mesa», el mismo del QR del gafete", cs[1].texto.includes("https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana")
     && /Carlos Rojas Vega, delegado de Club Ajedrez Heredia, te inscribió/.test(cs[1].texto) && !/Total:/.test(cs[1].texto));
-  const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
+  const sola = C.correosDeEnvio([{ id: "d", numero: 16, rol: "jugador", nombre: "Luis", apellidos: "Brenes <b>Arias</b>", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: true, viaje: { llegada: "2026-12-25", salida: "2026-12-30" } }]);
   cierto("correo: una persona sola recibe el suyo; el IM, sin costo y con su hospedaje de la organización", sola.length === 1 && /Hola, Luis/.test(sola[0].texto) && /Sin costo/.test(sola[0].texto)
-    && /Los da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /La ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+    && /Hospedaje: Lo da la organización, del 25 de diciembre al 30 de diciembre/.test(sola[0].texto) && /Alimentación: Sin costo: la da la organización/.test(sola[0].texto) && /Trae tu propia ropa de cama/.test(sola[0].texto) && !/ropa de cama la da la organización/.test(sola[0].texto) && /MET-0016/.test(sola[0].asunto));
+  const fuera = C.correosDeEnvio([{ id: "d2", numero: 18, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0, acepta_hospedaje: false, viaje: null }]);
+  cierto("correo: el invitado que se queda en otro lado: sin hospedaje, y la alimentación sin costo", /No lo necesita: se queda en otro lado/.test(fuera[0].texto)
+    && /Sin costo: la da la organización/.test(fuera[0].texto) && !/ropa de cama/.test(fuera[0].texto), fuera[0].texto);
+  const conComidas = C.correosDeEnvio([{ id: "d3", numero: 19, rol: "jugador", nombre: "Luis", apellidos: "Brenes Arias", titulo: "IM", correo: "luis@ejemplo.com", torneos: ["A"], monto_usd: 0,
+    acepta_hospedaje: false, alimentacion: "si", comidas: ["almuerzo"], comidas_dias: [{ dia: "2026-12-26", comida: "almuerzo", menu: null }], menu: [] }]);
+  cierto("correo: el invitado que marcó sus comidas las ve, sin costo y sin «confirma el costo»", /Alimentación: Sin costo, la da la organización: almuerzo \(26 de diciembre\)\./.test(conComidas[0].texto)
+    && !/confirma la disponibilidad y el costo/.test(conComidas[0].texto), conComidas[0].texto);
+  const pend = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "por_revisar" }], "cd".repeat(32));
+  cierto("correo: lo pendiente dice qué le falta a cada persona aceptada, con el botón para completarlo", !!pend && /Inscripción aceptada, con algo pendiente/.test(pend.asunto)
+    && /MET-0030 · Ana Mora: falta el pago, la foto/.test(pend.texto) && /Completar mi inscripción: https:\/\/ajedrez-integral\.com\/metropolitano-mi-inscripcion\.html#t=/.test(pend.texto), pend && pend.texto);
+  const rec = C.correoPendientes([{ id: "p1", numero: 30, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: ["foto"], pago_estado: "verificado" }], null, true);
+  cierto("correo: el recordatorio de lo pendiente lo dice en el asunto y al saludar", /^Recordatorio: Inscripción aceptada, con algo pendiente/.test(rec.asunto) && /Hola, Ana: te lo recordamos:/.test(rec.texto)
+    && /falta la foto$/m.test(rec.texto), rec.texto);
+  // El horario del correo es el de las reglas (lo genera herramientas/metropolitano-horarios-ts.js).
+  igual("el horario de la Edge Function es el de las reglas (vuelve a armarse igual)",
+    require("./lib/sello").quitar(leer("_compartido", "metropolitano-horarios.ts")), require("./metropolitano-horarios-ts.js").armar());
+  const prev = C.correoPrevio([{ id: "v1", numero: 40, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A", "BLITZ"], hospedaje: true,
+    hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", parqueo: true, placa: "BCD123", parqueo_dias: ["2026-12-26"] }], "cd".repeat(32));
+  cierto("correo del día antes: la primera ronda de cada torneo con su día y su hora, el hospedaje, el parqueo y lo que hay que llevar",
+    /Nos vemos en el Metropolitano 2026/.test(prev.asunto) && /Metropolitano A: ronda 1 el sábado,? 26 de diciembre a las 9:00/.test(prev.texto) && /Metropolitano Blitz: blitz el miércoles,? 30 de diciembre a las 16:00/.test(prev.texto)
+    && /hospedaje del 25 de diciembre al 31 de diciembre/.test(prev.texto) && /parqueo para la placa BCD123/.test(prev.texto) && /Lleva tu gafete/.test(prev.texto) && /Trae tu propia ropa de cama/.test(prev.texto), prev.texto);
+  const enc = C.correoEncuesta([{ id: "e1", numero: 41, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", torneos: ["A"] }], "cd".repeat(32));
+  cierto("correo de la encuesta: el botón lleva a «Mi inscripción» en la encuesta, y dice que ahí está el certificado", /#t=(cd){32}&encuesta/.test(enc.texto) && /certificado de participación/.test(enc.texto), enc.texto);
+  igual("correo: sin nada pendiente no se manda", C.correoPendientes([{ id: "p2", numero: 31, rol: "jugador", nombre: "Ana", apellidos: "Mora", correo: "ana@ejemplo.com", aceptada: true, pendientes: [], pago_estado: "verificado" }], null), null);
   cierto("correo: lo que escribe la persona va escapado en el HTML", sola[0].html.includes("Brenes &lt;b&gt;Arias&lt;/b&gt;") && !sola[0].html.includes("<b>Arias</b>"));
   cierto("correo: lleva la franja de Ajedrez Integral (dentro de su tabla) y a quién escribir para corregir", /logo-marca\.png/.test(sola[0].html) && /metropolitano@fcacostarica\.com/.test(sola[0].html)
     && /<table[^>]*>\s*<tr><td style="background:#102a43/.test(sola[0].html));
@@ -104,8 +139,20 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   cierto("correo: cada plato elegido, con quién lo prepara, los días y lo que cuesta; lo pedido sin menú, como solicitud",
     /Desayuno: Gallo <b>pinto<\/b>, de Soda Tala, del 26 de diciembre al 30 de diciembre \(\$6\.00 por día: \$30\.00\)/.test(conMenu.texto)
     && /Alimentación: Solicitada: cena, del 26 de diciembre al 30 de diciembre/.test(conMenu.texto) && conMenu.html.includes("Gallo &lt;b&gt;pinto&lt;/b&gt;"), conMenu.texto);
+  // Día por día (comidas_dias): el plato de cada día y, lo sin menú, los días de esa comida.
+  const porDia = C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 6,
+    alimentacion: "si", comidas: ["desayuno", "cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-28",
+    comidas_dias: [{ dia: "2026-12-26", comida: "desayuno", menu: "x" }, { dia: "2026-12-26", comida: "cena", menu: null }, { dia: "2026-12-28", comida: "cena", menu: null }],
+    menu: [{ comida: "desayuno", dia: "2026-12-26", nombre: "Gallo pinto", cocina: "Soda Tala", precio_usd: 6, dias: 1, usd: 6 }] }])[0];
+  cierto("correo día por día: el plato con su día, y lo sin menú con sus días", /Desayuno: Gallo pinto, de Soda Tala, el 26 de diciembre \(\$6\.00\)/.test(porDia.texto)
+    && /Alimentación: Solicitada: cena \(26 de diciembre, 28 de diciembre\)\. La organización confirma/.test(porDia.texto), porDia.texto);
+  const soloPq = C.correosDeEnvio([{ id: "k", numero: 21, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], monto_usd: 6.52,
+    parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29", "2026-12-30"] }])[0];
+  cierto("correo de quien compra solo el parqueo: «Solo parqueo», sus días y su placa, y sin gafete", /Se inscribe como: Solo parqueo/.test(soloPq.texto)
+    && /placa XYZ111, los días 29 de diciembre, 30 de diciembre/.test(soloPq.texto) && !/gafete/.test(soloPq.html) && /se busca tu placa/.test(soloPq.html), soloPq.texto);
   cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
     /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
+  cierto("correo: al árbitro le recuerda que el almuerzo lo da la organización", /Almuerzo: Lo da la organización todos los días del torneo, sin costo/.test(C.correosDeEnvio([{ id: "f2", numero: 19, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", monto_usd: 0 }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
 }
 // Las carpetas del Drive: el mismo código de la Edge Function metropolitano-drive.
@@ -131,8 +178,17 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
 igual("GM: gratis", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", titulo: "GM" }).usd, 0);
 igual("código del 100 %: sin costo", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100 }).usd, 0);
 igual("código del 20 % sobre A + blitz: 87 − 17,40", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 20 }).usd, 69.6);
+// El código atado a los torneos ya pagados: lo que se agrega aparte se paga (29/11/2026).
+igual("código del 100 % del B, con B + blitz: paga el blitz", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).usd, 12);
+igual("código del 100 % del B + blitz, con B + blitz: sin costo", pr({ torneos: ["B", "BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B", "BLITZ"] }).usd, 0);
+igual("código del 100 % del B, con B y parqueo: paga el parqueo", pr({ torneos: ["B"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"], parqueo: 6.52, placa: "ABC123" }).usd, 6.52);
+igual("código del 100 % del B, solo con el blitz: no descuenta nada", pr({ torneos: ["BLITZ"], metodo: "dolares", descuento: 100, descuentoTorneos: ["B"] }).descuentoUsd, 0);
+igual("y el código dice qué cubre", R.textoCodigo(100, ["inscripcion"], ["B", "BLITZ"]), "inscripción sin costo solo en Metropolitano B + Metropolitano Blitz");
 igual("el parqueo se suma después del código y antes del IVA: (87 − 100 %) + 10, con IVA", pr({ torneos: ["A", "BLITZ"], metodo: "dolares", descuento: 100, parqueo: 10, placa: "BCD123", factura: true }).usd, 11.3);
-cierto("y sale en su línea con la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /placa BCD123/.test(l.texto)));
+cierto("y sale en su línea con los días y la placa", pr({ rol: "acompanante", metodo: "dolares", parqueo: 10, parqueoDias: 3, placa: "BCD123" }).lineas.some((l) => l.torneo === "PARQUEO" && l.usd === 10 && /^Parqueo, 3 días \(placa BCD123\)$/.test(l.texto)));
+igual("exonerado del IVA: al 100 % no se cobra, y a medias baja en su porcentaje (en céntimos, como la base: 75 × 0,13 × 50 % = 4,875 → 4,88)",
+  [pr({ torneos: ["A"], metodo: "dolares", factura: true }).iva, pr({ torneos: ["A"], metodo: "dolares", factura: true, exoneracion: 100 }).iva, pr({ torneos: ["A"], metodo: "dolares", factura: true, exoneracion: 50 }).iva],
+  [9.75, 0, 4.88]);
 igual("código del 10 % y factura: el IVA va sobre lo que queda", pr({ torneos: ["B"], metodo: "dolares", descuento: 10, factura: true }).usd, 45.77);
 igual("con factura, el 13 % de IVA lo paga quien se inscribe", [pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).iva, pr({ torneos: ["A", "BLITZ"], metodo: "dolares", factura: true }).usd], [11.31, 98.31]);
 igual("sin costo, la factura no suma IVA", pr({ torneos: ["A"], metodo: "dolares", titulo: "GM", factura: true }).usd, 0);
@@ -163,14 +219,19 @@ if (ultimaPersona && ultimaInscribir) {
     new RegExp(`hoy > date '${R.CIERRE_REGULAR}' and hoy <= date '${R.CIERRE_CLASICOS}'`));
   tiene(`el recargo es del ${R.RECARGO * 100} %`, new RegExp(`v_monto \\* ${(1 + R.RECARGO).toFixed(2)}`));
   tiene(`el descuento senior es del ${R.DESCUENTO_SENIOR * 100} %`, new RegExp(`v_monto \\* ${(1 - R.DESCUENTO_SENIOR).toFixed(2)}`));
-  tiene(`senior desde los ${R.EDAD_SENIOR}, contados por año (${R.ANIO_TORNEO})`, new RegExp(`v_senior := ${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
+  tiene(`senior desde los ${R.EDAD_SENIOR}, contados por año (${R.ANIO_TORNEO})`, new RegExp(`v_senior := (coalesce\\()?${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
   tiene(`el A pide ${R.ELO_A}`, new RegExp(`v_clasico = 'A' and \\(v_elo is null or v_elo < ${R.ELO_A}\\)`));
   tiene(`el U14 es desde ${R.NACIDOS_U14_DESDE}`, new RegExp(`v_clasico = 'U14' and extract\\(year from v_nac\\) < ${R.NACIDOS_U14_DESDE}`));
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
   tiene(`el tipo de cambio es ₡${R.TIPO_CAMBIO}`, new RegExp(`round\\(v_total \\* ${R.TIPO_CAMBIO}\\)`), inscribir);
-  tiene("los mismos roles", new RegExp(`v_rol not in \\(${Object.keys(R.ROLES).map((t) => `'${t}'`).join(", ")}\\)`));
+  // Los roles: los de la migración más nueva que los cambia (desde «Solo el parqueo», con un reemplazo de texto).
+  {
+    const conRoles = definida(/v_rol not in \(/);
+    const lista = [...fs.readFileSync(path.join(MIG, conRoles), "utf8").matchAll(/v_rol not in \(([^)]*)\)/g)].pop()[1];
+    igual("los mismos roles", lista, Object.keys(R.ROLES).map((t) => `'${t}'`).join(", "));
+  }
   tiene("solo el jugador juega (y paga)", /if v_rol = 'jugador' then[\s\S]*?else\s+v_torneos := '\{\}';/);
   tiene(`un grupo lleva hasta ${R.MAX_GRUPO}`, new RegExp(`n > ${R.MAX_GRUPO}`), inscribir);
   tiene(`el IVA de la factura es del ${R.IVA * 100} %, persona por persona`, new RegExp(`round\\(v_base \\* ${R.IVA}, 2\\)`), inscribir);
@@ -196,6 +257,7 @@ const FILAS_FIDE = [
   { fideId: "6400000", nombre: "Mora Solis, Ana", titulo: "WCM", fed: "CRC", sexo: "w", nacimiento: 2013, estandar: 1950, rapido: 1900, blitz: 1880 },
   { fideId: "6400099", nombre: "Mora Solis, Andrea", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1990, estandar: null, rapido: null, blitz: null },
   { fideId: "6400555", nombre: "Brenes Arias, Luis", titulo: "IM", fed: "CRC", sexo: "m", nacimiento: 1985, estandar: 2400, rapido: 2390, blitz: 2380 },
+  { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1995, estandar: null, rapido: null, blitz: null },
   { fideId: "3500123", nombre: "Gonzalez Perez, Mario", titulo: "GM", fed: "GUA", sexo: "m", nacimiento: 1990, estandar: 2510, rapido: 2480, blitz: 2470 },
 ];
 
@@ -209,8 +271,10 @@ const FILAS_FIDE = [
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
-    async function abrir(parqueo, consulta, contexto, hospedaje, menu) {
+    async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
       const p = await (contexto || ctx).newPage();
+      // El grupo que lee el modo «agregar» (metropolitano_mi_inscripcion con el #agregar=).
+      if (mia) await p.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(mia) }));
       // Los menús de la alimentación (metropolitano_menu_ver): sin platos, salvo que la prueba diga otra cosa.
       await p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(menu || []) }));
       await p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json",
@@ -222,7 +286,14 @@ const FILAS_FIDE = [
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
+      // La licencia de la FCA (fca_licencia_estado, la lista que guarda la base): Sofía y Luis (IM) sin la licencia activa; los demás, con ella.
+      anotado.licencias = [];
+      await p.route("**/rest/v1/rpc/fca_licencia_estado", (r) => { const b = JSON.parse(r.request().postData()); anotado.licencias.push(b);
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ fecha: "2026-12-01", estado: { "6400555": "sin", "6400777": "sin" }[b.p_fide] || "con" }) }); });
       await p.route("**/storage/v1/object/**", (r) => { anotado.subidos.push(decodeURIComponent(new URL(r.request().url()).pathname)); r.fulfill({ contentType: "application/json", body: '{"Key":"x"}' }); });
+      // Dónde se queda la gente (metropolitano_embudo_anotar): se anota aquí, nunca en la base real.
+      anotado.embudo = [];
+      await p.route("**/rest/v1/rpc/metropolitano_embudo_anotar", (r) => { anotado.embudo.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204, body: "" }); });
       await p.route("**/rest/v1/rpc/metropolitano_inscribir", (r) => {
         anotado.enviado = JSON.parse(r.request().postData()).p;
         const personas = anotado.enviado.personas.map((x, i) => ({ codigo: "MET-00" + (12 + i), numero: 12 + i, nombre: x.nombre }));
@@ -266,6 +337,11 @@ const FILAS_FIDE = [
     cierto("y no se pueden cambiar", (await t1.locator('[data-c="nombre"]').inputValue()) === "Ana" && await t1.locator('[data-c="apellidos"]').evaluate((x) => x.readOnly)
       && await t1.locator("[data-nombre-bloqueado]").isVisible());
     cierto("la tarjeta dice a quién eligió", /Elegido: WCM Mora Solis, Ana/.test(await t1.locator("[data-elegido]").textContent()));
+    // La licencia de la FCA: a quien juega por Costa Rica se le revisa por su ID FIDE, y se dice.
+    await t1.locator('[data-licencia="al_dia"]').waitFor({ timeout: 8000 });
+    cierto("a la jugadora de CRC se le pregunta a la base la licencia de la FCA por su ID FIDE (solo el número), dice que está activa y no se le cobra",
+      JSON.stringify(anotado.licencias[0]) === JSON.stringify({ p_fide: "6400000" }) && /Licencia FCA activa/.test(await t1.locator("[data-licencia]").textContent())
+      && await t1.locator("[data-licencia]").isVisible() && (await t1.locator("[data-licencia]").getAttribute("data-cobra")) === "no", JSON.stringify(anotado.licencias));
     await llenar(t1, { nacimiento: "2010-05-02" });
     cierto("avisa si la fecha no cuadra con el año de FIDE", /2013/.test(await t1.locator("[data-aviso-nac]").textContent()));
     await llenar(t1, { nacimiento: "2013-05-02" });
@@ -276,10 +352,12 @@ const FILAS_FIDE = [
     cierto("y la emergencia es el mismo responsable, sin escribirlo dos veces", await t1.locator('[data-c="emer_es_resp"]').isChecked()
       && await t1.locator('[data-c="emer_es_resp"]').isVisible() && !(await t1.locator('[data-c="emer_nombre"]').isVisible()));
     cierto("con la WCM de FIDE el sexo ya viene llenado", (await t1.locator('[data-c="sexo"]').inputValue()) === "f");
-    cierto("de otro país se pregunta dónde vive", await t1.locator('[data-c="pais_residencia"]').isVisible());
+    cierto("ni de otro país se pregunta dónde vive (se toma de la nacionalidad)", !(await t1.locator('[data-c="pais_residencia"]').isVisible()));
     await t1.locator('input[name="p1-clasico"][value="A"]').check();
     await t1.locator("[data-blitz]").check();
-    await llenar(t1, { nacionalidad: "Panamá", pais_residencia: "Panamá", documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
+    cierto("de otro país con ID FIDE, la nacionalidad es la de su federación y no se puede cambiar", (await t1.locator('[data-c="nacionalidad"]').inputValue()) === "Costa Rica"
+      && await t1.locator('[data-c="nacionalidad"]').evaluate((x) => x.readOnly) && await t1.locator("[data-nac-bloqueada]").isVisible());
+    await llenar(t1, { documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -290,16 +368,23 @@ const FILAS_FIDE = [
     await t1.locator('[data-acomp-campo="documento"]').fill("PA123456");
     await t1.locator('[data-acomp-campo="nacimiento"]').fill("1975-02-02");
     await t1.locator('[data-acomp-campo="parentesco"]').fill("Padre");
-    cierto("la alimentación viene plegada y su título dice la respuesta", !(await t1.locator('[data-comida][value="desayuno"]').isVisible()) && (await t1.locator("[data-resumen-comidas]").textContent()) === "(No)");
+    cierto("la alimentación viene plegada y su título dice la respuesta", !(await t1.locator("[data-caja-dias-comida]").isVisible()) && (await t1.locator("[data-resumen-comidas]").textContent()) === "(No)");
     await t1.locator("[data-plegable-comidas] > summary").click();
-    cierto("con «No», no se despliega nada", !(await t1.locator('[data-comida][value="desayuno"]').isVisible()));
+    cierto("con «No», no se despliega nada", !(await t1.locator("[data-caja-dias-comida]").isVisible()));
     await t1.locator('[data-alim][value="si"]').check();
-    cierto("con «Sí», se piden las comidas", await t1.locator('[data-comida][value="desayuno"]').isVisible() && /¿Qué comidas necesita\?/.test(await t1.locator("[data-alim-texto-si]").textContent()));
-    await t1.locator('[data-comida][value="desayuno"]').check(); await t1.locator('[data-comida][value="cena"]').check();
+    cierto("con «Sí», se marcan día por día los tiempos de comida: del 26 de diciembre al 3 de enero, tres por día",
+      await t1.locator("[data-caja-dias-comida]").isVisible() && (await t1.locator("[data-celda]").count()) === 27 && !(await t1.locator('[data-comida][value="desayuno"]').isVisible()));
+    await t1.locator('[data-celda="2026-12-26|desayuno"]').check(); await t1.locator('[data-celda="2026-12-26|cena"]').check(); await t1.locator('[data-celda="2026-12-28|cena"]').check();
     igual("y su título dice que sí", await t1.locator("[data-resumen-comidas]").textContent(), "(Sí)");
     cierto("sin menús, la alimentación es una solicitud sin costo (y lo dice)", await t1.locator("[data-alim-nota-solicitud]").isVisible() && !(await t1.locator("[data-alim-nota-menu]").isVisible())
       && (await t1.locator("[data-menus] *").count()) === 0);
     await t1.locator('[data-c="acepta_publicidad"]').check();
+    cierto("el permiso de publicidad es solo para la FCA (no nombra a Ajedrez Integral) y habla de la foto que se adjunta en el formulario",
+      /autorizo que la FCA use el nombre de esta persona y la foto que se adjunta en este formulario/.test(await t1.locator("[data-texto-publicidad]").textContent())
+      && !/Ajedrez Integral/.test(await t1.locator("[data-texto-publicidad]").textContent()), await t1.locator("[data-texto-publicidad]").textContent());
+    cierto("a quien viene de afuera, mientras llena, el total en dólares", /Total: \$87\.00/.test(await p.textContent("#barra-total")) && !/₡/.test(await p.textContent("#barra-total")), await p.textContent("#barra-total"));
+    cierto("de afuera, el teléfono lleva el código de su país (el de su federación en FIDE, que se puede buscar)", await t1.locator('[data-c="tel_pais"]').isVisible()
+      && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
     await p.check('input[name="metodo"][value="sinpe"]');
     cierto("el total sale en colones por SINPE", /\$87\.00 = ₡40\s?020/.test(await p.textContent("#total")));
     await p.click("#revisar");
@@ -307,14 +392,14 @@ const FILAS_FIDE = [
     await t1.locator('[data-c="acepta_compartir"]').check();
     cierto("con hospedaje se ven sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama", await t1.locator("[data-caja-condiciones]").isVisible()
       && /10:30 p\.m\./.test(await t1.locator("[data-condiciones-texto]").textContent()) && /cancha/.test(await t1.locator("[data-condiciones-texto]").textContent())
-      && /no hay ropa de cama ni cortinas/.test(await t1.locator("[data-condiciones-texto]").textContent()));
+      && /Debes traer tu propia ropa de cama/.test(await t1.locator("[data-condiciones-texto]").textContent()));
     await p.click("#revisar");
     cierto("sin aceptar las condiciones del hospedaje no avanza", /condiciones del hospedaje/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_hospedaje"]').check();
     await p.click("#revisar");
     cierto("sin foto no avanza, y lo dice", /foto/.test(await p.textContent("#msg")));
     await t1.locator("[data-foto]").setInputFiles(FOTO);
-    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
     await p.check("#acepta-reglamento"); await p.check("#acepta-datos");
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
@@ -339,12 +424,16 @@ const FILAS_FIDE = [
     await p.check("#confirmo");
     await p.click("#enviar");
     await p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    cierto("y lleva a la página del torneo", await p.isVisible("#listo-pagina") && (await p.getAttribute("#listo-pagina", "href")) === "metropolitano-2026.html");
+    cierto("al mandar, invita al grupo de WhatsApp del torneo y avisa que el correo puede llegar al spam", await p.isVisible("#listo-whatsapp")
+      && (await p.getAttribute("#listo-whatsapp", "href")) === "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" && await p.isVisible("#listo-spam") && /spam/.test(await p.textContent("#listo-spam")));
     igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
     const e1 = anotado.enviado, x1 = e1 && e1.personas[0];
     cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
     cierto("la casilla de las bases manda también la de las fotos, como pide la base", e1 && e1.acepta_reglamento === true && e1.acepta_imagen === true);
     cierto("lo que se manda es lo que se llenó", e1 && e1.modo === "individual" && e1.personas.length === 1 && x1.rol === "jugador" && x1.fide_id === "6400000" && x1.elo_estandar === 1950 && x1.titulo === "WCM"
-      && JSON.stringify(x1.torneos) === '["A","BLITZ"]' && JSON.stringify(x1.comidas) === '["desayuno","cena"]' && x1.hospedaje === true && x1.acepta_publicidad === true
+      && JSON.stringify(x1.torneos) === '["A","BLITZ"]' && JSON.stringify(x1.comidas) === '["desayuno","cena"]' && x1.comidas_desde === "2026-12-26" && x1.comidas_hasta === "2026-12-28"
+      && JSON.stringify(x1.comidas_dias.map((e) => e.dia + " " + e.comida)) === '["2026-12-26 desayuno","2026-12-26 cena","2026-12-28 cena"]' &&x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
       && x1.responsable && x1.responsable.nombre === "Luis Mora" && x1.nombre_fide === "Mora Solis, Ana" && e1.acepta_seguro === true
       && x1.origen === "fuera" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
@@ -353,8 +442,8 @@ const FILAS_FIDE = [
     cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
     const [descarga] = await Promise.all([p.waitForEvent("download"), p.click("#bajar-gafete")]);
     const pdf = fs.readFileSync(await descarga.path());
-    cierto("el gafete se descarga en PDF de 10 × 14 cm, con dos páginas y sin fuentes",
-      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 283\.46 396\.85\]/.test(pdf.toString("latin1"))
+    cierto("el gafete se descarga en PDF de 5,5 × 9 cm vertical, con dos páginas y sin fuentes",
+      pdf.slice(0, 5).toString() === "%PDF-" && /\/MediaBox \[0 0 155\.91 255\.12\]/.test(pdf.toString("latin1"))
       && (pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length === 2 && !/\/Font/.test(pdf.toString("latin1")));
     igual("sin errores en la página", anotado.errores, []);
     const enviado = x1;
@@ -376,13 +465,17 @@ const FILAS_FIDE = [
     await llenar(u, { nacimiento: "1990-01-01" });
     igual("sin ID FIDE, adulto: B o ninguno", await u.locator('input[name="p1-clasico"]').evaluateAll((xs) => xs.filter((x) => !x.disabled).map((x) => x.value)), ["B", ""]);
     cierto("y le explica que la FCA tramita el ID", await u.locator("[data-sin-fide]").isVisible() && await u.locator("[data-fed-cr]").isVisible());
+    cierto("y que, sin ID FIDE, la licencia de la FCA no se comprueba: se suma la de un torneo (₡5 000)",
+      await u.locator("[data-licencia-sin-fide]").isVisible() && /se suma la licencia de un torneo \(₡5 000\)/.test(await u.locator("[data-licencia-sin-fide]").textContent()));
     await u.locator("[data-federacion]").selectOption("PAN");
     await u.locator("[data-federacion]").dispatchEvent("change");
     cierto("si es de otro país, le dice que lo tramita su federación", await u.locator("[data-fed-fuera]").isVisible() && !(await u.locator("[data-fed-cr]").isVisible()));
+    cierto("y ya no se le cobra la licencia de la FCA", !(await u.locator("[data-licencia-sin-fide]").isVisible()));
     // El código de descuento: la base dice si sirve y de cuánto es; el total baja.
     let codigoVisto = null;
     await s2.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { codigoVisto = JSON.parse(r.request().postData()).p_codigo;
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 }
+        : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
     cierto("el B sin código cuesta $45", /\$45\.00/.test(await s2.p.textContent("#total")));
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
@@ -394,47 +487,117 @@ const FILAS_FIDE = [
     await u.locator("[data-codigo-estado]").filter({ hasText: "no tiene costo" }).waitFor({ timeout: 5000 });
     cierto("con un código del 100 % la inscripción queda sin costo y no pide pago", codigoVisto === "MET-ABCD-EFGH" && /sin costo/.test(await s2.p.textContent("#total"))
       && !(await s2.p.locator("#con-pago").isVisible()) && /Código de descuento \(−100 %\)/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
+    // Un código atado a lo ya pagado (el B): si suma el blitz, el blitz se paga.
+    await u.locator("[data-codigo-estado] button").click();
+    await u.locator("[data-codigo-entrada]").fill("met-solo-bbbb");
+    await u.locator("[data-codigo-aplicar]").click();
+    await u.locator("[data-codigo-estado]").filter({ hasText: "solo en Metropolitano B" }).waitFor({ timeout: 5000 });
+    cierto("un código de lo ya pagado (el B) lo dice, y con solo el B no hay nada que pagar",
+      /inscripción sin costo solo en Metropolitano B\. Otro torneo que se agregue se paga\./.test(await u.locator("[data-codigo-estado]").textContent()) && /sin costo/.test(await s2.p.textContent("#total")),
+      await u.locator("[data-codigo-estado]").textContent());
+    await u.locator("[data-blitz]").check();
+    cierto("y si suma el blitz, le sale la diferencia: $12 y pide el pago", /\$12\.00/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
+    await u.locator("[data-blitz]").uncheck();
     await u.locator("[data-rol]").selectOption("acompanante");
     await u.locator("[data-rol]").dispatchEvent("change");
     cierto("un acompañante no ve ID FIDE ni torneos", !(await u.locator("[data-bloque-fide]").isVisible()) && !(await u.locator("[data-bloque-torneos]").isVisible()));
     cierto("y no paga", /sin costo/.test(await s2.p.textContent("#total")));
 
+    /* ----- La licencia de la FCA que no está activa ----- */
+    const sLic = await abrir();
+    const tLic = tarjeta(sLic.p, 0);
+    await tLic.locator('input[name="p1-origen"][value="fuera"]').check();
+    await tLic.locator("[data-buscar]").fill("6400777");
+    await tLic.locator('[data-licencia="no_activa"]').waitFor({ timeout: 8000 });
+    await llenar(tLic, { nacimiento: "1995-05-02" });
+    await tLic.locator('input[name="p1-clasico"][value="B"]').check({ timeout: 3000 }).catch(() => {});
+    cierto("si la lista de la FCA dice que no está activa, se avisa que se suma la licencia de un torneo (₡5 000), como dice el reglamento",
+      /no tiene la licencia activa: se suma la licencia de un torneo \(₡5 000\), como dice el reglamento de la FCA/.test(await tLic.locator("[data-licencia]").textContent())
+      && await tLic.locator("[data-licencia]").isVisible() && (await tLic.locator("[data-licencia]").getAttribute("data-cobra")) === "si", await tLic.locator("[data-licencia]").textContent());
+    await sLic.p.waitForFunction(() => /Licencia FCA de un torneo \(₡5\s000\): \$10\.87/.test(document.getElementById("total").textContent), null, { timeout: 8000 }).catch(() => {});
+    cierto("y el total lo trae en su propia línea: ₡5 000 = $10,87, sin IVA",
+      /Licencia FCA de un torneo \(₡5\s000\): \$10\.87/.test(await sLic.p.textContent("#total")), await sLic.p.textContent("#total"));
+    // El IM de esa misma lista es invitado: aunque no tenga la licencia activa, no la paga.
+    const sIm = await abrir();
+    const tIm = tarjeta(sIm.p, 0);
+    await tIm.locator('input[name="p1-origen"][value="fuera"]').check();
+    await tIm.locator("[data-buscar]").fill("6400555");
+    await tIm.locator('[data-licencia="no_activa"]').waitFor({ timeout: 8000 });
+    cierto("el IM sin la licencia activa no la paga: es invitado (y lo dice)",
+      (await tIm.locator("[data-licencia]").getAttribute("data-cobra")) === "no" && /no paga la licencia de un torneo: es invitado titulado o mayor de 65/.test(await tIm.locator("[data-licencia]").textContent()));
+    await sIm.p.close();
+    await sLic.p.close();
     /* ----- Un GM de afuera: sin hospedaje ni alimentación, con su vuelo, tiquete y pasaporte ----- */
     const s3 = await abrir();
     const gm = tarjeta(s3.p, 0);
     await gm.locator('input[name="p1-origen"][value="fuera"]').check();
     await gm.locator("[data-buscar]").fill("3500123");
     await gm.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    cierto("un GM no ve hospedaje ni alimentación: se los da la organización",
-      await gm.locator("[data-caja-titulado]").isVisible() && /hospedaje y la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
+    cierto("al de otra federación (GUA) no se le cobra ni se le dice nada de la licencia de la FCA",
+      !(await gm.locator("[data-licencia]").isVisible()) && !/Licencia FCA/.test(await s3.p.textContent("#total")));
+    if (!(await gm.locator('[data-alim][value="si"]').isVisible())) await gm.locator("[data-plegable-comidas] > summary").click();
+    // El contacto de la alimentación: Angie, con su teléfono y su WhatsApp, y para qué sirve lo que se marca.
+    const contacto = gm.locator("[data-alim-contacto]");
+    cierto("la alimentación dice que la encargada es Angie, con su teléfono y su WhatsApp (que avisa que abre otra pestaña), y que lo marcado es para planificar",
+      await contacto.isVisible() && /La encargada de la alimentación es Angie/.test(await contacto.textContent())
+      && (await contacto.locator('a[href="tel:+50688636822"]').textContent()) === "Llamar al 8863-6822"
+      && await contacto.locator('a[href="https://wa.me/50688636822"][target="_blank"][rel="noopener"]').isVisible()
+      && /se abre en otra pestaña/.test(await contacto.locator('a[href^="https://wa.me/"]').textContent())
+      && /es para planificar.*a algunas se las da la organización/.test(await contacto.textContent()), await contacto.textContent());
+    cierto("al GM no se le pregunta el hospedaje de los demás; la alimentación sí, con el aviso de que no la paga pero marca lo que va a requerir",
+      !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await gm.locator("[data-alim-titulado]").isVisible()
+      && /Como invitado, la alimentación no la paga.*Marque igual los tiempos de comida que va a requerir/.test(await gm.locator("[data-alim-titulado]").textContent()) && await gm.locator('[data-alim][value="si"]').isVisible());
+    cierto("y su caja dice que no paga la inscripción, el parqueo ni la alimentación",
+      await gm.locator("[data-caja-titulado]").isVisible() && /el parqueo ni la alimentación/.test(await gm.locator("[data-caja-titulado]").textContent())
+      && await gm.locator("[data-tit-hosp]").isVisible()
       && !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && !(await gm.locator('[data-comida][value="cena"]').isVisible()));
-    cierto("y se le piden el vuelo, el tiquete, el pasaporte y el transporte del aeropuerto",
-      await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible() && /aeropuerto al Estadio Nacional/.test(await gm.locator("[data-caja-viaje]").textContent()));
-    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", nacionalidad: "Guatemala", pais_residencia: "Guatemala", documento_tipo: "pasaporte", documento: "G1234567",
+    cierto("y se le piden cómo llega, el vuelo, el tiquete y el pasaporte, sin ofrecer transporte",
+      await gm.locator('[data-c="medio"]').isVisible() && await gm.locator('[data-c="vuelo"]').isVisible() && await gm.locator("[data-caja-docs]").isVisible()
+      && !/transporte|traslado/i.test(await gm.locator("[data-caja-viaje]").textContent()) && !(await gm.locator('[data-c="traslado"]').count()));
+    // Cómo llega: lo que se pide al lado y el tiquete cambian con el medio.
+    await gm.locator('[data-c="medio"]').selectOption("carro");
+    cierto("en carro se pide la placa y no el tiquete", /Placa del carro/.test(await gm.locator("[data-lbl-vuelo]").textContent())
+      && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => !x.checkVisibility()));
+    await gm.locator('[data-c="medio"]').selectOption("bus");
+    cierto("en bus se pide la empresa y la hora, y el tiquete (de avión o de bus)", /Empresa de bus/.test(await gm.locator("[data-lbl-vuelo]").textContent())
+      && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
+    await gm.locator('[data-c="medio"]').selectOption("");
+    igual("la nacionalidad del GM de Guatemala sale de su federación en FIDE", await gm.locator('[data-c="nacionalidad"]').inputValue(), "Guatemala");
+    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", documento_tipo: "pasaporte", documento: "G1234567",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
+    await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
     await gm.locator('[data-c="acepta_hospedaje"]').check();
+    await gm.locator('[data-alim][value="si"]').check();
+    await gm.locator('[data-celda="2026-12-26|cena"]').check();
+    await gm.locator('[data-celda="2026-12-27|cena"]').check();
     await gm.locator("[data-foto]").setInputFiles(FOTO);
     await s3.p.check("#acepta-reglamento"); await s3.p.check("#acepta-seguro"); await s3.p.check("#acepta-datos");
     await s3.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s3.p.click("#revisar");
-    cierto("sin el vuelo no avanza", /datos del vuelo/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
+    cierto("sin el viaje no avanza", /datos del viaje/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
     await llenar(gm, { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "TA 391" });
-    await gm.locator('[data-c="traslado"]').check();
+    await gm.locator('[data-c="medio"]').selectOption("avion");
     await s3.p.click("#revisar");
     cierto("sin el tiquete no avanza", /tiquete/.test(await s3.p.textContent("#msg")), await s3.p.textContent("#msg"));
     await gm.locator('[data-doc="tiquete"]').setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
+    // La foto del pasaporte es opcional (pedido del dueño, 30/11/2026): se ofrece, pero no se exige.
+    cierto("la foto del pasaporte dice que es opcional y no lleva asterisco",
+      /Foto del pasaporte\s*\(opcional\)/.test(await gm.locator("[data-caja-docs] > div").nth(1).textContent())
+      && !(await gm.locator("[data-caja-docs] > div").nth(1).locator('[aria-hidden="true"]').count()));
+    cierto("y la página no la exige al revisar", !/Falta la foto del pasaporte/.test(fs.readFileSync(path.join(RAIZ, "js", "inscripcion-metropolitano.js"), "utf8")));
     await gm.locator('[data-doc="pasaporte"]').setInputFiles(path.join(RAIZ, "img", "fca-logo.png"));
     cierto("y no paga", /sin costo|\$0\.00/.test(await s3.p.textContent("#total")), await s3.p.textContent("#total"));
     await s3.p.click("#revisar");
     await s3.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice que la organización le da el hospedaje y la alimentación según su vuelo", /Los da la organización, del .*24 de diciembre.* según su vuelo/.test(await s3.p.textContent("#resumen-personas")));
+    cierto("el resumen dice que la organización le da el hospedaje según su viaje, y sus cenas sin costo", /Lo da la organización, del .*24 de diciembre.* según su viaje/.test(await s3.p.textContent("#resumen-personas"))
+      && /Sin costo, la da la organización · .*cena/.test(await s3.p.textContent("#resumen-personas")), await s3.p.textContent("#resumen-personas"));
     await s3.p.check("#confirmo");
     await s3.p.click("#enviar");
     await s3.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xg = s3.anotado.enviado.personas[0];
-    cierto("se manda sin hospedaje ni comidas, con su vuelo, el tiquete y el pasaporte",
-      xg.hospedaje === false && xg.comidas.length === 0 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.traslado === true
+    cierto("se manda sin el hospedaje de los demás, con sus cenas día por día, su vuelo, el tiquete y el pasaporte",
+      xg.hospedaje === false && JSON.stringify(xg.comidas) === '["cena"]' && xg.comidas_dias.length === 2 && xg.viaje && xg.viaje.vuelo === "TA 391" && xg.viaje.medio === "avion" && xg.viaje.traslado === false
       && /^documento\//.test(xg.tiquete) && /^documento\//.test(xg.pasaporte) && xg.titulo === "GM", xg);
     igual("se subieron la foto, el tiquete y el pasaporte", s3.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "documento", "documento"]);
 
@@ -443,13 +606,20 @@ const FILAS_FIDE = [
     const im = tarjeta(s4.p, 0);
     await llenar(im, { nombre: "Luis", apellidos: "Brenes Arias" });
     await im.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    cierto("un IM de Costa Rica ve los días de llegada y de salida del Estadio Nacional, sin vuelo, traslado ni documentos",
+    cierto("al invitado se le pregunta si necesita hospedaje, y hasta que responda no se le piden días ni condiciones", await im.locator("[data-tit-hosp]").isVisible()
+      && !(await im.locator('[data-c="llegada"]').isVisible()) && !(await im.locator("[data-caja-condiciones]").isVisible()));
+    await im.locator('input[name="p1-tit-hosp"][value="no"]').check();
+    cierto("si se queda en otro lado, no ve los días ni las condiciones del hospedaje, y se le dice que el parqueo y la alimentación no los paga",
+      !(await im.locator('[data-c="llegada"]').isVisible()) && !(await im.locator("[data-caja-condiciones]").isVisible())
+      && /no paga la inscripción, el parqueo ni la alimentación/.test(await im.locator("[data-caja-titulado]").textContent()));
+    await im.locator('input[name="p1-tit-hosp"][value="si"]').check();
+    cierto("un IM de Costa Rica ve los días de llegada y de salida del Estadio Nacional, sin cómo llega, vuelo ni documentos",
       await im.locator("[data-caja-titulado]").isVisible() && await im.locator('[data-c="llegada"]').isVisible() && await im.locator('[data-c="salida"]').isVisible()
       && /llegada al Estadio Nacional/.test(await im.locator("[data-caja-viaje]").textContent())
-      && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="traslado"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
+      && !(await im.locator('[data-c="vuelo"]').isVisible()) && !(await im.locator('[data-c="medio"]').isVisible()) && !(await im.locator("[data-caja-docs]").isVisible())
       && !(await im.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await im.locator('[data-c="provincia"]').isVisible());
-    cierto("el titulado también ve y acepta las condiciones del hospedaje, con la ropa de cama de la organización", await im.locator("[data-caja-condiciones]").isVisible()
-      && /la organización les da la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && !/Trae sábanas/.test(await im.locator("[data-condiciones-texto]").textContent()));
+    cierto("el titulado también ve y acepta las condiciones del hospedaje, y trae su ropa de cama como todos", await im.locator("[data-caja-condiciones]").isVisible()
+      && /pero no la ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()) && /Debes traer tu propia ropa de cama/.test(await im.locator("[data-condiciones-texto]").textContent()));
     await im.locator('[data-c="acepta_hospedaje"]').check();
     await im.locator('[data-c="provincia"]').selectOption("Cartago");
     await im.locator('[data-c="canton"]').selectOption("Cartago");
@@ -463,7 +633,7 @@ const FILAS_FIDE = [
     await llenar(im, { llegada: "2026-12-25", salida: "2026-12-30" });
     await s4.p.click("#revisar");
     await s4.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice del 25 al 30 de diciembre, sin «según su vuelo»", /Los da la organización, del .*25 de diciembre.* al .*30 de diciembre/.test(await s4.p.textContent("#resumen-personas"))
+    cierto("el resumen dice del 25 al 30 de diciembre, sin «según su vuelo»", /Lo da la organización, del .*25 de diciembre.* al .*30 de diciembre/.test(await s4.p.textContent("#resumen-personas"))
       && !/según su vuelo/.test(await s4.p.textContent("#resumen-personas")));
     await s4.p.check("#confirmo");
     await s4.p.click("#enviar");
@@ -472,49 +642,254 @@ const FILAS_FIDE = [
     cierto("se manda con sus días, sin vuelo, y con su foto para el gafete", xi.origen === "cr" && xi.viaje && xi.viaje.llegada === "2026-12-25" && xi.viaje.salida === "2026-12-30"
       && xi.viaje.vuelo === "" && xi.viaje.traslado === false && xi.hospedaje === false && !!xi.foto && xi.acepta_hospedaje === true, xi);
 
+    /* ----- Un IM de Costa Rica que se queda en otro lado ----- */
+    const s4b = await abrir();
+    const im2 = tarjeta(s4b.p, 0);
+    await llenar(im2, { nombre: "Luis", apellidos: "Brenes Arias" });
+    await im2.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await im2.locator('input[name="p1-tit-hosp"][value="no"]').check();
+    if (!(await im2.locator('[data-alim][value="si"]').isVisible())) await im2.locator("[data-plegable-comidas] > summary").click();
+    await im2.locator('[data-alim][value="si"]').check();
+    cierto("sin hospedaje, al invitado se le ofrecen el almuerzo y la cena, no el desayuno, y el aviso lo dice", !(await im2.locator('[data-celda="2026-12-26|desayuno"]').isVisible())
+      && await im2.locator('[data-celda="2026-12-26|almuerzo"]').isVisible() && await im2.locator('[data-celda="2026-12-26|cena"]').isVisible()
+      && /sin hospedaje, la organización le da el almuerzo y la cena \(el desayuno no\)/.test(await im2.locator("[data-alim-titulado]").textContent()));
+    await im2.locator('[data-celda="2026-12-26|almuerzo"]').check();
+    await im2.locator('[data-c="provincia"]').selectOption("Cartago");
+    await im2.locator('[data-c="canton"]').selectOption("Cartago");
+    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await im2.locator('input[name="p1-clasico"][value="A"]').check();
+    await im2.locator("[data-foto]").setInputFiles(FOTO);
+    await s4b.p.check("#acepta-reglamento"); await s4b.p.check("#acepta-seguro"); await s4b.p.check("#acepta-datos");
+    await s4b.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
+    await llenar(im2, { documento: "3-0333-033" });
+    await s4b.p.click("#revisar");
+    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await s4b.p.textContent("#errores-lista")), await s4b.p.textContent("#errores-lista"));
+    await llenar(im2, { documento: "3-0333-0333" });
+    await s4b.p.click("#revisar");
+    await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
+      && /Sin costo, la da la organización · .*almuerzo/.test(await s4b.p.textContent("#resumen-personas")), await s4b.p.textContent("#resumen-personas"));
+    await s4b.p.check("#confirmo");
+    await s4b.p.click("#enviar");
+    await s4b.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const xi2 = s4b.anotado.enviado.personas[0];
+    cierto("y se manda diciendo que no se hospeda, sin días y sin aceptar las condiciones", xi2.tit_hospedaje === false && JSON.stringify(xi2.comidas) === '["almuerzo"]' && xi2.viaje === null && xi2.acepta_hospedaje === false && xi2.hospedaje === false, xi2);
+    igual("sin errores con el invitado que no se hospeda", s4b.anotado.errores, []);
+    await s4b.p.close();
+
     /* ----- El parqueo: se pide con la placa y se paga con la inscripción ----- */
     // (en una página recién abierta, cuando ya contestó la base: lleno, no se ofrece)
     const s0p = await ctx.newPage();
     await s0p.route("**/rest/v1/rpc/metropolitano_menu_ver", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
-    await s0p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ disponible: false, precio_usd: null, quedan: 0 }) }));
+    await s0p.route("**/rest/v1/rpc/metropolitano_parqueo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ disponible: false, precio_crc_dia: null, precio_usd_dia: null, dias: [] }) }));
     const [s0r] = await Promise.all([s0p.waitForResponse("**/rest/v1/rpc/metropolitano_parqueo_ver"), s0p.goto(BASE + "/inscripcion-metropolitano.html?todo=1")]);
     await s0r.finished(); await s0p.waitForTimeout(300);
     cierto("sin espacios de parqueo, la inscripción no lo ofrece", await s0p.locator("#personas > section [data-c='nombre']").first().isVisible()
       && !(await s0p.locator("#personas > section [data-caja-parqueo]").first().evaluate((x) => x.checkVisibility())));
     await s0p.close();
-    const s5 = await abrir({ disponible: true, precio_usd: 10, quedan: 3 });
+    // Los espacios son POR DÍA: el 27 está lleno, el 26 casi; los demás, holgados.
+    const PARQ = { disponible: true, precio_crc_dia: 1500, precio_usd_dia: 3.26,
+      dias: [{ dia: "2026-12-26", quedan: 3 }, { dia: "2026-12-27", quedan: 0 }, { dia: "2026-12-28", quedan: 12 }, { dia: "2026-12-29", quedan: 30 }, { dia: "2026-12-30", quedan: 31 }] };
+    const s5 = await abrir(PARQ);
     const pq = tarjeta(s5.p, 0);
     await pq.locator("[data-caja-parqueo]").waitFor({ state: "visible", timeout: 8000 });
-    cierto("con espacios, ofrece el parqueo con su precio y cuántos quedan, y la placa aparece al marcarlo",
-      /\$10\.00; quedan 3/.test(await pq.locator("[data-caja-parqueo]").textContent()) && !(await pq.locator('[data-c="placa"]').isVisible()));
-    await llenar(pq, { nombre: "Luis", apellidos: "Brenes Arias" });
-    await pq.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await pq.locator('[data-c="provincia"]').selectOption("Cartago");
-    await pq.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(pq, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000", llegada: "2026-12-25", salida: "2026-12-30" });
-    await pq.locator('input[name="p1-clasico"][value="A"]').check();
-    await pq.locator("[data-foto]").setInputFiles(FOTO);
+    cierto("con espacios, ofrece el parqueo a ₡1 500 por día, para carro o moto, y los días y las placas aparecen al marcarlo",
+      /carro o moto \(₡1\s?500 por día\)/.test(await pq.locator("[data-caja-parqueo]").textContent()) && !(await pq.locator('[data-c="placa"]').isVisible()),
+      await pq.locator("[data-caja-parqueo]").textContent());
+    igual("cuánto cuesta en dólares: días × ₡1 500 / 460, como en la base", [R.parqueoUsd(1, 1500), R.parqueoUsd(2, 1500), R.parqueoUsd(5, 1500)], [3.26, 6.52, 16.3]);
+    igual("los días del parqueo son los del torneo", R.DIAS_PARQUEO, ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]);
+    const pInv = R.precio({ rol: "jugador", titulo: "GM", torneos: ["A"], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000, placa: "ABC123" });
+    cierto("al invitado (GM, IM o WGM) el parqueo no se le cobra, tampoco en colones, y la línea lo dice", pInv.usd === 0 && pInv.crc === 0
+      && pInv.lineas.some((l) => /^Parqueo, 2 días \(placa ABC123\) \(sin costo por título GM\)$/.test(l.texto) && l.usd === 0), pInv);
+    const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
+    cierto("pero el IM que viene de árbitro sí paga su parqueo", pArb.usd === 6.52 && pArb.crc === 3000, pArb);
+    // Un entrenador: no paga inscripción y el parqueo sí se le cobra (al invitado titulado, no).
+    await pq.locator("[data-rol]").selectOption("entrenador");
+    await pq.locator("[data-rol]").dispatchEvent("change");
+    await llenar(pq, { nombre: "Luis", apellidos: "Brenes Arias", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111" });
     await pq.locator('[data-c="parqueo"]').check();
-    await pq.locator('[data-c="acepta_hospedaje"]').check();
-    cierto("al marcarlo pide la placa y el total suma el parqueo (el IM no paga la inscripción)", await pq.locator('[data-c="placa"]').isVisible()
-      && /Parqueo: \$10\.00/.test(await s5.p.textContent("#total")) && /Total: \$10\.00/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
-    await s5.p.check('input[name="metodo"][value="dolares"]');
-    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    const diasParq = await pq.locator("[data-parqueo-dia]").evaluateAll((xs) => xs.map((x) => [x.value, x.disabled]));
+    igual("al marcarlo pide los días del torneo, y el día lleno no se puede marcar", diasParq,
+      [["2026-12-26", false], ["2026-12-27", true], ["2026-12-28", false], ["2026-12-29", false], ["2026-12-30", false]]);
+    const textoDias = await pq.locator("[data-parqueo-dias]").textContent();
+    cierto("y dice cuál está lleno y cuántos quedan cuando son pocos", /\(lleno\)/.test(textoDias) && /\(quedan 3\)/.test(textoDias) && /\(quedan 12\)/.test(textoDias) && /\(quedan 30\)/.test(textoDias) && !/quedan 31/.test(textoDias), textoDias);
+    cierto("pide la placa y deja una segunda placa, opcional", await pq.locator('[data-c="placa"]').isVisible() && await pq.locator('[data-c="placa2"]').isVisible()
+      && /un solo espacio por día: entra un vehículo a la vez/i.test(await pq.locator("[data-caja-placa]").textContent()));
     await s5.p.check("#acepta-reglamento"); await s5.p.check("#acepta-seguro"); await s5.p.check("#acepta-datos");
-    await s5.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await s5.p.click("#revisar");
-    cierto("sin la placa no avanza", /placa del vehículo/.test(await s5.p.textContent("#msg")), await s5.p.textContent("#msg"));
-    await llenar(pq, { placa: "bcd-123" });
+    cierto("sin días ni placa no avanza, y dice las dos cosas", /días usa el parqueo/.test(await s5.p.textContent("#errores-lista")) && /placa del vehículo/.test(await s5.p.textContent("#errores-lista")), await s5.p.textContent("#errores-lista"));
+    await pq.locator('[data-parqueo-dia][value="2026-12-26"]').check();
+    await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
+    await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
+    cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el entrenador no paga inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
+      /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
+      && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
+    // Con algo que cobrar, ya se paga.
+    await s5.p.check('input[name="metodo"][value="dolares"]');
+    await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await s5.p.fill("#pago_fecha", "2026-11-27"); await s5.p.fill("#pago_hora", "14:30");
+    // Con factura electrónica y exonerado del IVA: los datos y el documento, como lo pide la ley; sin IVA.
+    await s5.p.check("#quiere-factura");
+    cierto("con factura, el IVA del 13 % se suma", /IVA del 13 % \(factura electrónica\): \$0\.85/.test(await s5.p.textContent("#total")) && /Total: \$7\.37/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    await s5.p.selectOption("#fac_tipo", "fisica"); await s5.p.fill("#fac_id", "105430678"); await s5.p.fill("#fac_nombre", "Luis Brenes Arias"); await s5.p.fill("#fac_correo", "im@ejemplo.com");
+    await s5.p.selectOption("#fac_provincia", "Cartago"); await s5.p.selectOption("#fac_canton", "Cartago"); await s5.p.selectOption("#fac_distrito", { index: 1 }); await s5.p.fill("#fac_senas", "Frente al parque");
+    cierto("los datos de la exoneración no se ven hasta marcar que está exonerado", !(await s5.p.isVisible("#fac_exo_numero")));
+    await s5.p.check("#fac_exonerado");
+    cierto("exonerado al 100 %: no se cobra el IVA, y lo dice", !/IVA del 13 %/.test(await s5.p.textContent("#total")) && /IVA: exonerado \(100 %\), con el documento adjunto/.test(await s5.p.textContent("#total"))
+      && /Total: \$6\.52/.test(await s5.p.textContent("#total")), await s5.p.textContent("#total"));
+    await s5.p.click("#revisar");
+    const faltaExo = await s5.p.textContent("#errores-lista");
+    cierto("sin los datos ni el documento de la exoneración no avanza, y dice cada cosa", /falta el número del documento/.test(faltaExo) && /falta la institución/.test(faltaExo)
+      && /falta la ley o norma/.test(faltaExo) && /revisa la fecha de emisión/.test(faltaExo) && /falta adjuntar el documento, como lo pide la ley/.test(faltaExo), faltaExo);
+    await s5.p.fill("#fac_exo_numero", "AL-00123-2026"); await s5.p.fill("#fac_exo_institucion", "Ministerio de Hacienda"); await s5.p.fill("#fac_exo_ley", "Ley 7800, artículo 87");
+    await s5.p.fill("#fac_exo_fecha", "2026-01-15");
+    await s5.p.setInputFiles("#fac_exo_doc", path.join(RAIZ, "img", "fca-logo.png"));
     await s5.p.click("#revisar");
     await s5.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
-    cierto("el resumen dice la placa del parqueo", /Para el vehículo de placa BCD123/.test(await s5.p.textContent("#resumen-personas")));
+    cierto("el resumen dice la exoneración", /Exoneración del IVA del 100 %: documento AL-00123-2026 de Ministerio de Hacienda \(Ley 7800, artículo 87\)/.test(await s5.p.textContent("#resumen-total")), await s5.p.textContent("#resumen-total"));
+    cierto("el resumen dice las dos placas y los días", /Para el vehículo de placa BCD123 o el de placa MOT456, los días /.test(await s5.p.textContent("#resumen-personas")), await s5.p.textContent("#resumen-personas"));
     await s5.p.check("#confirmo");
     await s5.p.click("#enviar");
     await s5.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const xp = s5.anotado.enviado.personas[0];
-    cierto("se manda con el parqueo y la placa como la guarda la base", xp.parqueo === true && xp.placa === "BCD123" && s5.anotado.enviado.pago_metodo === "dolares", xp);
+    cierto("se manda con las dos placas como las guarda la base y los días marcados", xp.parqueo === true && xp.placa === "BCD123" && xp.placa2 === "MOT456"
+      && JSON.stringify(xp.parqueo_dias) === '["2026-12-26","2026-12-28"]' && s5.anotado.enviado.pago_metodo === "dolares", xp);
+    const fx = s5.anotado.enviado.factura;
+    cierto("la factura va exonerada, con los datos de la exoneración y el documento ya subido", fx && fx.exonerado === true && fx.exoneracion.numero === "AL-00123-2026"
+      && fx.exoneracion.porcentaje === "100" && fx.exoneracion.fecha === "2026-01-15" && /^documento\/[a-z0-9-]+\/.+\.(png|jpg|webp|pdf)$/.test(fx.exoneracion.documento)
+      && s5.anotado.subidos.some((x) => x.includes(fx.exoneracion.documento)), fx);
     igual("sin errores en la inscripción con parqueo", s5.anotado.errores, []);
     await s5.p.close();
+
+    /* ----- El acompañante: solo nombre, documento, correo, teléfono y las autorizaciones ----- */
+    const sa = await abrir();
+    const ta = tarjeta(sa.p, 0);
+    await ta.locator("[data-rol]").selectOption("acompanante");
+    await ta.locator("[data-rol]").dispatchEvent("change");
+    const verAc = async (sel) => ta.locator(sel).first().evaluate((x) => x.checkVisibility());
+    cierto("al acompañante no se le piden ni de dónde viene, ni FIDE, ni nacimiento, sexo, nacionalidad, emergencia o accesibilidad",
+      !(await verAc('input[name="p1-origen"]')) && !(await verAc("[data-bloque-fide]")) && !(await verAc('[data-c="nacimiento"]')) && !(await verAc('[data-c="sexo"]'))
+      && !(await verAc('[data-c="nacionalidad"]')) && !(await verAc('[data-c="emer_nombre"]')) && !(await verAc("[data-plegable-condicion]")));
+    cierto("sí el nombre, el documento, el correo, el teléfono, a quién acompaña (opcional) y la foto opcional", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
+      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]') && await verAc("[data-foto-opcional]"));
+    cierto("sin acompañar a un atleta que se hospede, no se le ofrecen hospedaje ni alimentación", !(await verAc("[data-caja-hosp-alim]")));
+    await llenar(ta, { nombre: "Rosa", apellidos: "Vega Mora", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", visita: "Ana Mora Solís" });
+    await ta.locator('[data-c="visita_hospeda"]').check();
+    cierto("si acompaña a un atleta que se hospeda en el Estadio, sí puede pedir hospedaje y alimentación", await verAc("[data-caja-hosp-alim]"));
+    await ta.locator('[data-c="visita_hospeda"]').uncheck();
+    await sa.p.check("#acepta-reglamento"); await sa.p.check("#acepta-seguro"); await sa.p.check("#acepta-datos");
+    await sa.p.click("#revisar");
+    await sa.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("pasa a la revisión sin foto, y el resumen dice a quién acompaña", /Acompaña a.*Ana Mora Solís/.test(await sa.p.textContent("#resumen-personas")), await sa.p.textContent("#msg"));
+    await sa.p.check("#confirmo");
+    await sa.p.click("#enviar");
+    await sa.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const xa = sa.anotado.enviado.personas[0];
+    cierto("se manda solo lo necesario: sin foto, sin nacimiento ni emergencia, con a quién acompaña", xa.rol === "acompanante" && xa.foto === null && !xa.nacimiento && xa.emergencia === null
+      && xa.visita === "Ana Mora Solís" && xa.visita_hospeda === false && xa.hospedaje === false && xa.documento === "1-3333-4444" && xa.documento_tipo === "cedula"
+      && !sa.anotado.subidos.some((x) => /\/foto\//.test(x)), xa);
+    igual("sin errores en la inscripción del acompañante", sa.anotado.errores, []);
+    await sa.p.close();
+
+    /* ----- Solo el parqueo: nombre, teléfono, correo, días y placas; paga y listo ----- */
+    const sp = await abrir(PARQ);
+    await sp.p.locator("#opcion-solo-parqueo").waitFor({ state: "visible", timeout: 8000 });
+    await sp.p.check('input[name="modo"][value="parqueo"]');
+    const tp = tarjeta(sp.p, 0);
+    const verSp = async (sel) => sp.p.locator(sel).first().evaluate((x) => x.checkVisibility());
+    cierto("«Solo el parqueo» va en una sola página, sin los pasos", !(await verSp("#pasos")) && await verSp("#caja-pago") && await verSp('[data-c="nombre"]'));
+    cierto("pide solo nombre, teléfono y correo: ni documento, ni foto, ni FIDE, ni de dónde viene, ni hospedaje ni alimentación",
+      await verSp('[data-c="telefono"]') && await verSp('[data-c="correo"]') && !(await verSp('[data-c="documento"]')) && !(await verSp("[data-foto]"))
+      && !(await verSp("[data-bloque-fide]")) && !(await tp.locator('[aria-label="¿De dónde viene?"]').evaluate((x) => x.checkVisibility())) && !(await verSp("[data-caja-hosp-alim]")) && !(await verSp("[data-bloque-torneos]")));
+    cierto("y el parqueo ya pedido: los días y las placas a la vista", await verSp("[data-parqueo-dia]") && await verSp('[data-c="placa"]') && await verSp('[data-c="placa2"]') && !(await verSp('[data-c="parqueo"]')));
+    cierto("la casilla de los datos le dice para qué son los suyos (el parqueo), no lo del ID FIDE", /apartar mi espacio en el parqueo/.test(await sp.p.locator("#acepta-datos-texto [data-solo-parqueo]").innerText())
+      && !(await sp.p.locator("#acepta-datos-texto [data-no-parqueo]").evaluate((x) => x.checkVisibility())));
+    cierto("de las casillas del final, la de las condiciones del parqueo y la de los datos", await verSp("#acepta-parqueo") && await verSp("#acepta-datos")
+      && !(await verSp("#acepta-reglamento")) && !(await verSp("#acepta-seguro")));
+    cierto("las condiciones dicen que cuide sus pertenencias y que la organización no responde por robos, pérdidas ni daños",
+      /Cuido mis pertenencias/.test(await sp.p.textContent("[data-solo-parqueo] label")) && /no lo custodia ni lo vigila/.test(await sp.p.textContent("#acepta-parqueo-texto"))
+      && /robos, pérdidas o daños al vehículo/.test(await sp.p.textContent("#acepta-parqueo-texto")));
+    cierto("el teléfono de quien no dice de dónde viene trae el código de Costa Rica, y se puede buscar otro", /Costa Rica \(\+506\)/.test(await tp.locator('[data-c="tel_pais"]').inputValue()));
+    await llenar(tp, { nombre: "Marta", apellidos: "Quesada Solís", correo: "marta@ejemplo.com", telefono: "8888 2222", placa: "xyz-111" });
+    await tp.locator('[data-parqueo-dia][value="2026-12-29"]').check();
+    await tp.locator('[data-parqueo-dia][value="2026-12-30"]').check();
+    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000 \(\$6\.52\)/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
+    await sp.p.check('input[name="metodo"][value="sinpe"]');
+    cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
+    await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await sp.p.fill("#pago_fecha", "2026-11-27"); await sp.p.fill("#pago_hora", "14:30");
+    await sp.p.click("#revisar");
+    // Un teléfono de Costa Rica tiene 8 números.
+    await tp.locator('[data-c="telefono"]').fill("8888 222");
+    await sp.p.click("#revisar");
+    cierto("un teléfono de Costa Rica con 7 números no pasa: tiene que tener 8", /Un teléfono de Costa Rica tiene 8 números/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await tp.locator('[data-c="telefono"]').fill("8888 2222");
+    await sp.p.fill("#pago_hora", "");
+    await sp.p.click("#revisar");
+    cierto("sin la hora del depósito no avanza (con la fecha, tesorería encuentra el pago)", /Falta la fecha y la hora del depósito/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.fill("#pago_hora", "14:30");
+    await sp.p.click("#revisar");
+    cierto("sin aceptar las condiciones del parqueo ni los datos no avanza, y dice las dos", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista"))
+      && /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.check("#acepta-datos");
+    await sp.p.click("#revisar");
+    cierto("con los datos pero sin las condiciones del parqueo, tampoco", /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
+    await sp.p.check("#acepta-parqueo");
+    await sp.p.click("#revisar");
+    await sp.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("pasa a la revisión, sin gafete", (await sp.p.locator("#resumen-personas canvas").count()) === 0 || !(await sp.p.locator("#resumen-personas canvas").first().evaluate((c) => c.width > 100)), await sp.p.textContent("#msg"));
+    await sp.p.check("#confirmo");
+    await sp.p.click("#enviar");
+    await sp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const ep = sp.anotado.enviado, xpq = ep.personas[0];
+    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
+      ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
+      && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
+      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && ep.pago_hora === "14:30" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+    cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
+    igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
+    await sp.p.close();
+
+    /* ----- Los códigos de descuento sirven para lo que digan: el parqueo, la alimentación, la inscripción ----- */
+    console.log("   Los códigos para el parqueo y la alimentación");
+    const cp = await abrir(PARQ);
+    const CODIGOS = { "MET-PRQ1-AAAA": [100, ["parqueo"]], "MET-PRQ5-AAAA": [50, ["alimentacion", "parqueo"]], "MET-INS1-AAAA": [100, ["inscripcion"]] };
+    await cp.p.route("**/rest/v1/rpc/metropolitano_codigo_ver", (r) => { const k = JSON.parse(r.request().postData()).p_codigo, c = CODIGOS[k];
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(c ? { ok: true, codigo: k, porcentaje: c[0], aplica: c[1] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
+    await cp.p.locator("#opcion-solo-parqueo").waitFor({ state: "visible", timeout: 8000 });
+    await cp.p.check('input[name="modo"][value="parqueo"]');
+    const tc = tarjeta(cp.p, 0);
+    await llenar(tc, { nombre: "Rocío", apellidos: "Vargas Mora", correo: "rocio@ejemplo.com", telefono: "8888 3333", placa: "abc-222" });
+    await tc.locator('[data-parqueo-dia][value="2026-12-29"]').check();
+    await tc.locator('[data-parqueo-dia][value="2026-12-30"]').check();
+    const aplicar = async (cod, texto) => {
+      if (await tc.locator("[data-codigo-estado] button").count()) await tc.locator("[data-codigo-estado] button").click();
+      await tc.locator("[data-codigo-entrada]").fill(cod);
+      await tc.locator("[data-codigo-aplicar]").click();
+      await tc.locator("[data-codigo-estado]").filter({ hasText: texto }).waitFor({ timeout: 5000 });
+    };
+    cierto("quien compra solo el parqueo también ve la casilla del código", await tc.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility()));
+    await aplicar("met-ins1-aaaa", "la inscripción no tiene costo");
+    await cp.p.check("#acepta-datos"); await cp.p.check("#acepta-parqueo");
+    await cp.p.click("#revisar");
+    cierto("un código solo de la inscripción no le sirve a quien no se inscribe: lo dice y no avanza",
+      /no le descuenta nada a lo que pide esta persona: es para la inscripción/.test(await cp.p.textContent("#errores-lista")) && /Total: ₡3\s?000/.test(await cp.p.textContent("#total")), await cp.p.textContent("#errores-lista"));
+    await aplicar("met-prq5-aaaa", "50 % de descuento en la alimentación y el parqueo");
+    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500 \(\$3\.26\)/.test(await cp.p.textContent("#total"))
+      && /Código de descuento \(−50 %\)/.test(await cp.p.textContent("#total")) && await cp.p.locator("#con-pago").isVisible(), await cp.p.textContent("#total"));
+    await aplicar("met-prq1-aaaa", "sin costo en el parqueo");
+    cierto("con un código del 100 % del parqueo no hay nada que pagar y no se pregunta nada del pago",
+      /Total: sin costo/.test(await cp.p.textContent("#total")) && !(await cp.p.locator("#con-pago").isVisible()) && !(await cp.p.locator("#metodos").isVisible())
+      && /Confirmar: no hay nada que pagar/.test(await cp.p.textContent("#caja-pago legend")), await cp.p.textContent("#caja-pago legend"));
+    await cp.p.click("#revisar");
+    await cp.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
+    cierto("el resumen dice para qué fue el código", /MET-PRQ1-AAAA: sin costo en el parqueo/.test(await cp.p.textContent("#resumen")), await cp.p.textContent("#resumen"));
+    await cp.p.check("#confirmo");
+    await cp.p.click("#enviar");
+    await cp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
+    const ec = cp.anotado.enviado;
+    cierto("y se manda sin método ni comprobante, con el código en la persona", ec.pago_metodo === null && !ec.comprobante && ec.personas[0].codigo === "MET-PRQ1-AAAA"
+      && !cp.anotado.subidos.some((x) => /comprobante\//.test(x)), ec);
+    igual("sin errores con los códigos del parqueo", cp.anotado.errores, []);
+    await cp.p.close();
 
     /* ----- Un grupo: el delegado, una jugadora y un entrenador ----- */
     console.log("   La inscripción de grupo");
@@ -533,7 +908,7 @@ const FILAS_FIDE = [
     await d.locator('input[name="p2-hosp"][value="si"]').check();
     await d.locator("[data-plegable-comidas] > summary").click();
     await d.locator('[data-alim][value="si"]').check();
-    await d.locator('[data-comida][value="almuerzo"]').check();
+    await d.locator('[data-celda="2026-12-27|almuerzo"]').check();
     await d.locator("[data-foto]").setInputFiles(FOTO);
     await g.p.click('[data-agregar="jugador"]');
     await g.p.click('[data-agregar="entrenador"]');
@@ -547,8 +922,9 @@ const FILAS_FIDE = [
     await d.locator("[data-plegar]").click();
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
       (await j.locator('[data-c="provincia"]').inputValue()) === "Heredia" && (await j.locator('[data-c="canton"]').inputValue()) === "Barva" && await j.locator('input[name="p3-hosp"][value="si"]').isChecked()
-      && await j.locator('[data-comida][value="almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
-    igual("y la emergencia la atiende el delegado", await j.locator('[data-c="emer_nombre"]').inputValue(), "Carlos Rojas Vega");
+      && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
+    cierto("y la emergencia la atiende el delegado: a la persona del grupo no se le pide otro contacto", await j.locator("[data-emer-delegado]").isVisible()
+      && !(await j.locator('[data-c="emer_nombre"]').isVisible()));
     cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
@@ -556,8 +932,10 @@ const FILAS_FIDE = [
     await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
     await j.locator('input[name="p3-clasico"][value="B"]').check();
     await j.locator("[data-foto]").setInputFiles(FOTO);
-    await en.locator('input[name="p4-fide"][value="no"]').check();
-    await llenar(en, { nombre: "Pedro", apellidos: "Solano", nacimiento: "1975-01-01", sexo: "m", documento: "2-3333-4444" });
+    cierto("al entrenador solo se le pide lo necesario: ni ID FIDE, ni nacimiento, ni sexo, ni emergencia; la foto es opcional", !(await en.locator("[data-bloque-fide]").isVisible())
+      && !(await en.locator('[data-c="nacimiento"]').isVisible()) && !(await en.locator('[data-c="sexo"]').isVisible()) && !(await en.locator('[data-c="emer_nombre"]').isVisible())
+      && await en.locator('[data-c="documento"]').isVisible() && await en.locator("[data-foto-opcional]").isVisible());
+    await llenar(en, { nombre: "Pedro", apellidos: "Solano", documento: "2-3333-4444" });
     await en.locator("[data-foto]").setInputFiles(FOTO);
     cierto("el total del grupo suma solo a la jugadora", /\$45\.00/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
     await g.p.check('input[name="metodo"][value="dolares"]');
@@ -566,7 +944,7 @@ const FILAS_FIDE = [
     await g.p.selectOption("#fac_tipo", "juridica");
     await g.p.fill("#fac_id", "3-002-291916"); await g.p.fill("#fac_nombre", "Club Ajedrez Heredia"); await g.p.fill("#fac_correo", "facturas@club.cr");
     await g.p.selectOption("#fac_provincia", "Heredia"); await g.p.selectOption("#fac_canton", "Heredia"); await g.p.selectOption("#fac_distrito", "Heredia");
-    await g.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await g.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await g.p.fill("#pago_fecha", "2026-11-27"); await g.p.fill("#pago_hora", "14:30");
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_compartir"]').isVisible()) await t.locator('[data-c="acepta_compartir"]').check();
     for (const t of [d, j, en]) if (await t.locator('[data-c="acepta_hospedaje"]').isVisible()) await t.locator('[data-c="acepta_hospedaje"]').check();
     cierto("si todos son de Costa Rica, no se les pide seguro de viaje: la póliza del evento", !/seguro de viaje/.test(await g.p.textContent("#acepta-seguro-texto")) && /póliza de seguro/.test(await g.p.textContent("#acepta-seguro-texto")));
@@ -588,10 +966,18 @@ const FILAS_FIDE = [
       && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
+    cierto("y la emergencia de la jugadora va con el nombre y el teléfono del delegado", ge && ge.personas[1].emergencia && ge.personas[1].emergencia.nombre === "Carlos Rojas Vega"
+      && ge.personas[1].emergencia.telefono === "+506 7000 0000" && ge.personas[1].emergencia.parentesco === "Delegado o encargado del grupo", ge && ge.personas[1].emergencia);
     cierto("y la factura va con los datos de Hacienda, la cédula sin guiones", ge && ge.factura && ge.factura.tipo === "juridica" && ge.factura.identificacion === "3002291916"
       && ge.factura.provincia === "Heredia" && ge.factura.distrito === "Heredia" && ge.factura.senas === "100 m norte del parque", ge && ge.factura);
     igual("se subieron tres fotos y un comprobante", g.anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "foto", "foto", "comprobante"]);
     cierto("dice el código de cada uno", /MET-0012 — Carlos Rojas Vega/.test(await g.p.textContent("#listo-codigos")) && /MET-0014 — Pedro Solano/.test(await g.p.textContent("#listo-codigos")));
+    // La inscripción en PDF (pedido del dueño, 29/11/2026): con la delegación, los códigos y la marca de agua; sin el enlace secreto.
+    const [bajada] = await Promise.all([g.p.waitForEvent("download", { timeout: 15000 }), g.p.click("#bajar-inscripcion")]);
+    const pdfIns = fs.readFileSync(await bajada.path()).toString("latin1");
+    cierto("«Descargar la inscripción» baja un PDF con la delegación, cada código y el total, con la marca de agua y sin el enlace para corregir",
+      pdfIns.startsWith("%PDF") && /Club Ajedrez Heredia/.test(pdfIns) && /MET-0012/.test(pdfIns) && /MET-0014/.test(pdfIns) && /50\.85/.test(pdfIns) && /\/SMask/.test(pdfIns) && !/#t=/.test(pdfIns)
+      && /^Inscripcion Metropolitano 2026 - Club Ajedrez Heredia\.pdf$/.test(bajada.suggestedFilename()), bajada.suggestedFilename());
     const [dg] = await Promise.all([g.p.waitForEvent("download"), g.p.click("#bajar-gafete")]);
     const pdfg = fs.readFileSync(await dg.path()).toString("latin1");
     igual("los gafetes del grupo salen en un solo PDF (frente y dorso de cada uno)", (pdfg.match(/\/Type \/Page\b/g) || []).length, 6);
@@ -627,6 +1013,8 @@ const FILAS_FIDE = [
     igual("por pasos: arranca en el primero", await ip.textContent("#paso-titulo"), "Step 1 of 4: Who registers");
     cierto("en el paso 1 se ve quién es, y no los torneos, la estadía ni el pago", await it.locator('[data-c="nombre"]').isVisible() && !(await it.locator("[data-bloque-torneos]").isVisible())
       && !(await it.locator('[data-c="provincia"]').isVisible()) && !(await ip.isVisible("#caja-pago")) && !(await ip.isVisible("#atras")));
+    cierto("«Condición y accesibilidad» está al principio del paso 1, antes del nombre", await it.locator("[data-plegable-condicion] > summary").isVisible()
+      && await it.evaluate((sec) => !!(sec.querySelector("[data-plegable-condicion]").compareDocumentPosition(sec.querySelector('[data-c="nombre"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
     cierto("de Costa Rica no se pregunta el país donde vive", !(await it.locator('[data-c="pais_residencia"]').isVisible()) && await it.locator('[data-c="nacionalidad"]').isVisible());
     cierto("y abajo, siempre a la vista, el total y «Siguiente»", await ip.isVisible("#barra") && /Total/.test(await ip.textContent("#barra-total")) && await ip.isVisible("#siguiente"));
     await ip.click("#ver-todo");
@@ -667,7 +1055,7 @@ const FILAS_FIDE = [
     await ip.click("#siguiente");
     igual("después, el pago y confirmar, en el mismo paso", await ip.textContent("#paso-titulo"), "Step 4 of 4: Payment and confirmation");
     await ip.check('input[name="metodo"][value="sinpe"]');
-    await ip.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await ip.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ip.fill("#pago_fecha", "2026-11-27"); await ip.fill("#pago_hora", "14:30");
     await ip.check("#quiere-factura");
     igual("en inglés, nada del pago queda en español", await enEspanol(ip), []);
     cierto("los datos opcionales de la factura vienen plegados", !(await ip.isVisible("#fac_comercial")) && await ip.isVisible("#fac_correo"));
@@ -714,6 +1102,115 @@ const FILAS_FIDE = [
       && (await b3.p.locator("#personas > section").count()) === 1);
     await ctxB.close();
 
+    // Agregar personas a un grupo ya enviado (pedido del dueño, 29/11/2026): con #agregar=, sin tarjeta de delegado.
+    console.log("   Agregar personas a un grupo ya enviado");
+    const TOKA = "ab".repeat(32);
+    const miaG = { ok: true, grupo: true, puede_corregir: true, delegacion: "Club Ajedrez Heredia", delegado: { nombre: "Carlos", apellidos: "Rojas Vega", telefono: "+506 7000 0000", sexo: "m" }, personas: [], pago: {} };
+    const ag = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, miaG);
+    await ag.p.waitForFunction(() => !document.getElementById("modo-opciones").checkVisibility(), null, { timeout: 8000 });
+    const a0 = tarjeta(ag.p, 0);
+    cierto("con el enlace del grupo, el formulario agrega a esa delegación: sin elegir el modo, la delegación fija y sin tarjeta de delegado",
+      /Agregas personas a la delegación Club Ajedrez Heredia \(delegado: Carlos Rojas Vega\)/.test(await ag.p.textContent("#aviso-agregar"))
+      && (await ag.p.inputValue("#delegacion")) === "Club Ajedrez Heredia" && await ag.p.locator("#delegacion").evaluate((x) => x.readOnly)
+      && (await a0.locator("[data-rol]").inputValue()) === "jugador" && await ag.p.isVisible("#agregar") && !(await ag.p.isVisible("#caja-grupo-texto")), await ag.p.textContent("#aviso-agregar"));
+    cierto("y la emergencia es la del delegado de antes", await a0.locator("[data-emer-delegado]").isVisible() && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
+    await a0.locator('[data-c="nombre"]').fill("Andrea");
+    await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
+    await a0.locator('input[name$="-clasico"][value="B"]').check();
+    await a0.locator("[data-foto]").setInputFiles(FOTO);
+    await ag.p.check('input[name="metodo"][value="dolares"]');
+    await ag.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ag.p.fill("#pago_fecha", "2026-11-28"); await ag.p.fill("#pago_hora", "09:15");
+    await ag.p.check("#acepta-reglamento"); await ag.p.check("#acepta-seguro"); await ag.p.check("#acepta-datos");
+    await ag.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
+    await ag.p.click("#revisar");
+    await ag.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
+    if (!(await ag.p.isVisible("#resumen"))) cierto("lo agregado pasa a la revisión", false, await ag.p.textContent("#msg"));
+    await ag.p.check("#confirmo");
+    await ag.p.click("#enviar");
+    await ag.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    const ae = ag.anotado.enviado;
+    cierto("se manda con el enlace del grupo (agregar_a), sin delegado, y la emergencia es la del delegado de antes",
+      ae && ae.agregar_a === TOKA && ae.modo === "grupo" && ae.delegacion === "Club Ajedrez Heredia" && ae.personas.length === 1 && ae.personas[0].es_delegado === false
+      && ae.personas[0].emergencia && ae.personas[0].emergencia.nombre === "Carlos Rojas Vega" && ae.personas[0].emergencia.telefono === "+506 7000 0000", ae && { a: ae.agregar_a, p: ae.personas[0] });
+    igual("y al terminar lo dice", await ag.p.textContent("#listo-texto"), "¡Quedó agregada a la delegación Club Ajedrez Heredia! El código es MET-0012.");
+    cierto("no se guarda como borrador", await ag.p.evaluate(() => localStorage.getItem("metro_borrador_v1") === null));
+    igual("sin errores al agregar", ag.anotado.errores, []);
+    await ag.p.close();
+    const agMal = await abrir(null, "?todo=1#agregar=" + TOKA, null, null, null, { ok: true, grupo: false, puede_corregir: true, personas: [] });
+    await agMal.p.waitForFunction(() => /una persona/.test(document.getElementById("aviso-agregar").textContent), null, { timeout: 8000 });
+    cierto("con el enlace de una inscripción de una persona, no agrega y lo dice; el formulario queda como siempre", await agMal.p.isVisible("#modo-opciones")
+      && (await tarjeta(agMal.p, 0).locator("[data-rol]").inputValue()) === "jugador");
+    await agMal.p.close();
+
+    // Dónde se queda la gente (pedido del dueño, 29/11/2026): las pruebas (navigator.webdriver) no anotan;
+    // una persona sí: el paso 1 al abrir, con un número al azar que dura lo que la pestaña.
+    igual("un navegador manejado por un programa no anota nada en el embudo", g.anotado.embudo, []);
+    const ctxE = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+    await ctxE.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    const emb = await abrir(null, "?lang=fr", ctxE);
+    await emb.p.waitForFunction(() => true);
+    await emb.p.waitForTimeout(400);
+    const emb0 = emb.anotado.embudo.slice();
+    await emb.p.reload();
+    await emb.p.waitForTimeout(400);
+    cierto("al abrir, anota el paso 1 con la forma y el idioma, sin nada de la persona; y la misma pestaña es la misma visita",
+      emb0.length === 1 && emb0[0].p_paso === 1 && emb0[0].p_modo === "individual" && emb0[0].p_idioma === "fr" && /^[0-9a-f-]{36}$/.test(emb0[0].p_sesion)
+      && Object.keys(emb0[0]).sort().join() === "p_idioma,p_modo,p_paso,p_sesion" && emb.anotado.embudo.length === 2 && emb.anotado.embudo[1].p_sesion === emb0[0].p_sesion, emb.anotado.embudo);
+    await ctxE.close();
+
+    // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
+    console.log("   El grupo desde Excel");
+    const ex2 = await abrir(null, "?todo=1");
+    await ex2.p.check('input[name="modo"][value="grupo"]');
+    const [plant] = await Promise.all([ex2.p.waitForEvent("download", { timeout: 15000 }), ex2.p.click("#bajar-plantilla")]);
+    const zipPl = fs.readFileSync(await plant.path());
+    cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
+      && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
+    const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
+    fs.writeFileSync(CSV, "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n"
+      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n");
+    await ex2.p.setInputFiles("#subir-plantilla", CSV);
+    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 4, null, { timeout: 8000 });
+    const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
+    await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
+    cierto("la hoja arma una tarjeta por persona: con su ID FIDE la carga de FIDE, con su rol, su documento y sus torneos",
+      (await xl1.locator("[data-rol]").inputValue()) === "jugador" && /Mora Solis, Ana/.test(await xl1.locator("[data-elegido]").textContent())
+      && await xl1.locator('input[name$="-clasico"][value="A"]').isChecked() && await xl1.locator("[data-blitz]").isChecked()
+      && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
+      && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
+      [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
+    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 3 personas/.test(await ex2.p.textContent("#plantilla-estado"))
+      && /Fila 4 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
+    igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
+    await ex2.p.close();
+
+    // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
+    // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
+    const ex = await abrir(null, "?todo=1");
+    await ex.p.check('input[name="modo"][value="grupo"]');
+    await ex.p.click('[data-agregar="jugador"]');
+    const exD = tarjeta(ex.p, 0), exJ = tarjeta(ex.p, 1);
+    await exD.locator("[data-plegar]").click();   // al agregar, la del delegado se plegó
+    await exD.locator('input[name$="-origen"][value="fuera"]').check();
+    await exJ.locator('input[name$="-origen"][value="fuera"]').check();
+    const seVe = (t, sel) => t.locator(sel).evaluate((x) => x.checkVisibility());
+    cierto("al jugador de otro país en un grupo no se le piden documento, correo ni teléfono, y se le dice por qué",
+      !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]')) && !(await seVe(exJ, '[data-c="correo"]')) && !(await seVe(exJ, '[data-c="telefono"]'))
+      && await exJ.locator("[data-nota-extranjero]").isVisible() && !(await exJ.locator("[data-nota-contacto]").isVisible()));
+    cierto("al delegado de otro país, sí", await seVe(exD, '[data-c="documento"]') && await seVe(exD, '[data-c="correo"]') && await seVe(exD, '[data-c="telefono"]')
+      && !(await exD.locator("[data-nota-extranjero]").isVisible()));
+    await ex.p.click("#revisar");
+    const faltasEx = await ex.p.locator("#errores-lista li").allTextContents();
+    cierto("y al revisar no se le reclama el documento", faltasEx.some((x) => /^2./.test(x)) && !faltasEx.some((x) => /^2..*documento/.test(x))
+      && faltasEx.some((x) => /^1..*documento/.test(x)), faltasEx);
+    await exJ.locator('input[name$="-origen"][value="cr"]').check();
+    cierto("si resulta que es de Costa Rica, vuelven a pedirse", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="correo"]') && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    await ex.p.close();
+
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");
     await fr.p.check('input[name="modo"][value="grupo"]');
@@ -746,6 +1243,10 @@ const FILAS_FIDE = [
     await at.locator('[data-c="provincia"]').selectOption("San José"); await at.locator('[data-c="canton"]').selectOption("Escazú");
     await at.locator('input[name="p1-hosp"][value="si"]').check();
     await at.locator('[data-c="acepta_compartir"]').check(); await at.locator('[data-c="acepta_hospedaje"]').check();
+    if (!(await at.locator('[data-alim][value="no"]').isVisible())) await at.locator("[data-plegable-comidas] > summary").click();
+    await at.locator('[data-alim][value="no"]').check();
+    cierto("aunque no aparte comidas, el árbitro dice su dieta o alergias (almuerza con la organización)", await at.locator('[data-c="dieta"]').isVisible());
+    await llenar(at, { dieta: "Vegetariana, alergia al maní" });
     await at.locator("[data-foto]").setInputFiles(FOTO);
     await ar.p.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     await ar.p.check("#acepta-reglamento"); await ar.p.check("#acepta-seguro"); await ar.p.check("#acepta-datos");
@@ -755,14 +1256,26 @@ const FILAS_FIDE = [
     await ar.p.click("#revisar");
     await ar.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     cierto("con otras noches sí pasa a la revisión", await ar.p.isVisible("#resumen"), await ar.p.textContent("#msg"));
+    cierto("el resumen del árbitro dice que el almuerzo lo da la organización, con su dieta", /Lo da la organización, sin costo · Vegetariana, alergia al maní/.test(await ar.p.textContent("#resumen-personas")),
+      await ar.p.textContent("#resumen-personas"));
     await ar.p.check("#confirmo"); await ar.p.click("#enviar");
     await ar.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
+    igual("y su dieta se manda aunque no aparte comidas", ar.anotado.enviado.personas[0].dieta, "Vegetariana, alergia al maní");
     igual("se manda como árbitro, sin torneos y con su hospedaje", [ar.anotado.enviado.personas[0].rol, ar.anotado.enviado.personas[0].torneos, ar.anotado.enviado.personas[0].hospedaje], ["arbitro", [], true]);
     cierto("al terminar, el enlace para corregir la inscripción (con el secreto detrás del #)", await ar.p.isVisible("#listo-enlace-caja")
       && /\/metropolitano-mi-inscripcion\.html#t=(cd){32}$/.test(await ar.p.getAttribute("#listo-enlace", "href")));
     igual("sin errores en la inscripción del árbitro", ar.anotado.errores, []);
+    // Los cupos a la vista (pedido del dueño, 29/11/2026): la cifra real, solo cuando son 30 o menos.
+    const muchas = await abrir(null, "?todo=1", null, { limite: true, lleno: false, quedan: { "2026-12-25": 120, "2026-12-26": 31, "2026-12-30": 2 } });
+    igual("con más de 30 camas en las noches del torneo, solo «hay camas», sin cifra", await tarjeta(muchas.p, 0).locator("[data-hosp-cupo]").textContent(), "Hay camas en el hospedaje del Estadio Nacional.");
+    await muchas.p.close();
+    const pocas = await abrir(null, "?todo=1", null, { limite: true, lleno: false, quedan: { "2026-12-25": 40, "2026-12-26": 27, "2026-12-27": 50 } });
+    cierto("con 30 o menos, la cifra real de la noche con menos", await tarjeta(pocas.p, 0).locator("[data-hosp-cupo]").isVisible()
+      && (await tarjeta(pocas.p, 0).locator("[data-hosp-cupo]").textContent()) === "Quedan 27 camas en el hospedaje del Estadio Nacional.");
+    await pocas.p.close();
     const lleno = await abrir(null, "?todo=1", null, { limite: true, lleno: true, quedan: {} });
     cierto("con el hospedaje lleno no se ofrece, y lo dice", !(await tarjeta(lleno.p, 0).locator("[data-hosp-pregunta]").isVisible()) && await tarjeta(lleno.p, 0).locator("[data-hosp-lleno]").isVisible());
+    cierto("y ofrece la lista de espera, sin cifra de camas", await tarjeta(lleno.p, 0).locator("[data-hosp-espera]").isVisible() && !(await tarjeta(lleno.p, 0).locator("[data-hosp-cupo]").isVisible()));
     await lleno.p.check('input[name="modo"][value="grupo"]');
     cierto("en un grupo se agrega un árbitro", await lleno.p.isVisible('[data-agregar="arbitro"]'));
     await lleno.p.close();
@@ -772,7 +1285,7 @@ const FILAS_FIDE = [
     const MENU = [
       { id: "a1111111-1111-4111-8111-111111111111", comida: "desayuno", nombre: "Gallo pinto", descripcion: "Con huevo y plátano", cocina: "Soda Tala", cocina_detalle: "Frente al estadio", precio_usd: 6.5, imagen: "menu/gallo.jpg" },
       { id: "a2222222-2222-4222-8222-222222222222", comida: "desayuno", nombre: "Gallo pinto", descripcion: null, cocina: "Doña Rosa", cocina_detalle: null, precio_usd: 6, imagen: null },
-      { id: "a3333333-3333-4333-8333-333333333333", comida: "almuerzo", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
+      { id: "a3333333-3333-4333-8333-333333333333", comida: "cena", nombre: "Casado", descripcion: "Arroz, frijoles, ensalada y carne", cocina: null, cocina_detalle: null, precio_usd: 9, imagen: null },
     ];
     const mn = await abrir(null, "?todo=1", null, null, MENU);
     await mn.p.route("**/storage/v1/object/public/metropolitano-menu/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(FOTO) }));
@@ -780,6 +1293,9 @@ const FILAS_FIDE = [
     await tm.locator("[data-rol]").selectOption("arbitro");
     await tm.locator('input[name="p1-fide"][value="no"]').check();
     await tm.locator("[data-plegable-comidas] > summary").click();
+    cierto("al árbitro se le avisa que el almuerzo se lo da la organización y se le pregunta si quiere apartar desayunos o cenas, con su dieta o alergias a la vista",
+      await tm.locator("[data-alim-arbitro]").isVisible() && /el almuerzo se lo da la organización/.test(await tm.locator("[data-alim-arbitro]").textContent())
+      && /¿Quiere apartar desayunos o cenas\?/.test(await tm.locator("[data-caja-alim-pregunta] legend").textContent()) && await tm.locator('[data-c="dieta"]').isVisible());
     igual("la pregunta tiene tres respuestas: sí, aún no lo sé y no", await tm.locator("[data-alim]").evaluateAll((xs) => xs.map((x) => x.value)), ["si", "tal_vez", "no"]);
     await tm.locator('[data-alim][value="tal_vez"]').check();
     cierto("con «Aún no lo sé» se pregunta si quiere ver las opciones y sus precios, y todavía no se muestran",
@@ -803,9 +1319,13 @@ const FILAS_FIDE = [
     await tm.locator('[data-alim-ver-op][value="no"]').check();
     cierto("con «Por ahora no» se esconden y se sigue", (await tm.locator("[data-menus] .metro-plato").count()) === 0);
     await tm.locator('[data-alim][value="si"]').check();
-    await tm.locator('[data-comida][value="desayuno"]').check(); await tm.locator('[data-comida][value="almuerzo"]').check();
-    igual("con «Sí», cada comida marcada trae su menú para elegir el plato y quién lo prepara",
-      await tm.locator("[data-menus] [data-menu-plato]").evaluateAll((xs) => xs.map((x) => x.dataset.menuPlato + ":" + x.value.slice(0, 2))), ["desayuno:a1", "desayuno:a2", "almuerzo:a3"]);
+    cierto("y en la cuadrícula del árbitro no está el almuerzo: solo desayunos y cenas", (await tm.locator('[data-celda="2026-12-26|almuerzo"]').count()) === 1
+      && !(await tm.locator('[data-celda="2026-12-26|almuerzo"]').isVisible()) && await tm.locator('[data-celda="2026-12-26|cena"]').isVisible());
+    await tm.locator('[data-celda="2026-12-26|desayuno"]').check(); await tm.locator('[data-celda="2026-12-27|desayuno"]').check(); await tm.locator('[data-celda="2026-12-26|cena"]').check();
+    igual("con «Sí», cada día y tiempo marcado con menú trae su lista para elegir el plato de ese día",
+      await tm.locator("[data-plato-celda]:not([hidden])").evaluateAll((xs) => xs.map((x) => x.dataset.platoCelda + ":" + [...x.options].map((o) => o.value.slice(0, 2)).filter(Boolean).join(","))),
+      ["2026-12-26|desayuno:a1,a2", "2026-12-26|cena:a3", "2026-12-27|desayuno:a1,a2"]);
+    cierto("y los menús se ven para mirar (con foto, quién prepara y precio), sin elegir ahí", (await tm.locator("[data-menus] .metro-plato").count()) === 2 && (await tm.locator("[data-menus] input").count()) === 0);
     await llenar(tm, { nombre: "Rosa", apellidos: "Vega Mora", nacimiento: "1980-04-04", sexo: "f", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", emer_nombre: "Luis Vega", emer_telefono: "88880000" });
     await tm.locator('[data-c="provincia"]').selectOption("San José"); await tm.locator('[data-c="canton"]').selectOption("Escazú");
     await tm.locator("[data-foto]").setInputFiles(FOTO);
@@ -813,25 +1333,28 @@ const FILAS_FIDE = [
     await mn.p.check("#acepta-reglamento"); await mn.p.check("#acepta-seguro"); await mn.p.check("#acepta-datos");
     await mn.p.click("#revisar");
     const faltaPlato = (await mn.p.textContent("#msg")) + " " + (await mn.p.textContent("#errores"));
-    cierto("sin elegir el plato no avanza, y dice cuál falta", /Elige el plato del desayuno y quién lo prepara/.test(faltaPlato) && /Elige el plato del almuerzo/.test(faltaPlato), faltaPlato);
-    await tm.locator('[data-menu-plato="desayuno"][value^="a2"]').check();
-    await tm.locator('[data-menu-plato="almuerzo"]').check();
+    cierto("sin elegir el plato de cada día no avanza, y dice cuál falta", /Elige el plato del desayuno del /.test(faltaPlato) && /Elige el plato de la cena del /.test(faltaPlato)
+      && (faltaPlato.match(/Elige el plato del desayuno del /g) || []).length >= 2, faltaPlato);
+    const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
+    await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|cena", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
-    cierto("el total suma cada plato por los días (del 26 al 30: 5 días): $30 de desayuno y $45 de almuerzo",
-      /Gallo pinto \(Doña Rosa\), \$6\.00 × 5 días: \$30\.00/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 5 días: \$45\.00/.test(totMenu) && /Total: \$75\.00/.test(totMenu), totMenu);
-    await llenar(tm, { comidas_hasta: "2026-12-27" });
-    cierto("y al cambiar los días, cambia el total (2 días: $30)", /Total: \$30\.00/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
+    cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
+      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
+    await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
+    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900 \(\$15\.00\)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
-    await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await mn.p.fill("#pago_fecha", "2026-11-27"); await mn.p.fill("#pago_hora", "14:30");
     await mn.p.click("#revisar");
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
-    cierto("el resumen dice cada plato, quién lo prepara y cuánto", /Gallo pinto \(Doña Rosa\), \$6\.00 × 2 días = \$12\.00/.test(resMenu) && /Casado/.test(resMenu), await mn.p.textContent("#msg"));
+    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
+      && /26 dic.*: desayuno, cena/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const em = mn.anotado.enviado.personas[0];
-    igual("se manda la respuesta, las comidas y el plato elegido de cada una (la base recalcula el monto)",
-      [em.alimentacion, em.comidas, em.menu, em.tal_vez], ["si", ["desayuno", "almuerzo"], { desayuno: MENU[1].id, almuerzo: MENU[2].id }, null]);
+    igual("se manda la respuesta y, día por día, cada tiempo con su plato (la base recalcula el monto)",
+      [em.alimentacion, em.comidas, em.comidas_desde, em.comidas_hasta, em.comidas_dias, em.menu, em.tal_vez],
+      ["si", ["desayuno", "cena"], "2026-12-26", "2026-12-26", [{ dia: "2026-12-26", comida: "desayuno", menu: MENU[1].id }, { dia: "2026-12-26", comida: "cena", menu: MENU[2].id }], null, null]);
     igual("sin errores en la inscripción con menú", mn.anotado.errores, []);
     await mn.p.close();
     // «Aún no lo sé» se manda sin costo, con lo que podría necesitar.
@@ -863,11 +1386,12 @@ const FILAS_FIDE = [
     const te = tarjeta(mnEn.p, 0);
     await te.locator("[data-plegable-comidas] > summary").click();
     await te.locator('[data-alim][value="si"]').check();
-    await te.locator('[data-comida][value="desayuno"]').check();
+    await te.locator('[data-celda="2026-12-26|desayuno"]').check();
     await mnEn.p.click("#metro-idioma"); await mnEn.p.click("#metro-idiomas [data-idioma='en']");
     await mnEn.p.waitForFunction(() => /Prepared by/.test(document.querySelector("#personas [data-menus]").textContent));
     const enMenu = await te.locator("[data-menus]").textContent();
-    cierto("English: el menú dice quién prepara y el precio por día en inglés", /Choose the breakfast/.test(enMenu) && /Prepared by: Soda Tala/.test(enMenu) && /\$6\.50 per day/.test(enMenu), enMenu);
+    cierto("English: el menú dice quién prepara y el precio por día en inglés, y la lista del día también", /Breakfast options/.test(enMenu) && /Prepared by: Soda Tala/.test(enMenu) && /\$6\.50 per day/.test(enMenu)
+      && /Choose the breakfast/.test(await te.locator('[data-plato-celda="2026-12-26|desayuno"]').textContent()) && /Breakfast/.test(await te.locator("[data-dias-comida]").textContent()), enMenu);
     cierto("English: la pregunta y sus respuestas, en inglés", /Will they need meals during the tournament\?/.test(await te.locator("[data-caja-alim-pregunta]").textContent())
       && /I don’t know yet/.test(await te.locator("[data-caja-alim-pregunta]").textContent()));
     await mnEn.p.click("#metro-idioma"); await mnEn.p.click("#metro-idiomas [data-idioma='es']");
@@ -932,7 +1456,7 @@ const FILAS_FIDE = [
       personas: [{ id: "22222222-2222-2222-2222-222222222222", codigo: "MET-0030", nombre: "Ana", apellidos: "Mora Solis", rol: "jugador", es_delegado: false, sexo: "f", torneos: ["B"], estado: "activa",
         correo: "ana@ejemplo.com", telefono: "+506 8888 1234", emergencia: { nombre: "Luis Mora", telefono: "88880000" }, origen: "fuera", titulado: false, viaje: { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "AV 123", traslado: true },
         hospedaje: true, hospedaje_desde: "2026-12-25", hospedaje_hasta: "2026-12-31", acompanantes: 0, comidas: ["cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-30", dieta: null,
-        parqueo: true, placa: "BCD123", monto_usd: 45, pago_estado: "rechazado" }] };
+        parqueo: true, placa: "BCD123", placa2: null, parqueo_dias: ["2026-12-26", "2026-12-28"], monto_usd: 45, pago_estado: "rechazado" }] };
     const mi = await ctx.newPage();
     const miErr = []; mi.on("pageerror", (e) => miErr.push(e.message));
     let leidoMi = null, corregido = null, pedido = null, subidosMi = [];
@@ -944,17 +1468,35 @@ const FILAS_FIDE = [
     await mi.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
     await mi.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
     igual("el enlace se lee del # (no viaja en la dirección)", leidoMi, { p_token: TOK });
+    cierto("a la inscripción de una persona no se le ofrece agregar a nadie", !(await mi.locator("#agregar-caja").evaluate((x) => x.checkVisibility())));
+    {
+      const mg = await ctx.newPage();
+      await mg.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, mia, { grupo: true, delegacion: "Club Ajedrez Heredia",
+        agregados: [{ codigo: "MET-0040", nombre: "Nora", apellidos: "Tarde", rol: "jugador", sexo: "f", estado: "activa", pago_estado: "por_revisar" }] })) }));
+      await mg.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mg.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      cierto("a un grupo, «Agregar personas a la delegación» abre el formulario con su enlace, y dice quiénes ya se agregaron con su pago",
+        await mg.isVisible("#agregar-enlace") && /inscripcion-metropolitano\.html#agregar=(ef){32}$/.test(await mg.getAttribute("#agregar-enlace", "href"))
+        && (await mg.textContent("#agregados-lista")) === "MET-0040 — Nora Tarde (Jugadora, pago por revisar)", await mg.textContent("#agregados-lista"));
+      await mg.close();
+    }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
     cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));
     await mi.fill('[id$="-tel"]', "+506 7000 0000");
     await mi.fill('[id$="-vuelo"]', "CM 456");
+    await mi.selectOption('[id$="-medio"]', "avion");
+    cierto("al corregir no se ofrece transporte del aeropuerto", !(await mi.locator('[id$="-tras"]').count()) && !/transporte del aeropuerto/.test(await mi.textContent("#personas")));
     await mi.locator('[data-comida="desayuno"]').check();
+    cierto("del parqueo se corrigen las dos placas, y los días se ven pero no se cambian", await mi.isVisible('[id$="-placa2"]')
+      && /Días con el espacio apartado: .*26.*28.*escribe a metropolitano@fcacostarica\.com/.test(await mi.textContent("#personas")) && !(await mi.locator("[data-parqueo-dia]").count()));
+    await mi.fill('[id$="-placa2"]', "mot-456");
     await mi.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
     await mi.click("#guardar");
     await mi.waitForFunction(() => /Listo: se guardaron los cambios/.test(document.getElementById("msg").textContent), null, { timeout: 10000 });
     const pc = corregido && corregido.p.personas[0];
-    cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.traslado === true
+    cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.medio === "avion" && pc.viaje.traslado === false
+      && pc.placa === "BCD123" && pc.placa2 === "mot-456"
       && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && /^comprobante\//.test(corregido.p.comprobante) && subidosMi.some((x) => /\/comprobante\//.test(x)), JSON.stringify(corregido));
     cierto("y dice que el pago volvió a quedar por revisar", /volvió a quedar por revisar/.test(await mi.textContent("#msg")) && /por revisar/.test(await mi.textContent("#pago-estado")));
     igual("sin errores al corregir", miErr, []);
@@ -967,18 +1509,61 @@ const FILAS_FIDE = [
     await sinEnlace.waitForFunction(() => /te llega el enlace/.test(document.getElementById("pedir-msg").textContent));
     igual("y la base recibe el código y el correo", pedido, { p_codigo: "MET-0030", p_correo: "ana@ejemplo.com" });
     await sinEnlace.close(); await mi.close();
+    // El 30 de diciembre: el certificado de cada jugador y la encuesta.
+    // (con su propio contexto: el reloj de Playwright es del contexto entero, no de la página)
+    const ctxReloj = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block", acceptDownloads: true });
+    const mc = await ctxReloj.newPage();
+    const mcErr = []; mc.on("pageerror", (e) => mcErr.push(e.message));
+    await mc.clock.setFixedTime(new Date("2026-12-30T18:30:00-06:00"));
+    let respondida = null;
+    const miaV = Object.assign({}, mia, { puede_corregir: false, pago: Object.assign({}, mia.pago, { estado: "verificado", nota: null }),
+      personas: mia.personas.map((x) => Object.assign({}, x, { pago_estado: "verificado" })) });
+    await mc.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(miaV) }));
+    await mc.route("**/rest/v1/rpc/metropolitano_encuesta_mia", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await mc.route("**/rest/v1/rpc/metropolitano_encuesta_responder", (r) => { respondida = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+    await mc.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK + "&encuesta");
+    await mc.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+    cierto("el 30 de diciembre, cada jugador con su pago al día tiene su certificado de participación", await mc.locator("[data-certificado]").isVisible());
+    const [cert] = await Promise.all([mc.waitForEvent("download", { timeout: 20000 }), mc.click("[data-certificado]")]);
+    const pdfCert = fs.readFileSync(await cert.path());
+    cierto("y baja un PDF con su nombre", pdfCert.slice(0, 5).toString() === "%PDF-" && /certificado - Ana-Mora-Solis\.pdf$/.test(cert.suggestedFilename()), cert.suggestedFilename());
+    const lienzo = await mc.evaluate(async () => { const c = await window.MetroCertificado.dibujar({ nombre: "Ana", apellidos: "Mora Solis", torneos: ["B"], codigo: "MET-0030" }); return [c.width, c.height]; });
+    igual("el certificado es una hoja horizontal", lienzo, [2339, 1654]);
+    cierto("y la encuesta se ve (el enlace del correo lleva a ella)", await mc.locator("#encuesta").isVisible());
+    await mc.click("#enc-enviar");
+    cierto("sin calificar la organización no se manda, y lo dice", /Falta calificar la organización/.test(await mc.textContent("#enc-msg")) && respondida === null);
+    await mc.check('input[name="enc-organizacion"][value="5"]'); await mc.check('input[name="enc-arbitraje"][value="4"]'); await mc.check('input[name="enc-volveria"][value="si"]');
+    await mc.fill("#enc-comentario", "Todo muy bien");
+    await mc.click("#enc-enviar");
+    await mc.waitForFunction(() => /Gracias/.test(document.getElementById("enc-msg").textContent));
+    igual("se manda con el enlace, lo calificado y el comentario", respondida, { p_token: TOK, p_respuestas: { organizacion: "5", arbitraje: "4", volveria: "si" }, p_comentario: "Todo muy bien" });
+    igual("sin errores en el certificado y la encuesta", mcErr, []);
+    await mc.close();
+    // Antes del 30, no hay certificado ni encuesta.
+    const ctxAntes = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+    const ma = await ctxAntes.newPage();
+    await ma.clock.setFixedTime(new Date("2026-12-20T10:00:00-06:00"));
+    await ma.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(miaV) }));
+    await ma.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+    await ma.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+    cierto("antes del 30 de diciembre no hay certificado ni encuesta", !(await ma.locator("[data-certificado]").count()) && !(await ma.locator("#encuesta").isVisible()));
+    await ma.close(); await ctxReloj.close(); await ctxAntes.close();
 
     /* ----- La acreditación en la entrada ----- */
     console.log("   La acreditación");
     const filaAcr = (o) => Object.assign({ estado: "activa", torneos: [], condicion: [], comidas: [], acompanantes: 0, foto: "foto/x/f.png", pago_estado: "verificado", nacimiento: "1990-01-01", sexo: "f", hospedaje: false, parqueo: false }, o);
     const filasAcr = [filaAcr({ id: "a1", numero: 40, rol: "jugador", nombre: "Ana", apellidos: "Mora Solís", nombre_fide: "Mora Solis, Ana", torneos: ["A"], titulo: "WCM", pago_estado: "por_revisar" }),
-      filaAcr({ id: "a2", numero: 41, rol: "arbitro", nombre: "Rosa", apellidos: "Vega", parqueo: true, placa: "BCD123" })];
+      // El parqueo, con dos placas y apartado hoy (sea cual sea el día en que corre la prueba) y otro día.
+      filaAcr({ id: "a2", numero: 41, rol: "arbitro", nombre: "Rosa", apellidos: "Vega", parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: [HOY_CR, "2030-01-01"].sort() }),
+      filaAcr({ id: "a3", numero: 42, rol: "entrenador", nombre: "Juan", apellidos: "Solís", parqueo: true, placa: "JKL789", placa2: "XYZ321", parqueo_dias: [HOY_CR] }),
+      filaAcr({ id: "a4", numero: 43, rol: "acompanante", nombre: "Eva", apellidos: "Ríos", parqueo: true, placa: "QRS555", parqueo_dias: ["2030-01-01"] })];
+    let entradaPedida = [];
     const ac = await ctx.newPage();
     const acErr = []; ac.on("pageerror", (e) => acErr.push(e.message));
     let acreditado = null;
     await ac.addInitScript(() => {
       // Un lector de QR de prueba: «lee» el gafete de la jugadora apenas se abre la cámara.
-      window.BarcodeDetector = class { async detect() { return [{ rawValue: "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") }]; } };
+      window.BarcodeDetector = class { async detect() { return [{ rawValue: window.__qrPrueba || "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") }]; } };
       navigator.mediaDevices.getUserMedia = async () => { const c = document.createElement("canvas"); c.width = 64; c.height = 64; c.getContext("2d").fillRect(0, 0, 64, 64); return c.captureStream(5); };
     });
     await ac.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
@@ -988,11 +1573,39 @@ const FILAS_FIDE = [
     await ac.route("**/rest/v1/rpc/metropolitano_acreditar", (r) => { acreditado = JSON.parse(r.request().postData());
       const x = filasAcr.find((f) => f.id === acreditado.p_id); x.acreditado_en = acreditado.p_llego ? "2026-12-26T13:30:00Z" : null;
       r.fulfill({ contentType: "application/json", body: JSON.stringify(x) }); });
+    // La entrada al parqueo, como la contesta metropolitano_parqueo_entrada: la primera placa entra;
+    // a Juan (otro celular de la entrada ya lo dejó pasar) la base le dice que ese cupo ya ingresó.
+    await ac.route("**/rest/v1/rpc/metropolitano_parqueo_entrada", (r) => {
+      const q = JSON.parse(r.request().postData()); entradaPedida.push(q.p_placa);
+      const base = { dia: HOY_CR, entro: HOY_CR + "T14:05:00Z" };
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(q.p_placa === "BCD123" ? Object.assign(base, { ok: true, estado: "entra", entro_placa: "BCD123" })
+        : Object.assign(base, { ok: false, estado: "ya_ingreso", entro_placa: "JKL789", error: "Ya ingresó ese cupo hoy, con la placa JKL789." })) }); });
     await ac.goto(BASE + "/metropolitano-acreditacion.html");
-    await ac.waitForFunction(() => /0 de 2/.test(document.getElementById("cifras").textContent), null, { timeout: 15000 });
+    await ac.waitForFunction(() => /0 de 4/.test(document.getElementById("cifras").textContent), null, { timeout: 15000 });
     await ac.fill("#buscar", "bcd 123");
     await ac.waitForSelector("#resultados li");
-    cierto("se busca por la placa, y la tarjeta dice el parqueo", /MET-0041 · Rosa Vega/.test(await ac.textContent("#resultados")) && /Parqueo para la placa BCD123/.test(await ac.textContent("#resultados")));
+    const tarjetaRosa = await ac.textContent("#resultados");
+    cierto("se busca por la placa, y la tarjeta dice las dos placas (un solo espacio) y los días, con hoy marcado", /MET-0041 · Rosa Vega/.test(tarjetaRosa)
+      && /SÍ TIENE PARQUEO/.test(tarjetaRosa) && /Placas BCD123 o MOT456/.test(tarjetaRosa) && /Un solo espacio: entra un vehículo a la vez/.test(tarjetaRosa) && /\(hoy\)/.test(tarjetaRosa), tarjetaRosa);
+    cierto("y el «sí tiene parqueo» se ve en grande, en su recuadro verde", await ac.locator("#resultados .metro-parqueo .metro-parqueo-si").first().evaluate((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) >= 24));
+    cierto("hoy tiene el espacio: un botón por placa para anotar la entrada", (await ac.locator("[data-entra-placa]").evaluateAll((xs) => xs.map((x) => x.dataset.entraPlaca))).join() === "BCD123,MOT456");
+    await ac.click('[data-entra-placa="BCD123"]');
+    await ac.waitForFunction(() => /Entra al parqueo: placa BCD123/.test(document.getElementById("estado").textContent));
+    cierto("al entrar, la base lo anota y la tarjeta dice con qué placa entró hoy (sin más botones)", entradaPedida.join() === "BCD123"
+      && /Hoy ya entró con la placa BCD123/.test(await ac.textContent("#resultados")) && (await ac.locator("[data-entra-placa]").count()) === 0);
+    await ac.fill("#buscar", "MOT456");
+    await ac.waitForFunction(() => /Ya ingresó ese cupo hoy, con la placa BCD123/.test(document.getElementById("resultados").textContent));
+    cierto("si llega la otra placa, la tarjeta dice en grande que ese cupo ya ingresó hoy", /La placa MOT456 no tiene espacio hoy/.test(await ac.textContent("#resultados")));
+    await ac.fill("#buscar", "XYZ321");
+    await ac.waitForSelector('[data-entra-placa="XYZ321"]');
+    await ac.click('[data-entra-placa="XYZ321"]');
+    await ac.waitForSelector("dialog[open]", { timeout: 5000 });
+    cierto("si otro celular ya lo dejó pasar, la base contesta que ese cupo ya ingresó y sale el aviso que hay que cerrar", /Ese cupo ya ingresó hoy/.test(await ac.textContent("body"))
+      && /con la placa JKL789/.test(await ac.textContent("body")));
+    await ac.keyboard.press("Escape");
+    await ac.fill("#buscar", "QRS555");
+    await ac.waitForSelector("#resultados li");
+    cierto("quien no apartó hoy: lo dice y no hay botón", /Hoy no tiene el espacio apartado/.test(await ac.textContent("#resultados")) && (await ac.locator("[data-entra-placa]").count()) === 0);
     await ac.fill("#buscar", "");
     await ac.click("#escanear");
     await ac.waitForFunction(() => /Encontrado con el QR/.test(document.getElementById("estado").textContent), null, { timeout: 8000 });
@@ -1000,7 +1613,14 @@ const FILAS_FIDE = [
     await ac.click("#resultados button:has-text('Llegó')");
     await ac.waitForFunction(() => /✓ Llegó:/.test(document.getElementById("resultados").textContent));
     igual("«Llegó» lo anota la base", acreditado, { p_id: "a1", p_llego: true });
-    cierto("y cuenta quién llegó y quién falta", /1 de 2/.test(await ac.textContent("#cifras")) && /Árbitros: falta 1 de 1/.test(await ac.textContent("#faltan")));
+    cierto("y cuenta quién llegó y quién falta", /1 de 4/.test(await ac.textContent("#cifras")) && /Árbitros: falta 1 de 1/.test(await ac.textContent("#faltan")));
+    // El QR de quien no juega y tiene parqueo (#parqueo=…): la encuentra por su nombre, y lo que
+    // vale es la inscripción, no las placas que diga el QR.
+    await ac.evaluate(() => { window.__qrPrueba = "https://ajedrez-integral.com/metropolitano-2026#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=ZZZ999&d=26"; });
+    await ac.click("#escanear");
+    await ac.waitForFunction(() => /MET-0043/.test(document.getElementById("resultados").textContent), null, { timeout: 8000 });
+    const tarjetaEva = await ac.textContent("#resultados");
+    cierto("el QR del parqueo de una acompañante la encuentra, con la placa de la inscripción (no la del QR)", /MET-0043 · Eva Ríos/.test(tarjetaEva) && /SÍ TIENE PARQUEO/.test(tarjetaEva) && /Placa QRS555/.test(tarjetaEva) && !/ZZZ999/.test(tarjetaEva), tarjetaEva);
     igual("sin errores en la acreditación", acErr, []);
     await ac.close();
 
@@ -1010,13 +1630,14 @@ const FILAS_FIDE = [
     const qvErr = []; qv.on("pageerror", (e) => qvErr.push(e.message));
     await qv.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await qv.route("**/rest/v1/rpc/metropolitano_quien_viene", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
-      A: { total: 3, lista: [{ nombre: "Luis Brenes", titulo: "IM", fed: "CRC", elo: 2400, delegacion: "Club Heredia" }, { nombre: "Ana <b>Mora</b>", titulo: "WCM", fed: "PAN", elo: 1950, delegacion: null }] },
+      A: { total: 3, lista: [{ nombre: "Luis Brenes", titulo: "IM", fed: "CRC", elo: 2400, delegacion: "Club Heredia" }, { nombre: "Ana <b>Mora</b>", titulo: "WCM", fed: "PAN", elo: 1950, delegacion: null, pendientes: ["foto", "pago"] }] },
       BLITZ: { total: 1, lista: [] } }) }));
     await qv.goto(BASE + "/metropolitano-2026.html");
     await qv.click("#ficha-quien-viene a");
     await qv.waitForFunction(() => { const d = document.getElementById("quien-viene"); return d && d.open && /Luis Brenes/.test(d.textContent); });
     const tq = await qv.textContent("#quien-viene");
     cierto("«¿Quién viene?» lista a los del A por Elo y cuenta a los que no autorizaron su nombre", /1\. IM Luis Brenes/.test(tq) && /2\. WCM Ana <b>Mora<\/b>/.test(tq) && /y 1 más que no autorizó publicar su nombre/.test(tq) && /Metropolitano B \(0\)/.test(tq), tq);
+    cierto("quien fue aceptada con algo pendiente sale en la lista, con lo que le falta escrito", /2\. WCM Ana <b>Mora<\/b>Pendiente: foto, pago/.test(tq) && !/Luis BrenesPendiente/.test(tq), tq);
     await qv.click("#quien-viene button:has-text('Metropolitano Blitz')");
     cierto("y en otro torneo dice cuántos van", /1 jugador inscrito/.test(await qv.textContent("#quien-viene")));
     await qv.keyboard.press("Escape");
@@ -1111,7 +1732,7 @@ const FILAS_FIDE = [
     await i1.pg.waitForFunction(() => { const d = document.getElementById("hospedaje"); return d && d.open; });
     cierto("la ficha «Hospedaje en el Estadio Nacional» abre sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama",
       /La puerta se cierra a las 10:30 p\.m\./.test(await i1.pg.textContent("#hospedaje")) && /No se entra a la cancha/.test(await i1.pg.textContent("#hospedaje"))
-      && /no hay ropa de cama ni cortinas/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
+      && /Debes traer tu propia ropa de cama/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
     await i1.pg.keyboard.press("Escape");
     // Los idiomas: cada texto de la página tiene su inglés y su francés, y lo
     // que se arma con datos se vuelve a pintar en el idioma.
@@ -1234,7 +1855,53 @@ const FILAS_FIDE = [
     await sinRes.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana"));
     await sinRes.waitForFunction(() => /en cuanto el árbitro publique la ronda 1/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
     cierto("antes de que haya torneos en chess-results, dice cuándo salen", true);
+    // Con sus torneos en el QR (&t=…), la fecha de SU ronda 1, no la del A.
+    await sinRes.evaluate(() => localStorage.clear());
+    await sinRes.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Morales Zumbado, Raul") + "&t=BLITZ");
+    await sinRes.reload();
+    await sinRes.waitForFunction(() => /Blitz empieza/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const soloBlitz = await sinRes.textContent("#mi-ronda-resultado");
+    cierto("el QR de quien solo juega el blitz dice la fecha del blitz", /Tus emparejamientos/.test(soloBlitz) && /miércoles, 30 de diciembre a las 4:00/.test(soloBlitz) && !/26 de diciembre/.test(soloBlitz), soloBlitz);
+    igual("y el nombre del QR, sin los torneos", await sinRes.inputValue("#mi-ronda-nombre"), "Morales Zumbado, Raul");
     await sinRes.close();
+    // Ya hay torneos clásicos en chess-results pero el blitz todavía no: no es que el nombre esté mal.
+    const conA = await ctx.newPage();
+    await conA.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await conA.route("**/functions/v1/sala-jugadores", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ torneos: [torneoA], modalidad: "clasico", modalidades: ["clasico"] }) }));
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Morales Zumbado, Raul") + "&t=BLITZ");
+    await conA.waitForFunction(() => /Blitz empieza|No encontramos/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const sinBlitz = await conA.textContent("#mi-ronda-resultado");
+    cierto("con el A ya en chess-results y el blitz no, a quien juega el blitz le dice su fecha y no «No encontramos»", /Blitz empieza/.test(sinBlitz) && !/No encontramos/.test(sinBlitz), sinBlitz);
+    // Juega el A y el blitz: su mesa del A y, aparte, la fecha del blitz.
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A,BLITZ");
+    await conA.reload();
+    await conA.waitForFunction(() => /Mesa 1/.test((document.getElementById("mi-ronda-resultado") || {}).textContent || ""), null, { timeout: 15000 });
+    const dos = await conA.textContent("#mi-ronda-resultado");
+    cierto("con dos torneos y uno sin cargar, su mesa del A y la fecha del blitz", /Ronda 3 · Mesa 1/.test(dos) && /Metropolitano Blitz[\s\S]*30 de diciembre/.test(dos), dos);
+    igual("sin parqueo en el QR, no sale ningún recuadro de parqueo", await conA.locator("#mi-ronda-parqueo .metro-parqueo").count(), 0);
+    // Con parqueo (&p=…&d=…): el recuadro verde arriba, grande, con las placas y los días.
+    await conA.goto(BASE + "/metropolitano-2026.html#mi-ronda=" + encodeURIComponent("Mora Solis, Ana") + "&t=A&p=BCD123,MOT456&d=26,27");
+    await conA.reload();
+    await conA.waitForFunction(() => { const e = document.querySelector("#mi-ronda-parqueo .metro-parqueo-si"); return e && e.checkVisibility(); }, null, { timeout: 15000 });
+    const vRondaPq = await conA.textContent("#mi-ronda-parqueo");
+    cierto("el QR con parqueo lo dice en grande arriba de su ronda: sí, sus placas y sus días", /SÍ TIENE PARQUEO/.test(vRondaPq) && /Placas BCD123 o MOT456/.test(vRondaPq) && /Un solo espacio/.test(vRondaPq) && /26/.test(vRondaPq) && /27/.test(vRondaPq)
+      && await conA.locator("#mi-ronda-parqueo .metro-parqueo-si").evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 28), vRondaPq);
+    cierto("y su ronda sigue saliendo debajo", await conA.waitForFunction(() => /Mesa 1/.test(document.getElementById("mi-ronda-resultado").textContent), null, { timeout: 15000 }).then(() => true));
+    // Quien no juega y tiene parqueo: su ventanita, solo con el parqueo.
+    const pqSolo = await ctx.newPage();
+    const errsPq = []; pqSolo.on("pageerror", (e) => errsPq.push(e.message));
+    await pqSolo.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "null" }));
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva") + "&p=QRS555&d=30");
+    await pqSolo.waitForFunction(() => { const d = document.getElementById("mi-parqueo"); return d && d.open; }, null, { timeout: 15000 });
+    const vPq = await pqSolo.textContent("#mi-parqueo");
+    cierto("el QR del parqueo de quien no juega abre su ventanita: nombre, «sí tiene parqueo», placa y día", /Rios, Eva/.test(vPq) && /SÍ TIENE PARQUEO/.test(vPq) && /Placa QRS555/.test(vPq) && /30/.test(vPq) && !(await pqSolo.evaluate(() => (document.getElementById("mi-ronda") || {}).open)), vPq);
+    await pqSolo.goto(BASE + "/metropolitano-2026.html#parqueo=" + encodeURIComponent("Rios, Eva"));
+    await pqSolo.reload();
+    await pqSolo.waitForTimeout(1500);
+    cierto("un #parqueo= sin placas no abre nada", !(await pqSolo.evaluate(() => (document.getElementById("mi-parqueo") || {}).open)));
+    igual("sin errores en el parqueo del QR", errsPq, []);
+    await pqSolo.close();
+    await conA.close();
     // La inscripción: la privacidad y las bases encima, sin perder lo escrito.
     const ins = await ctx.newPage();
     await ins.goto(BASE + "/inscripcion-metropolitano.html?todo=1");
@@ -1244,8 +1911,17 @@ const FILAS_FIDE = [
     igual("y las bases, desde el formulario, sin enlace a otra pestaña", await ins.locator('a[href*="bases-metropolitano-2026.pdf"][target]').count(), 0);
     igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", nombre: "Ana", apellidos: "Mora Solís" }),
-        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" })]),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", ""]);
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" }),
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["BLITZ", "A"] })]),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A,BLITZ"]);
+    igual("con parqueo, el QR lleva sus placas y sus días; quien no juega y tiene parqueo lleva uno propio; sin parqueo, nada de eso",
+      await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: true, placa: "abc-123", placa2: "MOT456", parqueo_dias: ["2026-12-27", "2026-12-26"] }),
+        window.MetropolitanoGafete.qrDe({ rol: "acompanante", nombre: "Eva", apellidos: "Ríos", parqueo: true, placa: "QRS555", parqueo_dias: ["2026-12-30"] }),
+        window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: false, placa: "QRS555", parqueo_dias: ["2026-12-30"] })]),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A&p=ABC123,MOT456&d=26,27",
+        "https://ajedrez-integral.com/metropolitano-2026#parqueo=Rios%2C%20Eva&p=QRS555&d=30",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A"]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
     const leido = await ins.evaluate(async () => {
@@ -1258,7 +1934,20 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x)];
     });
-    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria$/.test(leido[0]), leido);
+    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B$/.test(leido[0]), leido);
+    // Con parqueo el QR es más largo: que se siga leyendo, en el gafete de 5,5 × 9.
+    const leidoPq = await ins.evaluate(async () => {
+      const f = document.createElement("canvas"), d = document.createElement("canvas");
+      const w = document.createElement("div"); w.style.width = "600px"; w.append(f, d); document.body.prepend(w);
+      const x = { rol: "jugador", nombre: "José María", apellidos: "Fernández Solís", torneos: ["B", "BLITZ"], sin_fide: true, codigo: "MET-0123",
+        parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"] };
+      await window.MetropolitanoGafete.dibujar(x, null, f, d);
+      const c = d.getContext("2d").getImageData(0, 0, d.width, d.height);
+      const q = window.jsQR(c.data, c.width, c.height);
+      w.remove();
+      return [q && q.data, window.MetropolitanoGafete.qrDe(x), d.getAttribute("aria-label")];
+    });
+    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
     await ins.close();
 
     // La página de administración.
@@ -1267,7 +1956,8 @@ const FILAS_FIDE = [
     void s2;
     const fila = Object.assign({}, enviado, { id: "11111111-1111-1111-1111-111111111111", numero: 12, creado: "2026-11-04T15:00:00Z", clasico: "A", monto_usd: 87, monto_crc: 40020,
       comprobante: "comprobante/abcdef12/sinpe.png", foto: "foto/abcdef12/foto.png", pago_estado: "por_revisar", estado: "activa", club: "<b>Club</b>",
-      parqueo: true, placa: "BCD123", parqueo_usd: 10 });
+      parqueo: true, placa: "BCD123", placa2: "MOT456", parqueo_dias: ["2026-12-26", "2026-12-28"], parqueo_usd: 6.52,
+      tesoreria_revisado_en: "2026-11-28T15:00:00Z", tesoreria_nota: "BCR 27/11", licencia_fca: "sin", licencia_crc: 5000 });
     let revisado = null;
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await a.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
@@ -1279,14 +1969,16 @@ const FILAS_FIDE = [
     await a.route("**/functions/v1/metropolitano-correo", (rt) => { reenvio = JSON.parse(rt.request().postData());
       rt.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, para: ["ana@ejemplo.com"] }) }); });
     let parqueoGuardado = null;
-    await a.route("**/rest/v1/rpc/metropolitano_parqueo_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_usd: 10, cupos: 1, activo: true, usados: 1 }) }));
+    // Los espacios apartados de cada día: con 1 por día, el 26 y el 28 se llenaron.
+    const porDia = [["2026-12-26", 1], ["2026-12-27", 0], ["2026-12-28", 1], ["2026-12-29", 0], ["2026-12-30", 0]].map(([dia, usados]) => ({ dia, usados }));
+    await a.route("**/rest/v1/rpc/metropolitano_parqueo_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_crc_dia: 1500, cupos: 1, activo: true, usados: 1, por_dia: porDia }) }));
     await a.route("**/rest/v1/rpc/metropolitano_parqueo_configurar", (r) => { parqueoGuardado = JSON.parse(r.request().postData());
-      r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_usd: parqueoGuardado.p_precio, cupos: parqueoGuardado.p_cupos, activo: parqueoGuardado.p_activo, usados: 1 }) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ precio_crc_dia: parqueoGuardado.p_precio_crc, cupos: parqueoGuardado.p_cupos, activo: parqueoGuardado.p_activo, usados: 1, por_dia: porDia }) }); });
     let codigosLista = [{ codigo: "MET-AAAA-BBBB", porcentaje: 100, nota: "Rifa de diciembre", creado: "2026-11-04T15:00:00Z", anulado: false, usado_por: fila.id, usado_en: "2026-11-04T16:00:00Z" }];
     let creados = null;
     await a.route("**/rest/v1/metropolitano_codigos**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(codigosLista) }));
     await a.route("**/rest/v1/rpc/metropolitano_codigos_crear", (r) => { creados = JSON.parse(r.request().postData());
-      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: creados.p_porcentaje, nota: creados.p_nota, creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
+      const nuevos = [{ codigo: "MET-CCCC-DDDD", porcentaje: creados.p_porcentaje, nota: creados.p_nota, aplica: creados.p_aplica, creado: "2026-11-04T17:00:00Z", anulado: false, usado_por: null, usado_en: null }];
       codigosLista = nuevos.concat(codigosLista);
       r.fulfill({ contentType: "application/json", body: JSON.stringify(nuevos) }); });
     let driveEnviado = false;
@@ -1298,6 +1990,8 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_estado", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: 40, noches: [{ noche: "2026-12-25", ocupadas: 12 }, { noche: "2026-12-26", ocupadas: 40 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_hospedaje_configurar", (r) => { camasGuardadas = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify({ camas: camasGuardadas.p_camas, noches: [{ noche: "2026-12-26", ocupadas: 40 }] }) }); });
+    await a.route("**/rest/v1/rpc/metropolitano_embudo_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ desde: "2026-11-29T19:00:00Z", ultimos7: 50,
+      modos: [{ modo: "individual", visitas: 40, p2: 30, p3: 20, p4: 15, enviadas: 10, por_pasos: 35 }, { modo: "grupo", visitas: 10, p2: 8, p3: 6, p4: 5, enviadas: 4, por_pasos: 9 }] }) }));
     await a.route("**/rest/v1/rpc/metropolitano_logistica", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
       noches: [{ noche: "2026-12-26", inscritos: 30, acompanantes: 8, titulados: 2 }], comidas: [{ dia: "2026-12-27", desayuno: 25, almuerzo: 31, cena: 28 }],
       dietas: [{ codigo: "MET-0012", quien: "Ana Mora", delegacion: null, dieta: "Sin <b>gluten</b>", comidas: ["cena"], desde: "2026-12-26", hasta: "2026-12-30" }],
@@ -1316,7 +2010,69 @@ const FILAS_FIDE = [
     await a.route("**/rest/v1/rpc/metropolitano_cocina_guardar", (r) => { menuGuardado.push(JSON.parse(r.request().postData()).p); r.fulfill({ contentType: "application/json", body: JSON.stringify(menuAdmin) }); });
     await a.goto(BASE + "/metropolitano-inscritos.html");
     await a.waitForSelector("#filas tr", { timeout: 15000 });
+    await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
+    const filaLic = await a.$eval('#filas tr[data-licencia="no_activa"]', (tr) => ({ borde: getComputedStyle(tr.firstElementChild).borderLeftColor, ancho: getComputedStyle(tr.firstElementChild).borderLeftWidth,
+      etiqueta: tr.querySelector('span[data-licencia="no_activa"]').textContent, ve: tr.querySelector('span[data-licencia="no_activa"]').checkVisibility(), fondo: getComputedStyle(tr.querySelector('span[data-licencia="no_activa"]')).backgroundColor }));
+    cierto("la fila del jugador de CRC sin licencia (licencia_fca de la base) lleva el borde rojo, el aviso escrito y lo que paga de licencia",
+      /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
+      && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
+    // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
+    // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
+    const medirLicencia = () => a.evaluate(() => {
+      const rgb = (t) => (t.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+      const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const razon = (x, y) => { const [l1, l2] = [lum(x), lum(y)].sort((m, n) => n - m); return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100; };
+      const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0) return c.slice(0, 3); } return [255, 255, 255]; };
+      const td = document.querySelector('#filas tr[data-licencia="no_activa"] td');
+      const tr = td.parentElement, et = tr.querySelector('span[data-licencia="no_activa"]');
+      const rojo = { etiqueta: razon(rgb(getComputedStyle(et).color), fondo(et)), borde: razon(rgb(getComputedStyle(td).borderLeftColor), fondo(td.parentElement)) };
+      // La verde: la misma fila, pintada como al día.
+      const v = document.createElement("span"); v.className = "inline-block px-2 text-xs font-semibold bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"; v.textContent = "x"; td.append(v);
+      td.classList.add("dark:border-l-green-400", "border-l-green-600"); td.classList.remove("border-l-red-600", "dark:border-l-red-400");
+      const verde = { etiqueta: razon(rgb(getComputedStyle(v).color), fondo(v)), borde: razon(rgb(getComputedStyle(td).borderLeftColor), fondo(td.parentElement)) };
+      td.classList.remove("dark:border-l-green-400", "border-l-green-600"); td.classList.add("border-l-red-600", "dark:border-l-red-400"); v.remove();
+      return { rojo, verde };
+    });
+    const claro = await medirLicencia();
+    await a.evaluate(() => document.documentElement.classList.add("dark"));
+    const oscuro = await medirLicencia();
+    await a.evaluate(() => document.documentElement.classList.remove("dark"));
+    cierto("la etiqueta de la licencia se lee (4,5:1) y el borde se distingue (3:1), rojo y verde, en claro y en oscuro",
+      [claro, oscuro].every((m) => [m.rojo, m.verde].every((x) => x.etiqueta >= 4.5 && x.borde >= 3)), JSON.stringify({ claro, oscuro }));
+    await a.selectOption("#f-seguimiento", "sin_licencia");
+    igual("el filtro «sin licencia FCA al día» la deja ver", await a.locator("#filas tr:has(td)").count(), 1);
+    await a.selectOption("#f-seguimiento", "");
     await a.waitForFunction(() => /se ofrece/.test(document.getElementById("menu-estado").textContent));
+    // Las casillas de cada torneo: rojo hasta los jugadores que pagan sus
+    // premios, verde desde ahí, con la barra y el estado escrito.
+    const casillas = await a.$$eval("#cifras [data-torneo]", (ds) => ds.map((d) => ({ t: d.dataset.torneo, p: d.dataset.premios, txt: d.textContent, barra: !!d.querySelector('[role="progressbar"]'), fondo: getComputedStyle(d).backgroundColor })));
+    igual("cada torneo tiene su casilla con el mínimo para los premios (A 30, B 30, U14 18, Blitz 75)",
+      casillas.map((c) => c.t + ":" + (/mínimo (\d+) para los premios/.exec(c.txt) || [])[1]), ["A:30", "B:30", "U14:18", "BLITZ:75"]);
+    cierto("con su barra y el estado escrito («Faltan…» en rojo o «Premios cubiertos» en verde)",
+      casillas.every((c) => c.barra && (c.p === "faltan" ? /Faltan \d+ jugador/.test(c.txt) && /^rgb\(254, 226, 226\)$/.test(c.fondo) : /Premios cubiertos/.test(c.txt))), JSON.stringify(casillas));
+    // Cada ficha es un botón que abre una ventana con las personas que cuenta.
+    const abrirFicha = async (k) => {
+      await a.click('#cifras [data-ficha="' + k + '"]');
+      await a.waitForFunction(() => { const d = document.getElementById("ventana-ficha"); return d && d.open && d.checkVisibility(); });
+      return a.evaluate(() => { const d = document.getElementById("ventana-ficha");
+        return { titulo: d.querySelector("h2").textContent, filas: [...d.querySelectorAll("tbody tr")].map((tr) => tr.textContent), html: d.innerHTML, texto: d.textContent }; });
+    };
+    cierto("las fichas son botones que dicen que abren una ventana",
+      await a.$$eval("#cifras [data-ficha]", (ds) => ds.length >= 26 && ds.every((d) => (d.tagName === "BUTTON" || d.getAttribute("role") === "button") && d.getAttribute("aria-haspopup") === "dialog" && d.tabIndex >= 0)));
+    let vf = await abrirFicha("Pagos por revisar");
+    cierto("«Pagos por revisar» abre la ventana con esa inscripción, su monto y el club escrito como texto",
+      /Pagos por revisar · 1 persona/.test(vf.titulo) && vf.filas.length === 1 && /MET-0012/.test(vf.filas[0]) && /\$87\.00/.test(vf.filas[0]) && vf.html.includes("&lt;b&gt;Club&lt;/b&gt;"), JSON.stringify(vf).slice(0, 400));
+    await a.keyboard.press("Escape");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    cierto("Esc la cierra y el foco vuelve a la ficha", await a.evaluate(() => document.activeElement && document.activeElement.dataset.ficha === "Pagos por revisar"));
+    vf = await abrirFicha("Pagos rechazados");
+    cierto("una ficha en cero dice que no hay nadie", /Nadie por ahora/.test(vf.texto) && vf.filas.length === 0);
+    await a.click("#ventana-ficha button");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
+    vf = await abrirFicha("Con parqueo");
+    cierto("y cada ficha trae su dato (las placas del parqueo y qué días pagó)", /Placa BCD123 o MOT456 · pagó 2 días: .*26.* y .*28/.test(vf.filas[0] || ""), JSON.stringify(vf.filas));
+    await a.keyboard.press("Escape");
+    await a.waitForFunction(() => !document.getElementById("ventana-ficha"));
     const pl = await a.textContent("#platos");
     cierto("los platos salen por comida, con quién los prepara, el precio por día y cuántos lo eligieron (y el quitado lo dice)",
       /Gallo pinto/.test(pl) && /Lo prepara: Soda <i>Tala<\/i>/.test(pl) && /\$6\.50 por día/.test(pl) && /Lo eligieron 4 personas/.test(pl) && /Sopa negra \(ya no se ofrece\)/.test(pl) && /Lo prepara: La organización/.test(pl), pl);
@@ -1343,6 +2099,10 @@ const FILAS_FIDE = [
     igual("vacío es sin tope de camas", camasGuardadas, { p_camas: null });
     await a.waitForFunction(() => /Quién duerme cada noche/.test(document.getElementById("logistica").textContent));
     const lg = await a.textContent("#logistica");
+    await a.waitForFunction(() => document.querySelectorAll("#embudo tbody tr").length === 2, null, { timeout: 8000 });
+    igual("«Dónde se queda la gente»: cada forma con las visitas de cada paso y el % sobre las que abrieron",
+      await a.locator("#embudo tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent))),
+      [["Una persona", "40", "30 (75 %)", "20 (50 %)", "15 (38 %)", "10 (25 %)"], ["Grupo o familia", "10", "8 (80 %)", "6 (60 %)", "5 (50 %)", "4 (40 %)"]]);
     cierto("la logística cuenta las noches, las comidas, las dietas y los traslados", /30.*8.*2.*40/.test(lg) && /25.*31.*28/.test(lg) && /Sin <b>gluten<\/b>/.test(lg) && /AV 123/.test(lg), lg.slice(0, 400));
     cierto("y la dieta se escribe como texto, no como HTML", (await a.locator("#logistica").innerHTML()).includes("Sin &lt;b&gt;gluten&lt;/b&gt;"));
     cierto("y se filtra por rol árbitro", (await a.locator("#f-rol option").evaluateAll((os) => os.map((o) => o.value))).includes("arbitro"));
@@ -1361,27 +2121,61 @@ const FILAS_FIDE = [
     await a.getByRole("button", { name: "Reenviar el correo", exact: true }).click();
     await a.waitForFunction(() => /se reenvió a ana@ejemplo\.com/.test(document.body.textContent));
     igual("«Reenviar el correo de confirmación» le pide a la función esa inscripción", reenvio, { accion: "reenviar", id: "11111111-1111-1111-1111-111111111111" });
-    await a.waitForFunction(() => /Lleno/.test(document.getElementById("parq-estado").textContent));
-    cierto("el parqueo dice cuántos espacios se tomaron y que ya está lleno", /Lleno: 1 de 1 espacios tomados/.test(await a.textContent("#parq-estado")), await a.textContent("#parq-estado"));
-    await a.fill("#parq-precio", "12.5"); await a.fill("#parq-cupos", "40");
+    await a.waitForFunction(() => document.querySelectorAll("#parq-dias li").length === 5);
+    cierto("el parqueo dice su precio por día en colones y cuántos espacios hay apartados cada día", /₡1\s?500 por día \(\$3\.26\), carro o moto; 1 espacios por día/.test(await a.textContent("#parq-estado"))
+      && (await a.locator("#parq-dias li").allTextContents()).map((t) => /1 de 1 · lleno/.test(t) ? "lleno" : /0 de 1 · quedan 1/.test(t) ? "libre" : t).join() === "lleno,libre,lleno,libre,libre",
+      [await a.textContent("#parq-estado"), await a.locator("#parq-dias li").allTextContents()]);
+    cierto("la ficha dice las dos placas, los días y el monto", /Placas BCD123 o MOT456 \(un espacio\) · .*26.*28.* \(\$6\.52\)/.test(await a.textContent("#filas")));
+    await a.fill("#parq-precio", "2000"); await a.fill("#parq-cupos", "40");
     await a.click("#parq-guardar");
-    await a.waitForFunction(() => /quedan 39/.test(document.getElementById("parq-estado").textContent));
-    igual("guardar el parqueo manda el precio, los espacios y si se ofrece", parqueoGuardado, { p_precio: 12.5, p_cupos: 40, p_activo: true });
+    await a.waitForFunction(() => /40 espacios por día/.test(document.getElementById("parq-estado").textContent));
+    igual("guardar el parqueo manda el precio por día en colones, los espacios por día y si se ofrece", parqueoGuardado, { p_precio_crc: 2000, p_cupos: 40, p_activo: true });
     const [dpl] = await Promise.all([a.waitForEvent("download"), a.click("#parq-placas")]);
     const placasCsv = fs.readFileSync(await dpl.path(), "utf8");
-    cierto("la lista de placas para la entrada trae la placa con su inscripción", /^\uFEFF?Placa;Código;Apellidos/.test(placasCsv) && /BCD123;MET-0012;/.test(placasCsv), placasCsv.slice(0, 200));
+    cierto("la lista de placas para la entrada trae cada placa, con cuál comparte el espacio, sus días y su inscripción", /^\uFEFF?Placa;Comparte el espacio con la placa;Días;Código;Apellidos/.test(placasCsv)
+      && /BCD123;MOT456;[^;]*26[^;]*28[^;]*;MET-0012;/.test(placasCsv) && /MOT456;BCD123;[^;]*;MET-0012;/.test(placasCsv), placasCsv.slice(0, 300));
     cierto("los códigos dicen quién usó cada uno", /Usado por MET-0012 — Ana Mora Solis/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     await a.selectOption("#cod-pct", "20");
     await a.fill("#cod-cantidad", "3");
     await a.fill("#cod-nota", "Torneo de navidad");
+    await a.check('input[name="cod-aplica"][value="parqueo"]');
     await a.click("#cod-generar");
     await a.waitForFunction(() => /MET-CCCC-DDDD/.test(document.getElementById("codigos-filas").textContent));
-    igual("generar códigos llama a la base con el porcentaje, cuántos y la nota", creados, { p_porcentaje: 20, p_cantidad: 3, p_nota: "Torneo de navidad" });
+    igual("generar códigos llama a la base con el porcentaje, cuántos, la nota y para qué sirve", creados, { p_porcentaje: 20, p_cantidad: 3, p_nota: "Torneo de navidad", p_aplica: ["inscripcion", "parqueo"] });
+    cierto("y la lista dice para qué sirve cada código", /20 % · la inscripción y el parqueo/.test(await a.textContent("#codigos-filas")) && /100 % \(gratis\) · la inscripción/.test(await a.textContent("#codigos-filas")), await a.textContent("#codigos-filas"));
     cierto("y el nuevo sale libre, con su botón de anular", /Libre: sin usar/.test(await a.textContent("#codigos-filas")) && (await a.locator("#codigos-filas button:has-text('Anular')").count()) === 1);
     await a.selectOption("#filas select", "verificado");
     await a.click("#filas button:has-text('Guardar')");
     await a.waitForFunction(() => /Verificado/.test(document.querySelector("#filas td:last-child span").textContent));
     igual("guardar el pago llama a metropolitano_revisar", revisado, { p_id: fila.id, p_pago_estado: "verificado", p_estado: "activa", p_nota: "" });
+    // Aceptar con algo pendiente: sale en la lista y se dice qué falta.
+    let aceptado = null;
+    await a.route("**/rest/v1/rpc/metropolitano_aceptar", (r) => { aceptado = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { pago_estado: "por_revisar", aceptada: aceptado.p_aceptada, pendientes: aceptado.p_pendientes })) }); });
+    cierto("la fila dice el visto bueno de tesorería con su nota", /✓ Tesorería: visto bueno · BCR 27\/11/.test(await a.textContent("#filas")));
+    let avisoPend = null;
+    await a.route("**/functions/v1/metropolitano-correo", (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" });
+      avisoPend = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ ok: true, para: "carlos@ejemplo.com" }) }); });
+    await a.selectOption("#filas select", "por_revisar");
+    await a.check("#filas [data-aceptada]");
+    await a.check('#filas [data-pendiente="foto"]');
+    await a.click("#filas button:has-text('Guardar')");
+    await a.waitForFunction(() => /Pendiente: pago, foto/.test(document.querySelector("#filas").textContent));
+    igual("aceptar con un pendiente llama a metropolitano_aceptar con las casillas tal cual", aceptado, { p_id: fila.id, p_aceptada: true, p_pendientes: ["foto"] });
+    await a.waitForFunction(() => /Le llegó a carlos@ejemplo\.com el aviso de lo que falta/.test(document.body.textContent));
+    igual("y le avisa a quien mandó la inscripción qué le falta (metropolitano-correo, «pendientes»)", avisoPend, { accion: "pendientes", id: fila.id });
+    cierto("y la fila dice «Aceptada» y lo pendiente, con el pago (que no está verificado) incluido", /Aceptada/.test(await a.textContent("#filas")) && /Pendiente: pago, foto/.test(await a.textContent("#filas")));
+    // El seguimiento: tres filtros nuevos.
+    const filasCon = async (v) => { await a.selectOption("#f-seguimiento", v); return a.locator("#filas tr:has(td)").count(); };
+    igual("«Aceptadas con algo pendiente» la deja ver", await filasCon("pendientes"), 1);
+    igual("«Con pago y sin visto bueno de tesorería» no, porque tesorería ya le dio el visto bueno", await filasCon("sin_tesoreria"), 0);
+    igual("«Pago por revisar hace más de 3 días» sí: se inscribió el 4 de noviembre", await filasCon("viejos"), 1);
+    await a.selectOption("#f-seguimiento", "");
+    const wa = a.locator('#filas details a[href^="https://wa.me/"]').first();
+    cierto("la ficha trae el WhatsApp de la persona con un toque, con el código del país y avisando que abre otra pestaña",
+      /^https:\/\/wa\.me\/506\d{8}$/.test(await wa.getAttribute("href")) && /se abre en otra pestaña/.test(await wa.getAttribute("aria-label")), await wa.getAttribute("href"));
     // Swiss-Manager: un Excel con una hoja por torneo (un .xlsx sin comprimir: sus XML se leen tal cual).
     const [xl] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-chess-results")]);
     const xlsx = fs.readFileSync(await xl.path()).toString("latin1");

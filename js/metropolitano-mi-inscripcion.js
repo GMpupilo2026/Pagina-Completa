@@ -62,34 +62,48 @@
     h.textContent = x.codigo + " · " + x.nombre + " " + x.apellidos + " — " + (x.es_delegado && x.rol !== "delegado" ? "Delegado y " + R.rolDe(x.rol, x.sexo).toLowerCase() : R.rolDe(x.rol, x.sexo))
       + (x.torneos && x.torneos.length ? " · " + x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") : "");
     const c = document.createElement("div"); c.className = "p-4 space-y-4";
+    // El certificado de participación (desde el 30 de diciembre): del jugador con su pago al día.
+    if (x.rol === "jugador" && (x.torneos || []).length && (x.pago_estado === "verificado" || x.pago_estado === "no_aplica") && window.MetroCertificado && window.MetroCertificado.disponible()) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.certificado = "";
+      b.className = "bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+      b.textContent = "⬇ Certificado de participación (PDF)";
+      b.setAttribute("aria-label", "Bajar el certificado de participación de " + x.nombre + " " + x.apellidos + " (PDF)");
+      b.addEventListener("click", () => window.MetroCertificado.bajar(x, b).catch(() => window.Avisos.avisar("No se pudo armar el certificado. Intenta de nuevo.", { tipo: "error" })));
+      c.append(b);
+    }
     const g = document.createElement("div"); g.className = "grid sm:grid-cols-2 gap-4";
     const principal = k === 0;
     g.append(campo("Correo electrónico" + (principal ? " *" : " (opcional)"), Object.assign(entrada(id("correo"), x.correo, "email", 120), { autocomplete: "email" })),
       campo("Teléfono o WhatsApp" + (principal ? " *" : ""), Object.assign(entrada(id("tel"), x.telefono, "tel", 25), { autocomplete: "tel" })));
-    const em = x.emergencia || {};
-    g.append(campo("Emergencia: nombre *", entrada(id("enom"), em.nombre, "text", 100)), campo("Emergencia: parentesco", entrada(id("epar"), em.parentesco, "text", 40)),
-      campo("Emergencia: teléfono *", entrada(id("etel"), em.telefono, "tel", 25)));
+    // Al entrenador y al acompañante la emergencia no se les pide: aquí es opcional.
+    const em = x.emergencia || {}, emOpc = x.rol === "entrenador" || x.rol === "acompanante";
+    g.append(campo("Emergencia: nombre" + (emOpc ? " (opcional)" : " *"), entrada(id("enom"), em.nombre, "text", 100)), campo("Emergencia: parentesco", entrada(id("epar"), em.parentesco, "text", 40)),
+      campo("Emergencia: teléfono" + (emOpc ? " (opcional)" : " *"), entrada(id("etel"), em.telefono, "tel", 25)));
     c.append(g);
     // El viaje: de quien viene de otro país y de los titulados invitados.
-    if (x.origen === "fuera" || x.titulado) {
+    // (El invitado de Costa Rica que se queda en otro lado no tiene días en el Estadio.)
+    if (x.origen === "fuera" || (x.titulado && x.viaje && x.viaje.llegada)) {
       const v = x.viaje || {};
       const gv = document.createElement("div"); gv.className = "grid sm:grid-cols-3 gap-4";
       gv.append(campo(x.titulado && x.origen !== "fuera" ? "Llega al Estadio Nacional" : "Día de llegada", Object.assign(entrada(id("lleg"), v.llegada, "date"), { min: "2026-12-15", max: "2027-01-05" })),
         campo(x.titulado && x.origen !== "fuera" ? "Sale del Estadio Nacional" : "Día de salida", Object.assign(entrada(id("sal"), v.salida, "date"), { min: "2026-12-15", max: "2027-01-05" })));
-      if (x.origen === "fuera") gv.append(campo("Vuelo o medio de llegada", entrada(id("vuelo"), v.vuelo, "text", 60)));
+      if (x.origen === "fuera") {
+        // Cómo llega (la organización no da transporte del aeropuerto ni de la terminal).
+        const sel = document.createElement("select"); sel.id = id("medio");
+        sel.className = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm";
+        [["", "Elige…"], ...Object.entries(window.MetropolitanoReglas.MEDIOS)].forEach(([k, t]) => { const o = document.createElement("option"); o.value = k; o.textContent = t; sel.append(o); });
+        sel.value = v.medio || "";
+        gv.className = "grid sm:grid-cols-2 lg:grid-cols-4 gap-4";
+        gv.append(campo("¿Cómo llega?", sel), campo("Vuelo, bus o placa", entrada(id("vuelo"), v.vuelo, "text", 60)));
+      }
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Viaje";
       c.append(t, gv);
-      if (x.origen === "fuera") {
-        const l = document.createElement("label"); l.className = "flex items-center gap-2 text-sm";
-        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = id("tras"); cb.checked = !!v.traslado;
-        l.append(cb, " Necesita transporte del aeropuerto al Estadio Nacional"); c.append(l);
-      }
     }
     // El hospedaje (las fechas; pedirlo o quitarlo, con la organización).
     if (x.hospedaje) {
       const gh = document.createElement("div"); gh.className = "grid sm:grid-cols-2 gap-4";
-      gh.append(campo("Hospedaje desde (noche de llegada)", Object.assign(entrada(id("hdes"), x.hospedaje_desde, "date"), { min: "2026-12-20", max: "2027-01-02" })),
-        campo("Hospedaje hasta (día de salida)", Object.assign(entrada(id("hhas"), x.hospedaje_hasta, "date"), { min: "2026-12-21", max: "2027-01-03" })));
+      gh.append(campo("Hospedaje desde (noche de llegada)", Object.assign(entrada(id("hdes"), x.hospedaje_desde, "date"), { min: "2026-12-25", max: "2027-01-02" })),
+        campo("Hospedaje hasta (día de salida)", Object.assign(entrada(id("hhas"), x.hospedaje_hasta, "date"), { min: "2026-12-26", max: "2027-01-03" })));
       const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Hospedaje en el Estadio Nacional" + (x.acompanantes ? " (con " + x.acompanantes + (x.acompanantes === 1 ? " acompañante)" : " acompañantes)") : "");
       c.append(t, gh);
     }
@@ -103,12 +117,23 @@
         l.append(cb, " " + m[0].toUpperCase() + m.slice(1)); fila.append(l);
       });
       const gc = document.createElement("div"); gc.className = "grid sm:grid-cols-2 gap-4";
-      gc.append(campo("Desde", Object.assign(entrada(id("cdes"), x.comidas_desde || "2026-12-26", "date"), { min: "2026-12-20", max: "2027-01-03" })),
-        campo("Hasta", Object.assign(entrada(id("chas"), x.comidas_hasta || "2026-12-30", "date"), { min: "2026-12-20", max: "2027-01-03" })),
+      gc.append(campo("Desde", Object.assign(entrada(id("cdes"), x.comidas_desde || "2026-12-26", "date"), { min: "2026-12-26", max: "2027-01-03" })),
+        campo("Hasta", Object.assign(entrada(id("chas"), x.comidas_hasta || "2026-12-30", "date"), { min: "2026-12-26", max: "2027-01-03" })),
         Object.assign(campo("Dieta especial o alergias", entrada(id("dieta"), x.dieta, "text", 300)), { className: "sm:col-span-2" }));
       c.append(t, fila, gc);
     }
-    if (x.parqueo) c.append(campo("Placa del vehículo (parqueo)", Object.assign(entrada(id("placa"), x.placa, "text", 12), { autocapitalize: "characters", spellcheck: false })));
+    // El parqueo: las dos placas se corrigen; los días no (cambiarían el precio: con la organización).
+    if (x.parqueo) {
+      const t = document.createElement("p"); t.className = "font-semibold"; t.textContent = "Parqueo";
+      const dias = document.createElement("p"); dias.className = "text-sm";
+      dias.textContent = "Días con el espacio apartado: " + (x.parqueo_dias || []).map((d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" })).join(", ")
+        + ". Para cambiar los días, escribe a metropolitano@fcacostarica.com.";
+      const gp = document.createElement("div"); gp.className = "grid sm:grid-cols-2 gap-4";
+      gp.append(campo("Placa del vehículo *", Object.assign(entrada(id("placa"), x.placa, "text", 12), { autocapitalize: "characters", spellcheck: false })),
+        campo("Otra placa (opcional)", Object.assign(entrada(id("placa2"), x.placa2, "text", 12), { autocapitalize: "characters", spellcheck: false })));
+      const ay = document.createElement("p"); ay.className = "text-xs"; ay.textContent = "Es un solo espacio por día: entra un vehículo a la vez.";
+      c.append(t, dias, gp, ay);
+    }
     // Otra foto para el gafete.
     const df = document.createElement("div"); df.className = "space-y-1";
     // Tomarla con la cámara (js/camara-foto.js; si no se abre en la página, la del aparato) o elegir una guardada.
@@ -159,6 +184,17 @@
     $("pago-nuevo").classList.toggle("hidden", !datos.puede_corregir || !(p.estado === "rechazado" || p.estado === "por_revisar"));
     $("solo-ver").classList.toggle("hidden", !!datos.puede_corregir);
     $("guardar").classList.toggle("hidden", !datos.puede_corregir);
+    // Agregar personas al grupo (un envío aparte, con su pago) y los que ya se agregaron.
+    const agregados = (datos.agregados || []).filter((x) => x.estado === "activa");
+    const puedeAgregar = !!datos.grupo && !!datos.puede_corregir;
+    $("agregar-caja").classList.toggle("hidden", !puedeAgregar && !agregados.length);
+    $("agregar-enlace").classList.toggle("hidden", !puedeAgregar);
+    $("agregar-texto").classList.toggle("hidden", !puedeAgregar);
+    $("agregar-enlace").href = "inscripcion-metropolitano.html#agregar=" + token;
+    $("agregados").classList.toggle("hidden", !agregados.length);
+    const ul = $("agregados-lista"); ul.textContent = "";
+    const PAGO_CORTO = { por_revisar: "pago por revisar", verificado: "pago verificado", rechazado: "pago rechazado", no_aplica: "sin costo" };
+    agregados.forEach((x) => { const li = document.createElement("li"); li.textContent = x.codigo + " — " + x.nombre + " " + x.apellidos + " (" + (R.rolDe(x.rol, x.sexo) || x.rol) + ", " + (PAGO_CORTO[x.pago_estado] || x.pago_estado) + ")"; ul.append(li); });
     const caja = $("personas"); caja.textContent = "";
     datos.personas.filter((x) => x.estado === "activa").forEach((x, k) => caja.append(tarjeta(x, k)));
     caja.querySelectorAll("input").forEach((i) => { i.disabled = !datos.puede_corregir; });
@@ -171,7 +207,32 @@
     if (!data.ok) { mostrarPedir(data.error); return; }
     datos = data;
     pintar();
+    encuesta();
   }
+
+  /* ---------- la encuesta (desde el 30 de diciembre) ---------- */
+  const PREGUNTAS = ["organizacion", "sede", "arbitraje", "horarios", "hospedaje", "alimentacion", "volveria"];
+  async function encuesta() {
+    if (!window.MetroCertificado || !window.MetroCertificado.disponible()) return;
+    $("encuesta").classList.remove("hidden");
+    const { data } = await window.sb.rpc("metropolitano_encuesta_mia", { p_token: token });
+    if (data && data.respuestas) {
+      PREGUNTAS.forEach((k) => { const r = document.querySelector('input[name="enc-' + k + '"][value="' + data.respuestas[k] + '"]'); if (r) r.checked = true; });
+      $("enc-comentario").value = data.comentario || "";
+      $("enc-msg").textContent = "Ya la respondiste: si quieres, cámbiala y vuelve a mandarla.";
+    }
+    if (/[#&]encuesta\b/.test(location.hash)) $("encuesta").scrollIntoView({ block: "start" });
+  }
+  $("encuesta-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const respuestas = {};
+    PREGUNTAS.forEach((k) => { const r = document.querySelector('input[name="enc-' + k + '"]:checked'); if (r) respuestas[k] = r.value; });
+    if (!respuestas.organizacion) { $("enc-msg").textContent = "Falta calificar la organización."; document.querySelector('input[name="enc-organizacion"]').focus(); return; }
+    $("enc-enviar").disabled = true; $("enc-msg").textContent = "Mandando…";
+    const { data, error } = await window.sb.rpc("metropolitano_encuesta_responder", { p_token: token, p_respuestas: respuestas, p_comentario: $("enc-comentario").value.trim() });
+    $("enc-enviar").disabled = false;
+    $("enc-msg").textContent = error || !data ? "No se pudo mandar. Revisa la conexión e intenta de nuevo." : data.ok ? "¡Gracias! Recibimos tu encuesta." : data.error;
+  });
 
   /* ---------- subir y guardar ---------- */
   async function subir(x, carpeta) {
@@ -204,13 +265,14 @@
       for (const sec of $("personas").querySelectorAll("section[data-id]")) {
         const v = (s) => { const el = sec.querySelector('[id$="-' + s + '"]'); return el ? el.value.trim() : ""; };
         const x = { id: sec.dataset.id, correo: v("correo"), telefono: v("tel"), emergencia: { nombre: v("enom"), parentesco: v("epar"), telefono: v("etel") } };
-        if (sec.querySelector('[id$="-lleg"]')) x.viaje = { llegada: v("lleg"), salida: v("sal"), vuelo: v("vuelo"), traslado: !!(sec.querySelector('[id$="-tras"]') || {}).checked };
+        if (sec.querySelector('[id$="-lleg"]')) x.viaje = { llegada: v("lleg"), salida: v("sal"), medio: v("medio"), vuelo: v("vuelo"), traslado: false };
         if (sec.querySelector('[id$="-hdes"]')) { x.hospedaje_desde = v("hdes"); x.hospedaje_hasta = v("hhas"); }
         if (sec.querySelector("[data-comida]")) {
           x.comidas = [...sec.querySelectorAll("[data-comida]:checked")].map((c) => c.dataset.comida);
           x.comidas_desde = v("cdes"); x.comidas_hasta = v("chas"); x.dieta = v("dieta");
         }
         if (sec.querySelector('[id$="-placa"]')) x.placa = v("placa");
+        if (sec.querySelector('[id$="-placa2"]')) x.placa2 = v("placa2");
         const f = fotos.get(x.id);
         if (f) { msg.textContent = "Subiendo la foto…"; x.foto = await subir(f, "foto"); }
         personas.push(x);

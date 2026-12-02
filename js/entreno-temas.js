@@ -578,11 +578,22 @@ async function ponerSiguiente(desde, avisar){
 const DESDE_FIJADO = parseInt(new URLSearchParams(location.search).get('desde') || '', 10) > 0;
 const ajusteDificultad = window.DificultadAdaptable ? DificultadAdaptable.crear() : null;
 let buscarDesdeElPrincipio = false;
-function ajustarDificultad(limpio){
+/* El escalón se mueve desde la altura de lo que de verdad estaba resolviendo,
+   no desde el selector: con «Desde el más fácil» en un tema que empieza en
+   1047, subir llevaba el selector a 600 y a 800 y los ejercicios seguían
+   iguales; peor, el banco grande traía los de 600 a 799, MÁS fáciles (en los
+   datos de 11/2026: de 1103 limpio, el siguiente era de 804). Para subir
+   cuenta el mayor de los dos; para bajar, el del ejercicio. */
+function baseDelAjuste(cambio, rating){
+  if(typeof rating !== 'number') return nivelDesde;
+  const delEjercicio = escalonDe(rating);
+  return cambio === 'subir' ? Math.max(nivelDesde, delEjercicio) : delEjercicio;
+}
+function ajustarDificultad(limpio, rating){
   if(!ajusteDificultad || DESDE_FIJADO || enRepaso() || enDelDia() || !temaConRating(currentTheme)) return;
   const cambio = ajusteDificultad.registrar(limpio);
   if(!cambio) return;
-  const nuevo = DificultadAdaptable.escalon(DESDE_OPCIONES, nivelDesde, cambio);
+  const nuevo = DificultadAdaptable.escalon(DESDE_OPCIONES, baseDelAjuste(cambio, rating), cambio);
   if(nuevo === nivelDesde) return;
   nivelDesde = nuevo;
   try{ localStorage.setItem(CLAVE_DESDE, String(nivelDesde)); }catch(e){}
@@ -1068,7 +1079,7 @@ function finishPuzzle(){
   const limpio = !missedThisPuzzle && !usedHintThisPuzzle;
   const suma = limpio && (!alreadySolved || enRepaso()) && bumpStreak(id);
   if(!limpio) resetStreak();
-  ajustarDificultad(limpio);
+  ajustarDificultad(limpio, puzzle.rating);
   setStatus((game.in_checkmate() ? '✅ ¡Jaque mate!' : '✅ ¡Correcto! Con esto se obtiene una ventaja decisiva.') +
     (limpio && !suma ? ' Ya lo habías resuelto: no suma a la racha.' : ''), 'ok');
   // La cola de repaso: lo que costó entra, lo que se repasa se vuelve a

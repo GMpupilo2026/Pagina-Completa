@@ -3,8 +3,9 @@
    Peón → Caballo (1000) → Alfil (3000) → Torre (10 000) → Dama o Rey (15 000,
    el alumno elige el nombre) → Dragón (30 000). Al juntar los puntos GANADOS
    del siguiente rango, la base le arma SOLA el examen de ese rango; se
-   aprueba con el 90 % (y en Caballo y Alfil, ganando sus finales contra el
-   servidor). Si lo aprueba sube y recibe su diploma; si no, se le restan 500
+   aprueba con el 90 % y ganando sus finales contra el servidor, que son
+   obligatorios (desde el 28/11/2026, con 3 intentos cada uno). Si lo
+   aprueba sube y recibe su diploma; si no, se le restan 500
    puntos del avance y el examen vuelve a salir cuando junta 500 puntos más.
    Quien ya tenía un rango (se ganaban por puntos hasta el 18/11) rinde los
    de los rangos que tiene, de abajo hacia arriba, y va juntando los
@@ -98,7 +99,7 @@
             const de = estado.examen_rango || estado.siguiente;
             const abajo = RANGOS[Math.max(0, RANGOS.findIndex((x) => x.id === de) - 1)].nombre;
             ex.appendChild(el("p", "text-sm text-brand-700 dark:text-brand-100",
-                "Examen de rango " + examenDe + ": se aprueba con el 90 %" + (FINALES[de] ? ", y " + FINALES[de] : "") +
+                "Examen de rango " + examenDe + ": se aprueba con el 90 %" + (FINALES[de] ? ", y " + FINALES[de] + " (son obligatorios; tienes 3 intentos en cada uno)" : "") +
                 (vence ? ". Tienes hasta el " + vence + "." : ".") +
                 (estado.examen_verifica ? " Si lo apruebas, sigues en tu rango y recibes el diploma de " + examenDe +
                     "; si no, quedas en el rango " + abajo + "." : "")));

@@ -27,7 +27,19 @@
     rechazado: { texto: "Rechazado", clase: "bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100" },
     no_aplica: { texto: "Sin costo", clase: "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100" },
   };
+  // Lo que puede quedar pendiente al aceptar una inscripción (el pago se deduce de su estado).
+  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", otro: "otro trámite" };
+  const pendientesDe = (x) => (x.pendientes || []).concat(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])
+    .sort((a, b) => Object.keys(PENDIENTE).indexOf(a) - Object.keys(PENDIENTE).indexOf(b));
+  const textoPendientes = (x) => pendientesDe(x).map((k) => PENDIENTE[k]).join(", ");
+  // El número para wa.me: solo cifras, con el código del país (sin código y de 8 cifras, es de Costa Rica).
+  const numeroWhatsApp = (tel) => {
+    const t = String(tel || "").trim(), d = t.replace(/\D/g, "");
+    if (d.length < 8) return null;
+    return t.startsWith("+") || d.length > 8 ? d : "506" + d;
+  };
   let filas = [];
+  let yo = null;
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const bajar = async (ruta) => { const { data, error } = await window.sb.storage.from(BUCKET).download(ruta); if (error) throw error; return data; };
@@ -45,10 +57,42 @@
     pintar();
   }
 
+  /* ===================== La licencia de la Federación =====================
+     Pedido del dueño (1/12/2026): si cada jugador de Costa Rica tiene la licencia
+     de la FCA al día, según la columna ACTIVO de la lista oficial de
+     fcacostarica.com. La base guarda la lista (interno.fca_licencias, la carga la
+     Edge Function licencia-fca) y pone en cada inscripción su estado
+     (licencia_fca: «con», «sin», «no_aparece») y lo que paga de licencia de un
+     torneo (licencia_crc). Solo a quien juega por Costa Rica. Ver «La licencia
+     de un torneo» en docs/decisiones/cuentas-y-formularios.md. */
+  // "al_dia" | "no_activa" | "no_aparece" | "sin_fide" | "" (no le toca, o la lista no se ha cargado)
+  function licenciaDe(x) {
+    if (!R.juegaPorCR(x)) return "";
+    if (!x.fide_id) return "sin_fide";
+    return { con: "al_dia", sin: "no_activa", no_aparece: "no_aparece" }[x.licencia_fca] || "";
+  }
+  const TEXTO_LICENCIA = { al_dia: "✓ Licencia FCA activa", no_activa: "⚠ Sin licencia FCA activa", no_aparece: "⚠ No aparece en la lista de la FCA", sin_fide: "⚠ Sin ID FIDE: licencia sin comprobar" };
+  /* Pedido del dueño (1/12/2026): la fila lleva un borde rojo si no tiene la licencia y
+     verde si la tiene, y el aviso escrito en una etiqueta (el color nunca va solo).
+     Contraste medido contra el fondo real: herramientas/verificar-licencia-fca.js. */
+  const ROJO_LIC = "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200", VERDE_LIC = "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200";
+  const ETIQUETA_LICENCIA = { al_dia: VERDE_LIC, no_activa: ROJO_LIC, no_aparece: ROJO_LIC, sin_fide: ROJO_LIC };
+  const BORDE_LICENCIA = { al_dia: ["border-l-4", "border-l-green-600", "dark:border-l-green-400"], no_activa: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], no_aparece: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"], sin_fide: ["border-l-4", "border-l-red-600", "dark:border-l-red-400"] };
+  function etiquetaLicencia(lic) {
+    const s = document.createElement("span");
+    s.dataset.licencia = lic;
+    if (!TEXTO_LICENCIA[lic]) { s.className = "hidden"; return s; }
+    s.className = "inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold " + ETIQUETA_LICENCIA[lic];
+    s.textContent = TEXTO_LICENCIA[lic];
+    return s;
+  }
+
+
   function visibles() {
     const q = $("f-texto").value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     const t = $("f-torneo").value, p = $("f-pago").value, anuladas = $("f-anuladas").checked;
-    const rol = $("f-rol").value, pub = $("f-publicidad").value, llegada = $("f-llegada").value;
+    const rol = $("f-rol").value, pub = $("f-publicidad").value, llegada = $("f-llegada").value, seg = $("f-seguimiento").value;
+    const hace3 = Date.now() - 3 * 86400000;
     return filas.filter((x) => {
       if (!anuladas && x.estado === "anulada") return false;
       if (t && !x.torneos.includes(t)) return false;
@@ -56,48 +100,175 @@
       if (rol && (rol === "delegado" ? !x.es_delegado && x.rol !== "delegado" : x.rol !== rol)) return false;
       if (pub && (pub === "si") !== !!x.acepta_publicidad) return false;
       if (llegada && (llegada === "si") !== !!x.acreditado_en) return false;
+      // El seguimiento: lo aceptado con algo pendiente, lo pagado sin el visto bueno de tesorería y los pagos que esperan.
+      if (seg === "pendientes" && !(x.aceptada && pendientesDe(x).length)) return false;
+      if (seg === "sin_tesoreria" && !(Number(x.monto_usd) > 0 && x.pago_estado !== "rechazado" && x.pago_estado !== "no_aplica" && !x.tesoreria_revisado_en)) return false;
+      if (seg === "viejos" && !(x.pago_estado === "por_revisar" && Date.parse(x.creado) < hace3)) return false;
+      if (seg === "espera_hospedaje" && !(x.hospedaje_espera && !x.hospedaje)) return false;
+      if (seg === "sin_licencia" && !["no_activa", "no_aparece", "sin_fide"].includes(licenciaDe(x))) return false;
       if (!q) return true;
       return [x.nombre, x.apellidos, x.fide_id, x.documento, x.correo, codigo(x), x.club, x.delegacion].join(" ")
         .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q);
     });
   }
 
+  /* Las cifras de arriba. Cada ficha es un botón: al tocarla se abre una
+     ventana con las personas que cuenta (pedido del dueño, 29/11/2026). Cada
+     una lleva su filtro (f) y, si hace falta, el dato que la explica (det). */
   function cifras() {
     const act = filas.filter((x) => x.estado === "activa");
     const n = (f) => act.filter(f).length;
     const usd = act.filter((x) => x.pago_estado === "verificado").reduce((s, x) => s + Number(x.monto_usd), 0);
+    const esCR = (x) => /^costa rica$/i.test(x.pais_residencia);
+    const deTorneo = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t);
+    const gratis = (x) => R.TITULOS_GRATIS.includes(String(x.titulo || "").toUpperCase());
     const datos = [
-      ["Inscritos", act.length], ["Jugadores", n((x) => x.rol === "jugador")], ["Entrenadores", n((x) => x.rol === "entrenador")], ["Árbitros", n((x) => x.rol === "arbitro")],
-      ["Acompañantes", n((x) => x.rol === "acompanante")], ["Delegaciones", new Set(act.filter((x) => x.grupo).map((x) => x.grupo)).size],
-      ["Autorizan publicidad", n((x) => x.acepta_publicidad)], ["Metropolitano A", n((x) => x.clasico === "A")], ["Metropolitano B", n((x) => x.clasico === "B")],
-      ["U14", n((x) => x.clasico === "U14")], ["Blitz", n((x) => x.torneos.includes("BLITZ"))],
-      ["Pagos por revisar", n((x) => x.pago_estado === "por_revisar")], ["Pagos rechazados", n((x) => x.pago_estado === "rechazado")], ["Ya llegaron (acreditados)", n((x) => !!x.acreditado_en)], ["Cobrado y verificado", R.dinero(usd)], ["Piden factura", n((x) => !!x.factura)],
-      ["Sin ID FIDE", n((x) => x.sin_fide)], ["Piden hospedaje", n((x) => x.hospedaje)], ["Piden alimentación", n((x) => x.comidas.length > 0)], ["Aún no saben si comerán", n((x) => x.alimentacion === "tal_vez")], ["Con parqueo", n((x) => x.parqueo)], ["Correos que no salieron", n((x) => !x.confirmacion_en && !!x.confirmacion_error)],
-      ["De otro país", n((x) => !/^costa rica$/i.test(x.pais_residencia))], ["Menores de edad", n((x) => R.edad(x.nacimiento, R.INICIO) < 18)],
+      { k: "Inscritos", f: () => true },
+      { k: "Jugadores", f: (x) => x.rol === "jugador", det: (x) => "Elo " + (x.elo_estandar || "—") },
+      { k: "Entrenadores", f: (x) => x.rol === "entrenador" }, { k: "Árbitros", f: (x) => x.rol === "arbitro" },
+      { k: "Acompañantes", f: (x) => x.rol === "acompanante", det: (x) => (x.visita ? "Acompaña a " + x.visita : "") },
+      { k: "Delegaciones", v: new Set(act.filter((x) => x.grupo).map((x) => x.agregado_a || x.grupo)).size, f: (x) => !!x.grupo,
+        det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
+      { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
+      { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
+      { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
+      { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
+      { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
+      { k: "Ya llegaron (acreditados)", f: (x) => !!x.acreditado_en, det: (x) => "Llegó " + window.HoraCR.fechaHora(x.acreditado_en) },
+      { k: "Cobrado y verificado", v: R.dinero(usd), f: (x) => x.pago_estado === "verificado", det: (x) => R.dinero(Number(x.monto_usd)) },
+      { k: "Piden factura", f: (x) => !!x.factura, det: (x) => x.factura.nombre + (x.factura.exoneracion ? " · con exoneración del IVA" : "") },
+      { k: "Sin ID FIDE", f: (x) => x.sin_fide },
+      { k: "Piden hospedaje", f: (x) => x.hospedaje, det: (x) => x.hospedaje_desde + " a " + x.hospedaje_hasta + (x.acompanantes ? " · " + x.acompanantes + " acompañantes" : "") },
+      { k: "En espera del hospedaje", f: (x) => x.hospedaje_espera && !x.hospedaje },
+      { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
+      { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
+      { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
+      { k: "Correos que no salieron", f: (x) => !x.confirmacion_en && !!x.confirmacion_error, det: (x) => x.confirmacion_error },
+      { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
+      { k: "Menores de edad", f: (x) => R.edad(x.nacimiento, R.INICIO) < 18, det: (x) => R.edad(x.nacimiento, R.INICIO) + " años" },
     ];
     const caja = $("cifras"); caja.textContent = "";
-    datos.forEach(([k, v]) => {
-      const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
-      const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = k;
-      const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = v;
-      d.append(a, b); caja.append(d);
+    datos.forEach((c) => {
+      if (c.torneo) {
+        // Los jugadores de un torneo que pagan (los GM, IM y WGM juegan gratis).
+        const f = deTorneo(c.torneo);
+        const b = casillaPremios(c.k, c.torneo, n((x) => f(x) && !gratis(x)), n(f));
+        ficha(b, c.k, act.filter(f), (x) => "Elo " + (x.elo_estandar || "—") + (gratis(x) ? " · " + x.titulo + ", juega gratis" : ""));
+        caja.append(b); return;
+      }
+      const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3";
+      const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = c.k;
+      const b = document.createElement("p"); b.className = "text-xl font-bold text-brand-800 dark:text-white"; b.textContent = c.v !== undefined ? c.v : n(c.f);
+      d.append(a, b);
+      let lista = act.filter(c.f);
+      if (c.orden) lista = lista.slice().sort((p, q) => c.orden(p).localeCompare(c.orden(q), "es"));
+      ficha(d, c.k, lista, c.det);
+      caja.append(d);
     });
     // De dónde vienen los de Costa Rica, por provincia (para las estadísticas).
     const porProv = {};
     act.forEach((x) => { if (x.provincia) porProv[x.provincia] = (porProv[x.provincia] || 0) + 1; });
     const prov = Object.entries(porProv).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (prov.length) {
-      const d = document.createElement("div"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 col-span-full";
+      const d = document.createElement("button"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 col-span-full";
       const a = document.createElement("p"); a.className = "text-xs text-brand-500 dark:text-brand-300"; a.textContent = "De Costa Rica, por provincia";
       const b = document.createElement("p"); b.className = "text-sm font-semibold text-brand-800 dark:text-white"; b.textContent = prov.map(([p, k]) => p + " " + k).join(" · ");
-      d.append(a, b); caja.append(d);
+      d.append(a, b);
+      const orden = prov.map(([p]) => p);
+      ficha(d, "De Costa Rica, por provincia", act.filter((x) => x.provincia).sort((p, q) => orden.indexOf(p.provincia) - orden.indexOf(q.provincia)),
+        (x) => [x.canton, x.provincia].filter(Boolean).join(", "));
+      caja.append(d);
     }
+  }
+
+  // Vuelve botón una ficha: se alcanza con Tab, se ve el foco y dice que abre una ventana.
+  function ficha(el, titulo, lista, det) {
+    if (el.tagName === "BUTTON") el.type = "button";
+    else { el.setAttribute("role", "button"); el.tabIndex = 0; el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } }); }
+    el.classList.add("text-left", "w-full", "cursor-pointer", "hover:ring-2", "hover:ring-accent-400", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-accent-400");
+    el.setAttribute("aria-haspopup", "dialog");
+    el.dataset.ficha = titulo;
+    el.title = "Ver quiénes son";
+    el.addEventListener("click", () => ventanaFicha(titulo, lista, det, el));
+  }
+
+  /* La ventana de una ficha: quiénes son, con su código, rol, torneos, pago y
+     el dato de la ficha; «Todos los datos» abre lo mismo que la tabla. Todo
+     por textContent (nombres y notas los escribe la gente). */
+  function ventanaFicha(titulo, lista, det, origen) {
+    const vieja = $("ventana-ficha"); if (vieja) vieja.remove();
+    const dlg = document.createElement("dialog"); dlg.id = "ventana-ficha";
+    dlg.className = "w-[calc(100%-2rem)] max-w-4xl max-h-[85vh] rounded-2xl shadow-2xl p-0 bg-white dark:bg-brand-900 text-brand-800 dark:text-white backdrop:bg-black/50";
+    dlg.setAttribute("aria-labelledby", "ventana-ficha-titulo");
+    const cab = document.createElement("div"); cab.className = "flex items-start justify-between gap-3 p-4 border-b border-brand-100 dark:border-brand-800 sticky top-0 bg-white dark:bg-brand-900";
+    const h = document.createElement("h2"); h.id = "ventana-ficha-titulo"; h.className = "font-serif text-xl font-bold";
+    h.textContent = titulo + " · " + (lista.length === 1 ? "1 persona" : lista.length + " personas");
+    const cerrar = document.createElement("button"); cerrar.type = "button"; cerrar.textContent = "Cerrar";
+    cerrar.className = "shrink-0 border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    cerrar.addEventListener("click", () => dlg.close());
+    cab.append(h, cerrar); dlg.append(cab);
+    const cuerpo = document.createElement("div"); cuerpo.className = "p-4 overflow-x-auto";
+    if (!lista.length) {
+      cuerpo.append(texto("Nadie por ahora.", "text-sm text-brand-600 dark:text-brand-300"));
+    } else {
+      const tabla = document.createElement("table"); tabla.className = "w-full text-sm";
+      const th = document.createElement("thead"); const trh = document.createElement("tr"); trh.className = "text-left text-xs text-brand-500 dark:text-brand-300 border-b border-brand-100 dark:border-brand-800";
+      ["Código", "Nombre", "Rol y torneos", "Pago"].concat(det ? ["Detalle"] : []).forEach((t) => { const c = document.createElement("th"); c.scope = "col"; c.className = "p-2"; c.textContent = t; trh.append(c); });
+      th.append(trh); tabla.append(th);
+      const tb = document.createElement("tbody");
+      lista.forEach((x) => {
+        const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800 align-top";
+        const td = (hijos) => { const c = document.createElement("td"); c.className = "p-2"; hijos.forEach((k) => c.append(k)); tr.append(c); };
+        td([texto(codigo(x), "font-mono font-semibold")]);
+        td([texto(x.nombre + " " + x.apellidos, "font-semibold"), texto(x.delegacion || x.club || "", "text-xs text-brand-500 dark:text-brand-300"), detalles(x)]);
+        td([texto(R.rolDe(x.rol, x.sexo) + (x.es_delegado && x.rol !== "delegado" ? " y delegado" : "")), texto(x.torneos.map((t) => (R.TORNEOS[t] || { corto: t }).corto).join(" + "), "text-xs")]);
+        const pg = PAGO[x.pago_estado] || { texto: x.pago_estado || "—", clase: "" };
+        const et = document.createElement("span"); et.className = "inline-block text-xs font-semibold px-2 py-0.5 rounded-full " + pg.clase; et.textContent = pg.texto;
+        td([et]);
+        if (det) td([texto(det(x) || "—", "text-xs")]);
+        tb.append(tr);
+      });
+      tabla.append(tb); cuerpo.append(tabla);
+    }
+    dlg.append(cuerpo);
+    // Un toque afuera de la ventana (en el fondo oscuro) también la cierra.
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener("close", () => { dlg.remove(); if (origen && origen.isConnected) origen.focus(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    cerrar.focus();
+  }
+
+  /* La casilla de un torneo: en rojo hasta tener los jugadores que pagan sus
+     premios (R.coberturaPremios) y en verde desde ahí, con su barra. El color
+     nunca va solo: «Faltan N» o «Premios cubiertos» va escrito. */
+  function casillaPremios(titulo, torneo, pagan, todos) {
+    const c = R.coberturaPremios(torneo, pagan);
+    const d = document.createElement("div");
+    d.className = "rounded-xl shadow p-3 border-2 " + (c.cubierto
+      ? "bg-green-100 border-green-700 text-green-900 dark:bg-green-900 dark:border-green-400 dark:text-green-100"
+      : "bg-red-100 border-red-700 text-red-900 dark:bg-red-900 dark:border-red-400 dark:text-red-100");
+    d.dataset.premios = c.cubierto ? "cubiertos" : "faltan";
+    d.dataset.torneo = torneo;
+    const a = document.createElement("p"); a.className = "text-xs font-semibold"; a.textContent = titulo;
+    const b = document.createElement("p"); b.className = "text-xl font-bold"; b.textContent = todos;
+    const m = document.createElement("p"); m.className = "text-xs";
+    m.textContent = (todos !== pagan ? pagan + " pagan · " : "") + "mínimo " + c.minimo + " para los premios (" + R.dinero(c.premios).replace(".00", "") + ")";
+    const barra = document.createElement("div"); barra.className = "h-2 rounded-full bg-white/70 dark:bg-black/30 overflow-hidden my-1";
+    barra.setAttribute("role", "progressbar"); barra.setAttribute("aria-valuemin", "0"); barra.setAttribute("aria-valuemax", String(c.minimo)); barra.setAttribute("aria-valuenow", String(Math.min(pagan, c.minimo)));
+    barra.setAttribute("aria-label", titulo + ": " + pagan + " de " + c.minimo + " jugadores que pagan");
+    const lleno = document.createElement("i"); lleno.className = "block h-full " + (c.cubierto ? "bg-green-700 dark:bg-green-300" : "bg-red-700 dark:bg-red-300"); lleno.style.width = c.pct + "%";
+    barra.append(lleno);
+    const e = document.createElement("p"); e.className = "text-xs font-bold";
+    e.textContent = c.cubierto ? "✓ Premios cubiertos" : "Faltan " + c.faltan + (c.faltan === 1 ? " jugador" : " jugadores");
+    d.append(a, b, barra, m, e);
+    return d;
   }
 
   function celda(tr, hijos, clase) { const td = document.createElement("td"); td.className = "p-3 align-top " + (clase || ""); hijos.forEach((h) => td.append(h)); tr.append(td); return td; }
   const HABITACION = { organizacion: "con quien asigne la organización", compartida: "con su familia, delegación o acompañantes", doble: "doble", individual: "individual" };
   const acompananteTexto = (a) => [a.nombre, a.parentesco, a.documento, a.nacimiento && "nació el " + a.nacimiento].filter(Boolean).join(", ");
-  function texto(t, clase) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; return s; }
+  function texto(t, clase, datos) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; Object.assign(s.dataset, datos || {}); return s; }
 
   function detalles(x) {
     const d = document.createElement("details"); d.className = "mt-1";
@@ -106,31 +277,43 @@
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
     const datos = [
       [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
-      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : "")],
+      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : x.agregado_a ? " (agregado después: envío aparte, con su propio pago)" : "")],
+      ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
+      ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
+      ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
       ["Publicidad", x.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"],
       ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
       ["Nombre en FIDE", x.nombre_fide],
       ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
-      ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + x.descuento_pct + " %)"],
-      ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m." + (R.TITULOS_GRATIS.includes(x.titulo || "") && x.rol === "jugador" ? "; la ropa de cama la da la organización" : "; trae su ropa de cama") : (x.hospedaje ? "No las aceptó" : "")],
-      ["Parqueo", x.parqueo ? "Placa " + x.placa + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+      ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
+      ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m.; trae su ropa de cama" : (x.hospedaje ? "No las aceptó" : "")],
+      ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+      ["Acompaña a", x.visita && x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "")],
       ["Viene de", x.provincia && [x.canton, x.provincia].filter(Boolean).join(", ")],
       ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia], ["Correo", x.correo], ["Teléfono", x.telefono], ["Club", x.club],
       ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
       ["Emergencias", x.emergencia && [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ")],
-      ["Invitado titulado", x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") + (x.viaje && x.viaje.traslado ? "; pide transporte del aeropuerto" : "") : ""],
+      ["Invitado titulado", x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") && !x.hospedaje_version ? "No se hospeda en el Estadio Nacional (se queda en otro lado); la alimentación y el parqueo, sin costo"
+        + (x.viaje && x.viaje.llegada ? "; viaja del " + x.viaje.llegada + " al " + x.viaje.salida : "")
+        : x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") : ""],
       ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
-        + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : "No"],
+        + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : x.hospedaje_espera ? "En la lista de espera (estaba lleno)" : "No"],
       ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto).join(" · ")],
-      ["Comidas", x.comidas.length ? x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta
+      // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
+      ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
+        ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
+        : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
         : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
-      ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
+      ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
       ["Dieta", x.dieta],
-      ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, x.viaje.vuelo, x.viaje.traslado && "traslado"].filter(Boolean).join(" · ")],
+      ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
       ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],
       ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
         x.factura.correo, x.factura.correo_copia, x.factura.telefono, x.factura.actividad && "actividad " + x.factura.actividad,
         [x.factura.distrito, x.factura.canton, x.factura.provincia].filter(Boolean).join(", "), x.factura.senas].filter(Boolean).join(" · ")],
+      // La exoneración del IVA: revisarla (el documento está en la columna de archivos) antes de verificar el pago.
+      ["Exoneración del IVA", x.factura && x.factura.exoneracion && "⚠ Revisar antes de verificar el pago: " + x.factura.exoneracion.porcentaje + " % · documento " + x.factura.exoneracion.numero
+        + " · " + x.factura.exoneracion.institucion + " · " + x.factura.exoneracion.ley + " · emitida el " + window.HoraCR.fecha(x.factura.exoneracion.fecha)],
       ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
       ["Se inscribió", window.HoraCR.fechaHora(x.creado)],
       ["Correo de confirmación", estadoCorreo(x)],
@@ -140,6 +323,20 @@
     ];
     datos.filter(([, v]) => v).forEach(([k, v]) => { const p = document.createElement("div"); const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + ": "; const dd = document.createElement("dd"); dd.className = "inline"; dd.textContent = v; p.append(dt, dd); dl.append(p); });
     d.append(dl);
+    // WhatsApp con un toque (pedido del dueño, 28/11/2026). Un número de Costa Rica sin código lleva el +506.
+    const wa = [["a la persona", x.telefono], ["a su responsable", x.responsable && x.responsable.telefono], ["a su contacto de emergencia", x.emergencia && x.emergencia.telefono]]
+      .map(([quien, tel]) => [quien, tel, numeroWhatsApp(tel)]).filter(([, , n]) => n);
+    if (wa.length) {
+      const pw = document.createElement("p"); pw.className = "flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2";
+      wa.forEach(([quien, tel, n]) => {
+        const a = document.createElement("a"); a.href = "https://wa.me/" + n; a.target = "_blank"; a.rel = "noopener";
+        a.className = "underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+        const ic = document.createElement("span"); ic.setAttribute("aria-hidden", "true"); ic.textContent = "💬 ";
+        a.setAttribute("aria-label", "WhatsApp " + quien + ", " + tel + " (se abre en otra pestaña)");
+        a.append(ic, document.createTextNode("WhatsApp " + quien + " (" + tel + ")")); pw.append(a);
+      });
+      d.append(pw);
+    }
     // Reenviar el correo de confirmación (a la persona, o a toda su delegación).
     const re = document.createElement("button"); re.type = "button";
     re.className = "text-xs underline mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
@@ -187,22 +384,37 @@
       const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]+/gi, " ").trim().toLowerCase();
       const distinto = x.fide_id && x.nombre_fide && sinTildes(x.nombre_fide.replace(",", " ")).split(" ").sort().join(" ") !== sinTildes(x.apellidos + " " + x.nombre).split(" ").sort().join(" ");
       celda(tr, [texto((x.titulo ? x.titulo + " " : "") + x.apellidos + ", " + x.nombre, "font-semibold"), x.fide_id ? fide : texto("Sin ID FIDE: tramitarlo", "text-xs text-amber-800 dark:text-amber-300"),
-        distinto ? texto("⚠ En FIDE se llama «" + x.nombre_fide + "»: revisa el perfil.", "text-xs font-semibold text-amber-800 dark:text-amber-300") : texto(""), detalles(x)], "min-w-[14rem]");
+        distinto ? texto("⚠ En FIDE se llama «" + x.nombre_fide + "»: revisa el perfil.", "text-xs font-semibold text-amber-800 dark:text-amber-300") : texto(""),
+        etiquetaLicencia(licenciaDe(x)), detalles(x)], "min-w-[14rem]");
+      // El borde de la licencia, a lo alto de la fila (en su primera celda).
+      if (BORDE_LICENCIA[licenciaDe(x)]) { tr.firstChild.classList.add(...BORDE_LICENCIA[licenciaDe(x)]); tr.dataset.licencia = licenciaDe(x); }
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
         texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
         texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
+        texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
       const archivos = document.createElement("div"); archivos.className = "flex gap-2";
       archivos.append(window.Adjuntos.celda([x.foto], bajar, x.nombre + " " + x.apellidos, "foto"));
-      if (x.comprobante) archivos.append(window.Adjuntos.celda([x.comprobante], bajar, x.nombre + " " + x.apellidos, "comprobante"));
+      // Todos los comprobantes (si pagaron por separado, son varios) y el botón para agregar otro.
+      const comp = window.MetropolitanoComprobante, rutasComp = comp.rutas(x);
+      if (rutasComp.length) archivos.append(window.Adjuntos.celda(rutasComp, bajar, x.nombre + " " + x.apellidos, "comprobante"));
       // Los titulados de afuera: la foto del tiquete aéreo y la del pasaporte.
       if (x.tiquete) archivos.append(window.Adjuntos.celda([x.tiquete], bajar, x.nombre + " " + x.apellidos, "tiquete"));
       if (x.pasaporte) archivos.append(window.Adjuntos.celda([x.pasaporte], bajar, x.nombre + " " + x.apellidos, "pasaporte"));
+      // El documento de la exoneración del IVA (va con la factura, en quien mandó la inscripción).
+      if (x.factura && x.factura.exoneracion && x.factura.exoneracion.documento) archivos.append(window.Adjuntos.celda([x.factura.exoneracion.documento], bajar, x.nombre + " " + x.apellidos, "exoneración"));
       const gaf = document.createElement("button"); gaf.type = "button"; gaf.className = "text-xs underline mt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
       gaf.textContent = "⬇ Gafete (PDF)"; gaf.addEventListener("click", () => gafete(x, gaf));
-      celda(tr, [archivos, gaf]);
+      const masComp = [];
+      if (x.estado !== "anulada") {
+        const o = { id: x.id, clave: x.id, etiqueta: codigo(x), yo, admin: true, hayOtro: !!rutasComp.length,
+          listo: (data) => { data.forEach((d) => { const y = filas.find((z) => z.id === d.id); if (y) Object.assign(y, d); }); pintar(); } };
+        if (comp.extras(x).length || x.comprobante_a_mano_en) masComp.push(comp.detalle(x, o));
+        masComp.push(comp.boton(Object.assign({ texto: rutasComp.length ? "+ Otro comprobante" : "+ Comprobante" }, o)));
+      }
+      celda(tr, [archivos, ...masComp, gaf]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
     });
@@ -214,6 +426,18 @@
     const sel = document.createElement("select"); sel.className = "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded px-2 py-1 text-xs";
     sel.setAttribute("aria-label", "Estado del pago de " + x.nombre + " " + x.apellidos);
     Object.entries(PAGO).forEach(([k, v]) => { const o = document.createElement("option"); o.value = k; o.textContent = v.texto; o.selected = k === x.pago_estado; sel.append(o); });
+    // Aceptar con algo pendiente (pedido del dueño, 28/11/2026): sale en la lista y se dice qué falta.
+    const acep = document.createElement("fieldset"); acep.className = "text-xs space-y-1";
+    const ley = document.createElement("legend"); ley.className = "sr-only"; ley.textContent = "Aceptar la inscripción de " + x.nombre + " " + x.apellidos; acep.append(ley);
+    const casilla = (texto, marcada, datoPend) => {
+      const l = document.createElement("label"); l.className = "flex items-center gap-1";
+      const c = document.createElement("input"); c.type = "checkbox"; c.checked = marcada; if (datoPend) c.dataset.pendiente = datoPend; else c.dataset.aceptada = "";
+      l.append(c, document.createTextNode(" " + texto)); return l;
+    };
+    acep.append(casilla("Aceptada (sale en la lista)", !!x.aceptada));
+    const pend = document.createElement("div"); pend.className = "flex flex-wrap gap-x-3"; pend.append(document.createTextNode("Pendiente:"));
+    ["foto", "documento", "datos", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
+    acep.append(pend);
     const nota = document.createElement("input"); nota.className = sel.className; nota.placeholder = "Nota (opcional)"; nota.value = x.nota_organizacion || ""; nota.maxLength = 500;
     nota.setAttribute("aria-label", "Nota de la organización sobre " + x.nombre + " " + x.apellidos);
     const fila = document.createElement("div"); fila.className = "flex gap-2";
@@ -221,23 +445,45 @@
     guardar.className = "bg-accent-500 hover:bg-accent-600 text-brand-900 text-xs font-semibold px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
     const anular = document.createElement("button"); anular.type = "button"; anular.textContent = x.estado === "anulada" ? "Reactivar" : "Anular";
     anular.className = "border border-brand-300 dark:border-brand-600 text-xs font-semibold px-3 py-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
-    guardar.addEventListener("click", () => revisar(x, sel.value, x.estado, nota.value));
+    const aceptacion = () => ({ aceptada: acep.querySelector("[data-aceptada]").checked, pendientes: [...acep.querySelectorAll("[data-pendiente]:checked")].map((c) => c.dataset.pendiente) });
+    guardar.addEventListener("click", () => revisar(x, sel.value, x.estado, nota.value, aceptacion()));
     anular.addEventListener("click", async () => {
       const a = x.estado === "anulada" ? "activa" : "anulada";
       if (a === "anulada" && !(await window.Avisos.confirmar("La inscripción de " + x.nombre + " " + x.apellidos + " queda anulada: deja de contar y su ID FIDE se puede volver a inscribir.", { titulo: "¿Anular la inscripción?", aceptar: "Anular la inscripción", peligro: true }))) return;
       revisar(x, sel.value, a, nota.value);
     });
     fila.append(guardar, anular);
-    caja.append(insignia, sel, nota, fila);
+    caja.append(insignia);
+    if (x.aceptada) caja.append(texto("Aceptada", "inline-block ml-1 rounded px-2 py-0.5 text-xs font-semibold bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100"));
+    // El visto bueno de tesorería (metropolitano-tesoreria.html): lo encontró en el estado de cuenta.
+    if (x.tesoreria_revisado_en) caja.append(texto("✓ Tesorería: visto bueno" + (x.tesoreria_nota ? " · " + x.tesoreria_nota : ""), "block text-xs font-semibold text-green-800 dark:text-green-300"));
+    else if (x.tesoreria_nota) caja.append(texto("Tesorería: " + x.tesoreria_nota, "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
+    if (x.aceptada && pendientesDe(x).length) caja.append(texto("Pendiente: " + textoPendientes(x), "block text-xs font-semibold text-amber-800 dark:text-amber-300"));
+    caja.append(sel, acep, nota, fila);
     return caja;
   }
 
-  async function revisar(x, pago, est, nota) {
+  async function revisar(x, pago, est, nota, ac) {
     const { data, error } = await window.sb.rpc("metropolitano_revisar", { p_id: x.id, p_pago_estado: pago, p_estado: est, p_nota: nota });
     if (error) { window.Avisos.avisar("No se pudo guardar: " + error.message, { tipo: "error" }); return; }
     Object.assign(x, data);
+    // La aceptación va aparte (la deja exactamente como está en las casillas).
+    if (ac && (ac.aceptada !== !!x.aceptada || ac.pendientes.slice().sort().join() !== (x.pendientes || []).slice().sort().join())) {
+      const r = await window.sb.rpc("metropolitano_aceptar", { p_id: x.id, p_aceptada: ac.aceptada, p_pendientes: ac.pendientes });
+      if (r.error) { window.Avisos.avisar("Se guardó el pago, pero no la aceptación: " + r.error.message, { tipo: "error" }); return; }
+      Object.assign(x, r.data);
+      // Aceptada con algo pendiente: se le avisa qué falta, con el enlace para completarlo (pedido del dueño, 28/11/2026).
+      if (x.aceptada && pendientesDe(x).length) {
+        const env = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "pendientes", id: x.id } });
+        const err = env.error || (env.data && env.data.ok === false);
+        x._avisoPendientes = err ? " El aviso de lo pendiente no salió: " + ((env.data && env.data.error) || (env.error && env.error.message) || "inténtalo otra vez") + "."
+          : " Le llegó a " + env.data.para + " el aviso de lo que falta.";
+      }
+    }
     const aviso = pago !== "por_revisar" && pago !== "no_aplica" && x.estado === "activa" ? " Le llega un correo a quien mandó la inscripción." : "";
-    window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso);
+    window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "")
+      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso + (x._avisoPendientes || ""));
+    delete x._avisoPendientes;
     // En una delegación cambió el pago de todos: se vuelve a leer.
     if (x.grupo) await cargar(); else pintar();
   }
@@ -246,7 +492,7 @@
     boton.disabled = true;
     try {
       let foto = null;
-      try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+      if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
       const bytes = await window.MetropolitanoGafete.pdf(Object.assign({}, x, { codigo: codigo(x) }), foto);
       descargar(new Blob([bytes], { type: "application/pdf" }), "Gafete " + codigo(x) + " - " + window.Adjuntos.nombreSeguro(x.nombre + " " + x.apellidos) + ".pdf");
     } catch (e) {
@@ -261,9 +507,11 @@
 
   // Los datos de la factura electrónica, una columna por cada uno (los del receptor de Hacienda).
   const FACTURA_CSV = ["Factura: tipo de identificación", "Factura: identificación", "Factura: nombre o razón social", "Factura: nombre comercial",
-    "Factura: correo", "Factura: correo de copia", "Factura: teléfono", "Factura: actividad económica", "Factura: provincia", "Factura: cantón", "Factura: distrito", "Factura: otras señas"];
-  const facturaCsv = (f) => (!f ? FACTURA_CSV.map(() => "")
-    : [(R.FACTURA_TIPOS[f.tipo] || {}).nombre || f.tipo, f.identificacion, f.nombre, f.comercial, f.correo, f.correo_copia, f.telefono, f.actividad, f.provincia, f.canton, f.distrito, f.senas]);
+    "Factura: correo", "Factura: correo de copia", "Factura: teléfono", "Factura: actividad económica", "Factura: provincia", "Factura: cantón", "Factura: distrito", "Factura: otras señas",
+    "Exoneración: porcentaje", "Exoneración: número", "Exoneración: institución", "Exoneración: ley o norma", "Exoneración: fecha de emisión"];
+  const facturaCsv = (f) => { const e = (f && f.exoneracion) || {}; return !f ? FACTURA_CSV.map(() => "")
+    : [(R.FACTURA_TIPOS[f.tipo] || {}).nombre || f.tipo, f.identificacion, f.nombre, f.comercial, f.correo, f.correo_copia, f.telefono, f.actividad, f.provincia, f.canton, f.distrito, f.senas,
+      e.porcentaje, e.numero, e.institucion, e.ley, e.fecha]; };
 
   // CSV con punto y coma y BOM: lo que Excel en español abre de un doble clic.
   function csv(cabeza, cuerpo, nombre) {
@@ -278,8 +526,8 @@
       "Sexo", "Nacimiento", "Edad al 26/12", "Nacionalidad", "Vive en", "Documento", "Número", "Correo", "Teléfono", "Club",
       "Responsable", "Teléfono responsable", "Emergencia", "Teléfono emergencia",
       "Hospedaje desde", "Hospedaje hasta", "Habitación", "Acompañantes", "Alimentación", "Comidas", "Comidas desde", "Comidas hasta", "Platos", "Alimentación USD", "Podría comer", "Dieta",
-      "Llegada", "Salida", "Vuelo", "Traslado", "Condición", "Accesibilidad",
-      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Acompañantes (datos)", "Nota", "Se inscribió"],
+      "Llegada", "Salida", "Cómo llega", "Vuelo, bus o placa", "Condición", "Accesibilidad",
+      "Monto USD", "Monto CRC", "Método", "Referencia", "Fecha de pago", "Estado del pago", "IVA USD", ...FACTURA_CSV, "Nombre en FIDE", "Licencia FCA", "Seguro y exoneración", "Provincia", "Cantón", "Código de descuento", "Descuento %", "Parqueo (placa)", "Otra placa", "Días del parqueo", "Parqueo USD", "Condiciones del hospedaje", "Acepta compartir habitación", "Lista de espera del hospedaje", "Acompañantes (datos)", "Nota", "Se inscribió"],
     l.map((x) => [codigo(x), x.estado, R.rolDe(x.rol, x.sexo), x.es_delegado ? "Sí" : "", x.delegacion, x.acepta_publicidad ? "Sí" : "No", x.apellidos, x.nombre, x.fide_id, x.sin_fide ? "Sí" : "", x.titulo, x.federacion, x.elo_estandar, x.elo_rapido, x.elo_blitz,
       x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + "), x.sexo === "f" ? "F" : "M", x.nacimiento, R.edad(x.nacimiento, R.INICIO), x.nacionalidad, x.pais_residencia,
       x.documento_tipo, x.documento, x.correo, x.telefono, x.club,
@@ -287,9 +535,9 @@
       x.hospedaje_desde, x.hospedaje_hasta, x.habitacion, x.hospedaje ? x.acompanantes : "", { si: "Sí", tal_vez: "Aún no lo sabe", no: "No" }[x.alimentacion] || "", x.comidas.join(", "), x.comidas_desde, x.comidas_hasta,
       (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + ": " + m.nombre + " (" + (m.cocina || "la organización") + ")").join(" | "), x.comidas_usd,
       x.tal_vez ? x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta : "", x.dieta,
-      x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && x.viaje.vuelo, x.viaje && x.viaje.traslado ? "Sí" : "", x.condicion.join(", "), x.accesibilidad,
+      x.viaje && x.viaje.llegada, x.viaje && x.viaje.salida, x.viaje && R.MEDIOS[x.viaje.medio] || "", x.viaje && x.viaje.vuelo, x.condicion.join(", "), x.accesibilidad,
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
-      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
+      x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, { al_dia: "Al día", no_activa: "No activa", no_aparece: "No aparece en la lista", sin_fide: "Sin ID FIDE" }[licenciaDe(x)] || "", x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", x.hospedaje_espera && !x.hospedaje ? "Sí" : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
   });
 
@@ -301,7 +549,7 @@
       "Metropolitano 2026 - lista para gafetes y Pareo.csv");
   });
 
-  ["f-texto", "f-torneo", "f-pago", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"].forEach((id) => $(id).addEventListener("input", pintar));
+  ["f-texto", "f-torneo", "f-pago", "f-seguimiento", "f-anuladas", "f-rol", "f-publicidad", "f-llegada"].forEach((id) => $(id).addEventListener("input", pintar));
 
   /* ===================== Para Swiss-Manager / chess-results ===================== */
   // Un Excel con una hoja por torneo: lo que importa Swiss-Manager (nombre como
@@ -393,7 +641,7 @@
       const usado = c.usado_por && porId.get(c.usado_por);
       const estado = c.anulado ? "Anulado" : c.usado_por ? "Usado" + (usado ? " por " + codigo(usado) + " — " + usado.nombre + " " + usado.apellidos : "") + (c.usado_en ? " (" + window.HoraCR.fechaHora(c.usado_en) + ")" : "") : "Libre: sin usar";
       celda(tr, [texto(c.codigo, "font-mono font-semibold")]);
-      celda(tr, [texto(c.porcentaje === 100 ? "100 % (gratis)" : c.porcentaje + " %")]);
+      celda(tr, [texto((c.porcentaje === 100 ? "100 % (gratis)" : c.porcentaje + " %") + " · " + R.alcanceCodigo(c.aplica))]);
       celda(tr, [texto(c.nota || "—", "text-xs")]);
       celda(tr, [texto(estado, "text-xs font-semibold")]);
       const acc = document.createElement("div"); acc.className = "flex gap-2";
@@ -423,8 +671,11 @@
     const cantidad = Number($("cod-cantidad").value);
     if (!(pct >= 1 && pct <= 100)) { $("cod-msg").textContent = "El descuento va de 1 a 100 %."; return; }
     if (!(cantidad >= 1 && cantidad <= 100)) { $("cod-msg").textContent = "Se generan de 1 a 100 códigos de una vez."; return; }
+    // Para qué sirve: la inscripción, la alimentación o el parqueo (al menos uno).
+    const aplica = [...document.querySelectorAll('input[name="cod-aplica"]:checked')].map((x) => x.value);
+    if (!aplica.length) { $("cod-msg").textContent = "Marca para qué sirve el código: la inscripción, la alimentación o el parqueo."; return; }
     $("cod-generar").disabled = true; $("cod-msg").textContent = "Generando…";
-    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentaje: pct, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim() });
+    const { data, error } = await window.sb.rpc("metropolitano_codigos_crear", { p_porcentaje: pct, p_cantidad: cantidad, p_nota: $("cod-nota").value.trim(), p_aplica: aplica });
     $("cod-generar").disabled = false;
     if (error) { $("cod-msg").textContent = "No se pudieron generar: " + error.message; return; }
     $("cod-msg").textContent = (data.length === 1 ? "Listo: 1 código nuevo, " : "Listo: " + data.length + " códigos nuevos, ") + "arriba de la lista. Entrégalo a quien lo ganó: vale una sola vez.";
@@ -434,16 +685,27 @@
 
   /* ===================== El parqueo ===================== */
   // Lo configura la base (metropolitano_parqueo_configurar, solo
-  // administración): el precio, los espacios y si se ofrece; cuenta los ya
-  // tomados (inscripciones activas con el pago no rechazado).
+  // administración): el precio por día en colones, los espacios POR DÍA y si
+  // se ofrece; cuenta los apartados de cada día (inscripciones activas con el
+  // pago verificado). Un día lleno deja de ofrecerse; los otros siguen.
   function pintarParqueo(d) {
-    $("parq-precio").value = Number(d.precio_usd || 0).toFixed(2);
+    $("parq-precio").value = Number(d.precio_crc_dia || 0);
     $("parq-cupos").value = d.cupos || 0;
     $("parq-activo").checked = !!d.activo;
-    const quedan = Math.max((d.cupos || 0) - (d.usados || 0), 0);
-    $("parq-estado").textContent = !d.activo ? "No se ofrece en la inscripción. " + d.usados + " espacios tomados."
-      : quedan === 0 ? "Lleno: " + d.usados + " de " + d.cupos + " espacios tomados. La inscripción ya no lo ofrece."
-      : d.usados + " de " + d.cupos + " espacios tomados; quedan " + quedan + ". Se ofrece a " + R.dinero(Number(d.precio_usd)) + " por vehículo.";
+    const dias = d.por_dia || [], cupos = d.cupos || 0;
+    const llenos = dias.filter((x) => x.usados >= cupos).length;
+    $("parq-estado").textContent = (!d.activo ? "No se ofrece en la inscripción."
+      : llenos === dias.length && dias.length ? "Lleno todos los días: la inscripción ya no lo ofrece."
+      : "Se ofrece a " + R.colones(Number(d.precio_crc_dia)) + " por día (" + R.dinero(R.parqueoUsd(1, d.precio_crc_dia)) + "), carro o moto; " + cupos + " espacios por día.")
+      + " Cuentan las inscripciones con el pago verificado.";
+    const ul = $("parq-dias"); ul.textContent = "";
+    dias.forEach((x) => {
+      const li = document.createElement("li"); li.className = "rounded-lg bg-brand-50 dark:bg-brand-950 p-2";
+      const a = document.createElement("span"); a.className = "block text-xs"; a.textContent = diaCorto(x.dia);
+      const b = document.createElement("span"); b.className = "block font-semibold";
+      b.textContent = x.usados + " de " + cupos + (x.usados >= cupos ? " · lleno" : " · quedan " + (cupos - x.usados));
+      li.append(a, b); ul.append(li);
+    });
   }
   async function cargarParqueo() {
     const { data, error } = await window.sb.rpc("metropolitano_parqueo_estado");
@@ -453,10 +715,10 @@
   $("parqueo-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const precio = Number($("parq-precio").value), cupos = Number($("parq-cupos").value);
-    if (!(precio >= 0 && precio <= 500)) { $("parq-msg").textContent = "El precio va de $0 a $500."; return; }
+    if (!(Number.isInteger(precio) && precio >= 0 && precio <= 20000)) { $("parq-msg").textContent = "El precio por día va de ₡0 a ₡20 000, en colones enteros."; return; }
     if (!(Number.isInteger(cupos) && cupos >= 0 && cupos <= 5000)) { $("parq-msg").textContent = "Los espacios van de 0 a 5000, en número entero."; return; }
     $("parq-guardar").disabled = true; $("parq-msg").textContent = "Guardando…";
-    const { data, error } = await window.sb.rpc("metropolitano_parqueo_configurar", { p_precio: precio, p_cupos: cupos, p_activo: $("parq-activo").checked });
+    const { data, error } = await window.sb.rpc("metropolitano_parqueo_configurar", { p_precio_crc: precio, p_cupos: cupos, p_activo: $("parq-activo").checked });
     $("parq-guardar").disabled = false;
     if (error) { $("parq-msg").textContent = "No se pudo guardar: " + error.message; return; }
     $("parq-msg").textContent = "Listo: guardado.";
@@ -465,13 +727,21 @@
   // Para quien cuida la entrada: las placas de las inscripciones activas.
   $("parq-placas").addEventListener("click", () => {
     const l = filas.filter((x) => x.parqueo && x.estado === "activa").sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
-    csv(["Placa", "Código", "Apellidos", "Nombre", "Rol", "Delegación", "Teléfono", "Estado del pago"],
-      l.map((x) => [x.placa, codigo(x), x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.delegacion, x.telefono, PAGO[x.pago_estado].texto]),
+    // Una fila por placa (la otra placa también), con los días: es el mismo espacio.
+    const filasPlacas = [];
+    l.forEach((x) => [x.placa, x.placa2].filter(Boolean).forEach((pl) => filasPlacas.push([pl, x.placa2 ? (pl === x.placa ? x.placa2 : x.placa) : "", (x.parqueo_dias || []).map(diaCorto).join(", "),
+      codigo(x), x.apellidos, x.nombre, R.rolDe(x.rol, x.sexo), x.delegacion, x.telefono, PAGO[x.pago_estado].texto])));
+    filasPlacas.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    csv(["Placa", "Comparte el espacio con la placa", "Días", "Código", "Apellidos", "Nombre", "Rol", "Delegación", "Teléfono", "Estado del pago"],
+      filasPlacas,
       "Metropolitano 2026 - placas del parqueo.csv");
   });
 
   /* ===================== El hospedaje: camas por noche ===================== */
   const diaCorto = (d) => window.HoraCR.fecha(d, { day: "numeric", month: "short", weekday: "short" });
+  // Los días de parqueo que pagó, para el cuadro «Con parqueo» (pedido del dueño, 29/11/2026).
+  const diasParqueo = (x) => { const d = x.parqueo_dias || []; return !d.length ? "sin días pagados"
+    : "pagó " + (d.length === 1 ? "1 día: " : d.length + " días: ") + new Intl.ListFormat("es", { type: "conjunction" }).format(d.slice().sort().map(diaCorto)); };
   function pintarHospedaje(d) {
     $("hosp-camas").value = d.camas == null ? "" : d.camas;
     const noches = (d.noches || []).filter((n) => n.ocupadas > 0 || (n.noche >= "2026-12-25" && n.noche <= "2026-12-29"));
@@ -512,8 +782,9 @@
         (d.dietas || []).map((x) => [x.codigo, x.quien, x.delegacion || "", x.dieta, x.titulado ? "todas (titulado invitado)" : (x.comidas || []).map((c) => COMIDA[c] || c).join(", ") + (x.desde ? " del " + x.desde + " al " + x.hasta : "")])],
       ["Condición y accesibilidad", ["Código", "Persona", "Delegación", "Condición", "Necesita", "Hospedaje"],
         (d.accesibilidad || []).map((x) => [x.codigo, x.quien, x.delegacion || "", (x.condicion || []).map((c) => ({ sordo: "sordo", ciego: "ciego o baja visión", silla: "silla de ruedas" })[c] || c).join(", "), x.accesibilidad || "", x.hospedaje ? "Sí" : "No"])],
-      ["Traslados del aeropuerto", ["Llega", "Sale", "Vuelo", "Código", "Persona", "Delegación", "Teléfono"],
-        (d.traslados || []).map((x) => [x.llegada || "", x.salida || "", x.vuelo || "", x.codigo, x.quien + (x.titulado ? " (titulado invitado)" : ""), x.delegacion || "", x.telefono || ""])],
+      // Quién llega de otro país y cómo (la organización no da transporte).
+      ["Llegadas de otro país", ["Llega", "Sale", "Cómo llega", "Vuelo, bus o placa", "Código", "Persona", "Delegación", "Teléfono"],
+        (d.traslados || []).map((x) => [x.llegada || "", x.salida || "", R.MEDIOS[x.medio] || "", x.vuelo || "", x.codigo, x.quien + (x.titulado ? " (titulado invitado)" : ""), x.delegacion || "", x.telefono || ""])],
       ["Llegadas de otro país, por día", ["Día", "Personas"], (d.llegadas || []).map((x) => [diaCorto(x.dia), x.personas])],
     ];
   }
@@ -544,6 +815,58 @@
     pintarLogistica();
   }
   $("logistica-actualizar").addEventListener("click", cargarLogistica);
+
+  /* ===================== Dónde se queda la gente en el formulario ===================== */
+  const FORMA = { individual: "Una persona", grupo: "Grupo o familia", parqueo: "Solo el parqueo" };
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + " %" : "—");
+  // [encabezado, filas]: cada forma con cuántas visitas pasaron de cada paso; el % es sobre las que abrieron.
+  function tablaEmbudo(d) {
+    const cab = ["Forma", "Abrieron el formulario", "Llegaron a «Torneos»", "Llegaron a «Viaje y estadía»", "Llegaron a «Pago y confirmar»", "Enviaron la inscripción"];
+    const filas = (d.modos || []).map((m) => [FORMA[m.modo] || m.modo, String(m.visitas), m.p2 + " (" + pct(m.p2, m.visitas) + ")", m.p3 + " (" + pct(m.p3, m.visitas) + ")",
+      m.p4 + " (" + pct(m.p4, m.visitas) + ")", m.enviadas + " (" + pct(m.enviadas, m.visitas) + ")"]);
+    return [cab, filas];
+  }
+  async function cargarEmbudo() {
+    $("embudo-estado").textContent = "Contando…";
+    const { data, error } = await window.sb.rpc("metropolitano_embudo_ver");
+    const caja = $("embudo"); caja.textContent = "";
+    if (error || !data) { $("embudo-estado").textContent = "No se pudo leer el embudo" + (error ? ": " + error.message : "."); return; }
+    $("embudo-estado").textContent = "Al " + window.HoraCR.fechaHora(new Date()) + (data.desde ? ". Cuenta desde el " + window.HoraCR.fechaHora(data.desde) + "; " + data.ultimos7 + " visitas en los últimos 7 días." : ".");
+    const [cab, filas] = tablaEmbudo(data);
+    if (!filas.length) { const p = document.createElement("p"); p.className = "text-sm text-brand-500 dark:text-brand-300"; p.textContent = "Todavía nadie abrió el formulario."; caja.append(p); return; }
+    const t = document.createElement("table"); t.className = "w-full text-sm";
+    const cap = document.createElement("caption"); cap.className = "sr-only"; cap.textContent = "Dónde se queda la gente en el formulario"; t.append(cap);
+    const th = document.createElement("thead"); const trh = document.createElement("tr");
+    cab.forEach((c) => { const e = document.createElement("th"); e.scope = "col"; e.className = "text-left text-xs uppercase tracking-wide text-brand-500 dark:text-brand-300 p-1"; e.textContent = c; trh.append(e); });
+    th.append(trh); t.append(th);
+    const tb = document.createElement("tbody");
+    filas.forEach((f) => { const tr = document.createElement("tr"); tr.className = "border-t border-brand-100 dark:border-brand-800"; f.forEach((v, i) => { const td = document.createElement(i ? "td" : "th"); if (!i) td.scope = "row"; td.className = "p-1 align-top text-left"; td.textContent = v; tr.append(td); }); tb.append(tr); });
+    t.append(tb); caja.append(t);
+  }
+  $("embudo-actualizar").addEventListener("click", cargarEmbudo);
+  // Los resultados de la encuesta: el promedio de cada pregunta, si volverían y los comentarios.
+  const PREGUNTA = { organizacion: "La organización", sede: "La sede y las salas", arbitraje: "El arbitraje", horarios: "Los horarios", hospedaje: "El hospedaje", alimentacion: "La alimentación" };
+  $("encuesta-ver").addEventListener("click", async () => {
+    const caja = $("encuesta-resultados"); caja.textContent = "Leyendo…";
+    const { data, error } = await window.sb.rpc("metropolitano_encuesta_resultados");
+    caja.textContent = "";
+    if (error || !data) { caja.textContent = "No se pudo leer la encuesta" + (error ? ": " + error.message : "."); return; }
+    const p = document.createElement("p"); p.className = "font-semibold mb-2"; p.textContent = data.respuestas === 1 ? "1 respuesta." : data.respuestas + " respuestas."; caja.append(p);
+    if (!data.respuestas) return;
+    const ul = document.createElement("ul"); ul.className = "space-y-1 mb-3";
+    Object.keys(PREGUNTA).filter((k) => data.promedios[k]).forEach((k) => {
+      const li = document.createElement("li"); li.textContent = PREGUNTA[k] + ": " + String(data.promedios[k].promedio).replace(".", ",") + " de 5 (" + data.promedios[k].n + ")"; ul.append(li);
+    });
+    const v = data.volveria || {};
+    if (Object.keys(v).length) { const li = document.createElement("li"); li.textContent = "¿Volverían? Sí: " + (v.si || 0) + " · Tal vez: " + (v.tal_vez || 0) + " · No: " + (v.no || 0); ul.append(li); }
+    caja.append(ul);
+    (data.comentarios || []).forEach((c) => {
+      const b = document.createElement("blockquote"); b.className = "border-l-4 border-brand-300 dark:border-brand-600 pl-3 mb-2";
+      const t = document.createElement("p"); t.textContent = c.comentario;
+      const q = document.createElement("p"); q.className = "text-xs text-brand-500 dark:text-brand-300"; q.textContent = c.codigo + " · " + c.quien + " · " + window.HoraCR.fechaHora(c.cambiado);
+      b.append(t, q); caja.append(b);
+    });
+  });
   $("logistica-excel").addEventListener("click", () => {
     if (!logistica) return;
     window.TablaExcel.bajar("Metropolitano 2026 - logística.xlsx", tablasLogistica(logistica).map(([titulo, cabeza, cuerpo]) => ({ nombre: titulo, filas: [cabeza, ...cuerpo] })));
@@ -553,6 +876,7 @@
     const { data } = await window.sb.auth.getSession();
     const session = data.session;
     if (!session) { window.location.href = "login.html"; return; }
+    yo = session.user.id;
     const { data: perfil } = await window.sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
     $("loading").classList.add("hidden");
     if (!perfil || !perfil.is_admin) { $("denegado").classList.remove("hidden"); return; }
@@ -562,6 +886,7 @@
     cargarParqueo();
     cargarHospedaje();
     cargarLogistica();
+    cargarEmbudo();
     estadoDrive();
   }
   iniciar();

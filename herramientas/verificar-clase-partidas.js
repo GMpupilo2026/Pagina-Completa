@@ -21,7 +21,13 @@
    - la alumna ve su reloj, al mover se le descuenta lo que pensó más el
      incremento, y al caer la partida termina por tiempo;
    - con las piezas ocultas, la alumna ve la partida escrita;
-   - el resumen del cierre cuenta las partidas entre alumnos.
+   - el resumen del cierre cuenta las partidas entre alumnos;
+   - las partidas, DENTRO de la clase (js/clase-partidas.js): a la alumna se le
+     abre la suya en una ventana encima (estandar.html en un marco, con
+     ?en-clase=1) y el aviso de pareo no se la lleva a otra página; el profe
+     las ve todas a la vez, con su tablero y su reloj, y «Terminar la práctica
+     de partidas» termina las que siguen en juego, y a la alumna se le cierra
+     la ventana.
 
    Con el sitio en localhost:8777 y playwright:
        node herramientas/verificar-clase-partidas.js
@@ -65,6 +71,13 @@ function pruebaEmparejador() {
   igual("por empezar, sin jugadas todavía", P.estado({ status: "playing", white_id: "a", black_id: "b", moves: [], fen: null }, (x) => x.toUpperCase()), "Por empezar");
   igual("la ventaja de material, solo cuenta piezas", P.ventajaDeMaterial("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), 0);
   igual("el reloj", [P.reloj(61000), P.reloj(9100), P.reloj(-5)], ["1:01", "0:10", "0:00"]);
+  const t0 = Date.parse("2026-12-01T10:00:00Z");
+  const enJuego = { status: "playing", fen: INICIAL, white_time_left: 180, black_time_left: 175, clock_updated_at: "2026-12-01T10:00:00Z" };
+  igual("corre solo el reloj del que mueve", [P.relojDe(enJuego, "w", t0 + 30000), P.relojDe(enJuego, "b", t0 + 30000)], [150, 175]);
+  igual("antes del «listo» no corre ninguno", P.relojDe(Object.assign({}, enJuego, { clock_updated_at: null }), "w", t0 + 30000), 180);
+  igual("terminada, no corre", P.relojDe(Object.assign({}, enJuego, { status: "finished" }), "w", t0 + 30000), 180);
+  igual("nunca baja de cero", P.relojDe(enJuego, "w", t0 + 999000), 0);
+  igual("sin reloj, nada", P.relojDe({ status: "playing", fen: INICIAL }, "w", t0), null);
 
   console.log("\n=== Las posiciones del ajedrez 960 ===");
   const { Chess } = require("chess.js");
@@ -97,8 +110,6 @@ async function pruebaProfesor(browser) {
     game_state: [{ id: 7, owner_id: "u-profe", fen: FINAL, moves: [], start_fen: FINAL, arrows: [], circles: [], active_player_color: "both", vista: null, comentarios: {} }],
     game_rooms: [
       { id: "g1", class_session_id: "c-viva", created_by: "u-profe", white_id: "u-ana", black_id: "u-beto", status: "finished", result: "white", moves: ["e4"], created_at: "1" },
-      { id: "g2", class_session_id: "c-viva", created_by: "u-profe", white_id: "u-beto", black_id: "u-ana", status: "playing", moves: [], created_at: "2",
-        fen_inicial: "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w - - 0 1" },
     ],
   });
   await page.waitForFunction(() => document.querySelectorAll("#practice-reloj option").length > 0, null, { timeout: 10000 });
@@ -114,7 +125,7 @@ async function pruebaProfesor(browser) {
 
   igual("la lista de la clase dice cómo va", await page.evaluate(() =>
     [...document.querySelectorAll("#partidas-lista li span")].map((s) => s.textContent)),
-    ["Alumno (blancas) – Alumno (negras) · Ganó Alumno (blancas)", "Alumno (blancas) – Alumno (negras) · 960 n.º 0 · Por empezar"]);
+    ["Alumno (blancas) – Alumno (negras) · Ganó Alumno (blancas)"]);
   igual("con un enlace para mirarla", await page.getAttribute("#partidas-lista a", "href"), "estandar.html?room=g1");
 
   await page.click("#emparejar-btn");
@@ -130,7 +141,45 @@ async function pruebaProfesor(browser) {
   igual("con los dos conectados", [filas[0].white_id, filas[0].black_id].sort(), ["u-ana", "u-beto"]);
   igual("el ritmo elegido (10 + 5)", [filas[0].initial_seconds, filas[0].increment_seconds, filas[0].white_time_left], [600, 5, 600]);
   igual("desde la posición del tablero", filas[0].fen, FINAL);
-  igual("y lo dice", /Se armó 1 partida \(10 \+ 5\)\. A cada/.test(await page.textContent("#partidas-msg")), true);
+  igual("y lo dice", /Se armó 1 partida \(10 \+ 5\)/.test(await page.textContent("#partidas-msg")), true);
+
+  /* La pareja nueva, como la deja la base (el trigger la liga a la clase), y
+     Realtime avisa: la lista se recarga. */
+  await page.evaluate((fen) => {
+    const fila = { id: "g2", class_session_id: "c-viva", created_by: "u-profe", white_id: "u-ana", black_id: "u-beto", variant: "estandar",
+      status: "playing", result: null, moves: [], fen, fen_inicial: fen, white_time_left: 600, black_time_left: 600, clock_updated_at: null, created_at: "2" };
+    window.__tablas.game_rooms.push(fila);
+    window.__cambioEnBase("game_rooms", fila, "INSERT");
+  }, "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w - - 0 1");
+  await page.waitForFunction(() => document.querySelectorAll("#partidas-lista li").length === 2, null, { timeout: 5000 });
+  igual("la de 960 dice cuál posición es", /· 960 n.º 0 · Por empezar$/.test(await page.evaluate(() =>
+    document.querySelectorAll("#partidas-lista li span")[1].textContent)), true);
+  igual("con una en juego, se puede terminar la práctica", await seVe(page, "#partidas-terminar-btn"), true);
+  igual("y ver todas las partidas", await page.textContent("#partidas-ver-todas-btn"), "👀 Ver todas las partidas (2)");
+  await page.click("#partidas-ver-todas-btn");
+  igual("las muestra todas a la vez, en una ventana", [await seVe(page, "#partidas-todas"), await page.getAttribute("#partidas-ver-todas-btn", "aria-expanded")], [true, "true"]);
+  igual("un tablero por partida, con sus casillas", await page.evaluate(() =>
+    [...document.querySelectorAll("#partidas-todas-grilla li")].map((li) => li.querySelectorAll(".partida-tablero [data-square]").length)), [64, 64]);
+  igual("con quién juega cada color, escrito", await page.evaluate(() =>
+    [...document.querySelectorAll("#partidas-todas-grilla li")].map((li) => li.querySelector(".partida-blancas .partida-nombre").textContent)),
+    ["♔ Ana Rojas (blancas)", "♔ Ana Rojas (blancas)"]);
+  igual("y el reloj de la que está en juego", await page.evaluate(() =>
+    document.querySelectorAll("#partidas-todas-grilla li")[1].querySelector(".partida-blancas .partida-reloj").textContent), "10:00");
+  await page.click("#partidas-todas-terminar");
+  const dialogo = page.locator('dialog[data-avisos="confirmar"]');
+  igual("terminar pregunta antes", await dialogo.evaluate((d) => d.open), true);
+  await dialogo.getByRole("button", { name: "Terminar las partidas" }).click();
+  await page.waitForFunction(() => window.__updates.some((u) => u.tabla === "game_rooms"), null, { timeout: 5000 });
+  const fin = await page.evaluate(() => window.__updates.filter((u) => u.tabla === "game_rooms").pop());
+  igual("termina sin ganador las de ESTA clase que siguen en juego", [fin.campos.status, "result" in fin.campos, fin.donde],
+    ["finished", false, [["class_session_id", "c-viva"], ["status", "playing"]]]);
+  igual("la que ya había terminado se queda como estaba", await page.evaluate(() => window.__tablas.game_rooms[0].result), "white");
+  await page.waitForFunction(() => /Se terminó 1 partida/.test(document.getElementById("partidas-msg").textContent), null, { timeout: 5000 });
+  igual("y lo dice", await page.textContent("#partidas-msg"), "Se terminó 1 partida. Tus alumnos volvieron a la clase.");
+  await page.waitForFunction(() => document.getElementById("partidas-todas-terminar").hidden, null, { timeout: 5000 });
+  igual("sin partidas en juego, ya no hay qué terminar", await seVe(page, "#partidas-terminar-btn"), false);
+  await page.keyboard.press("Escape");
+  igual("Escape vuelve a la clase", await seVe(page, "#partidas-todas"), false);
 
   // Ajedrez 960: la sala de siempre, desde una posición sorteada y sin enroque.
   const insertsDePartidas = () => page.evaluate(() => window.__inserts.filter((i) => i.tabla === "game_rooms").length);
@@ -151,6 +200,40 @@ async function pruebaProfesor(browser) {
     PartidasClase.numeroDe960(window.__inserts.filter((i) => i.tabla === "game_rooms").pop().fila[0].fen) !== null), true);
   igual("y lo dice", /cada una con su posición al azar, sin enroque/.test(await page.textContent("#partidas-msg")), true);
   igual("tres tandas de partidas armadas", await insertsDePartidas(), 3);
+  igual("sin errores en consola", errores, []);
+  await ctx.close();
+}
+
+async function pruebaAlumnaPartida(browser) {
+  console.log("\n=== La alumna juega su partida sin salir de la clase ===");
+  const partida = { id: "g2", class_session_id: "c-viva", created_by: "u-profe", white_id: "u-ana", black_id: "u-beto", variant: "estandar",
+    status: "playing", result: null, moves: [], fen: INICIAL, created_at: "2" };
+  const { page, ctx, errores } = await abrir(browser, "u-ana", CLASE, {
+    game_rooms: [
+      // Una vieja, de otra clase, que quedó en juego: no se le abre.
+      { id: "g-vieja", class_session_id: "c-otra", created_by: "u-profe", white_id: "u-ana", black_id: "u-beto", variant: "estandar", status: "playing", moves: [], created_at: "1" },
+      partida,
+    ],
+  }, { antes: (ctx) => ctx.route("**/estandar.html*", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>partida</title><p>partida</p>" })) });
+  await page.waitForFunction(() => { const v = document.getElementById("partida-ventana"); return v && v.checkVisibility(); }, null, { timeout: 10000 });
+  igual("se le abre su partida encima de la clase", await page.getAttribute("#partida-ventana-marco", "src"), "estandar.html?room=g2&en-clase=1");
+  igual("el título dice qué es", await page.textContent("#partida-ventana-titulo"), "♟️ Tu partida con un compañero");
+  igual("y sigue en la clase: el aviso de pareo no se la lleva", [new URL(page.url()).pathname, await page.evaluate(() => !!document.getElementById("juego-aviso"))], ["/sesion.html", false]);
+  await page.click("#partida-ventana-cerrar");
+  igual("«Volver a la clase» la esconde, sin terminarla", [await seVe(page, "#partida-ventana"), await page.getAttribute("#partida-ventana-marco", "src")], [false, "estandar.html?room=g2&en-clase=1"]);
+  igual("y el aviso deja volver", [await seVe(page, "#partida-aviso"), await page.textContent("#partida-aviso-abrir")], [true, "Volver a tu partida"]);
+  await page.click("#partida-aviso-abrir");
+  igual("vuelve a la misma partida", await seVe(page, "#partida-ventana"), true);
+  await page.evaluate((p) => window.__cambioEnBase("game_rooms", Object.assign({}, p, { status: "finished", result: null })), partida);
+  igual("cuando el profe termina la práctica, se le cierra la ventana", [await seVe(page, "#partida-ventana"), await page.getAttribute("#partida-ventana-marco", "src")], [false, null]);
+  igual("sin aviso de volver", await seVe(page, "#partida-aviso"), false);
+
+  // Una partida que termina jugando (mate) se queda a la vista, para ver cómo terminó.
+  const otra = Object.assign({}, partida, { id: "g3", created_at: "3" });
+  await page.evaluate((p) => window.__cambioEnBase("game_rooms", p, "INSERT"), otra);
+  igual("la partida siguiente se abre sola", await page.getAttribute("#partida-ventana-marco", "src"), "estandar.html?room=g3&en-clase=1");
+  await page.evaluate((p) => window.__cambioEnBase("game_rooms", Object.assign({}, p, { status: "finished", result: "white" })), otra);
+  igual("terminada con resultado, se queda abierta", [await seVe(page, "#partida-ventana"), await page.textContent("#partida-ventana-titulo")], [true, "♟️ Tu partida terminó"]);
   igual("sin errores en consola", errores, []);
   await ctx.close();
 }
@@ -226,6 +309,7 @@ async function pruebaResumen(browser) {
   try {
     await pruebaProfesor(browser);
     await pruebaAlumnaReloj(browser);
+    await pruebaAlumnaPartida(browser);
     await pruebaACiegas(browser);
     await pruebaResumen(browser);
   } catch (e) {

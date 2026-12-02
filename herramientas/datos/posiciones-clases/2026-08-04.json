@@ -1,0 +1,41 @@
+{
+ "fecha": "2026-08-04",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 115,
+   "titulo": "Tarea de torre: empatar con un peón de menos",
+   "fen": "8/8/5p2/8/6k1/R4p2/5PK1/2r5 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas y empatan. Torre captura en f3; si se cambian las torres, el final de peones se empata con la oposición y, si hace falta, con el recurso de regalar el peón en f4."
+  },
+  {
+   "seg": 769,
+   "titulo": "El recurso: regalar el peón en f4",
+   "fen": "8/8/8/5p2/8/8/5Pk1/4K3 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. Peón a f4 de una vez; cuando lo capturen, rey a f2 (o a f1 si el rey negro espera en g4) para quedarse con la oposición."
+  },
+  {
+   "seg": 1028,
+   "titulo": "Peón pasado y defendido: se empata con la oposición",
+   "fen": "8/4k3/5p2/5Pp1/8/8/5K2/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. Rey a e3, mantener la oposición, vigilar el cuadrado del peón de g5 (nunca la columna b) y no irse a h5, porque hay que defender los dos flancos. Si capturan en f5, rey a f3."
+  },
+  {
+   "seg": 2654,
+   "titulo": "Cuatro peones contra cuatro: invadir con la oposición",
+   "fen": "8/4kp2/6p1/2K1PpPp/5P1P/8/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Descartar el peón a e6, el rey a c6, las jugadas a la cuarta fila y el rey a d5; empujar al rey negro con la oposición y, cuando haya que romperla, contar la carrera."
+  },
+  {
+   "seg": 5196,
+   "titulo": "Tarea: juegan negras y ganan",
+   "fen": "8/4p2p/2K5/7p/3k4/6P1/1P6/8 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras y ganan con un peón de más. Es la tarea para jugar entre ustedes la próxima clase."
+  }
+ ]
+}

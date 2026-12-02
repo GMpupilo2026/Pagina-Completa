@@ -63,6 +63,8 @@ herramientas/datos
 herramientas/libro-ninos
 herramientas/mil-lecciones
 herramientas/pareo-cli
+# El lector de chess-results de la proyección JDN: lo corre una persona, no lo pide ninguna página.
+herramientas/jdn-actividad
 # Las fuentes editoriales de la revista «Arbitraje de Ajedrez» del Aula de
 # Arbitraje: el producto de pago son los PDF, que sirve el worker con la
 # licencia (/descargas/aula-arbitraje/). Estas fuentes (notas, originales) no

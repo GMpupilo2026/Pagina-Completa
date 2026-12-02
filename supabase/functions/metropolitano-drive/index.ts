@@ -44,6 +44,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SITE_URL = "https://ajedrez-integral.com";
 const BUCKET = "metropolitano-2026";
+// Cómo llega quien viene de otro país (la misma lista que js/metropolitano-reglas.js, MEDIOS).
+const MEDIOS: Record<string, string> = { avion: "En avión", bus: "En bus internacional", carro: "En carro", otro: "De otra forma" };
 const POR_VUELTA = 12;   // inscripciones por llamada: el tope de tiempo de una Edge Function
 const URL_SCRIPT = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
 
@@ -109,8 +111,10 @@ export function fichaDe(x: Fila): string {
     l("Nombre en FIDE", x.nombre_fide),
     l("Federación", x.federacion),
     l("Nacimiento", x.nacimiento),
-    l("Sexo", x.sexo === "f" ? "Femenino" : "Masculino"),
-    l("Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia),
+    // Del entrenador y el acompañante no se piden el sexo ni la nacionalidad: sin ellos, la línea no sale.
+    l("Sexo", x.sexo === "f" ? "Femenino" : x.sexo === "m" ? "Masculino" : null),
+    l("Nacionalidad / vive en", x.nacionalidad ? x.nacionalidad + " / " + (x.pais_residencia || "") : null),
+    l("Acompaña a", x.visita ? x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "") : null),
     l("De dónde viene", x.provincia ? x.canton + ", " + x.provincia : null),
     l("Documento", x.documento_tipo + " " + x.documento),
     l("Correo", x.correo),
@@ -118,7 +122,7 @@ export function fichaDe(x: Fila): string {
     l("Club", x.club),
     l("Responsable", x.responsable ? [x.responsable.nombre, x.responsable.telefono].filter(Boolean).join(" · ") : null),
     l("Emergencias", x.emergencia ? [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ") : null),
-    l("Viaje", x.viaje ? [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, x.viaje.vuelo, x.viaje.traslado && "pide transporte del aeropuerto"].filter(Boolean).join(" · ") : null),
+    l("Viaje", x.viaje ? [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, MEDIOS[x.viaje.medio as string], x.viaje.vuelo].filter(Boolean).join(" · ") : null),
     l("Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + " (" + x.habitacion + ")" : null),
     l("Acompañantes", (x.acompanantes_detalle ?? []).map((a: Fila) => [a.nombre, a.parentesco, a.documento, a.nacimiento].filter(Boolean).join(", ")).join(" | ")),
     l("Alimentación", (x.comidas ?? []).length ? x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta : null),
@@ -201,7 +205,7 @@ Deno.serve(async (req) => {
       const carpetas = carpetasDe(x);
       const archivos: { ruta: string | null; nombre: string; carpetas: string[] }[] = [
         { ruta: x.foto, nombre: "Foto", carpetas },
-        { ruta: x.tiquete, nombre: "Tiquete aéreo", carpetas },
+        { ruta: x.tiquete, nombre: "Tiquete", carpetas },
         { ruta: x.pasaporte, nombre: "Pasaporte", carpetas },
       ];
       if (x.comprobante) {

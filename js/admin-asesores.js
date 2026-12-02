@@ -383,7 +383,7 @@
       const x = por.get(f.persona_id) || { llevas: 0, meta: 0 };
       const dura = Number(f.duracion_min) || 0;
       x.meta += dura;
-      x.llevas += Math.min(Number(f.min_contados) || 0, dura);
+      x.llevas += Math.max(0, Number(f.min_contados) || 0);   // la base ya contó: una sesión alargada vale el tiempo real
       por.set(f.persona_id, x);
     });
     return por;
@@ -520,7 +520,7 @@
         const cumplen = [...horas.values()].filter((x) => x.meta && x.llevas >= x.meta).length;
         cont.appendChild(el("p", "text-sm text-brand-700 dark:text-brand-200 mb-3",
           "Horas: lo que lleva cada uno de las " + tiempo(meta) + " del taller (la clase en vivo más lo que repuso viendo la grabación, "
-          + "cada sesión hasta lo que dura; la presencial cuenta con la práctica aprobada). " + cumplen + " de " + filas.length
+          + "el tiempo en clase entero aunque la sesión se alargue, y la grabación repone hasta lo programado; la presencial cuenta con la práctica aprobada). " + cumplen + " de " + filas.length
           + (cumplen === 1 ? " ya las cumplió." : " ya las cumplieron.") + " Cada asesor ve su barra en su panel."));
       }
       if (diagnosticos) cont.appendChild(resumenDiagnostico(filas));

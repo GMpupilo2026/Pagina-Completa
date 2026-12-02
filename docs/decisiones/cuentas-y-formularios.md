@@ -80,6 +80,51 @@ líneas de HTML.
   formulario público al contestar y el alta de abajo — qué dedujo de cada
   etiqueta, qué sale puesto en el diálogo y qué cuerpo se manda de verdad.
 
+### «Sí o no» son dos botones, Sí y No (01/12/2026)
+
+Era UNA casilla «Sí»: sin marcar contaba como «sin contestar» (`vacio()`
+trataba `false` como vacío), así que en una pregunta obligatoria nadie podía
+contestar que no. Ahora son dos radios en un `fieldset`; sin elegir es `null`,
+«No» es `false` y se manda (la base ya aceptaba el booleano).
+
+### Las respuestas en cuatro pestañas, con gráficos (01/12/2026)
+
+Como en Google Forms: arriba el total y las pestañas **Resumen** (gráficos),
+**Por pregunta**, **Individual** (una respuesta entera, con anterior y
+siguiente) y **Tabla** (la de siempre). El buscador vale para las cuatro;
+se pinta solo la pestaña abierta, y la elegida se recuerda en
+`localStorage`. Los gráficos los arma `js/formulario-resumen.js`:
+
+- Se grafican «Una opción», «Sí o no» y «Varias opciones», y un texto corto
+  solo si las respuestas se repiten (≤ 12 distintas y alguna dicha dos veces),
+  agrupando sin tildes ni mayúsculas: así no salen nombres, cédulas ni placas.
+- Las de una respuesta van en **pastel** con leyenda; **«Varias opciones» va
+  en barras**, porque ahí una persona cuenta en varias y un pastel diría que
+  suman el todo. Más de ocho porciones: las siete mayores y «Otras (n)»;
+  nunca un noveno color.
+- Los ocho colores (`--serie-1…8` en `css/styles.css`) pasaron el validador
+  de paletas (daltonismo ΔE ≥ 8 entre vecinos), los claros contra blanco y
+  los oscuros contra brand-900. Cuatro claros quedan bajo 3:1 contra el
+  blanco: por eso cada porción lleva en la leyenda nombre, cuántos y
+  porcentaje escritos. El porcentaje es sobre quienes contestaron esa
+  pregunta.
+- **Una de «Varias opciones» donde nadie marcó más de una va en pastel**:
+  el formulario de la actividad presencial tenía sus preguntas de sí o no
+  armadas así (Sí y No como varias opciones) y salían en barras. Si alguien
+  marcó dos, siguen las barras.
+- **El porcentaje va escrito dentro de cada porción del 15 % o más**, como el
+  «92 %» de Google Forms. Es texto grande en negrita (~19 px), así que pide
+  3:1; la tinta (blanco u oscura) se elige midiendo contra el color real de
+  la porción, y si ninguna llega se queda sin rótulo (el dato está en la
+  leyenda). Las porciones más chicas no lo llevan: el número no cabe.
+- **«Copiar gráfico»** en cada tarjeta, como en Google Forms: dibuja la
+  tarjeta en un `<canvas>` (a dos por uno, 1440 px de ancho) con los colores
+  leídos de la tarjeta tal como se ve, le pone la marca de agua con
+  `TablaImagen.marcar()` y copia el PNG al portapapeles. Si el navegador no
+  deja copiar imágenes, se baja como `grafico-<pregunta>.png`. La promesa
+  del PNG va directo al `ClipboardItem`: Safari exige pedir la copia dentro
+  del mismo clic.
+
 ### Archivos adjuntos: se suben, se ven y se descargan
 
 Los formularios que arma la coordinación (`formulario.html`) reciben archivos
@@ -1436,6 +1481,14 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
   mascota; su fondo no se comparte con nadie) y `fondoJpeg()`, que antes vivía
   en `js/gafetes.js`. Después de enviar, la persona lo descarga en PDF (300
   dpi, letras en curvas); administración lo vuelve a armar desde la lista.
+- **El gafete del Metropolitano mide 5,5 × 9 cm, vertical** (pedido del
+  dueño, 29/11; antes era de 10 × 14, como el del Centroamericano). Es el
+  mismo diseño: `medidas()` de `js/gafetes-dibujo.js` lo lleva a esa medida,
+  y todo cabe (el horario más largo, 12 renglones, y nombres de dos
+  apellidos). El QR va con `qrEscala: 1.25`, como el de 5,5 × 9,5 de la PZ:
+  a la escala del ancho quedaba de 14 mm y costaba leerlo con el celular.
+  Primero se armó acostado (9 × 5,5) por un malentendido; el dueño aclaró
+  que es vertical.
 - **La base decide todo.** El público no toca la tabla
   (`metropolitano_inscripciones`, sin permisos para `anon`, RLS de lectura
   solo para `soy_admin()`); escribe con `metropolitano_inscribir(p jsonb)`, que
@@ -1494,8 +1547,10 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
     prueba impersonando a `anon`). Esa corrección nombra a la primera por su
     nombre de borrador, 20261104070000: es la misma.
 - **El permiso de publicidad va en cada tarjeta y no es obligatorio**
-  (`acepta_publicidad`): autoriza que la FCA y Ajedrez Integral usen el nombre
-  y la foto de esa persona en la publicidad del torneo. Es distinto del aviso
+  (`acepta_publicidad`): autoriza que la FCA use el nombre de esa persona y la
+  foto que se adjunta en el formulario en la publicidad del torneo (desde el
+  1/12/2026 el texto no nombra a Ajedrez Integral, pedido del dueño, y dice
+  que es esa foto y no otra). Es distinto del aviso
   de las bases sobre las fotos del evento (que sí se acepta para inscribirse):
   un permiso que hay que dar para poder inscribirse no es un permiso. En la
   lista de inscritos se filtra por él, para saber de quién se puede usar la
@@ -1683,7 +1738,8 @@ tedioso», y enseguida «pero que pida toda la información necesaria». Así qu
 se sabe o lo que se escribía dos veces. Todo es de la página
 (`js/inscripcion-metropolitano.js`); la base y lo que se manda no cambian.
 
-- **«País donde vive» solo para quien viene de otro país.** Quien marca «De
+- **«País donde vive» solo para quien viene de otro país** (desde el
+  29/11/2026 no se pregunta a nadie: ver «Los de otro país en un grupo»). Quien marca «De
   Costa Rica» vive en Costa Rica: el campo se esconde (`[data-caja-pais]`) y
   se manda «Costa Rica». La nacionalidad sí se sigue preguntando (hay
   extranjeros que viven acá).
@@ -1713,6 +1769,42 @@ se sabe o lo que se escribía dos veces. Todo es de la página
 de la WCM, la emergencia que se manda con los datos del responsable, las dos
 aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
 confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
+
+#### Los de otro país en un grupo (29/11/2026)
+
+Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
+los jugadores que agrega [el delegado], eliminar el colocar lo de documento
+de identidad, número de documento, correo electrónico, teléfono, ya que el
+responsable de ellos para todo será el delegado».
+
+- **«País donde vive» ya no se pregunta a nadie.** `[data-caja-pais]` queda
+  siempre escondida y se manda `pais_residencia` calculado: «Costa Rica» para
+  quien marca «De Costa Rica» y, para quien viene de otro país, el de su
+  nacionalidad (el caso del extranjero que vive en otro país distinto al suyo
+  no le importa a la organización). El resumen dice solo «Nacionalidad». A
+  quien marca «De otro país», el tipo de documento pasa solo a pasaporte.
+- **En un grupo, quien viene de otro país y no es el delegado no da
+  documento, correo ni teléfono** (`sinContactoPropio()`: grupo, no
+  delegado, no acompañante sencillo, de afuera). Sus cuatro cajas llevan
+  `data-contacto-propio` y se esconden; en su lugar sale
+  `[data-nota-extranjero]`, que dice que de todo responde el delegado. La
+  página no reclama esos datos y los manda vacíos (la base los guarda NULL).
+  El delegado de otro país sí los da: es el único contacto del grupo. Su
+  contacto de emergencia ya era el delegado (ver arriba, `copiarDe`).
+- **La base lo acepta** (migración `20261129172944_metropolitano_extranjeros_grupo`):
+  `interno.metropolitano_persona()` deja pasar sin documento a quien trae
+  `origen = fuera` y no es la persona 1 del envío (en un grupo, la 1 es el
+  delegado), y `metropolitano_inscribir()` ya no exige correo y teléfono al
+  titulado invitado de otro país que viene en un grupo (su viaje lo coordina
+  el delegado; el vuelo, el tiquete y el pasaporte se siguen pidiendo). El
+  correo de los integrantes ya era opcional. Se probó en una transacción
+  deshecha: el grupo con un jugador de Guatemala sin documento ni correo
+  entra, y el delegado sin documento sigue rechazado.
+
+`verificar-metropolitano.js` lo prueba: las cajas escondidas al jugador de
+afuera y visibles a su delegado, la nota, que al revisar no se le reclame el
+documento y que vuelvan si resulta que es de Costa Rica. Se rompió a
+propósito `sinContactoPropio()` y saltaron dos comprobaciones.
 
 ### La foto con la cámara
 
@@ -1787,6 +1879,165 @@ Migraciones 20261105044741 a 20261105045527.
   llenas. Llenas, deja de ofrecer el hospedaje y lo dice; si no, avisa antes de
   mandar cuando las fechas elegidas tocan una noche sin camas.
 
+#### Los cupos a la vista y la lista de espera (29/11/2026)
+
+Pedido del dueño: los cupos a la vista y una lista de espera cuando se
+llene. El dueño pidió además mostrar «quedan 30 espacios» aunque hubiera más,
+para que la gente corriera a inscribirse; **no se hizo así**: una escasez
+inventada es publicidad engañosa (Ley 7472 de Protección al Consumidor) y, si
+alguien lo nota, cuesta más que lo que gana. Se hizo con la cifra real, que da
+el mismo apuro cuando de verdad quedan pocos:
+
+- **El hospedaje** (`[data-hosp-cupo]`): con más de `CUPO_A_LA_VISTA` (30)
+  camas, solo «Hay camas en el hospedaje del Estadio Nacional.», sin cifra;
+  con 30 o menos, «Quedan N camas…», con N la noche del torneo (del 25 al 29,
+  como el «lleno» de la base) con menos camas (`camasQuedan()`). Sin tope, no
+  dice nada. Al invitado titulado no se le dice (no ocupa el cupo que se
+  ofrece).
+- **El parqueo**: cada día dice «(quedan N)» desde 30, igual que las camas
+  (antes desde 20).
+- **Lleno, la lista de espera** (`[data-hosp-espera]`): «Anotarme en la lista
+  de espera del hospedaje…». Se manda `hospedaje_espera` y la base lo guarda
+  solo si no pide hospedaje (migración
+  `20261129184127_metropolitano_hospedaje_espera`). **No aparta cama**: no
+  entra en `interno.metropolitano_noches()`. En `metropolitano-inscritos.html`
+  sale en la ficha («En la lista de espera»), en las cifras, en el filtro de
+  seguimiento «En la lista de espera del hospedaje» y en el Excel, para
+  escribirles si se libera una cama.
+- Los torneos no tienen cupo: no hay nada que mostrar.
+
+`verificar-metropolitano.js` lo prueba (sin cifra con 31, «Quedan 27» con
+27, el parqueo desde 30 y la lista de espera con el hospedaje lleno). Se
+rompieron a propósito el tope de 30 y el «Hay camas», y saltaron.
+
+#### La inscripción en PDF (29/11/2026)
+
+Pedido del dueño: al terminar, el delegado baja un documento con todos sus
+jugadores, para su federación o su club. «⬇ Descargar la inscripción (PDF)»
+(`#bajar-inscripcion`, también en una inscripción de una persona) lo arma con
+`js/metropolitano-inscripcion-pdf.js` (`MetroInscripcionPDF`): una tabla
+con el código, el nombre, el rol, los torneos, el hospedaje (fechas, «De la
+organización», «Lista de espera» o «No») y el monto de cada persona; el
+total, el método y el estado del pago («por revisar»); el detalle de los
+cobros y una nota de cómo corregir. Lo dibuja `js/reporte-pdf.js` con la
+marca de agua (`MarcaAgua.preparar()`). **No lleva el enlace para corregir**:
+es un secreto y este PDF se comparte; la nota manda al correo. Sale en
+español en las tres versiones de la página (lo leen la organización y la
+federación).
+
+`verificar-metropolitano.js` baja el PDF del grupo y comprueba la
+delegación, los códigos, el total, la marca (`/SMask`), el nombre del
+archivo y que no traiga `#t=`. Se quitó a propósito la delegación del
+subtítulo, y saltó.
+
+#### Agregar personas a un grupo ya enviado (29/11/2026)
+
+Pedido del dueño: un jugador que se suma tarde entra al mismo grupo, con el
+mismo delegado y el pago aparte, en vez de una inscripción suelta.
+
+- **Por dónde**: en «Mi inscripción» de un grupo, «➕ Agregar personas a la
+  delegación» (`#agregar-caja`) abre `inscripcion-metropolitano.html#agregar=<token>`
+  (el secreto, detrás del #, como el de corregir). Ahí mismo se ven los ya
+  agregados, con el estado de su pago (`agregados` de
+  `metropolitano_mi_inscripcion()`).
+- **El formulario** (`AGREGAR`, `iniciarAgregar()`): lee el grupo con
+  `metropolitano_mi_inscripcion`, queda en grupo sin dejar elegir el modo
+  (`#modo-opciones` escondido), con la delegación fija (solo lectura), sin
+  tarjeta de delegado (la primera es un jugador) y con un aviso que dice a qué
+  delegación se agrega. La emergencia de cada uno es la del delegado de antes
+  (`d.delegado`), basta una persona, no guarda borrador y manda `agregar_a`.
+  Con el enlace de una persona sola, o ya cerrada la inscripción, lo dice y
+  el formulario queda como siempre.
+- **La base lo hace un envío aparte** (migración
+  `20261129190821_metropolitano_agregar_al_grupo`): con `agregar_a`,
+  `metropolitano_inscribir()` toma la delegación y el grupo del enlace (no lo
+  que diga la página), no pide delegado, no le exige correo a la primera
+  persona y le pone el teléfono del delegado de antes a quien no da el suyo.
+  Las filas nuevas llevan **su propio `grupo`** y `agregado_a` = el grupo de
+  antes (el de la raíz si se agrega desde el enlace de otro agregado). **No van
+  en el mismo grupo** porque `metropolitano_revisar()` aplica el estado del
+  pago a todo el grupo: rechazar el comprobante nuevo rechazaría también a
+  quienes ya estaban pagados. El envío nuevo tiene su propio enlace para
+  corregir.
+- **Los correos** (`metropolitano-correo`): un envío agregado no trae
+  delegado, así que `conDelegado()` le cuelga el del grupo de antes y
+  `correosDeEnvio()`/`principalDe()` le escriben a él («recibimos a las
+  personas que agregaste… en una inscripción aparte con su propio pago»);
+  cada agregado con correo recibe el suyo.
+- **Inscritos**: la delegación cuenta una vez (`agregado_a || grupo`) y la
+  ficha dice «agregado después: envío aparte, con su propio pago».
+
+`verificar-metropolitano.js` lo prueba (el aviso, la delegación fija, sin
+delegado, lo que se manda con `agregar_a` y la emergencia del delegado, el
+mensaje final, el enlace de una persona sola, el botón y los agregados en «Mi
+inscripción», y el correo al delegado de antes). En la base se probó en una
+transacción deshecha (delegación forzada, sin delegado, grupo aparte, teléfono
+del delegado, encadenado a la raíz, enlace falso rechazado). Se rompieron a
+propósito el `agregar_a` y el correo al delegado, y saltaron.
+
+#### El grupo desde una hoja de Excel (29/11/2026)
+
+Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
+llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
+cada uno en FIDE.
+
+- En la caja «Agregar a la delegación» (`#caja-plantilla`): «⬇ Bajar la
+  plantilla (Excel)» la escribe `js/tabla-excel.js` con
+  `MetroPlantilla.hojas()` (la hoja «Personas», con los encabezados, y «Cómo
+  llenarla»); «📄 Subir la hoja llena» la lee `js/reporte-excel.js` (.xlsx o
+  .csv, sin librería) y `MetroPlantilla.leerFilas()` la convierte
+  (`js/metropolitano-plantilla.js`, una sola copia, sin tocar la página: se
+  prueba en Node). Las columnas se reconocen por el nombre (sin tildes ni
+  mayúsculas), no por el orden.
+- Cada fila es una tarjeta (`agregar(rol)` y `yo.llenarDesde()`): copia del
+  delegado lo de viaje, hospedaje y alimentación, como al agregar a mano, y
+  pone lo de la hoja encima. Con ID FIDE se carga esa persona exacta
+  (`buscarId`); sin él, se busca por el nombre como siempre. El clásico de la
+  hoja se aplica en cuanto se puede (`yo.clasicoHoja`, cuando ya llegó el Elo
+  de FIDE): si no le corresponde, queda sin elegir y la tarjeta lo dice.
+- **La foto no va en la hoja**: se agrega en cada tarjeta. Lo que no se
+  entiende se dice por fila («Fila 4 (Luis X): la fecha de nacimiento…»), y la
+  persona se carga igual para corregirla en su tarjeta. Nunca pasa de
+  `MAX_GRUPO`.
+
+`verificar-metropolitano.js` baja la plantilla y sube un CSV de tres
+personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
+rompió a propósito el clásico de la hoja, y saltó.
+
+#### Dónde se queda la gente (29/11/2026)
+
+Pedido del dueño: contar en qué paso se abandona el formulario, sin datos
+personales, para saber qué simplificar después.
+
+- **Lo que se guarda** (`public.metropolitano_embudo`, migración
+  `20261129193833_metropolitano_embudo`): el número de la visita, el paso
+  (1 a 4; 5 = enviada), la forma (una persona, grupo o solo parqueo), el
+  idioma y la hora. **Nada de la persona**: ni nombre, ni correo, ni IP, ni el
+  navegador. El número es `crypto.randomUUID()` en `sessionStorage`
+  (`metro_embudo_v1`): dura lo que la pestaña, sin cookies. La política de
+  privacidad lo dice (en el párrafo del Metropolitano y en lo que se guarda en
+  el aparato).
+- **Quién anota**: la página (`anotarPaso`) al abrir (1), al cambiar de paso
+  (`irA`) y al enviar (5), con `metropolitano_embudo_anotar()` (sin cuenta,
+  `SECURITY DEFINER`). La base calla ante lo inválido, no cuenta dos veces el
+  mismo paso de una visita (índice único), deja de anotar con más de 3000 filas
+  en 10 minutos y cierra con la inscripción. **Un navegador manejado por un
+  programa (`navigator.webdriver`) no anota**: así las pruebas del CI no llenan
+  la tabla real (y `verificar-metropolitano.js` además la intercepta).
+- **Quién ve**: solo administración, en `metropolitano-inscritos.html`
+  («🧭 Dónde se queda la gente en el formulario»), con
+  `metropolitano_embudo_ver()`: lo cuenta la base (nunca bajándose la tabla),
+  por forma (la de la última fila de cada visita, que es la que eligió), con
+  cuántas llegaron a cada paso y el % sobre las que abrieron. Quien usa «Ver
+  todo en una página» no pasa por los pasos: cuenta al abrir y al enviar.
+- La tabla no tiene políticas ni permisos (`revoke all`): nadie la lee ni la
+  escribe directo. Se probó impersonando `anon`: no la lee ni ve el embudo.
+
+`verificar-metropolitano.js` lo prueba (las pruebas no anotan; una visita
+anota el paso 1 con la forma y el idioma, solo esas cuatro cosas, y la misma
+pestaña es la misma visita; la tabla de inscritos con sus %). Se quitó a
+propósito el freno de `navigator.webdriver`, y saltó.
+
 #### La logística en números
 
 - `metropolitano_logistica()` (solo administración) cuenta **en la base**
@@ -1823,6 +2074,83 @@ Migraciones 20261105044741 a 20261105045527.
 - Es la cuarta página con la cámara encendida en `_headers` (y
   `verificar-camara-tablero.js` lo sabe). Sin `BarcodeDetector` (Safari en
   iPhone, por ahora), se busca a mano.
+
+#### La guarda de dispositivos
+
+Pedido del dueño (29/11/2026): en la sala de juego no se entra con celulares
+ni otros aparatos, y una persona con una mesa y una bodega los guarda. «¿Cómo
+podríamos hacer para que salga bien y que no se pierda nada?» → «Sí, arma
+todo». `metropolitano-guarda.html` es la mesa:
+
+- **El sistema es el del guardarropa**: todo lo de una persona va en UNA bolsa
+  numerada, con una ficha partida en dos (una mitad pegada a la bolsa y la
+  otra para la persona). Las fichas las baja la misma página en PDF: A4, 16
+  por página, con el número dos veces, el borde para recortar y la línea
+  punteada para partir; cada mitad lleva su marca de agua
+  (`TablaImagen.marcar` sobre cada mitad, no sobre la página, para que la
+  lleve también recortada). De a 400 como mucho por PDF.
+- **La usan administración y el equipo organizador**
+  (`interno.metropolitano_en_equipo()`, el mismo de la checklist): quien
+  atiende la mesa no tiene por qué administrar el sitio. Por eso la página no
+  lee `metropolitano_inscripciones` (que es solo de administración) sino
+  `metropolitano_guarda_personas()`, que da lo justo para la mesa: el nombre,
+  el código, el rol, la delegación, la foto, si es menor y el nombre y el
+  teléfono de su responsable, y del documento **solo los últimos 4 dígitos**
+  (para comparar con la identificación de quien perdió el gafete y la
+  ficha). Ni el pago, ni el hospedaje, ni los contactos de los adultos. La
+  foto la baja de Storage si la cuenta puede; si no, sale el recuadro vacío.
+- **Entregar** (`metropolitano_guarda_entregar`): se escanea el QR del gafete
+  o se busca por el nombre o el código MET-…, y se anota el número de bolsa
+  (la página sugiere la más chica libre) y qué deja, con botones rápidos
+  («+ Celular», «+ Reloj inteligente»…). Quien no tiene inscripción (un papá,
+  el público) se anota con su nombre y su teléfono. **Dos índices únicos, no
+  dos if**: una bolsa no puede estar guardada dos veces a la vez, ni una
+  persona inscrita tener dos bolsas (lo nuevo va en la misma). Si otro celular
+  de la mesa ganó la bolsa en el mismo instante, la base lo dice y la página
+  sugiere la siguiente libre.
+- **Devolver** (`metropolitano_guarda_devolver`): se busca por el QR, el
+  nombre o el número de la bolsa (un número solo busca la bolsa Y el código
+  MET-… con ese número), la tarjeta dice en grande qué bolsa buscar y qué
+  había adentro, y se anota **cómo se comprobó que era su dueño**: el gafete
+  (marcado si se llegó por el QR), la ficha (marcada si se llegó por el
+  número) o una identificación, que exige una nota (cuál mostró y cómo
+  describió lo que había). Quien no tiene inscripción no tiene «gafete» para
+  elegir. Si la retira otra persona (el responsable de un menor), se anota su
+  nombre. Antes de anotar, un aviso pide que se revise que está todo.
+- **Deshacer** (`metropolitano_guarda_deshacer`): una devolución marcada por
+  error vuelve a «guardado», salvo que ese número ya se le haya dado a otra
+  persona (lo dice el índice único); una entrega anotada por error queda
+  «anulada», no se borra. Cada fila dice quién la entregó, quién la devolvió y
+  cuándo. No reparte permisos, accesos ni dinero: no va a la bitácora de
+  auditoría.
+- La lista se vuelve a leer cada 20 segundos (no mientras alguien escribe en
+  un formulario de la tarjeta: se le borraría lo escrito), y se pide solo lo
+  guardado más lo de hoy, de mil en mil. «Lo que sigue guardado» va por número
+  de bolsa, como los estantes, para revisarlo antes de cerrar la bodega.
+- **La mesa la puede atender un voluntario** (pedido del dueño, 30/11/2026:
+  «Es un voluntario, amplía el buscador»). El buscador para agregar a alguien
+  al equipo (`metropolitano_equipo_buscar`, solo de administración) encuentra
+  cualquier cuenta —alumno, árbitro, profesor— por su nombre o su correo, y
+  muestra el rol y el correo para no confundir a dos personas con el mismo
+  nombre. Antes solo encontraba cuentas de profesor. Como un voluntario puede
+  tener cuenta de alumno y sin paquete, `js/acceso-vigente.js` no tapa ni la
+  guarda ni la organización (`FUERA_DE_LA_ACADEMIA`, como la tesorería): quién
+  entra lo decide la base (`metropolitano_en_equipo()`). Estar en el equipo
+  deja ver la checklist de la organización y la guarda, nada más de la
+  Academia: el resto de las páginas se le sigue tapando sin paquete.
+- **El QR se lee con `js/metropolitano-lector-qr.js`**, la misma copia que usa
+  la acreditación (antes estaba dentro de `js/metropolitano-acreditacion.js`):
+  el día que cambie el QR del gafete, las dos mesas siguen encontrando a la
+  gente. Es la quinta página con la cámara en `_headers`.
+
+`verificar-metropolitano-guarda.js` lo prueba con un doble que lleva la guarda
+en memoria y contesta como la base. En la base se probó, dentro de una
+transacción que se deshizo, impersonando a alguien de afuera, a anon y a una
+persona del equipo que no administra: afuera no ve ni anota nada (42501) ni
+lee filas, anon no tiene execute, nadie escribe directo en la tabla, la misma
+persona no puede tener dos bolsas, una bolsa ocupada no se vuelve a dar, con
+identificación y sin nota no se devuelve, devolver dos veces no pasa, y
+deshacer una devolución cuyo número ya se reusó no pasa.
 
 #### Los correos del pago
 
@@ -1880,6 +2208,49 @@ Function. En la base se probó, dentro de transacciones que se deshacen, que una
 noche llena no deja pasar, que el árbitro entra con su enlace, que corregir
 rechaza un correo malo y un comprobante que no existe, y que pedir el enlace
 solo marca el envío cuando el correo coincide.
+
+#### Comparte el torneo
+
+Pedido del dueño el 29/11/2026, para que más personas se inscriban: al 29/11
+no había ninguna inscripción real (solo dos anuladas), y cubrir los premios
+pide unos 30 jugadores que paguen en el A, 30 en el B, 18 en el U14 y 75 en el
+blitz (el XLVI tuvo 41). Lo que más trae gente es que cada uno invite a sus
+grupos, así que se le dejó listo:
+
+- **Una ficha «Comparte el torneo»** en «Todo el torneo», con su ventana
+  (`#compartir`, `js/metropolitano-compartir.js`, que se pinta solo en
+  español, inglés y francés): el mensaje para WhatsApp (`wa.me/?text=…`, que
+  deja elegir a quién), «Copiar el mensaje» (dice que se copió en un
+  `role="status"`), el botón de compartir del celular donde existe
+  (`navigator.share`), y la historia, la publicación y el afiche para bajar.
+- **El mensaje dice lo que vale HOY**, en hora de Costa Rica
+  (`MetropolitanoReglas.abierto()`): precio regular hasta el 16, «últimos
+  días» del 17 al 20 (nunca promete el precio regular con recargo), solo el
+  blitz hasta el 26, y del 27 en adelante la ficha se esconde: no hay a qué
+  invitar. Las cifras salen de `js/metropolitano-reglas.js`. El enlace lleva
+  el idioma de la página (`?lang=en`) para que quien lo recibe la abra en el
+  mismo. La página ya trae su `og:image`, así que WhatsApp muestra la vista
+  previa con el logo.
+- **Las imágenes y el afiche los genera `herramientas/metropolitano-difusion.js`**
+  y no se editan a mano: `img/metropolitano-2026/historia.jpg` (1080 × 1920,
+  historias y estados; lo de arriba y abajo deja libre lo que tapan los
+  botones de Instagram), `img/metropolitano-2026/publicacion.jpg`
+  (1080 × 1350, el 4:5 que no se recorta en el muro) y
+  `documentos/metropolitano-2026/afiche-metropolitano-2026.pdf` (carta, con
+  el primer premio de cada categoría y el QR grande). Los tres llevan el QR a
+  `ajedrez-integral.com/metropolitano-2026` (de `js/vendor/qrcode.js`) y la
+  marca de agua; el afiche está en `LIBROS` de `verificar-marca-agua.js`.
+  Los precios, los premios y los plazos salen de las reglas: **si la FCA
+  cambia una cifra, se vuelve a correr el generador**. Nada dice «quedan N
+  días»: lo impreso no se puede corregir. Si un texto crece y no cabe, el
+  generador se detiene en vez de cortarlo.
+
+Lo revisa `verificar-metropolitano-compartir.js`: el tamaño de cada imagen y su
+QR leído con jsQR, el afiche tamaño carta, y en la página, con el reloj puesto
+en cada etapa (1, 18, 24 y 27 de diciembre), el mensaje y su plazo, WhatsApp
+con el mensaje entero, copiar, las descargas servidas, el inglés con
+`?lang=en`, 360 px sin desbordar y la ficha escondida al cerrar todo. Se
+comprobó que salta si el mensaje promete el precio regular durante el recargo.
 
 ### Los menús de la alimentación
 
@@ -2047,9 +2418,10 @@ juega), la tarjeta:
   falso y ninguna comida;
 - **si viene de otro país, pide solo su viaje**: el día de llegada y el de
   salida como en el tiquete, el número de vuelo, si necesita transporte del
-  aeropuerto al Estadio Nacional, la foto del tiquete aéreo y la del
-  pasaporte (carpeta `documento/` del bucket privado), y su correo y
-  teléfono aunque venga en un grupo;
+  aeropuerto al Estadio Nacional, la foto del tiquete aéreo (carpeta
+  `documento/` del bucket privado), y su correo y teléfono aunque venga en
+  un grupo. La foto del pasaporte se ofrece, pero **es opcional** (ver
+  abajo);
 - **si es de Costa Rica, pide el día en que llega al Estadio Nacional y el día
   en que sale** (con eso la organización le reserva el hospedaje y la
   alimentación), sin vuelo, traslado, tiquete ni pasaporte; la provincia y el
@@ -2060,11 +2432,20 @@ Costa Rica: toda inscripción lleva gafete con su foto, y la base no acepta una
 persona sin ella.
 
 La base lo exige a los titulados de afuera (migración
-`metropolitano_titulados`): sin vuelo, tiquete, pasaporte o contacto, no
-entra. Al de Costa Rica, sin los dos días (diciembre de 2026 o enero de 2027,
+`metropolitano_titulados`): sin vuelo, tiquete o contacto, no entra. Al de Costa Rica, sin los dos días (diciembre de 2026 o enero de 2027,
 la salida después de la llegada), tampoco (`metropolitano_titulados_nacionales`). El título lo trae la búsqueda en FIDE; la lista de inscritos lo
 muestra con el enlace a su perfil para confirmarlo, y el tiquete y el
-pasaporte junto a la foto.
+pasaporte (si lo mandó) junto a la foto.
+
+**La foto del pasaporte dejó de ser obligatoria** (pedido del dueño,
+30/11/2026, migración `metropolitano_pasaporte_opcional`): a algunos
+invitados —los GM de Cuba, sobre todo— se les piden los datos por WhatsApp y
+el dueño llena el formulario por ellos, sin esa foto. La tarjeta la sigue
+ofreciendo, con «(opcional)» y sin asterisco; la base ya no rechaza al
+titulado sin ella. Si llega, se sigue comprobando que la ruta tenga la forma
+de `documento/…` y que el archivo exista en el bucket (si no, «la foto del
+pasaporte no se subió bien»), para que no se guarde cualquier texto; sin
+ella, la columna queda en NULL.
 
 #### Las inscripciones en el Drive
 
@@ -2163,8 +2544,14 @@ saber antes, para que después no diga que no sabía (si llega después de las
   después nadie entra ni sale; silencio; no se camina alrededor del estadio;
   no se entra a la cancha; se da solo el espacio y la cama, sin ropa de cama
   ni cortinas (hay que traer sábanas, almohada, cobija o saco de dormir y
-  toalla). A los invitados especiales (GM, IM y WGM) la organización les da
-  la ropa de cama; todas las demás condiciones les aplican igual.
+  toalla). **Tampoco a los invitados especiales (GM, IM y WGM)**: la
+  organización les da el hospedaje y la alimentación, pero no la ropa de cama,
+  y todas las demás condiciones les aplican igual. Al principio la página, la
+  casilla del titulado, el correo y la lista de inscritos decían que a ellos sí
+  se la daba; el 28/11/2026 el dueño lo corrigió («la organización no da la
+  ropa de cama») y se cambió en todos lados. `VERSION` se quedó en `v1`: la
+  base la escribe fija en `metropolitano_inscribir()`, y las condiciones que
+  aceptaron los demás no cambiaron.
 - **Las que se agregaron para la convivencia**, propuestas y a confirmar con
   la organización:
   - no se fuma ni se vapea en el estadio (Ley 9028), ni alcohol ni drogas;
@@ -2264,6 +2651,19 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   enlaces de chess-results en `admin.html#torneos`), dice que los
   emparejamientos salen ahí en cuanto el árbitro publique la ronda 1. No hace
   falta nada más: con los enlaces puestos, funciona sola.
+- **Con la fecha de SU torneo** (pedido del dueño, 28/11): el aviso general
+  decía «el 26 de diciembre; el U14, el 27», y a quien solo juega el Blitz
+  (30/12) lo confundía. Desde entonces el QR y el enlace del correo llevan
+  también sus torneos, el clásico primero: `#mi-ronda=<nombre>&t=A,BLITZ`
+  (`qrDe()` y `enlaceRonda()` en `metropolitano-correo/correo.ts`). La
+  página dice «El Metropolitano Blitz empieza el miércoles, 30 de diciembre a
+  las 4:00 p. m.» con la hora de `MetropolitanoReglas.rondas()`, y lo dice
+  también cuando ya hay otros torneos en chess-results pero el suyo no
+  (antes salía «No encontramos a…», como si el nombre estuviera mal). Si
+  juega dos y uno ya está, sale su mesa de ese y, aparte, la fecha del otro.
+  Los torneos se guardan con el nombre en el aparato y se olvidan si se
+  escribe otro nombre. Un QR impreso antes, sin `&t=`, sigue sirviendo con
+  el aviso general; el lector de la acreditación lee el nombre hasta el `&`.
 - **Llegar por el QR no deja una entrada en el historial**: el nombre se
   quita de la dirección (`#mi-ronda`) y cerrar la ventanita no saca a nadie
   de la página. El nombre se recuerda en el aparato, solo como comodidad.
@@ -2274,6 +2674,35 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   (otro alto de tabla).
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
+
+#### El QR del gafete dice si tiene parqueo
+
+Pedido del dueño (29/11): que el QR diga también si la persona compró
+parqueo, y que la página que abre lo enseñe bien visible.
+
+- **El QR lleva las placas y los días** (`qrDe()` en
+  `js/metropolitano-gafete.js`): al de un jugador se le suma
+  `&p=ABC123,MOT456&d=26,27` (las placas sin guiones y los días solo con el
+  día del mes: todos son de diciembre de 2026). Quien no juega no tenía QR
+  propio (el suyo llevaba a la página del torneo); con parqueo lleva uno,
+  `#parqueo=<Apellidos, Nombre>&p=…&d=…`. Sin parqueo, el QR queda igual que
+  antes. Con parqueo el QR es más largo: el verificador lo lee con jsQR en el
+  gafete de 5,5 × 9 para asegurar que se sigue leyendo.
+- **La página lo enseña en grande** (`js/metropolitano-mi-ronda.js`): un
+  recuadro verde arriba de «Mi ronda y mi mesa» con «✓ SÍ TIENE PARQUEO», la
+  placa en letra grande, sus días y, durante el torneo, si hoy es uno de
+  ellos. El de quien no juega abre su propia ventanita, solo con su nombre y
+  ese recuadro. El color se midió (8,3:1 en claro, 13,6:1 en oscuro) y el
+  «sí» va escrito. En español, inglés y francés.
+- **Lo que vale es la base, no el QR.** El QR se puede copiar o inventar, así
+  que la página lo dice («la entrada se anota en la acreditación») y la
+  acreditación (`js/metropolitano-acreditacion.js`) lee el QR solo para
+  encontrar a la persona: las placas, los días y la entrada salen de la
+  inscripción y de `metropolitano_parqueo_entrada`. Ahí el parqueo también va
+  en el recuadro verde, y el `#parqueo=` de quien no juega la encuentra igual
+  que el `#mi-ronda=` de un jugador.
+- Un gafete impreso antes de que cambie el parqueo (otro día, otra placa)
+  queda con el QR viejo: se vuelve a imprimir desde la lista de inscritos.
 
 #### Los códigos de descuento
 
@@ -2293,7 +2722,7 @@ inscripción.
   `metropolitano_inscripciones.codigo_descuento` y la función lo deja gastado
   con la inscripción que lo usó (`usado_por`); si dos envíos lo usan a la vez,
   el segundo se deshace entero. La lista dice quién usó cada código.
-- **En el formulario**, la tarjeta de cada jugador trae «¿Tiene un código de
+- **En el formulario**, la tarjeta de cada persona (desde el 28/11, de cualquier rol: ver «Los códigos de descuento para la alimentación y el parqueo») trae «¿Tiene un código de
   descuento?»: `metropolitano_codigo_ver()` dice si sirve y de cuánto (nada
   más), y el total baja. La cuenta es la misma en la página
   (`MetropolitanoReglas.precio`, `descuento`) y en la base: el porcentaje
@@ -2370,6 +2799,19 @@ profesores que no administran). Migración
   olvidar, y el «quién marcó» habría quedado a nombre de una cuenta que no es
   la suya de todos los días. Para alguien sin cuenta, primero se le da de alta
   como siempre y después se agrega al equipo.
+- **Tesorería cambia el estado del pago** (pedido del dueño, 29/11/2026, que
+  corrige la decisión del 28/11). Cada tarjeta trae «Estado del pago» (por
+  revisar, verificado o rechazado) y `metropolitano_tesoreria_pago()` lo deja
+  **para todo el envío**, como `metropolitano_revisar()`: la fila y las activas
+  de su delegación que se cobran. **Rechazar exige el motivo**, que se guarda
+  en `nota_organizacion` porque es lo que le llega a la persona en el correo
+  del rechazo; en los otros estados la nota de administración no se toca. El
+  correo sale igual que desde administración (el trigger
+  `metropolitano_pago_avisa`, con el aviso reiniciado) y la auditoría anota
+  `pago_estado`. Siguen siendo solo de administración «Sin costo»
+  (`no_aplica`: decidir que no se cobra no es revisar un pago) y anular o
+  reactivar una inscripción. El visto bueno queda aparte: dice que lo encontró
+  en el estado de cuenta.
 - **Quién entra lo decide la base**: `metropolitano_equipo` (con su bitácora
   `interno.auditar` y en `VIGILADAS`: reparte un permiso) más administración.
   `interno.metropolitano_en_equipo()` y `interno.metropolitano_coordina()`
@@ -2452,6 +2894,1027 @@ para mirar» de `metropolitano-organizacion.html`
   verdadero, las 114 tareas sin la llave `nota`; Karina (colaboradora, no
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
+
+#### Adjuntos de las tareas y los inscritos que cubren los premios
+
+El 26/11/2026 el dueño pidió tres cosas para la organización
+(`20261126164226_metropolitano_adjuntos_y_minimos.sql`):
+
+- **Adjuntar fotos o documentos a cada tarea** (la cotización, el contrato
+  firmado, la foto de la sala). Van al bucket **privado**
+  `metropolitano-organizacion`, en `<tarea>/<id al azar>/<nombre>`, con
+  `js/adjuntos.js` (la foto del celular se achica; foto, PDF, Word o Excel de
+  hasta 10 MB) y se enseñan como `blob:`. Cada archivo tiene su fila en
+  `metropolitano_tareas_adjuntos`, que escribe
+  `metropolitano_adjunto_agregar()`: solo anota una ruta de esa tarea que
+  **ya está en el bucket y es de quien llama**, así no queda una fila que
+  apunta a nada. Lo ve y lo sube el equipo; lo quita quien lo subió o quien
+  coordina (`metropolitano_adjunto_quitar()` borra la fila y devuelve la
+  ruta, y la página borra el archivo: desde SQL no se puede borrar de
+  Storage). Agregar y quitar quedan en el historial de la tarea.
+- **Cuántos jugadores hacen falta para cubrir los premios**, en rojo hasta
+  llegar y en verde desde ahí, con su barra. La cuenta tiene una sola copia,
+  `MetropolitanoReglas.coberturaPremios()` en `js/metropolitano-reglas.js`: lo
+  que reparte cada torneo entre su inscripción normal, hacia arriba (A 30,
+  B 30, U14 18, Blitz 75). **Cuentan los que pagan: los GM, IM y WGM juegan
+  gratis** y no ayudan a cubrir nada. Sale en las casillas de cada torneo de
+  `metropolitano-inscritos.html` y en el recuadro «Inscritos» de la
+  checklist. El color nunca va solo: «Faltan N» o «Premios cubiertos» va
+  escrito, y la barra es un `progressbar` con su valor.
+- **Cada ficha de las cifras de arriba abre a quiénes cuenta** (pedido del
+  dueño, 29/11/2026): es un botón (`aria-haspopup="dialog"`) que abre una
+  ventana con esas personas, su código, rol y torneos, el pago y el dato de la
+  ficha (las placas y los días que pagó en «Con parqueo» —«pagó 2 días: sáb.
+  26 dic. y dom. 27 dic.», pedido del 29/11/2026—, lo que falta en «Aceptadas con algo
+  pendiente», el monto en «Cobrado y verificado»…), con «Todos los datos» como
+  en la tabla. El filtro va al lado de la cifra, en la misma entrada de
+  `cifras()`: la cuenta y la lista no pueden decir cosas distintas. Esc, «Cerrar»
+  o un toque afuera la cierran y el foco vuelve a la ficha. Lo revisa
+  `verificar-metropolitano.js` («La lista de inscritos»).
+- **Un acceso directo a los inscritos desde la checklist.** La lista con
+  nombres sigue siendo solo de administración (trae documentos, correos y
+  teléfonos): el enlace lo ve quien administra. El resto del equipo ve los
+  números por torneo que da `metropolitano_org_inscritos()`, sin un solo
+  nombre (jugadores, los que pagan y, de esos, con el pago verificado).
+
+Probado en la base: el equipo recibe los cuatro torneos y una cuenta ajena,
+nada. `verificar-metropolitano-organizacion.js` sube y quita un PDF y mira
+el rojo y el verde medidos; se rompió a propósito (todo en rojo, sin
+«Quitar») y saltó. `verificar-metropolitano.js` revisa las casillas de la
+lista de inscritos.
+
+#### La checklist del 29/11: esperas, dependencias, documentos, montos, agenda y plantillas
+
+El 29/11/2026 la checklist tenía 125 tareas, 10 hechas, 110 sin responsable
+y dos personas activas en la semana. El dueño eligió, de una lista de mejoras,
+estas ocho (`20261129060043_metropolitano_checklist_seguimiento.sql`):
+
+- **El ritmo, debajo de la barra**: «Faltan 115 tareas en 27 días: hay que
+  cerrar 4,3 por día. En los últimos 7 días se cerraron 10 (1,4 por día): a
+  ese ritmo, el día de la ronda 1 quedarían 77 sin hacer». Lo cuenta
+  `MetropolitanoChecklist.ritmo()` (`js/metropolitano-checklist.js`), **una
+  sola copia** para la checklist y la vista de la federación: si cada página
+  contara a su manera, la federación vería un número y el equipo otro. Cuenta
+  las tareas hechas con su `hecho_en` (en días de Costa Rica), no el
+  historial: una que se marcó y desmarcó no cuenta. Si no alcanza, una raya
+  amarilla al costado, que es decorativa: el estado va escrito.
+- **«Esperando respuesta»** (`espera_de`, `espera_volver`): casi todo depende
+  del Estadio, la FCA o el ICODER, y antes una tarea solo podía estar hecha o
+  sin hacer. La anota cualquiera del equipo (`metropolitano_tarea_esperar`),
+  con la fecha para volver a preguntar; ese día el chip se pone en amarillo y
+  dice «toca volver a preguntar». Marcarla como hecha borra la espera (lo
+  hace `metropolitano_tarea_marcar`). Filtro «Esperando respuesta».
+- **Dependencias** (`metropolitano_tareas_dependencias`): las escribe quien
+  coordina, en «Editar» (`metropolitano_tarea_dependencias`, que deja la
+  lista **exacta** que llega y no deja armar un círculo, ni directo ni con
+  pasos en el medio). La tarea dice «🔒 Bloqueada por: …» mientras la otra no
+  esté hecha, y la otra dice cuántas la esperan. **No impide marcar**: lo que
+  pasó en la realidad manda; la página pide confirmación («Marcarla igual»).
+  Filtro «Bloqueadas».
+- **Pide el documento** (`pide_adjunto`): el contrato, la póliza, el permiso.
+  Una tarea así no se marca como hecha sin un archivo, y el último archivo de
+  una tarea hecha que lo pide no se quita. **Lo exige la base**
+  (`metropolitano_tarea_marcar`, `metropolitano_adjunto_quitar`); la página
+  además abre «Archivos» y lo avisa. Lo pone quien coordina al editar; si
+  `metropolitano_tarea_guardar` no recibe la llave (archivar), se queda como
+  estaba.
+- **Montos en colones** (`monto_estimado`, `monto_real`): los pone quien
+  coordina o el responsable de la tarea (`metropolitano_tarea_montos`); el
+  recuadro «Presupuesto» suma por sección y dice cuántas tareas tienen monto.
+  **La federación no los ve** (`metropolitano_org_avance` sigue sin montos,
+  notas ni historial; sí ve las esperas y qué tarea bloquea a cuál). Si el
+  dueño quiere mostrárselos, es una línea en esa función.
+- **La agenda de los días del torneo** (`metropolitano_agenda`), del montaje
+  (22/12) a la entrega del Estadio (4/01): hora, qué, dónde, el encargado del
+  equipo y los voluntarios del turno (texto: muchos no tienen cuenta). Es otra
+  vista de la misma página («Checklist / Agenda de los días del torneo»,
+  `#agenda` en la dirección), con los mismos permisos: la ve el equipo, la
+  arma quien coordina (`metropolitano_agenda_guardar` / `_quitar`).
+- **PDF con la marca de agua**: «Bajar la checklist en PDF» (cómo va, el
+  ritmo, cada sección con fecha, responsable y estado, y el presupuesto, sin
+  las notas) y «Bajar la agenda en PDF», con `js/reporte-pdf.js`. El ₡ no
+  tiene dibujo en Helvetica: en el PDF va «¢», como se escribe a mano.
+- **Plantilla para el próximo año** (`metropolitano_plantillas`): quien
+  coordina guarda la foto de la checklist y la agenda con cada fecha en **días
+  antes de la ronda 1** (y la agenda en días desde la ronda 1), las
+  dependencias, a quién le corresponde, si pide el documento y los montos. Es
+  un acta: se guarda tal cual y no se recalcula. Se baja para Excel (CSV con
+  BOM y punto y coma). Aplicarla a 2027 queda para cuando exista la edición
+  siguiente: hoy las tablas son de un solo torneo.
+
+Probado en la base, impersonando roles en una transacción que se deshizo (18
+pruebas): una colaboradora anota una espera, no pone montos en una tarea
+ajena pero sí en la suya, no escribe dependencias, ni la agenda, ni la
+plantilla, ni hace un `update` directo; un círculo de dos y de tres pasos se
+rechaza; marcar sin el documento se rechaza y con él pasa (y borra la
+espera); el último archivo no se quita; una cuenta ajena ve cero filas y
+`anon` no lee; la vista de la federación trae los bloqueos y ningún monto.
+`verificar-metropolitano-organizacion.js` lo repite en la página con el doble
+(se rompió a propósito quitándole a la página el freno del documento, y
+saltó); `verificar-metropolitano-avance.js`, el ritmo, los chips y los
+filtros de la federación.
+
+#### El widget del escritorio
+
+El 26/11/2026 el dueño pidió «un widget para mi escritorio con todos los
+pendientes». Es la misma página en modo widget,
+`metropolitano-organizacion?widget`: solo lo que falta, lo que vence primero
+arriba (sin fecha al final), con su fecha y urgencia, el responsable y a quién
+de afuera le corresponde, y la casilla para marcarla. Los filtros se reducen a
+Pendientes, Mis tareas y Urgentes; el encabezado del sitio, las migas, el pie
+y la columna del equipo se esconden con CSS (`html.mo-widget`). Se pone al día
+cada minuto, como la página entera, y lleva un enlace a la organización
+completa.
+
+No es una página aparte: los datos, los permisos y el marcar son los mismos, y
+una segunda copia se habría quedado atrás. En la computadora se abre con un
+acceso directo que lanza el navegador en modo aplicación
+(`--app=…?widget --window-size=400,760`): una ventana propia, sin barra, del
+tamaño de un widget. La primera vez pide iniciar sesión en ese navegador; la
+guardia de sesión devuelve a la página sin el `?widget`, así que hay que volver
+a abrir el acceso directo. `verificar-metropolitano-organizacion.js` lo abre a
+380 px: sin encabezado ni columna (medido), el orden por fecha y marcar una.
+
+#### El oficio del INS Estadio: el albergue, las camas y el parqueo
+
+El 27/11/2026 el dueño compartió el oficio **ENCR-GG-377-2026** del INS
+Estadio (23/11/2026, con el aval del ICODER ICODER-DN-2699-11-2026) y pidió
+«ajustar todo a ese comunicado, ya que es el oficial». Dice:
+
+- Las instalaciones se **entregan el 24/12 a las 8:00 y se devuelven a más
+  tardar el 4/01/27 a las 8:00**. El torneo es del 26 al 30, de 8:00 a 19:00,
+  hasta 480 personas, con **165 parqueos** (Puesto 1 y frente a Producción;
+  se entra por el puesto Hilton, con staff siempre).
+- **Albergue «del 26 al 31.12.26» para 370 personas** (110 mujeres y 260
+  hombres), con solo **159 colchonetas**: las demás las pone la organización.
+- La organización trae mobiliario, menaje, insumos de limpieza e internet;
+  limpia durante y después; lleva la basura al centro de acopio; delimita con
+  carrileras; supervisa a los menores; en el albergue, carné visible, sin
+  visitas y nada en las ventanas. Si no se cumple, el Estadio pide el desalojo.
+
+Lo que cambió en la plataforma (`20261127191452`, `20261127191529` y
+`20261127191707`):
+
+- **El hospedaje se pide del 25/12 (noche de llegada) al 3/01 (salida)** y
+  la alimentación, del 26 al 3. Antes era del 20/12 al 3/01. El dueño decidió
+  recibir desde el 25 y hasta el 3, dentro del préstamo, aunque el oficio diga
+  «del 26 al 31»: la checklist lleva la tarea de que el Estadio lo confirme
+  por escrito. Lo validan las funciones de la base (`metropolitano_persona`,
+  `metropolitano_corregir`, `metropolitano_tal_vez`) y los formularios
+  (`inscripcion-metropolitano` y `metropolitano-mi-inscripcion`); las camas
+  se cuentan de la noche del 25 a la del 2.
+- **Esas migraciones no copian las funciones enteras**: toman su definición
+  de la base (`pg_get_functiondef`) y reemplazan solo las fechas, y cada
+  reemplazo tiene que encontrar su texto o la migración falla. Copiar a mano
+  diez mil caracteres para cambiar cuatro fechas es la forma segura de
+  cambiar algo más sin querer.
+- **El tope de camas quedó en 370** y el parqueo en **165 espacios**
+  (todavía apagado y sin precio: lo decide la administración).
+- **Las condiciones del hospedaje pasaron a la versión 2**
+  (`js/metropolitano-hospedaje.js`): el gafete visible siempre y nada colgado
+  en las ventanas ni cosas personales en las zonas comunes. La base anota la
+  versión aceptada; las inscripciones viejas conservan la suya.
+- En la checklist: «Contrato o convenio con el Estadio», el parqueo y las
+  camas, marcados; lo que dice el oficio, en la nota de cada tarea que toca; y
+  tareas nuevas: confirmar el albergue del 25 al 3 y el horario del 30/12 (el
+  blitz y la clausura pasan de las 19:00), las carrileras, las colchonetas
+  que faltan y el staff del puesto Hilton.
+
+#### Cómo llega quien viene de afuera (y no hay transporte)
+
+El 27/11/2026 el dueño preguntó si el formulario dejaba poner transporte
+terrestre además del vuelo, y aclaró que **no hay servicio de transporte del
+aeropuerto**. Antes había un solo campo, «Vuelo o medio de llegada», con el
+ejemplo de un vuelo, y la casilla «Necesita transporte del aeropuerto al
+Estadio Nacional»; y a un GM, IM o WGM de afuera la base le exigía la foto del
+**tiquete aéreo**: uno que viniera en bus desde Nicaragua o Panamá no podía
+inscribirse (`20261128003711_metropolitano_medio_de_llegada.sql`).
+
+- **«¿Cómo llega?»**: en avión, en bus internacional, en carro o de otra forma
+  (`viaje.medio`, la lista en `MetropolitanoReglas.MEDIOS`). Lo de al lado
+  cambia con el medio: aerolínea, vuelo y hora; empresa de bus y hora de
+  llegada; o la placa (sigue en `viaje.vuelo`).
+- **El tiquete (de avión o de bus)** se pide a los titulados de afuera solo si
+  llegan en avión o en bus; en carro, no. Lo exige igual la base.
+- **No se ofrece transporte en ningún lado** (lo pidió el dueño el
+  28/11/2026): la casilla salió del formulario y de la corrección, y tampoco
+  se menciona que no lo hay (ni en el formulario ni en la checklist, donde se
+  quitó de los detalles de las tareas); la base guarda `traslado` siempre en
+  `false`. La logística lista las **llegadas de
+  otro país** con cómo llega cada quien, en lugar de los «traslados del
+  aeropuerto».
+- En la checklist, «Traslados del aeropuerto» quedó archivada con su porqué, y
+  «Llegadas de afuera» ahora dice cuándo y cómo llega cada quien.
+
+`verificar-metropolitano.js` mira que en carro se pida la placa y no el
+tiquete, que en bus se pida la empresa y el tiquete, que no haya casilla de
+transporte (ni al corregir) y lo que se manda; se rompió a propósito (el
+tiquete siempre) y saltó.
+
+#### El parqueo por día, con dos placas y la entrada anotada
+
+Pedido del dueño (27/11/2026): «permitir poder agregar al menos 2 placas de
+vehículo en caso de ir con un carro diferente, pero que cuando se ingrese con
+una en el sistema salga que ya ingresó ese cupo»; «el precio por vehículo es
+de 1500 colones por día, aplica para moto y carro»; «que indique qué días
+exactamente ocupa el espacio y así le queda apartado ese día, la cantidad de
+espacios es por día». Cambia lo de «El parqueo», arriba
+(`20261128033739_metropolitano_parqueo_por_dia.sql`):
+
+- **El precio es en colones por día** (`metropolitano_parqueo.precio_crc_dia`,
+  ₡1 500, carro o moto). Lo demás se cuenta en dólares, así que lo de una
+  persona es `round(días × colones / 460, 2)`: `R.parqueoUsd()` en la página e
+  `interno.metropolitano_parqueo_usd()` en la base, la misma cuenta. Al pagar
+  en colones puede quedar un colón o dos de diferencia por el redondeo a
+  céntimos; `precio_usd` queda sin uso.
+- **Se marcan los días** (`parqueo_dias`), de los del torneo: del 26 al 30 de
+  diciembre (`R.DIAS_PARQUEO` y `interno.metropolitano_parqueo_dias()`, la
+  misma lista). **Los espacios son por día**: cada día se llena por su lado,
+  con las inscripciones activas con el pago verificado que lo apartaron
+  (`interno.metropolitano_parqueo_por_dia()`). Un día lleno sale bloqueado y
+  dice «(lleno)»; con 20 o menos, «(quedan N)». La base vuelve a contar día
+  por día con la fila del parqueo bloqueada, y los espacios que configura
+  administración no pueden bajar del día más lleno. Administración ve cuántos
+  hay apartados cada día en «🚗 Parqueo».
+- **Dos placas** (`placa` y `placa2`, opcional, `R.MAX_PLACAS`): un mismo
+  espacio por día, entra un vehículo a la vez. Ninguna placa puede estar en dos
+  inscripciones activas en ninguna de las dos columnas: un índice único por
+  columna y el cruce lo revisan inscribir y corregir con la fila del parqueo
+  bloqueada. Al corregir se cambian las placas, no los días (cambiarían el
+  precio).
+- **La entrada al parqueo** se anota en `metropolitano-acreditacion.html`: la
+  tarjeta de quien tiene parqueo dice sus placas y sus días (con «hoy») y,
+  si hoy lo apartó, un botón «Entra con la placa …» por placa. Lo decide la
+  base (`metropolitano_parqueo_entrada`), que guarda una fila por inscripción
+  y día en `metropolitano_parqueo_entradas` (la clave primaria es la que
+  impide dos entradas el mismo día): la primera placa entra; la misma placa
+  otra vez es el mismo vehículo que vuelve; **la otra placa recibe «Ya ingresó
+  ese cupo hoy, con la placa …»** y no se anota. Si en la búsqueda se escribió
+  la otra placa, la tarjeta ya lo dice en rojo; si otro celular de la entrada
+  lo dejó pasar y este no se había enterado, la base contesta igual y sale un
+  aviso que hay que cerrar. Con el pago sin verificar o en un día que no
+  apartó, no entra.
+- El correo de confirmación dice las placas y los días; la lista de placas
+  para la entrada trae una fila por placa, con cuál comparte el espacio y sus
+  días. La política de privacidad dice que se guardan las dos placas, los días
+  y a qué hora entra.
+- **La migración va ANTES del merge**: `metropolitano-correo` se despliega sola
+  al entrar a `main` y pide `placa2` y `parqueo_dias`; sin las columnas, los
+  correos de confirmación fallarían.
+
+En el mismo cambio, **«Condición y accesibilidad» pasó al principio del paso
+1** (justo después de «¿De dónde viene?»): lo pidió el dueño, para que quien
+la necesita la diga antes de todo lo demás.
+
+`verificar-metropolitano.js` prueba los días (el lleno bloqueado, lo que
+queda), las dos placas, el precio por día, lo que se manda, el resumen, el
+correo, corregir, la lista y el estado de administración y la entrada (entra,
+la otra placa «ya ingresó ese cupo», el aviso de la base, el día no
+apartado). La migración se probó en la base dentro de una transacción
+deshecha: con un espacio por día, el 27 y el 28 se llenaron y los demás no;
+la primera placa entró, la misma volvió a entrar y la otra recibió «Ya ingresó
+ese cupo hoy». Se rompió a propósito el bloqueo del día lleno, y saltó.
+
+#### El control de acceso vehicular
+
+Pedido del dueño (29/11/2026), desde los inscritos del Metropolitano: «crear
+otra página para control de acceso vehicular, que se pueda ver rápidamente
+quiénes tienen derecho a ingresar y seleccionar para saber que no ingresa 2
+veces». En la acreditación ya se podía anotar la entrada al parqueo, pero
+buscando a una persona a la vez: en el portón hace falta la LISTA del día.
+
+- `metropolitano-parqueo.html` (`js/metropolitano-parqueo.js`), para
+  administración y el equipo organizador (`interno.metropolitano_en_equipo()`,
+  como la guarda de dispositivos; pedido del dueño del mismo 29/11: «que
+  también la pueda usar el equipo organizador»). La migración
+  `metropolitano_parqueo_equipo` abrió al equipo la lectura de
+  `metropolitano_parqueo_entradas` y `metropolitano_parqueo_entrada`, y le da
+  la lista con `metropolitano_parqueo_lista`: el equipo no lee las
+  inscripciones, así que la función devuelve solo lo del portón (nombre,
+  código, rol, delegación, placas, días y si el pago está verificado, sí o
+  no; ni el estado del pago ni el monto). Quién entra a la página lo dice esa
+  función (42501 → el candado), no `is_admin`. Elegir OTRO día al anotar
+  (`p_dia`, para probar) sigue siendo solo de administración: el equipo anota
+  siempre hoy. Cuelga de la organización (las migas y el enlace de
+  `metropolitano-organizacion.html`), no de los inscritos, que el equipo no
+  abre.
+- **Tiene derecho** quien apartó ese día y tiene el pago verificado: la misma
+  regla de la base. La pantalla solo la pinta; quien decide al anotar es la
+  base.
+- La lista del día elegido va ordenada por placa, con «Faltan» (por defecto),
+  «Ya entraron» y «Todos». «Entra» va por placa (dos placas, un espacio): la
+  base no anota dos veces el mismo espacio el mismo día (la clave primaria) y,
+  si ya entró con la otra placa, contesta «ya ingresó ese cupo».
+- Lo que se busca y NO tiene derecho (pago por revisar, otro día, placa sin
+  parqueo) sale arriba y en rojo, con el motivo escrito: que no se le pase al
+  portón.
+- La base anota siempre en el día de hoy (hora de Costa Rica): los otros días
+  se miran, sin botones.
+- Los inscritos llevan a esta página y a la guarda de dispositivos.
+
+Verificador: `verificar-metropolitano-parqueo.js` (con el reloj de la página
+puesto el 27/12/2026).
+
+#### La factura de quien está exonerado del IVA
+
+Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está
+exonerado debe adjuntar la exoneración según la ley». Y su decisión: con la
+exoneración adjunta **no se cobra el IVA** (o solo la parte que no cubre), y
+administración revisa el documento al verificar el pago; si no vale, rechaza
+el pago como siempre (`20261128040536_metropolitano_factura_exoneracion.sql`).
+
+- En los datos de la factura, «Estoy exonerado del IVA» abre lo que lleva una
+  factura exonerada: el número del documento de exoneración, la institución
+  que la emitió, la ley o norma que la autoriza, la fecha de emisión (no en el
+  futuro), el porcentaje exonerado (de 1 a 100; 100 por defecto) y **el
+  documento mismo** (PDF o foto). Sin el documento no avanza ni la página ni la
+  base (`interno.metropolitano_factura`, que comprueba que el archivo exista).
+- El documento se sube al mandar a `documento/…` del bucket privado (la
+  carpeta que ya recibe los tiquetes y pasaportes: no hizo falta tocar los
+  permisos del almacenamiento) y queda en `factura.exoneracion`, con sus datos.
+- **El IVA baja en el porcentaje**: `round(base × 0,13 × (100 − %) / 100, 2)`,
+  persona por persona, igual en `R.precio()` (`exoneracion`) y en
+  `metropolitano_inscribir()`. En la página la cuenta va **en céntimos
+  enteros**: en coma flotante, 75 × 0,13 × 50 % = 4,875 redondeaba a 4,87 y la
+  base (decimal exacto) a 4,88. El total dice «IVA: exonerado (100 %)» o el
+  IVA que queda con su porcentaje.
+- Administración ve la exoneración en la ficha («⚠ Revisar antes de verificar
+  el pago»), el documento en la columna de archivos y sus datos en el Excel.
+  La política de privacidad dice que se guardan los datos y el documento.
+- El borrador guarda los datos de la exoneración, no el documento (como las
+  fotos).
+
+`verificar-metropolitano.js` prueba las cuentas (100 %, 50 %, sin
+exoneración), que los campos aparezcan al marcarla, que sin datos ni
+documento no avance y diga cada cosa, el total sin IVA, el resumen y lo que se
+manda (con el documento ya subido). La migración se probó en la base dentro
+de una transacción deshecha: sin datos, sin documento o con el 150 %, la base
+no la acepta. Se rompió a propósito la exigencia del documento, y saltó.
+
+#### El grupo de WhatsApp, el spam y la nacionalidad de FIDE
+
+Pedidos del dueño (27/11/2026), sin tocar la base:
+
+- **Al mandar la inscripción**, «¡Quedó la inscripción!» invita de una vez al
+  grupo de WhatsApp del torneo (`#listo-whatsapp`, el mismo enlace de
+  `metropolitano-2026.html`) y dice, aparte y bien visible (`#listo-spam`), que
+  el correo de confirmación puede llegar a la bandeja de spam o de correo no
+  deseado.
+- **El correo de confirmación abre con el grupo de WhatsApp**: un recuadro con
+  su botón antes que todo lo demás, y en el texto plano la primera línea
+  (`metropolitano-correo/correo.ts`, `WHATSAPP`).
+- **La nacionalidad de quien viene de otro país con ID FIDE no se cambia**: al
+  elegir el ID se llena con el país de su federación en FIDE y queda bloqueada
+  como el nombre, con su frase («Es la de su federación en FIDE, como la
+  bandera del gafete»). La bandera del gafete ya salía de la federación de
+  FIDE (`js/metropolitano-gafete.js`), que no se escribe a mano.
+
+`verificar-metropolitano.js` mira el botón del grupo y el aviso del spam al
+mandar, que el correo empiece con el grupo y la nacionalidad bloqueada (la de
+Costa Rica y la del GM de Guatemala). Se rompió a propósito el bloqueo de la
+nacionalidad, y saltó.
+
+#### El acompañante y el entrenador, solo lo necesario
+
+Pedido del dueño (27/11/2026): «al acompañante y entrenador solo solicitarle
+el nombre completo, número de cédula, correo, teléfono, luego si ocupa
+parqueo en caso de tener espacio, más todas las autorizaciones; opcional para
+el acompañante decir a qué jugador va a visitar». Y sus decisiones: **la foto,
+opcional**; **el hospedaje y la alimentación, solo si viene con una delegación
+o acompaña a un atleta que se hospeda** en el Estadio
+(`20261128043242_metropolitano_acompanante_entrenador.sql`, renombrada con la
+versión que le dio la base).
+
+- En su tarjeta (rol entrenador o acompañante) se esconde todo lo marcado con
+  `data-no-simple` (`.metro-persona[data-simple="si"]` en `css/styles.css`):
+  de dónde viene, condición y accesibilidad, ID FIDE (ya no se le pide al
+  entrenador), nacimiento, sexo, nacionalidad, país, tipo de documento (se
+  deduce: cédula si lo parece, si no pasaporte), club, emergencia y el viaje.
+  Queda el nombre, «Número de cédula o pasaporte», el correo, el teléfono, el
+  parqueo, la foto «(opcional)», el permiso de publicidad y las casillas del
+  final.
+- El acompañante dice, si quiere, a qué jugador acompaña (`visita`) y si ese
+  jugador se hospeda en el Estadio (`visita_hospeda`): solo entonces se le
+  ofrecen el hospedaje y la alimentación (en una delegación se ofrecen
+  siempre, copiados del delegado). La base lo exige en
+  `metropolitano_inscribir()`.
+- En la base dejaron de ser obligatorias las columnas sexo, nacimiento,
+  nacionalidad, país donde vive, emergencia y foto; para jugadores, árbitros y
+  delegados las sigue exigiendo `interno.metropolitano_persona()`. Al corregir,
+  su emergencia es opcional. El gafete sale sin foto si no la subió; la ficha
+  del Drive no dice «Masculino» ni la nacionalidad si no se pidieron, y dice a
+  quién acompaña; la acreditación y administración no intentan bajar una foto
+  que no hay.
+
+En el mismo cambio, **al terminar la inscripción** «¡Quedó la inscripción!»
+lleva también a la página del torneo (`#listo-pagina`), junto al grupo de
+WhatsApp.
+
+`verificar-metropolitano.js` llena una inscripción entera de una acompañante
+solo con lo mínimo y sin foto (lo que se ve y lo que no, el hospedaje que
+aparece al acompañar a quien se hospeda, el resumen y lo que se manda), mira
+que al entrenador de un grupo no se le pidan FIDE, nacimiento, sexo ni
+emergencia, y el botón a la página del torneo. La migración se probó en la
+base dentro de una transacción deshecha (la acompañante sin foto ni
+nacimiento pasa; el árbitro sin foto, no). Se rompió a propósito la regla del
+entrenador y el acompañante, y saltó.
+
+#### La alimentación día por día
+
+Pedido del dueño (27/11/2026): «en la alimentación también marcar el día y el
+tiempo de comida que va a adquirir». Y su decisión: **el plato y quién lo
+prepara se eligen cada día por separado**
+(`20261128045912_metropolitano_comidas_por_dia.sql`, renombrada con la
+versión que le dio la base).
+
+- Con «Sí», una cuadrícula: una fila por día (del 26 de diciembre al 3 de
+  enero, `MetroMenu.DIAS`) con sus tres tiempos. Al marcar un tiempo de una
+  comida con menú aparece su lista de platos de ese día (plato, quién lo
+  prepara y precio); los menús con foto se siguen viendo abajo, solo para
+  mirar. «Aún no lo sé» sigue como antes (comidas y del primer al último día,
+  sin costo).
+- Se cobra el plato de cada celda (`MetroMenu.costoDias`, en céntimos enteros;
+  `interno.metropolitano_menu_dias` en la base, la misma cuenta). Sin plato
+  elegido en una comida con menú no avanza, y dice qué día falta.
+- Se manda y se guarda `comidas_dias` ([{ dia, comida, menu }]); las comidas y
+  del primer al último día se siguen guardando y la base comprueba que
+  cuadren. `menu` guarda un plato por celda, con su día. Sin `comidas_dias`
+  (la forma de antes), todo sigue como antes.
+- La logística cuenta los platos de cada día por celda
+  (`interno.metropolitano_come`); el correo dice cada plato con su día y lo sin
+  menú con sus días; la ficha de administración, los días de cada comida. Al
+  corregir (solo lo sin costo), cambiar las comidas o sus días borra
+  `comidas_dias` y vuelve a valer el rango.
+
+`verificar-metropolitano.js` marca días sueltos (27 casillas, el resumen por
+día y lo que se manda), elige platos distintos cada día con el menú de prueba
+(el total por plato y por día, quitar un día baja el total), el plato que
+falta, el menú en inglés y el correo día por día. La migración se probó en la
+base dentro de una transacción deshecha, con un plato de prueba (dos almuerzos
+a $5,25 = $10,50; sin plato, un día repetido o lo que no cuadra, no pasa; la
+logística cuenta por celda). Se rompió a propósito la exigencia del plato de
+cada día, y saltó.
+
+#### Comprar solo el parqueo, el código del país y el total en colones
+
+Pedido del dueño (28/11/2026): «que la gente pueda acceder únicamente a
+comprar espacios de vehículo, sin que se le pida tanto, que sea más directo,
+nombre, número, correo y las placas, que pague y se le guarde el campo». Sus
+decisiones: el número es el teléfono (sin cédula) y solo se acepta la casilla
+de los datos. Y en la misma tanda: «para los nacionales, no pedir el código de
+país; para los extranjeros, que puedan buscar el código de país y luego
+agregar su número», y «que a los nacionales les salga el total en colones
+mientras va cargando los montos, a los extranjeros en dólares»
+(`20261128152059_metropolitano_solo_parqueo.sql`, renombrada con la versión
+que le dio la base).
+
+- **Solo el parqueo** es un tercer modo («🚗 Solo el parqueo», aparece cuando
+  el parqueo está abierto). Una sola persona de rol `parqueo`: nombre,
+  teléfono, correo, días y placas; sin pasos, sin documento, sin foto, sin
+  hospedaje ni alimentación, y solo la casilla de los datos. Lo que no le toca
+  lleva `data-no-parqueo` y lo esconde la CSS con `data-modo="parqueo"` en el
+  formulario; `#bajar-gafete` está fuera del formulario y lo esconde el JS.
+  Sin gafete: la revisión no dibuja lienzos y el correo cambia la línea del
+  gafete por la de la placa.
+- En la base: el rol `parqueo` solo existe en el modo `parqueo` (y ese modo es
+  de una persona que pide el parqueo); documento y documento_tipo dejan de ser
+  obligatorios; las bases, las fotos y el seguro se guardan como **no
+  aceptados** (no se le pidieron), así que los checks de `acepta_imagen` y
+  `acepta_reglamento` valen para todos salvo ese rol. El espacio se aparta como
+  el de todos: cuando administración verifica el pago.
+- **El teléfono**: a quien es de Costa Rica no se le pide el código (se le pone
+  +506 al mandarlo). A quien viene de afuera, y al acompañante, entrenador o
+  quien compra solo el parqueo, una caja «Código del país» con lista para
+  buscar por nombre (`js/codigos-telefono.js`, una sola copia: 213 países);
+  con un ID FIDE de afuera se pone sola por la federación. Si el número ya
+  empieza con «+», se respeta tal cual.
+- **El total**: si quien se inscribe es nacional y no hay método de pago
+  elegido, «Total: ₡X ($Y)» y la barra «Total: ₡X»; si viene de afuera, en
+  dólares como antes. El parqueo cuenta exacto en colones (2 días son ₡3 000,
+  no los ₡2 999 de pasar por $6,52): `precio()` y `monto_crc` en la base
+  llevan esa diferencia (`parqueo_crc`).
+
+`verificar-metropolitano.js` compra solo el parqueo de punta a punta (lo que
+se ve y lo que no, lo que se manda, sin gafete, el texto del final), el correo
+del rol `parqueo`, la caja del código con más de 200 países para quien viene
+de afuera, y el total en colones y en dólares. La migración se probó en la
+base dentro de una transacción deshecha (la compra pasó con las otras
+casillas en falso). Se rompió a propósito el esconder `#bajar-gafete`, y
+saltó.
+
+#### Los códigos de descuento para la alimentación y el parqueo
+
+Pedido del dueño (28/11/2026): «agregar los códigos de descuento a los otros
+para que puedan exonerar comidas o parqueo» y «al que tenga código de 100 % de
+descuento, no preguntar sobre el pago»
+(`20261128154024_metropolitano_codigos_alcance.sql`, renombrada con la versión
+que le dio la base).
+
+- **Cada código dice para qué sirve** (`metropolitano_codigos.aplica`): la
+  inscripción, la alimentación, el parqueo o varias. Administración lo marca
+  al generarlos («Sirve para», con la inscripción marcada de entrada;
+  `metropolitano_codigos_crear` tiene ahora un cuarto parámetro, `p_aplica`,
+  y se borró la de tres para que no queden dos). Los códigos de antes son de
+  la inscripción, como siempre. La lista dice para qué es cada uno.
+- **La casilla del código se ve para todos los roles** (al final del paso 3),
+  también el entrenador, el acompañante y quien compra solo el parqueo: no
+  pagan inscripción, pero sí comidas o parqueo.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoAplica`, y
+  `metropolitano_inscribir()`, la misma): el código se aplica al final, con lo
+  de la persona ya sumado, y baja su porcentaje en cada cosa que cubre, cada
+  una redondeada a céntimos, antes del IVA. El parqueo descontado baja también
+  en colones, exacto en el mismo porcentaje (2 días a ₡1 500 con 50 % son
+  ₡1 500). Un código que no le baja nada a lo que pide la persona no se acepta
+  y lo dice. Se guarda para qué servía (`descuento_aplica`) y la ficha lo
+  muestra.
+- **Sin nada que cobrar no se pregunta nada del pago**: ya se escondían el
+  método, el comprobante y la factura con el total en cero; ahora además el
+  paso se llama «Confirmar» y el título dice «Confirmar: no hay nada que
+  pagar». La base, con el total en cero, ya no pedía método ni comprobante.
+
+`verificar-metropolitano.js` compra solo el parqueo con tres códigos (uno de
+la inscripción que no le sirve, uno del 50 % del parqueo que da ₡1 500 y uno
+del 100 % que deja el total en cero sin preguntar el pago y se manda sin
+método ni comprobante) y en administración genera códigos con «Sirve para».
+La migración se probó en la base dentro de una transacción deshecha con esos
+tres casos. Se rompió a propósito el descuento del parqueo, y saltó.
+
+#### El código de lo ya pagado cubre solo esos torneos
+
+Pedido del dueño (29/11/2026): «que el código solo exonere lo que ya pagaron,
+si agregan algo más deben cancelarlo, por ejemplo si no tenían el blitz pago y
+lo agregan, que les salga la diferencia, al igual que el parqueo»
+(`20261129185135_metropolitano_codigo_torneos.sql`). Los 18 códigos del 100 %
+eran de quienes pagaron por el formulario de Google, para que no volvieran a
+subir el comprobante; pero el descuento era de toda la inscripción, así que
+quien pagó el B y sumaba el Blitz se lo llevaba gratis.
+
+- **Un código puede decir qué torneos cubre** (`metropolitano_codigos.torneos`;
+  `NULL` = toda la inscripción, como los códigos de antes). A los 18 se les
+  puso lo que pagó cada quien en el formulario de Google.
+- **La cuenta** (`MetropolitanoReglas.precio`, `descuentoTorneos`, y
+  `metropolitano_inscribir()`, la misma): el porcentaje se aplica solo a las
+  líneas de esos torneos. Para eso `interno.metropolitano_persona` devuelve
+  también `montos`, lo de cada torneo. Otro torneo que se agregue se paga; el
+  parqueo y la alimentación ya se pagaban, porque esos códigos son de la
+  inscripción (`aplica` = {inscripcion}). Si el código no cubre ninguno de los
+  torneos elegidos (pagó el B y ahora solo pone el Blitz), no se acepta y lo
+  dice.
+- **El formulario lo dice al aplicarlo**: «inscripción sin costo solo en
+  Metropolitano B + Metropolitano Blitz. Otro torneo que se agregue se paga.»
+  (también en inglés y en francés), y el resumen, igual.
+
+En la base se probó dentro de una transacción deshecha: B pagado con B + Blitz
+da $12; B + Blitz pagados, $0; B pagado con 2 días de parqueo, $6,52; B
+pagado con solo el Blitz, el error. `verificar-metropolitano.js` lo prueba en
+las reglas y en el navegador (suma el Blitz y aparecen los $12 y el pago). Se
+rompió a propósito la cuenta, y saltó.
+
+#### Las condiciones del parqueo y los invitados que no se hospedan
+
+Tres pedidos del dueño del 28/11/2026, en la misma tanda (migración
+`metropolitano_parqueo_condiciones`):
+
+- **Quien compra solo el parqueo acepta sus condiciones** («que salga lo de
+  cuidar sus pertenencias, y aceptar las políticas de que no nos hacemos
+  responsables por pérdidas»). Es una casilla obligatoria (`#acepta-parqueo`)
+  con su texto completo plegado: la organización aparta el espacio pero no
+  custodia el vehículo, se deja cerrado y sin objetos de valor, y se exime a la
+  FCA, a la organización y a Ajedrez Integral de robos, pérdidas, daños y
+  golpes. No tiene columna propia: es la exoneración de quien solo parquea, así
+  que va en `acepta_seguro` con `exoneracion_version =
+  'metropolitano-2026-parqueo-v1'`. **Si el texto cambia, se sube esa versión
+  en `metropolitano_inscribir()`.** Sin la casilla, la base no inscribe.
+- **En un grupo, la emergencia es el delegado o encargado** («al de grupo o
+  delegación, que no se pida contacto para emergencia»). A quien no es el
+  delegado no se le muestran los campos: un aviso dice que se llama a quien
+  inscribe, y se manda `emergencia` con su nombre y su teléfono (la base sigue
+  exigiendo el contacto, y lo recibe). Al delegado sí se le pide el suyo. El
+  grupo ahora es «Un grupo, delegación o familia»: un familiar puede inscribir a
+  sus hijos o a su familia (el nombre de la delegación es el de la familia).
+- **Al invitado (jugador GM, IM o WGM) se le pregunta si necesita hospedaje**
+  («algunos puede que se queden en otro lado; si no ocupa, que no le aparezcan
+  los datos»), y **no paga ni el parqueo ni la alimentación**. Con «No, se
+  queda en otro lado», el de Costa Rica no da sus días en el Estadio y nadie
+  acepta las condiciones del hospedaje; el de afuera sigue dando su viaje. Se
+  manda `tit_hospedaje`; sin el dato (los envíos de antes) la base entiende que
+  se hospeda. Queda guardado en `hospedaje_version`: el invitado que se hospeda
+  la tiene y el que no, no. Así lo leen el cupo de camas
+  (`interno.metropolitano_noches()`), la logística, la ficha de administración,
+  el correo (por `acepta_hospedaje`) y «Mi inscripción». El parqueo del invitado
+  aparta su espacio (cuenta en el cupo del día) con `parqueo_usd` y
+  `parqueo_crc` en cero; en el total sale «(sin costo por título GM)». El IM que
+  viene de árbitro sí lo paga: el invitado es el jugador.
+
+`verificar-metropolitano.js` lo cubre: las dos casillas de quien solo parquea
+(y que sin la nueva no avanza), la emergencia del grupo con los datos del
+delegado, el GM de afuera que responde «Sí», el IM de Costa Rica que responde
+«No» y se inscribe sin días ni condiciones, el parqueo del invitado en cero y
+el del árbitro cobrado, y el correo de los dos invitados. La prueba del parqueo
+con inscripción ahora la hace un entrenador (al IM ya no se le cobra). La
+migración se probó en la base dentro de una transacción deshecha: el parqueo
+sin la casilla (rechazado) y con ella, el GM sin hospedaje (inscrito en cero,
+sin cama) y el GM sin decir nada (le pide sus días, como antes).
+
+#### El almuerzo de los árbitros
+
+Pedido del dueño (28/11/2026): «a los árbitros la organización les dará el
+almuerzo, entonces avisarles cuando llenen el formulario, pero consultarles si
+desean apartar para desayunos y cenas y qué días», «y que pongan si tienen
+alguna alergia o vegetariana o cosas así».
+
+- **En la tarjeta del árbitro** sale un aviso («Al árbitro, el almuerzo se lo da
+  la organización todos los días del torneo, sin costo») y la pregunta cambia a
+  «¿Quiere apartar desayunos o cenas?». En la cuadrícula día por día y en «Aún
+  no lo sé» no aparece el almuerzo (si cambia de rol a árbitro, lo que tenía
+  marcado del almuerzo se borra). Los desayunos y las cenas se apartan y se
+  pagan como los de cualquiera.
+- **La dieta o las alergias se le piden siempre**, aunque no aparte nada: el
+  almuerzo lo come con la organización. Por eso `data-caja-dieta` salió de la
+  caja de las comidas (que solo se abre con «Sí» o «Aún no lo sé»). A los demás
+  se les sigue pidiendo solo con «Sí».
+- **La base no deja apartar almuerzos al árbitro** (ni día por día ni en «aún no
+  lo sé»: lo dice y no inscribe), y `metropolitano_logistica()` suma un
+  almuerzo por árbitro activo cada día del torneo (26 al 30 de diciembre). El
+  resumen y el correo dicen «Almuerzo: lo da la organización».
+
+`verificar-metropolitano.js`: el árbitro ve el aviso y la pregunta nueva, no ve
+el almuerzo en la cuadrícula, manda su dieta con «No» y el resumen y el correo
+dicen lo del almuerzo. La prueba de los menús, que hacía un árbitro con un
+almuerzo con menú, ahora usa una cena con menú. La migración se probó en una
+transacción deshecha: el árbitro con almuerzo se rechaza, con desayuno pasa y
+su dieta se guarda.
+
+#### Aceptar con pendientes
+
+Pedido del dueño (28/11/2026): «que se pueda aceptar para que pueda verse en
+lista, pero que tenga algún pendiente, por ejemplo una foto o el pago: que se
+acepte, pero con la indicación de que está pendiente de algo».
+
+- **Dos columnas**: `aceptada` (administración la aceptó) y `pendientes` (lo que
+  administración marca que falta: `foto`, `documento`, `datos` u `otro`; un
+  check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
+  `pago_estado` (todo lo que no sea `verificado` ni `no_aplica`), así no queda
+  un «pendiente de pago» viejo después de verificarlo.
+- **`metropolitano_aceptar(p_id, p_aceptada, p_pendientes)`**: solo
+  administración, deja los pendientes exactamente como llegan y devuelve la fila
+  vuelta a leer. En `metropolitano-inscritos.html`, la columna de revisión trae
+  «Aceptada (sale en la lista)» y las casillas de lo pendiente, y el mismo
+  «Guardar» guarda el pago y, si cambió, la aceptación. La fila dice «Aceptada»
+  y «Pendiente: pago, foto»; la ficha también, y las cuentas de arriba suman
+  «Aceptadas con algo pendiente».
+- **«¿Quién viene?»** (`metropolitano_quien_viene()`) lista a los jugadores con
+  el pago verificado **o aceptados**, y debajo del nombre de cada aceptado sale
+  lo que le falta, en el idioma de la página. Los cupos (camas, parqueo) siguen
+  contando solo los pagos verificados: aceptar es para la lista, no aparta nada.
+
+`verificar-metropolitano.js`: en administración, aceptar con la foto pendiente
+llama a `metropolitano_aceptar` con las casillas tal cual y la fila dice
+«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale con lo que
+le falta. Se rompió a propósito la línea de lo pendiente de la lista, y saltó.
+La migración se probó en una transacción deshecha: la aceptada con el pago por
+revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
+rechaza.
+
+#### La página de tesorería
+
+Pedidos del dueño (28/11/2026): «una página aparte para que el tesorero de la
+federación pueda ir revisando también la información de pagos, donde se vea la
+información de la persona detallada y que le quede fácil descargar y verificar
+todo», y «que podamos agregar la fecha del depósito y la hora para ayudarle al
+de tesorería a buscar el pago». Decidió que **tesorería ve y descarga todo y
+deja su visto bueno o una nota, sin cambiar el estado del pago ni mandar
+correos**: verificar o rechazar sigue siendo de administración. **Lo corrigió
+el 29/11/2026** («que tesorería pueda cambiar el estado del pago»): ver
+«Tesorería cambia el estado del pago», abajo.
+
+- **`metropolitano-tesoreria.html`** (página de la Academia, cuelga de
+  `clases.html` en las migas: el tesorero no siempre administra). Los pagos van
+  **por envío**, porque un comprobante paga a toda una delegación: cada tarjeta
+  dice los códigos, quién pagó, el monto en dólares y colones (y el IVA), el
+  método, la referencia, **la fecha y la hora del depósito** (en hora de Costa
+  Rica), los códigos de descuento, la nota de administración, el comprobante y
+  el documento de exoneración (ver y descargar, con `js/adjuntos.js`), la
+  factura electrónica y, plegado, el detalle de cada persona (documento,
+  correo, teléfono, lo que pidió y su monto). Filtros: buscar (nombre, código,
+  documento, correo, referencia), estado del pago, método, con o sin visto
+  bueno, y mostrar las anuladas. Descargas: un **Excel** con una fila por
+  persona y un **.zip con todos los comprobantes**, cada uno con el código y el
+  nombre (los dos, de lo que se ve con los filtros).
+- **El aspecto es el del Metropolitano** (pedido del dueño, 30/11/2026, que lo
+  vio antes en una vista previa): la misma hoja de Organización
+  (`css/metropolitano-organizacion.css`, todo dentro de `.metro-org`), con la
+  franja azul marino, el título en League Spartan y las cifras de los pagos
+  dentro de la franja (`mo-cifra`: el número y debajo lo que cuenta). Lo propio
+  de la tesorería (las cifras en cuadrícula de 4 columnas, 2 en el celular, y
+  el título de cada envío) va en `css/metropolitano-tesoreria.css`; los colores
+  son los ya medidos del tema, y los chips de estado siguen siendo los de
+  siempre. Ojo al probar: en una máquina sin configuración regional UTF-8
+  (`LANG` vacío), Chromium baja el Excel como «download» porque el nombre lleva
+  tilde; con `LANG=C.UTF-8` sale bien: no es la página.
+- **«Debe calzar con el comprobante»** (pedido del dueño, 29/11/2026: «que
+  indique qué está pagando para verificar si calza los montos»). Cada tarjeta
+  abre con un recuadro junto al comprobante: el monto **en la moneda del
+  método** (colones con transferencia en colones o SINPE, dólares con
+  transferencia en dólares o PayPal), la fecha y la hora y la referencia, y una
+  tabla de qué paga cada persona: cada torneo a su precio de lista (el de PayPal
+  dice que trae la comisión: $47.93 = $45 + comisión), el parqueo, la
+  alimentación y el IVA, como quedaron guardados. **El total es siempre el
+  monto guardado**: lo que el precio de lista no explica (un código de
+  descuento, el recargo del 30 %, el 10 % senior) sale en su propia línea con
+  la diferencia, nombrado por lo que se sabe de la fila (el código si hay uno;
+  el recargo si se inscribió entre el 17 y el 20 de diciembre). No se vuelve a
+  calcular el precio con `precio()`: la fila no trae la fecha de nacimiento, y
+  un desglose recalculado que no sume el monto guardado confundiría al tesorero.
+- **El comprobante se abre encima de la página** (pedido del dueño, 29/11/2026:
+  «que se abra por delante y se pueda cerrar esa ventana sin salir de la
+  página»): `Adjuntos.celda(…, { ventana: true })` abre `Adjuntos.verEnVentana()`,
+  un `<dialog>` con `showModal()` que se cierra con «Cerrar», Esc o un clic
+  afuera, con «Ver en tamaño real» para leer la referencia, «Abrir en otra
+  pestaña» y «Descargar». Ctrl+clic sigue abriendo la pestaña. Un PDF no se
+  enseña adentro: la CSP no deja enmarcar `blob:` (`frame-src`) ni usar
+  `<object>`, y no se abre ese hueco por esto; la ventana lo dice y ofrece la
+  pestaña. Lo comprueba `verificar-metropolitano-tesoreria.js`.
+- **El comprobante se adjunta a mano** (pedido del dueño, 29/11/2026: «poder
+  adjuntar comprobante a mano»; el pago llegó por otro lado o por WhatsApp).
+  Un envío sin comprobante trae «Adjuntar comprobante»: el archivo se sube a
+  `comprobante/` del bucket igual que desde el formulario (la política
+  `metropolitano_subir` ya lo deja) y `metropolitano_tesoreria_comprobante()`
+  lo pone en **todas las filas del envío**. La función exige ser de tesorería,
+  que el archivo exista, lo haya subido quien llama (`owner_id`) y no sea de
+  otra inscripción. **Si el envío ya tiene comprobante, solo administración lo
+  cambia** («Cambiar el comprobante»): tesorería no reemplaza la prueba de un
+  pago. Queda quién y cuándo (`comprobante_a_mano_por/_en`, la tarjeta lo dice)
+  y la auditoría anota la columna `comprobante`. No cambia el estado del pago
+  ni manda correos.
+- **Un envío puede tener varios comprobantes** (pedido del dueño, 29/11/2026:
+  «que se puedan agregar varios comprobantes», en tesorería y en la lista de
+  inscritos, «por si pagan por separado»). El primero sigue en `comprobante`
+  (todo lo que ya leía esa columna no cambia) y los demás van en
+  `comprobantes_extra`, una lista jsonb de `{ruta, por, en}`: cada uno dice
+  quién lo agregó y cuándo. `metropolitano_tesoreria_comprobante(p_id, p_ruta,
+  p_reemplazar)` pone el primero si no hay, y si ya hay **agrega** (tesorería
+  puede); cambiar el primero es `p_reemplazar = true`, solo de administración
+  («Cambiar el primer comprobante»). Hasta 10 extras.
+  `metropolitano_tesoreria_comprobante_quitar()` saca uno agregado: quien lo
+  agregó o administración; el primero no se quita. El archivo quitado queda en
+  el bucket, pero tesorería ya no lo puede bajar:
+  `interno.metropolitano_archivo_de_pago()` reconoce solo los que están en una
+  fila. El botón, la lista de quién agregó qué y el «Quitar» viven en
+  `js/metropolitano-comprobante.js`, una sola copia para las dos páginas; el
+  .zip de tesorería trae todos («comprobante 1», «comprobante 2»…). La
+  auditoría anota también `comprobantes_extra`.
+- **El .zip trae los días de parqueo** (pedido del dueño, 29/11/2026): además de
+  los comprobantes, va «Parqueo - días pagados.txt», con una línea por cada
+  persona con parqueo de los envíos que se ven: su código, el del envío, qué
+  días pagó y cuánto. Así se cotejan los días con el comprobante sin abrir la
+  página. El Excel de pagos trae lo mismo en la columna «Días de parqueo»
+  (el texto sale de una sola función, `textoDias()`). Al lado, «Placas» (la primera y la segunda,
+  que comparten un espacio): `metropolitano_tesoreria_pagos()` devuelve
+  `placa` y `placa2` desde el 30/11.
+- **Tesorería corrige a mano los datos del cobro** (pedido del dueño,
+  29/11/2026: «que pueda cambiar manual datos de cobros»). El caso: un envío
+  con un código del 100 % («Sin costo», $0.00) que igual pagó por SINPE, o un
+  depósito con la fecha, la hora, la referencia o el método mal puestos. Cada
+  tarjeta trae «Corregir los datos del cobro», plegado dentro del cuadro que
+  debe calzar. `metropolitano_tesoreria_cobro()` (tesorería o administración)
+  pone el método, la referencia, la fecha y la hora del depósito en todo el
+  envío, y el monto en dólares y colones por persona (solo personas activas
+  del envío). El motivo es obligatorio. Los colones se proponen al tipo de
+  cambio de las bases y se pueden cambiar (el parqueo va exacto en colones).
+  Si una persona «sin costo» pasa a deber algo, su pago queda «por revisar»,
+  que no manda correo. La última corrección queda en `cobro_a_mano`
+  (`{por, en, motivo}`): la tarjeta dice quién la hizo, cuándo y por qué, y la
+  diferencia con el precio de lista sale como «Corregido a mano: motivo», no
+  como el código de descuento. El historial completo está en la auditoría, que
+  anota también el monto en colones, el método, la referencia, la fecha, la
+  hora y `cobro_a_mano`.
+- **Quién entra lo decide la base**: `metropolitano_tesoreria` (la lista; sin
+  escritura desde afuera, con auditoría y en `VIGILADAS`; solo `SELECT` para
+  `authenticated`, como `metropolitano_equipo`, porque nació con los permisos
+  por omisión, TRUNCATE incluido, y una segunda migración los quitó) e
+  `interno.metropolitano_soy_tesoreria()` (administración o alguien de la
+  lista). Tesorería **no lee la tabla de inscripciones**: todo le llega por
+  `metropolitano_tesoreria_pagos()`, un solo jsonb (sin el corte de mil filas).
+  En el storage, una política le deja bajar **solo los comprobantes y los
+  documentos de exoneración** (`interno.metropolitano_archivo_de_pago()`), no
+  las fotos, los pasaportes ni los tiquetes.
+- **El visto bueno** (`metropolitano_tesoreria_revisar`) se guarda en
+  `tesoreria_revisado_en`/`_por` y `tesoreria_nota`, para todo el envío, y
+  vuelve a leer las filas.
+- **La lista la arma administración en la misma página** («Quién es de
+  tesorería», que la base solo le contesta a administración), **por el correo
+  de la cuenta**: el tesorero no suele ser profesor, así que el buscador por
+  nombre del equipo no lo encuentra. En `metropolitano-inscritos.html` hay un
+  botón a la página.
+- **Un correo sin cuenta también se agrega, y le llega una invitación** (pedido
+  del dueño, 28/11/2026: «que pueda agregar correos sin cuentas, que le llegue
+  una invitación al correo para ingresar directo»). Lo hace la Edge Function
+  `metropolitano-tesoreria-invitar` (solo administración: `soy_admin()` por
+  PostgREST con el JWT de quien llama, así que pasa por los dos pasos). Si el
+  correo no tiene cuenta se la crea confirmada, de rol «alumno», con una
+  **contraseña provisional**; la agrega con `metropolitano_tesoreria_agregar()`
+  con la sesión de quien llama (la bitácora anota quién), y le manda el correo
+  con el botón **«Entrar a la tesorería»**, su usuario y la contraseña
+  provisional. **No es un enlace mágico**, a propósito: se usan una vez, se
+  vencen y los filtros de correo los abren antes que la persona (lo que llevó a
+  quitarlos de la invitación de la Academia; ver `reenviar-acceso`). Al entrar,
+  el login la pasa por `bienvenida.html` a cambiar la contraseña y la devuelve
+  a la tesorería con el `next`. Si ya tenía cuenta, el correo solo trae el
+  botón (o una contraseña provisional nueva, si nunca había entrado). Cada
+  persona de la lista tiene «Reenviar la invitación».
+- **La tesorería no la tapa el candado de la Academia**: la cuenta nueva de
+  rol «alumno» no tiene paquete, y con «exigir el acceso» encendido
+  `js/acceso-vigente.js` tapaba la página. Está en `FUERA_DE_LA_ACADEMIA`, como
+  `seminario.html`: su acceso lo decide su tabla (`metropolitano_tesoreria`) y
+  la base, no el paquete. El resto de la Academia sigue cerrada para esa cuenta.
+- **La fecha y la hora del depósito**: el formulario las pide (obligatorias si
+  hay algo que pagar) con la nota de que así tesorería encuentra el pago, y la
+  base las exige **cuando el envío trae el campo `pago_hora`** (el formulario
+  nuevo siempre lo manda, vacío si no se llenó): un formulario viejo guardado
+  en un celular no lo trae y sigue inscribiendo. Columna nueva `pago_hora`.
+  «Mi inscripción», al subir otro comprobante, todavía no las pide.
+
+`verificar-metropolitano-tesoreria.js` (nuevo): sin permiso, el candado; con
+permiso, los envíos agrupados, la fecha y la hora del depósito, el comprobante,
+la factura, el detalle, los filtros, el visto bueno, el Excel y el .zip; la
+lista de tesorería solo para administración, y agregar por correo. Se rompió a
+propósito la hora del depósito en la tarjeta, y saltó. `verificar-metropolitano.js`
+llena la fecha y la hora en cada pago y comprueba que sin la hora no avanza. La
+migración se probó en una transacción deshecha, con una cuenta de tesorería que
+no administra: ve los pagos por la función pero no la tabla, baja el
+comprobante y no la foto, no puede agregar a nadie, y el envío sin la hora se
+rechaza.
+
+#### Los teléfonos de Costa Rica, de 8 números
+
+Pedido del dueño (28/11/2026): «que los números de teléfono nacionales sean de
+8 números». En el formulario del Metropolitano, un teléfono de Costa Rica
+tiene que tener exactamente 8 números, si no, no avanza y lo dice: el de la
+persona cuando su código es +506 (el de Costa Rica, que es el que se supone si
+no elige otro), y el de la persona responsable y el de emergencia de quien es
+de Costa Rica. Si el número trae «+» delante manda el código que trae: con
++506, 8 números después; con otro código no se cuenta. Es una cortesía del
+formulario (la base sigue pidiendo al menos 7 números): no cambia lo ya
+inscrito. `verificar-metropolitano.js` prueba que 7 números no pasan; se
+rompió a propósito la regla, y saltó.
+
+Desde la migración `metropolitano_cedula_telefono` **también la base lo exige**
+(`interno.metropolitano_tel_cr_mal()`, en `metropolitano_persona()`): el
+teléfono que viene con +506, y el del responsable y el de emergencia de quien
+es de Costa Rica. Y **la cédula de Costa Rica tiene 9 números (1-2345-6789) y
+el DIMEX, 11 o 12**, en el formulario y en la base (para quien no es de los
+roles simples). Los acompañantes que se anotan en el hospedaje no dan
+teléfono, así que no les toca. Probada en una transacción deshecha: la cédula
+de 8, el DIMEX de 9 y los teléfonos de 7 se rechazan; el número extranjero
+pasa.
+
+#### Mejoras del 28/11: lo pendiente, el visto bueno de tesorería y los datos de quien solo parquea
+
+- **Al aceptar con algo pendiente se le avisa a quien mandó la inscripción**:
+  `metropolitano-inscritos.html`, después de `metropolitano_aceptar`, llama a
+  `metropolitano-correo` con la acción nueva `pendientes` (solo
+  administración, con los dos pasos). El correo (`correoPendientes()` de
+  correo.ts) dice que la inscripción ya sale en la lista, qué le falta a cada
+  persona aceptada (lo marcado y el pago si no está verificado, el mismo
+  cálculo que la lista) y trae el botón «Completar mi inscripción» con su
+  enlace secreto. Sin nada pendiente no se manda.
+- **El visto bueno de tesorería se ve en inscritos**: la columna de revisión
+  dice «✓ Tesorería: visto bueno · nota» (o la nota sola, sin visto bueno), y
+  la ficha trae la fecha del visto bueno y la fecha y la hora del depósito.
+- **La casilla de los datos de quien solo compra el parqueo** ya no habla del
+  ID FIDE: dice que su nombre, su teléfono, su correo y las placas se usan para
+  apartar su espacio, dejarlo entrar los días que pagó y avisarle lo necesario.
+
+`verificar-metropolitano.js` lo cubre: el correo de lo pendiente (y que sin
+nada no sale), el aviso al aceptar, el visto bueno en la fila, la cédula de 8
+números y el texto de los datos de quien solo parquea. Se rompieron a
+propósito el aviso, el visto bueno y la cédula, y saltaron.
+
+#### El recordatorio de lo pendiente y la misma persona dos veces
+
+Más pedidos del dueño del 28/11/2026, para el seguimiento de diciembre:
+
+- **El recordatorio de lo pendiente**: a quien se le avisó (a mano, desde
+  inscritos) que su inscripción quedó aceptada con algo pendiente, si a los 3
+  días sigue faltando, le vuelve a llegar el aviso solo, con «Recordatorio:» en
+  el asunto, **hasta 3 veces y solo antes del 26 de diciembre**. Columnas en la
+  fila de quien mandó el envío: `pendientes_aviso_en` (el último aviso; el
+  aviso a mano la pone y deja `pendientes_recordatorios` en cero) y
+  `pendientes_recordatorios`. `metropolitano_pendientes_tomar()` toma los que
+  tocan en un solo update (como los otros avisos; solo la llama la Edge
+  Function con la clave de servicio) y `metropolitano-correo` los manda en su
+  vuelta de cada 10 minutos. Si ya no falta nada, no sale.
+- **Filtros de seguimiento en inscritos** («Seguimiento»): aceptadas con algo
+  pendiente; con pago y sin visto bueno de tesorería; pago por revisar hace
+  más de 3 días.
+- **WhatsApp con un toque** en la ficha: a la persona, a su responsable y a su
+  contacto de emergencia (`wa.me`, con el +506 si el número no trae código;
+  avisa que se abre en otra pestaña).
+- **La misma persona dos veces**: `metropolitano_inscribir()` compara el
+  documento sin guiones ni espacios (con la nacionalidad) y dice con qué
+  inscripción choca («ya hay una inscripción con el documento … (MET-0045)»), o
+  que está dos veces en el mismo envío. El índice único
+  `metropolitano_un_documento_normal` compara igual (reemplazó a
+  `metropolitano_un_documento`, que comparaba el texto tal cual y dejaba pasar
+  «1-1111-1111» y «111111111»), para que dos envíos a la vez tampoco pasen.
+- **Accesibilidad**: un barrido en el navegador por los cuatro modos del
+  formulario (una persona, árbitro con comidas, grupo y solo el parqueo) no
+  encontró controles visibles sin nombre (solo el de la cámara, que está
+  escondido del lector a propósito: lo reemplaza su botón); las casillas y
+  preguntas nuevas van con su `fieldset`/`legend` o su etiqueta.
+
+`verificar-metropolitano.js`: el recordatorio en el asunto, los tres filtros y
+el WhatsApp de la ficha (se rompieron a propósito el filtro de los pagos viejos
+y el WhatsApp, y saltaron). La migración se probó en una transacción deshecha:
+el documento escrito distinto choca con su inscripción, el repetido en un grupo
+se rechaza y el recordatorio se toma una sola vez.
+
+#### El correo del día antes, el certificado y la encuesta
+
+Pedidos del dueño (28/11/2026): un correo de «nos vemos mañana», un
+certificado de participación y una encuesta de satisfacción.
+
+- **El correo del día antes**: desde el **24 de diciembre a las 8:00** hasta que
+  empieza el torneo, a quien mandó cada envío activo (sin el pago rechazado):
+  la primera ronda de cada torneo de cada persona con su día y su hora, su
+  hospedaje, su parqueo (placas y días) y lo que hay que llevar (el gafete,
+  llegar con tiempo por el tiempo de espera de las bases, la ropa de cama, la
+  placa en la entrada del parqueo). `metropolitano_previo_tomar()` decide
+  cuándo y marca `previo_enviado_en` (de a 20); `metropolitano-correo` lo
+  manda en su vuelta de cada 10 minutos (`correoPrevio()` de correo.ts). **El
+  horario es una sola copia**: el de `js/metropolitano-reglas.js` (`HORARIOS`);
+  la Edge Function no puede leer `js/`, así que
+  `herramientas/metropolitano-horarios-ts.js` lo copia a
+  `_compartido/metropolitano-horarios.ts` (no se edita a mano;
+  `verificar-metropolitano.js` lo vuelve a armar y lo compara). Si cambia el
+  horario, se corre ese script.
+- **El certificado de participación**: desde el **30 de diciembre**, en «Mi
+  inscripción», cada jugador con el pago verificado (o sin costo) tiene
+  «Certificado de participación (PDF)». Lo dibuja `js/metropolitano-certificado.js`
+  cada vez que se baja (no se guarda): su nombre, sus torneos, el torneo y la
+  sede, el logo de Ajedrez Integral al pie y la marca de agua
+  (`TablaImagen.marcar`); el PDF, `ReportePDF.deImagen`, como el diploma del
+  Centroamericano (que no sirve tal cual: depende de los datos de
+  chess-results y de la configuración de su página).
+- **La encuesta**: desde el 30 de diciembre, en «Mi inscripción» (el enlace
+  secreto del envío): la organización (obligatoria), la sede, el arbitraje,
+  los horarios, el hospedaje y la alimentación (si los usó), de 1 a 5, si
+  volvería y un comentario. Una respuesta por envío (`metropolitano_encuesta`,
+  sin acceso directo: la escriben `metropolitano_encuesta_responder()`, que
+  valida el enlace y cada respuesta, y se puede cambiar hasta el 15 de enero, y
+  la lee `metropolitano_encuesta_mia()`). La invitación sale sola el **30 de
+  diciembre desde las 18:00** (`metropolitano_encuesta_tomar()`,
+  `correoEncuesta()`), con el botón que abre la encuesta y la mención del
+  certificado. Administración ve los promedios, cuántos volverían y los
+  comentarios en `metropolitano-inscritos.html` («Encuesta de satisfacción»,
+  `metropolitano_encuesta_resultados()`).
+
+`verificar-metropolitano.js`: el horario generado igual al de las reglas, el
+correo del día antes (primera ronda con su día, hospedaje, parqueo, qué
+llevar), el de la encuesta, y «Mi inscripción» el 30 de diciembre (el
+certificado baja un PDF; la encuesta pide la organización y se manda con el
+enlace) y antes del 30 (sin certificado ni encuesta). El reloj de Playwright es
+del contexto entero, así que esas pruebas van en su propio contexto (si no,
+corre la fecha de las pruebas que siguen). Se rompieron a propósito la fecha
+del certificado y el hospedaje del correo, y saltaron. La migración se probó en
+una transacción deshecha (responder, cambiar la respuesta, los resultados).
+
+#### El invitado elige sus comidas
+
+Pedidos del dueño (28/11/2026): «que a todos los titulados que las bases dicen
+que son invitados automáticamente les salga en 0; igual en la alimentación,
+decirle que no debe pagarla pero que sí debe seleccionar las que va a
+requerir», y «si el titulado elige hospedaje se le dan las 3 comidas; si elige
+sin hospedaje, solo el almuerzo y la cena».
+
+- **Quiénes son invitados**: las bases (punto 10.b, «Condiciones para Grandes
+  Maestros») dicen GM, IM y WGM, que es `R.TITULOS_GRATIS`. No cambió la lista.
+  Su inscripción y su parqueo ya iban en 0; la alimentación también, y ahora
+  **la elige**.
+- **En la tarjeta del invitado** vuelve la caja «Alimentación» (sin la pregunta
+  del hospedaje de los demás, que el invitado responde en su propia caja) con
+  el aviso «Como invitado, la alimentación no la paga» y la pregunta de
+  siempre, que responde y marca día por día (y el plato, si hay menú). Con
+  hospedaje se le ofrecen el desayuno, el almuerzo y la cena; **sin hospedaje,
+  solo el almuerzo y la cena**: el desayuno no aparece y el aviso lo dice (se
+  esconde como el almuerzo del árbitro, con `comidaFuera()`). El total sigue en
+  cero (`precio()` recibe sus comidas vacías) y el resumen dice «Sin costo, la
+  da la organización · …» con lo que marcó.
+- **La base**: con «sí» el invitado tiene que marcar algo, sin hospedaje no
+  puede apartar desayunos, y sus comidas se guardan con su menú y sus días como
+  las de cualquiera, con `comidas_usd = 0` y sin sumarse al monto. La
+  logística cuenta sus comidas por lo que marcó; el invitado de antes, sin
+  comidas marcadas, se sigue contando todos los días de su estadía. El correo
+  lista sus comidas «sin costo» y sin «la organización confirma el costo».
+
+`verificar-metropolitano.js`: el GM de afuera ve el aviso, marca dos cenas y se
+mandan; el IM que no se hospeda ve el almuerzo y la cena pero no el desayuno, y
+manda su almuerzo; el correo del invitado con comidas. Se rompió a propósito el
+desayuno del invitado sin hospedaje (quedaba a la vista), y saltó. La migración
+se probó en transacciones deshechas: el GM con comidas queda en 0 con sus
+comidas y su dieta, con «sí» y nada marcado se rechaza, y sin hospedaje el
+desayuno se rechaza y el almuerzo pasa.
 
 ## La inscripción configurable por evento
 
@@ -2680,3 +4143,105 @@ las bases las firma la coordinadora del proyecto). Verificador:
   el encabezado usa dos azules más oscuros; los contrastes medidos están en la
   cabecera del archivo.
 - El formulario no tiene fecha de cierre: se cierra en `formularios.html`.
+
+#### La licencia de un torneo
+
+Pedido del dueño (1/12/2026): «identificar si la persona tiene la licencia
+activa; si no la tiene, debe pagar 5 mil colones adicionales que equivale a la
+licencia de 1 solo torneo». El **«Procedimiento para el cobro de licencias a
+los jugadores» de la FCA** (Junta Directiva, acta 262, 3/3/2025; en
+fcacostarica.com, «Procedimientos») lo respalda: la licencia federativa es
+obligatoria en los campeonatos oficiales y en los torneos valederos para Elo
+(art. 4.1), el organizador no puede inscribir a quien no la tiene y responde
+solidariamente por su pago (4.2), la anual cuesta ₡13 000 (₡10 000 antes del
+15 de enero, art. 7) y vale del 1 de enero al 31 de diciembre (art. 8.a), y
+para **un único torneo hay una cuota de ₡5 000 netos** (art. 8.b). Lo que
+decidió el dueño:
+
+- **Solo se ofrece la de un torneo.** La anual de 2026 pagada ahora vencería
+  cinco días después del Metropolitano.
+- **Quién la paga:** quien **juega por Costa Rica** (federación CRC, o sin
+  federación y viene de Costa Rica) y la lista de la FCA no lo muestra activo
+  (ACTIVO = NO, o su ID FIDE no aparece). **Quien juega por Costa Rica sin ID
+  FIDE también la paga**: no hay cómo comprobarla.
+- **Quién no:** los titulados invitados (GM, IM, WGM, que no pagan nada) y los
+  **mayores de 65**, contados por año como el descuento senior (el reglamento
+  los exonera, art. 7.d; para el dueño basta la fecha de nacimiento, aunque no
+  hayan mandado el formulario a la FCA). Tampoco los de otra federación ni
+  quien no juega.
+- **No lleva IVA ni la bajan los códigos de descuento**: va aparte, después
+  del IVA, y en colones va exacta (₡5 000 = $10,87 a ₡460; el monto en colones
+  se ajusta como el del parqueo).
+
+**Una sola fuente, y la que cobra es la base.** La lista oficial de la FCA
+(ver «La licencia de la Federación» en juegos-y-torneos.md) se guarda en
+`interno.fca_licencias` (y su fecha en `interno.fca_lista`): la carga la Edge
+Function `licencia-fca` con `public.fca_licencias_cargar()` cada vez que baja
+una lista nueva, y una tarea de pg_cron («licencia-fca», cada hora) le pide que
+la sincronice. Una lista de menos de mil jugadores se rechaza (lista rota, no
+una federación vacía). Con esa tabla:
+
+- `metropolitano_inscribir()` decide por persona con
+  `interno.metropolitano_licencia_crc()` (sin lista cargada, a quien tiene ID
+  FIDE no se le cobra: no se adivina), suma `round(5000 / 460, 2)` a
+  `monto_usd` y 5000 exactos a `monto_crc` después del IVA, pide el
+  comprobante aunque lo demás sea gratis, y guarda `licencia_crc` y el estado
+  (`licencia_fca`: `con`, `sin`, `no_aparece`);
+- el **formulario** pregunta el estado con `fca_licencia_estado()` (la misma
+  tabla, así que la página y la base no se contradicen), lo cobra con
+  `MetropolitanoReglas.licenciaCrc()` (las mismas reglas) en su propia línea
+  del total («Licencia FCA de un torneo (₡5 000)») y lo dice debajo del ID
+  FIDE elegido: activa, «se suma la licencia de un torneo», «no aparece», o
+  que el invitado o el mayor de 65 no la paga. Quien no tiene ID FIDE ve el
+  aviso en la caja de «sin ID FIDE». **No deja mandar mientras no sabe**
+  (revisando o sin conexión): la base cobraría distinto que la página;
+- la **lista de inscritos** lee `licencia_fca` y `licencia_crc` de cada fila
+  (ya no llama a la Edge Function): el borde y la etiqueta, el filtro y «incluye
+  la licencia FCA de un torneo (₡5 000)» en el pago;
+- el **correo de confirmación** dice en «Licencia FCA» que el monto la incluye
+  y por qué.
+
+**El estado se pone al día, el cobro no.** Cada carga de la lista cambia
+`licencia_fca` de los inscritos; el cobro se decide al inscribirse. Si alguien
+paga la anualidad después (o la lista iba atrasada), tesorería le quita el
+cobro a mano.
+
+**Los ya inscritos (migración 20261201223348).** Se les sumó la licencia con
+las mismas reglas: el 1/12/2026 fueron MET-0053, 0054 y 0055 (sin la licencia
+activa) y MET-0082 y 0083 (sin ID FIDE); la que tenía el pago verificado
+(0055) volvió a «por revisar», y cada una lleva la nota. `licencia_avisar`
+deja el correo pendiente: `metropolitano_avisos_hay()` despierta a
+`metropolitano-correo`, que toma un envío a la vez con
+`metropolitano_licencia_aviso_tomar()` y manda `correoLicencia` (cuánto se
+sumó, el reglamento, y que pague por el mismo medio y responda con el
+comprobante, o con el de la anualidad si ya la tenía).
+
+**Reemplaza la revisión por ajedrezcostarica.com** de la migración
+20261201050554 (de otra sesión, que nunca llegó a `main`): leía la licencia
+en la Edge Function `metropolitano-correo`, jugador por jugador, y por eso
+`metropolitano_avisos_hay()` despertaba al correo cada 10 minutos sin que la
+función publicada supiera revisarla. Se quitaron sus funciones
+(`metropolitano_licencias_tomar`, `metropolitano_licencia_toca`) y se dejaron
+sus columnas, que ahora llena la carga de la lista.
+
+Lo prueban `verificar-licencia-fca.js` (las reglas en Node: quién paga y quién
+no, sin IVA, sin descuento y exacta en colones; la migración, la función, el
+formulario, la lista y el correo leídos del código) y `verificar-metropolitano.js`
+(la jugadora activa que no paga, la que no la tiene y ve el aviso y la línea
+del total, el IM que no la paga, el de otra federación, el sin ID FIDE de
+Costa Rica y el de Panamá, y la fila de la lista). `metropolitano_inscribir()`
+se probó en la base en una transacción deshecha con dos inscripciones iguales,
+una sin la licencia y otra con ella: $97,87 / ₡45 020 y $87,00 / ₡40 020,
+lo mismo que calcula la página. Se rompieron a propósito la regla del sin ID
+FIDE y el aviso del formulario, y saltaron.
+#### El contacto de la alimentación
+
+Pedido del dueño (1/12/2026): en la caja «Alimentación» del formulario va el
+contacto de la encargada, **Angie (8863-6822)**, con un enlace para llamarla
+(`tel:`) y otro para escribirle por WhatsApp (avisa que abre otra pestaña), y
+la aclaración de que lo que se marca **es para planificar**: dice cuántas
+comidas preparar y cuáles necesita cada persona, porque a algunas se las da la
+organización. Va fuera de la pregunta, así que lo ven todos los roles (también
+el invitado titulado y el árbitro). `verificar-metropolitano.js` lo revisa (el
+número de los dos enlaces y que en inglés no quede nada en español); se
+rompieron a propósito el número del WhatsApp y una traducción, y saltaron.

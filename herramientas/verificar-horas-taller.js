@@ -8,8 +8,9 @@
  *    vive SOLO en la base (taller_horas / interno.taller_horas_de).
  *  - Cualquiera se aprueba su práctica desde la consola: la tabla no puede
  *    tener política de escritura, y las funciones exigen permiso con coalesce.
- *  - Una sesión cuenta más de lo que dura (clase + grabación), y alguien
- *    «cumple» las 30 horas sin estar.
+ *  - La grabación repone más de lo que dura la sesión, y alguien «cumple» las
+ *    30 horas sin estar; o al revés, a quien se quedó en una sesión que se
+ *    alargó se le recorta a lo programado (el tiempo real en clase cuenta).
  *  - La barra o lo que le falta deja de decirse escrito, o el botón de subir la
  *    práctica no dice si está abierto.
  *
@@ -64,8 +65,15 @@ function pruebaBase() {
     /function\s+public\.taller_horas\([\s\S]{0,900}if\s+not\s+coalesce\(p_persona\s*=\s*\(select\s+auth\.uid\(\)\)\s+or\s+public\.soy_admin\(\)\s+or\s+public\.soy_profesor_de\(p_persona\),\s*false\)/i.test(sql));
   cierto("taller_practica_revisar() pide administrar o ser el profe de la clase, con coalesce",
     /function\s+public\.taller_practica_revisar[\s\S]{0,500}if\s+not\s+coalesce\(public\.soy_admin\(\)/i.test(sql));
-  cierto("una sesión en línea cuenta, como mucho, lo que dura (clase + grabación)",
-    /else\s+least\(c\.duracion_min,\s*c\.m_clase\s*\+\s*c\.m_video\)/i.test(sql));
+  // Vale la ÚLTIMA definición de interno.taller_horas_de (las viejas siguen en
+  // sus migraciones). Desde el 27/11/2026 el tiempo real en clase cuenta entero
+  // aunque la sesión se alargue; la grabación solo repone hasta lo programado.
+  const defs = sql.split(/create\s+or\s+replace\s+function\s+interno\.taller_horas_de\(/i);
+  const ultima = defs.length > 1 ? defs[defs.length - 1].split("$function$;")[0] : "";
+  cierto("una sesión en línea cuenta el tiempo real en clase, y la grabación repone solo hasta lo programado",
+    /else\s+greatest\(c\.m_clase,\s*least\(c\.duracion_min,\s*c\.m_clase\s*\+\s*c\.m_video\)\)/i.test(ultima));
+  cierto("el tiempo en clase no se recorta a lo programado",
+    /floor\(coalesce\(e\.minutos,\s*0\)\)::integer\s+as\s+m_clase/i.test(ultima));
   cierto("la presencial cuenta solo con la práctica aprobada",
     /when\s+c\.modalidad\s*=\s*'presencial'\s+then\s+case\s+when\s+c\.practica\s*=\s*'aprobada'\s+then\s+c\.duracion_min\s+else\s+0\s+end/i.test(sql));
   ["taller_horas(uuid)", "asesores_horas(text)", "taller_practica_enviar(uuid, text[], text)", "taller_practica_revisar(uuid, boolean, text)"].forEach((f) => {
@@ -192,7 +200,11 @@ async function pruebaNavegador() {
   console.log("\n=== Lo que dice la base manda ===");
   await pintar(filas().map((f) => Object.assign({}, f, { min_contados: f.duracion_min + 30 })));
   const lleno = await page.evaluate(() => document.getElementById("horas-taller").innerText.replace(/\s+/g, " "));
-  cierto("una sesión no cuenta más de lo que dura, y con todo completo dice que cumplió", /Llevas 23 h de 23 h\./.test(lleno) && /✓ Cumpliste las 23 h del taller\./.test(lleno), lleno.slice(0, 200));
+  cierto("una sesión alargada cuenta lo que dice la base (más de lo programado), y con todo completo dice que cumplió",
+    /Llevas 25 h 30 min de 23 h\./.test(lleno) && /✓ Cumpliste las 23 h del taller\./.test(lleno), lleno.slice(0, 200));
+  const alargada = await page.evaluate(() => document.querySelector('li[data-sesion="h1"]').innerText.replace(/\s+/g, " "));
+  cierto("la sesión alargada dice lo que contó, de cuánto estaba programada y que se alargó",
+    /4 h 30 min \(programada de 4 h\)/.test(alargada) && /se alargó/.test(alargada), alargada);
   igual("sin filas no se pinta nada", await pintar([]), false);
   igual("y queda escondida", await vis("#horas-taller"), false);
 

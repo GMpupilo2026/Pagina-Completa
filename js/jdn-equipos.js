@@ -112,13 +112,15 @@
         const filas = gruposTocados.flatMap(filasDe);
         for (const f of filas) planes.set(f.identificacion, f);
         pintar();
-        if (!filas.length) return;
+        if (!filas.length) return true;
         const { error } = await sb.from("jdn_equipos_plan").upsert(filas, { onConflict: "owner_id,identificacion" });
         if (error) {
             Avisos.avisar("No se pudo guardar el ajuste: " + (error.message || error) + ". Vuelve a intentarlo.", { tipo: "error" });
             await leerPlanes();
             pintar();
+            return false;
         }
+        return true;
     }
 
     /* Mueve a un jugador dentro de su grupo o a otro grupo y guarda los dos. */
@@ -153,9 +155,10 @@
             tocados.push(D);
         }
         G.equipos = G.equipos.filter((e) => e.length);
-        await guardar(tocados);
+        const ok = await guardar(tocados);
         const foco = document.querySelector(`[data-ced="${CSS.escape(j.identificacion)}"] select`);
         if (foco) foco.focus();
+        return ok;
     }
 
     async function volverAutomatico(G) {
@@ -170,15 +173,29 @@
     }
 
     /* ---- Pintar ---- */
+    /* Un renglón por año, para decidir de un vistazo:
+         2025: San José
+         2026: Turrialba · pase cantonal
+         2027: Escazú · INSCRITO · Activo (7 torneos)
+       «No jugó» si ese año no jugó. En 2027, INSCRITO si ya lo está, y si
+       juega: Activo con cuántos torneos lleva esta temporada en chess-results
+       (jdn_actividad, los de 2026) o Inactivo si ninguno. Lo de cada torneo
+       está en su ficha (se abre con el nombre). */
     function detalle(j) {
-        const partes = [];
-        partes.push(j.oficial ? "Oficial 2027" : "Posible");
-        if (j.equipo_2026 && j.comite_2026) partes.push(`Equipo ${j.equipo_2026} de ${j.comite_2026} en 2026`);
-        else if (j.comite_2026) partes.push(`${j.comite_2026} en 2026`);
-        else if (j.comite_2025) partes.push(`${j.comite_2025} en 2025`);
-        for (const [anio, est] of [["2025", j.estado_2025], ["2026", j.estado_2026]]) if (ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est)) partes.push(`${ESTADO_CORTO[est]} en ${anio}`);
-        if (j.cambia) partes.push("cambia de comité");
-        return partes.join(" · ");
+        const el = ctx.el;
+        const traslado = (est) => (ESTADO_CORTO[est] && /PASE|CONVOCATORIA/.test(est) ? " · " + ESTADO_CORTO[est] : "");
+        const renglon = (anio, ...partes) => el("span", { class: "block" }, el("span", { class: "font-semibold text-brand-700 dark:text-brand-200" }, anio + ": "), ...partes);
+        const anio = (a, comite, est) => renglon(a, comite ? comite + traslado(est) : "No jugó");
+        const torneos = j.actividad ? j.actividad.torneos : 0;
+        const actividad = torneos
+            ? el("span", { class: "font-semibold" }, ` · Activo (${torneos} torneo${torneos === 1 ? "" : "s"})`)
+            : el("span", {}, " · Inactivo");
+        actividad.title = "Torneos de esta temporada (2026) en chess-results";
+        const r2027 = j.oficial
+            ? renglon("2027", j.comite_2027 + " · ", el("strong", { class: "text-brand-800 dark:text-white" }, "INSCRITO"), traslado(j.estado_2027), actividad)
+            : renglon("2027", "Sin inscribir", actividad);
+        return el("span", { class: "block text-xs text-brand-500 dark:text-brand-300 mt-0.5" },
+            anio("2025", j.comite_2025, j.estado_2025), anio("2026", j.comite_2026, j.estado_2026), r2027);
     }
 
     function elos(j) {
@@ -190,6 +207,13 @@
         const c = el("span", {});
         cuentas.forEach((a, i) => { c.append(i ? " · " : " · ", a); });
         return el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, s, c);
+    }
+
+    // Todos los comités que aparecen en algún año (los míos primero).
+    function comitesTodos() {
+        const todos = new Set();
+        for (const j of jugadores) for (const c of j.comites) todos.add(c);
+        return [...todos].sort((a, b) => (ctx.misComites.includes(b) - ctx.misComites.includes(a)) || a.localeCompare(b, "es"));
     }
 
     function selectorMover(j, G, dondeEsta) {
@@ -204,6 +228,10 @@
         sel.append(el("option", { value: "r" }, "Pasar a " + RAMAS[otraRama].toLowerCase()));
         if (j.natural && G.categoria === j.natural && subeA(j.natural)) sel.append(el("option", { value: "c" + subeA(j.natural) }, `Subir a ${subeA(j.natural)}`));
         if (j.natural && G.categoria !== j.natural) sel.append(el("option", { value: "c" + j.natural }, `Volver a ${j.natural} (su edad)`));
+        // Quien ya se sabe que se pasó a otro comité: se lleva allá, con su
+        // categoría y su rama, y queda guardado como cualquier ajuste.
+        const otros = comitesTodos().filter((c) => c !== G.comite);
+        if (otros.length) sel.append(el("optgroup", { label: "Pasar a otro comité" }, ...otros.map((c) => el("option", { value: "m" + c }, "Pasar a " + c))));
         sel.addEventListener("change", () => {
             const v = sel.value;
             if (!v) return;
@@ -212,6 +240,7 @@
             else if (v === "f") mover(j, { tipo: "fuera" });
             else if (v === "r") mover(j, { tipo: "grupo", rama: otraRama });
             else if (v[0] === "c") mover(j, { tipo: "grupo", categoria: v.slice(1) });
+            else if (v[0] === "m") mover(j, { tipo: "grupo", comite: v.slice(1) }).then((ok) => ok && Avisos.avisar(`${j.nombre} pasó a ${v.slice(1)}. Para verlo allá, elige ese comité.`));
         });
         return sel;
     }
@@ -222,16 +251,16 @@
         const cab = el("div", { class: "flex items-start gap-2" });
         if (tablero) cab.append(el("span", { class: "font-bold text-brand-800 dark:text-white tabular-nums w-7 shrink-0" }, "T" + tablero));
         const cuerpo = el("div", { class: "flex-1 min-w-0" },
-            // El nombre lleva a su ficha en «Resultados JDN» (o, si no se le
-            // encontró ahí, a su historial estudiantil); debajo, lo que jugó en
-            // los JDN del último ciclo. Lo arma js/jdn-proyeccion.js.
-            (j.fichaJdn || j.historial)
+            // El nombre abre su ficha (js/jdn-ficha-jugador.js: todos sus
+            // torneos de 2026); sin ella, lleva a su ficha en «Resultados JDN»
+            // o a su historial estudiantil. Debajo, lo que jugó en los JDN del
+            // último ciclo. Lo arma js/jdn-proyeccion.js.
+            window.JdnFicha ? JdnFicha.boton(j, "font-semibold text-brand-800 dark:text-white")
+            : (j.fichaJdn || j.historial)
                 ? el("a", { href: j.fichaJdn || j.historial, class: "font-semibold text-brand-800 dark:text-white underline underline-offset-2 hover:no-underline", title: j.fichaJdn ? "Su ficha en Resultados JDN" : "Su historial en los torneos estudiantiles" }, j.nombre)
                 : el("span", { class: "font-semibold text-brand-800 dark:text-white" }, j.nombre),
-            el("span", { class: "block text-xs text-brand-500 dark:text-brand-300" }, detalle(j)),
-            elos(j),
-            ...(j.jdn2026 && j.jdn2026.length ? j.jdn2026 : (j.jdn2025 || [])).map((t) => el("span", { class: "block text-xs text-brand-700 dark:text-brand-200" }, t)),
-            j.resumenHistorial ? el("span", { class: "block text-xs text-brand-600 dark:text-brand-300" }, "Estudiantiles · " + j.resumenHistorial) : null);
+            detalle(j),
+            elos(j));
         cab.append(cuerpo);
         if (tablero) {
             const btn = (txt, paso, etiqueta, apagado) => {
@@ -311,7 +340,14 @@
             el("div", { class: "overflow-x-auto mt-2 bg-white dark:bg-brand-900 rounded-2xl shadow-md" }, t));
     }
 
+    // Cada vez que cambia lo que se mira, también los análisis de ese grupo
+    // (js/jdn-analisis.js).
     function pintar() {
+        pintarEquipos();
+        if (window.JdnAnalisis) JdnAnalisis.pintarGrupo();
+    }
+
+    function pintarEquipos() {
         const grupos = armar();
         const sel = $("eq-comite");
         const actual = sel.value;
@@ -357,10 +393,13 @@
             j.elo_nacional || "", j.fide_id ? { texto: j.fide_id } : "", j.titulo || "", j.fide_estandar || "", j.fide_rapido || "", j.fide_blitz || "",
             j.comite_2026 || "", j.equipo_2026 || "", traslado(j), j.cambia ? "Sí" : "No", j.lichess || "", j.chesscom || "",
             j.resumenHistorial || "", j.historial ? new URL(j.historial, location.href).href : "",
-            (j.jdn2025 || []).join(" | "), (j.jdn2026 || []).join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : ""];
+            (j.jdn2025 || []).join(" | "), (j.jdn2026 || []).join(" | "), j.fichaJdn ? new URL(j.fichaJdn, location.href).href : "",
+            j.actividad ? j.actividad.torneos : 0, j.actividad ? j.actividad.partidas : 0, j.actividad && j.actividad.partidas ? Math.round(100 * j.actividad.puntos / j.actividad.partidas) : "",
+            j.actividad && j.actividad.eloRivales ? j.actividad.eloRivales : ""];
         const cabDatos = ["Jugador", "Cédula", "Situación", "Elo nacional", "Código FIDE", "Título", "FIDE estándar", "FIDE rápido", "FIDE blitz",
             "Comité 2026", "Equipo 2026", "Pase o no convocatoria", "Cambia de comité", "Lichess", "Chess.com", "Torneos estudiantiles 2026", "Historial",
-            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN"];
+            "JDN 2025 (eliminatoria y final 2024)", "JDN 2026 (eliminatoria 2025 y final 2026)", "Ficha en Resultados JDN",
+            "Torneos 2026", "Partidas 2026", "% 2026", "Elo medio de los rivales 2026"];
         const ranking = [], equipos = [], individuales = [];
         for (const G of grupos) {
             G.equipos.forEach((e, i) => {

@@ -39,10 +39,21 @@
                 <h1 id="titulo">Organización del Metropolitano 2026</h1>
                 <p class="mo-sub">Todo lo que tiene que estar listo antes del primer reloj. Marca cada tarea cuando se cumpla: queda anotado quién la marcó y cuándo, y lo ve todo el equipo.</p>
                 <p id="quien-soy" class="mo-sub text-sm"></p>
+                <p class="mo-sub text-sm"><a href="metropolitano-guarda.html" class="underline underline-offset-2 font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🛍️</span> Guarda de dispositivos en la entrada de la sala →</a> <span aria-hidden="true">·</span> <a href="metropolitano-parqueo.html" class="underline underline-offset-2 font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🚗</span> Acceso vehicular en el portón del parqueo →</a></p>
                 <div id="cifras" class="mo-cifras" aria-live="polite"></div>
                 <div class="mo-avance" role="progressbar" aria-label="Avance total" aria-valuemin="0" aria-valuemax="100" id="barra"><i></i></div>
+                <p id="ritmo" class="mo-ritmo" aria-live="polite"></p>
             </div>
         </section>
+
+        <div class="mo-vistas">
+            <div class="mo-ancho mo-fila" role="group" aria-label="Qué ver">
+                <button type="button" class="mo-vista" data-vista="checklist" aria-pressed="true" aria-controls="vista-checklist">Checklist</button>
+                <button type="button" class="mo-vista" data-vista="agenda" aria-pressed="false" aria-controls="vista-agenda">Agenda de los días del torneo</button>
+            </div>
+        </div>
+
+        <div id="vista-checklist">
 
         <div class="mo-controles">
             <div class="mo-ancho">
@@ -52,6 +63,8 @@
                     <button type="button" data-filtro="libres" aria-pressed="false" class="filtro">Sin responsable</button>
                     <button type="button" data-filtro="urgentes" aria-pressed="false" class="filtro">Urgentes (7 días)</button>
                     <button type="button" data-filtro="pendientes" aria-pressed="false" class="filtro">Pendientes</button>
+                    <button type="button" data-filtro="esperando" aria-pressed="false" class="filtro">Esperando respuesta</button>
+                    <button type="button" data-filtro="bloqueadas" aria-pressed="false" class="filtro">Bloqueadas</button>
                     <button type="button" data-filtro="hechas" aria-pressed="false" class="filtro">Hechas</button>
                 </div>
                 <div class="mo-campos">
@@ -62,6 +75,7 @@
                 </div>
                 <div class="mo-fila">
                     <button type="button" id="nueva" aria-expanded="false" aria-controls="form-nueva" class="mo-primario hidden">+ Agregar una tarea</button>
+                    <button type="button" id="pdf-checklist" class="mo-enlace">Bajar la checklist en PDF</button>
                     <p id="estado" class="mo-estado" role="status" aria-live="polite"></p>
                 </div>
                 <form id="form-nueva" class="mo-form mo-panel p-4 hidden"></form>
@@ -75,12 +89,23 @@
                     <div id="lista"></div>
                 </div>
                 <aside>
+                    <section id="inscritos" class="mo-panel" aria-labelledby="inscritos-titulo">
+                        <h2 id="inscritos-titulo">Inscritos</h2>
+                        <p class="mo-persona-dato mb-2">Jugadores que pagan en cada torneo (los GM, IM y WGM juegan gratis) contra los que hacen falta para cubrir sus premios con las inscripciones.</p>
+                        <ul id="inscritos-torneos"></ul>
+                        <p id="inscritos-enlace" class="hidden mt-2"><a href="metropolitano-inscritos.html" class="mo-enlace">Ver la lista de inscritos →</a></p>
+                    </section>
+                    <section id="presupuesto" class="mo-panel" aria-labelledby="presupuesto-titulo">
+                        <h2 id="presupuesto-titulo">Presupuesto</h2>
+                        <p class="mo-persona-dato mb-2">Lo estimado y lo real de cada tarea, en colones. Los pone quien coordina o el responsable de la tarea, con «Montos».</p>
+                        <div id="presupuesto-cuerpo"></div>
+                    </section>
                     <section class="mo-panel" aria-labelledby="equipo-titulo">
                         <h2 id="equipo-titulo">El equipo</h2>
                         <ul id="equipo"></ul>
                         <form id="form-equipo" class="hidden">
                             <label for="buscar-persona">Agregar a alguien del equipo</label>
-                            <input id="buscar-persona" type="search" autocomplete="off" placeholder="Nombre de la profesora o el profesor" class="mo-caja">
+                            <input id="buscar-persona" type="search" autocomplete="off" placeholder="Nombre o correo de la persona (profesor, voluntario…)" class="mo-caja">
                             <ul id="encontrados" aria-label="Cuentas encontradas"></ul>
                         </form>
                     </section>
@@ -100,11 +125,35 @@
                             <button type="submit" class="mo-primario">Crear el enlace</button>
                         </form>
                     </section>
+                    <section id="plantillas" class="mo-panel hidden" aria-labelledby="plantillas-titulo">
+                        <h2 id="plantillas-titulo">Plantilla para el próximo año</h2>
+                        <p class="mo-persona-dato mb-2">Guarda la checklist y la agenda tal como están, con cada fecha contada en días antes de la ronda 1. El año que viene se parte de ahí en lugar de empezar de cero.</p>
+                        <ul id="plantillas-lista"></ul>
+                        <form id="form-plantilla" class="mo-form">
+                            <label class="mo-campo" for="plantilla-nombre"><span>Nombre de la plantilla</span>
+                                <input id="plantilla-nombre" class="mo-caja" maxlength="80" minlength="3" required value="Metropolitano 2026"></label>
+                            <button type="submit" class="mo-primario">Guardar como plantilla</button>
+                        </form>
+                    </section>
                     <section class="mo-panel" aria-labelledby="actividad-titulo">
                         <h2 id="actividad-titulo">Lo último que se hizo</h2>
                         <ol id="actividad"></ol>
                     </section>
                 </aside>
+            </div>
+        </div>
+        </div>
+
+        <div id="vista-agenda" class="hidden">
+            <div class="mo-ancho mo-agenda">
+                <div class="mo-fila mo-agenda-cabeza">
+                    <h2 id="agenda-titulo">Agenda de los días del torneo</h2>
+                    <button type="button" id="pdf-agenda" class="mo-enlace">Bajar la agenda en PDF</button>
+                </div>
+                <p class="mo-persona-dato">Del montaje (22 de diciembre) a la entrega del Estadio (4 de enero), hora por hora: qué pasa, dónde, quién del equipo se encarga y qué voluntarios están en ese turno.</p>
+                <button type="button" id="agenda-nueva" aria-expanded="false" aria-controls="form-agenda-nueva" class="mo-primario hidden">+ Agregar a la agenda</button>
+                <div id="form-agenda-nueva" class="mo-panel p-4 hidden"></div>
+                <div id="agenda-lista"></div>
             </div>
         </div>
     </div>
@@ -119,6 +168,11 @@
     <script src="js/avisos.js"></script>
     <script src="js/hora-cr.js"></script>
     
+    <script src="js/adjuntos.js"></script>
+    <script src="js/metropolitano-reglas.js"></script>
+    <script src="js/marca-agua.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/metropolitano-checklist.js"></script>
     <script src="js/metropolitano-organizacion.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>

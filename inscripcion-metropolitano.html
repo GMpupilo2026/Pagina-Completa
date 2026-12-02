@@ -110,7 +110,7 @@
 
                 <!-- Los pasos: lo de cada uno lleva data-paso; el resto se esconde con CSS
                      (.metro-pasos[data-paso-actual]). «Ver todo en una página» los junta. -->
-                <nav id="pasos" aria-label="Pasos de la inscripción" class="space-y-2">
+                <nav id="pasos" data-no-parqueo aria-label="Pasos de la inscripción" class="space-y-2">
                     <ol id="pasos-lista" class="metro-solo-pasos grid grid-cols-4 gap-1 text-center text-xs font-semibold"></ol>
                     <div class="metro-solo-pasos metro-avance" aria-hidden="true"><span id="pasos-avance"></span></div>
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -126,20 +126,26 @@
                 </div>
 
                 <div data-paso="1" class="text-sm text-brand-700 dark:text-brand-200 space-y-2">
-                    <p>Ten a mano una <strong>foto tamaño pasaporte</strong> de cada persona (o tómala aquí con la cámara) y el <strong>comprobante de pago</strong>. El ID FIDE se busca solo con el nombre. Lee las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> o <a class="underline font-semibold" href="metropolitano-2026.html" data-visor="Toda la información del torneo">toda la información del torneo</a>: calendario, premios y costos.</p>
+                    <!-- Quien compra solo el parqueo (lo pidió el dueño, 28/11/2026): directo, en una sola página. -->
+                    <p data-solo-parqueo><strong>Compra tu espacio de parqueo en el Estadio Nacional</strong>: tu nombre, tu teléfono, tu correo, los días que lo usas y las placas. Pagas y el espacio queda apartado esos días cuando la organización verifica el pago.</p>
+                    <p data-no-parqueo>Ten a mano una <strong>foto tamaño pasaporte</strong> de cada persona (o tómala aquí con la cámara) y el <strong>comprobante de pago</strong>. El ID FIDE se busca solo con el nombre. Lee las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> o <a class="underline font-semibold" href="metropolitano-2026.html" data-visor="Toda la información del torneo">toda la información del torneo</a>: calendario, premios y costos.</p>
                     <p id="aviso-plazo" class="font-semibold text-accent-700 dark:text-accent-400"></p>
                     <p class="text-xs text-brand-500 dark:text-brand-300">Los campos con <span class="text-red-700 dark:text-red-400">*</span> son obligatorios. Lo que llenas se guarda en este aparato mientras tanto, por si se cierra la página (sin las fotos ni el comprobante), y se borra al mandar la inscripción.</p>
                 </div>
 
                 <fieldset data-paso="1" class="space-y-3">
                     <legend class="metro-titulo">¿Cómo te inscribes?</legend>
-                    <div class="grid sm:grid-cols-2 gap-3">
+                    <!-- Agregar personas a un grupo ya enviado (#agregar=<token>, desde «Mi inscripción»; pedido del dueño, 29/11/2026). -->
+                    <p id="aviso-agregar" class="hidden text-sm font-semibold rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3" role="status"></p>
+                    <div id="modo-opciones" class="grid sm:grid-cols-2 gap-3">
                         <label class="metro-opcion"><input type="radio" name="modo" value="individual" checked class="mt-1 h-5 w-5"><span><span class="font-semibold block">Una persona</span><span class="text-sm text-brand-600 dark:text-brand-300">Me inscribo yo, o inscribo a mi hija o hijo.</span></span></label>
-                        <label class="metro-opcion"><input type="radio" name="modo" value="grupo" class="mt-1 h-5 w-5"><span><span class="font-semibold block">Un grupo o delegación</span><span class="text-sm text-brand-600 dark:text-brand-300">Soy delegado e inscribo a varias personas (club, colegio, academia o país) en un solo formulario y un solo pago.</span></span></label>
+                        <label class="metro-opcion"><input type="radio" name="modo" value="grupo" class="mt-1 h-5 w-5"><span><span class="font-semibold block">Un grupo, delegación o familia</span><span class="text-sm text-brand-600 dark:text-brand-300">Soy delegado o encargado e inscribo a varias personas (mis hijos o mi familia, un club, colegio, academia o país) en un solo formulario y un solo pago.</span></span></label>
+                        <!-- Solo si administración ofrece el parqueo y queda algún día con espacio. -->
+                        <label id="opcion-solo-parqueo" class="metro-opcion hidden"><input type="radio" name="modo" value="parqueo" class="mt-1 h-5 w-5"><span><span class="font-semibold block"><span aria-hidden="true">🚗 </span>Solo el parqueo</span><span class="text-sm text-brand-600 dark:text-brand-300">No me inscribo al torneo: solo compro un espacio de parqueo para mi carro o moto.</span></span></label>
                     </div>
                     <div id="caja-grupo" class="hidden rounded-xl bg-brand-50 dark:bg-brand-950 p-4 space-y-3">
-                        <div><label for="delegacion" class="block text-sm font-semibold mb-1">Nombre de la delegación <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="delegacion" data-campo maxlength="100" placeholder="Club Ajedrez Heredia, Federación de Panamá, Liceo…"></div>
-                        <p class="text-sm text-brand-700 dark:text-brand-200">Primero llena tus datos como delegado. Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una.</p>
+                        <div><label for="delegacion" class="block text-sm font-semibold mb-1">Nombre de la delegación o familia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="delegacion" data-campo maxlength="100" placeholder="Club Ajedrez Heredia, Federación de Panamá, Familia Rojas Mora…"></div>
+                        <p id="caja-grupo-texto" class="text-sm text-brand-700 dark:text-brand-200">Primero llena tus datos como delegado o encargado (si inscribes a tu familia, eres tú). Después agrega a cada persona: lo de viaje, hospedaje y alimentación se copia de lo tuyo y lo puedes cambiar en cada una. Para una emergencia se llama a ti: a las demás personas no se les pide otro contacto.</p>
                     </div>
                 </fieldset>
 
@@ -153,6 +159,16 @@
                         <button type="button" data-agregar="arbitro" class="metro-boton">+ Árbitro</button>
                         <button type="button" data-agregar="acompanante" class="metro-boton">+ Acompañante</button>
                     </div>
+                    <!-- Cargar el grupo desde Excel (js/metropolitano-plantilla.js; pedido del dueño, 29/11/2026). -->
+                    <div id="caja-plantilla" class="space-y-2 border-t border-brand-200 dark:border-brand-700 pt-3">
+                        <p class="text-sm font-semibold">¿Son muchas personas? Cárgalas desde una hoja de Excel</p>
+                        <p class="text-xs text-brand-600 dark:text-brand-300">Baja la plantilla, llénala (una persona por fila) y súbela: se arma una tarjeta por persona y se busca a cada una en FIDE. Lo de viaje, hospedaje y alimentación se copia de lo tuyo. La foto de cada persona se agrega después en su tarjeta.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="bajar-plantilla" class="metro-boton">⬇ Bajar la plantilla (Excel)</button>
+                            <label for="subir-plantilla" class="metro-boton inline-block cursor-pointer">📄 Subir la hoja llena<input id="subir-plantilla" type="file" accept=".xlsx,.csv" class="sr-only"></label>
+                        </div>
+                        <div id="plantilla-estado" class="text-sm space-y-1" aria-live="polite"></div>
+                    </div>
                 </div>
 
                 <!-- El pago: uno solo, por el total. -->
@@ -162,10 +178,14 @@
                     <div id="con-pago" class="space-y-4">
                         <div><p class="font-semibold mb-2">¿Cómo pagaste? <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p><div id="metodos" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Método de pago"></div></div>
                         <div id="datos-metodo" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-sm" aria-live="polite"></div>
-                        <div class="grid sm:grid-cols-2 gap-4">
+                        <!-- La fecha y la hora del depósito o la transferencia: con ellas tesorería encuentra el pago
+                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar. -->
+                        <div class="grid sm:grid-cols-3 gap-4">
                             <div><label for="referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="referencia" data-campo maxlength="60"></div>
-                            <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del pago</label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
+                            <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del depósito o la transferencia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
+                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada) <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_hora" data-campo type="time"></div>
                         </div>
+                        <p class="text-xs text-brand-500 dark:text-brand-300">Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.</p>
                         <div class="space-y-2">
                             <p class="font-semibold">Comprobante de pago <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p>
                             <p class="text-xs text-brand-500 dark:text-brand-300">Foto, captura de pantalla o PDF. Con subirlo acá basta: no hace falta mandarlo también por correo.</p>
@@ -174,7 +194,7 @@
                             <p id="comprobante-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
                         </div>
                         <div id="caja-factura-todo" class="space-y-4">
-                        <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe.</span></span></label>
+                        <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.</span></span></label>
                         <fieldset id="caja-factura" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-4">
                             <legend class="px-1 font-semibold">Datos para la factura electrónica</legend>
                             <div class="grid sm:grid-cols-2 gap-4">
@@ -198,6 +218,26 @@
                                 <div><label for="fac_actividad" class="block text-sm font-semibold mb-1">Código de actividad económica</label><input id="fac_actividad" data-campo maxlength="10" inputmode="decimal" aria-describedby="fac_act_ayuda"><p id="fac_act_ayuda" class="text-xs text-brand-500 dark:text-brand-300 mt-1">Si tiene, el que aparece en su inscripción en Hacienda (ATV).</p></div>
                             </div>
                             </details>
+                            <!-- La exoneración del IVA: con sus datos y el documento adjunto, como lo pide la ley.
+                                 Con ella no se cobra el IVA (o solo lo que no cubre); administración la revisa al
+                                 verificar el pago. La base lo exige (interno.metropolitano_factura). -->
+                            <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="fac_exonerado" class="mt-1"> <span><strong>Estoy exonerado del IVA</strong> (tengo una exoneración vigente a nombre de quien recibe la factura). <span class="block text-brand-600 dark:text-brand-300">Hay que adjuntar el documento de la exoneración, como lo pide la ley: sin él no se aplica. La organización lo revisa al verificar el pago.</span></span></label>
+                            <fieldset id="caja-exoneracion" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-4">
+                                <legend class="px-1 font-semibold">Datos de la exoneración</legend>
+                                <div class="grid sm:grid-cols-2 gap-4">
+                                    <div><label for="fac_exo_numero" class="block text-sm font-semibold mb-1">Número del documento de exoneración <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_numero" data-campo maxlength="40" autocomplete="off"></div>
+                                    <div><label for="fac_exo_institucion" class="block text-sm font-semibold mb-1">Institución que la emitió <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_institucion" data-campo maxlength="100" placeholder="Ministerio de Hacienda"></div>
+                                    <div><label for="fac_exo_ley" class="block text-sm font-semibold mb-1">Ley o norma que la autoriza <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_ley" data-campo maxlength="120" placeholder="Ley n.º …, artículo …"></div>
+                                    <div><label for="fac_exo_fecha" class="block text-sm font-semibold mb-1">Fecha de emisión <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_fecha" data-campo type="date" min="1990-01-01"></div>
+                                    <div><label for="fac_exo_pct" class="block text-sm font-semibold mb-1">Porcentaje exonerado del IVA <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="fac_exo_pct" data-campo type="number" min="1" max="100" step="1" value="100" inputmode="numeric"></div>
+                                </div>
+                                <div class="space-y-2">
+                                    <p class="font-semibold text-sm">Documento de la exoneración <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p>
+                                    <p class="text-xs text-brand-500 dark:text-brand-300">El PDF o una foto donde se lean el número, la institución, la fecha y a nombre de quién está.</p>
+                                    <label for="fac_exo_doc" class="metro-boton inline-block cursor-pointer">📎 Adjuntar la exoneración<input id="fac_exo_doc" type="file" accept="image/*,.pdf" class="sr-only"></label>
+                                    <p id="fac_exo_estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
+                                </div>
+                            </fieldset>
                         </fieldset>
                         </div>
                     </div>
@@ -207,17 +247,24 @@
                     <legend class="metro-titulo">Para terminar</legend>
                     <!-- Las bases y las fotos del torneo van en una casilla: las dos son «lo
                          que dicen las bases». Marcarla manda acepta_reglamento y acepta_imagen. -->
-                    <label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-reglamento" class="mt-1 h-4 w-4 shrink-0"> <span>Leí las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> y las acepto, también que la FCA toma fotos y videos en el torneo y los publica en sus canales oficiales. <span class="text-red-700 dark:text-red-400">*</span></span></label>
-                    <label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-datos" class="mt-1 h-4 w-4 shrink-0"> <span id="acepta-datos-texto">Acepto que estos datos se usen para organizar el torneo y tramitar el ID FIDE de quien no lo tiene, según la <a href="privacidad.html" data-visor="Política de privacidad" class="underline font-semibold">Política de privacidad</a>. Si inscribo a otra persona o a un grupo, cuento con la autorización de cada una, y si es menor de edad, con la de su madre, padre o persona encargada. <span class="text-red-700 dark:text-red-400">*</span></span></label>
+                    <label data-no-parqueo class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-reglamento" class="mt-1 h-4 w-4 shrink-0"> <span>Leí las <a class="underline font-semibold" href="documentos/metropolitano-2026/bases-metropolitano-2026.pdf" data-visor="Bases del Metropolitano 2026">bases del torneo</a> y las acepto, también que la FCA toma fotos y videos en el torneo y los publica en sus canales oficiales. <span class="text-red-700 dark:text-red-400">*</span></span></label>
+                    <label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-datos" class="mt-1 h-4 w-4 shrink-0"> <span id="acepta-datos-texto"><span data-no-parqueo>Acepto que estos datos se usen para organizar el torneo y tramitar el ID FIDE de quien no lo tiene, según la <a href="privacidad.html" data-visor="Política de privacidad" class="underline font-semibold">Política de privacidad</a>. Si inscribo a otra persona o a un grupo, cuento con la autorización de cada una, y si es menor de edad, con la de su madre, padre o persona encargada.</span><span data-solo-parqueo>Acepto que estos datos (mi nombre, mi teléfono, mi correo y las placas) se usen para apartar mi espacio en el parqueo, dejarme entrar los días que pagué y avisarme lo necesario, según la <a href="privacidad.html" data-visor="Política de privacidad" class="underline font-semibold">Política de privacidad</a>.</span> <span class="text-red-700 dark:text-red-400">*</span></span></label>
+                    <!-- Quien compra solo el parqueo acepta sus condiciones (pedido del dueño,
+                         28/11/2026): cuida sus pertenencias y exime a la organización de robos,
+                         pérdidas y daños. Va como acepta_seguro y la base guarda la versión
+                         metropolitano-2026-parqueo-v1; si el texto cambia, se sube la versión
+                         en metropolitano_inscribir(). -->
+                    <div data-solo-parqueo class="space-y-1"><label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-parqueo" class="mt-1 h-4 w-4 shrink-0" aria-describedby="acepta-parqueo-texto"> <span><strong>Condiciones del parqueo.</strong> Cuido mis pertenencias y acepto que la organización no se hace responsable por robos, pérdidas ni daños al vehículo o a lo que haya adentro, como dice el texto completo. <span class="text-red-700 dark:text-red-400">*</span></span></label>
+                    <details class="metro-plegable ml-7 text-sm"><summary>Leer las condiciones completas del parqueo</summary><p class="mt-2"><span id="acepta-parqueo-texto"><strong>Condiciones del parqueo.</strong> La organización me aparta un espacio en el parqueo del Estadio Nacional los días que pagué, para el vehículo de las placas que anoté, pero no lo custodia ni lo vigila. Por eso cuido mis pertenencias: dejo el vehículo cerrado con llave, con las ventanas arriba, y no dejo objetos de valor adentro ni a la vista. Respeto las indicaciones del personal del estadio y de la organización, y uso solo el espacio y los días que me corresponden. Eximo a la Federación Costarricense de Ajedrez, a la organización del torneo y a Ajedrez Integral de toda responsabilidad por robos, pérdidas o daños al vehículo, a sus accesorios o a lo que haya adentro, y por accidentes o golpes dentro del parqueo, y renuncio a cobrarles reparaciones, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar.</span></p></details></div>
                     <!-- La póliza y la exoneración de responsabilidad: la base la exige
                          (acepta_seguro) y guarda la versión del texto aceptado
                          (exoneracion_version: v2-nacionales o v2-con-extranjeros,
                          según si viene alguien de otro país). El texto lo arma
                          js/inscripcion-metropolitano.js (pintarSeguro); si cambia,
                          se sube la versión en la función. -->
-                    <div class="space-y-1"><label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-seguro" class="mt-1 h-4 w-4 shrink-0" aria-describedby="acepta-seguro-texto"> <span><strong>Seguro y responsabilidad.</strong> Declaro que cada persona tiene su póliza de seguro durante el torneo y eximo a la organización de toda responsabilidad, como dice el texto completo. <span class="text-red-700 dark:text-red-400">*</span></span></label>
+                    <div data-no-parqueo class="space-y-1"><label class="flex items-start gap-3 text-sm"><input type="checkbox" id="acepta-seguro" class="mt-1 h-4 w-4 shrink-0" aria-describedby="acepta-seguro-texto"> <span><strong>Seguro y responsabilidad.</strong> Declaro que cada persona tiene su póliza de seguro durante el torneo y eximo a la organización de toda responsabilidad, como dice el texto completo. <span class="text-red-700 dark:text-red-400">*</span></span></label>
                     <details class="metro-plegable ml-7 text-sm"><summary>Leer el texto completo del seguro y la responsabilidad</summary><p class="mt-2"><span id="acepta-seguro-texto"><strong>Seguro y responsabilidad.</strong> Declaro que cada persona de esta inscripción cuenta con una póliza de seguro vigente que la cubre durante todo el torneo —de gastos médicos y de accidentes— y, si viene de otro país, con un seguro de viaje que la cubre durante toda su estadía en Costa Rica, y que el costo de esa póliza no corre por cuenta de la organización. Cada persona participa por su propia voluntad y asume los riesgos propios de la competencia, del viaje y de la estadía. Por eso eximo a la Federación Costarricense de Ajedrez, a la organización del torneo, a su cuerpo arbitral y a Ajedrez Integral de toda responsabilidad por accidentes, lesiones, enfermedades, pérdidas, robos o daños a las personas o a sus pertenencias, antes, durante o después de las rondas, y renuncio a cobrarles gastos médicos, de traslado, indemnizaciones o cualquier otro costo, y a demandarlos por esos hechos, salvo en lo que la ley no permita renunciar. Si inscribo a un menor de edad, acepto esto como su madre, padre o persona encargada, o con su autorización.</span></p></details></div>
-                    <p class="text-xs text-brand-500 dark:text-brand-300">El permiso para usar el nombre y la foto de cada persona en la publicidad del torneo se marca en su tarjeta: es aparte y no es obligatorio.</p>
+                    <p data-no-parqueo class="text-xs text-brand-500 dark:text-brand-300">El permiso para usar el nombre y la foto de cada persona en la publicidad del torneo se marca en su tarjeta: es aparte y no es obligatorio.</p>
                 </fieldset>
 
                 <div data-paso="4" class="flex flex-wrap items-center gap-3">
@@ -261,7 +308,15 @@
                 <div id="listo" class="hidden space-y-3 rounded-xl bg-accent-50 dark:bg-brand-950 p-5">
                     <p class="text-lg font-bold text-brand-800 dark:text-white">✅ <span id="listo-texto"></span></p>
                     <ul id="listo-codigos" class="text-sm space-y-1"></ul>
+                    <!-- Apenas se manda: la invitación al grupo de WhatsApp del torneo (el mismo enlace de
+                         metropolitano-2026.html y del correo), y el aviso de revisar el spam. -->
+                    <div class="rounded-xl border-2 border-[#1d134d] bg-white dark:bg-brand-900 p-4 space-y-2">
+                        <p class="text-sm font-semibold">Entra ya al grupo de WhatsApp del torneo: ahí van todos los avisos de la organización. Y en la página del torneo está toda la información: calendario, sede, premios y más.</p>
+                        <a id="listo-whatsapp" href="https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" target="_blank" rel="noopener" class="inline-block bg-[#1d134d] hover:bg-brand-700 text-white font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">💬 </span>Entrar al grupo de WhatsApp<span class="sr-only"> (se abre en otra pestaña)</span></a>
+                        <a id="listo-pagina" href="metropolitano-2026.html" class="metro-boton inline-block"><span aria-hidden="true">🏆 </span>Ir a la página del torneo</a>
+                    </div>
                     <p id="listo-pago" class="text-sm text-brand-700 dark:text-brand-200"></p>
+                    <p id="listo-spam" class="text-sm font-semibold rounded-xl border-l-4 border-accent-500 bg-white dark:bg-brand-900 p-3"><span aria-hidden="true">📧 </span>El correo de confirmación puede llegar a la bandeja de spam o de correo no deseado: si no lo ves en unos minutos, revisa ahí también.</p>
                     <!-- El enlace secreto para corregir el envío después (metropolitano-mi-inscripcion.html). -->
                     <div id="listo-enlace-caja" class="hidden rounded-xl border-2 border-accent-500 bg-white dark:bg-brand-900 p-4 space-y-2">
                         <p class="text-sm font-semibold">Guarda este enlace: con él corriges la inscripción después (el teléfono, la emergencia, el viaje, las fechas, la foto o el comprobante). También te llega por correo.</p>
@@ -269,7 +324,9 @@
                         <button type="button" id="copiar-enlace" class="metro-boton">Copiar el enlace</button>
                     </div>
                     <div class="flex flex-wrap gap-3">
-                        <button type="button" id="bajar-gafete" class="bg-[#1d134d] hover:bg-brand-700 text-white font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Descargar los gafetes (PDF)</button>
+                        <button type="button" id="bajar-gafete" data-no-parqueo class="bg-[#1d134d] hover:bg-brand-700 text-white font-semibold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Descargar los gafetes (PDF)</button>
+                        <!-- La inscripción en PDF, con la marca de agua (js/metropolitano-inscripcion-pdf.js; pedido del dueño, 29/11/2026). -->
+                        <button type="button" id="bajar-inscripcion" class="metro-boton">⬇ Descargar la inscripción (PDF)</button>
                         <button type="button" id="otra" class="metro-boton">Hacer otra inscripción</button>
                     </div>
                     <p class="text-xs text-brand-500 dark:text-brand-300">¿Algo quedó mal? Escribe a <a class="underline" href="mailto:metropolitano@fcacostarica.com">metropolitano@fcacostarica.com</a> con el código.</p>
@@ -278,6 +335,7 @@
             <img src="img/metropolitano-2026/hojas-abajo.jpg" alt="" width="1400" height="364" class="block w-full h-14 sm:h-20 object-cover object-bottom">
         </section>
         <datalist id="paises"></datalist>
+        <datalist id="codigos-tel"></datalist>
     </main>
 
 <footer class="bg-brand-900 text-brand-300 pt-16 pb-8">
@@ -304,8 +362,15 @@
     <script src="js/gafetes-banderas.js"></script>
     <script src="js/gafetes-dibujo.js"></script>
     <script src="js/gafetes-pdf.js"></script>
+    <script src="js/reporte-pdf.js"></script>
+    <script src="js/marca-agua.js"></script>
     <script src="js/division-territorial.js"></script>
+    <script src="js/codigos-telefono.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
+    <script src="js/metropolitano-inscripcion-pdf.js"></script>
+    <script src="js/metropolitano-plantilla.js"></script>
+    <script src="js/tabla-excel.js"></script>
+    <script src="js/reporte-excel.js"></script>
     <script src="js/metropolitano-gafete.js"></script>
     <script src="js/visor-documento.js"></script>
     <script src="js/camara-foto.js"></script>

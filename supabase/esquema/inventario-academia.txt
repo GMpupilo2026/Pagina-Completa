@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261126002926
+# al-dia-con: 20261201223348
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -175,12 +175,19 @@ tabla  insignias_tipos  rls=true
 tabla  interno.clase_espectadores_ip  rls=true
 tabla  interno.curso_lecciones  rls=false
 tabla  interno.envios_publicos  rls=true
+tabla  interno.fca_licencias  rls=true
+tabla  interno.fca_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
+tabla  interno.pareo_visitas  rls=true
+tabla  interno.pareo_visitas_sal  rls=true
 tabla  interno.premio_tema_items  rls=true
 tabla  interno.premio_temas  rls=true
 tabla  interno.rango_examen_banco  rls=false
 tabla  interno.salud_base  rls=true
 tabla  jde_eventos  rls=true
+tabla  jdn_actividad  rls=true
+tabla  jdn_actualizaciones  rls=true
+tabla  jdn_analisis  rls=true
 tabla  jdn_correcciones  rls=true
 tabla  jdn_equipos_plan  rls=true
 tabla  jdn_inscripciones  rls=true
@@ -194,17 +201,26 @@ tabla  licencias_herramientas  rls=true
 tabla  llamada_participacion  rls=true
 tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
+tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_embudo  rls=true
+tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
 tabla  metropolitano_equipo  rls=true
+tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
 tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
+tabla  metropolitano_parqueo_entradas  rls=true
+tabla  metropolitano_plantillas  rls=true
 tabla  metropolitano_tareas  rls=true
+tabla  metropolitano_tareas_adjuntos  rls=true
+tabla  metropolitano_tareas_dependencias  rls=true
 tabla  metropolitano_tareas_historial  rls=true
+tabla  metropolitano_tesoreria  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -1624,6 +1640,8 @@ columna  examen_mate_partidas.alumno_id  uuid
 columna  examen_mate_partidas.empezo_at  timestamp with time zone
 columna  examen_mate_partidas.examen_id  uuid
 columna  examen_mate_partidas.fen  text
+columna  examen_mate_partidas.intento  integer
+columna  examen_mate_partidas.intentos_anteriores  jsonb
 columna  examen_mate_partidas.item_id  uuid
 columna  examen_mate_partidas.jugadas  jsonb
 columna  examen_mate_partidas.posiciones  jsonb
@@ -1878,9 +1896,24 @@ columna  interno.envios_publicos.creado  timestamp with time zone
 columna  interno.envios_publicos.id  bigint
 columna  interno.envios_publicos.ip  text
 columna  interno.envios_publicos.tipo  text
+columna  interno.fca_licencias.activo  boolean
+columna  interno.fca_licencias.carnet  text
+columna  interno.fca_licencias.fide_id  text
+columna  interno.fca_lista.cargada  timestamp with time zone
+columna  interno.fca_lista.fecha  date
+columna  interno.fca_lista.filas  integer
+columna  interno.fca_lista.id  boolean
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
+columna  interno.pareo_visitas.dia  date
+columna  interno.pareo_visitas.huella  text
+columna  interno.pareo_visitas.origen  text
+columna  interno.pareo_visitas.red  text
+columna  interno.pareo_visitas.sitio  text
+columna  interno.pareo_visitas.torneo_id  uuid
+columna  interno.pareo_visitas_sal.dia  date
+columna  interno.pareo_visitas_sal.sal  text
 columna  interno.premio_tema_items.grupo  text
 columna  interno.premio_tema_items.item  text
 columna  interno.premio_tema_items.tema  text
@@ -1909,6 +1942,36 @@ columna  jde_eventos.nombre  text
 columna  jde_eventos.rama  text
 columna  jde_eventos.region  text
 columna  jde_eventos.sede  text
+columna  jdn_actividad.con_elo  smallint
+columna  jdn_actividad.elo  smallint
+columna  jdn_actividad.elo_rivales  smallint
+columna  jdn_actividad.identificacion  text
+columna  jdn_actividad.inicio  date
+columna  jdn_actividad.partidas  smallint
+columna  jdn_actividad.puntos  numeric(4,1)
+columna  jdn_actividad.puntos_elo  numeric(4,1)
+columna  jdn_actividad.ritmo  text
+columna  jdn_actividad.tipo  text
+columna  jdn_actividad.tnr  integer
+columna  jdn_actividad.torneo  text
+columna  jdn_actualizaciones.atletas  integer
+columna  jdn_actualizaciones.cambios  jsonb
+columna  jdn_actualizaciones.cuando  timestamp with time zone
+columna  jdn_actualizaciones.error  text
+columna  jdn_actualizaciones.id  bigint
+columna  jdn_actualizaciones.nuevos  jsonb
+columna  jdn_actualizaciones.quitados  jsonb
+columna  jdn_actualizaciones.sin_quitar  integer
+columna  jdn_analisis.actualizado  timestamp with time zone
+columna  jdn_analisis.categoria  text
+columna  jdn_analisis.comite  text
+columna  jdn_analisis.creado  timestamp with time zone
+columna  jdn_analisis.id  uuid
+columna  jdn_analisis.identificacion  text
+columna  jdn_analisis.owner_id  uuid
+columna  jdn_analisis.rama  text
+columna  jdn_analisis.texto  text
+columna  jdn_analisis.titulo  text
 columna  jdn_correcciones.comite  text
 columna  jdn_correcciones.creado  timestamp with time zone
 columna  jdn_correcciones.creado_por  uuid
@@ -2046,14 +2109,40 @@ columna  mensajes_casa.autor_id  uuid
 columna  mensajes_casa.created_at  timestamp with time zone
 columna  mensajes_casa.id  uuid
 columna  mensajes_casa.texto  text
+columna  metropolitano_agenda.cambiado_en  timestamp with time zone
+columna  metropolitano_agenda.cambiado_por  uuid
+columna  metropolitano_agenda.creado_en  timestamp with time zone
+columna  metropolitano_agenda.creado_por  uuid
+columna  metropolitano_agenda.dia  date
+columna  metropolitano_agenda.encargado_id  uuid
+columna  metropolitano_agenda.fin  time without time zone
+columna  metropolitano_agenda.id  bigint
+columna  metropolitano_agenda.inicio  time without time zone
+columna  metropolitano_agenda.lugar  text
+columna  metropolitano_agenda.nota  text
+columna  metropolitano_agenda.personas  text
+columna  metropolitano_agenda.que  text
 columna  metropolitano_codigos.anulado  boolean
+columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
 columna  metropolitano_codigos.creado  timestamp with time zone
 columna  metropolitano_codigos.creado_por  uuid
 columna  metropolitano_codigos.nota  text
 columna  metropolitano_codigos.porcentaje  integer
+columna  metropolitano_codigos.torneos  text[]
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_embudo.creado  timestamp with time zone
+columna  metropolitano_embudo.id  bigint
+columna  metropolitano_embudo.idioma  text
+columna  metropolitano_embudo.modo  text
+columna  metropolitano_embudo.paso  smallint
+columna  metropolitano_embudo.sesion  uuid
+columna  metropolitano_encuesta.cambiado  timestamp with time zone
+columna  metropolitano_encuesta.comentario  text
+columna  metropolitano_encuesta.creado  timestamp with time zone
+columna  metropolitano_encuesta.envio  uuid
+columna  metropolitano_encuesta.respuestas  jsonb
 columna  metropolitano_enlaces.creado  timestamp with time zone
 columna  metropolitano_enlaces.inscripcion  uuid
 columna  metropolitano_enlaces.token  text
@@ -2061,6 +2150,20 @@ columna  metropolitano_equipo.agregado_en  timestamp with time zone
 columna  metropolitano_equipo.agregado_por  uuid
 columna  metropolitano_equipo.coordina  boolean
 columna  metropolitano_equipo.persona_id  uuid
+columna  metropolitano_guarda.bolsa  integer
+columna  metropolitano_guarda.comprobo  text
+columna  metropolitano_guarda.devuelto  timestamp with time zone
+columna  metropolitano_guarda.devuelto_por  uuid
+columna  metropolitano_guarda.entregado  timestamp with time zone
+columna  metropolitano_guarda.entregado_por  uuid
+columna  metropolitano_guarda.estado  text
+columna  metropolitano_guarda.id  uuid
+columna  metropolitano_guarda.inscripcion  uuid
+columna  metropolitano_guarda.nombre  text
+columna  metropolitano_guarda.nota  text
+columna  metropolitano_guarda.que  text
+columna  metropolitano_guarda.retiro  text
+columna  metropolitano_guarda.telefono  text
 columna  metropolitano_hospedaje.actualizado  timestamp with time zone
 columna  metropolitano_hospedaje.actualizado_por  uuid
 columna  metropolitano_hospedaje.camas  integer
@@ -2073,21 +2176,28 @@ columna  metropolitano_inscripciones.acepta_imagen  boolean
 columna  metropolitano_inscripciones.acepta_publicidad  boolean
 columna  metropolitano_inscripciones.acepta_reglamento  boolean
 columna  metropolitano_inscripciones.acepta_seguro  boolean
+columna  metropolitano_inscripciones.aceptada  boolean
 columna  metropolitano_inscripciones.acompanantes  integer
 columna  metropolitano_inscripciones.acompanantes_detalle  jsonb
 columna  metropolitano_inscripciones.acreditado_en  timestamp with time zone
 columna  metropolitano_inscripciones.acreditado_por  uuid
+columna  metropolitano_inscripciones.agregado_a  uuid
 columna  metropolitano_inscripciones.alimentacion  text
 columna  metropolitano_inscripciones.apellidos  text
 columna  metropolitano_inscripciones.canton  text
 columna  metropolitano_inscripciones.clasico  text
 columna  metropolitano_inscripciones.club  text
+columna  metropolitano_inscripciones.cobro_a_mano  jsonb
 columna  metropolitano_inscripciones.codigo_descuento  text
 columna  metropolitano_inscripciones.comidas  text[]
 columna  metropolitano_inscripciones.comidas_desde  date
+columna  metropolitano_inscripciones.comidas_dias  jsonb
 columna  metropolitano_inscripciones.comidas_hasta  date
 columna  metropolitano_inscripciones.comidas_usd  numeric(8,2)
 columna  metropolitano_inscripciones.comprobante  text
+columna  metropolitano_inscripciones.comprobante_a_mano_en  timestamp with time zone
+columna  metropolitano_inscripciones.comprobante_a_mano_por  uuid
+columna  metropolitano_inscripciones.comprobantes_extra  jsonb
 columna  metropolitano_inscripciones.condicion  text[]
 columna  metropolitano_inscripciones.confirmacion_en  timestamp with time zone
 columna  metropolitano_inscripciones.confirmacion_error  text
@@ -2097,6 +2207,7 @@ columna  metropolitano_inscripciones.corregido_en  timestamp with time zone
 columna  metropolitano_inscripciones.correo  text
 columna  metropolitano_inscripciones.creado  timestamp with time zone
 columna  metropolitano_inscripciones.delegacion  text
+columna  metropolitano_inscripciones.descuento_aplica  text[]
 columna  metropolitano_inscripciones.descuento_pct  integer
 columna  metropolitano_inscripciones.dieta  text
 columna  metropolitano_inscripciones.documento  text
@@ -2107,6 +2218,7 @@ columna  metropolitano_inscripciones.elo_blitz  integer
 columna  metropolitano_inscripciones.elo_estandar  integer
 columna  metropolitano_inscripciones.elo_rapido  integer
 columna  metropolitano_inscripciones.emergencia  jsonb
+columna  metropolitano_inscripciones.encuesta_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.enlace_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.enlace_error  text
 columna  metropolitano_inscripciones.enlace_pedido_en  timestamp with time zone
@@ -2122,10 +2234,18 @@ columna  metropolitano_inscripciones.grupo  uuid
 columna  metropolitano_inscripciones.habitacion  text
 columna  metropolitano_inscripciones.hospedaje  boolean
 columna  metropolitano_inscripciones.hospedaje_desde  date
+columna  metropolitano_inscripciones.hospedaje_espera  boolean
 columna  metropolitano_inscripciones.hospedaje_hasta  date
 columna  metropolitano_inscripciones.hospedaje_version  text
 columna  metropolitano_inscripciones.id  uuid
 columna  metropolitano_inscripciones.iva_usd  numeric(8,2)
+columna  metropolitano_inscripciones.licencia_avisar  boolean
+columna  metropolitano_inscripciones.licencia_aviso_en  timestamp with time zone
+columna  metropolitano_inscripciones.licencia_crc  integer
+columna  metropolitano_inscripciones.licencia_error  text
+columna  metropolitano_inscripciones.licencia_fca  text
+columna  metropolitano_inscripciones.licencia_revisada_en  timestamp with time zone
+columna  metropolitano_inscripciones.licencia_tomada  timestamp with time zone
 columna  metropolitano_inscripciones.menu  jsonb
 columna  metropolitano_inscripciones.monto_crc  integer
 columna  metropolitano_inscripciones.monto_usd  numeric(8,2)
@@ -2143,13 +2263,20 @@ columna  metropolitano_inscripciones.pago_aviso_intentos  integer
 columna  metropolitano_inscripciones.pago_aviso_tomado  timestamp with time zone
 columna  metropolitano_inscripciones.pago_estado  text
 columna  metropolitano_inscripciones.pago_fecha  date
+columna  metropolitano_inscripciones.pago_hora  time without time zone
 columna  metropolitano_inscripciones.pago_metodo  text
 columna  metropolitano_inscripciones.pago_referencia  text
 columna  metropolitano_inscripciones.pais_residencia  text
 columna  metropolitano_inscripciones.parqueo  boolean
+columna  metropolitano_inscripciones.parqueo_dias  date[]
 columna  metropolitano_inscripciones.parqueo_usd  numeric(8,2)
 columna  metropolitano_inscripciones.pasaporte  text
+columna  metropolitano_inscripciones.pendientes  text[]
+columna  metropolitano_inscripciones.pendientes_aviso_en  timestamp with time zone
+columna  metropolitano_inscripciones.pendientes_recordatorios  integer
 columna  metropolitano_inscripciones.placa  text
+columna  metropolitano_inscripciones.placa2  text
+columna  metropolitano_inscripciones.previo_enviado_en  timestamp with time zone
 columna  metropolitano_inscripciones.provincia  text
 columna  metropolitano_inscripciones.responsable  jsonb
 columna  metropolitano_inscripciones.revisado_en  timestamp with time zone
@@ -2159,11 +2286,16 @@ columna  metropolitano_inscripciones.sexo  text
 columna  metropolitano_inscripciones.sin_fide  boolean
 columna  metropolitano_inscripciones.tal_vez  jsonb
 columna  metropolitano_inscripciones.telefono  text
+columna  metropolitano_inscripciones.tesoreria_nota  text
+columna  metropolitano_inscripciones.tesoreria_revisado_en  timestamp with time zone
+columna  metropolitano_inscripciones.tesoreria_revisado_por  uuid
 columna  metropolitano_inscripciones.tiquete  text
 columna  metropolitano_inscripciones.titulo  text
 columna  metropolitano_inscripciones.torneos  text[]
 columna  metropolitano_inscripciones.validado_en  timestamp with time zone
 columna  metropolitano_inscripciones.viaje  jsonb
+columna  metropolitano_inscripciones.visita  text
+columna  metropolitano_inscripciones.visita_hospeda  boolean
 columna  metropolitano_menu.activo  boolean
 columna  metropolitano_menu.actualizado  timestamp with time zone
 columna  metropolitano_menu.actualizado_por  uuid
@@ -2195,32 +2327,61 @@ columna  metropolitano_parqueo.actualizado  timestamp with time zone
 columna  metropolitano_parqueo.actualizado_por  uuid
 columna  metropolitano_parqueo.cupos  integer
 columna  metropolitano_parqueo.id  boolean
+columna  metropolitano_parqueo.precio_crc_dia  integer
 columna  metropolitano_parqueo.precio_usd  numeric(8,2)
+columna  metropolitano_parqueo_entradas.dia  date
+columna  metropolitano_parqueo_entradas.entro  timestamp with time zone
+columna  metropolitano_parqueo_entradas.inscripcion  uuid
+columna  metropolitano_parqueo_entradas.placa  text
+columna  metropolitano_parqueo_entradas.por  uuid
+columna  metropolitano_plantillas.contenido  jsonb
+columna  metropolitano_plantillas.creada_en  timestamp with time zone
+columna  metropolitano_plantillas.creada_por  uuid
+columna  metropolitano_plantillas.id  bigint
+columna  metropolitano_plantillas.inicio  date
+columna  metropolitano_plantillas.nombre  text
 columna  metropolitano_tareas.activa  boolean
 columna  metropolitano_tareas.cambiada_en  timestamp with time zone
 columna  metropolitano_tareas.cambiada_por  uuid
 columna  metropolitano_tareas.creada_en  timestamp with time zone
 columna  metropolitano_tareas.creada_por  uuid
 columna  metropolitano_tareas.detalle  text
+columna  metropolitano_tareas.espera_de  text
+columna  metropolitano_tareas.espera_volver  date
 columna  metropolitano_tareas.externo  text
 columna  metropolitano_tareas.externo_detalle  text
 columna  metropolitano_tareas.hecho  boolean
 columna  metropolitano_tareas.hecho_en  timestamp with time zone
 columna  metropolitano_tareas.hecho_por  uuid
 columna  metropolitano_tareas.id  text
+columna  metropolitano_tareas.monto_estimado  numeric(12,0)
+columna  metropolitano_tareas.monto_real  numeric(12,0)
 columna  metropolitano_tareas.nota  text
 columna  metropolitano_tareas.orden  integer
 columna  metropolitano_tareas.para  date
+columna  metropolitano_tareas.pide_adjunto  boolean
 columna  metropolitano_tareas.plataforma  boolean
 columna  metropolitano_tareas.responsable_id  uuid
 columna  metropolitano_tareas.seccion  text
 columna  metropolitano_tareas.titulo  text
+columna  metropolitano_tareas_adjuntos.bytes  integer
+columna  metropolitano_tareas_adjuntos.id  bigint
+columna  metropolitano_tareas_adjuntos.nombre  text
+columna  metropolitano_tareas_adjuntos.ruta  text
+columna  metropolitano_tareas_adjuntos.subido_en  timestamp with time zone
+columna  metropolitano_tareas_adjuntos.subido_por  uuid
+columna  metropolitano_tareas_adjuntos.tarea_id  text
+columna  metropolitano_tareas_dependencias.depende_de  text
+columna  metropolitano_tareas_dependencias.tarea_id  text
 columna  metropolitano_tareas_historial.accion  text
 columna  metropolitano_tareas_historial.detalle  text
 columna  metropolitano_tareas_historial.en  timestamp with time zone
 columna  metropolitano_tareas_historial.id  bigint
 columna  metropolitano_tareas_historial.persona_id  uuid
 columna  metropolitano_tareas_historial.tarea_id  text
+columna  metropolitano_tesoreria.agregado_en  timestamp with time zone
+columna  metropolitano_tesoreria.agregado_por  uuid
+columna  metropolitano_tesoreria.persona_id  uuid
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -3543,6 +3704,7 @@ funcion  disparar_avisos_arbitros()  definer  anon=false  auth=false
 funcion  disparar_avisos_cuentas()  definer  anon=false  auth=false
 funcion  disparar_fin_de_partida()  definer  anon=false  auth=false
 funcion  disparar_informes_encargados()  definer  anon=false  auth=false
+funcion  disparar_jdn_2027()  definer  anon=false  auth=false
 funcion  disparar_recordatorios_cobro()  definer  anon=false  auth=false
 funcion  disparar_recordatorios_programados()  definer  anon=false  auth=false
 funcion  disparar_sala_avisos()  definer  anon=false  auth=false
@@ -3596,6 +3758,8 @@ funcion  familia_enlace(p_encargado uuid, p_renovar boolean)  definer  anon=fals
 funcion  familia_enlace_apagar(p_encargado uuid)  definer  anon=false  auth=true
 funcion  familia_enlaces_de(p_alumno uuid)  definer  anon=false  auth=true
 funcion  familia_pagina(p_token text)  definer  anon=true  auth=true
+funcion  fca_licencia_estado(p_fide text)  definer  anon=true  auth=true
+funcion  fca_licencias_cargar(p_fecha date, p_filas jsonb)  definer  anon=false  auth=false
 funcion  fecha_segura(p_texto text)  invoker  anon=false  auth=true
 funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
@@ -3711,6 +3875,7 @@ funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=fals
 funcion  interno.estilo_seguimiento_partidas_ok(p jsonb)  invoker  anon=false  auth=true
 funcion  interno.estudio_al_guardar()  definer  anon=false  auth=false
 funcion  interno.familia_alumno_si_puedo(p_encargado uuid)  definer  anon=false  auth=false
+funcion  interno.fca_licencia_de(p_fide text)  definer  anon=false  auth=false
 funcion  interno.fin_de_puntos_dobles(p_alumno uuid, p_horas integer)  definer  anon=false  auth=false
 funcion  interno.fp_clave(p text)  invoker  anon=false  auth=false
 funcion  interno.fp_puede()  definer  anon=false  auth=false
@@ -3723,6 +3888,7 @@ funcion  interno.herramienta_propia(p_persona uuid, p_herramienta text)  definer
 funcion  interno.horarios_del_alumno(p_alumno uuid)  definer  anon=false  auth=false
 funcion  interno.items_del_tema(p_grupo text, p_tema text)  definer  anon=false  auth=true
 funcion  interno.items_del_tema_conjunto(p_grupo text, p_tema text)  definer  anon=false  auth=true
+funcion  interno.jdn_analisis_tocar()  invoker  anon=false  auth=false
 funcion  interno.jsonb_o_nulo(p text)  invoker  anon=false  auth=true
 funcion  interno.leccion_abierta(p_alumno uuid, p_curso text)  definer  anon=false  auth=false
 funcion  interno.lecciones_hechas(p_alumno uuid, p_curso text)  definer  anon=false  auth=false
@@ -3732,7 +3898,10 @@ funcion  interno.me_sacaron_de(p_clase uuid)  definer  anon=false  auth=true
 funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
+funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
+funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_comprobantes_extra(p jsonb)  definer  anon=false  auth=false
 funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
@@ -3740,14 +3909,23 @@ funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen text)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
+funcion  interno.metropolitano_licencia_reinicia()  invoker  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
+funcion  interno.metropolitano_menu_dias(p jsonb, p_comidas jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
 funcion  interno.metropolitano_noches()  definer  anon=false  auth=false
 funcion  interno.metropolitano_pago_envio(p_id uuid)  definer  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_dias()  invoker  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_por_dia()  definer  anon=false  auth=false
 funcion  interno.metropolitano_parqueo_usados()  definer  anon=false  auth=false
+funcion  interno.metropolitano_parqueo_usd(p_dias integer, p_crc integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_correo_obligatorio boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
+funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=false
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
 funcion  interno.modalidad_de_la_ronda()  invoker  anon=false  auth=false
@@ -3872,25 +4050,41 @@ funcion  mediciones_de_partidas(p_dias integer)  definer  anon=false  auth=true
 funcion  mensajes_casa_de(p_alumno uuid, p_desde timestamp with time zone, p_hasta timestamp with time zone)  definer  anon=false  auth=true
 funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
 funcion  mes_es(d date)  invoker  anon=true  auth=true
+funcion  metropolitano_aceptar(p_id uuid, p_aceptada boolean, p_pendientes text[])  definer  anon=false  auth=true
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
+funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
+funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true
+funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
+funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_codigo_anular(p_codigo text)  definer  anon=false  auth=true
 funcion  metropolitano_codigo_ver(p_codigo text)  definer  anon=true  auth=true
-funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p_nota text, p_aplica text[])  definer  anon=false  auth=true
 funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  metropolitano_drive_leer()  definer  anon=false  auth=false
+funcion  metropolitano_embudo_anotar(p_sesion uuid, p_paso integer, p_modo text, p_idioma text)  definer  anon=true  auth=true
+funcion  metropolitano_embudo_ver()  definer  anon=false  auth=true
+funcion  metropolitano_encuesta_mia(p_token text)  definer  anon=true  auth=true
+funcion  metropolitano_encuesta_responder(p_token text, p_respuestas jsonb, p_comentario text)  definer  anon=true  auth=true
+funcion  metropolitano_encuesta_resultados()  definer  anon=false  auth=true
+funcion  metropolitano_encuesta_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_ver()  definer  anon=false  auth=true
+funcion  metropolitano_guarda_deshacer(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_devolver(p_id uuid, p_comprobo text, p_retiro text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_entregar(p_bolsa integer, p_inscripcion uuid, p_nombre text, p_telefono text, p_que text)  definer  anon=false  auth=true
+funcion  metropolitano_guarda_personas()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_configurar(p_camas integer)  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_estado()  definer  anon=false  auth=true
 funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
 funcion  metropolitano_inscribir(p jsonb)  definer  anon=true  auth=true
+funcion  metropolitano_licencia_aviso_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_logistica()  definer  anon=false  auth=true
 funcion  metropolitano_menu_admin()  definer  anon=false  auth=true
 funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
@@ -3901,18 +4095,36 @@ funcion  metropolitano_org_avance(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
-funcion  metropolitano_parqueo_configurar(p_precio numeric, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_org_inscritos()  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
+funcion  metropolitano_parqueo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_ver()  definer  anon=true  auth=true
 funcion  metropolitano_pedir_enlace(p_codigo text, p_correo text)  definer  anon=true  auth=true
+funcion  metropolitano_pendientes_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_plantilla_guardar(p_nombre text)  definer  anon=false  auth=true
+funcion  metropolitano_previo_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_quien_viene()  definer  anon=true  auth=true
 funcion  metropolitano_recibe()  invoker  anon=true  auth=true
 funcion  metropolitano_revisar(p_id uuid, p_pago_estado text, p_estado text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_asignar(p_id text, p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_dependencias(p_id text, p_de text[])  definer  anon=false  auth=true
+funcion  metropolitano_tarea_esperar(p_id text, p_de text, p_volver date)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_externo(p_id text, p_externo text, p_detalle text)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_marcar(p_id text, p_hecho boolean)  definer  anon=false  auth=true
+funcion  metropolitano_tarea_montos(p_id text, p_estimado numeric, p_real numeric)  definer  anon=false  auth=true
 funcion  metropolitano_tarea_nota(p_id text, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_agregar(p_correo text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_cobro(p_id uuid, p_metodo text, p_referencia text, p_fecha date, p_hora time without time zone, p_montos jsonb, p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_comprobante(p_id uuid, p_ruta text, p_reemplazar boolean)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_comprobante_quitar(p_id uuid, p_ruta text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_pago(p_id uuid, p_pago_estado text, p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
+funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -3967,6 +4179,7 @@ funcion  pareo_baja_push(p_endpoint text, p_nombre text, p_ident text)  definer 
 funcion  pareo_buscar_jugador(p_texto text)  invoker  anon=true  auth=true
 funcion  pareo_cifras()  definer  anon=false  auth=true
 funcion  pareo_clave(p text)  invoker  anon=true  auth=true
+funcion  pareo_contar_visita(p_torneo uuid, p_origen text, p_sitio text)  definer  anon=true  auth=true
 funcion  pareo_correo_frenar(p_ip text, p_ambito text)  definer  anon=false  auth=false
 funcion  pareo_elo_frenar(p_ip text)  definer  anon=false  auth=false
 funcion  pareo_fide_de_aceptados(p_publicado uuid)  definer  anon=false  auth=true
@@ -4000,6 +4213,7 @@ funcion  pareo_suscriptores_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_suscriptores_push_de(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_torneos_de(p_nombre text, p_ident text)  invoker  anon=true  auth=true
 funcion  pareo_visitas_detalle(p_torneo uuid)  definer  anon=false  auth=true
+funcion  pareo_visitas_resumen(p_torneo uuid)  definer  anon=false  auth=false
 funcion  pareo_visitas_total(p_torneo uuid)  definer  anon=true  auth=true
 funcion  partida_alumno_analizar(p_partida uuid)  definer  anon=false  auth=true
 funcion  personas_con_dos_pasos()  definer  anon=false  auth=true
@@ -4121,6 +4335,7 @@ funcion  se_caen_del_plan(p_dias integer)  invoker  anon=false  auth=true
 funcion  secreto_alerta_base()  definer  anon=false  auth=false
 funcion  secreto_aviso_diagnostico()  definer  anon=false  auth=false
 funcion  secreto_grabaciones_limpiar()  definer  anon=false  auth=false
+funcion  secreto_jdn_2027()  definer  anon=false  auth=false
 funcion  secreto_pareo_identidad()  definer  anon=false  auth=false
 funcion  secreto_partida_robo()  definer  anon=false  auth=false
 funcion  secreto_sala_avisos()  definer  anon=false  auth=false
@@ -4516,6 +4731,9 @@ politica  insignias  insignias_ver  SELECT
 politica  insignias  verificacion_en_dos_pasos  ALL  restrictiva
 politica  insignias_tipos  insignias_tipos_ver  SELECT
 politica  jde_eventos  jde_eventos_lectura_publica  SELECT
+politica  jdn_actividad  jdn_actividad_con_herramienta  SELECT
+politica  jdn_actualizaciones  jdn_actualizaciones_leer  SELECT
+politica  jdn_analisis  jdn_analisis_propio  ALL
 politica  jdn_correcciones  jdn_correcciones_admin_borra  DELETE
 politica  jdn_correcciones  jdn_correcciones_admin_cambia  UPDATE
 politica  jdn_correcciones  jdn_correcciones_admin_crea  INSERT
@@ -4534,15 +4752,22 @@ politica  material_compartido  material_compartido_select  SELECT
 politica  mensajes_casa  mensajes_casa_delete  DELETE
 politica  mensajes_casa  mensajes_casa_insert  INSERT
 politica  mensajes_casa  mensajes_casa_select  SELECT
+politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
+politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
+politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
+politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
 politica  metropolitano_tareas  metropolitano_tareas_ver  SELECT
+politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
+politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
+politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -4922,6 +5147,7 @@ trigger  game_rooms  reloj_de_partida
 trigger  game_state  protect_game_state_teacher_columns_trigger
 trigger  habilidad_resultados  habilidad_resultado_de_la_base
 trigger  ia_uso  ia_uso_avisa_tope
+trigger  jdn_analisis  tocar
 trigger  licencias_herramientas  auditar
 trigger  material_compartido  auditar
 trigger  mensajes_casa  mensajes_casa_al_crear
@@ -4930,12 +5156,14 @@ trigger  metropolitano_equipo  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
 trigger  metropolitano_inscripciones  metropolitano_correo_avisa
+trigger  metropolitano_inscripciones  metropolitano_licencia_reinicia
 trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa
 trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
+trigger  metropolitano_tesoreria  auditar
 trigger  notas_alumno  notas_alumno_clase_propia
 trigger  notas_alumno  notas_alumno_proteger
 trigger  pagos  auditar
@@ -5404,8 +5632,13 @@ indice  interno.envios_publicos  envios_publicos_creado
 indice  interno.envios_publicos  envios_publicos_ip
 indice  interno.envios_publicos  envios_publicos_pkey
 indice  interno.envios_publicos  envios_publicos_tipo_ambito
+indice  interno.fca_licencias  fca_licencias_pkey
+indice  interno.fca_lista  fca_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
+indice  interno.pareo_visitas  pareo_visitas_pkey
+indice  interno.pareo_visitas  pareo_visitas_red_idx
+indice  interno.pareo_visitas_sal  pareo_visitas_sal_pkey
 indice  interno.premio_tema_items  premio_tema_items_item
 indice  interno.premio_tema_items  premio_tema_items_pkey
 indice  interno.premio_temas  premio_temas_pkey
@@ -5413,6 +5646,11 @@ indice  interno.rango_examen_banco  rango_examen_banco_pkey
 indice  interno.salud_base  salud_base_pkey
 indice  jde_eventos  jde_eventos_anio_fase_idx
 indice  jde_eventos  jde_eventos_pkey
+indice  jdn_actividad  jdn_actividad_pkey
+indice  jdn_actualizaciones  jdn_actualizaciones_cuando
+indice  jdn_actualizaciones  jdn_actualizaciones_pkey
+indice  jdn_analisis  jdn_analisis_owner
+indice  jdn_analisis  jdn_analisis_pkey
 indice  jdn_correcciones  jdn_correcciones_pkey
 indice  jdn_correcciones  jdn_correcciones_una
 indice  jdn_equipos_plan  jdn_equipos_plan_pkey
@@ -5448,30 +5686,51 @@ indice  material_compartido  material_compartido_todos_unico
 indice  mensajes_casa  mensajes_casa_alumno
 indice  mensajes_casa  mensajes_casa_autor
 indice  mensajes_casa  mensajes_casa_pkey
+indice  metropolitano_agenda  metropolitano_agenda_dia
+indice  metropolitano_agenda  metropolitano_agenda_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_embudo  metropolitano_embudo_creado
+indice  metropolitano_embudo  metropolitano_embudo_pkey
+indice  metropolitano_embudo  metropolitano_embudo_una_vez
+indice  metropolitano_encuesta  metropolitano_encuesta_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_pkey
 indice  metropolitano_enlaces  metropolitano_enlaces_token_key
 indice  metropolitano_equipo  metropolitano_equipo_pkey
+indice  metropolitano_guarda  metropolitano_guarda_bolsa_ocupada
+indice  metropolitano_guarda  metropolitano_guarda_pkey
+indice  metropolitano_guarda  metropolitano_guarda_por_fecha
+indice  metropolitano_guarda  metropolitano_guarda_por_inscripcion
+indice  metropolitano_guarda  metropolitano_guarda_una_por_persona
 indice  metropolitano_hospedaje  metropolitano_hospedaje_pkey
+indice  metropolitano_inscripciones  metropolitano_inscripciones_agregado_a
 indice  metropolitano_inscripciones  metropolitano_inscripciones_numero_key
 indice  metropolitano_inscripciones  metropolitano_inscripciones_pkey
 indice  metropolitano_inscripciones  metropolitano_por_correo
 indice  metropolitano_inscripciones  metropolitano_por_grupo
 indice  metropolitano_inscripciones  metropolitano_un_codigo
-indice  metropolitano_inscripciones  metropolitano_un_documento
+indice  metropolitano_inscripciones  metropolitano_un_documento_normal
 indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
+indice  metropolitano_inscripciones  metropolitano_una_placa2
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
 indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
 indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_parqueo  metropolitano_parqueo_pkey
+indice  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_pkey
+indice  metropolitano_plantillas  metropolitano_plantillas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_pkey
 indice  metropolitano_tareas  metropolitano_tareas_responsable
+indice  metropolitano_tareas_adjuntos  metropolitano_adjuntos_tarea
+indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_pkey
+indice  metropolitano_tareas_adjuntos  metropolitano_tareas_adjuntos_ruta_key
+indice  metropolitano_tareas_dependencias  metropolitano_dependencias_de
+indice  metropolitano_tareas_dependencias  metropolitano_tareas_dependencias_pkey
 indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
+indice  metropolitano_tesoreria  metropolitano_tesoreria_pkey
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre
@@ -5855,6 +6114,8 @@ cron  cobros-recordatorios  30 12 * * *
 cron  cobros-recordatorios-programados  */5 * * * *
 cron  elo-fide-nacional  10 9 * * *
 cron  informes-a-encargados  0 * * * *
+cron  jdn-2027-diario  0 14-23 * * *
+cron  licencia-fca  20 * * * *
 cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
@@ -6615,6 +6876,12 @@ grant  jde_eventos  anon  TRIGGER
 grant  jde_eventos  authenticated  REFERENCES
 grant  jde_eventos  authenticated  SELECT
 grant  jde_eventos  authenticated  TRIGGER
+grant  jdn_actividad  authenticated  SELECT
+grant  jdn_actualizaciones  authenticated  SELECT
+grant  jdn_analisis  authenticated  DELETE
+grant  jdn_analisis  authenticated  INSERT
+grant  jdn_analisis  authenticated  SELECT
+grant  jdn_analisis  authenticated  UPDATE
 grant  jdn_correcciones  authenticated  DELETE
 grant  jdn_correcciones  authenticated  INSERT
 grant  jdn_correcciones  authenticated  REFERENCES
@@ -6666,8 +6933,10 @@ grant  mensajes_casa  authenticated  INSERT
 grant  mensajes_casa  authenticated  REFERENCES
 grant  mensajes_casa  authenticated  SELECT
 grant  mensajes_casa  authenticated  TRIGGER
+grant  metropolitano_agenda  authenticated  SELECT
 grant  metropolitano_codigos  authenticated  SELECT
 grant  metropolitano_equipo  authenticated  SELECT
+grant  metropolitano_guarda  authenticated  SELECT
 grant  metropolitano_hospedaje  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  REFERENCES
 grant  metropolitano_inscripciones  authenticated  SELECT
@@ -6676,8 +6945,13 @@ grant  metropolitano_inscripciones  authenticated  TRUNCATE
 grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
+grant  metropolitano_parqueo_entradas  authenticated  SELECT
+grant  metropolitano_plantillas  authenticated  SELECT
 grant  metropolitano_tareas  authenticated  SELECT
+grant  metropolitano_tareas_adjuntos  authenticated  SELECT
+grant  metropolitano_tareas_dependencias  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
+grant  metropolitano_tesoreria  authenticated  SELECT
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT
 grant  misiones_secretas  anon  REFERENCES

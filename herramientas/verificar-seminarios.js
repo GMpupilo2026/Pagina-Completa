@@ -89,7 +89,8 @@ ok(bucket.filter((p) => /for (insert|delete)/.test(p)).every((p) => /\(select pu
 // ---------------------------------------------------------------- el código
 console.log("\nEl código");
 const av = leer("js/acceso-vigente.js");
-ok(/FUERA_DE_LA_ACADEMIA = new Set\(\["seminario\.html"\]\)/.test(av), "acceso-vigente.js: seminario.html no es de la Academia");
+// (La lista tiene también la tesorería del Metropolitano: basta con que seminario.html esté.)
+ok(/FUERA_DE_LA_ACADEMIA = new Set\(\[[^\]]*"seminario\.html"/.test(av), "acceso-vigente.js: seminario.html no es de la Academia");
 ok(/if \(aqui === "arbitro\.html" \|\| FUERA_DE_LA_ACADEMIA\.has\(aqui\)\) return;/.test(av), "la cuenta de árbitro se queda en seminario.html");
 ok(/if \(FUERA_DE_LA_ACADEMIA\.has\(paginaActual\(\)\)\) return;/.test(av), "y no se tapa por el acceso de la Academia");
 const ef = leer("supabase/functions/arbitro-cuentas/index.ts");

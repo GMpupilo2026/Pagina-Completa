@@ -4171,6 +4171,17 @@ enroques de B saltan las 3 que corresponden.
   `#nivel-ajuste` (`role="status"`) lo dice en pantalla. Al cambiar, el
   siguiente se busca **desde el principio** del tema: hacia adelante solo
   quedan los más difíciles, y bajar no bajaría nada.
+- **El escalón se mueve desde la altura del ejercicio que estaba resolviendo**,
+  no desde el selector (28/11/2026). Con «Desde el más fácil» (0) en un tema
+  que empieza en 1047, cinco limpios llevaban el selector a 600, luego a 800…
+  y los ejercicios seguían iguales; peor, el banco grande traía los del tramo
+  600-799, más fáciles. En los datos: de 1103 limpio, el siguiente era de 804,
+  y un alumno resolvió 100 seguidos sin que la dificultad saltara nunca. Los
+  alumnos lo notaban: «suben la dificultad pero no sube». Ahora, para subir,
+  la base es el mayor entre el escalón elegido y el del ejercicio recién
+  resuelto (`baseDelAjuste()` en `js/entreno-temas.js`); para bajar, el del
+  ejercicio. `verificar-dificultad-adaptable.js` lo prueba desde 0 en «Ataque
+  doble».
 - **No ajusta**: el repaso, un tema sin rating (la táctica de la casa) ni una
   dificultad fijada con `?desde=` (la puso la tarea o el plan). Elegir a mano
   en el selector reinicia la cuenta.

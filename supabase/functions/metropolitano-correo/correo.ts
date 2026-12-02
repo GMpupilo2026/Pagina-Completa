@@ -27,19 +27,23 @@
 //   Ver «Los correos del pago» y «Corregir la inscripción».
 
 import { cabeceraCorreo } from "./marca-correo.ts";
+import { NOMBRE_TORNEO, PRIMERA_RONDA } from "./metropolitano-horarios.ts";
 
 export type Fila = {
   id: string; numero: number; grupo?: string | null; delegacion?: string | null; es_delegado?: boolean;
   rol: string; sexo?: string | null; nombre: string; apellidos: string; correo?: string | null;
   fide_id?: string | null; nombre_fide?: string | null; titulo?: string | null;
   torneos?: string[] | null; monto_usd?: number | string | null; iva_usd?: number | string | null;
+  licencia_crc?: number | null; licencia_avisar?: boolean | null;
   pago_estado?: string | null; pago_metodo?: string | null;
   hospedaje?: boolean; hospedaje_desde?: string | null; hospedaje_hasta?: string | null;
-  acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null;
+  acepta_hospedaje?: boolean; parqueo?: boolean; placa?: string | null; placa2?: string | null; parqueo_dias?: string[] | null;
   comidas?: string[] | null; viaje?: { llegada?: string; salida?: string } | null;
   comidas_desde?: string | null; comidas_hasta?: string | null; alimentacion?: string | null;
-  menu?: { comida: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
+  menu?: { comida: string; dia?: string; nombre: string; cocina?: string | null; precio_usd: number | string; dias: number; usd: number | string }[] | null;
+  comidas_dias?: { dia: string; comida: string; menu?: string | null }[] | null;
   tal_vez?: { comidas?: string[]; desde?: string; hasta?: string } | null;
+  aceptada?: boolean; pendientes?: string[] | null; agregado_a?: string | null;
 };
 export type Correo = { para: string; asunto: string; html: string; texto: string; ids: string[] };
 
@@ -52,6 +56,7 @@ const TORNEOS: Record<string, string> = { A: "Metropolitano A", B: "Metropolitan
 const ROLES: Record<string, [string, string]> = {
   jugador: ["Jugador", "Jugadora"], entrenador: ["Entrenador", "Entrenadora"],
   acompanante: ["Acompañante", "Acompañante"], delegado: ["Delegado", "Delegada"], arbitro: ["Árbitro", "Árbitra"],
+  parqueo: ["Solo parqueo", "Solo parqueo"],
 };
 const TITULADOS = ["GM", "IM", "WGM"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -71,7 +76,9 @@ const esTitulado = (x: Fila) => x.rol === "jugador" && TITULADOS.includes(String
 export function enlaceRonda(x: Fila) {
   if (x.rol !== "jugador") return "";
   const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-  return n ? PAGINA + "#mi-ronda=" + encodeURIComponent(n) : "";
+  if (!n) return "";
+  const ts = (x.torneos || []).filter((k) => TORNEOS[k]).sort((a, b) => Number(a === "BLITZ") - Number(b === "BLITZ"));
+  return PAGINA + "#mi-ronda=" + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "");
 }
 
 // Las líneas de una persona: [etiqueta, texto].
@@ -83,22 +90,40 @@ function lineas(x: Fila): [string, string][] {
   if (x.fide_id) l.push(["ID FIDE", String(x.fide_id) + (x.titulo ? " · " + x.titulo : "")]);
   const monto = Number(x.monto_usd) || 0;
   l.push(["Monto", monto > 0 ? dinero(monto) + (Number(x.iva_usd) > 0 ? " (con " + dinero(x.iva_usd) + " de IVA)" : "") : "Sin costo"]);
-  if (esTitulado(x)) {
-    l.push(["Hospedaje y alimentación", "Los da la organización" + (x.viaje && x.viaje.llegada ? ", del " + dia(x.viaje.llegada) + " al " + dia(x.viaje.salida) : "")]);
+  // La licencia de la FCA de un torneo (desde el 1/12/2026): va dentro del monto.
+  if (Number(x.licencia_crc) > 0) l.push(["Licencia FCA", "Incluye la licencia de un torneo (" + colon(Number(x.licencia_crc)) + "): " + (x.fide_id ? "según la lista de la FCA no tiene la licencia activa" : "sin ID FIDE no se puede comprobar la licencia") + ", y el reglamento de la FCA la pide para jugar."]);
+  // Al árbitro, el almuerzo se lo da la organización (desde el 28/11/2026).
+  if (x.rol === "arbitro") l.push(["Almuerzo", "Lo da la organización todos los días del torneo, sin costo"]);
+  // El invitado (GM, IM, WGM): el hospedaje, si se queda en el Estadio (el que se queda en otro lado
+  // no acepta sus condiciones), y desde el 28/11/2026 marca sus comidas, que no paga.
+  const tit = esTitulado(x);
+  if (tit) {
+    l.push(["Hospedaje", !x.acepta_hospedaje ? "No lo necesita: se queda en otro lado"
+      : "Lo da la organización" + (x.viaje && x.viaje.llegada ? ", del " + dia(x.viaje.llegada) + " al " + dia(x.viaje.salida) : "")]);
   } else if (x.hospedaje) {
     l.push(["Hospedaje", "Solicitado del " + dia(x.hospedaje_desde) + " al " + dia(x.hospedaje_hasta) + ", en habitación compartida. La organización confirma la disponibilidad y el costo por correo."]);
   }
-  if (!esTitulado(x)) {
+  // El invitado de antes no marcaba comidas: se le daban todas.
+  if (tit && !(x.comidas || []).length && x.alimentacion !== "tal_vez") l.push(["Alimentación", "Sin costo: la da la organización"]);
+  else {
     // La alimentación: los platos elegidos (con quién los prepara), lo pedido
     // sin menú, o «aún no lo sabe». Ver «Los menús de la alimentación».
     const COMIDA: Record<string, string> = { desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena" };
+    const precio = (usd: number) => (tit ? "sin costo" : dinero(usd));
+    // Día por día (comidas_dias, desde el 27/11/2026): cada plato con su día; lo sin menú, los días de cada comida.
+    const porDia = Array.isArray(x.comidas_dias) && x.comidas_dias.length > 0;
     (x.menu || []).forEach((m) => l.push([COMIDA[m.comida] || m.comida,
-      m.nombre + (m.cocina ? ", de " + m.cocina : "") + ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + " (" + dinero(m.precio_usd) + " por día: " + dinero(m.usd) + ")"]));
+      m.nombre + (m.cocina ? ", de " + m.cocina : "") + (m.dia ? ", el " + dia(m.dia) + " (" + precio(m.usd) + ")"
+        : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + " (" + (tit ? "sin costo" : dinero(m.precio_usd) + " por día: " + dinero(m.usd)) + ")")]));
     const sinMenu = (x.comidas || []).filter((c) => !(x.menu || []).some((m) => m.comida === c));
-    if (sinMenu.length) l.push(["Alimentación", "Solicitada: " + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()).join(", ") + ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + ". La organización confirma la disponibilidad y el costo por correo."]);
+    if (sinMenu.length) l.push(["Alimentación", (tit ? "Sin costo, la da la organización: " : "Solicitada: ") + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()
+      + (porDia ? " (" + (x.comidas_dias || []).filter((e) => e.comida === c).map((e) => dia(e.dia)).join(", ") + ")" : "")).join(", ")
+      + (porDia ? "" : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta)) + (tit ? "." : ". La organización confirma la disponibilidad y el costo por correo.")]);
     if (x.alimentacion === "tal_vez") l.push(["Alimentación", "Aún no lo sabe. Si decide comer con nosotros, escribe a " + CONTACTO + "."]);
   }
-  if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + ": solo entra ese vehículo."]);
+  // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.
+  if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + (x.placa2 ? " o el de placa " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")
+    + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : "") + "."]);
   return l;
 }
 
@@ -122,8 +147,7 @@ const botonCorregir = (enlace: string, texto: string) => enlace
   : "";
 
 function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
-  const hosp = filas.filter((x) => x.hospedaje || esTitulado(x));
-  const titul = hosp.length > 0 && hosp.every(esTitulado);
+  const hosp = filas.filter((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
   const bloquesHtml = filas.map((x) => {
     const ronda = enlaceRonda(x);
     return `<div style="border:1px solid #d9e2ec;border-radius:12px;padding:14px 16px;margin:0 0 12px">`
@@ -138,22 +162,29 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
     ? `<div style="border-left:4px solid #f0b429;background:#fffbea;padding:12px 14px;margin:0 0 12px;font-size:14px;color:#243b53">`
       + `<p style="margin:0 0 4px;font-weight:bold">El hospedaje en el Estadio Nacional tiene condiciones estrictas</p>`
       + `<p style="margin:0">La puerta se cierra a las 10:30 p.m. y después nadie entra ni sale: quien llegue tarde no entra a dormir esa noche. Silencio, no se camina alrededor del estadio ni se entra a la cancha. `
-      + (titul ? "La ropa de cama la da la organización." : "Se da solo el espacio y la cama: trae sábanas, almohada, cobija o saco de dormir y toalla (no hay ropa de cama ni cortinas; a los GM, IM y WGM se la da la organización).")
+      + "<strong>Trae tu propia ropa de cama</strong>: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM. Cada persona trae sábanas, almohada, cobija o saco de dormir y toalla."
       + ` <a href="${PAGINA}#hospedaje" style="color:#0b5cad">Todas las condiciones →</a></p></div>`
     : "";
+  // El grupo de WhatsApp del torneo, lo primero del correo (lo pidió el dueño, 27/11/2026): ahí van los avisos.
   const html = marco("Inscripción recibida · XLVII Torneo Internacional Metropolitano 2026",
-    `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(intro)}</p>`
+    `<div style="border:2px solid #1f8f4e;background:#effaf3;border-radius:12px;padding:12px 14px;margin:0 0 14px">`
+    + `<p style="margin:0 0 8px;font-size:15px;font-weight:bold;color:#1d4d2f">Entra al grupo de WhatsApp del torneo: ahí van todos los avisos de la organización.</p>`
+    + `<p style="margin:0"><a href="${WHATSAPP}" style="display:inline-block;background:#1f6e41;color:#ffffff;font-weight:bold;text-decoration:none;padding:10px 16px;border-radius:8px">Entrar al grupo de WhatsApp</a></p></div>`
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(intro)}</p>`
     + bloquesHtml
     + (conTotal ? `<p style="margin:0 0 14px;font-size:15px;font-weight:bold;color:#102a43">${esc(pagoTexto(filas))}</p>` : "")
     + avisoHosp
-    + `<p style="margin:0 0 6px;font-size:14px;color:#243b53">Lleva tu gafete, impreso o en el celular, el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.</p>`
+    // Quien compra solo el parqueo no lleva gafete: entra con la placa.
+    + (filas.every((x) => x.rol === "parqueo")
+      ? `<p style="margin:0 0 6px;font-size:14px;color:#243b53">El espacio queda apartado esos días cuando la organización verifica el pago. En la entrada del parqueo del Estadio Nacional se busca tu placa.</p>`
+      : `<p style="margin:0 0 6px;font-size:14px;color:#243b53">Lleva tu gafete, impreso o en el celular, el día del torneo: del 26 al 30 de diciembre en el Estadio Nacional, La Sabana.</p>`)
     + `<p style="margin:0 0 6px;font-size:14px"><a href="${PAGINA}" style="color:#0b5cad">Toda la información del torneo</a> · <a href="${WHATSAPP}" style="color:#0b5cad">Grupo de WhatsApp</a></p>`
     + (enlace ? `<p style="margin:14px 0 6px;font-size:14px;color:#243b53">¿Algún dato está mal? Con este enlace corriges el teléfono, el correo, la emergencia, el viaje, las fechas del hospedaje y la alimentación, la foto o la placa, y subes otro comprobante. Guárdalo: es solo tuyo.</p>` + botonCorregir(enlace, "Corregir mi inscripción") : "")
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Si algún dato está mal o quieres corregir algo, responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
-  const texto = [intro, "",
+  const texto = ["Entra al grupo de WhatsApp del torneo (ahí van todos los avisos): " + WHATSAPP, "", intro, "",
     ...filas.flatMap((x) => [codigoDe(x) + " · " + nombreDe(x), ...lineas(x).map(([k, v]) => "  " + k + ": " + v), ...(enlaceRonda(x) ? ["  Mi ronda y mi mesa: " + enlaceRonda(x)] : []), ""]),
     ...(conTotal ? [pagoTexto(filas), ""] : []),
-    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + (titul ? "La ropa de cama la da la organización." : "Trae tu ropa de cama: no hay sábanas ni cortinas.") + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
+    ...(hosp.length ? ["Hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. " + "Trae tu propia ropa de cama: la organización da solo el espacio y la cama, y no da sábanas, almohada, cobija, toalla ni cortinas, tampoco a los GM, IM y WGM." + " Todas las condiciones: " + PAGINA + "#hospedaje", ""] : []),
     "Toda la información: " + PAGINA, ...(enlace ? ["Corregir mi inscripción (guárdalo, es solo tuyo): " + enlace] : []), "Corregir algo: " + CONTACTO].join("\n");
   return { html, texto };
 }
@@ -161,16 +192,23 @@ function cuerpo(filas: Fila[], intro: string, conTotal: boolean, enlace = "") {
 const correoOk = (c: unknown) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(c || "").trim());
 
 /** Los correos de un envío (las filas de una persona o de una delegación entera). */
+/* Un envío agregado a un grupo ya enviado (agregado_a) no trae delegado: sus
+   correos van al del grupo de antes, que index.ts le cuelga en `delegado`. */
+export type Envio = Fila[] & { delegado?: Fila | null };
+
 export function correosDeEnvio(filas: Fila[], token?: string | null): Correo[] {
   if (!filas.length) return [];
   const orden = [...filas].sort((a, b) => a.numero - b.numero);
-  const principal = orden.find((x) => x.es_delegado) || orden[0];
+  const delegadoDeAntes = (filas as Envio).delegado || null;
+  const principal = delegadoDeAntes || orden.find((x) => x.es_delegado) || orden[0];
   const salida: Correo[] = [];
   const ya = new Set<string>();
   const dir = (x: Fila) => String(x.correo || "").trim().toLowerCase();
   const grupo = orden.length > 1 || !!principal.grupo;
   if (correoOk(principal.correo)) {
-    const intro = grupo
+    const intro = delegadoDeAntes
+      ? "Hola, " + principal.nombre + ": recibimos " + (orden.length === 1 ? "a la persona que agregaste" : "a las " + orden.length + " personas que agregaste") + " a la delegación " + (principal.delegacion || "") + ", en una inscripción aparte con su propio pago. Este es el resumen con el código de cada una."
+      : grupo
       ? "Recibimos la inscripción de la delegación " + (principal.delegacion || "") + ": " + orden.length + (orden.length === 1 ? " persona" : " personas") + ". Este es el resumen con el código de cada una."
       : "Hola, " + principal.nombre + ": recibimos tu inscripción al XLVII Torneo Internacional Metropolitano 2026. Este es tu resumen.";
     const { html, texto } = cuerpo(orden, intro, true, enlaceCorregir(token));
@@ -194,7 +232,7 @@ export function porEnvio(filas: Fila[]): Fila[][] {
   return [...m.values()];
 }
 
-const principalDe = (filas: Fila[]) => { const o = [...filas].sort((a, b) => a.numero - b.numero); return o.find((x) => x.es_delegado) || o[0]; };
+const principalDe = (filas: Fila[]) => { const o = [...filas].sort((a, b) => a.numero - b.numero); return (filas as Envio).delegado || o.find((x) => x.es_delegado) || o[0]; };
 
 /** El correo del pago de un envío: verificado, o rechazado con su motivo y el enlace para subir otro comprobante. */
 export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", nota: string | null, token?: string | null): Correo | null {
@@ -208,7 +246,8 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
   if (estado === "verificado") {
     asunto = "Pago verificado: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización verificó el pago " + quien + " (" + dinero(total) + "). La inscripción quedó lista.";
-    mas = "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. Lleva tu gafete, impreso o en el celular.";
+    mas = filas.every((x) => x.rol === "parqueo") ? "Tu espacio de parqueo quedó apartado. En la entrada del parqueo del Estadio Nacional se busca tu placa."
+      : "Nos vemos del 26 al 30 de diciembre en el Estadio Nacional, La Sabana. Lleva tu gafete, impreso o en el celular.";
   } else {
     asunto = "No pudimos verificar el pago: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
     intro = "Hola, " + p.nombre + ": la organización no pudo verificar el comprobante de pago " + quien + " (" + dinero(total) + ").";
@@ -224,6 +263,122 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
     + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
   const texto = [intro, "", ...codigos, "", mas, ...(enlace ? ["", (estado === "rechazado" ? "Subir otro comprobante: " : "Ver mi inscripción: ") + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
   return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** Lo que le falta a cada persona aceptada (pedido del dueño, 28/11/2026): lo que marcó
+ *  administración y, si el pago no está verificado, el pago. El mismo cálculo que
+ *  metropolitano_quien_viene() y la lista de inscritos. */
+const FALTA: Record<string, string> = { pago: "el pago", foto: "la foto", documento: "el documento", datos: "algunos datos", otro: "otro trámite" };
+export function faltaDe(x: Fila): string[] {
+  return [...(x.pendientes || []), ...(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])]
+    .sort((a, b) => Object.keys(FALTA).indexOf(a) - Object.keys(FALTA).indexOf(b));
+}
+
+/** El aviso de lo pendiente: la inscripción ya se aceptó (sale en la lista) y se dice qué le falta a cada persona. */
+export function correoPendientes(filas: Fila[], token?: string | null, recordatorio = false): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const con = filas.filter((x) => x.aceptada && faltaDe(x).length);
+  if (!con.length) return null;
+  const enlace = enlaceCorregir(token);
+  const quien = p.delegacion ? "de la delegación " + p.delegacion : codigoDe(p);
+  const lineas = con.map((x) => codigoDe(x) + " · " + nombreDe(x) + ": falta " + faltaDe(x).map((k) => FALTA[k] || k).join(", "));
+  const asunto = (recordatorio ? "Recordatorio: " : "") + "Inscripción aceptada, con algo pendiente: " + (p.delegacion ? "delegación " + p.delegacion : codigoDe(p)) + " · Metropolitano 2026";
+  const intro = "Hola, " + p.nombre + ": " + (recordatorio ? "te lo recordamos: " : "") + "la organización aceptó la inscripción " + quien + " y ya sale en la lista de jugadores, pero todavía falta algo:";
+  const mas = (enlace ? "Complétalo con el botón de abajo (ahí subes la foto, otro comprobante o corriges los datos)" : "Responde a este correo con lo que falta")
+    + ". Si ya lo mandaste, no tienes que hacer nada: la organización lo revisa.";
+  const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + lineas.map((c) => `<li>${esc(c)}</li>`).join("") + `</ul>`;
+  const html = marco("Algo pendiente · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>` + lista
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` + botonCorregir(enlace, "Completar mi inscripción")
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, "", ...lineas, "", mas, ...(enlace ? ["", "Completar mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** El correo del día antes (desde el 24 de diciembre; pedido del dueño, 28/11/2026): a quien mandó
+ *  el envío, lo de cada persona —su primera ronda (del horario de las reglas, ver
+ *  metropolitano-horarios.ts), su hospedaje y su parqueo— y lo que hay que llevar. */
+const DIA_LARGO = (fecha: string) => new Date(fecha + "T12:00:00-06:00").toLocaleDateString("es-CR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Costa_Rica" });
+export function correoPrevio(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const act = filas.filter((x) => (x as Fila & { estado?: string }).estado !== "anulada");
+  const lineas = act.map((x) => {
+    const partes: string[] = [];
+    (x.torneos || []).forEach((t) => {
+      const r = PRIMERA_RONDA[t];
+      if (r) partes.push((NOMBRE_TORNEO[t] || t) + ": " + (r.nombre === "Ronda 1" ? "ronda 1" : r.nombre.toLowerCase()) + " el " + DIA_LARGO(r.fecha) + " a las " + r.hora);
+    });
+    if (x.hospedaje) partes.push("hospedaje del " + dia(String(x.hospedaje_desde)) + " al " + dia(String(x.hospedaje_hasta)));
+    else if (esTitulado(x) && x.acepta_hospedaje && x.viaje && x.viaje.llegada) partes.push("hospedaje del " + dia(x.viaje.llegada) + " al " + dia(String(x.viaje.salida)));
+    if (x.parqueo && x.placa) partes.push("parqueo para la placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + (x.parqueo_dias && x.parqueo_dias.length ? ", los días " + x.parqueo_dias.map(dia).join(", ") : ""));
+    return codigoDe(x) + " · " + nombreDe(x) + (partes.length ? ": " + partes.join("; ") : "");
+  });
+  const hosp = act.some((x) => x.hospedaje || (esTitulado(x) && x.acepta_hospedaje));
+  const parq = act.some((x) => x.parqueo);
+  const enlace = enlaceCorregir(token);
+  const quien = p.delegacion ? "de la delegación " + p.delegacion : "";
+  const asunto = "Nos vemos en el Metropolitano 2026: lo que necesitas saber" + (p.delegacion ? " (delegación " + p.delegacion + ")" : "");
+  const intro = "Hola, " + p.nombre + ": ya casi empieza el XLVII Torneo Internacional Metropolitano 2026, del 26 al 30 de diciembre en el Estadio Nacional (La Sabana, San José). Esto es lo de la inscripción" + (quien ? " " + quien : "") + ":";
+  const llevar = [
+    "Lleva tu gafete, impreso o en el celular: con él entras y encuentras tu mesa.",
+    "Llega con tiempo: el tiempo de espera es de 30 minutos en los torneos clásicos y de 3 minutos en el blitz; después se pierde la partida.",
+    ...(hosp ? ["Hospedaje: la puerta se cierra a las 10:30 p.m. y después nadie entra ni sale. Trae tu propia ropa de cama: sábanas, almohada, cobija o saco de dormir y toalla."] : []),
+    ...(parq ? ["Parqueo: en la entrada se busca tu placa. Es un solo espacio por día: entra un vehículo a la vez."] : []),
+  ];
+  const ul = (xs: string[]) => '<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">' + xs.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul>";
+  const html = marco("Nos vemos en el Metropolitano 2026",
+    '<p style="margin:0 0 12px;font-size:15px;color:#243b53">' + esc(intro) + "</p>" + ul(lineas)
+    + '<p style="margin:0 0 6px;font-size:15px;font-weight:bold;color:#243b53">Antes de salir</p>' + ul(llevar)
+    + botonCorregir(enlace, "Ver mi inscripción")
+    + '<p style="margin:14px 0 0;font-size:13px;color:#486581">El horario completo está en https://ajedrez-integral.com/metropolitano-2026. Cualquier consulta: responde a este correo o escribe a ' + CONTACTO + ". Organiza la Federación Costarricense de Ajedrez.</p>");
+  const texto = [intro, "", ...lineas, "", "Antes de salir:", ...llevar.map((x) => "- " + x), ...(enlace ? ["", "Ver mi inscripción: " + enlace] : []),
+    "", "Horario completo: https://ajedrez-integral.com/metropolitano-2026", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+/** La invitación a la encuesta (desde el 30 de diciembre a las 18:00): un minuto para contar cómo le fue,
+ *  con el botón a «Mi inscripción», donde también baja el certificado de participación. */
+/** El aviso de la licencia de un torneo a quien ya estaba inscrito (pedido del dueño,
+ *  1/12/2026): se le sumaron ₡5 000 porque juega por Costa Rica sin la licencia de la
+ *  FCA activa (o sin ID FIDE). Lo toma metropolitano_licencia_aviso_tomar(). */
+export const colon = (crc: number) => "₡" + crc.toLocaleString("es-CR").replace(/\s/g, " ");
+export function correoLicencia(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  if (!p || !correoOk(p.correo)) return null;
+  const con = filas.filter((x) => x.licencia_avisar && Number(x.licencia_crc) > 0);
+  if (!con.length) return null;
+  const enlace = enlaceCorregir(token);
+  const lineas = con.map((x) => codigoDe(x) + " · " + nombreDe(x) + ": licencia de un torneo, " + colon(Number(x.licencia_crc))
+    + (x.fide_id ? " (según la lista de la FCA no tiene la licencia activa)" : " (sin ID FIDE no se puede comprobar la licencia)") + "; nuevo monto " + dinero(Number(x.monto_usd) || 0));
+  const total = con.reduce((s, x) => s + (Number(x.licencia_crc) || 0), 0);
+  const asunto = "Licencia de la FCA: falta pagar " + colon(total) + " · Metropolitano 2026";
+  const intro = "Hola, " + p.nombre + ": el reglamento de licencias de la Federación Costarricense de Ajedrez pide la licencia federativa vigente para jugar el Metropolitano (artículos 3 y 4), y quien no la tiene paga la de un solo torneo, " + colon(5000) + " (artículo 8). Por eso se sumó a la inscripción:";
+  const mas = "Paga " + colon(total) + " por el mismo medio con que pagaste la inscripción y responde a este correo con el comprobante. Si ya tienes la licencia al día (la lista de la FCA a veces va atrasada), responde con el comprobante de la anualidad y se quita el cobro.";
+  const lista = `<ul style="margin:0 0 14px;padding-left:18px;font-size:14px;color:#243b53">` + lineas.map((t) => `<li>${esc(t)}</li>`).join("") + `</ul>`;
+  const html = marco("Licencia de la FCA · Metropolitano 2026",
+    `<p style="margin:0 0 12px;font-size:15px;color:#243b53">${esc(intro)}</p>` + lista
+    + `<p style="margin:0 0 14px;font-size:15px;color:#243b53">${esc(mas)}</p>` + botonCorregir(enlace, "Ver mi inscripción")
+    + `<p style="margin:14px 0 0;font-size:13px;color:#486581">Cualquier consulta: responde a este correo o escribe a ${CONTACTO}. Organiza la Federación Costarricense de Ajedrez.</p>`);
+  const texto = [intro, "", ...lineas, "", mas, ...(enlace ? ["", "Ver mi inscripción: " + enlace] : []), "", "Consultas: " + CONTACTO].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto, html, texto, ids: [p.id] };
+}
+
+export function correoEncuesta(filas: Fila[], token?: string | null): Correo | null {
+  const p = principalDe(filas);
+  const enlace = enlaceCorregir(token);
+  if (!p || !correoOk(p.correo) || !enlace) return null;
+  const conEncuesta = enlace + "&encuesta";
+  const juegan = filas.some((x) => x.rol === "jugador");
+  const intro = "Hola, " + p.nombre + ": gracias por venir al XLVII Torneo Internacional Metropolitano 2026. ¿Cómo te fue? Cuéntanos en un minuto qué estuvo bien y qué podemos mejorar para la edición 2027.";
+  const mas = juegan ? "En la misma página puedes bajar el certificado de participación de cada jugador." : "";
+  const html = marco("¿Cómo te fue en el Metropolitano 2026?",
+    '<p style="margin:0 0 12px;font-size:15px;color:#243b53">' + esc(intro) + "</p>" + botonCorregir(conEncuesta, "Responder la encuesta")
+    + (mas ? '<p style="margin:0 0 14px;font-size:14px;color:#243b53">' + esc(mas) + "</p>" : "")
+    + '<p style="margin:14px 0 0;font-size:13px;color:#486581">La encuesta se responde hasta el 15 de enero. Organiza la Federación Costarricense de Ajedrez.</p>');
+  const texto = [intro, "", "Responder la encuesta: " + conEncuesta, ...(mas ? ["", mas] : []), "", "La encuesta se responde hasta el 15 de enero."].join("\n");
+  return { para: String(p.correo).trim().toLowerCase(), asunto: "¿Cómo te fue en el Metropolitano 2026? Cuéntanos en un minuto", html, texto, ids: [p.id] };
 }
 
 /** El enlace para corregir la inscripción, cuando se pide otra vez con el código y el correo. */

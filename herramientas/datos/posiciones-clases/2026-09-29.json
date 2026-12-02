@@ -1,0 +1,20 @@
+{
+ "fecha": "2026-09-29",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 0,
+   "titulo": "Calidad de menos, pero aguantable",
+   "fen": "8/6p1/1p1b1p2/2kP4/R5P1/5P1K/8/8 b - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan negras, con alfil y tres peones contra torre y tres peones. El profe dijo que la posición es aguantable (hay igualdad) y que él prefería ser negras: rey captura en d5, peón a g5 y alfil a e5 defienden los peones, y el alfil ayuda a avanzar el peón de b. Con cualquier desliz se puede perder."
+  },
+  {
+   "seg": 4818,
+   "titulo": "Tarea: el rey negro atrapado en a8",
+   "fen": "k7/1R6/2K5/6p1/6P1/8/1p6/2b5 b - - 0 1",
+   "objetivo": "perder",
+   "nota": "Juegan negras y pierden: es la tarea, que hay que ganar con blancas. El rey negro no se puede mover, el alfil de c1 no se puede mover sin que se caiga el peón de b2, y si el peón corona, la torre se come la dama. Ganado el peón de b, el plan es llevar el rey cerca de g5, entregar la torre por el peón y quedar con el peón de g libre."
+  }
+ ]
+}

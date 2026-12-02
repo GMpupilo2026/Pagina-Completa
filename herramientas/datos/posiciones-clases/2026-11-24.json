@@ -1,0 +1,13 @@
+{
+ "fecha": "2026-11-24",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 39,
+   "titulo": "Torre y cinco peones contra alfil y cuatro peones",
+   "fen": "8/pp3pk1/6p1/8/2b5/6P1/PP3P1P/3R2K1 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas, con un peón y la calidad de más. El profe enseñó a ganar directo: torre a d7 para comer los peones de a y b, torre a b6, peón a f4, llevar el rey al centro, peón a b4 y entregar la torre por el alfil para coronar el peón de b."
+  }
+ ]
+}

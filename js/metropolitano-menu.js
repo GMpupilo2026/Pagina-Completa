@@ -98,6 +98,33 @@ window.MetroMenu = (function () {
     return { usd: Math.round(usd * 100) / 100, lineas, faltan, dias: n };
   }
 
+  /* Los días en que se puede pedir alimentación (la misma lista que
+     interno.metropolitano_menu_dias() en la base). */
+  const DIAS = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+
+  /* Lo que cuesta la alimentación marcada día por día (lo pidió el dueño,
+     27/11/2026): `celdas` es [{ dia, comida, menu }], con el plato elegido
+     ese día para esa comida. Se cobra el plato de cada celda; una comida sin
+     platos en su menú es una solicitud sin costo. `faltan`: las celdas de una
+     comida con menú sin plato elegido. Las líneas juntan las celdas del mismo
+     plato. La misma cuenta que interno.metropolitano_menu_dias(). */
+  function costoDias(celdas, idioma) {
+    const t = T(idioma), faltan = [], porPlato = new Map();
+    let centimos = 0;   // en céntimos enteros: la suma no se corre
+    (celdas || []).forEach((x) => {
+      if (!hay(x.comida)) return;
+      const p = plato(x.menu);
+      if (!p || p.comida !== x.comida) { faltan.push(x); return; }
+      centimos += Math.round(Number(p.precio_usd) * 100);
+      const g = porPlato.get(p.id) || { p, n: 0 };
+      g.n += 1; porPlato.set(p.id, g);
+    });
+    const lineas = [...porPlato.values()].sort((a, b) => COMIDAS.indexOf(a.p.comida) - COMIDAS.indexOf(b.p.comida)).map(({ p, n }) => ({
+      comida: p.comida, id: p.id, usd: Math.round(Number(p.precio_usd) * n * 100) / 100,
+      texto: t.comida[p.comida] + ": " + p.nombre + " (" + (p.cocina || t.organizacion) + "), " + dinero(p.precio_usd) + " × " + t.dias(n) }));
+    return { usd: centimos / 100, lineas, faltan };
+  }
+
   /* Pinta el menú de una comida en `caja`. Con `nombre` (el name de los
      radios) se elige; sin él, solo se mira. `elegido`: el id marcado. */
   function pintar(caja, comida, o) {
@@ -145,7 +172,7 @@ window.MetroMenu = (function () {
     caja.append(fs);
   }
 
-  return { COMIDAS, TX, BUCKET, cargar, poner, de, hay, hayAlguno, plato, agrupar, dias, costo, pintar, urlFoto, dinero };
+  return { COMIDAS, DIAS, TX, BUCKET, cargar, poner, de, hay, hayAlguno, plato, agrupar, dias, costo, costoDias, pintar, urlFoto, dinero };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

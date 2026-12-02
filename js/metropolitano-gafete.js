@@ -22,12 +22,27 @@ window.MetropolitanoGafete = (function () {
   // El de un jugador lleva a SU ronda y SU mesa: el QR no cambia nunca, lo que
   // cambia lo lee la página en cada ronda (js/metropolitano-mi-ronda.js). Con
   // el nombre como en FIDE, que es como lo carga el árbitro en chess-results.
+  //
+  // Si compró parqueo, el QR lo dice también (pedido del dueño, 29/11): sus
+  // placas y sus días (`&p=ABC123,MOT456&d=26,27`), y la página lo enseña en
+  // grande para quien cuida la entrada. Quien no juega no tenía QR propio;
+  // con parqueo lleva uno (`#parqueo=<nombre>&p=…&d=…`). Lo que vale es lo de
+  // la base: la acreditación lo busca y anota la entrada.
   function qrDe(x) {
-    if ((x.rol || "jugador") !== "jugador") return "";
+    const jugador = (x.rol || "jugador") === "jugador";
+    const placas = x.parqueo ? [x.placa, x.placa2].map((p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean) : [];
+    if (!jugador && !placas.length) return "";
     // Sin tildes: la página las ignora al buscar, y el QR queda más corto
     // (menos cuadritos, se lee mejor de lejos o con un celular viejo).
     const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    return n ? INFO + "#mi-ronda=" + encodeURIComponent(n) : "";
+    if (!n) return "";
+    // Y sus torneos (el clásico primero), para que la página le diga la fecha
+    // de SU ronda 1 mientras su torneo no está en chess-results.
+    const ts = jugador ? (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ")) : [];
+    // Los días van solo con el día del mes (todos son de diciembre de 2026).
+    const dias = (x.parqueo_dias || []).filter((d) => R().DIAS_PARQUEO.includes(d)).sort().map((d) => Number(d.slice(8)));
+    return INFO + (jugador ? "#mi-ronda=" : "#parqueo=") + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "")
+      + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "");
   }
 
   let diseno = null, recursos = null;
@@ -55,7 +70,9 @@ window.MetropolitanoGafete = (function () {
       for (const [k, r] of Object.entries(R().ROLES)) if (r.color) { colores[k] = r.color; etiquetas[k] = r.nombre; }
       diseno = {
         version: 1, nombreDiseno: "Metropolitano 2026", aprobado: true,
-        tamano: { ancho: 100, alto: 140 },
+        // 5,5 × 9 cm vertical (lo pidió el dueño el 29/11; antes, 10 × 14):
+        // el mismo diseño, llevado a esa medida por medidas() del dibujo.
+        tamano: { ancho: 55, alto: 90 },
         imagenes: {},
         titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nESTADIO NACIONAL, COSTA RICA", color: "#1d134d" },
         nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true },
@@ -64,7 +81,7 @@ window.MetropolitanoGafete = (function () {
         franja: { plantilla: "{Rol}" },
         iconos: [{ columna: "", dibujo: "telefono", imagen: null }, { columna: "", dibujo: "camara", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
-        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
+        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
         fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
         salida: { separarPor: "" },
@@ -139,7 +156,9 @@ window.MetropolitanoGafete = (function () {
     const quien = [x.nombre, x.apellidos].filter(Boolean).join(" ");
     lienzoFrente.setAttribute("aria-label", "Frente del gafete de " + quien + ", con su foto: " + filaDe(x).Rol + (x.fide_id ? ", FIDE ID " + x.fide_id : ""));
     lienzoDorso.setAttribute("aria-label", "Dorso del gafete: el horario de " + filaDe(x).Rol + (x.codigo ? ", código " + x.codigo : "")
-      + (qrDe(x) ? ", y el QR que lleva a su ronda y su mesa" : ", y el QR de la página del torneo"));
+      + (!qrDe(x) ? ", y el QR de la página del torneo"
+        : (x.rol || "jugador") === "jugador" ? ", y el QR que lleva a su ronda y su mesa" + (x.parqueo ? " y dice que tiene parqueo" : "")
+        : ", y el QR que dice que tiene parqueo"));
     return [...new Set([...frente.avisos, ...dorso.avisos])];
   }
 

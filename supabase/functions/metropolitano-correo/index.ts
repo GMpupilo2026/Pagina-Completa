@@ -36,7 +36,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { envioFallido, motivoNoLlego } from "./envio-resend.ts";
-import { CONTACTO, correoEnlace, correoPago, correosDeEnvio, porEnvio, type Correo, type Fila } from "./correo.ts";
+import { CONTACTO, correoEncuesta, correoEnlace, correoLicencia, correoPago, correoPendientes, correoPrevio, correosDeEnvio, porEnvio, type Correo, type Envio, type Fila } from "./correo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -69,7 +69,7 @@ function mismoSecreto(a: string, b: string): boolean {
   return d === 0;
 }
 
-const COLUMNAS = "id, numero, grupo, delegacion, es_delegado, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, comidas, comidas_desde, comidas_hasta, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
+const COLUMNAS = "id, numero, grupo, agregado_a, delegacion, es_delegado, aceptada, pendientes, rol, sexo, nombre, apellidos, correo, fide_id, nombre_fide, titulo, torneos, monto_usd, iva_usd, licencia_crc, licencia_avisar, pago_estado, pago_metodo, hospedaje, hospedaje_desde, hospedaje_hasta, acepta_hospedaje, parqueo, placa, placa2, parqueo_dias, comidas, comidas_desde, comidas_hasta, comidas_dias, alimentacion, menu, tal_vez, viaje, confirmacion_intentos, nota_organizacion, pago_aviso_intentos";
 
 // Manda un correo; null si salió, o por qué no.
 async function mandar(apiKey: string, c: Correo): Promise<string | null> {
@@ -95,13 +95,55 @@ async function tokenDe(admin: ReturnType<typeof createClient>, filas: Fila[]) {
   return (data && data[0] && data[0].token) || null;
 }
 
+/* Un envío agregado a un grupo ya enviado (agregado_a; desde el 29/11/2026) no
+   trae delegado: sus correos van al delegado del grupo de antes. */
+async function conDelegado(admin: ReturnType<typeof createClient>, filas: Fila[]): Promise<Envio> {
+  const envio = filas as Envio;
+  const raiz = filas.find((x) => x.agregado_a)?.agregado_a;
+  if (raiz && !filas.some((x) => x.es_delegado)) {
+    const { data } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("grupo", raiz).eq("es_delegado", true).limit(1);
+    envio.delegado = data && data[0] ? (data[0] as unknown as Fila) : null;
+  }
+  return envio;
+}
+
 // Las filas de un envío, a partir de la de quien lo mandó.
 async function filasDelEnvio(admin: ReturnType<typeof createClient>, id: string) {
   const { data: una } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("id", id).maybeSingle();
   if (!una) return [];
   if (!una.grupo) return [una as Fila];
   const { data } = await admin.from("metropolitano_inscripciones").select(COLUMNAS).eq("grupo", una.grupo).eq("estado", "activa").order("numero");
-  return (data ?? [una]) as Fila[];
+  return await conDelegado(admin, (data ?? [una]) as Fila[]);
+}
+
+// Los recordatorios de lo pendiente (desde el 28/11/2026): a los 3 días del último aviso, si
+// sigue faltando algo, hasta 3 veces y antes del torneo. La base los toma (ya quedan contados).
+async function mandarRecordatorios(admin: ReturnType<typeof createClient>, apiKey: string) {
+  const { data: ids, error } = await admin.rpc("metropolitano_pendientes_tomar");
+  if (error || !Array.isArray(ids)) return { enviados: 0, errores: 0 };
+  let enviados = 0, errores = 0;
+  for (const id of ids as string[]) {
+    const filas = await filasDelEnvio(admin, id);
+    const c = filas.length ? correoPendientes(filas, await tokenDe(admin, filas), true) : null;
+    if (!c) continue;
+    if (await mandar(apiKey, c)) errores++; else enviados++;
+  }
+  return { enviados, errores };
+}
+
+// Lo que una función *_tomar de la base devuelve (ya marcado como enviado): un correo por envío.
+async function mandarTomados(admin: ReturnType<typeof createClient>, apiKey: string, rpc: string,
+  armar: (filas: Fila[], token?: string | null) => Correo | null) {
+  const { data: ids, error } = await admin.rpc(rpc);
+  if (error || !Array.isArray(ids)) return { enviados: 0, errores: 0 };
+  let enviados = 0, errores = 0;
+  for (const id of ids as string[]) {
+    const filas = await filasDelEnvio(admin, id);
+    const c = filas.length ? armar(filas, await tokenDe(admin, filas)) : null;
+    if (!c) continue;
+    if (await mandar(apiKey, c)) errores++; else enviados++;
+  }
+  return { enviados, errores };
 }
 
 // Los avisos pendientes: los del pago y los enlaces pedidos otra vez.
@@ -137,6 +179,7 @@ async function mandarAvisos(admin: ReturnType<typeof createClient>, apiKey: stri
 
 // Manda los correos de un envío; true si salió el principal (el primero).
 async function mandarEnvio(admin: ReturnType<typeof createClient>, apiKey: string, filas: Fila[]) {
+  filas = await conDelegado(admin, filas);
   const correos = correosDeEnvio(filas, await tokenDe(admin, filas));
   const todos = filas.map((x) => x.id);
   if (!correos.length) {
@@ -184,6 +227,20 @@ Deno.serve(async (req) => {
     if (sesionAMedias(usuario.user.factors, jwt)) return json({ error: "Falta el segundo paso de la verificación: vuelve a entrar y escribe el código de tu app." }, 401);
     const { data: perfil } = await admin.from("profiles").select("is_admin").eq("id", usuario.user.id).maybeSingle();
     if (!perfil?.is_admin) return json({ error: "Solo quien administra reenvía los correos de confirmación." }, 403);
+    // Lo pendiente de una inscripción aceptada (desde el 28/11/2026): a quien mandó el envío, con el enlace para completarla.
+    if (accion === "pendientes") {
+      const idp = String(body.id ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(idp)) return json({ error: "Falta la inscripción." }, 400);
+      const filasP = await filasDelEnvio(admin, idp);
+      if (!filasP.length) return json({ error: "Esa inscripción no existe." }, 404);
+      const c = correoPendientes(filasP, await tokenDe(admin, filasP));
+      if (!c) return json({ ok: false, error: "No hay nada pendiente que avisar, o el envío no tiene un correo válido." }, 400);
+      const problema = await mandar(apiKey, c);
+      if (problema) return json({ ok: false, error: problema }, 502);
+      // Desde este aviso se cuentan los 3 días del recordatorio (metropolitano_pendientes_tomar).
+      await admin.from("metropolitano_inscripciones").update({ pendientes_aviso_en: new Date().toISOString(), pendientes_recordatorios: 0 }).eq("id", c.ids[0]);
+      return json({ ok: true, para: c.para });
+    }
     if (accion !== "reenviar") return json({ error: "Acción desconocida." }, 400);
     const id = String(body.id ?? "");
     if (!/^[0-9a-f-]{36}$/.test(id)) return json({ error: "Falta la inscripción." }, 400);
@@ -215,5 +272,11 @@ Deno.serve(async (req) => {
     if (await mandarEnvio(admin, apiKey, filas)) enviados++; else errores++;
   }
   const avisos = await mandarAvisos(admin, apiKey);
-  return json({ ok: true, enviados, errores, avisos });
+  const recordatorios = await mandarRecordatorios(admin, apiKey);
+  // El correo del día antes y la invitación a la encuesta: la base decide cuándo (sus funciones *_tomar).
+  const previos = await mandarTomados(admin, apiKey, "metropolitano_previo_tomar", correoPrevio);
+  const encuestas = await mandarTomados(admin, apiKey, "metropolitano_encuesta_tomar", correoEncuesta);
+  // El aviso de la licencia de un torneo sumada a quien ya estaba inscrito (desde el 1/12/2026).
+  const licencias = await mandarTomados(admin, apiKey, "metropolitano_licencia_aviso_tomar", correoLicencia);
+  return json({ ok: true, enviados, errores, avisos, recordatorios, previos, encuestas, licencias });
 });

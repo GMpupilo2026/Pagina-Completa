@@ -1,0 +1,27 @@
+{
+ "fecha": "2026-10-27",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 407,
+   "titulo": "Peones en b4 y b5 contra el rey en b7",
+   "fen": "8/1k6/8/1P6/1P6/1K6/8/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. La buena es rey a c3, no rey a c4 (por rey a b6). Hay que revisar todas las jugadas del rival y, al coronar, no dejar ahogado al rey negro."
+  },
+  {
+   "seg": 1253,
+   "titulo": "Peones en f4 y h4 contra el rey en f5",
+   "fen": "8/8/8/5k2/5P1P/8/8/6K1 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan con peón a h5: si el rey come en f4, el peón de h se va. Luego se trae el rey y se avanzan los peones juntos, sin ahogar al rey negro."
+  },
+  {
+   "seg": 4441,
+   "titulo": "Peones en a4 y d4 contra el rey en c6",
+   "fen": "8/8/2k5/8/P2P4/8/8/7K b - - 0 1",
+   "objetivo": "perder",
+   "nota": "Juegan negras y pierden. Si el rey negro va a d5, el blanco juega peón a a5 para desnivelar los peones y lleva su rey a defender el peón de d hasta cubrir las casillas clave."
+  }
+ ]
+}

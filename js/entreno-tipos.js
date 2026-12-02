@@ -325,7 +325,7 @@
         span.setAttribute("aria-hidden", "true");
         if (window.PiezaPreferida) PiezaPreferida.pintar(span, p.type, p.color);
         else span.textContent = p.type;
-        span.classList.add("tp-pieza");
+        span.classList.add("hab-pieza");
         celda.appendChild(span);
         nombre += ", " + (window.TableroAccesible ? TableroAccesible.piezaDicha(p) : p.type);
       }
@@ -377,7 +377,7 @@
         span.setAttribute("aria-hidden", "true");
         if (window.PiezaPreferida) PiezaPreferida.pintar(span, p.t, p.c);
         else span.textContent = p.t;
-        span.classList.add("tp-pieza");
+        span.classList.add("hab-pieza");
         celda.appendChild(span);
       }
       t.appendChild(celda);

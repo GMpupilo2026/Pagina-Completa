@@ -108,6 +108,12 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   const TRAY = ${JSON.stringify(TRAY)};
   // jdn_jugadores (Resultados JDN): Leo en la eliminatoria 2025 y Lía en la
   // final 2024; uno de 2019, que la página no pide, no debe salir.
+  // jdn_actividad: Leo jugó dos torneos en 2026 (un suizo clásico con rivales
+  // con Elo y una liga por equipos rápida, sin rivales); nadie más.
+  const ACT = [
+    { identificacion: "900000002", tnr: 1001, torneo: "Abierto de Prueba", tipo: "suizo", inicio: "2026-03-01", ritmo: "clásico", elo: 1700, partidas: 5, puntos: "3.5", con_elo: 5, puntos_elo: "3.5", elo_rivales: 1600 },
+    { identificacion: "900000002", tnr: 1002, torneo: "Liga de Prueba", tipo: "equipos", inicio: "2026-05-10", ritmo: "rápido", elo: null, partidas: 4, puntos: "2.0", con_elo: 0, puntos_elo: "0.0", elo_rivales: null },
+  ];
   const JDNJ = [
     { edicion: "2025-E", codigo: "Z2-U16-IA", tnr: 1, equipo: null, tablero: null, nombre: "Prueba Dos, Leo", elo: 1700, partidas: 7, puntos: "4.5", elo_rivales: 1600 },
     { edicion: "2024-F", codigo: "C-U16-IF", tnr: 2, equipo: null, tablero: null, nombre: "Prueba Uno, Lia", elo: 1500, partidas: 6, puntos: "3.0", elo_rivales: 1550 },
@@ -119,10 +125,17 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
   // delete borra solo las filas que cumplen TODOS los eq() (en el resolver).
   window.__plan = [];
   window.__guardados = [];
+  // jdn_analisis de verdad: uno ya anotado de Leo. La base pone el id y la
+  // fecha (cada escritura, un minuto más tarde que la anterior).
+  window.__analisis = [{ id: "a1", titulo: "Leo en la apertura", texto: "Juega 1.e4 siempre.\\nCuidado con la Siciliana.", comite: "San José", categoria: "U-16", rama: "abierta", identificacion: "900000002", creado: "2026-11-20T15:00:00Z", actualizado: "2026-11-20T15:00:00Z" }];
+  let reloj = 0;
+  const ahora = () => new Date(Date.UTC(2026, 10, 26, 15, ++reloj)).toISOString();
   function respuesta(data, error) { return Promise.resolve({ data, error: error || null }); }
   function consulta(tabla) {
     const q = { _tabla: tabla, _desde: 0, _hasta: 999, _filtros: [] };
-    ["select", "order", "update", "insert", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    ["select", "order", "single", "maybeSingle", "limit"].forEach((m) => { q[m] = () => q; });
+    q.update = (v) => { q._update = v; return q; };
+    q.insert = (v) => { q._insert = v; return q; };
     q.in = (c, v) => { q._in = Object.assign(q._in || {}, { [c]: v }); return q; };
     q.eq = (c, v) => { q._filtros.push([c, v]); return q; };
     q.upsert = (filas) => { q._upsert = filas; return q; };
@@ -141,6 +154,25 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
           data = null;
         } else data = window.__plan.slice(q._desde, q._hasta + 1);
       }
+      if (tabla === "jdn_analisis") {
+        if (!LICENCIA) return Promise.resolve({ data: null, error: { message: "sin licencia" } }).then(ok, mal);
+        const cumple = (x) => q._filtros.every(([c, v]) => x[c] === v);
+        if (q._insert) {
+          const t = ahora();
+          window.__analisis.push(Object.assign({ id: "a" + (window.__analisis.length + 10), texto: "", comite: null, categoria: null, rama: null, identificacion: null }, q._insert, { creado: t, actualizado: t }));
+          data = null;
+        } else if (q._update) {
+          window.__analisis.forEach((x) => { if (cumple(x)) Object.assign(x, q._update, { actualizado: ahora() }); });
+          data = null;
+        } else if (q._borrar) {
+          window.__analisis = window.__analisis.filter((x) => !cumple(x));
+          data = null;
+        } else data = window.__analisis.slice().sort((a, b) => b.actualizado.localeCompare(a.actualizado)).slice(q._desde, q._hasta + 1).map((x) => Object.assign({}, x));
+      }
+      if (tabla === "jdn_actualizaciones") {
+        // La última puesta al día de los confirmados 2027 (jdn-2027-diario).
+        data = LICENCIA ? [{ cuando: "2026-11-26T23:00:30Z", atletas: 34, nuevos: [{ nombre: "Eli Prueba Cinco", comite: "Naranjo", categoria: "U-20 INDIVIDUAL", elo: null }], cambios: [{ nombre: "Leo Prueba Dos" }], quitados: [], sin_quitar: 0, error: null }] : [];
+      }
       if (tabla === "jdn_inscripciones") {
         window.__pedidos.push("jdn_inscripciones " + q._desde);
         data = LICENCIA ? FILAS.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
@@ -148,6 +180,9 @@ window.SUPABASE_ANON_KEY = "anon-falsa";
       if (tabla === "elo_nacional_activos") {
         window.__pedidos.push("elo_nacional_activos " + q._desde);
         data = LICENCIA ? ELO.slice(q._desde, Math.min(q._hasta + 1, q._desde + 1000)) : [];
+      }
+      if (tabla === "jdn_actividad") {
+        data = LICENCIA ? ACT.slice(q._desde, q._hasta + 1) : [];
       }
       if (tabla === "jdn_jugadores") {
         // Filtra de verdad por el in("edicion", …) que pide la página.
@@ -262,20 +297,59 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("Leo: posible, U-16 por edad (puede subir a U-20), no jugó 2025, FIDE con título y Chess.com",
         [/^U-16 · puede subir a U-20/.test(fLeo[1]), fLeo[2], /Posible, sin inscribir/.test(fLeo[4]), fLeo[5], fLeo[6], fLeo[8]],
         [true, "No jugó", true, "1700", "WCM 1600 · — · —", "leo_prueba"]);
-    igual("Leo: el nombre lleva a su ficha en Resultados JDN y, aparte, a su historial estudiantil con lo de 2026",
+    igual("Leo: en la tabla, debajo del nombre solo la cédula y el nacimiento (los enlaces a Resultados JDN y al historial están en su ficha)",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
-            const as = [...fila("Leo").cells[0].querySelectorAll("a")];
-            return [as.map((a) => a.getAttribute("href")), /Estudiantiles · 2026: 1 torneo · 4 de 5 puntos \(80 %\)/.test(fila("Leo").cells[0].textContent)];
-        }), [["jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"], true]);
-    igual("lo que jugó en los JDN va debajo del comité de su ciclo: la eliminatoria 2025 en 2026 (Leo) y la final 2024 en 2025 (Lía, «Lia» sin tilde en chess-results)",
+            const c = fila("Leo").cells[0];
+            return [c.querySelectorAll("a").length, /Estudiantiles/.test(c.textContent), c.textContent.replace("Leo Prueba Dos", "").trim()];
+        }), [0, false, "900000002 · 27/08/2014"]);
+    igual("las columnas de cada año dicen el comité, la categoría y el pase cantonal, sin las líneas de torneos de los JDN (están en la ficha)",
         await p.evaluate(() => {
             const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
-            return [/Eliminatoria 2025: individual · 4,5 de 7 · rivales 1600/.test(fila("Leo").cells[3].textContent),
-                /Final clásico 2024: individual femenino · 3 de 6/.test(fila("Lía").cells[2].textContent),
-                /Final|Eliminatoria/.test(fila("Lía").cells[3].textContent),
-                !!fila("Mía").cells[0].querySelector("a")];
-        }), [true, true, false, false]);
+            return [/Eliminatoria|Final/.test(fila("Leo").cells[3].textContent + fila("Lía").cells[2].textContent),
+                /^San José/.test(fila("Leo").cells[3].textContent.trim())];
+        }), [false, true]);
+    igual("Actividad 2026 de Leo, corta: torneos, partidas, puntos, rivales con Elo y lo esperado (5 contra 1600 con 1700 esperaban 3,2; sacó 3,5), sin la lista de torneos (está en la ficha); Mía sin torneos",
+        await p.evaluate(() => {
+            const fila = (n) => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith(n));
+            const c = fila("Leo").cells[9];
+            return [/2 torneos · 9 partidas · 5,5 pts \(61 %\)/.test(c.textContent), /Rivales con Elo: 1600 de media · \+0,3 sobre lo esperado/.test(c.textContent),
+                c.querySelectorAll("details, a").length, fila("Mía").cells[9].textContent.trim()];
+        }), [true, true, 0, "Sin torneos en 2026"]);
+    // La ficha del jugador: su nombre es un botón que abre un <dialog> con
+    // todos sus torneos de 2026 (js/jdn-ficha-jugador.js).
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Leo")).cells[0].querySelector("button").click());
+    igual("el nombre de Leo abre su ficha: un diálogo modal, a la vista, con su nombre de título",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [!!d && d.matches(":modal"), !!d && d.checkVisibility(), document.getElementById("ficha-jugador-titulo").textContent]; }),
+        [true, true, "Leo Prueba Dos"]);
+    igual("la ficha trae cada torneo de 2026 en orden de fecha, con su enlace, ritmo, sistema, puntos, %, rivales, rendimiento (1600 + 400 × (2 × 0,7 − 1) = 1760) y lo esperado",
+        await p.evaluate(() => {
+            const d = document.getElementById("ficha-jugador");
+            const tablas = d.querySelectorAll("table");
+            const filas = [...tablas[1].tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim()));
+            return [filas.length, filas[0], filas[1], [...tablas[1].querySelectorAll("a")].map((a) => a.getAttribute("href"))];
+        }),
+        [2, ["01/03/2026", "Abierto de Prueba", "clásico", "Suizo", "1700", "5", "3,5", "70 %", "1600 (5)", "1760", "+0,3"],
+            ["10/05/2026", "Liga de Prueba", "rápido", "Por equipos", "—", "4", "2", "50 %", "—", "—", "—"],
+            ["https://chess-results.com/tnr1001.aspx?lan=2", "https://chess-results.com/tnr1002.aspx?lan=2"]]);
+    igual("la ficha suma por ritmo y el total de 2026 (2 torneos, 9 partidas, 5,5 puntos, 61 %)",
+        await p.evaluate(() => [...document.getElementById("ficha-jugador").querySelectorAll("table")[0].tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim()).join("|"))),
+        ["Clásico|1|5|3,5|70 %|1600|1760", "Rápido|1|4|2|50 %|—|—", "Todo 2026|2|9|5,5|61 %|1600|1760"]);
+    igual("la ficha trae sus datos (comités, FIDE) y los enlaces a Resultados JDN y al historial estudiantil",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Comité 2026\s*San José/.test(d.textContent) && /2026 · Eliminatoria 2025: individual · 4,5 de 7 · rivales 1600/.test(d.textContent), /WCM 1600/.test(d.textContent), [...d.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !h.includes("chess-results"))]; }),
+        [true, true, ["https://ratings.fide.com/profile/9000002", "https://www.chess.com/member/leo_prueba", "jdn-comites.html#~~j=prueba+dos+leo", "historial-jugador.html?j=prueba%20dos%20leo"]]);
+    await p.keyboard.press("Escape");
+    // El foco vuelve en el evento «close», que llega un instante después de la tecla.
+    await p.waitForFunction(() => !document.getElementById("ficha-jugador").open && document.activeElement && document.activeElement.textContent === "Leo Prueba Dos", null, { timeout: 3000 }).catch(() => {});
+    igual("Escape la cierra y el foco vuelve al nombre de Leo",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").open, document.activeElement.textContent]), [false, "Leo Prueba Dos"]);
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Mía")).cells[0].querySelector("button").click());
+    igual("la ficha de Mía, sin torneos, lo dice",
+        await p.evaluate(() => /No aparece en ningún torneo de 2026/.test(document.getElementById("ficha-jugador").textContent)), true);
+    await p.keyboard.press("Escape");
+    await filtrar("tr-orden", "actividad");
+    igual("ordenar por actividad pone primero a quien más partidas jugó (Leo)", (await tr())[0][0].startsWith("Leo"), true);
+    await filtrar("tr-orden", "nacional");
     igual("el usuario de Lichess enlaza a su perfil",
         await p.$eval("#tabla-trayectoria a[href*='lichess']", (a) => a.getAttribute("href")), "https://lichess.org/@/lia_prueba");
     await filtrar("tr-equipo", "Desamparados");
@@ -312,7 +386,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     let xl = await bajar("#tr-excel");
     let h = hojas(xl.texto);
     igual("«Bajar en Excel lo que se ve» baja jdn-jugadores-2025-2027.xlsx con lo filtrado (San José: Leo y Mía, no Lía)",
-        [xl.nombre, h.length, /Leo Prueba Dos/.test(h[0]), /Mía Prueba Cuatro/.test(h[0]), /Lía Prueba Uno/.test(h[0])], ["jdn-jugadores-2025-2027.xlsx", 1, true, true, false]);
+        [xl.nombre, h.length, /Leo Prueba Dos/.test(h[0]), /Mía Prueba Cuatro/.test(h[0]), /Lía Prueba Uno/.test(h[0])], ["jdn-jugadores-2025-2027.xlsx", 2, true, true, false]);
+    igual("la segunda hoja trae cada torneo de 2026 de los que se ven (los dos de Leo, con su enlace)",
+        [/Abierto de Prueba/.test(h[1]), /Liga de Prueba/.test(h[1]), /tnr1001\.aspx/.test(h[1])], [true, true, true]);
     igual("la cédula con cero adelante va como texto (0900000004) y el Elo como número",
         [/<t xml:space="preserve">0900000004<\/t>/.test(h[0]), /<v>1700<\/v>/.test(h[0])], [true, true]);
     await filtrar("tr-equipo", "");
@@ -332,8 +408,9 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el Equipo 1 dice su promedio de Elo nacional", /Promedio Elo nacional 1650/.test(eqs[0].resumen), true);
     igual("quien jugó individual en 2026 sale entre los individuales",
         await p.$eval("#eq-contenido details", (d) => d.textContent.includes("Ivo Individual Siete")), true);
-    igual("el detalle dice su equipo de 2026 y el pase cantonal",
-        await p.$$eval("#eq-contenido article li", (lis) => [/Equipo 1 de Pérez Zeledón en 2026/.test(lis[0].textContent), /pase cantonal en 2026/.test(lis[1].textContent)]), [true, true]);
+    igual("la tarjeta trae un renglón por año: «No jugó», el comité con su pase cantonal, y 2027 sin inscribir e inactivo",
+        await p.$$eval("#eq-contenido article li", (lis) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(lis[0]), r(lis[1])]; }),
+        [["2025: No jugó", "2026: Pérez Zeledón", "2027: Sin inscribir · Inactivo"], ["2025: No jugó", "2026: Pérez Zeledón · pase cantonal", "2027: Sin inscribir · Inactivo"]]);
     igual("sin ajustes no se ofrece «Volver a lo automático»", await p.$$eval("#eq-contenido button", (bs) => bs.some((b) => b.textContent === "Volver a lo automático")), false);
 
     await p.click("#eq-contenido button[aria-label='Bajar a Eva Equipo Uno un tablero']");
@@ -370,6 +447,110 @@ const filasTabla = (p) => p.$$eval("#tabla-comites tbody tr", (trs) => trs.map((
     igual("el ranking pone primero a San José (Leo, 1700) y la hoja de equipos trae a cada quien con su tablero",
         [h[0].indexOf("San José") < h[0].indexOf("Pérez Zeledón"), /Eva Equipo Uno/.test(h[1]), /Leo Prueba Dos/.test(h[1]), /Ivo Individual Siete/.test(h[2]), /Fe Femenina Seis/.test(xl.texto)],
         [true, true, true, true, false]);
+    await p.selectOption("#eq-comite", "San José");
+    igual("la tarjeta de Leo: un renglón por año, Activo con sus 2 torneos de la temporada y su Elo, sin el detalle de los torneos (está en la ficha)",
+        await p.$eval("#eq-contenido article li[data-ced='900000002']", (li) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(li), /Nac\. 1700/.test(li.textContent), /Eliminatoria|Estudiantiles|partidas/.test(li.textContent)]; }),
+        [["2025: No jugó", "2026: San José", "2027: Sin inscribir · Activo (2 torneos)"], true, false]);
+    await p.evaluate(() => [...document.querySelectorAll("#eq-contenido button")].find((b) => b.textContent === "Leo Prueba Dos").click());
+    igual("en la tarjeta, el nombre de Leo también abre su ficha con sus torneos",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").matches(":modal"), document.getElementById("ficha-jugador").querySelectorAll("table")[1].tBodies[0].rows.length]), [true, 2]);
+    await p.keyboard.press("Escape");
+
+    igual("arriba dice cuándo se pusieron al día los confirmados 2027 (en hora de Costa Rica) y qué cambió",
+        await p.$eval("#act-2027", (e) => e.textContent),
+        "Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas en el informe del ICODER): entró Eli Prueba Cinco (Naranjo); cambió algo de Leo Prueba Dos. Se ponen al día solos cada hora de 8 a. m. a 5 p. m.");
+    // ---- Mis análisis (js/jdn-analisis.js) ----
+    console.log("\n=== Mis análisis ===");
+    igual("«Posibles equipos 2027» va primero, después «Mis análisis» y luego los jugadores",
+        await p.evaluate(() => ["equipos", "analisis", "trayectoria", "general"].map((id) => document.getElementById(id)).every((e, i, a) => !i || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))), true);
+    igual("la lista trae el análisis ya anotado de Leo: título, de qué trata, el texto con su salto de línea y el botón a su ficha",
+        await p.evaluate(() => {
+            const li = document.querySelector("#an-lista li");
+            return [document.querySelectorAll("#an-lista li").length, li.querySelector("h3").textContent, /San José · U-16 · rama abierta · Leo Prueba Dos/.test(li.textContent),
+                li.querySelector("p.whitespace-pre-wrap").textContent, !!li.querySelector("button[aria-haspopup=dialog]"), document.getElementById("an-cuenta").textContent];
+        }), [1, "Leo en la apertura", true, "Juega 1.e4 siempre.\nCuidado con la Siciliana.", true, "1 de 1 análisis."]);
+    await p.selectOption("#eq-comite", "San José");
+    await p.selectOption("#eq-categoria", "U-16");
+    await p.selectOption("#eq-rama", "abierta");
+    igual("en «Posibles equipos», San José · U-16 · abierta muestra el análisis de ese grupo",
+        await p.evaluate(() => [document.getElementById("eq-analisis-titulo").textContent, /Leo en la apertura/.test(document.getElementById("eq-analisis-lista").textContent)]),
+        ["Tus análisis de San José · U-16 · rama abierta", true]);
+    await p.selectOption("#eq-categoria", "U-12");
+    igual("en U-12 ese análisis (de U-16) no sale", await p.$eval("#eq-analisis-lista", (u) => u.textContent.trim()), "Todavía ninguno.");
+    await p.click("#eq-anotar");
+    igual("«Anotar un análisis de este grupo» deja el formulario con San José · U-12 · abierta y el foco en el título",
+        await p.evaluate(() => [document.getElementById("an-comite").value, document.getElementById("an-categoria").value, document.getElementById("an-rama").value, document.activeElement.id]),
+        ["San José", "U-12", "abierta", "an-titulo"]);
+    await p.click("#an-guardar");
+    igual("sin título no se guarda y lo dice",
+        await p.evaluate(() => [window.__analisis.length, document.getElementById("an-estado").textContent]), [1, "Ponle un título al análisis."]);
+    await p.fill("#an-titulo", "San José U-12: <b>los gemelos</b>");
+    await p.fill("#an-texto", "Fuertes en finales.");
+    await p.fill("#an-jugador", "Nadie Que Exista");
+    await p.click("#an-guardar");
+    igual("un jugador que no está en la lista no se guarda", await p.evaluate(() => [window.__analisis.length, /no está en la lista/.test(document.getElementById("an-estado").textContent)]), [1, true]);
+    await p.fill("#an-jugador", "");
+    await p.click("#an-guardar");
+    await p.waitForFunction(() => window.__analisis.length === 2);
+    igual("se guarda con su grupo, y la lista lo pone primero (el último que cambió), con el título como texto y no como HTML",
+        await p.evaluate(() => {
+            const n = window.__analisis.find((x) => x.id !== "a1");
+            const li = document.querySelector("#an-lista li");
+            return [n.titulo, n.comite, n.categoria, n.rama, n.identificacion, li.querySelector("h3").textContent, !!li.querySelector("h3 b"), document.getElementById("an-estado").textContent, document.getElementById("an-titulo").value];
+        }), ["San José U-12: <b>los gemelos</b>", "San José", "U-12", "abierta", null, "San José U-12: <b>los gemelos</b>", false, "Análisis guardado.", ""]);
+    igual("y sale en el grupo de «Posibles equipos»", await p.$eval("#eq-analisis-lista", (u) => /los gemelos/.test(u.textContent)), true);
+    await p.click("#an-lista li[data-id='a1'] button[aria-label^='Editar']");
+    igual("«Editar» lo carga en el formulario, con el jugador escrito como «Nombre (cédula)»",
+        await p.evaluate(() => [document.getElementById("an-titulo").value, document.getElementById("an-jugador").value, document.getElementById("an-guardar").textContent, document.getElementById("an-cancelar").checkVisibility()]),
+        ["Leo en la apertura", "Leo Prueba Dos (900000002)", "Guardar los cambios", true]);
+    await p.fill("#an-texto", "Ahora juega 1.d4.");
+    await p.click("#an-guardar");
+    await p.waitForFunction(() => window.__analisis.find((x) => x.id === "a1").texto === "Ahora juega 1.d4.");
+    igual("guardar los cambios actualiza ese mismo, sin crear otro", await p.evaluate(() => [window.__analisis.length, document.querySelector("#an-lista li").getAttribute("data-id")]), [2, "a1"]);
+    await p.fill("#an-buscar", "gemelos");
+    igual("buscar filtra la lista", await p.evaluate(() => [document.querySelectorAll("#an-lista li").length, document.getElementById("an-cuenta").textContent]), [1, "1 de 2 análisis."]);
+    await p.fill("#an-buscar", "");
+    // La ficha de Leo trae su análisis y deja anotar otro.
+    await p.evaluate(() => [...document.querySelectorAll("#tabla-trayectoria tbody tr")].find((t) => t.cells[0].textContent.startsWith("Leo")).cells[0].querySelector("button").click());
+    igual("la ficha de Leo trae sus análisis",
+        await p.evaluate(() => { const d = document.getElementById("ficha-jugador"); return [/Tus análisis de este jugador/.test(d.textContent), /Ahora juega 1\.d4\./.test(d.textContent), /los gemelos/.test(d.textContent)]; }), [true, true, false]);
+    await p.evaluate(() => [...document.querySelectorAll("#ficha-jugador button")].find((b) => b.textContent === "Anotar un análisis de este jugador").click());
+    igual("«Anotar un análisis de este jugador» cierra la ficha y pone a Leo en el formulario",
+        await p.evaluate(() => [document.getElementById("ficha-jugador").open, document.getElementById("an-jugador").value, document.getElementById("an-comite").value, document.activeElement.id]),
+        [false, "Leo Prueba Dos (900000002)", "San José", "an-titulo"]);
+    await p.click("#an-cancelar");
+    // Borrar pide confirmar con un aviso de la página.
+    await p.click("#an-lista li[data-id='a1'] button[aria-label^='Borrar']");
+    await p.waitForSelector("dialog.avisos-dialogo[open]");
+    await p.evaluate(() => [...document.querySelectorAll("dialog.avisos-dialogo[open] button")].find((b) => b.textContent === "Borrar el análisis").click());
+    await p.waitForFunction(() => window.__analisis.length === 1);
+    igual("borrar, después de confirmar, lo quita de la base y de la lista", await p.evaluate(() => [window.__analisis[0].id !== "a1", document.querySelectorAll("#an-lista li").length]), [true, 1]);
+    const xa = await bajar("#an-excel");
+    igual("«Bajar mis análisis en Excel» baja mis-analisis-jdn.xlsx con lo que se ve", [xa.nombre, /los gemelos/.test(xa.texto)], ["mis-analisis-jdn.xlsx", true]);
+    // ---- Pasar a un jugador a otro comité y el INSCRITO de 2027 ----
+    console.log("\n=== Pasar a otro comité ===");
+    await p.selectOption("#eq-comite", "Escazú");
+    await p.selectOption("#eq-categoria", "U-20");
+    await p.selectOption("#eq-rama", "abierta");
+    igual("quien ya está inscrito en 2027 dice INSCRITO (Lía, en Escazú)",
+        await p.$eval("#eq-contenido li[data-ced='900000001']", (li) => { const r = (li) => [...li.querySelectorAll("span.block > span.block")].map((x) => x.textContent.trim()); return [r(li), li.querySelector("strong").textContent]; }),
+        [["2025: Desamparados", "2026: Desamparados", "2027: Escazú · INSCRITO · Inactivo"], "INSCRITO"]);
+    await p.selectOption("#eq-comite", "Pérez Zeledón");
+    await p.selectOption("#eq-categoria", "U-16");
+    igual("«Mover a…» ofrece pasar a otro comité, sin el propio",
+        await p.$eval("#eq-contenido select[aria-label='Mover a Eri Equipo Cinco']", (s) => { const g = s.querySelector("optgroup"); return [g.label, [...g.querySelectorAll("option")].some((o) => o.value === "mSan José"), [...g.querySelectorAll("option")].some((o) => o.value === "mPérez Zeledón")]; }),
+        ["Pasar a otro comité", true, false]);
+    const antes = await p.evaluate(() => window.__guardados.length);
+    await p.selectOption("#eq-contenido select[aria-label='Mover a Eri Equipo Cinco']", "mSan José");
+    await p.waitForFunction((n) => window.__guardados.length > n, antes);
+    igual("pasar a Eri a San José lo guarda allá (con su categoría y su rama), lo saca de Pérez Zeledón y lo dice",
+        await p.evaluate(() => {
+            const f = window.__plan.find((x) => x.identificacion === "900000105");
+            return [f.comite, f.categoria, f.rama, document.querySelector("#eq-contenido").textContent.includes("Eri Equipo Cinco"), /Eri Equipo Cinco pasó a San José/.test(document.body.textContent)];
+        }), ["San José", "U-16", "abierta", false, true]);
+    await p.selectOption("#eq-comite", "San José");
+    igual("en San José ya sale Eri", await p.$eval("#eq-contenido", (c) => c.textContent.includes("Eri Equipo Cinco")), true);
+
     await ctx.close();
 
     await browser.close();

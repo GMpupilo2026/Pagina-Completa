@@ -17,15 +17,18 @@ de práctica no tiene por qué ocupar una fila ni salir en los informes—.
   tampoco. Por eso no hizo falta tocar las seis páginas de partida.
 - `js/bot-oscar.js` **no conoce ninguna variante**: cada modalidad le pasa un
   adaptador con cuatro cosas —`turno()`, `jugadas()`, `probar(jugada)` (que
-  devuelve otro adaptador con la jugada hecha) y `material()`— más dos
+  devuelve otro adaptador con la jugada hecha) y `material()`— más tres
   opcionales que si faltan no rompen nada: `enJaque()`, para distinguir el mate
-  del ahogado, y `valorJugada(j)`, para ordenar las jugadas sin clonarlas (ver
-  abajo). Cuatro niveles: al azar con gusto por las capturas, una jugada
-  mirando la respuesta, tres jugadas con poda alfa-beta, y el Maestro, que es
-  el mismo buscador con más tiempo y más profundidad. Está comprobado que el
-  nivel 3 termina con ventaja sobre el nivel 1.
+  del ahogado, `valorJugada(j)`, para ordenar las jugadas sin clonarlas, y
+  `captura(j)`, para no cortar la cuenta a mitad de un cambio (ver abajo).
+  Cuatro niveles: al azar con gusto por las capturas, una jugada mirando la
+  respuesta, tres jugadas con poda alfa-beta, y el Maestro, que es el mismo
+  buscador con más tiempo y más profundidad. Está comprobado que el nivel 3
+  termina con ventaja sobre el nivel 1.
 - No usa Stockfish a propósito: solo sabría jugar el ajedrez normal, y acá vale
-  más un rival que entienda abrazos, camaleón y crazyhouse.
+  más un rival que entienda abrazos, camaleón y crazyhouse. **Salvo el
+  Maestro en el ajedrez de siempre**, que desde el 1/12/2026 juega con el motor
+  del bot de Oscar (ver «El Maestro regalaba piezas»).
 - **A ciegas lleva su propio adaptador**: su motor delega en chess.js y no tiene
   `allMoves()` como abrazos y camaleón. La jugada escrita pasa por
   `moveText()`, que entiende español, inglés y coordenadas.
@@ -97,6 +100,42 @@ se cuenta como "una posición con una torre de más". O sea que el **nivel 3 no
 ve un mate en 2**; el nivel 4, que llega hasta seis, sí. Viene siendo así desde
 siempre y arreglarlo costaría pedirle las jugadas legales a cada hoja, que es
 lo más caro que hay acá (~1,6 ms por llamada).
+
+### El Maestro regalaba piezas (1/12/2026)
+
+Oscar lo vio jugando contra el rival del profe: en el nivel Maestro, el bot
+dejaba piezas colgando. Eran dos cosas, y ninguna daba error:
+
+- **El efecto horizonte.** La búsqueda contaba el material al llegar al fondo
+  tal como quedaba: si la última jugada de la variante era «la dama se come un
+  peón defendido», eso valía un peón ganado, porque la recaptura quedaba un
+  paso más allá. Ahora hay **quiescencia**: al fondo se siguen mirando solo las
+  capturas (y coronaciones) hasta que la posición queda tranquila, y quien
+  mueve puede quedarse con lo que hay o seguir el cambio. Para eso el
+  adaptador tiene un sexto método opcional, `captura(j)` (cuánto se come la
+  jugada; `valorDeCaptura` en `js/bot.js`). Sin él, la cuenta en seco de antes.
+  Va con tope de seis capturas seguidas y poda delta, y el «a una jugada del
+  fondo no se baja un nivel más» de arriba ahora llama a la quiescencia.
+- **El Maestro no llegaba a ver casi nada.** Con el chess.js del sitio,
+  `moves({ verbose: true })` cuesta **2,4 ms** por posición (arma la notación
+  SAN de cada jugada, con una prueba de jaque mate por cada una), y en 1,2 s el
+  «busca a fondo» llegaba a **tres jugadas**, no a seis. Por eso, **en el
+  ajedrez de siempre (Estándar, Niebla y A ciegas) el Maestro juega con el
+  motor del bot de Oscar de `tablero.html`** (`OscarBot.getMove(partida,
+  "hard")` de `js/chess-bot.js`: su libro de partidas y Stockfish a su Elo
+  real). Lo de «no usar Stockfish» de arriba sigue valiendo para las
+  variantes, que siguen con el buscador propio; y si el motor no carga, el
+  Maestro vuelve al buscador: nunca se queda sin contestar.
+  `turnoDelBot()` es `async` por eso, y al volver del motor comprueba que la
+  partida sea la misma (`ad !== delTurno`): pudo empezar otra mientras pensaba.
+
+Lo comprueba `herramientas/verificar-bot-maestro-no-regala.js`: con la
+búsqueda fija en una jugada (donde el horizonte muerde) el bot no muerde tres
+cebos, y **sin `captura()` sí los muerde** —así se sabe que la prueba prueba
+algo—. Y `verificar-bot-oscar.js` compara ahora contra un minimax con la misma
+quiescencia, completa, y mira que los seis adaptadores traigan `captura()`. Sus
+topes de clones subieron (la quiescencia cuesta: 744 → 3.168 en el
+mediojuego), así que además se comprueba la proporción contra el camino lento.
 
 **Al tocar `js/bot-oscar.js`, el evaluador de `bot.html` o cualquiera de los
 seis adaptadores, correr `node herramientas/verificar-bot-oscar.js`**
@@ -13685,6 +13724,64 @@ rendimiento, su tendencia y hacia dónde va. Lo que cambió:
   licencia, con licencia, el homónimo que no recibe el Elo). Rompiendo a
   propósito la comparación del Código FIDE, salta.
 
+## La licencia de la Federación
+
+Pedido del dueño (1/12/2026): «¿ya se puede verificar si una persona tiene
+licencia de la federación?». No se podía: de la Federación solo leíamos el Elo
+(ajedrezcostarica.com, que no dice nada de la licencia), y la afiliación a la
+ADAPZ es una casilla que marca la persona.
+
+- **De dónde sale**: la Federación Costarricense de Ajedrez publica en su sitio
+  oficial, **fcacostarica.com** (no es ajedrezcostarica.com), la lista
+  completa de jugadores en CSV (`/sistema/EloCR_CSV.php`, separada por «;»)
+  con el carné (`CARNET`), el ID FIDE (`FIDE ID`) y **`ACTIVO`** (SI/NO): si
+  tiene la anualidad al día. La ficha web de cada jugador dice lo mismo como
+  «Activo hasta: 31-12-AAAA»; el CSV no trae la fecha. El 1/12/2026 había
+  1017 activos y 7428 no activos; 226 tienen solo carné (ID FIDE «0»).
+- **La Edge Function `licencia-fca`** (sin sesión, como `pareo-elo-nacional`:
+  el formulario es público) baja la lista, la guarda **en memoria una hora**
+  (si la Federación no contesta, la de hasta un día antes) y contesta por ID
+  FIDE: `{ ok, fecha, licencias: { id: { activo, carnet } } }`. Quien no está
+  en la lista no viene. Recibe solo ID FIDE, dato público, y contesta lo que
+  la Federación ya publica; por eso **no lleva freno por IP**: por más que la
+  llamen, a fcacostarica.com se le pide la lista a lo sumo una vez por hora.
+  El lector (`lista.ts`) busca las columnas **por el nombre del encabezado**:
+  si la Federación mueve una, se sigue leyendo; si quita una de las tres,
+  contesta que no pudo (nunca adivina).
+- **Se compara solo por ID FIDE**: sin él no hay cómo saber quién es (los
+  homónimos abundan). Quien no tiene ID FIDE queda sin revisar.
+- **Dónde se ve** (el cliente es `PareoEloNacional.licencias(ids)` en
+  `js/pareo/elo-nacional.js`, de a 400 por pedido, y nunca lanza):
+  - la **Ficha del jugador federado** (`admin-jugador.html`), debajo del Elo
+    nacional: «✓ Licencia FCA al día (carné …)», «⚠ Licencia FCA no activa…»
+    o «No aparece en la lista de la FCA con este ID FIDE.»;
+  - el **formulario del Metropolitano**, al elegir el ID FIDE de un jugador
+    que juega por CRC (`[data-licencia]`): **solo avisa, no impide
+    inscribirse** (las bases no lo exigen en el formulario y la lista puede
+    ir atrasada); si la lista no contesta, no dice nada;
+  - la **lista de inscritos del Metropolitano**: en la fila de cada jugador
+    de CRC con ID FIDE (desde el cobro de la licencia de un torneo, el estado
+    viene en la fila, `licencia_fca`, que pone la base al cargar la lista: ver
+    «La licencia de un torneo» en cuentas-y-formularios.md) **un borde a la
+    izquierda, rojo si no tiene la licencia activa (o no aparece en la lista) y
+    verde si la tiene**, y la etiqueta escrita «⚠ Sin licencia FCA activa»,
+    «⚠ No aparece en la lista de la FCA» o «✓ Licencia FCA activa» (el color
+    nunca va solo; lo pidió el dueño el 1/12/2026). El contraste se mide en la
+    página, contra el fondo real, en claro y en oscuro: la etiqueta pasa de
+    6,8:1 y el borde de 3,3:1 (el verde en claro, el más justo). Además, el filtro «Jugadores de Costa Rica sin licencia FCA al día» en
+    Seguimiento y la columna «Licencia FCA» del CSV.
+- **La lista va atrasada a veces**: la pone al día la Federación cuando
+  quiere, así que quien acaba de pagar puede seguir «no activa» unos días. El
+  aviso del formulario lo dice.
+- Lo prueban `verificar-licencia-fca.js` (el lector con Node, sin red: SI/NO,
+  columnas en otro orden, ID «0», columna que falta; la función y las tres
+  páginas leídas del código), `verificar-ficha-federado.js` (al día con su
+  carné y el homónimo que no aparece) y `verificar-metropolitano.js` (al día,
+  no activa, el de otra federación al que no se le revisa, la fila y el filtro
+  de la lista). Se rompieron a propósito el SI/NO del lector, el formulario,
+  la carga de la lista de inscritos, el borde de la fila y el color de la
+  etiqueta (1,28:1), y saltaron.
+
 ## Generador de bases del torneo
 
 `bases-torneo.html` (gratis y sin cuenta, como Pareo Integral; la pidió el
@@ -15411,6 +15508,57 @@ eliminatorias y finales que lee «Resultados JDN por comité». Ahora:
   solo la de la proyección recibe la tabla vacía por la RLS y no ve esas
   líneas ni el enlace (no es un error). No se amplió el permiso de la tabla.
 
+### Lo que jugó cada uno en 2026 en chess-results
+
+Columna «Actividad 2026» de «Jugadores 2025–2027» (y una línea en las tarjetas
+de equipos y columnas en los dos Excel, más una hoja «Torneos 2026» con cada
+torneo de cada jugador): todos los torneos de 2026 de chess-results en que
+jugó, para ver qué tan activo y qué tan fuerte anda. Tabla `jdn_actividad`
+(migración `20261126013843`), una fila por cédula y torneo, cargada con
+`herramientas/jdn-actividad/leer.py`; los datos no se commitean.
+
+- **Los torneos**: los de 2026 que ya tiene `arbitros_cr_cr` (Costa Rica, y
+  los de afuera donde jugaron ticos: Panamericano, Centroamericano, Honduras,
+  México…), los estudiantiles de 2026 de `data/ajedrez-estudiantil.json` y la
+  final de los JDN 2026: 623 en total.
+- **Una página por torneo, la tabla cruzada (`art=4`)**, no la de cada
+  jugador (`art=9`, la del historial estudiantil), que serían miles de
+  pedidos. En un suizo cada ronda viene como «16b1»: el rival por su puesto
+  en esa misma tabla, el color y el resultado, y el Elo del rival sale de su
+  fila. En un todos contra todos, la matriz de resultados (dos vueltas: «1
+  ½»). En uno por equipos chess-results da solo «Pts.» y «Partidas» de cada
+  jugador, sin rivales. Una ganada sin jugar, un bye o la casilla propia no es
+  partida; un Elo 0 es «sin Elo».
+- **chess-results contesta 503 si se le pide seguido**: el lector espera 2,5 s
+  entre torneos y, ante un error, reintenta esperando 10, 20 y 30 s. Así tardó
+  unas dos horas. Desde esta sesión sí hubo salida al sitio (antes no la
+  había: ver arriba, «la búsqueda se hizo desde la base con `pg_net`»).
+- **En Windows, `py -3 -I` ignora `PYTHONUTF8`**: el primer intento se cayó al
+  imprimir el nombre de un torneo con un emoji. Se corre con `py -3 -I -X utf8`.
+- **El cruce con la cédula es por el nombre** (la tabla cruzada no trae
+  código FIDE): sin tildes ni títulos (GM, IM…) ni «de/del/la/los/y», ni el
+  «No» que el ICODER escribe como segundo apellido de quien no tiene. Todas
+  las palabras de chess-results (al menos tres) en el nombre del ICODER, la
+  última puede venir cortada; o, si viene «Apellidos, Nombres», todos los
+  apellidos y el primer nombre (un segundo nombre o una inicial que el ICODER
+  no tiene no importa). Un nombre que calza con dos personas no se usa. En la
+  final de los JDN 2026, cuyos jugadores están todos en la proyección, calzó
+  el 98 %: lo que falta son nombres escritos distinto («Naomi»/«Naomy»), que
+  no se adivinan.
+- **«Sobre lo esperado» es aproximado**: por torneo, con el Elo medio de sus
+  rivales con Elo y la fórmula del Elo (1 / (1 + 10^((rival − propio)/400))),
+  no partida por partida, y solo en los torneos donde el jugador tenía Elo.
+  La página lo dice.
+- **El ritmo** sale del control escrito en `arbitros_cr_cr` (minutos +
+  incremento ≥ 60 es clásico, ≥ 10 rápido, si no blitz); el de un torneo
+  estudiantil que no está ahí, de su `ritmo` en el JSON.
+
+`verificar-jdn-proyeccion.js` lo prueba con dos torneos de un jugador (un suizo
+clásico con rivales con Elo y una liga rápida por equipos): el resumen, el
+Elo de los rivales, lo esperado, los ritmos, la lista con el enlace a cada
+torneo, el orden por actividad, la tarjeta del equipo y la hoja nueva del
+Excel. Se rompió a propósito la fórmula de lo esperado y saltó.
+
 - **Sale de los mismos datos de «Ajedrez estudiantil»** que la página ya carga
   para «Activos 2026» (`js/jde-datos.js`), sin pedir nada más.
 - **El cruce es más estricto que el de «Activos 2026»**, porque acá se manda a
@@ -15422,6 +15570,75 @@ eliminatorias y finales que lee «Resultados JDN por comité». Ahora:
 - **Los puntos son los de la clasificación** de cada torneo (`puntos` de la
   participación) sobre sus `rondas`; un torneo sin puntos leídos no suma a
   ninguno de los dos lados, para que el porcentaje no mienta.
+
+### La ficha de cada jugador
+
+El dueño la pidió así: «cuando se abra un jugador, ver su trayectoria de todos los torneos jugados en 2026 de todo lo que salga en chess-results, no solo de estudiantiles o JDN». Antes el nombre llevaba a la ficha de Resultados JDN, que solo trae los JDN, y la lista de torneos estaba escondida en un desplegable de la última columna.
+
+- **El nombre abre una ficha** (`js/jdn-ficha-jugador.js`), en la tabla de jugadores y en las tarjetas de «Posibles equipos 2027». Es un `<dialog>` con `showModal()`: encierra el foco, Escape lo cierra y el foco vuelve al nombre que la abrió. El nombre es un botón con `aria-haspopup="dialog"`, no un enlace: no lleva a otra página.
+- **Trae todo `jdn_actividad` del jugador**, un torneo por fila en orden de fecha: el ritmo, el sistema, su Elo en ese torneo, partidas, puntos, porcentaje, el Elo medio de los rivales que tenían Elo (con cuántas partidas), el rendimiento y lo que sacó sobre lo esperado. Arriba van los totales por ritmo. Abajo, lo que jugó en los JDN y los enlaces a su ficha de Resultados JDN y a su historial estudiantil, que siguen también debajo del nombre en la tabla.
+- **El rendimiento es el lineal**: Elo medio de los rivales con Elo + 400 × (2 × porcentaje − 1) contra ellos. No es la tabla de FIDE, y la ficha lo dice («aprox.»). Con 100 % da +400 y no más.
+- Los ayudantes (`el`, `fechaCorta`, `esperado`, `textoActividad`…) se los pasa `js/jdn-proyeccion.js` en `JdnFicha.iniciar()`: así hay una sola copia de cada uno.
+- Lo comprueba `verificar-jdn-proyeccion.js`. Rompiendo el rendimiento o abriendo la ficha con `show()` en vez de `showModal()`, saltan cinco comprobaciones.
+
+### Los análisis del entrenador
+
+El dueño los pidió así: «permitir que se pueda crear una lista para ir guardando los análisis que se hacen como entrenador». En el mismo pedido, «Posibles equipos 2027» pasó a ser la primera sección de la página: es la que se usa para preparar a los rivales. Luego van «Mis análisis», «Jugadores 2025–2027» y las inscripciones de Limón 2026.
+
+- **Tabla `jdn_analisis`** (migración `20261126184424`): título, texto y, si se quiere, comité, categoría, rama y cédula del jugador del que trata. La RLS es la de `jdn_equipos_plan`: cada quien ve, cambia y borra solo los suyos, y solo con la licencia `jdn-proyeccion`. Se probó impersonando: alguien con licencia ve el suyo; alguien sin licencia no ve nada. Un `update` que intenta pasarle la fila a otro dueño no lo logra, porque el trigger `tocar` deja `owner_id` y `creado` como estaban y pone `actualizado` con la hora de la base, no la del navegador. Se le quitaron TRUNCATE, REFERENCES y TRIGGER, como a las otras tablas de la herramienta.
+- **Dónde se ven** (`js/jdn-analisis.js`):
+  - **La sección «Mis análisis»:** el formulario, la lista (el último que cambió va primero), un filtro por comité, la búsqueda y el Excel.
+  - **«Posibles equipos 2027»:** los análisis del grupo que se está mirando (comité, categoría y rama), con «Anotar un análisis de este grupo». Un análisis sin categoría o sin rama vale para todas. Con «Todos los comités», salen los de esa categoría y rama.
+  - **La ficha de cada jugador:** sus análisis y «Anotar un análisis de este jugador», que cierra la ficha y deja el formulario con el jugador puesto.
+- El jugador se elige escribiendo el nombre, con sugerencias en «Nombre (cédula)». Un nombre que no está en la lista no se guarda, para que no quede un análisis colgando de nadie.
+- Después de guardar, la lista se vuelve a leer de la base: lo que se ve es lo que quedó. El título y el texto van siempre por `textContent`.
+- Borrar pide confirmación con `Avisos.confirmar`, con un botón que dice «Borrar el análisis».
+- `JdnEquipos` llama a `JdnAnalisis.pintarGrupo()` cada vez que pinta. Así el panel sigue al grupo también cuando el cambio no viene de un `change`, por ejemplo al tocar un comité en el ranking.
+- Lo comprueba `verificar-jdn-proyeccion.js` (sección «Mis análisis»). Para probarlo se rompió a propósito: si la edición inserta otro en vez de cambiar el mismo, falla; si equipos deja de llamar a `pintarGrupo()`, también.
+
+### Tabla y tarjetas cortas: lo de los torneos va en la ficha
+
+El dueño mandó una captura de la tabla, donde la fila de un jugador se cortaba, y pidió para la tarjeta del equipo: «acá no me interesa ver su información de torneos, ya que lo tengo al entrar al nombre, solo coloca con qué comité jugó cada año y si usó pase cantonal o no convocatoria, algo pequeño».
+
+- **La tarjeta del equipo** dice «2025: San José · 2026: Turrialba, pase cantonal · 2027: Escazú» (y «posible 2027» si todavía no está inscrito) y su Elo. Ya no trae la actividad de 2026, ni lo que jugó en los JDN, ni los estudiantiles.
+- **En la tabla de jugadores**, las columnas de cada año traen el comité, la categoría, el equipo y el pase cantonal o la no convocatoria, sin las líneas de los torneos de los JDN. Debajo del nombre quedan solo la cédula y el nacimiento. La actividad de 2026 se reduce a dos líneas, sin la lista desplegable de torneos.
+- **Todo eso sigue en la ficha del jugador**: cada torneo de 2026, lo que jugó en los JDN y los enlaces a Resultados JDN y al historial estudiantil.
+- Las celdas se alinean arriba (`align-top`). Las de texto se pueden partir en varias líneas y tienen un ancho mínimo: antes, una línea larga que no se partía ensanchaba toda la columna.
+
+### La tarjeta del equipo, año por año, y pasar a alguien a otro comité
+
+El dueño pidió que la tarjeta se viera más ordenada: «2025, 2026, 2027 cada uno en un renglón, si no jugó ponerle que no jugó, si no ha jugado nada ponerle inactivo [...] si ha jugado colocarle activo y entre paréntesis la cantidad de torneos, y si ya está inscrito en 2027 colocar INSCRITO». También pidió «permitir enviar jugadores que ya sé que se pasaron de un equipo a otro».
+
+- **Un renglón por año**: «2025: No jugó», «2026: Turrialba · pase cantonal», «2027: Escazú · INSCRITO · Activo (7 torneos)». En 2027 va INSCRITO (en negrita, y además escrito) o «Sin inscribir». Después va «Activo (n torneos)», con los torneos de chess-results de esta temporada (los de 2026 de `jdn_actividad`), o «Inactivo» si no jugó ninguno. Los torneos de 2027 todavía no empiezan, así que la actividad que sirve para decidir es la de la temporada que corre.
+- **«Mover a…» trae el grupo «Pasar a otro comité»**, con todos los comités menos el propio. Lleva al jugador a ese comité con su misma categoría y rama, y lo guarda en `jdn_equipos_plan` como cualquier otro ajuste: lo que ya tenía la tabla (`comite`) y `mover({ tipo: "grupo", comite })`. El aviso dice adónde pasó, solo si se guardó (`guardar()` devuelve si lo logró). «Volver a lo automático» lo devuelve.
+- Lo comprueba `verificar-jdn-proyeccion.js` («Pasar a otro comité» y los renglones de la tarjeta). Si se rompe el paso a otro comité, saltan dos comprobaciones.
+
+### Las inscripciones de 2027, puestas al día
+
+El 26/11 se volvió a sacar el informe de inscripciones de ajedrez de la eliminatoria 2027, el mismo del visor de reportes del ICODER que la vez anterior, leído en memoria. Hay 34 atletas en cinco comités: Alajuela 1, Escazú 9, León Cortés 4, Naranjo 9 y San José 11. Lo nuevo son dos de Escazú en U-12 individual. Se cargaron con su FIDE y su Elo nacional de la lista de noviembre. La cédula mal escrita de Naranjo (con un cero de más) sigue unida a la persona de siempre, como se explicó arriba.
+
+### Los confirmados 2027 se ponen al día solos
+
+El dueño lo pidió así: «volver a actualizar la lista de 2027 confirmados todos los días a las 5 p. m. hora Costa Rica».
+
+- **Quién lo hace:** pg_cron `jdn-2027-diario` (`0 14-23 * * *`: cada hora en punto de 8 a. m. a 5 p. m. en Costa Rica. Al principio corría una vez, a las 5 p. m.; el 27/11 el dueño pidió «en horario de 8 a. m. a 5 p. m. revisar cada hora», migración `20261128052145`) llama a `public.disparar_jdn_2027()`, y esta a la Edge Function `jdn-2027-diario` con el secreto `jdn_2027_secreto` de la bóveda. La función va con `verify_jwt` en false y compara ese secreto, como `clase-grabaciones-limpiar`. Se despliega sola al entrar a `main`. Migración `20261126201118`.
+- **De dónde lee:** el mismo informe del visor de reportes del ICODER que se leyó a mano (`InscriptionIBasic`, edición «ICODER 2027», ajedrez, etapa eliminatoria, todas las agrupaciones), bajado en CSV y leído en memoria.
+- **Qué cambia en `jdn_trayectoria`** (lo decide `planear()` en `cambios.ts`, que se prueba sin red):
+  - **Quien cambió de comité, categoría o estado:** se le actualiza.
+  - **Quien es nuevo:** se agrega con su nombre y su nacimiento. Si la lista nacional de ajedrezcostarica.com trae a UNA sola persona con las mismas palabras en el nombre, se agregan también su código FIDE y su Elo; si no, queda sin Elo, porque un Elo nunca se adivina.
+  - **Quien ya no sale:** se le quita la inscripción de 2027 y conserva lo de 2025 y 2026.
+- **Una persona se busca por la cédula**, y si no aparece, por el mismo nombre (sin tildes ni mayúsculas) con un nacimiento a lo sumo a 3 días del suyo, si hay UNA sola persona así. Si calzan dos (gemelos con el mismo nombre), no se adivina y entra como nuevo.
+  - La primera corrida (26/11) enseñó por qué: el ICODER tenía a un jugador con un cero de más en la cédula y además con el nacimiento corrido un día. Con la regla de entonces (misma fecha exacta) lo agregó como nuevo y le quitó la inscripción de 2027 al de siempre, que tiene su Elo y su historia. Se arregló a mano en la base el 27/11 y se agregó la tolerancia de 3 días.
+- **El comité se escribe como ya está en la base** («León Cortes» del informe queda como «León Cortés»).
+- **Lo que no se hace nunca:**
+  - Si el informe no trae ningún atleta, o sus columnas cambiaron de orden, no se toca nada y se anota el error.
+  - Si trae menos del 80 % de los atletas que había, no se quita a nadie: es más probable que el informe saliera a medias que que se hayan ido tantos. Se anota a cuántos se habría quitado.
+- **El aviso por correo.** Primero el dueño pidió «avisarme cada vez que haya cambios en los confirmados». El mismo día lo precisó: «si hay inscritos nuevos enviarme un correo con la lista de nuevos». La función le escribe a quien administra (cada cuenta con `is_admin`, como `alerta-base`), con la franja de `marca-correo.ts`, solo cuando hay inscritos nuevos. Inscrito nuevo es quien no tenía inscripción de 2027 y ahora sí: ya estaba en la herramienta por haber jugado antes, o es nuevo en ella. El asunto dice cuántos son («Confirmados JDN 2027: 2 inscritos nuevos (36 atletas)») y el cuerpo trae la lista, con comité, categoría y estado.
+  - Los cambios de estado y quienes ya no salen no escriben: se ven en la línea de arriba de la página.
+  - Un error o un informe corto escriben solo en la revisión de las 5 p. m. (`aviso(r, ultima)`), para que una caída del ICODER no mande diez correos al día.
+  - Lo arma `aviso()` en `cambios.ts`, que se prueba sin red. Un correo que no sale no deshace la puesta al día: se anota en la respuesta de la función.
+- **La bitácora `jdn_actualizaciones`** guarda una fila por corrida: cuántos atletas trajo el informe, quién entró, a quién le cambió algo, a quién se le quitó, o el error. La escribe solo la función con la service role; la leen quienes tienen la licencia. La página la muestra arriba: «Confirmados 2027 puestos al día el 26 de noviembre, 5:00 p. m. (34 atletas…): entró…».
+- Lo comprueban `verificar-jdn-2027-diario.js` (el CSV y el plan) y `verificar-jdn-proyeccion.js` (la línea de la página). Para probar el primero se quitó la regla del 80 %, y saltó.
 
 ## Juegos Estudiantiles MEP, modo árbitro
 

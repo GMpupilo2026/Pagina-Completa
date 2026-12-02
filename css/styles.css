@@ -3527,6 +3527,12 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-opcion:has(input:disabled):hover { border-color: #c9cbe0; background: transparent; }
 .metro-opcion:has(input:focus-visible) { outline: 2px solid #f0b429; outline-offset: 2px; }
 .metro-boton { border: 1px solid #1d134d; color: #1d134d; background: #fff; font-weight: 600; font-size: .875rem; padding: .55rem 1rem; border-radius: .5rem; }
+/* Al entrenador y al acompañante solo se les pide lo necesario (js/inscripcion-metropolitano.js, recalcular):
+   lo marcado con data-no-simple no se ve en su tarjeta. */
+.metro-persona[data-simple="si"] [data-no-simple] { display: none !important; }
+/* Solo el parqueo (form data-modo="parqueo"): una sola página, sin lo que no le toca. */
+.metro-pasos[data-modo="parqueo"] [data-no-parqueo] { display: none !important; }
+.metro-pasos:not([data-modo="parqueo"]) [data-solo-parqueo] { display: none !important; }
 .metro-boton:hover { background: #f3f2fa; }
 .metro-boton[aria-pressed="true"], .dark .metro-boton[aria-pressed="true"] { background: #1d134d; color: #fff; border-color: #1d134d; }
 .metro-boton:focus-visible, .metro-boton:focus-within { outline: 2px solid #f0b429; outline-offset: 2px; }
@@ -3627,6 +3633,22 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-caja { border: 1px solid #d9dbea; border-radius: .75rem; padding: 1rem; }
 .metro-caja h3 { font-weight: 700; margin-bottom: .35rem; }
 .dark .metro-caja { border-color: #334e68; }
+/* El parqueo que trae el QR del gafete (js/metropolitano-mi-ronda.js): verde y
+   grande, para verlo de un vistazo en la entrada. Medido: #14532d sobre #dcfce7,
+   8,3:1; #dcfce7 sobre #052e16, 13,6:1. El «sí» va también escrito. */
+.metro-parqueo { border: 4px solid #15803d; border-radius: 1rem; padding: 1rem 1.25rem; background: #dcfce7; color: #14532d; }
+.metro-parqueo > * + * { margin-top: .4rem; }
+.metro-parqueo-si { font-size: 2rem; line-height: 1.1; font-weight: 800; letter-spacing: .02em; }
+.metro-parqueo-placa { font-size: 1.6rem; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .06em; }
+.metro-parqueo-hoy { font-size: 1.15rem; font-weight: 800; }
+.dark .metro-parqueo { background: #052e16; color: #dcfce7; border-color: #22c55e; }
+/* La bolsa guardada en la guarda de dispositivos (js/metropolitano-guarda.js):
+   ámbar y con el número en grande, para buscarla en la bodega de un vistazo.
+   Medido: #78350f sobre #fef3c7, 8,1:1; #fef3c7 sobre #451a03, 13,5:1; el
+   borde #b45309 contra #fef3c7, 4,5:1. El número va también escrito. */
+.metro-bolsa { border: 4px solid #b45309; border-radius: 1rem; padding: 1rem 1.25rem; background: #fef3c7; color: #78350f; }
+.metro-bolsa-numero { font-size: 2rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dark .metro-bolsa { background: #451a03; color: #fef3c7; border-color: #f59e0b; }
 .metro-cifra { min-width: 3.6rem; padding: .5rem .4rem; border-radius: .6rem; background: rgba(255, 255, 255, .12); }
 .metro-cifra b { display: block; font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .metro-cifra span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; }
@@ -3840,3 +3862,21 @@ html.dark .interruptor[aria-checked="true"]::after { color: #86efac; }
 .historia-boton-quitar { background: transparent; border: 1px solid rgb(var(--c-brand-300, 159 179 200)); color: rgb(var(--c-brand-800, 36 59 83)); }
 .dark .historia-boton-quitar { color: #fff; border-color: rgb(var(--c-brand-600, 72 101 129)); }
 .historia-boton-dar:disabled, .historia-boton-quitar:disabled { opacity: 0.7; cursor: default; }
+
+/* Los colores de las porciones del gráfico de pastel de las respuestas de un
+   formulario (js/formulario-resumen.js). Ocho tonos en orden fijo, validados
+   para daltonismo (ΔE ≥ 8 entre vecinos) con el validador de la guía de
+   gráficos: los claros contra el blanco de la tarjeta y los oscuros contra
+   brand-900. Cuatro de los claros quedan bajo 3:1 contra el blanco, por eso
+   cada porción lleva en la leyenda su nombre, cuántos y el porcentaje
+   escritos: el color nunca va solo. */
+#resumen-graficos, #pregunta-detalle {
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600;
+  --serie-5: #ee7fac; --serie-6: #008a17; --serie-7: #6a4ce2; --serie-8: #ec4647;
+  --serie-hueco: #ffffff;
+}
+.dark #resumen-graficos, .dark #pregunta-detalle {
+  --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05;
+  --serie-5: #e24d8b; --serie-6: #0aac23; --serie-7: #9887ef; --serie-8: #eb6263;
+  --serie-hueco: rgb(var(--c-brand-900));
+}

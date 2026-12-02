@@ -1037,8 +1037,9 @@ impersonando roles.
   la del tablero de la clase. Son las partidas de siempre (`game_rooms`,
   variante estándar, en `estandar.html`): mismo reloj que valida el servidor,
   misma política de quién puede armar con quién (`puedo_armar_partida_con`) y
-  el mismo aviso de pareo que llega a cualquier página (`js/juego-aviso.js`,
-  que `sesion.html` ya carga). El que sobra con un número impar **se dice**,
+  el mismo aviso de pareo que llega a cualquier página (`js/juego-aviso.js`)
+  —salvo en la clase, donde se juega encima (ver «Las partidas entre alumnos,
+  dentro de la clase», abajo). El que sobra con un número impar **se dice**,
   por su nombre: dejarlo fuera callado es dejarlo sin jugar sin que nadie se
   entere.
   - Quedan ligadas a la clase con el MISMO trigger de las preguntas
@@ -1049,7 +1050,8 @@ impersonando roles.
     declara nunca: `js/repeticion.js` reproduce desde la posición estándar y,
     si no llega a la FEN guardada, a propósito no declara nada.
   - La lista de la pestaña dice cómo va cada una y trae «Mirar» (se abre en
-    otra pestaña, y el enlace lo dice). Se refresca por Realtime con el filtro
+    otra pestaña, y el enlace lo dice; para verlas todas a la vez, «👀 Ver
+    todas las partidas», abajo). Se refresca por Realtime con el filtro
     `created_by`. Mientras está en juego, no se queda en «N jugadas»: dice
     quién va arriba y por cuánto (`PartidasClase.ventajaDeMaterial`, contado
     de la FEN que ya trae la fila — sin motor, solo piezas, así nunca se
@@ -1081,6 +1083,64 @@ impersonando roles.
 **Al tocar esto, correr `node herramientas/verificar-todo.js clase-partidas`.**
 Está probado que falla de verdad: sin descontar el reloj al mover, o sin
 pintar la partida escrita, se cae.
+
+### Las partidas entre alumnos, dentro de la clase
+
+> «Que cuando jueguen, no salgan de la sesión sino que les salga la partida
+> ahí mismo como los ejercicios, que yo pueda verlos todos y decidir cuándo
+> terminar la práctica.» (1/12/2026)
+
+Antes, «Emparejar» armaba las partidas y el aviso de pareo
+(`js/juego-aviso.js`) se llevaba a cada alumno a `estandar.html` a los 4 s:
+salía de la clase, y el profe solo tenía la lista con un «Mirar» por partida,
+cada uno en otra pestaña. Todo vive en `js/clase-partidas.js`.
+
+- **El alumno juega en una ventana encima de la clase** (`#partida-ventana`),
+  igual que los entrenamientos: `estandar.html?room=…&en-clase=1` en un
+  marco, en su modo «en clase» (`js/main.js`: sin encabezado, migas, pie ni
+  lo que flota). **No se copió el juego a la clase**: es la misma partida de
+  siempre, con el reloj que lleva la base, el «Estoy listo», el tablero
+  accesible y la voz. Rehacerlo en `sesion.html` era otra copia del juego,
+  y la del reloj es justo la que no se puede tener dos veces.
+  - Se abre sola, una vez por partida, cuando llega por su canal (dos
+    filtros, `white_id` y `black_id`, como el aviso) o al entrar con la
+    partida ya armada. **Solo la de la clase en que está**
+    (`class_session_id` = la clase abierta): una vieja que quedó en juego no
+    se le abre.
+  - «Volver a la clase» (o Escape) la esconde sin terminarla, y el aviso
+    debajo del tablero deja volver («Volver a tu partida»).
+  - **El aviso de pareo no se lo lleva**: `juego-aviso.js` pregunta a
+    `window.PartidaEnLaClase.laLleva(row)` antes de avisar, y ese gancho solo
+    existe en `sesion.html` (una partida con `class_session_id` la lleva la
+    clase). En cualquier otra página el aviso sigue como siempre.
+- **El profe las ve todas a la vez**: «👀 Ver todas las partidas» abre
+  `#partidas-todas`, una grilla con un tablero chico por partida
+  (`ClasesBoard` compacto, blancas abajo), quién juega con cada color, los
+  dos relojes y cómo va («le toca a…»). Se pone al día con el mismo canal de
+  la lista (una recarga por segundo como mucho) y los relojes corren cada
+  segundo con `PartidasClase.relojDe`: corre solo el del que mueve, desde el
+  `clock_updated_at` que puso la base, con la hora del servidor
+  (`RelojServidor`); antes del «listo», ninguno.
+- **Y decide cuándo se termina**: «⏹ Terminar la práctica de partidas» (en la
+  tarjeta y en la ventana, solo si hay alguna en juego) pregunta con
+  `Avisos.confirmar` y deja terminadas **sin ganador** las de ESA clase que
+  siguen en juego (`status = finished`, `result` nulo: lo mismo que
+  «Terminar» de Juegos, `js/competir.js`). Las que ya terminaron no se
+  tocan. La política `game_rooms_update` ya deja al profe de esos alumnos
+  cambiarlas; no hizo falta migración. El trigger de fin de partida no hace
+  nada sin resultado (ni revisión ni robo de puntos), que es lo que
+  corresponde a una partida cortada.
+  - Al alumno le llega por su canal: terminada sin resultado mientras estaba
+    en juego = la terminó el profe. Se le cierra la ventana, se vacía el
+    marco y se le dice (en pantalla y en voz). Si en cambio terminó jugando
+    (mate, tablas, tiempo), la ventana se queda, para que vea cómo terminó.
+  - `estandar.js` decía «X ganó con negras» de una partida sin resultado:
+    ahora dice «la terminó el profe, sin ganador».
+
+**Al tocar esto, correr `node herramientas/verificar-todo.js clase-partidas`.**
+Está probado que falla de verdad: sin abrirle la ventana a la alumna, o
+terminando también las partidas que ya habían terminado, o sin cerrarle la
+ventana cuando el profe termina, se cae.
 
 ### Practicar: cuántos intentos tiene cada alumno
 
@@ -2794,6 +2854,74 @@ y la clase sigue en `clase-cuestionario`. Está probado que fallan de verdad:
 con una jugada ilegal, con la correcta siempre en la A, sin el filtro de
 nivel, perdiendo el nivel al poner la posición o copiando el listo antes de
 jugarlo, saltan.
+
+#### Los 15 ejercicios de desequilibrio de material del profe Oscar
+
+Quince posiciones de material desigual que el dueño pidió para dar en clase,
+**asignadas a la cuenta «Profe Oscar»** (`30761e7a-…`, la misma de
+`vistas_en_prueba`) y **nuevas**: ninguna estaba en el sitio. Salen en dos
+formas, de la misma lista (`herramientas/desequilibrios-clase.js`):
+
+- el **plan de clase** «Desequilibrios de material: 15 posiciones»
+  (`planes.html` y el panel del plan en la clase en vivo): una nota de cómo
+  se da y un renglón `posicion` por ejercicio, con la pregunta y la solución
+  entera en la chuleta (`pregunta`, `nota`), que solo ve el profe;
+- el **cuestionario** «Desequilibrios de material: 15 ejercicios»
+  (`cuestionarios.html`, estilo Kahoot o como tarea), nivel avanzado, con
+  cuatro opciones por posición.
+
+Los dos son **suyos**, no listos ni compartidos: los cambia, copia o
+comparte como cualquiera de los que arma él.
+
+- **Primero salieron del curso y no servían**: la primera versión usaba
+  momentos clave de «Desequilibrios de material» (curso) y el dueño pidió
+  posiciones nuevas. Ahora salen de la base abierta de ejercicios de Lichess
+  (CC0, tabla «Ejercicios Lichess»), filtrada por el material **en la
+  posición del ejercicio** (después de la jugada del rival, que a veces
+  captura): dama contra torres, dama contra piezas menores, la calidad, torre
+  contra dos menores, alfil contra caballo, alfiles del mismo y de distinto
+  color, la pareja de alfiles. Cada ejercicio guarda la fila tal cual
+  (`lichess`: FEN de antes y jugadas) y la posición se calcula, no se copia.
+- **«Nueva» se comprueba, no se supone**: el verificador busca el tablero de
+  cada una (y el de antes) en todo el repositorio. La primera tanda traía una
+  que estaba en las candidatas de «Mide tu fuerza 4»
+  (`herramientas/datos/mide-tu-fuerza-4-candidatas.txt`) y se cambió.
+- **Una sola jugada buena**: Stockfish 16 la aceptó solo si la de Lichess es
+  la mejor y la segunda no pasa de +1,5 (la regla del diagnóstico). Cada
+  distractor —jaques, capturas, la jugada natural— se evaluó a profundidad 20
+  (queda en `motor`). Se cambiaron los que se descartaban sin saber ajedrez:
+  una dama que se dejaba tomar por el rey, un alfil regalado, una torre que
+  se entregaba con jaque.
+- **El texto dice quién juega** («Juegan las blancas / negras») y qué material
+  tiene cada bando. La correcta cae 4, 4, 4 y 3 veces en A, B, C y D, en un
+  orden barajado con un hash fijo. Las explicaciones solo afirman la línea de
+  la solución y la idea: la chuleta de un plan se lee en voz alta en clase.
+- Se siembra con `herramientas/cuestionarios/desequilibrios.sql` (lo escribe
+  el script, no se commitea): borra el plan y el cuestionario de Oscar con
+  esos títulos y los vuelve a crear, sin tocar nada más. Se corrió con
+  `execute_sql` el 28/11/2026 y lo guardado se comparó con el script (md5 de
+  las FEN del plan). **Volver a sembrarlo pisa lo que Oscar les haya
+  cambiado.**
+
+- **Cinco más, para jugar entre alumnos** (`PARA_JUGAR`), al final del plan
+  con su nota: posiciones parejas de partidas reales (la FEN de Lichess tal
+  cual, antes de la jugada del rival, que fue un error) para jugarlas en
+  parejas con «Emparejar a los alumnos conectados» desde la posición del
+  tablero, una partida con cada color, y decidir con qué bando fue más fácil
+  jugar. Stockfish 16 (profundidad 24) las aceptó con la mejor entre −0,5 y
+  +0,5 y tres jugadas razonables; las que daban 0.00 en todas se descartaron
+  (perpetuo o fortaleza). No van al cuestionario: no tienen una respuesta.
+  La chuleta cuenta el error de la partida real, comprobado jugada por jugada.
+  Se agregaron el 28/11/2026 al plan que ya estaba, sin recrearlo (así
+  conserva su id, que la clase en vivo recuerda en `plan_en_clase`), después
+  de comprobar que Oscar no lo había cambiado; lo guardado se comparó con el
+  script (md5 de los 22 renglones). Resembrar con el SQL completo, en cambio,
+  recrea el plan.
+
+**Al tocarlo, correr `node herramientas/verificar-desequilibrios-clase.js`**
+(sin navegador). Probado que salta con una jugada de Lichess cambiada, con una
+correcta que no es la de la solución, con el turno mal dicho en el texto y con
+una posición que ya estaba en otro archivo.
 
 #### El tablero de preguntas
 

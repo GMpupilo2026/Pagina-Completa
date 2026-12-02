@@ -16,9 +16,10 @@
  * Lo que mira, y por qué cada cosa:
  *
  *  1. Que la jugada que elige sea una de las que elegiría un minimax PURO
- *     —sin poda, sin recortar ramas, sin atajos— a la misma profundidad. Es
- *     la única forma de comprobar que alfa-beta y el atajo del último nivel
- *     devuelven el mismo número y no uno parecido.
+ *     —sin poda, sin recortar ramas, sin atajos— a la misma profundidad, con
+ *     la misma quiescencia al fondo (todas las capturas, sin poda). Es la
+ *     única forma de comprobar que alfa-beta, la poda delta y el atajo del
+ *     último nivel devuelven el mismo número y no uno parecido.
  *  2. Que el orden de las jugadas no cambie la respuesta: se corre el mismo
  *     caso con `valorJugada` y sin ella (el camino de repuesto, el de los
  *     adaptadores que no la tengan) y tiene que salir lo mismo.
@@ -94,6 +95,7 @@ function contador() {
     probar: (j) => { cuenta.probar++; const d = ad.probar(j); return d ? envolver(d, conOrden) : null; },
     material: () => ad.material(),
     enJaque: () => ad.enJaque(),
+    captura: (j) => ad.captura(j),
     valorJugada: conOrden ? (j) => ad.valorJugada(j) : undefined,
   });
   return { cuenta, envolver };
@@ -104,8 +106,30 @@ const adaptador = (fen) => evaluador.adaptadorChess(new Chess(fen));
 /* ---------- 1 y 2. Contra una búsqueda completa ---------- */
 // Minimax puro: todas las jugadas, sin poda y sin recortar nada. Es lento a
 // propósito — es la referencia, no el motor.
+// Al llegar al fondo, la misma quiescencia que el bot (ver «La quiescencia»
+// en js/bot-oscar.js), pero completa: todas las capturas, sin poda delta ni
+// alfa-beta. Con el mismo tope de capturas seguidas y, en jaque, todas las
+// jugadas.
+const QUIESCENCIA_MAXIMA = 6;
+function quiescenciaCompleta(ad, lado, resto) {
+  const quedarse = lado * ad.material();
+  if (resto <= 0) return quedarse;
+  const enJaque = ad.enJaque();
+  const jugadas = ad.jugadas();
+  if (!jugadas.length) return enJaque ? -90000 : 0;
+  let mejor = enJaque ? -Infinity : quedarse;
+  for (const j of jugadas) {
+    if (!enJaque && !(ad.captura(j) > 0)) continue;
+    const despues = ad.probar(j);
+    if (!despues) continue;
+    const v = -quiescenciaCompleta(despues, -lado, resto - 1);
+    if (v > mejor) mejor = v;
+  }
+  return mejor === -Infinity ? quedarse : mejor;
+}
+
 function minimaxCompleto(ad, profundidad, lado) {
-  if (profundidad === 0) return lado * ad.material();
+  if (profundidad === 0) return quiescenciaCompleta(ad, lado, QUIESCENCIA_MAXIMA);
   const jugadas = ad.jugadas();
   if (!jugadas.length) return ad.enJaque() ? -(90000 + profundidad) : 0;
   let mejor = -Infinity;
@@ -296,21 +320,27 @@ console.log("\n6. No se pasa del presupuesto (es tiempo del hilo principal)");
 /* ---------- 7. El costo no se volvió a disparar ---------- */
 console.log("\n7. Cuántas posiciones clona para decidir una jugada");
 {
-  // Los topes son holgados: el doble largo de lo medido al escribir esto
-  // (543 / 744 / 717 clones). No están para afinar nada, están para que si
-  // alguien vuelve a ordenar las jugadas clonándolas TODAS —que medía entre
-  // 1.700 y 7.200 y funciona igual de bien— salte acá y no en la pantalla de
-  // quien esté jugando.
+  // Dos cosas. Los topes, holgados: el doble largo de lo medido el 1/12/2026,
+  // cuando entró la quiescencia (543 / 3162 / 863 clones; antes de ella eran
+  // 543 / 744 / 717 —mirar las capturas al fondo cuesta, sobre todo en un
+  // mediojuego con muchas—). Y la proporción contra el camino lento: si
+  // alguien vuelve a ordenar las jugadas clonándolas TODAS —que funciona
+  // igual de bien— el costo se multiplica, y eso salta acá y no en la
+  // pantalla de quien esté jugando. Con la quiescencia el tope solo ya no lo
+  // distingue en el mediojuego; la proporción sí.
   const CUPOS = [
     ["inicial", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 1200],
-    ["mediojuego", "r2q1rk1/pp1nbppp/2p1pn2/3p4/2PP4/2N1PN2/PPQ1BPPP/R1B2RK1 w - - 0 10", 1600],
-    ["abierta", "r1bq1rk1/pp2ppbp/2np1np1/8/2BNP3/2N1B3/PPP2PPP/R2Q1RK1 w - - 0 9", 1600],
+    ["mediojuego", "r2q1rk1/pp1nbppp/2p1pn2/3p4/2PP4/2N1PN2/PPQ1BPPP/R1B2RK1 w - - 0 10", 6400],
+    ["abierta", "r1bq1rk1/pp2ppbp/2np1np1/8/2BNP3/2N1B3/PPP2PPP/R2Q1RK1 w - - 0 9", 1800],
   ];
   const bot = cargarBot(3);
   for (const [nombre, fen, cupo] of CUPOS) {
-    const { cuenta, envolver } = contador();
-    bot.jugar(envolver(adaptador(fen), true), 3);
-    comprobar(cuenta.probar <= cupo, `${nombre}: ${cuenta.probar} clones (tope ${cupo})`);
+    const rapido = contador(), lento = contador();
+    bot.jugar(rapido.envolver(adaptador(fen), true), 3);
+    bot.jugar(lento.envolver(adaptador(fen), false), 3);
+    comprobar(rapido.cuenta.probar <= cupo, `${nombre}: ${rapido.cuenta.probar} clones (tope ${cupo})`);
+    comprobar(rapido.cuenta.probar * 1.5 <= lento.cuenta.probar,
+      `${nombre}: ordenar sin clonar ahorra (${rapido.cuenta.probar} contra ${lento.cuenta.probar} del camino lento)`);
   }
 }
 
@@ -329,6 +359,14 @@ console.log("\n8. Los adaptadores de bot.html saben ordenar sin clonar");
   }
   comprobar(nombres.length >= 5, `hay ${nombres.length} adaptadores en bot.html`);
   comprobar(sinOrden.length === 0, `todos traen valorJugada${sinOrden.length ? ` — les falta a: ${sinOrden.join(", ")}` : ` (${conOrden.join(", ")})`}`);
+  // Y captura(): sin ella, la búsqueda vuelve a cortar la cuenta a mitad de
+  // un cambio y regala piezas (ver verificar-bot-maestro-no-regala.js).
+  const sinCaptura = conOrden.filter((nombre) => {
+    const desde = HTML.indexOf("function " + nombre + "(");
+    const hasta = HTML.indexOf("\nfunction ", desde + 1);
+    return HTML.slice(desde, hasta < 0 ? undefined : hasta).indexOf("captura:") === -1;
+  });
+  comprobar(sinCaptura.length === 0, `todos traen captura()${sinCaptura.length ? ` — les falta a: ${sinCaptura.join(", ")}` : ""}`);
 }
 
 console.log(fallos ? `\n${fallos} comprobaciones fallaron\n` : "\nTodo bien.\n");

@@ -1,0 +1,27 @@
+{
+ "fecha": "2026-07-09",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 115,
+   "titulo": "Rey y tres peones contra rey y alfil",
+   "fen": "8/8/8/b7/5P2/6P1/1k5P/6K1 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. El rey negro está lejos: primero hay que llevar el rey blanco al centro (rey a f2, e3, e4, e5, e6) y solo después avanzar los peones. Si se avanzan peones antes, el rey negro llega y entabla."
+  },
+  {
+   "seg": 2109,
+   "titulo": "El rey blanco ya metido: momento de avanzar",
+   "fen": "3k4/8/4K3/b4P2/8/6P1/7P/8 w - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan blancas y ganan. Rey a f7 es la única: no deja entrar al rey negro. Después peón a f6 y el avance del peón de g deciden. Peón a f6 de una vez deja entrar al rey negro y se arma una fortaleza."
+  },
+  {
+   "seg": 3786,
+   "titulo": "Dos peones contra alfil: la fortaleza",
+   "fen": "8/8/8/8/5P2/4PK2/8/4b2k b - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan negras y hacen tablas. Primero se trae el rey (rey a h2), porque el alfil es rápido; el alfil se mueve solo cuando hace falta, en la diagonal que controla la coronación y lejos del rey rival."
+  }
+ ]
+}

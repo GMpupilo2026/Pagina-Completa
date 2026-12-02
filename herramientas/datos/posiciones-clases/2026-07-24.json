@@ -1,0 +1,34 @@
+{
+ "fecha": "2026-07-24",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 137,
+   "titulo": "Torre contra dos peones separados",
+   "fen": "8/8/8/7P/2P2K2/2k5/8/r7 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras. Primero el rey: rey a d4 (no rey captura en c4, que empata) y luego torre a h1 detrás del peón. Si te defiendes con blancas, deja una columna libre entre tu rey y el peón."
+  },
+  {
+   "seg": 2196,
+   "titulo": "Mate en tres con torre",
+   "fen": "7K/5k2/2P4P/8/8/8/8/6r1 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras: torre a g6 amenaza mate y gana; cuidado con ahogar al rey blanco."
+  },
+  {
+   "seg": 2811,
+   "titulo": "Alfil contra caballo en posición abierta",
+   "fen": "6k1/p2b1ppp/8/8/3N4/1P5P/5PP1/6K1 b - - 0 1",
+   "objetivo": "jugar",
+   "nota": "Juegan negras. El alfil es mejor que el caballo; no juegues peón a a5, trae al rey al centro y busca el peón de b como objetivo."
+  },
+  {
+   "seg": 5141,
+   "titulo": "Alfil y tres peones contra caballo y dos peones",
+   "fen": "8/8/p2N4/8/1P2bpkp/8/5P2/5K2 b - - 0 1",
+   "objetivo": "ganar",
+   "nota": "Juegan negras. Rey a f3 en vez de alfil a f3; para ganar hay que comerse el peón de f2 y el de b, creando una segunda debilidad."
+  }
+ ]
+}

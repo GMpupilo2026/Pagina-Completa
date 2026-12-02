@@ -1,0 +1,20 @@
+{
+ "fecha": "2026-10-23",
+ "minutos": "exactos",
+ "posiciones": [
+  {
+   "seg": 2,
+   "titulo": "Torre y dos peones en d4 y d5 contra torre",
+   "fen": "3k4/6R1/7r/2KP4/3P4/8/8/8 w - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan blancas. El profe dijo que es tablas: las negras mantienen la torre en la sexta fila para que el rey blanco nunca llegue a sexta, y dan jaques por detrás solo cuando un peón avanza a sexta."
+  },
+  {
+   "seg": 1591,
+   "titulo": "Rey negro fuera de la columna del peón",
+   "fen": "R7/2k3r1/8/2KP4/3P4/8/8/8 b - - 0 1",
+   "objetivo": "tablas",
+   "nota": "Juegan negras y empatan con cuidado: torre a g6 pierde por peón a d6 jaque; hay que bajar la torre a g1 y, tras el jaque en a7, ir con el rey a c8, no a d8."
+  }
+ ]
+}

@@ -34,7 +34,7 @@
             <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">♟️</span> Inscritos al Metropolitano 2026</h1>
             <p class="text-brand-600 dark:text-brand-300 mb-1 max-w-3xl">Lo que llega por <a class="underline font-semibold" href="inscripcion-metropolitano.html" target="_blank" rel="noopener">la inscripción pública</a>: los datos de cada jugador, su foto, su comprobante y su gafete. Aquí se da por bueno cada pago.</p>
             <p class="text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl">El monto es el que se le dijo que pagara al inscribirse (lo calcula la base). Cambiar el estado de un pago queda en la bitácora de auditoría, y a quien mandó la inscripción le llega un correo cuando su pago queda verificado o rechazado (con el motivo de la nota y el enlace para subir otro comprobante). En una delegación, el pago es uno solo: verificarlo o rechazarlo en una persona lo hace para todos los que pagan.</p>
-            <p class="mb-6"><a href="metropolitano-acreditacion.html" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎫</span> Acreditación en la entrada →</a></p>
+            <p class="mb-6 flex flex-wrap gap-2"><a href="metropolitano-acreditacion.html" class="inline-block bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🎫</span> Acreditación en la entrada →</a> <a href="metropolitano-tesoreria.html" class="inline-block border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">💰</span> Tesorería (pagos para la FCA) →</a> <a href="metropolitano-guarda.html" class="inline-block border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🛍️</span> Guarda de dispositivos →</a> <a href="metropolitano-parqueo.html" class="inline-block border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🚗</span> Acceso vehicular →</a></p>
 
             <div id="cifras" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" aria-live="polite"></div>
 
@@ -45,6 +45,8 @@
                 <div><label for="f-llegada" class="block text-xs font-semibold mb-1">En la entrada</label><select id="f-llegada" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="si">Ya llegaron</option><option value="no">Todavía no llegan</option></select></div>
                 <div><label for="f-publicidad" class="block text-xs font-semibold mb-1">Publicidad</label><select id="f-publicidad" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="si">Autorizan nombre y foto</option><option value="no">No autorizan</option></select></div>
                 <div><label for="f-pago" class="block text-xs font-semibold mb-1">Pago</label><select id="f-pago" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="por_revisar">Por revisar</option><option value="verificado">Verificado</option><option value="rechazado">Rechazado</option><option value="no_aplica">Sin costo</option></select></div>
+                <!-- Lo que hay que seguir (pedido del dueño, 28/11/2026). -->
+                <div><label for="f-seguimiento" class="block text-xs font-semibold mb-1">Seguimiento</label><select id="f-seguimiento" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="pendientes">Aceptadas con algo pendiente</option><option value="sin_tesoreria">Con pago y sin visto bueno de tesorería</option><option value="viejos">Pago por revisar hace más de 3 días</option><option value="espera_hospedaje">En la lista de espera del hospedaje</option><option value="sin_licencia">Jugadores de Costa Rica sin licencia FCA al día</option></select></div>
                 <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" id="f-anuladas"> Ver anuladas</label>
                 <button type="button" id="bajar-csv" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Excel (CSV) de todo</button>
                 <button type="button" id="bajar-gafetes" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Lista para gafetes y Pareo</button>
@@ -87,11 +89,12 @@
                  (metropolitano_codigos_crear; los lee la RLS solo para quien administra). -->
             <section class="mt-10" aria-labelledby="codigos-titulo">
                 <h2 id="codigos-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🎟️</span> Códigos de descuento</h2>
-                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Para las inscripciones que dona la FCA (una rifa, un evento) o un descuento. Cada código sirve <strong>una sola vez</strong>: quien lo recibe lo escribe en su tarjeta de la inscripción y la base baja el monto. Con 100 %, no paga.</p>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Para las inscripciones que dona la FCA (una rifa, un evento) o un descuento. Cada código sirve <strong>una sola vez</strong>: quien lo recibe lo escribe en su tarjeta de la inscripción y la base baja el monto. Sirve para lo que marques: la inscripción, la alimentación o el parqueo, a cualquier rol. Si deja todo en cero, no se le pide el pago.</p>
                 <form id="codigos-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
-                    <div><label for="cod-pct" class="block text-xs font-semibold mb-1">Descuento</label><select id="cod-pct" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="100">100 % (inscripción gratis)</option><option value="50">50 %</option><option value="25">25 %</option><option value="20">20 %</option><option value="10">10 %</option><option value="otro">Otro…</option></select></div>
+                    <div><label for="cod-pct" class="block text-xs font-semibold mb-1">Descuento</label><select id="cod-pct" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="100">100 % (gratis)</option><option value="50">50 %</option><option value="25">25 %</option><option value="20">20 %</option><option value="10">10 %</option><option value="otro">Otro…</option></select></div>
                     <div id="cod-otro-caja" class="hidden"><label for="cod-otro" class="block text-xs font-semibold mb-1">Porcentaje</label><input id="cod-otro" type="number" min="1" max="100" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
                     <div><label for="cod-cantidad" class="block text-xs font-semibold mb-1">Cuántos</label><input id="cod-cantidad" type="number" min="1" max="100" value="1" class="w-24 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <fieldset><legend class="block text-xs font-semibold mb-1">Sirve para</legend><div class="flex flex-wrap gap-3 text-sm py-2"><label class="flex items-center gap-1"><input type="checkbox" name="cod-aplica" value="inscripcion" checked> Inscripción</label><label class="flex items-center gap-1"><input type="checkbox" name="cod-aplica" value="alimentacion"> Alimentación</label><label class="flex items-center gap-1"><input type="checkbox" name="cod-aplica" value="parqueo"> Parqueo</label></div></fieldset>
                     <div class="grow min-w-[14rem]"><label for="cod-nota" class="block text-xs font-semibold mb-1">Para qué o para quién (queda anotado)</label><input id="cod-nota" maxlength="200" placeholder="Rifa del 5 de diciembre · ganadora: Ana Mora" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
                     <button type="submit" id="cod-generar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Generar códigos</button>
                     <p id="cod-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
@@ -114,12 +117,13 @@
                 <h2 id="parqueo-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🚗</span> Parqueo</h2>
                 <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Quien lo marca en la inscripción escribe la <strong>placa del vehículo</strong>, que es la que entra, y lo paga con la inscripción. Una placa es un espacio. Cuando se llenan los espacios, la inscripción deja de ofrecerlo sola.</p>
                 <form id="parqueo-form" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-end gap-3">
-                    <div><label for="parq-precio" class="block text-xs font-semibold mb-1">Precio por vehículo (USD)</label><input id="parq-precio" type="number" min="0" max="500" step="0.01" class="w-32 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
-                    <div><label for="parq-cupos" class="block text-xs font-semibold mb-1">Espacios</label><input id="parq-cupos" type="number" min="0" max="5000" step="1" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="parq-precio" class="block text-xs font-semibold mb-1">Precio por día, carro o moto (colones)</label><input id="parq-precio" type="number" min="0" max="20000" step="50" class="w-32 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
+                    <div><label for="parq-cupos" class="block text-xs font-semibold mb-1">Espacios por día</label><input id="parq-cupos" type="number" min="0" max="5000" step="1" class="w-28 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"></div>
                     <label class="flex items-center gap-2 text-sm font-semibold pb-2"><input id="parq-activo" type="checkbox" class="h-4 w-4"> Ofrecerlo en la inscripción</label>
                     <button type="submit" id="parq-guardar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Guardar</button>
                     <button type="button" id="parq-placas" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Lista de placas para la entrada (CSV)</button>
                     <p id="parq-estado" class="w-full text-sm font-semibold" role="status" aria-live="polite">Leyendo el parqueo…</p>
+                    <ul id="parq-dias" class="w-full flex flex-wrap gap-2 text-sm" aria-label="Espacios apartados cada día"></ul>
                     <p id="parq-msg" class="w-full text-sm" role="status" aria-live="polite"></p>
                 </form>
             </section>
@@ -188,13 +192,32 @@
             <!-- La logística en números: lo cuenta la base (metropolitano_logistica). -->
             <section class="mt-10" aria-labelledby="logistica-titulo">
                 <h2 id="logistica-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📋</span> Logística en números</h2>
-                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Lo que piden la cocina, el estadio y el transporte: cuántas personas duermen cada noche, cuántos desayunos, almuerzos y cenas por día (los titulados invitados, del día de llegada al de salida), las dietas, quién necesita algo de accesibilidad y los traslados del aeropuerto por fecha. Cuenta las inscripciones activas con el pago no rechazado. Los acompañantes que no se inscriben aparte duermen, pero sus comidas no están contadas.</p>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Lo que piden la cocina y el estadio: cuántas personas duermen cada noche, cuántos desayunos, almuerzos y cenas por día (los titulados invitados, del día de llegada al de salida), las dietas, quién necesita algo de accesibilidad y los traslados del aeropuerto por fecha. Cuenta las inscripciones activas con el pago no rechazado. Los acompañantes que no se inscriben aparte duermen, pero sus comidas no están contadas.</p>
                 <div class="flex flex-wrap gap-2 mb-3">
                     <button type="button" id="logistica-actualizar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button>
                     <button type="button" id="logistica-excel" class="border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">⬇ Excel de la logística</button>
                 </div>
                 <p id="logistica-estado" class="text-sm mb-2" role="status" aria-live="polite"></p>
                 <div id="logistica" class="grid lg:grid-cols-2 gap-4"></div>
+            </section>
+
+            <!-- Dónde se queda la gente en el formulario (metropolitano_embudo_ver; pedido del dueño, 29/11/2026). -->
+            <section class="mt-10" aria-labelledby="embudo-titulo">
+                <h2 id="embudo-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">🧭</span> Dónde se queda la gente en el formulario</h2>
+                <p class="text-brand-600 dark:text-brand-300 mb-4 max-w-3xl text-sm">Cuántas visitas del formulario llegaron a cada paso y cuántas terminaron enviando la inscripción, por forma de inscribirse. Sin datos personales: cada visita es un número al azar que se borra al cerrar la pestaña. Quien usa «Ver todo en una página» no pasa por los pasos: cuenta solo al abrir y al enviar.</p>
+                <div class="flex flex-wrap gap-2 mb-3"><button type="button" id="embudo-actualizar" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Actualizar</button></div>
+                <p id="embudo-estado" class="text-sm mb-2" role="status" aria-live="polite"></p>
+                <div id="embudo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 overflow-x-auto"></div>
+            </section>
+
+            <!-- La encuesta de satisfacción (la responde quien mandó cada envío, desde «Mi inscripción»). -->
+            <section class="mt-10" aria-labelledby="t-encuesta">
+                <div class="flex flex-wrap items-center gap-3 mb-3">
+                    <h2 id="t-encuesta" class="font-serif text-2xl font-bold text-brand-800 dark:text-white">Encuesta de satisfacción</h2>
+                    <button type="button" id="encuesta-ver" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ver los resultados</button>
+                </div>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mb-2">La invitación sale sola el 30 de diciembre a quien mandó cada envío; se responde hasta el 15 de enero, de 1 (muy mal) a 5 (excelente).</p>
+                <div id="encuesta-resultados" class="text-sm" aria-live="polite"></div>
             </section>
         </div>
     </div>
@@ -217,6 +240,7 @@
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-gafete.js"></script>
     <script src="js/tabla-excel.js"></script>
+    <script src="js/metropolitano-comprobante.js"></script>
     <script src="js/metropolitano-inscritos.js"></script>
     <script src="js/metropolitano-menu-admin.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>

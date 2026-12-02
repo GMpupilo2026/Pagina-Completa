@@ -16,12 +16,12 @@
  */
 window.MetropolitanoHospedaje = (function () {
   "use strict";
-  const VERSION = "metropolitano-2026-hospedaje-v1";
+  const VERSION = "metropolitano-2026-hospedaje-v2";   // v2 (27/11): el gafete visible y nada en las ventanas, del oficio del INS Estadio
 
   const TX = {
     es: {
       titulo: "Hospedaje en el Estadio Nacional",
-      ficha: "Las condiciones para quedarse en el hospedaje del Estadio: la puerta se cierra a las 10:30 p.m., silencio y qué hay que traer.",
+      ficha: "Las condiciones para quedarse en el hospedaje del Estadio: la puerta se cierra a las 10:30 p.m., silencio y cada persona trae su propia ropa de cama.",
       fichaAccion: "Leer las condiciones →",
       cerrar: "Cerrar",
       intro: "El hospedaje está dentro del Estadio Nacional, que es una instalación pública: hay que cuidarla. Es un servicio con condiciones, y son estrictas. Léelas antes de pedirlo.",
@@ -34,21 +34,23 @@ window.MetropolitanoHospedaje = (function () {
         ["No se cocina en los dormitorios", "ni se usan aparatos de calor (cocinas, planchas, calentadores), ni se pega o cuelga nada en las paredes."],
         ["Limpieza y cuidado.", "La basura va a los basureros, y lo que se dañe lo paga quien lo dañó."],
         ["Solo duermen las personas inscritas con hospedaje.", "No se reciben visitas en los dormitorios ni se admiten mascotas."],
+        ["El gafete se lleva visible siempre", "dentro del hospedaje: lo pide el INS Estadio."],
+        ["No se cuelga nada en las ventanas", "(ropa, toallas, cobijas) ni se dejan cosas personales en las zonas comunes."],
         ["Los menores de edad", "están siempre con su responsable o con el delegado de su delegación, que responde por ellos."],
         ["Las pertenencias son de cada quien.", "La organización no responde por objetos perdidos o robados."],
         ["Se siguen las indicaciones", "de la organización y del personal de seguridad del estadio."],
         ["Quien no cumpla puede perder el hospedaje,", "sin devolución de lo pagado, y la organización puede informarlo a su delegación."],
       ],
-      ropaTitulo: "Qué hay que traer",
-      ropa: "Se da únicamente el espacio para dormir y la cama: no hay ropa de cama ni cortinas. Trae sábanas, almohada, cobija o saco de dormir, toalla y tus artículos de aseo (un antifaz ayuda a dormir).",
-      ropaTitulado: "A los invitados especiales (GM, IM y WGM) la organización les da la ropa de cama. Todas las demás condiciones les aplican igual.",
+      ropaTitulo: "Debes traer tu propia ropa de cama",
+      ropa: "La organización da solo el espacio para dormir y la cama. No da sábanas, almohada, cobija, toalla ni cortinas. Cada persona debe traer sábanas, almohada, cobija o saco de dormir, toalla y sus artículos de aseo. Un antifaz ayuda a dormir.",
+      ropaTitulado: "Esto vale para todas las personas, también para los invitados especiales (GM, IM y WGM): la organización les da el hospedaje y la alimentación, pero no la ropa de cama. Ellos también deben traer la suya.",
       cierre: "Al pedir el hospedaje se aceptan estas condiciones: después no se podrá decir que no se sabían.",
-      acepto: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale, y se da solo el espacio y la cama.",
-      aceptoTitulado: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale. La ropa de cama la da la organización.",
+      acepto: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale. La organización da solo el espacio y la cama: cada persona trae sus sábanas, almohada, cobija y toalla.",
+      aceptoTitulado: "Leí y acepto las condiciones del hospedaje en el Estadio Nacional: la puerta se cierra a las 10:30 p.m. y después no se entra ni se sale. La organización da solo el espacio y la cama: cada persona trae sus sábanas, almohada, cobija y toalla.",
     },
     en: {
       titulo: "Lodging at the Estadio Nacional",
-      ficha: "The conditions for staying at the Stadium lodging: the door closes at 10:30 p.m., quiet, and what to bring.",
+      ficha: "The conditions for staying at the Stadium lodging: the door closes at 10:30 p.m., quiet, and everyone brings their own bedding.",
       fichaAccion: "Read the conditions →",
       cerrar: "Close",
       intro: "The lodging is inside the Estadio Nacional, a public facility that we must take care of. It is a service with conditions, and they are strict. Read them before you ask for it.",
@@ -61,21 +63,23 @@ window.MetropolitanoHospedaje = (function () {
         ["No cooking in the bedrooms", "and no heating appliances (stoves, irons, heaters); nothing is stuck or hung on the walls."],
         ["Cleanliness and care.", "Rubbish goes in the bins, and whoever damages something pays for it."],
         ["Only people registered with lodging sleep there.", "No visitors in the bedrooms and no pets."],
+        ["Your badge must be visible at all times", "inside the lodging: the INS Estadio requires it."],
+        ["Nothing is hung on the windows", "(clothes, towels, blankets), and no personal belongings are left in the common areas."],
         ["Minors", "are always with their guardian or with their delegation's delegate, who is responsible for them."],
         ["Belongings are each person's responsibility.", "The organisers are not liable for lost or stolen items."],
         ["Follow the instructions", "of the organisers and of the stadium security staff."],
         ["Anyone who does not comply may lose their lodging,", "with no refund, and the organisers may report it to their delegation."],
       ],
-      ropaTitulo: "What to bring",
-      ropa: "Only the space to sleep and the bed are provided: there is no bedding and there are no curtains. Bring sheets, a pillow, a blanket or sleeping bag, a towel and your toiletries (an eye mask helps you sleep).",
-      ropaTitulado: "Special guests (GM, IM and WGM) receive bedding from the organisers. All the other conditions apply to them as well.",
+      ropaTitulo: "You must bring your own bedding",
+      ropa: "The organisers provide only the space to sleep and the bed. They do not provide sheets, pillows, blankets, towels or curtains. Each person must bring sheets, a pillow, a blanket or sleeping bag, a towel and their toiletries. An eye mask helps you sleep.",
+      ropaTitulado: "This applies to everyone, including special guests (GM, IM and WGM): the organisers provide their lodging and meals, but not their bedding. They must also bring their own.",
       cierre: "Asking for lodging means accepting these conditions: nobody can say afterwards that they did not know them.",
-      acepto: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that, and only the space and the bed are provided.",
-      aceptoTitulado: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that. The bedding is provided by the organisers.",
+      acepto: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that. The organisers provide only the space and the bed: each person brings their own sheets, pillow, blanket and towel.",
+      aceptoTitulado: "I have read and accept the conditions of the lodging at the Estadio Nacional: the door closes at 10:30 p.m. and nobody enters or leaves after that. The organisers provide only the space and the bed: each person brings their own sheets, pillow, blanket and towel.",
     },
     fr: {
       titulo: "Hébergement au Stade national",
-      ficha: "Les conditions pour loger au Stade : la porte ferme à 22 h 30, le silence et ce qu’il faut apporter.",
+      ficha: "Les conditions pour loger au Stade : la porte ferme à 22 h 30, le silence, et chaque personne apporte son propre linge de lit.",
       fichaAccion: "Lire les conditions →",
       cerrar: "Fermer",
       intro: "L’hébergement se trouve à l’intérieur du Stade national, une installation publique dont il faut prendre soin. C’est un service avec des conditions, et elles sont strictes. Lisez-les avant de le demander.",
@@ -88,24 +92,26 @@ window.MetropolitanoHospedaje = (function () {
         ["On ne cuisine pas dans les dortoirs", "et on n’utilise pas d’appareils chauffants (réchauds, fers à repasser, radiateurs) ; on ne colle ni n’accroche rien aux murs."],
         ["Propreté et soin.", "Les déchets vont à la poubelle, et ce qui est abîmé est payé par la personne responsable."],
         ["Seules les personnes inscrites avec hébergement y dorment.", "Pas de visites dans les dortoirs ni d’animaux."],
+        ["Le badge doit être visible en permanence", "dans l’hébergement : l’INS Estadio l’exige."],
+        ["Rien n’est suspendu aux fenêtres", "(vêtements, serviettes, couvertures), et aucune affaire personnelle n’est laissée dans les espaces communs."],
         ["Les mineurs", "sont toujours avec leur responsable ou avec le délégué de leur délégation, qui répond d’eux."],
         ["Chacun est responsable de ses affaires.", "L’organisation ne répond pas des objets perdus ou volés."],
         ["On suit les indications", "de l’organisation et du personnel de sécurité du stade."],
         ["Qui ne respecte pas ces règles peut perdre son hébergement,", "sans remboursement, et l’organisation peut en informer sa délégation."],
       ],
-      ropaTitulo: "Ce qu’il faut apporter",
-      ropa: "On fournit uniquement l’espace pour dormir et le lit : il n’y a ni linge de lit ni rideaux. Apportez draps, oreiller, couverture ou sac de couchage, serviette et affaires de toilette (un masque de nuit aide à dormir).",
-      ropaTitulado: "Les invités spéciaux (GM, IM et WGM) reçoivent le linge de lit de l’organisation. Toutes les autres conditions s’appliquent à eux aussi.",
+      ropaTitulo: "Vous devez apporter votre propre linge de lit",
+      ropa: "L’organisation fournit uniquement l’espace pour dormir et le lit. Elle ne fournit ni draps, ni oreiller, ni couverture, ni serviette, ni rideaux. Chaque personne doit apporter draps, oreiller, couverture ou sac de couchage, serviette et affaires de toilette. Un masque de nuit aide à dormir.",
+      ropaTitulado: "Cela vaut pour tout le monde, y compris les invités spéciaux (GM, IM et WGM) : l’organisation leur fournit l’hébergement et les repas, mais pas le linge de lit. Eux aussi doivent apporter le leur.",
       cierre: "Demander l’hébergement, c’est accepter ces conditions : personne ne pourra dire ensuite qu’il ne les connaissait pas.",
-      acepto: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite, et seuls l’espace et le lit sont fournis.",
-      aceptoTitulado: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite. Le linge de lit est fourni par l’organisation.",
+      acepto: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite. L’organisation fournit uniquement l’espace et le lit : chaque personne apporte ses draps, son oreiller, sa couverture et sa serviette.",
+      aceptoTitulado: "J’ai lu et j’accepte les conditions de l’hébergement au Stade national : la porte ferme à 22 h 30 et personne n’entre ni ne sort ensuite. L’organisation fournit uniquement l’espace et le lit : chaque personne apporte ses draps, son oreiller, sa couverture et sa serviette.",
     },
   };
 
   function el(tag, clase, texto) { const e = document.createElement(tag); if (clase) e.className = clase; if (texto != null) e.textContent = texto; return e; }
 
   // Las condiciones en `caja`: la intro, la lista, qué traer y el cierre.
-  // `titulado`: solo cambia lo de la ropa de cama (la da la organización).
+  // `titulado`: la ropa de cama tampoco se la da la organización; se le recuerda.
   function pintar(caja, idioma, opciones) {
     const T = TX[idioma] || TX.es;
     const titulado = !!(opciones && opciones.titulado);
@@ -117,8 +123,8 @@ window.MetropolitanoHospedaje = (function () {
     }
     caja.append(ol);
     caja.append(el("p", "font-semibold mt-3", T.ropaTitulo));
-    caja.append(el("p", "", titulado ? T.ropaTitulado : T.ropa));
-    if (!titulado && !(opciones && opciones.soloUno)) caja.append(el("p", "text-sm mt-1", T.ropaTitulado));
+    caja.append(el("p", "", T.ropa));
+    if (titulado || !(opciones && opciones.soloUno)) caja.append(el("p", "text-sm mt-1", T.ropaTitulado));
     caja.append(el("p", "font-semibold mt-3", T.cierre));
   }
 

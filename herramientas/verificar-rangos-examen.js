@@ -17,7 +17,7 @@
      antes. Los dos alfiles: con blancas perfectas (su tabla) contra el rey de
      «Con lo justo» el mate llega, y no después de lo que dice la tabla. Rey y
      peón: jugando solo jugadas que siguen ganando, se corona.
-   - La base: 90 % y los finales obligatorios, un examen pendiente por alumno,
+   - La base: 90 % y los finales obligatorios, con 3 intentos cada uno, un examen pendiente por alumno,
      «corona» cuenta como acertar, el reloj de cada final, los exámenes de
      verificación (primero los rangos que ya tiene; aprobado no cambia el
      rango, reprobado lo deja en el de abajo), el reintento con 500 puntos
@@ -48,6 +48,7 @@ const alfil = migr("rangos_examen_alfil_y_verificacion");
 const torre = migr("rangos_examen_torre");
 const dama = migr("rangos_examen_dama_rey");
 const dragon = migr("rangos_examen_dragon");
+const tres = migr("rangos_examen_tres_intentos");
 
 // 1) Umbrales: JS == SQL.
 const R = require(path.join(RAIZ, "js/rangos.js"));
@@ -294,7 +295,13 @@ for (const x of det) {
 }
 
 // 4) La base.
-ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(alfil), "un examen de rango se aprueba con el 90 %");
+// La ÚLTIMA definición de cada función es la que vale.
+const ultimaQueDefine = (re) => fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((x) => x.endsWith(".sql")).sort()
+    .map((x) => leer("supabase/migraciones/" + x)).filter((x) => re.test(x)).pop() || "";
+ok(ultimaQueDefine(/function interno\.resolver_examen_rango/) === tres
+   && ultimaQueDefine(/function interno\.mate_finalizar/) === tres && ultimaQueDefine(/function public\.mate_estado/) === tres,
+    "las últimas definiciones de resolver_examen_rango, mate_finalizar y mate_estado son las de los tres intentos");
+ok(/coalesce\(e\.porcentaje, 0\) >= 90/.test(tres), "un examen de rango se aprueba con el 90 %");
 ok(/v_bien boolean := p_resultado in \('mate', 'corona'\);/.test(alfil) && /check \(resultado in \('mate', 'corona', 'tiempo', 'tablas'\)\)/.test(alfil)
    && /if p_resultado in \('mate', 'corona', 'tablas'\) then perform interno\.mate_finalizar/.test(alfil),
     "«corona» (rey y peón) cuenta como acertar el final");
@@ -331,7 +338,23 @@ ok(/interno\.puntos_ganados\(p_alumno\) < v_ultimo \+ 500 then return null;/.tes
     "después de reprobar, el examen vuelve a salir con 500 puntos ganados más");
 ok(/diplomas jsonb\)/.test(alfil) && /'codigo', c\.codigo/.test(alfil), "mi_rango() devuelve los diplomas juntados");
 ok(/revoke execute on function public\.mi_rango\(uuid\) from public, anon;\s*grant execute on function public\.mi_rango\(uuid\) to authenticated;/.test(alfil), "mi_rango() vuelve a tener sus permisos");
-ok(/it\.tipo = 'mate'\s+and not exists \(select 1 from public\.examen_respuestas er where er\.item_id = it\.id and er\.correcta\)/.test(alfil), "los finales son obligatorios: sin todos ganados no se aprueba");
+ok(/it\.tipo = 'mate'\s+and not exists \(select 1 from public\.examen_respuestas er where er\.item_id = it\.id and er\.correcta\)/.test(tres),
+    "los finales son obligatorios: sin todos ganados no se aprueba (el 28/11 se quitó por error y volvió el mismo día)");
+ok(/add column intento integer not null default 1 check \(intento between 1 and 3\)/.test(tres)
+   && /if not v_bien and p\.intento < 3 then/.test(tres)
+   && /if e\.estado = 'en_curso' and \(e\.termina_at is null or now\(\) < e\.termina_at\) then/.test(tres),
+    "cada final tiene 3 intentos, y no hay intento nuevo con el examen cerrado o sin tiempo");
+ok(/fen = it\.visible->>'fen',[\s\S]{0,200}jugadas = '\[\]'::jsonb,\s*empezo_at = now\(\)/.test(tres)
+   && /update public\.examenes set termina_at = termina_at \+ make_interval\(secs => v_seg\)/.test(tres),
+    "el intento nuevo arranca de la posición inicial con el reloj entero, y el examen se alarga lo mismo");
+ok(/'intento', p\.intento, 'intentos', 3,/.test(tres) && /'termina_at', e\.termina_at\)/.test(tres)
+   && /grant execute on function public\.mate_estado\(uuid, uuid\) to service_role;/.test(tres)
+   && /revoke all on function interno\.mate_finalizar\(uuid, text\) from public, anon, authenticated;/.test(tres),
+    "mate_estado dice el intento y el nuevo fin del examen, y las dos siguen solo para la clave de servicio");
+const pantalla = leer("js/examen.js");
+ok(/function \(nuevo\) \{|const otroIntento = \(nuevo\) =>/.test(pantalla) && /if \(otroIntento\(nuevo\)\) return;/.test(pantalla)
+   && /if \(otroIntento\(fuera\)\) return;/.test(pantalla) && /terminaEn = new Date\(nuevo\.termina_at\)\.getTime\(\)/.test(pantalla),
+    "la pantalla del examen nota el intento nuevo (al jugar y al acabarse el reloj) y corre el reloj del examen");
 ok(/create unique index rango_examenes_uno_pendiente on public\.rango_examenes \(alumno_id\) where resultado = 'pendiente'/.test(base), "un examen de rango pendiente por alumno, con un índice único");
 ok(/if it\.tipo = 'mate' then\s+return jsonb_build_object\('guardada', false, 'motivo', 'se_juega'\);/.test(mates), "responder_examen() no puede aceptar una pregunta de mate");
 ok(/revoke execute on function public\.mate_estado\(uuid, uuid\) from public, anon, authenticated;\s*grant execute on function public\.mate_estado\(uuid, uuid\) to service_role;/.test(mates)

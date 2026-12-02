@@ -1848,6 +1848,50 @@ que no se hizo otra: **con `?banco=clases` carga las posiciones de las clases**
   con una sola jugada buena —la que toma la oposición— y todas las demás
   pierden el resultado (o lo dejan escapar), y Stockfish lo confirma.
 
+## La segunda tanda: las clases que faltaban (27/11)
+
+El dueño pasó los enlaces de Drive de todas las grabaciones de ADAES (56
+enlaces, 36 clases: Meet deja copias con «_» y «(1)») y pidió subir las que
+faltaban «y hacer todo el trabajo de esa área». Había 19 subidas; faltaban 17.
+Esa misma noche otra sesión subió seis de octubre (2/10 a 27/10, con guía),
+así que esta tanda subió 11 y les agregó ejercicios y posiciones a esas seis.
+**Antes de subir, volver a mirar `audios_clase`**: lo que faltaba al empezar
+puede haber llegado mientras se transcribía.
+
+Cómo se hizo, en la computadora del dueño (los datos nunca van al
+repositorio: voces y nombres de menores de edad):
+
+- Los videos se bajan sin la herramienta de Drive (que no baja 400 MB):
+  `drive.usercontent.google.com/download?id=…&export=download&confirm=t`,
+  porque están compartidos con enlace. MP3 a 48 kbps mono, como siempre.
+- Whisper es **faster-whisper large-v3 en la tarjeta de video** (unos 6
+  minutos por clase), con el mismo vocabulario de ajedrez y
+  `condition_on_previous_text=False` de `whisper-minutos.py`, y deja el
+  `.json` con `segments` (los minutos exactos desde el principio: estas
+  clases nunca tuvieron minutos aproximados).
+- Cada guía la escribió un agente leyendo la transcripción entera, con un
+  encargo escrito igual para todos (resumen, 6 a 12 temas con concepto de
+  una lista cerrada y cita literal copiada con script, 5 a 8 preguntas,
+  ejercicios y posiciones). Se juntó con los segmentos en un solo `.json` con
+  el nombre del MP3 y pasó por `audios-guia-sql.js` como revisor (17 de 17).
+- **La subida se hizo por la página, con la sesión del dueño en su Chrome**:
+  no hay clave de servicio en la computadora, y la herramienta de Chrome
+  entrega a la página como mucho 10 MB por vez. El MP3 se partió en pedazos
+  de 9 MB, la página los juntó en un `File`, y se puso en «Los archivos» con
+  su guía para apretar «Subir los audios». Leer de un servidor local no
+  sirve: el CSP del sitio no deja conectarse a `127.0.0.1`.
+- Ejercicios: `audios-ejercicios-revisar.js` con el Stockfish de ChessBase
+  (`STOCKFISH=…`); pasaron 17 de 37 y llegan sin publicar. Se sacó a mano
+  uno que el revisor dejaba pasar porque su posición ya había fallado como
+  «tablas» en `audios-posiciones-pgn.js` (Stockfish la daba perdida): una
+  pieza mal oída da una posición legal con otra evaluación.
+- Posiciones: las que pasaron `audios-posiciones-pgn.js` van a
+  `herramientas/datos/posiciones-clases/` (de ahí `finales-clases-generar.js`
+  arma «Finales contra la máquina») y a la carpeta «ADAES · posiciones de las
+  clases» de Archivos.
+- En Windows no hay `python3` y `audios-guia-sql.js` lo llama para el voseo:
+  sirvió una copia de `python.exe` llamada `python3.exe` con `PYTHONHOME`.
+
 ## El diagnóstico con lector y sin el cuadro
 
 El cuadro de comandos resolvía el diagnóstico para quien contesta escribiendo,
