@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261202170642
+# al-dia-con: 20261202190206
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -202,6 +202,8 @@ tabla  llamada_participacion  rls=true
 tabla  material_compartido  rls=true
 tabla  mensajes_casa  rls=true
 tabla  metropolitano_agenda  rls=true
+tabla  metropolitano_albergue  rls=true
+tabla  metropolitano_albergue_cuartos  rls=true
 tabla  metropolitano_codigos  rls=true
 tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
@@ -2122,6 +2124,22 @@ columna  metropolitano_agenda.lugar  text
 columna  metropolitano_agenda.nota  text
 columna  metropolitano_agenda.personas  text
 columna  metropolitano_agenda.que  text
+columna  metropolitano_albergue.actualizado_en  timestamp with time zone
+columna  metropolitano_albergue.actualizado_por  uuid
+columna  metropolitano_albergue.confirmada_en  timestamp with time zone
+columna  metropolitano_albergue.confirmada_por  uuid
+columna  metropolitano_albergue.cuarto  text
+columna  metropolitano_albergue.inscripcion  uuid
+columna  metropolitano_albergue.persona  smallint
+columna  metropolitano_albergue_cuartos.area  text
+columna  metropolitano_albergue_cuartos.camas  text
+columna  metropolitano_albergue_cuartos.capacidad  smallint
+columna  metropolitano_albergue_cuartos.nombre  text
+columna  metropolitano_albergue_cuartos.numero  text
+columna  metropolitano_albergue_cuartos.orden  smallint
+columna  metropolitano_albergue_cuartos.piso  smallint
+columna  metropolitano_albergue_cuartos.se_presta  boolean
+columna  metropolitano_albergue_cuartos.tipo  text
 columna  metropolitano_codigos.anulado  boolean
 columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
@@ -3898,6 +3916,7 @@ funcion  interno.me_sacaron_de(p_clase uuid)  definer  anon=false  auth=true
 funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
+funcion  interno.metropolitano_albergue_estadias()  definer  anon=false  auth=false
 funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
 funcion  interno.metropolitano_come(p_comidas text[], p_desde date, p_hasta date, p_dias jsonb, p_comida text, p_dia date)  invoker  anon=false  auth=false
@@ -4056,6 +4075,12 @@ funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes intege
 funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_asignar(p_inscripcion uuid, p_persona integer, p_cuarto text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_confirmar(p_personas jsonb, p_si boolean)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_cuarto(p_numero text, p_capacidad integer, p_se_presta boolean)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_espacio_crear(p_nombre text, p_capacidad integer)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_espacio_quitar(p_numero text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_ver()  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
@@ -5688,6 +5713,11 @@ indice  mensajes_casa  mensajes_casa_autor
 indice  mensajes_casa  mensajes_casa_pkey
 indice  metropolitano_agenda  metropolitano_agenda_dia
 indice  metropolitano_agenda  metropolitano_agenda_pkey
+indice  metropolitano_albergue  metropolitano_albergue_cuarto
+indice  metropolitano_albergue  metropolitano_albergue_pkey
+indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_nombre
+indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_piso_orden_key
+indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
 indice  metropolitano_embudo  metropolitano_embudo_creado

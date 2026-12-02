@@ -282,9 +282,13 @@ const seVe = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s)
   igual("«Montos» no le sale en una tarea que no es suya (no coordina)", await p.locator("#bm-sede-contrato").count(), 0);
   await p.click("#bw-sede-visita");
   await p.fill("#esp-de-sede-visita", "Estadio Nacional");
-  await p.fill("#esp-volver-sede-visita", "2026-12-02");
+  // La fecha de volver a preguntar, dentro de 10 días (hora de Costa Rica) y escrita como la
+  // escribe la página: con una fecha fija la prueba se rompe sola el día que esa fecha llega
+  // (ese día la página dice, con razón, «toca volver a preguntar hoy»).
+  const [volver, volverTexto] = await p.evaluate(() => { const d = window.HoraCR.sumarDias(window.HoraCR.hoy(), 10); return [d, window.HoraCR.fecha(d, { day: "numeric", month: "short" })]; });
+  await p.fill("#esp-volver-sede-visita", volver);
   await p.locator("#tarea-sede-visita form button[type=submit]").click();
-  await p.waitForFunction(() => /⏳ Esperando a: Estadio Nacional · volver a preguntar el 2 dic/.test(document.getElementById("tarea-sede-visita").textContent));
+  await p.waitForFunction((t) => document.getElementById("tarea-sede-visita").textContent.includes("⏳ Esperando a: Estadio Nacional · volver a preguntar el " + t), volverTexto);
   igual("«Esperando respuesta»: de quién y cuándo volver a preguntar, en la tarea y en la actividad",
     (await p.textContent("#actividad")).includes("anotó que esperan respuesta de Estadio Nacional"), true);
   await p.click('.filtro[data-filtro="esperando"]');
