@@ -93,7 +93,7 @@ function lineas(x: Fila): [string, string][] {
   // La licencia de la FCA de un torneo (desde el 1/12/2026): va dentro del monto.
   if (Number(x.licencia_crc) > 0) l.push(["Licencia FCA", "Incluye la licencia de un torneo (" + colon(Number(x.licencia_crc)) + "): " + (x.fide_id ? "según la lista de la FCA no tiene la licencia activa" : "sin ID FIDE no se puede comprobar la licencia") + ", y el reglamento de la FCA la pide para jugar."]);
   // Al árbitro, el almuerzo se lo da la organización (desde el 28/11/2026).
-  if (x.rol === "arbitro") l.push(["Almuerzo", "Lo da la organización todos los días del torneo, sin costo"]);
+  if (x.rol === "arbitro") l.push(["Almuerzo", "Lo da la organización todos los días del torneo, sin costo (es el del menú de Angie)"]);
   // El invitado (GM, IM, WGM): el hospedaje, si se queda en el Estadio (el que se queda en otro lado
   // no acepta sus condiciones), y desde el 28/11/2026 marca sus comidas, que no paga.
   const tit = esTitulado(x);
@@ -116,10 +116,10 @@ function lineas(x: Fila): [string, string][] {
       m.nombre + (m.cocina ? ", de " + m.cocina : "") + (m.dia ? ", el " + dia(m.dia) + " (" + precio(m.usd) + ")"
         : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta) + " (" + (tit ? "sin costo" : dinero(m.precio_usd) + " por día: " + dinero(m.usd)) + ")")]));
     const sinMenu = (x.comidas || []).filter((c) => !(x.menu || []).some((m) => m.comida === c));
-    if (sinMenu.length) l.push(["Alimentación", (tit ? "Sin costo, la da la organización: " : "Solicitada: ") + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()
+    if (sinMenu.length) l.push(["Alimentación", (tit ? "Sin costo, la da la organización: " : "Marcada para planificar: ") + sinMenu.map((c) => (COMIDA[c] || c).toLowerCase()
       + (porDia ? " (" + (x.comidas_dias || []).filter((e) => e.comida === c).map((e) => dia(e.dia)).join(", ") + ")" : "")).join(", ")
-      + (porDia ? "" : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta)) + (tit ? "." : ". La organización confirma la disponibilidad y el costo por correo.")]);
-    if (x.alimentacion === "tal_vez") l.push(["Alimentación", "Aún no lo sabe. Si decide comer con nosotros, escribe a " + CONTACTO + "."]);
+      + (porDia ? "" : ", del " + dia(x.comidas_desde) + " al " + dia(x.comidas_hasta)) + (tit ? "." : ". La alimentación la ofrece Angie por aparte: se le pide y se le paga directamente a ella, al 8863-6822.")]);
+    if (x.alimentacion === "tal_vez") l.push(["Alimentación", "Aún no lo sabe. La alimentación la ofrece Angie por aparte: si decides comer, pídesela y págasela directamente a ella, al 8863-6822."]);
   }
   // Un espacio por día, los días apartados; con dos placas, entra un vehículo a la vez.
   if (x.parqueo && x.placa) l.push(["Parqueo", "Para el vehículo de placa " + x.placa + (x.placa2 ? " o el de placa " + x.placa2 + " (un solo espacio: entra un vehículo a la vez)" : "")

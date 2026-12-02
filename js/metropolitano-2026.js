@@ -54,7 +54,7 @@
           "Los GM, IM y WGM no pagan inscripción (tampoco el blitz) y reciben hospedaje y alimentación.",
           "En colones, a ₡" + R.TIPO_CAMBIO + " por dólar. La comisión de la transferencia o de PayPal la cubre quien se inscribe.",
           "Con factura electrónica se suma el 13 % de IVA, que asume quien se inscribe.",
-          "Los entrenadores, acompañantes y delegados se inscriben sin costo; el hospedaje y la alimentación se piden en la inscripción y la organización confirma su costo.",
+          "Los entrenadores, acompañantes y delegados se inscriben sin costo; el hospedaje se pide en la inscripción y la organización confirma su costo. La alimentación la ofrece Angie por aparte: se le pide y se le paga directamente a ella.",
         ],
         moneda: { CRC: " (colones)", USD: " (dólares)" } },
       metodos: {}, datos: {},
@@ -80,7 +80,7 @@
   const nombreRonda = (r) => (r.torneo === "BLITZ" ? t().blitz : t().ronda(r.numero));
   // Lo que se pinta aquí no lo toca el traductor del HTML.
   const DINAMICOS = ["plazo", "categorias-lista", "calendario-tablas", "cal-torneo", "hoy-principal", "hoy-cifras", "hoy-texto",
-    "costos-tabla", "costos-notas", "costos-metodos", "premios-tablas", "ficha-resultados", "ficha-partidas", "ficha-mi-ronda", "ficha-hospedaje", "ficha-quien-viene", "ficha-compartir", "paseos-lista"];
+    "costos-tabla", "costos-notas", "costos-metodos", "premios-tablas", "ficha-resultados", "ficha-partidas", "ficha-mi-ronda", "ficha-hospedaje", "ficha-alimentacion", "ficha-quien-viene", "ficha-compartir", "paseos-lista"];
   DINAMICOS.forEach((id) => { const e = $(id); if (e) e.setAttribute("data-no-traducir", ""); });
 
   /* ===================== Las ventanas (con su dirección #) ===================== */
@@ -323,6 +323,7 @@
     if (window.PaseosSabana && $("paseos-lista")) window.PaseosSabana.pintar($("paseos-lista"), idioma);
     if (window.MetroMiRonda) window.MetroMiRonda.pintar(idioma, $("ficha-mi-ronda"));
     if (window.MetropolitanoHospedaje) window.MetropolitanoHospedaje.pintarPagina(idioma, $("ficha-hospedaje"));
+    if (window.MetropolitanoAlimentacion) window.MetropolitanoAlimentacion.pintarPagina(idioma, $("ficha-alimentacion"));
     if (window.MetroQuienViene) window.MetroQuienViene.pintarPagina(idioma, $("ficha-quien-viene"));
     if (window.MetroCompartir) window.MetroCompartir.pintarPagina(idioma, $("ficha-compartir"));
   }

@@ -2252,6 +2252,49 @@ con el mensaje entero, copiar, las descargas servidas, el inglés con
 `?lang=en`, 360 px sin desbordar y la ficha escondida al cerrar todo. Se
 comprobó que salta si el mensaje promete el precio regular durante el recargo.
 
+### La alimentación es de Angie
+
+Pedido del dueño (2/12/2026), con el PDF «Menú Navideño – Torneo
+Metropolitano»: que se vea el menú y el contacto de la cocinera, Angie
+(8863-6822), y que **la organización solo le ayude a darlo a conocer, sin
+tener nada que ver con la alimentación**: se le pide y se le paga
+directamente a ella. Y su decisión, entre quitar la pregunta del formulario
+o dejarla: **las dos cosas**, cada quien con lo suyo. Los titulados ven lo
+que van a comer, los árbitros saben que el almuerzo de ese menú es el que
+les da la organización y todos los demás contactan a Angie por aparte.
+
+- **El menú, en una sola copia** (`js/metropolitano-alimentacion.js`, en
+  español, inglés y francés, pintado en el idioma de la página con
+  `data-no-traducir`, como `js/metropolitano-hospedaje.js`): los dos
+  desayunos (iguales los cinco días) y el almuerzo y la cena de cada día, del
+  26 al 30 de diciembre (el 30 no hay cena), con su precio en colones escrito
+  al lado de cada plato. Se copió del PDF tal cual; si Angie lo cambia, se
+  cambia ahí.
+- **La página del torneo**: la ficha «Alimentación» abre su ventana con el
+  aviso (se le pide y se le paga a Angie; la organización no la vende ni la
+  cobra), su teléfono y su WhatsApp, quién recibe qué de la organización y el
+  menú. La nota de costos ya no dice que la organización confirma el costo de
+  la alimentación.
+- **La inscripción** sigue preguntando «¿Va a necesitar alimentación?», pero
+  **lo marcado no compra nada: es para planificar** (cuántas personas comen,
+  qué días). El contacto de Angie dice que la ofrece por aparte, y debajo va
+  su menú, plegado. Al titulado le dice que lo que va a comer está en ese
+  menú; al árbitro, que su almuerzo es el del menú y que desayunos y cenas
+  se los pide y paga a ella.
+- **El correo de confirmación** dice «Marcada para planificar» en vez de
+  «Solicitada», con el teléfono de Angie, y «Aún no lo sabe» manda a Angie,
+  no a la organización.
+- La maquinaria de los menús cobrados (abajo) **queda, pero sin platos**: al
+  2/12 no había ningún plato cargado ni nadie había pagado comida (8 «Sí» y
+  7 «Aún no lo sé», todos sin costo). Cargar platos ahí volvería a cobrar la
+  comida con la inscripción, que es justo lo que el dueño no quiere.
+
+`verificar-metropolitano.js` lo prueba: el aviso y el contacto en el
+formulario, el menú plegado y al abrirlo los 11 platos de los 5 días con su
+precio, el aviso del titulado, la ficha y su ventana en la página del torneo
+(con quién recibe qué), la nota de costos, el menú en inglés y francés y los
+textos nuevos del correo.
+
 ### Los menús de la alimentación
 
 Antes la alimentación era tres casillas (desayuno, almuerzo, cena) y una

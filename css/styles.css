@@ -3629,6 +3629,9 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-ventana-cabeza { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem; background: #1d134d; color: #fff; }
 .metro-ventana-cabeza h2 { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 700; }
 .metro-ventana-cabeza .metro-boton { background: #fff; }
+/* En modo oscuro, .dark .metro-boton pone la letra blanca: sobre este fondo blanco no se leía «Cerrar». */
+.dark .metro-ventana-cabeza .metro-boton { color: #1d134d; border-color: #1d134d; }
+.dark .metro-ventana-cabeza .metro-boton:hover { background: #f3f2fa; }
 .metro-ventana-cuerpo { padding: 1.25rem; }
 .metro-caja { border: 1px solid #d9dbea; border-radius: .75rem; padding: 1rem; }
 .metro-caja h3 { font-weight: 700; margin-bottom: .35rem; }
