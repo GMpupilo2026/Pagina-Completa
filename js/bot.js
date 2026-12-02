@@ -325,6 +325,22 @@ function valorDeJugada(leer, j) {
     return v;
 }
 
+/* Cuánto se come una jugada, en peones (0 si es tranquila): con esto el bot
+   sigue los cambios de piezas hasta el final en vez de cortar la cuenta a la
+   mitad (ver «La quiescencia» en js/bot-oscar.js). Una pieza propia en el
+   destino no es captura: en Abrazos es un abrazo y no cambia el material. */
+function valorDeCaptura(leer, j) {
+    let v = 0;
+    if (j.captured) v = VALOR[j.captured] || 0;
+    else if (j.to && !j.drop) {
+        const en = leer(j.to), sale = j.from ? leer(j.from) : null;
+        if (en && sale && en.color !== sale.color) v = valorDePieza(en);
+    }
+    if (j.promotion) v += (VALOR[j.promotion] || VALOR.q) - VALOR.p;
+    else if (j.flags && j.flags.indexOf("p") !== -1) v += VALOR.q - VALOR.p;
+    return v;
+}
+
 function adaptadorChess(juego) {
     return {
         motor: juego,
@@ -336,6 +352,7 @@ function adaptadorChess(juego) {
         },
         material: () => materialDeTablero((s) => juego.get(s), TODAS_LAS_CASILLAS),
         valorJugada: (j) => valorDeJugada((s) => juego.get(s), j),
+        captura: (j) => valorDeCaptura((s) => juego.get(s), j),
         // Sin esto el bot no distinguía "no tengo jugadas porque me dieron
         // mate" de "no tengo jugadas porque es ahogado": las dos son "sin
         // jugadas", pero una es pésima y la otra son tablas.
@@ -380,6 +397,7 @@ function adaptadorCrazyhouse(juego) {
         },
         material: () => materialDeTablero((s) => juego.get(s), TODAS_LAS_CASILLAS, juego.pockets),
         valorJugada: (j) => valorDeJugada((s) => juego.get(s), j),
+        captura: (j) => valorDeCaptura((s) => juego.get(s), j),
         enJaque: () => juego.in_check(),
         jugar(j) { return j.drop ? juego.drop(j.piece, j.to) : juego.move({ from: j.from, to: j.to, promotion: j.promotion || "q" }); },
         terminada: () => juego.in_checkmate() || juego.in_stalemate() || juego.in_draw(),
@@ -407,6 +425,7 @@ function adaptadorVariante(motor) {
         },
         material: () => materialDeTablero((s) => motor.get(s), TODAS_LAS_CASILLAS),
         valorJugada: (j) => valorDeJugada((s) => motor.get(s), j),
+        captura: (j) => valorDeCaptura((s) => motor.get(s), j),
         enJaque: () => typeof motor.inCheck === "function" && motor.inCheck(),
         jugar(j) { return motor.move({ from: j.from, to: j.to, promotion: j.promotion || "q" }); },
         terminada() { return !motor.allMoves().length || !!motor.terminado; },
@@ -435,6 +454,7 @@ function adaptadorCiegas(motor) {
         },
         material: () => materialDeTablero((s) => motor.get(s), TODAS_LAS_CASILLAS),
         valorJugada: (j) => valorDeJugada((s) => motor.get(s), j),
+        captura: (j) => valorDeCaptura((s) => motor.get(s), j),
         enJaque: () => motor.game.in_check(),
         jugar(j) { return motor.move({ from: j.from, to: j.to, promotion: j.promotion || "q" }); },
         terminada: () => motor.game.game_over(),
@@ -468,6 +488,7 @@ function adaptadorCartas(juego) {
         },
         material: () => materialDeTablero((s) => juego.get(s), TODAS_LAS_CASILLAS),
         valorJugada: (j) => valorDeJugada((s) => juego.get(s), j),
+        captura: (j) => valorDeCaptura((s) => juego.get(s), j),
         enJaque: () => juego.inCheck(),
         jugar(j) {
             const r = juego.move({ from: j.from, to: j.to, promotion: j.promotion || "q" });
@@ -586,6 +607,7 @@ function adaptadorDuelo(dueloGame, colorFijo) {
         },
         material: () => materialDeTablero((s) => dueloGame.get(s), TODAS_LAS_CASILLAS),
         valorJugada: (j) => valorDeJugada((s) => dueloGame.get(s), j),
+        captura: (j) => valorDeCaptura((s) => dueloGame.get(s), j),
     };
 }
 
@@ -756,13 +778,48 @@ function alMover(info) {
     setTimeout(turnoDelBot, BotOscar.demora(nivel));
 }
 
-function turnoDelBot() {
+/* ---------------- El Maestro, en el ajedrez de siempre ----------------
+   En Estándar, Niebla y A ciegas la posición es ajedrez normal, y ahí el
+   Maestro juega con el motor del bot de Oscar de tablero.html (js/chess-bot.js:
+   su libro de partidas y Stockfish a su Elo real) en vez del buscador de
+   js/bot-oscar.js. Ese buscador, con el chess.js del sitio, no pasa de dos o
+   tres jugadas de profundidad en su tiempo —pedir la lista de jugadas de una
+   posición cuesta 2,4 ms, porque la librería arma la notación de cada una—, y
+   así «el nivel más fuerte» dejaba piezas colgando (lo vio Oscar el 1/12/2026).
+   Las variantes no tienen Stockfish posible y siguen con el buscador propio.
+   Si el motor no carga, también: el bot nunca se queda sin contestar. */
+const MAESTRO_CON_MOTOR = { estandar: true, niebla: true, ciegas: true };
+
+function partidaDeAjedrez(a) {
+    const g = a.motor && typeof a.motor.fen === "function" ? a.motor : (a.motor && a.motor.game);
+    return g && typeof g.fen === "function" ? new Chess(g.fen()) : null;
+}
+
+async function jugadaDelMaestro(a) {
+    if (nivel < 4 || !MAESTRO_CON_MOTOR[modalidad] || typeof OscarBot === "undefined") return null;
+    try {
+        const g = partidaDeAjedrez(a);
+        if (!g) return null;
+        const m = await OscarBot.getMove(g, "hard");
+        if (!m) return null;
+        // La jugada se busca entre las del propio adaptador: es lo que sabe jugar.
+        return a.jugadas().find((j) => j.from === m.from && j.to === m.to && (j.promotion || "") === (m.promotion || "")) || null;
+    } catch (e) {
+        return null;
+    }
+}
+
+async function turnoDelBot() {
     if (terminada || ad.turno() === miColor) return;
     pensando = true;
     actualizar();
     if (MODALIDADES[modalidad].tablero === "cartas") jugarCartaBot(ad.motor, ad.turno());
+    const delTurno = ad;
+    const conMotor = await jugadaDelMaestro(delTurno);
+    // Mientras el motor pensaba pudo empezar otra partida o terminar esta.
+    if (ad !== delTurno || terminada) return;
     // El profe, en los niveles bajos, a veces cambia su jugada por un regalo.
-    const normal = BotOscar.jugar(ad, nivel);
+    const normal = conMotor || BotOscar.jugar(ad, nivel);
     const jugada = rival("elegirJugada", ad, normal) || normal;
     pensando = false;
     if (!jugada) { revisarFinal(); return; }

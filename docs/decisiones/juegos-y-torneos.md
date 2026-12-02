@@ -17,15 +17,18 @@ de práctica no tiene por qué ocupar una fila ni salir en los informes—.
   tampoco. Por eso no hizo falta tocar las seis páginas de partida.
 - `js/bot-oscar.js` **no conoce ninguna variante**: cada modalidad le pasa un
   adaptador con cuatro cosas —`turno()`, `jugadas()`, `probar(jugada)` (que
-  devuelve otro adaptador con la jugada hecha) y `material()`— más dos
+  devuelve otro adaptador con la jugada hecha) y `material()`— más tres
   opcionales que si faltan no rompen nada: `enJaque()`, para distinguir el mate
-  del ahogado, y `valorJugada(j)`, para ordenar las jugadas sin clonarlas (ver
-  abajo). Cuatro niveles: al azar con gusto por las capturas, una jugada
-  mirando la respuesta, tres jugadas con poda alfa-beta, y el Maestro, que es
-  el mismo buscador con más tiempo y más profundidad. Está comprobado que el
-  nivel 3 termina con ventaja sobre el nivel 1.
+  del ahogado, `valorJugada(j)`, para ordenar las jugadas sin clonarlas, y
+  `captura(j)`, para no cortar la cuenta a mitad de un cambio (ver abajo).
+  Cuatro niveles: al azar con gusto por las capturas, una jugada mirando la
+  respuesta, tres jugadas con poda alfa-beta, y el Maestro, que es el mismo
+  buscador con más tiempo y más profundidad. Está comprobado que el nivel 3
+  termina con ventaja sobre el nivel 1.
 - No usa Stockfish a propósito: solo sabría jugar el ajedrez normal, y acá vale
-  más un rival que entienda abrazos, camaleón y crazyhouse.
+  más un rival que entienda abrazos, camaleón y crazyhouse. **Salvo el
+  Maestro en el ajedrez de siempre**, que desde el 1/12/2026 juega con el motor
+  del bot de Oscar (ver «El Maestro regalaba piezas»).
 - **A ciegas lleva su propio adaptador**: su motor delega en chess.js y no tiene
   `allMoves()` como abrazos y camaleón. La jugada escrita pasa por
   `moveText()`, que entiende español, inglés y coordenadas.
@@ -97,6 +100,42 @@ se cuenta como "una posición con una torre de más". O sea que el **nivel 3 no
 ve un mate en 2**; el nivel 4, que llega hasta seis, sí. Viene siendo así desde
 siempre y arreglarlo costaría pedirle las jugadas legales a cada hoja, que es
 lo más caro que hay acá (~1,6 ms por llamada).
+
+### El Maestro regalaba piezas (1/12/2026)
+
+Oscar lo vio jugando contra el rival del profe: en el nivel Maestro, el bot
+dejaba piezas colgando. Eran dos cosas, y ninguna daba error:
+
+- **El efecto horizonte.** La búsqueda contaba el material al llegar al fondo
+  tal como quedaba: si la última jugada de la variante era «la dama se come un
+  peón defendido», eso valía un peón ganado, porque la recaptura quedaba un
+  paso más allá. Ahora hay **quiescencia**: al fondo se siguen mirando solo las
+  capturas (y coronaciones) hasta que la posición queda tranquila, y quien
+  mueve puede quedarse con lo que hay o seguir el cambio. Para eso el
+  adaptador tiene un sexto método opcional, `captura(j)` (cuánto se come la
+  jugada; `valorDeCaptura` en `js/bot.js`). Sin él, la cuenta en seco de antes.
+  Va con tope de seis capturas seguidas y poda delta, y el «a una jugada del
+  fondo no se baja un nivel más» de arriba ahora llama a la quiescencia.
+- **El Maestro no llegaba a ver casi nada.** Con el chess.js del sitio,
+  `moves({ verbose: true })` cuesta **2,4 ms** por posición (arma la notación
+  SAN de cada jugada, con una prueba de jaque mate por cada una), y en 1,2 s el
+  «busca a fondo» llegaba a **tres jugadas**, no a seis. Por eso, **en el
+  ajedrez de siempre (Estándar, Niebla y A ciegas) el Maestro juega con el
+  motor del bot de Oscar de `tablero.html`** (`OscarBot.getMove(partida,
+  "hard")` de `js/chess-bot.js`: su libro de partidas y Stockfish a su Elo
+  real). Lo de «no usar Stockfish» de arriba sigue valiendo para las
+  variantes, que siguen con el buscador propio; y si el motor no carga, el
+  Maestro vuelve al buscador: nunca se queda sin contestar.
+  `turnoDelBot()` es `async` por eso, y al volver del motor comprueba que la
+  partida sea la misma (`ad !== delTurno`): pudo empezar otra mientras pensaba.
+
+Lo comprueba `herramientas/verificar-bot-maestro-no-regala.js`: con la
+búsqueda fija en una jugada (donde el horizonte muerde) el bot no muerde tres
+cebos, y **sin `captura()` sí los muerde** —así se sabe que la prueba prueba
+algo—. Y `verificar-bot-oscar.js` compara ahora contra un minimax con la misma
+quiescencia, completa, y mira que los seis adaptadores traigan `captura()`. Sus
+topes de clones subieron (la quiescencia cuesta: 744 → 3.168 en el
+mediojuego), así que además se comprueba la proporción contra el camino lento.
 
 **Al tocar `js/bot-oscar.js`, el evaluador de `bot.html` o cualquiera de los
 seis adaptadores, correr `node herramientas/verificar-bot-oscar.js`**
