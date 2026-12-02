@@ -45,7 +45,8 @@
                 if (puede) revisar.href = "entreno/tipos.html?revisar=" + encodeURIComponent("juego:" + ROOM_ID) + "#errores";
             }
             if (room.status === "finished") {
-                const resultText = room.result === "draw" ? SalaJuego.textoTablas(esTripleRepeticion(room.moves, room.fen) ? "repeticion" : (Repeticion.cincuentaJugadas(room.fen) ? "cincuenta" : null)) : (room.result === "white" ? nameFor(room.white_id) + " ganó con blancas." : nameFor(room.black_id) + " ganó con negras.");
+                // Sin resultado: la terminó el profe (Juegos o la clase en vivo), sin ganador.
+                const resultText = !room.result ? "la terminó el profe, sin ganador." : room.result === "draw" ? SalaJuego.textoTablas(esTripleRepeticion(room.moves, room.fen) ? "repeticion" : (Repeticion.cincuentaJugadas(room.fen) ? "cincuenta" : null)) : (room.result === "white" ? nameFor(room.white_id) + " ganó con blancas." : nameFor(room.black_id) + " ganó con negras.");
                 setStatus("Partida terminada — " + resultText);
             } else if (waitingToStart) {
                 if (!myColor) setStatus("Esperando a que " + nameFor(room.white_id) + " y " + nameFor(room.black_id) + " confirmen que están listos…");
