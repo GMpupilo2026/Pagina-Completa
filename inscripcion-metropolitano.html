@@ -189,7 +189,8 @@
                         <div class="space-y-2">
                             <p class="font-semibold">Comprobante de pago <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p>
                             <p class="text-xs text-brand-500 dark:text-brand-300">Foto, captura de pantalla o PDF. Con subirlo acá basta: no hace falta mandarlo también por correo.</p>
-                            <label for="comprobante" class="metro-boton inline-block cursor-pointer">📎 Elegir el comprobante<input id="comprobante" type="file" accept="image/*,.pdf" class="sr-only"></label>
+                            <p class="text-xs text-brand-500 dark:text-brand-300">Si pagaste en varias partes, sube todos los comprobantes (hasta 10).</p>
+                            <label for="comprobante" class="metro-boton inline-block cursor-pointer"><span id="comprobante-boton">📎 Elegir el comprobante</span><input id="comprobante" type="file" accept="image/*,.pdf" multiple class="sr-only"></label>
                             <ul id="comprobante-lista" class="flex flex-wrap gap-3"></ul>
                             <p id="comprobante-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
                         </div>

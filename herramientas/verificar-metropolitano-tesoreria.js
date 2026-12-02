@@ -268,7 +268,11 @@ const FILAS = [
     const aErr = []; a.on("pageerror", (e) => aErr.push(e.message));
     let agregado = null, quitado = null; const invitaciones = [];
     await a.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
-    const FILAS_DOS = FILAS.map((x) => x.id === "b1" ? Object.assign({}, x, { comprobantes_extra: [{ ruta: "comprobante/22223333/segundo.png", por: "otra-persona", en: "2026-11-29T21:00:00Z", por_nombre: "Tesorero FCA" }] }) : x);
+    // La delegación g1 pagó en tres partes: dos más los mandó la persona (sin cuenta), uno al inscribirse y otro con su enlace.
+    const DE_LA_PERSONA = [{ ruta: "comprobante/44445555/parte-2.png", por: null, en: "2026-11-27T15:00:00Z", origen: "formulario" },
+      { ruta: "comprobante/55556666/parte-3.pdf", por: null, en: "2026-11-28T15:00:00Z", origen: "correccion" }];
+    const FILAS_DOS = FILAS.map((x) => x.id === "b1" ? Object.assign({}, x, { comprobantes_extra: [{ ruta: "comprobante/22223333/segundo.png", por: "otra-persona", en: "2026-11-29T21:00:00Z", por_nombre: "Tesorero FCA" }] })
+      : x.grupo === "g1" ? Object.assign({}, x, { comprobantes_extra: DE_LA_PERSONA }) : x);
     await a.route("**/rest/v1/rpc/metropolitano_tesoreria_pagos", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(FILAS_DOS) }));
     await a.route("**/rest/v1/rpc/metropolitano_tesoreria_comprobante_quitar", (r) => { quitado = JSON.parse(r.request().postData());
       r.fulfill({ contentType: "application/json", body: JSON.stringify([{ id: "b1", comprobantes_extra: [] }]) }); });
@@ -297,6 +301,10 @@ const FILAS = [
     // Administración quita un comprobante agregado (el de b1 trae uno de más).
     const b1 = a.locator('#envios article[data-envio="b1"]');
     cierto("el envío con dos comprobantes los muestra y administración lo puede quitar", /2 comprobantes/.test(await b1.textContent()) && (await b1.locator("[data-quitar-comprobante]").count()) === 1);
+    const g1 = a.locator('#envios article[data-envio="g1"]');
+    const detG1 = await g1.locator("[data-comprobantes-extra]").textContent();
+    cierto("los comprobantes que mandó la persona se ven todos (3) y dicen de dónde vinieron: al inscribirse y con su enlace",
+      /3 comprobantes/.test(await g1.textContent()) && /2\.º mandado por la persona al inscribirse/.test(detG1) && /3\.º mandado por la persona con su enlace/.test(detG1), detG1);
     await b1.locator("[data-quitar-comprobante]").click();
     await a.locator("button:has-text('Quitar el comprobante')").click();
     await a.waitForFunction(() => !/2 comprobantes/.test(document.querySelector('#envios article[data-envio="b1"]').textContent), null, { timeout: 5000 });

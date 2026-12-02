@@ -11,6 +11,9 @@
  * agrega otro (cambiar el primero es solo de administración) y
  * metropolitano_tesoreria_comprobante_quitar() saca uno agregado (quien lo
  * agregó o administración). Las dos lo ponen en todo el envío.
+ * Desde el 2/12/2026 la persona también manda varios desde el formulario y
+ * con su enlace (`origen` 'formulario' o 'correccion', sin `por`): solo
+ * administración los quita.
  * Ver «La página de tesorería» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
@@ -71,7 +74,11 @@
     if (x.comprobante_a_mano_en) ul.append(el("li", "", "1.º adjuntado a mano por " + quien(x.comprobante_a_mano_por, x.comprobante_a_mano_por, o.yo) + " el " + fecha(x.comprobante_a_mano_en)));
     lista.forEach((e, i) => {
       const li = el("li", "flex flex-wrap items-center gap-x-2");
-      li.append(el("span", "", (i + 2) + ".º agregado por " + quien(e.por_nombre, e.por, o.yo) + (e.en ? " el " + fecha(e.en) : ".")));
+      // Los que manda la persona (sin cuenta: `por` va vacío) dicen de dónde vinieron.
+      const deQuien = e.origen === "formulario" ? "mandado por la persona al inscribirse"
+        : e.origen === "correccion" ? "mandado por la persona con su enlace"
+        : "agregado por " + quien(e.por_nombre, e.por, o.yo);
+      li.append(el("span", "", (i + 2) + ".º " + deQuien + (e.en ? " el " + fecha(e.en) : ".")));
       if (o.admin || (o.yo && e.por === o.yo)) {
         const q = el("button", "underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded", "Quitar");
         q.type = "button"; q.dataset.quitarComprobante = e.ruta;

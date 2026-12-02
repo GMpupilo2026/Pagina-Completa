@@ -1680,22 +1680,50 @@
     return e;
   }
 
-  let comprobante = null;
-  $("comprobante").addEventListener("change", () => {
-    const a = $("comprobante").files[0];
-    $("comprobante").value = "";
-    if (!a) return;
-    const est = $("comprobante-estado"), lista = $("comprobante-lista");
-    if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { est.textContent = "«" + a.name + "» no sirve: sube una foto o un PDF."; return; }
-    if (a.size > 10 * 1024 * 1024 && !/^image\//.test(a.type)) { est.textContent = "«" + a.name + "» pesa más de 10 MB."; return; }
-    if (comprobante && comprobante.url) URL.revokeObjectURL(comprobante.url);
-    comprobante = { archivo: a, url: /^image\//.test(a.type) ? URL.createObjectURL(a) : null, ruta: null };
+  /* Los comprobantes del pago: si pagó en varias partes, todos (hasta 10;
+     pedido del dueño, 2/12/2026). El primero va en `comprobante` y los demás
+     en `comprobantes_extra` (metropolitano_inscribir los valida). */
+  const MAX_COMPROBANTES = 10;
+  let comprobantes = [];
+  function pintarComprobantes() {
+    const lista = $("comprobante-lista");
     lista.textContent = "";
-    const li = document.createElement("li");
-    if (comprobante.url) { const img = document.createElement("img"); img.src = comprobante.url; img.alt = "Vista previa de " + a.name; img.className = "w-24 h-24 object-cover rounded-lg border border-brand-200 dark:border-brand-700"; li.append(img); }
-    else { const s = document.createElement("span"); s.className = "inline-block px-3 py-2 rounded-lg border border-brand-200 dark:border-brand-700 text-xs"; s.textContent = "📄 " + a.name; li.append(s); }
-    lista.append(li);
-    est.textContent = "Elegido: " + a.name;
+    comprobantes.forEach((c, i) => {
+      const li = document.createElement("li");
+      li.className = "flex flex-col items-start gap-1";
+      li.dataset.comprobante = "";
+      if (c.url) { const img = document.createElement("img"); img.src = c.url; img.alt = "Vista previa de " + c.archivo.name; img.className = "w-24 h-24 object-cover rounded-lg border border-brand-200 dark:border-brand-700"; li.append(img); }
+      else { const s = document.createElement("span"); s.className = "inline-block px-3 py-2 rounded-lg border border-brand-200 dark:border-brand-700 text-xs"; s.textContent = "📄 " + c.archivo.name; li.append(s); }
+      const q = document.createElement("button");
+      q.type = "button"; q.className = "text-xs underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+      q.textContent = "Quitar"; q.dataset.quitarComprobante = "";
+      q.setAttribute("aria-label", "Quitar el comprobante " + (i + 1) + ": " + c.archivo.name);
+      q.addEventListener("click", () => {
+        if (c.url) URL.revokeObjectURL(c.url);
+        comprobantes.splice(comprobantes.indexOf(c), 1);
+        pintarComprobantes();
+        $("comprobante-estado").textContent = comprobantes.length ? comprobantes.length + " de " + MAX_COMPROBANTES + " comprobantes elegidos." : "";
+        $("comprobante").focus();
+      });
+      li.append(q);
+      lista.append(li);
+    });
+    $("comprobante-boton").textContent = comprobantes.length ? "📎 Agregar otro comprobante" : "📎 Elegir el comprobante";
+    $("comprobante").disabled = comprobantes.length >= MAX_COMPROBANTES;
+  }
+  $("comprobante").addEventListener("change", () => {
+    const elegidos = [...$("comprobante").files];
+    $("comprobante").value = "";
+    if (!elegidos.length) return;
+    const est = $("comprobante-estado"), malos = [];
+    for (const a of elegidos) {
+      if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { malos.push("«" + a.name + "» no sirve: sube una foto o un PDF."); continue; }
+      if (a.size > 10 * 1024 * 1024 && !/^image\//.test(a.type)) { malos.push("«" + a.name + "» pesa más de 10 MB."); continue; }
+      if (comprobantes.length >= MAX_COMPROBANTES) { malos.push("Se pueden subir hasta " + MAX_COMPROBANTES + " comprobantes."); break; }
+      comprobantes.push({ archivo: a, url: /^image\//.test(a.type) ? URL.createObjectURL(a) : null, ruta: null });
+    }
+    pintarComprobantes();
+    est.textContent = malos.length ? malos.join(" ") : comprobantes.length + " de " + MAX_COMPROBANTES + " comprobantes elegidos.";
   });
 
   /* Todo lo que falta, de todas las personas y del pago: [campo, texto, texto
@@ -1727,7 +1755,7 @@
     });
     const t = totales();
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
-    if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
+    if (t.usd > 0 && !comprobantes.length) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
     if (t.usd > 0 && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
     if (soloParqueo()) {
@@ -2187,15 +2215,20 @@
         }
         lista.push(Object.assign({}, x.datos, extra));
       }
-      let rutaComp = null;
-      if (envio.total.usd > 0) { msg.textContent = "Subiendo el comprobante…"; rutaComp = await subir(comprobante, "comprobante"); }
+      const rutasComp = [];
+      if (envio.total.usd > 0) {
+        for (const [i, c] of comprobantes.entries()) {
+          msg.textContent = comprobantes.length > 1 ? "Subiendo el comprobante " + (i + 1) + " de " + comprobantes.length + "…" : "Subiendo el comprobante…";
+          rutasComp.push(await subir(c, "comprobante"));
+        }
+      }
       // El documento de la exoneración del IVA (la ruta va en factura.exoneracion.documento).
       if (envio.total.usd > 0 && exonerado() && docExoneracion) { msg.textContent = "Subiendo la exoneración…"; await subir(docExoneracion, "documento"); }
       msg.textContent = "Enviando la inscripción…";
       const p = {
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
         agregar_a: AGREGAR ? AGREGAR.token : null,
-        personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
+        personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutasComp[0] || null, comprobantes_extra: rutasComp.slice(1),
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
