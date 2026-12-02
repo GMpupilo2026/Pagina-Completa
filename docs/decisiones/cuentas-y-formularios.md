@@ -4386,7 +4386,8 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-alimentacion`.
   Rica.** La página deja de enseñar el formulario desde el 21 a las 00:00
   (`CIERRE`, también si estaba abierta) y la base cierra en el mismo minuto
   (`cierra_el` de la fila). Cambiar la fecha es cambiar las dos.
-- **Se paga por SINPE Móvil al 8455 4870** (lo dio el dueño el 2/12/2026): va
+- **Se paga por SINPE Móvil al 8455 4870, a nombre de Itzel Karina Rojas**
+  (lo dio el dueño el 2/12/2026): va
   escrito junto al total, en la pantalla de «Pedido recibido» y en el recibo,
   que pide poner en el detalle del SINPE el nombre de quien hizo el pedido,
   para saber de quién es cada pago. No se sube comprobante: el pago se revisa

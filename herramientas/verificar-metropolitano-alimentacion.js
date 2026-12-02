@@ -152,7 +152,7 @@ const mandados = (page) => page.evaluate(() => window.__rpc.length);
     ok(await texto(page, "#recibo-total") === "₡27 400" && /Recibo del pedido de alimentación/.test(await texto(page, "#recibo")), "el recibo dice el total a cancelar");
     const recibo = await texto(page, "#recibo-personas");
     ok(/Sofía Mora/.test(recibo) && /Alergias o restricciones: Maní/.test(recibo) && /Daniel Mora/.test(recibo) && /Subtotal₡14 600/.test(recibo) && /Subtotal₡12 800/.test(recibo), "cada persona con sus alergias y su subtotal", recibo.slice(0, 200));
-    ok(/SINPE Móvil al 8455 4870/.test(await texto(page, "#recibo-pago")) && await visible(page, "#recibo-pago"), "y cómo se paga: SINPE Móvil al 8455 4870");
+    ok(/SINPE Móvil al 8455 4870, a nombre de Itzel Karina Rojas\./.test(await texto(page, "#recibo-pago")) && await visible(page, "#recibo-pago"), "y cómo se paga: SINPE Móvil al 8455 4870, a nombre de Itzel Karina Rojas");
     ok(/5 de diciembre de 2026/.test(await texto(page, "#recibo-fecha")), "con la fecha del pedido, en hora de Costa Rica", await texto(page, "#recibo-fecha"));
     ok(await page.evaluate(() => { const i = document.querySelector("#recibo img.ma-marca"); return i.complete && i.naturalWidth > 0 && /marca-agua-ajedrez-integral\.png$/.test(i.src); }), "lleva la marca de agua de Ajedrez Integral");
     await page.emulateMedia({ media: "print" });
