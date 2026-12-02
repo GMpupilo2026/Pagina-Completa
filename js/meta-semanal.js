@@ -172,7 +172,9 @@ window.MetaSemanal = (function () {
             label.innerHTML = `<input type="checkbox" value="${esc(a.id)}" class="rounded border-brand-300 text-accent-500 focus:ring-accent-400 meta-alumno-check"><span>${esc(a.full_name || a.email)}</span>`;
             lista.appendChild(label);
         });
-        if (window.SubgruposMarcar) SubgruposMarcar.montar({ sb, antesDe: lista, casillas: ".meta-alumno-check" });
+        /* Sin el selector de subgrupos: js/subgrupos-marcar.js usa un id fijo
+           (#subgrupo-marcar) y ya lo monta «Asignar una tarea»; un segundo
+           duplicaba el id y su etiqueta. */
 
         const marcados = () => Array.from(lista.querySelectorAll(".meta-alumno-check:checked")).map((c) => c.value);
 
