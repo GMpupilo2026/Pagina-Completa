@@ -143,6 +143,7 @@
 
             <section class="rounded-2xl bg-brand-50 dark:bg-brand-800/60 p-4 sm:p-5" aria-labelledby="titulo-total">
                 <h2 id="titulo-total" class="font-serif text-xl font-bold text-brand-800 dark:text-white">3. Total a cancelar</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-300 mt-1">Se paga por <strong>SINPE Móvil al 8455 4870</strong>, después de enviar el pedido.</p>
                 <p id="total-vacio" class="text-sm text-brand-600 dark:text-brand-300 mt-2">Todavía no has elegido ninguna comida.</p>
                 <dl id="total-lineas" class="mt-2 space-y-1 text-sm text-brand-700 dark:text-brand-200"></dl>
                 <p class="mt-3 flex justify-between items-baseline gap-4 border-t border-brand-200 dark:border-brand-700 pt-3 text-brand-800 dark:text-white" aria-live="polite"><span class="font-semibold">Total</span><span id="total-monto" class="text-2xl font-bold">₡0</span></p>
@@ -170,6 +171,7 @@
                 <p class="text-4xl" aria-hidden="true">✅</p>
                 <h2 id="listo-titulo" class="mt-2 font-serif text-2xl font-bold text-brand-800 dark:text-white">¡Pedido recibido!</h2>
                 <p class="mt-2 text-sm text-brand-600 dark:text-brand-300">Este es tu recibo, con el total a cancelar. Guárdalo o imprímelo: es el respaldo de lo que pediste.</p>
+                <p class="mt-3 text-base text-brand-800 dark:text-white">El pago es por <strong>SINPE Móvil al 8455 4870</strong>.</p>
                 <button type="button" id="imprimir" class="mt-4 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-6 py-3 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Imprimir o guardar el recibo en PDF</button>
             </div>
             <article id="recibo" class="ma-recibo rounded-2xl shadow-md border border-brand-200 p-5 sm:p-8" aria-label="Recibo del pedido de alimentación">
@@ -188,6 +190,7 @@
                 </dl>
                 <div id="recibo-personas"></div>
                 <p class="mt-5 flex justify-between items-baseline gap-4 border-t-2 border-brand-800 pt-3"><span class="text-lg font-bold">Total a cancelar</span><span id="recibo-total" class="text-3xl font-bold"></span></p>
+                <p id="recibo-pago" class="mt-4 rounded-lg border-2 border-brand-800 p-3 text-sm"><strong>Forma de pago:</strong> SINPE Móvil al <strong class="whitespace-nowrap">8455 4870</strong>. En el detalle del SINPE escribe el nombre de quien hizo el pedido.</p>
                 <p class="mt-4 text-xs">Precios por unidad: desayuno ₡1 800, almuerzo ₡2 800 y cena ₡2 800. Todos los casados incluyen refresco.</p>
             </article>
         </section>

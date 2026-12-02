@@ -4298,9 +4298,11 @@ Verificador: `node herramientas/verificar-todo.js metropolitano-alimentacion`.
   Rica.** La página deja de enseñar el formulario desde el 21 a las 00:00
   (`CIERRE`, también si estaba abierta) y la base cierra en el mismo minuto
   (`cierra_el` de la fila). Cambiar la fecha es cambiar las dos.
-- **Falta la forma de pago**: el recibo dice el total, no cómo ni a quién se
-  paga. Cuando el dueño lo defina, va en el recibo y en la pantalla de «Pedido
-  recibido».
+- **Se paga por SINPE Móvil al 8455 4870** (lo dio el dueño el 2/12/2026): va
+  escrito junto al total, en la pantalla de «Pedido recibido» y en el recibo,
+  que pide poner en el detalle del SINPE el nombre de quien hizo el pedido,
+  para saber de quién es cada pago. No se sube comprobante: el pago se revisa
+  contra la lista de pedidos.
 
 Rompiendo a propósito el precio de la cena, el cierre (en UTC en vez de hora
 de Costa Rica) y el tope de dos acompañamientos, saltaron nueve
