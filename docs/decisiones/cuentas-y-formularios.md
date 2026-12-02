@@ -3258,6 +3258,94 @@ buscando a una persona a la vez: en el portón hace falta la LISTA del día.
 Verificador: `verificar-metropolitano-parqueo.js` (con el reloj de la página
 puesto el 27/12/2026).
 
+#### El albergue, habitación por habitación
+
+Pedido del dueño (2/12/2026), desde los inscritos: «agrega una página
+adicional donde se vaya asignando un espacio para las personas, y que yo pueda
+modificar manualmente; no se le dice a nadie a dónde va sino hasta que yo le
+dé confirmar, pero sí me interesa ir viendo gráficamente cómo se puede ir
+llenando el albergue». Antes había preguntado por los planos del albergue: el
+mapa sale de ahí.
+
+- **De dónde salen las habitaciones.** El albergue es el hotel deportivo del
+  3.er y 4.º piso de la gradería este. El Estadio dio un Excel
+  («Habitaciones Albergue Estadio Nacional») con las camas de cada número:
+  301–308 de 4 individuales, 309, 310, 321 y 322 con una king, el resto del
+  3.er piso con dos matrimoniales (la 312 y la 313 no se prestan),
+  y en el 4.º 22 habitaciones de 6 individuales y seis de 12 (401, 408, 409,
+  420, 421 y 428): 276 personas en 56 habitaciones. El área (1800 m² y
+  1513 m²; 20–22, 25, 50, 24 y 44–52 m² por tipo) sale de unas láminas de
+  2010 con los planos, que se encontraron en Flickr (todos los derechos
+  reservados: no se copian, se usaron para medir). **Los números no salen en
+  los planos**: el orden se dedujo cruzando el Excel con las láminas (de
+  norte a sur, 8 dormitorios de atletas, 2 suites, 10 VIP, 2 suites y 8 VIP,
+  igual que la secuencia del Excel) y falta confirmar en el sitio desde qué
+  extremo empieza. Los ascensores van al centro del arco: lo pidió así el
+  dueño, sin plano que lo diga (los agregaron después de 2010).
+- **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
+  más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
+  otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo
+  dice el oficio, así que no se inventa** (pedido del dueño del mismo 2/12:
+  «agrega también las colchonetas fuera de las habitaciones»): administración
+  crea cada espacio con su nombre y su capacidad («Salón de prensa, 40») en
+  «Colchonetas fuera de las habitaciones», y se asigna como una habitación
+  (migración `20261202190206_metropolitano_albergue_colchonetas`). Es una fila
+  más de `metropolitano_albergue_cuartos` con `tipo = 'colchonetas'`, número
+  C1, C2… (lo pone `metropolitano_albergue_espacio_crear`, bajo un candado),
+  su nombre (único) y sin piso, hasta 400 personas: así le sirven sin cambios
+  el cupo noche por noche, la confirmación y «Mi inscripción» («colchoneta en
+  «Salón de prensa»»). Vacío, se quita (`metropolitano_albergue_espacio_quitar`;
+  las habitaciones no se borran). La cifra «Faltan lugares» cuenta las
+  personas de la noche más llena que no caben ni en las habitaciones ni en las
+  colchonetas.
+- **Las tablas** (`20261202181526_metropolitano_albergue`):
+  `metropolitano_albergue_cuartos` (el catálogo, con la capacidad que se
+  puede cambiar: dos matrimoniales pueden ser 2 o 4 personas) y
+  `metropolitano_albergue` (una fila por persona: la inscripción, `persona`
+  —0 quien se inscribió, 1, 2… sus acompañantes en el orden de
+  `acompanantes_detalle`— y la habitación para toda su estadía). Las dos sin
+  políticas: **nadie las lee fuera de administración**. Todo pasa por
+  funciones `SECURITY DEFINER` que piden `soy_admin()`.
+- **Quién duerme ahí** (`interno.metropolitano_albergue_estadias()`): las
+  inscripciones activas con hospedaje y sus acompañantes, y los titulados
+  invitados que se hospedan (con sus fechas de viaje), recortado del 25/12 al
+  3/01. **A diferencia del cupo** (`interno.metropolitano_noches()`, que solo
+  cuenta pagos verificados), entran también los pagos por revisar: el dueño
+  quiere ver cómo se llena desde ya. Las anuladas y los pagos rechazados, no.
+- **El cupo de cada habitación se cuenta noche por noche**, como el del
+  hospedaje: dos personas que no coinciden ninguna noche usan la misma cama.
+  `metropolitano_albergue_asignar` bloquea la fila de la habitación y no deja
+  asignar si alguna noche ya está llena (dice cuál). Si alguien cambia sus
+  fechas después, la base no lo frena: la página pinta la habitación en
+  «Sobrecupo». La capacidad no se puede bajar por debajo de lo asignado, ni
+  dejar de prestar una habitación con gente.
+- **Confirmar es decírselo.** Solo lo confirmado le llega a la persona:
+  `metropolitano_mi_inscripcion` devuelve en cada persona su `albergue`
+  (habitación y piso, suya y de sus acompañantes) con `confirmada_en` puesto,
+  y «Mi inscripción» lo muestra. **Mover a alguien le quita la confirmación**
+  (lo confirmado es lo que ya se le dijo): la página avisa antes. La migración
+  no copia `metropolitano_mi_inscripcion` entera: toma su definición de la
+  base y reemplaza solo el pedazo, que tiene que aparecer una vez, como las
+  del oficio del INS Estadio.
+- **La página** (`metropolitano-albergue.html`, `js/metropolitano-albergue.js`,
+  solo administración, enlazada desde los inscritos): las cifras (camas,
+  personas, por asignar, asignadas, sin confirmar, camas que faltan), el
+  mapa de los dos pisos para una noche (al abrir, la de más gente), cada
+  habitación con su cuenta escrita («2/2 ✓») además del color, M/H/X si esa
+  noche hay solo mujeres, solo hombres o mixta, y su `aria-label` completo;
+  las habitaciones son botones del SVG (Tab, Enter). Al abrir una: quién
+  está, confirmar o sacar a cada quien, la capacidad, y «Asignar aquí» con
+  solo quienes caben todas sus noches. «Por asignar» busca por nombre,
+  código o delegación y filtra por sexo; asigna junto a quien viene en la
+  misma inscripción (una llamada por persona), y las habitaciones llenas
+  alguna noche no se pueden elegir. «Asignadas» deja mover y confirmar; las
+  asignaciones que quedaron sueltas (alguien anuló o quitó el hospedaje)
+  salen arriba, en rojo, para liberarlas.
+- No reparte permisos, accesos ni dinero: no va a la bitácora de auditoría.
+
+Verificador: `verificar-metropolitano-albergue.js` (y la habitación
+confirmada en «Mi inscripción», en `verificar-metropolitano.js`).
+
 #### La factura de quien está exonerado del IVA
 
 Pedido del dueño (27/11/2026): «en la factura electrónica, agregar que si está

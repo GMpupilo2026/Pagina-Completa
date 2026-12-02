@@ -3534,6 +3534,11 @@ html.modo-proyector .clase-sticker-globo { font-size: 2rem; }
 .metro-pasos[data-modo="parqueo"] [data-no-parqueo] { display: none !important; }
 .metro-pasos:not([data-modo="parqueo"]) [data-solo-parqueo] { display: none !important; }
 .metro-boton:hover { background: #f3f2fa; }
+/* El mapa del albergue (metropolitano-albergue.html): cada habitación es un botón del SVG.
+   El foco se ve con un borde grueso naranja (un <g> no dibuja el contorno del navegador). */
+.albergue-cuarto { cursor: pointer; }
+.albergue-cuarto:focus { outline: none; }
+.albergue-cuarto:focus-visible polygon { stroke: #b45309; stroke-width: 14; }
 .metro-boton[aria-pressed="true"], .dark .metro-boton[aria-pressed="true"] { background: #1d134d; color: #fff; border-color: #1d134d; }
 .metro-boton:focus-visible, .metro-boton:focus-within { outline: 2px solid #f0b429; outline-offset: 2px; }
 .dark .metro-boton { background: transparent; color: #fff; border-color: #9fb3c8; }
