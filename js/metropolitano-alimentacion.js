@@ -18,7 +18,14 @@
     "use strict";
 
     const SLUG = "metropolitano-2026-alimentacion";
-    const CAMPOS = ["responsable", "telefono", "correo", "personas", "pedido", "alergias", "desayunos", "almuerzos", "cenas", "total_crc"];
+    const CAMPOS = ["responsable", "telefono", "correo", "personas", "alergias", "desayunos_detalle", "almuerzos_detalle", "cenas_detalle", "desayunos", "almuerzos", "cenas", "total_crc"];
+    // Se reciben pedidos hasta el domingo 20 de diciembre, completo, en hora de
+    // Costa Rica. La base cierra en el mismo minuto (`cierra_el` de la fila).
+    const CIERRE = "2026-12-21T00:00:00-06:00";
+    // Un pedido lleva a lo sumo 15 personas: la base guarda cada lista con un
+    // tope (30 renglones de 300 letras, 20 KB en total). Una delegación más
+    // grande manda dos pedidos.
+    const MAX_PERSONAS = 15;
 
     const PRECIO = { desayuno: 1800, almuerzo: 2800, cena: 2800 };
     const NOMBRE_COMIDA = { desayuno: "Desayuno", almuerzo: "Almuerzo", cena: "Cena" };
@@ -110,7 +117,7 @@
             quitar));
 
         // Quién es y sus alergias.
-        const nombre = el("input", { id: p + "-nombre", type: "text", maxlength: "120", autocomplete: "off", "data-nombre": true, class: CLASE_CAMPO });
+        const nombre = el("input", { id: p + "-nombre", type: "text", maxlength: "60", autocomplete: "off", "data-nombre": true, class: CLASE_CAMPO });
         const alergiaCual = el("input", { id: p + "-alergia-cual", type: "text", maxlength: "200", "data-alergia-cual": true, class: CLASE_CAMPO, placeholder: "Por ejemplo: maní, lácteos, gluten, mariscos" });
         const cajaCual = el("div", { hidden: true, "data-caja-alergia": true },
             el("label", { for: p + "-alergia-cual", class: CLASE_ETIQUETA }, "¿A qué? Escríbelo con detalle", asterisco()), alergiaCual);
@@ -244,6 +251,8 @@
                 el("dt", { text: total[c] + " " + NOMBRE_COMIDA[c].toLowerCase() + (total[c] === 1 ? "" : "s") + " × " + colones(PRECIO[c]) }),
                 el("dd", { class: "font-medium", text: colones(total[c] * PRECIO[c]) })));
         });
+        $("agregar").hidden = ts.length >= MAX_PERSONAS;
+        $("agregar-tope").hidden = ts.length < MAX_PERSONAS;
         $("total-vacio").hidden = total.crc > 0;
         $("total-monto").textContent = colones(total.crc);
     }
@@ -312,15 +321,18 @@
         return { responsable, telefono, correo, personas, cuenta, total: personas.reduce((s, x) => s + x.total, 0) };
     }
 
-    // Lo que se guarda: el pedido en texto, una persona por párrafo, y las cuentas para sumar en el CSV.
+    // Lo que se guarda: un renglón por persona en cada lista (lo que la soda
+    // necesita para cocinar) y las cuentas, para sumar en el CSV.
     function respuestas(p) {
-        const pedido = p.personas.map((x) => [x.nombre + (x.alergia === "Sí" ? " (ALERGIAS: " + x.alergiaCual + ")" : "")]
-            .concat(lineas(x).map((l) => "- " + NOMBRE_COMIDA[l.comida] + " (" + l.dias + "): " + l.plato + " — " + colones(l.monto)))
-            .concat("Subtotal: " + colones(x.total)).join("\n")).join("\n\n");
-        const alergias = p.personas.filter((x) => x.alergia === "Sí").map((x) => x.nombre + ": " + x.alergiaCual).join("; ");
+        const dias = (persona, comida) => DIAS.filter((d) => persona[comida + "s"][d.id]).map((d) => d.corto + ": " + persona[comida + "s"][d.id]).join("; ");
+        const lista = (f) => p.personas.map((x) => { const t = f(x); return t ? x.nombre + " — " + t : ""; }).filter(Boolean);
         const r = {
-            responsable: p.responsable, telefono: p.telefono, personas: p.personas.length, pedido: pedido,
-            alergias: alergias || "Ninguna", desayunos: p.cuenta.desayuno, almuerzos: p.cuenta.almuerzo, cenas: p.cuenta.cena, total_crc: p.total,
+            responsable: p.responsable, telefono: p.telefono, personas: p.personas.length,
+            alergias: lista((x) => (x.alergia === "Sí" ? x.alergiaCual : "")),
+            desayunos_detalle: lista((x) => (x.desayuno.dias.length ? DIAS.filter((d) => x.desayuno.dias.includes(d.id)).map((d) => d.corto).join(" · ") + ": " + textoDesayuno(x.desayuno) : "")),
+            almuerzos_detalle: lista((x) => dias(x, "almuerzo")),
+            cenas_detalle: lista((x) => dias(x, "cena")),
+            desayunos: p.cuenta.desayuno, almuerzos: p.cuenta.almuerzo, cenas: p.cuenta.cena, total_crc: p.total,
         };
         if (p.correo) r.correo = p.correo;
         return r;
@@ -420,8 +432,18 @@
     $("imprimir").addEventListener("click", () => window.print());
     agregarPersona(false);
 
+    // Pasada la fecha límite, el formulario no se enseña.
+    function revisarCierre() {
+        if (Date.now() < new Date(CIERRE).getTime() || $("formulario").hidden) return;
+        $("formulario").hidden = true;
+        $("aviso-limite").hidden = true;
+        $("cerrado").hidden = false;
+    }
+    revisarCierre();
+    setInterval(revisarCierre, 60000);
+
     // Para el verificador.
-    window.MetropolitanoAlimentacion = { SLUG, CAMPOS, PRECIO, DIAS, MENU, armar, respuestas, mostrarListo };
+    window.MetropolitanoAlimentacion = { SLUG, CAMPOS, CIERRE, MAX_PERSONAS, PRECIO, DIAS, MENU, armar, respuestas, mostrarListo };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

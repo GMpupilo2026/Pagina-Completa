@@ -106,6 +106,12 @@
             </div>
         </section>
 
+        <p id="aviso-limite" class="ma-no-imprimir mt-6 rounded-2xl bg-accent-50 dark:bg-brand-800 border border-accent-500 text-brand-800 dark:text-brand-100 p-4 text-sm sm:text-base"><span aria-hidden="true">📅 </span>Se reciben pedidos <strong>hasta el domingo 20 de diciembre</strong>. Después de esa fecha ya no se puede contratar la comida por aquí.</p>
+        <section id="cerrado" hidden class="mt-6 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 sm:p-8 text-center" aria-labelledby="cerrado-titulo">
+            <h2 id="cerrado-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white">Los pedidos ya cerraron</h2>
+            <p class="mt-2 text-sm text-brand-600 dark:text-brand-300">La fecha límite para contratar la alimentación fue el domingo 20 de diciembre.</p>
+        </section>
+
         <form id="formulario" novalidate class="mt-6 bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 sm:p-8 space-y-8">
             <p class="text-xs text-brand-600 dark:text-brand-300">Los campos con <span class="text-red-600 dark:text-red-400">*</span> son obligatorios.</p>
 
@@ -132,6 +138,7 @@
                 <p class="text-sm text-brand-600 dark:text-brand-300">Si el pedido es solo para ti, escribe tu nombre abajo y elige tus comidas. Si pides para tus hijos o tus jugadores, agrega una persona por cada uno: cada quien elige lo suyo.</p>
                 <div id="personas" class="space-y-5"></div>
                 <button type="button" id="agregar" class="w-full rounded-xl border-2 border-dashed border-brand-300 dark:border-brand-600 px-4 py-3 font-semibold text-brand-700 dark:text-brand-100 hover:bg-brand-50 dark:hover:bg-brand-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">＋ </span>Agregar otra persona</button>
+                <p id="agregar-tope" hidden class="text-sm text-brand-600 dark:text-brand-300">Un pedido lleva hasta 15 personas. Si son más, envía este y haz otro pedido con las demás.</p>
             </section>
 
             <section class="rounded-2xl bg-brand-50 dark:bg-brand-800/60 p-4 sm:p-5" aria-labelledby="titulo-total">

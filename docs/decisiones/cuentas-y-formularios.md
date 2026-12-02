@@ -4245,3 +4245,64 @@ organización. Va fuera de la pregunta, así que lo ven todos los roles (tambié
 el invitado titulado y el árbitro). `verificar-metropolitano.js` lo revisa (el
 número de los dos enlaces y que en inglés no quede nada en español); se
 rompieron a propósito el número del WhatsApp y una traducción, y saltaron.
+
+## El pedido de alimentación del Metropolitano
+
+Pedido del dueño (2/12/2026): un formulario para contratar la comida del
+Metropolitano 2026 con el menú y los precios que mandó la soda, que sirva para
+una persona sola o para que una madre o un padre pida lo de cada hijo.
+`metropolitano-alimentacion.html` (pública, con `noindex`),
+`js/metropolitano-alimentacion.js` y `css/metropolitano-alimentacion.css`.
+Verificador: `node herramientas/verificar-todo.js metropolitano-alimentacion`.
+
+- **Va aparte de los menús de la inscripción** (ver «Los menús de la
+  alimentación»): aquellos se pagan en dólares con la inscripción; este se
+  contrata después, en colones y con la soda. El menú, los precios y los días
+  están en `MENU`, `PRECIO` y `DIAS` del módulo: cambiar un plato o un precio
+  es cambiarlo ahí (y en las tres tarjetas de arriba de la página).
+- **El menú**: desayuno (₡1 800) todos los días, tico —pinto con maduros y
+  pan, con **exactamente 2** acompañamientos de cinco— o sándwich de jamón y
+  queso, con café o refresco; almuerzo (₡2 800), uno de los dos casados del
+  día; cena (₡2 800) del 26 al 29 —el 30 no hay—, el plato del día (cualquiera
+  de los dos casados del almuerzo), hamburguesa con papas o nachos de pollo.
+  **El desayuno se elige una vez por persona** y vale para los días que
+  marque (decisión del dueño: no varía por día).
+- **Una tarjeta por persona**, con su nombre, **sus alergias (Sí o No, y con
+  «Sí» a qué: se responde siempre)**, sus comidas y su subtotal. «Copiar el
+  pedido de…» trae las comidas de la tarjeta de arriba, nunca el nombre ni las
+  alergias. Cada comida lleva su precio al lado del título y abajo va el
+  total a cancelar.
+- **Al enviar se enseña el «Recibo del pedido»** (así lo quiso el dueño: no es
+  un recibo de pago, todavía no se ha pagado): cada persona con sus alergias,
+  cantidad, precio y monto de cada comida, su subtotal y el total. Se imprime
+  o se guarda en PDF con `window.print()`: al imprimir sale solo el recibo, con
+  la marca de agua de Ajedrez Integral detrás.
+- **Guarda en el sistema de formularios**, como `campeones-cierre.html`: manda
+  a `responder_formulario('metropolitano-2026-alimentacion', …)`; la fila se
+  insertó a mano (grupo «Metropolitano 2026», de Administrador) y los pedidos
+  se ven y se bajan en CSV en `formularios.html`. Las claves están en `CAMPOS`
+  y copiadas en `herramientas/metropolitano-alimentacion-campos.json`.
+- **Cada lista lleva un renglón por persona** (`alergias`,
+  `desayunos_detalle`, `almuerzos_detalle`, `cenas_detalle`), y no un solo
+  texto con todo: `responder_formulario` corta un texto a 2000 letras y un
+  pedido de cinco hijos no cabía. Una lista aguanta 30 renglones de 300 letras
+  y la respuesta entera 20 KB: por eso el nombre va a 60 letras y **un pedido
+  lleva a lo sumo 15 personas** (el más grande posible mide 270 letras por
+  renglón y 14,7 KB; el verificador lo arma). Una delegación más grande manda
+  dos pedidos.
+- **El total lo calcula la página y se guarda como llegó**: el sistema de
+  formularios no sabe de precios. Lo que manda es el detalle; el monto se
+  puede volver a sacar de las tres cantidades (`desayunos`, `almuerzos`,
+  `cenas`), que también se guardan.
+- **Fecha límite: el domingo 20 de diciembre, completo, en hora de Costa
+  Rica.** La página deja de enseñar el formulario desde el 21 a las 00:00
+  (`CIERRE`, también si estaba abierta) y la base cierra en el mismo minuto
+  (`cierra_el` de la fila). Cambiar la fecha es cambiar las dos.
+- **Falta la forma de pago**: el recibo dice el total, no cómo ni a quién se
+  paga. Cuando el dueño lo defina, va en el recibo y en la pantalla de «Pedido
+  recibido».
+
+Rompiendo a propósito el precio de la cena, el cierre (en UTC en vez de hora
+de Costa Rica) y el tope de dos acompañamientos, saltaron nueve
+comprobaciones. En la base se probó un envío en una transacción que se
+deshace: guardó las listas y descartó una clave inventada.

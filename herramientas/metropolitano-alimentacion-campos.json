@@ -1,0 +1,18 @@
+{
+  "_nota": "Copia de los `campos` de la fila de public.formularios con slug metropolitano-2026-alimentacion, tal cual se insertó el 2/12/2026 (cierra_el: 2026-12-21 00:00 de Costa Rica). La página metropolitano-alimentacion.html manda estas claves; verificar-metropolitano-alimentacion.js comprueba que sean las mismas que CAMPOS de js/metropolitano-alimentacion.js. Si se cambia la fila en la base, se cambia acá también.",
+  "slug": "metropolitano-2026-alimentacion",
+  "campos": [
+    { "id": "responsable", "tipo": "texto", "etiqueta": "Quién hace el pedido", "requerido": true },
+    { "id": "telefono", "tipo": "telefono", "etiqueta": "Teléfono de contacto", "requerido": true },
+    { "id": "correo", "tipo": "correo", "etiqueta": "Correo", "requerido": false },
+    { "id": "personas", "tipo": "numero", "etiqueta": "Personas en el pedido", "requerido": true },
+    { "id": "alergias", "tipo": "parrafo", "etiqueta": "Alergias o restricciones alimentarias", "requerido": false },
+    { "id": "desayunos_detalle", "tipo": "parrafo", "etiqueta": "Desayunos (por persona)", "requerido": false },
+    { "id": "almuerzos_detalle", "tipo": "parrafo", "etiqueta": "Almuerzos (por persona)", "requerido": false },
+    { "id": "cenas_detalle", "tipo": "parrafo", "etiqueta": "Cenas (por persona)", "requerido": false },
+    { "id": "desayunos", "tipo": "numero", "etiqueta": "Cantidad de desayunos", "requerido": false },
+    { "id": "almuerzos", "tipo": "numero", "etiqueta": "Cantidad de almuerzos", "requerido": false },
+    { "id": "cenas", "tipo": "numero", "etiqueta": "Cantidad de cenas", "requerido": false },
+    { "id": "total_crc", "tipo": "numero", "etiqueta": "Total a cancelar (colones)", "requerido": true }
+  ]
+}
