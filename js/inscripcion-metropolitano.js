@@ -1090,8 +1090,8 @@
         q("[data-condiciones-texto]").lang = idioma; q("[data-acepto-hospedaje]").lang = idioma;
       }
       q("[data-texto-publicidad]").textContent = esGrupo() && !yo.esDelegado
-        ? "esta persona (o su madre o padre, si es menor) autoriza que la FCA y Ajedrez Integral usen su nombre y su foto en la publicidad del torneo: redes sociales, afiches, la página y la prensa."
-        : "autorizo que la FCA y Ajedrez Integral usen el nombre y la foto de esta persona en la publicidad del torneo: redes sociales, afiches, la página y la prensa.";
+        ? "esta persona (o su madre o padre, si es menor) autoriza que la FCA use su nombre y la foto que se adjunta en este formulario en la publicidad del torneo: redes sociales, afiches, la página y la prensa."
+        : "autorizo que la FCA use el nombre de esta persona y la foto que se adjunta en este formulario en la publicidad del torneo: redes sociales, afiches, la página y la prensa.";
       pintarTitulo();
       totales();
     }

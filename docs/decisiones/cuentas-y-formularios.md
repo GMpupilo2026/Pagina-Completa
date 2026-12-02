@@ -1547,8 +1547,10 @@ lista de `js/paginas-admin.js`, zona Contenido). Verificador:
     prueba impersonando a `anon`). Esa corrección nombra a la primera por su
     nombre de borrador, 20261104070000: es la misma.
 - **El permiso de publicidad va en cada tarjeta y no es obligatorio**
-  (`acepta_publicidad`): autoriza que la FCA y Ajedrez Integral usen el nombre
-  y la foto de esa persona en la publicidad del torneo. Es distinto del aviso
+  (`acepta_publicidad`): autoriza que la FCA use el nombre de esa persona y la
+  foto que se adjunta en el formulario en la publicidad del torneo (desde el
+  1/12/2026 el texto no nombra a Ajedrez Integral, pedido del dueño, y dice
+  que es esa foto y no otra). Es distinto del aviso
   de las bases sobre las fotos del evento (que sí se acepta para inscribirse):
   un permiso que hay que dar para poder inscribirse no es un permiso. En la
   lista de inscritos se filtra por él, para saber de quién se puede usar la
