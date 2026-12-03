@@ -235,6 +235,9 @@ const texto = (page, sel) => page.evaluate((s) => { const e = document.querySele
     const pcmd = "#practica-cmd .cc-input";
     igual("en Modo Adaptado, la práctica tiene su recuadro", await seVe(pcmd), "true");
     await page.fill(pcmd, "Re5"); await page.press(pcmd, "Enter");
+    // El aviso lo escribe el cuadro de comandos un instante después del Enter:
+    // leerlo de inmediato fallaba en las máquinas lentas del CI.
+    await page.waitForFunction(() => /no es/.test((document.querySelector("#practica-cmd .cc-msg") || {}).textContent || ""), null, { timeout: 5000 }).catch(() => {});
     igual("una jugada imposible se dice y no se juega",
       [/no es/.test(await texto(page, "#practica-cmd .cc-msg")), (await texto(page, "#practica-jugadas")).split(" ").length], [true, 2]);
     await page.fill(pcmd, "Cf3"); await page.press(pcmd, "Enter");
