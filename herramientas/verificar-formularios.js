@@ -785,20 +785,22 @@ async function pruebaCerrar(browser) {
       [...d.querySelectorAll("button")].map((b) => b.textContent).find((t) => /inscripciones/.test(t)))),
     ["Cerrar inscripciones", "Reabrir inscripciones"]);
 
+  const llamadas = () => page.evaluate(() => window.__rpc.filter((r) => r.nombre === "formulario_fijar_abierto").map((r) => r.args));
   await page.click(`${tarjeta(FORM.titulo)} button:text-is("Cerrar inscripciones")`);
-  await page.waitForFunction(() => window.__escrituras.length === 1);
-  const cierre = await page.evaluate(() => window.__escrituras[0]);
+  await page.waitForFunction(() => window.__rpc.some((r) => r.nombre === "formulario_fijar_abierto"));
   igual("cerrar pregunta antes, con un botón que dice lo que hace",
     await page.evaluate(() => window.__avisos[0]), "¿Cerrar «Inscripción al Torneo Sub-14»?Quien abra el enlace va a ver que las inscripciones ya cerraron, y no va a poder mandar nada. Lo puedes reabrir cuando quieras.CancelarCerrar inscripciones");
-  igual("cerrar manda abierto=false, a ese formulario",
-    [cierre.tabla, cierre.accion, cierre.fila.abierto, "cierra_el" in cierre.fila, cierre.filtros],
-    ["formularios", "update", false, false, [["id", "form-1"]]]);
+  // Va por la función que valida (y que, al reabrir uno vencido, le quita la
+  // fecha): no por un update directo, que al coordinador con quien se
+  // compartió la RLS se lo rechaza.
+  igual("cerrar le pide a la base cerrar ESE formulario", await llamadas(), [{ p_formulario: "form-1", p_abierto: false }]);
+  igual("y no escribe la tabla directo", await page.evaluate(() => window.__escrituras.length), 0);
 
   await page.click(`${tarjeta("Torneo de octubre")} button:text-is("Reabrir inscripciones")`);
-  await page.waitForFunction(() => window.__escrituras.length === 2);
-  const reabre = await page.evaluate(() => window.__escrituras[1]);
-  igual("reabrir uno vencido le quita también la fecha",
-    [reabre.fila.abierto, reabre.fila.cierra_el, reabre.filtros], [true, null, [["id", "form-2"]]]);
+  await page.waitForFunction(() => window.__rpc.filter((r) => r.nombre === "formulario_fijar_abierto").length === 2);
+  igual("reabrir uno vencido avisa que se le quita la fecha",
+    await page.evaluate(() => /La fecha de cierre ya pasó/.test(window.__avisos[1])), true);
+  igual("y le pide a la base reabrirlo", (await llamadas())[1], { p_formulario: "form-2", p_abierto: true });
 
   // El editor guarda la nota para quien llegue tarde.
   await page.evaluate((f) => abrirEditor(f), Object.assign({}, FORM, { mensaje_cierre: "Escríbenos si quedan cupos." }));
@@ -806,9 +808,40 @@ async function pruebaCerrar(browser) {
   igual("el editor trae la nota guardada", await page.inputValue("#f-mensaje-cierre"), "Escríbenos si quedan cupos.");
   await page.fill("#f-mensaje-cierre", "  Pregunta por WhatsApp.  ");
   await page.click("#guardar-btn");
-  await page.waitForFunction(() => window.__escrituras.length === 3);
-  igual("y la guarda limpia", await page.evaluate(() => window.__escrituras[2].fila.mensaje_cierre), "Pregunta por WhatsApp.");
+  await page.waitForFunction(() => window.__escrituras.length === 1);
+  igual("y la guarda limpia", await page.evaluate(() => window.__escrituras[0].fila.mensaje_cierre), "Pregunta por WhatsApp.");
 
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+}
+
+/* El coordinador con quien se compartió (la cuenta que lleva el torneo)
+   puede cerrar y reabrir, pero sigue sin poder editar ni borrar. Uno que solo
+   ve por su coordinación, sin que se lo compartieran, no tiene el botón: la
+   base se lo rechazaría. */
+async function pruebaCerrarCompartido(browser) {
+  console.log("\n=== Cerrar un formulario compartido conmigo (formularios.html) ===");
+  const AJENO = Object.assign({}, FORM, { id: "form-3", titulo: "De mi equipo, sin compartir", creado_por: "u-otra",
+    formulario_compartidos: [], formulario_respuestas: [{ count: 0 }] });
+  const COMPARTIDO = Object.assign({}, FORM, { creado_por: "u-admin", formulario_compartidos: [{ coordinador_id: "u-campeones" }] });
+  const { page, errores } = await abrir(browser, "/formularios.html", clienteFalso({
+    rpc: { informes_resumen_alumnos: [] },
+    tablas: {
+      profiles: [{ id: "u-campeones", role: "profesor", is_admin: false, es_coordinador: true, full_name: "Campeones" }],
+      formularios: [COMPARTIDO, AJENO],
+    },
+  }, "u-campeones"));
+  await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+  await page.evaluate(contestarAvisos);
+  igual("el compartido trae Cerrar, pero no Editar ni Borrar; el ajeno, ninguno",
+    await page.evaluate(() => [...document.querySelectorAll("#lista > div")].map((d) =>
+      [...d.querySelectorAll("button")].map((b) => b.textContent).join(", "))),
+    ["Respuestas, Copiar enlace, Cerrar inscripciones", "Respuestas, Copiar enlace"]);
+  await page.click('#lista button:text-is("Cerrar inscripciones")');
+  await page.waitForFunction(() => window.__rpc.some((r) => r.nombre === "formulario_fijar_abierto"));
+  igual("y cerrarlo va a la función que valida",
+    await page.evaluate(() => window.__rpc.find((r) => r.nombre === "formulario_fijar_abierto").args),
+    { p_formulario: "form-1", p_abierto: false });
   errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
   await page.close();
 }
@@ -1064,6 +1097,7 @@ async function pruebaImagenes(browser) {
     await pruebaAltaDirecta(browser);
     await pruebaCompartir(browser);
     await pruebaCerrar(browser);
+    await pruebaCerrarCompartido(browser);
     await pruebaPublica(browser);
     await pruebaPublicaCerrada(browser);
     await pruebaImagenes(browser);

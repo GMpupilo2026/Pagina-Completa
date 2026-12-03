@@ -535,26 +535,28 @@ function pintarLista() {
                 setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500);
             }),
         );
-        if (esMio) {
-            // Cerrar y reabrir de un toque, sin entrar al editor. Si lo que lo
-            // cerró fue la fecha, reabrir también la quita: si no, quedaría
-            // «abierto» en la base y cerrado para todo el mundo.
+        // Cerrar y reabrir de un toque, sin entrar al editor. Lo puede también
+        // el coordinador con quien se compartió (lleva la actividad), aunque
+        // editarlo y borrarlo sigan siendo de quien lo creó: por eso va por
+        // formulario_fijar_abierto(), que valida y toca solo esas columnas.
+        // Si lo que lo cerró fue la fecha, reabrir también la quita: si no,
+        // quedaría «abierto» en la base y cerrado para todo el mundo.
+        const meLoCompartieron = (f.formulario_compartidos || []).some((c) => c.coordinador_id === perfil.id);
+        if (esMio || meLoCompartieron) {
             const texto = cerrado ? "Reabrir inscripciones" : "Cerrar inscripciones";
             acciones.append(boton(texto, "bg-brand-100 dark:bg-brand-800 text-brand-700 dark:text-brand-200", async (e) => {
                 const b = e.currentTarget;
-                const cambio = cerrado
-                    ? (vencio ? { abierto: true, cierra_el: null } : { abierto: true })
-                    : { abierto: false };
                 if (!cerrado && !(await Avisos.confirmar("Quien abra el enlace va a ver que las inscripciones ya cerraron, y no va a poder mandar nada. Lo puedes reabrir cuando quieras.",
                     { titulo: `¿Cerrar «${f.titulo}»?`, aceptar: "Cerrar inscripciones" }))) return;
                 if (cerrado && vencio && !(await Avisos.confirmar("La fecha de cierre ya pasó: al reabrirlo se le quita, y queda abierto hasta que lo cierres.",
                     { titulo: `¿Reabrir «${f.titulo}»?`, aceptar: "Reabrir inscripciones" }))) return;
                 b.disabled = true;
-                cambio.updated_at = new Date().toISOString();
-                const { error } = await sb.from("formularios").update(cambio).eq("id", f.id);
+                const { error } = await sb.rpc("formulario_fijar_abierto", { p_formulario: f.id, p_abierto: cerrado });
                 if (error) { Avisos.avisar("No se pudo cambiar: " + error.message, { tipo: "error" }); b.disabled = false; return; }
                 await cargarFormularios();
             }));
+        }
+        if (esMio) {
             acciones.append(boton("Borrar", "text-red-600 dark:text-red-400 underline", async () => {
                 if (!(await Avisos.confirmar(`Se borran también sus ${f.n_respuestas} respuestas. No se puede deshacer.`, { titulo: `¿Borrar «${f.titulo}»?`, aceptar: "Borrar", peligro: true }))) return;
                 // Primero sus imágenes: borrado el formulario, la política de
@@ -594,7 +596,9 @@ async function traerTodo(consulta) {
 }
 async function cargarFormularios() {
     const { data, error } = await sb.from("formularios")
-        .select("*, formulario_respuestas(count)")
+        // Con quién se comparte: a quien lo recibió, la RLS le deja ver su
+        // propia fila, y con eso la lista sabe que puede cerrarlo y reabrirlo.
+        .select("*, formulario_respuestas(count), formulario_compartidos(coordinador_id)")
         .order("created_at", { ascending: false });
     if (error) throw error;
     misFormularios = (data || []).map((f) => Object.assign({}, f, {
