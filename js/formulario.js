@@ -186,6 +186,13 @@ document.getElementById("formulario").addEventListener("submit", async (e) => {
         p_version_privacidad: window.LegalVersion.PRIVACIDAD,
     });
     if (error || !data || !data.ok) {
+        // Lo cerraron mientras la persona lo llenaba: se le muestra el aviso
+        // de cierre (con la fecha o la nota), no solo un error rojo.
+        if (data && data.ok === false && await mostrarCerrado()) {
+            document.getElementById("formulario").classList.add("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
         msg.textContent = (data && data.error) || (error && error.message) || "No se pudo enviar. Vuelve a intentarlo.";
         msg.className = "text-sm text-red-600 dark:text-red-400";
         btn.disabled = false;
@@ -207,12 +214,12 @@ document.getElementById("formulario").addEventListener("submit", async (e) => {
    una franja arriba de la tarjeta. El color solo se usa si da 4.5 contra el
    texto blanco (la base ya lo exige al guardarlo; acá se vuelve a mirar por
    si acaso). Sin academia, la tarjeta queda como siempre. */
-function pintarMarca(f) {
+function pintarMarca(f, prefijo = "marca") {
     if (!f.academia_nombre) return;
-    const caja = document.getElementById("marca");
-    document.getElementById("marca-nombre").textContent = f.academia_nombre;
+    const caja = document.getElementById(prefijo);
+    document.getElementById(prefijo + "-nombre").textContent = f.academia_nombre;
     const url = window.MarcaAcademia ? MarcaAcademia.urlDelLogo(f.academia_logo) : "";
-    const img = document.getElementById("marca-logo");
+    const img = document.getElementById(prefijo + "-logo");
     if (url) {
         img.src = url;
         img.hidden = false;
@@ -221,6 +228,39 @@ function pintarMarca(f) {
     const c = window.MarcaAcademia ? MarcaAcademia.contrasteConBlanco(f.academia_color) : null;
     if (c != null && c >= 4.5) caja.style.backgroundColor = f.academia_color;
     caja.hidden = false;
+}
+
+const fechaLarga = (iso) => new Date(iso).toLocaleDateString("es-CR",
+    { day: "numeric", month: "long", year: "numeric", timeZone: "America/Costa_Rica" });
+
+/* El formulario existe pero ya no recibe respuestas: lo cerró quien organiza
+   o venció su fecha. public.formulario_cerrado() solo devuelve una fila en ese
+   caso, y solo lo necesario para avisar (ni las preguntas ni quién lo hizo).
+   Devuelve false si no hay nada que mostrar (el enlace no existe). */
+async function mostrarCerrado() {
+    const { data, error } = await sb.rpc("formulario_cerrado", { p_slug: slug });
+    const c = Array.isArray(data) ? data[0] : data;
+    if (error || !c || !c.titulo) return false;
+
+    document.title = c.titulo + " (cerrado) — " + (c.academia_nombre || "Ajedrez Integral");
+    pintarMarca(c, "cerrado-marca");
+    document.getElementById("cerrado-titulo").textContent = c.titulo;
+    if (c.grupo) {
+        const g = document.getElementById("cerrado-equipo");
+        g.textContent = c.grupo;
+        g.classList.remove("hidden");
+    }
+    document.getElementById("cerrado-motivo").textContent = c.motivo === "fecha" && c.cierra_el
+        ? "El plazo para inscribirse venció el " + fechaLarga(c.cierra_el) + "."
+        : "Quien organiza cerró el formulario: ya no se reciben más inscripciones.";
+    if (c.mensaje_cierre) {
+        const m = document.getElementById("cerrado-mensaje");
+        m.textContent = c.mensaje_cierre;
+        m.classList.remove("hidden");
+    }
+    document.getElementById("loading").classList.add("hidden");
+    document.getElementById("cerrado").classList.remove("hidden");
+    return true;
 }
 
 async function init() {
@@ -232,7 +272,13 @@ async function init() {
 
     const { data, error } = await sb.rpc("formulario_publico", { p_slug: slug });
     const f = Array.isArray(data) ? data[0] : data;
-    if (error || !f) { noEsta(); return; }
+    if (error) { noEsta(); return; }
+    if (!f) {
+        // ¿Existe pero está cerrado? Entonces se dice así, con su fecha: es lo
+        // que la persona necesita saber, no «el enlace no es el correcto».
+        if (!(await mostrarCerrado())) noEsta();
+        return;
+    }
 
     formularioId = f.id || "";
     document.title = f.titulo + " — " + (f.academia_nombre || "Ajedrez Integral");
@@ -250,8 +296,7 @@ async function init() {
     }
     if (f.cierra_el) {
         const c = document.getElementById("cierre");
-        c.textContent = "Se puede llenar hasta el " +
-            new Date(f.cierra_el).toLocaleDateString("es-CR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Costa_Rica" }) + ".";
+        c.textContent = "Se puede llenar hasta el " + fechaLarga(f.cierra_el) + ".";
         c.classList.remove("hidden");
     }
 
