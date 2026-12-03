@@ -80,6 +80,45 @@ líneas de HTML.
   formulario público al contestar y el alta de abajo — qué dedujo de cada
   etiqueta, qué sale puesto en el diálogo y qué cuerpo se manda de verdad.
 
+### Cerrar un formulario (03/12/2026)
+
+Pedido del dueño: «poder cerrar el formulario para que ya las personas no se
+puedan inscribir y que se den cuenta, como que ya se venció el plazo».
+
+Cerrar ya se podía —la casilla «Recibiendo inscripciones» (`abierto`) y la
+fecha de cierre (`cierra_el`), que `responder_formulario()` respeta—, pero
+**quien abría el enlace de un formulario cerrado veía «Este formulario no
+está recibiendo respuestas… o el enlace no es el correcto»**: el mismo cartel
+que un enlace mal copiado. `formulario_publico()` no devuelve los cerrados, y
+la página no tenía cómo distinguir.
+
+- **`public.formulario_cerrado(slug)`** (`SECURITY DEFINER`, para `anon`)
+  devuelve una fila **solo si el formulario existe y está cerrado**, con lo
+  justo para avisar: título, equipo, fecha, `motivo` (`'fecha'` si venció,
+  `'cerrado'` si lo cerró quien organiza), la nota y la marca de la academia.
+  Ni las preguntas ni quién lo creó: el enlace de uno cerrado no enseña más que
+  el de uno abierto. La regla de «cerrado» es la negación exacta de la de
+  `formulario_publico()`, así que un slug cae siempre en una de las dos (o en
+  ninguna, si no existe).
+- `formulario.html` pide `formulario_publico()`; si no trae nada, pregunta a
+  `formulario_cerrado()` y pinta la tarjeta «🔒 Las inscripciones ya cerraron»
+  con «El plazo para inscribirse venció el 4 de octubre de 2026» (en hora de
+  Costa Rica) o «Quien organiza cerró el formulario». Solo si tampoco existe
+  cerrado sale el «no está». **Si lo cierran mientras alguien lo llena**, al
+  mandar `responder_formulario()` rechaza y la página muestra la misma tarjeta,
+  no solo un error rojo.
+- **`formularios.mensaje_cierre`**: una nota opcional para quien llegue tarde
+  («Si quedan cupos, escríbenos al WhatsApp»), hasta 600 caracteres (CHECK en
+  la base). Va por `textContent`.
+- En la lista del armador, **«Cerrar inscripciones» / «Reabrir inscripciones»
+  de un toque**, con confirmación. La insignia dice «abierto», «cerrado» o
+  «venció el 3 oct». **Reabrir uno que cerró su FECHA le quita también la
+  fecha**: con solo `abierto = true` seguiría cerrado para todo el mundo y el
+  botón «funcionaría» sin cambiar nada.
+- `verificar-formularios.js` lo comprueba: qué manda cerrar y reabrir (y a qué
+  fila), que se guarde la nota, y las tres pantallas públicas (venció, lo
+  cerraron, no existe) midiendo `checkVisibility()`.
+
 ### «Sí o no» son dos botones, Sí y No (01/12/2026)
 
 Era UNA casilla «Sí»: sin marcar contaba como «sin contestar» (`vacio()`

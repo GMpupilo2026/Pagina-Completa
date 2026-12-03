@@ -81,6 +81,23 @@
             <a href="index.html" class="inline-block mt-5 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors">Ir a Ajedrez Integral</a>
         </div>
 
+        <!-- Cerrado: el formulario existe pero ya no recibe respuestas (lo
+             cerró quien organiza o venció su fecha). Antes caía en «no-esta»
+             y la persona no se enteraba de que el plazo había vencido. -->
+        <div id="cerrado" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-8 text-center">
+            <div id="cerrado-marca" hidden class="-mx-8 -mt-8 mb-6 px-8 py-4 rounded-t-2xl flex items-center gap-3 text-white bg-brand-800 text-left">
+                <img id="cerrado-marca-logo" alt="" hidden class="h-12 w-12 object-contain rounded-lg bg-white/95 p-1 shrink-0">
+                <p id="cerrado-marca-nombre" class="font-serif text-xl font-bold tracking-tight"></p>
+            </div>
+            <p class="text-5xl mb-3" aria-hidden="true">🔒</p>
+            <h1 class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-1">Las inscripciones ya cerraron</h1>
+            <p id="cerrado-titulo" class="text-brand-700 dark:text-brand-200 font-semibold"></p>
+            <p id="cerrado-equipo" class="hidden text-xs font-semibold text-accent-700 dark:text-accent-400 uppercase tracking-wide mt-1"></p>
+            <p id="cerrado-motivo" class="text-brand-500 dark:text-brand-300 mt-3"></p>
+            <p id="cerrado-mensaje" class="hidden mt-4 text-left text-brand-700 dark:text-brand-200 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-4 py-3 whitespace-pre-line"></p>
+            <a href="index.html" class="inline-block mt-5 bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors">Ir a Ajedrez Integral</a>
+        </div>
+
         <div id="listo" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-8 text-center">
             <p class="text-5xl mb-3">✅</p>
             <h1 class="font-serif text-2xl font-bold text-brand-800 dark:text-white mb-2">¡Inscripción enviada!</h1>

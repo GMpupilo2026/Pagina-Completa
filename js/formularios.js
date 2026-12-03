@@ -291,6 +291,7 @@ async function abrirEditor(form) {
     document.getElementById("f-titulo").value = form ? form.titulo : "";
     document.getElementById("f-descripcion").value = form ? (form.descripcion || "") : "";
     document.getElementById("f-abierto").checked = form ? !!form.abierto : true;
+    document.getElementById("f-mensaje-cierre").value = form ? (form.mensaje_cierre || "") : "";
     // El día de cierre en hora de Costa Rica: el final del 20 en Costa Rica es
     // el 21 a las 05:59 UTC, y leer los primeros diez caracteres daba «21» (y
     // al volver a guardar, el cierre se corría un día más).
@@ -436,6 +437,7 @@ async function guardar() {
         grupo: document.getElementById("f-grupo").value || null,
         campos: limpios,
         abierto: document.getElementById("f-abierto").checked,
+        mensaje_cierre: document.getElementById("f-mensaje-cierre").value.trim().slice(0, 600) || null,
         // La fecha se guarda como el final de ese día EN COSTA RICA, sea cual
         // sea la zona de la computadora: "cierra el 20" es que el 20 todavía se
         // puede contestar.
@@ -491,12 +493,16 @@ function pintarLista() {
         const card = document.createElement("div");
         card.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5 flex flex-col gap-3";
 
-        const cerrado = !f.abierto || (f.cierra_el && new Date(f.cierra_el) < new Date());
+        const vencio = !!(f.cierra_el && new Date(f.cierra_el) < new Date());
+        const cerrado = !f.abierto || vencio;
+        const estado = !cerrado ? "abierto"
+            : (f.abierto && vencio) ? "venció el " + new Date(f.cierra_el).toLocaleDateString("es-CR", { day: "numeric", month: "short", timeZone: "America/Costa_Rica" })
+            : "cerrado";
         card.innerHTML = `
             <div>
                 <div class="flex items-start justify-between gap-2">
                     <h3 class="font-serif font-bold text-brand-800 dark:text-white">${escapar(f.titulo)}</h3>
-                    <span class="shrink-0 text-xs px-2 py-0.5 rounded-full ${cerrado ? "bg-brand-100 dark:bg-brand-800 text-brand-600 dark:text-brand-300" : "bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400"}">${cerrado ? "cerrado" : "abierto"}</span>
+                    <span class="shrink-0 text-xs px-2 py-0.5 rounded-full ${cerrado ? "bg-brand-100 dark:bg-brand-800 text-brand-600 dark:text-brand-300" : "bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400"}">${estado}</span>
                 </div>
                 <p class="text-xs text-brand-450 dark:text-brand-350 mt-1">
                     ${f.grupo ? escapar(f.grupo) + " · " : ""}${(f.campos || []).length} pregunta${(f.campos || []).length === 1 ? "" : "s"} ·
@@ -530,6 +536,25 @@ function pintarLista() {
             }),
         );
         if (esMio) {
+            // Cerrar y reabrir de un toque, sin entrar al editor. Si lo que lo
+            // cerró fue la fecha, reabrir también la quita: si no, quedaría
+            // «abierto» en la base y cerrado para todo el mundo.
+            const texto = cerrado ? "Reabrir inscripciones" : "Cerrar inscripciones";
+            acciones.append(boton(texto, "bg-brand-100 dark:bg-brand-800 text-brand-700 dark:text-brand-200", async (e) => {
+                const b = e.currentTarget;
+                const cambio = cerrado
+                    ? (vencio ? { abierto: true, cierra_el: null } : { abierto: true })
+                    : { abierto: false };
+                if (!cerrado && !(await Avisos.confirmar("Quien abra el enlace va a ver que las inscripciones ya cerraron, y no va a poder mandar nada. Lo puedes reabrir cuando quieras.",
+                    { titulo: `¿Cerrar «${f.titulo}»?`, aceptar: "Cerrar inscripciones" }))) return;
+                if (cerrado && vencio && !(await Avisos.confirmar("La fecha de cierre ya pasó: al reabrirlo se le quita, y queda abierto hasta que lo cierres.",
+                    { titulo: `¿Reabrir «${f.titulo}»?`, aceptar: "Reabrir inscripciones" }))) return;
+                b.disabled = true;
+                cambio.updated_at = new Date().toISOString();
+                const { error } = await sb.from("formularios").update(cambio).eq("id", f.id);
+                if (error) { Avisos.avisar("No se pudo cambiar: " + error.message, { tipo: "error" }); b.disabled = false; return; }
+                await cargarFormularios();
+            }));
             acciones.append(boton("Borrar", "text-red-600 dark:text-red-400 underline", async () => {
                 if (!(await Avisos.confirmar(`Se borran también sus ${f.n_respuestas} respuestas. No se puede deshacer.`, { titulo: `¿Borrar «${f.titulo}»?`, aceptar: "Borrar", peligro: true }))) return;
                 // Primero sus imágenes: borrado el formulario, la política de

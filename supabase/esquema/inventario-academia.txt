@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261202225502
+# al-dia-con: 20261203152253
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -1716,6 +1716,7 @@ columna  formularios.created_at  timestamp with time zone
 columna  formularios.descripcion  text
 columna  formularios.grupo  text
 columna  formularios.id  uuid
+columna  formularios.mensaje_cierre  text
 columna  formularios.slug  text
 columna  formularios.titulo  text
 columna  formularios.updated_at  timestamp with time zone
@@ -3789,6 +3790,7 @@ funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
 funcion  fijar_meta_semanal(p_alumnos uuid[], p_minutos integer)  definer  anon=false  auth=true
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
 funcion  formulario_acepta_adjuntos(p_carpeta text)  definer  anon=true  auth=true
+funcion  formulario_cerrado(p_slug text)  definer  anon=true  auth=true
 funcion  formulario_compartido_conmigo(p_formulario uuid)  definer  anon=false  auth=true
 funcion  formulario_publico(p_slug text)  definer  anon=true  auth=true
 funcion  formularios_academia_propia()  definer  anon=false  auth=false

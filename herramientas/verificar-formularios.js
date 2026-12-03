@@ -79,13 +79,15 @@ window.SUPABASE_ANON_KEY = "anon-de-mentira";
   const DATOS = ${JSON.stringify(datos)};
   function constructor(nombre, filas) {
     let unica = false;
+    let escritura = null;   // para anotarle a qué filas apunta (sus eq)
     const b = {
-      select() { return b; }, eq() { return b; }, order() { return b; }, in() { return b; },
+      select() { return b; },
+      eq(col, val) { if (escritura) (escritura.filtros = escritura.filtros || []).push([col, val]); return b; }, order() { return b; }, in() { return b; },
       limit() { return b; }, range() { return b; }, is() { return b; }, not() { return b; },
       maybeSingle() { unica = true; return b; },
       single() { unica = true; return b; },
       insert(fila) { window.__escrituras.push({ tabla: nombre, accion: "insert", fila: fila }); return b; },
-      update(fila) { window.__escrituras.push({ tabla: nombre, accion: "update", fila: fila }); return b; },
+      update(fila) { escritura = { tabla: nombre, accion: "update", fila: fila }; window.__escrituras.push(escritura); return b; },
       delete() { window.__escrituras.push({ tabla: nombre, accion: "delete" }); return b; },
       then(res, rej) {
         let d = filas;
@@ -251,6 +253,7 @@ async function pruebaArmador(browser) {
   igual("una pregunta de opciones guarda sus opciones",
     insercion.fila.campos.find((c) => c.id === "modalidad").opciones, ["Presencial", "En línea"]);
   igual("se guarda quién lo creó", insercion.fila.creado_por, "u-karina");
+  igual("sin nota de cierre, va vacía (no un texto en blanco)", insercion.fila.mensaje_cierre, null);
 
   // Al guardar ya vuelve solo a la lista; desde ahí, las respuestas.
   await page.waitForSelector("#vista-lista:not(.hidden)");
@@ -755,6 +758,61 @@ async function pruebaCompartir(browser) {
   await page.close();
 }
 
+/* Cerrar y reabrir desde la lista, sin entrar al editor. Uno abierto se
+   cierra con abierto=false; uno que cerró su FECHA se reabre quitándole la
+   fecha también: con solo abierto=true seguiría cerrado para todo el mundo,
+   y el botón «funcionaría» sin cambiar nada. */
+async function pruebaCerrar(browser) {
+  console.log("\n=== Cerrar y reabrir un formulario (formularios.html) ===");
+  const VENCIDO = Object.assign({}, FORM, { id: "form-2", slug: "torneo-viejo-zz99", titulo: "Torneo de octubre",
+    cierra_el: "2026-10-04T05:59:59Z", formulario_respuestas: [{ count: 0 }] });
+  const { page, errores } = await abrir(browser, "/formularios.html", clienteFalso({
+    rpc: { informes_resumen_alumnos: [] },
+    tablas: {
+      profiles: [{ id: "u-karina", role: "profesor", is_admin: false, es_coordinador: true, full_name: "Karina" }],
+      formularios: [FORM, VENCIDO],
+    },
+  }, "u-karina"));
+  await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
+  await page.evaluate(contestarAvisos);
+
+  const tarjeta = (titulo) => `#lista > div:has(h3:text-is("${titulo}"))`;
+  igual("la insignia: abierto, y el vencido dice cuándo venció",
+    await page.evaluate(() => [...document.querySelectorAll("#lista > div")].map((d) => d.querySelector("h3 + span").textContent)),
+    ["abierto", "venció el 3 oct"]);
+  igual("cada uno ofrece lo que corresponde",
+    await page.evaluate(() => [...document.querySelectorAll("#lista > div")].map((d) =>
+      [...d.querySelectorAll("button")].map((b) => b.textContent).find((t) => /inscripciones/.test(t)))),
+    ["Cerrar inscripciones", "Reabrir inscripciones"]);
+
+  await page.click(`${tarjeta(FORM.titulo)} button:text-is("Cerrar inscripciones")`);
+  await page.waitForFunction(() => window.__escrituras.length === 1);
+  const cierre = await page.evaluate(() => window.__escrituras[0]);
+  igual("cerrar pregunta antes, con un botón que dice lo que hace",
+    await page.evaluate(() => window.__avisos[0]), "¿Cerrar «Inscripción al Torneo Sub-14»?Quien abra el enlace va a ver que las inscripciones ya cerraron, y no va a poder mandar nada. Lo puedes reabrir cuando quieras.CancelarCerrar inscripciones");
+  igual("cerrar manda abierto=false, a ese formulario",
+    [cierre.tabla, cierre.accion, cierre.fila.abierto, "cierra_el" in cierre.fila, cierre.filtros],
+    ["formularios", "update", false, false, [["id", "form-1"]]]);
+
+  await page.click(`${tarjeta("Torneo de octubre")} button:text-is("Reabrir inscripciones")`);
+  await page.waitForFunction(() => window.__escrituras.length === 2);
+  const reabre = await page.evaluate(() => window.__escrituras[1]);
+  igual("reabrir uno vencido le quita también la fecha",
+    [reabre.fila.abierto, reabre.fila.cierra_el, reabre.filtros], [true, null, [["id", "form-2"]]]);
+
+  // El editor guarda la nota para quien llegue tarde.
+  await page.evaluate((f) => abrirEditor(f), Object.assign({}, FORM, { mensaje_cierre: "Escríbenos si quedan cupos." }));
+  await page.waitForSelector("#vista-editor:not(.hidden)");
+  igual("el editor trae la nota guardada", await page.inputValue("#f-mensaje-cierre"), "Escríbenos si quedan cupos.");
+  await page.fill("#f-mensaje-cierre", "  Pregunta por WhatsApp.  ");
+  await page.click("#guardar-btn");
+  await page.waitForFunction(() => window.__escrituras.length === 3);
+  igual("y la guarda limpia", await page.evaluate(() => window.__escrituras[2].fila.mensaje_cierre), "Pregunta por WhatsApp.");
+
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+}
+
 async function pruebaPublica(browser) {
   console.log("\n=== El lado público (formulario.html) ===");
 
@@ -843,6 +901,44 @@ async function pruebaPublica(browser) {
    rutas distintas de las que se subieron, o una respuesta con foto que en la
    tabla se ve como un cuadro vacío o sin forma de bajarla. */
 const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+/* Un formulario cerrado no es «un enlace que no existe»: quien llega se
+   entera de que las inscripciones cerraron, y de cuándo. Antes caía en el
+   mismo cartel que un enlace mal copiado. */
+async function pruebaPublicaCerrada(browser) {
+  console.log("\n=== El lado público de un formulario cerrado ===");
+  const cerrado = (fila) => abrir(browser, "/formulario.html?f=torneo-sub14-ab12", clienteFalso({
+    rpc: { formulario_publico: [], formulario_cerrado: fila ? [fila] : [] }, tablas: {},
+  }, null));
+  const visible = (page, id) => page.evaluate((i) => document.getElementById(i).checkVisibility(), id);
+
+  let { page, errores } = await cerrado({ titulo: FORM.titulo, grupo: "7A", cierra_el: "2026-10-05T05:59:59Z",
+    motivo: "fecha", mensaje_cierre: "Si quedan cupos, escríbenos al WhatsApp." });
+  await page.waitForSelector("#cerrado:not(.hidden)", { timeout: 20000 });
+  igual("venció la fecha: lo dice, con el día en hora de Costa Rica",
+    await page.evaluate(() => ["cerrado-titulo", "cerrado-equipo", "cerrado-motivo", "cerrado-mensaje"]
+      .map((i) => document.getElementById(i).textContent).join(" | ")),
+    "Inscripción al Torneo Sub-14 | 7A | El plazo para inscribirse venció el 4 de octubre de 2026. | Si quedan cupos, escríbenos al WhatsApp.");
+  igual("se ve el aviso, no el formulario ni el «no existe»",
+    [await visible(page, "cerrado"), await visible(page, "formulario"), await visible(page, "no-esta")], [true, false, false]);
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+
+  ({ page, errores } = await cerrado({ titulo: FORM.titulo, grupo: null, cierra_el: null, motivo: "cerrado", mensaje_cierre: null }));
+  await page.waitForSelector("#cerrado:not(.hidden)", { timeout: 20000 });
+  igual("lo cerró quien organiza: lo dice así, y sin nota no sale la caja",
+    [await page.evaluate(() => document.getElementById("cerrado-motivo").textContent),
+     await visible(page, "cerrado-mensaje"), await visible(page, "cerrado-equipo")],
+    ["Quien organiza cerró el formulario: ya no se reciben más inscripciones.", false, false]);
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+
+  ({ page, errores } = await cerrado(null));
+  await page.waitForSelector("#no-esta:not(.hidden)", { timeout: 20000 });
+  igual("un enlace que no existe sigue diciendo que no está", await visible(page, "cerrado"), false);
+  errores.forEach((e) => { console.log("  ✗ error de la página: " + e); fallos += 1; });
+  await page.close();
+}
 
 async function pruebaImagenes(browser) {
   console.log("\n=== Archivos adjuntos ===");
@@ -967,7 +1063,9 @@ async function pruebaImagenes(browser) {
     await pruebaSupervisor(browser);
     await pruebaAltaDirecta(browser);
     await pruebaCompartir(browser);
+    await pruebaCerrar(browser);
     await pruebaPublica(browser);
+    await pruebaPublicaCerrada(browser);
     await pruebaImagenes(browser);
   } finally {
     await browser.close();
