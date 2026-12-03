@@ -132,3 +132,39 @@ export function aviso(r, ultima) {
     : `Confirmados JDN 2027: revisar, el informe vino corto (${r.atletas} atletas)`;
   return { asunto, secciones };
 }
+
+/* ¿Es esta fila de la lista nacional («Apellidos, Nombres») la persona del
+   ICODER («Nombres Apellidos»)? Más flexible que exigir las mismas palabras,
+   porque la lista escribe distinto muchos nombres: «Alvarado Machado,
+   E. Daniela» para «Elizabeth Daniela Alvarado Machado», o «Vargas Bustos,
+   Axel Jose» para «Axel Vargas Bustos». Vale si:
+   - los apellidos de la lista son las últimas palabras del nombre del ICODER
+     (todos: con uno solo, el ICODER suele poner «No» de segundo apellido), y
+   - el primer nombre coincide, o uno de los dos es la inicial del otro y
+     además otro nombre coincide entero.
+   Se usa solo si una sola fila de la búsqueda cumple: nunca se adivina. */
+export function esElMismo(nombreIcoder, nombreLista) {
+  const partes = String(nombreLista || "").split(",");
+  if (partes.length < 2) return false;
+  const A = normalizar(partes[0]).split(" ").filter(Boolean);
+  const N = normalizar(partes.slice(1).join(" ")).split(" ").filter(Boolean);
+  let W = normalizar(nombreIcoder).split(" ").filter(Boolean);
+  if (A.length === 1 && W[W.length - 1] === "no") W = W.slice(0, -1);
+  if (!A.length || !N.length || W.length <= A.length) return false;
+  if (A.some((x, i) => W[W.length - A.length + i] !== x)) return false;
+  const G = W.slice(0, W.length - A.length);
+  if (G[0] === N[0]) return true;
+  const inicial = (x, y) => x.length === 1 && y.startsWith(x);
+  return (inicial(N[0], G[0]) || inicial(G[0], N[0])) && N.slice(1).some((x) => x.length > 1 && G.includes(x));
+}
+
+// La fila de la lista nacional de esa persona, si UNA sola cumple.
+export function elegirFila(nombreIcoder, filas) {
+  const buenas = [];
+  for (const f of filas || []) if (esElMismo(nombreIcoder, f.nombre) && !buenas.some((b) => b.fideId === f.fideId)) buenas.push(f);
+  return buenas.length === 1 ? buenas[0] : null;
+}
+
+// La lista nacional usa a veces la cédula como código de quien no tiene FIDE:
+// un código FIDE tiene a lo sumo 8 cifras.
+export const esCodigoFide = (id) => /^\d{1,8}$/.test(String(id || ""));

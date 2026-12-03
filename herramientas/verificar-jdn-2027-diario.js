@@ -107,6 +107,19 @@ const fila = (comite, tipo, cat, ced, nombre, nac, estado) =>
         [m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }, false), m.aviso({ atletas: 5, nuevos: [], cambios: [], quitados: [], sin_quitar: 9 }, true).asunto],
         [null, "Confirmados JDN 2027: revisar, el informe vino corto (5 atletas)"]);
 
+    console.log("\n=== Reconocer a la persona en la lista nacional ===");
+    igual("mismos apellidos y nombre, aunque la lista traiga un segundo nombre («Prueba Dos, Axel Jose» es «Axel Prueba Dos»)", m.esElMismo("Axel Prueba Dos", "Prueba Dos, Axel Jose"), true);
+    igual("la inicial en la lista con otro nombre que coincide («Prueba Uno, A. Lucia» es «Ana Lucia Prueba Uno»)", m.esElMismo("Ana Lucia Prueba Uno", "Prueba Uno, A. Lucia"), true);
+    igual("con una sola inicial y nada más que coincida, no", m.esElMismo("Ana Prueba Uno", "Prueba Uno, A."), false);
+    igual("otro primer nombre con los mismos apellidos (un hermano), no", m.esElMismo("Bruno Prueba Uno", "Prueba Uno, Carlos"), false);
+    igual("un apellido en otro lugar («Otro Prueba, Alvaro Josue» no es «Adrian Josue Prueba Tres»), no", m.esElMismo("Adrian Josue Prueba Tres", "Otro Prueba, Alvaro Josue"), false);
+    igual("con un solo apellido, el «No» del ICODER no estorba", m.esElMismo("Lucas Prueba No", "Prueba, Lucas"), true);
+    igual("sin las tildes ni mayúsculas", m.esElMismo("JOSÉ ÁNGEL PRUEBA CUATRO", "Prueba Cuatro, Jose Angel"), true);
+    igual("si dos filas de la lista son la misma persona posible, no se elige ninguna",
+        m.elegirFila("Axel Prueba Dos", [{ fideId: "1", nombre: "Prueba Dos, Axel" }, { fideId: "2", nombre: "Prueba Dos, Axel Jose" }]), null);
+    igual("si una sola cumple, esa", m.elegirFila("Axel Prueba Dos", [{ fideId: "1", nombre: "Prueba Dos, Axel" }, { fideId: "2", nombre: "Prueba Dos, Bruno" }]).fideId, "1");
+    igual("un código de más de 8 cifras es una cédula, no un código FIDE", [m.esCodigoFide("6580548"), m.esCodigoFide("121760165"), m.esCodigoFide("")], [true, false, false]);
+
     console.log(fallos ? `\n✗ ${fallos} comprobación(es) fallaron.` : "\n✓ Todo bien.");
     process.exit(fallos ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

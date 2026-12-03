@@ -10,7 +10,12 @@
 // - Quien ya estaba: si cambió el comité, la categoría o el estado, se cambia.
 // - Quien es nuevo: se agrega con su nombre y su nacimiento, y con su código
 //   FIDE y su Elo nacional y FIDE si la lista nacional
-//   (ajedrezcostarica.com) trae a UNA sola persona con ese mismo nombre.
+//   (ajedrezcostarica.com) trae a UNA sola persona que sea él (esElMismo()
+//   en cambios.ts: mismos apellidos y el primer nombre o su inicial).
+// - Los confirmados que siguen sin Elo (quien se inscribió en esta revisión
+//   y, en la de las 8 a. m., todos los demás) se vuelven a buscar en la lista
+//   nacional con la misma regla: la lista cambia y un nombre se escribe de
+//   muchas formas.
 // - Quien ya no sale: se le quita la inscripción de 2027 (no se borra: sigue
 //   con lo de 2025 y 2026). Salvo que el informe traiga muchos menos atletas
 //   de los que había: ver planear() en cambios.ts.
@@ -31,7 +36,7 @@
 // role.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { atletasDelInforme, aviso, leerCsv, normalizar, planear } from "./cambios.ts";
+import { atletasDelInforme, aviso, elegirFila, esCodigoFide, leerCsv, normalizar, planear } from "./cambios.ts";
 import { busquedasPorNombre, leerListaNacional } from "./ajedrezcostarica.ts";
 import { cabeceraCorreo } from "./marca-correo.ts";
 
@@ -133,17 +138,14 @@ async function leerBase(): Promise<Fila[]> {
   }
 }
 
-/* El Elo de alguien nuevo: en la lista nacional, por sus apellidos (las dos
-   últimas palabras del nombre del ICODER), la fila con exactamente las mismas
-   palabras. Si no hay una sola, se queda sin Elo: nunca se adivina. */
+/* El Elo de una persona: en la lista nacional, buscando por sus apellidos
+   (las dos últimas palabras del nombre del ICODER) y luego por el primero, la
+   fila que sea ella según esElMismo(). Si no hay una sola, se queda sin Elo:
+   nunca se adivina. */
 async function eloDe(nombre: string) {
   const palabras = normalizar(nombre).split(" ").filter(Boolean);
   if (palabras.length < 2) return null;
   const apellidos = palabras.slice(-2).join(" ");
-  const iguales = (n: string) => {
-    const w = normalizar(n).split(" ").filter(Boolean);
-    return w.length === palabras.length && w.every((x) => palabras.includes(x));
-  };
   for (const q of busquedasPorNombre(apellidos)) {
     try {
       const res = await fetch(`${NACIONAL}?name=${encodeURIComponent(q)}`, {
@@ -151,14 +153,39 @@ async function eloDe(nombre: string) {
         signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) return null;
-      const filas = leerListaNacional(await res.text()).filter((f) => iguales(f.nombre));
-      if (filas.length === 1) return filas[0];
-      if (filas.length > 1) return null;
+      const fila = elegirFila(nombre, leerListaNacional(await res.text()));
+      if (fila) return fila;
     } catch {
       return null;
     }
   }
   return null;
+}
+
+// La primera revisión del día: la de las 8 a. m. de Costa Rica (14:00 UTC).
+const esLaPrimera = () => new Date().getUTCHours() === 14;
+const TIEMPO_ELOS_MS = 60_000;   // la función tiene ~150 s; el informe ya gastó parte
+
+/* Vuelve a buscar el Elo de los confirmados que no lo tienen: los que se
+   inscribieron en esta revisión y, en la de las 8 a. m., todos. Devuelve a
+   quién se le encontró. Con techo de tiempo: lo que no alcance, mañana. */
+async function reintentarElos(soloEstos: Set<string> | null) {
+  const { data, error } = await admin.from("jdn_trayectoria")
+    .select("identificacion,nombre,fide_id").not("comite_2027", "is", null).is("elo_nacional", null).limit(200);
+  if (error || !data) return [];
+  const lista = mesDeLista(), hasta = Date.now() + TIEMPO_ELOS_MS, hallados = [];
+  for (const p of data as Array<{ identificacion: string; nombre: string; fide_id: string | null }>) {
+    if (soloEstos && !soloEstos.has(p.identificacion)) continue;
+    if (Date.now() > hasta) break;
+    const f = await eloDe(p.nombre);
+    if (!f || !f.nacional) continue;
+    const { error: e } = await admin.from("jdn_trayectoria").update({
+      elo_nacional: f.nacional, fide_estandar: f.fideEstandar ?? null, elo_lista: lista,
+      fide_id: p.fide_id ?? (esCodigoFide(f.fideId) ? f.fideId : null),
+    }).eq("identificacion", p.identificacion).is("elo_nacional", null);
+    if (!e) hallados.push({ nombre: p.nombre, elo: f.nacional });
+  }
+  return hallados;
 }
 
 // «noviembre de 2026», el mes de la lista, en hora de Costa Rica.
@@ -188,7 +215,7 @@ Deno.serve(async (req) => {
     const nuevos = [];
     for (const n of plan.nuevos) {
       const elo = await eloDe(n.nombre);
-      const fila = { ...n, fide_id: elo?.fideId ?? null, elo_nacional: elo?.nacional ?? null, fide_estandar: elo?.fideEstandar ?? null, elo_lista: elo ? lista : null };
+      const fila = { ...n, fide_id: elo && esCodigoFide(elo.fideId) ? elo.fideId : null, elo_nacional: elo?.nacional ?? null, fide_estandar: elo?.fideEstandar ?? null, elo_lista: elo ? lista : null };
       const { error } = await admin.from("jdn_trayectoria").insert(fila);
       if (error) throw error;
       nuevos.push({ nombre: n.nombre, comite: n.comite_2027, categoria: n.categoria_2027, elo: fila.elo_nacional });
@@ -199,6 +226,10 @@ Deno.serve(async (req) => {
         .eq("identificacion", q.identificacion);
       if (error) throw error;
     }
+    // Quien se inscribió en esta revisión y ya estaba en la herramienta (los
+    // nuevos ya se buscaron arriba); a las 8 a. m., todos los que no tienen Elo.
+    const inscritos = new Set(plan.actualizar.filter((c) => !c.antes.comite).map((c) => c.identificacion));
+    const elos = esLaPrimera() ? await reintentarElos(null) : inscritos.size ? await reintentarElos(inscritos) : [];
     const resumen = {
       atletas: informe.length,
       nuevos,
@@ -208,7 +239,7 @@ Deno.serve(async (req) => {
     };
     await registro(resumen);
     const correo = await avisar(resumen).catch((e) => "no se avisó: " + (e instanceof Error ? e.message : String(e)));
-    return json({ ok: true, ...resumen, correo });
+    return json({ ok: true, ...resumen, elos, correo });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await registro({ error: error.slice(0, 1000) });
