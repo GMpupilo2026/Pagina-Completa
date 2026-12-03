@@ -804,6 +804,20 @@
         li.append(b); lista.append(li);
       });
     }
+    /* FIDE escribe «Apellidos, Nombre», pero no siempre: hay fichas sin la coma
+       («Ibarra Carlos Roberto», ID 6707173), y entonces todo caía en los apellidos,
+       el nombre quedaba vacío y bloqueado, y la tarjeta no se podía enviar
+       (lo reportó el dueño, 3/12/2026). Sin coma va primero el apellido, como en
+       el resto de FIDE: con 2 o 3 palabras, la primera es el apellido; con 4 o
+       más, las dos primeras (los dos apellidos de la costumbre hispana). */
+    function partirNombreFide(nombre) {
+      const s = String(nombre || "").trim();
+      if (s.includes(",")) { const i = s.indexOf(","); return [s.slice(0, i).trim(), s.slice(i + 1).trim()]; }
+      const p = s.split(/\s+/).filter(Boolean);
+      if (p.length < 2) return [s, ""];
+      const n = p.length >= 4 ? 2 : 1;
+      return [p.slice(0, n).join(" "), p.slice(n).join(" ")];
+    }
     function elegir(f, desdeNombre) {
       yo.elegido = f;
       q("[data-resultados]").textContent = ""; q("[data-estado-fide]").textContent = "";
@@ -811,7 +825,7 @@
       buscarEl.value = f.fideId;
       // Si lo escribió la persona, su nombre se queda como lo escribió (FIDE
       // no lleva tildes: «Jimenez» por «Jiménez»). Desde el buscador, se llena.
-      const [ap, no] = String(f.nombre).split(",").map((x) => (x || "").trim());
+      const [ap, no] = partirNombreFide(f.nombre);
       if (deAfuera()) {
         // De otro país: el nombre es el de FIDE, y no se cambia.
         c("nombre").value = no || ""; c("apellidos").value = ap || "";
