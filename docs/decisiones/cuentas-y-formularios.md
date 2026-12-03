@@ -3291,7 +3291,7 @@ mapa sale de ahí.
   «agrega también las colchonetas fuera de las habitaciones»): administración
   crea cada espacio con su nombre y su capacidad («Salón de prensa, 40») en
   «Colchonetas fuera de las habitaciones», y se asigna como una habitación
-  (migración `20261202190206_metropolitano_albergue_colchonetas`). Es una fila
+  (migración `20261202191737_metropolitano_albergue_colchonetas`). Es una fila
   más de `metropolitano_albergue_cuartos` con `tipo = 'colchonetas'`, número
   C1, C2… (lo pone `metropolitano_albergue_espacio_crear`, bajo un candado),
   su nombre (único) y sin piso, hasta 400 personas: así le sirven sin cambios
@@ -3300,7 +3300,7 @@ mapa sale de ahí.
   las habitaciones no se borran). La cifra «Faltan lugares» cuenta las
   personas de la noche más llena que no caben ni en las habitaciones ni en las
   colchonetas.
-- **Las tablas** (`20261202181526_metropolitano_albergue`):
+- **Las tablas** (`20261202185201_metropolitano_albergue`):
   `metropolitano_albergue_cuartos` (el catálogo, con la capacidad que se
   puede cambiar: dos matrimoniales pueden ser 2 o 4 personas) y
   `metropolitano_albergue` (una fila por persona: la inscripción, `persona`

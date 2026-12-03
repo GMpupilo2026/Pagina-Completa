@@ -373,6 +373,66 @@ cuestionario-tarea tareas`.** Está probado que falla de verdad: sin el
 `&item=` en el enlace, sin escribir cuál era la correcta, con «— todo —» en
 la lista de cuestionarios o mandando 0 en vez de `null` por una en blanco.
 
+## El tiempo mínimo por semana
+
+Pedido del dueño (2/12/2026): que el profesor le diga a cada alumno cuánto
+tiempo tiene que trabajar en la plataforma cada semana, que el alumno vea
+cuánto le falta y que el profesor sepa quién cumple. En `tareas.html` el
+profesor (o quien administra) marca alumnos, escribe los minutos y «Poner la
+meta a los marcados»; debajo, una tabla con la meta, cuánto lleva cada uno
+esta semana y si cumplió la anterior, escrito («✔ Cumplió», «No cumplió · 38
+min de 2 h») y no solo con color. El alumno ve la tarjeta «Tu tiempo de
+trabajo esta semana» en su panel (`clases.html`, debajo de la franja de lo
+pendiente) y arriba de sus tareas: cuánto lleva, cuánto le falta y cuánto le
+toca por día con los días que quedan. Sin meta no se pinta nada.
+
+- **Se guarda solo la meta; cuánto lleva se calcula.**
+  `public.metas_tiempo_semanal` es una fila por (alumno, profesor) con los
+  minutos. El avance lo da `public.metas_semanales_con_avance(alumno)`, la
+  misma decisión de `tareas_con_avance()`: un contador aparte podría
+  contradecir a las filas de tiempo.
+- **Cuenta lo que cuenta la meta «minutos» de las Tareas**:
+  `platform_activity_log` (ejercicios, entrenamiento y estudio), unido con
+  `minutos_por_tramos()` y con el mínimo por ejercicio de CENFO
+  (`minutos_minimos_por_ejercicio`). Si la tarjeta y una tarea de minutos
+  dijeran cosas distintas del mismo rato, no se le cree a ninguna. **La clase
+  en vivo no cuenta**: es tiempo con el profesor, y lo que se pidió es el
+  trabajo propio en ejercicios, resolución o estudio.
+- **La semana va de lunes a domingo en hora de Costa Rica**, en la base
+  (`date_trunc('week', now() at time zone 'America/Costa_Rica')`) y en la
+  página (`MetaSemanal.diasQueQuedan`, con `timeZone`). Con la hora de la
+  computadora, el domingo en la noche le decía «quedan 7 días»: en UTC ya es
+  lunes. Un tramo cuenta en la semana en que empezó. La función trae la
+  semana actual y la anterior; la anterior se juzga con la meta de hoy.
+- **Dos profesores, dos metas; manda la más alta.** Cada profesor pone y
+  quita solo la suya. El alumno ve una sola tarjeta con la meta más alta
+  (cumplirla cumple las dos; mostrar la más baja le decía «¡Cumpliste!» a
+  quien no llegaba a la otra) y «Meta de tus profes». El profesor ve también
+  la del colega, con la columna «Puesta por».
+- **Quién ve y quién escribe.** La política de lectura deja al alumno, a quien
+  la puso, a sus otros profesores (`interno.alumnos_de()`, el conjunto una
+  vez), a quien administra y a quien lo supervisa: los mismos que ya leen su
+  `platform_activity_log`. La tabla no tiene permiso de escritura para nadie:
+  la escribe `public.fijar_meta_semanal(alumnos, minutos)` (`SECURITY
+  DEFINER`), que exige ser profesor de **cada** alumno (`soy_profesor_de`) o
+  administrar, y si uno no lo es no toca a ninguno. Sin minutos, quita la
+  meta. De 5 a 3000 minutos (lo cuida un CHECK y la función). La función de
+  avance es `SECURITY INVOKER`, como las de informes: un alumno recibe solo lo
+  suyo.
+- Comprobado impersonando roles en SQL dentro de una transacción que se
+  deshace, con la profesora que más alumnos tiene: puso la meta a sus 87
+  alumnos, a un alumno ajeno la rechazó («Solo puedes ponerles la meta a tus
+  alumnos»), el insert directo en la tabla no pasó, el alumno solo ve su fila,
+  y los minutos de la semana coinciden con `minutos_por_tramos()` sobre las
+  mismas filas (la diferencia es el redondeo hacia abajo por alumno).
+- La migración es `20261202225502_tiempo_minimo_por_semana`; el código de las
+  dos pantallas vive en `js/meta-semanal.js` (una sola copia).
+
+**Al tocar esto, correr `node herramientas/verificar-todo.js meta-semanal
+tareas panel`.** `verificar-meta-semanal.js` está probado que falla de
+verdad: con la semana en la hora de la computadora y con la meta más baja en
+vez de la más alta.
+
 ## Las direcciones del entrenamiento: en qué se reparte el trabajo
 
 La idea es de la escuela cubana. Allí la preparación del ajedrecista se baja a

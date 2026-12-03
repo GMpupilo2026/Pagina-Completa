@@ -4703,6 +4703,10 @@
                     Promise.resolve(PuntosClase.pintarDelMesDelAlumno(sb, document.getElementById("puntos-mes"))).finally(ajustarTusClases),
                     Promise.resolve(window.Puntos && Puntos.montarTarjetaPanel(document.getElementById("puntos-ajedrez"), { sb, alumnoId: profile.id })).finally(ajustarTusClases),
                 );
+                /* La meta de tiempo de la semana que le puso su profe: con «Ver
+                   como», la del estudiante que se mira (la RLS deja a su profe
+                   y a quien administra). Ver js/meta-semanal.js. */
+                if (window.MetaSemanal) partes.push(MetaSemanal.montarAlumno({ sb, alumnoId: alumnoDelPanel(), contenedor: document.getElementById("meta-semanal") }).catch(() => null));
                 partes.push(
                     cargarPendientes(rachaP, tallerP),
                     cargarSeguirCurso(),

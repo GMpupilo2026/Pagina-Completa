@@ -71,6 +71,9 @@ async function init() {
         await desdeElInforme();
         await cargarEnviadas();
         avisarSinTarea();   // sin await: es un aviso, no frena la página
+        /* El tiempo mínimo por semana: sin await, la tabla se pinta cuando llega
+           (ver js/meta-semanal.js). Usa la misma lista de alumnos de arriba. */
+        if (window.MetaSemanal) MetaSemanal.montarProfesor({ sb, yo: profile.id, alumnos: alumnosDisponibles, esAdmin: !!profile.is_admin });
         montarCuando();
         cargarProgramadas();
     } else {
@@ -899,6 +902,9 @@ async function eliminarTarea(id) {
 
 // ---------- Vista alumno ----------
 async function cargarMisTareas() {
+    /* Arriba de sus tareas, cuánto lleva de la meta de tiempo de la semana
+       (si su profe le puso una). Sin await: no frena las tareas. */
+    if (window.MetaSemanal) MetaSemanal.montarAlumno({ sb, alumnoId: session.user.id, contenedor: document.getElementById("meta-semanal-alumno"), enlace: "clases.html#tile-grid" });
     const { data, error } = await sb.rpc("tareas_con_avance", { p_alumno: session.user.id });
     const filas = data || [];
     const pendientes = filas.filter((t) => t.situacion !== "completada");

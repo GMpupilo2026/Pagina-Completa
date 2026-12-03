@@ -248,6 +248,11 @@
                 <span class="text-sm font-semibold whitespace-nowrap" id="pendientes-aviso-cta">Ver tus tareas →</span>
             </a>
 
+            <!-- El tiempo mínimo por semana: cuánto lleva contra la meta que le
+                 puso su profe (js/meta-semanal.js; lo cuenta la base,
+                 metas_semanales_con_avance). Sin meta, no se ve. -->
+            <div id="meta-semanal" hidden class="mb-6"></div>
+
             <!-- Continúa donde ibas. El curso a medias con la fecha más
                  reciente, para no tener que acordarse de por dónde iba ni
                  recorrer el temario entero para encontrarlo. -->
@@ -632,6 +637,7 @@
     <script src="js/foto-perfil.js"></script>
     <script src="js/cursos-ocultos.js"></script>
     <script src="js/hora-cr.js"></script>
+    <script src="js/meta-semanal.js"></script>
     <script src="js/calendario-ics.js"></script>
     <script src="js/avatar-profe-oscar.js"></script>
     <script src="js/profe-ayuda.js"></script>
