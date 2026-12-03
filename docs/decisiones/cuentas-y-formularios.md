@@ -115,8 +115,22 @@ la página no tenía cómo distinguir.
   «venció el 3 oct». **Reabrir uno que cerró su FECHA le quita también la
   fecha**: con solo `abierto = true` seguiría cerrado para todo el mundo y el
   botón «funcionaría» sin cambiar nada.
+- **El coordinador con quien se compartió también puede cerrar y reabrir**
+  (pedido del mismo día, con la captura de la cuenta «Campeones», que lleva el
+  torneo que armó administración y no veía el botón). Compartir sigue sin dar
+  «editar» —las preguntas, el título y borrar son de quien lo creó—, así que no
+  se abrió la política de UPDATE (dejaría cambiar cualquier columna): el botón
+  llama a **`public.formulario_fijar_abierto(formulario, abierto)`**, que
+  valida (administración, quien lo creó o con quien se compartió, siempre con
+  la función «formularios»), toca solo `abierto` y, al reabrir uno vencido,
+  `cierra_el`, y vuelve a leer la fila. Comprobado impersonando en SQL: la
+  cuenta compartida cierra; otro coordinador de la misma academia y un alumno
+  reciben «No puedes abrir ni cerrar este formulario». La lista sabe que se lo
+  compartieron porque trae `formulario_compartidos(coordinador_id)`: la RLS le
+  deja ver a cada quien su propia fila.
 - `verificar-formularios.js` lo comprueba: qué manda cerrar y reabrir (y a qué
-  fila), que se guarde la nota, y las tres pantallas públicas (venció, lo
+  formulario), que el compartido tenga «Cerrar» pero no «Editar» ni «Borrar»,
+  que se guarde la nota, y las tres pantallas públicas (venció, lo
   cerraron, no existe) midiendo `checkVisibility()`.
 
 ### «Sí o no» son dos botones, Sí y No (01/12/2026)
