@@ -136,23 +136,23 @@ igual("nacido el 1/1/1962 no", pr({ torneos: ["B"], metodo: "dolares", nacimient
   const conMenu = C.correosDeEnvio([{ id: "g", numero: 19, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 30,
     alimentacion: "si", comidas: ["desayuno", "cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-30",
     menu: [{ comida: "desayuno", nombre: "Gallo <b>pinto</b>", cocina: "Soda Tala", precio_usd: 6, dias: 5, usd: 30 }] }])[0];
-  cierto("correo: cada plato elegido, con quién lo prepara, los días y lo que cuesta; lo pedido sin menú, como solicitud",
+  cierto("correo: cada plato elegido, con quién lo prepara, los días y lo que cuesta; lo pedido sin menú, para planificar y con el contacto de Angie",
     /Desayuno: Gallo <b>pinto<\/b>, de Soda Tala, del 26 de diciembre al 30 de diciembre \(\$6\.00 por día: \$30\.00\)/.test(conMenu.texto)
-    && /Alimentación: Solicitada: cena, del 26 de diciembre al 30 de diciembre/.test(conMenu.texto) && conMenu.html.includes("Gallo &lt;b&gt;pinto&lt;/b&gt;"), conMenu.texto);
+    && /Alimentación: Marcada para planificar: cena, del 26 de diciembre al 30 de diciembre\. La alimentación la ofrece Angie por aparte: se le pide y se le paga directamente a ella, al 8863-6822\./.test(conMenu.texto) && conMenu.html.includes("Gallo &lt;b&gt;pinto&lt;/b&gt;"), conMenu.texto);
   // Día por día (comidas_dias): el plato de cada día y, lo sin menú, los días de esa comida.
   const porDia = C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 6,
     alimentacion: "si", comidas: ["desayuno", "cena"], comidas_desde: "2026-12-26", comidas_hasta: "2026-12-28",
     comidas_dias: [{ dia: "2026-12-26", comida: "desayuno", menu: "x" }, { dia: "2026-12-26", comida: "cena", menu: null }, { dia: "2026-12-28", comida: "cena", menu: null }],
     menu: [{ comida: "desayuno", dia: "2026-12-26", nombre: "Gallo pinto", cocina: "Soda Tala", precio_usd: 6, dias: 1, usd: 6 }] }])[0];
   cierto("correo día por día: el plato con su día, y lo sin menú con sus días", /Desayuno: Gallo pinto, de Soda Tala, el 26 de diciembre \(\$6\.00\)/.test(porDia.texto)
-    && /Alimentación: Solicitada: cena \(26 de diciembre, 28 de diciembre\)\. La organización confirma/.test(porDia.texto), porDia.texto);
+    && /Alimentación: Marcada para planificar: cena \(26 de diciembre, 28 de diciembre\)\. La alimentación la ofrece Angie/.test(porDia.texto) && !/confirma la disponibilidad/.test(porDia.texto), porDia.texto);
   const soloPq = C.correosDeEnvio([{ id: "k", numero: 21, rol: "parqueo", nombre: "Marta", apellidos: "Quesada", correo: "marta@ejemplo.com", torneos: [], monto_usd: 6.52,
     parqueo: true, placa: "XYZ111", parqueo_dias: ["2026-12-29", "2026-12-30"] }])[0];
   cierto("correo de quien compra solo el parqueo: «Solo parqueo», sus días y su placa, y sin gafete", /Se inscribe como: Solo parqueo/.test(soloPq.texto)
     && /placa XYZ111, los días 29 de diciembre, 30 de diciembre/.test(soloPq.texto) && !/gafete/.test(soloPq.html) && /se busca tu placa/.test(soloPq.html), soloPq.texto);
-  cierto("correo: «aún no lo sé» lo dice, con a quién escribir si se decide",
-    /Alimentación: Aún no lo sabe\. Si decide comer con nosotros, escribe a metropolitano@fcacostarica\.com\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
-  cierto("correo: al árbitro le recuerda que el almuerzo lo da la organización", /Almuerzo: Lo da la organización todos los días del torneo, sin costo/.test(C.correosDeEnvio([{ id: "f2", numero: 19, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", monto_usd: 0 }])[0].texto));
+  cierto("correo: «aún no lo sé» lo dice, y que la comida se le pide y se le paga a Angie",
+    /Alimentación: Aún no lo sabe\. La alimentación la ofrece Angie por aparte: si decides comer, pídesela y págasela directamente a ella, al 8863-6822\./.test(C.correosDeEnvio([{ id: "h", numero: 20, rol: "acompanante", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0, alimentacion: "tal_vez", comidas: [] }])[0].texto));
+  cierto("correo: al árbitro le recuerda que el almuerzo lo da la organización", /Almuerzo: Lo da la organización todos los días del torneo, sin costo \(es el del menú de Angie\)/.test(C.correosDeEnvio([{ id: "f2", numero: 19, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", monto_usd: 0 }])[0].texto));
   cierto("correo: el árbitro se llama árbitro", /Se inscribe como: Árbitra/.test(C.correosDeEnvio([{ id: "f", numero: 18, rol: "arbitro", sexo: "f", nombre: "Rosa", apellidos: "Vega", correo: "rosa@ejemplo.com", torneos: [], monto_usd: 0 }])[0].texto));
 }
 // Las carpetas del Drive: el mismo código de la Edge Function metropolitano-drive.
@@ -399,7 +399,15 @@ const FILAS_FIDE = [
     await p.click("#revisar");
     cierto("sin foto no avanza, y lo dice", /foto/.test(await p.textContent("#msg")));
     await t1.locator("[data-foto]").setInputFiles(FOTO);
-    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
+    // Pagó en dos partes: dos comprobantes; se elige uno de más y se quita.
+    await p.setInputFiles("#comprobante", [path.join(RAIZ, "img", "fca-logo.png"), path.join(RAIZ, "img", "logo-marca.png")]);
+    await p.setInputFiles("#comprobante", path.join(RAIZ, "img", "og-ajedrez-integral.jpg"));
+    cierto("se eligen varios comprobantes (de una vez o de a uno), se ven en la lista y el botón dice «Agregar otro comprobante»",
+      (await p.locator("#comprobante-lista [data-comprobante]").count()) === 3 && /Agregar otro comprobante/.test(await p.textContent("#comprobante-boton"))
+      && /3 de 10 comprobantes elegidos/.test(await p.textContent("#comprobante-estado")), await p.textContent("#comprobante-estado"));
+    await p.locator("#comprobante-lista [data-quitar-comprobante]").nth(2).click();
+    cierto("y uno se quita con su botón", (await p.locator("#comprobante-lista [data-comprobante]").count()) === 2);
+    await p.fill("#pago_fecha", "2026-11-27"); await p.fill("#pago_hora", "14:30");
     await p.check("#acepta-reglamento"); await p.check("#acepta-datos");
     await p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
     await p.click("#revisar");
@@ -427,8 +435,11 @@ const FILAS_FIDE = [
     cierto("y lleva a la página del torneo", await p.isVisible("#listo-pagina") && (await p.getAttribute("#listo-pagina", "href")) === "metropolitano-2026.html");
     cierto("al mandar, invita al grupo de WhatsApp del torneo y avisa que el correo puede llegar al spam", await p.isVisible("#listo-whatsapp")
       && (await p.getAttribute("#listo-whatsapp", "href")) === "https://chat.whatsapp.com/HMN8sTyhZ8sAayt39m7XIV" && await p.isVisible("#listo-spam") && /spam/.test(await p.textContent("#listo-spam")));
-    igual("se subieron la foto y el comprobante, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante"]);
+    igual("se subieron la foto y los dos comprobantes, cada uno a su carpeta", anotado.subidos.map((x) => x.split("/").slice(-3, -2)[0]), ["foto", "comprobante", "comprobante"]);
     const e1 = anotado.enviado, x1 = e1 && e1.personas[0];
+    cierto("el primero va en «comprobante» y el otro en «comprobantes_extra», ya subidos", e1 && /^comprobante\/.+\.jpg$/.test(e1.comprobante)
+      && Array.isArray(e1.comprobantes_extra) && e1.comprobantes_extra.length === 1 && /^comprobante\//.test(e1.comprobantes_extra[0]) && e1.comprobantes_extra[0] !== e1.comprobante,
+      e1 && JSON.stringify([e1.comprobante, e1.comprobantes_extra]));
     cierto("al menor, la emergencia se manda con los datos de su responsable", x1 && x1.emergencia.nombre === "Luis Mora" && x1.emergencia.telefono === "88880000", x1 && x1.emergencia);
     cierto("la casilla de las bases manda también la de las fotos, como pide la base", e1 && e1.acepta_reglamento === true && e1.acepta_imagen === true);
     cierto("lo que se manda es lo que se llenó", e1 && e1.modo === "individual" && e1.personas.length === 1 && x1.rol === "jugador" && x1.fide_id === "6400000" && x1.elo_estandar === 1950 && x1.titulo === "WCM"
@@ -538,12 +549,23 @@ const FILAS_FIDE = [
     if (!(await gm.locator('[data-alim][value="si"]').isVisible())) await gm.locator("[data-plegable-comidas] > summary").click();
     // El contacto de la alimentación: Angie, con su teléfono y su WhatsApp, y para qué sirve lo que se marca.
     const contacto = gm.locator("[data-alim-contacto]");
-    cierto("la alimentación dice que la encargada es Angie, con su teléfono y su WhatsApp (que avisa que abre otra pestaña), y que lo marcado es para planificar",
-      await contacto.isVisible() && /La encargada de la alimentación es Angie/.test(await contacto.textContent())
+    cierto("la alimentación dice que la ofrece Angie por aparte (se le pide y se le paga a ella), con su teléfono y su WhatsApp (que avisa que abre otra pestaña), y que lo marcado es para planificar",
+      await contacto.isVisible() && /La alimentación la ofrece Angie, por aparte: se le pide y se le paga directamente a ella\. La organización no la vende ni la cobra\./.test(await contacto.textContent())
       && (await contacto.locator('a[href="tel:+50688636822"]').textContent()) === "Llamar al 8863-6822"
       && await contacto.locator('a[href="https://wa.me/50688636822"][target="_blank"][rel="noopener"]').isVisible()
       && /se abre en otra pestaña/.test(await contacto.locator('a[href^="https://wa.me/"]').textContent())
-      && /es para planificar.*a algunas se las da la organización/.test(await contacto.textContent()), await contacto.textContent());
+      && /no compra la comida: es para planificar/.test(await contacto.textContent()), await contacto.textContent());
+    // El menú de Angie: plegado, y al abrirlo, los dos desayunos y el almuerzo y la cena de cada día, con su precio escrito.
+    const menuA = contacto.locator("[data-menu-angie]");
+    cierto("el menú de Angie viene plegado", !(await menuA.locator("[data-menu-angie-lista]").isVisible()));
+    await menuA.locator("summary").click();
+    const platosA = menuA.locator("[data-plato-angie]");
+    cierto("al abrirlo, el menú del 26 al 30: 2 desayunos, 5 almuerzos y 4 cenas (el 30 no hay cena), con su precio en colones",
+      (await platosA.count()) === 11 && (await menuA.locator("[data-dia-angie]").count()) === 5
+      && /Gallo pinto, huevo revuelto/.test(await menuA.textContent()) && /₡2 500/.test(await menuA.textContent()) && /₡3 000/.test(await menuA.textContent())
+      && /Espagueti en salsa boloñesa/.test(await menuA.locator('[data-dia-angie="2026-12-26"]').textContent())
+      && /no hay cena/.test(await menuA.locator('[data-dia-angie="2026-12-30"]').textContent()), await menuA.textContent());
+    cierto("al titulado le dice que lo que va a comer está en el menú de Angie", /Lo que va a comer está en el menú de Angie/.test(await gm.locator("[data-alim-titulado]").textContent()));
     cierto("al GM no se le pregunta el hospedaje de los demás; la alimentación sí, con el aviso de que no la paga pero marca lo que va a requerir",
       !(await gm.locator('input[name="p1-hosp"][value="si"]').isVisible()) && await gm.locator("[data-alim-titulado]").isVisible()
       && /Como invitado, la alimentación no la paga.*Marque igual los tiempos de comida que va a requerir/.test(await gm.locator("[data-alim-titulado]").textContent()) && await gm.locator('[data-alim][value="si"]').isVisible());
@@ -1451,7 +1473,7 @@ const FILAS_FIDE = [
     /* ----- Corregir la inscripción con el enlace ----- */
     console.log("   Corregir la inscripción");
     const TOK = "ef".repeat(32);
-    const mia = { ok: true, grupo: false, delegacion: null, puede_corregir: true,
+    const mia = { ok: true, grupo: false, delegacion: null, puede_corregir: true, comprobantes: 1,
       pago: { estado: "rechazado", metodo: "sinpe", total: 45, nota: "El comprobante no se lee" },
       personas: [{ id: "22222222-2222-2222-2222-222222222222", codigo: "MET-0030", nombre: "Ana", apellidos: "Mora Solis", rol: "jugador", es_delegado: false, sexo: "f", torneos: ["B"], estado: "activa",
         correo: "ana@ejemplo.com", telefono: "+506 8888 1234", emergencia: { nombre: "Luis Mora", telefono: "88880000" }, origen: "fuera", titulado: false, viaje: { llegada: "2026-12-24", salida: "2026-12-31", vuelo: "AV 123", traslado: true },
@@ -1506,13 +1528,17 @@ const FILAS_FIDE = [
     cierto("del parqueo se corrigen las dos placas, y los días se ven pero no se cambian", await mi.isVisible('[id$="-placa2"]')
       && /Días con el espacio apartado: .*26.*28.*escribe a metropolitano@fcacostarica\.com/.test(await mi.textContent("#personas")) && !(await mi.locator("[data-parqueo-dia]").count()));
     await mi.fill('[id$="-placa2"]', "mot-456");
-    await mi.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png"));
+    cierto("dice cuántos comprobantes ya tiene la organización y que los nuevos se suman", /La organización tiene 1 comprobante de este pago/.test(await mi.textContent("#pago-comprobantes"))
+      && await mi.isVisible("#pago-comprobantes") && /los que ya mandaste se quedan/.test(await mi.textContent("#pago-nuevo")));
+    await mi.setInputFiles("#comprobante", [path.join(RAIZ, "img", "fca-logo.png"), path.join(RAIZ, "img", "logo-marca.png")]);
+    cierto("se eligen dos comprobantes y se ven en la lista", (await mi.locator("#comprobante-lista [data-comprobante]").count()) === 2 && /2 comprobantes elegidos/.test(await mi.textContent("#comprobante-estado")));
     await mi.click("#guardar");
     await mi.waitForFunction(() => /Listo: se guardaron los cambios/.test(document.getElementById("msg").textContent), null, { timeout: 10000 });
     const pc = corregido && corregido.p.personas[0];
     cierto("guardar manda lo corregido y el comprobante nuevo, ya subido", corregido && corregido.p_token === TOK && pc.telefono === "+506 7000 0000" && pc.viaje.vuelo === "CM 456" && pc.viaje.medio === "avion" && pc.viaje.traslado === false
       && pc.placa === "BCD123" && pc.placa2 === "mot-456"
-      && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && /^comprobante\//.test(corregido.p.comprobante) && subidosMi.some((x) => /\/comprobante\//.test(x)), JSON.stringify(corregido));
+      && JSON.stringify(pc.comidas) === '["desayuno","cena"]' && Array.isArray(corregido.p.comprobantes) && corregido.p.comprobantes.length === 2 && corregido.p.comprobantes.every((r) => /^comprobante\//.test(r))
+      && !("comprobante" in corregido.p) && subidosMi.filter((x) => /\/comprobante\//.test(x)).length === 2, JSON.stringify(corregido));
     cierto("y dice que el pago volvió a quedar por revisar", /volvió a quedar por revisar/.test(await mi.textContent("#msg")) && /por revisar/.test(await mi.textContent("#pago-estado")));
     igual("sin errores al corregir", miErr, []);
     const sinEnlace = await ctx.newPage();
@@ -1749,6 +1775,17 @@ const FILAS_FIDE = [
       /La puerta se cierra a las 10:30 p\.m\./.test(await i1.pg.textContent("#hospedaje")) && /No se entra a la cancha/.test(await i1.pg.textContent("#hospedaje"))
       && /Debes traer tu propia ropa de cama/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
     await i1.pg.keyboard.press("Escape");
+    await i1.pg.click("#ficha-alimentacion a");
+    await i1.pg.waitForFunction(() => { const d = document.getElementById("alimentacion"); return d && d.open; });
+    const alimTx = await i1.pg.textContent("#alimentacion");
+    cierto("la ficha «Alimentación» abre el menú de Angie: que se le pide y se le paga a ella, el contacto, quién recibe qué de la organización y los platos",
+      /se le pide y se le paga directamente a ella/.test(alimTx) && /no la vende ni la cobra/.test(alimTx)
+      && (await i1.pg.locator('#alimentacion a[href="tel:+50688636822"]').count()) === 1 && (await i1.pg.locator('#alimentacion a[href="https://wa.me/50688636822"][target="_blank"]').count()) === 1
+      && /GM, IM y WGM invitados:/.test(alimTx) && /Árbitros: el almuerzo de este menú/.test(alimTx) && /Todas las demás personas: contacten a Angie/.test(alimTx)
+      && (await i1.pg.locator("#alimentacion [data-plato-angie]").count()) === 11, alimTx);
+    cierto("y la nota de costos ya no dice que la organización cobra la alimentación", /La alimentación la ofrece Angie por aparte/.test(await i1.pg.textContent("#costos-notas"))
+      && !/el hospedaje y la alimentación se piden/.test(await i1.pg.textContent("#costos-notas")));
+    await i1.pg.keyboard.press("Escape");
     // Los idiomas: cada texto de la página tiene su inglés y su francés, y lo
     // que se arma con datos se vuelve a pintar en el idioma.
     for (const [lang, boton, ronda, mes] of [["en", "English", "Round 1", /December/], ["fr", "Français", "Ronde 1", /décembre/]]) {
@@ -1773,6 +1810,9 @@ const FILAS_FIDE = [
       igual(boton + ": ningún texto de la página queda en español", r.sin, []);
       cierto(boton + ": las condiciones del hospedaje, en " + boton, (lang === "en" ? /The door closes at 10:30 p\.m\./ : /La porte ferme à 22 h 30/).test(await i1.pg.textContent("#hospedaje"))
         && (lang === "en" ? /Lodging at the Estadio Nacional/ : /Hébergement au Stade national/).test(await i1.pg.textContent("#ficha-hospedaje")));
+      cierto(boton + ": el menú de Angie, en " + boton, (lang === "en" ? /Meals are offered separately by Angie/ : /Les repas sont proposés à part par Angie/).test(await i1.pg.textContent("#alimentacion"))
+        && (lang === "en" ? /Spaghetti bolognese/ : /Spaghetti bolognaise/).test(await i1.pg.textContent("#alimentacion"))
+        && (lang === "en" ? /Meals/ : /Repas/).test(await i1.pg.textContent("#ficha-alimentacion")));
       cierto(boton + ": el calendario y sus fechas, en " + boton, r.lang === lang && r.calendario === ronda && mes.test(r.fecha), r);
     }
     await i1.pg.click("#metro-idioma");

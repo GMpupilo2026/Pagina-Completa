@@ -217,7 +217,7 @@ window.MetropolitanoEN = {
         "GMs, IMs and WGMs pay no entry fee (not even for the blitz) and receive accommodation and meals.",
         "In colones, at ₡" + R.TIPO_CAMBIO + " per dollar. The transfer or PayPal fee is paid by the person registering.",
         "With an electronic invoice, 13% VAT is added, paid by the person registering.",
-        "Coaches, companions and heads of delegation register free of charge; accommodation and meals are requested in the registration and the organizers confirm their cost.",
+        "Coaches, companions and heads of delegation register free of charge; accommodation is requested in the registration and the organizers confirm its cost. Meals are offered separately by Angie: you order and pay her directly.",
       ],
       moneda: { CRC: " (colones)", USD: " (US dollars)" } },
     metodos: { colones: "Bank transfer in colones (BCR)", dolares: "Bank transfer in US dollars (BCR)", paypal: "PayPal", sinpe: "SINPE Móvil" },

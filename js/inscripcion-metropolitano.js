@@ -310,19 +310,22 @@
                necesitar, sin costo (para la estimación de los platos de más), y si
                quiere, el menú solo para mirar; con «No», nada. -->
           <!-- El contacto de la alimentación (pedido del dueño, 1/12/2026): Angie, la encargada, y para qué
-               sirve lo que se marca (planificar: a algunas personas la comida se la da la organización). -->
+               sirve lo que se marca (planificar: a algunas personas la comida se la da la organización).
+               Desde el 2/12/2026 la alimentación es de Angie, por aparte (se le pide y se le paga a ella), y
+               aquí va su menú (js/metropolitano-alimentacion.js). Ver «La alimentación es de Angie». -->
           <div data-alim-contacto class="mt-3 rounded-xl border border-brand-200 dark:border-brand-700 p-3 text-sm space-y-1">
-            <p><strong>La encargada de la alimentación es Angie</strong><span>: para cualquier consulta sobre la alimentación, contáctala directamente.</span></p>
+            <p><strong>La alimentación la ofrece Angie, por aparte</strong><span>: se le pide y se le paga directamente a ella. La organización no la vende ni la cobra.</span></p>
             <p class="flex flex-wrap gap-x-4 gap-y-1"><a href="tel:+50688636822" class="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Llamar al 8863-6822</a><a href="https://wa.me/50688636822" target="_blank" rel="noopener" class="underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Escribirle por WhatsApp<span class="sr-only"> (se abre en otra pestaña)</span></a></p>
-            <p class="text-xs text-brand-600 dark:text-brand-300">Lo que marques aquí es para planificar: nos dice cuántas comidas preparar y cuáles necesita cada persona, porque a algunas se las da la organización.</p>
+            <details data-menu-angie class="pt-1"><summary class="font-semibold cursor-pointer rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Ver el menú de Angie (26 al 30 de diciembre)</summary><div data-menu-angie-lista class="mt-1"></div></details>
+            <p class="text-xs text-brand-600 dark:text-brand-300">Lo que marques aquí no compra la comida: es para planificar, porque a los GM, IM y WGM invitados y a los árbitros (el almuerzo) se la da la organización.</p>
           </div>
           <div data-caja-alim-pregunta>
           <!-- Al árbitro la organización le da el almuerzo (pedido del dueño, 28/11/2026): se le avisa y se le
                pregunta si quiere apartar desayunos o cenas, y qué días. -->
           <!-- Al invitado (GM, IM o WGM: las bases le dan la alimentación) no se le cobra, pero marca lo que va a
                requerir, para preparárselo (pedido del dueño, 28/11/2026). -->
-          <p data-alim-titulado class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Como invitado, la alimentación no la paga</strong><span data-alim-titulado-detalle>: se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.</span></p>
-          <p data-alim-arbitro class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Al árbitro, el almuerzo se lo da la organización</strong> todos los días del torneo, sin costo. Si quiere, también puede apartar desayunos o cenas.</p>
+          <p data-alim-titulado class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Como invitado, la alimentación no la paga</strong><span data-alim-titulado-detalle>: se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos. Lo que va a comer está en el menú de Angie.</span></p>
+          <p data-alim-arbitro class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Al árbitro, el almuerzo se lo da la organización</strong> todos los días del torneo, sin costo: es el almuerzo del menú de Angie. Los desayunos y las cenas, si los quiere, se los pide y se los paga a ella.</p>
           <fieldset class="mt-3"><legend class="text-sm font-semibold"><span data-alim-pregunta-texto>¿Va a necesitar alimentación durante el torneo?</span>${AST}</legend>
             <div class="flex flex-wrap gap-4 mt-1">
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim" value="si" data-alim> Sí</label>
@@ -352,7 +355,7 @@
             </div></fieldset>
           <div data-menus class="space-y-4"></div>
           <p data-alim-nota-menu class="text-xs text-brand-500 dark:text-brand-300">La alimentación con menú se paga con la inscripción: en cada día marcado elige el plato y quién te lo prepara. Se cobra cada plato y se suma al total.</p>
-          <p data-alim-nota-solicitud class="text-xs text-brand-500 dark:text-brand-300">La alimentación sin menú es una solicitud: la organización confirma la disponibilidad y el costo por correo (a los GM, IM y WGM se les da sin costo, como dicen las bases).</p>
+          <p data-alim-nota-solicitud class="text-xs text-brand-500 dark:text-brand-300">Marcar aquí no compra la comida: se le pide y se le paga directamente a Angie (a los GM, IM y WGM invitados se la da la organización, como dicen las bases).</p>
           <p data-alim-nota-tal-vez class="text-xs text-brand-500 dark:text-brand-300">No se cobra ni se reserva nada: nos sirve para preparar platos de más, por si al final decide comer con nosotros.</p>
           </div>
           <!-- Fuera de la caja de las comidas: el árbitro la llena aunque no aparte nada. -->
@@ -543,7 +546,13 @@
       // El árbitro: el almuerzo es de la organización, así que no se marca ni se cobra.
       q("[data-alim-arbitro]").classList.toggle("hidden", !arb);
       q("[data-alim-pregunta-texto]").textContent = arb ? "¿Quiere apartar desayunos o cenas?" : "¿Va a necesitar alimentación durante el torneo?";
-      if (tit) q("[data-alim-titulado-detalle]").textContent = titHospRespuesta() === "no" ? ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos." : ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos.";
+      if (tit) q("[data-alim-titulado-detalle]").textContent = titHospRespuesta() === "no" ? ": sin hospedaje, la organización le da el almuerzo y la cena (el desayuno no). Marque igual los que va a requerir (y el plato, si hay menú), para preparárselos. Lo que va a comer está en el menú de Angie." : ": se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos. Lo que va a comer está en el menú de Angie.";
+      // El menú de Angie, en el idioma de la página (se vuelve a pintar solo si cambia el idioma).
+      const menuAngie = q("[data-menu-angie-lista]");
+      if (menuAngie && window.MetropolitanoAlimentacion && menuAngie.dataset.pintado !== idioma) {
+        menuAngie.dataset.pintado = idioma;
+        window.MetropolitanoAlimentacion.pintar(menuAngie, idioma);
+      }
       // Lo que no se ofrece no se marca: se borra de lo marcado y su casilla se esconde.
       window.MetroMenu.COMIDAS.forEach((cm) => {
         const fuera = comidaFuera(cm);
@@ -1680,22 +1689,50 @@
     return e;
   }
 
-  let comprobante = null;
-  $("comprobante").addEventListener("change", () => {
-    const a = $("comprobante").files[0];
-    $("comprobante").value = "";
-    if (!a) return;
-    const est = $("comprobante-estado"), lista = $("comprobante-lista");
-    if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { est.textContent = "«" + a.name + "» no sirve: sube una foto o un PDF."; return; }
-    if (a.size > 10 * 1024 * 1024 && !/^image\//.test(a.type)) { est.textContent = "«" + a.name + "» pesa más de 10 MB."; return; }
-    if (comprobante && comprobante.url) URL.revokeObjectURL(comprobante.url);
-    comprobante = { archivo: a, url: /^image\//.test(a.type) ? URL.createObjectURL(a) : null, ruta: null };
+  /* Los comprobantes del pago: si pagó en varias partes, todos (hasta 10;
+     pedido del dueño, 2/12/2026). El primero va en `comprobante` y los demás
+     en `comprobantes_extra` (metropolitano_inscribir los valida). */
+  const MAX_COMPROBANTES = 10;
+  let comprobantes = [];
+  function pintarComprobantes() {
+    const lista = $("comprobante-lista");
     lista.textContent = "";
-    const li = document.createElement("li");
-    if (comprobante.url) { const img = document.createElement("img"); img.src = comprobante.url; img.alt = "Vista previa de " + a.name; img.className = "w-24 h-24 object-cover rounded-lg border border-brand-200 dark:border-brand-700"; li.append(img); }
-    else { const s = document.createElement("span"); s.className = "inline-block px-3 py-2 rounded-lg border border-brand-200 dark:border-brand-700 text-xs"; s.textContent = "📄 " + a.name; li.append(s); }
-    lista.append(li);
-    est.textContent = "Elegido: " + a.name;
+    comprobantes.forEach((c, i) => {
+      const li = document.createElement("li");
+      li.className = "flex flex-col items-start gap-1";
+      li.dataset.comprobante = "";
+      if (c.url) { const img = document.createElement("img"); img.src = c.url; img.alt = "Vista previa de " + c.archivo.name; img.className = "w-24 h-24 object-cover rounded-lg border border-brand-200 dark:border-brand-700"; li.append(img); }
+      else { const s = document.createElement("span"); s.className = "inline-block px-3 py-2 rounded-lg border border-brand-200 dark:border-brand-700 text-xs"; s.textContent = "📄 " + c.archivo.name; li.append(s); }
+      const q = document.createElement("button");
+      q.type = "button"; q.className = "text-xs underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+      q.textContent = "Quitar"; q.dataset.quitarComprobante = "";
+      q.setAttribute("aria-label", "Quitar el comprobante " + (i + 1) + ": " + c.archivo.name);
+      q.addEventListener("click", () => {
+        if (c.url) URL.revokeObjectURL(c.url);
+        comprobantes.splice(comprobantes.indexOf(c), 1);
+        pintarComprobantes();
+        $("comprobante-estado").textContent = comprobantes.length ? comprobantes.length + " de " + MAX_COMPROBANTES + " comprobantes elegidos." : "";
+        $("comprobante").focus();
+      });
+      li.append(q);
+      lista.append(li);
+    });
+    $("comprobante-boton").textContent = comprobantes.length ? "📎 Agregar otro comprobante" : "📎 Elegir el comprobante";
+    $("comprobante").disabled = comprobantes.length >= MAX_COMPROBANTES;
+  }
+  $("comprobante").addEventListener("change", () => {
+    const elegidos = [...$("comprobante").files];
+    $("comprobante").value = "";
+    if (!elegidos.length) return;
+    const est = $("comprobante-estado"), malos = [];
+    for (const a of elegidos) {
+      if (!/^image\//.test(a.type) && !/\.pdf$/i.test(a.name)) { malos.push("«" + a.name + "» no sirve: sube una foto o un PDF."); continue; }
+      if (a.size > 10 * 1024 * 1024 && !/^image\//.test(a.type)) { malos.push("«" + a.name + "» pesa más de 10 MB."); continue; }
+      if (comprobantes.length >= MAX_COMPROBANTES) { malos.push("Se pueden subir hasta " + MAX_COMPROBANTES + " comprobantes."); break; }
+      comprobantes.push({ archivo: a, url: /^image\//.test(a.type) ? URL.createObjectURL(a) : null, ruta: null });
+    }
+    pintarComprobantes();
+    est.textContent = malos.length ? malos.join(" ") : comprobantes.length + " de " + MAX_COMPROBANTES + " comprobantes elegidos.";
   });
 
   /* Todo lo que falta, de todas las personas y del pago: [campo, texto, texto
@@ -1727,7 +1764,7 @@
     });
     const t = totales();
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
-    if (t.usd > 0 && !comprobante) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
+    if (t.usd > 0 && !comprobantes.length) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
     if (t.usd > 0 && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
     if (soloParqueo()) {
@@ -2187,15 +2224,20 @@
         }
         lista.push(Object.assign({}, x.datos, extra));
       }
-      let rutaComp = null;
-      if (envio.total.usd > 0) { msg.textContent = "Subiendo el comprobante…"; rutaComp = await subir(comprobante, "comprobante"); }
+      const rutasComp = [];
+      if (envio.total.usd > 0) {
+        for (const [i, c] of comprobantes.entries()) {
+          msg.textContent = comprobantes.length > 1 ? "Subiendo el comprobante " + (i + 1) + " de " + comprobantes.length + "…" : "Subiendo el comprobante…";
+          rutasComp.push(await subir(c, "comprobante"));
+        }
+      }
       // El documento de la exoneración del IVA (la ruta va en factura.exoneracion.documento).
       if (envio.total.usd > 0 && exonerado() && docExoneracion) { msg.textContent = "Subiendo la exoneración…"; await subir(docExoneracion, "documento"); }
       msg.textContent = "Enviando la inscripción…";
       const p = {
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
         agregar_a: AGREGAR ? AGREGAR.token : null,
-        personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutaComp,
+        personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutasComp[0] || null, comprobantes_extra: rutasComp.slice(1),
         pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).

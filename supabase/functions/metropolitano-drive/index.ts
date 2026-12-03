@@ -208,11 +208,16 @@ Deno.serve(async (req) => {
         { ruta: x.tiquete, nombre: "Tiquete", carpetas },
         { ruta: x.pasaporte, nombre: "Pasaporte", carpetas },
       ];
-      if (x.comprobante) {
+      // Todos los comprobantes del envío (el primero y los que se agregaron:
+      // pedido del dueño, 2/12/2026), «Comprobante de pago», «… 2», «… 3»…
+      const rutasComp = [x.comprobante, ...(Array.isArray(x.comprobantes_extra) ? x.comprobantes_extra : []).map((e: { ruta?: string }) => e && e.ruta)]
+        .filter((r): r is string => typeof r === "string" && r !== "");
+      const nombreComp = (i: number) => "Comprobante de pago" + (i ? " " + (i + 1) : "");
+      if (rutasComp.length) {
         if (x.grupo) {
-          if (!comprobantesYa.has(x.grupo)) archivos.push({ ruta: x.comprobante, nombre: "Comprobante de pago", carpetas: carpetas.slice(0, 1) });
+          if (!comprobantesYa.has(x.grupo)) rutasComp.forEach((ruta, i) => archivos.push({ ruta, nombre: nombreComp(i), carpetas: carpetas.slice(0, 1) }));
           comprobantesYa.add(x.grupo);
-        } else archivos.push({ ruta: x.comprobante, nombre: "Comprobante de pago", carpetas });
+        } else rutasComp.forEach((ruta, i) => archivos.push({ ruta, nombre: nombreComp(i), carpetas }));
       }
       let fallo: string | null = null;
       for (const a of archivos) {

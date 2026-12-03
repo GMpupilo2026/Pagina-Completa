@@ -98,9 +98,11 @@
                     <section id="pago" class="rounded-xl p-4 space-y-3" aria-labelledby="pago-titulo">
                         <h2 id="pago-titulo" class="metro-titulo">El pago</h2>
                         <p id="pago-estado" class="font-semibold"></p>
+                        <p id="pago-comprobantes" class="text-sm hidden"></p>
                         <div id="pago-nuevo" class="hidden space-y-3">
-                            <p class="text-sm">Sube otro comprobante: el pago vuelve a quedar por revisar y la organización te avisa por correo.</p>
-                            <label for="comprobante" class="metro-boton inline-block cursor-pointer">📎 Elegir el comprobante<input id="comprobante" type="file" accept="image/*,.pdf" class="sr-only"></label>
+                            <p class="text-sm">Sube otro comprobante (o varios, si pagaste en partes): los que ya mandaste se quedan, el pago vuelve a quedar por revisar y la organización te avisa por correo.</p>
+                            <label for="comprobante" class="metro-boton inline-block cursor-pointer">📎 Elegir los comprobantes<input id="comprobante" type="file" accept="image/*,.pdf" multiple class="sr-only"></label>
+                            <ul id="comprobante-lista" class="text-sm space-y-1"></ul>
                             <p id="comprobante-estado" class="text-xs" aria-live="polite"></p>
                             <div class="grid sm:grid-cols-2 gap-4">
                                 <div><label for="referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="referencia" data-campo maxlength="60"></div>
