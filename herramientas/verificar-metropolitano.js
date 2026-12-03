@@ -258,6 +258,8 @@ const FILAS_FIDE = [
   { fideId: "6400099", nombre: "Mora Solis, Andrea", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1990, estandar: null, rapido: null, blitz: null },
   { fideId: "6400555", nombre: "Brenes Arias, Luis", titulo: "IM", fed: "CRC", sexo: "m", nacimiento: 1985, estandar: 2400, rapido: 2390, blitz: 2380 },
   { fideId: "6400777", nombre: "Vargas Mena, Sofia", titulo: "", fed: "CRC", sexo: "w", nacimiento: 1995, estandar: null, rapido: null, blitz: null },
+  // Sin coma: así viene de FIDE algún jugador (la ficha real de 6707173).
+  { fideId: "6707173", nombre: "Ibarra Carlos Roberto", titulo: "FM", fed: "ESA", sexo: "m", nacimiento: 2009, estandar: 2255, rapido: 2066, blitz: 2109 },
   { fideId: "3500123", nombre: "Gonzalez Perez, Mario", titulo: "GM", fed: "GUA", sexo: "m", nacimiento: 1990, estandar: 2510, rapido: 2480, blitz: 2470 },
 ];
 
@@ -316,6 +318,19 @@ const FILAS_FIDE = [
         const r = sec.querySelector('[data-alim][value="no"]');
         if (r) { r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }
       });
+    }
+
+    /* ----- Un nombre de FIDE sin coma no deja el nombre vacío ----- */
+    {
+      const { p: pS } = await abrir();
+      const tS = tarjeta(pS, 0);
+      await tS.locator('input[name="p1-origen"][value="fuera"]').check();
+      await tS.locator("[data-buscar]").fill("6707173");
+      await tS.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+      igual("si FIDE trae el nombre sin coma («Ibarra Carlos Roberto»), se parte: el apellido primero y el nombre después",
+        [await tS.locator('[data-c="nombre"]').inputValue(), await tS.locator('[data-c="apellidos"]').inputValue()], ["Carlos Roberto", "Ibarra"]);
+      cierto("y no queda el aviso de que falta el nombre", !/Falta el nombre/.test(await tS.textContent()));
+      await pS.close();
     }
 
     /* ----- Una persona: una jugadora con ID FIDE ----- */
