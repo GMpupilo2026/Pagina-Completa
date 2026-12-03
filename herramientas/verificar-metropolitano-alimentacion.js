@@ -68,7 +68,7 @@ const mandados = (page) => page.evaluate(() => window.__rpc.length);
   try {
     console.log("\nLas claves y el menú");
     let { ctx, page, errores } = await abrir(navegador);
-    const M = await page.evaluate(() => { const m = window.MetropolitanoAlimentacion; return { SLUG: m.SLUG, CAMPOS: m.CAMPOS, CIERRE: m.CIERRE, MAX: m.MAX_PERSONAS, PRECIO: m.PRECIO, DIAS: m.DIAS, MENU: m.MENU }; });
+    const M = await page.evaluate(() => { const m = window.MetropolitanoPedidoComida; return { SLUG: m.SLUG, CAMPOS: m.CAMPOS, CIERRE: m.CIERRE, MAX: m.MAX_PERSONAS, PRECIO: m.PRECIO, DIAS: m.DIAS, MENU: m.MENU }; });
     ok(M.SLUG === DEF.slug, "el slug es el de la fila", M.SLUG);
     ok(JSON.stringify(M.CAMPOS) === JSON.stringify(DEF.campos.map((c) => c.id)), "CAMPOS son los id de la fila, en orden", M.CAMPOS);
     ok(M.PRECIO.desayuno === 1800 && M.PRECIO.almuerzo === 2800 && M.PRECIO.cena === 2800, "los precios: 1800, 2800 y 2800", M.PRECIO);
@@ -163,7 +163,7 @@ const mandados = (page) => page.evaluate(() => window.__rpc.length);
     console.log("\nEl pedido más grande cabe en la base");
     ({ ctx, page, errores } = await abrir(navegador));
     const grande = await page.evaluate(() => {
-      const m = window.MetropolitanoAlimentacion;
+      const m = window.MetropolitanoPedidoComida;
       document.getElementById("responsable").value = "R".repeat(120);
       document.getElementById("telefono").value = "8".repeat(20);
       for (let i = 1; i < m.MAX_PERSONAS; i++) document.getElementById("agregar").click();

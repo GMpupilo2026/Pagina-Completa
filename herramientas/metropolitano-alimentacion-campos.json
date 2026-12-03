@@ -1,5 +1,5 @@
 {
-  "_nota": "Copia de los `campos` de la fila de public.formularios con slug metropolitano-2026-alimentacion, tal cual se insertó el 2/12/2026 (cierra_el: 2026-12-21 00:00 de Costa Rica). La página metropolitano-alimentacion.html manda estas claves; verificar-metropolitano-alimentacion.js comprueba que sean las mismas que CAMPOS de js/metropolitano-alimentacion.js. Si se cambia la fila en la base, se cambia acá también.",
+  "_nota": "Copia de los `campos` de la fila de public.formularios con slug metropolitano-2026-alimentacion, tal cual se insertó el 2/12/2026 (cierra_el: 2026-12-21 00:00 de Costa Rica). La página metropolitano-alimentacion.html manda estas claves; verificar-metropolitano-alimentacion.js comprueba que sean las mismas que CAMPOS de js/metropolitano-pedido-comida.js. Si se cambia la fila en la base, se cambia acá también.",
   "slug": "metropolitano-2026-alimentacion",
   "campos": [
     { "id": "responsable", "tipo": "texto", "etiqueta": "Quién hace el pedido", "requerido": true },

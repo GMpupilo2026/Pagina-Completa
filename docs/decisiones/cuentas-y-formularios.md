@@ -4340,9 +4340,16 @@ Pedido del dueño (2/12/2026): un formulario para contratar la comida del
 Metropolitano 2026 con el menú y los precios que mandó la soda, que sirva para
 una persona sola o para que una madre o un padre pida lo de cada hijo.
 `metropolitano-alimentacion.html` (pública, con `noindex`),
-`js/metropolitano-alimentacion.js` y `css/metropolitano-alimentacion.css`.
+`js/metropolitano-pedido-comida.js` y `css/metropolitano-alimentacion.css`.
 Verificador: `node herramientas/verificar-todo.js metropolitano-alimentacion`.
 
+- **Es otra cosa que el menú de Angie** (ver «La alimentación es de Angie»):
+  son dos proveedores distintos y van los dos (lo confirmó el dueño el
+  2/12/2026). El de Angie se le pide y se le paga a ella por aparte; este se
+  pide en esta página. El menú de Angie es `js/metropolitano-alimentacion.js`
+  (`window.MetropolitanoAlimentacion`), y por eso el módulo de esta página se
+  llama `js/metropolitano-pedido-comida.js` (`window.MetropolitanoPedidoComida`):
+  los dos PR crearon el mismo archivo el mismo día.
 - **Va aparte de los menús de la inscripción** (ver «Los menús de la
   alimentación»): aquellos se pagan en dólares con la inscripción; este se
   contrata después, en colones y con la soda. El menú, los precios y los días

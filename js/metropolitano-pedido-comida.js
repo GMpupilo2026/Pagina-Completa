@@ -443,7 +443,7 @@
     setInterval(revisarCierre, 60000);
 
     // Para el verificador.
-    window.MetropolitanoAlimentacion = { SLUG, CAMPOS, CIERRE, MAX_PERSONAS, PRECIO, DIAS, MENU, armar, respuestas, mostrarListo };
+    window.MetropolitanoPedidoComida = { SLUG, CAMPOS, CIERRE, MAX_PERSONAS, PRECIO, DIAS, MENU, armar, respuestas, mostrarListo };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
