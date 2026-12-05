@@ -2826,6 +2826,56 @@ ajedrez-4x8`.** Está probado que falla de verdad: quitando la captura al paso
 saltan dos comprobaciones, y montando el tablero sin `columnas: 4`, las dos de
 las flechas.
 
+## Ajedrez de dado
+
+`ajedrez-dado.html` (tarjeta en Juegos, al lado del 4×8): ajedrez en el
+tablero de siempre, pero antes de cada jugada se tira un dado y lo que sale
+dice qué pieza se mueve —1 peón, 2 caballo, 3 alfil, 4 torre, 5 dama, 6 rey—.
+Si ninguna pieza de esas puede moverse, se pierde el turno. Contra la
+computadora (Fácil, Medio, Difícil) o contra alguien al lado, con el dado de la
+pantalla o con **uno de verdad**: entonces seis botones (o escribir el número)
+dicen qué salió, también en el turno de la computadora, para jugarlo en clase
+con un dado en la mesa. Lo pidió el dueño el 5/12/2026.
+
+- **No hay jaque ni mate: gana quien captura al rey** (la regla tradicional del
+  ajedrez de dado). Con jaque no se puede jugar: quien está en jaque y saca un
+  peón que no lo tapa no tiene jugada legal, pasa, y el rival queda frente a un
+  rey que no puede capturar. El rey puede quedar atacado y hasta meterse en un
+  ataque; el aviso lo dice («¡Ojo: tu rey está atacado!») y la casilla lo lleva
+  escrito. El enroque es jugada del rey (el 6) y pide lo de siempre: tampoco por
+  una casilla atacada. Tablas: solo los dos reyes, o cincuenta turnos de cada
+  uno sin capturas ni peones (un turno perdido cuenta; si no, dos reyes y un
+  dado avaro no terminan nunca). No hay triple repetición: con el dado, repetir
+  no es elegir.
+- **Las reglas viven en `js/ajedrez-dado-motor.js`, sin DOM, y se comprueban
+  contra chess.js**: sin jaque, las jugadas posibles son exactamente las
+  pseudolegales de chess.js (`moves({ legal: false })`). Ojo con el SAN:
+  chess.js desambigua solo contra las jugadas LEGALES («Rb1» si la otra torre
+  está clavada), y acá las dos pueden ir, así que el motor escribe «Rab1». El
+  verificador compara el SAN solo donde legales y pseudolegales coinciden.
+- **`moves()` solo trae las jugadas de la pieza que salió** (ninguna antes de
+  tirar). Así el teclado del tablero, el recuadro de comandos, la coronación y
+  el arrastre no dejan mover otra pieza sin saber nada del dado: es la misma
+  idea del 4×8 (la partida se presenta como una de chess.js).
+- **La computadora promedia las seis caras (expectimax)**: con dado, el rival
+  no juega su mejor jugada sino la mejor de la pieza que le salga. Fácil mira
+  solo lo que gana ya (con mucho azar), Medio mira además qué le puede hacer el
+  rival con cada número, Difícil también su propia respuesta. Difícil le gana
+  28 de 30 a Fácil y tarda unos 40 ms por jugada.
+- **Un solo aviso por cosa que pasa.** «La computadora jugó a5.» y «Te toca:
+  tira el dado.» van en el MISMO texto: con dos avisos seguidos el segundo
+  pisaba al primero a los 40 ms (el aviso se vacía y se vuelve a escribir), y
+  quien no ve la pantalla nunca se enteraba de la jugada. Lo comprueba el
+  verificador.
+- No hay «Deshacer» (con dado, deshacer es volver a tirar hasta que salga lo
+  que se quiere) ni reloj (es un juego de suerte y de clase). Como el 4×8, no
+  guarda nada en la cuenta; el tiempo cuenta como «partidas».
+
+**Al tocar el motor o la página: `node herramientas/verificar-todo.js
+ajedrez-dado`.** Está probado que falla de verdad: dejando enrocar por una
+casilla atacada salta la comprobación del enroque, y con los dos avisos
+seguidos, la del aviso.
+
 ## Pareo Integral
 
 `pareo.html`: el emparejador público de torneos. Cualquiera arma su torneo sin
