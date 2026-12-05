@@ -72,6 +72,29 @@ function nota(titulo, texto) {
 // El Profe Oscar (profiles.full_name = «Profe Oscar», rol profesor).
 const PROFESOR_ID = process.env.PROFESOR_ID || "30761e7a-cb28-49f2-ba55-4b89de9e41d3";
 const MARCA = "· LB";
+
+/* A quiénes se les siembra una copia propia (pedido del 5/12/2026: «también a
+   los demás profes»). No se comparte la de Oscar: las academias son privadas,
+   y «con todo el equipo docente» solo alcanza a quien comparte academia con
+   él. Cada uno recibe las suyas a su nombre, en sus carpetas, y las puede
+   editar. Quedan fuera las cuentas que no son de una persona (Campeones y
+   Profe Prueba). Un profe nuevo se agrega aquí y se vuelve a correr el flujo
+   «Planes de los libros». El SQL se arma con PROFESOR_ID y el cargador lo
+   cambia por cada uno de estos. */
+const PROFESORES = [
+  { id: "30761e7a-cb28-49f2-ba55-4b89de9e41d3", nombre: "Profe Oscar" },
+  { id: "286c667c-4f1f-4806-86ce-d3c70135e5f4", nombre: "Sebastián Mora" },
+  { id: "b75434d8-aa51-43e7-9c49-4c7c3d632b37", nombre: "Edwin Urbina" },
+  { id: "63a4a6fc-326a-4f41-a432-0b5d8720b3a3", nombre: "Felipe Fernández" },
+  { id: "3b98d890-7e37-4926-a674-cdb91c8508dc", nombre: "Jean Quesada" },
+  { id: "5627607b-3108-4c21-99b8-92d58e88c405", nombre: "Juan José Picado" },
+  { id: "324261a2-c194-46f8-a3fc-653cb7a60bbe", nombre: "Karina Rojas" },
+  { id: "fe29d06d-1599-42f2-bda5-228660f2fcfb", nombre: "María Herrera" },
+  { id: "77f97916-d7b4-488b-81f6-d8fd28348f9a", nombre: "Pamela Salas" },
+  { id: "50ffa0f3-6146-4e81-a5c5-7a6bb118add8", nombre: "Profe Keisy" },
+  { id: "60068d56-2619-4690-8c7f-f1872cec9b2f", nombre: "Ronaldo Valverde" },
+  { id: "f9e571ec-d7d7-4b4f-a048-0504e7a3c9a5", nombre: "Shane Sequeira" },
+];
 const LETRAS = "ABCD";
 
 // ------------------------------------------------------------------ lectura
@@ -778,7 +801,7 @@ function armar() {
   return { planes, sinLeccion };
 }
 
-module.exports = { armar, MARCA, PROFESOR_ID };
+module.exports = { armar, MARCA, PROFESOR_ID, PROFESORES };
 
 if (require.main === module) {
   armar();
@@ -808,7 +831,7 @@ if (require.main === module) {
     fs.writeFileSync(path.join(dir, "libros-" + (i + 1) + ".sql"), sql);
   });
   console.log("En " + trozos.length + " pedazos: herramientas/planes/libros-1.sql … libros-" + trozos.length + ".sql");
-  fs.writeFileSync(path.join(dir, "libros.json"), JSON.stringify({ profesor_id: PROFESOR_ID, marca: MARCA, planes }, null, 2));
+  fs.writeFileSync(path.join(dir, "libros.json"), JSON.stringify({ profesor_id: PROFESOR_ID, profesores: PROFESORES, marca: MARCA, planes }, null, 2));
   const renglones = planes.reduce((a, p) => a + p.items.length, 0);
   const posiciones = planes.reduce((a, p) => a + p.items.filter((i) => i.tipo === "posicion").length, 0);
   console.log(planes.length + " planes, " + renglones + " renglones, " + posiciones + " posiciones.");

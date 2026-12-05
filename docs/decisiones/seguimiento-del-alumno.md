@@ -863,6 +863,17 @@ posiciones) y escribe `herramientas/planes/libros.sql` (no se commitea).
 - Se siembran a nombre del Profe Oscar (`PROFESOR_ID`, la cuenta con rol
   profesor) para que los pueda editar y compartir; se borran y se vuelven a
   sembrar por la marca « · LB», que no choca con « · AI» ni con « · LC».
+- **Y una copia propia a cada profe de `PROFESORES`** (pedido del 5/12/2026:
+  «también a los demás profes»). Aquí no sirve compartir, como con los 53 de
+  arranque: **las academias son privadas** y «con todo el equipo docente»
+  desde la cuenta de Oscar solo le llegaba a Sebastián Mora, el único de su
+  academia; los otros once están en otras. Se paga lo que ya se sabía de las
+  copias (se separan si uno edita las suyas), pero se resiembra a todos con
+  una sola corrida del flujo. Quedan fuera Campeones y Profe Prueba, que no
+  son cuentas de una persona. Un profe nuevo se agrega a la lista y se vuelve a
+  correr el flujo. El SQL se arma una vez para `PROFESOR_ID` y el cargador
+  cambia ese id por el de cada profe; el verificador revisa que la lista no
+  repita a nadie y que cada id sea un uuid (probado repitiendo uno: salta).
 
 **El SQL pesa unos 2 MB**: más de lo que acepta de una vez el `execute_sql`
 del conector de Supabase (y la API de administración, que es la misma). Se
@@ -875,8 +886,9 @@ el SQL, corre `verificar-libros-planes.js` (si falla no carga nada) y
 `herramientas/libros-planes-cargar.js` manda los pedazos por la API de
 administración con el secreto `SUPABASE_ACCESS_TOKEN`, el mismo del despliegue
 de funciones. Va por ahí y no por la página porque la RLS de `planes_clase`
-solo deja escribir al profesor dueño. Al final cuenta los planes y renglones
-del profesor con la marca y falla si no son los que se generaron. Si un pedazo
+solo deja escribir al profesor dueño. Al final cuenta, profe por profe, los
+planes y renglones con la marca y falla si a alguno no le quedaron los que se
+generaron. Si un pedazo
 falla a la mitad quedan los anteriores; volver a correr el flujo lo deja bien,
 porque el primer pedazo borra todo lo de la marca. Después de cambiar el
 generador, se vuelve a correr el flujo.
