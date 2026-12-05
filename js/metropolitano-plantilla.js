@@ -10,8 +10,16 @@
  * cada celda; no toca la página, así que se prueba en Node.
  *
  *   MetroPlantilla.COLUMNAS               → los encabezados, en orden
- *   MetroPlantilla.hojas()                → [{ nombre, filas }] para TablaExcel.bajar
- *   MetroPlantilla.leerFilas(filas, max)  → { personas: [...], errores: ["Fila 3: …"] }
+ *   MetroPlantilla.hojas(max)             → [{ nombre, filas, listas }] para TablaExcel.bajar
+ *   MetroPlantilla.leerFilas(filas, max)  → { delegado, personas: [...], errores: ["Fila 3: …"] }
+ *
+ * Desde el 5/12/2026 (pedido del dueño) se elige en vez de escribir: Rol,
+ * Sexo, Torneo clásico, Blitz y Hospedaje son listas desplegables, y el Blitz
+ * ya viene en «No» (se cambia si lo juega). La primera fila es la del
+ * DELEGADO, obligatoria: al subir la hoja, la página pregunta si además juega,
+ * entrena o arbitra. Una fila sin nombre, apellidos, ID FIDE, fecha ni
+ * documento no es nadie (solo trae lo que la plantilla puso de fábrica) y se
+ * salta. `delegado` es la fila del delegado (o null) y no va en `personas`.
  * Cada persona: { fila, rol, nombre, apellidos, fide_id, nacimiento (AAAA-MM-DD),
  * sexo ("f"/"m"), clasico ("A"/"B"/"U14"/"" = ninguno, o undefined), blitz,
  * documento, correo, telefono, hospedaje } (lo que la hoja no dice, undefined). */
@@ -24,23 +32,39 @@
     telefono: "telefono", celular: "telefono", hospedaje: "hospedaje" };
   const norm = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   const ROLES = { jugador: "jugador", jugadora: "jugador", entrenador: "entrenador", entrenadora: "entrenador", arbitro: "arbitro", arbitra: "arbitro",
-    acompanante: "acompanante", acompanantes: "acompanante" };
+    acompanante: "acompanante", acompanantes: "acompanante", delegado: "delegado", delegada: "delegado", encargado: "delegado", encargada: "delegado" };
+  // Lo que se elige en cada lista (las columnas cuentan desde 0, como COLUMNAS).
+  const LISTAS = [
+    { columna: 0, valores: ["Delegado", "Jugador", "Entrenador", "Árbitro", "Acompañante"] },
+    { columna: 5, valores: ["Mujer", "Hombre"] },
+    { columna: 6, valores: ["A", "B", "U14", "Ninguno"] },
+    { columna: 7, valores: ["Sí", "No"] },
+    { columna: 11, valores: ["Sí", "No"] },
+  ];
+  const FILAS_PLANTILLA = 80;   // R.MAX_GRUPO: el delegado y 79 personas más
   const SI = new Set(["si", "s", "x", "1", "true", "verdadero", "yes"]), NO = new Set(["no", "n", "0", "false", "falso"]);
 
-  function hojas() {
+  function hojas(max) {
+    const n = Math.max(2, Number(max) || FILAS_PLANTILLA);
+    const vacia = (rol, blitz) => COLUMNAS.map((_, i) => (i === 0 ? rol : i === 7 ? blitz : ""));
+    // La fila 2 es la del delegado; las demás ya traen «Jugador» y el Blitz en «No».
+    const filas = [COLUMNAS, vacia("Delegado", "No")];
+    for (let i = 2; i < n; i++) filas.push(vacia("Jugador", "No"));
     return [
-      { nombre: "Personas", filas: [COLUMNAS] },
+      { nombre: "Personas", filas, listas: LISTAS.map((l) => Object.assign({ desde: 2, hasta: n }, l)) },
       { nombre: "Cómo llenarla", filas: [["Columna", "Qué va"],
-        ["Rol", "Jugador, Entrenador, Árbitro o Acompañante (vacío: Jugador). El delegado no va aquí: se llena en el formulario."],
+        ["La primera fila", "Es la del DELEGADO o encargado del grupo, y es obligatoria: su nombre, apellidos, teléfono y correo (es el contacto del grupo y, en una emergencia, a quien se llama). Al subir la hoja se pregunta si además juega, entrena o arbitra."],
+        ["Rol", "Se elige de la lista: Jugador, Entrenador, Árbitro o Acompañante. Ya viene en Jugador."],
         ["Nombre y Apellidos", "Como en el documento de identidad. Obligatorios."],
-        ["ID FIDE", "El número, si tiene (con él se cargan el nombre y el Elo). Si no, se busca por el nombre."],
+        ["ID FIDE", "El número, si tiene (con él se cargan el nombre y el Elo, y al subir la hoja se revisa que sea de esa persona). Si no, se busca por el nombre."],
         ["Fecha de nacimiento", "DD/MM/AAAA, por ejemplo 07/03/2012."],
-        ["Sexo", "F o M."],
-        ["Torneo clásico", "A, B, U14 o Ninguno (solo jugadores)."],
-        ["Blitz", "Sí o No (solo jugadores)."],
+        ["Sexo", "Se elige de la lista: Mujer u Hombre."],
+        ["Torneo clásico", "Se elige de la lista: A, B, U14 o Ninguno (solo jugadores). Al subir la hoja se revisa que le corresponda por su Elo y su edad."],
+        ["Blitz", "Viene en No: cámbialo a Sí si lo juega (solo jugadores)."],
         ["Número de documento", "Cédula, DIMEX o pasaporte. A quien viene de otro país en el grupo no se le pide."],
-        ["Correo y Teléfono", "Opcionales: el delegado es el contacto del grupo."],
-        ["Hospedaje", "Sí o No (vacío: lo mismo que el delegado)."],
+        ["Correo y Teléfono", "Obligatorios para el delegado; opcionales para los demás: el delegado es el contacto del grupo."],
+        ["Hospedaje", "Se elige de la lista: Sí o No (vacío: lo mismo que el delegado)."],
+        ["Al subirla", "Se revisa a cada persona: que el ID FIDE sea suyo, que el torneo le corresponda y, si juega por Costa Rica, si tiene la licencia de la FCA (sin ella se suma la licencia de un torneo, ₡5 000)."],
         ["La foto", "No va en la hoja: se agrega en la tarjeta de cada persona después de subirla."]] },
     ];
   }
@@ -67,14 +91,17 @@
 
   function leerFilas(filas, max) {
     const errores = [], personas = [];
-    if (!Array.isArray(filas) || !filas.length) return { personas, errores: ["La hoja está vacía: baja la plantilla y llénala."] };
+    let delegado = null;
+    if (!Array.isArray(filas) || !filas.length) return { delegado, personas, errores: ["La hoja está vacía: baja la plantilla y llénala."] };
     const enc = filas[0].map((x) => CLAVE[norm(x)] || null);
-    if (!enc.includes("nombre") || !enc.includes("apellidos")) return { personas, errores: ["La hoja no tiene las columnas «Nombre» y «Apellidos»: usa la plantilla."] };
+    if (!enc.includes("nombre") || !enc.includes("apellidos")) return { delegado, personas, errores: ["La hoja no tiene las columnas «Nombre» y «Apellidos»: usa la plantilla."] };
     for (let i = 1; i < filas.length; i++) {
       const fila = filas[i] || [];
       if (fila.every((x) => !String(x == null ? "" : x).trim())) continue;
       const n = i + 1, malo = [];
       const val = (clave) => { const j = enc.indexOf(clave); return j < 0 ? "" : String(fila[j] == null ? "" : fila[j]).trim(); };
+      // Solo lo que la plantilla trae de fábrica (el rol, el Blitz en «No»): no es nadie.
+      if (!["nombre", "apellidos", "fide_id", "nacimiento", "documento"].some((x) => val(x))) continue;
       const p = { fila: n };
       const rol = norm(val("rol"));
       p.rol = rol ? ROLES[rol.replace(/[^a-z]/g, "")] : "jugador";
@@ -94,15 +121,20 @@
       const ho = norm(val("hospedaje"));
       if (ho) { p.hospedaje = SI.has(ho) ? true : NO.has(ho) ? false : undefined; if (p.hospedaje === undefined) malo.push("el hospedaje «" + val("hospedaje") + "» no se entiende (Sí o No)"); }
       ["documento", "correo", "telefono"].forEach((k) => { const x = val(k); if (x) p[k] = x; });
+      // El delegado es el contacto del grupo: su teléfono y su correo no son opcionales.
+      if (p.rol === "delegado" && (!p.telefono || !p.correo)) malo.push("al delegado le " + (!p.telefono && !p.correo ? "faltan el teléfono y el correo" : !p.telefono ? "falta el teléfono" : "falta el correo"));
       if (malo.length) errores.push("Fila " + n + (p.nombre || p.apellidos ? " (" + [p.nombre, p.apellidos].filter(Boolean).join(" ") + ")" : "") + ": " + malo.join("; ") + ".");
-      if (p.nombre || p.apellidos) personas.push(p);
+      if (!(p.nombre || p.apellidos)) continue;
+      if (p.rol !== "delegado") personas.push(p);
+      else if (!delegado) delegado = p;
+      else errores.push("La fila " + n + " también dice «Delegado»: el grupo lleva uno solo (el de la fila " + delegado.fila + "). Esa fila no se carga.");
     }
     if (max && personas.length > max) { errores.push("La hoja trae " + personas.length + " personas y un grupo lleva hasta " + max + ": se cargan las primeras " + max + "."); personas.length = max; }
-    if (!personas.length && !errores.length) errores.push("La hoja no trae ninguna persona: llena una fila por persona debajo de los encabezados.");
-    return { personas, errores };
+    if (!personas.length && !delegado && !errores.length) errores.push("La hoja no trae ninguna persona: llena una fila por persona debajo de los encabezados.");
+    return { delegado, personas, errores };
   }
 
-  const api = { COLUMNAS, hojas, leerFilas, fecha };
+  const api = { COLUMNAS, LISTAS, hojas, leerFilas, fecha };
   if (typeof window !== "undefined") window.MetroPlantilla = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

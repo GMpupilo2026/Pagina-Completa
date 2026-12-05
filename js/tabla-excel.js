@@ -18,6 +18,7 @@
  *
  *   TablaExcel.armar(hojas) → Uint8Array con el .xlsx
  *       hojas = [{ nombre, filas: [[celda, …], …] }]  (la fila 0 es el encabezado)
+ *       y, si se quiere, listas: [{ columna, desde, hasta, valores }] para elegir en vez de escribir
  *   TablaExcel.bajar(nombreArchivo, hojas) → lo arma y lo baja
  *   TablaExcel.numero(texto) → el número, o null si el texto no es un número
  */
@@ -90,7 +91,24 @@
     return s;
   }
 
-  function hoja(filas) {
+  /* `listas`: [{ columna: 5, desde: 2, hasta: 81, valores: ["Mujer", "Hombre"] }]
+     (la columna contada desde 0, las filas como en Excel): esas celdas se
+     llenan eligiendo de una lista y Excel no deja escribir otra cosa (pedido
+     del dueño, 5/12/2026: que en la plantilla del Metropolitano se elija en
+     vez de escribir). La lista va en la fórmula, separada por comas: así la
+     escribe el archivo en cualquier idioma de Excel, y no puede pasar de 255
+     caracteres. */
+  function validaciones(listas) {
+    if (!listas || !listas.length) return "";
+    return '<dataValidations count="' + listas.length + '">' + listas.map((l) => {
+      const rango = columna(l.columna) + l.desde + ":" + columna(l.columna) + l.hasta;
+      return '<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Elige de la lista" error="'
+        + xml("Elige una de las opciones: " + l.valores.join(", ") + ".") + '" sqref="' + rango + '"><formula1>'
+        + xml('"' + l.valores.join(",") + '"') + "</formula1></dataValidation>";
+    }).join("") + "</dataValidations>";
+  }
+
+  function hoja(filas, listas) {
     const ancho = filas.reduce((a, f) => Math.max(a, f.length), 0);
     const largo = (x) => String(x == null ? "" : (typeof x === "object" && "texto" in x ? x.texto : x)).length;
     const largos = Array.from({ length: ancho }, (_, c) => Math.min(60, Math.max(6, ...filas.map((f) => largo(f[c]) + 2))));
@@ -113,7 +131,7 @@
       });
       s += "</row>";
     });
-    return s + "</sheetData></worksheet>";
+    return s + "</sheetData>" + validaciones(listas) + "</worksheet>";
   }
 
   function nombreHoja(n, i, usados) {
@@ -148,7 +166,7 @@
         + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
         + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
         + "</styleSheet>" },
-      ...hojas.map((h, i) => ({ nombre: "xl/worksheets/sheet" + (i + 1) + ".xml", texto: hoja(h.filas || []) })),
+      ...hojas.map((h, i) => ({ nombre: "xl/worksheets/sheet" + (i + 1) + ".xml", texto: hoja(h.filas || [], h.listas) })),
     ];
     return zip(partes);
   }

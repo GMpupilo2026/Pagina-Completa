@@ -2094,6 +2094,47 @@ Tres arreglos:
 `verificar-metropolitano-plantilla.js` (sin navegador) arma un .xlsx con
 estilos mezclados y una celda vacía con estilo; sin el arreglo fallan 6 de 8.
 
+#### La hoja para elegir, el delegado y la revisión al cargarla (5/12/2026)
+
+Pedido del dueño: que en el Excel no se escriba sino que se elija (sexo,
+torneo, blitz «No» por defecto), que al cargarlo se revise a cada persona (el
+ID FIDE es de ese nombre, el Elo o la edad le permiten el torneo, la licencia
+de la FCA de quien juega por Costa Rica), que en un grupo no se pidan datos de
+emergencia, y un delegado obligatorio en la hoja al que, al cargarla, se le
+pregunta si además juega, entrena o arbitra.
+
+- **Listas desplegables**: `TablaExcel` escribe `<dataValidations>` con
+  `listas` (`MetroPlantilla.LISTAS`: Rol, Sexo «Mujer/Hombre», Torneo clásico
+  «A/B/U14/Ninguno», Blitz y Hospedaje «Sí/No»). La lista va en la fórmula,
+  separada por comas, que es como la guarda el archivo en cualquier idioma de
+  Excel. La plantilla trae 80 filas (`MAX_GRUPO`): la 2 dice «Delegado», las
+  demás «Jugador», y todas el Blitz en «No». **Una fila sin nombre, apellidos,
+  ID FIDE, fecha ni documento se salta**: si no, cada fila de fábrica («Jugador»,
+  «No») sería una persona sin nombre.
+- **El delegado**: `leerFilas` lo devuelve aparte (`delegado`), con teléfono
+  y correo obligatorios. Al armar un grupo, sin su fila no se carga nada; con
+  ella, `Avisos.formulario` pregunta qué más hace (sugiere «También juega» si
+  su fila trae torneos) y se llena su tarjeta. Al agregar a un grupo ya
+  enviado (`AGREGAR`), su fila no se usa y se dice.
+- **La revisión**: `yo.llenarDesde()` devuelve una promesa que espera la
+  búsqueda en FIDE (`buscarId`, o por el nombre sin la espera de escribir) y
+  la consulta de la licencia (`LIC_PEDIDO`), con tope de tiempo, y contesta
+  `yo.revisar()`: el nombre de FIDE debe traer el primer nombre y el primer
+  apellido de la hoja; el torneo pedido se compara con `R.elegibles` y se dice
+  la razón (su Elo o su año); la licencia, con las mismas reglas que el total.
+  `#plantilla-revision` pone primero a quien tiene algo que revisar (⚠, en
+  rojo y escrito) y pliega a los demás, y suma las licencias que se cobran.
+  Cada pedazo de una línea va en su propio texto para que el inglés y el
+  francés lo traduzcan con sus patrones.
+- **La emergencia en un grupo es siempre el delegado**, también la del
+  delegado mismo: `[data-emer-delegado]` a todos y `emergencia` con su nombre
+  y su teléfono.
+
+`verificar-metropolitano-plantilla.js` (sin navegador) prueba las listas, las
+filas de fábrica y el delegado (se quitaron las listas a propósito, y saltó);
+`verificar-metropolitano.js` sube una hoja sin delegado, otra con él, contesta
+la pregunta y lee la revisión.
+
 #### Dónde se queda la gente (29/11/2026)
 
 Pedido del dueño: contar en qué paso se abandona el formulario, sin datos
