@@ -288,8 +288,9 @@ const FILAS_FIDE = [
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
       // La lista de FIDE de la base: sin cargar (periodo null, se busca en FIDE), salvo con `listaLocal`.
+      // Como public.fide_buscar: cada palabra de 3 letras o más tiene que estar en el nombre («Ana» no es «Andrea»).
       await p.route("**/rest/v1/rpc/fide_buscar", (r) => { const q = JSON.parse(r.request().postData()).p_q; (anotado.local = anotado.local || []).push(q);
-        const filas = !listaLocal ? [] : /^\d+$/.test(q) ? FILAS_FIDE.filter((f) => f.fideId === q) : FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim()));
+        const filas = !listaLocal ? [] : /^\d+$/.test(q) ? FILAS_FIDE.filter((f) => f.fideId === q) : FILAS_FIDE.filter((f) => q.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3).every((w) => f.nombre.toLowerCase().includes(w)));
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ periodo: listaLocal ? "2026-12" : null, filas, hayMas: false }) }); });
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
         // Con `fideMudo`, FIDE no contesta (502) y la lista nacional sí.
