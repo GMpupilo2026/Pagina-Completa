@@ -2640,7 +2640,9 @@ fuerza"» en `cursos-y-material.md`.
 
 **Al tocarlo, correr `node herramientas/verificar-todo.js clase-ronda
 mide-tu-fuerza-examen`.** El doble de la clase contesta `puede_bajar` con lo
-que la prueba deja en `window.__puedeBajar`. Se rompió a propósito haciendo
+que la semilla trae en `puede_bajar` (el mismo que usa Formación Ajedrez: una
+segunda respuesta a `puede_bajar` en el doble pisó a esa y rompió
+`verificar-clase-formacion.js`). Se rompió a propósito haciendo
 que la ronda no usara la clave del libro: saltaron la calificación, la tabla y
 la hoja de cálculo.
 

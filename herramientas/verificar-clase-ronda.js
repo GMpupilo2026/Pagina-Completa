@@ -142,8 +142,8 @@ async function pruebaRonda(browser) {
 
 async function pruebaMtf(browser) {
   console.log("\n=== Un test de «Mide tu fuerza» en la clase ===");
-  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, { game_state: [fila()] });
-  await page.evaluate(() => { window.__puedeBajar = ["mide-tu-fuerza", "mide-tu-fuerza-7"]; activateTeacherTab("preguntar"); document.getElementById("ronda-caja").open = true; });
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, { game_state: [fila()], puede_bajar: ["mide-tu-fuerza", "mide-tu-fuerza-7"] });
+  await page.evaluate(() => { activateTeacherTab("preguntar"); document.getElementById("ronda-caja").open = true; });
   await page.getByRole("button", { name: "Elegir el test" }).click();
   await page.waitForFunction(() => document.getElementById("mtf-clase-elegir").checkVisibility(), null, { timeout: 15000 });
   igual("solo los volúmenes que puede bajar, y solo tests enteros", await page.$$eval("#mtf-clase-test optgroup", (gs) => gs.map((g) => g.label + ": " + g.children.length)),

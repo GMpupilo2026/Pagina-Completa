@@ -422,9 +422,6 @@ window.__deletes = [];
       /* El enlace para invitados, como en la base: uno vigente por profe;
          cambiarlo o apagarlo borra a sus invitados; sacar a uno lo bloquea. */
       const objeto = (d) => ({ then(res, rej) { return Promise.resolve({ data: d, error: null }).then(res, rej); } });
-      /* El candado del material, como en la base: solo lo que la prueba
-         deja en window.__puedeBajar (por defecto, nada). */
-      if (n === "puede_bajar") return objeto((window.__puedeBajar || []).includes(args.p_producto));
       if (n === "clase_enlace_obtener" || n === "clase_enlace_apagar") {
         if (n === "clase_enlace_apagar" || args.p_nuevo) {
           TABLAS.clase_enlaces.forEach((e) => { if (!e.apagado_at) e.apagado_at = new Date().toISOString(); });
