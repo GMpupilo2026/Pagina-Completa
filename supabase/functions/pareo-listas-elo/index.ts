@@ -54,11 +54,13 @@ function ipDe(req: Request): string | null {
   return ip?.trim() || null;
 }
 
-async function traer(url: string, cabeceras: Record<string, string>): Promise<string | null> {
+// `espera`: FIDE, 8 s (5/12/2026). Cuando FIDE no le contesta a una región se queda callado, y
+// el navegador prueba la siguiente (js/pareo/elo-nacional.js): mejor fallar pronto que a los 15 s.
+async function traer(url: string, cabeceras: Record<string, string>, espera = 15_000): Promise<string | null> {
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": "AjedrezIntegral/1.0 (+https://ajedrez-integral.com)", ...cabeceras },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(espera),
     });
     if (!res.ok) return null;
     return await res.text();
@@ -93,7 +95,7 @@ Deno.serve(async (req) => {
   if (lista === "fide") {
     const html = await traer(`${FIDE}?search=${encodeURIComponent(q)}&simple=1`, {
       "Accept": "text/html", "X-Requested-With": "XMLHttpRequest", "Referer": "https://ratings.fide.com/",
-    });
+    }, 8_000);
     if (html === null) return json({ ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }, 502);
     ({ filas, total, periodo } = leerBusquedaFide(html));
   } else {

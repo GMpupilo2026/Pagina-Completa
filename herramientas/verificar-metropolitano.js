@@ -271,6 +271,8 @@ const FILAS_FIDE = [
     // Una «foto» de prueba: un PNG liso de un color que no está en el gafete.
     const FOTO = path.join(require("os").tmpdir(), "metropolitano-foto-prueba.png");
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
+    let fideMudo = false;   // FIDE no contesta (la prueba de la lista nacional)
+    let listaLocal = false; // la base tiene la lista de FIDE del mes (public.fide_buscar)
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
@@ -285,7 +287,14 @@ const FILAS_FIDE = [
       await p.route("**/rest/v1/rpc/metropolitano_hospedaje_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(hospedaje || { limite: false }) }));
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
+      // La lista de FIDE de la base: sin cargar (periodo null, se busca en FIDE), salvo con `listaLocal`.
+      // Como public.fide_buscar: cada palabra de 3 letras o más tiene que estar en el nombre («Ana» no es «Andrea»).
+      await p.route("**/rest/v1/rpc/fide_buscar", (r) => { const q = JSON.parse(r.request().postData()).p_q; (anotado.local = anotado.local || []).push(q);
+        const filas = !listaLocal ? [] : /^\d+$/.test(q) ? FILAS_FIDE.filter((f) => f.fideId === q) : FILAS_FIDE.filter((f) => q.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3).every((w) => f.nombre.toLowerCase().includes(w)));
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ periodo: listaLocal ? "2026-12" : null, filas, hayMas: false }) }); });
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
+        // Con `fideMudo`, FIDE no contesta (502) y la lista nacional sí.
+        if (fideMudo && JSON.parse(r.request().postData()).lista === "fide") return r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }) });
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
       // La licencia de la FCA (fca_licencia_estado, la lista que guarda la base): Sofía y Luis (IM) sin la licencia activa; los demás, con ella.
@@ -346,7 +355,7 @@ const FILAS_FIDE = [
     igual("y solo acepta el número", await t1.locator("[data-buscar]").inputValue(), "6400000");
     await t1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     igual("se busca en la lista de FIDE con el número", anotado.buscado[0], { lista: "fide", q: "6400000" });
-    cierto("y en la región donde FIDE contesta (us-west-1)", anotado.urls.every((u) => /[?&]forceFunctionRegion=us-west-1(&|$)/.test(u)), anotado.urls);
+    cierto("y primero en la región donde FIDE contestó la última medición (us-west-2)", /[?&]forceFunctionRegion=us-west-2(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
     igual("el nombre y los apellidos se llenan con los de FIDE", [await t1.locator('[data-c="nombre"]').inputValue(), await t1.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
     await t1.locator('[data-c="nombre"]').pressSequentially("X");
     cierto("y no se pueden cambiar", (await t1.locator('[data-c="nombre"]').inputValue()) === "Ana" && await t1.locator('[data-c="apellidos"]').evaluate((x) => x.readOnly)
@@ -969,7 +978,8 @@ const FILAS_FIDE = [
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
-    await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    // Con su ID FIDE, a la jugadora del grupo no se le pide documento (5/12/2026): no se escribe.
+    await llenar(j, { nacimiento: "1990-07-07", sexo: "f" });
     // Menor en un grupo: el responsable es el delegado o encargado, no se le pide (5/12/2026).
     await llenar(j, { nacimiento: "2010-07-07" });
     cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja lo dice y no lleva asteriscos)", await j.locator("[data-caja-responsable]").isVisible()
@@ -1008,7 +1018,7 @@ const FILAS_FIDE = [
     await g.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const ge = g.anotado.enviado;
     cierto("se manda el grupo entero en un envío, con su delegado primero", ge && ge.modo === "grupo" && ge.delegacion === "Club Ajedrez Heredia" && ge.personas.length === 3
-      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
+      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099" && ge.personas[1].documento === "" && ge.personas[1].documento_tipo === ""
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
     cierto("la emergencia del delegado es él mismo", ge && ge.personas[0].emergencia && ge.personas[0].emergencia.nombre === "Carlos Rojas Vega"
@@ -1164,7 +1174,7 @@ const FILAS_FIDE = [
     await a0.locator('[data-c="nombre"]').fill("Andrea");
     await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
     await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f" });   // con ID FIDE en un grupo: sin documento
     await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
     await a0.locator('input[name$="-clasico"][value="B"]').check();
     await a0.locator("[data-foto]").setInputFiles(FOTO);
@@ -1208,66 +1218,6 @@ const FILAS_FIDE = [
       && Object.keys(emb0[0]).sort().join() === "p_idioma,p_modo,p_paso,p_sesion" && emb.anotado.embudo.length === 2 && emb.anotado.embudo[1].p_sesion === emb0[0].p_sesion, emb.anotado.embudo);
     await ctxE.close();
 
-    // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
-    console.log("   El grupo desde Excel");
-    const ex2 = await abrir(null, "?todo=1");
-    await ex2.p.check('input[name="modo"][value="grupo"]');
-    const [plant] = await Promise.all([ex2.p.waitForEvent("download", { timeout: 15000 }), ex2.p.click("#bajar-plantilla")]);
-    const zipPl = fs.readFileSync(await plant.path());
-    cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
-      && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
-    // Se elige en vez de escribir, y la primera fila es la del delegado (pedido del dueño, 5/12/2026).
-    cierto("la plantilla trae las listas para elegir (sexo, torneo, blitz) y la fila del delegado", /<dataValidations count="5">/.test(zipPl.toString("utf8"))
-      && /&quot;Mujer,Hombre&quot;/.test(zipPl.toString("utf8")) && /&quot;A,B,U14,Ninguno&quot;/.test(zipPl.toString("utf8")) && />Delegado</.test(zipPl.toString("utf8")));
-    const ENC = "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n";
-    const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
-    // Sin la fila del delegado no se carga nada: es obligatoria.
-    fs.writeFileSync(CSV, ENC + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\n");
-    await ex2.p.setInputFiles("#subir-plantilla", CSV);
-    await ex2.p.waitForFunction(() => /Falta la fila del delegado/.test(document.getElementById("plantilla-estado").textContent), null, { timeout: 8000 });
-    igual("sin la fila del delegado, no carga a nadie y lo dice", await ex2.p.locator("#personas > section").count(), 1);
-    fs.writeFileSync(CSV, ENC + "Delegado;Carlos;Rojas Vega;;;Hombre;;No;4-0123-0456;carlos@ejemplo.com;+506 7000 0000;\n"
-      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n"
-      + "Jugador;Sofia;Vargas Mena;6400777;01/01/1995;Mujer;A;No;;;;\nJugador;Rosa;Brenes;6400099;07/07/1991;Mujer;U14;No;;;;\nJugador;;;;;;;No;;;;\n");
-    await ex2.p.setInputFiles("#subir-plantilla", CSV);
-    const dlgDel = ex2.p.locator('dialog[data-avisos="formulario"][open]');
-    await dlgDel.waitFor({ timeout: 8000 });
-    cierto("al subirla pregunta qué hace el delegado de la hoja (sin torneos: «Solo es el delegado»)", /Carlos Rojas Vega/.test(await dlgDel.textContent())
-      && (await dlgDel.locator("select").inputValue()) === "delegado");
-    await dlgDel.locator("select").selectOption("entrenador");
-    await dlgDel.locator("[data-avisos-aceptar]").click();
-    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 6, null, { timeout: 8000 });
-    cierto("el delegado se llena con su fila y con lo que se contestó; la fila vacía (solo el «No» de fábrica) no es nadie",
-      (await tarjeta(ex2.p, 0).locator("[data-rol]").inputValue()) === "entrenador" && (await tarjeta(ex2.p, 0).locator('[data-c="nombre"]').inputValue()) === "Carlos"
-      && (await tarjeta(ex2.p, 0).locator('[data-c="telefono"]').inputValue()) === "+506 7000 0000");
-    const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
-    await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
-    cierto("la hoja arma una tarjeta por persona: con su ID FIDE la carga de FIDE, con su rol, su documento y sus torneos",
-      (await xl1.locator("[data-rol]").inputValue()) === "jugador" && /Mora Solis, Ana/.test(await xl1.locator("[data-elegido]").textContent())
-      && await xl1.locator('input[name$="-clasico"][value="A"]').isChecked() && await xl1.locator("[data-blitz]").isChecked()
-      && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
-      && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
-      [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
-    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 5 personas/.test(await ex2.p.textContent("#plantilla-estado"))
-      && /Fila 5 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
-    // La revisión de cada persona: su ID FIDE, si el torneo le corresponde y su licencia de la FCA.
-    await ex2.p.waitForFunction(() => /Personas revisadas: 6\./.test((document.getElementById("plantilla-revision") || {}).textContent || ""), null, { timeout: 15000 });
-    const rev = (await ex2.p.textContent("#plantilla-revision")).replace(/\s+/g, " ");
-    cierto("la revisión confirma lo que está bien: el ID FIDE de esa persona, el torneo que le corresponde y la licencia",
-      /✓ ID FIDE 6400000: Mora Solis, Ana\./.test(rev) && /✓ Metropolitano A: le corresponde\./.test(rev) && /✓ Licencia de la FCA activa\./.test(rev), rev);
-    cierto("dice cuándo el ID FIDE es de otra persona", /⚠ El ID FIDE 6400099 es de «Mora Solis, Andrea» en FIDE, no de «Rosa Brenes»: revisa el número\./.test(rev)
-      && /⚠ En FIDE aparece nacido en 1990; la hoja dice 07\/07\/1991\./.test(rev), rev);
-    cierto("dice cuándo el torneo no le corresponde, y por qué (su edad o su Elo)",
-      /⚠ Pidió el Metropolitano U14, pero no le corresponde: nació en 1991 y el U14 es para nacidos desde 2012\. Quedó sin torneo clásico/.test(rev)
-      && /⚠ Pidió el Metropolitano A, pero no le corresponde: no tiene Elo FIDE estándar y el A pide 1900 o más\./.test(rev), rev);
-    cierto("y suma las licencias de la FCA: la de quien no la tiene activa y la de quien no tiene ID FIDE", /⚠ Sin la licencia de la FCA activa: se suma la licencia de un torneo/.test(rev)
-      && /⚠ Sin ID FIDE no se puede comprobar la licencia de la FCA/.test(rev) && /Licencias de la FCA que se suman al total: 2 ×/.test(rev), rev);
-    cierto("lo que hay que revisar va primero, en rojo y con ⚠ escrito; lo que está bien, plegado",
-      await ex2.p.locator("#plantilla-revision > ul p.text-red-700").first().isVisible() && (await ex2.p.locator("#plantilla-revision details").count()) === 1);
-    igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
-    await ex2.p.close();
-
     // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
     // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
     const ex = await abrir(null, "?todo=1");
@@ -1289,7 +1239,48 @@ const FILAS_FIDE = [
       && faltasEx.some((x) => /^1..*documento/.test(x)), faltasEx);
     await exJ.locator('input[name$="-origen"][value="cr"]').check();
     cierto("si resulta que es de Costa Rica, vuelven a pedirse", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="correo"]') && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    // Con su ID FIDE, el jugador del grupo no da nacionalidad ni documento: lo identifica FIDE (pedido del dueño, 5/12/2026).
+    await exJ.locator('[data-c="nombre"]').fill("Ana");
+    await exJ.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await exJ.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("con el ID FIDE elegido, al jugador del grupo no se le piden nacionalidad ni documento, y se le dice por qué",
+      !(await seVe(exJ, '[data-c="nacionalidad"]')) && !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]'))
+      && await exJ.locator("[data-nota-fide-grupo]").isVisible());
+    cierto("al delegado, sí", await seVe(exD, '[data-c="documento"]') && !(await exD.locator("[data-nota-fide-grupo]").isVisible()));
+    await ex.p.click("#revisar");
+    const faltasFide = await ex.p.locator("#errores-lista li").allTextContents();
+    cierto("y al revisar no se le reclaman", !faltasFide.some((x) => /^2..*(documento|nacionalidad)/.test(x)), faltasFide);
+    await exJ.locator('input[name$="-fide"][value="no"]').check();
+    cierto("si no tiene ID FIDE, vuelven a pedirse (la FCA necesita su cédula para tramitarlo)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="nacionalidad"]')
+      && !(await exJ.locator("[data-nota-fide-grupo]").isVisible()));
     await ex.p.close();
+
+    // Si FIDE no contesta, se busca en la lista nacional de Costa Rica y se dice (pedido del dueño, 5/12/2026).
+    fideMudo = true;
+    const mu = await abrir(null, "?todo=1");
+    const muT = tarjeta(mu.p, 0);
+    await muT.locator('[data-c="nombre"]').fill("Ana");
+    await muT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await muT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 15000 });
+    cierto("con FIDE callado, el ID FIDE sale de la lista nacional y la tarjeta dice de dónde",
+      mu.anotado.buscado.map((b) => b.lista).join() === "fide,fide,nacional" && /Elegido: WCM Mora Solis, Ana/.test(await muT.locator("[data-elegido]").textContent())
+      && /lista nacional de Costa Rica/.test(await muT.locator("[data-nota-respaldo]").textContent()), mu.anotado.buscado);
+    igual("sin errores con FIDE callado", mu.anotado.errores, []);
+    fideMudo = false;
+    await mu.p.close();
+
+    // Con la lista de FIDE del mes en la base, se busca ahí y no se espera a FIDE (pedido del dueño, 5/12/2026).
+    listaLocal = true; fideMudo = true;
+    const lo = await abrir(null, "?todo=1");
+    const loT = tarjeta(lo.p, 0);
+    await loT.locator('[data-c="nombre"]').fill("Ana");
+    await loT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await loT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("con la lista de FIDE en la base, el ID sale de ahí sin preguntarle a FIDE, y sin la nota de la lista nacional",
+      lo.anotado.buscado.length === 0 && (lo.anotado.local || []).length > 0 && /Elegido: WCM Mora Solis, Ana/.test(await loT.locator("[data-elegido]").textContent())
+      && (await loT.locator("[data-nota-respaldo]").count()) === 0, [lo.anotado.buscado, lo.anotado.local]);
+    listaLocal = false; fideMudo = false;
+    await lo.p.close();
 
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");

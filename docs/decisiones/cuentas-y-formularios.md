@@ -2047,6 +2047,8 @@ propósito el `agregar_a` y el correo al delegado, y saltaron.
 
 #### El grupo desde una hoja de Excel (29/11/2026)
 
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
 Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
 llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
 cada uno en FIDE.
@@ -2096,6 +2098,8 @@ estilos mezclados y una celda vacía con estilo; sin el arreglo fallan 6 de 8.
 
 #### La hoja para elegir, el delegado y la revisión al cargarla (5/12/2026)
 
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
 Pedido del dueño: que en el Excel no se escriba sino que se elija (sexo,
 torneo, blitz «No» por defecto), que al cargarlo se revise a cada persona (el
 ID FIDE es de ese nombre, el Elo o la edad le permiten el torneo, la licencia
@@ -2130,10 +2134,50 @@ pregunta si además juega, entrena o arbitra.
   delegado mismo: `[data-emer-delegado]` a todos y `emergencia` con su nombre
   y su teléfono.
 
-`verificar-metropolitano-plantilla.js` (sin navegador) prueba las listas, las
+`verificar-metropolitano-plantilla.js` (hoy `verificar-reporte-excel.js`, sin navegador) probaba las listas, las
 filas de fábrica y el delegado (se quitaron las listas a propósito, y saltó);
 `verificar-metropolitano.js` sube una hoja sin delegado, otra con él, contesta
 la pregunta y lee la revisión.
+
+#### Se quitó la carga desde Excel (5/12/2026)
+
+El mismo día de la hoja para elegir, el dueño pidió: «no funcionó el cargar el
+excel, mejor eliminar esa opción». Lo que no funcionaba no era la hoja: FIDE
+había dejado de contestarle a la región fija del buscador (ver «El buscador de
+FIDE prueba varias regiones» en juegos-y-torneos.md), así que cada fila salía
+sin ID FIDE y la revisión llena de avisos. Igual se quitó, como pidió:
+
+- Fuera la caja «¿Son muchas personas?», `js/metropolitano-plantilla.js`,
+  `yo.llenarDesde`, `yo.revisar`, `buscarId`, `LIC_PEDIDO`, `clasicoHoja`,
+  `pintarRevision` y sus traducciones, y la parte de `verificar-metropolitano.js`
+  que subía la hoja.
+- **Se quedan** el arreglo del lector (`js/reporte-excel.js`, que leía mal los
+  estilos y las celdas vacías: lo usan otras páginas) y las listas para elegir
+  de `js/tabla-excel.js`. Los prueba `verificar-reporte-excel.js` (antes
+  `verificar-metropolitano-plantilla.js`).
+- **Se queda** lo que no era de la hoja: la emergencia de un grupo es siempre
+  la del delegado, y el responsable de un menor es el delegado por omisión.
+
+#### El jugador de un grupo con ID FIDE: sin nacionalidad ni documento (5/12/2026)
+
+Pedido del dueño: «para el jugador en grupal, eliminar el tema de
+nacionalidad, documento de identidad, ya que son cosas que carga FIDE».
+
+- **Solo con el ID FIDE elegido** (`sinDocPorFide()`: grupo, no es el
+  delegado, rol jugador, `yo.elegido` y no marcó «No tiene ID FIDE»). Sin ID
+  FIDE se siguen pidiendo: la FCA necesita la cédula para tramitárselo.
+- Se esconden la nacionalidad, el tipo y el número de documento
+  (`[data-sin-doc-fide]`) y aparece `[data-nota-fide-grupo]`, que dice por
+  qué. La nacionalidad se manda igual: sale de la federación de FIDE al
+  elegirlo (`GafetesBanderas.FIDE` + `Intl.DisplayNames`, como ya pasaba).
+- `documento` y `documento_tipo` van vacíos. **`documento_tipo` tiene que ir
+  vacío**: con `cedula` la base revisa el largo de la cédula.
+- La base acepta lo mismo: `interno.metropolitano_persona()` ya no exige el
+  documento al jugador con `fide_id` que no es la primera persona del envío
+  (migración `20261205034551_metropolitano_jugador_grupo_sin_documento`). El
+  delegado y quien no juega siguen dando el suyo. En la página, la caja del
+  documento también la esconde `[data-contacto-propio]` (de otro país): queda
+  escondida si le toca por cualquiera de las dos reglas, sin que una pise a la otra.
 
 #### Dónde se queda la gente (29/11/2026)
 

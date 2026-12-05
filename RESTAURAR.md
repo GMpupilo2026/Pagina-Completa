@@ -199,6 +199,11 @@ chess-results desde la base con `herramientas/jdn-comites/cargar.sql` (los dos
 pasos están en su cabecera; la lista de torneos, en `torneos.txt` de la misma
 carpeta). Reemplaza la tabla entera.
 
+**La lista de FIDE** (`interno.fide_jugadores`, ~2 millones de jugadores) no hace
+falta guardarla: es la de FIDE. Si falta, se corre el flujo «Lista de FIDE» con
+«forzar» (`.github/workflows/fide-lista.yml`). Mientras tanto, las
+inscripciones buscan en FIDE como antes.
+
 ### 4. Las Edge Functions
 
 ```
