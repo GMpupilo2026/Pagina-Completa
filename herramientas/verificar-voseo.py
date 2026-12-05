@@ -120,6 +120,7 @@ moví saqué enroqué pensé equivoqué encerré
 analicé anoté apuré calculé cambié capturé cumplí debí entregué gané perdí quedé recibí relajé
 respeté sacrifiqué saludé sentí sufrí transformé usé cambiaré
 andré dupré vienés
+causé hébergé porté responsabilité utilisés
 ojalá
 quizá
 pococí sarapiquí sinaí poás tibás aserrí
