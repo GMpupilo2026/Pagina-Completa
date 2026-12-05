@@ -713,6 +713,7 @@
     yo.ponerProcedencia = (prov, cant) => { c("provincia").value = prov || ""; cantones(); c("canton").value = cant || ""; };
     yo.deAfuera = deAfuera;
     let sinResultadoPorNombre = false;
+    let variosPorNombre = false;   // la búsqueda por el nombre trajo a más de una persona (la revisión de la hoja lo dice)
     function bloquearNombre(si) {
       [c("nombre"), c("apellidos"), c("nacionalidad")].forEach((x) => { x.readOnly = si; x.classList.toggle("metro-bloqueado", si); });
       q("[data-nombre-bloqueado]").classList.toggle("hidden", !si);
@@ -780,6 +781,7 @@
         return;
       }
       if (desdeNombre && !r.filas.length) { sinResultadoPorNombre = true; recalcular(); }
+      if (desdeNombre) variosPorNombre = r.filas.length > 1;
       if (!r.filas.length) {
         est.textContent = desdeNombre
           ? "No aparece en FIDE con ese nombre y apellidos. Si tiene ID FIDE, búsquelo en el buscador de arriba por el primer apellido o por el número; si no tiene, marque «No tiene ID FIDE»."
@@ -863,17 +865,21 @@
     // Al escribir el nombre y los apellidos se busca solo en FIDE, como
     // «Apellidos, Nombre» (lo que mejor encuentra su buscador) y sin tildes.
     let esperaNombre = null;
-    const buscarPorNombre = () => {
+    // `ya` (true): sin esperar a que se deje de escribir, y devuelve la búsqueda
+    // para esperarla (la hoja de Excel revisa a cada persona al cargarla).
+    const buscarPorNombre = (ya) => {
       clearTimeout(esperaNombre);
       const rol = yo.rol();
-      if (yo.elegido || sinFide() || deAfuera() || (rol !== "jugador" && rol !== "entrenador" && rol !== "arbitro")) return;
+      if (yo.elegido || sinFide() || deAfuera() || (rol !== "jugador" && rol !== "entrenador" && rol !== "arbitro")) return Promise.resolve();
       sinResultadoPorNombre = false;
       const limpio = (x) => v(x).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z ,.'-]+/g, " ").replace(/\s+/g, " ").trim();
       const nom = limpio("nombre"), ape = limpio("apellidos");
-      if (nom.length < 2 || ape.length < 2) { q("[data-caja-nombre-fide]").classList.add("hidden"); return; }
+      if (nom.length < 2 || ape.length < 2) { q("[data-caja-nombre-fide]").classList.add("hidden"); return Promise.resolve(); }
       q("[data-caja-nombre-fide]").classList.remove("hidden");
       q("[data-estado-nombre]").textContent = "Buscando su ID FIDE…";
+      if (ya === true) return buscar(ape + ", " + nom, true);
       esperaNombre = setTimeout(() => buscar(ape + ", " + nom, true), 800);
+      return Promise.resolve();
     };
     c("nombre").addEventListener("input", buscarPorNombre);
     c("apellidos").addEventListener("input", buscarPorNombre);
@@ -887,14 +893,83 @@
       else q("[data-estado-fide]").textContent = "No hay ningún jugador con el ID FIDE " + id + " (el de la hoja de Excel): revisa el número y búscalo arriba.";
     }
     /* Llenar la tarjeta con una fila de la hoja de Excel (js/metropolitano-plantilla.js;
-       pedido del dueño, 29/11/2026). Lo que la hoja no trae queda como lo copió el delegado. */
+       pedido del dueño, 29/11/2026). Lo que la hoja no trae queda como lo copió el delegado.
+       Devuelve, cuando ya se buscó en FIDE y en la lista de licencias, la revisión de
+       esa persona (yo.revisar; pedido del dueño, 5/12/2026). */
     yo.llenarDesde = (d) => {
+      if (d.rol && roles.includes(d.rol)) selRol.value = d.rol;
       ["nombre", "apellidos", "nacimiento", "sexo", "documento", "correo", "telefono"].forEach((n) => { if (d[n] && c(n)) c(n).value = d[n]; });
       if (d.hospedaje !== undefined) { const r = el.querySelector('input[name="' + k + '-hosp"][value="' + (d.hospedaje ? "si" : "no") + '"]'); if (r) r.checked = true; }
       if (d.blitz !== undefined && q("[data-blitz]")) q("[data-blitz]").checked = d.blitz;
       if (d.clasico !== undefined) yo.clasicoHoja = d.clasico;
       recalcular();
-      if (d.fide_id) buscarId(d.fide_id); else buscarPorNombre();
+      // Con tope: una búsqueda que no contesta no deja la revisión esperando para siempre.
+      const tope = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+      const busqueda = d.fide_id ? buscarId(d.fide_id) : buscarPorNombre(true);
+      return tope(busqueda, 20000)
+        .then(() => tope(yo.elegido && !sinFide() ? LIC_PEDIDO.get(String(yo.elegido.fideId)) : null, 15000))
+        .then(() => { recalcular(); return yo.revisar(d); });
+    };
+
+    /* Lo que hay que revisar de una persona recién cargada de la hoja (pedido del
+       dueño, 5/12/2026): que el ID FIDE sea suyo, que el torneo le corresponda por su
+       Elo y su edad, y si juega por Costa Rica, su licencia de la FCA (sin ella se suma
+       la de un torneo). Cada línea es una lista de pedazos: cada pedazo va en su propio
+       texto, para que el idioma traduzca cada uno (js/inscripcion-metropolitano-en.js). */
+    const palabras = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(Boolean);
+    // El nombre de FIDE es de esta persona si trae su primer nombre y su primer apellido.
+    const mismoNombre = (deFide, nombre, apellidos) => {
+      const f = new Set(palabras(deFide)), n = palabras(nombre)[0], a = palabras(apellidos)[0];
+      return (!n || f.has(n)) && (!a || f.has(a));
+    };
+    const fechaCorta = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.slice(8) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : iso);
+    yo.revisar = (d) => {
+      const ok = [], av = [];
+      const rol = yo.rol(), f = !sinFide() ? yo.elegido : null;
+      const nombre = [v("nombre"), v("apellidos")].filter(Boolean).join(" ");
+      if (d.fide_id) {
+        if (f && String(f.fideId) === String(d.fide_id)) {
+          if (mismoNombre(f.nombre, v("nombre"), v("apellidos"))) ok.push(["✓ ID FIDE " + f.fideId + ": " + f.nombre + "."]);
+          else av.push(["⚠ El ID FIDE " + f.fideId + " es de «" + f.nombre + "» en FIDE, no de «" + nombre + "»: revisa el número."]);
+        } else av.push(["⚠ No hay ningún jugador con el ID FIDE " + d.fide_id + ": revisa el número."]);
+      } else if (rol === "jugador" && !deAfuera() && !sinFide()) {
+        if (f) ok.push(["✓ ID FIDE encontrado por el nombre: " + f.nombre + " (" + f.fideId + ")."]);
+        else if (!variosPorNombre) av.push(["⚠ No aparece en FIDE con ese nombre: sin ID FIDE juega el B, el U14 o el blitz. Si tiene ID FIDE, búscalo en su tarjeta."]);
+        else av.push(["⚠ En FIDE hay varias personas con ese nombre: elige la que es en su tarjeta."]);
+      }
+      if (f && f.nacimiento && v("nacimiento") && Number(v("nacimiento").slice(0, 4)) !== Number(f.nacimiento)) {
+        av.push(["⚠ En FIDE aparece nacido en " + f.nacimiento + "; la hoja dice " + fechaCorta(v("nacimiento")) + "."]);
+      }
+      if (rol === "jugador") {
+        const elo = eloEstandar(), anio = v("nacimiento") ? Number(v("nacimiento").slice(0, 4)) : (f && f.nacimiento) || null;
+        const eleg = R.elegibles(elo, v("nacimiento") || anio);
+        const porque = (t) => t === "A" ? (elo ? "su Elo FIDE estándar es " + elo + " y el A pide " + R.ELO_A + " o más" : "no tiene Elo FIDE estándar y el A pide " + R.ELO_A + " o más")
+          : t === "B" ? "su Elo FIDE estándar es " + elo + " y el B es para menos de " + R.ELO_A
+          : anio ? "nació en " + anio + " y el U14 es para nacidos desde " + R.NACIDOS_U14_DESDE : "falta su fecha de nacimiento";
+        if (d.clasico) {
+          const T = R.TORNEOS[d.clasico].nombre;
+          if (yo.clasico === d.clasico) ok.push(["✓ " + T + ": le corresponde."]);
+          else if (!plazo.clasicos) av.push(["⚠ Los torneos clásicos ya cerraron: queda solo el blitz."]);
+          else if (!eleg.si.includes(d.clasico)) av.push(["⚠ Pidió el " + T + ", pero no le corresponde: ", porque(d.clasico), ". Quedó sin torneo clásico: elígelo en su tarjeta."]);
+          else av.push(["⚠ No se pudo marcar el " + T + ": elígelo en su tarjeta."]);
+        } else if (d.clasico === "") ok.push(["✓ Ningún torneo clásico."]);
+        else if (yo.clasico) ok.push(["✓ " + R.TORNEOS[yo.clasico].nombre + ": le corresponde."]);
+        else if (plazo.clasicos) av.push(["⚠ No dice qué torneo clásico juega: elígelo en su tarjeta."]);
+        if (q("[data-blitz]").checked) ok.push(["✓ Juega el blitz."]);
+        if (!yo.torneos().length) av.push(["⚠ No juega ningún torneo: elige al menos uno en su tarjeta."]);
+        // La licencia de la FCA, con las mismas reglas que el total (pintarLicencia).
+        const porCR = R.juegaPorCR({ rol, federacion: f ? f.fed : selFed.value, origen: deAfuera() ? "fuera" : "cr" });
+        const est = yo.licEstado(), cobra = yo.licencia() > 0;
+        if (porCR) {
+          if (!f) { if (cobra) av.push(["⚠ Sin ID FIDE no se puede comprobar la licencia de la FCA: se suma la licencia de un torneo (₡5 000)."]); }
+          else if (est === "con") ok.push(["✓ Licencia de la FCA activa."]);
+          else if (est === "sin" || est === "no_aparece") {
+            if (cobra) av.push([est === "sin" ? "⚠ Sin la licencia de la FCA activa: se suma la licencia de un torneo (₡5 000)." : "⚠ No aparece en la lista de licencias de la FCA: se suma la licencia de un torneo (₡5 000)."]);
+            else ok.push(["✓ No paga la licencia de un torneo: es invitado titulado o mayor de 65 años."]);
+          } else if (est !== null) av.push(["⚠ No se pudo revisar la licencia de la FCA: revísala en su tarjeta."]);
+        }
+      }
+      return { fila: d.fila, nombre, ok, avisos: av, licenciaCrc: rol === "jugador" ? yo.licencia() : 0 };
     };
     function pintarElegido() {
       const caja = q("[data-elegido]"), f = yo.elegido;
@@ -930,9 +1005,9 @@
       if (!id || LIC_ESTADO.has(String(id))) { pintarLicencia(); return; }
       LIC_ESTADO.set(String(id), "buscando");
       pintarLicencia();
-      Promise.resolve(window.sb.rpc("fca_licencia_estado", { p_fide: String(id) })).then(({ data, error }) => {
+      LIC_PEDIDO.set(String(id), Promise.resolve(window.sb.rpc("fca_licencia_estado", { p_fide: String(id) })).then(({ data, error }) => {
         LIC_ESTADO.set(String(id), error ? "error" : (data && data.estado) || null);
-      }, () => LIC_ESTADO.set(String(id), "error")).then(() => recalcular());
+      }, () => LIC_ESTADO.set(String(id), "error")).then(() => recalcular()));
     }
     // Lo que se sabe de la licencia de esta persona: "buscando", "error", "con", "sin", "no_aparece" o null (sin lista).
     yo.licEstado = () => (yo.elegido && !sinFide() ? LIC_ESTADO.get(String(yo.elegido.fideId)) : undefined);
@@ -1064,7 +1139,7 @@
       // El menor: su contacto de emergencia puede ser el mismo responsable.
       q("[data-emer-igual]").classList.toggle("hidden", !(e !== null && e < 18));
       // En un grupo, el contacto de quien no es el delegado es el delegado: no se le pide.
-      const emerDelegado = esGrupo() && !yo.esDelegado;
+      const emerDelegado = esGrupo();   // también al delegado mismo (pedido del dueño, 5/12/2026)
       q("[data-emer-delegado]").classList.toggle("hidden", !emerDelegado);
       if (emerDelegado) q("[data-emer-igual]").classList.add("hidden");
       q("[data-emer-campos]").classList.toggle("hidden", emerDelegado || emerEsResp());
@@ -1394,12 +1469,13 @@
       const codTel = conCodigoTel() ? CT.codigoDe(v("tel_pais")) || "+506" : "+506";
       if (telCRMal(v("telefono"), codTel === "+506")) falta(c("telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.");
       if (e !== null && e < 18 && telCRMal(v("resp_telefono"), !deAfuera())) falta(c("resp_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.");
-      if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
+      if (!simple && !esGrupo() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
       // En un grupo, vacío quiere decir «el delegado»; a medias, sí se pide completar.
       const respVacio = !v("resp_nombre") && !v("resp_telefono");
       if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono")) && !(esGrupoNoDelegado() && respVacio)) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
-      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null) : null;
+      // También la del delegado mismo: en un grupo no se pide ningún otro contacto (pedido del dueño, 5/12/2026).
+      const delegado = !esGrupo() ? null : yo.esDelegado ? yo : personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null);
       if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
@@ -1906,6 +1982,7 @@
   }
 
   const LIC_ESTADO = new Map(); // ID FIDE → estado de su licencia de la FCA (pedirLicencia)
+  const LIC_PEDIDO = new Map(); // ID FIDE → la consulta de su licencia, para esperarla (la revisión de la hoja)
 
   /* ===================== Los pasos ===================== */
   const PASOS = ["Quién se inscribe", "Torneos", "Viaje y estadía", "Pago y confirmar"];
@@ -2359,15 +2436,82 @@
     let leida;
     try { leida = await window.ReporteExcel.leer(archivo); }
     catch (e) { linea("No se pudo leer la hoja: " + (e.message || e) + " Usa la plantilla (.xlsx) o guárdala como CSV.", ROJO); return; }
-    const { personas: filas, errores } = window.MetroPlantilla.leerFilas(leida.filas, Math.max(0, R.MAX_GRUPO - personas.length));
-    filas.forEach((d) => agregar(d.rol).llenarDesde(d));
+    const { delegado: filaDel, personas: filas, errores } = window.MetroPlantilla.leerFilas(leida.filas, Math.max(0, R.MAX_GRUPO - personas.length));
+    /* El delegado de la hoja (pedido del dueño, 5/12/2026): obligatorio al armar un grupo,
+       y al cargarlo se pregunta si además juega, entrena o arbitra. Al agregar a un grupo
+       ya enviado (AGREGAR) el delegado ya está, y su fila no se usa. */
+    const tarjetaDel = esGrupo() && !AGREGAR ? personas.find((x) => x.esDelegado) : null;
+    if (tarjetaDel && !filaDel) {
+      linea("Falta la fila del delegado o encargado (Rol «Delegado»): es obligatoria. Baja la plantilla otra vez: ya la trae en la primera fila.", ROJO);
+      errores.forEach((t) => linea(t, ROJO));
+      return;
+    }
+    if (!tarjetaDel && filaDel) linea("El delegado ya está en la inscripción: la fila del delegado de la hoja no se usa.");
+    const revisiones = [];
+    if (tarjetaDel && filaDel) {
+      const r = await window.Avisos.formulario({
+        titulo: "¿Qué hace el delegado en el torneo?",
+        texto: "La hoja dice que el delegado o encargado del grupo es " + [filaDel.nombre, filaDel.apellidos].filter(Boolean).join(" ") + ". Además de eso, ¿juega, es entrenador o es árbitro?",
+        campos: [{ nombre: "rol", etiqueta: "El delegado o encargado", tipo: "select", valor: filaDel.clasico || filaDel.blitz ? "jugador" : "delegado",
+          opciones: [["delegado", "Solo es el delegado o encargado (no juega)"], ["jugador", "También juega"], ["entrenador", "También es entrenador"], ["arbitro", "También es árbitro"]] }],
+        aceptar: "Cargar la hoja",
+      });
+      if (!r) { linea("Se canceló la carga de la hoja: no se agregó a nadie."); return; }
+      revisiones.push(tarjetaDel.llenarDesde(Object.assign({}, filaDel, { rol: r.rol })));
+    }
+    filas.forEach((d) => revisiones.push(agregar(d.rol).llenarDesde(d)));
     if (filas.length) {
       personas.forEach((x, i) => x.plegar(i !== personas.length - filas.length));
       linea((filas.length === 1 ? "Se cargó 1 persona" : "Se cargaron " + filas.length + " personas") + " de la hoja. Revisa cada tarjeta y agrega su foto.", "font-semibold");
     }
     errores.forEach((t) => linea(t, ROJO));
     personas.forEach((x) => x.recalcular());
+    if (!revisiones.length) return;
+    // La revisión: se pinta cuando ya se buscó a cada persona en FIDE y en la lista de licencias.
+    const caja = document.createElement("div");
+    caja.id = "plantilla-revision";
+    caja.className = "rounded-xl border border-brand-200 dark:border-brand-700 p-3 space-y-2 mt-2";
+    const tit = document.createElement("p"); tit.className = "font-semibold"; tit.textContent = "Revisión de la hoja";
+    const resumen = document.createElement("p"); resumen.textContent = "Revisando a cada persona en FIDE y en la lista de licencias de la FCA…";
+    caja.append(tit, resumen);
+    est.append(caja);
+    pintarRevision(caja, resumen, await Promise.all(revisiones));
   });
+  /* Cada persona con lo que se le revisó: primero las que tienen algo que corregir (con
+     ⚠, en rojo y escrito), y las que están bien, plegadas. Cada pedazo de una línea va en
+     su propio texto, para que el idioma traduzca cada uno. */
+  function pintarRevision(caja, resumen, res) {
+    const conAviso = res.filter((r) => r.avisos.length), bien = res.filter((r) => !r.avisos.length);
+    const lic = res.filter((r) => r.licenciaCrc > 0);
+    resumen.textContent = "Personas revisadas: " + res.length + ". Sin observaciones: " + bien.length + ". Con algo que revisar: " + conAviso.length + ".";
+    if (lic.length) {
+      const p = document.createElement("p"); p.className = "font-semibold";
+      p.textContent = "Licencias de la FCA que se suman al total: " + lic.length + " × " + R.colones(R.LICENCIA_CRC) + " = " + R.colones(lic.reduce((a, r) => a + r.licenciaCrc, 0)) + ".";
+      caja.append(p);
+    }
+    const lista = (gente) => {
+      const ul = document.createElement("ul"); ul.className = "space-y-2";
+      gente.forEach((r) => {
+        const li = document.createElement("li");
+        const n = document.createElement("p"); n.className = "font-semibold"; n.textContent = "Fila " + r.fila + " · " + r.nombre;
+        li.append(n);
+        [...r.avisos.map((x) => [x, ROJO]), ...r.ok.map((x) => [x, ""])].forEach(([partes, clase]) => {
+          const p = document.createElement("p"); if (clase) p.className = clase;
+          partes.forEach((t) => { const s = document.createElement("span"); s.textContent = t; p.append(s); });
+          li.append(p);
+        });
+        ul.append(li);
+      });
+      return ul;
+    };
+    if (conAviso.length) caja.append(lista(conAviso));
+    if (bien.length) {
+      const d = document.createElement("details"); d.open = !conAviso.length;
+      const s = document.createElement("summary"); s.className = "cursor-pointer underline"; s.textContent = "Ver las personas sin observaciones (" + bien.length + ")";
+      d.append(s, lista(bien));
+      caja.append(d);
+    }
+  }
   $("copiar-enlace").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("listo-enlace").href); $("copiar-enlace").textContent = "Copiado"; }
     catch (e) { $("copiar-enlace").textContent = "No se pudo copiar: mantén presionado el enlace"; }

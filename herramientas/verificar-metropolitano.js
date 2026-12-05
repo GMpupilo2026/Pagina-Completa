@@ -941,7 +941,10 @@ const FILAS_FIDE = [
     await d.locator('[data-c="provincia"]').selectOption("Heredia");
     igual("el cantón se elige de los de su provincia", (await d.locator('[data-c="canton"] option').allTextContents()).slice(0, 3), ["Elige el cantón…", "Heredia", "Barva"]);
     await d.locator('[data-c="canton"]').selectOption("Barva");
-    await llenar(d, { nombre: "Carlos", apellidos: "Rojas Vega", nacimiento: "1980-03-03", sexo: "m", documento: "4-0123-0456", correo: "carlos@ejemplo.com", telefono: "+506 7000 0000", emer_nombre: "Ana Vega", emer_telefono: "88887777" });
+    await llenar(d, { nombre: "Carlos", apellidos: "Rojas Vega", nacimiento: "1980-03-03", sexo: "m", documento: "4-0123-0456", correo: "carlos@ejemplo.com", telefono: "+506 7000 0000" });
+    // En un grupo no se pide ningún contacto de emergencia, tampoco al delegado: es él (pedido del dueño, 5/12/2026).
+    cierto("al delegado tampoco se le pide contacto de emergencia: en un grupo es el delegado", await d.locator("[data-emer-delegado]").isVisible()
+      && !(await d.locator('[data-c="emer_nombre"]').isVisible()));
     await d.locator('input[name="p2-hosp"][value="si"]').check();
     await d.locator("[data-plegable-comidas] > summary").click();
     await d.locator('[data-alim][value="si"]').check();
@@ -1008,6 +1011,8 @@ const FILAS_FIDE = [
       && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
+    cierto("la emergencia del delegado es él mismo", ge && ge.personas[0].emergencia && ge.personas[0].emergencia.nombre === "Carlos Rojas Vega"
+      && ge.personas[0].emergencia.telefono === "+506 7000 0000", ge && ge.personas[0].emergencia);
     cierto("y la emergencia de la jugadora va con el nombre y el teléfono del delegado", ge && ge.personas[1].emergencia && ge.personas[1].emergencia.nombre === "Carlos Rojas Vega"
       && ge.personas[1].emergencia.telefono === "+506 7000 0000" && ge.personas[1].emergencia.parentesco === "Delegado o encargado del grupo", ge && ge.personas[1].emergencia);
     cierto("y la factura va con los datos de Hacienda, la cédula sin guiones", ge && ge.factura && ge.factura.tipo === "juridica" && ge.factura.identificacion === "3002291916"
@@ -1211,11 +1216,30 @@ const FILAS_FIDE = [
     const zipPl = fs.readFileSync(await plant.path());
     cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
       && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
+    // Se elige en vez de escribir, y la primera fila es la del delegado (pedido del dueño, 5/12/2026).
+    cierto("la plantilla trae las listas para elegir (sexo, torneo, blitz) y la fila del delegado", /<dataValidations count="5">/.test(zipPl.toString("utf8"))
+      && /&quot;Mujer,Hombre&quot;/.test(zipPl.toString("utf8")) && /&quot;A,B,U14,Ninguno&quot;/.test(zipPl.toString("utf8")) && />Delegado</.test(zipPl.toString("utf8")));
+    const ENC = "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n";
     const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
-    fs.writeFileSync(CSV, "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n"
-      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n");
+    // Sin la fila del delegado no se carga nada: es obligatoria.
+    fs.writeFileSync(CSV, ENC + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\n");
     await ex2.p.setInputFiles("#subir-plantilla", CSV);
-    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 4, null, { timeout: 8000 });
+    await ex2.p.waitForFunction(() => /Falta la fila del delegado/.test(document.getElementById("plantilla-estado").textContent), null, { timeout: 8000 });
+    igual("sin la fila del delegado, no carga a nadie y lo dice", await ex2.p.locator("#personas > section").count(), 1);
+    fs.writeFileSync(CSV, ENC + "Delegado;Carlos;Rojas Vega;;;Hombre;;No;4-0123-0456;carlos@ejemplo.com;+506 7000 0000;\n"
+      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n"
+      + "Jugador;Sofia;Vargas Mena;6400777;01/01/1995;Mujer;A;No;;;;\nJugador;Rosa;Brenes;6400099;07/07/1991;Mujer;U14;No;;;;\nJugador;;;;;;;No;;;;\n");
+    await ex2.p.setInputFiles("#subir-plantilla", CSV);
+    const dlgDel = ex2.p.locator('dialog[data-avisos="formulario"][open]');
+    await dlgDel.waitFor({ timeout: 8000 });
+    cierto("al subirla pregunta qué hace el delegado de la hoja (sin torneos: «Solo es el delegado»)", /Carlos Rojas Vega/.test(await dlgDel.textContent())
+      && (await dlgDel.locator("select").inputValue()) === "delegado");
+    await dlgDel.locator("select").selectOption("entrenador");
+    await dlgDel.locator("[data-avisos-aceptar]").click();
+    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 6, null, { timeout: 8000 });
+    cierto("el delegado se llena con su fila y con lo que se contestó; la fila vacía (solo el «No» de fábrica) no es nadie",
+      (await tarjeta(ex2.p, 0).locator("[data-rol]").inputValue()) === "entrenador" && (await tarjeta(ex2.p, 0).locator('[data-c="nombre"]').inputValue()) === "Carlos"
+      && (await tarjeta(ex2.p, 0).locator('[data-c="telefono"]').inputValue()) === "+506 7000 0000");
     const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
     await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
@@ -1225,8 +1249,22 @@ const FILAS_FIDE = [
       && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
       && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
       [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
-    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 3 personas/.test(await ex2.p.textContent("#plantilla-estado"))
-      && /Fila 4 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
+    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 5 personas/.test(await ex2.p.textContent("#plantilla-estado"))
+      && /Fila 5 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
+    // La revisión de cada persona: su ID FIDE, si el torneo le corresponde y su licencia de la FCA.
+    await ex2.p.waitForFunction(() => /Personas revisadas: 6\./.test((document.getElementById("plantilla-revision") || {}).textContent || ""), null, { timeout: 15000 });
+    const rev = (await ex2.p.textContent("#plantilla-revision")).replace(/\s+/g, " ");
+    cierto("la revisión confirma lo que está bien: el ID FIDE de esa persona, el torneo que le corresponde y la licencia",
+      /✓ ID FIDE 6400000: Mora Solis, Ana\./.test(rev) && /✓ Metropolitano A: le corresponde\./.test(rev) && /✓ Licencia de la FCA activa\./.test(rev), rev);
+    cierto("dice cuándo el ID FIDE es de otra persona", /⚠ El ID FIDE 6400099 es de «Mora Solis, Andrea» en FIDE, no de «Rosa Brenes»: revisa el número\./.test(rev)
+      && /⚠ En FIDE aparece nacido en 1990; la hoja dice 07\/07\/1991\./.test(rev), rev);
+    cierto("dice cuándo el torneo no le corresponde, y por qué (su edad o su Elo)",
+      /⚠ Pidió el Metropolitano U14, pero no le corresponde: nació en 1991 y el U14 es para nacidos desde 2012\. Quedó sin torneo clásico/.test(rev)
+      && /⚠ Pidió el Metropolitano A, pero no le corresponde: no tiene Elo FIDE estándar y el A pide 1900 o más\./.test(rev), rev);
+    cierto("y suma las licencias de la FCA: la de quien no la tiene activa y la de quien no tiene ID FIDE", /⚠ Sin la licencia de la FCA activa: se suma la licencia de un torneo/.test(rev)
+      && /⚠ Sin ID FIDE no se puede comprobar la licencia de la FCA/.test(rev) && /Licencias de la FCA que se suman al total: 2 ×/.test(rev), rev);
+    cierto("lo que hay que revisar va primero, en rojo y con ⚠ escrito; lo que está bien, plegado",
+      await ex2.p.locator("#plantilla-revision > ul p.text-red-700").first().isVisible() && (await ex2.p.locator("#plantilla-revision details").count()) === 1);
     igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
     await ex2.p.close();
 
