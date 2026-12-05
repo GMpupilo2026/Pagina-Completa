@@ -1373,10 +1373,14 @@
       const porFide = sinDocPorFide();
       if (!simple && !porFide && v("nacionalidad").length < 2) falta(c("nacionalidad"), "Falta la nacionalidad.");
       const sinPropio = sinContactoPropio();
-      if (rol !== "parqueo" && !sinPropio && !porFide && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
+      /* Sin documento propio (parqueo, sin contacto propio o con el ID FIDE en un
+         grupo) tampoco se revisa su formato: el campo no se ve y el error no se
+         podría arreglar. */
+      const pideDoc = rol !== "parqueo" && !sinPropio && !porFide;
+      if (pideDoc && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
       // La cédula de Costa Rica tiene 9 números (1-2345-6789) y el DIMEX, 11 o 12 (pedido del dueño, 28/11/2026).
-      else if (!simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
-      else if (!simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
+      else if (pideDoc && !simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
+      else if (pideDoc && !simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
       if (rol === "parqueo" && !parquea()) falta(c("nombre"), "El parqueo ya no está disponible.");
       if (v("telefono") && !v("telefono").startsWith("+") && conCodigoTel() && !CT.codigoDe(v("tel_pais"))) falta(c("tel_pais"), "Busca y elige el código del país del teléfono.");
       if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
