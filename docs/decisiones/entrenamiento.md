@@ -5242,7 +5242,7 @@ la página tiene `#gate`): pide sesión y al terminar guarda la fila.
 | Pieza | Qué hace |
 |---|---|
 | `public.estilo_campeon` | una fila por vez que lo hace: `alumno_id`, `version`, `respuestas` (un índice 0-3 por pregunta), `created_at` |
-| `entreno/campeon.html` | la página de la Academia, en el panel al lado de «Tu estilo de juego» |
+| `entreno/campeon.html` | la página de la Academia, en el panel en «Lo que te pone tu profesor» (ver «En el panel del alumno») |
 | `js/estilo-campeon-clase.js` | Informes, tema «🏆 Campeón mundial de cada uno» |
 
 - **Se guardan las respuestas, no el campeón** («Lo que se deriva de otras
@@ -5312,6 +5312,18 @@ deja entrar lo que es una vez solo si tiene `enClase` o un adaptador propio
   entre los que faltan, nadie de fuera de la clase, y «Abrirlo a todos» manda
   el slug `campeon`. Quitando `enClase` del filtro, o la sección de
   resultados, salta.
+
+#### En el panel del alumno
+
+La tarjeta «🏆 ¿Qué campeón juega como tú?» va en «Lo que te pone tu
+profesor», al lado del diagnóstico de nivel (también en el panel del Modo
+Adaptado, que la página ya se contesta escribiendo). Primero estaba en
+«Entrenamiento intermedio», junto a «Tu estilo de juego», y el dueño pidió
+ponerla en el panel: ese escalón viene plegado a quien no es intermedio, así
+que a la mayoría no le salía a la vista. Va con el diagnóstico por lo mismo
+que él: no se practica, lo pide el profe (en la clase en vivo o como tarea), y
+es para todos los niveles. Lo comprueba `verificar-panel.js` (el orden del
+grupo, y que el escalón intermedio ya no la tiene).
 
 ## Finales contra la máquina con las posiciones de las clases
 
