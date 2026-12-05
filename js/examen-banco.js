@@ -5,7 +5,7 @@
  * "Lucena" que no era Lucena: las posiciones salen de bancos que se
  * comprobaron con chess.js y con motor.
  *
- * Cuatro bancos, y cada uno trae de fábrica lo que un examen necesita:
+ * Varios bancos, y cada uno trae de fábrica lo que un examen necesita:
  *
  *  - El banco del diagnóstico (centenares de preguntas en 9 áreas) — de acá salen
  *    las preguntas "sobre un tema de un curso": cada curso apunta a sus
@@ -27,6 +27,11 @@
  *    trae dos preguntas (cómo queda y cuál es la jugada) con crédito
  *    parcial para el papel; acá se toma la de la jugada, que es la que
  *    tiene una sola respuesta buena.
+ *  - `material/mide-tu-fuerza/banco.js` y sus volúmenes (`mide-tu-fuerza-2` a `-10`) — los diez volúmenes del libro de
+ *    tests «Mide tu fuerza» (45 tests de 8 cada uno), comprobados con
+ *    Stockfish. Se pide la jugada que gana, como en el libro, con el tiempo
+ *    del libro. Cada volumen se baja recién cuando el profesor elige esa
+ *    fuente, y solo los que puede bajar (`cargarMideTuFuerza()`).
  *  - `entreno/data/temas.json` — los ejercicios de táctica de Entrenamiento
  *    («Ejercicios por tema»), de la base abierta de Lichess, tema por tema:
  *    clavada, tenedor, desviación, mate del pasillo… Se pide la PRIMERA
@@ -35,7 +40,7 @@
  *    docs/decisiones/seguimiento-del-alumno.md). Pesa casi 2 MB, así que se
  *    baja recién cuando el profesor elige esa fuente (`cargarTactica()`).
  *
- * Estos tres últimos SÍ viajan enteros al navegador de quien da clase,
+ * Estos cuatro últimos SÍ viajan enteros al navegador de quien da clase,
  * con su respuesta: es la misma fuga que tenía el diagnóstico, pendiente
  * para otra vez.
  *
@@ -333,6 +338,177 @@ window.ExamenBanco = (function () {
       it.peso >= min && it.peso <= max && (!prueba || it.prueba === prueba));
   }
 
+  /* ---------- El banco de tests «Mide tu fuerza» ---------- */
+
+  /* Diez volúmenes de 45 tests de 8 posiciones (ver «El banco de ejercicios
+     "Mide tu fuerza"» en docs/decisiones/cursos-y-material.md). Cada volumen
+     es su propio material, detrás del candado del worker: el banco de cada uno
+     se baja de material/<producto>/banco.js, y solo le llega a quien puede
+     bajar ESE volumen. Los diez usan el mismo nombre global
+     (MIDE_TU_FUERZA / MIDE_TU_FUERZA_ITEMS), así que se bajan de a uno y cada
+     uno se guarda aparte antes de pedir el siguiente: cargados juntos, uno
+     pisaría al otro. */
+  const MTF_VOLUMENES = 10;
+  function productoMtf(v) { return v === 1 ? "mide-tu-fuerza" : "mide-tu-fuerza-" + v; }
+
+  let mtf = null;              // { volumenes: [{ v, libro, items }] }
+  let mtfPromesa = null;
+
+  function cargarScriptMtf(src) {
+    return new Promise((ok) => {
+      window.MIDE_TU_FUERZA = undefined;
+      window.MIDE_TU_FUERZA_ITEMS = undefined;
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => {
+        const libro = window.MIDE_TU_FUERZA, items = window.MIDE_TU_FUERZA_ITEMS;
+        window.MIDE_TU_FUERZA = undefined;
+        window.MIDE_TU_FUERZA_ITEMS = undefined;
+        s.remove();
+        ok(libro && Array.isArray(items) ? { libro, items } : null);
+      };
+      // El worker le contesta 403 a quien no tiene ese volumen: no es un
+      // error, es que ese volumen no se ofrece.
+      s.onerror = () => { s.remove(); ok(null); };
+      document.head.appendChild(s);
+    });
+  }
+
+  /* Baja los volúmenes pedidos (los que puede bajar quien arma el examen) y
+     chess.js, que hace falta para aceptar también cualquier mate. `datos` es
+     para la comprobación: [{ libro, items }] ya leídos. */
+  function cargarMideTuFuerza(volumenes, datos) {
+    if (datos) { mtf = prepararMtf(datos); return Promise.resolve(mtf); }
+    if (mtf) return Promise.resolve(mtf);
+    if (!mtfPromesa) {
+      mtfPromesa = (async () => {
+        if (!window.Chess) await cargarScript("js/vendor/chess.js");
+        const leidos = [];
+        for (const v of volumenes) {
+          const d = await cargarScriptMtf("material/" + productoMtf(v) + "/banco.js");
+          if (d) leidos.push(d);
+        }
+        if (!leidos.length) throw new Error("No se pudo bajar ningún volumen de «Mide tu fuerza».");
+        mtf = prepararMtf(leidos);
+        return mtf;
+      })().catch((e) => { mtfPromesa = null; throw e; });
+    }
+    return mtfPromesa;
+  }
+
+  function prepararMtf(leidos) {
+    const volumenes = leidos.map((d) => ({ v: d.libro.VOLUMEN, libro: d.libro, items: d.items }))
+      .sort((a, b) => a.v - b.v);
+    return { volumenes };
+  }
+
+  function mtfCargado() { return !!mtf; }
+
+  /* El test, con su tema y su nivel. El tema de cada test es el de su lugar
+     en la lista de temas del volumen (los volúmenes 7 en adelante cambian
+     tres temas), y el nivel, el tramo de quince al que pertenece. */
+  function testMtf(vol, t) {
+    const temas = vol.libro.TEMAS;
+    const tema = temas[(t - 1) % temas.length];
+    const nivel = vol.libro.NIVELES[Math.ceil(t / temas.length) - 1];
+    return { tema, nivel };
+  }
+
+  /* Las opciones del selector: por volumen, el volumen entero, cada nivel
+     entero y cada uno de los 45 tests. El valor es «v» (todo el volumen),
+     «v:n1» (un nivel) o «v:7» (un test). */
+  function testsDeMideTuFuerza() {
+    if (!mtf) return [];
+    const salida = [];
+    mtf.volumenes.forEach((vol) => {
+      const grupo = "Volumen " + vol.v;
+      const n = vol.items.length;
+      const tests = Math.max(...vol.items.map((it) => it.test));
+      salida.push({ valor: String(vol.v), texto: `Volumen ${vol.v} entero (${n} posiciones)`, grupo });
+      vol.libro.NIVELES.forEach((nv) => {
+        const cuantas = vol.items.filter((it) => it.nivel === nv.n).length;
+        salida.push({ valor: `${vol.v}:n${nv.n}`, texto: `${nv.nombre} entero (${cuantas} posiciones)`, grupo });
+      });
+      for (let t = 1; t <= tests; t++) {
+        const { tema, nivel } = testMtf(vol, t);
+        salida.push({ valor: `${vol.v}:${t}`, texto: `Test ${t} · ${tema.nombre} · ${nivel.nombre.toLowerCase()} (${nivel.minutos} min)`, grupo });
+      }
+    });
+    return salida;
+  }
+
+  /* Cómo se llama lo elegido, para el título del examen. */
+  function nombreDeMideTuFuerza(valor) {
+    const m = /^(\d+)(?::(n?)(\d+))?$/.exec(String(valor || ""));
+    if (!m || !mtf) return "Mide tu fuerza";
+    const vol = mtf.volumenes.find((x) => x.v === +m[1]);
+    if (!vol) return "Mide tu fuerza";
+    const base = "Mide tu fuerza " + vol.v;
+    if (!m[3]) return base;
+    if (m[2]) {
+      const nv = vol.libro.NIVELES.find((x) => x.n === +m[3]);
+      return base + ", " + (nv ? nv.nombre.toLowerCase() : "nivel " + m[3]);
+    }
+    return base + ", test " + m[3] + " (" + testMtf(vol, +m[3]).tema.nombre.toLowerCase() + ")";
+  }
+
+  function candidatosMtf(op, min, max) {
+    if (!mtf) return [];
+    const m = /^(\d+)(?::(n?)(\d+))?$/.exec(String(op.mtf || ""));
+    const vol = m ? mtf.volumenes.find((x) => x.v === +m[1]) : mtf.volumenes[0];
+    if (!vol) return [];
+    return vol.items.filter((it) => {
+      if (m && m[3]) {
+        if (m[2] ? it.nivel !== +m[3] : it.test !== +m[3]) return false;
+      }
+      const peso = pesoDeRating(it.rating);
+      return peso >= min && peso <= max;
+    }).map((it) => ({ it, vol, peso: pesoDeRating(it.rating) }));
+  }
+
+  /* Una posición del libro como pregunta de jugada, igual que la táctica de
+     Entrenamiento: vale la jugada del libro —la única que gana, comprobada
+     con Stockfish— y, además, cualquier jugada que dé mate. El enunciado dice
+     el tema, como el título del test en el libro, y la última jugada del
+     rival, como el recuadro de cada diagrama. La solución y la línea van en
+     `explica`, que el alumno no ve: solo el informe del profesor. Si la
+     jugada guardada no fuera legal, la posición no entra (null). */
+  function deMideTuFuerza(c) {
+    const it = c.it;
+    const g = new window.Chess(it.fen);
+    const mov = g.move({ from: it.solucion.from, to: it.solucion.to, promotion: "q" });
+    if (!mov) return null;
+    g.undo();
+    const jugadas = [{ from: mov.from, to: mov.to }];
+    g.moves({ verbose: true }).forEach((m) => {
+      g.move(m);
+      const mate = g.in_checkmate();
+      g.undo();
+      if (mate && !jugadas.some((j) => j.from === m.from && j.to === m.to)) jugadas.push({ from: m.from, to: m.to });
+    });
+    const { tema, nivel } = testMtf(c.vol, it.test);
+    const juegan = it.juegan === "w" ? "blancas" : "negras";
+    const rival = it.juegan === "w" ? "negras" : "blancas";
+    const ultima = it.ultima ? ` Las ${rival} acaban de jugar ${it.juegan === "w" ? "…" : ""}${it.ultima}.` : "";
+    return {
+      tipo: "jugada",
+      banco: "mide-tu-fuerza",
+      item_id: it.id,
+      area: tema.nombre,
+      peso: c.peso,
+      // El tiempo que el libro le da a cada posición de su nivel (el test de
+      // 8 dura 30, 40 o 50 minutos). Lo lee minutosRecomendados(); la base
+      // no lo guarda (crear_examen() solo lee sus columnas).
+      segundos_libro: Math.round(nivel.minutos * 60 / (c.vol.libro.POR_TEST || 8)),
+      visible: {
+        enunciado: `${tema.nombre}.${ultima} Juegan las ${juegan}: encuentra la jugada que gana.`,
+        fen: it.fen,
+        explica: `La solución: ${it.linea}. ${it.explica || ""} — «Mide tu fuerza», volumen ${c.vol.v}, test ${it.test}, posición ${it.n}.`.replace(/\s+/g, " ").trim(),
+      },
+      clave: { jugadas },
+    };
+  }
+
   /* Ejecutar una apertura: se le pide la línea entera de su color, de
      una vez. La dificultad sale del `nivel` de la línea y de cuántas
      jugadas le tocan — memorizar diez es más que memorizar cuatro. */
@@ -392,10 +568,12 @@ window.ExamenBanco = (function () {
   }
 
   /* opciones:
-       { fuente: 'curso' | 'areas' | 'arbitraje' | 'linea' | 'libro' | 'tactica',
-         curso, areas: [], linea_id, prueba, tema, cantidad, dificultad: {min, max}, semilla }
+       { fuente: 'curso' | 'areas' | 'arbitraje' | 'linea' | 'libro' | 'tactica' | 'mide-tu-fuerza',
+         curso, areas: [], linea_id, prueba, tema, mtf, cantidad, dificultad: {min, max}, semilla }
      `prueba` (1 a 6) es solo del libro; vacía, las seis. `tema` es solo de
-     la táctica, y exige haber llamado antes a cargarTactica(). */
+     la táctica, y exige haber llamado antes a cargarTactica(). `mtf` es solo
+     de «Mide tu fuerza» («3», «3:n2» o «3:17»: el volumen, un nivel o un
+     test), y exige haber llamado antes a cargarMideTuFuerza(). */
   function armar(op) {
     const rnd = azar(op.semilla || Math.floor(Math.random() * 1e9));
     const min = Math.max(1, (op.dificultad && op.dificultad.min) || 1);
@@ -423,6 +601,18 @@ window.ExamenBanco = (function () {
     if (op.fuente === "tactica") {
       if (!tactica) throw new Error("Los ejercicios de táctica todavía se están cargando.");
       return sortear(candidatosTactica(op, min, max), cantidad, rnd).map(deTactica).filter(Boolean);
+    }
+
+    if (op.fuente === "mide-tu-fuerza") {
+      if (!mtf) throw new Error("El banco de «Mide tu fuerza» todavía se está cargando.");
+      // Un test entero sale en el orden del libro (de la posición 1 a la 8):
+      // es el test, no un sorteo. Uno más ancho (un nivel, el volumen) se
+      // sortea por dificultad como las demás fuentes.
+      const cand = candidatosMtf(op, min, max);
+      const elegidas = /:\d+$/.test(String(op.mtf || "")) && cantidad >= cand.length
+        ? cand.slice().sort((a, b) => a.it.n - b.it.n)
+        : sortear(cand, cantidad, rnd);
+      return elegidas.map(deMideTuFuerza).filter(Boolean);
     }
 
     let areas = op.areas || [];
@@ -482,6 +672,7 @@ window.ExamenBanco = (function () {
     }
     if (op.fuente === "libro") return candidatosLibro(op, min, max).length;
     if (op.fuente === "tactica") return candidatosTactica(op, min, max).length;
+    if (op.fuente === "mide-tu-fuerza") return candidatosMtf(op, min, max).length;
     let areas = op.areas || [];
     if (op.fuente === "curso") areas = AREAS_DEL_CURSO[op.curso] || [];
     return items().filter((it) =>
@@ -559,6 +750,12 @@ window.ExamenBanco = (function () {
         // que aplicarlo otra vez sería contar lo mismo dos veces.
         segundos += Math.max(MINIMO_DE_UNA_LINEA,
           jugadasDelAlumnoDe(it) * SEGUNDOS_POR_JUGADA_DE_LINEA);
+      } else if (it.segundos_libro) {
+        // «Mide tu fuerza» trae el tiempo de su libro (un test de 8 en 30, 40
+        // o 50 minutos, según el nivel): el método del libro es ese reloj, y
+        // la tabla de fuerza se calculó con él. Acá tampoco se multiplica por
+        // el peso, que ya está en el tiempo del nivel.
+        segundos += it.segundos_libro;
       } else {
         segundos += (SEGUNDOS_BASE[it.tipo] || SEGUNDOS_BASE.opcion) * factorDePeso(it.peso);
       }
@@ -573,6 +770,7 @@ window.ExamenBanco = (function () {
 
   return { AREAS_DEL_CURSO, armar, completar, disponibles, cursosConPreguntas, minutosRecomendados,
            cargarTactica, tacticaCargada, temasDeTactica, nombreDeTema, preguntaDeTactica,
+           MTF_VOLUMENES, productoMtf, cargarMideTuFuerza, mtfCargado, testsDeMideTuFuerza, nombreDeMideTuFuerza,
            _barajar: barajar, _azar: azar };
 })();
 

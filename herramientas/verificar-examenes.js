@@ -180,6 +180,10 @@ window.__llamadas = [];
       if (nombre === "crear_examen") {
         return Promise.resolve({ data: (args.p_alumnos || []).length, error: null });
       }
+      if (nombre === "puede_bajar") {
+        // OPTS.materiales: los materiales que «puede bajar» esta cuenta.
+        return Promise.resolve({ data: (OPTS.materiales || []).includes(args.p_producto), error: null });
+      }
       return Promise.resolve({ data: null, error: null });
     },
   };
@@ -707,6 +711,49 @@ async function main() {
     // Por área sí; la respuesta de cada pregunta NO — el banco se reutiliza.
     ok(/finales/.test(texto) && /reglas/.test(texto), "no muestra el desglose por área");
     ok(!/peón pasado/i.test(texto), "le está mostrando al alumno el enunciado con su corrección");
+    await ctx.close();
+  }
+
+  // ---------- «Mide tu fuerza»: solo los volúmenes que puede bajar ----------
+  // Sin ningún volumen, la fuente no aparece. Con el 1 y el 7 aparece, baja
+  // SOLO esos dos bancos (el worker le negaría los demás) y elegir un test da
+  // sus 8 posiciones con el tiempo del libro. Que cada posición pase bien a
+  // pregunta lo revisa verificar-mide-tu-fuerza-examen.js, sin navegador.
+  {
+    const ctx0 = await contexto(navegador, clienteFalso(PROFE, EXAMEN, { lista: [] }));
+    const p0 = await ctx0.newPage();
+    await p0.goto(`${BASE}/examenes.html`, { waitUntil: "networkidle" });
+    await p0.waitForSelector("#app:not(.hidden)", { timeout: 10000 });
+    const fuentes0 = await p0.$$eval("#b1-fuente option", (os) => os.map((o) => o.value));
+    ok(!fuentes0.includes("mide-tu-fuerza"), "sin ningún volumen de «Mide tu fuerza», la fuente se ofrece igual");
+    await ctx0.close();
+
+    const ctx = await contexto(navegador, clienteFalso(PROFE, EXAMEN, { lista: [], materiales: ["mide-tu-fuerza", "mide-tu-fuerza-7"] }));
+    const bancos = [];
+    ctx.on("request", (r) => { const m = /material\/(mide-tu-fuerza[^/]*)\/banco\.js/.exec(r.url()); if (m) bancos.push(m[1]); });
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/examenes.html`, { waitUntil: "networkidle" });
+    await p.waitForSelector("#app:not(.hidden)", { timeout: 10000 });
+    ok(bancos.length === 0, `los bancos de «Mide tu fuerza» se bajaron al abrir la página: ${bancos.join(", ")}`);
+    await p.selectOption("#b1-fuente", "mide-tu-fuerza");
+    await p.waitForSelector('#b1-cual option[value="7:33"]', { state: "attached", timeout: 15000 });
+    ok(bancos.slice().sort().join() === "mide-tu-fuerza,mide-tu-fuerza-7",
+      `debería bajar solo los volúmenes 1 y 7, bajó: ${bancos.join(", ")}`);
+    const grupos = await p.$$eval("#b1-cual optgroup", (gs) => gs.map((g) => g.label));
+    ok(grupos.join() === "Volumen 1,Volumen 7", `ofrece ${grupos.join(", ")}`);
+    await p.selectOption("#b1-cual", "1:5");
+    await p.waitForTimeout(300);
+    ok(/Hay 8 para elegir/.test(await p.textContent("#b1-hay")), `el test 5 debería ofrecer 8 posiciones: «${await p.textContent("#b1-hay")}»`);
+    ok((await p.inputValue("#b1-cantidad")) === "8", `el test pide ${await p.inputValue("#b1-cantidad")} preguntas, no 8`);
+    ok((await p.inputValue("#e-minutos")) === "30", `un test del primer nivel dura 30 minutos en el libro, y propone ${await p.inputValue("#e-minutos")}`);
+    const prev = await p.evaluate(() => prevision.items.map((i) => ({ b: i.banco, t: i.tipo, a: i.area, v: Object.keys(i.visible).sort().join() })));
+    ok(prev.length === 8 && prev.every((i) => i.b === "mide-tu-fuerza" && i.t === "jugada" && i.a === "La enfilada" && i.v === "enunciado,explica,fen"),
+      `las 8 del test 5 no son jugadas de la enfilada: ${JSON.stringify(prev.slice(0, 2))}`);
+    await p.selectOption("#b1-cual", "7:33");
+    await p.waitForTimeout(300);
+    ok((await p.inputValue("#e-minutos")) === "50", `un test del tercer nivel dura 50 minutos, y propone ${await p.inputValue("#e-minutos")}`);
+    const titulo = await p.inputValue("#e-titulo");
+    ok(titulo === "Examen de Mide tu fuerza 7, test 33 (mate en dos)", `el título propuesto es «${titulo}»`);
     await ctx.close();
   }
 

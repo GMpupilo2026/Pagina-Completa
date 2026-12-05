@@ -64,6 +64,7 @@ async function init() {
     await cargarAlumnos();
     marcarAlumnoDeLaDireccion();
     cursosCatalogo = await MaterialPlataforma.cursos();
+    await volumenesMtfQuePuedeBajar();
     $("e-agregar-bloque").addEventListener("click", () => {
       bloques.push(bloqueNuevo());
       pintarBloques();
@@ -167,7 +168,22 @@ const FUENTES = [
   { valor: "arbitraje", texto: "Reglamento (arbitraje)" },
   { valor: "libro",     texto: "Libro «Ponte a prueba»" },
   { valor: "tactica",   texto: "Táctica de Entrenamiento (por tema)" },
+  { valor: "mide-tu-fuerza", texto: "Libro «Mide tu fuerza» (tests por tema)" },
 ];
+
+/* «Mide tu fuerza» son diez volúmenes, y cada uno es su propio material:
+   el worker sirve material/<producto>/banco.js solo a quien puede bajar ESE
+   volumen. Al abrir la página se le pregunta a la base cuáles (la misma
+   puede_bajar() del candado) y la fuente se ofrece si hay alguno; los
+   bancos, 250 KB cada uno, se bajan recién al elegirla. */
+let volumenesMtf = [];
+async function volumenesMtfQuePuedeBajar() {
+  const vols = Array.from({ length: ExamenBanco.MTF_VOLUMENES }, (_, i) => i + 1);
+  const respuestas = await Promise.all(vols.map((v) =>
+    sb.rpc("puede_bajar", { p_producto: ExamenBanco.productoMtf(v), p_basta_acceso: false })
+      .then((r) => !r.error && r.data === true, () => false)));
+  volumenesMtf = vols.filter((v, i) => respuestas[i]);
+}
 
 /* El libro se ofrece solo si su banco cargó: vive en material/ponte-a-prueba/,
    y el worker se lo sirve únicamente a quien puede bajar ese material
@@ -175,7 +191,8 @@ const FUENTES = [
    archivo les contesta 403 y la opción no aparece. */
 function fuentesDisponibles() {
   const conLibro = Array.isArray(window.LIBRO_EXAMEN_ITEMS) && window.LIBRO_EXAMEN_ITEMS.length > 0;
-  return FUENTES.filter((f) => f.valor !== "libro" || conLibro);
+  return FUENTES.filter((f) => (f.valor !== "libro" || conLibro) &&
+    (f.valor !== "mide-tu-fuerza" || volumenesMtf.length > 0));
 }
 
 let bloques = [];
@@ -220,6 +237,7 @@ function opcionesDeCual(b) {
       Array.from({ length: n }, (_, i) => ({ valor: String(i + 1), texto: "Prueba " + (i + 1) })));
   }
   if (b.fuente === "tactica") return ExamenBanco.temasDeTactica();
+  if (b.fuente === "mide-tu-fuerza") return ExamenBanco.testsDeMideTuFuerza();
   if (b.fuente === "linea") {
     return ((window.AperturasLineas && window.AperturasLineas.LINEAS) || []).map((l) => ({
       valor: l.id,
@@ -236,6 +254,7 @@ function opcionesDelBloque(b) {
     linea_id: b.fuente === "linea" ? b.cual : null,
     prueba: b.fuente === "libro" ? b.cual : null,
     tema: b.fuente === "tactica" ? b.cual : null,
+    mtf: b.fuente === "mide-tu-fuerza" ? b.cual : null,
     areas: b.fuente === "areas" ? b.areas.slice() : [],
     cantidad: Math.max(1, b.cantidad || 1),
     dificultad: { min: b.difMin, max: b.difMax },
@@ -254,6 +273,7 @@ function nombreDeBloque(b) {
   if (b.fuente === "arbitraje") return "reglamento";
   if (b.fuente === "libro") return "Ponte a prueba" + (b.cual ? ", prueba " + b.cual : "");
   if (b.fuente === "tactica") return b.cual ? "táctica: " + ExamenBanco.nombreDeTema(b.cual).toLowerCase() : "táctica";
+  if (b.fuente === "mide-tu-fuerza") return ExamenBanco.nombreDeMideTuFuerza(b.cual);
   return b.areas.length ? b.areas.join(", ") : "todas las áreas";
 }
 
@@ -312,6 +332,7 @@ function pintarBloque(b) {
       }).catch((e) => Avisos.avisar("No se pudo cargar el banco de arbitraje (" + e.message + "). Revisa la conexión y vuelve a elegirlo.", { tipo: "error" }));
     }
     if (v === "tactica" && !ExamenBanco.tacticaCargada()) cargarTactica();
+    if (v === "mide-tu-fuerza" && !ExamenBanco.mtfCargado()) cargarMideTuFuerza();
   }));
   const cuales = opcionesDeCual(b);
   if (cuales.length) {
@@ -420,6 +441,25 @@ function cargarTactica() {
   });
 }
 
+/* Lo mismo con «Mide tu fuerza»: los volúmenes que puede bajar se bajan al
+   elegir la fuente, de a uno. Al llegar, el bloque se repinta con los tests
+   para elegir. */
+function cargarMideTuFuerza() {
+  ExamenBanco.cargarMideTuFuerza(volumenesMtf).then(() => {
+    prevision.clave = null;
+    pintarBloques();
+    refrescarMedida();
+  }).catch((e) => {
+    bloques.filter((b) => b.fuente === "mide-tu-fuerza").forEach((b) => {
+      const aviso = document.getElementById(`b${b.id}-hay`);
+      if (aviso) {
+        aviso.textContent = e.message || "No se pudo cargar «Mide tu fuerza».";
+        aviso.className = "text-xs mt-1 text-red-600 dark:text-red-400";
+      }
+    });
+  });
+}
+
 /* Cuántas preguntas hay de verdad en cada bloque, y cuántos minutos hacen
    falta como mínimo. Las dos cosas se dicen ANTES de mandar: enterarse de
    que el examen salió más corto de lo pedido cuando el alumno ya lo rindió
@@ -436,6 +476,14 @@ function refrescarMedida() {
       const aviso = document.getElementById(`b${b.id}-hay`);
       if (aviso && !/No se pudo/.test(aviso.textContent)) {
         aviso.textContent = "Cargando los ejercicios de táctica…";
+        aviso.className = "text-xs mt-1 text-brand-450 dark:text-brand-350";
+      }
+      return;
+    }
+    if (b.fuente === "mide-tu-fuerza" && !ExamenBanco.mtfCargado()) {
+      const aviso = document.getElementById(`b${b.id}-hay`);
+      if (aviso && !/No se pudo/.test(aviso.textContent)) {
+        aviso.textContent = "Cargando los tests de «Mide tu fuerza»…";
         aviso.className = "text-xs mt-1 text-brand-450 dark:text-brand-350";
       }
       return;
@@ -557,8 +605,12 @@ function aplicarTiempo(prev) {
   const repes = prev.repetidas
     ? ` ${prev.repetidas} ${prev.repetidas === 1 ? "pregunta repetida se quitó" : "preguntas repetidas se quitaron"}.`
     : "";
+  // Las de «Mide tu fuerza» traen el tiempo de su libro: se dice de dónde sale.
+  const libro = prev.items.some((it) => it.segundos_libro)
+    ? " Las de «Mide tu fuerza» llevan el tiempo de su libro (un test de 8 en 30, 40 o 50 minutos, según el nivel)."
+    : "";
   $("e-minimo").textContent = (reco
-    ? `${prev.minutos} min para estas ${cuantas} (${desgloseDe(prev.porTipo)}). El mínimo es ${prev.minimo}.`
+    ? `${prev.minutos} min para estas ${cuantas} (${desgloseDe(prev.porTipo)}). El mínimo es ${prev.minimo}.${libro}`
     : `Mínimo ${prev.minimo} (un minuto por pregunta). Lo recomendado para estas ${cuantas} son ${prev.minutos}.`) + repes;
 }
 
