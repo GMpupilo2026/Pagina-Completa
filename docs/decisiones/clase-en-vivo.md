@@ -941,6 +941,33 @@ herramientas/verificar-todo.js clase-pgn`.** Prueba el armador sin navegador
 doble de `verificar-clase-registrada.js`. Está probado que falla de verdad: con
 la posición estándar de antes y sin variantes saltan dos comprobaciones.
 
+### Poner otra posición archiva la partida que había
+
+El 4/12/2026 el dueño estaba repasando en clase una partida de 60 jugadas,
+abrió «✏️ Editar», tocó la posición y le dio «✅ Aplicar posición»: las
+jugadas desaparecieron. No era un error —una posición armada a mano es un
+arranque nuevo y las jugadas viejas no pueden seguir desde ella—, pero se
+perdían sin aviso y sin vuelta: `guardarLaClaseAlCerrar()` solo guarda la
+ÚLTIMA partida de la clase.
+
+- `aplicarPosicionEnClase()`, por donde pasan todas las puertas que ponen una
+  posición (editor, curso, plan, Táctica…), archiva antes la partida que va a
+  reemplazar en «Partidas guardadas» (`saved_games`, con `datos` para
+  «Repasar mis clases»), como ya hacía «Jugar desde aquí» con la línea que
+  corta. El aviso lo dice: «La partida anterior (N jugadas) quedó en
+  «Partidas guardadas»». Si no se puede guardar, la posición se aplica igual
+  (la clase no se frena) y el aviso lo advierte.
+- Sin jugadas no se archiva nada, y tampoco si ya se guardó tal cual con
+  «💾 Guardar PGN» (`firmaGuardada`).
+- **Mientras se edita, el tablero ya no es la partida**: `loadFreeModeFen` lo
+  reemplaza por lo que se arma, sin historial. Por eso `js/clase-tablero.js`
+  saca la foto (`fotoDeLaPartida()`) al ENTRAR al editor y «Aplicar» archiva
+  esa; «Cancelar» la descarta. `datosDeLaClase()` y `pgnDeLaClase()` reciben
+  la foto en vez de leer el tablero.
+
+Lo prueba `verificar-clase-pgn.js` («Aplicar una posición del editor guarda la
+partida anterior»): sin la foto al entrar al editor, no se archiva nada y salta.
+
 ### Preguntar con tiempo, con opciones y mostrar lo que contestó la clase
 
 «¿Qué jugarías?» era la única pregunta: sin reloj, sin forma de preguntar una
