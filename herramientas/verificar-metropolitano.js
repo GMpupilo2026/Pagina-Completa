@@ -272,6 +272,7 @@ const FILAS_FIDE = [
     const FOTO = path.join(require("os").tmpdir(), "metropolitano-foto-prueba.png");
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
     let fideMudo = false;   // FIDE no contesta (la prueba de la lista nacional)
+    let listaLocal = false; // la base tiene la lista de FIDE del mes (public.fide_buscar)
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
@@ -286,6 +287,10 @@ const FILAS_FIDE = [
       await p.route("**/rest/v1/rpc/metropolitano_hospedaje_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(hospedaje || { limite: false }) }));
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
+      // La lista de FIDE de la base: sin cargar (periodo null, se busca en FIDE), salvo con `listaLocal`.
+      await p.route("**/rest/v1/rpc/fide_buscar", (r) => { const q = JSON.parse(r.request().postData()).p_q; (anotado.local = anotado.local || []).push(q);
+        const filas = !listaLocal ? [] : /^\d+$/.test(q) ? FILAS_FIDE.filter((f) => f.fideId === q) : FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim()));
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ periodo: listaLocal ? "2026-12" : null, filas, hayMas: false }) }); });
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
         // Con `fideMudo`, FIDE no contesta (502) y la lista nacional sí.
         if (fideMudo && JSON.parse(r.request().postData()).lista === "fide") return r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }) });
@@ -1261,6 +1266,19 @@ const FILAS_FIDE = [
     igual("sin errores con FIDE callado", mu.anotado.errores, []);
     fideMudo = false;
     await mu.p.close();
+
+    // Con la lista de FIDE del mes en la base, se busca ahí y no se espera a FIDE (pedido del dueño, 5/12/2026).
+    listaLocal = true; fideMudo = true;
+    const lo = await abrir(null, "?todo=1");
+    const loT = tarjeta(lo.p, 0);
+    await loT.locator('[data-c="nombre"]').fill("Ana");
+    await loT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await loT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("con la lista de FIDE en la base, el ID sale de ahí sin preguntarle a FIDE, y sin la nota de la lista nacional",
+      lo.anotado.buscado.length === 0 && (lo.anotado.local || []).length > 0 && /Elegido: WCM Mora Solis, Ana/.test(await loT.locator("[data-elegido]").textContent())
+      && (await loT.locator("[data-nota-respaldo]").count()) === 0, [lo.anotado.buscado, lo.anotado.local]);
+    listaLocal = false; fideMudo = false;
+    await lo.p.close();
 
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");

@@ -17,7 +17,10 @@ const almacen = new Map();
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => almacen.set(k, String(v)) };
 let mudas = new Set(), urls = [], listas = [], respuestaOtra = null, nacional = [];
+// La lista de FIDE de la base (public.fide_buscar): sin cargar (periodo null), o la que diga `local`.
+let local = { periodo: null, filas: [], hayMas: false }, rpcs = [];
 globalThis.fetch = async (url, op) => {
+  if (/\/rest\/v1\/rpc\/fide_buscar$/.test(url)) { rpcs.push(JSON.parse(op.body)); return { ok: true, json: async () => local }; }
   urls.push(url);
   const lista = JSON.parse(op.body).lista;
   listas.push(lista);
@@ -71,6 +74,24 @@ const regiones = () => urls.map((u) => (u.match(/forceFunctionRegion=([a-z0-9-]+
   mudas = new Set(); listas = [];
   r = await E.buscarFide("Mora");
   igual("con FIDE contestando, ni se pregunta a la lista nacional", [r.ok, r.respaldo, listas], [true, undefined, ["fide"]]);
+
+  /* La lista de FIDE del mes en la base: contesta sin esperar a FIDE (pedido del
+     dueño, 5/12/2026). */
+  console.log("La lista de FIDE de la base");
+  mudas = new Set(["us-west-2", "eu-central-2", "ap-southeast-1", "us-west-1"]); nacional = [];
+  local = { periodo: "2026-12", filas: [{ fideId: "6400000", nombre: "Mora Solis, Ana", fed: "CRC" }], hayMas: false };
+  listas = []; rpcs = [];
+  r = await E.buscarFide("Mora Solis, Ana");
+  igual("con la lista cargada, contesta la base y ni se le pregunta a FIDE", [r.ok, r.local, r.filas[0].fideId, r.periodo, listas, rpcs], [true, true, "6400000", "2026-12", [], [{ p_q: "Mora Solis, Ana" }]]);
+  local = { periodo: "2026-12", filas: [], hayMas: false }; listas = [];
+  r = await E.buscarFide("Nadie Nunca");
+  igual("un nombre que no está: la lista vacía, sin esperar a FIDE", [r.ok, r.filas.length, listas], [true, 0, []]);
+  mudas = new Set(); listas = [];
+  r = await E.buscarFide("6599999");
+  igual("un número que no está en la lista del mes (un ID nuevo): se le pregunta a FIDE", [r.ok, r.local, listas], [true, undefined, ["fide"]]);
+  local = { periodo: null, filas: [], hayMas: false }; listas = [];
+  r = await E.buscarFide("Mora");
+  igual("sin lista cargada, va a FIDE como antes", [r.ok, r.local, listas], [true, undefined, ["fide"]]);
 
   console.log(fallas ? "\n" + fallas + " falla(s)." : "\nTodo bien.");
   process.exit(fallas ? 1 : 0);

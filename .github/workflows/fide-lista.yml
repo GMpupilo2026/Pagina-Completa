@@ -1,0 +1,58 @@
+# Baja la lista completa de FIDE y la carga en la base (interno.fide_jugadores),
+# para que las inscripciones busquen el ID FIDE sin esperar a ratings.fide.com
+# (public.fide_buscar, js/pareo/elo-nacional.js → buscarFide).
+#
+# Una vez al mes, el 3 (FIDE publica la lista del mes el 1.°), y a mano con
+# «Run workflow». Si la versión del archivo (su «Last-Modified») ya está
+# cargada no hace nada; con «forzar» la vuelve a cargar igual. Tarda unos
+# minutos: ~2 millones de jugadores, de 8000 en 8000.
+#
+# Necesita el secreto SUPABASE_ACCESS_TOKEN (el mismo de «Funciones»). Ver
+# «La lista de FIDE en la base» en docs/decisiones/juegos-y-torneos.md.
+name: Lista de FIDE
+
+on:
+  schedule:
+    - cron: "23 11 3 * *"   # el 3 de cada mes, 11:23 UTC (05:23 en Costa Rica)
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Cargarla aunque ya esté esa versión"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fide-lista
+  cancel-in-progress: false
+
+jobs:
+  cargar:
+    name: Cargar la lista de FIDE
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}  # ver «El CI en una máquina propia»
+    timeout-minutes: 60
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROYECTO: bgtijpimpcokxatxxbki
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: herramientas
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: La clave de Supabase
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Bajar y cargar la lista
+        env:
+          FORZAR: ${{ inputs.forzar && '--forzar' || '' }}
+        run: node herramientas/fide-lista-cargar.js $FORZAR

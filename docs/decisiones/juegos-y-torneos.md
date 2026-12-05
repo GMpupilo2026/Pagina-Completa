@@ -4929,6 +4929,61 @@ romperse callado el día que FIDE la bloquee, así que:
   `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
   `REGIONES_FIDE`.
 
+#### La lista de FIDE en la base
+
+Pedido del dueño (5/12/2026): «podemos bajar la lista de fide actualizada y
+que la busque sin tener que esperar al servidor». Ahora la inscripción busca
+el ID FIDE en la base, que contesta en un instante. ratings.fide.com queda
+solo para lo que la base no tiene.
+
+- **La lista**: FIDE publica todos sus jugadores en
+  `https://ratings.fide.com/download/players_list.zip` (en dic. de 2026:
+  1 972 481 jugadores, 45 MB comprimido, 320 MB de texto de ancho fijo, todo
+  en ASCII). Se puede bajar desde Costa Rica; la búsqueda en vivo es la que
+  falla desde algunas regiones de la nube.
+- **Dónde vive**: `interno.fide_jugadores` (ID, nombre «Apellidos, Nombre»,
+  federación, sexo, título, año de nacimiento, los tres Elo e inactivo) y
+  `interno.fide_lista` (de qué mes es). En `interno`, sin políticas: desde
+  afuera solo se lee con **`public.fide_buscar(q)`**, que devuelve a lo sumo
+  50 (y si hay más). Es `SECURITY DEFINER` y **la puede llamar anon**: la
+  inscripción es sin cuenta, y lo que devuelve ya lo publica FIDE. Busca por
+  el ID o por palabras del nombre en cualquier orden (cada una de 3 letras o
+  más: con menos el índice de trigramas no sirve y la consulta pasaría de los
+  3 s que tiene anon), sin tildes (`interno.fide_normal`, la misma expresión
+  que el índice), y pone primero a quien empieza con la primera palabra y a
+  los activos antes que a los inactivos.
+- **La carga**: `.github/workflows/fide-lista.yml`, el 3 de cada mes y con
+  «Run workflow», corre `herramientas/fide-lista-cargar.js`. Habla con la base
+  por la API de administración (`SUPABASE_ACCESS_TOKEN`, el secreto de
+  «Funciones»): si la versión (el «Last-Modified» del archivo) ya está, no hace
+  nada; si no, `interno.fide_lista_preparar()` arma una tabla nueva, la llena
+  de 8000 en 8000 (~250 pedidos de ~550 KB), `interno.fide_lista_indexar()` le
+  pone la llave y el índice, e `interno.fide_lista_publicar()` **la cambia por
+  la vieja de una vez**, solo si trae al menos 1 500 000 jugadores y el 90 % de
+  la anterior. Hasta ese momento se sigue buscando en la lista de antes, y una
+  carga a medias nunca queda a la vista. Si el pedido del índice se corta, el
+  cargador espera a que aparezca. Los nombres de la llave y del índice se
+  renombran al cambiar las tablas, así que el retrato del esquema no cambia de
+  un mes a otro.
+- **En el navegador**: `PareoEloNacional.buscarFide(q)` le pregunta primero a
+  `fide_buscar` (6 s de tope). Con lista cargada, eso es la respuesta, aunque
+  venga vacía. Las excepciones son **un número que no está** (un ID dado de
+  alta este mes, que la lista del mes no trae), **sin lista cargada** o **la base
+  no contesta**: ahí sigue como antes, FIDE en dos regiones y luego la lista
+  nacional.
+- **No está en las migraciones** (son 2 millones de filas de FIDE, no datos
+  nuestros): después de restaurar la base, se corre «Lista de FIDE» con
+  «forzar». Mientras tanto la búsqueda va a FIDE, como antes.
+- `verificar-fide-lista.js` (sin navegador) arma un .zip como el de FIDE
+  (deflate y sin comprimir) y comprueba cada columna, el Elo en 0, la línea
+  rota, el aviso si FIDE quita una columna y el periodo en hora de Costa Rica;
+  con el «inactivo» roto a propósito fallaron 2. `verificar-fide-regiones.js`
+  prueba que con lista cargada no se le pregunte a FIDE, y que sí se le
+  pregunte con un número nuevo o sin lista. `verificar-metropolitano.js` busca
+  con la lista en la base y FIDE callado. En la base se probó con tres
+  jugadores de mentira el ciclo entero (preparar, cargar, indexar, publicar y
+  buscar como anon: con tildes, en otro orden y por ID) y se dejó vacía.
+
 #### Si FIDE no contesta, la lista nacional
 
 Pedido del dueño (5/12/2026): que quien no sabe el ID FIDE lo pueda buscar

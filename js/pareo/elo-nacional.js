@@ -57,6 +57,15 @@ window.PareoEloNacional = (function () {
      ver «Si FIDE no contesta, la lista nacional» en
      docs/decisiones/juegos-y-torneos.md). */
   async function buscarFide(q) {
+    /* Primero, la lista de FIDE del mes que guarda la base (public.fide_buscar, la
+       carga .github/workflows/fide-lista.yml): contesta en un instante, sin
+       esperar a ratings.fide.com (pedido del dueño, 5/12/2026; ver «La lista de
+       FIDE en la base»). Se le pregunta a FIDE solo si la base no tiene lista, no
+       contesta, o se buscó un número que no está (un ID dado de alta este mes). */
+    const l = await pedirRpc("fide_buscar", { p_q: q });
+    if (l && l.periodo && Array.isArray(l.filas) && (l.filas.length || !/^\d+$/.test(String(q).trim()))) {
+      return { ok: true, lista: "fide", filas: l.filas, hayMas: !!l.hayMas, total: null, periodo: l.periodo, local: true };
+    }
     const r = await buscarEnLista("fide", q, 2);
     if ((r && r.ok) || !callado(r)) return r;
     const n = await buscarEnLista("nacional", q, 2);
@@ -81,6 +90,22 @@ window.PareoEloNacional = (function () {
   function guardarRegion(r) { try { localStorage.setItem(CLAVE_REGION, r); } catch { /* sin almacenamiento: se prueba cada vez */ } }
   // FIDE no contestó (502 de la función) o la red falló: vale la pena otra región.
   const callado = (r) => !r || r.error === null || r.error === undefined || /no contestó/.test(r.error);
+
+  /* Una función de la base por PostgREST, con la clave anónima. Con tope de 6 s:
+     si la base tarda, se sigue con FIDE. Nunca lanza: un problema vuelve null. */
+  async function pedirRpc(funcion, cuerpo) {
+    try {
+      const res = await fetch(FUNCIONES.replace("/functions/v1/", "/rest/v1/rpc/") + funcion, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + ANON, apikey: ANON },
+        body: JSON.stringify(cuerpo),
+        signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+      });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
 
   async function pedir(funcion, cuerpo) {
     let res;
