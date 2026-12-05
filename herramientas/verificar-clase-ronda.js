@@ -158,7 +158,7 @@ async function pruebaMtf(browser) {
   const nivel = libro.MIDE_TU_FUERZA.NIVELES[Math.ceil(40 / libro.MIDE_TU_FUERZA.TEMAS.length) - 1];
   const q1 = (await preguntasHechas(page))[0];
   igual("la primera es la primera del test, con el tiempo del libro y su enunciado",
-    [q1.fen === delTest[0].fen, q1.tiempo_limite, /^📘 Mide tu fuerza 1, test 40 .* · 1 de 8\. .*Juegan las (blancas|negras)/.test(q1.prompt), q1.dificultad],
+    [q1.fen === delTest[0].fen, q1.tiempo_limite, /^📘 Mide tu fuerza 1, test 40 · 1 de 8\. Eliminación del defensor\..*Juegan las (blancas|negras)/.test(q1.prompt), q1.dificultad],
     [true, Math.round(nivel.minutos * 60 / 8), true, delTest[0].rating]);
   igual("el enunciado no dice la jugada", q1.prompt.replace(/acaban de jugar [^.]*\./, "").includes(delTest[0].primera), false);
   // Ana contesta la del libro (con casillas); Beto, otra legal que no es mate.
@@ -181,9 +181,9 @@ async function pruebaMtf(browser) {
   const F = require("../js/mtf-fuerza.js");
   const fAna = F.fuerza([{ elo: delTest[0].elo, buena: true }, { elo: delTest[1].elo, buena: false }]);
   const filas = await page.$$eval("#ronda-tabla-mtf tbody tr", (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim())));
-  igual("la tabla: nombre, jugada de cada posición, puntos, nota y Elo", filas.map((f) => [f[0], f[3], f[4], f[5]]),
-    [["Ana Rojas", "5/10", "5", F.textoCorto(fAna).replace(/^Elo /, "")], ["Alumno", "0/10", "0", F.textoCorto(F.fuerza([{ elo: delTest[0].elo, buena: false }, { elo: delTest[1].elo, buena: false }])).replace(/^Elo /, "")]]);
-  igual("la jugada de Ana en la 1, escrita como en el libro", filas[0][1], "✅ buena: " + delTest[0].primera);
+  igual("la tabla: nombre, Elo, puntos y nota", filas.map((f) => f.slice(0, 4)),
+    [["Ana Rojas", F.textoCorto(fAna).replace(/^Elo /, ""), "5/10", "5"], ["Alumno", F.textoCorto(F.fuerza([{ elo: delTest[0].elo, buena: false }, { elo: delTest[1].elo, buena: false }])).replace(/^Elo /, ""), "0/10", "0"]]);
+  igual("la jugada de Ana en la 1, escrita como en el libro", filas[0][4], "✅ buena: " + delTest[0].primera);
   igual("se ve la tabla y el botón de la hoja de cálculo", [await seVe(page, "#ronda-tabla-mtf"), await seVe(page, "#ronda-csv-btn")], [true, true]);
   const [descarga] = await Promise.all([page.waitForEvent("download"), page.click("#ronda-csv-btn")]);
   const contenido = fs.readFileSync(await descarga.path(), "utf8");

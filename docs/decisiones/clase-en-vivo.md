@@ -2594,6 +2594,56 @@ del tema y la dificultad que se están mirando, sin repetir.
 - No arranca si hay una partida votada en curso, y termina al cerrar la
   clase.
 
+### «Mide tu fuerza» en la clase
+
+**La ronda rápida da también un test entero de «Mide tu fuerza»**, para
+aplicarlo con todo el grupo a la vez, posición por posición, al estilo
+Kahoot. Lo pidió el dueño del repo el 04/12/2026: «que lo pueda aplicar en
+clase, todas las preguntas, registre las respuestas y las notas y el elo
+final». La otra forma de aplicarlo en clase —cada alumno en su computadora—
+es un examen puesto a todo el grupo: ver «La fuerza en Elo de "Mide tu
+fuerza"» en `cursos-y-material.md`.
+
+- **Es la ronda rápida, no un cuestionario.** El cuestionario Kahoot es solo
+  de opciones, y el libro se contesta con la jugada (con opciones se acierta
+  por azar, y la tabla del libro se calculó sin azar). La ronda ya encadena
+  posiciones de jugada con tiempo que se califican solas.
+- **Se elige en la caja de la ronda** (pestaña Preguntar): «Elegir el test»
+  pregunta `puede_bajar()` por cada volumen, baja solo esos (de a uno: usan el
+  mismo nombre global) y ofrece **solo tests enteros**. Armar el test es el
+  mismo código de Exámenes (`js/examen-banco.js`, que se carga recién ahí):
+  la misma clave —la jugada del libro o cualquier mate— y la misma dificultad.
+- **Las 8 posiciones en el orden del libro, con el tiempo del libro para cada
+  una** (el del test repartido entre 8: 225, 300 o 375 segundos; la base
+  acepta hasta 900), o 1, 2 o 3 minutos si el profe lo cambia. La pregunta
+  dice «📘 Mide tu fuerza 1, test 40 · 1 de 8.» y el enunciado del libro (el
+  tema, la última jugada del rival y quién juega); sin el tema repetido en el
+  nombre. La dificultad de la pregunta, para los puntos de la clase, es el
+  rating de la posición, como en la ronda de Táctica.
+- **Se califica con la clave del libro** (`RondaRapida.esBuena` con
+  `jugadas`): vale si la jugada va de esa casilla a esa, o si es mate.
+- **Al terminar, la tabla de todos**: el Elo con la tabla del libro
+  (`js/mtf-fuerza.js`), los puntos (5 por posición), la nota de 10 y la jugada
+  de cada uno en cada posición, ordenados por fuerza. **El Elo, los puntos y
+  la nota van al lado del nombre**: en la columna de la clase la tabla no cabe
+  entera, y con ellos al final el Elo quedaba fuera de la vista. La explicación
+  va arriba y fuera de la caja que se desliza: como leyenda de la tabla se
+  estiraba con ella y se cortaba.
+- **Lo que queda registrado**: las preguntas y las respuestas de cada alumno
+  quedan en `questions` y `question_answers`, como todas las de la clase. El
+  Elo se calcula de ellas; **«Bajar los resultados (hoja de cálculo)»** guarda
+  la tabla en un CSV con punto y coma (Excel en español lo abre por columnas),
+  con la jugada en algebraica española. Un nombre que empieza con `=`, `+`,
+  `-` o `@` va con un apóstrofo delante, para que la hoja no lo tome por
+  fórmula.
+- El podio de la ronda sigue igual, por buenas.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js clase-ronda
+mide-tu-fuerza-examen`.** El doble de la clase contesta `puede_bajar` con lo
+que la prueba deja en `window.__puedeBajar`. Se rompió a propósito haciendo
+que la ronda no usara la clave del libro: saltaron la calificación, la tabla y
+la hoja de cálculo.
+
 ### El calentamiento de 20 ejercicios
 
 «🔥 Calentamiento: 20 ejercicios de Táctica para cada alumno», en la pestaña

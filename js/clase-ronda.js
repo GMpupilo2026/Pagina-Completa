@@ -154,7 +154,7 @@ async function siguienteDeLaRonda() {
     // En un test de «Mide tu fuerza» la pregunta dice lo que dice el libro
     // arriba del diagrama: el tema, quién juega y la última jugada del rival.
     const prompt = ronda.mtf
-        ? "📘 " + ronda.mtf.nombre + " · " + (ronda.i + 1) + " de " + n + ". " + (ex.enunciado || "")
+        ? "📘 " + ronda.mtf.corto + " · " + (ronda.i + 1) + " de " + n + ". " + (ex.enunciado || "")
         : "⚡ Ronda rápida: " + (ronda.i + 1) + " de " + n;
     const { data, error } = await crearPregunta(ex.fen, 1, null, false, { prompt, tiempo: segundos, dificultad: ex.rating });
     if (error || !data) { console.error(error); await terminarRonda("No se pudo abrir la pregunta: la ronda terminó."); return; }
@@ -262,14 +262,20 @@ function pintarResultadoDeLaRonda() {
    una persona: todo por textContent. La marca (✅ ❌ ⬜) va con su palabra
    para el lector de pantalla: el color nunca va solo. */
 function pintarTablaMtf(lista, mtf) {
+    // La explicación va arriba y fuera de la caja que se desliza: como
+    // leyenda de la tabla se estiraba con ella y se cortaba en la columna.
+    const expl = document.createElement("p");
+    expl.className = "mt-1 text-xs text-brand-500 dark:text-brand-300";
+    expl.textContent = mtf.nombre + ": la fuerza en Elo con la tabla del libro, los puntos como en el libro (5 por posición, sin el ajuste del tiempo), la nota de 10 y la jugada de cada quien en cada posición.";
+    lista.appendChild(expl);
     const caja = document.createElement("div");
     caja.className = "mt-2 overflow-x-auto";
     const tabla = document.createElement("table");
     tabla.id = "ronda-tabla-mtf";
     tabla.className = "text-xs border-collapse";
     const cap = document.createElement("caption");
-    cap.className = "text-left text-brand-500 dark:text-brand-300 pb-1";
-    cap.textContent = mtf.nombre + ": la jugada de cada quien, los puntos como en el libro (5 por posición, sin el ajuste del tiempo), la nota de 10 y la fuerza en Elo con la tabla del libro.";
+    cap.className = "sr-only";
+    cap.textContent = "Resultado de " + mtf.nombre;
     tabla.appendChild(cap);
     const th = (t, fila) => {
         const c = document.createElement("th");
@@ -280,9 +286,11 @@ function pintarTablaMtf(lista, mtf) {
     };
     const td = (t) => { const c = document.createElement("td"); c.className = "px-1.5 py-1 text-center whitespace-nowrap"; c.textContent = t; return c; };
     const cab = document.createElement("tr");
+    // Lo que más importa, al lado del nombre: en la columna de la clase la
+    // tabla no cabe entera y lo de la derecha queda para deslizar.
     cab.appendChild(th("Alumno"));
+    ["Elo", "Puntos", "Nota"].forEach((t) => cab.appendChild(th(t)));
     mtf.preguntas.forEach((_, i) => cab.appendChild(th(String(i + 1))));
-    ["Puntos", "Nota", "Elo"].forEach((t) => cab.appendChild(th(t)));
     const thead = document.createElement("thead");
     thead.appendChild(cab);
     tabla.appendChild(thead);
@@ -290,6 +298,11 @@ function pintarTablaMtf(lista, mtf) {
     mtf.lista.forEach((x) => {
         const tr = document.createElement("tr");
         tr.appendChild(th(x.nombre, true));
+        const elo = td(x.fuerza ? MtfFuerza.textoCorto(x.fuerza).replace(/^Elo /, "") : "—");
+        elo.classList.add("font-semibold");
+        tr.appendChild(elo);
+        tr.appendChild(td(x.puntos + "/" + x.maximo));
+        tr.appendChild(td(String(x.nota).replace(".", ",")));
         x.celdas.forEach((c) => {
             const celda = td("");
             const marca = document.createElement("span");
@@ -302,11 +315,6 @@ function pintarTablaMtf(lista, mtf) {
             celda.append(marca, sr, document.createTextNode(window.ComandosTablero ? ComandosTablero.jugadaParaMostrar(c.jugada) : c.jugada));
             tr.appendChild(celda);
         });
-        tr.appendChild(td(x.puntos + "/" + x.maximo));
-        tr.appendChild(td(String(x.nota).replace(".", ",")));
-        const elo = td(x.fuerza ? MtfFuerza.textoCorto(x.fuerza).replace(/^Elo /, "") : "—");
-        elo.classList.add("font-semibold");
-        tr.appendChild(elo);
         tbody.appendChild(tr);
     });
     tabla.appendChild(tbody);
@@ -407,7 +415,10 @@ async function empezarMtfClase() {
         rating: q.rating,
         segundos: tiempo === "libro" ? q.segundos_libro : parseInt(tiempo, 10),
     }));
-    await empezarRonda(ejercicios, { nombre: EB.nombreDeMideTuFuerza(valor) });
+    // El nombre entero (con el tema) para el resultado; el corto para cada
+    // pregunta, cuyo enunciado ya empieza con el tema.
+    const [vol, test] = valor.split(":");
+    await empezarRonda(ejercicios, { nombre: EB.nombreDeMideTuFuerza(valor), corto: "Mide tu fuerza " + vol + ", test " + test });
 }
 
 // El podio de la ronda, en el mismo game_state.podio que el de la clase, con su título.
