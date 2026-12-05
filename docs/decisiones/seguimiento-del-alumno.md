@@ -1133,7 +1133,13 @@ así que nada de esto vive ahí:
   justo el descuido que esa función existe para hacer imposible. Comprobado
   impersonando roles en SQL: leer `examen_items` directo le da **0 filas**, y
   el JSON de su examen no contiene ni `clave`, ni `correcta`, ni `casillas`,
-  ni `jugadas`.
+  ni `jugadas`. **Tampoco la explicación** (`visible.explica`), desde el
+  04/12/2026 (migración `examen_para_alumno_sin_explica`): es la corrección
+  que lee el profesor en el informe, y en las preguntas de táctica dice «La
+  solución: …». La función mandaba `visible` entero, así que la página no la
+  pintaba pero viajaba en la red: 4170 preguntas de los exámenes de rango la
+  llevaban. `verificar-mide-tu-fuerza-examen.js` revisa que la última
+  definición de la función siga quitándola.
 - **El ejecutor tampoco carga el banco.** Las preguntas se COPIAN al examen al
   crearlo, así que `examen.html` no necesita `diagnostico-items.js` — si lo
   cargara, el alumno se bajaría las 301 respuestas junto con su examen.
@@ -1188,6 +1194,11 @@ Salen de bancos que ya estaban verificados, vía `js/examen-banco.js`:
 
 - **`entreno/data/temas.json`** — los ejercicios de táctica de Entrenamiento
   («Ejercicios por tema»), tema por tema. Ver la sección siguiente.
+
+- **`material/mide-tu-fuerza*/banco.js`** — los diez volúmenes del libro de
+  tests «Mide tu fuerza», un test entero con el tiempo del libro, un nivel o el
+  volumen. Solo los que puede bajar quien arma el examen. Ver «"Mide tu
+  fuerza" en Exámenes» en `cursos-y-material.md`.
 
 **Las opciones se barajan al armar el examen** y la clave guarda el índice ya
 barajado, así que el número que queda en la base no dice nada por sí solo. Eso
