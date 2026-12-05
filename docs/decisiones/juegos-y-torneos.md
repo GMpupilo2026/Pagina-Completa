@@ -2826,6 +2826,56 @@ ajedrez-4x8`.** Está probado que falla de verdad: quitando la captura al paso
 saltan dos comprobaciones, y montando el tablero sin `columnas: 4`, las dos de
 las flechas.
 
+## Caldeloco
+
+`caldeloco.html` (tarjeta en Juegos) es ajedrez en un tablero de 16×16
+(columnas a–p, filas 1–16) con dos juegos completos por bando, uno al lado del
+otro: cada bando tiene dos reyes, el izquierdo (e1 / e16) y el derecho
+(m1 / m16), y **para ganar hay que derribar a los dos**. Lo pidió el dueño así,
+con ese nombre. Se juega contra la computadora o contra alguien al lado, sin
+reloj.
+
+- **El jaque, con dos reyes.** Las jugadas legales son las que dejan la menor
+  cantidad posible de reyes propios en jaque. Con un rey es el ajedrez de
+  siempre: salir del jaque es obligatorio. Si no hay forma de salvar a todos,
+  se juega igual y el rey que queda en jaque se puede capturar: ese rey cae y
+  la partida sigue con el otro. Así el «mate» a un rey no termina la partida,
+  pero tampoco se puede dejar un rey colgado por descuido. Derribar al último
+  rey del rival siempre es legal, aunque deje en jaque uno propio: la partida
+  termina ahí. Tablas si quien mueve no tiene jugadas o si solo quedan reyes.
+- Cada rey se enroca con las torres de su juego (a/h el izquierdo, i/p el
+  derecho), con las reglas de siempre. El peón negro sale de la fila 15 y el
+  blanco corona en la 16.
+- **Las reglas viven en `js/caldeloco-motor.js`**, sin DOM, y se comprueban
+  contra chess.js: una posición de ajedrez normal puesta en la esquina a1–h8,
+  con un rey por bando, tiene las mismas jugadas que en chess.js contando solo
+  las que se quedan en la esquina (sin nada afuera, nadie da jaque desde
+  afuera). Se apartan las dos cosas que cambian a propósito: la salida del peón
+  negro y la coronación del blanco. El verificador juega 300 partidas al azar
+  (unas 41 000 posiciones).
+- **No usa el teclado ni el recuadro de comandos del sitio.**
+  `js/tablero-accesible.js`, `js/cuadro-comandos.js`, `js/comandos-tablero.js`
+  y `js/blind-notation.js` saben de columnas a–h y filas 1–8: una casilla
+  «k12» no la entienden, y la posición en palabras o la jugada escrita
+  saldrían mal sin ningún error. La página trae lo suyo, con lo mismo que
+  pide el resto: el tablero es una sola parada de tabulador con flechas,
+  Inicio, Fin, Re Pág y Av Pág adentro; cada casilla dice qué tiene y su
+  estado; y la jugada se escribe con sus dos casillas («e2 e4», «m1 o1»,
+  «e15 e16 D»). Sí usa lo que no depende del tamaño: las piezas de
+  `PiezaPreferida`, la coronación de `js/coronacion.js` y los avisos de
+  `js/avisos.js`. Si algún día esos módulos aprenden tableros grandes, esta
+  página es la primera en pasarse a ellos.
+- La computadora es sencilla a propósito: mira su jugada y la mejor captura
+  que le queda al rival, prefiere enrocar y desarrollar, y remata un rey
+  cuando puede. Con 128 piezas, buscar más hondo en el navegador congela la
+  página.
+- **No guarda nada en la cuenta**, como el 4×8: es un juego del aparato. El
+  tiempo cuenta como «partidas» (`TIEMPO_ACTIVIDAD`).
+
+**Al tocar el motor o la página, correr `node herramientas/verificar-todo.js
+caldeloco`.** Está probado que falla de verdad: sin la captura al paso salta la
+comparación con chess.js, y sin la regla del jaque, las de los reyes.
+
 ## Pareo Integral
 
 `pareo.html`: el emparejador público de torneos. Cualquiera arma su torneo sin
