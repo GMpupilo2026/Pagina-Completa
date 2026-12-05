@@ -787,6 +787,68 @@ del script) y desde ahí se reparten: marcándolos «con todo el equipo docente�
 por profesor ya no hace falta, y no conviene: serían 53 copias que se van
 separando a la primera corrección.
 
+### Las sesiones de entrenamiento de los libros, para el Profe Oscar
+
+Pedido del 4/12/2026: con los libros de la plataforma, sesiones de
+entrenamiento **completas** por cada tema —con calentamiento, ejercicios para
+practicar y todo lo necesario para dar la clase— a nombre del Profe Oscar.
+`herramientas/libros-planes.js` las arma (332 planes, unas 3.600
+posiciones) y escribe `herramientas/planes/libros.sql` (no se commitea).
+
+- **Todas las sesiones siguen el MISMO guion**, escrito en su primer
+  renglón con los minutos: 1. Calentamiento · 2. La idea (la lección del
+  curso, lo que dice el libro y el ejemplo) · 3. Práctica guiada · 4. Práctica
+  individual · 5. Juego temático · 6. Cierre y tarea. Cada parte empieza con
+  una nota que dice cómo darla. Igual en todas, para que el profesor sepa
+  dónde está en cualquier plan. Los cuentos de Peonita tienen su guion de 45
+  minutos (calentamiento, el cuento, lo que aprendemos, ¡a jugar!, cierre).
+- **Una sesión por tema de cada libro**: una por lección en «Rompe el
+  estancamiento», «Ganar con poco», «Ideas que ganan partidas», «Cambiar o no
+  cambiar», «Estrategia en el final», «Partidas modelo» y «Desequilibrios de
+  material»; por bloque en «Una clase al día»; por tema y nivel en «Mide tu
+  fuerza» (18 × 3); por categoría en «Ponte a prueba», y por capítulo en los
+  tres cuentos (solo los capítulos con alguna posición que la clase en vivo
+  acepte: un tablero con un rey solo no entra). Más repasos con los mixtos o
+  los ejercicios de examen y, por libro, **un plan de entrenamiento por
+  semanas** (dos sesiones por semana, en orden).
+- **De dónde sale cada posición**: los ejemplos y la práctica guiada, del
+  libro (`material/<libro>/banco.js`, ya comprobados con Stockfish), con los
+  ejercicios del tema de la lección primero; la práctica individual, de los
+  ejercicios de Lichess del mismo tema (`entreno/data/temas.json`); el
+  calentamiento, un mate en una y uno en dos de `entreno/data/mates.json` (sin
+  los seis primeros, que usa la semilla) y una táctica del nivel 1 de «Mide
+  tu fuerza». **Nada se repite entre sesiones**, y las de «Mide tu fuerza» se
+  arman PRIMERO: si los calentamientos se servían antes, se comían el nivel 1
+  y seis temas se quedaban sin sesión.
+- **La lección del curso se busca por su TÍTULO en el HTML del curso**,
+  contando los `<details>` como la clase en vivo (`detallesDeLeccion()`), y no
+  por la posición en el JSON: en «Partidas modelo» los exámenes son
+  `<details>` entre las lecciones, y en «Rompe» o «Ganar con poco» hay
+  lecciones sin tablero. El `<summary>` de «Partidas modelo» trae los
+  jugadores en un `span.cp-sum`, que no es parte del título.
+- **La solución nunca la corta el tope de 500 caracteres** de la chuleta:
+  la pregunta se acorta antes de juntar, y una línea de más de doce jugadas
+  sueltas termina en «(la línea sigue en el curso)». Un ejercicio de evaluar,
+  sin jugadas, dice «Respuesta:» y no «Solución:».
+- Se siembran a nombre del Profe Oscar (`PROFESOR_ID`, la cuenta con rol
+  profesor) para que los pueda editar y compartir; se borran y se vuelven a
+  sembrar por la marca « · LB», que no choca con « · AI» ni con « · LC».
+
+**El SQL pesa unos 2 MB**: más de lo que acepta de una vez el `execute_sql`
+del conector de Supabase. Se parte en pedazos de unos 450 KB (cada pedazo con
+planes enteros; el primero lleva el `delete` de la marca) y se aplican en
+orden en el editor de SQL de Supabase.
+
+Lo revisa `verificar-libros-planes.js` (sin navegador: arma los planes en
+memoria): la regla de `js/posicion-valida.js` sobre cada posición, cada
+solución jugada con chess.js (y el mate, que sea mate), que ninguna quede
+cortada, que cada renglón de lección abra la lección con ese título (contada
+como la clase en vivo), que cada sesión traiga sus seis partes con 3
+calentamientos, 2 o más guiadas y 3 o más individuales, que ningún
+calentamiento se repita, y que cada libro tenga su plan de entrenamiento con
+sesiones que existen. Probado rompiéndolo: corrida la lección en uno, salta en
+todos los renglones.
+
 ## Las sesiones intensivas: una sola manera de ganar, y comprobada
 
 Se pidió una sesión intensiva de finales con unos diez ejercicios en los que
