@@ -4954,8 +4954,13 @@ solo para lo que la base no tiene.
   los activos antes que a los inactivos.
 - **La carga**: `.github/workflows/fide-lista.yml`, el 3 de cada mes y con
   «Run workflow», corre `herramientas/fide-lista-cargar.js`. Habla con la base
-  por la API de administración (`SUPABASE_ACCESS_TOKEN`, el secreto de
-  «Funciones»): si la versión (el «Last-Modified» del archivo) ya está, no hace
+  por la API de administración, con el secreto **`SUPABASE_TOKEN_BASE`**, una
+  clave aparte con permiso de leer y escribir la base (el script la lee como
+  `SUPABASE_ACCESS_TOKEN`). Al principio usaba la de «Funciones», y la primera
+  carga (5/12/2026) se cayó al primer pedido: esa clave solo despliega
+  funciones y la base contestó «Missing required permission(s):
+  database_read». El dueño eligió una clave aparte, para que cada una tenga lo
+  justo. Si la versión (el «Last-Modified» del archivo) ya está, no hace
   nada; si no, `interno.fide_lista_preparar()` arma una tabla nueva, la llena
   de 8000 en 8000 (~250 pedidos de ~550 KB), `interno.fide_lista_indexar()` le
   pone la llave y el índice, e `interno.fide_lista_publicar()` **la cambia por

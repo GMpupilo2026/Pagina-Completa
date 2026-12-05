@@ -7,8 +7,12 @@
 # cargada no hace nada; con «forzar» la vuelve a cargar igual. Tarda unos
 # minutos: ~2 millones de jugadores, de 8000 en 8000.
 #
-# Necesita el secreto SUPABASE_ACCESS_TOKEN (el mismo de «Funciones»). Ver
-# «La lista de FIDE en la base» en docs/decisiones/juegos-y-torneos.md.
+# Necesita el secreto SUPABASE_TOKEN_BASE: una clave de Supabase aparte, con
+# permiso de leer y escribir la base. NO es la de «Funciones»
+# (SUPABASE_ACCESS_TOKEN), que solo despliega funciones y la base le contesta
+# «Missing required permission(s): database_read» (así falló la primera carga,
+# el 5/12/2026); una clave por trabajo, cada una con lo justo. Ver «La lista de
+# FIDE en la base» en docs/decisiones/juegos-y-torneos.md.
 name: Lista de FIDE
 
 on:
@@ -34,7 +38,7 @@ jobs:
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}  # ver «El CI en una máquina propia»
     timeout-minutes: 60
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_TOKEN_BASE }}   # el cargador la lee con este nombre
       PROYECTO: bgtijpimpcokxatxxbki
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +52,7 @@ jobs:
       - name: La clave de Supabase
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN (Settings → Secrets and variables → Actions)."
+            echo "::error::Falta el secreto SUPABASE_TOKEN_BASE, una clave de Supabase con permiso sobre la base (Settings → Secrets and variables → Actions)."
             exit 1
           fi
 

@@ -10,7 +10,8 @@
  * Lo corre el flujo .github/workflows/fide-lista.yml una vez al mes (y a mano
  * con «Run workflow»). Habla con la base por la API de administración de
  * Supabase (POST /v1/projects/{ref}/database/query, con SUPABASE_ACCESS_TOKEN,
- * el mismo secreto que despliega las funciones):
+ * que el flujo llena con el secreto SUPABASE_TOKEN_BASE: una clave con permiso
+ * sobre la base, no la que despliega las funciones):
  *   1. si la versión (la fecha «Last-Modified» del archivo) ya está cargada, no
  *      hace nada;
  *   2. interno.fide_lista_preparar(): una tabla nueva y vacía;
