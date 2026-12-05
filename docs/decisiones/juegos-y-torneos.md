@@ -4879,7 +4879,9 @@ el sexo.
   saltó.
 
 
-#### El buscador de FIDE se fija en us-west-1
+#### El buscador de FIDE prueba varias regiones
+
+(Hasta el 5/12/2026 se llamaba «El buscador de FIDE se fija en us-west-1».)
 
 El 4/11/2026, la inscripción del Metropolitano no encontraba a nadie en FIDE:
 la Edge Function contestaba «FIDE no contestó» a los 15 s. ratings.fide.com
@@ -4897,6 +4899,35 @@ no contestó, que parece un problema de FIDE.
 - `verificar-metropolitano.js` comprueba que cada búsqueda lleve ese
   parámetro; quitarlo lo hace saltar. Si FIDE cambia de opinión, se vuelve a
   medir región por región antes de moverlo.
+
+**FIDE cambió de opinión el 5/12/2026.** La carga desde Excel del
+Metropolitano «no funcionó» y la búsqueda de cada tarjeta decía «FIDE no
+contestó»: us-west-1 dejó de contestar (15 s y nada). Medido otra vez región
+por región: contestaban us-west-2, eu-central-2 y ap-southeast-1 (en 1-3 s;
+ap-northeast-2 a veces sí y a veces no); fallaban us-west-1, us-east-1,
+us-east-2, las eu-west, eu-central-1 y sa-east-1. Fijar otra sola volvería a
+romperse callado el día que FIDE la bloquee, así que:
+
+- `buscarEnLista` **prueba las regiones en orden** (`REGIONES_FIDE`:
+  us-west-2, eu-central-2, ap-southeast-1, us-west-1) y **pasa a la siguiente
+  solo si la respuesta es «no contestó» o la red falló**; otro error (el freno
+  de 60 por hora, lo escrito) se devuelve tal cual, porque otra región no lo
+  arregla y cada intento cuenta para el freno.
+- **La región que contestó se recuerda** en el navegador (`fide_region_v1`)
+  y la próxima búsqueda va primero ahí: en el día a día es un solo pedido.
+- **La función se rinde a los 8 s con FIDE**, no a los 15 (`traer(…, 8_000)`
+  en `pareo-listas-elo`): con una región muda, la siguiente se prueba pronto.
+  La lista nacional sigue con 15 s.
+- La lista nacional pasa por el mismo camino (ajedrezcostarica.com contesta
+  desde us-west-2; comprobado el mismo día).
+- `verificar-fide-regiones.js` (sin navegador, con un `fetch` de mentira)
+  prueba el salto a la siguiente región, que se recuerde la que contestó, que
+  con todas mudas pruebe cada una una vez, y que el freno no se reintente. Se
+  quitó a propósito el salto y fallaron 3 de 4. `verificar-metropolitano.js`
+  comprueba que la primera búsqueda vaya a us-west-2.
+- Si vuelve a fallar: medir con `curl` a
+  `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
+  `REGIONES_FIDE`.
 
 ### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
 
