@@ -1825,6 +1825,21 @@ de la WCM, la emergencia que se manda con los datos del responsable, las dos
 aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
 confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
 
+#### El responsable de un menor en un grupo es el delegado (5/12/2026)
+
+Pedido del dueño: al subir un grupo de menores, cada tarjeta pedía «nombre y
+teléfono de la persona responsable»; en un grupo, de los menores responde el
+delegado o encargado, igual que en una emergencia.
+
+- A quien no es el delegado, la caja del responsable dice que es el delegado
+  o encargado (`[data-resp-delegado]`) y sus campos pierden el asterisco
+  (`[data-ast-resp]`). **Vacía** no da error y se manda `responsable` con el
+  nombre y el teléfono del delegado y el parentesco «Delegado o encargado del
+  grupo»; **a medias** (nombre sin teléfono) sí se pide completar.
+- La base no exigía el responsable: el cambio es solo del formulario.
+
+`verificar-metropolitano.js` lo comprueba en la jugadora del grupo.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a

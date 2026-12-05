@@ -235,11 +235,13 @@
 
         <div data-paso="1" data-caja-responsable class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
           <p class="font-semibold">Es menor de edad: su madre, padre o la persona responsable en el torneo</p>
+          <!-- En un grupo, el responsable de cada menor es quien inscribe al grupo, como la emergencia (pedido del dueño, 5/12/2026). -->
+          <p data-resp-delegado class="hidden text-sm">En un grupo, la persona responsable es el delegado o encargado que inscribe al grupo. Solo si es otra (su madre, su padre…), escríbela aquí.</p>
           <div class="grid sm:grid-cols-2 gap-4">
-            <div><label for="${id("rnom")}" class="block text-sm font-semibold mb-1">Nombre completo${AST}</label><input id="${id("rnom")}" data-campo data-c="resp_nombre" maxlength="100"></div>
+            <div><label for="${id("rnom")}" class="block text-sm font-semibold mb-1">Nombre completo<span data-ast-resp>${AST}</span></label><input id="${id("rnom")}" data-campo data-c="resp_nombre" maxlength="100"></div>
             <div><label for="${id("rpar")}" class="block text-sm font-semibold mb-1">Parentesco</label><input id="${id("rpar")}" data-campo data-c="resp_parentesco" maxlength="40" placeholder="Madre, padre, entrenador…"></div>
             <div><label for="${id("rdoc")}" class="block text-sm font-semibold mb-1">Documento</label><input id="${id("rdoc")}" data-campo data-c="resp_documento" maxlength="30"></div>
-            <div><label for="${id("rtel")}" class="block text-sm font-semibold mb-1">Teléfono${AST}</label><input id="${id("rtel")}" data-campo data-c="resp_telefono" type="tel" maxlength="25"></div>
+            <div><label for="${id("rtel")}" class="block text-sm font-semibold mb-1">Teléfono<span data-ast-resp>${AST}</span></label><input id="${id("rtel")}" data-campo data-c="resp_telefono" type="tel" maxlength="25"></div>
           </div>
         </div>
 
@@ -1056,6 +1058,9 @@
       q("[data-aviso-nac]").textContent = anioFide && nac && Number(nac.slice(0, 4)) !== anioFide ? "En FIDE aparece nacido en " + anioFide + ". Revisa la fecha." : "";
       const e = R.edad(nac, R.INICIO);
       q("[data-caja-responsable]").classList.toggle("hidden", !(e !== null && e < 18));
+      // En un grupo, el responsable del menor es el delegado o encargado: no se le pide.
+      q("[data-resp-delegado]").classList.toggle("hidden", !esGrupoNoDelegado());
+      el.querySelectorAll("[data-ast-resp]").forEach((x) => x.classList.toggle("hidden", esGrupoNoDelegado()));
       // El menor: su contacto de emergencia puede ser el mismo responsable.
       q("[data-emer-igual]").classList.toggle("hidden", !(e !== null && e < 18));
       // En un grupo, el contacto de quien no es el delegado es el delegado: no se le pide.
@@ -1390,7 +1395,9 @@
       if (telCRMal(v("telefono"), codTel === "+506")) falta(c("telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.");
       if (e !== null && e < 18 && telCRMal(v("resp_telefono"), !deAfuera())) falta(c("resp_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.");
       if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
-      if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
+      // En un grupo, vacío quiere decir «el delegado»; a medias, sí se pide completar.
+      const respVacio = !v("resp_nombre") && !v("resp_telefono");
+      if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono")) && !(esGrupoNoDelegado() && respVacio)) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
       const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null) : null;
       if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
@@ -1436,7 +1443,9 @@
         documento_tipo: rol === "parqueo" || sinPropio ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
         documento: rol === "parqueo" || sinPropio ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
-        responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
+        responsable: !(e !== null && e < 18) ? null
+          : delegado && !v("resp_nombre") && !v("resp_telefono") ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", documento: "", telefono: delegado.v("telefono") }
+          : { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") },
         emergencia: simple ? null
           : delegado ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", telefono: delegado.v("telefono") }
           : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }

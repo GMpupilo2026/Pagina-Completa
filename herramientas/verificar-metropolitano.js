@@ -967,6 +967,11 @@ const FILAS_FIDE = [
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
     await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    // Menor en un grupo: el responsable es el delegado o encargado, no se le pide (5/12/2026).
+    await llenar(j, { nacimiento: "2010-07-07" });
+    cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja lo dice y no lleva asteriscos)", await j.locator("[data-caja-responsable]").isVisible()
+      && await j.locator("[data-resp-delegado]").isVisible() && !(await j.locator("[data-ast-resp]").first().isVisible()));
+    await llenar(j, { nacimiento: "1990-07-07" });
     await j.locator('input[name="p3-clasico"][value="B"]').check();
     await j.locator("[data-foto]").setInputFiles(FOTO);
     cierto("al entrenador solo se le pide lo necesario: ni ID FIDE, ni nacimiento, ni sexo, ni emergencia; la foto es opcional", !(await en.locator("[data-bloque-fide]").isVisible())
