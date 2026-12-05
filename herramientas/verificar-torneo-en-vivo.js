@@ -43,7 +43,9 @@ const ANA   = { id: "u-ana",   full_name: "Ana Rojas",  email: "ana@x.cr",   rol
 const BRUNO = { id: "u-bruno", full_name: "Bruno Mena", email: "bruno@x.cr", role: "alumno", is_admin: false };
 const CARLA = { id: "u-carla", full_name: "Carla Soto", email: "carla@x.cr", role: "alumno", is_admin: false };
 const DIEGO = { id: "u-diego", full_name: "Diego Paz",  email: "diego@x.cr", role: "alumno", is_admin: false };
-const PERFILES = [ANA, BRUNO, CARLA, DIEGO];
+// El profesor no se inscribe en estos torneos: está para mirar a sus alumnos.
+const PROFE = { id: "u-profe", full_name: "Oscar Angulo", email: "profe@x.cr", role: "profesor", is_admin: false };
+const PERFILES = [ANA, BRUNO, CARLA, DIEGO, PROFE];
 
 /* Posiciones distintas de la inicial a propósito: un tablero que se equivoque
    de columna cae en la inicial y hay que poder distinguirlo. */
@@ -339,6 +341,40 @@ async function pruebaLoQueNoSeDibuja(browser) {
   ok("y se dice por qué",
     /niebla/i.test(await a.page.$eval("#rounds-container", (e) => e.innerText)));
   await a.ctx.close();
+
+  /* A ciegas en curso: tapada para los alumnos, que pueden estar jugando con
+     esta página al lado; el profesor sí la ve, para seguir a sus alumnos (igual
+     que ya lo dejaba entrar variante.html). Y si el profesor juega ESA partida,
+     se le tapa como a cualquiera. */
+  const salaCiegas = (white, black) => Object.assign(salaCartas("r2", white, black, FEN_TABLERO_2),
+    { variant: "ciegas", cartas_state: null, fen: FEN_TABLERO_2 });
+  const ciegas = datosTorneo({
+    variant: "ciegas",
+    pairings: [PAIRINGS_NORMALES[0], PAIRINGS_NORMALES[1]],
+    salas: [salaCiegas("u-bruno", "u-carla")],
+  });
+  const ca = await abrir(browser, "/torneo.html?id=t1", ciegas, "u-ana");
+  igual("A ciegas en curso: a un alumno no se le dibuja la posición",
+    await ca.page.$$eval("#rounds-container [data-tablero-sala]", (e) => e.length), 0);
+  ok("y se le dice por qué", /a ciegas/i.test(await ca.page.$eval("#rounds-container", (e) => e.innerText)));
+  await ca.ctx.close();
+
+  const cp = await abrir(browser, "/torneo.html?id=t1", ciegas, "u-profe");
+  igualTablero("al profesor sí se le dibuja la partida a ciegas, con su posición",
+    await cp.page.evaluate(LEER_TABLERO, '[data-tablero-sala="r2"]'), piezasDeFen(FEN_TABLERO_2));
+  ok("y sin el aviso de «se ve al terminar»",
+    !/se ve al terminar/i.test(await cp.page.$eval("#rounds-container", (e) => e.innerText)));
+  await cp.ctx.close();
+
+  const ciegasDelProfe = datosTorneo({
+    variant: "ciegas",
+    pairings: [Object.assign({}, PAIRINGS_NORMALES[1], { white_id: "u-profe" })],
+    salas: [salaCiegas("u-profe", "u-carla")],
+  });
+  const cj = await abrir(browser, "/torneo.html?id=t1", ciegasDelProfe, "u-profe");
+  igual("si el profesor juega esa partida a ciegas, a él también se le tapa",
+    await cj.page.$$eval("#rounds-container [data-tablero-sala]", (e) => e.length), 0);
+  await cj.ctx.close();
 
   // Una ronda ya terminada no pinta tableros: no hay nada en vivo que seguir.
   const terminada = datosTorneo({
