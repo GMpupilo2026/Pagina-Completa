@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261205142631
+# al-dia-con: 20261205174543
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -1429,6 +1429,7 @@ columna  datos_facturacion.student_id  uuid
 columna  datos_facturacion.telefono  text
 columna  desafios.created_at  timestamp with time zone
 columna  desafios.de_id  uuid
+columna  desafios.doble  boolean
 columna  desafios.estado  text
 columna  desafios.id  uuid
 columna  desafios.increment_seconds  integer
@@ -1755,6 +1756,7 @@ columna  game_rooms.class_session_id  uuid
 columna  game_rooms.clock_updated_at  timestamp with time zone
 columna  game_rooms.created_at  timestamp with time zone
 columna  game_rooms.created_by  uuid
+columna  game_rooms.doble_de  uuid
 columna  game_rooms.duelo_state  jsonb
 columna  game_rooms.fen  text
 columna  game_rooms.fen_inicial  text
@@ -3933,6 +3935,7 @@ funcion  interno.fide_lista_indexar()  invoker  anon=false  auth=false
 funcion  interno.fide_lista_preparar()  invoker  anon=false  auth=false
 funcion  interno.fide_lista_publicar(p_periodo text, p_version text, p_minimo integer)  invoker  anon=false  auth=false
 funcion  interno.fide_normal(t text)  invoker  anon=false  auth=false
+funcion  interno.fijar_doble_de()  invoker  anon=false  auth=false
 funcion  interno.fin_de_puntos_dobles(p_alumno uuid, p_horas integer)  definer  anon=false  auth=false
 funcion  interno.fp_clave(p text)  invoker  anon=false  auth=false
 funcion  interno.fp_puede()  definer  anon=false  auth=false
@@ -5209,6 +5212,7 @@ trigger  formularios  formularios_academia_propia
 trigger  fourplayer_games  reloj_de_partida
 trigger  game_rooms  arena_anotar_resultado
 trigger  game_rooms  disparar_fin_de_partida
+trigger  game_rooms  doble_de_de_partida
 trigger  game_rooms  elo_juego_al_terminar
 trigger  game_rooms  fen_inicial_de_partida
 trigger  game_rooms  game_rooms_exige_acceso
@@ -5661,6 +5665,7 @@ indice  frases_regalo  frases_regalo_pkey
 indice  game_rooms  game_rooms_black_id_fk
 indice  game_rooms  game_rooms_class_session_idx
 indice  game_rooms  game_rooms_created_by_fk
+indice  game_rooms  game_rooms_doble_de_idx
 indice  game_rooms  game_rooms_pkey
 indice  game_rooms  game_rooms_white_id_fk
 indice  game_state  game_state_active_player_id_fk

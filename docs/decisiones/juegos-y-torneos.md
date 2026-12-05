@@ -806,6 +806,13 @@ crazyhouse, cartas, duelo y niebla) y la base aceptaba esas cinco
   entiende, cae en la posición inicial y enseñaría una partida que nadie
   juega. Las tres lo dicen en la tarjeta en vez de dejar un hueco, y ninguna
   escucha su sala por Realtime.
+- **Pero al profesor (y a quien administra) Niebla y A ciegas sí se le
+  dibujan** (`tapadaParaMi()` en `torneo.js`), salvo que juegue esa misma
+  partida: lo pidió el dueño para seguir a sus alumnos durante la ronda, y es
+  lo mismo que ya hacían `niebla.js` y `variante.js` con su `isTeacher`. Lo que
+  se tapa es para el que JUEGA; qué salas llegan lo sigue decidiendo la RLS.
+  Esas salas sí escuchan Realtime para el profesor. Abrazos sigue tapada para
+  todos: ahí falla el dibujo, no quién mira.
 - **`variante.html` dejó de cerrarle la puerta a quien mira**: tenía el mismo
   `if (!myColor && !isTeacher)` que se les quitó a las otras páginas de
   partida (ver «Las partidas de un torneo se pueden VER»), y desde que los
@@ -1324,6 +1331,96 @@ arrancar una entre ellos.
   `reactivarBoton()`, indexado por el id del reto. Antes, rechazar de
   inmediato igual dejaba a quien retó viendo "Esperando…" el resto de los 20
   segundos, sin ninguna razón para seguir esperando.
+
+## Partida doble: dos partidas a la vez contra la misma persona
+
+> «Habilitar una modalidad de juego, que sea que jueguen 2 partidas de forma
+> simultánea contra una persona, una con blancas y la otra con negras a la
+> misma vez.» (5/12/2026)
+
+Se reta desde «🟢 En línea ahora» de Competir, marcando **♟️♟️ Partida
+doble** (la casilla está debajo de la modalidad y el tiempo). Si el otro
+acepta, nacen dos partidas de ajedrez estándar con el ritmo elegido y los dos
+van a `doble.html`, que muestra los dos tableros juntos: en cada uno su reloj,
+su turno y su «Estoy listo»; se mueve en el que se quiera. Arriba, cómo va cada
+una y el marcador combinado (`Ana Rojas 1½ – ½ Bruno Mena`).
+
+- **No es una modalidad nueva de la base: son DOS salas de `game_rooms` que se
+  conocen.** Cada una es una partida estándar de las de siempre, con su reloj
+  (el trigger `proteger_reloj_de_partida`), su Realtime, su revisión con
+  chess.js, su Elo y su resultado. Lo único nuevo es `game_rooms.doble_de`
+  (cada sala apunta a su pareja) y `desafios.doble` (el reto las pide).
+  Migración `*_partida_doble.sql`.
+- **Solo en ajedrez estándar**, y lo exige la base
+  (`desafios_doble_solo_estandar`). `doble.html` junta dos `estandar.html`;
+  hacerlo con las demás modalidades es abrir otra página de juego en cada marco
+  y enseñarles el número de tablero (ver abajo), no tocar la base. Con otra
+  modalidad la casilla se esconde.
+- **Los colores no se sortean**: aceptar_desafio() crea las dos salas en UN
+  insert —quien reta con blancas en la primera, con negras en la segunda—,
+  apuntándose una a la otra (las dos llaves foráneas se revisan al final de la
+  sentencia), y devuelve la primera. El reto de siempre sigue igual, letra por
+  letra.
+- **`doble_de` lo pone solo aceptar_desafio(), y no cambia.** Un jugador escribe
+  su sala en cada jugada (`game_rooms_update`): sin candado podría
+  «emparejarla» con cualquier otra que vea. `interno.fijar_doble_de()` lo borra
+  en todo insert que no venga de aceptar_desafio() (que avisa con un
+  `set_config` local) y lo devuelve a lo que era en todo update. Lo de
+  academias privadas no cambia: retar ya es lo único que comparte toda la
+  Academia (`pueden_jugar_entre_si`), y ver la sala lo decide
+  `game_rooms_select`, como cualquier otra.
+- **`doble.html` no juega nada**: abre `estandar.html` dos veces, cada una en un
+  marco en su modo «en clase» (`?en-clase=1`: sin encabezado, migas, pie ni lo
+  que flota) y con `?tablero=1` o `?tablero=2`. Es la misma decisión que la
+  clase en vivo (ver «Las partidas entre alumnos, dentro de la clase» en
+  `clase-en-vivo.md`): rehacer el juego en otra página era otra copia, y la del
+  reloj es justo la que no se puede tener dos veces. El tablero 1 es el que se
+  juega con blancas; a quien mira, el de la sala que abrió.
+- **Con `?tablero=` (y solo dentro de un marco), `estandar.html` dice en qué
+  tablero pasa cada cosa**: el estado («Tablero 1 — Es tu turno.»), el nombre
+  del tablero accesible («Tablero 1 de la partida doble») y la voz
+  (`JuegosBlind` acepta `prefijo`: «Tablero 2: Bruno Mena jugó peón eva 4.»).
+  Con dos partidas a la vez, «Es tu turno» o la jugada sola no dicen en cuál.
+  Cada marco tiene su recuadro para escribir la jugada y sus atajos de teclado;
+  «Ir al tablero 1 / 2», arriba, deja el foco dentro del tablero.
+- **El marcador lo arma `doble.html` con lo que le cuenta cada marco**
+  (`postMessage` de `avisarALaDoble()`, en cada cambio de la sala): no abre un
+  tercer canal de Realtime. Solo acepta avisos de este mismo origen y de uno
+  de sus dos marcos, de la sala que ese marco tiene. 1 la ganada, ½ las tablas,
+  nada la terminada sin resultado (la terminó el profe). Lo que se anuncia por
+  la región viva es el marcador cuando una partida termina, no cada jugada: las
+  jugadas ya las dice cada tablero.
+- **Competir y el aviso de pareo saben de la pareja**: la tarjeta de una sala
+  doble lleva a `doble.html` y dice «♟️♟️ doble» (`enlaceDePartida()` de
+  `js/juegos-comun.js`); `js/juego-aviso.js` manda una sala doble a `doble.html`
+  y no se lleva a nadie que ya tiene abierta su pareja (`yaEstaAhi`). Las dos
+  tarjetas aparecen en la lista, una por partida, porque son dos partidas.
+- **Cuenta como dos partidas**: dos Elos que se mueven (`elo_juego_al_terminar`
+  por sala), dos líneas en el historial. El tiempo en la plataforma no se cuenta
+  doble aunque los dos marcos lo anoten: `minutos_por_tramos()` junta los tramos
+  que se solapan.
+- Si la base todavía no tiene la columna `doble_de`, Competir vuelve a pedir las
+  tarjetas sin ella (`42703`), y un reto de siempre no manda `doble`.
+
+Comprobado **impersonando a dos alumnos en SQL**, en una transacción deshecha:
+el reto doble a Cartas se rechaza; quien retó no puede aceptar el suyo; al
+aceptar quien lo recibió salen dos salas con los colores invertidos, que se
+apuntan, con su reloj y su posición inicial, y las ve las dos; un update que
+quita `doble_de` no lo quita; un reto de siempre sigue dando una sala sin
+pareja; y un insert con `doble_de` a mano lo deja nulo.
+
+**Al tocarlo** (`doble.html`, `js/doble.js`, el `?tablero=` de
+`js/estandar.js`, el `prefijo` de `js/juegos-blind.js`, el reto de
+`js/competir.js` o la migración), correr
+`node herramientas/verificar-todo.js partida-doble juegos-accesible juego-aviso clase-partidas`.
+`verificar-partida-doble.js` abre Competir y `doble.html` con un Supabase de
+mentira por marco: la casilla solo con estándar, el reto que la manda, la
+tarjeta y el aceptar que llevan a `doble.html`, los dos tableros en su modo «en
+clase» con el 1 en blancas, una jugada escrita en cada tablero guardada en SU
+sala, la del rival que llega y se dice con su tablero, el marcador al terminar
+una y las dos (y un aviso de afuera que no cuenta), «Ir al tablero 2», y la
+sala sin pareja que se va a `estandar.html`. Sin el prefijo de la voz, sin
+`doble` en el reto o sin el aviso a `doble.html`, salta.
 
 ## El profesor también se sienta a jugar
 
@@ -2173,6 +2270,18 @@ repetición leía el estado «de antes» ya cambiado, y el canal rápido avisaba
 la jugada salía de una posición que nadie más tenía (casi ninguna jugada de
 Cartas llegaba por el canal). Ahora los dos copian.
 
+### Cartas: comer el rey gana la partida
+
+Con cartas, el rey rival puede quedar a tiro en tu turno: Doble turno después
+de dar jaque (el rival nunca llega a tapar), o un Refuerzo o un Ascenso que dan
+jaque antes de mover. chess.js ofrece esa captura como cualquier otra, y la
+partida seguía con un solo rey en el tablero, sin terminar nunca por mate.
+Ahora `move()` mira primero si la jugada comió el rey (`captured === "k"`):
+gana quien la hizo, con `fin.motivo = "rey"` en `variant_state`, y la pantalla
+dice «Se comió el rey.». Se mira ANTES que el mate porque, sin rey, chess.js ya
+no contesta nada que sirva. `verificar-premovidas.js` lo prueba con Doble
+turno, Dh5+ y Dxe8.
+
 ### Cómo se comprueba
 
 - `verificar-premovidas.js` (sin navegador): los destinos de cada pieza, el
@@ -2640,17 +2749,42 @@ trigger sigue leyendo el turno del segundo campo y todo lo de la sala
 El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
 `Ciegas`:
 
-- **Cada 6 medias jugadas hace erupción una casilla y la pieza que esté ahí
-  se pierde.** La primera erupción es al llegar a la jugada 10 y se anuncia
-  4 medias jugadas antes, así que cada uno tiene dos jugadas para
-  quitarse. Cuántas van se lee del FEN (número de jugada y turno), no de la
-  planilla.
-- Las casillas salen de una lista de 16, sorteada al crear la partida
-  (`estadoInicial()` → `variant_state.volcanes`), de las filas 3 a 6. **Los
-  dos jugadores pueden leer la lista en la consola**, y está bien así: un
-  volcán se anuncia igual, para los dos. Lo único que da es saber antes el
-  que sigue, cosa que también se puede calcular con la misma regla.
-- **Si en el volcán está un rey, pierde su bando.** Y si la erupción deja
+- **Cada 6 medias jugadas hacen erupción 4 casillas a la vez y la pieza que
+  esté en cada una se pierde.** Al principio era una sola, y el dueño pidió
+  (5/12/2026) «al menos 4 volcanes, para que no sea tan fácil evitarlo». La
+  primera erupción es al llegar a la jugada 10 y se anuncia 4 medias jugadas
+  antes, así que cada uno tiene dos jugadas para quitarse. Cuántas van se lee
+  del FEN (número de jugada y turno), no de la planilla.
+- **Después de la erupción queda lava en esas casillas 2 o 4 medias jugadas**
+  (uno o dos turnos de cada uno, al azar): ninguna pieza puede ir ahí, y
+  **la lava tapa el paso como una pieza** (lo pidió el dueño el mismo día):
+  la torre, el alfil y la dama no la cruzan, el peón no avanza dos por
+  encima, y tampoco se ataca a través de ella (un jaque por detrás de la
+  lava no es jaque). El caballo salta, como siempre.
+- **Cómo se hace: la «sombra»** (`_sombra()`). Las jugadas, el jaque, el
+  mate y el ahogado se calculan sobre la misma posición con un peón de quien
+  mueve en cada casilla con lava: tapa igual que una pieza y nadie lo puede
+  tomar (es propio). Las jugadas de esos peones se descartan, y la posición
+  de verdad (`this.game`) es la de la sombra después de la jugada, sin
+  ellos. Es un peón y no otra pieza porque nunca cambia la anotación de otra
+  jugada: un caballo de sombra haría escribir «Cbd2» donde va «Cd2». Así vale
+  igual para el clic, la jugada escrita y la que llega de la otra pantalla,
+  y un rey en jaque cuya única salida es la lava está mateado, cosa que
+  chess.js solo no sabe. Con lava, quitar una pieza por erupción ya no deja
+  al rey «expuesto»: la lava sigue tapando. La duración es par a propósito:
+  con 1 media jugada solo le tocaría a uno.
+- Lo sorteado va en `variant_state` al crear la partida (`Volcanes.sorteo()`,
+  desde `estadoInicial()`): `volcanes` es una lista de 24 erupciones de 4
+  casillas de las filas 3 a 6, y `lava`, cuántas medias jugadas dura la de
+  cada una. Dos erupciones seguidas (también la última y la primera, que se
+  siguen al dar la vuelta) no comparten casilla, para que un volcán anunciado
+  nunca caiga sobre lava que no se enfrió. **Las partidas de antes** guardaban
+  `volcanes` como lista de casillas sueltas: se siguen jugando con su regla de
+  entonces (un volcán por vez, sin lava). **Los dos jugadores pueden leer la
+  lista en la consola**, y está bien así: un volcán se anuncia igual, para los
+  dos. Lo único que da es saber antes el que sigue.
+- **Si en un volcán está un rey, pierde su bando** (si caen los dos reyes,
+  tablas). Y si la erupción deja
   atacado al rey de quien acaba de mover (le saca la pieza que lo tapaba),
   ese rey queda indefenso: también pierde. Sin esta regla, chess.js quedaba
   en una posición donde el bando que mueve puede «capturar» al rey. Si la
@@ -2661,12 +2795,15 @@ El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
   estaba.
 - Las tablas se arman a mano, como en Vampiro: `in_draw()` vuelve a jugar la
   planilla desde la salida y no sabe nada de las piezas quemadas.
-- El tablero marca el volcán anunciado (`engine.marca()`): un recuadro rojo
-  con «🌋 N» escrito (N es cuántas jugadas faltan) y el rótulo de la casilla
-  dice «volcán: hace erupción dentro de N jugadas». Arriba del tablero
-  (`#volcan-info`) se dice cuál es y qué se llevó la última erupción. El
-  color nunca va solo. El sello es blanco sobre `red-700`: 6,5:1.
-- La planilla anota la erupción con la jugada: «d6 🌋e4×P».
+- El tablero marca los volcanes anunciados (`engine.marca()`): un recuadro
+  rojo con «🌋 N» escrito (N es cuántas jugadas faltan) y el rótulo de la
+  casilla dice «volcán: hace erupción dentro de N jugadas». La lava, igual
+  pero con «🔥 N» y «lava: no se puede poner ninguna pieza aquí». Arriba del
+  tablero (`#volcan-info`) se dice cuáles son, qué se llevó la última
+  erupción y dónde hay lava. El color nunca va solo. El sello es blanco sobre
+  `red-700`: 6,5:1.
+- La planilla anota la erupción con la jugada, una sola 🌋 con sus casillas:
+  «d6 🌋e4×P,c4×A,f3×C,a5» (las de antes, «d6 🌋e4×P»).
 
 ### Misiones secretas
 
