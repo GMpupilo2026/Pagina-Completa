@@ -476,9 +476,11 @@ window.ExamenBanco = (function () {
   function deMideTuFuerza(c) {
     const it = c.it;
     const g = new window.Chess(it.fen);
-    const mov = g.move({ from: it.solucion.from, to: it.solucion.to, promotion: "q" });
+    // Se busca entre las legales, no se juega: la base califica por casillas,
+    // así que alcanza con que de esa casilla a esa haya una jugada legal (y
+    // así no se corona en dama escrita a mano: ver verificar-coronacion.js).
+    const mov = g.moves({ verbose: true }).find((m) => m.from === it.solucion.from && m.to === it.solucion.to);
     if (!mov) return null;
-    g.undo();
     const jugadas = [{ from: mov.from, to: mov.to }];
     g.moves({ verbose: true }).forEach((m) => {
       g.move(m);
