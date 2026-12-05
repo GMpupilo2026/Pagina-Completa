@@ -69,6 +69,7 @@ async function init() {
     $("lote-todos-btn").addEventListener("click", compartirLoteConTodos);
     $("lote-sumar").addEventListener("click", compartirLoteConProfesor);
     $("lote-quitar-marca").addEventListener("click", quitarMarcaDeLote);
+    $("buscar-planes").addEventListener("input", pintarListaPlanes);
 
     await cargarEquipo();
     await cargarPlanes();
@@ -171,32 +172,7 @@ async function cargarPlanes() {
         $("plan-msg").textContent = "No se pudieron cargar tus planes: " + e.message;
         return;
     }
-    const lista = $("lista-planes");
-    lista.innerHTML = "";
-    $("sin-planes").classList.toggle("hidden", planes.length > 0);
-    planes.forEach((p) => {
-        const li = document.createElement("li");
-        li.className = "flex items-center gap-2";
-        // La casilla es lo que permite marcar varios planes desde la lista y
-        // compartirlos de una vez, sin entrar a cada uno — ver "lote-compartir".
-        const marca = document.createElement("input");
-        marca.type = "checkbox";
-        marca.className = "shrink-0 w-4 h-4 accent-accent-500 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
-        marca.checked = marcadosParaCompartir.has(p.id);
-        marca.setAttribute("aria-label", "Marcar «" + PlanClase.tituloVisible(p.titulo) + "» para compartirlo");
-        marca.addEventListener("change", () => {
-            if (marca.checked) marcadosParaCompartir.add(p.id); else marcadosParaCompartir.delete(p.id);
-            pintarLoteCompartir();
-        });
-        const b = document.createElement("button");
-        b.type = "button";
-        b.dataset.plan = p.id;
-        b.className = claseDeBotonDePlan(planAbierto && planAbierto.id === p.id, "flex-1 min-w-0");
-        b.textContent = PlanClase.tituloVisible(p.titulo);
-        b.addEventListener("click", () => abrirPlan(p.id));
-        li.append(marca, b);
-        lista.appendChild(li);
-    });
+    pintarListaPlanes();
     // Un plan compartido también se puede tener abierto: no se cierra por no
     // estar en la lista propia.
     const abiertoSigue = planAbierto && (planes.some((p) => p.id === planAbierto.id)
@@ -204,6 +180,87 @@ async function cargarPlanes() {
     if (planAbierto && !abiertoSigue) cerrarPlan();
     pintarCompartidosConmigo();
     pintarLoteCompartir();
+}
+
+/* La lista de los planes propios: los sueltos arriba y los de cada libro en
+   su carpeta plegable (PlanClase.agrupar), con un buscador cuando son
+   muchos. Buscando, se abren solas las carpetas que tienen algo y se
+   esconden las que no; la carpeta del plan abierto también queda abierta.
+   Las que el profesor abrió a mano siguen abiertas al volver a pintar
+   (pasa después de cada cambio). */
+const carpetasAbiertas = new Set();
+const BUSCADOR_DESDE = 8;
+
+function pintarListaPlanes() {
+    const lista = $("lista-planes");
+    lista.innerHTML = "";
+    $("sin-planes").classList.toggle("hidden", planes.length > 0);
+    $("buscar-planes-caja").classList.toggle("hidden", planes.length < BUSCADOR_DESDE);
+    const q = PlanClase.normalizar($("buscar-planes").value.trim());
+    const coincide = (p, nombreCarpeta) => !q
+        || PlanClase.normalizar((nombreCarpeta ? nombreCarpeta + " · " : "") + PlanClase.tituloVisible(p.titulo)).includes(q);
+
+    const { sueltos, carpetas } = PlanClase.agrupar(planes);
+    let vistos = 0;
+    sueltos.filter((p) => coincide(p)).forEach((p) => { lista.appendChild(filaDePlan(p, PlanClase.tituloVisible(p.titulo))); vistos += 1; });
+    carpetas.forEach((c) => {
+        const dentro = c.planes.filter((x) => coincide(x.plan));
+        if (!dentro.length) return;
+        vistos += dentro.length;
+        const li = document.createElement("li");
+        const det = document.createElement("details");
+        det.className = "rounded-lg bg-brand-50 dark:bg-brand-950";
+        det.dataset.carpeta = c.nombre;
+        const tieneAbierto = planAbierto && dentro.some((x) => x.plan.id === planAbierto.id);
+        det.open = !!q || tieneAbierto || carpetasAbiertas.has(c.nombre);
+        const sum = document.createElement("summary");
+        sum.className = "cursor-pointer select-none px-3 py-2 text-sm font-semibold text-brand-800 dark:text-brand-100 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+        const ico = document.createElement("span");
+        ico.setAttribute("aria-hidden", "true");
+        ico.textContent = "📚 ";
+        const cuantos = document.createElement("span");
+        cuantos.className = "font-normal text-brand-450 dark:text-brand-350";
+        cuantos.textContent = " (" + (q ? dentro.length + " de " + c.planes.length : c.planes.length) + ")";
+        sum.append(ico, document.createTextNode(c.nombre), cuantos);
+        det.appendChild(sum);
+        det.addEventListener("toggle", () => {
+            if (q) return;   // lo que abre la búsqueda no se recuerda
+            if (det.open) carpetasAbiertas.add(c.nombre); else carpetasAbiertas.delete(c.nombre);
+        });
+        const ul = document.createElement("ul");
+        ul.className = "grid gap-1 px-2 pb-2";
+        dentro.forEach((x) => ul.appendChild(filaDePlan(x.plan, x.corto)));
+        det.appendChild(ul);
+        li.appendChild(det);
+        lista.appendChild(li);
+    });
+    $("buscar-planes-msg").textContent = q
+        ? (vistos ? vistos + (vistos === 1 ? " plan coincide." : " planes coinciden.") : "Ningún plan coincide con «" + $("buscar-planes").value.trim() + "».")
+        : "";
+}
+
+function filaDePlan(p, texto) {
+    const li = document.createElement("li");
+    li.className = "flex items-center gap-2";
+    // La casilla es lo que permite marcar varios planes desde la lista y
+    // compartirlos de una vez, sin entrar a cada uno — ver "lote-compartir".
+    const marca = document.createElement("input");
+    marca.type = "checkbox";
+    marca.className = "shrink-0 w-4 h-4 accent-accent-500 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
+    marca.checked = marcadosParaCompartir.has(p.id);
+    marca.setAttribute("aria-label", "Marcar «" + PlanClase.tituloVisible(p.titulo) + "» para compartirlo");
+    marca.addEventListener("change", () => {
+        if (marca.checked) marcadosParaCompartir.add(p.id); else marcadosParaCompartir.delete(p.id);
+        pintarLoteCompartir();
+    });
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.plan = p.id;
+    b.className = claseDeBotonDePlan(planAbierto && planAbierto.id === p.id, "flex-1 min-w-0");
+    b.textContent = texto;
+    b.addEventListener("click", () => abrirPlan(p.id));
+    li.append(marca, b);
+    return li;
 }
 
 /* La barra de "compartir varios de una vez". Un plan borrado o que dejó de

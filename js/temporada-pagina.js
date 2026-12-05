@@ -36,7 +36,11 @@
         const mios = await PlanClase.listarPlanes(sb, estado.yo).catch(() => []);
         const compartidos = await PlanClase.planesCompartidosConmigo(sb).catch(() => []);
         const ya = new Set(mios.map((p) => p.id));
-        estado.planes = mios.map((p) => ({ id: p.id, titulo: PlanClase.tituloVisible(p.titulo), autor: null }))
+        // Los propios en el orden de las carpetas de planes.html: los sueltos
+        // primero y después cada libro con sus temas en orden.
+        const ag = PlanClase.agrupar(mios);
+        const ordenados = ag.sueltos.concat(...ag.carpetas.map((c) => c.planes.map((x) => x.plan)));
+        estado.planes = ordenados.map((p) => ({ id: p.id, titulo: PlanClase.tituloVisible(p.titulo), autor: null }))
             .concat(compartidos.filter((p) => !ya.has(p.id))
                 .map((p) => ({ id: p.id, titulo: PlanClase.tituloVisible(p.titulo), autor: p.autor || "otro profe" })));
     }

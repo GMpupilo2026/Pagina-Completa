@@ -401,9 +401,75 @@ async function pruebaResumen(browser) {
   await page.close();
 }
 
+/* Los planes en carpetas (PlanClase.agrupar): con las 332 sesiones de los
+   libros, una sola lista no se podía recorrer. Lo que se rompe callado: un
+   tema «10.» antes del «9.» (orden de texto), la marca « · LB» a la vista,
+   una carpeta que se cierra sola al abrir un plan (se vuelve a pintar la
+   lista después de cada cambio), o un buscador que no abre la carpeta donde
+   está lo que se buscó. Visible o no se mide con checkVisibility(). */
+async function pruebaCarpetas(browser) {
+  console.log("\n=== Los planes de un libro, en su carpeta (planes.html) ===");
+  const libro = (id, titulo) => Object.assign(copia(PLAN), { id, titulo: titulo + " · LB", notas: "" });
+  const datos = datosProfe();
+  datos.tablas.planes_clase.push(
+    libro("r-1", "Rompe · 1. Plan o jugada a jugada"),
+    libro("r-10", "Rompe · 10. Atacar donde se es fuerte"),
+    libro("r-2", "Rompe · 2. Un plan concreto"),
+    libro("r-pe", "Rompe · Plan de entrenamiento (12 semanas)"),
+    libro("r-9", "Rompe · 9. La ruptura de peones"),
+    libro("i-1", "Ideas · 01. Cuándo se puede atacar al rey"),
+    libro("i-2", "Ideas · 02. El sacrificio en h7"));
+  const { page, errores } = await abrir(browser, "/planes.html", datos, "prof-1");
+  await page.waitForSelector("#cuerpo:not(.hidden)", { timeout: 10000 });
+  const visible = (sel) => page.evaluate((s) => { const n = document.querySelector(s); return !!n && n.checkVisibility(); }, sel);
+  const textos = () => page.evaluate(() => [...document.querySelectorAll('#lista-planes details[data-carpeta="Rompe"] button[data-plan]')].map((b) => b.textContent));
+
+  igual("con ocho planes o más aparece el buscador", await visible("#buscar-planes"), true);
+  igual("un plan suelto se ve sin abrir nada", await visible('button[data-plan="pl-1"]'), true);
+  igual("dos de un libro no hacen carpeta: van sueltos, sin la marca « · LB»",
+    await page.textContent('button[data-plan="i-1"]'), "Ideas · 01. Cuándo se puede atacar al rey");
+  igual("cinco de «Rompe» van en su carpeta, cerrada", await page.evaluate(() => {
+    const d = document.querySelector('details[data-carpeta="Rompe"]'); return d ? (d.open ? "abierta" : "cerrada") : "no está"; }), "cerrada");
+  igual("y lo de adentro no se ve", await visible('button[data-plan="r-1"]'), false);
+  igual("la carpeta dice cuántos trae", (await page.textContent('details[data-carpeta="Rompe"] summary')).replace(/\s+/g, " ").trim(), "📚 Rompe (5)");
+
+  await page.click('details[data-carpeta="Rompe"] summary');
+  igual("al abrirla: el plan de entrenamiento primero y los temas con el número como número, sin repetir el libro",
+    await textos(), ["Plan de entrenamiento (12 semanas)", "1. Plan o jugada a jugada", "2. Un plan concreto",
+      "9. La ruptura de peones", "10. Atacar donde se es fuerte"]);
+
+  // Abrir un plan vuelve a pintar la lista: la carpeta tiene que seguir abierta.
+  await page.click('button[data-plan="r-9"]');
+  await page.waitForSelector("#detalle:not(.hidden)");
+  await page.waitForTimeout(200);
+  igual("al abrir un plan de la carpeta, la carpeta sigue abierta", await visible('button[data-plan="r-9"]'), true);
+  igual("y el título del plan abierto no lleva la marca", await page.textContent("#detalle-titulo"), "Rompe · 9. La ruptura de peones");
+
+  await page.click('details[data-carpeta="Rompe"] summary');
+  await page.fill("#buscar-planes", "plan de entren");
+  igual("buscando, la carpeta con lo buscado se abre sola", await visible('button[data-plan="r-pe"]'), true);
+  igual("y solo con lo que coincide", await textos(), ["Plan de entrenamiento (12 semanas)"]);
+  igual("lo que no coincide se esconde", await visible('button[data-plan="pl-1"]'), false);
+  igual("y se dice cuántos hay", await page.textContent("#buscar-planes-msg"), "1 plan coincide.");
+  await page.fill("#buscar-planes", "cuando se puede atacar");
+  igual("sin importar las tildes", await visible('button[data-plan="i-1"]'), true);
+  await page.fill("#buscar-planes", "rompe");
+  igual("el nombre del libro encuentra toda su carpeta", (await textos()).length, 5);
+  await page.fill("#buscar-planes", "zzz");
+  igual("sin resultados, lo dice", await page.textContent("#buscar-planes-msg"), "Ningún plan coincide con «zzz».");
+  await page.fill("#buscar-planes", "");
+  igual("al borrar la búsqueda, la carpeta del plan abierto queda abierta, con todos otra vez",
+    await textos(), ["Plan de entrenamiento (12 semanas)", "1. Plan o jugada a jugada", "2. Un plan concreto",
+      "9. La ruptura de peones", "10. Atacar donde se es fuerte"]);
+
+  igual("sin errores en la página", errores.join(" | "), "");
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
+    await pruebaCarpetas(browser);
     await pruebaArmador(browser);
     await pruebaAlumna(browser);
     await pruebaCompartir(browser);
