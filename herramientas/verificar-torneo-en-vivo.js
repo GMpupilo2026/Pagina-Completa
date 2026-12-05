@@ -490,6 +490,48 @@ async function pruebaLasDosPuertasQueSiguenCerradas(browser) {
   await c.ctx.close();
 }
 
+// ======================== 5. el profesor abre en grande lo que la ronda le tapa
+async function pruebaProfesorEnGrande(browser) {
+  console.log("\n▶ el profesor abre en grande la partida a ciegas o en niebla de sus alumnos");
+  const base = { status: "playing", result: null, moves: [], fen: FEN_TABLERO_2, initial_seconds: 600,
+    increment_seconds: 0, white_time_left: 600, black_time_left: 600, white_ready: true, black_ready: true,
+    clock_updated_at: null, created_by: "u-profe", variant_state: null };
+  const LEER = () => ({
+    error: !document.getElementById("error-state").classList.contains("hidden"),
+    texto: document.getElementById("error-text").textContent,
+    casillas: document.querySelectorAll("#board [data-square]").length,
+    // Lo que de verdad se ve: piezas pintadas y visibles, no la clase.
+    piezasVisibles: [...document.querySelectorAll("#board [data-square]")].filter((c) => {
+      const pieza = c.querySelector("svg, .piece, span");
+      return ((c.textContent || "").trim() || pieza) && (pieza ? pieza.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : c.checkVisibility());
+    }).length,
+  });
+
+  /* Se espera a que la página termine: o el tablero o el aviso. La primera vez
+     que se pide variante.html (sin caché) tarda más que la espera fija de
+     abrir(), y la prueba fallaba en falso. */
+  const LISTA = () => document.querySelectorAll("#board [data-square]").length === 64
+    || !document.getElementById("error-state").classList.contains("hidden");
+
+  for (const [pagina, variante] of [["variante.html", "ciegas"], ["niebla.html", "niebla"]]) {
+    const datos = { tablas: { game_rooms: [Object.assign({ id: "r2", variant: variante, white_id: "u-bruno", black_id: "u-carla" }, base)], profiles: PERFILES } };
+    const p = await abrir(browser, "/" + pagina + "?room=r2", datos, "u-profe");
+    await p.page.waitForFunction(LISTA, null, { timeout: 15000 }).catch(() => {});
+    const r = await p.page.evaluate(LEER);
+    igual(variante + ": la página carga sin errores de JavaScript", p.errores.length, 0); if (p.errores.length) console.log(p.errores);
+    ok(variante + ": al profesor no se le cierra la puerta", r.error === false, r);
+    igual(variante + ": se dibuja el tablero entero", r.casillas, 64);
+    igual(variante + ": y se ven las 32 piezas de la posición", r.piezasVisibles, 32);
+    igual(variante + ": mirar no escribe nada en la base", await p.page.evaluate(ESCRITURAS_DE_JUEGO), 0);
+    await p.ctx.close();
+
+    const a = await abrir(browser, "/" + pagina + "?room=r2", datos, "u-ana");
+    await a.page.waitForFunction(LISTA, null, { timeout: 15000 }).catch(() => {});
+    ok(variante + ": a una alumna que no juega sí se le cierra", (await a.page.evaluate(LEER)).error === true);
+    await a.ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
@@ -497,6 +539,7 @@ async function pruebaLasDosPuertasQueSiguenCerradas(browser) {
     await pruebaLoQueNoSeDibuja(browser);
     await pruebaEspectadorEnCartas(browser);
     await pruebaLasDosPuertasQueSiguenCerradas(browser);
+    await pruebaProfesorEnGrande(browser);
   } finally {
     await browser.close();
   }
