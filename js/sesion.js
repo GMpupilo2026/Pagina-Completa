@@ -2030,19 +2030,27 @@
             vacio.value = "";
             vacio.textContent = planesDelProfesor.length ? "— Elige un plan —" : "Todavía no has armado ninguno";
             select.appendChild(vacio);
-            const grupo = (nombre, lista) => {
+            const grupo = (nombre, lista, textoDe) => {
                 if (!lista.length) return;
                 const g = document.createElement("optgroup");
                 g.label = nombre;
                 lista.forEach((pl) => {
                     const o = document.createElement("option");
                     o.value = pl.id;
-                    o.textContent = PlanClase.tituloVisible(pl.titulo) + (pl.autor ? " · " + pl.autor : "");
+                    o.textContent = textoDe ? textoDe(pl) : PlanClase.tituloVisible(pl.titulo) + (pl.autor ? " · " + pl.autor : "");
                     g.appendChild(o);
                 });
                 select.appendChild(g);
             };
-            grupo("Tus planes", planesDelProfesor.filter((pl) => pl.profesor_id === session.user.id));
+            /* Los propios en carpetas, como en planes.html: los sueltos en
+               «Tus planes» y cada libro en su grupo, con el tema sin repetir
+               el nombre del libro (PlanClase.agrupar). */
+            const propios = PlanClase.agrupar(planesDelProfesor.filter((pl) => pl.profesor_id === session.user.id));
+            grupo("Tus planes", propios.sueltos);
+            propios.carpetas.forEach((c) => {
+                const corto = new Map(c.planes.map((x) => [x.plan.id, x.corto]));
+                grupo(c.nombre, c.planes.map((x) => x.plan), (pl) => corto.get(pl.id));
+            });
             grupo("Compartidos contigo", compartidos);
             /* `sesion.html?plan=<id>` llega con ese plan puesto: es el botón
                «Dar esta clase» de una sesión de un proyecto (proyecto.html).

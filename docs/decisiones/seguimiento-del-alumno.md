@@ -787,6 +787,36 @@ del script) y desde ahí se reparten: marcándolos «con todo el equipo docente�
 por profesor ya no hace falta, y no conviene: serían 53 copias que se van
 separando a la primera corrección.
 
+### Los planes en carpetas, por libro
+
+Con las 332 sesiones de los libros, «Tus planes» era una lista de 335
+renglones: encontrar uno era bajar y bajar. Pedido del 5/12/2026: ordenarlo
+para no tener que buscar tanto.
+
+- **`PlanClase.agrupar()` (en `js/plan-clase.js`) es la única que decide las
+  carpetas**, y la usan las tres pantallas que listan planes: `planes.html`
+  (carpetas plegables), el selector de la clase en vivo (un `<optgroup>` por
+  libro) y la temporada (el mismo orden). Un título «Libro · tema» va a la
+  carpeta «Libro» cuando hay **al menos tres** que empiezan igual: así sirve
+  también para los planes que un profesor nombre de esa forma, y dos sueltos
+  no hacen una carpeta de dos.
+- Adentro, **el plan de entrenamiento primero** y los temas con el número
+  leído como número (`Intl.Collator` con `numeric`): por orden de texto, «10.»
+  quedaba antes de «9.». El renglón dice solo el tema; el nombre del libro ya
+  está en la carpeta.
+- **Las marcas « · LB» y « · LC» se quitan al mostrar**, como « · AI»
+  (`tituloVisible`): se guardan porque son las que usan los scripts para
+  volver a sembrar sin tocar lo demás.
+- El buscador sale desde ocho planes. No importan las tildes, busca también
+  por el nombre del libro, abre las carpetas donde hay algo y dice cuántos
+  coinciden. Lo que abre la búsqueda no se recuerda: al borrarla, cada carpeta
+  vuelve como estaba. **La carpeta del plan abierto sigue abierta** al volver a
+  pintar la lista, cosa que pasa después de cada cambio; si se cerrara, se
+  perdería de vista el plan que se está editando.
+
+Lo revisa `verificar-planes.js` («Los planes de un libro, en su carpeta»).
+Rompiendo el orden numérico a propósito, salta.
+
 ### Las sesiones de entrenamiento de los libros, para el Profe Oscar
 
 Pedido del 4/12/2026: con los libros de la plataforma, sesiones de
