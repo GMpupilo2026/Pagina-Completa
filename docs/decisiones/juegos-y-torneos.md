@@ -2647,14 +2647,23 @@ El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
   antes, así que cada uno tiene dos jugadas para quitarse. Cuántas van se lee
   del FEN (número de jugada y turno), no de la planilla.
 - **Después de la erupción queda lava en esas casillas 2 o 4 medias jugadas**
-  (uno o dos turnos de cada uno, al azar): ninguna pieza puede ir ahí. Se
-  puede pasar por encima (la torre que cruza, el peón que avanza dos): solo
-  no se puede parar en la lava. Lo filtra el motor (`movesFrom()` y `move()`
-  rechazan la casilla), así que vale igual para el clic, la jugada escrita y
-  la que llega de la otra pantalla. Por eso **el mate y el ahogado se miran a
-  mano** (`_hayJugadas()`): un rey en jaque cuya única salida es la lava está
-  mateado, y chess.js no lo sabe. La duración es par a propósito: con 1 media
-  jugada solo le tocaría a uno.
+  (uno o dos turnos de cada uno, al azar): ninguna pieza puede ir ahí, y
+  **la lava tapa el paso como una pieza** (lo pidió el dueño el mismo día):
+  la torre, el alfil y la dama no la cruzan, el peón no avanza dos por
+  encima, y tampoco se ataca a través de ella (un jaque por detrás de la
+  lava no es jaque). El caballo salta, como siempre.
+- **Cómo se hace: la «sombra»** (`_sombra()`). Las jugadas, el jaque, el
+  mate y el ahogado se calculan sobre la misma posición con un peón de quien
+  mueve en cada casilla con lava: tapa igual que una pieza y nadie lo puede
+  tomar (es propio). Las jugadas de esos peones se descartan, y la posición
+  de verdad (`this.game`) es la de la sombra después de la jugada, sin
+  ellos. Es un peón y no otra pieza porque nunca cambia la anotación de otra
+  jugada: un caballo de sombra haría escribir «Cbd2» donde va «Cd2». Así vale
+  igual para el clic, la jugada escrita y la que llega de la otra pantalla,
+  y un rey en jaque cuya única salida es la lava está mateado, cosa que
+  chess.js solo no sabe. Con lava, quitar una pieza por erupción ya no deja
+  al rey «expuesto»: la lava sigue tapando. La duración es par a propósito:
+  con 1 media jugada solo le tocaría a uno.
 - Lo sorteado va en `variant_state` al crear la partida (`Volcanes.sorteo()`,
   desde `estadoInicial()`): `volcanes` es una lista de 24 erupciones de 4
   casillas de las filas 3 a 6, y `lava`, cuántas medias jugadas dura la de

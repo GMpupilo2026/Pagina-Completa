@@ -201,6 +201,22 @@ function jugarLava(estado, jugadas) {
   ok(!sin.gameOver && /\+$/.test(sin.san), "sin lava, la misma jugada es solo jaque", sin);
 }
 {
+  // La lava tapa el paso: Tb8-a8 «da jaque» por la columna a, pero a4 queda con lava.
+  const e = Variantes.crear("volcanes");
+  e.configurar({ volcanes: [["a4", "b3", "d4", "g5"]], lava: [4] });
+  e.load("1r5k/8/8/8/8/8/1P6/K2R2N1 b - - 0 5");
+  const r = e.move({ from: "b8", to: "a8" });
+  ok(r && !/[+#]/.test(r.san) && !e.inCheck(), "un jaque por detrás de la lava no es jaque: la lava lo tapa", r && r.san);
+  const torre = e.movesFrom("d1").map((m) => m.to);
+  ok(torre.includes("d3") && !torre.includes("d4") && !torre.includes("d5") && !torre.includes("d8"), "la torre no cruza la lava", torre);
+  ok(e.move({ from: "d1", to: "d8" }) === null && e.moveText("Td8") === null, "ni con clic ni escribiéndola");
+  ok(e.movesFrom("b2").length === 0, "el peón no avanza dos por encima de la lava (b3)", e.movesFrom("b2"));
+  ok(e.movesFrom("a1").some((m) => m.to === "a2"), "el rey puede ir a a2: la torre no lo ataca a través de la lava");
+  ok(e.movesFrom("g1").some((m) => m.to === "h3") && e.movesFrom("g1").some((m) => m.to === "f3"), "el caballo salta, como siempre");
+  const r2 = e.move({ from: "d1", to: "d3" });
+  ok(r2 && !e.game.get("a4") && !e.game.get("b3") && e.game.get("d3"), "la jugada se hace y la lava no deja piezas en el tablero de verdad", e.game.fen());
+}
+{
   const { r } = jugarLava({ volcanes: [["e1", "e8", "c4", "d4"]], lava: [2] }, ["e2e4", "e7e5", "h2h3", "h7h6", "a2a3", "a7a6", "b2b3", "b7b6", "g2g3", "g7g6"]);
   ok(r.gameOver && r.result === "draw" && r.erupcion.rey === "volcan", "si caen los dos reyes en volcanes, tablas", r);
 }

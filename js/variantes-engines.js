@@ -30,7 +30,7 @@
  *   Variantes.Volcanes — "Volcanes": ajedrez normal (chess.js) en el que cada 6
  *                        medias jugadas hacen erupción 4 casillas anunciadas,
  *                        se pierde la pieza que esté en cada una y queda lava
- *                        que no se puede pisar por 1 o 2 turnos (ver la clase).
+ *                        que tapa el paso por 1 o 2 turnos (ver la clase).
  *
  * Todos comparten la misma interfaz, que es la que usa js/variantes-board.js:
  *   load(texto) / serialize()      posición completa como texto (va en game_rooms.fen)
@@ -446,10 +446,19 @@
          dejar el rey en jaque, y estaba anunciado.
        · Después de la erupción, cada casilla queda con LAVA 2 o 4 medias
          jugadas (uno o dos turnos de cada uno, sorteado): ninguna pieza puede
-         ir ahí mientras tanto. Sí se puede pasar por encima (la torre que
-         cruza, el peón que avanza dos): solo no se puede parar en la lava.
-         Por eso el mate y el ahogado se miran a mano: un rey en jaque cuya
-         única salida es la lava está mateado, aunque chess.js no lo sepa.
+         ir ahí mientras tanto, y la lava TAPA EL PASO como si fuera una
+         pieza: la torre, el alfil y la dama no la cruzan, el peón no avanza
+         dos por encima de ella, y tampoco se ataca a través de ella (un jaque
+         por detrás de la lava no es jaque). El caballo salta, como siempre.
+         Para eso se juega sobre una «sombra» del tablero (_sombra()): la
+         misma posición con un peón propio de quien mueve en cada casilla con
+         lava, que tapa igual que una pieza y nadie puede tomar. Un peón y no
+         otra pieza porque nunca hace que la anotación de otra jugada cambie
+         (Cbd2): un peón no llega a la casilla de una pieza. Las jugadas de
+         esos peones se descartan y la posición de verdad (this.game) es la
+         de la sombra sin ellos. Por eso también el jaque, el mate y el
+         ahogado se miran en la sombra: un rey en jaque cuya única salida es
+         la lava está mateado, y chess.js no lo sabe.
      Lo sorteado va en variant_state al crear la partida (sorteo(), ver
      estadoInicial en js/juegos-comun.js): `volcanes` es la lista de grupos
      (la erupción número k usa volcanes[k % largo]) y `lava`, cuántas medias
@@ -564,9 +573,25 @@
       if (u && u.casillas.indexOf(s) !== -1) return { emoji: "💥", texto: "aquí acaba de hacer erupción un volcán" };
       return null;
     }
-    // Ninguna pieza puede quedarse en la lava.
-    movesFrom(from) { return super.movesFrom(from).filter((m) => !this._enLava(m.to)); }
-    _hayJugadas() { return this.game.moves({ verbose: true }).some((m) => !this._enLava(m.to)); }
+    /* La posición con la lava puesta como peones de `color` (el que mueve, si
+       no se dice): tapan el paso y los ataques igual que una pieza. */
+    _sombra(color) {
+      const l = this.lavaActiva(), c = color || this.game.turn();
+      const p = this.game.fen().split(" ");
+      if (p[1] !== c) { p[1] = c; p[3] = "-"; }
+      const g = new Chess();
+      g.load(p.join(" "));
+      if (l) l.casillas.forEach((s) => { if (!g.get(s)) g.put({ type: "p", color: c }, s); });
+      return g;
+    }
+    _validas(g) { return g.moves({ verbose: true }).filter((m) => !this._enLava(m.from) && !this._enLava(m.to)); }
+    // Ninguna pieza puede quedarse en la lava ni pasar por ella.
+    movesFrom(from) {
+      if (this._enLava(from)) return [];
+      return this._validas(this._sombra()).filter((m) => m.from === from).map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }));
+    }
+    _hayJugadas() { return this._validas(this._sombra()).length > 0; }
+    inCheck() { return this._sombra().in_check(); }
     // Después de quitar una pieza: los enroques y la captura al paso que ya no valen.
     _arreglar() {
       const p = this.game.fen().split(" "), g = this.game;
@@ -583,17 +608,19 @@
       }
       g.load(p.join(" "));
     }
-    // ¿El rey de `color` está atacado, aunque no le toque mover?
+    // ¿El rey de `color` está atacado, aunque no le toque mover? (la lava tapa)
     _reyAtacado(color) {
-      const p = this.game.fen().split(" ");
-      p[1] = color; p[3] = "-";
-      const g = new Chess();
-      return g.load(p.join(" ")) ? g.in_check() : false;
+      return this._sombra(color).in_check();
     }
     move(m) {
-      if (this._enLava(m.to)) return null;
-      const mv = this.game.move({ from: m.from, to: m.to, promotion: m.promotion || "q" });
+      if (this._enLava(m.from) || this._enLava(m.to)) return null;
+      /* La jugada se hace en la sombra (con la lava tapando) y la posición
+         de verdad es la que queda, sin los peones de la lava. */
+      const lava = this.lavaActiva(), sombra = this._sombra();
+      const mv = sombra.move({ from: m.from, to: m.to, promotion: m.promotion || "q" });
       if (!mv) return null;
+      if (lava) lava.casillas.forEach((s) => { const x = sombra.get(s); if (x && x.type === "p" && x.color === mv.color) sombra.remove(s); });
+      this.game.load(sombra.fen());
       let san = Ciegas.sanEs(mv.san).replace(/[+#]$/, ""), gameOver = false, result = null, erupcion = null, motivo = null;
       const grupo = this.erupcionEn(this.jugadas());
       if (grupo) {
@@ -614,7 +641,7 @@
         /* Mate, ahogado y tablas se arman a mano: in_draw() reproduce la
            planilla desde el arranque y no sabe de las piezas que quemó un
            volcán, y in_checkmate() no sabe que no se puede ir a la lava. */
-        const jaque = this.game.in_check(), sinJugadas = !this._hayJugadas();
+        const jaque = this.inCheck(), sinJugadas = !this._hayJugadas();
         const semi = parseInt(this.game.fen().split(" ")[4], 10) || 0;
         if (jaque) san += sinJugadas ? "#" : "+";
         if (sinJugadas && jaque) { gameOver = true; result = this.game.turn() === "w" ? "black" : "white"; }
@@ -624,7 +651,7 @@
     }
     // Lo escrito se entiende igual que en Ciegas, pero la jugada pasa por move().
     moveText(texto) {
-      const g = new Chess(this.game.fen());
+      const g = this._sombra();
       const mv = Ciegas.prototype.moveText.call({ game: g, _terminar: (x) => x }, texto);
       return mv ? this.move({ from: mv.from, to: mv.to, promotion: mv.promotion }) : null;
     }
