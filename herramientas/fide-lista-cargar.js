@@ -102,6 +102,26 @@ function periodoDe(ultimaModificacion) {
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* Un pedido a FIDE con reintentos. Desde las máquinas de GitHub, ratings.fide.com
+   a veces no contesta: el 5/12/2026 la primera corrida pasó el HEAD y la segunda,
+   media hora después, se cayó ahí con «fetch failed» a los 10 s (y desde Costa
+   Rica contestaba en menos de un segundo). Se prueba hasta `intentos` veces,
+   esperando 15 s, 30 s, 45 s… Lo que FIDE contesta (aunque sea un error) se
+   devuelve: solo se repite cuando la red falla o el servidor da 5xx. */
+async function pedirFide(url, opciones, intentos = 6, pausa = 15000) {
+  for (let k = 1; ; k++) {
+    try {
+      const res = await fetch(url, opciones());
+      if (res.status < 500 || k >= intentos) return res;
+      console.log("  FIDE contestó " + res.status + " (intento " + k + " de " + intentos + ").");
+    } catch (e) {
+      if (k >= intentos) throw new Error("FIDE no contestó tras " + intentos + " intentos: " + (e && e.message || e));
+      console.log("  FIDE no contestó (" + (e && e.message || e) + "; intento " + k + " de " + intentos + ").");
+    }
+    await esperar(pausa * k);
+  }
+}
 async function sql(consulta, intentos = 5) {
   for (let k = 1; ; k++) {
     let res, texto;
@@ -143,7 +163,7 @@ async function main() {
   if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error("Falta SUPABASE_ACCESS_TOKEN.");
   const forzar = process.argv.includes("--forzar");
 
-  const cabeza = await fetch(URL_LISTA, { method: "HEAD", signal: AbortSignal.timeout(60000) });
+  const cabeza = await pedirFide(URL_LISTA, () => ({ method: "HEAD", signal: AbortSignal.timeout(60000) }));
   if (!cabeza.ok) throw new Error("FIDE contestó " + cabeza.status + " al pedir la lista.");
   const version = cabeza.headers.get("last-modified") || "";
   const [actual] = await sql("select periodo, version, jugadores from interno.fide_lista where id = 1");
@@ -153,9 +173,15 @@ async function main() {
   }
 
   console.log("Bajando " + URL_LISTA + " (" + version + ")…");
-  const res = await fetch(URL_LISTA, { signal: AbortSignal.timeout(600000) });
-  if (!res.ok) throw new Error("FIDE contestó " + res.status + " al bajar la lista.");
-  const txt = descomprimir(Buffer.from(await res.arrayBuffer()));
+  // El cuerpo también se lee dentro del reintento: una descarga cortada a medias se vuelve a pedir.
+  let zip = null;
+  for (let k = 1; !zip; k++) {
+    const res = await pedirFide(URL_LISTA, () => ({ signal: AbortSignal.timeout(600000) }));
+    if (!res.ok) throw new Error("FIDE contestó " + res.status + " al bajar la lista.");
+    try { zip = Buffer.from(await res.arrayBuffer()); }
+    catch (e) { if (k >= 3) throw e; console.log("  La descarga se cortó (" + e.message + "); otra vez…"); await esperar(15000 * k); }
+  }
+  const txt = descomprimir(zip);
 
   await sql("select interno.fide_lista_preparar()");
   let lote = [], n = 0;
@@ -188,6 +214,6 @@ async function main() {
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 if (require.main === module) main().catch((e) => { console.error(e.message || e); process.exit(1); });
-module.exports = { descomprimir, posiciones, fila, filas, periodoDe, insercion };
+module.exports = { descomprimir, posiciones, fila, filas, periodoDe, insercion, pedirFide };
 
 /*! rev bfb5bbb0d2d82f9f */

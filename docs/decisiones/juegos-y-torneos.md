@@ -4960,7 +4960,11 @@ solo para lo que la base no tiene.
   carga (5/12/2026) se cayó al primer pedido: esa clave solo despliega
   funciones y la base contestó «Missing required permission(s):
   database_read». El dueño eligió una clave aparte, para que cada una tenga lo
-  justo. Si la versión (el «Last-Modified» del archivo) ya está, no hace
+  justo. **Los pedidos a FIDE se reintentan** (`pedirFide`, hasta 6 veces,
+  esperando 15 s, 30 s, 45 s…): la segunda corrida, ya con la clave buena, se
+  cayó en el primer pedido a ratings.fide.com con «fetch failed» desde las
+  máquinas de GitHub, mientras desde Costa Rica contestaba en menos de un
+  segundo. Un error que FIDE sí contesta (un 404) no se repite. Si la versión (el «Last-Modified» del archivo) ya está, no hace
   nada; si no, `interno.fide_lista_preparar()` arma una tabla nueva, la llena
   de 8000 en 8000 (~250 pedidos de ~550 KB), `interno.fide_lista_indexar()` le
   pone la llave y el índice, e `interno.fide_lista_publicar()` **la cambia por
