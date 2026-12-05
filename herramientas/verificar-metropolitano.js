@@ -972,7 +972,8 @@ const FILAS_FIDE = [
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
-    await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    // Con su ID FIDE, a la jugadora del grupo no se le pide documento (5/12/2026): no se escribe.
+    await llenar(j, { nacimiento: "1990-07-07", sexo: "f" });
     // Menor en un grupo: el responsable es el delegado o encargado, no se le pide (5/12/2026).
     await llenar(j, { nacimiento: "2010-07-07" });
     cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja lo dice y no lleva asteriscos)", await j.locator("[data-caja-responsable]").isVisible()
@@ -1011,7 +1012,7 @@ const FILAS_FIDE = [
     await g.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const ge = g.anotado.enviado;
     cierto("se manda el grupo entero en un envío, con su delegado primero", ge && ge.modo === "grupo" && ge.delegacion === "Club Ajedrez Heredia" && ge.personas.length === 3
-      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
+      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099" && ge.personas[1].documento === "" && ge.personas[1].documento_tipo === ""
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
     cierto("la emergencia del delegado es él mismo", ge && ge.personas[0].emergencia && ge.personas[0].emergencia.nombre === "Carlos Rojas Vega"
@@ -1167,7 +1168,7 @@ const FILAS_FIDE = [
     await a0.locator('[data-c="nombre"]').fill("Andrea");
     await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
     await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f" });   // con ID FIDE en un grupo: sin documento
     await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
     await a0.locator('input[name$="-clasico"][value="B"]').check();
     await a0.locator("[data-foto]").setInputFiles(FOTO);
