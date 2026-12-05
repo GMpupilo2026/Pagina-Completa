@@ -44,6 +44,8 @@ window.JuegoAviso = (function () {
   // y relativo llevaba a entreno/estandar.html, que no existe.
   function destinoDe(row, tabla) {
     if (tabla === "fourplayer_games") return "/cuatro-jugadores.html?room=" + row.id;
+    // Una de las dos de una partida doble se juega con su pareja al lado.
+    if (row.doble_de) return "/doble.html?room=" + row.id;
     return "/" + (PAGINA[row.variant] || "crazyhouse.html") + "?room=" + row.id;
   }
   function esMia(row, tabla) {
@@ -62,8 +64,13 @@ window.JuegoAviso = (function () {
 
   // Quien ya está en el tablero de esa partida no necesita que lo lleven a él:
   // el aviso le taparía la partida y a los 4 s le recargaría la página.
+  // En una partida doble, quien tiene abierta una de las dos (doble.html, o uno
+  // de sus dos tableros) también tiene la otra: no se lo lleva a ningún lado.
   function yaEstaAhi(row) {
-    try { return new URLSearchParams(location.search).get("room") === String(row.id); } catch (e) { return false; }
+    try {
+      const aca = new URLSearchParams(location.search).get("room");
+      return aca === String(row.id) || (!!row.doble_de && aca === String(row.doble_de));
+    } catch (e) { return false; }
   }
 
   function mostrarAviso(row, tabla) {

@@ -1325,6 +1325,96 @@ arrancar una entre ellos.
   inmediato igual dejaba a quien retó viendo "Esperando…" el resto de los 20
   segundos, sin ninguna razón para seguir esperando.
 
+## Partida doble: dos partidas a la vez contra la misma persona
+
+> «Habilitar una modalidad de juego, que sea que jueguen 2 partidas de forma
+> simultánea contra una persona, una con blancas y la otra con negras a la
+> misma vez.» (5/12/2026)
+
+Se reta desde «🟢 En línea ahora» de Competir, marcando **♟️♟️ Partida
+doble** (la casilla está debajo de la modalidad y el tiempo). Si el otro
+acepta, nacen dos partidas de ajedrez estándar con el ritmo elegido y los dos
+van a `doble.html`, que muestra los dos tableros juntos: en cada uno su reloj,
+su turno y su «Estoy listo»; se mueve en el que se quiera. Arriba, cómo va cada
+una y el marcador combinado (`Ana Rojas 1½ – ½ Bruno Mena`).
+
+- **No es una modalidad nueva de la base: son DOS salas de `game_rooms` que se
+  conocen.** Cada una es una partida estándar de las de siempre, con su reloj
+  (el trigger `proteger_reloj_de_partida`), su Realtime, su revisión con
+  chess.js, su Elo y su resultado. Lo único nuevo es `game_rooms.doble_de`
+  (cada sala apunta a su pareja) y `desafios.doble` (el reto las pide).
+  Migración `*_partida_doble.sql`.
+- **Solo en ajedrez estándar**, y lo exige la base
+  (`desafios_doble_solo_estandar`). `doble.html` junta dos `estandar.html`;
+  hacerlo con las demás modalidades es abrir otra página de juego en cada marco
+  y enseñarles el número de tablero (ver abajo), no tocar la base. Con otra
+  modalidad la casilla se esconde.
+- **Los colores no se sortean**: aceptar_desafio() crea las dos salas en UN
+  insert —quien reta con blancas en la primera, con negras en la segunda—,
+  apuntándose una a la otra (las dos llaves foráneas se revisan al final de la
+  sentencia), y devuelve la primera. El reto de siempre sigue igual, letra por
+  letra.
+- **`doble_de` lo pone solo aceptar_desafio(), y no cambia.** Un jugador escribe
+  su sala en cada jugada (`game_rooms_update`): sin candado podría
+  «emparejarla» con cualquier otra que vea. `interno.fijar_doble_de()` lo borra
+  en todo insert que no venga de aceptar_desafio() (que avisa con un
+  `set_config` local) y lo devuelve a lo que era en todo update. Lo de
+  academias privadas no cambia: retar ya es lo único que comparte toda la
+  Academia (`pueden_jugar_entre_si`), y ver la sala lo decide
+  `game_rooms_select`, como cualquier otra.
+- **`doble.html` no juega nada**: abre `estandar.html` dos veces, cada una en un
+  marco en su modo «en clase» (`?en-clase=1`: sin encabezado, migas, pie ni lo
+  que flota) y con `?tablero=1` o `?tablero=2`. Es la misma decisión que la
+  clase en vivo (ver «Las partidas entre alumnos, dentro de la clase» en
+  `clase-en-vivo.md`): rehacer el juego en otra página era otra copia, y la del
+  reloj es justo la que no se puede tener dos veces. El tablero 1 es el que se
+  juega con blancas; a quien mira, el de la sala que abrió.
+- **Con `?tablero=` (y solo dentro de un marco), `estandar.html` dice en qué
+  tablero pasa cada cosa**: el estado («Tablero 1 — Es tu turno.»), el nombre
+  del tablero accesible («Tablero 1 de la partida doble») y la voz
+  (`JuegosBlind` acepta `prefijo`: «Tablero 2: Bruno Mena jugó peón eva 4.»).
+  Con dos partidas a la vez, «Es tu turno» o la jugada sola no dicen en cuál.
+  Cada marco tiene su recuadro para escribir la jugada y sus atajos de teclado;
+  «Ir al tablero 1 / 2», arriba, deja el foco dentro del tablero.
+- **El marcador lo arma `doble.html` con lo que le cuenta cada marco**
+  (`postMessage` de `avisarALaDoble()`, en cada cambio de la sala): no abre un
+  tercer canal de Realtime. Solo acepta avisos de este mismo origen y de uno
+  de sus dos marcos, de la sala que ese marco tiene. 1 la ganada, ½ las tablas,
+  nada la terminada sin resultado (la terminó el profe). Lo que se anuncia por
+  la región viva es el marcador cuando una partida termina, no cada jugada: las
+  jugadas ya las dice cada tablero.
+- **Competir y el aviso de pareo saben de la pareja**: la tarjeta de una sala
+  doble lleva a `doble.html` y dice «♟️♟️ doble» (`enlaceDePartida()` de
+  `js/juegos-comun.js`); `js/juego-aviso.js` manda una sala doble a `doble.html`
+  y no se lleva a nadie que ya tiene abierta su pareja (`yaEstaAhi`). Las dos
+  tarjetas aparecen en la lista, una por partida, porque son dos partidas.
+- **Cuenta como dos partidas**: dos Elos que se mueven (`elo_juego_al_terminar`
+  por sala), dos líneas en el historial. El tiempo en la plataforma no se cuenta
+  doble aunque los dos marcos lo anoten: `minutos_por_tramos()` junta los tramos
+  que se solapan.
+- Si la base todavía no tiene la columna `doble_de`, Competir vuelve a pedir las
+  tarjetas sin ella (`42703`), y un reto de siempre no manda `doble`.
+
+Comprobado **impersonando a dos alumnos en SQL**, en una transacción deshecha:
+el reto doble a Cartas se rechaza; quien retó no puede aceptar el suyo; al
+aceptar quien lo recibió salen dos salas con los colores invertidos, que se
+apuntan, con su reloj y su posición inicial, y las ve las dos; un update que
+quita `doble_de` no lo quita; un reto de siempre sigue dando una sala sin
+pareja; y un insert con `doble_de` a mano lo deja nulo.
+
+**Al tocarlo** (`doble.html`, `js/doble.js`, el `?tablero=` de
+`js/estandar.js`, el `prefijo` de `js/juegos-blind.js`, el reto de
+`js/competir.js` o la migración), correr
+`node herramientas/verificar-todo.js partida-doble juegos-accesible juego-aviso clase-partidas`.
+`verificar-partida-doble.js` abre Competir y `doble.html` con un Supabase de
+mentira por marco: la casilla solo con estándar, el reto que la manda, la
+tarjeta y el aceptar que llevan a `doble.html`, los dos tableros en su modo «en
+clase» con el 1 en blancas, una jugada escrita en cada tablero guardada en SU
+sala, la del rival que llega y se dice con su tablero, el marcador al terminar
+una y las dos (y un aviso de afuera que no cuenta), «Ir al tablero 2», y la
+sala sin pareja que se va a `estandar.html`. Sin el prefijo de la voz, sin
+`doble` en el reto o sin el aviso a `doble.html`, salta.
+
 ## El profesor también se sienta a jugar
 
 El sitio asumía que el profesor reparte rivales y mira. Ahora además **juega**:
