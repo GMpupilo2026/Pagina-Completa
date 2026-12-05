@@ -1825,6 +1825,21 @@ de la WCM, la emergencia que se manda con los datos del responsable, las dos
 aceptaciones de una casilla, la factura plegada y «Step 4 of 4: Payment and
 confirmation»). Se rompió a propósito la emergencia del menor, y saltó.
 
+#### El responsable de un menor en un grupo es el delegado (5/12/2026)
+
+Pedido del dueño: al subir un grupo de menores, cada tarjeta pedía «nombre y
+teléfono de la persona responsable»; en un grupo, de los menores responde el
+delegado o encargado, igual que en una emergencia.
+
+- A quien no es el delegado, la caja del responsable dice que es el delegado
+  o encargado (`[data-resp-delegado]`) y sus campos pierden el asterisco
+  (`[data-ast-resp]`). **Vacía** no da error y se manda `responsable` con el
+  nombre y el teléfono del delegado y el parentesco «Delegado o encargado del
+  grupo»; **a medias** (nombre sin teléfono) sí se pide completar.
+- La base no exigía el responsable: el cambio es solo del formulario.
+
+`verificar-metropolitano.js` lo comprueba en la jugadora del grupo.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
@@ -2032,6 +2047,8 @@ propósito el `agregar_a` y el correo al delegado, y saltaron.
 
 #### El grupo desde una hoja de Excel (29/11/2026)
 
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
 Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
 llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
 cada uno en FIDE.
@@ -2058,6 +2075,109 @@ cada uno en FIDE.
 `verificar-metropolitano.js` baja la plantilla y sube un CSV de tres
 personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
 rompió a propósito el clásico de la hoja, y saltó.
+
+**El 4/12, las fechas llegaron como «41135».** Un delegado subió la hoja de su grupo
+(15 jugadores) y las 15 filas dijeron «la fecha de nacimiento «41135» no
+se entiende»; sin la fecha, el U14 quedaba apagado, el B era lo único posible
+y la página lo marcaba sola: las tarjetas decían «B + Blitz» a niños del U14.
+Tres arreglos:
+
+- `js/reporte-excel.js` leía mal las etiquetas: con los atributos
+  codiciosos, un `<xf …/>` seguido de un `<xf …><alignment/></xf>` (lo normal
+  en un `styles.xml` de Excel) se tomaba como UNA etiqueta abierta hasta el
+  `</xf>` del vecino. Los estilos quedaban corridos y la celda de fecha no se
+  reconocía como fecha: llegaba el número de serie. La misma falla unía una
+  celda vacía `<c …/>` con la siguiente. Los atributos van perezosos.
+- `MetroPlantilla.fecha()` acepta además el número de serie (cinco cifras) por
+  si una hoja llega sin el formato de fecha.
+- El clásico se marca solo **únicamente si se sabe cuándo nació**: sin la
+  fecha, el U14 está apagado por falta del dato, no porque no le toque.
+
+`verificar-metropolitano-plantilla.js` (sin navegador) arma un .xlsx con
+estilos mezclados y una celda vacía con estilo; sin el arreglo fallan 6 de 8.
+
+#### La hoja para elegir, el delegado y la revisión al cargarla (5/12/2026)
+
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
+Pedido del dueño: que en el Excel no se escriba sino que se elija (sexo,
+torneo, blitz «No» por defecto), que al cargarlo se revise a cada persona (el
+ID FIDE es de ese nombre, el Elo o la edad le permiten el torneo, la licencia
+de la FCA de quien juega por Costa Rica), que en un grupo no se pidan datos de
+emergencia, y un delegado obligatorio en la hoja al que, al cargarla, se le
+pregunta si además juega, entrena o arbitra.
+
+- **Listas desplegables**: `TablaExcel` escribe `<dataValidations>` con
+  `listas` (`MetroPlantilla.LISTAS`: Rol, Sexo «Mujer/Hombre», Torneo clásico
+  «A/B/U14/Ninguno», Blitz y Hospedaje «Sí/No»). La lista va en la fórmula,
+  separada por comas, que es como la guarda el archivo en cualquier idioma de
+  Excel. La plantilla trae 80 filas (`MAX_GRUPO`): la 2 dice «Delegado», las
+  demás «Jugador», y todas el Blitz en «No». **Una fila sin nombre, apellidos,
+  ID FIDE, fecha ni documento se salta**: si no, cada fila de fábrica («Jugador»,
+  «No») sería una persona sin nombre.
+- **El delegado**: `leerFilas` lo devuelve aparte (`delegado`), con teléfono
+  y correo obligatorios. Al armar un grupo, sin su fila no se carga nada; con
+  ella, `Avisos.formulario` pregunta qué más hace (sugiere «También juega» si
+  su fila trae torneos) y se llena su tarjeta. Al agregar a un grupo ya
+  enviado (`AGREGAR`), su fila no se usa y se dice.
+- **La revisión**: `yo.llenarDesde()` devuelve una promesa que espera la
+  búsqueda en FIDE (`buscarId`, o por el nombre sin la espera de escribir) y
+  la consulta de la licencia (`LIC_PEDIDO`), con tope de tiempo, y contesta
+  `yo.revisar()`: el nombre de FIDE debe traer el primer nombre y el primer
+  apellido de la hoja; el torneo pedido se compara con `R.elegibles` y se dice
+  la razón (su Elo o su año); la licencia, con las mismas reglas que el total.
+  `#plantilla-revision` pone primero a quien tiene algo que revisar (⚠, en
+  rojo y escrito) y pliega a los demás, y suma las licencias que se cobran.
+  Cada pedazo de una línea va en su propio texto para que el inglés y el
+  francés lo traduzcan con sus patrones.
+- **La emergencia en un grupo es siempre el delegado**, también la del
+  delegado mismo: `[data-emer-delegado]` a todos y `emergencia` con su nombre
+  y su teléfono.
+
+`verificar-metropolitano-plantilla.js` (hoy `verificar-reporte-excel.js`, sin navegador) probaba las listas, las
+filas de fábrica y el delegado (se quitaron las listas a propósito, y saltó);
+`verificar-metropolitano.js` sube una hoja sin delegado, otra con él, contesta
+la pregunta y lee la revisión.
+
+#### Se quitó la carga desde Excel (5/12/2026)
+
+El mismo día de la hoja para elegir, el dueño pidió: «no funcionó el cargar el
+excel, mejor eliminar esa opción». Lo que no funcionaba no era la hoja: FIDE
+había dejado de contestarle a la región fija del buscador (ver «El buscador de
+FIDE prueba varias regiones» en juegos-y-torneos.md), así que cada fila salía
+sin ID FIDE y la revisión llena de avisos. Igual se quitó, como pidió:
+
+- Fuera la caja «¿Son muchas personas?», `js/metropolitano-plantilla.js`,
+  `yo.llenarDesde`, `yo.revisar`, `buscarId`, `LIC_PEDIDO`, `clasicoHoja`,
+  `pintarRevision` y sus traducciones, y la parte de `verificar-metropolitano.js`
+  que subía la hoja.
+- **Se quedan** el arreglo del lector (`js/reporte-excel.js`, que leía mal los
+  estilos y las celdas vacías: lo usan otras páginas) y las listas para elegir
+  de `js/tabla-excel.js`. Los prueba `verificar-reporte-excel.js` (antes
+  `verificar-metropolitano-plantilla.js`).
+- **Se queda** lo que no era de la hoja: la emergencia de un grupo es siempre
+  la del delegado, y el responsable de un menor es el delegado por omisión.
+
+#### El jugador de un grupo con ID FIDE: sin nacionalidad ni documento (5/12/2026)
+
+Pedido del dueño: «para el jugador en grupal, eliminar el tema de
+nacionalidad, documento de identidad, ya que son cosas que carga FIDE».
+
+- **Solo con el ID FIDE elegido** (`sinDocPorFide()`: grupo, no es el
+  delegado, rol jugador, `yo.elegido` y no marcó «No tiene ID FIDE»). Sin ID
+  FIDE se siguen pidiendo: la FCA necesita la cédula para tramitárselo.
+- Se esconden la nacionalidad, el tipo y el número de documento
+  (`[data-sin-doc-fide]`) y aparece `[data-nota-fide-grupo]`, que dice por
+  qué. La nacionalidad se manda igual: sale de la federación de FIDE al
+  elegirlo (`GafetesBanderas.FIDE` + `Intl.DisplayNames`, como ya pasaba).
+- `documento` y `documento_tipo` van vacíos. **`documento_tipo` tiene que ir
+  vacío**: con `cedula` la base revisa el largo de la cédula.
+- La base acepta lo mismo: `interno.metropolitano_persona()` ya no exige el
+  documento al jugador con `fide_id` que no es la primera persona del envío
+  (migración `20261205034551_metropolitano_jugador_grupo_sin_documento`). El
+  delegado y quien no juega siguen dando el suyo. En la página, la caja del
+  documento también la esconde `[data-contacto-propio]` (de otro país): queda
+  escondida si le toca por cualquiera de las dos reglas, sin que una pise a la otra.
 
 #### Dónde se queda la gente (29/11/2026)
 

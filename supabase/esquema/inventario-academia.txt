@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261203192136
+# al-dia-con: 20261205142631
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -143,6 +143,7 @@ tabla  entreno_repasos  rls=true
 tabla  equipo_alumnos  rls=true
 tabla  equipo_entrenadores  rls=true
 tabla  equipos  rls=true
+tabla  estilo_campeon  rls=true
 tabla  estilo_opiniones  rls=true
 tabla  estilo_pruebas  rls=true
 tabla  estilo_seguimiento  rls=true
@@ -177,6 +178,8 @@ tabla  interno.curso_lecciones  rls=false
 tabla  interno.envios_publicos  rls=true
 tabla  interno.fca_licencias  rls=true
 tabla  interno.fca_lista  rls=true
+tabla  interno.fide_jugadores  rls=true
+tabla  interno.fide_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
 tabla  interno.pareo_visitas  rls=true
 tabla  interno.pareo_visitas_sal  rls=true
@@ -1599,6 +1602,11 @@ columna  equipos.created_at  timestamp with time zone
 columna  equipos.created_by  uuid
 columna  equipos.id  uuid
 columna  equipos.nombre  text
+columna  estilo_campeon.alumno_id  uuid
+columna  estilo_campeon.created_at  timestamp with time zone
+columna  estilo_campeon.id  uuid
+columna  estilo_campeon.respuestas  jsonb
+columna  estilo_campeon.version  smallint
 columna  estilo_opiniones.alumno_id  uuid
 columna  estilo_opiniones.eje  text
 columna  estilo_opiniones.opinion  smallint
@@ -1907,6 +1915,21 @@ columna  interno.fca_lista.cargada  timestamp with time zone
 columna  interno.fca_lista.fecha  date
 columna  interno.fca_lista.filas  integer
 columna  interno.fca_lista.id  boolean
+columna  interno.fide_jugadores.blitz  smallint
+columna  interno.fide_jugadores.estandar  smallint
+columna  interno.fide_jugadores.fed  text
+columna  interno.fide_jugadores.fide_id  bigint
+columna  interno.fide_jugadores.inactivo  boolean
+columna  interno.fide_jugadores.nacimiento  smallint
+columna  interno.fide_jugadores.nombre  text
+columna  interno.fide_jugadores.rapido  smallint
+columna  interno.fide_jugadores.sexo  text
+columna  interno.fide_jugadores.titulo  text
+columna  interno.fide_lista.cargada_en  timestamp with time zone
+columna  interno.fide_lista.id  smallint
+columna  interno.fide_lista.jugadores  integer
+columna  interno.fide_lista.periodo  text
+columna  interno.fide_lista.version  text
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
@@ -3786,6 +3809,7 @@ funcion  familia_pagina(p_token text)  definer  anon=true  auth=true
 funcion  fca_licencia_estado(p_fide text)  definer  anon=true  auth=true
 funcion  fca_licencias_cargar(p_fecha date, p_filas jsonb)  definer  anon=false  auth=false
 funcion  fecha_segura(p_texto text)  invoker  anon=false  auth=true
+funcion  fide_buscar(p_q text)  definer  anon=true  auth=true
 funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
 funcion  fijar_meta_semanal(p_alumnos uuid[], p_minutos integer)  definer  anon=false  auth=true
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
@@ -3897,6 +3921,7 @@ funcion  interno.entrenamiento_logrado(p_detail jsonb)  invoker  anon=true  auth
 funcion  interno.entrenamiento_premio(p_activity text, p_detail jsonb)  invoker  anon=false  auth=false
 funcion  interno.entreno_pedido_de_la_base()  definer  anon=false  auth=false
 funcion  interno.entreno_repasos_fijar()  invoker  anon=false  auth=false
+funcion  interno.estilo_campeon_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_opiniones_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_pruebas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=false
@@ -3904,6 +3929,10 @@ funcion  interno.estilo_seguimiento_partidas_ok(p jsonb)  invoker  anon=false  a
 funcion  interno.estudio_al_guardar()  definer  anon=false  auth=false
 funcion  interno.familia_alumno_si_puedo(p_encargado uuid)  definer  anon=false  auth=false
 funcion  interno.fca_licencia_de(p_fide text)  definer  anon=false  auth=false
+funcion  interno.fide_lista_indexar()  invoker  anon=false  auth=false
+funcion  interno.fide_lista_preparar()  invoker  anon=false  auth=false
+funcion  interno.fide_lista_publicar(p_periodo text, p_version text, p_minimo integer)  invoker  anon=false  auth=false
+funcion  interno.fide_normal(t text)  invoker  anon=false  auth=false
 funcion  interno.fin_de_puntos_dobles(p_alumno uuid, p_horas integer)  definer  anon=false  auth=false
 funcion  interno.fp_clave(p text)  invoker  anon=false  auth=false
 funcion  interno.fp_puede()  definer  anon=false  auth=false
@@ -4693,6 +4722,9 @@ politica  entreno_repasos  entreno_repasos_select  SELECT
 politica  equipo_alumnos  equipo_alumnos_select  SELECT
 politica  equipo_entrenadores  equipo_entrenadores_select  SELECT
 politica  equipos  equipos_select  SELECT
+politica  estilo_campeon  estilo_campeon_delete  DELETE
+politica  estilo_campeon  estilo_campeon_insert  INSERT
+politica  estilo_campeon  estilo_campeon_select  SELECT
 politica  estilo_opiniones  estilo_opiniones_delete  DELETE
 politica  estilo_opiniones  estilo_opiniones_insert  INSERT
 politica  estilo_opiniones  estilo_opiniones_select  SELECT
@@ -5161,6 +5193,7 @@ trigger  equipo_entrenadores  auditar
 trigger  equipo_entrenadores  equipo_entrenadores_subgrupo
 trigger  equipos  auditar
 trigger  equipos  equipos_renombra_subgrupos
+trigger  estilo_campeon  estilo_campeon_al_guardar
 trigger  estilo_opiniones  estilo_opiniones_al_guardar
 trigger  estilo_pruebas  estilo_pruebas_al_guardar
 trigger  estilo_seguimiento  estilo_seguimiento_al_guardar
@@ -5585,6 +5618,8 @@ indice  equipo_entrenadores  equipo_entrenadores_teacher_idx
 indice  equipos  equipos_created_by_fk
 indice  equipos  equipos_nombre_unico
 indice  equipos  equipos_pkey
+indice  estilo_campeon  estilo_campeon_alumno
+indice  estilo_campeon  estilo_campeon_pkey
 indice  estilo_opiniones  estilo_opiniones_pkey
 indice  estilo_opiniones  estilo_opiniones_profesor
 indice  estilo_pruebas  estilo_pruebas_alumno
@@ -5671,6 +5706,9 @@ indice  interno.envios_publicos  envios_publicos_pkey
 indice  interno.envios_publicos  envios_publicos_tipo_ambito
 indice  interno.fca_licencias  fca_licencias_pkey
 indice  interno.fca_lista  fca_lista_pkey
+indice  interno.fide_jugadores  fide_jugadores_nombre_trgm
+indice  interno.fide_jugadores  fide_jugadores_pkey
+indice  interno.fide_lista  fide_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
 indice  interno.pareo_visitas  pareo_visitas_pkey
@@ -6111,6 +6149,7 @@ extension  btree_gist  1.7
 extension  pg_cron  1.6.4
 extension  pg_net  0.20.4
 extension  pg_stat_statements  1.11
+extension  pg_trgm  1.6
 extension  pgcrypto  1.3
 extension  supabase_vault  0.3.1
 extension  uuid-ossp  1.1
@@ -6757,6 +6796,9 @@ grant  equipos  authenticated  SELECT
 grant  equipos  authenticated  TRIGGER
 grant  equipos  authenticated  TRUNCATE
 grant  equipos  authenticated  UPDATE
+grant  estilo_campeon  authenticated  DELETE
+grant  estilo_campeon  authenticated  INSERT
+grant  estilo_campeon  authenticated  SELECT
 grant  estilo_opiniones  authenticated  DELETE
 grant  estilo_opiniones  authenticated  INSERT
 grant  estilo_opiniones  authenticated  SELECT

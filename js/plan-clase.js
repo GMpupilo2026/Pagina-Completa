@@ -46,9 +46,48 @@ window.PlanClase = (function () {
        acá — un script de Node y un archivo de navegador no comparten
        módulos, así que la marca queda escrita en los dos). Por eso NO se
        quita al guardar: se quita solo al MOSTRAR el título, que es lo único
-       que el profesor tiene que ver. */
-    const MARCA_ARRANQUE = / · AI$/;
+       que el profesor tiene que ver. Lo mismo las otras dos marcas de los
+       scripts que siembran: « · LB» (herramientas/libros-planes.js, las
+       sesiones de los libros) y « · LC» (Los cimientos). */
+    const MARCA_ARRANQUE = / · (AI|LB|LC)$/;
     const tituloVisible = (titulo) => String(titulo || "").replace(MARCA_ARRANQUE, "");
+
+    /* Los planes en carpetas, para no buscar uno entre trescientos. Un título
+       «Libro · tema» va a la carpeta «Libro» cuando hay al menos MIN_CARPETA
+       planes que empiezan igual (las sesiones de los libros son «Rompe · 01.
+       Plan o jugada a jugada», y así); los demás quedan sueltos, arriba, en el
+       orden en que llegan (el más nuevo primero). Adentro de una carpeta, el
+       plan de entrenamiento va primero y después los temas en su orden: con
+       el número leído como número, «10.» después de «9.».
+       Devuelve { sueltos: [plan], carpetas: [{ nombre, planes: [{ plan, corto }] }] },
+       con `corto` el título sin el nombre de la carpeta. */
+    const MIN_CARPETA = 3;
+    const comparar = new Intl.Collator("es", { numeric: true, sensitivity: "base" }).compare;
+    function agrupar(planes) {
+        const porNombre = new Map();
+        (planes || []).forEach((p) => {
+            const t = tituloVisible(p.titulo);
+            const i = t.indexOf(" · ");
+            if (i <= 0) return;
+            const nombre = t.slice(0, i);
+            if (!porNombre.has(nombre)) porNombre.set(nombre, []);
+            porNombre.get(nombre).push({ plan: p, corto: t.slice(i + 3) });
+        });
+        const enCarpeta = new Set();
+        const carpetas = [];
+        porNombre.forEach((lista, nombre) => {
+            if (lista.length < MIN_CARPETA) return;
+            lista.forEach((x) => enCarpeta.add(x.plan));
+            const primero = (x) => (/^Plan de entrenamiento/.test(x.corto) ? 0 : 1);
+            lista.sort((a, b) => primero(a) - primero(b) || comparar(a.corto, b.corto));
+            carpetas.push({ nombre, planes: lista });
+        });
+        carpetas.sort((a, b) => comparar(a.nombre, b.nombre));
+        return { sueltos: (planes || []).filter((p) => !enCarpeta.has(p)), carpetas };
+    }
+
+    /* Para buscar sin que importen las tildes ni las mayúsculas. */
+    const normalizar = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
     async function listarPlanes(sb, profesorId) {
         const { data, error } = await sb.from("planes_clase").select(CAMPOS_PLAN)
@@ -215,7 +254,7 @@ window.PlanClase = (function () {
     }
 
     return {
-        TIPOS, tipoDe, resumen, tituloVisible,
+        TIPOS, tipoDe, resumen, tituloVisible, agrupar, normalizar,
         listarPlanes, itemsDe, crearPlan, actualizarPlan, borrarPlan,
         agregarItem, borrarItem, moverItem, duplicarPlan,
         equipoDocente, planesCompartidosConmigo, compartidosDe,

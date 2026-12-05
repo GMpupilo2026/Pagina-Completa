@@ -77,7 +77,7 @@ PAGINAS = [
     "entreno/mates.html", "entreno/practicas.html", "entreno/temas.html",
     "entreno/visualizacion.html", "entreno/aperturas.html", "entreno/sin-internet.html",
     "entreno/precision-posicional.html", "entreno/tipos.html", "entreno/finales.html",
-    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/oido.html",
+    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/campeon.html", "entreno/oido.html",
     "sonar.html", "batalla-naval.html", "ajedrez-4x8.html",
     "cursos/academia/aperturas-y-defensas.html",
     "cursos/academia/arbitro-nacional.html",
@@ -784,6 +784,7 @@ NOMBRE_Y_PADRE = {
     "entreno/memoria.html": ("Memoria", "clases.html"),
     "entreno/oido.html": ("De oído", "clases.html"),
     "entreno/estilo.html": ("Tu estilo de juego", "clases.html"),
+    "entreno/campeon.html": ("¿Qué campeón mundial juega como tú?", "clases.html"),
     "cursos/academia/index.html": ("Mis cursos", "clases.html"),
 }
 

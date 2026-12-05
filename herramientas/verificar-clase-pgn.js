@@ -151,6 +151,43 @@ async function pruebaProfesor(browser) {
     const u = window.__updates.filter((x) => x.tabla === "game_state" && "comentarios" in x.campos);
     return u[u.length - 1].campos.comentarios;
   }), {});
+  igual("ya guardada con «💾 Guardar PGN», no se archiva otra vez", await page.evaluate(() =>
+    window.__inserts.filter((i) => i.tabla === "saved_games").length), 1);
+  igual("sin errores en consola", errores, []);
+  await ctx.close();
+}
+
+/* «✅ Aplicar posición» del editor reemplaza la partida: antes sus jugadas se
+   perdían sin aviso (al cerrar la clase solo se guarda la última). Ahora la
+   que se reemplaza va a «Partidas guardadas», con su arranque y su variante. */
+async function pruebaEditorArchiva(browser) {
+  console.log("\n=== Aplicar una posición del editor guarda la partida anterior ===");
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, {
+    game_state: [fila()],
+    variant_nodes: [{ id: "v1", teacher_id: "u-profe", parent_id: null, root_ply: 0, san: "g6", fen: "x", created_at: new Date().toISOString() }],
+  });
+  await page.waitForFunction(() => document.querySelectorAll("#move-list button").length === 4, null, { timeout: 10000 });
+  await page.click("#toggle-free-mode-btn");
+  await page.evaluate(() => board.loadFreeModeFen("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"));
+  await page.click("#free-mode-apply-btn");
+  await page.waitForFunction(() => window.__inserts.some((i) => i.tabla === "saved_games"), null, { timeout: 5000 });
+  const g = await page.evaluate(() => window.__inserts.filter((i) => i.tabla === "saved_games").pop().fila);
+  igual("archiva las jugadas de la partida, no las del editor", g.datos.jugadas, ["h6", "Ra8+", "Kh7"]);
+  igual("con su posición de arranque", g.datos.inicio, INICIO);
+  igual("y su variante en el PGN", cuerpo(g.pgn), "30... h6 (30... g6) 31. Ra8+ Kh7 *");
+  igual("move_count", g.move_count, 3);
+  igual("la clase queda en la posición nueva", await page.evaluate(() => {
+    const u = window.__updates.filter((x) => x.tabla === "game_state" && "moves" in x.campos);
+    return [u[u.length - 1].campos.moves, u[u.length - 1].campos.start_fen];
+  }), [[], "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]);
+  igual("el aviso dice dónde quedó", /La partida anterior \(3 jugadas\) quedó en «Partidas guardadas»/.test(await page.textContent("#status-banner")), true);
+
+  // Cancelar no archiva nada.
+  await page.click("#toggle-free-mode-btn");
+  await page.click("#free-mode-cancel-btn");
+  await page.waitForTimeout(200);
+  igual("cancelar la edición no archiva", await page.evaluate(() =>
+    window.__inserts.filter((i) => i.tabla === "saved_games").length), 1);
   igual("sin errores en consola", errores, []);
   await ctx.close();
 }
@@ -184,6 +221,7 @@ async function pruebaAlumna(browser) {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaProfesor(browser);
+    await pruebaEditorArchiva(browser);
     await pruebaAlumna(browser);
   } catch (e) {
     console.log("  ✗ la prueba se cayó: " + (e && e.stack || e));

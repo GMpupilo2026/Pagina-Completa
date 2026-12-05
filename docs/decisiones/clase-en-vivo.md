@@ -941,6 +941,33 @@ herramientas/verificar-todo.js clase-pgn`.** Prueba el armador sin navegador
 doble de `verificar-clase-registrada.js`. Está probado que falla de verdad: con
 la posición estándar de antes y sin variantes saltan dos comprobaciones.
 
+### Poner otra posición archiva la partida que había
+
+El 4/12/2026 el dueño estaba repasando en clase una partida de 60 jugadas,
+abrió «✏️ Editar», tocó la posición y le dio «✅ Aplicar posición»: las
+jugadas desaparecieron. No era un error —una posición armada a mano es un
+arranque nuevo y las jugadas viejas no pueden seguir desde ella—, pero se
+perdían sin aviso y sin vuelta: `guardarLaClaseAlCerrar()` solo guarda la
+ÚLTIMA partida de la clase.
+
+- `aplicarPosicionEnClase()`, por donde pasan todas las puertas que ponen una
+  posición (editor, curso, plan, Táctica…), archiva antes la partida que va a
+  reemplazar en «Partidas guardadas» (`saved_games`, con `datos` para
+  «Repasar mis clases»), como ya hacía «Jugar desde aquí» con la línea que
+  corta. El aviso lo dice: «La partida anterior (N jugadas) quedó en
+  «Partidas guardadas»». Si no se puede guardar, la posición se aplica igual
+  (la clase no se frena) y el aviso lo advierte.
+- Sin jugadas no se archiva nada, y tampoco si ya se guardó tal cual con
+  «💾 Guardar PGN» (`firmaGuardada`).
+- **Mientras se edita, el tablero ya no es la partida**: `loadFreeModeFen` lo
+  reemplaza por lo que se arma, sin historial. Por eso `js/clase-tablero.js`
+  saca la foto (`fotoDeLaPartida()`) al ENTRAR al editor y «Aplicar» archiva
+  esa; «Cancelar» la descarta. `datosDeLaClase()` y `pgnDeLaClase()` reciben
+  la foto en vez de leer el tablero.
+
+Lo prueba `verificar-clase-pgn.js` («Aplicar una posición del editor guarda la
+partida anterior»): sin la foto al entrar al editor, no se archiva nada y salta.
+
 ### Preguntar con tiempo, con opciones y mostrar lo que contestó la clase
 
 «¿Qué jugarías?» era la única pregunta: sin reloj, sin forma de preguntar una
@@ -1011,6 +1038,10 @@ cada aviso salta la de «no se le borró lo que llevaba jugado».
   usan esta misma pregunta de opciones sin correcta, como el termómetro:
   las dos jugadas de una posición de la prueba de estilo, y cada uno vota
   la que jugaría. Ver «Dilemas de estilo en la clase» en entrenamiento.md.
+- **El test del campeón mundial** (Entrenamientos → «🏆 ¿Qué campeón juega
+  como tú?») se abre a todos en una ventana, y debajo el profe ve qué le
+  tocó a cada conectado. Ver «El test en la clase en vivo» en
+  entrenamiento.md.
 
 ### Práctica con reloj, partidas entre alumnos y «a ciegas»
 
@@ -2566,6 +2597,58 @@ del tema y la dificultad que se están mirando, sin repetir.
   de la clase»; su CHECK de forma admite claves de más.
 - No arranca si hay una partida votada en curso, y termina al cerrar la
   clase.
+
+### «Mide tu fuerza» en la clase
+
+**La ronda rápida da también un test entero de «Mide tu fuerza»**, para
+aplicarlo con todo el grupo a la vez, posición por posición, al estilo
+Kahoot. Lo pidió el dueño del repo el 04/12/2026: «que lo pueda aplicar en
+clase, todas las preguntas, registre las respuestas y las notas y el elo
+final». La otra forma de aplicarlo en clase —cada alumno en su computadora—
+es un examen puesto a todo el grupo: ver «La fuerza en Elo de "Mide tu
+fuerza"» en `cursos-y-material.md`.
+
+- **Es la ronda rápida, no un cuestionario.** El cuestionario Kahoot es solo
+  de opciones, y el libro se contesta con la jugada (con opciones se acierta
+  por azar, y la tabla del libro se calculó sin azar). La ronda ya encadena
+  posiciones de jugada con tiempo que se califican solas.
+- **Se elige en la caja de la ronda** (pestaña Preguntar): «Elegir el test»
+  pregunta `puede_bajar()` por cada volumen, baja solo esos (de a uno: usan el
+  mismo nombre global) y ofrece **solo tests enteros**. Armar el test es el
+  mismo código de Exámenes (`js/examen-banco.js`, que se carga recién ahí):
+  la misma clave —la jugada del libro o cualquier mate— y la misma dificultad.
+- **Las 8 posiciones en el orden del libro, con el tiempo del libro para cada
+  una** (el del test repartido entre 8: 225, 300 o 375 segundos; la base
+  acepta hasta 900), o 1, 2 o 3 minutos si el profe lo cambia. La pregunta
+  dice «📘 Mide tu fuerza 1, test 40 · 1 de 8.» y el enunciado del libro (el
+  tema, la última jugada del rival y quién juega); sin el tema repetido en el
+  nombre. La dificultad de la pregunta, para los puntos de la clase, es el
+  rating de la posición, como en la ronda de Táctica.
+- **Se califica con la clave del libro** (`RondaRapida.esBuena` con
+  `jugadas`): vale si la jugada va de esa casilla a esa, o si es mate.
+- **Al terminar, la tabla de todos**: el Elo con la tabla del libro
+  (`js/mtf-fuerza.js`), los puntos (5 por posición), la nota de 10 y la jugada
+  de cada uno en cada posición, ordenados por fuerza. **El Elo, los puntos y
+  la nota van al lado del nombre**: en la columna de la clase la tabla no cabe
+  entera, y con ellos al final el Elo quedaba fuera de la vista. La explicación
+  va arriba y fuera de la caja que se desliza: como leyenda de la tabla se
+  estiraba con ella y se cortaba.
+- **Lo que queda registrado**: las preguntas y las respuestas de cada alumno
+  quedan en `questions` y `question_answers`, como todas las de la clase. El
+  Elo se calcula de ellas; **«Bajar los resultados (hoja de cálculo)»** guarda
+  la tabla en un CSV con punto y coma (Excel en español lo abre por columnas),
+  con la jugada en algebraica española. Un nombre que empieza con `=`, `+`,
+  `-` o `@` va con un apóstrofo delante, para que la hoja no lo tome por
+  fórmula.
+- El podio de la ronda sigue igual, por buenas.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js clase-ronda
+mide-tu-fuerza-examen`.** El doble de la clase contesta `puede_bajar` con lo
+que la semilla trae en `puede_bajar` (el mismo que usa Formación Ajedrez: una
+segunda respuesta a `puede_bajar` en el doble pisó a esa y rompió
+`verificar-clase-formacion.js`). Se rompió a propósito haciendo
+que la ronda no usara la clave del libro: saltaron la calificación, la tabla y
+la hoja de cálculo.
 
 ### El calentamiento de 20 ejercicios
 

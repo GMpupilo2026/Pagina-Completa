@@ -1028,9 +1028,49 @@
            que dejó a 4x4.html colgada en "Comprobando tu sesión…". */
         function motivoPosicionInvalida(fen) { return PosicionValida.motivo(fen); }
 
+        /* Poner una posición nueva reemplaza la partida que había: sus jugadas no
+           pueden seguir desde una posición que no salió de ellas. Antes se perdían
+           sin aviso —el profe aplicaba una posición del editor y la partida de 60
+           jugadas que estaba repasando desaparecía—, y guardarLaClaseAlCerrar()
+           solo guarda la ÚLTIMA partida de la clase. Así que la que se reemplaza se
+           archiva en «Partidas guardadas», como ya hace «Jugar desde aquí» con la
+           línea que corta.
+           Mientras se edita, el tablero ya no es la partida (es lo que se está
+           armando): por eso js/clase-tablero.js saca la foto al ENTRAR al editor
+           (partidaAntesDeEditar) y se usa esa. */
+        let partidaAntesDeEditar = null;
+        function fotoDeLaPartida() {
+            return {
+                inicio: board.startFen || null,
+                jugadas: board.moves(),
+                fen: board.fen(),
+                variantes: variantNodes.slice(),
+                comentarios: Object.assign({}, comentariosClase),
+                firma: firmaDeLaClase(),
+            };
+        }
+        // Devuelve cuántas jugadas archivó (0 si no había nada que guardar) o null si falló.
+        async function archivarPartidaReemplazada(foto) {
+            // Ya guardada tal cual con «💾 Guardar PGN»: no se duplica.
+            if (!foto || !foto.jugadas.length || foto.firma === firmaGuardada) return 0;
+            const { error } = await sb.from("saved_games").insert({
+                datos: datosDeLaClase(foto.jugadas, false, foto),
+                pgn: pgnDeLaClase(foto.jugadas, false, foto),
+                fen_final: foto.fen,
+                move_count: foto.jugadas.length,
+                title: "Partida anterior (reemplazada por otra posición)",
+                created_by: session.user.id,
+            });
+            if (error) { console.error("No se pudo archivar la partida reemplazada:", error); return null; }
+            return foto.jugadas.length;
+        }
+
         async function aplicarPosicionEnClase(fen, aviso) {
             const motivo = motivoPosicionInvalida(fen);
             if (motivo) { setStatus(motivo); return false; }
+            const foto = partidaAntesDeEditar || fotoDeLaPartida();
+            partidaAntesDeEditar = null;
+            const archivadas = isTeacher ? await archivarPartidaReemplazada(foto) : 0;
             board.loadMoves([], fen);
             board.viewLive();
             ultimaVistaEnviada = "null";
@@ -1054,7 +1094,10 @@
             // mostrando la evaluación de la posición anterior. El tablero del profesor ya
             // tiene la posición nueva aplicada localmente, así que se le pide aquí.
             if (isTeacher) updateEngineEval();
-            if (aviso) setStatus(aviso);
+            const nota = archivadas === null
+                ? " Ojo: la partida anterior no se pudo guardar."
+                : archivadas ? " La partida anterior (" + archivadas + (archivadas === 1 ? " jugada" : " jugadas") + ") quedó en «Partidas guardadas»." : "";
+            if (aviso || nota) setStatus(((aviso || "Posición aplicada.") + nota).trim());
             return true;
         }
 
@@ -1987,19 +2030,27 @@
             vacio.value = "";
             vacio.textContent = planesDelProfesor.length ? "— Elige un plan —" : "Todavía no has armado ninguno";
             select.appendChild(vacio);
-            const grupo = (nombre, lista) => {
+            const grupo = (nombre, lista, textoDe) => {
                 if (!lista.length) return;
                 const g = document.createElement("optgroup");
                 g.label = nombre;
                 lista.forEach((pl) => {
                     const o = document.createElement("option");
                     o.value = pl.id;
-                    o.textContent = PlanClase.tituloVisible(pl.titulo) + (pl.autor ? " · " + pl.autor : "");
+                    o.textContent = textoDe ? textoDe(pl) : PlanClase.tituloVisible(pl.titulo) + (pl.autor ? " · " + pl.autor : "");
                     g.appendChild(o);
                 });
                 select.appendChild(g);
             };
-            grupo("Tus planes", planesDelProfesor.filter((pl) => pl.profesor_id === session.user.id));
+            /* Los propios en carpetas, como en planes.html: los sueltos en
+               «Tus planes» y cada libro en su grupo, con el tema sin repetir
+               el nombre del libro (PlanClase.agrupar). */
+            const propios = PlanClase.agrupar(planesDelProfesor.filter((pl) => pl.profesor_id === session.user.id));
+            grupo("Tus planes", propios.sueltos);
+            propios.carpetas.forEach((c) => {
+                const corto = new Map(c.planes.map((x) => [x.plan.id, x.corto]));
+                grupo(c.nombre, c.planes.map((x) => x.plan), (pl) => corto.get(pl.id));
+            });
             grupo("Compartidos contigo", compartidos);
             /* `sesion.html?plan=<id>` llega con ese plan puesto: es el botón
                «Dar esta clase» de una sesión de un proyecto (proyecto.html).
@@ -2620,13 +2671,19 @@
         /* La clase en crudo, con la misma forma que recibe PgnClase.armar():
            se guarda al lado del PGN (saved_games.datos) para que «Repasar mis
            clases» la recorra jugada por jugada, con los comentarios y las
-           variantes, sin volver a parsear el PGN. */
-        function datosDeLaClase(moves, soloLinea) {
+           variantes, sin volver a parsear el PGN.
+           `foto` (de fotoDeLaPartida) es para archivar la partida que había
+           ANTES de que el editor pisara el tablero: sin ella, se lee lo de ahora. */
+        function laClaseDe(foto) {
+            return foto || { inicio: board.startFen || null, variantes: variantNodes, comentarios: comentariosClase };
+        }
+        function datosDeLaClase(moves, soloLinea, foto) {
+            const c = laClaseDe(foto);
             return {
-                inicio: board.startFen || null,
+                inicio: c.inicio || null,
                 jugadas: moves.slice(),
-                variantes: soloLinea ? [] : variantNodes.map((n) => ({ id: n.id, parent_id: n.parent_id, root_ply: n.root_ply, san: n.san })),
-                comentarios: soloLinea ? {} : Object.assign({}, comentariosClase),
+                variantes: soloLinea ? [] : c.variantes.map((n) => ({ id: n.id, parent_id: n.parent_id, root_ply: n.root_ply, san: n.san })),
+                comentarios: soloLinea ? {} : Object.assign({}, c.comentarios),
             };
         }
         /* Lo que hay en el tablero, para no guardar dos veces la misma clase:
@@ -2637,12 +2694,13 @@
             return JSON.stringify([board.startFen || null, board.moves(), variantNodes.length, comentariosClase]);
         }
 
-        function pgnDeLaClase(moves, soloLinea) {
+        function pgnDeLaClase(moves, soloLinea, foto) {
+            const c = laClaseDe(foto);
             return PgnClase.armar({
-                inicio: board.startFen,
+                inicio: c.inicio,
                 jugadas: moves,
-                variantes: soloLinea ? [] : variantNodes,
-                comentarios: comentariosClase,
+                variantes: soloLinea ? [] : c.variantes,
+                comentarios: c.comentarios,
                 encabezados: { Annotator: profile.full_name || "?" },
             });
         }

@@ -33,6 +33,11 @@
                 <!-- Los planes que ya tiene -->
                 <section class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-5">
                     <h2 class="font-serif text-lg font-bold text-brand-800 dark:text-white mb-3">Tus planes</h2>
+                    <div id="buscar-planes-caja" class="hidden mb-3">
+                        <label for="buscar-planes" class="sr-only">Buscar entre tus planes</label>
+                        <input id="buscar-planes" type="search" autocomplete="off" placeholder="Buscar un plan…" class="w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm text-brand-800 dark:text-brand-100 placeholder:text-brand-450 dark:placeholder:text-brand-350 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                        <p id="buscar-planes-msg" class="text-xs text-brand-450 dark:text-brand-350 mt-1" aria-live="polite"></p>
+                    </div>
                     <ul id="lista-planes" class="grid gap-1.5 mb-2"></ul>
                     <p id="sin-planes" class="hidden text-sm text-brand-450 dark:text-brand-350 mb-4">Todavía no has armado ninguno. Escríbele un nombre abajo, en «Plan nuevo», y dale «Crear».</p>
 

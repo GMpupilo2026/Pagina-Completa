@@ -163,9 +163,11 @@
     return `
       <header class="px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="font-semibold grow" data-titulo></span>
-        <span data-estado class="metro-estado hidden"></span>
-        <button type="button" data-plegar aria-expanded="true" aria-controls="${id("cuerpo")}" class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Plegar</button>
-        <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
+        <span class="flex items-center gap-x-3 ml-auto">
+          <span data-estado class="metro-estado hidden"></span>
+          <button type="button" data-plegar aria-expanded="true" aria-controls="${id("cuerpo")}" class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Plegar</button>
+          <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
+        </span>
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1" data-no-parqueo><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
@@ -211,10 +213,10 @@
           </div>
           <div data-no-simple><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
           <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
-          <div data-no-simple><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
+          <div data-no-simple data-sin-doc-fide><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div data-no-simple data-contacto-propio><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
-          <div data-no-parqueo data-contacto-propio><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
+          <div data-no-simple data-contacto-propio data-sin-doc-fide><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
+          <div data-no-parqueo data-contacto-propio data-sin-doc-fide><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
           <div data-contacto-propio><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
           <div data-contacto-propio><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
             <div data-caja-tel-pais class="hidden mb-2"><label for="${id("telpais")}" class="block text-xs font-semibold mb-1">Código del país (escribe el país para buscarlo)</label><input id="${id("telpais")}" data-campo data-c="tel_pais" list="codigos-tel" maxlength="60" autocomplete="off" placeholder="Guatemala (+502)"></div>
@@ -229,15 +231,19 @@
         </div>
         <!-- Quien viene de otro país en un grupo no da documento, correo ni teléfono: de todo responde el delegado (pedido del dueño, 29/11/2026). -->
         <p data-paso="1" data-nota-extranjero class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Viene de otro país con el grupo: su documento, su correo y su teléfono no se piden. De todo lo suyo responde el delegado.</p>
+        <!-- El jugador de un grupo con ID FIDE no da nacionalidad ni documento: lo identifica FIDE (pedido del dueño, 5/12/2026). -->
+        <p data-paso="1" data-nota-fide-grupo class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Con el ID FIDE elegido no se piden su nacionalidad ni su documento: FIDE ya identifica a esta persona, y de lo demás responde el delegado.</p>
         <p data-paso="1" data-nota-contacto class="hidden text-xs text-brand-500 dark:text-brand-300">En un grupo, el correo y el teléfono de cada integrante son opcionales: la organización le escribe al delegado.</p>
 
         <div data-paso="1" data-caja-responsable class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
           <p class="font-semibold">Es menor de edad: su madre, padre o la persona responsable en el torneo</p>
+          <!-- En un grupo, el responsable de cada menor es quien inscribe al grupo, como la emergencia (pedido del dueño, 5/12/2026). -->
+          <p data-resp-delegado class="hidden text-sm">En un grupo, la persona responsable es el delegado o encargado que inscribe al grupo. Solo si es otra (su madre, su padre…), escríbela aquí.</p>
           <div class="grid sm:grid-cols-2 gap-4">
-            <div><label for="${id("rnom")}" class="block text-sm font-semibold mb-1">Nombre completo${AST}</label><input id="${id("rnom")}" data-campo data-c="resp_nombre" maxlength="100"></div>
+            <div><label for="${id("rnom")}" class="block text-sm font-semibold mb-1">Nombre completo<span data-ast-resp>${AST}</span></label><input id="${id("rnom")}" data-campo data-c="resp_nombre" maxlength="100"></div>
             <div><label for="${id("rpar")}" class="block text-sm font-semibold mb-1">Parentesco</label><input id="${id("rpar")}" data-campo data-c="resp_parentesco" maxlength="40" placeholder="Madre, padre, entrenador…"></div>
             <div><label for="${id("rdoc")}" class="block text-sm font-semibold mb-1">Documento</label><input id="${id("rdoc")}" data-campo data-c="resp_documento" maxlength="30"></div>
-            <div><label for="${id("rtel")}" class="block text-sm font-semibold mb-1">Teléfono${AST}</label><input id="${id("rtel")}" data-campo data-c="resp_telefono" type="tel" maxlength="25"></div>
+            <div><label for="${id("rtel")}" class="block text-sm font-semibold mb-1">Teléfono<span data-ast-resp>${AST}</span></label><input id="${id("rtel")}" data-campo data-c="resp_telefono" type="tel" maxlength="25"></div>
           </div>
         </div>
 
@@ -449,6 +455,11 @@
     yo.titulado = esTitulado;
     // De otro país en un grupo, sin ser el delegado: el delegado responde por todo (sin documento, correo ni teléfono).
     const sinContactoPropio = () => esGrupo() && !yo.esDelegado && !esSimple() && deAfuera();
+    /* El jugador de un grupo con su ID FIDE elegido no da nacionalidad ni documento: FIDE trae
+       su nombre, su federación (de ahí sale la nacionalidad) y su año de nacimiento, y de lo
+       demás responde el delegado (pedido del dueño, 5/12/2026). Sin ID FIDE sí se piden: la FCA
+       necesita la cédula para tramitárselo. La base acepta lo mismo (interno.metropolitano_persona). */
+    const sinDocPorFide = () => esGrupo() && !yo.esDelegado && !esSimple() && yo.rol() === "jugador" && !!yo.elegido && !sinFide();
     // El invitado: ¿se queda en el Estadio Nacional? (null: todavía no responde).
     const titHospRespuesta = () => { const r = el.querySelector('input[name="' + k + '-tit-hosp"]:checked'); return r ? r.value : null; };
     const titHosp = () => esTitulado() && titHospRespuesta() === "si";
@@ -758,13 +769,22 @@
     /* Busca en FIDE. `desdeNombre`: la buscó escribir el nombre y los
        apellidos (no el buscador); si hay UNA sola persona se carga sola, y lo
        encontrado se enseña debajo de los nombres. */
+    // Debajo del estado, de dónde salió lo encontrado cuando FIDE no contestó.
+    function notaRespaldo(est, si) {
+      let n = est.nextElementSibling && est.nextElementSibling.matches("[data-nota-respaldo]") ? est.nextElementSibling : null;
+      if (!si) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement("p"); n.setAttribute("data-nota-respaldo", ""); n.className = "text-xs text-brand-600 dark:text-brand-300"; est.after(n); }
+      n.textContent = "FIDE no contestó: esto sale de la lista nacional de Costa Rica (ajedrezcostarica.com), con el mismo ID FIDE y su Elo FIDE.";
+    }
     async function buscar(t, desdeNombre) {
       const mio = ++turno;
       let r = cacheFide.get(t.toLowerCase());
-      if (!r) { r = await window.PareoEloNacional.buscarEnLista("fide", t); if (r && r.ok) cacheFide.set(t.toLowerCase(), r); }
+      // Si FIDE no contesta, la lista nacional de Costa Rica (PareoEloNacional.buscarFide); eso no se guarda, para volver a probar FIDE.
+      if (!r) { r = await window.PareoEloNacional.buscarFide(t); if (r && r.ok && !r.respaldo) cacheFide.set(t.toLowerCase(), r); }
       if (mio !== turno) return;
       const lista = q(desdeNombre ? "[data-resultados-nombre]" : "[data-resultados]"), est = q(desdeNombre ? "[data-estado-nombre]" : "[data-estado-fide]");
       lista.textContent = "";
+      notaRespaldo(est, r && r.ok && r.respaldo);
       if (desdeNombre) q("[data-caja-nombre-fide]").classList.remove("hidden");
       if (!r || !r.ok) { est.textContent = (r && r.error) || "No se pudo buscar en FIDE. Revisa la conexión e intenta de nuevo."; return; }
       if (desdeNombre && r.filas.length === 1) { elegir(r.filas[0], true); return; }
@@ -873,25 +893,6 @@
     };
     c("nombre").addEventListener("input", buscarPorNombre);
     c("apellidos").addEventListener("input", buscarPorNombre);
-    // El ID FIDE que trae la hoja de Excel: la persona de ese número exacto, o se dice que no está.
-    async function buscarId(id) {
-      q("[data-estado-fide]").textContent = "Buscando el ID FIDE " + id + "…";
-      let r = cacheFide.get(String(id));
-      if (!r) { r = await window.PareoEloNacional.buscarEnLista("fide", String(id)); if (r && r.ok) cacheFide.set(String(id), r); }
-      const f = r && r.ok && r.filas.find((x) => String(x.fideId) === String(id));
-      if (f) elegir(f, true);
-      else q("[data-estado-fide]").textContent = "No hay ningún jugador con el ID FIDE " + id + " (el de la hoja de Excel): revisa el número y búscalo arriba.";
-    }
-    /* Llenar la tarjeta con una fila de la hoja de Excel (js/metropolitano-plantilla.js;
-       pedido del dueño, 29/11/2026). Lo que la hoja no trae queda como lo copió el delegado. */
-    yo.llenarDesde = (d) => {
-      ["nombre", "apellidos", "nacimiento", "sexo", "documento", "correo", "telefono"].forEach((n) => { if (d[n] && c(n)) c(n).value = d[n]; });
-      if (d.hospedaje !== undefined) { const r = el.querySelector('input[name="' + k + '-hosp"][value="' + (d.hospedaje ? "si" : "no") + '"]'); if (r) r.checked = true; }
-      if (d.blitz !== undefined && q("[data-blitz]")) q("[data-blitz]").checked = d.blitz;
-      if (d.clasico !== undefined) yo.clasicoHoja = d.clasico;
-      recalcular();
-      if (d.fide_id) buscarId(d.fide_id); else buscarPorNombre();
-    };
     function pintarElegido() {
       const caja = q("[data-elegido]"), f = yo.elegido;
       caja.textContent = ""; caja.classList.toggle("hidden", !f);
@@ -957,12 +958,10 @@
     yo.titulo = () => (sinFide() || !yo.elegido ? "" : yo.elegido.titulo || "");
     yo.torneos = () => (yo.rol() !== "jugador" ? [] : [yo.clasico, q("[data-blitz]").checked ? "BLITZ" : null].filter(Boolean));
 
-    function pintarClasicos(eleg) {
+    function pintarClasicos(eleg, sabeNacimiento) {
       const caja = q("[data-clasicos]");
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
-      // El clásico que pidió la hoja de Excel, en cuanto se puede (con el Elo de FIDE ya cargado).
-      if (yo.clasicoHoja !== undefined && (yo.clasicoHoja === "" || (plazo.clasicos && eleg.si.includes(yo.clasicoHoja)))) { yo.clasico = yo.clasicoHoja || null; yo.tocado = true; yo.clasicoHoja = undefined; }
       if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) yo.clasico = null;
       opciones.forEach((t) => {
         const T = t ? R.TORNEOS[t] : null;
@@ -980,10 +979,14 @@
         if (!puede && porque) { const no = document.createElement("span"); no.className = "block text-sm font-semibold mt-1 " + ROJO; no.textContent = "No disponible: " + porque; s.append(no); }
         l.append(r, s); caja.append(l);
       });
-      const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
-      if (!yo.clasico && posibles.length === 1 && !yo.tocado) {
-        yo.clasico = posibles[0];
-        caja.querySelector('input[value="' + posibles[0] + '"]').checked = true;
+      // Si nadie eligió, el clásico se marca solo cuando hay uno posible Y se
+      // sabe cuándo nació: sin la fecha, el U14 está apagado por falta del
+      // dato, no porque no le toque, y marcar el B dejaba en el B, sin que
+      // nadie lo notara, a niños del U14 (la tarjeta decía «B + Blitz»).
+      if (!yo.tocado) {
+        const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
+        yo.clasico = posibles.length === 1 && sabeNacimiento ? posibles[0] : null;
+        caja.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = (yo.clasico || "") === r.value; });
       }
     }
 
@@ -1050,10 +1053,13 @@
       q("[data-aviso-nac]").textContent = anioFide && nac && Number(nac.slice(0, 4)) !== anioFide ? "En FIDE aparece nacido en " + anioFide + ". Revisa la fecha." : "";
       const e = R.edad(nac, R.INICIO);
       q("[data-caja-responsable]").classList.toggle("hidden", !(e !== null && e < 18));
+      // En un grupo, el responsable del menor es el delegado o encargado: no se le pide.
+      q("[data-resp-delegado]").classList.toggle("hidden", !esGrupoNoDelegado());
+      el.querySelectorAll("[data-ast-resp]").forEach((x) => x.classList.toggle("hidden", esGrupoNoDelegado()));
       // El menor: su contacto de emergencia puede ser el mismo responsable.
       q("[data-emer-igual]").classList.toggle("hidden", !(e !== null && e < 18));
       // En un grupo, el contacto de quien no es el delegado es el delegado: no se le pide.
-      const emerDelegado = esGrupo() && !yo.esDelegado;
+      const emerDelegado = esGrupo();   // también al delegado mismo (pedido del dueño, 5/12/2026)
       q("[data-emer-delegado]").classList.toggle("hidden", !emerDelegado);
       if (emerDelegado) q("[data-emer-igual]").classList.add("hidden");
       q("[data-emer-campos]").classList.toggle("hidden", emerDelegado || emerEsResp());
@@ -1064,11 +1070,14 @@
       c("pais_residencia").value = afuera ? (v("nacionalidad") || "") : "Costa Rica";
       if (afuera && c("documento_tipo").value === "cedula") c("documento_tipo").value = "pasaporte";
       const sinPropio = sinContactoPropio();
-      el.querySelectorAll("[data-contacto-propio]").forEach((x) => x.classList.toggle("hidden", sinPropio));
+      const porFide = sinDocPorFide();
+      el.querySelectorAll("[data-contacto-propio], [data-sin-doc-fide]").forEach((x) => x.classList.toggle("hidden",
+        (sinPropio && x.hasAttribute("data-contacto-propio")) || (porFide && x.hasAttribute("data-sin-doc-fide"))));
       q("[data-nota-extranjero]").classList.toggle("hidden", !sinPropio);
+      q("[data-nota-fide-grupo]").classList.toggle("hidden", !porFide || sinPropio);
       if (sinPropio) q("[data-nota-contacto]").classList.add("hidden");
       if (juega) {
-        pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null));
+        pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null), !!(nac || anioFide));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
       }
       q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || esTitulado());
@@ -1361,12 +1370,17 @@
       if (!v("nombre") || !v("apellidos")) falta(c(!v("nombre") ? "nombre" : "apellidos"), "Falta el nombre completo.");
       if (!simple && !nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
       if (!simple && !v("sexo")) falta(c("sexo"), "Falta el sexo.");
-      if (!simple && v("nacionalidad").length < 2) falta(c("nacionalidad"), "Falta la nacionalidad.");
+      const porFide = sinDocPorFide();
+      if (!simple && !porFide && v("nacionalidad").length < 2) falta(c("nacionalidad"), "Falta la nacionalidad.");
       const sinPropio = sinContactoPropio();
-      if (rol !== "parqueo" && !sinPropio && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
+      /* Sin documento propio (parqueo, sin contacto propio o con el ID FIDE en un
+         grupo) tampoco se revisa su formato: el campo no se ve y el error no se
+         podría arreglar. */
+      const pideDoc = rol !== "parqueo" && !sinPropio && !porFide;
+      if (pideDoc && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
       // La cédula de Costa Rica tiene 9 números (1-2345-6789) y el DIMEX, 11 o 12 (pedido del dueño, 28/11/2026).
-      else if (!simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
-      else if (!simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
+      else if (pideDoc && !simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
+      else if (pideDoc && !simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
       if (rol === "parqueo" && !parquea()) falta(c("nombre"), "El parqueo ya no está disponible.");
       if (v("telefono") && !v("telefono").startsWith("+") && conCodigoTel() && !CT.codigoDe(v("tel_pais"))) falta(c("tel_pais"), "Busca y elige el código del país del teléfono.");
       if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
@@ -1383,10 +1397,13 @@
       const codTel = conCodigoTel() ? CT.codigoDe(v("tel_pais")) || "+506" : "+506";
       if (telCRMal(v("telefono"), codTel === "+506")) falta(c("telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el teléfono.");
       if (e !== null && e < 18 && telCRMal(v("resp_telefono"), !deAfuera())) falta(c("resp_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de la persona responsable.");
-      if (!simple && !esGrupoNoDelegado() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
-      if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono"))) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
+      if (!simple && !esGrupo() && !emerEsResp() && telCRMal(v("emer_telefono"), !deAfuera())) falta(c("emer_telefono"), "Un teléfono de Costa Rica tiene 8 números: revisa el de emergencia.");
+      // En un grupo, vacío quiere decir «el delegado»; a medias, sí se pide completar.
+      const respVacio = !v("resp_nombre") && !v("resp_telefono");
+      if (e !== null && e < 18 && (!v("resp_nombre") || !v("resp_telefono")) && !(esGrupoNoDelegado() && respVacio)) falta(c("resp_nombre"), "Es menor de edad: faltan el nombre y el teléfono de la persona responsable.");
       // En un grupo, el contacto para una emergencia de cada persona es el delegado o encargado.
-      const delegado = esGrupo() && !yo.esDelegado ? personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null) : null;
+      // También la del delegado mismo: en un grupo no se pide ningún otro contacto (pedido del dueño, 5/12/2026).
+      const delegado = !esGrupo() ? null : yo.esDelegado ? yo : personas.find((x) => x.esDelegado) || (AGREGAR ? { v: (n) => AGREGAR.delegado[n] || "" } : null);
       if (!simple && !delegado && !emerEsResp() && (!v("emer_nombre") || !v("emer_telefono"))) falta(c("emer_nombre"), "Falta el contacto para una emergencia.");
       if (rol === "jugador" && !yo.torneos().length) falta(q("[data-blitz]"), "Elige al menos un torneo.");
       if (hospeda() && (!v("hospedaje_desde") || !v("hospedaje_hasta") || v("hospedaje_desde") >= v("hospedaje_hasta"))) falta(c("hospedaje_desde"), "Revisa las fechas del hospedaje.");
@@ -1427,10 +1444,12 @@
         nombre: v("nombre"), apellidos: v("apellidos"), sexo: simple ? null : v("sexo"), nacimiento: nac,
         nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : deAfuera() ? v("nacionalidad") : "Costa Rica",
         // Al entrenador y al acompañante solo se les pide el número: cédula de Costa Rica si lo parece, si no pasaporte.
-        documento_tipo: rol === "parqueo" || sinPropio ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
-        documento: rol === "parqueo" || sinPropio ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
+        documento_tipo: rol === "parqueo" || sinPropio || porFide ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
+        documento: rol === "parqueo" || sinPropio || porFide ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
-        responsable: e !== null && e < 18 ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") } : null,
+        responsable: !(e !== null && e < 18) ? null
+          : delegado && !v("resp_nombre") && !v("resp_telefono") ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", documento: "", telefono: delegado.v("telefono") }
+          : { nombre: v("resp_nombre"), parentesco: v("resp_parentesco"), documento: v("resp_documento"), telefono: v("resp_telefono") },
         emergencia: simple ? null
           : delegado ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", telefono: delegado.v("telefono") }
           : emerEsResp() ? { nombre: v("resp_nombre"), parentesco: v("resp_parentesco") || "Responsable", telefono: v("resp_telefono") }
@@ -2330,29 +2349,6 @@
     } finally { b.disabled = false; }
   });
   $("otra").addEventListener("click", () => { location.href = location.pathname; });
-  // Cargar el grupo desde una hoja de Excel: la plantilla y la hoja llena.
-  $("bajar-plantilla").addEventListener("click", () => {
-    try { window.TablaExcel.bajar("Plantilla grupo Metropolitano 2026.xlsx", window.MetroPlantilla.hojas()); }
-    catch (e) { window.Avisos.avisar("No se pudo armar la plantilla: " + (e.message || e), { tipo: "error" }); }
-  });
-  $("subir-plantilla").addEventListener("change", async (ev) => {
-    const archivo = ev.target.files && ev.target.files[0];
-    ev.target.value = "";
-    const est = $("plantilla-estado"); est.textContent = "";
-    const linea = (t, clase) => { const p = document.createElement("p"); p.textContent = t; if (clase) p.className = clase; est.append(p); };
-    if (!archivo) return;
-    let leida;
-    try { leida = await window.ReporteExcel.leer(archivo); }
-    catch (e) { linea("No se pudo leer la hoja: " + (e.message || e) + " Usa la plantilla (.xlsx) o guárdala como CSV.", ROJO); return; }
-    const { personas: filas, errores } = window.MetroPlantilla.leerFilas(leida.filas, Math.max(0, R.MAX_GRUPO - personas.length));
-    filas.forEach((d) => agregar(d.rol).llenarDesde(d));
-    if (filas.length) {
-      personas.forEach((x, i) => x.plegar(i !== personas.length - filas.length));
-      linea((filas.length === 1 ? "Se cargó 1 persona" : "Se cargaron " + filas.length + " personas") + " de la hoja. Revisa cada tarjeta y agrega su foto.", "font-semibold");
-    }
-    errores.forEach((t) => linea(t, ROJO));
-    personas.forEach((x) => x.recalcular());
-  });
   $("copiar-enlace").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText($("listo-enlace").href); $("copiar-enlace").textContent = "Copiado"; }
     catch (e) { $("copiar-enlace").textContent = "No se pudo copiar: mantén presionado el enlace"; }

@@ -763,6 +763,14 @@ async function pruebaMateriales(browser) {
       const art = document.querySelector("#mat-lista article[aria-labelledby='mat-titulo-" + p + "']");
       return [art.querySelectorAll(":scope > section").length, /como cuestionario/.test(art.textContent), !!art.querySelector("#mat-" + p + "-buscar")];
     })), Array(10).fill([1, false, true]));
+  // Pero cada volumen dice cómo lo contestan los alumnos en la plataforma:
+  // por Exámenes. Compartírselo les da el libro con las soluciones.
+  igual("cada volumen lleva a Exámenes para que lo contesten los alumnos", await page.evaluate(() =>
+    ["mide-tu-fuerza", "mide-tu-fuerza-4", "mide-tu-fuerza-10", "ponte-a-prueba", "peonita"].map((p) => {
+      const art = document.querySelector("#mat-lista article[aria-labelledby='mat-titulo-" + p + "']");
+      const a = art.querySelector("a[href='examenes.html']");
+      return !!a && a.checkVisibility() && /lo contesten en la plataforma/.test(art.textContent);
+    })), [true, true, true, false, false]);
   igual("el cuento de Peonita tampoco", await page.evaluate(() => {
     const art = document.querySelector("#mat-lista article[aria-labelledby='mat-titulo-peonita']");
     return [art.querySelectorAll(":scope > section").length, /como cuestionario/.test(art.textContent), !!art.querySelector("#mat-peonita-buscar")];

@@ -71,6 +71,15 @@
                    Informes, que ya tiene su tarjeta y su selector de tema. El
                    de arbitraje sigue siendo solo de administración. */
                 { emoji: "🧭", label: "Diagnóstico de nivel", desc: "La prueba que ubica tu nivel y arma tu plan de entrenamiento", href: "entreno/diagnostico.html", soloAlumno: true },
+                /* El test de 30 preguntas del estilo y el campeón mundial que
+                   más se te parece va acá, como el diagnóstico, y no en
+                   «Entrenamiento intermedio»: no se practica, lo pide el profe
+                   (en la clase en vivo o como tarea), y es para todos los
+                   niveles; en un escalón plegado, a quien no es intermedio no
+                   le salía a la vista. Su profe ve qué le tocó a cada uno en
+                   Informes («🏆 Campeón mundial de cada uno»). Ver «En el panel
+                   del alumno» en docs/decisiones/entrenamiento.md. */
+                { emoji: "🏆", label: "¿Qué campeón juega como tú?", desc: "30 preguntas: tu estilo y la campeona o el campeón mundial que más se te parece", href: "entreno/campeon.html", soloAlumno: true },
             ] },
             /* "Aprender" va antes que "Jugar y competir": esto es una academia,
                y lo primero que se ofrece al entrar es lo que se viene a hacer.
@@ -502,7 +511,7 @@
            en docs/decisiones/accesibilidad.md. */
         const PANEL_ADAPTADO = [
             { title: "Clase en vivo", destacado: true, hrefs: ["sesion.html"] },
-            { title: "Lo que te pone tu profesor", id: "tareas", hrefs: ["tareas.html", "examenes.html", "entreno/diagnostico.html"] },
+            { title: "Lo que te pone tu profesor", id: "tareas", hrefs: ["tareas.html", "examenes.html", "entreno/diagnostico.html", "entreno/campeon.html"] },
             { title: "Aprender y estudiar", id: "aprender", hrefs: ["entreno/aprender.html", "entreno/estudio.html", "cursos/academia/index.html", "repasar-clases.html", "audios-clases.html", "articulos.html", "historia-ajedrez.html"] },
             { title: "Entrenar", id: "entrenar", hrefs: ["entreno/coordenadas.html", "entreno/mates.html", "entreno/practicas.html", "entreno/desafios.html", "entreno/4x4.html", "entreno/temas.html", "entreno/aperturas.html", "mis-partidas.html", "entreno/mis-estudios.html", "entreno/sin-internet.html", "entreno/visualizacion.html", "entreno/precision-posicional.html", "entreno/finales.html", "entreno/tipos.html"] },
             { title: "Jugar", id: "jugar", hrefs: ["te-reto.html", "tablero.html", "juegos.html", "competir.html", "reto-ejercicios.html"] },
@@ -1532,6 +1541,7 @@
             "reto-ejercicios.html": "retar companero duelo ejercicios competir quien resuelve mas",
             "entreno/diagnostico.html": "nivel examen de nivel prueba de nivel",
             "entreno/estilo.html": "estilo de juego aperturas defensas repertorio que apertura jugar atacar posicional",
+            "entreno/campeon.html": "campeon mundial campeona test estilo de juego tal kasparov carlsen a quien me parezco",
             "nivel-de-arbitraje.html": "arbitro reglamento fide",
             "arbitraje.html": "arbitro reglamento fide revisar",
             "pareo.html": "pareo emparejar emparejamientos suizo holandes fide desempates buchholz sonneborn arbitro arbitraje torneo rondas trf swiss manager",

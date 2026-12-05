@@ -556,6 +556,10 @@ function conectarBarraYEditorDelTablero() {
         // quedaría con la posición armada a mano — y la próxima jugada la
         // transmitiría sin pasar por la validación de «Aplicar».
         if (!active) { document.getElementById("free-mode-cancel-btn").click(); return; }
+        // La partida de la clase, antes de que el editor la pise: si se aplica
+        // otra posición, es la que se archiva (ver archivarPartidaReemplazada
+        // en js/sesion.js).
+        partidaAntesDeEditar = fotoDeLaPartida();
         board.setFreeMode(active);
         setEditTool(null);
         if (active) resetBoardEditPanelPosition();
@@ -630,6 +634,7 @@ function conectarBarraYEditorDelTablero() {
     });
 
     document.getElementById("free-mode-cancel-btn").addEventListener("click", async () => {
+        partidaAntesDeEditar = null;
         board.setFreeMode(false);
         setEditTool(null);
         document.getElementById("board-edit-panel").classList.add("hidden");
