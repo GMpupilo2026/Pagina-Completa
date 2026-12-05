@@ -438,6 +438,7 @@ window.InscripcionMetroEN = {
     "Se inscriben jugadores, entrenadores y acompañantes": "Players, coaches and companions register",
     "Seguir donde quedé": "Continue where I left off",
     // Pedidos del 28/11/2026: las condiciones del parqueo, la familia en el grupo y el invitado que no se hospeda.
+    "En un grupo, la persona responsable es el delegado o encargado que inscribe al grupo. Solo si es otra (su madre, su padre…), escríbela aquí.": "In a group, the responsible person is the delegate or person in charge who registers the group. Only if it is someone else (their mother, their father…), write them here.",
     "En una emergencia se llama al delegado o encargado que inscribe al grupo, al teléfono que anotó en sus datos. No hace falta escribir otro.": "In an emergency, the delegate or person in charge who registers the group is called, at the phone number in their details. No need to write another one.",
     "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje.": "they pay no entry fee, parking or meals, and if they stay at the Estadio Nacional, the organisers provide lodging.",
     "¿Necesita hospedaje en el Estadio Nacional?": "Do they need lodging at the Estadio Nacional?",
