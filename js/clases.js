@@ -140,6 +140,10 @@
                    tu profesor»: esta no te la pone nadie. Su profe la ve en
                    Informes, dentro de «Sus aperturas». */
                 { emoji: "🎭", label: "Tu estilo de juego", desc: "Qué tipo de partida te gusta y qué aperturas te quedan", href: "entreno/estilo.html", soloAlumno: true },
+                /* El test de 30 preguntas que se hace en clase: el estilo y el
+                   campeón mundial que más se le parece. Su profe ve qué le tocó
+                   a cada uno en Informes («🏆 Campeón mundial de cada uno»). */
+                { emoji: "🏆", label: "¿Qué campeón juega como tú?", desc: "30 preguntas: tu estilo y la campeona o el campeón mundial que más se te parece", href: "entreno/campeon.html", soloAlumno: true },
                 /* Las partidas de torneo que carga la academia, para analizarlas
                    (en «Mis estudios») y compartirlas con el profe. Su profe
                    las ve desde el informe de cada alumno. Ver «Mis partidas»
@@ -1532,6 +1536,7 @@
             "reto-ejercicios.html": "retar companero duelo ejercicios competir quien resuelve mas",
             "entreno/diagnostico.html": "nivel examen de nivel prueba de nivel",
             "entreno/estilo.html": "estilo de juego aperturas defensas repertorio que apertura jugar atacar posicional",
+            "entreno/campeon.html": "campeon mundial campeona test estilo de juego tal kasparov carlsen a quien me parezco",
             "nivel-de-arbitraje.html": "arbitro reglamento fide",
             "arbitraje.html": "arbitro reglamento fide revisar",
             "pareo.html": "pareo emparejar emparejamientos suizo holandes fide desempates buchholz sonneborn arbitro arbitraje torneo rondas trf swiss manager",

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261205040343
+# al-dia-con: 20261205060513
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -143,6 +143,7 @@ tabla  entreno_repasos  rls=true
 tabla  equipo_alumnos  rls=true
 tabla  equipo_entrenadores  rls=true
 tabla  equipos  rls=true
+tabla  estilo_campeon  rls=true
 tabla  estilo_opiniones  rls=true
 tabla  estilo_pruebas  rls=true
 tabla  estilo_seguimiento  rls=true
@@ -1601,6 +1602,11 @@ columna  equipos.created_at  timestamp with time zone
 columna  equipos.created_by  uuid
 columna  equipos.id  uuid
 columna  equipos.nombre  text
+columna  estilo_campeon.alumno_id  uuid
+columna  estilo_campeon.created_at  timestamp with time zone
+columna  estilo_campeon.id  uuid
+columna  estilo_campeon.respuestas  jsonb
+columna  estilo_campeon.version  smallint
 columna  estilo_opiniones.alumno_id  uuid
 columna  estilo_opiniones.eje  text
 columna  estilo_opiniones.opinion  smallint
@@ -3915,6 +3921,7 @@ funcion  interno.entrenamiento_logrado(p_detail jsonb)  invoker  anon=true  auth
 funcion  interno.entrenamiento_premio(p_activity text, p_detail jsonb)  invoker  anon=false  auth=false
 funcion  interno.entreno_pedido_de_la_base()  definer  anon=false  auth=false
 funcion  interno.entreno_repasos_fijar()  invoker  anon=false  auth=false
+funcion  interno.estilo_campeon_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_opiniones_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_pruebas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=false
@@ -4715,6 +4722,9 @@ politica  entreno_repasos  entreno_repasos_select  SELECT
 politica  equipo_alumnos  equipo_alumnos_select  SELECT
 politica  equipo_entrenadores  equipo_entrenadores_select  SELECT
 politica  equipos  equipos_select  SELECT
+politica  estilo_campeon  estilo_campeon_delete  DELETE
+politica  estilo_campeon  estilo_campeon_insert  INSERT
+politica  estilo_campeon  estilo_campeon_select  SELECT
 politica  estilo_opiniones  estilo_opiniones_delete  DELETE
 politica  estilo_opiniones  estilo_opiniones_insert  INSERT
 politica  estilo_opiniones  estilo_opiniones_select  SELECT
@@ -5183,6 +5193,7 @@ trigger  equipo_entrenadores  auditar
 trigger  equipo_entrenadores  equipo_entrenadores_subgrupo
 trigger  equipos  auditar
 trigger  equipos  equipos_renombra_subgrupos
+trigger  estilo_campeon  estilo_campeon_al_guardar
 trigger  estilo_opiniones  estilo_opiniones_al_guardar
 trigger  estilo_pruebas  estilo_pruebas_al_guardar
 trigger  estilo_seguimiento  estilo_seguimiento_al_guardar
@@ -5607,6 +5618,8 @@ indice  equipo_entrenadores  equipo_entrenadores_teacher_idx
 indice  equipos  equipos_created_by_fk
 indice  equipos  equipos_nombre_unico
 indice  equipos  equipos_pkey
+indice  estilo_campeon  estilo_campeon_alumno
+indice  estilo_campeon  estilo_campeon_pkey
 indice  estilo_opiniones  estilo_opiniones_pkey
 indice  estilo_opiniones  estilo_opiniones_profesor
 indice  estilo_pruebas  estilo_pruebas_alumno
@@ -6783,6 +6796,9 @@ grant  equipos  authenticated  SELECT
 grant  equipos  authenticated  TRIGGER
 grant  equipos  authenticated  TRUNCATE
 grant  equipos  authenticated  UPDATE
+grant  estilo_campeon  authenticated  DELETE
+grant  estilo_campeon  authenticated  INSERT
+grant  estilo_campeon  authenticated  SELECT
 grant  estilo_opiniones  authenticated  DELETE
 grant  estilo_opiniones  authenticated  INSERT
 grant  estilo_opiniones  authenticated  SELECT
