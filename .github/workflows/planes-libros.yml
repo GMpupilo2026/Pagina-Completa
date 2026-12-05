@@ -1,5 +1,5 @@
-# Carga en la base las sesiones de entrenamiento de los libros, a nombre del
-# Profe Oscar.
+# Carga en la base las sesiones de entrenamiento de los libros: una copia a
+# nombre de cada profe de PROFESORES (herramientas/libros-planes.js).
 #
 # Solo a mano («Run workflow»): arma el SQL con herramientas/libros-planes.js,
 # lo comprueba con verificar-libros-planes.js (una posición que la clase en
@@ -8,8 +8,8 @@
 # Supabase, que no pasa por la RLS: planes_clase solo deja escribir al
 # profesor dueño. Al final cuenta lo cargado y falla si no coincide.
 #
-# Se puede correr las veces que haga falta: borra primero los planes del
-# profesor con la marca « · LB» y no toca los demás. Sirve también para
+# Se puede correr las veces que haga falta: borra primero los planes de cada
+# profe con la marca « · LB» y no toca los demás. Sirve también para
 # volver a cargarlos después de cambiar el generador.
 #
 # Usa el mismo secreto que el despliegue de funciones, SUPABASE_ACCESS_TOKEN.
@@ -32,7 +32,7 @@ jobs:
   cargar:
     name: Cargar las sesiones de los libros
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}  # ver «El CI en una máquina propia»
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROYECTO: bgtijpimpcokxatxxbki

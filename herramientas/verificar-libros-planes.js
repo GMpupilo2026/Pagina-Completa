@@ -27,7 +27,7 @@ const path = require("path");
 
 const RAIZ = path.join(__dirname, "..");
 const Chess = require(path.join(RAIZ, "node_modules", "chess.js")).Chess;
-const { armar, MARCA } = require("./libros-planes");
+const { armar, MARCA, PROFESOR_ID, PROFESORES } = require("./libros-planes");
 
 global.window = {};
 global.Chess = Chess;
@@ -174,6 +174,23 @@ const libros = new Set(planes.map((p) => p.titulo.split(" · ")[0]));
   if (!libros.has(l)) mal("no salió ninguna sesión de «" + l + "»");
   if (!planes.some((p) => p.titulo.startsWith(l + " · Plan de entrenamiento"))) mal("«" + l + "» no tiene plan de entrenamiento");
 });
+
+// ------------------------------------------------------------------ 6
+// A quiénes se siembra: el cargador cambia PROFESOR_ID por cada id, así que un
+// id repetido sembraría dos veces lo mismo (el segundo borra al primero) y uno
+// mal escrito no le llega a nadie, sin dar ningún error hasta la cuenta final.
+console.log("\n=== A quiénes se les siembra ===");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ids = new Set();
+const antes = fallos;
+PROFESORES.forEach((p) => {
+  if (!UUID.test(p.id)) mal("id de profe que no es un uuid: " + p.id + " (" + p.nombre + ")");
+  if (ids.has(p.id)) mal("profe repetido: " + p.nombre);
+  if (!p.nombre) mal("profe sin nombre: " + p.id);
+  ids.add(p.id);
+});
+if (!ids.has(PROFESOR_ID)) mal("el Profe Oscar (PROFESOR_ID) no está en PROFESORES");
+if (fallos === antes) console.log("  ✓ " + PROFESORES.length + " profes, sin repetir, con su uuid");
 
 console.log(fallos ? "\n" + fallos + " fallo(s)." : "\nTodo bien: las sesiones de los libros se pueden dar tal cual.");
 process.exit(fallos ? 1 : 0);
