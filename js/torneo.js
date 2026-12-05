@@ -930,7 +930,9 @@
         document.getElementById("generate-round-btn").addEventListener("click", (e) => unaVez(e.currentTarget, generateRound));
 
         const reintentadas = new Set();   // rondas cuyo cierre ya se reintentó en esta carga
+        let cargaVigente = 0;   // la última loadAll() que arrancó: solo esa pinta
         async function loadAll() {
+            const miCarga = ++cargaVigente;
             const { data: t, error } = await sb.from("tournaments").select("*").eq("id", TOURNEY_ID).maybeSingle();
             if (error || !t) { showError("No se encontró ese torneo — puede que ya se haya eliminado."); return; }
             tournament = t;
@@ -959,16 +961,25 @@
 
             const { data: roundsData, error: errRounds } = await sb.from("tournament_rounds").select("*").eq("tournament_id", TOURNEY_ID).order("round_number", { ascending: true });
             if (errRounds) { showError("No se pudo cargar el torneo (las rondas). Recarga la página."); return; }
-            rounds = roundsData || [];
-            pairingsByRound = {};
-            if (rounds.length) {
+            /* Los cruces se arman en un mapa LOCAL y se asignan de una vez, y
+               una carga que ya quedó vieja no pisa a la nueva. Antes se vaciaba
+               `pairingsByRound`, se esperaba la consulta y recién se agregaba:
+               con dos cargas a la vez («Generar ronda» y el aviso de Realtime),
+               las dos vaciaban antes de que alguna agregara y cada cruce salía
+               DOS veces en la lista de la ronda. */
+            const nuevosRounds = roundsData || [];
+            const nuevosCruces = {};
+            if (nuevosRounds.length) {
                 const { data: pairingsData, error: errPairings } = await sb.from("tournament_pairings").select("*").eq("tournament_id", TOURNEY_ID).order("board_number", { ascending: true });
                 if (errPairings) { showError("No se pudo cargar el torneo (los cruces). Recarga la página."); return; }
                 (pairingsData || []).forEach((p) => {
-                    if (!pairingsByRound[p.round_id]) pairingsByRound[p.round_id] = [];
-                    pairingsByRound[p.round_id].push(p);
+                    if (!nuevosCruces[p.round_id]) nuevosCruces[p.round_id] = [];
+                    nuevosCruces[p.round_id].push(p);
                 });
             }
+            if (miCarga !== cargaVigente) return;
+            rounds = nuevosRounds;
+            pairingsByRound = nuevosCruces;
             /* Una ronda con todos sus cruces resueltos que sigue abierta: su
                cierre quedó a medias (una lectura falló en TorneoSync, que ya no
                cierra con datos incompletos). Se reintenta una vez por carga;
@@ -986,7 +997,7 @@
                posición depende de la variante (ver fenDeLaSala). Si la RLS no
                devuelve alguna, esa tarjeta simplemente no se pinta: nada se
                rompe y el "Ver →" del cruce sigue ahí. */
-            salasEnJuego = {};
+            const nuevasSalas = {};
             const idsEnJuego = rounds
                 .filter((r) => r.status !== "finished")
                 .reduce((acc, r) => acc.concat(pairingsByRound[r.id] || []), [])
@@ -994,8 +1005,10 @@
                 .map((p) => p.game_room_id);
             if (idsEnJuego.length) {
                 const { data: salas } = await sb.from("game_rooms").select("*").in("id", idsEnJuego);
-                (salas || []).forEach((sala) => { salasEnJuego[sala.id] = sala; });
+                (salas || []).forEach((sala) => { nuevasSalas[sala.id] = sala; });
             }
+            if (miCarga !== cargaVigente) return;
+            salasEnJuego = nuevasSalas;
 
             render();
             escucharSalas();
