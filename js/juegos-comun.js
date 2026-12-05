@@ -144,6 +144,15 @@
             return "crazyhouse.html";
         }
 
+        /* El enlace de una sala de a dos: la de una partida doble (`doble_de`,
+           su pareja) se juega en doble.html, con los dos tableros juntos; las
+           demás, en la página de su modalidad. Ver «Partida doble» en
+           docs/decisiones/juegos-y-torneos.md. */
+        function enlaceDePartida(row) {
+            if (row.doble_de) return "doble.html?room=" + row.id;
+            return pageFor2pVariant(row.variant) + "?room=" + row.id;
+        }
+
         function escapeHtml(text) {
             const div = document.createElement("div");
             div.textContent = text;
