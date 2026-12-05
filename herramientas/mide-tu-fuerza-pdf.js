@@ -99,34 +99,20 @@ const BANDO = { w: "blancas", b: "negras" };
 const RIVAL = { w: "negras", b: "blancas" };
 
 /* ---------------------------------------------------------- las tablas */
-function acierto(elo, R) {
-  return 1 / (1 + Math.pow(10, (elo - R) / 400));
-}
-function esperado(items, R) {
-  return items.reduce((s, it) => s + PUNTOS * acierto(it.elo, R), 0);
-}
-const PASO = 100;
-const TODAS = [];
-for (let r = 200; r <= 2800; r += PASO) TODAS.push(r);
+/* La cuenta está en js/mtf-fuerza.js, la misma que usan Exámenes y la ronda
+   de la clase para dar el Elo de un test hecho en la plataforma: una sola
+   copia, para que el libro y la plataforma no den números distintos.
 
-/* Cada tabla lleva solo las fuerzas que sus posiciones distinguen: las que
+   Cada tabla lleva solo las fuerzas que sus posiciones distinguen: las que
    esperan entre el 5 % y el 95 % de los puntos. Un nivel fácil no separa a un
    1500 de un 1900 —los dos lo sacan casi entero—, y con la lista fija salían
    renglones como «592 a 594 → 1500». Desde cuántos puntos corresponde cada
    fuerza: los esperados en el punto medio entre ella y la de abajo. Así cada
    renglón cubre un tramo y no hay huecos. */
-function filasTablaPuntos(items, maximo) {
-  const fuerzas = TODAS.filter((r) => {
-    const e = esperado(items, r);
-    return e >= 0.05 * maximo && e <= 0.95 * maximo;
-  });
-  const t = fuerzas.map((r) => ({ r, desde: Math.round(esperado(items, r - PASO / 2)) }));
-  return t.map((f, i) => {
-    const hasta = i + 1 < t.length ? t[i + 1].desde - 1 : maximo;
-    const rango = i === 0 ? `hasta ${hasta}` : i + 1 === t.length ? `${f.desde} o más` : `${f.desde} a ${hasta}`;
-    const fuerza = i === 0 ? `${f.r} o menos` : i + 1 === t.length ? `${f.r} o más` : String(f.r);
-    return `<tr><td class="num">${rango}</td><td class="num"><strong>${fuerza}</strong></td></tr>`;
-  }).join("");
+const MtfFuerza = require("../js/mtf-fuerza.js");
+function filasTablaPuntos(items) {
+  return MtfFuerza.tabla(items.map((it) => it.elo))
+    .map((f) => `<tr><td class="num">${f.rango}</td><td class="num"><strong>${f.fuerza}</strong></td></tr>`).join("");
 }
 
 /* ---------------------------------------------------------- la posición */
@@ -335,12 +321,12 @@ ${testsHtml}
   <div class="tablas">
     ${LIBRO.NIVELES.map((nv) => {
       const de = ITEMS.filter((i) => i.nivel === nv.n);
-      return `<div><h3>${esc(nv.nombre)}</h3><table class="tabla-fuerza"><tr><th class="num">Puntos</th><th class="num">Elo</th></tr>${filasTablaPuntos(de, PUNTOS * de.length)}</table></div>`;
+      return `<div><h3>${esc(nv.nombre)}</h3><table class="tabla-fuerza"><tr><th class="num">Puntos</th><th class="num">Elo</th></tr>${filasTablaPuntos(de)}</table></div>`;
     }).join("")}
   </div>
   <h3>El libro entero (hasta ${MAX} puntos)</h3>
   <table class="tabla-fuerza"><tr><th class="num">Tus puntos</th><th class="num">Fuerza estimada (Elo)</th></tr>
-  ${filasTablaPuntos(ITEMS, MAX)}</table>
+  ${filasTablaPuntos(ITEMS)}</table>
   <div class="nota">Las tablas salen de la dificultad medida de cada posición, no de una encuesta: para cada
   fuerza, se suma la probabilidad de resolver cada posición según la curva del Elo. Miden lo que sabes resolver
   con tiempo y sin presión; en el torneo, con el reloj y los nervios, puede ser algo menos. Más que el número,
@@ -504,10 +490,10 @@ ${tests}
 <h2>Tu fuerza</h2>
 ${LIBRO.NIVELES.map((nv) => {
   const de = ITEMS.filter((i) => i.nivel === nv.n);
-  return `<h3>${esc(nv.nombre)}</h3><table><tr><th>Tus puntos</th><th>Fuerza estimada</th></tr>${filasTablaPuntos(de, PUNTOS * de.length)}</table>`;
+  return `<h3>${esc(nv.nombre)}</h3><table><tr><th>Tus puntos</th><th>Fuerza estimada</th></tr>${filasTablaPuntos(de)}</table>`;
 }).join("")}
 <h3>El libro entero</h3>
-<table><tr><th>Tus puntos</th><th>Fuerza estimada</th></tr>${filasTablaPuntos(ITEMS, MAX)}</table>
+<table><tr><th>Tus puntos</th><th>Fuerza estimada</th></tr>${filasTablaPuntos(ITEMS)}</table>
 <footer>
   <p>${esc(AUTOR)} · Academia Ajedrez Integral · ${ANIO}.</p>
   <p>Posiciones de la base abierta de ejercicios de Lichess (CC0), comprobadas con Stockfish 16.</p>
