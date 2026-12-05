@@ -12,7 +12,8 @@
      haya esperado más de medio segundo.
    - js/cartas-engine.js: toJSON y fromJSON copian las manos y el mazo. Antes
      el tablero compartía los arreglos con la sala y, al jugar, le cambiaba la
-     sala a la página sin guardar nada.
+     sala a la página sin guardar nada. Y comer el rey gana la partida (con
+     Doble turno después de dar jaque, el rey queda a tiro).
 
    La parte en vivo (las salas con el canal rápido y las pre-jugadas, en todas
    las modalidades) la prueba verificar-partidas-simultaneas.js.
@@ -131,6 +132,14 @@ ok("jugar no le cambia la mano ni el mazo al estado del que se cargó", JSON.str
 const json = g.toJSON();
 g.hands.w.push("robo");
 ok("toJSON no comparte arreglos con el motor", json.hands.w.indexOf("robo") === -1 || json.hands.w.length !== g.hands.w.length);
+
+console.log("\n=== Cartas: comer el rey gana la partida ===");
+const r = CartasChess.Game.fromJSON({ fen: "rnbqkbnr/ppppp1pp/8/5p2/4P3/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 2", hands: { w: ["doble"], b: [] }, deck: [] });
+ok("Doble turno se juega", r.playCard("w", "doble").ok);
+const jaque = r.move({ from: "d1", to: "h5" });
+ok("Dh5+ no termina y vuelve a jugar blancas", jaque.ok && !jaque.gameOver && r.turn() === "w", jaque);
+const comer = r.move({ from: "h5", to: "e8" });
+ok("Dxe8 come el rey y ganan blancas", comer.ok && comer.gameOver && comer.result === "white" && comer.motivo === "rey", comer);
 
 (async () => {
   console.log("\n=== suscribir anota cuándo se vio la jugada del rival ===");

@@ -321,8 +321,15 @@ window.CartasChess = (function () {
       // de esta jugada (turno del rival) — ANTES de que "doble" pueda
       // devolverle el turno a quien movió, para no preguntarle a chess.js
       // por el jaque mate del bando equivocado.
+      /* Comer el rey gana la partida. Con cartas se puede llegar a tener el
+         rey rival a tiro en tu turno (Doble turno después de dar jaque, un
+         Refuerzo o un Ascenso que dan jaque antes de mover), y chess.js
+         ofrece esa captura como cualquier otra. Antes la partida seguía con
+         un solo rey en el tablero; ahora se termina ahí, antes de mirar el
+         mate (sin rey, chess.js ya no contesta nada que sirva). */
       let gameOver = false, result = null, motivo = null;
-      if (this.inCheckmate()) { gameOver = true; result = color === "w" ? "white" : "black"; } // quien está mate es el rival; gana quien acaba de mover
+      if (match.captured === "k") { gameOver = true; result = color === "w" ? "white" : "black"; motivo = "rey"; }
+      else if (this.inCheckmate()) { gameOver = true; result = color === "w" ? "white" : "black"; } // quien está mate es el rival; gana quien acaba de mover
       else if (this.inDraw()) { gameOver = true; result = "draw"; if (this.medias() >= 100) motivo = "cincuenta"; }
 
       if (this.doubleTurnPending) {

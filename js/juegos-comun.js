@@ -21,7 +21,7 @@
             { id: "abrazos", emoji: "🤗", label: "Ajedrez de abrazos", desc: "Nadie captura: al llegar a la casilla de una pieza rival, las dos se abrazan y forman una unidad tuya que mueve como cualquiera de sus piezas. Gana quien abraza al rey rival. Reacciones en cadena garantizadas." },
             { id: "camaleon", emoji: "🦎", label: "Camaleón", desc: "Cada pieza mueve como la pieza que empieza en su columna: en a y h como torre, en b y g como caballo, en c y f como alfil, en d como dama y en e como rey. Los peones, como peones. Jaque mate de siempre." },
             { id: "vampiro", emoji: "🧛", label: "Ajedrez Vampiro", desc: "Ajedrez de siempre, pero al capturar una pieza rival te transformas en ella (conservando tu color): un caballo que captura una dama se vuelve dama. El rey nunca se transforma. Jaque mate de siempre." },
-            { id: "volcanes", emoji: "🌋", label: "Volcanes", desc: "Ajedrez de siempre, pero cada 6 jugadas un volcán hace erupción en una casilla y se lleva la pieza que esté ahí. Se anuncia 4 jugadas antes: quítate a tiempo… o lleva al rival hacia ahí. Un rey en el volcán pierde." },
+            { id: "volcanes", emoji: "🌋", label: "Volcanes", desc: "Ajedrez de siempre, pero cada 6 jugadas hacen erupción 4 volcanes a la vez y se llevan las piezas que estén ahí. Se anuncian 4 jugadas antes: quítate a tiempo… o lleva al rival hacia ahí. Después queda lava 1 o 2 turnos: nadie puede pisar esas casillas ni pasar por encima. Un rey en el volcán pierde." },
             { id: "misiones", emoji: "🎯", label: "Misiones secretas", desc: "Cada uno recibe una misión que el otro no ve (una torre en séptima, dejar al rival sin caballos…). Ganas por mate o si al llegar tu turno tu misión sigue cumplida. Adivina el plan del rival antes de que sea tarde." },
             { id: "ciegas", emoji: "🙈", label: "A ciegas", desc: "Ajedrez normal sin ver las piezas: escribes tu jugada en un panel, la del rival aparece 10 segundos y desaparece. Cinco oportunidades de ver la planilla 20 segundos." },
             { id: "relevo", emoji: "🤫", label: "Relevo en silencio", equipos: true, desc: "Ajedrez por equipos: cada integrante hace una jugada cuando le toca, sin hablar. Solo hay tres señales para el equipo —ataca, defiende y cuidado— y el otro equipo no las ve. Hay que adivinar el plan del compañero." },
@@ -125,11 +125,11 @@
                 fila.fen = Variantes.inicio(variant);
                 if (variant === "ciegas") fila.variant_state = { w_unlocks: 5, b_unlocks: 5 };
             }
-            // Volcanes sortea acá sus casillas (las ven los dos: se anuncian igual).
+            // Volcanes sortea acá sus casillas y su lava (las ven los dos: se anuncian igual).
             // Misiones secretas no guarda nada acá: la misión la reparte la base,
             // escondida (repartir_misiones()).
             if (variant === "volcanes" || variant === "misiones") fila.fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-            if (variant === "volcanes" && window.Variantes) fila.variant_state = { volcanes: Variantes.Volcanes.sorteo() };
+            if (variant === "volcanes" && window.Variantes) fila.variant_state = Variantes.Volcanes.sorteo();
             return fila;
         }
 
@@ -142,6 +142,15 @@
             if (variant === "niebla") return "niebla.html";
             if (variant === "abrazos" || variant === "camaleon" || variant === "ciegas" || variant === "vampiro" || variant === "volcanes" || variant === "misiones") return "variante.html";
             return "crazyhouse.html";
+        }
+
+        /* El enlace de una sala de a dos: la de una partida doble (`doble_de`,
+           su pareja) se juega en doble.html, con los dos tableros juntos; las
+           demás, en la página de su modalidad. Ver «Partida doble» en
+           docs/decisiones/juegos-y-torneos.md. */
+        function enlaceDePartida(row) {
+            if (row.doble_de) return "doble.html?room=" + row.id;
+            return pageFor2pVariant(row.variant) + "?room=" + row.id;
         }
 
         function escapeHtml(text) {

@@ -11,8 +11,36 @@
         let session = null, profile = null, isTeacher = false, room = null, myColor = null, board = null, blindCtl = null;
         const ROOM_ID = new URLSearchParams(window.location.search).get("room");
         const playerNames = {};
+        /* Uno de los dos tableros de una partida doble (doble.html la abre dos
+           veces en un marco, con ?tablero=1 y ?tablero=2). Solo dentro de un
+           marco: abierta sola, es la página de siempre. Lo que cambia es que
+           la página dice en qué tablero pasa cada cosa —el estado, el nombre
+           del tablero y la voz—, porque con dos partidas a la vez «Es tu
+           turno» o «Ana jugó caballo f3» no dicen en cuál. Y le cuenta a
+           doble.html cómo va (avisarALaDoble), para el marcador combinado.
+           Ver «Partida doble» en docs/decisiones/juegos-y-torneos.md. */
+        const TABLERO_DOBLE = (() => {
+            try {
+                const n = new URLSearchParams(window.location.search).get("tablero");
+                return window.self !== window.top && /^[12]$/.test(n || "") ? n : null;
+            } catch (e) { return null; }
+        })();
+        const PREFIJO_DOBLE = TABLERO_DOBLE ? "Tablero " + TABLERO_DOBLE : "";
 
-        function setStatus(text) { document.getElementById("status-banner").textContent = text; }
+        function setStatus(text) { document.getElementById("status-banner").textContent = (PREFIJO_DOBLE ? PREFIJO_DOBLE + " — " : "") + text; }
+
+        function avisarALaDoble() {
+            if (!TABLERO_DOBLE || !room) return;
+            try {
+                window.parent.postMessage({
+                    fuente: "partida-doble", tablero: TABLERO_DOBLE, room: ROOM_ID,
+                    status: room.status, result: room.result || null,
+                    white_id: room.white_id, black_id: room.black_id,
+                    jugadas: (room.moves || []).length,
+                    turno: room.status === "playing" && bothReady(room) && board ? board.game.turn() : null,
+                }, window.location.origin);
+            } catch (e) {}
+        }
         function showError(text) {
             document.getElementById("loading").classList.add("hidden");
             document.getElementById("error-text").textContent = text;
@@ -60,6 +88,7 @@
                 setStatus((enJaque ? "¡Estás en jaque! " : "") + (myTurnNow ? "Es tu turno." : "Esperando la jugada de " + nameFor(myColor === "w" ? room.black_id : room.white_id) + "…" + (board.pre ? board.pre.texto() : "")));
             }
             if (window.TurnAlert) TurnAlert.check(myTurnNow);
+            avisarALaDoble();
         }
 
         document.getElementById("ready-btn").addEventListener("click", async () => {
@@ -307,6 +336,8 @@
                 premoves: true,
                 onPremove: () => updateStatusText(),
             });
+            // El tablero se nombra a sí mismo (NieblaBoard): en la partida doble, con su número.
+            if (TABLERO_DOBLE) document.getElementById("board").setAttribute("aria-label", "Tablero " + TABLERO_DOBLE + " de la partida doble");
             cargarConHistoria(room.fen, room.moves);
             renderMoveHistory(room.moves);
             updateStatusText();
@@ -318,7 +349,9 @@
             if (window.JuegosBlind) {
                 blindCtl = JuegosBlind.init({
                     tablero: document.getElementById("board"),
-                    nombreTablero: "Tablero de la partida",
+                    nombreTablero: TABLERO_DOBLE ? "Tablero " + TABLERO_DOBLE + " de la partida doble" : "Tablero de la partida",
+                    // En la partida doble, cada cosa que se dice empieza por su tablero.
+                    prefijo: PREFIJO_DOBLE,
                     tryMove: (text) => board.tryMove(text),
                     // Quién hizo la última jugada: con la lista desde la posición inicial,
                     // un largo impar terminó en una de blancas.

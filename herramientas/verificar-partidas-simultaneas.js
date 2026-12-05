@@ -115,7 +115,7 @@ const MODALIDADES = {
   abrazos: { pagina: "variante.html", inicial: () => ({ fen: Motores.Variantes.inicio("abrazos") }) },
   camaleon: { pagina: "variante.html", inicial: () => ({ fen: Motores.Variantes.inicio("camaleon") }) },
   vampiro: { pagina: "variante.html", inicial: () => ({ fen: Motores.Variantes.inicio("vampiro") }) },
-  volcanes: { pagina: "variante.html", inicial: () => ({ fen: INICIAL_ESTANDAR, variant_state: { volcanes: Motores.Variantes.Volcanes.sorteo() } }) },
+  volcanes: { pagina: "variante.html", inicial: () => ({ fen: INICIAL_ESTANDAR, variant_state: Motores.Variantes.Volcanes.sorteo() }) },
   misiones: { pagina: "variante.html", inicial: () => ({ fen: INICIAL_ESTANDAR }) },
 };
 // Dónde va la posición y de quién es el turno (lo mismo que SalaJuego.turnoDe):
