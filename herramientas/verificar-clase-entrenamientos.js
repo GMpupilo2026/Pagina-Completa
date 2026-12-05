@@ -71,6 +71,10 @@ function laParteQueNoTocaLaPagina() {
     t.filter((x) => ["diagnostico", "arbitraje", "cuestionario", "plan-rival", "temas"].includes(x.slug)).length, 0);
   igual("un entrenamiento nuevo en la lista aparece solo (con «que lo abran»)",
     E.tarjetas(H.concat([{ slug: "nuevo", label: "Nuevo", href: "entreno/nuevo.html" }]), {}).some((x) => x.slug === "nuevo" && !x.conLista), true);
+  igual("el test del campeón (una vez, pero pensado para la clase) entra, para abrírselo a todos",
+    t.some((x) => x.slug === "campeon" && !x.conLista && x.href === "entreno/campeon.html"), true);
+  igual("y lo que es una vez sin `enClase` ni adaptador no entra (la prueba de estilo tal cual)",
+    E.tarjetas(H.concat([{ slug: "otra-vez", label: "Una vez", href: "entreno/x.html", unaVez: true }]), {}).some((x) => x.slug === "otra-vez" || x.slug === "estilo"), false);
   igual("el enlace sale de la lista", E.enlaceDe(H, "mates"), { href: "entreno/mates.html", label: "Mates" });
   igual("con su recorte", E.enlaceDe(H, "aperturas", "fianchetto").href, "entreno/aperturas.html?linea=fianchetto");
   igual("un slug que no está, o que queda afuera, no da enlace", [E.enlaceDe(H, "https://otro.sitio"), E.enlaceDe(H, "diagnostico")], [null, null]);
@@ -89,7 +93,12 @@ async function pruebaDelProfe(browser) {
     { class_session_id: "c-viva", student_id: "u-ana", ejercicio: "detective:x2", estrellas: 1, dificultad: 3000 },
     { class_session_id: "c-viva", student_id: "u-ana", ejercicio: "detective:x3", estrellas: 0, dificultad: 2000 },
   ];
-  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, { game_state: [fila()], habilidad_resultados: HABILIDADES });
+  /* El test del campeón: Ana ya lo hizo (todo con la primera respuesta), Beto no. */
+  const CAMPEON = require("../js/estilo-campeones.js");
+  const RESP_ANA = CAMPEON.PREGUNTAS.map(() => 0);
+  const ESTILO_CAMPEON = [{ alumno_id: "u-ana", version: CAMPEON.VERSION, respuestas: RESP_ANA, created_at: new Date().toISOString() },
+    { alumno_id: "u-otro", version: CAMPEON.VERSION, respuestas: CAMPEON.PREGUNTAS.map(() => 3), created_at: new Date().toISOString() }];
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, { game_state: [fila()], habilidad_resultados: HABILIDADES, estilo_campeon: ESTILO_CAMPEON });
   await page.setViewportSize({ width: 1300, height: 1000 });
   await page.evaluate(() => {
     window.__ponerPresencia("u-ana", { email: "ana@x.cr", full_name: "Ana Rojas", role: "alumno" });
@@ -361,6 +370,26 @@ async function pruebaDelProfe(browser) {
     [rd.p_opciones.length, rd.p_correcta, rd.p_fen, /No hay una correcta/.test(rd.p_prompt), rd.p_opciones.some((o) => /[NBRQK]/.test(o))],
     [2, null, dil.fen, true, false]);
   igual("y las opciones no dicen qué representa cada una (no tiran el voto)", rd.p_opciones.some((o) => /atacar|maniobrar|material|iniciativa|abrir|cerrar|cambiar|mantener/i.test(o)), false);
+
+  /* «¿Qué campeón juega como tú?»: se abre a todos en una ventana, y abajo
+     el profe ve qué le tocó a cada conectado (y quién no lo hizo), sin nadie
+     que no esté en la clase. */
+  await page.evaluate(() => {
+    window.__ponerPresencia("u-beto", { email: "beto@x.cr", full_name: "Beto Mora", role: "alumno" });
+    activateTeacherTab("tipos"); entrenosView = { slug: null, grupo: null, mostrar: 30 }; pintarEntrenos();
+  });
+  igual("la tarjeta del campeón está, entre las que se abren en una ventana", await seVe(page, '#entrenos-body [data-entreno="campeon"]'), true);
+  await page.click('#entrenos-body [data-entreno="campeon"]');
+  await page.waitForSelector("#entrenos-body [data-campeon-clase] [data-campeon-tabla]", { timeout: 10000 });
+  igual("con «Abrirlo a todos en una ventana»", await page.$$eval("#entrenos-body button", (b) => b.some((x) => /Abrirlo a todos/.test(x.textContent))), true);
+  const esperado = CAMPEON.resultado(RESP_ANA);
+  const filaAna = await page.textContent('#entrenos-body [data-campeon-tabla] tr[data-alumno="u-ana"]');
+  igual("Ana, con su estilo y su campeón", filaAna.includes(esperado.campeon.nombre) && filaAna.includes(esperado.estilo.nombre), true);
+  igual("Beto, entre los que no lo hicieron", (await page.textContent("#entrenos-body [data-campeon-sin]")).includes("Beto Mora"), true);
+  igual("nadie que no esté en la clase", await page.$$eval("#entrenos-body [data-campeon-tabla] tr[data-alumno]", (f) => f.map((x) => x.dataset.alumno)), ["u-ana"]);
+  await page.locator("#entrenos-body button", { hasText: "Abrirlo a todos" }).click();
+  igual("viaja el slug del test en la presencia", await page.evaluate(() => entrenoEnCurso && entrenoEnCurso.slug), "campeon");
+  await page.evaluate(() => dejarDePedirloAbrir());
 
   // Habilidades: la cascada de siempre.
   await page.evaluate(() => { activateTeacherTab("tipos"); entrenosView = { slug: null, grupo: null, mostrar: 30 }; pintarEntrenos(); });

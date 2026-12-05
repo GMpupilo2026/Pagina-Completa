@@ -208,6 +208,9 @@ window.MaterialPlataforma = (function () {
     { slug: "campeon", label: "¿Qué campeón juega como tú?", href: "entreno/campeon.html",
       actividades: ["campeon"], metas: ["cantidad"], unidad: "tests",
       cuentaDesde: "estilo_campeon",
+      /* Se hace una vez, pero está pensado para la clase: en la clase en vivo
+         se abre a todos y el profe ve ahí qué le tocó a cada uno (js/clase-entrenamientos.js). */
+      enClase: true,
       unaVez: true, frase: "Hacer el test «¿Qué campeón mundial juega como tú?»" },
 
     { slug: "arbitraje", label: "Diagnóstico de arbitraje", href: "nivel-de-arbitraje.html",

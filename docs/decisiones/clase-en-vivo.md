@@ -1038,6 +1038,10 @@ cada aviso salta la de «no se le borró lo que llevaba jugado».
   usan esta misma pregunta de opciones sin correcta, como el termómetro:
   las dos jugadas de una posición de la prueba de estilo, y cada uno vota
   la que jugaría. Ver «Dilemas de estilo en la clase» en entrenamiento.md.
+- **El test del campeón mundial** (Entrenamientos → «🏆 ¿Qué campeón juega
+  como tú?») se abre a todos en una ventana, y debajo el profe ve qué le
+  tocó a cada conectado. Ver «El test en la clase en vivo» en
+  entrenamiento.md.
 
 ### Práctica con reloj, partidas entre alumnos y «a ciegas»
 

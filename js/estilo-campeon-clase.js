@@ -16,7 +16,10 @@
  * - De mil en mil y de a 100 alumnos (PostgREST corta a ~1000 filas sin
  *   avisar, y la lista de ids va en la dirección del pedido).
  *
- *   EstiloCampeonClase.montar(contenedor, { sb, alumnos: [{ id, nombre }] })
+ *   EstiloCampeonClase.montar(contenedor, { sb, alumnos: [{ id, nombre }], sinIntro })
+ *
+ * También lo usa la clase en vivo (js/clase-entrenamientos.js) con los
+ * alumnos conectados, sin el párrafo que explica el test (`sinIntro`).
  *
  * Ver «¿Qué campeón mundial juega como tú?» en docs/decisiones/entrenamiento.md.
  * Lo comprueba herramientas/verificar-estilo-campeon-clase.js.
@@ -63,7 +66,7 @@
     const con = alumnos.filter((a) => ultima.has(a.id)).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     const sin = alumnos.filter((a) => !ultima.has(a.id)).map((a) => a.nombre).sort((a, b) => a.localeCompare(b, "es"));
 
-    contenedor.appendChild(el("p", SUB + " mb-3",
+    if (!o.sinIntro) contenedor.appendChild(el("p", SUB + " mb-3",
       "El test «¿Qué campeón mundial juega como tú?» (30 preguntas, en el panel del alumno). Mide lo que cada uno dice que haría: sirve para abrir la charla en clase, no para elegir aperturas (para eso está la prueba de estilo)."));
 
     if (!con.length) {
