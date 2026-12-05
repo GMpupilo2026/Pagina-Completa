@@ -112,6 +112,7 @@ window.DireccionesEntrenamiento = (function () {
         "arbitraje": "reglas",
         "diagnostico": "control",
         "estilo": "control",
+        "campeon": "control",
         "cuestionario": "control",
         "estudio": null,               // depende de la ficha: ver POR_GRUPO_DE_ESTUDIO
         "mis-estudios": null,          // cada estudio es del alumno: puede ser cualquier cosa

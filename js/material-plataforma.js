@@ -199,6 +199,17 @@ window.MaterialPlataforma = (function () {
       cuentaDesde: "estilo_pruebas",
       unaVez: true, frase: "Hacer la prueba de estilo (qué aperturas te quedan)" },
 
+    /* «¿Qué campeón mundial juega como tú?» (entreno/campeon.html), el test de
+       30 preguntas para la clase. Como la prueba de estilo: una vez, y vale el
+       que hace DESPUÉS de que se lo piden. Lo cuenta tareas_con_avance() desde
+       estilo_campeon, la fila que guarda la página al terminar. Qué le tocó a
+       cada uno se ve en Informes, «🏆 Campeón mundial de cada uno». Ver «El
+       test como tarea» en entrenamiento.md. */
+    { slug: "campeon", label: "¿Qué campeón juega como tú?", href: "entreno/campeon.html",
+      actividades: ["campeon"], metas: ["cantidad"], unidad: "tests",
+      cuentaDesde: "estilo_campeon",
+      unaVez: true, frase: "Hacer el test «¿Qué campeón mundial juega como tú?»" },
+
     { slug: "arbitraje", label: "Diagnóstico de arbitraje", href: "nivel-de-arbitraje.html",
       actividades: [], metas: ["completar"], unidad: "" },
 

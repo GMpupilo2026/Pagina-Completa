@@ -5270,6 +5270,24 @@ la página tiene `#gate`): pide sesión y al terminar guarda la fila.
   `version` y `respuestas` (agregarle el campeón lo hace saltar) y lo dice; si
   la base no la acepta, dice que quedó solo en la pantalla.
 
+#### El test como tarea
+
+En Tareas, el profe puede pedir «¿Qué campeón juega como tú?» (slug
+`campeon` en `js/material-plataforma.js`, dirección «control» en
+`js/direcciones-entrenamiento.js`). Va como la prueba de estilo: `unaVez`
+(se pide una sola vez, sin cantidad que elegir) y **vale solo el test que se
+guarda DESPUÉS de que se lo piden**: uno hecho antes no la cumple, porque la
+idea es que lo haga para esa clase. Lo cuenta `tareas_con_avance()` desde
+`public.estilo_campeon` (`created_at >= ` la fecha de la tarea), en la
+migración `20261205142631_campeon_como_tarea.sql`; la función es la misma de
+antes con esa rama agregada (el cuerpo vivo se comparó con el del repositorio
+antes de reemplazarlo, y los permisos quedaron iguales). Comprobado en SQL
+impersonando a un alumno con una tarea (función temporal que deshace todo):
+con solo un test de antes de la tarea, «0, pendiente»; con uno nuevo, «1,
+completada». Qué le tocó a cada uno se sigue viendo en Informes.
+`verificar-tareas.js` revisa que el material con `cuentaDesde` lo cuente la
+última migración de la función.
+
 ## Finales contra la máquina con las posiciones de las clases
 
 `entreno/finales.html?banco=clases` juega las posiciones que el profe armó en
