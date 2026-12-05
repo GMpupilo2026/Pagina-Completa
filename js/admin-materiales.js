@@ -45,6 +45,7 @@
     },
     {
       producto: "mide-tu-fuerza",
+      examen: true,
       emoji: "📗",
       titulo: "Mide tu fuerza",
       autor: "Oscar Angulo Cubero",
@@ -56,6 +57,7 @@
     },
     {
       producto: "mide-tu-fuerza-2",
+      examen: true,
       emoji: "📘",
       titulo: "Mide tu fuerza · Volumen 2",
       autor: "Oscar Angulo Cubero",
@@ -67,6 +69,7 @@
     },
     {
       producto: "mide-tu-fuerza-3",
+      examen: true,
       emoji: "📙",
       titulo: "Mide tu fuerza · Volumen 3",
       autor: "Oscar Angulo Cubero",
@@ -78,6 +81,7 @@
     },
     {
       producto: "mide-tu-fuerza-4",
+      examen: true,
       emoji: "📓",
       titulo: "Mide tu fuerza · Volumen 4",
       autor: "Oscar Angulo Cubero",
@@ -89,6 +93,7 @@
     },
     {
       producto: "mide-tu-fuerza-5",
+      examen: true,
       emoji: "📔",
       titulo: "Mide tu fuerza · Volumen 5",
       autor: "Oscar Angulo Cubero",
@@ -100,6 +105,7 @@
     },
     {
       producto: "mide-tu-fuerza-6",
+      examen: true,
       emoji: "📒",
       titulo: "Mide tu fuerza · Volumen 6",
       autor: "Oscar Angulo Cubero",
@@ -111,6 +117,7 @@
     },
     {
       producto: "mide-tu-fuerza-7",
+      examen: true,
       emoji: "📕",
       titulo: "Mide tu fuerza · Volumen 7",
       autor: "Oscar Angulo Cubero",
@@ -122,6 +129,7 @@
     },
     {
       producto: "mide-tu-fuerza-8",
+      examen: true,
       emoji: "📗",
       titulo: "Mide tu fuerza · Volumen 8",
       autor: "Oscar Angulo Cubero",
@@ -133,6 +141,7 @@
     },
     {
       producto: "mide-tu-fuerza-9",
+      examen: true,
       emoji: "📘",
       titulo: "Mide tu fuerza · Volumen 9",
       autor: "Oscar Angulo Cubero",
@@ -144,6 +153,7 @@
     },
     {
       producto: "mide-tu-fuerza-10",
+      examen: true,
       emoji: "📙",
       titulo: "Mide tu fuerza · Volumen 10",
       autor: "Oscar Angulo Cubero",
@@ -597,6 +607,21 @@
       art.appendChild(cab);
       art.appendChild(el("p", "text-sm text-brand-600 dark:text-brand-200 mb-5", m.resumen));
       if (m.porAño) pintarPorAño(art);
+
+      // «Mide tu fuerza» se contesta en la plataforma por Exámenes, no
+      // compartiéndole el libro al alumno: el PDF y la versión accesible traen
+      // las soluciones detrás de cada test. Ver «"Mide tu fuerza" en
+      // Exámenes» en docs/decisiones/cursos-y-material.md.
+      if (m.examen) {
+        const p = el("p", "text-sm text-brand-600 dark:text-brand-200 mb-5 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-950 px-3 py-2");
+        p.appendChild(el("strong", "", "Para que tus alumnos lo contesten en la plataforma: "));
+        p.appendChild(document.createTextNode("en "));
+        const a = el("a", "font-semibold text-accent-700 dark:text-accent-400 underline underline-offset-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Exámenes");
+        a.href = "examenes.html";
+        p.appendChild(a);
+        p.appendChild(document.createTextNode(", elige «Libro “Mide tu fuerza”» y un test: lo resuelven moviendo la pieza, con el reloj del libro, y la plataforma lo corrige sin mostrarles la solución. Compartírselo a un alumno le da el libro con las soluciones detrás de cada test."));
+        art.appendChild(p);
+      }
 
       const comp = el("section", "mb-6");
       comp.appendChild(el("h4", "text-sm font-bold uppercase tracking-wide text-brand-500 dark:text-brand-300 mb-2", "Con quién lo compartes"));
