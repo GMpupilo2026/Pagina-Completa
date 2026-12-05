@@ -181,6 +181,11 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://ajedrez-integral.com/estilo-campeon</loc>
+    <lastmod>2026-12-05</lastmod>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://ajedrez-integral.com/estilo-muestra</loc>
     <lastmod>2026-11-04</lastmod>
     <priority>0.6</priority>

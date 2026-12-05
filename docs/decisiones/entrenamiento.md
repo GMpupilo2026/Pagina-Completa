@@ -5175,6 +5175,63 @@ ensanche de los controles, medir una apertura quitando una jugada propia,
 editar a mano una medida y la calibración sin el paso de gradiente.
 
 
+### ¿Qué campeón mundial juega como tú? (`estilo-campeon.html`)
+
+Un test de 30 preguntas para hacer en clase, sin cuenta y sin tablero:
+situaciones de partida y gustos («tu rival enrocó y sus piezas están lejos»,
+«te ofrecen cambiar damas»), y al final el estilo de juego y la campeona o el
+campeón mundial que más se le parece. Lo pidió el dueño para usar en clase.
+Lo enlaza la portada, al lado de la muestra.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/estilo-campeones.js` | las preguntas, los perfiles de los campeones y la medición (funciones puras, también en Node) |
+| `js/estilo-campeon.js` | la página: de a una pregunta, «volver», el resultado |
+| `herramientas/verificar-estilo-campeon.js` | el banco, la medición, que cada campeón se pueda obtener, la página |
+
+- **No es la prueba de estilo ni la reemplaza.** Mide lo que la persona DICE
+  que haría; la prueba de `entreno/estilo.html` mide lo que elige en
+  posiciones de verdad. El resultado lo dice y manda a la muestra y a la
+  completa. Por eso tampoco lleva ninguna posición: una situación en palabras
+  no promete una evaluación («Ninguna posición de ajedrez se inventa»).
+- **Cinco ejes, seis preguntas cada uno**: ataque (atacar al rey o
+  maniobrar), riesgo (complicar o jugar seguro), tipo de posición (abrir o
+  cerrar), cambios (ir al final o mantener piezas) y material (darlo por la
+  iniciativa o quedárselo). Los cuatro de la prueba de estilo más el riesgo,
+  que es lo que más separa a Tal de Petrosian.
+- **Cuatro respuestas por pregunta: −2, −1, +1 y +2 en su eje.** No solo
+  hacia dónde, también cuánto. Algunas suman ±1 a otro eje (un mate con
+  sacrificios dice algo de atacar Y de dar material). La nota de un eje es lo
+  sumado entre lo máximo de SUS seis preguntas (12), recortada a −1..1: si los
+  pesos de otro eje entraran en el máximo, contestar todo hacia un polo dejaba
+  el riesgo en 0,68 y nadie llegaba al extremo (lo encontró el verificador).
+- **La respuesta más fuerte cambia de lugar** (A, B, C o D; ninguno más de 12
+  de 30): con la atrevida siempre arriba, se elegiría por posición.
+- **El campeón es el más cercano en los cinco ejes** (distancia euclídea); la
+  afinidad es esa distancia en porcentaje (0 a la distancia √5). Se muestran
+  también el segundo y el tercero, y si entre ellos no hay campeona (o
+  campeón), la más cercana: «ya sea hombre o mujer», como se pidió.
+- **Cada campeón tiene que poder salir.** Un perfil tapado por otro no da
+  ningún error: el test simplemente nunca lo nombra. El verificador busca,
+  para cada uno, las respuestas que más se le acercan (descenso por
+  coordenadas, arranques fijos) y exige que salga él. Probado rompiéndolo:
+  con Ding Liren corrido cerca de Euwe, salta «ding → sale euwe».
+- **Los perfiles son una caricatura de cinco números**, de cómo describen su
+  juego los libros de historia, no una medición de sus partidas. Van los 18
+  campeones indiscutidos (de Steinitz a Gukesh) y 7 campeonas (Menchik,
+  Gaprindashvili, Chiburdanidze, Xie Jun, Susan Polgar, Hou Yifan, Ju Wenjun):
+  de las demás hay poco escrito sobre su estilo, y un perfil inventado sería
+  peor que ninguno. Cada uno lleva sus años, su país, su estilo y un dato
+  comprobable. Si cambia el campeón del mundo, se agrega aquí (y sus años).
+- **El nombre del estilo** (Atacante, Dinámico, Universal, Estratega,
+  Posicional sólido) sale del promedio de lo dinámico: atacar, arriesgar,
+  abrir, mantener piezas y dar material empujan al mismo lado.
+- No guarda ni manda nada (no carga el cliente de la base); se contesta con
+  el ratón o escribiendo A a D, «repetir» o «volver» en el cuadro de comandos;
+  cada barra del resultado lleva su texto («Tiendes a: …»), no solo el color.
+- No tiene versión impresa: un documento que sale del sitio llevaría la marca
+  de agua; si hace falta, se agrega con `js/marca-agua.js`.
+
 ## Finales contra la máquina con las posiciones de las clases
 
 `entreno/finales.html?banco=clases` juega las posiciones que el profe armó en

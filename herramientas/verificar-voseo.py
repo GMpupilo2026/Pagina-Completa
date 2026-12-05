@@ -109,7 +109,7 @@ def es_futuro(b):
 BLANCA = set("""publié préparé autorisé comptés publicité trouvé délégué invités payé propreté sécurité volés doré marché naturalisés thé solís canadá panamá haití corobicí sarchí sulá sandí martí masís moisés bogotá 
 miré pagué más además después jamás quizás atrás detrás través compás interés inglés francés país neerlandés calabrés
 así aquí allí ahí allá acá está están estás esté estés japonés portugués marqués revés dirá
-demás porqué comité comités subcomité josé café caché también según razón bebé qué holandés escocés parís danés
+demás madrás porqué comité comités subcomité josé café caché también según razón bebé qué holandés escocés parís danés
 aperturasmás
 elistá andrés valdés josué prevé noé carné mié maní
 empecé aprendí entendí leí tomé repasé jugué estudié olvidé
