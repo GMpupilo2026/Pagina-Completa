@@ -79,6 +79,22 @@
             abrazos: "🤗 Los abrazos se ven entrando a la partida",
         };
 
+        /* Niebla y A ciegas se tapan para que el que JUEGA no las mire al lado;
+           el profesor (y quien administra) sí las ve, igual que ya las dejan ver
+           niebla.js y variante.js con su `isTeacher`: seguir a sus alumnos es
+           justo para lo que está mirando. Se tapan igual si ese profesor juega
+           esa misma partida. Abrazos no: ahí lo que falla es el dibujo, no quién
+           mira. Qué salas llegan lo sigue decidiendo la RLS de game_rooms. */
+        const SE_DESTAPA_PARA_EL_PROFESOR = { niebla: true, ciegas: true };
+        function tapadaParaMi(sala) {
+            const motivo = SIN_TABLERO_EN_VIVO[sala.variant];
+            if (!motivo) return null;
+            const esProfesor = profile.role === "profesor" || profile.is_admin === true;
+            const juegaEsta = sala.white_id === profile.id || sala.black_id === profile.id;
+            if (SE_DESTAPA_PARA_EL_PROFESOR[sala.variant] && esProfesor && !juegaEsta) return null;
+            return motivo;
+        }
+
         function buildGameRoomFields(whiteId, blackId, variant) {
             const fila = {
                 variant: variant, white_id: whiteId, black_id: blackId, created_by: profile.id,
@@ -570,7 +586,7 @@
                 tarjeta.appendChild(cabecera);
 
                 // Ver SIN_TABLERO_EN_VIVO: se dice por qué, en vez de dejar un hueco.
-                const sinTablero = SIN_TABLERO_EN_VIVO[sala.variant];
+                const sinTablero = tapadaParaMi(sala);
                 if (sinTablero) {
                     const tapada = document.createElement("p");
                     tapada.className = "aspect-square w-full flex items-center justify-center text-center text-xs text-brand-450 dark:text-brand-350 px-3";
@@ -1038,7 +1054,7 @@
            escuchan nada. */
         let canalesSalas = [], salasEscuchadas = "";
         function escucharSalas() {
-            const ids = Object.keys(salasEnJuego).filter((id) => !SIN_TABLERO_EN_VIVO[salasEnJuego[id].variant]).sort();
+            const ids = Object.keys(salasEnJuego).filter((id) => !tapadaParaMi(salasEnJuego[id])).sort();
             const clave = ids.join(",");
             if (clave === salasEscuchadas) return;
             salasEscuchadas = clave;
