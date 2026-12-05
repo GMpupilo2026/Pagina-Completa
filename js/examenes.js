@@ -740,16 +740,146 @@ async function cargarPuestos() {
   /* Los congelados que todavía no vencen van primero: esperan que el
      profesor decida si los vuelve a abrir (son los que cuenta «Lo urgente»
      del panel). El resto, en el orden de la base. */
+  puestos = filas;
+  await cargarMtfDe(filas.filter((e) => e.estado === "entregado" || e.estado === "congelado").map((e) => e.id));
   const ahora = Date.now();
   const espera = (e) => e.estado === "congelado" && new Date(e.vence_at).getTime() >= ahora;
   filas.filter(espera).concat(filas.filter((e) => !espera(e)))
     .forEach((e) => lista.appendChild(tarjetaPuesto(e)));
 }
 
+/* ---------------- «Mide tu fuerza»: la fuerza con la tabla del libro ----------------
+   Un examen de «Mide tu fuerza» da, además de la nota, la fuerza en Elo con
+   la tabla del libro (js/mtf-fuerza.js): de qué posiciones acertó y la
+   dificultad de cada una, que va en la clave (el alumno no la lee). No se
+   guarda: se calcula de lo guardado —las respuestas y la clave—, que es el
+   acta. Ver «La fuerza en Elo de "Mide tu fuerza"» en
+   docs/decisiones/cursos-y-material.md. */
+let puestos = [];
+let mtfPorExamen = {};   // examen_id → { items: [{ id, orden, elo, fen }], resp: { item_id: { correcta, respuesta } } }
+
+async function cargarMtfDe(ids) {
+  mtfPorExamen = {};
+  if (!ids.length || !window.MtfFuerza) return;
+  // De a cien exámenes por pedido: la lista de ids va en la dirección.
+  for (let i = 0; i < ids.length; i += 100) {
+    const tanda = ids.slice(i, i + 100);
+    const { data: items } = await traerTodo(() => sb.from("examen_items")
+      .select("id, examen_id, orden, elo:clave->>elo, fen:visible->>fen")
+      .eq("banco", "mide-tu-fuerza").in("examen_id", tanda).order("id"));
+    (items || []).forEach((it) => {
+      const m = mtfPorExamen[it.examen_id] = mtfPorExamen[it.examen_id] || { items: [], resp: {} };
+      m.items.push({ id: it.id, orden: it.orden, elo: it.elo == null ? null : Number(it.elo), fen: it.fen });
+    });
+    const conMtf = tanda.filter((id) => mtfPorExamen[id]);
+    if (!conMtf.length) continue;
+    const { data: resp } = await traerTodo(() => sb.from("examen_respuestas")
+      .select("id, item_id, examen_id, correcta, respuesta").in("examen_id", conMtf).order("id"));
+    (resp || []).forEach((r) => {
+      const m = mtfPorExamen[r.examen_id];
+      if (m) m.resp[r.item_id] = { correcta: r.correcta === true, respuesta: r.respuesta };
+    });
+  }
+  Object.values(mtfPorExamen).forEach((m) => m.items.sort((a, b) => a.orden - b.orden));
+}
+
+// La fuerza de un examen: lo que no contestó cuenta como no resuelto (en
+// el libro, una en blanco vale 0).
+function fuerzaMtf(examenId) {
+  const m = mtfPorExamen[examenId];
+  if (!m || !window.MtfFuerza) return null;
+  return MtfFuerza.fuerza(m.items.map((it) => ({ elo: it.elo, buena: !!(m.resp[it.id] && m.resp[it.id].correcta) })));
+}
+
+// La jugada que hizo, escrita como en el libro (Cxd5, o dicha para quien
+// no ve: ComandosTablero.jugadaParaMostrar) si chess.js está a mano; si no,
+// de qué casilla a cuál.
+function jugadaEscrita(fen, r) {
+  if (!r || !r.from || !r.to) return "";
+  if (window.Chess && fen) {
+    try {
+      const g = new Chess(fen);
+      const m = g.moves({ verbose: true }).find((x) => x.from === r.from && x.to === r.to && (!x.promotion || x.promotion === (r.promotion || x.promotion)));
+      if (m) return window.ComandosTablero ? ComandosTablero.jugadaParaMostrar(m.san) : m.san;
+    } catch (e) { /* se escribe con casillas */ }
+  }
+  return r.from + "–" + r.to;
+}
+
+function cargarChess() {
+  if (window.Chess) return Promise.resolve();
+  return new Promise((ok) => {
+    const s = document.createElement("script");
+    s.src = "js/vendor/chess.js";
+    s.onload = ok; s.onerror = ok;
+    document.head.appendChild(s);
+  });
+}
+
+/* El grupo: los que recibieron ESE examen a la vez (mismo título, puesto en
+   el mismo momento por crear_examen()), en una tabla: la jugada de cada uno
+   en cada posición, sus puntos del libro, su nota y su fuerza. Es lo que se
+   mira al terminar una clase en la que todos hicieron el test. */
+async function abrirGrupo(e) {
+  await cargarChess();
+  const delGrupo = puestos.filter((x) => x.titulo === e.titulo && x.created_at === e.created_at);
+  const posiciones = (mtfPorExamen[e.id] || { items: [] }).items.length;
+  const filas = delGrupo.map((x) => ({ x, f: fuerzaMtf(x.id) }))
+    .sort((a, b) => ((b.f && b.f.elo) || -1) - ((a.f && a.f.elo) || -1)
+      || ((b.f && b.f.puntos) || 0) - ((a.f && a.f.puntos) || 0)
+      || String(a.x.alumno_nombre || "").localeCompare(String(b.x.alumno_nombre || "")));
+  informeActual = null;
+  $("inf-titulo").textContent = `${e.titulo} — el grupo`;
+  $("inf-cuerpo").innerHTML = grupoHtml(filas, posiciones);
+  $("inf-encargado").hidden = true;
+  $("inf-status").textContent = "";
+  $("dlg-informe").showModal();
+}
+
+function grupoHtml(filas, posiciones) {
+  const th = "padding:4px 6px;text-align:center;border-bottom:1px solid currentColor";
+  const td = "padding:4px 6px;text-align:center;white-space:nowrap";
+  const cab = Array.from({ length: posiciones }, (_, i) => `<th scope="col" style="${th}">${i + 1}</th>`).join("");
+  const cuerpo = filas.map(({ x, f }) => {
+    const m = mtfPorExamen[x.id];
+    const terminado = x.estado === "entregado" || x.estado === "congelado";
+    const celdas = !terminado || !m
+      ? `<td colspan="${posiciones}" style="${td}">${escapeHtml(TEXTO_ESTADO[x.estado] || x.estado)}</td>`
+      : m.items.map((it) => {
+        const r = m.resp[it.id];
+        // El color nunca va solo: la marca y la palabra van también.
+        if (!r) return `<td style="${td}"><span aria-hidden="true">⬜</span><span class="sr-only">sin contestar</span></td>`;
+        const jug = escapeHtml(jugadaEscrita(it.fen, r.respuesta));
+        return `<td style="${td}"><span aria-hidden="true">${r.correcta ? "✅" : "❌"}</span> ${jug}<span class="sr-only">${r.correcta ? ", buena" : ", mala"}</span></td>`;
+      }).join("");
+    return `<tr>
+      <th scope="row" style="padding:4px 6px;text-align:left">${escapeHtml(x.alumno_nombre || "—")}</th>
+      ${celdas}
+      <td style="${td}">${f ? f.puntos + "/" + f.maximo : "—"}</td>
+      <td style="${td}">${terminado && x.nota != null ? Number(x.nota).toFixed(2) : "—"}</td>
+      <td style="${td}"><strong>${f && terminado ? escapeHtml(MtfFuerza.textoCorto(f).replace(/^Elo /, "")) : "—"}</strong></td>
+    </tr>`;
+  }).join("");
+  return `
+    <div id="inf-imprimible">
+      <p style="margin-bottom:8px">La jugada que hizo cada quien en cada posición (✅ buena, ❌ mala, ⬜ sin contestar),
+        los puntos como en el libro (5 por posición, sin el ajuste del tiempo), la nota del examen y la fuerza en Elo con la tabla del libro.</p>
+      <div style="overflow-x:auto">
+        <table style="border-collapse:collapse;font-size:13px">
+          <thead><tr><th scope="col" style="${th};text-align:left">Alumno</th>${cab}
+            <th scope="col" style="${th}">Puntos</th><th scope="col" style="${th}">Nota</th><th scope="col" style="${th}">Elo</th></tr></thead>
+          <tbody>${cuerpo}</tbody>
+        </table>
+      </div>
+      <p style="margin-top:8px;font-size:12px;opacity:.8">Con un test solo (8 posiciones), el margen es amplio: va entre paréntesis. Con un nivel entero (120), el libro da unos 100 puntos.</p>
+    </div>`;
+}
+
 function tarjetaPuesto(e) {
   const div = document.createElement("div");
   div.className = "bg-white dark:bg-brand-900 rounded-xl shadow-sm p-4 flex flex-wrap items-center justify-between gap-3";
   const nota = e.nota != null ? Number(e.nota).toFixed(2) : "—";
+  const fuerza = (e.estado === "entregado" || e.estado === "congelado") ? fuerzaMtf(e.id) : null;
   const salidas = e.salidas > 0
     ? `<span class="text-red-600 dark:text-red-400"> · salió ${e.salidas} ${e.salidas === 1 ? "vez" : "veces"}</span>` : "";
   // Programado: sin empezar Y todavía no llega su disponible_desde. Ahí "Sin
@@ -771,7 +901,10 @@ function tarjetaPuesto(e) {
         <p class="text-xs font-semibold ${programado ? "text-accent-700 dark:text-accent-400" : COLOR_ESTADO[e.estado]}">${programado ? "🕒 Programado" : TEXTO_ESTADO[e.estado]}</p>
         ${e.estado === "entregado" || e.estado === "congelado"
           ? `<p class="font-serif text-xl font-bold text-brand-800 dark:text-white">${nota}</p>` : ""}
+        ${fuerza ? `<p class="text-xs font-semibold text-brand-700 dark:text-brand-200 mtf-elo">${escapeHtml(MtfFuerza.textoCorto(fuerza))}</p>` : ""}
       </div>
+      ${mtfPorExamen[e.id]
+        ? `<button type="button" class="text-xs font-semibold text-accent-700 dark:text-accent-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded grupo-btn">Ver el grupo</button>` : ""}
       ${e.estado === "entregado" || e.estado === "congelado"
         ? `<button type="button" class="text-xs font-semibold text-accent-700 dark:text-accent-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded informe-btn">Ver informe</button>` : ""}
       ${e.estado === "congelado"
@@ -780,6 +913,8 @@ function tarjetaPuesto(e) {
     </div>`;
   const inf = div.querySelector(".informe-btn");
   if (inf) inf.addEventListener("click", () => abrirInforme(e.id));
+  const gr = div.querySelector(".grupo-btn");
+  if (gr) gr.addEventListener("click", () => abrirGrupo(e));
   const re = div.querySelector(".reabrir-btn");
   if (re) re.addEventListener("click", () => reabrir(e.id));
   div.querySelector(".borrar-btn").addEventListener("click", () => borrar(e.id));
@@ -818,6 +953,8 @@ async function abrirInforme(id) {
   const { data, error } = await sb.rpc("examen_informe", { p_examen: id });
   if (error || !data) { Avisos.avisar("No se pudo abrir el informe: " + (error ? error.message : ""), { tipo: "error" }); return; }
   informeActual = data;
+  $("inf-encargado").hidden = false;
+  if ((data.preguntas || []).some((p) => p.clave && p.clave.elo != null)) await cargarChess();
   $("inf-titulo").textContent = `${data.titulo} — ${data.alumno || ""}`;
   $("inf-cuerpo").innerHTML = informeHtml(data);
   $("inf-status").textContent = "";
@@ -846,12 +983,25 @@ function informeHtml(d) {
     </tr>`;
   }).join("");
 
+  // «Mide tu fuerza»: la fuerza con la tabla del libro, de lo que acertó y
+  // la dificultad de cada posición (en la clave: solo la ve quien da clase).
+  // La posición de cada pregunta, para escribir la jugada como en el libro:
+  // el informe no la trae, la lista de exámenes sí la bajó.
+  const fenDe = (orden) => { const it = ((mtfPorExamen[d.id] || {}).items || []).find((x) => x.orden === orden); return it && it.fen; };
+  const mtf = (d.preguntas || []).filter((p) => p.clave && p.clave.elo != null);
+  const f = mtf.length && window.MtfFuerza ? MtfFuerza.fuerza(mtf.map((p) => ({ elo: p.clave.elo, buena: p.correcta === true }))) : null;
+  const fuerza = f ? `<p style="margin-bottom:6px"><strong>Fuerza estimada: ${escapeHtml(MtfFuerza.textoCorto(f))}</strong>
+       — ${f.puntos} de ${f.maximo} puntos del libro (5 por posición resuelta, sin el ajuste del tiempo), con la tabla de «Mide tu fuerza».
+       ${f.posiciones < 120 ? "Con " + f.posiciones + " posiciones el margen es amplio; con un nivel entero, el libro da unos 100 puntos." : ""}</p>` : "";
+
   const preguntas = (d.preguntas || []).map((p) => {
+    const jugo = p.respondida && p.tipo === "jugada" && p.respuesta && p.respuesta.from
+      ? " · jugó " + jugadaEscrita(fenDe(p.orden), p.respuesta) : "";
     const marca = !p.respondida ? "⬜" : p.correcta ? "✅" : "❌";
     const estado = !p.respondida ? "No alcanzó a contestarla" : p.correcta ? "Correcta" : "Incorrecta";
     return `<li style="margin-bottom:10px">
       <div><strong>${marca} ${p.orden + 1}.</strong> ${escapeHtml(p.enunciado || "")}</div>
-      <div style="font-size:12px;opacity:.8">${escapeHtml(estado)} · dificultad ${p.peso}/5 · ${escapeHtml(p.area || "")}${p.segundos != null ? " · " + p.segundos + " s" : ""}</div>
+      <div style="font-size:12px;opacity:.8">${escapeHtml(estado + jugo)} · dificultad ${p.peso}/5 · ${escapeHtml(p.area || "")}${p.segundos != null ? " · " + p.segundos + " s" : ""}</div>
       ${p.explica ? `<div style="font-size:12px;opacity:.8;margin-top:2px"><em>${escapeHtml(p.explica)}</em></div>` : ""}
     </li>`;
   }).join("");
@@ -870,6 +1020,7 @@ function informeHtml(d) {
     <div id="inf-imprimible">
       <p style="margin-bottom:6px"><strong>Nota: ${d.nota != null ? Number(d.nota).toFixed(2) : "—"} de 10</strong>
          — ${d.puntos} de ${d.puntos_posibles} puntos, contando la dificultad de cada pregunta.</p>
+      ${fuerza}
       <p style="opacity:.85;margin-bottom:6px">Respondió ${d.respondidas} de ${d.total_items} preguntas. ${escapeHtml(motivo)}</p>
       ${salidas}
       <h3 style="margin:14px 0 6px;font-weight:700">Por área</h3>

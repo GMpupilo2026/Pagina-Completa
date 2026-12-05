@@ -6,6 +6,11 @@
      del tema y la dificultad elegidos; cada uno es una pregunta con tiempo que
      se califica SOLA con la solución del ejercicio (o un mate); al final, el
      resultado y un podio con su título.
+   - Un test entero de «Mide tu fuerza» como ronda: solo los volúmenes que la
+     cuenta puede bajar, las 8 posiciones en el orden del libro con el tiempo
+     del libro y su enunciado, calificadas con la clave del libro (la jugada
+     del libro o un mate); al final, la jugada de cada alumno, sus puntos, su
+     nota y su fuerza con la tabla del libro, y la hoja de cálculo.
    - La participación pareja (js/clase-callados.js): al profe (solo a él) se le
      avisa quién lleva 3 o más de las últimas 4 preguntas sin contestar, sin
      contarle a quien entró tarde lo de antes; «Darle el turno» lo registra con
@@ -42,6 +47,7 @@ function laParteQueNoTocaLaPagina() {
   global.window = {};
   global.Chess = require("chess.js").Chess;
   const raiz = path.join(__dirname, "..");
+  global.window.MtfFuerza = require("../js/mtf-fuerza.js");
   for (const f of ["repaso-clase.js", "clase-ronda.js", "clase-callados.js"]) {
     // Solo las partes puras (window.X = …): lo demás usa la página.
     const s = fs.readFileSync(path.join(raiz, "js", f), "utf8");
@@ -62,6 +68,25 @@ function laParteQueNoTocaLaPagina() {
     { student_id: "a", is_correct: true }, { student_id: "a", is_correct: false },
     { student_id: "b", is_correct: true }, { student_id: "c", is_correct: false }], { a: "Ana", b: "Beto", c: "Caro" })
     .map((x) => [x.nombre, x.buenas, x.puesto]), [["Ana", 1, 1], ["Beto", 1, 1], ["Caro", 0, 3]]);
+
+  // «Mide tu fuerza»: la clave del libro (jugadas con casillas), no la solución en texto.
+  const CLAVE = [{ from: "a1", to: "a8" }];
+  igual("mtf: buena la de la clave", RondaRapida.esBuena(PASILLO, ["Ra8#"], null, CLAVE), true);
+  igual("mtf: mala otra que no es mate", RondaRapida.esBuena(PASILLO, ["Ra7"], null, CLAVE), false);
+  igual("mtf: la jugada escrita como en el libro", RondaRapida.escrita(PASILLO, ["a1a8"]), "Ra8#");
+  // Dos alumnos, tres posiciones del libro (elos 1270, 1302, 1311): Ana
+  // resuelve las tres, Beto una y deja una sin contestar.
+  const P = [{ id: "m1", fen: PASILLO, elo: 1270 }, { id: "m2", fen: PASILLO, elo: 1302 }, { id: "m3", fen: PASILLO, elo: 1311 }];
+  const rm = RondaRapida.resultadoMtf(P, [
+    { student_id: "b", question_id: "m1", is_correct: true, moves: ["Ra8#"] }, { student_id: "b", question_id: "m2", is_correct: false, moves: ["Kf1"] },
+    ...P.map((p) => ({ student_id: "a", question_id: p.id, is_correct: true, moves: ["a1a8"] }))], { a: "Ana", b: "=Beto" });
+  const esperadoBeto = global.window.MtfFuerza.fuerza([{ elo: 1270, buena: true }, { elo: 1302, buena: false }, { elo: 1311, buena: false }]);
+  igual("mtf: el resultado, por fuerza, con la jugada de cada uno", rm.map((x) => [x.nombre, x.celdas.map((c) => c.respondida ? (c.buena ? "✓" : "✗") + c.jugada : "—").join(" "), x.puntos, x.maximo, x.nota]),
+    [["Ana", "✓Ra8# ✓Ra8# ✓Ra8#", 15, 15, 10], ["=Beto", "✓Ra8# ✗Kf1 —", 5, 15, 3.3]]);
+  igual("mtf: la fuerza de Beto es la de la tabla del libro para esas posiciones (lo sin contestar vale 0)", rm[1].fuerza && rm[1].fuerza.texto, esperadoBeto.texto);
+  const csv = RondaRapida.csvMtf("Mide tu fuerza 1, test 40", P, rm);
+  igual("mtf: la hoja de cálculo, con el nombre que parece fórmula desarmado", csv.split("\r\n").slice(1, 4).map((l) => l.split(";").slice(0, 4).join(";")),
+    ["Alumno;Posición 1;Posición 2;Posición 3", "Ana;buena: Ra8#;buena: Ra8#;buena: Ra8#", "'=Beto;buena: Ra8#;mala: Kf1;sin contestar"]);
 
   const t = (min) => new Date(Date.now() - min * 60000).toISOString();
   const qs = [{ id: "q5", created_at: t(1) }, { id: "q4", created_at: t(3), para_alumno: "u-x" }, { id: "q3", created_at: t(5) }, { id: "q2", created_at: t(7) }, { id: "q1", created_at: t(9) }];
@@ -113,6 +138,66 @@ async function pruebaRonda(browser) {
   igual("y se ve con ese título", await page.textContent("#podio-titulo"), "Podio de la ronda rápida");
   igual("sin errores en consola", errores, []);
   await ctx.close();
+}
+
+async function pruebaMtf(browser) {
+  console.log("\n=== Un test de «Mide tu fuerza» en la clase ===");
+  const { page, ctx, errores } = await abrir(browser, "u-profe", CLASE, { game_state: [fila()] });
+  await page.evaluate(() => { window.__puedeBajar = ["mide-tu-fuerza", "mide-tu-fuerza-7"]; activateTeacherTab("preguntar"); document.getElementById("ronda-caja").open = true; });
+  await page.getByRole("button", { name: "Elegir el test" }).click();
+  await page.waitForFunction(() => document.getElementById("mtf-clase-elegir").checkVisibility(), null, { timeout: 15000 });
+  igual("solo los volúmenes que puede bajar, y solo tests enteros", await page.$$eval("#mtf-clase-test optgroup", (gs) => gs.map((g) => g.label + ": " + g.children.length)),
+    ["Volumen 1: 45", "Volumen 7: 45"]);
+  igual("el botón dice que abrió la lista", await page.getAttribute("#mtf-clase-cargar", "aria-expanded"), "true");
+  await page.selectOption("#mtf-clase-test", "1:40");
+  await page.click("#mtf-clase-empezar");
+  await page.waitForFunction(() => window.__inserts.some((i) => i.tabla === "questions"), null, { timeout: 5000 });
+  // Las del libro, para comparar: el volumen 1 se lee del disco.
+  const libro = (() => { const c = { window: {} }; require("vm").runInNewContext(fs.readFileSync(path.join(__dirname, "..", "material/mide-tu-fuerza/banco.js"), "utf8"), c); return c.window; })();
+  const delTest = libro.MIDE_TU_FUERZA_ITEMS.filter((it) => it.test === 40).sort((a, b) => a.n - b.n);
+  const nivel = libro.MIDE_TU_FUERZA.NIVELES[Math.ceil(40 / libro.MIDE_TU_FUERZA.TEMAS.length) - 1];
+  const q1 = (await preguntasHechas(page))[0];
+  igual("la primera es la primera del test, con el tiempo del libro y su enunciado",
+    [q1.fen === delTest[0].fen, q1.tiempo_limite, /^📘 Mide tu fuerza 1, test 40 .* · 1 de 8\. .*Juegan las (blancas|negras)/.test(q1.prompt), q1.dificultad],
+    [true, Math.round(nivel.minutos * 60 / 8), true, delTest[0].rating]);
+  igual("el enunciado no dice la jugada", q1.prompt.replace(/acaban de jugar [^.]*\./, "").includes(delTest[0].primera), false);
+  // Ana contesta la del libro (con casillas); Beto, otra legal que no es mate.
+  const contestar = (pos, ana) => page.evaluate(({ pos, ana }) => {
+    const q = window.__tablas.questions[window.__tablas.questions.length - 1];
+    const g = new Chess(q.fen);
+    const otra = g.moves({ verbose: true }).find((m) => !(m.from === pos.from && m.to === pos.to) && (g.move(m), !g.in_checkmate() + (g.undo(), 0)));
+    window.__tablas.question_answers.push({ id: "a" + q.id, question_id: q.id, student_id: "u-ana", moves: [ana ? pos.from + pos.to : otra.san], is_correct: null },
+      { id: "b" + q.id, question_id: q.id, student_id: "u-beto", moves: [otra.san], is_correct: null });
+  }, { pos, ana });
+  await contestar(delTest[0].solucion, true);
+  await page.click("#ronda-siguiente-btn");
+  await page.waitForFunction(() => window.__inserts.filter((i) => i.tabla === "questions").length === 2, null, { timeout: 6000 });
+  igual("la segunda es la segunda del test", (await preguntasHechas(page))[1].fen === delTest[1].fen, true);
+  await contestar(delTest[1].solucion, false);
+  await page.click("#ronda-terminar-btn");
+  await page.waitForFunction(() => document.getElementById("ronda-resultado").checkVisibility(), null, { timeout: 5000 });
+  igual("calificadas con la clave del libro: Ana bien y mal, Beto mal y mal",
+    await page.evaluate(() => window.__tablas.question_answers.map((a) => a.student_id.slice(2) + ":" + a.is_correct)), ["ana:true", "beto:false", "ana:false", "beto:false"]);
+  const F = require("../js/mtf-fuerza.js");
+  const fAna = F.fuerza([{ elo: delTest[0].elo, buena: true }, { elo: delTest[1].elo, buena: false }]);
+  const filas = await page.$$eval("#ronda-tabla-mtf tbody tr", (trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim())));
+  igual("la tabla: nombre, jugada de cada posición, puntos, nota y Elo", filas.map((f) => [f[0], f[3], f[4], f[5]]),
+    [["Ana Rojas", "5/10", "5", F.textoCorto(fAna).replace(/^Elo /, "")], ["Alumno", "0/10", "0", F.textoCorto(F.fuerza([{ elo: delTest[0].elo, buena: false }, { elo: delTest[1].elo, buena: false }])).replace(/^Elo /, "")]]);
+  igual("la jugada de Ana en la 1, escrita como en el libro", filas[0][1], "✅ buena: " + delTest[0].primera);
+  igual("se ve la tabla y el botón de la hoja de cálculo", [await seVe(page, "#ronda-tabla-mtf"), await seVe(page, "#ronda-csv-btn")], [true, true]);
+  const [descarga] = await Promise.all([page.waitForEvent("download"), page.click("#ronda-csv-btn")]);
+  const contenido = fs.readFileSync(await descarga.path(), "utf8");
+  igual("la hoja de cálculo trae el test y a los dos", [/^\ufeff?Test;Mide tu fuerza 1, test 40/.test(contenido), contenido.includes("Ana Rojas;buena: "), /\.csv$/.test(descarga.suggestedFilename())], [true, true, true]);
+  igual("sin errores en consola", errores, []);
+  await ctx.close();
+
+  // Sin ningún volumen, se dice y no se ofrece nada.
+  const b = await abrir(browser, "u-profe", CLASE, { game_state: [fila()] });
+  await b.page.evaluate(() => { activateTeacherTab("preguntar"); document.getElementById("ronda-caja").open = true; });
+  await b.page.getByRole("button", { name: "Elegir el test" }).click();
+  await b.page.waitForFunction(() => /ningún volumen/.test(document.getElementById("mtf-clase-estado").textContent), null, { timeout: 8000 });
+  igual("sin volúmenes, no hay lista", await seVe(b.page, "#mtf-clase-elegir"), false);
+  await b.ctx.close();
 }
 
 async function pruebaCallados(browser) {
@@ -179,6 +264,7 @@ async function pruebaVistaDeAlumno(browser) {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaRonda(browser);
+    await pruebaMtf(browser);
     await pruebaCallados(browser);
     await pruebaVistaDeAlumno(browser);
   } catch (e) {

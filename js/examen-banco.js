@@ -498,6 +498,9 @@ window.ExamenBanco = (function () {
       item_id: it.id,
       area: tema.nombre,
       peso: c.peso,
+      // El rating de la posición (el de Lichess): la clase en vivo lo usa
+      // para los puntos, como en la ronda de Táctica. La base no lo guarda.
+      rating: it.rating,
       // El tiempo que el libro le da a cada posición de su nivel (el test de
       // 8 dura 30, 40 o 50 minutos). Lo lee minutosRecomendados(); la base
       // no lo guarda (crear_examen() solo lee sus columnas).
@@ -507,7 +510,11 @@ window.ExamenBanco = (function () {
         fen: it.fen,
         explica: `La solución: ${it.linea}. ${it.explica || ""} — «Mide tu fuerza», volumen ${c.vol.v}, test ${it.test}, posición ${it.n}.`.replace(/\s+/g, " ").trim(),
       },
-      clave: { jugadas },
+      // La dificultad de la posición (su `elo`) va en la clave, que el alumno
+      // no lee: con ella y lo que acertó sale su fuerza con la tabla del libro
+      // (js/mtf-fuerza.js). El alumno no la necesita, y en `visible` le
+      // diría cuáles son las difíciles.
+      clave: { jugadas, elo: it.elo },
     };
   }
 
