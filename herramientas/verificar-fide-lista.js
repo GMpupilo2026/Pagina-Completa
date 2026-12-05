@@ -79,7 +79,19 @@ igual("el lote va como JSON entre $fide$ a la tabla nueva", [/^insert into inter
   const p404 = pedidos;
   pedidos = 0; globalThis.fetch = async () => { pedidos++; throw new TypeError("fetch failed"); };
   let error = null; try { await L.pedirFide("https://x", () => ({}), 3, 1); } catch (e) { error = e.message; }
+  // Los caminos: FIDE directo no contesta, la función en us-west-2 da 502, la de eu-central-2 sí.
+  const vistos = [];
+  process.env.SUPABASE_ACCESS_TOKEN = "sbp_prueba";
+  globalThis.fetch = async (url, op) => {
+    vistos.push([url.includes("fide-lista-zip") ? (url.match(/forceFunctionRegion=([a-z0-9-]+)/) || [])[1] : "fide", (op.headers || {}).Authorization || null]);
+    if (!url.includes("fide-lista-zip")) throw new TypeError("fetch failed");
+    return url.includes("us-west-2") ? { status: 502, ok: false } : { status: 200, ok: true };
+  };
+  const camino = await L.pedirLista("HEAD", 1000, undefined, 1);
   globalThis.fetch = real; console.log = log;
+  igual("si FIDE no contesta directo, se pide por la Edge Function y se prueba otra región", [camino.region, vistos.map((v) => v[0])],
+    ["eu-central-2", ["fide", "fide", "us-west-2", "us-west-2", "us-west-2", "eu-central-2"]]);
+  igual("la clave va solo a nuestra función, nunca a FIDE", vistos.filter((v) => v[0] === "fide").every((v) => v[1] === null) && vistos.filter((v) => v[0] !== "fide").every((v) => v[1] === "Bearer sbp_prueba"), true);
   igual("la red falla dos veces y a la tercera contesta: se usa esa respuesta", r.status, 200);
   igual("un 404 de FIDE no se repite (no lo arregla otro intento)", [r404.status, p404], [404, 1]);
   igual("si nunca contesta, se rinde tras los intentos y lo dice", [pedidos, /no contestó tras 3 intentos/.test(error || "")], [3, true]);

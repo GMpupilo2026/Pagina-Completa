@@ -151,6 +151,25 @@ function insercion(lote) {
     + " from jsonb_array_elements($fide$" + json + "$fide$::jsonb) r on conflict do nothing";
 }
 
+/* Los caminos para llegar al archivo, en orden: directo a FIDE y, si FIDE no le
+   contesta a esta máquina, por la Edge Function fide-lista-zip desde una región
+   donde sí contesta (la misma clave abre la función; ver su cabecera). */
+const FUENTES = [null, "us-west-2", "eu-central-2"];
+const urlDe = (region) => region ? "https://" + PROYECTO + ".supabase.co/functions/v1/fide-lista-zip?forceFunctionRegion=" + region : URL_LISTA;
+async function pedirLista(metodo, espera, fuentes = FUENTES, pausa = 15000) {
+  let ultimo = null;
+  for (const region of fuentes) {
+    const cabeceras = region ? { Authorization: "Bearer " + process.env.SUPABASE_ACCESS_TOKEN } : {};
+    try {
+      const res = await pedirFide(urlDe(region), () => ({ method: metodo, headers: cabeceras, signal: AbortSignal.timeout(espera) }), region ? 3 : 2, pausa);
+      if (res.status < 500) { if (region) console.log("  (por la Edge Function, región " + region + ")"); return { res, region }; }
+      ultimo = new Error((region ? "La función en " + region : "FIDE") + " contestó " + res.status + ".");
+    } catch (e) { ultimo = e; }
+    console.log("  " + (ultimo.message || ultimo).toString().slice(0, 200) + (region ? "" : " Pruebo por la Edge Function…"));
+  }
+  throw ultimo;
+}
+
 async function main() {
   const i = process.argv.indexOf("--probar");
   if (i > 0) {
@@ -163,7 +182,7 @@ async function main() {
   if (!process.env.SUPABASE_ACCESS_TOKEN) throw new Error("Falta SUPABASE_ACCESS_TOKEN.");
   const forzar = process.argv.includes("--forzar");
 
-  const cabeza = await pedirFide(URL_LISTA, () => ({ method: "HEAD", signal: AbortSignal.timeout(60000) }));
+  const { res: cabeza, region } = await pedirLista("HEAD", 60000);
   if (!cabeza.ok) throw new Error("FIDE contestó " + cabeza.status + " al pedir la lista.");
   const version = cabeza.headers.get("last-modified") || "";
   const [actual] = await sql("select periodo, version, jugadores from interno.fide_lista where id = 1");
@@ -176,7 +195,8 @@ async function main() {
   // El cuerpo también se lee dentro del reintento: una descarga cortada a medias se vuelve a pedir.
   let zip = null;
   for (let k = 1; !zip; k++) {
-    const res = await pedirFide(URL_LISTA, () => ({ signal: AbortSignal.timeout(600000) }));
+    // Por el mismo camino que contestó el HEAD (y si ese falla, los demás).
+    const { res } = await pedirLista("GET", 600000, [region, ...FUENTES.filter((r) => r !== region)]);
     if (!res.ok) throw new Error("FIDE contestó " + res.status + " al bajar la lista.");
     try { zip = Buffer.from(await res.arrayBuffer()); }
     catch (e) { if (k >= 3) throw e; console.log("  La descarga se cortó (" + e.message + "); otra vez…"); await esperar(15000 * k); }
@@ -214,6 +234,6 @@ async function main() {
 const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 if (require.main === module) main().catch((e) => { console.error(e.message || e); process.exit(1); });
-module.exports = { descomprimir, posiciones, fila, filas, periodoDe, insercion, pedirFide };
+module.exports = { descomprimir, posiciones, fila, filas, periodoDe, insercion, pedirFide, pedirLista };
 
 /*! rev bfb5bbb0d2d82f9f */
