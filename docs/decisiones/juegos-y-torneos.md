@@ -2173,6 +2173,18 @@ repetición leía el estado «de antes» ya cambiado, y el canal rápido avisaba
 la jugada salía de una posición que nadie más tenía (casi ninguna jugada de
 Cartas llegaba por el canal). Ahora los dos copian.
 
+### Cartas: comer el rey gana la partida
+
+Con cartas, el rey rival puede quedar a tiro en tu turno: Doble turno después
+de dar jaque (el rival nunca llega a tapar), o un Refuerzo o un Ascenso que dan
+jaque antes de mover. chess.js ofrece esa captura como cualquier otra, y la
+partida seguía con un solo rey en el tablero, sin terminar nunca por mate.
+Ahora `move()` mira primero si la jugada comió el rey (`captured === "k"`):
+gana quien la hizo, con `fin.motivo = "rey"` en `variant_state`, y la pantalla
+dice «Se comió el rey.». Se mira ANTES que el mate porque, sin rey, chess.js ya
+no contesta nada que sirva. `verificar-premovidas.js` lo prueba con Doble
+turno, Dh5+ y Dxe8.
+
 ### Cómo se comprueba
 
 - `verificar-premovidas.js` (sin navegador): los destinos de cada pieza, el
