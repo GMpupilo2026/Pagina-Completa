@@ -117,7 +117,14 @@ window.ReporteExcel = (function () {
 
   const etiquetas = (xml, nombre) => {
     const salida = [];
-    const re = new RegExp("<" + nombre + "(\\s[^>]*)?(/>|>([\\s\\S]*?)</" + nombre + ">)", "g");
+    // Los atributos van PEREZOSOS ([^>]*?): con el codicioso, en un
+    // `<xf .../>` seguido de un `<xf ...><alignment/></xf>` el «/» quedaba
+    // dentro de los atributos, la etiqueta se leía como abierta y llegaba
+    // hasta el `</xf>` del vecino: dos estilos contados como uno, los demás
+    // corridos, y las fechas de la hoja salían como su número de Excel
+    // (41135 en vez de 14/08/2012). Lo mismo unía una celda vacía `<c .../>`
+    // con la siguiente.
+    const re = new RegExp("<" + nombre + "(\\s[^>]*?)?(/>|>([\\s\\S]*?)</" + nombre + ">)", "g");
     let m;
     while ((m = re.exec(xml))) salida.push({ atributos: m[1] || "", dentro: m[3] || "" });
     return salida;

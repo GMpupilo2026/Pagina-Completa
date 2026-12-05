@@ -46,8 +46,15 @@
   }
 
   // «07/03/2012», «7-3-2012» o «2012-03-07» → «2012-03-07»; null si no es una fecha.
+  // También el número con que Excel guarda una fecha (41135 = 14/08/2012), por
+  // si la celda llega sin su formato de fecha: cinco cifras en la columna de
+  // la fecha de nacimiento no pueden ser otra cosa (de 1927 a 2064).
   function fecha(t) {
     const s = String(t || "").trim();
+    if (/^\d{5}$/.test(s)) {
+      const x = new Date((Number(s) - 25569) * 86400000); // un día de calendario contado en UTC, sin hora
+      return x.getUTCFullYear() + "-" + String(x.getUTCMonth() + 1).padStart(2, "0") + "-" + String(x.getUTCDate()).padStart(2, "0");
+    }
     let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
     let a, me, d;
     if (m) [a, me, d] = [m[1], m[2], m[3]];

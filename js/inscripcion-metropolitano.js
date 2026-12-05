@@ -163,9 +163,11 @@
     return `
       <header class="px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="font-semibold grow" data-titulo></span>
-        <span data-estado class="metro-estado hidden"></span>
-        <button type="button" data-plegar aria-expanded="true" aria-controls="${id("cuerpo")}" class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Plegar</button>
-        <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
+        <span class="flex items-center gap-x-3 ml-auto">
+          <span data-estado class="metro-estado hidden"></span>
+          <button type="button" data-plegar aria-expanded="true" aria-controls="${id("cuerpo")}" class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Plegar</button>
+          <button type="button" data-quitar class="hidden text-sm underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">Quitar</button>
+        </span>
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1" data-no-parqueo><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
@@ -957,7 +959,7 @@
     yo.titulo = () => (sinFide() || !yo.elegido ? "" : yo.elegido.titulo || "");
     yo.torneos = () => (yo.rol() !== "jugador" ? [] : [yo.clasico, q("[data-blitz]").checked ? "BLITZ" : null].filter(Boolean));
 
-    function pintarClasicos(eleg) {
+    function pintarClasicos(eleg, sabeNacimiento) {
       const caja = q("[data-clasicos]");
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
@@ -980,10 +982,14 @@
         if (!puede && porque) { const no = document.createElement("span"); no.className = "block text-sm font-semibold mt-1 " + ROJO; no.textContent = "No disponible: " + porque; s.append(no); }
         l.append(r, s); caja.append(l);
       });
-      const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
-      if (!yo.clasico && posibles.length === 1 && !yo.tocado) {
-        yo.clasico = posibles[0];
-        caja.querySelector('input[value="' + posibles[0] + '"]').checked = true;
+      // Si nadie eligió, el clásico se marca solo cuando hay uno posible Y se
+      // sabe cuándo nació: sin la fecha, el U14 está apagado por falta del
+      // dato, no porque no le toque, y marcar el B dejaba en el B, sin que
+      // nadie lo notara, a niños del U14 (la tarjeta decía «B + Blitz»).
+      if (!yo.tocado) {
+        const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
+        yo.clasico = posibles.length === 1 && sabeNacimiento ? posibles[0] : null;
+        caja.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = (yo.clasico || "") === r.value; });
       }
     }
 
@@ -1068,7 +1074,7 @@
       q("[data-nota-extranjero]").classList.toggle("hidden", !sinPropio);
       if (sinPropio) q("[data-nota-contacto]").classList.add("hidden");
       if (juega) {
-        pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null));
+        pintarClasicos(R.elegibles(eloEstandar(), nac || anioFide || null), !!(nac || anioFide));
         if (!plazo.clasicos) q("[data-blitz]").checked = true;
       }
       q("[data-hosp-lleno]").classList.toggle("hidden", !hospedajeLleno() || esTitulado());

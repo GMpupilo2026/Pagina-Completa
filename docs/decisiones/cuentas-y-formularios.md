@@ -2059,6 +2059,26 @@ cada uno en FIDE.
 personas (una con ID FIDE y torneos, un entrenador, una fila con errores). Se
 rompió a propósito el clásico de la hoja, y saltó.
 
+**El 4/12, las fechas llegaron como «41135».** Un delegado subió la hoja de su grupo
+(15 jugadores) y las 15 filas dijeron «la fecha de nacimiento «41135» no
+se entiende»; sin la fecha, el U14 quedaba apagado, el B era lo único posible
+y la página lo marcaba sola: las tarjetas decían «B + Blitz» a niños del U14.
+Tres arreglos:
+
+- `js/reporte-excel.js` leía mal las etiquetas: con los atributos
+  codiciosos, un `<xf …/>` seguido de un `<xf …><alignment/></xf>` (lo normal
+  en un `styles.xml` de Excel) se tomaba como UNA etiqueta abierta hasta el
+  `</xf>` del vecino. Los estilos quedaban corridos y la celda de fecha no se
+  reconocía como fecha: llegaba el número de serie. La misma falla unía una
+  celda vacía `<c …/>` con la siguiente. Los atributos van perezosos.
+- `MetroPlantilla.fecha()` acepta además el número de serie (cinco cifras) por
+  si una hoja llega sin el formato de fecha.
+- El clásico se marca solo **únicamente si se sabe cuándo nació**: sin la
+  fecha, el U14 está apagado por falta del dato, no porque no le toque.
+
+`verificar-metropolitano-plantilla.js` (sin navegador) arma un .xlsx con
+estilos mezclados y una celda vacía con estilo; sin el arreglo fallan 6 de 8.
+
 #### Dónde se queda la gente (29/11/2026)
 
 Pedido del dueño: contar en qué paso se abandona el formulario, sin datos
