@@ -806,6 +806,13 @@ crazyhouse, cartas, duelo y niebla) y la base aceptaba esas cinco
   entiende, cae en la posición inicial y enseñaría una partida que nadie
   juega. Las tres lo dicen en la tarjeta en vez de dejar un hueco, y ninguna
   escucha su sala por Realtime.
+- **Pero al profesor (y a quien administra) Niebla y A ciegas sí se le
+  dibujan** (`tapadaParaMi()` en `torneo.js`), salvo que juegue esa misma
+  partida: lo pidió el dueño para seguir a sus alumnos durante la ronda, y es
+  lo mismo que ya hacían `niebla.js` y `variante.js` con su `isTeacher`. Lo que
+  se tapa es para el que JUEGA; qué salas llegan lo sigue decidiendo la RLS.
+  Esas salas sí escuchan Realtime para el profesor. Abrazos sigue tapada para
+  todos: ahí falla el dibujo, no quién mira.
 - **`variante.html` dejó de cerrarle la puerta a quien mira**: tenía el mismo
   `if (!myColor && !isTeacher)` que se les quitó a las otras páginas de
   partida (ver «Las partidas de un torneo se pueden VER»), y desde que los

@@ -43,7 +43,9 @@ const ANA   = { id: "u-ana",   full_name: "Ana Rojas",  email: "ana@x.cr",   rol
 const BRUNO = { id: "u-bruno", full_name: "Bruno Mena", email: "bruno@x.cr", role: "alumno", is_admin: false };
 const CARLA = { id: "u-carla", full_name: "Carla Soto", email: "carla@x.cr", role: "alumno", is_admin: false };
 const DIEGO = { id: "u-diego", full_name: "Diego Paz",  email: "diego@x.cr", role: "alumno", is_admin: false };
-const PERFILES = [ANA, BRUNO, CARLA, DIEGO];
+// El profesor no se inscribe en estos torneos: está para mirar a sus alumnos.
+const PROFE = { id: "u-profe", full_name: "Oscar Angulo", email: "profe@x.cr", role: "profesor", is_admin: false };
+const PERFILES = [ANA, BRUNO, CARLA, DIEGO, PROFE];
 
 /* Posiciones distintas de la inicial a propósito: un tablero que se equivoque
    de columna cae en la inicial y hay que poder distinguirlo. */
@@ -340,6 +342,40 @@ async function pruebaLoQueNoSeDibuja(browser) {
     /niebla/i.test(await a.page.$eval("#rounds-container", (e) => e.innerText)));
   await a.ctx.close();
 
+  /* A ciegas en curso: tapada para los alumnos, que pueden estar jugando con
+     esta página al lado; el profesor sí la ve, para seguir a sus alumnos (igual
+     que ya lo dejaba entrar variante.html). Y si el profesor juega ESA partida,
+     se le tapa como a cualquiera. */
+  const salaCiegas = (white, black) => Object.assign(salaCartas("r2", white, black, FEN_TABLERO_2),
+    { variant: "ciegas", cartas_state: null, fen: FEN_TABLERO_2 });
+  const ciegas = datosTorneo({
+    variant: "ciegas",
+    pairings: [PAIRINGS_NORMALES[0], PAIRINGS_NORMALES[1]],
+    salas: [salaCiegas("u-bruno", "u-carla")],
+  });
+  const ca = await abrir(browser, "/torneo.html?id=t1", ciegas, "u-ana");
+  igual("A ciegas en curso: a un alumno no se le dibuja la posición",
+    await ca.page.$$eval("#rounds-container [data-tablero-sala]", (e) => e.length), 0);
+  ok("y se le dice por qué", /a ciegas/i.test(await ca.page.$eval("#rounds-container", (e) => e.innerText)));
+  await ca.ctx.close();
+
+  const cp = await abrir(browser, "/torneo.html?id=t1", ciegas, "u-profe");
+  igualTablero("al profesor sí se le dibuja la partida a ciegas, con su posición",
+    await cp.page.evaluate(LEER_TABLERO, '[data-tablero-sala="r2"]'), piezasDeFen(FEN_TABLERO_2));
+  ok("y sin el aviso de «se ve al terminar»",
+    !/se ve al terminar/i.test(await cp.page.$eval("#rounds-container", (e) => e.innerText)));
+  await cp.ctx.close();
+
+  const ciegasDelProfe = datosTorneo({
+    variant: "ciegas",
+    pairings: [Object.assign({}, PAIRINGS_NORMALES[1], { white_id: "u-profe" })],
+    salas: [salaCiegas("u-profe", "u-carla")],
+  });
+  const cj = await abrir(browser, "/torneo.html?id=t1", ciegasDelProfe, "u-profe");
+  igual("si el profesor juega esa partida a ciegas, a él también se le tapa",
+    await cj.page.$$eval("#rounds-container [data-tablero-sala]", (e) => e.length), 0);
+  await cj.ctx.close();
+
   // Una ronda ya terminada no pinta tableros: no hay nada en vivo que seguir.
   const terminada = datosTorneo({
     estadoRonda: "finished",
@@ -454,6 +490,48 @@ async function pruebaLasDosPuertasQueSiguenCerradas(browser) {
   await c.ctx.close();
 }
 
+// ======================== 5. el profesor abre en grande lo que la ronda le tapa
+async function pruebaProfesorEnGrande(browser) {
+  console.log("\n▶ el profesor abre en grande la partida a ciegas o en niebla de sus alumnos");
+  const base = { status: "playing", result: null, moves: [], fen: FEN_TABLERO_2, initial_seconds: 600,
+    increment_seconds: 0, white_time_left: 600, black_time_left: 600, white_ready: true, black_ready: true,
+    clock_updated_at: null, created_by: "u-profe", variant_state: null };
+  const LEER = () => ({
+    error: !document.getElementById("error-state").classList.contains("hidden"),
+    texto: document.getElementById("error-text").textContent,
+    casillas: document.querySelectorAll("#board [data-square]").length,
+    // Lo que de verdad se ve: piezas pintadas y visibles, no la clase.
+    piezasVisibles: [...document.querySelectorAll("#board [data-square]")].filter((c) => {
+      const pieza = c.querySelector("svg, .piece, span");
+      return ((c.textContent || "").trim() || pieza) && (pieza ? pieza.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : c.checkVisibility());
+    }).length,
+  });
+
+  /* Se espera a que la página termine: o el tablero o el aviso. La primera vez
+     que se pide variante.html (sin caché) tarda más que la espera fija de
+     abrir(), y la prueba fallaba en falso. */
+  const LISTA = () => document.querySelectorAll("#board [data-square]").length === 64
+    || !document.getElementById("error-state").classList.contains("hidden");
+
+  for (const [pagina, variante] of [["variante.html", "ciegas"], ["niebla.html", "niebla"]]) {
+    const datos = { tablas: { game_rooms: [Object.assign({ id: "r2", variant: variante, white_id: "u-bruno", black_id: "u-carla" }, base)], profiles: PERFILES } };
+    const p = await abrir(browser, "/" + pagina + "?room=r2", datos, "u-profe");
+    await p.page.waitForFunction(LISTA, null, { timeout: 15000 }).catch(() => {});
+    const r = await p.page.evaluate(LEER);
+    igual(variante + ": la página carga sin errores de JavaScript", p.errores.length, 0); if (p.errores.length) console.log(p.errores);
+    ok(variante + ": al profesor no se le cierra la puerta", r.error === false, r);
+    igual(variante + ": se dibuja el tablero entero", r.casillas, 64);
+    igual(variante + ": y se ven las 32 piezas de la posición", r.piezasVisibles, 32);
+    igual(variante + ": mirar no escribe nada en la base", await p.page.evaluate(ESCRITURAS_DE_JUEGO), 0);
+    await p.ctx.close();
+
+    const a = await abrir(browser, "/" + pagina + "?room=r2", datos, "u-ana");
+    await a.page.waitForFunction(LISTA, null, { timeout: 15000 }).catch(() => {});
+    ok(variante + ": a una alumna que no juega sí se le cierra", (await a.page.evaluate(LEER)).error === true);
+    await a.ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
@@ -461,6 +539,7 @@ async function pruebaLasDosPuertasQueSiguenCerradas(browser) {
     await pruebaLoQueNoSeDibuja(browser);
     await pruebaEspectadorEnCartas(browser);
     await pruebaLasDosPuertasQueSiguenCerradas(browser);
+    await pruebaProfesorEnGrande(browser);
   } finally {
     await browser.close();
   }
