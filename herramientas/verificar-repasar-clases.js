@@ -72,7 +72,8 @@ const texto = (page, sel) => page.evaluate((s) => { const e = document.querySele
   {
     const src = require("./lib/codigo-de-pagina").leerCodigo("sesion.html");
     const inserts = src.split('sb.from("saved_games").insert(').slice(1).map((t) => t.slice(0, 400));
-    igual("los tres inserts de saved_games llevan `datos`", inserts.map((t) => /datos: datosDeLaClase\(/.test(t)), [true, true, true]);
+    // Guardar PGN, al cerrar, «Jugar desde aquí» y la partida que reemplaza «Aplicar posición».
+    igual("los cuatro inserts de saved_games llevan `datos`", inserts.map((t) => /datos: datosDeLaClase\(/.test(t)), [true, true, true, true]);
     const cerrar = src.slice(src.indexOf("async function cerrarClaseDesdeAqui"));
     igual("al cerrar, la partida se guarda ANTES de marcar la clase cerrada",
       cerrar.indexOf("guardarLaClaseAlCerrar(") > 0 && cerrar.indexOf("guardarLaClaseAlCerrar(") < cerrar.indexOf("ended_at: new Date()"), "true");
