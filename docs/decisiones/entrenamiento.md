@@ -5232,6 +5232,44 @@ Lo enlaza la portada, al lado de la muestra.
 - No tiene versión impresa: un documento que sale del sitio llevaría la marca
   de agua; si hace falta, se agrega con `js/marca-agua.js`.
 
+#### En la Academia: el profe ve qué le tocó a cada uno
+
+El dueño lo pidió después: «que el profe pueda ver qué le tocó a cada
+estudiante». El test público no tiene cuenta, así que hay una segunda página,
+`entreno/campeon.html`, con el mismo código (`js/estilo-campeon.js` mira si
+la página tiene `#gate`): pide sesión y al terminar guarda la fila.
+
+| Pieza | Qué hace |
+|---|---|
+| `public.estilo_campeon` | una fila por vez que lo hace: `alumno_id`, `version`, `respuestas` (un índice 0-3 por pregunta), `created_at` |
+| `entreno/campeon.html` | la página de la Academia, en el panel al lado de «Tu estilo de juego» |
+| `js/estilo-campeon-clase.js` | Informes, tema «🏆 Campeón mundial de cada uno» |
+
+- **Se guardan las respuestas, no el campeón** («Lo que se deriva de otras
+  filas no se guarda»): el campeón, el estilo y la afinidad los calcula
+  Informes con `EstiloCampeones.resultado`. Por eso `EstiloCampeones.VERSION`:
+  **si cambian las preguntas, sus pesos o un perfil, sube**, y una fila de otra
+  versión no se vuelve a etiquetar con la regla nueva: Informes dice que lo
+  hizo con una versión anterior y que lo repita.
+- **La RLS es la de `estilo_pruebas`**: la escribe el alumno y solo para sí;
+  la ven él, quien le da clase (`alumnos_de()`, el conjunto armado una vez),
+  quien lo supervisa y administración; no se cambia (sin `update`) y solo el
+  alumno borra las suyas; la hora la pone un trigger. Comprobado en SQL
+  impersonando (función temporal que deshace lo que hizo): el alumno ve la
+  suya y no escribe por otro, su profe la ve y no la borra, otra persona no la
+  ve, y una `created_at` mandada de 2000 queda con la hora de la base.
+- **Informes**: la última de cada alumno del filtro, de mil en mil y de a 100
+  alumnos; arriba cuántos salieron con cada campeón («En la clase»), la tabla
+  (alumno, estilo, campeón con sus años y los dos siguientes, afinidad, fecha
+  en hora de Costa Rica) y abajo quién no lo hizo. Lo comprueba
+  `verificar-informes.js` con un doble: vale la última de Ana y no la vieja
+  (rompiendo el orden, salta), la versión vieja de Bruno no se etiqueta, nadie
+  de fuera de la lista se cuela.
+- `verificar-estilo-campeon.js` abre la página de la Academia con un doble:
+  sin sesión va al login; con sesión guarda UNA fila con solo `alumno_id`,
+  `version` y `respuestas` (agregarle el campeón lo hace saltar) y lo dice; si
+  la base no la acepta, dice que quedó solo en la pantalla.
+
 ## Finales contra la máquina con las posiciones de las clases
 
 `entreno/finales.html?banco=clases` juega las posiciones que el profe armó en

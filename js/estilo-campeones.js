@@ -33,7 +33,7 @@
  * las campeonas de estilo más conocido (no todas: de algunas hay poco escrito
  * sobre su juego, y un perfil inventado sería peor que ninguno).
  *
- *   EstiloCampeones.PREGUNTAS, .EJES, .CAMPEONES
+ *   EstiloCampeones.VERSION, .PREGUNTAS, .EJES, .CAMPEONES
  *   EstiloCampeones.medir(respuestas)   → { ejes: {eje: -1..1}, lista }
  *       respuestas: un índice de respuesta (0..3) por pregunta, en orden
  *   EstiloCampeones.parecidos(perfil)   → campeones de más a menos parecido,
@@ -46,6 +46,11 @@
  */
 (function (raiz) {
   "use strict";
+
+  /* Sube si cambian las preguntas, sus pesos o un perfil: las filas
+   * guardadas en public.estilo_campeon llevan su versión, y una vieja no se
+   * vuelve a leer con la regla nueva (como el diagnóstico). */
+  const VERSION = 1;
 
   const EJES = {
     ataque:   { nombre: "Ataque al rey",       mas: "Atacar al rey",                 menos: "Maniobrar con calma" },
@@ -435,7 +440,7 @@
     };
   }
 
-  const api = { EJES, LISTA, PREGUNTAS, CAMPEONES, MAXIMOS, medir, parecidos, estilo, resultado };
+  const api = { VERSION, EJES, LISTA, PREGUNTAS, CAMPEONES, MAXIMOS, medir, parecidos, estilo, resultado };
   raiz.EstiloCampeones = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

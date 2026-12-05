@@ -1,8 +1,16 @@
-/* ===== Ajedrez Integral — La página «¿Qué campeón mundial juega como tú?» (estilo-campeon.html) =====
+/* ===== Ajedrez Integral — «¿Qué campeón mundial juega como tú?» (estilo-campeon.html y entreno/campeon.html) =====
  *
  * Pinta el test de js/estilo-campeones.js: treinta preguntas de a una, con
  * «volver a la anterior», y al final el estilo, el campeón o la campeona más
- * parecidos y los cinco temas. No guarda nada ni manda nada a ninguna parte.
+ * parecidos y los cinco temas.
+ *
+ * Dos páginas, un solo código:
+ *   - estilo-campeon.html, pública: no guarda nada ni manda nada a ninguna
+ *     parte (no carga el cliente de la base).
+ *   - entreno/campeon.html, en la Academia (la que tiene #gate): pide sesión
+ *     y al terminar guarda las respuestas en public.estilo_campeon, para que
+ *     el profe vea en Informes qué le tocó a cada uno. Si no se pudo guardar,
+ *     lo dice: el resultado igual queda en pantalla.
  *
  * Se contesta con el ratón o escribiendo la letra (A a D) o el número en el
  * cuadro de comandos del Modo Adaptado. Cada barra del resultado lleva su
@@ -17,6 +25,8 @@
   const C = window.EstiloCampeones;
   const LETRAS = ["A", "B", "C", "D"];
   let k = 0, respuestas = [], comandos = null;
+  const ACADEMIA = !!$("gate");
+  let usuario = null;
 
   function irA(vista, foco) {
     ["intro-view", "pregunta-view", "resultado-view"].forEach((id) => $(id).classList.toggle("hidden", id !== vista));
@@ -172,12 +182,33 @@
     for (const c of otros) caja2.appendChild(tarjetaCampeon(c, false));
 
     irA("resultado-view", $("r-titulo"));
+    if (ACADEMIA) guardar(respuestas.slice());
     anunciar(`Listo. Tu estilo: ${r.estilo.nombre}. ${r.estilo.resumen} Te pareces a ${r.campeon.nombre}, con ${r.campeon.afinidad} por ciento de afinidad.`);
+  }
+
+  async function guardar(lista) {
+    const aviso = $("r-guardado");
+    if (!usuario || !window.sb) { if (aviso) aviso.textContent = "No se pudo guardar en tu cuenta; el resultado quedó solo en esta pantalla."; return; }
+    if (aviso) aviso.textContent = "Guardando el resultado…";
+    const { error } = await sb.from("estilo_campeon").insert({ alumno_id: usuario, version: C.VERSION, respuestas: lista });
+    if (aviso) aviso.textContent = error
+      ? "No se pudo guardar en tu cuenta; el resultado quedó solo en esta pantalla."
+      : "Resultado guardado en tu cuenta: tu profe también lo ve.";
+  }
+
+  async function entrar() {
+    let sesion = null;
+    try { const { data } = await sb.auth.getSession(); sesion = data && data.session; } catch (e) { sesion = null; }
+    if (!sesion) { window.location.href = "../login.html?next=" + encodeURIComponent("entreno/campeon.html"); return; }
+    usuario = sesion.user.id;
+    $("gate").classList.add("hidden");
+    $("app").classList.remove("hidden");
   }
 
   $("start-btn").addEventListener("click", empezar);
   $("back-btn").addEventListener("click", volver);
   $("repeat-btn").addEventListener("click", () => irA("intro-view", $("intro-titulo")));
+  if (ACADEMIA) entrar();
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

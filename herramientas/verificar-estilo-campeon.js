@@ -18,13 +18,20 @@
  *      de comandos), «volver» funciona, y el resultado muestra el estilo, el
  *      campeón y los cinco temas con su texto escrito. No manda nada afuera.
  *      La portada enlaza el test.
+ *   6. EN LA ACADEMIA (entreno/campeon.html, con un doble de Supabase en
+ *      js/supabase-client.js): sin sesión, al login; con sesión, al terminar
+ *      guarda UNA fila en estilo_campeon con su id, la versión y las 30
+ *      respuestas (no el campeón: se calcula), y lo dice; si la base no la
+ *      acepta, dice que quedó solo en pantalla. El panel la ofrece al lado de
+ *      «Tu estilo de juego» (lo cuida verificar-panel.js) y el profe la ve en
+ *      Informes (verificar-informes.js).
  *
  * Uso:  node herramientas/verificar-todo.js estilo-campeon
  */
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium } = require("./lib/playwright-con-sesion");
 const C = require("../js/estilo-campeones.js");
 
 const BASE = process.env.BASE_URL || "http://localhost:8777";
@@ -175,6 +182,76 @@ ok("la página no carga el cliente de la base", !/supabase/i.test(html));
   ok("la vista de las preguntas ya no se ve", !r.pregunta);
   ok("ningún error de la página", errores.length === 0, errores.join(" | "));
   ok("no manda nada a otro servidor", afuera.length === 0, afuera.join(" | "));
+
+  console.log("\n=== 6. En la Academia ===");
+  async function academia(o) {
+    const c = await browser.newContext({ serviceWorkers: "block" });
+    const doble = `(function () {
+      var O = ${JSON.stringify(o)};
+      window.__escrituras = [];
+      function tabla(nombre) {
+        var api = {
+          select: function () { return api; }, eq: function () { return api; }, order: function () { return api; },
+          range: function () { return api; }, in: function () { return api; }, update: function () { return api; },
+          maybeSingle: function () { return Promise.resolve({ data: null, error: null }); },
+          insert: function (fila) {
+            window.__escrituras.push({ tabla: nombre, fila: fila });
+            return Promise.resolve({ data: null, error: O.falla && nombre === "estilo_campeon" ? { message: "no" } : null });
+          },
+          then: function (ok, mal) { return Promise.resolve({ data: [], error: null }).then(ok, mal); },
+        };
+        return api;
+      }
+      window.sb = {
+        auth: {
+          getSession: function () { return Promise.resolve({ data: { session: O.yo ? { user: { id: O.yo }, access_token: "x" } : null } }); },
+          getUser: function () { return Promise.resolve({ data: { user: O.yo ? { id: O.yo } : null } }); },
+          onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
+        },
+        from: tabla,
+        rpc: function () { return Promise.resolve({ data: null, error: null }); },
+        channel: function () { var ch = { on: function () { return ch; }, subscribe: function () { return ch; } }; return ch; },
+        removeChannel: function () {},
+      };
+    })();`;
+    await c.route("**/js/supabase-client.js", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: doble }));
+    const pg = await c.newPage();
+    const errs = [];
+    pg.on("pageerror", (e) => errs.push(String(e)));
+    await pg.goto(BASE + "/entreno/campeon.html");
+    return { c, pg, errs };
+  }
+  {
+    const { c, pg } = await academia({ yo: null });
+    await pg.waitForURL(/login\.html/, { timeout: 10000 }).catch(() => {});
+    ok("sin sesión, al login (y vuelve al test)", /login\.html\?next=entreno%2Fcampeon\.html/.test(pg.url()), pg.url());
+    await c.close();
+  }
+  for (const falla of [false, true]) {
+    const { c, pg, errs } = await academia({ yo: "alumna-1", falla });
+    await pg.waitForFunction(() => !document.getElementById("app").classList.contains("hidden"), null, { timeout: 10000 });
+    await pg.click("#start-btn");
+    for (let i = 0; i < 30; i++) {
+      await pg.waitForFunction((n) => document.getElementById("q-counter").textContent === "Pregunta " + n + " de 30", i + 1);
+      await pg.click('#q-options [data-respuesta="' + atrevida(C.PREGUNTAS[i]) + '"]');
+    }
+    await pg.waitForFunction(() => /guardado|No se pudo/.test(document.getElementById("r-guardado").textContent), null, { timeout: 10000 });
+    const r = await pg.evaluate(() => ({ esc: window.__escrituras.filter((e) => e.tabla === "estilo_campeon"), aviso: document.getElementById("r-guardado").textContent,
+      titulo: document.getElementById("r-titulo").textContent }));
+    if (!falla) {
+      ok("guarda UNA fila: su id, la versión y las 30 respuestas (no el campeón)",
+        r.esc.length === 1 && JSON.stringify(Object.keys(r.esc[0].fila).sort()) === JSON.stringify(["alumno_id", "respuestas", "version"])
+        && r.esc[0].fila.alumno_id === "alumna-1" && r.esc[0].fila.version === C.VERSION
+        && JSON.stringify(r.esc[0].fila.respuestas) === JSON.stringify(C.PREGUNTAS.map(atrevida)), JSON.stringify(r.esc));
+      ok("y lo dice: «tu profe también lo ve»", /tu profe también lo ve/.test(r.aviso), r.aviso);
+      ok("el resultado es el mismo que en la página pública", r.titulo === "Tu estilo: Atacante", r.titulo);
+      ok("ningún error en la página de la Academia", errs.length === 0, errs.join(" | "));
+    } else {
+      ok("si la base no la acepta, dice que quedó solo en pantalla", /quedó solo en esta pantalla/.test(r.aviso), r.aviso);
+    }
+    await c.close();
+  }
+
   await browser.close();
   console.log(fallos ? `\n✗ ${fallos} fallo(s)` : "\n✓ Todo bien");
   process.exit(fallos ? 1 : 0);
