@@ -62,6 +62,18 @@ una cuenta de 1 alumno es la de siempre: no hay dos mecanismos.
 
 - **A mano**: «Apagar ahora» en la ficha de la cuenta (`apagada`), con
   confirmación. Vale aunque el acceso no se exija.
+- **También desde la ficha de la persona en `admin.html`** (4/12/2026, lo
+  pidió el dueño para quien está pendiente de pago): «Desactivar la cuenta» /
+  «Activar la cuenta» en «Cómo entra» llaman a la MISMA
+  `cuenta_cobro_apagar()`; no hay un segundo candado. Se probó antes bloquear
+  la entrada en Supabase Auth (`ban_duration`) y se descartó: el alumno ni
+  siquiera podía ver cuánto pagar ni subir el comprobante, y la cuenta no se
+  encendía sola al pagar. Si la cuenta se apagó sola, la ficha no ofrece
+  activarla (se arregla registrando el pago); si es de familia, la
+  confirmación avisa que se apagan todos; sin cuenta de cobro, lleva a
+  crearla (`mensualidades.html#nueva`). La lista marca «Desactivada» con el
+  `estado` de `cuentas_cobro_vista`. Lo prueba `verificar-admin.js`
+  («Desactivar y activar por falta de pago»).
 - **Solo**: si quien administra enciende «Apagar solas las cuentas que no
   paguen» (`cobros_ajustes.apagado_auto`), una cuenta vencida se apaga el día
   «activa hasta» + días de gracia (venció el 5, gracia 5: se apaga el 10). No
