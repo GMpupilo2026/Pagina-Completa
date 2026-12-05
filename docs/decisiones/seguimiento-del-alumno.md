@@ -835,9 +835,21 @@ posiciones) y escribe `herramientas/planes/libros.sql` (no se commitea).
   sembrar por la marca « · LB», que no choca con « · AI» ni con « · LC».
 
 **El SQL pesa unos 2 MB**: más de lo que acepta de una vez el `execute_sql`
-del conector de Supabase. Se parte en pedazos de unos 450 KB (cada pedazo con
-planes enteros; el primero lleva el `delete` de la marca) y se aplican en
-orden en el editor de SQL de Supabase.
+del conector de Supabase (y la API de administración, que es la misma). Se
+parte en pedazos de unos 400 KB (cada pedazo con planes enteros; el primero
+lleva el `delete` de la marca) y se aplican en orden.
+
+**Se cargan con el flujo «Planes de los libros»**
+(`.github/workflows/planes-libros.yml`, solo a mano con «Run workflow»): arma
+el SQL, corre `verificar-libros-planes.js` (si falla no carga nada) y
+`herramientas/libros-planes-cargar.js` manda los pedazos por la API de
+administración con el secreto `SUPABASE_ACCESS_TOKEN`, el mismo del despliegue
+de funciones. Va por ahí y no por la página porque la RLS de `planes_clase`
+solo deja escribir al profesor dueño. Al final cuenta los planes y renglones
+del profesor con la marca y falla si no son los que se generaron. Si un pedazo
+falla a la mitad quedan los anteriores; volver a correr el flujo lo deja bien,
+porque el primer pedazo borra todo lo de la marca. Después de cambiar el
+generador, se vuelve a correr el flujo.
 
 Lo revisa `verificar-libros-planes.js` (sin navegador: arma los planes en
 memoria): la regla de `js/posicion-valida.js` sobre cada posición, cada
