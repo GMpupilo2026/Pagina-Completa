@@ -271,6 +271,7 @@ const FILAS_FIDE = [
     // Una «foto» de prueba: un PNG liso de un color que no está en el gafete.
     const FOTO = path.join(require("os").tmpdir(), "metropolitano-foto-prueba.png");
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
+    let fideMudo = false;   // FIDE no contesta (la prueba de la lista nacional)
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
@@ -286,6 +287,8 @@ const FILAS_FIDE = [
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
+        // Con `fideMudo`, FIDE no contesta (502) y la lista nacional sí.
+        if (fideMudo && JSON.parse(r.request().postData()).lista === "fide") return r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }) });
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
       // La licencia de la FCA (fca_licencia_estado, la lista que guarda la base): Sofía y Luis (IM) sin la licencia activa; los demás, con ella.
@@ -1244,6 +1247,20 @@ const FILAS_FIDE = [
     cierto("si no tiene ID FIDE, vuelven a pedirse (la FCA necesita su cédula para tramitarlo)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="nacionalidad"]')
       && !(await exJ.locator("[data-nota-fide-grupo]").isVisible()));
     await ex.p.close();
+
+    // Si FIDE no contesta, se busca en la lista nacional de Costa Rica y se dice (pedido del dueño, 5/12/2026).
+    fideMudo = true;
+    const mu = await abrir(null, "?todo=1");
+    const muT = tarjeta(mu.p, 0);
+    await muT.locator('[data-c="nombre"]').fill("Ana");
+    await muT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await muT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 15000 });
+    cierto("con FIDE callado, el ID FIDE sale de la lista nacional y la tarjeta dice de dónde",
+      mu.anotado.buscado.map((b) => b.lista).join() === "fide,fide,nacional" && /Elegido: WCM Mora Solis, Ana/.test(await muT.locator("[data-elegido]").textContent())
+      && /lista nacional de Costa Rica/.test(await muT.locator("[data-nota-respaldo]").textContent()), mu.anotado.buscado);
+    igual("sin errores con FIDE callado", mu.anotado.errores, []);
+    fideMudo = false;
+    await mu.p.close();
 
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");

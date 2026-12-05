@@ -16,11 +16,14 @@
 const almacen = new Map();
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => almacen.set(k, String(v)) };
-let mudas = new Set(), urls = [], respuestaOtra = null;
-globalThis.fetch = async (url) => {
+let mudas = new Set(), urls = [], listas = [], respuestaOtra = null, nacional = [];
+globalThis.fetch = async (url, op) => {
   urls.push(url);
+  const lista = JSON.parse(op.body).lista;
+  listas.push(lista);
   const region = (String(url).match(/forceFunctionRegion=([a-z0-9-]+)/) || [])[1];
   const cuerpo = respuestaOtra ? respuestaOtra
+    : lista === "nacional" ? { ok: true, lista, filas: nacional, total: nacional.length + 40 }
     : mudas.has(region) ? { ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }
     : { ok: true, filas: [{ fideId: "6400000", nombre: "Mora Solis, Ana" }], region };
   return { json: async () => cuerpo };
@@ -52,6 +55,22 @@ const regiones = () => urls.map((u) => (u.match(/forceFunctionRegion=([a-z0-9-]+
   mudas = new Set(); respuestaOtra = { ok: false, error: "Hiciste muchas búsquedas seguidas." }; urls = [];
   r = await E.buscarEnLista("fide", "Mora");
   igual("un error que no es de FIDE no se reintenta en otra región", [r.error, urls.length], ["Hiciste muchas búsquedas seguidas.", 1]);
+
+  /* Si FIDE no contesta, la inscripción busca en la lista nacional de Costa Rica
+     (buscarFide; pedido del dueño, 5/12/2026). */
+  console.log("Si FIDE no contesta, la lista nacional");
+  respuestaOtra = null; mudas = new Set(["us-west-2", "eu-central-2", "ap-southeast-1", "us-west-1"]);
+  nacional = [{ fideId: "6505600", nombre: "Bonilla Rodriguez, Andres", fed: "CRC", estandar: 2002, nacimiento: null }];
+  urls = []; listas = [];
+  r = await E.buscarFide("Rodriguez, Andres");
+  igual("prueba FIDE en dos regiones (no en las cuatro: que no espere tanto) y luego la lista nacional", listas, ["fide", "fide", "nacional"]);
+  igual("y lo encontrado dice que salió de la lista nacional, con su ID FIDE", [r.ok, r.respaldo, r.filas[0].fideId, r.hayMas], [true, "nacional", "6505600", true]);
+  nacional = []; listas = [];
+  r = await E.buscarFide("Nadie Nunca");
+  igual("si en la lista nacional no aparece, vuelve el aviso de FIDE", [r.ok, /FIDE no contestó/.test(r.error), r.respaldo], [false, true, undefined]);
+  mudas = new Set(); listas = [];
+  r = await E.buscarFide("Mora");
+  igual("con FIDE contestando, ni se pregunta a la lista nacional", [r.ok, r.respaldo, listas], [true, undefined, ["fide"]]);
 
   console.log(fallas ? "\n" + fallas + " falla(s)." : "\nTodo bien.");
   process.exit(fallas ? 1 : 0);

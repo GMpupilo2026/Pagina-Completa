@@ -769,13 +769,22 @@
     /* Busca en FIDE. `desdeNombre`: la buscó escribir el nombre y los
        apellidos (no el buscador); si hay UNA sola persona se carga sola, y lo
        encontrado se enseña debajo de los nombres. */
+    // Debajo del estado, de dónde salió lo encontrado cuando FIDE no contestó.
+    function notaRespaldo(est, si) {
+      let n = est.nextElementSibling && est.nextElementSibling.matches("[data-nota-respaldo]") ? est.nextElementSibling : null;
+      if (!si) { if (n) n.remove(); return; }
+      if (!n) { n = document.createElement("p"); n.setAttribute("data-nota-respaldo", ""); n.className = "text-xs text-brand-600 dark:text-brand-300"; est.after(n); }
+      n.textContent = "FIDE no contestó: esto sale de la lista nacional de Costa Rica (ajedrezcostarica.com), con el mismo ID FIDE y su Elo FIDE.";
+    }
     async function buscar(t, desdeNombre) {
       const mio = ++turno;
       let r = cacheFide.get(t.toLowerCase());
-      if (!r) { r = await window.PareoEloNacional.buscarEnLista("fide", t); if (r && r.ok) cacheFide.set(t.toLowerCase(), r); }
+      // Si FIDE no contesta, la lista nacional de Costa Rica (PareoEloNacional.buscarFide); eso no se guarda, para volver a probar FIDE.
+      if (!r) { r = await window.PareoEloNacional.buscarFide(t); if (r && r.ok && !r.respaldo) cacheFide.set(t.toLowerCase(), r); }
       if (mio !== turno) return;
       const lista = q(desdeNombre ? "[data-resultados-nombre]" : "[data-resultados]"), est = q(desdeNombre ? "[data-estado-nombre]" : "[data-estado-fide]");
       lista.textContent = "";
+      notaRespaldo(est, r && r.ok && r.respaldo);
       if (desdeNombre) q("[data-caja-nombre-fide]").classList.remove("hidden");
       if (!r || !r.ok) { est.textContent = (r && r.error) || "No se pudo buscar en FIDE. Revisa la conexión e intenta de nuevo."; return; }
       if (desdeNombre && r.filas.length === 1) { elegir(r.filas[0], true); return; }

@@ -4929,6 +4929,36 @@ romperse callado el día que FIDE la bloquee, así que:
   `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
   `REGIONES_FIDE`.
 
+#### Si FIDE no contesta, la lista nacional
+
+Pedido del dueño (5/12/2026): que quien no sabe el ID FIDE lo pueda buscar
+fácil. La inscripción del Metropolitano ya lo busca sola al escribir el nombre
+y los apellidos; lo que fallaba era FIDE. Para el día que no conteste desde
+ninguna región:
+
+- `PareoEloNacional.buscarFide(q)` (`js/pareo/elo-nacional.js`) prueba FIDE en
+  **dos** regiones (no en las cuatro: con 8 s cada una, el delegado esperaría
+  medio minuto) y, si calla, busca lo mismo en **la lista nacional de Costa
+  Rica** (`lista: "nacional"`, ajedrezcostarica.com, por la misma función).
+  Esa lista trae el mismo ID FIDE, el título, el sexo y el Elo FIDE estándar,
+  rápido y blitz de cada jugador de aquí, y busca por «Apellidos, Nombre» o por
+  el número (comprobado el 5/12/2026). No trae el año de nacimiento.
+- Lo encontrado así viene con `respaldo: "nacional"`: la tarjeta lo dice
+  debajo del estado (`[data-nota-respaldo]`) y **no se guarda en la memoria**
+  de búsquedas, para que la próxima vuelva a probar FIDE. Si en la lista
+  nacional tampoco aparece, vuelve el aviso de FIDE (quien viene de otro país
+  no está en ella).
+- **No se usó `elo_nacional_activos`** (la copia de la base): está cerrada a
+  quien tiene la herramienta de proyección de los JDN y trae la edad de cada
+  jugador, menores incluidos; abrirla a cualquiera para esto mostraría más de
+  lo que hace falta. La lista pública ya pasaba por `pareo-listas-elo`.
+- **Pareo Integral no lo usa**: ahí «la lista de FIDE» tiene que ser la de FIDE.
+- `verificar-fide-regiones.js` lo prueba sin navegador (dos regiones y luego la
+  nacional, la marca `respaldo`, el aviso de FIDE si la nacional no trae a
+  nadie, y que con FIDE contestando ni se le pregunta); quitar el respaldo lo
+  hace fallar. `verificar-metropolitano.js` busca con FIDE callado y lee la
+  nota de la tarjeta.
+
 ### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
 
 El 22/11/2026 el dueño pidió dos cosas para los pareos: «poder elegir Elo

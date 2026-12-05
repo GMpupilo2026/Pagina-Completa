@@ -33,10 +33,10 @@ window.PareoEloNacional = (function () {
      titulo, fed, sexo, nacimiento, club, nacional, estandar, rapido, blitz }],
      total, hayMas, periodo } o { ok: false, error }. Las tres listas de FIDE
      vienen en la misma fila: quien llama elige cuál usa. Nunca lanza. */
-  async function buscarEnLista(lista, q) {
+  async function buscarEnLista(lista, q, maxRegiones) {
     // Primero la región que contestó la última vez; si FIDE no contesta ahí, la siguiente.
     const guardada = leerRegion();
-    const orden = REGIONES_FIDE.includes(guardada) ? [guardada, ...REGIONES_FIDE.filter((r) => r !== guardada)] : REGIONES_FIDE;
+    const orden = (REGIONES_FIDE.includes(guardada) ? [guardada, ...REGIONES_FIDE.filter((r) => r !== guardada)] : REGIONES_FIDE).slice(0, maxRegiones || REGIONES_FIDE.length);
     let r;
     for (const region of orden) {
       r = await pedir("pareo-listas-elo?forceFunctionRegion=" + region, { lista: lista, q: q });
@@ -44,6 +44,24 @@ window.PareoEloNacional = (function () {
       if (!callado(r)) return r;   // otro error (el freno, lo escrito): no lo arregla otra región
     }
     return r;
+  }
+
+  /* Buscar a una persona en FIDE para una inscripción, con respaldo: si FIDE no
+     contesta (en dos regiones, para no dejar esperando más de ~16 s), se busca
+     en la lista nacional de Costa Rica (ajedrezcostarica.com), que trae el mismo
+     ID FIDE y el Elo FIDE de cada jugador de aquí, por nombre («Apellidos,
+     Nombre») o por el número. Lo encontrado así viene con `respaldo: "nacional"`
+     y sin año de nacimiento: quien llama dice de dónde salió. Si tampoco ahí
+     aparece nadie, vuelve el error de FIDE. NO es para Pareo Integral, donde
+     «la lista de FIDE» tiene que ser la de FIDE (pedido del dueño, 5/12/2026;
+     ver «Si FIDE no contesta, la lista nacional» en
+     docs/decisiones/juegos-y-torneos.md). */
+  async function buscarFide(q) {
+    const r = await buscarEnLista("fide", q, 2);
+    if ((r && r.ok) || !callado(r)) return r;
+    const n = await buscarEnLista("nacional", q, 2);
+    if (!n || !n.ok || !n.filas || !n.filas.length) return r;
+    return Object.assign({}, n, { respaldo: "nacional", hayMas: n.hayMas || (n.total != null && n.total > n.filas.length) });
   }
 
   /* ratings.fide.com NO le contesta a la Edge Function desde algunas regiones:
@@ -108,7 +126,7 @@ window.PareoEloNacional = (function () {
     return x.activo ? "✓ Licencia FCA al día" + carne : "⚠ Licencia FCA no activa" + carne + ": según la lista de la Federación, la anualidad no está pagada.";
   }
 
-  return { buscar: buscar, buscarEnLista: buscarEnLista, licencias: licencias, textoLicencia: textoLicencia };
+  return { buscar: buscar, buscarEnLista: buscarEnLista, buscarFide: buscarFide, licencias: licencias, textoLicencia: textoLicencia };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
