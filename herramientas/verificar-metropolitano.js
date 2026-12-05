@@ -415,7 +415,7 @@ const FILAS_FIDE = [
     cierto("sin aceptar que la habitación es compartida no avanza", /habitación es compartida/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_compartir"]').check();
     cierto("con hospedaje se ven sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama", await t1.locator("[data-caja-condiciones]").isVisible()
-      && /10:30 p\.m\./.test(await t1.locator("[data-condiciones-texto]").textContent()) && /cancha/.test(await t1.locator("[data-condiciones-texto]").textContent())
+      && /10:30 p\. ?m\./.test(await t1.locator("[data-condiciones-texto]").textContent()) && /cancha/.test(await t1.locator("[data-condiciones-texto]").textContent())
       && /Debes traer tu propia ropa de cama/.test(await t1.locator("[data-condiciones-texto]").textContent()));
     await p.click("#revisar");
     cierto("sin aceptar las condiciones del hospedaje no avanza", /condiciones del hospedaje/.test(await p.textContent("#msg")), await p.textContent("#msg"));
@@ -1821,7 +1821,7 @@ const FILAS_FIDE = [
     await i1.pg.click("#ficha-hospedaje a");
     await i1.pg.waitForFunction(() => { const d = document.getElementById("hospedaje"); return d && d.open; });
     cierto("la ficha «Hospedaje en el Estadio Nacional» abre sus condiciones: la puerta a las 10:30 p.m., la cancha y la ropa de cama",
-      /La puerta se cierra a las 10:30 p\.m\./.test(await i1.pg.textContent("#hospedaje")) && /No se entra a la cancha/.test(await i1.pg.textContent("#hospedaje"))
+      /La puerta se cerrará a las 10:30 p\. m\./.test(await i1.pg.textContent("#hospedaje")) && /ingresar a la cancha/.test(await i1.pg.textContent("#hospedaje"))
       && /Debes traer tu propia ropa de cama/.test(await i1.pg.textContent("#hospedaje")) && /GM, IM y WGM/.test(await i1.pg.textContent("#hospedaje")));
     await i1.pg.keyboard.press("Escape");
     await i1.pg.click("#ficha-alimentacion a");
