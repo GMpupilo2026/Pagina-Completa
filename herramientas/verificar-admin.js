@@ -160,12 +160,10 @@ window.__consultas = [];
     ],
     /* Las cuentas de cobro (la ficha las apaga y enciende): Ana al día; la
        familia de los alumnos 8 y 9 apagada a mano; el 10 apagado solo, por
-       no pagar (apagada false, estado apagado), que no se enciende a mano. */
-    cuentas_cobro_vista: [
-      { id: "cc-7", nombre: "Ana Ramírez", apagada: false, estado: "al_dia", alumnos: ["u-7"] },
-      { id: "cc-89", nombre: "Familia Ocho", apagada: true, estado: "apagado", alumnos: ["u-8", "u-9"] },
-      { id: "cc-10", nombre: "Alumno 10", apagada: false, estado: "apagado", alumnos: ["u-10"] },
-    ],
+       no pagar (apagada false, estado apagado), que no se enciende a mano.
+       Solo las trae la prueba que las pide (window.__cuentasCobro): en las
+       demás, «Lo urgente» contaría cuentas apagadas que no esperan. */
+    cuentas_cobro_vista: window.__cuentasCobro || [],
     // Un recibo por revisar y entregar, uno ya entregado: solo el primero cuenta.
     recibos: [{ id: "r-1", estado: "emitido", entrega: null }, { id: "r-2", estado: "emitido", entrega: "mano" }],
   };
@@ -184,7 +182,7 @@ window.__consultas = [];
     window.__consultas.push(anotado);
     let filas2 = (filas || []).slice(), unica = false, cabeza = false;
     const b = {
-      select(_c, op) { if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
+      select(_c, op) { anotado.cols = _c; if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
       conCabeza(op) { if (op && op.head) { cabeza = true; anotado.head = true; } return b; },
       eq(col, val) { anotado.eq[col] = val; filas2 = filas2.filter((r) => String(r[col]) === String(val)); return b; },
       gt(col, val) { anotado.eq[col + ">"] = val; filas2 = filas2.filter((r) => String(r[col]) > String(val)); return b; },
@@ -623,7 +621,10 @@ async function pruebaUrgente(browser) {
 
   // Se cuenta en la base, no bajándose la lista.
   // Los cobros (cuentas vencidas o apagadas y comprobantes por confirmar) son los de mensualidades.html.
-  const consultas = await page.evaluate(() => window.__consultas.filter((c) => ["solicitudes_academia", "cuentas_cobro_vista", "pagos_reportados", "respuestas_satisfaccion"].includes(c.tabla)).map((c) => c.tabla + (c.head ? ":head" : ":LISTA")));
+  const consultas = await page.evaluate(() => window.__consultas.filter((c) => ["solicitudes_academia", "cuentas_cobro_vista", "pagos_reportados", "respuestas_satisfaccion"].includes(c.tabla)
+    // La ficha de cada persona lee la cuenta de cobro de cada alumno (para
+    // «Desactivar la cuenta»): esa lista no es un conteo de «Lo urgente».
+    && !(c.tabla === "cuentas_cobro_vista" && /alumnos/.test(c.cols || ""))).map((c) => c.tabla + (c.head ? ":head" : ":LISTA")));
   igual("solicitudes, cobros y satisfacción se cuentan con head", consultas.sort(), ["cuentas_cobro_vista:head", "pagos_reportados:head", "respuestas_satisfaccion:head", "solicitudes_academia:head"]);
   igual("«este mes» arranca el primero del mes", /-01$/.test((await page.evaluate(() => window.__satisfaccion)).p_desde), true);
 
@@ -1686,19 +1687,31 @@ async function pruebaFichaDePersona(browser) {
    se arregla encendiéndola: se arregla registrando el pago). */
 async function pruebaDesactivarPorPago(browser) {
   console.log("\n=== Desactivar y activar por falta de pago ===");
-  const { page, ctx, errores } = await abrir(browser, "/admin.html", ADMIN, { viewport: { width: 1280, height: 900 } });
+  const cuentas = [
+    { id: "cc-7", nombre: "Ana Ramírez", apagada: false, estado: "al_dia", alumnos: ["u-7"] },
+    { id: "cc-89", nombre: "Familia Ocho", apagada: true, estado: "apagado", alumnos: ["u-8", "u-9"] },
+    { id: "cc-10", nombre: "Alumno 10", apagada: false, estado: "apagado", alumnos: ["u-10"] },
+  ];
+  const { page, ctx, errores } = await abrir(browser, "/admin.html", ADMIN, { viewport: { width: 1280, height: 900 } },
+    { antes: "window.__cuentasCobro = " + JSON.stringify(cuentas) + "; ", perfiles: cuentasDeMentira(), parejas: parejasDeMentira() });
   await page.goto(BASE + "/admin.html", { waitUntil: "networkidle" });
   await page.waitForSelector("#app:not(.hidden)", { timeout: 20000 });
   await page.evaluate(contestarAvisos);
   const textoFicha = () => page.locator("#ficha-cuerpo").innerText();
   const botones = () => page.evaluate(() => Array.from(document.querySelectorAll("#ficha-cuerpo button")).map((b) => b.textContent).filter((t) => /ctivar la cuenta/.test(t)));
   const abrirDe = async (buscar, nombre) => {
+    if (await page.evaluate(() => document.getElementById("ficha-persona").checkVisibility())) {
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.getElementById("ficha-persona").checkVisibility(), { timeout: 5000 });
+    }
     await page.fill("#user-search", buscar);
     await page.locator('#users-body .persona-abrir[aria-label="Abrir la ficha de ' + nombre + '"]').click();
     await page.waitForFunction((n) => document.getElementById("ficha-titulo").textContent === n, nombre, { timeout: 5000 });
   };
 
   await page.fill("#user-search", "Alumno 8");
+  igual("la lista de cuentas de cobro se pide de mil en mil (range)",
+    await page.evaluate(() => window.__consultas.filter((c) => c.tabla === "cuentas_cobro_vista" && /alumnos/.test(c.cols || "")).every((c) => !!c.range)), true);
   const fila8 = page.locator('#users-body tr[data-persona="u-8"]');
   await fila8.waitFor({ timeout: 10000 });
   igual("en la lista, la cuenta apagada dice «Desactivada»", /Desactivada/.test(await fila8.innerText()), true);
