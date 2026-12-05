@@ -137,8 +137,78 @@ function jugar(volcanes, jugadas) {
   ok(e.moveText("Rf9") === null, "y lo que no es jugada no mueve nada");
 }
 {
-  const lista = Variantes.Volcanes.sorteo();
-  ok(lista.length === 16 && new Set(lista).size === 16 && lista.every((s) => /^[a-h][3-6]$/.test(s)), "el sorteo da 16 casillas distintas del medio del tablero", lista);
+  const s = Variantes.Volcanes.sorteo(), g = s.volcanes;
+  ok(g.length >= 4 && g.every((x) => x.length === 4 && new Set(x).size === 4 && x.every((c) => /^[a-h][3-6]$/.test(c))),
+    "el sorteo da erupciones de 4 casillas distintas del medio del tablero", g);
+  ok(g.every((x, k) => !x.some((c) => g[(k + 1) % g.length].includes(c))), "dos erupciones seguidas (también la última y la primera) no comparten casilla", g);
+  ok(s.lava.length === g.length && s.lava.every((n) => n === 2 || n === 4), "cada erupción deja lava 2 o 4 medias jugadas (1 o 2 turnos de cada uno)", s.lava);
+  ok(new Set(Array.from({ length: 30 }, () => Variantes.Volcanes.sorteo().lava.join())).size > 1, "y la lava sale al azar, no siempre igual");
+}
+
+console.log("\n=== Volcanes: 4 a la vez y lava ===");
+const DIEZ = ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "g8f6", "d2d3", "f8c5", "b1c3", "d7d6"];
+function jugarLava(estado, jugadas) {
+  const e = Variantes.crear("volcanes");
+  e.configurar(estado);
+  let r = null;
+  for (const j of jugadas) {
+    r = e.move({ from: j.slice(0, 2), to: j.slice(2, 4), promotion: j[4] });
+    if (!r) throw new Error("jugada ilegal en la prueba: " + j);
+  }
+  return { e, r };
+}
+{
+  const e = Variantes.crear("volcanes");
+  e.configurar({ volcanes: [["e4", "c4", "f3", "a5"], ["d5", "h6", "b3", "g4"]], lava: [2, 4] });
+  for (const j of DIEZ.slice(0, 6)) e.move({ from: j.slice(0, 2), to: j.slice(2) });
+  const p = e.proximo();
+  ok(p.anunciado && p.casillas.join() === "e4,c4,f3,a5", "se anuncian los 4 volcanes juntos", p);
+  ok(["e4", "c4", "f3", "a5"].every((c) => e.marca(c) && e.marca(c).emoji === "🌋"), "y las 4 casillas se marcan con 🌋");
+}
+{
+  const { e, r } = jugarLava({ volcanes: [["e4", "c4", "f3", "a5"], ["d5", "h6", "b3", "g4"]], lava: [2, 4] }, DIEZ);
+  ok(r.erupcion && r.erupcion.casillas.length === 4, "en la jugada 10 hacen erupción los 4", r.erupcion);
+  ok(!e.game.get("e4") && !e.game.get("c4") && !e.game.get("f3"), "y se llevan todas las piezas que estaban ahí (peón, alfil y caballo)", e.game.fen());
+  ok(r.san === "d6 🌋e4×P,c4×A,f3×C,a5", "la planilla anota una erupción con sus 4 casillas", r.san);
+  const l = e.lavaActiva();
+  ok(l && l.casillas.length === 4 && l.faltan === 2, "queda lava en las 4 casillas, por 2 medias jugadas", l);
+  ok(e.marca("e4") && e.marca("e4").emoji === "🔥" && /no se puede poner ninguna pieza/.test(e.marca("e4").texto), "la casilla con lava lo dice escrito", e.marca("e4"));
+  ok(!e.movesFrom("c3").some((m) => m.to === "e4") && e.move({ from: "c3", to: "e4" }) === null, "a la lava no se puede ir: ni la ofrece el tablero ni la acepta el motor");
+  ok(e.moveText("Cxe4") === null && e.moveText("Ce4") === null, "tampoco escribiéndola");
+  ok(e.movesFrom("c3").some((m) => m.to === "d5"), "el resto de las casillas sí");
+  e.move({ from: "a2", to: "a3" });
+  ok(e.lavaActiva() && e.lavaActiva().faltan === 1 && !e.movesFrom("c6").some((m) => m.to === "a5"), "a la jugada siguiente la lava sigue (le toca al otro)");
+  e.move({ from: "a7", to: "a6" });
+  ok(!e.lavaActiva() && e.movesFrom("c3").some((m) => m.to === "e4"), "con 2 medias jugadas, la lava se enfría y la casilla se vuelve a usar");
+}
+{
+  const { e } = jugarLava({ volcanes: [["e4", "c4", "f3", "a5"]], lava: [4] }, DIEZ.concat(["a2a3", "a7a6"]));
+  ok(e.lavaActiva() && e.lavaActiva().faltan === 2 && !e.movesFrom("c3").some((m) => m.to === "e4"), "con lava de 4 medias jugadas, a las 2 todavía no se puede pisar");
+  e.move({ from: "h2", to: "h3" }); e.move({ from: "h7", to: "h6" });
+  ok(!e.lavaActiva() && e.movesFrom("c3").some((m) => m.to === "e4"), "y a las 4 ya sí");
+}
+{
+  // Ta1+ y la única salida del rey (g2) es lava: mate, aunque chess.js no lo sepa.
+  const mate = (lava) => {
+    const e = Variantes.crear("volcanes");
+    e.configurar({ volcanes: [["g2", "c4", "d4", "e4"]], lava: [lava] });
+    e.load("2k5/r7/8/8/8/8/5P1P/7K b - - 0 5");
+    return e.move({ from: "a7", to: "a1" });
+  };
+  const r = mate(2);
+  ok(r.gameOver && r.result === "black" && /#$/.test(r.san), "un rey en jaque cuya única salida es la lava está mateado", r);
+  const sin = mate(0);
+  ok(!sin.gameOver && /\+$/.test(sin.san), "sin lava, la misma jugada es solo jaque", sin);
+}
+{
+  const { r } = jugarLava({ volcanes: [["e1", "e8", "c4", "d4"]], lava: [2] }, ["e2e4", "e7e5", "h2h3", "h7h6", "a2a3", "a7a6", "b2b3", "b7b6", "g2g3", "g7g6"]);
+  ok(r.gameOver && r.result === "draw" && r.erupcion.rey === "volcan", "si caen los dos reyes en volcanes, tablas", r);
+}
+{
+  const e = Variantes.crear("volcanes");
+  e.configurar({ volcanes: ["e4", "d5"] });
+  for (const j of DIEZ) e.move({ from: j.slice(0, 2), to: j.slice(2) });
+  ok(!e.lavaActiva() && e.movesFrom("c3").some((m) => m.to === "e4") && e.marca("e4").emoji === "💥", "una partida de antes (casillas sueltas) sigue con su regla: un volcán y sin lava");
 }
 
 console.log(fallos ? `\n${fallos} fallo(s).` : "\nTodo bien.");
