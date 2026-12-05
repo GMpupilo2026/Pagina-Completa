@@ -79,16 +79,33 @@ window.__llamadas = [];
   function tabla(nombre) {
     const anotado = { tabla: nombre, eq: {}, update: null, delete: false };
     window.__llamadas.push(anotado);
-    let filas = nombre === "profiles" ? PERFILES.slice() : [];
+    // OPTS.tablas: filas de otras tablas (examen_items, examen_respuestas).
+    let filas = nombre === "profiles" ? PERFILES.slice() : ((OPTS.tablas || {})[nombre] || []).map((r) => JSON.parse(JSON.stringify(r)));
     let unica = false;
+    // Las columnas pedidas, como PostgREST: «alias:col->>clave» saca una
+    // clave de un jsonb (como texto). Se aplica al final: los filtros van
+    // sobre las columnas de verdad.
+    let columnas = null;
+    const proyectar = (r) => {
+      if (!columnas) return r;
+      const o = {};
+      columnas.forEach((c) => {
+        const m = /^(?:([A-Za-z0-9_]+):)?([A-Za-z0-9_]+)(?:->>([A-Za-z0-9_]+))?$/.exec(c.trim());
+        if (!m) return;
+        const v = m[3] ? (r[m[2]] && r[m[2]][m[3]] != null ? String(r[m[2]][m[3]]) : null) : r[m[2]];
+        o[m[1] || m[3] || m[2]] = v;
+      });
+      return o;
+    };
     const b = {
-      select() { return b; },
+      select(cols) { if (typeof cols === "string" && cols.trim() !== "*") columnas = cols.split(","); return b; },
       eq(c, v) { anotado.eq[c] = v; filas = filas.filter((r) => String(r[c]) === String(v)); return b; },
+      in(c, vs) { anotado.in = { c, vs }; filas = filas.filter((r) => (vs || []).map(String).includes(String(r[c]))); return b; },
       order() { return b; },
       // La página pide de mil en mil (traerTodo): el doble corta igual que PostgREST.
       range(desde, hasta) { filas = filas.slice(desde, hasta + 1); return b; },
       single() { unica = true; return b; },
-      then(res) { res({ data: unica ? (filas[0] || null) : filas, error: null }); },
+      then(res) { const f = filas.map(proyectar); res({ data: unica ? (f[0] || null) : f, error: null }); },
       update(c) { anotado.update = c; return { eq(k, v) { anotado.updateEq = { k, v }; return Promise.resolve({ data: null, error: null }); } }; },
       delete() { anotado.delete = true; return { eq() { return Promise.resolve({ data: null, error: null }); } }; },
     };
@@ -1107,6 +1124,77 @@ async function main() {
       `el congelado que espera no va primero: ${JSON.stringify(v.orden)}`);
     ok(v.arriba >= 0 && v.arriba < 200, `con #puestos la lista no queda a la vista (arriba a ${v.arriba} px)`);
     ok(v.foco === "puestos", `con #puestos el foco no va al título de la lista: ${v.foco}`);
+    await ctx.close();
+  }
+
+
+  // ---------- La fuerza en Elo de «Mide tu fuerza» ----------
+  // Un examen de «Mide tu fuerza» da la fuerza con la tabla del libro, de
+  // lo que acertó y la dificultad de cada posición (en la clave). Se ve en
+  // la tarjeta, en el informe y en «Ver el grupo», con la jugada de cada uno.
+  {
+    const F = require("../js/mtf-fuerza.js");
+    const libro = (() => { const c = { window: {} }; require("vm").runInNewContext(fs.readFileSync(path.join(RAIZ, "material/mide-tu-fuerza/banco.js"), "utf8"), c); return c.window; })();
+    const delTest = libro.MIDE_TU_FUERZA_ITEMS.filter((it) => it.test === 40).sort((a, b) => a.n - b.n);
+    const creado = "2026-12-04T15:00:00+00:00";
+    const fila = (id, alumno, estado) => ({ id, titulo: "Examen de Mide tu fuerza 1, test 40", alumno_nombre: alumno, preguntas: 8, minutos: 50,
+      estado, vence_at: new Date(Date.now() + 86400000).toISOString(), nota: estado === "entregado" ? 4.1 : null, salidas: 0, created_at: creado });
+    const lista = [fila("mx-ana", "Ana Rojas", "entregado"), fila("mx-beto", "Beto Mora", "entregado"), fila("mx-caro", "Caro Solís", "asignado"),
+      Object.assign(fila("otro", "Ana Rojas", "entregado"), { titulo: "Otro examen", created_at: "2026-12-01T10:00:00+00:00" })];
+    const items = [], respuestas = [];
+    ["mx-ana", "mx-beto", "mx-caro"].forEach((ex) => delTest.forEach((it, i) => items.push({
+      id: ex + "-" + i, examen_id: ex, orden: i, banco: "mide-tu-fuerza", item_id: it.id,
+      visible: { fen: it.fen, enunciado: "x" }, clave: { jugadas: [it.solucion], elo: it.elo } })));
+    // Ana resuelve las 3 primeras y falla la 4.ª con otra jugada legal; Beto,
+    // ninguna; lo demás, sin contestar.
+    const { Chess } = require("chess.js");
+    const otra = (it) => new Chess(it.fen).moves({ verbose: true }).find((m) => !(m.from === it.solucion.from && m.to === it.solucion.to));
+    delTest.slice(0, 3).forEach((it, i) => respuestas.push({ id: "r" + i, item_id: "mx-ana-" + i, examen_id: "mx-ana", correcta: true, respuesta: it.solucion }));
+    respuestas.push({ id: "r3", item_id: "mx-ana-3", examen_id: "mx-ana", correcta: false, respuesta: { from: otra(delTest[3]).from, to: otra(delTest[3]).to } });
+    respuestas.push({ id: "r9", item_id: "mx-beto-0", examen_id: "mx-beto", correcta: false, respuesta: { from: otra(delTest[0]).from, to: otra(delTest[0]).to } });
+    const fAna = F.fuerza(delTest.map((it, i) => ({ elo: it.elo, buena: i < 3 })));
+    const fBeto = F.fuerza(delTest.map((it) => ({ elo: it.elo, buena: false })));
+    const informe = { id: "mx-ana", titulo: "Examen de Mide tu fuerza 1, test 40", alumno: "Ana Rojas", alumno_id: "u-ana", estado: "entregado", motivo_cierre: "tiempo",
+      nota: 4.1, puntos: 9, puntos_posibles: 22, respondidas: 4, total_items: 8, salidas: 0, segundos_fuera: 0, areas: [],
+      preguntas: delTest.map((it, i) => ({ orden: i, area: "Desviación", peso: 3, tipo: "jugada", enunciado: "Desviación.", respondida: i < 4, correcta: i < 3,
+        puntos: i < 3 ? 3 : 0, segundos: 20, respuesta: i < 3 ? it.solucion : i === 3 ? { from: otra(it).from, to: otra(it).to } : null,
+        clave: { jugadas: [it.solucion], elo: it.elo }, explica: "La solución." })) };
+    const ctx = await contexto(navegador, clienteFalso(PROFE, EXAMEN, { lista, informe, tablas: { examen_items: items, examen_respuestas: respuestas } }));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/examenes.html#puestos`, { waitUntil: "networkidle" });
+    await p.waitForFunction(() => document.querySelectorAll("#puestos-lista > div").length === 4, null, { timeout: 10000 }).catch(() => {});
+    const elos = await p.$$eval("#puestos-lista > div", (ds) => ds.map((d) => [d.querySelector("p").textContent, (d.querySelector(".mtf-elo") || {}).textContent || "", !!d.querySelector(".grupo-btn")]));
+    const de = (alumno, titulo) => elos.filter((e) => e[0] === titulo)[["Ana Rojas", "Beto Mora", "Caro Solís"].indexOf(alumno)] || [];
+    ok(de("Ana Rojas", "Examen de Mide tu fuerza 1, test 40")[1] === F.textoCorto(fAna), `la tarjeta de Ana no dice su fuerza (${F.textoCorto(fAna)}): ${JSON.stringify(elos)}`);
+    ok(de("Beto Mora", "Examen de Mide tu fuerza 1, test 40")[1] === F.textoCorto(fBeto), `la tarjeta de Beto no dice ${F.textoCorto(fBeto)}: ${JSON.stringify(elos)}`);
+    ok(elos.filter((e) => e[0] === "Otro examen").every((e) => e[1] === "" && !e[2]), `un examen que no es de «Mide tu fuerza» trae Elo o «Ver el grupo»: ${JSON.stringify(elos)}`);
+    ok(elos.filter((e) => e[2]).length === 2, `«Ver el grupo» no está en las dos tarjetas entregadas del test: ${JSON.stringify(elos)}`);
+
+    // El grupo: los tres del test, con la jugada de cada uno en notación del libro.
+    await p.locator("#puestos-lista > div").filter({ hasText: "Beto Mora" }).getByRole("button", { name: "Ver el grupo" }).click();
+    await p.waitForFunction(() => document.getElementById("dlg-informe").open, null, { timeout: 5000 });
+    const g = await p.evaluate(() => ({
+      titulo: document.getElementById("inf-titulo").textContent,
+      filas: [...document.querySelectorAll("#inf-cuerpo tbody tr")].map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, " ").trim())),
+      casa: document.getElementById("inf-encargado").checkVisibility(),
+    }));
+    ok(g.titulo === "Examen de Mide tu fuerza 1, test 40 — el grupo", `el título del grupo es «${g.titulo}»`);
+    ok(g.filas.map((f) => f[0]).join() === "Ana Rojas,Beto Mora,Caro Solís", `el grupo no son los tres, por fuerza: ${JSON.stringify(g.filas.map((f) => f[0]))}`);
+    const ana = g.filas[0] || [];
+    ok(ana[1] === "✅ " + delTest[0].primera + " , buena" || ana[1] === "✅ " + delTest[0].primera + ", buena", `la jugada de Ana en la 1 no es la del libro escrita como en el libro: «${ana[1]}»`);
+    ok(/^❌ /.test(ana[4] || "") && /mala$/.test(ana[4] || "") && /sin contestar/.test(ana[5] || ""), `la 4 y la 5 de Ana no dicen mala y sin contestar: ${JSON.stringify(ana)}`);
+    ok(ana.slice(-3).join("|") === `15/40|4.10|${F.textoCorto(fAna).replace(/^Elo /, "")}`, `los puntos, la nota y el Elo de Ana: ${JSON.stringify(ana.slice(-3))}`);
+    ok((g.filas[2] || [])[1] === "Sin empezar", `a Caro no se le dice que no empezó: ${JSON.stringify(g.filas[2])}`);
+    ok(!g.casa, "en el grupo se ofrece «Mandarlo a la casa», que es de un alumno");
+    await p.click("#inf-cerrar");
+
+    // El informe de Ana: su fuerza y la jugada que hizo.
+    await p.locator("#puestos-lista > div").filter({ hasText: "Ana Rojas" }).filter({ hasText: "test 40" }).getByRole("button", { name: "Ver informe" }).click();
+    await p.waitForFunction(() => document.getElementById("dlg-informe").open, null, { timeout: 5000 });
+    const inf = await p.textContent("#inf-cuerpo");
+    ok(inf.includes("Fuerza estimada: " + F.textoCorto(fAna)) && inf.includes("15 de 40 puntos del libro"), `el informe no dice la fuerza: ${inf.slice(0, 300)}`);
+    ok(inf.includes("jugó " + delTest[0].primera), `el informe no dice la jugada que hizo (${delTest[0].primera})`);
+    ok(await p.isVisible("#inf-encargado"), "en el informe de un alumno desaparece «Mandarlo a la casa»");
     await ctx.close();
   }
 

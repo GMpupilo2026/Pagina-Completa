@@ -1183,6 +1183,66 @@ archivo, y protección (`herramientas/lib/pdf-armar.js`). **Se deja
 imprimir**: es un cuaderno de trabajo. Vive en `material/mide-tu-fuerza/`,
 detrás del candado del worker, y se comparte desde `admin.html#materiales`.
 
+### La fuerza en Elo de «Mide tu fuerza»
+
+**Un test hecho en la plataforma da la fuerza en Elo con la tabla del libro**,
+en Exámenes y en la clase en vivo. Lo pidió el dueño del repo el 04/12/2026
+(«pasa la nota a Elo con la tabla del libro»; «que lo pueda aplicar en clase,
+todas las preguntas, registre las respuestas y las notas y el elo final»).
+
+- **Una sola copia de la cuenta: `js/mtf-fuerza.js`.** Antes vivía solo en
+  `herramientas/mide-tu-fuerza-pdf.js`; ahora el generador del PDF usa el
+  mismo módulo, para que el libro y la plataforma nunca den números
+  distintos (el HTML accesible regenerado salió idéntico).
+- **La regla es la del libro**: cada posición se resuelve, para una fuerza R,
+  con probabilidad 1 / (1 + 10^((elo − R)/400)) y vale 5 puntos; las fuerzas
+  van de 200 a 2800 de cien en cien, entran las que esperan entre el 5 % y el
+  95 % de los puntos, y cada una corresponde desde los puntos esperados en el
+  punto medio con la de abajo. La primera es «R o menos» y la última «R o
+  más». **Lo único que cambia es el conjunto de posiciones**: el libro trae la
+  tabla de cada nivel y la del libro entero; la plataforma arma la de las
+  posiciones que se hicieron, que es como el libro arma las suyas.
+- **Los puntos son sin el ajuste del tiempo** (como dice el libro) y **5 o 0
+  por posición**: la plataforma no corrige la línea, así que no hay 3 ni 1.
+  Lo que no contestó vale 0, como una en blanco en el libro.
+- **El margen va al lado, al 95 %** (dos veces el error de la estimación). Con
+  una sola vez, un test de 8 daba ± 130, casi los «unos 100» que el libro dice
+  para un nivel de 120: parecía que 8 posiciones medían casi tan bien como 120.
+  Al 95 % da unos ± 250 con un test y unos ± 70 con un nivel entero.
+- **En Exámenes, la dificultad va en la clave** (`clave.elo`), que el alumno
+  no lee: en `visible` le diría cuáles son las difíciles. Antes de este cambio
+  no había ningún examen de «Mide tu fuerza» en producción (la fuente entró el
+  mismo día), así que no hizo falta leer los viejos de otra forma. **El Elo no
+  se guarda: se calcula** de lo guardado (las respuestas y la clave, que son el
+  acta), como manda la regla de lo derivado. Sin migración: quien dio el
+  examen ya lee `examen_items` y `examen_respuestas` por la RLS, y
+  `examen_informe()` ya le da la clave.
+  - La tarjeta de cada examen entregado dice «Elo 1300 (± 250)» debajo de la
+    nota, y el informe, «Fuerza estimada…» con los puntos del libro y la
+    jugada que hizo en cada pregunta.
+  - **«Ver el grupo»**: los que recibieron ese examen a la vez (mismo título y
+    mismo `created_at`, porque `crear_examen()` los inserta en una sola
+    transacción), en una tabla con la jugada de cada uno en cada posición
+    (✅ ❌ ⬜, con su palabra para el lector de pantalla), los puntos, la nota y
+    el Elo, ordenados por fuerza. Es lo que se mira al terminar una clase en la
+    que todos lo hicieron cada uno en su computadora. Se imprime con el mismo
+    botón del informe; «Mandarlo a la casa» se esconde (es de un alumno).
+  - **El alumno no ve su Elo**: su informe no trae la clave. Queda para otra
+    vez, igual que llevarlo al informe que se manda a la casa
+    (`informe-examen`, que arma su propio HTML).
+- **Las jugadas se ven como en el libro** (Txf5), con
+  `ComandosTablero.jugadaParaMostrar()`, la regla de todo el sitio: dichas para
+  quien no ve. `examenes.html` carga `js/comandos-tablero.js` por eso.
+
+**Al tocarlo, correr `node herramientas/verificar-todo.js
+mide-tu-fuerza-examen examenes clase-ronda`.** El primero comprueba, en las 40
+tablas de los diez volúmenes (cada nivel y el libro entero), que los puntos de
+cada renglón dan la fuerza de ese renglón, sin huecos ni cruces, y que el
+generador del PDF usa el módulo y no una copia (se rompió a propósito leyendo
+mal el borde del renglón y escribiendo un `acierto()` en el generador: saltaron
+los dos). Encontró además que `Number(null)` es 0: una posición sin dificultad
+contaba como de Elo 0.
+
 ### «Mide tu fuerza» en Exámenes
 
 **Para que los alumnos lo contesten en la plataforma, el libro es una fuente
@@ -1221,9 +1281,9 @@ soluciones detrás de cada test.
   el banco a quien no lo tiene, así que la pregunta a la base es solo para no
   ofrecer lo que no va a llegar.
 - **Lo que NO trae** de lo que tiene el libro: los puntos parciales
-  (5, 3, 1, 0 por la línea) ni la tabla de fuerza en Elo. El examen califica
-  bien o mal la primera jugada y da su nota de 0 a 10. Pasar la nota a Elo con
-  la tabla del libro queda pendiente.
+  (5, 3, 1, 0 por la línea). El examen califica bien o mal la primera jugada
+  y da su nota de 0 a 10, y además la fuerza en Elo con la tabla del libro
+  (abajo, «La fuerza en Elo de "Mide tu fuerza"»).
 - **La explicación ya no le llega al alumno** (migración
   `examen_para_alumno_sin_explica`): `examen_para_alumno()` mandaba
   `visible` entero, y la explicación —con «La solución: …» en las 4170

@@ -14,7 +14,12 @@
  *   - elegir un test da sus 8 posiciones en el orden del libro y el tiempo del
  *     libro (30, 40 o 50 minutos según el nivel); elegir un nivel da sus 120;
  *   - un volumen que no se cargó no se ofrece, y dos volúmenes no se pisan
- *     (los diez usan el mismo nombre global).
+ *     (los diez usan el mismo nombre global);
+ *   - la fuerza en Elo (js/mtf-fuerza.js) es la tabla del libro: el
+ *     generador del PDF usa ese mismo módulo (no una copia), y en cada tabla
+ *     de cada volumen —cada nivel y el libro entero— los puntos de cada
+ *     renglón dan la fuerza de ese renglón; la dificultad de cada posición va
+ *     en la clave, no a la vista del alumno.
  *
  *   node herramientas/verificar-mide-tu-fuerza-examen.js
  */
@@ -105,6 +110,10 @@ const datos = VOLS.map(leer);
         ok(q.visible.explica.includes(it.linea), `${p}: la explicación no trae la línea del libro`);
         // La clave: la jugada del libro, legal, y cualquier mate.
         const j = q.clave.jugadas || [];
+        // Y su dificultad, para la fuerza con la tabla del libro (en la
+        // clave: el alumno no la lee).
+        ok(q.clave.elo === it.elo && Number.isFinite(it.elo), `${p}: la clave no trae el elo ${it.elo} de la posición`);
+        ok(!("elo" in q.visible), `${p}: el elo va a la vista del alumno`);
         ok(j.length >= 1 && j[0].from === it.solucion.from && j[0].to === it.solucion.to,
           `${p}: la clave no es la jugada del libro`);
         const g = new Chess(it.fen);
@@ -139,11 +148,38 @@ const datos = VOLS.map(leer);
   ok(/'visible',\s*i\.visible\s*-\s*'explica'/.test(sql),
     `la última examen_para_alumno() (${ultima}) le manda al alumno la explicación, con la solución`);
 
+  // La fuerza con la tabla del libro: una sola copia de la cuenta.
+  const F = require("../js/mtf-fuerza.js");
+  const gen = fs.readFileSync(path.join(RAIZ, "herramientas/mide-tu-fuerza-pdf.js"), "utf8");
+  ok(/require\("\.\.\/js\/mtf-fuerza\.js"\)/.test(gen) && !/function\s+(acierto|esperado)\s*\(/.test(gen),
+    "el generador del libro tiene su propia cuenta de la tabla (tiene que usar js/mtf-fuerza.js)");
+  let renglones = 0;
+  for (const d of datos) {
+    const conjuntos = d.libro.NIVELES.map((nv) => d.items.filter((it) => it.nivel === nv.n)).concat([d.items]);
+    for (const conj of conjuntos) {
+      const elos = conj.map((it) => it.elo);
+      const filas = F.tabla(elos);
+      ok(filas.length >= 3, `volumen ${d.libro.VOLUMEN}: una tabla de ${conj.length} posiciones tiene ${filas.length} renglones`);
+      filas.forEach((f, i) => {
+        renglones++;
+        // Con los puntos justos del renglón (desde y hasta), esa fuerza.
+        for (const pts of [f.desde, f.hasta]) {
+          const buenas = Math.ceil(pts / F.PUNTOS);
+          if (buenas * F.PUNTOS > f.hasta) continue;   // ese tramo no cae en un múltiplo de 5
+          const r = F.fuerza(elos.map((e, k) => ({ elo: e, buena: k < buenas })));
+          ok(r && r.elo === f.r && r.texto === f.fuerza, `volumen ${d.libro.VOLUMEN}: con ${buenas * F.PUNTOS} puntos da ${r && r.texto} y el renglón «${f.rango}» dice ${f.fuerza}`);
+        }
+        if (i > 0) ok(f.desde === filas[i - 1].hasta + 1, `volumen ${d.libro.VOLUMEN}: hay un hueco o un cruce entre «${filas[i - 1].rango}» y «${f.rango}»`);
+      });
+    }
+  }
+  ok(F.fuerza([]) === null && F.fuerza([{ elo: null, buena: true }]) === null, "sin posiciones con dificultad, da una fuerza");
+
   if (fallos.length) {
     console.error("✗ «Mide tu fuerza» en Exámenes:\n  - " + fallos.join("\n  - "));
     process.exit(1);
   }
-  console.log(`✓ «Mide tu fuerza» en Exámenes: ${preguntas} posiciones de ${datos.length} volúmenes pasan a pregunta de jugada con la jugada del libro (y ${conMateExtra} con otro mate que también vale), su tema, su tiempo y nada de la clave a la vista; examen_para_alumno() no manda la explicación.`);
+  console.log(`✓ «Mide tu fuerza» en Exámenes: ${preguntas} posiciones de ${datos.length} volúmenes pasan a pregunta de jugada con la jugada del libro (y ${conMateExtra} con otro mate que también vale), su tema, su tiempo y nada de la clave a la vista; examen_para_alumno() no manda la explicación; la fuerza en Elo es la tabla del libro (${renglones} renglones de ${datos.length * 4} tablas), con la misma cuenta que el PDF.`);
 })().catch((e) => { console.error("✗ " + (e && e.stack || e)); process.exit(1); });
 
 /*! rev bfb5bbb0d2d82f9f */
