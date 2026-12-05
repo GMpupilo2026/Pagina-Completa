@@ -167,6 +167,35 @@ async function volcanes(browser) {
     ok("sin errores", errores.length === 0, errores);
     await ctx.close();
   }
+  // Las partidas de ahora: 4 volcanes a la vez y lava que no se puede pisar.
+  const CUATRO = { volcanes: [["e4", "c4", "f3", "a5"], ["d5", "h6", "b3", "g4"]], lava: [2, 4] };
+  {
+    const datos = { tablas: { profiles: PERFILES, game_rooms: [sala("volcanes", fenTras(ANTES), { variant_state: CUATRO, moves: ANTES })] } };
+    const { ctx, page, errores } = await abrir(browser, "/variante.html?room=r1", datos, "u-ana");
+    const info = await texto(page, "#volcan-info");
+    ok("se anuncian los 4 volcanes, escritos", /Próximos volcanes: e4, c4, f3 y a5/.test(info) && /dentro de 4 jugadas/.test(info), info);
+    const marcadas = await page.evaluate(() => ["e4", "c4", "f3", "a5"].filter((c) => { const s = document.querySelector('#board [data-square="' + c + '"] span.bg-red-700'); return s && s.checkVisibility() && /🌋 4/.test(s.textContent); }));
+    ok("y se ven marcadas las 4 casillas con 🌋 4", marcadas.length === 4, marcadas);
+    ok("sin errores", errores.length === 0, errores);
+    await ctx.close();
+  }
+  {
+    const nueve = ANTES.concat(["d3", "Bc5", "Nc3"]);
+    const datos = { tablas: { profiles: PERFILES, game_rooms: [sala("volcanes", fenTras(nueve), { variant_state: CUATRO, moves: nueve })] } };
+    const { ctx, page, errores } = await abrir(browser, "/variante.html?room=r1", datos, "u-bruno");
+    await escribir(page, "d6");
+    const w = await page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "game_rooms" && e.cambio.fen));
+    const g = w.length ? new Chess(w[0].cambio.fen) : null;
+    ok("la erupción de 4 se lleva todas las piezas que estaban ahí", g && !g.get("e4") && !g.get("c4") && !g.get("f3"), w[0] && w[0].cambio.fen);
+    ok("y la planilla la anota con sus 4 casillas", w[0] && w[0].cambio.moves[w[0].cambio.moves.length - 1] === "d6 🌋e4×P,c4×A,f3×C,a5", w[0] && w[0].cambio.moves);
+    const info = await texto(page, "#volcan-info");
+    ok("arriba se dice qué se llevaron y dónde quedó lava", /Hicieron erupción los volcanes de e4, c4, f3 y a5 y se llevaron un peón en e4, un alfil en c4 y un caballo en f3/.test(info) && /Hay lava en e4, c4, f3 y a5/.test(info), info);
+    const rotulo = await page.getAttribute('#board [data-square="e4"]', "aria-label");
+    const sello = await page.evaluate(() => { const s = document.querySelector('#board [data-square="e4"] span.bg-red-700'); return s && s.checkVisibility() ? s.textContent : null; });
+    ok("la casilla con lava lo dice en su rótulo y se ve con 🔥", /lava/.test(rotulo || "") && /🔥 2/.test(sello || ""), { rotulo, sello });
+    ok("sin errores", errores.length === 0, errores);
+    await ctx.close();
+  }
 }
 
 async function misiones(browser) {

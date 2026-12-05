@@ -55,11 +55,12 @@
             volcanes: {
                 titulo: "🌋 Volcanes",
                 reglas: [
-                    "Ajedrez de toda la vida, con un peligro más: <strong>los volcanes</strong>. Cada 6 jugadas (contando las de los dos), uno hace erupción en una casilla del medio del tablero, y <strong>la pieza que esté ahí se pierde</strong>, sea de quien sea.",
-                    "El volcán se <strong>anuncia 4 jugadas antes</strong>: la casilla se marca en rojo con 🌋 y el número de jugadas que faltan, y arriba del tablero se dice cuál es. Hay tiempo de quitarse… o de llevar al rival hacia ahí.",
-                    "El primero hace erupción al llegar a la jugada 10 (la quinta de cada uno), y después uno cada 6.",
-                    "Si en el volcán está <strong>un rey, ese bando pierde</strong>. Y si la erupción le quita a tu rey la pieza que lo tapaba de un ataque justo después de tu jugada, tu rey queda indefenso y también pierdes: es como dejarlo en jaque.",
-                    "Por lo demás, jaque mate de siempre. En la planilla, «Cf3 🌋d5×A» quiere decir que después de Cf3 hizo erupción el volcán de d5 y se llevó un alfil.",
+                    "Ajedrez de toda la vida, con un peligro más: <strong>los volcanes</strong>. Cada 6 jugadas (contando las de los dos), <strong>4 volcanes hacen erupción a la vez</strong> en casillas del medio del tablero, y <strong>la pieza que esté en cada una se pierde</strong>, sea de quien sea.",
+                    "Los volcanes se <strong>anuncian 4 jugadas antes</strong>: las casillas se marcan en rojo con 🌋 y el número de jugadas que faltan, y arriba del tablero se dice cuáles son. Hay tiempo de quitarse… o de llevar al rival hacia ahí.",
+                    "Después de la erupción <strong>queda lava</strong> (🔥) en esas casillas por 1 o 2 turnos de cada uno, al azar: mientras tanto <strong>ninguna pieza puede ir ahí ni pasar por encima</strong>: la lava tapa el paso como una pieza (la torre no la cruza, el peón no avanza dos por encima) y tampoco se da jaque a través de ella. Solo el caballo la salta, como siempre. Si tu rey está en jaque y su única salida es la lava, es mate.",
+                    "Los primeros hacen erupción al llegar a la jugada 10 (la quinta de cada uno), y después cada 6.",
+                    "Si en un volcán está <strong>un rey, ese bando pierde</strong>. Y si la erupción le quita a tu rey la pieza que lo tapaba de un ataque justo después de tu jugada, tu rey queda indefenso y también pierdes: es como dejarlo en jaque.",
+                    "Por lo demás, jaque mate de siempre. En la planilla, «Cf3 🌋d5×A,e4,c6,f3» quiere decir que después de Cf3 hicieron erupción los volcanes de d5, e4, c6 y f3, y el de d5 se llevó un alfil.",
                 ],
             },
             misiones: {
@@ -77,22 +78,37 @@
 
         // ---- Volcanes ----
         const NOMBRE_LETRA = { R: "el rey", D: "una dama", T: "una torre", A: "un alfil", C: "un caballo", P: "un peón" };
+        const listaY = (xs) => xs.length > 1 ? xs.slice(0, -1).join(", ") + " y " + xs[xs.length - 1] : xs.join("");
+        const enJugadas = (n) => n === 1 ? "después de la próxima jugada" : "dentro de " + n + " jugadas";
         function pintarVolcan() {
             const el = document.getElementById("volcan-info");
             if (!room || room.variant !== "volcanes") { el.hidden = true; return; }
             el.hidden = false;
             const ultima = (room.moves || [])[(room.moves || []).length - 1] || "";
-            const m = ultima.match(/🌋([a-h][1-8])(?:×([RDTACP]))?/);
-            let texto = m ? "💥 Hizo erupción el volcán de " + m[1] + (m[2] ? " y se llevó " + NOMBRE_LETRA[m[2]] + ". " : ", pero la casilla estaba vacía. ") : "";
+            const m = ultima.match(/🌋(\S+)/);
+            const quemadas = m ? m[1].split(",").map((x) => x.match(/^([a-h][1-8])(?:×([RDTACP]))?$/)).filter(Boolean) : [];
+            let texto = "";
+            if (quemadas.length === 1) {
+                const q = quemadas[0];
+                texto = "💥 Hizo erupción el volcán de " + q[1] + (q[2] ? " y se llevó " + NOMBRE_LETRA[q[2]] + ". " : ", pero la casilla estaba vacía. ");
+            } else if (quemadas.length) {
+                const llevo = quemadas.filter((q) => q[2]).map((q) => NOMBRE_LETRA[q[2]] + " en " + q[1]);
+                texto = "💥 Hicieron erupción los volcanes de " + listaY(quemadas.map((q) => q[1])) + (llevo.length ? " y se llevaron " + listaY(llevo) + ". " : ", pero las casillas estaban vacías. ");
+            }
             if (room.status !== "playing") { el.textContent = texto.trim() || "🌋 La partida terminó."; return; }
+            const lava = engine.lavaActiva();
+            if (lava) texto += "🔥 Hay lava en " + listaY(lava.casillas) + ": ninguna pieza puede ir ahí. Se enfría " + enJugadas(lava.faltan) + ". ";
             const p = engine.proximo();
+            const varios = p && p.casillas.length > 1;
             if (p && p.anunciado) {
-                texto += "🌋 Próximo volcán: " + p.casilla + ". Hace erupción " + (p.faltan === 1 ? "después de la próxima jugada" : "dentro de " + p.faltan + " jugadas") + ": la pieza que esté ahí se pierde.";
+                texto += varios
+                    ? "🌋 Próximos volcanes: " + listaY(p.casillas) + ". Hacen erupción " + enJugadas(p.faltan) + ": la pieza que esté en cualquiera de esas casillas se pierde."
+                    : "🌋 Próximo volcán: " + p.casilla + ". Hace erupción " + enJugadas(p.faltan) + ": la pieza que esté ahí se pierde.";
             } else if (p) {
                 const en = p.faltan - Variantes.Volcanes.AVISO;
-                texto += "🌋 El próximo volcán se anuncia " + (en === 1 ? "después de la próxima jugada." : "dentro de " + en + " jugadas.");
+                texto += (varios ? "🌋 Los próximos volcanes se anuncian " : "🌋 El próximo volcán se anuncia ") + (en === 1 ? "después de la próxima jugada." : "dentro de " + en + " jugadas.");
             }
-            el.textContent = texto;
+            el.textContent = texto.trim();
         }
 
         // ---- Misiones secretas ----
@@ -320,7 +336,7 @@
                     const m = window.MisionesSecretas && MisionesSecretas.buscar(fin.mision);
                     resultText = resultText.replace(/\.$/, "") + ", cumpliendo su misión secreta" + (m ? " («" + m.titulo + "»)." : ".");
                 } else if (fin && fin.motivo === "volcan") {
-                    resultText = "El rey cayó en el volcán. " + resultText;
+                    resultText = (room.result === "draw" ? "Los dos reyes cayeron en un volcán. " : "El rey cayó en el volcán. ") + resultText;
                 } else if (fin && fin.motivo === "expuesto") {
                     resultText = "El volcán dejó al rey sin protección. " + resultText;
                 }
