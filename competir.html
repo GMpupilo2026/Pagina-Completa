@@ -127,6 +127,16 @@
                         <select id="reto-tiempo" class="w-full text-sm bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-2 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500"></select>
                     </div>
                 </div>
+                <!-- Partida doble: dos partidas a la vez contra la misma persona,
+                     una con blancas y otra con negras (doble.html). Solo en
+                     ajedrez estándar: con otra modalidad la casilla se esconde.
+                     Ver «Partida doble» en docs/decisiones/juegos-y-torneos.md. -->
+                <div id="reto-doble-caja" class="mb-3">
+                    <label class="flex items-start gap-2 text-sm text-brand-700 dark:text-brand-200 cursor-pointer">
+                        <input type="checkbox" id="reto-doble" class="mt-0.5 h-4 w-4 shrink-0 rounded border-brand-300 focus:ring-2 focus:ring-accent-500">
+                        <span><span aria-hidden="true">♟️♟️ </span><strong>Partida doble</strong>: dos partidas a la vez contra la misma persona, una con blancas y otra con negras.</span>
+                    </label>
+                </div>
                 <div id="en-linea-lista" class="space-y-2"></div>
                 <p id="reto-anuncio" class="sr-only" role="status"></p>
             </div>

@@ -198,8 +198,14 @@ window.JuegosBlind = (function () {
     // (por ejemplo, dos jugadas seguidas del rival con el mismo resultado aparente), el
     // lector de pantalla lo anuncia de nuevo aunque el contenido no haya cambiado.
     let ultimoDicho = { texto: "", en: 0 };
+    /* `prefijo`: lo que va delante de todo lo que se dice. Lo usa la partida
+       doble («Tablero 2: Ana jugó caballo f3»): con dos partidas a la vez, la
+       jugada sola no dice en cuál fue. */
+    const prefijo = opts.prefijo ? String(opts.prefijo) + ": " : "";
     function announce(text) {
+      // Se recuerda sin el prefijo: announceOwnMove compara con la jugada a secas.
       ultimoDicho = { texto: text, en: Date.now() };
+      if (prefijo && text) text = prefijo + text;
       if (typeof BlindNotation !== "undefined") BlindNotation.speak(text);
       if (!moveInputStatusEl) return;
       moveInputStatusEl.textContent = "";
