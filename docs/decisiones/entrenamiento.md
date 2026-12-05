@@ -5288,6 +5288,31 @@ completada». Qué le tocó a cada uno se sigue viendo en Informes.
 `verificar-tareas.js` revisa que el material con `cuentaDesde` lo cuente la
 última migración de la función.
 
+#### El test en la clase en vivo
+
+En `sesion.html`, pestaña Entrenamientos, la tarjeta «🏆 ¿Qué campeón juega
+como tú?», entre las que se abren en una ventana. Es «una vez» como la prueba
+de estilo, pero al revés que ella **está pensado para la clase**: lleva
+`enClase: true` en `js/material-plataforma.js`, y `EntrenosClase.tarjetas`
+deja entrar lo que es una vez solo si tiene `enClase` o un adaptador propio
+(la prueba de estilo sigue entrando solo como «Dilemas de estilo»).
+
+- «🪟 Abrirlo a todos en una ventana» le abre a cada alumno
+  `entreno/campeon.html?en-clase=1` encima de la clase, como cualquier otro
+  entrenamiento; lo contesta solo, y al terminar la página lo guarda en
+  `estilo_campeon` (si el profe se lo había pedido como tarea, la cumple).
+- Debajo, «Qué le tocó a cada uno de los conectados»: lo mismo que Informes
+  (`js/estilo-campeon-clase.js`, cargado recién al abrir la tarjeta, sin su
+  párrafo de explicación: `sinIntro`) con los alumnos de la presencia. Vale la
+  última vez que cada uno lo hizo, con su fecha, así que uno de otro día se
+  ve como tal. «🔄 Actualizar» vuelve a leer para ver a los que van
+  terminando. No toca la base: quién ve qué lo decide la RLS de la tabla.
+- `verificar-clase-entrenamientos.js`: la tarjeta entra y otra cosa «una vez»
+  sin `enClase` no; con el doble, Ana sale con su estilo y su campeón, Beto
+  entre los que faltan, nadie de fuera de la clase, y «Abrirlo a todos» manda
+  el slug `campeon`. Quitando `enClase` del filtro, o la sección de
+  resultados, salta.
+
 ## Finales contra la máquina con las posiciones de las clases
 
 `entreno/finales.html?banco=clases` juega las posiciones que el profe armó en

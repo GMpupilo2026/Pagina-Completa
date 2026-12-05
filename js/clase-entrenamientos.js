@@ -35,7 +35,7 @@ window.EntrenosClase = (function () {
         mates: "♛", "aprende-a-jugar": "⭐", aprender: "🎓", desafios: "🏆", estudio: "📖", aperturas: "📚", "4x4": "🔲",
         visualizacion: "👁️", "precision-posicional": "🎯", finales: "🤖", "finales-clases": "🏫", memoria: "🧠", tipos: "🧩",
         coordenadas: "🧭", practicas: "✍️", sonar: "📡", "batalla-naval": "🚢", concentracion: "🃏",
-        ilumina: "💡", confites: "🍬", estilo: "🎭",
+        ilumina: "💡", confites: "🍬", estilo: "🎭", campeon: "🏆",
     };
     // Cuántos ejercicios se muestran de una vez en una lista (y «Mostrar más»).
     const POR_PAGINA = 30;
@@ -47,9 +47,11 @@ window.EntrenosClase = (function () {
         /* Lo que se hace una sola vez (la prueba de estilo) no se da en clase
            tal cual; si la clase tiene algo propio para hacer con eso (un
            adaptador, con su `etiqueta`), entra con ese nombre: «Dilemas de
-           estilo». */
+           estilo». Lo que se hace una vez pero está pensado para la clase
+           (`enClase`: el test del campeón mundial) entra tal cual, para
+           abrírselo a todos. */
         const adaptador = (h) => adaptadores && adaptadores[h.slug];
-        return (herramientas || []).filter((h) => h && h.slug && !QUEDA_AFUERA.has(h.slug) && !h.noSeElige && (!h.unaVez || adaptador(h)))
+        return (herramientas || []).filter((h) => h && h.slug && !QUEDA_AFUERA.has(h.slug) && !h.noSeElige && (!h.unaVez || h.enClase || adaptador(h)))
             .map((h) => ({ slug: h.slug, label: (adaptador(h) && adaptador(h).etiqueta) || h.label, href: h.href, emoji: EMOJI[h.slug] || "🧩",
                 conLista: !!adaptador(h) }));
     }
@@ -515,8 +517,11 @@ function pintarEntrenos() {
         }
         const p = document.createElement("p");
         p.className = "text-xs text-brand-450 dark:text-brand-350 mt-2";
-        p.textContent = "Este entrenamiento tiene su propio tablero: con «Abrirlo a todos en una ventana», a cada alumno se le abre encima de la clase, como la práctica contra el motor. Cuando termines, «Cerrar la ventana a todos».";
+        p.textContent = t.slug === "campeon"
+            ? "Con «Abrirlo a todos en una ventana», a cada alumno se le abre el test encima de la clase y lo contesta solo, a su ritmo. Al terminar, su resultado se guarda en su cuenta y aparece abajo. Cuando todos terminen, «Cerrar la ventana a todos»."
+            : "Este entrenamiento tiene su propio tablero: con «Abrirlo a todos en una ventana», a cada alumno se le abre encima de la clase, como la práctica contra el motor. Cuando termines, «Cerrar la ventana a todos».";
         body.appendChild(p);
+        if (t.slug === "campeon") pintarCampeonDeLaClase(body);
         return;
     }
     if (!entrenosView.grupo) {
@@ -544,6 +549,47 @@ function pintarEntrenos() {
         console.error(e);
         cargando.textContent = "No se pudo cargar «" + t.label + "». Recarga la página e inténtalo de nuevo.";
     });
+}
+
+/* «¿Qué campeón juega como tú?» en la clase: cada uno lo contesta en su
+   ventana y la página lo guarda al terminar (public.estilo_campeon). Acá el
+   profe ve qué le tocó a cada alumno conectado, con lo mismo que Informes
+   (js/estilo-campeon-clase.js, que se carga recién ahora): la última vez que
+   lo hizo, con su fecha, y quién falta. Quién ve qué lo decide la RLS de la
+   tabla. «Actualizar» vuelve a leer, para ver a los que van terminando. Ver
+   «El test en la clase en vivo» en docs/decisiones/entrenamiento.md. */
+function pintarCampeonDeLaClase(body) {
+    const sec = document.createElement("section");
+    sec.className = "mt-3";
+    sec.setAttribute("data-campeon-clase", "");
+    const cab = document.createElement("div");
+    cab.className = "flex flex-wrap items-center gap-2 mb-2";
+    const h = document.createElement("h4");
+    h.className = "font-semibold text-brand-800 dark:text-white text-sm";
+    textoConEmojiMudo(h, "🏆 Qué le tocó a cada uno de los conectados");
+    cab.appendChild(h);
+    const caja = document.createElement("div");
+    async function cargar() {
+        const alumnos = [...onlineStudents.entries()].map(([id, s]) => ({ id, nombre: s.full_name || s.email || "Alumno" }));
+        if (!alumnos.length) { caja.textContent = "Todavía no hay alumnos conectados."; return; }
+        try {
+            await Promise.all([
+                cargarScriptEntreno("js/estilo-campeones.js", "EstiloCampeones"),
+                cargarScriptEntreno("js/estilo-campeon-clase.js", "EstiloCampeonClase"),
+                cargarScriptEntreno("js/hora-cr.js", "HoraCR"),
+            ]);
+        } catch (e) {
+            console.error(e);
+            caja.textContent = "No se pudieron cargar los resultados. Recarga la página e inténtalo de nuevo.";
+            return;
+        }
+        await EstiloCampeonClase.montar(caja, { sb, alumnos, sinIntro: true });
+    }
+    cab.appendChild(entrenoBoton("🔄 Actualizar", cargar, false, "Vuelve a leer los resultados, para ver a los que ya terminaron"));
+    sec.appendChild(cab);
+    sec.appendChild(caja);
+    body.appendChild(sec);
+    cargar();
 }
 
 /* El catálogo, en dos partes para que no sea una sola lista larga: los que
