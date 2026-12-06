@@ -184,7 +184,8 @@
     caja.append(envolt);
     const notas = [];
     if (p.pago_metodo === "paypal") notas.push("Con PayPal el precio ya trae la comisión, como dicen las bases.");
-    if (crc) notas.push("En colones se cobra al tipo de cambio de las bases: ₡" + R.TIPO_CAMBIO + " por dólar (el parqueo va exacto en colones).");
+    // El tipo de cambio con que se calculó la inscripción (el de venta del BCCR de ese día; antes del 5/12/2026, el de las bases).
+    if (crc) notas.push("En colones, al tipo de cambio de venta del Banco Central del día en que se inscribió: ₡" + (Number(p.tipo_cambio) || R.TIPO_CAMBIO) + " por dólar (la licencia y el parqueo van exactos en colones).");
     else if (p.pago_metodo === "dolares") notas.push("La comisión de la transferencia la cubre quien se inscribe: puede entrar un poco menos.");
     if (notas.length) caja.append(el("p", "text-xs text-brand-600 dark:text-brand-300", notas.join(" ")));
     const am = p.cobro_a_mano;
@@ -223,8 +224,9 @@
       const fila = el("div", "grid grid-cols-2 gap-3"); fila.dataset.cobroPersona = x.id;
       const usd = el("input", campo + " tabular-nums"); usd.type = "number"; usd.min = "0"; usd.max = "5000"; usd.step = "0.01"; usd.value = Number(x.monto_usd || 0).toFixed(2);
       const crc = el("input", campo + " tabular-nums"); crc.type = "number"; crc.min = "0"; crc.step = "1"; crc.value = String(Number(x.monto_crc || 0));
-      usd.addEventListener("input", () => { const n = Number(usd.value); if (Number.isFinite(n)) crc.value = String(Math.round(n * R.TIPO_CAMBIO)); });
-      fila.append(rotulo("Monto de " + nombre(x) + " en dólares", usd), rotulo("En colones (₡" + R.TIPO_CAMBIO + " por dólar)", crc));
+      const tc = Number(x.tipo_cambio) || R.TIPO_CAMBIO;
+      usd.addEventListener("input", () => { const n = Number(usd.value); if (Number.isFinite(n)) crc.value = String(Math.round(n * tc)); });
+      fila.append(rotulo("Monto de " + nombre(x) + " en dólares", usd), rotulo("En colones (₡" + tc + " por dólar)", crc));
       form.append(fila); montos.push({ x, usd, crc });
     });
     const mot = el("input", campo + " w-full"); mot.maxLength = 500; mot.required = true; mot.dataset.cobroMotivo = "";

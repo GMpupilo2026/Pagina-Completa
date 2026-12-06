@@ -1707,6 +1707,15 @@ maqueta, la aprobó y eligió que fuera **una página propia**: `supervisor.html
 - **Desde el 5/12/2026 lleva el tema de administración** («Tablero de
   control») y, arriba de Inicio, el banner con seis salas y cuatro
   gráficos: ver «Quien supervisa, con el tema de administración».
+- **Inicio enseña todas las páginas, cada una bajo su pestaña** («Tus
+  páginas», pedido el 5/12/2026). Antes cada página salía solo en «Otras
+  páginas de…» de su pestaña, y en Inicio no había ninguna: a «Interesados»,
+  «Premios de tu academia» o «Formularios de inscripción» se llegaba
+  abriendo Personas o con el buscador, y quien entra no sabe que están ahí.
+  Sale de la MISMA lista (`PaginasSupervisor.deZona()`), así que una página
+  nueva con `zona` aparece sola en Inicio y en su pestaña. Lo comprueba
+  `pruebaSupervisor`: Inicio enseña todas, con el nombre de su pestaña, y en
+  las otras pestañas no quedan. Probado quitando una: salta.
 
 ### El panel de quien supervisa, sin caminos repetidos
 

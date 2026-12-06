@@ -108,7 +108,10 @@
   async function leerParqueo() {
     try {
       // Y los menús de la alimentación (js/metropolitano-menu.js), que se leen solos.
-      const [pq, hs] = await Promise.all([window.sb.rpc("metropolitano_parqueo_ver"), window.sb.rpc("metropolitano_hospedaje_ver"), window.MetroMenu.cargar()]);
+      const [pq, hs, tc] = await Promise.all([window.sb.rpc("metropolitano_parqueo_ver"), window.sb.rpc("metropolitano_hospedaje_ver"),
+        // El tipo de cambio de venta del BCCR de hoy (el mismo que usa la base al inscribir).
+        (async () => window.sb.rpc("metropolitano_tipo_cambio"))().catch(() => ({ error: true })), window.MetroMenu.cargar()]);
+      if (tc && !tc.error && tc.data && typeof tc.data === "object") R.fijarTipoCambio(tc.data.venta, tc.data.fecha);
       if (!pq.error && pq.data && typeof pq.data === "object") PARQUEO = pq.data;
       if (!hs.error && hs.data && typeof hs.data === "object") HOSPEDAJE = hs.data;
     } catch (e) { /* sin la base, no se ofrece el parqueo y el hospedaje lo decide la base */ }
@@ -1542,6 +1545,10 @@
   const sicopPosible = () => esGrupo() && !soloParqueo()
     && (AGREGAR ? !!(AGREGAR.delegado && AGREGAR.delegado.origen === "cr") : !!(personas[0] && personas[0].esDelegado && !personas[0].deAfuera()));
   const porSicop = () => metodo === "sicop";
+  /* ¿Se muestra en colones? Con el método elegido, su moneda; sin elegir, en colones
+     si la primera persona es de Costa Rica y en dólares si viene de afuera (28/11/2026). */
+  const sinDolares = (t) => String(t).replace(/, \$[\d.,]+ × /, ", ");
+  const enColonesAhora = () => metodo ? R.METODOS[metodo].moneda === "CRC" : !!(personas[0] && !personas[0].deAfuera());
   // Sin nada que cobrar (un código del 100 %, o nadie paga): no se pregunta nada del pago.
   let sinCobro = false;
   /* «Seguro y responsabilidad»: a los nacionales se les pide la póliza que
@@ -1570,37 +1577,44 @@
     }
     if (!personas.length) return null;
     const lineas = [], avisos = new Set();
-    let usd = 0, iva = 0, crc = 0, gratisTodo = true;
+    let usd = 0, iva = 0, crc = 0, ivaCrc = 0, gratisTodo = true;
+    /* Los nacionales (y quien paga en colones) ven todo en colones, línea por línea:
+       el parqueo y la licencia exactos, sin pasar por dólares (pedido del dueño, 5/12/2026). */
+    const vistaCrc = enColonesAhora();
+    const monto = (l) => vistaCrc ? R.colones(l.crc) : R.dinero(l.usd);
+    // En colones, el plato sin su precio en dólares: «Almuerzo: Casado (Doña Rosa), 2 días: ₡8 280».
+    const texto = (l) => vistaCrc ? sinDolares(l.texto) : l.texto;
     personas.forEach((p, i) => {
       const { datos, precio, errores } = p.armar(metodo);
       p.pintarEstado(errores.length);
       const quien = [datos.nombre, datos.apellidos].filter(Boolean).join(" ") || "Persona " + (i + 1);
       if (datos.rol === "jugador" && datos.torneos.length) {
-        precio.lineas.forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
+        precio.lineas.forEach((l) => lineas.push(quien + " — " + texto(l) + ": " + monto(l)));
         precio.avisos.forEach((a) => avisos.add(a));
       } else if (datos.rol !== "jugador") lineas.push(quien + " — " + (p.esDelegado ? "delegado" : R.rolDe(datos.rol, datos.sexo).toLowerCase()) + ": sin costo de inscripción");
-      if (!(datos.rol === "jugador" && datos.torneos.length)) precio.lineas.filter((l) => l.torneo === "PARQUEO" || l.torneo === "COMIDA" || l.torneo === "CODIGO").forEach((l) => lineas.push(quien + " — " + l.texto + ": " + R.dinero(l.usd)));
+      if (!(datos.rol === "jugador" && datos.torneos.length)) precio.lineas.filter((l) => l.torneo === "PARQUEO" || l.torneo === "COMIDA" || l.torneo === "CODIGO").forEach((l) => lineas.push(quien + " — " + texto(l) + ": " + monto(l)));
       usd += precio.usd;
       iva += precio.iva;
+      ivaCrc += precio.ivaCrc || 0;
       crc += precio.crc;
       if (datos.rol === "jugador" && !precio.gratis) gratisTodo = false;
     });
     usd = Math.round(usd * 100) / 100;
     iva = Math.round(iva * 100) / 100;
     if (pctExoneracion() === 100 && usd > 0) lineas.push("IVA: exonerado (100 %), con el documento adjunto");
-    else if (iva > 0) lineas.push("IVA del 13 % (factura electrónica)" + (pctExoneracion() ? ", con el " + pctExoneracion() + " % exonerado" : "") + ": " + R.dinero(iva));
+    else if (iva > 0) lineas.push("IVA del 13 % (factura electrónica)" + (pctExoneracion() ? ", con el " + pctExoneracion() + " % exonerado" : "") + ": " + (vistaCrc ? R.colones(ivaCrc) : R.dinero(iva)));
     const caja = $("total"); caja.textContent = "";
     const ul = document.createElement("ul"); ul.className = "text-sm space-y-1";
     lineas.forEach((l) => { const li = document.createElement("li"); li.textContent = l; ul.append(li); });
     const tot = document.createElement("p"); tot.className = "font-bold text-lg mt-2";
-    const enColones = metodo && R.METODOS[metodo].moneda === "CRC";
-    /* Mientras no elige cómo pagar, quien es de Costa Rica ve el total en colones y
-       quien viene de afuera, en dólares (lo pidió el dueño, 28/11/2026). Con el
-       método elegido, manda su moneda. */
-    const nacional = !metodo && personas[0] && !personas[0].deAfuera();
-    tot.textContent = usd === 0 ? "Total: sin costo" : nacional ? "Total: " + R.colones(crc) + " (" + R.dinero(usd) + ")"
-      : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) + " (a ₡" + R.TIPO_CAMBIO + " por dólar)" : "");
+    tot.textContent = usd === 0 ? "Total: sin costo" : vistaCrc ? "Total: " + R.colones(crc) : "Total: " + R.dinero(usd);
     caja.append(ul, tot);
+    // Los torneos están en dólares en las bases: se dice a qué tipo de cambio se pasaron.
+    if (usd > 0 && vistaCrc) {
+      const tc = document.createElement("p"); tc.className = "text-xs text-brand-500 dark:text-brand-300 mt-1";
+      tc.textContent = "Lo que está en dólares en las bases va al tipo de cambio de venta del Banco Central de hoy: " + R.colones(R.TIPO_CAMBIO) + " por dólar. La licencia y el parqueo van exactos en colones.";
+      caja.append(tc);
+    }
     if (usd > 0) {
       // Cada aviso en su propio pedazo, para que se traduzca solo.
       const av = document.createElement("p"); av.className = "text-xs text-brand-500 dark:text-brand-300 mt-1";
@@ -1622,7 +1636,7 @@
     $("caja-sicop").classList.toggle("hidden", !porSicop());
     // La barra de abajo: el total, siempre a la vista.
     $("barra-total").textContent = (esGrupo() ? (personas.length === 1 ? "1 persona" : personas.length + " personas") + " · " : "")
-      + (usd === 0 ? "Total: sin costo" : nacional ? "Total: " + R.colones(crc) : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) : ""));
+      + (usd === 0 ? "Total: sin costo" : vistaCrc ? "Total: " + R.colones(crc) : "Total: " + R.dinero(usd));
     guardarLuego();
     return { usd, crc, iva, lineas, gratisTodo };
   }
@@ -2144,7 +2158,7 @@
     // Al árbitro, el almuerzo de la organización (y su dieta, si la dijo).
     if (d.rol === "arbitro") filas.push(["Almuerzo", "Lo da la organización, sin costo" + (d.dieta && !d.comidas.length ? " · " + d.dieta : "")]);
     // Los platos elegidos (en el idioma de la página: los arma js/metropolitano-menu.js).
-    if (!p.titulado() && d.comidas.length) p.costoComidas().lineas.forEach((l) => filas.push(["Plato", l.texto + " = " + R.dinero(l.usd)]));
+    if (!p.titulado() && d.comidas.length) p.costoComidas().lineas.forEach((l) => filas.push(["Plato", enColonesAhora() ? sinDolares(l.texto) + " = " + R.colones(Math.round(l.usd * R.TIPO_CAMBIO)) : l.texto + " = " + R.dinero(l.usd)]));
     if (!p.titulado() && d.tal_vez) filas.push(["Podría necesitar", d.tal_vez.comidas.join(", ") + " del " + fechaLarga(d.tal_vez.desde) + " al " + fechaLarga(d.tal_vez.hasta)]);
     if (d.provincia) filas.push(["Viene de", d.canton + ", " + d.provincia]);
     if (d.viaje && p.deAfuera()) filas.push(["Viaje", [d.viaje.llegada && "llega el " + fechaLarga(d.viaje.llegada), d.viaje.salida && "sale el " + fechaLarga(d.viaje.salida), R.MEDIOS[d.viaje.medio], d.viaje.vuelo].filter(Boolean).join(" · ")]);
@@ -2199,7 +2213,7 @@
     const tot = $("resumen-total"); tot.textContent = "";
     envio.total.lineas.forEach((l) => { const p = document.createElement("p"); p.textContent = l; tot.append(p); });
     const t = document.createElement("p"); t.className = "font-bold mt-2";
-    t.textContent = envio.total.usd === 0 ? "Total: sin costo" : "Total: " + R.dinero(envio.total.usd) + (R.METODOS[metodo].moneda === "CRC" ? " = " + R.colones(envio.total.crc) : "") + " por " + R.METODOS[metodo].nombre;
+    t.textContent = envio.total.usd === 0 ? "Total: sin costo" : "Total: " + (R.METODOS[metodo].moneda === "CRC" ? R.colones(envio.total.crc) : R.dinero(envio.total.usd)) + " por " + R.METODOS[metodo].nombre;
     tot.append(t);
     if (porSicop() && envio.total.usd > 0) {
       const sp = document.createElement("p"); sp.className = "mt-2";
@@ -2322,7 +2336,8 @@
       if (soloParqueo()) $("listo-pago").textContent = "La organización revisa el comprobante y te avisa cuando quede verificado: entonces tu espacio queda apartado esos días. En un momento te llega a "
         + correo + " el correo de confirmación con tu código. En la entrada del parqueo se busca tu placa.";
       else $("listo-pago").textContent = (Number(data.monto_usd) > 0
-        ? "La organización revisa el comprobante de " + R.dinero(Number(data.monto_usd)) + " y te avisa cuando quede verificado. "
+        ? (porSicop() ? "La organización coordina el pago por SICOP con el tesorero de la institución. "
+          : "La organización revisa el comprobante de " + (enColonesAhora() && data.monto_crc != null ? R.colones(Number(data.monto_crc)) : R.dinero(Number(data.monto_usd))) + " y te avisa cuando quede verificado. ")
         : "La inscripción no tiene costo. ")
         + "En un momento te llega a " + correo + " el correo de confirmación con " + (varios ? "el código de cada persona" : "tu código") + " (si no lo ves, revisa el correo no deseado). Lleven el gafete (impreso o en el celular) el día del torneo.";
       // El enlace para corregir: el secreto va detrás del #, que no viaja al servidor.

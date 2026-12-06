@@ -154,16 +154,31 @@ async function pruebaSupervisor(browser) {
      `zona` de js/paginas-supervisor.js sale una vez, en su pestaña, y a un
      archivo que existe; nada de entrenar, jugar ni dar clase. */
   const vistas = [];
+  let enInicio = [];
+  const NOMBRE_ZONA = { personas: "Personas", profesores: "Profesores", estudiantes: "Estudiantes", cobros: "Cobros y accesos" };
   for (const t of ["inicio", "personas", "profesores", "estudiantes", "cobros"]) {
     await page.click('.sup-pestana[data-ir="' + t + '"]');
     igual("la pestaña " + t + " enseña solo su sección", await page.evaluate(SECCION_VISIBLE), [t]);
+    /* En Inicio salen TODAS, bajo el nombre de su pestaña (pedido el
+       5/12/2026: «Interesados» o «Premios» solo se encontraban con el
+       buscador). */
+    if (t === "inicio") {
+      enInicio = await page.evaluate(() => Array.from(document.querySelectorAll("#paginas-zona-grupos a[data-pagina]"))
+        .filter((a) => a.checkVisibility())
+        .map((a) => a.closest("div").querySelector("h3").textContent + " " + a.getAttribute("href")));
+      igual("Inicio: el título de las páginas", await page.evaluate(() => document.getElementById("paginas-zona").checkVisibility() && document.getElementById("paginas-zona-titulo").textContent), "Tus páginas");
+      continue;
+    }
     vistas.push(...await page.evaluate((z) => Array.from(document.querySelectorAll("a[data-pagina]")).filter((a) => a.checkVisibility()).map((a) => z + " " + a.getAttribute("href")), t));
+    igual("en " + t + " no quedan las páginas de Inicio", await page.evaluate(() => document.getElementById("paginas-zona-grupos").checkVisibility()), false);
   }
   const esperadas = await page.evaluate(() => {
     const fuera = [];
     PaginasSupervisor.GRUPOS.forEach((g) => g.tiles.forEach((t) => { if (t.zona) fuera.push(t.zona + " " + t.href); }));
     return fuera;
   });
+  igual("Inicio enseña todas las páginas, cada una bajo su pestaña", enInicio.slice().sort(),
+        esperadas.map((e) => NOMBRE_ZONA[e.split(" ")[0]] + " " + e.split(" ")[1]).sort());
   const temas = vistas.filter((v) => /^estudiantes informes\.html\?tema=/.test(v) && v !== "estudiantes informes.html?tema=diagnostico-publico");
   igual("cada página de quien supervisa sale en la pestaña de su tema",
         vistas.filter((v) => !temas.includes(v)).sort(), esperadas.slice().sort());

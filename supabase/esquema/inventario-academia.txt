@@ -181,6 +181,7 @@ tabla  interno.fca_lista  rls=true
 tabla  interno.fide_jugadores  rls=true
 tabla  interno.fide_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
+tabla  interno.metropolitano_tc_pedidos  rls=false
 tabla  interno.pareo_visitas  rls=true
 tabla  interno.pareo_visitas_sal  rls=true
 tabla  interno.premio_tema_items  rls=true
@@ -227,6 +228,7 @@ tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_dependencias  rls=true
 tabla  metropolitano_tareas_historial  rls=true
 tabla  metropolitano_tesoreria  rls=true
+tabla  metropolitano_tipo_cambio  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -1935,6 +1937,8 @@ columna  interno.fide_lista.version  text
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
+columna  interno.metropolitano_tc_pedidos.id  bigint
+columna  interno.metropolitano_tc_pedidos.pedido  timestamp with time zone
 columna  interno.pareo_visitas.dia  date
 columna  interno.pareo_visitas.huella  text
 columna  interno.pareo_visitas.origen  text
@@ -2339,6 +2343,7 @@ columna  metropolitano_inscripciones.telefono  text
 columna  metropolitano_inscripciones.tesoreria_nota  text
 columna  metropolitano_inscripciones.tesoreria_revisado_en  timestamp with time zone
 columna  metropolitano_inscripciones.tesoreria_revisado_por  uuid
+columna  metropolitano_inscripciones.tipo_cambio  numeric(10,2)
 columna  metropolitano_inscripciones.tiquete  text
 columna  metropolitano_inscripciones.titulo  text
 columna  metropolitano_inscripciones.torneos  text[]
@@ -2432,6 +2437,10 @@ columna  metropolitano_tareas_historial.tarea_id  text
 columna  metropolitano_tesoreria.agregado_en  timestamp with time zone
 columna  metropolitano_tesoreria.agregado_por  uuid
 columna  metropolitano_tesoreria.persona_id  uuid
+columna  metropolitano_tipo_cambio.compra  numeric(10,2)
+columna  metropolitano_tipo_cambio.fecha  date
+columna  metropolitano_tipo_cambio.leido  timestamp with time zone
+columna  metropolitano_tipo_cambio.venta  numeric(10,2)
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -3986,6 +3995,8 @@ funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_corre
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_tc()  definer  anon=false  auth=false
+funcion  interno.metropolitano_tc_actualizar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=false
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
@@ -4193,6 +4204,7 @@ funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
+funcion  metropolitano_tipo_cambio()  definer  anon=true  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -4840,6 +4852,7 @@ politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
+politica  metropolitano_tipo_cambio  metropolitano_tipo_cambio_leer  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -5716,6 +5729,7 @@ indice  interno.fide_jugadores  fide_jugadores_pkey
 indice  interno.fide_lista  fide_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
+indice  interno.metropolitano_tc_pedidos  metropolitano_tc_pedidos_pkey
 indice  interno.pareo_visitas  pareo_visitas_pkey
 indice  interno.pareo_visitas  pareo_visitas_red_idx
 indice  interno.pareo_visitas_sal  pareo_visitas_sal_pkey
@@ -5818,6 +5832,7 @@ indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
 indice  metropolitano_tesoreria  metropolitano_tesoreria_pkey
+indice  metropolitano_tipo_cambio  metropolitano_tipo_cambio_pkey
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre
@@ -6208,6 +6223,7 @@ cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
 cron  metropolitano-drive  */10 * * * *
+cron  metropolitano-tipo-cambio  12 * * * *
 cron  prospectos-purga-descartados  20 9 * * *
 cron  puntos-semana-sin-entrenar  10 6 * * 1
 cron  recordar-informes-mensuales  0 14 * * *
@@ -7044,6 +7060,12 @@ grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_dependencias  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
 grant  metropolitano_tesoreria  authenticated  SELECT
+grant  metropolitano_tipo_cambio  anon  REFERENCES
+grant  metropolitano_tipo_cambio  anon  SELECT
+grant  metropolitano_tipo_cambio  anon  TRIGGER
+grant  metropolitano_tipo_cambio  authenticated  REFERENCES
+grant  metropolitano_tipo_cambio  authenticated  SELECT
+grant  metropolitano_tipo_cambio  authenticated  TRIGGER
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT
 grant  misiones_secretas  anon  REFERENCES
