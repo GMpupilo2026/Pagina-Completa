@@ -85,6 +85,10 @@ function datosDeSupervision() {
       justificaciones_pendientes: 2,
       cobros_morosos: [],
       respuestas_satisfaccion: [{ id: "e-1", seguir: "no" }],
+      /* Sus academias, de tablero_academias(): el doble contesta lo mismo
+         cada mes (tres meses → tres veces la misma fila). */
+      tablero_academias: [{ academia_id: "a-1", nombre: "ADAPZ", alumnos: 20, alumnos_activos: 15, profesores: 2,
+        clases_en_linea: 9, clases_presenciales: 3, informes_enviados: 1, informes_pendientes: 1 }],
       resumen_profesores_supervisados: [{ id: "u-profe", nombre: "Karina Rojas", grupo: null, informe_id: "i-1", leido_at: null, comentado: false,
         actividad: { clases_en_linea: 10, clases_presenciales: 2, minutos_clase: 900, tareas_puestas: 4, alumnos_activos: 12, alumnos: 18 } }],
     },
@@ -136,7 +140,9 @@ async function pruebaSupervisor(browser) {
   igual("lo que está en cero se dice", await page.textContent("#urgente-sup-al-dia"), "✓ Al día: Solicitudes de ingreso · Pagos al día.");
   igual("la pestaña Inicio lleva cuántas cosas urgentes hay", await page.textContent("#nav-urgentes"), "3");
   igual("los informes se cuentan en la base, sin los suyos",
-        await page.evaluate(() => window.__consultas.filter((c) => c.tabla === "informes_profesor").map((c) => [c.count, !!c.head, c.eq.estado, c.neq && c.neq.profesor_id])),
+        // (Los cuentan «Esperan por ti» y la sala del tablero: la misma consulta, dos veces.)
+        await page.evaluate(() => Array.from(new Set(window.__consultas.filter((c) => c.tabla === "informes_profesor")
+          .map((c) => JSON.stringify([c.count, !!c.head, c.eq.estado, c.neq && c.neq.profesor_id])))).map((x) => JSON.parse(x))),
         [[true, true, "enviado", "u-sup"]]);
   igual("«sin entrenar» cuenta solo a los suyos", await page.textContent("#sup-n-inactivos"), "1");
   igual("estudiantes a cargo (de mi_gente)", await page.textContent("#sup-n-alumnos"), "12");
@@ -186,6 +192,69 @@ async function pruebaSupervisor(browser) {
   igual("supervisor.html#profesores abre Profesores", await page.evaluate(SECCION_VISIBLE), ["profesores"]);
   igual("sin errores en consola", errores, []);
   await ctx.close();
+}
+
+/* El tema de administración («Tablero de control») para quien supervisa,
+   pedido el 5/12/2026: el tema encendido y, arriba de Inicio, el banner con
+   seis salas y cuatro gráficos de su gente. Lo que se rompe callado: que una
+   sala diga otro número que «A tu cargo» (dos números para lo mismo), que un
+   mes que falló se dibuje como cero, o que a quien administra se le cambie el
+   tema al pasar por esta página. */
+async function pruebaTableroSupervisor(browser) {
+  console.log("\n=== El tablero de control de quien supervisa ===");
+  const { page, ctx, errores } = await paginaSupervisor(browser);
+  await page.waitForFunction(() => document.querySelectorAll('#jornada-inicio .jornada-sala-det').length === 6 &&
+    Array.from(document.querySelectorAll("#jornada-inicio .jornada-sala-det")).every((d) => d.textContent !== "Cargando…") &&
+    Array.from(document.querySelectorAll("#jornada-inicio .jornada-grafico-datos")).every((u) => u.textContent !== "Cargando…"), null, { timeout: 10000 });
+  igual("el tema de administración queda encendido", await page.evaluate(() => [document.documentElement.getAttribute("data-tema"), localStorage.getItem("plataforma_tema_v1")]), ["jornada", "jornada"]);
+  igual("el banner va arriba de Inicio, antes de «Esperan por ti»",
+        await page.evaluate(() => { const b = document.getElementById("jornada-inicio"); return !!b && b.closest("[data-seccion]").dataset.seccion === "inicio" &&
+          !!(b.compareDocumentPosition(document.getElementById("urgente-sup")) & Node.DOCUMENT_POSITION_FOLLOWING) && b.checkVisibility(); }), true);
+  igual("el banner se ve con el fondo del tema (no sin estilo)",
+        await page.evaluate(() => { const e = getComputedStyle(document.querySelector("#jornada-inicio .jornada-clase")); return e.backgroundImage !== "none" || e.backgroundColor !== "rgba(0, 0, 0, 0)"; }), true);
+  igual("el título del banner y el saludo con su nombre",
+        await page.evaluate(() => [document.querySelector("#jornada-inicio .jornada-clase-titulo").textContent,
+          /, Marta\./.test(document.querySelector("#jornada-inicio .jornada-clase-saludo").textContent)]), ["Tu academia", true]);
+  const salas = await page.evaluate(() => Array.from(document.querySelectorAll("#jornada-inicio .jornada-sala"))
+    .map((a) => a.querySelector(".jornada-sala-nombre").textContent + ": " + a.querySelector(".jornada-sala-grande").textContent + " · " + a.querySelector(".jornada-sala-det").textContent));
+  igual("seis salas de su gente, con su número y lo que es", salas, [
+    "Estudiantes: " + await page.textContent("#sup-n-alumnos") + " · Los que tienes a cargo",
+    "Profesores: " + await page.textContent("#sup-n-profes") + " · Que dan clase",
+    "Sin entrenar: 1 · Llevan 4 días o más",
+    "Informes por leer: 2 · De tus profesores, sin leer",
+    "Solicitudes de ingreso: 0 · Ninguna sin responder",
+    "Clases este mes: 12 · El mes pasado: 12"]);
+  // Cada sala con su color (css/panel-jornada.css): sin él, la letra blanca queda sobre blanco.
+  igual("cada sala tiene su color de fondo",
+        await page.evaluate(() => Array.from(document.querySelectorAll("#jornada-inicio .jornada-sala"))
+          .filter((a) => !getComputedStyle(a).getPropertyValue("--sala-a").trim()).map((a) => a.dataset.sala)), []);
+  igual("los títulos siguen el orden de la página (h2 Inicio › h3 › h4)",
+        await page.evaluate(() => [document.getElementById("jornada-salas-titulo").tagName, document.querySelector("#jornada-inicio .jornada-grafico-titulo").tagName]), ["H3", "H4"]);
+  const graficos = await page.evaluate(() => Array.from(document.querySelectorAll("#jornada-inicio .jornada-grafico"))
+    .map((g) => g.querySelector(".jornada-grafico-titulo").textContent + " → " + Array.from(g.querySelectorAll(".jornada-grafico-datos li")).map((li) => li.textContent.replace(/\s+/g, " ").trim()).join(" | ")));
+  igual("cuatro gráficos con sus números escritos", graficos.map((g) => g.replace(/(Ene|Feb|Mar|Abr|May|Jun|Jul|Ago|Sep|Oct|Nov|Dic)[a-z]*/gi, "M")), [
+    "Informes de este mes → Enviados1 | Sin enviar1 | Al día50 %",
+    "Estudiantes activos → Entrenaron este mes15 | Estudiantes en tu academia20 | Activos75 %",
+    "Clases por mes → M12 clases | M12 clases | M12 clases",
+    "Clases de este mes → En línea9 | Presenciales3"]);
+  igual("las clases se piden a tablero_academias(), tres meses",
+        await page.evaluate(() => window.__consultas.filter((c) => c.tabla === "tablero_academias").length), 3);
+  await page.click('#jornada-inicio .jornada-sala[data-sala="supProfes"]');
+  igual("la sala Profesores abre su pestaña", await page.evaluate(SECCION_VISIBLE), ["profesores"]);
+  await page.click('.sup-pestana[data-ir="inicio"]');
+  await page.click('#jornada-inicio .jornada-clase-atajos li:nth-child(4) button');
+  igual("el atajo «Cobros y accesos» abre su pestaña", await page.evaluate(SECCION_VISIBLE), ["cobros"]);
+  igual("sin errores en la página", errores, []);
+  await ctx.close();
+
+  // Quien administra y entra a supervisor.html: el banner sí, su tema no se toca.
+  const r = await panel(browser, [ADMIN], ADMIN.id, { viewport: { width: 1280, height: 900 } },
+                        { rpc: { mi_gente: [], mis_supervisados: [], informes_inactivos: [], tablero_academias: [] } });
+  await r.page.goto(BASE + "/supervisor.html", { waitUntil: "networkidle" });
+  await r.page.waitForFunction(() => document.getElementById("app") && !document.getElementById("app").hidden && document.getElementById("jornada-inicio"), null, { timeout: 15000 });
+  igual("a quien administra no se le enciende el tema aquí",
+        await r.page.evaluate(() => [document.documentElement.getAttribute("data-tema"), localStorage.getItem("plataforma_tema_v1")]), [null, null]);
+  await r.ctx.close();
 }
 
 async function pruebaFichasDeSupervision(browser) {
@@ -479,6 +548,7 @@ async function pruebaBitacora(browser) {
   const browser = await chromium.launch({ executablePath: CHROME });
   try {
     await pruebaSupervisor(browser);
+    await pruebaTableroSupervisor(browser);
     await pruebaFichasDeSupervision(browser);
     await pruebaBuscadorSupervision(browser);
     await pruebaModosDelAdmin(browser);

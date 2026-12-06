@@ -460,6 +460,23 @@
         },
     };
 
+    /* El tema de administración («Tablero de control»), pedido por el dueño
+       el 5/12/2026: arriba de Inicio, el banner con seis salas y cuatro
+       gráficos de su gente (js/panel-jornada.js, supervision()). El tema
+       se le enciende a quien supervisa; quien administra y entra acá
+       conserva el suyo. Los atajos y las salas que llevan a una pestaña
+       van por irA(), como las pestañas de arriba. */
+    function montarTablero() {
+        if (!window.PanelJornada || !window.PanelJornada.supervision) return;
+        const inicio = document.querySelector('[data-seccion="inicio"]');
+        const antes = $("titulo-inicio").nextElementSibling;
+        window.PanelJornada.supervision(inicio, antes, {
+            tema: !!(perfil.es_supervisor && !perfil.is_admin),
+            nombre: String(perfil.full_name || "").trim().split(/\s+/)[0],
+            ir: (nombre) => { irA(nombre); window.scrollTo({ top: 0 }); },
+        });
+    }
+
     /* ================= Arranque ================= */
     async function init() {
         // Cerrar sesión: lo mismo que el botón de clases.html.
@@ -482,6 +499,7 @@
         pintarEstudiantes();
         $("app").hidden = false;
         irA(seccionDelEnlace() || "inicio", { sinHistoria: true });
+        montarTablero();
 
         // Cada parte por su lado: una que tarde no demora a las demás.
         pintarUrgente();

@@ -32,7 +32,7 @@ body.jornada-buscando .jornada-nav button[aria-current] { background: transparen
 
 /* ---- Celular y tableta: la barra fija abajo ---- */
 @media (max-width: 1023px) {
-    body.jornada #app { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+    body.jornada:not(.jornada-supervisor) #app { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
     .jornada-nav {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
         background: #fff; border-top: 1px solid rgb(var(--c-brand-100));
@@ -43,7 +43,7 @@ body.jornada-buscando .jornada-nav button[aria-current] { background: transparen
     .jornada-nav ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; max-width: 36rem; margin: 0 auto; }
     .jornada-nav button { flex-direction: column; gap: .15rem; padding: .4rem 0; font-size: .72rem; }
     /* La burbuja de «en línea» y lo que flota abajo a la derecha sube por encima de la barra. */
-    body.jornada .fixed.bottom-4 { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important; }
+    body.jornada:not(.jornada-supervisor) .fixed.bottom-4 { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important; }
 }
 
 /* ---- Computadora: el menú a la izquierda ---- */
@@ -400,6 +400,13 @@ div.jornada-sala { cursor: default; }
 .jornada-sala[data-sala="admSolicitudes"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
 .jornada-sala[data-sala="admPagos"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
 .jornada-sala[data-sala="admClases"] { --sala-a: #9c450b; --sala-b: #b1500e; }
+/* Las de quien supervisa (supervisor.html): los mismos seis pares, ya medidos con la letra blanca. */
+.jornada-sala[data-sala="supEstudiantes"] { --sala-a: #1f56b8; --sala-b: #2d68cc; }
+.jornada-sala[data-sala="supProfes"] { --sala-a: #0b6a72; --sala-b: #0e7a81; }
+.jornada-sala[data-sala="supInactivos"] { --sala-a: #a8264c; --sala-b: #c0345e; }
+.jornada-sala[data-sala="supInformes"] { --sala-a: #5b3cb0; --sala-b: #6c4cc4; }
+.jornada-sala[data-sala="supSolicitudes"] { --sala-a: #156c3b; --sala-b: #1a7b44; }
+.jornada-sala[data-sala="supClases"] { --sala-a: #9c450b; --sala-b: #b1500e; }
 
 /* La sala «Competir» con un torneo abierto a inscripción (marcarCompetir en
    js/panel-jornada.js): un borde naranja que late, para que se vea desde
