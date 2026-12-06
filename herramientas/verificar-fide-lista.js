@@ -67,7 +67,36 @@ igual("el periodo, en hora de Costa Rica (el 1.° a las 02:00 UTC todavía es el
 const ins = L.insercion(esperado);
 igual("el lote va como JSON entre $fide$ a la tabla nueva", [/^insert into interno\.fide_jugadores_nueva /.test(ins), ins.split("$fide$").length, /"Carlsen, Magnus"/.test(ins)], [true, 3, true]);
 
-console.log(fallas ? "\n" + fallas + " falla(s)." : "\nTodo bien.");
-process.exit(fallas ? 1 : 0);
+(async () => {
+  console.log("Si FIDE no contesta, se reintenta");
+  const real = globalThis.fetch, log = console.log;
+  let pedidos = 0;
+  console.log = () => {};
+  globalThis.fetch = async () => { pedidos++; if (pedidos < 3) throw new TypeError("fetch failed"); return { status: 200, ok: true }; };
+  const r = await L.pedirFide("https://x", () => ({}), 6, 1);
+  pedidos = 0; globalThis.fetch = async () => { pedidos++; return { status: 404, ok: false }; };
+  const r404 = await L.pedirFide("https://x", () => ({}), 6, 1);
+  const p404 = pedidos;
+  pedidos = 0; globalThis.fetch = async () => { pedidos++; throw new TypeError("fetch failed"); };
+  let error = null; try { await L.pedirFide("https://x", () => ({}), 3, 1); } catch (e) { error = e.message; }
+  // Los caminos: FIDE directo no contesta, la función en us-west-2 da 502, la de eu-central-2 sí.
+  const vistos = [];
+  process.env.SUPABASE_ACCESS_TOKEN = "sbp_prueba";
+  globalThis.fetch = async (url, op) => {
+    vistos.push([url.includes("fide-lista-zip") ? (url.match(/forceFunctionRegion=([a-z0-9-]+)/) || [])[1] : "fide", (op.headers || {}).Authorization || null]);
+    if (!url.includes("fide-lista-zip")) throw new TypeError("fetch failed");
+    return url.includes("us-west-2") ? { status: 502, ok: false } : { status: 200, ok: true };
+  };
+  const camino = await L.pedirLista("HEAD", 1000, undefined, 1);
+  globalThis.fetch = real; console.log = log;
+  igual("si FIDE no contesta directo, se pide por la Edge Function y se prueba otra región", [camino.region, vistos.map((v) => v[0])],
+    ["eu-central-2", ["fide", "fide", "us-west-2", "us-west-2", "us-west-2", "eu-central-2"]]);
+  igual("la clave va solo a nuestra función, nunca a FIDE", vistos.filter((v) => v[0] === "fide").every((v) => v[1] === null) && vistos.filter((v) => v[0] !== "fide").every((v) => v[1] === "Bearer sbp_prueba"), true);
+  igual("la red falla dos veces y a la tercera contesta: se usa esa respuesta", r.status, 200);
+  igual("un 404 de FIDE no se repite (no lo arregla otro intento)", [r404.status, p404], [404, 1]);
+  igual("si nunca contesta, se rinde tras los intentos y lo dice", [pedidos, /no contestó tras 3 intentos/.test(error || "")], [3, true]);
+  console.log(fallas ? "\n" + fallas + " falla(s)." : "\nTodo bien.");
+  process.exit(fallas ? 1 : 0);
+})().catch((e) => { console.log = console.info; console.error("  ✗ los reintentos: " + e.message); process.exit(1); });
 
 /*! rev bfb5bbb0d2d82f9f */
