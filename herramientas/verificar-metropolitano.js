@@ -2120,6 +2120,7 @@ const FILAS_FIDE = [
     cierto("la fila del jugador de CRC sin licencia (licencia_fca de la base) lleva el borde rojo, el aviso escrito y lo que paga de licencia",
       /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
       && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
+    igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
     // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
     // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
     const medirLicencia = () => a.evaluate(() => {
@@ -2288,6 +2289,23 @@ const FILAS_FIDE = [
     const [csv] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-gafetes")]);
     const texto = fs.readFileSync(await csv.path(), "utf8");
     cierto("la lista para gafetes trae las columnas de gafetes.html", texto.startsWith("﻿Código;Apellidos;Nombre;FIDE ID;Federación;Elo") && /MET-0012;Mora Solis;Ana;6400000;CRC;1950/.test(texto), texto.slice(0, 200));
+    // La lista en grupos (5/12/2026): listos, con algo pendiente, los que no juegan y las anuladas.
+    const deSeccion = (extra) => Object.assign({}, fila, { pago_estado: "verificado", aceptada: true, pendientes: [] }, extra);
+    await a.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([
+      deSeccion({ id: "s1", numero: 51, rol: "acompanante" }), deSeccion({ id: "s2", numero: 52, pendientes: ["licencia"] }),
+      deSeccion({ id: "s3", numero: 53 }), deSeccion({ id: "s4", numero: 54, aceptada: false }),
+      deSeccion({ id: "s5", numero: 55, rol: "delegado", es_delegado: true }), deSeccion({ id: "s6", numero: 56, estado: "anulada" })]) }));
+    await a.reload();
+    await a.waitForSelector("#filas tr[data-seccion]", { timeout: 15000 });
+    await a.check("#f-anuladas");
+    const grupos = () => a.$$eval("#filas tr", (trs) => trs.map((tr) => tr.dataset.seccion ? "# " + tr.textContent : tr.querySelector("td").textContent.slice(0, 8)));
+    igual("la lista va en grupos con su título y cuántos trae: listos, con algo pendiente (también el verificado sin aceptar y el de la licencia FCA), los que no juegan y las anuladas", await grupos(),
+      ["# Jugadores verificados y aceptados (1)", "MET-0053", "# Jugadores con algo pendiente (2)", "MET-0052", "MET-0054",
+        "# No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo (2)", "MET-0051", "MET-0055", "# Anuladas (1)", "MET-0056"]);
+    cierto("y la de la licencia FCA dice lo que le falta", /Pendiente: licencia FCA/.test(await a.textContent("#filas")));
+    igual("el título del grupo es un encabezado de la tabla que abarca las seis columnas", await a.$eval("#filas tr[data-seccion] th", (th) => [th.colSpan, th.scope, th.checkVisibility()]), [6, "colgroup", true]);
+    await a.uncheck("#f-anuladas");
+    igual("sin «Ver anuladas», su grupo no sale", (await grupos()).filter((g) => g.startsWith("#")).length, 3);
   } finally {
     await nav.close();
   }

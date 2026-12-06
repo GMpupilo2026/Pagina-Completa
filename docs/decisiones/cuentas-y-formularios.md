@@ -3871,8 +3871,8 @@ lista, pero que tenga algún pendiente, por ejemplo una foto o el pago: que se
 acepte, pero con la indicación de que está pendiente de algo».
 
 - **Dos columnas**: `aceptada` (administración la aceptó) y `pendientes` (lo que
-  administración marca que falta: `foto`, `documento`, `datos` u `otro`; un
-  check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
+  administración marca que falta: `foto`, `documento`, `datos`, `licencia` (la
+  licencia de la FCA, sumada el 5/12/2026) u `otro`; un check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
   `pago_estado` (todo lo que no sea `verificado` ni `no_aplica`), así no queda
   un «pendiente de pago» viejo después de verificarlo.
 - **`metropolitano_aceptar(p_id, p_aceptada, p_pendientes)`**: solo
@@ -3894,6 +3894,22 @@ le falta. Se rompió a propósito la línea de lo pendiente de la lista, y salt�
 La migración se probó en una transacción deshecha: la aceptada con el pago por
 revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
 rechaza.
+
+**La lista, en grupos** (pedido del dueño, 5/12/2026: «hacer columnas o una
+separación entre los verificados y aceptados, los pendientes y los que no son
+jugadores»). La tabla de `metropolitano-inscritos.html` va en secciones, cada
+una con su fila de título (un `<th colspan="6" scope="colgroup">`, con cuántas
+trae): **Jugadores verificados y aceptados** (aceptados y sin nada pendiente, ni
+el pago), **Jugadores con algo pendiente** (el resto de los jugadores, también
+el que tiene el pago verificado pero no está aceptado), **No juegan**
+(delegados, entrenadores, acompañantes, árbitros y solo parqueo; el delegado
+que juega va con los jugadores) y, si se ven, **Anuladas**. Una sección vacía
+no sale. Las filas de título no llevan `<td>`: los verificadores cuentan
+personas con `#filas tr:has(td)`.
+
+En la columna «Pago», debajo de los dólares va **el monto en colones**
+(`monto_crc`, el que quedó al inscribirse; pedido del dueño, 5/12/2026). Si no
+paga nada, solo «Sin costo».
 
 #### La página de tesorería
 

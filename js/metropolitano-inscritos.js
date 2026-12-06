@@ -28,7 +28,7 @@
     no_aplica: { texto: "Sin costo", clase: "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100" },
   };
   // Lo que puede quedar pendiente al aceptar una inscripción (el pago se deduce de su estado).
-  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", otro: "otro trámite" };
+  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", licencia: "licencia FCA", otro: "otro trámite" };
   const pendientesDe = (x) => (x.pendientes || []).concat(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])
     .sort((a, b) => Object.keys(PENDIENTE).indexOf(a) - Object.keys(PENDIENTE).indexOf(b));
   const textoPendientes = (x) => pendientesDe(x).map((k) => PENDIENTE[k]).join(", ");
@@ -374,7 +374,35 @@
     const n = (k) => (k === 1 ? "1 inscripción" : k + " inscripciones");
     $("estado").textContent = lista.length === filas.length ? n(lista.length) + "." : lista.length + " de " + n(filas.length) + ".";
     const tb = $("filas"); tb.textContent = "";
-    lista.forEach((x) => {
+    // Separadas en grupos, cada uno con su título (pedido del dueño, 5/12/2026):
+    // los jugadores listos, los que tienen algo pendiente y los que no juegan.
+    SECCIONES.forEach((sec) => {
+      const suyas = lista.filter((x) => seccionDe(x) === sec.k);
+      if (!suyas.length) return;
+      const cab = document.createElement("tr"); cab.dataset.seccion = sec.k;
+      const th = document.createElement("th"); th.colSpan = 6; th.scope = "colgroup";
+      th.className = "px-3 py-2 text-left text-sm font-bold bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100";
+      th.textContent = sec.titulo + " (" + suyas.length + ")";
+      cab.append(th); tb.append(cab);
+      suyas.forEach((x) => filaDe(x, tb));
+    });
+  }
+
+  const SECCIONES = [
+    { k: "listos", titulo: "Jugadores verificados y aceptados" },
+    { k: "pendientes", titulo: "Jugadores con algo pendiente" },
+    { k: "no_juegan", titulo: "No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo" },
+    { k: "anuladas", titulo: "Anuladas" },
+  ];
+  // Juega quien se inscribió como jugador (también el delegado que juega).
+  // Listo es el aceptado sin nada pendiente (ni el pago).
+  function seccionDe(x) {
+    if (x.estado === "anulada") return "anuladas";
+    if (x.rol !== "jugador") return "no_juegan";
+    return x.aceptada && !pendientesDe(x).length ? "listos" : "pendientes";
+  }
+
+  function filaDe(x, tb) {
       const tr = document.createElement("tr");
       tr.className = "border-b border-brand-100 dark:border-brand-800" + (x.estado === "anulada" ? " opacity-60" : "");
       celda(tr, [texto(codigo(x), "font-mono font-semibold"), texto(x.estado === "anulada" ? "Anulada" : "", "text-xs text-red-700 dark:text-red-400")]);
@@ -391,7 +419,9 @@
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
         texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
+      // También en colones (pedido del dueño, 5/12/2026): el monto_crc que quedó al inscribirse.
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
+        texto(Number(x.monto_usd) && Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) : "", "font-semibold", { colones: "" }),
         texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
         texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
@@ -417,7 +447,6 @@
       celda(tr, [archivos, ...masComp, gaf]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
-    });
   }
 
   function revision(x) {
@@ -436,7 +465,7 @@
     };
     acep.append(casilla("Aceptada (sale en la lista)", !!x.aceptada));
     const pend = document.createElement("div"); pend.className = "flex flex-wrap gap-x-3"; pend.append(document.createTextNode("Pendiente:"));
-    ["foto", "documento", "datos", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
+    ["foto", "documento", "datos", "licencia", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
     acep.append(pend);
     const nota = document.createElement("input"); nota.className = sel.className; nota.placeholder = "Nota (opcional)"; nota.value = x.nota_organizacion || ""; nota.maxLength = 500;
     nota.setAttribute("aria-label", "Nota de la organización sobre " + x.nombre + " " + x.apellidos);
