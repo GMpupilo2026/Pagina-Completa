@@ -29,7 +29,7 @@
       quien: "1900 o más de Elo FIDE estándar" },
     B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#377746",
       quien: "menos de 1900 de Elo FIDE estándar, o sin Elo" },
-    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#f57c00",
+    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#ff5f00",
       quien: "nacidos desde el 1 de enero de 2012" },
     BLITZ: { nombre: "Metropolitano Blitz", corto: "Blitz", clasico: false, ritmo: "3 min + 2 s", usd: 12, paypal: 12.78, color: "#29b6f6",
       quien: "abierto a todos (30 de diciembre, 16:00)" },
