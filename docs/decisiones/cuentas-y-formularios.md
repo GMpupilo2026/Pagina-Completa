@@ -2411,10 +2411,11 @@ deshacer una devolución cuyo número ya se reusó no pasa.
 
 - Una ficha en la página del torneo con los jugadores de cada torneo, por Elo,
   con su título, su federación y su delegación o club
-  (`metropolitano_quien_viene()`, sin cuenta). **Con su nombre, solo quienes
-  dieron el permiso de publicidad**; los demás solo se cuentan («y 3 más que
-  no autorizaron publicar su nombre»). Nada de contactos, documentos ni
-  fotos. En español, inglés y francés (`js/metropolitano-quien-viene.js`, que
+  (`metropolitano_quien_viene()`, sin cuenta). **Solo salen quienes dieron el
+  permiso de publicidad, y solo ellos se cuentan**: de los demás no se publica
+  nada, ni cuántos son (hasta el 05/12/2026 salía «y 3 más que no autorizaron
+  publicar su nombre»; el dueño pidió quitarlo). Nada de contactos,
+  documentos ni fotos. En español, inglés y francés (`js/metropolitano-quien-viene.js`, que
   se pinta solo en cada idioma).
 - La política de privacidad dice lo que se publica, el enlace para corregir y
   la hora de llegada que se anota en la entrada.
@@ -3916,14 +3917,19 @@ acepte, pero con la indicación de que está pendiente de algo».
   y «Pendiente: pago, foto»; la ficha también, y las cuentas de arriba suman
   «Aceptadas con algo pendiente».
 - **«¿Quién viene?»** (`metropolitano_quien_viene()`) lista a los jugadores con
-  el pago verificado **o aceptados**, y debajo del nombre de cada aceptado sale
-  lo que le falta, en el idioma de la página. Los cupos (camas, parqueo) siguen
+  el pago verificado **o aceptados**. **Lo que le falta a cada uno no se
+  publica**: hasta el 05/12/2026 salía debajo del nombre («Pendiente: pago»), y
+  el dueño pidió quitarlo; la función tampoco lo devuelve (migración
+  `20261206013838_metropolitano_quien_viene_sin_pendientes`), porque se llama
+  sin cuenta y lo que devuelve lo lee cualquiera. Lo pendiente lo ve solo
+  administración, en la lista de inscritos. Los cupos (camas, parqueo) siguen
   contando solo los pagos verificados: aceptar es para la lista, no aparta nada.
 
 `verificar-metropolitano.js`: en administración, aceptar con la foto pendiente
 llama a `metropolitano_aceptar` con las casillas tal cual y la fila dice
-«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale con lo que
-le falta. Se rompió a propósito la línea de lo pendiente de la lista, y saltó.
+«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale sin lo
+que le falta, y la cuenta no incluye a los que no autorizaron su nombre, aunque
+el doble se los mande.
 La migración se probó en una transacción deshecha: la aceptada con el pago por
 revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
 rechaza.
