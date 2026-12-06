@@ -3004,12 +3004,27 @@ El mismo día el dueño pidió además:
 - **El país** se pone solo con sus siglas de FIDE. Si la persona no tiene federación, se usan las del país de su nacionalidad: «Costa Rica» pasa a «CRC». Lo hace `GafetesBanderas.fide()`.
 - **El estadio** se llama oficialmente **INS Estadio** desde el 13/10/2025, por el patrocinio del INS que anunciaron el ICODER y la Junta Administradora. El título del gafete dice «INS ESTADIO, COSTA RICA». El resto del sitio sigue diciendo «Estadio Nacional», que es como lo conoce la gente.
 - **Los colores:**
-  - El U14 pasa a rojo (`#c8102e`).
+  - El U14 pasa a naranja (`#f57c00`; primero fue rojo, el mismo día).
   - El Blitz solo pasa a celeste (`#29b6f6`).
   - El acompañante pasa a amarillo (`#ffd100`).
   - El árbitro pasa a negro.
-- **El celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
+- **El naranja, el celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
 - **En la hoja carta con colores vivos**, `vivo()` no oscurece un color claro: lo satura con la misma claridad. Oscurecerlo lo volvería mostaza o azul. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
+
+#### Todos los gafetes llevan QR propio; el del acompañante abre la ronda de su jugador
+
+Pedido del dueño el 5/12/2026. Antes, solo el jugador (y quien tenía parqueo) llevaba un QR con su nombre. Los demás llevaban el QR general del torneo, y la guarda de dispositivos no podía reconocerlos al escanear. Ahora el QR funciona así (`qrDe()` en `js/metropolitano-gafete.js`):
+
+- **Todos llevan el número de su inscripción**: `&c=12` es el de MET-0012. Con eso los encuentran `MetroLectorQr.buscar()` y las tres mesas que lo usan: la acreditación, la guarda y el parqueo. Si el número no calza con nadie, se busca por el nombre, como antes.
+  - El número va sin «MET-» porque la página de la ronda solo acepta letras, números y comas en los parámetros. Con un guion, `deDireccion()` descartaría el QR entero.
+- **Quien no juega ni tiene parqueo** lleva `#gafete=<nombre>&c=…`. La página del torneo abre la información de siempre y limpia la dirección.
+- **El acompañante que sigue a un jugador** lleva la ronda y la mesa de ese jugador: `#mi-ronda=<el jugador>&t=<sus torneos>&s=1&c=<el número del acompañante>`. La ventanita le dice «Acompañas a …».
+  - En la guarda y en la acreditación, al escanear ese QR sale el acompañante, encontrado por su número. Con `s=1`, el lector nunca prueba con el nombre: encontraría al jugador.
+- **A qué jugador sigue** lo decide `seguidoDe(x, filas)`. Busca lo que el acompañante escribió en «¿A qué jugador acompaña?» entre los jugadores inscritos: tienen que estar todas las palabras, sin tildes ni orden. Si calzan varios, gana el de su misma delegación. Si queda más de uno, o ninguno, el QR es el general (mejor eso que la ronda de otro).
+  - La lista de inscritos lo calcula al armar los gafetes y avisa, en la confirmación, qué acompañantes no calzaron con nadie.
+  - El gafete que la persona ve en su inscripción no sabe de los demás inscritos, así que lleva el QR general. El que vale es el impreso.
+
+Lo revisa `verificar-metropolitano.js`.
 
 #### Los gafetes en hoja carta, con colores vivos
 

@@ -31,6 +31,7 @@ window.MetroMiRonda = (function () {
       ficha: "Mi ronda y mi mesa", fichaTexto: "El QR de tu gafete te trae aquí: tu mesa, tu color y tu rival en cada ronda, al día con chess-results.", fichaAccion: "Buscar mi mesa →",
       titulo: "Mi ronda y mi mesa", cerrar: "Cerrar", etiqueta: "Tu nombre, como en el gafete (Apellidos, Nombre)", buscar: "Buscar",
       ayuda: "El QR de tu gafete ya trae tu nombre. Esto cambia en cada ronda: vuelve a abrirlo (o escanea el QR) cuando salga el pareo.",
+      sigues: (n) => "Acompañas a " + n + ": aquí ves su mesa, su color y su rival en cada ronda. Vuelve a escanear el QR de tu gafete cuando salga el pareo.",
       buscando: "Buscando en los emparejamientos…", sinTorneos: "Los emparejamientos salen aquí en cuanto el árbitro publique la ronda 1 (el 26 de diciembre; el U14, el 27).",
       sinTorneosTuyo: "Tus emparejamientos salen aquí en cuanto el árbitro publique la ronda 1.", cuando: (n, f, h) => conPunto("El " + n + " empieza el " + f + " a las " + h),
       error: "No se pudo leer chess-results ahora mismo. Intenta de nuevo en un rato.", noEsta: (n) => "No encontramos a «" + n + "» en los torneos del Metropolitano. Revisa que esté como en chess-results: Apellidos, Nombre.",
@@ -46,6 +47,7 @@ window.MetroMiRonda = (function () {
       ficha: "My round and my board", fichaTexto: "The QR code on your badge brings you here: your board, your colour and your opponent each round, up to date with chess-results.", fichaAccion: "Find my board →",
       titulo: "My round and my board", cerrar: "Close", etiqueta: "Your name, as on the badge (Surname, Name)", buscar: "Search",
       ayuda: "The QR code on your badge already carries your name. This changes every round: open it again (or scan the QR) when the pairings are out.",
+      sigues: (n) => "You are accompanying " + n + ": here you can see their board, colour and opponent in every round. Scan the QR code on your badge again when the pairings are out.",
       buscando: "Searching the pairings…", sinTorneos: "The pairings appear here as soon as the arbiter publishes round 1 (on 26 December; the U14, on the 27th).",
       sinTorneosTuyo: "Your pairings appear here as soon as the arbiter publishes round 1.", cuando: (n, f, h) => "The " + n + " starts on " + f + " at " + h + ".",
       error: "chess-results could not be read right now. Try again in a while.", noEsta: (n) => "We did not find “" + n + "” in the Metropolitano tournaments. Check it is written as in chess-results: Surname, Name.",
@@ -61,6 +63,7 @@ window.MetroMiRonda = (function () {
       ficha: "Ma ronde et ma table", fichaTexto: "Le QR de votre badge vous amène ici : votre table, votre couleur et votre adversaire à chaque ronde, à jour avec chess-results.", fichaAccion: "Trouver ma table →",
       titulo: "Ma ronde et ma table", cerrar: "Fermer", etiqueta: "Votre nom, comme sur le badge (Nom, Prénom)", buscar: "Chercher",
       ayuda: "Le QR de votre badge contient déjà votre nom. Cela change à chaque ronde : ouvrez-le de nouveau (ou scannez le QR) quand l’appariement est publié.",
+      sigues: (n) => "Vous accompagnez " + n + " : ici, vous voyez son échiquier, sa couleur et son adversaire à chaque ronde. Scannez de nouveau le QR de votre badge quand l’appariement est publié.",
       buscando: "Recherche dans les appariements…", sinTorneos: "Les appariements apparaissent ici dès que l’arbitre publie la ronde 1 (le 26 décembre ; le U14, le 27).",
       sinTorneosTuyo: "Votre appariement apparaît ici dès que l’arbitre publie la ronde 1.", cuando: (n, f, h) => "Le " + n + " commence le " + f + " à " + h + ".",
       error: "Impossible de lire chess-results pour le moment. Réessayez dans un moment.", noEsta: (n) => "Nous n’avons pas trouvé « " + n + " » dans les tournois du Metropolitano. Vérifiez qu’il est écrit comme sur chess-results : Nom, Prénom.",
@@ -78,7 +81,7 @@ window.MetroMiRonda = (function () {
   const conPunto = (s) => (/\.$/.test(s) ? s : s + ".");
   // `suyos`: los torneos del jugador según el QR (["A", "BLITZ"]), para decirle
   // la fecha de SU ronda 1 mientras su torneo no está en chess-results.
-  let idioma = "es", nombre = "", elegido = null, suyos = [], temporizador = null, pidiendo = 0;
+  let idioma = "es", nombre = "", sigue = false, elegido = null, suyos = [], temporizador = null, pidiendo = 0;
   // El parqueo que trae el QR ({ placas, dias }), o null. No se guarda en el
   // aparato: lo dice el QR que se acaba de escanear, nada más.
   let parqueo = null;
@@ -171,7 +174,7 @@ window.MetroMiRonda = (function () {
     $("mi-ronda-cerrar").textContent = t().cerrar;
     $("mi-ronda-etiqueta").textContent = t().etiqueta;
     $("mi-ronda-buscar").textContent = t().buscar;
-    $("mi-ronda-ayuda").textContent = t().ayuda;
+    $("mi-ronda-ayuda").textContent = sigue && nombre ? t().sigues(nombre) : t().ayuda;
     $("mi-ronda-nombre").value = nombre;
   }
 
@@ -317,10 +320,12 @@ window.MetroMiRonda = (function () {
   // guardado. Desde la ficha deja una entrada en el historial («Atrás» la
   // cierra); desde la dirección (el QR) no, para que cerrarla no saque a nadie
   // de la página: solo se limpia el nombre de la dirección.
-  function abrir(desdeQr, porDireccion, torneosQr) {
+  // `sigueQr`: el QR es el de un acompañante (`&s=1`): el nombre es el del
+  // jugador que acompaña, y la ayuda lo dice.
+  function abrir(desdeQr, porDireccion, torneosQr, sigueQr) {
     armar();
-    if (desdeQr != null) { nombre = desdeQr; elegido = null; suyos = soloClaves(torneosQr); guardar(); }
-    else parqueo = null;
+    if (desdeQr != null) { nombre = desdeQr; elegido = null; suyos = soloClaves(torneosQr); sigue = !!sigueQr; guardar(); }
+    else { parqueo = null; sigue = false; }
     textosFijos();
     pintarParqueo();
     const d = $("mi-ronda");
@@ -348,7 +353,7 @@ window.MetroMiRonda = (function () {
     (m[3] || "").split("&").filter(Boolean).forEach((kv) => { const [k, v] = kv.split("="); params[k] = v; });
     parqueo = parqueoDe(params);
     if (m[1] === "parqueo") { if (!parqueo) return false; abrirParqueo(n); return true; }
-    abrir(n, true, params.t ? params.t.split(",") : []);
+    abrir(n, true, params.t ? params.t.split(",") : [], params.s === "1");
     return true;
   }
 

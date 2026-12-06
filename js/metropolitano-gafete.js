@@ -28,21 +28,54 @@ window.MetropolitanoGafete = (function () {
   // grande para quien cuida la entrada. Quien no juega no tenía QR propio;
   // con parqueo lleva uno (`#parqueo=<nombre>&p=…&d=…`). Lo que vale es lo de
   // la base: la acreditación lo busca y anota la entrada.
+  //
+  // Desde el 5/12/2026 (pedido del dueño) TODOS los gafetes llevan QR propio,
+  // con el número de la inscripción (`&c=12`, el de MET-0012): la guarda de
+  // dispositivos, la acreditación y el parqueo encuentran a la persona por
+  // ese número, sin depender del nombre. Quien no juega ni tiene parqueo
+  // lleva `#gafete=<nombre>&c=…` (la página abre la información del torneo).
+  // Y el acompañante que sigue a un jugador (`x.seguido`, ver seguidoDe)
+  // lleva la ronda y la mesa de ESE jugador (`#mi-ronda=<el jugador>&s=1`):
+  // el número sigue siendo el del acompañante, así que en la guarda sale él.
+  const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const nombreQr = (x) => sinTildes(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", "));
+  const torneosQr = (x) => (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ"));
   function qrDe(x) {
     const jugador = (x.rol || "jugador") === "jugador";
     const placas = x.parqueo ? [x.placa, x.placa2].map((p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean) : [];
-    if (!jugador && !placas.length) return "";
     // Sin tildes: la página las ignora al buscar, y el QR queda más corto
     // (menos cuadritos, se lee mejor de lejos o con un celular viejo).
-    const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const n = nombreQr(x);
     if (!n) return "";
+    const sigue = !jugador && x.seguido && nombreQr(x.seguido) ? x.seguido : null;
     // Y sus torneos (el clásico primero), para que la página le diga la fecha
     // de SU ronda 1 mientras su torneo no está en chess-results.
-    const ts = jugador ? (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ")) : [];
+    const ts = jugador ? torneosQr(x) : sigue ? torneosQr(sigue) : [];
     // Los días van solo con el día del mes (todos son de diciembre de 2026).
     const dias = (x.parqueo_dias || []).filter((d) => R().DIAS_PARQUEO.includes(d)).sort().map((d) => Number(d.slice(8)));
-    return INFO + (jugador ? "#mi-ronda=" : "#parqueo=") + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "")
-      + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "");
+    const num = Number(x.numero) || Number((/^MET-0*(\d+)$/i.exec(x.codigo || "") || [])[1]) || 0;
+    const tipo = jugador || sigue ? "#mi-ronda=" : placas.length ? "#parqueo=" : "#gafete=";
+    return INFO + tipo + encodeURIComponent(sigue ? nombreQr(sigue) : n) + (ts.length ? "&t=" + ts.join(",") : "") + (sigue ? "&s=1" : "")
+      + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "")
+      + (num ? "&c=" + num : "");
+  }
+
+  /* El jugador que sigue un acompañante: el que escribió en «¿A qué jugador
+     acompaña?» (`visita`), buscado entre las inscripciones (`filas`): todas
+     las palabras de lo que escribió están en su nombre, sin tildes ni orden.
+     Si calzan varios, gana el de su misma delegación; si sigue habiendo más
+     de uno, o ninguno, no sigue a nadie (mejor la información general que la
+     ronda de otro). */
+  function seguidoDe(x, filas) {
+    if ((x.rol || "jugador") !== "acompanante" || !String(x.visita || "").trim()) return null;
+    const plano = (t) => sinTildes(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const palabras = plano(x.visita).split(" ").filter((p) => p.length > 1);
+    if (!palabras.length) return null;
+    const calzan = (filas || []).filter((y) => (y.rol || "jugador") === "jugador" && y.estado !== "anulada" && y.id !== x.id
+      && ((p) => palabras.every((w) => p.includes(w)))(plano([y.nombre, y.apellidos, y.nombre_fide].join(" ")).split(" ")));
+    const mismos = x.grupo ? calzan.filter((y) => y.grupo === x.grupo) : [];
+    const l = mismos.length ? mismos : calzan;
+    return l.length === 1 ? l[0] : null;
   }
 
   let diseno = null, recursos = null, disenoVivo = null, recursosVivo = null;
@@ -247,7 +280,9 @@ window.MetropolitanoGafete = (function () {
     lienzoDorso.setAttribute("aria-label", "Dorso del gafete: el horario de " + filaDe(x).Rol + (x.codigo ? ", código " + x.codigo : "")
       + (!qrDe(x) ? ", y el QR de la página del torneo"
         : (x.rol || "jugador") === "jugador" ? ", y el QR que lleva a su ronda y su mesa" + (x.parqueo ? " y dice que tiene parqueo" : "")
-        : ", y el QR que dice que tiene parqueo"));
+        : x.seguido ? ", y el QR que lleva a la ronda y la mesa del jugador que acompaña" + (x.parqueo ? " y dice que tiene parqueo" : "")
+        : x.parqueo ? ", y el QR que dice que tiene parqueo"
+        : ", y el QR de la página del torneo, que lo identifica en la guarda de dispositivos"));
     return [...new Set([...frente.avisos, ...dorso.avisos])];
   }
 
@@ -299,7 +334,7 @@ window.MetropolitanoGafete = (function () {
     return { bytes: doc.cerrar(), hojas, porHoja: H.porHoja };
   }
 
-  return { filaDe, dibujar, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe };
+  return { filaDe, dibujar, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe, seguidoDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
