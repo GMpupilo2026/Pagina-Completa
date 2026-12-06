@@ -166,7 +166,8 @@ window.MetropolitanoGafete = (function () {
         tamano: { ancho: 55, alto: 90 },
         imagenes: {},
         titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nINS ESTADIO, COSTA RICA", color: "#1d134d" },
-        nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true },
+        // El nombre y el horario del dorso, más grandes (pedido del dueño, 6/12/2026).
+        nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true, escala: 1.3 },
         detalles: ["{Detalle1}", "{Detalle2}", "{Detalle3}"],
         bandera: { plantilla: "{Federación}", texto: true },
         franja: { plantilla: "{Rol}" },
@@ -178,7 +179,7 @@ window.MetropolitanoGafete = (function () {
         pie: { plantilla: "{Pie}" },
         iconos: [{ columna: "Sala", dibujo: "torre", imagen: null }, { columna: "Hospedaje", dibujo: "cama", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
-        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
+        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, tablaAncha: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
         fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
         salida: { separarPor: "" },
