@@ -35,6 +35,8 @@
   const BUCKET = "metropolitano-2026";
   const hoy = window.HoraCR.hoy();
   const plazo = R.abierto(hoy);
+  // La fecha del pago arranca en hoy (casi siempre se paga el mismo día que se inscribe); se puede cambiar.
+  if ($("pago_fecha") && !$("pago_fecha").value) $("pago_fecha").value = hoy;
   const ROJO = "text-red-700 dark:text-red-400";
   const CLASE_CAMPO = "w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2.5 text-sm text-brand-800 dark:text-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
   const estilar = (raiz) => raiz.querySelectorAll("[data-campo]").forEach((el) => { el.className = CLASE_CAMPO; });
@@ -187,7 +189,9 @@
 
         <div data-paso="1" data-bloque-fide class="space-y-3">
           <p class="font-semibold" data-fide-pregunta>ID FIDE</p>
-          <div class="flex flex-wrap gap-4"><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="si" checked> Tiene ID FIDE</label><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="no"> No tiene ID FIDE</label></div>
+          <!-- Al jugador de Costa Rica no se le pregunta «¿Tiene ID FIDE?»: se busca por el nombre, y si no
+               aparece toca «No tiene ID FIDE» (data-boton-sin-fide). Los radios siguen siendo el dato (6/12/2026). -->
+          <div data-fide-radios class="flex flex-wrap gap-4"><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="si" checked> Tiene ID FIDE</label><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="no"> No tiene ID FIDE</label></div>
           <p data-origen-ayuda class="text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3"></p>
           <div data-caja-fide class="space-y-3">
             <div data-caja-buscar><label for="${id("buscar")}" class="block text-sm font-semibold mb-1"><span data-buscar-etiqueta>Escribe el nombre (apellido primero) o el ID FIDE</span>${AST}</label>
@@ -199,6 +203,7 @@
           </div>
           <div data-sin-fide class="hidden rounded-xl bg-brand-50 dark:bg-brand-950 p-4 text-sm text-brand-700 dark:text-brand-200 space-y-3">
             <div><label for="${id("fed")}" class="block text-sm font-semibold mb-1">¿De qué país es su federación?${AST}</label><select id="${id("fed")}" data-campo data-federacion></select></div>
+            <p data-caja-boton-con-fide class="hidden"><button type="button" data-boton-con-fide class="text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Sí tiene ID FIDE: buscarlo</button></p>
             <p data-fed-cr><strong>Es de Costa Rica: la FCA le tramita el ID FIDE</strong> con su nombre completo, cédula, fecha de nacimiento y correo, que se llenan abajo. Sin ID FIDE juega el Metropolitano B, el U14 o el blitz.</p>
             <!-- Sin ID FIDE no se comprueba la licencia de la FCA: paga la de un torneo (pedido del dueño, 1/12/2026). -->
             <p data-licencia-sin-fide class="hidden font-semibold ${ROJO}">Sin ID FIDE no se puede comprobar la licencia de la FCA: se suma la licencia de un torneo (₡5 000), como dice el reglamento de la FCA.</p>
@@ -214,6 +219,7 @@
             <p data-estado-nombre class="text-sm" role="status" aria-live="polite"></p>
             <ul data-resultados-nombre class="space-y-2" aria-label="Jugadores de FIDE con ese nombre"></ul>
           </div>
+          <p data-caja-boton-sin-fide class="hidden sm:col-span-2"><button type="button" data-boton-sin-fide class="text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">No tiene ID FIDE</button></p>
           <div data-no-simple><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
           <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
           <div data-no-simple data-sin-doc-fide><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
@@ -272,8 +278,8 @@
           <p class="font-semibold" data-titulo-viaje data-no-parqueo>Viaje, hospedaje y alimentación</p>
           <!-- De Costa Rica no se pide el viaje: la provincia y el cantón, para las estadísticas. -->
           <div data-caja-procedencia data-no-simple class="grid sm:grid-cols-2 gap-4">
-            <div><label for="${id("prov")}" class="block text-sm font-semibold mb-1">Provincia donde vive${AST}</label><select id="${id("prov")}" data-campo data-c="provincia"></select></div>
-            <div><label for="${id("cant")}" class="block text-sm font-semibold mb-1">Cantón${AST}</label><select id="${id("cant")}" data-campo data-c="canton"></select></div>
+            <div><label for="${id("prov")}" class="block text-sm font-semibold mb-1">Provincia donde vive <span class="font-normal">(opcional)</span></label><select id="${id("prov")}" data-campo data-c="provincia"></select></div>
+            <div><label for="${id("cant")}" class="block text-sm font-semibold mb-1">Cantón <span class="font-normal">(opcional)</span></label><select id="${id("cant")}" data-campo data-c="canton"></select></div>
           </div>
           <!-- GM, IM y WGM: la organización les da hospedaje y alimentación; de afuera, se pide solo el viaje;
                de Costa Rica, los días en que llega al Estadio Nacional y en que sale. -->
@@ -332,7 +338,7 @@
                requerir, para preparárselo (pedido del dueño, 28/11/2026). -->
           <p data-alim-titulado class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Como invitado, la alimentación no la paga</strong><span data-alim-titulado-detalle>: se la da la organización (desayuno, almuerzo y cena). Marque igual los tiempos de comida que va a requerir (y el plato, si hay menú), para preparárselos. Lo que va a comer está en el menú de Angie.</span></p>
           <p data-alim-arbitro class="hidden mt-3 rounded-xl border-l-4 border-accent-500 bg-accent-50 dark:bg-brand-950 p-3 text-sm"><strong>Al árbitro, el almuerzo se lo da la organización</strong> todos los días del torneo, sin costo: es el almuerzo del menú de Angie. Los desayunos y las cenas, si los quiere, se los pide y se los paga a ella.</p>
-          <fieldset class="mt-3"><legend class="text-sm font-semibold"><span data-alim-pregunta-texto>¿Va a necesitar alimentación durante el torneo?</span>${AST}</legend>
+          <fieldset class="mt-3"><legend class="text-sm font-semibold"><span data-alim-pregunta-texto>¿Va a necesitar alimentación durante el torneo?</span><span data-ast-alim>${AST}</span></legend>
             <div class="flex flex-wrap gap-4 mt-1">
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim" value="si" data-alim> Sí</label>
               <label class="flex items-center gap-2"><input type="radio" name="${k}-alim" value="tal_vez" data-alim> Aún no lo sé</label>
@@ -401,12 +407,13 @@
         </div>
 
         <!-- El código de descuento que da la organización (rifas, inscripciones donadas): vale una
-             vez y sirve para lo que diga (la inscripción, la alimentación o el parqueo), a cualquier rol. -->
-        <div data-paso="3" data-caja-codigo class="space-y-1">
-          <label for="${id("cod")}" class="block text-sm font-semibold">¿Tiene un código de descuento?</label>
-          <div class="flex flex-wrap gap-2"><input id="${id("cod")}" data-campo data-codigo-entrada maxlength="13" placeholder="MET-XXXX-XXXX" autocomplete="off" autocapitalize="characters" class="max-w-[14rem]"><button type="button" data-codigo-aplicar class="metro-boton">Aplicar el código</button></div>
+             vez y sirve para lo que diga (la inscripción, la alimentación o el parqueo), a cualquier rol.
+             Casi nadie tiene uno: va plegado, y se abre solo si ya tiene algo (6/12/2026). -->
+        <details data-paso="3" data-caja-codigo data-plegable-codigo class="metro-plegable space-y-2">
+          <summary><span id="${id("cod-titulo")}">¿Tiene un código de descuento?</span></summary>
+          <div class="flex flex-wrap gap-2"><input id="${id("cod")}" aria-labelledby="${id("cod-titulo")}" data-campo data-codigo-entrada maxlength="13" placeholder="MET-XXXX-XXXX" autocomplete="off" autocapitalize="characters" class="max-w-[14rem]"><button type="button" data-codigo-aplicar class="metro-boton">Aplicar el código</button></div>
           <p data-codigo-estado class="text-sm" aria-live="polite"></p>
-        </div>
+        </details>
 
         <!-- Al acompañante no se le pide foto, ni opcional (pedido del dueño, 5/12/2026). -->
         <div data-paso="1" data-no-parqueo data-caja-foto class="space-y-2">
@@ -605,7 +612,9 @@
         });
       }
       // Lo plegado dice en su título qué tiene, y se abre si ya tiene algo.
-      q("[data-resumen-comidas]").textContent = a === "si" ? "(Sí)" : a === "tal_vez" ? "(Aún no lo sé)" : a === "no" ? "(No)" : "(Falta responder)";
+      // Sin hospedaje la pregunta es opcional (la comida es de Angie, por aparte): sin responder se manda «no».
+      q("[data-ast-alim]").classList.toggle("hidden", !hospeda());
+      q("[data-resumen-comidas]").textContent = a === "si" ? "(Sí)" : a === "tal_vez" ? "(Aún no lo sé)" : a === "no" ? "(No)" : hospeda() ? "(Falta responder)" : "(opcional)";
       if (a === "si" || a === "tal_vez") q("[data-plegable-comidas]").open = true;
     }
     const condicion = () => [...el.querySelectorAll("[data-condicion]:checked")].map((x) => x.value);
@@ -799,8 +808,8 @@
       if (desdeNombre && !r.filas.length) { sinResultadoPorNombre = true; recalcular(); }
       if (!r.filas.length) {
         est.textContent = desdeNombre
-          ? "No aparece en FIDE con ese nombre y apellidos. Si tiene ID FIDE, búsquelo en el buscador de arriba por el primer apellido o por el número; si no tiene, marque «No tiene ID FIDE»."
-          : "No aparece con ese nombre. Prueba solo con el primer apellido, o con el ID FIDE. Si no tiene, marca «No tiene ID FIDE».";
+          ? "No aparece en FIDE con ese nombre y apellidos. Si tiene ID FIDE, búsquelo en el buscador de arriba por el primer apellido o por el número; si no tiene, toque «No tiene ID FIDE»."
+          : "No aparece con ese nombre. Prueba solo con el primer apellido, o con el ID FIDE. Si no tiene, toca «No tiene ID FIDE».";
         return;
       }
       est.textContent = r.filas.length === 1 ? "1 jugador encontrado. Tócalo para elegirlo."
@@ -949,6 +958,9 @@
       lic.dataset.cobra = cobra ? "si" : "no";
       lic.className = !t ? "hidden" : "text-sm mt-1" + (est === "con" || !cobra && est !== "error" ? "" : " font-semibold " + ROJO);
     }
+    const marcarFide = (val) => { const r = el.querySelector('input[name="' + k + '-fide"][value="' + val + '"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); };
+    q("[data-boton-sin-fide]").addEventListener("click", () => { marcarFide("no"); selFed.focus(); });
+    q("[data-boton-con-fide]").addEventListener("click", () => { marcarFide("si"); c("apellidos").focus(); buscarPorNombre(); });
     el.querySelectorAll('input[name="' + k + '-fide"]').forEach((r) => r.addEventListener("change", () => {
       if (sinFide()) { yo.elegido = null; pintarElegido(); bloquearNombre(false); }
       recalcular();
@@ -963,14 +975,16 @@
       const caja = q("[data-clasicos]");
       caja.textContent = "";
       const opciones = ["A", "B", "U14", null];
-      if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) yo.clasico = null;
+      // Si lo elegido dejó de poder jugarse, queda sin elegir (no en «Ningún clásico»).
+      if (yo.clasico && (!plazo.clasicos || !eleg.si.includes(yo.clasico))) { yo.clasico = null; yo.tocado = false; }
       opciones.forEach((t) => {
         const T = t ? R.TORNEOS[t] : null;
         const puede = !t || (plazo.clasicos && eleg.si.includes(t));
         const porque = !t ? "" : !plazo.clasicos ? "La inscripción de los clásicos cerró el 20 de diciembre." : eleg.no[t] || "";
         const l = document.createElement("label"); l.className = "metro-opcion";
         const r = document.createElement("input"); r.type = "radio"; r.name = k + "-clasico"; r.value = t || ""; r.className = "mt-1 h-5 w-5";
-        r.disabled = !puede; r.checked = (yo.clasico || null) === t;
+        // «Ningún clásico» se marca solo si la persona lo eligió: no arranca marcado (6/12/2026).
+        r.disabled = !puede; r.checked = t ? yo.clasico === t : yo.tocado && !yo.clasico;
         r.addEventListener("change", () => { yo.clasico = t; yo.tocado = true; recalcular(); });
         const s = document.createElement("span");
         const n = document.createElement("span"); n.className = "font-semibold block"; n.textContent = T ? T.nombre : "Ningún clásico (solo el blitz)";
@@ -987,7 +1001,7 @@
       if (!yo.tocado) {
         const posibles = opciones.filter((t) => t && plazo.clasicos && eleg.si.includes(t));
         yo.clasico = posibles.length === 1 && sabeNacimiento ? posibles[0] : null;
-        caja.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = (yo.clasico || "") === r.value; });
+        caja.querySelectorAll("input[type=radio]").forEach((r) => { r.checked = !!yo.clasico && yo.clasico === r.value; });
       }
     }
 
@@ -1010,6 +1024,11 @@
       if (!fideSi && !sinFide()) el.querySelector('input[name="' + k + '-fide"][value="no"]').checked = true;
       q("[data-caja-fide]").classList.toggle("hidden", sinFide());
       const afuera = deAfuera();
+      // El jugador de Costa Rica no ve la pregunta: el botón «No tiene ID FIDE» (y «Sí tiene» para volver).
+      const fideSinPregunta = juega && !afuera;
+      q("[data-fide-radios]").classList.toggle("hidden", fideSinPregunta);
+      q("[data-caja-boton-sin-fide]").classList.toggle("hidden", !(fideSinPregunta && !sinFide()));
+      q("[data-caja-boton-con-fide]").classList.toggle("hidden", !(fideSinPregunta && sinFide()));
       const tit = esTitulado();
       q("[data-caja-procedencia]").classList.toggle("hidden", afuera);
       q("[data-caja-viaje]").classList.toggle("hidden", !afuera && !titHosp());
@@ -1046,6 +1065,8 @@
       q("[data-bloque-torneos]").classList.toggle("hidden", !juega);
       q("[data-no-juega]").classList.toggle("hidden", juega);
       // La casilla del código se ve para todos: un código puede ser de la alimentación o del parqueo.
+      // Plegada; se abre sola si ya tiene algo escrito o aplicado.
+      if (yo.codigo || q("[data-codigo-entrada]").value) q("[data-plegable-codigo]").open = true;
       const contactoOpcional = esGrupo() && !yo.esDelegado;
       el.querySelectorAll("[data-ast-contacto]").forEach((x) => x.classList.toggle("hidden", contactoOpcional));
       q("[data-nota-contacto]").classList.toggle("hidden", !contactoOpcional);
@@ -1366,7 +1387,7 @@
       const falta = (campo, texto) => errores.push([campo, texto]);
       if ((rol === "jugador" || rol === "arbitro") && !sinFide() && !f) falta(deAfuera() ? buscarEl : c("apellidos"), deAfuera()
         ? "Escribe el ID FIDE para cargar el nombre, o marca «No tiene ID FIDE»."
-        : "Escribe el nombre y los apellidos para cargar el ID FIDE y elige a la persona, o marca «No tiene ID FIDE».");
+        : "Escribe el nombre y los apellidos para cargar el ID FIDE y elige a la persona, o toca «No tiene ID FIDE».");
       if (rol === "jugador" && sinFide() && !selFed.value) falta(selFed, "Elige el país de su federación.");
       if (!v("nombre") || !v("apellidos")) falta(c(!v("nombre") ? "nombre" : "apellidos"), "Falta el nombre completo.");
       if (!simple && !nac) falta(c("nacimiento"), "Falta la fecha de nacimiento.");
@@ -1384,7 +1405,8 @@
       else if (pideDoc && !simple && v("documento_tipo") === "dimex" && ![11, 12].includes(v("documento").replace(/\D/g, "").length)) falta(c("documento"), "El DIMEX tiene 11 o 12 números.");
       if (rol === "parqueo" && !parquea()) falta(c("nombre"), "El parqueo ya no está disponible.");
       if (v("telefono") && !v("telefono").startsWith("+") && conCodigoTel() && !CT.codigoDe(v("tel_pais"))) falta(c("tel_pais"), "Busca y elige el código del país del teléfono.");
-      if (!simple && !deAfuera() && (!v("provincia") || !v("canton"))) falta(c(!v("provincia") ? "provincia" : "canton"), "Falta la provincia o el cantón donde vive.");
+      // La provincia y el cantón son para las estadísticas: opcionales (pedido del dueño, 6/12/2026). Con la provincia, el cantón.
+      if (!simple && !deAfuera() && v("provincia") && !v("canton")) falta(c("canton"), "Falta el cantón donde vive.");
       if ((contactoObligatorio || v("correo")) && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v("correo"))) falta(c("correo"), "Revisa el correo electrónico.");
       if ((contactoObligatorio || v("telefono")) && v("telefono").replace(/\D/g, "").length < 7) falta(c("telefono"), "Revisa el teléfono.");
       // Un teléfono de Costa Rica tiene 8 números (pedido del dueño, 28/11/2026): el de la persona
@@ -1416,7 +1438,7 @@
           falta(q('[data-acomp="' + i + '"] input'), "Faltan los datos del acompañante " + (i + 1) + ": nombre completo, documento y fecha de nacimiento.");
         }
       });
-      if (!alim()) falta(el.querySelector('input[name="' + k + '-alim"]'), "Responde si va a necesitar alimentación durante el torneo.");
+      if (!alim() && hospeda()) falta(el.querySelector('input[name="' + k + '-alim"]'), "Responde si va a necesitar alimentación durante el torneo.");
       if (alim() === "si" && !celdas().length) falta(q("[data-celda]") || q("[data-caja-dias-comida]"), "Marca cada día los tiempos de comida que va a adquirir.");
       if (alim() === "tal_vez" && !marcadas().length) falta(q("[data-comida]"), "Marca qué comidas cree que podría necesitar.");
       if (marcadas().length && alim() === "tal_vez" && (!v("comidas_desde") || !v("comidas_hasta") || v("comidas_desde") > v("comidas_hasta"))) falta(c("comidas_desde"), "Revisa los días de la alimentación.");
@@ -1828,7 +1850,8 @@
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
     if (t.usd > 0 && porSicop() && $("sicop_institucion").value.trim().length < 3) errores.push([$("sicop_institucion"), "Falta el nombre de la institución que paga por SICOP."]);
     if (t.usd > 0 && !porSicop() && !comprobantes.length) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
-    if (t.usd > 0 && !porSicop() && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
+    // La hora es opcional (el comprobante ya la trae): solo se exige la fecha (pedido del dueño, 6/12/2026).
+    if (t.usd > 0 && !porSicop() && !$("pago_fecha").value) errores.push([$("pago_fecha"), "Falta la fecha del depósito o la transferencia."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
     if (soloParqueo()) {
       if (!$("acepta-parqueo").checked) errores.push([$("acepta-parqueo"), "Falta aceptar las condiciones del parqueo."]);
@@ -2072,7 +2095,7 @@
       p.restaurar(e);
     });
     personas.forEach((p, i) => p.plegar(esGrupo() && i < personas.length - 1));
-    $("referencia").value = b.referencia || ""; $("sicop_institucion").value = b.sicop_institucion || ""; $("pago_fecha").value = b.pago_fecha || ""; $("pago_hora").value = b.pago_hora || "";
+    $("referencia").value = b.referencia || ""; $("sicop_institucion").value = b.sicop_institucion || ""; $("pago_fecha").value = b.pago_fecha || $("pago_fecha").value; $("pago_hora").value = b.pago_hora || "";
     $("quiere-factura").checked = !!b.factura;
     $("caja-factura").classList.toggle("hidden", !b.factura);
     const fac = b.fac || {};
@@ -2309,7 +2332,9 @@
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutasComp[0] || null, comprobantes_extra: rutasComp.slice(1),
         // Por SICOP, la referencia es la institución que paga, y no hay fecha ni hora del pago.
         pago_referencia: porSicop() ? $("sicop_institucion").value.trim() : $("referencia").value.trim(),
-        pago_fecha: porSicop() ? null : $("pago_fecha").value || null, pago_hora: porSicop() ? null : $("pago_hora").value || null,
+        pago_fecha: porSicop() ? null : $("pago_fecha").value || null,
+        // Sin hora no se manda el campo: la base exige fecha y hora juntas solo si el envío trae pago_hora.
+        ...(porSicop() || !$("pago_hora").value ? {} : { pago_hora: $("pago_hora").value }),
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
         acepta_reglamento: !soloParqueo() && $("acepta-reglamento").checked, acepta_imagen: !soloParqueo() && $("acepta-reglamento").checked,

@@ -1933,6 +1933,44 @@ delegado de Costa Rica (y esconde comprobante, fecha y factura), y no aparece
 a una persona sola ni al agregar a un grupo cuyo delegado no se sabe de Costa
 Rica.
 
+#### Menos preguntas para el que llena solo (6/12/2026)
+
+Pedido del dueño, después de contar los campos que ve una persona de Costa Rica
+que juega y no se hospeda (eran 46): cinco cambios, todos de la página
+(`js/inscripcion-metropolitano.js`); la base no cambió.
+
+- **La alimentación solo se exige con hospedaje.** Desde que la comida es de
+  Angie, por aparte, lo que se marca no compra nada. Sin hospedaje la pregunta
+  dice «(opcional)», no lleva asterisco (`[data-ast-alim]`) y, sin responder,
+  se manda `alimentacion: "no"` como siempre. Con hospedaje se sigue pidiendo.
+- **Al jugador de Costa Rica no se le pregunta «¿Tiene ID FIDE?»**
+  (`[data-fide-radios]` escondido). Escribe el nombre, el ID se busca solo, y
+  si no tiene toca el botón «No tiene ID FIDE» (`[data-boton-sin-fide]`); para
+  volver, «Sí tiene ID FIDE: buscarlo» (`[data-boton-con-fide]`). Los radios
+  siguen siendo el dato (`sinFide()`). A quien viene de afuera, al árbitro y
+  al entrenador se les sigue preguntando como antes.
+- **«Ningún clásico» ya no arranca marcado**: con `clasico` vacío no había
+  ninguna elección, pero se veía como si eligió solo el blitz. Se marca si la
+  persona lo toca; si lo elegido deja de poder jugarse, queda sin elegir.
+  «Condición y accesibilidad» se quedó arriba: el dueño la pidió ahí el 27/11.
+- **En el pago, la hora es opcional y la fecha arranca en hoy.** El
+  comprobante ya trae la hora. **Sin hora, el envío no trae `pago_hora`**: la
+  base exige fecha y hora juntas solo si el campo viene
+  (`metropolitano_inscribir`, la regla del formulario viejo guardado en un
+  celular), así que no hizo falta migración. La fecha la sigue exigiendo la
+  página.
+- **El código de descuento va plegado** (`[data-plegable-codigo]`, «¿Tiene un
+  código de descuento?»): casi nadie tiene uno. Se abre solo si ya tiene algo
+  escrito o aplicado, o si adentro hay un error. **La provincia y el cantón son
+  opcionales** (eran solo para las estadísticas). Con la provincia se pide el
+  cantón; la base ya los aceptaba vacíos.
+
+`verificar-metropolitano.js` lo prueba: la pregunta escondida y el botón que
+lleva y trae, el código plegado, que la estadía sin provincia ni alimentación
+avanza y con hospedaje no, que con provincia y sin cantón no avanza, y el envío
+sin `pago_hora`. Se rompieron a propósito el botón, el código plegado y la
+alimentación obligatoria, y saltaron.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
