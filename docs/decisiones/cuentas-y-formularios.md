@@ -3005,11 +3005,11 @@ El mismo día el dueño pidió además:
 - **El estadio** se llama oficialmente **INS Estadio** desde el 13/10/2025, por el patrocinio del INS que anunciaron el ICODER y la Junta Administradora. El título del gafete dice «INS ESTADIO, COSTA RICA». El resto del sitio sigue diciendo «Estadio Nacional», que es como lo conoce la gente.
 - **Los colores:**
   - El B pasa a verde oliva (`#5f6604`, el que antes era del acompañante).
-  - El U14 pasa a un café bien oscuro (`#3e2311`; ese mismo día pasó antes por dos rojos y dos naranjas).
+  - El U14 pasa al **rojo Pantone 032 C** (`#ef3340`, su equivalente en pantalla). Ese mismo día pasó antes por dos rojos, dos naranjas y un café.
   - El Blitz solo pasa a celeste (`#29b6f6`).
   - El acompañante pasa a amarillo (`#ffd100`).
   - El árbitro pasa a negro.
-- **El celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
+- **El rojo 032 C, el celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
 - **En la hoja carta con colores vivos**, `vivo()` no oscurece un color claro: lo satura con la misma claridad. Oscurecerlo lo volvería mostaza o azul. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
 
 #### Todos los gafetes llevan QR propio; el del acompañante abre la ronda de su jugador
