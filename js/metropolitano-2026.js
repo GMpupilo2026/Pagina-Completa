@@ -52,7 +52,7 @@
           "La inscripción regular cierra el 16 de diciembre. Del 17 al 20, los clásicos llevan el 30 % de recargo; el blitz se recibe hasta el 26.",
           "Los mayores de " + R.EDAD_SENIOR + " (nacidos en " + (R.ANIO_TORNEO - R.EDAD_SENIOR) + " o antes) tienen un 10 % de descuento en los clásicos. No aplica en el blitz.",
           "Los GM, IM y WGM no pagan inscripción (tampoco el blitz) y reciben hospedaje y alimentación.",
-          "En colones, a ₡" + R.TIPO_CAMBIO + " por dólar. La comisión de la transferencia o de PayPal la cubre quien se inscribe.",
+          "En colones, al tipo de cambio de venta del Banco Central de hoy (₡" + R.TIPO_CAMBIO + " por dólar); la licencia y el parqueo, exactos en colones. La comisión de la transferencia o de PayPal la cubre quien se inscribe.",
           "Con factura electrónica se suma el 13 % de IVA, que asume quien se inscribe.",
           "Los entrenadores, acompañantes y delegados se inscriben sin costo; el hospedaje se pide en la inscripción y la organización confirma su costo. La alimentación la ofrece Angie por aparte: se le pide y se le paga directamente a ella.",
         ],
@@ -318,6 +318,15 @@
   }
 
   /* ===================== Todo, en el idioma de la página ===================== */
+  /* El tipo de cambio de venta del BCCR de hoy (el mismo que usa la inscripción):
+     al llegar, se vuelven a pintar los costos en colones. */
+  if (window.sb) (async () => window.sb.rpc("metropolitano_tipo_cambio"))().then((r) => {
+    const { data, error } = r || {};
+    if (error || !data || typeof data !== "object") return;
+    R.fijarTipoCambio(data.venta, data.fecha);
+    pintarCostos();
+  }).catch(() => { /* sin la base, el de las bases */ });
+
   function pintarTodo() {
     pintarPlazo(); pintarCategorias(); pintarCalendario(); armarCifras(); ultimoMinuto = null; pintarHoy();
     pintarCostos(); pintarPremios(); pintarEnVivo();

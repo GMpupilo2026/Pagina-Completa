@@ -1853,6 +1853,43 @@ el formulario grupal no pida esto, para eso es el delegado». En un grupo:
   párrafo `[data-emer-delegado]` que lo explicaba (la entrada del modo grupo
   ya lo dice).
 
+#### Los nacionales, en colones, y el tipo de cambio del BCCR (5/12/2026)
+
+Pedido del dueño: «a los nacionales aplicar en colones, no hacer conversión de
+dólares. La licencia es 5000 colones y el parqueo 1500 colones por día, nada de
+convertir a dólares para no fallar. El tipo de cambio de los dólares, cuando se
+aplique, hacerlo al tipo de cambio del banco central».
+
+- **El tipo de cambio ya no es ₡460 fijo**: es el de referencia de **venta**
+  del BCCR del día, como lo publica Hacienda
+  (`api.hacienda.go.cr/indicadores/tc/dolar`). La base lo guarda en
+  `metropolitano_tipo_cambio` con el cron `metropolitano-tipo-cambio` (cada
+  hora, por pg_net; si Hacienda no contesta, se queda el último) y lo da
+  `interno.metropolitano_tc()` (sin ninguno, ₡460). `metropolitano_inscribir()`
+  e `interno.metropolitano_parqueo_usd()` lo usan en lugar de 460, y cada
+  inscripción guarda el suyo en `tipo_cambio` (tesorería lo muestra y lo usa al
+  corregir un cobro). Migraciones `20261206011239_metropolitano_tipo_cambio_bccr`
+  y `20261206011456_metropolitano_tesoreria_tipo_cambio`.
+- **La página lo lee de la base** (`metropolitano_tipo_cambio()`) y lo fija con
+  `R.fijarTipoCambio()`; `R.TIPO_CAMBIO` es un getter. Mientras no llega (o sin
+  base), ₡460. La página pública de costos lo lee igual y vuelve a pintar.
+- **`R.precio()` da cada línea también en colones (`l.crc`) y `ivaCrc`**: el
+  parqueo y la licencia exactos (₡1 500 por día, ₡5 000), sin pasar por
+  dólares; los torneos, las comidas, el código y el IVA, al tipo de cambio. El
+  redondeo se reparte (a la línea en dólares más grande) para que las líneas
+  sumen justo `crc`, el mismo total que guarda la base.
+- **Quien es de Costa Rica (o paga en colones) ve todo en colones**
+  (`enColonesAhora()`): cada línea, el IVA, el total y la barra, sin el «($…)»;
+  el plato, sin su precio en dólares; y una nota dice a qué tipo de cambio se
+  pasó lo que las bases ponen en dólares. Quien paga en dólares lo ve en
+  dólares.
+
+`verificar-metropolitano.js` lo prueba: el doble contesta
+`metropolitano_tipo_cambio` con ₡460 (así las cuentas de siempre siguen
+iguales) y las comprobaciones esperan colones; y con ₡445,26, las líneas
+(₡15 584, ₡5 343, ₡3 000 y ₡5 000) suman justo el total, también con recargo,
+senior, código e IVA.
+
 #### El pago por SICOP (5/12/2026)
 
 Pedido del dueño: «agregar la opción de que se hará por SICOP, eso sí si el

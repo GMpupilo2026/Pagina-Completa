@@ -215,7 +215,7 @@ window.MetropolitanoEN = {
         "Regular registration closes on December 16. From the 17th to the 20th, the classical tournaments carry a 30% surcharge; blitz registration is open until the 26th.",
         "Players aged " + R.EDAD_SENIOR + " or over (born in " + (R.ANIO_TORNEO - R.EDAD_SENIOR) + " or earlier) get a 10% discount on the classical tournaments. It does not apply to the blitz.",
         "GMs, IMs and WGMs pay no entry fee (not even for the blitz) and receive accommodation and meals.",
-        "In colones, at ₡" + R.TIPO_CAMBIO + " per dollar. The transfer or PayPal fee is paid by the person registering.",
+        "In colones, at today’s Central Bank selling exchange rate (₡" + R.TIPO_CAMBIO + " per dollar); the licence and parking, exact in colones. The transfer or PayPal fee is paid by the person registering.",
         "With an electronic invoice, 13% VAT is added, paid by the person registering.",
         "Coaches, companions and heads of delegation register free of charge; accommodation is requested in the registration and the organizers confirm its cost. Meals are offered separately by Angie: you order and pay her directly.",
       ],

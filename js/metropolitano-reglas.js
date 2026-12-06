@@ -61,7 +61,16 @@
   const ANIO_TORNEO = 2026;
   const DESCUENTO_SENIOR = 0.10;
   const TITULOS_GRATIS = ["GM", "IM", "WGM"];
-  const TIPO_CAMBIO = 460;                // colones por dólar, según las bases
+  /* Colones por dólar: el tipo de cambio de referencia de VENTA del Banco Central
+     del día (pedido del dueño, 5/12/2026). Lo pone la página con fijarTipoCambio()
+     al leer metropolitano_tipo_cambio(); mientras tanto (o sin base), el de las
+     bases. La base usa el mismo (interno.metropolitano_tc()). */
+  let TIPO_CAMBIO = 460;
+  let TIPO_CAMBIO_FECHA = null;
+  function fijarTipoCambio(venta, fecha) {
+    const v = Number(venta);
+    if (Number.isFinite(v) && v >= 300 && v <= 1000) { TIPO_CAMBIO = v; TIPO_CAMBIO_FECHA = fecha || null; }
+  }
   const IVA = 0.13;                       // con factura electrónica: lo paga quien se inscribe
   /* El parqueo: los días en que se puede apartar un espacio (los del torneo;
      la misma lista que interno.metropolitano_parqueo_dias() en la base) y
@@ -295,7 +304,30 @@
     // ₡3 000, no los ₡2 999 de pasar por los $6,52. La misma cuenta que metropolitano_inscribir().
     const ajusteParqueo = parqueo > 0 && Number(o.parqueoCrc) > 0 ? parqueoCrcNeto - parqueoNeto * TIPO_CAMBIO : 0;
     const ajusteLicencia = licenciaCrcN - licenciaUsd * TIPO_CAMBIO;
-    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo + ajusteLicencia), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd, licenciaCrc: licenciaCrcN };
+    const crc = Math.round(total * TIPO_CAMBIO + ajusteParqueo + ajusteLicencia);
+    /* Cada línea también en colones, para los nacionales (pedido del dueño, 5/12/2026):
+       el parqueo y la licencia, exactos (₡1 500 por día, ₡5 000), sin pasar por
+       dólares; lo que está en dólares (torneos, comidas, el código y el IVA), al tipo
+       de cambio. Los redondeos se reparten para que las líneas sumen justo `crc`,
+       el mismo total que guarda la base. */
+    const parqueoCrcBruto = invitado ? 0 : Math.round(Number(o.parqueoCrc) || 0);
+    const descParqueoCrc = parqueoCrcBruto - parqueoCrcNeto;
+    const descParqueoUsd = redondear(parqueo - parqueoNeto);
+    let ivaCrc = Math.round(iva * TIPO_CAMBIO);
+    lineas.forEach((l) => {
+      if (l.torneo === "LICENCIA") l.crc = licenciaCrcN;
+      else if (l.torneo === "PARQUEO") l.crc = parqueo > 0 ? parqueoCrcBruto : 0;
+      else if (l.torneo === "CODIGO") l.crc = -(descParqueoCrc + Math.round((descuentoUsd - descParqueoUsd) * TIPO_CAMBIO));
+      else l.crc = Math.round(l.usd * TIPO_CAMBIO);
+    });
+    const resto = crc - lineas.reduce((s, l) => s + l.crc, 0) - ivaCrc;
+    if (resto) {
+      // El ajuste de redondeo (un colón o dos) va a la línea en dólares más grande, o al IVA.
+      const enUsd = lineas.filter((l) => l.torneo !== "LICENCIA" && l.torneo !== "PARQUEO" && l.torneo !== "CODIGO");
+      const mayor = enUsd.reduce((m, l) => (!m || l.crc > m.crc ? l : m), null);
+      if (mayor) mayor.crc += resto; else ivaCrc += resto;
+    }
+    return { lineas, subtotal, iva, ivaCrc, usd: total, crc, moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd, licenciaCrc: licenciaCrcN };
   }
 
   /* Para qué sirve un código de descuento, en palabras: «la inscripción, la
@@ -339,9 +371,12 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
+  // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.
+  Object.defineProperty(api, "TIPO_CAMBIO", { get: () => TIPO_CAMBIO, enumerable: true });
+  Object.defineProperty(api, "TIPO_CAMBIO_FECHA", { get: () => TIPO_CAMBIO_FECHA, enumerable: true });
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
