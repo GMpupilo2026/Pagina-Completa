@@ -438,8 +438,6 @@ window.InscripcionMetroFR = {
     "Se inscriben jugadores, entrenadores y acompañantes": "S’inscrivent joueurs, entraîneurs et accompagnateurs",
     "Seguir donde quedé": "Reprendre où j’en étais",
     // Pedidos del 28/11/2026: las condiciones del parqueo, la familia en el grupo y el invitado que no se hospeda.
-    "En un grupo, la persona responsable es el delegado o encargado que inscribe al grupo. Solo si es otra (su madre, su padre…), escríbela aquí.": "Dans un groupe, la personne responsable est le délégué ou le responsable qui inscrit le groupe. Seulement si c’est une autre personne (sa mère, son père…), indiquez-la ici.",
-    "En una emergencia se llama al delegado o encargado que inscribe al grupo, al teléfono que anotó en sus datos. No hace falta escribir otro.": "En cas d’urgence, on appelle le délégué ou le responsable qui inscrit le groupe, au numéro de téléphone indiqué dans ses données. Inutile d’en écrire un autre.",
     "no paga la inscripción, el parqueo ni la alimentación, y si se queda en el Estadio Nacional, la organización le da el hospedaje.": "il ne paie ni l’inscription, ni le parking, ni les repas, et s’il loge au Stade national, l’organisation lui offre l’hébergement.",
     "¿Necesita hospedaje en el Estadio Nacional?": "A-t-il besoin d’un hébergement au Stade national ?",
     "Sí, se queda en el Estadio": "Oui, il loge au Stade",

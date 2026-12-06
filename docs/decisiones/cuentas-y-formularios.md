@@ -1840,6 +1840,19 @@ delegado o encargado, igual que en una emergencia.
 
 `verificar-metropolitano.js` lo comprueba en la jugadora del grupo.
 
+**Después, el mismo día (5/12/2026), ni la caja:** pedido del dueño, «que en
+el formulario grupal no pida esto, para eso es el delegado». En un grupo:
+
+- **A quien no es el delegado, `[data-caja-responsable]` ya no sale**, aunque
+  sea menor, y siempre se manda `responsable` con los datos del delegado y el
+  parentesco «Delegado o encargado del grupo» (lo que hubiera quedado escrito
+  en los campos escondidos se ignora). Se quitó `[data-resp-delegado]`. Al
+  delegado menor de edad sí se le sigue pidiendo su responsable.
+- **La caja de la emergencia (`[data-caja-emergencia]`) no sale a nadie del
+  grupo**, tampoco al delegado: la emergencia ya era el delegado. Se quitó el
+  párrafo `[data-emer-delegado]` que lo explicaba (la entrada del modo grupo
+  ya lo dice).
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
