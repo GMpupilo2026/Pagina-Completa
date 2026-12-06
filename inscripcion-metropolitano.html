@@ -168,6 +168,13 @@
                     <div id="con-pago" class="space-y-4">
                         <div><p class="font-semibold mb-2">¿Cómo pagaste? <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p><div id="metodos" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Método de pago"></div></div>
                         <div id="datos-metodo" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-sm" aria-live="polite"></div>
+                        <!-- SICOP: solo un grupo con delegado de Costa Rica. El tesorero de la institución hace el trámite,
+                             así que solo se pide el nombre de la institución (pedido del dueño, 5/12/2026). -->
+                        <div id="caja-sicop" class="hidden">
+                            <label for="sicop_institucion" class="block text-sm font-semibold mb-1">Institución que paga por SICOP <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label>
+                            <input id="sicop_institucion" data-campo maxlength="100" placeholder="Municipalidad, comité cantonal de deportes, colegio…">
+                        </div>
+                        <div id="caja-comprobante" class="space-y-4">
                         <!-- La fecha y la hora del depósito o la transferencia: con ellas tesorería encuentra el pago
                              en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar. -->
                         <div class="grid sm:grid-cols-3 gap-4">
@@ -183,6 +190,7 @@
                             <label for="comprobante" class="metro-boton inline-block cursor-pointer"><span id="comprobante-boton">📎 Elegir el comprobante</span><input id="comprobante" type="file" accept="image/*,.pdf" multiple class="sr-only"></label>
                             <ul id="comprobante-lista" class="flex flex-wrap gap-3"></ul>
                             <p id="comprobante-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
+                        </div>
                         </div>
                         <div id="caja-factura-todo" class="space-y-4">
                         <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.</span></span></label>

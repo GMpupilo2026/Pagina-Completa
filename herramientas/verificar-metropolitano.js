@@ -409,6 +409,7 @@ const FILAS_FIDE = [
     cierto("a quien viene de afuera, mientras llena, el total en dólares", /Total: \$87\.00/.test(await p.textContent("#barra-total")) && !/₡/.test(await p.textContent("#barra-total")), await p.textContent("#barra-total"));
     cierto("de afuera, el teléfono lleva el código de su país (el de su federación en FIDE, que se puede buscar)", await t1.locator('[data-c="tel_pais"]').isVisible()
       && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
+    cierto("a una persona sola no se le ofrece SICOP (es de un grupo con delegado de Costa Rica)", !(await p.locator('input[name="metodo"][value="sicop"]').isVisible()));
     await p.check('input[name="metodo"][value="sinpe"]');
     cierto("el total sale en colones por SINPE", /\$87\.00 = ₡40\s?020/.test(await p.textContent("#total")));
     await p.click("#revisar");
@@ -993,7 +994,15 @@ const FILAS_FIDE = [
     await llenar(en, { nombre: "Pedro", apellidos: "Solano", documento: "2-3333-4444" });
     await en.locator("[data-foto]").setInputFiles(FOTO);
     cierto("el total del grupo suma solo a la jugadora", /\$45\.00/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
+    // SICOP, solo en un grupo con delegado de Costa Rica: sin comprobante ni factura, solo la institución (5/12/2026).
+    const radioSicop = g.p.locator('input[name="metodo"][value="sicop"]');
+    cierto("en un grupo con delegado de Costa Rica se ofrece pagar por SICOP", await radioSicop.isVisible());
+    await radioSicop.check();
+    cierto("por SICOP se pide solo la institución: ni comprobante, ni fecha del pago, ni factura", await g.p.isVisible("#sicop_institucion")
+      && !(await g.p.isVisible("#comprobante-boton")) && !(await g.p.isVisible("#pago_fecha")) && !(await g.p.isVisible("#quiere-factura"))
+      && /Monto a tramitar por SICOP: ₡/.test(await g.p.textContent("#datos-metodo")), await g.p.textContent("#datos-metodo"));
     await g.p.check('input[name="metodo"][value="dolares"]');
+    cierto("con otro método vuelven el comprobante y la factura", !(await g.p.isVisible("#sicop_institucion")) && await g.p.isVisible("#pago_fecha") && await g.p.isVisible("#quiere-factura"));
     await g.p.check("#quiere-factura");
     cierto("con factura se suma el IVA del 13 %", /IVA del 13 %.*\$5\.85/.test(await g.p.textContent("#total")) && /Total: \$50\.85/.test(await g.p.textContent("#total")), await g.p.textContent("#total"));
     await g.p.selectOption("#fac_tipo", "juridica");
@@ -1178,6 +1187,7 @@ const FILAS_FIDE = [
     await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
     await a0.locator('input[name$="-clasico"][value="B"]').check();
     await a0.locator("[data-foto]").setInputFiles(FOTO);
+    cierto("al agregar a un grupo cuyo delegado no se sabe de Costa Rica, no se ofrece SICOP", !(await ag.p.locator('input[name="metodo"][value="sicop"]').isVisible()));
     await ag.p.check('input[name="metodo"][value="dolares"]');
     await ag.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ag.p.fill("#pago_fecha", "2026-11-28"); await ag.p.fill("#pago_hora", "09:15");
     await ag.p.check("#acepta-reglamento"); await ag.p.check("#acepta-seguro"); await ag.p.check("#acepta-datos");

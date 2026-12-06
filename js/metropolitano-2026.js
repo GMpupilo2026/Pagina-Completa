@@ -234,6 +234,7 @@
     C.notas(R).forEach((x) => notas.append(el("li", "", x)));
     const metodos = $("costos-metodos"); metodos.textContent = "";
     for (const [k, M] of Object.entries(R.METODOS)) {
+      if (M.soloGrupoNacional) continue;   // SICOP se ofrece solo en el formulario de grupo
       const c = el("div", "metro-caja");
       c.append(el("h3", "", (t().metodos[k] || M.nombre) + C.moneda[M.moneda]));
       // Las etiquetas («Cuenta:», «A nombre de:») en el idioma; los números, tal cual.

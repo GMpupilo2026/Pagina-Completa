@@ -90,6 +90,11 @@
       datos: ["Correo: tesoreria@fcacostarica.com", "A nombre de: Federación Costarricense de Ajedrez"] },
     sinpe: { nombre: "SINPE Móvil", moneda: "CRC",
       datos: ["Número: 7179-4947", "Solo desde una cuenta de Costa Rica"] },
+    /* SICOP (Sistema Integrado de Compras Públicas): solo un grupo con delegado de
+       Costa Rica. El tesorero de la institución hace el trámite; el formulario no
+       pide comprobante ni factura (pedido del dueño, 5/12/2026). Ver «El pago por SICOP». */
+    sicop: { nombre: "SICOP (institución pública)", moneda: "CRC", soloGrupoNacional: true,
+      datos: ["El tesorero de la institución hace todo el trámite en SICOP, la factura y el pago.", "No hace falta subir comprobante ni llenar datos de factura."] },
   };
 
   const HORARIOS = {
