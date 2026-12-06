@@ -1746,17 +1746,22 @@ const FILAS_FIDE = [
     const qv = await ctx.newPage();
     const qvErr = []; qv.on("pageerror", (e) => qvErr.push(e.message));
     await qv.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
+    // Datos como los mandaba la base antes del 05/12 (un total que cuenta a los
+    // que no autorizaron su nombre y lo pendiente de cada uno): la página no
+    // debe publicar ninguna de las dos cosas aunque le lleguen.
     await qv.route("**/rest/v1/rpc/metropolitano_quien_viene", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({
       A: { total: 3, lista: [{ nombre: "Luis Brenes", titulo: "IM", fed: "CRC", elo: 2400, delegacion: "Club Heredia" }, { nombre: "Ana <b>Mora</b>", titulo: "WCM", fed: "PAN", elo: 1950, delegacion: null, pendientes: ["foto", "pago"] }] },
-      BLITZ: { total: 1, lista: [] } }) }));
+      BLITZ: { total: 2, lista: [{ nombre: "Pedro Soto", titulo: null, fed: "CRC", elo: null, delegacion: null }] } }) }));
     await qv.goto(BASE + "/metropolitano-2026.html");
     await qv.click("#ficha-quien-viene a");
     await qv.waitForFunction(() => { const d = document.getElementById("quien-viene"); return d && d.open && /Luis Brenes/.test(d.textContent); });
     const tq = await qv.textContent("#quien-viene");
-    cierto("«¿Quién viene?» lista a los del A por Elo y cuenta a los que no autorizaron su nombre", /1\. IM Luis Brenes/.test(tq) && /2\. WCM Ana <b>Mora<\/b>/.test(tq) && /y 1 más que no autorizó publicar su nombre/.test(tq) && /Metropolitano B \(0\)/.test(tq), tq);
-    cierto("quien fue aceptada con algo pendiente sale en la lista, con lo que le falta escrito", /2\. WCM Ana <b>Mora<\/b>Pendiente: foto, pago/.test(tq) && !/Luis BrenesPendiente/.test(tq), tq);
+    cierto("«¿Quién viene?» lista a los del A por Elo", /1\. IM Luis Brenes/.test(tq) && /2\. WCM Ana <b>Mora<\/b>PAN/.test(tq) && /Metropolitano B \(0\)/.test(tq), tq);
+    cierto("y de los que no autorizaron su nombre no dice nada, ni cuántos son", !/no autoriz/.test(tq) && /Metropolitano A \(2\)/.test(tq) && /2 jugadores inscritos/.test(tq) && !/3 jugadores/.test(tq), tq);
+    cierto("lo que le falta a un aceptado (el pago, la foto) no se publica", !/Pendiente|pago/i.test(tq), tq);
     await qv.click("#quien-viene button:has-text('Metropolitano Blitz')");
-    cierto("y en otro torneo dice cuántos van", /1 jugador inscrito/.test(await qv.textContent("#quien-viene")));
+    const tqb = await qv.textContent("#quien-viene");
+    cierto("y en otro torneo dice cuántos van (solo los de la lista)", /1 jugador inscrito/.test(tqb) && /Metropolitano Blitz \(1\)/.test(tqb), tqb);
     await qv.keyboard.press("Escape");
     await qv.click("#metro-idioma"); await qv.click("#metro-idiomas [data-idioma='en']");
     cierto("en inglés, la ficha y su ventana", /Who is coming\?/.test(await qv.textContent("#ficha-quien-viene")) && /players registered|player registered/.test(await qv.textContent("#quien-viene")));

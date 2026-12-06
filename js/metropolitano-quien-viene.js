@@ -3,8 +3,10 @@
  * Los jugadores ya inscritos en cada torneo (A, B, U14 y blitz), con su
  * título, su federación y su Elo, ordenados por Elo. Los da la base
  * (public.metropolitano_quien_viene, sin cuenta): con su nombre salen solo
- * quienes autorizaron el uso de su nombre en la publicidad del torneo; los
- * demás solo se cuentan. Ningún contacto, documento ni foto sale de ahí.
+ * quienes autorizaron el uso de su nombre en la publicidad del torneo, y solo
+ * ellos se cuentan: de los demás no sale nada, ni cuántos son. Tampoco sale lo
+ * que le falta a cada uno (el pago, la foto…), que es asunto de administración.
+ * Ningún contacto, documento ni foto sale de ahí.
  *
  * Una ficha en «Todo el torneo» y su ventana, en español, inglés y francés
  * (lo pinta este módulo en el idioma de la página: va con data-no-traducir).
@@ -18,30 +20,24 @@ window.MetroQuienViene = (function () {
       cerrar: "Cerrar", cargando: "Leyendo la lista…", error: "No se pudo leer la lista. Vuelve a intentarlo en un momento.",
       vacio: "Todavía no hay jugadores inscritos en este torneo.", cols: ["Jugador", "Federación", "Elo", "Delegación o club"],
       total: (n) => (n === 1 ? "1 jugador inscrito" : n + " jugadores inscritos"),
-      ocultos: (k) => (k === 1 ? "y 1 más que no autorizó publicar su nombre." : "y " + k + " más que no autorizaron publicar su nombre."),
-      nota: "Salen con su nombre los jugadores que autorizaron el uso de su nombre en la publicidad del torneo; los demás solo se cuentan.",
+      nota: "En la lista salen solo los jugadores que autorizaron el uso de su nombre en la publicidad del torneo.",
       inscribete: "¿Todavía no te inscribes? Inscríbete →", sinElo: "sin Elo", torneos: "Torneos",
-      pendiente: "Pendiente", falta: { pago: "pago", foto: "foto", documento: "documento", datos: "datos", licencia: "licencia FCA", otro: "otro trámite" },
     },
     en: {
       titulo: "Who is coming?", ficha: "The players already registered in each tournament, with their title, federation and rating.", accion: "See the list →",
       cerrar: "Close", cargando: "Reading the list…", error: "The list could not be read. Try again in a moment.",
       vacio: "No players are registered in this tournament yet.", cols: ["Player", "Federation", "Rating", "Delegation or club"],
       total: (n) => (n === 1 ? "1 player registered" : n + " players registered"),
-      ocultos: (k) => (k === 1 ? "and 1 more who did not authorise publishing their name." : "and " + k + " more who did not authorise publishing their name."),
-      nota: "Players appear by name if they authorised the use of their name in the tournament's publicity; the others are only counted.",
+      nota: "Only players who authorised the use of their name in the tournament's publicity appear on the list.",
       inscribete: "Not registered yet? Register →", sinElo: "unrated", torneos: "Tournaments",
-      pendiente: "Pending", falta: { pago: "payment", foto: "photo", documento: "document", datos: "details", licencia: "FCA licence", otro: "other step" },
     },
     fr: {
       titulo: "Qui vient ?", ficha: "Les joueurs déjà inscrits dans chaque tournoi, avec leur titre, leur fédération et leur Elo.", accion: "Voir la liste →",
       cerrar: "Fermer", cargando: "Lecture de la liste…", error: "La liste n’a pas pu être lue. Réessayez dans un instant.",
       vacio: "Aucun joueur n’est encore inscrit dans ce tournoi.", cols: ["Joueur", "Fédération", "Elo", "Délégation ou club"],
       total: (n) => (n === 1 ? "1 joueur inscrit" : n + " joueurs inscrits"),
-      ocultos: (k) => (k === 1 ? "et 1 autre qui n’a pas autorisé la publication de son nom." : "et " + k + " autres qui n’ont pas autorisé la publication de leur nom."),
-      nota: "Les joueurs figurent avec leur nom s’ils ont autorisé son utilisation dans la publicité du tournoi ; les autres sont seulement comptés.",
+      nota: "Seuls les joueurs qui ont autorisé l’utilisation de leur nom dans la publicité du tournoi figurent sur la liste.",
       inscribete: "Pas encore inscrit ? Inscrivez-vous →", sinElo: "sans Elo", torneos: "Tournois",
-      pendiente: "En attente", falta: { pago: "paiement", foto: "photo", documento: "document", datos: "données", licencia: "licence FCA", otro: "autre démarche" },
     },
   };
   const ORDEN = ["A", "B", "U14", "BLITZ"];
@@ -66,10 +62,13 @@ window.MetroQuienViene = (function () {
     if (error) { cu.append(el("p", "", T.error)); return; }
     if (!datos) { cu.append(el("p", "", T.cargando)); return; }
     const R = window.MetropolitanoReglas;
+    // Se cuenta solo a quienes salen con su nombre: de los que no autorizaron
+    // publicarlo no se dice nada, ni cuántos son.
+    const cuantos = (t) => (datos[t] && Array.isArray(datos[t].lista) ? datos[t].lista.length : 0);
     // Las pestañas: un botón por torneo, con cuántos van.
     const tabs = el("div", "flex flex-wrap gap-2 mb-3"); tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", T.torneos);
     ORDEN.forEach((t) => {
-      const n = (datos[t] && datos[t].total) || 0;
+      const n = cuantos(t);
       const b = el("button", "metro-boton", R.TORNEOS[t].nombre + " (" + n + ")"); b.type = "button";
       b.setAttribute("aria-pressed", t === torneo ? "true" : "false");
       b.addEventListener("click", () => { torneo = t; pintarLista(); const x = document.querySelector('#quien-viene-cuerpo [aria-pressed="true"]'); if (x) x.focus(); });
@@ -77,7 +76,7 @@ window.MetroQuienViene = (function () {
     });
     cu.append(tabs);
     const d = datos[torneo] || { total: 0, lista: [] };
-    cu.append(el("p", "font-semibold", d.total ? T.total(d.total) : T.vacio));
+    cu.append(el("p", "font-semibold", d.lista && d.lista.length ? T.total(d.lista.length) : T.vacio));
     if (d.lista && d.lista.length) {
       const tabla = el("table", "w-full text-sm mt-2");
       const cap = el("caption", "sr-only", R.TORNEOS[torneo].nombre); tabla.append(cap);
@@ -87,17 +86,13 @@ window.MetroQuienViene = (function () {
       const tb = el("tbody");
       d.lista.forEach((j, i) => {
         const f = el("tr", "border-t border-brand-100");
-        // Aceptado con algo pendiente (el pago, la foto…): se dice debajo del nombre.
-        const nom = el("td", "p-1", (i + 1) + ". " + (j.titulo ? j.titulo + " " : "") + j.nombre);
-        if (j.pendientes && j.pendientes.length) nom.append(el("span", "block text-xs font-semibold text-amber-800 dark:text-amber-300", T.pendiente + ": " + j.pendientes.map((k) => T.falta[k] || k).join(", ")));
-        f.append(nom, el("td", "p-1", j.fed || "—"),
+        // Lo que le falta a un aceptado (el pago, la foto…) no se publica.
+        f.append(el("td", "p-1", (i + 1) + ". " + (j.titulo ? j.titulo + " " : "") + j.nombre), el("td", "p-1", j.fed || "—"),
           el("td", "p-1", j.elo ? String(j.elo) : T.sinElo), el("td", "p-1", j.delegacion || ""));
         tb.append(f);
       });
       tabla.append(tb); cu.append(tabla);
     }
-    const ocultos = d.total - ((d.lista && d.lista.length) || 0);
-    if (ocultos > 0 && d.lista && d.lista.length) cu.append(el("p", "text-sm mt-2", T.ocultos(ocultos)));
     cu.append(el("p", "text-xs mt-3", T.nota));
     const a = el("a", "underline font-semibold mt-2 inline-block", T.inscribete); a.href = "inscripcion-metropolitano.html" + (idioma !== "es" ? "?lang=" + idioma : "");
     cu.append(a);
