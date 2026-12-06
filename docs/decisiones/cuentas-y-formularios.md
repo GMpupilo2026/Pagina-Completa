@@ -2996,10 +2996,20 @@ Pedido del dueño el 5/12/2026. Hay tres cambios en `filaDe()` de `js/metropolit
 
 Los íconos son el mecanismo `iconos` que ya tenía el dibujo: van en un recuadro blanco en las esquinas de la franja. Las columnas son `Sala` y `Hospedaje`, y los dibujos, `torre` y `cama`, viven en `ICONOS` de `js/gafetes-dibujo.js`.
 
-- Si lleva un solo ícono, va a la derecha.
-- Si lleva los dos, la torre va a la izquierda y la cama a la derecha.
+Con `iconosFijos`, cada ícono tiene su esquina y no se mueve aunque el otro falte: la torre siempre va a la izquierda y la cama siempre a la derecha. La letra de la franja deja libres las dos esquinas, aunque el gafete no lleve ningún ícono, para que todas las franjas salgan del mismo tamaño.
 
-La letra de la franja se achica para dejarles lugar. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
+El mismo día el dueño pidió además:
+
+- **El club o la delegación** va abajo y centrado, entre la foto y la franja: es el `pie` del dibujo, con la columna `Pie`. Ya no va en los detalles.
+- **El país** se pone solo con sus siglas de FIDE. Si la persona no tiene federación, se usan las del país de su nacionalidad: «Costa Rica» pasa a «CRC». Lo hace `GafetesBanderas.fide()`.
+- **El estadio** se llama oficialmente **INS Estadio** desde el 13/10/2025, por el patrocinio del INS que anunciaron el ICODER y la Junta Administradora. El título del gafete dice «INS ESTADIO, COSTA RICA». El resto del sitio sigue diciendo «Estadio Nacional», que es como lo conoce la gente.
+- **Los colores:**
+  - El U14 pasa a rojo (`#c8102e`).
+  - El Blitz solo pasa a celeste (`#29b6f6`).
+  - El acompañante pasa a amarillo (`#ffd100`).
+  - El árbitro pasa a negro.
+- **El celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
+- **En la hoja carta con colores vivos**, `vivo()` no oscurece un color claro: lo satura con la misma claridad. Oscurecerlo lo volvería mostaza o azul. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
 
 #### Los gafetes en hoja carta, con colores vivos
 
