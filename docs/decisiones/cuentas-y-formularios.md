@@ -1971,6 +1971,44 @@ avanza y con hospedaje no, que con provincia y sin cantón no avanza, y el enví
 sin `pago_hora`. Se rompieron a propósito el botón, el código plegado y la
 alimentación obligatoria, y saltaron.
 
+#### El grupo: lo que es igual al delegado no se repite (6/12/2026)
+
+Pedido del dueño: «ahora simplifica el formulario de grupo». Cada integrante
+veía 25 campos, y casi la mitad era lo mismo que ya había llenado el delegado
+(a la persona nueva ya se le copiaba con `copiarDe`, pero se veía y se podía
+desordenar). Todo es de la página; la base y lo que se manda no cambian.
+
+- **«Igual que el delegado: …»** (`[data-igual-grupo]`, en los pasos 1 y 3 de
+  cada integrante). De dónde viene, la nacionalidad, el tipo de documento, el
+  club, la provincia y el cantón, y el viaje (llegada, salida, cómo llega y
+  vuelo) de quien viene de afuera, no se preguntan: se resumen en una línea y
+  **siguen al delegado** (`traerDelDelegado()` en cada `recalcular()`, y la
+  tarjeta del delegado vuelve a calcular las demás al cambiar). Los campos
+  siguen en la tarjeta con su valor, escondidos con el atributo `hidden`
+  (`[data-igual-oculto]`, `[data-igual-viaje]`), que no choca con las clases
+  que ya los muestran o esconden.
+- **«Cambiar para esta persona»** los abre con lo del delegado y desde ahí la
+  tarjeta va por su cuenta; **«Usar lo mismo que el delegado»** la vuelve a
+  resumir. El hospedaje, la alimentación, el documento y la foto siguen siendo
+  de cada persona: cambian de una a otra y llevan sus propias aceptaciones.
+- **Lo escondido no se reclama en el integrante** (`falta()` lo salta): si
+  falta algo, lo reclama la tarjeta del delegado, que es donde se corrige.
+- Al titulado no se le resume el viaje (lleva su tiquete y sus días). No
+  aplica al agregar personas a un grupo ya enviado (`AGREGAR`: no está la
+  tarjeta del delegado) ni a quien tiene tarjeta sencilla (entrenador,
+  acompañante).
+- **El correo y el teléfono del integrante** (opcionales en un grupo) van
+  plegados tras «+ Agregar su correo y teléfono (opcional)»
+  (`[data-contacto-opcional]`) mientras estén vacíos.
+- El borrador guarda `igual` y `verContacto`. **Un borrador de antes trae
+  `igual` sin definir y se toma como «no»**: sus tarjetas se llenaron aparte, y
+  resumirlas les pisaría lo escrito con lo del delegado.
+
+`verificar-metropolitano.js` lo prueba: el resumen y los campos escondidos,
+que el club que cambia el delegado cambie en el integrante, «Cambiar para esta
+persona» y «Usar lo mismo», el viaje del grupo de afuera y el botón del correo.
+Se rompieron a propósito el resumen y el seguir al delegado, y saltaron.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a

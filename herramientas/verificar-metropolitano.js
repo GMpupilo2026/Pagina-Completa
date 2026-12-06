@@ -1004,7 +1004,25 @@ const FILAS_FIDE = [
       && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
     cierto("y la emergencia la atiende el delegado: a la persona del grupo no le sale la caja de la emergencia", !(await j.locator("[data-caja-emergencia]").isVisible())
       && !(await j.locator('[data-c="emer_nombre"]').isVisible()));
-    cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
+    // El correo y el teléfono del integrante, plegados tras un botón (6/12/2026).
+    cierto("el correo de un integrante es opcional: plegado tras «+ Agregar su correo y teléfono»", await j.locator("[data-mostrar-contacto]").isVisible() && !(await j.locator('[data-c="correo"]').isVisible()));
+    await j.locator("[data-mostrar-contacto]").click();
+    cierto("y al tocarlo salen, con la nota de que son opcionales", await j.locator('[data-c="correo"]').isVisible() && await j.locator("[data-nota-contacto]").isVisible() && !(await j.locator("[data-mostrar-contacto]").isVisible()));
+    // Lo que es igual al delegado no se repite: un resumen que lo sigue (6/12/2026).
+    cierto("al integrante no se le vuelve a preguntar de dónde viene, la nacionalidad, el documento ni la provincia: lo dice el resumen",
+      await j.locator("[data-igual-grupo]").isVisible() && !(await j.locator('input[name="p3-origen"][value="cr"]').isVisible()) && !(await j.locator('[data-c="nacionalidad"]').isVisible())
+      && !(await j.locator('[data-c="documento_tipo"]').isVisible()) && !(await j.locator('[data-c="provincia"]').isVisible()) && /De Costa Rica.*Heredia, Barva/.test(await j.locator("[data-igual-resumen]").textContent()),
+      await j.locator("[data-igual-resumen]").textContent());
+    await d.locator('[data-c="club"]').fill("Club Barva");
+    cierto("y sigue al delegado: lo que él cambia, cambia en el integrante", (await j.locator('[data-c="club"]').inputValue()) === "Club Barva" && /Club Barva/.test(await j.locator("[data-igual-resumen]").textContent()));
+    await j.locator("[data-igual-cambiar]").click();
+    cierto("«Cambiar para esta persona» abre sus campos, con lo del delegado", await j.locator('[data-c="club"]').isVisible() && (await j.locator('[data-c="club"]').inputValue()) === "Club Barva"
+      && !(await j.locator("[data-igual-grupo]").isVisible()) && await j.locator("[data-igual-usar]").isVisible());
+    await j.locator('[data-c="club"]').fill("Colegio de Barva");
+    await d.locator('[data-c="club"]').fill("Club Heredia");
+    cierto("y entonces ya no sigue al delegado", (await j.locator('[data-c="club"]').inputValue()) === "Colegio de Barva");
+    await j.locator("[data-igual-usar]").click();
+    cierto("«Usar lo mismo que el delegado» lo vuelve a resumir y a seguir", (await j.locator('[data-c="club"]').inputValue()) === "Club Heredia" && await j.locator("[data-igual-grupo]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
@@ -1278,7 +1296,8 @@ const FILAS_FIDE = [
     const exD = tarjeta(ex.p, 0), exJ = tarjeta(ex.p, 1);
     await exD.locator("[data-plegar]").click();   // al agregar, la del delegado se plegó
     await exD.locator('input[name$="-origen"][value="fuera"]').check();
-    await exJ.locator('input[name$="-origen"][value="fuera"]').check();
+    cierto("el integrante sigue al delegado que viene de afuera", await exJ.locator('input[name$="-origen"][value="fuera"]').isChecked() && /the same trip|el mismo viaje/.test(await exJ.locator("[data-igual-resumen]").textContent()),
+      await exJ.locator("[data-igual-resumen]").textContent());
     const seVe = (t, sel) => t.locator(sel).evaluate((x) => x.checkVisibility());
     cierto("al jugador de otro país en un grupo no se le piden documento, correo ni teléfono, y se le dice por qué",
       !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]')) && !(await seVe(exJ, '[data-c="correo"]')) && !(await seVe(exJ, '[data-c="telefono"]'))
@@ -1289,8 +1308,9 @@ const FILAS_FIDE = [
     const faltasEx = await ex.p.locator("#errores-lista li").allTextContents();
     cierto("y al revisar no se le reclama el documento", faltasEx.some((x) => /^2./.test(x)) && !faltasEx.some((x) => /^2..*documento/.test(x))
       && faltasEx.some((x) => /^1..*documento/.test(x)), faltasEx);
+    await exJ.locator("[data-igual-cambiar]").click();
     await exJ.locator('input[name$="-origen"][value="cr"]').check();
-    cierto("si resulta que es de Costa Rica, vuelven a pedirse", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="correo"]') && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    cierto("si resulta que es de Costa Rica, vuelven a pedirse (el correo, tras su botón, como a todo integrante)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, "[data-mostrar-contacto]") && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
     // Con su ID FIDE, el jugador del grupo no da nacionalidad ni documento: lo identifica FIDE (pedido del dueño, 5/12/2026).
     await exJ.locator('[data-c="nombre"]').fill("Ana");
     await exJ.locator('[data-c="apellidos"]').fill("Mora Solis");

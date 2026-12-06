@@ -176,7 +176,15 @@
       </header>
       <div id="${id("cuerpo")}" data-cuerpo class="p-4 sm:p-5 space-y-6">
         <div data-paso="1" data-no-parqueo><label for="${id("rol")}" class="block text-sm font-semibold mb-1">Se inscribe como${AST}</label><select id="${id("rol")}" data-campo data-rol></select></div>
-        <div data-paso="1" data-no-simple class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
+        <!-- En un grupo, lo que casi siempre es igual al delegado (de dónde viene, nacionalidad, documento, club,
+             provincia y cantón, y el viaje de quien viene de afuera) no se repite en cada tarjeta: se resume aquí y
+             sigue al delegado; «Cambiar para esta persona» lo abre (pedido del dueño, 6/12/2026). -->
+        <div data-paso="1 3" data-igual-grupo hidden class="rounded-xl bg-brand-50 dark:bg-brand-950 p-3 text-sm space-y-1">
+          <p><strong>Igual que el delegado:</strong> <span data-igual-resumen></span></p>
+          <button type="button" data-igual-cambiar class="text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cambiar para esta persona</button>
+        </div>
+        <p data-paso="1" data-igual-volver hidden><button type="button" data-igual-usar class="text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Usar lo mismo que el delegado</button></p>
+        <div data-paso="1" data-no-simple data-igual-oculto class="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="¿De dónde viene?"><span class="text-sm font-semibold">¿De dónde viene?${AST}</span><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="cr" checked> De Costa Rica</label><label class="flex items-center gap-2"><input type="radio" name="${id("origen")}" value="fuera"> De otro país</label></div>
         <!-- Condición y accesibilidad: al principio del paso 1 (lo pidió el dueño, 27/11/2026), para
              que quien la necesita la diga antes de todo lo demás. -->
         <details data-paso="1" data-no-simple data-plegable-condicion class="metro-plegable space-y-2"><summary><span>Condición y accesibilidad</span> <span data-resumen-condicion class="text-sm font-normal text-brand-600 dark:text-brand-300"></span></summary>
@@ -222,15 +230,17 @@
           <p data-caja-boton-sin-fide class="hidden sm:col-span-2"><button type="button" data-boton-sin-fide class="text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">No tiene ID FIDE</button></p>
           <div data-no-simple><label for="${id("nacimiento")}" class="block text-sm font-semibold mb-1">Fecha de nacimiento${AST}</label><input id="${id("nacimiento")}" data-campo data-c="nacimiento" type="date" min="1920-01-01" max="2022-12-31"><p data-aviso-nac class="text-xs mt-1 ${ROJO}" aria-live="polite"></p></div>
           <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
-          <div data-no-simple data-sin-doc-fide><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
+          <div data-no-simple data-sin-doc-fide data-igual-oculto><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div data-no-simple data-contacto-propio data-sin-doc-fide><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
+          <div data-no-simple data-contacto-propio data-sin-doc-fide data-igual-oculto><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
           <div data-no-parqueo data-contacto-propio data-sin-doc-fide><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
-          <div data-contacto-propio><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
-          <div data-contacto-propio><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
+          <div data-contacto-propio data-contacto-opcional><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
+          <div data-contacto-propio data-contacto-opcional><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
             <div data-caja-tel-pais class="hidden mb-2"><label for="${id("telpais")}" class="block text-xs font-semibold mb-1">Código del país (escribe el país para buscarlo)</label><input id="${id("telpais")}" data-campo data-c="tel_pais" list="codigos-tel" maxlength="60" autocomplete="off" placeholder="Guatemala (+502)"></div>
             <input id="${id("tel")}" data-campo data-c="telefono" type="tel" maxlength="25" autocomplete="tel-national" placeholder="8888 1234"></div>
-          <div data-no-simple class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
+          <!-- En un grupo, el correo y el teléfono de cada integrante son opcionales: plegados tras un botón. -->
+          <p data-caja-mostrar-contacto hidden class="sm:col-span-2"><button type="button" data-mostrar-contacto class="text-left text-sm underline font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">+ Agregar su correo y teléfono (opcional)</button></p>
+          <div data-no-simple data-igual-oculto class="sm:col-span-2"><label for="${id("club")}" class="block text-sm font-semibold mb-1">Club, academia o colegio</label><input id="${id("club")}" data-campo data-c="club" maxlength="100"></div>
         </div>
         <!-- El acompañante: a qué jugador acompaña (opcional); si ese jugador se hospeda en el
              Estadio, puede pedir hospedaje y alimentación (lo decidió el dueño, 27/11/2026). -->
@@ -277,7 +287,7 @@
         <div data-paso="3" class="space-y-4">
           <p class="font-semibold" data-titulo-viaje data-no-parqueo>Viaje, hospedaje y alimentación</p>
           <!-- De Costa Rica no se pide el viaje: la provincia y el cantón, para las estadísticas. -->
-          <div data-caja-procedencia data-no-simple class="grid sm:grid-cols-2 gap-4">
+          <div data-caja-procedencia data-no-simple data-igual-oculto class="grid sm:grid-cols-2 gap-4">
             <div><label for="${id("prov")}" class="block text-sm font-semibold mb-1">Provincia donde vive <span class="font-normal">(opcional)</span></label><select id="${id("prov")}" data-campo data-c="provincia"></select></div>
             <div><label for="${id("cant")}" class="block text-sm font-semibold mb-1">Cantón <span class="font-normal">(opcional)</span></label><select id="${id("cant")}" data-campo data-c="canton"></select></div>
           </div>
@@ -287,7 +297,7 @@
             <!-- Algunos invitados se quedan en otro lado (pedido del dueño, 28/11/2026): se pregunta. Sin hospedaje, no se piden sus días ni las condiciones. -->
             <fieldset data-tit-hosp class="pt-2"><legend class="font-semibold">¿Necesita hospedaje en el Estadio Nacional?${AST}</legend>
               <div class="flex flex-wrap gap-4 mt-1"><label class="flex items-center gap-2"><input type="radio" name="${id("tit-hosp")}" value="si"> Sí, se queda en el Estadio</label><label class="flex items-center gap-2"><input type="radio" name="${id("tit-hosp")}" value="no"> No, se queda en otro lado</label></div></fieldset></div>
-          <div data-caja-viaje data-no-simple class="space-y-4">
+          <div data-caja-viaje data-no-simple data-igual-viaje class="space-y-4">
           <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div><label for="${id("lleg")}" class="block text-sm font-semibold mb-1"><span data-lbl-llegada>Día de llegada</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("lleg")}" data-campo data-c="llegada" type="date" min="2026-12-15" max="2027-01-05"></div>
             <div><label for="${id("sal")}" class="block text-sm font-semibold mb-1"><span data-lbl-salida>Día de salida</span><span data-ast-viaje class="hidden">${AST}</span></label><input id="${id("sal")}" data-campo data-c="salida" type="date" min="2026-12-15" max="2027-01-05"></div>
@@ -443,7 +453,8 @@
     estilar(el);
     const q = (s) => el.querySelector(s);
     const c = (nombre) => el.querySelector('[data-c="' + nombre + '"]');
-    const yo = { el, k, esDelegado: !!opciones.esDelegado, elegido: null, clasico: null, tocado: false, foto: null, fotoImg: null, codigo: null };
+    const yo = { el, k, esDelegado: !!opciones.esDelegado, elegido: null, clasico: null, tocado: false, foto: null, fotoImg: null, codigo: null,
+      igualGrupo: true, verContacto: false };
 
     // Los roles que puede tener esta tarjeta.
     const roles = opciones.soloParqueo ? ["parqueo"] : yo.esDelegado ? ["delegado", "jugador", "entrenador", "arbitro"] : ["jugador", "entrenador", "arbitro", "acompanante"];
@@ -1005,7 +1016,55 @@
       }
     }
 
+    /* ---------- en un grupo, lo que es igual al delegado ---------- */
+    const IGUALES = ["nacionalidad", "documento_tipo", "club"], VIAJE = ["llegada", "salida", "medio", "vuelo"];
+    // El delegado de esta inscripción (no al agregar personas a un grupo ya enviado: ahí no hay su tarjeta).
+    const delegadoDe = () => { const d = personas[0]; return esGrupo() && !AGREGAR && !yo.esDelegado && d && d !== yo && d.esDelegado ? d : null; };
+    const igualAhora = () => yo.igualGrupo && !!delegadoDe() && !esSimple();
+    yo.igualAhora = igualAhora;
+    function traerDelDelegado() {
+      const d = delegadoDe();
+      const r = el.querySelector('input[name="' + k + '-origen"][value="' + (d.deAfuera() ? "fuera" : "cr") + '"]');
+      if (!r.checked) r.checked = true;
+      const copiar = (n) => { const de = d.el.querySelector('[data-c="' + n + '"]'); if (de && c(n) && c(n).value !== de.value) c(n).value = de.value; };
+      IGUALES.forEach(copiar);
+      if (v("provincia") !== d.v("provincia") || v("canton") !== d.v("canton")) yo.ponerProcedencia(d.v("provincia"), d.v("canton"));
+      if (!esTitulado()) VIAJE.forEach(copiar);
+    }
+    function pintarIgual() {
+      const igual = igualAhora(), d = delegadoDe();
+      el.querySelectorAll("[data-igual-oculto]").forEach((x) => { x.hidden = igual; });
+      q("[data-igual-viaje]").hidden = igual && !esTitulado();
+      q("[data-igual-grupo]").hidden = !igual;
+      q("[data-igual-volver]").hidden = !(d && !esSimple() && !yo.igualGrupo);
+      if (!igual) return;
+      // El resumen: cada pedazo en su propio <span>, para que se traduzca (los datos escritos no se traducen).
+      const caja = q("[data-igual-resumen]"); caja.textContent = "";
+      const pedazo = (t, dato) => {
+        if (!t) return;
+        if (caja.childNodes.length) caja.append(" · ");
+        const s = document.createElement("span"); s.textContent = t; if (dato) s.setAttribute("data-no-traducir", ""); caja.append(s);
+      };
+      const afuera = d.deAfuera();
+      pedazo(afuera ? "De otro país" : "De Costa Rica");
+      if (afuera || !/^costa rica$/i.test(v("nacionalidad"))) pedazo(v("nacionalidad"), true);
+      const doc = c("documento_tipo"); if (!q("[data-sin-doc-fide]").classList.contains("hidden") && doc.selectedIndex >= 0) pedazo(doc.options[doc.selectedIndex].textContent);
+      pedazo(v("club"), true);
+      pedazo([v("provincia"), v("canton")].filter(Boolean).join(", "), true);
+      if (afuera && !esTitulado()) pedazo("el mismo viaje");
+    }
+    q("[data-igual-cambiar]").addEventListener("click", () => { yo.igualGrupo = false; recalcular(); const r = el.querySelector('input[name="' + k + '-origen"]:checked'); if (r) r.focus(); });
+    q("[data-igual-usar]").addEventListener("click", () => { yo.igualGrupo = true; recalcular(); q("[data-igual-cambiar]").focus(); });
+    q("[data-mostrar-contacto]").addEventListener("click", () => { yo.verContacto = true; recalcular(); c("correo").focus(); });
+    // Lo que cambia el delegado lo siguen las tarjetas que son igual a la suya.
+    if (yo.esDelegado) {
+      const seguir = () => personas.forEach((x) => { if (x !== yo && x.igualAhora && x.igualAhora()) x.recalcular(); });
+      el.addEventListener("change", seguir);
+      el.addEventListener("input", (ev) => { if (ev.target.matches('[data-c="nacionalidad"], [data-c="club"]')) seguir(); });
+    }
+
     function recalcular() {
+      if (igualAhora()) traerDelDelegado();
       pintarLicencia();
       const rol = yo.rol();
       const juega = rol === "jugador";
@@ -1070,6 +1129,12 @@
       const contactoOpcional = esGrupo() && !yo.esDelegado;
       el.querySelectorAll("[data-ast-contacto]").forEach((x) => x.classList.toggle("hidden", contactoOpcional));
       q("[data-nota-contacto]").classList.toggle("hidden", !contactoOpcional);
+      // Plegados tras «+ Agregar su correo y teléfono» mientras estén vacíos.
+      const plegarContacto = contactoOpcional && !yo.verContacto && !v("correo") && !v("telefono");
+      el.querySelectorAll("[data-contacto-opcional]").forEach((x) => { x.hidden = plegarContacto; });
+      q("[data-caja-mostrar-contacto]").hidden = !plegarContacto || sinContactoPropio();
+      if (plegarContacto) q("[data-nota-contacto]").classList.add("hidden");
+      pintarIgual();
 
       const nac = v("nacimiento");
       const anioFide = !sinFide() && yo.elegido ? yo.elegido.nacimiento : null;
@@ -1331,7 +1396,7 @@
         menu: Object.assign({}, yo.menuElegido, eleccion()),
         campos, acomp: yo.acompanantes(), codigo: yo.codigo, buscar: buscarEl.value, sinNombre: sinResultadoPorNombre,
         parqueoDias: [...el.querySelectorAll("[data-parqueo-dia]:checked")].map((x) => x.value),
-        celdas: [...yo.celdas.entries()],
+        celdas: [...yo.celdas.entries()], igual: yo.igualGrupo, verContacto: yo.verContacto,
       };
     };
     yo.restaurar = (e) => {
@@ -1372,6 +1437,8 @@
         const fs = q('[data-acomp="' + i + '"]');
         if (fs) fs.querySelectorAll("[data-acomp-campo]").forEach((x) => { x.value = a[x.dataset.acompCampo] || ""; });
       });
+      // Un borrador de antes del resumen «Igual que el delegado» trae cada tarjeta llena aparte: se respeta.
+      yo.igualGrupo = e.igual === true; yo.verContacto = !!e.verContacto;
       if (e.codigo && e.codigo.codigo) { yo.codigo = e.codigo; entradaCodigo.value = e.codigo.codigo; entradaCodigo.disabled = true; pintarCodigo(); }
       recalcular();
     };
@@ -1384,7 +1451,8 @@
       const f = sinFide() ? null : yo.elegido;
       const errores = [];
       const contactoObligatorio = !esGrupo() || yo.esDelegado;
-      const falta = (campo, texto) => errores.push([campo, texto]);
+      // Lo escondido por ser igual al delegado no se reclama aquí: lo reclama la tarjeta del delegado.
+      const falta = (campo, texto) => { if (campo && campo.closest && campo.closest("[data-igual-oculto][hidden], [data-igual-viaje][hidden]")) return; errores.push([campo, texto]); };
       if ((rol === "jugador" || rol === "arbitro") && !sinFide() && !f) falta(deAfuera() ? buscarEl : c("apellidos"), deAfuera()
         ? "Escribe el ID FIDE para cargar el nombre, o marca «No tiene ID FIDE»."
         : "Escribe el nombre y los apellidos para cargar el ID FIDE y elige a la persona, o toca «No tiene ID FIDE».");
