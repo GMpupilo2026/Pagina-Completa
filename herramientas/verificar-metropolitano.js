@@ -952,7 +952,7 @@ const FILAS_FIDE = [
     await d.locator('[data-c="canton"]').selectOption("Barva");
     await llenar(d, { nombre: "Carlos", apellidos: "Rojas Vega", nacimiento: "1980-03-03", sexo: "m", documento: "4-0123-0456", correo: "carlos@ejemplo.com", telefono: "+506 7000 0000" });
     // En un grupo no se pide ningún contacto de emergencia, tampoco al delegado: es él (pedido del dueño, 5/12/2026).
-    cierto("al delegado tampoco se le pide contacto de emergencia: en un grupo es el delegado", await d.locator("[data-emer-delegado]").isVisible()
+    cierto("al delegado tampoco se le pide contacto de emergencia: en un grupo la caja ni sale", !(await d.locator("[data-caja-emergencia]").isVisible())
       && !(await d.locator('[data-c="emer_nombre"]').isVisible()));
     await d.locator('input[name="p2-hosp"][value="si"]').check();
     await d.locator("[data-plegable-comidas] > summary").click();
@@ -972,7 +972,7 @@ const FILAS_FIDE = [
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
       (await j.locator('[data-c="provincia"]').inputValue()) === "Heredia" && (await j.locator('[data-c="canton"]').inputValue()) === "Barva" && await j.locator('input[name="p3-hosp"][value="si"]').isChecked()
       && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
-    cierto("y la emergencia la atiende el delegado: a la persona del grupo no se le pide otro contacto", await j.locator("[data-emer-delegado]").isVisible()
+    cierto("y la emergencia la atiende el delegado: a la persona del grupo no le sale la caja de la emergencia", !(await j.locator("[data-caja-emergencia]").isVisible())
       && !(await j.locator('[data-c="emer_nombre"]').isVisible()));
     cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
@@ -980,10 +980,10 @@ const FILAS_FIDE = [
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
     // Con su ID FIDE, a la jugadora del grupo no se le pide documento (5/12/2026): no se escribe.
     await llenar(j, { nacimiento: "1990-07-07", sexo: "f" });
-    // Menor en un grupo: el responsable es el delegado o encargado, no se le pide (5/12/2026).
+    // Menor en un grupo: el responsable es el delegado o encargado; la caja ni sale (5/12/2026).
     await llenar(j, { nacimiento: "2010-07-07" });
-    cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja lo dice y no lleva asteriscos)", await j.locator("[data-caja-responsable]").isVisible()
-      && await j.locator("[data-resp-delegado]").isVisible() && !(await j.locator("[data-ast-resp]").first().isVisible()));
+    cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja no sale)", !(await j.locator("[data-caja-responsable]").isVisible())
+      && !(await j.locator('[data-c="resp_nombre"]').isVisible()));
     await llenar(j, { nacimiento: "1990-07-07" });
     await j.locator('input[name="p3-clasico"][value="B"]').check();
     await j.locator("[data-foto]").setInputFiles(FOTO);
@@ -1170,7 +1170,7 @@ const FILAS_FIDE = [
       /Agregas personas a la delegación Club Ajedrez Heredia \(delegado: Carlos Rojas Vega\)/.test(await ag.p.textContent("#aviso-agregar"))
       && (await ag.p.inputValue("#delegacion")) === "Club Ajedrez Heredia" && await ag.p.locator("#delegacion").evaluate((x) => x.readOnly)
       && (await a0.locator("[data-rol]").inputValue()) === "jugador" && await ag.p.isVisible("#agregar") && !(await ag.p.isVisible("#caja-grupo-texto")), await ag.p.textContent("#aviso-agregar"));
-    cierto("y la emergencia es la del delegado de antes", await a0.locator("[data-emer-delegado]").isVisible() && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
+    cierto("y la emergencia es la del delegado de antes (la caja no sale)", !(await a0.locator("[data-caja-emergencia]").isVisible()) && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
     await a0.locator('[data-c="nombre"]').fill("Andrea");
     await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
     await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
