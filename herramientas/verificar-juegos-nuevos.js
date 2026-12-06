@@ -196,6 +196,23 @@ async function volcanes(browser) {
     ok("sin errores", errores.length === 0, errores);
     await ctx.close();
   }
+  /* Un avance de dos que cruza un volcán que hace erupción en esa misma
+     jugada (d7-d5 con volcán en d6): chess.js anota la captura al paso en d6,
+     que queda con lava. La sombra ponía su peón en d6 y chess.js se caía en
+     make_move («null.type»): la jugada se veía en la pantalla propia y no
+     llegaba nunca a la base. Pasó en el CI (verificar-partidas-modalidades). */
+  {
+    const fen = "1rbq1kr1/2np3p/7N/8/1p1Ppb2/8/P1P1PP1P/3RKB1R b K - 5 17";
+    const vs = { volcanes: [["a3", "b3", "c3", "f3"], ["a4", "b4", "c4", "g4"], ["a5", "b5", "c5", "g5"], ["a3", "b3", "c3", "g3"], ["h3", "d6", "e5", "a6"]], lava: [2, 2, 2, 2, 2] };
+    const datos = { tablas: { profiles: PERFILES, game_rooms: [sala("volcanes", fen, { variant_state: vs, moves: [] })] } };
+    const { ctx, page, errores } = await abrir(browser, "/variante.html?room=r1", datos, "u-bruno");
+    await escribir(page, "d5");
+    const w = await page.evaluate(() => window.__escrituras.filter((e) => e.tabla === "game_rooms" && e.cambio.fen));
+    ok("el avance de dos que cruza un volcán en erupción se guarda", w.length === 1, w);
+    ok("y sin captura al paso hacia la lava", w[0] && w[0].cambio.fen.split(" ")[3] === "-", w[0] && w[0].cambio.fen);
+    ok("sin errores", errores.length === 0, errores);
+    await ctx.close();
+  }
 }
 
 async function misiones(browser) {
