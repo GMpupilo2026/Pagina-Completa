@@ -19,7 +19,7 @@
   "use strict";
 
   /* Los colores salieron de las hojas de las bases del Metropolitano. El
-     5/12/2026 el dueño cambió tres para los gafetes: el U14 a café oscuro, el Blitz
+     5/12/2026 el dueño cambió cuatro para los gafetes: el B a verde oliva (el que era del acompañante), el U14 a café oscuro, el Blitz
      a celeste y el acompañante a amarillo. Los oscuros llevan 4,5:1 o más
      contra el blanco (letra blanca en la franja del gafete); el
      celeste y el amarillo son claros y el dibujo les pone letra negra encima (esClaro()
@@ -27,7 +27,7 @@
   const TORNEOS = {
     A: { nombre: "Metropolitano A", corto: "A", clasico: true, ritmo: "90 min + 30 s", usd: 75, paypal: 79.88, color: "#043576",
       quien: "1900 o más de Elo FIDE estándar" },
-    B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#377746",
+    B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#5f6604",
       quien: "menos de 1900 de Elo FIDE estándar, o sin Elo" },
     U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#3e2311",
       quien: "nacidos desde el 1 de enero de 2012" },
