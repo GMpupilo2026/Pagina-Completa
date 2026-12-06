@@ -2018,7 +2018,7 @@ Migraciones 20261105044741 a 20261105045527.
   parqueo como cualquiera. En una delegación, «+ Árbitro», y el delegado puede
   ser «Delegado y árbitro».
 - La base lo acepta en `rol` (`arbitro`) y en `interno.metropolitano_persona`.
-  En el gafete lleva su franja propia (`#7a2e0e`, blanco encima a 9,4 a 1), en
+  En el gafete lleva su franja propia (negra, `#000000`, blanco encima a 21 a 1; antes marrón), en
   el Drive su carpeta «Árbitros» (fuera de una delegación), en la lista de
   inscritos su filtro y su cifra, y en los correos «Árbitro» o «Árbitra».
 
@@ -2985,6 +2985,21 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   (otro alto de tabla).
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
+
+#### El gafete dice a quién acompaña, quién entra a la sala y quién duerme en el albergue
+
+Pedido del dueño el 5/12/2026. Hay tres cambios en `filaDe()` de `js/metropolitano-gafete.js`:
+
+- **El acompañante** lleva «Acompaña a …» en la primera línea de detalles, la que va del color de la franja. El nombre sale de `visita`, lo que la persona escribió en «¿A qué jugador acompaña?». Si viene todo en mayúsculas, se pasa a nombre propio.
+- **El delegado** lleva un ícono de una torre de ajedrez en la franja. Es su permiso para entrar a la sala de juego sin jugar. Lo lleva quien tiene `rol = 'delegado'`, o `es_delegado` sin ser jugador: el jugador ya entra a la sala.
+- **Quien se hospeda en el albergue** (`hospedaje = true`) lleva un ícono de una cama, con cualquier rol. Quien está en lista de espera (`hospedaje_espera` sin `hospedaje`) no lo lleva.
+
+Los íconos son el mecanismo `iconos` que ya tenía el dibujo: van en un recuadro blanco en las esquinas de la franja. Las columnas son `Sala` y `Hospedaje`, y los dibujos, `torre` y `cama`, viven en `ICONOS` de `js/gafetes-dibujo.js`.
+
+- Si lleva un solo ícono, va a la derecha.
+- Si lleva los dos, la torre va a la izquierda y la cama a la derecha.
+
+La letra de la franja se achica para dejarles lugar. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
 
 #### Los gafetes en hoja carta, con colores vivos
 

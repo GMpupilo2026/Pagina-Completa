@@ -41,9 +41,9 @@
     acompanante: { nombre: "Acompañante", femenino: "Acompañante", color: "#5f6604" },
     delegado: { nombre: "Delegado", femenino: "Delegada", color: "#1d134d" },
     // El árbitro se inscribe como el entrenador (no juega ni paga) para su
-    // gafete y para pedir hospedaje y alimentación. Blanco sobre este
-    // marrón: 9,4 a 1.
-    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#7a2e0e" },
+    // gafete y para pedir hospedaje y alimentación. Franja negra (pedido
+    // del dueño, 5/12/2026): blanco encima a 21 a 1.
+    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#000000" },
     // Quien no se inscribe al torneo y solo compra un espacio de parqueo (28/11/2026): sin gafete.
     parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };

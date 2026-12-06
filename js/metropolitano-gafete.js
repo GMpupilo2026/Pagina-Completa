@@ -134,7 +134,11 @@ window.MetropolitanoGafete = (function () {
         detalles: ["{Detalle1}", "{Detalle2}", "{Detalle3}"],
         bandera: { plantilla: "{Federación}", texto: true },
         franja: { plantilla: "{Rol}" },
-        iconos: [{ columna: "", dibujo: "telefono", imagen: null }, { columna: "", dibujo: "camara", imagen: null }],
+        // Dos íconos en la franja (pedido del dueño, 5/12/2026): la torre a quien
+        // puede entrar a la sala de juego sin jugar (el delegado) y la cama a
+        // quien se hospeda en el albergue. Uno solo va a la derecha; los dos,
+        // la torre a la izquierda y la cama a la derecha.
+        iconos: [{ columna: "Sala", dibujo: "torre", imagen: null }, { columna: "Hospedaje", dibujo: "cama", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
         dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
@@ -147,6 +151,12 @@ window.MetropolitanoGafete = (function () {
     }
     return Object.assign({}, diseno, { dorso: Object.assign({}, diseno.dorso, { horario: horarioDe(torneos) }) });
   }
+
+  // Un nombre escrito todo en mayúsculas («PAUL USSELMAN») sale como nombre.
+  const nombreBonito = (t) => {
+    t = String(t || "").trim().replace(/\s+/g, " ");
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
+  };
 
   /* De una inscripción (como la manda la página o como la lee la base) a la
      fila del gafete. El jugador lleva su torneo en la franja; los demás, su
@@ -168,6 +178,9 @@ window.MetropolitanoGafete = (function () {
     else if (rol === "jugador" && x.sin_fide) detalles.push("FIDE ID: en trámite");
     if (rol === "jugador") detalles.push(x.elo_estandar ? "Elo FIDE: " + x.elo_estandar : (x.sin_fide ? "" : "Elo FIDE: sin Elo"));
     else if (x.es_delegado && rol !== "delegado") detalles.push("Delegado del grupo");
+    // El acompañante lleva a quién acompaña (pedido del dueño, 5/12/2026), en
+    // la primera línea, la del color.
+    if (rol === "acompanante" && String(x.visita || "").trim()) detalles.unshift("Acompaña a " + nombreBonito(x.visita));
     if (x.delegacion) detalles.push(x.delegacion);
     else if (x.club) detalles.push(x.club);
     const d = detalles.filter(Boolean);
@@ -181,6 +194,9 @@ window.MetropolitanoGafete = (function () {
       "Federación": x.federacion || x.nacionalidad || "",
       Rol: franja,
       Color: color,
+      // El jugador ya entra a la sala; el delegado entra sin jugar.
+      Sala: rol !== "jugador" && (rol === "delegado" || x.es_delegado) ? "sí" : "",
+      Hospedaje: x.hospedaje ? "sí" : "",
       "Código": x.codigo || "",
     };
   }

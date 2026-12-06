@@ -414,6 +414,10 @@
   const ICONOS = {
     telefono: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="7" width="22" height="50" rx="5"/><path d="M28.5 13h7"/><path d="M13 24c-3.5 5-3.5 11 0 16M51 24c3.5 5 3.5 11 0 16M6.5 19c-6 9-6 17 0 26M57.5 19c6 9 6 17 0 26"/></g><circle cx="32" cy="50.5" r="2.4" fill="#111"/></svg>',
     camara: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><path d="M7 23a5 5 0 0 1 5-5h8.5l4.5-6.5h14l4.5 6.5H52a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5z"/><circle cx="32" cy="35" r="10.5"/></g><circle cx="49.5" cy="26" r="2.6" fill="#111"/></svg>',
+    // Una torre de ajedrez: puede entrar a la sala de juego (el delegado del
+    // Metropolitano). Y una cama: se hospeda en el albergue del torneo.
+    torre: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="5" stroke-linejoin="round"><path d="M17 8h7v6h5.5V8h5v6H40V8h7v14H17z"/><path d="M22 22l2.5 24h15L42 22"/><path d="M15 46h34v10H15z"/></g></svg>',
+    cama: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12v42M7 44h50v10M7 36h40a10 10 0 0 1 10 10"/><rect x="13" y="25" width="15" height="11" rx="3"/></g></svg>',
   };
   const svgComoDato = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 
