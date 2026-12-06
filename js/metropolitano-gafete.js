@@ -76,6 +76,9 @@ window.MetropolitanoGafete = (function () {
   function vivo(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return hex;
     const [H, , L] = hsl(hex);
+    // Un color claro (amarillo, celeste) lleva letra negra: se satura con la
+    // misma claridad, sin oscurecerlo (perdería el color que se pidió).
+    if (contraBlanco(hex) < 4.5) return deHsl(H, 1, L);
     let l = Math.min(0.6, L * 1.25), c = deHsl(H, 1, l);
     while (contraBlanco(c) < MIN_VIVO && l > 0.02) { l -= 0.002; c = deHsl(H, 1, l); }
     return c;
@@ -129,12 +132,18 @@ window.MetropolitanoGafete = (function () {
         // el mismo diseño, llevado a esa medida por medidas() del dibujo.
         tamano: { ancho: 55, alto: 90 },
         imagenes: {},
-        titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nESTADIO NACIONAL, COSTA RICA", color: "#1d134d" },
+        titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nINS ESTADIO, COSTA RICA", color: "#1d134d" },
         nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true },
         detalles: ["{Detalle1}", "{Detalle2}", "{Detalle3}"],
         bandera: { plantilla: "{Federación}", texto: true },
         franja: { plantilla: "{Rol}" },
-        iconos: [{ columna: "", dibujo: "telefono", imagen: null }, { columna: "", dibujo: "camara", imagen: null }],
+        // Dos íconos en la franja (pedido del dueño, 5/12/2026): la torre a quien
+        // puede entrar a la sala de juego sin jugar (el delegado) y la cama a
+        // quien se hospeda en el albergue. Uno solo va a la derecha; los dos,
+        // la torre a la izquierda y la cama a la derecha.
+        iconosFijos: true,
+        pie: { plantilla: "{Pie}" },
+        iconos: [{ columna: "Sala", dibujo: "torre", imagen: null }, { columna: "Hospedaje", dibujo: "cama", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
         dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
@@ -147,6 +156,19 @@ window.MetropolitanoGafete = (function () {
     }
     return Object.assign({}, diseno, { dorso: Object.assign({}, diseno.dorso, { horario: horarioDe(torneos) }) });
   }
+
+  // Un nombre escrito todo en mayúsculas («PAUL USSELMAN») sale como nombre.
+  const nombreBonito = (t) => {
+    t = String(t || "").trim().replace(/\s+/g, " ");
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
+  };
+
+  const siglasDe = (t) => {
+    t = String(t || "").trim();
+    if (!t) return "";
+    const B = window.GafetesBanderas;
+    return (B && B.fide && B.fide(t)) || (/^[a-z]{3}$/i.test(t) ? t.toUpperCase() : t);
+  };
 
   /* De una inscripción (como la manda la página o como la lee la base) a la
      fila del gafete. El jugador lleva su torneo en la franja; los demás, su
@@ -168,8 +190,9 @@ window.MetropolitanoGafete = (function () {
     else if (rol === "jugador" && x.sin_fide) detalles.push("FIDE ID: en trámite");
     if (rol === "jugador") detalles.push(x.elo_estandar ? "Elo FIDE: " + x.elo_estandar : (x.sin_fide ? "" : "Elo FIDE: sin Elo"));
     else if (x.es_delegado && rol !== "delegado") detalles.push("Delegado del grupo");
-    if (x.delegacion) detalles.push(x.delegacion);
-    else if (x.club) detalles.push(x.club);
+    // El acompañante lleva a quién acompaña (pedido del dueño, 5/12/2026), en
+    // la primera línea, la del color.
+    if (rol === "acompanante" && String(x.visita || "").trim()) detalles.unshift("Acompaña a " + nombreBonito(x.visita));
     const d = detalles.filter(Boolean);
     return {
       Apellidos: x.apellidos || "", Nombre: x.nombre || "",
@@ -178,9 +201,16 @@ window.MetropolitanoGafete = (function () {
       Club: x.club || "",
       Detalle1: d[0] || "", Detalle2: d[1] || "", Detalle3: d[2] || "",
       // La bandera: la federación de FIDE o, sin FIDE, la nacionalidad.
-      "Federación": x.federacion || x.nacionalidad || "",
+      // Solo las siglas (pedido del dueño, 5/12/2026): «CRC», nunca «Costa
+      // Rica». Sin federación, las de FIDE del país de su nacionalidad.
+      "Federación": siglasDe(x.federacion || x.nacionalidad),
+      // El club o la delegación, abajo y centrado (entre la foto y la franja).
+      Pie: x.delegacion || x.club || "",
       Rol: franja,
       Color: color,
+      // El jugador ya entra a la sala; el delegado entra sin jugar.
+      Sala: rol !== "jugador" && (rol === "delegado" || x.es_delegado) ? "sí" : "",
+      Hospedaje: x.hospedaje ? "sí" : "",
       "Código": x.codigo || "",
     };
   }

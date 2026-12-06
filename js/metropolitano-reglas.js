@@ -18,17 +18,20 @@
 (function (raiz) {
   "use strict";
 
-  /* Los colores son los de las hojas de las bases del Metropolitano, cada
-     uno con 4,5:1 o más contra el blanco (la franja del gafete lleva letra
-     blanca). */
+  /* Los colores salieron de las hojas de las bases del Metropolitano. El
+     5/12/2026 el dueño cambió tres para los gafetes: el U14 a rojo, el Blitz
+     a celeste y el acompañante a amarillo. Los oscuros llevan 4,5:1 o más
+     contra el blanco (letra blanca en la franja del gafete); el celeste y el
+     amarillo son claros y el dibujo les pone letra negra encima (esClaro()
+     de js/gafetes-dibujo.js). */
   const TORNEOS = {
     A: { nombre: "Metropolitano A", corto: "A", clasico: true, ritmo: "90 min + 30 s", usd: 75, paypal: 79.88, color: "#043576",
       quien: "1900 o más de Elo FIDE estándar" },
     B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#377746",
       quien: "menos de 1900 de Elo FIDE estándar, o sin Elo" },
-    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#d01c58",
+    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#c8102e",
       quien: "nacidos desde el 1 de enero de 2012" },
-    BLITZ: { nombre: "Metropolitano Blitz", corto: "Blitz", clasico: false, ritmo: "3 min + 2 s", usd: 12, paypal: 12.78, color: "#085ba4",
+    BLITZ: { nombre: "Metropolitano Blitz", corto: "Blitz", clasico: false, ritmo: "3 min + 2 s", usd: 12, paypal: 12.78, color: "#29b6f6",
       quien: "abierto a todos (30 de diciembre, 16:00)" },
   };
 
@@ -38,12 +41,12 @@
   const ROLES = {
     jugador: { nombre: "Jugador", femenino: "Jugadora", color: null },
     entrenador: { nombre: "Entrenador", femenino: "Entrenadora", color: "#0e7c86" },
-    acompanante: { nombre: "Acompañante", femenino: "Acompañante", color: "#5f6604" },
+    acompanante: { nombre: "Acompañante", femenino: "Acompañante", color: "#ffd100" },
     delegado: { nombre: "Delegado", femenino: "Delegada", color: "#1d134d" },
     // El árbitro se inscribe como el entrenador (no juega ni paga) para su
-    // gafete y para pedir hospedaje y alimentación. Blanco sobre este
-    // marrón: 9,4 a 1.
-    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#7a2e0e" },
+    // gafete y para pedir hospedaje y alimentación. Franja negra (pedido
+    // del dueño, 5/12/2026): blanco encima a 21 a 1.
+    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#000000" },
     // Quien no se inscribe al torneo y solo compra un espacio de parqueo (28/11/2026): sin gafete.
     parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };

@@ -79,7 +79,19 @@
     return nombres().get(plano(t)) || null;
   }
 
-  const api = { FIDE, iso, ruta: (codigoIso) => "img/banderas/" + codigoIso + ".svg" };
+  /* Las siglas de FIDE de lo que dice la celda («Costa Rica» → «CRC»), o
+     null: el gafete del Metropolitano lleva solo las siglas del país. */
+  let porIso = null;
+  function fide(texto) {
+    const t = String(texto || "").trim();
+    if (FIDE[t.toUpperCase()]) return t.toUpperCase();
+    const i = iso(t);
+    if (!i) return null;
+    if (!porIso) { porIso = {}; for (const [k, v] of Object.entries(FIDE)) if (!porIso[v]) porIso[v] = k; }
+    return porIso[i] || null;
+  }
+
+  const api = { FIDE, iso, fide, ruta: (codigoIso) => "img/banderas/" + codigoIso + ".svg" };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.GafetesBanderas = api;
 })(typeof window !== "undefined" ? window : this);
