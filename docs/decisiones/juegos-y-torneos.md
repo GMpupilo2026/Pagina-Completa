@@ -18592,7 +18592,7 @@ sus pts y su puesto actual».
   Cada hoja son dos páginas: los frentes, con marcas de corte en el margen
   (nunca encima de un gafete), y los dorsos **en espejo por columnas**, que
   al voltear por el borde largo caen cada uno detrás de su frente
-  (`hojaCarta` en `js/gafetes.js`; `agregarHoja` en `js/gafetes-pdf.js`).
+  (`hojaCarta` y `agregarHoja` en `js/gafetes-pdf.js`).
   Si la impresora no calza exacto, «córrelo» (`salida.dorsoX`/`dorsoY`, en
   mm) mueve solo los dorsos. El verificador mira en el PDF que cada dorso
   esté en el espejo de su frente, que las marcas vayan solo en los frentes y
