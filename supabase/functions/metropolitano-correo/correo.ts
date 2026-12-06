@@ -268,7 +268,7 @@ export function correoPago(filas: Fila[], estado: "verificado" | "rechazado", no
 /** Lo que le falta a cada persona aceptada (pedido del dueño, 28/11/2026): lo que marcó
  *  administración y, si el pago no está verificado, el pago. El mismo cálculo que
  *  metropolitano_quien_viene() y la lista de inscritos. */
-const FALTA: Record<string, string> = { pago: "el pago", foto: "la foto", documento: "el documento", datos: "algunos datos", otro: "otro trámite" };
+const FALTA: Record<string, string> = { pago: "el pago", foto: "la foto", documento: "el documento", datos: "algunos datos", licencia: "la licencia de la FCA", otro: "otro trámite" };
 export function faltaDe(x: Fila): string[] {
   return [...(x.pendientes || []), ...(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])]
     .sort((a, b) => Object.keys(FALTA).indexOf(a) - Object.keys(FALTA).indexOf(b));
