@@ -579,6 +579,12 @@
       const l = this.lavaActiva(), c = color || this.game.turn();
       const p = this.game.fen().split(" ");
       if (p[1] !== c) { p[1] = c; p[3] = "-"; }
+      /* La captura al paso nunca va a la lava. Y no puede quedar anotada en
+         una casilla con lava: ahí va el peón de la sombra, y chess.js genera
+         la captura al paso hacia una casilla ocupada y se cae en make_move
+         («null.type»). Pasaba con un avance de dos que cruza una casilla que
+         hace erupción en esa misma jugada (d7-d5 con volcán en d6). */
+      if (l && l.casillas.indexOf(p[3]) !== -1) p[3] = "-";
       const g = new Chess();
       g.load(p.join(" "));
       if (l) l.casillas.forEach((s) => { if (!g.get(s)) g.put({ type: "p", color: c }, s); });
@@ -628,6 +634,10 @@
         erupcion = { casillas, casilla: casillas[0].casilla, pieza: casillas[0].pieza, rey: false };
         san += " 🌋" + casillas.map((x) => x.casilla + (x.pieza ? "×" + (LETRA[x.pieza.type] || "P") : "")).join(",");
         casillas.forEach((x) => { if (x.pieza) this.game.remove(x.casilla); });
+        // La casilla de la captura al paso quedó con lava: ya no se puede tomar
+        // al paso (la posición guardada y la de la repetición lo dicen igual).
+        const fenErupcion = this.game.fen().split(" ");
+        if (this.lavaActiva() && grupo.indexOf(fenErupcion[3]) !== -1) { fenErupcion[3] = "-"; this.game.load(fenErupcion.join(" ")); }
         const reyes = casillas.filter((x) => x.pieza && x.pieza.type === "k").map((x) => x.pieza.color);
         if (reyes.length) {
           gameOver = true; erupcion.rey = "volcan";

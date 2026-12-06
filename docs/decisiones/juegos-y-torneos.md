@@ -2789,6 +2789,17 @@ El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
   ese rey queda indefenso: también pierde. Sin esta regla, chess.js quedaba
   en una posición donde el bando que mueve puede «capturar» al rey. Si la
   erupción deja en jaque al que mueve, es un jaque normal.
+- **La captura al paso nunca queda anotada en una casilla con lava.** Un
+  avance de dos que cruza un volcán que hace erupción en esa misma jugada
+  (d7-d5 con volcán en d6) deja a chess.js anotando la captura al paso en d6;
+  la sombra pone ahí su peón, y chess.js generaba la captura al paso hacia
+  una casilla ocupada y se caía en `make_move` («Cannot read properties of
+  null (reading 'type')»). El error saltaba dentro de `move()`, después de
+  cambiar el tablero propio: la jugada se veía en la pantalla de quien movió
+  y no llegaba nunca a la base (su pestaña quedaba una jugada adelante). Se
+  vio a ratos en el CI, en `verificar-partidas-modalidades.js`, después de
+  #1633. Ahora la erupción borra esa casilla del FEN y `_sombra()` tampoco
+  la deja pasar; lo prueba `verificar-juegos-nuevos.js` con esa posición.
 - **Al quemarse una torre o un rey se borra ese enroque** (`_arreglar()`),
   y también la captura al paso si se quemó el peón. `remove()` de chess.js
   no toca esos campos, y chess.js dejaba enrocar con una torre que ya no
