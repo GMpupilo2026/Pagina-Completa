@@ -360,6 +360,9 @@
   // Y el QR del gafete, con #mi-ronda=<nombre> (js/metropolitano-mi-ronda.js).
   function abrirPorDireccion(id) {
     if (window.MetroMiRonda && window.MetroMiRonda.deDireccion(id)) return;
+    // El QR del gafete de quien no juega ni tiene parqueo (#gafete=<nombre>&c=…):
+    // abre la página tal cual, sin el nombre en la dirección.
+    if (/^gafete=/.test(id)) { history.replaceState(null, "", location.pathname + location.search); return; }
     if (abrir(id)) return;
     if (id === "bases") { const a = document.querySelector("#fichas a[data-visor][href$='.pdf']"); if (a) a.click(); }
     else if (id === "resultados") { const a = document.querySelector("#ficha-resultados a"); if (a) a.click(); }

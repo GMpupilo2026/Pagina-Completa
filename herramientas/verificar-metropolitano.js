@@ -2042,11 +2042,11 @@ const FILAS_FIDE = [
     await ins.waitForFunction(() => { const f = document.querySelector("dialog.visor-doc[open] iframe"); return f && /privacidad\.html$/.test(f.src); });
     cierto("en la inscripción, la política de privacidad se abre encima del formulario", /inscripcion-metropolitano\.html/.test(ins.url()));
     igual("y las bases, desde el formulario, sin enlace a otra pestaña", await ins.locator('a[href*="bases-metropolitano-2026.pdf"][target]').count(), 0);
-    igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo",
+    igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo con su nombre (#gafete=, para la guarda de dispositivos)",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", nombre: "Ana", apellidos: "Mora Solís" }),
         window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" }),
         window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["BLITZ", "A"] })]),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "",
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#gafete=Mora%2C%20Luis",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A,BLITZ"]);
     igual("con parqueo, el QR lleva sus placas y sus días; quien no juega y tiene parqueo lleva uno propio; sin parqueo, nada de eso",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: true, placa: "abc-123", placa2: "MOT456", parqueo_dias: ["2026-12-27", "2026-12-26"] }),
@@ -2055,6 +2055,28 @@ const FILAS_FIDE = [
       ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A&p=ABC123,MOT456&d=26,27",
         "https://ajedrez-integral.com/metropolitano-2026#parqueo=Rios%2C%20Eva&p=QRS555&d=30",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A"]);
+    // Todos llevan el número de la inscripción (&c=), y el acompañante que
+    // sigue a un jugador, la ronda de ese jugador (&s=1). El lector lo
+    // encuentra a ÉL por el número, nunca al jugador por el nombre.
+    await ins.addScriptTag({ path: path.join(RAIZ, "js", "metropolitano-lector-qr.js") });
+    igual("el QR lleva el número de la inscripción; el del acompañante, la ronda del jugador que sigue, y el lector lo encuentra por el número",
+      await ins.evaluate(() => {
+        const G = window.MetropolitanoGafete;
+        const filas = [
+          { id: "j1", numero: 5, rol: "jugador", nombre: "Santiago", apellidos: "Segura Mora", nombre_fide: "Segura Mora, Santiago", torneos: ["B"], grupo: "g1" },
+          { id: "j2", numero: 6, rol: "jugador", nombre: "Santiago", apellidos: "Segura Brenes", torneos: ["A"], grupo: "g2" },
+          { id: "a1", numero: 7, rol: "acompanante", nombre: "José", apellidos: "Mora", visita: "santiago segura", grupo: "g1" },
+          { id: "a2", numero: 8, rol: "acompanante", nombre: "Ana", apellidos: "Ruiz", visita: "Santiago Segura" },
+        ];
+        const qa1 = G.qrDe(Object.assign({}, filas[2], { seguido: G.seguidoDe(filas[2], filas) }));
+        const qa2 = G.qrDe(Object.assign({}, filas[3], { seguido: G.seguidoDe(filas[3], filas) }));
+        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12 }), qa1, qa2,
+          [window.MetroLectorQr.buscar(qa1, filas), window.MetroLectorQr.buscar(qa1, [{ id: "g", codigo: "MET-0007", rol: "acompanante" }]), window.MetroLectorQr.buscar(qa1, filas.filter((x) => x.id !== "a1"))]];
+      }),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&c=12",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Segura%20Mora%2C%20Santiago&t=B&s=1&c=7",
+        "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&c=8",
+        [["a1"], ["g"], []]]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
     const leido = await ins.evaluate(async () => {
@@ -2067,7 +2089,7 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x)];
     });
-    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B$/.test(leido[0]), leido);
+    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B&c=123$/.test(leido[0]), leido);
     // Con parqueo el QR es más largo: que se siga leyendo, en el gafete de 5,5 × 9.
     const leidoPq = await ins.evaluate(async () => {
       const f = document.createElement("canvas"), d = document.createElement("canvas");
@@ -2080,7 +2102,7 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x), d.getAttribute("aria-label")];
     });
-    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
+    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30&c=123$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
     await ins.close();
 
     // La página de administración.

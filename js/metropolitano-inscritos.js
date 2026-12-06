@@ -517,12 +517,16 @@
     if (x.grupo) await cargar(); else pintar();
   }
 
+  // El gafete lleva el código y, si es un acompañante, el jugador que sigue:
+  // su QR abre la ronda y la mesa de ese jugador (js/metropolitano-gafete.js).
+  const paraGafete = (x) => Object.assign({}, x, { codigo: codigo(x), seguido: window.MetropolitanoGafete.seguidoDe(x, filas) });
+
   async function gafete(x, boton) {
     boton.disabled = true;
     try {
       let foto = null;
       if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
-      const bytes = await window.MetropolitanoGafete.pdf(Object.assign({}, x, { codigo: codigo(x) }), foto);
+      const bytes = await window.MetropolitanoGafete.pdf(paraGafete(x), foto);
       descargar(new Blob([bytes], { type: "application/pdf" }), "Gafete " + codigo(x) + " - " + window.Adjuntos.nombreSeguro(x.nombre + " " + x.apellidos) + ".pdf");
     } catch (e) {
       window.Avisos.avisar("No se pudo armar el gafete: " + (e.message || e), { tipo: "error" });
@@ -580,8 +584,10 @@
     const l = visibles().filter((x) => x.estado === "activa" && x.aceptada);
     if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada.", { tipo: "error" }); return; }
     const sinFoto = l.filter((x) => !x.foto);
+    const sinSeguido = l.filter((x) => x.rol === "acompanante" && !window.MetropolitanoGafete.seguidoDe(x, filas));
     if (!(await window.Avisos.confirmar(l.length + (l.length === 1 ? " gafete" : " gafetes") + " de las inscripciones aceptadas que se ven con estos filtros, en hojas carta acostadas de 8, frente y dorso, con los colores vivos."
-      + (sinFoto.length ? " " + sinFoto.length + " no " + (sinFoto.length === 1 ? "tiene" : "tienen") + " foto y " + (sinFoto.length === 1 ? "sale" : "salen") + " con el marco vacío: " + sinFoto.map((x) => x.nombre + " " + x.apellidos).join(", ") + "." : ""),
+      + (sinFoto.length ? " " + sinFoto.length + " no " + (sinFoto.length === 1 ? "tiene" : "tienen") + " foto y " + (sinFoto.length === 1 ? "sale" : "salen") + " con el marco vacío: " + sinFoto.map((x) => x.nombre + " " + x.apellidos).join(", ") + "." : "")
+      + (sinSeguido.length ? " " + (sinSeguido.length === 1 ? "Un acompañante no tiene" : sinSeguido.length + " acompañantes no tienen") + " un jugador inscrito que calce con «¿A qué jugador acompaña?», y su QR abre la información del torneo en lugar de la ronda del jugador: " + sinSeguido.map((x) => x.nombre + " " + x.apellidos + (x.visita ? " (escribió «" + x.visita + "»)" : " (no escribió ninguno)")).join(", ") + "." : ""),
       { titulo: "¿Armar los gafetes para imprimir?", aceptar: "Armar el PDF" }))) return;
     boton.disabled = true;
     try {
@@ -590,7 +596,7 @@
         $("estado").textContent = "Bajando las fotos: " + (i + 1) + " de " + l.length + "…";
         let foto = null;
         if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
-        lista.push({ x: Object.assign({}, x, { codigo: codigo(x) }), foto });
+        lista.push({ x: paraGafete(x), foto });
       }
       const r = await window.MetropolitanoGafete.cartaDe(lista, (n, t) => { $("estado").textContent = "Armando los gafetes: " + n + " de " + t + "…"; });
       descargar(new Blob([r.bytes], { type: "application/pdf" }), "Metropolitano 2026 - gafetes para imprimir (" + l.length + ").pdf");
