@@ -13,6 +13,12 @@
 window.InscripcionMetroEN = {
   titulo: "Metropolitano 2026 registration — Ajedrez Integral",
   textos: {
+    "SICOP (institución pública)": "SICOP (public institution)",
+    "El tesorero de la institución hace todo el trámite en SICOP, la factura y el pago.": "The institution’s treasurer handles the whole SICOP process, the invoice and the payment.",
+    "No hace falta subir comprobante ni llenar datos de factura.": "No need to upload a proof of payment or fill in invoice details.",
+    "Institución que paga por SICOP": "Institution paying through SICOP",
+    "Municipalidad, comité cantonal de deportes, colegio…": "Municipality, cantonal sports committee, school…",
+    "Falta el nombre de la institución que paga por SICOP.": "The name of the institution paying through SICOP is missing.",
     "¿Va a necesitar alimentación durante el torneo?": "Will they need meals during the tournament?",
     "Aún no lo sé": "I don’t know yet",
     "¿Qué comidas necesita?": "Which meals do they need?",
@@ -657,6 +663,8 @@ window.InscripcionMetroEN = {
     [/^(.+) — (.+): sin costo de inscripción$/, (m, t) => t(m[1]) + " — " + (ROL[m[2]] || t(m[2])) + ": no entry fee"],
     [/^(.+) — (.+): (-?\$-?[\d.,]+)$/, (m, t) => t(m[1]) + " — " + linea(m[2], t) + ": " + m[3]],
     [/^(\d+\. )?(.+) — ([^·:]+?)(?: · (.+))?$/, (m, t) => (m[1] || "") + t(m[2]) + " — " + t(m[3]) + (m[4] ? " · " + m[4] : "")],
+    [/^Monto a tramitar por SICOP: (.+)$/, "Amount to process through SICOP: $1"],
+    [/^El pago y la factura los tramita por SICOP el tesorero de (.+)\.$/, "The payment and the invoice are processed through SICOP by the treasurer of $1."],
     [/^Paga (.+) por (.+):$/, (m, t) => "Pay " + m[1] + " by " + t(m[2]) + ":"],
     [/^Total: (₡[^(]+?) \((\$[\d.,]+)\)$/, "Total: $1 ($2)"],
     [/^Total: (₡[^(]+)$/, "Total: $1"],

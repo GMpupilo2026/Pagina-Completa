@@ -1537,6 +1537,11 @@
 
   /* ===================== El total y el pago ===================== */
   let metodo = null;
+  /* SICOP: solo en un grupo cuyo delegado es de Costa Rica (al agregar personas a un
+     grupo ya enviado, el delegado de ese grupo). La base lo exige igual. */
+  const sicopPosible = () => esGrupo() && !soloParqueo()
+    && (AGREGAR ? !!(AGREGAR.delegado && AGREGAR.delegado.origen === "cr") : !!(personas[0] && personas[0].esDelegado && !personas[0].deAfuera()));
+  const porSicop = () => metodo === "sicop";
   // Sin nada que cobrar (un código del 100 %, o nadie paga): no se pregunta nada del pago.
   let sinCobro = false;
   /* «Seguro y responsabilidad»: a los nacionales se les pide la póliza que
@@ -1558,6 +1563,11 @@
 
   function totales() {
     pintarSeguro();
+    // SICOP elegido y ya no se puede (cambió el modo o el delegado viene de otro país): se quita.
+    if (porSicop() && !sicopPosible()) {
+      metodo = null;
+      const r = document.querySelector('input[name="metodo"][value="sicop"]'); if (r) r.checked = false;
+    }
     if (!personas.length) return null;
     const lineas = [], avisos = new Set();
     let usd = 0, iva = 0, crc = 0, gratisTodo = true;
@@ -1606,7 +1616,10 @@
     pintarMetodos(usd, crc);
     $("cuenta-personas").textContent = "(" + (personas.length === 1 ? "1 persona" : personas.length + " personas") + " hasta ahora)";
     // Sin nada que cobrar no hay factura que pedir.
-    $("caja-factura-todo").classList.toggle("hidden", usd === 0 && iva === 0);
+    $("caja-factura-todo").classList.toggle("hidden", (usd === 0 && iva === 0) || porSicop());
+    // Por SICOP no se pide comprobante ni fecha del pago: solo la institución.
+    $("caja-comprobante").classList.toggle("hidden", porSicop());
+    $("caja-sicop").classList.toggle("hidden", !porSicop());
     // La barra de abajo: el total, siempre a la vista.
     $("barra-total").textContent = (esGrupo() ? (personas.length === 1 ? "1 persona" : personas.length + " personas") + " · " : "")
       + (usd === 0 ? "Total: sin costo" : nacional ? "Total: " + R.colones(crc) : "Total: " + R.dinero(usd) + (enColones ? " = " + R.colones(crc) : ""));
@@ -1622,21 +1635,26 @@
         const r = document.createElement("input"); r.type = "radio"; r.name = "metodo"; r.value = k; r.className = "h-5 w-5";
         r.addEventListener("change", () => { metodo = k; totales(); });
         const s = document.createElement("span"); s.className = "font-semibold"; s.textContent = M.nombre;
+        if (M.soloGrupoNacional) l.dataset.soloGrupoNacional = "";
         l.append(r, s); caja.append(l);
       });
     }
+    // (con style: .metro-opcion trae display: flex, que le gana a .hidden)
+    caja.querySelectorAll("[data-solo-grupo-nacional]").forEach((l) => { l.style.display = sicopPosible() ? "" : "none"; });
     const d = $("datos-metodo"); d.textContent = ""; d.classList.toggle("hidden", !metodo);
     if (!metodo) return;
     const M = R.METODOS[metodo];
     const t = document.createElement("p"); t.className = "font-semibold mb-1";
-    t.textContent = "Paga " + (M.moneda === "CRC" ? R.colones(crc) : R.dinero(usd)) + " por " + M.nombre + ":";
+    t.textContent = metodo === "sicop" ? "Monto a tramitar por SICOP: " + R.colones(crc)
+      : "Paga " + (M.moneda === "CRC" ? R.colones(crc) : R.dinero(usd)) + " por " + M.nombre + ":";
     const ul = document.createElement("ul"); ul.className = "space-y-0.5";
     M.datos.forEach((x) => { const li = document.createElement("li"); li.textContent = x; ul.append(li); });
     d.append(t, ul);
   }
 
   /* ---------- la factura electrónica (Hacienda) ---------- */
-  const quiereFactura = () => $("quiere-factura").checked;
+  // Por SICOP la factura la tramita el tesorero de la institución: no se pide.
+  const quiereFactura = () => $("quiere-factura").checked && !porSicop();
   Object.entries(R.FACTURA_TIPOS).forEach(([k, T]) => { const o = document.createElement("option"); o.value = k; o.textContent = T.nombre; $("fac_tipo").append(o); });
   const opciones = (sel, lista, primera) => {
     sel.textContent = "";
@@ -1792,8 +1810,9 @@
     });
     const t = totales();
     if (t.usd > 0 && !metodo) errores.push([$("metodos"), "Elige cómo pagaste."]);
-    if (t.usd > 0 && !comprobantes.length) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
-    if (t.usd > 0 && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
+    if (t.usd > 0 && porSicop() && $("sicop_institucion").value.trim().length < 3) errores.push([$("sicop_institucion"), "Falta el nombre de la institución que paga por SICOP."]);
+    if (t.usd > 0 && !porSicop() && !comprobantes.length) errores.push([$("comprobante"), "Falta el comprobante de pago."]);
+    if (t.usd > 0 && !porSicop() && (!$("pago_fecha").value || !$("pago_hora").value)) errores.push([$("pago_fecha").value ? $("pago_hora") : $("pago_fecha"), "Falta la fecha y la hora del depósito o la transferencia."]);
     if (t.usd > 0 && quiereFactura()) errores.push(...erroresFactura());
     if (soloParqueo()) {
       if (!$("acepta-parqueo").checked) errores.push([$("acepta-parqueo"), "Falta aceptar las condiciones del parqueo."]);
@@ -2010,7 +2029,7 @@
     try {
       localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
         v: 1, guardado: new Date().toISOString(), modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: $("delegacion").value,
-        metodo, referencia: $("referencia").value, pago_fecha: $("pago_fecha").value, pago_hora: $("pago_hora").value, factura: quiereFactura(), fac, personas: ps,
+        metodo, referencia: $("referencia").value, sicop_institucion: $("sicop_institucion").value, pago_fecha: $("pago_fecha").value, pago_hora: $("pago_hora").value, factura: quiereFactura(), fac, personas: ps,
       }));
     } catch (e) { /* sin lugar o sin localStorage: no se guarda */ }
   }
@@ -2037,7 +2056,7 @@
       p.restaurar(e);
     });
     personas.forEach((p, i) => p.plegar(esGrupo() && i < personas.length - 1));
-    $("referencia").value = b.referencia || ""; $("pago_fecha").value = b.pago_fecha || ""; $("pago_hora").value = b.pago_hora || "";
+    $("referencia").value = b.referencia || ""; $("sicop_institucion").value = b.sicop_institucion || ""; $("pago_fecha").value = b.pago_fecha || ""; $("pago_hora").value = b.pago_hora || "";
     $("quiere-factura").checked = !!b.factura;
     $("caja-factura").classList.toggle("hidden", !b.factura);
     const fac = b.fac || {};
@@ -2182,6 +2201,11 @@
     const t = document.createElement("p"); t.className = "font-bold mt-2";
     t.textContent = envio.total.usd === 0 ? "Total: sin costo" : "Total: " + R.dinero(envio.total.usd) + (R.METODOS[metodo].moneda === "CRC" ? " = " + R.colones(envio.total.crc) : "") + " por " + R.METODOS[metodo].nombre;
     tot.append(t);
+    if (porSicop() && envio.total.usd > 0) {
+      const sp = document.createElement("p"); sp.className = "mt-2";
+      sp.textContent = "El pago y la factura los tramita por SICOP el tesorero de " + $("sicop_institucion").value.trim() + ".";
+      tot.append(sp);
+    }
     if (quiereFactura() && envio.total.usd > 0) {
       const f = datosFactura(), T = R.FACTURA_TIPOS[f.tipo];
       const fp = document.createElement("p"); fp.className = "mt-2";
@@ -2253,7 +2277,7 @@
         lista.push(Object.assign({}, x.datos, extra));
       }
       const rutasComp = [];
-      if (envio.total.usd > 0) {
+      if (envio.total.usd > 0 && !porSicop()) {
         for (const [i, c] of comprobantes.entries()) {
           msg.textContent = comprobantes.length > 1 ? "Subiendo el comprobante " + (i + 1) + " de " + comprobantes.length + "…" : "Subiendo el comprobante…";
           rutasComp.push(await subir(c, "comprobante"));
@@ -2266,7 +2290,9 @@
         modo: soloParqueo() ? "parqueo" : esGrupo() ? "grupo" : "individual", delegacion: esGrupo() ? $("delegacion").value.trim() : null,
         agregar_a: AGREGAR ? AGREGAR.token : null,
         personas: lista, pago_metodo: envio.total.usd > 0 ? metodo : null, comprobante: rutasComp[0] || null, comprobantes_extra: rutasComp.slice(1),
-        pago_referencia: $("referencia").value.trim(), pago_fecha: $("pago_fecha").value || null, pago_hora: $("pago_hora").value || null,
+        // Por SICOP, la referencia es la institución que paga, y no hay fecha ni hora del pago.
+        pago_referencia: porSicop() ? $("sicop_institucion").value.trim() : $("referencia").value.trim(),
+        pago_fecha: porSicop() ? null : $("pago_fecha").value || null, pago_hora: porSicop() ? null : $("pago_hora").value || null,
         factura: quiereFactura() && envio.total.usd > 0 ? datosFactura() : null,
         // Solo el parqueo: solo la casilla de los datos (las otras no se le piden).
         acepta_reglamento: !soloParqueo() && $("acepta-reglamento").checked, acepta_imagen: !soloParqueo() && $("acepta-reglamento").checked,

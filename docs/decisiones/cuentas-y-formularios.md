@@ -1853,6 +1853,39 @@ el formulario grupal no pida esto, para eso es el delegado». En un grupo:
   párrafo `[data-emer-delegado]` que lo explicaba (la entrada del modo grupo
   ya lo dice).
 
+#### El pago por SICOP (5/12/2026)
+
+Pedido del dueño: «agregar la opción de que se hará por SICOP, eso sí si el
+delegado es nacional. Si es por SICOP, que no pida muchos datos, ya que el
+tesorero se encargará de todo el proceso».
+
+- **`sicop` es un método más de `R.METODOS`** (`soloGrupoNacional: true`), en
+  colones. El formulario lo muestra solo con `sicopPosible()`: grupo, no solo
+  parqueo, y el delegado marcó «De Costa Rica» (al agregar personas a un grupo
+  ya enviado, `AGREGAR.delegado.origen === "cr"`; por eso
+  `metropolitano_mi_inscripcion` ahora manda el `origen` del delegado). Si deja
+  de cumplirse con SICOP elegido, `totales()` lo quita.
+- **Por SICOP solo se pide la institución que paga** (`#sicop_institucion`,
+  va en `pago_referencia`). `#caja-comprobante` (referencia, fecha, hora y
+  comprobantes) y `#caja-factura-todo` se esconden; no se suben comprobantes y
+  se mandan `pago_fecha`/`pago_hora` nulos. `quiereFactura()` da falso con
+  SICOP, así que **el total no lleva el IVA de la factura**: la factura la
+  hace el tesorero en SICOP.
+- La página pública de costos no lista SICOP (es solo del formulario de
+  grupo). Tesorería, inscritos, «Mi inscripción» y el PDF lo nombran «SICOP
+  (institución pública)» por `R.METODOS`.
+- **La base lo exige igual** (migración `20261206003312_metropolitano_pago_sicop`):
+  el `check` de `pago_metodo` acepta `sicop`; `metropolitano_inscribir()` lo
+  rechaza fuera de un grupo o si el delegado no es de origen `cr`, pide la
+  institución (3 letras o más), no pide comprobante ni fecha y no guarda la
+  factura; `metropolitano_tesoreria_cobro` lo acepta al corregir el cobro. La
+  inscripción queda `por_revisar` hasta que tesorería la marque pagada.
+
+`verificar-metropolitano.js` lo comprueba: SICOP aparece en el grupo con
+delegado de Costa Rica (y esconde comprobante, fecha y factura), y no aparece
+a una persona sola ni al agregar a un grupo cuyo delegado no se sabe de Costa
+Rica.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
