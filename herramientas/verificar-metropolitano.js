@@ -833,8 +833,10 @@ const FILAS_FIDE = [
     cierto("al acompañante no se le piden ni de dónde viene, ni FIDE, ni nacimiento, sexo, nacionalidad, emergencia o accesibilidad",
       !(await verAc('input[name="p1-origen"]')) && !(await verAc("[data-bloque-fide]")) && !(await verAc('[data-c="nacimiento"]')) && !(await verAc('[data-c="sexo"]'))
       && !(await verAc('[data-c="nacionalidad"]')) && !(await verAc('[data-c="emer_nombre"]')) && !(await verAc("[data-plegable-condicion]")));
-    cierto("sí el nombre, el documento, el correo, el teléfono, a quién acompaña (opcional) y la foto opcional", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
-      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]') && await verAc("[data-foto-opcional]"));
+    cierto("sí el nombre, el documento, el correo, el teléfono y a quién acompaña (opcional)", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
+      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]'));
+    // Al acompañante no se le pide foto, ni opcional (pedido del dueño, 5/12/2026).
+    cierto("al acompañante no se le pide foto, ni opcional", !(await verAc("[data-caja-foto]")) && !(await verAc("[data-tomar-foto]")));
     cierto("sin acompañar a un atleta que se hospede, no se le ofrecen hospedaje ni alimentación", !(await verAc("[data-caja-hosp-alim]")));
     await llenar(ta, { nombre: "Rosa", apellidos: "Vega Mora", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", visita: "Ana Mora Solís" });
     await ta.locator('[data-c="visita_hospeda"]').check();

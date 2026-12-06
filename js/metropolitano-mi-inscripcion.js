@@ -174,7 +174,8 @@
     });
     botones.append(bt, lf, inc);
     df.append(botones, ef);
-    c.append(df);
+    // Al acompañante no se le pide foto (pedido del dueño, 5/12/2026).
+    if (x.rol !== "acompanante") c.append(df);
     sec.append(h, c);
     return sec;
   }

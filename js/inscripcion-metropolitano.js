@@ -408,7 +408,8 @@
           <p data-codigo-estado class="text-sm" aria-live="polite"></p>
         </div>
 
-        <div data-paso="1" data-no-parqueo class="space-y-2">
+        <!-- Al acompañante no se le pide foto, ni opcional (pedido del dueño, 5/12/2026). -->
+        <div data-paso="1" data-no-parqueo data-caja-foto class="space-y-2">
           <p class="font-semibold">Foto tamaño pasaporte<span data-foto-ast>${AST}</span><span data-foto-opcional class="hidden font-normal text-sm"> (opcional)</span></p>
           <p class="text-sm text-brand-600 dark:text-brand-300">De frente, de los hombros hacia arriba, con fondo claro y sin lentes oscuros ni gorra. Va en el gafete.</p>
           <!-- Tomarla con la cámara de este aparato (js/camara-foto.js) o elegir una guardada.
@@ -1002,6 +1003,7 @@
       q("[data-visita-hospeda]").classList.toggle("hidden", esGrupo());
       q("[data-foto-ast]").classList.toggle("hidden", simple);
       q("[data-foto-opcional]").classList.toggle("hidden", !simple);
+      q("[data-caja-foto]").classList.toggle("hidden", rol === "acompanante");
       q("[data-lbl-doc]").textContent = simple ? "Número de cédula o pasaporte" : "Número de documento";
       q("[data-bloque-fide]").classList.toggle("hidden", !fideSi);
       q("[data-fide-pregunta]").textContent = juega ? "ID FIDE" : "ID FIDE (si tiene)";
@@ -2242,7 +2244,7 @@
     for (const x of envio.personas) {
       x.error.classList.add("hidden");
       try {
-        await window.MetropolitanoGafete.dibujar(Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: esGrupo() ? $("delegacion").value.trim() : null }), x.p.fotoImg, x.lienzos[0], x.lienzos[1]);
+        await window.MetropolitanoGafete.dibujar(Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: esGrupo() ? $("delegacion").value.trim() : null }), (x.datos.rol === "acompanante" ? null : x.p.fotoImg), x.lienzos[0], x.lienzos[1]);
       } catch (e) {
         x.error.textContent = "No se pudo dibujar el gafete (" + (e.message || e) + "). La inscripción se puede mandar igual.";
         x.error.classList.remove("hidden");
@@ -2282,7 +2284,8 @@
       for (const [i, x] of envio.personas.entries()) {
         msg.textContent = "Subiendo la foto" + (envio.personas.length > 1 ? " " + (i + 1) + " de " + envio.personas.length : "") + "…";
         // La foto: al entrenador y al acompañante, opcional.
-        const extra = { foto: x.p.foto ? await subir(x.p.foto, "foto") : null };
+        // Al acompañante no se le pide foto: si eligió una antes de cambiar el rol, no se sube.
+        const extra = { foto: x.p.foto && x.datos.rol !== "acompanante" ? await subir(x.p.foto, "foto") : null };
         if (x.p.titulado() && x.p.deAfuera()) {
           msg.textContent = x.p.docs.pasaporte ? "Subiendo el tiquete y el pasaporte…" : "Subiendo el tiquete…";
           extra.tiquete = x.p.docs.tiquete ? await subir(x.p.docs.tiquete, "documento") : null;
@@ -2362,7 +2365,7 @@
     const b = $("bajar-gafete"); b.disabled = true;
     try {
       const del = esGrupo() ? $("delegacion").value.trim() : null;
-      const lista = envio.personas.map((x) => ({ x: Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: del }), foto: x.p.fotoImg }));
+      const lista = envio.personas.map((x) => ({ x: Object.assign({}, x.datos, { codigo: x.p.codigo, delegacion: del }), foto: (x.datos.rol === "acompanante" ? null : x.p.fotoImg) }));
       const bytes = await window.MetropolitanoGafete.pdfDe(lista, "Gafetes Metropolitano 2026");
       const primero = envio.personas[0].datos;
       const a = document.createElement("a");

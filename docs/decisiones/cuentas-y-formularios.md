@@ -1853,6 +1853,16 @@ el formulario grupal no pida esto, para eso es el delegado». En un grupo:
   párrafo `[data-emer-delegado]` que lo explicaba (la entrada del modo grupo
   ya lo dice).
 
+#### Al acompañante no se le pide foto (5/12/2026)
+
+Pedido del dueño: «que el acompañante no le pida foto a ninguno». La foto ya
+era opcional para el entrenador y el acompañante; ahora al acompañante ni se le
+muestra: `[data-caja-foto]` se esconde con el rol `acompanante`, no se sube
+aunque se hubiera elegido antes de cambiar el rol, y su gafete sale sin foto.
+En «Mi inscripción» tampoco se le ofrece cambiarla. Al entrenador se le sigue
+ofreciendo, opcional. La base ya la aceptaba vacía. `verificar-metropolitano.js`
+lo comprueba.
+
 #### Los nacionales, en colones, y el tipo de cambio del BCCR (5/12/2026)
 
 Pedido del dueño: «a los nacionales aplicar en colones, no hacer conversión de
