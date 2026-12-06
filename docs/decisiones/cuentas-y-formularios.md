@@ -3004,7 +3004,7 @@ El mismo día el dueño pidió además:
 - **El país** se pone solo con sus siglas de FIDE. Si la persona no tiene federación, se usan las del país de su nacionalidad: «Costa Rica» pasa a «CRC». Lo hace `GafetesBanderas.fide()`.
 - **El estadio** se llama oficialmente **INS Estadio** desde el 13/10/2025, por el patrocinio del INS que anunciaron el ICODER y la Junta Administradora. El título del gafete dice «INS ESTADIO, COSTA RICA». El resto del sitio sigue diciendo «Estadio Nacional», que es como lo conoce la gente.
 - **Los colores:**
-  - El U14 pasa a un rojo bien fuerte (`#d50000`; ese mismo día pasó antes por otro rojo y por dos naranjas).
+  - El U14 pasa a un café bien oscuro (`#3e2311`; ese mismo día pasó antes por dos rojos y dos naranjas).
   - El Blitz solo pasa a celeste (`#29b6f6`).
   - El acompañante pasa a amarillo (`#ffd100`).
   - El árbitro pasa a negro.
