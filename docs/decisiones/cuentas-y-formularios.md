@@ -2448,11 +2448,10 @@ deshacer una devolución cuyo número ya se reusó no pasa.
 
 - Una ficha en la página del torneo con los jugadores de cada torneo, por Elo,
   con su título, su federación y su delegación o club
-  (`metropolitano_quien_viene()`, sin cuenta). **Solo salen quienes dieron el
-  permiso de publicidad, y solo ellos se cuentan**: de los demás no se publica
-  nada, ni cuántos son (hasta el 05/12/2026 salía «y 3 más que no autorizaron
-  publicar su nombre»; el dueño pidió quitarlo). Nada de contactos,
-  documentos ni fotos. En español, inglés y francés (`js/metropolitano-quien-viene.js`, que
+  (`metropolitano_quien_viene()`, sin cuenta). **Con su nombre, solo quienes
+  dieron el permiso de publicidad**; los demás solo se cuentan («y 3 más que
+  no autorizaron publicar su nombre»). Nada de contactos, documentos ni
+  fotos. En español, inglés y francés (`js/metropolitano-quien-viene.js`, que
   se pinta solo en cada idioma).
 - La política de privacidad dice lo que se publica, el enlace para corregir y
   la hora de llegada que se anota en la entrada.
@@ -2976,6 +2975,33 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   (otro alto de tabla).
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
+
+#### Los gafetes en hoja carta, con colores vivos
+
+Pedido del dueño (5/12/2026): «los gafetes del Metropolitano para imprimir la
+primera tanda, que los colores sean bien brillantes para que la impresión
+salga con mucho color». En `metropolitano-inscritos.html`, «Gafetes para
+imprimir (PDF, hoja carta)» arma en un solo PDF los de la lista que se ve con
+los filtros, **solo las inscripciones aceptadas y activas** (la tanda la
+deciden los filtros: «Pago: verificado», un torneo, una delegación…). Avisa
+antes quién no tiene foto (sale con el marco vacío).
+
+- **La hoja es la de la Eliminatoria JDN de PZ en 5,5 × 9,5**, ya medida en la
+  Brother DCP-T530DW del dueño: carta acostada, 8 por hoja (4 × 2), los dorsos
+  en espejo detrás, volteando por el borde corto; `dorsoX` −2,5, calle de
+  8 mm con sangrado y líneas de corte de lado a lado (`SALIDA_CASA` en
+  `js/metropolitano-gafete.js`). `hojaCarta` se mudó de `js/gafetes.js` a
+  `js/gafetes-pdf.js` para que la usen las dos páginas (una sola copia).
+- **Los colores vivos se calculan, no se eligen a ojo** (`vivo()`): el mismo
+  tono de las bases, a saturación plena y un poco más claro (×1,25), y se
+  oscurece solo lo justo para que el blanco de la franja quede en **4,6:1 o
+  más**. Dan: A `#004299` (9,4:1), B `#008820` (4,6), U14 `#e8004d` (4,6),
+  Blitz `#0072d7` (4,8), entrenador `#00818d` (4,6), acompañante `#737b00`
+  (4,6), delegado `#150078`, árbitro `#aa3200` (6,6). El A sigue más oscuro
+  que el Blitz y se distinguen. La cinta de hojas de abajo se pinta con
+  `saturate(1.6)`. La foto de la persona y el QR no se tocan.
+- El gafete que la persona vio y descarga sigue con los colores de las bases:
+  lo vivo es solo para la impresión en casa.
 
 #### El QR del gafete dice si tiene parqueo
 
@@ -3954,19 +3980,14 @@ acepte, pero con la indicación de que está pendiente de algo».
   y «Pendiente: pago, foto»; la ficha también, y las cuentas de arriba suman
   «Aceptadas con algo pendiente».
 - **«¿Quién viene?»** (`metropolitano_quien_viene()`) lista a los jugadores con
-  el pago verificado **o aceptados**. **Lo que le falta a cada uno no se
-  publica**: hasta el 05/12/2026 salía debajo del nombre («Pendiente: pago»), y
-  el dueño pidió quitarlo; la función tampoco lo devuelve (migración
-  `20261206013838_metropolitano_quien_viene_sin_pendientes`), porque se llama
-  sin cuenta y lo que devuelve lo lee cualquiera. Lo pendiente lo ve solo
-  administración, en la lista de inscritos. Los cupos (camas, parqueo) siguen
+  el pago verificado **o aceptados**, y debajo del nombre de cada aceptado sale
+  lo que le falta, en el idioma de la página. Los cupos (camas, parqueo) siguen
   contando solo los pagos verificados: aceptar es para la lista, no aparta nada.
 
 `verificar-metropolitano.js`: en administración, aceptar con la foto pendiente
 llama a `metropolitano_aceptar` con las casillas tal cual y la fila dice
-«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale sin lo
-que le falta, y la cuenta no incluye a los que no autorizaron su nombre, aunque
-el doble se los mande.
+«Pendiente: pago, foto»; en «¿Quién viene?» la jugadora aceptada sale con lo que
+le falta. Se rompió a propósito la línea de lo pendiente de la lista, y saltó.
 La migración se probó en una transacción deshecha: la aceptada con el pago por
 revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
 rechaza.

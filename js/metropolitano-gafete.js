@@ -45,7 +45,62 @@ window.MetropolitanoGafete = (function () {
       + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "");
   }
 
-  let diseno = null, recursos = null;
+  let diseno = null, recursos = null, disenoVivo = null, recursosVivo = null;
+
+  /* Los colores VIVOS, para imprimir en una impresora de casa (pedido del
+     dueño, 5/12/2026: «que los colores sean bien brillantes para que la
+     impresión salga con mucho color»). La tinta en papel bond sale más
+     apagada que la pantalla, así que cada color se lleva a saturación plena,
+     con el mismo tono y un poco más claro (×1,25), y se oscurece solo lo
+     justo para que la letra blanca de la franja siga en 4,6:1 o más. No es
+     un color elegido a ojo: es el de las bases, empujado hasta donde el
+     contraste medido lo deja (A sigue más oscuro que el Blitz, y se
+     distinguen). Ver «Los gafetes en hoja carta, con colores vivos». */
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const contraBlanco = (h) => 1.05 / (lum(h) + 0.05);
+  function hsl(h) {
+    const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2;
+    if (M === m) return [0, 0, l];
+    const d = M - m;
+    const H = (M === r ? (g - b) / d + (g < b ? 6 : 0) : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    return [H, l > 0.5 ? d / (2 - M - m) : d / (M + m), l];
+  }
+  function deHsl(H, S, L) {
+    const k = (n) => (n + H / 30) % 12, a = S * Math.min(L, 1 - L);
+    const f = (n) => L - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  }
+  const MIN_VIVO = 4.6;
+  function vivo(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return hex;
+    const [H, , L] = hsl(hex);
+    let l = Math.min(0.6, L * 1.25), c = deHsl(H, 1, l);
+    while (contraBlanco(c) < MIN_VIVO && l > 0.02) { l -= 0.002; c = deHsl(H, 1, l); }
+    return c;
+  }
+  // La cinta de hojas de abajo, con la saturación subida igual (un filtro del canvas).
+  async function saturada(datos) {
+    const img = new Image(); img.src = datos; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext("2d"); ctx.filter = "saturate(1.6) contrast(1.05)"; ctx.drawImage(img, 0, 0);
+    return c.toDataURL("image/jpeg", 0.95);
+  }
+  async function disenoVivoDe(base) {
+    if (!disenoVivo) {
+      const valores = {};
+      for (const [k, v] of Object.entries(base.colores.valores)) valores[k] = vivo(v);
+      const imagenes = Object.assign({}, base.imagenes);
+      if (imagenes.cintaFrente) try { imagenes.cintaFrente = { nombre: imagenes.cintaFrente.nombre, datos: await saturada(imagenes.cintaFrente.datos) }; } catch (e) { /* queda la de siempre */ }
+      disenoVivo = Object.assign({}, base, {
+        nombreDiseno: "Metropolitano 2026 - colores vivos", imagenes,
+        titulo: Object.assign({}, base.titulo, { color: vivo(base.titulo.color) }),
+        colores: Object.assign({}, base.colores, { valores, omision: vivo(base.colores.omision) }),
+      });
+    }
+    return Object.assign({}, disenoVivo, { dorso: base.dorso });
+  }
 
   async function aDatos(ruta) {
     const blob = await (await fetch(ruta)).blob();
@@ -133,22 +188,26 @@ window.MetropolitanoGafete = (function () {
   // En el dorso, el horario de su torneo; a quien no juega, el del A y el blitz.
   const torneosDelDorso = (x) => ((x.rol || "jugador") === "jugador" ? (x.torneos || []) : ["A", "BLITZ"]);
 
-  async function preparar(x, foto) {
-    const d = await disenoDe(torneosDelDorso(x));
-    if (!recursos) recursos = await D().preparar(d);
+  async function preparar(x, foto, conVivos) {
+    let d = await disenoDe(torneosDelDorso(x));
+    if (conVivos) d = await disenoVivoDe(d);
+    if (conVivos ? !recursosVivo : !recursos) {
+      const r = await D().preparar(d);
+      if (conVivos) recursosVivo = r; else recursos = r;
+    }
     const g = D().gafetes(d, [filaDe(x)])[0];
     if (foto) { g.foto = foto; g.fotoClave = "foto"; }
     const qr = qrDe(x);
     if (qr) g.qr = qr;
-    return { d, g };
+    return { d, g, r: conVivos ? recursosVivo : recursos };
   }
 
   // Pinta las dos caras en dos <canvas> (la vista previa).
   // (La etiqueta del lienzo dice lo que el gafete dice, para quien no lo ve.)
   async function dibujar(x, foto, lienzoFrente, lienzoDorso) {
-    const { d, g } = await preparar(x, foto);
-    const frente = await D().cara(d, recursos, g, "frente");
-    const dorso = await D().cara(d, recursos, g, "dorso");
+    const { d, g, r } = await preparar(x, foto);
+    const frente = await D().cara(d, r, g, "frente");
+    const dorso = await D().cara(d, r, g, "dorso");
     const css = lienzoFrente.parentElement.clientWidth || 280;
     const px = (css / d.tamano.ancho) * (window.devicePixelRatio || 1);
     D().pintar(lienzoFrente, d, frente, px);
@@ -168,18 +227,49 @@ window.MetropolitanoGafete = (function () {
   async function pdfDe(lista, titulo) {
     let doc = null;
     for (const it of lista) {
-      const { d, g } = await preparar(it.x, it.foto);
+      const { d, g, r } = await preparar(it.x, it.foto);
       if (!doc) doc = window.GafetesPdf.nuevo(d.tamano.ancho, d.tamano.alto, titulo || "Gafetes Metropolitano 2026");
       if (it.foto) g.fotoClave = "foto-" + lista.indexOf(it);
       for (const lado of ["frente", "dorso"]) {
-        const c = await D().cara(d, recursos, g, lado);
+        const c = await D().cara(d, r, g, lado);
         await doc.agregar({ clave: c.clave, ...(await D().fondoJpeg(d, c, 300)), textos: c.textos });
       }
     }
     return doc.cerrar();
   }
 
-  return { filaDe, dibujar, pdf, pdfDe, horarioDe, qrDe };
+  /* Los gafetes para imprimir en casa: hojas carta acostadas, 8 por hoja
+     (4 × 2), frente y detrás los dorsos en espejo, con los colores vivos.
+     Es la salida de la Eliminatoria JDN de PZ en 5,5 × 9,5 (gafetes.html),
+     medida en la Brother DCP-T530DW del dueño: con la hoja acostada se
+     voltea por el borde corto y el dorso se corre a lo ANCHO (dorsoX −2,5);
+     calle de 8 mm con su sangrado y líneas de corte de lado a lado.
+     `avance(hechos, total)` cuenta los gafetes. → { bytes, hojas, porHoja } */
+  const SALIDA_CASA = { separarPor: "", formato: "carta", horizontal: true, dorsoX: -2.5, dorsoY: 0, cortesCompletos: true, calle: 8 };
+  async function cartaDe(lista, avance) {
+    const base = await disenoDe(["A", "BLITZ"]);
+    const H = window.GafetesPdf.hojaCarta(Object.assign({}, base, { salida: SALIDA_CASA }));
+    const doc = window.GafetesPdf.nuevo(H.hoja.w, H.hoja.h, "Gafetes Metropolitano 2026 - hoja carta");
+    let hojas = 0;
+    for (let i = 0; i < lista.length; i += H.porHoja) {
+      const frentes = [], dorsos = [];
+      for (const [k, it] of lista.slice(i, i + H.porHoja).entries()) {
+        const { d, g, r } = await preparar(it.x, it.foto, true);
+        if (it.foto) g.fotoClave = "foto-" + (i + k);
+        for (const [lado, dest, pos] of [["frente", frentes, H.frente(k)], ["dorso", dorsos, H.dorso(k)]]) {
+          const c = await D().cara(d, r, g, lado);
+          dest.push({ clave: c.clave, ...(await D().fondoJpeg(d, c, 300)), textos: c.textos, bordes: c.bordes || [], ...pos });
+        }
+        if (avance) avance(i + k + 1, lista.length);
+      }
+      await doc.agregarHoja(frentes, H.marcas, H.completas, H.sangrado);
+      await doc.agregarHoja(dorsos, H.marcasDorso, H.completas, H.sangrado);
+      hojas++;
+    }
+    return { bytes: doc.cerrar(), hojas, porHoja: H.porHoja };
+  }
+
+  return { filaDe, dibujar, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

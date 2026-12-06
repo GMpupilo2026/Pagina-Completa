@@ -570,6 +570,37 @@
     "Metropolitano 2026 - inscritos.csv");
   });
 
+  /* Los gafetes para imprimir en casa (pedido del dueño, 5/12/2026: «la
+     primera tanda», con colores bien brillantes): los de la lista que se ve
+     con los filtros, solo las inscripciones aceptadas y activas, en hojas
+     carta de 8, frente y dorso (js/metropolitano-gafete.js, cartaDe). Quien
+     no tiene foto sale con el marco vacío: se avisa cuántos y quiénes. */
+  $("imprimir-gafetes").addEventListener("click", async () => {
+    const boton = $("imprimir-gafetes");
+    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada);
+    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada.", { tipo: "error" }); return; }
+    const sinFoto = l.filter((x) => !x.foto);
+    if (!(await window.Avisos.confirmar(l.length + (l.length === 1 ? " gafete" : " gafetes") + " de las inscripciones aceptadas que se ven con estos filtros, en hojas carta acostadas de 8, frente y dorso, con los colores vivos."
+      + (sinFoto.length ? " " + sinFoto.length + " no " + (sinFoto.length === 1 ? "tiene" : "tienen") + " foto y " + (sinFoto.length === 1 ? "sale" : "salen") + " con el marco vacío: " + sinFoto.map((x) => x.nombre + " " + x.apellidos).join(", ") + "." : ""),
+      { titulo: "¿Armar los gafetes para imprimir?", aceptar: "Armar el PDF" }))) return;
+    boton.disabled = true;
+    try {
+      const lista = [];
+      for (const [i, x] of l.entries()) {
+        $("estado").textContent = "Bajando las fotos: " + (i + 1) + " de " + l.length + "…";
+        let foto = null;
+        if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+        lista.push({ x: Object.assign({}, x, { codigo: codigo(x) }), foto });
+      }
+      const r = await window.MetropolitanoGafete.cartaDe(lista, (n, t) => { $("estado").textContent = "Armando los gafetes: " + n + " de " + t + "…"; });
+      descargar(new Blob([r.bytes], { type: "application/pdf" }), "Metropolitano 2026 - gafetes para imprimir (" + l.length + ").pdf");
+      $("estado").textContent = l.length + " gafetes en " + r.hojas + (r.hojas === 1 ? " hoja carta" : " hojas carta") + " (" + r.porHoja + " por hoja), frente y dorso. Se imprime por ambos lados volteando por el borde corto.";
+    } catch (e) {
+      window.Avisos.avisar("No se pudieron armar los gafetes: " + (e.message || e), { tipo: "error" });
+      $("estado").textContent = "";
+    } finally { boton.disabled = false; }
+  });
+
   // Las columnas que entienden gafetes.html y la carga de una lista en Pareo Integral.
   $("bajar-gafetes").addEventListener("click", () => {
     const l = visibles().filter((x) => x.estado === "activa");

@@ -870,62 +870,9 @@
 
   const nombreSeguro = (t) => String(t).replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "sin grupo";
 
-  /* La hoja carta para imprimir en casa (pedido del dueño para la Brother
-     T530): cuántos gafetes caben derechos con 5 mm de margen (lo que una
-     impresora de casa no alcanza a imprimir), pegados entre sí (cada corte
-     sirve para dos) y centrados. Los dorsos van en ESPEJO por columnas: al
-     imprimir por ambos lados volteando por el borde largo, la columna de la
-     izquierda del frente queda a la derecha del dorso. `dorsoX`/`dorsoY`
-     corren los dorsos (mm) por si la impresora no calza exacto. Las marcas
-     de corte van en los márgenes del frente, nunca encima de un gafete. */
-  const CARTA_V = { w: 215.9, h: 279.4 }, MARGEN_CASA = 5;
-  function hojaCarta(d) {
-    const w = d.tamano.ancho, h = d.tamano.alto;
-    // `salida.horizontal`: la hoja acostada (27,94 × 21,59). Los dorsos van en
-    // espejo igual (columna al revés): se imprime volteando por el borde CORTO.
-    const CARTA = d.salida.horizontal ? { w: CARTA_V.h, h: CARTA_V.w } : CARTA_V;
-    // `salida.calle`: los mm de papel entre gafete y gafete. Sin calle, los
-    // gafetes van pegados y un solo corte separa dos; con calle, cada uno
-    // tiene sus cuatro cortes y las franjas del borde se prolongan media
-    // calle (el sangrado): así, si la impresora corre el dorso, el corte cae
-    // todavía sobre el color y no deja una raya blanca (lo pidió el dueño:
-    // en la Brother de la Eliminatoria PZ las franjas de atrás no coincidían).
-    const g = Math.max(0, Number(d.salida.calle) || 0);
-    const cuantos = (lado, total) => { let n = 0; while ((n + 1) * lado + n * g <= total - 2 * MARGEN_CASA) n++; return n; };
-    const cols = cuantos(w, CARTA.w), filas = cuantos(h, CARTA.h);
-    if (cols < 1 || filas < 1) return null;
-    const pasoX = w + g, pasoY = h + g;
-    const x0 = (CARTA.w - (cols * pasoX - g)) / 2, y0 = (CARTA.h - (filas * pasoY - g)) / 2;
-    const x1 = CARTA.w - x0, y1 = CARTA.h - y0;
-    const dx = Number(d.salida.dorsoX) || 0, dy = Number(d.salida.dorsoY) || 0;
-    // Los bordes de corte: sin calle, uno entre cada par; con calle, dos.
-    const bordes = (n, ini, lado) => {
-      const l = [ini];
-      for (let i = 0; i < n; i++) { const fin = ini + i * (lado + g) + lado; l.push(fin); if (g && i < n - 1) l.push(fin + g); }
-      return l;
-    };
-    const xs = bordes(cols, x0, w), ys = bordes(filas, y0, h);
-    const marcas = [];
-    xs.forEach((x) => marcas.push([x, 3, x, y0 - 2], [x, y1 + 2, x, CARTA.h - 3]));
-    ys.forEach((y) => marcas.push([3, y, x0 - 2, y], [x1 + 2, y, CARTA.w - 3, y]));
-    // `salida.cortesCompletos`: las líneas de corte de lado a lado de la hoja,
-    // en las dos caras, una por cada borde de cada gafete (para cortar con
-    // guillotina; lo pidió el dueño). Van justo sobre el corte, en gris fino:
-    // lo que queda en el borde casi no se ve. Las del dorso se corren con el
-    // dorso (el ajuste en mm), para seguir encima de su corte.
-    const completas = !!d.salida.cortesCompletos;
-    const lineas = (ox, oy) => [
-      ...xs.map((x) => [x + ox, 2, x + ox, CARTA.h - 2]),
-      ...ys.map((y) => [2, y + oy, CARTA.w - 2, y + oy]),
-    ];
-    return {
-      hoja: CARTA, cols, filas, porHoja: cols * filas, completas, sangrado: g / 2,
-      marcas: completas ? lineas(0, 0) : marcas,
-      marcasDorso: completas ? lineas(dx, dy) : [],
-      frente: (k) => ({ x: x0 + (k % cols) * pasoX, y: y0 + Math.floor(k / cols) * pasoY, w, h }),
-      dorso: (k) => ({ x: x0 + (cols - 1 - (k % cols)) * pasoX + dx, y: y0 + Math.floor(k / cols) * pasoY + dy, w, h }),
-    };
-  }
+  // La hoja carta para imprimir en casa vive en js/gafetes-pdf.js: la usa
+  // también la lista de inscritos del Metropolitano.
+  const hojaCarta = (d) => window.GafetesPdf.hojaCarta(d);
 
   async function crear() {
     if (!datos || !datos.filas.length) { Avisos.avisar("Primero sube el Excel con la gente.", { tipo: "error" }); return; }
