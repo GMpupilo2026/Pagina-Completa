@@ -502,7 +502,11 @@ const FILAS_FIDE = [
     igual("al escribir nombre y apellidos se busca en FIDE como «Apellidos, Nombre», sin tildes", s2.anotado.buscado.slice(-1)[0], { lista: "fide", q: "Mora Solis, Ana" });
     cierto("y con una sola persona se carga sola su ID FIDE", /ID FIDE 6400000 cargado/.test(await u.locator("[data-estado-nombre]").textContent()) && /Elegido: WCM Mora Solis, Ana/.test(await u.locator("[data-elegido]").textContent()));
     igual("su nombre se queda como lo escribió (con tilde)", await u.locator('[data-c="apellidos"]').inputValue(), "Mora Solís");
-    await u.locator('input[name="p1-fide"][value="no"]').check();
+    // Al jugador de Costa Rica no se le pregunta «¿Tiene ID FIDE?»: hay un botón (6/12/2026).
+    cierto("al jugador de Costa Rica no se le pregunta si tiene ID FIDE", !(await u.locator("[data-fide-radios]").isVisible()) && await u.locator("[data-boton-sin-fide]").isVisible());
+    await u.locator("[data-boton-sin-fide]").click();
+    cierto("«No tiene ID FIDE» lo deja sin ID y ofrece volver", await u.locator('input[name="p1-fide"][value="no"]').isChecked() && await u.locator("[data-boton-con-fide]").isVisible()
+      && !(await u.locator("[data-boton-sin-fide]").isVisible()));
     await llenar(u, { nacimiento: "1990-01-01" });
     igual("sin ID FIDE, adulto: B o ninguno", await u.locator('input[name="p1-clasico"]').evaluateAll((xs) => xs.filter((x) => !x.disabled).map((x) => x.value)), ["B", ""]);
     cierto("y le explica que la FCA tramita el ID", await u.locator("[data-sin-fide]").isVisible() && await u.locator("[data-fed-cr]").isVisible());
@@ -519,6 +523,8 @@ const FILAS_FIDE = [
         : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
     cierto("el B sin código cuesta $45: a quien es de Costa Rica, ₡20 700", /₡20\s?700/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
+    cierto("el código de descuento va plegado", !(await u.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility())));
+    await u.locator("[data-plegable-codigo] > summary").click();
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
     await u.locator("[data-codigo-aplicar]").click();
     await u.locator("[data-codigo-estado]").filter({ hasText: "no existe" }).waitFor({ timeout: 5000 });
@@ -888,10 +894,13 @@ const FILAS_FIDE = [
     await sp.p.click("#revisar");
     cierto("un teléfono de Costa Rica con 7 números no pasa: tiene que tener 8", /Un teléfono de Costa Rica tiene 8 números/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
     await tp.locator('[data-c="telefono"]').fill("8888 2222");
+    // La hora es opcional y la fecha arranca en hoy (6/12/2026); sin fecha no avanza.
     await sp.p.fill("#pago_hora", "");
+    await sp.p.fill("#pago_fecha", "");
     await sp.p.click("#revisar");
-    cierto("sin la hora del depósito no avanza (con la fecha, tesorería encuentra el pago)", /Falta la fecha y la hora del depósito/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
-    await sp.p.fill("#pago_hora", "14:30");
+    const errSinFecha = await sp.p.textContent("#errores-lista");
+    cierto("sin la fecha del depósito no avanza, y sin la hora sí (es opcional)", /Falta la fecha del depósito/.test(errSinFecha) && !/hora del depósito/.test(errSinFecha), errSinFecha);
+    await sp.p.fill("#pago_fecha", "2026-11-27");
     await sp.p.click("#revisar");
     cierto("sin aceptar las condiciones del parqueo ni los datos no avanza, y dice las dos", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista"))
       && /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
@@ -906,10 +915,10 @@ const FILAS_FIDE = [
     await sp.p.click("#enviar");
     await sp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const ep = sp.anotado.enviado, xpq = ep.personas[0];
-    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
+    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, sin la hora del pago (no se llenó), con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
       ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
       && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
-      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && ep.pago_hora === "14:30" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && !("pago_hora" in ep) && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
     cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
     igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
     await sp.p.close();
@@ -932,6 +941,7 @@ const FILAS_FIDE = [
       await tc.locator("[data-codigo-aplicar]").click();
       await tc.locator("[data-codigo-estado]").filter({ hasText: texto }).waitFor({ timeout: 5000 });
     };
+    await tc.locator("[data-plegable-codigo] > summary").click();
     cierto("quien compra solo el parqueo también ve la casilla del código", await tc.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility()));
     await aplicar("met-ins1-aaaa", "la inscripción no tiene costo");
     await cp.p.check("#acepta-datos"); await cp.p.check("#acepta-parqueo");
@@ -1129,14 +1139,27 @@ const FILAS_FIDE = [
     cierto("sin Elo y nacida en 1990: el B, elegido solo", await it.locator('input[name="p1-clasico"][value="B"]').isChecked());
     igual("en inglés, nada de los torneos queda en español", await enEspanol(ip), []);
     await ip.click("#siguiente");
+    // Sin responder la alimentación (llenar() la deja en «No»): sin hospedaje es opcional.
+    await it.evaluate((sec) => sec.querySelectorAll("[data-alim]").forEach((r) => { r.checked = false; r.dispatchEvent(new Event("change", { bubbles: true })); }));
     await ip.click("#siguiente");
-    cierto("en la estadía, sin la provincia no avanza", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /province or canton/.test(await ip.textContent("#errores-lista")));
+    // La provincia, el cantón y la alimentación (sin hospedaje) son opcionales (6/12/2026).
+    cierto("en la estadía, sin la provincia ni la alimentación igual avanza (son opcionales)", (await ip.textContent("#paso-titulo")).startsWith("Step 4"), await ip.textContent("#paso-titulo"));
+    await ip.click("#atras");
+    cierto("la alimentación sin hospedaje dice que es opcional", /\(optional\)/.test(await it.locator("[data-resumen-comidas]").textContent()) && !(await it.locator("[data-ast-alim]").isVisible()),
+      [await it.locator("[data-resumen-comidas]").textContent(), await it.locator("[data-ast-alim]").isVisible()]);
+    await it.locator('[data-c="provincia"]').selectOption("San José");
+    await ip.click("#siguiente");
+    cierto("con la provincia y sin el cantón, no avanza", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /canton of residence/.test(await ip.textContent("#errores-lista")), await ip.textContent("#errores-lista"));
     await it.locator('[data-c="provincia"]').selectOption("San José"); await it.locator('[data-c="canton"]').selectOption("Escazú");
     await it.locator('input[name="p1-hosp"][value="si"]').check();
     cierto("las condiciones del hospedaje, en inglés", /The door closes at 10:30 p\.m\./.test(await it.locator("[data-condiciones-texto]").textContent())
       && /I have read and accept the conditions of the lodging/.test(await it.locator("[data-acepto-hospedaje]").textContent()));
     await it.locator('[data-c="acepta_compartir"]').check(); await it.locator('[data-c="acepta_hospedaje"]').check();
     igual("en inglés, nada de la estadía queda en español", await enEspanol(ip), []);
+    await ip.click("#siguiente");
+    cierto("con hospedaje, la alimentación sí se responde", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /\(Answer needed\)/.test(await it.locator("[data-resumen-comidas]").textContent()),
+      await it.locator("[data-resumen-comidas]").textContent());
+    await it.evaluate((sec) => { const r = sec.querySelector('[data-alim][value="no"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); });
     await ip.click("#siguiente");
     igual("después, el pago y confirmar, en el mismo paso", await ip.textContent("#paso-titulo"), "Step 4 of 4: Payment and confirmation");
     await ip.check('input[name="metodo"][value="sinpe"]');
@@ -1279,7 +1302,7 @@ const FILAS_FIDE = [
     await ex.p.click("#revisar");
     const faltasFide = await ex.p.locator("#errores-lista li").allTextContents();
     cierto("y al revisar no se le reclaman", !faltasFide.some((x) => /^2..*(documento|nacionalidad)/.test(x)), faltasFide);
-    await exJ.locator('input[name$="-fide"][value="no"]').check();
+    await exJ.locator("[data-boton-sin-fide]").click();
     cierto("si no tiene ID FIDE, vuelven a pedirse (la FCA necesita su cédula para tramitarlo)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="nacionalidad"]')
       && !(await exJ.locator("[data-nota-fide-grupo]").isVisible()));
     await ex.p.close();

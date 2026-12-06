@@ -176,11 +176,12 @@
                         </div>
                         <div id="caja-comprobante" class="space-y-4">
                         <!-- La fecha y la hora del depósito o la transferencia: con ellas tesorería encuentra el pago
-                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar. -->
+                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar.
+                             Desde el 6/12/2026 la hora es opcional y la fecha arranca en hoy. -->
                         <div class="grid sm:grid-cols-3 gap-4">
                             <div><label for="referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="referencia" data-campo maxlength="60"></div>
                             <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del depósito o la transferencia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
-                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada) <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_hora" data-campo type="time"></div>
+                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada, opcional)</label><input id="pago_hora" data-campo type="time"></div>
                         </div>
                         <p class="text-xs text-brand-500 dark:text-brand-300">Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.</p>
                         <div class="space-y-2">
