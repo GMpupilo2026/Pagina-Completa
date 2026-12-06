@@ -273,6 +273,9 @@ const FILAS_FIDE = [
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
     let fideMudo = false;   // FIDE no contesta (la prueba de la lista nacional)
     let listaLocal = false; // la base tiene la lista de FIDE del mes (public.fide_buscar)
+    // El tipo de cambio de venta del BCCR que contesta metropolitano_tipo_cambio: ₡460 (el de las
+    // bases, así las cuentas de siempre siguen iguales), salvo la prueba del tipo de cambio.
+    let tipoCambio = { venta: 460, fecha: "2026-12-05" };
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
@@ -285,6 +288,8 @@ const FILAS_FIDE = [
         body: JSON.stringify(parqueo || { disponible: false, precio_usd: null, quedan: 0 }) }));
       // Las camas del hospedaje (metropolitano_hospedaje_ver): sin tope, salvo que la prueba diga otra cosa.
       await p.route("**/rest/v1/rpc/metropolitano_hospedaje_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(hospedaje || { limite: false }) }));
+      const tcAhora = tipoCambio;
+      await p.route("**/rest/v1/rpc/metropolitano_tipo_cambio", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(tcAhora) }));
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
       // La lista de FIDE de la base: sin cargar (periodo null, se busca en FIDE), salvo con `listaLocal`.
@@ -411,7 +416,7 @@ const FILAS_FIDE = [
       && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
     cierto("a una persona sola no se le ofrece SICOP (es de un grupo con delegado de Costa Rica)", !(await p.locator('input[name="metodo"][value="sicop"]').isVisible()));
     await p.check('input[name="metodo"][value="sinpe"]');
-    cierto("el total sale en colones por SINPE", /\$87\.00 = ₡40\s?020/.test(await p.textContent("#total")));
+    cierto("por SINPE, todo en colones: el total y cada línea, sin dólares", /Total: ₡40\s?020/.test(await p.textContent("#total")) && !/\$\d/.test(await p.textContent("#total")), await p.textContent("#total"));
     await p.click("#revisar");
     cierto("sin aceptar que la habitación es compartida no avanza", /habitación es compartida/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_compartir"]').check();
@@ -513,7 +518,7 @@ const FILAS_FIDE = [
       r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 }
         : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
-    cierto("el B sin código cuesta $45", /\$45\.00/.test(await s2.p.textContent("#total")));
+    cierto("el B sin código cuesta $45: a quien es de Costa Rica, ₡20 700", /₡20\s?700/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
     await u.locator("[data-codigo-aplicar]").click();
     await u.locator("[data-codigo-estado]").filter({ hasText: "no existe" }).waitFor({ timeout: 5000 });
@@ -532,7 +537,7 @@ const FILAS_FIDE = [
       /inscripción sin costo solo en Metropolitano B\. Otro torneo que se agregue se paga\./.test(await u.locator("[data-codigo-estado]").textContent()) && /sin costo/.test(await s2.p.textContent("#total")),
       await u.locator("[data-codigo-estado]").textContent());
     await u.locator("[data-blitz]").check();
-    cierto("y si suma el blitz, le sale la diferencia: $12 y pide el pago", /\$12\.00/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
+    cierto("y si suma el blitz, le sale la diferencia: $12 (₡5 520) y pide el pago", /₡5\s?520/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
     await u.locator("[data-blitz]").uncheck();
     await u.locator("[data-rol]").selectOption("acompanante");
     await u.locator("[data-rol]").dispatchEvent("change");
@@ -750,6 +755,18 @@ const FILAS_FIDE = [
       && pInv.lineas.some((l) => /^Parqueo, 2 días \(placa ABC123\) \(sin costo por título GM\)$/.test(l.texto) && l.usd === 0), pInv);
     const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
     cierto("pero el IM que viene de árbitro sí paga su parqueo", pArb.usd === 6.52 && pArb.crc === 3000, pArb);
+    // El tipo de cambio de venta del BCCR (5/12/2026): los torneos pasan a colones a ese tipo, y la
+    // licencia (₡5 000) y el parqueo (₡1 500 por día) van exactos; las líneas suman justo el total.
+    R.fijarTipoCambio(445.26, "2026-12-05");
+    const pTc = R.precio({ rol: "jugador", torneos: ["U14", "BLITZ"], metodo: "sinpe", hoy: "2026-12-05", nacimiento: "2014-01-01",
+      parqueo: R.parqueoUsd(2, 1500), parqueoCrc: 3000, parqueoDias: 2, placa: "BKY923", licenciaCrc: 5000 });
+    igual("al tipo del BCCR (₡445,26): U14 ₡15 584, blitz ₡5 343, parqueo ₡3 000 y licencia ₡5 000, exactos, y suman el total",
+      [pTc.lineas.map((l) => l.crc), pTc.crc, pTc.lineas.reduce((x, l) => x + l.crc, 0) + pTc.ivaCrc], [[15584, 5343, 3000, 5000], 28927, 28927]);
+    const pTc2 = R.precio({ rol: "jugador", torneos: ["A"], metodo: "colones", hoy: "2026-12-18", nacimiento: "1950-01-01", factura: true,
+      descuento: 50, descuentoAplica: ["inscripcion", "parqueo"], parqueo: R.parqueoUsd(3, 1500), parqueoCrc: 4500, parqueoDias: 3 });
+    cierto("con recargo, senior, código e IVA, las líneas en colones también suman justo el total (el parqueo, exacto)",
+      pTc2.lineas.reduce((x, l) => x + l.crc, 0) + pTc2.ivaCrc === pTc2.crc && pTc2.lineas.find((l) => l.torneo === "PARQUEO").crc === 4500, pTc2);
+    R.fijarTipoCambio(460, null);
     // Un entrenador: no paga inscripción y el parqueo sí se le cobra (al invitado titulado, no).
     await pq.locator("[data-rol]").selectOption("entrenador");
     await pq.locator("[data-rol]").dispatchEvent("change");
@@ -769,8 +786,8 @@ const FILAS_FIDE = [
     await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
     await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
     cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el entrenador no paga inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
-      /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
-      && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
+      /Parqueo, 2 días \(placa BCD123\): ₡3\s?000/.test(await s5.p.textContent("#total"))
+      && /Total: ₡3\s?000(?!\d)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
     // Con algo que cobrar, ya se paga.
     await s5.p.check('input[name="metodo"][value="dolares"]');
     await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await s5.p.fill("#pago_fecha", "2026-11-27"); await s5.p.fill("#pago_hora", "14:30");
@@ -859,7 +876,7 @@ const FILAS_FIDE = [
     await llenar(tp, { nombre: "Marta", apellidos: "Quesada Solís", correo: "marta@ejemplo.com", telefono: "8888 2222", placa: "xyz-111" });
     await tp.locator('[data-parqueo-dia][value="2026-12-29"]').check();
     await tp.locator('[data-parqueo-dia][value="2026-12-30"]').check();
-    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000 \(\$6\.52\)/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
+    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000(?!\d)/.test(await sp.p.textContent("#total")) && !/\$\d/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
     await sp.p.check('input[name="metodo"][value="sinpe"]');
     cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
     await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await sp.p.fill("#pago_fecha", "2026-11-27"); await sp.p.fill("#pago_hora", "14:30");
@@ -920,7 +937,7 @@ const FILAS_FIDE = [
     cierto("un código solo de la inscripción no le sirve a quien no se inscribe: lo dice y no avanza",
       /no le descuenta nada a lo que pide esta persona: es para la inscripción/.test(await cp.p.textContent("#errores-lista")) && /Total: ₡3\s?000/.test(await cp.p.textContent("#total")), await cp.p.textContent("#errores-lista"));
     await aplicar("met-prq5-aaaa", "50 % de descuento en la alimentación y el parqueo");
-    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500 \(\$3\.26\)/.test(await cp.p.textContent("#total"))
+    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500(?!\d)/.test(await cp.p.textContent("#total"))
       && /Código de descuento \(−50 %\)/.test(await cp.p.textContent("#total")) && await cp.p.locator("#con-pago").isVisible(), await cp.p.textContent("#total"));
     await aplicar("met-prq1-aaaa", "sin costo en el parqueo");
     cierto("con un código del 100 % del parqueo no hay nada que pagar y no se pregunta nada del pago",
@@ -993,7 +1010,7 @@ const FILAS_FIDE = [
       && await en.locator('[data-c="documento"]').isVisible() && await en.locator("[data-foto-opcional]").isVisible());
     await llenar(en, { nombre: "Pedro", apellidos: "Solano", documento: "2-3333-4444" });
     await en.locator("[data-foto]").setInputFiles(FOTO);
-    cierto("el total del grupo suma solo a la jugadora", /\$45\.00/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
+    cierto("el total del grupo suma solo a la jugadora", /₡20\s?700/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
     // SICOP, solo en un grupo con delegado de Costa Rica: sin comprobante ni factura, solo la institución (5/12/2026).
     const radioSicop = g.p.locator('input[name="metodo"][value="sicop"]');
     cierto("en un grupo con delegado de Costa Rica se ofrece pagar por SICOP", await radioSicop.isVisible());
@@ -1419,16 +1436,16 @@ const FILAS_FIDE = [
     const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
     await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|cena", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
-    cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
-      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
+    cierto("el total cobra el plato de cada día, en colones: $6 + $6,50 + $9 = $21,50 = ₡9 890", /Gallo pinto \(Doña Rosa\), 1 día: ₡2\s?760/.test(totMenu)
+      && /Gallo pinto \(Soda Tala\), 1 día: ₡2\s?990/.test(totMenu) && /Casado \(La organización\), 1 día: ₡4\s?140/.test(totMenu) && /Total: ₡9\s?890(?!\d)/.test(totMenu), totMenu);
     await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
-    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900 \(\$15\.00\)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
+    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900(?!\d)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
     await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await mn.p.fill("#pago_fecha", "2026-11-27"); await mn.p.fill("#pago_hora", "14:30");
     await mn.p.click("#revisar");
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
-    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
+    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), 1 día = ₡2\s?760/.test(resMenu) && /Casado/.test(resMenu)
       && /26 dic.*: desayuno, cena/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
