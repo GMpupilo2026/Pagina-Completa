@@ -3012,6 +3012,15 @@ El mismo día el dueño pidió además:
 - **El rojo 032 C, el celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
 - **En la hoja carta con colores vivos**, `vivo()` no oscurece un color claro: lo satura con la misma claridad. Oscurecerlo lo volvería mostaza o azul. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
 
+#### El nombre y el horario del dorso, más grandes
+
+Pedido del dueño el 6/12/2026, después de la primera prueba de impresión: «que se vea más grande el calendario y el nombre». Son dos opciones nuevas del dibujo (`js/gafetes-dibujo.js`), que solo usa el Metropolitano:
+
+- **`nombre.escala: 1.3`**: el nombre del frente sale 1,3 veces más grande. La línea de abajo se queda donde estaba, sobre la foto, y la de arriba sube en la misma proporción para que no se toquen. Un nombre largo se sigue achicando para caber a lo ancho.
+- **`dorso.tablaAncha`**: el horario ocupa todo el ancho que deja el texto de lado, del borde izquierdo al derecho, y termina 2,5 arriba del QR. La letra va 1,6 veces más grande y las columnas quedan centradas.
+  - Con los 12 renglones del A, del B o del U14, el alto de cada renglón lo limita lo que queda antes del QR.
+  - Con los 3 renglones del Blitz, cada renglón llega al tope.
+
 #### Todos los gafetes llevan QR propio; el del acompañante abre la ronda de su jugador
 
 Pedido del dueño el 5/12/2026. Antes, solo el jugador (y quien tenía parqueo) llevaba un QR con su nombre. Los demás llevaban el QR general del torneo, y la guarda de dispositivos no podía reconocerlos al escanear. Ahora el QR funciona así (`qrDe()` en `js/metropolitano-gafete.js`):

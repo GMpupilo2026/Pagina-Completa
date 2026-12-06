@@ -235,12 +235,19 @@
     const anchoIl = Math.min(40, (96 * sx - ladoQr) / sx - 1.5 - 21);
     // `escalaLetras`: el nombre y los renglones de abajo, un poco más grandes.
     const le = Math.max(1, Number(diseno.escalaLetras) || 1);
+    // `nombre.escala`: el nombre del frente más grande (el Metropolitano, 1,3).
+    const ne = Math.max(1, Number(diseno.nombre && diseno.nombre.escala) || 1);
+    // `dorso.tablaAncha`: el horario ocupa todo el ancho que deja el texto de
+    // lado, hasta arriba del QR, con la letra más grande (el Metropolitano,
+    // pedido del dueño el 6/12/2026: «que se vea más grande el calendario»).
+    const ancha = !!(diseno.dorso && diseno.dorso.tablaAncha);
     return {
       W, H, s, sx, sy,
       logoIzq: caja(5, 4, 30, 15), logoDer: caja(65, 4, 30, 15),
       // `tituloEntreLogos`: el título en el hueco entre los dos logos.
       titulo: diseno.tituloEntreLogos ? { y: 10.8 * sy, paso: 5 * sy, tam: 8 * s, max: 52 * sx } : { y: 27.5 * sy, paso: 4.4 * sy, tam: 9.2 * s },
-      nombre: { y1: 54 * sy, y2: 63 * sy, solo: 58.5 * sy, tam: 21 * s, max: 90 * sx },
+      // Más grande, las dos líneas se separan en proporción (la de abajo no se mueve).
+      nombre: { y1: (63 - 9 * ne) * sy, y2: 63 * sy, solo: (63 - 4.5 * ne) * sy, tam: 21 * s * ne, max: 90 * sx },
       detalles: { x: 6 * sx, y: 73.5 * sy, paso: 5.2 * sy, tam: 10 * s, max: 46 * sx },
       bandera: caja(6, 88, 16, 12), paisTexto: { x: 25 * sx, y: 96.3 * sy, tam: 10 * s },
       ilustracion: caja(48, 64, 52, 52),
@@ -256,8 +263,9 @@
       pie: { y: 112.8 * sy, tam: 9 * s },
       dorsoLogoIzq: grande ? caja(4, 4.5, 22, 9.5) : caja(4, 3, 22, 10), dorsoLogoDer: grande ? caja(74, 4.5, 22, 9.5) : caja(74, 3, 22, 10),
       vertical: grande ? caja(3, 16, 16, 108) : caja(3, 16, 16, 106),
-      tablaEscala: grande ? 1.25 : 1,
-      tabla: caja(22, 16, 48, 104),
+      tablaEscala: grande ? 1.25 : ancha ? 1.6 : 1,
+      // Con la tabla ancha, termina 2,5 arriba del QR (que va abajo a la derecha).
+      tabla: ancha ? caja(22, 16, 74, (127 - sube) - ladoQr / sy - 2.5 - 16) : caja(22, 16, 48, 104),
       // Con `dorso.horarioCentro`: el horario centrado en lo que queda libre
       // entre el texto de lado y el borde derecho (Eliminatoria JDN de PZ).
       tablaCentro: grande ? caja(22, 17, 75, 107) : linea ? caja(33, 21, 48, 99) : caja(33, 16, 48, 104),
