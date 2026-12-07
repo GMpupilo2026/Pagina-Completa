@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261207012542
+# al-dia-con: 20261207020330
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4175,6 +4175,7 @@ funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  aut
 funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_org_inscritos()  definer  anon=false  auth=true
+funcion  metropolitano_pareo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
