@@ -418,7 +418,8 @@
       if (BORDE_LICENCIA[licenciaDe(x)]) { tr.firstChild.classList.add(...BORDE_LICENCIA[licenciaDe(x)]); tr.dataset.licencia = licenciaDe(x); }
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
-        texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
+        texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs"),
+        ...(x.rol === "jugador" && x.estado === "activa" ? [cambiarTorneos(x)] : [])]);
       // También en colones (pedido del dueño, 5/12/2026): el monto_crc que quedó al inscribirse.
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
         texto(Number(x.monto_usd) && Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) : "", "font-semibold", { colones: "" }),
@@ -447,6 +448,28 @@
       celda(tr, [archivos, ...masComp, gaf]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
+  }
+
+  /* Cambiar los torneos de un jugador (pedido del dueño, 6/12/2026: un jugador
+     inscrito solo en el blitz que también quiere el clásico). La base valida y
+     recalcula el monto (metropolitano_cambiar_torneos); si sube, el pago vuelve a
+     «Por revisar». Ver «Cambiar los torneos de un inscrito». */
+  function cambiarTorneos(x) {
+    return window.MetropolitanoTorneosCambio.armar({
+      persona: x, soloAgregar: false, conMotivo: true, hoy: window.HoraCR.hoy(),
+      guardar: async (torneos, motivo) => {
+        const antes = Number(x.monto_usd) || 0, antesCrc = Number(x.monto_crc) || 0;
+        const { data, error } = await window.sb.rpc("metropolitano_cambiar_torneos", { p_id: x.id, p_torneos: torneos, p_motivo: motivo });
+        if (error) throw new Error("No se pudo cambiar: " + error.message);
+        Object.assign(x, data);
+        const aviso = codigo(x) + ": ahora juega " + x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") + ". "
+          + window.MetropolitanoTorneosCambio.textoDelta(Number(x.monto_usd) - antes, Number(x.monto_crc) - antesCrc)
+          + (x.pago_estado === "por_revisar" && Number(x.monto_usd) > antes ? "; el pago quedó por revisar." : ".");
+        window.Avisos.avisar(aviso);
+        pintar();
+        return aviso;
+      },
+    });
   }
 
   function revision(x) {
