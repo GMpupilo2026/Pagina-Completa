@@ -2460,8 +2460,12 @@ Clubnumber, ClubName, Birthday, Rtg_Nat, Fide_No, Rtg_Int, Title y K**.
   si el pago está al día (sí o no). Ni el documento, ni los contactos, ni la
   fecha entera.
 - **Cada columna**:
-  - **ID_No**: el número de 1 en adelante en el orden de la hoja, como venía
-    en el archivo de muestra (no el carné de la FCA).
+  - **ID_No**: el carné de la FCA (`CARNET` de su lista oficial, por el ID
+    FIDE), como texto para que no pierda los ceros de adelante («0001»). Al
+    principio iba el número de 1 en adelante, como el archivo de muestra; el
+    mismo día el dueño pidió el carné. Sin ID FIDE, o si no está en la lista
+    de la FCA, va vacío, y la página dice cuántos de cada torneo quedaron sin
+    carné.
   - **Name**: el de FIDE si lo tiene, si no «Apellidos, Nombre».
   - **Sex**: «m» o «f», como la lista de la FCA (no la «w» de FIDE del otro
     Excel).
@@ -2471,8 +2475,8 @@ Clubnumber, ClubName, Birthday, Rtg_Nat, Fide_No, Rtg_Int, Title y K**.
     Blitz. La hoja va ordenada por él (a igual Elo, por nombre).
   - **Rtg_Nat y K**: el Elo nacional (`RATING`) y su factor K (`FACTOR_K`) de
     la lista oficial de la FCA, por el ID FIDE. Los da la Edge Function
-    `licencia-fca`, la misma de la licencia: su lector (`lista.ts`) los lee
-    además del carné, y son opcionales (si la FCA quita esas columnas, la
+    `licencia-fca`, la misma de la licencia y del carné: su lector (`lista.ts`)
+    los lee además del carné, y son opcionales (si la FCA quita esas columnas, la
     licencia se sigue leyendo). Sin ID FIDE, o si la FCA no contesta, van
     vacíos, y la página dice cuántos de cada torneo quedaron sin Elo nacional.
 - Es un `.xlsx` (`js/tabla-excel.js`), no el `.xls` viejo de la muestra.
