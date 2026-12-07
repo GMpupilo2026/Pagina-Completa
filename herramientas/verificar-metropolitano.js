@@ -352,7 +352,9 @@ const FILAS_FIDE = [
     const t1 = tarjeta(p, 0);
     igual("arranca con una tarjeta de jugador", [await p.locator("#personas > section").count(), await t1.locator("[data-rol]").inputValue()], [1, "jugador"]);
     // De otro país: primero el ID FIDE, y el nombre sale de FIDE y no se cambia.
-    cierto("de Costa Rica, el buscador de FIDE no se ve: se escribe el nombre", !(await t1.locator("[data-caja-buscar]").isVisible()));
+    // De Costa Rica, el buscador también se ve: quien sabe el ID FIDE lo escribe primero y el nombre se llena solo (7/12/2026).
+    cierto("de Costa Rica, el buscador de FIDE se ve y pide el ID FIDE si lo sabe", await t1.locator("[data-caja-buscar]").isVisible()
+      && /ID FIDE, si lo sabe/.test(await t1.locator("[data-buscar-etiqueta]").textContent()) && !(await t1.locator("[data-ast-buscar]").isVisible()));
     await t1.locator('input[name="p1-origen"][value="fuera"]').check();
     cierto("de otro país se pide primero el ID FIDE", await t1.locator("[data-caja-buscar]").isVisible() && /ID FIDE \(el número\)/.test(await t1.locator("[data-buscar-etiqueta]").textContent()));
     cierto("y ve el viaje (llegada, salida y vuelo), no la provincia", await t1.locator('[data-c="llegada"]').isVisible() && await t1.locator('[data-c="vuelo"]').isVisible() && !(await t1.locator('[data-c="provincia"]').isVisible()));
@@ -386,7 +388,10 @@ const FILAS_FIDE = [
     await t1.locator("[data-blitz]").check();
     cierto("de otro país con ID FIDE, la nacionalidad es la de su federación y no se puede cambiar", (await t1.locator('[data-c="nacionalidad"]').inputValue()) === "Costa Rica"
       && await t1.locator('[data-c="nacionalidad"]').evaluate((x) => x.readOnly) && await t1.locator("[data-nac-bloqueada]").isVisible());
-    await llenar(t1, { documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
+    // Con el ID FIDE elegido no se pide el documento, y se dice por qué (pedido del dueño, 7/12/2026).
+    cierto("con el ID FIDE elegido no se pide el documento, y se dice por qué", !(await t1.locator('[data-c="documento"]').isVisible())
+      && !(await t1.locator('[data-c="documento_tipo"]').isVisible()) && await t1.locator("[data-nota-fide-doc]").isVisible());
+    await llenar(t1, { sexo: "f", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -477,7 +482,7 @@ const FILAS_FIDE = [
       && JSON.stringify(x1.comidas_dias.map((e) => e.dia + " " + e.comida)) === '["2026-12-26 desayuno","2026-12-26 cena","2026-12-28 cena"]' &&x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
       && x1.responsable && x1.responsable.nombre === "Luis Mora" && x1.nombre_fide === "Mora Solis, Ana" && e1.acepta_seguro === true
-      && x1.origen === "fuera" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
+      && x1.origen === "fuera" && x1.documento === "" && x1.documento_tipo === "" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
       && JSON.stringify(x1.acompanantes_detalle) === JSON.stringify([{ nombre: "Luis Mora Rojas", documento: "PA123456", nacimiento: "1975-02-02", parentesco: "Padre" }]), e1);
     cierto("dice el código", /MET-0012/.test(await p.textContent("#listo-texto")));
     cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
@@ -489,13 +494,25 @@ const FILAS_FIDE = [
     igual("sin errores en la página", anotado.errores, []);
     const enviado = x1;
 
+    /* ----- De Costa Rica, el ID FIDE primero: el nombre se llena solo (7/12/2026) ----- */
+    {
+      const sF = await abrir();
+      const tF = tarjeta(sF.p, 0);
+      await tF.locator("[data-buscar]").fill("6400000");
+      await tF.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+      igual("de Costa Rica, con el ID FIDE escrito primero se busca ese número", sF.anotado.buscado.slice(-1)[0], { lista: "fide", q: "6400000" });
+      igual("y el nombre y los apellidos se llenan solos", [await tF.locator('[data-c="nombre"]').inputValue(), await tF.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
+      cierto("y no se le pide el documento", !(await tF.locator('[data-c="documento"]').isVisible()) && await tF.locator("[data-nota-fide-doc]").isVisible());
+      await sF.p.close();
+    }
+
     /* ----- Sin ID FIDE: el A no se puede elegir ----- */
     const s2 = await abrir();
     const u = tarjeta(s2.p, 0);
     await u.locator('[data-c="nombre"]').fill("Zeta");
     await u.locator('[data-c="apellidos"]').fill("Nadie");
-    await u.locator("[data-caja-buscar]").waitFor({ state: "visible", timeout: 8000 });
-    cierto("de Costa Rica, si por el nombre no aparece, sale el buscador de respaldo", /No aparece/.test(await u.locator("[data-buscar-etiqueta]").textContent()));
+    await u.locator("[data-buscar-etiqueta]").filter({ hasText: "No aparece" }).waitFor({ timeout: 8000 }).catch(() => {});
+    cierto("de Costa Rica, si por el nombre no aparece, el buscador lo dice y ofrece buscar por apellido o ID FIDE", /No aparece/.test(await u.locator("[data-buscar-etiqueta]").textContent()));
     await u.locator('[data-c="nombre"]').fill("Ana");
     await u.locator('[data-c="apellidos"]').fill("Mora Solís");
     await u.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
@@ -621,7 +638,7 @@ const FILAS_FIDE = [
       && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
     await gm.locator('[data-c="medio"]').selectOption("");
     igual("la nacionalidad del GM de Guatemala sale de su federación en FIDE", await gm.locator('[data-c="nacionalidad"]').inputValue(), "Guatemala");
-    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", documento_tipo: "pasaporte", documento: "G1234567",
+    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
@@ -681,7 +698,7 @@ const FILAS_FIDE = [
     await im.locator('[data-c="acepta_hospedaje"]').check();
     await im.locator('[data-c="provincia"]').selectOption("Cartago");
     await im.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(im, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await llenar(im, { nacimiento: "1985-05-05", sexo: "m", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
     await im.locator('input[name="p1-clasico"][value="A"]').check();
     await im.locator("[data-foto]").setInputFiles(FOTO);
     await s4.p.check("#acepta-reglamento"); await s4.p.check("#acepta-seguro"); await s4.p.check("#acepta-datos");
@@ -714,15 +731,11 @@ const FILAS_FIDE = [
     await im2.locator('[data-celda="2026-12-26|almuerzo"]').check();
     await im2.locator('[data-c="provincia"]').selectOption("Cartago");
     await im2.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
     await im2.locator('input[name="p1-clasico"][value="A"]').check();
     await im2.locator("[data-foto]").setInputFiles(FOTO);
     await s4b.p.check("#acepta-reglamento"); await s4b.p.check("#acepta-seguro"); await s4b.p.check("#acepta-datos");
     await s4b.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
-    await llenar(im2, { documento: "3-0333-033" });
-    await s4b.p.click("#revisar");
-    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await s4b.p.textContent("#errores-lista")), await s4b.p.textContent("#errores-lista"));
-    await llenar(im2, { documento: "3-0333-0333" });
     await s4b.p.click("#revisar");
     await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
     cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
@@ -1064,6 +1077,10 @@ const FILAS_FIDE = [
     await g.p.click("#revisar");
     cierto("sin las otras señas, la factura no deja seguir y lo dice", /Factura: falta la dirección/.test(await g.p.textContent("#msg")), await g.p.textContent("#msg"));
     await g.p.fill("#fac_senas", "100 m norte del parque");
+    await llenar(d, { documento: "4-0123-045" });
+    await g.p.click("#revisar");
+    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await g.p.textContent("#errores-lista")), await g.p.textContent("#errores-lista"));
+    await llenar(d, { documento: "4-0123-0456" });
     await g.p.click("#revisar");
     await g.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     if (!(await g.p.isVisible("#resumen"))) cierto("el grupo pasa a la revisión", false, await g.p.textContent("#msg"));
@@ -1147,7 +1164,7 @@ const FILAS_FIDE = [
     await it.locator('[data-c="nombre"]').fill("Andrea"); await it.locator('[data-c="apellidos"]').fill("Mora Solis");
     await it.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 }).catch(() => {});
     await ip.waitForFunction(() => /6400099/.test(document.querySelector("[data-estado-nombre]").textContent), null, { timeout: 8000 });
-    await llenar(it, { nacimiento: "1990-07-07", documento: "1-1111-2222", correo: "andrea@ejemplo.com", telefono: "+506 8888 0000", emer_nombre: "Carlos Rojas", emer_telefono: "88887777" });
+    await llenar(it, { nacimiento: "1990-07-07", correo: "andrea@ejemplo.com", telefono: "+506 8888 0000", emer_nombre: "Carlos Rojas", emer_telefono: "88887777" });
     await it.locator("[data-foto]").setInputFiles(FOTO);
     await ip.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     igual("en inglés, nada del paso 1 queda en español", await enEspanol(ip), []);
