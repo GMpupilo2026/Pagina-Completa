@@ -48,8 +48,10 @@ if (r.status !== 0) cierto("se pudo cargar lista.ts", false, r.stderr || r.stdou
 else {
   const x = JSON.parse(r.stdout);
   cierto("ACTIVO «SI» es al día y «NO» no, cada uno con su carné, por ID FIDE",
-    JSON.stringify(x.lista) === JSON.stringify({ "6500170": { activo: true, carnet: "0001" }, "6500374": { activo: false, carnet: "0003" } }), JSON.stringify(x.lista));
+    JSON.stringify(x.lista) === JSON.stringify({ "6500170": { activo: true, carnet: "0001", elo: 2543, k: 10 }, "6500374": { activo: false, carnet: "0003", elo: 2430, k: 10 } }), JSON.stringify(x.lista));
   cierto("quien tiene ID FIDE «0» (solo carné) no entra: sin ID FIDE no se sabe quién es", x.lista && !("0" in x.lista) && Object.keys(x.lista).length === 2);
+  cierto("con cada uno, su Elo nacional (RATING) y su factor K (FACTOR_K), para la lista del pareo", x.lista && x.lista["6500170"].elo === 2543 && x.lista["6500170"].k === 10);
+  cierto("sin las columnas RATING y FACTOR_K la licencia se lee igual, sin elo ni k", x.movida && !("elo" in x.movida["6500170"]) && !("k" in x.movida["6500170"]));
   cierto("con las columnas en otro orden se lee igual (y «si» en minúscula también vale)", JSON.stringify(x.movida) === JSON.stringify({ "6500170": { activo: true, carnet: "0001" } }), JSON.stringify(x.movida));
   cierto("si falta la columna ACTIVO, dice que la lista cambió (null) en vez de contestar cualquier cosa", x.sinActivo === null && x.vacia === null);
   cierto("la fecha de la lista sale del nombre del archivo", x.fecha === "2026-12-01" && x.sinFecha === null, JSON.stringify([x.fecha, x.sinFecha]));

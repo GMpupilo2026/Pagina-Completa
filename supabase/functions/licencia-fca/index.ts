@@ -5,6 +5,9 @@
 // lista oficial (fcacostarica.com/sistema/EloCR_CSV.php, columna ACTIVO), que
 // el navegador no puede leer directo (no manda CORS). Esta función la baja,
 // la guarda en memoria una hora y contesta, por ID FIDE, si está activa.
+// Con cada uno va también su Elo nacional y su factor K (columnas RATING y
+// FACTOR_K de la misma lista), que usa la lista para el pareo del
+// Metropolitano (pedido del dueño, 6/12/2026; ver «La lista para el pareo»).
 //
 // Se manda SOLO una lista de ID FIDE (dato público) y se contesta lo que la
 // Federación ya publica: nada de nombres, documentos ni cuentas, y no se guarda
