@@ -202,8 +202,8 @@
           <div data-fide-radios class="flex flex-wrap gap-4"><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="si" checked> Tiene ID FIDE</label><label class="flex items-center gap-2"><input type="radio" name="${id("fide")}" value="no"> No tiene ID FIDE</label></div>
           <p data-origen-ayuda class="text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3"></p>
           <div data-caja-fide class="space-y-3">
-            <div data-caja-buscar><label for="${id("buscar")}" class="block text-sm font-semibold mb-1"><span data-buscar-etiqueta>Escribe el nombre (apellido primero) o el ID FIDE</span>${AST}</label>
-              <input id="${id("buscar")}" data-campo data-buscar type="search" autocomplete="off" placeholder="Ejemplo: Mora, Ana  —  o  6400000" aria-describedby="${id("buscar-ayuda")}">
+            <div data-caja-buscar><label for="${id("buscar")}" class="block text-sm font-semibold mb-1"><span data-buscar-etiqueta>Escribe el nombre (apellido primero) o el ID FIDE</span><span data-ast-buscar>${AST}</span></label>
+              <input id="${id("buscar")}" data-campo data-buscar type="search" autocomplete="off" placeholder="Ejemplo: 6400000  —  o  Mora, Ana" aria-describedby="${id("buscar-ayuda")}">
               <p id="${id("buscar-ayuda")}" class="text-xs text-brand-500 dark:text-brand-300 mt-1" data-buscar-ayuda>Buscamos en la lista oficial de FIDE mientras escribes. Toca el nombre para elegirlo.</p></div>
             <p data-estado-fide class="text-sm" role="status" aria-live="polite"></p>
             <ul data-resultados class="space-y-2" aria-label="Jugadores encontrados en la lista de FIDE"></ul>
@@ -232,8 +232,8 @@
           <div data-no-simple><label for="${id("sexo")}" class="block text-sm font-semibold mb-1">Sexo${AST}</label><select id="${id("sexo")}" data-campo data-c="sexo"><option value="">Elige…</option><option value="f">Femenino</option><option value="m">Masculino</option></select></div>
           <div data-no-simple data-sin-doc-fide data-igual-oculto><label for="${id("nacionalidad")}" class="block text-sm font-semibold mb-1">Nacionalidad${AST}</label><input id="${id("nacionalidad")}" data-campo data-c="nacionalidad" list="paises" maxlength="60" value="Costa Rica" aria-describedby="${id("nac-fide")}"><p id="${id("nac-fide")}" data-nac-bloqueada class="hidden text-xs font-semibold mt-1">🔒 Es la de su federación en FIDE, como la bandera del gafete: no se puede cambiar.</p></div>
           <div data-caja-pais data-no-simple><label for="${id("pais")}" class="block text-sm font-semibold mb-1">País donde vive${AST}</label><input id="${id("pais")}" data-campo data-c="pais_residencia" list="paises" maxlength="60" value="Costa Rica"></div>
-          <div data-no-simple data-contacto-propio data-sin-doc-fide data-igual-oculto><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
-          <div data-no-parqueo data-contacto-propio data-sin-doc-fide><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
+          <div data-no-simple data-contacto-propio data-sin-doc-fide data-doc-fide data-igual-oculto><label for="${id("doctipo")}" class="block text-sm font-semibold mb-1">Documento de identidad${AST}</label><select id="${id("doctipo")}" data-campo data-c="documento_tipo"><option value="cedula">Cédula de Costa Rica</option><option value="dimex">DIMEX (residente en Costa Rica)</option><option value="pasaporte">Pasaporte</option><option value="otro">Documento de identidad de otro país</option></select></div>
+          <div data-no-parqueo data-contacto-propio data-sin-doc-fide data-doc-fide><label for="${id("doc")}" class="block text-sm font-semibold mb-1"><span data-lbl-doc>Número de documento</span>${AST}</label><input id="${id("doc")}" data-campo data-c="documento" maxlength="30" placeholder="1-2345-0678"></div>
           <div data-contacto-propio data-contacto-opcional><label for="${id("correo")}" class="block text-sm font-semibold mb-1">Correo electrónico<span data-ast-contacto>${AST}</span></label><input id="${id("correo")}" data-campo data-c="correo" type="email" maxlength="120" autocomplete="email" inputmode="email"></div>
           <div data-contacto-propio data-contacto-opcional><label for="${id("tel")}" class="block text-sm font-semibold mb-1">Teléfono o WhatsApp<span data-ast-contacto>${AST}</span></label>
             <div data-caja-tel-pais class="hidden mb-2"><label for="${id("telpais")}" class="block text-xs font-semibold mb-1">Código del país (escribe el país para buscarlo)</label><input id="${id("telpais")}" data-campo data-c="tel_pais" list="codigos-tel" maxlength="60" autocomplete="off" placeholder="Guatemala (+502)"></div>
@@ -252,6 +252,8 @@
         <p data-paso="1" data-nota-extranjero class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Viene de otro país con el grupo: su documento, su correo y su teléfono no se piden. De todo lo suyo responde el delegado.</p>
         <!-- El jugador de un grupo con ID FIDE no da nacionalidad ni documento: lo identifica FIDE (pedido del dueño, 5/12/2026). -->
         <p data-paso="1" data-nota-fide-grupo class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Con el ID FIDE elegido no se piden su nacionalidad ni su documento: FIDE ya identifica a esta persona, y de lo demás responde el delegado.</p>
+        <!-- Con el ID FIDE elegido no se pide el documento, también a quien se inscribe solo (7/12/2026). -->
+        <p data-paso="1" data-nota-fide-doc class="hidden text-sm rounded-xl bg-brand-50 dark:bg-brand-950 p-3">Con el ID FIDE elegido no se pide su documento: FIDE ya identifica a esta persona.</p>
         <p data-paso="1" data-nota-contacto class="hidden text-xs text-brand-500 dark:text-brand-300">En un grupo, el correo y el teléfono de cada integrante son opcionales: la organización le escribe al delegado.</p>
 
         <div data-paso="1" data-caja-responsable class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 space-y-3">
@@ -479,6 +481,10 @@
        demás responde el delegado (pedido del dueño, 5/12/2026). Sin ID FIDE sí se piden: la FCA
        necesita la cédula para tramitárselo. La base acepta lo mismo (interno.metropolitano_persona). */
     const sinDocPorFide = () => esGrupo() && !yo.esDelegado && !esSimple() && yo.rol() === "jugador" && !!yo.elegido && !sinFide();
+    /* Al jugador con su ID FIDE elegido no se le pide el documento, también si se inscribe solo
+       (pedido del dueño, 7/12/2026): el ID lo identifica. Al delegado, sí. La base acepta lo mismo
+       (interno.metropolitano_persona, 20261207012542). */
+    const sinNumeroDoc = () => yo.rol() === "jugador" && !!yo.elegido && !sinFide() && !(esGrupo() && yo.esDelegado);
     // El invitado: ¿se queda en el Estadio Nacional? (null: todavía no responde).
     const titHospRespuesta = () => { const r = el.querySelector('input[name="' + k + '-tit-hosp"]:checked'); return r ? r.value : null; };
     const titHosp = () => esTitulado() && titHospRespuesta() === "si";
@@ -809,11 +815,13 @@
       if (desdeNombre) q("[data-caja-nombre-fide]").classList.remove("hidden");
       if (!r || !r.ok) { est.textContent = (r && r.error) || "No se pudo buscar en FIDE. Revisa la conexión e intenta de nuevo."; return; }
       if (desdeNombre && r.filas.length === 1) { elegir(r.filas[0], true); return; }
-      if (!desdeNombre && deAfuera()) {
+      // Un número es un ID FIDE, también de Costa Rica (7/12/2026): la persona del número exacto, o nadie.
+      if (!desdeNombre && (deAfuera() || /^\d+$/.test(t))) {
         // Un ID es una persona: la del número exacto, o nadie.
         const exacto = r.filas.find((f) => String(f.fideId) === t);
         if (exacto) { elegir(exacto, false); return; }
-        est.textContent = "No hay ningún jugador con el ID FIDE " + t + ". Revisa el número en ratings.fide.com; si no tiene ID FIDE, marca «No tiene ID FIDE».";
+        est.textContent = deAfuera() ? "No hay ningún jugador con el ID FIDE " + t + ". Revisa el número en ratings.fide.com; si no tiene ID FIDE, marca «No tiene ID FIDE»."
+          : "No hay ningún jugador con el ID FIDE " + t + ". Revisa el número en ratings.fide.com, o escribe el nombre y los apellidos abajo.";
         return;
       }
       if (desdeNombre && !r.filas.length) { sinResultadoPorNombre = true; recalcular(); }
@@ -1110,13 +1118,15 @@
         : afuera ? "Viaje, hospedaje y alimentación" : "De dónde viene, hospedaje y alimentación";
       q("[data-origen-ayuda]").textContent = sinFide() ? "" : afuera
         ? "Escribe primero el ID FIDE (el número): el nombre se llena solo, tal como aparece en FIDE, y no se puede cambiar."
-        : "Escribe el nombre y los apellidos abajo, como en la cédula: el ID FIDE se busca y se carga solo.";
+        : "Si sabes el ID FIDE, escríbelo aquí y el nombre se llena solo. Si no, escribe el nombre y los apellidos abajo, como en la cédula: el ID FIDE se busca y se carga solo.";
       q("[data-origen-ayuda]").classList.toggle("hidden", sinFide());
-      // De Costa Rica, el buscador es solo el respaldo: aparece si por el nombre no se encontró.
-      q("[data-caja-buscar]").classList.toggle("hidden", !afuera && !sinResultadoPorNombre);
-      q("[data-buscar-etiqueta]").textContent = afuera ? "ID FIDE (el número)" : "¿No aparece? Búsquelo por el primer apellido o por el ID FIDE";
+      // De Costa Rica, el buscador también se ve desde el principio (7/12/2026): con el ID FIDE se
+      // llenan el nombre y los apellidos; si no lo sabe, se escribe el nombre abajo y no es obligatorio.
+      q("[data-caja-buscar]").classList.remove("hidden");
+      q("[data-ast-buscar]").classList.toggle("hidden", !afuera);
+      q("[data-buscar-etiqueta]").textContent = afuera ? "ID FIDE (el número)" : sinResultadoPorNombre ? "¿No aparece? Búsquelo por el primer apellido o por el ID FIDE" : "ID FIDE, si lo sabe (o el primer apellido)";
       buscarEl.inputMode = afuera ? "numeric" : "text";
-      buscarEl.placeholder = afuera ? "Ejemplo: 3500000" : "Ejemplo: Mora, Ana  —  o  6400000";
+      buscarEl.placeholder = afuera ? "Ejemplo: 3500000" : "Ejemplo: 6400000  —  o  Mora, Ana";
       q("[data-buscar-ayuda]").textContent = afuera ? "Está en el perfil del jugador en ratings.fide.com." : "Buscamos en la lista oficial de FIDE mientras escribes. Toca el nombre para elegirlo.";
       q("[data-sin-fide]").classList.toggle("hidden", !(sinFide() && juega));
       q("[data-fed-cr]").classList.toggle("hidden", selFed.value !== "CRC");
@@ -1158,8 +1168,10 @@
       if (afuera && c("documento_tipo").value === "cedula") c("documento_tipo").value = "pasaporte";
       const sinPropio = sinContactoPropio();
       const porFide = sinDocPorFide();
+      const sinDoc = sinNumeroDoc();
       el.querySelectorAll("[data-contacto-propio], [data-sin-doc-fide]").forEach((x) => x.classList.toggle("hidden",
-        (sinPropio && x.hasAttribute("data-contacto-propio")) || (porFide && x.hasAttribute("data-sin-doc-fide"))));
+        (sinPropio && x.hasAttribute("data-contacto-propio")) || (porFide && x.hasAttribute("data-sin-doc-fide")) || (sinDoc && x.hasAttribute("data-doc-fide"))));
+      q("[data-nota-fide-doc]").classList.toggle("hidden", !sinDoc || porFide || sinPropio);
       q("[data-nota-extranjero]").classList.toggle("hidden", !sinPropio);
       q("[data-nota-fide-grupo]").classList.toggle("hidden", !porFide || sinPropio);
       if (sinPropio) q("[data-nota-contacto]").classList.add("hidden");
@@ -1466,7 +1478,7 @@
       /* Sin documento propio (parqueo, sin contacto propio o con el ID FIDE en un
          grupo) tampoco se revisa su formato: el campo no se ve y el error no se
          podría arreglar. */
-      const pideDoc = rol !== "parqueo" && !sinPropio && !porFide;
+      const pideDoc = rol !== "parqueo" && !sinPropio && !porFide && !sinNumeroDoc();
       if (pideDoc && v("documento").length < 4) falta(c("documento"), "Falta el número de documento.");
       // La cédula de Costa Rica tiene 9 números (1-2345-6789) y el DIMEX, 11 o 12 (pedido del dueño, 28/11/2026).
       else if (pideDoc && !simple && v("documento_tipo") === "cedula" && v("documento").replace(/\D/g, "").length !== 9) falta(c("documento"), "La cédula de Costa Rica tiene 9 números (1-2345-6789).");
@@ -1534,8 +1546,8 @@
         nombre: v("nombre"), apellidos: v("apellidos"), sexo: simple ? null : v("sexo"), nacimiento: nac,
         nacionalidad: simple ? "" : v("nacionalidad"), pais_residencia: simple ? "" : deAfuera() ? v("nacionalidad") : "Costa Rica",
         // Al entrenador y al acompañante solo se les pide el número: cédula de Costa Rica si lo parece, si no pasaporte.
-        documento_tipo: rol === "parqueo" || sinPropio || porFide ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
-        documento: rol === "parqueo" || sinPropio || porFide ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
+        documento_tipo: rol === "parqueo" || sinPropio || porFide || sinNumeroDoc() ? "" : simple ? (/^\d[\d-]{8,11}$/.test(v("documento")) ? "cedula" : "pasaporte") : v("documento_tipo"),
+        documento: rol === "parqueo" || sinPropio || porFide || sinNumeroDoc() ? "" : v("documento"), correo: sinPropio ? "" : v("correo"), telefono: sinPropio ? "" : telefonoCompleto(), club: simple ? "" : v("club"),
         torneos: yo.torneos(),
         responsable: !(e !== null && e < 18) ? null
           : delegado && esGrupoNoDelegado() ? { nombre: [delegado.v("nombre"), delegado.v("apellidos")].filter(Boolean).join(" "), parentesco: "Delegado o encargado del grupo", documento: "", telefono: delegado.v("telefono") }

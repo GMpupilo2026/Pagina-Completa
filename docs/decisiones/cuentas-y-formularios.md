@@ -2009,6 +2009,38 @@ que el club que cambia el delegado cambie en el integrante, «Cambiar para esta
 persona» y «Usar lo mismo», el viaje del grupo de afuera y el botón del correo.
 Se rompieron a propósito el resumen y el seguir al delegado, y saltaron.
 
+#### Sin documento a quien tiene ID FIDE, y el ID FIDE primero (7/12/2026)
+
+Pedido del dueño: «permitir a los nacionales poder inscribir por ID FIDE; si
+lo coloca primero, que se llene el nombre y apellido. No pedir el número de
+documento». Al preguntarle a quién no se le pide el documento, contestó: «a
+quien tiene ID FIDE».
+
+- **El ID FIDE primero, también para Costa Rica.** El buscador
+  (`[data-caja-buscar]`) se ve siempre. Para el de Costa Rica dice «ID FIDE,
+  si lo sabe (o el primer apellido)», sin asterisco (`[data-ast-buscar]` solo
+  sale para el de afuera). Si escribe solo números, `buscar()` busca la
+  coincidencia exacta de ese ID. Al elegirlo, `elegir()` llena el nombre y
+  los apellidos con los de FIDE. Quien no sabe el número sigue como antes:
+  escribe el nombre y los apellidos, y el ID se busca y se carga solo.
+- **Sin documento al jugador con su ID FIDE elegido**, sea que se inscriba
+  solo o en un grupo, si no es el delegado (`sinNumeroDoc()`). Lo
+  identifica FIDE, y un ID no se inscribe dos veces (lo garantiza su índice
+  único). Las cajas del tipo y del número (`[data-doc-fide]`) se esconden, la
+  nota `[data-nota-fide-doc]` dice por qué, y se manda `documento` y
+  `documento_tipo` vacíos. Se sigue pidiendo a quien no tiene ID FIDE (la
+  FCA necesita su cédula para tramitárselo), al delegado, al entrenador, al
+  árbitro y al acompañante.
+- **La base hace lo mismo** (migración `20261207012542`):
+  `interno.metropolitano_persona()` ya no exige el documento al jugador con
+  `fide_id` que no trae `es_delegado`. Se probó en una transacción deshecha:
+  el jugador solo con ID FIDE pasa; al delegado con ID FIDE, a quien no tiene
+  ID FIDE y al entrenador se les sigue pidiendo.
+- El verificador lo prueba: el nacional que escribe 6400000 y se le llenan
+  el nombre y los apellidos, la tarjeta sin documento con la nota, y el envío
+  con el documento vacío. La prueba del formato de la cédula pasó al
+  acompañante, que sigue dando documento.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
