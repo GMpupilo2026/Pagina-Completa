@@ -2554,13 +2554,68 @@ deshacer una devolución cuyo número ya se reusó no pasa.
   las fechas del hospedaje (con las camas vueltas a contar) y de la
   alimentación, la dieta, la foto del gafete, la placa, y se suben otros
   comprobantes, hasta 5 por vez, que se SUMAN a los que ya había (el pago
-  vuelve a «por revisar» y se le vuelve a avisar). Todo o nada. El nombre, el ID FIDE, el torneo y el rol, con la organización.
+  vuelve a «por revisar» y se le vuelve a avisar). Todo o nada. El nombre, el ID FIDE y el rol, con la organización; el torneo, ver «Cambiar los torneos de un inscrito».
 - **Sin el enlace**, se pide con el código MET-… y el correo de quien mandó el
   envío (`metropolitano_pedir_enlace`, con el freno de las solicitudes): la
   respuesta es la misma coincida o no, para no decir qué correos existen, y el
   enlace llega por correo.
 - Hasta el 26 de diciembre, cuando cierra la inscripción (después, el bucket
   ya no recibe archivos). La página va en español.
+
+#### Cambiar los torneos de un inscrito (6/12/2026)
+
+Pedido del dueño: MET-0098, inscrito en grupo solo en el blitz, también
+quería jugar el clásico, y la encargada del grupo no tenía cómo agregarlo:
+«que ella y nosotros podamos hacer modificaciones manuales». Hasta entonces
+el torneo solo se cambiaba con SQL. Migración
+`20261207012926_metropolitano_cambiar_torneos`; el control es uno solo,
+`js/metropolitano-torneos-cambio.js`, para las dos pantallas.
+
+- **Administración** (`metropolitano-inscritos.html`, «Cambiar los torneos»
+  en la columna del rol de cada jugador activo): agrega, quita o cambia de
+  clásico, **con un motivo obligatorio**, también después del cierre
+  (`metropolitano_cambiar_torneos`, solo `soy_admin()`).
+- **Quien mandó la inscripción** («➕ Agregar un torneo» en cada jugador de
+  «Mi inscripción», con el enlace secreto): **solo agrega**, a alguien de su
+  mismo envío, y mientras ese torneo se reciba (los clásicos hasta el 20, el
+  blitz hasta el 26). Quitar un torneo es devolver dinero, y cambiar de
+  clásico también: con la organización (`metropolitano_cambiar_torneos_enlace`).
+- **Las mismas reglas que la inscripción**: un solo clásico, el A con 1900 o
+  más, el B con menos, el U14 nacidos desde 2012. La pantalla apaga lo que no
+  se puede y dice por qué (`MetropolitanoReglas.elegibles` y `.abierto`); para
+  eso `metropolitano_mi_inscripcion()` devuelve ahora el Elo estándar y la
+  fecha de nacimiento de cada jugador. La que decide es la base.
+- **La base recalcula el monto**: lo que se agrega, con las reglas de HOY
+  (el recargo del 17 al 20, el senior, gratis GM, IM y WGM, PayPal con su
+  comisión); lo que se quita, con las del día en que se inscribió y su código
+  de descuento. Con factura, la diferencia lleva su IVA (con la exoneración).
+  **La licencia FCA no cambia**: es una por persona, como al inscribirse. La
+  diferencia en colones va al tipo de cambio del BCCR de ese día.
+- **Si el monto sube, el pago vuelve a «por revisar»** (ese estado no manda
+  correo), y en «Mi inscripción» aparece la caja para subir el comprobante de
+  lo que falta (por SICOP no se pide). Si baja, el monto baja y tesorería
+  decide si se devuelve o queda a favor.
+- **Queda anotado**: en `cobro_a_mano` (quién, cuándo, y «Torneos: Blitz →
+  Blitz + U14 (+$35.00). <motivo>»), que tesorería ya enseña, y en la bitácora
+  de auditoría (`torneos`, `monto_usd`, `monto_crc`, `pago_estado`).
+- **Los precios están escritos tres veces, a la fuerza**: la página, la
+  inscripción (`interno.metropolitano_persona`) y el cambio
+  (`interno.metropolitano_torneos_cambio`), con las mismas líneas.
+  `verificar-metropolitano.js` compara las del cambio con
+  `js/metropolitano-reglas.js` igual que las de la inscripción; se rompió a
+  propósito el precio del A solo en el cambio y saltó.
+- **`metropolitano_mi_inscripcion` se cambió reemplazando un pedazo exacto** de
+  su definición vigente (si no estaba tal cual, la migración se detenía), como
+  `metropolitano_inscribir` en «Los menús de la alimentación».
+
+En la base se probó con MET-0098, en un bloque que se deshizo: el A sin Elo, quitar con el enlace
+y un enlace falso se rechazan; agregar el U14 suma $35,00 (₡15 584), deja el pago por revisar
+y lo anota; sin cuenta de administración no se cambia nada.
+
+`verificar-metropolitano.js` lo prueba en las dos pantallas: lo marcado y lo
+apagado con su porqué, un solo clásico, el motivo obligatorio, lo que se
+manda a cada función, el aviso de cuánto cambió el monto (y el de SICOP, sin
+pedir comprobante) y que después del 20 los clásicos ya no se agregan.
 
 #### ¿Quién viene?
 
