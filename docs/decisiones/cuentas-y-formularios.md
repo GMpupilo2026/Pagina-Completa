@@ -2435,6 +2435,51 @@ propósito el freno de `navigator.webdriver`, y saltó.
   clásicos y el de blitz en el blitz; el sexo con la «w» de FIDE; ordenado por
   Elo. Solo las activas con el pago no rechazado.
 
+#### La lista para el pareo
+
+Pedido del dueño (6/12/2026), con un Excel de muestra: «haz otra página donde
+el de pareo pueda descargar la lista de inscritos, que sea en este formato y
+por torneo». El formato es el de la lista de Elo de la FCA para Swiss-Manager
+(el archivo de muestra es una copia vacía del «Escalafón de Elo nacional en
+línea» de la FCA): una hoja **«EloCR»** con **ID_No, Name, Sex, Fed,
+Clubnumber, ClubName, Birthday, Rtg_Nat, Fide_No, Rtg_Int, Title y K**.
+
+- **`metropolitano-pareo.html`** (`js/metropolitano-pareo.js`): un Excel por
+  torneo (A, B, U14 y Blitz) con su botón, la cuenta de jugadores, cuántos
+  tienen el pago sin verificar y la lista para mirarla antes de bajarla. La
+  casilla «Solo los que tienen el pago verificado» deja fuera los que no.
+- **Quién entra**: administración y el equipo organizador
+  (`interno.metropolitano_en_equipo()`), como la guarda y el portón: quien
+  hace el pareo no tiene por qué administrar el sitio. Se le agrega al equipo
+  desde la organización del Metropolitano.
+- **Lo que ve el equipo** sale de `metropolitano_pareo_lista()` (migración
+  `metropolitano_pareo_lista`), no de la tabla: de cada jugador con la
+  inscripción activa y el pago no rechazado, el código, el nombre (y el de
+  FIDE), el sexo, el **año** de nacimiento, la federación, el ID FIDE, el
+  título, el Elo estándar y el de blitz, la delegación o el club, los torneos y
+  si el pago está al día (sí o no). Ni el documento, ni los contactos, ni la
+  fecha entera.
+- **Cada columna**:
+  - **ID_No**: el número de 1 en adelante en el orden de la hoja, como venía
+    en el archivo de muestra (no el carné de la FCA).
+  - **Name**: el de FIDE si lo tiene, si no «Apellidos, Nombre».
+  - **Sex**: «m» o «f», como la lista de la FCA (no la «w» de FIDE del otro
+    Excel).
+  - **Birthday**: el año, como la lista de la FCA.
+  - **ClubName**: la delegación o el club; **Clubnumber**, vacío.
+  - **Rtg_Int**: el Elo FIDE estándar en los clásicos y el de blitz en el
+    Blitz. La hoja va ordenada por él (a igual Elo, por nombre).
+  - **Rtg_Nat y K**: el Elo nacional (`RATING`) y su factor K (`FACTOR_K`) de
+    la lista oficial de la FCA, por el ID FIDE. Los da la Edge Function
+    `licencia-fca`, la misma de la licencia: su lector (`lista.ts`) los lee
+    además del carné, y son opcionales (si la FCA quita esas columnas, la
+    licencia se sigue leyendo). Sin ID FIDE, o si la FCA no contesta, van
+    vacíos, y la página dice cuántos de cada torneo quedaron sin Elo nacional.
+- Es un `.xlsx` (`js/tabla-excel.js`), no el `.xls` viejo de la muestra.
+- Lo prueba `verificar-metropolitano-pareo.js` (el candado, la lista que sale
+  de la función y no de la tabla, las columnas y el orden de cada hoja, el
+  Elo nacional de la FCA y la casilla del pago).
+
 #### La acreditación
 
 - `metropolitano-acreditacion.html` (solo administración, en el celular de la
