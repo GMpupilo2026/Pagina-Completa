@@ -1665,7 +1665,10 @@ const FILAS_FIDE = [
     // Agregar un torneo con el enlace (pedido del dueño, 6/12/2026): el jugador del grupo
     // inscrito solo en el blitz (nacido en 2014, sin Elo) que también quiere el clásico.
     {
-      const mt = await ctx.newPage();
+      // Su propio contexto: el reloj fijo de Playwright vale para TODO el contexto, y en
+      // `ctx` dejaba la acreditación de abajo en otro día (sin «(hoy)» ni botón de entrada).
+      const ctxT = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+      const mt = await ctxT.newPage();
       const mtErr = []; mt.on("pageerror", (e) => mtErr.push(e.message));
       await mt.clock.setFixedTime(new Date("2026-12-07T10:00:00-06:00"));
       const SAM = { id: "33333333-3333-3333-3333-333333333333", codigo: "MET-0098", nombre: "Samuel", apellidos: "Martinez Arce", rol: "jugador", es_delegado: false, sexo: "m",
@@ -1694,7 +1697,7 @@ const FILAS_FIDE = [
         /Samuel Martinez Arce ahora juega Metropolitano Blitz \+ Metropolitano U14\. Se suman \$35\.00 \(₡15\s584\) a lo que hay que pagar: la organización revisa el pago otra vez\.$/.test(await mt.textContent("#msg")), await mt.textContent("#msg"));
       cierto("la tarjeta queda con los dos torneos", /Metropolitano Blitz \+ Metropolitano U14/.test(await mt.locator("#personas header").first().textContent()));
       // Ya cerrados los clásicos (el 21), solo queda el blitz: el U14 se apaga con el porqué.
-      const mc2 = await ctx.newPage();
+      const mc2 = await ctxT.newPage();
       await mc2.clock.setFixedTime(new Date("2026-12-21T10:00:00-06:00"));
       await mc2.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(grupo) }));
       await mc2.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
@@ -1703,7 +1706,7 @@ const FILAS_FIDE = [
       cierto("y lo dice", /cerró el 20 de diciembre/.test(await mc2.textContent("[data-torneos-cambio]")));
       await mc2.close();
       igual("sin errores al agregar un torneo", mtErr, []);
-      await mt.close();
+      await mt.close(); await ctxT.close();
     }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
