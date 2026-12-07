@@ -2536,7 +2536,7 @@ Pedido del dueño: MET-0098, inscrito en grupo solo en el blitz, también
 quería jugar el clásico, y la encargada del grupo no tenía cómo agregarlo:
 «que ella y nosotros podamos hacer modificaciones manuales». Hasta entonces
 el torneo solo se cambiaba con SQL. Migración
-`20261207010404_metropolitano_cambiar_torneos`; el control es uno solo,
+`20261207012926_metropolitano_cambiar_torneos`; el control es uno solo,
 `js/metropolitano-torneos-cambio.js`, para las dos pantallas.
 
 - **Administración** (`metropolitano-inscritos.html`, «Cambiar los torneos»
@@ -2575,6 +2575,10 @@ el torneo solo se cambiaba con SQL. Migración
 - **`metropolitano_mi_inscripcion` se cambió reemplazando un pedazo exacto** de
   su definición vigente (si no estaba tal cual, la migración se detenía), como
   `metropolitano_inscribir` en «Los menús de la alimentación».
+
+En la base se probó con MET-0098, en un bloque que se deshizo: el A sin Elo, quitar con el enlace
+y un enlace falso se rechazan; agregar el U14 suma $35,00 (₡15 584), deja el pago por revisar
+y lo anota; sin cuenta de administración no se cambia nada.
 
 `verificar-metropolitano.js` lo prueba en las dos pantallas: lo marcado y lo
 apagado con su porqué, un solo clásico, el motivo obligatorio, lo que se
