@@ -2435,7 +2435,32 @@ propósito el freno de `navigator.webdriver`, y saltó.
   clásicos y el de blitz en el blitz; el sexo con la «w» de FIDE; ordenado por
   Elo. Solo las activas con el pago no rechazado.
 
-#### La lista para el pareo
+#### Pasar de una página del Metropolitano a otra
+
+Pedido del dueño (6/12/2026), sobre los botones de arriba de la lista de
+inscritos: «que desde cualquiera de esas se pueda pasar a otra». Antes cada
+página enlazaba a unas pocas, a mano, y no siempre de vuelta.
+
+- **Una barra común, `js/metropolitano-paginas.js`**, la única copia de la
+  lista: Inscritos, Acreditación, Tesorería, Guarda de dispositivos, Acceso
+  vehicular, Albergue, Inscritos para el pareo y Organización. Cada una de esas
+  ocho páginas solo carga el script (en el `<head>`, con `defer`); la barra se
+  pone al principio de `<main>`, debajo de las migas.
+- La página de hoy va marcada (`aria-current="page"`), sin enlace. Usa los
+  botones `.metro-boton` del Metropolitano: azul marino en claro y, en oscuro,
+  dorado (`#1d134d` sobre `#f0b429`, 9,0:1), porque el azul marino no se
+  distinguía del fondo.
+- **Se ve aunque la página diga que no tienes permiso**: así quien es del
+  equipo y no administra puede ir a la que sí le toca. Qué ve cada uno lo sigue
+  decidiendo la base.
+- Reemplaza la fila de botones de la lista de inscritos y los enlaces de la
+  franja de la organización. Una página nueva de la organización va en
+  `PAGINAS` del script y lo carga; `verificar-metropolitano-paginas.js`
+  comprueba que la lista y las páginas que lo cargan coincidan, y que en cada
+  una salga la barra con la de hoy marcada.
+- No van las páginas públicas (la del torneo, «Mi inscripción», la
+  alimentación) ni la vista de solo lectura para la federación.
+
 
 Pedido del dueño (6/12/2026), con un Excel de muestra: «haz otra página donde
 el de pareo pueda descargar la lista de inscritos, que sea en este formato y
