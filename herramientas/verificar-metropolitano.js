@@ -225,6 +225,30 @@ if (ultimaPersona && ultimaInscribir) {
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
+  // Cambiar los torneos de un inscrito (desde el 6/12/2026) cobra con las mismas líneas: una tercera copia, también comparada.
+  {
+    const ultimaCambio = definida(/create or replace function interno\.metropolitano_torneos_cambio/);
+    cierto("hay una migración que define interno.metropolitano_torneos_cambio()", !!ultimaCambio);
+    if (ultimaCambio) {
+      const sqlC = fs.readFileSync(path.join(MIG, ultimaCambio), "utf8");
+      const cambio = sqlC.slice(sqlC.indexOf("create or replace function interno.metropolitano_torneos_cambio"), sqlC.indexOf("create or replace function public.metropolitano_cambiar_torneos("));
+      const igualQue = (n, re) => cierto("cambiar los torneos: " + n, re.test(cambio), ultimaCambio);
+      for (const [k, T] of Object.entries(R.TORNEOS)) {
+        igualQue(`${T.nombre}: ${T.paypal} por PayPal y ${T.usd} por lo demás`,
+          new RegExp(`when '${k}' then case when v_metodo = 'paypal' then ${T.paypal.toFixed(2).replace(/\.?0+$/, "")} else ${T.usd} end`));
+      }
+      igualQue("el mismo recargo, en las mismas fechas", new RegExp(`v_recargo := hoy > date '${R.CIERRE_REGULAR}' and hoy <= date '${R.CIERRE_CLASICOS}'`));
+      igualQue(`el recargo es del ${R.RECARGO * 100} %`, new RegExp(`v_monto \\* ${(1 + R.RECARGO).toFixed(2)}`));
+      igualQue(`el descuento senior es del ${R.DESCUENTO_SENIOR * 100} %`, new RegExp(`v_monto \\* ${(1 - R.DESCUENTO_SENIOR).toFixed(2)}`));
+      igualQue("senior contado por año", new RegExp(`v_senior := (coalesce\\()?${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
+      igualQue(`el A pide ${R.ELO_A}`, new RegExp(`v_clasico = 'A' and \\(v_elo is null or v_elo < ${R.ELO_A}\\)`));
+      igualQue(`el U14 es desde ${R.NACIDOS_U14_DESDE}`, new RegExp(`v_clasico = 'U14' and extract\\(year from v_nac\\) < ${R.NACIDOS_U14_DESDE}`));
+      igualQue("con el enlace, los clásicos cierran el mismo día", new RegExp(`v_clasico = any \\(v_mas\\) and hoy > date '${R.CIERRE_CLASICOS}'`));
+      igualQue("con el enlace, el blitz cierra el mismo día", new RegExp(`'BLITZ' = any \\(v_mas\\) and hoy > date '${R.CIERRE_BLITZ}'`));
+      igualQue("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
+      igualQue("con el enlace solo se agrega", /if p_enlace then\s+if cardinality\(v_menos\) > 0 then\s+raise exception/);
+    }
+  }
   tiene(`el tipo de cambio es ₡${R.TIPO_CAMBIO}`, new RegExp(`round\\(v_total \\* ${R.TIPO_CAMBIO}\\)`), inscribir);
   // Los roles: los de la migración más nueva que los cambia (desde «Solo el parqueo», con un reemplazo de texto).
   {
@@ -1638,6 +1662,49 @@ const FILAS_FIDE = [
         && (await mg.textContent("#agregados-lista")) === "MET-0040 — Nora Tarde (Jugadora, pago por revisar)", await mg.textContent("#agregados-lista"));
       await mg.close();
     }
+    // Agregar un torneo con el enlace (pedido del dueño, 6/12/2026): el jugador del grupo
+    // inscrito solo en el blitz (nacido en 2014, sin Elo) que también quiere el clásico.
+    {
+      const mt = await ctx.newPage();
+      const mtErr = []; mt.on("pageerror", (e) => mtErr.push(e.message));
+      await mt.clock.setFixedTime(new Date("2026-12-07T10:00:00-06:00"));
+      const SAM = { id: "33333333-3333-3333-3333-333333333333", codigo: "MET-0098", nombre: "Samuel", apellidos: "Martinez Arce", rol: "jugador", es_delegado: false, sexo: "m",
+        torneos: ["BLITZ"], elo_estandar: null, nacimiento: "2014-05-25", estado: "activa", correo: null, telefono: null, emergencia: { nombre: "Delegada", telefono: "88887777" },
+        origen: "cr", titulado: false, viaje: null, hospedaje: false, acompanantes: 0, comidas: [], dieta: null, parqueo: false, monto_usd: 23.23, pago_estado: "verificado" };
+      const grupo = { ok: true, grupo: true, delegacion: "ADAPZ", puede_corregir: true, comprobantes: 0, pago: { estado: "verificado", metodo: "sicop", total: 23.23 }, personas: [SAM] };
+      let agregado = null;
+      await mt.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(grupo) }));
+      await mt.route("**/rest/v1/rpc/metropolitano_cambiar_torneos_enlace", (r) => { agregado = JSON.parse(r.request().postData());
+        const nuevo = JSON.parse(JSON.stringify(grupo)); nuevo.personas[0].torneos = ["BLITZ", "U14"]; nuevo.personas[0].pago_estado = "por_revisar"; nuevo.pago = { estado: "por_revisar", metodo: "sicop", total: 58.23 };
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign(nuevo, { cambio: { ok: true, torneos: ["BLITZ", "U14"], delta_usd: 35, delta_crc: 15584 } })) }); });
+      await mt.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mt.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      const ag = mt.locator("[data-torneos-cambio]");
+      cierto("el jugador trae «➕ Agregar un torneo»", (await ag.count()) === 1 && /Agregar un torneo/.test(await ag.locator("summary").textContent()));
+      await ag.locator("summary").click();
+      const ver = async () => ag.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.checked ? "✓" : "") + (c.disabled ? "×" : "")));
+      igual("puede el B y el U14; el A no (sin Elo) y el blitz ya lo tiene", await ver(), ["A×", "B", "U14", "BLITZ✓×"]);
+      cierto("y dice por qué", /no tienes Elo FIDE/.test(await ag.textContent()) && /Ya está inscrito/.test(await ag.textContent()));
+      await ag.locator('[data-torneo="U14"]').check();
+      await ag.locator("[data-guardar-torneos]").click();
+      await mt.waitForFunction(() => /ahora juega/.test(document.getElementById("msg").textContent), null, { timeout: 8000 });
+      cierto("manda el enlace, la persona y los torneos a metropolitano_cambiar_torneos_enlace", agregado && agregado.p_token === TOK && agregado.p_id === SAM.id
+        && JSON.stringify(agregado.p_torneos.slice().sort()) === '["BLITZ","U14"]', JSON.stringify(agregado));
+      cierto("dice cuánto se suma y que el pago se revisa otra vez (por SICOP, sin pedir comprobante)",
+        /Samuel Martinez Arce ahora juega Metropolitano Blitz \+ Metropolitano U14\. Se suman \$35\.00 \(₡15\s584\) a lo que hay que pagar: la organización revisa el pago otra vez\.$/.test(await mt.textContent("#msg")), await mt.textContent("#msg"));
+      cierto("la tarjeta queda con los dos torneos", /Metropolitano Blitz \+ Metropolitano U14/.test(await mt.locator("#personas header").first().textContent()));
+      // Ya cerrados los clásicos (el 21), solo queda el blitz: el U14 se apaga con el porqué.
+      const mc2 = await ctx.newPage();
+      await mc2.clock.setFixedTime(new Date("2026-12-21T10:00:00-06:00"));
+      await mc2.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(grupo) }));
+      await mc2.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mc2.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      igual("después del 20, los clásicos no se pueden agregar", await mc2.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.disabled ? "×" : ""))), ["A×", "B×", "U14×", "BLITZ×"]);
+      cierto("y lo dice", /cerró el 20 de diciembre/.test(await mc2.textContent("[data-torneos-cambio]")));
+      await mc2.close();
+      igual("sin errores al agregar un torneo", mtErr, []);
+      await mt.close();
+    }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
     cierto("al corregir, la foto también se puede tomar con la cámara", await mi.isVisible("[data-tomar-foto]") && await mi.evaluate(() => !!window.CamaraFoto));
@@ -2215,6 +2282,33 @@ const FILAS_FIDE = [
       /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
       && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
     igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
+    // Cambiar los torneos (pedido del dueño, 6/12/2026): Ana (1950, nacida en 2013) juega A + Blitz y pasa al U14.
+    {
+      let cambio = null;
+      await a.route("**/rest/v1/rpc/metropolitano_cambiar_torneos", (r) => { cambio = JSON.parse(r.request().postData());
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { torneos: ["BLITZ", "U14"], clasico: "U14", monto_usd: 47, monto_crc: 21620 })) }); });
+      const ct = a.locator("#filas [data-torneos-cambio]").first();
+      cierto("el jugador activo trae «Cambiar los torneos», cerrado", (await a.locator("#filas [data-torneos-cambio]").count()) === 1 && !(await ct.evaluate((d) => d.open)));
+      await ct.locator("summary").click();
+      const ver = async () => ct.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.checked ? "✓" : "") + (c.disabled ? "×" : "")));
+      igual("marca lo que juega y apaga lo que no puede (el B, con 1950)", await ver(), ["A✓", "B×", "U14", "BLITZ✓"]);
+      cierto("y dice por qué no puede", /Es para menos de 1900 de Elo FIDE estándar; tienes 1950/.test(await ct.textContent()));
+      await ct.locator('[data-torneo="U14"]').check();
+      igual("un solo clásico: marcar el U14 desmarca el A", await ver(), ["A", "B×", "U14✓", "BLITZ✓"]);
+      await ct.locator("[data-guardar-torneos]").click();
+      cierto("sin motivo no se guarda", /Escribe por qué/.test(await ct.locator("[data-torneos-msg]").textContent()) && cambio === null);
+      await ct.locator('input[id$="-motivo"]').fill("Lo pidió el delegado por WhatsApp");
+      await ct.locator("[data-guardar-torneos]").click();
+      await a.waitForFunction(() => /ahora juega/.test(document.body.textContent), null, { timeout: 8000 });
+      cierto("guardar manda los torneos nuevos y el motivo a metropolitano_cambiar_torneos", cambio && cambio.p_id === fila.id
+        && JSON.stringify(cambio.p_torneos.slice().sort()) === '["BLITZ","U14"]' && cambio.p_motivo === "Lo pidió el delegado por WhatsApp", JSON.stringify(cambio));
+      cierto("y avisa cuánto cambió el monto, con la fila al día", /MET-0012: ahora juega Metropolitano Blitz \+ Metropolitano U14\. El monto baja \$40\.00 \(₡18\s400\)/.test(await a.textContent("body"))
+        && /Blitz \+ U14/.test(await a.textContent("#filas")), (await a.textContent("body")).match(/MET-0012: ahora juega[^.]*\.[^.]*\./));
+      await a.unroute("**/rest/v1/rpc/metropolitano_cambiar_torneos");
+      // La fila quedó cambiada: se vuelve a leer la de siempre para lo que sigue.
+      await a.reload();
+      await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
+    }
     // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
     // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
     const medirLicencia = () => a.evaluate(() => {
