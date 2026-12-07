@@ -13,8 +13,9 @@
  * no rechazado; la casilla deja solo los que tienen el pago al día.
  *
  * De dónde sale cada columna:
- *   - ID_No: el número de 1 en adelante, en el orden de la hoja (por Elo, como
- *     el archivo de muestra).
+ *   - ID_No: el carné de la FCA, de su lista oficial por el ID FIDE (pedido
+ *     del dueño, 6/12/2026), como texto para que no pierda los ceros de
+ *     adelante («0001»). Sin ID FIDE o fuera de la lista de la FCA, vacío.
  *   - Name: el de FIDE si lo tiene, si no «Apellidos, Nombre».
  *   - Sex: «m» o «f», como la lista de la FCA.
  *   - Fed, Fide_No, Title: los de la inscripción. ClubName: la delegación o el
@@ -22,8 +23,8 @@
  *   - Birthday: el año, como la lista de la FCA (la base no da la fecha entera).
  *   - Rtg_Int: el Elo FIDE estándar en los clásicos y el de blitz en el blitz.
  *   - Rtg_Nat y K: el Elo nacional y su factor K de la lista oficial de la FCA
- *     (Edge Function licencia-fca, por ID FIDE). Sin ID FIDE, o si la FCA no
- *     contesta, van vacíos y la página lo dice.
+ *     (Edge Function licencia-fca, por ID FIDE), la misma del carné. Sin ID
+ *     FIDE, o si la FCA no contesta, van vacíos y la página lo dice.
  *
  * Ver «La lista para el pareo» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -36,7 +37,7 @@
   const idFide = (x) => String(x.fide_id || "").replace(/\D+/g, "").replace(/^0+/, "");
 
   let filas = [];          // los jugadores que da la base
-  let fca = {};            // ID FIDE → { elo, k } de la lista de la FCA
+  let fca = {};            // ID FIDE → { carnet, elo, k } de la lista de la FCA
   let fcaEstado = "";      // lo que se dice de la lista de la FCA
 
   async function cargar() {
@@ -58,12 +59,12 @@
     const r = await window.PareoEloNacional.licencias(ids);
     if (!r.ok) {
       fca = {};
-      fcaEstado = "La lista de la FCA no contestó: el Elo nacional (Rtg_Nat) y el K van vacíos. Vuelve a cargar la página más tarde.";
+      fcaEstado = "La lista de la FCA no contestó: el carné (ID_No), el Elo nacional (Rtg_Nat) y el K van vacíos. Vuelve a cargar la página más tarde.";
       return;
     }
     fca = r.licencias || {};
     const fecha = r.fecha ? window.HoraCR.fecha(r.fecha, { day: "numeric", month: "long", year: "numeric" }) : "";
-    fcaEstado = "El Elo nacional (Rtg_Nat) y el K salen de la lista oficial de la FCA" + (fecha ? " del " + fecha : "") + ", por el ID FIDE.";
+    fcaEstado = "El carné (ID_No), el Elo nacional (Rtg_Nat) y el K salen de la lista oficial de la FCA" + (fecha ? " del " + fecha : "") + ", por el ID FIDE.";
   }
 
   // Los jugadores de un torneo, en el orden de la hoja: por Elo, y a igual Elo por nombre.
@@ -75,10 +76,10 @@
       .sort((a, b) => (Number(b.elo) || 0) - (Number(a.elo) || 0) || String(a.nombreHoja).localeCompare(String(b.nombreHoja), "es"));
   }
 
-  // Una fila de la hoja, en el orden de COLUMNAS.
-  function filaHoja(x, i) {
+  // Una fila de la hoja, en el orden de COLUMNAS. El carné va como texto («0001»).
+  function filaHoja(x) {
     const n = fca[idFide(x)] || {};
-    return [i + 1, x.nombreHoja, x.sexo === "f" ? "f" : "m", x.federacion || (x.origen === "cr" ? "CRC" : ""), "", x.delegacion || x.club || "",
+    return [n.carnet ? { texto: n.carnet } : "", x.nombreHoja, x.sexo === "f" ? "f" : "m", x.federacion || (x.origen === "cr" ? "CRC" : ""), "", x.delegacion || x.club || "",
       x.nacimiento_anio || "", n.elo || "", idFide(x) || "", x.elo || "", x.titulo || "", n.k || ""];
   }
 
@@ -96,6 +97,7 @@
     const caja = $("torneos"); caja.textContent = "";
     Object.keys(R.TORNEOS).forEach((t) => {
       const T = R.TORNEOS[t], l = jugadoresDe(t), pendientes = l.filter((x) => x.pago_al_dia !== true).length;
+      const sinCarne = l.filter((x) => !(fca[idFide(x)] || {}).carnet).length;
       const sinNacional = l.filter((x) => !(fca[idFide(x)] || {}).elo).length;
       const sec = document.createElement("section");
       sec.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4";
@@ -104,7 +106,7 @@
       const izq = document.createElement("div");
       const h = document.createElement("h2"); h.id = "t-" + t; h.className = "font-serif text-2xl font-bold text-brand-800 dark:text-white"; h.textContent = T.nombre;
       const p = document.createElement("p"); p.className = "text-sm text-brand-600 dark:text-brand-300";
-      p.textContent = l.length + (l.length === 1 ? " jugador" : " jugadores") + (pendientes ? " · " + pendientes + " con el pago sin verificar" : "") + (l.length && sinNacional ? " · " + sinNacional + " sin Elo nacional" : "");
+      p.textContent = l.length + (l.length === 1 ? " jugador" : " jugadores") + (pendientes ? " · " + pendientes + " con el pago sin verificar" : "") + (l.length && sinCarne ? " · " + sinCarne + " sin carné de la FCA" : "") + (l.length && sinNacional ? " · " + sinNacional + " sin Elo nacional" : "");
       izq.append(h, p);
       const b = document.createElement("button"); b.type = "button"; b.dataset.bajar = t; b.disabled = !l.length;
       b.className = "bg-brand-800 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
@@ -121,12 +123,12 @@
         const tabla = document.createElement("table"); tabla.className = "w-full text-sm text-left";
         const cap = document.createElement("caption"); cap.className = "sr-only"; cap.textContent = "Inscritos en " + T.nombre; tabla.append(cap);
         const thead = document.createElement("thead"), trh = document.createElement("tr"); trh.className = "border-b border-brand-200 dark:border-brand-700";
-        ["No.", "Nombre", "Sexo", "Fed", "Club o delegación", "Año", "Elo nac.", "ID FIDE", "Elo FIDE", "Título", "K", "Código", "Pago"].forEach((c) => celda(trh, c, "font-semibold whitespace-nowrap", true));
+        ["Carné", "Nombre", "Sexo", "Fed", "Club o delegación", "Año", "Elo nac.", "ID FIDE", "Elo FIDE", "Título", "K", "Código", "Pago"].forEach((c) => celda(trh, c, "font-semibold whitespace-nowrap", true));
         thead.append(trh); tabla.append(thead);
         const tbody = document.createElement("tbody");
-        l.forEach((x, i) => {
+        l.forEach((x) => {
           const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800";
-          filaHoja(x, i).forEach((v, j) => { if (j !== 4) celda(tr, String(v), j === 1 || j === 5 ? "" : "whitespace-nowrap"); });
+          filaHoja(x).forEach((v, j) => { if (j !== 4) celda(tr, String(v && v.texto !== undefined ? v.texto : v), j === 1 || j === 5 ? "" : "whitespace-nowrap"); });
           celda(tr, codigo(x), "whitespace-nowrap");
           celda(tr, x.pago_al_dia === true ? "Al día" : "Sin verificar", "whitespace-nowrap " + (x.pago_al_dia === true ? "" : "font-semibold"));
           tbody.append(tr);

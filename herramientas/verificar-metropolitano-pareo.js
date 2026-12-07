@@ -8,8 +8,9 @@
  *   - la lista sale de metropolitano_pareo_lista, sin leer la tabla de
  *     inscripciones;
  *   - un botón por torneo con su cuenta, y el Excel de cada uno: la hoja
- *     «EloCR» con las columnas de la lista de Elo de la FCA, en su orden; el
- *     ID_No de 1 en adelante, ordenado por Elo; el nombre de FIDE si lo tiene;
+ *     «EloCR» con las columnas de la lista de Elo de la FCA, en su orden; en
+ *     ID_No el carné de la FCA como texto (vacío sin él); ordenado por Elo; el
+ *     nombre de FIDE si lo tiene;
  *     «m»/«f»; el año; la delegación o el club; el Elo nacional y el K de la
  *     FCA por el ID FIDE (vacíos sin ID FIDE); el Elo de blitz en el Blitz;
  *   - la casilla «Solo los que tienen el pago verificado» deja fuera los otros;
@@ -80,7 +81,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     const botones = await p.$$eval("[data-bajar]", (bs) => bs.map((b) => b.dataset.bajar + ":" + b.textContent.trim()));
     igual("un botón por torneo", botones.map((b) => b.split(":")[0]), ["A", "B", "U14", "BLITZ"]);
     const textoB = (await p.textContent("#t-B")) + " " + (await p.locator("section", { has: p.locator("#t-B") }).textContent());
-    cierto("el B: 2 jugadores, 1 con el pago sin verificar, 1 sin Elo nacional", /2 jugadores · 1 con el pago sin verificar · 1 sin Elo nacional/.test(textoB), textoB);
+    cierto("el B: 2 jugadores, 1 con el pago sin verificar, 1 sin carné y 1 sin Elo nacional", /2 jugadores · 1 con el pago sin verificar · 1 sin carné de la FCA · 1 sin Elo nacional/.test(textoB), textoB);
     cierto("lo escrito por la gente va como texto", /Rojas <b>Vega<\/b>/.test(await p.textContent("#torneos")) && (await p.locator("#torneos b").count()) === 0);
 
     // El Excel: se atrapa lo que se manda a TablaExcel.bajar.
@@ -91,13 +92,14 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     cierto("cada uno con una sola hoja «EloCR» y las columnas de la lista de la FCA, en su orden",
       bajados.every((b) => b.hojas.length === 1 && b.hojas[0].nombre === "EloCR" && JSON.stringify(b.hojas[0].filas[0]) === JSON.stringify(COLUMNAS)));
     const hoja = (t) => bajados[["A", "B", "U14", "BLITZ"].indexOf(t)].hojas[0].filas.slice(1);
-    igual("el A: nombre de FIDE, «f», el año, la delegación, el Elo nacional y el K de la FCA, el título",
-      hoja("A"), [[1, "Mora Solis, Ana", "f", "CRC", "", "Escazú", 2001, 2100, "6500170", 2010, "WFM", 10]]);
+    igual("el A: el carné de la FCA como texto, nombre de FIDE, «f», el año, la delegación, el Elo nacional y el K de la FCA, el título",
+      hoja("A"), [[{ texto: "0001" }, "Mora Solis, Ana", "f", "CRC", "", "Escazú", 2001, 2100, "6500170", 2010, "WFM", 10]]);
     igual("el B: ordenado por Elo y, a igual Elo, por nombre; sin Elo nacional quien la FCA no tiene; la federación de afuera",
-      hoja("B"), [[1, "Arias, Juan", "m", "GUA", "", "", 1990, "", "6544126", 1700, "", ""], [2, "Rojas <b>Vega</b>, Luis", "m", "CRC", "", "Club Heredia", 1990, 1750, "6500374", 1700, "", 20]]);
+      hoja("B"), [["", "Arias, Juan", "m", "GUA", "", "", 1990, "", "6544126", 1700, "", ""], [{ texto: "0003" }, "Rojas <b>Vega</b>, Luis", "m", "CRC", "", "Club Heredia", 1990, 1750, "6500374", 1700, "", 20]]);
     igual("el U14: sin ID FIDE ni Elo, todo vacío menos lo que hay (la delegación antes que el club)",
-      hoja("U14"), [[1, "Cruz, Eva", "f", "CRC", "", "Pérez Zeledón", 2013, "", "", "", "", ""]]);
-    igual("el Blitz: con el Elo de blitz, ordenado por él", hoja("BLITZ").map((f) => [f[0], f[1], f[9]]), [[1, "Mora Solis, Ana", 1950], [2, "Rojas <b>Vega</b>, Luis", 1800]]);
+      hoja("U14"), [["", "Cruz, Eva", "f", "CRC", "", "Pérez Zeledón", 2013, "", "", "", "", ""]]);
+    igual("el Blitz: con el Elo de blitz, ordenado por él", hoja("BLITZ").map((f) => [f[1], f[9]]), [["Mora Solis, Ana", 1950], ["Rojas <b>Vega</b>, Luis", 1800]]);
+    cierto("en la lista de la pantalla, el carné con sus ceros", /Carné[\s\S]*0003/.test(await p.locator("section", { has: p.locator("#t-B") }).textContent()));
 
     // Solo con el pago verificado.
     await p.check("#solo-al-dia");
@@ -124,7 +126,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     await q.evaluate(() => { window.__bajados = []; window.TablaExcel.bajar = (nombre, hojas) => window.__bajados.push({ nombre, hojas }); });
     await q.click('[data-bajar="A"]');
     const a2 = await q.evaluate(() => window.__bajados[0].hojas[0].filas[1]);
-    cierto("la página lo dice, y el Excel sale igual con el Elo nacional y el K vacíos", a2[7] === "" && a2[11] === "" && a2[9] === 2010, a2);
+    cierto("la página lo dice, y el Excel sale igual con el carné, el Elo nacional y el K vacíos", a2[0] === "" && a2[7] === "" && a2[11] === "" && a2[9] === 2010, a2);
     igual("sin errores sin la FCA", qErr, []);
     await q.close();
 
