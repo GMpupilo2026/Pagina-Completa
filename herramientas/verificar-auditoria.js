@@ -41,6 +41,9 @@ const VIGILADAS = [
   // Quién es de tesorería del Metropolitano (metropolitano-tesoreria.html): ve los pagos y
   // los datos de cada persona, y baja los comprobantes.
   "metropolitano_tesoreria",
+  // Los celulares de la organización del Metropolitano: qué tarea tiene cada
+  // uno, si está encendido o bloqueado y cuándo se vinculó.
+  "metropolitano_dispositivos",
   // El enlace secreto de la página de la familia: quien lo tiene ve a un alumno.
   "familia_enlaces",
   // Los enlaces de solo lectura de la organización del Metropolitano (federación).

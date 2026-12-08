@@ -502,8 +502,13 @@
      organización y la guarda de dispositivos del Metropolitano
      (metropolitano-organizacion.html y metropolitano-guarda.html: las ve quien
      está en metropolitano_equipo, que puede ser un voluntario con cuenta de
-     alumno y sin paquete; ver «La guarda de dispositivos»). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html"]);
+     alumno y sin paquete; ver «La guarda de dispositivos»). Y la acreditación
+     y el portón del parqueo (metropolitano-acreditacion.html y
+     metropolitano-parqueo.html), que con la guarda son las páginas de los
+     celulares de la organización: su cuenta es de rol 'arbitro' y sin esto
+     se la mandaría al panel de arbitraje (ver «Los celulares de la
+     organización»). */
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");

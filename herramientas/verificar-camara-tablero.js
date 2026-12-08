@@ -2880,14 +2880,17 @@ async function esperarJugadas(p, n) {
   for (const r of ["/camaras", "/camaras.html"]) {
     igual(r + " (la de los cuadritos) también la tiene: sin eso, ningún cuadrito podría usarla", /camera=\(self\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
   }
-  for (const r of ["/metropolitano-acreditacion", "/metropolitano-acreditacion.html", "/metropolitano-guarda", "/metropolitano-guarda.html"]) {
+  for (const r of ["/metropolitano-acreditacion", "/metropolitano-acreditacion.html", "/metropolitano-guarda", "/metropolitano-guarda.html", "/metropolitano-parqueo", "/metropolitano-parqueo.html"]) {
     igual(r + " (el QR del gafete en la entrada) también la tiene, y solo para el sitio", /camera=\(self\)/.test(pp(r)) && !/camera=\(\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
+  }
+  for (const r of ["/metropolitano-dispositivo", "/metropolitano-dispositivo.html"]) {
+    igual(r + " (el código para vincular un celular de la organización) también la tiene, y solo para el sitio", /camera=\(self\)/.test(pp(r)) && !/camera=\(\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
   }
   for (const r of ["/inscripcion-metropolitano", "/inscripcion-metropolitano.html", "/metropolitano-mi-inscripcion", "/metropolitano-mi-inscripcion.html"]) {
     igual(r + " (la foto tamaño pasaporte con la cámara) también la tiene, y solo para el sitio", /camera=\(self\)/.test(pp(r)) && !/camera=\(\)/.test(pp(r)) && (reglas[r] || []).includes("! Permissions-Policy"), true);
   }
-  igual("ninguna otra página tiene la cámara (tampoco la de mirar la partida); la del árbitro del Centroamericano sí, para su guía de planillas, la acreditación y la guarda de dispositivos del Metropolitano, para el QR del gafete, y su inscripción y «Corregir», para la foto", [...conCamara].sort(),
-    ["/camara-tablero", "/camara-tablero.html", "/camaras", "/camaras.html", "/centroamericano-arbitro", "/centroamericano-arbitro.html", "/inscripcion-metropolitano", "/inscripcion-metropolitano.html", "/metropolitano-acreditacion", "/metropolitano-acreditacion.html", "/metropolitano-guarda", "/metropolitano-guarda.html", "/metropolitano-mi-inscripcion", "/metropolitano-mi-inscripcion.html"]);
+  igual("ninguna otra página tiene la cámara (tampoco la de mirar la partida); la del árbitro del Centroamericano sí, para su guía de planillas, la acreditación, la guarda de dispositivos y el portón del parqueo del Metropolitano, para el QR del gafete, la página de vincular un celular de la organización, para su código, y su inscripción y «Corregir», para la foto", [...conCamara].sort(),
+    ["/camara-tablero", "/camara-tablero.html", "/camaras", "/camaras.html", "/centroamericano-arbitro", "/centroamericano-arbitro.html", "/inscripcion-metropolitano", "/inscripcion-metropolitano.html", "/metropolitano-acreditacion", "/metropolitano-acreditacion.html", "/metropolitano-dispositivo", "/metropolitano-dispositivo.html", "/metropolitano-guarda", "/metropolitano-guarda.html", "/metropolitano-mi-inscripcion", "/metropolitano-mi-inscripcion.html", "/metropolitano-parqueo", "/metropolitano-parqueo.html"]);
 
   await browser.close();
   console.log(fallos ? `\n✗ ${fallos} comprobaciones fallaron.` : "\nLa cámara que lee el tablero y la partida en vivo están como se pidió.");

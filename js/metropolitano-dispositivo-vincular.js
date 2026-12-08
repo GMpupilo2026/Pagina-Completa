@@ -1,0 +1,150 @@
+/* El código de metropolitano-dispositivo.html: vincular un celular de la
+ * organización del Metropolitano 2026 con su cuenta.
+ *
+ * Administración toca «Vincular» en «Celulares de la organización» y la
+ * computadora muestra un QR con metropolitano-dispositivo.html#v=<código>
+ * (64 símbolos, 15 minutos, una sola vez). El celular lo escanea desde esta
+ * página —con el lector del navegador (js/metropolitano-lector-qr.js) o, si
+ * no lo tiene, con el de Fully Kiosk (fully.scanQrCode)— o lo abre
+ * directamente. La Edge Function metropolitano-dispositivos lo canjea:
+ * borra las sesiones viejas de esa cuenta y devuelve el token_hash de un
+ * enlace de ingreso, que aquí se canjea con verifyOtp. Así nadie escribe ni
+ * conoce una contraseña.
+ *
+ * Con Fully Kiosk, esta página queda como la de inicio (fully.setStartUrl):
+ * al reiniciar, el celular vuelve aquí y de aquí a su página.
+ *
+ * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
+ */
+window.MetroVincular = (function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const D = window.MetroDispositivo;
+  let camara = null;
+  let ocupado = false;
+
+  const codigoDe = (texto) => {
+    const m = /[#&]v=([0-9a-f]{64})\b/i.exec(String(texto || ""));
+    return m ? m[1].toLowerCase() : null;
+  };
+
+  function mostrar(id) {
+    ["cargando", "vincular", "listo"].forEach((x) => $(x).classList.toggle("hidden", x !== id));
+  }
+
+  function listo(e, recien) {
+    const nombre = D.NOMBRES[e.funcion] || e.funcion;
+    $("listo-titulo").textContent = (recien ? "✓ Vinculado: " : "") + "Celular " + String(e.numero).padStart(2, "0") + " · " + nombre;
+    $("listo-texto").textContent = e.activo
+      ? "Este celular solo puede usar " + nombre.toLowerCase() + ". Te llevamos ahí."
+      : "La organización lo tiene apagado: por ahora no puede leer ni anotar nada.";
+    $("ir").href = D.PAGINAS[e.funcion];
+    $("ir").textContent = "Ir a " + nombre.toLowerCase();
+    mostrar("listo");
+    if (e.activo) setTimeout(() => location.replace(D.PAGINAS[e.funcion]), recien ? 1500 : 300);
+  }
+
+  async function vincular(codigo) {
+    if (ocupado) return;
+    ocupado = true;
+    apagarCamara();
+    $("estado").textContent = "Vinculando…";
+    try {
+      const r = await fetch(window.SUPABASE_URL + "/functions/v1/metropolitano-dispositivos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: window.SUPABASE_ANON_KEY, Authorization: "Bearer " + window.SUPABASE_ANON_KEY },
+        body: JSON.stringify({ accion: "vincular", codigo }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok || !res.token_hash) throw new Error(res.error || "No se pudo vincular.");
+      // La sesión anterior de este navegador (si había) se cierra solo aquí.
+      await window.sb.auth.signOut({ scope: "local" }).catch(() => {});
+      const { error } = await window.sb.auth.verifyOtp({ token_hash: res.token_hash, type: "magiclink" });
+      if (error) throw new Error("No se pudo abrir la sesión del celular: " + error.message);
+      history.replaceState(null, "", location.pathname);
+      try { if (window.fully && typeof window.fully.setStartUrl === "function") window.fully.setStartUrl(location.origin + location.pathname); } catch (e) { /* sin la interfaz de Fully */ }
+      $("estado").textContent = "";
+      const e = await D.consultar();
+      if (!e) throw new Error("La cuenta quedó abierta, pero la base no la reconoce como un celular. Pide otro código.");
+      listo(e, true);
+    } catch (e) {
+      history.replaceState(null, "", location.pathname);
+      $("estado").textContent = "";
+      mostrar("vincular");
+      window.Avisos.avisar((e && e.message) || "No se pudo vincular.", { tipo: "error" });
+    } finally {
+      ocupado = false;
+    }
+  }
+
+  function apagarCamara() {
+    if (camara) camara.apagar();
+    camara = null;
+    $("camara").classList.add("hidden");
+    $("escanear").setAttribute("aria-expanded", "false");
+    $("escanear").lastChild.textContent = " Escanear el código";
+  }
+
+  // Lo llama el lector de Fully con lo que leyó (el código es hexadecimal: sin comillas que escapar).
+  function leido(texto) {
+    const c = codigoDe(texto);
+    if (c) { vincular(c); return true; }
+    window.Avisos.avisar("Ese no es un código de vinculación: en «Celulares de la organización», toca «Vincular» en este celular.", { tipo: "info" });
+    return false;
+  }
+
+  $("escanear").addEventListener("click", async () => {
+    if (camara) { apagarCamara(); return; }
+    $("camara").classList.remove("hidden");
+    const c = await window.MetroLectorQr.camara($("video"), (texto) => {
+      if (!codigoDe(texto)) return false;
+      leido(texto);
+      return true;
+    });
+    if (c.error) {
+      $("camara").classList.add("hidden");
+      const f = window.fully;
+      if (c.error === "sin-lector" && f && typeof f.scanQrCode === "function") {
+        f.scanQrCode("Apunta al código de vinculación", "javascript:window.MetroVincular.leido('$code');");
+        return;
+      }
+      window.Avisos.avisar(c.error === "sin-lector"
+        ? "Este navegador no lee códigos QR. Abre esta página en Fully Kiosk o en Chrome."
+        : "No se pudo abrir la cámara: revisa el permiso de la cámara para esta página.", { tipo: "error" });
+      return;
+    }
+    if (!c.apagar) return;
+    if ($("camara").classList.contains("hidden")) { c.apagar(); return; }
+    camara = c;
+    $("escanear").setAttribute("aria-expanded", "true");
+    $("escanear").lastChild.textContent = " Apagar la cámara";
+  });
+
+  async function iniciar() {
+    const codigo = codigoDe(location.hash);
+    const { data } = await window.sb.auth.getSession();
+    const sesion = data && data.session;
+    let e = null;
+    if (sesion) e = await D.consultar();
+    if (codigo) {
+      // Con otra cuenta abierta (no la de un celular), se pregunta antes de cerrarla.
+      if (sesion && e === null) {
+        const si = await window.Avisos.confirmar("Este navegador tiene abierta la cuenta de " + (sesion.user.email || "otra persona") + ". Si lo vinculas como celular de la organización, esa sesión se cierra aquí.", { aceptar: "Vincular como celular", cancelar: "No vincular" });
+        if (!si) { history.replaceState(null, "", location.pathname); mostrar("vincular"); return; }
+      }
+      vincular(codigo);
+      return;
+    }
+    if (e) { listo(e, false); return; }
+    mostrar("vincular");
+    if (sesion && e === null) {
+      $("otra-cuenta").textContent = "Este navegador tiene abierta la cuenta de " + (sesion.user.email || "otra persona") + ", que no es la de un celular de la organización. Al vincularlo, esa sesión se cierra aquí.";
+      $("otra-cuenta").classList.remove("hidden");
+    }
+  }
+  iniciar();
+
+  return { leido };
+})();
+
+/*! rev bfb5bbb0d2d82f9f */

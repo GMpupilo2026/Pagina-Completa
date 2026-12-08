@@ -1819,9 +1819,10 @@ const FILAS_FIDE = [
     await ac.route("**/rest/v1/profiles**", (r) => r.fulfill({ contentType: "application/json", body: '{"is_admin":true}' }));
     await ac.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(filasAcr) }));
     await ac.route("**/storage/v1/object/**", (r) => r.fulfill({ contentType: "image/png", body: fs.readFileSync(path.join(RAIZ, "img", "fca-logo.png")) }));
-    await ac.route("**/rest/v1/rpc/metropolitano_acreditar", (r) => { acreditado = JSON.parse(r.request().postData());
+    // La base devuelve solo la llegada (metropolitano_acreditar_llegada), no la fila entera.
+    await ac.route("**/rest/v1/rpc/metropolitano_acreditar_llegada", (r) => { acreditado = JSON.parse(r.request().postData());
       const x = filasAcr.find((f) => f.id === acreditado.p_id); x.acreditado_en = acreditado.p_llego ? "2026-12-26T13:30:00Z" : null;
-      r.fulfill({ contentType: "application/json", body: JSON.stringify(x) }); });
+      r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: x.id, acreditado_en: x.acreditado_en }) }); });
     // La entrada al parqueo, como la contesta metropolitano_parqueo_entrada: la primera placa entra;
     // a Juan (otro celular de la entrada ya lo dejó pasar) la base le dice que ese cupo ya ingresó.
     await ac.route("**/rest/v1/rpc/metropolitano_parqueo_entrada", (r) => {

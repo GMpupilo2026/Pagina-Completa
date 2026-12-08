@@ -6,8 +6,14 @@
  * cámara (js/metropolitano-lector-qr.js, la misma copia de la guarda de
  * dispositivos; sin lector, se busca a mano) o se busca a cualquiera por su nombre, su código MET-…, su documento
  * o la placa del vehículo. «Llegó» lo anota la base
- * (metropolitano_acreditar), que es la que vale para todos los celulares de la
- * entrada; la lista se vuelve a leer cada 30 segundos.
+ * (metropolitano_acreditar_llegada), que es la que vale para todos los
+ * celulares de la entrada; la lista se vuelve a leer cada 30 segundos.
+ *
+ * La usa administración, que lee las inscripciones enteras, y el celular de
+ * la acreditación (js/metropolitano-dispositivo.js), que lee solo lo que
+ * hace falta en la entrada: metropolitano_acreditacion_personas() (del
+ * documento, los últimos 4; de la edad, solo si es menor). Ver «Los celulares
+ * de la organización».
  *
  * Ver «La acreditación» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -19,6 +25,7 @@
   let filas = [];
   let elegidos = null;   // ids de lo que encontró el QR, o null (se busca con el texto)
   let entradas = new Map();   // id de la inscripción → su entrada al parqueo de hoy
+  let completa = false;       // administración: las inscripciones enteras
   const diaCorto = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
 
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
@@ -27,9 +34,14 @@
 
   async function cargar() {
     const todas = [];
-    for (let desde = 0; ; desde += 1000) {
+    if (!completa) {
+      // El celular de la acreditación: lo justo, de una función de la base.
+      const { data, error } = await window.sb.rpc("metropolitano_acreditacion_personas");
+      if (error) { $("estado").textContent = "No se pudieron leer las inscripciones: " + error.message; return false; }
+      todas.push(...(data || []));
+    } else for (let desde = 0; ; desde += 1000) {
       const { data, error } = await window.sb.from("metropolitano_inscripciones").select("*").eq("estado", "activa").order("numero").range(desde, desde + 999);
-      if (error) { $("estado").textContent = "No se pudieron leer las inscripciones: " + error.message; return; }
+      if (error) { $("estado").textContent = "No se pudieron leer las inscripciones: " + error.message; return false; }
       todas.push(...data);
       if (data.length < 1000) break;
     }
@@ -38,6 +50,7 @@
     const { data: ent } = await window.sb.from("metropolitano_parqueo_entradas").select("*").eq("dia", window.HoraCR.hoy()).range(0, 999);
     entradas = new Map((ent || []).map((e) => [e.inscripcion, e]));
     pintar();
+    return true;
   }
 
   function cifras() {
@@ -63,7 +76,7 @@
     const num = /^(met)?\s*0*(\d{1,6})$/i.exec($("buscar").value.trim().replace(/-/g, ""));
     return filas.filter((x) => (num && x.numero === Number(num[2]))
       || (placa.length >= 3 && ((x.placa && x.placa.includes(placa)) || (x.placa2 && x.placa2.includes(placa))))
-      || plano([x.nombre, x.apellidos, x.nombre_fide, x.documento, x.delegacion].join(" ")).includes(q)).slice(0, 20);
+      || plano([x.nombre, x.apellidos, x.nombre_fide, x.documento, x.documento4, x.delegacion].join(" ")).includes(q)).slice(0, 20);
   }
 
   function linea(texto, clase) { const p = document.createElement("p"); p.className = "text-sm " + (clase || ""); p.textContent = texto; return p; }
@@ -84,8 +97,10 @@
     if (esTitulado(x)) cuerpo.append(linea("Invitado titulado: hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida : "")));
     else if (x.hospedaje) cuerpo.append(linea("Hospedaje del " + x.hospedaje_desde + " al " + x.hospedaje_hasta + (x.acompanantes ? ", con " + x.acompanantes + (x.acompanantes === 1 ? " acompañante" : " acompañantes") : "") + (x.acepta_hospedaje ? " · aceptó las condiciones (puerta a las 10:30 p.m.)" : "")));
     if (x.parqueo) cuerpo.append(...parqueo(x));
-    if (R.edad(x.nacimiento, R.INICIO) < 18 && x.responsable) cuerpo.append(linea("Menor de edad · responsable: " + [x.responsable.nombre, x.responsable.telefono].filter(Boolean).join(" · ")));
-    if (x.condicion.length || x.accesibilidad) cuerpo.append(linea("Accesibilidad: " + [...x.condicion.map((c) => ({ sordo: "atleta sordo", ciego: "ciego o baja visión", silla: "silla de ruedas" })[c] || c), x.accesibilidad].filter(Boolean).join(", ")));
+    const menor = typeof x.menor === "boolean" ? x.menor : R.edad(x.nacimiento, R.INICIO) < 18;
+    if (menor && x.responsable) cuerpo.append(linea("Menor de edad · responsable: " + [x.responsable.nombre, x.responsable.telefono].filter(Boolean).join(" · ")));
+    const condicion = x.condicion || [];
+    if (condicion.length || x.accesibilidad) cuerpo.append(linea("Accesibilidad: " + [...condicion.map((c) => ({ sordo: "atleta sordo", ciego: "ciego o baja visión", silla: "silla de ruedas" })[c] || c), x.accesibilidad].filter(Boolean).join(", ")));
     const est = linea(x.acreditado_en ? "✓ Llegó: " + window.HoraCR.fechaHora(x.acreditado_en) : "Todavía no llega", x.acreditado_en ? "font-bold text-green-800 dark:text-green-300" : "text-brand-500 dark:text-brand-300");
     const b = document.createElement("button"); b.type = "button";
     b.className = x.acreditado_en ? "metro-boton text-sm border border-brand-300 dark:border-brand-600 font-semibold px-3 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
@@ -155,10 +170,11 @@
 
   async function acreditar(x, llego, boton) {
     boton.disabled = true;
-    const { data, error } = await window.sb.rpc("metropolitano_acreditar", { p_id: x.id, p_llego: llego });
+    const { data, error } = await window.sb.rpc("metropolitano_acreditar_llegada", { p_id: x.id, p_llego: llego });
     boton.disabled = false;
-    if (error) { window.Avisos.avisar("No se pudo anotar: " + error.message, { tipo: "error" }); return; }
-    Object.assign(x, data);
+    if (error || !data) { window.Avisos.avisar("No se pudo anotar: " + ((error && error.message) || "sin respuesta"), { tipo: "error" }); return; }
+    // La base devuelve solo la llegada (lo que quedó, no lo pedido).
+    x.acreditado_en = data.acreditado_en;
     $("estado").textContent = (llego ? "✓ Anotado: llegó " : "Se deshizo la llegada de ") + x.nombre + " " + x.apellidos + ".";
     pintar();
   }
@@ -235,10 +251,13 @@
     const session = data.session;
     if (!session) { window.location.href = "login.html"; return; }
     const { data: perfil } = await window.sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
+    completa = !!(perfil && perfil.is_admin);
+    // Quien no administra entra solo si la base le deja leer la lista (el
+    // celular de la acreditación); si no, 42501 y la página dice que no.
+    const pudo = await cargar();
     $("loading").classList.add("hidden");
-    if (!perfil || !perfil.is_admin) { $("denegado").classList.remove("hidden"); return; }
+    if (!pudo) { $("denegado").classList.remove("hidden"); return; }
     $("app").classList.remove("hidden");
-    await cargar();
     setInterval(() => { if (!document.hidden) cargar(); }, 30000);
     $("buscar").focus();
   }
