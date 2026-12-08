@@ -3123,6 +3123,18 @@ saber antes, para que después no diga que no sabía (si llega después de las
 - **En la página del torneo**, la ficha «Hospedaje en el Estadio Nacional»
   abre las mismas condiciones encima, para leerlas antes de decidir.
 - La lista de inscritos dice en cada uno si las aceptó (y en el CSV).
+- **El 5/12/2026 la lista pasó a la redacción oficial** de la organización
+  («Al aceptar el hospedaje, cada participante y su responsable se comprometen
+  a cumplir…»), con un título por norma («Horario de ingreso y salida:»,
+  «Silencio y respeto:»…), revisada antes de ponerla: «las **demás** áreas del
+  estadio» (el hospedaje está dentro del estadio), «el delegado de su
+  **equipo**» (no «de su delegación»), «pérdidas ni robos» (sin «extravíos»),
+  «monto **pagado**» (no «cancelado», que quien viene de afuera lee como
+  «anulado»). Son las mismas 14 condiciones con otras palabras, así que
+  `VERSION` no sube; lo de traer la ropa de cama sigue en su recuadro, debajo
+  de la lista. En inglés y francés se tradujo la misma redacción, y las
+  palabras francesas que `verificar-voseo.py` confundía con voseo («hébergé»,
+  «causé») van en su `BLANCA`.
 
 #### El parqueo
 
