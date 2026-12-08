@@ -19257,7 +19257,7 @@
   ]
  },
  "imagenes": {
-  "total": 1549,
+  "total": 1553,
   "grupos": [
    {
     "carpeta": "entreno/img/facil",
@@ -28759,6 +28759,37 @@
       "titulo": "Publicacion",
       "tipo": "otro",
       "kb": 230
+     }
+    ]
+   },
+   {
+    "carpeta": "img/metropolitano-celular",
+    "titulo": "Metropolitano celular",
+    "grupo": "Carpetas",
+    "archivos": [
+     {
+      "ruta": "img/metropolitano-celular/apple-touch-icon.png",
+      "titulo": "Apple touch icon",
+      "tipo": "otro",
+      "kb": 9
+     },
+     {
+      "ruta": "img/metropolitano-celular/icon-192.png",
+      "titulo": "Icon 192",
+      "tipo": "otro",
+      "kb": 10
+     },
+     {
+      "ruta": "img/metropolitano-celular/icon-512-maskable.png",
+      "titulo": "Icon 512 maskable",
+      "tipo": "otro",
+      "kb": 18
+     },
+     {
+      "ruta": "img/metropolitano-celular/icon-512.png",
+      "titulo": "Icon 512",
+      "tipo": "otro",
+      "kb": 22
      }
     ]
    },
