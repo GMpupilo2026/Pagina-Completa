@@ -5175,6 +5175,156 @@ ensanche de los controles, medir una apertura quitando una jugada propia,
 editar a mano una medida y la calibración sin el paso de gradiente.
 
 
+### ¿Qué campeón mundial juega como tú? (`estilo-campeon.html`)
+
+Un test de 30 preguntas para hacer en clase, sin cuenta y sin tablero:
+situaciones de partida y gustos («tu rival enrocó y sus piezas están lejos»,
+«te ofrecen cambiar damas»), y al final el estilo de juego y la campeona o el
+campeón mundial que más se le parece. Lo pidió el dueño para usar en clase.
+Lo enlaza la portada, al lado de la muestra.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/estilo-campeones.js` | las preguntas, los perfiles de los campeones y la medición (funciones puras, también en Node) |
+| `js/estilo-campeon.js` | la página: de a una pregunta, «volver», el resultado |
+| `herramientas/verificar-estilo-campeon.js` | el banco, la medición, que cada campeón se pueda obtener, la página |
+
+- **No es la prueba de estilo ni la reemplaza.** Mide lo que la persona DICE
+  que haría; la prueba de `entreno/estilo.html` mide lo que elige en
+  posiciones de verdad. El resultado lo dice y manda a la muestra y a la
+  completa. Por eso tampoco lleva ninguna posición: una situación en palabras
+  no promete una evaluación («Ninguna posición de ajedrez se inventa»).
+- **Cinco ejes, seis preguntas cada uno**: ataque (atacar al rey o
+  maniobrar), riesgo (complicar o jugar seguro), tipo de posición (abrir o
+  cerrar), cambios (ir al final o mantener piezas) y material (darlo por la
+  iniciativa o quedárselo). Los cuatro de la prueba de estilo más el riesgo,
+  que es lo que más separa a Tal de Petrosian.
+- **Cuatro respuestas por pregunta: −2, −1, +1 y +2 en su eje.** No solo
+  hacia dónde, también cuánto. Algunas suman ±1 a otro eje (un mate con
+  sacrificios dice algo de atacar Y de dar material). La nota de un eje es lo
+  sumado entre lo máximo de SUS seis preguntas (12), recortada a −1..1: si los
+  pesos de otro eje entraran en el máximo, contestar todo hacia un polo dejaba
+  el riesgo en 0,68 y nadie llegaba al extremo (lo encontró el verificador).
+- **La respuesta más fuerte cambia de lugar** (A, B, C o D; ninguno más de 12
+  de 30): con la atrevida siempre arriba, se elegiría por posición.
+- **El campeón es el más cercano en los cinco ejes** (distancia euclídea); la
+  afinidad es esa distancia en porcentaje (0 a la distancia √5). Se muestran
+  también el segundo y el tercero, y si entre ellos no hay campeona (o
+  campeón), la más cercana: «ya sea hombre o mujer», como se pidió.
+- **Cada campeón tiene que poder salir.** Un perfil tapado por otro no da
+  ningún error: el test simplemente nunca lo nombra. El verificador busca,
+  para cada uno, las respuestas que más se le acercan (descenso por
+  coordenadas, arranques fijos) y exige que salga él. Probado rompiéndolo:
+  con Ding Liren corrido cerca de Euwe, salta «ding → sale euwe».
+- **Los perfiles son una caricatura de cinco números**, de cómo describen su
+  juego los libros de historia, no una medición de sus partidas. Van los 18
+  campeones indiscutidos (de Steinitz a Gukesh) y 7 campeonas (Menchik,
+  Gaprindashvili, Chiburdanidze, Xie Jun, Susan Polgar, Hou Yifan, Ju Wenjun):
+  de las demás hay poco escrito sobre su estilo, y un perfil inventado sería
+  peor que ninguno. Cada uno lleva sus años, su país, su estilo y un dato
+  comprobable. Si cambia el campeón del mundo, se agrega aquí (y sus años).
+- **El nombre del estilo** (Atacante, Dinámico, Universal, Estratega,
+  Posicional sólido) sale del promedio de lo dinámico: atacar, arriesgar,
+  abrir, mantener piezas y dar material empujan al mismo lado.
+- No guarda ni manda nada (no carga el cliente de la base); se contesta con
+  el ratón o escribiendo A a D, «repetir» o «volver» en el cuadro de comandos;
+  cada barra del resultado lleva su texto («Tiendes a: …»), no solo el color.
+- No tiene versión impresa: un documento que sale del sitio llevaría la marca
+  de agua; si hace falta, se agrega con `js/marca-agua.js`.
+
+#### En la Academia: el profe ve qué le tocó a cada uno
+
+El dueño lo pidió después: «que el profe pueda ver qué le tocó a cada
+estudiante». El test público no tiene cuenta, así que hay una segunda página,
+`entreno/campeon.html`, con el mismo código (`js/estilo-campeon.js` mira si
+la página tiene `#gate`): pide sesión y al terminar guarda la fila.
+
+| Pieza | Qué hace |
+|---|---|
+| `public.estilo_campeon` | una fila por vez que lo hace: `alumno_id`, `version`, `respuestas` (un índice 0-3 por pregunta), `created_at` |
+| `entreno/campeon.html` | la página de la Academia, en el panel en «Lo que te pone tu profesor» (ver «En el panel del alumno») |
+| `js/estilo-campeon-clase.js` | Informes, tema «🏆 Campeón mundial de cada uno» |
+
+- **Se guardan las respuestas, no el campeón** («Lo que se deriva de otras
+  filas no se guarda»): el campeón, el estilo y la afinidad los calcula
+  Informes con `EstiloCampeones.resultado`. Por eso `EstiloCampeones.VERSION`:
+  **si cambian las preguntas, sus pesos o un perfil, sube**, y una fila de otra
+  versión no se vuelve a etiquetar con la regla nueva: Informes dice que lo
+  hizo con una versión anterior y que lo repita.
+- **La RLS es la de `estilo_pruebas`**: la escribe el alumno y solo para sí;
+  la ven él, quien le da clase (`alumnos_de()`, el conjunto armado una vez),
+  quien lo supervisa y administración; no se cambia (sin `update`) y solo el
+  alumno borra las suyas; la hora la pone un trigger. Comprobado en SQL
+  impersonando (función temporal que deshace lo que hizo): el alumno ve la
+  suya y no escribe por otro, su profe la ve y no la borra, otra persona no la
+  ve, y una `created_at` mandada de 2000 queda con la hora de la base.
+- **Informes**: la última de cada alumno del filtro, de mil en mil y de a 100
+  alumnos; arriba cuántos salieron con cada campeón («En la clase»), la tabla
+  (alumno, estilo, campeón con sus años y los dos siguientes, afinidad, fecha
+  en hora de Costa Rica) y abajo quién no lo hizo. Lo comprueba
+  `verificar-informes.js` con un doble: vale la última de Ana y no la vieja
+  (rompiendo el orden, salta), la versión vieja de Bruno no se etiqueta, nadie
+  de fuera de la lista se cuela.
+- `verificar-estilo-campeon.js` abre la página de la Academia con un doble:
+  sin sesión va al login; con sesión guarda UNA fila con solo `alumno_id`,
+  `version` y `respuestas` (agregarle el campeón lo hace saltar) y lo dice; si
+  la base no la acepta, dice que quedó solo en la pantalla.
+
+#### El test como tarea
+
+En Tareas, el profe puede pedir «¿Qué campeón juega como tú?» (slug
+`campeon` en `js/material-plataforma.js`, dirección «control» en
+`js/direcciones-entrenamiento.js`). Va como la prueba de estilo: `unaVez`
+(se pide una sola vez, sin cantidad que elegir) y **vale solo el test que se
+guarda DESPUÉS de que se lo piden**: uno hecho antes no la cumple, porque la
+idea es que lo haga para esa clase. Lo cuenta `tareas_con_avance()` desde
+`public.estilo_campeon` (`created_at >= ` la fecha de la tarea), en la
+migración `20261205142631_campeon_como_tarea.sql`; la función es la misma de
+antes con esa rama agregada (el cuerpo vivo se comparó con el del repositorio
+antes de reemplazarlo, y los permisos quedaron iguales). Comprobado en SQL
+impersonando a un alumno con una tarea (función temporal que deshace todo):
+con solo un test de antes de la tarea, «0, pendiente»; con uno nuevo, «1,
+completada». Qué le tocó a cada uno se sigue viendo en Informes.
+`verificar-tareas.js` revisa que el material con `cuentaDesde` lo cuente la
+última migración de la función.
+
+#### El test en la clase en vivo
+
+En `sesion.html`, pestaña Entrenamientos, la tarjeta «🏆 ¿Qué campeón juega
+como tú?», entre las que se abren en una ventana. Es «una vez» como la prueba
+de estilo, pero al revés que ella **está pensado para la clase**: lleva
+`enClase: true` en `js/material-plataforma.js`, y `EntrenosClase.tarjetas`
+deja entrar lo que es una vez solo si tiene `enClase` o un adaptador propio
+(la prueba de estilo sigue entrando solo como «Dilemas de estilo»).
+
+- «🪟 Abrirlo a todos en una ventana» le abre a cada alumno
+  `entreno/campeon.html?en-clase=1` encima de la clase, como cualquier otro
+  entrenamiento; lo contesta solo, y al terminar la página lo guarda en
+  `estilo_campeon` (si el profe se lo había pedido como tarea, la cumple).
+- Debajo, «Qué le tocó a cada uno de los conectados»: lo mismo que Informes
+  (`js/estilo-campeon-clase.js`, cargado recién al abrir la tarjeta, sin su
+  párrafo de explicación: `sinIntro`) con los alumnos de la presencia. Vale la
+  última vez que cada uno lo hizo, con su fecha, así que uno de otro día se
+  ve como tal. «🔄 Actualizar» vuelve a leer para ver a los que van
+  terminando. No toca la base: quién ve qué lo decide la RLS de la tabla.
+- `verificar-clase-entrenamientos.js`: la tarjeta entra y otra cosa «una vez»
+  sin `enClase` no; con el doble, Ana sale con su estilo y su campeón, Beto
+  entre los que faltan, nadie de fuera de la clase, y «Abrirlo a todos» manda
+  el slug `campeon`. Quitando `enClase` del filtro, o la sección de
+  resultados, salta.
+
+#### En el panel del alumno
+
+La tarjeta «🏆 ¿Qué campeón juega como tú?» va en «Lo que te pone tu
+profesor», al lado del diagnóstico de nivel (también en el panel del Modo
+Adaptado, que la página ya se contesta escribiendo). Primero estaba en
+«Entrenamiento intermedio», junto a «Tu estilo de juego», y el dueño pidió
+ponerla en el panel: ese escalón viene plegado a quien no es intermedio, así
+que a la mayoría no le salía a la vista. Va con el diagnóstico por lo mismo
+que él: no se practica, lo pide el profe (en la clase en vivo o como tarea), y
+es para todos los niveles. Lo comprueba `verificar-panel.js` (el orden del
+grupo, y que el escalón intermedio ya no la tiene).
+
 ## Finales contra la máquina con las posiciones de las clases
 
 `entreno/finales.html?banco=clases` juega las posiciones que el profe armó en

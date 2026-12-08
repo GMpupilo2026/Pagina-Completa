@@ -806,6 +806,13 @@ crazyhouse, cartas, duelo y niebla) y la base aceptaba esas cinco
   entiende, cae en la posición inicial y enseñaría una partida que nadie
   juega. Las tres lo dicen en la tarjeta en vez de dejar un hueco, y ninguna
   escucha su sala por Realtime.
+- **Pero al profesor (y a quien administra) Niebla y A ciegas sí se le
+  dibujan** (`tapadaParaMi()` en `torneo.js`), salvo que juegue esa misma
+  partida: lo pidió el dueño para seguir a sus alumnos durante la ronda, y es
+  lo mismo que ya hacían `niebla.js` y `variante.js` con su `isTeacher`. Lo que
+  se tapa es para el que JUEGA; qué salas llegan lo sigue decidiendo la RLS.
+  Esas salas sí escuchan Realtime para el profesor. Abrazos sigue tapada para
+  todos: ahí falla el dibujo, no quién mira.
 - **`variante.html` dejó de cerrarle la puerta a quien mira**: tenía el mismo
   `if (!myColor && !isTeacher)` que se les quitó a las otras páginas de
   partida (ver «Las partidas de un torneo se pueden VER»), y desde que los
@@ -1324,6 +1331,96 @@ arrancar una entre ellos.
   `reactivarBoton()`, indexado por el id del reto. Antes, rechazar de
   inmediato igual dejaba a quien retó viendo "Esperando…" el resto de los 20
   segundos, sin ninguna razón para seguir esperando.
+
+## Partida doble: dos partidas a la vez contra la misma persona
+
+> «Habilitar una modalidad de juego, que sea que jueguen 2 partidas de forma
+> simultánea contra una persona, una con blancas y la otra con negras a la
+> misma vez.» (5/12/2026)
+
+Se reta desde «🟢 En línea ahora» de Competir, marcando **♟️♟️ Partida
+doble** (la casilla está debajo de la modalidad y el tiempo). Si el otro
+acepta, nacen dos partidas de ajedrez estándar con el ritmo elegido y los dos
+van a `doble.html`, que muestra los dos tableros juntos: en cada uno su reloj,
+su turno y su «Estoy listo»; se mueve en el que se quiera. Arriba, cómo va cada
+una y el marcador combinado (`Ana Rojas 1½ – ½ Bruno Mena`).
+
+- **No es una modalidad nueva de la base: son DOS salas de `game_rooms` que se
+  conocen.** Cada una es una partida estándar de las de siempre, con su reloj
+  (el trigger `proteger_reloj_de_partida`), su Realtime, su revisión con
+  chess.js, su Elo y su resultado. Lo único nuevo es `game_rooms.doble_de`
+  (cada sala apunta a su pareja) y `desafios.doble` (el reto las pide).
+  Migración `*_partida_doble.sql`.
+- **Solo en ajedrez estándar**, y lo exige la base
+  (`desafios_doble_solo_estandar`). `doble.html` junta dos `estandar.html`;
+  hacerlo con las demás modalidades es abrir otra página de juego en cada marco
+  y enseñarles el número de tablero (ver abajo), no tocar la base. Con otra
+  modalidad la casilla se esconde.
+- **Los colores no se sortean**: aceptar_desafio() crea las dos salas en UN
+  insert —quien reta con blancas en la primera, con negras en la segunda—,
+  apuntándose una a la otra (las dos llaves foráneas se revisan al final de la
+  sentencia), y devuelve la primera. El reto de siempre sigue igual, letra por
+  letra.
+- **`doble_de` lo pone solo aceptar_desafio(), y no cambia.** Un jugador escribe
+  su sala en cada jugada (`game_rooms_update`): sin candado podría
+  «emparejarla» con cualquier otra que vea. `interno.fijar_doble_de()` lo borra
+  en todo insert que no venga de aceptar_desafio() (que avisa con un
+  `set_config` local) y lo devuelve a lo que era en todo update. Lo de
+  academias privadas no cambia: retar ya es lo único que comparte toda la
+  Academia (`pueden_jugar_entre_si`), y ver la sala lo decide
+  `game_rooms_select`, como cualquier otra.
+- **`doble.html` no juega nada**: abre `estandar.html` dos veces, cada una en un
+  marco en su modo «en clase» (`?en-clase=1`: sin encabezado, migas, pie ni lo
+  que flota) y con `?tablero=1` o `?tablero=2`. Es la misma decisión que la
+  clase en vivo (ver «Las partidas entre alumnos, dentro de la clase» en
+  `clase-en-vivo.md`): rehacer el juego en otra página era otra copia, y la del
+  reloj es justo la que no se puede tener dos veces. El tablero 1 es el que se
+  juega con blancas; a quien mira, el de la sala que abrió.
+- **Con `?tablero=` (y solo dentro de un marco), `estandar.html` dice en qué
+  tablero pasa cada cosa**: el estado («Tablero 1 — Es tu turno.»), el nombre
+  del tablero accesible («Tablero 1 de la partida doble») y la voz
+  (`JuegosBlind` acepta `prefijo`: «Tablero 2: Bruno Mena jugó peón eva 4.»).
+  Con dos partidas a la vez, «Es tu turno» o la jugada sola no dicen en cuál.
+  Cada marco tiene su recuadro para escribir la jugada y sus atajos de teclado;
+  «Ir al tablero 1 / 2», arriba, deja el foco dentro del tablero.
+- **El marcador lo arma `doble.html` con lo que le cuenta cada marco**
+  (`postMessage` de `avisarALaDoble()`, en cada cambio de la sala): no abre un
+  tercer canal de Realtime. Solo acepta avisos de este mismo origen y de uno
+  de sus dos marcos, de la sala que ese marco tiene. 1 la ganada, ½ las tablas,
+  nada la terminada sin resultado (la terminó el profe). Lo que se anuncia por
+  la región viva es el marcador cuando una partida termina, no cada jugada: las
+  jugadas ya las dice cada tablero.
+- **Competir y el aviso de pareo saben de la pareja**: la tarjeta de una sala
+  doble lleva a `doble.html` y dice «♟️♟️ doble» (`enlaceDePartida()` de
+  `js/juegos-comun.js`); `js/juego-aviso.js` manda una sala doble a `doble.html`
+  y no se lleva a nadie que ya tiene abierta su pareja (`yaEstaAhi`). Las dos
+  tarjetas aparecen en la lista, una por partida, porque son dos partidas.
+- **Cuenta como dos partidas**: dos Elos que se mueven (`elo_juego_al_terminar`
+  por sala), dos líneas en el historial. El tiempo en la plataforma no se cuenta
+  doble aunque los dos marcos lo anoten: `minutos_por_tramos()` junta los tramos
+  que se solapan.
+- Si la base todavía no tiene la columna `doble_de`, Competir vuelve a pedir las
+  tarjetas sin ella (`42703`), y un reto de siempre no manda `doble`.
+
+Comprobado **impersonando a dos alumnos en SQL**, en una transacción deshecha:
+el reto doble a Cartas se rechaza; quien retó no puede aceptar el suyo; al
+aceptar quien lo recibió salen dos salas con los colores invertidos, que se
+apuntan, con su reloj y su posición inicial, y las ve las dos; un update que
+quita `doble_de` no lo quita; un reto de siempre sigue dando una sala sin
+pareja; y un insert con `doble_de` a mano lo deja nulo.
+
+**Al tocarlo** (`doble.html`, `js/doble.js`, el `?tablero=` de
+`js/estandar.js`, el `prefijo` de `js/juegos-blind.js`, el reto de
+`js/competir.js` o la migración), correr
+`node herramientas/verificar-todo.js partida-doble juegos-accesible juego-aviso clase-partidas`.
+`verificar-partida-doble.js` abre Competir y `doble.html` con un Supabase de
+mentira por marco: la casilla solo con estándar, el reto que la manda, la
+tarjeta y el aceptar que llevan a `doble.html`, los dos tableros en su modo «en
+clase» con el 1 en blancas, una jugada escrita en cada tablero guardada en SU
+sala, la del rival que llega y se dice con su tablero, el marcador al terminar
+una y las dos (y un aviso de afuera que no cuenta), «Ir al tablero 2», y la
+sala sin pareja que se va a `estandar.html`. Sin el prefijo de la voz, sin
+`doble` en el reto o sin el aviso a `doble.html`, salta.
 
 ## El profesor también se sienta a jugar
 
@@ -2173,6 +2270,18 @@ repetición leía el estado «de antes» ya cambiado, y el canal rápido avisaba
 la jugada salía de una posición que nadie más tenía (casi ninguna jugada de
 Cartas llegaba por el canal). Ahora los dos copian.
 
+### Cartas: comer el rey gana la partida
+
+Con cartas, el rey rival puede quedar a tiro en tu turno: Doble turno después
+de dar jaque (el rival nunca llega a tapar), o un Refuerzo o un Ascenso que dan
+jaque antes de mover. chess.js ofrece esa captura como cualquier otra, y la
+partida seguía con un solo rey en el tablero, sin terminar nunca por mate.
+Ahora `move()` mira primero si la jugada comió el rey (`captured === "k"`):
+gana quien la hizo, con `fin.motivo = "rey"` en `variant_state`, y la pantalla
+dice «Se comió el rey.». Se mira ANTES que el mate porque, sin rey, chess.js ya
+no contesta nada que sirva. `verificar-premovidas.js` lo prueba con Doble
+turno, Dh5+ y Dxe8.
+
 ### Cómo se comprueba
 
 - `verificar-premovidas.js` (sin navegador): los destinos de cada pieza, el
@@ -2640,33 +2749,72 @@ trigger sigue leyendo el turno del segundo campo y todo lo de la sala
 El motor es `Variantes.Volcanes` (`js/variantes-engines.js`), hijo de
 `Ciegas`:
 
-- **Cada 6 medias jugadas hace erupción una casilla y la pieza que esté ahí
-  se pierde.** La primera erupción es al llegar a la jugada 10 y se anuncia
-  4 medias jugadas antes, así que cada uno tiene dos jugadas para
-  quitarse. Cuántas van se lee del FEN (número de jugada y turno), no de la
-  planilla.
-- Las casillas salen de una lista de 16, sorteada al crear la partida
-  (`estadoInicial()` → `variant_state.volcanes`), de las filas 3 a 6. **Los
-  dos jugadores pueden leer la lista en la consola**, y está bien así: un
-  volcán se anuncia igual, para los dos. Lo único que da es saber antes el
-  que sigue, cosa que también se puede calcular con la misma regla.
-- **Si en el volcán está un rey, pierde su bando.** Y si la erupción deja
+- **Cada 6 medias jugadas hacen erupción 4 casillas a la vez y la pieza que
+  esté en cada una se pierde.** Al principio era una sola, y el dueño pidió
+  (5/12/2026) «al menos 4 volcanes, para que no sea tan fácil evitarlo». La
+  primera erupción es al llegar a la jugada 10 y se anuncia 4 medias jugadas
+  antes, así que cada uno tiene dos jugadas para quitarse. Cuántas van se lee
+  del FEN (número de jugada y turno), no de la planilla.
+- **Después de la erupción queda lava en esas casillas 2 o 4 medias jugadas**
+  (uno o dos turnos de cada uno, al azar): ninguna pieza puede ir ahí, y
+  **la lava tapa el paso como una pieza** (lo pidió el dueño el mismo día):
+  la torre, el alfil y la dama no la cruzan, el peón no avanza dos por
+  encima, y tampoco se ataca a través de ella (un jaque por detrás de la
+  lava no es jaque). El caballo salta, como siempre.
+- **Cómo se hace: la «sombra»** (`_sombra()`). Las jugadas, el jaque, el
+  mate y el ahogado se calculan sobre la misma posición con un peón de quien
+  mueve en cada casilla con lava: tapa igual que una pieza y nadie lo puede
+  tomar (es propio). Las jugadas de esos peones se descartan, y la posición
+  de verdad (`this.game`) es la de la sombra después de la jugada, sin
+  ellos. Es un peón y no otra pieza porque nunca cambia la anotación de otra
+  jugada: un caballo de sombra haría escribir «Cbd2» donde va «Cd2». Así vale
+  igual para el clic, la jugada escrita y la que llega de la otra pantalla,
+  y un rey en jaque cuya única salida es la lava está mateado, cosa que
+  chess.js solo no sabe. Con lava, quitar una pieza por erupción ya no deja
+  al rey «expuesto»: la lava sigue tapando. La duración es par a propósito:
+  con 1 media jugada solo le tocaría a uno.
+- Lo sorteado va en `variant_state` al crear la partida (`Volcanes.sorteo()`,
+  desde `estadoInicial()`): `volcanes` es una lista de 24 erupciones de 4
+  casillas de las filas 3 a 6, y `lava`, cuántas medias jugadas dura la de
+  cada una. Dos erupciones seguidas (también la última y la primera, que se
+  siguen al dar la vuelta) no comparten casilla, para que un volcán anunciado
+  nunca caiga sobre lava que no se enfrió. **Las partidas de antes** guardaban
+  `volcanes` como lista de casillas sueltas: se siguen jugando con su regla de
+  entonces (un volcán por vez, sin lava). **Los dos jugadores pueden leer la
+  lista en la consola**, y está bien así: un volcán se anuncia igual, para los
+  dos. Lo único que da es saber antes el que sigue.
+- **Si en un volcán está un rey, pierde su bando** (si caen los dos reyes,
+  tablas). Y si la erupción deja
   atacado al rey de quien acaba de mover (le saca la pieza que lo tapaba),
   ese rey queda indefenso: también pierde. Sin esta regla, chess.js quedaba
   en una posición donde el bando que mueve puede «capturar» al rey. Si la
   erupción deja en jaque al que mueve, es un jaque normal.
+- **La captura al paso nunca queda anotada en una casilla con lava.** Un
+  avance de dos que cruza un volcán que hace erupción en esa misma jugada
+  (d7-d5 con volcán en d6) deja a chess.js anotando la captura al paso en d6;
+  la sombra pone ahí su peón, y chess.js generaba la captura al paso hacia
+  una casilla ocupada y se caía en `make_move` («Cannot read properties of
+  null (reading 'type')»). El error saltaba dentro de `move()`, después de
+  cambiar el tablero propio: la jugada se veía en la pantalla de quien movió
+  y no llegaba nunca a la base (su pestaña quedaba una jugada adelante). Se
+  vio a ratos en el CI, en `verificar-partidas-modalidades.js`, después de
+  #1633. Ahora la erupción borra esa casilla del FEN y `_sombra()` tampoco
+  la deja pasar; lo prueba `verificar-juegos-nuevos.js` con esa posición.
 - **Al quemarse una torre o un rey se borra ese enroque** (`_arreglar()`),
   y también la captura al paso si se quemó el peón. `remove()` de chess.js
   no toca esos campos, y chess.js dejaba enrocar con una torre que ya no
   estaba.
 - Las tablas se arman a mano, como en Vampiro: `in_draw()` vuelve a jugar la
   planilla desde la salida y no sabe nada de las piezas quemadas.
-- El tablero marca el volcán anunciado (`engine.marca()`): un recuadro rojo
-  con «🌋 N» escrito (N es cuántas jugadas faltan) y el rótulo de la casilla
-  dice «volcán: hace erupción dentro de N jugadas». Arriba del tablero
-  (`#volcan-info`) se dice cuál es y qué se llevó la última erupción. El
-  color nunca va solo. El sello es blanco sobre `red-700`: 6,5:1.
-- La planilla anota la erupción con la jugada: «d6 🌋e4×P».
+- El tablero marca los volcanes anunciados (`engine.marca()`): un recuadro
+  rojo con «🌋 N» escrito (N es cuántas jugadas faltan) y el rótulo de la
+  casilla dice «volcán: hace erupción dentro de N jugadas». La lava, igual
+  pero con «🔥 N» y «lava: no se puede poner ninguna pieza aquí». Arriba del
+  tablero (`#volcan-info`) se dice cuáles son, qué se llevó la última
+  erupción y dónde hay lava. El color nunca va solo. El sello es blanco sobre
+  `red-700`: 6,5:1.
+- La planilla anota la erupción con la jugada, una sola 🌋 con sus casillas:
+  «d6 🌋e4×P,c4×A,f3×C,a5» (las de antes, «d6 🌋e4×P»).
 
 ### Misiones secretas
 
@@ -2825,6 +2973,106 @@ sitio con sus piezas compartidas.
 ajedrez-4x8`.** Está probado que falla de verdad: quitando la captura al paso
 saltan dos comprobaciones, y montando el tablero sin `columnas: 4`, las dos de
 las flechas.
+
+## Ajedrez de dado
+
+`ajedrez-dado.html` (tarjeta en Juegos, al lado del 4×8): ajedrez en el
+tablero de siempre, pero antes de cada jugada se tira un dado y lo que sale
+dice qué pieza se mueve —1 peón, 2 caballo, 3 alfil, 4 torre, 5 dama, 6 rey—.
+Si ninguna pieza de esas puede moverse, se pierde el turno. Contra la
+computadora (Fácil, Medio, Difícil) o contra alguien al lado, con el dado de la
+pantalla o con **uno de verdad**: entonces seis botones (o escribir el número)
+dicen qué salió, también en el turno de la computadora, para jugarlo en clase
+con un dado en la mesa. Lo pidió el dueño el 5/12/2026.
+
+- **No hay jaque ni mate: gana quien captura al rey** (la regla tradicional del
+  ajedrez de dado). Con jaque no se puede jugar: quien está en jaque y saca un
+  peón que no lo tapa no tiene jugada legal, pasa, y el rival queda frente a un
+  rey que no puede capturar. El rey puede quedar atacado y hasta meterse en un
+  ataque; el aviso lo dice («¡Ojo: tu rey está atacado!») y la casilla lo lleva
+  escrito. El enroque es jugada del rey (el 6) y pide lo de siempre: tampoco por
+  una casilla atacada. Tablas: solo los dos reyes, o cincuenta turnos de cada
+  uno sin capturas ni peones (un turno perdido cuenta; si no, dos reyes y un
+  dado avaro no terminan nunca). No hay triple repetición: con el dado, repetir
+  no es elegir.
+- **Las reglas viven en `js/ajedrez-dado-motor.js`, sin DOM, y se comprueban
+  contra chess.js**: sin jaque, las jugadas posibles son exactamente las
+  pseudolegales de chess.js (`moves({ legal: false })`). Ojo con el SAN:
+  chess.js desambigua solo contra las jugadas LEGALES («Rb1» si la otra torre
+  está clavada), y acá las dos pueden ir, así que el motor escribe «Rab1». El
+  verificador compara el SAN solo donde legales y pseudolegales coinciden.
+- **`moves()` solo trae las jugadas de la pieza que salió** (ninguna antes de
+  tirar). Así el teclado del tablero, el recuadro de comandos, la coronación y
+  el arrastre no dejan mover otra pieza sin saber nada del dado: es la misma
+  idea del 4×8 (la partida se presenta como una de chess.js).
+- **La computadora promedia las seis caras (expectimax)**: con dado, el rival
+  no juega su mejor jugada sino la mejor de la pieza que le salga. Fácil mira
+  solo lo que gana ya (con mucho azar), Medio mira además qué le puede hacer el
+  rival con cada número, Difícil también su propia respuesta. Difícil le gana
+  28 de 30 a Fácil y tarda unos 40 ms por jugada.
+- **Un solo aviso por cosa que pasa.** «La computadora jugó a5.» y «Te toca:
+  tira el dado.» van en el MISMO texto: con dos avisos seguidos el segundo
+  pisaba al primero a los 40 ms (el aviso se vacía y se vuelve a escribir), y
+  quien no ve la pantalla nunca se enteraba de la jugada. Lo comprueba el
+  verificador.
+- No hay «Deshacer» (con dado, deshacer es volver a tirar hasta que salga lo
+  que se quiere) ni reloj (es un juego de suerte y de clase). Como el 4×8, no
+  guarda nada en la cuenta; el tiempo cuenta como «partidas».
+
+**Al tocar el motor o la página: `node herramientas/verificar-todo.js
+ajedrez-dado`.** Está probado que falla de verdad: dejando enrocar por una
+casilla atacada salta la comprobación del enroque, y con los dos avisos
+seguidos, la del aviso.
+
+## Caldeloco
+
+`caldeloco.html` (tarjeta en Juegos) es ajedrez en un tablero de 16×16
+(columnas a–p, filas 1–16) con dos juegos completos por bando, uno al lado del
+otro: cada bando tiene dos reyes, el izquierdo (e1 / e16) y el derecho
+(m1 / m16), y **para ganar hay que derribar a los dos**. Lo pidió el dueño así,
+con ese nombre. Se juega contra la computadora o contra alguien al lado, sin
+reloj.
+
+- **El jaque, con dos reyes.** Las jugadas legales son las que dejan la menor
+  cantidad posible de reyes propios en jaque. Con un rey es el ajedrez de
+  siempre: salir del jaque es obligatorio. Si no hay forma de salvar a todos,
+  se juega igual y el rey que queda en jaque se puede capturar: ese rey cae y
+  la partida sigue con el otro. Así el «mate» a un rey no termina la partida,
+  pero tampoco se puede dejar un rey colgado por descuido. Derribar al último
+  rey del rival siempre es legal, aunque deje en jaque uno propio: la partida
+  termina ahí. Tablas si quien mueve no tiene jugadas o si solo quedan reyes.
+- Cada rey se enroca con las torres de su juego (a/h el izquierdo, i/p el
+  derecho), con las reglas de siempre. El peón negro sale de la fila 15 y el
+  blanco corona en la 16.
+- **Las reglas viven en `js/caldeloco-motor.js`**, sin DOM, y se comprueban
+  contra chess.js: una posición de ajedrez normal puesta en la esquina a1–h8,
+  con un rey por bando, tiene las mismas jugadas que en chess.js contando solo
+  las que se quedan en la esquina (sin nada afuera, nadie da jaque desde
+  afuera). Se apartan las dos cosas que cambian a propósito: la salida del peón
+  negro y la coronación del blanco. El verificador juega 300 partidas al azar
+  (unas 41 000 posiciones).
+- **No usa el teclado ni el recuadro de comandos del sitio.**
+  `js/tablero-accesible.js`, `js/cuadro-comandos.js`, `js/comandos-tablero.js`
+  y `js/blind-notation.js` saben de columnas a–h y filas 1–8: una casilla
+  «k12» no la entienden, y la posición en palabras o la jugada escrita
+  saldrían mal sin ningún error. La página trae lo suyo, con lo mismo que
+  pide el resto: el tablero es una sola parada de tabulador con flechas,
+  Inicio, Fin, Re Pág y Av Pág adentro; cada casilla dice qué tiene y su
+  estado; y la jugada se escribe con sus dos casillas («e2 e4», «m1 o1»,
+  «e15 e16 D»). Sí usa lo que no depende del tamaño: las piezas de
+  `PiezaPreferida`, la coronación de `js/coronacion.js` y los avisos de
+  `js/avisos.js`. Si algún día esos módulos aprenden tableros grandes, esta
+  página es la primera en pasarse a ellos.
+- La computadora es sencilla a propósito: mira su jugada y la mejor captura
+  que le queda al rival, prefiere enrocar y desarrollar, y remata un rey
+  cuando puede. Con 128 piezas, buscar más hondo en el navegador congela la
+  página.
+- **No guarda nada en la cuenta**, como el 4×8: es un juego del aparato. El
+  tiempo cuenta como «partidas» (`TIEMPO_ACTIVIDAD`).
+
+**Al tocar el motor o la página, correr `node herramientas/verificar-todo.js
+caldeloco`.** Está probado que falla de verdad: sin la captura al paso salta la
+comparación con chess.js, y sin la regla del jaque, las de los reyes.
 
 ## Pareo Integral
 
@@ -4879,7 +5127,9 @@ el sexo.
   saltó.
 
 
-#### El buscador de FIDE se fija en us-west-1
+#### El buscador de FIDE prueba varias regiones
+
+(Hasta el 5/12/2026 se llamaba «El buscador de FIDE se fija en us-west-1».)
 
 El 4/11/2026, la inscripción del Metropolitano no encontraba a nadie en FIDE:
 la Edge Function contestaba «FIDE no contestó» a los 15 s. ratings.fide.com
@@ -4897,6 +5147,120 @@ no contestó, que parece un problema de FIDE.
 - `verificar-metropolitano.js` comprueba que cada búsqueda lleve ese
   parámetro; quitarlo lo hace saltar. Si FIDE cambia de opinión, se vuelve a
   medir región por región antes de moverlo.
+
+**FIDE cambió de opinión el 5/12/2026.** La carga desde Excel del
+Metropolitano «no funcionó» y la búsqueda de cada tarjeta decía «FIDE no
+contestó»: us-west-1 dejó de contestar (15 s y nada). Medido otra vez región
+por región: contestaban us-west-2, eu-central-2 y ap-southeast-1 (en 1-3 s;
+ap-northeast-2 a veces sí y a veces no); fallaban us-west-1, us-east-1,
+us-east-2, las eu-west, eu-central-1 y sa-east-1. Fijar otra sola volvería a
+romperse callado el día que FIDE la bloquee, así que:
+
+- `buscarEnLista` **prueba las regiones en orden** (`REGIONES_FIDE`:
+  us-west-2, eu-central-2, ap-southeast-1, us-west-1) y **pasa a la siguiente
+  solo si la respuesta es «no contestó» o la red falló**; otro error (el freno
+  de 60 por hora, lo escrito) se devuelve tal cual, porque otra región no lo
+  arregla y cada intento cuenta para el freno.
+- **La región que contestó se recuerda** en el navegador (`fide_region_v1`)
+  y la próxima búsqueda va primero ahí: en el día a día es un solo pedido.
+- **La función se rinde a los 8 s con FIDE**, no a los 15 (`traer(…, 8_000)`
+  en `pareo-listas-elo`): con una región muda, la siguiente se prueba pronto.
+  La lista nacional sigue con 15 s.
+- La lista nacional pasa por el mismo camino (ajedrezcostarica.com contesta
+  desde us-west-2; comprobado el mismo día).
+- `verificar-fide-regiones.js` (sin navegador, con un `fetch` de mentira)
+  prueba el salto a la siguiente región, que se recuerde la que contestó, que
+  con todas mudas pruebe cada una una vez, y que el freno no se reintente. Se
+  quitó a propósito el salto y fallaron 3 de 4. `verificar-metropolitano.js`
+  comprueba que la primera búsqueda vaya a us-west-2.
+- Si vuelve a fallar: medir con `curl` a
+  `…/functions/v1/pareo-listas-elo?forceFunctionRegion=<región>` y reordenar
+  `REGIONES_FIDE`.
+
+#### La lista de FIDE en la base
+
+Pedido del dueño (5/12/2026): «podemos bajar la lista de fide actualizada y
+que la busque sin tener que esperar al servidor». Ahora la inscripción busca
+el ID FIDE en la base, que contesta en un instante. ratings.fide.com queda
+solo para lo que la base no tiene.
+
+- **La lista**: FIDE publica todos sus jugadores en
+  `https://ratings.fide.com/download/players_list.zip` (en dic. de 2026:
+  1 972 481 jugadores, 45 MB comprimido, 320 MB de texto de ancho fijo, todo
+  en ASCII). Se puede bajar desde Costa Rica; la búsqueda en vivo es la que
+  falla desde algunas regiones de la nube.
+- **Dónde vive**: `interno.fide_jugadores` (ID, nombre «Apellidos, Nombre»,
+  federación, sexo, título, año de nacimiento, los tres Elo e inactivo) y
+  `interno.fide_lista` (de qué mes es). En `interno`, sin políticas: desde
+  afuera solo se lee con **`public.fide_buscar(q)`**, que devuelve a lo sumo
+  50 (y si hay más). Es `SECURITY DEFINER` y **la puede llamar anon**: la
+  inscripción es sin cuenta, y lo que devuelve ya lo publica FIDE. Busca por
+  el ID o por palabras del nombre en cualquier orden (cada una de 3 letras o
+  más: con menos el índice de trigramas no sirve y la consulta pasaría de los
+  3 s que tiene anon), sin tildes (`interno.fide_normal`, la misma expresión
+  que el índice), y pone primero a quien empieza con la primera palabra y a
+  los activos antes que a los inactivos.
+- **La carga**: `.github/workflows/fide-lista.yml`, el 3 de cada mes y con
+  «Run workflow», corre `herramientas/fide-lista-cargar.js`. Habla con la base
+  por la API de administración (`SUPABASE_ACCESS_TOKEN`, el secreto de
+  «Funciones»): si la versión (el «Last-Modified» del archivo) ya está, no hace
+  nada; si no, `interno.fide_lista_preparar()` arma una tabla nueva, la llena
+  de 8000 en 8000 (~250 pedidos de ~550 KB), `interno.fide_lista_indexar()` le
+  pone la llave y el índice, e `interno.fide_lista_publicar()` **la cambia por
+  la vieja de una vez**, solo si trae al menos 1 500 000 jugadores y el 90 % de
+  la anterior. Hasta ese momento se sigue buscando en la lista de antes, y una
+  carga a medias nunca queda a la vista. Si el pedido del índice se corta, el
+  cargador espera a que aparezca. Los nombres de la llave y del índice se
+  renombran al cambiar las tablas, así que el retrato del esquema no cambia de
+  un mes a otro.
+- **En el navegador**: `PareoEloNacional.buscarFide(q)` le pregunta primero a
+  `fide_buscar` (6 s de tope). Con lista cargada, eso es la respuesta, aunque
+  venga vacía. Las excepciones son **un número que no está** (un ID dado de
+  alta este mes, que la lista del mes no trae), **sin lista cargada** o **la base
+  no contesta**: ahí sigue como antes, FIDE en dos regiones y luego la lista
+  nacional.
+- **No está en las migraciones** (son 2 millones de filas de FIDE, no datos
+  nuestros): después de restaurar la base, se corre «Lista de FIDE» con
+  «forzar». Mientras tanto la búsqueda va a FIDE, como antes.
+- `verificar-fide-lista.js` (sin navegador) arma un .zip como el de FIDE
+  (deflate y sin comprimir) y comprueba cada columna, el Elo en 0, la línea
+  rota, el aviso si FIDE quita una columna y el periodo en hora de Costa Rica;
+  con el «inactivo» roto a propósito fallaron 2. `verificar-fide-regiones.js`
+  prueba que con lista cargada no se le pregunte a FIDE, y que sí se le
+  pregunte con un número nuevo o sin lista. `verificar-metropolitano.js` busca
+  con la lista en la base y FIDE callado. En la base se probó con tres
+  jugadores de mentira el ciclo entero (preparar, cargar, indexar, publicar y
+  buscar como anon: con tildes, en otro orden y por ID) y se dejó vacía.
+
+#### Si FIDE no contesta, la lista nacional
+
+Pedido del dueño (5/12/2026): que quien no sabe el ID FIDE lo pueda buscar
+fácil. La inscripción del Metropolitano ya lo busca sola al escribir el nombre
+y los apellidos; lo que fallaba era FIDE. Para el día que no conteste desde
+ninguna región:
+
+- `PareoEloNacional.buscarFide(q)` (`js/pareo/elo-nacional.js`) prueba FIDE en
+  **dos** regiones (no en las cuatro: con 8 s cada una, el delegado esperaría
+  medio minuto) y, si calla, busca lo mismo en **la lista nacional de Costa
+  Rica** (`lista: "nacional"`, ajedrezcostarica.com, por la misma función).
+  Esa lista trae el mismo ID FIDE, el título, el sexo y el Elo FIDE estándar,
+  rápido y blitz de cada jugador de aquí, y busca por «Apellidos, Nombre» o por
+  el número (comprobado el 5/12/2026). No trae el año de nacimiento.
+- Lo encontrado así viene con `respaldo: "nacional"`: la tarjeta lo dice
+  debajo del estado (`[data-nota-respaldo]`) y **no se guarda en la memoria**
+  de búsquedas, para que la próxima vuelva a probar FIDE. Si en la lista
+  nacional tampoco aparece, vuelve el aviso de FIDE (quien viene de otro país
+  no está en ella).
+- **No se usó `elo_nacional_activos`** (la copia de la base): está cerrada a
+  quien tiene la herramienta de proyección de los JDN y trae la edad de cada
+  jugador, menores incluidos; abrirla a cualquiera para esto mostraría más de
+  lo que hace falta. La lista pública ya pasaba por `pareo-listas-elo`.
+- **Pareo Integral no lo usa**: ahí «la lista de FIDE» tiene que ser la de FIDE.
+- `verificar-fide-regiones.js` lo prueba sin navegador (dos regiones y luego la
+  nacional, la marca `respaldo`, el aviso de FIDE si la nacional no trae a
+  nadie, y que con FIDE contestando ni se le pregunta); quitar el respaldo lo
+  hace fallar. `verificar-metropolitano.js` busca con FIDE callado y lee la
+  nota de la tarjeta.
 
 ### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
 
@@ -18228,7 +18592,7 @@ sus pts y su puesto actual».
   Cada hoja son dos páginas: los frentes, con marcas de corte en el margen
   (nunca encima de un gafete), y los dorsos **en espejo por columnas**, que
   al voltear por el borde largo caen cada uno detrás de su frente
-  (`hojaCarta` en `js/gafetes.js`; `agregarHoja` en `js/gafetes-pdf.js`).
+  (`hojaCarta` y `agregarHoja` en `js/gafetes-pdf.js`).
   Si la impresora no calza exacto, «córrelo» (`salida.dorsoX`/`dorsoY`, en
   mm) mueve solo los dorsos. El verificador mira en el PDF que cada dorso
   esté en el espejo de su frente, que las marcas vayan solo en los frentes y

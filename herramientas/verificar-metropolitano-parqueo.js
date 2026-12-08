@@ -164,7 +164,10 @@ const FILAS = [
     /* ----- 3. Los inscritos llevan a la guarda y al acceso vehicular ----- */
     const fs = require("fs"), path = require("path");
     const ins = fs.readFileSync(path.join(__dirname, "..", "metropolitano-inscritos.html"), "utf8");
-    cierto("los inscritos tienen el botón a la guarda de dispositivos y al acceso vehicular", /href="metropolitano-guarda\.html"/.test(ins) && /href="metropolitano-parqueo\.html"/.test(ins));
+    // Los botones salen de la barra común de las páginas del Metropolitano (js/metropolitano-paginas.js).
+    const barra = fs.readFileSync(path.join(__dirname, "..", "js", "metropolitano-paginas.js"), "utf8");
+    cierto("los inscritos tienen el botón a la guarda de dispositivos y al acceso vehicular",
+      /src="js\/metropolitano-paginas\.js"/.test(ins) && /"metropolitano-guarda\.html"/.test(barra) && /"metropolitano-parqueo\.html"/.test(barra));
   } finally {
     await nav.close();
   }

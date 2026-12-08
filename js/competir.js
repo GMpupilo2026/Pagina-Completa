@@ -50,7 +50,7 @@
                 : escapeHtml(playerNames[row.white_id] || "?") + ' ⚪ vs ⚫ ' + escapeHtml(playerNames[row.black_id] || "?");
             const variantId = is4p ? (row.mode === "teams" ? "4teams" : "4ffa") : row.variant;
             info.innerHTML =
-                '<p class="text-xs text-accent-700 dark:text-accent-400 font-semibold uppercase mb-1">' + variantLabel(variantId) + ' · ⏱️ ' + timeControlLabel(row.initial_seconds, row.increment_seconds) + '</p>' +
+                '<p class="text-xs text-accent-700 dark:text-accent-400 font-semibold uppercase mb-1">' + variantLabel(variantId) + (row.doble_de ? " · ♟️♟️ doble" : "") + ' · ⏱️ ' + timeControlLabel(row.initial_seconds, row.increment_seconds) + '</p>' +
                 '<h3 class="font-semibold text-brand-800 dark:text-white text-sm">' + playersLine + '</h3>' +
                 '<p class="text-xs text-brand-450 dark:text-brand-350 mt-1">' + fmtDateTime(row.created_at) + (row.status === "finished" ? " · " + resultLabel(row) : "") + '</p>';
             const revision = !is4p && revisiones[row.id];
@@ -69,7 +69,8 @@
                 ? SEATS.some((sc) => row.seats[sc] && row.seats[sc].player_id === profile.id)
                 : (row.white_id === profile.id || row.black_id === profile.id);
             const viewBtn = document.createElement("a");
-            viewBtn.href = (is4p ? "cuatro-jugadores.html" : pageFor2pVariant(row.variant)) + "?room=" + row.id;
+            // Una de las dos de una partida doble se juega en doble.html, con su pareja al lado.
+            viewBtn.href = is4p ? "cuatro-jugadores.html?room=" + row.id : enlaceDePartida(row);
             viewBtn.className = juegoYo
                 ? "text-xs font-semibold px-3 py-1.5 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors"
                 : "text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors";
@@ -149,12 +150,19 @@
             document.getElementById("mediciones").classList.remove("hidden");
         }
 
+        const COLUMNAS_TARJETA = "id, variant, status, result, white_id, black_id, initial_seconds, increment_seconds, created_at";
+
         async function loadRooms() {
             const [{ data: rooms, error }, { data: games4p, error: error4p }] = await Promise.all([
                 // Solo lo que pinta la tarjeta: `moves`, `fen` y los estados de cada
                 // modalidad crecen con cada jugada y aquí no se usan. La de cuatro
                 // va entera porque «Terminar» necesita su `board`.
-                sb.from("game_rooms").select("id, variant, status, result, white_id, black_id, initial_seconds, increment_seconds, created_at").order("created_at", { ascending: false }).limit(100),
+                // `doble_de`: la pareja de una partida doble (su tarjeta lleva a doble.html).
+                // Si la base todavía no tiene la columna, se piden las de siempre.
+                sb.from("game_rooms").select(COLUMNAS_TARJETA + ", doble_de").order("created_at", { ascending: false }).limit(100)
+                    .then((r) => (r.error && r.error.code === "42703")
+                        ? sb.from("game_rooms").select(COLUMNAS_TARJETA).order("created_at", { ascending: false }).limit(100)
+                        : r),
                 sb.from("fourplayer_games").select("*").order("created_at", { ascending: false }).limit(100),
             ]);
             if (error) console.error(error);
@@ -281,6 +289,15 @@
                 mod.appendChild(o);
             });
             if (!ritmoReto) ritmoReto = Ritmos.montar(document.getElementById("reto-tiempo"), { valor: "10+0" });
+            /* La partida doble es solo de ajedrez estándar (lo exige la base,
+               desafios_doble_solo_estandar): con otra modalidad la casilla se
+               esconde y no cuenta. */
+            const doble = () => {
+                const caja = document.getElementById("reto-doble-caja");
+                if (caja) caja.classList.toggle("hidden", mod.value !== "estandar");
+            };
+            mod.addEventListener("change", doble);
+            doble();
         }
 
         async function iniciarPresencia() {
@@ -396,6 +413,8 @@
 
         async function retar(quien, boton) {
             const modalidad = document.getElementById("reto-modalidad").value;
+            const casillaDoble = document.getElementById("reto-doble");
+            const doble = modalidad === "estandar" && !!(casillaDoble && casillaDoble.checked);
             const tc = ritmoReto.leer();
             if (tc.error) { Avisos.avisar(tc.error, { tipo: "error" }); return; }
             if (boton.getAttribute("aria-disabled") === "true") return;   // ya hay uno esperando
@@ -404,6 +423,8 @@
             const { data, error } = await sb.from("desafios").insert({
                 de_id: profile.id, para_id: quien.id, modalidad: modalidad,
                 initial_seconds: tc.initial, increment_seconds: tc.increment,
+                // Solo se manda si se pidió: así un reto de siempre no depende de la columna.
+                ...(doble ? { doble: true } : {}),
             }).select("id").single();
             if (error || !data) {
                 botonRetar(boton, quien.nombre);
@@ -411,7 +432,7 @@
                 return;
             }
             boton.textContent = "Esperando…";
-            anunciarReto("Reto enviado a " + quien.nombre + ". Te avisamos cuando conteste.");
+            anunciarReto((doble ? "Reto a partida doble enviado a " : "Reto enviado a ") + quien.nombre + ". Te avisamos cuando conteste.");
             // Si tarda en contestar, el botón se libera solo a los 20s; si
             // contesta antes (sobre todo si rechaza), reactivarBoton() de
             // escucharDesafios() ya lo habrá liberado y este timeout no
@@ -483,6 +504,7 @@
             caja.innerHTML =
                 '<p class="font-serif font-bold text-brand-800 dark:text-white mb-1">⚔️ ' + escapeHtml(nombre) + ' te reta</p>' +
                 '<p class="text-sm text-brand-700 dark:text-brand-200 mb-3">' + escapeHtml(variantLabel(reto.modalidad)) +
+                (reto.doble ? " · ♟️♟️ partida doble: dos a la vez, una con blancas y otra con negras" : "") +
                 (tc ? " · " + escapeHtml(tc.label) : "") + '</p>' +
                 '<label for="' + motivoId + '" class="block text-xs text-brand-450 dark:text-brand-350 mb-1">Si dices que no, puedes contarle por qué (opcional)</label>' +
                 '<input type="text" id="' + motivoId + '" maxlength="140" placeholder="Ej. Estoy estudiando" ' +
@@ -522,7 +544,7 @@
                 Avisos.avisar("No se pudo empezar la partida: " + (error ? error.message : "el reto ya no está disponible"), { tipo: "error" });
                 return;
             }
-            irALaPartida({ modalidad: reto.modalidad, room_id: data });
+            irALaPartida({ modalidad: reto.modalidad, room_id: data, doble: reto.doble });
         }
 
         async function rechazar(reto, caja) {
@@ -538,7 +560,10 @@
         }
 
         function irALaPartida(reto) {
-            window.location.href = pageFor2pVariant(reto.modalidad) + "?room=" + reto.room_id;
+            // La partida doble: las dos salas en doble.html (la que devuelve la base es la primera).
+            window.location.href = reto.doble
+                ? "doble.html?room=" + reto.room_id
+                : pageFor2pVariant(reto.modalidad) + "?room=" + reto.room_id;
         }
 
         function avisoArriba(texto) {

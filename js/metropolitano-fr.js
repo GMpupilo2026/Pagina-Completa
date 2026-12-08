@@ -217,7 +217,7 @@ window.MetropolitanoFR = {
         "L’inscription normale se termine le 16 décembre. Du 17 au 20, les tournois classiques ont une majoration de 30 % ; le blitz reste ouvert jusqu’au 26.",
         "Les joueurs de " + R.EDAD_SENIOR + " ans ou plus (nés en " + (R.ANIO_TORNEO - R.EDAD_SENIOR) + " ou avant) ont 10 % de réduction sur les tournois classiques. Pas pour le blitz.",
         "Les GM, MI et GMF ne paient pas d’inscription (pas même pour le blitz) et sont logés et nourris.",
-        "En colones, à ₡" + R.TIPO_CAMBIO + " par dollar. Les frais de virement ou de PayPal sont à la charge de la personne qui s’inscrit.",
+        "En colones, au taux de change de vente de la Banque centrale du jour (₡" + R.TIPO_CAMBIO + " par dollar) ; la licence et le parking, exacts en colones. Les frais de virement ou de PayPal sont à la charge de la personne qui s’inscrit.",
         "Avec une facture électronique, on ajoute 13 % de TVA, à la charge de la personne qui s’inscrit.",
         "Les entraîneurs, accompagnateurs et chefs de délégation s’inscrivent gratuitement ; l’hébergement se demande dans l’inscription et l’organisation en confirme le prix. Les repas sont proposés à part par Angie : on commande et on paie directement auprès d’elle.",
       ],

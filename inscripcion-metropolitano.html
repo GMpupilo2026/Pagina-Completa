@@ -159,16 +159,6 @@
                         <button type="button" data-agregar="arbitro" class="metro-boton">+ Árbitro</button>
                         <button type="button" data-agregar="acompanante" class="metro-boton">+ Acompañante</button>
                     </div>
-                    <!-- Cargar el grupo desde Excel (js/metropolitano-plantilla.js; pedido del dueño, 29/11/2026). -->
-                    <div id="caja-plantilla" class="space-y-2 border-t border-brand-200 dark:border-brand-700 pt-3">
-                        <p class="text-sm font-semibold">¿Son muchas personas? Cárgalas desde una hoja de Excel</p>
-                        <p class="text-xs text-brand-600 dark:text-brand-300">Baja la plantilla, llénala (la primera fila es la del delegado; después, una persona por fila; el sexo, el torneo, el blitz y el hospedaje se eligen de una lista) y súbela: se arma una tarjeta por persona y se revisa a cada una (que su ID FIDE sea suyo, que el torneo le corresponda por su Elo y su edad, y su licencia de la FCA). Lo de viaje, hospedaje y alimentación se copia de lo tuyo. La foto de cada persona se agrega después en su tarjeta.</p>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" id="bajar-plantilla" class="metro-boton">⬇ Bajar la plantilla (Excel)</button>
-                            <label for="subir-plantilla" class="metro-boton inline-block cursor-pointer">📄 Subir la hoja llena<input id="subir-plantilla" type="file" accept=".xlsx,.csv" class="sr-only"></label>
-                        </div>
-                        <div id="plantilla-estado" class="text-sm space-y-1" aria-live="polite"></div>
-                    </div>
                 </div>
 
                 <!-- El pago: uno solo, por el total. -->
@@ -178,12 +168,20 @@
                     <div id="con-pago" class="space-y-4">
                         <div><p class="font-semibold mb-2">¿Cómo pagaste? <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></p><div id="metodos" class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Método de pago"></div></div>
                         <div id="datos-metodo" class="hidden rounded-xl border border-brand-200 dark:border-brand-700 p-4 text-sm" aria-live="polite"></div>
+                        <!-- SICOP: solo un grupo con delegado de Costa Rica. El tesorero de la institución hace el trámite,
+                             así que solo se pide el nombre de la institución (pedido del dueño, 5/12/2026). -->
+                        <div id="caja-sicop" class="hidden">
+                            <label for="sicop_institucion" class="block text-sm font-semibold mb-1">Institución que paga por SICOP <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label>
+                            <input id="sicop_institucion" data-campo maxlength="100" placeholder="Municipalidad, comité cantonal de deportes, colegio…">
+                        </div>
+                        <div id="caja-comprobante" class="space-y-4">
                         <!-- La fecha y la hora del depósito o la transferencia: con ellas tesorería encuentra el pago
-                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar. -->
+                             en el estado de cuenta (pedido del dueño, 28/11/2026). La base las exige si hay algo que pagar.
+                             Desde el 6/12/2026 la hora es opcional y la fecha arranca en hoy. -->
                         <div class="grid sm:grid-cols-3 gap-4">
                             <div><label for="referencia" class="block text-sm font-semibold mb-1">Número de comprobante o referencia</label><input id="referencia" data-campo maxlength="60"></div>
                             <div><label for="pago_fecha" class="block text-sm font-semibold mb-1">Fecha del depósito o la transferencia <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_fecha" data-campo type="date" min="2026-08-01" max="2026-12-26"></div>
-                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada) <span class="text-red-700 dark:text-red-400" aria-hidden="true">*</span></label><input id="pago_hora" data-campo type="time"></div>
+                            <div><label for="pago_hora" class="block text-sm font-semibold mb-1">Hora (aproximada, opcional)</label><input id="pago_hora" data-campo type="time"></div>
                         </div>
                         <p class="text-xs text-brand-500 dark:text-brand-300">Con la fecha y la hora, tesorería de la FCA encuentra tu pago en el estado de cuenta.</p>
                         <div class="space-y-2">
@@ -193,6 +191,7 @@
                             <label for="comprobante" class="metro-boton inline-block cursor-pointer"><span id="comprobante-boton">📎 Elegir el comprobante</span><input id="comprobante" type="file" accept="image/*,.pdf" multiple class="sr-only"></label>
                             <ul id="comprobante-lista" class="flex flex-wrap gap-3"></ul>
                             <p id="comprobante-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
+                        </div>
                         </div>
                         <div id="caja-factura-todo" class="space-y-4">
                         <label class="flex items-start gap-2 text-sm"><input type="checkbox" id="quiere-factura" class="mt-1"> <span><strong>Necesito factura electrónica</strong> (de Hacienda, Costa Rica). <span class="block text-brand-600 dark:text-brand-300">Con factura se suma el 13 % de IVA al total: lo asume quien se inscribe, salvo que esté exonerado y adjunte la exoneración.</span></span></label>
@@ -369,9 +368,6 @@
     <script src="js/codigos-telefono.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
     <script src="js/metropolitano-inscripcion-pdf.js"></script>
-    <script src="js/metropolitano-plantilla.js"></script>
-    <script src="js/tabla-excel.js"></script>
-    <script src="js/reporte-excel.js"></script>
     <script src="js/metropolitano-gafete.js"></script>
     <script src="js/visor-documento.js"></script>
     <script src="js/camara-foto.js"></script>

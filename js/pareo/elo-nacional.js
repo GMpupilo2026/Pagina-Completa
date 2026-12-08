@@ -33,20 +33,79 @@ window.PareoEloNacional = (function () {
      titulo, fed, sexo, nacimiento, club, nacional, estandar, rapido, blitz }],
      total, hayMas, periodo } o { ok: false, error }. Las tres listas de FIDE
      vienen en la misma fila: quien llama elige cuál usa. Nunca lanza. */
-  async function buscarEnLista(lista, q) {
-    return pedir("pareo-listas-elo" + REGION_FIDE, { lista: lista, q: q });
+  async function buscarEnLista(lista, q, maxRegiones) {
+    // Primero la región que contestó la última vez; si FIDE no contesta ahí, la siguiente.
+    const guardada = leerRegion();
+    const orden = (REGIONES_FIDE.includes(guardada) ? [guardada, ...REGIONES_FIDE.filter((r) => r !== guardada)] : REGIONES_FIDE).slice(0, maxRegiones || REGIONES_FIDE.length);
+    let r;
+    for (const region of orden) {
+      r = await pedir("pareo-listas-elo?forceFunctionRegion=" + region, { lista: lista, q: q });
+      if (r && r.ok) { guardarRegion(region); return r; }
+      if (!callado(r)) return r;   // otro error (el freno, lo escrito): no lo arregla otra región
+    }
+    return r;
   }
 
-  /* ratings.fide.com NO le contesta a la Edge Function cuando corre en
-     us-east-1, que es la región que Supabase elige para quien entra desde
-     Costa Rica: se queda callado y la función devuelve «FIDE no contestó» a
-     los 15 s. Medido el 4/11/2026: us-east-1, sa-east-1, eu-central-1 y
-     eu-west-2 fallaban siempre; us-west-1 contestaba en 1-3 s, y desde la base
-     (pg_net) también. Por eso esta búsqueda se fija en us-west-1 con el
-     parámetro de la dirección (no con la cabecera x-region, que el CORS de la
-     función no deja pasar). Ver «El buscador de FIDE se fija en us-west-1» en
+  /* Buscar a una persona en FIDE para una inscripción, con respaldo: si FIDE no
+     contesta (en dos regiones, para no dejar esperando más de ~16 s), se busca
+     en la lista nacional de Costa Rica (ajedrezcostarica.com), que trae el mismo
+     ID FIDE y el Elo FIDE de cada jugador de aquí, por nombre («Apellidos,
+     Nombre») o por el número. Lo encontrado así viene con `respaldo: "nacional"`
+     y sin año de nacimiento: quien llama dice de dónde salió. Si tampoco ahí
+     aparece nadie, vuelve el error de FIDE. NO es para Pareo Integral, donde
+     «la lista de FIDE» tiene que ser la de FIDE (pedido del dueño, 5/12/2026;
+     ver «Si FIDE no contesta, la lista nacional» en
+     docs/decisiones/juegos-y-torneos.md). */
+  async function buscarFide(q) {
+    /* Primero, la lista de FIDE del mes que guarda la base (public.fide_buscar, la
+       carga .github/workflows/fide-lista.yml): contesta en un instante, sin
+       esperar a ratings.fide.com (pedido del dueño, 5/12/2026; ver «La lista de
+       FIDE en la base»). Se le pregunta a FIDE solo si la base no tiene lista, no
+       contesta, o se buscó un número que no está (un ID dado de alta este mes). */
+    const l = await pedirRpc("fide_buscar", { p_q: q });
+    if (l && l.periodo && Array.isArray(l.filas) && (l.filas.length || !/^\d+$/.test(String(q).trim()))) {
+      return { ok: true, lista: "fide", filas: l.filas, hayMas: !!l.hayMas, total: null, periodo: l.periodo, local: true };
+    }
+    const r = await buscarEnLista("fide", q, 2);
+    if ((r && r.ok) || !callado(r)) return r;
+    const n = await buscarEnLista("nacional", q, 2);
+    if (!n || !n.ok || !n.filas || !n.filas.length) return r;
+    return Object.assign({}, n, { respaldo: "nacional", hayMas: n.hayMas || (n.total != null && n.total > n.filas.length) });
+  }
+
+  /* ratings.fide.com NO le contesta a la Edge Function desde algunas regiones:
+     se queda callado y la función devuelve «FIDE no contestó». Y cuáles cambia:
+     el 4/11/2026 contestaba us-west-1 y no us-east-1 (la que Supabase elige
+     para quien entra desde Costa Rica); el 5/12/2026 us-west-1 dejó de
+     contestar (por eso falló la carga desde Excel del Metropolitano) y
+     contestaban us-west-2, eu-central-2 y ap-southeast-1. Por eso no se fija
+     una sola: se prueban en orden, se recuerda en el navegador la que contestó
+     y la función se rinde a los 8 s, no a los 15. La región va en el parámetro
+     de la dirección (no en la cabecera x-region, que el CORS de la función no
+     deja pasar). Ver «El buscador de FIDE prueba varias regiones» en
      docs/decisiones/juegos-y-torneos.md. */
-  const REGION_FIDE = "?forceFunctionRegion=us-west-1";
+  const REGIONES_FIDE = ["us-west-2", "eu-central-2", "ap-southeast-1", "us-west-1"];
+  const CLAVE_REGION = "fide_region_v1";
+  function leerRegion() { try { return localStorage.getItem(CLAVE_REGION); } catch { return null; } }
+  function guardarRegion(r) { try { localStorage.setItem(CLAVE_REGION, r); } catch { /* sin almacenamiento: se prueba cada vez */ } }
+  // FIDE no contestó (502 de la función) o la red falló: vale la pena otra región.
+  const callado = (r) => !r || r.error === null || r.error === undefined || /no contestó/.test(r.error);
+
+  /* Una función de la base por PostgREST, con la clave anónima. Con tope de 6 s:
+     si la base tarda, se sigue con FIDE. Nunca lanza: un problema vuelve null. */
+  async function pedirRpc(funcion, cuerpo) {
+    try {
+      const res = await fetch(FUNCIONES.replace("/functions/v1/", "/rest/v1/rpc/") + funcion, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + ANON, apikey: ANON },
+        body: JSON.stringify(cuerpo),
+        signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+      });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
 
   async function pedir(funcion, cuerpo) {
     let res;
@@ -92,7 +151,7 @@ window.PareoEloNacional = (function () {
     return x.activo ? "✓ Licencia FCA al día" + carne : "⚠ Licencia FCA no activa" + carne + ": según la lista de la Federación, la anualidad no está pagada.";
   }
 
-  return { buscar: buscar, buscarEnLista: buscarEnLista, licencias: licencias, textoLicencia: textoLicencia };
+  return { buscar: buscar, buscarEnLista: buscarEnLista, buscarFide: buscarFide, licencias: licencias, textoLicencia: textoLicencia };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

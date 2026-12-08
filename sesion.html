@@ -1639,9 +1639,33 @@
                         <!-- La ronda rápida (js/clase-ronda.js): varias posiciones de Táctica seguidas, cada una
                              una pregunta con tiempo que se califica sola con la solución del ejercicio. -->
                         <details id="ronda-caja" class="mb-3 rounded-lg border border-brand-100 dark:border-brand-800">
-                            <summary class="cursor-pointer px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-200"><span aria-hidden="true">⚡ </span>Ronda rápida: varias posiciones seguidas, con podio al final</summary>
+                            <summary class="cursor-pointer px-3 py-2 text-xs font-semibold text-brand-700 dark:text-brand-200"><span aria-hidden="true">⚡ </span>Ronda rápida: varias posiciones seguidas, con podio al final (o un test de «Mide tu fuerza»)</summary>
                             <div class="px-3 pb-3 space-y-2">
                                 <p class="text-xs text-brand-450 dark:text-brand-350">Se arma desde <strong>Táctica</strong>: elige un tema y una dificultad, el tiempo por posición, y toca «⚡ Ronda rápida». Van 5 posiciones al azar; cada una es una pregunta con tiempo y se califica sola con la solución del ejercicio.</p>
+                                <!-- Un test entero de «Mide tu fuerza» como ronda (js/clase-ronda.js): las 8 posiciones en el
+                                     orden del libro, con su tiempo, y al final la fuerza en Elo con la tabla del libro. -->
+                                <div id="mtf-clase" class="rounded-lg bg-brand-50 dark:bg-brand-800/50 px-3 py-2 space-y-2">
+                                    <p class="text-xs font-semibold text-brand-700 dark:text-brand-200"><span aria-hidden="true">📘 </span>O un test entero de «Mide tu fuerza»</p>
+                                    <p class="text-xs text-brand-500 dark:text-brand-300">Las 8 posiciones del test, en el orden del libro y con el tiempo del libro para cada una. Al final, la jugada de cada alumno en cada posición, sus puntos, su nota y su fuerza en Elo con la tabla del libro.</p>
+                                    <button id="mtf-clase-cargar" type="button" aria-expanded="false" aria-controls="mtf-clase-elegir" class="text-xs font-semibold px-3 py-2 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Elegir el test</button>
+                                    <div id="mtf-clase-elegir" hidden class="space-y-2">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <label for="mtf-clase-test" class="text-xs text-brand-700 dark:text-brand-200">Test</label>
+                                            <select id="mtf-clase-test" class="max-w-full text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500"></select>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <label for="mtf-clase-tiempo" class="text-xs text-brand-700 dark:text-brand-200">Tiempo por posición</label>
+                                            <select id="mtf-clase-tiempo" class="text-xs bg-white dark:bg-brand-800 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1.5 text-brand-700 dark:text-brand-200 focus:outline-none focus:ring-2 focus:ring-accent-500">
+                                                <option value="libro" selected>El del libro</option>
+                                                <option value="60">1 minuto</option>
+                                                <option value="120">2 minutos</option>
+                                                <option value="180">3 minutos</option>
+                                            </select>
+                                        </div>
+                                        <button id="mtf-clase-empezar" type="button" class="w-full text-xs font-semibold px-3 py-2 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">📘 </span>Empezar el test con la clase</button>
+                                    </div>
+                                    <p id="mtf-clase-estado" class="text-xs text-brand-500 dark:text-brand-300" aria-live="polite"></p>
+                                </div>
                                 <div id="ronda-en-curso" hidden>
                                     <p id="ronda-estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200" aria-live="polite"></p>
                                     <div class="flex flex-wrap gap-2 mt-2">
@@ -1651,6 +1675,7 @@
                                 </div>
                                 <div id="ronda-resultado" hidden class="rounded-lg bg-brand-50 dark:bg-brand-800/50 px-3 py-2">
                                     <div id="ronda-resultado-lista" class="text-sm"></div>
+                                    <button id="ronda-csv-btn" type="button" hidden class="mt-2 mr-2 text-xs font-semibold px-3 py-2 rounded-lg bg-brand-100 hover:bg-brand-200 dark:bg-brand-800 dark:hover:bg-brand-700 text-brand-700 dark:text-brand-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">⬇️ </span>Bajar los resultados (hoja de cálculo)</button>
                                     <button id="ronda-podio-btn" type="button" class="mt-2 text-xs font-semibold px-3 py-2 rounded-lg bg-accent-500 hover:bg-accent-600 text-brand-900 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🏆 </span>Mostrar el podio de la ronda a la clase</button>
                                 </div>
                             </div>
@@ -2107,6 +2132,7 @@
     <script src="js/clase-reloj.js"></script>
     <script src="js/clase-entrenamientos.js"></script>
     <script src="js/clase-puntos.js"></script>
+    <script src="js/mtf-fuerza.js"></script>
     <script src="js/clase-ronda.js"></script>
     <script src="js/cuestionario-editor.js"></script>
     <script src="js/clase-cuestionario.js"></script>

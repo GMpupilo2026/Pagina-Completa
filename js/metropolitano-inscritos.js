@@ -28,7 +28,7 @@
     no_aplica: { texto: "Sin costo", clase: "bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100" },
   };
   // Lo que puede quedar pendiente al aceptar una inscripción (el pago se deduce de su estado).
-  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", otro: "otro trámite" };
+  const PENDIENTE = { pago: "pago", foto: "foto", documento: "documento", datos: "datos", licencia: "licencia FCA", otro: "otro trámite" };
   const pendientesDe = (x) => (x.pendientes || []).concat(x.pago_estado === "verificado" || x.pago_estado === "no_aplica" ? [] : ["pago"])
     .sort((a, b) => Object.keys(PENDIENTE).indexOf(a) - Object.keys(PENDIENTE).indexOf(b));
   const textoPendientes = (x) => pendientesDe(x).map((k) => PENDIENTE[k]).join(", ");
@@ -374,7 +374,35 @@
     const n = (k) => (k === 1 ? "1 inscripción" : k + " inscripciones");
     $("estado").textContent = lista.length === filas.length ? n(lista.length) + "." : lista.length + " de " + n(filas.length) + ".";
     const tb = $("filas"); tb.textContent = "";
-    lista.forEach((x) => {
+    // Separadas en grupos, cada uno con su título (pedido del dueño, 5/12/2026):
+    // los jugadores listos, los que tienen algo pendiente y los que no juegan.
+    SECCIONES.forEach((sec) => {
+      const suyas = lista.filter((x) => seccionDe(x) === sec.k);
+      if (!suyas.length) return;
+      const cab = document.createElement("tr"); cab.dataset.seccion = sec.k;
+      const th = document.createElement("th"); th.colSpan = 6; th.scope = "colgroup";
+      th.className = "px-3 py-2 text-left text-sm font-bold bg-brand-100 text-brand-800 dark:bg-brand-800 dark:text-brand-100";
+      th.textContent = sec.titulo + " (" + suyas.length + ")";
+      cab.append(th); tb.append(cab);
+      suyas.forEach((x) => filaDe(x, tb));
+    });
+  }
+
+  const SECCIONES = [
+    { k: "listos", titulo: "Jugadores verificados y aceptados" },
+    { k: "pendientes", titulo: "Jugadores con algo pendiente" },
+    { k: "no_juegan", titulo: "No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo" },
+    { k: "anuladas", titulo: "Anuladas" },
+  ];
+  // Juega quien se inscribió como jugador (también el delegado que juega).
+  // Listo es el aceptado sin nada pendiente (ni el pago).
+  function seccionDe(x) {
+    if (x.estado === "anulada") return "anuladas";
+    if (x.rol !== "jugador") return "no_juegan";
+    return x.aceptada && !pendientesDe(x).length ? "listos" : "pendientes";
+  }
+
+  function filaDe(x, tb) {
       const tr = document.createElement("tr");
       tr.className = "border-b border-brand-100 dark:border-brand-800" + (x.estado === "anulada" ? " opacity-60" : "");
       celda(tr, [texto(codigo(x), "font-mono font-semibold"), texto(x.estado === "anulada" ? "Anulada" : "", "text-xs text-red-700 dark:text-red-400")]);
@@ -390,8 +418,11 @@
       if (BORDE_LICENCIA[licenciaDe(x)]) { tr.firstChild.classList.add(...BORDE_LICENCIA[licenciaDe(x)]); tr.dataset.licencia = licenciaDe(x); }
       const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
       celda(tr, [texto(queEs, "font-semibold"), texto(x.torneos.map((t) => R.TORNEOS[t].corto).join(" + "), "text-xs"),
-        texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs")]);
+        texto(x.delegacion || "", "text-xs text-brand-500 dark:text-brand-300"), texto(x.acepta_publicidad ? "📣 Autoriza publicidad" : "", "text-xs"),
+        ...(x.rol === "jugador" && x.estado === "activa" ? [cambiarTorneos(x)] : [])]);
+      // También en colones (pedido del dueño, 5/12/2026): el monto_crc que quedó al inscribirse.
       celda(tr, [texto(Number(x.monto_usd) ? R.dinero(Number(x.monto_usd)) : "Sin costo", "font-semibold"),
+        texto(Number(x.monto_usd) && Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) : "", "font-semibold", { colones: "" }),
         texto(Number(x.iva_usd) ? "incluye IVA " + R.dinero(Number(x.iva_usd)) + " · factura" : "", "text-xs"),
         texto(Number(x.licencia_crc) ? "incluye la licencia FCA de un torneo (" + R.colones(Number(x.licencia_crc)) + ")" : "", "text-xs font-semibold", { licenciaCobro: String(x.licencia_crc || 0) }),
         texto(x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : "", "text-xs")]);
@@ -417,6 +448,27 @@
       celda(tr, [archivos, ...masComp, gaf]);
       celda(tr, [revision(x)], "min-w-[13rem]");
       tb.append(tr);
+  }
+
+  /* Cambiar los torneos de un jugador (pedido del dueño, 6/12/2026: un jugador
+     inscrito solo en el blitz que también quiere el clásico). La base valida y
+     recalcula el monto (metropolitano_cambiar_torneos); si sube, el pago vuelve a
+     «Por revisar». Ver «Cambiar los torneos de un inscrito». */
+  function cambiarTorneos(x) {
+    return window.MetropolitanoTorneosCambio.armar({
+      persona: x, soloAgregar: false, conMotivo: true, hoy: window.HoraCR.hoy(),
+      guardar: async (torneos, motivo) => {
+        const antes = Number(x.monto_usd) || 0, antesCrc = Number(x.monto_crc) || 0;
+        const { data, error } = await window.sb.rpc("metropolitano_cambiar_torneos", { p_id: x.id, p_torneos: torneos, p_motivo: motivo });
+        if (error) throw new Error("No se pudo cambiar: " + error.message);
+        Object.assign(x, data);
+        const aviso = codigo(x) + ": ahora juega " + x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") + ". "
+          + window.MetropolitanoTorneosCambio.textoDelta(Number(x.monto_usd) - antes, Number(x.monto_crc) - antesCrc)
+          + (x.pago_estado === "por_revisar" && Number(x.monto_usd) > antes ? "; el pago quedó por revisar." : ".");
+        window.Avisos.avisar(aviso);
+        pintar();
+        return aviso;
+      },
     });
   }
 
@@ -436,7 +488,7 @@
     };
     acep.append(casilla("Aceptada (sale en la lista)", !!x.aceptada));
     const pend = document.createElement("div"); pend.className = "flex flex-wrap gap-x-3"; pend.append(document.createTextNode("Pendiente:"));
-    ["foto", "documento", "datos", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
+    ["foto", "documento", "datos", "licencia", "otro"].forEach((k) => pend.append(casilla(PENDIENTE[k], (x.pendientes || []).includes(k), k)));
     acep.append(pend);
     const nota = document.createElement("input"); nota.className = sel.className; nota.placeholder = "Nota (opcional)"; nota.value = x.nota_organizacion || ""; nota.maxLength = 500;
     nota.setAttribute("aria-label", "Nota de la organización sobre " + x.nombre + " " + x.apellidos);
@@ -488,12 +540,16 @@
     if (x.grupo) await cargar(); else pintar();
   }
 
+  // El gafete lleva el código y, si es un acompañante, el jugador que sigue:
+  // su QR abre la ronda y la mesa de ese jugador (js/metropolitano-gafete.js).
+  const paraGafete = (x) => Object.assign({}, x, { codigo: codigo(x), seguido: window.MetropolitanoGafete.seguidoDe(x, filas) });
+
   async function gafete(x, boton) {
     boton.disabled = true;
     try {
       let foto = null;
       if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
-      const bytes = await window.MetropolitanoGafete.pdf(Object.assign({}, x, { codigo: codigo(x) }), foto);
+      const bytes = await window.MetropolitanoGafete.pdf(paraGafete(x), foto);
       descargar(new Blob([bytes], { type: "application/pdf" }), "Gafete " + codigo(x) + " - " + window.Adjuntos.nombreSeguro(x.nombre + " " + x.apellidos) + ".pdf");
     } catch (e) {
       window.Avisos.avisar("No se pudo armar el gafete: " + (e.message || e), { tipo: "error" });
@@ -539,6 +595,39 @@
       x.monto_usd, x.monto_crc, x.pago_metodo && R.METODOS[x.pago_metodo].nombre, x.pago_referencia, x.pago_fecha, PAGO[x.pago_estado].texto,
       x.iva_usd, ...facturaCsv(x.factura), x.nombre_fide, { al_dia: "Al día", no_activa: "No activa", no_aparece: "No aparece en la lista", sin_fide: "Sin ID FIDE" }[licenciaDe(x)] || "", x.acepta_seguro ? "Aceptó (" + (x.exoneracion_version || "") + ")" : "No", x.provincia, x.canton, x.codigo_descuento, x.descuento_pct, x.parqueo ? x.placa : "", x.parqueo ? x.placa2 || "" : "", x.parqueo ? (x.parqueo_dias || []).join(", ") : "", x.parqueo ? x.parqueo_usd : "", x.acepta_hospedaje ? "Aceptó (" + (x.hospedaje_version || "") + ")" : "", x.hospedaje ? (x.acepta_compartir ? "Sí" : "No") : "", x.hospedaje_espera && !x.hospedaje ? "Sí" : "", (x.acompanantes_detalle || []).map(acompananteTexto).join(" | "), x.nota_organizacion, window.HoraCR.fechaHora(x.creado)]),
     "Metropolitano 2026 - inscritos.csv");
+  });
+
+  /* Los gafetes para imprimir en casa (pedido del dueño, 5/12/2026: «la
+     primera tanda», con colores bien brillantes): los de la lista que se ve
+     con los filtros, solo las inscripciones aceptadas y activas, en hojas
+     carta de 8, frente y dorso (js/metropolitano-gafete.js, cartaDe). Quien
+     no tiene foto sale con el marco vacío: se avisa cuántos y quiénes. */
+  $("imprimir-gafetes").addEventListener("click", async () => {
+    const boton = $("imprimir-gafetes");
+    const l = visibles().filter((x) => x.estado === "activa" && x.aceptada);
+    if (!l.length) { window.Avisos.avisar("Con estos filtros no hay ninguna inscripción aceptada.", { tipo: "error" }); return; }
+    const sinFoto = l.filter((x) => !x.foto);
+    const sinSeguido = l.filter((x) => x.rol === "acompanante" && !window.MetropolitanoGafete.seguidoDe(x, filas));
+    if (!(await window.Avisos.confirmar(l.length + (l.length === 1 ? " gafete" : " gafetes") + " de las inscripciones aceptadas que se ven con estos filtros, en hojas carta acostadas de 8, frente y dorso, con los colores vivos."
+      + (sinFoto.length ? " " + sinFoto.length + " no " + (sinFoto.length === 1 ? "tiene" : "tienen") + " foto y " + (sinFoto.length === 1 ? "sale" : "salen") + " con el marco vacío: " + sinFoto.map((x) => x.nombre + " " + x.apellidos).join(", ") + "." : "")
+      + (sinSeguido.length ? " " + (sinSeguido.length === 1 ? "Un acompañante no tiene" : sinSeguido.length + " acompañantes no tienen") + " un jugador inscrito que calce con «¿A qué jugador acompaña?», y su QR abre la información del torneo en lugar de la ronda del jugador: " + sinSeguido.map((x) => x.nombre + " " + x.apellidos + (x.visita ? " (escribió «" + x.visita + "»)" : " (no escribió ninguno)")).join(", ") + "." : ""),
+      { titulo: "¿Armar los gafetes para imprimir?", aceptar: "Armar el PDF" }))) return;
+    boton.disabled = true;
+    try {
+      const lista = [];
+      for (const [i, x] of l.entries()) {
+        $("estado").textContent = "Bajando las fotos: " + (i + 1) + " de " + l.length + "…";
+        let foto = null;
+        if (x.foto) try { const blob = await bajar(x.foto); const img = new Image(); img.src = URL.createObjectURL(blob); await img.decode(); foto = img; } catch (e) { /* sin foto */ }
+        lista.push({ x: paraGafete(x), foto });
+      }
+      const r = await window.MetropolitanoGafete.cartaDe(lista, (n, t) => { $("estado").textContent = "Armando los gafetes: " + n + " de " + t + "…"; });
+      descargar(new Blob([r.bytes], { type: "application/pdf" }), "Metropolitano 2026 - gafetes para imprimir (" + l.length + ").pdf");
+      $("estado").textContent = l.length + " gafetes en " + r.hojas + (r.hojas === 1 ? " hoja carta" : " hojas carta") + " (" + r.porHoja + " por hoja), frente y dorso. Se imprime por ambos lados volteando por el borde corto.";
+    } catch (e) {
+      window.Avisos.avisar("No se pudieron armar los gafetes: " + (e.message || e), { tipo: "error" });
+      $("estado").textContent = "";
+    } finally { boton.disabled = false; }
   });
 
   // Las columnas que entienden gafetes.html y la carga de una lista en Pareo Integral.

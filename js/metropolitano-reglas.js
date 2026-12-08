@@ -18,17 +18,20 @@
 (function (raiz) {
   "use strict";
 
-  /* Los colores son los de las hojas de las bases del Metropolitano, cada
-     uno con 4,5:1 o más contra el blanco (la franja del gafete lleva letra
-     blanca). */
+  /* Los colores salieron de las hojas de las bases del Metropolitano. El
+     5/12/2026 el dueño cambió cuatro para los gafetes: el B a verde oliva (el que era del acompañante), el U14 al rojo Pantone 032 C, el Blitz
+     a celeste y el acompañante a amarillo. Los oscuros llevan 4,5:1 o más
+     contra el blanco (letra blanca en la franja del gafete); el rojo, el
+     celeste y el amarillo son claros y el dibujo les pone letra negra encima (esClaro()
+     de js/gafetes-dibujo.js). */
   const TORNEOS = {
     A: { nombre: "Metropolitano A", corto: "A", clasico: true, ritmo: "90 min + 30 s", usd: 75, paypal: 79.88, color: "#043576",
       quien: "1900 o más de Elo FIDE estándar" },
-    B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#377746",
+    B: { nombre: "Metropolitano B", corto: "B", clasico: true, ritmo: "60 min + 30 s", usd: 45, paypal: 47.93, color: "#5f6604",
       quien: "menos de 1900 de Elo FIDE estándar, o sin Elo" },
-    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#d01c58",
+    U14: { nombre: "Metropolitano U14", corto: "U14", clasico: true, ritmo: "30 min + 30 s", usd: 35, paypal: 37.28, color: "#ef3340",
       quien: "nacidos desde el 1 de enero de 2012" },
-    BLITZ: { nombre: "Metropolitano Blitz", corto: "Blitz", clasico: false, ritmo: "3 min + 2 s", usd: 12, paypal: 12.78, color: "#085ba4",
+    BLITZ: { nombre: "Metropolitano Blitz", corto: "Blitz", clasico: false, ritmo: "3 min + 2 s", usd: 12, paypal: 12.78, color: "#29b6f6",
       quien: "abierto a todos (30 de diciembre, 16:00)" },
   };
 
@@ -38,12 +41,12 @@
   const ROLES = {
     jugador: { nombre: "Jugador", femenino: "Jugadora", color: null },
     entrenador: { nombre: "Entrenador", femenino: "Entrenadora", color: "#0e7c86" },
-    acompanante: { nombre: "Acompañante", femenino: "Acompañante", color: "#5f6604" },
+    acompanante: { nombre: "Acompañante", femenino: "Acompañante", color: "#ffd100" },
     delegado: { nombre: "Delegado", femenino: "Delegada", color: "#1d134d" },
     // El árbitro se inscribe como el entrenador (no juega ni paga) para su
-    // gafete y para pedir hospedaje y alimentación. Blanco sobre este
-    // marrón: 9,4 a 1.
-    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#7a2e0e" },
+    // gafete y para pedir hospedaje y alimentación. Franja negra (pedido
+    // del dueño, 5/12/2026): blanco encima a 21 a 1.
+    arbitro: { nombre: "Árbitro", femenino: "Árbitra", color: "#000000" },
     // Quien no se inscribe al torneo y solo compra un espacio de parqueo (28/11/2026): sin gafete.
     parqueo: { nombre: "Solo parqueo", femenino: "Solo parqueo", color: null },
   };
@@ -61,7 +64,16 @@
   const ANIO_TORNEO = 2026;
   const DESCUENTO_SENIOR = 0.10;
   const TITULOS_GRATIS = ["GM", "IM", "WGM"];
-  const TIPO_CAMBIO = 460;                // colones por dólar, según las bases
+  /* Colones por dólar: el tipo de cambio de referencia de VENTA del Banco Central
+     del día (pedido del dueño, 5/12/2026). Lo pone la página con fijarTipoCambio()
+     al leer metropolitano_tipo_cambio(); mientras tanto (o sin base), el de las
+     bases. La base usa el mismo (interno.metropolitano_tc()). */
+  let TIPO_CAMBIO = 460;
+  let TIPO_CAMBIO_FECHA = null;
+  function fijarTipoCambio(venta, fecha) {
+    const v = Number(venta);
+    if (Number.isFinite(v) && v >= 300 && v <= 1000) { TIPO_CAMBIO = v; TIPO_CAMBIO_FECHA = fecha || null; }
+  }
   const IVA = 0.13;                       // con factura electrónica: lo paga quien se inscribe
   /* El parqueo: los días en que se puede apartar un espacio (los del torneo;
      la misma lista que interno.metropolitano_parqueo_dias() en la base) y
@@ -90,6 +102,11 @@
       datos: ["Correo: tesoreria@fcacostarica.com", "A nombre de: Federación Costarricense de Ajedrez"] },
     sinpe: { nombre: "SINPE Móvil", moneda: "CRC",
       datos: ["Número: 7179-4947", "Solo desde una cuenta de Costa Rica"] },
+    /* SICOP (Sistema Integrado de Compras Públicas): solo un grupo con delegado de
+       Costa Rica. El tesorero de la institución hace el trámite; el formulario no
+       pide comprobante ni factura (pedido del dueño, 5/12/2026). Ver «El pago por SICOP». */
+    sicop: { nombre: "SICOP (institución pública)", moneda: "CRC", soloGrupoNacional: true,
+      datos: ["El tesorero de la institución hace todo el trámite en SICOP, la factura y el pago.", "No hace falta subir comprobante ni llenar datos de factura."] },
   };
 
   const HORARIOS = {
@@ -290,7 +307,30 @@
     // ₡3 000, no los ₡2 999 de pasar por los $6,52. La misma cuenta que metropolitano_inscribir().
     const ajusteParqueo = parqueo > 0 && Number(o.parqueoCrc) > 0 ? parqueoCrcNeto - parqueoNeto * TIPO_CAMBIO : 0;
     const ajusteLicencia = licenciaCrcN - licenciaUsd * TIPO_CAMBIO;
-    return { lineas, subtotal, iva, usd: total, crc: Math.round(total * TIPO_CAMBIO + ajusteParqueo + ajusteLicencia), moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd, licenciaCrc: licenciaCrcN };
+    const crc = Math.round(total * TIPO_CAMBIO + ajusteParqueo + ajusteLicencia);
+    /* Cada línea también en colones, para los nacionales (pedido del dueño, 5/12/2026):
+       el parqueo y la licencia, exactos (₡1 500 por día, ₡5 000), sin pasar por
+       dólares; lo que está en dólares (torneos, comidas, el código y el IVA), al tipo
+       de cambio. Los redondeos se reparten para que las líneas sumen justo `crc`,
+       el mismo total que guarda la base. */
+    const parqueoCrcBruto = invitado ? 0 : Math.round(Number(o.parqueoCrc) || 0);
+    const descParqueoCrc = parqueoCrcBruto - parqueoCrcNeto;
+    const descParqueoUsd = redondear(parqueo - parqueoNeto);
+    let ivaCrc = Math.round(iva * TIPO_CAMBIO);
+    lineas.forEach((l) => {
+      if (l.torneo === "LICENCIA") l.crc = licenciaCrcN;
+      else if (l.torneo === "PARQUEO") l.crc = parqueo > 0 ? parqueoCrcBruto : 0;
+      else if (l.torneo === "CODIGO") l.crc = -(descParqueoCrc + Math.round((descuentoUsd - descParqueoUsd) * TIPO_CAMBIO));
+      else l.crc = Math.round(l.usd * TIPO_CAMBIO);
+    });
+    const resto = crc - lineas.reduce((s, l) => s + l.crc, 0) - ivaCrc;
+    if (resto) {
+      // El ajuste de redondeo (un colón o dos) va a la línea en dólares más grande, o al IVA.
+      const enUsd = lineas.filter((l) => l.torneo !== "LICENCIA" && l.torneo !== "PARQUEO" && l.torneo !== "CODIGO");
+      const mayor = enUsd.reduce((m, l) => (!m || l.crc > m.crc ? l : m), null);
+      if (mayor) mayor.crc += resto; else ivaCrc += resto;
+    }
+    return { lineas, subtotal, iva, ivaCrc, usd: total, crc, moneda: M.moneda, gratis: titulado, senior, recargo: est.recargo, avisos, descuentoUsd, licenciaCrc: licenciaCrcN };
   }
 
   /* Para qué sirve un código de descuento, en palabras: «la inscripción, la
@@ -334,9 +374,12 @@
 
   const api = {
     TORNEOS, METODOS, HORARIOS, PREMIOS, rondas, ROLES, rolDe, MAX_GRUPO, ELO_A, NACIDOS_U14_DESDE, INICIO, CIERRE_REGULAR, CIERRE_CLASICOS, CIERRE_BLITZ,
-    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, TIPO_CAMBIO, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
+    RECARGO, EDAD_SENIOR, ANIO_TORNEO, DESCUENTO_SENIOR, TITULOS_GRATIS, fijarTipoCambio, IVA, FACTURA_TIPOS, DIAS_PARQUEO, MAX_PLACAS, alcanceCodigo, textoCodigo, soloInscripcion, nombresTorneos,
     edad, elegibles, abierto, precio, dinero, colones, coberturaPremios, MEDIOS, parqueoUsd, LICENCIA_CRC, licenciaCrc, juegaPorCR,
   };
+  // El tipo de cambio cambia al leerlo de la base: se lee siempre el de ahora.
+  Object.defineProperty(api, "TIPO_CAMBIO", { get: () => TIPO_CAMBIO, enumerable: true });
+  Object.defineProperty(api, "TIPO_CAMBIO_FECHA", { get: () => TIPO_CAMBIO_FECHA, enumerable: true });
   raiz.MetropolitanoReglas = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

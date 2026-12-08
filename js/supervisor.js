@@ -79,9 +79,37 @@
     }
 
     function pintarPaginasDeZona(nombre) {
-        const paginas = window.PaginasSupervisor && nombre !== "inicio" ? PaginasSupervisor.deZona(nombre) : [];
+        const hay = !!window.PaginasSupervisor;
+        // En Inicio, todas las páginas, cada una bajo su pestaña: si no, la
+        // única vía a «Interesados» o «Premios» desde Inicio era el buscador.
+        if (nombre === "inicio") {
+            const grupos = hay ? ["personas", "profesores", "estudiantes", "cobros"]
+                .map((z) => ({ z, paginas: PaginasSupervisor.deZona(z) }))
+                .filter((g) => g.paginas.length) : [];
+            $("paginas-zona").hidden = !grupos.length;
+            $("paginas-zona-titulo").textContent = "Tus páginas";
+            $("paginas-zona-lista").hidden = true;
+            $("paginas-zona-lista").replaceChildren();
+            $("paginas-zona-grupos").hidden = false;
+            $("paginas-zona-grupos").replaceChildren(...grupos.map(({ z, paginas }) => {
+                const bloque = document.createElement("div");
+                const h = document.createElement("h3");
+                h.className = "font-serif text-base font-bold text-brand-700 dark:text-brand-200 mb-2";
+                h.textContent = NOMBRES[z];
+                const ul = document.createElement("ul");
+                ul.className = "grid sm:grid-cols-2 lg:grid-cols-3 gap-3";
+                ul.append(...paginas.map(TarjetaPagina));
+                bloque.append(h, ul);
+                return bloque;
+            }));
+            return;
+        }
+        const paginas = hay ? PaginasSupervisor.deZona(nombre) : [];
         $("paginas-zona").hidden = !paginas.length;
         $("paginas-zona-titulo").textContent = "Otras páginas de " + NOMBRES[nombre];
+        $("paginas-zona-grupos").hidden = true;
+        $("paginas-zona-grupos").replaceChildren();
+        $("paginas-zona-lista").hidden = false;
         $("paginas-zona-lista").replaceChildren(...paginas.map(TarjetaPagina));
     }
 
@@ -460,6 +488,23 @@
         },
     };
 
+    /* El tema de administración («Tablero de control»), pedido por el dueño
+       el 5/12/2026: arriba de Inicio, el banner con seis salas y cuatro
+       gráficos de su gente (js/panel-jornada.js, supervision()). El tema
+       se le enciende a quien supervisa; quien administra y entra acá
+       conserva el suyo. Los atajos y las salas que llevan a una pestaña
+       van por irA(), como las pestañas de arriba. */
+    function montarTablero() {
+        if (!window.PanelJornada || !window.PanelJornada.supervision) return;
+        const inicio = document.querySelector('[data-seccion="inicio"]');
+        const antes = $("titulo-inicio").nextElementSibling;
+        window.PanelJornada.supervision(inicio, antes, {
+            tema: !!(perfil.es_supervisor && !perfil.is_admin),
+            nombre: String(perfil.full_name || "").trim().split(/\s+/)[0],
+            ir: (nombre) => { irA(nombre); window.scrollTo({ top: 0 }); },
+        });
+    }
+
     /* ================= Arranque ================= */
     async function init() {
         // Cerrar sesión: lo mismo que el botón de clases.html.
@@ -482,6 +527,7 @@
         pintarEstudiantes();
         $("app").hidden = false;
         irA(seccionDelEnlace() || "inicio", { sinHistoria: true });
+        montarTablero();
 
         // Cada parte por su lado: una que tarde no demora a las demás.
         pintarUrgente();

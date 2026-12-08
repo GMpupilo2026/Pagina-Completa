@@ -53,11 +53,11 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # forma confiable por convención de nombre — sí se puede, y ya se hizo,
 # revisando el patrón de cada archivo antes de escribir esta lista.
 PAGINAS = [
-    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "metropolitano-guarda.html", "metropolitano-parqueo.html", "metropolitano-albergue.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "arbitraje.html", "asistencia.html",
+    "admin-jugador.html", "admin-pareo.html", "pareo-dgt.html", "admin.html", "gafetes.html", "metropolitano-inscritos.html", "metropolitano-acreditacion.html", "metropolitano-guarda.html", "metropolitano-parqueo.html", "metropolitano-pareo.html", "metropolitano-albergue.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "arbitraje.html", "asistencia.html",
     "cartas.html",
     "ciegos.html", "clases.html", "cobros.html", "mensualidades.html", "concentracion.html",
     "configuracion.html", "crazyhouse.html", "cuatro-jugadores.html",
-    "duelo.html", "estandar.html", "formularios.html", "ilumina-tablero.html",
+    "duelo.html", "estandar.html", "doble.html", "formularios.html", "ilumina-tablero.html",
     "informes.html", "inscripciones.html", "sala-admin.html", "juegos.html", "competir.html",
     "lector-planilla.html", "logros.html", "puntos-tienda.html", "cuaderno.html", "mis-partidas.html", "reloj-practica.html", "diagnostico-asesores.html", "calendario.html", "reto-ejercicios.html", "niebla.html", "partidas.html",
     "examen.html", "examenes.html",
@@ -77,8 +77,8 @@ PAGINAS = [
     "entreno/mates.html", "entreno/practicas.html", "entreno/temas.html",
     "entreno/visualizacion.html", "entreno/aperturas.html", "entreno/sin-internet.html",
     "entreno/precision-posicional.html", "entreno/tipos.html", "entreno/finales.html",
-    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/oido.html",
-    "sonar.html", "batalla-naval.html", "ajedrez-4x8.html",
+    "entreno/memoria.html", "entreno/mis-estudios.html", "entreno/estilo.html", "entreno/campeon.html", "entreno/oido.html",
+    "sonar.html", "batalla-naval.html", "ajedrez-4x8.html", "ajedrez-dado.html", "caldeloco.html",
     "cursos/academia/aperturas-y-defensas.html",
     "cursos/academia/arbitro-nacional.html",
     "cursos/academia/calculo-y-visualizacion.html",
@@ -207,7 +207,7 @@ AYUDA_GUIA = {
     "concentracion.html": "entrenamiento", "ilumina-tablero.html": "entrenamiento",
     "arbitraje.html": "evaluaciones",
     "juegos.html": "juegos", "competir.html": "juegos", "torneos.html": "juegos", "torneo.html": "juegos",
-    "estandar.html": "juegos", "niebla.html": "juegos", "crazyhouse.html": "juegos",
+    "estandar.html": "juegos", "doble.html": "juegos", "niebla.html": "juegos", "crazyhouse.html": "juegos",
     "cartas.html": "juegos", "duelo.html": "juegos", "cuatro-jugadores.html": "juegos",
     "variante.html": "juegos", "relevo.html": "juegos", "partida-perdida.html": "juegos",
     "partidas.html": "archivos", "lector-planilla.html": "archivos",
@@ -544,6 +544,8 @@ TIEMPO_ACTIVIDAD = {
     "duelo.html": "partidas", "variante.html": "partidas", "relevo.html": "partidas",
     "cuatro-jugadores.html": "partidas",
     "ajedrez-4x8.html": "partidas",
+    "ajedrez-dado.html": "partidas",
+    "caldeloco.html": "partidas",
     "torneo.html": "torneos",
     "examen.html": "examen",
     "plan-rival.html": "preparacion",
@@ -661,6 +663,7 @@ NOMBRE_Y_PADRE = {
     "metropolitano-acreditacion.html": ("Acreditación del Metropolitano 2026", "metropolitano-inscritos.html"),
     "metropolitano-guarda.html": ("Guarda de dispositivos", "metropolitano-organizacion.html"),
     "metropolitano-parqueo.html": ("Acceso vehicular", "metropolitano-organizacion.html"),
+    "metropolitano-pareo.html": ("Inscritos para el pareo", "metropolitano-organizacion.html"),
     "metropolitano-albergue.html": ("Albergue", "metropolitano-inscritos.html"),
     # La tesorería de la FCA (no siempre administra): cuelga de la Academia.
     "metropolitano-tesoreria.html": ("Tesorería del Metropolitano 2026", "clases.html"),
@@ -751,6 +754,7 @@ NOMBRE_Y_PADRE = {
     "cuatro-jugadores.html": ("Ajedrez para 4", "juegos.html"),
     "duelo.html": ("Duelo Simultáneo", "juegos.html"),
     "estandar.html": ("Ajedrez Estándar", "juegos.html"),
+    "doble.html": ("Partida doble", "competir.html"),
     "ilumina-tablero.html": ("Ilumina el Tablero", "juegos.html"),
     "niebla.html": ("Niebla de Guerra", "juegos.html"),
     "variante.html": ("Partida", "juegos.html"),
@@ -759,6 +763,8 @@ NOMBRE_Y_PADRE = {
     "sonar.html": ("El Sonar", "juegos.html"),
     "batalla-naval.html": ("Batalla naval", "juegos.html"),
     "ajedrez-4x8.html": ("Ajedrez 4×8", "juegos.html"),
+    "ajedrez-dado.html": ("Ajedrez de dado", "juegos.html"),
+    "caldeloco.html": ("Caldeloco", "juegos.html"),
     # Las páginas de entrenamiento cuelgan del panel, no del hub: el alumno
     # entra a cada una por su tarjeta del panel y nunca pasa por
     # entreno/index.html; unas migas que lo mandaban ahí lo dejaban en un
@@ -784,6 +790,7 @@ NOMBRE_Y_PADRE = {
     "entreno/memoria.html": ("Memoria", "clases.html"),
     "entreno/oido.html": ("De oído", "clases.html"),
     "entreno/estilo.html": ("Tu estilo de juego", "clases.html"),
+    "entreno/campeon.html": ("¿Qué campeón mundial juega como tú?", "clases.html"),
     "cursos/academia/index.html": ("Mis cursos", "clases.html"),
 }
 

@@ -225,6 +225,30 @@ if (ultimaPersona && ultimaInscribir) {
   tiene("los clásicos cierran el mismo día", new RegExp(`v_clasico is not null and hoy > date '${R.CIERRE_CLASICOS}'`));
   tiene("el blitz cierra el mismo día", new RegExp(`hoy > date '${R.CIERRE_BLITZ}'`), inscribir);
   tiene("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
+  // Cambiar los torneos de un inscrito (desde el 6/12/2026) cobra con las mismas líneas: una tercera copia, también comparada.
+  {
+    const ultimaCambio = definida(/create or replace function interno\.metropolitano_torneos_cambio/);
+    cierto("hay una migración que define interno.metropolitano_torneos_cambio()", !!ultimaCambio);
+    if (ultimaCambio) {
+      const sqlC = fs.readFileSync(path.join(MIG, ultimaCambio), "utf8");
+      const cambio = sqlC.slice(sqlC.indexOf("create or replace function interno.metropolitano_torneos_cambio"), sqlC.indexOf("create or replace function public.metropolitano_cambiar_torneos("));
+      const igualQue = (n, re) => cierto("cambiar los torneos: " + n, re.test(cambio), ultimaCambio);
+      for (const [k, T] of Object.entries(R.TORNEOS)) {
+        igualQue(`${T.nombre}: ${T.paypal} por PayPal y ${T.usd} por lo demás`,
+          new RegExp(`when '${k}' then case when v_metodo = 'paypal' then ${T.paypal.toFixed(2).replace(/\.?0+$/, "")} else ${T.usd} end`));
+      }
+      igualQue("el mismo recargo, en las mismas fechas", new RegExp(`v_recargo := hoy > date '${R.CIERRE_REGULAR}' and hoy <= date '${R.CIERRE_CLASICOS}'`));
+      igualQue(`el recargo es del ${R.RECARGO * 100} %`, new RegExp(`v_monto \\* ${(1 + R.RECARGO).toFixed(2)}`));
+      igualQue(`el descuento senior es del ${R.DESCUENTO_SENIOR * 100} %`, new RegExp(`v_monto \\* ${(1 - R.DESCUENTO_SENIOR).toFixed(2)}`));
+      igualQue("senior contado por año", new RegExp(`v_senior := (coalesce\\()?${R.ANIO_TORNEO} - extract\\(year from v_nac\\) >= ${R.EDAD_SENIOR}`));
+      igualQue(`el A pide ${R.ELO_A}`, new RegExp(`v_clasico = 'A' and \\(v_elo is null or v_elo < ${R.ELO_A}\\)`));
+      igualQue(`el U14 es desde ${R.NACIDOS_U14_DESDE}`, new RegExp(`v_clasico = 'U14' and extract\\(year from v_nac\\) < ${R.NACIDOS_U14_DESDE}`));
+      igualQue("con el enlace, los clásicos cierran el mismo día", new RegExp(`v_clasico = any \\(v_mas\\) and hoy > date '${R.CIERRE_CLASICOS}'`));
+      igualQue("con el enlace, el blitz cierra el mismo día", new RegExp(`'BLITZ' = any \\(v_mas\\) and hoy > date '${R.CIERRE_BLITZ}'`));
+      igualQue("gratis los mismos títulos", new RegExp(`v_titulo in \\(${R.TITULOS_GRATIS.map((t) => `'${t}'`).join(", ")}\\)`));
+      igualQue("con el enlace solo se agrega", /if p_enlace then\s+if cardinality\(v_menos\) > 0 then\s+raise exception/);
+    }
+  }
   tiene(`el tipo de cambio es ₡${R.TIPO_CAMBIO}`, new RegExp(`round\\(v_total \\* ${R.TIPO_CAMBIO}\\)`), inscribir);
   // Los roles: los de la migración más nueva que los cambia (desde «Solo el parqueo», con un reemplazo de texto).
   {
@@ -271,6 +295,11 @@ const FILAS_FIDE = [
     // Una «foto» de prueba: un PNG liso de un color que no está en el gafete.
     const FOTO = path.join(require("os").tmpdir(), "metropolitano-foto-prueba.png");
     fs.writeFileSync(FOTO, pngLiso(60, 80, [200, 120, 40]));
+    let fideMudo = false;   // FIDE no contesta (la prueba de la lista nacional)
+    let listaLocal = false; // la base tiene la lista de FIDE del mes (public.fide_buscar)
+    // El tipo de cambio de venta del BCCR que contesta metropolitano_tipo_cambio: ₡460 (el de las
+    // bases, así las cuentas de siempre siguen iguales), salvo la prueba del tipo de cambio.
+    let tipoCambio = { venta: 460, fecha: "2026-12-05" };
     // Una página con el doble de Supabase: lo que busca, sube y manda queda anotado.
     // El parqueo, como lo contesta metropolitano_parqueo_ver (fijo: nunca la base real).
     async function abrir(parqueo, consulta, contexto, hospedaje, menu, mia) {
@@ -283,9 +312,18 @@ const FILAS_FIDE = [
         body: JSON.stringify(parqueo || { disponible: false, precio_usd: null, quedan: 0 }) }));
       // Las camas del hospedaje (metropolitano_hospedaje_ver): sin tope, salvo que la prueba diga otra cosa.
       await p.route("**/rest/v1/rpc/metropolitano_hospedaje_ver", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(hospedaje || { limite: false }) }));
+      const tcAhora = tipoCambio;
+      await p.route("**/rest/v1/rpc/metropolitano_tipo_cambio", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(tcAhora) }));
       const anotado = { errores: [], buscado: [], subidos: [], enviado: null };
       p.on("pageerror", (e) => anotado.errores.push(e.message));
+      // La lista de FIDE de la base: sin cargar (periodo null, se busca en FIDE), salvo con `listaLocal`.
+      // Como public.fide_buscar: cada palabra de 3 letras o más tiene que estar en el nombre («Ana» no es «Andrea»).
+      await p.route("**/rest/v1/rpc/fide_buscar", (r) => { const q = JSON.parse(r.request().postData()).p_q; (anotado.local = anotado.local || []).push(q);
+        const filas = !listaLocal ? [] : /^\d+$/.test(q) ? FILAS_FIDE.filter((f) => f.fideId === q) : FILAS_FIDE.filter((f) => q.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3).every((w) => f.nombre.toLowerCase().includes(w)));
+        r.fulfill({ contentType: "application/json", body: JSON.stringify({ periodo: listaLocal ? "2026-12" : null, filas, hayMas: false }) }); });
       await p.route("**/functions/v1/pareo-listas-elo**", (r) => { anotado.buscado.push(JSON.parse(r.request().postData())); anotado.urls = (anotado.urls || []).concat(r.request().url());
+        // Con `fideMudo`, FIDE no contesta (502) y la lista nacional sí.
+        if (fideMudo && JSON.parse(r.request().postData()).lista === "fide") return r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ ok: false, error: "FIDE no contestó. Intenta de nuevo en un rato." }) });
         const q = JSON.parse(r.request().postData()).q, filas = /,/.test(q) ? FILAS_FIDE.filter((f) => f.nombre.startsWith(q.split(",")[0].trim() + ", " + q.split(",")[1].trim())) : FILAS_FIDE;
         r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, filas, total: filas.length, hayMas: false }) }); });
       // La licencia de la FCA (fca_licencia_estado, la lista que guarda la base): Sofía y Luis (IM) sin la licencia activa; los demás, con ella.
@@ -338,7 +376,9 @@ const FILAS_FIDE = [
     const t1 = tarjeta(p, 0);
     igual("arranca con una tarjeta de jugador", [await p.locator("#personas > section").count(), await t1.locator("[data-rol]").inputValue()], [1, "jugador"]);
     // De otro país: primero el ID FIDE, y el nombre sale de FIDE y no se cambia.
-    cierto("de Costa Rica, el buscador de FIDE no se ve: se escribe el nombre", !(await t1.locator("[data-caja-buscar]").isVisible()));
+    // De Costa Rica, el buscador también se ve: quien sabe el ID FIDE lo escribe primero y el nombre se llena solo (7/12/2026).
+    cierto("de Costa Rica, el buscador de FIDE se ve y pide el ID FIDE si lo sabe", await t1.locator("[data-caja-buscar]").isVisible()
+      && /ID FIDE, si lo sabe/.test(await t1.locator("[data-buscar-etiqueta]").textContent()) && !(await t1.locator("[data-ast-buscar]").isVisible()));
     await t1.locator('input[name="p1-origen"][value="fuera"]').check();
     cierto("de otro país se pide primero el ID FIDE", await t1.locator("[data-caja-buscar]").isVisible() && /ID FIDE \(el número\)/.test(await t1.locator("[data-buscar-etiqueta]").textContent()));
     cierto("y ve el viaje (llegada, salida y vuelo), no la provincia", await t1.locator('[data-c="llegada"]').isVisible() && await t1.locator('[data-c="vuelo"]').isVisible() && !(await t1.locator('[data-c="provincia"]').isVisible()));
@@ -346,7 +386,7 @@ const FILAS_FIDE = [
     igual("y solo acepta el número", await t1.locator("[data-buscar]").inputValue(), "6400000");
     await t1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     igual("se busca en la lista de FIDE con el número", anotado.buscado[0], { lista: "fide", q: "6400000" });
-    cierto("y en la región donde FIDE contesta (us-west-1)", anotado.urls.every((u) => /[?&]forceFunctionRegion=us-west-1(&|$)/.test(u)), anotado.urls);
+    cierto("y primero en la región donde FIDE contestó la última medición (us-west-2)", /[?&]forceFunctionRegion=us-west-2(&|$)/.test(anotado.urls[0] || ""), anotado.urls);
     igual("el nombre y los apellidos se llenan con los de FIDE", [await t1.locator('[data-c="nombre"]').inputValue(), await t1.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
     await t1.locator('[data-c="nombre"]').pressSequentially("X");
     cierto("y no se pueden cambiar", (await t1.locator('[data-c="nombre"]').inputValue()) === "Ana" && await t1.locator('[data-c="apellidos"]').evaluate((x) => x.readOnly)
@@ -372,7 +412,10 @@ const FILAS_FIDE = [
     await t1.locator("[data-blitz]").check();
     cierto("de otro país con ID FIDE, la nacionalidad es la de su federación y no se puede cambiar", (await t1.locator('[data-c="nacionalidad"]').inputValue()) === "Costa Rica"
       && await t1.locator('[data-c="nacionalidad"]').evaluate((x) => x.readOnly) && await t1.locator("[data-nac-bloqueada]").isVisible());
-    await llenar(t1, { documento_tipo: "pasaporte", sexo: "f", documento: "1-2345-0678", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
+    // Con el ID FIDE elegido no se pide el documento, y se dice por qué (pedido del dueño, 7/12/2026).
+    cierto("con el ID FIDE elegido no se pide el documento, y se dice por qué", !(await t1.locator('[data-c="documento"]').isVisible())
+      && !(await t1.locator('[data-c="documento_tipo"]').isVisible()) && await t1.locator("[data-nota-fide-doc]").isVisible());
+    await llenar(t1, { sexo: "f", correo: "ana@ejemplo.com", telefono: "+506 8888 1234", resp_nombre: "Luis Mora", resp_telefono: "88880000" });
     await t1.locator('input[name="p1-hosp"][value="si"]').check();
     igual("con hospedaje no hay habitación individual: se comparte", await t1.locator('[data-c="habitacion"] option').evaluateAll((os) => os.map((o) => o.value)), ["organizacion", "compartida"]);
     cierto("y lo dice", /no son individuales/.test(await t1.locator("[data-caja-hosp]").textContent()));
@@ -400,8 +443,9 @@ const FILAS_FIDE = [
     cierto("a quien viene de afuera, mientras llena, el total en dólares", /Total: \$87\.00/.test(await p.textContent("#barra-total")) && !/₡/.test(await p.textContent("#barra-total")), await p.textContent("#barra-total"));
     cierto("de afuera, el teléfono lleva el código de su país (el de su federación en FIDE, que se puede buscar)", await t1.locator('[data-c="tel_pais"]').isVisible()
       && /\(\+506\)$/.test(await t1.locator('[data-c="tel_pais"]').inputValue()) && (await p.locator("#codigos-tel option").count()) > 200);
+    cierto("a una persona sola no se le ofrece SICOP (es de un grupo con delegado de Costa Rica)", !(await p.locator('input[name="metodo"][value="sicop"]').isVisible()));
     await p.check('input[name="metodo"][value="sinpe"]');
-    cierto("el total sale en colones por SINPE", /\$87\.00 = ₡40\s?020/.test(await p.textContent("#total")));
+    cierto("por SINPE, todo en colones: el total y cada línea, sin dólares", /Total: ₡40\s?020/.test(await p.textContent("#total")) && !/\$\d/.test(await p.textContent("#total")), await p.textContent("#total"));
     await p.click("#revisar");
     cierto("sin aceptar que la habitación es compartida no avanza", /habitación es compartida/.test(await p.textContent("#msg")), await p.textContent("#msg"));
     await t1.locator('[data-c="acepta_compartir"]').check();
@@ -462,7 +506,7 @@ const FILAS_FIDE = [
       && JSON.stringify(x1.comidas_dias.map((e) => e.dia + " " + e.comida)) === '["2026-12-26 desayuno","2026-12-26 cena","2026-12-28 cena"]' &&x1.hospedaje === true && x1.acepta_publicidad === true
       && e1.pago_metodo === "sinpe" && e1.validado === true && /^foto\/[a-z0-9-]+\/.+\.jpg$/.test(x1.foto)
       && x1.responsable && x1.responsable.nombre === "Luis Mora" && x1.nombre_fide === "Mora Solis, Ana" && e1.acepta_seguro === true
-      && x1.origen === "fuera" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
+      && x1.origen === "fuera" && x1.documento === "" && x1.documento_tipo === "" && x1.acepta_compartir === true && x1.habitacion === "organizacion" && x1.acepta_hospedaje === true
       && JSON.stringify(x1.acompanantes_detalle) === JSON.stringify([{ nombre: "Luis Mora Rojas", documento: "PA123456", nacimiento: "1975-02-02", parentesco: "Padre" }]), e1);
     cierto("dice el código", /MET-0012/.test(await p.textContent("#listo-texto")));
     cierto("y que le llega el correo de confirmación a su correo", /te llega a ana@ejemplo\.com el correo de confirmación con tu código/.test(await p.textContent("#listo-pago")), await p.textContent("#listo-pago"));
@@ -474,20 +518,36 @@ const FILAS_FIDE = [
     igual("sin errores en la página", anotado.errores, []);
     const enviado = x1;
 
+    /* ----- De Costa Rica, el ID FIDE primero: el nombre se llena solo (7/12/2026) ----- */
+    {
+      const sF = await abrir();
+      const tF = tarjeta(sF.p, 0);
+      await tF.locator("[data-buscar]").fill("6400000");
+      await tF.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+      igual("de Costa Rica, con el ID FIDE escrito primero se busca ese número", sF.anotado.buscado.slice(-1)[0], { lista: "fide", q: "6400000" });
+      igual("y el nombre y los apellidos se llenan solos", [await tF.locator('[data-c="nombre"]').inputValue(), await tF.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
+      cierto("y no se le pide el documento", !(await tF.locator('[data-c="documento"]').isVisible()) && await tF.locator("[data-nota-fide-doc]").isVisible());
+      await sF.p.close();
+    }
+
     /* ----- Sin ID FIDE: el A no se puede elegir ----- */
     const s2 = await abrir();
     const u = tarjeta(s2.p, 0);
     await u.locator('[data-c="nombre"]').fill("Zeta");
     await u.locator('[data-c="apellidos"]').fill("Nadie");
-    await u.locator("[data-caja-buscar]").waitFor({ state: "visible", timeout: 8000 });
-    cierto("de Costa Rica, si por el nombre no aparece, sale el buscador de respaldo", /No aparece/.test(await u.locator("[data-buscar-etiqueta]").textContent()));
+    await u.locator("[data-buscar-etiqueta]").filter({ hasText: "No aparece" }).waitFor({ timeout: 8000 }).catch(() => {});
+    cierto("de Costa Rica, si por el nombre no aparece, el buscador lo dice y ofrece buscar por apellido o ID FIDE", /No aparece/.test(await u.locator("[data-buscar-etiqueta]").textContent()));
     await u.locator('[data-c="nombre"]').fill("Ana");
     await u.locator('[data-c="apellidos"]').fill("Mora Solís");
     await u.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
     igual("al escribir nombre y apellidos se busca en FIDE como «Apellidos, Nombre», sin tildes", s2.anotado.buscado.slice(-1)[0], { lista: "fide", q: "Mora Solis, Ana" });
     cierto("y con una sola persona se carga sola su ID FIDE", /ID FIDE 6400000 cargado/.test(await u.locator("[data-estado-nombre]").textContent()) && /Elegido: WCM Mora Solis, Ana/.test(await u.locator("[data-elegido]").textContent()));
     igual("su nombre se queda como lo escribió (con tilde)", await u.locator('[data-c="apellidos"]').inputValue(), "Mora Solís");
-    await u.locator('input[name="p1-fide"][value="no"]').check();
+    // Al jugador de Costa Rica no se le pregunta «¿Tiene ID FIDE?»: hay un botón (6/12/2026).
+    cierto("al jugador de Costa Rica no se le pregunta si tiene ID FIDE", !(await u.locator("[data-fide-radios]").isVisible()) && await u.locator("[data-boton-sin-fide]").isVisible());
+    await u.locator("[data-boton-sin-fide]").click();
+    cierto("«No tiene ID FIDE» lo deja sin ID y ofrece volver", await u.locator('input[name="p1-fide"][value="no"]').isChecked() && await u.locator("[data-boton-con-fide]").isVisible()
+      && !(await u.locator("[data-boton-sin-fide]").isVisible()));
     await llenar(u, { nacimiento: "1990-01-01" });
     igual("sin ID FIDE, adulto: B o ninguno", await u.locator('input[name="p1-clasico"]').evaluateAll((xs) => xs.filter((x) => !x.disabled).map((x) => x.value)), ["B", ""]);
     cierto("y le explica que la FCA tramita el ID", await u.locator("[data-sin-fide]").isVisible() && await u.locator("[data-fed-cr]").isVisible());
@@ -503,7 +563,9 @@ const FILAS_FIDE = [
       r.fulfill({ contentType: "application/json", body: JSON.stringify(codigoVisto === "MET-ABCD-EFGH" ? { ok: true, codigo: "MET-ABCD-EFGH", porcentaje: 100 }
         : codigoVisto === "MET-SOLO-BBBB" ? { ok: true, codigo: "MET-SOLO-BBBB", porcentaje: 100, aplica: ["inscripcion"], torneos: ["B"] } : { ok: false, error: "Ese código no existe, ya se usó o fue anulado." }) }); });
     await u.locator('input[name="p1-clasico"][value="B"]').check();
-    cierto("el B sin código cuesta $45", /\$45\.00/.test(await s2.p.textContent("#total")));
+    cierto("el B sin código cuesta $45: a quien es de Costa Rica, ₡20 700", /₡20\s?700/.test(await s2.p.textContent("#total")), await s2.p.textContent("#total"));
+    cierto("el código de descuento va plegado", !(await u.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility())));
+    await u.locator("[data-plegable-codigo] > summary").click();
     await u.locator("[data-codigo-entrada]").fill("met-zzzz-zzzz");
     await u.locator("[data-codigo-aplicar]").click();
     await u.locator("[data-codigo-estado]").filter({ hasText: "no existe" }).waitFor({ timeout: 5000 });
@@ -522,7 +584,7 @@ const FILAS_FIDE = [
       /inscripción sin costo solo en Metropolitano B\. Otro torneo que se agregue se paga\./.test(await u.locator("[data-codigo-estado]").textContent()) && /sin costo/.test(await s2.p.textContent("#total")),
       await u.locator("[data-codigo-estado]").textContent());
     await u.locator("[data-blitz]").check();
-    cierto("y si suma el blitz, le sale la diferencia: $12 y pide el pago", /\$12\.00/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
+    cierto("y si suma el blitz, le sale la diferencia: $12 (₡5 520) y pide el pago", /₡5\s?520/.test(await s2.p.textContent("#total")) && await s2.p.locator("#con-pago").isVisible(), await s2.p.textContent("#total"));
     await u.locator("[data-blitz]").uncheck();
     await u.locator("[data-rol]").selectOption("acompanante");
     await u.locator("[data-rol]").dispatchEvent("change");
@@ -600,7 +662,7 @@ const FILAS_FIDE = [
       && await gm.locator("[data-caja-docs] > div").first().evaluate((x) => x.checkVisibility()) && /de avión o de bus/.test(await gm.locator("[data-caja-docs]").textContent()));
     await gm.locator('[data-c="medio"]').selectOption("");
     igual("la nacionalidad del GM de Guatemala sale de su federación en FIDE", await gm.locator('[data-c="nacionalidad"]').inputValue(), "Guatemala");
-    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m", documento_tipo: "pasaporte", documento: "G1234567",
+    await llenar(gm, { nacimiento: "1990-04-04", sexo: "m",
       correo: "gm@ejemplo.com", telefono: "+502 5555 1234", emer_nombre: "Ana Pérez", emer_telefono: "+502 5555 0000" });
     await gm.locator('input[name="p1-clasico"][value="A"]').check();
     await gm.locator('input[name="p1-tit-hosp"][value="si"]').check();
@@ -660,7 +722,7 @@ const FILAS_FIDE = [
     await im.locator('[data-c="acepta_hospedaje"]').check();
     await im.locator('[data-c="provincia"]').selectOption("Cartago");
     await im.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(im, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await llenar(im, { nacimiento: "1985-05-05", sexo: "m", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
     await im.locator('input[name="p1-clasico"][value="A"]').check();
     await im.locator("[data-foto]").setInputFiles(FOTO);
     await s4.p.check("#acepta-reglamento"); await s4.p.check("#acepta-seguro"); await s4.p.check("#acepta-datos");
@@ -693,15 +755,11 @@ const FILAS_FIDE = [
     await im2.locator('[data-celda="2026-12-26|almuerzo"]').check();
     await im2.locator('[data-c="provincia"]').selectOption("Cartago");
     await im2.locator('[data-c="canton"]').selectOption("Cartago");
-    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", documento: "3-0333-0333", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
+    await llenar(im2, { nacimiento: "1985-05-05", sexo: "m", correo: "im@ejemplo.com", telefono: "+506 7111 1111", emer_nombre: "Rosa Arias", emer_telefono: "88880000" });
     await im2.locator('input[name="p1-clasico"][value="A"]').check();
     await im2.locator("[data-foto]").setInputFiles(FOTO);
     await s4b.p.check("#acepta-reglamento"); await s4b.p.check("#acepta-seguro"); await s4b.p.check("#acepta-datos");
     await s4b.p.waitForFunction(() => document.querySelector("[data-foto-lista] img"));
-    await llenar(im2, { documento: "3-0333-033" });
-    await s4b.p.click("#revisar");
-    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await s4b.p.textContent("#errores-lista")), await s4b.p.textContent("#errores-lista"));
-    await llenar(im2, { documento: "3-0333-0333" });
     await s4b.p.click("#revisar");
     await s4b.p.waitForSelector("#resumen:not(.hidden)", { timeout: 15000 });
     cierto("el invitado que se queda en otro lado pasa sin días ni condiciones, y el resumen lo dice", /No lo necesita: se queda en otro lado/.test(await s4b.p.textContent("#resumen-personas"))
@@ -740,6 +798,18 @@ const FILAS_FIDE = [
       && pInv.lineas.some((l) => /^Parqueo, 2 días \(placa ABC123\) \(sin costo por título GM\)$/.test(l.texto) && l.usd === 0), pInv);
     const pArb = R.precio({ rol: "arbitro", titulo: "IM", torneos: [], hoy: "2026-11-28", parqueo: 6.52, parqueoDias: 2, parqueoCrc: 3000 });
     cierto("pero el IM que viene de árbitro sí paga su parqueo", pArb.usd === 6.52 && pArb.crc === 3000, pArb);
+    // El tipo de cambio de venta del BCCR (5/12/2026): los torneos pasan a colones a ese tipo, y la
+    // licencia (₡5 000) y el parqueo (₡1 500 por día) van exactos; las líneas suman justo el total.
+    R.fijarTipoCambio(445.26, "2026-12-05");
+    const pTc = R.precio({ rol: "jugador", torneos: ["U14", "BLITZ"], metodo: "sinpe", hoy: "2026-12-05", nacimiento: "2014-01-01",
+      parqueo: R.parqueoUsd(2, 1500), parqueoCrc: 3000, parqueoDias: 2, placa: "BKY923", licenciaCrc: 5000 });
+    igual("al tipo del BCCR (₡445,26): U14 ₡15 584, blitz ₡5 343, parqueo ₡3 000 y licencia ₡5 000, exactos, y suman el total",
+      [pTc.lineas.map((l) => l.crc), pTc.crc, pTc.lineas.reduce((x, l) => x + l.crc, 0) + pTc.ivaCrc], [[15584, 5343, 3000, 5000], 28927, 28927]);
+    const pTc2 = R.precio({ rol: "jugador", torneos: ["A"], metodo: "colones", hoy: "2026-12-18", nacimiento: "1950-01-01", factura: true,
+      descuento: 50, descuentoAplica: ["inscripcion", "parqueo"], parqueo: R.parqueoUsd(3, 1500), parqueoCrc: 4500, parqueoDias: 3 });
+    cierto("con recargo, senior, código e IVA, las líneas en colones también suman justo el total (el parqueo, exacto)",
+      pTc2.lineas.reduce((x, l) => x + l.crc, 0) + pTc2.ivaCrc === pTc2.crc && pTc2.lineas.find((l) => l.torneo === "PARQUEO").crc === 4500, pTc2);
+    R.fijarTipoCambio(460, null);
     // Un entrenador: no paga inscripción y el parqueo sí se le cobra (al invitado titulado, no).
     await pq.locator("[data-rol]").selectOption("entrenador");
     await pq.locator("[data-rol]").dispatchEvent("change");
@@ -759,8 +829,8 @@ const FILAS_FIDE = [
     await pq.locator('[data-parqueo-dia][value="2026-12-28"]').check();
     await llenar(pq, { placa: "bcd-123", placa2: "mot 456" });
     cierto("el total cobra los días marcados: 2 × ₡1 500 = $6.52 (el entrenador no paga inscripción), y a quien es de Costa Rica se lo dice en colones, exacto: ₡3 000",
-      /Parqueo, 2 días \(placa BCD123\): \$6\.52/.test(await s5.p.textContent("#total"))
-      && /Total: ₡3\s?000 \(\$6\.52\)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
+      /Parqueo, 2 días \(placa BCD123\): ₡3\s?000/.test(await s5.p.textContent("#total"))
+      && /Total: ₡3\s?000(?!\d)/.test(await s5.p.textContent("#total")) && /Total: ₡3\s?000$/.test(await s5.p.textContent("#barra-total")), await s5.p.textContent("#total"));
     // Con algo que cobrar, ya se paga.
     await s5.p.check('input[name="metodo"][value="dolares"]');
     await s5.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await s5.p.fill("#pago_fecha", "2026-11-27"); await s5.p.fill("#pago_hora", "14:30");
@@ -806,8 +876,10 @@ const FILAS_FIDE = [
     cierto("al acompañante no se le piden ni de dónde viene, ni FIDE, ni nacimiento, sexo, nacionalidad, emergencia o accesibilidad",
       !(await verAc('input[name="p1-origen"]')) && !(await verAc("[data-bloque-fide]")) && !(await verAc('[data-c="nacimiento"]')) && !(await verAc('[data-c="sexo"]'))
       && !(await verAc('[data-c="nacionalidad"]')) && !(await verAc('[data-c="emer_nombre"]')) && !(await verAc("[data-plegable-condicion]")));
-    cierto("sí el nombre, el documento, el correo, el teléfono, a quién acompaña (opcional) y la foto opcional", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
-      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]') && await verAc("[data-foto-opcional]"));
+    cierto("sí el nombre, el documento, el correo, el teléfono y a quién acompaña (opcional)", await verAc('[data-c="documento"]') && await verAc('[data-c="correo"]')
+      && await verAc('[data-c="telefono"]') && await verAc('[data-c="visita"]'));
+    // Al acompañante no se le pide foto, ni opcional (pedido del dueño, 5/12/2026).
+    cierto("al acompañante no se le pide foto, ni opcional", !(await verAc("[data-caja-foto]")) && !(await verAc("[data-tomar-foto]")));
     cierto("sin acompañar a un atleta que se hospede, no se le ofrecen hospedaje ni alimentación", !(await verAc("[data-caja-hosp-alim]")));
     await llenar(ta, { nombre: "Rosa", apellidos: "Vega Mora", documento: "1-3333-4444", correo: "rosa@ejemplo.com", telefono: "+506 8888 1111", visita: "Ana Mora Solís" });
     await ta.locator('[data-c="visita_hospeda"]').check();
@@ -849,7 +921,7 @@ const FILAS_FIDE = [
     await llenar(tp, { nombre: "Marta", apellidos: "Quesada Solís", correo: "marta@ejemplo.com", telefono: "8888 2222", placa: "xyz-111" });
     await tp.locator('[data-parqueo-dia][value="2026-12-29"]').check();
     await tp.locator('[data-parqueo-dia][value="2026-12-30"]').check();
-    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000 \(\$6\.52\)/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
+    cierto("el total, en colones y exacto: 2 días a ₡1 500 = ₡3 000", /Total: ₡3\s?000(?!\d)/.test(await sp.p.textContent("#total")) && !/\$\d/.test(await sp.p.textContent("#total")), await sp.p.textContent("#total"));
     await sp.p.check('input[name="metodo"][value="sinpe"]');
     cierto("y por SINPE se paga exacto: ₡3 000", /₡3\s?000/.test(await sp.p.textContent("#datos-metodo")) && !/₡2\s?999/.test(await sp.p.textContent("#total")), await sp.p.textContent("#datos-metodo"));
     await sp.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await sp.p.fill("#pago_fecha", "2026-11-27"); await sp.p.fill("#pago_hora", "14:30");
@@ -859,10 +931,13 @@ const FILAS_FIDE = [
     await sp.p.click("#revisar");
     cierto("un teléfono de Costa Rica con 7 números no pasa: tiene que tener 8", /Un teléfono de Costa Rica tiene 8 números/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
     await tp.locator('[data-c="telefono"]').fill("8888 2222");
+    // La hora es opcional y la fecha arranca en hoy (6/12/2026); sin fecha no avanza.
     await sp.p.fill("#pago_hora", "");
+    await sp.p.fill("#pago_fecha", "");
     await sp.p.click("#revisar");
-    cierto("sin la hora del depósito no avanza (con la fecha, tesorería encuentra el pago)", /Falta la fecha y la hora del depósito/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
-    await sp.p.fill("#pago_hora", "14:30");
+    const errSinFecha = await sp.p.textContent("#errores-lista");
+    cierto("sin la fecha del depósito no avanza, y sin la hora sí (es opcional)", /Falta la fecha del depósito/.test(errSinFecha) && !/hora del depósito/.test(errSinFecha), errSinFecha);
+    await sp.p.fill("#pago_fecha", "2026-11-27");
     await sp.p.click("#revisar");
     cierto("sin aceptar las condiciones del parqueo ni los datos no avanza, y dice las dos", /aceptar el uso de los datos/.test(await sp.p.textContent("#errores-lista"))
       && /aceptar las condiciones del parqueo/.test(await sp.p.textContent("#errores-lista")), await sp.p.textContent("#errores-lista"));
@@ -877,10 +952,10 @@ const FILAS_FIDE = [
     await sp.p.click("#enviar");
     await sp.p.waitForSelector("#listo:not(.hidden)", { timeout: 10000 });
     const ep = sp.anotado.enviado, xpq = ep.personas[0];
-    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
+    cierto("se manda en el modo «parqueo»: el teléfono con su código, sin documento, sin la hora del pago (no se llenó), con días y placa, los datos y las condiciones del parqueo (como acepta_seguro)",
       ep.modo === "parqueo" && xpq.rol === "parqueo" && xpq.telefono === "+506 8888 2222" && xpq.documento === "" && xpq.foto === null && xpq.parqueo === true
       && xpq.placa === "XYZ111" && JSON.stringify(xpq.parqueo_dias) === '["2026-12-29","2026-12-30"]' && ep.acepta_datos === true && ep.acepta_reglamento === false
-      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && ep.pago_hora === "14:30" && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
+      && ep.acepta_seguro === true && ep.pago_metodo === "sinpe" && ep.pago_fecha === "2026-11-27" && !("pago_hora" in ep) && !sp.anotado.subidos.some((x) => /\/foto\//.test(x)), ep);
     cierto("y al terminar, no ofrece gafetes: dice que el espacio queda apartado al verificarse el pago", !(await verSp("#bajar-gafete")) && /tu espacio queda apartado esos días/.test(await sp.p.textContent("#listo-pago")));
     igual("sin errores al comprar solo el parqueo", sp.anotado.errores, []);
     await sp.p.close();
@@ -903,6 +978,7 @@ const FILAS_FIDE = [
       await tc.locator("[data-codigo-aplicar]").click();
       await tc.locator("[data-codigo-estado]").filter({ hasText: texto }).waitFor({ timeout: 5000 });
     };
+    await tc.locator("[data-plegable-codigo] > summary").click();
     cierto("quien compra solo el parqueo también ve la casilla del código", await tc.locator("[data-codigo-entrada]").evaluate((x) => x.checkVisibility()));
     await aplicar("met-ins1-aaaa", "la inscripción no tiene costo");
     await cp.p.check("#acepta-datos"); await cp.p.check("#acepta-parqueo");
@@ -910,7 +986,7 @@ const FILAS_FIDE = [
     cierto("un código solo de la inscripción no le sirve a quien no se inscribe: lo dice y no avanza",
       /no le descuenta nada a lo que pide esta persona: es para la inscripción/.test(await cp.p.textContent("#errores-lista")) && /Total: ₡3\s?000/.test(await cp.p.textContent("#total")), await cp.p.textContent("#errores-lista"));
     await aplicar("met-prq5-aaaa", "50 % de descuento en la alimentación y el parqueo");
-    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500 \(\$3\.26\)/.test(await cp.p.textContent("#total"))
+    cierto("un código del 50 % del parqueo deja el total en la mitad, exacto en colones: ₡1 500", /Total: ₡1\s?500(?!\d)/.test(await cp.p.textContent("#total"))
       && /Código de descuento \(−50 %\)/.test(await cp.p.textContent("#total")) && await cp.p.locator("#con-pago").isVisible(), await cp.p.textContent("#total"));
     await aplicar("met-prq1-aaaa", "sin costo en el parqueo");
     cierto("con un código del 100 % del parqueo no hay nada que pagar y no se pregunta nada del pago",
@@ -943,7 +1019,7 @@ const FILAS_FIDE = [
     await d.locator('[data-c="canton"]').selectOption("Barva");
     await llenar(d, { nombre: "Carlos", apellidos: "Rojas Vega", nacimiento: "1980-03-03", sexo: "m", documento: "4-0123-0456", correo: "carlos@ejemplo.com", telefono: "+506 7000 0000" });
     // En un grupo no se pide ningún contacto de emergencia, tampoco al delegado: es él (pedido del dueño, 5/12/2026).
-    cierto("al delegado tampoco se le pide contacto de emergencia: en un grupo es el delegado", await d.locator("[data-emer-delegado]").isVisible()
+    cierto("al delegado tampoco se le pide contacto de emergencia: en un grupo la caja ni sale", !(await d.locator("[data-caja-emergencia]").isVisible())
       && !(await d.locator('[data-c="emer_nombre"]').isVisible()));
     await d.locator('input[name="p2-hosp"][value="si"]').check();
     await d.locator("[data-plegable-comidas] > summary").click();
@@ -963,17 +1039,36 @@ const FILAS_FIDE = [
     cierto("a cada persona nueva se le copia de dónde viene, el hospedaje y las comidas del delegado",
       (await j.locator('[data-c="provincia"]').inputValue()) === "Heredia" && (await j.locator('[data-c="canton"]').inputValue()) === "Barva" && await j.locator('input[name="p3-hosp"][value="si"]').isChecked()
       && await j.locator('[data-celda="2026-12-27|almuerzo"]').isChecked() && await j.locator('[data-alim][value="si"]').isChecked());
-    cierto("y la emergencia la atiende el delegado: a la persona del grupo no se le pide otro contacto", await j.locator("[data-emer-delegado]").isVisible()
+    cierto("y la emergencia la atiende el delegado: a la persona del grupo no le sale la caja de la emergencia", !(await j.locator("[data-caja-emergencia]").isVisible())
       && !(await j.locator('[data-c="emer_nombre"]').isVisible()));
-    cierto("el correo de un integrante es opcional", await j.locator("[data-nota-contacto]").isVisible());
+    // El correo y el teléfono del integrante, plegados tras un botón (6/12/2026).
+    cierto("el correo de un integrante es opcional: plegado tras «+ Agregar su correo y teléfono»", await j.locator("[data-mostrar-contacto]").isVisible() && !(await j.locator('[data-c="correo"]').isVisible()));
+    await j.locator("[data-mostrar-contacto]").click();
+    cierto("y al tocarlo salen, con la nota de que son opcionales", await j.locator('[data-c="correo"]').isVisible() && await j.locator("[data-nota-contacto]").isVisible() && !(await j.locator("[data-mostrar-contacto]").isVisible()));
+    // Lo que es igual al delegado no se repite: un resumen que lo sigue (6/12/2026).
+    cierto("al integrante no se le vuelve a preguntar de dónde viene, la nacionalidad, el documento ni la provincia: lo dice el resumen",
+      await j.locator("[data-igual-grupo]").isVisible() && !(await j.locator('input[name="p3-origen"][value="cr"]').isVisible()) && !(await j.locator('[data-c="nacionalidad"]').isVisible())
+      && !(await j.locator('[data-c="documento_tipo"]').isVisible()) && !(await j.locator('[data-c="provincia"]').isVisible()) && /De Costa Rica.*Heredia, Barva/.test(await j.locator("[data-igual-resumen]").textContent()),
+      await j.locator("[data-igual-resumen]").textContent());
+    await d.locator('[data-c="club"]').fill("Club Barva");
+    cierto("y sigue al delegado: lo que él cambia, cambia en el integrante", (await j.locator('[data-c="club"]').inputValue()) === "Club Barva" && /Club Barva/.test(await j.locator("[data-igual-resumen]").textContent()));
+    await j.locator("[data-igual-cambiar]").click();
+    cierto("«Cambiar para esta persona» abre sus campos, con lo del delegado", await j.locator('[data-c="club"]').isVisible() && (await j.locator('[data-c="club"]').inputValue()) === "Club Barva"
+      && !(await j.locator("[data-igual-grupo]").isVisible()) && await j.locator("[data-igual-usar]").isVisible());
+    await j.locator('[data-c="club"]').fill("Colegio de Barva");
+    await d.locator('[data-c="club"]').fill("Club Heredia");
+    cierto("y entonces ya no sigue al delegado", (await j.locator('[data-c="club"]').inputValue()) === "Colegio de Barva");
+    await j.locator("[data-igual-usar]").click();
+    cierto("«Usar lo mismo que el delegado» lo vuelve a resumir y a seguir", (await j.locator('[data-c="club"]').inputValue()) === "Club Heredia" && await j.locator("[data-igual-grupo]").isVisible());
     await j.locator('[data-c="nombre"]').fill("Andrea");
     await j.locator('[data-c="apellidos"]').fill("Mora Solis");
     await j.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });   // Andrea, sin Elo: B
-    await llenar(j, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
-    // Menor en un grupo: el responsable es el delegado o encargado, no se le pide (5/12/2026).
+    // Con su ID FIDE, a la jugadora del grupo no se le pide documento (5/12/2026): no se escribe.
+    await llenar(j, { nacimiento: "1990-07-07", sexo: "f" });
+    // Menor en un grupo: el responsable es el delegado o encargado; la caja ni sale (5/12/2026).
     await llenar(j, { nacimiento: "2010-07-07" });
-    cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja lo dice y no lleva asteriscos)", await j.locator("[data-caja-responsable]").isVisible()
-      && await j.locator("[data-resp-delegado]").isVisible() && !(await j.locator("[data-ast-resp]").first().isVisible()));
+    cierto("al menor de un grupo no se le pide responsable: es el delegado (la caja no sale)", !(await j.locator("[data-caja-responsable]").isVisible())
+      && !(await j.locator('[data-c="resp_nombre"]').isVisible()));
     await llenar(j, { nacimiento: "1990-07-07" });
     await j.locator('input[name="p3-clasico"][value="B"]').check();
     await j.locator("[data-foto]").setInputFiles(FOTO);
@@ -982,8 +1077,16 @@ const FILAS_FIDE = [
       && await en.locator('[data-c="documento"]').isVisible() && await en.locator("[data-foto-opcional]").isVisible());
     await llenar(en, { nombre: "Pedro", apellidos: "Solano", documento: "2-3333-4444" });
     await en.locator("[data-foto]").setInputFiles(FOTO);
-    cierto("el total del grupo suma solo a la jugadora", /\$45\.00/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
+    cierto("el total del grupo suma solo a la jugadora", /₡20\s?700/.test(await g.p.textContent("#total")) && /entrenador: sin costo/.test(await g.p.textContent("#total")));
+    // SICOP, solo en un grupo con delegado de Costa Rica: sin comprobante ni factura, solo la institución (5/12/2026).
+    const radioSicop = g.p.locator('input[name="metodo"][value="sicop"]');
+    cierto("en un grupo con delegado de Costa Rica se ofrece pagar por SICOP", await radioSicop.isVisible());
+    await radioSicop.check();
+    cierto("por SICOP se pide solo la institución: ni comprobante, ni fecha del pago, ni factura", await g.p.isVisible("#sicop_institucion")
+      && !(await g.p.isVisible("#comprobante-boton")) && !(await g.p.isVisible("#pago_fecha")) && !(await g.p.isVisible("#quiere-factura"))
+      && /Monto a tramitar por SICOP: ₡/.test(await g.p.textContent("#datos-metodo")), await g.p.textContent("#datos-metodo"));
     await g.p.check('input[name="metodo"][value="dolares"]');
+    cierto("con otro método vuelven el comprobante y la factura", !(await g.p.isVisible("#sicop_institucion")) && await g.p.isVisible("#pago_fecha") && await g.p.isVisible("#quiere-factura"));
     await g.p.check("#quiere-factura");
     cierto("con factura se suma el IVA del 13 %", /IVA del 13 %.*\$5\.85/.test(await g.p.textContent("#total")) && /Total: \$50\.85/.test(await g.p.textContent("#total")), await g.p.textContent("#total"));
     await g.p.selectOption("#fac_tipo", "juridica");
@@ -998,6 +1101,10 @@ const FILAS_FIDE = [
     await g.p.click("#revisar");
     cierto("sin las otras señas, la factura no deja seguir y lo dice", /Factura: falta la dirección/.test(await g.p.textContent("#msg")), await g.p.textContent("#msg"));
     await g.p.fill("#fac_senas", "100 m norte del parque");
+    await llenar(d, { documento: "4-0123-045" });
+    await g.p.click("#revisar");
+    cierto("la cédula de Costa Rica con 8 números no pasa: tiene que tener 9", /La cédula de Costa Rica tiene 9 números/.test(await g.p.textContent("#errores-lista")), await g.p.textContent("#errores-lista"));
+    await llenar(d, { documento: "4-0123-0456" });
     await g.p.click("#revisar");
     await g.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     if (!(await g.p.isVisible("#resumen"))) cierto("el grupo pasa a la revisión", false, await g.p.textContent("#msg"));
@@ -1008,7 +1115,7 @@ const FILAS_FIDE = [
     await g.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
     const ge = g.anotado.enviado;
     cierto("se manda el grupo entero en un envío, con su delegado primero", ge && ge.modo === "grupo" && ge.delegacion === "Club Ajedrez Heredia" && ge.personas.length === 3
-      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099"
+      && ge.personas[0].es_delegado === true && ge.personas[0].rol === "delegado" && ge.personas[0].provincia === "Heredia" && ge.personas[0].canton === "Barva" && ge.personas[0].viaje === null && ge.personas[1].rol === "jugador" && ge.personas[1].fide_id === "6400099" && ge.personas[1].documento === "" && ge.personas[1].documento_tipo === ""
       && JSON.stringify(ge.personas[1].torneos) === '["B"]' && ge.personas[2].rol === "entrenador" && ge.personas[2].sin_fide === true && ge.personas[2].federacion === null
       && ge.personas.every((x) => /^foto\//.test(x.foto)) && ge.pago_metodo === "dolares", ge);
     cierto("la emergencia del delegado es él mismo", ge && ge.personas[0].emergencia && ge.personas[0].emergencia.nombre === "Carlos Rojas Vega"
@@ -1081,7 +1188,7 @@ const FILAS_FIDE = [
     await it.locator('[data-c="nombre"]').fill("Andrea"); await it.locator('[data-c="apellidos"]').fill("Mora Solis");
     await it.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 }).catch(() => {});
     await ip.waitForFunction(() => /6400099/.test(document.querySelector("[data-estado-nombre]").textContent), null, { timeout: 8000 });
-    await llenar(it, { nacimiento: "1990-07-07", documento: "1-1111-2222", correo: "andrea@ejemplo.com", telefono: "+506 8888 0000", emer_nombre: "Carlos Rojas", emer_telefono: "88887777" });
+    await llenar(it, { nacimiento: "1990-07-07", correo: "andrea@ejemplo.com", telefono: "+506 8888 0000", emer_nombre: "Carlos Rojas", emer_telefono: "88887777" });
     await it.locator("[data-foto]").setInputFiles(FOTO);
     await ip.waitForFunction(() => document.querySelectorAll("[data-foto-lista] img").length === 1);
     igual("en inglés, nada del paso 1 queda en español", await enEspanol(ip), []);
@@ -1091,14 +1198,27 @@ const FILAS_FIDE = [
     cierto("sin Elo y nacida en 1990: el B, elegido solo", await it.locator('input[name="p1-clasico"][value="B"]').isChecked());
     igual("en inglés, nada de los torneos queda en español", await enEspanol(ip), []);
     await ip.click("#siguiente");
+    // Sin responder la alimentación (llenar() la deja en «No»): sin hospedaje es opcional.
+    await it.evaluate((sec) => sec.querySelectorAll("[data-alim]").forEach((r) => { r.checked = false; r.dispatchEvent(new Event("change", { bubbles: true })); }));
     await ip.click("#siguiente");
-    cierto("en la estadía, sin la provincia no avanza", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /province or canton/.test(await ip.textContent("#errores-lista")));
+    // La provincia, el cantón y la alimentación (sin hospedaje) son opcionales (6/12/2026).
+    cierto("en la estadía, sin la provincia ni la alimentación igual avanza (son opcionales)", (await ip.textContent("#paso-titulo")).startsWith("Step 4"), await ip.textContent("#paso-titulo"));
+    await ip.click("#atras");
+    cierto("la alimentación sin hospedaje dice que es opcional", /\(optional\)/.test(await it.locator("[data-resumen-comidas]").textContent()) && !(await it.locator("[data-ast-alim]").isVisible()),
+      [await it.locator("[data-resumen-comidas]").textContent(), await it.locator("[data-ast-alim]").isVisible()]);
+    await it.locator('[data-c="provincia"]').selectOption("San José");
+    await ip.click("#siguiente");
+    cierto("con la provincia y sin el cantón, no avanza", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /canton of residence/.test(await ip.textContent("#errores-lista")), await ip.textContent("#errores-lista"));
     await it.locator('[data-c="provincia"]').selectOption("San José"); await it.locator('[data-c="canton"]').selectOption("Escazú");
     await it.locator('input[name="p1-hosp"][value="si"]').check();
     cierto("las condiciones del hospedaje, en inglés", /The door closes at 10:30 p\.m\./.test(await it.locator("[data-condiciones-texto]").textContent())
       && /I have read and accept the conditions of the lodging/.test(await it.locator("[data-acepto-hospedaje]").textContent()));
     await it.locator('[data-c="acepta_compartir"]').check(); await it.locator('[data-c="acepta_hospedaje"]').check();
     igual("en inglés, nada de la estadía queda en español", await enEspanol(ip), []);
+    await ip.click("#siguiente");
+    cierto("con hospedaje, la alimentación sí se responde", (await ip.textContent("#paso-titulo")).startsWith("Step 3") && /\(Answer needed\)/.test(await it.locator("[data-resumen-comidas]").textContent()),
+      await it.locator("[data-resumen-comidas]").textContent());
+    await it.evaluate((sec) => { const r = sec.querySelector('[data-alim][value="no"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); });
     await ip.click("#siguiente");
     igual("después, el pago y confirmar, en el mismo paso", await ip.textContent("#paso-titulo"), "Step 4 of 4: Payment and confirmation");
     await ip.check('input[name="metodo"][value="sinpe"]');
@@ -1160,14 +1280,15 @@ const FILAS_FIDE = [
       /Agregas personas a la delegación Club Ajedrez Heredia \(delegado: Carlos Rojas Vega\)/.test(await ag.p.textContent("#aviso-agregar"))
       && (await ag.p.inputValue("#delegacion")) === "Club Ajedrez Heredia" && await ag.p.locator("#delegacion").evaluate((x) => x.readOnly)
       && (await a0.locator("[data-rol]").inputValue()) === "jugador" && await ag.p.isVisible("#agregar") && !(await ag.p.isVisible("#caja-grupo-texto")), await ag.p.textContent("#aviso-agregar"));
-    cierto("y la emergencia es la del delegado de antes", await a0.locator("[data-emer-delegado]").isVisible() && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
+    cierto("y la emergencia es la del delegado de antes (la caja no sale)", !(await a0.locator("[data-caja-emergencia]").isVisible()) && !(await a0.locator('[data-c="emer_nombre"]').isVisible()));
     await a0.locator('[data-c="nombre"]').fill("Andrea");
     await a0.locator('[data-c="apellidos"]').fill("Mora Solis");
     await a0.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f", documento: "1-1111-2222" });
+    await llenar(a0, { nacimiento: "1990-07-07", sexo: "f" });   // con ID FIDE en un grupo: sin documento
     await a0.locator('[data-c="provincia"]').selectOption("Heredia"); await a0.locator('[data-c="canton"]').selectOption("Barva");
     await a0.locator('input[name$="-clasico"][value="B"]').check();
     await a0.locator("[data-foto]").setInputFiles(FOTO);
+    cierto("al agregar a un grupo cuyo delegado no se sabe de Costa Rica, no se ofrece SICOP", !(await ag.p.locator('input[name="metodo"][value="sicop"]').isVisible()));
     await ag.p.check('input[name="metodo"][value="dolares"]');
     await ag.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await ag.p.fill("#pago_fecha", "2026-11-28"); await ag.p.fill("#pago_hora", "09:15");
     await ag.p.check("#acepta-reglamento"); await ag.p.check("#acepta-seguro"); await ag.p.check("#acepta-datos");
@@ -1208,66 +1329,6 @@ const FILAS_FIDE = [
       && Object.keys(emb0[0]).sort().join() === "p_idioma,p_modo,p_paso,p_sesion" && emb.anotado.embudo.length === 2 && emb.anotado.embudo[1].p_sesion === emb0[0].p_sesion, emb.anotado.embudo);
     await ctxE.close();
 
-    // Cargar el grupo desde una hoja de Excel (pedido del dueño, 29/11/2026).
-    console.log("   El grupo desde Excel");
-    const ex2 = await abrir(null, "?todo=1");
-    await ex2.p.check('input[name="modo"][value="grupo"]');
-    const [plant] = await Promise.all([ex2.p.waitForEvent("download", { timeout: 15000 }), ex2.p.click("#bajar-plantilla")]);
-    const zipPl = fs.readFileSync(await plant.path());
-    cierto("«Bajar la plantilla» baja un Excel con las columnas y cómo llenarla", zipPl.slice(0, 2).toString() === "PK" && /Apellidos/.test(zipPl.toString("latin1"))
-      && /Torneo cl/.test(zipPl.toString("latin1")) && plant.suggestedFilename() === "Plantilla grupo Metropolitano 2026.xlsx", plant.suggestedFilename());
-    // Se elige en vez de escribir, y la primera fila es la del delegado (pedido del dueño, 5/12/2026).
-    cierto("la plantilla trae las listas para elegir (sexo, torneo, blitz) y la fila del delegado", /<dataValidations count="5">/.test(zipPl.toString("utf8"))
-      && /&quot;Mujer,Hombre&quot;/.test(zipPl.toString("utf8")) && /&quot;A,B,U14,Ninguno&quot;/.test(zipPl.toString("utf8")) && />Delegado</.test(zipPl.toString("utf8")));
-    const ENC = "Rol;Nombre;Apellidos;ID FIDE;Fecha de nacimiento;Sexo;Torneo clásico;Blitz;Número de documento;Correo;Teléfono;Hospedaje\n";
-    const CSV = path.join(require("os").tmpdir(), "metropolitano-grupo-prueba.csv");
-    // Sin la fila del delegado no se carga nada: es obligatoria.
-    fs.writeFileSync(CSV, ENC + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\n");
-    await ex2.p.setInputFiles("#subir-plantilla", CSV);
-    await ex2.p.waitForFunction(() => /Falta la fila del delegado/.test(document.getElementById("plantilla-estado").textContent), null, { timeout: 8000 });
-    igual("sin la fila del delegado, no carga a nadie y lo dice", await ex2.p.locator("#personas > section").count(), 1);
-    fs.writeFileSync(CSV, ENC + "Delegado;Carlos;Rojas Vega;;;Hombre;;No;4-0123-0456;carlos@ejemplo.com;+506 7000 0000;\n"
-      + ";Ana;Mora;6400000;02/05/2013;F;A;Sí;1-2345-0678;;;\nEntrenador;Pedro;Solano;;;M;;;2-3333-4444;;;No\nJugador;Luis;X;;31/02/2010;M;B;;;;;\n"
-      + "Jugador;Sofia;Vargas Mena;6400777;01/01/1995;Mujer;A;No;;;;\nJugador;Rosa;Brenes;6400099;07/07/1991;Mujer;U14;No;;;;\nJugador;;;;;;;No;;;;\n");
-    await ex2.p.setInputFiles("#subir-plantilla", CSV);
-    const dlgDel = ex2.p.locator('dialog[data-avisos="formulario"][open]');
-    await dlgDel.waitFor({ timeout: 8000 });
-    cierto("al subirla pregunta qué hace el delegado de la hoja (sin torneos: «Solo es el delegado»)", /Carlos Rojas Vega/.test(await dlgDel.textContent())
-      && (await dlgDel.locator("select").inputValue()) === "delegado");
-    await dlgDel.locator("select").selectOption("entrenador");
-    await dlgDel.locator("[data-avisos-aceptar]").click();
-    await ex2.p.waitForFunction(() => document.querySelectorAll("#personas > section").length === 6, null, { timeout: 8000 });
-    cierto("el delegado se llena con su fila y con lo que se contestó; la fila vacía (solo el «No» de fábrica) no es nadie",
-      (await tarjeta(ex2.p, 0).locator("[data-rol]").inputValue()) === "entrenador" && (await tarjeta(ex2.p, 0).locator('[data-c="nombre"]').inputValue()) === "Carlos"
-      && (await tarjeta(ex2.p, 0).locator('[data-c="telefono"]').inputValue()) === "+506 7000 0000");
-    const xl1 = tarjeta(ex2.p, 1), xl2 = tarjeta(ex2.p, 2);
-    await xl1.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
-    await ex2.p.waitForFunction(() => { const r = document.querySelectorAll("#personas > section")[1].querySelector('input[name$="-clasico"][value="A"]'); return r && r.checked; }, null, { timeout: 8000 }).catch(() => {});
-    cierto("la hoja arma una tarjeta por persona: con su ID FIDE la carga de FIDE, con su rol, su documento y sus torneos",
-      (await xl1.locator("[data-rol]").inputValue()) === "jugador" && /Mora Solis, Ana/.test(await xl1.locator("[data-elegido]").textContent())
-      && await xl1.locator('input[name$="-clasico"][value="A"]').isChecked() && await xl1.locator("[data-blitz]").isChecked()
-      && (await xl1.locator('[data-c="documento"]').inputValue()) === "1-2345-0678"
-      && (await xl2.locator("[data-rol]").inputValue()) === "entrenador" && (await xl2.locator('[data-c="apellidos"]').inputValue()) === "Solano",
-      [await xl1.locator("[data-elegido]").textContent(), await xl1.locator('input[name$="-clasico"]:checked').evaluateAll((xs) => xs.map((x) => x.value))]);
-    cierto("y dice cuántas cargó y qué fila tiene algo mal", /Se cargaron 5 personas/.test(await ex2.p.textContent("#plantilla-estado"))
-      && /Fila 5 \(Luis X\): la fecha de nacimiento «31\/02\/2010» no se entiende/.test(await ex2.p.textContent("#plantilla-estado")), await ex2.p.textContent("#plantilla-estado"));
-    // La revisión de cada persona: su ID FIDE, si el torneo le corresponde y su licencia de la FCA.
-    await ex2.p.waitForFunction(() => /Personas revisadas: 6\./.test((document.getElementById("plantilla-revision") || {}).textContent || ""), null, { timeout: 15000 });
-    const rev = (await ex2.p.textContent("#plantilla-revision")).replace(/\s+/g, " ");
-    cierto("la revisión confirma lo que está bien: el ID FIDE de esa persona, el torneo que le corresponde y la licencia",
-      /✓ ID FIDE 6400000: Mora Solis, Ana\./.test(rev) && /✓ Metropolitano A: le corresponde\./.test(rev) && /✓ Licencia de la FCA activa\./.test(rev), rev);
-    cierto("dice cuándo el ID FIDE es de otra persona", /⚠ El ID FIDE 6400099 es de «Mora Solis, Andrea» en FIDE, no de «Rosa Brenes»: revisa el número\./.test(rev)
-      && /⚠ En FIDE aparece nacido en 1990; la hoja dice 07\/07\/1991\./.test(rev), rev);
-    cierto("dice cuándo el torneo no le corresponde, y por qué (su edad o su Elo)",
-      /⚠ Pidió el Metropolitano U14, pero no le corresponde: nació en 1991 y el U14 es para nacidos desde 2012\. Quedó sin torneo clásico/.test(rev)
-      && /⚠ Pidió el Metropolitano A, pero no le corresponde: no tiene Elo FIDE estándar y el A pide 1900 o más\./.test(rev), rev);
-    cierto("y suma las licencias de la FCA: la de quien no la tiene activa y la de quien no tiene ID FIDE", /⚠ Sin la licencia de la FCA activa: se suma la licencia de un torneo/.test(rev)
-      && /⚠ Sin ID FIDE no se puede comprobar la licencia de la FCA/.test(rev) && /Licencias de la FCA que se suman al total: 2 ×/.test(rev), rev);
-    cierto("lo que hay que revisar va primero, en rojo y con ⚠ escrito; lo que está bien, plegado",
-      await ex2.p.locator("#plantilla-revision > ul p.text-red-700").first().isVisible() && (await ex2.p.locator("#plantilla-revision details").count()) === 1);
-    igual("sin errores al cargar la hoja", ex2.anotado.errores, []);
-    await ex2.p.close();
-
     // De otro país en un grupo: el delegado responde por todo, así que al jugador no se le
     // pide documento, correo ni teléfono (pedido del dueño, 29/11/2026). Al delegado, sí.
     const ex = await abrir(null, "?todo=1");
@@ -1276,7 +1337,8 @@ const FILAS_FIDE = [
     const exD = tarjeta(ex.p, 0), exJ = tarjeta(ex.p, 1);
     await exD.locator("[data-plegar]").click();   // al agregar, la del delegado se plegó
     await exD.locator('input[name$="-origen"][value="fuera"]').check();
-    await exJ.locator('input[name$="-origen"][value="fuera"]').check();
+    cierto("el integrante sigue al delegado que viene de afuera", await exJ.locator('input[name$="-origen"][value="fuera"]').isChecked() && /the same trip|el mismo viaje/.test(await exJ.locator("[data-igual-resumen]").textContent()),
+      await exJ.locator("[data-igual-resumen]").textContent());
     const seVe = (t, sel) => t.locator(sel).evaluate((x) => x.checkVisibility());
     cierto("al jugador de otro país en un grupo no se le piden documento, correo ni teléfono, y se le dice por qué",
       !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]')) && !(await seVe(exJ, '[data-c="correo"]')) && !(await seVe(exJ, '[data-c="telefono"]'))
@@ -1287,9 +1349,51 @@ const FILAS_FIDE = [
     const faltasEx = await ex.p.locator("#errores-lista li").allTextContents();
     cierto("y al revisar no se le reclama el documento", faltasEx.some((x) => /^2./.test(x)) && !faltasEx.some((x) => /^2..*documento/.test(x))
       && faltasEx.some((x) => /^1..*documento/.test(x)), faltasEx);
+    await exJ.locator("[data-igual-cambiar]").click();
     await exJ.locator('input[name$="-origen"][value="cr"]').check();
-    cierto("si resulta que es de Costa Rica, vuelven a pedirse", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="correo"]') && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    cierto("si resulta que es de Costa Rica, vuelven a pedirse (el correo, tras su botón, como a todo integrante)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, "[data-mostrar-contacto]") && !(await exJ.locator("[data-nota-extranjero]").isVisible()));
+    // Con su ID FIDE, el jugador del grupo no da nacionalidad ni documento: lo identifica FIDE (pedido del dueño, 5/12/2026).
+    await exJ.locator('[data-c="nombre"]').fill("Ana");
+    await exJ.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await exJ.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("con el ID FIDE elegido, al jugador del grupo no se le piden nacionalidad ni documento, y se le dice por qué",
+      !(await seVe(exJ, '[data-c="nacionalidad"]')) && !(await seVe(exJ, '[data-c="documento"]')) && !(await seVe(exJ, '[data-c="documento_tipo"]'))
+      && await exJ.locator("[data-nota-fide-grupo]").isVisible());
+    cierto("al delegado, sí", await seVe(exD, '[data-c="documento"]') && !(await exD.locator("[data-nota-fide-grupo]").isVisible()));
+    await ex.p.click("#revisar");
+    const faltasFide = await ex.p.locator("#errores-lista li").allTextContents();
+    cierto("y al revisar no se le reclaman", !faltasFide.some((x) => /^2..*(documento|nacionalidad)/.test(x)), faltasFide);
+    await exJ.locator("[data-boton-sin-fide]").click();
+    cierto("si no tiene ID FIDE, vuelven a pedirse (la FCA necesita su cédula para tramitarlo)", await seVe(exJ, '[data-c="documento"]') && await seVe(exJ, '[data-c="nacionalidad"]')
+      && !(await exJ.locator("[data-nota-fide-grupo]").isVisible()));
     await ex.p.close();
+
+    // Si FIDE no contesta, se busca en la lista nacional de Costa Rica y se dice (pedido del dueño, 5/12/2026).
+    fideMudo = true;
+    const mu = await abrir(null, "?todo=1");
+    const muT = tarjeta(mu.p, 0);
+    await muT.locator('[data-c="nombre"]').fill("Ana");
+    await muT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await muT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 15000 });
+    cierto("con FIDE callado, el ID FIDE sale de la lista nacional y la tarjeta dice de dónde",
+      mu.anotado.buscado.map((b) => b.lista).join() === "fide,fide,nacional" && /Elegido: WCM Mora Solis, Ana/.test(await muT.locator("[data-elegido]").textContent())
+      && /lista nacional de Costa Rica/.test(await muT.locator("[data-nota-respaldo]").textContent()), mu.anotado.buscado);
+    igual("sin errores con FIDE callado", mu.anotado.errores, []);
+    fideMudo = false;
+    await mu.p.close();
+
+    // Con la lista de FIDE del mes en la base, se busca ahí y no se espera a FIDE (pedido del dueño, 5/12/2026).
+    listaLocal = true; fideMudo = true;
+    const lo = await abrir(null, "?todo=1");
+    const loT = tarjeta(lo.p, 0);
+    await loT.locator('[data-c="nombre"]').fill("Ana");
+    await loT.locator('[data-c="apellidos"]').fill("Mora Solis");
+    await loT.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+    cierto("con la lista de FIDE en la base, el ID sale de ahí sin preguntarle a FIDE, y sin la nota de la lista nacional",
+      lo.anotado.buscado.length === 0 && (lo.anotado.local || []).length > 0 && /Elegido: WCM Mora Solis, Ana/.test(await loT.locator("[data-elegido]").textContent())
+      && (await loT.locator("[data-nota-respaldo]").count()) === 0, [lo.anotado.buscado, lo.anotado.local]);
+    listaLocal = false; fideMudo = false;
+    await lo.p.close();
 
     // En francés, un grupo a medias: la lista de lo que falta y el aviso de quitar a alguien.
     const fr = await abrir(null, "?lang=fr&todo=1");
@@ -1418,16 +1522,16 @@ const FILAS_FIDE = [
     const elegir = async (celda, id) => { const s = tm.locator('[data-plato-celda="' + celda + '"]'); await s.selectOption(id); await s.dispatchEvent("change"); };
     await elegir("2026-12-26|desayuno", MENU[1].id); await elegir("2026-12-27|desayuno", MENU[0].id); await elegir("2026-12-26|cena", MENU[2].id);
     const totMenu = await mn.p.textContent("#total");
-    cierto("el total cobra el plato de cada día: $6 + $6,50 + $9 = $21,50", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día: \$6\.00/.test(totMenu)
-      && /Gallo pinto \(Soda Tala\), \$6\.50 × 1 día: \$6\.50/.test(totMenu) && /Casado \(La organización\), \$9\.00 × 1 día: \$9\.00/.test(totMenu) && /Total: ₡9\s?890 \(\$21\.50\)/.test(totMenu), totMenu);
+    cierto("el total cobra el plato de cada día, en colones: $6 + $6,50 + $9 = $21,50 = ₡9 890", /Gallo pinto \(Doña Rosa\), 1 día: ₡2\s?760/.test(totMenu)
+      && /Gallo pinto \(Soda Tala\), 1 día: ₡2\s?990/.test(totMenu) && /Casado \(La organización\), 1 día: ₡4\s?140/.test(totMenu) && /Total: ₡9\s?890(?!\d)/.test(totMenu), totMenu);
     await tm.locator('[data-celda="2026-12-27|desayuno"]').uncheck();
-    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900 \(\$15\.00\)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
+    cierto("y al quitar un día, se deja de cobrar ($15)", /Total: ₡6\s?900(?!\d)/.test(await mn.p.textContent("#total")), await mn.p.textContent("#total"));
     await mn.p.check('input[name="metodo"][value="sinpe"]');
     await mn.p.setInputFiles("#comprobante", path.join(RAIZ, "img", "fca-logo.png")); await mn.p.fill("#pago_fecha", "2026-11-27"); await mn.p.fill("#pago_hora", "14:30");
     await mn.p.click("#revisar");
     await mn.p.waitForSelector("#resumen:not(.hidden)", { timeout: 8000 }).catch(() => {});
     const resMenu = await mn.p.textContent("#resumen");
-    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), \$6\.00 × 1 día = \$6\.00/.test(resMenu) && /Casado/.test(resMenu)
+    cierto("el resumen dice cada plato, quién lo prepara y cuánto, y los días de cada comida", /Gallo pinto \(Doña Rosa\), 1 día = ₡2\s?760/.test(resMenu) && /Casado/.test(resMenu)
       && /26 dic.*: desayuno, cena/.test(resMenu), await mn.p.textContent("#msg"));
     await mn.p.check("#confirmo"); await mn.p.click("#enviar");
     await mn.p.waitForSelector("#listo:not(.hidden)", { timeout: 15000 });
@@ -1574,6 +1678,52 @@ const FILAS_FIDE = [
         await mg.isVisible("#agregar-enlace") && /inscripcion-metropolitano\.html#agregar=(ef){32}$/.test(await mg.getAttribute("#agregar-enlace", "href"))
         && (await mg.textContent("#agregados-lista")) === "MET-0040 — Nora Tarde (Jugadora, pago por revisar)", await mg.textContent("#agregados-lista"));
       await mg.close();
+    }
+    // Agregar un torneo con el enlace (pedido del dueño, 6/12/2026): el jugador del grupo
+    // inscrito solo en el blitz (nacido en 2014, sin Elo) que también quiere el clásico.
+    {
+      // Su propio contexto: el reloj fijo de Playwright vale para TODO el contexto, y en
+      // `ctx` dejaba la acreditación de abajo en otro día (sin «(hoy)» ni botón de entrada).
+      const ctxT = await nav.newContext({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" });
+      const mt = await ctxT.newPage();
+      const mtErr = []; mt.on("pageerror", (e) => mtErr.push(e.message));
+      await mt.clock.setFixedTime(new Date("2026-12-07T10:00:00-06:00"));
+      const SAM = { id: "33333333-3333-3333-3333-333333333333", codigo: "MET-0098", nombre: "Samuel", apellidos: "Martinez Arce", rol: "jugador", es_delegado: false, sexo: "m",
+        torneos: ["BLITZ"], elo_estandar: null, nacimiento: "2014-05-25", estado: "activa", correo: null, telefono: null, emergencia: { nombre: "Delegada", telefono: "88887777" },
+        origen: "cr", titulado: false, viaje: null, hospedaje: false, acompanantes: 0, comidas: [], dieta: null, parqueo: false, monto_usd: 23.23, pago_estado: "verificado" };
+      const grupo = { ok: true, grupo: true, delegacion: "ADAPZ", puede_corregir: true, comprobantes: 0, pago: { estado: "verificado", metodo: "sicop", total: 23.23 }, personas: [SAM] };
+      let agregado = null;
+      await mt.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(grupo) }));
+      await mt.route("**/rest/v1/rpc/metropolitano_cambiar_torneos_enlace", (r) => { agregado = JSON.parse(r.request().postData());
+        const nuevo = JSON.parse(JSON.stringify(grupo)); nuevo.personas[0].torneos = ["BLITZ", "U14"]; nuevo.personas[0].pago_estado = "por_revisar"; nuevo.pago = { estado: "por_revisar", metodo: "sicop", total: 58.23 };
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign(nuevo, { cambio: { ok: true, torneos: ["BLITZ", "U14"], delta_usd: 35, delta_crc: 15584 } })) }); });
+      await mt.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mt.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      const ag = mt.locator("[data-torneos-cambio]");
+      cierto("el jugador trae «➕ Agregar un torneo»", (await ag.count()) === 1 && /Agregar un torneo/.test(await ag.locator("summary").textContent()));
+      await ag.locator("summary").click();
+      const ver = async () => ag.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.checked ? "✓" : "") + (c.disabled ? "×" : "")));
+      igual("puede el B y el U14; el A no (sin Elo) y el blitz ya lo tiene", await ver(), ["A×", "B", "U14", "BLITZ✓×"]);
+      cierto("y dice por qué", /no tienes Elo FIDE/.test(await ag.textContent()) && /Ya está inscrito/.test(await ag.textContent()));
+      await ag.locator('[data-torneo="U14"]').check();
+      await ag.locator("[data-guardar-torneos]").click();
+      await mt.waitForFunction(() => /ahora juega/.test(document.getElementById("msg").textContent), null, { timeout: 8000 });
+      cierto("manda el enlace, la persona y los torneos a metropolitano_cambiar_torneos_enlace", agregado && agregado.p_token === TOK && agregado.p_id === SAM.id
+        && JSON.stringify(agregado.p_torneos.slice().sort()) === '["BLITZ","U14"]', JSON.stringify(agregado));
+      cierto("dice cuánto se suma y que el pago se revisa otra vez (por SICOP, sin pedir comprobante)",
+        /Samuel Martinez Arce ahora juega Metropolitano Blitz \+ Metropolitano U14\. Se suman \$35\.00 \(₡15\s584\) a lo que hay que pagar: la organización revisa el pago otra vez\.$/.test(await mt.textContent("#msg")), await mt.textContent("#msg"));
+      cierto("la tarjeta queda con los dos torneos", /Metropolitano Blitz \+ Metropolitano U14/.test(await mt.locator("#personas header").first().textContent()));
+      // Ya cerrados los clásicos (el 21), solo queda el blitz: el U14 se apaga con el porqué.
+      const mc2 = await ctxT.newPage();
+      await mc2.clock.setFixedTime(new Date("2026-12-21T10:00:00-06:00"));
+      await mc2.route("**/rest/v1/rpc/metropolitano_mi_inscripcion", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(grupo) }));
+      await mc2.goto(BASE + "/metropolitano-mi-inscripcion.html#t=" + TOK);
+      await mc2.waitForSelector("#ficha:not(.hidden)", { timeout: 8000 });
+      igual("después del 20, los clásicos no se pueden agregar", await mc2.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.disabled ? "×" : ""))), ["A×", "B×", "U14×", "BLITZ×"]);
+      cierto("y lo dice", /cerró el 20 de diciembre/.test(await mc2.textContent("[data-torneos-cambio]")));
+      await mc2.close();
+      igual("sin errores al agregar un torneo", mtErr, []);
+      await mt.close(); await ctxT.close();
     }
     cierto("dice que el pago se rechazó, con el motivo, y deja subir otro comprobante", /No se pudo verificar el pago\./.test(await mi.textContent("#pago-estado")) && /El comprobante no se lee/.test(await mi.textContent("#pago-estado")) && await mi.isVisible("#pago-nuevo"), await mi.textContent("#pago-estado"));
     cierto("de quien viene de afuera se corrigen el viaje, el hospedaje, la comida y la placa", await mi.isVisible('[id$="-vuelo"]') && await mi.isVisible('[id$="-hdes"]') && await mi.isVisible('[id$="-placa"]') && await mi.isVisible("[data-comida]"));
@@ -2022,11 +2172,11 @@ const FILAS_FIDE = [
     await ins.waitForFunction(() => { const f = document.querySelector("dialog.visor-doc[open] iframe"); return f && /privacidad\.html$/.test(f.src); });
     cierto("en la inscripción, la política de privacidad se abre encima del formulario", /inscripcion-metropolitano\.html/.test(ins.url()));
     igual("y las bases, desde el formulario, sin enlace a otra pestaña", await ins.locator('a[href*="bases-metropolitano-2026.pdf"][target]').count(), 0);
-    igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo",
+    igual("el QR del gafete de un jugador lleva a su ronda y su mesa, con su nombre de FIDE; el de los demás, a la página del torneo con su nombre (#gafete=, para la guarda de dispositivos)",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", nombre: "Ana", apellidos: "Mora Solís" }),
         window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre: "Ana", apellidos: "Mora Solís" }), window.MetropolitanoGafete.qrDe({ rol: "entrenador", nombre: "Luis", apellidos: "Mora" }),
         window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["BLITZ", "A"] })]),
-      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "",
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana", "https://ajedrez-integral.com/metropolitano-2026#gafete=Mora%2C%20Luis",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A,BLITZ"]);
     igual("con parqueo, el QR lleva sus placas y sus días; quien no juega y tiene parqueo lleva uno propio; sin parqueo, nada de eso",
       await ins.evaluate(() => [window.MetropolitanoGafete.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", torneos: ["A"], parqueo: true, placa: "abc-123", placa2: "MOT456", parqueo_dias: ["2026-12-27", "2026-12-26"] }),
@@ -2035,6 +2185,28 @@ const FILAS_FIDE = [
       ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A&p=ABC123,MOT456&d=26,27",
         "https://ajedrez-integral.com/metropolitano-2026#parqueo=Rios%2C%20Eva&p=QRS555&d=30",
         "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&t=A"]);
+    // Todos llevan el número de la inscripción (&c=), y el acompañante que
+    // sigue a un jugador, la ronda de ese jugador (&s=1). El lector lo
+    // encuentra a ÉL por el número, nunca al jugador por el nombre.
+    await ins.addScriptTag({ path: path.join(RAIZ, "js", "metropolitano-lector-qr.js") });
+    igual("el QR lleva el número de la inscripción; el del acompañante, la ronda del jugador que sigue, y el lector lo encuentra por el número",
+      await ins.evaluate(() => {
+        const G = window.MetropolitanoGafete;
+        const filas = [
+          { id: "j1", numero: 5, rol: "jugador", nombre: "Santiago", apellidos: "Segura Mora", nombre_fide: "Segura Mora, Santiago", torneos: ["B"], grupo: "g1" },
+          { id: "j2", numero: 6, rol: "jugador", nombre: "Santiago", apellidos: "Segura Brenes", torneos: ["A"], grupo: "g2" },
+          { id: "a1", numero: 7, rol: "acompanante", nombre: "José", apellidos: "Mora", visita: "santiago segura", grupo: "g1" },
+          { id: "a2", numero: 8, rol: "acompanante", nombre: "Ana", apellidos: "Ruiz", visita: "Santiago Segura" },
+        ];
+        const qa1 = G.qrDe(Object.assign({}, filas[2], { seguido: G.seguidoDe(filas[2], filas) }));
+        const qa2 = G.qrDe(Object.assign({}, filas[3], { seguido: G.seguidoDe(filas[3], filas) }));
+        return [G.qrDe({ rol: "jugador", nombre_fide: "Mora Solis, Ana", numero: 12 }), qa1, qa2,
+          [window.MetroLectorQr.buscar(qa1, filas), window.MetroLectorQr.buscar(qa1, [{ id: "g", codigo: "MET-0007", rol: "acompanante" }]), window.MetroLectorQr.buscar(qa1, filas.filter((x) => x.id !== "a1"))]];
+      }),
+      ["https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Mora%20Solis%2C%20Ana&c=12",
+        "https://ajedrez-integral.com/metropolitano-2026#mi-ronda=Segura%20Mora%2C%20Santiago&t=B&s=1&c=7",
+        "https://ajedrez-integral.com/metropolitano-2026#gafete=Ruiz%2C%20Ana&c=8",
+        [["a1"], ["g"], []]]);
     // Y se lee de verdad: el dorso dibujado, leído con un lector de QR (jsQR).
     await ins.addScriptTag({ path: path.join(RAIZ, "node_modules", "jsqr", "dist", "jsQR.js") });
     const leido = await ins.evaluate(async () => {
@@ -2047,7 +2219,7 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x)];
     });
-    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B$/.test(leido[0]), leido);
+    cierto("el QR del dorso se lee con un lector y lleva a su ronda", !!leido[0] && leido[0] === leido[1] && /#mi-ronda=Fernandez%20Solis%2C%20Jose%20Maria&t=B&c=123$/.test(leido[0]), leido);
     // Con parqueo el QR es más largo: que se siga leyendo, en el gafete de 5,5 × 9.
     const leidoPq = await ins.evaluate(async () => {
       const f = document.createElement("canvas"), d = document.createElement("canvas");
@@ -2060,7 +2232,7 @@ const FILAS_FIDE = [
       w.remove();
       return [q && q.data, window.MetropolitanoGafete.qrDe(x), d.getAttribute("aria-label")];
     });
-    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
+    cierto("el QR con parqueo también se lee con un lector, y la etiqueta del dorso lo dice", !!leidoPq[0] && leidoPq[0] === leidoPq[1] && /&p=BCD123,MOT456&d=26,27,28,29,30&c=123$/.test(leidoPq[0]) && /tiene parqueo/.test(leidoPq[2]), leidoPq);
     await ins.close();
 
     // La página de administración.
@@ -2129,6 +2301,34 @@ const FILAS_FIDE = [
     cierto("la fila del jugador de CRC sin licencia (licencia_fca de la base) lleva el borde rojo, el aviso escrito y lo que paga de licencia",
       /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
       && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
+    igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
+    // Cambiar los torneos (pedido del dueño, 6/12/2026): Ana (1950, nacida en 2013) juega A + Blitz y pasa al U14.
+    {
+      let cambio = null;
+      await a.route("**/rest/v1/rpc/metropolitano_cambiar_torneos", (r) => { cambio = JSON.parse(r.request().postData());
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(Object.assign({}, fila, { torneos: ["BLITZ", "U14"], clasico: "U14", monto_usd: 47, monto_crc: 21620 })) }); });
+      const ct = a.locator("#filas [data-torneos-cambio]").first();
+      cierto("el jugador activo trae «Cambiar los torneos», cerrado", (await a.locator("#filas [data-torneos-cambio]").count()) === 1 && !(await ct.evaluate((d) => d.open)));
+      await ct.locator("summary").click();
+      const ver = async () => ct.locator("[data-torneo]").evaluateAll((cs) => cs.map((c) => c.value + (c.checked ? "✓" : "") + (c.disabled ? "×" : "")));
+      igual("marca lo que juega y apaga lo que no puede (el B, con 1950)", await ver(), ["A✓", "B×", "U14", "BLITZ✓"]);
+      cierto("y dice por qué no puede", /Es para menos de 1900 de Elo FIDE estándar; tienes 1950/.test(await ct.textContent()));
+      await ct.locator('[data-torneo="U14"]').check();
+      igual("un solo clásico: marcar el U14 desmarca el A", await ver(), ["A", "B×", "U14✓", "BLITZ✓"]);
+      await ct.locator("[data-guardar-torneos]").click();
+      cierto("sin motivo no se guarda", /Escribe por qué/.test(await ct.locator("[data-torneos-msg]").textContent()) && cambio === null);
+      await ct.locator('input[id$="-motivo"]').fill("Lo pidió el delegado por WhatsApp");
+      await ct.locator("[data-guardar-torneos]").click();
+      await a.waitForFunction(() => /ahora juega/.test(document.body.textContent), null, { timeout: 8000 });
+      cierto("guardar manda los torneos nuevos y el motivo a metropolitano_cambiar_torneos", cambio && cambio.p_id === fila.id
+        && JSON.stringify(cambio.p_torneos.slice().sort()) === '["BLITZ","U14"]' && cambio.p_motivo === "Lo pidió el delegado por WhatsApp", JSON.stringify(cambio));
+      cierto("y avisa cuánto cambió el monto, con la fila al día", /MET-0012: ahora juega Metropolitano Blitz \+ Metropolitano U14\. El monto baja \$40\.00 \(₡18\s400\)/.test(await a.textContent("body"))
+        && /Blitz \+ U14/.test(await a.textContent("#filas")), (await a.textContent("body")).match(/MET-0012: ahora juega[^.]*\.[^.]*\./));
+      await a.unroute("**/rest/v1/rpc/metropolitano_cambiar_torneos");
+      // La fila quedó cambiada: se vuelve a leer la de siempre para lo que sigue.
+      await a.reload();
+      await a.waitForSelector('#filas [data-licencia="no_activa"]', { timeout: 8000 });
+    }
     // El contraste, medido contra el fondo real (WCAG AA): la etiqueta 4,5:1 con su fondo y el borde 3:1
     // con el de la celda, en modo claro y en oscuro; la verde también (se pinta una fila al día para medirla).
     const medirLicencia = () => a.evaluate(() => {
@@ -2297,6 +2497,23 @@ const FILAS_FIDE = [
     const [csv] = await Promise.all([a.waitForEvent("download"), a.click("#bajar-gafetes")]);
     const texto = fs.readFileSync(await csv.path(), "utf8");
     cierto("la lista para gafetes trae las columnas de gafetes.html", texto.startsWith("﻿Código;Apellidos;Nombre;FIDE ID;Federación;Elo") && /MET-0012;Mora Solis;Ana;6400000;CRC;1950/.test(texto), texto.slice(0, 200));
+    // La lista en grupos (5/12/2026): listos, con algo pendiente, los que no juegan y las anuladas.
+    const deSeccion = (extra) => Object.assign({}, fila, { pago_estado: "verificado", aceptada: true, pendientes: [] }, extra);
+    await a.route("**/rest/v1/metropolitano_inscripciones**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify([
+      deSeccion({ id: "s1", numero: 51, rol: "acompanante" }), deSeccion({ id: "s2", numero: 52, pendientes: ["licencia"] }),
+      deSeccion({ id: "s3", numero: 53 }), deSeccion({ id: "s4", numero: 54, aceptada: false }),
+      deSeccion({ id: "s5", numero: 55, rol: "delegado", es_delegado: true }), deSeccion({ id: "s6", numero: 56, estado: "anulada" })]) }));
+    await a.reload();
+    await a.waitForSelector("#filas tr[data-seccion]", { timeout: 15000 });
+    await a.check("#f-anuladas");
+    const grupos = () => a.$$eval("#filas tr", (trs) => trs.map((tr) => tr.dataset.seccion ? "# " + tr.textContent : tr.querySelector("td").textContent.slice(0, 8)));
+    igual("la lista va en grupos con su título y cuántos trae: listos, con algo pendiente (también el verificado sin aceptar y el de la licencia FCA), los que no juegan y las anuladas", await grupos(),
+      ["# Jugadores verificados y aceptados (1)", "MET-0053", "# Jugadores con algo pendiente (2)", "MET-0052", "MET-0054",
+        "# No juegan: delegados, entrenadores, acompañantes, árbitros y parqueo (2)", "MET-0051", "MET-0055", "# Anuladas (1)", "MET-0056"]);
+    cierto("y la de la licencia FCA dice lo que le falta", /Pendiente: licencia FCA/.test(await a.textContent("#filas")));
+    igual("el título del grupo es un encabezado de la tabla que abarca las seis columnas", await a.$eval("#filas tr[data-seccion] th", (th) => [th.colSpan, th.scope, th.checkVisibility()]), [6, "colgroup", true]);
+    await a.uncheck("#f-anuladas");
+    igual("sin «Ver anuladas», su grupo no sale", (await grupos()).filter((g) => g.startsWith("#")).length, 3);
   } finally {
     await nav.close();
   }

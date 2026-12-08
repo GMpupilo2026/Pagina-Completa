@@ -28,24 +28,115 @@ window.MetropolitanoGafete = (function () {
   // grande para quien cuida la entrada. Quien no juega no tenía QR propio;
   // con parqueo lleva uno (`#parqueo=<nombre>&p=…&d=…`). Lo que vale es lo de
   // la base: la acreditación lo busca y anota la entrada.
+  //
+  // Desde el 5/12/2026 (pedido del dueño) TODOS los gafetes llevan QR propio,
+  // con el número de la inscripción (`&c=12`, el de MET-0012): la guarda de
+  // dispositivos, la acreditación y el parqueo encuentran a la persona por
+  // ese número, sin depender del nombre. Quien no juega ni tiene parqueo
+  // lleva `#gafete=<nombre>&c=…` (la página abre la información del torneo).
+  // Y el acompañante que sigue a un jugador (`x.seguido`, ver seguidoDe)
+  // lleva la ronda y la mesa de ESE jugador (`#mi-ronda=<el jugador>&s=1`):
+  // el número sigue siendo el del acompañante, así que en la guarda sale él.
+  const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const nombreQr = (x) => sinTildes(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", "));
+  const torneosQr = (x) => (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ"));
   function qrDe(x) {
     const jugador = (x.rol || "jugador") === "jugador";
     const placas = x.parqueo ? [x.placa, x.placa2].map((p) => String(p || "").toUpperCase().replace(/[^A-Z0-9]/g, "")).filter(Boolean) : [];
-    if (!jugador && !placas.length) return "";
     // Sin tildes: la página las ignora al buscar, y el QR queda más corto
     // (menos cuadritos, se lee mejor de lejos o con un celular viejo).
-    const n = String(x.nombre_fide || [x.apellidos, x.nombre].filter(Boolean).join(", ")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const n = nombreQr(x);
     if (!n) return "";
+    const sigue = !jugador && x.seguido && nombreQr(x.seguido) ? x.seguido : null;
     // Y sus torneos (el clásico primero), para que la página le diga la fecha
     // de SU ronda 1 mientras su torneo no está en chess-results.
-    const ts = jugador ? (x.torneos || []).filter((k) => R().TORNEOS[k]).sort((a, b) => (a === "BLITZ") - (b === "BLITZ")) : [];
+    const ts = jugador ? torneosQr(x) : sigue ? torneosQr(sigue) : [];
     // Los días van solo con el día del mes (todos son de diciembre de 2026).
     const dias = (x.parqueo_dias || []).filter((d) => R().DIAS_PARQUEO.includes(d)).sort().map((d) => Number(d.slice(8)));
-    return INFO + (jugador ? "#mi-ronda=" : "#parqueo=") + encodeURIComponent(n) + (ts.length ? "&t=" + ts.join(",") : "")
-      + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "");
+    const num = Number(x.numero) || Number((/^MET-0*(\d+)$/i.exec(x.codigo || "") || [])[1]) || 0;
+    const tipo = jugador || sigue ? "#mi-ronda=" : placas.length ? "#parqueo=" : "#gafete=";
+    return INFO + tipo + encodeURIComponent(sigue ? nombreQr(sigue) : n) + (ts.length ? "&t=" + ts.join(",") : "") + (sigue ? "&s=1" : "")
+      + (placas.length ? "&p=" + placas.join(",") + (dias.length ? "&d=" + dias.join(",") : "") : "")
+      + (num ? "&c=" + num : "");
   }
 
-  let diseno = null, recursos = null;
+  /* El jugador que sigue un acompañante: el que escribió en «¿A qué jugador
+     acompaña?» (`visita`), buscado entre las inscripciones (`filas`): todas
+     las palabras de lo que escribió están en su nombre, sin tildes ni orden.
+     Si calzan varios, gana el de su misma delegación; si sigue habiendo más
+     de uno, o ninguno, no sigue a nadie (mejor la información general que la
+     ronda de otro). */
+  function seguidoDe(x, filas) {
+    if ((x.rol || "jugador") !== "acompanante" || !String(x.visita || "").trim()) return null;
+    const plano = (t) => sinTildes(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const palabras = plano(x.visita).split(" ").filter((p) => p.length > 1);
+    if (!palabras.length) return null;
+    const calzan = (filas || []).filter((y) => (y.rol || "jugador") === "jugador" && y.estado !== "anulada" && y.id !== x.id
+      && ((p) => palabras.every((w) => p.includes(w)))(plano([y.nombre, y.apellidos, y.nombre_fide].join(" ")).split(" ")));
+    const mismos = x.grupo ? calzan.filter((y) => y.grupo === x.grupo) : [];
+    const l = mismos.length ? mismos : calzan;
+    return l.length === 1 ? l[0] : null;
+  }
+
+  let diseno = null, recursos = null, disenoVivo = null, recursosVivo = null;
+
+  /* Los colores VIVOS, para imprimir en una impresora de casa (pedido del
+     dueño, 5/12/2026: «que los colores sean bien brillantes para que la
+     impresión salga con mucho color»). La tinta en papel bond sale más
+     apagada que la pantalla, así que cada color se lleva a saturación plena,
+     con el mismo tono y un poco más claro (×1,25), y se oscurece solo lo
+     justo para que la letra blanca de la franja siga en 4,6:1 o más. No es
+     un color elegido a ojo: es el de las bases, empujado hasta donde el
+     contraste medido lo deja (A sigue más oscuro que el Blitz, y se
+     distinguen). Ver «Los gafetes en hoja carta, con colores vivos». */
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const contraBlanco = (h) => 1.05 / (lum(h) + 0.05);
+  function hsl(h) {
+    const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2;
+    if (M === m) return [0, 0, l];
+    const d = M - m;
+    const H = (M === r ? (g - b) / d + (g < b ? 6 : 0) : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    return [H, l > 0.5 ? d / (2 - M - m) : d / (M + m), l];
+  }
+  function deHsl(H, S, L) {
+    const k = (n) => (n + H / 30) % 12, a = S * Math.min(L, 1 - L);
+    const f = (n) => L - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  }
+  const MIN_VIVO = 4.6;
+  function vivo(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) return hex;
+    const [H, , L] = hsl(hex);
+    // Un color claro (amarillo, celeste) lleva letra negra: se satura con la
+    // misma claridad, sin oscurecerlo (perdería el color que se pidió).
+    if (contraBlanco(hex) < 4.5) return deHsl(H, 1, L);
+    let l = Math.min(0.6, L * 1.25), c = deHsl(H, 1, l);
+    while (contraBlanco(c) < MIN_VIVO && l > 0.02) { l -= 0.002; c = deHsl(H, 1, l); }
+    return c;
+  }
+  // La cinta de hojas de abajo, con la saturación subida igual (un filtro del canvas).
+  async function saturada(datos) {
+    const img = new Image(); img.src = datos; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const ctx = c.getContext("2d"); ctx.filter = "saturate(1.6) contrast(1.05)"; ctx.drawImage(img, 0, 0);
+    return c.toDataURL("image/jpeg", 0.95);
+  }
+  async function disenoVivoDe(base) {
+    if (!disenoVivo) {
+      const valores = {};
+      for (const [k, v] of Object.entries(base.colores.valores)) valores[k] = vivo(v);
+      const imagenes = Object.assign({}, base.imagenes);
+      if (imagenes.cintaFrente) try { imagenes.cintaFrente = { nombre: imagenes.cintaFrente.nombre, datos: await saturada(imagenes.cintaFrente.datos) }; } catch (e) { /* queda la de siempre */ }
+      disenoVivo = Object.assign({}, base, {
+        nombreDiseno: "Metropolitano 2026 - colores vivos", imagenes,
+        titulo: Object.assign({}, base.titulo, { color: vivo(base.titulo.color) }),
+        colores: Object.assign({}, base.colores, { valores, omision: vivo(base.colores.omision) }),
+      });
+    }
+    return Object.assign({}, disenoVivo, { dorso: base.dorso });
+  }
 
   async function aDatos(ruta) {
     const blob = await (await fetch(ruta)).blob();
@@ -74,14 +165,21 @@ window.MetropolitanoGafete = (function () {
         // el mismo diseño, llevado a esa medida por medidas() del dibujo.
         tamano: { ancho: 55, alto: 90 },
         imagenes: {},
-        titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nESTADIO NACIONAL, COSTA RICA", color: "#1d134d" },
-        nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true },
+        titulo: { texto: "XLVII TORNEO INTERNACIONAL\nMETROPOLITANO 2026\nINS ESTADIO, COSTA RICA", color: "#1d134d" },
+        // El nombre y el horario del dorso, más grandes (pedido del dueño, 6/12/2026).
+        nombre: { linea1: "{Apellidos}", linea2: "{Nombre}", propio: true, escala: 1.3 },
         detalles: ["{Detalle1}", "{Detalle2}", "{Detalle3}"],
         bandera: { plantilla: "{Federación}", texto: true },
         franja: { plantilla: "{Rol}" },
-        iconos: [{ columna: "", dibujo: "telefono", imagen: null }, { columna: "", dibujo: "camara", imagen: null }],
+        // Dos íconos en la franja (pedido del dueño, 5/12/2026): la torre a quien
+        // puede entrar a la sala de juego sin jugar (el delegado) y la cama a
+        // quien se hospeda en el albergue. Uno solo va a la derecha; los dos,
+        // la torre a la izquierda y la cama a la derecha.
+        iconosFijos: true,
+        pie: { plantilla: "{Pie}" },
+        iconos: [{ columna: "Sala", dibujo: "torre", imagen: null }, { columna: "Hospedaje", dibujo: "cama", imagen: null }],
         colores: { columna: "Color", valores: colores, etiquetas, omision: "#043576" },
-        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
+        dorso: { vertical: "{Rol}", repetirLogos: true, qr: INFO, qrMarca: true, qrEscala: 1.25, tablaAncha: true, encabezados: ["Actividad", "Fecha", "Hora"], horario: [] },
         codigo: { plantilla: "{Código}", sinCodigoSi: "" },
         fuentes: { titulo: { id: "league-spartan" }, texto: { id: "quicksand" } },
         salida: { separarPor: "" },
@@ -92,6 +190,19 @@ window.MetropolitanoGafete = (function () {
     }
     return Object.assign({}, diseno, { dorso: Object.assign({}, diseno.dorso, { horario: horarioDe(torneos) }) });
   }
+
+  // Un nombre escrito todo en mayúsculas («PAUL USSELMAN») sale como nombre.
+  const nombreBonito = (t) => {
+    t = String(t || "").trim().replace(/\s+/g, " ");
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
+  };
+
+  const siglasDe = (t) => {
+    t = String(t || "").trim();
+    if (!t) return "";
+    const B = window.GafetesBanderas;
+    return (B && B.fide && B.fide(t)) || (/^[a-z]{3}$/i.test(t) ? t.toUpperCase() : t);
+  };
 
   /* De una inscripción (como la manda la página o como la lee la base) a la
      fila del gafete. El jugador lleva su torneo en la franja; los demás, su
@@ -113,8 +224,9 @@ window.MetropolitanoGafete = (function () {
     else if (rol === "jugador" && x.sin_fide) detalles.push("FIDE ID: en trámite");
     if (rol === "jugador") detalles.push(x.elo_estandar ? "Elo FIDE: " + x.elo_estandar : (x.sin_fide ? "" : "Elo FIDE: sin Elo"));
     else if (x.es_delegado && rol !== "delegado") detalles.push("Delegado del grupo");
-    if (x.delegacion) detalles.push(x.delegacion);
-    else if (x.club) detalles.push(x.club);
+    // El acompañante lleva a quién acompaña (pedido del dueño, 5/12/2026), en
+    // la primera línea, la del color.
+    if (rol === "acompanante" && String(x.visita || "").trim()) detalles.unshift("Acompaña a " + nombreBonito(x.visita));
     const d = detalles.filter(Boolean);
     return {
       Apellidos: x.apellidos || "", Nombre: x.nombre || "",
@@ -123,9 +235,16 @@ window.MetropolitanoGafete = (function () {
       Club: x.club || "",
       Detalle1: d[0] || "", Detalle2: d[1] || "", Detalle3: d[2] || "",
       // La bandera: la federación de FIDE o, sin FIDE, la nacionalidad.
-      "Federación": x.federacion || x.nacionalidad || "",
+      // Solo las siglas (pedido del dueño, 5/12/2026): «CRC», nunca «Costa
+      // Rica». Sin federación, las de FIDE del país de su nacionalidad.
+      "Federación": siglasDe(x.federacion || x.nacionalidad),
+      // El club o la delegación, abajo y centrado (entre la foto y la franja).
+      Pie: x.delegacion || x.club || "",
       Rol: franja,
       Color: color,
+      // El jugador ya entra a la sala; el delegado entra sin jugar.
+      Sala: rol !== "jugador" && (rol === "delegado" || x.es_delegado) ? "sí" : "",
+      Hospedaje: x.hospedaje ? "sí" : "",
       "Código": x.codigo || "",
     };
   }
@@ -133,22 +252,26 @@ window.MetropolitanoGafete = (function () {
   // En el dorso, el horario de su torneo; a quien no juega, el del A y el blitz.
   const torneosDelDorso = (x) => ((x.rol || "jugador") === "jugador" ? (x.torneos || []) : ["A", "BLITZ"]);
 
-  async function preparar(x, foto) {
-    const d = await disenoDe(torneosDelDorso(x));
-    if (!recursos) recursos = await D().preparar(d);
+  async function preparar(x, foto, conVivos) {
+    let d = await disenoDe(torneosDelDorso(x));
+    if (conVivos) d = await disenoVivoDe(d);
+    if (conVivos ? !recursosVivo : !recursos) {
+      const r = await D().preparar(d);
+      if (conVivos) recursosVivo = r; else recursos = r;
+    }
     const g = D().gafetes(d, [filaDe(x)])[0];
     if (foto) { g.foto = foto; g.fotoClave = "foto"; }
     const qr = qrDe(x);
     if (qr) g.qr = qr;
-    return { d, g };
+    return { d, g, r: conVivos ? recursosVivo : recursos };
   }
 
   // Pinta las dos caras en dos <canvas> (la vista previa).
   // (La etiqueta del lienzo dice lo que el gafete dice, para quien no lo ve.)
   async function dibujar(x, foto, lienzoFrente, lienzoDorso) {
-    const { d, g } = await preparar(x, foto);
-    const frente = await D().cara(d, recursos, g, "frente");
-    const dorso = await D().cara(d, recursos, g, "dorso");
+    const { d, g, r } = await preparar(x, foto);
+    const frente = await D().cara(d, r, g, "frente");
+    const dorso = await D().cara(d, r, g, "dorso");
     const css = lienzoFrente.parentElement.clientWidth || 280;
     const px = (css / d.tamano.ancho) * (window.devicePixelRatio || 1);
     D().pintar(lienzoFrente, d, frente, px);
@@ -158,7 +281,9 @@ window.MetropolitanoGafete = (function () {
     lienzoDorso.setAttribute("aria-label", "Dorso del gafete: el horario de " + filaDe(x).Rol + (x.codigo ? ", código " + x.codigo : "")
       + (!qrDe(x) ? ", y el QR de la página del torneo"
         : (x.rol || "jugador") === "jugador" ? ", y el QR que lleva a su ronda y su mesa" + (x.parqueo ? " y dice que tiene parqueo" : "")
-        : ", y el QR que dice que tiene parqueo"));
+        : x.seguido ? ", y el QR que lleva a la ronda y la mesa del jugador que acompaña" + (x.parqueo ? " y dice que tiene parqueo" : "")
+        : x.parqueo ? ", y el QR que dice que tiene parqueo"
+        : ", y el QR de la página del torneo, que lo identifica en la guarda de dispositivos"));
     return [...new Set([...frente.avisos, ...dorso.avisos])];
   }
 
@@ -168,18 +293,49 @@ window.MetropolitanoGafete = (function () {
   async function pdfDe(lista, titulo) {
     let doc = null;
     for (const it of lista) {
-      const { d, g } = await preparar(it.x, it.foto);
+      const { d, g, r } = await preparar(it.x, it.foto);
       if (!doc) doc = window.GafetesPdf.nuevo(d.tamano.ancho, d.tamano.alto, titulo || "Gafetes Metropolitano 2026");
       if (it.foto) g.fotoClave = "foto-" + lista.indexOf(it);
       for (const lado of ["frente", "dorso"]) {
-        const c = await D().cara(d, recursos, g, lado);
+        const c = await D().cara(d, r, g, lado);
         await doc.agregar({ clave: c.clave, ...(await D().fondoJpeg(d, c, 300)), textos: c.textos });
       }
     }
     return doc.cerrar();
   }
 
-  return { filaDe, dibujar, pdf, pdfDe, horarioDe, qrDe };
+  /* Los gafetes para imprimir en casa: hojas carta acostadas, 8 por hoja
+     (4 × 2), frente y detrás los dorsos en espejo, con los colores vivos.
+     Es la salida de la Eliminatoria JDN de PZ en 5,5 × 9,5 (gafetes.html),
+     medida en la Brother DCP-T530DW del dueño: con la hoja acostada se
+     voltea por el borde corto y el dorso se corre a lo ANCHO (dorsoX −2,5);
+     calle de 8 mm con su sangrado y líneas de corte de lado a lado.
+     `avance(hechos, total)` cuenta los gafetes. → { bytes, hojas, porHoja } */
+  const SALIDA_CASA = { separarPor: "", formato: "carta", horizontal: true, dorsoX: -2.5, dorsoY: 0, cortesCompletos: true, calle: 8 };
+  async function cartaDe(lista, avance) {
+    const base = await disenoDe(["A", "BLITZ"]);
+    const H = window.GafetesPdf.hojaCarta(Object.assign({}, base, { salida: SALIDA_CASA }));
+    const doc = window.GafetesPdf.nuevo(H.hoja.w, H.hoja.h, "Gafetes Metropolitano 2026 - hoja carta");
+    let hojas = 0;
+    for (let i = 0; i < lista.length; i += H.porHoja) {
+      const frentes = [], dorsos = [];
+      for (const [k, it] of lista.slice(i, i + H.porHoja).entries()) {
+        const { d, g, r } = await preparar(it.x, it.foto, true);
+        if (it.foto) g.fotoClave = "foto-" + (i + k);
+        for (const [lado, dest, pos] of [["frente", frentes, H.frente(k)], ["dorso", dorsos, H.dorso(k)]]) {
+          const c = await D().cara(d, r, g, lado);
+          dest.push({ clave: c.clave, ...(await D().fondoJpeg(d, c, 300)), textos: c.textos, bordes: c.bordes || [], ...pos });
+        }
+        if (avance) avance(i + k + 1, lista.length);
+      }
+      await doc.agregarHoja(frentes, H.marcas, H.completas, H.sangrado);
+      await doc.agregarHoja(dorsos, H.marcasDorso, H.completas, H.sangrado);
+      hojas++;
+    }
+    return { bytes: doc.cerrar(), hojas, porHoja: H.porHoja };
+  }
+
+  return { filaDe, dibujar, pdf, pdfDe, cartaDe, vivo, horarioDe, qrDe, seguidoDe };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

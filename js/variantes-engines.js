@@ -28,8 +28,9 @@
  *                        detecta jaque mate, ahogado, material insuficiente y
  *                        la regla de 50 jugadas.
  *   Variantes.Volcanes — "Volcanes": ajedrez normal (chess.js) en el que cada 6
- *                        medias jugadas hace erupción una casilla anunciada y
- *                        se pierde la pieza que esté ahí (ver la clase).
+ *                        medias jugadas hacen erupción 4 casillas anunciadas,
+ *                        se pierde la pieza que esté en cada una y queda lava
+ *                        que tapa el paso por 1 o 2 turnos (ver la clase).
  *
  * Todos comparten la misma interfaz, que es la que usa js/variantes-board.js:
  *   load(texto) / serialize()      posición completa como texto (va en game_rooms.fen)
@@ -434,29 +435,64 @@
 
   /* ======================= VOLCANES (chess.js) =======================
      Ajedrez normal, pero cada VOLCAN_CADA medias jugadas (la primera, al
-     llegar a VOLCAN_PRIMERA) hace erupción una casilla y la pieza que esté ahí
-     se pierde. La casilla se anuncia VOLCAN_AVISO medias jugadas antes (dos
-     jugadas de cada uno), así que siempre hay tiempo de quitarse.
-       · Si en el volcán está un REY, ese bando pierde.
+     llegar a VOLCAN_PRIMERA) hacen erupción VARIAS casillas a la vez (4, en
+     las partidas de ahora) y la pieza que esté en cada una se pierde. Las
+     casillas se anuncian VOLCAN_AVISO medias jugadas antes (dos jugadas de
+     cada uno), así que siempre hay tiempo de quitarse.
+       · Si en un volcán está un REY, ese bando pierde (si están los dos
+         reyes, tablas).
        · Si la erupción deja atacado al rey de quien acaba de mover (le quita
          la pieza que lo tapaba), ese rey queda indefenso: pierde. Es como
          dejar el rey en jaque, y estaba anunciado.
-     Las casillas salen de una lista sorteada al crear la partida
-     (variant_state.volcanes, ver estadoInicial en js/juegos-comun.js); la
-     erupción número k usa volcanes[k % largo]. Cuántas medias jugadas van se
+       · Después de la erupción, cada casilla queda con LAVA 2 o 4 medias
+         jugadas (uno o dos turnos de cada uno, sorteado): ninguna pieza puede
+         ir ahí mientras tanto, y la lava TAPA EL PASO como si fuera una
+         pieza: la torre, el alfil y la dama no la cruzan, el peón no avanza
+         dos por encima de ella, y tampoco se ataca a través de ella (un jaque
+         por detrás de la lava no es jaque). El caballo salta, como siempre.
+         Para eso se juega sobre una «sombra» del tablero (_sombra()): la
+         misma posición con un peón propio de quien mueve en cada casilla con
+         lava, que tapa igual que una pieza y nadie puede tomar. Un peón y no
+         otra pieza porque nunca hace que la anotación de otra jugada cambie
+         (Cbd2): un peón no llega a la casilla de una pieza. Las jugadas de
+         esos peones se descartan y la posición de verdad (this.game) es la
+         de la sombra sin ellos. Por eso también el jaque, el mate y el
+         ahogado se miran en la sombra: un rey en jaque cuya única salida es
+         la lava está mateado, y chess.js no lo sabe.
+     Lo sorteado va en variant_state al crear la partida (sorteo(), ver
+     estadoInicial en js/juegos-comun.js): `volcanes` es la lista de grupos
+     (la erupción número k usa volcanes[k % largo]) y `lava`, cuántas medias
+     jugadas dura la de cada grupo. Las partidas de antes guardaban una lista
+     de casillas sueltas, sin lava: se siguen jugando con su regla de
+     entonces (un volcán por vez, sin lava). Cuántas medias jugadas van se
      lee del FEN (número de jugada y turno), así que no hace falta la planilla. */
   const VOLCAN_PRIMERA = 10, VOLCAN_CADA = 6, VOLCAN_AVISO = 4;
+  const VOLCAN_POR_ERUPCION = 4, VOLCAN_GRUPOS = 24, VOLCAN_LAVA = [2, 4];
+  const esCasilla = (s) => typeof s === "string" && /^[a-h][1-8]$/.test(s);
   class Volcanes extends Ciegas {
-    constructor() { super(); this.volcanes = []; }
+    constructor() { super(); this.grupos = []; this.lava = []; }
     static get PRIMERA() { return VOLCAN_PRIMERA; }
     static get CADA() { return VOLCAN_CADA; }
     static get AVISO() { return VOLCAN_AVISO; }
-    // 16 casillas distintas de las filas 3 a 6 (el medio del tablero), al azar.
+    static get POR_ERUPCION() { return VOLCAN_POR_ERUPCION; }
+    /* Lo que se guarda en variant_state: VOLCAN_GRUPOS erupciones de
+       VOLCAN_POR_ERUPCION casillas distintas de las filas 3 a 6 (el medio del
+       tablero), cada una con su lava de 2 o 4 medias jugadas. Dos erupciones
+       seguidas (también la última y la primera, que se siguen al dar la
+       vuelta) no comparten casilla: así un volcán anunciado nunca cae sobre
+       lava que todavía no se enfrió. */
     static sorteo(azar) {
       const rnd = azar || Math.random, todas = [];
       for (let r = 3; r <= 6; r++) for (const f of FILES) todas.push(f + r);
-      for (let i = todas.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = todas[i]; todas[i] = todas[j]; todas[j] = t; }
-      return todas.slice(0, 16);
+      const volcanes = [], lava = [];
+      for (let k = 0; k < VOLCAN_GRUPOS; k++) {
+        const prohibidas = new Set((volcanes[k - 1] || []).concat(k === VOLCAN_GRUPOS - 1 ? volcanes[0] : []));
+        const libres = todas.filter((s) => !prohibidas.has(s));
+        for (let i = libres.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = libres[i]; libres[i] = libres[j]; libres[j] = t; }
+        volcanes.push(libres.slice(0, VOLCAN_POR_ERUPCION));
+        lava.push(VOLCAN_LAVA[Math.floor(rnd() * VOLCAN_LAVA.length)]);
+      }
+      return { volcanes, lava };
     }
     static medias(fen) {
       const p = String(fen || "").split(" ");
@@ -464,49 +500,104 @@
     }
     configurar(estado) {
       const lista = estado && Array.isArray(estado.volcanes) ? estado.volcanes : [];
-      this.volcanes = lista.filter((s) => /^[a-h][1-8]$/.test(s));
+      if (lista.every((x) => typeof x === "string")) {
+        // Partida de antes: una casilla por erupción y sin lava.
+        this.grupos = lista.filter(esCasilla).map((s) => [s]);
+        this.lava = [];
+      } else {
+        this.grupos = lista.map((g) => (Array.isArray(g) ? g.filter(esCasilla) : []));
+        const lava = Array.isArray(estado.lava) ? estado.lava : [];
+        this.lava = this.grupos.map((_, k) => (VOLCAN_LAVA.indexOf(lava[k]) !== -1 ? lava[k] : 0));
+      }
     }
     jugadas() { return Volcanes.medias(this.game.fen()); }
     /* La posición, para la triple repetición: la de chess.js y además en qué
        punto del ciclo de volcanes va la partida. Las mismas piezas con otro
-       volcán por venir no son la misma posición (lo que puede pasar después
-       es distinto), así que solo se repite cuando el ciclo también coincide. */
+       volcán por venir (o con lava en otro lado) no son la misma posición, así
+       que solo se repite cuando el ciclo también coincide. */
     clave() {
-      const n = this.jugadas(), ciclo = VOLCAN_CADA * Math.max(this.volcanes.length, 1);
+      const n = this.jugadas(), ciclo = VOLCAN_CADA * Math.max(this.grupos.length, 1);
       const fase = n < VOLCAN_PRIMERA ? "a" + n : "c" + ((n - VOLCAN_PRIMERA) % ciclo);
       return Ciegas.prototype.clave.call(this) + " " + fase;
     }
-    // La casilla que hace erupción al llegar a `n` medias jugadas, o null.
-    erupcionEn(n) {
-      if (!this.volcanes.length || n < VOLCAN_PRIMERA || (n - VOLCAN_PRIMERA) % VOLCAN_CADA) return null;
-      return this.volcanes[((n - VOLCAN_PRIMERA) / VOLCAN_CADA) % this.volcanes.length];
+    // Qué erupción toca al llegar a `n` medias jugadas (su número en la lista), o -1.
+    _grupoEn(n) {
+      if (!this.grupos.length || n < VOLCAN_PRIMERA || (n - VOLCAN_PRIMERA) % VOLCAN_CADA) return -1;
+      return ((n - VOLCAN_PRIMERA) / VOLCAN_CADA) % this.grupos.length;
     }
-    // El próximo volcán: { casilla, faltan (medias jugadas), anunciado }.
+    // Las casillas que hacen erupción al llegar a `n` medias jugadas, o null.
+    erupcionEn(n) {
+      const k = this._grupoEn(n);
+      return k === -1 || !this.grupos[k].length ? null : this.grupos[k];
+    }
+    // La erupción más reciente: { casillas, en (medias jugadas), lava } o null.
+    _anterior() {
+      const n = this.jugadas();
+      if (n < VOLCAN_PRIMERA || !this.grupos.length) return null;
+      const en = VOLCAN_PRIMERA + Math.floor((n - VOLCAN_PRIMERA) / VOLCAN_CADA) * VOLCAN_CADA;
+      const k = this._grupoEn(en);
+      return { casillas: this.grupos[k], en, lava: this.lava[k] || 0 };
+    }
+    // Los próximos volcanes: { casillas, casilla (la primera), faltan (medias jugadas), anunciado }.
     proximo() {
-      if (!this.volcanes.length) return null;
+      if (!this.grupos.length) return null;
       const n = this.jugadas();
       const k = n < VOLCAN_PRIMERA ? 0 : Math.floor((n - VOLCAN_PRIMERA) / VOLCAN_CADA) + 1;
-      const en = VOLCAN_PRIMERA + k * VOLCAN_CADA;
-      return { casilla: this.erupcionEn(en), faltan: en - n, anunciado: en - n <= VOLCAN_AVISO };
+      const en = VOLCAN_PRIMERA + k * VOLCAN_CADA, casillas = this.erupcionEn(en) || [];
+      return { casillas, casilla: casillas[0] || null, faltan: en - n, anunciado: en - n <= VOLCAN_AVISO };
     }
     // La última erupción, si fue en esta jugada o la anterior (para marcarla).
     ultima() {
-      const n = this.jugadas();
-      if (n < VOLCAN_PRIMERA) return null;
-      const en = VOLCAN_PRIMERA + Math.floor((n - VOLCAN_PRIMERA) / VOLCAN_CADA) * VOLCAN_CADA;
-      return n - en <= 1 ? { casilla: this.erupcionEn(en), hace: n - en } : null;
+      const a = this._anterior(), n = this.jugadas();
+      return a && n - a.en <= 1 ? { casillas: a.casillas, casilla: a.casillas[0], hace: n - a.en } : null;
     }
+    // Dónde hay lava ahora: { casillas, faltan (medias jugadas hasta que se enfría) } o null.
+    lavaActiva() {
+      const a = this._anterior(), n = this.jugadas();
+      return a && a.lava && n - a.en < a.lava ? { casillas: a.casillas, faltan: a.en + a.lava - n } : null;
+    }
+    _enLava(s) { const l = this.lavaActiva(); return !!l && l.casillas.indexOf(s) !== -1; }
     // Lo que el tablero escribe en una casilla (js/variantes-board.js).
     marca(s) {
       const p = this.proximo();
-      if (p && p.anunciado && p.casilla === s) {
+      if (p && p.anunciado && p.casillas.indexOf(s) !== -1) {
         return { emoji: "🌋", cuenta: String(p.faltan),
           texto: "volcán: hace erupción " + (p.faltan === 1 ? "después de la próxima jugada" : "dentro de " + p.faltan + " jugadas") };
       }
+      const l = this.lavaActiva();
+      if (l && l.casillas.indexOf(s) !== -1) {
+        return { emoji: "🔥", cuenta: String(l.faltan),
+          texto: "lava: no se puede poner ninguna pieza aquí; se enfría " + (l.faltan === 1 ? "después de la próxima jugada" : "dentro de " + l.faltan + " jugadas") };
+      }
       const u = this.ultima();
-      if (u && u.casilla === s) return { emoji: "💥", texto: "aquí acaba de hacer erupción un volcán" };
+      if (u && u.casillas.indexOf(s) !== -1) return { emoji: "💥", texto: "aquí acaba de hacer erupción un volcán" };
       return null;
     }
+    /* La posición con la lava puesta como peones de `color` (el que mueve, si
+       no se dice): tapan el paso y los ataques igual que una pieza. */
+    _sombra(color) {
+      const l = this.lavaActiva(), c = color || this.game.turn();
+      const p = this.game.fen().split(" ");
+      if (p[1] !== c) { p[1] = c; p[3] = "-"; }
+      /* La captura al paso nunca va a la lava. Y no puede quedar anotada en
+         una casilla con lava: ahí va el peón de la sombra, y chess.js genera
+         la captura al paso hacia una casilla ocupada y se cae en make_move
+         («null.type»). Pasaba con un avance de dos que cruza una casilla que
+         hace erupción en esa misma jugada (d7-d5 con volcán en d6). */
+      if (l && l.casillas.indexOf(p[3]) !== -1) p[3] = "-";
+      const g = new Chess();
+      g.load(p.join(" "));
+      if (l) l.casillas.forEach((s) => { if (!g.get(s)) g.put({ type: "p", color: c }, s); });
+      return g;
+    }
+    _validas(g) { return g.moves({ verbose: true }).filter((m) => !this._enLava(m.from) && !this._enLava(m.to)); }
+    // Ninguna pieza puede quedarse en la lava ni pasar por ella.
+    movesFrom(from) {
+      if (this._enLava(from)) return [];
+      return this._validas(this._sombra()).filter((m) => m.from === from).map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }));
+    }
+    _hayJugadas() { return this._validas(this._sombra()).length > 0; }
+    inCheck() { return this._sombra().in_check(); }
     // Después de quitar una pieza: los enroques y la captura al paso que ya no valen.
     _arreglar() {
       const p = this.game.fen().split(" "), g = this.game;
@@ -523,46 +614,54 @@
       }
       g.load(p.join(" "));
     }
-    // ¿El rey de `color` está atacado, aunque no le toque mover?
+    // ¿El rey de `color` está atacado, aunque no le toque mover? (la lava tapa)
     _reyAtacado(color) {
-      const p = this.game.fen().split(" ");
-      p[1] = color; p[3] = "-";
-      const g = new Chess();
-      return g.load(p.join(" ")) ? g.in_check() : false;
+      return this._sombra(color).in_check();
     }
     move(m) {
-      const mv = this.game.move({ from: m.from, to: m.to, promotion: m.promotion || "q" });
+      if (this._enLava(m.from) || this._enLava(m.to)) return null;
+      /* La jugada se hace en la sombra (con la lava tapando) y la posición
+         de verdad es la que queda, sin los peones de la lava. */
+      const lava = this.lavaActiva(), sombra = this._sombra();
+      const mv = sombra.move({ from: m.from, to: m.to, promotion: m.promotion || "q" });
       if (!mv) return null;
-      let san = Ciegas.sanEs(mv.san), gameOver = false, result = null, erupcion = null, motivo = null;
-      const casilla = this.erupcionEn(this.jugadas());
-      if (casilla) {
-        const pieza = this.game.get(casilla);
-        erupcion = { casilla, pieza: pieza || null, rey: false };
-        san = san.replace(/[+#]$/, "") + " 🌋" + casilla + (pieza ? "×" + (LETRA[pieza.type] || "P") : "");
-        if (pieza) {
-          this.game.remove(casilla);
-          if (pieza.type === "k") {
-            gameOver = true; result = pieza.color === "w" ? "black" : "white"; erupcion.rey = "volcan";
-          } else {
-            this._arreglar();
-            if (this._reyAtacado(mv.color)) { gameOver = true; result = mv.color === "w" ? "black" : "white"; erupcion.rey = "expuesto"; }
-          }
+      if (lava) lava.casillas.forEach((s) => { const x = sombra.get(s); if (x && x.type === "p" && x.color === mv.color) sombra.remove(s); });
+      this.game.load(sombra.fen());
+      let san = Ciegas.sanEs(mv.san).replace(/[+#]$/, ""), gameOver = false, result = null, erupcion = null, motivo = null;
+      const grupo = this.erupcionEn(this.jugadas());
+      if (grupo) {
+        const casillas = grupo.map((c) => ({ casilla: c, pieza: this.game.get(c) || null }));
+        erupcion = { casillas, casilla: casillas[0].casilla, pieza: casillas[0].pieza, rey: false };
+        san += " 🌋" + casillas.map((x) => x.casilla + (x.pieza ? "×" + (LETRA[x.pieza.type] || "P") : "")).join(",");
+        casillas.forEach((x) => { if (x.pieza) this.game.remove(x.casilla); });
+        // La casilla de la captura al paso quedó con lava: ya no se puede tomar
+        // al paso (la posición guardada y la de la repetición lo dicen igual).
+        const fenErupcion = this.game.fen().split(" ");
+        if (this.lavaActiva() && grupo.indexOf(fenErupcion[3]) !== -1) { fenErupcion[3] = "-"; this.game.load(fenErupcion.join(" ")); }
+        const reyes = casillas.filter((x) => x.pieza && x.pieza.type === "k").map((x) => x.pieza.color);
+        if (reyes.length) {
+          gameOver = true; erupcion.rey = "volcan";
+          result = reyes.length > 1 ? "draw" : reyes[0] === "w" ? "black" : "white";
+        } else if (casillas.some((x) => x.pieza)) {
+          this._arreglar();
+          if (this._reyAtacado(mv.color)) { gameOver = true; result = mv.color === "w" ? "black" : "white"; erupcion.rey = "expuesto"; }
         }
       }
       if (!gameOver) {
-        /* Las tablas se arman a mano, como en Vampiro: in_draw() reproduce la
-           planilla desde el arranque y no sabe de las piezas que quemó un volcán. */
-        const mate = this.game.in_checkmate();
+        /* Mate, ahogado y tablas se arman a mano: in_draw() reproduce la
+           planilla desde el arranque y no sabe de las piezas que quemó un
+           volcán, y in_checkmate() no sabe que no se puede ir a la lava. */
+        const jaque = this.inCheck(), sinJugadas = !this._hayJugadas();
         const semi = parseInt(this.game.fen().split(" ")[4], 10) || 0;
-        if (casilla) { if (mate) san += "#"; else if (this.game.in_check()) san += "+"; }
-        if (mate) { gameOver = true; result = this.game.turn() === "w" ? "black" : "white"; }
-        else if (this.game.in_stalemate() || this.game.insufficient_material() || semi >= 100) { gameOver = true; result = "draw"; if (semi >= 100) motivo = "cincuenta"; }
+        if (jaque) san += sinJugadas ? "#" : "+";
+        if (sinJugadas && jaque) { gameOver = true; result = this.game.turn() === "w" ? "black" : "white"; }
+        else if (sinJugadas || this.game.insufficient_material() || semi >= 100) { gameOver = true; result = "draw"; if (semi >= 100) motivo = "cincuenta"; }
       }
       return { san, gameOver, result, captura: !!mv.captured, erupcion, motivo };
     }
     // Lo escrito se entiende igual que en Ciegas, pero la jugada pasa por move().
     moveText(texto) {
-      const g = new Chess(this.game.fen());
+      const g = this._sombra();
       const mv = Ciegas.prototype.moveText.call({ game: g, _terminar: (x) => x }, texto);
       return mv ? this.move({ from: mv.from, to: mv.to, promotion: mv.promotion }) : null;
     }

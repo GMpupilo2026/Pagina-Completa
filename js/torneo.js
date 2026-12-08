@@ -79,6 +79,22 @@
             abrazos: "🤗 Los abrazos se ven entrando a la partida",
         };
 
+        /* Niebla y A ciegas se tapan para que el que JUEGA no las mire al lado;
+           el profesor (y quien administra) sí las ve, igual que ya las dejan ver
+           niebla.js y variante.js con su `isTeacher`: seguir a sus alumnos es
+           justo para lo que está mirando. Se tapan igual si ese profesor juega
+           esa misma partida. Abrazos no: ahí lo que falla es el dibujo, no quién
+           mira. Qué salas llegan lo sigue decidiendo la RLS de game_rooms. */
+        const SE_DESTAPA_PARA_EL_PROFESOR = { niebla: true, ciegas: true };
+        function tapadaParaMi(sala) {
+            const motivo = SIN_TABLERO_EN_VIVO[sala.variant];
+            if (!motivo) return null;
+            const esProfesor = profile.role === "profesor" || profile.is_admin === true;
+            const juegaEsta = sala.white_id === profile.id || sala.black_id === profile.id;
+            if (SE_DESTAPA_PARA_EL_PROFESOR[sala.variant] && esProfesor && !juegaEsta) return null;
+            return motivo;
+        }
+
         function buildGameRoomFields(whiteId, blackId, variant) {
             const fila = {
                 variant: variant, white_id: whiteId, black_id: blackId, created_by: profile.id,
@@ -570,7 +586,7 @@
                 tarjeta.appendChild(cabecera);
 
                 // Ver SIN_TABLERO_EN_VIVO: se dice por qué, en vez de dejar un hueco.
-                const sinTablero = SIN_TABLERO_EN_VIVO[sala.variant];
+                const sinTablero = tapadaParaMi(sala);
                 if (sinTablero) {
                     const tapada = document.createElement("p");
                     tapada.className = "aspect-square w-full flex items-center justify-center text-center text-xs text-brand-450 dark:text-brand-350 px-3";
@@ -914,7 +930,9 @@
         document.getElementById("generate-round-btn").addEventListener("click", (e) => unaVez(e.currentTarget, generateRound));
 
         const reintentadas = new Set();   // rondas cuyo cierre ya se reintentó en esta carga
+        let cargaVigente = 0;   // la última loadAll() que arrancó: solo esa pinta
         async function loadAll() {
+            const miCarga = ++cargaVigente;
             const { data: t, error } = await sb.from("tournaments").select("*").eq("id", TOURNEY_ID).maybeSingle();
             if (error || !t) { showError("No se encontró ese torneo — puede que ya se haya eliminado."); return; }
             tournament = t;
@@ -943,16 +961,25 @@
 
             const { data: roundsData, error: errRounds } = await sb.from("tournament_rounds").select("*").eq("tournament_id", TOURNEY_ID).order("round_number", { ascending: true });
             if (errRounds) { showError("No se pudo cargar el torneo (las rondas). Recarga la página."); return; }
-            rounds = roundsData || [];
-            pairingsByRound = {};
-            if (rounds.length) {
+            /* Los cruces se arman en un mapa LOCAL y se asignan de una vez, y
+               una carga que ya quedó vieja no pisa a la nueva. Antes se vaciaba
+               `pairingsByRound`, se esperaba la consulta y recién se agregaba:
+               con dos cargas a la vez («Generar ronda» y el aviso de Realtime),
+               las dos vaciaban antes de que alguna agregara y cada cruce salía
+               DOS veces en la lista de la ronda. */
+            const nuevosRounds = roundsData || [];
+            const nuevosCruces = {};
+            if (nuevosRounds.length) {
                 const { data: pairingsData, error: errPairings } = await sb.from("tournament_pairings").select("*").eq("tournament_id", TOURNEY_ID).order("board_number", { ascending: true });
                 if (errPairings) { showError("No se pudo cargar el torneo (los cruces). Recarga la página."); return; }
                 (pairingsData || []).forEach((p) => {
-                    if (!pairingsByRound[p.round_id]) pairingsByRound[p.round_id] = [];
-                    pairingsByRound[p.round_id].push(p);
+                    if (!nuevosCruces[p.round_id]) nuevosCruces[p.round_id] = [];
+                    nuevosCruces[p.round_id].push(p);
                 });
             }
+            if (miCarga !== cargaVigente) return;
+            rounds = nuevosRounds;
+            pairingsByRound = nuevosCruces;
             /* Una ronda con todos sus cruces resueltos que sigue abierta: su
                cierre quedó a medias (una lectura falló en TorneoSync, que ya no
                cierra con datos incompletos). Se reintenta una vez por carga;
@@ -970,7 +997,7 @@
                posición depende de la variante (ver fenDeLaSala). Si la RLS no
                devuelve alguna, esa tarjeta simplemente no se pinta: nada se
                rompe y el "Ver →" del cruce sigue ahí. */
-            salasEnJuego = {};
+            const nuevasSalas = {};
             const idsEnJuego = rounds
                 .filter((r) => r.status !== "finished")
                 .reduce((acc, r) => acc.concat(pairingsByRound[r.id] || []), [])
@@ -978,8 +1005,10 @@
                 .map((p) => p.game_room_id);
             if (idsEnJuego.length) {
                 const { data: salas } = await sb.from("game_rooms").select("*").in("id", idsEnJuego);
-                (salas || []).forEach((sala) => { salasEnJuego[sala.id] = sala; });
+                (salas || []).forEach((sala) => { nuevasSalas[sala.id] = sala; });
             }
+            if (miCarga !== cargaVigente) return;
+            salasEnJuego = nuevasSalas;
 
             render();
             escucharSalas();
@@ -1038,7 +1067,7 @@
            escuchan nada. */
         let canalesSalas = [], salasEscuchadas = "";
         function escucharSalas() {
-            const ids = Object.keys(salasEnJuego).filter((id) => !SIN_TABLERO_EN_VIVO[salasEnJuego[id].variant]).sort();
+            const ids = Object.keys(salasEnJuego).filter((id) => !tapadaParaMi(salasEnJuego[id])).sort();
             const clave = ids.join(",");
             if (clave === salasEscuchadas) return;
             salasEscuchadas = clave;

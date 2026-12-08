@@ -9,7 +9,9 @@
  * el torneo: contactos, emergencia, viaje, fechas del hospedaje y de las
  * comidas, dieta, foto, placa y otro comprobante (el pago vuelve a «por
  * revisar»). Quien decide es la base: comprueba todo otra vez, también las
- * camas del hospedaje.
+ * camas del hospedaje. Aparte, «➕ Agregar un torneo» a un jugador
+ * (metropolitano_cambiar_torneos_enlace, js/metropolitano-torneos-cambio.js):
+ * se suma su precio y el pago vuelve a «por revisar».
  *
  * Sin enlace, se pide con el código y el correo (metropolitano_pedir_enlace),
  * que responde lo mismo coincida o no.
@@ -62,6 +64,10 @@
     h.textContent = x.codigo + " · " + x.nombre + " " + x.apellidos + " — " + (x.es_delegado && x.rol !== "delegado" ? "Delegado y " + R.rolDe(x.rol, x.sexo).toLowerCase() : R.rolDe(x.rol, x.sexo))
       + (x.torneos && x.torneos.length ? " · " + x.torneos.map((t) => R.TORNEOS[t].nombre).join(" + ") : "");
     const c = document.createElement("div"); c.className = "p-4 space-y-4";
+    // Agregar un torneo (pedido del dueño, 6/12/2026: el jugador del grupo inscrito solo en
+    // el blitz que también quiere el clásico). Solo agrega; quitar o cambiar de clásico, con
+    // la organización. La base valida y suma el precio (metropolitano_cambiar_torneos_enlace).
+    if (x.rol === "jugador" && datos.puede_corregir) c.append(agregarTorneo(x));
     // El certificado de participación (desde el 30 de diciembre): del jugador con su pago al día.
     if (x.rol === "jugador" && (x.torneos || []).length && (x.pago_estado === "verificado" || x.pago_estado === "no_aplica") && window.MetroCertificado && window.MetroCertificado.disponible()) {
       const b = document.createElement("button"); b.type = "button"; b.dataset.certificado = "";
@@ -174,9 +180,30 @@
     });
     botones.append(bt, lf, inc);
     df.append(botones, ef);
-    c.append(df);
+    // Al acompañante no se le pide foto (pedido del dueño, 5/12/2026).
+    if (x.rol !== "acompanante") c.append(df);
     sec.append(h, c);
     return sec;
+  }
+
+  function agregarTorneo(x) {
+    return window.MetropolitanoTorneosCambio.armar({
+      persona: x, soloAgregar: true, conMotivo: false, hoy: window.HoraCR.hoy(),
+      guardar: async (torneos) => {
+        const { data, error } = await window.sb.rpc("metropolitano_cambiar_torneos_enlace", { p_token: token, p_id: x.id, p_torneos: torneos });
+        if (error || !data) throw new Error("No se pudo agregar el torneo. Revisa la conexión e intenta de nuevo.");
+        if (!data.ok) throw new Error(data.error);
+        const cambio = data.cambio || {};
+        datos = data;
+        pintar();
+        const aviso = "✓ " + x.nombre + " " + x.apellidos + " ahora juega " + (cambio.torneos || torneos).map((t) => R.TORNEOS[t].nombre).join(" + ") + ". "
+          + window.MetropolitanoTorneosCambio.textoDelta(cambio.delta_usd, cambio.delta_crc)
+          + (Number(cambio.delta_usd) > 0 ? ": la organización revisa el pago otra vez." + (datos.pago && datos.pago.metodo !== "sicop" ? " Sube el comprobante de lo que falta en «El pago»." : "") : ".");
+        const msg = $("msg"); msg.className = "text-sm font-semibold"; msg.textContent = aviso;
+        window.Avisos.avisar(aviso);
+        return aviso;
+      },
+    });
   }
 
   const PAGO = {
@@ -215,7 +242,8 @@
     agregados.forEach((x) => { const li = document.createElement("li"); li.textContent = x.codigo + " — " + x.nombre + " " + x.apellidos + " (" + (R.rolDe(x.rol, x.sexo) || x.rol) + ", " + (PAGO_CORTO[x.pago_estado] || x.pago_estado) + ")"; ul.append(li); });
     const caja = $("personas"); caja.textContent = "";
     datos.personas.filter((x) => x.estado === "activa").forEach((x, k) => caja.append(tarjeta(x, k)));
-    caja.querySelectorAll("input").forEach((i) => { i.disabled = !datos.puede_corregir; });
+    // (Los torneos que no se pueden agregar quedan apagados: los decide su control.)
+    caja.querySelectorAll("input:not([data-torneo])").forEach((i) => { i.disabled = !datos.puede_corregir; });
   }
 
   async function leer() {

@@ -2641,6 +2641,7 @@
             precision: "🎯 Precisión posicional — porcentaje de la última ronda",
             cursos: "🏛️ Cursos — temas estudiados por alumno",
             estilo: "🎭 Prueba de estilo — el estilo de cada uno y si la prueba funciona",
+            campeon: "🏆 Campeón mundial de cada uno — el test de 30 preguntas",
         };
 
         // Un solo tema/actividad elegido en el segundo filtro: cuánto ha hecho CADA alumno
@@ -2676,6 +2677,14 @@
                 if (window.EstiloTarjeta) EstiloTarjeta.montarClase(body, {
                     sb, alumnos: filteredStudents().map((s) => ({ id: s.id, nombre: s.full_name || s.email || "Sin nombre" })),
                 }).catch((e) => { console.error(e); body.textContent = "No se pudo cargar la prueba de estilo."; });
+                document.getElementById("topic-report").classList.remove("hidden");
+                return;
+            }
+            // Qué campeón mundial le tocó a cada uno (js/estilo-campeon-clase.js).
+            if (topic === "campeon") {
+                if (window.EstiloCampeonClase) EstiloCampeonClase.montar(body, {
+                    sb, alumnos: filteredStudents().map((s) => ({ id: s.id, nombre: s.full_name || s.email || "Sin nombre" })),
+                }).catch((e) => { console.error(e); body.textContent = "No se pudo cargar el test de los campeones."; });
                 document.getElementById("topic-report").classList.remove("hidden");
                 return;
             }

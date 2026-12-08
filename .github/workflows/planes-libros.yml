@@ -1,0 +1,64 @@
+# Carga en la base las sesiones de entrenamiento de los libros: una copia a
+# nombre de cada profe de PROFESORES (herramientas/libros-planes.js).
+#
+# Solo a mano («Run workflow»): arma el SQL con herramientas/libros-planes.js,
+# lo comprueba con verificar-libros-planes.js (una posición que la clase en
+# vivo rechaza o una solución que no se puede jugar no entra) y lo manda con
+# herramientas/libros-planes-cargar.js por la API de administración de
+# Supabase, que no pasa por la RLS: planes_clase solo deja escribir al
+# profesor dueño. Al final cuenta lo cargado y falla si no coincide.
+#
+# Se puede correr las veces que haga falta: borra primero los planes de cada
+# profe con la marca « · LB» y no toca los demás. Sirve también para
+# volver a cargarlos después de cambiar el generador.
+#
+# Usa el mismo secreto que el despliegue de funciones, SUPABASE_ACCESS_TOKEN.
+#
+# Ver «Las sesiones de entrenamiento de los libros, para el Profe Oscar» en
+# docs/decisiones/seguimiento-del-alumno.md.
+name: Planes de los libros
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: planes-libros
+  cancel-in-progress: false
+
+jobs:
+  cargar:
+    name: Cargar las sesiones de los libros
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}  # ver «El CI en una máquina propia»
+    timeout-minutes: 40
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROYECTO: bgtijpimpcokxatxxbki
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: La clave de Supabase
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Armar el SQL
+        run: node herramientas/libros-planes.js
+
+      - name: Comprobar las sesiones
+        run: node herramientas/verificar-libros-planes.js
+
+      - name: Cargar en la base
+        run: node herramientas/libros-planes-cargar.js

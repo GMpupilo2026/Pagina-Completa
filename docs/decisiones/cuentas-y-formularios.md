@@ -1840,6 +1840,207 @@ delegado o encargado, igual que en una emergencia.
 
 `verificar-metropolitano.js` lo comprueba en la jugadora del grupo.
 
+**Después, el mismo día (5/12/2026), ni la caja:** pedido del dueño, «que en
+el formulario grupal no pida esto, para eso es el delegado». En un grupo:
+
+- **A quien no es el delegado, `[data-caja-responsable]` ya no sale**, aunque
+  sea menor, y siempre se manda `responsable` con los datos del delegado y el
+  parentesco «Delegado o encargado del grupo» (lo que hubiera quedado escrito
+  en los campos escondidos se ignora). Se quitó `[data-resp-delegado]`. Al
+  delegado menor de edad sí se le sigue pidiendo su responsable.
+- **La caja de la emergencia (`[data-caja-emergencia]`) no sale a nadie del
+  grupo**, tampoco al delegado: la emergencia ya era el delegado. Se quitó el
+  párrafo `[data-emer-delegado]` que lo explicaba (la entrada del modo grupo
+  ya lo dice).
+
+#### Al acompañante no se le pide foto (5/12/2026)
+
+Pedido del dueño: «que el acompañante no le pida foto a ninguno». La foto ya
+era opcional para el entrenador y el acompañante; ahora al acompañante ni se le
+muestra: `[data-caja-foto]` se esconde con el rol `acompanante`, no se sube
+aunque se hubiera elegido antes de cambiar el rol, y su gafete sale sin foto.
+En «Mi inscripción» tampoco se le ofrece cambiarla. Al entrenador se le sigue
+ofreciendo, opcional. La base ya la aceptaba vacía. `verificar-metropolitano.js`
+lo comprueba.
+
+#### Los nacionales, en colones, y el tipo de cambio del BCCR (5/12/2026)
+
+Pedido del dueño: «a los nacionales aplicar en colones, no hacer conversión de
+dólares. La licencia es 5000 colones y el parqueo 1500 colones por día, nada de
+convertir a dólares para no fallar. El tipo de cambio de los dólares, cuando se
+aplique, hacerlo al tipo de cambio del banco central».
+
+- **El tipo de cambio ya no es ₡460 fijo**: es el de referencia de **venta**
+  del BCCR del día, como lo publica Hacienda
+  (`api.hacienda.go.cr/indicadores/tc/dolar`). La base lo guarda en
+  `metropolitano_tipo_cambio` con el cron `metropolitano-tipo-cambio` (cada
+  hora, por pg_net; si Hacienda no contesta, se queda el último) y lo da
+  `interno.metropolitano_tc()` (sin ninguno, ₡460). `metropolitano_inscribir()`
+  e `interno.metropolitano_parqueo_usd()` lo usan en lugar de 460, y cada
+  inscripción guarda el suyo en `tipo_cambio` (tesorería lo muestra y lo usa al
+  corregir un cobro). Migraciones `20261206011239_metropolitano_tipo_cambio_bccr`
+  y `20261206011456_metropolitano_tesoreria_tipo_cambio`.
+- **La página lo lee de la base** (`metropolitano_tipo_cambio()`) y lo fija con
+  `R.fijarTipoCambio()`; `R.TIPO_CAMBIO` es un getter. Mientras no llega (o sin
+  base), ₡460. La página pública de costos lo lee igual y vuelve a pintar.
+- **`R.precio()` da cada línea también en colones (`l.crc`) y `ivaCrc`**: el
+  parqueo y la licencia exactos (₡1 500 por día, ₡5 000), sin pasar por
+  dólares; los torneos, las comidas, el código y el IVA, al tipo de cambio. El
+  redondeo se reparte (a la línea en dólares más grande) para que las líneas
+  sumen justo `crc`, el mismo total que guarda la base.
+- **Quien es de Costa Rica (o paga en colones) ve todo en colones**
+  (`enColonesAhora()`): cada línea, el IVA, el total y la barra, sin el «($…)»;
+  el plato, sin su precio en dólares; y una nota dice a qué tipo de cambio se
+  pasó lo que las bases ponen en dólares. Quien paga en dólares lo ve en
+  dólares.
+
+`verificar-metropolitano.js` lo prueba: el doble contesta
+`metropolitano_tipo_cambio` con ₡460 (así las cuentas de siempre siguen
+iguales) y las comprobaciones esperan colones; y con ₡445,26, las líneas
+(₡15 584, ₡5 343, ₡3 000 y ₡5 000) suman justo el total, también con recargo,
+senior, código e IVA.
+
+#### El pago por SICOP (5/12/2026)
+
+Pedido del dueño: «agregar la opción de que se hará por SICOP, eso sí si el
+delegado es nacional. Si es por SICOP, que no pida muchos datos, ya que el
+tesorero se encargará de todo el proceso».
+
+- **`sicop` es un método más de `R.METODOS`** (`soloGrupoNacional: true`), en
+  colones. El formulario lo muestra solo con `sicopPosible()`: grupo, no solo
+  parqueo, y el delegado marcó «De Costa Rica» (al agregar personas a un grupo
+  ya enviado, `AGREGAR.delegado.origen === "cr"`; por eso
+  `metropolitano_mi_inscripcion` ahora manda el `origen` del delegado). Si deja
+  de cumplirse con SICOP elegido, `totales()` lo quita.
+- **Por SICOP solo se pide la institución que paga** (`#sicop_institucion`,
+  va en `pago_referencia`). `#caja-comprobante` (referencia, fecha, hora y
+  comprobantes) y `#caja-factura-todo` se esconden; no se suben comprobantes y
+  se mandan `pago_fecha`/`pago_hora` nulos. `quiereFactura()` da falso con
+  SICOP, así que **el total no lleva el IVA de la factura**: la factura la
+  hace el tesorero en SICOP.
+- La página pública de costos no lista SICOP (es solo del formulario de
+  grupo). Tesorería, inscritos, «Mi inscripción» y el PDF lo nombran «SICOP
+  (institución pública)» por `R.METODOS`.
+- **La base lo exige igual** (migración `20261206003312_metropolitano_pago_sicop`):
+  el `check` de `pago_metodo` acepta `sicop`; `metropolitano_inscribir()` lo
+  rechaza fuera de un grupo o si el delegado no es de origen `cr`, pide la
+  institución (3 letras o más), no pide comprobante ni fecha y no guarda la
+  factura; `metropolitano_tesoreria_cobro` lo acepta al corregir el cobro. La
+  inscripción queda `por_revisar` hasta que tesorería la marque pagada.
+
+`verificar-metropolitano.js` lo comprueba: SICOP aparece en el grupo con
+delegado de Costa Rica (y esconde comprobante, fecha y factura), y no aparece
+a una persona sola ni al agregar a un grupo cuyo delegado no se sabe de Costa
+Rica.
+
+#### Menos preguntas para el que llena solo (6/12/2026)
+
+Pedido del dueño, después de contar los campos que ve una persona de Costa Rica
+que juega y no se hospeda (eran 46): cinco cambios, todos de la página
+(`js/inscripcion-metropolitano.js`); la base no cambió.
+
+- **La alimentación solo se exige con hospedaje.** Desde que la comida es de
+  Angie, por aparte, lo que se marca no compra nada. Sin hospedaje la pregunta
+  dice «(opcional)», no lleva asterisco (`[data-ast-alim]`) y, sin responder,
+  se manda `alimentacion: "no"` como siempre. Con hospedaje se sigue pidiendo.
+- **Al jugador de Costa Rica no se le pregunta «¿Tiene ID FIDE?»**
+  (`[data-fide-radios]` escondido). Escribe el nombre, el ID se busca solo, y
+  si no tiene toca el botón «No tiene ID FIDE» (`[data-boton-sin-fide]`); para
+  volver, «Sí tiene ID FIDE: buscarlo» (`[data-boton-con-fide]`). Los radios
+  siguen siendo el dato (`sinFide()`). A quien viene de afuera, al árbitro y
+  al entrenador se les sigue preguntando como antes.
+- **«Ningún clásico» ya no arranca marcado**: con `clasico` vacío no había
+  ninguna elección, pero se veía como si eligió solo el blitz. Se marca si la
+  persona lo toca; si lo elegido deja de poder jugarse, queda sin elegir.
+  «Condición y accesibilidad» se quedó arriba: el dueño la pidió ahí el 27/11.
+- **En el pago, la hora es opcional y la fecha arranca en hoy.** El
+  comprobante ya trae la hora. **Sin hora, el envío no trae `pago_hora`**: la
+  base exige fecha y hora juntas solo si el campo viene
+  (`metropolitano_inscribir`, la regla del formulario viejo guardado en un
+  celular), así que no hizo falta migración. La fecha la sigue exigiendo la
+  página.
+- **El código de descuento va plegado** (`[data-plegable-codigo]`, «¿Tiene un
+  código de descuento?»): casi nadie tiene uno. Se abre solo si ya tiene algo
+  escrito o aplicado, o si adentro hay un error. **La provincia y el cantón son
+  opcionales** (eran solo para las estadísticas). Con la provincia se pide el
+  cantón; la base ya los aceptaba vacíos.
+
+`verificar-metropolitano.js` lo prueba: la pregunta escondida y el botón que
+lleva y trae, el código plegado, que la estadía sin provincia ni alimentación
+avanza y con hospedaje no, que con provincia y sin cantón no avanza, y el envío
+sin `pago_hora`. Se rompieron a propósito el botón, el código plegado y la
+alimentación obligatoria, y saltaron.
+
+#### El grupo: lo que es igual al delegado no se repite (6/12/2026)
+
+Pedido del dueño: «ahora simplifica el formulario de grupo». Cada integrante
+veía 25 campos, y casi la mitad era lo mismo que ya había llenado el delegado
+(a la persona nueva ya se le copiaba con `copiarDe`, pero se veía y se podía
+desordenar). Todo es de la página; la base y lo que se manda no cambian.
+
+- **«Igual que el delegado: …»** (`[data-igual-grupo]`, en los pasos 1 y 3 de
+  cada integrante). De dónde viene, la nacionalidad, el tipo de documento, el
+  club, la provincia y el cantón, y el viaje (llegada, salida, cómo llega y
+  vuelo) de quien viene de afuera, no se preguntan: se resumen en una línea y
+  **siguen al delegado** (`traerDelDelegado()` en cada `recalcular()`, y la
+  tarjeta del delegado vuelve a calcular las demás al cambiar). Los campos
+  siguen en la tarjeta con su valor, escondidos con el atributo `hidden`
+  (`[data-igual-oculto]`, `[data-igual-viaje]`), que no choca con las clases
+  que ya los muestran o esconden.
+- **«Cambiar para esta persona»** los abre con lo del delegado y desde ahí la
+  tarjeta va por su cuenta; **«Usar lo mismo que el delegado»** la vuelve a
+  resumir. El hospedaje, la alimentación, el documento y la foto siguen siendo
+  de cada persona: cambian de una a otra y llevan sus propias aceptaciones.
+- **Lo escondido no se reclama en el integrante** (`falta()` lo salta): si
+  falta algo, lo reclama la tarjeta del delegado, que es donde se corrige.
+- Al titulado no se le resume el viaje (lleva su tiquete y sus días). No
+  aplica al agregar personas a un grupo ya enviado (`AGREGAR`: no está la
+  tarjeta del delegado) ni a quien tiene tarjeta sencilla (entrenador,
+  acompañante).
+- **El correo y el teléfono del integrante** (opcionales en un grupo) van
+  plegados tras «+ Agregar su correo y teléfono (opcional)»
+  (`[data-contacto-opcional]`) mientras estén vacíos.
+- El borrador guarda `igual` y `verContacto`. **Un borrador de antes trae
+  `igual` sin definir y se toma como «no»**: sus tarjetas se llenaron aparte, y
+  resumirlas les pisaría lo escrito con lo del delegado.
+
+`verificar-metropolitano.js` lo prueba: el resumen y los campos escondidos,
+que el club que cambia el delegado cambie en el integrante, «Cambiar para esta
+persona» y «Usar lo mismo», el viaje del grupo de afuera y el botón del correo.
+Se rompieron a propósito el resumen y el seguir al delegado, y saltaron.
+
+#### Sin documento a quien tiene ID FIDE, y el ID FIDE primero (7/12/2026)
+
+Pedido del dueño: «permitir a los nacionales poder inscribir por ID FIDE; si
+lo coloca primero, que se llene el nombre y apellido. No pedir el número de
+documento». Al preguntarle a quién no se le pide el documento, contestó: «a
+quien tiene ID FIDE».
+
+- **El ID FIDE primero, también para Costa Rica.** El buscador
+  (`[data-caja-buscar]`) se ve siempre. Para el de Costa Rica dice «ID FIDE,
+  si lo sabe (o el primer apellido)», sin asterisco (`[data-ast-buscar]` solo
+  sale para el de afuera). Si escribe solo números, `buscar()` busca la
+  coincidencia exacta de ese ID. Al elegirlo, `elegir()` llena el nombre y
+  los apellidos con los de FIDE. Quien no sabe el número sigue como antes:
+  escribe el nombre y los apellidos, y el ID se busca y se carga solo.
+- **Sin documento al jugador con su ID FIDE elegido**, sea que se inscriba
+  solo o en un grupo, si no es el delegado (`sinNumeroDoc()`). Lo
+  identifica FIDE, y un ID no se inscribe dos veces (lo garantiza su índice
+  único). Las cajas del tipo y del número (`[data-doc-fide]`) se esconden, la
+  nota `[data-nota-fide-doc]` dice por qué, y se manda `documento` y
+  `documento_tipo` vacíos. Se sigue pidiendo a quien no tiene ID FIDE (la
+  FCA necesita su cédula para tramitárselo), al delegado, al entrenador, al
+  árbitro y al acompañante.
+- **La base hace lo mismo** (migración `20261207012542`):
+  `interno.metropolitano_persona()` ya no exige el documento al jugador con
+  `fide_id` que no trae `es_delegado`. Se probó en una transacción deshecha:
+  el jugador solo con ID FIDE pasa; al delegado con ID FIDE, a quien no tiene
+  ID FIDE y al entrenador se les sigue pidiendo.
+- El verificador lo prueba: el nacional que escribe 6400000 y se le llenan
+  el nombre y los apellidos, la tarjeta sin documento con la nota, y el envío
+  con el documento vacío. La prueba del formato de la cédula pasó al
+  acompañante, que sigue dando documento.
+
 #### Los de otro país en un grupo (29/11/2026)
 
 Pedido del dueño: «eliminar lo de país donde vive» y, «a los de otro país, a
@@ -1925,7 +2126,7 @@ Migraciones 20261105044741 a 20261105045527.
   parqueo como cualquiera. En una delegación, «+ Árbitro», y el delegado puede
   ser «Delegado y árbitro».
 - La base lo acepta en `rol` (`arbitro`) y en `interno.metropolitano_persona`.
-  En el gafete lleva su franja propia (`#7a2e0e`, blanco encima a 9,4 a 1), en
+  En el gafete lleva su franja propia (negra, `#000000`, blanco encima a 21 a 1; antes marrón), en
   el Drive su carpeta «Árbitros» (fuera de una delegación), en la lista de
   inscritos su filtro y su cifra, y en los correos «Árbitro» o «Árbitra».
 
@@ -2047,6 +2248,8 @@ propósito el `agregar_a` y el correo al delegado, y saltaron.
 
 #### El grupo desde una hoja de Excel (29/11/2026)
 
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
 Pedido del dueño: para el delegado con 10 o 15 personas, bajar una plantilla,
 llenarla y subirla, y que el formulario arme las tarjetas solo y busque a
 cada uno en FIDE.
@@ -2096,6 +2299,8 @@ estilos mezclados y una celda vacía con estilo; sin el arreglo fallan 6 de 8.
 
 #### La hoja para elegir, el delegado y la revisión al cargarla (5/12/2026)
 
+**Se quitó el 5/12/2026**: ver «Se quitó la carga desde Excel» más abajo. Lo que sigue queda como historia.
+
 Pedido del dueño: que en el Excel no se escriba sino que se elija (sexo,
 torneo, blitz «No» por defecto), que al cargarlo se revise a cada persona (el
 ID FIDE es de ese nombre, el Elo o la edad le permiten el torneo, la licencia
@@ -2130,10 +2335,50 @@ pregunta si además juega, entrena o arbitra.
   delegado mismo: `[data-emer-delegado]` a todos y `emergencia` con su nombre
   y su teléfono.
 
-`verificar-metropolitano-plantilla.js` (sin navegador) prueba las listas, las
+`verificar-metropolitano-plantilla.js` (hoy `verificar-reporte-excel.js`, sin navegador) probaba las listas, las
 filas de fábrica y el delegado (se quitaron las listas a propósito, y saltó);
 `verificar-metropolitano.js` sube una hoja sin delegado, otra con él, contesta
 la pregunta y lee la revisión.
+
+#### Se quitó la carga desde Excel (5/12/2026)
+
+El mismo día de la hoja para elegir, el dueño pidió: «no funcionó el cargar el
+excel, mejor eliminar esa opción». Lo que no funcionaba no era la hoja: FIDE
+había dejado de contestarle a la región fija del buscador (ver «El buscador de
+FIDE prueba varias regiones» en juegos-y-torneos.md), así que cada fila salía
+sin ID FIDE y la revisión llena de avisos. Igual se quitó, como pidió:
+
+- Fuera la caja «¿Son muchas personas?», `js/metropolitano-plantilla.js`,
+  `yo.llenarDesde`, `yo.revisar`, `buscarId`, `LIC_PEDIDO`, `clasicoHoja`,
+  `pintarRevision` y sus traducciones, y la parte de `verificar-metropolitano.js`
+  que subía la hoja.
+- **Se quedan** el arreglo del lector (`js/reporte-excel.js`, que leía mal los
+  estilos y las celdas vacías: lo usan otras páginas) y las listas para elegir
+  de `js/tabla-excel.js`. Los prueba `verificar-reporte-excel.js` (antes
+  `verificar-metropolitano-plantilla.js`).
+- **Se queda** lo que no era de la hoja: la emergencia de un grupo es siempre
+  la del delegado, y el responsable de un menor es el delegado por omisión.
+
+#### El jugador de un grupo con ID FIDE: sin nacionalidad ni documento (5/12/2026)
+
+Pedido del dueño: «para el jugador en grupal, eliminar el tema de
+nacionalidad, documento de identidad, ya que son cosas que carga FIDE».
+
+- **Solo con el ID FIDE elegido** (`sinDocPorFide()`: grupo, no es el
+  delegado, rol jugador, `yo.elegido` y no marcó «No tiene ID FIDE»). Sin ID
+  FIDE se siguen pidiendo: la FCA necesita la cédula para tramitárselo.
+- Se esconden la nacionalidad, el tipo y el número de documento
+  (`[data-sin-doc-fide]`) y aparece `[data-nota-fide-grupo]`, que dice por
+  qué. La nacionalidad se manda igual: sale de la federación de FIDE al
+  elegirlo (`GafetesBanderas.FIDE` + `Intl.DisplayNames`, como ya pasaba).
+- `documento` y `documento_tipo` van vacíos. **`documento_tipo` tiene que ir
+  vacío**: con `cedula` la base revisa el largo de la cédula.
+- La base acepta lo mismo: `interno.metropolitano_persona()` ya no exige el
+  documento al jugador con `fide_id` que no es la primera persona del envío
+  (migración `20261205034551_metropolitano_jugador_grupo_sin_documento`). El
+  delegado y quien no juega siguen dando el suyo. En la página, la caja del
+  documento también la esconde `[data-contacto-propio]` (de otro país): queda
+  escondida si le toca por cualquiera de las dos reglas, sin que una pise a la otra.
 
 #### Dónde se queda la gente (29/11/2026)
 
@@ -2189,6 +2434,80 @@ propósito el freno de `navigator.webdriver`, y saltó.
   pago. El nombre es el de FIDE si lo tiene; el Elo, el estándar en los
   clásicos y el de blitz en el blitz; el sexo con la «w» de FIDE; ordenado por
   Elo. Solo las activas con el pago no rechazado.
+
+#### Pasar de una página del Metropolitano a otra
+
+Pedido del dueño (6/12/2026), sobre los botones de arriba de la lista de
+inscritos: «que desde cualquiera de esas se pueda pasar a otra». Antes cada
+página enlazaba a unas pocas, a mano, y no siempre de vuelta.
+
+- **Una barra común, `js/metropolitano-paginas.js`**, la única copia de la
+  lista: Inscritos, Acreditación, Tesorería, Guarda de dispositivos, Acceso
+  vehicular, Albergue, Inscritos para el pareo y Organización. Cada una de esas
+  ocho páginas solo carga el script (en el `<head>`, con `defer`); la barra se
+  pone al principio de `<main>`, debajo de las migas.
+- La página de hoy va marcada (`aria-current="page"`), sin enlace. Usa los
+  botones `.metro-boton` del Metropolitano: azul marino en claro y, en oscuro,
+  dorado (`#1d134d` sobre `#f0b429`, 9,0:1), porque el azul marino no se
+  distinguía del fondo.
+- **Se ve aunque la página diga que no tienes permiso**: así quien es del
+  equipo y no administra puede ir a la que sí le toca. Qué ve cada uno lo sigue
+  decidiendo la base.
+- Reemplaza la fila de botones de la lista de inscritos y los enlaces de la
+  franja de la organización. Una página nueva de la organización va en
+  `PAGINAS` del script y lo carga; `verificar-metropolitano-paginas.js`
+  comprueba que la lista y las páginas que lo cargan coincidan, y que en cada
+  una salga la barra con la de hoy marcada.
+- No van las páginas públicas (la del torneo, «Mi inscripción», la
+  alimentación) ni la vista de solo lectura para la federación.
+
+
+Pedido del dueño (6/12/2026), con un Excel de muestra: «haz otra página donde
+el de pareo pueda descargar la lista de inscritos, que sea en este formato y
+por torneo». El formato es el de la lista de Elo de la FCA para Swiss-Manager
+(el archivo de muestra es una copia vacía del «Escalafón de Elo nacional en
+línea» de la FCA): una hoja **«EloCR»** con **ID_No, Name, Sex, Fed,
+Clubnumber, ClubName, Birthday, Rtg_Nat, Fide_No, Rtg_Int, Title y K**.
+
+- **`metropolitano-pareo.html`** (`js/metropolitano-pareo.js`): un Excel por
+  torneo (A, B, U14 y Blitz) con su botón, la cuenta de jugadores, cuántos
+  tienen el pago sin verificar y la lista para mirarla antes de bajarla. La
+  casilla «Solo los que tienen el pago verificado» deja fuera los que no.
+- **Quién entra**: administración y el equipo organizador
+  (`interno.metropolitano_en_equipo()`), como la guarda y el portón: quien
+  hace el pareo no tiene por qué administrar el sitio. Se le agrega al equipo
+  desde la organización del Metropolitano.
+- **Lo que ve el equipo** sale de `metropolitano_pareo_lista()` (migración
+  `metropolitano_pareo_lista`), no de la tabla: de cada jugador con la
+  inscripción activa y el pago no rechazado, el código, el nombre (y el de
+  FIDE), el sexo, el **año** de nacimiento, la federación, el ID FIDE, el
+  título, el Elo estándar y el de blitz, la delegación o el club, los torneos y
+  si el pago está al día (sí o no). Ni el documento, ni los contactos, ni la
+  fecha entera.
+- **Cada columna**:
+  - **ID_No**: el carné de la FCA (`CARNET` de su lista oficial, por el ID
+    FIDE), como texto para que no pierda los ceros de adelante («0001»). Al
+    principio iba el número de 1 en adelante, como el archivo de muestra; el
+    mismo día el dueño pidió el carné. Sin ID FIDE, o si no está en la lista
+    de la FCA, va vacío, y la página dice cuántos de cada torneo quedaron sin
+    carné.
+  - **Name**: el de FIDE si lo tiene, si no «Apellidos, Nombre».
+  - **Sex**: «m» o «f», como la lista de la FCA (no la «w» de FIDE del otro
+    Excel).
+  - **Birthday**: el año, como la lista de la FCA.
+  - **ClubName**: la delegación o el club; **Clubnumber**, vacío.
+  - **Rtg_Int**: el Elo FIDE estándar en los clásicos y el de blitz en el
+    Blitz. La hoja va ordenada por él (a igual Elo, por nombre).
+  - **Rtg_Nat y K**: el Elo nacional (`RATING`) y su factor K (`FACTOR_K`) de
+    la lista oficial de la FCA, por el ID FIDE. Los da la Edge Function
+    `licencia-fca`, la misma de la licencia y del carné: su lector (`lista.ts`)
+    los lee además del carné, y son opcionales (si la FCA quita esas columnas, la
+    licencia se sigue leyendo). Sin ID FIDE, o si la FCA no contesta, van
+    vacíos, y la página dice cuántos de cada torneo quedaron sin Elo nacional.
+- Es un `.xlsx` (`js/tabla-excel.js`), no el `.xls` viejo de la muestra.
+- Lo prueba `verificar-metropolitano-pareo.js` (el candado, la lista que sale
+  de la función y no de la tabla, las columnas y el orden de cada hoja, el
+  Elo nacional de la FCA y la casilla del pago).
 
 #### La acreditación
 
@@ -2309,13 +2628,68 @@ deshacer una devolución cuyo número ya se reusó no pasa.
   las fechas del hospedaje (con las camas vueltas a contar) y de la
   alimentación, la dieta, la foto del gafete, la placa, y se suben otros
   comprobantes, hasta 5 por vez, que se SUMAN a los que ya había (el pago
-  vuelve a «por revisar» y se le vuelve a avisar). Todo o nada. El nombre, el ID FIDE, el torneo y el rol, con la organización.
+  vuelve a «por revisar» y se le vuelve a avisar). Todo o nada. El nombre, el ID FIDE y el rol, con la organización; el torneo, ver «Cambiar los torneos de un inscrito».
 - **Sin el enlace**, se pide con el código MET-… y el correo de quien mandó el
   envío (`metropolitano_pedir_enlace`, con el freno de las solicitudes): la
   respuesta es la misma coincida o no, para no decir qué correos existen, y el
   enlace llega por correo.
 - Hasta el 26 de diciembre, cuando cierra la inscripción (después, el bucket
   ya no recibe archivos). La página va en español.
+
+#### Cambiar los torneos de un inscrito (6/12/2026)
+
+Pedido del dueño: MET-0098, inscrito en grupo solo en el blitz, también
+quería jugar el clásico, y la encargada del grupo no tenía cómo agregarlo:
+«que ella y nosotros podamos hacer modificaciones manuales». Hasta entonces
+el torneo solo se cambiaba con SQL. Migración
+`20261207012926_metropolitano_cambiar_torneos`; el control es uno solo,
+`js/metropolitano-torneos-cambio.js`, para las dos pantallas.
+
+- **Administración** (`metropolitano-inscritos.html`, «Cambiar los torneos»
+  en la columna del rol de cada jugador activo): agrega, quita o cambia de
+  clásico, **con un motivo obligatorio**, también después del cierre
+  (`metropolitano_cambiar_torneos`, solo `soy_admin()`).
+- **Quien mandó la inscripción** («➕ Agregar un torneo» en cada jugador de
+  «Mi inscripción», con el enlace secreto): **solo agrega**, a alguien de su
+  mismo envío, y mientras ese torneo se reciba (los clásicos hasta el 20, el
+  blitz hasta el 26). Quitar un torneo es devolver dinero, y cambiar de
+  clásico también: con la organización (`metropolitano_cambiar_torneos_enlace`).
+- **Las mismas reglas que la inscripción**: un solo clásico, el A con 1900 o
+  más, el B con menos, el U14 nacidos desde 2012. La pantalla apaga lo que no
+  se puede y dice por qué (`MetropolitanoReglas.elegibles` y `.abierto`); para
+  eso `metropolitano_mi_inscripcion()` devuelve ahora el Elo estándar y la
+  fecha de nacimiento de cada jugador. La que decide es la base.
+- **La base recalcula el monto**: lo que se agrega, con las reglas de HOY
+  (el recargo del 17 al 20, el senior, gratis GM, IM y WGM, PayPal con su
+  comisión); lo que se quita, con las del día en que se inscribió y su código
+  de descuento. Con factura, la diferencia lleva su IVA (con la exoneración).
+  **La licencia FCA no cambia**: es una por persona, como al inscribirse. La
+  diferencia en colones va al tipo de cambio del BCCR de ese día.
+- **Si el monto sube, el pago vuelve a «por revisar»** (ese estado no manda
+  correo), y en «Mi inscripción» aparece la caja para subir el comprobante de
+  lo que falta (por SICOP no se pide). Si baja, el monto baja y tesorería
+  decide si se devuelve o queda a favor.
+- **Queda anotado**: en `cobro_a_mano` (quién, cuándo, y «Torneos: Blitz →
+  Blitz + U14 (+$35.00). <motivo>»), que tesorería ya enseña, y en la bitácora
+  de auditoría (`torneos`, `monto_usd`, `monto_crc`, `pago_estado`).
+- **Los precios están escritos tres veces, a la fuerza**: la página, la
+  inscripción (`interno.metropolitano_persona`) y el cambio
+  (`interno.metropolitano_torneos_cambio`), con las mismas líneas.
+  `verificar-metropolitano.js` compara las del cambio con
+  `js/metropolitano-reglas.js` igual que las de la inscripción; se rompió a
+  propósito el precio del A solo en el cambio y saltó.
+- **`metropolitano_mi_inscripcion` se cambió reemplazando un pedazo exacto** de
+  su definición vigente (si no estaba tal cual, la migración se detenía), como
+  `metropolitano_inscribir` en «Los menús de la alimentación».
+
+En la base se probó con MET-0098, en un bloque que se deshizo: el A sin Elo, quitar con el enlace
+y un enlace falso se rechazan; agregar el U14 suma $35,00 (₡15 584), deja el pago por revisar
+y lo anota; sin cuenta de administración no se cambia nada.
+
+`verificar-metropolitano.js` lo prueba en las dos pantallas: lo marcado y lo
+apagado con su porqué, un solo clásico, el motivo obligatorio, lo que se
+manda a cada función, el aviso de cuánto cambió el monto (y el de SICOP, sin
+pedir comprobante) y que después del 20 los clásicos ya no se agregan.
 
 #### ¿Quién viene?
 
@@ -2860,6 +3234,83 @@ nombre de la persona, y lo que cambia lo lee la página al abrirse.
   (otro alto de tabla).
 - El verificador lee el QR del dorso dibujado con un lector de verdad
   (`jsQR`) y comprueba que lleve a la ronda; con el QR general, falla.
+
+#### El gafete dice a quién acompaña, quién entra a la sala y quién duerme en el albergue
+
+Pedido del dueño el 5/12/2026. Hay tres cambios en `filaDe()` de `js/metropolitano-gafete.js`:
+
+- **El acompañante** lleva «Acompaña a …» en la primera línea de detalles, la que va del color de la franja. El nombre sale de `visita`, lo que la persona escribió en «¿A qué jugador acompaña?». Si viene todo en mayúsculas, se pasa a nombre propio.
+- **El delegado** lleva un ícono de una torre de ajedrez en la franja. Es su permiso para entrar a la sala de juego sin jugar. Lo lleva quien tiene `rol = 'delegado'`, o `es_delegado` sin ser jugador: el jugador ya entra a la sala.
+- **Quien se hospeda en el albergue** (`hospedaje = true`) lleva un ícono de una cama, con cualquier rol. Quien está en lista de espera (`hospedaje_espera` sin `hospedaje`) no lo lleva.
+
+Los íconos son el mecanismo `iconos` que ya tenía el dibujo: van en un recuadro blanco en las esquinas de la franja. Las columnas son `Sala` y `Hospedaje`, y los dibujos, `torre` y `cama`, viven en `ICONOS` de `js/gafetes-dibujo.js`.
+
+Con `iconosFijos`, cada ícono tiene su esquina y no se mueve aunque el otro falte: la torre siempre va a la izquierda y la cama siempre a la derecha. La letra de la franja deja libres las dos esquinas, aunque el gafete no lleve ningún ícono, para que todas las franjas salgan del mismo tamaño.
+
+El mismo día el dueño pidió además:
+
+- **El club o la delegación** va abajo y centrado, entre la foto y la franja: es el `pie` del dibujo, con la columna `Pie`. Ya no va en los detalles.
+- **El país** se pone solo con sus siglas de FIDE. Si la persona no tiene federación, se usan las del país de su nacionalidad: «Costa Rica» pasa a «CRC». Lo hace `GafetesBanderas.fide()`.
+- **El estadio** se llama oficialmente **INS Estadio** desde el 13/10/2025, por el patrocinio del INS que anunciaron el ICODER y la Junta Administradora. El título del gafete dice «INS ESTADIO, COSTA RICA». El resto del sitio sigue diciendo «Estadio Nacional», que es como lo conoce la gente.
+- **Los colores:**
+  - El B pasa a verde oliva (`#5f6604`, el que antes era del acompañante).
+  - El U14 pasa al **rojo Pantone 032 C** (`#ef3340`, su equivalente en pantalla). Ese mismo día pasó antes por dos rojos, dos naranjas y un café.
+  - El Blitz solo pasa a celeste (`#29b6f6`).
+  - El acompañante pasa a amarillo (`#ffd100`).
+  - El árbitro pasa a negro.
+- **El rojo 032 C, el celeste y el amarillo son claros**: la letra blanca encima no se lee. Por eso el dibujo los reconoce con `esClaro()` (menos de 4,5 a 1 contra el blanco) y les pone letra negra en la franja, en el encabezado del horario y en el código del dorso. Donde el color va como letra sobre el blanco (el nombre, la primera línea de detalles, el rol de lado en el dorso), usa el mismo tono oscurecido hasta 4,5 a 1 (`oscurecer()`).
+- **En la hoja carta con colores vivos**, `vivo()` no oscurece un color claro: lo satura con la misma claridad. Oscurecerlo lo volvería mostaza o azul. Se reimprime el gafete de quien cambia de hospedaje después de imprimir.
+
+#### El nombre y el horario del dorso, más grandes
+
+Pedido del dueño el 6/12/2026, después de la primera prueba de impresión: «que se vea más grande el calendario y el nombre». Son dos opciones nuevas del dibujo (`js/gafetes-dibujo.js`), que solo usa el Metropolitano:
+
+- **`nombre.escala: 1.3`**: el nombre del frente sale 1,3 veces más grande. La línea de abajo se queda donde estaba, sobre la foto, y la de arriba sube en la misma proporción para que no se toquen. Un nombre largo se sigue achicando para caber a lo ancho.
+- **`dorso.tablaAncha`**: el horario ocupa todo el ancho que deja el texto de lado, del borde izquierdo al derecho, y termina 2,5 arriba del QR. La letra va 1,6 veces más grande y las columnas quedan centradas.
+  - Con los 12 renglones del A, del B o del U14, el alto de cada renglón lo limita lo que queda antes del QR.
+  - Con los 3 renglones del Blitz, cada renglón llega al tope.
+
+#### Todos los gafetes llevan QR propio; el del acompañante abre la ronda de su jugador
+
+Pedido del dueño el 5/12/2026. Antes, solo el jugador (y quien tenía parqueo) llevaba un QR con su nombre. Los demás llevaban el QR general del torneo, y la guarda de dispositivos no podía reconocerlos al escanear. Ahora el QR funciona así (`qrDe()` en `js/metropolitano-gafete.js`):
+
+- **Todos llevan el número de su inscripción**: `&c=12` es el de MET-0012. Con eso los encuentran `MetroLectorQr.buscar()` y las tres mesas que lo usan: la acreditación, la guarda y el parqueo. Si el número no calza con nadie, se busca por el nombre, como antes.
+  - El número va sin «MET-» porque la página de la ronda solo acepta letras, números y comas en los parámetros. Con un guion, `deDireccion()` descartaría el QR entero.
+- **Quien no juega ni tiene parqueo** lleva `#gafete=<nombre>&c=…`. La página del torneo abre la información de siempre y limpia la dirección.
+- **El acompañante que sigue a un jugador** lleva la ronda y la mesa de ese jugador: `#mi-ronda=<el jugador>&t=<sus torneos>&s=1&c=<el número del acompañante>`. La ventanita le dice «Acompañas a …».
+  - En la guarda y en la acreditación, al escanear ese QR sale el acompañante, encontrado por su número. Con `s=1`, el lector nunca prueba con el nombre: encontraría al jugador.
+- **A qué jugador sigue** lo decide `seguidoDe(x, filas)`. Busca lo que el acompañante escribió en «¿A qué jugador acompaña?» entre los jugadores inscritos: tienen que estar todas las palabras, sin tildes ni orden. Si calzan varios, gana el de su misma delegación. Si queda más de uno, o ninguno, el QR es el general (mejor eso que la ronda de otro).
+  - La lista de inscritos lo calcula al armar los gafetes y avisa, en la confirmación, qué acompañantes no calzaron con nadie.
+  - El gafete que la persona ve en su inscripción no sabe de los demás inscritos, así que lleva el QR general. El que vale es el impreso.
+
+Lo revisa `verificar-metropolitano.js`.
+
+#### Los gafetes en hoja carta, con colores vivos
+
+Pedido del dueño (5/12/2026): «los gafetes del Metropolitano para imprimir la
+primera tanda, que los colores sean bien brillantes para que la impresión
+salga con mucho color». En `metropolitano-inscritos.html`, «Gafetes para
+imprimir (PDF, hoja carta)» arma en un solo PDF los de la lista que se ve con
+los filtros, **solo las inscripciones aceptadas y activas** (la tanda la
+deciden los filtros: «Pago: verificado», un torneo, una delegación…). Avisa
+antes quién no tiene foto (sale con el marco vacío).
+
+- **La hoja es la de la Eliminatoria JDN de PZ en 5,5 × 9,5**, ya medida en la
+  Brother DCP-T530DW del dueño: carta acostada, 8 por hoja (4 × 2), los dorsos
+  en espejo detrás, volteando por el borde corto; `dorsoX` −2,5, calle de
+  8 mm con sangrado y líneas de corte de lado a lado (`SALIDA_CASA` en
+  `js/metropolitano-gafete.js`). `hojaCarta` se mudó de `js/gafetes.js` a
+  `js/gafetes-pdf.js` para que la usen las dos páginas (una sola copia).
+- **Los colores vivos se calculan, no se eligen a ojo** (`vivo()`): el mismo
+  tono de las bases, a saturación plena y un poco más claro (×1,25), y se
+  oscurece solo lo justo para que el blanco de la franja quede en **4,6:1 o
+  más**. Dan: A `#004299` (9,4:1), B `#008820` (4,6), U14 `#e8004d` (4,6),
+  Blitz `#0072d7` (4,8), entrenador `#00818d` (4,6), acompañante `#737b00`
+  (4,6), delegado `#150078`, árbitro `#aa3200` (6,6). El A sigue más oscuro
+  que el Blitz y se distinguen. La cinta de hojas de abajo se pinta con
+  `saturate(1.6)`. La foto de la persona y el QR no se tocan.
+- El gafete que la persona vio y descarga sigue con los colores de las bases:
+  lo vivo es solo para la impresión en casa.
 
 #### El QR del gafete dice si tiene parqueo
 
@@ -3826,8 +4277,8 @@ lista, pero que tenga algún pendiente, por ejemplo una foto o el pago: que se
 acepte, pero con la indicación de que está pendiente de algo».
 
 - **Dos columnas**: `aceptada` (administración la aceptó) y `pendientes` (lo que
-  administración marca que falta: `foto`, `documento`, `datos` u `otro`; un
-  check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
+  administración marca que falta: `foto`, `documento`, `datos`, `licencia` (la
+  licencia de la FCA, sumada el 5/12/2026) u `otro`; un check no deja otra cosa). **El pago pendiente no se guarda**: se deduce de
   `pago_estado` (todo lo que no sea `verificado` ni `no_aplica`), así no queda
   un «pendiente de pago» viejo después de verificarlo.
 - **`metropolitano_aceptar(p_id, p_aceptada, p_pendientes)`**: solo
@@ -3849,6 +4300,22 @@ le falta. Se rompió a propósito la línea de lo pendiente de la lista, y salt�
 La migración se probó en una transacción deshecha: la aceptada con el pago por
 revisar aparece en la lista con «foto» y «pago», y un pendiente que no existe se
 rechaza.
+
+**La lista, en grupos** (pedido del dueño, 5/12/2026: «hacer columnas o una
+separación entre los verificados y aceptados, los pendientes y los que no son
+jugadores»). La tabla de `metropolitano-inscritos.html` va en secciones, cada
+una con su fila de título (un `<th colspan="6" scope="colgroup">`, con cuántas
+trae): **Jugadores verificados y aceptados** (aceptados y sin nada pendiente, ni
+el pago), **Jugadores con algo pendiente** (el resto de los jugadores, también
+el que tiene el pago verificado pero no está aceptado), **No juegan**
+(delegados, entrenadores, acompañantes, árbitros y solo parqueo; el delegado
+que juega va con los jugadores) y, si se ven, **Anuladas**. Una sección vacía
+no sale. Las filas de título no llevan `<td>`: los verificadores cuentan
+personas con `#filas tr:has(td)`.
+
+En la columna «Pago», debajo de los dólares va **el monto en colones**
+(`monto_crc`, el que quedó al inscribirse; pedido del dueño, 5/12/2026). Si no
+paga nada, solo «Sin costo».
 
 #### La página de tesorería
 

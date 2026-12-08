@@ -52,7 +52,7 @@
           "La inscripción regular cierra el 16 de diciembre. Del 17 al 20, los clásicos llevan el 30 % de recargo; el blitz se recibe hasta el 26.",
           "Los mayores de " + R.EDAD_SENIOR + " (nacidos en " + (R.ANIO_TORNEO - R.EDAD_SENIOR) + " o antes) tienen un 10 % de descuento en los clásicos. No aplica en el blitz.",
           "Los GM, IM y WGM no pagan inscripción (tampoco el blitz) y reciben hospedaje y alimentación.",
-          "En colones, a ₡" + R.TIPO_CAMBIO + " por dólar. La comisión de la transferencia o de PayPal la cubre quien se inscribe.",
+          "En colones, al tipo de cambio de venta del Banco Central de hoy (₡" + R.TIPO_CAMBIO + " por dólar); la licencia y el parqueo, exactos en colones. La comisión de la transferencia o de PayPal la cubre quien se inscribe.",
           "Con factura electrónica se suma el 13 % de IVA, que asume quien se inscribe.",
           "Los entrenadores, acompañantes y delegados se inscriben sin costo; el hospedaje se pide en la inscripción y la organización confirma su costo. La alimentación la ofrece Angie por aparte: se le pide y se le paga directamente a ella.",
         ],
@@ -234,6 +234,7 @@
     C.notas(R).forEach((x) => notas.append(el("li", "", x)));
     const metodos = $("costos-metodos"); metodos.textContent = "";
     for (const [k, M] of Object.entries(R.METODOS)) {
+      if (M.soloGrupoNacional) continue;   // SICOP se ofrece solo en el formulario de grupo
       const c = el("div", "metro-caja");
       c.append(el("h3", "", (t().metodos[k] || M.nombre) + C.moneda[M.moneda]));
       // Las etiquetas («Cuenta:», «A nombre de:») en el idioma; los números, tal cual.
@@ -317,6 +318,15 @@
   }
 
   /* ===================== Todo, en el idioma de la página ===================== */
+  /* El tipo de cambio de venta del BCCR de hoy (el mismo que usa la inscripción):
+     al llegar, se vuelven a pintar los costos en colones. */
+  if (window.sb) (async () => window.sb.rpc("metropolitano_tipo_cambio"))().then((r) => {
+    const { data, error } = r || {};
+    if (error || !data || typeof data !== "object") return;
+    R.fijarTipoCambio(data.venta, data.fecha);
+    pintarCostos();
+  }).catch(() => { /* sin la base, el de las bases */ });
+
   function pintarTodo() {
     pintarPlazo(); pintarCategorias(); pintarCalendario(); armarCifras(); ultimoMinuto = null; pintarHoy();
     pintarCostos(); pintarPremios(); pintarEnVivo();
@@ -350,6 +360,9 @@
   // Y el QR del gafete, con #mi-ronda=<nombre> (js/metropolitano-mi-ronda.js).
   function abrirPorDireccion(id) {
     if (window.MetroMiRonda && window.MetroMiRonda.deDireccion(id)) return;
+    // El QR del gafete de quien no juega ni tiene parqueo (#gafete=<nombre>&c=…):
+    // abre la página tal cual, sin el nombre en la dirección.
+    if (/^gafete=/.test(id)) { history.replaceState(null, "", location.pathname + location.search); return; }
     if (abrir(id)) return;
     if (id === "bases") { const a = document.querySelector("#fichas a[data-visor][href$='.pdf']"); if (a) a.click(); }
     else if (id === "resultados") { const a = document.querySelector("#ficha-resultados a"); if (a) a.click(); }

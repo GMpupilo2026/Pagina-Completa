@@ -1704,6 +1704,18 @@ maqueta, la aprobó y eligió que fuera **una página propia**: `supervisor.html
   los temas de Informes, la ficha (guarda a esa persona y el foco vuelve) y
   Ctrl + K, también llegando con `?buscar=`. Probado rompiéndolo: sin la
   redirección o con un tema que no existe, salta.
+- **Desde el 5/12/2026 lleva el tema de administración** («Tablero de
+  control») y, arriba de Inicio, el banner con seis salas y cuatro
+  gráficos: ver «Quien supervisa, con el tema de administración».
+- **Inicio enseña todas las páginas, cada una bajo su pestaña** («Tus
+  páginas», pedido el 5/12/2026). Antes cada página salía solo en «Otras
+  páginas de…» de su pestaña, y en Inicio no había ninguna: a «Interesados»,
+  «Premios de tu academia» o «Formularios de inscripción» se llegaba
+  abriendo Personas o con el buscador, y quien entra no sabe que están ahí.
+  Sale de la MISMA lista (`PaginasSupervisor.deZona()`), así que una página
+  nueva con `zona` aparece sola en Inicio y en su pestaña. Lo comprueba
+  `pruebaSupervisor`: Inicio enseña todas, con el nombre de su pestaña, y en
+  las otras pestañas no quedan. Probado quitando una: salta.
 
 ### El panel de quien supervisa, sin caminos repetidos
 
@@ -5686,6 +5698,43 @@ el sitio, con una sola cuenta.
     gráfico diciéndolo; un mes que falló no se dibuja como cero.
   - **Mirando «como» otro rol u otra persona no se aplica** (se pinta ese
     panel). Sin la fila en `vistas_en_prueba`, tampoco.
+- **Quien supervisa, con el tema de administración** (pedido del dueño el
+  5/12/2026: «aplicar el tema de administración a supervisores»; eligió
+  «colores y salas», para todo el que supervisa, no en prueba). Quien
+  supervisa no pasa por `clases.html` —lo manda a `supervisor.html`—, así
+  que no lleva las pestañas de este módulo: su página ya tiene las suyas.
+  Lleva lo demás:
+  - **El tema «Tablero de control»**, encendido a quien supervisa sin
+    administrar y sin fila en `vistas_en_prueba`: `corresponde()` le
+    contesta «mirando» (el tema sí, las pestañas no) y `supervisor.js` lo
+    enciende al entrar. Como a todos, si eligió otro tema en Configuración
+    se le respeta. **A quien administra y entra a `supervisor.html` no se le
+    toca el tema**: el suyo lo decide su prueba, en `clases.html`, y si se
+    le encendiera acá, allá se le volvería a apagar.
+  - **Arriba de Inicio, el banner con seis salas y cuatro gráficos de su
+    gente** (`SUPERVISOR` y `supervision()` en `js/panel-jornada.js`; el
+    `<script>` lleva `data-pagina="supervisor"` para que el módulo no arme
+    nada por su cuenta). Estudiantes, Profesores y Sin entrenar **copian**
+    los números de «A tu cargo» (`#sup-n-*`); Informes por leer y
+    Solicitudes los cuenta `js/pendientes.js`, el mismo de «Esperan por ti»;
+    las clases y los gráficos salen de `tablero_academias()`, que a quien
+    supervisa solo le contesta de las academias que tiene a cargo. **No va
+    «Estudiantes por academia»**: con una academia (hoy, la única que
+    supervisa tiene una) es una sola barra; en su lugar, «Informes de este
+    mes», enviados y sin enviar. Sin academia a cargo, la base dice que no
+    (42501) y la sala lo escribe: «No tienes una academia a cargo».
+  - Los atajos del banner y las salas que llevan a una pestaña van por el
+    `irA()` de `supervisor.js`, igual que las pestañas de arriba. Los
+    títulos bajan un nivel (h3 y h4): van dentro de la sección Inicio, que
+    ya tiene su h2.
+  - En el celular no se le agrega el espacio de la barra de abajo
+    (`body.jornada-supervisor`): esta página no la tiene.
+  - Lo prueba `pruebaTableroSupervisor` en `verificar-supervisor.js`: el
+    tema encendido, el banner antes de «Esperan por ti», cada sala con su
+    color y el mismo número que «A tu cargo», los cuatro gráficos con sus
+    números escritos, que una sala y un atajo abran su pestaña y que a
+    quien administra no se le cambie el tema. Probado rompiéndolo: sin
+    montar el tablero o sin el color de una sala, salta.
 - **La marca la pone la base, no la pantalla.** `vistas_en_prueba`
   (migraciones `20261118214820` y `20261118231559`): sin política de
   escritura y, desde afuera, solo `SELECT` para `authenticated` (Supabase

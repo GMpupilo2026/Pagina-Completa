@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261205031917
+# al-dia-con: 20261207020330
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -143,6 +143,7 @@ tabla  entreno_repasos  rls=true
 tabla  equipo_alumnos  rls=true
 tabla  equipo_entrenadores  rls=true
 tabla  equipos  rls=true
+tabla  estilo_campeon  rls=true
 tabla  estilo_opiniones  rls=true
 tabla  estilo_pruebas  rls=true
 tabla  estilo_seguimiento  rls=true
@@ -177,7 +178,10 @@ tabla  interno.curso_lecciones  rls=false
 tabla  interno.envios_publicos  rls=true
 tabla  interno.fca_licencias  rls=true
 tabla  interno.fca_lista  rls=true
+tabla  interno.fide_jugadores  rls=true
+tabla  interno.fide_lista  rls=true
 tabla  interno.lector_planilla_uso  rls=true
+tabla  interno.metropolitano_tc_pedidos  rls=false
 tabla  interno.pareo_visitas  rls=true
 tabla  interno.pareo_visitas_sal  rls=true
 tabla  interno.premio_tema_items  rls=true
@@ -224,6 +228,7 @@ tabla  metropolitano_tareas_adjuntos  rls=true
 tabla  metropolitano_tareas_dependencias  rls=true
 tabla  metropolitano_tareas_historial  rls=true
 tabla  metropolitano_tesoreria  rls=true
+tabla  metropolitano_tipo_cambio  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -1426,6 +1431,7 @@ columna  datos_facturacion.student_id  uuid
 columna  datos_facturacion.telefono  text
 columna  desafios.created_at  timestamp with time zone
 columna  desafios.de_id  uuid
+columna  desafios.doble  boolean
 columna  desafios.estado  text
 columna  desafios.id  uuid
 columna  desafios.increment_seconds  integer
@@ -1599,6 +1605,11 @@ columna  equipos.created_at  timestamp with time zone
 columna  equipos.created_by  uuid
 columna  equipos.id  uuid
 columna  equipos.nombre  text
+columna  estilo_campeon.alumno_id  uuid
+columna  estilo_campeon.created_at  timestamp with time zone
+columna  estilo_campeon.id  uuid
+columna  estilo_campeon.respuestas  jsonb
+columna  estilo_campeon.version  smallint
 columna  estilo_opiniones.alumno_id  uuid
 columna  estilo_opiniones.eje  text
 columna  estilo_opiniones.opinion  smallint
@@ -1747,6 +1758,7 @@ columna  game_rooms.class_session_id  uuid
 columna  game_rooms.clock_updated_at  timestamp with time zone
 columna  game_rooms.created_at  timestamp with time zone
 columna  game_rooms.created_by  uuid
+columna  game_rooms.doble_de  uuid
 columna  game_rooms.duelo_state  jsonb
 columna  game_rooms.fen  text
 columna  game_rooms.fen_inicial  text
@@ -1907,9 +1919,26 @@ columna  interno.fca_lista.cargada  timestamp with time zone
 columna  interno.fca_lista.fecha  date
 columna  interno.fca_lista.filas  integer
 columna  interno.fca_lista.id  boolean
+columna  interno.fide_jugadores.blitz  smallint
+columna  interno.fide_jugadores.estandar  smallint
+columna  interno.fide_jugadores.fed  text
+columna  interno.fide_jugadores.fide_id  bigint
+columna  interno.fide_jugadores.inactivo  boolean
+columna  interno.fide_jugadores.nacimiento  smallint
+columna  interno.fide_jugadores.nombre  text
+columna  interno.fide_jugadores.rapido  smallint
+columna  interno.fide_jugadores.sexo  text
+columna  interno.fide_jugadores.titulo  text
+columna  interno.fide_lista.cargada_en  timestamp with time zone
+columna  interno.fide_lista.id  smallint
+columna  interno.fide_lista.jugadores  integer
+columna  interno.fide_lista.periodo  text
+columna  interno.fide_lista.version  text
 columna  interno.lector_planilla_uso.dia  date
 columna  interno.lector_planilla_uso.persona  uuid
 columna  interno.lector_planilla_uso.usos  integer
+columna  interno.metropolitano_tc_pedidos.id  bigint
+columna  interno.metropolitano_tc_pedidos.pedido  timestamp with time zone
 columna  interno.pareo_visitas.dia  date
 columna  interno.pareo_visitas.huella  text
 columna  interno.pareo_visitas.origen  text
@@ -2314,6 +2343,7 @@ columna  metropolitano_inscripciones.telefono  text
 columna  metropolitano_inscripciones.tesoreria_nota  text
 columna  metropolitano_inscripciones.tesoreria_revisado_en  timestamp with time zone
 columna  metropolitano_inscripciones.tesoreria_revisado_por  uuid
+columna  metropolitano_inscripciones.tipo_cambio  numeric(10,2)
 columna  metropolitano_inscripciones.tiquete  text
 columna  metropolitano_inscripciones.titulo  text
 columna  metropolitano_inscripciones.torneos  text[]
@@ -2407,6 +2437,10 @@ columna  metropolitano_tareas_historial.tarea_id  text
 columna  metropolitano_tesoreria.agregado_en  timestamp with time zone
 columna  metropolitano_tesoreria.agregado_por  uuid
 columna  metropolitano_tesoreria.persona_id  uuid
+columna  metropolitano_tipo_cambio.compra  numeric(10,2)
+columna  metropolitano_tipo_cambio.fecha  date
+columna  metropolitano_tipo_cambio.leido  timestamp with time zone
+columna  metropolitano_tipo_cambio.venta  numeric(10,2)
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -3786,6 +3820,7 @@ funcion  familia_pagina(p_token text)  definer  anon=true  auth=true
 funcion  fca_licencia_estado(p_fide text)  definer  anon=true  auth=true
 funcion  fca_licencias_cargar(p_fecha date, p_filas jsonb)  definer  anon=false  auth=false
 funcion  fecha_segura(p_texto text)  invoker  anon=false  auth=true
+funcion  fide_buscar(p_q text)  definer  anon=true  auth=true
 funcion  fijar_fen_inicial()  invoker  anon=false  auth=false
 funcion  fijar_meta_semanal(p_alumnos uuid[], p_minutos integer)  definer  anon=false  auth=true
 funcion  fondos_region_fijar(p_personas uuid[], p_fondo text)  definer  anon=false  auth=true
@@ -3897,6 +3932,7 @@ funcion  interno.entrenamiento_logrado(p_detail jsonb)  invoker  anon=true  auth
 funcion  interno.entrenamiento_premio(p_activity text, p_detail jsonb)  invoker  anon=false  auth=false
 funcion  interno.entreno_pedido_de_la_base()  definer  anon=false  auth=false
 funcion  interno.entreno_repasos_fijar()  invoker  anon=false  auth=false
+funcion  interno.estilo_campeon_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_opiniones_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_pruebas_al_guardar()  definer  anon=false  auth=false
 funcion  interno.estilo_seguimiento_al_guardar()  definer  anon=false  auth=false
@@ -3904,6 +3940,11 @@ funcion  interno.estilo_seguimiento_partidas_ok(p jsonb)  invoker  anon=false  a
 funcion  interno.estudio_al_guardar()  definer  anon=false  auth=false
 funcion  interno.familia_alumno_si_puedo(p_encargado uuid)  definer  anon=false  auth=false
 funcion  interno.fca_licencia_de(p_fide text)  definer  anon=false  auth=false
+funcion  interno.fide_lista_indexar()  invoker  anon=false  auth=false
+funcion  interno.fide_lista_preparar()  invoker  anon=false  auth=false
+funcion  interno.fide_lista_publicar(p_periodo text, p_version text, p_minimo integer)  invoker  anon=false  auth=false
+funcion  interno.fide_normal(t text)  invoker  anon=false  auth=false
+funcion  interno.fijar_doble_de()  invoker  anon=false  auth=false
 funcion  interno.fin_de_puntos_dobles(p_alumno uuid, p_horas integer)  definer  anon=false  auth=false
 funcion  interno.fp_clave(p text)  invoker  anon=false  auth=false
 funcion  interno.fp_puede()  definer  anon=false  auth=false
@@ -3954,7 +3995,10 @@ funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_corre
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_tc()  definer  anon=false  auth=false
+funcion  interno.metropolitano_tc_actualizar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_tel_cr_mal(p_tel text, p_nacional boolean)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_torneos_cambio(p_id uuid, p_torneos text[], p_motivo text, p_por uuid, p_enlace boolean)  definer  anon=false  auth=false
 funcion  interno.mis_relevos()  definer  anon=false  auth=true
 funcion  interno.mis_retos_ejercicios()  definer  anon=false  auth=true
 funcion  interno.modalidad_de_la_ronda()  invoker  anon=false  auth=false
@@ -4093,6 +4137,8 @@ funcion  metropolitano_albergue_espacio_crear(p_nombre text, p_capacidad integer
 funcion  metropolitano_albergue_espacio_quitar(p_numero text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_ver()  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_cambiar_torneos(p_id uuid, p_torneos text[], p_motivo text)  definer  anon=false  auth=true
+funcion  metropolitano_cambiar_torneos_enlace(p_token text, p_id uuid, p_torneos text[])  definer  anon=true  auth=true
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_cocina_quitar(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_codigo_anular(p_codigo text)  definer  anon=false  auth=true
@@ -4132,6 +4178,7 @@ funcion  metropolitano_org_enlace_apagar(p_token text)  definer  anon=false  aut
 funcion  metropolitano_org_enlace_crear(p_para text)  definer  anon=false  auth=true
 funcion  metropolitano_org_enlaces_ver()  definer  anon=false  auth=true
 funcion  metropolitano_org_inscritos()  definer  anon=false  auth=true
+funcion  metropolitano_pareo_lista()  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_configurar(p_precio_crc integer, p_cupos integer, p_activo boolean)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_entrada(p_placa text, p_dia date)  definer  anon=false  auth=true
 funcion  metropolitano_parqueo_estado()  definer  anon=false  auth=true
@@ -4161,6 +4208,7 @@ funcion  metropolitano_tesoreria_pagos()  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
+funcion  metropolitano_tipo_cambio()  definer  anon=true  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -4693,6 +4741,9 @@ politica  entreno_repasos  entreno_repasos_select  SELECT
 politica  equipo_alumnos  equipo_alumnos_select  SELECT
 politica  equipo_entrenadores  equipo_entrenadores_select  SELECT
 politica  equipos  equipos_select  SELECT
+politica  estilo_campeon  estilo_campeon_delete  DELETE
+politica  estilo_campeon  estilo_campeon_insert  INSERT
+politica  estilo_campeon  estilo_campeon_select  SELECT
 politica  estilo_opiniones  estilo_opiniones_delete  DELETE
 politica  estilo_opiniones  estilo_opiniones_insert  INSERT
 politica  estilo_opiniones  estilo_opiniones_select  SELECT
@@ -4805,6 +4856,7 @@ politica  metropolitano_tareas_adjuntos  metropolitano_adjuntos_ver  SELECT
 politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SELECT
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
+politica  metropolitano_tipo_cambio  metropolitano_tipo_cambio_leer  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -5161,6 +5213,7 @@ trigger  equipo_entrenadores  auditar
 trigger  equipo_entrenadores  equipo_entrenadores_subgrupo
 trigger  equipos  auditar
 trigger  equipos  equipos_renombra_subgrupos
+trigger  estilo_campeon  estilo_campeon_al_guardar
 trigger  estilo_opiniones  estilo_opiniones_al_guardar
 trigger  estilo_pruebas  estilo_pruebas_al_guardar
 trigger  estilo_seguimiento  estilo_seguimiento_al_guardar
@@ -5176,6 +5229,7 @@ trigger  formularios  formularios_academia_propia
 trigger  fourplayer_games  reloj_de_partida
 trigger  game_rooms  arena_anotar_resultado
 trigger  game_rooms  disparar_fin_de_partida
+trigger  game_rooms  doble_de_de_partida
 trigger  game_rooms  elo_juego_al_terminar
 trigger  game_rooms  fen_inicial_de_partida
 trigger  game_rooms  game_rooms_exige_acceso
@@ -5585,6 +5639,8 @@ indice  equipo_entrenadores  equipo_entrenadores_teacher_idx
 indice  equipos  equipos_created_by_fk
 indice  equipos  equipos_nombre_unico
 indice  equipos  equipos_pkey
+indice  estilo_campeon  estilo_campeon_alumno
+indice  estilo_campeon  estilo_campeon_pkey
 indice  estilo_opiniones  estilo_opiniones_pkey
 indice  estilo_opiniones  estilo_opiniones_profesor
 indice  estilo_pruebas  estilo_pruebas_alumno
@@ -5626,6 +5682,7 @@ indice  frases_regalo  frases_regalo_pkey
 indice  game_rooms  game_rooms_black_id_fk
 indice  game_rooms  game_rooms_class_session_idx
 indice  game_rooms  game_rooms_created_by_fk
+indice  game_rooms  game_rooms_doble_de_idx
 indice  game_rooms  game_rooms_pkey
 indice  game_rooms  game_rooms_white_id_fk
 indice  game_state  game_state_active_player_id_fk
@@ -5671,8 +5728,12 @@ indice  interno.envios_publicos  envios_publicos_pkey
 indice  interno.envios_publicos  envios_publicos_tipo_ambito
 indice  interno.fca_licencias  fca_licencias_pkey
 indice  interno.fca_lista  fca_lista_pkey
+indice  interno.fide_jugadores  fide_jugadores_nombre_trgm
+indice  interno.fide_jugadores  fide_jugadores_pkey
+indice  interno.fide_lista  fide_lista_pkey
 indice  interno.lector_planilla_uso  lector_planilla_uso_dia
 indice  interno.lector_planilla_uso  lector_planilla_uso_pkey
+indice  interno.metropolitano_tc_pedidos  metropolitano_tc_pedidos_pkey
 indice  interno.pareo_visitas  pareo_visitas_pkey
 indice  interno.pareo_visitas  pareo_visitas_red_idx
 indice  interno.pareo_visitas_sal  pareo_visitas_sal_pkey
@@ -5775,6 +5836,7 @@ indice  metropolitano_tareas_historial  metropolitano_historial_persona
 indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
 indice  metropolitano_tesoreria  metropolitano_tesoreria_pkey
+indice  metropolitano_tipo_cambio  metropolitano_tipo_cambio_pkey
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre
@@ -6111,6 +6173,7 @@ extension  btree_gist  1.7
 extension  pg_cron  1.6.4
 extension  pg_net  0.20.4
 extension  pg_stat_statements  1.11
+extension  pg_trgm  1.6
 extension  pgcrypto  1.3
 extension  supabase_vault  0.3.1
 extension  uuid-ossp  1.1
@@ -6164,6 +6227,7 @@ cron  limpiar-grabaciones  40 7 * * *
 cron  limpiar-invitados-de-clase  20 7 * * *
 cron  metropolitano-correo  */10 * * * *
 cron  metropolitano-drive  */10 * * * *
+cron  metropolitano-tipo-cambio  12 * * * *
 cron  prospectos-purga-descartados  20 9 * * *
 cron  puntos-semana-sin-entrenar  10 6 * * 1
 cron  recordar-informes-mensuales  0 14 * * *
@@ -6757,6 +6821,9 @@ grant  equipos  authenticated  SELECT
 grant  equipos  authenticated  TRIGGER
 grant  equipos  authenticated  TRUNCATE
 grant  equipos  authenticated  UPDATE
+grant  estilo_campeon  authenticated  DELETE
+grant  estilo_campeon  authenticated  INSERT
+grant  estilo_campeon  authenticated  SELECT
 grant  estilo_opiniones  authenticated  DELETE
 grant  estilo_opiniones  authenticated  INSERT
 grant  estilo_opiniones  authenticated  SELECT
@@ -6997,6 +7064,12 @@ grant  metropolitano_tareas_adjuntos  authenticated  SELECT
 grant  metropolitano_tareas_dependencias  authenticated  SELECT
 grant  metropolitano_tareas_historial  authenticated  SELECT
 grant  metropolitano_tesoreria  authenticated  SELECT
+grant  metropolitano_tipo_cambio  anon  REFERENCES
+grant  metropolitano_tipo_cambio  anon  SELECT
+grant  metropolitano_tipo_cambio  anon  TRIGGER
+grant  metropolitano_tipo_cambio  authenticated  REFERENCES
+grant  metropolitano_tipo_cambio  authenticated  SELECT
+grant  metropolitano_tipo_cambio  authenticated  TRIGGER
 grant  misiones_secretas  anon  DELETE
 grant  misiones_secretas  anon  INSERT
 grant  misiones_secretas  anon  REFERENCES

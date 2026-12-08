@@ -155,9 +155,12 @@ async function pruebaAlumna(browser) {
      común, que es lo que no se deduce de sus nombres. */
   /* Y el diagnóstico de nivel va con ellas: no se practica, lo pide el
      profesor para ubicarte. */
-  igual("lo que te ponen va junto, y de segundo, con su calendario y el diagnóstico al final",
+  /* Y el test del campeón mundial también: lo pide el profe (en clase o como
+     tarea) y es para todos los niveles; en «Entrenamiento intermedio», que
+     viene plegado a quien no es de ese nivel, no se veía. */
+  igual("lo que te ponen va junto, y de segundo, con su calendario, el diagnóstico y el test del campeón al final",
     grupo(grupos, "Lo que te pone tu profesor").tiles.map((t) => t.enlace),
-    ["tareas.html", "examenes.html", "calendario.html", "entreno/diagnostico.html"]);
+    ["tareas.html", "examenes.html", "calendario.html", "entreno/diagnostico.html", "entreno/campeon.html"]);
   /* Por índice a propósito: que vaya PRIMERA es el punto. Y se mira la
      etiqueta y no el href, porque sin clase abierta esa tarjeta está
      bloqueada y no tiene ninguno — eso tiene su propia prueba más abajo. */

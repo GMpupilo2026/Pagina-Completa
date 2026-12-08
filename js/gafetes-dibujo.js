@@ -113,6 +113,7 @@
         codigo: codigo ? codigo.toUpperCase() : null,
         claveColor,
         color: colorDe(d, claveColor),
+        pie: d.pie && d.pie.plantilla ? llenar(d.pie.plantilla, fila) || "" : "",
         iconos: d.iconos.map((ic) => !!(ic.columna && marcado(valor(fila, ic.columna)))),
         // El QR de esta persona, si la dirección lleva una columna («{QR}»):
         // la Eliminatoria JDN de PZ lleva a cada jugador a su ficha en Pareo.
@@ -144,6 +145,19 @@
     const [x, y] = [luminancia(a), luminancia(b)].sort((p, q) => q - p);
     return (x + 0.05) / (y + 0.05);
   }
+  // Un color claro (el amarillo, el celeste) no deja leer la letra blanca
+  // encima ni sirve de letra sobre el blanco: encima lleva letra negra, y
+  // como letra se usa el mismo tono oscurecido hasta 4,5 a 1 contra el blanco.
+  const esClaro = (hex) => /^#[0-9a-f]{6}$/i.test(hex || "") && contraste(hex, "#ffffff") < 4.5;
+  function oscurecer(hex) {
+    let c = rgb(hex), t = hex;
+    while (contraste(t, "#ffffff") < 4.5) {
+      c = c.map((v) => v * 0.97);
+      t = "#" + c.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+    }
+    return t;
+  }
+
   // El tono de las filas pares de la tabla: el color del rol, casi blanco.
   function aclarar(hex, cuanto) {
     return "#" + rgb(hex).map((c) => Math.round((c + (1 - c) * cuanto) * 255).toString(16).padStart(2, "0")).join("");
@@ -221,12 +235,19 @@
     const anchoIl = Math.min(40, (96 * sx - ladoQr) / sx - 1.5 - 21);
     // `escalaLetras`: el nombre y los renglones de abajo, un poco más grandes.
     const le = Math.max(1, Number(diseno.escalaLetras) || 1);
+    // `nombre.escala`: el nombre del frente más grande (el Metropolitano, 1,3).
+    const ne = Math.max(1, Number(diseno.nombre && diseno.nombre.escala) || 1);
+    // `dorso.tablaAncha`: el horario ocupa todo el ancho que deja el texto de
+    // lado, hasta arriba del QR, con la letra más grande (el Metropolitano,
+    // pedido del dueño el 6/12/2026: «que se vea más grande el calendario»).
+    const ancha = !!(diseno.dorso && diseno.dorso.tablaAncha);
     return {
       W, H, s, sx, sy,
       logoIzq: caja(5, 4, 30, 15), logoDer: caja(65, 4, 30, 15),
       // `tituloEntreLogos`: el título en el hueco entre los dos logos.
       titulo: diseno.tituloEntreLogos ? { y: 10.8 * sy, paso: 5 * sy, tam: 8 * s, max: 52 * sx } : { y: 27.5 * sy, paso: 4.4 * sy, tam: 9.2 * s },
-      nombre: { y1: 54 * sy, y2: 63 * sy, solo: 58.5 * sy, tam: 21 * s, max: 90 * sx },
+      // Más grande, las dos líneas se separan en proporción (la de abajo no se mueve).
+      nombre: { y1: (63 - 9 * ne) * sy, y2: 63 * sy, solo: (63 - 4.5 * ne) * sy, tam: 21 * s * ne, max: 90 * sx },
       detalles: { x: 6 * sx, y: 73.5 * sy, paso: 5.2 * sy, tam: 10 * s, max: 46 * sx },
       bandera: caja(6, 88, 16, 12), paisTexto: { x: 25 * sx, y: 96.3 * sy, tam: 10 * s },
       ilustracion: caja(48, 64, 52, 52),
@@ -239,10 +260,12 @@
       detallesCentro: abajo ? { y: 115.5 * sy, paso: 4.4 * sy, tam: 8.5 * s * le, max: 88 * sx } : { y: 106 * sy, paso: 4.4 * sy, tam: 8.5 * s, max: 88 * sx },
       franja: abajo ? caja(0, 126, 100, 14) : caja(0, 115.5, 100, 14),
       icono: { lado: 10 * s, margen: 3 * sx },
+      pie: { y: 112.8 * sy, tam: 9 * s },
       dorsoLogoIzq: grande ? caja(4, 4.5, 22, 9.5) : caja(4, 3, 22, 10), dorsoLogoDer: grande ? caja(74, 4.5, 22, 9.5) : caja(74, 3, 22, 10),
       vertical: grande ? caja(3, 16, 16, 108) : caja(3, 16, 16, 106),
-      tablaEscala: grande ? 1.25 : 1,
-      tabla: caja(22, 16, 48, 104),
+      tablaEscala: grande ? 1.25 : ancha ? 1.6 : 1,
+      // Con la tabla ancha, termina 2,5 arriba del QR (que va abajo a la derecha).
+      tabla: ancha ? caja(22, 16, 74, (127 - sube) - ladoQr / sy - 2.5 - 16) : caja(22, 16, 48, 104),
       // Con `dorso.horarioCentro`: el horario centrado en lo que queda libre
       // entre el texto de lado y el borde derecho (Eliminatoria JDN de PZ).
       tablaCentro: grande ? caja(22, 17, 75, 107) : linea ? caja(33, 21, 48, 99) : caja(33, 16, 48, 104),
@@ -414,6 +437,10 @@
   const ICONOS = {
     telefono: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="7" width="22" height="50" rx="5"/><path d="M28.5 13h7"/><path d="M13 24c-3.5 5-3.5 11 0 16M51 24c3.5 5 3.5 11 0 16M6.5 19c-6 9-6 17 0 26M57.5 19c6 9 6 17 0 26"/></g><circle cx="32" cy="50.5" r="2.4" fill="#111"/></svg>',
     camara: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="4" stroke-linejoin="round"><path d="M7 23a5 5 0 0 1 5-5h8.5l4.5-6.5h14l4.5 6.5H52a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5z"/><circle cx="32" cy="35" r="10.5"/></g><circle cx="49.5" cy="26" r="2.6" fill="#111"/></svg>',
+    // Una torre de ajedrez: puede entrar a la sala de juego (el delegado del
+    // Metropolitano). Y una cama: se hospeda en el albergue del torneo.
+    torre: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="5" stroke-linejoin="round"><path d="M17 8h7v6h5.5V8h5v6H40V8h7v14H17z"/><path d="M22 22l2.5 24h15L42 22"/><path d="M15 46h34v10H15z"/></g></svg>',
+    cama: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12v42M7 44h50v10M7 36h40a10 10 0 0 1 10 10"/><rect x="13" y="25" width="15" height="11" rx="3"/></g></svg>',
   };
   const svgComoDato = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 
@@ -481,6 +508,10 @@
     const textos = [];
     const avisos = [];
     const color = g.color;
+    // Sobre la franja, letra blanca o negra; como letra sobre el blanco, el
+    // color o (si es claro) su tono oscurecido.
+    const sobreColor = esClaro(color) ? "#111111" : "#ffffff";
+    const tinta = esClaro(color) ? oscurecer(color) : color;
 
     // Escribe una línea; si no cabe en `max`, la achica (y avisa si queda muy chica).
     function escribir(fuente, texto, tamPt, opc) {
@@ -499,7 +530,11 @@
       return { tam, ancho: r.ancho };
     }
 
-    const iconos = g.iconos.map((si, i) => (si ? recursos.iconos[i] : null)).filter(Boolean);
+    // Con `iconosFijos`, cada ícono tiene su esquina (el primero a la
+    // izquierda, el segundo a la derecha) y no se mueve si el otro falta.
+    const fijos = !!diseno.iconosFijos;
+    const iconosFila = g.iconos.map((si, i) => (si ? recursos.iconos[i] : null));
+    const iconos = iconosFila.filter(Boolean);
     const bandera = lado === "frente" ? await recursos.bandera(g.iso) : null;
     // Con foto, el fondo es de esa persona: no se comparte con nadie. El dorso
     // depende de su QR (si trae uno propio, `g.qr`) y de cuántas filas tiene su
@@ -548,8 +583,11 @@
           cubrirCaja(ctx, img.cintaFrente, M.cinta); ctx.restore();
         }
         // Uno solo va a la derecha; dos, uno en cada esquina.
-        if (iconos.length === 1) ponerIcono(iconos[0], M.W - M.icono.margen - lado2);
-        if (iconos.length >= 2) { ponerIcono(iconos[0], M.icono.margen); ponerIcono(iconos[1], M.W - M.icono.margen - lado2); }
+        if (fijos) {
+          if (iconosFila[0]) ponerIcono(iconosFila[0], M.icono.margen);
+          if (iconosFila[1]) ponerIcono(iconosFila[1], M.W - M.icono.margen - lado2);
+        } else if (iconos.length === 1) ponerIcono(iconos[0], M.W - M.icono.margen - lado2);
+        if (!fijos && iconos.length >= 2) { ponerIcono(iconos[0], M.icono.margen); ponerIcono(iconos[1], M.W - M.icono.margen - lado2); }
       };
 
       const lineas = String(diseno.titulo.texto || "").split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 4);
@@ -563,24 +601,27 @@
         for (const l of nombre) { const a = anchoDe(recursos.titulo, l, tam, 0); if (a > MN.max) tam = tam * MN.max / a; }
         // `nombre.color` fija el color del nombre (en la PZ, negro); sin él,
         // el del rol o la edad.
-        const colorNombre = /^#[0-9a-f]{6}$/i.test(diseno.nombre.color || "") ? diseno.nombre.color : color;
+        const colorNombre = /^#[0-9a-f]{6}$/i.test(diseno.nombre.color || "") ? diseno.nombre.color : tinta;
         if (nombre.length === 1) escribir(recursos.titulo, nombre[0], tam, { x: M.W / 2, y: MN.solo, alinear: "centro", color: colorNombre, max: MN.max });
         else nombre.slice(0, 2).forEach((l, i) => escribir(recursos.titulo, l, tam, { x: M.W / 2, y: i ? MN.y2 : MN.y1, alinear: "centro", color: colorNombre, max: MN.max }));
       }
       const MD = centro ? M.detallesCentro : M.detalles;
       g.detalles.slice(0, 3).forEach((d, i) => escribir(recursos.texto, d, MD.tam, centro
-        ? { x: M.W / 2, y: MD.y + i * MD.paso, alinear: "centro", color: i === 0 ? color : NEGRO_TEXTO, max: MD.max }
-        : { x: MD.x, y: MD.y + i * MD.paso, color: i === 0 ? color : NEGRO_TEXTO, max: MD.max }));
+        ? { x: M.W / 2, y: MD.y + i * MD.paso, alinear: "centro", color: i === 0 ? tinta : NEGRO_TEXTO, max: MD.max }
+        : { x: MD.x, y: MD.y + i * MD.paso, color: i === 0 ? tinta : NEGRO_TEXTO, max: MD.max }));
       if (g.pais && diseno.bandera.texto) {
         escribir(recursos.texto, g.pais.toUpperCase(), M.paisTexto.tam, { x: bandera ? M.paisTexto.x : M.bandera.x, y: M.paisTexto.y, color: NEGRO_TEXTO, max: 22 * M.sx });
       }
       if (g.pais && !bandera) avisos.push(`No hay bandera para «${g.pais}»: sale solo el texto.`);
+      // `pie`: un renglón centrado entre la foto y la franja (el club o la
+      // delegación en el Metropolitano).
+      if (g.pie) escribir(recursos.texto, g.pie, M.pie.tam, { x: M.W / 2, y: M.pie.y, alinear: "centro", color: NEGRO_TEXTO, max: M.W - 8 * M.sx });
       if (g.franja) {
         // Con íconos, el texto se queda centrado y lejos de las dos esquinas.
-        const libre = iconos.length ? M.W - 2 * (M.icono.margen + M.icono.lado + 4 * M.sx) : M.W - 8 * M.sx;
+        const libre = iconos.length || (fijos && diseno.iconos.length) ? M.W - 2 * (M.icono.margen + M.icono.lado + 4 * M.sx) : M.W - 8 * M.sx;
         const altoLetra = 20 * M.s;
         const y = M.franja.y + M.franja.h / 2 + altoMayus(recursos.titulo) * altoLetra * PT / 2;
-        escribir(recursos.titulo, g.franja, altoLetra, { x: M.W / 2, y, alinear: "centro", color: "#ffffff", max: libre, espaciado: 0.3 });
+        escribir(recursos.titulo, g.franja, altoLetra, { x: M.W / 2, y, alinear: "centro", color: sobreColor, max: libre, espaciado: 0.3 });
       }
       return { clave, fondo, textos, avisos, bordes: bordesDe(diseno, M, color, "frente") };
     }
@@ -634,21 +675,21 @@
       let tam = (V.w / k) / PT;                       // que la mayúscula llene el ancho
       const ancho = anchoDe(recursos.titulo, g.vertical, tam, 0.02);
       if (ancho > V.h) tam *= V.h / ancho;
-      escribir(recursos.titulo, g.vertical, tam, { x: V.x + k * tam * PT, y: V.y + V.h / 2, vertical: true, color, espaciado: 0.02 });
+      escribir(recursos.titulo, g.vertical, tam, { x: V.x + k * tam * PT, y: V.y + V.h / 2, vertical: true, color: tinta, espaciado: 0.02 });
     }
     // El renglón del lugar (`dorso.lineaArriba`): con el dorso grande, arriba
     // y centrado entre los dos logos; si no, encima del horario.
     if (diseno.dorso.lineaArriba) {
       const L = String(diseno.dorso.lineaArriba);
-      if (M.tablaEscala > 1) escribir(recursos.texto, L, 7.6 * M.s, { x: M.W / 2, y: 10.6 * M.sy, alinear: "centro", color, max: 48 * M.sx });
-      else escribir(recursos.texto, L, 7.6 * M.s, { x: T.x + T.w / 2, y: T.y - 1.8 * M.sy, alinear: "centro", color, max: T.w + 8 * M.sx });
+      if (M.tablaEscala > 1) escribir(recursos.texto, L, 7.6 * M.s, { x: M.W / 2, y: 10.6 * M.sy, alinear: "centro", color: tinta, max: 48 * M.sx });
+      else escribir(recursos.texto, L, 7.6 * M.s, { x: T.x + T.w / 2, y: T.y - 1.8 * M.sy, alinear: "centro", color: tinta, max: T.w + 8 * M.sx });
     }
     if (filas.length) {
       const tamEnc = Math.min(8.5 * M.s * M.tablaEscala, altoEnc / PT * 0.62), tamFila = Math.min(7.6 * M.s * M.tablaEscala, altoFila / PT * 0.62);
       const kT = altoMayus(recursos.texto);
       let x = T.x;
       enc.forEach((e, i) => {
-        escribir(recursos.texto, e, tamEnc, { x: x + columnas[i] / 2, y: T.y + altoEnc / 2 + kT * tamEnc * PT / 2, alinear: "centro", color: "#ffffff", max: columnas[i] - 1.5 * M.s });
+        escribir(recursos.texto, e, tamEnc, { x: x + columnas[i] / 2, y: T.y + altoEnc / 2 + kT * tamEnc * PT / 2, alinear: "centro", color: sobreColor, max: columnas[i] - 1.5 * M.s });
         x += columnas[i];
       });
       filas.forEach((f, k) => {
@@ -659,9 +700,9 @@
           // Con el dorso grande, todas las columnas centradas (también la de
           // las actividades): se ve más ordenado (lo pidió el dueño).
           if (t) escribir(recursos.texto, t, tamFila, i === 0 && M.tablaEscala > 1
-            ? { x: xc + columnas[i] / 2, y, alinear: "centro", color, max: columnas[i] - 1.5 * M.s }
+            ? { x: xc + columnas[i] / 2, y, alinear: "centro", color: tinta, max: columnas[i] - 1.5 * M.s }
             : i === 0
-            ? { x: xc + 1.5 * M.s, y, color, max: columnas[i] - 2.5 * M.s }
+            ? { x: xc + 1.5 * M.s, y, color: tinta, max: columnas[i] - 2.5 * M.s }
             : { x: xc + columnas[i] / 2, y, alinear: "centro", color: NEGRO_TEXTO, max: columnas[i] - 1.5 * M.s });
           xc += columnas[i];
         });
@@ -678,13 +719,13 @@
       const tam = 7.6 * M.s, paso = tam * PT * 1.4;
       lineas.forEach((l, i) => {
         const ancho = Math.min(anchoDe(recursos.texto, l, tam, 0), max);
-        escribir(recursos.texto, l, tam, { x: der - ancho, y: M.qr.y - 2.6 * M.sy - (lineas.length - 1 - i) * paso, color, max });
+        escribir(recursos.texto, l, tam, { x: der - ancho, y: M.qr.y - 2.6 * M.sy - (lineas.length - 1 - i) * paso, color: tinta, max });
       });
     }
     if (g.codigo) {
       const c = M.cintaDorso;
       const y = c.y + c.h / 2 + altoMayus(recursos.titulo) * M.codigo.tam * PT / 2;
-      escribir(recursos.titulo, g.codigo, M.codigo.tam, { x: M.codigo.x, y, color: "#ffffff", espaciado: 0.28, max: (qr ? M.qr.x - 2 * M.sx : M.W - 2 * M.sx) - M.codigo.x });
+      escribir(recursos.titulo, g.codigo, M.codigo.tam, { x: M.codigo.x, y, color: sobreColor, espaciado: 0.28, max: (qr ? M.qr.x - 2 * M.sx : M.W - 2 * M.sx) - M.codigo.x });
     }
     return { clave, fondo, textos, avisos, bordes: bordesDe(diseno, M, color, "dorso") };
   }

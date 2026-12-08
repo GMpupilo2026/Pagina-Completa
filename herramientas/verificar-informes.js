@@ -371,6 +371,16 @@ function texto(v) {
   const conObjeto = (x) => x !== null && typeof x === "object" && (!Array.isArray(x) || x.some(conObjeto));
   return conObjeto(v) ? JSON.stringify(v) : String(v);
 }
+const CampeonesBanco = require("../js/estilo-campeones.js");
+const CAMPEON_ATREVIDA = CampeonesBanco.PREGUNTAS.map((p) => p.respuestas.findIndex((r) => r[1][p.eje] === (p.eje === "cambios" ? -2 : 2)));
+const CAMPEON_SEGURA = CampeonesBanco.PREGUNTAS.map((p) => p.respuestas.findIndex((r) => r[1][p.eje] === (p.eje === "cambios" ? 2 : -2)));
+const CAMPEON = [
+  { alumno_id: "a-1", version: CampeonesBanco.VERSION, respuestas: CAMPEON_SEGURA, created_at: "2026-09-01T15:00:00Z" },
+  { alumno_id: "a-1", version: CampeonesBanco.VERSION, respuestas: CAMPEON_ATREVIDA, created_at: "2026-10-05T15:00:00Z" },
+  { alumno_id: "a-2", version: CampeonesBanco.VERSION + 1, respuestas: CAMPEON_SEGURA, created_at: "2026-09-20T15:00:00Z" },
+  { alumno_id: "a-9", version: CampeonesBanco.VERSION, respuestas: CAMPEON_SEGURA, created_at: "2026-10-01T15:00:00Z" },
+];
+
 function igual(nombre, hallado, esperado) {
   if (texto(hallado) !== texto(esperado)) {
     console.log("  ✗ " + nombre + "\n      esperaba: " + texto(esperado) + "\n      salió:    " + texto(hallado));
@@ -561,6 +571,10 @@ async function pruebaProfesor(browser) {
       analisis_partidas_alumno: [{ alumno_id: "a-1", lichess: "ana_123", chesscom: null, partidas: 22,
         analizado_at: "2026-10-01T15:00:00Z", analisis: ANALISIS_ANA }],
       estilo_pruebas: ESTILO,
+      /* «¿Qué campeón mundial juega como tú?»: Ana lo hizo dos veces (vale la
+         última, la atrevida), Bruno con una versión vieja del banco, Carla
+         nunca, y alguien que no es de la lista no se tiene que colar. */
+      estilo_campeon: CAMPEON,
       /* Ana ya jugó 5 partidas con su apertura y nadie lo miró; Bruno
          también, pero su profe ya lo vio; Carla no tiene prueba. */
       estilo_seguimiento: [
@@ -1357,6 +1371,25 @@ async function pruebaProfesor(browser) {
   igual("opuestos solo donde los dos lo son con todo su margen", cuentas.opuestos, ["ataque", "estructura", "cambios", "material"]);
   igual("una prueba sin el cuarto eje queda fuera del mapa de ese eje, dicho", cuentas.sinEje, ["Cinco"]);
   igual("de un lado solo si todo el margen lo está (un 55 % con margen no cuenta)", cuentas.lado, [null, 0, 1]);
+  console.log("-- El campeón mundial de cada uno (el test de 30 preguntas)");
+  await page.selectOption("#topic-filter", "campeon");
+  await page.waitForFunction(() => document.querySelector("#topic-report-body [data-campeon-tabla], #topic-report-body [data-campeon-sin]"), null, { timeout: 10000 });
+  const campeonEsperado = CampeonesBanco.resultado(CAMPEON_ATREVIDA);
+  const camp = await page.evaluate(() => ({
+    titulo: document.getElementById("topic-report-title").textContent,
+    filas: [...document.querySelectorAll("#topic-report-body [data-campeon-tabla] tbody tr")].map((tr) => ({ id: tr.dataset.alumno, celdas: [...tr.children].map((c) => c.textContent) })),
+    resumen: (document.querySelector("#topic-report-body [data-campeon-resumen]") || {}).textContent || "",
+    sin: (document.querySelector("#topic-report-body [data-campeon-sin]") || {}).textContent || "",
+  }));
+  igual("el título del tema", camp.titulo, "🏆 Campeón mundial de cada uno — el test de 30 preguntas");
+  igual("Ana y Bruno, en orden; nadie de fuera de la lista", camp.filas.map((f) => f.id), ["a-1", "a-2"]);
+  igual("Ana: su ÚLTIMO test (el atrevido), con su estilo, su campeón, la afinidad y la fecha en hora de Costa Rica",
+    camp.filas[0] && [camp.filas[0].celdas[0], camp.filas[0].celdas[1], camp.filas[0].celdas[2].startsWith(campeonEsperado.campeon.nombre), camp.filas[0].celdas[3], camp.filas[0].celdas[4]],
+    ["Ana Rojas", "Atacante", true, campeonEsperado.campeon.afinidad + " %", "5 oct 2026"]);
+  igual("Bruno: una versión vieja no se vuelve a etiquetar, se pide repetirlo",
+    camp.filas[1] && /versión anterior/.test(camp.filas[1].celdas[1]), true);
+  igual("arriba, cuántos salieron con cada campeón", camp.resumen, "En la clase" + campeonEsperado.campeon.nombre + ": 1 alumno");
+  igual("y quién no lo hizo", camp.sin, "Sin el test: Carla Soto.");
   await page.selectOption("#topic-filter", "diagnostico");
   await page.waitForFunction(() => document.getElementById("topic-report-body").textContent.includes("Ana Rojas"));
   igual("diagnósticos: hecho, a medias y sin empezar", await page.evaluate(() => {
@@ -1842,7 +1875,7 @@ async function pruebaClaseGrande(browser) {
     ["Cómo van tus alumnos", "Lo que entrenaron, tema por tema"]);
   igual("ningún tema se perdió al agruparlos", await page.evaluate(() =>
     [...document.querySelectorAll("#topic-filter option")].map((o) => o.value).sort().join(",")),
-    ["", "4x4", "aprender", "aperturas", "asignaciones", "asistencia", "concentracion", "coordenadas", "cursos", "diagnostico", "estilo", "inactivos", "mates", "practicar", "precision", "tactica", "temas", "tipos", "visualizacion"].sort().join(","));
+    ["", "4x4", "aprender", "aperturas", "asignaciones", "asistencia", "campeon", "concentracion", "coordenadas", "cursos", "diagnostico", "estilo", "inactivos", "mates", "practicar", "precision", "tactica", "temas", "tipos", "visualizacion"].sort().join(","));
   const preguntas = () => page.evaluate(() => [...document.querySelectorAll("#preguntas-rapidas button")]
     .filter((b) => b.checkVisibility()).map((b) => b.firstChild.textContent + (b.getAttribute("aria-pressed") === "true" ? " [marcada]" : "")));
   igual("se ven las cuatro preguntas, ninguna marcada", await preguntas(),

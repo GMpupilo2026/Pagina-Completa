@@ -12,6 +12,7 @@
          dentro del navegador en cada visita. -->
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/panel-jornada.css">
     <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
     <script src="js/adaptive-mode.js"></script>
 
@@ -196,6 +197,9 @@
             <section id="paginas-zona" aria-labelledby="paginas-zona-titulo" hidden class="mt-10 pt-6 border-t border-brand-200 dark:border-brand-800">
                 <h2 id="paginas-zona-titulo" class="font-serif text-lg font-bold text-brand-800 dark:text-white mb-3">Otras páginas</h2>
                 <ul id="paginas-zona-lista" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></ul>
+                <!-- En Inicio van todas, por pestaña: antes solo se llegaba a
+                     ellas abriendo cada pestaña o con el buscador. -->
+                <div id="paginas-zona-grupos" hidden class="space-y-6"></div>
             </section>
         </div>
     </div>
@@ -239,6 +243,7 @@
     <script src="js/paginas-supervisor.js"></script>
     <script src="js/tarjeta-pagina.js"></script>
     <script src="js/ficha-lateral.js"></script>
+    <script src="js/panel-jornada.js" data-pagina="supervisor"></script>
     <script src="js/supervisor.js"></script>
     <script src="js/buscador-panel.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- ayuda: inicio --><script src="js/ayuda-guia.js" defer></script><!-- ayuda: fin --></body>

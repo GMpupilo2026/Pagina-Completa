@@ -233,6 +233,37 @@
         graficos: ["admAcademias", "admActivos", "admMeses", "admModalidad"]
     };
 
+    /* ---------- SUPERVISOR: el Inicio de supervisor.html ----------
+       Pedido del dueño el 5/12/2026 («aplicar el tema de administración a
+       supervisores»). Quien supervisa no pasa por clases.html (la página lo
+       manda a supervisor.html), así que no lleva las pestañas de este módulo:
+       su página ya tiene las suyas. Lleva lo de administración que sí le
+       sirve: el tema «Tablero de control» y, arriba de su Inicio, el banner
+       con seis salas y cuatro gráficos de SU gente (supervision(), abajo):
+       - Estudiantes, Profesores y Sin entrenar copian los números de «A tu
+         cargo» (#sup-n-*, que llena Pendientes.aCargo() en supervisor.js).
+       - Informes por leer y Solicitudes los cuenta js/pendientes.js, el mismo
+         de «Esperan por ti».
+       - Las clases y los gráficos salen de tablero_academias(), que a quien
+         supervisa solo le contesta de las academias que tiene a cargo.
+         «Estudiantes por academia» no va: con una academia es una sola barra.
+         En su lugar, los informes del mes de sus profesores. */
+    const SUPERVISOR = {
+        ATAJOS: [
+            { nombre: "Personas", ir: "personas" },
+            { nombre: "Profesores", ir: "profesores" },
+            { nombre: "Estudiantes", ir: "estudiantes" },
+            { nombre: "Cobros y accesos", ir: "cobros" }
+        ],
+        titulo: "Tu academia",
+        linea: "Tu gente, sus clases y lo que espera respuesta, de un vistazo.",
+        piezas: ["♗", "♚"],
+        buscar: "sup-buscar",
+        nivel: "h3",
+        salas: ["supEstudiantes", "supProfes", "supInactivos", "supInformes", "supSolicitudes", "supClases"],
+        graficos: ["supInformesMes", "supActivos", "supMeses", "supModalidad"]
+    };
+
     // Los cuatro mapas en uso: los del alumno, o los de quien da clase (armar()).
     let PESTANAS = PESTANAS_ALUMNO, SECCIONES = SECCIONES_ALUMNO, GRUPOS = GRUPOS_ALUMNO, SUBSECCIONES = SUBSECCIONES_ALUMNO;
     let modo = null; // "alumno" o "docente", cuando ya se armó
@@ -588,11 +619,19 @@
         admInactivos: { icono: "💤", nombre: "Sin entrenar", href: "informes.html" },
         admSolicitudes: { icono: "📝", nombre: "Solicitudes de ingreso", href: "solicitudes.html" },
         admPagos: { icono: "💵", nombre: "Pagos por confirmar", href: "mensualidades.html#reportes" },
-        admClases: { icono: "🗓️", nombre: "Clases este mes", href: "tablero-academias.html" }
+        admClases: { icono: "🗓️", nombre: "Clases este mes", href: "tablero-academias.html" },
+        // Las de quien supervisa (SUPERVISOR): de su gente. `ir` es una pestaña de supervisor.html.
+        supEstudiantes: { icono: "🎓", nombre: "Estudiantes", ir: "personas" },
+        supProfes: { icono: "🧑‍🏫", nombre: "Profesores", ir: "profesores" },
+        supInactivos: { icono: "💤", nombre: "Sin entrenar", href: "informes.html?tema=inactivos" },
+        supInformes: { icono: "📄", nombre: "Informes por leer", href: "supervision.html" },
+        supSolicitudes: { icono: "📝", nombre: "Solicitudes de ingreso", href: "solicitudes.html" },
+        supClases: { icono: "🗓️", nombre: "Clases este mes", ir: "profesores" }
     };
     const SALAS_INICIO = ["hoy", "tareas", "puntos", "rango", "diagnostico", "clases"];
 
-    function armarSalas(ids, idTitulo) {
+    function armarSalas(ids, idTitulo, irA) {
+        const irSala = irA || ir;
         const ul = el("ul", "jornada-salas");
         ul.setAttribute("aria-labelledby", idTitulo);
         ids.forEach((id) => {
@@ -600,7 +639,7 @@
             const li = el("li");
             const a = s.href ? el("a", "jornada-sala") : s.ir ? el("button", "jornada-sala") : el("div", "jornada-sala");
             if (s.href) a.href = s.href;
-            else if (s.ir) { a.type = "button"; a.addEventListener("click", () => ir(s.ir, true)); }
+            else if (s.ir) { a.type = "button"; a.addEventListener("click", () => irSala(s.ir, true)); }
             a.dataset.sala = id;
             a.appendChild(el("span", "jornada-sala-icono", s.icono)).setAttribute("aria-hidden", "true");
             a.appendChild(el("span", "jornada-sala-nombre", s.nombre));
@@ -726,6 +765,7 @@
        y un atajo a cada pestaña) y, si el mapa las trae (ADMIN), sus salas y
        sus gráficos. Debajo queda, tal cual, lo que el panel ya pinta. */
     function armarInicioEquipo(contenedor, antes, cfg) {
+        const irA = cfg.ir || ir;
         const caja = el("section", "jornada-cabecera jornada-equipo");
         caja.id = "jornada-inicio";
         caja.setAttribute("aria-labelledby", "jornada-docente-titulo");
@@ -740,32 +780,33 @@
             const li = el("li");
             const b = el("button", null, x.nombre);
             b.type = "button";
-            b.addEventListener("click", () => ir(x.ir, true));
+            b.addEventListener("click", () => irA(x.ir, true));
             li.appendChild(b);
             atajos.appendChild(li);
         });
         const nombreEl = document.getElementById("welcome-name");
+        const nombre = cfg.nombre != null ? cfg.nombre : (nombreEl ? nombreEl.textContent.trim() : "");
         const botones = el("div", "jornada-clase-botones");
         const buscar = el("button", "jornada-clase-boton2", "Buscar");
         buscar.type = "button";
-        buscar.addEventListener("click", () => { const c = document.getElementById("buscar-panel-campo"); if (c) c.focus(); });
+        buscar.addEventListener("click", () => { const c = document.getElementById(cfg.buscar || "buscar-panel-campo"); if (c) c.focus(); });
         botones.appendChild(buscar);
         texto.append(
             el("span", "jornada-clase-marca", "Academia Ajedrez Integral"), titulo,
             el("p", "jornada-clase-linea", cfg.linea),
-            atajos, el("p", "jornada-clase-saludo", saludoDeHoy(nombreEl ? nombreEl.textContent.trim() : "")), botones);
+            atajos, el("p", "jornada-clase-saludo", saludoDeHoy(nombre)), botones);
         const dibujo = el("div", "jornada-clase-dibujo");
         dibujo.innerHTML = ilustracion(cfg.piezas[0], cfg.piezas[1]);
         banner.append(texto, dibujo);
         caja.appendChild(banner);
         if (cfg.salas) {
-            const t = el("h2", "jornada-titulo-sec", "De un vistazo");
+            const t = el(cfg.nivel || "h2", "jornada-titulo-sec", "De un vistazo");
             t.id = "jornada-salas-titulo";
-            caja.append(t, armarSalas(cfg.salas, t.id));
+            caja.append(t, armarSalas(cfg.salas, t.id, irA));
         }
-        if (cfg.graficos) caja.appendChild(armarGraficos(cfg.graficos, ""));
+        if (cfg.graficos) caja.appendChild(armarGraficos(cfg.graficos, "", cfg.nivel ? "h4" : "h3"));
         contenedor.insertBefore(caja, antes);
-        if (cfg === ADMIN) llenarAdmin(); else llenarDocente();
+        if (cfg.llenar) cfg.llenar(); else if (cfg === ADMIN) llenarAdmin(); else llenarDocente();
     }
 
     /* ---------- Las salas y los gráficos de quien da clase ---------- */
@@ -929,15 +970,100 @@
         }
     }
 
+    async function llenarSupervisor() {
+        const sb = window.sb;
+        if (!sb) return;
+        const sinDato = "No se pudo cargar";
+        espejo("sup-n-alumnos", "supEstudiantes", "Los que tienes a cargo");
+        espejo("sup-n-profes", "supProfes", "Que dan clase");
+        espejo("sup-n-inactivos", "supInactivos", "Llevan 4 días o más");
+
+        const { data: ses } = await sb.auth.getSession();
+        const uid = ses && ses.session && ses.session.user && ses.session.user.id;
+        const pedir = (fn) => { try { return Promise.resolve(fn()).then((r) => r, (e) => ({ error: e })); } catch (e) { return Promise.resolve({ error: e }); } };
+
+        // Lo que espera respuesta: los mismos conteos de «Esperan por ti».
+        const cuentas = window.Pendientes
+            ? await window.Pendientes.contarEnLaBase(sb, ["informesSinLeer", "solicitudes"], { yo: uid }).catch(() => ({}))
+            : {};
+        const espera = (id, n, hay, nada) => {
+            if (typeof n !== "number") sala(id, "—", sinDato);
+            else sala(id, fmtN(n), n ? hay : nada, n);
+        };
+        espera("supInformes", cuentas.informesSinLeer, "De tus profesores, sin leer", "Ninguno sin leer");
+        espera("supSolicitudes", cuentas.solicitudes, "Esperan una respuesta", "Ninguna sin responder");
+
+        // Sus academias: tablero_academias(), este mes y los dos anteriores.
+        const meses = ultimosMeses(3);
+        const porMes = await Promise.all(meses.map((m) => pedir(() => sb.rpc("tablero_academias", { p_periodo: m.p_mes }))));
+        const filasDe = (r) => (r && !r.error && Array.isArray(r.data) ? r.data : null);
+        const num = (v) => Number(v) || 0;
+        const suma = (filas, campo) => filas.reduce((a, f) => a + num(f[campo]), 0);
+        const clasesDe = (filas) => suma(filas, "clases_en_linea") + suma(filas, "clases_presenciales");
+        const este = filasDe(porMes[porMes.length - 1]);
+        const clasesTxt = (n) => fmtN(n) + (n === 1 ? " clase" : " clases");
+        /* La base solo le contesta a quien supervisa una academia: a quien
+           supervisa sin academia le dice que no (42501), y eso se escribe tal
+           cual, no como un error de carga. */
+        const sinAcademia = porMes.some((r) => r && r.error && String(r.error.code || "") === "42501");
+
+        if (!este) {
+            sala("supClases", "—", sinAcademia ? "No tienes una academia a cargo" : sinDato);
+            ["supInformesMes", "supActivos", "supModalidad"].forEach((g) => grafico(g, null, [], true));
+        } else {
+            const enLinea = suma(este, "clases_en_linea"), presenciales = suma(este, "clases_presenciales");
+            const total = enLinea + presenciales;
+            const antes = filasDe(porMes[porMes.length - 2]);
+            sala("supClases", fmtN(total), antes ? "El mes pasado: " + fmtN(clasesDe(antes)) : "En línea y presenciales", total);
+
+            const enviados = suma(este, "informes_enviados"), pendientes = suma(este, "informes_pendientes");
+            const deben = enviados + pendientes;
+            if (!deben) grafico("supInformesMes", null, [{ nombre: "Profesores con informe este mes", valor: "0" }]);
+            else {
+                const pct = Math.round((enviados / deben) * 100);
+                grafico("supInformesMes", dona(enviados / deben, pct + " %"), [
+                    { nombre: "Enviados", valor: fmtN(enviados) },
+                    { nombre: "Sin enviar", valor: fmtN(pendientes) },
+                    { nombre: "Al día", valor: pct + " %" }
+                ]);
+            }
+
+            const alumnos = suma(este, "alumnos"), activos = suma(este, "alumnos_activos");
+            if (!alumnos) grafico("supActivos", null, [{ nombre: "Estudiantes en tu academia", valor: "0" }]);
+            else {
+                const pct = Math.round((activos / alumnos) * 100);
+                grafico("supActivos", dona(activos / alumnos, pct + " %"), [
+                    { nombre: "Entrenaron este mes", valor: fmtN(activos) },
+                    { nombre: este.length > 1 ? "Estudiantes en tus academias" : "Estudiantes en tu academia", valor: fmtN(alumnos) },
+                    { nombre: "Activos", valor: pct + " %" }
+                ]);
+            }
+
+            const partes = [
+                { nombre: "En línea", n: enLinea, color: color("brand-500") },
+                { nombre: "Presenciales", n: presenciales, color: "#1a7b44" }
+            ];
+            grafico("supModalidad", apilada(partes), partes.map((x) => ({ nombre: x.nombre, valor: fmtN(x.n), color: x.color })));
+        }
+
+        // Clases por mes: un mes cuya consulta falló no se dibuja como cero.
+        if (porMes.every((r) => !filasDe(r))) grafico("supMeses", null, [], true);
+        else {
+            const lista = meses.map((m, i) => { const f = filasDe(porMes[i]); return { corto: m.corto, n: f ? clasesDe(f) : null }; });
+            grafico("supMeses", barras(lista.filter((m) => m.n !== null)),
+                lista.map((m) => ({ nombre: m.corto.charAt(0).toUpperCase() + m.corto.slice(1), valor: m.n === null ? sinDato : clasesTxt(m.n) })));
+        }
+    }
+
     // Los gráficos de la lista `ids`; `prefijo` hace únicos los id de sus títulos.
-    function armarGraficos(ids, prefijo) {
+    function armarGraficos(ids, prefijo, nivel) {
         const graficos = el("div", "jornada-graficos");
         ids.forEach((id) => {
             const g = GRAFICOS.find((x) => x.id === id);
             const t = el("section", "jornada-grafico");
             t.dataset.grafico = g.id;
             t.setAttribute("aria-labelledby", "jornada-g-" + prefijo + g.id);
-            const h = el("h3", "jornada-grafico-titulo", g.titulo);
+            const h = el(nivel || "h3", "jornada-grafico-titulo", g.titulo);
             h.id = "jornada-g-" + prefijo + g.id;
             t.append(h, el("p", "jornada-grafico-sub", g.sub), el("div", "jornada-grafico-dibujo"), el("ul", "jornada-grafico-datos"));
             t.querySelector(".jornada-grafico-datos").appendChild(el("li", null, "Cargando…"));
@@ -1282,7 +1408,12 @@
         { id: "admAcademias", titulo: "Estudiantes por academia", sub: "Las seis academias con más estudiantes" },
         { id: "admActivos", titulo: "Estudiantes activos", sub: "Los que entrenaron este mes, de los que están en una academia" },
         { id: "admMeses", titulo: "Clases por mes", sub: "Las clases dadas en los últimos tres meses" },
-        { id: "admModalidad", titulo: "Clases de este mes", sub: "En línea y presenciales" }
+        { id: "admModalidad", titulo: "Clases de este mes", sub: "En línea y presenciales" },
+        // Los de quien supervisa (SUPERVISOR): de las academias que tiene a cargo.
+        { id: "supInformesMes", titulo: "Informes de este mes", sub: "Los que tus profesores ya enviaron" },
+        { id: "supActivos", titulo: "Estudiantes activos", sub: "Los que entrenaron este mes, de los de tu academia" },
+        { id: "supMeses", titulo: "Clases por mes", sub: "Las que dieron tus profesores en los últimos tres meses" },
+        { id: "supModalidad", titulo: "Clases de este mes", sub: "En línea y presenciales" }
     ];
     const SVG = "http://www.w3.org/2000/svg";
     function svgEl(tag, attrs) {
@@ -1464,6 +1595,12 @@
         ]);
         // Si la base no contestó, no se sabe: null (y el tema no se toca).
         if (!vista || vista.error || !perfil || perfil.error) return null;
+        /* Quien supervisa (sin administrar) lleva el tema de administración
+           sin estar anotado (5/12/2026). Su panel es supervisor.html, que le
+           pone el banner y las salas (supervision()); si llega aquí («Ver su
+           panel» de un profesor), se pinta ese panel, sin pestañas, y el tema
+           se queda puesto. */
+        if (perfil.data && perfil.data.es_supervisor && !perfil.data.is_admin) return "mirando";
         if (!vista.data || !perfil.data) return false;
         if (perfil.data.role === "alumno") return "alumno";
         /* Quien administra: su panel, salvo que esté mirando «como» otro rol
@@ -1535,8 +1672,25 @@
         obs.observe(app, { attributes: true, attributeFilter: ["class"] });
     }
 
-    const pedido = corresponde().catch(() => null);
-    cuandoSeVeaElPanel(async () => {
+    /* En supervisor.html (`data-pagina="supervisor"` en el <script>) este
+       módulo no arma nada por su cuenta: allá no hay grilla ni pestañas que
+       repartir. supervisor.js llama a supervision() cuando la página ya
+       sabe quién entró. */
+    function supervision(contenedor, antes, opciones) {
+        const o = opciones || {};
+        // El tema solo a quien supervisa: el de quien administra lo decide su prueba (en clases.html).
+        if (o.tema) temaDeLaPrueba(true);
+        document.body.classList.add("jornada", "jornada-supervisor");
+        armarInicioEquipo(contenedor, antes, Object.assign({}, SUPERVISOR, { ir: o.ir, nombre: o.nombre, llenar: llenarSupervisor }));
+        // Para la animación de entrada: el banner es lo único que este módulo reparte acá.
+        document.getElementById("jornada-inicio").dataset.jornada = "inicio";
+        activo = true;
+        animarEntrada();
+    }
+
+    const EN_SUPERVISION = !!(document.currentScript && document.currentScript.dataset.pagina === "supervisor");
+    const pedido = EN_SUPERVISION ? Promise.resolve(null) : corresponde().catch(() => null);
+    if (!EN_SUPERVISION) cuandoSeVeaElPanel(async () => {
         const enPrueba = await pedido;
         if (enPrueba === null) return;
         // El panel adaptado (alumno ciego) se queda como está.
@@ -1546,7 +1700,7 @@
         armar(enPrueba);
     });
 
-    window.PanelJornada = { ir, PESTANAS: PESTANAS_ALUMNO, SECCIONES: SECCIONES_ALUMNO, GRUPOS: GRUPOS_ALUMNO, SUBSECCIONES: SUBSECCIONES_ALUMNO, DOCENTE, ADMIN, modo: null, temaDeLaPrueba };
+    window.PanelJornada = { ir, PESTANAS: PESTANAS_ALUMNO, SECCIONES: SECCIONES_ALUMNO, GRUPOS: GRUPOS_ALUMNO, SUBSECCIONES: SUBSECCIONES_ALUMNO, DOCENTE, ADMIN, SUPERVISOR, modo: null, temaDeLaPrueba, supervision };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

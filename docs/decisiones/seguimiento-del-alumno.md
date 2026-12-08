@@ -787,6 +787,122 @@ del script) y desde ahí se reparten: marcándolos «con todo el equipo docente�
 por profesor ya no hace falta, y no conviene: serían 53 copias que se van
 separando a la primera corrección.
 
+### Los planes en carpetas, por libro
+
+Con las 332 sesiones de los libros, «Tus planes» era una lista de 335
+renglones: encontrar uno era bajar y bajar. Pedido del 5/12/2026: ordenarlo
+para no tener que buscar tanto.
+
+- **`PlanClase.agrupar()` (en `js/plan-clase.js`) es la única que decide las
+  carpetas**, y la usan las tres pantallas que listan planes: `planes.html`
+  (carpetas plegables), el selector de la clase en vivo (un `<optgroup>` por
+  libro) y la temporada (el mismo orden). Un título «Libro · tema» va a la
+  carpeta «Libro» cuando hay **al menos tres** que empiezan igual: así sirve
+  también para los planes que un profesor nombre de esa forma, y dos sueltos
+  no hacen una carpeta de dos.
+- Adentro, **el plan de entrenamiento primero** y los temas con el número
+  leído como número (`Intl.Collator` con `numeric`): por orden de texto, «10.»
+  quedaba antes de «9.». El renglón dice solo el tema; el nombre del libro ya
+  está en la carpeta.
+- **Las marcas « · LB» y « · LC» se quitan al mostrar**, como « · AI»
+  (`tituloVisible`): se guardan porque son las que usan los scripts para
+  volver a sembrar sin tocar lo demás.
+- El buscador sale desde ocho planes. No importan las tildes, busca también
+  por el nombre del libro, abre las carpetas donde hay algo y dice cuántos
+  coinciden. Lo que abre la búsqueda no se recuerda: al borrarla, cada carpeta
+  vuelve como estaba. **La carpeta del plan abierto sigue abierta** al volver a
+  pintar la lista, cosa que pasa después de cada cambio; si se cerrara, se
+  perdería de vista el plan que se está editando.
+
+Lo revisa `verificar-planes.js` («Los planes de un libro, en su carpeta»).
+Rompiendo el orden numérico a propósito, salta.
+
+### Las sesiones de entrenamiento de los libros, para el Profe Oscar
+
+Pedido del 4/12/2026: con los libros de la plataforma, sesiones de
+entrenamiento **completas** por cada tema —con calentamiento, ejercicios para
+practicar y todo lo necesario para dar la clase— a nombre del Profe Oscar.
+`herramientas/libros-planes.js` las arma (332 planes, unas 3.600
+posiciones) y escribe `herramientas/planes/libros.sql` (no se commitea).
+
+- **Todas las sesiones siguen el MISMO guion**, escrito en su primer
+  renglón con los minutos: 1. Calentamiento · 2. La idea (la lección del
+  curso, lo que dice el libro y el ejemplo) · 3. Práctica guiada · 4. Práctica
+  individual · 5. Juego temático · 6. Cierre y tarea. Cada parte empieza con
+  una nota que dice cómo darla. Igual en todas, para que el profesor sepa
+  dónde está en cualquier plan. Los cuentos de Peonita tienen su guion de 45
+  minutos (calentamiento, el cuento, lo que aprendemos, ¡a jugar!, cierre).
+- **Una sesión por tema de cada libro**: una por lección en «Rompe el
+  estancamiento», «Ganar con poco», «Ideas que ganan partidas», «Cambiar o no
+  cambiar», «Estrategia en el final», «Partidas modelo» y «Desequilibrios de
+  material»; por bloque en «Una clase al día»; por tema y nivel en «Mide tu
+  fuerza» (18 × 3); por categoría en «Ponte a prueba», y por capítulo en los
+  tres cuentos (solo los capítulos con alguna posición que la clase en vivo
+  acepte: un tablero con un rey solo no entra). Más repasos con los mixtos o
+  los ejercicios de examen y, por libro, **un plan de entrenamiento por
+  semanas** (dos sesiones por semana, en orden).
+- **De dónde sale cada posición**: los ejemplos y la práctica guiada, del
+  libro (`material/<libro>/banco.js`, ya comprobados con Stockfish), con los
+  ejercicios del tema de la lección primero; la práctica individual, de los
+  ejercicios de Lichess del mismo tema (`entreno/data/temas.json`); el
+  calentamiento, un mate en una y uno en dos de `entreno/data/mates.json` (sin
+  los seis primeros, que usa la semilla) y una táctica del nivel 1 de «Mide
+  tu fuerza». **Nada se repite entre sesiones**, y las de «Mide tu fuerza» se
+  arman PRIMERO: si los calentamientos se servían antes, se comían el nivel 1
+  y seis temas se quedaban sin sesión.
+- **La lección del curso se busca por su TÍTULO en el HTML del curso**,
+  contando los `<details>` como la clase en vivo (`detallesDeLeccion()`), y no
+  por la posición en el JSON: en «Partidas modelo» los exámenes son
+  `<details>` entre las lecciones, y en «Rompe» o «Ganar con poco» hay
+  lecciones sin tablero. El `<summary>` de «Partidas modelo» trae los
+  jugadores en un `span.cp-sum`, que no es parte del título.
+- **La solución nunca la corta el tope de 500 caracteres** de la chuleta:
+  la pregunta se acorta antes de juntar, y una línea de más de doce jugadas
+  sueltas termina en «(la línea sigue en el curso)». Un ejercicio de evaluar,
+  sin jugadas, dice «Respuesta:» y no «Solución:».
+- Se siembran a nombre del Profe Oscar (`PROFESOR_ID`, la cuenta con rol
+  profesor) para que los pueda editar y compartir; se borran y se vuelven a
+  sembrar por la marca « · LB», que no choca con « · AI» ni con « · LC».
+- **Y una copia propia a cada profe de `PROFESORES`** (pedido del 5/12/2026:
+  «también a los demás profes»). Aquí no sirve compartir, como con los 53 de
+  arranque: **las academias son privadas** y «con todo el equipo docente»
+  desde la cuenta de Oscar solo le llegaba a Sebastián Mora, el único de su
+  academia; los otros once están en otras. Se paga lo que ya se sabía de las
+  copias (se separan si uno edita las suyas), pero se resiembra a todos con
+  una sola corrida del flujo. Quedan fuera Campeones y Profe Prueba, que no
+  son cuentas de una persona. Un profe nuevo se agrega a la lista y se vuelve a
+  correr el flujo. El SQL se arma una vez para `PROFESOR_ID` y el cargador
+  cambia ese id por el de cada profe; el verificador revisa que la lista no
+  repita a nadie y que cada id sea un uuid (probado repitiendo uno: salta).
+
+**El SQL pesa unos 2 MB**: más de lo que acepta de una vez el `execute_sql`
+del conector de Supabase (y la API de administración, que es la misma). Se
+parte en pedazos de unos 400 KB (cada pedazo con planes enteros; el primero
+lleva el `delete` de la marca) y se aplican en orden.
+
+**Se cargan con el flujo «Planes de los libros»**
+(`.github/workflows/planes-libros.yml`, solo a mano con «Run workflow»): arma
+el SQL, corre `verificar-libros-planes.js` (si falla no carga nada) y
+`herramientas/libros-planes-cargar.js` manda los pedazos por la API de
+administración con el secreto `SUPABASE_ACCESS_TOKEN`, el mismo del despliegue
+de funciones. Va por ahí y no por la página porque la RLS de `planes_clase`
+solo deja escribir al profesor dueño. Al final cuenta, profe por profe, los
+planes y renglones con la marca y falla si a alguno no le quedaron los que se
+generaron. Si un pedazo
+falla a la mitad quedan los anteriores; volver a correr el flujo lo deja bien,
+porque el primer pedazo borra todo lo de la marca. Después de cambiar el
+generador, se vuelve a correr el flujo.
+
+Lo revisa `verificar-libros-planes.js` (sin navegador: arma los planes en
+memoria): la regla de `js/posicion-valida.js` sobre cada posición, cada
+solución jugada con chess.js (y el mate, que sea mate), que ninguna quede
+cortada, que cada renglón de lección abra la lección con ese título (contada
+como la clase en vivo), que cada sesión traiga sus seis partes con 3
+calentamientos, 2 o más guiadas y 3 o más individuales, que ningún
+calentamiento se repita, y que cada libro tenga su plan de entrenamiento con
+sesiones que existen. Probado rompiéndolo: corrida la lección en uno, salta en
+todos los renglones.
+
 ## Las sesiones intensivas: una sola manera de ganar, y comprobada
 
 Se pidió una sesión intensiva de finales con unos diez ejercicios en los que
