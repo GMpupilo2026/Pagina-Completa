@@ -4015,6 +4015,56 @@ mapa sale de ahí.
   habitación. Las fotos mostraron también que las «2 matrimoniales» parecen
   camas sencillas (lo realista son 2 personas) y que varias habitaciones de 6
   y 12 tenían los colchones sin acomodar.
+- **La propuesta automática** (8/12/2026). Pedido del dueño: «que se le dé
+  prioridad a las familias y a las personas de no compartir […] le damos una
+  habitación aunque sea grande pero primero que esté sola […] Una vez que
+  estén llenas es donde ahí empezamos a hacer que compartan. Siempre
+  manteniendo algún tipo de equidad», y las de 2 camas para los titulados,
+  «porque ellos van a ir completamente solos». El botón «Proponer
+  asignación» arma una propuesta (`js/metropolitano-albergue-propuesta.js`,
+  sin pantalla, para poder probarla sola) con estas reglas, en orden: quien
+  ya tiene a alguien de su inscripción asignado va con esa persona; los
+  titulados que vienen solos, una de 2 camas vacía para cada uno; las king,
+  solo para parejas (primero un titulado con su acompañante, después esposos
+  o novios); cada inscripción que queda, **su propia habitación mientras
+  haya vacías**, la más pequeña en la que caben, los grupos más grandes
+  primero; y ya sin vacías, comparten: solo mujeres con solo mujeres, solo
+  hombres con solo hombres, mixto con mixto, de preferencia la misma
+  composición (dos mujeres con dos mujeres: la equidad que pidió) y la misma
+  delegación, y donde sobre menos espacio. Quien pidió «compartida» comparte
+  primero; quien pidió «individual», de último. Lo que no cabe en
+  habitaciones va a las colchonetas con las mismas reglas, y lo que tampoco,
+  sale «sin lugar». **Un menor de edad nunca comparte con adultos de otra
+  inscripción** (solo con otros menores del mismo sexo y la misma
+  delegación). El cupo se cuenta noche por noche y **lo ya asignado no se
+  toca**. Las recomendaciones que el dueño aprobó: deducir el sexo y poder
+  corregirlo, los menores nunca con adultos ajenos, «compartida» comparte
+  primero, juntar por delegación al compartir y las king para parejas.
+  **El sexo de los acompañantes** no lo pide la inscripción: se deduce del
+  parentesco («madre» → mujer, «papá» → hombre) y se corrige a mano en «Por
+  asignar» (`metropolitano_albergue_sexo`, `metropolitano_albergue_sexo_poner`;
+  migración `20261208173605_metropolitano_albergue_propuesta`); sin dato,
+  cuenta como grupo mixto y la propuesta lo avisa. La propuesta se ve por
+  habitación, con el porqué de cada lugar, y se vuelve a armar sola si cambia
+  algo mientras está a la vista. **Aplicarla** pregunta antes y manda todo en
+  una llamada (`metropolitano_albergue_asignar_varios`): la base asigna una
+  por una con `metropolitano_albergue_asignar` (el mismo cupo y el mismo
+  bloqueo) y, si una falla o alguien ya tiene habitación, no asigna a nadie.
+  Lo aplicado queda **sin confirmar**: el dueño lo revisa y confirma como
+  siempre.
+- **Habitaciones reservadas para la organización** (8/12/2026). Pedido del
+  dueño: «agregarme a mí a la habitación 321 y 322. Oscar Angulo Cubero,
+  Organizador del evento». El albergue solo asigna a personas inscritas con
+  hospedaje, y el organizador no está inscrito: en vez de inventarle una
+  inscripción, la habitación queda **reservada a su nombre**
+  (`metropolitano_albergue_cuartos.reservada_para`; migración
+  `20261208174844_metropolitano_albergue_reservadas`, que deja reservadas la
+  321 y la 322). Una reservada no se le asigna a nadie (lo frena
+  `metropolitano_albergue_asignar`), no cuenta en las camas para los
+  participantes, la propuesta no la usa y el mapa la pinta «reservada». Se
+  reserva o se quita la reserva desde la habitación abierta
+  (`metropolitano_albergue_reservar`); no se reserva una habitación con
+  gente asignada.
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo
