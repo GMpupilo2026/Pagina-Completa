@@ -514,10 +514,21 @@
             </section>
             <section id="panel-transmision" role="tabpanel" aria-labelledby="pest-transmision" class="cam-no-qr" hidden>
                 <h3 class="cam-subtitulo"><span aria-hidden="true">📡</span> Transmisión: todos los tableros electrónicos en vivo</h3>
-                <p class="cam-herramientas-nota">Los tableros de LiveChess sin atraso, con un aviso que brilla cuando uno tiene un problema. Lo mismo ve el encargado de transmisión con su QR (abajo).</p>
+                <p class="cam-herramientas-nota">Los tableros de LiveChess sin atraso y los conectados por USB a esta computadora (abajo), con un aviso que brilla cuando uno tiene un problema. Lo mismo ve el encargado de transmisión con su QR (abajo).</p>
                 <!-- La arma js/centroamericano-transmision.js: es la misma pantalla del encargado (centroamericano-transmision.html). -->
                 <div id="tx-app" class="tx-app"></div>
                 <section id="tx-encargados" class="cam-fp-seccion mt-6" aria-labelledby="tx-t-encargados"></section>
+                <!-- Transmitir sin LiveChess (pareo-dgt.html) dentro de la Mesa: lo arma js/centroamericano-mesas-dgt.js. -->
+                <section id="tx-usb" class="cam-fp-seccion mt-6" aria-labelledby="tx-usb-titulo">
+                    <h3 id="tx-usb-titulo" class="cam-subtitulo"><span aria-hidden="true">🔌</span> Tableros DGT por USB (sin LiveChess)</h3>
+                    <p class="cam-herramientas-nota">Para los tableros conectados directo a esta computadora, por USB o en cadena. Aquí se configura todo —las categorías de chess-results, Lichess y la categoría y la mesa de cada tablero— y lo que leen se ve arriba, junto a los de LiveChess, y en la pantalla del encargado de transmisión. Solo los conecta el árbitro principal, con Chrome o Edge; deja esta pestaña abierta durante todo el torneo.</p>
+                    <p id="tx-usb-estado" class="cam-herramientas-nota" role="status"></p>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button type="button" id="tx-usb-abrir" class="cam-btn cam-btn-chico" aria-expanded="false" aria-controls="tx-usb-marco">Conectar los tableros en esta computadora</button>
+                        <a id="tx-usb-pestana" href="pareo-dgt.html" target="_blank" rel="noopener" class="cam-btn cam-btn-claro cam-btn-chico">Abrir en otra pestaña</a>
+                    </div>
+                    <div id="tx-usb-marco" class="mt-3" hidden></div>
+                </section>
             </section>
             </div>
 
@@ -585,6 +596,7 @@
     <script src="js/mesa-pareo-vincular.js"></script>
     <script src="js/centroamericano-mesas-pagina.js"></script>
     <script src="js/centroamericano-vivo-conectar.js"></script>
+    <script src="js/centroamericano-mesas-dgt.js"></script>
 </body>
 </html>
 

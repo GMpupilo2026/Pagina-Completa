@@ -96,6 +96,13 @@ function ritmoDe(texto: unknown) {
 }
 
 type MesaCr = { mesa: number; blancas: string; negras: string };
+// Lo que publica la computadora de los tableros USB (centroamericano_dgt_publicar, desde js/pareo-dgt-mesa.js).
+type UsbPartida = { resultado?: string | null; reloj?: { blancas: number; negras: number; corre: string | null; hora: number | null } | null;
+  jugadas?: string[]; sin_senal?: boolean; trabada?: boolean };
+type Usb = { evento: string; tablero: number; tnr: string; categoria: string; ronda: number; mesa: number | null; blancas: string | null;
+  negras: string | null; partida: UsbPartida; actualizado: string };
+const USB_HORAS = 12;          // lo publicado antes de esto ya no es de hoy
+const USB_VIVO_MS = 60_000;    // publica cada 5 s (cada 20 s sin cambios): un minuto callada es que se cortó
 // Una mesa sin rival (retirado, bye): chess-results pone una palabra donde iría el rival. No es una partida.
 const SIN_RIVAL = /^(ausgeschieden|bye|spielfrei|freilos|libre|exento|exenta|descansa|retirad[oa]|withdrawn|sin emparejar|not paired|unpaired)$/i;
 const conRival = (m: MesaCr) => [m.blancas, m.negras].every((x) => /\p{L}/u.test(String(x || "")) && !SIN_RIVAL.test(String(x).trim()));
@@ -187,10 +194,13 @@ Deno.serve(async (req) => {
     const accion = String(cuerpo.action ?? "");
 
     if (accion === "leer") {
-      const [{ data: lcs }, { data: torneos }, { data: lecturas }] = await Promise.all([
+      const [{ data: lcs }, { data: torneos }, { data: lecturas }, { data: usbTodas }] = await Promise.all([
         servicio.from("centroamericano_livechess").select("tnr, torneo_id, tableros"),
         servicio.from("centroamericano_torneos").select("tnr, nombre, orden, prueba, archivado, evento").order("orden"),
         servicio.from("centroamericano_lecturas").select("tnr, ronda, mesas, leida"),
+        // Los tableros DGT por USB (Transmitir sin LiveChess dentro de la Mesa): lo que publicó la computadora de los
+        // tableros en las últimas 12 h. Ver «Los tableros USB en la Mesa del árbitro».
+        servicio.from("centroamericano_dgt_usb").select("*").gte("actualizado", new Date(Date.now() - USB_HORAS * 3600_000).toISOString()).order("mesa").range(0, 999),
       ]);
       // Las categorías que se juegan AHORA: con tableros, sin archivar y con algún árbitro con enlace vigente (como Fair Play).
       // Así un evento que ya terminó (el Centroamericano, con sus tableros todavía cargados) no se mezcla con el de hoy.
@@ -198,12 +208,18 @@ Deno.serve(async (req) => {
       const conTableros = ((torneos ?? []) as T[]).filter((t) => !t.prueba && !t.archivado && (lcs ?? []).some((l: { tnr: string }) => l.tnr === t.tnr));
       const enJuego = new Set((await asignacionesVigentes(servicio, conTableros.map((t) => t.tnr))).map((a) => a.tnr));
       const conLc = conTableros.filter((t) => enJuego.has(t.tnr));
-      const tnrs = conLc.map((t: { tnr: string }) => t.tnr);
+      // Los tableros USB de un evento que sigue en juego (algún torneo suyo sin archivar), y que no están ya por LiveChess.
+      const eventosVivos = new Set(((torneos ?? []) as T[]).filter((t) => !t.prueba && !t.archivado && t.evento).map((t) => t.evento));
+      const usb = ((usbTodas ?? []) as Usb[]).filter((u) => eventosVivos.has(u.evento) && u.mesa && !conLc.some((t) => t.tnr === u.tnr));
+      const tnrsUsb = [...new Set(usb.map((u) => u.tnr))];
+      const tnrs = [...conLc.map((t: { tnr: string }) => t.tnr), ...tnrsUsb];
       // El evento (el de la mayoría de las categorías): el informe en PDF y el mensaje del QR lo nombran.
       const cuenta = new Map<string, number>();
       for (const t of conLc) if (t.evento) cuenta.set(t.evento, (cuenta.get(t.evento) ?? 0) + 1);
+      for (const tnr of tnrsUsb) { const e = usb.find((u) => u.tnr === tnr)!.evento; cuenta.set(e, (cuenta.get(e) ?? 0) + 1); }
       const evento = [...cuenta].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
-      const rondas = [...new Set((lecturas ?? []).filter((l: { tnr: string }) => tnrs.includes(l.tnr)).map((l: { ronda: number }) => Number(l.ronda) || 0))];
+      const rondas = [...new Set([...(lecturas ?? []).filter((l: { tnr: string }) => tnrs.includes(l.tnr)).map((l: { ronda: number }) => Number(l.ronda) || 0),
+        ...usb.map((u) => u.ronda)])];
       const [{ data: cambios }, { data: registro }, { data: atendidas }, { data: completas }, asigs, { data: historial }] = await Promise.all([
         servicio.from("centroamericano_tx_tableros").select("*").in("tnr", tnrs.length ? tnrs : ["-"]).in("ronda", rondas.length ? rondas : [0]),
         servicio.from("centroamericano_registro").select("id, tnr, ronda, mesa, tipo, resultado, anula, ocurrio")
@@ -219,7 +235,7 @@ Deno.serve(async (req) => {
       const leidoDe = new Map((leidos ?? []).map((x: { id: string; leido_en: string | null }) => [x.id, x.leido_en]));
       const resultados = resultadosDe((registro ?? []) as Reg[]);
 
-      const categorias = await Promise.all(conLc.map(async (t: { tnr: string; nombre: string }) => {
+      const categorias: Record<string, unknown>[] = await Promise.all(conLc.map(async (t: { tnr: string; nombre: string }) => {
         const lc = (lcs ?? []).find((x: { tnr: string }) => x.tnr === t.tnr) as { torneo_id: string; tableros: string };
         const l = (lecturas ?? []).find((x: { tnr: string }) => x.tnr === t.tnr) as { ronda: number; mesas: MesaCr[]; leida: string } | undefined;
         const ronda = Number(l?.ronda) || 0;
@@ -263,6 +279,40 @@ Deno.serve(async (req) => {
           return { ...base, error: "No se pudo leer LiveChess: " + ((e as Error).message || e), tableros: [] };
         }
       }));
+      // Los tableros USB: una categoría por torneo, con la misma forma que las de LiveChess para que la pantalla les
+      // ponga los mismos avisos. El número de tablero es la mesa; el de bus del DGT va en `serial`.
+      for (const tnr of tnrsUsb) {
+        const filas = usb.filter((u) => u.tnr === tnr);
+        const ronda = Math.max(...filas.map((u) => u.ronda));
+        const t = ((torneos ?? []) as T[]).find((x) => x.tnr === tnr);
+        const l = (lecturas ?? []).find((x: { tnr: string }) => x.tnr === tnr) as { ronda: number; mesas: MesaCr[]; leida: string } | undefined;
+        const mesasCr = l && Number(l.ronda) === ronda
+          ? unirMesas((l.mesas ?? []) as MesaCr[], (completas ?? []).filter((x: { tnr: string; ronda: number }) => x.tnr === tnr && x.ronda === ronda))
+          : filas.filter((u) => u.ronda === ronda && u.blancas && u.negras).map((u) => ({ mesa: u.mesa!, blancas: u.blancas!, negras: u.negras! }));
+        const ultima = Math.max(...filas.map((u) => new Date(u.actualizado).getTime()));
+        const callada = Date.now() - ultima > USB_VIVO_MS;
+        categorias.push({ tnr, nombre: t?.nombre ?? filas[0].categoria, ronda, leida_cr: l?.leida ?? null, mesas_cr: mesasCr, fuente: "usb",
+          ritmo: null, ronda_lc: null, sin_pareo: false,
+          error: callada ? "La computadora de los tableros USB dejó de publicar (lo último llegó hace " + Math.round((Date.now() - ultima) / 60000) +
+            " min). ¿Se cerró la pestaña de la Mesa con los tableros, se apagó la computadora o se fue el internet? Los tableros siguen guardando las jugadas: al volver, se ponen al día." : undefined,
+          tableros: filas.map((u) => {
+            const p = (u.partida ?? {}) as UsbPartida;
+            const vivo = !callada && Date.now() - new Date(u.actualizado).getTime() <= USB_VIVO_MS && !p.sin_senal;
+            const m = mesasCr.find((x) => x.mesa === u.mesa) ?? { mesa: u.mesa!, blancas: u.blancas ?? "", negras: u.negras ?? "" };
+            const cr = { ...m, resultado: resultados.get(tnr + "|" + u.ronda + "|" + m.mesa) ?? null, arbitros: arbitrosDe(asigs, tnr, m.mesa).map((a) => a.arbitro) };
+            const otra = u.blancas && u.negras ? mesasCr.find((x) => mismoJugador(x.blancas, u.blancas) && mismoJugador(x.negras, u.negras)) : null;
+            return { tablero: u.mesa, cr, cambio: null,
+              lc: { blancas: u.blancas ?? "", negras: u.negras ?? "", resultado: p.resultado ?? null, live: vivo },
+              coincide: !!(u.blancas && mismoJugador(cr.blancas, u.blancas) && mismoJugador(cr.negras, u.negras)),
+              al_reves: !!(u.blancas && mismoJugador(cr.blancas, u.negras) && mismoJugador(cr.negras, u.blancas)),
+              en_otra_mesa: otra && otra.mesa !== m.mesa ? otra.mesa : null,
+              partida: { live: vivo && !p.resultado, serial: String(u.tablero), resultado: p.resultado ?? null, primera: null,
+                reloj: p.reloj && typeof p.reloj === "object" ? { blancas: Number(p.reloj.blancas), negras: Number(p.reloj.negras),
+                  corre: p.reloj.corre === "blancas" || p.reloj.corre === "negras" ? p.reloj.corre : null, hora: Number(p.reloj.hora) || null } : null,
+                jugadas: (Array.isArray(p.jugadas) ? p.jugadas : []).slice(0, 700).map(String),
+                trabada: !!p.trabada, sin_senal: !!p.sin_senal } };
+          }) });
+      }
       return json({ ok: true, nombre: quien.replace(/ \(transmisión\)$/, ""), principal: !token, leida: Date.now(), evento, categorias,
         atendidas: (atendidas ?? []).map((a: { clave: string; quien: string; en: string }) => a),
         avisados: (historial ?? []).map((h: { clave: string; avisado_en: string; avisado_por: string; avisado_a: string; avisos: string[] }) => ({

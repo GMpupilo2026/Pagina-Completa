@@ -1210,6 +1210,31 @@
         API().anotar(nombreDe(tnr) + ": " + dirs.length + " tablero" + (dirs.length === 1 ? "" : "s") + " (" + dirs[0] + (dirs.length > 1 ? "–" + dirs[dirs.length - 1] : "") + ") en las mesas " + primera + (dirs.length > 1 ? " a " + (primera + dirs.length - 1) : "") + ".");
     }
 
+    // Lo que publica js/pareo-dgt-mesa.js en la Mesa del árbitro: cada tablero
+    // con categoría y mesa, con su partida de la ronda que está jugando.
+    window.PareoDGTDirecto = {
+        puertos: () => puertos.length,
+        filas() {
+            const out = [];
+            for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
+                const a = asignacion(t.dir);
+                if (!a || !t.juego || t.juego.tnr !== a.tnr) continue;
+                const p = t.juego.partida;
+                const r = t.juego.ronda && API() ? API().ronda(a.tnr, t.juego.ronda) : null;
+                const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
+                const desde = p.trabadaDesde();
+                out.push(DgtMesa.fila({
+                    dir: t.dir, tnr: a.tnr, categoria: nombreDe(a.tnr), ronda: t.juego.ronda, mesa: a.mesa,
+                    blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "",
+                    jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: resultadoDeMesa(r, a.mesa) || p.resultado(),
+                    reloj: p.ultimoReloj(), blancasA: p.blancasA(), hora: Date.now(),
+                    sinSenal: t.fallas >= 3, trabada: desde !== null && !t.reyMostrado && Date.now() - desde >= TRABADA_MS,
+                }));
+            }
+            return out;
+        },
+    };
+
     document.addEventListener("DOMContentLoaded", () => {
         if (!$("btn-directo-puerto")) return;
         $("btn-directo-puerto").addEventListener("click", conectar);
