@@ -555,6 +555,12 @@
         const firma = xs.map((a) => a.clave + "|" + a.texto).join("\n");
         if (firma === ultimasAlertas) return;
         ultimasAlertas = firma;
+        // El aviso de cada tablero, para su estado en la lista y en el panel.
+        avisosDe = new Map();
+        for (const a of xs) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !avisosDe.has(Number(m[1]))) avisosDe.set(Number(m[1]), a); }
+        for (const t of tableros.values()) pintarEstadoDe(t);
+        pintarFiltros();
+        pintarDetalle();
         const ul = $("directo-alertas");
         ul.textContent = "";
         for (const a of xs) {
@@ -759,8 +765,131 @@
         vistaDe = null;
         if (vista) vista.hidden = true;
     }
-    // Se mueve una pieza con la vista abierta: se ve en el momento.
-    function refrescarVista(t) { if (vistaDe === t) pintarVista(); }
+    // Se mueve una pieza con la vista abierta (o con su mesa en el panel): se ve en el momento.
+    function refrescarVista(t) {
+        if (vistaDe === t) pintarVista();
+        if (elegido === t.dir) pintarDetalle();
+    }
+
+    // ------------------------------------------------------------ la mesa del árbitro
+
+    // A la izquierda la lista (con filtros por estado) y a la derecha la mesa
+    // elegida en grande: sus jugadores con el reloj, el tablero, el aviso que
+    // tenga explicado y las jugadas. Ver «La mesa del árbitro» en
+    // docs/decisiones/juegos-y-torneos.md.
+    let elegido = null;          // el número del tablero que está en el panel
+    let filtro = "todos";
+    let avisosDe = new Map();    // número → el aviso más urgente de ese tablero (de alertas())
+    // El estado de cada tablero, con su nombre escrito: el color nunca va solo.
+    const ESTADOS = {
+        "sin-senal": { texto: "Sin señal", clase: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" },
+        "revisar": { texto: "Revisar", clase: "bg-accent-100 text-brand-900 dark:bg-brand-800 dark:text-white" },
+        "sin-mesa": { texto: "Sin mesa", clase: "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200" },
+        "terminada": { texto: "Terminada", clase: "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200" },
+        "esperando": { texto: "Esperando", clase: "bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-200" },
+        "en-juego": { texto: "En juego", clase: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200" }
+    };
+    function estadoDe(t) {
+        const p = t.juego && t.juego.partida;
+        if (t.fallas >= 3) return "sin-senal";
+        if (avisosDe.has(t.dir)) return "revisar";
+        if (!asignacion(t.dir)) return "sin-mesa";
+        if (p && p.resultado() !== "*") return "terminada";
+        if (!p || p.rotado() === null) return "esperando";
+        return "en-juego";
+    }
+    function chip(el, clave) {
+        const e = ESTADOS[clave];
+        el.className = "inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold " + e.clase;
+        el.textContent = e.texto;
+        el.dataset.estado = clave;
+    }
+    // «Revisar» junta lo que hay que ir a mirar: sin señal o con un aviso.
+    const pasaFiltro = (clave) => filtro === "todos" || filtro === clave || (filtro === "revisar" && clave === "sin-senal");
+
+    function pintarFiltros() {
+        const cuentas = { todos: tableros.size };
+        for (const t of tableros.values()) {
+            const c = estadoDe(t);
+            cuentas[c] = (cuentas[c] || 0) + 1;
+            if (c === "sin-senal") cuentas.revisar = (cuentas.revisar || 0) + 1;
+            if (t.fila) t.fila.hidden = !pasaFiltro(c);
+        }
+        for (const b of document.querySelectorAll("[data-filtro]")) {
+            b.setAttribute("aria-pressed", b.dataset.filtro === filtro ? "true" : "false");
+            b.querySelector("[data-cuenta]").textContent = String(cuentas[b.dataset.filtro] || 0);
+        }
+        const vacio = $("directo-tableros-vacio");
+        if (vacio) {
+            const visibles = [...tableros.values()].filter((t) => t.fila && !t.fila.hidden).length;
+            vacio.hidden = visibles > 0;
+            const boton = document.querySelector("[data-filtro='" + filtro + "']");
+            vacio.textContent = !tableros.size ? "Todavía no hay tableros. Conecta un puerto arriba." : "Ningún tablero en «" + (boton ? boton.firstChild.textContent.trim() : filtro) + "».";
+        }
+    }
+
+    // El estado en la fila; si cambió, también las cuentas de los filtros.
+    function pintarEstadoDe(t) {
+        if (!t.celdas) return;
+        const c = estadoDe(t);
+        if (t.celdas.estado.dataset.estado === c) return;
+        chip(t.celdas.estado, c);
+        pintarFiltros();
+    }
+
+    function seleccionar(t) {
+        elegido = t ? t.dir : null;
+        for (const x of tableros.values()) if (x.fila) {
+            // Una raya a la izquierda (no el fondo: el fondo es de «¿Cuál es este tablero?»).
+            const si = x.dir === elegido;
+            const th = x.fila.querySelector("th");
+            th.classList.toggle("border-l-4", si);
+            th.classList.toggle("border-accent-500", si);
+            if (x.boton) x.boton.setAttribute("aria-current", si ? "true" : "false");
+        }
+        pintarDetalle();
+    }
+
+    function pintarDetalle() {
+        if (!$("directo-detalle")) return;
+        const t = elegido !== null ? tableros.get(elegido) : null;
+        $("directo-detalle-cuerpo").hidden = !t;
+        $("directo-detalle-vacio").hidden = !!t;
+        if (!t) { $("directo-detalle-titulo").textContent = "Ninguna mesa elegida"; $("directo-detalle-estado").textContent = ""; $("directo-detalle-estado").className = ""; $("directo-detalle-ronda").textContent = ""; return; }
+        const a = asignacion(t.dir);
+        const p = t.juego && t.juego.partida;
+        $("directo-detalle-titulo").textContent = (a ? "Mesa " + a.mesa + " · " : "") + "Tablero " + t.dir;
+        chip($("directo-detalle-estado"), estadoDe(t));
+        const r = p && t.juego.tnr && t.juego.ronda ? API().ronda(t.juego.tnr, t.juego.ronda) : null;
+        const m = r && a ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
+        $("directo-detalle-ronda").textContent = !a ? "Sin categoría ni mesa: elígelas en su fila para transmitirlo." :
+            nombreDe(a.tnr) + (r ? ", ronda " + r.ronda : ", esperando la ronda");
+        // Los jugadores con su reloj (el de cada lado, cuando ya se sabe de qué lado juegan las blancas).
+        const rl = p ? p.ultimoReloj() : null, lb = p ? p.blancasA() : null;
+        const seg = (color) => rl && lb ? reloj(rl[color === "w" ? lb : lb === "izquierda" ? "derecha" : "izquierda"].segundos) : "—";
+        $("directo-detalle-blancas").textContent = "♔ " + (m ? m.blancas.nombre : "Blancas");
+        $("directo-detalle-negras").textContent = "♚ " + (m ? m.negras.nombre : "Negras");
+        $("directo-detalle-reloj-b").textContent = seg("w");
+        $("directo-detalle-reloj-n").textContent = seg("b");
+        // Antes de empezar, o con algo que no cuadra, interesa lo que tiene
+        // encima; con la partida andando, la partida con su última jugada.
+        const aviso = avisosDe.get(t.dir);
+        const fisica = !p || p.rotado() === null || !!(aviso && /no coincide/.test(aviso.texto));
+        const cas = fisica ? casillasVista(t) : null;
+        const fen = fisica ? (cas ? DgtLector.colocacion(cas) + " w - - 0 1" : null) : p.fen();
+        const tab = $("directo-detalle-tablero");
+        $("directo-detalle-vista").textContent = !fen ? "Todavía sin leer el tablero." : fisica ? "Lo que tiene encima ahora" : "La partida";
+        tab.hidden = !fen;
+        const firma = fen ? fen + "|" + (fisica ? "" : p.ultima() || "") : "";
+        if (fen && tab.dataset.firma !== firma) { tab.dataset.firma = firma; TableroFen.dibujar(tab, fen, fisica ? null : p.ultima(), { miniatura: true }); }
+        $("directo-detalle-posicion").textContent = fen ? TableroFen.describir(fen) : "";
+        const av = $("directo-detalle-aviso");
+        av.hidden = !aviso;
+        if (aviso) { av.className = "mt-3 rounded-lg px-3 py-2 text-sm " + CLASE_ALERTA[aviso.tipo]; av.textContent = PREFIJO[aviso.tipo] + aviso.texto.replace(/^Tablero \d+ \([^)]*\): /, ""); }
+        const h = p ? p.jugadas() : [];
+        const fin = p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "";
+        $("directo-detalle-jugadas").textContent = h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.";
+    }
 
     // ------------------------------------------------------------ ¿cuál es este tablero?
 
@@ -861,6 +990,8 @@
         for (const x of tableros.values()) if (x.fila) x.fila.classList.remove("bg-accent-100", "dark:bg-brand-800");
         t.fila.classList.add("bg-accent-100", "dark:bg-brand-800");
         t.fila.dataset.marcada = "si";
+        if (t.fila.hidden) { filtro = "todos"; pintarFiltros(); }
+        seleccionar(t);
         t.fila.scrollIntoView({ block: "nearest" });
         const cat = t.fila.querySelector("select");
         if (cat && document.activeElement !== cat) cat.focus({ preventScroll: true });
@@ -913,10 +1044,10 @@
             " (ronda " + r.ronda + (actual.ronda !== t.juego.ronda ? "; termina y pasa a la " + actual.ronda : "") + ")";
         const h = partida.jugadas();
         t.celdas.jugadas.textContent = t.fallas >= 3 ? "Sin respuesta del tablero" : partida.rotado() === null ? "Esperando la posición inicial" : h.length ? h.length + " · " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Lista para empezar";
-        const rl = partida.ultimoReloj();
-        const ladoB = partida.blancasA();
-        t.celdas.reloj.textContent = !rl ? "—" : ladoB ? "Blancas " + reloj(rl[ladoB].segundos) + " · Negras " + reloj(rl[ladoB === "izquierda" ? "derecha" : "izquierda"].segundos) : "Izq. " + reloj(rl.izquierda.segundos) + " · Der. " + reloj(rl.derecha.segundos);
         if (document.activeElement !== t.celdas.resultado) t.celdas.resultado.value = partida.resultado();
+        // El reloj va en el panel de la mesa: en la lista, el estado.
+        pintarEstadoDe(t);
+        if (elegido === t.dir) pintarDetalle();
         pintarSalaPronto();
     }
 
@@ -958,32 +1089,37 @@
         tb.textContent = "";
         for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
             const tr = document.createElement("tr");
-            tr.className = "border-t border-brand-100 dark:border-brand-800";
-            const td = () => { const c = document.createElement("td"); c.className = "py-1 pr-3 align-middle"; tr.append(c); return c; };
+            tr.className = "border-t border-brand-100 dark:border-brand-800 hover:bg-brand-50/60 dark:hover:bg-brand-950/60";
+            const td = () => { const c = document.createElement("td"); c.className = "py-1.5 pr-2 align-middle"; tr.append(c); return c; };
             const th = document.createElement("th");
             th.scope = "row";
-            th.className = "py-1 pr-3 font-mono font-semibold";
+            th.className = "py-1.5 px-2 font-mono font-semibold border-accent-500";
             const num = document.createElement("button");
             num.type = "button";
             num.className = "underline decoration-dotted underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
             num.textContent = String(t.dir);
-            num.title = "Ver lo que tiene encima ahora";
-            num.setAttribute("aria-label", "Tablero " + t.dir + ": ver lo que tiene encima ahora");
+            num.title = "Lo que tiene encima ahora. Toca para verlo en el panel de la mesa";
+            num.setAttribute("aria-label", "Tablero " + t.dir + ": ver su mesa en el panel");
+            num.setAttribute("aria-current", elegido === t.dir ? "true" : "false");
             num.setAttribute("aria-expanded", "false");
             num.setAttribute("aria-describedby", "directo-vista");
             num.dataset.foco = "num-" + t.dir;
             num.addEventListener("mouseenter", () => mostrarVista(t, num));
             num.addEventListener("focus", () => mostrarVista(t, num));
-            num.addEventListener("click", () => (vistaDe === t ? ocultarVista() : mostrarVista(t, num)));
+            num.addEventListener("click", () => seleccionar(t));
             num.addEventListener("mouseleave", () => { if (document.activeElement !== num) ocultarVista(); });
             num.addEventListener("blur", ocultarVista);
             num.addEventListener("keydown", (ev) => { if (ev.key === "Escape") ocultarVista(); });
             th.append(num);
             tr.append(th);
+            t.boton = num;
+            if (elegido === t.dir) th.classList.add("border-l-4");
+            // Tocar la fila (fuera de sus campos) también la lleva al panel.
+            tr.addEventListener("click", (ev) => { if (!ev.target.closest("select, input, button")) seleccionar(t); });
             const a = asignacion(t.dir);
 
             const cat = document.createElement("select");
-            cat.className = CLASE_CAMPO + " max-w-[12rem]";
+            cat.className = CLASE_CAMPO + " max-w-[9rem]";
             cat.setAttribute("aria-label", "Categoría del tablero " + t.dir);
             cat.dataset.foco = "cat-" + t.dir;
             opcionesCategoria(cat);
@@ -995,7 +1131,7 @@
             mesa.min = "1";
             mesa.max = "999";
             mesa.inputMode = "numeric";
-            mesa.className = CLASE_CAMPO + " w-20";
+            mesa.className = CLASE_CAMPO + " w-16";
             mesa.setAttribute("aria-label", "Mesa del tablero " + t.dir);
             mesa.dataset.foco = "mesa-" + t.dir;
             mesa.value = a ? String(a.mesa) : "";
@@ -1008,7 +1144,11 @@
             cat.addEventListener("change", () => { if (cat.value && !mesa.value) mesa.value = "1"; cambiar(); });
             mesa.addEventListener("change", cambiar);
 
-            t.celdas = { partida: td(), jugadas: td(), reloj: td() };
+            t.celdas = { partida: td(), jugadas: td() };
+            t.celdas.partida.classList.add("text-xs", "min-w-[9rem]");
+            t.celdas.jugadas.classList.add("text-xs", "whitespace-nowrap");
+            t.celdas.estado = document.createElement("span");
+            td().append(t.celdas.estado);
             const res = document.createElement("select");
             res.className = CLASE_CAMPO;
             res.setAttribute("aria-label", "Resultado del tablero " + t.dir);
@@ -1029,6 +1169,10 @@
         }
         // La tabla se rehace: quien estaba en un campo lo sigue estando.
         if (foco) { const el = tb.querySelector("[data-foco='" + foco + "']"); if (el) el.focus(); }
+        // Sin mesa elegida (o se fue su tablero): la primera, para que el panel nunca esté vacío de balde.
+        if (elegido === null || !tableros.has(elegido)) elegido = tableros.size ? [...tableros.keys()].sort((a, b) => a - b)[0] : null;
+        seleccionar(elegido === null ? null : tableros.get(elegido));
+        pintarFiltros();
         pintarCategorias();
         pintarEstado();
     }
@@ -1088,6 +1232,7 @@
         $("directo-rey-cat").addEventListener("change", sugerirMesa);
         $("directo-rey-cerrar").addEventListener("click", cerrarPanel);
         $("directo-rey-panel").addEventListener("keydown", (ev) => { if (ev.key === "Escape") cerrarPanel(); });
+        for (const b of document.querySelectorAll("[data-filtro]")) b.addEventListener("click", () => { filtro = b.dataset.filtro; pintarFiltros(); });
         $("directo-sonido").checked = estado.sonido;
         $("directo-sonido").addEventListener("change", () => { estado.sonido = $("directo-sonido").checked; guardar(); if (estado.sonido) sonar(); });
         $("btn-directo-cual").addEventListener("click", () => {
