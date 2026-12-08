@@ -14,6 +14,11 @@
  *     salida de emergencia
  *     por las gradas frente a la 414 y la 415;
  *   - cambiar de noche cambia la cuenta;
+ *   - los camarotes (habitaciones de individuales): cuántas camas de abajo y
+ *     de arriba hay ocupadas esa noche, la cama de cada persona, «le conviene
+ *     la de abajo» a los niños y a las personas mayores, elegir la cama manda
+ *     metropolitano_albergue_cama, y el aviso si ya no caben de un lado; las
+ *     habitaciones sin camarotes no la ofrecen;
  *   - abrir una habitación (clic o teclado): quién está, solo se ofrece a quien
  *     cabe todas sus noches, «Asignar aquí» manda la persona correcta;
  *   - «Por asignar» con el filtro de sexo y la búsqueda; asignar con los
@@ -95,6 +100,7 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_confirmar", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["confirmar", b]); json(r, b.p_personas.length); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_cuarto", (r) => { llamadas.push(["cuarto", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_crear", (r) => { llamadas.push(["crear", JSON.parse(r.request().postData())]); json(r, "C2"); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_cama", (r) => { llamadas.push(["cama", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_quitar", (r) => { llamadas.push(["quitar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.goto(BASE + "/metropolitano-albergue.html");
     await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
@@ -223,6 +229,50 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.click(".avisos-dialogo button:has-text('Quitarlo')");
     await p.waitForFunction(() => /Se quitó «Salón de <i>prensa<\/i>»/.test(document.getElementById("estado").textContent));
     igual("vacío, se quita", llamadas, [["quitar", { p_numero: "C1" }]]);
+
+    // Los camarotes: en la 402 (6 individuales) tres personas la noche del 27.
+    datos = { cuartos: CUARTOS, sueltas: [], personas: PERSONAS.concat([
+      // Ivo, 70 años, sin cama decidida: le conviene la de abajo.
+      per({ inscripcion: "i10", codigo: "MET-0010", nombre: "Ivo Mayor", sexo: "m", nacimiento: "1956-01-10", desde: "2026-12-26", hasta: "2026-12-29", cuarto: "402" }),
+      per({ inscripcion: "i11", codigo: "MET-0011", nombre: "Jose Arriba", sexo: "m", desde: "2026-12-26", hasta: "2026-12-29", cuarto: "402", cama: "arriba" }),
+      per({ inscripcion: "i12", codigo: "MET-0012", nombre: "Kim Abajo", sexo: "m", desde: "2026-12-26", hasta: "2026-12-29", cuarto: "402", cama: "abajo" }),
+    ]) };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click('[data-noche="2026-12-27"]');
+    await p.locator('[data-cuarto="402"] text').first().click();
+    await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
+    cierto("la 402 dice cuántas camas de cada lado hay ocupadas esa noche", /abajo 1 de 3 · arriba 1 de 3 · 1 sin cama decidida/.test(await p.locator("#cuarto-camas").textContent()),
+      await p.locator("#cuarto-camas").textContent());
+    const filaIvo = p.locator('#cuarto li[data-persona="i10:0"]');
+    cierto("a Ivo (70 años) le conviene la de abajo", /Le conviene la de abajo \(70 años\)/.test(await filaIvo.textContent()), await filaIvo.textContent());
+    cierto("a Jose (36 años) no se le sugiere nada", !/Le conviene/.test(await p.locator('#cuarto li[data-persona="i11:0"]').textContent()));
+    igual("cada uno con su cama elegida", [await filaIvo.locator("select[data-cama]").inputValue(), await p.locator('select[data-cama="i11:0"]').inputValue(), await p.locator('select[data-cama="i12:0"]').inputValue()], ["", "arriba", "abajo"]);
+    cierto("la cama tiene su etiqueta para el lector de pantalla", await filaIvo.locator("label:has(select[data-cama])").count() === 1);
+    llamadas.length = 0;
+    await filaIvo.locator("select[data-cama]").selectOption("abajo");
+    await p.waitForFunction(() => /Ivo Mayor duerme abajo en la 402/.test(document.getElementById("estado").textContent));
+    igual("elegir «abajo» lo guarda la base", llamadas, [["cama", { p_inscripcion: "i10", p_persona: 0, p_cama: "abajo" }]]);
+    // Una habitación sin camarotes (matrimoniales) no ofrece cama.
+    await p.locator('[data-cuarto="315"] text').first().click();
+    await p.locator("#cuarto-titulo", { hasText: "315" }).waitFor({ timeout: 5000 });
+    cierto("la 315 (matrimoniales) no tiene camarotes", (await p.locator("#cuarto-camas").count()) === 0 && (await p.locator("#cuarto select[data-cama]").count()) === 0);
+    // Si bajó la capacidad y ya no caben de un lado, lo dice.
+    datos = { cuartos: CUARTOS.map((c) => (c.numero === "402" ? Object.assign({}, c, { capacidad: 3 }) : c)), sueltas: [], personas: datos.personas.map((x) => (x.inscripcion === "i10" ? Object.assign({}, x, { cama: "abajo" }) : x)) };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click('[data-noche="2026-12-27"]');
+    await p.locator('[data-cuarto="402"] text').first().click();
+    await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
+    cierto("con capacidad 3 (2 abajo, 1 arriba) y dos abajo cabe; avisa solo si se pasa", !/Hay más personas/.test(await p.locator("#cuarto").textContent()) && /abajo 2 de 2 · arriba 1 de 1/.test(await p.locator("#cuarto-camas").textContent()),
+      await p.locator("#cuarto-camas").textContent());
+    datos = { cuartos: CUARTOS.map((c) => (c.numero === "402" ? Object.assign({}, c, { capacidad: 2 }) : c)), sueltas: [], personas: datos.personas };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click('[data-noche="2026-12-27"]');
+    await p.locator('[data-cuarto="402"] text').first().click();
+    await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
+    cierto("con capacidad 2 (1 abajo) y dos abajo, avisa que hay que cambiar a alguien", /Hay más personas de las que caben abajo/.test(await p.locator("#cuarto").textContent()));
 
     // Sin lugares suficientes: «Faltan lugares».
     datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { capacidad: c.numero === "301" ? 2 : 0, se_presta: c.numero === "301" })), personas: PERSONAS.map((x) => Object.assign({}, x, { cuarto: null, confirmada_en: null })), sueltas: [] };
