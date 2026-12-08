@@ -74,6 +74,20 @@
   const zonas = () => cuartos.filter(esZona);
   const camasTotal = () => habitaciones().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
   const colchonetasTotal = () => zonas().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
+  // Las camas «individuales» (las de 4, 6 y 12) son camarotes: la mitad de las
+  // camas están arriba (lo dicen las fotos del 8/12/2026). Abajo, la mitad de la
+  // capacidad redondeada hacia arriba; arriba, hacia abajo. Lo mismo cuenta la
+  // base en metropolitano_albergue_cama.
+  const conCamarotes = (c) => !!c && !esZona(c) && /individuales/i.test(c.camas || "");
+  const camasDeLado = (c, lado) => (lado === "abajo" ? Math.ceil(c.capacidad / 2) : Math.floor(c.capacidad / 2));
+  const enLadoLaNoche = (num, lado, n) => enCuarto(num).filter((p) => p.cama === lado && duerme(p, n)).length;
+  // A quién le conviene la de abajo: los niños pequeños y las personas mayores.
+  // Es una sugerencia; quien asigna decide.
+  const EDAD_ABAJO = { menor: 12, mayor: 60 };
+  function convieneAbajo(p) {
+    const e = edad(p.nacimiento);
+    return e != null && (e < EDAD_ABAJO.menor || e >= EDAD_ABAJO.mayor);
+  }
   const necesitan = (n) => personas.filter((p) => duerme(p, n)).length;
   const asignadasLaNoche = (n) => personas.filter((p) => p.cuarto && duerme(p, n)).length;
 
@@ -100,6 +114,7 @@
     return data;
   }
   const asignar = (p, num, hecho) => llamar("metropolitano_albergue_asignar", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_cuarto: num || null }, hecho);
+  const ponerCama = (p, lado, hecho) => llamar("metropolitano_albergue_cama", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_cama: lado || null }, hecho);
   const confirmar = (lista, si, hecho) => llamar("metropolitano_albergue_confirmar", { p_personas: lista.map((p) => ({ inscripcion: p.inscripcion, persona: p.persona })), p_si: si }, hecho);
 
   // ---------------------------------------------------------------- piezas
@@ -382,12 +397,39 @@
     caja.append(f);
 
     const gente = enCuarto(c.numero).sort((a, b) => a.desde.localeCompare(b.desde));
+    const camarotes = conCamarotes(c);
+    if (camarotes) {
+      // Cuántas camas de cada lado quedan esta noche, escrito (no solo con color).
+      const ab = enLadoLaNoche(c.numero, "abajo", noche), ar = enLadoLaNoche(c.numero, "arriba", noche);
+      const sinDecidir = gente.filter((p) => duerme(p, noche) && !p.cama).length;
+      const ca = camasDeLado(c, "abajo"), cr = camasDeLado(c, "arriba");
+      const pc = el("p", "text-sm mb-3", "Camarotes, la noche del " + nocheLarga(noche) + ": abajo " + ab + " de " + ca + " · arriba " + ar + " de " + cr
+        + (sinDecidir ? " · " + sinDecidir + " sin cama decidida" : ""));
+      pc.id = "cuarto-camas";
+      caja.append(pc);
+      if (ab > ca || ar > cr) {
+        caja.append(el("p", "text-sm font-semibold text-red-800 dark:text-red-300 mb-3",
+          "Hay más personas de las que caben " + (ab > ca ? "abajo" : "arriba") + " esta noche (bajó la capacidad): cambia a alguien de cama."));
+      }
+    }
     caja.append(el("h3", "font-semibold mb-1", gente.length ? "Asignadas aquí (" + gente.length + ")" : "Nadie asignado todavía"));
     const ul = el("ul", "space-y-2 mb-3");
     gente.forEach((p) => ul.append(filaPersona(p, (li) => {
       li.append(el("span", "text-xs font-semibold " + (p.confirmada_en ? "text-green-800 dark:text-green-300" : "text-amber-800 dark:text-amber-300"),
         p.confirmada_en ? "✓ Confirmada" : "Sin confirmar"));
       if (!duerme(p, noche)) li.append(el("span", "text-xs", "(no duerme esta noche)"));
+      if (camarotes) {
+        const lc = el("label", "text-xs font-semibold flex items-center gap-1", "Cama");
+        const sc = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 text-sm");
+        sc.dataset.cama = clave(p);
+        [["", "sin decidir"], ["abajo", "abajo"], ["arriba", "arriba"]].forEach(([v, t]) => sc.append(new Option(t, v, false, (p.cama || "") === v)));
+        sc.addEventListener("change", () => ponerCama(p, sc.value, sc.value ? p.nombre + " duerme " + sc.value + " en la " + c.numero + "." : p.nombre + " quedó sin cama decidida."));
+        lc.append(sc);
+        li.append(lc);
+        if (convieneAbajo(p) && p.cama !== "abajo") {
+          li.append(el("span", "text-xs font-semibold text-amber-800 dark:text-amber-300", "Le conviene la de abajo (" + edad(p.nacimiento) + " años)"));
+        }
+      }
       li.append(p.confirmada_en
         ? boton("Deshacer la confirmación", BOTON_SUAVE, () => confirmar([p], false, p.nombre + " quedó sin confirmar."))
         : boton("Confirmar", BOTON, () => confirmar([p], true, "Se confirmó a " + p.nombre + " en " + lugar(c.numero) + ".")));

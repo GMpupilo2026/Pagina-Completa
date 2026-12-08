@@ -3889,6 +3889,27 @@ mapa sale de ahí.
   y la 415 (`SALIDA`). **En el 3.er piso la salida no se dibuja** hasta que se
   vea dónde queda: no se pone por analogía. Los números de las habitaciones
   no cambiaron, así que la base no se tocó.
+- **Las camas de abajo y de arriba** (8/12/2026). Con las fotos de las
+  habitaciones se vio que todas las camas «individuales» (las de 4, 6 y 12)
+  son camarotes: la mitad de las camas están arriba. Pedido del dueño: «arma
+  lo de las camas de arriba y abajo». Cada persona asignada a una habitación
+  con camarotes lleva su cama (`metropolitano_albergue.cama`: abajo, arriba o
+  sin decidir; migración `20261208155004_metropolitano_albergue_camas`). Las
+  de abajo son la mitad de la capacidad redondeada hacia arriba y las de
+  arriba hacia abajo; se cuentan **noche por noche**, como el cupo, y la base
+  no deja poner a alguien de un lado que ya está lleno alguna de sus noches
+  (`metropolitano_albergue_cama`, con la habitación bloqueada). Mover a
+  alguien de habitación le borra la cama. Tienen camarotes las habitaciones
+  cuyas camas dicen «individuales»; las matrimoniales, la king y las
+  colchonetas, no. En la habitación abierta se ve cuántas camas de cada lado
+  hay ocupadas esa noche, y junto a los niños menores de 12 años y las
+  personas de 60 o más sale «Le conviene la de abajo»: es una sugerencia
+  (`EDAD_ABAJO` en `js/metropolitano-albergue.js`), quien asigna decide. Si
+  después se baja la capacidad y ya no caben de un lado, lo avisa. La cama
+  **no se le dice a nadie**: «Mi inscripción» sigue diciendo solo la
+  habitación. Las fotos mostraron también que las «2 matrimoniales» parecen
+  camas sencillas (lo realista son 2 personas) y que varias habitaciones de 6
+  y 12 tenían los colchones sin acomodar.
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo

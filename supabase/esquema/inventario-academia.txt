@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261207020330
+# al-dia-con: 20261208155004
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2162,6 +2162,7 @@ columna  metropolitano_agenda.personas  text
 columna  metropolitano_agenda.que  text
 columna  metropolitano_albergue.actualizado_en  timestamp with time zone
 columna  metropolitano_albergue.actualizado_por  uuid
+columna  metropolitano_albergue.cama  text
 columna  metropolitano_albergue.confirmada_en  timestamp with time zone
 columna  metropolitano_albergue.confirmada_por  uuid
 columna  metropolitano_albergue.cuarto  text
@@ -3967,6 +3968,7 @@ funcion  interno.me_sacaron_de(p_clase uuid)  definer  anon=false  auth=true
 funcion  interno.me_sacaron_de_la_pregunta(p_pregunta uuid)  definer  anon=false  auth=true
 funcion  interno.me_toca_la_clase_de(p_profesor uuid)  definer  anon=false  auth=true
 funcion  interno.mensajes_casa_al_crear()  definer  anon=false  auth=false
+funcion  interno.metropolitano_albergue_camarotes(p_tipo text, p_camas text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_albergue_estadias()  definer  anon=false  auth=false
 funcion  interno.metropolitano_archivo_de_pago(p_nombre text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_avisos_hay()  definer  anon=false  auth=false
@@ -4131,6 +4133,7 @@ funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=tr
 funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_asignar(p_inscripcion uuid, p_persona integer, p_cuarto text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_cama(p_inscripcion uuid, p_persona integer, p_cama text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_confirmar(p_personas jsonb, p_si boolean)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_cuarto(p_numero text, p_capacidad integer, p_se_presta boolean)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_espacio_crear(p_nombre text, p_capacidad integer)  definer  anon=false  auth=true
