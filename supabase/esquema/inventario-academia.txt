@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261208155004
+# al-dia-con: 20261208173605
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -209,6 +209,7 @@ tabla  metas_tiempo_semanal  rls=true
 tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_albergue  rls=true
 tabla  metropolitano_albergue_cuartos  rls=true
+tabla  metropolitano_albergue_sexo  rls=true
 tabla  metropolitano_codigos  rls=true
 tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
@@ -2177,6 +2178,11 @@ columna  metropolitano_albergue_cuartos.orden  smallint
 columna  metropolitano_albergue_cuartos.piso  smallint
 columna  metropolitano_albergue_cuartos.se_presta  boolean
 columna  metropolitano_albergue_cuartos.tipo  text
+columna  metropolitano_albergue_sexo.actualizado_en  timestamp with time zone
+columna  metropolitano_albergue_sexo.actualizado_por  uuid
+columna  metropolitano_albergue_sexo.inscripcion  uuid
+columna  metropolitano_albergue_sexo.persona  smallint
+columna  metropolitano_albergue_sexo.sexo  text
 columna  metropolitano_codigos.anulado  boolean
 columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
@@ -4133,11 +4139,13 @@ funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=tr
 funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_asignar(p_inscripcion uuid, p_persona integer, p_cuarto text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_asignar_varios(p_lista jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_cama(p_inscripcion uuid, p_persona integer, p_cama text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_confirmar(p_personas jsonb, p_si boolean)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_cuarto(p_numero text, p_capacidad integer, p_se_presta boolean)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_espacio_crear(p_nombre text, p_capacidad integer)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_espacio_quitar(p_numero text)  definer  anon=false  auth=true
+funcion  metropolitano_albergue_sexo_poner(p_inscripcion uuid, p_persona integer, p_sexo text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_ver()  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_cambiar_torneos(p_id uuid, p_torneos text[], p_motivo text)  definer  anon=false  auth=true
@@ -5796,6 +5804,7 @@ indice  metropolitano_albergue  metropolitano_albergue_pkey
 indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_nombre
 indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_piso_orden_key
 indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_pkey
+indice  metropolitano_albergue_sexo  metropolitano_albergue_sexo_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
 indice  metropolitano_embudo  metropolitano_embudo_creado
