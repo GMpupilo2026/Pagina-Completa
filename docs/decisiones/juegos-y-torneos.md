@@ -22175,5 +22175,9 @@ ilegal, fin) NO van al reloj: dijo que esas no.
 - **Para que llegue al reloj** hace falta, además, que en la app Galaxy Wearable las notificaciones de Chrome estén
   permitidas para el reloj (lo dice el aviso al encender).
 
+Probado en la base impersonando roles (dentro de una transacción que se deshizo): `ca_llamadas_destinos` del Tacho Chess 2
+devolvió solo a su dueño aunque también estaba anotada la cuenta de administración; el dueño ve el QR y la llamada, otra
+cuenta con la licencia no ve ninguno, `anon` nada; una segunda llamada abierta del mismo QR, insertar una llamada desde
+`authenticated`, ejecutar `ca_llamadas_destinos` y anotar a otra persona, rechazados; «Voy» deja `atendido_por` de la base.
 Lo comprueba `verificar-llamar-principal.js` (sin navegador: la migración, el envío, las dos funciones, `sw.js` y las
 páginas). Rotos a propósito la urgencia alta y el `requireInteraction`, saltó.
