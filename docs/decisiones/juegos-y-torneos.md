@@ -21135,6 +21135,16 @@ creó la página (`/api/broadcast/round/{id}/push`, directo, como el pareo).
   si el tablero está dado vuelta (las blancas del lado del conector: DGT no
   da vuelta la numeración). Una por ronda: con la ronda nueva empieza otra
   que espera a que se armen las piezas.
+- **Lo que tiene encima ahora, al pasar el ratón por su número** (lo pidió el
+  dueño el 8/12, con dos tableros encadenados de verdad en la mesa). Son las
+  piezas de verdad (`t.fisico`), **no la partida anotada**: sirve justamente
+  para ver una pieza que falta o quedó mal puesta antes de empezar, y la
+  partida no la tiene. Con el tablero dado vuelta se muestra desde las
+  blancas. El número es un botón: con Tab también se abre (y Escape la
+  cierra), lleva la posición en palabras (`TableroFen.describir`) para el
+  lector de pantalla, y se pinta otra vez con cada pieza que se mueve.
+  `verificar-pareo-dgt-lector.js` lo prueba con el caballo mal puesto en d4
+  (y saltó al mostrar la partida en vez de las piezas).
 - **El resultado** sale solo con mate, ahogado o material insuficiente (la
   triple repetición no: sobre el tablero hay que reclamarla), y **el oficial
   llega de chess-results**: el árbitro lo anota ahí de todos modos para
