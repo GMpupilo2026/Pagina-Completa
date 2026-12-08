@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="img/favicon.svg">
     <title>Celulares de la organización del Metropolitano 2026 — Ajedrez Integral</title>
-    <meta name="description" content="Para administración: los celulares de la organización del Torneo Metropolitano 2026, cada uno con una sola tarea, y el bloqueo que se enciende y se apaga desde aquí.">
+    <meta name="description" content="Para administración: los celulares de la organización del Torneo Metropolitano 2026, cada uno con una sola tarea, y cómo dejarlos fijos en su tarea.">
     <meta name="robots" content="noindex">
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="stylesheet" href="css/styles.css">
@@ -34,16 +34,7 @@
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
             <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white mb-1"><span aria-hidden="true">📱</span> Celulares de la organización</h1>
             <p class="text-brand-600 dark:text-brand-300 mb-1">Cada celular tiene su propia cuenta y <strong>una sola tarea</strong>: la guarda de dispositivos, la acreditación o el portón del parqueo. Con esa cuenta no puede ver ni anotar nada más, lo decide la base.</p>
-            <p class="text-xs text-brand-500 dark:text-brand-300 mb-4">El bloqueo lo enciendes y lo apagas tú. En un celular con Fully Kiosk se bloquea de verdad: solo queda su página, sin salir a otras apps. La lista se pone al día sola cada 10 segundos.</p>
-
-            <section aria-labelledby="bloqueo-titulo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 space-y-3">
-                <h2 id="bloqueo-titulo" class="font-serif text-xl font-bold">Bloqueo</h2>
-                <p id="bloqueo-estado" class="text-sm font-semibold" aria-live="polite"></p>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" id="bloquear-todos" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔒</span> Bloquear todos</button>
-                    <button type="button" id="desbloquear-todos" class="metro-boton font-semibold px-4 py-2.5 rounded-lg border border-brand-300 dark:border-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔓</span> Desbloquear todos</button>
-                </div>
-            </section>
+            <p class="text-xs text-brand-500 dark:text-brand-300 mb-4">Que no se salga a otras apps lo hace Android: cada celular se instala como app y se fija (los pasos están al final). La lista se pone al día sola cada 10 segundos.</p>
 
             <section aria-labelledby="agregar-titulo" class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4">
                 <h2 id="agregar-titulo" class="font-serif text-xl font-bold mb-2">Agregar un celular</h2>
@@ -60,15 +51,15 @@
             <ul id="lista" class="space-y-3 mb-6" aria-label="Los celulares"></ul>
 
             <details class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4">
-                <summary class="font-semibold cursor-pointer">Cómo dejar listo un celular con Fully Kiosk</summary>
+                <summary class="font-semibold cursor-pointer">Cómo dejar listo un celular</summary>
                 <ol class="list-decimal pl-5 mt-3 space-y-2 text-sm">
-                    <li>Restablece el celular de fábrica y dalo de alta con el QR de Fully Kiosk (tocar 6 veces la pantalla de bienvenida), para que Fully quede como propietario del aparato.</li>
-                    <li>En Fully, pon como <strong>página de inicio</strong> <code>https://ajedrez-integral.com/metropolitano-dispositivo.html</code>.</li>
-                    <li>En <strong>Advanced Web Settings</strong>, enciende <strong>Enable JavaScript Interface</strong> (hace falta la licencia PLUS) y <strong>Enable Webcam Access</strong>. Así esta página puede bloquear y desbloquear el celular, y la cámara lee los QR.</li>
-                    <li>En <strong>Web Content Filtering</strong>, deja en la lista blanca solo <code>https://ajedrez-integral.com/*</code> y <code>https://bgtijpimpcokxatxxbki.supabase.co/*</code>.</li>
-                    <li>En <strong>Kiosk Mode</strong>, enciéndelo y ponle un PIN que solo sepa la organización.</li>
-                    <li>Aquí, agrega el celular, toca <strong>«Vincular»</strong> y escanea el código desde el celular (en la página de inicio, «Escanear el código»).</li>
-                    <li>Comprueba con «Bloquear» y «Desbloquear» que el celular obedece: en su tarjeta debe decir «Fully Kiosk: sí».</li>
+                    <li>En el celular, ponle un <strong>bloqueo de pantalla con PIN</strong> que solo sepa la organización (Ajustes → Seguridad y privacidad → Bloqueo de pantalla). Sin PIN, cualquiera suelta la app fijada.</li>
+                    <li>Enciende <strong>«Fijar apps»</strong>: Ajustes → Seguridad y privacidad → Más ajustes de seguridad → Fijar apps (o busca «Fijar» en Ajustes), con <strong>«Pedir PIN para dejar de fijar»</strong>.</li>
+                    <li>Aquí, agrega el celular y toca <strong>«Vincular»</strong>. En el celular, apunta la <strong>cámara</strong> al código: se abre Chrome y queda vinculado.</li>
+                    <li>En esa misma pantalla, toca <strong>Instalar «Celular Metropolitano»</strong> (o en Chrome: menú ⋮ → «Agregar a la pantalla principal» → «Instalar»). Instalada, se abre sin barra de direcciones: no se puede ir a otra página.</li>
+                    <li>Abre la app desde su ícono y deja que pida la <strong>cámara</strong> (en la guarda y el portón lee el QR del gafete).</li>
+                    <li><strong>Fíjala</strong>: abre las apps recientes (desliza desde abajo y detente), toca el ícono de arriba de «Celular Metro» → <strong>«Fijar»</strong>. Para soltarla: desliza desde abajo y mantén, y pide el PIN.</li>
+                    <li>Comprueba que en su tarjeta, aquí, dice <strong>«Abierto como app»</strong>.</li>
                 </ol>
             </details>
         </div>
@@ -77,7 +68,7 @@
     <dialog id="qr-dialogo" aria-labelledby="qr-titulo" class="rounded-2xl p-0 w-[min(28rem,calc(100vw-2rem))] bg-white text-brand-800 dark:bg-brand-900 dark:text-brand-100 backdrop:bg-black/60">
         <div class="p-5 space-y-3 text-center">
             <h2 id="qr-titulo" class="font-serif text-xl font-bold"></h2>
-            <p class="text-sm">En el celular, abre la página de inicio y toca <strong>«Escanear el código»</strong>.</p>
+            <p class="text-sm">En el celular, apunta la <strong>cámara</strong> a este código (o, en «Celular Metropolitano», toca <strong>«Escanear el código»</strong>).</p>
             <div id="qr-imagen" class="mx-auto w-64 h-64 bg-white"></div>
             <p id="qr-vence" class="text-sm font-semibold" aria-live="polite"></p>
             <div class="flex flex-wrap justify-center gap-2">

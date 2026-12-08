@@ -4,15 +4,15 @@
  * Administración toca «Vincular» en «Celulares de la organización» y la
  * computadora muestra un QR con metropolitano-dispositivo.html#v=<código>
  * (64 símbolos, 15 minutos, una sola vez). El celular lo escanea desde esta
- * página —con el lector del navegador (js/metropolitano-lector-qr.js) o, si
- * no lo tiene, con el de Fully Kiosk (fully.scanQrCode)— o lo abre
- * directamente. La Edge Function metropolitano-dispositivos lo canjea:
+ * página —con el lector del navegador (js/metropolitano-lector-qr.js)— o
+ * lo abre directamente con la cámara del celular. La Edge Function metropolitano-dispositivos lo canjea:
  * borra las sesiones viejas de esa cuenta y devuelve el token_hash de un
  * enlace de ingreso, que aquí se canjea con verifyOtp. Así nadie escribe ni
  * conoce una contraseña.
  *
- * Con Fully Kiosk, esta página queda como la de inicio (fully.setStartUrl):
- * al reiniciar, el celular vuelve aquí y de aquí a su página.
+ * Instalada como app (manifest-metropolitano-celular.json), arranca aquí: al
+ * abrirla, el celular vuelve aquí y de aquí a su página. Ya vinculado, esta
+ * página ofrece instalarla, el paso antes de fijarla.
  *
  * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -22,6 +22,29 @@ window.MetroVincular = (function () {
   const D = window.MetroDispositivo;
   let camara = null;
   let ocupado = false;
+  let instalacion = null;   // el aviso de Chrome para instalar, guardado para el botón
+  const comoApp = () => !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+
+  // El botón propio, cada vez que Chrome deja instalar: el de js/pwa.js sale una sola vez,
+  // y aquí instalarla es un paso de la puesta a punto, no una sugerencia.
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    instalacion = ev;
+    $("instalar-boton").classList.remove("hidden");
+  });
+  window.addEventListener("appinstalled", () => {
+    instalacion = null;
+    $("instalar-boton").classList.add("hidden");
+    $("instalar-estado").textContent = "✓ Instalada. Ábrela desde el ícono «Celular Metropolitano» y fíjala.";
+  });
+  $("instalar-boton").addEventListener("click", async () => {
+    if (!instalacion) return;
+    const ev = instalacion;
+    instalacion = null;
+    $("instalar-boton").classList.add("hidden");
+    ev.prompt();
+    try { await ev.userChoice; } catch (e) { /* lo cerró */ }
+  });
 
   const codigoDe = (texto) => {
     const m = /[#&]v=([0-9a-f]{64})\b/i.exec(String(texto || ""));
@@ -36,12 +59,16 @@ window.MetroVincular = (function () {
     const nombre = D.NOMBRES[e.funcion] || e.funcion;
     $("listo-titulo").textContent = (recien ? "✓ Vinculado: " : "") + "Celular " + String(e.numero).padStart(2, "0") + " · " + nombre;
     $("listo-texto").textContent = e.activo
-      ? "Este celular solo puede usar " + nombre.toLowerCase() + ". Te llevamos ahí."
+      ? "Este celular solo puede usar " + nombre.toLowerCase() + "." + (comoApp() ? " Te llevamos ahí." : "")
       : "La organización lo tiene apagado: por ahora no puede leer ni anotar nada.";
     $("ir").href = D.PAGINAS[e.funcion];
     $("ir").textContent = "Ir a " + nombre.toLowerCase();
+    // En el navegador, antes de ir a su página se instala como app (y se fija); ya
+    // abierta como app, sigue derecho a su página.
+    const app = comoApp();
+    $("instalar").classList.toggle("hidden", app || !e.activo);
     mostrar("listo");
-    if (e.activo) setTimeout(() => location.replace(D.PAGINAS[e.funcion]), recien ? 1500 : 300);
+    if (e.activo && app) setTimeout(() => location.replace(D.PAGINAS[e.funcion]), recien ? 1500 : 300);
   }
 
   async function vincular(codigo) {
@@ -62,7 +89,6 @@ window.MetroVincular = (function () {
       const { error } = await window.sb.auth.verifyOtp({ token_hash: res.token_hash, type: "magiclink" });
       if (error) throw new Error("No se pudo abrir la sesión del celular: " + error.message);
       history.replaceState(null, "", location.pathname);
-      try { if (window.fully && typeof window.fully.setStartUrl === "function") window.fully.setStartUrl(location.origin + location.pathname); } catch (e) { /* sin la interfaz de Fully */ }
       $("estado").textContent = "";
       const e = await D.consultar();
       if (!e) throw new Error("La cuenta quedó abierta, pero la base no la reconoce como un celular. Pide otro código.");
@@ -85,7 +111,6 @@ window.MetroVincular = (function () {
     $("escanear").lastChild.textContent = " Escanear el código";
   }
 
-  // Lo llama el lector de Fully con lo que leyó (el código es hexadecimal: sin comillas que escapar).
   function leido(texto) {
     const c = codigoDe(texto);
     if (c) { vincular(c); return true; }
@@ -103,13 +128,8 @@ window.MetroVincular = (function () {
     });
     if (c.error) {
       $("camara").classList.add("hidden");
-      const f = window.fully;
-      if (c.error === "sin-lector" && f && typeof f.scanQrCode === "function") {
-        f.scanQrCode("Apunta al código de vinculación", "javascript:window.MetroVincular.leido('$code');");
-        return;
-      }
       window.Avisos.avisar(c.error === "sin-lector"
-        ? "Este navegador no lee códigos QR. Abre esta página en Fully Kiosk o en Chrome."
+        ? "Este navegador no lee códigos QR. Abre esta página en Chrome, o escanea el código con la cámara del celular."
         : "No se pudo abrir la cámara: revisa el permiso de la cámara para esta página.", { tipo: "error" });
       return;
     }

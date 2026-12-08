@@ -1,0 +1,38 @@
+{
+  "name": "Celular Metropolitano — Ajedrez Integral",
+  "short_name": "Celular Metro",
+  "description": "Los celulares de la organización del Torneo Metropolitano 2026: cada uno con su tarea (la guarda de dispositivos, la acreditación o el portón del parqueo).",
+  "lang": "es-CR",
+  "dir": "ltr",
+  "id": "/metropolitano-dispositivo.html",
+  "start_url": "/metropolitano-dispositivo.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#072128",
+  "background_color": "#072128",
+  "categories": [
+    "sports",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/img/metropolitano-celular/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/metropolitano-celular/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/metropolitano-celular/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

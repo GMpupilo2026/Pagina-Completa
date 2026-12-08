@@ -5,14 +5,14 @@
  * guarda de dispositivos, la acreditación o el portón del parqueo. Aquí se
  * agregan (la Edge Function metropolitano-dispositivos crea la cuenta), se
  * vinculan con un QR que dura 15 minutos, se les cambia la tarea, se apagan,
- * se desvinculan, se borran y se bloquean (de a uno o todos). Lo que se
+ * se desvinculan y se borran. Lo que se
  * puede, lo decide la base: cada botón llama a una función que pregunta
  * soy_admin().
  *
- * La tarjeta de cada celular dice, con palabras, si está en línea, si tiene
- * Fully Kiosk (sin él, el bloqueo no se aplica) y si el aparato ya obedeció
- * el bloqueo, con lo que el propio celular le cuenta a la base
- * (js/metropolitano-dispositivo.js).
+ * La tarjeta de cada celular dice, con palabras, si está en línea, si está
+ * abierto como app (la que se fija con Android, el paso que impide salir a
+ * otras apps), si la pantalla se queda encendida y la batería, con lo que el
+ * propio celular le cuenta a la base (js/metropolitano-dispositivo.js).
  *
  * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -20,7 +20,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const D = window.MetroDispositivo;
-  const COLUMNAS = "id, numero, nombre, funcion, persona_id, activo, bloqueado, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_en";
+  const COLUMNAS = "id, numero, nombre, funcion, persona_id, activo, vinculo_vence, vinculado_en, ultimo_uso, aparato, creado_en";
   const EN_LINEA_MS = 60 * 1000;
   let filas = [];
   let relojQr = null;
@@ -85,16 +85,13 @@
     else out.push(linea((enLinea ? "🟢 En línea (se vio " : "⚪ Sin conexión (se vio por última vez ") + hace(x.ultimo_uso) + ").", enLinea ? "font-semibold text-green-800 dark:text-green-300" : "text-brand-600 dark:text-brand-300"));
     const a = x.aparato || null;
     if (a && x.vinculado_en) {
-      if (!a.fully) out.push(linea("⚠ Sin Fully Kiosk: el bloqueo no se aplica en este celular.", "font-semibold text-red-800 dark:text-red-300"));
-      else {
-        const partes = ["Fully Kiosk: sí"];
-        if (a.kiosko === true) partes.push("el aparato está bloqueado");
-        else if (a.kiosko === false) partes.push("el aparato está libre");
+      // Abierta en el navegador, se puede salir a otra página por la barra: hay que instalarla y fijarla.
+      if (a.app === false) out.push(linea("⚠ Abierto en el navegador, no como app: instálalo y fíjalo (los pasos están al final).", "font-semibold text-red-800 dark:text-red-300"));
+      else if (a.app === true) {
+        const partes = ["📲 Abierto como app"];
+        if (a.despierto) partes.push("la pantalla se queda encendida");
         if (typeof a.bateria === "number") partes.push("batería " + a.bateria + " %" + (a.cargando ? " (cargando)" : ""));
         out.push(linea(partes.join(" · ") + "."));
-        if (enLinea && typeof a.kiosko === "boolean" && a.kiosko !== !!x.bloqueado) {
-          out.push(linea(x.bloqueado ? "⏳ Todavía no se bloqueó: lo hace en los próximos segundos." : "⏳ Todavía no se desbloqueó: lo hace en los próximos segundos.", "text-brand-600 dark:text-brand-300"));
-        }
       }
     }
     return out;
@@ -130,18 +127,12 @@
     li.append(filaFn);
 
     li.append(linea(x.activo ? "Encendido: puede usar " + D.NOMBRES[x.funcion].toLowerCase() + "." : "📴 Apagado: no puede leer ni anotar nada.", x.activo ? "" : "font-semibold text-red-800 dark:text-red-300"));
-    li.append(linea(x.bloqueado ? "🔒 Bloqueado: solo su página, sin salir a otras apps." : "🔓 Sin bloqueo.", x.bloqueado ? "font-semibold" : ""));
     li.append(...lineasDelAparato(x));
 
     const acciones = document.createElement("div");
     acciones.className = "flex flex-wrap gap-2 pt-1";
     acciones.append(
       boton(x.vinculado_en ? "Vincular otro aparato" : "Vincular", "bg-brand-800 hover:bg-brand-700 text-white", () => vincular(x), (x.vinculado_en ? "Vincular otro aparato en lugar de " : "Vincular ") + titulo(x)),
-      boton(x.bloqueado ? "🔓 Desbloquear" : "🔒 Bloquear", null, async () => {
-        await rpc("metropolitano_dispositivo_bloquear", { p_ids: [x.id], p_bloqueado: !x.bloqueado });
-        $("estado").textContent = titulo(x) + (x.bloqueado ? ": se desbloquea en los próximos segundos." : ": se bloquea en los próximos segundos.");
-        await cargar();
-      }, (x.bloqueado ? "Desbloquear " : "Bloquear ") + titulo(x)),
       boton(x.activo ? "Apagar" : "Encender", null, async () => {
         if (x.activo && !(await window.Avisos.confirmar("Al apagar " + titulo(x) + ", deja de poder leer y anotar en el acto. Lo puedes volver a encender cuando quieras.", { aceptar: "Apagar el celular", peligro: true }))) return;
         await rpc("metropolitano_dispositivo_cambiar", { p_id: x.id, p_nombre: x.nombre, p_funcion: x.funcion, p_activo: !x.activo });
@@ -181,8 +172,6 @@
     filas.forEach((x) => ul.append(tarjeta(x)));
     if (!filas.length) ul.append(linea("Todavía no hay celulares: agrega el primero arriba.", "text-brand-600 dark:text-brand-300"));
     if (foco) { const b = [...ul.querySelectorAll("button")].find((x) => x.getAttribute("aria-label") === foco); if (b) b.focus(); }
-    const bloq = filas.filter((x) => x.bloqueado).length;
-    $("bloqueo-estado").textContent = !filas.length ? "Todavía no hay celulares." : bloq === filas.length ? "🔒 Los " + filas.length + " celulares están bloqueados." : bloq === 0 ? "🔓 Ningún celular está bloqueado." : "🔒 " + bloq + " de " + filas.length + " celulares están bloqueados.";
   }
 
   /* ---------- vincular: el QR que dura 15 minutos ---------- */
@@ -229,19 +218,6 @@
       window.Avisos.avisar(e.message || "No se pudo agregar.", { tipo: "error" });
     }
     $("agregar-boton").disabled = false;
-  });
-
-  /* ---------- bloquear todos ---------- */
-  $("bloquear-todos").addEventListener("click", async () => {
-    if (!filas.length) return;
-    if (!(await window.Avisos.confirmar("Se bloquean los " + filas.length + " celulares: cada uno se queda solo en su página, sin salir a otras apps, hasta que lo desbloquees.", { aceptar: "Bloquear todos" }))) return;
-    try { await rpc("metropolitano_dispositivo_bloquear", { p_ids: null, p_bloqueado: true }); $("estado").textContent = "Se bloquean todos en los próximos segundos."; await cargar(); }
-    catch (e) { window.Avisos.avisar(e.message, { tipo: "error" }); }
-  });
-  $("desbloquear-todos").addEventListener("click", async () => {
-    if (!filas.length) return;
-    try { await rpc("metropolitano_dispositivo_bloquear", { p_ids: null, p_bloqueado: false }); $("estado").textContent = "Se desbloquean todos en los próximos segundos."; await cargar(); }
-    catch (e) { window.Avisos.avisar(e.message, { tipo: "error" }); }
   });
 
   async function iniciar() {

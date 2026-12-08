@@ -7,19 +7,20 @@
  * no hace nada.
  *
  * Con la de un celular, cada 10 segundos le pregunta a la base
- * (metropolitano_dispositivo_yo) qué le toca y si está bloqueado, y:
+ * (metropolitano_dispositivo_yo) qué le toca y si sigue encendido, y:
  *   - si está en otra página, lo lleva a la de su función;
  *   - si la organización lo apagó o lo desvinculó, tapa la página y lo dice
  *     (la base, además, ya no le deja leer ni anotar nada: lo de la pantalla
  *     es solo para que se entienda);
  *   - esconde la barra de las páginas del Metropolitano y las migas, y pone
- *     arriba una franja con su número, su función y si está bloqueado;
- *   - con Fully Kiosk (y su interfaz de JavaScript encendida), bloquea o
- *     desbloquea el aparato de verdad: fully.lockKiosk() / unlockKiosk().
- *     Sin Fully, una página no puede bloquear un aparato: la franja lo dice
- *     y la página de administración lo avisa.
- * Le cuenta a la base cómo está el aparato (si tiene Fully, si el quiosco
- * está bloqueado, la batería), para que administración lo vea.
+ *     arriba una franja con su número y su función;
+ *   - no deja que la pantalla se apague mientras está en su página (Screen
+ *     Wake Lock), para la mesa de la guarda o la entrada.
+ * Que no se salga a otras apps no lo puede hacer una página: lo hace Android,
+ * con la app fijada («Fijar apps», con PIN para soltarla). Ver los pasos en
+ * metropolitano-dispositivos.html.
+ * Le cuenta a la base cómo está el aparato (si está abierto como app, si la
+ * pantalla se queda encendida, la batería), para que administración lo vea.
  *
  *   MetroDispositivo.PAGINAS[funcion], MetroDispositivo.NOMBRES[funcion]
  *   await MetroDispositivo.consultar()  → el estado, null (no es un celular)
@@ -40,20 +41,34 @@ window.MetroDispositivo = (function () {
 
   const pagina = () => (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
 
-  function fully() {
-    const f = window.fully;
-    return f && typeof f.lockKiosk === "function" && typeof f.unlockKiosk === "function" ? f : null;
+  let bateria = null;      // BatteryManager de Chrome, si lo da
+  let despierto = null;    // el WakeLockSentinel, mientras la pantalla se queda encendida
+
+  if (navigator.getBattery) navigator.getBattery().then((b) => { bateria = b; }).catch(() => {});
+
+  // Cómo está el aparato: lo que una página puede saber de verdad.
+  function aparato() {
+    const a = {
+      app: !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches),
+      despierto: !!(despierto && !despierto.released),
+    };
+    if (bateria) {
+      a.bateria = Math.round(bateria.level * 100);
+      a.cargando = !!bateria.charging;
+    }
+    return a;
   }
 
-  function aparato() {
-    const f = fully();
-    const a = { fully: !!f };
-    if (!f) return a;
-    try { a.kiosko = typeof f.isKioskLocked === "function" ? !!f.isKioskLocked() : null; } catch (e) { a.kiosko = null; }
-    try { a.bateria = typeof f.getBatteryLevel === "function" ? Math.round(Number(f.getBatteryLevel())) : null; } catch (e) { a.bateria = null; }
-    try { a.cargando = typeof f.isPlugged === "function" ? !!f.isPlugged() : null; } catch (e) { a.cargando = null; }
-    try { a.version = typeof f.getFullyVersion === "function" ? String(f.getFullyVersion()).slice(0, 20) : null; } catch (e) { a.version = null; }
-    return a;
+  // Que la pantalla no se apague mientras el celular está en su tarea. El
+  // navegador lo suelta solo al esconderse la página: se pide otra vez al volver.
+  async function mantenerDespierto(si) {
+    if (!si) {
+      if (despierto) { try { await despierto.release(); } catch (e) { /* ya estaba suelto */ } }
+      despierto = null;
+      return;
+    }
+    if (!navigator.wakeLock || document.visibilityState !== "visible" || (despierto && !despierto.released)) return;
+    try { despierto = await navigator.wakeLock.request("screen"); } catch (e) { despierto = null; }
   }
 
   async function consultar() {
@@ -62,17 +77,6 @@ window.MetroDispositivo = (function () {
     if (error) return undefined;
     // Solo un objeto con su función es un celular: cualquier otra respuesta, no.
     return data && typeof data === "object" && !Array.isArray(data) && data.funcion ? data : null;
-  }
-
-  // El bloqueo de verdad: solo con Fully Kiosk.
-  function bloquearAparato(bloqueado) {
-    const f = fully();
-    if (!f) return;
-    try {
-      const ya = typeof f.isKioskLocked === "function" ? !!f.isKioskLocked() : null;
-      if (bloqueado && ya !== true) f.lockKiosk();
-      else if (!bloqueado && ya !== false) f.unlockKiosk();
-    } catch (e) { /* Fully sin la interfaz de JavaScript encendida */ }
   }
 
   function franja(e) {
@@ -90,10 +94,7 @@ window.MetroDispositivo = (function () {
     const quien = document.createElement("span");
     quien.className = "font-semibold";
     quien.textContent = "📱 Celular " + String(e.numero).padStart(2, "0") + " · " + (NOMBRES[e.funcion] || e.funcion);
-    const bloqueo = document.createElement("span");
-    if (e.bloqueado) bloqueo.textContent = fully() ? "🔒 Bloqueado por la organización" : "🔒 La organización encendió el bloqueo, pero este celular no tiene Fully Kiosk: no se puede bloquear desde la página.";
-    else bloqueo.textContent = "🔓 Sin bloqueo";
-    f.append(quien, bloqueo);
+    f.append(quien);
   }
 
   function tapar(e) {
@@ -147,7 +148,7 @@ window.MetroDispositivo = (function () {
     }
     franja(e);
     tapar(e.activo ? null : e);
-    bloquearAparato(!!e.bloqueado);
+    mantenerDespierto(!!e.activo && pagina() === destino);
   }
 
   async function paso() {
@@ -168,6 +169,7 @@ window.MetroDispositivo = (function () {
     if (!e) return;   // no es un celular (o no se pudo saber: no se tapa nada)
     aplicar(e);
     if (!reloj) reloj = setInterval(paso, CADA);
+    document.addEventListener("visibilitychange", () => { if (ultimo && document.visibilityState === "visible") aplicar(ultimo); });
   }
 
   if (!(script && script.hasAttribute("data-sin-vigilar"))) {

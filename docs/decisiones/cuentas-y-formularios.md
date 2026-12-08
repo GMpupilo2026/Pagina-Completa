@@ -2616,11 +2616,33 @@ abre el celular.
   celular tiene su propia cuenta con UNA tarea, y la base solo le deja usar
   esa (`metropolitano_dispositivos`). El del aparato: que no se pueda salir a
   otras apps. **Una página no puede bloquear un aparato** (ver «El modo
-  concentración de las tablets»); lo hace Fully Kiosk, un navegador de
-  quiosco para Android, con su interfaz de JavaScript (licencia PLUS):
-  `fully.lockKiosk()` y `fully.unlockKiosk()`, comprobadas en su
-  documentación. Sin Fully la página lo dice (en la franja del celular y en
-  su tarjeta, «Sin Fully Kiosk: el bloqueo no se aplica»), no finge.
+  concentración de las tablets»): lo hace Android, con **«Fijar apps»** y su
+  PIN para soltarla.
+- **Primero se armó con Fully Kiosk, y se quitó el mismo día.** La primera
+  versión encendía y apagaba el bloqueo desde esta página con la interfaz de
+  JavaScript de Fully (`fully.lockKiosk()`, licencia PLUS). El dueño decidió
+  no usar Fully (8/12/2026), así que se quitó todo: el botón «Bloquear», los
+  avisos de «Sin Fully» y el lector de QR de Fully. Lo que queda en la base de
+  aquella versión —la columna `bloqueado` y `metropolitano_dispositivo_bloquear()`—
+  no lo usa ninguna página; se dejó porque ya estaba aplicado y no abre nada
+  (solo administración la llama). Si algún día vuelve una app de quiosco que
+  se deje mandar desde una página, está ahí.
+- **Fijado, Chrome igual deja escribir otra dirección**: por eso el celular
+  se instala como **su propia app**, «Celular Metropolitano»
+  (`manifest-metropolitano-celular.json`, en `PROPIAS` de
+  `herramientas/pwa-cabecera.py`; los íconos, el caballo de la marca en dorado
+  sobre el petróleo, los arma `herramientas/metropolitano-celular-iconos.py`).
+  Instalada se abre sin barra de direcciones y arranca en la página de
+  vincular, que la manda a su tarea; lo que se fija es esa app. La página de
+  vincular, abierta en el navegador, no sigue de largo: muestra el botón
+  Instalar «Celular Metropolitano» (escucha ella misma `beforeinstallprompt`:
+  el cartel de `js/pwa.js` sale una sola vez, y aquí instalarla es un paso de
+  la puesta a punto) o, si Chrome no lo ofrece, los pasos del menú. La tarjeta
+  de cada celular dice si está «Abierto como app» o «Abierto en el navegador»
+  (`display-mode: standalone`): que esté fijado no lo puede saber una página.
+- Mientras el celular está en su tarea, la pantalla no se apaga (Screen Wake
+  Lock, que el navegador suelta al esconderse la página y se vuelve a pedir
+  al volver), y la batería sale de `navigator.getBattery()`.
 - **La cuenta de un celular no es la de una persona del equipo.** Ponerla en
   `metropolitano_equipo` le abría la checklist, la guarda, el portón y la
   acreditación juntos. La crea la Edge Function `metropolitano-dispositivos`
@@ -2658,35 +2680,34 @@ abre el celular.
   (`metropolitano_dispositivo_codigo`: 64 hex, 15 minutos, una sola vez; en la
   base queda su sha256) y lo muestra en QR:
   `metropolitano-dispositivo.html#v=<código>`, detrás del `#` para que no viaje
-  al servidor. El celular lo escanea desde esa página (con `BarcodeDetector`
-  o, si su navegador no lo tiene, con el lector de Fully, `fully.scanQrCode`);
+  al servidor. El celular lo escanea con su cámara (abre Chrome en esa
+  dirección) o desde esa página (con `BarcodeDetector`);
   la Edge Function (`vincular`, sin sesión, por eso `verify_jwt` en false) lo
   canjea con `metropolitano_dispositivo_canjear()` —que solo puede llamar la
   clave de servicio y borra las sesiones viejas—, arma un enlace de ingreso
   con `generateLink` (no manda correo: el dominio no tiene buzón) y le
   devuelve al celular solo el `token_hash`, que la página canjea con
   `verifyOtp`. Si el navegador tenía otra cuenta abierta, pregunta antes de
-  cerrarla. Con Fully, la página queda como la de inicio (`fully.setStartUrl`).
-- **El bloqueo lo enciende administración** (`metropolitano_dispositivo_bloquear`,
-  de a uno o todos con `p_ids` nulo). El celular, en sus páginas, le pregunta
-  a la base cada 10 segundos (`metropolitano_dispositivo_yo`, que además anota
-  cuándo se vio, a lo sumo cada 15 s, y cómo está el aparato: si tiene Fully,
-  si el quiosco está bloqueado, la batería) y obedece. `js/metropolitano-dispositivo.js`
+  cerrarla.
+- **El celular le pregunta a la base cada 10 segundos** en sus páginas
+  (`metropolitano_dispositivo_yo`, que además anota cuándo se vio, a lo sumo
+  cada 15 s, y cómo está el aparato: si está como app, si la pantalla se queda
+  encendida, la batería) y obedece. `js/metropolitano-dispositivo.js`
   es la única copia: lleva al celular a la página de su tarea si abre otra,
   esconde la barra del Metropolitano y las migas (`.metro-celular`), pone la
   franja con su número y su tarea, y si lo apagaron o lo desvincularon tapa la
   página (`alertdialog`, lo de abajo `inert`). Con una respuesta que no es la
   de un celular (otra cuenta, o el «[]» de los dobles) no toca nada.
 - **La tarjeta de cada celular dice con palabras** si está en línea (se vio
-  hace menos de un minuto), si tiene Fully, si el aparato ya obedeció el
-  bloqueo («Todavía no se bloqueó») y la batería. Apagar corta en el acto;
+  hace menos de un minuto), si está abierto como app o todavía en el
+  navegador, si la pantalla se queda encendida y la batería. Apagar corta en el acto;
   borrar borra la cuenta (lo que anotó se queda, con `entregado_por` nulo: por
   eso la página recomienda apagar).
 - **Los árbitros no necesitan cuenta de celular**: entran a sus mesas con el
   código de 8 letras de Pareo Integral (`pareo.html#codigo=…`, ver «Pareo
   Integral: entrar con el código en el celular del adjunto»). Su celular se
-  deja en Fully con esa dirección de inicio; el bloqueo desde esta página no
-  le llega, porque Pareo Integral no carga `js/metropolitano-dispositivo.js`.
+  fija igual, con Chrome en esa dirección; esta página no lo ve, porque Pareo
+  Integral no carga `js/metropolitano-dispositivo.js`.
 - **El portón del parqueo no tenía la cámara.** `metropolitano-parqueo.html`
   ofrecía «Escanear el QR del gafete», pero `_headers` no le daba
   `camera=(self)`: el navegador la negaba en silencio. Se le dio, y también a
@@ -2705,7 +2726,7 @@ nada; apagado, tampoco; con la tarea cambiada a la acreditación, lee la lista
 justa (sin documento ni nacimiento) y no la guarda; no bloquea, no canjea;
 anon no tiene execute; el canje con la clave de servicio sirve una sola vez y
 borra las sesiones. Lo prueba `verificar-metropolitano-dispositivos.js`
-(también roto a propósito: sin `lockKiosk()` y sin esconder la barra, salta).
+(también roto a propósito: sin esconder la barra o con Fully otra vez, salta).
 
 #### Los correos del pago
 

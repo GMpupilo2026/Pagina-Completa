@@ -13,18 +13,23 @@
  *     celular en sus tres páginas; las tres cargan el script; la Edge Function
  *     está en el armado y en la lista de desplegadas con verify_jwt en false.
  * Con un doble de Supabase (nunca la base real):
- *   - administración: las tarjetas dicen con palabras si está en línea, sin
- *     Fully Kiosk o si todavía no obedeció el bloqueo; «Bloquear todos»
- *     manda p_ids nulo; «Vincular» muestra el QR con el enlace y la cuenta
- *     atrás; «Agregar» llama a la Edge Function con lo escrito;
- *   - en la guarda, con la cuenta de un celular bloqueado: la franja, sin la
- *     barra del Metropolitano ni las migas, y Fully recibe lockKiosk();
- *     desbloqueado, unlockKiosk(); apagado, la página se tapa y queda inerte;
+ *   - administración: las tarjetas dicen con palabras si está en línea, si
+ *     está abierto como app o todavía en el navegador (sin instalar ni fijar),
+ *     la pantalla encendida y la batería; «Vincular» muestra el QR con el
+ *     enlace y la cuenta atrás; «Agregar» llama a la Edge Function con lo
+ *     escrito; ya no hay nada de Fully Kiosk ni del bloqueo desde la página;
+ *   - el celular se instala como su propia app (manifest-metropolitano-celular.json);
+ *   - en la guarda, con la cuenta de un celular: la franja, sin la barra del
+ *     Metropolitano ni las migas; pide que la pantalla no se apague (Screen
+ *     Wake Lock) y le cuenta a la base si está como app y la batería; apagado,
+ *     la página se tapa y queda inerte;
  *   - con otra tarea, la guarda lo manda a la página de su tarea;
  *   - una respuesta que no es la de un celular (el doble de siempre, «[]»)
  *     no toca nada;
  *   - vincular: con otra cuenta abierta pregunta antes; canjea el código en
- *     la Edge Function, abre la sesión con el token_hash y lleva a su tarea.
+ *     la Edge Function y abre la sesión con el token_hash; en el navegador se
+ *     queda para instalarla como app (con su botón cuando Chrome deja), y ya
+ *     abierta como app lleva a su tarea.
  *
  * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
  *
@@ -65,6 +70,11 @@ console.log("=== En el código ===");
   cierto("las tres páginas cargan js/metropolitano-dispositivo.js", ["metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html"].every((p) => leer(p).includes('<script src="js/metropolitano-dispositivo.js"></script>')));
   cierto("la Edge Function está en el armado (con usuario-alumno.ts)", /"metropolitano-dispositivos": \["usuario-alumno\.ts"\]/.test(leer("herramientas/funciones-armar.js")));
   cierto("y en la lista de desplegadas, con verify_jwt en false (vincular no tiene sesión)", /^metropolitano-dispositivos\s+false\s/m.test(leer("supabase/esquema/funciones-desplegadas.txt")));
+  const man = JSON.parse(leer("manifest-metropolitano-celular.json"));
+  cierto("la app propia arranca en la página de vincular y se abre sin barra de direcciones", man.start_url === "/metropolitano-dispositivo.html" && man.id === "/metropolitano-dispositivo.html" && man.display === "standalone");
+  cierto("y la página de vincular la declara (pwa-cabecera.py, PROPIAS)", leer("metropolitano-dispositivo.html").includes('<link rel="manifest" href="/manifest-metropolitano-celular.json">'));
+  const todo = ["js/metropolitano-dispositivo.js", "js/metropolitano-dispositivo-vincular.js", "js/metropolitano-dispositivos.js", "metropolitano-dispositivos.html", "metropolitano-dispositivo.html"].map(leer).join("\n");
+  cierto("ya no queda nada de Fully Kiosk ni del bloqueo desde la página", !/fully|lockKiosk|metropolitano_dispositivo_bloquear|bloquear-todos/i.test(todo));
   const ef = leer("supabase/functions/metropolitano-dispositivos/index.ts");
   cierto("crear y borrar le preguntan soy_admin() con el token de quien llama", /comoQuienLlama\.rpc\("soy_admin"\)/.test(ef) && ef.indexOf('accion === "vincular"') < ef.indexOf('comoQuienLlama.rpc("soy_admin")') && ef.indexOf('comoQuienLlama.rpc("soy_admin")') < ef.indexOf('accion === "crear"'));
 }
@@ -73,9 +83,9 @@ console.log("=== En el código ===");
 const CELULARES = () => {
   const ahora = Date.now();
   return [
-    { id: "c1", numero: 1, nombre: "Guarda 1", funcion: "guarda", persona_id: "p1", activo: true, bloqueado: true, vinculo_vence: null, vinculado_en: new Date(ahora - 3600e3).toISOString(), ultimo_uso: new Date(ahora - 5e3).toISOString(), aparato: { fully: true, kiosko: false, bateria: 54, cargando: true }, creado_en: "2026-12-08T10:00:00Z" },
-    { id: "c2", numero: 2, nombre: "Entrada <b>norte</b>", funcion: "acreditacion", persona_id: "p2", activo: true, bloqueado: false, vinculo_vence: null, vinculado_en: new Date(ahora - 3600e3).toISOString(), ultimo_uso: new Date(ahora - 4e3).toISOString(), aparato: { fully: false }, creado_en: "2026-12-08T10:01:00Z" },
-    { id: "c3", numero: 3, nombre: "Portón", funcion: "porton", persona_id: "p3", activo: false, bloqueado: false, vinculo_vence: null, vinculado_en: null, ultimo_uso: null, aparato: null, creado_en: "2026-12-08T10:02:00Z" },
+    { id: "c1", numero: 1, nombre: "Guarda 1", funcion: "guarda", persona_id: "p1", activo: true, vinculo_vence: null, vinculado_en: new Date(ahora - 3600e3).toISOString(), ultimo_uso: new Date(ahora - 5e3).toISOString(), aparato: { app: true, despierto: true, bateria: 54, cargando: true }, creado_en: "2026-12-08T10:00:00Z" },
+    { id: "c2", numero: 2, nombre: "Entrada <b>norte</b>", funcion: "acreditacion", persona_id: "p2", activo: true, vinculo_vence: null, vinculado_en: new Date(ahora - 3600e3).toISOString(), ultimo_uso: new Date(ahora - 4e3).toISOString(), aparato: { app: false }, creado_en: "2026-12-08T10:01:00Z" },
+    { id: "c3", numero: 3, nombre: "Portón", funcion: "porton", persona_id: "p3", activo: false, vinculo_vence: null, vinculado_en: null, ultimo_uso: null, aparato: null, creado_en: "2026-12-08T10:02:00Z" },
   ];
 };
 const json = (r, body, status) => r.fulfill({ status: status || 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -88,7 +98,7 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     /* ----- Administración ----- */
     console.log("\n=== Administración ===");
     let filas = CELULARES();
-    const pedidos = { bloquear: [], codigo: [], funcion: [], cambiar: [] };
+    const pedidos = { codigo: [], funcion: [], cambiar: [] };
     const a = await ctx.newPage();
     const aErr = []; a.on("pageerror", (e) => aErr.push(e.message));
     await a.route("**/rest/v1/**", (r) => json(r, []));
@@ -98,16 +108,11 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
       cierto("la lista pide las columnas una por una (el hash del código no se deja leer)", (u.searchParams.get("select") || "") !== "*" && !/vinculo_hash/.test(u.searchParams.get("select") || ""));
       return json(r, filas);
     });
-    await a.route("**/rest/v1/rpc/metropolitano_dispositivo_bloquear", (r) => {
-      const q = JSON.parse(r.request().postData()); pedidos.bloquear.push(q);
-      filas.forEach((x) => { if (q.p_ids === null || q.p_ids.includes(x.id)) x.bloqueado = q.p_bloqueado; });
-      return json(r, 1);
-    });
     await a.route("**/rest/v1/rpc/metropolitano_dispositivo_codigo", (r) => { pedidos.codigo.push(JSON.parse(r.request().postData())); return json(r, { ok: true, codigo: "a".repeat(64), vence: new Date(Date.now() + 15 * 60e3).toISOString() }); });
     await a.route("**/rest/v1/rpc/metropolitano_dispositivo_cambiar", (r) => { const q = JSON.parse(r.request().postData()); pedidos.cambiar.push(q); const x = filas.find((f) => f.id === q.p_id); x.funcion = q.p_funcion; if (q.p_activo !== null) x.activo = q.p_activo; return json(r, { ok: true, fila: x }); });
     await a.route("**/functions/v1/metropolitano-dispositivos", (r) => {
       const q = JSON.parse(r.request().postData()); pedidos.funcion.push(q);
-      const fila = { id: "c9", numero: 9, nombre: q.nombre, funcion: q.funcion, persona_id: "p9", activo: true, bloqueado: false, vinculo_vence: null, vinculado_en: null, ultimo_uso: null, aparato: null, creado_en: new Date().toISOString() };
+      const fila = { id: "c9", numero: 9, nombre: q.nombre, funcion: q.funcion, persona_id: "p9", activo: true, vinculo_vence: null, vinculado_en: null, ultimo_uso: null, aparato: null, creado_en: new Date().toISOString() };
       filas.push(fila);
       return json(r, { ok: true, fila });
     });
@@ -115,19 +120,13 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     await a.locator("#app").waitFor({ state: "visible", timeout: 10000 });
     await a.waitForSelector("#lista li[data-celular]");
     const t1 = await a.textContent('[data-celular="1"]');
-    cierto("la tarjeta dice que está en línea, con Fully, el aparato todavía libre y la batería", /Celular 01 · Guarda 1/.test(t1) && /En línea/.test(t1) && /Fully Kiosk: sí/.test(t1) && /el aparato está libre/.test(t1) && /batería 54 % \(cargando\)/.test(t1), t1);
-    cierto("y que todavía no se bloqueó (lo pidió la organización, el aparato aún no obedece)", /Todavía no se bloqueó/.test(t1));
+    cierto("la tarjeta dice que está en línea, abierto como app, con la pantalla encendida y la batería", /Celular 01 · Guarda 1/.test(t1) && /En línea/.test(t1) && /Abierto como app/.test(t1) && /la pantalla se queda encendida/.test(t1) && /batería 54 % \(cargando\)/.test(t1), t1);
     const t2 = await a.textContent('[data-celular="2"]');
-    cierto("sin Fully Kiosk, lo dice: el bloqueo no se aplica", /Sin Fully Kiosk: el bloqueo no se aplica/.test(t2), t2);
+    cierto("abierto en el navegador, lo dice: falta instalarlo y fijarlo", /Abierto en el navegador, no como app: instálalo y fíjalo/.test(t2), t2);
+    cierto("y ya no hay botones de bloqueo", (await a.locator("#bloquear-todos, #lista button:has-text('Bloquear')").count()) === 0);
     cierto("el nombre escrito por la gente va como texto", await a.locator('[data-celular="2"] h3').textContent() === "Celular 02 · Entrada <b>norte</b>" && (await a.locator('[data-celular="2"] h3 b').count()) === 0);
     const t3 = await a.textContent('[data-celular="3"]');
     cierto("apagado y sin vincular, con palabras", /Apagado: no puede leer ni anotar nada/.test(t3) && /Sin vincular/.test(t3), t3);
-    cierto("arriba: cuántos están bloqueados", /1 de 3 celulares están bloqueados/.test(await a.textContent("#bloqueo-estado")));
-
-    await a.click("#bloquear-todos");
-    await a.click("dialog[open] [data-avisos-aceptar]");
-    await a.waitForFunction(() => /Los 3 celulares están bloqueados/.test(document.getElementById("bloqueo-estado").textContent));
-    igual("«Bloquear todos» manda p_ids nulo (todos)", pedidos.bloquear[0], { p_ids: null, p_bloqueado: true });
 
     await a.selectOption('[data-celular="3"] select', "guarda");
     await a.waitForFunction(() => /ahora es para guarda de dispositivos/.test(document.getElementById("estado").textContent));
@@ -150,13 +149,16 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
 
     /* ----- La cuenta de un celular en la guarda ----- */
     console.log("\n=== El celular en su página ===");
-    let estado = { numero: 1, nombre: "Guarda 1", funcion: "guarda", activo: true, bloqueado: true, sesion: true };
+    let estado = { numero: 1, nombre: "Guarda 1", funcion: "guarda", activo: true, bloqueado: false, sesion: true };
     const g = await ctx.newPage();
     const gErr = []; g.on("pageerror", (e) => gErr.push(e.message));
+    // Instalada como app, con la batería y el Wake Lock de Chrome (dobles: el navegador de prueba no los da).
     await g.addInitScript(() => {
-      window.__fully = [];
-      let bloqueado = false;
-      window.fully = { lockKiosk() { bloqueado = true; window.__fully.push("lock"); }, unlockKiosk() { bloqueado = false; window.__fully.push("unlock"); }, isKioskLocked() { return bloqueado; }, getBatteryLevel() { return 77; }, isPlugged() { return false; }, getFullyVersion() { return "1.60"; } };
+      const mm = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === "(display-mode: standalone)" ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q));
+      Object.defineProperty(navigator, "getBattery", { value: () => Promise.resolve({ level: 0.77, charging: false }) });
+      window.__despierto = [];
+      Object.defineProperty(navigator, "wakeLock", { value: { request: (t) => { window.__despierto.push(t); return Promise.resolve({ released: false, release() { this.released = true; window.__despierto.push("suelto"); return Promise.resolve(); } }); } } });
     });
     let aparato = null;
     await g.route("**/rest/v1/**", (r) => json(r, []));
@@ -164,16 +166,15 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     await g.goto(BASE + "/metropolitano-guarda.html");
     await g.locator("#metro-celular").waitFor({ timeout: 10000 });
     const vis = (sel) => g.evaluate((s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); }, sel);
-    cierto("la franja dice qué celular es, su tarea y que está bloqueado", /Celular 01 · Guarda de dispositivos/.test(await g.textContent("#metro-celular")) && /Bloqueado por la organización/.test(await g.textContent("#metro-celular")));
+    cierto("la franja dice qué celular es y su tarea", /Celular 01 · Guarda de dispositivos/.test(await g.textContent("#metro-celular")));
     await g.waitForTimeout(400);
     cierto("sin la barra del Metropolitano ni las migas (se mide si se ven)", !(await vis("#metro-paginas")) && !(await vis("#migas")));
-    igual("Fully recibe lockKiosk()", await g.evaluate(() => window.__fully), ["lock"]);
-    igual("y le cuenta a la base cómo está el aparato", aparato, { fully: true, kiosko: false, bateria: 77, cargando: false, version: "1.60" });
-    estado = Object.assign({}, estado, { bloqueado: false });
-    await g.evaluate(async () => { const e = await window.MetroDispositivo.consultar(); window.MetroDispositivo._aplicar(e); });
-    igual("desbloqueado: unlockKiosk()", await g.evaluate(() => window.__fully), ["lock", "unlock"]);
+    igual("pide que la pantalla no se apague mientras está en su tarea", await g.evaluate(() => window.__despierto), ["screen"]);
+    await g.evaluate(() => window.MetroDispositivo.consultar());
+    igual("y le cuenta a la base cómo está el aparato: como app, despierto y la batería", aparato, { app: true, despierto: true, bateria: 77, cargando: false });
     estado = Object.assign({}, estado, { activo: false });
     await g.evaluate(async () => { const e = await window.MetroDispositivo.consultar(); window.MetroDispositivo._aplicar(e); });
+    igual("apagado: suelta la pantalla", await g.evaluate(() => window.__despierto), ["screen", "suelto"]);
     cierto("apagado: la página se tapa, lo dice y lo de abajo queda inerte", await vis("#metro-celular-apagado") && /Este celular está apagado/.test(await g.textContent("#metro-celular-apagado")) && await g.evaluate(() => document.getElementById("main-content").inert));
     estado = Object.assign({}, estado, { activo: false, sesion: false });
     await g.evaluate(async () => { const e = await window.MetroDispositivo.consultar(); window.MetroDispositivo._aplicar(e); });
@@ -187,7 +188,7 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     // Con otra tarea, la guarda lo manda a la suya.
     const o = await ctx.newPage();
     await o.route("**/rest/v1/**", (r) => json(r, []));
-    await o.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, { numero: 2, nombre: "Entrada", funcion: "acreditacion", activo: true, bloqueado: false, sesion: true }));
+    await o.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, { numero: 2, nombre: "Entrada", funcion: "acreditacion", activo: true, sesion: true }));
     await o.goto(BASE + "/metropolitano-guarda.html");
     await o.waitForURL(/metropolitano-acreditacion\.html$/, { timeout: 10000 }).catch(() => {});
     cierto("el celular de la acreditación que abre la guarda va a la acreditación", /metropolitano-acreditacion\.html$/.test(o.url()), o.url());
@@ -208,7 +209,7 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     const vErr = []; v.on("pageerror", (e) => vErr.push(e.message));
     let canje = null, verificado = null, vinculado = false;
     await v.route("**/rest/v1/**", (r) => json(r, []));
-    await v.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, vinculado ? { numero: 1, nombre: "Guarda 1", funcion: "guarda", activo: true, bloqueado: false, sesion: true } : null));
+    await v.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, vinculado ? { numero: 1, nombre: "Guarda 1", funcion: "guarda", activo: true, sesion: true } : null));
     await v.route("**/auth/v1/logout**", (r) => r.fulfill({ status: 204, body: "" }));
     await v.route("**/auth/v1/verify**", (r) => {
       verificado = JSON.parse(r.request().postData()); vinculado = true;
@@ -222,12 +223,33 @@ const json = (r, body, status) => r.fulfill({ status: status || 200, contentType
     await v.locator("dialog[open]").waitFor({ timeout: 10000 });
     cierto("con otra cuenta abierta, pregunta antes de vincular", /Si lo vinculas como celular de la organización, esa sesión se cierra aquí/.test(await v.textContent("dialog[open]")));
     await v.click("dialog[open] button:has-text('Vincular como celular')");
-    await v.waitForURL(/metropolitano-guarda\.html$/, { timeout: 10000 }).catch(() => {});
+    await v.locator("#listo").waitFor({ state: "visible", timeout: 10000 });
     igual("canjea el código en la Edge Function", canje, { accion: "vincular", codigo: "b".repeat(64) });
     cierto("abre la sesión con el token_hash del enlace", verificado && verificado.token_hash === "th-1" && /magiclink|email/.test(verificado.type), verificado);
-    cierto("y lleva al celular a su tarea", /metropolitano-guarda\.html$/.test(v.url()), v.url());
+    await v.waitForTimeout(1800);
+    cierto("en el navegador se queda: el siguiente paso es instalarlo como app", /metropolitano-dispositivo\.html$/.test(v.url()) && await v.locator("#instalar").evaluate((e) => e.checkVisibility()), v.url());
+    cierto("sin el aviso de Chrome, dice los pasos del menú (y el botón no sale)", /Agregar a la pantalla principal/.test(await v.textContent("#instalar-pasos")) && !(await v.locator("#instalar-boton").evaluate((e) => e.checkVisibility())));
+    // Chrome avisa que se puede instalar: sale el botón, y al tocarlo abre el cuadro de Chrome.
+    await v.evaluate(() => { const ev = new Event("beforeinstallprompt", { cancelable: true }); ev.prompt = () => { window.__instalar = true; }; ev.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(ev); });
+    cierto("cuando Chrome deja instalar, sale el botón «Instalar «Celular Metropolitano»»", await v.locator("#instalar-boton").evaluate((e) => e.checkVisibility()));
+    await v.click("#instalar-boton");
+    cierto("y al tocarlo abre el cuadro de instalar de Chrome", await v.evaluate(() => window.__instalar === true));
+    await v.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+    cierto("instalada, dice que se abra desde su ícono y se fije", /Ábrela desde el ícono «Celular Metropolitano» y fíjala/.test(await v.textContent("#instalar-estado")));
+    cierto("el enlace a su tarea queda a mano", (await v.getAttribute("#ir", "href")) === "metropolitano-guarda.html");
     igual("sin errores al vincular", vErr, []);
     await v.close();
+
+    // Ya abierta como app, lleva derecho a su tarea.
+    const w = await ctx.newPage();
+    await w.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => (q === "(display-mode: standalone)" ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q)); });
+    await w.route("**/rest/v1/**", (r) => json(r, []));
+    await w.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, { numero: 1, nombre: "Guarda 1", funcion: "guarda", activo: true, sesion: true }));
+    await w.route("**/metropolitano-guarda.html", (r) => r.fulfill({ contentType: "text/html", body: "<!DOCTYPE html><title>guarda</title><p>la guarda</p>" }));
+    await w.goto(BASE + "/metropolitano-dispositivo.html");
+    await w.waitForURL(/metropolitano-guarda\.html$/, { timeout: 10000 }).catch(() => {});
+    cierto("abierta como app, la página de vincular lleva al celular a su tarea", /metropolitano-guarda\.html$/.test(w.url()), w.url());
+    await w.close();
   } finally {
     await nav.close();
   }
