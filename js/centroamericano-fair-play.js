@@ -12,6 +12,8 @@
  *     principal  true: también la sección «Encargados de Fair Play»
  *     dentro     (tnr) → si la categoría es del modo que se está mirando (real o ensayo)
  *     visible    () → si la pantalla está a la vista (para no leer de más)
+ *     practica   true: el QR es de PRÁCTICA (lo dice la función en «leer»): solo los torneos de prueba, sin analizar
+ *                partidas; la función rechaza cualquier otra cosa. Ver «La práctica de transmisión y de Fair Play».
  *     nodos      cuánto piensa Stockfish en cada posición (por omisión NODOS)
  *
  * Las partidas de los tableros electrónicos salen directo de LiveChess (sin atraso), y LiveChess no trae la evaluación:
@@ -29,6 +31,7 @@
     const COLOR = { blancas: "Blancas", negras: "Negras" };
     const LEER_MS = 20000, ACTUALIZAR_MS = 120000;
     const VENCE_DIAS = 10;             // un QR de encargado dura 10 días (lo que dura un evento); se apaga antes a mano
+    const VENCE_PRACTICA_DIAS = 30;    // el de práctica se da semanas antes del evento
     const MOTOR_URL = "js/vendor/stockfish/stockfish-nnue-16-single.js";   // las dos pantallas están en la raíz del sitio
     const NODOS = 150000;              // sin profundidad fija: cuánto piensa en cada posición
     const TOPE_NODOS = 800000;         // con profundidad fija, el tope por si una posición se complica mucho
@@ -139,6 +142,9 @@
     // ---------------------------------------------------------------- el esqueleto (una sola vez)
     function armar() {
         ctx.raiz.replaceChildren(...[ // sin la sección de los QR (solo del principal): un null suelto se pintaría como texto
+            ctx.practica ? el("div", { id: "fp-practica", class: "cv-ensayo fp-practica", role: "status" },
+                el("strong", { texto: "PRÁCTICA: " }),
+                el("span", { texto: "esta pantalla trabaja solo con los torneos de prueba, nunca con el torneo real. Sortea, aprueba, revisa y baja el informe para aprender cómo se hace: todo queda en los torneos de prueba. El análisis de las partidas con Stockfish no corre en la práctica." })) : null,
             el("div", { class: "cam-fp-barra" },
                 el("p", { id: "fp-estado", class: "text-sm", role: "status" }),
                 el("button", { type: "button", id: "fp-actualizar", class: "cam-btn cam-btn-claro cam-btn-chico", onclick: () => actualizar(true) }, el("span", { "aria-hidden": "true", texto: "🔄" }), " Leer los emparejamientos ahora")),
@@ -228,7 +234,9 @@
                 el("p", { class: "cam-herramientas-nota", texto: "Cada encargado entra con su QR, sin cuenta, a su propia pantalla: ve SOLO lo de Fair Play y puede sortear, aprobar, descartar, anotar la revisión y mirar las alertas. Lo que hace queda con su nombre. Los árbitros de mesa no ven nada de esto: solo el aviso de su mesa." }),
                 el("form", { id: "fp-form-enlace", class: "cam-herramientas mt-2", onsubmit: crearEnlace },
                     el("label", { class: "cam-herramientas-campo" }, el("span", { texto: "Nombre del encargado" }), el("input", { id: "fp-enlace-nombre", class: "cam-select", maxlength: "80", required: true, autocomplete: "off" })),
+                    el("label", { class: "tx-casilla" }, el("input", { type: "checkbox", id: "fp-enlace-practica", class: "w-4 h-4" }), " De práctica: solo los torneos de prueba"),
                     el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Crear su QR")),
+                el("p", { class: "cam-herramientas-nota", texto: "El QR de práctica se puede dar días antes del evento: quien lo abre trabaja solo con los torneos de prueba (PRUEBA grupo A y B), que aparecen cuando tienen un enlace de árbitro encendido en «Árbitros y mesas» con «Modo ensayo». No ve ni cambia nada del torneo real. Dura 30 días." }),
                 el("p", { id: "fp-enlaces-vacio", class: "cam-herramientas-nota", texto: "Todavía no hay encargados de Fair Play." }),
                 el("div", { id: "fp-enlaces", class: "cam-fp-enlaces" })) : null,
 
@@ -326,6 +334,7 @@
     function pintar() {
         const d = datos;
         $("fp-estado").textContent = (d.nombre ? (ctx.token ? "Encargado: " : "") + d.nombre + " · " : "") + (d.actualizado ? "emparejamientos leídos a las " + hora(d.actualizado) : "Todavía no se leyeron los emparejamientos");
+        if (ctx.practica && !d.rondas.length) $("fp-estado").textContent += " · Todavía no hay torneos de prueba para practicar: pídele al árbitro principal que, con «Modo ensayo», le cree un enlace de árbitro a PRUEBA grupo A o B en «Árbitros y mesas».";
         const sel = $("fp-categoria"), antes = sel.value;
         sel.replaceChildren(el("option", { value: "", texto: "Todas las categorías (" + d.rondas.length + ")" }),
             ...d.rondas.map((r) => el("option", { value: r.tnr, texto: r.nombre + " — ronda " + r.ronda })));
@@ -804,7 +813,7 @@
 
     // ---------------------------------------------------------------- los QR de los encargados (solo el principal)
     async function cargarEnlaces() {
-        const { data, error } = await window.sb.from("centroamericano_fp_enlaces").select("id, token, nombre, vence, revocada, creada, ultimo_uso").order("creada", { ascending: true }).range(0, 199);
+        const { data, error } = await window.sb.from("centroamericano_fp_enlaces").select("id, token, nombre, vence, revocada, creada, ultimo_uso, practica").order("creada", { ascending: true }).range(0, 199);
         if (error) return;
         const base = location.origin + location.pathname.replace(/[^/]*$/, "") + "centroamericano-fair-play.html#";
         const vivos = (data || []).filter((x) => !x.revocada);
@@ -813,13 +822,13 @@
             const url = base + x.token;
             return el("article", { class: "cam-fp-enlace", "data-id": x.id },
                 el("div", {},
-                    el("p", { class: "font-bold", texto: x.nombre }),
-                    el("p", { class: "cam-fp-detalle", texto: x.ultimo_uso ? "Entró por última vez a las " + hora(x.ultimo_uso) : "Todavía no ha entrado" }),
+                    el("p", { class: "font-bold" }, x.nombre, x.practica ? el("span", { "data-practica": "si", texto: " · Práctica" }) : null),
+                    el("p", { class: "cam-fp-detalle", texto: (x.practica ? "Solo los torneos de prueba · " : "") + (x.ultimo_uso ? "Entró por última vez a las " + hora(x.ultimo_uso) : "Todavía no ha entrado") }),
                     el("div", { class: "cam-fp-acciones mt-1" },
                         el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "copiar", onclick: () => { navigator.clipboard.writeText(url).then(() => avisar("Enlace de " + x.nombre + " copiado.")).catch(() => avisar(url)); } }, "Copiar el enlace"),
-                        el("a", { class: "cam-btn cam-btn-claro cam-btn-chico", href: "https://wa.me/?text=" + encodeURIComponent("Tu pantalla de Fair Play de " + evento() + " (no la compartas): " + url), target: "_blank", rel: "noopener" }, "Mandar por WhatsApp"),
+                        el("a", { class: "cam-btn cam-btn-claro cam-btn-chico", href: "https://wa.me/?text=" + encodeURIComponent((x.practica ? "Tu pantalla de PRÁCTICA de Fair Play, con los torneos de prueba, para aprender antes del evento" : "Tu pantalla de Fair Play de " + evento()) + " (no la compartas): " + url), target: "_blank", rel: "noopener" }, "Mandar por WhatsApp"),
                         el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "apagar", onclick: () => apagarEnlace(x) }, "Apagar"))),
-                window.QrSvg ? window.QrSvg.dibujar(url, "QR de Fair Play de " + x.nombre, { marca: true }) : null);
+                window.QrSvg ? window.QrSvg.dibujar(url, (x.practica ? "QR de práctica de Fair Play de " : "QR de Fair Play de ") + x.nombre, { marca: true }) : null);
         }));
     }
 
@@ -827,10 +836,12 @@
         e.preventDefault();
         const nombre = $("fp-enlace-nombre").value.trim();
         if (!nombre) return;
-        const { error } = await window.sb.from("centroamericano_fp_enlaces").insert({ nombre, vence: new Date(Date.now() + VENCE_DIAS * 864e5).toISOString() });
+        const deP = $("fp-enlace-practica").checked;
+        const { error } = await window.sb.from("centroamericano_fp_enlaces").insert({ nombre, practica: deP, vence: new Date(Date.now() + (deP ? VENCE_PRACTICA_DIAS : VENCE_DIAS) * 864e5).toISOString() });
         if (error) { avisar("No se pudo crear: " + error.message, true); return; }
         $("fp-enlace-nombre").value = "";
-        avisar("Listo: el QR de " + nombre + " está abajo. Con él entra a su pantalla de Fair Play, sin cuenta.");
+        $("fp-enlace-practica").checked = false;
+        avisar(deP ? "Listo: el QR de práctica de " + nombre + " está abajo. Con él practica con los torneos de prueba, sin cuenta y sin ver el torneo real." : "Listo: el QR de " + nombre + " está abajo. Con él entra a su pantalla de Fair Play, sin cuenta.");
         await cargarEnlaces();
     }
 
@@ -992,6 +1003,7 @@
     // esconda la pantalla). La función reserva cada partida 3 minutos: dos pantallas abiertas se reparten el trabajo.
     async function analizar() {
         if (analizando || !ctx) return;
+        if (ctx.practica) { estadoMotor("En la práctica no se analizan partidas: en el evento, mientras esta pantalla esté abierta, Stockfish analiza aquí cada partida de los tableros electrónicos apenas termina."); return; }
         const casilla = $("fp-motor-si");
         if (casilla) casilla.checked = motorEncendido();
         if (!motorEncendido()) { estadoMotor("Apagado en esta computadora: las partidas las analiza otra pantalla de Fair Play que lo tenga encendido."); return; }
