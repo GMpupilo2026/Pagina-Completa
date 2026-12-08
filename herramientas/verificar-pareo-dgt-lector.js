@@ -623,6 +623,64 @@ async function pruebaSala(browser) {
   await p.keyboard.press("Escape");
   igual("y Escape la cierra", (await vista())[0], false);
 
+  // La mesa del árbitro: el panel con la mesa elegida, el estado de cada
+  // tablero (escrito, no solo de color) y los filtros de la lista.
+  const detalle = () => p.evaluate(() => {
+    const $ = (id) => document.getElementById(id);
+    const tab = $("directo-detalle-tablero");
+    return { titulo: $("directo-detalle-titulo").textContent, estado: $("directo-detalle-estado").textContent, ronda: $("directo-detalle-ronda").textContent,
+      blancas: $("directo-detalle-blancas").textContent, negras: $("directo-detalle-negras").textContent, relojes: [$("directo-detalle-reloj-b").textContent, $("directo-detalle-reloj-n").textContent],
+      vista: $("directo-detalle-vista").textContent, casillas: tab.querySelectorAll(".cine-sq").length, ultima: [...tab.querySelectorAll(".cine-sq-ultima")].map((x) => x.dataset.square).sort(),
+      d4: !!tab.querySelector(".cine-sq[data-square='d4'] span"), aviso: $("directo-detalle-aviso").checkVisibility() ? $("directo-detalle-aviso").textContent : "",
+      jugadas: $("directo-detalle-jugadas").textContent, visible: $("directo-detalle-cuerpo").checkVisibility() };
+  });
+  const estados = () => p.$$eval("#directo-tableros tr", (l) => l.map((tr) => tr.querySelector("th").textContent + ":" + tr.querySelector("td:nth-child(6)").textContent));
+  const visibles = () => p.$$eval("#directo-tableros tr", (l) => l.filter((tr) => tr.checkVisibility()).map((tr) => tr.querySelector("th").textContent));
+  const cuentas = () => p.$$eval("[data-filtro]", (l) => l.map((b) => b.dataset.filtro + " " + b.querySelector("[data-cuenta]").textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")));
+  igual("el tablero que se encontró con «¿Cuál es este tablero?» quedó en el panel", (await detalle()).titulo, "Tablero 10002");
+  await p.click("#directo-tableros tr:nth-child(3) td:nth-child(4)");
+  igual("tocar la fila (fuera de sus campos) la lleva al panel", [(await detalle()).titulo, (await detalle()).estado], ["Tablero 10003", "Sin mesa"]);
+  await p.click("#directo-tableros tr:nth-child(1) th button");
+  const d1 = await detalle();
+  igual("tocar el número de un tablero muestra su mesa: jugadores, reloj, la partida con la última jugada y las jugadas",
+    [d1.visible, d1.titulo, d1.estado, d1.ronda, d1.blancas, d1.negras, d1.vista, d1.casillas, d1.ultima, d1.jugadas, d1.aviso],
+    [true, "Mesa 1 · Tablero 10001", "En juego", "Sub-12, ronda 1", "♔ Sub-12 R1 blancas 1", "♔ Sub-12 R1 negras 1".replace("♔", "♚"), "La partida", 64, ["e2", "e4"], "1. e4", ""]);
+  cierto("con el reloj de cada uno", d1.relojes.every((x) => /^\d+:\d\d$/.test(x)), d1.relojes.join(" · "));
+  cierto("y la mesa elegida se marca en la lista", await p.evaluate(() => document.querySelector("#directo-tableros tr:nth-child(1) th button").getAttribute("aria-current") === "true" && document.querySelector("#directo-tableros tr:nth-child(3) th button").getAttribute("aria-current") === "false"), "");
+  igual("cada tablero dice su estado en la lista", await estados(), ["10001:En juego", "10002:Sin mesa", "10003:Sin mesa"]);
+
+  await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen("rnbqkbnr/pppppppp/8/8/3NP3/8/PPPP1PPP/R1BQKBNR b KQkq - 0 1"); });
+  await esperarAviso("Tablero 10001 .*no coincide con ninguna jugada");
+  await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "Revisar", null, { timeout: 15000 });
+  const d2 = await detalle();
+  igual("algo que no cuadra: el panel dice «Revisar», muestra lo que tiene encima (el caballo en d4) y explica qué casillas no cuadran",
+    [d2.estado, d2.vista, d2.d4, /^Atención: hace \d+ s que no coincide con ninguna jugada\. d4: en el tablero un caballo blanco/.test(d2.aviso)], ["Revisar", "Lo que tiene encima ahora", true, true]);
+  igual("y en la lista, con las cuentas de cada filtro", [await estados(), await cuentas()],
+    [["10001:Revisar", "10002:Sin mesa", "10003:Sin mesa"], ["todos 3*", "revisar 1", "sin-senal 0", "sin-mesa 2", "en-juego 0", "terminada 0"]]);
+  await p.click("[data-filtro='revisar']");
+  igual("el filtro «Revisar» deja solo lo que hay que ir a mirar", await visibles(), ["10001"]);
+  await p.click("[data-filtro='en-juego']");
+  igual("un filtro sin tableros lo dice", [await visibles(), await p.textContent("#directo-tableros-vacio")], [[], "Ningún tablero en «En juego»."]);
+  await p.click("[data-filtro='todos']");
+  igual("y «Todos» los vuelve a mostrar", await visibles(), ["10001", "10002", "10003"]);
+  // El contraste se mide (WCAG AA, 4,5:1) contra el fondo de verdad, en claro y en oscuro:
+  // los estados de la lista (Revisar, Sin mesa), el del panel, los jugadores, el reloj, el aviso y las jugadas.
+  const contrastes = () => p.evaluate(() => {
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const fondo = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c; } return [255, 255, 255]; };
+    const razon = (el) => { const a = lum(rgb(getComputedStyle(el).color)), b = lum(fondo(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    const els = [...document.querySelectorAll("#directo-tableros td:nth-child(6) span, #directo-detalle-estado, #directo-detalle-blancas, #directo-detalle-reloj-b, #directo-detalle-aviso, #directo-detalle-jugadas, #directo-detalle-ronda, [data-filtro]")];
+    return els.filter((e) => e.checkVisibility()).map((e) => [e.id || e.dataset.filtro || e.textContent, Math.round(razon(e) * 10) / 10]).filter(([, r]) => r < 4.5);
+  });
+  igual("todo lo nuevo se lee bien en claro (4,5:1 o más)", await contrastes(), []);
+  await p.evaluate(() => document.documentElement.classList.add("dark"));
+  igual("y en oscuro", await contrastes(), []);
+  await p.evaluate(() => document.documentElement.classList.remove("dark"));
+  await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"); });
+  await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "En juego", null, { timeout: 15000 });
+  igual("al volver la pieza, el panel vuelve a la partida", [(await detalle()).vista, (await detalle()).aviso], ["La partida", ""]);
+
   // La bandera de las negras del 10002 (las blancas jugaron 1. e4 a la izquierda).
   await p.evaluate(() => { window.__tabs[1].reloj.bandera = "derecha"; });
   await esperarAviso("cayó la bandera");

@@ -21395,6 +21395,55 @@ Cambiando 0x84 por 0x83, o sin «ignorar el próximo ping», salta. **Todavía
 sin probar con tableros de verdad**: el primer ensayo con la cadena del
 torneo dice si los tiempos de espera (300 ms por respuesta) alcanzan.
 
+#### La mesa del árbitro
+
+El 8/12 el dueño pidió cambiar por completo la sección 5 («es muy simple y no
+se ve atractiva para trabajar»): de tres propuestas (sala de control con
+tarjetas, mesa del árbitro con lista y detalle, mapa de la sala) eligió la
+**mesa del árbitro**. La sección se ensancha más que el resto de la página
+(`lg:mx-[calc(50%_-_min(36rem,50vw_-_2rem))]`, no un `transform`: uno
+dejaría de pegar a la ventana el panel del rey, que es `fixed`) y queda así:
+
+- **Arriba, una sola barra**: conectar un puerto, «¿Cuál es este tablero?»,
+  proyectar la sala, el sonido y el rey en e4; debajo, el estado de cada
+  categoría y de cada puerto.
+- **A la izquierda, la lista** con un filtro por estado (Todos, Revisar, Sin
+  señal, Sin mesa, En juego, Terminadas, cada uno con su cuenta; «Revisar»
+  junta también los que no contestan). La tabla es la de antes con una
+  columna menos: **el reloj pasó al panel y en su lugar va el estado**, un
+  rótulo escrito además del color (Sin señal, Revisar, Sin mesa, Terminada,
+  Esperando, En juego). La categoría, la mesa y el resultado se siguen
+  cambiando en la fila: con 50 tableros es lo más rápido. Las columnas de
+  la partida (4) y las jugadas (5) siguen donde estaban.
+- **A la derecha, la mesa elegida en grande** (`#directo-detalle`): mesa y
+  tablero, su estado, la categoría y la ronda, los dos jugadores con su
+  reloj, el tablero, el aviso de esa mesa explicado (sin el «Tablero N (…)»
+  que ya dice el título) y todas las jugadas. **El tablero del panel es la
+  partida con su última jugada mientras se juega, y lo que tiene encima
+  antes de empezar o cuando algo no coincide**: ahí la partida no dice qué
+  pieza está mal puesta y las piezas sí. Debajo, los avisos de la sala.
+- **Se elige una mesa** tocando su número o cualquier parte de la fila que
+  no sea un campo; la elegida lleva una raya a la izquierda y
+  `aria-current` (el fondo ya lo usa «¿Cuál es este tablero?», que además la
+  lleva al panel). Sin mesa elegida, el panel toma la primera. El número
+  sigue mostrando al pasar el ratón lo que tiene encima.
+- El estado de cada tablero sale de los mismos avisos de la sala
+  (`alertas()`): no hay una segunda regla de qué es «revisar». Se vuelve a
+  pintar cuando cambian los avisos o la partida, y el panel además con cada
+  pieza que se mueve.
+
+`verificar-pareo-dgt-lector.js` lo prueba con los tres tableros virtuales: el
+panel con la partida y la última jugada, el caballo mal puesto en d4 (el
+panel pasa a «Revisar», muestra lo que tiene encima y explica las casillas),
+los estados y las cuentas de la lista, cada filtro (también uno vacío) y el
+contraste de todo lo nuevo, medido contra el fondo de verdad en claro y en
+oscuro. Saltó con el estado sin mirar los avisos y con el panel sin color de
+texto en oscuro (1,1:1). El mismo día, con dos tableros encadenados de
+verdad, un script aparte por el COM7 confirmó el modo bus: al ping general
+contestan los dos (direcciones 8204 y 7362), cada uno con su versión (4.2) y
+el tablero entero con la suma bien; a los pedidos del modo simple, en
+cadena, no contesta ninguno (o contestan los dos encima).
+
 ## La sala de arena entre equipos, aparte de la Academia
 
 Torneos «arena» como los de Lichess —se juega mientras dura, cada quien se
