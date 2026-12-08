@@ -76,6 +76,17 @@ const LIBRERIAS = [
     cdn: /https?:\/\/[^"']*livekit-client[^"']*\.js/,
   },
   {
+    // El reproductor de la transmisión pública de las cámaras del Metropolitano
+    // (metropolitano-en-vivo.html), para los navegadores que no reproducen HLS
+    // solos (Firefox, Chrome de computadora). La versión «light»: sin
+    // subtítulos ni DRM, que la transmisión no usa. Ver «Las cámaras del torneo».
+    nombre: "hls.js",
+    paquete: "hls.js",
+    npm: "hls.js/dist/hls.light.min.js",
+    archivo: "js/vendor/hls.light.min.js",
+    cdn: /https?:\/\/[^"']*hls(\.light)?(\.min)?\.js/,
+  },
+  {
     // Lo carga js/errores.js recién cuando hay un error que mandar (ver «Los
     // errores de la gente llegan a Sentry»): nadie más lo pide.
     nombre: "Sentry",

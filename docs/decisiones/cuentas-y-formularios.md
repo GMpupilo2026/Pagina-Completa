@@ -2728,6 +2728,77 @@ anon no tiene execute; el canje con la clave de servicio sirve una sola vez y
 borra las sesiones. Lo prueba `verificar-metropolitano-dispositivos.js`
 (también roto a propósito: sin esconder la barra o con Fully otra vez, salta).
 
+#### Las cámaras del torneo
+
+Pedido del dueño (8/12/2026): «usar celulares como cámaras, transmitir lo que
+pasa dentro del torneo y tirar la señal a una página de la organización».
+Eligió **las dos cosas**: una sala de control para la organización con todas
+las cámaras, y una al aire para el público, **con el retraso que elija la
+organización, que puede ser 0**. Lo pensó para 4 a 8 cámaras.
+
+- **La cámara es un celular de la organización más**, con la función
+  `camara` (`metropolitano_dispositivos`): se agrega, se vincula, se apaga y
+  se desvincula igual que los otros, y Android lo deja fijo en su página
+  (`metropolitano-camara.html`). Manda **solo video**: ni micrófono (en la
+  sala de juego se guarda silencio, y hay menores) ni pantalla. Lo dice el
+  pase de LiveKit (`canPublishSources: ["camera"]`, `canSubscribe: false`),
+  no la página.
+- **La sala de control** (`metropolitano-camaras.html`) entra a la sala de
+  LiveKit `metropolitano-camaras` oculta y sin publicar, y ve todas las
+  cámaras con uno o dos segundos de atraso. La ven administración y el equipo
+  (`metropolitano_en_equipo()`); **solo administración** pone una cámara al
+  aire, la quita y cambia el retraso. Quién es quién lo dice
+  `metropolitano_camaras_quien()`, con el token de quien llama.
+- **El retraso lo pone el servidor, nunca la página.** Si el público recibiera
+  el video en vivo y el reproductor lo atrasara, cualquiera lo adelantaría
+  desde la consola y le pasaría jugadas a un jugador. Por eso la cámara al aire
+  la graba LiveKit (`ParticipantEgress`, HLS en pedazos de 4 s) en una
+  **cubeta privada de Cloudflare R2**, una carpeta por tramo (cada vez que se
+  pone una cámara al aire), y el worker (`/en-vivo/…`, en `worker.js`) es el
+  único que la lee: la lista que le da al público solo trae pedazos que
+  terminaron antes de «ahora menos el retraso», y **un pedazo más nuevo
+  contesta 404 aunque exista**. Con retraso 0 el público queda unos segundos
+  detrás (lo que tarda HLS); la sala de control sigue en vivo.
+- **Al cambiar de cámara no se corta lo que va con retraso**: el worker busca
+  el tramo que estaba al aire hace «retraso» segundos
+  (`metropolitano_transmision_publica()` le da los tramos que todavía pueden
+  verse), y la página arma el reproductor de nuevo cuando cambia el tramo. Al
+  quitar del aire, el público sigue viendo hasta llegar a ese momento.
+- **La hora de cada pedazo** sale de `#EXT-X-PROGRAM-DATE-TIME` si LiveKit lo
+  escribe y, si no, contando hacia atrás desde la hora en que se subió la lista
+  (el final del último pedazo).
+- **R2 se lee por la API de S3 firmada en el worker (AWS4) y no con un binding
+  de R2**, a propósito: un binding a una cubeta que todavía no existe hace
+  fallar el despliegue del sitio entero. Sin los secretos, `/en-vivo/` contesta
+  503 y la página pública dice que no hay transmisión.
+- **Lo escribe la base**: `metropolitano_transmision` (una fila: qué cámara y
+  con cuánto retraso; con bitácora) y `metropolitano_transmision_tramos` no
+  tienen política de escritura; las escribe `metropolitano_transmision_poner()`
+  (solo `soy_admin()`), que la Edge Function `metropolitano-camaras` llama con
+  el token de quien pide **después** de arrancar la grabación, y si la base no
+  lo acepta, la detiene. Las grabaciones viejas se detienen al final.
+- **Lo que se gasta**: cada cámara sube unos 2 Mbps a 720p (con tres capas:
+  la sala de control mira las chicas). LiveKit cobra los minutos de cada
+  cámara conectada y los de la grabación de la que está al aire; R2 no cobra lo
+  que se baja, así que el público no suma costo de ancho de banda. **La cubeta
+  lleva una regla de ciclo de vida que borra lo de más de 3 días**: la política
+  de privacidad promete que el video «se borra a los pocos días».
+- **Las bases del torneo ya lo cubren**: «La FCA puede usar fotos y videos del
+  torneo, de participantes y acompañantes, en sus canales oficiales»
+  (`metropolitano-2026.html`). En la política de privacidad, LiveKit y
+  Cloudflare dicen ahora lo de las cámaras.
+- **Para encenderla** (una vez): crear la cubeta en Cloudflare R2 y dos tokens
+  de R2, uno que escriba (secretos de Supabase de la función: `R2_ENDPOINT`,
+  `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) y otro que solo lea
+  (los mismos nombres, como secretos del worker en Cloudflare). LiveKit ya está
+  configurado por la llamada de la clase; la grabación (Egress) tiene que estar
+  disponible en ese proyecto de LiveKit. Y la regla de ciclo de vida de 3 días.
+
+Lo prueba `verificar-metropolitano-camaras.js` (roto a propósito, dejando
+pasar todos los pedazos sin mirar el retraso, salta). Impersonando roles en
+SQL: una cuenta cualquiera no ve las tablas ni puede poner nada al aire
+(42501); administración sí; anon solo llama a lo público.
+
 #### Los correos del pago
 
 - **Un envío se paga una sola vez**: verificar o rechazar el pago de alguien de

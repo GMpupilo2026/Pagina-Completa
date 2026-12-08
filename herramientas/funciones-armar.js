@@ -144,6 +144,9 @@ const FUNCIONES = {
   // Los celulares de la organización del Metropolitano: su cuenta va en el
   // dominio sin buzón. Ver su cabecera.
   "metropolitano-dispositivos": ["usuario-alumno.ts"],
+  // Las cámaras del Metropolitano (LiveKit y la grabación a R2): no usa nada
+  // compartido. Ver su cabecera.
+  "metropolitano-camaras": [],
   // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
   // con él la lectura compartida y sus dos ayudantes.
   "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],

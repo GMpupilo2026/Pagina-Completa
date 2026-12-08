@@ -32,8 +32,8 @@
  */
 window.MetroDispositivo = (function () {
   "use strict";
-  const PAGINAS = { guarda: "metropolitano-guarda.html", acreditacion: "metropolitano-acreditacion.html", porton: "metropolitano-parqueo.html" };
-  const NOMBRES = { guarda: "Guarda de dispositivos", acreditacion: "Acreditación", porton: "Portón del parqueo" };
+  const PAGINAS = { guarda: "metropolitano-guarda.html", acreditacion: "metropolitano-acreditacion.html", porton: "metropolitano-parqueo.html", camara: "metropolitano-camara.html" };
+  const NOMBRES = { guarda: "Guarda de dispositivos", acreditacion: "Acreditación", porton: "Portón del parqueo", camara: "Cámara" };
   const CADA = 10000;
   const script = document.currentScript;
   let ultimo = null;

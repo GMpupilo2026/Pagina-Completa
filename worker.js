@@ -213,6 +213,8 @@ export default {
     // ---- La clasificación para incrustar en otra página (/incrustar/<id>) ----
     const incrustar = url.pathname.match(INCRUSTAR);
     if (incrustar) return incrustarTorneo(incrustar[1].toLowerCase(), url.searchParams.get("tema") === "oscuro");
+    // ---- La transmisión pública de las cámaras del Metropolitano (/en-vivo/…) ----
+    if (url.pathname.startsWith("/en-vivo/")) return enVivo(request, env, url);
 
     // ---- El código de las herramientas con licencia ----
     const herramienta = Object.prototype.hasOwnProperty.call(CODIGO_CON_LICENCIA, url.pathname) ? CODIGO_CON_LICENCIA[url.pathname] : "";
@@ -956,5 +958,199 @@ const ESTILO_EVENTO = `
 .pestanas a[aria-current]{font-weight:700;border-bottom-color:currentColor}
 .pestanas a:hover{text-decoration:underline}
 .vistas{margin:8px 0 0}`;
+
+// ---------------------------------------------------------------------------
+// La transmisión pública de las cámaras del Metropolitano (/en-vivo/…)
+// ---------------------------------------------------------------------------
+//
+// Una cámara (un celular de la organización) manda su video a LiveKit, y
+// LiveKit lo graba en pedazos de 4 segundos (HLS) en una cubeta PRIVADA de
+// Cloudflare R2, una carpeta por tramo (cada vez que administración pone una
+// cámara al aire: Edge Function metropolitano-camaras). Este worker es el
+// único que puede leer esa cubeta, y le da al público solo los pedazos que ya
+// son más viejos que el retraso que eligió administración (de 0 a 60
+// minutos): así nadie puede ver un tablero en vivo y pasarle jugadas a un
+// jugador, ni pidiendo los archivos a mano, porque un pedazo más nuevo
+// contesta 404 aunque exista. Ver «Las cámaras del torneo» en
+// docs/decisiones/cuentas-y-formularios.md.
+//
+//   /en-vivo/metropolitano.json   → { al_aire, retraso_s, tramo, listo }
+//   /en-vivo/metropolitano.m3u8   → la lista de los últimos pedazos que ya
+//                                   se pueden ver (de UN tramo: al cambiar de
+//                                   cámara, la página arma el reproductor de nuevo)
+//   /en-vivo/s/<tramo>/<archivo>.ts → un pedazo, solo si ya se puede ver
+//
+// El retraso y los tramos los da la base (metropolitano_transmision_publica,
+// que cualquiera puede llamar y no dice nada de los celulares). Cuándo
+// termina cada pedazo sale de la lista que escribe LiveKit: de su
+// #EXT-X-PROGRAM-DATE-TIME si la trae, y si no, contando hacia atrás desde la
+// hora en que se subió la lista (el final del último pedazo).
+//
+// Secretos del worker (Cloudflare › el worker › Settings › Variables, como
+// «Secret»): R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY,
+// de un token de R2 que SOLO pueda leer esa cubeta. Se lee por la API de S3
+// (firmada acá) y no con un binding de R2 a propósito: un binding a una cubeta
+// que todavía no existe hace fallar el despliegue del sitio entero.
+
+const EN_VIVO = /^\/en-vivo\/(?:(metropolitano)\.(json|m3u8)|s\/(\d{1,12})\/([A-Za-z0-9_.-]{1,80}\.ts))$/;
+const VENTANA_PEDAZOS = 6;
+let vivoDatos = null;          // { en, valor } — la respuesta de la base, 5 s
+const vivoListas = new Map();  // prefijo → { en, valor } — la lista de LiveKit, 2 s
+
+const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+async function hmac(llave, texto) {
+  const k = await crypto.subtle.importKey("raw", typeof llave === "string" ? new TextEncoder().encode(llave) : llave,
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", k, new TextEncoder().encode(texto));
+}
+
+// Un GET a la API de S3 de R2, con la firma AWS4 (SigV4).
+async function r2Leer(env, clave) {
+  const base = new URL(String(env.R2_ENDPOINT).replace(/\/+$/, ""));
+  const ruta = "/" + env.R2_BUCKET + "/" + clave.split("/").map((p) => encodeURIComponent(p).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+  const fecha = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const dia = fecha.slice(0, 8);
+  const alcance = dia + "/auto/s3/aws4_request";
+  const canonico = ["GET", ruta, "", "host:" + base.host, "x-amz-content-sha256:UNSIGNED-PAYLOAD", "x-amz-date:" + fecha, "",
+    "host;x-amz-content-sha256;x-amz-date", "UNSIGNED-PAYLOAD"].join("\n");
+  const aFirmar = ["AWS4-HMAC-SHA256", fecha, alcance, hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonico)))].join("\n");
+  let llave = await hmac("AWS4" + env.R2_SECRET_ACCESS_KEY, dia);
+  for (const parte of ["auto", "s3", "aws4_request"]) llave = await hmac(llave, parte);
+  const firma = hex(await hmac(llave, aFirmar));
+  return fetch(base.origin + ruta, {
+    headers: {
+      "x-amz-date": fecha,
+      "x-amz-content-sha256": "UNSIGNED-PAYLOAD",
+      Authorization: "AWS4-HMAC-SHA256 Credential=" + env.R2_ACCESS_KEY_ID + "/" + alcance + ", SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=" + firma,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
+async function vivoTransmision(ahora) {
+  if (vivoDatos && ahora - vivoDatos.en < 5000) return vivoDatos.valor;
+  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/metropolitano_transmision_publica", {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!res.ok) throw new Error("la base contestó " + res.status);
+  const v = await res.json();
+  const valor = {
+    retraso_s: Math.min(3600, Math.max(0, Number(v && v.retraso_s) || 0)),
+    al_aire: !!(v && v.al_aire),
+    tramos: (Array.isArray(v && v.tramos) ? v.tramos : []).map((t) => ({
+      id: Number(t.id), prefijo: String(t.prefijo || ""),
+      empezo: Date.parse(t.empezo), termino: t.termino ? Date.parse(t.termino) : null,
+    })).filter((t) => t.id > 0 && /^metropolitano\/[a-z0-9-]{8,80}$/.test(t.prefijo) && !isNaN(t.empezo)),
+  };
+  vivoDatos = { en: ahora, valor };
+  return valor;
+}
+
+// Lee una lista HLS de LiveKit: cada pedazo con su archivo, cuánto dura y
+// cuándo termina (ms). verificar-metropolitano-camaras.js la prueba sola.
+function vivoLeerLista(texto, subidaMs) {
+  const pedazos = [];
+  let dur = null, pdt = null;
+  for (const cruda of String(texto).split(/\r?\n/)) {
+    const l = cruda.trim();
+    if (!l) continue;
+    if (l.startsWith("#EXTINF:")) { dur = parseFloat(l.slice(8)); continue; }
+    if (l.startsWith("#EXT-X-PROGRAM-DATE-TIME:")) { const t = Date.parse(l.slice(25)); pdt = isNaN(t) ? null : t; continue; }
+    if (l.startsWith("#")) continue;
+    if (dur == null || !(dur > 0)) { dur = null; pdt = null; continue; }
+    const archivo = l.split("?")[0].split("/").pop();
+    if (/^[A-Za-z0-9_.-]{1,80}\.ts$/.test(archivo)) pedazos.push({ archivo, dur, fin: pdt != null ? pdt + dur * 1000 : null });
+    dur = null; pdt = null;
+  }
+  // Sin la hora en la lista: el último pedazo termina cuando se subió la lista.
+  if (pedazos.some((p) => p.fin == null)) {
+    let fin = subidaMs;
+    for (let i = pedazos.length - 1; i >= 0; i--) {
+      if (pedazos[i].fin == null) pedazos[i].fin = fin;
+      fin = pedazos[i].fin - pedazos[i].dur * 1000;
+    }
+  }
+  return pedazos;
+}
+
+async function vivoPedazos(env, tramo, ahora) {
+  const g = vivoListas.get(tramo.prefijo);
+  if (g && ahora - g.en < 2000) return g.valor;
+  const res = await r2Leer(env, tramo.prefijo + "/lista.m3u8");
+  if (res.status === 404) return [];   // LiveKit todavía no subió el primer pedazo
+  if (!res.ok) throw new Error("R2 contestó " + res.status);
+  const subida = Date.parse(res.headers.get("last-modified") || "") || ahora;
+  const valor = vivoLeerLista(await res.text(), subida);
+  vivoListas.set(tramo.prefijo, { en: ahora, valor });
+  if (vivoListas.size > 20) vivoListas.delete(vivoListas.keys().next().value);
+  return valor;
+}
+
+// Lo que el público puede ver ahora: el tramo que estaba al aire hace
+// `retraso` segundos y sus pedazos ya terminados para entonces.
+async function vivoVisible(env, ahora) {
+  const t = await vivoTransmision(ahora);
+  const corte = ahora - t.retraso_s * 1000;
+  const tramo = t.tramos.filter((x) => x.empezo <= corte).pop() || null;
+  if (!tramo || (tramo.termino != null && tramo.termino <= corte)) return { t, tramo: null, pedazos: [] };
+  const todos = await vivoPedazos(env, tramo, ahora);
+  const pedazos = [];
+  todos.forEach((p, i) => { if (p.fin <= corte) pedazos.push(Object.assign({ indice: i }, p)); });
+  return { t, tramo, pedazos };
+}
+
+const vivoJson = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), {
+  status: estado,
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+});
+
+async function enVivo(request, env, url) {
+  const m = url.pathname.match(EN_VIVO);
+  if (!m) return new Response("No existe.", { status: 404 });
+  if (!env || !env.R2_ENDPOINT || !env.R2_BUCKET || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
+    return m[2] === "json" ? vivoJson({ al_aire: false, sin_configurar: true }, 503) : new Response("La transmisión todavía no está configurada.", { status: 503 });
+  }
+  const ahora = Date.now();
+  let v;
+  try { v = await vivoVisible(env, ahora); } catch (e) {
+    return m[2] === "json" ? vivoJson({ al_aire: false, error: true }, 502) : new Response("No se pudo leer la transmisión.", { status: 502 });
+  }
+
+  if (m[2] === "json") {
+    return vivoJson({ al_aire: !!v.tramo, retraso_s: v.t.retraso_s, tramo: v.tramo ? v.tramo.id : null, listo: v.pedazos.length > 0 });
+  }
+
+  if (m[2] === "m3u8") {
+    if (!v.tramo || !v.pedazos.length) return new Response("Ahora no hay nada al aire.", { status: 404, headers: { "Cache-Control": "no-store" } });
+    const ventana = v.pedazos.slice(-VENTANA_PEDAZOS);
+    const lineas = ["#EXTM3U", "#EXT-X-VERSION:3",
+      "#EXT-X-TARGETDURATION:" + Math.ceil(Math.max(...ventana.map((p) => p.dur))),
+      "#EXT-X-MEDIA-SEQUENCE:" + ventana[0].indice];
+    for (const p of ventana) lineas.push("#EXTINF:" + p.dur.toFixed(3) + ",", "/en-vivo/s/" + v.tramo.id + "/" + p.archivo);
+    return new Response(lineas.join("\n") + "\n", {
+      headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+    });
+  }
+
+  // Un pedazo: solo si es del tramo que se ve y ya terminó antes del corte.
+  const tramoId = Number(m[3]);
+  const archivo = m[4];
+  const tramo = v.t.tramos.find((x) => x.id === tramoId);
+  let permitido = false;
+  if (tramo) {
+    const corte = ahora - v.t.retraso_s * 1000;
+    const lista = tramo === v.tramo ? v.pedazos : (await vivoPedazos(env, tramo, ahora)).filter((p) => p.fin <= corte);
+    permitido = lista.some((p) => p.archivo === archivo);
+  }
+  if (!permitido) return new Response("No existe.", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const res = await r2Leer(env, tramo.prefijo + "/" + archivo);
+  if (!res.ok) return new Response("No existe.", { status: 404, headers: { "Cache-Control": "no-store" } });
+  return new Response(res.body, {
+    headers: { "Content-Type": "video/mp2t", "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" },
+  });
+}
 
 /*! rev bfb5bbb0d2d82f9f */

@@ -1,8 +1,8 @@
 // Edge Function: metropolitano-dispositivos
 //
 // Los celulares de la organización del Metropolitano 2026: cada uno con su
-// propia cuenta y UNA función (la guarda de dispositivos, la acreditación o el
-// portón del parqueo). Ver «Los celulares de la organización» en
+// propia cuenta y UNA función (la guarda de dispositivos, la acreditación, el
+// portón del parqueo o una cámara: ver metropolitano-camaras). Ver «Los celulares de la organización» en
 // docs/decisiones/cuentas-y-formularios.md y la migración metropolitano_dispositivos.
 //
 // Acciones (POST, JSON):
@@ -37,7 +37,7 @@ import { DOMINIO_ALUMNO } from "./usuario-alumno.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SITE_URL = "https://ajedrez-integral.com";
-const FUNCIONES = ["guarda", "acreditacion", "porton"];
+const FUNCIONES = ["guarda", "acreditacion", "porton", "camara"];
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": SITE_URL,
