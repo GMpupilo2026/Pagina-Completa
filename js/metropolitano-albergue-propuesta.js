@@ -27,7 +27,8 @@
  * En todo momento: un menor de edad nunca comparte con adultos de otra
  * inscripción (solo con otros menores del mismo sexo y la misma delegación);
  * el cupo se cuenta noche por noche (dos personas que no coinciden ninguna
- * noche usan la misma cama); y lo ya asignado no se toca.
+ * noche usan la misma cama); lo ya asignado no se toca, y una habitación
+ * reservada (para la organización) no se usa.
  *
  * El sexo de los acompañantes no lo pide la inscripción: se deduce del
  * parentesco («madre» → mujer) y administración lo corrige a mano
@@ -94,7 +95,7 @@
 
   function proponer(entrada) {
     const noches = entrada.noches;
-    const cuartos = (entrada.cuartos || []).filter((c) => c.se_presta && c.capacidad > 0)
+    const cuartos = (entrada.cuartos || []).filter((c) => c.se_presta && !c.reservada_para && c.capacidad > 0)
       .slice().sort((a, b) => (esZona(a) - esZona(b)) || (a.piso || 9) - (b.piso || 9) || (a.orden || 0) - (b.orden || 0) || String(a.numero).localeCompare(String(b.numero)));
     const personas = entrada.personas || [];
     const nochesDe = (p) => noches.map((n, i) => (n >= p.desde && n < p.hasta ? i : -1)).filter((i) => i >= 0);
@@ -182,7 +183,7 @@
     // 1. Titulados solos: una de 2 camas vacía para cada uno.
     pendientes().filter((g) => g.tituladoSolo).sort(porCodigo).forEach((g) => {
       const c = habitaciones().find((x) => x.capacidad === 2 && !esKing(x) && vacia(x, g) && cabeGrupo(x, g.miembros));
-      if (c) poner(g, c, g.titulo + " que viene solo: habitación de 2 camas para él");
+      if (c) poner(g, c, "Titulado (" + g.titulo + ") sin acompañantes: una habitación de 2 camas");
     });
 
     // 2. Las king, para las parejas (primero el titulado con su acompañante).
@@ -239,3 +240,5 @@
   raiz.MetropolitanoAlberguePropuesta = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
+
+/*! rev bfb5bbb0d2d82f9f */

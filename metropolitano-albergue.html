@@ -62,10 +62,13 @@
 
             <section id="cuarto" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="cuarto-titulo" tabindex="-1"></section>
 
+            <section id="propuesta" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4" aria-labelledby="propuesta-titulo" tabindex="-1"></section>
+
             <section class="mb-6" aria-labelledby="pendientes-titulo">
                 <div class="flex flex-wrap items-end justify-between gap-2 mb-2">
                     <h2 id="pendientes-titulo" class="font-serif text-2xl font-bold text-brand-800 dark:text-white">Por asignar</h2>
                     <div class="flex flex-wrap gap-2 items-end">
+                        <button type="button" id="proponer" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2 rounded-lg text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Proponer asignación</button>
                         <div><label for="buscar" class="block text-xs font-semibold mb-1">Buscar</label><input id="buscar" type="search" autocomplete="off" placeholder="Nombre, MET-0012 o delegación" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"></div>
                         <div><label for="f-sexo" class="block text-xs font-semibold mb-1">Sexo</label><select id="f-sexo" class="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"><option value="">Todos</option><option value="f">Mujeres</option><option value="m">Hombres</option><option value="-">Sin dato</option></select></div>
                     </div>
@@ -94,6 +97,7 @@
     <script src="js/avisos.js"></script>
     <script src="js/hora-cr.js"></script>
     <script src="js/metropolitano-reglas.js"></script>
+    <script src="js/metropolitano-albergue-propuesta.js"></script>
     <script src="js/metropolitano-albergue.js"></script>
 <!-- burbuja: inicio --><script src="js/burbuja-en-linea.js" defer></script><!-- burbuja: fin --><!-- juego-aviso: inicio --><script src="js/juego-aviso.js" defer></script><!-- juego-aviso: fin --><!-- aviso-profe: inicio --><script src="js/aviso-profe.js" defer></script><!-- aviso-profe: fin --><!-- tanda: inicio --><script src="js/tanda-diez.js" defer></script><!-- tanda: fin --><!-- acceso: inicio --><script src="js/acceso-vigente.js" defer></script><!-- acceso: fin --><!-- modo-vista: inicio --><script src="js/modo-vista.js" defer></script><!-- modo-vista: fin --><!-- marca: inicio --><script src="js/marca-academia.js" defer></script><!-- marca: fin --><!-- atajo: inicio --><script src="js/atajo-buscar.js" data-arriba="" defer></script><!-- atajo: fin --></body>
 </html>
