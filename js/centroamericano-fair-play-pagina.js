@@ -28,8 +28,9 @@
             try { const j = await error.context.json(); if (j && j.error) error = new Error(j.error); } catch (e) { /* sin cuerpo */ }
         }
         if (error || !data || data.error) { sinEnlace((error && error.message) || (data && data.error) || "No se pudo abrir la pantalla de Fair Play."); return; }
-        document.title = "Fair Play de " + data.nombre + " — Centroamericano 2026 | Ajedrez Integral";
-        window.CentroamericanoFairPlay.iniciar({ raiz: $("fp-app"), token, visible: () => !document.hidden });
+        document.title = (data.practica ? "PRÁCTICA · " : "") + "Fair Play de " + data.nombre + " — Centroamericano 2026 | Ajedrez Integral";
+        // Un QR de práctica: solo los torneos de prueba (lo decide la función); la pantalla lo dice y no analiza partidas.
+        window.CentroamericanoFairPlay.iniciar({ raiz: $("fp-app"), token, practica: data.practica === true, visible: () => !document.hidden });
     }
 
     iniciar();

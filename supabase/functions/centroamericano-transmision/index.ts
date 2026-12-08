@@ -14,6 +14,9 @@
 //
 // verify_jwt en FALSE (como centroamericano-fair-play): el encargado no trae JWT. La función decide sola:
 //   - con {token}: un enlace de centroamericano_tx_enlaces que no se apagó ni venció; o
+//     (un enlace de PRÁCTICA solo recibe {practica: true} en «leer» y nada más: la pantalla juega tableros simulados,
+//     js/centroamericano-transmision-practica.js; cualquier otra acción se rechaza. Ver «La práctica de transmisión y
+//     de Fair Play».)
 //   - sin token: el JWT de quien llama y tengo_herramienta('mesa-arbitro') (la pestaña «Transmisión» del principal).
 //
 //   "leer"       {}                                         → todas las categorías con sus tableros
@@ -155,13 +158,18 @@ Deno.serve(async (req) => {
   if (token) {
     const malo = "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo.";
     if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: malo }, 404);
-    const { data: e } = await servicio.from("centroamericano_tx_enlaces").select("id, nombre, vence, revocada, ultimo_uso").eq("token", token).maybeSingle();
+    const { data: e } = await servicio.from("centroamericano_tx_enlaces").select("id, nombre, vence, revocada, ultimo_uso, practica").eq("token", token).maybeSingle();
     if (!e) return json({ error: malo }, 404);
     if (e.revocada) return json({ error: "El árbitro principal apagó este enlace." }, 410);
     if (new Date(e.vence).getTime() <= Date.now()) return json({ error: "Este enlace venció. Pídele uno nuevo al árbitro principal." }, 410);
     quien = e.nombre + " (transmisión)";
     if (!e.ultimo_uso || Date.now() - new Date(e.ultimo_uso).getTime() > 30_000) {
       servicio.from("centroamericano_tx_enlaces").update({ ultimo_uso: new Date().toISOString() }).eq("id", e.id).then(() => {});
+    }
+    // Un QR de práctica nunca ve el torneo real: ni tableros, ni nombres, ni avisos, ni el historial.
+    if (e.practica) {
+      if (String(cuerpo.action ?? "") === "leer") return json({ ok: true, practica: true, nombre: e.nombre, principal: false, leida: Date.now(), evento: null, categorias: [], atendidas: [], avisados: [] });
+      return json({ error: "En la práctica no se guarda nada: esto pasa solo en tu pantalla." }, 403);
     }
   } else {
     const autorizacion = req.headers.get("Authorization") ?? "";

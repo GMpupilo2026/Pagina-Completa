@@ -22061,3 +22061,78 @@ mesas, los controles de tiempo tapan lo demás y para encontrar una ilegal habí
 
 Lo prueba `verificar-centroamericano-mesas-pagina.js` («Los filtros de lo anotado»). Roto a propósito el filtro por
 grupo, saltan cuatro comprobaciones.
+
+## La práctica de transmisión y de Fair Play
+
+Lo pidió el dueño el 8/12/2026: «crear una versión de prueba para la mesa del
+árbitro, pero lo de transmisión y fair play, la idea es darle acceso a los
+encargados para que puedan practicar antes de un evento». La Mesa del árbitro ya
+tenía su «Modo ensayo» (los torneos PRUEBA grupo A y B) y la tablet sus «mesas de
+ensayo»; los encargados no tenían cómo practicar: la transmisión escondía los
+torneos de prueba a todos, y un torneo de prueba no tiene tableros
+electrónicos, y Fair Play se los escondía a quien entra con QR.
+
+El dueño eligió, entre las opciones, **un QR de práctica aparte** (no un
+interruptor dentro del QR del evento, que ya ve el torneo real) y, para la
+transmisión, **tableros simulados** (no tableros de LiveChess de verdad
+conectados a un torneo de prueba). Migración
+`20261208180731_centroamericano_enlaces_practica`.
+
+- **El QR de práctica** es un enlace más de `centroamericano_tx_enlaces` o
+  `centroamericano_fp_enlaces`, con `practica = true`: la casilla «De práctica»
+  al crear el QR en la pestaña «Transmisión» o «Fair Play». Dura 30 días (el del
+  evento, 10) porque se da semanas antes; la lista y el mensaje de WhatsApp dicen
+  que es de práctica. Crear uno pide lo mismo que uno del evento (las políticas no
+  cambiaron) y queda en la auditoría como todos.
+- **Lo decide la función, no la pantalla.**
+  - `centroamericano-transmision`: a un QR de práctica le contesta «leer» con
+    `{practica: true}` y nada más (ni categorías, ni nombres, ni avisos) y le
+    rechaza con 403 cualquier otra acción, antes de tocar la base.
+  - `centroamericano-fair-play`: «leer» le da solo los torneos de prueba
+    (`centroamericano_torneos.prueba`), y cada acción que nombra un torneo —o
+    una mesa sorteada, por su `id`— tiene que ser de un torneo de prueba; si no,
+    403. El análisis de partidas (`vivo_*`), el modelo, las referencias y las
+    planillas no van: miran todos los torneos. El acta lleva «(Fair Play,
+    práctica)».
+- **Los tableros simulados** (`js/centroamericano-transmision-practica.js`)
+  arman exactamente lo que contesta «leer», así que los avisos los calcula la
+  misma pantalla con sus mismas reglas: se practica la pantalla de verdad. Tres
+  categorías inventadas («Práctica · Sub-14», «Sub-18» y una «Sub-10» sin pareo
+  en LiveChess); 19 tableros que avanzan solos (una jugada cada 4 s) y, de a uno,
+  a lo largo de unos 7 minutos, llegan cada uno a SU aviso: mate sin resultado,
+  triple y quíntuple repetición, jugada imposible, una jugada que el tablero no
+  registró, dejó de transmitir, ahogado, dos jugadores que se cambiaron de
+  tablero (se arregla con «Cambiar jugadores» → «Intercambiar»), colores al
+  revés, reloj detenido (ámbar al minuto, rojo a los 5), bandera, reloj que no
+  llega, reloj que no suma el incremento, resultado distinto del árbitro, partida
+  cerrada que sigue transmitiéndose, jugadas de otra partida y un tablero sin
+  jugadas. **Ninguna posición se inventa**: las jugadas están escritas una por
+  una y el verificador las pasa por chess.js (todas legales, salvo la imposible).
+  Los jugadores no existen.
+- **En la práctica nada sale de la pantalla**: «Ya lo revisé» se queda aquí,
+  «Cambiar jugadores» usa la misma regla que «reasignar» sin guardar,
+  «Avisar al árbitro» no le llega a nadie (dice a quién le llegaría y simula que
+  lo lee a los 20 s), el historial no se anota y el informe en PDF explica qué
+  traería. Arriba va la franja «PRÁCTICA» (la misma `cv-ensayo` de las mesas de
+  ensayo de la tablet, con su contraste medido), con «Empezar de nuevo», y el
+  título de la pestaña dice «PRÁCTICA ·».
+- **El principal** la abre en su pestaña con «🎓 Practicar con tableros
+  simulados» (y «Salir de la práctica»), para enseñarla o probarla; lo real no
+  se mezcla: al entrar y al salir se empieza sin nada revisado ni avisado.
+- **Fair Play de práctica** necesita torneos de prueba con ronda: los PRUEBA
+  grupo A y B aparecen (como todo en Fair Play) solo si tienen un enlace de
+  árbitro encendido. Si no hay ninguno, la pantalla del encargado lo dice: que el
+  principal, con «Modo ensayo», le cree uno en «Árbitros y mesas». Así se
+  practica de punta a punta: el sorteo, aprobar (el aviso le llega a la tablet de
+  ensayo), revisar y el informe. Arriba va la misma franja «PRÁCTICA», y
+  Stockfish no corre.
+- Lo prueban `verificar-centroamericano-transmision.js` (las jugadas con
+  chess.js, que cada tablero termina en su aviso y en nada más, que al empezar no
+  hay ninguno, que llegan escalonados, el intercambio que apaga los dos avisos de
+  nombres, que la pantalla no llama a la función en la práctica y el bloque de la
+  función) y `verificar-centroamericano-fair-play.js` (la pantalla con un QR de
+  práctica: la franja, solo los torneos de prueba, ningún pedido de partidas;
+  el QR de práctica que crea el principal, a 30 días; y en la función, el control
+  antes de cualquier acción y la lista de lo permitido). Rotos a propósito el
+  intercambio, la respuesta de práctica de la función, la quíntuple, el freno de
+  Stockfish y la lista de lo permitido (con «modelo»), saltaron.
