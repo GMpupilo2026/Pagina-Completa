@@ -2602,6 +2602,111 @@ persona no puede tener dos bolsas, una bolsa ocupada no se vuelve a dar, con
 identificación y sin nota no se devuelve, devolver dos veces no pasa, y
 deshacer una devolución cuyo número ya se reusó no pasa.
 
+#### Los celulares de la organización
+
+Pedido del dueño (8/12/2026): consiguió 17 celulares (Moto G Play 2024, Android
+14) para el torneo y quiere «tener control de los 17»: que cada uno haga
+**únicamente lo que se le asigne** —la guarda de dispositivos, la acreditación,
+el portón del parqueo— y, después, «que solo se bloquee mientras yo decida,
+como el modo concentración en la mesa del árbitro». `metropolitano-dispositivos.html`
+es su página (solo administración); `metropolitano-dispositivo.html`, la que
+abre el celular.
+
+- **Hay dos candados distintos y los dos hacen falta.** El del sitio: cada
+  celular tiene su propia cuenta con UNA tarea, y la base solo le deja usar
+  esa (`metropolitano_dispositivos`). El del aparato: que no se pueda salir a
+  otras apps. **Una página no puede bloquear un aparato** (ver «El modo
+  concentración de las tablets»); lo hace Fully Kiosk, un navegador de
+  quiosco para Android, con su interfaz de JavaScript (licencia PLUS):
+  `fully.lockKiosk()` y `fully.unlockKiosk()`, comprobadas en su
+  documentación. Sin Fully la página lo dice (en la franja del celular y en
+  su tarjeta, «Sin Fully Kiosk: el bloqueo no se aplica»), no finge.
+- **La cuenta de un celular no es la de una persona del equipo.** Ponerla en
+  `metropolitano_equipo` le abría la checklist, la guarda, el portón y la
+  acreditación juntos. La crea la Edge Function `metropolitano-dispositivos`
+  (`crear`, solo administración, con `soy_admin()` y el token de quien llama):
+  un correo de `alumno.ajedrez-integral.com` (el dominio sin buzón), una
+  contraseña al azar que nadie conoce y el rol `'arbitro'`, que ya no es de la
+  Academia (no sale en ninguna lista de alumnos y `acceso_vigente()` le dice
+  que no). Por ese rol, `js/acceso-vigente.js` mandaría la cuenta al panel de
+  arbitraje: sus tres páginas van en `FUERA_DE_LA_ACADEMIA`. Nace entera o no
+  nace: si falla el perfil o la fila, se borra.
+- **El permiso mira la sesión, no solo la cuenta.**
+  `interno.metropolitano_dispositivo_puede(tarea)` dice que sí solo si la
+  cuenta es un celular encendido con esa tarea **y** el `session_id` del token
+  sigue en `auth.sessions`. Desvincular (`metropolitano_dispositivo_desvincular`)
+  y vincular otro aparato en su lugar borran las sesiones de la cuenta: el
+  aparato viejo (uno perdido, uno robado) queda afuera **en el acto**, aunque
+  su token todavía no venza. `interno.metropolitano_puede(tarea)` junta las dos
+  vías: la de siempre (el equipo para la guarda y el portón, administración
+  para la acreditación) o el celular de esa tarea. Las seis funciones de la
+  guarda y del portón, y las políticas de `metropolitano_guarda` y
+  `metropolitano_parqueo_entradas`, preguntan eso ahora; anotar una entrada al
+  parqueo también la puede el celular de la acreditación, que tiene el botón
+  «Entra con la placa». El cambio de las seis se hizo en un bloque que
+  reemplaza SOLO la línea del permiso y se detiene si no la encuentra
+  exactamente una vez: el resto de cada función quedó como estaba.
+- **La acreditación en un celular lee lo justo.** La página leía
+  `metropolitano_inscripciones` entera (solo administración: pagos,
+  contactos, documentos). Administración la sigue leyendo así; el celular usa
+  `metropolitano_acreditacion_personas()`: lo que se mira en la entrada, del
+  documento solo los últimos 4 (se busca por ellos) y de la edad solo si es
+  menor. «Llegó» pasa a `metropolitano_acreditar_llegada()`, que devuelve solo
+  la llegada (la vieja `metropolitano_acreditar` devolvía la fila entera, y
+  sigue ahí, solo para administración).
+- **Vincular sin contraseñas.** «Vincular» pide un código
+  (`metropolitano_dispositivo_codigo`: 64 hex, 15 minutos, una sola vez; en la
+  base queda su sha256) y lo muestra en QR:
+  `metropolitano-dispositivo.html#v=<código>`, detrás del `#` para que no viaje
+  al servidor. El celular lo escanea desde esa página (con `BarcodeDetector`
+  o, si su navegador no lo tiene, con el lector de Fully, `fully.scanQrCode`);
+  la Edge Function (`vincular`, sin sesión, por eso `verify_jwt` en false) lo
+  canjea con `metropolitano_dispositivo_canjear()` —que solo puede llamar la
+  clave de servicio y borra las sesiones viejas—, arma un enlace de ingreso
+  con `generateLink` (no manda correo: el dominio no tiene buzón) y le
+  devuelve al celular solo el `token_hash`, que la página canjea con
+  `verifyOtp`. Si el navegador tenía otra cuenta abierta, pregunta antes de
+  cerrarla. Con Fully, la página queda como la de inicio (`fully.setStartUrl`).
+- **El bloqueo lo enciende administración** (`metropolitano_dispositivo_bloquear`,
+  de a uno o todos con `p_ids` nulo). El celular, en sus páginas, le pregunta
+  a la base cada 10 segundos (`metropolitano_dispositivo_yo`, que además anota
+  cuándo se vio, a lo sumo cada 15 s, y cómo está el aparato: si tiene Fully,
+  si el quiosco está bloqueado, la batería) y obedece. `js/metropolitano-dispositivo.js`
+  es la única copia: lleva al celular a la página de su tarea si abre otra,
+  esconde la barra del Metropolitano y las migas (`.metro-celular`), pone la
+  franja con su número y su tarea, y si lo apagaron o lo desvincularon tapa la
+  página (`alertdialog`, lo de abajo `inert`). Con una respuesta que no es la
+  de un celular (otra cuenta, o el «[]» de los dobles) no toca nada.
+- **La tarjeta de cada celular dice con palabras** si está en línea (se vio
+  hace menos de un minuto), si tiene Fully, si el aparato ya obedeció el
+  bloqueo («Todavía no se bloqueó») y la batería. Apagar corta en el acto;
+  borrar borra la cuenta (lo que anotó se queda, con `entregado_por` nulo: por
+  eso la página recomienda apagar).
+- **Los árbitros no necesitan cuenta de celular**: entran a sus mesas con el
+  código de 8 letras de Pareo Integral (`pareo.html#codigo=…`, ver «Pareo
+  Integral: entrar con el código en el celular del adjunto»). Su celular se
+  deja en Fully con esa dirección de inicio; el bloqueo desde esta página no
+  le llega, porque Pareo Integral no carga `js/metropolitano-dispositivo.js`.
+- **El portón del parqueo no tenía la cámara.** `metropolitano-parqueo.html`
+  ofrecía «Escanear el QR del gafete», pero `_headers` no le daba
+  `camera=(self)`: el navegador la negaba en silencio. Se le dio, y también a
+  `metropolitano-dispositivo.html` (su código).
+- La tabla lleva la bitácora de auditoría solo en las columnas que dan o
+  quitan algo (`interno.auditar('numero', 'nombre', 'funcion', 'persona_id',
+  'activo', 'bloqueado', 'vinculado_en')`): ni el pulso de cada 15 s ni el
+  código. Está en `VIGILADAS`.
+
+La migración es `metropolitano_dispositivos` (aplicada el 8/12/2026,
+`20261208180458`). En la base se probó, dentro de una transacción que se
+deshizo e impersonando a la cuenta de un celular de la guarda: usa la guarda y
+nada más (ni el portón, ni la acreditación, ni la checklist: 42501), no lee
+ninguna tabla directa; con un `session_id` que ya no existe o sin él, no puede
+nada; apagado, tampoco; con la tarea cambiada a la acreditación, lee la lista
+justa (sin documento ni nacimiento) y no la guarda; no bloquea, no canjea;
+anon no tiene execute; el canje con la clave de servicio sirve una sola vez y
+borra las sesiones. Lo prueba `verificar-metropolitano-dispositivos.js`
+(también roto a propósito: sin `lockKiosk()` y sin esconder la barra, salta).
+
 #### Los correos del pago
 
 - **Un envío se paga una sola vez**: verificar o rechazar el pago de alguien de
