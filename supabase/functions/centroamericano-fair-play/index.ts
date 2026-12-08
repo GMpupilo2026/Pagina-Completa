@@ -5,6 +5,9 @@
 //
 // verify_jwt en FALSE (como centroamericano-mesa): el encargado no trae JWT. La función decide sola:
 //   - con {token}: un enlace de centroamericano_fp_enlaces que no se apagó ni venció; o
+//     (un enlace de PRÁCTICA ve solo los torneos de prueba —centroamericano_torneos.prueba— y la función rechaza
+//     cualquier acción sobre otro torneo, el análisis de las partidas, el modelo, las referencias y las planillas. Ver
+//     «La práctica de transmisión y de Fair Play».)
 //   - sin token: el JWT de quien llama, y la base le pregunta tengo_herramienta('mesa-arbitro') a ESE usuario
 //     (el pedido pasa por antes_de_cada_pedido(), así que exige los dos pasos como todo lo demás). Así trabaja
 //     también la pestaña «Fair Play» de centroamericano-mesas.html: una sola copia de todo.
@@ -151,16 +154,17 @@ Deno.serve(async (req) => {
   }
 
   // ---------------------------------------------------------------- quién llama
-  let quien = "", enlace: string | null = null;
+  let quien = "", enlace: string | null = null, practica = false;
   const token = String(cuerpo.token ?? "").trim();
   if (token) {
     if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo." }, 404);
-    const { data: e } = await servicio.from("centroamericano_fp_enlaces").select("id, nombre, vence, revocada, ultimo_uso").eq("token", token).maybeSingle();
+    const { data: e } = await servicio.from("centroamericano_fp_enlaces").select("id, nombre, vence, revocada, ultimo_uso, practica").eq("token", token).maybeSingle();
     if (!e) return json({ error: "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo." }, 404);
     if (e.revocada) return json({ error: "El árbitro principal apagó este enlace." }, 410);
     if (new Date(e.vence).getTime() <= Date.now()) return json({ error: "Este enlace venció. Pídele uno nuevo al árbitro principal." }, 410);
-    quien = e.nombre + " (Fair Play)";
+    quien = e.nombre + (e.practica ? " (Fair Play, práctica)" : " (Fair Play)");
     enlace = e.id;
+    practica = e.practica === true;
     if (!e.ultimo_uso || Date.now() - new Date(e.ultimo_uso).getTime() > 30_000) {
       servicio.from("centroamericano_fp_enlaces").update({ ultimo_uso: new Date().toISOString() }).eq("id", e.id).then(() => {});
     }
@@ -185,10 +189,29 @@ Deno.serve(async (req) => {
 
   try {
     const accion = String(cuerpo.action ?? "");
+    // El QR de práctica: solo los torneos de prueba. Lo decide aquí la función (no la pantalla): cada acción que nombra un
+    // torneo, o una mesa sorteada, tiene que ser de un torneo de prueba; lo que mira todos los torneos (el análisis de
+    // las partidas, el modelo, las referencias, las planillas) no va.
+    if (practica) {
+      const PERMITIDAS = ["leer", "candidatas", "sortear", "elegir", "aprobar", "borrar", "descartar", "revisar", "alerta", "acumulado", "pareo", "manual", "jugador", "actualizar"];
+      if (!PERMITIDAS.includes(accion)) return json({ error: "En la práctica esto no está: aquí solo se ensaya con los torneos de prueba." }, 403);
+      const { data: deprueba } = await servicio.from("centroamericano_torneos").select("tnr").eq("prueba", true);
+      const dePrueba = new Set(((deprueba ?? []) as { tnr: string }[]).map((t) => t.tnr));
+      const tnrs: string[] = [];
+      if (cuerpo.tnr != null) tnrs.push(String(cuerpo.tnr));
+      if (accion === "sortear") tnrs.push(...((Array.isArray(cuerpo.tnrs) ? cuerpo.tnrs : []) as unknown[]).map(String));
+      if (["aprobar", "borrar", "descartar", "revisar"].includes(accion)) {
+        const { data: f } = await servicio.from("centroamericano_fair_play").select("tnr").eq("id", String(cuerpo.id ?? "")).maybeSingle();
+        tnrs.push(f ? String(f.tnr) : "-");
+      }
+      if (["candidatas", "elegir", "alerta", "acumulado", "pareo", "manual", "jugador"].includes(accion) && cuerpo.tnr == null) tnrs.push("-");
+      if (accion === "sortear" && !tnrs.length) tnrs.push("-");
+      if (tnrs.some((t) => !dePrueba.has(t))) return json({ error: "En la práctica solo se puede trabajar con los torneos de prueba." }, 403);
+    }
     if (accion === "leer") {
       // Una categoría sin ninguna ronda emparejada (un torneo de Pareo que todavía no empieza) no sale: no hay nada que sortear.
       const rondas = (await rpc("centroamericano_fp_rondas", {}) as { tnr: string; nombre: string; prueba: boolean; ronda: number }[])
-        .filter((r) => (token ? !r.prueba : true) && r.ronda > 0);
+        .filter((r) => (practica ? r.prueba : token ? !r.prueba : true) && r.ronda > 0);
       const tnrs = rondas.map((r) => r.tnr);
       const [{ data: sorteos }, { data: alertas }, acumulado, { data: indiceJ }, { data: modeloA }] = await Promise.all([
         servicio.from("centroamericano_fair_play").select("*").in("tnr", tnrs.length ? tnrs : ["-"]).order("creado", { ascending: false }).range(0, 999),
@@ -204,8 +227,8 @@ Deno.serve(async (req) => {
       const { data: deEvento } = await servicio.from("centroamericano_torneos").select("evento").in("tnr", tnrs.length ? tnrs : ["-"]).eq("prueba", false);
       const cuenta = new Map<string, number>();
       for (const t of (deEvento ?? []) as { evento: string }[]) cuenta.set(t.evento, (cuenta.get(t.evento) ?? 0) + 1);
-      const evento = [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-      return json({ ok: true, nombre: quien.replace(/ \(Fair Play\)$/, ""), principal: !token, evento, rondas, sorteos: sorteos ?? [], alertas: alertas ?? [],
+      const evento = practica ? "Práctica" : [...cuenta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      return json({ ok: true, nombre: quien.replace(/ \(Fair Play(, práctica)?\)$/, ""), principal: !token, practica, evento, rondas, sorteos: sorteos ?? [], alertas: alertas ?? [],
         acumulado: (acumulado ?? []).filter((x) => tnrs.includes(x.tnr) && (x.nivel !== "normal" || x.seguir)),
         indice: indiceJ ?? [], modelo: modeloA ?? null,
         leidos: Object.fromEntries((leidos ?? []).map((x: { id: string; leido_en: string | null }) => [x.id, x.leido_en])), actualizado: ultima?.leida ?? null });

@@ -181,6 +181,71 @@ ok("la pantalla grande muestra solo los tableros con un problema", /const soloCo
 ok("el tablero en grande se recorre con las flechas y sigue solo en la última jugada", /ArrowLeft: -1, ArrowRight: 1/.test(mod) && /if \(grande\.siguiendo\) grande\.ply = a\.legales\.length/.test(mod));
 ok("cada aviso se registra una sola vez por pantalla", /registrados\.has\(y\.x\.clave\)/.test(mod));
 
+// ---- la práctica: tableros simulados (ver «La práctica de transmisión y de Fair Play»)
+const P = require(path.join(RAIZ, "js/centroamericano-transmision-practica.js"));
+const RT = require(path.join(RAIZ, "js/reclamos-tablas.js"));
+const I0 = Date.UTC(2026, 11, 8, 15, 0, 0);
+// Ninguna posición se inventa: todas las jugadas son legales para chess.js, salvo la imposible, que es la única.
+for (const e of P.ESCENARIOS) {
+  const c = new Chess();
+  const malas = e.sans.map((s) => !!c.move(s, { sloppy: true })).map((x, i) => (x ? null : i)).filter((x) => x != null);
+  // Después de la imposible ya nada se puede jugar: cuenta la primera.
+  const primeraMala = malas.length ? malas[0] : null;
+  if (e.aviso === "ilegal") ok("práctica " + e.tnr + "/" + e.tablero + ": la imposible es la única jugada que chess.js rechaza", primeraMala === e.sans.indexOf("Ke3") && primeraMala > 0, String(primeraMala));
+  else ok("práctica " + e.tnr + "/" + e.tablero + " (" + e.que + "): todas las jugadas son legales", primeraMala == null, "la " + (primeraMala + 1) + ".ª no lo es");
+}
+const fin = (tipo) => { const c = new Chess(); P.ESCENARIOS.find((e) => e.aviso === tipo).sans.forEach((s) => c.move(s)); return c; };
+ok("práctica: el mate del pastor es mate", fin("mate").in_checkmate());
+ok("práctica: el ahogado es ahogado", fin("ahogado").in_stalemate());
+const rep = (tipo) => V.tablas(P.ESCENARIOS.find((e) => e.aviso === tipo).sans) || {};
+ok("práctica: la triple repetición lo es (y no llega a quíntuple)", (rep("triple").repeticiones || []).length > 0 && !rep("triple").cinco);
+ok("práctica: la quíntuple lo es", !!rep("quintuple").cinco);
+ok("reclamos-tablas cargado para las tablas", !!RT);
+// Cada tablero llega a SU aviso y a ningún otro; al empezar no hay ninguno; nada se repite.
+const avisosEn = (seg, cambios) => {
+  const d = P.datos(I0, I0 + seg * 1000, cambios);
+  const out = [];
+  for (const c of d.categorias) {
+    for (const x of TX.avisosDeCategoria(c, I0 + seg * 1000)) out.push({ tnr: c.tnr, tablero: 0, tipo: x.tipo });
+    for (const t of c.tableros) for (const x of TX.avisos(t, c, I0 + seg * 1000)) out.push({ tnr: c.tnr, tablero: t.tablero, tipo: x.tipo, nivel: x.nivel });
+  }
+  return { d, out };
+};
+ok("práctica: al empezar ningún tablero tiene un aviso", avisosEn(0).out.length === 0, JSON.stringify(avisosEn(0).out));
+const alFinal = avisosEn(P.DURACION_MS / 1000 + 30);
+for (const e of P.ESCENARIOS) {
+  const suyos = alFinal.out.filter((x) => x.tnr === e.tnr && x.tablero === e.tablero).map((x) => x.tipo);
+  ok("práctica " + e.tnr + "/" + e.tablero + " (" + e.que + "): termina en " + (e.aviso || "ningún aviso") + " y en nada más", e.aviso ? suyos.length === 1 && suyos[0] === e.aviso : !suyos.length, suyos.join(", "));
+}
+ok("práctica: la categoría sin pareo avisa de la categoría y de cada tablero", alFinal.out.filter((x) => x.tnr === "practica-c").map((x) => x.tipo).join() === "sin_ronda,sin_pareo,sin_pareo,sin_pareo");
+const tiposPractica = new Set(alFinal.out.map((x) => x.tipo));
+ok("práctica: hay avisos rojos y ámbar, y al menos 19 tipos distintos de aviso", alFinal.out.some((x) => x.nivel === "urgente") && alFinal.out.some((x) => x.nivel === "revisar") && tiposPractica.size >= 19, String(tiposPractica.size));
+// Los avisos llegan de a uno: en cada medio minuto, a lo sumo 2 tableros nuevos (la categoría sin pareo cuenta como uno).
+let antes = new Set(), maxNuevos = 0;
+for (let sg = 0; sg <= P.DURACION_MS / 1000 + 30; sg += 30) {
+  const ahora = new Set(avisosEn(sg).out.map((x) => (x.tnr === "practica-c" ? x.tnr : x.tnr + "|" + x.tablero)));
+  maxNuevos = Math.max(maxNuevos, [...ahora].filter((k) => !antes.has(k)).length);
+  antes = ahora;
+}
+ok("práctica: los avisos llegan escalonados (a lo sumo 2 nuevos por medio minuto)", maxNuevos <= 2, String(maxNuevos));
+// «Cambiar jugadores» con «Intercambiar» arregla los dos tableros cambiados, como en la función.
+const cambios = new Map();
+const texto = P.reasignar(cambios, I0, "practica-b", 1, 2, true);
+const tras = avisosEn(P.DURACION_MS / 1000 + 30, cambios).out.filter((x) => x.tnr === "practica-b" && (x.tablero === 1 || x.tablero === 2));
+ok("práctica: intercambiar las mesas 1 y 2 apaga los dos avisos de nombres", !tras.length && /tablero 2, la mesa 1/.test(texto), JSON.stringify(tras) + " " + texto);
+ok("práctica: volver a la mesa de siempre deshace el cambio", (P.reasignar(cambios, I0, "practica-b", 1, null, false), !cambios.has("practica-b|1")));
+// La pantalla no manda nada en la práctica.
+ok("práctica: «Ya lo revisé», el historial, «Avisar», el informe y «Cambiar jugadores» no llaman a la función", [/async function atender\(lista\) \{\s+if \(practica\) \{/, /function registrar\(lista\) \{\s+if \(practica\) return;/, /async function avisarArbitro\(c, t, x\) \{\s+if \(practica\) \{/,
+  /async function informe\(\) \{\s+if \(practica\)/, /async function guardarCambio\(c, t, mesa, intercambiar\) \{\s+if \(practica\) \{/].every((x) => x.test(mod)));
+ok("práctica: la pantalla la arranca la respuesta de la función, no el navegador", /if \(d\.practica\) \{ if \(!practica\) empezarPractica/.test(mod));
+ok("práctica: las páginas cargan los tableros simulados antes de la pantalla", [pag, org].every((h) => /js\/centroamericano-transmision-practica\.js"><\/script>\s*<script src="js\/centroamericano-transmision\.js"/.test(h)));
+// La función: un QR de práctica no recibe nada del torneo y no puede hacer nada más.
+const bloque = (fn.match(/if \(e\.practica\) \{[\s\S]*?\n    \}/) || [""])[0];
+ok("la función: un QR de práctica recibe en «leer» solo {practica: true}, sin categorías, y lo demás se rechaza", /select\("id, nombre, vence, revocada, ultimo_uso, practica"\)/.test(fn) &&
+  /categorias: \[\]/.test(bloque) && /return json\(\{ error: [^}]*\}, 403\)/.test(bloque) && fn.indexOf("if (e.practica)") < fn.indexOf('if (accion === "leer")'));
+const migP = fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((f) => /_centroamericano_enlaces_practica\.sql$/.test(f)).map((f) => leer("supabase/migraciones/" + f)).join("\n");
+ok("la migración: la columna «practica» en los dos enlaces, apagada por omisión", ["tx", "fp"].every((t) => new RegExp("alter table public\\.centroamericano_" + t + "_enlaces add column if not exists practica boolean not null default false").test(migP)));
+
 console.log((fallas ? "✗ " : "✓ ") + (pruebas - fallas) + " de " + pruebas + " pruebas del encargado de transmisión");
 process.exit(fallas ? 1 : 0);
 

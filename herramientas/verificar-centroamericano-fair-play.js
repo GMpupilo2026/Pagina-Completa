@@ -376,6 +376,13 @@ const SERVIDOR_FP = `
     const ok = (d) => ({ data: Object.assign({ ok: true }, d), error: null });
     if (b.action === "mesas_arbitro") return ok({ mesas: S.sorteos.filter((f) => f.estado !== "sorteada" && f.estado !== "descartada").map((f) => ({ mesa: f.mesa, estado: f.estado, color_si_tablas: f.color_si_tablas, aplica_blancas: f.aplica_blancas, aplica_negras: f.aplica_negras, no_aplica: f.no_aplica, revisar_color: f.revisar_color || null, retenido_en: f.retenido_en || null })) });
     let quien;
+    // Un QR de PRÁCTICA (como la función): solo los torneos de prueba, y nada de analizar partidas.
+    if (b.token === "${"a".repeat(64)}") {
+      const deP = S.rondas.filter((r) => r.prueba);
+      if (b.action === "leer") return ok({ nombre: "Pedro Práctica", principal: false, practica: true, evento: "Práctica", rondas: deP, sorteos: [], alertas: [], acumulado: [], indice: [], modelo: S.modelo, leidos: {}, actualizado: "2026-11-03T16:00:00Z" });
+      if (b.action === "actualizar") return ok({ saltado: true });
+      return err(403, "En la práctica esto no está: aquí solo se ensaya con los torneos de prueba.");
+    }
     if (b.token) { const e = S.enlaces.find((x) => x.token === b.token); if (!e) return err(404, "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo."); if (e.revocada) return err(410, "El árbitro principal apagó este enlace."); quien = e.nombre + " (Fair Play)"; }
     else if (conSesion) quien = "Oscar Principal"; else return err(401, "Falta el enlace de Fair Play.");
     const rondas = S.rondas.filter((r) => !b.token || !r.prueba);
@@ -513,8 +520,24 @@ const CONTRASTE = (sel) => {
 };
 const TEXTO_PANEL = "#fp-app p, #fp-app td, #fp-app td span, #fp-app .cam-chip, #fp-app li, #fp-app summary, #fp-app h3, #fp-app strong";
 
+// ---------------------------------------------------------------- 3. el QR de práctica, en la función
+// Lo decide la función, no la pantalla: un QR de práctica solo toca torneos de prueba (ver «La práctica de transmisión y
+// de Fair Play»).
+function pruebasDeLaPractica() {
+    console.log("\n=== El QR de práctica, en la función ===");
+    const fn = fs.readFileSync(path.join(RAIZ, "supabase/functions/centroamericano-fair-play/index.ts"), "utf8");
+    const bloque = (fn.match(/if \(practica\) \{[\s\S]*?\n    \}\n/) || [""])[0];
+    igual("lee la columna «practica» del enlace", /select\("id, nombre, vence, revocada, ultimo_uso, practica"\)/.test(fn), true);
+    igual("el control va antes de cualquier acción", fn.indexOf("if (practica) {") > 0 && fn.indexOf("if (practica) {") < fn.indexOf('if (accion === "leer")'), true);
+    const permitidas = ((bloque.match(/PERMITIDAS = \[([^\]]*)\]/) || [])[1] || "").match(/"[a-z_]+"/g) || [];
+    igual("no deja analizar partidas, el modelo, las referencias ni las planillas", ["vivo_pendientes", "vivo_guardar", "modelo", "referencia_guardar", "referencia_hechas", "planilla_guardar"].filter((a) => permitidas.includes('"' + a + '"')), []);
+    igual("cada torneo nombrado, y el de cada mesa sorteada, tiene que ser de prueba", [/\.eq\("prueba", true\)/.test(bloque), /cuerpo\.tnrs/.test(bloque), /from\("centroamericano_fair_play"\)\.select\("tnr"\)\.eq\("id"/.test(bloque), /tnrs\.some\(\(t\) => !dePrueba\.has\(t\)\)\) return json\(\{ error: [^}]*\}, 403\)/.test(bloque)], [true, true, true, true]);
+    igual("«leer» le da solo los torneos de prueba", /\.filter\(\(r\) => \(practica \? r\.prueba : token \? !r\.prueba : true\) && r\.ronda > 0\)/.test(fn), true);
+}
+
 (async () => {
     pruebasDelCalculo();
+    pruebasDeLaPractica();
     const browser = await chromium.launch();
     try {
         console.log("\n=== La pantalla del encargado: el QR ===");
@@ -525,6 +548,19 @@ const TEXTO_PANEL = "#fp-app p, #fp-app td, #fp-app td span, #fp-app .cam-chip, 
         e = await abrir(browser, "centroamericano-fair-play.html", DOBLE_ENCARGADO, { hash: "f".repeat(64) });
         await e.p.waitForFunction(() => !document.getElementById("sin-enlace").hidden);
         igual("con un QR que la función no acepta, dice lo que contestó la función", await e.p.$eval("#sin-enlace", (n) => n.textContent), "Este enlace no es válido. Pídele al árbitro principal que te mande el QR de nuevo.");
+        await e.ctx.close();
+
+        console.log("\n=== La pantalla del encargado: el QR de práctica ===");
+        e = await abrir(browser, "centroamericano-fair-play.html", DOBLE_ENCARGADO, { hash: "a".repeat(64) });
+        await e.p.waitForFunction(() => document.getElementById("fp-practica") && document.getElementById("fp-practica").checkVisibility() && /práctica/.test((document.getElementById("fp-motor-estado") || {}).textContent || ""));
+        await e.p.waitForTimeout(500);
+        igual("con un QR de práctica: el aviso PRÁCTICA a la vista, el título lo dice, solo los torneos de prueba y Stockfish no pide partidas", await e.p.evaluate(() => [
+            /^PRÁCTICA · /.test(document.title), [...document.querySelectorAll("#fp-categoria option")].map((o) => o.textContent),
+            /En la práctica no se analizan partidas/.test(document.getElementById("fp-motor-estado").textContent),
+            window.__fp.llamadas.filter((l) => /^vivo_/.test(l.action)).length, window.__directo.length]),
+            [true, ["Todas las categorías (1)", "PRUEBA — ronda 1"], true, 0, 0]);
+        igual("el aviso de práctica da 4,5 o más", await e.p.evaluate(CONTRASTE, "#fp-practica, #fp-practica strong, #fp-practica span"), []);
+        igual("y sin errores con el QR de práctica", e.errores, []);
         await e.ctx.close();
 
         console.log("\n=== La pantalla del encargado: sortear, aprobar, revisar y las alertas ===");
@@ -782,6 +818,16 @@ const TEXTO_PANEL = "#fp-app p, #fp-app td, #fp-app td span, #fp-app .cam-chip, 
         await q.p.click("dialog[open] [data-avisos-aceptar]");
         await q.p.waitForFunction(() => document.querySelectorAll("#fp-enlaces .cam-fp-enlace").length === 1);
         igual("«Apagar» lo apaga (no lo borra) y deja de verse", await q.p.evaluate(() => window.__llamadas.filter((l) => l.update === "centroamericano_fp_enlaces").map((l) => [l.valores, l.f])), [[{ revocada: true }, { id: "en-1" }]]);
+        // El QR de práctica: con la casilla, vence a los 30 días y la lista lo dice.
+        await q.p.fill("#fp-enlace-nombre", "Marta Ensayo");
+        await q.p.check("#fp-enlace-practica");
+        await q.p.click('#fp-form-enlace button[type="submit"]');
+        await q.p.waitForFunction(() => document.querySelectorAll("#fp-enlaces .cam-fp-enlace").length === 2);
+        igual("«De práctica» crea el QR con practica = true, vence a los 30 días, la lista dice «Práctica» y la casilla se apaga", await q.p.evaluate(() => {
+            const c = window.__llamadas.filter((l) => l.insert === "centroamericano_fp_enlaces").map((l) => l.valores).pop();
+            const art = [...document.querySelectorAll("#fp-enlaces .cam-fp-enlace")].pop();
+            return [c.nombre, c.practica, Math.round((new Date(c.vence) - Date.now()) / 864e5), art.querySelector("p").textContent, /Solo los torneos de prueba/.test(art.textContent), document.getElementById("fp-enlace-practica").checked]; }),
+            ["Marta Ensayo", true, 30, "Marta Ensayo · Práctica", true, false]);
         // Las partidas de referencia: dos PGN (una partida con Elo, otra sin Elo que no se usa, la misma otra vez y una
         // relámpago que se salta), analizadas aquí y mandadas sin nombres.
         await q.p.waitForFunction(() => /Al día/.test((document.getElementById("fp-motor-estado") || {}).textContent || ""), null, { timeout: 120000 });

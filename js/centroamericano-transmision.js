@@ -15,16 +15,23 @@
  *     contador  un número que lleva cuántos avisos hay pendientes (la pestaña del principal)
  *     alFallar  (texto) → el enlace no sirve (apagado, vencido o inexistente)
  *   CentroamericanoTransmision.cargar()
+ *
+ * La PRÁCTICA: con un QR de práctica la función contesta solo {practica: true} y la pantalla juega tableros simulados
+ * (js/centroamericano-transmision-practica.js) con estas mismas reglas; el principal la abre con «Practicar». En la
+ * práctica nada sale de la pantalla: «Ya lo revisé», «Cambiar jugadores» y «Avisar al árbitro» se quedan aquí. Ver «La
+ * práctica de transmisión y de Fair Play» en docs/decisiones/juegos-y-torneos.md.
  *   Puras (Node): analizar(jugadas, primera), avisos(tablero, categoria, ahora), TIPOS
  */
 (function (raiz) {
     "use strict";
     const enNode = typeof module !== "undefined" && module.exports;
     const Vivo = () => raiz.CentroamericanoArbitroVivo || (enNode ? require("./centroamericano-arbitro-vivo.js") : null);
+    const Practica = () => raiz.CentroamericanoTransmisionPractica || (enNode ? require("./centroamericano-transmision-practica.js") : null);
     const ChessCtor = () => raiz.Chess || (enNode ? require("chess.js").Chess : null);
 
     const LEER_MS = 10000;
     const VENCE_DIAS = 10;                           // un QR de encargado dura 10 días (lo que dura un evento), como el de Fair Play
+    const VENCE_PRACTICA_DIAS = 30;                  // el de práctica se da semanas antes del evento
     const MARGEN_RELOJ = 20;                         // s: lo que el reloj puede no cuadrar con lo registrado
     const DETENIDO_S = 60, DETENIDO_URGENTE_S = 300; // el reloj detenido: a mirar al minuto, urgente a los 5
     const QUIETO_S = 25 * 60;                        // nadie mueve en 25 min
@@ -255,6 +262,8 @@
     let proyector = false, grande = null;   // la pantalla grande; el tablero abierto en grande { tnr, tablero, ply }
     const vistos = new Set();          // las claves ya avisadas (para vibrar solo con lo nuevo)
     let primera = true;
+    // La práctica: cuándo empezó y los «Cambiar jugadores» hechos en ella (nada se guarda fuera de esta pantalla).
+    let practica = null;               // { inicio, cambios: Map, salir: bool (el principal puede volver a lo real) }
     const $ = (id) => document.getElementById(id);
     const pref = () => { try { return JSON.parse(localStorage.getItem("cac_tx_pref") || "{}"); } catch (e) { return {}; } };
     const guardarPref = (p) => { try { localStorage.setItem("cac_tx_pref", JSON.stringify(Object.assign(pref(), p))); } catch (e) { /* sin almacenamiento */ } };
@@ -292,6 +301,11 @@
     function armar() {
         const p = pref();
         ctx.raiz.replaceChildren(...[
+            el("div", { id: "tx-practica", class: "cv-ensayo tx-practica", role: "status", hidden: true },
+                el("strong", { texto: "PRÁCTICA: " }),
+                el("span", { texto: "estos tableros no existen: se juegan solos y, de a uno, van llegando a cada aviso de la pantalla (unos 7 minutos). Nada se guarda ni le llega a ningún árbitro. Los jugadores son inventados." }),
+                el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "reiniciar-practica", onclick: () => empezarPractica() }, "Empezar de nuevo"),
+                ctx.principal ? el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "salir-practica", onclick: salirPractica }, "Salir de la práctica") : null),
             el("div", { class: "tx-barra" },
                 el("p", { id: "tx-estado", class: "text-sm", role: "status", texto: "Leyendo los tableros…" }),
                 el("div", { class: "tx-controles", role: "toolbar", "aria-label": "Qué mostrar" },
@@ -300,6 +314,7 @@
                         el("option", { value: "todos", texto: "Todos los tableros" }), el("option", { value: "avisos", texto: "Solo los que tienen un aviso" }))),
                     el("label", { class: "tx-casilla" }, el("input", { type: "checkbox", id: "tx-grandes", class: "w-4 h-4", onchange: () => { guardarPref({ grandes: $("tx-grandes").checked }); pintar(); } }), " Tableros grandes"),
                     el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", onclick: () => cargar() }, el("span", { "aria-hidden": "true", texto: "🔄 " }), "Leer ahora"),
+                    ctx.principal ? el("button", { type: "button", id: "tx-practicar", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "practicar", onclick: () => empezarPractica() }, el("span", { "aria-hidden": "true", texto: "🎓 " }), "Practicar con tableros simulados") : null,
                     el("button", { type: "button", id: "tx-proyector", class: "cam-btn cam-btn-claro cam-btn-chico", "aria-pressed": "false", onclick: alternarProyector }, el("span", { "aria-hidden": "true", texto: "📺 " }), "Pantalla grande"),
                     el("button", { type: "button", id: "tx-informe", class: "cam-btn cam-btn-claro cam-btn-chico", onclick: informe }, el("span", { "aria-hidden": "true", texto: "📄 " }), "Informe de la transmisión (PDF)"))),
             el("div", { id: "tx-proyector-cabeza", class: "tx-proyector-cabeza", hidden: true },
@@ -332,10 +347,14 @@
     async function cargar() {
         if (!ctx) return datos;
         if (pidiendo) return pidiendo;
+        if (practica) return Promise.resolve(leerPractica());
         pidiendo = (async () => {
             try {
                 const d = await llamar("leer");
                 if (!d || !Array.isArray(d.categorias)) throw new Error("la respuesta no trae los tableros");
+                // Un QR de práctica: la función no da nada del torneo; los tableros los juega esta pantalla.
+                if (d.practica) { if (!practica) empezarPractica(d.nombre); return datos; }
+                if (practica) return datos;   // empezó la práctica mientras se leía
                 // La organización ve solo los torneos del evento que eligió (ver «Cada evento de la Mesa, por separado»).
                 if (ctx.dentro) d.categorias = d.categorias.filter((c) => ctx.dentro(c.tnr));
                 datos = d;
@@ -355,6 +374,40 @@
             return datos;
         })();
         return pidiendo;
+    }
+
+    // ---------------------------------------------------------------- la práctica: tableros simulados
+    function leerPractica() {
+        const nombre = (datos && datos.nombre) || practica.nombre || "";
+        datos = Object.assign(Practica().datos(practica.inicio, Date.now(), practica.cambios), { nombre });
+        leidaMs = Date.now();
+        llenarCategorias();
+        pintar();
+        return datos;
+    }
+    function empezarPractica(nombre) {
+        if (!Practica()) { avisar("No se pudo abrir la práctica en esta pantalla.", true); return; }
+        const reiniciar = !!practica;
+        practica = { inicio: Date.now(), cambios: new Map(), nombre: nombre || (practica && practica.nombre) || (datos && datos.nombre) || "" };
+        // Lo de la práctica no se mezcla con lo real: se empieza sin nada revisado ni avisado.
+        atendidas.clear(); avisados.clear(); vistos.clear(); primera = true; datos = null;
+        $("tx-practica").hidden = false;
+        if ($("tx-practicar")) $("tx-practicar").hidden = true;
+        document.title = "PRÁCTICA · " + document.title.replace(/^(\(\d+\) )?(PRÁCTICA · )?/, "");
+        leerPractica();
+        if (reiniciar) avisar("La práctica empezó de nuevo: los avisos vuelven a llegar de a uno.");
+    }
+    function salirPractica() {
+        practica = null;
+        atendidas.clear(); avisados.clear(); vistos.clear(); primera = true; datos = null;
+        $("tx-practica").hidden = true;
+        if ($("tx-practicar")) $("tx-practicar").hidden = false;
+        document.title = document.title.replace(/^(\(\d+\) )?PRÁCTICA · /, "");
+        $("tx-lista").replaceChildren();
+        $("tx-categorias").replaceChildren();
+        $("tx-estado").textContent = "Leyendo los tableros…";
+        if (ctx.contador) ctx.contador.hidden = true;
+        cargar();
     }
 
     function llenarCategorias() {
@@ -395,7 +448,7 @@
 
         const totalT = todo.reduce((s, g) => s + g.tableros.length, 0);
         const enVivo = todo.reduce((s, g) => s + g.tableros.filter((x) => x.t.partida && x.t.partida.live).length, 0);
-        $("tx-estado").textContent = totalT + " tableros en " + todo.length + " categorías · " + enVivo + " transmitiendo · leído a las " + horaS(leidaMs) + " · se actualiza cada 10 s" + (datos.nombre ? " · " + datos.nombre : "");
+        $("tx-estado").textContent = (practica ? "Práctica · " : "") + totalT + " tableros en " + todo.length + " categorías · " + enVivo + " transmitiendo · leído a las " + horaS(leidaMs) + " · se actualiza cada " + (practica ? Practica().PASO_MS / 1000 : LEER_MS / 1000) + " s" + (datos.nombre ? " · " + datos.nombre : "");
         $("tx-n").textContent = String(pend.length);
         $("tx-n").hidden = !pend.length;
         $("tx-n").setAttribute("data-urgente", urg ? "si" : "no");
@@ -487,6 +540,11 @@
     }
 
     async function atender(lista) {
+        if (practica) {
+            for (const x of lista) atendidas.set(x.clave, { quien: (datos && datos.nombre) || "tú", en: new Date().toISOString() });
+            pintar();
+            return;
+        }
         try {
             for (const x of lista) { await llamar("atender", { clave: x.clave }); atendidas.set(x.clave, { quien: (datos && datos.nombre) || "tú", en: new Date().toISOString() }); }
             pintar();
@@ -496,6 +554,7 @@
     // ---------------------------------------------------------------- el historial: la primera vez que se ve cada aviso
     // Cualquier pantalla abierta lo anota (la base se queda con la primera hora); cada clave se manda una sola vez.
     function registrar(lista) {
+        if (practica) return;   // la práctica no va al historial de la ronda
         const nuevos = lista.filter((y) => !registrados.has(y.x.clave));
         if (!nuevos.length) return;
         nuevos.forEach((y) => registrados.add(y.x.clave));
@@ -520,6 +579,16 @@
             onclick: () => avisarArbitro(c, t, x) }, el("span", { "aria-hidden": "true", texto: "📨 " }), ya ? "Avisar otra vez" : t.cr.arbitros.length > 1 ? "Avisar a sus " + t.cr.arbitros.length + " árbitros" : "Avisar a " + t.cr.arbitros[0]);
     }
     async function avisarArbitro(c, t, x) {
+        if (practica) {
+            // En la práctica no le llega a nadie; para ver cómo se ve, «lo lee» a los 20 s.
+            const a = t.cr.arbitros.join(", ");
+            avisados.set(x.clave, { en: new Date().toISOString(), por: (datos && datos.nombre) || "", a, leido: null });
+            const p = practica;
+            setTimeout(() => { const y = avisados.get(x.clave); if (practica === p && y && !y.leido) { y.leido = new Date().toISOString(); pintar(); } }, 20000);
+            avisar("En la práctica no le llega a nadie. En el evento, le llegaría a " + a + " en su tablet, con «Entendido», y aquí verías cuándo lo leyó (en la práctica, a los 20 s).");
+            pintar();
+            return;
+        }
         const texto = "tablero " + t.tablero + " (" + c.nombre + "): " + x.titulo + ". " + x.texto;
         try {
             const r = await llamar("avisar", { clave: x.clave, tnr: c.tnr, ronda: c.ronda, mesa: t.cr.mesa, texto });
@@ -549,6 +618,7 @@
 
     // ---------------------------------------------------------------- el informe de la transmisión (PDF)
     async function informe() {
+        if (practica) { avisar("En la práctica no hay informe. En el evento, este botón baja el PDF con cada aviso de la ronda: a qué hora salió, a quién se le avisó, si lo leyó y quién lo revisó."); return; }
         const b = $("tx-informe");
         b.disabled = true;
         try {
@@ -747,6 +817,13 @@
     }
 
     async function guardarCambio(c, t, mesa, intercambiar) {
+        if (practica) {
+            const texto = Practica().reasignar(practica.cambios, Date.now(), c.tnr, t.tablero, mesa, intercambiar);
+            dialogo.close();
+            avisar(texto + " (Práctica: solo en esta pantalla.)");
+            leerPractica();
+            return;
+        }
         try {
             const r = await llamar("reasignar", { tnr: c.tnr, ronda: c.ronda, tablero: t.tablero, mesa, intercambiar });
             dialogo.close();
@@ -762,13 +839,15 @@
             el("p", { class: "cam-herramientas-nota", texto: "Cada encargado entra con su QR, sin cuenta, a su propia pantalla: ve todos los tableros electrónicos en vivo (sin atraso) con sus avisos, puede marcarlos como revisados y cambiar los jugadores de un tablero. Lo que hace queda con su nombre. Es solo para el equipo de transmisión: no lo muestren a jugadores ni a entrenadores." }),
             el("form", { class: "cam-herramientas mt-2", onsubmit: crearEnlace },
                 el("label", { class: "cam-herramientas-campo" }, el("span", { texto: "Nombre del encargado" }), el("input", { id: "tx-enlace-nombre", class: "cam-select", maxlength: "80", required: true, autocomplete: "off" })),
+                el("label", { class: "tx-casilla" }, el("input", { type: "checkbox", id: "tx-enlace-practica", class: "w-4 h-4" }), " De práctica: tableros simulados, nunca el torneo real"),
                 el("button", { type: "submit", class: "cam-btn cam-btn-chico" }, "Crear su QR")),
+            el("p", { class: "cam-herramientas-nota", texto: "El QR de práctica se puede dar días antes del evento: quien lo abre ve tableros que se juegan solos y llegan a cada aviso, para aprender la pantalla. No ve ni cambia nada del torneo real. Dura 30 días." }),
             el("p", { id: "tx-enlaces-vacio", class: "cam-herramientas-nota", texto: "Todavía no hay encargados de transmisión." }),
             el("div", { id: "tx-enlaces", class: "cam-fp-enlaces" }));
         cargarEnlaces();
     }
     async function cargarEnlaces() {
-        const { data, error } = await raiz.sb.from("centroamericano_tx_enlaces").select("id, token, nombre, vence, revocada, creada, ultimo_uso").order("creada", { ascending: true }).range(0, 199);
+        const { data, error } = await raiz.sb.from("centroamericano_tx_enlaces").select("id, token, nombre, vence, revocada, creada, ultimo_uso, practica").order("creada", { ascending: true }).range(0, 199);
         if (error || !$("tx-enlaces")) return;
         const base = location.origin + location.pathname.replace(/[^/]*$/, "") + "centroamericano-transmision.html#";
         const vivos = (data || []).filter((x) => !x.revocada);
@@ -777,23 +856,25 @@
             const url = base + x.token;
             return el("article", { class: "cam-fp-enlace", "data-id": x.id },
                 el("div", {},
-                    el("p", { class: "font-bold", texto: x.nombre }),
-                    el("p", { class: "cam-fp-detalle", texto: x.ultimo_uso ? "Entró por última vez a las " + raiz.HoraCR.hora(x.ultimo_uso) : "Todavía no ha entrado" }),
+                    el("p", { class: "font-bold" }, x.nombre, x.practica ? el("span", { "data-practica": "si", texto: " · Práctica" }) : null),
+                    el("p", { class: "cam-fp-detalle", texto: (x.practica ? "Solo tableros simulados · " : "") + (x.ultimo_uso ? "Entró por última vez a las " + raiz.HoraCR.hora(x.ultimo_uso) : "Todavía no ha entrado") }),
                     el("div", { class: "cam-fp-acciones mt-1" },
                         el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", onclick: () => { navigator.clipboard.writeText(url).then(() => avisar("Enlace de " + x.nombre + " copiado.")).catch(() => avisar(url)); } }, "Copiar el enlace"),
-                        el("a", { class: "cam-btn cam-btn-claro cam-btn-chico", href: "https://wa.me/?text=" + encodeURIComponent("Tu pantalla de transmisión" + (eventoTx() ? " de " + eventoTx() : "") + " (no la compartas): " + url), target: "_blank", rel: "noopener" }, "Mandar por WhatsApp"),
+                        el("a", { class: "cam-btn cam-btn-claro cam-btn-chico", href: "https://wa.me/?text=" + encodeURIComponent((x.practica ? "Tu pantalla de PRÁCTICA de transmisión, con tableros simulados para aprender los avisos antes del evento" : "Tu pantalla de transmisión" + (eventoTx() ? " de " + eventoTx() : "")) + " (no la compartas): " + url), target: "_blank", rel: "noopener" }, "Mandar por WhatsApp"),
                         el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "apagar", onclick: () => apagarEnlace(x) }, "Apagar"))),
-                raiz.QrSvg ? raiz.QrSvg.dibujar(url, "QR de transmisión de " + x.nombre, { marca: true }) : null);
+                raiz.QrSvg ? raiz.QrSvg.dibujar(url, (x.practica ? "QR de práctica de transmisión de " : "QR de transmisión de ") + x.nombre, { marca: true }) : null);
         }));
     }
     async function crearEnlace(e) {
         e.preventDefault();
         const nombre = $("tx-enlace-nombre").value.trim();
         if (!nombre) return;
-        const { error } = await raiz.sb.from("centroamericano_tx_enlaces").insert({ nombre, vence: new Date(Date.now() + VENCE_DIAS * 864e5).toISOString() });
+        const deP = $("tx-enlace-practica").checked;
+        const { error } = await raiz.sb.from("centroamericano_tx_enlaces").insert({ nombre, practica: deP, vence: new Date(Date.now() + (deP ? VENCE_PRACTICA_DIAS : VENCE_DIAS) * 864e5).toISOString() });
         if (error) { avisar("No se pudo crear: " + error.message, true); return; }
         $("tx-enlace-nombre").value = "";
-        avisar("Listo: el QR de " + nombre + " está abajo. Con él entra a su pantalla de transmisión, sin cuenta.");
+        $("tx-enlace-practica").checked = false;
+        avisar(deP ? "Listo: el QR de práctica de " + nombre + " está abajo. Con él practica con tableros simulados, sin cuenta y sin ver el torneo real." : "Listo: el QR de " + nombre + " está abajo. Con él entra a su pantalla de transmisión, sin cuenta.");
         await cargarEnlaces();
     }
     async function apagarEnlace(x) {
@@ -813,7 +894,7 @@
         let ultima = Date.now();
         setInterval(() => {
             if (ctx.parado || document.hidden || (ctx.visible && !ctx.visible())) return;
-            if (Date.now() - ultima >= LEER_MS) { ultima = Date.now(); cargar(); }
+            if (Date.now() - ultima >= (practica ? Practica().PASO_MS : LEER_MS)) { ultima = Date.now(); cargar(); }
             else if (datos) latir();
         }, 1000);
     }
