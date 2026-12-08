@@ -9,7 +9,10 @@
  *   - el mapa: las 58 habitaciones de los dos pisos, cada una con su cuenta de
  *     la noche elegida (la de más gente al abrir) y su estado (vacía, con
  *     gente, llena, sobrecupo, no se presta), la ✓ si todas están confirmadas y
- *     los ascensores;
+ *     los ascensores frente al vestíbulo entre la 409 y la 410 y entre la 311
+ *     y la 312 (al salir de ellos no hay ninguna habitación de frente) y la
+ *     salida de emergencia
+ *     por las gradas frente a la 414 y la 415;
  *   - cambiar de noche cambia la cuenta;
  *   - abrir una habitación (clic o teclado): quién está, solo se ofrece a quien
  *     cabe todas sus noches, «Asignar aquí» manda la persona correcta;
@@ -122,6 +125,20 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     cierto("cada habitación dice su estado al lector de pantalla", /Habitación 315: 2 de 2 esta noche, mixta, con asignaciones sin confirmar/.test(await p.locator('[data-cuarto="315"]').getAttribute("aria-label")),
       await p.locator('[data-cuarto="315"]').getAttribute("aria-label"));
     cierto("los ascensores, en los dos pisos", (await p.locator("#mapas svg text", { hasText: "ascensores" }).count()) === 2);
+    {
+      // Dónde quedan, medido en la pantalla: el centro de cada cosa entre los centros de dos habitaciones.
+      const centro = async (loc) => { const b = await loc.boundingBox(); return b.x + b.width / 2; };
+      const cuarto = (n) => centro(p.locator('[data-cuarto="' + n + '"] polygon'));
+      const piso4 = p.locator("#mapas svg").nth(1);
+      const asc = await centro(piso4.locator("text", { hasText: "ascensores" }));
+      cierto("los ascensores, frente al vestíbulo entre la 409 y la 410 (no al centro)", asc > await cuarto("408") && asc < await cuarto("411"), asc);
+      const sal = await centro(piso4.locator("text", { hasText: "salida de emergencia" }));
+      cierto("la salida de emergencia, frente a la 414 y la 415", sal > await cuarto("413") && sal < await cuarto("416"), sal);
+      cierto("la salida de emergencia, solo en el 4.º piso (en el 3.º no se ha visto)", (await p.locator("#mapas svg text", { hasText: "salida de emergencia" }).count()) === 1);
+      const piso3 = p.locator("#mapas svg").nth(0);
+      const asc3 = await centro(piso3.locator("text", { hasText: "ascensores" }));
+      cierto("en el 3.er piso, los ascensores entre la 311 y la 312", asc3 > await cuarto("310") && asc3 < await cuarto("313"), asc3);
+    }
 
     // Otra noche: el 29 la 315 tiene solo a Beto.
     await p.click('[data-noche="2026-12-29"]');

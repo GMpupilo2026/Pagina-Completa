@@ -3873,9 +3873,22 @@ mapa sale de ahí.
   reservados: no se copian, se usaron para medir). **Los números no salen en
   los planos**: el orden se dedujo cruzando el Excel con las láminas (de
   norte a sur, 8 dormitorios de atletas, 2 suites, 10 VIP, 2 suites y 8 VIP,
-  igual que la secuencia del Excel) y falta confirmar en el sitio desde qué
-  extremo empieza. Los ascensores van al centro del arco: lo pidió así el
-  dueño, sin plano que lo diga (los agregaron después de 2010).
+  igual que la secuencia del Excel). Al principio los ascensores iban al
+  centro del arco, por suposición (los agregaron después de 2010).
+- **Lo que se vio en el sitio (8/12/2026).** El dueño filmó y fotografió los
+  dos pisos y el lobby. Los ascensores son dos, frente a frente, con un paso
+  entre ellos que lleva al pasillo; al salir **no hay ninguna habitación de
+  frente** (en el 3.er piso, una puerta de servicio sin número). En el 3.er
+  piso, a la izquierda queda la **311** y a la derecha la **312**; en el 4.º,
+  la primera puerta a la derecha es la **410** y siguen 411, 412… Saliendo de
+  cara a la fachada, la derecha es el sur: el orden de norte a sur del Excel
+  se confirma. **Frente a la 414 y la 415**, del lado de la gradería, están
+  las puertas de la **salida de emergencia por las gradas**. El mapa pone el
+  paso de los ascensores entre la 311 y la 312 y entre la 409 y la 410
+  (`VESTIBULO` en `js/metropolitano-albergue.js`), y la salida frente a la 414
+  y la 415 (`SALIDA`). **En el 3.er piso la salida no se dibuja** hasta que se
+  vea dónde queda: no se pone por analogía. Los números de las habitaciones
+  no cambiaron, así que la base no se tocó.
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo

@@ -196,6 +196,14 @@
     if (texto != null) e.textContent = texto;
     return e;
   }
+  // Después de qué habitación queda el vestíbulo de los ascensores, y cuánto
+  // ocupa del arco (en m², como las habitaciones).
+  const VESTIBULO = { 3: "311", 4: "409" };
+  // Después de qué habitación quedan, del lado de la gradería, las puertas de la
+  // salida de emergencia por las gradas. Solo donde se vio: en el 4.º piso,
+  // frente a la 414 y la 415; en el 3.er piso falta confirmarla.
+  const SALIDA = { 4: "414" };
+  const PESO_VESTIBULO = 30;
   const PESO = (c) => { const a = String(c.area || "").split("-").map(Number).filter((x) => x > 0); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 25; };
 
   function mapaPiso(piso) {
@@ -211,9 +219,16 @@
     // Escaleras de las puntas y el pasillo.
     [[A1, A1 + ESC], [A2 - ESC, A2]].forEach(([b1, b2]) => svg.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, b1, b2), fill: "#eeeeee", stroke: "#888888", "stroke-width": 3 })));
     svg.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR - PAS, RR - GROSOR, A1, A2), fill: "#f4f4f4", stroke: "#999999", "stroke-width": 2 }));
-    const total = lista.reduce((a, c) => a + PESO(c), 0);
+    // Al salir de los ascensores no hay ninguna habitación de frente: un vestíbulo
+    // que da al pasillo, y la numeración sigue a los dos lados (lo vio el dueño el
+    // 8/12/2026: en el 3.er piso la 311 a la izquierda y la 312 a la derecha; en
+    // el 4.º, la 410 a la derecha).
+    const tras = VESTIBULO[piso];
+    const total = lista.reduce((a, c) => a + PESO(c), 0) + (tras ? PESO_VESTIBULO : 0);
     const util = (A2 - A1) - 2 * ESC;
     let a = A1 + ESC;
+    let aVest = (A1 + A2) / 2;
+    let aSalida = null;
     lista.forEach((c) => {
       const g = util * PESO(c) / total;
       const n = ocupadasLaNoche(c.numero, noche);
@@ -238,18 +253,42 @@
       grupo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
       svg.append(grupo);
       a += g;
+      if (c.numero === SALIDA[piso]) aSalida = a;
+      if (c.numero === tras) {
+        const gv = util * PESO_VESTIBULO / total;
+        svg.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + gv), fill: "#f4f4f4", stroke: "#999999", "stroke-width": 2 }));
+        aVest = a + gv / 2;
+        a += gv;
+      }
     });
-    // Los ascensores, al centro del arco, del lado de la gradería.
+    // Los ascensores, del lado de la gradería, frente al vestíbulo.
+    const ra = aVest * Math.PI / 180, rAsc = RR - GROSOR - PAS - 75;
+    const ax = cx + rAsc * Math.cos(ra), ayc = cy + rAsc * Math.sin(ra);
+    // Como en las fotos del lobby: dos ascensores frente a frente y, entre ellos,
+    // el paso que lleva al pasillo.
+    const giro = "rotate(" + (aVest + 90).toFixed(1) + " " + ax.toFixed(1) + " " + ayc.toFixed(1) + ")";
+    const enAsc = (dx, dy) => ({ x: (ax + dx).toFixed(1), y: (ayc + dy).toFixed(1) });
+    svg.append(nodo("rect", Object.assign(enAsc(-40, -75), { width: 80, height: 120, fill: "#f4f4f4", stroke: "#999999", "stroke-width": 2, transform: giro })));
+    [-150, 45].forEach((dx) => {
+      svg.append(nodo("rect", Object.assign(enAsc(dx, -40), { width: 105, height: 80, fill: "#fff1d6", stroke: "#7a3e00", "stroke-width": 5, transform: giro })));
+      svg.append(nodo("text", Object.assign(enAsc(dx + 52, 0), { "font-size": 30, "font-weight": 700, fill: "#7a3e00", "text-anchor": "middle", "dominant-baseline": "middle", transform: giro }), "▲▼"));
+    });
+    svg.append(nodo("text", Object.assign(enAsc(0, 75), { "font-size": 30, "font-weight": 700, fill: "#7a3e00", "text-anchor": "middle", "dominant-baseline": "middle", transform: giro }), "ascensores"));
+    if (aSalida != null) {
+      const rs = aSalida * Math.PI / 180, rS = RR - GROSOR - PAS - 45;
+      const sx = cx + rS * Math.cos(rs), sy = cy + rS * Math.sin(rs);
+      const giroS = "rotate(" + (aSalida + 90).toFixed(1) + " " + sx.toFixed(1) + " " + sy.toFixed(1) + ")";
+      svg.append(nodo("rect", { x: (sx - 190).toFixed(1), y: (sy - 30).toFixed(1), width: 380, height: 60, fill: "#e3f4e6", stroke: "#1b5e20", "stroke-width": 4, transform: giroS }));
+      svg.append(nodo("text", { x: sx.toFixed(1), y: sy.toFixed(1), "font-size": 28, "font-weight": 700, fill: "#1b5e20", "text-anchor": "middle", "dominant-baseline": "middle", transform: giroS }, "salida de emergencia"));
+    }
     const ay = 110 + GROSOR + PAS;
-    svg.append(nodo("rect", { x: cx - 200, y: ay + 18, width: 400, height: 132, fill: "#fff1d6", stroke: "#7a3e00", "stroke-width": 5 }));
-    svg.append(nodo("text", { x: cx, y: ay + 100, "font-size": 34, "font-weight": 700, fill: "#7a3e00", "text-anchor": "middle" }, "▲▼ ascensores"));
     // NORTE y SUR, más allá de cada punta del arco.
     [[A1 - 4, "NORTE"], [A2 + 4, "SUR"]].forEach(([ang, t]) => {
       const r = ang * Math.PI / 180;
       svg.append(nodo("text", { x: (cx + (RR - GROSOR / 2) * Math.cos(r)).toFixed(1), y: (cy + (RR - GROSOR / 2) * Math.sin(r)).toFixed(1), "font-size": 46, "font-weight": 700, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" }, t));
     });
     svg.append(nodo("text", { x: 150, y: 215, "font-size": 34, fill: "#333333" }, "▲ arriba, la fachada este"));
-    svg.append(nodo("text", { x: cx, y: ay + 210, "font-size": 34, fill: "#333333", "text-anchor": "middle" }, "▼ gradería y cancha"));
+    svg.append(nodo("text", { x: cx, y: ay + 250, "font-size": 34, fill: "#333333", "text-anchor": "middle" }, "▼ gradería y cancha"));
     return svg;
   }
 
