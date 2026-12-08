@@ -597,9 +597,31 @@ async function pruebaSala(browser) {
   cierto("una pieza mal puesta: al rato se avisa qué tablero y qué casillas no cuadran",
     /^Atención: Tablero 10001 \(Sub-12, mesa 1\): hace \d+ s que no coincide con ninguna jugada\. d4: en el tablero un caballo blanco, en la partida nada; b1: en el tablero nada, en la partida un caballo blanco\. ¿Una pieza mal puesta o una jugada ilegal\?$/.test(trabada), trabada);
   igual("y suena (una vez por aviso nuevo)", await p.evaluate(() => window.__sonidosDirecto), 2);
+
+  // Lo que tiene encima ahora: el ratón sobre el número muestra las piezas de
+  // verdad (el caballo en d4), no la partida anotada (el caballo en b1).
+  const vista = () => p.evaluate(() => {
+    const v = document.getElementById("directo-vista");
+    const hay = (c) => !!(v && v.querySelector(".cine-sq[data-square='" + c + "'] span"));
+    return [!!v && v.checkVisibility(), v ? v.querySelector("p").textContent : "", v ? v.querySelectorAll(".cine-sq").length : 0, hay("d4"), hay("b1"), hay("e4"), hay("e2"),
+      document.querySelector("#directo-tableros tr:nth-child(1) th button").getAttribute("aria-expanded")];
+  });
+  await p.hover("#directo-tableros tr:nth-child(1) th button");
+  igual("el ratón sobre el número del tablero muestra lo que tiene encima ahora (el caballo en d4, b1 vacía)", await vista(),
+    [true, "Tablero 10001, ahora", 64, true, false, true, false, "true"]);
+  cierto("y en palabras, para el lector de pantalla", /caballo en d4/.test(await p.textContent("#directo-vista .sr-only")), await p.textContent("#directo-vista .sr-only"));
+
   await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"); });
   await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /no coincide/.test(x.textContent)), null, { timeout: 15000 });
   cierto("al volver la pieza a su casilla, el aviso se va solo", true);
+  await p.waitForFunction(() => !!document.querySelector("#directo-vista .cine-sq[data-square='b1'] span"), null, { timeout: 15000 });
+  igual("con la vista abierta, la pieza que vuelve a b1 se ve en el momento", (await vista()).slice(3, 5), [false, true]);
+  await p.mouse.move(0, 0);
+  igual("al sacar el ratón se cierra", [(await vista())[0], (await vista())[7]], [false, "false"]);
+  await p.focus("#directo-tableros tr:nth-child(1) th button");
+  igual("con Tab también se abre", (await vista())[0], true);
+  await p.keyboard.press("Escape");
+  igual("y Escape la cierra", (await vista())[0], false);
 
   // La bandera de las negras del 10002 (las blancas jugaron 1. e4 a la izquierda).
   await p.evaluate(() => { window.__tabs[1].reloj.bandera = "derecha"; });

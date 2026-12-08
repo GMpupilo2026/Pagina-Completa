@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261208180458
+# al-dia-con: 20261208180731
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -913,6 +913,7 @@ columna  centroamericano_fp_enlaces.creada  timestamp with time zone
 columna  centroamericano_fp_enlaces.creada_por  uuid
 columna  centroamericano_fp_enlaces.id  uuid
 columna  centroamericano_fp_enlaces.nombre  text
+columna  centroamericano_fp_enlaces.practica  boolean
 columna  centroamericano_fp_enlaces.revocada  boolean
 columna  centroamericano_fp_enlaces.token  text
 columna  centroamericano_fp_enlaces.ultimo_uso  timestamp with time zone
@@ -1172,6 +1173,7 @@ columna  centroamericano_tx_enlaces.creada  timestamp with time zone
 columna  centroamericano_tx_enlaces.creada_por  uuid
 columna  centroamericano_tx_enlaces.id  uuid
 columna  centroamericano_tx_enlaces.nombre  text
+columna  centroamericano_tx_enlaces.practica  boolean
 columna  centroamericano_tx_enlaces.revocada  boolean
 columna  centroamericano_tx_enlaces.token  text
 columna  centroamericano_tx_enlaces.ultimo_uso  timestamp with time zone

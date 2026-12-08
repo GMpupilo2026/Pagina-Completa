@@ -63,7 +63,7 @@ ok(/!t\.prueba && !t\.archivado/.test(txFn) && /conTableros\.filter\(\(t\) => en
 const migFp = fs.readdirSync(path.join(RAIZ, "supabase/migraciones")).filter((f) => f.endsWith("_fair_play_rondas_por_evento.sql"));
 ok(migFp.length === 1 && /case when c\.de_pareo then c\.r else max\(c\.r\) over \(partition by c\.prueba, c\.evento\) end/.test(leer("supabase/migraciones/" + migFp[0])), "la ronda de Fair Play es la de cada evento, y la de cada torneo de Pareo");
 const tx = leer("js/centroamericano-transmision.js");
-ok(!/2026-11-10T05:59:59Z/.test(tx) && /VENCE_DIAS \* 864e5/.test(tx), "el QR del encargado de transmisión no nace vencido (10 días desde hoy)");
+ok(!/2026-11-10T05:59:59Z/.test(tx) && /const VENCE_DIAS = 10;/.test(tx) && /\(deP \? VENCE_PRACTICA_DIAS : VENCE_DIAS\) \* 864e5/.test(tx), "el QR del encargado de transmisión no nace vencido (10 días desde hoy; el de práctica, 30)");
 
 console.log("El Pareo del principal:");
 const pagina = require("./lib/pareo-pagina-fuente").leer();   // js/pareo/pagina.js y sus partes

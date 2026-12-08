@@ -254,6 +254,7 @@
         alDia(t);
         if (!r.error) t.juego.partida.tablero(r.casillas);
         despues(t);
+        refrescarVista(t);
     }
 
     async function leerUno(p, t, n) {
@@ -262,6 +263,7 @@
         if (c.error) { t.fallas += 1; pintarFila(t); return; }
         t.fallas = 0;
         registrar(t, c.eventos);
+        if (c.eventos.some((e) => e.tipo === "pieza")) refrescarVista(t);
         if (identificar && c.eventos.some((e) => e.tipo === "pieza")) marcarFila(t);
         const partida = t.juego.partida;
         partida.memoria(c.eventos);
@@ -704,6 +706,62 @@
         d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa.";
     }
 
+    // ------------------------------------------------------------ lo que tiene encima ahora
+
+    // Al pasar el ratón por el número de un tablero (o llegar con Tab) se ve
+    // lo que tiene encima en este momento: las piezas de verdad (t.fisico), no
+    // la partida anotada, para ver de una mirada una pieza que falta o quedó
+    // mal puesta. Con el tablero dado vuelta (las blancas del lado del
+    // conector) se muestra desde las blancas, como la partida.
+    let vista = null, vistaDe = null;
+    function casillasVista(t) {
+        const cas = t.fisico || t.casillas;
+        if (!cas || cas.length !== 64) return null;
+        const girado = t.juego && t.juego.partida.rotado() === true;
+        return girado ? cas.slice().reverse() : cas;
+    }
+    function crearVista() {
+        vista = document.createElement("div");
+        vista.id = "directo-vista";
+        vista.setAttribute("role", "tooltip");
+        vista.className = "fixed z-50 w-52 p-2 rounded-xl shadow-lg bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-sm text-brand-800 dark:text-brand-100";
+        vista.hidden = true;
+        vista.innerHTML = "<p class='font-semibold mb-1'></p><div class='cine-tablero cine-tablero-mini'></div><p class='sr-only'></p>";
+        document.body.append(vista);
+    }
+    function pintarVista() {
+        const t = vistaDe;
+        if (!vista || !t) return;
+        const cas = casillasVista(t);
+        const [titulo, tab, desc] = vista.children;
+        titulo.textContent = "Tablero " + t.dir + (cas ? ", ahora" : ": todavía sin leer");
+        tab.hidden = !cas;
+        if (!cas) { desc.textContent = ""; tab.dataset.fen = ""; return; }
+        const fen = DgtLector.colocacion(cas) + " w - - 0 1";
+        desc.textContent = TableroFen.describir(fen);
+        if (tab.dataset.fen !== fen) { tab.dataset.fen = fen; TableroFen.dibujar(tab, fen, null, { miniatura: true }); }
+    }
+    function mostrarVista(t, boton) {
+        if (!vista) crearVista();
+        if (vistaDe && vistaDe.boton && vistaDe.boton !== boton) vistaDe.boton.setAttribute("aria-expanded", "false");
+        vistaDe = t;
+        t.boton = boton;
+        boton.setAttribute("aria-expanded", "true");
+        vista.hidden = false;
+        pintarVista();
+        // Al lado del número; si no cabe abajo, arriba.
+        const r = boton.getBoundingClientRect(), h = vista.offsetHeight, w = vista.offsetWidth;
+        vista.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+        vista.style.top = (r.bottom + 6 + h <= window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + "px";
+    }
+    function ocultarVista() {
+        if (vistaDe && vistaDe.boton) vistaDe.boton.setAttribute("aria-expanded", "false");
+        vistaDe = null;
+        if (vista) vista.hidden = true;
+    }
+    // Se mueve una pieza con la vista abierta: se ve en el momento.
+    function refrescarVista(t) { if (vistaDe === t) pintarVista(); }
+
     // ------------------------------------------------------------ ¿cuál es este tablero?
 
     // Un rey en la casilla elegida (e4 por omisión) dice qué tablero es, sin
@@ -896,6 +954,7 @@
     function pintarTableros() {
         const tb = $("directo-tableros");
         const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.foco : null;
+        ocultarVista();   // su botón se va con la tabla; si tenía el foco, lo vuelve a abrir abajo
         tb.textContent = "";
         for (const t of [...tableros.values()].sort((a, b) => a.dir - b.dir)) {
             const tr = document.createElement("tr");
@@ -904,7 +963,22 @@
             const th = document.createElement("th");
             th.scope = "row";
             th.className = "py-1 pr-3 font-mono font-semibold";
-            th.textContent = String(t.dir);
+            const num = document.createElement("button");
+            num.type = "button";
+            num.className = "underline decoration-dotted underline-offset-4 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+            num.textContent = String(t.dir);
+            num.title = "Ver lo que tiene encima ahora";
+            num.setAttribute("aria-label", "Tablero " + t.dir + ": ver lo que tiene encima ahora");
+            num.setAttribute("aria-expanded", "false");
+            num.setAttribute("aria-describedby", "directo-vista");
+            num.dataset.foco = "num-" + t.dir;
+            num.addEventListener("mouseenter", () => mostrarVista(t, num));
+            num.addEventListener("focus", () => mostrarVista(t, num));
+            num.addEventListener("click", () => (vistaDe === t ? ocultarVista() : mostrarVista(t, num)));
+            num.addEventListener("mouseleave", () => { if (document.activeElement !== num) ocultarVista(); });
+            num.addEventListener("blur", ocultarVista);
+            num.addEventListener("keydown", (ev) => { if (ev.key === "Escape") ocultarVista(); });
+            th.append(num);
             tr.append(th);
             const a = asignacion(t.dir);
 
