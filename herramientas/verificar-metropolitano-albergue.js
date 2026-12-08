@@ -29,6 +29,18 @@
  *   - las colchonetas fuera de las habitaciones: el espacio sale con su cuenta,
  *     se ofrece al asignar, se crea con su nombre y capacidad, se abre como una
  *     habitación y, vacío, se quita;
+ *   - el sexo de los acompañantes: deducido del parentesco («Esposo» →
+ *     hombre) y corregible a mano (metropolitano_albergue_sexo_poner);
+ *   - una habitación reservada (para la organización): no cuenta en las camas,
+ *     sale «reservada» en el mapa, no ofrece asignar a nadie, y se reserva o
+ *     se quita la reserva con metropolitano_albergue_reservar;
+ *   - la propuesta automática: titulados solos en las de 2 camas, parejas en
+ *     las king (saltándose la reservada), cada inscripción en su habitación
+ *     mientras haya vacías (la más pequeña), y ya sin vacías, mujeres con
+ *     mujeres de la misma composición y delegación; un menor nunca con
+ *     adultos de otra inscripción (queda sin lugar); avisa a quién le falta el
+ *     sexo; «Aplicar» pregunta y manda todo en una sola llamada
+ *     (metropolitano_albergue_asignar_varios); «Descartar» la quita;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -102,6 +114,9 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_crear", (r) => { llamadas.push(["crear", JSON.parse(r.request().postData())]); json(r, "C2"); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_cama", (r) => { llamadas.push(["cama", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.route("**/rest/v1/rpc/metropolitano_albergue_espacio_quitar", (r) => { llamadas.push(["quitar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_asignar_varios", (r) => { const b = JSON.parse(r.request().postData()); llamadas.push(["varios", b]); json(r, { ok: true, asignadas: b.p_lista.length }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_sexo_poner", (r) => { llamadas.push(["sexo", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
+    await p.route("**/rest/v1/rpc/metropolitano_albergue_reservar", (r) => { llamadas.push(["reservar", JSON.parse(r.request().postData())]); json(r, { ok: true }); });
     await p.goto(BASE + "/metropolitano-albergue.html");
     await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
     await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
@@ -175,8 +190,11 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     igual("la capacidad la guarda la base", llamadas.pop(), ["cuarto", { p_numero: "301", p_capacidad: 3, p_se_presta: true }]);
 
     // Por asignar: el filtro, la búsqueda y asignar con el acompañante.
+    await p.selectOption("#f-sexo", "m");
+    igual("el filtro «hombres» trae al acompañante (su sexo sale de «Esposo») y a Dani", (await p.locator("#pendientes li").allTextContents()).map((t) => t.split(" · ")[0]), ["Luis Mora", "Dani Solano"]);
+    cierto("dice que el sexo salió del parentesco", /hombre \(por el parentesco\)/.test(await p.locator('#pendientes li[data-persona="i1:1"]').textContent()));
     await p.selectOption("#f-sexo", "-");
-    igual("el filtro «sin dato» deja solo al acompañante", (await p.locator("#pendientes li").allTextContents()).map((t) => t.split(" · ")[0]), ["Luis Mora"]);
+    igual("con el sexo deducido, nadie queda «sin dato»", await p.locator("#pendientes li").allTextContents(), ["Nadie con ese filtro."]);
     await p.selectOption("#f-sexo", "");
     await p.fill("#buscar", "heredia");
     igual("la búsqueda por delegación encuentra a Ana y a Luis", await p.locator("#pendientes li").count(), 2);
@@ -273,6 +291,94 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.locator('[data-cuarto="402"] text').first().click();
     await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
     cierto("con capacidad 2 (1 abajo) y dos abajo, avisa que hay que cambiar a alguien", /Hay más personas de las que caben abajo/.test(await p.locator("#cuarto").textContent()));
+
+    // La reserva y la propuesta automática, con otras personas.
+    const pp = (o) => per(Object.assign({ desde: "2026-12-26", hasta: "2026-12-30", delegacion: "San José" }, o));
+    const g = (ins, num, o, acomp) => [pp(Object.assign({ inscripcion: ins, codigo: "MET-0" + num, nombre: "Titular " + ins }, o))]
+      .concat((acomp || []).map((a, k) => pp(Object.assign({ inscripcion: ins, persona: k + 1, codigo: "MET-0" + num, nombre: "Acomp " + ins + "-" + (k + 1), rol: "acompanante", acompanante_de: "Titular " + ins, sexo: null }, a))));
+    const CON_RESERVA = CUARTOS.map((c) => (c.numero === "321" ? Object.assign({}, c, { reservada_para: "Oscar <b>Angulo</b>, organizador" }) : c));
+    datos = { cuartos: CON_RESERVA, sueltas: [], personas: [].concat(
+      g("g1", 101, { sexo: "m", titulo: "GM" }),
+      g("g2", 102, { sexo: "f", titulo: "WIM" }),
+      g("g3", 103, { sexo: "m", titulo: "IM" }, [{ parentesco: "Esposa" }]),
+      g("g4", 104, { sexo: "m", nacimiento: "2014-04-04" }, [{ parentesco: "Mamá" }]),
+      g("g5", 105, { sexo: "f" }, [{ parentesco: "Amistad" }]),
+      g("g6", 106, { sexo: "m" }, [{ parentesco: "novia" }]),
+      g("g7", 107, { sexo: "f" }, [{ parentesco: "Esposo" }])) };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    igual("la reservada no cuenta en las camas (276 − 2)", await cifra("camas"), "274");
+    igual("la 321 sale reservada en el mapa", await nivel("321"), "reservada");
+    cierto("y lo dice escrito y al lector de pantalla", /reservada/.test(await p.locator('[data-cuarto="321"]').textContent()) && /Habitación 321: reservada para Oscar <b>Angulo<\/b>, organizador/.test(await p.locator('[data-cuarto="321"]').getAttribute("aria-label")));
+    await p.locator('[data-cuarto="321"] text').first().click();
+    await p.locator("#cuarto-reservada").waitFor({ timeout: 5000 });
+    cierto("abierta, dice para quién (como texto) y no ofrece asignar a nadie", /Reservada para Oscar <b>Angulo<\/b>, organizador/.test(await p.locator("#cuarto-reservada").textContent())
+      && (await p.locator("#cuarto-reservada b").count()) === 0 && (await p.locator("#cuarto-agregar").count()) === 0);
+    llamadas.length = 0;
+    await p.click("#cuarto button[data-quitar-reserva]");
+    await p.waitForFunction(() => /Se quitó la reserva de la 321/.test(document.getElementById("estado").textContent));
+    igual("«Quitar la reserva» la quita en la base", llamadas, [["reservar", { p_numero: "321", p_para: null }]]);
+    await p.locator('[data-cuarto="330"] text').first().click();
+    await p.locator("#cuarto-titulo", { hasText: "330" }).waitFor({ timeout: 5000 });
+    llamadas.length = 0;
+    await p.fill("#cuarto-reserva", "Árbitro principal");
+    await p.click("#cuarto button[type=submit]:has-text('Reservarla')");
+    await p.waitForFunction(() => /La 330 quedó reservada para Árbitro principal/.test(document.getElementById("estado").textContent));
+    igual("«Reservarla» la reserva con el nombre escrito", llamadas, [["reservar", { p_numero: "330", p_para: "Árbitro principal" }]]);
+    await p.click("#cuarto button:has-text('Cerrar')");
+    igual("en «Por asignar», la habitación reservada no se ofrece", await p.locator('#pendientes li[data-persona="g1:0"] select option[value="321"]').count(), 0);
+
+    // El sexo de los acompañantes.
+    igual("el de la mamá se deduce del parentesco", await p.locator('select[data-sexo="g4:1"] option').first().textContent(), "deducido: mujer (de «Mamá»)");
+    igual("«Amistad» no dice nada: sin dato", await p.locator('select[data-sexo="g5:1"] option').first().textContent(), "sin dato");
+    llamadas.length = 0;
+    await p.locator('select[data-sexo="g5:1"]').selectOption("m");
+    await p.waitForFunction(() => /Acomp g5-1 quedó como hombre/.test(document.getElementById("estado").textContent));
+    igual("corregirlo a mano lo guarda la base", llamadas, [["sexo", { p_inscripcion: "g5", p_persona: 1, p_sexo: "m" }]]);
+
+    // La propuesta, con todas las habitaciones vacías.
+    await p.click("#proponer");
+    await p.locator("#propuesta-lista").waitFor({ timeout: 5000 });
+    const enProp = async (num) => (await p.locator(`[data-propuesta-cuarto="${num}"]`).count()) ? await p.locator(`[data-propuesta-cuarto="${num}"]`).textContent() : "";
+    cierto("el GM que viene solo, en una de 2 camas (la 311)", /Titular g1 · MET-0101.*Titulado \(GM\) sin acompañantes/.test(await enProp("311")), await enProp("311"));
+    cierto("la WIM que viene sola, en la siguiente de 2 camas (la 314)", /Titular g2.*Titulado \(WIM\)/.test(await enProp("314")), await enProp("314"));
+    cierto("el IM con su esposa, en la primera king (la 309)", /Titular g3/.test(await enProp("309")) && /Acomp g3-1/.test(await enProp("309")) && /IM con su acompañante: la king/.test(await enProp("309")), await enProp("309"));
+    cierto("los novios, en la otra king (la 310)", /Titular g6/.test(await enProp("310")) && /Pareja: la king/.test(await enProp("310")), await enProp("310"));
+    cierto("los esposos, en la 322: se salta la 321 reservada", /Titular g7/.test(await enProp("322")) && (await enProp("321")) === "", [await enProp("321"), await enProp("322")]);
+    cierto("el niño con su mamá, en su propia habitación (la más pequeña: la 315)", /Titular g4/.test(await enProp("315")) && /Acomp g4-1/.test(await enProp("315")) && /Habitación propia para su inscripción/.test(await enProp("315")), await enProp("315"));
+    cierto("avisa a quién le falta el sexo", /Acomp g5-1/.test(await p.locator("#propuesta-sin-sexo").textContent()));
+    cierto("dice cuántas personas y que queda sin confirmar", /Propone lugar para 12 personas en 7 habitaciones/.test(await p.locator("#propuesta-resumen").textContent()) && /sin confirmar/.test(await p.locator("#propuesta-resumen").textContent()),
+      await p.locator("#propuesta-resumen").textContent());
+    await p.click("#propuesta-descartar");
+    cierto("«Descartar» la quita", !(await p.locator("#propuesta").isVisible()));
+
+    // Ya sin habitaciones vacías: comparten, con equidad, y el menor no va con adultos ajenos.
+    const DOS = CUARTOS.map((c) => Object.assign({}, c, { se_presta: c.numero === "301" || c.numero === "302" }));
+    datos = { cuartos: DOS, sueltas: [], personas: [].concat(
+      g("a", 201, { sexo: "f", preferencia: "individual" }, [{ parentesco: "madre" }]),
+      g("b", 202, { sexo: "f", preferencia: "compartida" }, [{ parentesco: "Hermana" }]),
+      g("c", 203, { sexo: "m", delegacion: "Heredia" }, [{ parentesco: "Padre", delegacion: "Heredia" }]),
+      g("d", 204, { sexo: "m", nacimiento: "2012-02-02", delegacion: "Cartago" })) };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click("#proponer");
+    await p.locator("#propuesta-lista").waitFor({ timeout: 5000 });
+    cierto("quien pidió «individual» tiene su habitación (la 301)", /Titular a · MET-0201.*Habitación propia/.test(await enProp("301")), await enProp("301"));
+    cierto("los dos hombres, la otra (la 302)", /Titular c/.test(await enProp("302")) && !/Titular b/.test(await enProp("302")), await enProp("302"));
+    cierto("las dos mujeres de «compartida» comparten con las otras dos (misma composición y delegación)", /Titular b.*Comparte con MET-0201 \(mujeres, misma composición, misma delegación\)/.test(await enProp("301")), await enProp("301"));
+    cierto("el menor que viene solo no va con adultos de otra inscripción: sin lugar", /Titular d · MET-0204 · menor de edad/.test(await p.locator("#propuesta-sin-lugar").textContent()));
+    llamadas.length = 0;
+    await p.click("#propuesta-aplicar");
+    await p.locator(".avisos-dialogo").waitFor({ state: "visible", timeout: 5000 });
+    cierto("antes de aplicar, avisa que queda sin confirmar", /Se asignan 6 personas como dice la propuesta, sin confirmar/.test(await p.locator(".avisos-dialogo").textContent()));
+    await p.click(".avisos-dialogo button:has-text('Asignar las 6')");
+    await p.waitForFunction(() => /Se asignaron 6 personas con la propuesta/.test(document.getElementById("estado").textContent));
+    igual("«Aplicar» manda todo en una sola llamada", llamadas, [["varios", { p_lista: [
+      { inscripcion: "a", persona: 0, cuarto: "301" }, { inscripcion: "a", persona: 1, cuarto: "301" },
+      { inscripcion: "c", persona: 0, cuarto: "302" }, { inscripcion: "c", persona: 1, cuarto: "302" },
+      { inscripcion: "b", persona: 0, cuarto: "301" }, { inscripcion: "b", persona: 1, cuarto: "301" }] }]]);
+    await p.locator("#propuesta").waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
+    cierto("aplicada, la propuesta se cierra", !(await p.locator("#propuesta").isVisible()));
 
     // Sin lugares suficientes: «Faltan lugares».
     datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { capacidad: c.numero === "301" ? 2 : 0, se_presta: c.numero === "301" })), personas: PERSONAS.map((x) => Object.assign({}, x, { cuarto: null, confirmada_en: null })), sueltas: [] };

@@ -28,6 +28,9 @@
   const $ = (id) => document.getElementById(id);
   const SVG = "http://www.w3.org/2000/svg";
   const R = window.MetropolitanoReglas;
+  const PR = window.MetropolitanoAlberguePropuesta;
+  // El sexo que vale: el puesto a mano, el de la inscripción o el deducido del parentesco.
+  const sexoEf = (p) => PR.sexoDe(p).sexo;
   // Las noches del préstamo: de la noche del 25/12 a la del 2/01 (se sale el 3).
   const NOCHES = ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"];
   const nocheCorta = (d) => window.HoraCR.fecha(d, { weekday: "short", day: "numeric", month: "short" });
@@ -38,6 +41,7 @@
   let cuartos = [], personas = [], sueltas = [];
   let noche = NOCHES[2];
   let abierto = null; // el número de la habitación abierta
+  let propuesta = null; // la última propuesta automática, sin aplicar
 
   const nochesDe = (p) => NOCHES.filter((n) => n >= p.desde && n < p.hasta);
   const duerme = (p, n) => n >= p.desde && n < p.hasta;
@@ -56,12 +60,14 @@
   const enCuarto = (num) => personas.filter((p) => p.cuarto === num);
   const ocupadasLaNoche = (num, n, sin) => enCuarto(num).filter((p) => duerme(p, n) && clave(p) !== sin).length;
   // ¿Cabe p en la habitación todas sus noches? (la base lo vuelve a contar)
+  // Una habitación reservada (para la organización) no se le asigna a nadie.
+  const disponible = (c) => c.se_presta && !c.reservada_para;
   function cabe(c, p) {
-    if (!c.se_presta) return false;
+    if (!disponible(c)) return false;
     return nochesDe(p).every((n) => ocupadasLaNoche(c.numero, n, clave(p)) < c.capacidad);
   }
   function sexoDelCuarto(num) {
-    const s = new Set(enCuarto(num).filter((p) => duerme(p, noche) && p.sexo).map((p) => p.sexo));
+    const s = new Set(enCuarto(num).filter((p) => duerme(p, noche) && sexoEf(p)).map(sexoEf));
     return s.size === 2 ? "mixta" : s.has("f") ? "mujeres" : s.has("m") ? "hombres" : "";
   }
   // Los espacios con colchonetas (tipo «colchonetas», número C1, C2…) se asignan como una habitación.
@@ -72,8 +78,8 @@
   const lugarLargo = (num) => (esZona(cuartoDe(num)) ? "colchonetas en «" + cuartoDe(num).nombre + "»" : "habitación " + num);
   const habitaciones = () => cuartos.filter((c) => !esZona(c));
   const zonas = () => cuartos.filter(esZona);
-  const camasTotal = () => habitaciones().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
-  const colchonetasTotal = () => zonas().filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
+  const camasTotal = () => habitaciones().filter(disponible).reduce((a, c) => a + c.capacidad, 0);
+  const colchonetasTotal = () => zonas().filter(disponible).reduce((a, c) => a + c.capacidad, 0);
   // Las camas «individuales» (las de 4, 6 y 12) son camarotes: la mitad de las
   // camas están arriba (lo dicen las fotos del 8/12/2026). Abajo, la mitad de la
   // capacidad redondeada hacia arriba; arriba, hacia abajo. Lo mismo cuenta la
@@ -102,6 +108,8 @@
     cuartos = (data && data.cuartos) || [];
     personas = (data && data.personas) || [];
     sueltas = (data && data.sueltas) || [];
+    // Una propuesta a la vista se vuelve a armar con lo nuevo (alguien se asignó, se corrigió un sexo…).
+    if (propuesta) propuesta = proponer();
     pintar();
     return "ok";
   }
@@ -130,7 +138,7 @@
 
   function pintar() {
     if (!NOCHES.includes(noche)) noche = NOCHES[0];
-    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarCuarto(); pintarPendientes(); pintarAsignadas();
+    pintarSueltas(); pintarCifras(); pintarNoches(); pintarMapas(); pintarEspacios(); pintarCuarto(); pintarPropuesta(); pintarPendientes(); pintarAsignadas();
   }
 
   function pintarSueltas() {
@@ -165,7 +173,8 @@
     const asignadas = personas.filter((p) => p.cuarto);
     const sinConf = asignadas.filter((p) => !p.confirmada_en);
     caja.append(
-      cifra("Camas en habitaciones", camas, habitaciones().filter((c) => c.se_presta).length + " habitaciones que se prestan", "", { cifra: "camas" }),
+      cifra("Camas en habitaciones", camas, habitaciones().filter(disponible).length + " habitaciones que se prestan"
+        + (habitaciones().some((c) => c.reservada_para) ? " (sin las " + habitaciones().filter((c) => c.reservada_para).length + " reservadas)" : ""), "", { cifra: "camas" }),
       cifra("Colchonetas", colch, zonas().length ? "En " + zonas().length + (zonas().length === 1 ? " espacio" : " espacios") + " fuera de las habitaciones" : "Todavía sin espacios", "", { cifra: "colchonetas" }),
       cifra("Personas que se hospedan", personas.length, maxN ? "La noche con más: " + maxN + " (" + nocheCorta(pico) + ")" : "Nadie todavía", "", { cifra: "personas" }),
       cifra("Por asignar", sinCuarto.length, sinCuarto.length ? "Sin habitación todavía" : "Todas tienen habitación", "", { cifra: "pendientes" }),
@@ -193,9 +202,10 @@
   // ---------------------------------------------------------------- el mapa (la geometría de mapa_albergue.py)
   // Colores claros: el texto oscuro (#1a1a1a) encima pasa de 10:1. El color nunca va solo:
   // cada habitación dice su cuenta escrita, y su aria-label lo dice todo.
-  const COLOR = { vacia: "#ffffff", parte: "#cfe8fb", llena: "#7cc0ee", sobre: "#f4a3a3", cerrada: "#d9d9d9" };
+  const COLOR = { vacia: "#ffffff", parte: "#cfe8fb", llena: "#7cc0ee", sobre: "#f4a3a3", cerrada: "#d9d9d9", reservada: "#fde7c8" };
   function nivel(c) {
     if (!c.se_presta) return "cerrada";
+    if (c.reservada_para) return "reservada";
     const n = ocupadasLaNoche(c.numero, noche);
     return n === 0 ? "vacia" : n > c.capacidad ? "sobre" : n === c.capacidad ? "llena" : "parte";
   }
@@ -229,7 +239,7 @@
     svg.append(nodo("rect", { x: 120, y: 30, width: 3060, height: 1000, fill: "#ffffff" }));
     svg.append(nodo("text", { x: 150, y: 100, "font-size": 60, "font-weight": 700, fill: "#1a1a1a" }, piso === 3 ? "3.er piso · +9,40 m" : "4.º piso · +13,30 m"));
     const enPiso = personas.filter((p) => p.cuarto && duerme(p, noche) && lista.some((c) => c.numero === p.cuarto)).length;
-    const capPiso = lista.filter((c) => c.se_presta).reduce((a, c) => a + c.capacidad, 0);
+    const capPiso = lista.filter(disponible).reduce((a, c) => a + c.capacidad, 0);
     svg.append(nodo("text", { x: 150, y: 160, "font-size": 40, fill: "#333333" }, enPiso + " de " + capPiso + " camas esta noche"));
     // Escaleras de las puntas y el pasillo.
     [[A1, A1 + ESC], [A2 - ESC, A2]].forEach(([b1, b2]) => svg.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, b1, b2), fill: "#eeeeee", stroke: "#888888", "stroke-width": 3 })));
@@ -251,13 +261,13 @@
       const todasConf = gente.length > 0 && gente.every((p) => p.confirmada_en);
       const sx = sexoDelCuarto(c.numero);
       const grupo = nodo("g", { role: "button", tabindex: "0", class: "albergue-cuarto", "data-cuarto": c.numero, "data-nivel": nivel(c), "aria-pressed": abierto === c.numero ? "true" : "false",
-        "aria-label": "Habitación " + c.numero + ": " + (c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta") });
+        "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta") });
       grupo.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + g), fill: COLOR[nivel(c)], stroke: abierto === c.numero ? "#b45309" : "#333333", "stroke-width": abierto === c.numero ? 12 : 3 }));
       const am = (a + g / 2) * Math.PI / 180;
       const ancho = RR * g * Math.PI / 180;
       const t1 = nodo("text", { x: (cx + (RR - GROSOR * 0.36) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.36) * Math.sin(am)).toFixed(1), "font-size": ancho > 80 ? 40 : 34, "font-weight": 700, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" }, c.numero);
       const t2 = nodo("text", { x: (cx + (RR - GROSOR * 0.72) * Math.cos(am)).toFixed(1), y: (cy + (RR - GROSOR * 0.72) * Math.sin(am)).toFixed(1), "font-size": 28, fill: "#1a1a1a", "text-anchor": "middle", "dominant-baseline": "middle" },
-        c.se_presta ? n + "/" + c.capacidad + (todasConf ? " ✓" : "") : "—");
+        c.reservada_para ? "reservada" : c.se_presta ? n + "/" + c.capacidad + (todasConf ? " ✓" : "") : "—");
       grupo.append(t1, t2);
       if (sx) {
         const t3 = nodo("text", { x: (cx + (RR + 40) * Math.cos(am)).toFixed(1), y: (cy + (RR + 40) * Math.sin(am)).toFixed(1), "font-size": 28, "font-weight": 700, fill: sx === "mixta" ? "#6b21a8" : sx === "mujeres" ? "#9d174d" : "#1e40af", "text-anchor": "middle", "dominant-baseline": "middle" }, sx === "mixta" ? "X" : sx === "mujeres" ? "M" : "H");
@@ -311,7 +321,7 @@
     const caja = $("mapas"); caja.textContent = "";
     [3, 4].forEach((p) => { const d = el("div", "rounded-xl overflow-hidden border border-brand-200 dark:border-brand-700"); d.append(mapaPiso(p)); caja.append(d); });
     const ley = $("leyenda"); ley.textContent = "";
-    [["vacia", "Vacía"], ["parte", "Con gente"], ["llena", "Llena"], ["sobre", "Sobrecupo (alguien cambió sus fechas)"], ["cerrada", "No se presta"]].forEach(([k, t]) => {
+    [["vacia", "Vacía"], ["parte", "Con gente"], ["llena", "Llena"], ["sobre", "Sobrecupo (alguien cambió sus fechas)"], ["cerrada", "No se presta"], ["reservada", "Reservada (organización)"]].forEach(([k, t]) => {
       const s = el("span", "inline-flex items-center gap-1");
       const m = el("span", "inline-block w-4 h-4 rounded border border-brand-700"); m.style.background = COLOR[k];
       s.append(m, document.createTextNode(t)); ley.append(s);
@@ -356,7 +366,7 @@
     const info = el("div", "flex-1 min-w-[14rem]");
     info.append(el("p", "font-semibold", p.nombre + " · " + p.codigo));
     info.append(el("p", "text-xs text-brand-600 dark:text-brand-300",
-      [rolTexto(p), sexoTexto(p.sexo), e != null ? (e < 18 ? "menor de edad (" + e + ")" : e + " años") : "", p.delegacion, "del " + diaCorto(p.desde) + " al " + diaCorto(p.hasta),
+      [rolTexto(p), sexoTexto(sexoEf(p)) + (PR.sexoDe(p).fuente === "parentesco" ? " (por el parentesco)" : ""), e != null ? (e < 18 ? "menor de edad (" + e + ")" : e + " años") : "", p.delegacion, "del " + diaCorto(p.desde) + " al " + diaCorto(p.hasta),
         p.pago_estado === "verificado" ? "" : "pago " + (p.pago_estado === "por_revisar" ? "por revisar" : p.pago_estado === "no_aplica" ? "no aplica" : p.pago_estado)].filter(Boolean).join(" · ")));
     li.append(info);
     if (extra) extra(li);
@@ -375,6 +385,11 @@
     caja.append(cab);
     caja.append(el("p", "text-sm mb-3", (zona ? "Fuera de las habitaciones (" + c.numero + ")" : (c.piso === 3 ? "3.er piso" : "4.º piso") + " · " + c.camas + (c.area ? " · " + c.area + " m²" : "")) + " · capacidad " + c.capacidad
       + (c.se_presta ? "" : " · no se presta") + " · la noche del " + nocheLarga(noche) + ": " + ocupadasLaNoche(c.numero, noche) + " de " + c.capacidad));
+    if (c.reservada_para) {
+      const pr = el("p", "text-sm font-semibold mb-3 text-amber-900 dark:text-amber-200", "Reservada para " + c.reservada_para + ": no se le asigna a nadie.");
+      pr.id = "cuarto-reservada";
+      caja.append(pr);
+    }
 
     // Capacidad y si se presta.
     const f = el("form", "flex flex-wrap items-end gap-3 mb-3");
@@ -384,6 +399,21 @@
     const lp = el("label", "flex items-center gap-2 text-sm"); const pr = el("input"); pr.type = "checkbox"; pr.checked = c.se_presta; pr.id = "cuarto-presta"; lp.append(pr, document.createTextNode("Se presta"));
     const g = el("button", BOTON, zona ? "Guardar el espacio" : "Guardar la habitación"); g.type = "submit";
     f.append(lc, lp, g);
+    // Reservarla para alguien que no está inscrito (la organización), o quitar la reserva.
+    const fr = el("form", "flex flex-wrap items-end gap-3 mb-3");
+    const lr = el("label", "text-xs font-semibold flex-1 min-w-[16rem]", "Reservada para (alguien que no está inscrito, como la organización)");
+    const rv = el("input", "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
+    rv.type = "text"; rv.maxLength = 120; rv.value = c.reservada_para || ""; rv.id = "cuarto-reserva";
+    lr.append(rv);
+    const gr = el("button", BOTON, c.reservada_para ? "Guardar la reserva" : "Reservarla"); gr.type = "submit";
+    fr.append(lr, gr);
+    if (c.reservada_para) fr.append(boton("Quitar la reserva", BOTON_SUAVE, () => llamar("metropolitano_albergue_reservar", { p_numero: c.numero, p_para: null }, "Se quitó la reserva de " + lugar(c.numero) + "."), { quitarReserva: c.numero }));
+    fr.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const para = rv.value.trim();
+      if (!para) { window.Avisos.avisar("Escribe para quién queda reservada."); rv.focus(); return; }
+      llamar("metropolitano_albergue_reservar", { p_numero: c.numero, p_para: para }, lugar(c.numero).replace(/^la/, "La") + " quedó reservada para " + para + ".");
+    });
     f.addEventListener("submit", (ev) => { ev.preventDefault(); llamar("metropolitano_albergue_cuarto", { p_numero: c.numero, p_capacidad: Number(cap.value), p_se_presta: pr.checked }, "Se guardó " + (zona ? "«" + c.nombre + "»" : "la habitación " + c.numero) + "."); });
     // Un espacio con colchonetas vacío se puede quitar (las habitaciones no).
     if (zona && !enCuarto(c.numero).length) {
@@ -395,6 +425,7 @@
       }));
     }
     caja.append(f);
+    if (!zona) caja.append(fr);
 
     const gente = enCuarto(c.numero).sort((a, b) => a.desde.localeCompare(b.desde));
     const camarotes = conCamarotes(c);
@@ -441,13 +472,13 @@
     caja.append(ul);
 
     // Agregar a alguien que quepa todas sus noches.
-    if (c.se_presta) {
+    if (disponible(c)) {
       const caben = personas.filter((p) => !p.cuarto && cabe(c, p));
       const fa = el("form", "flex flex-wrap items-end gap-2");
       const la = el("label", "text-xs font-semibold flex-1 min-w-[16rem]", "Agregar a alguien (solo salen quienes caben todas sus noches)");
       const sel = el("select", "block w-full bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-2 text-sm"); sel.id = "cuarto-agregar";
       sel.append(new Option(caben.length ? "Elige a una persona…" : "Nadie por asignar cabe aquí", ""));
-      caben.forEach((p) => sel.append(new Option(p.nombre + " · " + (p.sexo === "f" ? "M" : p.sexo === "m" ? "H" : "?") + " · " + (p.delegacion || "sin delegación") + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta), clave(p))));
+      caben.forEach((p) => sel.append(new Option(p.nombre + " · " + (sexoEf(p) === "f" ? "M" : sexoEf(p) === "m" ? "H" : "?") + " · " + (p.delegacion || "sin delegación") + " · " + diaCorto(p.desde) + "–" + diaCorto(p.hasta), clave(p))));
       la.append(sel);
       const b = el("button", BOTON, "Asignar aquí"); b.type = "submit";
       fa.append(la, b);
@@ -465,7 +496,7 @@
     sel.append(new Option("Habitación…", ""));
     [3, 4].forEach((piso) => {
       const og = document.createElement("optgroup"); og.label = piso === 3 ? "3.er piso" : "4.º piso";
-      cuartos.filter((c) => c.piso === piso && c.se_presta).forEach((c) => {
+      cuartos.filter((c) => c.piso === piso && disponible(c)).forEach((c) => {
         const ok = cabe(c, p);
         const libres = Math.min(...nochesDe(p).map((n) => c.capacidad - ocupadasLaNoche(c.numero, n, clave(p))));
         const o = new Option(c.numero + " · " + c.camas + " · " + (ok ? libres + " libre" + (libres === 1 ? "" : "s") : "llena alguna noche") + (sexoDelCuarto(c.numero) ? " · " + sexoDelCuarto(c.numero) : ""), c.numero);
@@ -475,7 +506,7 @@
       });
       sel.append(og);
     });
-    const zs = zonas().filter((c) => c.se_presta);
+    const zs = zonas().filter(disponible);
     if (zs.length) {
       const og = document.createElement("optgroup"); og.label = "Colchonetas fuera de las habitaciones";
       zs.forEach((c) => {
@@ -490,16 +521,108 @@
     }
   }
 
+  // El sexo de un acompañante (o de quien no lo tiene): deducido del parentesco o puesto a mano.
+  function selectorSexo(p) {
+    const l = el("label", "text-xs font-semibold flex items-center gap-1", "Sexo");
+    const s = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 text-sm");
+    s.dataset.sexo = clave(p);
+    const sin = PR.sexoDe(Object.assign({}, p, { sexo_a_mano: null }));
+    const auto = sin.sexo ? "deducido: " + sexoTexto(sin.sexo) + (sin.fuente === "parentesco" ? " (de «" + p.parentesco + "»)" : "") : "sin dato";
+    [["", auto], ["f", "mujer"], ["m", "hombre"]].forEach(([v, t]) => s.append(new Option(t, v, false, (p.sexo_a_mano || "") === v)));
+    s.addEventListener("change", () => llamar("metropolitano_albergue_sexo_poner", { p_inscripcion: p.inscripcion, p_persona: p.persona, p_sexo: s.value || null },
+      s.value ? p.nombre + " quedó como " + sexoTexto(s.value) + "." : p.nombre + " vuelve al sexo deducido."));
+    l.append(s);
+    return l;
+  }
+
+  // ---------------------------------------------------------------- la propuesta automática
+  const proponer = () => PR.proponer({ noches: NOCHES, cuartos, personas });
+  function pintarPropuesta() {
+    const caja = $("propuesta"); caja.textContent = "";
+    caja.classList.toggle("hidden", !propuesta);
+    if (!propuesta) return;
+    const { asignaciones, sinLugar, sinSexo } = propuesta;
+    const cab = el("div", "flex flex-wrap items-start justify-between gap-2 mb-2");
+    const t = el("h2", "font-serif text-2xl font-bold text-brand-800 dark:text-white", "Propuesta automática"); t.id = "propuesta-titulo";
+    cab.append(t);
+    caja.append(cab);
+    const nCuartos = new Set(asignaciones.map((a) => a.cuarto)).size;
+    const resumen = el("p", "text-sm mb-2", asignaciones.length
+      ? "Propone lugar para " + asignaciones.length + (asignaciones.length === 1 ? " persona" : " personas") + " en " + nCuartos + (nCuartos === 1 ? " habitación o espacio" : " habitaciones o espacios") + "."
+        + (sinLugar.length ? " " + sinLugar.length + (sinLugar.length === 1 ? " queda" : " quedan") + " sin lugar." : "")
+        + " Lo ya asignado no se toca, y lo que apliques queda sin confirmar."
+      : "No encontró lugar para nadie" + (sinLugar.length ? ": " + sinLugar.length + " sin lugar." : "."));
+    resumen.id = "propuesta-resumen";
+    caja.append(resumen);
+    if (sinSexo.length) {
+      const av = el("p", "text-sm font-semibold mb-2 text-amber-900 dark:text-amber-200",
+        (sinSexo.length === 1 ? "1 persona no tiene" : sinSexo.length + " personas no tienen") + " dato de sexo y cuenta" + (sinSexo.length === 1 ? "" : "n") + " como grupo mixto: corrígelo en «Por asignar» (" + sinSexo.map((p) => p.nombre).join(", ") + ") y la propuesta se vuelve a armar.");
+      av.id = "propuesta-sin-sexo";
+      caja.append(av);
+    }
+    const ul = el("ul", "space-y-2 mb-3"); ul.id = "propuesta-lista";
+    cuartos.filter((c) => asignaciones.some((a) => a.cuarto === c.numero)).forEach((c) => {
+      const li = el("li", "border border-brand-200 dark:border-brand-700 rounded-lg p-2");
+      li.dataset.propuestaCuarto = c.numero;
+      const ya = enCuarto(c.numero).length;
+      li.append(el("p", "font-semibold", (esZona(c) ? "Colchonetas: " + c.nombre : "Habitación " + c.numero + " · " + c.camas) + (ya ? " · ya hay " + ya + " asignada" + (ya === 1 ? "" : "s") : "")));
+      const ul2 = el("ul", "text-sm");
+      asignaciones.filter((a) => a.cuarto === c.numero).forEach((a) => {
+        const l2 = el("li", "", a.p.nombre + " · " + a.p.codigo + " · " + sexoTexto(sexoEf(a.p)) + " — " + a.razon);
+        l2.dataset.propuestaPersona = clave(a.p);
+        ul2.append(l2);
+      });
+      li.append(ul2);
+      ul.append(li);
+    });
+    caja.append(ul);
+    if (sinLugar.length) {
+      caja.append(el("h3", "font-semibold mb-1", "Sin lugar (" + sinLugar.length + ")"));
+      const us = el("ul", "text-sm mb-3 list-disc pl-5"); us.id = "propuesta-sin-lugar";
+      sinLugar.forEach((p) => { const l3 = el("li", "", p.nombre + " · " + p.codigo + (PR.esMenor(p) ? " · menor de edad: no comparte con adultos de otra inscripción" : "")); l3.dataset.propuestaPersona = clave(p); us.append(l3); });
+      caja.append(us);
+    }
+    const acc = el("div", "flex flex-wrap gap-2");
+    if (asignaciones.length) {
+      const ap = boton(asignaciones.length === 1 ? "Aplicar la propuesta (1 persona)" : "Aplicar la propuesta (" + asignaciones.length + " personas)", BOTON, aplicarPropuesta);
+      ap.id = "propuesta-aplicar";
+      acc.append(ap);
+    }
+    const de = boton("Descartar la propuesta", BOTON_SUAVE, () => { propuesta = null; pintar(); $("proponer").focus(); });
+    de.id = "propuesta-descartar";
+    acc.append(de);
+    caja.append(acc);
+  }
+  async function aplicarPropuesta() {
+    const lista = propuesta ? propuesta.asignaciones : [];
+    if (!lista.length) return;
+    const n = lista.length;
+    if (!(await window.Avisos.confirmar((n === 1 ? "Se asigna 1 persona" : "Se asignan " + n + " personas") + " como dice la propuesta, sin confirmar: nadie ve su habitación hasta que la confirmes.",
+      { aceptar: n === 1 ? "Asignarla" : "Asignar las " + n }))) return;
+    const { error } = await window.sb.rpc("metropolitano_albergue_asignar_varios", { p_lista: lista.map((a) => ({ inscripcion: a.inscripcion, persona: a.persona, cuarto: a.cuarto })) });
+    if (error) { window.Avisos.avisar("No se aplicó nada: " + error.message, { tipo: "error" }); await cargar(); return; }
+    propuesta = null;
+    $("estado").textContent = (n === 1 ? "Se asignó 1 persona" : "Se asignaron " + n + " personas") + " con la propuesta (sin confirmar).";
+    await cargar();
+  }
+  $("proponer").addEventListener("click", () => {
+    if (!personas.some((p) => !p.cuarto)) { window.Avisos.avisar("Todas las personas tienen habitación: no hay nada que proponer."); return; }
+    propuesta = proponer();
+    pintar();
+    $("propuesta").focus();
+  });
+
   function pintarPendientes() {
     const ul = $("pendientes"); ul.textContent = "";
     const q = $("buscar").value.trim().toLowerCase();
     const fs = $("f-sexo").value;
     const lista = personas.filter((p) => !p.cuarto)
       .filter((p) => !q || [p.nombre, p.codigo, p.delegacion, p.acompanante_de].some((t) => String(t || "").toLowerCase().includes(q)))
-      .filter((p) => !fs || (fs === "-" ? !p.sexo : p.sexo === fs));
+      .filter((p) => !fs || (fs === "-" ? !sexoEf(p) : sexoEf(p) === fs));
     if (!lista.length) { ul.append(el("li", "text-sm text-brand-600 dark:text-brand-300", personas.some((p) => !p.cuarto) ? "Nadie con ese filtro." : "Todas las personas tienen habitación.")); return; }
     lista.forEach((p) => ul.append(filaPersona(p, (li) => {
       li.classList.add("bg-white", "dark:bg-brand-900");
+      if (p.persona > 0 || !p.sexo || p.sexo_a_mano) li.append(selectorSexo(p));
       // Quienes vienen en la misma inscripción y tampoco tienen habitación: se pueden asignar juntos.
       const compas = personas.filter((x) => x.inscripcion === p.inscripcion && x.persona !== p.persona && !x.cuarto);
       const sel = el("select", "bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-3 py-1.5 text-sm");
