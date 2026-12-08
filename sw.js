@@ -193,6 +193,10 @@ self.addEventListener("push", (evento) => {
     // de amontonarse: tres "te retaron" seguidos son una sola notificación.
     tag: aviso.etiqueta || "ajedrez-integral",
     renotify: !!aviso.etiqueta,
+    // Las llamadas al principal (_compartido/llamar-principal.ts) vibran fuerte —el reloj sigue al celular— y se
+    // quedan en pantalla hasta que las toquen. Un patrón raro o enorme no pasa.
+    vibrate: Array.isArray(aviso.vibrar) ? aviso.vibrar.filter((x) => Number.isFinite(x) && x >= 0 && x <= 2000).slice(0, 9) : undefined,
+    requireInteraction: aviso.insistir === true,
     data: { url: aviso.url || "/clases.html" },
   }));
 });

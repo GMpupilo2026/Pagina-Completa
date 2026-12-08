@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="img/favicon.svg">
+    <title>Llamar al principal | Ajedrez Integral</title>
+    <meta name="description" content="El botón del personal de apoyo de un torneo (guardas de dispositivos, acreditación, parqueos) para llamar al árbitro principal.">
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/centroamericano.css">
+    <link rel="stylesheet" href="css/centroamericano-mesas.css">
+    <!-- oscuro: inicio --><script>(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();</script><!-- oscuro: fin -->
+    <script src="js/adaptive-mode.js"></script>
+<!-- app: inicio --><meta name="theme-color" content="#102a43"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/img/app/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ajedrez"><script src="js/errores.js"></script><script src="js/pwa.js" defer></script><script src="js/navegacion.js" defer></script><!-- app: fin -->
+<!-- tema: inicio --><script>(function(){try{var l=localStorage.getItem('plataforma_letra_v1');if(l&&/^[a-z]{2,24}$/.test(l)&&l!=='tema')document.documentElement.setAttribute('data-letra',l);var t=localStorage.getItem('plataforma_tema_v1');if(t==='jornada'&&!document.documentElement.hasAttribute('data-academia'))t=localStorage.getItem('panel_jornada_tema_previo_v1');if(!t||!/^[a-z]{2,24}$/.test(t)||t==='clasico')return;document.documentElement.setAttribute('data-tema',t);var b=getComputedStyle(document.documentElement).getPropertyValue('--c-brand-800').trim();var m=document.querySelector('meta[name="theme-color"]');if(b&&m)m.setAttribute('content','rgb('+b.replace(/\s+/g,',')+')');}catch(e){}})();</script><!-- tema: fin --></head>
+<body class="cac font-sans text-brand-800 dark:text-brand-100 transition-colors duration-300">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-accent-500 focus:text-brand-900 focus:font-semibold focus:px-4 focus:py-2 focus:rounded-lg">Saltar al contenido principal</a>
+
+    <header class="bg-brand-800 shadow-lg">
+        <div class="max-w-3xl mx-auto px-4 min-h-[3.5rem] py-2 flex flex-wrap items-center justify-between gap-3">
+            <a href="index.html" class="flex items-center gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                <img src="img/logo-marca.png" width="155" height="96" alt="" class="h-10 w-auto shrink-0">
+                <span class="font-serif text-lg font-bold text-white">Ajedrez <span class="text-accent-400">Integral</span></span>
+            </a>
+            <button type="button" id="theme-toggle" class="cam-btn cam-btn-claro cam-btn-chico" aria-label="Cambiar entre tema claro y oscuro"><span aria-hidden="true">🌓</span> Tema</button>
+        </div>
+    </header>
+
+    <main id="main-content" class="max-w-xl mx-auto px-4 py-6">
+        <h1 class="font-serif text-2xl sm:text-3xl font-bold">Llamar al principal</h1>
+        <p id="ap-quien" class="mt-1 text-lg" aria-live="polite"></p>
+
+        <!-- Sin el QR (o con uno apagado o vencido) no se arma nada: lo dice. -->
+        <p id="sin-enlace" class="cam-fallo text-base mt-4" role="alert" hidden></p>
+
+        <div id="ap-app" class="ap-app mt-4" hidden>
+            <label for="ap-texto" class="block font-bold">¿Qué pasa? <span class="font-normal">(opcional)</span></label>
+            <input id="ap-texto" class="cam-campo mt-1" maxlength="300" autocomplete="off" placeholder="Por ejemplo: un celular sonó en la sala">
+            <button type="button" id="ap-llamar" class="ap-llamar mt-4"><span aria-hidden="true">📣</span> Llamar al principal</button>
+            <!-- Lo que pasa con la llamada: enviada, ya viene, error. -->
+            <p id="ap-estado" class="ap-estado mt-4" role="status" aria-live="polite" hidden></p>
+            <p class="cam-herramientas-nota mt-6">Le llega al árbitro principal como notificación en su celular y su reloj, y también a la organización en su pantalla. Úsalo cuando lo necesites ahí: si es una emergencia médica o de seguridad, avisa también en persona a la organización.</p>
+        </div>
+    </main>
+
+    <footer class="bg-brand-800">
+        <div class="max-w-3xl mx-auto px-4 py-4 text-center text-sm text-brand-200">
+            <p>Un servicio de la Academia Ajedrez Integral para la organización del torneo. Este enlace es tuyo: no lo compartas.</p>
+            <p>&copy; 2026 Ajedrez Integral. Todos los derechos reservados.</p><!-- legal: inicio --><p class="mt-2"><a href="privacidad.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Política de privacidad</a> <span aria-hidden="true">·</span> <a href="terminos.html" class="underline underline-offset-2 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Términos y condiciones</a></p><!-- legal: fin -->
+        </div>
+    </footer>
+
+    <script src="js/vendor/supabase.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/supabase-sin-libreria.js"></script>
+    <script src="js/avisos.js"></script>
+    <script src="js/hora-cr.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/centroamericano-apoyo.js"></script>
+</body>
+</html>
+
+<!-- rev bfb5bbb0d2d82f9f -->

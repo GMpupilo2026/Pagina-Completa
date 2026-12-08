@@ -720,6 +720,7 @@
         if (caja) caja.__evento = marcas.get(eventoElegido) === "centroamericano" || eventoElegido === EVENTO_VIEJO ? "" : eventoElegido;
         crPedido = false;
         await recargarTodo();
+        if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.recargar();
     }
 
     // Lo de chess-results (la clave del grupo y las otras claves) solo sale si el evento tiene torneos de chess-results, o si
@@ -1988,6 +1989,8 @@
         window.CentroamericanoFairPlay.iniciar({ raiz: $("fp-app"), principal: true, dentro, visible: () => !$("panel-fairplay").hidden });
         // La transmisión se lee aunque la pestaña no esté abierta (cada 10 s): su contador avisa desde cualquier pestaña.
         window.CentroamericanoTransmision.iniciar({ raiz: $("tx-app"), principal: true, enlaces: $("tx-encargados"), contador: $("contador-tx"), dentro });
+        // «Llamar al principal»: recibirlas en el celular (y el reloj) y los QR del personal de apoyo del evento elegido.
+        if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.iniciar({ raiz: $("llamadas-principal"), evento: () => eventoElegido });
         // LiveChess (centroamericano-vivo-conectar.js) pregunta qué torneos son del evento elegido.
         window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr) };
         $("evento-elegido").addEventListener("change", cambiarEvento);
@@ -2012,6 +2015,7 @@
         await cargarTorneos();
         await cargarAsignaciones();
         await Promise.all([cargarAvisos(), cargarCopias(), cargarDrive()]);
+        if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.recargar(); // ya con el evento elegido
         // Sin clave todavía: lo primero que hay que hacer es ponerla.
         // «#torneos» (desde la Mesa del árbitro: «Pareo Integral») abre la pestaña Torneos, con los de Pareo arriba.
         const hash = location.hash.replace("#", "") === "torneos" ? "claves" : location.hash.replace("#", "");

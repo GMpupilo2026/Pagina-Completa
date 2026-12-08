@@ -144,7 +144,10 @@ const FUNCIONES = {
   // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
   // con él la lectura compartida y sus dos ayudantes.
   "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],
-  "centroamericano-mesa": ["chess-results-ingreso.ts", "avance-ronda.ts", "drive-puente.ts", "lecturas-cache.ts", "pareos-publicos.ts", "inscritos-fed.ts", "fuente-pareo.ts", "pareo-adjuntos.ts", "toque-vivo.ts"],
+  "centroamericano-mesa": ["chess-results-ingreso.ts", "avance-ronda.ts", "drive-puente.ts", "lecturas-cache.ts", "pareos-publicos.ts", "inscritos-fed.ts", "fuente-pareo.ts", "pareo-adjuntos.ts", "toque-vivo.ts", "webpush.ts", "llamar-principal.ts"],
+  // «Llamar al principal» del personal de apoyo del evento (guardas, acreditación, parqueos), sin cuenta: entra
+  // con el token de su QR (verify_jwt en false). La llamada sale como push al celular de quien organiza. Ver su cabecera.
+  "centroamericano-apoyo": ["webpush.ts", "llamar-principal.ts"],
 };
 
 function armar(nombre) {
