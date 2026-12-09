@@ -1989,7 +1989,7 @@
         // La transmisión se lee aunque la pestaña no esté abierta (cada 10 s): su contador avisa desde cualquier pestaña.
         window.CentroamericanoTransmision.iniciar({ raiz: $("tx-app"), principal: true, enlaces: $("tx-encargados"), contador: $("contador-tx"), dentro });
         // LiveChess (centroamericano-vivo-conectar.js) pregunta qué torneos son del evento elegido.
-        window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr) };
+        window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr), evento: () => eventoElegido };
         $("evento-elegido").addEventListener("change", cambiarEvento);
         $("cr-mostrar").addEventListener("click", () => { crPedido = true; mostrarChessResults(); $("g-codigo").focus(); });
         $("r-actualizar").addEventListener("click", cargarRegistro);
