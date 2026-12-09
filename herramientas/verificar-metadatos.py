@@ -23,6 +23,7 @@ IMAGEN = SITIO + "/img/og-ajedrez-integral.jpg"
 IMAGEN_PROPIA = {
     "centroamericano-2026.html": "img/centroamericano-2026/compartir.jpg",
     "metropolitano-2026.html": "img/metropolitano-2026/compartir.jpg",
+    "metropolitano-en-vivo.html": "img/metropolitano-2026/compartir.jpg",
 }
 
 fallos = []

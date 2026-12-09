@@ -39,7 +39,10 @@ def fecha(ruta):
 # las comprobaciones (está en .gitignore): no son páginas del sitio. Sin esta
 # línea, el sitemap le ofrecía a Google media docena de páginas internas de
 # playwright — y no daba ningún error, solo aparecía en el archivo.
-FUERA = ("cursos/protegido/", "node_modules/")
+# Las fuentes de las revistas de arbitraje (cuerpo.html, template.html) son
+# pedazos que generar.js arma en un PDF: no se publican (herramientas/ está en
+# .assetsignore). Es la misma lista de verificar-metadatos.py.
+FUERA = ("cursos/protegido/", "node_modules/", "herramientas/revistas-arbitraje/")
 
 paginas = []
 for ruta in sorted(glob.glob("**/*.html", recursive=True)):
