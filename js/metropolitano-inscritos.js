@@ -306,23 +306,31 @@
         ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia],
         ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],
       ]],
-      ["🛏️", "Hospedaje, comidas y parqueo", [
+      // Hospedaje, comidas y parqueo, cada uno en su recuadro (pedido del dueño, 9/12/2026):
+      // de un vistazo se ve qué ocupa. Siempre salen, aunque sea para decir «No».
+      ["🛏️", "Hospedaje", [
         ["Invitado titulado", titulado && !x.hospedaje_version ? "No se hospeda en el Estadio Nacional (se queda en otro lado); la alimentación y el parqueo, sin costo"
           + (x.viaje && x.viaje.llegada ? "; viaja del " + x.viaje.llegada + " al " + x.viaje.salida : "")
           : titulado ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") : ""],
-        ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
+        ["¿Ocupa hospedaje?", x.hospedaje ? "Sí: del " + x.hospedaje_desde + " al " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
           + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : x.hospedaje_espera ? "En la lista de espera (estaba lleno)" : "No"],
         // Un acompañante por renglón: en una sola tira no se distinguía dónde terminaba uno.
         ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto)],
         ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m.; trae su ropa de cama" : (x.hospedaje ? "No las aceptó" : "")],
+      ]],
+      ["🍽️", "Comidas", [
         // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
-        ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
+        ["¿Ocupa comidas?", x.comidas.length ? "Sí: " + (Array.isArray(x.comidas_dias) && x.comidas_dias.length
           ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
           : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
           : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
         ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd)))],
         ["Dieta", x.dieta],
-        ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+      ]],
+      ["🚗", "Parqueo", [
+        ["¿Ocupa parqueo?", x.parqueo ? "Sí: " + (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : "No"],
+      ]],
+      ["✈️", "Viaje", [
         ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
       ]],
       ["📋", "Trámites", [
@@ -336,10 +344,11 @@
         ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
       ]],
     ];
+    const SIEMPRE = ["Contacto", "Hospedaje", "Comidas", "Parqueo", "Trámites"];
     const cajas = {};
     secciones.forEach(([icono, nombre, datos]) => {
       const llenos = datos.filter(([, v]) => (Array.isArray(v) ? v.length : v));
-      if (!llenos.length && nombre !== "Contacto" && nombre !== "Trámites") return;
+      if (!llenos.length && !SIEMPRE.includes(nombre)) return;
       const caja = document.createElement("section"); caja.className = "mt-2 rounded-lg border border-brand-200 dark:border-brand-700 p-2";
       const h = document.createElement("h2"); h.className = "text-xs font-bold uppercase tracking-wide mb-1";
       const ic = document.createElement("span"); ic.setAttribute("aria-hidden", "true"); ic.textContent = icono + " ";
@@ -347,7 +356,7 @@
       const dl = document.createElement("dl"); dl.className = "text-xs space-y-1";
       llenos.forEach(([k, v]) => {
         const p = document.createElement("div");
-        const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + ": ";
+        const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + (k.endsWith("?") ? " " : ": ");
         p.append(dt);
         if (Array.isArray(v)) {
           // Una lista (acompañantes, platos): cada uno en su renglón, con su viñeta.
