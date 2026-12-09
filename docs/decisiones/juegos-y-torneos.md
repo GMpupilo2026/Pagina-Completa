@@ -21444,6 +21444,82 @@ contestan los dos (direcciones 8204 y 7362), cada uno con su versión (4.2) y
 el tablero entero con la suma bien; a los pedidos del modo simple, en
 cadena, no contesta ninguno (o contestan los dos encima).
 
+### Los tableros USB en la Mesa del árbitro
+
+Lo pidió el dueño el 8/12/2026, para el Metropolitano (tres torneos de unos 20
+tableros DGT cada uno, sin LiveChess): que «Transmitir sin LiveChess» esté
+**dentro de la Mesa de los árbitros**, para configurarlo todo ahí, y que el
+**encargado de transmisión** vea lo que pasa en todas las mesas. Se le preguntó
+quién conecta los tableros y eligió **solo el principal**, con su cuenta: el
+encargado mira desde su QR, no conecta.
+
+- **El problema**: lo que leía la sección 5 se quedaba en el navegador de la
+  computadora del USB. La pestaña «📡 Transmisión» de la Mesa y la página del
+  encargado (`centroamericano-transmision.html#<token>`) solo leían LiveChess.
+- **La página se abre adentro, no se copia.** La pestaña Transmisión de
+  `centroamericano-mesas.html` tiene la sección «🔌 Tableros DGT por USB»
+  (`js/centroamericano-mesas-dgt.js`): «Conectar los tableros en esta
+  computadora» pone `pareo-dgt.html?evento=<evento elegido>&en-mesa=1` en un
+  marco, con `allow="serial"` (Web Serial en un marco del mismo sitio necesita
+  el permiso explícito; `frame-ancestors 'self'` y `X-Frame-Options:
+  SAMEORIGIN` lo dejan). Así queda **una sola copia** del código de los
+  tableros, de chess-results y de Lichess. No se abre sola al entrar a la
+  pestaña: la página de los tableros vuelve a abrir los puertos USB que ya
+  conoce, y eso solo tiene sentido en la computadora de los tableros. Con
+  `en-mesa=1` y dentro de un marco, la página esconde su encabezado y sus migas.
+  «Abrir en otra pestaña» da la misma página suelta, con el evento.
+  - Si se cambia de evento con el marco abierto, sigue publicando en el de
+    antes y lo dice; «Volver a abrir con …» lo pasa (los puertos se reconectan
+    solos).
+  - Sigue pidiendo la licencia de `pareo-dgt` (quien administra la tiene).
+- **La computadora del USB publica** (`js/pareo-dgt-mesa.js`, solo con
+  `?evento=`): cada 5 s si algo cambió y cada 20 s aunque no, para que se sepa
+  que sigue viva. `js/pareo-dgt-directo.js` presta sus tableros
+  (`window.PareoDGTDirecto.filas()`) y `js/pareo/dgt-mesa.js` (puro, probado
+  con node) los pasa a la forma de LiveChess: las jugadas con el reloj de quien
+  jugó («e4 5398»), el reloj DGT 3000 de izquierda/derecha a blancas/negras
+  (con quién corre y la bandera), la posición **trabada** y el tablero **sin
+  señal**. La firma no cuenta la hora del reloj, que cambia en cada lectura.
+  Si falla, se dice en la página y en su bitácora; Lichess sigue igual.
+- **La base** (migraciones `…_mesa_tableros_dgt_usb.sql` y
+  `…_sin_permisos.sql`): `centroamericano_dgt_usb`, una fila por (evento,
+  tablero de bus), con RLS **sin ninguna política** y sin permisos para `anon`
+  ni `authenticated` (ni TRUNCATE, que la RLS no mira). La escribe
+  `centroamericano_dgt_publicar(evento, tableros)`, `security definer`, solo
+  para un evento de `interno.ca_mis_eventos()` (el `if` con `coalesce`), y deja
+  la lista **exactamente como llega**: el tablero de un puerto que se
+  desconectó se borra. No reparte permisos: sin auditoría. No va en Realtime.
+- **La Edge Function `centroamericano-transmision`** la lee como una fuente
+  más: lo publicado en las últimas 12 h, de eventos con algún torneo sin
+  archivar, que no esté ya por LiveChess. Arma una categoría por torneo con la
+  misma forma que las de LiveChess (el número de tablero es la mesa; el de bus
+  va en `serial`; `fuente: "usb"`). Si el torneo es de la Mesa y su lectura es
+  de la misma ronda, los jugadores y los resultados salen de ahí (con los
+  árbitros de cada mesa); si no, de lo que publicó la computadora. Si lleva
+  más de un minuto callada, la categoría trae el error («dejó de publicar») y
+  cada tablero queda sin transmitir.
+- **La pantalla** pone los mismos avisos que con LiveChess, más uno nuevo,
+  «Las piezas no coinciden con la partida» (urgente, la trabada que mide la
+  computadora de los tableros, que ve pieza por pieza). La categoría dice
+  «tableros por USB (sin LiveChess)».
+- **Lo que no hace**: «Cambiar jugadores» de la pantalla del encargado es de
+  LiveChess (con un tablero USB contesta que la categoría no tiene tableros
+  electrónicos): la mesa de cada tablero se cambia en la sección de la Mesa. La
+  tablet del árbitro de mesa no lee los tableros USB (sigue con LiveChess y la
+  foto de las planillas). Los textos de algunos avisos nombran LiveChess.
+- **Comprobado en la base** (8/12, impersonando cuentas en una transacción que
+  se deshizo): el dueño de un evento publica en el suyo y en el de su equipo;
+  otro evento, un evento nulo y `anon` dan 42501; publicar una lista más corta
+  borra lo que no vino; la tabla no se lee desde afuera. **No se probó**: con
+  tableros de verdad dentro del marco (Web Serial en el marco) ni la función
+  desplegada contra lo publicado: hay que ensayarlo antes del 26/12 con los
+  dos tableros encadenados.
+- Lo prueba `verificar-mesa-dgt-usb.js` (sin navegador: `dgt-mesa.js`, la
+  pantalla con un tablero USB armado como en la función, la migración, la
+  función y las páginas). Roto a propósito el aviso de la trabada o el lado del
+  reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
+  coinciden» en una partida normal).
+
 ## La sala de arena entre equipos, aparte de la Academia
 
 Torneos «arena» como los de Lichess —se juega mientras dura, cada quien se

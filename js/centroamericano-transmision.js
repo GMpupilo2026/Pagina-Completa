@@ -43,6 +43,7 @@
         sin_ronda: "LiveChess no tiene la ronda",
         desconectado: "El tablero dejó de transmitir",
         sin_pareo: "El tablero no tiene pareo",
+        trabada: "Las piezas no coinciden con la partida",
         error: "No se pudo leer el tablero",
         nombres: "Otros jugadores en el tablero",
         al_reves: "Colores al revés",
@@ -164,6 +165,9 @@
             if (n > 0) poner("desconectado", "urgente", "El tablero " + t.tablero + " dejó de transmitir con la partida en curso (última jugada: " + (Math.ceil(n / 2)) + (n % 2 ? ". " : "… ") + V.esp(a.sans[n - 1]) + "). Revisa el cable o la batería del tablero y la computadora de LiveChess; las jugadas que se hagan mientras tanto se recuperan al volver solo si la posición en el tablero sigue bien.", n);
             else if (empezaron) poner("desconectado", "revisar", "El tablero " + t.tablero + " no está transmitiendo y la ronda ya empezó en los demás. Revisa que esté conectado y encendido.", 0);
         }
+        // Un tablero por USB (Transmitir sin LiveChess) cuyas piezas no coinciden con ninguna jugada hace 30 s: lo mide la
+        // computadora de los tableros, que ve el tablero pieza por pieza.
+        if (p.trabada && !terminada && !resArb) poner("trabada", "urgente", "Las piezas del tablero " + t.tablero + " no coinciden con ninguna jugada desde hace más de 30 s: una pieza mal puesta, que se cayó, o una jugada ilegal. Hay que dejar el tablero como está la partida de verdad; mientras tanto no se transmite lo que se juegue.", n);
         // Una jugada que chess.js no acepta: el tablero leyó algo que no es una jugada.
         if (a.ilegal) poner("ilegal", terminada || resArb ? "revisar" : "urgente", "La transmisión trae una jugada imposible (" + a.ilegal.jugada + "): una pieza quedó mal puesta, se cayó o el tablero leyó mal. Hay que dejar el tablero como está la partida de verdad (lo hace el árbitro, con la planilla); desde ahí no se puede seguir la partida.", a.ilegal.ply);
         // Jugadas de antes de la ronda: el tablero no se reinició.
@@ -476,7 +480,7 @@
             const rl = g.c.ronda_lc;
             return el("section", { class: "tx-categoria", "data-tnr": g.c.tnr, "data-brilla": nivelCat, "aria-labelledby": "tx-c-" + g.c.tnr },
                 el("h3", { id: "tx-c-" + g.c.tnr, class: "cam-subtitulo" }, g.c.nombre,
-                    el("span", { class: "cam-subtitulo-nota", texto: " · ronda " + g.c.ronda + (g.c.ritmo && g.c.ritmo.texto ? " · " + g.c.ritmo.texto : "") + (rl ? " · " + rl.en_vivo + " de " + rl.partidas + " en vivo en LiveChess" : "") })),
+                    el("span", { class: "cam-subtitulo-nota", texto: " · ronda " + g.c.ronda + (g.c.ritmo && g.c.ritmo.texto ? " · " + g.c.ritmo.texto : "") + (rl ? " · " + rl.en_vivo + " de " + rl.partidas + " en vivo en LiveChess" : "") + (g.c.fuente === "usb" ? " · tableros por USB (sin LiveChess)" : "") })),
                 ...g.propios.map((x) => el("p", { class: "tx-aviso-cat", "data-nivel": x.nivel, role: "alert" }, el("strong", { texto: x.titulo + ": " }), x.texto,
                     pendiente(x) ? el("button", { type: "button", class: "cam-btn cam-btn-chico ml-2", onclick: () => atender([x]) }, "Ya lo revisé") : el("span", { class: "tx-atendido", texto: " ✔ Revisado" }))),
                 el("div", { class: "tx-grilla" + (grandes || proyector ? " tx-grandes" : "") }, ...tabs.map((x) => tarjeta(g.c, x.t, x.av, ahora))));

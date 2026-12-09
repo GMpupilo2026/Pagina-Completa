@@ -1992,7 +1992,7 @@
         // «Llamar al principal»: recibirlas en el celular (y el reloj) y los QR del personal de apoyo del evento elegido.
         if (window.CentroamericanoApoyoOrg) window.CentroamericanoApoyoOrg.iniciar({ raiz: $("llamadas-principal"), evento: () => eventoElegido });
         // LiveChess (centroamericano-vivo-conectar.js) pregunta qué torneos son del evento elegido.
-        window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr) };
+        window.MesaEvento = { dentro: (tnr) => dentro(tnr), tnrs: () => torneos.map((t) => t.tnr), evento: () => eventoElegido };
         $("evento-elegido").addEventListener("change", cambiarEvento);
         $("cr-mostrar").addEventListener("click", () => { crPedido = true; mostrarChessResults(); $("g-codigo").focus(); });
         $("r-actualizar").addEventListener("click", cargarRegistro);

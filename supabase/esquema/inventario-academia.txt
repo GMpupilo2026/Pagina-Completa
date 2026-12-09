@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261208230002
+# al-dia-con: 20261208233200
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -60,6 +60,7 @@ tabla  centroamericano_avisos  rls=true
 tabla  centroamericano_codigo_intentos  rls=true
 tabla  centroamericano_copias  rls=true
 tabla  centroamericano_correos_bitacora  rls=true
+tabla  centroamericano_dgt_usb  rls=true
 tabla  centroamericano_evento_equipo  rls=true
 tabla  centroamericano_eventos  rls=true
 tabla  centroamericano_fair_play  rls=true
@@ -812,6 +813,16 @@ columna  centroamericano_copias.resumen  jsonb
 columna  centroamericano_correos_bitacora.asignacion_id  uuid
 columna  centroamericano_correos_bitacora.enviado_en  timestamp with time zone
 columna  centroamericano_correos_bitacora.id  uuid
+columna  centroamericano_dgt_usb.actualizado  timestamp with time zone
+columna  centroamericano_dgt_usb.blancas  text
+columna  centroamericano_dgt_usb.categoria  text
+columna  centroamericano_dgt_usb.evento  text
+columna  centroamericano_dgt_usb.mesa  integer
+columna  centroamericano_dgt_usb.negras  text
+columna  centroamericano_dgt_usb.partida  jsonb
+columna  centroamericano_dgt_usb.ronda  integer
+columna  centroamericano_dgt_usb.tablero  integer
+columna  centroamericano_dgt_usb.tnr  text
 columna  centroamericano_evento_equipo.agregado_en  timestamp with time zone
 columna  centroamericano_evento_equipo.agregado_por  uuid
 columna  centroamericano_evento_equipo.evento  text
@@ -3689,6 +3700,7 @@ funcion  centroamericano_codigo_canjear(p_codigo text, p_ip_huella text)  define
 funcion  centroamericano_codigo_nuevo()  invoker  anon=false  auth=true
 funcion  centroamericano_concluyo_ronda_poner()  definer  anon=false  auth=false
 funcion  centroamericano_copia_manual()  definer  anon=false  auth=true
+funcion  centroamericano_dgt_publicar(p_evento text, p_tableros jsonb)  definer  anon=false  auth=true
 funcion  centroamericano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  centroamericano_drive_leer()  definer  anon=false  auth=false
 funcion  centroamericano_evento_archivar(p_evento text, p_archivar boolean)  definer  anon=false  auth=true
@@ -5492,6 +5504,8 @@ indice  centroamericano_codigo_intentos  centroamericano_codigo_intentos_pkey
 indice  centroamericano_copias  centroamericano_copias_pkey
 indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_asignacion_idx
 indice  centroamericano_correos_bitacora  centroamericano_correos_bitacora_pkey
+indice  centroamericano_dgt_usb  centroamericano_dgt_usb_actualizado_idx
+indice  centroamericano_dgt_usb  centroamericano_dgt_usb_pkey
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_persona_idx
 indice  centroamericano_evento_equipo  centroamericano_evento_equipo_pkey
 indice  centroamericano_eventos  centroamericano_eventos_dueno_idx
