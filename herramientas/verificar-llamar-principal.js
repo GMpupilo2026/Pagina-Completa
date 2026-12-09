@@ -56,6 +56,15 @@ ok(/rpc\("ca_llamadas_destinos"/.test(envio), "pregunta a la base a quién manda
 ok(/\.eq\("activa", true\)/.test(envio) && /caduca/.test(envio), "solo a aparatos activos, y apaga los que ya no existen");
 ok(/catch \(e\)[\s\S]*return \{ mandados: 0 \}/.test(envio), "nunca hace fallar el pedido");
 ok(/vibrar: \[/.test(envio) && /insistir: true/.test(envio), "pide vibrar fuerte y quedarse en pantalla");
+// La prueba de la Mesa sale IGUAL que una llamada: con un aviso común (prioridad normal) Android lo
+// retrasa con el celular bloqueado y el reloj no lo repite, y el 8/12 la prueba «no llegó al reloj».
+ok(leer("js/centroamericano-apoyo-org.js").includes("Notificaciones.probar(session, { llamada: true })"), "«Mandarme una de prueba» pide una prueba de llamada");
+ok(leer("js/notificaciones.js").includes("llamada: opciones.llamada === true"), "Notificaciones.probar la pasa a la función");
+const notificar = leer("supabase/functions/notificar/index.ts");
+const desde = notificar.indexOf("body.llamada === true");
+const pruebaLlamada = desde < 0 ? "" : notificar.slice(desde, notificar.indexOf('{ urgencia: "high", ttl: 600 })', desde) + 40);
+ok(pruebaLlamada.includes("vibrar: [") && pruebaLlamada.includes("insistir: true") && pruebaLlamada.includes('urgencia: "high"'), "y notificar la manda urgente, vibrando fuerte y fija en pantalla");
+ok(notificar.includes("mandar(a as Suscripcion, aviso, k, CONTACTO, opciones)"), "notificar le pasa la urgencia a webpush.ts");
 const webpush = leer("supabase/functions/_compartido/webpush.ts");
 ok(/"Urgency": opciones\.urgencia \?\? "normal"/.test(webpush) && /String\(opciones\.ttl \?\? 86400\)/.test(webpush), "webpush.ts sigue igual para los demás avisos (normal y un día)");
 
