@@ -65,6 +65,9 @@ const desde = notificar.indexOf("body.llamada === true");
 const pruebaLlamada = desde < 0 ? "" : notificar.slice(desde, notificar.indexOf('{ urgencia: "high", ttl: 600 })', desde) + 40);
 ok(pruebaLlamada.includes("vibrar: [") && pruebaLlamada.includes("insistir: true") && pruebaLlamada.includes('urgencia: "high"'), "y notificar la manda urgente, vibrando fuerte y fija en pantalla");
 ok(notificar.includes("mandar(a as Suscripcion, aviso, k, CONTACTO, opciones)"), "notificar le pasa la urgencia a webpush.ts");
+// Si el navegador no logra suscribirse, su error llegaba en inglés a la pantalla («Registration failed - push service error», 8/12).
+const notis = leer("js/notificaciones.js");
+ok(notis.includes("catch (e) { throw new Error(motivoAlSuscribir(e)); }") &&notis.includes("no logró conectarse con su servicio de avisos"), "si el navegador no logra suscribirse, el error sale en español y dice qué hacer");
 const webpush = leer("supabase/functions/_compartido/webpush.ts");
 ok(/"Urgency": opciones\.urgencia \?\? "normal"/.test(webpush) && /String\(opciones\.ttl \?\? 86400\)/.test(webpush), "webpush.ts sigue igual para los demás avisos (normal y un día)");
 
