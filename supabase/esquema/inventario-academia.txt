@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261209150822
+# al-dia-con: 20261209162048
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -224,6 +224,8 @@ tabla  metropolitano_equipo  rls=true
 tabla  metropolitano_guarda  rls=true
 tabla  metropolitano_hospedaje  rls=true
 tabla  metropolitano_inscripciones  rls=true
+tabla  metropolitano_materiales  rls=true
+tabla  metropolitano_materiales_enlaces  rls=true
 tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
 tabla  metropolitano_org_enlaces  rls=true
@@ -2416,6 +2418,23 @@ columna  metropolitano_inscripciones.validado_en  timestamp with time zone
 columna  metropolitano_inscripciones.viaje  jsonb
 columna  metropolitano_inscripciones.visita  text
 columna  metropolitano_inscripciones.visita_hospeda  boolean
+columna  metropolitano_materiales.calculo  text
+columna  metropolitano_materiales.cantidad  integer
+columna  metropolitano_materiales.detalle  text
+columna  metropolitano_materiales.editado  timestamp with time zone
+columna  metropolitano_materiales.editado_por  uuid
+columna  metropolitano_materiales.id  bigint
+columna  metropolitano_materiales.nombre  text
+columna  metropolitano_materiales.orden  integer
+columna  metropolitano_materiales.por_mesa  numeric(6,2)
+columna  metropolitano_materiales.repuesto  integer
+columna  metropolitano_materiales.tenemos  integer
+columna  metropolitano_materiales_enlaces.creado  timestamp with time zone
+columna  metropolitano_materiales_enlaces.creado_por  uuid
+columna  metropolitano_materiales_enlaces.para  text
+columna  metropolitano_materiales_enlaces.token  text
+columna  metropolitano_materiales_enlaces.visitas  integer
+columna  metropolitano_materiales_enlaces.visto_at  timestamp with time zone
 columna  metropolitano_menu.activo  boolean
 columna  metropolitano_menu.actualizado  timestamp with time zone
 columna  metropolitano_menu.actualizado_por  uuid
@@ -4069,6 +4088,8 @@ funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_juega_por_cr(p_rol text, p_fed text, p_origen text)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_licencia_crc(p_rol text, p_titulo text, p_fed text, p_origen text, p_fide text, p_nacimiento text)  definer  anon=false  auth=false
 funcion  interno.metropolitano_licencia_reinicia()  invoker  anon=false  auth=false
+funcion  interno.metropolitano_material_sellar()  definer  anon=false  auth=false
+funcion  interno.metropolitano_materiales_datos()  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_costo(p_comidas jsonb, p_menu jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_dias(p jsonb, p_comidas jsonb, p_desde date, p_hasta date)  definer  anon=false  auth=false
 funcion  interno.metropolitano_menu_fijo()  definer  anon=false  auth=false
@@ -4272,6 +4293,11 @@ funcion  metropolitano_hospedaje_ver()  definer  anon=true  auth=true
 funcion  metropolitano_inscribir(p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_licencia_aviso_tomar()  definer  anon=false  auth=false
 funcion  metropolitano_logistica()  definer  anon=false  auth=true
+funcion  metropolitano_materiales_enlace_apagar(p_token text)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_enlace_crear(p_para text)  definer  anon=false  auth=true
+funcion  metropolitano_materiales_enlaces_ver()  definer  anon=false  auth=true
+funcion  metropolitano_materiales_equipo()  definer  anon=false  auth=true
+funcion  metropolitano_materiales_ver(p_token text)  definer  anon=true  auth=true
 funcion  metropolitano_menu_admin()  definer  anon=false  auth=true
 funcion  metropolitano_menu_guardar(p jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_menu_quitar(p_id uuid)  definer  anon=false  auth=true
@@ -4968,6 +4994,10 @@ politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
 politica  metropolitano_inscripciones  metropolitano_ver  SELECT
+politica  metropolitano_materiales  metropolitano_materiales_agregar  INSERT
+politica  metropolitano_materiales  metropolitano_materiales_cambiar  UPDATE
+politica  metropolitano_materiales  metropolitano_materiales_quitar  DELETE
+politica  metropolitano_materiales  metropolitano_materiales_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
@@ -5377,6 +5407,8 @@ trigger  metropolitano_inscripciones  metropolitano_correo_avisa
 trigger  metropolitano_inscripciones  metropolitano_licencia_reinicia
 trigger  metropolitano_inscripciones  metropolitano_menu_fijo
 trigger  metropolitano_inscripciones  metropolitano_pago_avisa
+trigger  metropolitano_materiales  sellar
+trigger  metropolitano_materiales_enlaces  auditar
 trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
 trigger  metropolitano_org_enlaces  auditar
@@ -5964,6 +5996,8 @@ indice  metropolitano_inscripciones  metropolitano_un_documento_normal
 indice  metropolitano_inscripciones  metropolitano_un_fide
 indice  metropolitano_inscripciones  metropolitano_una_placa
 indice  metropolitano_inscripciones  metropolitano_una_placa2
+indice  metropolitano_materiales  metropolitano_materiales_pkey
+indice  metropolitano_materiales_enlaces  metropolitano_materiales_enlaces_pkey
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
 indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
@@ -7210,6 +7244,10 @@ grant  metropolitano_inscripciones  authenticated  REFERENCES
 grant  metropolitano_inscripciones  authenticated  SELECT
 grant  metropolitano_inscripciones  authenticated  TRIGGER
 grant  metropolitano_inscripciones  authenticated  TRUNCATE
+grant  metropolitano_materiales  authenticated  DELETE
+grant  metropolitano_materiales  authenticated  INSERT
+grant  metropolitano_materiales  authenticated  SELECT
+grant  metropolitano_materiales  authenticated  UPDATE
 grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
 grant  metropolitano_parqueo  authenticated  SELECT
