@@ -28,7 +28,10 @@
  *     cargado (por el ID FIDE o por el nombre, sin tildes ni orden), quién
  *     falta y quién está allá sin estar en la lista; el Excel de solo los que
  *     faltan; si la función no contesta, la página lo dice y lo demás sigue;
- *     con el enlace sin cuenta, el pedido lleva el token.
+ *     con el enlace sin cuenta, el pedido lleva el token;
+ *   - la lista aparte «En chess-results pero no en nuestro sistema», de todos
+ *     los torneos: primero los que no están inscritos, después los inscritos
+ *     en otro torneo (con cuál), como texto, y su Excel.
  *
  * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
  * pareo» en docs/decisiones/cuentas-y-formularios.md.
@@ -55,7 +58,9 @@ const FCA = { "6500170": { activo: true, carnet: "0001", elo: 2100, k: 10 }, "65
 // Lo que «tiene» chess-results: el B con Juan (por su ID FIDE) y alguien que no está en la lista;
 // el A con Ana escrita como allá (con tilde, otro orden de mayúsculas, sin ID FIDE).
 const CR = {
-  1559854: { ok: true, nombre: "Metropolitano A", jugadores: [{ no: 1, nombre: "MORA SOLÍS, Ana", fideId: "", fed: "CRC", elo: 2010, titulo: "WFM" }] },
+  // Luis está inscrito en el B y el Blitz, pero lo cargaron también en el A.
+  1559854: { ok: true, nombre: "Metropolitano A", jugadores: [{ no: 1, nombre: "MORA SOLÍS, Ana", fideId: "", fed: "CRC", elo: 2010, titulo: "WFM" },
+    { no: 2, nombre: "Rojas Vega, Luis", fideId: "6500374", fed: "CRC", elo: 1700, titulo: "" }] },
   1559860: { ok: true, nombre: "Metropolitano B", jugadores: [
     { no: 1, nombre: "Arias Perez, J. C.", fideId: "6544126", fed: "GUA", elo: 1700, titulo: "" },
     { no: 2, nombre: "Quesada, <i>Pepe</i>", fideId: "", fed: "CRC", elo: null, titulo: "" }] },
@@ -154,7 +159,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     igual("el enlace de cada torneo a su página de chess-results, en otra pestaña", hrefs,
       ["A 1559854", "B 1559860", "U14 1559863", "BLITZ 1559867"].map((x) => { const [t, n] = x.split(" "); return t + " https://chess-results.com/tnr" + n + ".aspx?lan=2 _blank"; }));
     const cruce = (t) => p.textContent(`[data-cruce="${t}"]`);
-    igual("el A: Ana está, aunque allá su nombre lleve tilde y mayúsculas", await cruce("A"), "En chess-results: 1 cargado · no falta nadie de esta lista");
+    igual("el A: Ana está, aunque allá su nombre lleve tilde y mayúsculas", await cruce("A"), "En chess-results: 2 cargados · no falta nadie de esta lista · 1 está en chess-results y no en la lista");
     igual("el B: Juan está por su ID FIDE (con otro nombre), falta Luis, y sobra uno", await cruce("B"), "En chess-results: 2 cargados · falta 1 de esta lista · 1 está en chess-results y no en la lista");
     igual("el U14: nadie cargado todavía", await cruce("U14"), "En chess-results: 0 cargados · falta 1 de esta lista");
     cierto("el Blitz: chess-results no contestó y lo dice", /No se pudo leer este torneo en chess-results: chess-results respondió 503/.test(await cruce("BLITZ")), await cruce("BLITZ"));
@@ -168,6 +173,23 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     const sobran = p.locator('[data-sobran="B"]');
     await sobran.locator("summary").click();
     cierto("quién está en chess-results y no en la lista, como texto", /n\.º 2 · Quesada, <i>Pepe<\/i>/.test(await sobran.textContent()) && (await sobran.locator("i").count()) === 0, await sobran.textContent());
+
+    // La lista aparte, de todos los torneos.
+    igual("la lista aparte dice cuántos no están y cuántos están en otro torneo", await p.textContent("#cr-sobran-cuenta"),
+      "1 no está entre los inscritos (con la inscripción activa y el pago no rechazado) · 1 está inscrito en otro torneo.");
+    const aparte = await p.locator("#cr-sobran tbody tr").evaluateAll((trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent)));
+    igual("primero el que no está, después el inscrito en otro torneo, con cuál y su código", aparte, [
+      ["Metropolitano B", "2", "Quesada, <i>Pepe</i>", "", "CRC", "", "", "No está"],
+      ["Metropolitano A", "2", "Rojas Vega, Luis", "6500374", "CRC", "1700", "", "Inscrito en Metropolitano B y Metropolitano Blitz (MET-0002)"]]);
+    cierto("los nombres de chess-results van como texto también ahí", (await p.locator("#cr-sobran i").count()) === 0);
+    cierto("la lista aparte va después de los torneos", await p.evaluate(() => !!(document.getElementById("torneos").compareDocumentPosition(document.getElementById("cr-sobran")) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await p.evaluate(() => { window.__bajados = []; });
+    await p.click("#cr-sobran-bajar");
+    const ba = await p.evaluate(() => window.__bajados[0]);
+    igual("su Excel: una hoja con las mismas filas", [ba.nombre, ba.hojas[0].nombre, ba.hojas[0].filas], ["Metropolitano 2026 - en chess-results y no en el sistema.xlsx", "No inscritos", [
+      ["Torneo", "No.", "Nombre", "ID FIDE", "Fed", "Elo FIDE", "Título", "En nuestro sistema"],
+      ["Metropolitano B", 2, "Quesada, <i>Pepe</i>", "", "CRC", "", "", "No está"],
+      ["Metropolitano A", 2, "Rojas Vega, Luis", "6500374", "CRC", 1700, "", "Inscrito en Metropolitano B y Metropolitano Blitz (MET-0002)"]]]);
     const antes = pedidosCr.length;
     await p.click("#cr-revisar");
     await p.waitForFunction((n) => /revisado a las/.test(document.getElementById("cr-estado").textContent), antes);
@@ -186,7 +208,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
       : json(r, { ok: false, error: "Solo administración y el equipo organizador del Metropolitano." }, 403));
     await f.goto(BASE + "/metropolitano-pareo.html");
     await f.waitForFunction(() => /No se pudo revisar chess-results/.test((document.getElementById("cr-estado") || {}).textContent || ""), null, { timeout: 15000 });
-    cierto("sin chess-results, lo dice con el motivo, y los enlaces y los Excel siguen", /equipo organizador/.test(await f.textContent("#cr-estado")) && (await f.locator("[data-chess-results]").count()) === 4 && (await f.locator("[data-bajar]").count()) === 4 && (await f.locator("[data-bajar-faltan]").count()) === 0);
+    cierto("sin chess-results, lo dice con el motivo, y los enlaces y los Excel siguen", /equipo organizador/.test(await f.textContent("#cr-estado")) && (await f.locator("[data-chess-results]").count()) === 4 && (await f.locator("[data-bajar]").count()) === 4 && (await f.locator("[data-bajar-faltan]").count()) === 0 && (await f.locator("#cr-sobran").count()) === 0);
     igual("sin errores sin chess-results", fErr, []);
     await f.close();
 
