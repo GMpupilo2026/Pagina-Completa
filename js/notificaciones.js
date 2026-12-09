@@ -74,6 +74,22 @@ window.Notificaciones = (function () {
     return sus ? "encendido" : "apagado";
   }
 
+  /* El navegador contesta en inglés y sin decir qué hacer («Registration
+     failed - push service error»), y eso llegaba tal cual a la pantalla. El
+     más común: el navegador no logra hablar con su servicio de avisos (en
+     Chrome, el de Google). Pasa en Brave (lo trae apagado), en navegadores
+     sin los servicios de Google, y con una VPN o un bloqueador de por medio. */
+  function motivoAlSuscribir(e) {
+    const texto = String((e && e.message) || e || "");
+    if ((e && e.name === "NotAllowedError") || /permission/i.test(texto)) {
+      return "El navegador no dio permiso para los avisos. Permítelos para este sitio en la configuración del navegador y vuelve a intentar.";
+    }
+    if ((e && e.name === "AbortError") || /push service|registration failed/i.test(texto)) {
+      return "Este navegador no logró conectarse con su servicio de avisos. Pasa en Brave (que lo trae apagado), en navegadores sin los servicios de Google y con una VPN o un bloqueador encendido. Prueba en Chrome, o cierra el navegador del todo y vuelve a intentar.";
+    }
+    return "No se pudieron encender los avisos en este navegador. Prueba en Chrome, o cierra el navegador del todo y vuelve a intentar.";
+  }
+
   async function encender(sesion) {
     if (!hayCómo()) throw new Error("Este navegador no puede mandar avisos. En iPhone hay que instalar la app primero.");
     if (Notification.permission === "denied") {
@@ -92,10 +108,12 @@ window.Notificaciones = (function () {
       if (suya !== llave) { await sus.unsubscribe(); sus = null; }
     }
     if (!sus) {
-      sus = await reg.pushManager.subscribe({
-        userVisibleOnly: true,           // obligatorio: todo push muestra algo
-        applicationServerKey: b64urlAOctetos(llave),
-      });
+      try {
+        sus = await reg.pushManager.subscribe({
+          userVisibleOnly: true,           // obligatorio: todo push muestra algo
+          applicationServerKey: b64urlAOctetos(llave),
+        });
+      } catch (e) { throw new Error(motivoAlSuscribir(e)); }
     }
     await guardar(sus, sesion);
     return sus;
