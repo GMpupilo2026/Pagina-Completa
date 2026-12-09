@@ -1,7 +1,7 @@
 /* La barra para pasar de una página del Metropolitano 2026 a otra: inscritos,
  * acreditación, tesorería, guarda de dispositivos, celulares de la
  * organización, la sala de control de las cámaras, acceso vehicular, albergue,
- * inscritos para el pareo y la organización.
+ * inscritos para el pareo, la organización y los materiales.
  *
  * Pedido del dueño (6/12/2026): «que desde cualquiera de esas se pueda pasar a
  * otra». Antes cada página enlazaba a unas pocas, a mano, y no siempre de
@@ -29,6 +29,7 @@
     ["metropolitano-albergue.html", "🛏️", "Albergue"],
     ["metropolitano-pareo.html", "♟️", "Inscritos para el pareo"],
     ["metropolitano-organizacion.html", "✅", "Organización"],
+    ["metropolitano-materiales.html", "📦", "Materiales"],
   ];
 
   function poner() {

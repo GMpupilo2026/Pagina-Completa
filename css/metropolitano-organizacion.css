@@ -237,3 +237,22 @@ html.mo-widget .metro-org .mo-widget-abrir { display: inline-block; margin-botto
 @media (max-width: 560px) { .metro-org li.mo-momento { grid-template-columns: minmax(0, 1fr); } .metro-org .mo-dos { grid-template-columns: 1fr; } }
 html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.mo-widget .metro-org #pdf-checklist { display: none !important; }
 .metro-org fieldset.mo-form { border: 1px solid var(--mo-line); border-radius: .5rem; padding: .6rem .8rem; margin: 0; min-width: 0; }
+
+/* Los materiales (metropolitano-materiales.html y su vista de solo mirar) */
+.metro-org .mo-materiales { display: grid; gap: 1rem; padding-top: 1.25rem; padding-bottom: 3.5rem; }
+.metro-org .mo-cifra-total { padding-left: 1.25rem; border-left: 2px solid rgba(255, 255, 255, .45); }
+.metro-org .mo-tabla-caja { overflow-x: auto; background: var(--mo-panel); border: 1px solid var(--mo-line); border-radius: .75rem; }
+.metro-org .mo-tabla { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.metro-org .mo-tabla th, .metro-org .mo-tabla td { padding: .6rem .75rem; border-bottom: 1px solid var(--mo-line); text-align: left; vertical-align: top; }
+.metro-org .mo-tabla thead th { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--mo-muted); }
+.metro-org .mo-tabla tbody tr:last-child > * { border-bottom: 0; }
+.metro-org .mo-tabla .mo-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.metro-org .mo-tabla .mo-mat { font-weight: 400; min-width: 10rem; }
+.metro-org .mo-tabla .mo-mat > span { display: block; }
+.metro-org .mo-tabla .mo-estado-mat, .metro-org .mo-tabla .mo-acciones-mat { white-space: nowrap; }
+.metro-org .mo-tabla .mo-acciones-mat > * + * { margin-left: .75rem; }
+.metro-org #form-material h2 { font-family: var(--mo-titulo); font-size: 1.35rem; margin: 0; }
+.metro-org #form-material fieldset { border: 1px solid var(--mo-line); border-radius: .5rem; padding: .5rem .8rem; margin: 0; display: grid; gap: .3rem; }
+.metro-org #form-material legend { font-weight: 600; padding: 0 .25rem; }
+.metro-org #compartir { padding: 1rem; }
+.metro-org #enlaces { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .8rem; }

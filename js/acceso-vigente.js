@@ -510,7 +510,7 @@
      en metropolitano_tesoreria, aunque su cuenta no tenga paquete; ver «La
      página de tesorería» en docs/decisiones/cuentas-y-formularios.md). Y la
      organización y la guarda de dispositivos del Metropolitano
-     (metropolitano-organizacion.html y metropolitano-guarda.html: las ve quien
+     (metropolitano-organizacion.html, sus materiales y metropolitano-guarda.html: las ve quien
      está en metropolitano_equipo, que puede ser un voluntario con cuenta de
      alumno y sin paquete; ver «La guarda de dispositivos»). Y la acreditación
      y el portón del parqueo (metropolitano-acreditacion.html y
@@ -521,7 +521,7 @@
      del celular cámara) y la sala de control de las cámaras
      (metropolitano-camaras.html, que también ve el equipo; ver «Las cámaras
      del torneo»). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html"]);
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-materiales.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
