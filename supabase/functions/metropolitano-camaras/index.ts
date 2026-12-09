@@ -1,45 +1,54 @@
 // Edge Function: metropolitano-camaras
 //
 // Las cámaras del Metropolitano 2026: celulares de la organización con la
-// función «camara» que mandan su video a una sala de LiveKit, la sala de
-// control de la organización que las mira todas, y la transmisión pública,
-// que es UNA de ellas grabada por LiveKit en Cloudflare R2 y servida por el
-// worker con el retraso que elige administración. Ver «Las cámaras del
-// torneo» en docs/decisiones/cuentas-y-formularios.md y la migración
-// metropolitano_camaras.
+// función «camara» que publican su video en Cloudflare Realtime (el SFU de
+// Cloudflare, gratis hasta 1000 GB al mes), la sala de control de la
+// organización que las mira todas, y la transmisión pública: la sala de
+// control graba la cámara que está al aire en pedazos de unos 4 segundos y
+// esta función los guarda en la cubeta PRIVADA de Cloudflare R2, de donde el
+// worker los sirve con el retraso que eligió administración. Antes era
+// LiveKit, y su plan gratis no alcanzaba para el torneo. Ver «Las cámaras del
+// torneo» en docs/decisiones/cuentas-y-formularios.md y las migraciones
+// metropolitano_camaras y metropolitano_camaras_cloudflare.
 //
 // Acciones (POST, JSON, siempre con sesión):
-//   "pase"   {}                         → { url, token, sala, rol, identidad }
-//            La cámara entra pudiendo publicar SOLO su cámara (ni micrófono
-//            ni pantalla: el torneo no se oye, y en la sala hay menores); no
-//            se suscribe a nada. Administración y el equipo entran solo a
-//            mirar, ocultos (las cámaras no los ven).
-//   "aire"   { camara: id | null, retraso_s }  → { ok }      (administración)
-//            Detiene la grabación que hubiera y, con cámara, arranca otra de
-//            esa cámara (ParticipantEgress, HLS en segmentos a R2) en una
-//            carpeta nueva; después lo anota con metropolitano_transmision_
-//            poner() CON EL TOKEN DE QUIEN PIDE (así la bitácora sabe quién
-//            fue). Si la base no lo acepta, la grabación nueva se detiene.
-//   "estado" {}                         → { grabando: [{ egress_id, identidad, estado }] }
-//            Para que la sala de control avise si la cámara al aire se cayó
-//            (la grabación termina sola cuando el celular sale de la sala).
+//   "publicar"  { sdp, mid }             → { sesion, sdp }          (la cámara)
+//               Crea su sesión en Cloudflare, publica SOLO su video (la
+//               página no pide micrófono: el torneo no se oye, y en la sala hay
+//               menores) y anota la sesión en la base con el token de la
+//               cámara (metropolitano_camara_senal). El celular la renueva
+//               después cada 20 segundos, directo con la base.
+//   "lista"     {}                       → { camaras: [{ id, numero, nombre, sesion }] }
+//               Las cámaras con señal (metropolitano_camaras_senales: solo
+//               administración y el equipo).
+//   "mirar"     { sesion?, camaras: [id] } → { sesion, oferta?, pistas: [{ id, mid, error }] }
+//               Pide el video de esas cámaras en la sesión de quien mira (la
+//               crea si no la trae). Cloudflare contesta con una oferta que el
+//               navegador responde con "responder".
+//   "responder" { sesion, sdp }          → { ok }
+//   Y los pedazos de la grabación: el cuerpo es el video y la cabecera
+//   x-pedazo dice { grabador, dur_ms, codec }. Solo administración, y solo el
+//   navegador anotado como grabador del tramo al aire
+//   (metropolitano_transmision_grabando): si hay dos computadoras con la sala
+//   de control abierta, sube una sola. El nombre del archivo lleva cuándo
+//   terminó el pedazo (la hora de ESTE servidor, no la de la computadora), lo
+//   que dura y unas letras al azar: el worker no da un pedazo más nuevo que el
+//   retraso, y sin las letras nadie adivina el nombre de uno.
 //
 // QUIÉN ES QUIÉN LO DICE LA BASE: metropolitano_camaras_quien(), con el token
 // de quien llama (clave anónima + su Authorization), nunca con la clave de
 // servicio: pasa por la RLS y por antes_de_cada_pedido() (dos pasos). La
-// cámara es un celular encendido con la función «camara» y la sesión viva:
-// al desvincularlo, el próximo pase ya no sale.
-//
-// LiveKit sin librería, como clase-llamada: el pase es un JWT HS256 firmado
-// con Web Crypto y las llamadas al servidor son POST de Twirp con JSON.
+// cámara es un celular encendido con la función «camara» y la sesión viva.
+// Poner una cámara al aire no pasa por acá: la sala de control llama a
+// metropolitano_transmision_poner() directo, y la base lo valida.
 //
 // Secretos (Supabase › Edge Functions › Secrets):
-//   LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET (los mismos de la
-//   llamada de la clase) y, para la transmisión pública, la cubeta de R2
-//   donde graba LiveKit: R2_ENDPOINT (https://<cuenta>.r2.cloudflarestorage.com),
-//   R2_BUCKET, R2_ACCESS_KEY_ID y R2_SECRET_ACCESS_KEY (un token de R2 que
-//   pueda escribir en esa cubeta). Sin LiveKit contesta 503; sin R2, «aire»
-//   contesta 503 y la sala de control funciona igual.
+//   CF_REALTIME_APP_ID y CF_REALTIME_APP_SECRET (la app de Realtime SFU del
+//   panel de Cloudflare) y, para la transmisión pública, R2_ENDPOINT
+//   (https://<cuenta>.r2.cloudflarestorage.com), R2_BUCKET, R2_ACCESS_KEY_ID y
+//   R2_SECRET_ACCESS_KEY (un token de R2 que pueda escribir en esa cubeta).
+//   Sin Realtime contesta 503; sin R2, los pedazos contestan 503 y la sala de
+//   control funciona igual.
 //
 // verify_jwt en true: solo con sesión.
 
@@ -47,24 +56,26 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const LK_URL = Deno.env.get("LIVEKIT_URL") ?? "";
-const LK_KEY = Deno.env.get("LIVEKIT_API_KEY") ?? "";
-const LK_SECRETO = Deno.env.get("LIVEKIT_API_SECRET") ?? "";
-const LK_HTTP = LK_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/+$/, "");
+const CF_APP = Deno.env.get("CF_REALTIME_APP_ID") ?? "";
+const CF_SECRETO = Deno.env.get("CF_REALTIME_APP_SECRET") ?? "";
+const CF_API = "https://rtc.live.cloudflare.com/v1/apps/" + CF_APP;
 const R2 = {
-  endpoint: Deno.env.get("R2_ENDPOINT") ?? "",
+  endpoint: (Deno.env.get("R2_ENDPOINT") ?? "").replace(/\/+$/, ""),
   bucket: Deno.env.get("R2_BUCKET") ?? "",
   llave: Deno.env.get("R2_ACCESS_KEY_ID") ?? "",
   secreto: Deno.env.get("R2_SECRET_ACCESS_KEY") ?? "",
 };
 
-const SALA = "metropolitano-camaras";
-const DURA_EL_PASE_S = 14 * 60 * 60; // un día entero de torneo
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESION = /^[A-Za-z0-9_-]{8,120}$/;
+const GRABADOR = /^[a-z0-9]{16,40}$/;
+const CODECS: Record<string, string> = { "avc1": "mp4", "vp8": "webm", "vp9": "webm" };
+const PEDAZO_MAX = 8 * 1024 * 1024;   // 4 s de video a 1,5 Mbps son menos de 1 MB
+const PISTA = "camara";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-pedazo",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -72,82 +83,83 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
 
-// ------------------------------------------------------------- el JWT de LiveKit
+// ------------------------------------------------------------- Cloudflare Realtime
 
-const b64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const texto64 = (s: string) => b64url(new TextEncoder().encode(s));
+type Pista = { mid?: string; trackName?: string; sessionId?: string; errorCode?: string; errorDescription?: string };
+type RespuestaCF = {
+  sessionId?: string;
+  sessionDescription?: { type: string; sdp: string };
+  requiresImmediateRenegotiation?: boolean;
+  tracks?: Pista[];
+  errorCode?: string;
+  errorDescription?: string;
+};
 
-async function firmar(claims: Record<string, unknown>, dura = DURA_EL_PASE_S): Promise<string> {
-  const ahora = Math.floor(Date.now() / 1000);
-  const cuerpo = { iss: LK_KEY, nbf: ahora - 10, exp: ahora + dura, ...claims };
-  const datos = texto64(JSON.stringify({ alg: "HS256", typ: "JWT" })) + "." + texto64(JSON.stringify(cuerpo));
-  const llave = await crypto.subtle.importKey("raw", new TextEncoder().encode(LK_SECRETO), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const firma = new Uint8Array(await crypto.subtle.sign("HMAC", llave, new TextEncoder().encode(datos)));
-  return datos + "." + b64url(firma);
-}
-
-async function servidor(servicio: "RoomService" | "Egress", metodo: string, cuerpo: Record<string, unknown>) {
-  const token = await firmar({ sub: "metropolitano-camaras", video: { roomAdmin: true, roomRecord: true, room: SALA } }, 60);
-  const r = await fetch(`${LK_HTTP}/twirp/livekit.${servicio}/${metodo}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(cuerpo),
+async function cf(metodo: "GET" | "POST" | "PUT", ruta: string, cuerpo?: unknown): Promise<{ ok: boolean; datos: RespuestaCF }> {
+  const r = await fetch(CF_API + ruta, {
+    method: metodo,
+    headers: { Authorization: "Bearer " + CF_SECRETO, "Content-Type": "application/json" },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    signal: AbortSignal.timeout(10000),
   });
-  const datos = await r.json().catch(() => ({}));
-  return { ok: r.ok, datos };
+  const datos = (await r.json().catch(() => ({}))) as RespuestaCF;
+  return { ok: r.ok && !datos.errorCode, datos };
 }
 
-// Las grabaciones que siguen andando en la sala. El estado llega como nombre
-// del enum («EGRESS_ACTIVE») o como número (1); 0 = arrancando, 1 = activa.
-type Egress = { egress_id?: string; egressId?: string; status?: string | number; participant?: { identity?: string } };
-async function grabaciones() {
-  const r = await servidor("Egress", "ListEgress", { room_name: SALA, active: true });
-  const lista = ((r.datos.items || []) as Egress[]).map((e) => ({
-    egress_id: String(e.egress_id || e.egressId || ""),
-    identidad: String(e.participant?.identity || ""),
-    estado: String(e.status ?? ""),
-  })).filter((e) => e.egress_id);
-  return { ok: r.ok, lista };
+const errorCF = (d: RespuestaCF | Pista) => d.errorDescription || d.errorCode || "sin detalle";
+
+// ------------------------------------------------------------- R2 (escribir)
+
+const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+async function hmac(llave: string | ArrayBuffer, texto: string) {
+  const k = await crypto.subtle.importKey("raw", typeof llave === "string" ? new TextEncoder().encode(llave) : llave,
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", k, new TextEncoder().encode(texto));
+}
+const codificar = (p: string) => encodeURIComponent(p).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
+// Un PUT a la API de S3 de R2, con la firma AWS4 (SigV4) y el hash del cuerpo.
+async function r2Subir(clave: string, cuerpo: ArrayBuffer, tipo: string) {
+  const base = new URL(R2.endpoint);
+  const ruta = "/" + R2.bucket + "/" + clave.split("/").map(codificar).join("/");
+  const fecha = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const dia = fecha.slice(0, 8);
+  const alcance = dia + "/auto/s3/aws4_request";
+  const hash = hex(await crypto.subtle.digest("SHA-256", cuerpo));
+  const canonico = ["PUT", ruta, "", "host:" + base.host, "x-amz-content-sha256:" + hash, "x-amz-date:" + fecha, "",
+    "host;x-amz-content-sha256;x-amz-date", hash].join("\n");
+  const aFirmar = ["AWS4-HMAC-SHA256", fecha, alcance, hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonico)))].join("\n");
+  let llave = await hmac("AWS4" + R2.secreto, dia);
+  for (const parte of ["auto", "s3", "aws4_request"]) llave = await hmac(llave, parte);
+  const firma = hex(await hmac(llave, aFirmar));
+  return fetch(base.origin + ruta, {
+    method: "PUT",
+    headers: {
+      "Content-Type": tipo,
+      "x-amz-date": fecha,
+      "x-amz-content-sha256": hash,
+      Authorization: "AWS4-HMAC-SHA256 Credential=" + R2.llave + "/" + alcance + ", SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=" + firma,
+    },
+    body: cuerpo,
+    signal: AbortSignal.timeout(15000),
+  });
 }
 
 const aleatorio = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => (x % 36).toString(36)).join("");
 
-// La carpeta de cada tramo: la hora de Costa Rica (para reconocerla en R2) y
-// un pedazo al azar. Tiene que cumplir el check de la tabla:
-// ^metropolitano/[a-z0-9-]{8,80}$.
-function carpetaNueva(): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Costa_Rica", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `metropolitano/${p.year}${p.month}${p.day}-${p.hour}${p.minute}${p.second}-${aleatorio(6)}`;
-}
-
 // ------------------------------------------------------------- la función
 
 type Quien = { rol: "camara" | "organiza" | "mira"; yo: string; id?: string; numero?: number; nombre?: string };
+type Senal = { id: string; numero: number; nombre: string; sesion: string };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Solo POST." }, 405);
-  if (!LK_URL || !LK_KEY || !LK_SECRETO) {
-    return json({ error: "Las cámaras todavía no están disponibles: falta configurar LiveKit.", sin_configurar: true }, 503);
+  if (!CF_APP || !CF_SECRETO) {
+    return json({ error: "Las cámaras todavía no están disponibles: falta configurar Cloudflare Realtime.", sin_configurar: true }, 503);
   }
   const autorizacion = req.headers.get("Authorization") ?? "";
   if (!/^Bearer\s+\S+/i.test(autorizacion)) return json({ error: "Inicia sesión." }, 401);
-
-  let accion = "", camara: string | null = null, retraso = -1;
-  try {
-    const cuerpo = await req.json();
-    accion = String(cuerpo.accion || "");
-    camara = cuerpo.camara ? String(cuerpo.camara) : null;
-    const r = Number(cuerpo.retraso_s);
-    retraso = Number.isInteger(r) ? r : -1;
-  } catch { /* abajo se rechaza */ }
-  if (!["pase", "aire", "estado"].includes(accion) || (camara !== null && !UUID.test(camara))) {
-    return json({ error: "Pedido incompleto." }, 400);
-  }
 
   const comoQuienLlama = createClient(SUPABASE_URL, ANON_KEY, {
     auth: { persistSession: false },
@@ -158,82 +170,106 @@ Deno.serve(async (req) => {
   const q = data as Quien | null;
   if (!q) return json({ error: "Esta cuenta no es de la organización del Metropolitano." }, 403);
 
-  if (accion === "pase") {
-    if (q.rol === "camara") {
-      const identidad = "camara-" + q.id;
-      const token = await firmar({
-        sub: identidad,
-        name: "Cámara " + q.numero,
-        attributes: { numero: String(q.numero), nombre: String(q.nombre || "") },
-        video: {
-          room: SALA, roomJoin: true,
-          canPublish: true, canPublishSources: ["camera"],
-          canSubscribe: false, canPublishData: false, canUpdateOwnMetadata: false,
-        },
-      });
-      return json({ url: LK_URL, token, sala: SALA, rol: q.rol, identidad, numero: q.numero });
+  // ---- un pedazo de la grabación
+  const cabecera = req.headers.get("x-pedazo");
+  if (cabecera !== null) {
+    if (q.rol !== "organiza") return json({ error: "Solo administración graba la transmisión." }, 403);
+    if (!R2.endpoint || !R2.bucket || !R2.llave || !R2.secreto) {
+      return json({ error: "La transmisión pública todavía no está disponible: falta configurar la cubeta de Cloudflare R2.", sin_configurar: true }, 503);
     }
-    const identidad = "mira-" + q.yo + "-" + aleatorio(4);
-    const token = await firmar({
-      sub: identidad,
-      video: { room: SALA, roomJoin: true, canPublish: false, canSubscribe: true, canPublishData: false, hidden: true },
-    });
-    return json({ url: LK_URL, token, sala: SALA, rol: q.rol, identidad });
-  }
-
-  if (q.rol === "camara") return json({ error: "Una cámara no maneja la transmisión." }, 403);
-
-  if (accion === "estado") {
-    const g = await grabaciones();
-    return json({ grabando: g.lista, livekit: g.ok });
-  }
-
-  // "aire": solo administración. La base lo vuelve a preguntar al anotarlo.
-  if (q.rol !== "organiza") return json({ error: "Solo administración decide qué sale al aire." }, 403);
-  if (retraso < 0 || retraso > 3600) return json({ error: "El retraso va de 0 a 60 minutos." }, 400);
-  if (camara && (!R2.endpoint || !R2.bucket || !R2.llave || !R2.secreto)) {
-    return json({ error: "La transmisión pública todavía no está disponible: falta configurar la cubeta de Cloudflare R2.", sin_configurar: true }, 503);
-  }
-
-  let nueva = "", carpeta: string | null = null;
-  if (camara) {
-    const identidad = "camara-" + camara;
-    const lista = await servidor("RoomService", "ListParticipants", { room: SALA });
-    const esta = lista.ok && ((lista.datos.participants || []) as Array<{ identity: string }>).some((p) => p.identity === identidad);
-    if (!esta) return json({ error: "Esa cámara no está mandando video ahora: revisa que el celular esté en su página." }, 409);
-    carpeta = carpetaNueva();
-    const r = await servidor("Egress", "StartParticipantEgress", {
-      room_name: SALA,
-      identity: identidad,
-      screen_share: false,
-      preset: "H264_720P_30",
-      segment_outputs: [{
-        protocol: "HLS_PROTOCOL",
-        filename_prefix: carpeta + "/seg",
-        playlist_name: carpeta + "/lista.m3u8",
-        segment_duration: 4,
-        s3: { access_key: R2.llave, secret: R2.secreto, region: "auto", endpoint: R2.endpoint, bucket: R2.bucket, force_path_style: true },
-      }],
-    });
-    nueva = String(r.datos.egress_id || r.datos.egressId || "");
-    if (!r.ok || !nueva) {
-      return json({ error: "LiveKit no pudo empezar a grabar esa cámara: " + String(r.datos.msg || r.datos.message || "sin detalle") }, 502);
+    let p: { grabador?: unknown; dur_ms?: unknown; codec?: unknown } = {};
+    try { p = JSON.parse(cabecera); } catch { /* abajo */ }
+    const grabador = String(p.grabador || "");
+    const dur = Number(p.dur_ms);
+    const codec = String(p.codec || "");
+    if (!GRABADOR.test(grabador) || !Number.isInteger(dur) || dur < 500 || dur > 30000 || !CODECS[codec]) {
+      return json({ error: "Pedazo incompleto." }, 400);
     }
+    const { data: prefijo, error: e1 } = await comoQuienLlama.rpc("metropolitano_transmision_grabando", { p_grabador: grabador });
+    if (e1) return json({ error: e1.message }, 403);
+    if (!prefijo) return json({ error: "Esta computadora ya no es la que graba lo que está al aire.", no_graba: true }, 409);
+    const video = await req.arrayBuffer();
+    if (video.byteLength < 100 || video.byteLength > PEDAZO_MAX) return json({ error: "Pedazo vacío o demasiado grande." }, 400);
+    const ext = CODECS[codec];
+    const clave = `${prefijo}/${Date.now()}-${dur}-${codec}-${aleatorio(12)}.${ext}`;
+    const r = await r2Subir(clave, video, ext === "mp4" ? "video/mp4" : "video/webm");
+    if (!r.ok) return json({ error: "R2 no guardó el pedazo (" + r.status + ")." }, 502);
+    return json({ ok: true });
   }
 
-  const { data: puesto, error: e2 } = await comoQuienLlama.rpc("metropolitano_transmision_poner", {
-    p_camara: camara, p_retraso_s: retraso, p_prefijo: carpeta, p_egress: nueva || null,
-  });
-  const res = puesto as { ok?: boolean; error?: string } | null;
-  if (e2 || !res || !res.ok) {
-    if (nueva) await servidor("Egress", "StopEgress", { egress_id: nueva });
-    return json({ error: e2 ? e2.message : (res && res.error) || "No se pudo anotar." }, e2 ? 403 : 400);
+  let cuerpo: Record<string, unknown> = {};
+  try { cuerpo = await req.json(); } catch { /* abajo se rechaza */ }
+  const accion = String(cuerpo.accion || "");
+
+  // ---- la cámara publica su video
+  if (accion === "publicar") {
+    if (q.rol !== "camara") return json({ error: "Solo un celular cámara publica video." }, 403);
+    const sdp = String(cuerpo.sdp || "");
+    const mid = String(cuerpo.mid ?? "");
+    if (!sdp.startsWith("v=0") || !/^[A-Za-z0-9_-]{1,16}$/.test(mid)) return json({ error: "Pedido incompleto." }, 400);
+    // Solo video: si la oferta trae una línea de audio, no se publica.
+    if (/^m=audio /m.test(sdp)) return json({ error: "La cámara no manda sonido." }, 400);
+    const nueva = await cf("POST", "/sessions/new");
+    const sesion = String(nueva.datos.sessionId || "");
+    if (!nueva.ok || !SESION.test(sesion)) return json({ error: "Cloudflare no abrió la sesión: " + errorCF(nueva.datos) }, 502);
+    const r = await cf("POST", `/sessions/${sesion}/tracks/new`, {
+      sessionDescription: { type: "offer", sdp },
+      tracks: [{ location: "local", mid, trackName: PISTA }],
+    });
+    const pista = (r.datos.tracks || [])[0];
+    if (!r.ok || !r.datos.sessionDescription || (pista && pista.errorCode)) {
+      return json({ error: "Cloudflare no aceptó el video: " + errorCF(pista && pista.errorCode ? pista : r.datos) }, 502);
+    }
+    const { data: anotada, error: e2 } = await comoQuienLlama.rpc("metropolitano_camara_senal", { p_sesion: sesion });
+    const res = anotada as { ok?: boolean; error?: string } | null;
+    if (e2 || !res || !res.ok) return json({ error: e2 ? e2.message : (res && res.error) || "No se pudo anotar la cámara." }, 403);
+    return json({ sesion, sdp: r.datos.sessionDescription.sdp });
   }
 
-  // Ya anotado: se detienen las grabaciones viejas (todas menos la nueva).
-  const g = await grabaciones();
-  for (const e of g.lista) {
-    if (e.egress_id !== nueva) await servidor("Egress", "StopEgress", { egress_id: e.egress_id });
+  if (q.rol === "camara") return json({ error: "Una cámara no mira a las demás." }, 403);
+
+  // ---- las cámaras con señal
+  if (accion === "lista") {
+    const { data: lista, error: e3 } = await comoQuienLlama.rpc("metropolitano_camaras_senales");
+    if (e3) return json({ error: e3.message }, 403);
+    return json({ camaras: (lista as Senal[]) || [] });
   }
-  return json({ ok: true, egress_id: nueva || null });
+
+  // ---- pedir el video de unas cámaras
+  if (accion === "mirar") {
+    const ids = Array.isArray(cuerpo.camaras) ? (cuerpo.camaras as unknown[]).map(String).filter((x) => UUID.test(x)) : [];
+    let sesion = cuerpo.sesion ? String(cuerpo.sesion) : "";
+    if (!ids.length || ids.length > 20 || (sesion && !SESION.test(sesion))) return json({ error: "Pedido incompleto." }, 400);
+    const { data: lista, error: e4 } = await comoQuienLlama.rpc("metropolitano_camaras_senales");
+    if (e4) return json({ error: e4.message }, 403);
+    const elegidas = ((lista as Senal[]) || []).filter((c) => ids.includes(c.id) && SESION.test(c.sesion));
+    if (!elegidas.length) return json({ error: "Esas cámaras no tienen señal ahora." }, 409);
+    if (!sesion) {
+      const nueva = await cf("POST", "/sessions/new");
+      sesion = String(nueva.datos.sessionId || "");
+      if (!nueva.ok || !SESION.test(sesion)) return json({ error: "Cloudflare no abrió la sesión: " + errorCF(nueva.datos) }, 502);
+    }
+    const r = await cf("POST", `/sessions/${sesion}/tracks/new`, {
+      tracks: elegidas.map((c) => ({ location: "remote", sessionId: c.sesion, trackName: PISTA })),
+    });
+    if (!r.ok && !r.datos.tracks) return json({ error: "Cloudflare no dio el video: " + errorCF(r.datos), sesion_perdida: true }, 502);
+    const pistas = (r.datos.tracks || []).map((t, i) => ({
+      id: elegidas[i] ? elegidas[i].id : null,
+      mid: t.mid ?? null,
+      error: t.errorCode ? errorCF(t) : null,
+    }));
+    const oferta = r.datos.requiresImmediateRenegotiation && r.datos.sessionDescription ? r.datos.sessionDescription.sdp : null;
+    return json({ sesion, oferta, pistas });
+  }
+
+  if (accion === "responder") {
+    const sesion = String(cuerpo.sesion || "");
+    const sdp = String(cuerpo.sdp || "");
+    if (!SESION.test(sesion) || !sdp.startsWith("v=0")) return json({ error: "Pedido incompleto." }, 400);
+    const r = await cf("PUT", `/sessions/${sesion}/renegotiate`, { sessionDescription: { type: "answer", sdp } });
+    if (!r.ok) return json({ error: "Cloudflare no aceptó la respuesta: " + errorCF(r.datos), sesion_perdida: true }, 502);
+    return json({ ok: true });
+  }
+
+  return json({ error: "Pedido incompleto." }, 400);
 });

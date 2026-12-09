@@ -2736,68 +2736,110 @@ Eligió **las dos cosas**: una sala de control para la organización con todas
 las cámaras, y una al aire para el público, **con el retraso que elija la
 organización, que puede ser 0**. Lo pensó para 4 a 8 cámaras.
 
+**Primero se hizo con LiveKit y el 9/12 se pasó a Cloudflare Realtime.** El
+plan gratis de LiveKit graba 60 minutos al mes (el torneo pide unos 1500: una
+cámara al aire 5 horas los 5 días) y conecta 5000 minutos (8 cámaras 25 horas
+son unos 12 000). Alcanzaba pagando el plan de 50 dólares más unos 18 de
+grabación extra en diciembre; el dueño eligió no pagarlo. Cloudflare Realtime
+(el SFU de Cloudflare) regala 1000 GB al mes y lo que se publica no cuenta: el
+torneo gasta unos 150. **No graba**, así que la grabación la hace la
+computadora de la sala de control (abajo). LiveKit sigue siendo el de la
+llamada de la clase en vivo; las cámaras ya no lo usan.
+
 - **La cámara es un celular de la organización más**, con la función
   `camara` (`metropolitano_dispositivos`): se agrega, se vincula, se apaga y
   se desvincula igual que los otros, y Android lo deja fijo en su página
-  (`metropolitano-camara.html`). Manda **solo video**: ni micrófono (en la
-  sala de juego se guarda silencio, y hay menores) ni pantalla. Lo dice el
-  pase de LiveKit (`canPublishSources: ["camera"]`, `canSubscribe: false`),
-  no la página.
-- **La sala de control** (`metropolitano-camaras.html`) entra a la sala de
-  LiveKit `metropolitano-camaras` oculta y sin publicar, y ve todas las
-  cámaras con uno o dos segundos de atraso. La ven administración y el equipo
-  (`metropolitano_en_equipo()`); **solo administración** pone una cámara al
-  aire, la quita y cambia el retraso. Quién es quién lo dice
+  (`metropolitano-camara.html`). Publica **solo video**: ni micrófono (en la
+  sala de juego se guarda silencio, y hay menores) ni pantalla. La página no
+  pide el micrófono y la Edge Function rechaza una oferta con audio.
+- **Cada cámara publica en su propia sesión de Cloudflare**, que abre la Edge
+  Function `metropolitano-camaras` (el secreto de la app de Realtime no sale
+  del servidor) y anota en `metropolitano_camaras_senal` con el token de la
+  cámara. El celular renueva la señal cada 20 s directo con la base
+  (`metropolitano_camara_senal`); **la que no renovó en 75 s no aparece**. Si
+  se corta, vuelve a publicar sola con otra sesión.
+- **La sala de control** (`metropolitano-camaras.html`) pregunta cada 6 s qué
+  cámaras tienen señal (`metropolitano_camaras_senales()`: solo
+  administración y el equipo; una cámara no ve a las demás) y pide el video de
+  las que todavía no tiene, o que volvieron con otra sesión, **en una sola
+  conexión** (`tracks/new` con pistas remotas y la renegociación que pide
+  Cloudflare). Las ve con uno o dos segundos de atraso. La ven administración
+  y el equipo (`metropolitano_en_equipo()`); **solo administración** pone una
+  cámara al aire, la quita y cambia el retraso. Quién es quién lo dice
   `metropolitano_camaras_quien()`, con el token de quien llama.
+- **La computadora que pone la cámara al aire es la que la graba**: con
+  MediaRecorder, en pedazos de unos 4 s, **cada uno un archivo entero** (un
+  MediaRecorder nuevo por pedazo, que se puede reproducir solo), MP4 si el
+  navegador lo graba (lo reproduce también el iPhone) y si no WebM. El cambio
+  de un pedazo al siguiente lo marca el primer `dataavailable` del grabador
+  (`start(4000)`), no un `setInterval`: con la ventana minimizada, Chrome
+  demora los relojes de la página hasta un minuto. Los sube a la Edge
+  Function, que los guarda en una **cubeta privada de Cloudflare R2**, una
+  carpeta por tramo (cada vez que se pone una cámara al aire).
+- **Un solo grabador por tramo**: cada pestaña de la sala de control inventa su
+  número (`sessionStorage`), `metropolitano_transmision_poner()` lo anota en
+  el tramo y la Edge Function solo acepta pedazos de ese
+  (`metropolitano_transmision_grabando()`). Con dos computadoras abiertas no
+  suben las dos; la otra dice que no graba y ofrece «Grabar desde esta
+  computadora» (un tramo nuevo con ella de grabadora). **Esa computadora no se
+  cierra mientras haya transmisión**, y la página lo dice.
+- **El nombre de cada pedazo dice cuándo terminó** (la hora del servidor de la
+  Edge Function, no la de la computadora), cuánto dura, con qué se grabó y 12
+  letras al azar: `<carpeta>/<fin ms>-<dura ms>-<avc1|vp8|vp9>-<azar>.<mp4|webm>`.
 - **El retraso lo pone el servidor, nunca la página.** Si el público recibiera
   el video en vivo y el reproductor lo atrasara, cualquiera lo adelantaría
-  desde la consola y le pasaría jugadas a un jugador. Por eso la cámara al aire
-  la graba LiveKit (`ParticipantEgress`, HLS en pedazos de 4 s) en una
-  **cubeta privada de Cloudflare R2**, una carpeta por tramo (cada vez que se
-  pone una cámara al aire), y el worker (`/en-vivo/…`, en `worker.js`) es el
-  único que la lee: la lista que le da al público solo trae pedazos que
+  desde la consola y le pasaría jugadas a un jugador. El worker (`/en-vivo/…`,
+  en `worker.js`) es el único que lee la cubeta: lista los pedazos del tramo
+  (ListObjectsV2, desde un poco antes del corte), le da al público solo los que
   terminaron antes de «ahora menos el retraso», y **un pedazo más nuevo
-  contesta 404 aunque exista**. Con retraso 0 el público queda unos segundos
-  detrás (lo que tarda HLS); la sala de control sigue en vivo.
+  contesta 404 aunque exista** (la hora va en el nombre; sin las letras al
+  azar, nadie adivina el nombre de uno). Con retraso 0 el público queda unos
+  10 segundos detrás (un pedazo, la subida y la vuelta de la página); la sala
+  de control sigue en vivo.
+- **La página pública pega los pedazos con MediaSource** (ManagedMediaSource
+  en el iPhone), en modo `sequence`: cada archivo empieza su reloj en cero y el
+  navegador lo pone a continuación del anterior. Arranca con los dos últimos,
+  borra lo ya visto y salta cerca del final si se quedó atrás. Antes era HLS
+  con hls.js (la lista la escribía LiveKit); se quitó.
 - **Al cambiar de cámara no se corta lo que va con retraso**: el worker busca
   el tramo que estaba al aire hace «retraso» segundos
   (`metropolitano_transmision_publica()` le da los tramos que todavía pueden
   verse), y la página arma el reproductor de nuevo cuando cambia el tramo. Al
   quitar del aire, el público sigue viendo hasta llegar a ese momento.
-- **La hora de cada pedazo** sale de `#EXT-X-PROGRAM-DATE-TIME` si LiveKit lo
-  escribe y, si no, contando hacia atrás desde la hora en que se subió la lista
-  (el final del último pedazo).
 - **R2 se lee por la API de S3 firmada en el worker (AWS4) y no con un binding
   de R2**, a propósito: un binding a una cubeta que todavía no existe hace
   fallar el despliegue del sitio entero. Sin los secretos, `/en-vivo/` contesta
   503 y la página pública dice que no hay transmisión.
-- **Lo escribe la base**: `metropolitano_transmision` (una fila: qué cámara y
-  con cuánto retraso; con bitácora) y `metropolitano_transmision_tramos` no
-  tienen política de escritura; las escribe `metropolitano_transmision_poner()`
-  (solo `soy_admin()`), que la Edge Function `metropolitano-camaras` llama con
-  el token de quien pide **después** de arrancar la grabación, y si la base no
-  lo acepta, la detiene. Las grabaciones viejas se detienen al final.
-- **Lo que se gasta**: cada cámara sube unos 2 Mbps a 720p (con tres capas:
-  la sala de control mira las chicas). LiveKit cobra los minutos de cada
-  cámara conectada y los de la grabación de la que está al aire; R2 no cobra lo
-  que se baja, así que el público no suma costo de ancho de banda. **La cubeta
-  lleva una regla de ciclo de vida que borra lo de más de 3 días**: la política
-  de privacidad promete que el video «se borra a los pocos días».
+- **Lo escribe la base**: `metropolitano_transmision` (una fila: qué cámara,
+  con cuánto retraso y quién graba; con bitácora),
+  `metropolitano_transmision_tramos` y `metropolitano_camaras_senal` no tienen
+  política de escritura; las escriben `metropolitano_transmision_poner()`
+  (solo `soy_admin()`, que la sala de control llama directo) y
+  `metropolitano_camara_senal()` (solo el celular cámara con la sesión viva).
+- **Lo que se gasta**: cada cámara sube 1,5 Mbps a 720p. Cloudflare Realtime
+  cobra lo que sale hacia quien mira, después de 1000 GB al mes; R2 no cobra lo
+  que se baja, así que el público no suma costo de ancho de banda. La
+  computadora de la sala de control baja todas las cámaras y sube la que está
+  al aire: necesita buen internet. **La cubeta lleva una regla de ciclo de vida
+  que borra lo de más de 3 días**: la política de privacidad promete que el
+  video «se borra a los pocos días».
 - **Las bases del torneo ya lo cubren**: «La FCA puede usar fotos y videos del
   torneo, de participantes y acompañantes, en sus canales oficiales»
-  (`metropolitano-2026.html`). En la política de privacidad, LiveKit y
-  Cloudflare dicen ahora lo de las cámaras.
-- **Para encenderla** (una vez): crear la cubeta en Cloudflare R2 y dos tokens
-  de R2, uno que escriba (secretos de Supabase de la función: `R2_ENDPOINT`,
-  `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) y otro que solo lea
-  (los mismos nombres, como secretos del worker en Cloudflare). LiveKit ya está
-  configurado por la llamada de la clase; la grabación (Egress) tiene que estar
-  disponible en ese proyecto de LiveKit. Y la regla de ciclo de vida de 3 días.
+  (`metropolitano-2026.html`). En la política de privacidad, Cloudflare dice
+  ahora lo de las cámaras (Realtime y R2).
+- **Para encenderla** (una vez): crear una app de **Realtime SFU** en el panel
+  de Cloudflare (secretos de Supabase de la función: `CF_REALTIME_APP_ID` y
+  `CF_REALTIME_APP_SECRET`); la cubeta en Cloudflare R2 y dos tokens de R2, uno
+  que escriba (secretos de Supabase: `R2_ENDPOINT`, `R2_BUCKET`,
+  `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) y otro que solo lea (los mismos
+  nombres, como secretos del worker en Cloudflare). Y la regla de ciclo de vida
+  de 3 días.
 
 Lo prueba `verificar-metropolitano-camaras.js` (roto a propósito, dejando
 pasar todos los pedazos sin mirar el retraso, salta). Impersonando roles en
-SQL: una cuenta cualquiera no ve las tablas ni puede poner nada al aire
-(42501); administración sí; anon solo llama a lo público.
+SQL: una cuenta cualquiera no ve las tablas, ni la señal de las cámaras, ni
+puede poner nada al aire (42501); administración sí; anon solo llama a lo
+público.
 
 #### Los correos del pago
 

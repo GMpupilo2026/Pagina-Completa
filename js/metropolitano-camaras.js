@@ -2,12 +2,19 @@
  * del Metropolitano 2026.
  *
  * Mira en vivo (uno o dos segundos) todas las cámaras: los celulares de la
- * organización con la función «camara» (metropolitano-camara.html). Entra a
- * la sala de LiveKit oculta y sin publicar nada; el pase lo da la Edge
- * Function metropolitano-camaras, que le pregunta a la base quién es quién.
+ * organización con la función «camara» (metropolitano-camara.html), que
+ * publican su video en Cloudflare Realtime. Cada pocos segundos le pregunta
+ * a la Edge Function metropolitano-camaras qué cámaras tienen señal y pide el
+ * video de las que todavía no tiene (o que volvieron a conectarse con otra
+ * sesión), todo en UNA conexión.
  *
  * Administración, además, decide qué sale al público (una cámara o ninguna)
- * y con cuánto retraso (de 0 a 60 minutos): la página pública
+ * y con cuánto retraso (de 0 a 60 minutos), y LA COMPUTADORA QUE PONE LA
+ * CÁMARA AL AIRE ES LA QUE LA GRABA: con MediaRecorder, en pedazos de unos 4
+ * segundos (cada pedazo es un archivo entero, que se puede reproducir solo),
+ * que sube a la Edge Function y esta guarda en R2. Si otra computadora tiene
+ * la sala abierta, no graba (la base anota un solo grabador por tramo); puede
+ * tomar la grabación con «Grabar desde esta computadora». La página pública
  * (metropolitano-en-vivo.html) solo recibe lo que ya es más viejo que el
  * retraso, y eso lo recorta el worker, no esta página. El equipo de la
  * organización ve las cámaras y lo que está al aire, sin los botones.
@@ -17,17 +24,38 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  let LK = null;
-  let sala = null;
-  let rol = null;
-  let quiere = true;
-  let intentos = 0;
-  let transmision = { camara: null, retraso_s: 900 };
-  let grabando = null;     // la lista de grabaciones activas de LiveKit, o null si no se supo
-  const tarjetas = new Map();   // identidad → { li, video, nombre }
+  const W = window.MetropolitanoWebrtc;
+  const TROZO_MS = 4000;
+  const BITS = 1500000;
+  // Primero MP4 (lo reproduce también el iPhone); si el navegador no lo graba, WebM.
+  const FORMATOS = [
+    { mime: "video/mp4;codecs=avc1", codec: "avc1" },
+    { mime: "video/webm;codecs=vp8", codec: "vp8" },
+    { mime: "video/webm;codecs=vp9", codec: "vp9" },
+  ];
 
-  const esCamara = (identidad) => /^camara-[0-9a-f-]{36}$/i.test(identidad);
-  const idDe = (identidad) => identidad.slice("camara-".length);
+  let rol = null;
+  let transmision = { camara: null, retraso_s: 900, grabador: null };
+  let camaras = [];                 // las que tienen señal: { id, numero, nombre, sesion }
+  const tarjetas = new Map();       // id → { li, video, nombre, aire, nota }
+  const pistas = new Map();         // id → MediaStreamTrack
+  const pedidas = new Map();        // id → la sesión de la cámara cuyo video ya se pidió
+  const mids = new Map();           // mid → id
+  let pc = null;
+  let sesion = null;
+  let cola = Promise.resolve();     // las operaciones sobre la sesión, de a una
+  let cerrando = false;
+
+  // El número de grabador de esta pestaña: inventado una vez, guardado mientras
+  // la pestaña siga abierta (al recargar sigue siendo la misma grabadora).
+  const miGrabador = (() => {
+    let g = sessionStorage.getItem("metropolitano_grabador");
+    if (!/^[a-z0-9]{24}$/.test(g || "")) {
+      g = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => (x % 36).toString(36)).join("");
+      sessionStorage.setItem("metropolitano_grabador", g);
+    }
+    return g;
+  })();
 
   function estado(texto, error) {
     const e = $("estado");
@@ -36,36 +64,21 @@
     e.classList.toggle("dark:text-red-300", !!error);
   }
 
-  async function funcion(body) {
-    const { data, error } = await window.sb.functions.invoke("metropolitano-camaras", { body });
-    if (error) {
-      let m = error.message;
-      try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) { /* sin cuerpo */ }
-      throw new Error(m);
-    }
-    if (data && data.error) throw new Error(data.error);
-    return data;
-  }
-
   const minutos = (s) => {
     if (!s) return "sin retraso";
     const m = s / 60;
     return (Number.isInteger(m) ? m : m.toFixed(1).replace(".", ",")) + (m === 1 ? " minuto" : " minutos") + " de retraso";
   };
-
-  function nombreDe(p) {
-    const a = p.attributes || {};
-    return (p.name || "Cámara") + (a.nombre && a.nombre !== p.name ? " · " + a.nombre : "");
-  }
+  const nombreDe = (c) => "Cámara " + c.numero + (c.nombre && c.nombre !== "Cámara " + c.numero ? " · " + c.nombre : "");
 
   // ------------------------------------------------------------- las tarjetas
 
-  function tarjeta(p) {
-    let t = tarjetas.get(p.identity);
+  function tarjeta(c) {
+    let t = tarjetas.get(c.id);
     if (t) return t;
     const li = document.createElement("li");
     li.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md overflow-hidden";
-    li.dataset.identidad = p.identity;
+    li.dataset.camara = c.id;
     const video = document.createElement("video");
     video.autoplay = true;
     video.muted = true;
@@ -81,79 +94,163 @@
     aire.className = "hidden rounded-full px-2.5 py-0.5 text-xs font-bold bg-red-700 text-white";
     aire.textContent = "🔴 AL AIRE";
     fila.append(nombre, aire);
-    pie.append(fila);
-    video.setAttribute("aria-label", "");
+    const nota = document.createElement("p");
+    nota.className = "nota hidden text-sm text-brand-600 dark:text-brand-300";
+    pie.append(fila, nota);
     if (rol === "organiza") {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "poner bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60";
-      b.addEventListener("click", () => ponerAlAire(idDe(p.identity), b));
+      b.addEventListener("click", () => ponerAlAire(c.id, b));
       pie.append(b);
     }
     li.append(video, pie);
     $("camaras").append(li);
-    t = { li, video, nombre, aire };
-    tarjetas.set(p.identity, t);
+    t = { li, video, nombre, aire, nota };
+    tarjetas.set(c.id, t);
     return t;
   }
 
-  function pintarTarjeta(p) {
-    const t = tarjeta(p);
-    t.nombre.textContent = nombreDe(p);
-    t.video.setAttribute("aria-label", "Lo que ve " + nombreDe(p));
-    const alAire = transmision.camara === idDe(p.identity);
-    t.aire.classList.toggle("hidden", !alAire);
-    t.li.classList.toggle("ring-4", alAire);
-    t.li.classList.toggle("ring-red-700", alAire);
-    const b = t.li.querySelector("button.poner");
-    if (b) {
-      b.textContent = alAire ? "Está al aire" : "📺 Poner al aire";
-      b.disabled = alAire;
-    }
-  }
-
-  function quitarTarjeta(identidad) {
-    const t = tarjetas.get(identidad);
-    if (t) t.li.remove();
-    tarjetas.delete(identidad);
-  }
-
   function pintarTodo() {
-    if (sala) sala.remoteParticipants.forEach((p) => { if (esCamara(p.identity)) pintarTarjeta(p); });
-    const n = tarjetas.size;
+    for (const c of camaras) {
+      const t = tarjeta(c);
+      t.nombre.textContent = nombreDe(c);
+      t.video.setAttribute("aria-label", "Lo que ve " + nombreDe(c));
+      const alAire = transmision.camara === c.id;
+      t.aire.classList.toggle("hidden", !alAire);
+      t.li.classList.toggle("ring-4", alAire);
+      t.li.classList.toggle("ring-red-700", alAire);
+      const b = t.li.querySelector("button.poner");
+      if (b) {
+        b.textContent = alAire ? "Está al aire" : "📺 Poner al aire";
+        b.disabled = alAire;
+      }
+    }
+    for (const [id, t] of tarjetas) {
+      if (!camaras.some((c) => c.id === id)) { t.li.remove(); tarjetas.delete(id); }
+    }
+    const n = camaras.length;
     $("vacio").classList.toggle("hidden", n > 0);
     $("cuantas").textContent = n ? (n === 1 ? "1 cámara conectada" : n + " cámaras conectadas") : "";
     pintarAire();
   }
 
+  function notaDe(id, texto) {
+    const t = tarjetas.get(id);
+    if (!t) return;
+    t.nota.textContent = texto || "";
+    t.nota.classList.toggle("hidden", !texto);
+  }
+
+  // ------------------------------------------------------------- la conexión con Cloudflare
+
+  function reiniciar() {
+    if (pc) { try { pc.close(); } catch (e) { /* nada */ } }
+    pc = null;
+    sesion = null;
+    pedidas.clear();
+    mids.clear();
+  }
+
+  function conexionNueva() {
+    const nueva = W.conexion();
+    nueva.addEventListener("track", (ev) => {
+      const id = mids.get(ev.transceiver.mid);
+      if (!id) return;
+      pistas.set(id, ev.track);
+      const t = tarjetas.get(id);
+      if (t) { t.video.srcObject = new MediaStream([ev.track]); t.video.dataset.pista = ev.transceiver.mid; }
+      notaDe(id, "");
+      revisarGrabacion();
+    });
+    nueva.addEventListener("connectionstatechange", () => {
+      if (pc !== nueva) return;
+      if (nueva.connectionState === "failed") {
+        estado("Se cortó la conexión con las cámaras: se vuelve a conectar…", true);
+        reiniciar();
+      }
+    });
+    return nueva;
+  }
+
+  async function pedirVideo(ids) {
+    if (!pc) pc = conexionNueva();
+    const esta = pc;
+    let r;
+    try {
+      r = await W.funcion({ accion: "mirar", sesion: sesion || undefined, camaras: ids });
+    } catch (e) {
+      if (e.sesion_perdida) reiniciar();
+      throw e;
+    }
+    if (pc !== esta) return;
+    sesion = r.sesion;
+    for (const p of r.pistas || []) {
+      const c = camaras.find((x) => x.id === p.id);
+      if (!c) continue;
+      if (p.error || !p.mid) { notaDe(p.id, "Sin video por ahora (" + (p.error || "no llegó") + "). Se vuelve a intentar sola."); continue; }
+      mids.set(String(p.mid), p.id);
+      pedidas.set(p.id, c.sesion);
+    }
+    if (r.oferta) {
+      await esta.setRemoteDescription({ type: "offer", sdp: r.oferta });
+      await esta.setLocalDescription(await esta.createAnswer());
+      await W.candidatos(esta);
+      try {
+        await W.funcion({ accion: "responder", sesion, sdp: esta.localDescription.sdp });
+      } catch (e) {
+        if (e.sesion_perdida) reiniciar();
+        throw e;
+      }
+    }
+  }
+
+  async function revisarCamaras() {
+    let r;
+    try { r = await W.funcion({ accion: "lista" }); } catch (e) { estado(e.message, true); return; }
+    camaras = r.camaras || [];
+    pintarTodo();
+    const faltan = camaras.filter((c) => pedidas.get(c.id) !== c.sesion).map((c) => c.id);
+    if (faltan.length) {
+      try { await pedirVideo(faltan); estado(""); } catch (e) { estado("No se pudo traer el video de las cámaras: " + e.message, true); }
+    }
+    revisarGrabacion();
+  }
+
+  const enCola = (f) => { cola = cola.then(f, f).catch(() => {}); return cola; };
+
   // ------------------------------------------------------------- lo que está al aire
+
+  const soyGrabadora = () => rol === "organiza" && !!transmision.camara && transmision.grabador === miGrabador;
 
   function pintarAire() {
     const id = transmision.camara;
-    const p = id && sala ? sala.remoteParticipants.get("camara-" + id) : null;
-    const nombre = p ? nombreDe(p) : null;
+    const c = id ? camaras.find((x) => x.id === id) : null;
     const texto = $("aire-texto");
     if (!id) {
       texto.textContent = "Ahora no hay ninguna cámara al aire: el público ve el aviso de que no hay transmisión.";
     } else {
-      texto.textContent = "Al aire: " + (nombre || "una cámara que ahora no está conectada") + ", con " + minutos(transmision.retraso_s) + ".";
+      texto.textContent = "Al aire: " + (c ? nombreDe(c) : "una cámara que ahora no está conectada") + ", con " + minutos(transmision.retraso_s) + ".";
     }
-    // La grabación termina sola si el celular sale de la sala: se avisa.
-    const caida = id && grabando && !grabando.some((g) => g.identidad === "camara-" + id);
-    $("aire-caida").classList.toggle("hidden", !caida);
+    $("aire-caida").classList.toggle("hidden", !(id && !c));
+    const g = $("grabacion");
+    if (g) {
+      const otra = id && rol === "organiza" && !soyGrabadora();
+      g.classList.toggle("hidden", !id || rol !== "organiza");
+      $("grabacion-texto").textContent = !id ? "" : soyGrabadora()
+        ? "Esta computadora está grabando lo que sale al aire. No la cierres ni la apagues mientras haya transmisión, y déjala conectada a internet."
+        : "Otra computadora (u otra pestaña) es la que graba lo que sale al aire. Si esa se cerró, toma la grabación desde aquí.";
+      $("tomar").classList.toggle("hidden", !otra);
+    }
     if ($("quitar")) $("quitar").disabled = !id;
     if ($("retraso") && document.activeElement !== $("retraso")) $("retraso").value = String(transmision.retraso_s / 60).replace(".", ",");
   }
 
   async function leerTransmision() {
-    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, retraso_s, cambiado_en").maybeSingle();
+    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, retraso_s, grabador, cambiado_en").maybeSingle();
     if (!error && data) transmision = data;
-    if (transmision.camara) {
-      try { grabando = (await funcion({ accion: "estado" })).grabando || []; } catch (e) { grabando = null; }
-    } else {
-      grabando = null;
-    }
     pintarTodo();
+    revisarGrabacion();
   }
 
   function retrasoElegido() {
@@ -163,9 +260,30 @@
     return Math.round(m * 60);
   }
 
+  // La carpeta de cada tramo: la hora de Costa Rica (para reconocerla en R2) y
+  // letras al azar. Tiene que cumplir el check de la tabla: ^metropolitano/[a-z0-9-]{8,80}$.
+  function carpetaNueva() {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Costa_Rica", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    const azar = Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => (x % 36).toString(36)).join("");
+    return `metropolitano/${p.year}${p.month}${p.day}-${p.hour}${p.minute}${p.second}-${azar}`;
+  }
+
+  async function poner(camara, retraso) {
+    const { data, error } = await window.sb.rpc("metropolitano_transmision_poner", {
+      p_camara: camara, p_retraso_s: retraso,
+      p_prefijo: camara ? carpetaNueva() : null, p_grabador: camara ? miGrabador : null,
+    });
+    if (error) throw new Error(error.message);
+    if (data && data.ok === false) throw new Error(data.error || "No se pudo.");
+  }
+
   async function ponerAlAire(camara, boton) {
     const retraso = retrasoElegido();
     if (retraso === null) { window.Avisos.avisar("El retraso va de 0 a 60 minutos.", { tipo: "error" }); $("retraso").focus(); return; }
+    if (!formato()) { window.Avisos.avisar("Este navegador no puede grabar video. Abre la sala de control en Chrome o Edge de una computadora.", { tipo: "error" }); return; }
     if (retraso === 0) {
       const sigue = await window.Avisos.confirmar("Sin retraso, quien mire la transmisión ve los tableros casi en vivo y podría pasarle jugadas a un jugador. ¿Ponerla así?", { titulo: "¿Sin retraso?", aceptar: "Poner al aire sin retraso", peligro: true });
       if (!sigue) return;
@@ -173,10 +291,24 @@
     if (boton) boton.disabled = true;
     estado("Poniendo la cámara al aire…");
     try {
-      await funcion({ accion: "aire", camara, retraso_s: retraso });
-      estado("Listo. El público la empieza a ver dentro de " + (retraso ? minutos(retraso).replace(" de retraso", "") : "unos segundos") + ".");
+      await poner(camara, retraso);
+      estado("Listo. Esta computadora la graba, y el público la empieza a ver dentro de " + (retraso ? minutos(retraso).replace(" de retraso", "") : "unos segundos") + ".");
     } catch (e) {
       estado(e.message, true);
+      window.Avisos.avisar(e.message, { tipo: "error" });
+    }
+    await leerTransmision();
+  }
+
+  async function tomarGrabacion() {
+    if (!transmision.camara) return;
+    if (!formato()) { window.Avisos.avisar("Este navegador no puede grabar video. Abre la sala de control en Chrome o Edge de una computadora.", { tipo: "error" }); return; }
+    const sigue = await window.Avisos.confirmar("La otra computadora deja de grabar y graba esta. El público puede ver un salto de unos segundos.", { titulo: "¿Grabar desde esta computadora?", aceptar: "Grabar desde aquí" });
+    if (!sigue) return;
+    try {
+      await poner(transmision.camara, transmision.retraso_s);
+      estado("Ahora esta computadora graba lo que sale al aire.");
+    } catch (e) {
       window.Avisos.avisar(e.message, { tipo: "error" });
     }
     await leerTransmision();
@@ -187,7 +319,7 @@
     if (!sigue) return;
     $("quitar").disabled = true;
     try {
-      await funcion({ accion: "aire", camara: null, retraso_s: transmision.retraso_s });
+      await poner(null, transmision.retraso_s);
       estado("Ya no hay ninguna cámara al aire.");
     } catch (e) {
       estado(e.message, true);
@@ -211,45 +343,84 @@
     await leerTransmision();
   }
 
-  // ------------------------------------------------------------- la sala de LiveKit
+  // ------------------------------------------------------------- la grabación
 
-  async function entrar() {
-    if (sala || !quiere) return;
-    try {
-      LK = LK || window.LivekitClient;
-      if (!LK) throw new Error("La librería de video no cargó: recarga la página.");
-      const p = await funcion({ accion: "pase" });
-      const nueva = new LK.Room({ adaptiveStream: true, dynacast: true });
-      nueva.on(LK.RoomEvent.TrackSubscribed, (track, pub, part) => {
-        if (!esCamara(part.identity) || track.kind !== "video") return;
-        const t = tarjeta(part);
-        track.attach(t.video);
-        pintarTodo();
-      });
-      nueva.on(LK.RoomEvent.ParticipantConnected, (part) => { if (esCamara(part.identity)) pintarTodo(); });
-      nueva.on(LK.RoomEvent.ParticipantDisconnected, (part) => { quitarTarjeta(part.identity); pintarTodo(); });
-      nueva.on(LK.RoomEvent.ParticipantAttributesChanged, () => pintarTodo());
-      nueva.on(LK.RoomEvent.Disconnected, () => {
-        if (sala !== nueva) return;
-        sala = null;
-        tarjetas.forEach((_, k) => quitarTarjeta(k));
-        pintarTodo();
-        if (quiere) { intentos += 1; estado("Se cortó la conexión con las cámaras: se vuelve a intentar…", true); setTimeout(entrar, Math.min(30, 3 * intentos) * 1000); }
-      });
-      sala = nueva;
-      await nueva.connect(p.url, p.token);
-      intentos = 0;
-      estado("");
-      pintarTodo();
-    } catch (e) {
-      const fallida = sala;
-      sala = null;
-      if (fallida) { try { await fallida.disconnect(); } catch (_) { /* nada */ } }
-      estado(e.message || "No se pudo entrar a las cámaras.", true);
-      intentos += 1;
-      if (quiere) setTimeout(entrar, Math.min(60, 5 * intentos) * 1000);
+  let grabando = null;   // { id, track, rec, formato }
+  let subidas = [];      // los pedazos esperando subir: { blob, dur, codec }
+  let subiendo = false;
+
+  function formato() {
+    if (!window.MediaRecorder) return null;
+    return FORMATOS.find((f) => MediaRecorder.isTypeSupported(f.mime)) || null;
+  }
+
+  // Un trozo: un MediaRecorder entero (así cada pedazo es un archivo que se
+  // reproduce solo). El cambio al siguiente lo marca el propio grabador con su
+  // primer «dataavailable» (start con timeslice), no un setInterval: con la
+  // ventana minimizada, Chrome demora los relojes de la página hasta un minuto.
+  function trozo(g) {
+    const rec = new MediaRecorder(new MediaStream([g.track]), { mimeType: g.formato.mime, videoBitsPerSecond: BITS });
+    const partes = [];
+    const inicio = performance.now();
+    let primero = true;
+    rec.addEventListener("dataavailable", (e) => {
+      if (e.data && e.data.size) partes.push(e.data);
+      if (primero && rec.state === "recording") {
+        primero = false;
+        if (grabando === g) g.rec = trozo(g);
+        rec.stop();
+      }
+    });
+    rec.addEventListener("stop", () => {
+      const dur = Math.round(performance.now() - inicio);
+      if (partes.length && dur >= 500) subir({ blob: new Blob(partes, { type: g.formato.mime }), dur: Math.min(dur, 30000), codec: g.formato.codec });
+    });
+    rec.start(TROZO_MS);
+    return rec;
+  }
+
+  function pararGrabacion() {
+    const g = grabando;
+    grabando = null;
+    if (g && g.rec && g.rec.state !== "inactive") { try { g.rec.stop(); } catch (e) { /* nada */ } }
+  }
+
+  function revisarGrabacion() {
+    const id = soyGrabadora() ? transmision.camara : null;
+    const track = id ? pistas.get(id) : null;
+    const viva = track && track.readyState === "live";
+    if (grabando && (!viva || grabando.id !== id || grabando.track !== track)) pararGrabacion();
+    if (!grabando && viva) {
+      const f = formato();
+      if (!f) { estado("Este navegador no puede grabar video: la transmisión pública no recibe nada. Abre la sala de control en Chrome o Edge de una computadora.", true); return; }
+      const g = { id, track, formato: f, rec: null };
+      grabando = g;
+      g.rec = trozo(g);
     }
   }
+
+  function subir(p) {
+    subidas.push(p);
+    // Si internet no da abasto, se pierden los más viejos y no los de ahora.
+    if (subidas.length > 6) { subidas = subidas.slice(-6); estado("La conexión de esta computadora no alcanza a subir el video a tiempo: el público verá saltos. Revisa el internet.", true); }
+    if (!subiendo) siguienteSubida();
+  }
+
+  async function siguienteSubida() {
+    subiendo = true;
+    while (subidas.length) {
+      const p = subidas.shift();
+      try {
+        await W.funcion(p.blob, { headers: { "Content-Type": p.blob.type, "x-pedazo": JSON.stringify({ grabador: miGrabador, dur_ms: p.dur, codec: p.codec }) } });
+      } catch (e) {
+        if (e.no_graba) { subidas = []; pararGrabacion(); leerTransmision(); break; }
+        estado("No se pudo subir un pedazo del video: " + e.message, true);
+      }
+    }
+    subiendo = false;
+  }
+
+  // ------------------------------------------------------------- arranque
 
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
@@ -267,11 +438,13 @@
     if (rol === "organiza") {
       $("form-retraso").addEventListener("submit", guardarRetraso);
       $("quitar").addEventListener("click", quitarDelAire);
+      $("tomar").addEventListener("click", tomarGrabacion);
     }
     await leerTransmision();
-    entrar();
-    setInterval(() => { if (!document.hidden) leerTransmision(); }, 15000);
-    window.addEventListener("pagehide", () => { quiere = false; if (sala) sala.disconnect(); });
+    enCola(revisarCamaras);
+    setInterval(() => { if (!cerrando) enCola(revisarCamaras); }, 6000);
+    setInterval(() => { if (!cerrando) leerTransmision(); }, 15000);
+    window.addEventListener("pagehide", () => { cerrando = true; pararGrabacion(); reiniciar(); });
   }
 
   iniciar();

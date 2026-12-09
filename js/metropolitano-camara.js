@@ -1,28 +1,35 @@
 /* El código de metropolitano-camara.html: el celular de la organización que
  * hace de cámara en el Metropolitano 2026.
  *
- * Manda SOLO su video (ni sonido ni pantalla) a la sala de LiveKit de las
- * cámaras, donde lo mira la sala de control (metropolitano-camaras.html).
+ * Publica SOLO su video (ni sonido ni pantalla) en Cloudflare Realtime, de
+ * donde lo toma la sala de control (metropolitano-camaras.html).
  * Administración elige allá cuál sale al público y con cuánto retraso; el
- * celular no decide nada de eso. El pase lo da la Edge Function
+ * celular no decide nada de eso. La sesión la abre la Edge Function
  * metropolitano-camaras, que le pregunta a la base si esta cuenta es una
- * cámara encendida con la sesión viva: al desvincular el celular, el próximo
- * pase ya no sale.
+ * cámara encendida con la sesión viva, y la anota; después el celular
+ * renueva la señal cada 20 segundos (metropolitano_camara_senal): si deja de
+ * hacerlo, la sala de control lo da por desconectado.
  *
- * Si se corta (el wifi de la sede, la sala que se reinicia), vuelve a entrar
- * solo, cada vez un poco más espaciado. La pantalla se queda encendida
- * (js/metropolitano-dispositivo.js) y Android la deja fija («Fijar apps»).
+ * Si se corta (el wifi de la sede, la conexión que se cae), vuelve a
+ * publicar solo, cada vez un poco más espaciado. La pantalla se queda
+ * encendida (js/metropolitano-dispositivo.js) y Android la deja fija
+ * («Fijar apps»).
  *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  let LK = null;
-  let sala = null;
+  const W = window.MetropolitanoWebrtc;
+  const BITS = 1500000;      // 1,5 Mbps: 720p nítido para una sala quieta
+  let pc = null;
+  let video = null;          // la pista de la cámara
+  let sesion = null;
   let quiere = false;
   let intentos = 0;
   let reintento = null;
+  let latido = null;
+  let caida = null;
   let trasera = true;
 
   function decir(texto, error) {
@@ -43,62 +50,64 @@
     $("detener").classList.toggle("hidden", !enVivo);
   }
 
-  async function pase() {
-    const { data, error } = await window.sb.functions.invoke("metropolitano-camaras", { body: { accion: "pase" } });
-    if (error) {
-      let m = error.message;
-      try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) { /* sin cuerpo */ }
-      throw new Error(m);
-    }
-    if (data && data.error) throw new Error(data.error);
-    if (!data || data.rol !== "camara") throw new Error("Este celular no está anotado como cámara.");
-    return data;
+  function capturar() {
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: trasera ? "environment" : "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+    });
   }
 
   function mostrarPropio() {
-    const pub = sala && sala.localParticipant.getTrackPublication(LK.Track.Source.Camera);
     const v = $("vista");
-    if (pub && pub.track) { pub.track.attach(v); v.classList.remove("hidden"); }
+    v.srcObject = video ? new MediaStream([video]) : null;
+    v.classList.toggle("hidden", !video);
+  }
+
+  function soltar() {
+    clearInterval(latido);
+    clearTimeout(caida);
+    if (pc) { try { pc.close(); } catch (e) { /* nada */ } }
+    pc = null;
+    sesion = null;
   }
 
   async function entrar() {
-    if (sala) return;
+    if (pc) return;
     quiere = true;
     clearTimeout(reintento);
     $("empezar").disabled = true;
     decir("Conectando con la sala de control…");
     try {
-      LK = LK || window.LivekitClient;
-      if (!LK) throw new Error("La librería de video no cargó: recarga la página.");
-      const p = await pase();
-      $("numero").textContent = "Cámara " + p.numero;
-      const nueva = new LK.Room({
-        adaptiveStream: false,
-        dynacast: true,
-        videoCaptureDefaults: { facingMode: trasera ? "environment" : "user", resolution: LK.VideoPresets.h720.resolution },
-        // Tres capas: la sala de control mira las chicas (muchas a la vez) y
-        // la grabación para el público toma la de 720p.
-        publishDefaults: { simulcast: true, videoSimulcastLayers: [LK.VideoPresets.h180, LK.VideoPresets.h360], videoEncoding: LK.VideoPresets.h720.encoding },
-      });
-      nueva.on(LK.RoomEvent.Disconnected, () => {
-        if (sala !== nueva) return;
-        sala = null;
-        marcar(false);
-        if (quiere) volverLuego("Se cortó la conexión.");
-      });
-      nueva.on(LK.RoomEvent.Reconnecting, () => decir("Se cortó un momento: reconectando…"));
-      nueva.on(LK.RoomEvent.Reconnected, () => decir("Volvió la conexión."));
-      sala = nueva;
-      await nueva.connect(p.url, p.token);
-      await nueva.localParticipant.setCameraEnabled(true);
+      if (!video || video.readyState === "ended") video = (await capturar()).getVideoTracks()[0];
       mostrarPropio();
+      const nueva = W.conexion();
+      pc = nueva;
+      const tr = nueva.addTransceiver(video, { direction: "sendonly" });
+      try {
+        const p = tr.sender.getParameters();
+        p.encodings = (p.encodings && p.encodings.length ? p.encodings : [{}]).map((e) => Object.assign(e, { maxBitrate: BITS }));
+        await tr.sender.setParameters(p);
+      } catch (e) { /* el navegador elige */ }
+      nueva.addEventListener("connectionstatechange", () => {
+        if (pc !== nueva) return;
+        const s = nueva.connectionState;
+        if (s === "connected") { clearTimeout(caida); return; }
+        // «disconnected» a veces se arregla solo; si en 8 s no volvió, se rehace.
+        if (s === "disconnected") { clearTimeout(caida); caida = setTimeout(() => { if (pc === nueva && nueva.connectionState !== "connected") cortada(); }, 8000); }
+        if (s === "failed" || s === "closed") cortada();
+      });
+      await nueva.setLocalDescription(await nueva.createOffer());
+      await W.candidatos(nueva);
+      const r = await W.funcion({ accion: "publicar", sdp: nueva.localDescription.sdp, mid: tr.mid });
+      if (pc !== nueva) return;
+      sesion = r.sesion;
+      await nueva.setRemoteDescription({ type: "answer", sdp: r.sdp });
+      latido = setInterval(renovar, 20000);
       intentos = 0;
       marcar(true);
       decir("Listo: la sala de control ya ve esta cámara. Deja el celular quieto, apuntando a lo que se quiere mostrar.");
     } catch (e) {
-      const fallida = sala;
-      sala = null;
-      if (fallida) { try { await fallida.disconnect(); } catch (_) { /* nada */ } }
+      soltar();
       marcar(false);
       const permiso = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
       if (permiso) {
@@ -112,32 +121,46 @@
     }
   }
 
+  async function renovar() {
+    if (!sesion) return;
+    const { data, error } = await window.sb.rpc("metropolitano_camara_senal", { p_sesion: sesion });
+    if (error || (data && data.ok === false)) decir("No se pudo avisar a la sala de control que esta cámara sigue: " + (error ? error.message : data.error), true);
+  }
+
+  function cortada() {
+    soltar();
+    marcar(false);
+    if (quiere) volverLuego("Se cortó la conexión.");
+  }
+
   function volverLuego(motivo) {
     intentos += 1;
     const s = Math.min(60, 3 * intentos);
     decir(motivo + " Se vuelve a intentar en " + s + " segundos.", true);
     clearTimeout(reintento);
-    reintento = setTimeout(() => { if (quiere && !sala) entrar(); }, s * 1000);
+    reintento = setTimeout(() => { if (quiere && !pc) entrar(); }, s * 1000);
   }
 
-  async function detener() {
+  function detener() {
     quiere = false;
     clearTimeout(reintento);
-    const s = sala;
-    sala = null;
-    if (s) { try { await s.disconnect(); } catch (_) { /* nada */ } }
-    $("vista").classList.add("hidden");
+    soltar();
+    if (video) { video.stop(); video = null; }
+    mostrarPropio();
     marcar(false);
     decir("Esta cámara dejó de mandar video. Si estaba al aire, el público deja de verla.");
     $("empezar").focus();
   }
 
   async function girar() {
-    if (!sala) return;
+    if (!pc) return;
     trasera = !trasera;
-    const pub = sala.localParticipant.getTrackPublication(LK.Track.Source.Camera);
     try {
-      if (pub && pub.track) await pub.track.restartTrack({ facingMode: trasera ? "environment" : "user" });
+      const nueva = (await capturar()).getVideoTracks()[0];
+      const sender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(nueva);
+      if (video) video.stop();
+      video = nueva;
       mostrarPropio();
       decir(trasera ? "Usando la cámara de atrás." : "Usando la cámara de adelante (la de la pantalla).");
     } catch (e) {
@@ -149,6 +172,8 @@
   async function iniciar() {
     const { data } = await window.sb.auth.getSession();
     if (!data.session) { window.location.href = "login.html?next=metropolitano-camara.html"; return; }
+    const { data: q } = await window.sb.rpc("metropolitano_camaras_quien");
+    if (q && q.rol === "camara") $("numero").textContent = "Cámara " + q.numero;
     $("empezar").addEventListener("click", entrar);
     $("detener").addEventListener("click", detener);
     $("girar").addEventListener("click", girar);
