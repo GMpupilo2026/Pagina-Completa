@@ -270,60 +270,94 @@
   const acompananteTexto = (a) => [a.nombre, a.parentesco, a.documento, a.nacimiento && "nació el " + a.nacimiento].filter(Boolean).join(", ");
   function texto(t, clase, datos) { const s = document.createElement("span"); s.className = "block " + (clase || ""); s.textContent = t; Object.assign(s.dataset, datos || {}); return s; }
 
+  // La ficha completa, en secciones (pedido del dueño, 9/12/2026: «me cuesta encontrar la
+  // información importante»). Arriba lo que se busca más: cómo contactarlo y su pago; abajo
+  // los trámites (permisos, Drive, correos).
   function detalles(x) {
     const d = document.createElement("details"); d.className = "mt-1";
     const s = document.createElement("summary"); s.className = "text-xs underline cursor-pointer"; s.textContent = "Todos los datos"; d.append(s);
-    const dl = document.createElement("dl"); dl.className = "text-xs mt-2 space-y-1";
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
-    const datos = [
-      [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
-      ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : x.agregado_a ? " (agregado después: envío aparte, con su propio pago)" : "")],
-      ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
-      ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
-      ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
-      ["Publicidad", x.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"],
-      ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
-      ["Nombre en FIDE", x.nombre_fide],
-      ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
-      ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
-      ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m.; trae su ropa de cama" : (x.hospedaje ? "No las aceptó" : "")],
-      ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
-      ["Acompaña a", x.visita && x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "")],
-      ["Viene de", x.provincia && [x.canton, x.provincia].filter(Boolean).join(", ")],
-      ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia], ["Correo", x.correo], ["Teléfono", x.telefono], ["Club", x.club],
-      ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
-      ["Emergencias", x.emergencia && [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ")],
-      ["Invitado titulado", x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") && !x.hospedaje_version ? "No se hospeda en el Estadio Nacional (se queda en otro lado); la alimentación y el parqueo, sin costo"
-        + (x.viaje && x.viaje.llegada ? "; viaja del " + x.viaje.llegada + " al " + x.viaje.salida : "")
-        : x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "") ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") : ""],
-      ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
-        + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : x.hospedaje_espera ? "En la lista de espera (estaba lleno)" : "No"],
-      ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto).join(" · ")],
-      // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
-      ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
-        ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
-        : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
-        : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
-      ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd))).join(" · ")],
-      ["Dieta", x.dieta],
-      ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
-      ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],
-      ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
-        x.factura.correo, x.factura.correo_copia, x.factura.telefono, x.factura.actividad && "actividad " + x.factura.actividad,
-        [x.factura.distrito, x.factura.canton, x.factura.provincia].filter(Boolean).join(", "), x.factura.senas].filter(Boolean).join(" · ")],
-      // La exoneración del IVA: revisarla (el documento está en la columna de archivos) antes de verificar el pago.
-      ["Exoneración del IVA", x.factura && x.factura.exoneracion && "⚠ Revisar antes de verificar el pago: " + x.factura.exoneracion.porcentaje + " % · documento " + x.factura.exoneracion.numero
-        + " · " + x.factura.exoneracion.institucion + " · " + x.factura.exoneracion.ley + " · emitida el " + window.HoraCR.fecha(x.factura.exoneracion.fecha)],
-      ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
-      ["Se inscribió", window.HoraCR.fechaHora(x.creado)],
-      ["Correo de confirmación", estadoCorreo(x)],
-      ["Correo del pago", x.pago_aviso_en ? "Enviado el " + window.HoraCR.fechaHora(x.pago_aviso_en) + " (" + (PAGO[x.pago_aviso_estado] || {}).texto + ")" : x.pago_aviso_error ? "No salió: " + x.pago_aviso_error : ""],
-      ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
-      ["Corrigió su inscripción", x.corregido_en ? window.HoraCR.fechaHora(x.corregido_en) : ""],
+    const titulado = x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "");
+    const secciones = [
+      ["📞", "Contacto", [
+        ["Teléfono", x.telefono], ["Correo", x.correo],
+        ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
+        ["Emergencias", x.emergencia && [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ")],
+      ]],
+      ["💳", "Pago", [
+        ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
+        ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
+        ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
+        ["Tesorería", x.tesoreria_revisado_en ? "Visto bueno el " + window.HoraCR.fechaHora(x.tesoreria_revisado_en) + (x.tesoreria_nota ? " · " + x.tesoreria_nota : "") : x.tesoreria_nota ? "Sin visto bueno · " + x.tesoreria_nota : ""],
+        ["Aceptada", x.aceptada ? "Sí: sale en la lista de jugadores" + (pendientesDe(x).length ? ", con pendiente: " + textoPendientes(x) : "") : ""],
+        ["Factura electrónica", x.factura && [x.factura.nombre, x.factura.comercial, (R.FACTURA_TIPOS[x.factura.tipo] || {}).nombre + " " + x.factura.identificacion,
+          x.factura.correo, x.factura.correo_copia, x.factura.telefono, x.factura.actividad && "actividad " + x.factura.actividad,
+          [x.factura.distrito, x.factura.canton, x.factura.provincia].filter(Boolean).join(", "), x.factura.senas].filter(Boolean).join(" · ")],
+        // La exoneración del IVA: revisarla (el documento está en la columna de archivos) antes de verificar el pago.
+        ["Exoneración del IVA", x.factura && x.factura.exoneracion && "⚠ Revisar antes de verificar el pago: " + x.factura.exoneracion.porcentaje + " % · documento " + x.factura.exoneracion.numero
+          + " · " + x.factura.exoneracion.institucion + " · " + x.factura.exoneracion.ley + " · emitida el " + window.HoraCR.fecha(x.factura.exoneracion.fecha)],
+      ]],
+      ["🪪", "Datos personales", [
+        [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
+        ["Nombre en FIDE", x.nombre_fide], ["Club", x.club],
+        ["Delegación", x.delegacion && x.delegacion + (x.es_delegado ? " (es el delegado)" : x.agregado_a ? " (agregado después: envío aparte, con su propio pago)" : "")],
+        ["Acompaña a", x.visita && x.visita + (x.visita_hospeda ? " (se hospeda en el Estadio)" : "")],
+        ["Viene de", x.provincia && [x.canton, x.provincia].filter(Boolean).join(", ")],
+        ["Nacionalidad / vive en", x.nacionalidad + " / " + x.pais_residencia],
+        ["Condición", x.condicion.join(", ")], ["Accesibilidad", x.accesibilidad],
+      ]],
+      ["🛏️", "Hospedaje, comidas y parqueo", [
+        ["Invitado titulado", titulado && !x.hospedaje_version ? "No se hospeda en el Estadio Nacional (se queda en otro lado); la alimentación y el parqueo, sin costo"
+          + (x.viaje && x.viaje.llegada ? "; viaja del " + x.viaje.llegada + " al " + x.viaje.salida : "")
+          : titulado ? "Hospedaje y alimentación de la organización" + (x.viaje && x.viaje.llegada ? ", del " + x.viaje.llegada + " al " + x.viaje.salida + (x.origen === "fuera" ? " según su vuelo" : " en el Estadio Nacional") : "") : ""],
+        ["Hospedaje", x.hospedaje ? x.hospedaje_desde + " a " + x.hospedaje_hasta + ", compartida " + (HABITACION[x.habitacion] || x.habitacion)
+          + (x.acepta_compartir ? " (aceptó compartir)" : "") + (x.acompanantes ? ", " + x.acompanantes + " acompañantes" : "") : x.hospedaje_espera ? "En la lista de espera (estaba lleno)" : "No"],
+        // Un acompañante por renglón: en una sola tira no se distinguía dónde terminaba uno.
+        ["Acompañantes", (x.acompanantes_detalle || []).map(acompananteTexto)],
+        ["Condiciones del hospedaje", x.acepta_hospedaje ? "Aceptadas (" + (x.hospedaje_version || "") + "): puerta a las 10:30 p.m.; trae su ropa de cama" : (x.hospedaje ? "No las aceptó" : "")],
+        // Día por día (comidas_dias); si no hay, del primer al último día, como antes.
+        ["Comidas", x.comidas.length ? (Array.isArray(x.comidas_dias) && x.comidas_dias.length
+          ? [...new Set(x.comidas_dias.map((e) => e.dia))].map((d) => diaCorto(d) + ": " + x.comidas_dias.filter((e) => e.dia === d).map((e) => e.comida).join(", ")).join(" · ")
+          : x.comidas.join(", ") + " del " + x.comidas_desde + " al " + x.comidas_hasta)
+          : x.alimentacion === "tal_vez" && x.tal_vez ? "Aún no lo sabe (podría: " + x.tal_vez.comidas.join(", ") + " del " + x.tal_vez.desde + " al " + x.tal_vez.hasta + ")" : "No"],
+        ["Platos", (Array.isArray(x.menu) ? x.menu : []).map((m) => m.comida + (m.dia ? " del " + diaCorto(m.dia) : "") + ": " + m.nombre + " de " + (m.cocina || "la organización") + ", " + R.dinero(Number(m.precio_usd)) + " × " + m.dias + " días = " + R.dinero(Number(m.usd)))],
+        ["Dieta", x.dieta],
+        ["Parqueo", x.parqueo ? (x.placa2 ? "Placas " + x.placa + " o " + x.placa2 + " (un espacio)" : "Placa " + x.placa) + " · " + (x.parqueo_dias || []).map(diaCorto).join(", ") + " (" + R.dinero(Number(x.parqueo_usd || 0)) + ")" : ""],
+        ["Viaje", x.viaje && [x.viaje.llegada && "llega " + x.viaje.llegada, x.viaje.salida && "sale " + x.viaje.salida, R.MEDIOS[x.viaje.medio], x.viaje.vuelo].filter(Boolean).join(" · ")],
+      ]],
+      ["📋", "Trámites", [
+        ["Publicidad", x.acepta_publicidad ? "Autoriza el uso de su nombre y su foto" : "No autoriza el uso de su nombre ni de su foto"],
+        ["Seguro y exoneración", x.acepta_seguro ? "Declaró su póliza y eximió a la FCA (texto " + (x.exoneracion_version || "—") + ")" : ""],
+        ["Se inscribió", window.HoraCR.fechaHora(x.creado)],
+        ["Corrigió su inscripción", x.corregido_en ? window.HoraCR.fechaHora(x.corregido_en) : ""],
+        ["En el Drive", x.drive_en ? "Sí, desde " + window.HoraCR.fechaHora(x.drive_en) : x.drive_error ? "Todavía no: " + x.drive_error : "Todavía no (se manda sola)"],
+        ["Correo de confirmación", estadoCorreo(x)],
+        ["Correo del pago", x.pago_aviso_en ? "Enviado el " + window.HoraCR.fechaHora(x.pago_aviso_en) + " (" + (PAGO[x.pago_aviso_estado] || {}).texto + ")" : x.pago_aviso_error ? "No salió: " + x.pago_aviso_error : ""],
+        ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
+      ]],
     ];
-    datos.filter(([, v]) => v).forEach(([k, v]) => { const p = document.createElement("div"); const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + ": "; const dd = document.createElement("dd"); dd.className = "inline"; dd.textContent = v; p.append(dt, dd); dl.append(p); });
-    d.append(dl);
-    // WhatsApp con un toque (pedido del dueño, 28/11/2026). Un número de Costa Rica sin código lleva el +506.
+    const cajas = {};
+    secciones.forEach(([icono, nombre, datos]) => {
+      const llenos = datos.filter(([, v]) => (Array.isArray(v) ? v.length : v));
+      if (!llenos.length && nombre !== "Contacto" && nombre !== "Trámites") return;
+      const caja = document.createElement("section"); caja.className = "mt-2 rounded-lg border border-brand-200 dark:border-brand-700 p-2";
+      const h = document.createElement("h2"); h.className = "text-xs font-bold uppercase tracking-wide mb-1";
+      const ic = document.createElement("span"); ic.setAttribute("aria-hidden", "true"); ic.textContent = icono + " ";
+      h.append(ic, document.createTextNode(nombre));
+      const dl = document.createElement("dl"); dl.className = "text-xs space-y-1";
+      llenos.forEach(([k, v]) => {
+        const p = document.createElement("div");
+        const dt = document.createElement("dt"); dt.className = "font-semibold inline"; dt.textContent = k + ": ";
+        p.append(dt);
+        if (Array.isArray(v)) {
+          // Una lista (acompañantes, platos): cada uno en su renglón, con su viñeta.
+          v.forEach((t) => { const dd = document.createElement("dd"); dd.className = "pl-3"; dd.textContent = "• " + t; p.append(dd); });
+        } else { const dd = document.createElement("dd"); dd.className = "inline"; dd.textContent = v; p.append(dd); }
+        dl.append(p);
+      });
+      caja.append(h, dl); d.append(caja); cajas[nombre] = caja;
+    });
+    // WhatsApp con un toque (pedido del dueño, 28/11/2026), dentro de Contacto. Un número de Costa Rica sin código lleva el +506.
     const wa = [["a la persona", x.telefono], ["a su responsable", x.responsable && x.responsable.telefono], ["a su contacto de emergencia", x.emergencia && x.emergencia.telefono]]
       .map(([quien, tel]) => [quien, tel, numeroWhatsApp(tel)]).filter(([, , n]) => n);
     if (wa.length) {
@@ -335,14 +369,14 @@
         a.setAttribute("aria-label", "WhatsApp " + quien + ", " + tel + " (se abre en otra pestaña)");
         a.append(ic, document.createTextNode("WhatsApp " + quien + " (" + tel + ")")); pw.append(a);
       });
-      d.append(pw);
+      cajas.Contacto.append(pw);
     }
-    // Reenviar el correo de confirmación (a la persona, o a toda su delegación).
+    // Reenviar el correo de confirmación (a la persona, o a toda su delegación), junto a cómo va ese correo.
     const re = document.createElement("button"); re.type = "button";
     re.className = "text-xs underline mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
     re.textContent = "✉ Reenviar el correo de confirmación" + (x.grupo ? " (a la delegación)" : "");
     re.addEventListener("click", () => reenviarCorreo(x, re));
-    d.append(re);
+    cajas["Trámites"].append(re);
     return d;
   }
 
