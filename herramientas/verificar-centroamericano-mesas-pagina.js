@@ -2501,6 +2501,9 @@ const CONTRASTE = `(sel) => {
         await oa.p.waitForTimeout(1500);
         igual("«Cuándo inició la ronda» solo trae los torneos abiertos: ni el de un evento archivado ni uno quitado, aunque sus árbitros sigan en la base",
             await oa.p.evaluate(() => [[...document.querySelectorAll("#ir-lista li")].map((li) => li.dataset.tnr), /de 1 categoría/.test(document.getElementById("ir-estado").textContent)]), [["1529733"], true]);
+        // Y en ninguna otra pestaña: el filtro está en `dentro()`, que usan todas (la tabla de enlaces, los avisos, LiveChess…).
+        igual("tampoco salen en «Árbitros y mesas» ni en ninguna otra parte de la página: ni su número ni sus árbitros",
+            await oa.p.evaluate(() => ["1500001", "1500002", "Vera Vieja", "Quique Quitado"].filter((t) => document.body.textContent.includes(t))), []);
         await oa.ctx.close();
         const o2 = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { ancho: 1100 });
         await o2.p.click("#pest-arbitros");
