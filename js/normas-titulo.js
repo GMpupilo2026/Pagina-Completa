@@ -172,7 +172,7 @@
     };
   }
 
-  const api = { evaluar, chequear, NORMAS, DP, porcentaje };
+  const api = { evaluar, chequear, NORMAS, DP, porcentaje, CON_TITULO, SIN_ELO };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.NormasTitulo = api;
 })(typeof self !== "undefined" ? self : this);

@@ -2322,6 +2322,20 @@ const FILAS_FIDE = [
     cierto("la fila del jugador de CRC sin licencia (licencia_fca de la base) lleva el borde rojo, el aviso escrito y lo que paga de licencia",
       /incluye la licencia FCA de un torneo \(₡5\s000\)/.test(await a.textContent("#filas")) && filaLic.borde === "rgb(220, 38, 38)" && filaLic.ancho === "4px"
       && filaLic.etiqueta === "⚠ Sin licencia FCA activa" && filaLic.ve && filaLic.fondo === "rgb(254, 242, 242)", JSON.stringify(filaLic));
+    // Titulados y normas (pedido del dueño, 9/12/2026): las reglas las prueba verificar-normas-torneo.js;
+    // aquí, que se pinte una tarjeta por clásico y la del festival, y que el estado vaya escrito.
+    {
+      const nt = await a.$$eval("#normas [data-normas-torneo]", (ss) => ss.map((s) => ({ t: s.dataset.normasTorneo, ve: s.checkVisibility(),
+        normas: [...s.querySelectorAll("[data-norma]")].map((li) => li.dataset.norma + ":" + li.dataset.estado),
+        catC: (s.querySelector('[data-norma="catC"]') || {}).textContent || "", tit: (s.querySelector("[data-titulados]") || {}).textContent })));
+      igual("una tarjeta de normas por clásico y la del festival", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival"]);
+      igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
+      cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
+      cierto("el B (60 min + 30 s) no da normas de jugador: el ritmo da 90 minutos",
+        /Normas de jugador \(GM, IM, WGM, WIM\): ninguna/.test(await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"]'))
+        && /90 minutos por jugador con 60 jugadas/.test(await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"] details')));
+      cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
+    }
     igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);
     // Cambiar los torneos (pedido del dueño, 6/12/2026): Ana (1950, nacida en 2013) juega A + Blitz y pasa al U14.
     {
