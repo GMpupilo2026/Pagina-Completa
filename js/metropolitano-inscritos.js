@@ -279,12 +279,9 @@
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
     const titulado = x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "");
     const secciones = [
-      ["📞", "Contacto", [
-        ["Teléfono", x.telefono], ["Correo", x.correo],
-        ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
-        ["Emergencias", x.emergencia && [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ")],
-      ]],
+      // El pago, lo primero (pedido del dueño, 9/12/2026): arriba lleva su estado en grande, el monto y el método.
       ["💳", "Pago", [
+        ["Método", x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : ""],
         ["Fecha y hora del depósito", x.pago_fecha ? window.HoraCR.fecha(x.pago_fecha) + (x.pago_hora ? ", " + window.HoraCR.hora(x.pago_fecha + "T" + String(x.pago_hora).slice(0, 5) + ":00-06:00") : "") : ""],
         ["Referencia del pago", [x.pago_referencia, x.pago_fecha].filter(Boolean).join(" · ")],
         ["Código de descuento", x.codigo_descuento && x.codigo_descuento + " (" + R.textoCodigo(x.descuento_pct, x.descuento_aplica) + ")"],
@@ -296,6 +293,11 @@
         // La exoneración del IVA: revisarla (el documento está en la columna de archivos) antes de verificar el pago.
         ["Exoneración del IVA", x.factura && x.factura.exoneracion && "⚠ Revisar antes de verificar el pago: " + x.factura.exoneracion.porcentaje + " % · documento " + x.factura.exoneracion.numero
           + " · " + x.factura.exoneracion.institucion + " · " + x.factura.exoneracion.ley + " · emitida el " + window.HoraCR.fecha(x.factura.exoneracion.fecha)],
+      ]],
+      ["📞", "Contacto", [
+        ["Teléfono", x.telefono], ["Correo", x.correo],
+        ["Responsable", x.responsable && [x.responsable.nombre, x.responsable.parentesco, x.responsable.documento, x.responsable.telefono, x.responsable.correo].filter(Boolean).join(" · ")],
+        ["Emergencias", x.emergencia && [x.emergencia.nombre, x.emergencia.parentesco, x.emergencia.telefono].filter(Boolean).join(" · ")],
       ]],
       ["🪪", "Datos personales", [
         [doc, x.documento], ["Nacimiento", x.nacimiento + " (" + R.edad(x.nacimiento, R.INICIO) + " años)"], ["Sexo", x.sexo === "f" ? "Femenino" : "Masculino"],
@@ -344,7 +346,7 @@
         ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
       ]],
     ];
-    const SIEMPRE = ["Contacto", "Hospedaje", "Comidas", "Parqueo", "Trámites"];
+    const SIEMPRE = ["Pago", "Contacto", "Hospedaje", "Comidas", "Parqueo", "Trámites"];
     const cajas = {};
     secciones.forEach(([icono, nombre, datos]) => {
       const llenos = datos.filter(([, v]) => (Array.isArray(v) ? v.length : v));
@@ -366,6 +368,16 @@
       });
       caja.append(h, dl); d.append(caja); cajas[nombre] = caja;
     });
+    // El estado del pago en grande, con su color y escrito (el color nunca va solo), y cuánto es.
+    const est = PAGO[x.pago_estado] || PAGO.por_revisar;
+    const cab = document.createElement("div"); cab.className = "flex flex-wrap items-center gap-2 mb-2";
+    cab.append(texto(est.texto, "inline-block rounded px-2 py-1 text-sm font-bold " + est.clase, { pagoEstado: x.pago_estado }));
+    const monto = Number(x.monto_usd)
+      ? (Number(x.monto_crc) ? R.colones(Number(x.monto_crc)) + " (" + R.dinero(Number(x.monto_usd)) + ")" : R.dinero(Number(x.monto_usd)))
+        + (Number(x.iva_usd) ? " · incluye IVA " + R.dinero(Number(x.iva_usd)) : "")
+      : "Sin costo";
+    cab.append(texto(monto, "inline text-sm font-bold"));
+    cajas.Pago.querySelector("h2").after(cab);
     // WhatsApp con un toque (pedido del dueño, 28/11/2026), dentro de Contacto. Un número de Costa Rica sin código lleva el +506.
     const wa = [["a la persona", x.telefono], ["a su responsable", x.responsable && x.responsable.telefono], ["a su contacto de emergencia", x.emergencia && x.emergencia.telefono]]
       .map(([quien, tel]) => [quien, tel, numeroWhatsApp(tel)]).filter(([, , n]) => n);
