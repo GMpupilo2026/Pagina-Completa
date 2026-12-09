@@ -82,7 +82,7 @@
     async function probar() {
         try {
             const { data: { session } } = await sb.auth.getSession();
-            await window.Notificaciones.probar(session);
+            await window.Notificaciones.probar(session, { llamada: true });
             avisar("Mandada: en unos segundos te llega una notificación de prueba a tus aparatos.");
         } catch (e) { await avisar(e.message || String(e), true); }
     }

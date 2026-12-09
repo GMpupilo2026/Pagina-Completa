@@ -65,10 +65,10 @@ async function llaves(): Promise<LlavesVapid> {
   return enMemoria;
 }
 
-type Aviso = { titulo: string; cuerpo: string; url?: string; etiqueta?: string };
+type Aviso = { titulo: string; cuerpo: string; url?: string; etiqueta?: string; vibrar?: number[]; insistir?: boolean };
 
 /* Manda un aviso a todos los aparatos de una lista de personas. */
-async function avisarA(ids: string[], aviso: Aviso) {
+async function avisarA(ids: string[], aviso: Aviso, opciones: { urgencia?: "high" | "normal"; ttl?: number } = {}) {
   if (!ids.length) return { mandados: 0, apagados: 0, fallos: [] as string[] };
   const { data: aparatos, error } = await admin
     .from("push_suscripciones")
@@ -80,7 +80,7 @@ async function avisarA(ids: string[], aviso: Aviso) {
   let mandados = 0, apagados = 0;
   const fallos: string[] = [];
   for (const a of aparatos ?? []) {
-    const r = await mandar(a as Suscripcion, aviso, k, CONTACTO);
+    const r = await mandar(a as Suscripcion, aviso, k, CONTACTO, opciones);
     if (r.ok) {
       mandados += 1;
       await admin.from("push_suscripciones").update({ usada_at: new Date().toISOString() }).eq("id", a.id);
@@ -141,12 +141,26 @@ Deno.serve(async (req) => {
 
   if (accion === "probar") {
     try {
-      const r = await avisarA([quien], {
-        titulo: "Así se ven los avisos",
-        cuerpo: "Listo: este aparato va a recibir los avisos de la Academia.",
-        url: "/configuracion.html",
-        etiqueta: "prueba",
-      });
+      // { llamada: true } lo pide la Mesa del árbitro (js/centroamericano-apoyo-org.js): la
+      // prueba tiene que salir IGUAL que una llamada al principal (_compartido/llamar-principal.ts),
+      // con urgencia alta, vibración fuerte y fija en pantalla. Con un aviso común, de prioridad
+      // normal, Android lo retrasa con el celular bloqueado y el reloj no lo repite: la prueba
+      // fallaba justo donde la llamada de verdad sí llega, y no probaba nada.
+      const r = body.llamada === true
+        ? await avisarA([quien], {
+          titulo: "🆘 Prueba: te necesitan en la mesa",
+          cuerpo: "Así te llegan las llamadas al principal. Si esto vibró en el reloj, ya está listo.",
+          url: "/centroamericano-mesas.html",
+          etiqueta: "prueba-llamada",
+          vibrar: [400, 150, 400, 150, 400],
+          insistir: true,
+        }, { urgencia: "high", ttl: 600 })
+        : await avisarA([quien], {
+          titulo: "Así se ven los avisos",
+          cuerpo: "Listo: este aparato va a recibir los avisos de la Academia.",
+          url: "/configuracion.html",
+          etiqueta: "prueba",
+        });
       if (!r.mandados) {
         return json({ error: "Este aparato no tiene los avisos encendidos, o el navegador los rechazó." }, 400);
       }

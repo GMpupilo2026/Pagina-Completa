@@ -128,8 +128,9 @@ window.Notificaciones = (function () {
     await sus.unsubscribe();
   }
 
-  async function probar(sesion) {
-    return await llamar({ action: "probar" }, sesion);
+  // opciones.llamada: la prueba sale como una llamada al principal (urgente, vibra fuerte).
+  async function probar(sesion, opciones = {}) {
+    return await llamar({ action: "probar", llamada: opciones.llamada === true }, sesion);
   }
 
   /* El navegador renueva la suscripción por su cuenta cada tanto y avisa al
