@@ -11920,7 +11920,10 @@ activarlo**; que la ayuda sea **de las dos formas** (en una mesa concreta, o ayu
   han llegado en la página de la organización (`esperaDeRonda(ronda, tnr)`; con varias categorías la alerta junta las que ya
   cumplieron y nombra cada una con sus mesas). **La organización ya no marca nada:** su bloque «Cuándo inició la ronda cada
   categoría» solo muestra, por categoría, a qué hora empezó y quién la marcó, o que su árbitro todavía no la marcó y desde cuándo
-  cuenta el calendario. La bitácora en PDF del árbitro trae «Inició la ronda» con la hora de cada categoría que atendió. La
+  cuenta el calendario. **Solo trae los torneos abiertos** (los de `torneos`, sin los archivados): las categorías salen de las
+  asignaciones, y un torneo que se quitó o cuyo evento se archivó deja sus árbitros en la base; sin ese filtro, el 8/12 la lista
+  traía 19 categorías de eventos ya cerrados, con el número en vez del nombre (lo revisa `?archivado=1` en
+  `verificar-centroamericano-mesas-pagina.js`). La bitácora en PDF del árbitro trae «Inició la ronda» con la hora de cada categoría que atendió. La
   tabla vieja `centroamericano_inicios_ronda` y su función `centroamericano_inicio_ronda()` quedan en la base como estaban (ya
   nada las usa). Migraciones `centroamericano_inicio_por_torneo` y `…_indice`. Lo revisan `verificar-centroamericano-mesas.js`
   (el cálculo, las migraciones y la función) y `verificar-centroamericano-mesas-pagina.js` (el botón de la tablet, la hora que

@@ -295,7 +295,9 @@
         // La ronda de cada categoría es la MÁS ALTA que se sabe de ella: la de su avance, la que marcó su árbitro, la que el resumen
         // tiene abierta. El avance guarda TODAS las rondas jugadas: tomar la primera fila que
         // aparece daba una ronda vieja («Ronda 2: no marcó…» mientras el árbitro ya había marcado la 3; pasó el 3/11).
-        const tnrs = [...new Set(asignaciones.map((x) => x.tnr))].filter(dentro)
+        // Solo los torneos que siguen abiertos: uno que se quitó o cuyo evento se archivó deja sus asignaciones en la base, y
+        // sin este filtro seguía saliendo acá con su número en vez del nombre (pasó el 8/12 con torneos de eventos ya cerrados).
+        const tnrs = [...new Set(asignaciones.map((x) => x.tnr))].filter((tnr) => dentro(tnr) && torneos.some((t) => t.tnr === tnr))
             .sort((x, y) => torneos.findIndex((q) => q.tnr === x) - torneos.findIndex((q) => q.tnr === y));
         const filas = tnrs.map((tnr) => {
             const r = rondaDeCategoria(tnr);
@@ -694,6 +696,7 @@
         }
         pintarEstadoGeneral();
         if (asignaciones.length) pintarAsignaciones();
+        pintarInicio();
     }
 
     // Los eventos abiertos que se ven (los de otro organizador no llegan: la base no los deja ver). Primero los que no son

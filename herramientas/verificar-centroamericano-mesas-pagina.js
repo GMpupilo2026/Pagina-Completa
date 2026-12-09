@@ -2494,6 +2494,14 @@ const CONTRASTE = `(sel) => {
             return [blitz, clasico];
         })(), [["blitz", true], ["clasico", true]]);
         await oc.ctx.close();
+        // Un torneo archivado o quitado deja a su árbitro (y la hora que marcó) en la base: en «Cuándo inició la ronda» no sale
+        // (el 8/12 salía con el número en vez del nombre, junto a los de eventos ya cerrados).
+        const oa = await abrir(browser, "centroamericano-mesas.html?archivado=1", dobleOrganizacion(true), { ancho: 1100 });
+        await oa.p.waitForFunction(() => document.querySelectorAll("#ir-lista li").length > 0 && document.querySelector('#asignaciones') !== null);
+        await oa.p.waitForTimeout(1500);
+        igual("«Cuándo inició la ronda» solo trae los torneos abiertos: ni el de un evento archivado ni uno quitado, aunque sus árbitros sigan en la base",
+            await oa.p.evaluate(() => [[...document.querySelectorAll("#ir-lista li")].map((li) => li.dataset.tnr), /de 1 categoría/.test(document.getElementById("ir-estado").textContent)]), [["1529733"], true]);
+        await oa.ctx.close();
         const o2 = await abrir(browser, "centroamericano-mesas.html", dobleOrganizacion(true), { ancho: 1100 });
         await o2.p.click("#pest-arbitros");
         await o2.p.waitForSelector("#asignaciones .cam-grupo-ritmo");

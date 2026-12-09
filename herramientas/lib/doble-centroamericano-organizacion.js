@@ -35,6 +35,13 @@ function dobleOrganizacion(licencia) {
     ASIG.push({ id: "asig-rapido", codigo: "R8S9T2UV", token: "r".repeat(64), tnr: "1533951", arbitro: "Rita Rápida", nombrado: true, mesa_desde: 1, mesa_hasta: 10, vence: VENCE, revocada: false, creada: "2026-11-02T10:03:00Z", ultimo_uso: null },
       { id: "asig-blitz", codigo: "Z3Y4X5WP", token: "z".repeat(64), tnr: "1540001", arbitro: "Blas Blitz", nombrado: true, mesa_desde: 1, mesa_hasta: 12, vence: VENCE, revocada: false, creada: "2026-11-02T10:04:00Z", ultimo_uso: null });
   }
+  // «?archivado=1»: un torneo de un evento ya archivado y otro que se quitó de la tabla, cada uno con su árbitro todavía en la base
+  // (el 8/12 salían en «Cuándo inició la ronda» con el número en vez del nombre).
+  if (/[?&]archivado=1/.test(location.search)) {
+    TORNEOS.push({ tnr: "1500001", nombre: "Evento viejo Sub-12", categoria: "Sub-12", rama: "Absoluto", orden: 50, sid_en_boveda: true, clave_puesta: "2026-10-01T10:00:00Z", acceso_tnr: "1500001", evento: "Evento viejo", archivado: true });
+    ASIG.push({ id: "asig-archivado", codigo: "A1B2C3DE", token: "v".repeat(64), tnr: "1500001", arbitro: "Vera Vieja", nombrado: true, mesa_desde: 1, mesa_hasta: 10, vence: VENCE, revocada: false, creada: "2026-10-02T10:00:00Z", ultimo_uso: null },
+      { id: "asig-quitado", codigo: "Q1W2E3RT", token: "q".repeat(64), tnr: "1500002", arbitro: "Quique Quitado", nombrado: true, mesa_desde: 1, mesa_hasta: 10, vence: VENCE, revocada: false, creada: "2026-10-02T10:00:00Z", ultimo_uso: null });
+  }
   // El avance guarda TODAS las rondas: la vieja va primero, como la devolvía la base el 3/11 (y «Cuándo inició» decía «Ronda 2»).
   const PROGRESO = [
     { asignacion_id: "asig-arb1", ronda: 2, total: 15, con_resultado: 15, pendientes: [], actualizado: hace(400) },
@@ -58,6 +65,8 @@ function dobleOrganizacion(licencia) {
     { id: "pr2", asignacion_id: "asig-ana", arbitro: "Ana Árbitra", tnr: "1529733", ronda: 3, mesa: 5, color: "blancas", jugador: "Dani Cuatro", presente: true, marcada: hace(600) },
     { id: "pr3", asignacion_id: "asig-ensayo", arbitro: "Árbitro de ensayo 1", tnr: "1532448", ronda: 1, mesa: 2, color: "blancas", jugador: "Jugador de Prueba", presente: false, marcada: hace(300) }];
   const INICIOS = [];
+  if (/[?&]archivado=1/.test(location.search)) INICIOS.push({ tnr: "1500001", ronda: 3, inicio: hace(3600), asignacion_id: null, arbitro: "Vera Vieja", puesto_en: hace(3600) },
+    { tnr: "1500002", ronda: 3, inicio: hace(3600), asignacion_id: null, arbitro: "Quique Quitado", puesto_en: hace(3600) });
   const SALIDAS = [];
   const TIEMPOS = [
     { id: "ti1", ocurrio: hace(900), asignacion_id: "asig-ana", arbitro: "Ana Árbitra", tnr: "1529733", ronda: 3, mesa: 9, blancas: "Eli Uno", negras: "Fran Dos", jugada: 22, j_blancas: null, j_negras: null, turno: "blancas", t_blancas: 1500, t_negras: 1710, nota: "" },
