@@ -42,6 +42,23 @@
                 <p id="estado" class="text-sm font-semibold text-brand-700 dark:text-brand-200" role="status" aria-live="polite"></p>
             </div>
 
+            <section id="enlace-caja" class="hidden bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 space-y-2" aria-labelledby="enlace-titulo">
+                <h2 id="enlace-titulo" class="font-serif text-xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🔗</span> Enlace sin cuenta</h2>
+                <p class="text-sm text-brand-600 dark:text-brand-300">Un enlace secreto que abre solo esta lista, sin iniciar sesión, para quien hace el pareo aunque no tenga cuenta. Quien lo tenga ve los nombres, el año de nacimiento y si el pago está al día: mándalo solo a quien lo necesita, y cámbialo o apágalo cuando ya no haga falta.</p>
+                <p id="enlace-situacion" class="text-sm font-semibold text-brand-700 dark:text-brand-200" role="status" aria-live="polite"></p>
+                <p id="enlace-solo-admin" class="hidden text-sm text-brand-600 dark:text-brand-300">Lo enciende, cambia o apaga administración.</p>
+                <div id="enlace-acciones" class="hidden flex flex-wrap gap-2">
+                    <button type="button" id="enlace-encender" class="bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Encender y copiar el enlace</button>
+                    <button type="button" id="enlace-cambiar" class="hidden border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Cambiar el enlace</button>
+                    <button type="button" id="enlace-apagar" class="hidden border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Apagar el enlace</button>
+                </div>
+                <div id="enlace-url-caja" class="hidden">
+                    <label for="enlace-url" class="block text-sm font-semibold mb-1">El enlace</label>
+                    <input id="enlace-url" type="text" readonly class="w-full rounded-lg border border-brand-300 dark:border-brand-600 bg-brand-50 dark:bg-brand-800 px-3 py-2 text-sm font-mono focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+                </div>
+                <p id="enlace-copiado" class="text-sm text-brand-700 dark:text-brand-200" role="status" aria-live="polite"></p>
+            </section>
+
             <div id="torneos" class="space-y-4"></div>
         </div>
     </div>

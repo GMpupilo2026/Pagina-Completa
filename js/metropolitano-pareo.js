@@ -26,7 +26,14 @@
  *     (Edge Function licencia-fca, por ID FIDE), la misma del carné. Sin ID
  *     FIDE, o si la FCA no contesta, van vacíos y la página lo dice.
  *
- * Ver «La lista para el pareo» en docs/decisiones/cuentas-y-formularios.md.
+ * La misma página sirve para el enlace sin cuenta
+ * (metropolitano-pareo-enlace.html#t=…, con <body data-enlace>): la lista sale
+ * de metropolitano_pareo_lista_enlace(token), con fetch y la clave pública,
+ * sin sesión. En la página con cuenta, administración enciende, copia, cambia
+ * o apaga ese enlace; el resto del equipo solo ve si está encendido.
+ *
+ * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
+ * pareo» en docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
   "use strict";
@@ -36,11 +43,40 @@
   const codigo = (x) => "MET-" + String(x.numero).padStart(4, "0");
   const idFide = (x) => String(x.fide_id || "").replace(/\D+/g, "").replace(/^0+/, "");
 
+  // Con el enlace sin cuenta: el token va detrás del #, que no viaja al servidor.
+  const ENLACE = document.body.hasAttribute("data-enlace");
+  const token = () => ((location.hash.match(/(?:^#|&)t=([0-9a-f]{64})(?:&|$)/) || [])[1] || "");
+  const URL_ENLACE = (t) => location.origin + "/metropolitano-pareo-enlace.html#t=" + t;
+
   let filas = [];          // los jugadores que da la base
   let fca = {};            // ID FIDE → { carnet, elo, k } de la lista de la FCA
   let fcaEstado = "";      // lo que se dice de la lista de la FCA
 
+  // Sin sesión: un profe que abre el enlace en su navegador no manda su identidad.
+  async function pedirSinCuenta(fn, args) {
+    const clave = window.SUPABASE_ANON_KEY;
+    const r = await fetch(window.SUPABASE_URL + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { apikey: clave, Authorization: "Bearer " + clave, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    if (!r.ok) throw new Error("La base respondió " + r.status);
+    return r.json();
+  }
+
+  async function cargarConEnlace() {
+    const t = token();
+    if (!t) return "denegado";
+    let r;
+    try { r = await pedirSinCuenta("metropolitano_pareo_lista_enlace", { p_token: t }); }
+    catch (e) { $("estado").textContent = "No se pudo leer la lista de inscritos: " + e.message; return "error"; }
+    if (!r || r.ok !== true) return "denegado";
+    filas = Array.isArray(r.lista) ? r.lista : [];
+    return "ok";
+  }
+
   async function cargar() {
+    if (ENLACE) return cargarConEnlace();
     // Una función que devuelve un solo jsonb: no la corta el tope de mil filas.
     const { data, error } = await window.sb.rpc("metropolitano_pareo_lista");
     if (error) {
@@ -139,11 +175,61 @@
     });
   }
 
+  /* ----- El enlace sin cuenta (solo en la página con cuenta) ----- */
+  const fechaHora = (x) => window.HoraCR.fecha(x, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+
+  async function pintarEnlace() {
+    const caja = $("enlace-caja");
+    if (!caja) return;
+    const { data, error } = await window.sb.rpc("metropolitano_pareo_enlace_estado");
+    if (error || !data) { caja.classList.add("hidden"); return; }
+    caja.classList.remove("hidden");
+    const e = data;
+    $("enlace-situacion").textContent = e.encendido
+      ? "Encendido desde el " + fechaHora(e.creado) + (e.visto_at ? ". Se abrió por última vez el " + fechaHora(e.visto_at) + "." : ". Todavía nadie lo ha abierto.")
+      : "Apagado: nadie entra sin cuenta.";
+    $("enlace-acciones").classList.toggle("hidden", !e.puede_manejar);
+    $("enlace-solo-admin").classList.toggle("hidden", !!e.puede_manejar);
+    $("enlace-encender").textContent = e.encendido ? "Copiar el enlace" : "Encender y copiar el enlace";
+    $("enlace-cambiar").classList.toggle("hidden", !e.encendido);
+    $("enlace-apagar").classList.toggle("hidden", !e.encendido);
+    if (!e.encendido) { $("enlace-url").value = ""; $("enlace-url-caja").classList.add("hidden"); }
+  }
+
+  async function pedirEnlace(renovar) {
+    const { data, error } = await window.sb.rpc("metropolitano_pareo_enlace", { p_renovar: renovar });
+    if (error || !data || !data.token) { window.Avisos.avisar("No se pudo " + (renovar ? "cambiar" : "encender") + " el enlace: " + (error ? error.message : "la base no lo devolvió.")); return; }
+    const url = URL_ENLACE(data.token);
+    $("enlace-url").value = url;
+    $("enlace-url-caja").classList.remove("hidden");
+    try { await navigator.clipboard.writeText(url); $("enlace-copiado").textContent = renovar ? "Enlace nuevo copiado. El anterior ya no sirve." : "Enlace copiado."; }
+    catch (_) { $("enlace-copiado").textContent = "Cópialo del cuadro: el navegador no dejó copiarlo solo."; }
+    await pintarEnlace();
+  }
+
+  function prepararEnlace() {
+    if (!$("enlace-caja")) return;
+    $("enlace-encender").addEventListener("click", () => pedirEnlace(false));
+    $("enlace-cambiar").addEventListener("click", async () => {
+      if (!(await window.Avisos.confirmar("Quien tenga el enlace de ahora deja de entrar. Vas a tener que mandar el nuevo.", { titulo: "¿Cambiar el enlace?", aceptar: "Cambiar el enlace", peligro: true }))) return;
+      pedirEnlace(true);
+    });
+    $("enlace-apagar").addEventListener("click", async () => {
+      if (!(await window.Avisos.confirmar("Nadie vuelve a entrar sin cuenta hasta que lo enciendas otra vez, y entonces será un enlace nuevo.", { titulo: "¿Apagar el enlace?", aceptar: "Apagar el enlace", peligro: true }))) return;
+      const { error } = await window.sb.rpc("metropolitano_pareo_enlace_apagar");
+      if (error) { window.Avisos.avisar("No se pudo apagar el enlace: " + error.message); return; }
+      $("enlace-copiado").textContent = "Enlace apagado.";
+      await pintarEnlace();
+    });
+  }
+
   $("solo-al-dia").addEventListener("change", () => { $("estado").textContent = ""; pintar(); });
 
   async function iniciar() {
-    const { data } = await window.sb.auth.getSession();
-    if (!data.session) { window.location.href = "login.html"; return; }
+    if (!ENLACE) {
+      const { data } = await window.sb.auth.getSession();
+      if (!data.session) { window.location.href = "login.html"; return; }
+    }
     // Quién puede, lo dice la base: la lista contesta 42501 a quien no es del equipo.
     const res = await cargar();
     $("loading").classList.add("hidden");
@@ -151,6 +237,7 @@
     $("app").classList.remove("hidden");
     if (res !== "ok") return;
     pintar();
+    if (!ENLACE) { prepararEnlace(); pintarEnlace(); }
     await cargarFca();
     pintar();
   }

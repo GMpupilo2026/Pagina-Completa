@@ -15,9 +15,17 @@
  *     FCA por el ID FIDE (vacíos sin ID FIDE); el Elo de blitz en el Blitz;
  *   - la casilla «Solo los que tienen el pago verificado» deja fuera los otros;
  *   - si la FCA no contesta, la página lo dice y el Elo nacional va vacío;
- *   - lo escrito por la gente va como texto.
+ *   - lo escrito por la gente va como texto;
+ *   - el enlace sin cuenta (metropolitano-pareo-enlace.html#t=…): la lista
+ *     sale de metropolitano_pareo_lista_enlace con la clave pública y el
+ *     token, sin sesión y sin llamar a metropolitano_pareo_lista; con un token
+ *     malo o sin token, el aviso de que no sirve y nada de la lista;
+ *   - la caja «Enlace sin cuenta»: administración enciende y copia, cambia
+ *     (con confirmación) y apaga; el resto del equipo solo ve si está
+ *     encendido, sin los botones.
  *
- * Ver «La lista para el pareo» en docs/decisiones/cuentas-y-formularios.md.
+ * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
+ * pareo» en docs/decisiones/cuentas-y-formularios.md.
  *
  *   node herramientas/verificar-metropolitano-pareo.js   (con el sitio en BASE_URL o en el 8777)
  */
@@ -130,7 +138,93 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     igual("sin errores sin la FCA", qErr, []);
     await q.close();
 
-    /* ----- 4. Celular ----- */
+    /* ----- 4. El enlace sin cuenta ----- */
+    console.log("   El enlace sin cuenta");
+    const TOKEN = "ab".repeat(32);
+    const sinCuenta = await nav.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+    const e = await sinCuenta.newPage();
+    const eErr = []; e.on("pageerror", (x) => eErr.push(x.message));
+    let pidioLista = false, pedidoEnlace = null;
+    await e.route("**/rest/v1/**", (r) => json(r, []));
+    await e.route("**/rest/v1/rpc/metropolitano_pareo_lista", (r) => { pidioLista = true; json(r, FILAS); });
+    await e.route("**/rest/v1/rpc/metropolitano_pareo_lista_enlace", (r) => {
+      const cuerpo = JSON.parse(r.request().postData() || "{}");
+      pedidoEnlace = { token: cuerpo.p_token, auth: r.request().headers()["authorization"] || "" };
+      json(r, cuerpo.p_token === TOKEN ? { ok: true, lista: FILAS } : { ok: false, error: "enlace" });
+    });
+    await e.route("**/functions/v1/licencia-fca", (r) => json(r, { ok: true, fecha: null, licencias: {} }));
+    await e.goto(BASE + "/metropolitano-pareo-enlace.html#t=" + TOKEN);
+    await e.locator("[data-bajar]").first().waitFor({ timeout: 15000 });
+    cierto("sin cuenta, la página no manda al login", /metropolitano-pareo-enlace\.html/.test(e.url()), e.url());
+    cierto("la lista sale de metropolitano_pareo_lista_enlace con el token, y no de la de cuenta", pedidoEnlace && pedidoEnlace.token === TOKEN && !pidioLista, pedidoEnlace);
+    cierto("el pedido va con la clave pública, sin sesión", pedidoEnlace && /^Bearer eyJ/.test(pedidoEnlace.auth) && JSON.parse(Buffer.from(pedidoEnlace.auth.split(".")[1], "base64").toString()).role === "anon");
+    cierto("con el enlace, los mismos cuatro torneos", (await e.locator("[data-bajar]").count()) === 4);
+    cierto("con el enlace, sin la caja de manejarlo", (await e.locator("#enlace-caja").count()) === 0);
+    await e.evaluate(() => { window.__bajados = []; window.TablaExcel.bajar = (nombre, hojas) => window.__bajados.push({ nombre, hojas }); });
+    await e.click('[data-bajar="A"]');
+    igual("y el Excel sale igual", await e.evaluate(() => window.__bajados[0].hojas[0].filas[1][1]), "Mora Solis, Ana");
+    for (const malo of ["#t=" + "cd".repeat(32), "", "#t=corto"]) {
+      const g = await sinCuenta.newPage();
+      await g.route("**/rest/v1/**", (r) => json(r, []));
+      await g.route("**/rest/v1/rpc/metropolitano_pareo_lista_enlace", (r) => json(r, { ok: false, error: "enlace" }));
+      await g.goto(BASE + "/metropolitano-pareo-enlace.html" + malo);
+      await g.locator("#denegado").waitFor({ state: "visible", timeout: 10000 });
+      cierto("con «" + (malo || "sin token") + "», el enlace no sirve y no hay lista", /no sirve/.test(await g.textContent("#denegado")) && !(await g.locator("#app").isVisible()));
+      await g.close();
+    }
+    igual("sin errores con el enlace", eErr, []);
+    await sinCuenta.close();
+
+    /* ----- 5. La caja del enlace, con cuenta ----- */
+    console.log("   La caja del enlace");
+    const caja = async (admin) => {
+      const k = await ctx.newPage();
+      const kErr = []; k.on("pageerror", (x) => kErr.push(x.message));
+      const estado = { encendido: false, creado: null, visto_at: null };
+      const llamadas = [];
+      await k.route("**/rest/v1/**", (r) => json(r, []));
+      await k.route("**/rest/v1/rpc/metropolitano_pareo_lista", (r) => json(r, FILAS));
+      await k.route("**/functions/v1/licencia-fca", (r) => json(r, { ok: true, fecha: null, licencias: {} }));
+      await k.route("**/rest/v1/rpc/metropolitano_pareo_enlace_estado", (r) => json(r, Object.assign({ puede_manejar: admin }, estado)));
+      await k.route("**/rest/v1/rpc/metropolitano_pareo_enlace", (r) => {
+        const renovar = JSON.parse(r.request().postData() || "{}").p_renovar;
+        llamadas.push(renovar ? "cambiar" : "encender");
+        if (!admin) return json(r, { code: "42501", message: "Solo administración" }, 403);
+        estado.encendido = true; estado.creado = "2026-12-09T15:00:00Z";
+        json(r, { token: (renovar ? "cd" : "ab").repeat(32), creado: estado.creado, visto_at: null });
+      });
+      await k.route("**/rest/v1/rpc/metropolitano_pareo_enlace_apagar", (r) => { llamadas.push("apagar"); estado.encendido = false; json(r, null); });
+      await k.goto(BASE + "/metropolitano-pareo.html");
+      await k.locator("#enlace-caja").waitFor({ state: "visible", timeout: 15000 });
+      return { k, kErr, llamadas };
+    };
+    const ad = await caja(true);
+    const k = ad.k;
+    await k.evaluate(() => { navigator.clipboard.writeText = (t) => { window.__copiado = t; return Promise.resolve(); }; });
+    cierto("apagado, lo dice", /Apagado/.test(await k.textContent("#enlace-situacion")));
+    cierto("administración ve «Encender y copiar» y no «Cambiar» ni «Apagar» todavía",
+      await k.locator("#enlace-encender").isVisible() && !(await k.locator("#enlace-cambiar").isVisible()) && !(await k.locator("#enlace-apagar").isVisible()));
+    await k.click("#enlace-encender");
+    await k.waitForFunction(() => /Encendido/.test(document.getElementById("enlace-situacion").textContent));
+    const copiado = await k.evaluate(() => window.__copiado);
+    igual("copia el enlace con el token detrás del #", copiado, BASE.replace(/\/$/, "") + "/metropolitano-pareo-enlace.html#t=" + "ab".repeat(32));
+    cierto("y lo muestra en el cuadro", (await k.inputValue("#enlace-url")) === copiado);
+    cierto("encendido: «Copiar», «Cambiar» y «Apagar»", /^Copiar el enlace$/.test((await k.textContent("#enlace-encender")).trim()) && await k.locator("#enlace-cambiar").isVisible() && await k.locator("#enlace-apagar").isVisible());
+    await k.click("#enlace-cambiar");
+    await k.getByRole("button", { name: "Cambiar el enlace" }).last().click();
+    await k.waitForFunction(() => /anterior ya no sirve/.test(document.getElementById("enlace-copiado").textContent));
+    cierto("cambiarlo pide confirmación y copia el nuevo", ad.llamadas.includes("cambiar") && /#t=(cd){32}$/.test(await k.evaluate(() => window.__copiado)));
+    await k.click("#enlace-apagar");
+    await k.getByRole("button", { name: "Apagar el enlace" }).last().click();
+    await k.waitForFunction(() => /Apagado/.test(document.getElementById("enlace-situacion").textContent));
+    cierto("apagarlo pide confirmación, y queda apagado sin el cuadro", ad.llamadas.includes("apagar") && !(await k.locator("#enlace-url-caja").isVisible()));
+    igual("sin errores en la caja", ad.kErr, []);
+    await k.close();
+    const eq = await caja(false);
+    cierto("el resto del equipo ve el estado, sin botones", /Apagado/.test(await eq.k.textContent("#enlace-situacion")) && !(await eq.k.locator("#enlace-acciones").isVisible()) && await eq.k.locator("#enlace-solo-admin").isVisible());
+    await eq.k.close();
+
+    /* ----- 6. Celular ----- */
     const m = await nav.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
     const c = await m.newPage();
     await c.route("**/rest/v1/**", (r) => json(r, []));

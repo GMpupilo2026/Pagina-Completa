@@ -2509,6 +2509,44 @@ Clubnumber, ClubName, Birthday, Rtg_Nat, Fide_No, Rtg_Int, Title y K**.
   de la función y no de la tabla, las columnas y el orden de cada hoja, el
   Elo nacional de la FCA y la casilla del pago).
 
+#### El enlace sin cuenta de la lista para el pareo
+
+Pedido del dueño (9/12/2026), sobre `metropolitano-pareo.html`: «crear un
+acceso privado para este espacio». La página ya era privada (cuenta y equipo
+organizador); de las opciones (enlace sin cuenta, dar acceso a una cuenta,
+cerrarla más, una clave aparte) eligió **un enlace secreto sin cuenta**, para
+que quien hace el pareo baje la lista aunque no tenga cuenta. Migración
+`20261209150822_metropolitano_pareo_enlace`; el mismo patrón de la página de
+la familia y de la vista de la federación.
+
+- **`metropolitano-pareo-enlace.html#t=<64 hex>`**: la misma página y el
+  mismo `js/metropolitano-pareo.js`, con `<body data-enlace>`. Sin la guardia
+  de sesión, sin migas ni la barra de la organización, y sin la caja del
+  enlace. El secreto va detrás del `#`: no viaja al servidor ni queda en sus
+  registros.
+- **Un solo enlace** (`metropolitano_pareo_enlaces`, una fila con `id = 1`):
+  sin políticas, nadie la lee desde afuera, y lleva el trigger de auditoría
+  porque reparte acceso (está en `VIGILADAS`).
+- **Lo maneja solo administración** (`soy_admin()`): la caja «Enlace sin
+  cuenta» de `metropolitano-pareo.html` enciende y copia
+  (`metropolitano_pareo_enlace()`), cambia (`p_renovar`: el anterior deja de
+  servir) o apaga (`metropolitano_pareo_enlace_apagar()`). El resto del equipo
+  ve si está encendido, desde cuándo y cuándo se abrió por última vez
+  (`metropolitano_pareo_enlace_estado()`, sin el token): sacar la lista a
+  gente sin cuenta lo decide quien administra.
+- **Con el enlace se ve lo mismo que con cuenta**: el cuerpo de la lista está
+  de una sola copia en `interno.metropolitano_pareo_filas()`, que llaman
+  `metropolitano_pareo_lista()` (el equipo) y
+  `metropolitano_pareo_lista_enlace(token)` (para `anon`). Con un token que no
+  es el vigente contesta `{ok:false}` y la página dice que el enlace no sirve.
+- **Los pedidos van sin sesión** (`fetch` con la clave pública), como en la
+  página de la familia: quien lo abre con su cuenta en ese navegador no manda
+  su identidad, y la base no le pide los dos pasos.
+- Probado en la base impersonando roles en una transacción que se deshizo:
+  `anon` con el token bueno ve los 74 jugadores, con otro no ve nada; no lee
+  la tabla ni enciende el enlace; una cuenta que no administra recibe 42501.
+  Lo repite `verificar-metropolitano-pareo.js` en la página.
+
 #### La acreditación
 
 - `metropolitano-acreditacion.html` (solo administración, en el celular de la
