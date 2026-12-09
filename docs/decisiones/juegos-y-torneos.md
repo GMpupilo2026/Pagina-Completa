@@ -11923,7 +11923,12 @@ activarlo**; que la ayuda sea **de las dos formas** (en una mesa concreta, o ayu
   cuenta el calendario. **Solo trae los torneos abiertos** (los de `torneos`, sin los archivados): las categorías salen de las
   asignaciones, y un torneo que se quitó o cuyo evento se archivó deja sus árbitros en la base; sin ese filtro, el 8/12 la lista
   traía 19 categorías de eventos ya cerrados, con el número en vez del nombre (lo revisa `?archivado=1` en
-  `verificar-centroamericano-mesas-pagina.js`). La bitácora en PDF del árbitro trae «Inició la ronda» con la hora de cada categoría que atendió. La
+  `verificar-centroamericano-mesas-pagina.js`). **Ese filtro solo en esta lista no alcanzó** (#1675): los mismos torneos seguían
+  en «Árbitros y mesas», en los avisos atendidos y en LiveChess. El 9/12 se pasó a la raíz, a `dentro()`, que usan todas las
+  pestañas (y Fair Play, Transmisión y LiveChess por `window.MesaEvento.dentro`): solo deja pasar los tnr de torneos NO
+  archivados que están en `centroamericano_torneos`. Con todos los eventos archivados, `eventoElegido` queda vacío y antes
+  dejaba pasar TODO. Mientras no se leen los torneos (`tnrsAbiertos` nulo) no esconde nada, para que una lectura fallida no
+  deje la página sin enlaces. La bitácora en PDF del árbitro trae «Inició la ronda» con la hora de cada categoría que atendió. La
   tabla vieja `centroamericano_inicios_ronda` y su función `centroamericano_inicio_ronda()` quedan en la base como estaban (ya
   nada las usa). Migraciones `centroamericano_inicio_por_torneo` y `…_indice`. Lo revisan `verificar-centroamericano-mesas.js`
   (el cálculo, las migraciones y la función) y `verificar-centroamericano-mesas-pagina.js` (el botón de la tablet, la hora que

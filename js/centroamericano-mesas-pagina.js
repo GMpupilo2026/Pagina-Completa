@@ -193,7 +193,13 @@
     let eventoElegido = "";
     let eventoDe = new Map();   // tnr → evento, de todos los torneos que se ven (también los archivados)
     let todosAbiertos = [];     // los torneos abiertos de todos los eventos (para «Vincular», que dice en cuál está cada uno)
-    const dentro = (tnr) => pruebas.has(tnr) === ensayo && (!eventoElegido || (eventoDe.get(tnr) || EVENTO_VIEJO) === eventoElegido);
+    // Solo los torneos ABIERTOS: uno archivado o que se quitó de la tabla deja sus enlaces, avisos y horas en la base, y sin esto
+    // se colaban en todas las pestañas con el número en vez del nombre (el 8/12, con todos los eventos archivados, `eventoElegido`
+    // quedaba vacío y dejaba pasar todo). Mientras no se lean los torneos (null), no se esconde nada: si la lectura falla, los
+    // enlaces siguen saliendo con su número (ver «Si la lectura de los torneos falla»).
+    let tnrsAbiertos = null;
+    const dentro = (tnr) => pruebas.has(tnr) === ensayo && (!tnrsAbiertos || tnrsAbiertos.has(tnr))
+        && (!eventoElegido || (eventoDe.get(tnr) || EVENTO_VIEJO) === eventoElegido);
     const idsDentro = () => new Set(asignaciones.map((a) => a.id));
 
     // ------------------------------------------------------------- 1. ronda en curso
@@ -668,6 +674,7 @@
         if (error) { avisar("No se pudieron leer los torneos: " + error.message, true); return; }
         pruebas = new Set((data || []).filter((t) => t.prueba).map((t) => t.tnr));
         eventoDe = new Map((data || []).map((t) => [t.tnr, t.evento || EVENTO_VIEJO]));
+        tnrsAbiertos = new Set((data || []).filter((t) => !t.archivado).map((t) => t.tnr));
         // Un evento archivado (ya terminó) no se ve: lo medido queda de historia para Fair Play.
         todosAbiertos = (data || []).filter((t) => pruebas.has(t.tnr) === ensayo && !t.archivado);
         const { data: evs } = await sb.from("centroamericano_eventos").select("evento, marca");
