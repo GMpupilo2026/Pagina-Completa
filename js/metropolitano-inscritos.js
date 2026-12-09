@@ -279,6 +279,8 @@
     const doc = { cedula: "Cédula", dimex: "DIMEX", pasaporte: "Pasaporte", otro: "Documento" }[x.documento_tipo];
     const titulado = x.rol === "jugador" && R.TITULOS_GRATIS.includes(x.titulo || "");
     const secciones = [
+      // Los torneos en que juega, arriba de todo (pedido del dueño, 9/12/2026); se pintan aparte, abajo.
+      ["♟️", "Torneos", []],
       // El pago, lo primero (pedido del dueño, 9/12/2026): arriba lleva su estado en grande, el monto y el método.
       ["💳", "Pago", [
         ["Método", x.pago_metodo ? R.METODOS[x.pago_metodo].nombre : ""],
@@ -346,7 +348,7 @@
         ["Llegó", x.acreditado_en ? window.HoraCR.fechaHora(x.acreditado_en) : ""],
       ]],
     ];
-    const SIEMPRE = ["Pago", "Contacto", "Hospedaje", "Comidas", "Parqueo", "Trámites"];
+    const SIEMPRE = ["Torneos", "Pago", "Contacto", "Hospedaje", "Comidas", "Parqueo", "Trámites"];
     const cajas = {};
     secciones.forEach(([icono, nombre, datos]) => {
       const llenos = datos.filter(([, v]) => (Array.isArray(v) ? v.length : v));
@@ -368,6 +370,17 @@
       });
       caja.append(h, dl); d.append(caja); cajas[nombre] = caja;
     });
+    // Cada torneo en su renglón, en grande: el nombre escrito y una franja de su color (el color nunca va solo).
+    const queEs = x.es_delegado ? "Delegado" + (x.rol === "delegado" ? "" : " y " + R.rolDe(x.rol, x.sexo).toLowerCase()) : R.rolDe(x.rol, x.sexo);
+    const lt = document.createElement("ul"); lt.className = "space-y-1";
+    x.torneos.filter((t) => R.TORNEOS[t]).forEach((t) => {
+      const li = document.createElement("li"); li.className = "text-sm font-bold pl-2 border-l-8"; li.style.borderLeftColor = R.TORNEOS[t].color;
+      li.dataset.torneo = t; li.textContent = R.TORNEOS[t].nombre;
+      const r = document.createElement("span"); r.className = "font-normal text-xs"; r.textContent = " · " + R.TORNEOS[t].ritmo; li.append(r);
+      lt.append(li);
+    });
+    if (!lt.children.length) lt.append(texto("No juega ningún torneo", "text-sm font-bold"));
+    cajas.Torneos.querySelector("dl").before(texto(queEs, "text-xs mb-1"), lt);
     // El estado del pago en grande, con su color y escrito (el color nunca va solo), y cuánto es.
     const est = PAGO[x.pago_estado] || PAGO.por_revisar;
     const cab = document.createElement("div"); cab.className = "flex flex-wrap items-center gap-2 mb-2";
