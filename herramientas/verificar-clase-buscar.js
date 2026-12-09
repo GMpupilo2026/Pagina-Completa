@@ -122,7 +122,15 @@ async function pruebaSencillo(browser) {
   igual("y abre todas las herramientas para llegar", [await seVe(page, "#teacher-tab-preguntar"), await seVe(page, "#question-panel")], [true, true]);
   igual("con el foco en el cuestionario", await page.evaluate(() => !!document.activeElement.closest("#cuestionario-caja")), true);
   await page.fill("#buscar-herramienta-campo", "pdf");
+  /* Que la lista ya sea la de «pdf» antes del Enter, y darle tiempo al foco:
+     en la máquina del CI, el Enter llegaba con la lista de «kahoot» todavía
+     puesta y la prueba fallaba sin que nada estuviera roto. */
+  await page.waitForFunction(() => {
+    const ops = [...document.querySelectorAll("#buscar-herramienta-lista [role=option]")].map((li) => li.firstChild.textContent);
+    return ops.length > 0 && !ops.includes("Cuestionario al estilo Kahoot");
+  }, null, { timeout: 5000 }).catch(() => {});
   await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement.id === "toggle-pdf-btn", null, { timeout: 5000 }).catch(() => {});
   igual("«Tu material» también se alcanza", await page.evaluate(() => document.activeElement.id), "toggle-pdf-btn");
   igual("sin errores en la página", errores, []);
   await ctx.close();
