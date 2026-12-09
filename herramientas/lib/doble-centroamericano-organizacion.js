@@ -83,7 +83,9 @@ function dobleOrganizacion(licencia) {
   // Para probar «Aprobar y publicar»: el verificador vuelve de Pareo Integral un torneo y pone lo publicado.
   window.__torneos = TORNEOS;
   window.__publicados = [];
-  const TABLAS = { pareo_publicados: window.__publicados, centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
+  const TABLAS = { pareo_publicados: window.__publicados,
+    // «Llamar al principal» (js/centroamericano-apoyo-org.js): quién recibe, los QR del personal de apoyo y sus llamadas.
+    centroamericano_llamadas_destino: [], centroamericano_apoyo_enlaces: [], centroamericano_apoyo_llamadas: [], centroamericano_eventos: EVENTOS, centroamericano_torneos: TORNEOS, centroamericano_asignaciones: ASIG, centroamericano_registro: REGISTRO, centroamericano_avisos: AVISOS, centroamericano_progreso: PROGRESO, centroamericano_finales: FINALES, centroamericano_listas: LISTAS, centroamericano_planillas: PLANILLAS, centroamericano_copias: COPIAS, centroamericano_presencia: PRESENCIA, centroamericano_tiempos: TIEMPOS, centroamericano_inicios_torneo: INICIOS, centroamericano_fair_play: [], centroamericano_salidas: SALIDAS, centroamericano_fp_enlaces: [], centroamericano_tx_enlaces: [],
     // La sala pública del torneo, con su plano (vacío hasta que se guarda uno: «Plano de la sala»).
     salas_torneo: [{ clave: "centroamericano-2026", plano: null, enlaces: [
       { url: "https://ajedrez-integral.com/centroamericano-2026.html", texto: "Toda la información del torneo" },
@@ -185,11 +187,13 @@ function dobleOrganizacion(licencia) {
       return Promise.resolve(err(400, "Acción desconocida.")); } },
     from: (tabla) => { const f = {}; const fin = {}; const fgt = {}; let accion = "select", valores = null;
       let orden = null, una = false;
-      const q = { select: () => q, order: (c, o) => { orden = [c, !(o && o.ascending === false)]; return q; }, range: () => q, eq: (c, v) => { f[c] = v; return q; }, gt: (c, v) => { fgt[c] = v; return q; }, in: (c, vs) => { fin[c] = vs; return q; },
+      const q = { select: () => q, order: (c, o) => { orden = [c, !(o && o.ascending === false)]; return q; }, range: () => q, limit: () => q, eq: (c, v) => { f[c] = v; return q; }, gt: (c, v) => { fgt[c] = v; return q; }, in: (c, vs) => { fin[c] = vs; return q; },
         maybeSingle: () => { const x = filtrar(tabla, f)[0]; return Promise.resolve({ data: x ? Object.assign({}, x) : null, error: null }); },
         // .single(): como PostgREST, UNA fila (con insert(...).select().single(), la que se creó).
         single: () => { una = true; return q; },
         insert: (v) => { accion = "insert"; valores = v; return q; }, update: (v) => { accion = "update"; valores = v; return q; },
+        // upsert y delete: lo usa «Recibir las llamadas» (centroamericano_llamadas_destino); se anotan, no cambian nada.
+        upsert: (v) => { accion = "upsert"; valores = v; return q; }, delete: () => { accion = "delete"; return q; },
         then: (ok, ko) => { let r;
           if (accion === "select" && tabla === "centroamericano_torneos" && window.__torneosFallan) return Promise.resolve({ data: null, error: { message: "statement timeout" } }).then(ok, ko);
           if (accion === "insert") {
@@ -207,6 +211,7 @@ function dobleOrganizacion(licencia) {
                 : { id: "a" + (++n), codigo: "T" + String(2222 + n).padStart(7, "5"), token: String(1000 + n).repeat(16), revocada: false, nombrado: true, creada: ahora, ultimo_uso: null };
               (tabla === "centroamericano_avisos" ? AVISOS : ASIG).push(Object.assign(base, v)); creadas.push(base); }
             window.__llamadas.push({ insert: tabla, valores }); r = { data: una ? Object.assign({}, creadas[0]) : null, error: null }; }
+          else if (accion === "upsert" || accion === "delete") { window.__llamadas.push({ [accion]: tabla, valores, f }); r = { data: null, error: null }; }
           else if (accion === "update") { filtrar(tabla, f, fin, fgt).forEach((x) => Object.assign(x, valores)); window.__llamadas.push({ update: tabla, valores, f, en: fin }); r = { data: null, error: null }; }
           else { const datos = filtrar(tabla, f, fin, fgt).map((x) => Object.assign({}, x)); if (orden && ["ocurrio", "creada", "creado", "subida"].includes(orden[0])) datos.sort((a, b) => (a[orden[0]] < b[orden[0]] ? -1 : 1) * (orden[1] ? 1 : -1)); r = { data: una ? (datos[0] || null) : datos, error: null }; }
           return Promise.resolve(r).then(ok, ko); } };

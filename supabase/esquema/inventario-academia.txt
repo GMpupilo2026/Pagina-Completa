@@ -53,6 +53,8 @@ tabla  bromas_apagadas  rls=true
 tabla  bromas_bloqueos  rls=true
 tabla  bromas_clase  rls=true
 tabla  bromas_preferencias  rls=true
+tabla  centroamericano_apoyo_enlaces  rls=true
+tabla  centroamericano_apoyo_llamadas  rls=true
 tabla  centroamericano_asignaciones  rls=true
 tabla  centroamericano_avisos  rls=true
 tabla  centroamericano_codigo_intentos  rls=true
@@ -79,6 +81,7 @@ tabla  centroamericano_inicios_torneo  rls=true
 tabla  centroamericano_lecturas  rls=true
 tabla  centroamericano_listas  rls=true
 tabla  centroamericano_livechess  rls=true
+tabla  centroamericano_llamadas_destino  rls=true
 tabla  centroamericano_planillas  rls=true
 tabla  centroamericano_presencia  rls=true
 tabla  centroamericano_progreso  rls=true
@@ -746,6 +749,23 @@ columna  bromas_clase.updated_at  timestamp with time zone
 columna  bromas_preferencias.alumno_id  uuid
 columna  bromas_preferencias.no_recibir  boolean
 columna  bromas_preferencias.updated_at  timestamp with time zone
+columna  centroamericano_apoyo_enlaces.creada  timestamp with time zone
+columna  centroamericano_apoyo_enlaces.creada_por  uuid
+columna  centroamericano_apoyo_enlaces.evento  text
+columna  centroamericano_apoyo_enlaces.id  uuid
+columna  centroamericano_apoyo_enlaces.nombre  text
+columna  centroamericano_apoyo_enlaces.puesto  text
+columna  centroamericano_apoyo_enlaces.revocada  boolean
+columna  centroamericano_apoyo_enlaces.token  text
+columna  centroamericano_apoyo_enlaces.ultimo_uso  timestamp with time zone
+columna  centroamericano_apoyo_enlaces.vence  timestamp with time zone
+columna  centroamericano_apoyo_llamadas.atendido_en  timestamp with time zone
+columna  centroamericano_apoyo_llamadas.atendido_por  uuid
+columna  centroamericano_apoyo_llamadas.creado  timestamp with time zone
+columna  centroamericano_apoyo_llamadas.enlace_id  uuid
+columna  centroamericano_apoyo_llamadas.estado  text
+columna  centroamericano_apoyo_llamadas.id  uuid
+columna  centroamericano_apoyo_llamadas.texto  text
 columna  centroamericano_asignaciones.arbitro  text
 columna  centroamericano_asignaciones.codigo  text
 columna  centroamericano_asignaciones.concentracion  boolean
@@ -1079,6 +1099,8 @@ columna  centroamericano_livechess.publico  boolean
 columna  centroamericano_livechess.tableros  text
 columna  centroamericano_livechess.tnr  text
 columna  centroamericano_livechess.torneo_id  uuid
+columna  centroamericano_llamadas_destino.desde  timestamp with time zone
+columna  centroamericano_llamadas_destino.user_id  uuid
 columna  centroamericano_planillas.arbitro  text
 columna  centroamericano_planillas.asignacion_id  uuid
 columna  centroamericano_planillas.bytes  integer
@@ -3664,6 +3686,7 @@ funcion  bromas_bloquear(p_persona uuid, p_bloquear boolean)  definer  anon=fals
 funcion  bromas_configurar(p_no_recibir boolean)  definer  anon=false  auth=true
 funcion  bromas_en_esta_clase(p_encender boolean)  definer  anon=false  auth=true
 funcion  bromas_en_mi_clase(p_permitir boolean)  definer  anon=false  auth=true
+funcion  ca_llamadas_destinos(p_evento text)  definer  anon=false  auth=false
 funcion  cambiar_asignados_de_la_clase(p_clase uuid, p_alumnos uuid[])  definer  anon=false  auth=true
 funcion  cambiar_rol(p_persona uuid, p_rol text)  definer  anon=false  auth=true
 funcion  canje_academia_resolver(p_canje uuid, p_estado text)  definer  anon=false  auth=true
@@ -4614,6 +4637,11 @@ politica  bromas_apagadas  bromas_apagadas_ver  SELECT
 politica  bromas_bloqueos  bromas_bloqueos_ver  SELECT
 politica  bromas_clase  bromas_clase_ver  SELECT
 politica  bromas_preferencias  bromas_preferencias_ver  SELECT
+politica  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_cambiar  UPDATE
+politica  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_crear  INSERT
+politica  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_ver  SELECT
+politica  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_atender  UPDATE
+politica  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_ver  SELECT
 politica  centroamericano_asignaciones  centroamericano_asignaciones_apagar  UPDATE
 politica  centroamericano_asignaciones  centroamericano_asignaciones_crear  INSERT
 politica  centroamericano_asignaciones  centroamericano_asignaciones_ver  SELECT
@@ -4638,6 +4666,9 @@ politica  centroamericano_fp_referencia  centroamericano_fp_referencia_ver  SELE
 politica  centroamericano_inicios_ronda  centroamericano_inicios_ronda_ver  SELECT
 politica  centroamericano_inicios_torneo  centroamericano_inicios_torneo_ver  SELECT
 politica  centroamericano_listas  centroamericano_listas_ver  SELECT
+politica  centroamericano_llamadas_destino  centroamericano_llamadas_destino_poner  INSERT
+politica  centroamericano_llamadas_destino  centroamericano_llamadas_destino_quitar  DELETE
+politica  centroamericano_llamadas_destino  centroamericano_llamadas_destino_ver  SELECT
 politica  centroamericano_planillas  centroamericano_planillas_ver  SELECT
 politica  centroamericano_presencia  centroamericano_presencia_ver  SELECT
 politica  centroamericano_progreso  centroamericano_progreso_ver  SELECT
@@ -5203,6 +5234,8 @@ trigger  arbitros_cr_normas_revision  consentimiento_fijo
 trigger  arbitros_cuentas  auditar
 trigger  auditoria  auditoria_intocable
 trigger  auditoria  auditoria_sin_truncate
+trigger  centroamericano_apoyo_enlaces  auditar
+trigger  centroamericano_apoyo_llamadas  atendido
 trigger  centroamericano_asignaciones  auditar
 trigger  centroamericano_asignaciones  concluyo_ronda
 trigger  centroamericano_avisos  atendido
@@ -5450,6 +5483,14 @@ indice  bromas_apagadas  bromas_apagadas_pkey
 indice  bromas_bloqueos  bromas_bloqueos_pkey
 indice  bromas_clase  bromas_clase_pkey
 indice  bromas_preferencias  bromas_preferencias_pkey
+indice  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_creada_por_idx
+indice  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_evento_idx
+indice  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_pkey
+indice  centroamericano_apoyo_enlaces  centroamericano_apoyo_enlaces_token_key
+indice  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_atendido_por_idx
+indice  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_creado_idx
+indice  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_pkey
+indice  centroamericano_apoyo_llamadas  centroamericano_apoyo_llamadas_una_abierta
 indice  centroamericano_asignaciones  centroamericano_asignaciones_codigo_key
 indice  centroamericano_asignaciones  centroamericano_asignaciones_persona_idx
 indice  centroamericano_asignaciones  centroamericano_asignaciones_pkey
@@ -5495,6 +5536,7 @@ indice  centroamericano_inicios_torneo  centroamericano_inicios_torneo_pkey
 indice  centroamericano_lecturas  centroamericano_lecturas_pkey
 indice  centroamericano_listas  centroamericano_listas_pkey
 indice  centroamericano_livechess  centroamericano_livechess_pkey
+indice  centroamericano_llamadas_destino  centroamericano_llamadas_destino_pkey
 indice  centroamericano_planillas  centroamericano_planillas_asignacion_id_fk
 indice  centroamericano_planillas  centroamericano_planillas_pkey
 indice  centroamericano_planillas  centroamericano_planillas_tnr_ronda_mesa_lado_key
@@ -6450,6 +6492,8 @@ grant  bromas_apagadas  authenticated  SELECT
 grant  bromas_bloqueos  authenticated  SELECT
 grant  bromas_clase  authenticated  SELECT
 grant  bromas_preferencias  authenticated  SELECT
+grant  centroamericano_apoyo_enlaces  authenticated  SELECT
+grant  centroamericano_apoyo_llamadas  authenticated  SELECT
 grant  centroamericano_asignaciones  authenticated  SELECT
 grant  centroamericano_avisos  authenticated  SELECT
 grant  centroamericano_copias  authenticated  SELECT
@@ -6467,6 +6511,8 @@ grant  centroamericano_fp_referencia  authenticated  SELECT
 grant  centroamericano_inicios_ronda  authenticated  SELECT
 grant  centroamericano_inicios_torneo  authenticated  SELECT
 grant  centroamericano_listas  authenticated  SELECT
+grant  centroamericano_llamadas_destino  authenticated  DELETE
+grant  centroamericano_llamadas_destino  authenticated  SELECT
 grant  centroamericano_planillas  authenticated  SELECT
 grant  centroamericano_presencia  authenticated  SELECT
 grant  centroamericano_progreso  authenticated  SELECT

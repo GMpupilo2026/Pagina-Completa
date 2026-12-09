@@ -129,6 +129,9 @@ export type Resultado = { ok: boolean; estado?: number; caduca?: boolean; error?
    desinstaló, el usuario limpió los datos): hay que apagarla, no reintentar. */
 export async function mandar(
   sus: Suscripcion, mensaje: unknown, llaves: LlavesVapid, contacto: string,
+  // Sin esto, como siempre. Las llamadas al principal van con "high": con "normal", Android en reposo puede
+  // guardar el aviso minutos; y con un ttl corto, una llamada que no llegó a tiempo ya no se entrega horas después.
+  opciones: { urgencia?: "very-low" | "low" | "normal" | "high"; ttl?: number } = {},
 ): Promise<Resultado> {
   try {
     const cuerpo = await cifrar(JSON.stringify(mensaje), sus.p256dh, sus.auth);
@@ -139,8 +142,8 @@ export async function mandar(
         "Authorization": `vapid t=${jwt}, k=${llaves.publica}`,
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
-        "TTL": "86400",
-        "Urgency": "normal",
+        "TTL": String(opciones.ttl ?? 86400),
+        "Urgency": opciones.urgencia ?? "normal",
       },
       body: cuerpo,
     });

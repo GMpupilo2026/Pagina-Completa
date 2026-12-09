@@ -22212,3 +22212,48 @@ conectados a un torneo de prueba). Migración
   antes de cualquier acción y la lista de lo permitido). Rotos a propósito el
   intercambio, la respuesta de práctica de la función, la quíntuple, el freno de
   Stockfish y la lista de lo permitido (con «modelo»), saltaron.
+
+### Llamar al principal: al celular y al reloj
+
+Lo pidió el dueño el 8/12/2026: que los pedidos de la mesa del árbitro («Principal en esta mesa», «Necesito ayuda») le
+lleguen a su reloj Galaxy Watch, y que el **personal de apoyo** del evento (guardas de dispositivos, acreditación,
+parqueos) también tenga un botón para llamarlo. Eligió: que le llegue **solo a él**, que el personal entre con **un QR
+sin cuenta por persona, con su puesto**, y empezar por el Metropolitano 2026. Las alertas de los tableros (bandera,
+ilegal, fin) NO van al reloj: dijo que esas no.
+
+- **El reloj no habla con páginas**: repite las notificaciones del celular. Así que la llamada sale como **notificación
+  push** y la manda el **servidor** al guardar el pedido, no la página: llega con el celular bloqueado y la página
+  cerrada. Una notificación local (`showNotification` desde la página abierta) no servía: Android congela la pestaña en
+  segundo plano a los pocos minutos.
+- **La misma maquinaria de la Academia**: la suscripción del aparato es la de `push_suscripciones` (la enciende
+  `js/notificaciones.js`, que también atiende las renovaciones), las llaves VAPID de la bóveda y el `sw.js` que muestra el
+  aviso. Lo nuevo es `_compartido/llamar-principal.ts`, que usan `centroamericano-mesa` (acción `ayuda`, después de
+  guardar el pedido; un pedido repetido no vuelve a sonar y un torneo de prueba no despierta a nadie) y la función nueva
+  `centroamericano-apoyo`.
+- **«Solo a mí» = solo quien lo enciende, y solo de sus eventos.** En «Ayuda y avisos» de la organización, «Recibir las
+  llamadas en este celular (y el reloj)» enciende el aparato y anota a la persona en `centroamericano_llamadas_destino`.
+  A quién se le manda lo decide la base, `ca_llamadas_destinos(evento)`: los anotados que son dueño o equipo de ESE
+  evento. Así nada de un evento le llega a la gente de otro (las academias son privadas). La función es solo para la clave
+  de servicio: dice quién organiza qué.
+- **Urgencia alta** (`Urgency: high`, `webpush.ts` aceptó un parámetro `opciones` que por defecto deja todo como antes):
+  con la normal, Android en reposo (Doze) guarda el aviso varios minutos. TTL de 10 minutos: una llamada que no llegó a
+  tiempo ya no sirve horas después. En `sw.js`, el aviso puede pedir `vibrar` (un patrón corto; uno enorme no pasa) e
+  `insistir` (`requireInteraction`: se queda en pantalla hasta que lo toquen). Nunca hace fallar el pedido: si no hay a
+  quién, ya quedó guardado y se ve en la pantalla de la organización como siempre.
+- **El personal de apoyo**: `centroamericano_apoyo_enlaces` (token, evento, nombre, puesto, vence a los 10 días, se
+  apaga; con auditoría y en VIGILADAS, como los QR de transmisión y Fair Play, pero acotado al evento con
+  `interno.ca_mis_eventos()`, no a toda la licencia) y `centroamericano_apoyo_llamadas` (la escribe solo la función; la
+  organización la marca atendida con «Voy», y quién y cuándo lo pone el trigger de siempre,
+  `centroamericano_avisos_atendido`). Un índice único: **una llamada abierta por QR**; freno de 12 por hora.
+- **`centroamericano-apoyo.html#<token>`**: un botón enorme «Llamar al principal» (rojo, blanco 6,5:1; gris con una
+  llamada abierta), un campo opcional «¿Qué pasa?» y el estado escrito («Ya le llegó el aviso: espera, va para allá» /
+  «Ya atendió tu llamada»). Se pone al día cada 10 s. El token sale del «#» y no se guarda.
+- **Para que llegue al reloj** hace falta, además, que en la app Galaxy Wearable las notificaciones de Chrome estén
+  permitidas para el reloj (lo dice el aviso al encender).
+
+Probado en la base impersonando roles (dentro de una transacción que se deshizo): `ca_llamadas_destinos` del Tacho Chess 2
+devolvió solo a su dueño aunque también estaba anotada la cuenta de administración; el dueño ve el QR y la llamada, otra
+cuenta con la licencia no ve ninguno, `anon` nada; una segunda llamada abierta del mismo QR, insertar una llamada desde
+`authenticated`, ejecutar `ca_llamadas_destinos` y anotar a otra persona, rechazados; «Voy» deja `atendido_por` de la base.
+Lo comprueba `verificar-llamar-principal.js` (sin navegador: la migración, el envío, las dos funciones, `sw.js` y las
+páginas). Rotos a propósito la urgencia alta y el `requireInteraction`, saltó.

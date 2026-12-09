@@ -1275,3 +1275,16 @@ body[data-entrada="si"] .cam-fab, body[data-entrada="si"] #ver-todas-mesas { dis
     .cam-mp-tabla[data-con-foto="si"] thead th:last-child { display: none; }
     .cam-mp-tabla[data-con-foto="si"] .cam-mp-foto { flex: 0 0 100%; white-space: normal; padding-top: 0; }
 }
+
+/* «Llamar al principal» del personal de apoyo (centroamericano-apoyo.html). El botón es enorme a propósito: se toca
+ * de pie, con prisa y a veces con guantes. Blanco sobre #b91c1c: 6,5:1 (WCAG AA). El estado va siempre escrito. */
+.ap-llamar { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; min-height: 9rem; padding: 1rem; border-radius: 1.25rem; background: #b91c1c; color: #fff; font-size: 1.75rem; font-weight: 800; line-height: 1.15; box-shadow: 0 6px 0 #7f1d1d; cursor: pointer; }
+.ap-llamar:hover:not(:disabled) { background: #991b1b; }
+.ap-llamar:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 3px 0 #7f1d1d; }
+.ap-llamar:focus-visible { outline: 4px solid #f59e0b; outline-offset: 3px; }
+/* Con una llamada abierta no se puede llamar otra vez: gris (#4b5563, blanco 7,6:1) y el texto de abajo dice por qué. */
+.ap-llamar:disabled { background: #4b5563; box-shadow: none; cursor: not-allowed; }
+.ap-estado { padding: .9rem 1rem; border-radius: .75rem; font-size: 1.15rem; font-weight: 700; border: 2px solid currentColor; }
+/* #78350f sobre #fef3c7: 8,2:1. #14532d sobre #dcfce7: 8,3:1 (medidos). */
+.ap-estado[data-estado="abierto"] { background: #fef3c7; color: #78350f; }
+.ap-estado[data-estado="atendido"] { background: #dcfce7; color: #14532d; }

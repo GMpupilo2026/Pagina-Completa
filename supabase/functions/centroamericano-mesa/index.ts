@@ -66,7 +66,9 @@
 // y las que NO hablan con chess-results (ni necesitan la clave), para que el árbitro
 // reciba lo que le manda la organización aunque chess-results esté caído:
 //   "avisos"  {}                          -> mensajes sin leer de la organización y el estado de su pedido de ayuda
-//   "ayuda"   { mesa?, texto? }           -> pide al árbitro principal (le llega un aviso a la cuenta principal)
+//   "ayuda"   { mesa?, texto? }           -> pide al árbitro principal (le llega un aviso a la cuenta principal y, a quien
+//                                             encendió «Recibir las llamadas» y organiza el evento, una notificación push
+//                                             al celular y al reloj: _compartido/llamar-principal.ts)
 //   "leido"   { id }                      -> marca un mensaje de la organización como leído («Entendido»)
 //   "nombre"  { nombre }                  -> el árbitro «por definir» pone su nombre (una sola vez)
 //   "concluir" {}                         -> «Ya terminé mis labores»: cierra su enlace (y los otros del mismo árbitro): ya no puede
@@ -110,6 +112,7 @@ import { conRival, fedDe, fedsDe, sinRival } from "./inscritos-fed.ts";
 import { A_PAREO, ARTICULO_PAREO, DE_PAREO, filaCola, leerPareo, type LecturaPareo } from "./fuente-pareo.ts";
 import { limpiarEnvio } from "./pareo-adjuntos.ts";
 import { tocar } from "./toque-vivo.ts";
+import { llamarAlPrincipal } from "./llamar-principal.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -1204,6 +1207,17 @@ Deno.serve(async (req) => {
       if ((abiertos ?? []).length >= 5) return json({ error: "Ya tienes 5 pedidos abiertos: la organización los está atendiendo." }, 429);
       const { data: nuevo, error } = await servicio.from("centroamericano_avisos").insert({ de: "arbitro", asignacion_id: a.id, mesa, texto }).select("id, creado").single();
       if (error || !nuevo) { console.error("centroamericano-mesa: ayuda", a.tnr, error?.code); return json({ error: "No se pudo avisar. Intenta de nuevo." }, 500); }
+      // Al celular (y al reloj) del principal. Nunca hace fallar el pedido: ya quedó guardado y se ve en la organización.
+      // Un torneo de prueba (para practicar) no despierta a nadie.
+      if (!torneoInfo?.prueba) {
+        const quien = String(a.arbitro || "Un árbitro").slice(0, 60);
+        const categoria = String(torneoInfo?.categoria || torneoInfo?.nombre || "").slice(0, 40);
+        await llamarAlPrincipal(servicio, torneoInfo?.evento, {
+          titulo: mesa != null ? "🆘 Te necesitan en la mesa " + mesa : "🆘 " + quien + " necesita ayuda",
+          cuerpo: (mesa != null ? quien + (categoria ? " · " + categoria : "") : (categoria ? categoria + " · " : "") + "No es de una mesa") + (texto ? ": " + texto : ""),
+          etiqueta: "llamada-ayuda-" + nuevo.id,
+        });
+      }
       return json({ ok: true, id: nuevo.id, creado: nuevo.creado });
     }
 
