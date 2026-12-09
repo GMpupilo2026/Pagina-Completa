@@ -220,8 +220,10 @@
 
     const notas = document.createElement("ul"); notas.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300 mt-3 space-y-1 max-w-4xl";
     [
-      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 suma al festival solo si FIDE lo valora para Elo estándar.",
+      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 sí se valora para Elo estándar (30 + 30 da 60 minutos, que valen si los dos jugadores tienen menos de 1800: reglamento de Elo, 1.1), así que suma al festival; pero sus jugadores sin Elo bajan el porcentaje con Elo.",
       "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
+      "Ritmos cortos (resolución del Consejo de FIDE del 13/11/2026, vigente; la Asamblea extraordinaria del 27/12 puede cambiarla): el 60 + 30 cuenta como ritmo estándar para el Elo y da normas, y el 45 + 30 también si no juega nadie de 2400 o más; para dar normas, 2 rondas por día como mucho, y de esos torneos vale una sola norma por título, también de árbitro.",
+      "Normas de árbitro (B.06.1, 2.10): cada árbitro saca una sola norma de un mismo festival, y sus normas no pueden ser de torneos con fechas que se solapan. Unir los torneos en festival no da más normas: solo sirve para la categoría C. Lo que da más certificados es que cada torneo tenga más jugadores (uno por cada 25).",
       "Para que un AI pase de categoría D a C (5.4): un año con el título, activo, y haber sido árbitro principal o adjunto principal, con evaluación positiva, en dos torneos C, o en uno C y tres D, en los últimos cinco años. Los torneos no pueden haberse usado antes para otra categoría o título (7.3).",
       "Para las normas de jugador, además (B.01, 1.1): el torneo registrado en FIDE 30 días antes de empezar, el árbitro principal AI o AF y siempre uno de ellos en la sala, y los Elo de la lista vigente al empezar.",
     ].forEach((x) => { const li = document.createElement("li"); li.textContent = x; notas.append(li); });
@@ -250,7 +252,7 @@
     const e = ESTADO[r.estado] || ESTADO.no;
     const li = document.createElement("li"); li.dataset.norma = clave; li.dataset.estado = r.estado;
     const p = document.createElement("p"); p.className = "font-semibold " + e.clase;
-    p.textContent = e.marca + " " + nombre + ": " + (r.estado === "si" ? siTexto : r.estado === "una" ? "sí, una vez por solicitud" : "no");
+    p.textContent = e.marca + " " + nombre + ": " + (r.estado === "si" ? siTexto : r.estado === "una" ? (r.una || "sí, una vez por solicitud") : "no");
     li.append(p);
     const det = r.estado === "no" ? r.faltan : (r.via ? [r.via] : []);
     if (det.length) li.append(plegar && r.estado === "no" ? plegado("Qué falta", [listaTextos(det)]) : listaTextos(det));
@@ -276,10 +278,18 @@
     ficha(tit, "Titulados · " + nombre, conTitulo, (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"));
     const datos = document.createElement("p"); datos.className = "text-xs text-brand-700 dark:text-brand-200 mb-2";
     datos.textContent = c.n + " jugadores · " + c.conElo + " con Elo (" + c.pctElo + " %) · " + c.federaciones.length + " federaciones" + (c.federaciones.length ? " (" + c.federaciones.slice(0, 6).map((f) => f.fed + " " + f.jugadores).join(", ") + (c.federaciones.length > 6 ? "…" : "") + ")" : "");
+    const extra = [];
+    // Quién no se valora para Elo con este ritmo (reglamento de Elo 1.1).
+    if (ev.elo.aviso) { const w = document.createElement("p"); w.className = "text-xs font-semibold mb-2 " + ESTADO.una.clase; w.dataset.eloAviso = String(ev.elo.noSeValoran); w.textContent = "⚠ " + ev.elo.aviso; extra.push(w); }
+    if (torneo && (ev.af.estado !== "no" || ev.ai.estado !== "no")) {
+      const k = document.createElement("p"); k.className = "text-xs text-brand-700 dark:text-brand-200 mb-2"; k.dataset.certificados = String(ev.certificados);
+      k.textContent = "Hasta " + (ev.certificados === 1 ? "1 certificado" : ev.certificados + " certificados") + " de norma de árbitro: uno por cada 25 jugadores (B.06.1, 2.7.1).";
+      extra.push(k);
+    }
     const ul = document.createElement("ul"); ul.className = "space-y-2";
     if (torneo) {
       const claves = Object.keys(ev.jugador);
-      if (claves.some((k) => ev.jugador[k].estado === "si")) claves.forEach((k) => ul.append(lineaNorma("Norma de " + k, ev.jugador[k], "posible en teoría", k, true)));
+      if (claves.some((k) => ev.jugador[k].estado !== "no")) claves.forEach((k) => ul.append(lineaNorma("Norma de " + k, ev.jugador[k], "posible en teoría", k, true)));
       else {
         // Ninguna: una sola línea, con lo que falta de cada una plegado.
         const li = document.createElement("li"); li.dataset.norma = "jugador"; li.dataset.estado = "no";
@@ -294,7 +304,7 @@
       ul.append(lineaNorma("Norma de AI (categoría D)", ev.ai, "sí", "ai"));
     }
     ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
-    d.append(h, s, tit, datos, ul);
+    d.append(h, s, tit, datos, ...extra, ul);
     return d;
   }
 
