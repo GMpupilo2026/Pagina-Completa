@@ -479,12 +479,16 @@ const DOBLE_PRINCIPAL = `(function(){
     storage: { from: () => ({ createSignedUrl: () => R({ signedUrl: "" }) }) },
     functions: { invoke: (f, o) => f === "centroamericano-fair-play" ? Promise.resolve(window.__fpServidor(o.body, true)) : R({ ok: true }) },
     from: (tabla) => { const f = {}; let accion = "select", valores = null;
-      const q = { select: () => q, order: () => q, range: () => q, limit: () => q, in: () => q, is: () => q, eq: (c, v) => { f[c] = v; return q; },
+      const fgt = {};
+      const q = { select: () => q, order: () => q, range: () => q, limit: () => q, in: () => q, is: () => q, eq: (c, v) => { f[c] = v; return q; }, gt: (c, v) => { fgt[c] = v; return q; },
         maybeSingle: () => R(null), insert: (v) => { accion = "insert"; valores = v; return q; }, update: (v) => { accion = "update"; valores = v; return q; },
+        // «Llamar al principal» (js/centroamericano-apoyo-org.js) anota y borra a quien recibe las llamadas: aquí no cambia nada.
+        upsert: () => { accion = "nada"; return q; }, delete: () => { accion = "nada"; return q; },
         then: (ok, ko) => { const L = T[tabla] || [];
+          if (accion === "nada") return R(null).then(ok, ko);
           if (accion === "insert") { L.push(Object.assign({ id: "en-" + (L.length + 1), token: "e".repeat(64), revocada: false, creada: new Date().toISOString(), ultimo_uso: null }, valores)); window.__llamadas.push({ insert: tabla, valores }); return R(null).then(ok, ko); }
           if (accion === "update") { L.filter((r) => Object.entries(f).every(([c, v]) => r[c] === v)).forEach((r) => Object.assign(r, valores)); window.__llamadas.push({ update: tabla, valores, f }); return R(null).then(ok, ko); }
-          return R(L.filter((r) => Object.entries(f).every(([c, v]) => r[c] === v)).map((r) => Object.assign({}, r))).then(ok, ko); } };
+          return R(L.filter((r) => Object.entries(f).every(([c, v]) => r[c] === v) && Object.entries(fgt).every(([c, v]) => r[c] > v)).map((r) => Object.assign({}, r))).then(ok, ko); } };
       return q; },
     channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel() {},
   };
