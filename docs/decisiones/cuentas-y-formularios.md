@@ -2554,6 +2554,49 @@ la familia y de la vista de la federación.
   la tabla ni enciende el enlace; una cuenta que no administra recibe 42501.
   Lo repite `verificar-metropolitano-pareo.js` en la página.
 
+#### La lista para el pareo, contra chess-results
+
+Pedido del dueño (9/12/2026), sobre `metropolitano-pareo.html`: «agregar el
+enlace de cada torneo, también poder revisar quiénes ya están en
+chess-results para que sea más fácil la actualización».
+
+- **El número de cada torneo en chess-results** (`tnr`) vive en
+  `MetropolitanoReglas.TORNEOS[t].chessResults` (A 1559854, B 1559860, U14
+  1559863, Blitz 1559867, cargados por la FCA): su única copia. Se sacaron de
+  `torneos_externos`, que ya los había leído del buscador de chess-results.
+  Cada tarjeta lleva el enlace a su página (en otra pestaña).
+- **La lista inicial (art=0) la lee la Edge Function
+  `metropolitano-chess-results`** (chess-results no manda CORS). Pregunta el
+  permiso con el token de quien llama: con cuenta,
+  `metropolitano_pareo_enlace_estado()` (42501 a quien no es del equipo ni
+  administra); con el enlace sin cuenta,
+  `metropolitano_pareo_lista_enlace(token)`. Solo pide art=0 de
+  chess-results.com, de hasta 8 números, y guarda lo leído un minuto en su
+  memoria. No hizo falta migración.
+- **Las columnas se leen por el encabezado** (`lista-inicial.ts`, sin Deno al
+  cargarse para probarlo con node): cada torneo pone las suyas.
+- **El cruce lo hace la página**, en tres pasadas y sin usar dos veces a nadie
+  de chess-results: el mismo ID FIDE; si no, el mismo nombre (sin tildes,
+  mayúsculas, comas ni orden: el de FIDE o «Apellidos, Nombre»); si no, un
+  nombre que contenga al otro (dos palabras o más) y sea el único así.
+  Probado el 9/12 con los inscritos reales: los tres sin ID FIDE se
+  reconocieron por el nombre y ninguno se cruzó mal.
+- **El cruce va con todos los inscritos del torneo, no solo los de la casilla
+  «pago verificado»**: alguien con el pago sin verificar ya cargado no
+  aparece como que «sobra» en chess-results. Lo que falta sí sigue la casilla.
+- Lo que muestra: cuántos hay cargados, cuántos faltan de la lista y cuántos
+  están allá sin estar aquí (con su lista: suelen ser invitados, gente sin
+  inscripción activa o cargada en otro torneo); en la tabla, la columna «En
+  chess-results» va **primera** (a la derecha quedaba cortada) con el número
+  inicial o «Falta»; y **«Bajar solo los que faltan»**, el mismo Excel con
+  solo esos, para importarlos en Swiss-Manager sin repetir a nadie (sale solo
+  si ya hay alguien cargado y falta alguno; si no, es el Excel completo).
+- Si la función o un torneo no contestan, la página lo dice y los enlaces y
+  los Excel siguen. «Volver a revisar chess-results» pide otra vez.
+- Verificadores: `verificar-metropolitano-pareo.js` (la página, con un doble
+  de la función) y `verificar-metropolitano-chess-results.js` (el lector con
+  una lista copiada de la real y los candados de la función).
+
 #### La acreditación
 
 - `metropolitano-acreditacion.html` (solo administración, en el celular de la
