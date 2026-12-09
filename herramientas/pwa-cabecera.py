@@ -92,12 +92,21 @@ def paginas():
 
 # Las páginas que se instalan como SU PROPIA app (otro nombre, otro ícono y
 # arrancan en ellas): la del Centroamericano 2026, para las familias y las
-# delegaciones, que no tienen cuenta en la Academia. Lo demás del bloque es igual.
+# delegaciones, que no tienen cuenta en la Academia, y la de los celulares de la
+# organización del Metropolitano. Lo demás del bloque es igual.
 PROPIAS = {
     "centroamericano-2026.html": {
         "manifest": "/manifest-centroamericano-2026.json",
         "icono": "/img/centroamericano-2026/app/apple-touch-icon.png",
         "titulo": "Centroamericano",
+    },
+    # Los celulares de la organización del Metropolitano 2026: instalada, se abre
+    # sin barra de direcciones y se fija con Android (ver «Los celulares de la
+    # organización» en docs/decisiones/cuentas-y-formularios.md).
+    "metropolitano-dispositivo.html": {
+        "manifest": "/manifest-metropolitano-celular.json",
+        "icono": "/img/metropolitano-celular/apple-touch-icon.png",
+        "titulo": "Celular Metro",
     },
 }
 

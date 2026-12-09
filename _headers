@@ -129,6 +129,26 @@
   ! Permissions-Policy
   Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
 
+# El portón del parqueo del Metropolitano (metropolitano-parqueo.html) también
+# lee el QR del gafete; y la página de vincular un celular de la organización
+# (metropolitano-dispositivo.html) lee el código de vinculación que muestra
+# administración. Ver «Los celulares de la organización».
+/metropolitano-parqueo
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-parqueo.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-dispositivo
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-dispositivo.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
 # La inscripción del Metropolitano y «Corregir mi inscripción» dejan tomarse la
 # foto tamaño pasaporte con la cámara dentro de la página (js/camara-foto.js).
 /inscripcion-metropolitano
@@ -157,6 +177,9 @@
   Cache-Control: no-cache
 
 /manifest-centroamericano-2026.json
+  Cache-Control: no-cache
+
+/manifest-metropolitano-celular.json
   Cache-Control: no-cache
 
 # Sin este tipo, el navegador baja las reglas y no las aplica: no da ningún error.

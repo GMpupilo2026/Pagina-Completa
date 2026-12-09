@@ -141,6 +141,9 @@ const FUNCIONES = {
   // El correo de confirmación de las inscripciones del Metropolitano 2026.
   "metropolitano-correo": ["envio-resend.ts", "marca-correo.ts", "metropolitano-horarios.ts"],
   "metropolitano-tesoreria-invitar": ["usuario-alumno.ts", "envio-resend.ts", "marca-correo.ts"],
+  // Los celulares de la organización del Metropolitano: su cuenta va en el
+  // dominio sin buzón. Ver su cabecera.
+  "metropolitano-dispositivos": ["usuario-alumno.ts"],
   // Fair Play lee los torneos de Pareo Integral desde lo publicado (partidasDePareo); fuente-pareo.ts trae
   // con él la lectura compartida y sus dos ayudantes.
   "centroamericano-fair-play": ["fuente-pareo.ts", "lecturas-cache.ts", "chess-results-ingreso.ts", "inscritos-fed.ts"],

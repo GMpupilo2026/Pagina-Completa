@@ -215,6 +215,7 @@ tabla  metropolitano_albergue  rls=true
 tabla  metropolitano_albergue_cuartos  rls=true
 tabla  metropolitano_albergue_sexo  rls=true
 tabla  metropolitano_codigos  rls=true
+tabla  metropolitano_dispositivos  rls=true
 tabla  metropolitano_embudo  rls=true
 tabla  metropolitano_encuesta  rls=true
 tabla  metropolitano_enlaces  rls=true
@@ -2229,6 +2230,20 @@ columna  metropolitano_codigos.porcentaje  integer
 columna  metropolitano_codigos.torneos  text[]
 columna  metropolitano_codigos.usado_en  timestamp with time zone
 columna  metropolitano_codigos.usado_por  uuid
+columna  metropolitano_dispositivos.activo  boolean
+columna  metropolitano_dispositivos.aparato  jsonb
+columna  metropolitano_dispositivos.bloqueado  boolean
+columna  metropolitano_dispositivos.creado_en  timestamp with time zone
+columna  metropolitano_dispositivos.creado_por  uuid
+columna  metropolitano_dispositivos.funcion  text
+columna  metropolitano_dispositivos.id  uuid
+columna  metropolitano_dispositivos.nombre  text
+columna  metropolitano_dispositivos.numero  integer
+columna  metropolitano_dispositivos.persona_id  uuid
+columna  metropolitano_dispositivos.ultimo_uso  timestamp with time zone
+columna  metropolitano_dispositivos.vinculado_en  timestamp with time zone
+columna  metropolitano_dispositivos.vinculo_hash  text
+columna  metropolitano_dispositivos.vinculo_vence  timestamp with time zone
 columna  metropolitano_embudo.creado  timestamp with time zone
 columna  metropolitano_embudo.id  bigint
 columna  metropolitano_embudo.idioma  text
@@ -4022,6 +4037,7 @@ funcion  interno.metropolitano_coordina()  definer  anon=false  auth=true
 funcion  interno.metropolitano_correo_avisa()  definer  anon=false  auth=false
 funcion  interno.metropolitano_correo_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_dia(d date)  invoker  anon=false  auth=false
+funcion  interno.metropolitano_dispositivo_puede(p_funcion text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_drive_tocar()  definer  anon=false  auth=false
 funcion  interno.metropolitano_en_equipo()  definer  anon=false  auth=true
 funcion  interno.metropolitano_factura(f jsonb)  invoker  anon=false  auth=false
@@ -4039,6 +4055,7 @@ funcion  interno.metropolitano_parqueo_usados()  definer  anon=false  auth=false
 funcion  interno.metropolitano_parqueo_usd(p_dias integer, p_crc integer)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_persona(x jsonb, hoy date, v_metodo text, p_correo_obligatorio boolean)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_principal(p_id uuid)  definer  anon=false  auth=false
+funcion  interno.metropolitano_puede(p_funcion text)  definer  anon=false  auth=true
 funcion  interno.metropolitano_soy_tesoreria()  definer  anon=false  auth=true
 funcion  interno.metropolitano_tal_vez(p jsonb)  invoker  anon=false  auth=false
 funcion  interno.metropolitano_tc()  definer  anon=false  auth=false
@@ -4171,7 +4188,9 @@ funcion  mes_en_palabras(p_periodo date)  invoker  anon=false  auth=true
 funcion  mes_es(d date)  invoker  anon=true  auth=true
 funcion  metas_semanales_con_avance(p_alumno uuid)  invoker  anon=false  auth=true
 funcion  metropolitano_aceptar(p_id uuid, p_aceptada boolean, p_pendientes text[])  definer  anon=false  auth=true
+funcion  metropolitano_acreditacion_personas()  definer  anon=false  auth=true
 funcion  metropolitano_acreditar(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
+funcion  metropolitano_acreditar_llegada(p_id uuid, p_llego boolean)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_agregar(p_tarea text, p_ruta text, p_bytes integer)  definer  anon=false  auth=true
 funcion  metropolitano_adjunto_quitar(p_id bigint)  definer  anon=false  auth=true
 funcion  metropolitano_agenda_guardar(p jsonb)  definer  anon=false  auth=true
@@ -4196,6 +4215,12 @@ funcion  metropolitano_codigo_ver(p_codigo text)  definer  anon=true  auth=true
 funcion  metropolitano_codigos_crear(p_porcentaje integer, p_cantidad integer, p_nota text, p_aplica text[])  definer  anon=false  auth=true
 funcion  metropolitano_corregir(p_token text, p jsonb)  definer  anon=true  auth=true
 funcion  metropolitano_correo_aviso()  definer  anon=false  auth=false
+funcion  metropolitano_dispositivo_bloquear(p_ids uuid[], p_bloqueado boolean)  definer  anon=false  auth=true
+funcion  metropolitano_dispositivo_cambiar(p_id uuid, p_nombre text, p_funcion text, p_activo boolean)  definer  anon=false  auth=true
+funcion  metropolitano_dispositivo_canjear(p_codigo text)  definer  anon=false  auth=false
+funcion  metropolitano_dispositivo_codigo(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_dispositivo_desvincular(p_id uuid)  definer  anon=false  auth=true
+funcion  metropolitano_dispositivo_yo(p_aparato jsonb)  definer  anon=false  auth=true
 funcion  metropolitano_drive_guardar(p_url text, p_secreto text)  definer  anon=false  auth=false
 funcion  metropolitano_drive_leer()  definer  anon=false  auth=false
 funcion  metropolitano_embudo_anotar(p_sesion uuid, p_paso integer, p_modo text, p_idioma text)  definer  anon=true  auth=true
@@ -4902,6 +4927,7 @@ politica  mensajes_casa  mensajes_casa_select  SELECT
 politica  metas_tiempo_semanal  metas_tiempo_semanal_select  SELECT
 politica  metropolitano_agenda  metropolitano_agenda_ver  SELECT
 politica  metropolitano_codigos  metropolitano_codigos_ver  SELECT
+politica  metropolitano_dispositivos  metropolitano_dispositivos_ver  SELECT
 politica  metropolitano_equipo  metropolitano_equipo_ver  SELECT
 politica  metropolitano_guarda  metropolitano_guarda_ver  SELECT
 politica  metropolitano_hospedaje  metropolitano_hospedaje_ver  SELECT
@@ -5305,6 +5331,7 @@ trigger  licencias_herramientas  auditar
 trigger  material_compartido  auditar
 trigger  mensajes_casa  mensajes_casa_al_crear
 trigger  metropolitano_codigos  auditar
+trigger  metropolitano_dispositivos  auditar
 trigger  metropolitano_equipo  auditar
 trigger  metropolitano_hospedaje  auditar
 trigger  metropolitano_inscripciones  auditar
@@ -5869,6 +5896,10 @@ indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_pkey
 indice  metropolitano_albergue_sexo  metropolitano_albergue_sexo_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
+indice  metropolitano_dispositivos  metropolitano_dispositivos_numero_key
+indice  metropolitano_dispositivos  metropolitano_dispositivos_persona_id_key
+indice  metropolitano_dispositivos  metropolitano_dispositivos_pkey
+indice  metropolitano_dispositivos  metropolitano_dispositivos_vinculo_hash_key
 indice  metropolitano_embudo  metropolitano_embudo_creado
 indice  metropolitano_embudo  metropolitano_embudo_pkey
 indice  metropolitano_embudo  metropolitano_embudo_una_vez
