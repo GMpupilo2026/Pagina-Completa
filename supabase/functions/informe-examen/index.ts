@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
   }
 
   const remite = await remitenteDe(admin, inf.alumno_id, DE);
-  const html = informeExamenHtml(inf, SITE_URL, await contactoDeConsultas(admin), (t, c) => cabeceraCorreo(remite.marca, t, c));
+  const html = informeExamenHtml(inf, SITE_URL, await contactoDeConsultas(admin, inf.alumno_id), (t, c) => cabeceraCorreo(remite.marca, t, c));
   const asunto = `Resultado del examen de ${inf.alumno ?? "tu hijo o hija"} — ${firmaDe(remite.marca)}`;
 
   let enviados = 0;

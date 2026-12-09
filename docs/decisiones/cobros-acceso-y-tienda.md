@@ -552,8 +552,19 @@ de quien pregunta y, si no tiene una sola academia o la suya no tiene número,
 `whatsapp_consultas`. «¿Cuál es mi academia?» sale de `mi_marca_academia()`, la
 misma regla del encabezado, para no tener dos respuestas. Si la pregunta
 falla, la página lee `whatsapp_consultas` como antes. Lo comprueba
-`verificar-accesos.js`. Los correos (`_compartido/contacto-academia.ts`)
-siguen con el número general.
+`verificar-accesos.js`.
+
+Los correos también, desde el mismo día («que los correos también usen el de
+la academia»): `contactoDeConsultas(admin, alumnoId)` de
+`_compartido/contacto-academia.ts` le pregunta a `whatsapp_de_alumno()`
+(migración del mismo nombre, solo `service_role`), con la regla de
+`marca_de_alumno()`, que ya decide el logo y el remitente de ese mismo correo:
+la academia cuenta solo si el alumno es de una. Si no, o si la pregunta falla,
+va el general. Lo usan los informes a la casa (también la bienvenida y la
+invitación a practicar), el informe de un examen y todos los avisos de cobro.
+El aviso de una cuenta con varios alumnos usa el primero, el mismo que da el
+remitente. Solo la muestra de `cobros.html` (un alumno inventado) lleva el
+general. Lo comprueba `verificar-contacto-correo.js`.
 
 **Esto pide desplegar cuatro Edge Functions**, ya desplegadas desde esta tanda:
 `correos-alumno` (nueva), `cobros-recordatorios` (que además ahora respeta el

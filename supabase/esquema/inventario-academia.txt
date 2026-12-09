@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261209001127
+# al-dia-con: 20261209002109
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -4517,6 +4517,7 @@ funcion  ventajas_perdidas(p_clase uuid)  invoker  anon=false  auth=true
 funcion  ventajas_perdidas_de_las_clases(p_clases uuid[])  invoker  anon=false  auth=true
 funcion  ventajas_perdidas_del_mes(p_profesor uuid)  invoker  anon=false  auth=true
 funcion  vigilar_base()  definer  anon=false  auth=false
+funcion  whatsapp_de_alumno(p_alumno uuid)  definer  anon=false  auth=false
 politica  Ejercicios Lichess  Ejercicios Lichess: lectura publica  SELECT
 politica  academia_ia  academia_ia_select  SELECT
 politica  academia_miembros  academia_miembros_select  SELECT
