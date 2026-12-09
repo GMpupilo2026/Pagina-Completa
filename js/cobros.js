@@ -1272,23 +1272,42 @@ async function bajarCsv() {
 }
 
 // ------------------------------------------------------- vista del alumno
-/* El mismo número que llevan los correos a la casa, leído del ajuste que pone
-   quien coordina. `es` un dato del sitio, no del alumno: si no hay ninguno
-   puesto, la línea entera no se pinta en vez de ofrecer un enlace muerto. */
+/* El número de la academia del alumno (academias.whatsapp) o, si no tiene,
+   el general de consultas que pone quien coordina: lo decide la base,
+   mi_whatsapp_de_contacto(), igual que en el aviso de acceso
+   (js/acceso-vigente.js). Si esa pregunta falla se lee el general. Si no hay
+   ninguno, la línea entera no se pinta en vez de ofrecer un enlace muerto. */
 function enlaceWhatsapp(numero) {
     const digitos = String(numero || "").replace(/\D/g, "");
     if (!digitos) return "";
     return "https://wa.me/" + (digitos.length === 8 ? "506" + digitos : digitos);
 }
 
+/* «50684554870» (así lo guarda la ficha de la academia) → «+506 8455-4870».
+   Lo que no es un número de Costa Rica se deja como venía. */
+function telefonoLegible(numero) {
+    const t = String(numero || "").trim();
+    const d = t.replace(/\D/g, "");
+    const local = d.length === 8 ? d : (d.length === 11 && d.startsWith("506") ? d.slice(3) : null);
+    return local ? "+506 " + local.slice(0, 4) + "-" + local.slice(4) : t;
+}
+
 async function pintarContactoAlumno() {
-    const { data } = await sb.from("ajustes_academia")
-        .select("valor").eq("clave", "whatsapp_consultas").maybeSingle();
-    const enlace = enlaceWhatsapp(data?.valor);
+    let numero = null;
+    try {
+        const r = await sb.rpc("mi_whatsapp_de_contacto");
+        if (!r.error && typeof r.data === "string" && r.data.trim()) numero = r.data;
+    } catch (e) { }
+    if (!numero) {
+        const { data } = await sb.from("ajustes_academia")
+            .select("valor").eq("clave", "whatsapp_consultas").maybeSingle();
+        numero = data?.valor || null;
+    }
+    const enlace = enlaceWhatsapp(numero);
     if (!enlace) return;
     const a = document.getElementById("alumno-wa");
     a.href = enlace;
-    a.textContent = data.valor;
+    a.textContent = telefonoLegible(numero);
     document.getElementById("alumno-contacto").hidden = false;
 }
 
