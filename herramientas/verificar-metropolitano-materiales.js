@@ -1,7 +1,7 @@
 /* Los materiales del Metropolitano 2026: metropolitano-materiales.html (el
  * equipo), metropolitano-materiales-ver.html (solo mirar, con enlace), la
  * cuenta de js/metropolitano-materiales-calculo.js y la migración
- * 20261209200000_metropolitano_materiales.sql.
+ * 20261209162048_metropolitano_materiales.sql.
  *
  * Lo que se rompe acá no da ningún error: las mesas sumadas de los cuatro
  * torneos en vez de las que se juegan a la vez (el doble de relojes), los GM
@@ -25,7 +25,7 @@ const { chromium } = require("./lib/playwright-con-sesion");
 const RAIZ = path.join(__dirname, "..");
 const CHROME = process.env.CHROME_PATH || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const BASE = process.env.BASE_URL || process.env.BASE || "http://localhost:8777";
-const MIGRACION = "supabase/migraciones/20261209200000_metropolitano_materiales.sql";
+const MIGRACION = "supabase/migraciones/20261209162048_metropolitano_materiales.sql";
 const TOKEN = "ab".repeat(32);
 const KARINA = "00000000-0000-4000-8000-00000000000a";
 const ADMIN = "00000000-0000-4000-8000-00000000000b";

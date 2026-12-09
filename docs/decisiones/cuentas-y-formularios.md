@@ -3816,7 +3816,7 @@ necesitar»: que tableros, relojes, mesas, sillas, manteles y numeración «se
 vayan actualizando automáticamente», poder agregar y quitar cosas, y un acceso
 privado para solo ver. Es `metropolitano-materiales.html` (el equipo) y
 `metropolitano-materiales-ver.html#k=<64 hex>` (solo mirar, sin cuenta), con
-la migración `20261209200000_metropolitano_materiales.sql`.
+la migración `20261209162048_metropolitano_materiales.sql`.
 
 - **Lo que hace falta no se guarda: se calcula.** La tabla
   `metropolitano_materiales` guarda CÓMO se cuenta cada cosa («por mesa»,
