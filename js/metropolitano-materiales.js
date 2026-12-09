@@ -1,0 +1,201 @@
+/* El código de metropolitano-materiales.html: los materiales del Torneo
+ * Metropolitano 2026, para el equipo organizador.
+ *
+ * Todo llega de una vez de public.metropolitano_materiales_equipo() (los
+ * jugadores de cada torneo, solo números, y la lista). La cuenta de cuántos
+ * hacen falta la hace js/metropolitano-materiales-calculo.js, la misma que ve
+ * quien tiene el enlace de solo mirar. Se vuelve a leer cada minuto, salvo
+ * mientras alguien escribe en el formulario.
+ *
+ * Cualquiera del equipo agrega, cambia y quita materiales (la RLS de
+ * metropolitano_materiales lo decide, no esta página). Los enlaces de solo
+ * mirar los crea y los apaga quien coordina.
+ *
+ * Ver «Los materiales del Metropolitano» en docs/decisiones/cuentas-y-formularios.md.
+ */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const H = window.HoraCR;
+  const M = window.MetroMateriales;
+  let datos = null;
+
+  function el(tag, clase, texto) {
+    const e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  function boton(texto, clase, alClic, etiqueta) {
+    const b = el("button", clase || "mo-enlace", texto);
+    b.type = "button";
+    if (etiqueta) b.setAttribute("aria-label", etiqueta);
+    b.addEventListener("click", alClic);
+    return b;
+  }
+
+  async function cargar() {
+    const { data, error } = await window.sb.rpc("metropolitano_materiales_equipo");
+    if (error) throw error;
+    return data && data.ok ? data : null;
+  }
+
+  function pintar() {
+    const r = M.pintarResumen($("cifras"), datos);
+    $("cuando").textContent = r.texto;
+    M.pintarTabla($("tabla"), datos, (m, td) => {
+      td.append(boton("Editar", null, () => abrirForm(m), "Editar " + m.nombre),
+        boton("Quitar", "mo-enlace mo-peligro", () => quitar(m), "Quitar " + m.nombre));
+    });
+    $("al-dia").textContent = "Al día: " + H.fechaHora(datos.al_dia, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+
+  /* ===================== Agregar y cambiar ===================== */
+  const calculoElegido = () => (document.querySelector('input[name="mat-calculo"]:checked') || {}).value || "por_mesa";
+  function mostrarCampos() {
+    const porMesa = calculoElegido() === "por_mesa";
+    $("campo-por-mesa").classList.toggle("hidden", !porMesa);
+    $("campo-cantidad").classList.toggle("hidden", porMesa);
+  }
+  function abrirForm(m) {
+    $("mat-id").value = m ? m.id : "";
+    $("mat-nombre").value = m ? m.nombre : "";
+    $("mat-detalle").value = m ? m.detalle || "" : "";
+    document.querySelectorAll('input[name="mat-calculo"]').forEach((r) => { r.checked = r.value === (m ? m.calculo : "por_mesa"); });
+    $("mat-por-mesa").value = m ? m.por_mesa : 1;
+    $("mat-cantidad").value = m ? m.cantidad : 1;
+    $("mat-repuesto").value = m ? m.repuesto : 0;
+    $("mat-tenemos").value = m ? m.tenemos : 0;
+    $("form-titulo").textContent = m ? "Cambiar «" + m.nombre + "»" : "Agregar un material";
+    $("mat-guardar").textContent = m ? "Guardar los cambios" : "Agregar";
+    $("mat-msg").textContent = "";
+    mostrarCampos();
+    $("form-material").classList.remove("hidden");
+    $("nuevo").setAttribute("aria-expanded", "true");
+    $("form-material").scrollIntoView({ block: "nearest" });
+    $("mat-nombre").focus();
+  }
+  function cerrarForm() {
+    $("form-material").classList.add("hidden");
+    $("nuevo").setAttribute("aria-expanded", "false");
+    $("nuevo").focus();
+  }
+  function entero(id, min, max) {
+    const v = Number($(id).value);
+    return Number.isInteger(v) && v >= min && v <= max ? v : null;
+  }
+  async function guardar(ev) {
+    ev.preventDefault();
+    const msg = $("mat-msg");
+    const nombre = $("mat-nombre").value.trim();
+    const calculo = calculoElegido();
+    const porMesa = Number($("mat-por-mesa").value);
+    const cantidad = entero("mat-cantidad", 0, 100000);
+    const repuesto = entero("mat-repuesto", 0, 100);
+    const tenemos = entero("mat-tenemos", 0, 100000);
+    if (!nombre) { msg.textContent = "Escribe qué material es."; $("mat-nombre").focus(); return; }
+    if (calculo === "por_mesa" && !(porMesa > 0 && porMesa <= 100)) { msg.textContent = "Cuántos por mesa: un número mayor que 0 y hasta 100 (0,5 si uno sirve para dos mesas)."; $("mat-por-mesa").focus(); return; }
+    if (calculo === "fijo" && cantidad === null) { msg.textContent = "Cuántos: un número entero, de 0 en adelante."; $("mat-cantidad").focus(); return; }
+    if (repuesto === null) { msg.textContent = "El repuesto es un porcentaje entero, de 0 a 100."; $("mat-repuesto").focus(); return; }
+    if (tenemos === null) { msg.textContent = "Cuántos hay ya: un número entero, de 0 en adelante."; $("mat-tenemos").focus(); return; }
+    const fila = {
+      nombre, detalle: $("mat-detalle").value.trim() || null, calculo,
+      por_mesa: calculo === "por_mesa" ? Math.round(porMesa * 100) / 100 : 1,
+      cantidad: calculo === "fijo" ? cantidad : 0, repuesto, tenemos,
+    };
+    const id = $("mat-id").value;
+    $("mat-guardar").disabled = true;
+    let r;
+    if (id) r = await window.sb.from("metropolitano_materiales").update(fila).eq("id", Number(id));
+    else {
+      fila.orden = (datos.materiales || []).reduce((x, m) => Math.max(x, Number(m.orden) || 0), 0) + 10;
+      r = await window.sb.from("metropolitano_materiales").insert(fila);
+    }
+    $("mat-guardar").disabled = false;
+    if (r.error) { msg.textContent = "No se pudo guardar: " + r.error.message; return; }
+    $("estado").textContent = id ? "Cambios guardados: «" + nombre + "»." : "Agregado: «" + nombre + "».";
+    cerrarForm();
+    await refrescar();
+  }
+
+  async function quitar(m) {
+    const ok = await window.Avisos.confirmar("«" + m.nombre + "» sale de la lista para todo el equipo y del enlace de solo mirar. Si después hace falta, se vuelve a agregar.", { titulo: "Quitar un material", aceptar: "Quitar «" + m.nombre + "»", peligro: true });
+    if (!ok) return;
+    const r = await window.sb.from("metropolitano_materiales").delete().eq("id", m.id);
+    if (r.error) { window.Avisos.avisar("No se pudo quitar: " + r.error.message, { tipo: "error" }); return; }
+    $("estado").textContent = "Quitado: «" + m.nombre + "».";
+    await refrescar();
+  }
+
+  /* ===================== Compartir solo para mirar ===================== */
+  const enlaceDe = (token) => new URL("metropolitano-materiales-ver.html#k=" + token, location.href).href;
+  async function pintarEnlaces() {
+    const ul = $("enlaces"); ul.textContent = "";
+    const { data, error } = await window.sb.rpc("metropolitano_materiales_enlaces_ver");
+    if (error) { ul.append(el("li", "mo-det", error.message)); return; }
+    if (!(data || []).length) { ul.append(el("li", "mo-persona-dato", "Todavía no hay ningún enlace.")); return; }
+    data.forEach((e) => {
+      const li = el("li", "mo-enlace-compartido");
+      li.append(el("p", "mo-persona-nombre", e.para),
+        el("p", "mo-persona-dato", e.visitas ? "Lo abrieron " + e.visitas + (e.visitas === 1 ? " vez" : " veces") + "; la última, el " + H.fechaHora(e.visto_at, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + "." : "Todavía nadie lo ha abierto."));
+      const inp = el("input", "mo-caja mo-url"); inp.readOnly = true; inp.value = enlaceDe(e.token);
+      inp.setAttribute("aria-label", "Enlace para " + e.para);
+      inp.addEventListener("focus", () => inp.select());
+      li.append(inp);
+      const acc = el("div", "mo-acciones");
+      acc.append(boton("Copiar el enlace", null, async () => {
+        try { await navigator.clipboard.writeText(inp.value); $("estado").textContent = "Enlace copiado: pégalo en el correo o el WhatsApp."; }
+        catch (x) { inp.focus(); inp.select(); $("estado").textContent = "Selecciónalo y cópialo con Ctrl+C."; }
+      }));
+      const abrir = el("a", "mo-enlace", "Abrir la vista");
+      abrir.href = inp.value; abrir.target = "_blank"; abrir.rel = "noopener";
+      acc.append(abrir);
+      acc.append(boton("Apagar", "mo-enlace mo-peligro", async () => {
+        const ok = await window.Avisos.confirmar("Quien tenga el enlace de «" + e.para + "» deja de ver los materiales. Si después lo necesitan, creas otro.", { titulo: "Apagar el enlace", aceptar: "Apagar el enlace", peligro: true });
+        if (!ok) return;
+        const r = await window.sb.rpc("metropolitano_materiales_enlace_apagar", { p_token: e.token });
+        if (r.error) { window.Avisos.avisar(r.error.message, { tipo: "error" }); return; }
+        $("estado").textContent = "Enlace apagado.";
+        pintarEnlaces();
+      }, "Apagar el enlace de " + e.para));
+      li.append(acc);
+      ul.append(li);
+    });
+  }
+  async function crearEnlace(ev) {
+    ev.preventDefault();
+    const { error } = await window.sb.rpc("metropolitano_materiales_enlace_crear", { p_para: $("enlace-para").value });
+    if (error) { window.Avisos.avisar(error.message, { tipo: "error" }); return; }
+    $("enlace-para").value = "";
+    $("estado").textContent = "Enlace creado: cópialo y mándalo.";
+    pintarEnlaces();
+  }
+
+  async function refrescar() {
+    try { const d = await cargar(); if (d) { datos = d; pintar(); } } catch (e) { /* la próxima vez */ }
+  }
+  const escribiendo = () => !$("form-material").classList.contains("hidden") || document.activeElement === $("enlace-para");
+
+  async function iniciar() {
+    const { data } = await window.sb.auth.getSession();
+    if (!data.session) { window.location.href = "login.html?next=metropolitano-materiales.html"; return; }
+    try { datos = await cargar(); } catch (e) { datos = null; }
+    $("loading").classList.add("hidden");
+    if (!datos) { $("denegado").classList.remove("hidden"); return; }
+    $("app").classList.remove("hidden");
+    pintar();
+    $("nuevo").addEventListener("click", () => ($("form-material").classList.contains("hidden") ? abrirForm(null) : cerrarForm()));
+    $("mat-cancelar").addEventListener("click", cerrarForm);
+    $("form-material").addEventListener("submit", guardar);
+    document.querySelectorAll('input[name="mat-calculo"]').forEach((r) => r.addEventListener("change", mostrarCampos));
+    if (datos.coordina) {
+      $("compartir").classList.remove("hidden");
+      $("form-enlace").addEventListener("submit", crearEnlace);
+      pintarEnlaces();
+    }
+    setInterval(() => { if (!document.hidden && !escribiendo()) refrescar(); }, 60000);
+  }
+  iniciar();
+})();
+
+/*! rev bfb5bbb0d2d82f9f */

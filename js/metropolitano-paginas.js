@@ -1,7 +1,7 @@
 /* La barra para pasar de una página del Metropolitano 2026 a otra: inscritos,
  * acreditación, tesorería, guarda de dispositivos, celulares de la
  * organización, la sala de control de las cámaras, acceso vehicular, albergue,
- * inscritos para el pareo y la organización, por grupos, y al final los
+ * inscritos para el pareo, la organización y los materiales, por grupos, y al final los
  * enlaces a las páginas públicas del torneo.
  *
  * Pedido del dueño (6/12/2026): «que desde cualquiera de esas se pueda pasar a
@@ -40,6 +40,7 @@
       ["metropolitano-organizacion.html", "✅", "Organización"],
       ["metropolitano-dispositivos.html", "📱", "Celulares"],
       ["metropolitano-camaras.html", "🎛️", "Sala de control de las cámaras"],
+      ["metropolitano-materiales.html", "📦", "Materiales"],
     ]],
     ["Páginas públicas", [
       ["metropolitano-2026.html", "🏆", "Página del torneo"],

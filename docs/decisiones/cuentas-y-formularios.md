@@ -3824,6 +3824,54 @@ para mirar» de `metropolitano-organizacion.html`
   administra) no crea enlaces ni ve los que hay. Lo repite
   `verificar-metropolitano-avance.js`.
 
+#### Los materiales del Metropolitano
+
+El 9/12/2026 el dueño pidió, en la barra del Metropolitano, «materiales a
+necesitar»: que tableros, relojes, mesas, sillas, manteles y numeración «se
+vayan actualizando automáticamente», poder agregar y quitar cosas, y un acceso
+privado para solo ver. Es `metropolitano-materiales.html` (el equipo) y
+`metropolitano-materiales-ver.html#k=<64 hex>` (solo mirar, sin cuenta), con
+la migración `20261209162048_metropolitano_materiales.sql`.
+
+- **Lo que hace falta no se guarda: se calcula.** La tabla
+  `metropolitano_materiales` guarda CÓMO se cuenta cada cosa («por mesa»,
+  con cuántas por mesa, o una cantidad fija), el repuesto en porcentaje y
+  cuántas hay ya. Cuántas hacen falta depende de los inscritos, así que lo
+  cuenta `js/metropolitano-materiales-calculo.js` cada vez que se abre la
+  página y cada minuto. Esa es la única copia de la cuenta: la usan las dos
+  páginas y el verificador.
+- **Las mesas que cuentan son las que se juegan A LA VEZ**, no la suma de
+  los cuatro torneos: con el horario de `MetropolitanoReglas.rondas()` (y lo
+  que dura cada ronda) se busca el momento con más mesas ocupadas. En 2026 el
+  A, el B y el U14 coinciden del 27 al 30; el Blitz (30/12, 16:00) se juega
+  solo, cuando ya terminaron los clásicos, así que gana el mayor de los dos.
+  Si cambia el horario de las bases, la cuenta lo sigue sola.
+- **Una mesa por cada dos jugadores, redondeado hacia arriba**, y cuentan
+  TODOS los jugadores, también los GM, IM y WGM (no pagan, pero ocupan una
+  mesa). Por eso los números no son los del recuadro «Inscritos» de la
+  checklist, que cuenta a los que pagan.
+- La lista arranca con mesas, sillas (2 por mesa), tableros, juegos de piezas,
+  relojes (los tres con 5 % de repuesto), manteles y numeración de las mesas.
+  El equipo cambia cuántas por mesa (0,5 manteles si uno cubre dos mesas),
+  agrega lo que quiera y quita lo que sobre.
+- **La escribe cualquiera del equipo**, con políticas sobre
+  `interno.metropolitano_en_equipo()` (una vez por consulta). No reparte
+  acceso ni dinero: no lleva auditoría. Quién la tocó y cuándo lo pone un
+  trigger, no el navegador.
+- **El enlace de solo mirar es aparte del de la federación**
+  (`metropolitano_materiales_enlaces`, no `metropolitano_org_enlaces`): a quien
+  presta los relojes no hay por qué mostrarle el avance de la checklist, ni al
+  revés. Lo crea y lo apaga quien coordina (no solo administración: los
+  materiales los consigue el equipo). Lleva auditoría al crear y al apagar,
+  como el otro. `metropolitano_materiales_ver(token)` es la única función para
+  `anon`, y trae solo cuántos jugadores hay por torneo, sin un nombre.
+- Lo que pintan las dos páginas sale de una sola función,
+  `interno.metropolitano_materiales_datos()`, que llaman
+  `metropolitano_materiales_equipo()` y `metropolitano_materiales_ver()`.
+- El estado de cada fila va escrito («Faltan 12», «Completo»), no solo en
+  color, con los colores de los chips de la checklist (ya medidos).
+- Lo revisa `verificar-metropolitano-materiales.js`.
+
 #### Adjuntos de las tareas y los inscritos que cubren los premios
 
 El 26/11/2026 el dueño pidió tres cosas para la organización
