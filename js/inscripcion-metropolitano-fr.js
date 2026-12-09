@@ -657,6 +657,7 @@ window.InscripcionMetroFR = {
     [/^Faltan (\d+) datos$/, "$1 données manquantes"],
     [/^Faltan los datos del acompañante (\d+): nombre completo, documento y fecha de nacimiento\.$/, "Il manque les données de l’accompagnateur $1 : nom complet, document et date de naissance."],
     [/^ID FIDE (\d+) · ([A-Z]{3})(?: · nacido en (\d{4}))? · Elo estándar (.+?), rápido (.+?), blitz (.+)$/, (m) => "ID FIDE " + m[1] + " · " + m[2] + (m[3] ? " · né en " + m[3] : "") + " · Elo standard " + elo(m[4]) + ", rapide " + m[5] + ", blitz " + m[6]],
+    [/^El nombre y los apellidos se cambiaron por los del jugador elegido\. Lo que estaba escrito \((.+)\) es de otra persona, y el gafete lleva el nombre de quien juega\.$/, "Le prénom et le nom ont été remplacés par ceux du joueur choisi. Ce qui était écrit ($1) appartient à une autre personne, et le badge porte le nom de celui qui joue."],
     [/^✓ ID FIDE (\d+) cargado: (.+?) · ([A-Z]{3})(?: · nacido en (\d{4}))? · Elo estándar (.+?)\. Si no es esta persona, búsquela arriba\.$/, (m) => "✓ ID FIDE " + m[1] + " chargé : " + m[2] + " · " + m[3] + (m[4] ? " · né en " + m[4] : "") + " · Elo standard " + elo(m[5]) + ". Si ce n’est pas cette personne, cherchez-la ci-dessus."],
     [/^✓ Elegido: (.+)$/, "✓ Choisi : $1"],
     [/^(\d+) de (\d+) comprobantes elegidos\.$/, "$1 justificatif(s) sur $2 choisi(s)."],

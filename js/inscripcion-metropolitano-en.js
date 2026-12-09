@@ -657,6 +657,7 @@ window.InscripcionMetroEN = {
     [/^Faltan (\d+) datos$/, "$1 details missing"],
     [/^Faltan los datos del acompañante (\d+): nombre completo, documento y fecha de nacimiento\.$/, "Companion $1's details are missing: full name, document and date of birth."],
     [/^ID FIDE (\d+) · ([A-Z]{3})(?: · nacido en (\d{4}))? · Elo estándar (.+?), rápido (.+?), blitz (.+)$/, (m) => "FIDE ID " + m[1] + " · " + m[2] + (m[3] ? " · born in " + m[3] : "") + " · standard rating " + elo(m[4]) + ", rapid " + m[5] + ", blitz " + m[6]],
+    [/^El nombre y los apellidos se cambiaron por los del jugador elegido\. Lo que estaba escrito \((.+)\) es de otra persona, y el gafete lleva el nombre de quien juega\.$/, "The first and last names were changed to those of the chosen player. What was written ($1) belongs to someone else, and the badge carries the name of the person who plays."],
     [/^✓ ID FIDE (\d+) cargado: (.+?) · ([A-Z]{3})(?: · nacido en (\d{4}))? · Elo estándar (.+?)\. Si no es esta persona, búsquela arriba\.$/, (m) => "✓ FIDE ID " + m[1] + " loaded: " + m[2] + " · " + m[3] + (m[4] ? " · born in " + m[4] : "") + " · standard rating " + elo(m[5]) + ". If it is not this person, search above."],
     [/^✓ Elegido: (.+)$/, "✓ Chosen: $1"],
     [/^(\d+) de (\d+) comprobantes elegidos\.$/, "$1 of $2 proofs of payment chosen."],
