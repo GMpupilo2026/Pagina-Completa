@@ -8,9 +8,9 @@
  * video de las que todavía no tiene (o que volvieron a conectarse con otra
  * sesión), todo en UNA conexión.
  *
- * Administración, además, decide qué sale al público (una cámara o ninguna)
- * y con cuánto retraso (de 0 a 60 minutos), y LA COMPUTADORA QUE PONE LA
- * CÁMARA AL AIRE ES LA QUE LA GRABA: con MediaRecorder, en pedazos de unos 4
+ * Administración, además, decide qué sale al público (una cámara, varias en
+ * pantalla dividida o ninguna) y con cuánto retraso (de 0 a 60 minutos), y LA
+ * COMPUTADORA QUE PONE LA CÁMARA AL AIRE ES LA QUE LA GRABA: con MediaRecorder, en pedazos de unos 4
  * segundos (cada pedazo es un archivo entero, que se puede reproducir solo),
  * que sube a la Edge Function y esta guarda en R2. Si otra computadora tiene
  * la sala abierta, no graba (la base anota un solo grabador por tramo); puede
@@ -18,6 +18,14 @@
  * (metropolitano-en-vivo.html) solo recibe lo que ya es más viejo que el
  * retraso, y eso lo recorta el worker, no esta página. El equipo de la
  * organización ve las cámaras y lo que está al aire, sin los botones.
+ *
+ * PANTALLA DIVIDIDA: con varias cámaras al aire (metropolitano_transmision.
+ * camaras), la grabadora las dibuja en un lienzo de 1280 × 720 repartido en
+ * cuadros (2: lado a lado; hasta 4: 2 × 2; hasta 6: 3 × 2; hasta 9: 3 × 3),
+ * cada una con su nombre, y graba el lienzo. Lo demás (los pedazos, la Edge
+ * Function, el worker, la página pública) no se entera: recibe un video. El
+ * ritmo del dibujo lo marca un Web Worker (js/metropolitano-mosaico-reloj.js),
+ * que no se frena con la pestaña detrás de otra.
  *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -35,7 +43,11 @@
   ];
 
   let rol = null;
-  let transmision = { camara: null, retraso_s: 900, grabador: null };
+  let transmision = { camara: null, camaras: null, retraso_s: 900, grabador: null };
+  const marcadas = new Set();       // las elegidas para la pantalla dividida (en esta pestaña)
+  // Las cámaras al aire, en orden: la lista, o la de antes (una sola).
+  const alAire = () => (Array.isArray(transmision.camaras) && transmision.camaras.length
+    ? transmision.camaras : (transmision.camara ? [transmision.camara] : []));
   let camaras = [];                 // las que tienen señal: { id, numero, nombre, sesion }
   const tarjetas = new Map();       // id → { li, video, nombre, aire, nota }
   const pistas = new Map();         // id → MediaStreamTrack
@@ -101,8 +113,18 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "poner bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60";
-      b.addEventListener("click", () => ponerAlAire(c.id, b));
-      pie.append(b);
+      b.addEventListener("click", () => ponerAlAire([c.id], b));
+      const marca = document.createElement("label");
+      marca.className = "flex items-center gap-2 text-sm font-semibold cursor-pointer";
+      const caja = document.createElement("input");
+      caja.type = "checkbox";
+      caja.className = "dividir w-4 h-4 accent-brand-800";
+      caja.addEventListener("change", () => { if (caja.checked) marcadas.add(c.id); else marcadas.delete(c.id); pintarMarcadas(); });
+      marca.append(caja, document.createTextNode("En la pantalla dividida"));
+      const botones = document.createElement("div");
+      botones.className = "flex flex-wrap items-center gap-3";
+      botones.append(b, marca);
+      pie.append(botones);
     }
     li.append(video, pie);
     $("camaras").append(li);
@@ -116,23 +138,39 @@
       const t = tarjeta(c);
       t.nombre.textContent = nombreDe(c);
       t.video.setAttribute("aria-label", "Lo que ve " + nombreDe(c));
-      const alAire = transmision.camara === c.id;
-      t.aire.classList.toggle("hidden", !alAire);
-      t.li.classList.toggle("ring-4", alAire);
-      t.li.classList.toggle("ring-red-700", alAire);
+      const ids = alAire();
+      const esta = ids.includes(c.id);
+      t.aire.classList.toggle("hidden", !esta);
+      t.li.classList.toggle("ring-4", esta);
+      t.li.classList.toggle("ring-red-700", esta);
       const b = t.li.querySelector("button.poner");
       if (b) {
-        b.textContent = alAire ? "Está al aire" : "📺 Poner al aire";
-        b.disabled = alAire;
+        const sola = esta && ids.length === 1;
+        b.textContent = sola ? "Está al aire" : "📺 Poner al aire sola";
+        b.disabled = sola;
       }
     }
     for (const [id, t] of tarjetas) {
       if (!camaras.some((c) => c.id === id)) { t.li.remove(); tarjetas.delete(id); }
     }
+    for (const id of [...marcadas]) if (!camaras.some((c) => c.id === id)) marcadas.delete(id);
+    pintarMarcadas();
     const n = camaras.length;
     $("vacio").classList.toggle("hidden", n > 0);
     $("cuantas").textContent = n ? (n === 1 ? "1 cámara conectada" : n + " cámaras conectadas") : "";
     pintarAire();
+  }
+
+  function pintarMarcadas() {
+    for (const [id, t] of tarjetas) { const caja = t.li.querySelector("input.dividir"); if (caja) caja.checked = marcadas.has(id); }
+    const b = $("poner-varias");
+    if (!b) return;
+    const n = marcadas.size;
+    b.disabled = n < 2 || n > 9;
+    $("varias-texto").textContent = n < 2
+      ? "Marca «En la pantalla dividida» en dos o más cámaras (hasta 9) para que el público las vea a la vez."
+      : n > 9 ? "Caben hasta 9 cámaras a la vez: desmarca " + (n - 9) + "."
+        : n + " cámaras marcadas: el público las ve a la vez, con la pantalla repartida.";
   }
 
   function notaDe(id, texto) {
@@ -221,18 +259,21 @@
 
   // ------------------------------------------------------------- lo que está al aire
 
-  const soyGrabadora = () => rol === "organiza" && !!transmision.camara && transmision.grabador === miGrabador;
+  const soyGrabadora = () => rol === "organiza" && alAire().length > 0 && transmision.grabador === miGrabador;
 
   function pintarAire() {
-    const id = transmision.camara;
-    const c = id ? camaras.find((x) => x.id === id) : null;
+    const ids = alAire();
+    const id = ids[0] || null;
+    const nombres = ids.map((x) => { const c = camaras.find((y) => y.id === x); return c ? nombreDe(c) : "una cámara que ahora no está conectada"; });
     const texto = $("aire-texto");
     if (!id) {
       texto.textContent = "Ahora no hay ninguna cámara al aire: el público ve el aviso de que no hay transmisión.";
+    } else if (ids.length === 1) {
+      texto.textContent = "Al aire: " + nombres[0] + ", con " + minutos(transmision.retraso_s) + ".";
     } else {
-      texto.textContent = "Al aire: " + (c ? nombreDe(c) : "una cámara que ahora no está conectada") + ", con " + minutos(transmision.retraso_s) + ".";
+      texto.textContent = "Al aire, en pantalla dividida (" + ids.length + " cámaras): " + nombres.join(", ") + "; con " + minutos(transmision.retraso_s) + ".";
     }
-    $("aire-caida").classList.toggle("hidden", !(id && !c));
+    $("aire-caida").classList.toggle("hidden", !ids.some((x) => !camaras.some((c) => c.id === x)));
     const g = $("grabacion");
     if (g) {
       const otra = id && rol === "organiza" && !soyGrabadora();
@@ -247,7 +288,7 @@
   }
 
   async function leerTransmision() {
-    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, retraso_s, grabador, cambiado_en").maybeSingle();
+    const { data, error } = await window.sb.from("metropolitano_transmision").select("camara, camaras, retraso_s, grabador, cambiado_en").maybeSingle();
     if (!error && data) transmision = data;
     pintarTodo();
     revisarGrabacion();
@@ -271,16 +312,20 @@
     return `metropolitano/${p.year}${p.month}${p.day}-${p.hour}${p.minute}${p.second}-${azar}`;
   }
 
-  async function poner(camara, retraso) {
-    const { data, error } = await window.sb.rpc("metropolitano_transmision_poner", {
+  // lista: las cámaras al aire, en orden (una sola, varias o ninguna: null).
+  async function poner(lista, retraso) {
+    const camara = lista && lista.length ? lista[0] : null;
+    const datos = {
       p_camara: camara, p_retraso_s: retraso,
       p_prefijo: camara ? carpetaNueva() : null, p_grabador: camara ? miGrabador : null,
-    });
+    };
+    if (lista && lista.length > 1) datos.p_camaras = lista;
+    const { data, error } = await window.sb.rpc("metropolitano_transmision_poner", datos);
     if (error) throw new Error(error.message);
     if (data && data.ok === false) throw new Error(data.error || "No se pudo.");
   }
 
-  async function ponerAlAire(camara, boton) {
+  async function ponerAlAire(lista, boton) {
     const retraso = retrasoElegido();
     if (retraso === null) { window.Avisos.avisar("El retraso va de 0 a 60 minutos.", { tipo: "error" }); $("retraso").focus(); return; }
     if (!formato()) { window.Avisos.avisar("Este navegador no puede grabar video. Abre la sala de control en Chrome o Edge de una computadora.", { tipo: "error" }); return; }
@@ -291,7 +336,7 @@
     if (boton) boton.disabled = true;
     estado("Poniendo la cámara al aire…");
     try {
-      await poner(camara, retraso);
+      await poner(lista, retraso);
       estado("Listo. Esta computadora la graba, y el público la empieza a ver dentro de " + (retraso ? minutos(retraso).replace(" de retraso", "") : "unos segundos") + ".");
     } catch (e) {
       estado(e.message, true);
@@ -301,12 +346,12 @@
   }
 
   async function tomarGrabacion() {
-    if (!transmision.camara) return;
+    if (!alAire().length) return;
     if (!formato()) { window.Avisos.avisar("Este navegador no puede grabar video. Abre la sala de control en Chrome o Edge de una computadora.", { tipo: "error" }); return; }
     const sigue = await window.Avisos.confirmar("La otra computadora deja de grabar y graba esta. El público puede ver un salto de unos segundos.", { titulo: "¿Grabar desde esta computadora?", aceptar: "Grabar desde aquí" });
     if (!sigue) return;
     try {
-      await poner(transmision.camara, transmision.retraso_s);
+      await poner(alAire(), transmision.retraso_s);
       estado("Ahora esta computadora graba lo que sale al aire.");
     } catch (e) {
       window.Avisos.avisar(e.message, { tipo: "error" });
@@ -345,7 +390,7 @@
 
   // ------------------------------------------------------------- la grabación
 
-  let grabando = null;   // { id, track, rec, formato }
+  let grabando = null;   // { id, track, rec, formato }  (id: la cámara, o «mosaico»)
   let subidas = [];      // los pedazos esperando subir: { blob, dur, codec }
   let subiendo = false;
 
@@ -386,9 +431,20 @@
   }
 
   function revisarGrabacion() {
-    const id = soyGrabadora() ? transmision.camara : null;
-    const track = id ? pistas.get(id) : null;
-    const viva = track && track.readyState === "live";
+    const ids = soyGrabadora() ? alAire() : [];
+    let id = null, track = null, viva = false;
+    if (ids.length > 1) {
+      // Pantalla dividida: se graba el lienzo, mientras alguna de las cámaras tenga video.
+      const m = mosaico(ids);
+      id = "mosaico";
+      track = m.track;
+      viva = ids.some((x) => { const p = pistas.get(x); return p && p.readyState === "live"; });
+    } else {
+      pararMosaico();
+      id = ids[0] || null;
+      track = id ? pistas.get(id) : null;
+      viva = !!track && track.readyState === "live";
+    }
     if (grabando && (!viva || grabando.id !== id || grabando.track !== track)) pararGrabacion();
     if (!grabando && viva) {
       const f = formato();
@@ -397,6 +453,104 @@
       grabando = g;
       g.rec = trozo(g);
     }
+  }
+
+  // ------------------------------------------------------------- la pantalla dividida
+
+  const LIENZO = { w: 1280, h: 720, cuadros: 24 };
+  let lienzo = null;   // { canvas, x, track, ids, reloj }
+
+  // Cuántas columnas y filas para n cámaras.
+  function reparto(n) {
+    if (n <= 1) return [1, 1];
+    if (n === 2) return [2, 1];
+    if (n <= 4) return [2, 2];
+    if (n <= 6) return [3, 2];
+    return [3, 3];
+  }
+
+  function mosaico(ids) {
+    if (!lienzo) {
+      const canvas = document.createElement("canvas");
+      canvas.width = LIENZO.w;
+      canvas.height = LIENZO.h;
+      canvas.className = "w-full max-w-3xl aspect-video rounded-xl bg-black";
+      canvas.setAttribute("role", "img");
+      const x = canvas.getContext("2d");
+      x.fillStyle = "#000";
+      x.fillRect(0, 0, LIENZO.w, LIENZO.h);
+      const track = canvas.captureStream(LIENZO.cuadros).getVideoTracks()[0];
+      lienzo = { canvas, x, track, ids, reloj: null };
+      let reloj = null;
+      try { reloj = new Worker("js/metropolitano-mosaico-reloj.js"); } catch (e) { reloj = null; }
+      if (reloj) {
+        reloj.onmessage = dibujar;
+        reloj.postMessage({ cada: Math.round(1000 / LIENZO.cuadros) });
+        lienzo.reloj = { parar: () => { reloj.postMessage({ cada: 0 }); reloj.terminate(); } };
+      } else {
+        const t = setInterval(dibujar, Math.round(1000 / LIENZO.cuadros));
+        lienzo.reloj = { parar: () => clearInterval(t) };
+      }
+      $("mosaico").append(canvas);
+    }
+    lienzo.ids = ids;
+    const nombres = ids.map((x) => { const c = camaras.find((y) => y.id === x); return c ? nombreDe(c) : "sin señal"; });
+    lienzo.canvas.setAttribute("aria-label", "Lo que ve el público: la pantalla dividida con " + nombres.join(", "));
+    $("mosaico").classList.remove("hidden");
+    dibujar();
+    return lienzo;
+  }
+
+  function pararMosaico() {
+    if (!lienzo) return;
+    lienzo.reloj.parar();
+    lienzo.track.stop();
+    lienzo.canvas.remove();
+    lienzo = null;
+    $("mosaico").classList.add("hidden");
+  }
+
+  function dibujar() {
+    if (!lienzo) return;
+    const { x, ids } = lienzo;
+    const [cols, filas] = reparto(ids.length);
+    const cw = LIENZO.w / cols, ch = LIENZO.h / filas;
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, LIENZO.w, LIENZO.h);
+    ids.forEach((id, i) => {
+      const cx = (i % cols) * cw, cy = Math.floor(i / cols) * ch;
+      const c = camaras.find((y) => y.id === id);
+      const t = tarjetas.get(id);
+      const v = t && t.video;
+      const conVideo = v && v.readyState >= 2 && v.videoWidth > 0;
+      if (conVideo) {
+        // Entera dentro de su cuadro (sin recortar), centrada.
+        const k = Math.min(cw / v.videoWidth, ch / v.videoHeight);
+        const w = v.videoWidth * k, h = v.videoHeight * k;
+        x.drawImage(v, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h);
+      } else {
+        x.fillStyle = "#1f2937";
+        x.fillRect(cx + 2, cy + 2, cw - 4, ch - 4);
+      }
+      const rotulo = (c ? "Cámara " + c.numero : "Cámara") + (conVideo ? "" : " · sin señal");
+      x.font = "bold 22px system-ui, sans-serif";
+      const ancho = x.measureText(rotulo).width;
+      x.fillStyle = "rgba(0,0,0,0.65)";
+      x.fillRect(cx + 10, cy + ch - 46, ancho + 20, 34);
+      x.fillStyle = "#fff";
+      x.fillText(rotulo, cx + 20, cy + ch - 21);
+    });
+    // Las rayas entre cuadros, para que se note dónde termina cada cámara.
+    x.fillStyle = "#000";
+    for (let k = 1; k < cols; k++) x.fillRect(k * cw - 2, 0, 4, LIENZO.h);
+    for (let k = 1; k < filas; k++) x.fillRect(0, k * ch - 2, LIENZO.w, 4);
+  }
+
+  async function ponerVarias() {
+    const lista = camaras.map((c) => c.id).filter((id) => marcadas.has(id));
+    if (lista.length < 2 || lista.length > 9) return;
+    await ponerAlAire(lista, $("poner-varias"));
+    pintarMarcadas();
   }
 
   function subir(p) {
@@ -439,12 +593,13 @@
       $("form-retraso").addEventListener("submit", guardarRetraso);
       $("quitar").addEventListener("click", quitarDelAire);
       $("tomar").addEventListener("click", tomarGrabacion);
+      $("poner-varias").addEventListener("click", ponerVarias);
     }
     await leerTransmision();
     enCola(revisarCamaras);
     setInterval(() => { if (!cerrando) enCola(revisarCamaras); }, 6000);
     setInterval(() => { if (!cerrando) leerTransmision(); }, 15000);
-    window.addEventListener("pagehide", () => { cerrando = true; pararGrabacion(); reiniciar(); });
+    window.addEventListener("pagehide", () => { cerrando = true; pararGrabacion(); pararMosaico(); reiniciar(); });
   }
 
   iniciar();

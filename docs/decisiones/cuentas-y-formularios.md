@@ -2944,6 +2944,36 @@ público.
   primera prueba con un Moto G Play (9/12/2026): los verificadores abren las
   páginas sin esas cabeceras y no lo veían. Ahora
   `verificar-metropolitano-camaras.js` mira que estén las dos.
+- **El video sale acostado porque la página se fija de lado.** El video de un
+  celular tiene la forma de su pantalla: parado, sale vertical, y el público
+  lo ve angosto, con franjas negras (pasó en la primera prueba). Al tocar
+  «Empezar a mandar video» la página se pone en pantalla completa y fija la
+  orientación de lado (`screen.orientation.lock("landscape")`, que Chrome solo
+  deja en pantalla completa y después de un toque), así sale horizontal aunque
+  la rotación automática esté apagada. Si el video igual sale parado, un
+  aviso lo dice con palabras y ofrece «Fijar de lado». La pantalla no se
+  apaga sola (el candado de `js/metropolitano-dispositivo.js` pide el
+  `wakeLock`), pero si alguien bloquea el celular o se cambia de app, Android
+  pausa la página y la cámara se cae de la sala de control; al volver al
+  frente se reconecta sola.
+- **Varias cámaras a la vez: pantalla dividida, grabada como UN video.**
+  Administración marca «En la pantalla dividida» en dos o más cámaras (hasta
+  9) y las pone al aire juntas. La base guarda la lista
+  (`metropolitano_transmision.camaras`, migración
+  `metropolitano_camaras_mosaico`; la primera sigue en `camara`, que es lo que
+  mira lo público) y la computadora que graba las dibuja en un lienzo de
+  1280 × 720 repartido en cuadros (2 lado a lado, hasta 4 en 2 × 2, hasta 6 en
+  3 × 2, hasta 9 en 3 × 3), cada una entera en su cuadro, con su nombre y
+  «sin señal» si se cae, y graba el lienzo. Por eso no cambian ni la Edge
+  Function, ni el worker, ni la página pública. El ritmo del dibujo lo marca
+  un Web Worker (`js/metropolitano-mosaico-reloj.js`): los relojes de la página
+  se frenan con la pestaña detrás de otra, y la transmisión saldría congelada.
+  Aun así, la página pide dejar esa pestaña a la vista.
+- **Dónde queda la grabación**: solo lo que sale al aire, en la cubeta privada
+  de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
+  Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.
+  Se borra a los 3 días por la regla de ciclo de vida; lo que haya que guardar
+  se baja antes desde el panel de Cloudflare (R2 › la cubeta).
 
 #### Los correos del pago
 

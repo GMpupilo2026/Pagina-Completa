@@ -23,9 +23,11 @@
             <h1 class="font-serif text-3xl font-bold text-brand-800 dark:text-white"><span aria-hidden="true">🎥</span> <span id="numero">Cámara</span></h1>
             <p class="text-brand-600 dark:text-brand-300">Este celular manda su video a la sala de control de la organización del Metropolitano. Desde allá se elige qué cámara ve el público y con cuánto retraso. No manda sonido.</p>
             <p><span id="senal"></span></p>
+            <p id="vertical" class="hidden rounded-xl border-2 border-amber-600 bg-amber-50 dark:bg-amber-950 dark:border-amber-400 p-3 text-sm font-semibold text-amber-900 dark:text-amber-100"><span aria-hidden="true">⚠️</span> El video está saliendo <strong>vertical</strong>, y el público lo ve angosto, con franjas negras a los lados. Toca «Fijar de lado» o pon el celular acostado (con la rotación automática encendida) para que llene toda la pantalla.</p>
             <video id="vista" class="hidden w-full aspect-video rounded-2xl bg-black object-contain" autoplay muted playsinline aria-label="Lo que está mandando esta cámara"></video>
             <div class="flex flex-wrap gap-2">
                 <button type="button" id="empezar" class="bg-green-700 hover:bg-green-800 text-white font-bold px-5 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60"><span aria-hidden="true">📡</span> Empezar a mandar video</button>
+                <button type="button" id="acostar" class="hidden bg-amber-700 hover:bg-amber-800 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">↔️</span> Fijar de lado</button>
                 <button type="button" id="girar" class="hidden bg-brand-800 hover:bg-brand-700 text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"><span aria-hidden="true">🔄</span> Cambiar de cámara</button>
                 <button type="button" id="detener" class="hidden bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Dejar de mandar video</button>
             </div>
@@ -33,7 +35,7 @@
             <details class="bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4">
                 <summary class="font-semibold cursor-pointer">Cómo dejar bien puesta la cámara</summary>
                 <ul class="list-disc pl-5 mt-2 space-y-1 text-sm">
-                    <li>Con un trípode o un soporte, quieta y en horizontal: el video sale acostado, como en la tele.</li>
+                    <li>Con un trípode o un soporte, quieta y acostada (horizontal): así el video llena la pantalla, como en la tele. Al tocar «Empezar a mandar video» la página se pone en pantalla completa y se fija de lado; si se sale de ahí, «Fijar de lado» la vuelve a poner.</li>
                     <li>Siempre enchufada al cargador: mandar video gasta mucha batería y calienta el celular.</li>
                     <li>Conectada al wifi de la organización, no a los datos: cada cámara sube un mega y medio por segundo.</li>
                     <li>Si apunta a tableros, la organización decide el retraso para el público; la sala de control sí la ve en vivo.</li>
