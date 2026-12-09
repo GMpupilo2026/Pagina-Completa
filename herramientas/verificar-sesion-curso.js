@@ -1100,8 +1100,12 @@ async function pruebaVistaPreviaEnLote(browser) {
   /* Se baja a lo largo de varias vueltas, como lo hace una persona: cada tablero
      que aparece empuja la lista hacia abajo, así que un solo salto al final no
      llega al último. */
+  /* Por tiempo y no por vueltas: en la máquina del CI, 25 vueltas de 150 ms
+     (3,75 s) no le alcanzaban a dibujar los 53 tableros, y la prueba fallaba sin
+     que nada estuviera roto. */
   let abajo = false;
-  for (let i = 0; i < 25 && !abajo; i += 1) {
+  const hasta = Date.now() + 20000;
+  while (!abajo && Date.now() < hasta) {
     abajo = await page.evaluate(() => {
       const ul = document.querySelector("#tactics-body ul");
       ul.scrollTop = ul.scrollHeight;
