@@ -3049,6 +3049,47 @@ con el mensaje entero, copiar, las descargas servidas, el inglés con
 `?lang=en`, 360 px sin desbordar y la ficha escondida al cerrar todo. Se
 comprobó que salta si el mensaje promete el precio regular durante el recargo.
 
+### Titulados y normas del Metropolitano
+
+Pedido del dueño (9/12/2026), sobre las cifras de `metropolitano-inscritos.html`:
+«la cantidad de titulados para revisar los requisitos de los torneos, qué
+normas da cada uno y si se logra aplicar como categoría C». Debajo de las
+cifras, una casilla «Titulados» (la lista con título, federación y Elo) y la
+sección «Titulados y normas»: una tarjeta por clásico (A, B, U14) y otra del
+festival (los tres juntos).
+
+- **«Categoría C» es la de la clasificación de árbitros** (FIDE B.06.3,
+  vigente desde el 1/7/2026), no la categoría de Elo de un torneo de normas.
+  Un torneo C (1.3.3.2c) tiene 9 rondas o más, **más de 150 participantes,
+  75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3
+  federaciones**, valorado para Elo estándar, **solo o como festival** (varios
+  torneos a la vez). Por eso la tarjeta del festival suma A, B y U14; el blitz
+  no cuenta (no es estándar). Un torneo D tiene las condiciones de una norma
+  de AI (1.3.4). Para pasar de D a C (5.4): dos torneos C como principal o
+  adjunto principal, o uno C y tres D, en cinco años.
+- **Las normas de jugador son las POSIBLES con ese campo**, no la norma: se
+  cuenta sobre el campo entero (cota por arriba), así que si dice «no», nadie
+  puede; si dice «posible en teoría», depende del pareo y los resultados. El
+  ritmo pesa: B.01 1.1.3 pide 2 horas por jugador con 60 jugadas, así que el A
+  (90 + 30 s = 120) puede y el B (60 + 30 s = 90) y el U14 no, tengan quien
+  tengan. Las femeninas piden alguna jugadora que la pueda buscar.
+- **La norma de AI** sale por 4.8.3 (internacional donde un jugador podría
+  hacer una norma) o por 4.9.1 (100 jugadores, 3 federaciones, 30 % con Elo:
+  vale una vez por solicitud); la de AF, con 20 jugadores con Elo en un suizo.
+- **Las reglas van en `js/normas-torneo.js`** (navegador y Node, sin pantalla),
+  con los umbrales de B.01 copiados de `js/normas-titulo.js`: ese es código
+  con licencia (`CODIGO_CON_LICENCIA`) y la página de inscritos no lo puede
+  cargar (lo detectó `verificar-worker.js`); `verificar-normas-torneo.js`
+  comprueba que las dos copias sean idénticas. Las de árbitro repiten la lectura de
+  `herramientas/normas_arbitro.py` (Python, para torneos ya jugados en FIDE):
+  esa no sabe el ritmo y esta sí. **Si cambia B.06.1, cambiar las dos.**
+- Cuentan los jugadores activos sin el pago rechazado, con el título, la
+  federación y el Elo estándar que trajo FIDE al inscribirse.
+- Lo prueba `verificar-normas-torneo.js`, una regla por caso en la punta (150
+  participantes no, 151 sí; 19 titulados no; 119 minutos no; 9 inscritos no
+  alcanzan para 9 rivales…); se comprobó que salta cambiando el «más de 150»
+  y el mínimo de jugadores de fuera. La pantalla, `verificar-metropolitano.js`.
+
 ### La alimentación es de Angie
 
 Pedido del dueño (2/12/2026), con el PDF «Menú Navideño – Torneo

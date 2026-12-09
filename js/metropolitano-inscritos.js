@@ -131,6 +131,9 @@
         det: (x) => (x.delegacion || "Sin nombre") + (x.es_delegado ? " (delegado)" : ""), orden: (x) => (x.delegacion || "") + " " + (x.es_delegado ? 0 : 1) },
       { k: "Autorizan publicidad", f: (x) => x.acepta_publicidad },
       { k: "Metropolitano A", torneo: "A" }, { k: "Metropolitano B", torneo: "B" }, { k: "U14", torneo: "U14" }, { k: "Blitz", torneo: "BLITZ" },
+      { k: "Titulados", f: (x) => x.rol === "jugador" && window.NormasTorneo.TITULOS.includes(String(x.titulo || "").toUpperCase()),
+        det: (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"),
+        orden: (x) => String(window.NormasTorneo.TITULOS.indexOf(String(x.titulo).toUpperCase())) + (x.apellidos || "") },
       { k: "Pagos por revisar", f: (x) => x.pago_estado === "por_revisar", det: (x) => R.dinero(Number(x.monto_usd)) + " · se inscribió el " + window.HoraCR.fecha(x.creado) },
       { k: "Pagos rechazados", f: (x) => x.pago_estado === "rechazado", det: (x) => x.nota_organizacion || "" },
       { k: "Aceptadas con algo pendiente", f: (x) => x.aceptada && pendientesDe(x).length > 0, det: (x) => "Falta: " + textoPendientes(x) },
@@ -179,6 +182,120 @@
         (x) => [x.canton, x.provincia].filter(Boolean).join(", "));
       caja.append(d);
     }
+    normas(act, esCR);
+  }
+
+  /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados
+     para revisar los requisitos de los torneos, qué normas da cada uno y si se
+     logra aplicar como categoría C»). Las reglas están en js/normas-torneo.js;
+     aquí solo se arma cada torneo con sus inscritos y se pinta. Cuentan los
+     jugadores activos sin el pago rechazado, con el título, la federación y el
+     Elo estándar que trajo FIDE al inscribirse. */
+  const ORDEN_TITULOS = window.NormasTorneo.TITULOS;
+  function normas(act, esCR) {
+    const caja = $("normas"); if (!caja) return;
+    caja.textContent = "";
+    const juega = (t) => (x) => x.rol === "jugador" && x.torneos.includes(t) && x.pago_estado !== "rechazado";
+    const comoJugador = (x) => ({ titulo: x.titulo, fed: x.federacion || (esCR(x) ? "CRC" : ""), elo: x.elo_estandar, sexo: x.sexo === "f" ? "f" : "m" });
+    // El ritmo «90 min + 30 s» → minutos por jugador contando 60 jugadas (B.01, 1.1.3).
+    const minutos = (ritmo) => { const m = /(\d+)\s*min(?:\s*\+\s*(\d+)\s*s)?/.exec(ritmo || ""); return m ? Number(m[1]) + Number(m[2] || 0) : 0; };
+    const porDia = (t) => Math.max(0, ...Object.values(R.rondas(t).reduce((o, r) => { const d = r.inicio.slice(0, 10); o[d] = (o[d] || 0) + 1; return o; }, {})));
+    const clasicos = Object.keys(R.TORNEOS).filter((t) => R.TORNEOS[t].clasico);
+
+    const h = document.createElement("h2"); h.className = "font-serif text-xl font-bold text-brand-800 dark:text-white mb-1"; h.textContent = "Titulados y normas";
+    const intro = document.createElement("p"); intro.className = "text-xs text-brand-500 dark:text-brand-300 mb-3 max-w-3xl";
+    intro.textContent = "Con los inscritos de hoy (sin los pagos rechazados), qué puede dar cada torneo. Las normas de jugador dicen si el campo las hace posibles en teoría: después dependen del pareo y los resultados. Las de árbitro y las categorías de torneo son las de FIDE B.06.1 y B.06.3.";
+    const grilla = document.createElement("div"); grilla.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3";
+    caja.append(h, intro, grilla);
+
+    clasicos.forEach((t) => {
+      const lista = act.filter(juega(t));
+      const ev = window.NormasTorneo.evaluar(lista.map(comoJugador), { rondas: R.rondas(t).length, minutos: minutos(R.TORNEOS[t].ritmo), porDia: porDia(t), estandar: true });
+      grilla.append(tarjetaNormas(R.TORNEOS[t].nombre, R.TORNEOS[t].ritmo + ", " + R.rondas(t).length + " rondas", ev, lista, t));
+    });
+    // El festival: los clásicos se juegan a la vez (B.06.3, 1.3.3.2c lo deja contar junto).
+    const festival = act.filter((x) => clasicos.some((t) => juega(t)(x)));
+    const evF = window.NormasTorneo.evaluar(festival.map(comoJugador), { rondas: Math.min(...clasicos.map((t) => R.rondas(t).length)), estandar: true });
+    grilla.append(tarjetaNormas("Festival (" + clasicos.map((t) => R.TORNEOS[t].corto).join(" + ") + ")", "los tres a la vez, para la categoría C", evF, festival, null));
+
+    const notas = document.createElement("ul"); notas.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300 mt-3 space-y-1 max-w-4xl";
+    [
+      "Categoría C (B.06.3, 1.3.3.2c): 9 rondas o más, más de 150 participantes, 75 % con Elo y 20 titulados (GM, WGM, IM, WIM, FM o WFM) de al menos 3 federaciones, valorado para Elo estándar; vale un torneo solo o el festival entero. El blitz no cuenta. El U14 suma al festival solo si FIDE lo valora para Elo estándar.",
+      "Categoría D (1.3.4): las mismas condiciones que una norma de Árbitro Internacional.",
+      "Para que un AI pase de categoría D a C (5.4): un año con el título, activo, y haber sido árbitro principal o adjunto principal, con evaluación positiva, en dos torneos C, o en uno C y tres D, en los últimos cinco años. Los torneos no pueden haberse usado antes para otra categoría o título (7.3).",
+      "Para las normas de jugador, además (B.01, 1.1): el torneo registrado en FIDE 30 días antes de empezar, el árbitro principal AI o AF y siempre uno de ellos en la sala, y los Elo de la lista vigente al empezar.",
+    ].forEach((x) => { const li = document.createElement("li"); li.textContent = x; notas.append(li); });
+    caja.append(notas);
+  }
+
+  const ESTADO = {
+    si: { marca: "✓", clase: "text-green-800 dark:text-green-300" },
+    una: { marca: "◐", clase: "text-amber-800 dark:text-amber-300" },
+    no: { marca: "✗", clase: "text-red-800 dark:text-red-300" },
+  };
+  const listaTextos = (textos) => {
+    const u = document.createElement("ul"); u.className = "list-disc pl-5 text-xs text-brand-600 dark:text-brand-300";
+    textos.forEach((x) => { const i = document.createElement("li"); i.textContent = x; u.append(i); });
+    return u;
+  };
+  // Lo que falta, plegado: «Qué falta» se abre al tocarlo (las normas de jugador
+  // repiten casi lo mismo y alargaban la tarjeta sin decir nada nuevo).
+  const plegado = (titulo, hijos) => {
+    const d = document.createElement("details"); d.className = "text-xs";
+    const s = document.createElement("summary"); s.className = "underline cursor-pointer text-brand-600 dark:text-brand-300"; s.textContent = titulo;
+    d.append(s, ...hijos); return d;
+  };
+  // Una línea «✓ Norma de AF: sí»: la marca y la palabra siempre van escritas.
+  function lineaNorma(nombre, r, siTexto, clave, plegar) {
+    const e = ESTADO[r.estado] || ESTADO.no;
+    const li = document.createElement("li"); li.dataset.norma = clave; li.dataset.estado = r.estado;
+    const p = document.createElement("p"); p.className = "font-semibold " + e.clase;
+    p.textContent = e.marca + " " + nombre + ": " + (r.estado === "si" ? siTexto : r.estado === "una" ? "sí, una vez por solicitud" : "no");
+    li.append(p);
+    const det = r.estado === "no" ? r.faltan : (r.via ? [r.via] : []);
+    if (det.length) li.append(plegar && r.estado === "no" ? plegado("Qué falta", [listaTextos(det)]) : listaTextos(det));
+    return li;
+  }
+
+  function tarjetaNormas(nombre, sub, ev, lista, torneo) {
+    const c = ev.cuentas;
+    const d = document.createElement("section"); d.className = "bg-white dark:bg-brand-900 rounded-xl shadow p-3 text-sm";
+    d.dataset.normasTorneo = torneo || "festival";
+    const h = document.createElement("h3"); h.className = "font-semibold text-brand-800 dark:text-white"; h.textContent = nombre;
+    const s = document.createElement("p"); s.className = "text-xs text-brand-500 dark:text-brand-300 mb-2"; s.textContent = sub;
+    // Los titulados: un botón que abre quiénes son, como las cifras de arriba.
+    const tit = document.createElement("button"); tit.className = "bg-brand-50 dark:bg-brand-950 rounded-lg p-2 mb-2";
+    const ta = document.createElement("p"); ta.className = "text-xs text-brand-500 dark:text-brand-300"; ta.textContent = "Titulados";
+    const tb = document.createElement("p"); tb.className = "text-xl font-bold text-brand-800 dark:text-white"; tb.textContent = c.titulados;
+    tb.dataset.titulados = String(c.titulados);
+    const tc = document.createElement("p"); tc.className = "text-xs text-brand-700 dark:text-brand-200";
+    tc.textContent = c.titulados ? ORDEN_TITULOS.filter((k) => c.porTitulo[k]).map((k) => k + " " + c.porTitulo[k]).join(" · ") + (c.titulados !== c.tituladosNorma ? " (" + c.tituladosNorma + " sin CM ni WCM)" : "") : "Ningún titulado";
+    tit.append(ta, tb, tc);
+    const conTitulo = lista.filter((x) => ORDEN_TITULOS.includes(String(x.titulo || "").toUpperCase()))
+      .sort((p, q) => ORDEN_TITULOS.indexOf(String(p.titulo).toUpperCase()) - ORDEN_TITULOS.indexOf(String(q.titulo).toUpperCase()) || (Number(q.elo_estandar) || 0) - (Number(p.elo_estandar) || 0));
+    ficha(tit, "Titulados · " + nombre, conTitulo, (x) => String(x.titulo).toUpperCase() + " · " + (x.federacion || "—") + " · Elo " + (x.elo_estandar || "—"));
+    const datos = document.createElement("p"); datos.className = "text-xs text-brand-700 dark:text-brand-200 mb-2";
+    datos.textContent = c.n + " jugadores · " + c.conElo + " con Elo (" + c.pctElo + " %) · " + c.federaciones.length + " federaciones" + (c.federaciones.length ? " (" + c.federaciones.slice(0, 6).map((f) => f.fed + " " + f.jugadores).join(", ") + (c.federaciones.length > 6 ? "…" : "") + ")" : "");
+    const ul = document.createElement("ul"); ul.className = "space-y-2";
+    if (torneo) {
+      const claves = Object.keys(ev.jugador);
+      if (claves.some((k) => ev.jugador[k].estado === "si")) claves.forEach((k) => ul.append(lineaNorma("Norma de " + k, ev.jugador[k], "posible en teoría", k, true)));
+      else {
+        // Ninguna: una sola línea, con lo que falta de cada una plegado.
+        const li = document.createElement("li"); li.dataset.norma = "jugador"; li.dataset.estado = "no";
+        const p = document.createElement("p"); p.className = "font-semibold " + ESTADO.no.clase; p.textContent = ESTADO.no.marca + " Normas de jugador (" + claves.join(", ") + "): ninguna";
+        li.append(p, plegado("Qué falta en cada una", claves.flatMap((k) => {
+          const h4 = document.createElement("p"); h4.className = "font-semibold mt-1"; h4.textContent = k;
+          return [h4, listaTextos(ev.jugador[k].faltan)];
+        })));
+        ul.append(li);
+      }
+      ul.append(lineaNorma("Norma de AF", ev.af, "sí", "af"));
+      ul.append(lineaNorma("Norma de AI (categoría D)", ev.ai, "sí", "ai"));
+    }
+    ul.append(lineaNorma("Categoría C", ev.catC, "sí", "catC"));
+    d.append(h, s, tit, datos, ul);
+    return d;
   }
 
   // Vuelve botón una ficha: se alcanza con Tab, se ve el foco y dice que abre una ventana.
