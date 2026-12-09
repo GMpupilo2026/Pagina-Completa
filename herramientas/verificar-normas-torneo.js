@@ -46,9 +46,18 @@ console.log("Normas de jugador (B.01)");
   const conMujer = campoIM(); conMujer[9] = j("", "CRC", 1900, "f");
   ok("con una jugadora sin título, la de WIM sí", N.evaluar(conMujer, RITMO_A).jugador.WIM.estado === "si");
 
-  const lento = N.evaluar(campoIM(), Object.assign({}, RITMO_A, { minutos: 119 }));
-  ok("119 minutos con 60 jugadas: no (1.1.3)", lento.jugador.IM.estado === "no" && /120/.test(lento.jugador.IM.faltan.join()), lento.jugador.IM.faltan);
+  // Ritmos (B.01 1.1.3 y la resolución del Consejo de FIDE del 13/11/2026).
+  const conMin = (m, campo) => N.evaluar(campo || campoIM(), Object.assign({}, RITMO_A, { minutos: m }));
+  const sin2400 = () => campoIM().map((x) => Object.assign({}, x, { elo: Math.min(x.elo, 2399) }));
+  ok("120 minutos: la norma vale sin restricción", conMin(120).jugador.IM.estado === "si" && conMin(120).ritmo.clase === "normal");
+  const r90 = conMin(90);
+  ok("60 + 30 (90 minutos): posible, una sola así por título", r90.jugador.IM.estado === "una" && /13\/11\/2026/.test(r90.jugador.IM.via) && /una sola/.test(r90.jugador.IM.una), r90.jugador.IM);
+  ok("119 minutos cuenta como el 60 + 30", conMin(119).jugador.IM.estado === "una");
+  ok("89 minutos con alguien de 2400: no (el 45 + 30 lo pide sin nadie de 2400)", conMin(89).jugador.IM.estado === "no" && /2400/.test(conMin(89).jugador.IM.faltan.join()), conMin(89).jugador.IM.faltan);
+  ok("45 + 30 (75 minutos) sin nadie de 2400: una sola así por título", conMin(75, sin2400()).jugador.IM.estado === "una" && conMin(75, sin2400()).ritmo.nombre === "45 + 30");
+  ok("74 minutos: no", conMin(74, sin2400()).jugador.IM.estado === "no" && /120/.test(conMin(74, sin2400()).jugador.IM.faltan.join()));
   ok("tres rondas en un día: no (1.1.3)", N.evaluar(campoIM(), Object.assign({}, RITMO_A, { porDia: 3 })).jugador.IM.estado === "no");
+  ok("tres rondas en un día con 60 + 30: tampoco", N.evaluar(campoIM(), Object.assign({}, RITMO_A, { minutos: 90, porDia: 3 })).jugador.IM.estado === "no");
   ok("8 rondas: no (1.4.1)", N.evaluar(campoIM(), Object.assign({}, RITMO_A, { rondas: 8 })).jugador.IM.estado === "no");
 
   const pocosTit = campoIM(); pocosTit[4] = j("CM", "PAN", 2280);
@@ -82,6 +91,11 @@ console.log("Normas de árbitro (B.06.1)");
   const en = N.evaluar(nacional, RITMO_A);
   ok("nacional con 20 con Elo: AF sí, AI no", en.af.estado === "si" && en.ai.estado === "no", { af: en.af, ai: en.ai });
   ok("19 con Elo: AF no (3.8.1)", N.evaluar(nacional.slice(0, 19), RITMO_A).af.estado === "no");
+  const r90 = N.evaluar(campoIM(), Object.assign({}, RITMO_A, { minutos: 90 }));
+  ok("60 + 30: AI y AF, una sola así por título", r90.ai.estado === "una" && r90.af.estado === "una" && /13\/11\/2026/.test(r90.af.via), { ai: r90.ai, af: r90.af });
+  ok("30 + 30 (60 minutos) con 20 con Elo: la de AF sigue (no pide ritmo de norma de jugador)", N.evaluar(nacional, Object.assign({}, RITMO_A, { minutos: 60, porDia: 3 })).af.estado === "si");
+  ok("un certificado por cada 25 jugadores (2.7.1)", N.evaluar(nacional.concat(nacional.slice(0, 5)), RITMO_A).certificados === 1
+    && N.evaluar(nacional.concat(nacional.slice(0, 6)), RITMO_A).certificados === 2);
   ok("6 rondas: AF una vez (3.10.1)", N.evaluar(nacional, Object.assign({}, RITMO_A, { rondas: 6 })).af.estado === "una");
 
   // 4.9.1: 100 jugadores, 3 federaciones, 30 % con Elo, 7 rondas (una vez).
@@ -92,6 +106,15 @@ console.log("Normas de árbitro (B.06.1)");
   const g29 = grande.map((x, i) => (i === 29 ? Object.assign({}, x, { elo: 0 }) : x));
   ok("29 % con Elo: no", N.evaluar(g29, RITMO_A).ai.estado === "no");
   ok("blitz: ni AI ni categoría C", (() => { const b = N.evaluar(campoIM(), Object.assign({}, RITMO_A, { estandar: false })); return b.ai.estado === "no" && b.catC.estado === "no"; })());
+}
+
+console.log("Elo (reglamento de Elo 1.1)");
+{
+  const sub = (elo, m) => N.evaluar([j("", "CRC", elo), j("", "CRC", 1500), j("", "CRC", 0)], { rondas: 9, minutos: m, porDia: 3 }).elo;
+  ok("60 minutos con uno de 1800: sus partidas no se valoran", sub(1800, 60).noSeValoran === 1 && /1800 o más/.test(sub(1800, 60).aviso), sub(1800, 60));
+  ok("60 minutos con uno de 1799: se valoran todas", sub(1799, 60).noSeValoran === 0 && !sub(1799, 60).aviso);
+  ok("60 + 30 (90 minutos): se valora a todos, también al de 2400 (resolución)", sub(2450, 90).noSeValoran === 0);
+  ok("120 minutos: se valora a todos", sub(2700, 120).noSeValoran === 0);
 }
 
 console.log("Categoría C (B.06.3, 1.3.3.2c)");

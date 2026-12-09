@@ -2331,9 +2331,13 @@ const FILAS_FIDE = [
       igual("una tarjeta de normas por clásico y la del festival", nt.map((x) => x.t + (x.ve ? "" : " (oculta)")), ["A", "B", "U14", "festival"]);
       igual("el A, sin titulados, junta las normas de jugador en una línea y dice las de árbitro y la categoría C", nt[0] && nt[0].normas.map((x) => x.split(":")[0]), ["jugador", "af", "ai", "catC"]);
       cierto("con un solo inscrito, la categoría C dice que no y qué falta, escrito", nt[3] && /✗ Categoría C: no/.test(nt[3].catC) && /pide más de 150: faltan 150/.test(nt[3].catC), JSON.stringify(nt[3]));
-      cierto("el B (60 min + 30 s) no da normas de jugador: el ritmo da 90 minutos",
+      // El 60 + 30 da normas desde la resolución de FIDE del 13/11/2026: el ritmo ya no es lo que falta en el B.
+      const qfB = await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"] details');
+      cierto("el B (60 min + 30 s) no da normas de jugador por el campo, no por el ritmo",
         /Normas de jugador \(GM, IM, WGM, WIM\): ninguna/.test(await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"]'))
-        && /90 minutos por jugador con 60 jugadas/.test(await a.textContent('#normas [data-normas-torneo="B"] [data-norma="jugador"] details')));
+        && /titulados/.test(qfB) && !/minutos por jugador/.test(qfB), qfB);
+      cierto("las notas explican el ritmo corto y que el festival no da más normas de árbitro",
+        /60 \+ 30 cuenta como ritmo estándar/.test(await a.textContent("#normas")) && /Unir los torneos en festival no da más normas/.test(await a.textContent("#normas")));
       cierto("la casilla «Titulados» está entre las cifras", (await a.locator('#cifras [data-ficha="Titulados"]').count()) === 1);
     }
     igual("el pago sale también en colones, debajo de los dólares", await a.$eval("#filas [data-colones]", (s) => [s.textContent.replace(/\s/g, " "), s.previousElementSibling.textContent, s.checkVisibility()]), ["₡40 020", "$87.00", true]);

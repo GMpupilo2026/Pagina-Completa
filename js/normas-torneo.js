@@ -13,7 +13,13 @@
  * contra sí mismo, así que es una cota por arriba): si el campo no llega,
  * nadie puede hacer la norma; si llega, depende del pareo y los resultados.
  *   1.1.3  2 horas por jugador contando 60 jugadas, y no más de 2 rondas
- *          por día;
+ *          por día. Desde la resolución del Consejo de FIDE del 13/11/2026
+ *          (FC 6030/2026, rige ya; la Asamblea extraordinaria del 27/12
+ *          puede cambiarla) también dan normas el 60 + 30 (90 minutos) y el
+ *          45 + 30 (75 minutos) si no juega nadie de 2400 o más, con 2 rondas
+ *          por día como mucho, pero de esos torneos vale UNA sola norma por
+ *          título (también las de árbitro): estado «una», con `una` diciendo
+ *          por qué;
  *   1.4.1a 9 partidas (las rondas del torneo);
  *   1.4.3  y 1.4.4: dos federaciones además de la del jugador, como mucho
  *          3/5 de su federación y 2/3 de una sola. Juntas: al menos 4
@@ -43,6 +49,12 @@
  *      solo o como festival (varios torneos a la vez), valorado para Elo
  *      estándar. Las otras vías de C (eventos continentales, todos contra
  *      todos de promedio 2500) no se dan acá.
+ * Cuántas normas de árbitro: un certificado por cada 25 jugadores o fracción
+ * (B.06.1, 2.7.1), y cada árbitro saca una sola de un mismo festival o de
+ * torneos con fechas que se solapan (2.10): `certificados`.
+ * Elo (reglamento de Elo 1.1, contando 60 jugadas): con menos de 120 minutos
+ * no se valoran las partidas de quien tenga 2400 o más; con menos de 90, las
+ * de quien tenga 1800 o más: `elo.noSeValoran`.
  * Un árbitro D pasa a C (5.4) con dos torneos C como principal o adjunto
  * principal, o uno C y tres D, en los últimos cinco años.
  *
@@ -90,7 +102,7 @@
     return {
       n, conElo, pctElo: n ? Math.floor((conElo / n) * 100) : 0, federaciones: feds.map(([f, k]) => ({ fed: f, jugadores: k })),
       fueraDeLaMayor: n - mayor, porTitulo, titulados: Object.values(porTitulo).reduce((s, k) => s + k, 0),
-      tituladosNorma: conTitulo.length, fedsTitulados,
+      tituladosNorma: conTitulo.length, fedsTitulados, eloMax: jugadores.reduce((m, j) => Math.max(m, eloDe(j)), 0),
     };
   }
 
@@ -103,10 +115,23 @@
     return Math.floor(elos.reduce((s, e) => s + e, 0) / elos.length + 0.5);
   }
 
-  function normaJugador(cual, jugadores, c, t) {
+  // El ritmo, para las normas: «normal» (120 minutos con 60 jugadas, B.01
+  // 1.1.3), «corto» (60 + 30 o 45 + 30 sin nadie de 2400, resolución del
+  // Consejo de FIDE del 13/11/2026: una sola norma así por título) o «no».
+  const RESOLUCION = "resolución del Consejo de FIDE del 13/11/2026";
+  function claseRitmo(t, c) {
+    if (t.minutos >= 120) return { clase: "normal" };
+    if (t.minutos >= 90) return { clase: "corto", nombre: "60 + 30" };
+    if (t.minutos >= 75 && c.eloMax < 2400) return { clase: "corto", nombre: "45 + 30" };
+    if (t.minutos >= 75) return { clase: "no", falta: "el ritmo da " + t.minutos + " minutos por jugador con 60 jugadas: el 45 + 30 solo da normas si no juega nadie de 2400 o más, y hay quien tiene " + c.eloMax + " (pide 90, 60 + 30, " + RESOLUCION + ")" };
+    return { clase: "no", falta: "el ritmo da " + t.minutos + " minutos por jugador con 60 jugadas (pide 120, 1.1.3; o 90, el 60 + 30, o 75, el 45 + 30 sin nadie de 2400, " + RESOLUCION + ")" };
+  }
+  const textoUna = (r) => "Ritmo " + r.nombre + ": de los torneos con este ritmo vale una sola norma por título (" + RESOLUCION + ")";
+
+  function normaJugador(cual, jugadores, c, t, rit) {
     const N = NORMAS[cual], faltan = [];
     if (!t.estandar) faltan.push("no es de Elo estándar");
-    if (t.minutos < 120) faltan.push("el ritmo da " + t.minutos + " minutos por jugador con 60 jugadas (pide 120, 1.1.3)");
+    if (rit.clase === "no") faltan.push(rit.falta);
     if (t.porDia > 2) faltan.push(t.porDia + " rondas en un día (pide 2 como mucho, 1.1.3)");
     if (t.rondas < 9) faltan.push(t.rondas + " rondas (pide 9, 1.4.1)");
     const r = Math.max(t.rondas, 9);
@@ -125,16 +150,19 @@
     const prom = promedioTope(jugadores, r, N.piso);
     if (prom === null) faltan.push(plural(jugadores.length, "jugador", "jugadores") + " (pide " + (r + 1) + " para 9 rivales)");
     else if (prom < N.promedio) faltan.push("los " + r + " de más Elo promedian " + prom + " (pide " + N.promedio + " de promedio, 1.4.8)");
-    return { estado: faltan.length ? "no" : "si", faltan, promedio: prom, valen };
+    if (faltan.length) return { estado: "no", faltan, promedio: prom, valen };
+    if (rit.clase === "corto") return { estado: "una", faltan, via: textoUna(rit), una: "posible en teoría, una sola así por título", promedio: prom, valen };
+    return { estado: "si", faltan, promedio: prom, valen };
   }
 
   function evaluar(jugadores, torneo) {
     const t = Object.assign({ rondas: 9, minutos: 120, porDia: 1, sistema: "suizo", estandar: true }, torneo || {});
     const lista = (jugadores || []).filter(Boolean);
     const c = cuentas(lista);
+    const r = claseRitmo(t, c);
     const jugador = {};
-    Object.keys(NORMAS).forEach((k) => { jugador[k] = normaJugador(k, lista, c, t); });
-    const algunaNorma = Object.values(jugador).some((j) => j.estado === "si");
+    Object.keys(NORMAS).forEach((k) => { jugador[k] = normaJugador(k, lista, c, t, r); });
+    const algunaNorma = Object.values(jugador).some((j) => j.estado !== "no");
     const internacional = c.federaciones.length >= 3;
 
     // ---- AI (4.8.3, 4.9.1, 4.10) ----
@@ -155,17 +183,22 @@
       }
       if (ai.estado !== "no" && t.rondas < 9) ai.via += "; " + t.rondas + " rondas: solo una así por solicitud (4.10.1)";
     }
+    // Del 60 + 30 o el 45 + 30, una sola norma por título, también de árbitro.
+    const corto = (x) => { if (x.estado !== "no" && r.clase === "corto") { x.estado = "una"; x.una = "sí, una sola de este ritmo por título"; x.via = (x.via ? x.via + "; " : "") + textoUna(r); } };
+    corto(ai);
 
     // ---- AF (3.8 a 3.12) ----
     const af = { estado: "no", faltan: [] };
-    if (ai.estado === "si") af.estado = "si";
+    if (ai.estado !== "no") { af.estado = "si"; af.via = "Lo que vale para AI vale para AF (3.12)"; }
     else if (!t.estandar) af.faltan.push("rápido o blitz: vale una vez con 30 jugadores con Elo y 9 rondas (3.9.2)");
     else {
       const minimo = t.sistema === "todos" ? 8 : 20;
       if (c.conElo < minimo) af.faltan.push(plural(c.conElo, "jugador", "jugadores") + " con Elo (pide " + minimo + ", 3.8)");
       if (t.rondas < 5) af.faltan.push(t.rondas + " rondas (pide 7; una de 5 o 6 se acepta, 3.10)");
       if (!af.faltan.length) af.estado = t.rondas >= 7 ? "si" : "una";
+      if (af.estado === "una" && t.rondas < 7) af.via = t.rondas + " rondas: solo una así por solicitud (3.10.1)";
     }
+    corto(af);
 
     // ---- Categoría C (B.06.3, 1.3.3.2c) ----
     const catC = { estado: "no", faltan: [] };
@@ -177,7 +210,16 @@
     if (c.fedsTitulados < 3) catC.faltan.push("los titulados son de " + plural(c.fedsTitulados, "federación", "federaciones") + " (pide 3)");
     if (!catC.faltan.length) catC.estado = "si";
 
-    return { cuentas: c, jugador, af, ai, catD: { estado: ai.estado, faltan: ai.faltan, via: ai.via }, catC };
+    // Elo (reglamento de Elo 1.1): quién no se valora con este ritmo.
+    const elo = { noSeValoran: 0, aviso: "" };
+    // El 60 + 30 y el 45 + 30 (sin nadie de 2400) se valoran para todos (resolución del 13/11/2026).
+    if (t.estandar && t.minutos < 120 && r.clase !== "corto") {
+      const tope = t.minutos < 90 ? 1800 : 2400;
+      elo.noSeValoran = lista.filter((j) => eloDe(j) >= tope).length;
+      if (elo.noSeValoran) elo.aviso = plural(elo.noSeValoran, "jugador", "jugadores") + " con " + tope + " o más: con " + t.minutos + " minutos por jugador sus partidas no se valoran para Elo (pide " + (tope === 1800 ? 90 : 120) + ", art. 1.1 del reglamento de Elo)";
+    }
+
+    return { cuentas: c, ritmo: r, elo, certificados: Math.ceil(c.n / 25), jugador, af, ai, catD: { estado: ai.estado, faltan: ai.faltan, via: ai.via }, catC };
   }
 
   const api = { evaluar, cuentas, promedioTope, TITULOS, NORMAS, CON_TITULO, SIN_ELO };

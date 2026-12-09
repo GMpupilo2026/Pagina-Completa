@@ -3112,10 +3112,32 @@ festival (los tres juntos).
   adjunto principal, o uno C y tres D, en cinco años.
 - **Las normas de jugador son las POSIBLES con ese campo**, no la norma: se
   cuenta sobre el campo entero (cota por arriba), así que si dice «no», nadie
-  puede; si dice «posible en teoría», depende del pareo y los resultados. El
-  ritmo pesa: B.01 1.1.3 pide 2 horas por jugador con 60 jugadas, así que el A
-  (90 + 30 s = 120) puede y el B (60 + 30 s = 90) y el U14 no, tengan quien
-  tengan. Las femeninas piden alguna jugadora que la pueda buscar.
+  puede; si dice «posible en teoría», depende del pareo y los resultados. Las
+  femeninas piden alguna jugadora que la pueda buscar.
+- **El ritmo, con la resolución del Consejo de FIDE del 13/11/2026** (FC
+  6030/2026; rige ya, y la Asamblea extraordinaria del 27/12 puede cambiarla).
+  B.01 1.1.3 pedía 2 horas por jugador con 60 jugadas; desde la resolución,
+  el **60 + 30 (90 minutos) es ritmo estándar y da normas**, y el 45 + 30 (75)
+  también si no juega nadie de 2400 o más, con 2 rondas por día como mucho, pero
+  **de esos torneos vale una sola norma por título, también de árbitro**: el
+  estado es «una» con el texto «una sola de este ritmo por título». El A
+  (90 + 30 = 120) da normas sin restricción; el B (60 + 30) con esa
+  restricción; el U14 (30 + 30 = 60) no da normas de jugador. La primera
+  versión de la sección (PR #1682) exigía 120 minutos y decía que el B no
+  podía por el ritmo; el dueño avisó de la actualización el mismo 9/12.
+- **El Elo de cada partida** (reglamento de Elo, 1.1, vigente desde el
+  1/3/2024): con 60 minutos solo se valoran las partidas entre jugadores de
+  menos de **1800** (no 1600, como se dijo primero de memoria); con 90, si
+  nadie tiene 2400. El 60 + 30 y el 45 + 30 se valoran para todos por la
+  resolución. La tarjeta avisa cuántos inscritos quedan sin valorar (en el
+  U14, el que tenga 1800 o más), y el U14 igual cuenta como valorado para
+  estándar, así que suma al festival de la categoría C.
+- **Unir los torneos en festival no da más normas de árbitro** (B.06.1, 2.10):
+  cada árbitro saca una sola de un mismo festival, y sus normas no pueden ser
+  de torneos con fechas que se solapan. Lo que da más certificados es que cada
+  torneo tenga más jugadores: uno por cada 25 (2.7.1), y la tarjeta dice
+  cuántos. El festival solo sirve para la categoría C, y ahí el U14 suma
+  participantes pero baja el porcentaje con Elo (pregunta del dueño, 9/12).
 - **La norma de AI** sale por 4.8.3 (internacional donde un jugador podría
   hacer una norma) o por 4.9.1 (100 jugadores, 3 federaciones, 30 % con Elo:
   vale una vez por solicitud); la de AF, con 20 jugadores con Elo en un suizo.
@@ -3129,7 +3151,8 @@ festival (los tres juntos).
 - Cuentan los jugadores activos sin el pago rechazado, con el título, la
   federación y el Elo estándar que trajo FIDE al inscribirse.
 - Lo prueba `verificar-normas-torneo.js`, una regla por caso en la punta (150
-  participantes no, 151 sí; 19 titulados no; 119 minutos no; 9 inscritos no
+  participantes no, 151 sí; 19 titulados no; 120 minutos sin restricción, 90 y
+  75 sin nadie de 2400 una sola por título, 74 no; 9 inscritos no
   alcanzan para 9 rivales…); se comprobó que salta cambiando el «más de 150»
   y el mínimo de jugadores de fuera. La pantalla, `verificar-metropolitano.js`.
 
