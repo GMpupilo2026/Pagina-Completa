@@ -114,7 +114,7 @@ async function armar(studentId: string, frecuencia: Frecuencia, cliente = admin,
   // El número al que la casa escribe sale de `ajustes_academia` y lo pone
   // quien coordina; se lee siempre con la service role, porque el informe se
   // arma igual para la tanda de pg_cron que para la vista previa.
-  const contacto = await contactoDeConsultas(admin);
+  const contacto = await contactoDeConsultas(admin, studentId);
   const desde = desdeDe(frecuencia);
   const hasta = new Date();
   const { data, error } = await cliente.rpc("informe_de_alumno", {
@@ -159,7 +159,7 @@ async function mandarBienvenida(e: { student_id: string; email: string; frecuenc
   const frecuencia = (PERIODOS[e.frecuencia as Frecuencia] ? e.frecuencia : "semanal") as Frecuencia;
   const { data: alumno } = await admin.from("profiles").select("full_name").eq("id", e.student_id).maybeSingle();
   const nombre = alumno?.full_name || "tu hijo o hija";
-  const contacto = await contactoDeConsultas(admin);
+  const contacto = await contactoDeConsultas(admin, e.student_id);
   const remite = await remitenteDe(admin, e.student_id, DE);
   const html = bienvenidaHtml(nombre, frecuencia, cuandoLlega(frecuencia, e.dia_semana, e.hora_envio), SITE_URL, contacto,
     (t, c) => cabeceraCorreo(remite.marca, t, c));
@@ -363,7 +363,7 @@ Deno.serve(async (req) => {
       : null;
 
     const nombre = alumno.full_name || alumno.email || "tu hijo o hija";
-    const contacto = await contactoDeConsultas(admin);
+    const contacto = await contactoDeConsultas(admin, studentId);
     const remite = await remitenteDe(admin, studentId, DE);
     const html = invitarPracticarHtml(nombre, dias, SITE_URL, contacto, (t, c) => cabeceraCorreo(remite.marca, t, c));
     const asunto = `Un empujoncito para ${String(nombre).split(" ")[0]} — ${firmaDe(remite.marca)}`;

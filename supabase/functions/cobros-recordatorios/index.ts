@@ -251,7 +251,8 @@ Deno.serve(async (req) => {
 
   // El número al que se le pide a la familia que mande el comprobante, y los
   // días de cada aviso, salen de `ajustes_academia` y no de una constante:
-  // los pone quien coordina.
+  // los pone quien coordina. Este `contacto` es el general: cada correo de un
+  // alumno usa el de su academia (contactoAl); el general queda para la muestra.
   const contacto = await contactoDeConsultas(admin);
   const parametros = await parametrosAvisos(admin);
   const textos = await textosCorreo(admin);
@@ -285,6 +286,7 @@ Deno.serve(async (req) => {
       if (hechos >= MAX_POR_TANDA) break;
       const nombre = await nombreDe(studentId);
       const destinos = await destinatariosDe(studentId);
+      const contactoAl = await contactoDeConsultas(admin, studentId);
       for (const d of destinos) {
         if (hechos >= MAX_POR_TANDA) break;
         // ¿Ya se le mandó este aviso por este cobro? El índice único de
@@ -294,7 +296,7 @@ Deno.serve(async (req) => {
         if (yaFue) { saltados += 1; continue; }
 
         const remite = await remitenteDe(admin, studentId, DE);
-        const html = avisoHtml({ tipo: g.tipo, alumno: nombre, destinatario: d.nombre, cobros: g.cobros, sitio: SITE_URL, contacto,
+        const html = avisoHtml({ tipo: g.tipo, alumno: nombre, destinatario: d.nombre, cobros: g.cobros, sitio: SITE_URL, contacto: contactoAl,
           textos, firma: firmaDe(remite.marca),
           cabecera: (t, c) => cabeceraCorreo(remite.marca, t, c) });
         const r = await mandar(d.email, asuntoDe(g.tipo, nombre, firmaDe(remite.marca), textos), html, remite);
@@ -333,6 +335,8 @@ Deno.serve(async (req) => {
       const destinos = new Map<string, string>();
       for (const a of f.alumnos) for (const d of await destinatariosDe(a)) if (!destinos.has(d.email)) destinos.set(d.email, d.nombre);
       const remite = await remitenteDe(admin, f.alumnos[0], DE);
+      // El WhatsApp sale del mismo alumno que el remitente y la marca.
+      const contactoAl = await contactoDeConsultas(admin, f.alumnos[0]);
       for (const [email, nombreDest] of destinos) {
         if (hechos >= MAX_POR_TANDA) break;
         const { data: yaFue } = await admin.from("avisos_cuenta").select("id")
@@ -341,7 +345,7 @@ Deno.serve(async (req) => {
         const html = cuentaAvisoHtml({
           tipo: f.tipo, nombre: f.nombre, destinatario: nombreDest, monto: f.monto, moneda: f.moneda,
           hasta: f.activo_hasta, apagaEl: f.apaga_el, sinpe: (aj?.sinpe_numero as string) ?? null,
-          sinpeNombre: (aj?.sinpe_nombre as string) ?? null, sitio: SITE_URL, contacto: contacto?.texto ?? null,
+          sinpeNombre: (aj?.sinpe_nombre as string) ?? null, sitio: SITE_URL, contacto: contactoAl?.texto ?? null,
           cabecera: (t) => cabeceraCorreo(remite.marca, t),
         });
         const r = await mandar(email, asuntoCuenta(f.tipo, f.nombre, firmaDe(remite.marca)), html, remite);
@@ -417,10 +421,11 @@ Deno.serve(async (req) => {
       }
 
       const nombre = await nombreDe(rec.student_id as string);
+      const contactoAl = await contactoDeConsultas(admin, rec.student_id as string);
       const enviadosA: string[] = [];
       for (const d of destinos) {
         const remite = await remitenteDe(admin, rec.student_id as string, DE);
-        const html = avisoHtml({ tipo, alumno: nombre, destinatario: d.nombre, cobros: cobrosDelAlumno, sitio: SITE_URL, contacto,
+        const html = avisoHtml({ tipo, alumno: nombre, destinatario: d.nombre, cobros: cobrosDelAlumno, sitio: SITE_URL, contacto: contactoAl,
           textos, firma: firmaDe(remite.marca),
           cabecera: (t, c) => cabeceraCorreo(remite.marca, t, c) });
         const r = await mandar(d.email, asuntoDe(tipo, nombre, firmaDe(remite.marca), textos), html, remite);
@@ -561,6 +566,9 @@ Deno.serve(async (req) => {
     if (t && URGENCIA[t] > URGENCIA[tipo]) tipo = t;
   }
   const nombre = await nombreDe(studentId, comoQuienLlama);
+  // El WhatsApp de la academia de este alumno: se pide DESPUÉS de comprobar,
+  // con la sesión de quien llama, que puede ver sus cobros.
+  const contactoAl = await contactoDeConsultas(admin, studentId);
 
   if (accion === "vista_previa") {
     // A dónde SALDRÍA, para que quien lo está por mandar lo vea antes y no
@@ -570,7 +578,7 @@ Deno.serve(async (req) => {
     return json({
       ok: true, alumno: nombre,
       correos: destinos.map((d) => d.email),
-      html: avisoHtml({ tipo, alumno: nombre, destinatario: "", cobros, sitio: SITE_URL, contacto,
+      html: avisoHtml({ tipo, alumno: nombre, destinatario: "", cobros, sitio: SITE_URL, contacto: contactoAl,
         textos, firma: firmaDe(remitePrevia.marca),
         cabecera: (t, c) => cabeceraCorreo(remitePrevia.marca, t, c) }),
     });
@@ -584,7 +592,7 @@ Deno.serve(async (req) => {
     const fallos: string[] = [];
     for (const d of destinos) {
       const remite = await remitenteDe(admin, studentId, DE);
-      const html = avisoHtml({ tipo, alumno: nombre, destinatario: d.nombre, cobros, sitio: SITE_URL, contacto,
+      const html = avisoHtml({ tipo, alumno: nombre, destinatario: d.nombre, cobros, sitio: SITE_URL, contacto: contactoAl,
         textos, firma: firmaDe(remite.marca),
         cabecera: (t, c) => cabeceraCorreo(remite.marca, t, c) });
       const r = await mandar(d.email, asuntoDe(tipo, nombre, firmaDe(remite.marca), textos), html, remite);

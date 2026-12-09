@@ -444,6 +444,18 @@ async function pruebaControl(browser) {
     await page.close();
   }
   {
+    /* El 8/12 un alumno de CCDR San José veía el WhatsApp general (el de
+       ADAPZ) aunque su academia tenía el suyo: manda el de SU academia,
+       que contesta mi_whatsapp_de_contacto(). */
+    const cfg = base({ vigente: false, motivo: "vencido", exigido: true, hasta: "2026-09-01" });
+    cfg.rpc.mi_whatsapp_de_contacto = "50684554870";
+    const { page } = await abrir(browser, "logros.html", cfg);
+    await page.waitForTimeout(400);
+    const wa = await page.getAttribute("#acceso-aviso a[href*='wa.me']", "href");
+    cierto("con número de su academia, se escribe a ese y no al general", !!wa && wa.startsWith("https://wa.me/50684554870"), wa);
+    await page.close();
+  }
+  {
     const { page } = await abrir(browser, "logros.html", base({ vigente: true, motivo: "paquete", exigido: true, hasta: "2099-01-01", dias: 3 }));
     await page.waitForTimeout(400);
     igual("con acceso vigente no se tapa nada", await vis(page, "#acceso-aviso"), false);

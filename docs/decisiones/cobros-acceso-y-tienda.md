@@ -537,6 +537,35 @@ Ahora vive en **`public.ajustes_academia`** (clave/valor, clave
   indexarse y leerse sin JavaScript, y ahí el número es el de la Academia de
   siempre. Lo que se movió es lo que sale POR CORREO.
 
+#### El alumno escribe al WhatsApp de SU academia (8/12/2026)
+
+El aviso de acceso (`js/acceso-vigente.js`: «Tu acceso vence en 7 días…
+escríbenos por WhatsApp», el de la prueba gratis y el de la cuenta temporal) y
+«Mis pagos» leían solo `whatsapp_consultas`. Ese número era el de ADAPZ, así
+que un alumno de CCDR San José iba a escribirle a otra academia, aunque la ficha
+de CCDR San José ya tenía el suyo (`academias.whatsapp`). El dueño: «ese número
+es para todos los de San José».
+
+Ahora las dos pantallas le preguntan a la base `mi_whatsapp_de_contacto()`
+(migración `whatsapp_de_mi_academia`), que devuelve el WhatsApp de la academia
+de quien pregunta y, si no tiene una sola academia o la suya no tiene número,
+`whatsapp_consultas`. «¿Cuál es mi academia?» sale de `mi_marca_academia()`, la
+misma regla del encabezado, para no tener dos respuestas. Si la pregunta
+falla, la página lee `whatsapp_consultas` como antes. Lo comprueba
+`verificar-accesos.js`.
+
+Los correos también, desde el mismo día («que los correos también usen el de
+la academia»): `contactoDeConsultas(admin, alumnoId)` de
+`_compartido/contacto-academia.ts` le pregunta a `whatsapp_de_alumno()`
+(migración del mismo nombre, solo `service_role`), con la regla de
+`marca_de_alumno()`, que ya decide el logo y el remitente de ese mismo correo:
+la academia cuenta solo si el alumno es de una. Si no, o si la pregunta falla,
+va el general. Lo usan los informes a la casa (también la bienvenida y la
+invitación a practicar), el informe de un examen y todos los avisos de cobro.
+El aviso de una cuenta con varios alumnos usa el primero, el mismo que da el
+remitente. Solo la muestra de `cobros.html` (un alumno inventado) lleva el
+general. Lo comprueba `verificar-contacto-correo.js`.
+
 **Esto pide desplegar cuatro Edge Functions**, ya desplegadas desde esta tanda:
 `correos-alumno` (nueva), `cobros-recordatorios` (que además ahora respeta el
 correo fijado a mano), `informes-encargados` e `informe-examen`. Se arman con

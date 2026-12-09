@@ -468,7 +468,17 @@
     h.focus();
   }
 
+  /* El número de SU academia (academias.whatsapp: CCDR San José escribe a
+     su profe, ADAPZ al suyo) y, si no tiene una o no tiene número, el general
+     de consultas. Lo decide la base, mi_whatsapp_de_contacto(), con la misma
+     regla de «¿cuál es mi academia?» que el encabezado. Si esa pregunta falla,
+     se lee el general como antes: mejor el número general que ninguno. */
   async function whatsapp(sb) {
+    try {
+      const r = await sb.rpc("mi_whatsapp_de_contacto");
+      const wa = !r.error && typeof r.data === "string" ? waDe(r.data) : null;
+      if (wa) return wa;
+    } catch (e) { }
     try {
       const { data } = await sb.from("ajustes_academia").select("valor").eq("clave", "whatsapp_consultas").maybeSingle();
       return waDe(data && data.valor);

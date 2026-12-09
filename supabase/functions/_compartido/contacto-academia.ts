@@ -12,6 +12,10 @@
 // uno con el número de siempre, pero MUCHO mejor que uno con un número que ya
 // no atiende nadie. Por eso tampoco hay un valor de respaldo escrito acá: la
 // fila se sembró con el número que había, y el único lugar donde vive es ese.
+//
+// Desde el 8/12/2026, cuando el correo es de un alumno, manda el WhatsApp de
+// SU academia (`academias.whatsapp`) y el general queda para quien no tiene
+// una: ver contactoDeConsultas().
 
 export const CLAVE_WHATSAPP = "whatsapp_consultas";
 
@@ -32,10 +36,39 @@ export function enlaceWhatsapp(numero: string): string {
   return "https://wa.me/" + (digitos.length === 8 ? "506" + digitos : digitos);
 }
 
-/** El contacto de consultas, o null si no hay ninguno puesto. */
+/* «50684554870» (así lo guarda la ficha de la academia) → «+506 8455-4870»,
+   para que el correo lo enseñe como lo escribe una persona. Lo que no es un
+   número de Costa Rica se deja como venía. */
+export function telefonoLegible(numero: string): string {
+  const t = String(numero ?? "").trim();
+  const d = t.replace(/\D/g, "");
+  const local = d.length === 8 ? d : (d.length === 11 && d.startsWith("506") ? d.slice(3) : null);
+  return local ? "+506 " + local.slice(0, 4) + "-" + local.slice(4) : t;
+}
+
+/**
+ * El contacto al que la familia escribe, o null si no hay ninguno puesto.
+ *
+ * Con `alumnoId` es el WhatsApp de la academia de ESE alumno
+ * (`whatsapp_de_alumno()`, misma regla que la marca y el remitente del correo:
+ * solo si es de una academia) y, si no tiene, el general. Pedido del dueño el
+ * 8/12/2026: un alumno de CCDR San José recibía el número de ADAPZ. Si esa
+ * pregunta falla, se lee el general como antes.
+ */
 export async function contactoDeConsultas(
-  admin: { from: (t: string) => any },
+  admin: { from: (t: string) => any; rpc?: (f: string, a?: Record<string, unknown>) => any },
+  alumnoId?: string | null,
 ): Promise<Contacto | null> {
+  if (alumnoId && admin.rpc) {
+    try {
+      const { data, error } = await admin.rpc("whatsapp_de_alumno", { p_alumno: alumnoId });
+      const numero = !error && typeof data === "string" ? data.trim() : "";
+      const enlace = numero ? enlaceWhatsapp(numero) : "";
+      if (enlace) return { texto: telefonoLegible(numero), enlace };
+    } catch {
+      // Sigue con el general.
+    }
+  }
   try {
     const { data } = await admin.from("ajustes_academia")
       .select("valor").eq("clave", CLAVE_WHATSAPP).maybeSingle();
