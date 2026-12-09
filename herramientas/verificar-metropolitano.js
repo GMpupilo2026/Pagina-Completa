@@ -530,6 +530,26 @@ const FILAS_FIDE = [
       await sF.p.close();
     }
 
+    /* ----- De Costa Rica, la mamá escribe SU nombre y elige el ID de su hija (9/12/2026) -----
+       El gafete salía con el nombre de la mamá: lo escrito se quedaba aunque fuera de
+       otra persona. Comparten un apellido («Solís»), y aun así son dos personas. */
+    {
+      const sM = await abrir();
+      const tM = tarjeta(sM.p, 0);
+      await tM.locator('[data-c="nombre"]').fill("Yeny");
+      await tM.locator('[data-c="apellidos"]').fill("Solís Rojas");
+      await tM.locator("[data-buscar-etiqueta]").filter({ hasText: "No aparece" }).waitFor({ timeout: 8000 }).catch(() => {});
+      await tM.locator("[data-buscar]").fill("6400000");
+      await tM.locator("[data-elegido]:not(.hidden)").waitFor({ timeout: 8000 });
+      igual("si lo escrito es de otra persona, el nombre y los apellidos pasan a ser los del jugador elegido",
+        [await tM.locator('[data-c="nombre"]').inputValue(), await tM.locator('[data-c="apellidos"]').inputValue()], ["Ana", "Mora Solis"]);
+      const aviso = tM.locator("[data-nombre-cambiado]");
+      cierto("y se le avisa, diciendo lo que estaba escrito", await aviso.isVisible() && /Lo que estaba escrito \(Yeny Solís Rojas\) es de otra persona/.test(await aviso.textContent()), await aviso.textContent().catch(() => ""));
+      await tM.locator("[data-elegido] button").filter({ hasText: "No es esta persona" }).click();
+      cierto("al buscar otra vez, el aviso se va", (await tM.locator("[data-nombre-cambiado]").count()) === 0);
+      await sM.p.close();
+    }
+
     /* ----- Sin ID FIDE: el A no se puede elegir ----- */
     const s2 = await abrir();
     const u = tarjeta(s2.p, 0);

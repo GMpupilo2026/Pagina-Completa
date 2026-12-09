@@ -867,14 +867,32 @@
       const n = p.length >= 4 ? 2 : 1;
       return [p.slice(0, n).join(" "), p.slice(n).join(" ")];
     }
+    /* ¿Lo escrito es el nombre de este jugador de FIDE? Sin tildes ni
+       mayúsculas, el primer apellido tiene que ser el mismo, y el primer
+       nombre escrito, uno de los de FIDE (o al revés: «Jose» por «Jose
+       Pablo»). Basta un apellido en común no: la mamá «Alemán Ramírez» y su
+       hijo «Jiménez Alemán» comparten uno y son dos personas. Sin nombre
+       escrito, no es el mismo (se llena con el de FIDE). */
+    function esElMismoNombre(nombre, apellidos, noFide, apFide) {
+      const pal = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-zñ]+/).filter(Boolean);
+      const n = pal(nombre), a = pal(apellidos), nf = pal(noFide), af = pal(apFide);
+      if (!a.length || !af.length || a[0] !== af[0]) return false;
+      if (!nf.length) return true;
+      return n.length > 0 && (nf.includes(n[0]) || n.includes(nf[0]));
+    }
     function elegir(f, desdeNombre) {
       yo.elegido = f;
       q("[data-resultados]").textContent = ""; q("[data-estado-fide]").textContent = "";
       q("[data-resultados-nombre]").textContent = "";
       buscarEl.value = f.fideId;
-      // Si lo escribió la persona, su nombre se queda como lo escribió (FIDE
-      // no lleva tildes: «Jimenez» por «Jiménez»). Desde el buscador, se llena.
+      // Si lo escribió la persona y ES el de este jugador, se queda como lo
+      // escribió (FIDE no lleva tildes: «Jimenez» por «Jiménez»). Si es de otra
+      // persona, se pone el de FIDE: quien inscribe a un hijo escribía su propio
+      // nombre, el buscador encontraba al hijo por un apellido en común, y el
+      // gafete salía con el nombre del papá o la mamá (lo reportó el dueño,
+      // 9/12/2026: «YENY Aleman RAMIREZ» con el ID de Cristian Jiménez Alemán).
       const [ap, no] = partirNombreFide(f.nombre);
+      yo.nombreCambiado = null;
       if (deAfuera()) {
         // De otro país: el nombre es el de FIDE, y no se cambia.
         c("nombre").value = no || ""; c("apellidos").value = ap || "";
@@ -883,8 +901,10 @@
         const deSuPais = isoTel && CT.lista(idioma).find((x) => x.iso === String(isoTel).toUpperCase());
         if (deSuPais && !CT.codigoDe(v("tel_pais"))) c("tel_pais").value = deSuPais.texto;
         bloquearNombre(true);
-      } else if (!desdeNombre) {
-        if (no) { c("nombre").value = no; c("apellidos").value = ap; } else if (!c("apellidos").value) c("apellidos").value = ap;
+      } else if (!esElMismoNombre(v("nombre"), v("apellidos"), no, ap)) {
+        const escrito = [v("nombre"), v("apellidos")].filter(Boolean).join(" ");
+        if (no) { c("nombre").value = no; c("apellidos").value = ap; } else c("apellidos").value = ap;
+        if (escrito) yo.nombreCambiado = escrito;
       }
       // Lo que ya dice FIDE no se vuelve a pedir: un título femenino (WGM, WIM…)
       // dice el sexo, y la federación de quien viene de afuera, su nacionalidad.
@@ -931,6 +951,14 @@
       const d = document.createElement("p"); d.className = "text-sm mt-1";
       d.textContent = "ID FIDE " + f.fideId + " · " + f.fed + (f.nacimiento ? " · nacido en " + f.nacimiento : "")
         + " · Elo estándar " + (f.estandar || "sin Elo") + ", rápido " + (f.rapido || "—") + ", blitz " + (f.blitz || "—");
+      // Si lo escrito era de otra persona, se dice: así quien inscribe a su hijo
+      // ve que el gafete lleva el nombre del jugador, no el suyo.
+      let av = null;
+      if (yo.nombreCambiado) {
+        av = document.createElement("p"); av.className = "text-sm mt-2 font-semibold"; av.dataset.nombreCambiado = "";
+        av.textContent = "El nombre y los apellidos se cambiaron por los del jugador elegido. Lo que estaba escrito (" + yo.nombreCambiado
+          + ") es de otra persona, y el gafete lleva el nombre de quien juega.";
+      }
       const b = document.createElement("button"); b.type = "button";
       b.className = "mt-2 text-sm underline font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
       b.textContent = "No es esta persona: buscar otra vez";
@@ -940,7 +968,7 @@
         else sinResultadoPorNombre = true;
         recalcular(); buscarEl.value = ""; buscarEl.focus();
       });
-      caja.append(t, d, b);
+      caja.append(...[t, d, av, b].filter(Boolean));
       // La licencia de la FCA (pintarLicencia), debajo del elegido.
       const lic = document.createElement("p"); lic.dataset.licencia = ""; lic.setAttribute("role", "status"); lic.className = "hidden";
       caja.insertBefore(lic, b);
