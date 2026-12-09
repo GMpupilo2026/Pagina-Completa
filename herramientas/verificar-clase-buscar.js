@@ -72,6 +72,11 @@ async function pruebaProfe(browser) {
   // No aprieta nada: «Preguntar: ¿qué jugarías?» no manda la pregunta.
   const antes = await page.evaluate(() => (window.__inserts.length + window.__updates.length + (window.__difundir || []).length));
   await page.fill("#buscar-herramienta-campo", "que jugarias");
+  // El Enter de antes llevó el foco a la ronda, y el campo, al perderlo, deja
+  // programado cerrar su lista. Esta pausa hace que ese cierre caiga entre
+  // escribir y apretar Enter: la lista no se tiene que cerrar con el foco de
+  // vuelta en el campo (fallaba en el CI, a veces, sin la pausa).
+  await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   igual("lleva a «¿qué jugarías?» con el foco", await page.evaluate(() => document.activeElement.id), "ask-question-btn");
   igual("y no la manda: la pregunta no se abrió", await seVe(page, "#close-question-btn"), false);

@@ -234,7 +234,11 @@ window.ClaseBuscar = (function () {
 
         campo.addEventListener("input", pintar);
         campo.addEventListener("focus", () => { if (campo.value.trim()) pintar(); });
-        campo.addEventListener("blur", () => setTimeout(cerrarLista, 120));
+        /* Se cierra un poco después (un clic en una opción tiene que llegar),
+           pero no si el foco ya volvió al campo: quien salía y volvía a escribir
+           enseguida veía la lista abrirse y cerrarse sola, y Enter no llevaba
+           a ningún lado. */
+        campo.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== campo) cerrarLista(); }, 120));
         campo.addEventListener("keydown", (e) => {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();

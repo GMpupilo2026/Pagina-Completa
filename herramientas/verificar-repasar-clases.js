@@ -235,6 +235,9 @@ const texto = (page, sel) => page.evaluate((s) => { const e = document.querySele
     await page.evaluate(() => { document.documentElement.classList.add("adaptive-mode"); document.dispatchEvent(new CustomEvent("adaptivemode:change", { detail: { activo: true } })); });
     const pcmd = "#practica-cmd .cc-input";
     igual("en Modo Adaptado, la práctica tiene su recuadro", await seVe(pcmd), "true");
+    // Al encender el modo, el cuadro escribe su aviso 80 ms después: si la jugada
+    // va antes, ese aviso tapa el de «no es» (pasó en el CI). Se espera primero.
+    await page.waitForFunction(() => /Modo adaptado/.test((document.querySelector("#practica-cmd .cc-msg") || {}).textContent || ""), null, { timeout: 5000 }).catch(() => {});
     await page.fill(pcmd, "Re5"); await page.press(pcmd, "Enter");
     // El aviso lo escribe el cuadro de comandos un instante después del Enter:
     // leerlo de inmediato fallaba en las máquinas lentas del CI.

@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261209002109
+# al-dia-con: 20261209015510
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -214,6 +214,7 @@ tabla  metropolitano_agenda  rls=true
 tabla  metropolitano_albergue  rls=true
 tabla  metropolitano_albergue_cuartos  rls=true
 tabla  metropolitano_albergue_sexo  rls=true
+tabla  metropolitano_camaras_senal  rls=true
 tabla  metropolitano_codigos  rls=true
 tabla  metropolitano_dispositivos  rls=true
 tabla  metropolitano_embudo  rls=true
@@ -235,6 +236,8 @@ tabla  metropolitano_tareas_dependencias  rls=true
 tabla  metropolitano_tareas_historial  rls=true
 tabla  metropolitano_tesoreria  rls=true
 tabla  metropolitano_tipo_cambio  rls=true
+tabla  metropolitano_transmision  rls=true
+tabla  metropolitano_transmision_tramos  rls=true
 tabla  misiones_secretas  rls=true
 tabla  niveles_academia  rls=true
 tabla  niveles_alumno  rls=true
@@ -2220,6 +2223,9 @@ columna  metropolitano_albergue_sexo.actualizado_por  uuid
 columna  metropolitano_albergue_sexo.inscripcion  uuid
 columna  metropolitano_albergue_sexo.persona  smallint
 columna  metropolitano_albergue_sexo.sexo  text
+columna  metropolitano_camaras_senal.al_dia  timestamp with time zone
+columna  metropolitano_camaras_senal.dispositivo  uuid
+columna  metropolitano_camaras_senal.sesion  text
 columna  metropolitano_codigos.anulado  boolean
 columna  metropolitano_codigos.aplica  text[]
 columna  metropolitano_codigos.codigo  text
@@ -2499,6 +2505,19 @@ columna  metropolitano_tipo_cambio.compra  numeric(10,2)
 columna  metropolitano_tipo_cambio.fecha  date
 columna  metropolitano_tipo_cambio.leido  timestamp with time zone
 columna  metropolitano_tipo_cambio.venta  numeric(10,2)
+columna  metropolitano_transmision.camara  uuid
+columna  metropolitano_transmision.cambiado_en  timestamp with time zone
+columna  metropolitano_transmision.cambiado_por  uuid
+columna  metropolitano_transmision.grabador  text
+columna  metropolitano_transmision.id  boolean
+columna  metropolitano_transmision.retraso_s  integer
+columna  metropolitano_transmision_tramos.camara  uuid
+columna  metropolitano_transmision_tramos.empezo  timestamp with time zone
+columna  metropolitano_transmision_tramos.grabador  text
+columna  metropolitano_transmision_tramos.id  bigint
+columna  metropolitano_transmision_tramos.numero  integer
+columna  metropolitano_transmision_tramos.prefijo  text
+columna  metropolitano_transmision_tramos.termino  timestamp with time zone
 columna  misiones_secretas.color  text
 columna  misiones_secretas.created_at  timestamp with time zone
 columna  misiones_secretas.jugador_id  uuid
@@ -4206,6 +4225,9 @@ funcion  metropolitano_albergue_reservar(p_numero text, p_para text)  definer  a
 funcion  metropolitano_albergue_sexo_poner(p_inscripcion uuid, p_persona integer, p_sexo text)  definer  anon=false  auth=true
 funcion  metropolitano_albergue_ver()  definer  anon=false  auth=true
 funcion  metropolitano_avisos_tomar()  definer  anon=false  auth=false
+funcion  metropolitano_camara_senal(p_sesion text)  definer  anon=false  auth=true
+funcion  metropolitano_camaras_quien()  definer  anon=false  auth=true
+funcion  metropolitano_camaras_senales()  definer  anon=false  auth=true
 funcion  metropolitano_cambiar_torneos(p_id uuid, p_torneos text[], p_motivo text)  definer  anon=false  auth=true
 funcion  metropolitano_cambiar_torneos_enlace(p_token text, p_id uuid, p_torneos text[])  definer  anon=true  auth=true
 funcion  metropolitano_cocina_guardar(p jsonb)  definer  anon=false  auth=true
@@ -4284,6 +4306,9 @@ funcion  metropolitano_tesoreria_quitar(p_persona uuid)  definer  anon=false  au
 funcion  metropolitano_tesoreria_revisar(p_id uuid, p_revisado boolean, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_tesoreria_ver()  definer  anon=false  auth=true
 funcion  metropolitano_tipo_cambio()  definer  anon=true  auth=true
+funcion  metropolitano_transmision_grabando(p_grabador text)  definer  anon=false  auth=true
+funcion  metropolitano_transmision_poner(p_camara uuid, p_retraso_s integer, p_prefijo text, p_grabador text, p_solo_retraso boolean)  definer  anon=false  auth=true
+funcion  metropolitano_transmision_publica()  definer  anon=true  auth=true
 funcion  mi_acceso()  definer  anon=false  auth=true
 funcion  mi_enlace_diagnostico()  definer  anon=false  auth=true
 funcion  mi_entreno_resumen(p_alumno uuid)  invoker  anon=false  auth=true
@@ -4943,6 +4968,8 @@ politica  metropolitano_tareas_dependencias  metropolitano_dependencias_ver  SEL
 politica  metropolitano_tareas_historial  metropolitano_historial_ver  SELECT
 politica  metropolitano_tesoreria  metropolitano_tesoreria_ver  SELECT
 politica  metropolitano_tipo_cambio  metropolitano_tipo_cambio_leer  SELECT
+politica  metropolitano_transmision  metropolitano_transmision_ver  SELECT
+politica  metropolitano_transmision_tramos  metropolitano_transmision_tramos_ver  SELECT
 politica  misiones_secretas  misiones_secretas_lee  SELECT
 politica  misiones_secretas  verificacion_en_dos_pasos  ALL  restrictiva
 politica  niveles_academia  niveles_academia_select  SELECT
@@ -5344,6 +5371,7 @@ trigger  metropolitano_menu_cocinas  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
 trigger  metropolitano_tesoreria  auditar
+trigger  metropolitano_transmision  auditar
 trigger  notas_alumno  notas_alumno_clase_propia
 trigger  notas_alumno  notas_alumno_proteger
 trigger  pagos  auditar
@@ -5894,6 +5922,7 @@ indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_nombre
 indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_piso_orden_key
 indice  metropolitano_albergue_cuartos  metropolitano_albergue_cuartos_pkey
 indice  metropolitano_albergue_sexo  metropolitano_albergue_sexo_pkey
+indice  metropolitano_camaras_senal  metropolitano_camaras_senal_pkey
 indice  metropolitano_codigos  metropolitano_codigos_pkey
 indice  metropolitano_codigos  metropolitano_codigos_usado_por_key
 indice  metropolitano_dispositivos  metropolitano_dispositivos_numero_key
@@ -5942,6 +5971,10 @@ indice  metropolitano_tareas_historial  metropolitano_historial_tarea
 indice  metropolitano_tareas_historial  metropolitano_tareas_historial_pkey
 indice  metropolitano_tesoreria  metropolitano_tesoreria_pkey
 indice  metropolitano_tipo_cambio  metropolitano_tipo_cambio_pkey
+indice  metropolitano_transmision  metropolitano_transmision_pkey
+indice  metropolitano_transmision_tramos  metropolitano_transmision_tramos_empezo
+indice  metropolitano_transmision_tramos  metropolitano_transmision_tramos_pkey
+indice  metropolitano_transmision_tramos  metropolitano_transmision_tramos_prefijo_key
 indice  misiones_secretas  misiones_secretas_jugador
 indice  misiones_secretas  misiones_secretas_pkey
 indice  niveles_academia  niveles_academia_nombre

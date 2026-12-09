@@ -3,8 +3,8 @@
  * (js/metropolitano-paginas.js):
  *   - cada página de la lista carga el script, y ninguna se queda fuera;
  *   - en cada una, con un doble de Supabase que no da permiso (la barra se ve
- *     igual), sale la barra con las nueve, la de hoy marcada con aria-current y
- *     sin enlace, y las otras ocho como enlace;
+ *     igual), sale la barra con las diez, la de hoy marcada con aria-current y
+ *     sin enlace, y las otras nueve como enlace;
  *   - se ve de verdad (getComputedStyle / checkVisibility), arriba de la página;
  *   - en el celular no deja barra de desplazamiento de lado.
  *
@@ -27,7 +27,7 @@ const modulo = fs.readFileSync(path.join(RAIZ, "js/metropolitano-paginas.js"), "
 const PAGINAS = [...modulo.matchAll(/\["(metropolitano-[a-z-]+\.html)"/g)].map((m) => m[1]);
 
 console.log("\n=== La lista ===");
-cierto("la barra lista las nueve páginas internas", PAGINAS.length === 9, PAGINAS);
+cierto("la barra lista las diez páginas internas", PAGINAS.length === 10, PAGINAS);
 cierto("todas existen y cargan el script", PAGINAS.every((p) => fs.existsSync(path.join(RAIZ, p)) && fs.readFileSync(path.join(RAIZ, p), "utf8").includes('<script src="js/metropolitano-paginas.js" defer></script>')));
 const cargan = fs.readdirSync(RAIZ).filter((f) => f.endsWith(".html") && fs.readFileSync(path.join(RAIZ, f), "utf8").includes("js/metropolitano-paginas.js"));
 cierto("y ninguna página que la carga falta en la lista", cargan.every((f) => PAGINAS.includes(f)), cargan);
@@ -56,8 +56,8 @@ cierto("y ninguna página que la carga falta en la lista", cargan.every((f) => P
         };
       });
       const otras = PAGINAS.filter((q) => q !== pagina);
-      cierto(pagina + ": la barra arriba, a la vista, con las nueve; la de hoy marcada y sin enlace, las otras ocho enlazadas",
-        x.primero && x.visible && x.n === 9 && x.actual.length === 1 && x.actual[0][0] === "SPAN" && !x.actual[0][2]
+      cierto(pagina + ": la barra arriba, a la vista, con las diez; la de hoy marcada y sin enlace, las otras nueve enlazadas",
+        x.primero && x.visible && x.n === 10 && x.actual.length === 1 && x.actual[0][0] === "SPAN" && !x.actual[0][2]
           && JSON.stringify(x.enlaces) === JSON.stringify(otras) && x.fondoActual === "rgb(29, 19, 77)", x);
       await p.close();
     }

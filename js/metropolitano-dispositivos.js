@@ -2,7 +2,7 @@
  * organización del Metropolitano 2026, para administración.
  *
  * Cada celular es una cuenta con UNA tarea (metropolitano_dispositivos): la
- * guarda de dispositivos, la acreditación o el portón del parqueo. Aquí se
+ * guarda de dispositivos, la acreditación, el portón del parqueo o una cámara. Aquí se
  * agregan (la Edge Function metropolitano-dispositivos crea la cuenta), se
  * vinculan con un QR que dura 15 minutos, se les cambia la tarea, se apagan,
  * se desvinculan y se borran. Lo que se

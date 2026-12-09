@@ -8,7 +8,7 @@
    comprueba que digan lo mismo. Ver «El consentimiento queda guardado» en
    docs/decisiones/legal.md. */
 window.LegalVersion = Object.freeze({
-  PRIVACIDAD: "2026-11-24",
+  PRIVACIDAD: "2026-12-08",
   TERMINOS: "2026-11-06",
 });
 

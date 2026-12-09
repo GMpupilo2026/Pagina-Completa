@@ -517,8 +517,11 @@
      metropolitano-parqueo.html), que con la guarda son las páginas de los
      celulares de la organización: su cuenta es de rol 'arbitro' y sin esto
      se la mandaría al panel de arbitraje (ver «Los celulares de la
-     organización»). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html"]);
+     organización»). Lo mismo la cámara (metropolitano-camara.html, la página
+     del celular cámara) y la sala de control de las cámaras
+     (metropolitano-camaras.html, que también ve el equipo; ver «Las cámaras
+     del torneo»). */
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
