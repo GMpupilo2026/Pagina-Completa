@@ -38,7 +38,11 @@
  * Excel de solo esos, para cargarlos sin repetir a nadie— y quién está en
  * chess-results sin estar en la lista. La lista la lee la Edge Function
  * metropolitano-chess-results (chess-results no manda CORS); el cruce se hace
- * aquí, primero por el ID FIDE y si no por el nombre.
+ * aquí, primero por el ID FIDE y si no por el nombre. Al final, una lista
+ * aparte con los de chess-results que no están en nuestro sistema, de todos
+ * los torneos juntos y con su Excel (pedido del dueño, 9/12/2026): los que no
+ * aparecen entre los inscritos, y aparte los que sí están pero inscritos en
+ * otro torneo.
  *
  * Ver «La lista para el pareo», «El enlace sin cuenta de la lista para el
  * pareo» y «La lista para el pareo, contra chess-results» en
@@ -123,6 +127,96 @@
     pasada((x, j) => { const pj = palabras(j.nombre).join(" "); return nombresDe(x).some((p) => p.join(" ") === pj); });
     pasada((x, j) => { const pj = palabras(j.nombre); return nombresDe(x).some((p) => contiene(p, pj) || contiene(pj, p)); });
     return { enCr, sobran: lect.jugadores.filter((_, i) => libres.has(i)), total: lect.jugadores.length };
+  }
+
+  /* Los de chess-results que no están en la lista de su torneo, de todos los
+     torneos juntos. A cada uno se le busca en TODOS los inscritos (mismas tres
+     pruebas que el cruce): si aparece, está inscrito en otro torneo; si no, no
+     está en nuestro sistema. null si no se pudo leer ningún torneo. */
+  function noInscritos() {
+    const filasCr = [];
+    let leidos = 0;
+    Object.keys(R.TORNEOS).forEach((t) => {
+      const c = cruce(t);
+      if (!c) return;
+      leidos++;
+      c.sobran.forEach((j) => {
+        const pj = palabras(j.nombre), pjt = pj.join(" ");
+        const unico = (prueba) => { const h = filas.filter((x) => prueba(x)); return h.length === 1 ? h[0] : null; };
+        const x = (j.fideId && unico((x) => idFide(x) === j.fideId))
+          || unico((x) => nombresDe(x).some((p) => p.join(" ") === pjt))
+          || unico((x) => nombresDe(x).some((p) => contiene(p, pj) || contiene(pj, p)));
+        filasCr.push({ t: t, j: j, x: x || null });
+      });
+    });
+    if (!leidos) return null;
+    const orden = Object.keys(R.TORNEOS);
+    return filasCr.sort((a, b) => (a.x ? 1 : 0) - (b.x ? 1 : 0) || orden.indexOf(a.t) - orden.indexOf(b.t) || a.j.no - b.j.no);
+  }
+
+  const enSistema = (f) => f.x
+    ? "Inscrito en " + (f.x.torneos || []).map((u) => (R.TORNEOS[u] ? R.TORNEOS[u].nombre : u)).join(" y ") + " (" + codigo(f.x) + ")"
+    : "No está";
+
+  function bajarNoInscritos() {
+    const l = noInscritos() || [];
+    window.TablaExcel.bajar("Metropolitano 2026 - en chess-results y no en el sistema.xlsx", [{ nombre: "No inscritos",
+      filas: [["Torneo", "No.", "Nombre", "ID FIDE", "Fed", "Elo FIDE", "Título", "En nuestro sistema"],
+        ...l.map((f) => [R.TORNEOS[f.t].nombre, f.j.no, f.j.nombre, f.j.fideId || "", f.j.fed || "", f.j.elo || "", f.j.titulo || "", enSistema(f)])] }]);
+    $("estado").textContent = "Se bajó la lista de los que están en chess-results y no en el sistema: " + l.length + (l.length === 1 ? " fila." : " filas.");
+  }
+
+  // La lista aparte, al final de la página.
+  function pintarNoInscritos() {
+    let sec = $("cr-sobran");
+    const l = noInscritos();
+    if (!l) { if (sec) sec.remove(); return; }
+    if (!sec) {
+      sec = document.createElement("section"); sec.id = "cr-sobran"; sec.setAttribute("aria-labelledby", "cr-sobran-titulo");
+      sec.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mt-4";
+      $("torneos").after(sec);
+    }
+    sec.textContent = "";
+    const cab = document.createElement("div"); cab.className = "flex flex-wrap items-center justify-between gap-3";
+    const izq = document.createElement("div"); izq.className = "flex-1 min-w-[16rem]";
+    const h = document.createElement("h2"); h.id = "cr-sobran-titulo"; h.className = "font-serif text-2xl font-bold text-brand-800 dark:text-white";
+    h.textContent = "En chess-results pero no en nuestro sistema";
+    const fuera = l.filter((f) => !f.x).length, otro = l.length - fuera;
+    const p = document.createElement("p"); p.id = "cr-sobran-cuenta"; p.className = "text-sm text-brand-600 dark:text-brand-300";
+    p.textContent = !l.length ? "Todos los que están en chess-results están en la lista de su torneo."
+      : (fuera === 1 ? "1 no está" : fuera + " no están") + " entre los inscritos (con la inscripción activa y el pago no rechazado)" +
+        (otro ? " · " + otro + (otro === 1 ? " está inscrito en otro torneo" : " están inscritos en otro torneo") : "") + ".";
+    izq.append(h, p);
+    cab.append(izq);
+    if (l.length) {
+      const b = document.createElement("button"); b.type = "button"; b.id = "cr-sobran-bajar"; b.className = claseBoton2;
+      const ico = document.createElement("span"); ico.setAttribute("aria-hidden", "true"); ico.textContent = "⬇️ ";
+      b.append(ico, "Bajar esta lista en Excel");
+      b.addEventListener("click", bajarNoInscritos);
+      cab.append(b);
+    }
+    sec.append(cab);
+    if (!l.length) return;
+    const envoltura = document.createElement("div"); envoltura.className = "overflow-x-auto mt-3";
+    const tabla = document.createElement("table"); tabla.className = "w-full text-sm text-left";
+    const cap = document.createElement("caption"); cap.className = "sr-only"; cap.textContent = "Jugadores en chess-results que no están en la lista de su torneo"; tabla.append(cap);
+    const thead = document.createElement("thead"), trh = document.createElement("tr"); trh.className = "border-b border-brand-200 dark:border-brand-700";
+    ["Torneo", "N.º", "Nombre", "ID FIDE", "Fed", "Elo FIDE", "Título", "En nuestro sistema"].forEach((c) => celda(trh, c, "font-semibold whitespace-nowrap", true));
+    thead.append(trh); tabla.append(thead);
+    const tbody = document.createElement("tbody");
+    l.forEach((f) => {
+      const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800";
+      celda(tr, R.TORNEOS[f.t].nombre, "whitespace-nowrap");
+      celda(tr, String(f.j.no), "whitespace-nowrap");
+      celda(tr, f.j.nombre, "");
+      celda(tr, f.j.fideId || "", "whitespace-nowrap");
+      celda(tr, f.j.fed || "", "whitespace-nowrap");
+      celda(tr, f.j.elo ? String(f.j.elo) : "", "whitespace-nowrap");
+      celda(tr, f.j.titulo || "", "whitespace-nowrap");
+      celda(tr, enSistema(f), f.x ? "" : "font-semibold whitespace-nowrap");
+      tbody.append(tr);
+    });
+    tabla.append(tbody); envoltura.append(tabla); sec.append(envoltura);
   }
 
   function pintarCr() {
@@ -234,6 +328,7 @@
     $("fca").textContent = fcaEstado;
     cajaCr(); pintarCr();
     const caja = $("torneos"); caja.textContent = "";
+    pintarNoInscritos();
     Object.keys(R.TORNEOS).forEach((t) => {
       const T = R.TORNEOS[t], l = jugadoresDe(t), pendientes = l.filter((x) => x.pago_al_dia !== true).length;
       const sinCarne = l.filter((x) => !(fca[idFide(x)] || {}).carnet).length;
@@ -309,7 +404,7 @@
         const sum2 = document.createElement("summary"); sum2.className = "cursor-pointer text-sm font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
         sum2.textContent = "Ver quién está en chess-results y no en la lista (" + c.sobran.length + ")";
         const nota = document.createElement("p"); nota.className = "text-xs text-brand-500 dark:text-brand-300 mt-1";
-        nota.textContent = "Puede ser alguien sin inscripción activa, con el pago rechazado, cargado en el torneo que no es, o con el nombre escrito distinto y sin ID FIDE.";
+        nota.textContent = "Puede ser alguien sin inscripción activa, con el pago rechazado, cargado en el torneo que no es, o con el nombre escrito distinto y sin ID FIDE. Están también, con todos los torneos juntos, en «En chess-results pero no en nuestro sistema», al final de la página.";
         const ul = document.createElement("ul"); ul.className = "text-sm mt-1 list-disc pl-5";
         c.sobran.forEach((j) => { const li = document.createElement("li"); li.textContent = "n.º " + j.no + " · " + j.nombre + (j.fideId ? " · ID FIDE " + j.fideId : "") + (j.fed ? " · " + j.fed : ""); ul.append(li); });
         det2.append(sum2, nota, ul); sec.append(det2);

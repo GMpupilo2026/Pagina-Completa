@@ -2591,6 +2591,14 @@ chess-results para que sea más fácil la actualización».
   inicial o «Falta»; y **«Bajar solo los que faltan»**, el mismo Excel con
   solo esos, para importarlos en Swiss-Manager sin repetir a nadie (sale solo
   si ya hay alguien cargado y falta alguno; si no, es el Excel completo).
+- **La lista aparte «En chess-results pero no en nuestro sistema»** (pedido
+  del dueño, el mismo 9/12), al final de la página: los que «sobran» en cada
+  torneo, de los cuatro juntos, con su Excel («No inscritos»). A cada uno se
+  le busca en TODOS los inscritos con las mismas tres pruebas del cruce: si
+  aparece, dice en qué torneo está inscrito y su código (lo cargaron en el
+  torneo que no es); si no, «No está», y esos van primero. «Nuestro sistema»
+  son los de la lista para el pareo: inscripción activa y pago no rechazado.
+  El 9/12 eran 27, todos sin inscripción (5 del A, 8 del B, 14 del U14).
 - Si la función o un torneo no contestan, la página lo dice y los enlaces y
   los Excel siguen. «Volver a revisar chess-results» pide otra vez.
 - Verificadores: `verificar-metropolitano-pareo.js` (la página, con un doble
