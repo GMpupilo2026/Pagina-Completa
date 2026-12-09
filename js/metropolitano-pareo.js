@@ -32,8 +32,17 @@
  * sin sesión. En la página con cuenta, administración enciende, copia, cambia
  * o apaga ese enlace; el resto del equipo solo ve si está encendido.
  *
- * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
- * pareo» en docs/decisiones/cuentas-y-formularios.md.
+ * Cada torneo lleva el enlace a su página de chess-results y la comparación
+ * con su lista inicial de ahí (pedido del dueño, 9/12/2026): quién ya está
+ * cargado en Swiss-Manager (con su número inicial), quién falta —con un
+ * Excel de solo esos, para cargarlos sin repetir a nadie— y quién está en
+ * chess-results sin estar en la lista. La lista la lee la Edge Function
+ * metropolitano-chess-results (chess-results no manda CORS); el cruce se hace
+ * aquí, primero por el ID FIDE y si no por el nombre.
+ *
+ * Ver «La lista para el pareo», «El enlace sin cuenta de la lista para el
+ * pareo» y «La lista para el pareo, contra chess-results» en
+ * docs/decisiones/cuentas-y-formularios.md.
  */
 (function () {
   "use strict";
@@ -51,6 +60,95 @@
   let filas = [];          // los jugadores que da la base
   let fca = {};            // ID FIDE → { carnet, elo, k } de la lista de la FCA
   let fcaEstado = "";      // lo que se dice de la lista de la FCA
+  let cr = { estado: "cargando", torneos: {}, al: null, error: "" };   // las listas iniciales de chess-results, por tnr
+
+  const URL_CR = (tnr) => "https://chess-results.com/tnr" + tnr + ".aspx?lan=2";
+
+  /* ----- chess-results ----- */
+  async function cargarChessResults() {
+    cr = { estado: "cargando", torneos: {}, al: null, error: "" };
+    pintarCr();
+    const tnrs = Object.keys(R.TORNEOS).map((t) => R.TORNEOS[t].chessResults).filter(Boolean);
+    let r;
+    try {
+      if (ENLACE) {
+        const clave = window.SUPABASE_ANON_KEY;
+        const res = await fetch(window.SUPABASE_URL + "/functions/v1/metropolitano-chess-results", {
+          method: "POST",
+          headers: { apikey: clave, Authorization: "Bearer " + clave, "Content-Type": "application/json" },
+          body: JSON.stringify({ tnrs: tnrs, token: token() }),
+        });
+        r = await res.json().catch(() => null);
+        if (!res.ok && !(r && r.error)) throw new Error("La función respondió " + res.status);
+      } else {
+        const { data, error } = await window.sb.functions.invoke("metropolitano-chess-results", { body: { tnrs: tnrs } });
+        if (error) {
+          let msg = error.message;
+          try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) { /* el mensaje genérico */ }
+          throw new Error(msg);
+        }
+        r = data;
+      }
+      if (!r || r.ok !== true) throw new Error((r && r.error) || "sin respuesta");
+      cr = { estado: "ok", torneos: r.torneos || {}, al: new Date(), error: "" };
+    } catch (e) {
+      cr = { estado: "error", torneos: {}, al: null, error: e.message || String(e) };
+    }
+  }
+
+  // «Zúñiga Arias, Yariela Sofía» → ["arias","sofia","yariela","zuniga"]: el orden y la coma no cuentan.
+  const palabras = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9ñ]+/g, " ").trim().split(" ").filter((w) => w.length > 1).sort();
+  const nombresDe = (x) => [x.nombre_fide, x.apellidos + ", " + x.nombre].filter(Boolean).map(palabras).filter((p) => p.length);
+  const contiene = (grande, chico) => chico.length >= 2 && chico.every((w) => grande.includes(w));
+
+  /* El cruce de un torneo: cada inscrito con su fila de chess-results (por el
+     ID FIDE; si no, el mismo nombre; si no, un nombre que contenga al otro y
+     sea el único así) y los de chess-results que nadie reclamó. Con todos los
+     inscritos del torneo, no solo los de la casilla: alguien con el pago sin
+     verificar ya cargado no «sobra» en chess-results. */
+  function cruce(t) {
+    const lect = cr.estado === "ok" ? cr.torneos[String(R.TORNEOS[t].chessResults)] : null;
+    if (!lect || !lect.ok) return null;
+    const libres = new Set(lect.jugadores.map((_, i) => i));
+    const enCr = new Map();          // numero del inscrito → jugador de chess-results
+    const todos = filas.filter((x) => (x.torneos || []).includes(t));
+    const tomar = (x, i) => { enCr.set(x.numero, lect.jugadores[i]); libres.delete(i); };
+    const pasada = (prueba) => todos.forEach((x) => {
+      if (enCr.has(x.numero)) return;
+      const hallados = [...libres].filter((i) => prueba(x, lect.jugadores[i]));
+      if (hallados.length === 1) tomar(x, hallados[0]);
+    });
+    pasada((x, j) => !!idFide(x) && j.fideId === idFide(x));
+    pasada((x, j) => { const pj = palabras(j.nombre).join(" "); return nombresDe(x).some((p) => p.join(" ") === pj); });
+    pasada((x, j) => { const pj = palabras(j.nombre); return nombresDe(x).some((p) => contiene(p, pj) || contiene(pj, p)); });
+    return { enCr, sobran: lect.jugadores.filter((_, i) => libres.has(i)), total: lect.jugadores.length };
+  }
+
+  function pintarCr() {
+    const caja = $("cr-estado");
+    if (!caja) return;
+    const boton = $("cr-revisar");
+    boton.disabled = cr.estado === "cargando";
+    caja.textContent = cr.estado === "cargando" ? "Revisando quién ya está en chess-results…"
+      : cr.estado === "error" ? "No se pudo revisar chess-results: " + cr.error + ". Vuelve a intentarlo en un rato."
+      : "Chess-results revisado a las " + window.HoraCR.hora(cr.al).replace(/\.$/, "") + ". Quien se cargue en Swiss-Manager aparece al volver a revisar.";
+  }
+
+  function cajaCr() {
+    if ($("cr-caja")) return;
+    const sec = document.createElement("div");
+    sec.id = "cr-caja";
+    sec.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4 mb-4 flex flex-wrap items-center justify-between gap-3";
+    const p = document.createElement("p"); p.id = "cr-estado"; p.className = "text-sm text-brand-700 dark:text-brand-200";
+    p.setAttribute("role", "status"); p.setAttribute("aria-live", "polite");
+    const b = document.createElement("button"); b.type = "button"; b.id = "cr-revisar";
+    b.className = "border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-800 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    b.textContent = "Volver a revisar chess-results";
+    b.addEventListener("click", async () => { await cargarChessResults(); pintar(); });
+    sec.append(p, b);
+    $("torneos").before(sec);
+  }
 
   // Sin sesión: un profe que abre el enlace en su navegador no manda su identidad.
   async function pedirSinCuenta(fn, args) {
@@ -119,17 +217,22 @@
       x.nacimiento_anio || "", n.elo || "", idFide(x) || "", x.elo || "", x.titulo || "", n.k || ""];
   }
 
-  function bajar(t) {
-    const l = jugadoresDe(t);
-    window.TablaExcel.bajar("Metropolitano 2026 - " + R.TORNEOS[t].nombre + " - inscritos para Swiss-Manager.xlsx",
+  // soloFaltan: solo los que todavía no están en chess-results, para cargarlos sin repetir a nadie.
+  function bajar(t, soloFaltan) {
+    let l = jugadoresDe(t);
+    if (soloFaltan) { const c = cruce(t); if (!c) return; l = l.filter((x) => !c.enCr.has(x.numero)); }
+    window.TablaExcel.bajar("Metropolitano 2026 - " + R.TORNEOS[t].nombre + " - " + (soloFaltan ? "faltan en chess-results" : "inscritos") + " para Swiss-Manager.xlsx",
       [{ nombre: "EloCR", filas: [COLUMNAS, ...l.map(filaHoja)] }]);
-    $("estado").textContent = "Se bajó el Excel de " + R.TORNEOS[t].nombre + " con " + l.length + (l.length === 1 ? " jugador." : " jugadores.");
+    $("estado").textContent = "Se bajó el Excel de " + R.TORNEOS[t].nombre + (soloFaltan ? " con los que faltan en chess-results: " : " con ") + l.length + (l.length === 1 ? " jugador." : " jugadores.");
   }
+
+  const claseBoton2 = "border border-brand-300 dark:border-brand-600 font-semibold px-4 py-2.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
 
   const celda = (tr, texto, clase, th) => { const c = document.createElement(th ? "th" : "td"); c.className = "px-2 py-1.5 " + (clase || ""); c.textContent = texto; if (th) c.scope = "col"; tr.append(c); return c; };
 
   function pintar() {
     $("fca").textContent = fcaEstado;
+    cajaCr(); pintarCr();
     const caja = $("torneos"); caja.textContent = "";
     Object.keys(R.TORNEOS).forEach((t) => {
       const T = R.TORNEOS[t], l = jugadoresDe(t), pendientes = l.filter((x) => x.pago_al_dia !== true).length;
@@ -139,17 +242,45 @@
       sec.className = "bg-white dark:bg-brand-900 rounded-2xl shadow-md p-4";
       sec.setAttribute("aria-labelledby", "t-" + t);
       const cab = document.createElement("div"); cab.className = "flex flex-wrap items-center justify-between gap-3";
-      const izq = document.createElement("div");
+      const izq = document.createElement("div"); izq.className = "flex-1 min-w-[16rem]";
       const h = document.createElement("h2"); h.id = "t-" + t; h.className = "font-serif text-2xl font-bold text-brand-800 dark:text-white"; h.textContent = T.nombre;
       const p = document.createElement("p"); p.className = "text-sm text-brand-600 dark:text-brand-300";
       p.textContent = l.length + (l.length === 1 ? " jugador" : " jugadores") + (pendientes ? " · " + pendientes + " con el pago sin verificar" : "") + (l.length && sinCarne ? " · " + sinCarne + " sin carné de la FCA" : "") + (l.length && sinNacional ? " · " + sinNacional + " sin Elo nacional" : "");
-      izq.append(h, p);
+      const c = cruce(t);
+      const enlace = document.createElement("a");
+      enlace.href = URL_CR(T.chessResults); enlace.target = "_blank"; enlace.rel = "noopener";
+      enlace.className = "inline-block mt-1 text-sm font-semibold underline underline-offset-2 text-brand-700 dark:text-accent-400 hover:no-underline rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+      enlace.dataset.chessResults = t;
+      enlace.append("Ver " + T.nombre + " en chess-results");
+      const sr = document.createElement("span"); sr.className = "sr-only"; sr.textContent = " (se abre en otra pestaña)";
+      const flecha = document.createElement("span"); flecha.setAttribute("aria-hidden", "true"); flecha.textContent = " ↗";
+      enlace.append(sr, flecha);
+      const pc = document.createElement("p"); pc.className = "text-sm text-brand-700 dark:text-brand-200"; pc.dataset.cruce = t;
+      if (c) {
+        const faltan = l.filter((x) => !c.enCr.has(x.numero)).length;
+        pc.textContent = "En chess-results: " + c.total + (c.total === 1 ? " cargado" : " cargados") + " · " +
+          (faltan ? (faltan === 1 ? "falta 1 de esta lista" : "faltan " + faltan + " de esta lista") : "no falta nadie de esta lista") +
+          (c.sobran.length ? " · " + c.sobran.length + (c.sobran.length === 1 ? " está en chess-results y no en la lista" : " están en chess-results y no en la lista") : "");
+      } else if (cr.estado === "ok") {
+        const lect = cr.torneos[String(T.chessResults)];
+        pc.textContent = "No se pudo leer este torneo en chess-results" + (lect && lect.error ? ": " + lect.error : "") + ".";
+      }
+      izq.append(h, p, enlace, pc);
       const b = document.createElement("button"); b.type = "button"; b.dataset.bajar = t; b.disabled = !l.length;
       b.className = "bg-brand-800 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-4 py-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
       const ico = document.createElement("span"); ico.setAttribute("aria-hidden", "true"); ico.textContent = "⬇️ ";
       b.append(ico, "Bajar el Excel de " + T.nombre);
       b.addEventListener("click", () => bajar(t));
-      cab.append(izq, b);
+      const botones = document.createElement("div"); botones.className = "flex flex-col gap-2";
+      botones.append(b);
+      const faltanL = c ? l.filter((x) => !c.enCr.has(x.numero)) : [];
+      if (faltanL.length && faltanL.length < l.length) {
+        const bf = document.createElement("button"); bf.type = "button"; bf.dataset.bajarFaltan = t; bf.className = claseBoton2;
+        bf.textContent = "Bajar solo los que faltan en chess-results (" + faltanL.length + ")";
+        bf.addEventListener("click", () => bajar(t, true));
+        botones.append(bf);
+      }
+      cab.append(izq, botones);
       sec.append(cab);
       if (l.length) {
         const det = document.createElement("details"); det.className = "mt-3";
@@ -159,17 +290,29 @@
         const tabla = document.createElement("table"); tabla.className = "w-full text-sm text-left";
         const cap = document.createElement("caption"); cap.className = "sr-only"; cap.textContent = "Inscritos en " + T.nombre; tabla.append(cap);
         const thead = document.createElement("thead"), trh = document.createElement("tr"); trh.className = "border-b border-brand-200 dark:border-brand-700";
-        ["Carné", "Nombre", "Sexo", "Fed", "Club o delegación", "Año", "Elo nac.", "ID FIDE", "Elo FIDE", "Título", "K", "Código", "Pago"].forEach((c) => celda(trh, c, "font-semibold whitespace-nowrap", true));
+        // «En chess-results» va primero: es lo que se mira para poner al día Swiss-Manager, y a la derecha quedaba cortado.
+        (c ? ["En chess-results"] : []).concat(["Carné", "Nombre", "Sexo", "Fed", "Club o delegación", "Año", "Elo nac.", "ID FIDE", "Elo FIDE", "Título", "K", "Código", "Pago"]).forEach((c) => celda(trh, c, "font-semibold whitespace-nowrap", true));
         thead.append(trh); tabla.append(thead);
         const tbody = document.createElement("tbody");
         l.forEach((x) => {
           const tr = document.createElement("tr"); tr.className = "border-b border-brand-100 dark:border-brand-800";
+          if (c) { const j = c.enCr.get(x.numero); celda(tr, j ? "Sí, n.º " + j.no : "Falta", "whitespace-nowrap " + (j ? "" : "font-semibold")); }
           filaHoja(x).forEach((v, j) => { if (j !== 4) celda(tr, String(v && v.texto !== undefined ? v.texto : v), j === 1 || j === 5 ? "" : "whitespace-nowrap"); });
           celda(tr, codigo(x), "whitespace-nowrap");
           celda(tr, x.pago_al_dia === true ? "Al día" : "Sin verificar", "whitespace-nowrap " + (x.pago_al_dia === true ? "" : "font-semibold"));
           tbody.append(tr);
         });
         tabla.append(tbody); envoltura.append(tabla); det.append(sum, envoltura); sec.append(det);
+      }
+      if (c && c.sobran.length) {
+        const det2 = document.createElement("details"); det2.className = "mt-2"; det2.dataset.sobran = t;
+        const sum2 = document.createElement("summary"); sum2.className = "cursor-pointer text-sm font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+        sum2.textContent = "Ver quién está en chess-results y no en la lista (" + c.sobran.length + ")";
+        const nota = document.createElement("p"); nota.className = "text-xs text-brand-500 dark:text-brand-300 mt-1";
+        nota.textContent = "Puede ser alguien sin inscripción activa, con el pago rechazado, cargado en el torneo que no es, o con el nombre escrito distinto y sin ID FIDE.";
+        const ul = document.createElement("ul"); ul.className = "text-sm mt-1 list-disc pl-5";
+        c.sobran.forEach((j) => { const li = document.createElement("li"); li.textContent = "n.º " + j.no + " · " + j.nombre + (j.fideId ? " · ID FIDE " + j.fideId : "") + (j.fed ? " · " + j.fed : ""); ul.append(li); });
+        det2.append(sum2, nota, ul); sec.append(det2);
       }
       caja.append(sec);
     });
@@ -238,7 +381,7 @@
     if (res !== "ok") return;
     pintar();
     if (!ENLACE) { prepararEnlace(); pintarEnlace(); }
-    await cargarFca();
+    await Promise.all([cargarFca(), cargarChessResults()]);
     pintar();
   }
   iniciar();

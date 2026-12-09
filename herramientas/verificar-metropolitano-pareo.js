@@ -22,7 +22,13 @@
  *     malo o sin token, el aviso de que no sirve y nada de la lista;
  *   - la caja «Enlace sin cuenta»: administración enciende y copia, cambia
  *     (con confirmación) y apaga; el resto del equipo solo ve si está
- *     encendido, sin los botones.
+ *     encendido, sin los botones;
+ *   - chess-results (con un doble de la Edge Function
+ *     metropolitano-chess-results): el enlace de cada torneo; quién ya está
+ *     cargado (por el ID FIDE o por el nombre, sin tildes ni orden), quién
+ *     falta y quién está allá sin estar en la lista; el Excel de solo los que
+ *     faltan; si la función no contesta, la página lo dice y lo demás sigue;
+ *     con el enlace sin cuenta, el pedido lleva el token.
  *
  * Ver «La lista para el pareo» y «El enlace sin cuenta de la lista para el
  * pareo» en docs/decisiones/cuentas-y-formularios.md.
@@ -46,6 +52,16 @@ const FILAS = [
   fila({ numero: 4, nombre: "Juan", apellidos: "Arias", fide_id: "6544126", elo_estandar: 1700, torneos: ["B"], federacion: "GUA", origen: "fuera" }),
 ];
 const FCA = { "6500170": { activo: true, carnet: "0001", elo: 2100, k: 10 }, "6500374": { activo: false, carnet: "0003", elo: 1750, k: 20 } };
+// Lo que «tiene» chess-results: el B con Juan (por su ID FIDE) y alguien que no está en la lista;
+// el A con Ana escrita como allá (con tilde, otro orden de mayúsculas, sin ID FIDE).
+const CR = {
+  1559854: { ok: true, nombre: "Metropolitano A", jugadores: [{ no: 1, nombre: "MORA SOLÍS, Ana", fideId: "", fed: "CRC", elo: 2010, titulo: "WFM" }] },
+  1559860: { ok: true, nombre: "Metropolitano B", jugadores: [
+    { no: 1, nombre: "Arias Perez, J. C.", fideId: "6544126", fed: "GUA", elo: 1700, titulo: "" },
+    { no: 2, nombre: "Quesada, <i>Pepe</i>", fideId: "", fed: "CRC", elo: null, titulo: "" }] },
+  1559863: { ok: true, nombre: "Metropolitano U14", jugadores: [] },
+  1559867: { ok: false, error: "chess-results respondió 503" },
+};
 const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birthday", "Rtg_Nat", "Fide_No", "Rtg_Int", "Title", "K"];
 
 (async () => {
@@ -53,6 +69,16 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
   try {
     const ctx = await nav.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
     const json = (r, cuerpo, status) => r.fulfill({ status: status || 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(cuerpo) });
+    // La función de chess-results, para todas las páginas que no ponen la suya.
+    let pedidosCr = [];
+    const dobleCr = (r) => {
+      if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" });
+      const cuerpo = JSON.parse(r.request().postData() || "{}");
+      pedidosCr.push({ cuerpo, auth: r.request().headers()["authorization"] || "" });
+      const torneos = {}; (cuerpo.tnrs || []).forEach((t) => { torneos[t] = CR[t] || { ok: false, error: "?" }; });
+      json(r, { ok: true, torneos });
+    };
+    await ctx.route("**/functions/v1/metropolitano-chess-results", dobleCr);
 
     /* ----- 1. Sin permiso ----- */
     console.log("   Sin permiso");
@@ -117,8 +143,52 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     await p.click('[data-bajar="B"]');
     const b2 = await p.evaluate(() => window.__bajados[0].hojas[0].filas.slice(1).map((f) => f[1]));
     igual("y su Excel deja fuera al del pago sin verificar", b2, ["Arias, Juan"]);
+
+    /* chess-results */
+    console.log("   Contra chess-results");
+    await p.uncheck("#solo-al-dia");
+    await p.waitForFunction(() => /revisado a las/.test((document.getElementById("cr-estado") || {}).textContent || ""), null, { timeout: 15000 });
+    cierto("dice a qué hora se revisó, sin doble punto", /revisado a las \d{1,2}:\d{2}\s?[ap]\.\s?m\. Quien/.test(await p.textContent("#cr-estado")), await p.textContent("#cr-estado"));
+    igual("a la función se le piden los cuatro torneos, por su número", (pedidosCr[0] && pedidosCr[0].cuerpo.tnrs) || null, [1559854, 1559860, 1559863, 1559867]);
+    const hrefs = await p.$$eval("[data-chess-results]", (as) => as.map((a) => a.dataset.chessResults + " " + a.href + " " + a.target));
+    igual("el enlace de cada torneo a su página de chess-results, en otra pestaña", hrefs,
+      ["A 1559854", "B 1559860", "U14 1559863", "BLITZ 1559867"].map((x) => { const [t, n] = x.split(" "); return t + " https://chess-results.com/tnr" + n + ".aspx?lan=2 _blank"; }));
+    const cruce = (t) => p.textContent(`[data-cruce="${t}"]`);
+    igual("el A: Ana está, aunque allá su nombre lleve tilde y mayúsculas", await cruce("A"), "En chess-results: 1 cargado · no falta nadie de esta lista");
+    igual("el B: Juan está por su ID FIDE (con otro nombre), falta Luis, y sobra uno", await cruce("B"), "En chess-results: 2 cargados · falta 1 de esta lista · 1 está en chess-results y no en la lista");
+    igual("el U14: nadie cargado todavía", await cruce("U14"), "En chess-results: 0 cargados · falta 1 de esta lista");
+    cierto("el Blitz: chess-results no contestó y lo dice", /No se pudo leer este torneo en chess-results: chess-results respondió 503/.test(await cruce("BLITZ")), await cruce("BLITZ"));
+    const colCr = await p.locator("section", { has: p.locator("#t-B") }).locator("tbody tr").evaluateAll((trs) => trs.map((tr) => tr.cells[2].textContent + ": " + tr.cells[0].textContent));
+    igual("en la tabla del B, la columna «Chess-results» con el número inicial o «Falta»", colCr, ["Arias, Juan: Sí, n.º 1", "Rojas <b>Vega</b>, Luis: Falta"]);
+    igual("«Bajar solo los que faltan» solo donde ya hay cargados y falta alguien", await p.$$eval("[data-bajar-faltan]", (bs) => bs.map((b) => b.dataset.bajarFaltan + ": " + b.textContent)), ["B: Bajar solo los que faltan en chess-results (1)"]);
+    await p.evaluate(() => { window.__bajados = []; });
+    await p.click('[data-bajar-faltan="B"]');
+    const bf = await p.evaluate(() => window.__bajados[0]);
+    igual("y su Excel trae solo a Luis, con el nombre que lo dice", [bf.nombre, bf.hojas[0].filas.slice(1).map((f) => f[1])], ["Metropolitano 2026 - Metropolitano B - faltan en chess-results para Swiss-Manager.xlsx", ["Rojas <b>Vega</b>, Luis"]]);
+    const sobran = p.locator('[data-sobran="B"]');
+    await sobran.locator("summary").click();
+    cierto("quién está en chess-results y no en la lista, como texto", /n\.º 2 · Quesada, <i>Pepe<\/i>/.test(await sobran.textContent()) && (await sobran.locator("i").count()) === 0, await sobran.textContent());
+    const antes = pedidosCr.length;
+    await p.click("#cr-revisar");
+    await p.waitForFunction((n) => /revisado a las/.test(document.getElementById("cr-estado").textContent), antes);
+    cierto("«Volver a revisar chess-results» la pide otra vez", pedidosCr.length === antes + 1);
     igual("sin errores en la página", pErr, []);
     await p.close();
+
+    /* ----- 2b. La función de chess-results no contesta ----- */
+    const f = await ctx.newPage();
+    const fErr = []; f.on("pageerror", (x) => fErr.push(x.message));
+    await f.route("**/rest/v1/**", (r) => json(r, []));
+    await f.route("**/rest/v1/rpc/metropolitano_pareo_lista", (r) => json(r, FILAS));
+    await f.route("**/functions/v1/licencia-fca", (r) => json(r, { ok: true, fecha: null, licencias: {} }));
+    await f.route("**/functions/v1/metropolitano-chess-results", (r) => r.request().method() === "OPTIONS"
+      ? r.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, body: "ok" })
+      : json(r, { ok: false, error: "Solo administración y el equipo organizador del Metropolitano." }, 403));
+    await f.goto(BASE + "/metropolitano-pareo.html");
+    await f.waitForFunction(() => /No se pudo revisar chess-results/.test((document.getElementById("cr-estado") || {}).textContent || ""), null, { timeout: 15000 });
+    cierto("sin chess-results, lo dice con el motivo, y los enlaces y los Excel siguen", /equipo organizador/.test(await f.textContent("#cr-estado")) && (await f.locator("[data-chess-results]").count()) === 4 && (await f.locator("[data-bajar]").count()) === 4 && (await f.locator("[data-bajar-faltan]").count()) === 0);
+    igual("sin errores sin chess-results", fErr, []);
+    await f.close();
 
     /* ----- 3. La FCA no contesta ----- */
     console.log("   La FCA no contesta");
@@ -142,6 +212,8 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     console.log("   El enlace sin cuenta");
     const TOKEN = "ab".repeat(32);
     const sinCuenta = await nav.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+    await sinCuenta.route("**/functions/v1/metropolitano-chess-results", dobleCr);
+    pedidosCr = [];
     const e = await sinCuenta.newPage();
     const eErr = []; e.on("pageerror", (x) => eErr.push(x.message));
     let pidioLista = false, pedidoEnlace = null;
@@ -163,6 +235,8 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
     await e.evaluate(() => { window.__bajados = []; window.TablaExcel.bajar = (nombre, hojas) => window.__bajados.push({ nombre, hojas }); });
     await e.click('[data-bajar="A"]');
     igual("y el Excel sale igual", await e.evaluate(() => window.__bajados[0].hojas[0].filas[1][1]), "Mora Solis, Ana");
+    await e.waitForFunction(() => /revisado a las/.test((document.getElementById("cr-estado") || {}).textContent || ""), null, { timeout: 15000 });
+    cierto("con el enlace, chess-results se pide con la clave pública y el token", pedidosCr.length >= 1 && pedidosCr[0].cuerpo.token === TOKEN && /^Bearer eyJ/.test(pedidosCr[0].auth), pedidosCr[0] && pedidosCr[0].cuerpo);
     for (const malo of ["#t=" + "cd".repeat(32), "", "#t=corto"]) {
       const g = await sinCuenta.newPage();
       await g.route("**/rest/v1/**", (r) => json(r, []));
@@ -226,6 +300,7 @@ const COLUMNAS = ["ID_No", "Name", "Sex", "Fed", "Clubnumber", "ClubName", "Birt
 
     /* ----- 6. Celular ----- */
     const m = await nav.newContext({ viewport: { width: 375, height: 812 }, serviceWorkers: "block" });
+    await m.route("**/functions/v1/metropolitano-chess-results", dobleCr);
     const c = await m.newPage();
     await c.route("**/rest/v1/**", (r) => json(r, []));
     await c.route("**/rest/v1/rpc/metropolitano_pareo_lista", (r) => json(r, FILAS));
