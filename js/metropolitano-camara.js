@@ -50,6 +50,27 @@
     $("detener").classList.toggle("hidden", !enVivo);
   }
 
+  // El video sale con la forma de la pantalla: con el celular parado, vertical
+  // (y el público lo ve angosto, con franjas negras). Pantalla completa y la
+  // orientación fijada de lado lo dejan horizontal aunque la rotación
+  // automática esté apagada. Chrome solo deja fijarla en pantalla completa y
+  // después de un toque; si no se puede (iPhone), queda el aviso.
+  const PUEDE_FIJAR = !!(screen.orientation && screen.orientation.lock && document.documentElement.requestFullscreen);
+  async function fijarDeLado() {
+    if (!PUEDE_FIJAR) return;
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      await screen.orientation.lock("landscape");
+    } catch (e) { /* el aviso de «vertical» sigue diciendo qué hacer */ }
+  }
+
+  function revisarForma() {
+    const v = $("vista");
+    const vertical = !!video && v.videoHeight > v.videoWidth;
+    $("vertical").classList.toggle("hidden", !vertical);
+    $("acostar").classList.toggle("hidden", !(PUEDE_FIJAR && video && (vertical || !document.fullscreenElement)));
+  }
+
   function capturar() {
     return navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -61,6 +82,7 @@
     const v = $("vista");
     v.srcObject = video ? new MediaStream([video]) : null;
     v.classList.toggle("hidden", !video);
+    revisarForma();
   }
 
   function soltar() {
@@ -174,7 +196,11 @@
     if (!data.session) { window.location.href = "login.html?next=metropolitano-camara.html"; return; }
     const { data: q } = await window.sb.rpc("metropolitano_camaras_quien");
     if (q && q.rol === "camara") $("numero").textContent = "Cámara " + q.numero;
-    $("empezar").addEventListener("click", entrar);
+    $("empezar").addEventListener("click", () => { fijarDeLado(); entrar(); });
+    $("acostar").addEventListener("click", fijarDeLado);
+    $("vista").addEventListener("resize", revisarForma);
+    $("vista").addEventListener("loadedmetadata", revisarForma);
+    document.addEventListener("fullscreenchange", revisarForma);
     $("detener").addEventListener("click", detener);
     $("girar").addEventListener("click", girar);
     // Con el permiso de la cámara ya dado, arranca sola (el celular se deja fijo
