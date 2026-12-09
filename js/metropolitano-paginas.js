@@ -1,7 +1,8 @@
 /* La barra para pasar de una página del Metropolitano 2026 a otra: inscritos,
  * acreditación, tesorería, guarda de dispositivos, celulares de la
  * organización, la sala de control de las cámaras, acceso vehicular, albergue,
- * inscritos para el pareo y la organización.
+ * inscritos para el pareo y la organización, por grupos, y al final los
+ * enlaces a las páginas públicas del torneo.
  *
  * Pedido del dueño (6/12/2026): «que desde cualquiera de esas se pueda pasar a
  * otra». Antes cada página enlazaba a unas pocas, a mano, y no siempre de
@@ -18,17 +19,35 @@
  */
 (function () {
   "use strict";
-  const PAGINAS = [
-    ["metropolitano-inscritos.html", "📋", "Inscritos"],
-    ["metropolitano-acreditacion.html", "🎫", "Acreditación"],
-    ["metropolitano-tesoreria.html", "💰", "Tesorería"],
-    ["metropolitano-guarda.html", "🛍️", "Guarda de dispositivos"],
-    ["metropolitano-dispositivos.html", "📱", "Celulares"],
-    ["metropolitano-camaras.html", "🎛️", "Cámaras"],
-    ["metropolitano-parqueo.html", "🚗", "Acceso vehicular"],
-    ["metropolitano-albergue.html", "🛏️", "Albergue"],
-    ["metropolitano-pareo.html", "♟️", "Inscritos para el pareo"],
-    ["metropolitano-organizacion.html", "✅", "Organización"],
+  /* Por grupos, en el orden en que se usan: lo de las inscripciones, lo del
+     día del torneo, lo de la organización y, al final, las páginas públicas
+     (las que se comparten; esas no llevan la barra, solo se enlazan). Pedido
+     del dueño (9/12/2026): «que yo pueda ver todos los enlaces, de forma
+     ordenada, desde acá». */
+  const GRUPOS = [
+    ["Inscripciones", [
+      ["metropolitano-inscritos.html", "📋", "Inscritos"],
+      ["metropolitano-pareo.html", "♟️", "Inscritos para el pareo"],
+      ["metropolitano-tesoreria.html", "💰", "Tesorería"],
+    ]],
+    ["El día del torneo", [
+      ["metropolitano-acreditacion.html", "🎫", "Acreditación"],
+      ["metropolitano-guarda.html", "🛍️", "Guarda de dispositivos"],
+      ["metropolitano-parqueo.html", "🚗", "Acceso vehicular"],
+      ["metropolitano-albergue.html", "🛏️", "Albergue"],
+    ]],
+    ["Organización", [
+      ["metropolitano-organizacion.html", "✅", "Organización"],
+      ["metropolitano-dispositivos.html", "📱", "Celulares"],
+      ["metropolitano-camaras.html", "🎛️", "Sala de control de las cámaras"],
+    ]],
+    ["Páginas públicas", [
+      ["metropolitano-2026.html", "🏆", "Página del torneo"],
+      ["inscripcion-metropolitano.html", "📝", "Formulario de inscripción"],
+      ["metropolitano-en-vivo.html", "📺", "Transmisión en vivo"],
+      ["metropolitano-avance.html", "📈", "Avance de la organización"],
+      ["metropolitano-alimentacion.html", "🍽️", "Alimentación"],
+    ]],
   ];
 
   function poner() {
@@ -38,24 +57,33 @@
     const nav = document.createElement("nav");
     nav.id = "metro-paginas";
     nav.setAttribute("aria-label", "Páginas del Metropolitano 2026");
-    nav.className = "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4";
-    const ul = document.createElement("ul");
-    ul.className = "flex flex-wrap gap-2";
-    PAGINAS.forEach(([href, emoji, nombre]) => {
-      const li = document.createElement("li");
-      const actual = href.replace(/\.html$/, "") === aqui;
-      const a = document.createElement(actual ? "span" : "a");
-      a.className = "metro-boton inline-flex items-center gap-1";
-      if (actual) a.setAttribute("aria-current", "page");
-      else a.href = href;
-      const ico = document.createElement("span");
-      ico.setAttribute("aria-hidden", "true");
-      ico.textContent = emoji;
-      a.append(ico, nombre);
-      li.append(a);
-      ul.append(li);
+    nav.className = "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4";
+    GRUPOS.forEach(([titulo, paginas], i) => {
+      const grupo = document.createElement("section");
+      const h = document.createElement("p");
+      h.id = "metro-paginas-g" + i;
+      h.className = "text-xs font-bold uppercase tracking-wide mb-1";
+      h.textContent = titulo;
+      grupo.setAttribute("aria-labelledby", h.id);
+      const ul = document.createElement("ul");
+      ul.className = "flex flex-wrap gap-2";
+      paginas.forEach(([href, emoji, nombre]) => {
+        const li = document.createElement("li");
+        const actual = href.replace(/\.html$/, "") === aqui;
+        const a = document.createElement(actual ? "span" : "a");
+        a.className = "metro-boton inline-flex items-center gap-1";
+        if (actual) a.setAttribute("aria-current", "page");
+        else a.href = href;
+        const ico = document.createElement("span");
+        ico.setAttribute("aria-hidden", "true");
+        ico.textContent = emoji;
+        a.append(ico, nombre);
+        li.append(a);
+        ul.append(li);
+      });
+      grupo.append(h, ul);
+      nav.append(grupo);
     });
-    nav.append(ul);
     main.prepend(nav);
   }
 

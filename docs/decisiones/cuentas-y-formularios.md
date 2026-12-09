@@ -2455,9 +2455,16 @@ página enlazaba a unas pocas, a mano, y no siempre de vuelta.
   decidiendo la base.
 - Reemplaza la fila de botones de la lista de inscritos y los enlaces de la
   franja de la organización. Una página nueva de la organización va en
-  `PAGINAS` del script y lo carga; `verificar-metropolitano-paginas.js`
+  `GRUPOS` del script y lo carga; `verificar-metropolitano-paginas.js`
   comprueba que la lista y las páginas que lo cargan coincidan, y que en cada
   una salga la barra con la de hoy marcada.
+- **Por grupos y con las públicas** (9/12/2026, pedido del dueño: «que yo
+  pueda ver todos los enlaces, de forma ordenada, desde acá»). La barra se
+  ordena en Inscripciones, El día del torneo, Organización y Páginas públicas;
+  el título de cada grupo es un `<p>` (no un encabezado: iría antes del `<h1>`
+  de la página). Las públicas (la página del torneo, el formulario de
+  inscripción, la transmisión en vivo, el avance y la alimentación) solo se
+  enlazan: no cargan la barra, que es de la organización.
 - No van las páginas públicas (la del torneo, «Mi inscripción», la
   alimentación) ni la vista de solo lectura para la federación.
 
@@ -2878,6 +2885,14 @@ pasar todos los pedazos sin mirar el retraso, salta). Impersonando roles en
 SQL: una cuenta cualquiera no ve las tablas, ni la señal de las cámaras, ni
 puede poner nada al aire (42501); administración sí; anon solo llama a lo
 público.
+
+- **La página del celular cámara necesita su regla en `_headers`.** La de
+  `/*` apaga la cámara en todo el sitio (`camera=()`); sin la regla de
+  `/metropolitano-camara` (y su `.html`), Chrome le niega la cámara aunque el
+  celular haya dado el permiso, y la página dice «no dio permiso». Pasó en la
+  primera prueba con un Moto G Play (9/12/2026): los verificadores abren las
+  páginas sin esas cabeceras y no lo veían. Ahora
+  `verificar-metropolitano-camaras.js` mira que estén las dos.
 
 #### Los correos del pago
 

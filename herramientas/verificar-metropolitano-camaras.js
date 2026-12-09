@@ -113,6 +113,15 @@ console.log("\n=== La Edge Function y las páginas ===");
     cierto(f + ": carga js/metropolitano-webrtc.js y ya no LiveKit", h.includes('<script src="js/metropolitano-webrtc.js"></script>') && !/livekit/i.test(h));
   }
   cierto("la página pública ya no carga hls.js", !/hls/i.test(leer("metropolitano-en-vivo.html")));
+  {
+    // Sin su regla en _headers, la de /* (camera=()) le niega la cámara al
+    // celular aunque haya dado el permiso: los dobles no lo ven, el celular sí.
+    const h = leer("_headers");
+    for (const ruta of ["/metropolitano-camara", "/metropolitano-camara.html"]) {
+      const bloque = (new RegExp("^" + ruta.replace(/\./g, "\\.") + "\\n((?:  .*\\n)+)", "m").exec(h) || [])[1] || "";
+      cierto("_headers deja usar la cámara en " + ruta + " (quita la regla de /* y pone camera=(self))", /! Permissions-Policy/.test(bloque) && /Permissions-Policy: [^\n]*camera=\(self\)/.test(bloque) && /microphone=\(\)/.test(bloque), bloque);
+    }
+  }
   cierto("la cámara no pide el micrófono", /audio: false/.test(leer("js/metropolitano-camara.js")) && !/audio: true/.test(leer("js/metropolitano-camara.js")));
 }
 

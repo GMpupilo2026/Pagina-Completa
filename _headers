@@ -149,6 +149,17 @@
   ! Permissions-Policy
   Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
 
+# El celular cámara del Metropolitano (metropolitano-camara.html) manda su video
+# a la sala de control. Sin esta regla, Chrome le niega la cámara aunque el
+# celular ya haya dado el permiso. Ver «Las cámaras del torneo».
+/metropolitano-camara
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
+/metropolitano-camara.html
+  ! Permissions-Policy
+  Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=(), usb=(), interest-cohort=()
+
 # La inscripción del Metropolitano y «Corregir mi inscripción» dejan tomarse la
 # foto tamaño pasaporte con la cámara dentro de la página (js/camara-foto.js).
 /inscripcion-metropolitano
