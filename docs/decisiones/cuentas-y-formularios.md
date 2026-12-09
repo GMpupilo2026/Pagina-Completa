@@ -2973,7 +2973,26 @@ público.
   de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
   Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.
   Se borra a los 3 días por la regla de ciclo de vida; lo que haya que guardar
-  se baja antes desde el panel de Cloudflare (R2 › la cubeta).
+  se baja antes (con «Bajar este pedazo» en la página de revisión, o desde el
+  panel de Cloudflare, R2 › la cubeta).
+- **Revisar la grabación** (`metropolitano-grabacion.html`, solo
+  administración): la lista de tramos de los últimos días, agrupados por día,
+  cada uno con las cámaras que se veían (el tramo guarda `numeros`, así que
+  una pantalla dividida dice «cámaras 1, 3 y 5»), y un reproductor que pone
+  los pedazos uno tras otro, con «Ir a la hora» en hora de Costa Rica.
+  - **Quién puede lo decide la base, no el worker**: el worker llama
+    `metropolitano_grabaciones()` con el token DE QUIEN PIDE (no con la clave
+    anónima), así que pasan la RLS y los dos pasos de PostgREST; si la base
+    dice que no, el worker contesta 403 con el mensaje de la base.
+  - **La cubeta la lee solo el worker**, y un `<video>` no manda el token.
+    Por eso cada tramo llega con una llave: `vence.HMAC(carpeta|vence)` firmada
+    con un secreto derivado del de R2, que vence a las 3 horas y no abre otra
+    carpeta. La lista de pedazos se pide con la llave y pagina el ListObjects
+    de R2 (más de mil pedazos en un tramo de una hora y pico).
+  - **Sin MediaSource**: cada pedazo es un archivo entero, así que se cargan
+    en el mismo `<video>` de a uno (el siguiente se trae de antemano). Moverse
+    por la grabación es buscar el pedazo de esa hora, sin cuentas de buffer.
+    La página de revisión **no tiene retraso**: el retraso es para el público.
 
 #### Los correos del pago
 

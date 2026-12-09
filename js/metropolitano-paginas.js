@@ -40,6 +40,7 @@
       ["metropolitano-organizacion.html", "✅", "Organización"],
       ["metropolitano-dispositivos.html", "📱", "Celulares"],
       ["metropolitano-camaras.html", "🎛️", "Sala de control de las cámaras"],
+      ["metropolitano-grabacion.html", "🎞️", "Revisar la grabación"],
       ["metropolitano-materiales.html", "📦", "Materiales"],
     ]],
     ["Páginas públicas", [

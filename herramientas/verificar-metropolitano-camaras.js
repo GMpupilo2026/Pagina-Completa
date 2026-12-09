@@ -90,6 +90,11 @@ console.log("=== La base ===");
   cierto("y la primera sigue en «camara» (lo que mira lo público)", /set camara = v_lista\[1\], camaras = v_lista/.test(ponerV));
   cierto("la versión nueva revocada de public y anon", mos.includes("revoke execute on function public.metropolitano_transmision_poner(uuid, int, text, text, boolean, uuid[]) from public, anon;"));
   cierto("la bitácora anota también la lista", /create trigger auditar after update on public\.metropolitano_transmision\s+for each row execute function interno\.auditar\('camara', 'camaras', 'retraso_s'\)/.test(mos));
+  const gra = leer("supabase/migraciones/20261209225611_metropolitano_grabaciones.sql");
+  const lista = funcionSql(gra, "metropolitano_grabaciones");
+  cierto("revisar la grabación: la lista de tramos solo para administración (y con dos pasos, por PostgREST)", /security definer/.test(lista) && /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then\s+raise exception '[^']+' using errcode = '42501'/.test(lista), lista.slice(0, 300));
+  cierto("revocada de public y anon", gra.includes("revoke execute on function public.metropolitano_grabaciones() from public, anon;"));
+  cierto("el tramo guarda qué cámaras se veían (pantalla dividida incluida)", /add column numeros int\[\]/.test(gra) && /numeros/.test(funcionSql(gra, "metropolitano_transmision_poner")));
   cierto("las tablas no se dejan leer enteras (sin la carpeta)", /grant select \(id, camara, retraso_s, cambiado_en\) on public\.metropolitano_transmision to authenticated/.test(m) && /grant select \(id, camara, numero, empezo, termino\) on public\.metropolitano_transmision_tramos to authenticated/.test(m));
 }
 
@@ -113,7 +118,7 @@ console.log("\n=== La Edge Function y las páginas ===");
   const d = leer("js/metropolitano-dispositivo.js");
   cierto("el celular cámara va a su página", /camara: "metropolitano-camara\.html"/.test(d) && /camara: "Cámara"/.test(d));
   const fuera = (/FUERA_DE_LA_ACADEMIA = new Set\(\[([^\]]*)\]/.exec(leer("js/acceso-vigente.js")) || [])[1] || "";
-  cierto("acceso-vigente.js deja la cámara y la sala de control fuera del panel de arbitraje", fuera.includes('"metropolitano-camara.html"') && fuera.includes('"metropolitano-camaras.html"'), fuera);
+  cierto("acceso-vigente.js deja la cámara y la sala de control fuera del panel de arbitraje", fuera.includes('"metropolitano-camara.html"') && fuera.includes('"metropolitano-camaras.html"') && fuera.includes('"metropolitano-grabacion.html"'), fuera);
   cierto("/en-vivo/ está en run_worker_first (sin eso el worker no corre ahí)", /"\/en-vivo\/\*"/.test(leer("wrangler.jsonc")));
   for (const f of ["metropolitano-camara.html", "metropolitano-camaras.html"]) {
     const h = leer(f);
@@ -226,6 +231,64 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       w = await workerNuevo();
       const j = await (await pedir(w, "/en-vivo/metropolitano.json")).json();
       cierto("con 150 s, todavía la de antes (tramo 1), con sus pedazos", j.tramo === 1 && j.pedazos.length > 0 && j.pedazos.every((p) => p.u.startsWith("/en-vivo/p/1/")), j);
+    }
+    console.log("\n=== El worker: revisar la grabación ===");
+    {
+      const C = "20261209-154612-abc123", P = "metropolitano/" + C;
+      const claves = []; for (let i = 0; i < 7; i++) claves.push(P + "/" + nombre(ahora - (7 - i) * 4000, i));
+      claves.push(P + "/" + nombre(ahora - 500, 7));   // terminó hace medio segundo: sin retraso, también se ve
+      const base = [];
+      globalThis.fetch = async (url, op) => {
+        const u = new URL(String(url));
+        if (u.hostname.endsWith("supabase.co")) {
+          const auth = op.headers.Authorization;
+          base.push({ ruta: u.pathname, auth, apikey: op.headers.apikey });
+          if (auth === "Bearer token.de.administracion.0123456789") {
+            return new Response(JSON.stringify([{ id: 7, prefijo: P, numeros: [1, 3], empezo: new Date(ahora - 30000).toISOString(), termino: null },
+              { id: 6, prefijo: "metropolitano/../../otra", numeros: [2], empezo: new Date(ahora - 90000).toISOString(), termino: null }]), { headers: { "Content-Type": "application/json" } });
+          }
+          return new Response(JSON.stringify({ code: "42501", message: "Solo administración revisa la grabación." }), { status: 403, headers: { "Content-Type": "application/json" } });
+        }
+        if (u.hostname === "cuenta.r2.cloudflarestorage.com") {
+          if (u.pathname === "/camaras" && u.searchParams.get("list-type") === "2") {
+            // De a 3, con la ficha para seguir (como R2 con más de mil).
+            const desde = u.searchParams.get("continuation-token") || "";
+            const todas = claves.filter((k) => k.startsWith(u.searchParams.get("prefix")) && k > desde);
+            const estas = todas.slice(0, 3);
+            const mas = todas.length > 3;
+            return new Response("<ListBucketResult>" + estas.map((k) => "<Contents><Key>" + k + "</Key></Contents>").join("")
+              + "<IsTruncated>" + mas + "</IsTruncated>" + (mas ? "<NextContinuationToken>" + estas[2].replace(/&/g, "&amp;") + "</NextContinuationToken>" : "") + "</ListBucketResult>");
+          }
+          const clave = decodeURIComponent(u.pathname.replace(/^\/camaras\//, ""));
+          return claves.includes(clave) ? new Response("video de " + clave) : new Response("no", { status: 404 });
+        }
+        throw new Error("pedido inesperado a " + url);
+      };
+      const w = await workerNuevo();
+      const conToken = (t) => w.fetch(new Request("https://ajedrez-integral.com/en-vivo/revisar.json", { headers: t ? { Authorization: "Bearer " + t } : {} }), R2_ENV);
+      cierto("sin sesión, 401", (await conToken(null)).status === 401);
+      const r403 = await conToken("token.de.otra.persona.0123456789");
+      cierto("con la sesión de alguien que no es administración, la base dice que no: 403 con su mensaje", r403.status === 403 && /Solo administración/.test((await r403.json()).error));
+      const lista = await (await conToken("token.de.administracion.0123456789")).json();
+      cierto("a la base le pregunta con EL TOKEN DE QUIEN PIDE (no con el anónimo)", base.length === 2 && base[1].ruta === "/rest/v1/rpc/metropolitano_grabaciones" && base[1].auth === "Bearer token.de.administracion.0123456789", base);
+      const t = (lista.tramos || [])[0] || {};
+      cierto("administración recibe los tramos con su carpeta, sus cámaras y una llave", lista.tramos.length === 1 && t.id === 7 && t.carpeta === C && JSON.stringify(t.numeros) === "[1,3]" && /^\d{10}\.[0-9a-f]{64}$/.test(t.k), lista);
+      cierto("una carpeta rara de la base no pasa", !lista.tramos.some((x) => x.id === 6));
+      const jp = await (await pedir(w, "/en-vivo/revisar/" + C + ".json?k=" + encodeURIComponent(t.k))).json();
+      cierto("con la llave, todos los pedazos del tramo (aunque R2 los dé de a 3), en orden", jp.pedazos && jp.pedazos.length === 8 && jp.pedazos.every((p, i) => i === 0 || p.fin > jp.pedazos[i - 1].fin) && jp.pedazos.every((p) => p.u.startsWith("/en-vivo/revisar/" + C + "/") && p.u.includes("?k=") && /^video\/mp4/.test(p.tipo)), jp);
+      const ultimo = jp.pedazos[7];
+      const rp = await pedir(w, ultimo.u);
+      cierto("un pedazo, sin retraso (el de hace medio segundo también), como MP4", rp.status === 200 && rp.headers.get("content-type") === "video/mp4" && (await rp.text()) === "video de " + claves[7]);
+      const archivo = claves[0].split("/").pop();
+      cierto("sin llave, o con la llave cambiada, 403", (await pedir(w, "/en-vivo/revisar/" + C + "/" + archivo)).status === 403 && (await pedir(w, "/en-vivo/revisar/" + C + "/" + archivo + "?k=" + t.k.slice(0, -1) + (t.k.endsWith("0") ? "1" : "0"))).status === 403);
+      cierto("la llave de una carpeta no abre otra", (await pedir(w, "/en-vivo/revisar/20261209-160000-zzzzzz.json?k=" + encodeURIComponent(t.k))).status === 403);
+      const crypto = require("crypto");
+      const vencida = String(Math.floor(Date.now() / 1000) - 60);
+      const kVencida = vencida + "." + crypto.createHmac("sha256", "revisar-grabacion|secreto").update(C + "|" + vencida).digest("hex");
+      const kBuena = String(Math.floor(Date.now() / 1000) + 600);
+      cierto("la llave se firma como dice el worker (una hecha aparte con su secreto, sirve)", (await pedir(w, "/en-vivo/revisar/" + C + ".json?k=" + kBuena + "." + crypto.createHmac("sha256", "revisar-grabacion|secreto").update(C + "|" + kBuena).digest("hex"))).status === 200);
+      cierto("y una llave vencida, aunque esté bien firmada, 403", (await pedir(w, "/en-vivo/revisar/" + C + ".json?k=" + kVencida)).status === 403);
+      cierto("un nombre que no es de pedazo, 404", (await pedir(w, "/en-vivo/revisar/" + C + "/cualquier-cosa-de-mas-de-veinte.txt?k=" + encodeURIComponent(t.k))).status === 404);
     }
     {
       const w = await workerNuevo();
@@ -351,6 +414,63 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
     }
 
     /* ----- La sala de control ----- */
+    console.log("\n=== Revisar la grabación (administración) ===");
+    {
+      const p = await ctx.newPage();
+      const errores = []; p.on("pageerror", (e) => errores.push(e.message));
+      const C = "20261209-154612-abc123";
+      const tipo = pedazos.fmt.startsWith("video/webm") ? "video/webm" : "video/mp4";
+      // Cinco pedazos, uno por minuto (así «Ir a la hora», que va por minutos, cae en uno distinto).
+      const T0 = Math.floor(Date.now() / 60000) * 60000 - 10 * 60000;
+      const lista = pedazos.datos.map((_, i) => ({ u: "/en-vivo/revisar/" + C + "/" + i + "?k=llave", d: 1000, fin: T0 + i * 60000 + 1000, tipo }));
+      const traidos = [], conToken = [];
+      await p.route("**/en-vivo/revisar.json", (r) => {
+        conToken.push(r.request().headers()["authorization"] || "");
+        return json(r, { tramos: [
+          { id: 9, numeros: [1, 3, 5], empezo: new Date(T0).toISOString(), termino: null, carpeta: C, k: "llave" },
+          { id: 8, numeros: [2], empezo: new Date(T0 - 86400000).toISOString(), termino: new Date(T0 - 86400000 + 600000).toISOString(), carpeta: "20261208-154612-zzz999", k: "llave2" },
+        ] });
+      });
+      await p.route("**/en-vivo/revisar/" + C + ".json*", (r) => json(r, { pedazos: lista }));
+      await p.route("**/en-vivo/revisar/" + C + "/*", (r) => { const i = Number(new URL(r.request().url()).pathname.split("/").pop()); traidos.push(i); return r.fulfill({ contentType: tipo, body: Buffer.from(pedazos.datos[i], "base64") }); });
+      await p.goto(BASE + "/metropolitano-grabacion.html");
+      await p.locator("#app").waitFor({ state: "visible", timeout: 10000 });
+      cierto("pide los tramos con el token de la sesión", /^Bearer .{10,}/.test(conToken[0] || ""), conToken);
+      cierto("un grupo por día, con su fecha escrita", (await p.locator("#tramos section").count()) === 2 && /^\S+,? \d{1,2} de [a-z]+$/.test(await p.locator("#tramos section h3").first().textContent()), await p.locator("#tramos section h3").allTextContents());
+      const b = p.locator('#tramos button[data-tramo="9"]');
+      cierto("la pantalla dividida dice qué cámaras se veían", /Pantalla dividida: cámaras 1, 3 y 5/.test(await b.textContent()) && /sigue al aire/.test(await b.textContent()), await b.textContent());
+      cierto("y un tramo de una sola cámara, la suya", /Cámara 2/.test(await p.locator('#tramos button[data-tramo="8"]').textContent()));
+      cierto("antes de elegir, el reproductor no está", !(await p.locator("#ver").isVisible()) && await p.locator("#ver-vacio").isVisible());
+      await b.click();
+      await p.waitForFunction(() => document.getElementById("video").currentTime > 0.2, null, { timeout: 15000 }).catch(() => {});
+      cierto("al elegir un tramo, el video se ve y avanza", await p.locator("#video").isVisible() && await p.evaluate(() => document.getElementById("video").currentTime > 0.2 && !document.getElementById("video").error));
+      cierto("el botón elegido lo dice (aria-pressed)", await b.getAttribute("aria-pressed") === "true");
+      cierto("dice la hora de lo que se ve y en qué pedazo va", /Hora de lo que se ve: .+ \(pedazo [12] de 5\)/.test(await p.textContent("#hora-video")), await p.textContent("#hora-video"));
+      cierto("y cuánto video hay", /5 pedazos/.test(await p.textContent("#estado")), await p.textContent("#estado"));
+      cierto("trae el siguiente de antemano", traidos.includes(0) && traidos.includes(1), traidos);
+      const bajar = await p.evaluate(() => [document.getElementById("bajar").getAttribute("href"), document.getElementById("bajar").download]);
+      cierto("se puede bajar el pedazo que se ve", /^\/en-vivo\/revisar\/20261209-154612-abc123\/\d\?k=llave$/.test(bajar[0]) && /^metropolitano-20261209-154612-abc123-000\d\.(mp4|webm)$/.test(bajar[1]), bajar);
+      await p.waitForFunction(() => /pedazo [3-5] de 5/.test(document.getElementById("hora-video").textContent), null, { timeout: 15000 }).catch(() => {});
+      cierto("al terminar un pedazo sigue solo con el siguiente", /pedazo [3-5] de 5/.test(await p.textContent("#hora-video")), await p.textContent("#hora-video"));
+      await p.evaluate((ms) => { document.getElementById("ir-hora").value = window.HoraCR.paraCampo(ms); }, T0 + 3 * 60000 + 100);
+      await p.click('#form-ir button[type="submit"]');
+      await p.waitForFunction(() => /pedazo 4 de 5/.test(document.getElementById("hora-video").textContent), null, { timeout: 8000 }).catch(() => {});
+      cierto("«Ir a la hora» (en hora de Costa Rica) busca el pedazo de esa hora", /pedazo 4 de 5/.test(await p.textContent("#hora-video")), await p.textContent("#hora-video"));
+      await p.click("#despues");
+      await p.waitForFunction(() => /pedazo 5 de 5/.test(document.getElementById("hora-video").textContent), null, { timeout: 8000 }).catch(() => {});
+      cierto("en el último, «siguiente» se apaga y «anterior» no", await p.locator("#despues").isDisabled() && !(await p.locator("#antes").isDisabled()));
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+    {
+      const p = await ctx.newPage();
+      await p.route("**/en-vivo/revisar.json", (r) => json(r, { error: "Solo administración revisa la grabación." }, 403));
+      await p.goto(BASE + "/metropolitano-grabacion.html");
+      await p.locator("#denegado").waitFor({ state: "visible", timeout: 10000 });
+      cierto("sin permiso, lo dice con el mensaje de la base y no muestra nada más", /Solo administración revisa la grabación/.test(await p.textContent("#denegado")) && !(await p.locator("#app").isVisible()));
+      await p.close();
+    }
+
     async function salaDeControl(rol, transmision, camaras) {
       const p = await ctx.newPage();
       const errores = []; p.on("pageerror", (e) => errores.push(e.message));

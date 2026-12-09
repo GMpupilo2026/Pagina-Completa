@@ -521,7 +521,7 @@
      del celular cámara) y la sala de control de las cámaras
      (metropolitano-camaras.html, que también ve el equipo; ver «Las cámaras
      del torneo»). */
-  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-materiales.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html"]);
+  const FUERA_DE_LA_ACADEMIA = new Set(["seminario.html", "metropolitano-tesoreria.html", "metropolitano-organizacion.html", "metropolitano-materiales.html", "metropolitano-guarda.html", "metropolitano-acreditacion.html", "metropolitano-parqueo.html", "metropolitano-camara.html", "metropolitano-camaras.html", "metropolitano-grabacion.html"]);
 
   function paginaActual() {
     return (location.pathname.split("/").pop() || "index.html").replace(/(\.html)?$/, ".html");
