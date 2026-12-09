@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261209220804
+# al-dia-con: 20261209225611
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2542,6 +2542,7 @@ columna  metropolitano_transmision_tramos.empezo  timestamp with time zone
 columna  metropolitano_transmision_tramos.grabador  text
 columna  metropolitano_transmision_tramos.id  bigint
 columna  metropolitano_transmision_tramos.numero  integer
+columna  metropolitano_transmision_tramos.numeros  integer[]
 columna  metropolitano_transmision_tramos.prefijo  text
 columna  metropolitano_transmision_tramos.termino  timestamp with time zone
 columna  misiones_secretas.color  text
@@ -4284,6 +4285,7 @@ funcion  metropolitano_equipo_buscar(p_texto text)  definer  anon=false  auth=tr
 funcion  metropolitano_equipo_fijar(p_persona uuid, p_coordina boolean)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_quitar(p_persona uuid)  definer  anon=false  auth=true
 funcion  metropolitano_equipo_ver()  definer  anon=false  auth=true
+funcion  metropolitano_grabaciones()  definer  anon=false  auth=true
 funcion  metropolitano_guarda_deshacer(p_id uuid)  definer  anon=false  auth=true
 funcion  metropolitano_guarda_devolver(p_id uuid, p_comprobo text, p_retiro text, p_nota text)  definer  anon=false  auth=true
 funcion  metropolitano_guarda_entregar(p_bolsa integer, p_inscripcion uuid, p_nombre text, p_telefono text, p_que text)  definer  anon=false  auth=true

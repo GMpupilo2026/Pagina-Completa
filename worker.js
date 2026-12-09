@@ -985,6 +985,20 @@ const ESTILO_EVENTO = `
 //                                     página arma el reproductor de nuevo)
 //   /en-vivo/p/<tramo>/<archivo>    → un pedazo, solo si ya se puede ver
 //
+//
+// Y para REVISAR la grabación (metropolitano-grabacion.html, solo
+// administración), sin retraso y de los últimos días:
+//   /en-vivo/revisar.json                 → { tramos: [{ id, numeros, empezo, termino, carpeta, k }] }
+//                                           con «Authorization: Bearer <token de la sesión>»: el
+//                                           worker le pregunta a la base con ESE token
+//                                           (metropolitano_grabaciones, que solo contesta a
+//                                           administración y pasa por los dos pasos)
+//   /en-vivo/revisar/<carpeta>.json?k=…   → { pedazos: [{ u, d, fin }] } todos los del tramo
+//   /en-vivo/revisar/<carpeta>/<archivo>?k=… → un pedazo
+// La llave «k» la firma este worker (HMAC con su secreto de R2) para esa
+// carpeta y vence a las 3 horas: así cada pedazo no tiene que volver a
+// preguntarle a la base.
+//
 // El retraso y los tramos los da la base (metropolitano_transmision_publica,
 // que cualquiera puede llamar y no dice nada de los celulares). Qué pedazos
 // hay lo dice R2 (ListObjectsV2, desde un poco antes del corte).
@@ -1098,7 +1112,103 @@ const vivoJson = (cuerpo, estado = 200) => new Response(JSON.stringify(cuerpo), 
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
 });
 
+// ------------------------------------------------------------- revisar la grabación
+
+const REVISAR = /^\/en-vivo\/revisar(?:\.json|\/([a-z0-9-]{8,80})(?:\.json|\/([a-z0-9.-]{20,60})))$/;
+const LLAVE_HORAS = 3;
+
+async function llaveRevisar(env, carpeta, vence) {
+  return vence + "." + hex(await hmac("revisar-grabacion|" + env.R2_SECRET_ACCESS_KEY, carpeta + "|" + vence));
+}
+async function llaveBuena(env, carpeta, k) {
+  const m = /^(\d{10})\.([0-9a-f]{64})$/.exec(String(k || ""));
+  if (!m || Number(m[1]) * 1000 < Date.now()) return false;
+  const esperada = await llaveRevisar(env, carpeta, m[1]);
+  // Comparación de largo fijo: no se corta en la primera letra distinta.
+  let dif = 0;
+  for (let i = 0; i < esperada.length; i++) dif |= esperada.charCodeAt(i) ^ ("" + k).charCodeAt(i);
+  return dif === 0 && esperada.length === String(k).length;
+}
+
+async function revisarGrabacion(request, env, url) {
+  const m = url.pathname.match(REVISAR);
+  if (!m) return new Response("No existe.", { status: 404 });
+  const sinCache = { "Cache-Control": "no-store" };
+  if (!env || !env.R2_ENDPOINT || !env.R2_BUCKET || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
+    return vivoJson({ error: "La grabación todavía no está configurada." }, 503);
+  }
+
+  // La lista: la base decide quién la ve, con el token de quien pide.
+  if (!m[1]) {
+    const token = (/^Bearer ([A-Za-z0-9._-]{20,4000})$/.exec(request.headers.get("Authorization") || "") || [])[1];
+    if (!token) return vivoJson({ error: "Hace falta iniciar sesión." }, 401);
+    let res;
+    try {
+      res = await fetch(SUPABASE_URL + "/rest/v1/rpc/metropolitano_grabaciones", {
+        method: "POST",
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(6000),
+      });
+    } catch (e) { return vivoJson({ error: "No se pudo preguntar a la base." }, 502); }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      return vivoJson({ error: res.status === 401 ? "La sesión venció: vuelve a entrar." : (d && d.message) || "Solo administración revisa la grabación." }, res.status === 401 ? 401 : 403);
+    }
+    const lista = await res.json().catch(() => []);
+    const vence = String(Math.floor(Date.now() / 1000) + LLAVE_HORAS * 3600);
+    const tramos = [];
+    for (const t of Array.isArray(lista) ? lista : []) {
+      const carpeta = String(t.prefijo || "").replace(/^metropolitano\//, "");
+      if (!/^[a-z0-9-]{8,80}$/.test(carpeta)) continue;
+      tramos.push({
+        id: Number(t.id), numeros: (Array.isArray(t.numeros) ? t.numeros : []).map(Number).filter((n) => n > 0),
+        empezo: t.empezo, termino: t.termino || null, carpeta, k: await llaveRevisar(env, carpeta, vence),
+      });
+    }
+    return vivoJson({ tramos });
+  }
+
+  const carpeta = m[1];
+  if (!(await llaveBuena(env, carpeta, url.searchParams.get("k")))) {
+    return new Response("La llave venció: vuelve a abrir la página.", { status: 403, headers: sinCache });
+  }
+  const prefijo = "metropolitano/" + carpeta;
+  const k = encodeURIComponent(url.searchParams.get("k"));
+
+  // Todos los pedazos del tramo (de a mil, como los da R2).
+  if (!m[2]) {
+    const pedazos = [];
+    let seguir = null;
+    for (let vuelta = 0; vuelta < 20; vuelta++) {
+      const consulta = { "list-type": "2", prefix: prefijo + "/", "max-keys": "1000" };
+      if (seguir) consulta["continuation-token"] = seguir;
+      const res = await r2Leer(env, "", consulta);
+      if (!res.ok) return vivoJson({ error: "R2 contestó " + res.status }, 502);
+      const xml = await res.text();
+      for (const x of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) {
+        const p = vivoPedazo(x[1].slice(prefijo.length + 1));
+        if (p) pedazos.push({ u: "/en-vivo/revisar/" + carpeta + "/" + p.archivo + "?k=" + k, d: p.dur, fin: p.fin, tipo: VIVO_TIPOS[p.codec] });
+      }
+      const otra = /<IsTruncated>true<\/IsTruncated>/.test(xml) && (/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml) || [])[1];
+      if (!otra) break;
+      seguir = otra.replace(/&amp;/g, "&");
+    }
+    pedazos.sort((a, b) => a.fin - b.fin);
+    return vivoJson({ pedazos });
+  }
+
+  const pedazo = vivoPedazo(m[2]);
+  if (!pedazo) return new Response("No existe.", { status: 404, headers: sinCache });
+  const res = await r2Leer(env, prefijo + "/" + pedazo.archivo);
+  if (!res.ok) return new Response("No existe (se borra a los 3 días).", { status: 404, headers: sinCache });
+  return new Response(res.body, {
+    headers: { "Content-Type": pedazo.codec === "avc1" ? "video/mp4" : "video/webm", "Cache-Control": "private, max-age=3600" },
+  });
+}
+
 async function enVivo(request, env, url) {
+  if (url.pathname.startsWith("/en-vivo/revisar")) return revisarGrabacion(request, env, url);
   const m = url.pathname.match(EN_VIVO);
   if (!m) return new Response("No existe.", { status: 404 });
   const esJson = !m[1];
