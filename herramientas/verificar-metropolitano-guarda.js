@@ -178,6 +178,9 @@ const AHORA = () => new Date().toISOString();
     await p.fill("#g-que-a3", "tableta");
     await p.click('[data-entregar="a3"]');
     await p.waitForFunction(() => /ya está guardada, a nombre de Rosa Vega/.test(document.body.textContent));
+    // El mensaje sale primero; la sugerencia llega después de volver a leer la
+    // guarda. Se espera a que cambie (sin reventar: lo que se mira es el valor).
+    await p.waitForFunction(() => document.getElementById("g-bolsa-a3").value !== "1", null, { timeout: 5000 }).catch(() => {});
     igual("una bolsa ocupada la rechaza la base, y la página sugiere la siguiente libre", await p.inputValue("#g-bolsa-a3"), "2");
 
     // Quien no tiene inscripción.

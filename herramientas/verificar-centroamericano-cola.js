@@ -77,7 +77,10 @@ function igual(nombre, hallado, esperado) {
 
   // --- 1. el error de arranque del servidor
   console.log("\n--- El servidor tarda en arrancar (503) ---");
-  let { ctx, p, errores } = await abrir({ red: { fallar: 2, tipo: "boot" } });
+  // Las dos fallas, de «leer»: sin acción las gastaba cualquier pedido, y si la
+  // presencia (que sale a la par) se comía una, «leer» salía al segundo intento
+  // y había 2 lecturas y no 3. Pasó en el CI, no por la página.
+  let { ctx, p, errores } = await abrir({ red: { fallar: 2, tipo: "boot", accion: "leer" } });
   await estaListo(p);
   igual("el 503 no se toma por una lectura buena: se reintenta y las tres mesas salen completas", [(await llamadas(p, "leer")).length, await p.$$eval(".cam-mesa", (l) => l.length), await p.evaluate(() => document.getElementById("problema").hidden)], [3, 3, true]);
   igual("sin errores de JavaScript", errores, []);
