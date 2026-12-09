@@ -25,7 +25,7 @@
  *   1.4.6 a 1.4.8: el promedio de los rivales. Se toma el de los N de más
  *          Elo (N = rondas), con el piso solo al de menos, sin Elo = 1400:
  *          ningún jugador puede tener rivales de promedio más alto.
- * Los umbrales salen de js/normas-titulo.js (NormasTitulo), una sola copia.
+ * Los umbrales son los de js/normas-titulo.js (ver abajo por qué van copiados).
  *
  * Normas de árbitro: la misma lectura que herramientas/normas_arbitro.py
  * (que mira torneos ya jugados en FIDE). Esa no sabe el ritmo; esta sí, y
@@ -58,8 +58,17 @@
  */
 (function (raiz) {
   "use strict";
-  const NT = typeof module !== "undefined" && module.exports ? require("./normas-titulo.js") : raiz.NormasTitulo;
-  const { NORMAS, CON_TITULO, SIN_ELO } = NT;
+  // Los umbrales de B.01. Son los de js/normas-titulo.js, que es código con
+  // licencia (solo se sirve a quien tiene «Normas de título») y esta página no
+  // puede cargar: verificar-normas-torneo.js comprueba que sean idénticos.
+  const NORMAS = {
+    GM: { piso: 2200, promedio: 2380, valen: ["GM"] },
+    IM: { piso: 2050, promedio: 2230, valen: ["GM", "IM"] },
+    WGM: { piso: 2000, promedio: 2180, valen: ["GM", "IM", "WGM"] },
+    WIM: { piso: 1850, promedio: 2030, valen: ["GM", "IM", "WGM", "WIM"] },
+  };
+  const CON_TITULO = ["GM", "IM", "WGM", "WIM", "FM", "WFM"]; // 1.4.5, sin CM ni WCM
+  const SIN_ELO = 1400;
 
   const TITULOS = ["GM", "IM", "WGM", "WIM", "FM", "WFM", "CM", "WCM"];
   const tituloDe = (j) => { const t = String(j.titulo || "").toUpperCase().trim(); return TITULOS.includes(t) ? t : ""; };
@@ -171,7 +180,7 @@
     return { cuentas: c, jugador, af, ai, catD: { estado: ai.estado, faltan: ai.faltan, via: ai.via }, catC };
   }
 
-  const api = { evaluar, cuentas, promedioTope, TITULOS };
+  const api = { evaluar, cuentas, promedioTope, TITULOS, NORMAS, CON_TITULO, SIN_ELO };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.NormasTorneo = api;
 })(typeof self !== "undefined" ? self : this);

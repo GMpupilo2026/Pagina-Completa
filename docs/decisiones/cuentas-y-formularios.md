@@ -3077,8 +3077,10 @@ festival (los tres juntos).
   hacer una norma) o por 4.9.1 (100 jugadores, 3 federaciones, 30 % con Elo:
   vale una vez por solicitud); la de AF, con 20 jugadores con Elo en un suizo.
 - **Las reglas van en `js/normas-torneo.js`** (navegador y Node, sin pantalla),
-  con los umbrales de B.01 tomados de `js/normas-titulo.js` (que ahora exporta
-  `CON_TITULO` y `SIN_ELO`). Las de árbitro repiten la lectura de
+  con los umbrales de B.01 copiados de `js/normas-titulo.js`: ese es código
+  con licencia (`CODIGO_CON_LICENCIA`) y la página de inscritos no lo puede
+  cargar (lo detectó `verificar-worker.js`); `verificar-normas-torneo.js`
+  comprueba que las dos copias sean idénticas. Las de árbitro repiten la lectura de
   `herramientas/normas_arbitro.py` (Python, para torneos ya jugados en FIDE):
   esa no sabe el ritmo y esta sí. **Si cambia B.06.1, cambiar las dos.**
 - Cuentan los jugadores activos sin el pago rechazado, con el título, la

@@ -28,6 +28,15 @@ function campoIM() {
     j("", "CRC", 2200), j("", "CRC", 2150), j("", "CRC", 2100), j("", "CRC", 2080), j("", "CRC", 1900)];
 }
 
+console.log("Los umbrales, iguales a los de js/normas-titulo.js (que es código con licencia y la página no carga)");
+{
+  const NT = require("../js/normas-titulo.js");
+  Object.keys(NT.NORMAS).forEach((k) => ok("norma de " + k + ": piso, promedio y títulos que valen",
+    JSON.stringify(N.NORMAS[k]) === JSON.stringify({ piso: NT.NORMAS[k].piso, promedio: NT.NORMAS[k].promedio, valen: NT.NORMAS[k].valen }), [N.NORMAS[k], NT.NORMAS[k]]));
+  ok("las mismas normas", JSON.stringify(Object.keys(N.NORMAS)) === JSON.stringify(Object.keys(NT.NORMAS)));
+  ok("los mismos títulos que cuentan y el mismo Elo para quien no tiene", JSON.stringify(N.CON_TITULO) === JSON.stringify(NT.CON_TITULO) && N.SIN_ELO === NT.SIN_ELO);
+}
+
 console.log("Normas de jugador (B.01)");
 {
   const e = N.evaluar(campoIM(), RITMO_A);
