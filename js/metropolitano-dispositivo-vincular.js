@@ -148,7 +148,10 @@ window.MetroVincular = (function () {
     if (sesion) e = await D.consultar();
     if (codigo) {
       // Con otra cuenta abierta (no la de un celular), se pregunta antes de cerrarla.
-      if (sesion && e === null) {
+      // La cuenta vieja de un celular (su vínculo ya no vale: se generó otro
+      // código o se desvinculó) no es «otra persona»: se vincula de nuevo sin preguntar.
+      const vieja = sesion && /^met-celular-/.test(sesion.user.email || "");
+      if (sesion && e === null && !vieja) {
         const si = await window.Avisos.confirmar("Este navegador tiene abierta la cuenta de " + (sesion.user.email || "otra persona") + ". Si lo vinculas como celular de la organización, esa sesión se cierra aquí.", { aceptar: "Vincular como celular", cancelar: "No vincular" });
         if (!si) { history.replaceState(null, "", location.pathname); mostrar("vincular"); return; }
       }

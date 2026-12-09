@@ -83,6 +83,13 @@ console.log("=== La base ===");
   for (const f of ["metropolitano_camara_senal(text)", "metropolitano_camaras_senales()", "metropolitano_transmision_poner(uuid, int, text, text, boolean)", "metropolitano_transmision_grabando(text)"]) {
     cierto(f + ": revocada de public y anon", c.includes("revoke execute on function public." + f + " from public, anon;"));
   }
+  const mos = leer("supabase/migraciones/20261209220804_metropolitano_camaras_mosaico.sql");
+  const ponerV = funcionSql(mos, "metropolitano_transmision_poner");
+  cierto("pantalla dividida: la lista de cámaras al aire, de 1 a 9, que se puede leer", /add column camaras uuid\[\] check \(camaras is null or cardinality\(camaras\) between 1 and 9\)/.test(mos) && /grant select \(camaras\) on public\.metropolitano_transmision to authenticated;/.test(mos));
+  cierto("poner al aire con varias: solo administración, sin repetidas, hasta 9 y todas cámaras", /if not coalesce\(\(select public\.soy_admin\(\)\), false\) then/.test(ponerV) && /cardinality\(v_lista\) > 9/.test(ponerV) && /count\(distinct x\)/.test(ponerV) && /d\.id = any \(v_lista\) and d\.funcion = 'camara'\) <> cardinality\(v_lista\)/.test(ponerV), ponerV.slice(0, 300));
+  cierto("y la primera sigue en «camara» (lo que mira lo público)", /set camara = v_lista\[1\], camaras = v_lista/.test(ponerV));
+  cierto("la versión nueva revocada de public y anon", mos.includes("revoke execute on function public.metropolitano_transmision_poner(uuid, int, text, text, boolean, uuid[]) from public, anon;"));
+  cierto("la bitácora anota también la lista", /create trigger auditar after update on public\.metropolitano_transmision\s+for each row execute function interno\.auditar\('camara', 'camaras', 'retraso_s'\)/.test(mos));
   cierto("las tablas no se dejan leer enteras (sin la carpeta)", /grant select \(id, camara, retraso_s, cambiado_en\) on public\.metropolitano_transmision to authenticated/.test(m) && /grant select \(id, camara, numero, empezo, termino\) on public\.metropolitano_transmision_tramos to authenticated/.test(m));
 }
 
@@ -232,6 +239,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
 
   /* -------------------------------------------------------------- con navegador */
   const CAM = "11111111-2222-4333-8444-555555555555";
+  const CAM2 = "66666666-7777-4888-8999-aaaaaaaaaaaa";
   const MIO = "grabadoradeprueba0000001";      // 24 letras: el grabador de esta pestaña
   const json = (r, body, status) => r.fulfill({ status: status || 200, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -432,6 +440,42 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       cierto("sin errores en la página", !errores.length, errores);
       await p.close();
     }
+    console.log("\n=== La sala de control: pantalla dividida ===");
+    const DOS = [UNA[0], { id: CAM2, numero: 5, nombre: "Mesa 2", sesion: "sesioncamara05" }];
+    {
+      const { p, pedidos, errores } = await salaDeControl("organiza", { camara: null, camaras: null, retraso_s: 900, grabador: null }, DOS);
+      await p.waitForFunction(() => document.querySelectorAll("#camaras li video").length === 2 && [...document.querySelectorAll("#camaras li video")].every((v) => v.srcObject), null, { timeout: 10000 });
+      cierto("con una sola marcada no deja poner la pantalla dividida", await p.locator("#poner-varias").isDisabled());
+      await p.locator("#camaras li").nth(0).getByLabel("En la pantalla dividida").check();
+      cierto("con una marcada sigue sin dejar", await p.locator("#poner-varias").isDisabled() && /dos o más/.test(await p.textContent("#varias-texto")));
+      await p.locator("#camaras li").nth(1).getByLabel("En la pantalla dividida").check();
+      cierto("con dos marcadas, sí, y lo dice", !(await p.locator("#poner-varias").isDisabled()) && /2 cámaras marcadas/.test(await p.textContent("#varias-texto")));
+      await p.click("#poner-varias");
+      await p.waitForFunction(() => /Listo/.test(document.getElementById("estado").textContent));
+      const puesto = (pedidos.find((x) => x.rpc) || {}).rpc || {};
+      igual("pone al aire la lista, en orden, con la primera también en p_camara", [puesto.p_camara, puesto.p_camaras, puesto.p_grabador], [CAM, [CAM, CAM2], MIO]);
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+    {
+      const { p, subidos, errores } = await salaDeControl("organiza", { camara: CAM, camaras: [CAM, CAM2], retraso_s: 900, grabador: MIO }, DOS);
+      await p.waitForFunction(() => /pantalla dividida/.test(document.getElementById("aire-texto").textContent));
+      cierto("lo que está al aire dice las dos cámaras", /Al aire, en pantalla dividida \(2 cámaras\): Cámara 3 · Mesa <b>1<\/b>, Cámara 5 · Mesa 2; con 15 minutos de retraso\./.test(await p.textContent("#aire-texto")), await p.textContent("#aire-texto"));
+      cierto("y las dos tarjetas dicen AL AIRE", (await p.locator("#camaras li span", { hasText: "AL AIRE" }).filter({ visible: true }).count()) === 2);
+      await p.locator("#mosaico canvas").waitFor({ state: "visible", timeout: 10000 });
+      const t0 = Date.now();
+      while (subidos.length < 2 && Date.now() - t0 < 20000) await p.waitForTimeout(300);
+      cierto("la grabadora muestra la pantalla dividida y la graba en pedazos", subidos.length >= 2 && subidos.every((s) => s.cab.grabador === MIO && s.tam > 100), subidos.length);
+      const colores = await p.evaluate(() => {
+        const c = document.querySelector("#mosaico canvas"); const x = c.getContext("2d");
+        const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
+        return { izq: px(320, 200), der: px(960, 200), medio: px(640, 200), w: c.width, h: c.height };
+      });
+      cierto("el lienzo es de 1280 × 720, con una cámara a cada lado y la raya en medio", colores.w === 1280 && colores.h === 720 && colores.izq.some((v) => v > 40) && colores.der.some((v) => v > 40) && colores.medio.every((v) => v < 20), colores);
+      cierto("sin errores en la página", !errores.length, errores);
+      await p.close();
+    }
+
     console.log("\n=== La sala de control (el equipo) ===");
     {
       const { p, errores } = await salaDeControl("mira", { camara: null, retraso_s: 900, grabador: null }, UNA);
@@ -462,6 +506,18 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       igual("publica solo video, de ida", await p.evaluate(() => window.__rtc[0].transceivers.map((t) => [t.track.kind, t.direction])), [["video", "sendonly"]]);
       cierto("y aplica la respuesta de Cloudflare", await p.evaluate(() => window.__rtc[0].remota && window.__rtc[0].remota.type === "answer"));
       igual("dice qué cámara es", await p.textContent("#numero"), "Cámara 3");
+      await p.waitForFunction(() => document.getElementById("vista").videoWidth > 0, null, { timeout: 10000 });
+      cierto("con el video acostado no avisa de «vertical»", !(await p.locator("#vertical").isVisible()) && await p.evaluate(() => { const v = document.getElementById("vista"); return v.videoWidth > v.videoHeight; }));
+      cierto("fuera de pantalla completa ofrece «Fijar de lado»", await p.locator("#acostar").isVisible());
+      // Un video parado (como sale con el celular vertical): avisa, con palabras.
+      await p.evaluate(() => {
+        const c = document.createElement("canvas"); c.width = 180; c.height = 320;
+        const x = c.getContext("2d"); setInterval(() => { x.fillStyle = "#3a7"; x.fillRect(0, 0, 180, 320); }, 40);
+        document.getElementById("vista").srcObject = c.captureStream(25);
+      });
+      await p.waitForFunction(() => document.getElementById("vista").videoHeight > document.getElementById("vista").videoWidth, null, { timeout: 10000 });
+      await p.locator("#vertical").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+      cierto("con el video parado avisa que sale vertical y cómo arreglarlo", await p.locator("#vertical").isVisible() && /vertical[\s\S]*Fijar de lado/.test(await p.textContent("#vertical")));
       await p.waitForTimeout(1500);
       cierto("la guarda de su tarea lo deja en su página", new URL(p.url()).pathname.endsWith("/metropolitano-camara.html"), p.url());
       cierto("sin errores en la página", !errores.length, errores);
