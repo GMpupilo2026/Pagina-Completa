@@ -7396,6 +7396,37 @@ que la suma cuadre, la lectura de montos, que quien cobra no se lleve un
 especial, la pantalla y el informe de premiación. Lo rompí a propósito
 (los tres modos repartiendo como desempate) y saltó.
 
+### Los puntos extra en la clasificación
+
+Es el «Pts. add.» de Swiss-Manager, que el dueño pidió el 10/12/2026 con el
+resto de lo que faltaba. En «Editar» de cada jugador hay «Puntos extra en la
+clasificación» y su motivo, para cosas como los puntos que trae de una fase
+anterior o una sanción:
+
+- `j.puntosExtra` va en medios puntos y puede ser negativo. El motivo,
+  `j.puntosExtraMotivo`, es obligatorio, porque queda a la vista: sin motivo no
+  se guarda, y vaciar los puntos borra también el motivo.
+- **Suman al ordenar y en la columna de puntos, y nada más.** Entran en
+  `ordenar()` de `js/pareo/desempates.js` (`puntosExtra`): en `fila.puntos` y
+  en los grupos de empatados del encuentro directo (`contextoDe`), que se arman
+  con el total.
+- No cambian ningún desempate: el Buchholz de los rivales sigue siendo lo
+  jugado.
+- No los ve el motor de emparejamiento: `T.puntos` sigue siendo lo jugado.
+  Swiss-Manager tampoco los usa para emparejar.
+- La clasificación trae la columna «Extra» solo si alguien tiene puntos extra,
+  y debajo de la tabla, el motivo de cada uno, escrito.
+- El orden que decide un desempate jugado (`t.desempateCorte`, el «rankcorr»
+  de Swiss-Manager) ya existía: no había que hacerlo.
+
+Como `desempates.js` va dentro del zip de la línea de comandos, se volvió a
+armar `descargas/pareo-integral-cli.zip`.
+
+**Verificador:** `verificar-pareo-puntos-extra.js`. Comprueba que los puntos
+extra sumen al ordenar, que no toquen el Buchholz ni el emparejamiento, el
+descuento, la ficha con su motivo, la columna y el motivo escrito. Lo rompí a
+propósito (sin sumar los extra) y dio 3 fallos.
+
 ### Torneos en Pareo Integral: el espacio público
 
 Lo pidió el dueño del sitio: «un espacio público donde se vean todos los

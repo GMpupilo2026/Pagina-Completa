@@ -647,6 +647,14 @@
     premioCuantosCampo: ["Cuántos", "How many"],
     premiosSinCategorias: ["Ningún jugador tiene categoría anotada.", "No player has a category."],
     premiosAgregar: ["Agregar premio", "Add prize"],
+    // Los puntos extra de la clasificación (desempates.js, puntosExtra).
+    puntosExtraCampo: ["Puntos extra en la clasificación", "Extra points in the standings"],
+    puntosExtraAyuda: ["A favor o en contra, en medios puntos (por ejemplo 1, -0,5). Suman en la clasificación, no en los desempates ni en el emparejamiento.", "For or against, in half points (for example 1, -0.5). They count in the standings, not in the tie-breaks or the pairings."],
+    puntosExtraMotivo: ["Motivo de los puntos extra", "Reason for the extra points"],
+    puntosExtraMal: ["Los puntos extra van en medios puntos, como 1, 0,5 o -1.", "Extra points go in half points, like 1, 0.5 or -1."],
+    puntosExtraSinMotivo: ["Anota el motivo de los puntos extra: queda a la vista en la clasificación.", "Write the reason for the extra points: it is shown in the standings."],
+    puntosExtraColumna: ["Extra", "Extra"],
+    puntosExtraLeyenda: ["puntos que anotó el árbitro, ya sumados en «Pts». Los desempates cuentan solo las partidas.", "points entered by the arbiter, already added to «Pts». The tie-breaks count only the games."],
     premiosAgregado: ["Premio agregado: {p}.", "Prize added: {p}."],
     // Los premios en dinero (PareoPremios.repartirDinero).
     dineroTitulo: ["Premios en dinero", "Prize money"],

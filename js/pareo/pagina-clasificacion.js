@@ -83,11 +83,14 @@
     if (!v.jugadores.length) return;
     // El Elo que gana o pierde cada uno (js/pareo/elo.js), si hay Elo.
     const elos = conElo(v) ? PareoElo.calcular(v, k) : null;
+    // Los puntos extra (desempates.js, puntosExtra): su columna, solo si alguien los tiene.
+    const conExtra = filas.some((f) => f.extra);
     const thElo = elos ? [["Rp", "eloRp"], ["K", "eloK"], ["±Elo", "eloCambio"]].map(([c, d]) => el("th", { class: "num", scope: "col" }, el("abbr", { title: tx(d), texto: c }))) : [];
     tabla.append(el("thead", {}, el("tr", {},
       el("th", { class: "num", scope: "col", texto: tx("puesto") }), el("th", { class: "num", scope: "col", texto: tx("nro") }),
       el("th", { scope: "col", texto: tx("nombre") }), el("th", { scope: "col", texto: tx("institucion") }),
       el("th", { scope: "col", texto: tx("fed") }), el("th", { class: "num", scope: "col", texto: "Elo" }),
+      conExtra ? el("th", { class: "num", scope: "col", texto: tx("puntosExtraColumna") }) : null,
       el("th", { class: "num", scope: "col", texto: tx("pts") }),
       desList.map((c) => el("th", { class: "num", scope: "col" }, el("abbr", { title: (E.catalogo(v).find((x) => x.codigo === c) || {})[Pagina.idioma], texto: c }))), thElo)));
     const cuerpo = el("tbody");
@@ -99,6 +102,7 @@
         el("td", { class: "font-semibold", texto: j.nombre + (j.titulo ? " (" + j.titulo + ")" : "") }),
         el("td", { texto: j.institucion || "" }),
         el("td", { texto: j.fed || "" }), el("td", { class: "num", texto: Number(j.elo) > 0 ? j.elo : "" }),
+        conExtra ? el("td", { class: "num", "data-extra": f.extra ? String(f.extra) : null, texto: f.extra ? textoExtra(f.extra) : "" }) : null,
         el("td", { class: "num font-bold", texto: puntosTexto(f.puntos) }),
         desList.map((c) => el("td", { class: "num", texto: valorDesempate(c, f.valores[c]) })),
         elos ? celdasElo(x).map((c) => el("td", { class: "num", "data-elo": c[0], texto: c[1] })) : null));
@@ -109,6 +113,13 @@
     if (elos) {
       for (const [c, d] of [["Rp", "eloRp"], ["K", "eloK"], ["±Elo", "eloCambio"]]) dl.append(el("div", {}, el("dt", { class: "inline font-semibold", texto: c + ": " }), el("dd", { class: "inline", texto: tx(d) })));
       dl.append(el("p", { class: C.nota + " mt-1", texto: tx("eloNota") }));
+    }
+    if (conExtra) {
+      dl.append(el("div", { class: "sm:col-span-2" }, el("dt", { class: "inline font-semibold", texto: tx("puntosExtraColumna") + ": " }), el("dd", { class: "inline", texto: tx("puntosExtraLeyenda") })));
+      for (const f of filas.filter((x) => x.extra)) {
+        const j = jugador(f.id);
+        dl.append(el("p", { class: "sm:col-span-2", "data-motivo": f.id, texto: j.nombre + ": " + textoExtra(f.extra) + " — " + (j.puntosExtraMotivo || "") }));
+      }
     }
     for (const c of desList) {
       const info = E.catalogo(v).find((x) => x.codigo === c);
@@ -254,6 +265,9 @@
     if (total) caja.append(el("p", { id: "pi-dinero-total", class: "text-sm font-semibold mt-2", texto: tx("dineroTotal", { m: PareoPremios.textoMonto(total, d.moneda) }) }));
     sec.append(caja);
   }
+
+  // +1, −½: con signo y con ½ como los puntos.
+  const textoExtra = (x) => (x > 0 ? "+" : "−") + puntosTexto(Math.abs(x));
 
   // El Elo que gana o pierde cada uno: solo en individual y si alguien tiene Elo.
   const conElo = (v) => !E.esDeEquipos(v) && v.jugadores.some((j) => Number(j.elo) > 0);
