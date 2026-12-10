@@ -544,7 +544,8 @@ function preparar() {
       readable: new ReadableStream({ start(c) { ctl = c; } }),
       writable: new WritableStream({ write(chunk) {
         let resp = [];
-        for (const t of tabs) resp.push(...t.recibir(Array.from(chunk)));
+        // window.__mudos: los tableros que no contestan (un cable cortado).
+        for (const t of tabs) if (!(window.__mudos || []).includes(Number(t.serie))) resp.push(...t.recibir(Array.from(chunk)));
         if (chunk[0] === 0x87 && chunk[1] === 0 && chunk[2] === 0 && resp.length > 1) resp = [resp[0]];   // chocan: llega uno
         for (const m of resp) setTimeout(() => ctl.enqueue(Uint8Array.from(m)), 2);
       } }),
@@ -1119,6 +1120,75 @@ async function pruebaSala(browser) {
   await ctx.close();
 }
 
+// «¿Está todo listo?» antes de la ronda, y el corte de una cadena (varios
+// tableros que dejan de contestar a la vez).
+async function pruebaListoYCorte(browser) {
+  console.log("\n=== pareo-dgt.html: ¿está todo listo? y el corte de la cadena ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.route("https://lichess.org/**", (r) => /[/]api[/]account$/.test(r.request().url())
+    ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+    : r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  for (const i of [3, 2, 1]) {   // al elegir la categoría toma la mesa 1 (y se la quita a otro): de atrás para adelante
+    const fila = "#directo-tableros tr:has(th:has-text('1000" + i + "')) ";
+    await p.selectOption(fila + "select[aria-label^='Categoría']", "111");
+    await p.fill(fila + "input[aria-label^='Mesa']", String(i));
+    await p.dispatchEvent(fila + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForTimeout(2500);   // que se lean los tres relojes
+  const listo = async () => { await p.click("#btn-directo-listo"); return [await p.textContent("#directo-listo-resumen"), await p.$$eval("#directo-listo-lista li", (l) => l.map((x) => x.textContent))]; };
+  const [r1, l1] = await listo();
+  cierto("con todo en orden: «Todo listo», cuántas y en qué tiempo están los relojes (para ver si es el del torneo); el foco va al resultado",
+    /^Todo listo: Sub-12: 3 de 3 listas, relojes en 5:00[.] Revisado a las [0-9]{2}:[0-9]{2}[.]$/.test(r1) && !l1.length && (await p.evaluate(() => document.activeElement.id)) === "t-directo-listo", r1 + " | " + l1.join(" | "));
+  // Un reloj con otro tiempo, uno corriendo con la batería baja, y una pieza que falta.
+  await p.evaluate(() => {
+    const t = window.__tabs;
+    t[1].reloj.izquierda = 900; t[1].reloj.derecha = 900;
+    t[0].reloj.corriendo = true; t[0].reloj.turno = "izquierda"; t[0].reloj.bateriaBaja = true;
+    t[2].ponerFen("rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1");
+  });
+  await p.waitForTimeout(2500);
+  const [r2, l2] = await listo();
+  igual("cada mesa con lo que le falta, en orden de mesa",
+    [r2.replace(/ Revisado a las .*$/, ""), l2],
+    ["Listas 0 de 3. Sub-12: 0 de 3 listas, relojes en 5:00.", [
+      "Mesa 1 de Sub-12 (tablero 10001): el reloj ya está corriendo; el reloj avisa batería baja.",
+      "Mesa 2 de Sub-12 (tablero 10002): el reloj tiene 15:00 y las demás mesas, 5:00.",
+      "Mesa 3 de Sub-12 (tablero 10003): las piezas no están en la posición inicial (revisa e2).",
+    ]]);
+
+  // El corte: los tableros de las mesas 2 y 3 dejan de contestar a la vez.
+  const avisos = () => p.$$eval("#directo-alertas li", (l) => l.map((x) => x.textContent));
+  const esperarAviso = (re) => p.waitForFunction((re) => [...document.querySelectorAll("#directo-alertas li")].some((x) => new RegExp(re).test(x.textContent)), re, { timeout: 30000 });
+  await p.evaluate(() => { window.__mudos = [10002, 10003]; });
+  await esperarAviso("se cortó la cadena");
+  const a1 = await avisos();
+  cierto("dos que dejan de contestar a la vez: un solo aviso, que dice entre qué mesas está el corte",
+    a1.includes("Problema: 2 tableros de Puerto 1 (USB) dejaron de contestar a la vez, desde el tablero 10002 (Sub-12, mesa 2) hasta el tablero 10003 (Sub-12, mesa 3): se cortó la cadena. Si la cadena va en orden de mesa, el corte está entre el tablero 10001 (Sub-12, mesa 1), que contesta, y el tablero 10002 (Sub-12, mesa 2): revisa el cable entre esos dos y ese tablero.") &&
+      !a1.some((x) => /no contesta[.] ¿Se soltó/.test(x)), a1.join(" | "));
+  const [r3, l3] = await listo();
+  cierto("y la revisión dice que no contestan", l3.filter((x) => /: no contesta[.]$/.test(x)).length === 2, r3 + " | " + l3.join(" | "));
+  await p.evaluate(() => { window.__mudos = [10001, 10002, 10003]; });
+  await esperarAviso("Ningún tablero de");
+  cierto("si ninguno contesta: el cable USB, la corriente o el primero de la cadena",
+    (await avisos()).includes("Problema: Ningún tablero de Puerto 1 (USB) contesta (3). Revisa el cable USB y el adaptador, que la cadena tenga corriente y, si todo está bien, el primer tablero de la cadena."), (await avisos()).join(" | "));
+  await p.evaluate(() => { window.__mudos = [10002]; });
+  await esperarAviso("Tablero 10002 .*no contesta[.] ¿Se soltó");
+  cierto("uno solo que no contesta es ese tablero, no la cadena", !(await avisos()).some((x) => /cadena/.test(x)), (await avisos()).join(" | "));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -1130,6 +1200,7 @@ async function pruebaSala(browser) {
   try {
     await pruebaPagina(browser);
     await pruebaSala(browser);
+    await pruebaListoYCorte(browser);
   } finally {
     await browser.close();
   }
