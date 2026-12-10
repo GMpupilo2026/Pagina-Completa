@@ -21612,6 +21612,62 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### Lo demás que se trajo del manual de LiveChess (a mano, jugadas rehechas, línea de tiempo)
+
+El 10/12 se leyó el manual de LiveChess 2.1 (MAN_71006) buscando lo que nos
+faltaba. Ya teníamos lo principal (rey en e4, avisos de la sala, `%clk`, la
+sala en el proyector, la ronda y el resultado desde chess-results). Se
+trajeron cuatro cosas, todas en `crearPartida` y en el panel de la mesa:
+
+- **Anotar a mano** (`ponerAMano`, `jugarAMano`, `quitarUltima`): con un
+  tablero que se daña a media partida, o que lee mal una jugada, quien mira
+  sigue la partida en la pantalla, escribiendo («Cf3», «Rf4», «exd5», «O-O»;
+  también en inglés). Mientras tanto el tablero no cuenta: no borra lo
+  anotado, no avisa «no coincide» y, si no contesta, tampoco «no contesta»
+  (ya se sabe). Al volver a activarlo, si tiene la misma posición, sigue
+  solo. Se guarda (`aMano`), igual que `cerrada`. «Quitar la última» solo
+  existe a mano: con el tablero activo la volvería a leer.
+- **Jugadas rehechas** (`rehacer`): después de un corte de luz o de señal, el
+  tablero vuelve con varias jugadas que no vio y `revisar` (que busca 1 o 2)
+  no las encuentra. Con la partida sin coincidir 5 s (`PAREO_DGT_REHACER_MS`),
+  la página busca hasta 6, una vez por cada cosa distinta que tenga encima.
+  Para no probar miles, cada jugada sale de una casilla que todavía no está
+  como en el tablero y llega a otra que tampoco, salvo **una escala** (una
+  pieza que juega dos veces: Dh5 y Dxf7). Primero las secuencias más cortas.
+  En medio juego tarda unos 50 ms. **Dos frenos para no inventar jugadas**:
+  si el reloj corre, después de lo rehecho le tiene que tocar a quien tiene
+  el reloj corriendo (una pieza mal puesta casi nunca cuadra con eso), y si
+  dos órdenes distintos llegan a lo mismo (Cf3 y Cc3 cambiados) el aviso lo
+  dice, para revisarlo con la planilla y corregirlo a mano. Las rehechas
+  quedan marcadas (`origenes`: "t" tablero, "m" a mano, "r" rehecha).
+- **La línea de tiempo** (`linea`, en el panel, «Línea de tiempo (para un
+  reclamo)»): cada jugada con la hora en que llegó (24 horas, de Costa Rica),
+  cuánto pensó desde la jugada anterior, el reloj que le quedó y de dónde
+  salió, más cuándo se detuvo el reloj y dónde terminó. Es la «PCR» de
+  LiveChess, reducida a lo que sirve en un reclamo. Las horas se guardan
+  (`horas`). Se pinta solo con el `<details>` abierto. **No** se agregó
+  `%emt` al PGN: Lichess no lo usa y cambiaba el texto de todos los PGN que
+  ya se comparan.
+- **Batería baja del reloj** (el bit 0x04 del estado, que el lector ya leía):
+  un aviso para cambiarle las pilas entre partidas. El tablero virtual
+  (`dgt-tablero.js`) aprendió a mandarlo (`reloj.bateriaBaja`).
+- **Dónde está cada tablero** (`estado.notas`, en el panel): «Gimnasio»,
+  «Tarima»… Va en todos los avisos de ese tablero y en su tarjeta de la sala.
+
+**No se trajo**: Chess960 (no lo jugamos), Bluetooth e inalámbrico (el mismo
+manual los desaconseja para torneos), la nube propia (Lichess lo hace mejor y
+no borra a las 2 semanas), el registro de jugadores (lo trae chess-results) ni
+bajar las partidas viejas de la memoria del tablero sin torneo. Esto último
+se puede hacer, pero hay que probarlo con tableros de verdad, y el
+Metropolitano no lo necesita.
+
+Lo prueba `verificar-pareo-dgt-lector.js`: sin navegador, el lector (a mano,
+rehacer con su tiempo, el freno del reloj, guardar y recargar); con
+navegador, el panel (la nota en los avisos, rehacer solo con su aviso y
+«Entendido», la línea de tiempo, anotar a mano con el foco y los mensajes, la
+batería). Sacar `aMano` de `revisar` hace saltar cinco comprobaciones;
+sacar el freno del reloj, dos.
+
 #### La partida termina donde se detuvo el reloj, no donde dejaron de mover piezas
 
 Al terminar, los jugadores paran el reloj y muchas veces siguen moviendo

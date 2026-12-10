@@ -387,6 +387,68 @@ function pruebaDesorden() {
   ch8.move("c4"); band.tablero(T.volcado(ch8.fen()).slice(3));
   band.reloj(L.leerReloj(T.bwtime({ izquierda: 0, derecha: 30, corriendo: false, bandera: "izquierda" })));
   igual("el reloj detenido por la bandera no es una parada (eso es el aviso de la bandera)", [band.parado(), !!band.bandera()], [null, true]);
+
+  // A mano: el tablero no cuenta y las jugadas se anotan en la pantalla (en español o en inglés).
+  const mano = L.crearPartida(Chess);
+  const ch9 = new Chess();
+  mano.tablero(T.volcado(ch9.fen()).slice(3));
+  ch9.move("e4"); mano.tablero(T.volcado(ch9.fen()).slice(3));
+  igual("sin «a mano» no se puede anotar en la pantalla", mano.jugarAMano("e5"), null);
+  mano.ponerAMano(true);
+  igual("a mano: «e5», «Cf3» (en español), «Nc6» (en inglés) y una ilegal que no entra", [mano.jugarAMano("e5"), mano.jugarAMano("Cf3"), mano.jugarAMano("Nc6"), mano.jugarAMano("Dh5+"), mano.jugarAMano("Ab5")], ["e5", "Nf3", "Nc6", null, "Bb5"]);
+  mano.tablero(T.volcado(ch9.fen()).slice(3));
+  igual("el tablero (que se quedó en 1. e4) no cuenta: ni borra lo anotado ni la deja «trabada»", [mano.jugadas(), mano.trabadaDesde(), mano.jugadaProbable()], [["e4", "e5", "Nf3", "Nc6", "Bb5"], null, null]);
+  igual("«Quitar la última» quita Ab5", [mano.quitarUltima(), mano.jugadas().length], ["Bb5", 4]);
+  igual("la línea de tiempo dice de dónde salió cada jugada", mano.linea().map((x) => x.origen).join(""), "tmmm");
+  const gm = mano.guardar();
+  const mano2 = L.crearPartida(Chess, { guardada: gm });
+  igual("al recargar sigue a mano, con sus jugadas y su origen", [mano2.aMano(), mano2.jugadas(), mano2.linea().map((x) => x.origen).join("")], [true, ["e4", "e5", "Nf3", "Nc6"], "tmmm"]);
+  ["e5", "Nf3", "Nc6"].forEach((x) => ch9.move(x));
+  mano.tablero(T.volcado(ch9.fen()).slice(3));
+  mano.ponerAMano(false);
+  ch9.move("Bc4"); mano.tablero(T.volcado(ch9.fen()).slice(3));
+  igual("al volver al tablero (ya arreglado, con la misma posición) sigue solo", [mano.aMano(), mano.jugadas()], [false, ["e4", "e5", "Nf3", "Nc6", "Bc4"]]);
+
+  // Jugadas rehechas: el tablero vuelve de un corte con varias jugadas que no vio.
+  const corte = L.crearPartida(Chess);
+  const chA = new Chess();
+  corte.tablero(T.volcado(chA.fen()).slice(3));
+  chA.move("d4"); corte.tablero(T.volcado(chA.fen()).slice(3));
+  ["d5", "c4", "e6", "Nc3", "Nf6"].forEach((x) => chA.move(x));
+  corte.tablero(T.volcado(chA.fen()).slice(3));
+  igual("cinco jugadas sin ver: revisar no las encuentra (busca 1 o 2) y queda sin coincidir", corte.jugadas(), ["d4"]);
+  const t0 = Date.now();
+  const rh = corte.rehacer();
+  const ms = Date.now() - t0;
+  igual("«rehacer» encuentra las cinco (llega a la misma posición), marcadas como rehechas", [rh && rh.jugadas.slice().sort(), corte.fen().split(" ")[0], corte.linea().map((x) => x.origen).join("")], [["Nc3", "Nf6", "c4", "d5", "e6"], chA.fen().split(" ")[0], "trrrrr"]);
+  cierto("y en poco tiempo (menos de 2 s)", ms < 2000, ms + " ms");
+  igual("hay otros órdenes posibles (Cf6 antes de e6…): lo dice, para que el árbitro lo revise", rh && rh.dudoso, true);
+  const corte2 = L.crearPartida(Chess);
+  const chB = new Chess();
+  corte2.tablero(T.volcado(chB.fen()).slice(3));
+  chB.move("e4"); corte2.tablero(T.volcado(chB.fen()).slice(3));
+  ["e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"].forEach((x) => chB.move(x));
+  corte2.tablero(T.volcado(chB.fen()).slice(3));
+  const rh2 = corte2.rehacer();
+  igual("seis jugadas que terminan en mate: se rehacen y el resultado sale solo", [rh2 && rh2.jugadas.length, corte2.resultado()], [6, "1-0"]);
+  const corte3 = L.crearPartida(Chess);
+  const chC = new Chess();
+  corte3.tablero(T.volcado(chC.fen()).slice(3));
+  chC.move("e4"); corte3.tablero(T.volcado(chC.fen()).slice(3));
+  corte3.tablero(T.volcado("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".replace("4P3/8", "4P3/2N5").replace("RNBQKBNR b", "R1BQKBNR b").replace("PPPP1PPP/R1BQKBNR", "PPPP1PPP/R1BQKBNR")).slice(3));
+  igual("si no hay jugadas legales que lleguen (una pieza mal puesta), no inventa nada", [corte3.rehacer(), corte3.jugadas()], [null, ["e4"]]);
+  // Con el reloj: le toca a quien tiene el reloj corriendo. Tres jugadas rehechas dejarían el turno a las negras.
+  const corte4 = L.crearPartida(Chess);
+  const chD = new Chess();
+  corte4.tablero(T.volcado(chD.fen()).slice(3));
+  chD.move("e4"); corte4.tablero(T.volcado(chD.fen()).slice(3));
+  corte4.reloj(L.leerReloj(T.bwtime({ izquierda: 298, derecha: 300, turno: "derecha", corriendo: true })));   // corre el de las negras: las blancas a la izquierda
+  ["e5", "Nf3", "Nc6"].forEach((x) => chD.move(x));
+  corte4.tablero(T.volcado(chD.fen()).slice(3));
+  corte4.reloj(L.leerReloj(T.bwtime({ izquierda: 290, derecha: 295, turno: "derecha", corriendo: true })));   // pero corre el de las negras, y ahí les toca a las blancas
+  igual("si el reloj no cuadra con quién juega después, no se rehace (algo está mal puesto)", corte4.rehacer(), null);
+  corte4.reloj(L.leerReloj(T.bwtime({ izquierda: 290, derecha: 295, turno: "izquierda", corriendo: true })));
+  igual("con el reloj de las blancas corriendo, sí", corte4.rehacer() && corte4.jugadas().length, 4);
 }
 
 // ------------------------------------------------------------ la página
@@ -635,7 +697,7 @@ async function pruebaSala(browser) {
   await p.route("https://lichess.org/**", (r) => /\/api\/account$/.test(r.request().url())
     ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
     : r.fulfill({ contentType: "application/json", body: "{}" }));
-  await p.addInitScript(() => { window.PAREO_DGT_TRABADA_MS = 1500; });
+  await p.addInitScript(() => { window.PAREO_DGT_TRABADA_MS = 1500; window.PAREO_DGT_REHACER_MS = 1000; });
   await p.addInitScript(preparar);
   await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
   await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
@@ -802,6 +864,7 @@ async function pruebaSala(browser) {
     [(await detalle()).jugadas.startsWith("1. e4 ("), (await avisos()).some((x) => /10001/.test(x))], [true, false]);
   // Se vuelve a abrir (para el resto de la prueba): el tablero otra vez en 1. e4 y el reloj corriendo.
   await p.evaluate((fen) => { const t = window.__tabs[0]; t.ponerFen(fen); t.reloj.corriendo = true; t.reloj.turno = "derecha"; }, DESPUES_E4);
+  await p.waitForTimeout(1500);   // que el tablero acomodado se lea antes de volver a abrir (si no, se anotan e5 y Cf3 del análisis)
   await p.click("#directo-detalle-acciones button:has-text('Volver a abrir la partida')");
   await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "En juego", null, { timeout: 15000 });
   igual("«Volver a abrir la partida» la deja otra vez en juego", (await detalle()).jugadas, "1. e4");
@@ -940,6 +1003,49 @@ async function pruebaSala(browser) {
   await p.waitForFunction(() => /Re4/.test(document.querySelector("#directo-tableros tr:nth-child(3) td:nth-child(5)").textContent), null, { timeout: 15000 });
   await p.waitForTimeout(1500);
   cierto("un rey que llega a e4 jugando (un final) no avisa: es una jugada", !(await panelVisible()));
+
+  // La nota de dónde está el tablero, y que vaya en sus avisos.
+  await p.click("#directo-tableros tr:nth-child(3) th button");
+  await p.fill("#directo-detalle-nota", "Gimnasio");
+  await p.press("#directo-detalle-nota", "Tab");
+  // Jugadas que el tablero no vio (un corte): tres de golpe, con el reloj de las blancas corriendo.
+  await p.evaluate(() => { const t = window.__tabs[2]; for (const x of ["Nc6", "c3", "Nf6"]) t.chess.move(x); t.ponerFen(t.chess.fen()); t.reloj.turno = "izquierda"; t.reloj.corriendo = true; });
+  await esperarAviso("Tablero 10003 .*se rehicieron");
+  igual("tres jugadas sin ver se rehacen solas y se avisa cuáles, con la nota de dónde está el tablero",
+    (await avisos()).find((x) => /rehicieron/.test(x)).replace(/Entendido$/, ""),
+    "Tablero 10003 (Sub-12, mesa 3, Gimnasio): se rehicieron 3 jugadas que el tablero no vio, desde la 4… (Cc6, c3, Cf6+).");
+  await p.click("#directo-alertas button:has-text('Entendido')");
+  await p.waitForFunction(() => ![...document.querySelectorAll("#directo-alertas li")].some((x) => /rehicieron/.test(x.textContent)), null, { timeout: 5000 });
+  cierto("«Entendido» quita el aviso", true);
+  // La línea de tiempo: cada jugada con su hora, y las rehechas marcadas.
+  await p.click("#directo-linea summary");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-linea-lista li").length >= 10, null, { timeout: 5000 });
+  const linea = await p.$$eval("#directo-linea-lista li", (l) => l.map((x) => x.textContent));
+  igual("la línea de tiempo tiene las 10 jugadas con su hora; la primera dice cuánto le quedó y las rehechas se marcan",
+    [linea.length, /^\d\d:\d\d:\d\d · 1\. d3 · le quedan 4:58$/.test(linea[0]) || linea[0], /· 5… Cf6\+ · .*rehecha \(el tablero no la vio\)$/.test(linea[9]) || linea[9], /pensó \d+:\d\d/.test(linea[1]) || linea[1]],
+    [10, true, true, true]);
+  // A mano: el tablero no cuenta; las jugadas se escriben (en español).
+  await p.click("#directo-amano summary");
+  igual("sin activarlo, no se puede escribir", await p.evaluate(() => document.getElementById("directo-amano-campos").disabled), true);
+  await p.check("#directo-amano-si");
+  igual("al activarlo, el foco va a la jugada", await p.evaluate(() => document.activeElement.id), "directo-amano-jugada");
+  await p.fill("#directo-amano-jugada", "Rf4");
+  await p.press("#directo-amano-jugada", "Enter");
+  await p.waitForFunction(() => /^Anotada/.test(document.getElementById("directo-amano-msg").textContent), null, { timeout: 5000 });
+  igual("«Rf4» (el rey, en español) se anota y queda en la partida", [await p.textContent("#directo-amano-msg"), (await detalle()).jugadas.endsWith("6. Rf4")], ["Anotada: 6. Rf4.", true]);
+  await p.fill("#directo-amano-jugada", "Dh5");
+  await p.press("#directo-amano-jugada", "Enter");
+  await p.waitForFunction(() => /no es una jugada/.test(document.getElementById("directo-amano-msg").textContent), null, { timeout: 5000 }).catch(() => {});
+  igual("una que no es legal se dice, y el texto se queda para corregirlo", [await p.textContent("#directo-amano-msg"), await p.inputValue("#directo-amano-jugada")], ["«Dh5» no es una jugada legal en esta posición.", "Dh5"]);
+  await esperarAviso("Tablero 10003 .*se anota a mano");
+  await p.click("#directo-amano-quitar");
+  igual("«Quitar la última» quita Rf4", [await p.textContent("#directo-amano-msg"), (await detalle()).jugadas], ["Se quitó 6. Rf4.", "1. d3 a6 2. Rd2 a5 3. Re3 a4 4. Re4 Cc6 5. c3 Cf6+"]);
+  await p.uncheck("#directo-amano-si");
+  igual("al volver al tablero (con la misma posición) sigue solo, sin avisos", [await p.textContent("#directo-amano-msg"), (await avisos()).some((x) => /10003/.test(x))], ["El tablero vuelve a contar.", false]);
+  // La batería baja del reloj.
+  await p.evaluate(() => { window.__tabs[2].reloj.bateriaBaja = true; });
+  await esperarAviso("Tablero 10003 .*batería baja");
+  cierto("el reloj con batería baja se avisa", (await avisos()).some((x) => x === "Atención: Tablero 10003 (Sub-12, mesa 3, Gimnasio): el reloj avisa batería baja. Cámbiale las pilas entre partidas: si se apaga, no llega el tiempo."), (await avisos()).join(" | "));
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }

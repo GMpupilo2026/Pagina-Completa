@@ -325,6 +325,11 @@
     let blancasAntes = null;
     const relojes = [];             // segundos que le quedaban a quien hizo cada jugada
     const sans = [];                // las jugadas en SAN: chess.history() las vuelve a armar todas cada vez (caro)
+    // De cada jugada: a qué hora se anotó (la línea de tiempo para un reclamo)
+    // y de dónde salió: "t" del tablero, "m" a mano, "r" rehecha (el tablero
+    // no la vio: un corte de luz o de señal).
+    const horas = [], origenes = [];
+    let aMano = false;              // el tablero no cuenta: las jugadas se anotan en la pantalla
     let ultimoReloj = null;
     let resultado = "*";
     let trabadaDesde = null;        // desde cuándo el tablero no coincide con la partida
@@ -381,8 +386,19 @@
       return null;
     }
 
+    // Una jugada más (o varias), con su hora y de dónde salió.
+    function anotar(movs, origen) {
+      const nuevas = movs.map((m) => chess.move(m).san);
+      for (const san of nuevas) { sans.push(san); relojes.push(null); horas.push(ahoraMs()); origenes.push(origen || "t"); }
+      return nuevas;
+    }
+    // Quita las últimas k jugadas (de la partida y de chess.js).
+    function quitar(k) {
+      for (let i = 0; i < k && sans.length; i++) { chess.undo(); sans.pop(); relojes.pop(); horas.pop(); origenes.pop(); }
+    }
+
     p.revisar = function () {
-      if (resultado !== "*" || cerrada) return { nuevas: [], atras: 0 };
+      if (resultado !== "*" || cerrada || aMano) return { nuevas: [], atras: 0 };
       if (rotado === null) {
         if (colocacion(casillas) === INICIAL) rotado = false;
         else if (colocacion(girar(casillas)) === INICIAL) rotado = true;
@@ -393,9 +409,7 @@
       if (ahora === piezasDe(chess.fen())) return { nuevas: [], atras: 0 };
       const encontradas = buscar(ahora);
       if (encontradas) {
-        const nuevas = encontradas.map((m) => chess.move(m).san);
-        sans.push(...nuevas);
-        for (let i = 0; i < nuevas.length; i++) relojes.push(null);
+        const nuevas = anotar(encontradas);
         ponerResultado();
         p.cambios += 1;
         return { nuevas, atras: 0 };
@@ -413,11 +427,9 @@
         for (let i = 0; i < k; i++) chess.undo();
         const otra = piezasDe(chess.fen()) === ahora ? [] : buscar(ahora);
         if (otra) {
-          relojes.splice(relojes.length - k, k);
-          sans.splice(sans.length - k, k);
-          const nuevas = otra.map((m) => chess.move(m).san);
-          sans.push(...nuevas);
-          for (let i = 0; i < nuevas.length; i++) relojes.push(null);
+          // chess.js ya volvió k atrás: se recortan las listas a la par.
+          sans.splice(sans.length - k, k); relojes.splice(relojes.length - k, k); horas.splice(horas.length - k, k); origenes.splice(origenes.length - k, k);
+          const nuevas = anotar(otra);
           ponerResultado();
           p.cambios += 1;
           return { nuevas, atras: k };
@@ -440,14 +452,14 @@
     // Una pieza en la mano dura segundos; una pieza mal puesta o una jugada
     // ilegal, mucho más: quien mira cuánto lleva así decide si avisar.
     function anotarTrabada() {
-      const d = resultado === "*" && !cerrada ? p.diferencias() : [];
+      const d = resultado === "*" && !cerrada && !aMano ? p.diferencias() : [];
       if (d && d.length) { if (trabadaDesde === null) trabadaDesde = ahoraMs(); }
       else trabadaDesde = null;
     }
     p.trabadaDesde = () => trabadaDesde;
     // Qué se jugó según las piezas, cuando no coincide con ninguna jugada
     // legal (ver jugadaProbable). null si coincide o espera la posición inicial.
-    p.jugadaProbable = () => (rotado === null || resultado !== "*" || cerrada ? null : jugadaProbable(Chess, chess.fen(), colocacion(fisico())));
+    p.jugadaProbable = () => (rotado === null || resultado !== "*" || cerrada || aMano ? null : jugadaProbable(Chess, chess.fen(), colocacion(fisico())));
 
     // Lo que trae el tablero.
     p.tablero = function (todas) { for (let i = 0; i < 64; i++) casillas[i] = todas[i] || 0; const r = p.revisar(); anotarTrabada(); return r; };
@@ -522,13 +534,113 @@
     // (chess-results o el árbitro).
     p.terminarEn = function (n) {
       n = Math.max(0, Math.min(sans.length, Math.floor(n)));
-      while (sans.length > n) { chess.undo(); sans.pop(); relojes.pop(); }
+      quitar(sans.length - n);
       cerrada = true;
       parado = null;
       trabadaDesde = null;
       p.cambios += 1;
     };
     p.cerrada = () => cerrada;
+
+    // ---- A mano: cuando un tablero falla a media partida (o lee mal una
+    // jugada), quien mira sigue la partida en la pantalla. Mientras tanto el
+    // tablero no cuenta; al volver a él, si coincide, sigue solo.
+    p.aMano = () => aMano;
+    p.ponerAMano = function (si) {
+      si = !!si;
+      if (si === aMano) return;
+      aMano = si;
+      trabadaDesde = null;
+      p.cambios += 1;
+      if (!si) { p.revisar(); anotarTrabada(); }
+    };
+    // «Cf3», «Nf3», «exd5», «O-O», «0-0», «e8=D»: en español o en inglés.
+    // Devuelve la jugada anotada (SAN) o null si no es legal.
+    p.jugarAMano = function (texto) {
+      if (!aMano || resultado !== "*" || cerrada) return null;
+      const t = String(texto || "").trim().replace(/0-0-0/g, "O-O-O").replace(/0-0/g, "O-O")
+        .replace(/^[CATDR]/, (l) => ({ C: "N", A: "B", T: "R", D: "Q", R: "K" })[l])
+        .replace(/=([CATD])/i, (_, l) => "=" + ({ C: "N", A: "B", T: "R", D: "Q" })[l.toUpperCase()]);
+      if (!t) return null;
+      let mv = null;
+      try { mv = chess.move(t, { sloppy: true }); } catch (_) { mv = null; }
+      if (!mv) return null;
+      chess.undo();
+      const [san] = anotar([mv], "m");
+      ponerResultado();
+      p.cambios += 1;
+      return san;
+    };
+    // Quita la última jugada (solo a mano: con el tablero, la volvería a leer).
+    p.quitarUltima = function () {
+      if (!aMano || !sans.length || cerrada) return null;
+      const san = sans[sans.length - 1];
+      quitar(1);
+      if (resultado !== "*") resultado = "*";
+      p.cambios += 1;
+      return san;
+    };
+
+    // ---- Jugadas rehechas: después de un corte (de luz o de señal) el
+    // tablero vuelve con varias jugadas hechas que no vio. Se buscan las que
+    // llevan de la partida a lo que tiene encima, hasta `max` (6): cada una
+    // sale de una casilla que todavía no está como en el tablero y llega a
+    // otra que tampoco (así se prueban pocas, no miles), salvo una sola
+    // «escala» por partida (una pieza que juega dos veces). Si dos órdenes
+    // distintos llegan a lo mismo (Cf3 y Cc3 cambiados) se dice: el orden
+    // puede no ser el real. Lo llama la página cuando la partida lleva un rato
+    // sin coincidir, no a cada lectura.
+    p.rehacer = function (max) {
+      if (resultado !== "*" || cerrada || aMano || rotado === null) return null;
+      const objetivo = colocacion(fisico());
+      if (objetivo === piezasDe(chess.fen())) return null;
+      const tope = Math.min(8, max || 6);
+      const sols = [], camino = [];
+      let pasos = 0;
+      // Si el reloj corre y se sabe de qué lado juegan las blancas, después
+      // de las jugadas rehechas le toca a quien tiene el reloj corriendo: así
+      // no se «explica» una pieza mal puesta con jugadas que nadie hizo.
+      const rl = ultimoReloj;
+      const turnoCuadra = () => !(rl && rl.corriendo && rl.turno && blancasA) || ladoDe(chess.turn()) === rl.turno;
+      // `escalas`: cuántas jugadas pueden caer en una casilla que al final
+      // queda como estaba (una pieza que juega dos veces: Dh5 y después Dxf7).
+      function dfs(resta, escalas) {
+        if (sols.length > 1 || pasos > 200000) return;
+        const ahora = expandir(piezasDe(chess.fen())), meta = expandir(objetivo);
+        const dif = [];
+        for (let i = 0; i < 64; i++) if (ahora[i] !== meta[i]) dif.push(i);
+        if (!dif.length) { if (!resta && turnoCuadra()) sols.push(camino.slice()); return; }
+        // Una jugada cambia 2 casillas (3 al paso, 4 al enrocar).
+        if (!resta || dif.length > 4 * resta) return;
+        const llegada = new Set(dif.map(nombre));
+        for (const i of dif) {
+          for (const m of chess.moves({ square: nombre(i), verbose: true })) {
+            const escala = !llegada.has(m.to);
+            if (escala && (!escalas || resta < 2)) continue;
+            pasos += 1;
+            chess.move(m); camino.push(m);
+            dfs(resta - 1, escala ? escalas - 1 : escalas);
+            camino.pop(); chess.undo();
+            if (sols.length > 1) return;
+          }
+        }
+      }
+      // Primero las más cortas, y sin escalas antes que con una.
+      for (let n = 1; n <= tope && !sols.length; n++) { dfs(n, 0); if (!sols.length) dfs(n, 1); }
+      if (!sols.length) return null;
+      const nuevas = anotar(sols[0], "r");
+      ponerResultado();
+      trabadaDesde = null;
+      p.cambios += 1;
+      return { jugadas: nuevas, dudoso: sols.length > 1 };
+    };
+
+    // La línea de tiempo: cada jugada con su hora, cuánto pensó (desde la
+    // jugada anterior), el reloj que le quedó y de dónde salió.
+    p.linea = () => sans.map((san, i) => ({
+      n: i + 1, san, hora: horas[i], origen: origenes[i], reloj: relojes[i],
+      penso: horas[i] != null && i > 0 && horas[i - 1] != null ? Math.max(0, Math.round((horas[i] - horas[i - 1]) / 1000)) : null,
+    }));
     // Si se cerró por error: se vuelven a anotar las jugadas (las que falten
     // se buscan contra lo que tiene el tablero, como siempre).
     p.reabrir = function () { if (!cerrada) return; cerrada = false; p.cambios += 1; const r = p.revisar(); anotarTrabada(); return r; };
@@ -560,7 +672,8 @@
 
     // Lo que se guarda para no perder la partida si se recarga la página
     // (y se le vuelve a pasar a crearPartida en opciones.guardada).
-    p.guardar = () => Object.assign({ jugadas: sans.slice(), tiempos: relojes.slice(), resultado, rotado, blancasA }, cerrada ? { cerrada: true } : {});
+    p.guardar = () => Object.assign({ jugadas: sans.slice(), tiempos: relojes.slice(), resultado, rotado, blancasA, horas: horas.slice() },
+      origenes.some((x) => x !== "t") ? { origenes: origenes.slice() } : {}, cerrada ? { cerrada: true } : {}, aMano ? { aMano: true } : {});
 
     if (o.guardada) {
       const g = o.guardada;
@@ -569,8 +682,13 @@
         if (!mv) break;
         sans.push(mv.san);
         relojes.push(null);
+        horas.push(null);
+        origenes.push("t");
       }
       (g.tiempos || []).slice(0, sans.length).forEach((t, i) => { relojes[i] = t == null ? null : t; });
+      (g.horas || []).slice(0, sans.length).forEach((h, i) => { horas[i] = h == null ? null : h; });
+      (g.origenes || []).slice(0, sans.length).forEach((x, i) => { if (x === "m" || x === "r") origenes[i] = x; });
+      if (g.aMano) aMano = true;
       if (g.resultado) resultado = g.resultado;
       if (typeof g.rotado === "boolean") rotado = g.rotado;
       if (g.blancasA) blancasA = g.blancasA;
