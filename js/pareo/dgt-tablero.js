@@ -158,7 +158,8 @@
     // La bandera caída (r.bandera = "izquierda" | "derecha"): el bit 0x10 de las horas.
     if (r.bandera === "derecha") der[0] |= 0x10;
     if (r.bandera === "izquierda") izq[0] |= 0x10;
-    const estado = (r.corriendo ? 0x01 : 0) | (r.turno === "derecha" ? 0x08 : 0) | (r.turno === "izquierda" ? 0x10 : 0);
+    // r.bateriaBaja: el bit 0x04 del estado (el reloj avisa que se le acaban las pilas).
+    const estado = (r.corriendo ? 0x01 : 0) | (r.bateriaBaja ? 0x04 : 0) | (r.turno === "derecha" ? 0x08 : 0) | (r.turno === "izquierda" ? 0x10 : 0);
     return der.concat(izq, [estado]);
   }
   // En la memoria: el reloj que quedó parado al apretar (0x70 el de la izquierda).

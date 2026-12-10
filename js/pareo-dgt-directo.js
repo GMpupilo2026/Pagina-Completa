@@ -35,6 +35,9 @@
     // si terminó (una pausa corta del árbitro no es un final). Con jugadas
     // después de detenerlo, se pregunta enseguida: suelen ser de análisis.
     const PARADO_MS = window.PAREO_DGT_PARADO_MS || 15000;
+    // Sin coincidir tanto tiempo, se buscan jugadas que el tablero no vio (un
+    // corte de luz o de señal): una vez por cada cosa distinta que tenga encima.
+    const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
 
     function leer() {
         try {
@@ -47,8 +50,9 @@
             }
             return { asignadas, conocidos: Array.isArray(e.conocidos) ? e.conocidos : [], juegos: e.juegos && typeof e.juegos === "object" ? e.juegos : {}, sonido: !!e.sonido,
                 rey: e.rey !== false, casillaRey: /^[a-h][1-8]$/.test(e.casillaRey || "") ? e.casillaRey : "e4",
-                ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "" };
-        } catch (_) { return { asignadas: {}, conocidos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4" }; }
+                ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
+                notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
+        } catch (_) { return { asignadas: {}, conocidos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -144,6 +148,7 @@
         // ronda haya llegado tarde (sin internet no se lee chess-results).
         const repetir = !guardada && t.inicio && t.inicioTrasJugadas && t.desdeInicio.length;
         t.juego = { tnr, ronda, partida: DgtLector.crearPartida(Chess, guardada ? { guardada } : {}) };
+        t.rehechas = null;
         t.vistos = -1;
         if (repetir) {
             t.juego.partida.tablero(t.inicio);
@@ -286,9 +291,25 @@
                 }
             }
         }
+        rehacerSiHaceFalta(t);
         despues(t);
         // También si salió la ronda nueva y este tablero todavía termina la anterior.
         if (t.juego.partida.cambios !== t.vistos || rondaObjetivo(t).ronda !== t.objetivoVisto) pintarFila(t);
+    }
+
+    function rehacerSiHaceFalta(t) {
+        const p = t.juego && t.juego.partida;
+        const desde = p && p.trabadaDesde();
+        if (desde == null || t.reyMostrado || Date.now() - desde < REHACER_MS) return;
+        const clave = DgtLector.colocacion(p.casillas());
+        if (t.rehacerVisto === clave) return;
+        t.rehacerVisto = clave;
+        const r = p.rehacer(6);
+        if (!r) return;
+        t.rehechas = { jugadas: r.jugadas, dudoso: r.dudoso, desde: p.jugadas().length - r.jugadas.length };
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): se rehicieron " + r.jugadas.length + " jugadas que el tablero no vio (" + r.jugadas.map(espanol).join(", ") + ")" + (r.dudoso ? "; hay otro orden posible: revísalo con la planilla" : "") + ".");
+        anotarJuego(t);
+        pintarFila(t);
     }
 
     async function vuelta(p, n) {
@@ -518,7 +539,8 @@
 
     const NOMBRE_PIEZA = { P: "un peón blanco", N: "un caballo blanco", B: "un alfil blanco", R: "una torre blanca", Q: "una dama blanca", K: "el rey blanco",
         p: "un peón negro", n: "un caballo negro", b: "un alfil negro", r: "una torre negra", q: "una dama negra", k: "el rey negro", ".": "nada" };
-    const dondeEsta = (t) => { const a = asignacion(t.dir); return a ? nombreDe(a.tnr) + ", mesa " + a.mesa : "sin mesa"; };
+    const notaDe = (t) => String(estado.notas[t.dir] || "").trim();
+    const dondeEsta = (t) => { const a = asignacion(t.dir); return (a ? nombreDe(a.tnr) + ", mesa " + a.mesa : "sin mesa") + (notaDe(t) ? ", " + notaDe(t) : ""); };
     // «5, 7, 8» y, si son muchas, las primeras y cuántas más.
     const lista = (xs) => xs.slice(0, 12).join(", ") + (xs.length > 12 ? " y " + (xs.length - 12) + " más" : "");
 
@@ -527,7 +549,8 @@
         const out = [];
         const orden = [...tableros.values()].sort((a, b) => a.dir - b.dir);
         for (const t of orden) {
-            if (t.fallas >= 3) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
+            // Anotando a mano (el tablero se dañó), que no conteste ya se sabe.
+            if (t.fallas >= 3 && !(t.juego && t.juego.partida.aMano())) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
             const p = t.juego && t.juego.partida;
             if (!p) continue;
             const desde = p.trabadaDesde();
@@ -544,6 +567,17 @@
             const b = p.resultado() === "*" ? p.bandera() : null;
             if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso",
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): cayó la bandera de " + (b.color === "w" ? "las blancas" : b.color === "b" ? "las negras" : "la " + b.lado) + ". El resultado lo decide el árbitro." });
+            const rl = p.ultimoReloj();
+            if (rl && rl.bateriaBaja) out.push({ clave: "bateria-" + t.dir, tipo: "aviso",
+                texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): el reloj avisa batería baja. Cámbiale las pilas entre partidas: si se apaga, no llega el tiempo." });
+            if (p.aMano()) out.push({ clave: "amano-" + t.dir, tipo: "info", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): se anota a mano; el tablero no cuenta hasta que lo vuelvas a activar en su panel." });
+            if (t.rehechas) {
+                const r = t.rehechas;
+                out.push({ clave: "rehechas-" + t.dir + "-" + r.desde, tipo: r.dudoso ? "aviso" : "info", dir: t.dir,
+                    texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): se rehicieron " + r.jugadas.length + " jugadas que el tablero no vio, desde la " + numeroDe(r.desde + 1).trim() + " (" + r.jugadas.map(espanol).join(", ") + ")." +
+                        (r.dudoso ? " Hay otro orden posible que llega a la misma posición: revísalo con la planilla y, si hace falta, corrígelo a mano." : ""),
+                    acciones: [{ accion: "visto", texto: "Entendido" }] });
+            }
             // El reloj detenido: ¿terminó ahí? Lo que se movió después suele ser análisis.
             const pa = p.parado();
             if (pa && pa.jugadas && (pa.despues > 0 || (p.resultado() === "*" && Date.now() - pa.desde >= PARADO_MS))) {
@@ -586,7 +620,8 @@
         // El aviso de cada tablero, para su estado en la lista y en el panel.
         avisosDe = new Map();
         for (const a of xs) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !avisosDe.has(Number(m[1]))) avisosDe.set(Number(m[1]), a); }
-        accionesDe = new Map(xs.filter((a) => a.acciones).map((a) => [a.dir, a]));
+        accionesDe = new Map();
+        for (const a of xs) if (a.acciones && !accionesDe.has(a.dir)) accionesDe.set(a.dir, a);
         for (const t of tableros.values()) pintarEstadoDe(t);
         pintarFiltros();
         pintarDetalle();
@@ -638,6 +673,8 @@
             API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida terminó en " + ult + (pa.despues ? "; se quitaron " + pa.despues + " jugada" + (pa.despues === 1 ? "" : "s") + " de análisis" : "") + ". Lo que se mueva después no va a la transmisión.");
         } else if (b.dataset.accion === "seguir") {
             p.seguir();
+        } else if (b.dataset.accion === "visto") {
+            t.rehechas = null;
         } else if (b.dataset.accion === "reabrir") {
             p.reabrir();
             API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida se volvió a abrir.");
@@ -739,7 +776,7 @@
             const av = avisos.get(t.dir);
             return {
                 orden: orden.has(a.tnr) ? orden.get(a.tnr) : 999, mesa: a.mesa, dir: t.dir,
-                titulo: nombreDe(a.tnr) + " · Mesa " + a.mesa + (r ? " · Ronda " + r.ronda : ""),
+                titulo: nombreDe(a.tnr) + " · Mesa " + a.mesa + (r ? " · Ronda " + r.ronda : "") + (notaDe(t) ? " · " + notaDe(t) : ""),
                 blancas: m ? m.blancas.nombre : "Blancas", negras: m ? m.negras.nombre : "Negras",
                 relojB: seg("w"), relojN: seg("b"), fen: p.fen(), ultima: p.ultima(),
                 jugada: p.resultado() !== "*" ? "Resultado: " + p.resultado().replace("1/2-1/2", "½-½") :
@@ -967,6 +1004,82 @@
         const h = p ? p.jugadas() : [];
         const fin = (p && p.cerrada() ? " (terminó aquí: lo que se mueva después no cuenta)" : "") + (p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "");
         $("directo-detalle-jugadas").textContent = h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.";
+        if (document.activeElement !== $("directo-detalle-nota")) $("directo-detalle-nota").value = notaDe(t);
+        // A mano: solo con una partida que se pueda seguir.
+        const am = $("directo-amano");
+        am.hidden = !p;
+        if (p) {
+            $("directo-amano-si").checked = p.aMano();
+            $("directo-amano-si").disabled = p.resultado() !== "*" || p.cerrada();
+            $("directo-amano-campos").disabled = !p.aMano() || p.resultado() !== "*" || p.cerrada();
+            if (am.dataset.dir !== String(t.dir)) { am.dataset.dir = String(t.dir); $("directo-amano-msg").textContent = ""; }
+        }
+        pintarLinea(t);
+    }
+
+    // La línea de tiempo de la mesa elegida: solo si está abierta (y si cambió).
+    // En 24 horas («19:03:12»): en una línea de tiempo se lee y se compara mejor que «7:03:12 p. m.».
+    const horaDe = (ms) => (window.HoraCR ? HoraCR.hora(new Date(ms), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) : new Date(ms).toLocaleTimeString());
+    function pintarLinea(t) {
+        const det = $("directo-linea"), ol = $("directo-linea-lista");
+        const p = t && t.juego && t.juego.partida;
+        det.hidden = !p;
+        if (!p || !det.open) return;
+        const filas = p.linea().map((x) => [x.hora != null ? horaDe(x.hora) : "--:--:--", numeroDe(x.n) + espanol(x.san),
+            x.penso != null ? "pensó " + reloj(x.penso) : "", x.reloj != null ? "le quedan " + reloj(x.reloj) : "",
+            x.origen === "m" ? "a mano" : x.origen === "r" ? "rehecha (el tablero no la vio)" : ""].filter(Boolean).join(" · "));
+        const pa = p.parado();
+        if (pa) filas.push(horaDe(pa.desde) + " · el reloj se detuvo");
+        if (p.cerrada()) filas.push("Terminó en la jugada " + (p.jugadas().length ? numeroDe(p.jugadas().length).trim() : "inicial"));
+        const firma = t.dir + "|" + filas.join("\n");
+        if (ol.dataset.firma === firma) return;
+        ol.dataset.firma = firma;
+        ol.textContent = "";
+        for (const f of filas.length ? filas : ["Todavía ninguna jugada."]) { const li = document.createElement("li"); li.textContent = f; ol.append(li); }
+    }
+
+    // A mano: el tablero no cuenta y las jugadas se escriben.
+    function tableroElegido() { const t = elegido !== null ? tableros.get(elegido) : null; return t && t.juego ? t : null; }
+    function trasCambio(t) { anotarJuego(t); pintarFila(t); pintarAlertas(); pintarDetalle(); empujar(); }
+    function cambiarAMano() {
+        const t = tableroElegido();
+        if (!t) return;
+        const si = $("directo-amano-si").checked;
+        t.juego.partida.ponerAMano(si);
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): " + (si ? "se anota a mano; el tablero no cuenta." : "vuelve a contar el tablero."));
+        $("directo-amano-msg").textContent = si ? "Listo: escribe cada jugada y toca «Anotar»." : "El tablero vuelve a contar." + (t.juego.partida.trabadaDesde() !== null ? " Todavía no coincide con la partida: acomoda las piezas." : "");
+        trasCambio(t);
+        if (si) $("directo-amano-jugada").focus();
+    }
+    function anotarAMano(ev) {
+        ev.preventDefault();
+        const t = tableroElegido();
+        if (!t) return;
+        const campo = $("directo-amano-jugada");
+        const texto = campo.value.trim();
+        if (!texto) { campo.focus(); return; }
+        const san = t.juego.partida.jugarAMano(texto);
+        const n = t.juego.partida.jugadas().length;
+        $("directo-amano-msg").textContent = san ? "Anotada: " + numeroDe(n) + espanol(san) + "." : "«" + texto + "» no es una jugada legal en esta posición.";
+        if (san) { campo.value = ""; trasCambio(t); }
+        campo.focus();
+    }
+    function quitarAMano() {
+        const t = tableroElegido();
+        if (!t) return;
+        const n = t.juego.partida.jugadas().length;
+        const san = t.juego.partida.quitarUltima();
+        $("directo-amano-msg").textContent = san ? "Se quitó " + numeroDe(n) + espanol(san) + "." : "No hay jugadas para quitar.";
+        if (san) trasCambio(t);
+    }
+    function guardarNota() {
+        const t = elegido !== null ? tableros.get(elegido) : null;
+        if (!t) return;
+        const v = $("directo-detalle-nota").value.trim().slice(0, 40);
+        if (v) estado.notas[t.dir] = v; else delete estado.notas[t.dir];
+        guardar();
+        pintarAlertas();
+        pintarSalaPronto();
     }
 
     // ------------------------------------------------------------ ¿cuál es este tablero?
@@ -1485,6 +1598,11 @@
         $("btn-directo-sala").addEventListener("click", abrirSala);
         $("directo-alertas").addEventListener("click", accionDeAviso);
         $("directo-detalle-acciones").addEventListener("click", accionDeAviso);
+        $("directo-amano-si").addEventListener("change", cambiarAMano);
+        $("directo-amano-form").addEventListener("submit", anotarAMano);
+        $("directo-amano-quitar").addEventListener("click", quitarAMano);
+        $("directo-detalle-nota").addEventListener("change", guardarNota);
+        $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
         setInterval(() => {
             const t = elegido !== null ? tableros.get(elegido) : null;
