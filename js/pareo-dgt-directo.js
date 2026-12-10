@@ -52,11 +52,13 @@
                 if (a && typeof a === "object" && a.tnr && a.mesa) asignadas[d] = { tnr: String(a.tnr), mesa: Number(a.mesa) };
                 else if (Number(a) && e.torneo) asignadas[d] = { tnr: String(e.torneo), mesa: Number(a) };
             }
-            return { asignadas, conocidos: Array.isArray(e.conocidos) ? e.conocidos : [], juegos: e.juegos && typeof e.juegos === "object" ? e.juegos : {}, sonido: !!e.sonido,
+            return { asignadas, conocidos: Array.isArray(e.conocidos) ? e.conocidos : [],
+                grupos: Array.isArray(e.grupos) ? e.grupos.filter((g) => Array.isArray(g) && g.length).map((g) => g.map(Number).filter(Boolean)) : [],
+                juegos: e.juegos && typeof e.juegos === "object" ? e.juegos : {}, sonido: !!e.sonido,
                 rey: e.rey !== false, casillaRey: /^[a-h][1-8]$/.test(e.casillaRey || "") ? e.casillaRey : "e4",
                 ultimaCategoria: typeof e.ultimaCategoria === "string" ? e.ultimaCategoria : "",
                 notas: e.notas && typeof e.notas === "object" ? e.notas : {} };
-        } catch (_) { return { asignadas: {}, conocidos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {} }; }
+        } catch (_) { return { asignadas: {}, conocidos: [], grupos: [], juegos: {}, sonido: false, rey: true, casillaRey: "e4", notas: {} }; }
     }
     const estado = leer();
     function guardar() {
@@ -272,7 +274,9 @@
 
     async function leerUno(p, t, n) {
         alDia(t);
+        const t0 = performance.now();
         const c = await p.cadena.cambios(t.dir);
+        anotarSalud(t, c.error ? null : performance.now() - t0);
         if (c.error) { t.fallas += 1; if (t.fallas === 3) t.caidoDesde = Date.now(); pintarFila(t); return; }
         t.fallas = 0;
         t.caidoDesde = null;
@@ -300,6 +304,87 @@
         despues(t);
         // También si salió la ronda nueva y este tablero todavía termina la anterior.
         if (t.juego.partida.cambios !== t.vistos || rondaObjetivo(t).ronda !== t.objetivoVisto) pintarFila(t);
+    }
+
+    // ------------------------------------------------------------ la salud de cada tablero
+
+    // Cada lectura de cada tablero cuenta: si contestó, cuánto tardó, y cuántas
+    // veces se cayó (3 lecturas seguidas sin respuesta). Un tablero que falla
+    // seguido o contesta lento suele ser un cable flojo o un conector sucio, y
+    // se cambia entre rondas, no a media partida. Solo en esta computadora y
+    // desde que se abrió la página (o desde «Empezar a contar de nuevo»).
+    // A 9600 baudios, un tablero sin jugadas nuevas contesta en ~100 ms.
+    const SALUD_FALLOS = 0.05;   // 1 de cada 20 lecturas sin respuesta: hay que mirarlo
+    const SALUD_LENTO_MS = 400;
+    const SALUD_MINIMO = 40;     // lecturas antes de juzgar (un arranque no es una tendencia)
+    let saludDesde = Date.now();
+    function salud(t) { return t.salud || (t.salud = { lecturas: 0, fallos: 0, caidas: 0, ms: 0, ok: 0, max: 0 }); }
+    function anotarSalud(t, ms) {
+        const s = salud(t);
+        s.lecturas += 1;
+        if (ms == null) { s.fallos += 1; if (t.fallas === 2) s.caidas += 1; return; }   // esta es la tercera seguida
+        s.ok += 1; s.ms += ms; if (ms > s.max) s.max = ms;
+    }
+    // Lo que hay que decir de un tablero, o null si anda bien.
+    function problemaDeSalud(t) {
+        const s = t.salud;
+        if (!s) return null;
+        const out = [];
+        // Una caída ya es para mirar (un cable que alguien pateó); lo demás, con lecturas suficientes.
+        if (s.caidas) out.push("se cayó " + (s.caidas === 1 ? "1 vez" : s.caidas + " veces"));
+        if (s.lecturas >= SALUD_MINIMO) {
+            const tasa = s.fallos / s.lecturas, media = s.ok ? s.ms / s.ok : 0;
+            if (tasa >= SALUD_FALLOS) out.push("no contesta " + Math.round(tasa * 100) + " % de las veces");
+            if (media >= SALUD_LENTO_MS) out.push("tarda " + Math.round(media) + " ms en contestar");
+        }
+        return out.length ? out.join(", ") : null;
+    }
+    function pintarSalud() {
+        const det = $("directo-salud");
+        if (!det || !det.open) return;
+        const filas = [...tableros.values()].map((t) => {
+            const s = salud(t), media = s.ok ? Math.round(s.ms / s.ok) : null;
+            return { t, s, media, tasa: s.lecturas ? s.fallos / s.lecturas : 0, prob: problemaDeSalud(t) };
+        }).sort((x, y) => (!!y.prob - !!x.prob) || y.s.caidas - x.s.caidas || y.tasa - x.tasa || (y.media || 0) - (x.media || 0) || porMesa(x.t, y.t));
+        const firma = filas.map((x) => [x.t.dir, x.s.lecturas, x.s.fallos, x.s.caidas, x.media, x.prob].join(":")).join("|");
+        const cuerpo = $("directo-salud-filas");
+        if (cuerpo.dataset.firma !== firma) {
+            cuerpo.dataset.firma = firma;
+            cuerpo.textContent = "";
+            for (const x of filas) {
+                const tr = document.createElement("tr");
+                tr.dataset.dir = String(x.t.dir);
+                const a = asignacion(x.t.dir);
+                const celdas = [
+                    x.t.dir + (a ? " · mesa " + a.mesa : ""),
+                    String(x.s.lecturas),
+                    x.s.fallos ? x.s.fallos + " (" + (x.tasa * 100).toFixed(x.tasa < 0.01 ? 1 : 0) + " %)" : "0",
+                    String(x.s.caidas),
+                    x.media == null ? "—" : x.media + " / " + Math.round(x.s.max) + " ms",
+                    x.prob ? "Revisar: " + x.prob : x.s.lecturas < SALUD_MINIMO ? "Pocas lecturas todavía" : "Bien",
+                ];
+                celdas.forEach((txt, i) => {
+                    const td = document.createElement(i ? "td" : "th");
+                    if (!i) td.scope = "row";
+                    td.className = "py-1 pr-3 text-left align-top" + (i && i < 5 ? " tabular-nums" : "") + (i === 5 && x.prob ? " font-semibold text-red-800 dark:text-red-200" : "");
+                    td.textContent = txt;
+                    tr.append(td);
+                });
+                cuerpo.append(tr);
+            }
+        }
+        $("directo-salud-vacio").hidden = filas.length > 0;
+        const malos = filas.filter((x) => x.prob).length;
+        $("directo-salud-resumen").textContent = !filas.length ? "" :
+            (malos ? malos + " tablero" + (malos === 1 ? "" : "s") + " para revisar entre rondas." : "Todos contestan bien.") + " Desde las " + horaDe(saludDesde).slice(0, 5) + ".";
+    }
+    function saludDeNuevo() {
+        for (const t of tableros.values()) t.salud = null;
+        saludDesde = Date.now();
+        $("directo-salud-filas").dataset.firma = "";
+        API() && API().anotar("Salud de los tableros: se empezó a contar de nuevo.");
+        pintarSalud();
+        pintarAlertas();
     }
 
     function rehacerSiHaceFalta(t) {
@@ -336,9 +421,14 @@
     async function buscar(p) {
         p.buscando = true;
         pintarPuertos();
-        const conocidos = estado.conocidos.filter((d) => !tableros.has(d) || tableros.get(d).puerto === p);
+        const libre = (d) => !tableros.has(d) || tableros.get(d).puerto === p;
+        const conocidos = estado.conocidos.filter(libre);
+        // Los que se encontraron juntos la vez pasada, cada cadena por su lado:
+        // así se reconoce enseguida la cadena de este puerto (ver encontrar()).
+        const grupos = estado.grupos.map((g) => g.filter(libre)).filter((g) => g.length);
+        const desde = performance.now();
         const hallados = await enTurno(p, async () => {
-            const h = await p.cadena.encontrar(conocidos);
+            const h = await p.cadena.encontrar(conocidos, { grupos });
             for (const dir of h) {
                 if (!tableros.has(dir)) {
                     const t = { dir, puerto: p, fallas: 0 };
@@ -351,9 +441,11 @@
         });
         p.dirs.sort((a, b) => a - b);
         estado.conocidos = [...new Set(estado.conocidos.concat(hallados))].slice(-500);
+        if (hallados.length) estado.grupos = [hallados.slice()].concat(estado.grupos.map((g) => g.filter((d) => !hallados.includes(d)))).filter((g) => g.length).slice(0, 20);
+        p.busqueda = Math.round((performance.now() - desde) / 1000);
         guardar();
         p.buscando = false;
-        API() && API().anotar(p.nombre + ": " + hallados.length + " tablero" + (hallados.length === 1 ? "" : "s") + " encontrado" + (hallados.length === 1 ? "" : "s") + (hallados.length ? " (" + hallados.join(", ") + ")" : ". ¿Está cerrado LiveChess? ¿Tienen corriente?") + ".", hallados.length ? {} : { error: true });
+        API() && API().anotar(p.nombre + ": " + hallados.length + " tablero" + (hallados.length === 1 ? "" : "s") + " encontrado" + (hallados.length === 1 ? "" : "s") + (hallados.length ? " (" + hallados.join(", ") + ") en " + p.busqueda + " s" : ". ¿Está cerrado LiveChess? ¿Tienen corriente?") + ".", hallados.length ? {} : { error: true });
         pintarPuertos();
         pintarTableros();
     }
@@ -379,7 +471,9 @@
         const usb = lista.filter((s) => { const i = s.getInfo ? s.getInfo() : {}; return i.usbVendorId && !puertos.some((p) => p.serial === s); });
         if (!usb.length) return;
         API() && API().anotar("Transmitir sin LiveChess: " + usb.length + " puerto" + (usb.length === 1 ? "" : "s") + " USB que ya tenía" + (usb.length === 1 ? "" : "n") + " permiso, conectado" + (usb.length === 1 ? "" : "s") + " sin tocar nada.");
-        for (const s of usb) await abrir(s);
+        // Todos a la vez: cada cadena se busca por su lado (antes, uno detrás
+        // de otro, la tercera esperaba a las otras dos).
+        await Promise.all(usb.map((s) => abrir(s)));
     }
 
     // «Failed to open serial port» es lo único que dice Windows cuando el
@@ -632,6 +726,8 @@
             if (rl.bateriaBaja) out.push("el reloj avisa batería baja");
         }
         if (p.aMano()) out.push("se está anotando a mano");
+        const ps = problemaDeSalud(t);
+        if (ps) out.push("en lo que va de la sesión " + ps + ": revisa el cable");
         return out;
     }
     function revisarListo() {
@@ -695,6 +791,9 @@
             const rl = p.ultimoReloj();
             if (rl && rl.bateriaBaja) out.push({ clave: "bateria-" + t.dir, tipo: "aviso",
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): el reloj avisa batería baja. Cámbiale las pilas entre partidas: si se apaga, no llega el tiempo." });
+            const ps = problemaDeSalud(t);
+            if (ps && !caido(t)) out.push({ clave: "salud-" + t.dir, tipo: "aviso",
+                texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): " + ps + ". Revisa su cable y sus conectores entre partidas (en «Salud de los tableros» están los números)." });
             if (p.aMano()) out.push({ clave: "amano-" + t.dir, tipo: "info", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): se anota a mano; el tablero no cuenta hasta que lo vuelvas a activar en su panel." });
             if (t.rehechas) {
                 const r = t.rehechas;
@@ -837,7 +936,15 @@
     // del estado. Se lleva a la pantalla del proyector y se pone en F11.
     // Colores fijos, medidos: blanco sobre #0b1a2b 17,5:1 y sobre #12263f 15,3:1; #fcd34d sobre
     // #12263f 10,6:1; #cbd5e1 sobre #12263f 10,3:1.
-    let sala = null, salaPendiente = false;
+    //
+    // Una ventana por pantalla: todas las categorías juntas o una sola (en el
+    // Metropolitano, un televisor por torneo), y con o sin el retraso de
+    // Lichess. Con retraso, la ventana muestra cada partida como estaba esos
+    // minutos atrás (las jugadas tienen su hora) y no dice nada que el público
+    // de Lichess todavía no vea: ni avisos ni el reloj corriendo.
+    const salas = new Map();     // clave («todas» o el tnr, y «-r» con retraso) → { win, tnr, conRetraso }
+    let salaPendiente = false;
+    const haySala = () => salas.size > 0;
     const ESTILO_SALA = ":root{--esc-ultima:rgba(250,204,21,.45)}body{margin:0;background:#0b1a2b;color:#fff;font-family:system-ui,sans-serif}" +
         "header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 20px;font-size:1.6rem;font-weight:700}" +
         "main{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:14px;padding:0 20px 20px}" +
@@ -846,7 +953,7 @@
         ".jug{display:flex;justify-content:space-between;gap:8px;font-size:1.05rem;font-weight:600;margin:4px 0}" +
         ".jug span:last-child{font-variant-numeric:tabular-nums}" +
         ".ult{font-size:1rem;color:#cbd5e1;margin-top:4px}.aviso{color:#fcd34d;font-weight:700;margin-top:4px}" +
-        ".cine-tablero{width:100%}";
+        ".cine-tablero{width:100%}.retraso{font-size:1rem;color:#cbd5e1;font-weight:600}";
 
     // Las reglas del tablero dibujado (.cine-*, .piece-*) de las hojas que ya
     // cargó esta página: una ventana about:blank no carga las enlazadas, y así
@@ -861,64 +968,140 @@
         return css;
     }
 
+    const minutosRetraso = () => (API() && API().retraso ? API().retraso() : 0);
+    function textoSalas() {
+        const abiertas = [...salas.values()];
+        if (!abiertas.length) return "";
+        if (abiertas.length === 1 && !abiertas[0].tnr && !abiertas[0].conRetraso) return "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        return (abiertas.length === 1 ? "Abierta en otra ventana: " : "Abiertas en otras ventanas: ") +
+            abiertas.map((x) => (x.tnr ? nombreDe(x.tnr) : "todas las categorías") + (x.conRetraso ? " (con " + minutosRetraso() + " min de retraso)" : "")).join("; ") +
+            ". Lleva cada una a su pantalla y pon pantalla completa (F11).";
+    }
+
     function abrirSala() {
-        if (sala && !sala.closed) { sala.focus(); return; }
-        const w = window.open("", "pareo-dgt-sala", "width=1280,height=800");
+        const tnr = $("directo-sala-cat") ? $("directo-sala-cat").value : "";
+        const conRetraso = !!($("directo-sala-retraso") && $("directo-sala-retraso").checked);
+        const k = (tnr || "todas") + (conRetraso ? "-r" : "");
+        const ya = salas.get(k);
+        if (ya && !ya.win.closed) { ya.win.focus(); return; }
+        const w = window.open("", "pareo-dgt-sala-" + k, "width=1280,height=800");
         if (!w) { $("directo-sala-texto").textContent = "El navegador no dejó abrir la ventana: permite las ventanas emergentes de esta página y vuelve a tocar «Proyectar la sala»."; return; }
-        sala = w;
+        salas.set(k, { win: w, tnr, conRetraso });
         const d = w.document;
-        d.title = "La sala · Pareo para DGT";
+        d.title = (tnr ? nombreDe(tnr) + " · " : "") + "La sala · Pareo para DGT";
         d.documentElement.lang = "es";
         const st = d.createElement("style");
         // Las casillas con los colores que eligió quien maneja la página.
         const raiz = getComputedStyle(document.documentElement);
         st.textContent = reglasDelTablero() + ESTILO_SALA + ":root{" + ["--sq-light", "--sq-dark", "--esc-ultima"].map((v) => raiz.getPropertyValue(v).trim() ? v + ":" + raiz.getPropertyValue(v).trim() : "").filter(Boolean).join(";") + "}";
         d.head.append(st);
-        d.body.innerHTML = "<header><span id='sala-titulo'></span><span id='sala-hora'></span></header><main id='sala-mesas'></main>";
-        $("directo-sala-texto").textContent = "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).";
+        d.body.innerHTML = "<header><span id='sala-titulo'></span><span><span id='sala-retraso' class='retraso'></span> <span id='sala-hora'></span></span></header><main id='sala-mesas'></main>";
+        $("directo-sala-texto").textContent = textoSalas();
         pintarSala();
     }
 
+    // Las categorías para elegir qué proyectar.
+    function opcionesSala() {
+        const sel = $("directo-sala-cat");
+        if (!sel) return;
+        const lista = API() ? API().torneos() : [];
+        const firma = lista.map((c) => c.tnr + ":" + c.nombre).join("|");
+        if (sel.dataset.firma === firma) return;
+        sel.dataset.firma = firma;
+        const antes = sel.value;
+        sel.textContent = "";
+        const todas = document.createElement("option");
+        todas.value = "";
+        todas.textContent = "Todas las categorías";
+        sel.append(todas);
+        for (const c of lista) { const o = document.createElement("option"); o.value = c.tnr; o.textContent = c.nombre; sel.append(o); }
+        sel.value = lista.some((c) => c.tnr === antes) ? antes : "";
+    }
+    function pintarRetrasoSala() {
+        const m = minutosRetraso();
+        $("directo-sala-retraso-texto").textContent = m ? "Con el retraso de Lichess (" + m + " min)" : "Con el retraso de Lichess (ahora 0: en vivo)";
+    }
+
     function pintarSalaPronto() {
-        if (!sala || salaPendiente) return;
+        if (!haySala() || salaPendiente) return;
         salaPendiente = true;
         setTimeout(() => { salaPendiente = false; pintarSala(); }, 300);
     }
 
+    // Cómo estaba la partida hace `ms`: las jugadas que ya tenían su hora
+    // entonces. Una jugada sin hora (anotada a mano) va con la de antes.
+    function partidaHace(t, ms) {
+        const p = t.juego.partida, linea = p.linea(), limite = Date.now() - ms;
+        let k = 0, ultimaHora = null;
+        for (const x of linea) {
+            const h = x.hora != null ? x.hora : ultimaHora;
+            if (h == null || h > limite) break;
+            ultimaHora = h; k += 1;
+        }
+        const c = t.salaRetraso;
+        if (c && c.k === k && c.n === linea.length && c.cambios === p.cambios) return c;
+        const ch = new Chess();
+        let ultima = null;
+        for (const x of linea.slice(0, k)) { const m = ch.move(x.san); if (!m) break; ultima = m.from + m.to; }
+        // El reloj de cada uno: lo que le quedó en su última jugada de entonces.
+        const quedan = { w: "", b: "" };
+        linea.slice(0, k).forEach((x, i) => { if (x.reloj != null) quedan[i % 2 ? "b" : "w"] = reloj(x.reloj); });
+        t.salaRetraso = { k, n: linea.length, cambios: p.cambios, fen: ch.fen(), ultima, quedan, todas: k === linea.length };
+        return t.salaRetraso;
+    }
+
     // Lo que muestra cada mesa: de la categoría (en el orden del paso 1) y la mesa.
-    function mesasDeLaSala() {
+    function mesasDeLaSala(tnr, retrasoMs) {
         const orden = new Map((API() ? API().torneos() : []).map((c, i) => [c.tnr, i]));
         const avisos = new Map();
-        for (const a of alertas()) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info") avisos.set(Number(m[1]), a); }
+        if (!retrasoMs) for (const a of alertas()) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info") avisos.set(Number(m[1]), a); }
         return [...tableros.values()].map((t) => {
             const a = asignacion(t.dir);
-            if (!a || !t.juego) return null;
+            if (!a || !t.juego || (tnr && a.tnr !== tnr)) return null;
             const p = t.juego.partida;
             const r = t.juego.tnr && t.juego.ronda ? API().ronda(t.juego.tnr, t.juego.ronda) : null;
             const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
             const seg = (color) => { const s = relojAhora(t, color); return s === null ? "" : reloj(s); };
+            const base = {
+                orden: orden.has(a.tnr) ? orden.get(a.tnr) : 999, mesa: a.mesa, dir: t.dir,
+                titulo: (tnr ? "" : nombreDe(a.tnr) + " · ") + "Mesa " + a.mesa + (r ? " · Ronda " + r.ronda : "") + (notaDe(t) && !retrasoMs ? " · " + notaDe(t) : ""),
+                blancas: m ? m.blancas.nombre : "Blancas", negras: m ? m.negras.nombre : "Negras",
+            };
+            if (retrasoMs) {
+                const v = partidaHace(t, retrasoMs);
+                const res = v.todas && p.resultado() !== "*" ? p.resultado() : "*";
+                const san = v.k ? p.linea()[v.k - 1].san : null;
+                return Object.assign(base, { relojB: v.quedan.w, relojN: v.quedan.b, fen: v.fen, ultima: v.ultima,
+                    jugada: res !== "*" ? "Resultado: " + res.replace("1/2-1/2", "½-½") : san ? "Última: " + numeroDe(v.k) + espanol(san) : "Por empezar", aviso: "" });
+            }
             const h = p.jugadas();
             const av = avisos.get(t.dir);
-            return {
-                orden: orden.has(a.tnr) ? orden.get(a.tnr) : 999, mesa: a.mesa, dir: t.dir,
-                titulo: nombreDe(a.tnr) + " · Mesa " + a.mesa + (r ? " · Ronda " + r.ronda : "") + (notaDe(t) ? " · " + notaDe(t) : ""),
-                blancas: m ? m.blancas.nombre : "Blancas", negras: m ? m.negras.nombre : "Negras",
+            return Object.assign(base, {
                 relojB: seg("w"), relojN: seg("b"), fen: p.fen(), ultima: p.ultima(),
                 jugada: p.resultado() !== "*" ? "Resultado: " + p.resultado().replace("1/2-1/2", "½-½") :
                     h.length ? "Última: " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Por empezar",
                 aviso: t.fallas >= 3 ? "Sin señal del tablero" : av ? (/bandera/.test(av.texto) ? "Cayó la bandera" : /el reloj se detuvo/.test(av.texto) ? "Reloj detenido" : "Revisando la posición") : ""
-            };
+            });
         }).filter(Boolean).sort((x, y) => x.orden - y.orden || x.mesa - y.mesa);
     }
 
     function pintarSala() {
-        if (!sala) return;
-        if (sala.closed) { sala = null; $("directo-sala-texto").textContent = ""; return; }
-        const d = sala.document, main = d.getElementById("sala-mesas");
+        let cerro = false;
+        for (const [k, x] of salas) {
+            if (x.win.closed) { salas.delete(k); cerro = true; continue; }
+            pintarUnaSala(x);
+        }
+        if (cerro) $("directo-sala-texto").textContent = textoSalas();
+    }
+
+    function pintarUnaSala(x) {
+        const d = x.win.document, main = d.getElementById("sala-mesas");
         if (!main) return;
-        d.getElementById("sala-titulo").textContent = (API() ? API().torneos() : []).map((c) => c.nombre).join(" · ") || "La sala";
+        const min = x.conRetraso ? minutosRetraso() : 0;
+        d.getElementById("sala-titulo").textContent = x.tnr ? nombreDe(x.tnr) : (API() ? API().torneos() : []).map((c) => c.nombre).join(" · ") || "La sala";
+        d.getElementById("sala-retraso").textContent = min ? "Con " + min + " min de retraso ·" : "";
         d.getElementById("sala-hora").textContent = window.HoraCR ? HoraCR.hora(new Date()) : "";
-        const mesas = mesasDeLaSala();
+        const mesas = mesasDeLaSala(x.tnr, min * 60000);
         // Cada tarjeta se vuelve a dibujar solo si cambió lo suyo.
         const vistas = new Set();
         for (const m of mesas) {
@@ -945,7 +1128,7 @@
         }
         for (const art of [...main.children]) if (!vistas.has(art.id)) art.remove();
         if (!d.getElementById("sala-vacia")) { const v = d.createElement("p"); v.id = "sala-vacia"; v.style.padding = "0 20px"; d.body.append(v); }
-        d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa.";
+        d.getElementById("sala-vacia").textContent = mesas.length ? "" : "Todavía no hay tableros con categoría y mesa" + (x.tnr ? " en esta categoría." : ".");
     }
 
     // ------------------------------------------------------------ lo que tiene encima ahora
@@ -1087,6 +1270,16 @@
         pintarDetalle();
     }
 
+    // ¿Lleva unos segundos sin coincidir? (Una pieza en la mano dura menos.)
+    function trabadaYa(t) {
+        const p = t && t.juego && t.juego.partida;
+        const d = p && p.trabadaDesde();
+        return d != null && !t.reyMostrado && Date.now() - d >= REHACER_MS;
+    }
+    function marcarCasillas(tab, casillas) {
+        for (const c of casillas) { const sq = tab.querySelector("[data-square='" + c + "']"); if (sq) sq.classList.add("cine-sq-revisar"); }
+    }
+
     function pintarDetalle() {
         if (!$("directo-detalle")) return;
         const t = elegido !== null ? tableros.get(elegido) : null;
@@ -1108,16 +1301,32 @@
         $("directo-detalle-negras").textContent = "♚ " + (m ? m.negras.nombre : "Negras");
         // Antes de empezar, o con algo que no cuadra, interesa lo que tiene
         // encima; con la partida andando, la partida con su última jugada.
+        // Una pieza caída o mal puesta: a los pocos segundos (no hace falta
+        // esperar el aviso de la sala) se ve lo que tiene encima junto a cómo
+        // debería estar, con las casillas que no cuadran marcadas en los dos
+        // y escritas. Al reacomodarlas, la partida sigue sola.
         const aviso = avisosDe.get(t.dir);
-        const fisica = !p || p.rotado() === null || !!(aviso && /no coincide/.test(aviso.texto));
+        const dif = trabadaYa(t) ? (p.diferencias() || []) : [];
+        const fisica = !p || p.rotado() === null || dif.length > 0 || !!(aviso && /no coincide/.test(aviso.texto));
         const cas = fisica ? casillasVista(t) : null;
         const fen = fisica ? (cas ? DgtLector.colocacion(cas) + " w - - 0 1" : null) : p.fen();
         const tab = $("directo-detalle-tablero");
         $("directo-detalle-vista").textContent = !fen ? "Todavía sin leer el tablero." : fisica ? "Lo que tiene encima ahora" : "La partida";
         tab.hidden = !fen;
-        const firma = fen ? fen + "|" + (fisica ? "" : p.ultima() || "") : "";
-        if (fen && tab.dataset.firma !== firma) { tab.dataset.firma = firma; TableroFen.dibujar(tab, fen, fisica ? null : p.ultima(), { miniatura: true }); }
+        const marcas = dif.map((x) => x.casilla);
+        const firma = fen ? fen + "|" + (fisica ? "" : p.ultima() || "") + "|" + marcas.join(",") : "";
+        if (fen && tab.dataset.firma !== firma) { tab.dataset.firma = firma; TableroFen.dibujar(tab, fen, fisica ? null : p.ultima(), { miniatura: true }); marcarCasillas(tab, marcas); }
         $("directo-detalle-posicion").textContent = fen ? TableroFen.describir(fen) : "";
+        const comp = $("directo-detalle-comparar");
+        comp.hidden = !dif.length;
+        if (dif.length) {
+            const tab2 = $("directo-detalle-tablero2"), fen2 = p.fen();
+            const firma2 = fen2 + "|" + marcas.join(",");
+            if (tab2.dataset.firma !== firma2) { tab2.dataset.firma = firma2; TableroFen.dibujar(tab2, fen2, null, { miniatura: true }); marcarCasillas(tab2, marcas); }
+            $("directo-detalle-diferencias").textContent = "No cuadra" + (dif.length === 1 ? " una casilla: " : "n " + dif.length + " casillas: ") +
+                dif.slice(0, 8).map((x) => x.casilla + " (encima: " + NOMBRE_PIEZA[x.tablero] + "; debería: " + NOMBRE_PIEZA[x.partida] + ")").join(", ") + (dif.length > 8 ? "…" : "") +
+                ". " + (p.jugadaProbable && p.jugadaProbable() ? p.jugadaProbable().texto + " " : "") + "Acomoda las piezas como en la partida y sigue sola.";
+        }
         const av = $("directo-detalle-aviso");
         av.hidden = !aviso;
         if (aviso) { av.className = "mt-3 rounded-lg px-3 py-2 text-sm " + CLASE_ALERTA[aviso.tipo]; av.textContent = PREFIJO[aviso.tipo] + aviso.texto.replace(/^Tablero \d+ \([^)]*\): /, ""); }
@@ -1862,6 +2071,10 @@
             if (b) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
+        opcionesSala();
+        pintarRetrasoSala();
+        $("directo-sala-retraso").addEventListener("focus", pintarRetrasoSala);
+        document.addEventListener("pareo-dgt:retraso", pintarRetrasoSala);
         $("directo-alertas").addEventListener("click", accionDeAviso);
         $("directo-detalle-acciones").addEventListener("click", accionDeAviso);
         $("directo-amano-si").addEventListener("change", cambiarAMano);
@@ -1872,6 +2085,8 @@
         $("btn-directo-listo").addEventListener("click", revisarListo);
         $("directo-cambiar-pasar").addEventListener("click", pasarPartida);
         $("directo-sin-red-bajar").addEventListener("click", bajarRespaldo);
+        $("directo-salud").addEventListener("toggle", pintarSalud);
+        $("directo-salud-reiniciar").addEventListener("click", saludDeNuevo);
         window.addEventListener("offline", perderRed);
         // Al volver, todas las rondas con partidas se mandan otra vez (lo que
         // Lichess no recibió). El aviso se quita cuando Lichess contesta.
@@ -1879,13 +2094,17 @@
         $("directo-memoria-bajar").addEventListener("click", bajarMemoria);
         $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
+        let tic = 0;
         setInterval(() => {
             const t = elegido !== null ? tableros.get(elegido) : null;
             if (t && $("directo-detalle-reloj-b")) pintarRelojDetalle(t);
+            // Que aparezca la comparación a los pocos segundos, sin esperar otra lectura.
+            if (t && (trabadaYa(t) || !$("directo-detalle-comparar").hidden)) pintarDetalle();
             if (sinRedDesde) pintarSinRed();
-            if (sala) pintarSalaPronto();
+            if (++tic % 3 === 0) pintarSalud();   // abierta, cada 3 s
+            if (haySala()) pintarSalaPronto();
         }, 1000);
-        window.addEventListener("pagehide", () => { if (sala && !sala.closed) sala.close(); });
+        window.addEventListener("pagehide", () => { for (const x of salas.values()) if (!x.win.closed) x.win.close(); });
         $("directo-rey").checked = estado.rey;
         $("directo-casilla-rey").value = estado.casillaRey;
         $("directo-rey").addEventListener("change", () => { estado.rey = $("directo-rey").checked; guardar(); });
@@ -1935,6 +2154,8 @@
             // nada a Lichess (un pareo cambiado no se manda solo: ver «Pareo
             // para DGT»).
             if (puertos.length) for (const k of Object.keys(estado.juegos)) sucias.add(k);
+            opcionesSala();
+            pintarRetrasoSala();
             if (ahora !== antes) { antes = ahora; pintarTableros(); } else pintarEstado();
             empujar();
         });

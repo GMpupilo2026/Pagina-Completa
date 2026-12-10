@@ -267,7 +267,8 @@ async function pruebaCarga(browser) {
   const vuelta = (Date.now() - t1) / 1000;
   const devuelta = await p.$$eval("#directo-tableros tr", (l) => l.length);
   console.log("      Al reiniciar la página, los " + total + " tableros vuelven en " + vuelta.toFixed(0) + " s (la primera vez, " + primera.toFixed(0) + " s).");
-  cierto("al reiniciar, los " + total + " vuelven en menos de 60 s, con su mesa", devuelta === total && vuelta < 60, devuelta + " en " + vuelta.toFixed(0) + " s");
+  // Con los grupos de la vez pasada y las cadenas buscadas a la vez: 13 s el 10/12 (antes, 30).
+  cierto("al reiniciar, los " + total + " vuelven en menos de 25 s, con su mesa", devuelta === total && vuelta < 25, devuelta + " en " + vuelta.toFixed(0) + " s");
   await p.waitForFunction((n) => window.PareoDGTDirecto.filas().filter((f) => f.partida.jugadas.length).length === n, total, { timeout: 30000 }).catch(() => {});
   const conJugadas = await p.evaluate((n) => window.PareoDGTDirecto.filas().filter((f) => f.partida.jugadas.length === n).length, JUGADAS);
   cierto("y siguen con sus partidas", conJugadas === total, conJugadas + " de " + total);

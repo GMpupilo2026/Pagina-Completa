@@ -805,15 +805,40 @@
     // Todos los tableros de la cadena: ping general, «ignora el próximo» a los
     // que contestaron, y otra vez, hasta que nadie nuevo conteste tres veces
     // seguidas (una respuesta que choca o llega rota cuenta como nadie).
-    async function encontrar(conocidos) {
+    //
+    // `conocidos` son números sueltos (se pregunta a cada uno) o grupos: los
+    // que se encontraron juntos en una misma cadena (opciones.grupos). De un
+    // grupo se pregunta primero a dos; si ninguno contesta, el grupo es de
+    // otra cadena y no se pierde tiempo con el resto (cada uno que no está
+    // cuesta la espera entera). Si contestan TODOS los del grupo que es de
+    // aquí, es la misma cadena de antes: basta una vuelta de ping general sin
+    // nadie nuevo, no tres. Al recargar la página con 60 tableros en tres
+    // cadenas, eso baja la vuelta de 30 s a unos 10.
+    async function encontrar(conocidos, opc) {
       await puerto.escribir([0x4a]);             // a modo bus, por si alguno quedó en el otro
       const hallados = new Set();
+      const grupos = (opc && opc.grupos) || [];
+      const enGrupo = new Set(grupos.flat());
+      let completa = false;
+      for (const g of grupos) {
+        const prueba = g.slice(0, 2);
+        let alguno = false;
+        for (const d of prueba) if (!(await preguntar(CMD.PING, d, MSG.PING)).error) { hallados.add(d); alguno = true; }
+        if (!alguno) continue;
+        let todos = prueba.every((d) => hallados.has(d));
+        for (const d of g.slice(2)) {
+          if (!(await preguntar(CMD.PING, d, MSG.PING)).error) hallados.add(d); else todos = false;
+        }
+        if (todos && g.length) completa = true;
+      }
       for (const d of conocidos || []) {
+        if (enGrupo.has(d) || hallados.has(d)) continue;
         const r = await preguntar(CMD.PING, d, MSG.PING);
         if (!r.error) hallados.add(d);
       }
+      const vaciasNecesarias = completa ? 1 : 3;
       let vaciasSeguidas = 0;
-      for (let vuelta = 0; vuelta < 300 && vaciasSeguidas < 3; vuelta++) {
+      for (let vuelta = 0; vuelta < 300 && vaciasSeguidas < vaciasNecesarias; vuelta++) {
         for (const d of hallados) await preguntar(CMD.IGNORAR_PING, d, MSG.PING);
         await puerto.escribir(pedido(CMD.PING, 0));
         let nuevos = 0;

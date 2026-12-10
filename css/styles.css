@@ -822,6 +822,10 @@ footer li > a {
    jugada e2–e4»). */
 .cine-sq-ultima::after { content: ""; position: absolute; inset: 0; background: var(--esc-ultima); pointer-events: none; }
 .cine-sq > span { position: relative; z-index: 1; }
+/* Una casilla que no cuadra (Pareo para DGT, la pieza caída): un anillo blanco
+   y otro rojo por dentro, que se ve sobre cualquier color de casilla; las
+   casillas van además escritas debajo. */
+.cine-sq-revisar::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 5px #b91c1c; z-index: 2; pointer-events: none; }
 .cine-tablero-mini { box-shadow: 0 0 0 2px var(--esc-pantalla-borde); }
 
 .cine-miniatura { background: var(--esc-caja); border: 1px solid var(--esc-caja-borde); transition: border-color 0.15s, transform 0.15s; }

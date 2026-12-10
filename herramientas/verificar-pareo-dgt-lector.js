@@ -113,6 +113,26 @@ async function pruebaCadena() {
     (await L.crearCadena(cadenaVirtual(tabs.slice(0, 3)), rapida).encontrar([10001, 10002, 10003])), [10001, 10002, 10003]);
   igual("un número que no contesta no se agrega", await L.crearCadena(cadenaVirtual(tabs.slice(0, 2)), rapida).encontrar([10001, 15000]), [10001, 10002]);
 
+  // Al recargar con varias cadenas: los grupos de la vez pasada. De un grupo
+  // de otra cadena se pregunta solo a dos; con todo el grupo propio, basta
+  // una vuelta de ping general.
+  const generales = (io2) => io2.escritos.filter((x) => x[0] === 0x87 && x[1] === 0 && x[2] === 0).length;
+  const pingsA = (io2, dirs) => io2.escritos.filter((x) => x[0] === 0x87 && dirs.includes((x[1] << 7) | x[2])).length;
+  const ajenos = [11001, 11002, 11003, 11004, 11005, 11006];
+  const propios = tabs.slice(0, 4).map((t) => Number(t.serie));
+  const ioG = cadenaVirtual(tabs.slice(0, 4));
+  igual("con los grupos de la vez pasada, encuentra los de esta cadena", await L.crearCadena(ioG, rapida).encontrar(ajenos.concat(propios), { grupos: [ajenos, propios] }), propios);
+  igual("de un grupo de otra cadena pregunta solo a dos, no a los seis", pingsA(ioG, ajenos), 2);
+  igual("con todo su grupo, una sola vuelta de ping general (antes, tres)", generales(ioG), 1);
+  const ioS = cadenaVirtual(tabs.slice(0, 4));
+  await L.crearCadena(ioS, rapida).encontrar(propios);
+  igual("sin grupos, las tres vueltas de siempre", generales(ioS), 3);
+  const ioN = cadenaVirtual(tabs.slice(0, 5));
+  igual("un tablero nuevo en la cadena aparece igual en esa vuelta", await L.crearCadena(ioN, rapida).encontrar(propios, { grupos: [propios] }), tabs.slice(0, 5).map((t) => Number(t.serie)));
+  const ioF = cadenaVirtual(tabs.slice(0, 3));
+  await L.crearCadena(ioF, rapida).encontrar(propios, { grupos: [propios] });
+  igual("si falta uno del grupo (otra cadena, otro orden), vuelve a las tres vueltas", generales(ioF), 3);
+
   // La primera cadena de verdad (2/11): los cuatro se encontraban y después
   // ninguno contestaba. El eco de «83 23 36 3c» (al 4534) parecía un mensaje
   // de 4534 bytes y se tragaba las respuestas.
@@ -1263,6 +1283,124 @@ async function pruebaCambioYRed(browser) {
   await ctx.close();
 }
 
+// El guion del ensayo, la pieza caída, la salud de cada tablero y la sala de
+// una categoría con el retraso de Lichess.
+async function pruebaEnsayoYSala(browser) {
+  console.log("\n=== pareo-dgt.html: el ensayo, la pieza caída, la salud y la sala con retraso ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.route("https://lichess.org/**", (r) => /[/]api[/]account$/.test(r.request().url())
+    ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+    : r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.addInitScript(() => { window.PAREO_DGT_REHACER_MS = 1000; });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+
+  // El ensayo: quince pasos, cada uno se marca y se anota; queda al recargar.
+  await p.click("#ensayo summary");
+  const pasos = await p.$$eval("#ensayo-pasos > li", (l) => l.length);
+  igual("el ensayo trae los quince pasos, sin probar", [pasos, await p.textContent("#ensayo-resumen")], [15, "Ningún paso probado todavía."]);
+  await p.click("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']");
+  await p.fill("#ensayo-nota-retraso", "Lichess tardó 3 min, no 2");
+  await p.dispatchEvent("#ensayo-nota-retraso", "change");
+  await p.click("#ensayo-pasos li[data-paso='retraso'] button[data-resultado='fallo']");
+  const resumen = await p.textContent("#ensayo-resumen");
+  cierto("cada paso queda marcado, con la hora, y el resumen cuenta",
+    /^2 de 15 probados: 1 salió bien y 1 falló; faltan 13[.] Ensayo empezado a las [0-9]{2}:[0-9]{2}[.]$/.test(resumen) &&
+      (await p.getAttribute("#ensayo-pasos li[data-paso='cadenas'] button[data-resultado='bien']", "aria-pressed")) === "true" &&
+      /^Probado a las [0-9]{2}:[0-9]{2}: falló[.]$/.test(await p.textContent("#ensayo-pasos li[data-paso='retraso'] [data-estado]")), resumen);
+  cierto("lo que falla queda en la bitácora", /Ensayo, «El retraso del público»: falló [(]Lichess tardó 3 min, no 2[)]/.test(await p.textContent("#bitacora")), "");
+  await p.reload({ waitUntil: "networkidle" });
+  await p.click("#ensayo summary");
+  igual("al recargar la página, el ensayo sigue ahí", [await p.textContent("#ensayo-resumen").then((x) => x.slice(0, 40)), await p.inputValue("#ensayo-nota-retraso")],
+    ["2 de 15 probados: 1 salió bien y 1 falló", "Lichess tardó 3 min, no 2"]);
+  const [inf] = await Promise.all([p.waitForEvent("download"), p.click("#ensayo-bajar")]);
+  const textoInf = fs.readFileSync(await inf.path(), "utf8");
+  cierto("«Bajar el informe del ensayo»: cada paso con su resultado, su hora y su nota",
+    /^ensayo-transmision-[0-9-]+[.]txt$/.test(inf.suggestedFilename()) && /^1[.] Cada cadena en su puerto: SALIÓ BIEN a las [0-9:]+[.]$/m.test(textoInf) &&
+      /^6[.] El retraso del público: FALLÓ a las [0-9:]+[.] Lichess tardó 3 min, no 2[.]$/m.test(textoInf) && /^15[.] El PGN contra las planillas: sin probar[.]$/m.test(textoInf), textoInf);
+  await p.click("#ensayo-otro");
+  await p.click("dialog[open] button:has-text('Borrar y empezar otro')");
+  await p.waitForFunction(() => document.getElementById("ensayo-resumen").textContent === "Ningún paso probado todavía.", null, { timeout: 5000 });
+  cierto("«Empezar otro ensayo» pregunta y lo borra", (await p.inputValue("#ensayo-nota-retraso")) === "", "");
+
+  // Los tableros: el 10001 en la mesa 1 de Sub-12, el 10003 en el Abierto.
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  const fila = (d) => "#directo-tableros tr:has(th:has-text('" + d + "')) ";
+  for (const [d, cat, m] of [[10001, "111", 1], [10003, "222", 1]]) {
+    await p.selectOption(fila(d) + "select[aria-label^='Categoría']", cat);
+    await p.fill(fila(d) + "input[aria-label^='Mesa']", String(m));
+    await p.dispatchEvent(fila(d) + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => window.__jugar(0, "e4", 2));
+  await p.click(fila(10001) + "th button");
+  await p.waitForFunction(() => /e4/.test(document.getElementById("directo-detalle-jugadas").textContent), null, { timeout: 15000 });
+
+  // La pieza caída: el peón de h2 se cae del tablero.
+  cierto("con todo en su lugar, no hay comparación", !(await p.isVisible("#directo-detalle-comparar")), "");
+  await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen(t.chess.fen().replace("PPPP1PPP", "PPPP1PP1")); });
+  await p.waitForFunction(() => document.getElementById("directo-detalle-comparar").checkVisibility(), null, { timeout: 10000 });
+  igual("a los pocos segundos: lo que tiene encima y cómo debería estar, con la casilla marcada en los dos y escrita",
+    [await p.textContent("#directo-detalle-vista"), await p.$$eval("#directo-detalle-tablero .cine-sq-revisar", (l) => l.map((x) => x.dataset.square)),
+      await p.$$eval("#directo-detalle-tablero2 .cine-sq-revisar", (l) => l.map((x) => x.dataset.square)), await p.textContent("#directo-detalle-diferencias")],
+    ["Lo que tiene encima ahora", ["h2"], ["h2"], "No cuadra una casilla: h2 (encima: nada; debería: un peón blanco). Según las piezas, falta un peón blanco en h2: ¿se cayó o la levantaron? Acomoda las piezas como en la partida y sigue sola."]);
+  const anillo = await p.$eval("#directo-detalle-tablero .cine-sq-revisar", (el) => getComputedStyle(el, "::before").boxShadow);
+  cierto("la casilla lleva un anillo blanco y rojo, que se ve sobre cualquier color de casilla", /rgb\(255, 255, 255\).*rgb\(185, 28, 28\)/.test(anillo), anillo);
+  await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen(t.chess.fen()); });
+  await p.waitForFunction(() => !document.getElementById("directo-detalle-comparar").checkVisibility(), null, { timeout: 10000 });
+  await p.evaluate(() => window.__jugar(0, "e5", 3));
+  await p.waitForFunction(() => /e5/.test(document.getElementById("directo-detalle-jugadas").textContent), null, { timeout: 15000 });
+  cierto("al acomodarla, la comparación se va y la partida sigue", true);
+
+  // La salud: el 10002 deja de contestar un rato y vuelve.
+  await p.click("#directo-salud summary");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-salud-filas tr").length === 3, null, { timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-salud-filas tr")].every((tr) => /Bien$/.test(tr.textContent)), null, { timeout: 30000 });
+  cierto("cada tablero con sus lecturas y su respuesta; todos bien", /Todos contestan bien[.] Desde las [0-9]{2}:[0-9]{2}[.]/.test(await p.textContent("#directo-salud-resumen")), await p.textContent("#directo-salud-resumen"));
+  await p.evaluate(() => { window.__mudos = [10002]; });
+  await p.waitForTimeout(6000);
+  await p.evaluate(() => { window.__mudos = []; });
+  await p.waitForFunction(() => /^10002/.test(document.querySelector("#directo-salud-filas tr").textContent) && /Revisar: se cayó 1 vez/.test(document.querySelector("#directo-salud-filas tr").textContent), null, { timeout: 15000 });
+  const primera = await p.$$eval("#directo-salud-filas tr:first-child > *", (l) => l.map((x) => x.textContent));
+  cierto("el que falló va arriba, con cuántas no contestó y una caída", primera[0] === "10002" && primera[3] === "1" && /^[0-9]+ [(][0-9]+ %[)]$/.test(primera[2]), primera.join(" | "));
+  await p.waitForFunction(() => [...document.querySelectorAll("#directo-alertas li")].some((x) => /Tablero 10002 [(]sin mesa[)]: se cayó 1 vez[.] Revisa su cable/.test(x.textContent)), null, { timeout: 15000 });
+  cierto("y un aviso de la sala dice que se revise su cable entre partidas", true);
+  await p.click("#directo-salud-reiniciar");
+  cierto("«Empezar a contar de nuevo» lo deja en cero", !/Revisar/.test(await p.textContent("#directo-salud-filas")), await p.textContent("#directo-salud-filas"));
+
+  // La sala: una ventana con todo en vivo y otra solo del Sub-12 con 2 min de retraso.
+  await p.fill("#retraso", "2");
+  await p.dispatchEvent("#retraso", "change");
+  await p.waitForFunction(() => /2 min/.test(document.getElementById("directo-sala-retraso-texto").textContent), null, { timeout: 5000 });
+  const [vivo] = await Promise.all([ctx.waitForEvent("page"), p.click("#btn-directo-sala")]);
+  await p.selectOption("#directo-sala-cat", "111");
+  await p.check("#directo-sala-retraso");
+  const [demorada] = await Promise.all([ctx.waitForEvent("page"), p.click("#btn-directo-sala")]);
+  await demorada.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length === 1, null, { timeout: 10000 });
+  await vivo.waitForFunction(() => document.querySelectorAll("#sala-mesas article").length === 2, null, { timeout: 10000 });
+  const ver = (w) => w.$$eval("#sala-mesas article", (l) => l.map((a) => a.querySelector("h2").textContent + " | " + a.querySelector(".ult").textContent + " | " + a.querySelector(".aviso").textContent));
+  igual("dos ventanas: todas las categorías en vivo, y la del Sub-12 con el retraso (sin las jugadas de los últimos 2 min)",
+    [await demorada.title(), await demorada.textContent("#sala-retraso"), await ver(demorada), (await ver(vivo))[0], await p.textContent("#directo-sala-texto")],
+    ["Sub-12 · La sala · Pareo para DGT", "Con 2 min de retraso ·", ["Mesa 1 · Ronda 1 | Por empezar | "], "Sub-12 · Mesa 1 · Ronda 1 | Última: 1… e5 | ",
+      "Abiertas en otras ventanas: todas las categorías; Sub-12 (con 2 min de retraso). Lleva cada una a su pantalla y pon pantalla completa (F11)."]);
+  // Pasan 3 minutos (el reloj de la página se adelanta): ya se ven.
+  await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 3 * 60000; });
+  await demorada.waitForFunction(() => /1… e5/.test(document.querySelector("#sala-mesas article .ult").textContent), null, { timeout: 10000 });
+  cierto("pasado el retraso, la sala demorada muestra las jugadas, con su tablero", (await demorada.$$eval("#sala-mesas article .cine-sq-ultima", (l) => l.length)) === 2, "");
+  await demorada.close();
+  await p.waitForFunction(() => document.getElementById("directo-sala-texto").textContent === "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).", null, { timeout: 10000 }).catch(() => {});
+  igual("al cerrar una, la página dice cuál queda", await p.textContent("#directo-sala-texto"), "La sala está abierta en otra ventana: llévala al proyector y pon pantalla completa (F11).");
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -1276,6 +1414,7 @@ async function pruebaCambioYRed(browser) {
     await pruebaSala(browser);
     await pruebaListoYCorte(browser);
     await pruebaCambioYRed(browser);
+    await pruebaEnsayoYSala(browser);
   } finally {
     await browser.close();
   }
