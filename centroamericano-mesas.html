@@ -368,14 +368,18 @@
                     <input type="file" id="copia-archivo" accept="application/json,.json" class="sr-only" tabindex="-1" aria-label="Archivo de copia de seguridad">
                 </div>
                 <h2 class="cam-subtitulo mt-3">Copia de seguridad automática</h2>
-                <ul class="cam-lista-simple text-sm">
+                <p id="respaldo-estado" class="cam-estado-drive" role="status"></p>
+                <!-- Durante el evento va abierto; si ya terminó (la última copia automática tiene más de tres días, o no queda
+                     ningún torneo abierto) se pliega con un resumen: la lista de copias viejas era ruido. Restaurar sigue a mano. -->
+                <details id="copias-caja" class="cam-detalle mt-3" open>
+                <summary id="copias-resumen">Cómo funciona y las copias guardadas</summary>
+                <ul class="cam-lista-simple text-sm mt-2">
                     <li><strong>Cada 5 minutos</strong>, si algo cambió, se guarda una copia de todo lo que solo vive aquí: los enlaces de los árbitros (con el mismo token, así los QR impresos siguen sirviendo), lo que anotaron, los avisos, el avance, las rondas finalizadas y las planillas.</li>
                     <li><strong>Cada hora</strong> se guarda otra, que se conserva tres días.</li>
                     <li><strong>Cada 10 minutos</strong>, si el Drive está conectado, la copia también se manda a «Planillas Centroamericano / _Copias de seguridad».</li>
                     <li>La <strong>clave de chess-results</strong> no va en la copia (queda cifrada aparte): si hiciera falta, se vuelve a poner una vez en «Clave de chess-results». Los <strong>resultados</strong> de las partidas viven en chess-results y Swiss-Manager.</li>
                     <li><strong>Restaurar</strong> solo agrega lo que falta: nunca pisa lo que ya está. Se puede restaurar desde una copia de esta lista o desde un archivo que bajaste.</li>
                 </ul>
-                <p id="respaldo-estado" class="cam-estado-drive" role="status"></p>
                 <div class="cam-tabla-envoltura mt-3">
                     <table class="cam-tabla cam-rejilla">
                         <caption class="sr-only">Copias de seguridad guardadas, la más reciente primero</caption>
@@ -384,6 +388,7 @@
                     </table>
                 </div>
                 <p id="copias-vacio" class="cam-nota-vacia">Todavía no hay copias. Se guardan solas durante el torneo; también puedes hacer una ahora.</p>
+                </details>
             </section>
 
             <!-- 7. Lo que anotan -->

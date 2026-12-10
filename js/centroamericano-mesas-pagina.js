@@ -1556,9 +1556,8 @@
             t.textContent = drive.conectado
                 ? "☁️ Drive conectado. " + (drive.pendientes ? drive.pendientes + " planillas todavía no llegaron al Drive (están a salvo aquí): toca «Mandar al Drive las que faltan»." : "Todas las planillas subidas están en el Drive.")
                 : "☁️ El Drive todavía no está conectado: las fotos se guardan aquí, a salvo, y pasan al Drive cuando lo conectes. Abajo está cómo.";
-            $("respaldo-estado").textContent = drive.conectado ? "La copia también va al Drive cada 10 minutos" + (drive.ultima_copia ? " (la última, " + C.hace(drive.ultima_copia, new Date()) + ")." : ".") : "El Drive no está conectado: las copias quedan solo en la base (y las que bajes tú).";
-            $("respaldo-estado").dataset.estado = drive.conectado ? "si" : "no";
         }
+        pintarEstadoRespaldo();
         pintarEstadoGeneral();
     }
 
@@ -1676,9 +1675,25 @@
 
     const NOMBRE_ANILLO = { a: "Automática (5 min)", b: "Automática (cada hora)", m: "A pedido" };
 
+    // ¿El evento ya pasó? Si la última copia automática tiene más de tres días (lo que dura la de cada hora: mientras
+    // algo cambia en la Mesa se guarda una cada 5 minutos) o ya no queda ningún torneo abierto. Entonces la lista de
+    // copias viejas es ruido: se pliega con un resumen, y restaurar sigue a mano abriéndola.
+    const TRES_DIAS = 3 * 24 * 3600 * 1000;
+    function respaldoDormido() {
+        const auto = copias.filter((c) => c.anillo === "a" || c.anillo === "b").map((c) => c.creada).sort().pop();
+        return !todosAbiertos.length || !auto || Date.now() - new Date(auto).getTime() > TRES_DIAS;
+    }
+
+    let copiasPlegadas = null; // el último estado que se aplicó: solo se abre o cierra al cambiar, no le gana al clic de la persona
     function pintarCopias() {
         const lista = copias.filter((c) => c.anillo !== "d").slice(0, 40);
         $("copias-vacio").hidden = lista.length > 0;
+        const dormido = lista.length > 0 && respaldoDormido();
+        $("copias-resumen").textContent = dormido
+            ? (lista.length === 1 ? "La copia guardada" : "Las " + lista.length + " copias guardadas") + " del último evento (la más reciente, del " + window.HoraCR.fecha(lista[0].creada) + ")"
+            : "Cómo funciona y las copias guardadas";
+        if (copiasPlegadas !== dormido) { $("copias-caja").open = !dormido; copiasPlegadas = dormido; }
+        pintarEstadoRespaldo();
         $("copias").replaceChildren(...lista.map((c) => el("tr", { "data-anillo": c.anillo },
             el("td", { texto: window.HoraCR.fechaHora(c.creada) }), el("td", { texto: NOMBRE_ANILLO[c.anillo] || c.anillo }),
             el("td", { texto: String(conVacio((c.resumen || {}).asignaciones)) }), el("td", { texto: String(conVacio((c.resumen || {}).registro)) }),
@@ -1686,6 +1701,19 @@
             el("td", {}, el("div", { class: "cam-acciones cam-acciones-sin-margen" },
                 el("button", { type: "button", class: "cam-btn cam-btn-claro cam-btn-chico", "data-accion": "bajar-copia", onclick: () => bajarCopia(c) }, "Bajar"),
                 el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "restaurar-copia", onclick: () => restaurarCopia(c) }, "Restaurar"))))));
+    }
+
+    // Lo de arriba de la lista: durante el evento, si la copia va también al Drive; si ya pasó, solo eso (sin «hace 27 días»).
+    function pintarEstadoRespaldo() {
+        const t = $("respaldo-estado");
+        if (copias.some((c) => c.anillo !== "d") && respaldoDormido()) {
+            t.textContent = "No hay ningún evento en curso: las copias se vuelven a guardar solas cuando algo cambie en la Mesa.";
+            t.dataset.estado = "";
+            return;
+        }
+        if (!drive) { t.textContent = ""; delete t.dataset.estado; return; }
+        t.textContent = drive.conectado ? "La copia también va al Drive cada 10 minutos" + (drive.ultima_copia ? " (la última, " + C.hace(drive.ultima_copia, new Date()) + ")." : ".") : "El Drive no está conectado: las copias quedan solo en la base (y las que bajes tú).";
+        t.dataset.estado = drive.conectado ? "si" : "no";
     }
 
     // copia-centroamericano-2026-AAAA-MM-DD-HHMM.json, en hora de Costa Rica.

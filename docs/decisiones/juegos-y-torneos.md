@@ -11299,6 +11299,16 @@ resultado).
   un archivo que se bajó) **solo agrega lo que falta y nunca pisa nada**; exige la licencia con
   `coalesce(…, false)`. Todo se apaga solo el 13 de noviembre. **Probado**: la copia y su
   restauración (dos veces: la segunda no agrega nada) y los anillos corriendo solos.
+- **Con el evento terminado, la pestaña «Respaldo» se pliega.** Como los anillos se sobrescriben y
+  nunca se borran, al apagarse el respaldo las últimas cuarenta copias se quedaban para siempre: el
+  9/12 la pestaña mostraba cuarenta filas iguales del 12/11 y «la última, hace 644 h 34 min».
+  Ahora, si la última copia automática (anillos `a` y `b`) tiene más de tres días —lo que dura la de
+  cada hora— o no queda ningún torneo abierto, arriba dice «No hay ningún evento en curso» y la
+  lista va en un `<details>` cerrado con un resumen («Las 40 copias guardadas del último evento (la
+  más reciente, del 12 de noviembre de 2026)»). Abrirla sigue sirviendo para bajar o restaurar, y la
+  recarga de cada minuto no la vuelve a cerrar: solo se abre o cierra sola cuando cambia el estado.
+  `C.hace()` pasa a días después de 24 h. Lo revisan `verificar-centroamericano-mesas-pagina.js`
+  (envejece las copias del doble con `window.__copias`) y `verificar-centroamericano-mesas.js`.
 - **Los QR llevan la marca de Ajedrez Integral** (`QrSvg.dibujar(texto, etiqueta, { marca: true })`:
   corrección de errores H y el caballo al centro, 22 % del lado). La hoja «Imprimir los QR» arma
   una tarjeta por árbitro con su nombre, torneo, mesas y el pie «Ajedrez Integral · Centroamericano
