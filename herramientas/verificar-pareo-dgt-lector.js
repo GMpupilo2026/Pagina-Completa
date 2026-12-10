@@ -1189,6 +1189,80 @@ async function pruebaListoYCorte(browser) {
   await ctx.close();
 }
 
+// Pasar una partida a un tablero de repuesto, y la transmisión sin internet.
+async function pruebaCambioYRed(browser) {
+  console.log("\n=== pareo-dgt.html: pasar la partida a otro tablero, y sin internet ===");
+  const ctx = await browser.newContext({ serviceWorkers: "block", acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(String(e)));
+  const empujados = [];
+  let sinRed = false;   // setOffline no corta lo que contesta route(): se corta aquí
+  await p.route("**/fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await p.route("**/js/supabase-client.js", (r) => r.fulfill({ contentType: "application/javascript", body: clienteFalso() }));
+  await p.route("https://falso.supabase.co/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+  await p.route("https://lichess.org/**", (r) => {
+    if (sinRed) return r.abort("internetdisconnected");
+    if (/[/]push$/.test(r.request().url())) empujados.push(r.request().postData() || "");
+    return /[/]api[/]account$/.test(r.request().url())
+      ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "oscar", username: "Oscar" }) })
+      : r.fulfill({ contentType: "application/json", body: "{}" });
+  });
+  await p.addInitScript(preparar);
+  await p.goto(BASE + "/pareo-dgt.html", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => /Conectado a Lichess/.test(document.getElementById("lichess-estado").textContent));
+  await p.click("#btn-directo-puerto");
+  await p.waitForFunction(() => document.querySelectorAll("#directo-tableros tr").length === 3, null, { timeout: 30000 });
+  const fila = (d) => "#directo-tableros tr:has(th:has-text('" + d + "')) ";
+  for (const [d, m] of [[10002, 2], [10001, 1]]) {
+    await p.selectOption(fila(d) + "select[aria-label^='Categoría']", "111");
+    await p.fill(fila(d) + "input[aria-label^='Mesa']", String(m));
+    await p.dispatchEvent(fila(d) + "input[aria-label^='Mesa']", "change");
+  }
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => { for (const [san, s] of [["e4", 2], ["e5", 3], ["Nf3", 2]]) window.__jugar(0, san, s); });
+  await p.waitForFunction(() => /Cf3/.test(document.querySelector("#directo-tableros tr:nth-child(1) td:nth-child(5)").textContent), null, { timeout: 15000 });
+
+  // El 10001 se daña: la misma posición en el 10003 (de repuesto) y se pasa.
+  await p.click(fila(10001) + "th button");
+  await p.click("#directo-cambiar summary");
+  const opciones = await p.$$eval("#directo-cambiar-a option", (l) => l.map((x) => x.textContent));
+  igual("se puede pasar a los tableros sin jugadas; el que tiene mesa dice que la deja", opciones,
+    ["Tablero 10002 (Sub-12, mesa 2: deja esa mesa)", "Tablero 10003 (sin mesa)"]);
+  await p.evaluate(() => { const t = window.__tabs; t[2].chess = new Chess(t[0].chess.fen()); t[2].ponerFen(t[0].chess.fen()); });
+  await p.waitForTimeout(1000);
+  await p.selectOption("#directo-cambiar-a", "10003");
+  await p.click("#directo-cambiar-pasar");
+  await p.waitForFunction(() => /^Listo/.test(document.getElementById("directo-cambiar-msg").textContent), null, { timeout: 5000 });
+  igual("la partida sigue en el 10003, con la mesa y sus jugadas; el 10001 queda sin mesa; el panel muestra el nuevo",
+    [await p.textContent("#directo-cambiar-msg"), await p.inputValue(fila(10003) + "input[aria-label^='Mesa']"), await p.inputValue(fila(10001) + "select[aria-label^='Categoría']"),
+      await p.textContent("#directo-detalle-titulo"), await p.textContent("#directo-detalle-jugadas")],
+    ["Listo: la partida de la mesa 1 sigue en el tablero 10003.", "1", "", "Mesa 1 · Tablero 10003", "1. e4 e5 2. Cf3"]);
+  await p.evaluate(() => window.__jugar(2, "Nc6", 4));
+  await p.waitForFunction(() => /Cc6/.test(document.getElementById("directo-detalle-jugadas").textContent), null, { timeout: 15000 });
+  cierto("y lo que se juega en el 10003 sigue la partida", true);
+
+  // Sin internet: el aviso, el PGN de respaldo, y al volver se manda todo.
+  sinRed = true;
+  await ctx.setOffline(true);
+  await p.evaluate(() => window.__jugar(2, "Bb5", 5));
+  await p.waitForFunction(() => document.getElementById("directo-sin-red").checkVisibility(), null, { timeout: 15000 });
+  cierto("sin internet: lo dice, desde qué hora, y que lo jugado queda guardado",
+    /^Sin internet desde las [0-9]{2}:[0-9]{2}:[0-9]{2} [(]hace 1 min[)][.]$/.test(await p.textContent("#directo-sin-red-texto")), await p.textContent("#directo-sin-red-texto"));
+  await p.waitForFunction(() => /Ab5/.test(document.getElementById("directo-detalle-jugadas").textContent), null, { timeout: 15000 });
+  const [resp] = await Promise.all([p.waitForEvent("download"), p.click("#directo-sin-red-bajar")]);
+  const pgnResp = fs.readFileSync(await resp.path(), "utf8");
+  cierto("«Bajar el PGN de las rondas en juego» baja la ronda con lo jugado sin internet",
+    /^respaldo-transmision-[0-9-]+-[0-9]{4}[.]pgn$/.test(resp.suggestedFilename()) && /1[.] e4 .*e5 .*2[.] Nf3 .*Nc6 .*3[.] Bb5/.test(pgnResp.replace(/\s+/g, " ")), resp.suggestedFilename() + " " + pgnResp.slice(-300));
+  const antes = empujados.length;
+  sinRed = false;
+  await ctx.setOffline(false);
+  await p.waitForFunction(() => !document.getElementById("directo-sin-red").checkVisibility(), null, { timeout: 20000 });
+  cierto("al volver internet, el aviso se va y Lichess recibe lo que faltó", empujados.slice(antes).some((x) => /3[.] Bb5/.test(x)), empujados.slice(antes).join(" | ").slice(0, 300));
+  cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
+  await ctx.close();
+}
+
 (async () => {
   pruebaPiezas();
   await pruebaCadena();
@@ -1201,6 +1275,7 @@ async function pruebaListoYCorte(browser) {
     await pruebaPagina(browser);
     await pruebaSala(browser);
     await pruebaListoYCorte(browser);
+    await pruebaCambioYRed(browser);
   } finally {
     await browser.close();
   }
