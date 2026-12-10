@@ -198,7 +198,7 @@ window.MetropolitanoAlimentacion = (function () {
     }
   }
 
-  return { TELEFONO, TX, DIAS, DESAYUNOS, pintar, pintarPagina, contacto };
+  return { TELEFONO, TX, DIAS, DESAYUNOS, PRECIO_ALMUERZO, PRECIO_CENA, pintar, pintarPagina, contacto };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */
