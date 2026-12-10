@@ -270,7 +270,17 @@
         if (estado.rey) reyEnLaCasilla(t, c.eventos);
         if (n % RELOJ_CADA === 0) {
             const r = await p.cadena.reloj(t.dir);
-            if (!r.error) partida.reloj(r.reloj);
+            if (!r.error) {
+                const antes = JSON.stringify([partida.ultimoReloj(), partida.blancasA()]);
+                partida.reloj(r.reloj);
+                if (r.reloj) t.relojHora = Date.now();
+                // El reloj cambió sin jugada nueva (lo pusieron a correr, corre
+                // el tiempo): el panel y la sala también, no solo con jugadas.
+                if (JSON.stringify([partida.ultimoReloj(), partida.blancasA()]) !== antes) {
+                    if (elegido === t.dir) pintarDetalle();
+                    pintarSalaPronto();
+                }
+            }
         }
         despues(t);
         // También si salió la ronda nueva y este tablero todavía termina la anterior.
@@ -661,8 +671,7 @@
             const p = t.juego.partida;
             const r = t.juego.tnr && t.juego.ronda ? API().ronda(t.juego.tnr, t.juego.ronda) : null;
             const m = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).find((x) => x.mesa === a.mesa) : null;
-            const rl = p.ultimoReloj(), lb = p.blancasA();
-            const seg = (lado) => rl && lb ? reloj(rl[lado === "w" ? lb : lb === "izquierda" ? "derecha" : "izquierda"].segundos) : "";
+            const seg = (color) => { const s = relojAhora(t, color); return s === null ? "" : reloj(s); };
             const h = p.jugadas();
             const av = avisos.get(t.dir);
             return {
@@ -867,12 +876,9 @@
         $("directo-detalle-ronda").textContent = !a ? "Sin categoría ni mesa: elígelas en su fila para transmitirlo." :
             nombreDe(a.tnr) + (r ? ", ronda " + r.ronda : ", esperando la ronda");
         // Los jugadores con su reloj (el de cada lado, cuando ya se sabe de qué lado juegan las blancas).
-        const rl = p ? p.ultimoReloj() : null, lb = p ? p.blancasA() : null;
-        const seg = (color) => rl && lb ? reloj(rl[color === "w" ? lb : lb === "izquierda" ? "derecha" : "izquierda"].segundos) : "—";
+        pintarRelojDetalle(t);
         $("directo-detalle-blancas").textContent = "♔ " + (m ? m.blancas.nombre : "Blancas");
         $("directo-detalle-negras").textContent = "♚ " + (m ? m.negras.nombre : "Negras");
-        $("directo-detalle-reloj-b").textContent = seg("w");
-        $("directo-detalle-reloj-n").textContent = seg("b");
         // Antes de empezar, o con algo que no cuadra, interesa lo que tiene
         // encima; con la partida andando, la partida con su última jugada.
         const aviso = avisosDe.get(t.dir);
@@ -1032,6 +1038,26 @@
 
     const espanol = (san) => san.replace(/[NBRQK]/g, (l) => ({ N: "C", B: "A", R: "T", Q: "D", K: "R" })[l]);
     const reloj = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+    // Lo que marca el reloj ahora: la última lectura, menos lo que corrió
+    // desde entonces el lado que tiene el turno (el reloj se lee cada pocos
+    // segundos; así corre de segundo en segundo, como el de la mesa). null
+    // mientras no se sepa de qué lado juegan las blancas.
+    function relojAhora(t, color) {
+        const p = t.juego && t.juego.partida;
+        const rl = p ? p.ultimoReloj() : null, lb = p ? p.blancasA() : null;
+        if (!rl || !lb) return null;
+        const lado = color === "w" ? lb : lb === "izquierda" ? "derecha" : "izquierda";
+        const s = rl[lado].segundos;
+        if (!rl.corriendo || rl.turno !== lado || rl[lado].bandera || p.resultado() !== "*" || !t.relojHora) return s;
+        return Math.max(0, s - Math.floor((Date.now() - t.relojHora) / 1000));
+    }
+
+    function pintarRelojDetalle(t) {
+        const seg = (color) => { const s = relojAhora(t, color); return s === null ? "—" : reloj(s); };
+        $("directo-detalle-reloj-b").textContent = seg("w");
+        $("directo-detalle-reloj-n").textContent = seg("b");
+    }
 
     function pintarFila(t) {
         if (!t.celdas || !t.juego) return;
@@ -1231,7 +1257,7 @@
                     dir: t.dir, tnr: a.tnr, categoria: nombreDe(a.tnr), ronda: t.juego.ronda, mesa: a.mesa,
                     blancas: m ? m.blancas.nombre : "", negras: m ? m.negras.nombre : "",
                     jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: resultadoDeMesa(r, a.mesa) || p.resultado(),
-                    reloj: p.ultimoReloj(), blancasA: p.blancasA(), hora: Date.now(),
+                    reloj: p.ultimoReloj(), blancasA: p.blancasA(), hora: t.relojHora || Date.now(),   // la hora de la lectura: quien lo ve lo hace correr desde ahí
                     sinSenal: t.fallas >= 3, trabada, trabadaJugada: jp ? jp.texto : null,
                 }));
             }
@@ -1248,6 +1274,12 @@
             if (b) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
+        // El reloj corre de segundo en segundo entre lectura y lectura.
+        setInterval(() => {
+            const t = elegido !== null ? tableros.get(elegido) : null;
+            if (t && $("directo-detalle-reloj-b")) pintarRelojDetalle(t);
+            if (sala) pintarSalaPronto();
+        }, 1000);
         window.addEventListener("pagehide", () => { if (sala && !sala.closed) sala.close(); });
         $("directo-rey").checked = estado.rey;
         $("directo-casilla-rey").value = estado.casillaRey;
