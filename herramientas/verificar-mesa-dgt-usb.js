@@ -58,13 +58,23 @@ function comoLaFuncion(u, extra) {   // supabase/functions/centroamericano-trans
   return { tablero: u.mesa, cambio: null, coincide: true, al_reves: false, en_otra_mesa: null,
     cr: { mesa: u.mesa, blancas: u.blancas, negras: u.negras, resultado: null },
     lc: { blancas: u.blancas, negras: u.negras, resultado: p.resultado, live: vivo },
-    partida: { live: vivo && !p.resultado, serial: String(u.tablero), resultado: p.resultado, primera: null, reloj: p.reloj, jugadas: p.jugadas, trabada: !!p.trabada, sin_senal: !!p.sin_senal } };
+    partida: { live: vivo && !p.resultado, serial: String(u.tablero), resultado: p.resultado, primera: null, reloj: p.reloj, jugadas: p.jugadas, trabada: !!p.trabada, sin_senal: !!p.sin_senal,
+      trabada_jugada: p.trabada && typeof p.trabada_jugada === "string" ? p.trabada_jugada.slice(0, 400) : null } };
 }
 const CAT = { tnr: "123", nombre: "Sub-12", ronda: 2, ritmo: null, fuente: "usb" };
 const tipos = (t) => TX.avisos(t, Object.assign({}, CAT, { tableros: [t] }), AHORA).map((x) => x.tipo);
 const NORMAL = partidaUsb(["e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6", "Nc3", "a6"]);
 ok("un tablero USB con una partida normal no avisa nada", tipos(comoLaFuncion(NORMAL)).length === 0, JSON.stringify(TX.avisos(comoLaFuncion(NORMAL), Object.assign({}, CAT, { tableros: [] }), AHORA)));
 ok("las piezas trabadas: aviso urgente", (() => { const a = TX.avisos(comoLaFuncion(NORMAL, { trabada: true }), Object.assign({}, CAT, { tableros: [] }), AHORA); return a.some((x) => x.tipo === "trabada" && x.nivel === "urgente"); })());
+const JP = "Según las piezas, las blancas jugaron Cc3-e4 (el caballo de c3 a e4): es ilegal, porque deja a su propio rey en jaque.";
+ok("la fila lleva la jugada probable solo con la partida trabada",
+  M.fila({ dir: 1, tnr: "1", ronda: 1, mesa: 1, trabada: true, trabadaJugada: JP }).partida.trabada_jugada === JP &&
+  M.fila({ dir: 1, tnr: "1", ronda: 1, mesa: 1, trabada: false, trabadaJugada: JP }).partida.trabada_jugada === null);
+ok("el aviso de las piezas trabadas dice la posible ilegal", (() => {
+  const a = TX.avisos(comoLaFuncion(NORMAL, { trabada: true, trabada_jugada: JP }), Object.assign({}, CAT, { tableros: [] }), AHORA).find((x) => x.tipo === "trabada");
+  return !!a && a.texto.includes(" una jugada ilegal. " + JP + " Hay que dejar el tablero");
+})());
+ok("la función pasa la jugada probable", /trabada_jugada: p\.trabada && typeof p\.trabada_jugada === "string"/.test(leer("supabase/functions/centroamericano-transmision/index.ts")));
 ok("trabada pero ya terminada: no avisa", !tipos(comoLaFuncion(NORMAL, { trabada: true, resultado: "1-0" })).includes("trabada"));
 ok("el tablero sin señal deja de transmitir: «desconectado»", tipos(comoLaFuncion(NORMAL, { sin_senal: true })).includes("desconectado"));
 ok("la computadora que dejó de publicar es un aviso de la categoría",

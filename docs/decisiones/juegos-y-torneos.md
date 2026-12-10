@@ -21520,6 +21520,24 @@ encargado mira desde su QR, no conecta.
   «Las piezas no coinciden con la partida» (urgente, la trabada que mide la
   computadora de los tableros, que ve pieza por pieza). La categoría dice
   «tableros por USB (sin LiveChess)».
+- **La posible ilegal, según las piezas** (9/12, lo pidió el dueño con una
+  captura del aviso): el aviso de la trabada dice qué se jugó y por qué no
+  vale, p. ej. «las blancas jugaron Cc3-e4 (el caballo de c3 a e4): es ilegal,
+  porque deja a su propio rey en jaque». Lo deduce
+  `DgtLector.jugadaProbable(Chess, fen, piezas)` en la computadora de los
+  tableros (es la única que ve las piezas): lee las diferencias como UNA
+  jugada (normal, captura, coronación, al paso, enroque) o como una legal
+  seguida de la mala, y le pregunta a chess.js el motivo: fuera de turno,
+  deja/no saca al rey del jaque (pseudolegal con `moves({ legal: false })`
+  pero no legal), esa pieza no se mueve así, cae sobre una propia, o el
+  enroque que no se puede. Si no es una jugada, dice qué falta o sobra y
+  dónde. Viaja como `partida.trabada_jugada` (texto, hasta 400 caracteres,
+  solo con la partida trabada) en el `jsonb` que ya guardaba
+  `centroamericano_dgt_publicar`, así que **no hizo falta migración**; la Edge
+  Function lo pasa tal cual y la pantalla lo pinta como texto. También sale en
+  los avisos de la sala de `pareo-dgt.html`. Lo prueban
+  `verificar-pareo-dgt-lector.js` (los casos, uno por motivo) y
+  `verificar-mesa-dgt-usb.js` (la fila, la función y el aviso).
 - **Lo que no hace**: «Cambiar jugadores» de la pantalla del encargado es de
   LiveChess (con un tablero USB contesta que la categoría no tiene tableros
   electrónicos): la mesa de cada tablero se cambia en la sección de la Mesa. La

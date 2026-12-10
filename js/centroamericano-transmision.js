@@ -167,7 +167,10 @@
         }
         // Un tablero por USB (Transmitir sin LiveChess) cuyas piezas no coinciden con ninguna jugada hace 30 s: lo mide la
         // computadora de los tableros, que ve el tablero pieza por pieza.
-        if (p.trabada && !terminada && !resArb) poner("trabada", "urgente", "Las piezas del tablero " + t.tablero + " no coinciden con ninguna jugada desde hace más de 30 s: una pieza mal puesta, que se cayó, o una jugada ilegal. Hay que dejar el tablero como está la partida de verdad; mientras tanto no se transmite lo que se juegue.", n);
+        if (p.trabada && !terminada && !resArb) poner("trabada", "urgente", "Las piezas del tablero " + t.tablero + " no coinciden con ninguna jugada desde hace más de 30 s: una pieza mal puesta, que se cayó, o una jugada ilegal." +
+            // Qué se jugó según las piezas (DgtLector.jugadaProbable, en la computadora de los tableros): la posible ilegal.
+            (p.trabada_jugada ? " " + p.trabada_jugada : "") +
+            " Hay que dejar el tablero como está la partida de verdad; mientras tanto no se transmite lo que se juegue.", n);
         // Una jugada que chess.js no acepta: el tablero leyó algo que no es una jugada.
         if (a.ilegal) poner("ilegal", terminada || resArb ? "revisar" : "urgente", "La transmisión trae una jugada imposible (" + a.ilegal.jugada + "): una pieza quedó mal puesta, se cayó o el tablero leyó mal. Hay que dejar el tablero como está la partida de verdad (lo hace el árbitro, con la planilla); desde ahí no se puede seguir la partida.", a.ilegal.ply);
         // Jugadas de antes de la ronda: el tablero no se reinició.

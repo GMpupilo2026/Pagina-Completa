@@ -190,6 +190,124 @@
     return Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   };
 
+  // ------------------------------------------------------------ la jugada probable
+
+  // Cuando el tablero no coincide con ninguna jugada legal, qué se jugó según
+  // las piezas: lo que se movió de una casilla a otra, y por qué chess.js no
+  // lo acepta (fuera de turno, deja al rey en jaque, esa pieza no se mueve
+  // así). Es lo que el árbitro necesita para ir a la mesa sabiendo qué mirar.
+  //   jugadaProbable(Chess, fen, piezas) → { jugada, color, legal, motivo, antes, texto } | null
+  //   fen: la posición de la partida; piezas: la parte de piezas de un FEN con
+  //   el tablero de verdad. Sin diferencias, null.
+  const LETRA_ES = { k: "R", q: "D", r: "T", b: "A", n: "C", p: "" };
+  const NOMBRE_ES = { k: "el rey", q: "la dama", r: "la torre", b: "el alfil", n: "el caballo", p: "el peón" };
+  const PIEZA_SUELTA = { k: "el rey", q: "una dama", r: "una torre", b: "un alfil", n: "un caballo", p: "un peón" };
+  const colorDe = (c) => (c === c.toUpperCase() ? "w" : "b");
+  const colorTxt = (c) => (c === "w" ? "las blancas" : "las negras");
+  const conColor = (c) => {
+    const t = c.toLowerCase(), fem = t === "q" || t === "r";
+    return PIEZA_SUELTA[t] + (colorDe(c) === "w" ? (fem ? " blanca" : " blanco") : (fem ? " negra" : " negro"));
+  };
+  const idx = (sq) => (8 - Number(sq[1])) * 8 + (sq.charCodeAt(0) - 97);
+  const esEnroque = (j) => j.pieza.toLowerCase() === "k" && Math.abs(j.from.charCodeAt(0) - j.to.charCodeAt(0)) === 2;
+
+  // Lee las diferencias como UNA jugada (normal, captura, coronación, al paso o
+  // enroque): { pieza, from, to, promo, captura, comePropia } o null.
+  function comoUnaJugada(a, b) {
+    const dif = [];
+    for (let i = 0; i < 64; i++) if (a[i] !== b[i]) dif.push(i);
+    const pone = dif.filter((i) => b[i] !== ".");
+    const quita = dif.filter((i) => b[i] === "." && a[i] !== ".");
+    // El enroque: el rey y la torre del mismo color en casillas nuevas.
+    if (pone.length === 2 && quita.length === 2) {
+      const rey = pone.find((i) => b[i].toLowerCase() === "k"), torre = pone.find((i) => b[i].toLowerCase() === "r");
+      if (rey == null || torre == null || colorDe(b[rey]) !== colorDe(b[torre])) return null;
+      const deRey = quita.find((i) => a[i] === b[rey]);
+      if (deRey == null || !quita.some((i) => a[i] === b[torre]) || Math.abs(deRey - rey) !== 2) return null;
+      return { pieza: b[rey], from: nombre(deRey), to: nombre(rey), promo: null, captura: false, comePropia: false };
+    }
+    if (pone.length !== 1 || quita.length < 1 || quita.length > 2) return null;
+    const d = pone[0], X = b[d], c = colorDe(X);
+    const corona = Math.floor(d / 8) === (c === "w" ? 0 : 7) && X.toLowerCase() !== "p" && X.toLowerCase() !== "k";
+    const desde = quita.filter((i) => a[i] === X || (corona && a[i] === (c === "w" ? "P" : "p")));
+    if (desde.length !== 1) return null;
+    const o = desde[0];
+    const otra = quita.find((i) => i !== o);
+    // La segunda casilla vacía solo puede ser el peón comido al paso.
+    if (otra != null && !(a[o].toLowerCase() === "p" && a[otra].toLowerCase() === "p" && colorDe(a[otra]) !== c &&
+      Math.floor(otra / 8) === Math.floor(o / 8) && otra % 8 === d % 8)) return null;
+    return { pieza: a[o], from: nombre(o), to: nombre(d), promo: a[o] !== X ? X.toLowerCase() : null,
+      captura: a[d] !== "." || otra != null, comePropia: a[d] !== "." && colorDe(a[d]) === c };
+  }
+
+  // En notación larga y en español: «Cf3-g5», «Ab4xe1», «e7-e8=D», «O-O».
+  const escribir = (j) => esEnroque(j) ? (j.to[0] === "g" ? "O-O" : "O-O-O")
+    : LETRA_ES[j.pieza.toLowerCase()] + j.from + (j.captura ? "x" : "-") + j.to + (j.promo ? "=" + LETRA_ES[j.promo] : "");
+
+  // ¿Por qué chess.js no acepta esa jugada? null si es legal.
+  function motivoDe(Chess, fen, j) {
+    const c = colorDe(j.pieza);
+    const partes = fen.split(" ");
+    const enTurno = partes[1] === c;
+    const igual = (m) => m.from === j.from && m.to === j.to && (!j.promo || m.promotion === j.promo);
+    if (enTurno && new Chess(fen).moves({ verbose: true }).some(igual)) return null;
+    const fuera = enTurno ? "" : "le tocaba a " + colorTxt(partes[1]);
+    // Las jugadas de ese color, como si le tocara (sin el al paso: ese derecho
+    // era de quien estaba en turno).
+    const suyo = new Chess();
+    if (!suyo.load([partes[0], c, partes[2], enTurno ? partes[3] : "-", partes[4] || "0", partes[5] || "1"].join(" "))) return fuera || "no es una jugada posible";
+    let porque = "";
+    if (j.comePropia) porque = "cae sobre una pieza de su propio color";
+    else if (!suyo.moves({ legal: false, verbose: true }).some(igual))
+      porque = esEnroque(j) ? "no se puede enrocar así (el rey o la torre ya se movieron, o el rey está en jaque o pasa por una casilla atacada)"
+        : NOMBRE_ES[j.pieza.toLowerCase()] + " no se mueve así";
+    else if (!suyo.moves({ verbose: true }).some(igual)) porque = suyo.in_check() ? "su rey estaba en jaque y esa jugada no lo saca del jaque" : "deja a su propio rey en jaque";
+    if (fuera && porque) return fuera + ", y además " + porque;
+    return fuera || porque || null;
+  }
+
+  function jugadaProbable(Chess, fen, piezas) {
+    const a = expandir(piezasDe(fen)), b = expandir(piezas);
+    const dif = [];
+    for (let i = 0; i < 64; i++) if (a[i] !== b[i]) dif.push(i);
+    if (!dif.length) return null;
+    const armar = (j, fenDe, antes) => {
+      const motivo = motivoDe(Chess, fenDe, j);
+      const color = colorTxt(colorDe(j.pieza));
+      const jugada = escribir(j);
+      const que = esEnroque(j) ? "el enroque " + jugada : jugada + " (" + NOMBRE_ES[j.pieza.toLowerCase()] + " de " + j.from + " a " + j.to + ")";
+      const texto = "Según las piezas, " + (antes ? "después de " + antes + ", " : "") + color + " jugaron " + que +
+        (motivo ? ": es ilegal, porque " + motivo + "." : ", que es legal: el tablero no la registró (quizá una pieza quedó mal apoyada).");
+      return { jugada, color, legal: !motivo, motivo, antes: antes || null, texto };
+    };
+    const j = comoUnaJugada(a, b);
+    if (j) return armar(j, fen);
+    // Una jugada buena y después la que no: se prueba cada jugada legal que
+    // sale de una casilla que cambió.
+    const ch = new Chess(fen);
+    for (const m of ch.moves({ verbose: true })) {
+      if (!dif.includes(idx(m.from))) continue;
+      ch.move(m);
+      const fen2 = ch.fen();
+      ch.undo();
+      const j2 = comoUnaJugada(expandir(piezasDe(fen2)), b);
+      if (j2) { const r = armar(j2, fen2, espSan(m.san)); if (!r.legal) return r; }
+    }
+    // Ni una ni dos: se dice qué casillas no cuadran.
+    const solo = (texto) => ({ jugada: null, color: null, legal: false, motivo: null, antes: null, texto });
+    if (dif.length === 1) {
+      const i = dif[0];
+      if (b[i] === ".") return solo("Según las piezas, falta " + conColor(a[i]) + " en " + nombre(i) + ": ¿se cayó o la levantaron?");
+      if (a[i] === ".") return solo("Según las piezas, sobra " + conColor(b[i]) + " en " + nombre(i) + ", que en la partida está vacía.");
+      return solo("Según las piezas, en " + nombre(i) + " hay " + conColor(b[i]) + " y en la partida " + conColor(a[i]) + ".");
+    }
+    const lista = dif.slice(0, 4).map((i) => nombre(i) + ": " + (b[i] === "." ? "vacía en el tablero; en la partida, " + conColor(a[i])
+      : "en el tablero " + conColor(b[i]) + (a[i] === "." ? "; en la partida, vacía" : "; en la partida, " + conColor(a[i]))));
+    return solo("Según las piezas, no es una sola jugada: " + lista.join(" · ") + (dif.length > 4 ? " y " + (dif.length - 4) + " casillas más" : "") + ".");
+  }
+  // El SAN de chess.js con las letras en español (Nf3 → Cf3).
+  const espSan = (san) => String(san).replace(/[KQRBN]/g, (l) => LETRA_ES[l.toLowerCase()]);
+
   // La partida de un tablero. Se le pasa lo que llega del tablero y devuelve
   // las jugadas nuevas.
   //   opciones.atras: hasta cuántas jugadas puede corregir (volver atrás); 4.
@@ -315,6 +433,9 @@
       else trabadaDesde = null;
     }
     p.trabadaDesde = () => trabadaDesde;
+    // Qué se jugó según las piezas, cuando no coincide con ninguna jugada
+    // legal (ver jugadaProbable). null si coincide o espera la posición inicial.
+    p.jugadaProbable = () => (rotado === null || resultado !== "*" ? null : jugadaProbable(Chess, chess.fen(), colocacion(fisico())));
 
     // Lo que trae el tablero.
     p.tablero = function (todas) { for (let i = 0; i < 64; i++) casillas[i] = todas[i] || 0; const r = p.revisar(); anotarTrabada(); return r; };
@@ -507,7 +628,7 @@
     return { encontrar, cambios, tablero, reloj: relojDe, preguntar };
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, crearPartida, textoPgn, crearCadena };
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);

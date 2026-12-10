@@ -54,6 +54,8 @@
                 jugadas: jugadasLc(d.jugadas, d.tiempos),
                 sin_senal: !!d.sinSenal,
                 trabada: !!d.trabada,
+                // Qué se jugó según las piezas (DgtLector.jugadaProbable), solo con la partida trabada.
+                trabada_jugada: d.trabada && d.trabadaJugada ? texto(d.trabadaJugada, 400) : null,
             },
         };
     }
