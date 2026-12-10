@@ -17,7 +17,8 @@
    a lo sumo 10 s después de la jugada.
 
      CentroamericanoArbitroVivo.iniciar({ token, boton, alAlertar })
-         token: () => el token del enlace; boton: «Mis mesas en vivo»; alAlertar(alerta): una tabla nueva que avisar
+         token: () => el token del enlace; boton: «Mis mesas en vivo»; alAlertar(alerta): una tabla nueva que avisar;
+         avisosDe(mesa): los avisos del principal sin leer de esa mesa; entendido(id): cerrarlo
      CentroamericanoArbitroVivo.deLaMesa(mesa)  → { m, leida, delay } (la última lectura de esa mesa) o null
      CentroamericanoArbitroVivo.noReconoce(mesa)→ el motivo si la transmisión no reconoce esa mesa, o null
      CentroamericanoArbitroVivo.control(m, leida) → { t_blancas, t_negras, j_blancas, j_negras, turno, ocurrio, jugada }
@@ -541,8 +542,14 @@
         m.ilegal ? "Jugada imposible en la transmisión (" + m.ilegal.jugada + "): ¿una jugada ilegal?" : noRegistrada(m) ? "El tablero no registró la última jugada de las " + noRegistrada(m).sospechoso + ": ¿una jugada ilegal?" : "",
       ].filter(Boolean).join(" ");
       const sug = sugerencia(m, ahora, leidaMs);
-      return el("article", { class: "cv-mesa", "data-mesa": String(m.mesa), "data-repeticion": rep ? "si" : null },
+      // Un aviso del principal sin leer para esta mesa (o.avisosDe): la mesa va en rojo y el aviso se lee aquí mismo, con su
+      // «Entendido» (la ventana tapa los avisos de arriba de la página). En el ensayo no: sus mesas no son las de verdad.
+      const avs = !datos.ensayo && o && o.avisosDe ? o.avisosDe(m.mesa) : [];
+      return el("article", { class: "cv-mesa", "data-mesa": String(m.mesa), "data-repeticion": rep ? "si" : null, "data-aviso": avs.length ? "si" : null },
         el("p", { class: "cv-mesa-titulo" }, el("strong", { texto: (datos.ensayo ? "Mesa de ensayo " : "Mesa ") + m.mesa })),
+        ...avs.map((a) => el("div", { class: "cv-aviso-mesa", role: "alert" },
+          el("p", {}, el("strong", { texto: "⚠️ Aviso del principal: " }), a.texto),
+          el("button", { type: "button", class: "cam-btn cam-btn-chico", "data-accion": "entendido", onclick: () => o.entendido && o.entendido(a.id) }, "Entendido"))),
         tab,
         el("p", { class: "text-sm cv-texto", texto: texto(m, ahora, leidaMs) }),
         rep ? el("p", { class: "text-sm cv-repeticion", texto: "⚖ " + rep }) : null,
@@ -666,7 +673,7 @@
 
   const api = { huellaJugadas, pedidoTengo, unirJugadas, relojes, lectura, texto, hms, leerJugadas, control, tablas, normalizar, alertasNuevas, bandera, alertasBandera, noRegistrada, alertasNoRegistrada, pgnDe, esp,
     sugerencia, reclamo, aIngles, datosEnsayo, ESCENARIOS, PASO_MS,
-    iniciar, leer, abrir, deLaMesa, noReconoce, sugerenciaDe, revisarReclamo, iniciarEnsayo, terminarEnsayo, enEnsayo: () => !!ensayo, conectada: () => conectada };
+    iniciar, leer, abrir, repintar: pintar, deLaMesa, noReconoce, sugerenciaDe, revisarReclamo, iniciarEnsayo, terminarEnsayo, enEnsayo: () => !!ensayo, conectada: () => conectada };
   if (enNode) module.exports = api;
   else raiz.CentroamericanoArbitroVivo = api;
 })(typeof self !== "undefined" ? self : this);

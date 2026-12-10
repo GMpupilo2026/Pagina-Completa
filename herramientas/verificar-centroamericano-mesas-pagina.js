@@ -631,6 +631,17 @@ const CONTRASTE = `(sel) => {
     igual("la ventana: la mesa con su tablero (64 casillas, la última jugada marcada), sus relojes en palabras y el aviso de no mostrarla",
         await p.evaluate(() => { const d = document.getElementById("mesas-en-vivo"); const m = d.querySelector('.cv-mesa[data-mesa="2"]'); return [m.querySelectorAll(".cine-sq").length, m.querySelectorAll(".cine-sq-ultima").length, /^Van 24 jugadas · le toca a las negras · Blancas 45:00 · Negras 5[01]:\d\d$/.test(m.querySelector(".cv-texto").textContent), /no lo muestres a jugadores/.test(d.textContent), d.querySelector(".cv-tablero").getBoundingClientRect().width > 100]; }),
         [64, 2, true, true, true]);
+    // Un aviso del principal de la mesa 2 la pone en rojo también en la ventana en vivo, con el aviso escrito y su «Entendido».
+    await p.evaluate(() => { window.__vibAntes = window.__vib; window.__avisos.mensajes = [{ id: "m3", creado: "2026-11-02T15:48:00Z", texto: "📡 Transmisión, mesa 2: el reloj y el tablero no coinciden.", mesa: 2 }]; document.getElementById("actualizar").click(); });
+    await p.waitForSelector('#mesas-en-vivo[open] .cv-mesa[data-mesa="2"][data-aviso="si"]');
+    igual("en «Mis mesas en vivo» la mesa del aviso va en rojo (borde medido en pantalla), con el aviso escrito y su «Entendido»", await p.evaluate(() => {
+        const m = document.querySelector('#mesas-en-vivo .cv-mesa[data-mesa="2"]'), a = m.querySelector(".cv-aviso-mesa");
+        return [getComputedStyle(m).borderTopColor, getComputedStyle(m).backgroundColor, a.checkVisibility(), a.textContent.includes("el reloj y el tablero no coinciden"), a.querySelector('[data-accion="entendido"]').textContent];
+    }), ["rgb(206, 19, 40)", "rgb(253, 236, 238)", true, true, "Entendido"]);
+    await p.click('#mesas-en-vivo .cv-aviso-mesa [data-accion="entendido"]');
+    await p.waitForFunction(() => !document.querySelector("#mesas-en-vivo .cv-mesa[data-aviso]"));
+    igual("su «Entendido» cierra el aviso (la función lo recibe) y la mesa deja de ir en rojo, ahí y en «Mis mesas»", await p.evaluate(() => [window.__llamadas.filter((l) => l.body.action === "leido").map((l) => l.body.id).pop(), !!document.querySelector(".cv-aviso-mesa"), !!document.querySelector('.cam-mesa[data-aviso]'), document.getElementById("mesas-en-vivo").open]), ["m3", false, false, true]);
+    await p.evaluate(() => { window.__vib = window.__vibAntes; });   // la cuenta de vibraciones de más abajo es de sus dos avisos
     await p.click("#mesas-en-vivo .cam-dialogo-titulo button");
     igual("«Cerrar» la cierra y el foco vuelve al botón", await p.evaluate(() => [document.getElementById("mesas-en-vivo").open, document.activeElement && document.activeElement.id]), [false, "ver-vivo"]);
     await p.evaluate(() => { window.__recortar = null; document.getElementById("actualizar").click(); });

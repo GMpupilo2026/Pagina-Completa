@@ -11175,7 +11175,9 @@ principal** (le llega un aviso a la cuenta principal) y que la cuenta principal 
   esta mesa: léelo arriba») que lleva al aviso y deja el foco en su «Entendido»: con varias
   mesas en pantalla, el texto arriba solo no decía cuál. La función manda `mesa` solo si el
   aviso es del MISMO enlace (el de un enlace hermano es de otro torneo y su número es de otras
-  mesas). Lo comprueba `verificar-centroamericano-mesas-pagina.js`.
+  mesas). En «Mis mesas en vivo» la mesa va igual en rojo, pero con el aviso escrito ahí mismo y
+  su «Entendido» (la ventana tapa los avisos de arriba); en el ensayo no, porque sus mesas no son
+  las de verdad. Lo comprueba `verificar-centroamericano-mesas-pagina.js`.
 - **Cómo se enteran, sin servidor de empujes.** Las dos páginas consultan: el árbitro cada 8 s
   y la organización cada 6 s mientras la pestaña esté abierta (el celular del árbitro, con
   Wake Lock para que no se apague la pantalla). Suena (WebAudio, tras un primer toque: el

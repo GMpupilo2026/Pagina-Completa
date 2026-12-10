@@ -1948,7 +1948,7 @@
     // Lo que de los avisos se ve en las tarjetas de las mesas: si nada de esto cambió, las tarjetas no se vuelven a
     // armar. Antes se armaban TODAS cada 8 s (cada consulta de avisos), aunque llegara lo mismo: en una tablet vieja
     // la página se trababa justo cuando el árbitro iba a tocar un botón. Ver «Las tablets viejas: el modo liviano».
-    const firmaAvisos = () => JSON.stringify([abiertas, ayuda, nombrado, estado && estado.arbitro, pendientes.map((p) => p.mesa)]);
+    const firmaAvisos = () => JSON.stringify([abiertas, ayuda, nombrado, estado && estado.arbitro, pendientes.filter((p) => p.mesa != null).map((p) => p.id)]);
 
     // Lo que contesta «leer» o «avisos»: el nombre, los mensajes sin leer y el pedido de ayuda. Con `sinPintar`
     // (lo llama mostrar(), que pinta enseguida) devuelve si cambió algo de las tarjetas en vez de pintar.
@@ -1973,7 +1973,7 @@
         pintarNombre();
         const cambio = firmaAvisos() !== antes;
         if (sinPintar) return cambio;
-        if (estado && cambio) pintar();
+        if (estado && cambio) { pintar(); repintarVivo(); }
         return cambio;
     }
 
@@ -1983,15 +1983,18 @@
         catch (e) { if (e.http === 404 || e.http === 410) avisosVivo = false; /* sin red: se vuelve a intentar */ }
     }
 
+    // «Mis mesas en vivo» (si está abierta) vuelve a pintar sus mesas: el rojo de un aviso entra o sale.
+    const repintarVivo = () => { const V = window.CentroamericanoArbitroVivo; if (V && V.repintar) V.repintar(); };
+
     async function entendido(id) {
         const antes = pendientes;
         pendientes = pendientes.filter((m) => m.id !== id);
         pintarMensajes();
         // Si el aviso era de una mesa, su tarjeta deja de ir en rojo.
         const deMesa = antes.some((m) => m.id === id && m.mesa != null);
-        if (deMesa && estado) pintar();
+        if (deMesa && estado) { pintar(); repintarVivo(); }
         try { await invocar("leido", { id }); }
-        catch (e) { pendientes = antes; pintarMensajes(); if (deMesa && estado) pintar(); avisar(e.message, true); }
+        catch (e) { pendientes = antes; pintarMensajes(); if (deMesa && estado) { pintar(); repintarVivo(); } avisar(e.message, true); }
     }
 
     async function pedirAyuda(mesa, textoFijo) {
@@ -2632,6 +2635,8 @@
         // «Mis mesas en vivo»: solo aparece si la organización conectó la transmisión privada sin atraso.
         if (window.CentroamericanoArbitroVivo) {
             window.CentroamericanoArbitroVivo.iniciar({ token, boton: $("ver-vivo"), alAlertar: alertaDeTablas, alActualizar: alActualizarVivo,
+                // El aviso del principal de una mesa también pone en rojo esa mesa en la ventana en vivo, con su «Entendido».
+                avisosDe: (mesa) => pendientes.filter((p) => p.mesa === mesa), entendido: (id) => entendido(id),
                 // Al terminar el ensayo se quitan sus avisos (los reales se quedan).
                 alTerminarEnsayo: () => { const caja = $("alertas-vivo"); if (!caja) return; caja.querySelectorAll('[data-ensayo="si"]').forEach((x) => x.remove()); caja.hidden = !caja.children.length; } });
             const b = $("ensayar-vivo");
