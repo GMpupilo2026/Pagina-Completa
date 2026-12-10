@@ -1932,6 +1932,13 @@ de siempre). Se mandó un solo bloque `do`, todo o nada:
 
 Así lo que corre y lo que queda anotado son el mismo texto, byte a byte.
 
+**El 10/12, una más.** Al aplicar la de los baños del albergue la huella no
+cuadraba: `20261208180731_centroamericano_enlaces_practica` tenía una cabecera
+de comentarios que no estaba en lo aplicado (las sentencias, idénticas). Se
+dejó el archivo igual a lo aplicado, como el 21/10; la cabecera sigue en la
+historia de git (PR #1664) y lo que explicaba está en la sección de los QR de
+práctica de `juegos-y-torneos.md`.
+
 ## Realtime escucha solo lo que la pantalla muestra
 
 Pregunta del dueño del sitio: «¿aguanta 10 mil usuarios?». Las páginas sí, porque

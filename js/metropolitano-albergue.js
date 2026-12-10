@@ -84,6 +84,25 @@
   // camas están arriba (lo dicen las fotos del 8/12/2026). Abajo, la mitad de la
   // capacidad redondeada hacia arriba; arriba, hacia abajo. Lo mismo cuenta la
   // base en metropolitano_albergue_cama.
+  // Las habitaciones que comparten baño tienen el mismo `bano` (las de 4 y las de 6, de a dos:
+  // lo dice el Excel del Estadio). Sin `bano`, baño propio.
+  const companerasDeBano = (c) => (c && c.bano ? cuartos.filter((x) => x.numero !== c.numero && x.bano === c.bano) : []);
+  // Si esa noche el baño junta lo que no debería: hombres de un lado y mujeres del otro, o
+  // un menor con adultos de otra inscripción. Es un aviso; la propuesta ya no lo arma.
+  function choqueDeBano(c, n) {
+    const otras = companerasDeBano(c);
+    if (!otras.length) return "";
+    const aqui = enCuarto(c.numero).filter((p) => duerme(p, n));
+    const alla = otras.flatMap((x) => enCuarto(x.numero).filter((p) => duerme(p, n)));
+    if (!aqui.length || !alla.length) return "";
+    const sexos = new Set(aqui.concat(alla).map((p) => sexoEf(p) || "?"));
+    if (sexos.size > 1) return "Esta noche el baño que comparte con la " + otras.map((x) => x.numero).join(", ") + " lo usan hombres y mujeres (o alguien sin dato de sexo).";
+    const insAqui = new Set(aqui.map((p) => p.inscripcion)), insAlla = new Set(alla.map((p) => p.inscripcion));
+    const ajenos = (de, otros) => de.some((p) => PR.esMenor(p) && otros.some((q) => !PR.esMenor(q) && q.inscripcion !== p.inscripcion));
+    if (ajenos(aqui, alla.filter((q) => !insAqui.has(q.inscripcion))) || ajenos(alla, aqui.filter((q) => !insAlla.has(q.inscripcion))))
+      return "Esta noche el baño que comparte con la " + otras.map((x) => x.numero).join(", ") + " junta a un menor de edad con adultos de otra inscripción.";
+    return "";
+  }
   const conCamarotes = (c) => !!c && !esZona(c) && /individuales/i.test(c.camas || "");
   const camasDeLado = (c, lado) => (lado === "abajo" ? Math.ceil(c.capacidad / 2) : Math.floor(c.capacidad / 2));
   const enLadoLaNoche = (num, lado, n) => enCuarto(num).filter((p) => p.cama === lado && duerme(p, n)).length;
@@ -254,6 +273,7 @@
     let a = A1 + ESC;
     let aVest = (A1 + A2) / 2;
     let aSalida = null;
+    const banoDesde = {};
     lista.forEach((c) => {
       const g = util * PESO(c) / total;
       const n = ocupadasLaNoche(c.numero, noche);
@@ -261,7 +281,7 @@
       const todasConf = gente.length > 0 && gente.every((p) => p.confirmada_en);
       const sx = sexoDelCuarto(c.numero);
       const grupo = nodo("g", { role: "button", tabindex: "0", class: "albergue-cuarto", "data-cuarto": c.numero, "data-nivel": nivel(c), "aria-pressed": abierto === c.numero ? "true" : "false",
-        "aria-label": "Habitación " + c.numero + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta") });
+        "aria-label": "Habitación " + c.numero + (companerasDeBano(c).length ? " (comparte el baño con la " + companerasDeBano(c).map((x) => x.numero).join(", ") + ")" : "") + ": " + (c.reservada_para ? "reservada para " + c.reservada_para : c.se_presta ? n + " de " + c.capacidad + " esta noche" + (sx ? ", " + sx : "") + (gente.length ? (todasConf ? ", todas confirmadas" : ", con asignaciones sin confirmar") : "") : "no se presta") });
       grupo.append(nodo("polygon", { points: sector(cx, cy, RR - GROSOR, RR, a, a + g), fill: COLOR[nivel(c)], stroke: abierto === c.numero ? "#b45309" : "#333333", "stroke-width": abierto === c.numero ? 12 : 3 }));
       const am = (a + g / 2) * Math.PI / 180;
       const ancho = RR * g * Math.PI / 180;
@@ -277,6 +297,11 @@
       grupo.addEventListener("click", abrir);
       grupo.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
       svg.append(grupo);
+      // El baño compartido: una raya que une las dos habitaciones por dentro.
+      if (c.bano) {
+        if (!banoDesde[c.bano]) banoDesde[c.bano] = a;
+        else svg.append(nodo("polyline", { points: sector(cx, cy, RR - GROSOR + 16, RR - GROSOR + 16, banoDesde[c.bano] + 0.6, a + g - 0.6).split(" ").slice(0, 11).join(" "), fill: "none", stroke: "#1a1a1a", "stroke-width": 6, "pointer-events": "none", "data-bano": c.bano, "aria-hidden": "true" }));
+      }
       a += g;
       if (c.numero === SALIDA[piso]) aSalida = a;
       if (c.numero === tras) {
@@ -327,6 +352,7 @@
       s.append(m, document.createTextNode(t)); ley.append(s);
     });
     ley.append(el("span", "", "M mujeres · H hombres · X mixta (esa noche)"));
+    ley.append(el("span", "", "▬ por dentro: las dos habitaciones comparten baño"));
   }
 
   // ---------------------------------------------------------------- las colchonetas fuera de las habitaciones
@@ -385,6 +411,18 @@
     caja.append(cab);
     caja.append(el("p", "text-sm mb-3", (zona ? "Fuera de las habitaciones (" + c.numero + ")" : (c.piso === 3 ? "3.er piso" : "4.º piso") + " · " + c.camas + (c.area ? " · " + c.area + " m²" : "")) + " · capacidad " + c.capacidad
       + (c.se_presta ? "" : " · no se presta") + " · la noche del " + nocheLarga(noche) + ": " + ocupadasLaNoche(c.numero, noche) + " de " + c.capacidad));
+    if (!zona) {
+      const otras = companerasDeBano(c);
+      const pb = el("p", "text-sm mb-3", otras.length ? "Baño compartido con la " + otras.map((x) => x.numero).join(", ") + "." : "Baño propio.");
+      pb.id = "cuarto-bano";
+      caja.append(pb);
+      const choque = choqueDeBano(c, noche);
+      if (choque) {
+        const pc = el("p", "text-sm font-semibold mb-3 text-red-800 dark:text-red-300", choque);
+        pc.id = "cuarto-bano-aviso";
+        caja.append(pc);
+      }
+    }
     if (c.reservada_para) {
       const pr = el("p", "text-sm font-semibold mb-3 text-amber-900 dark:text-amber-200", "Reservada para " + c.reservada_para + ": no se le asigna a nadie.");
       pr.id = "cuarto-reservada";

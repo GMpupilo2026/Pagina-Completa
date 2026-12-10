@@ -4464,6 +4464,26 @@ mapa sale de ahí.
   reserva o se quita la reserva desde la habitación abierta
   (`metropolitano_albergue_reservar`); no se reserva una habitación con
   gente asignada.
+- **Las habitaciones que comparten baño** (10/12/2026). El dueño mandó el
+  Excel del Estadio con la columna «Cantidad de personas» combinada de a dos
+  habitaciones: «Acá se ve cuáles comparten baño». En el 3.er piso, las de 4
+  individuales de a dos (301-302, 303-304, 305-306, 307-308); las king y las
+  matrimoniales tienen baño propio. En el 4.º, las de 6 de a dos (402-403,
+  404-405, 406-407, 410-411, 412-413, 414-415, 416-417, 418-419, 422-423,
+  424-425, 426-427); las de 12 tienen el suyo. Lo guarda
+  `metropolitano_albergue_cuartos.bano`: las que tienen el mismo valor lo
+  comparten (migración `20261210054227_metropolitano_albergue_banos`). El
+  mapa une cada par con una raya por dentro (y lo dice al lector de
+  pantalla), la habitación abierta dice «Baño compartido con la 302» o
+  «Baño propio» y **avisa si esa noche el baño lo usan hombres y mujeres, o
+  junta a un menor con adultos de otra inscripción**. La propuesta
+  automática trata el baño como si fuera la misma habitación para decidir
+  quién puede ir con quién (mismo grupo de sexo, los menores nunca con
+  adultos ajenos), aunque el cupo sigue siendo de cada habitación; y para
+  dar habitación propia prefiere la que tiene vacía la del baño de al lado.
+  Si la única libre comparte baño con alguien incompatible, el grupo queda
+  sin lugar antes que juntarlos. Las fotos por tipo de habitación quedaron
+  pendientes: hay que confirmar a qué tipo corresponde cada foto.
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo
