@@ -40,6 +40,7 @@
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
     // Tableros que dejan de contestar con menos de esto entre uno y otro: un corte de la cadena.
     const CORTE_JUNTOS_MS = window.PAREO_DGT_CORTE_MS || 20000;
+    let sinRedDesde = null;    // desde cuándo Lichess no contesta por falta de internet
     let memoriaLeida = null;   // las partidas leídas de la memoria del tablero elegido: { dir, partidas }
 
     function leer() {
@@ -467,9 +468,11 @@
                 if (r.privada) await API().empujar(r.privada.id, pgn).catch((err) => API().anotar("«" + r.nombre + "», ronda " + n + ": no llegó a la copia de los árbitros. " + err.message + ".", { error: true }));
                 e.pgn = pgn;
                 e.error = "";
+                volverRed();
                 e.hora = HoraCR.hora(new Date(), { hour: "numeric", minute: "2-digit", second: "2-digit" }).replace(/\.$/, "");
                 sucias.delete(k);
             } catch (err) {
+                if (esDeRed(err)) perderRed();
                 if (e.error !== err.message) API().anotar("«" + r.nombre + "», ronda " + n + ": no se pudo subir a Lichess. " + err.message + ". Se vuelve a intentar.", { error: true });
                 e.error = err.message;
             }
@@ -1089,7 +1092,7 @@
         const t = elegido !== null ? tableros.get(elegido) : null;
         $("directo-detalle-cuerpo").hidden = !t;
         $("directo-detalle-vacio").hidden = !!t;
-        if (!t) pintarMemoria(null);
+        if (!t) { pintarMemoria(null); pintarCambiar(null); }
         if (!t) { $("directo-detalle-titulo").textContent = "Ninguna mesa elegida"; $("directo-detalle-estado").textContent = ""; $("directo-detalle-estado").className = ""; $("directo-detalle-ronda").textContent = ""; return; }
         const a = asignacion(t.dir);
         const p = t.juego && t.juego.partida;
@@ -1139,6 +1142,7 @@
         }
         pintarLinea(t);
         pintarMemoria(t);
+        pintarCambiar(t);
     }
 
     // La línea de tiempo de la mesa elegida: solo si está abierta (y si cambió).
@@ -1210,6 +1214,94 @@
             '[White "?"]', '[Black "?"]', '[Result "' + x.resultado + '"]', '[Annotator "Ajedrez Integral: leída de la memoria el ' + fecha + '"]', "",
             DgtLector.textoPgn(x.jugadas, x.tiempos, x.resultado), ""].join("\n")).join("\n");
         API().bajar("memoria-tablero-" + memoriaLeida.dir + "-" + fecha + ".pgn", texto);
+    }
+
+    // Pasar la partida a otro tablero (uno que se dañó a media partida): la
+    // partida guardada de la ronda pasa al otro con la mesa, y sigue desde lo
+    // que el otro tiene encima (si no coincide, avisa como siempre). Solo a
+    // un tablero cuya partida de ahora no tenga jugadas: no se pisa otra.
+    function libreParaRecibir(x, t) { return x !== t && !(x.juego && x.juego.partida.jugadas().length); }
+    function pintarCambiar(t) {
+        const det = $("directo-cambiar");
+        const a = t && asignacion(t.dir);
+        det.hidden = !(t && a && t.juego && t.juego.tnr === a.tnr);
+        if (det.hidden) return;
+        const sel = $("directo-cambiar-a");
+        const opciones = [...tableros.values()].filter((x) => libreParaRecibir(x, t)).sort(porMesa);
+        const firma = t.dir + "|" + opciones.map((x) => x.dir + ":" + dondeEsta(x)).join(",");
+        if (sel.dataset.firma !== firma) {
+            const antes = sel.value;
+            sel.dataset.firma = firma;
+            sel.textContent = "";
+            for (const x of opciones) {
+                const o = document.createElement("option");
+                o.value = String(x.dir);
+                o.textContent = "Tablero " + x.dir + " (" + dondeEsta(x) + (asignacion(x.dir) ? ": deja esa mesa" : "") + ")";
+                sel.append(o);
+            }
+            if (opciones.some((x) => String(x.dir) === antes)) sel.value = antes;
+        }
+        $("directo-cambiar-pasar").disabled = !opciones.length;
+        // Sin tableros libres se dice; el «Listo» de un paso recién hecho se deja.
+        const msg = $("directo-cambiar-msg"), NO_HAY = "No hay otro tablero conectado sin partida: conecta uno de repuesto en la cadena.";
+        if (!opciones.length && !/^Listo/.test(msg.textContent)) msg.textContent = NO_HAY;
+        else if (opciones.length && msg.textContent === NO_HAY) msg.textContent = "";
+    }
+    function pasarPartida() {
+        const t = elegido !== null ? tableros.get(elegido) : null;
+        const b = tableros.get(Number($("directo-cambiar-a").value));
+        const a = t && asignacion(t.dir);
+        if (!t || !b || !a || !t.juego || !libreParaRecibir(b, t)) return;
+        const { tnr, ronda } = t.juego;
+        anotarJuego(t);
+        const k = clave(tnr, ronda);
+        if (estado.juegos[k] && estado.juegos[k][t.dir]) { estado.juegos[k][b.dir] = estado.juegos[k][t.dir]; delete estado.juegos[k][t.dir]; }
+        const n = t.juego.partida.jugadas().length;
+        asignar(t.dir, "", 0);
+        asignar(b.dir, tnr, a.mesa);
+        nuevoJuego(b, tnr, ronda);
+        nuevoJuego(t, null, 0);
+        t.rehechas = null;
+        despuesDeAsignar();
+        API() && API().anotar(nombreDe(tnr) + ", mesa " + a.mesa + ": la partida (" + n + " jugada" + (n === 1 ? "" : "s") + ") pasó del tablero " + t.dir + " al " + b.dir + ".");
+        seleccionar(b);
+        const msg = $("directo-cambiar-msg");
+        msg.textContent = "Listo: la partida de la mesa " + a.mesa + " sigue en el tablero " + b.dir + "." +
+            (b.juego.partida.trabadaDesde() !== null ? " Todavía no tiene la misma posición: acomoda las piezas (avisa «no coincide» hasta que coincida)." : "");
+        if (b.boton) b.boton.focus();
+    }
+
+    // Sin internet: lo jugado se sigue leyendo y guardando (estado.juegos, en
+    // localStorage) y Lichess lo recibe entero al volver (cada envío es la
+    // ronda completa). Lo que hay que hacer es decirlo, y ofrecer el PGN.
+    const esDeRed = (err) => !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed|err_internet/i.test(String(err && (err.message || err)));
+    function perderRed() {
+        if (sinRedDesde) return;
+        sinRedDesde = Date.now();
+        API() && API().anotar("Sin internet desde las " + horaDe(sinRedDesde) + ": las jugadas quedan guardadas en esta computadora y van a Lichess al volver.", { error: true });
+        pintarSinRed();
+    }
+    function volverRed() {
+        if (!sinRedDesde) return;
+        const desde = sinRedDesde;
+        sinRedDesde = null;
+        API() && API().anotar("Volvió internet: lo jugado desde las " + horaDe(desde) + " ya está en Lichess.");
+        pintarSinRed();
+    }
+    function pintarSinRed() {
+        $("directo-sin-red").hidden = !sinRedDesde;
+        if (sinRedDesde) $("directo-sin-red-texto").textContent = "Sin internet desde las " + horaDe(sinRedDesde) + " (hace " + Math.max(1, Math.round((Date.now() - sinRedDesde) / 60000)) + " min).";
+    }
+    // Las rondas en juego: la de ahora de cada categoría con tableros.
+    function bajarRespaldo() {
+        if (!API()) return;
+        const partes = [];
+        for (const c of API().torneos()) {
+            const r = API().ronda(c.tnr);
+            if (r && estado.juegos[clave(c.tnr, r.ronda)]) partes.push(pgnDe(clave(c.tnr, r.ronda), r));
+        }
+        const hora = horaDe(Date.now()).replace(/:/g, "").slice(0, 4);
+        if (partes.length) API().bajar("respaldo-transmision-" + (window.HoraCR ? HoraCR.hoy() : "") + "-" + hora + ".pgn", partes.join("\n\n"));
     }
 
     // A mano: el tablero no cuenta y las jugadas se escriben.
@@ -1778,12 +1870,19 @@
         $("directo-detalle-nota").addEventListener("change", guardarNota);
         $("directo-memoria-leer").addEventListener("click", leerMemoria);
         $("btn-directo-listo").addEventListener("click", revisarListo);
+        $("directo-cambiar-pasar").addEventListener("click", pasarPartida);
+        $("directo-sin-red-bajar").addEventListener("click", bajarRespaldo);
+        window.addEventListener("offline", perderRed);
+        // Al volver, todas las rondas con partidas se mandan otra vez (lo que
+        // Lichess no recibió). El aviso se quita cuando Lichess contesta.
+        window.addEventListener("online", () => { for (const k of Object.keys(estado.juegos)) sucias.add(k); empujar(); });
         $("directo-memoria-bajar").addEventListener("click", bajarMemoria);
         $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
         setInterval(() => {
             const t = elegido !== null ? tableros.get(elegido) : null;
             if (t && $("directo-detalle-reloj-b")) pintarRelojDetalle(t);
+            if (sinRedDesde) pintarSinRed();
             if (sala) pintarSalaPronto();
         }, 1000);
         window.addEventListener("pagehide", () => { if (sala && !sala.closed) sala.close(); });

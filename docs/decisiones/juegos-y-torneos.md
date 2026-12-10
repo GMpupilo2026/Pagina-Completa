@@ -21613,6 +21613,48 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### Pasar la partida a otro tablero, y la transmisión sin internet
+
+Lo pidió el dueño el 10/12 (las mejoras 4 y 5 de la lista sacada del manual de
+LiveChess).
+
+**Pasar la partida.** Si un tablero se daña a media partida, en el panel del
+tablero, «Pasar la partida a otro tablero»: se arma la misma posición en uno
+de repuesto conectado a la cadena y se elige en la lista. `pasarPartida()`
+mueve la partida guardada de la ronda (`estado.juegos[clave][dir]`) al otro
+tablero, le pasa la categoría y la mesa, y el dañado queda sin mesa.
+`nuevoJuego()` del otro la retoma desde lo guardado, como al recargar la
+página, y sigue desde lo que el tablero tiene encima. Si no tiene la misma
+posición, avisa «no coincide» como siempre, hasta que se acomoden las piezas.
+Solo se ofrecen tableros cuya partida de ahora no tenga jugadas
+(`libreParaRecibir`), para no pisar otra partida; si el elegido tenía mesa, la
+lista dice que la deja. La bitácora anota de cuál a cuál pasó y con cuántas
+jugadas.
+
+**Sin internet no se pierde nada, y se dice.** La página ya guardaba cada
+jugada en `localStorage` y cada subida a Lichess manda la ronda entera, así
+que al volver la red Lichess recibe lo que faltó. Lo que faltaba era que se
+supiera. Ahora:
+- Cuando Lichess no contesta por falta de red (el evento `offline` del
+  navegador, o un error de red al subir: `esDeRed()`), sale un aviso arriba:
+  «Sin internet desde las HH:MM:SS (hace N min)». Dice que las jugadas quedan
+  guardadas y que se mandan solas al volver.
+- El aviso trae «Bajar el PGN de las rondas en juego» (la ronda de ahora de
+  cada categoría), por si hay que pasárselo a alguien en una memoria USB.
+- Con el evento `online` se marcan todas las rondas para mandarse otra vez. El
+  aviso se quita cuando Lichess contesta de verdad, no con el evento, y la
+  bitácora dice desde cuándo faltó.
+
+En la prueba, `setOffline` de Playwright no corta lo que contesta `route()`,
+así que el Lichess falso corta él mismo mientras dura (`sinRed`). Sin eso, la
+subida salía bien y el aviso se quitaba solo.
+
+Lo prueba `verificar-pareo-dgt-lector.js` (`pruebaCambioYRed`): pasar la mesa
+1 del 10001 al 10003 (la lista, la mesa, las jugadas, y que lo jugado después
+sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
+sin red, y que al volver Lichess la recibe. Si no se mueve la partida
+guardada, o si se quita la detección de la falta de red, la prueba falla.
+
 #### El retraso de la transmisión pública lo elige quien transmite
 
 Lo pidió el dueño el 10/12: «el retraso de la transmisión, que yo pueda elegir
