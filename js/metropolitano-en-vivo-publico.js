@@ -224,7 +224,7 @@
       if (viejo) viejo.remove();
     }
     panel.append(resto);
-    $("publico-leido").textContent = leido && resto.childNodes.length ? "Rondas y clasificación de chess-results, leídas el " + window.HoraCR.fechaHora(leido) + "." : "";
+    $("publico-leido").textContent = leido && resto.childNodes.length ? ("Rondas y clasificación de chess-results, leídas el " + window.HoraCR.fechaHora(leido) + ".").replace(/\.\.$/, ".") : "";
   }
 
   async function actualizar() {
