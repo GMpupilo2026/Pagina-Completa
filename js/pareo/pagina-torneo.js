@@ -49,6 +49,17 @@
     f.elements.tercerPuesto.checked = !!v.tercerPuesto;
     $("pi-campo-doble-elim").hidden = v.sistema !== "eliminacion";
     $("pi-campo-tercer").hidden = v.sistema !== "eliminacion" || !!v.dobleEliminacion;
+    // La simultánea: quién juega contra todos y si alterna los colores.
+    const simul = v.sistema === "simultanea";
+    $("pi-campo-simultaneador").hidden = $("pi-campo-simul-alternar").hidden = !simul;
+    $("pi-campo-doble").hidden = $("pi-campo-doble").hidden || simul;
+    if (simul) {
+      const sel = f.elements.simultaneador;
+      sel.replaceChildren(...T.ordenInicial(v).map((id) => { const o = document.createElement("option"); o.value = id; o.textContent = (v.jugadores.find((j) => j.id === id) || {}).nombre || id; return o; }));
+      sel.value = T.simultaneadorDe(v) || "";
+      sel.disabled = f.elements.simulAlternar.disabled = v.rondas.length > 0;
+      f.elements.simulAlternar.checked = !!v.simulAlternar;
+    }
     f.elements.dobleEliminacion.disabled = f.elements.tercerPuesto.disabled = v.rondas.length > 0;
     f.elements.dobleVuelta.disabled = v.rondas.length > 0;
     f.elements.colorInicial.disabled = v.rondas.length > 0;
@@ -307,6 +318,8 @@
     }
     else if (n === "dobleEliminacion" || n === "tercerPuesto") { if (v.rondas.length === 0) v[n] = e.target.checked; }
     else if (n === "baku" || n === "dobleVuelta") v[n] = e.target.checked;
+    else if (n === "simulAlternar") { if (v.rondas.length === 0) v.simulAlternar = e.target.checked; }
+    else if (n === "simultaneador") { if (v.rondas.length === 0 && v.jugadores.some((j) => j.id === e.target.value)) v.simultaneador = e.target.value; }
     else if (n === "rondasTotales") {
       const r = Math.round(Number(e.target.value));
       if (r >= Math.max(1, v.rondas.length) && r <= 30) v.rondasTotales = r;

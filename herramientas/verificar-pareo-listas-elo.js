@@ -168,12 +168,32 @@ const filasNacional = x.nacional.filas;
   const j2 = jug.find((j) => j.fideId === "6539645") || {};
   ok(j2.elo === 0, "sin Elo en la lista elegida entra sin Elo: " + JSON.stringify(j2));
 
+  // La casilla del respaldo: en Rápido, quien no tiene Elo Rápido entra con
+  // su Estándar (como deja Swiss-Manager); solo con la casilla marcada.
+  ok(await page.$eval("#pi-listas-respaldo-caja", (n) => n.checkVisibility()), "en FIDE Rápido aparece la casilla «… entra con su Elo FIDE Estándar»");
+  const sinRapido = { nombre: "Prueba Sinrapido, Ana", titulo: "", fed: "CRC", fideId: "99000001", estandar: 1850, rapido: null, blitz: null, nacimiento: 2001 };
+  const responderAntes = responder;
+  responder = (cuerpo) => ({ ok: true, lista: cuerpo.lista, filas: [sinRapido], total: 1, hayMas: false, periodo: null });
+  await page.fill("#pi-listas-q", "Sinrapido");
+  await page.click("#pi-listas-buscar");
+  await page.waitForSelector("#pi-listas-resultados button[data-fide-id='99000001']");
+  ok(/—/.test(await page.textContent("#pi-listas-resultados tbody tr")), "sin la casilla, la fila sin Elo Rápido dice «—»");
+  await page.check("#pi-listas-respaldo");
+  await page.waitForSelector("#pi-listas-resultados [data-respaldo]");
+  ok(/1850 \(estándar\)/.test(await page.textContent("#pi-listas-resultados tbody tr")), "con la casilla muestra el Estándar, marcado como tal");
+  await page.click("#pi-listas-resultados button[data-fide-id='99000001']");
+  jug = await page.evaluate(() => JSON.parse(localStorage.getItem("pareo_torneo_v1_" + localStorage.getItem("pareo_abierto_v1"))));
+  ok((jug.jugadores.find((j) => j.fideId === "99000001") || {}).elo === 1850 && jug.eloRespaldoEstandar === true, "entra con 1850 y la casilla queda guardada en el torneo");
+  jug.jugadores = jug.jugadores.filter((j) => j.fideId !== "99000001");
+  await page.evaluate((x) => localStorage.setItem("pareo_torneo_v1_" + localStorage.getItem("pareo_abierto_v1"), JSON.stringify(x)), jug);
+  responder = responderAntes;
+
   // La lista nacional: el Elo Nacional y el sexo.
   await page.selectOption("#pi-listas-lista", "nacional");
   await page.fill("#pi-listas-q", "Rojas");
   await page.click("#pi-listas-buscar");
   await page.waitForFunction(() => /Octubre 2026/.test(document.querySelector("#pi-listas-estado").textContent));
-  ok(pedidos[1] && pedidos[1].lista === "nacional", "la lista nacional se pide como «nacional»: " + JSON.stringify(pedidos[1]));
+  ok(pedidos[pedidos.length - 1].lista === "nacional", "la lista nacional se pide como «nacional»: " + JSON.stringify(pedidos[pedidos.length - 1]));
   const yaN = page.locator("#pi-listas-resultados button[data-fide-id='6501435']");
   ok(await yaN.isDisabled(), "el mismo código FIDE ya inscrito sale como «Ya está» también en la lista nacional");
   // Quitar a Jovel (6539645) para poder agregar a Yendry, que en el doble tiene su código.

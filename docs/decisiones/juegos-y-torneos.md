@@ -5328,6 +5328,21 @@ ninguna región:
   hace fallar. `verificar-metropolitano.js` busca con FIDE callado y lee la
   nota de la tarjeta.
 
+**El Estándar cuando falta el de Rápido o Blitz (10/12/2026).** Es lo que
+hace Swiss-Manager, y el dueño lo pidió con todo lo que faltaba frente a ese
+programa. Con la lista FIDE Rápido o Blitz aparece la casilla «Quien no tiene
+Elo de esta lista entra con su Elo FIDE Estándar»:
+- La casilla se guarda en el torneo como `t.eloRespaldoEstandar`.
+- Con la casilla marcada, quien no tiene Elo en la lista elegida entra con su
+  Estándar, y la fila lo marca «(estándar)» para que se vea de dónde salió.
+- Sin la casilla, sigue entrando sin Elo, como antes: nunca con el de otra
+  lista a escondidas.
+- El doble Elo del torneo (FIDE y nacional, `eloUso`) ya estaba: no había que
+  hacerlo.
+
+Lo prueba `verificar-pareo-listas-elo.js`. Rompí la casilla a propósito y la
+prueba saltó.
+
 ### Pareo Integral: Elo FIDE o Elo Nacional, y revisar la ronda antes de publicarla
 
 El 22/11/2026 el dueño pidió dos cosas para los pareos: «poder elegir Elo
@@ -7345,6 +7360,109 @@ anota el árbitro o un adjunto, como hasta ahora.
 Al tocar esto, `node herramientas/verificar-pareo-premios.js`. Rompiendo a
 propósito la regla de los dos premios, la mesa de la sala del mensaje, el
 tamaño A3, los sorteos del acta o la mesa de la ronda atrasada, salta.
+
+### Los premios en dinero: por desempate, en partes iguales o Hort
+
+Lo pidió el dueño el 10/12/2026, junto con el resto de lo que le faltaba a
+Pareo frente a Swiss-Manager. Va en «Premios en dinero», arriba de los premios
+especiales de la ficha Clasificación:
+
+- `t.premiosDinero = { montos: [primero, segundo, …], moneda, modo, hort }`, y
+  cada premio especial puede llevar `montos: [lugar 1, …]`.
+  `PareoPremios.normalizarDinero` limpia lo que llega de un archivo.
+- **Los empatados se reparten lo de los puestos que ocupan juntos**
+  (`repartirPorGrupo`). Hay tres modos:
+  - `desempate`: el grupo es el mismo puesto, así que solo se reparte entre los
+    que los desempates no separaron.
+  - `iguales`: el grupo son todos los que tienen los mismos puntos.
+  - `hort`: `hort` % de cada premio va en partes iguales entre los empatados en
+    puntos y el resto por desempate, o sea `h·iguales + (1−h)·desempate`. Al 0 %
+    es `desempate` y al 100 % es `iguales`, y el verificador lo comprueba.
+- **No se pierde ni se inventa plata**: lo repartido suma los montos de los
+  puestos de quienes cobran, redondeado a céntimos. Con más montos que
+  jugadores, lo que sobra no se reparte.
+- **Nadie se lleva dos premios** sigue valiendo, y ahora cuenta también el
+  dinero: quien cobra de la clasificación general no entra en los premios
+  especiales (`asignar` lo agrega a `ya` antes de repartirlos). Sin
+  `premiosDinero`, todo queda como antes: el podio y después los especiales.
+- Los montos se escriben como los escribe una persona: separados por coma,
+  punto y coma o salto de línea. «60 000» y «40.000» son miles, y «12.5» lleva
+  céntimos (`leerMontos`). Se muestran como «₡62 500,50» (`textoMonto`).
+- El informe de premiación del evento (`V.premiacion`) trae una tabla «Premio
+  en dinero» y los montos de los premios especiales.
+
+**Verificador:** `verificar-pareo-premios-dinero.js` prueba los tres repartos,
+que la suma cuadre, la lectura de montos, que quien cobra no se lleve un
+especial, la pantalla y el informe de premiación. Lo rompí a propósito
+(los tres modos repartiendo como desempate) y saltó.
+
+### Los puntos extra en la clasificación
+
+Es el «Pts. add.» de Swiss-Manager, que el dueño pidió el 10/12/2026 con el
+resto de lo que faltaba. En «Editar» de cada jugador hay «Puntos extra en la
+clasificación» y su motivo, para cosas como los puntos que trae de una fase
+anterior o una sanción:
+
+- `j.puntosExtra` va en medios puntos y puede ser negativo. El motivo,
+  `j.puntosExtraMotivo`, es obligatorio, porque queda a la vista: sin motivo no
+  se guarda, y vaciar los puntos borra también el motivo.
+- **Suman al ordenar y en la columna de puntos, y nada más.** Entran en
+  `ordenar()` de `js/pareo/desempates.js` (`puntosExtra`): en `fila.puntos` y
+  en los grupos de empatados del encuentro directo (`contextoDe`), que se arman
+  con el total.
+- No cambian ningún desempate: el Buchholz de los rivales sigue siendo lo
+  jugado.
+- No los ve el motor de emparejamiento: `T.puntos` sigue siendo lo jugado.
+  Swiss-Manager tampoco los usa para emparejar.
+- La clasificación trae la columna «Extra» solo si alguien tiene puntos extra,
+  y debajo de la tabla, el motivo de cada uno, escrito.
+- El orden que decide un desempate jugado (`t.desempateCorte`, el «rankcorr»
+  de Swiss-Manager) ya existía: no había que hacerlo.
+
+Como `desempates.js` va dentro del zip de la línea de comandos, se volvió a
+armar `descargas/pareo-integral-cli.zip`.
+
+**Verificador:** `verificar-pareo-puntos-extra.js`. Comprueba que los puntos
+extra sumen al ordenar, que no toquen el Buchholz ni el emparejamiento, el
+descuento, la ficha con su motivo, la columna y el motivo escrito. Lo rompí a
+propósito (sin sumar los extra) y dio 3 fallos.
+
+### La simultánea
+
+Swiss-Manager tiene un modo de simultánea, y el dueño lo pidió el 10/12/2026
+con el resto de lo que faltaba. En Pareo es un sistema más, `sistema:
+"simultanea"`, y va con los sistemas fijos (`T.fijo`), porque no pasa por el
+motor:
+
+- **Una sola ronda** (`rondasFijas` da 1): el simultaneador juega contra todos
+  a la vez, una mesa por rival en el orden de los números (`rondaSimultanea`).
+- El simultaneador se elige en la ficha Torneo (`t.simultaneador`). Sin
+  elegir, o si el elegido ya no está, es el n.º 1.
+- Lleva el color de «Color del n.º 1 en la ronda 1» en todas las mesas, o
+  alternado mesa por mesa con «Alternar los colores mesa por mesa»
+  (`t.simulAlternar`).
+- La clasificación dice cómo le fue al simultaneador (`resumenSimultanea`):
+  ganadas, tablas, perdidas y los puntos. Una incomparecencia del rival cuenta
+  como ganada.
+- El TRF dice `092 Individual: Simultaneous` y al leerlo vuelve a ser una
+  simultánea. «Modificar la ronda» no se ofrece (`V.sePuedeModificar`), porque
+  no es un suizo.
+- `torneo.js` va dentro del zip de la línea de comandos, así que se volvió a
+  armar.
+
+**Verificador:** `verificar-pareo-simultanea.js`. Comprueba la ronda, el
+simultaneador elegido, los colores, el resumen, el TRF, que «Modificar la
+ronda» no se ofrezca y la página entera. Lo rompí a propósito (que nunca
+alterne) y saltó.
+
+**Lo que sigue sin hacerse, a propósito:**
+- **Burstein.** Está compilado en bbpPairings, pero FIDE no avaló esa parte
+  (ver «Burstein queda compilado pero nunca se pide»). Ofrecerlo es una
+  decisión del dueño, no del código.
+- **Dubov y Lim.** bbpPairings no los tiene: hacen falta un motor nuevo y su
+  aval.
+- **Abrir los archivos `.TUN` de Swiss-Manager.** Es un formato binario sin
+  documentar. Swiss-Manager exporta TRF, y Pareo lo abre.
 
 ### Torneos en Pareo Integral: el espacio público
 
@@ -10303,6 +10421,63 @@ abierto antes de que cargue la página (el de verdad no se pisa:
 `if (window.CandadoHerramienta) return;`). El del candado pide el de verdad con
 `CANDADO_DE_VERDAD=1`. Por eso esos verificadores se corren con
 `verificar-todo.js`, no sueltos.
+
+### Las normas de título dentro de Pareo
+
+Lo que en Swiss-Manager es «Informes → información de títulos FIDE». El dueño
+pidió el 10/12/2026 todo lo que le faltaba a Pareo frente a su manual, y esto
+era una de esas cosas. Va al final de la ficha Clasificación de `pareo.html`,
+en un suizo o un todos contra todos individual:
+
+- **«Revisar las normas»** dice quién hizo norma de GM, IM, WGM o WIM, el
+  detalle artículo por artículo y, a quien tiene la última ronda emparejada y
+  sin resultado, qué norma saca si gana, empata o pierde. Evalúa solo a quien
+  tiene al menos 8 partidas jugadas, porque con menos no hay norma posible (1.4.1).
+- **Los datos del IT1** (uno por norma lograda) **y del IT3** salen como hoja
+  aparte para imprimir, con la marca de agua de la página. Son los datos que
+  pide el formulario, no el formulario: el oficial lo llena y lo firma el
+  árbitro principal, y así lo dice la hoja.
+- **Las normas de árbitro y la categoría C** salen de `js/normas-torneo.js`, el
+  mismo cálculo de la página de normas del torneo. El ritmo (minutos por
+  jugador y rondas por día) se pide en números, porque el ritmo del torneo es
+  texto libre y leerlo saldría mal sin avisar.
+
+**Una sola copia del juicio.** La norma la juzga `js/normas-titulo.js`, el
+B.01 de la herramienta «Normas de título». `js/pareo/normas.js` solo traduce el
+torneo a lo que esa función pide:
+- el Elo FIDE de cada rival (`T.elosDe(...).fide`), aunque el torneo
+  use el nacional;
+- 1, ½ o 0 por partida aunque el torneo dé 3 puntos por victoria;
+- el bye del pareo y la incomparecencia a favor como no jugadas, con su punto
+  para 1.4.1c;
+- el resto de lo no jugado con 0.
+
+**Es código con licencia y Pareo es abierta** (ver «El código de las
+herramientas con licencia, solo con la licencia»), así que no va en un
+`<script>` de la página:
+- Se pide recién al tocar «Revisar las normas», después de cargar
+  `supabase-client.js` (`PareoVer.cargarSupabase()`) y renovar la cookie
+  que mira el worker.
+- Sin la licencia, el worker contesta su aviso: la página lo nota porque
+  `window.NormasTitulo` no aparece. Entonces dice qué falta y enlaza
+  `normas-titulo.html`; no recarga la página, porque en Pareo un torneo a
+  medio anotar no se recarga.
+
+Los textos de `normas-titulo.js` y `normas-torneo.js` (el detalle de cada
+artículo, los motivos de las normas de árbitro) están solo en español. En
+inglés, la página lo dice en una nota.
+
+El aviso «los Elo que trae chess-results» de `NormasTitulo` se cambia por el de
+los Elo anotados en el torneo (`alElo` en `js/pareo/normas.js`).
+
+**Verificador:** `verificar-pareo-normas.js`. Sin navegador prueba con el
+cálculo de verdad: la traducción de las partidas, los tres escenarios de la
+última ronda y los datos del IT1 y el IT3. En la página prueba dos casos:
+- el aviso del worker, que da el mensaje de la licencia;
+- con el cálculo: la norma, el detalle por artículo, las dos hojas, las normas
+  de árbitro y que «exento del requisito de federaciones» se guarde en el torneo.
+
+Lo rompí a propósito (los rivales sin Elo) y dio 4 fallos.
 
 ### El código de las herramientas con licencia, solo con la licencia
 

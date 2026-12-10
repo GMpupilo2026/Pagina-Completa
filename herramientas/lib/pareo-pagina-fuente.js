@@ -33,6 +33,7 @@ const ARCHIVOS = [
   "js/pareo/pagina-equipos.js",
   "js/pareo/pagina-impresion.js",
   "js/pareo/pagina-clasificacion.js",
+  "js/pareo/pagina-normas.js",
   "js/pareo/pagina-publicar.js",
   "js/pareo/pagina-arranque.js",
 ];

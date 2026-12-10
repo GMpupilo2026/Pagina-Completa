@@ -486,6 +486,8 @@
         { nombre: "kFide", etiqueta: tx("eloKCampo"), tipo: "select", valor: j.kFide ? String(j.kFide) : "", ayuda: tx("eloKAyuda"),
           opciones: [["", tx("eloKAuto")]].concat([40, 20, 10].map((n) => [String(n), String(n)])) },
         { nombre: "mesaFija", etiqueta: tx("mesaFija"), valor: j.mesaFija ? String(j.mesaFija) : "", inputmode: "numeric", max: 3, ayuda: tx("mesaFijaAyuda") },
+        { nombre: "puntosExtra", etiqueta: tx("puntosExtraCampo"), valor: j.puntosExtra ? String(j.puntosExtra).replace(".", ",") : "", inputmode: "decimal", max: 5, ayuda: tx("puntosExtraAyuda") },
+        { nombre: "puntosExtraMotivo", etiqueta: tx("puntosExtraMotivo"), valor: j.puntosExtraMotivo || "", max: 80 },
       ],
     });
     if (!r) return;
@@ -494,6 +496,13 @@
     const mesa = Math.round(Number(String(r.mesaFija || "").trim()) || 0);
     d.mesaFija = mesa >= 1 && mesa <= 500 ? mesa : null;
     d.kFide = ["40", "20", "10"].includes(r.kFide) ? Number(r.kFide) : null;
+    // Los puntos extra de la clasificación: medios puntos, con signo («-1», «0,5»).
+    const crudo = String(r.puntosExtra || "").trim().replace(",", ".");
+    const extra = crudo ? Number(crudo) : 0;
+    if (!Number.isFinite(extra) || Math.abs(extra) > 100 || Math.round(extra * 2) !== extra * 2) { Avisos.avisar(tx("puntosExtraMal"), { tipo: "error" }); return; }
+    const motivo = String(r.puntosExtraMotivo || "").trim();
+    if (extra && !motivo) { Avisos.avisar(tx("puntosExtraSinMotivo"), { tipo: "error" }); return; }
+    if (extra) { d.puntosExtra = extra; d.puntosExtraMotivo = motivo; } else { delete j.puntosExtra; delete j.puntosExtraMotivo; }
     // Sin elegir cuál Elo usa el torneo, el que ya tenía no se toca si no
     // se cambió ninguno de los dos (el de una lista nacional sigue siéndolo).
     if (!t().eloUso && d.eloFide === elos.fide && d.eloNac === elos.nac) d.elo = Number(j.elo) || 0;

@@ -182,9 +182,9 @@
     const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
     return m ? Number(m[3]) + " de " + meses[Number(m[2]) - 1] + " de " + m[1] : "";
   };
-  const sistemaTexto = (t) => (t.sistema === "todos" ? "todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "doble eliminación" : "eliminación directa") : t.sistema === "keizer" ? "Keizer de " + (Number(t.rondasTotales) || 0) + " rondas" : "suizo de " + (Number(t.rondasTotales) || 0) + " rondas");
+  const sistemaTexto = (t) => (t.sistema === "simultanea" ? "simultánea" : t.sistema === "todos" ? "todos contra todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "doble eliminación" : "eliminación directa") : t.sistema === "keizer" ? "Keizer de " + (Number(t.rondasTotales) || 0) + " rondas" : "suizo de " + (Number(t.rondasTotales) || 0) + " rondas");
   // Para las tablas, más corto: en una columna angosta lo largo se corta.
-  const sistemaCorto = (t) => (t.sistema === "todos" ? "Todos c. todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "doble eliminación" : "eliminación directa") : t.sistema === "keizer" ? "Keizer, " + (Number(t.rondasTotales) || 0) + " rondas" : "Suizo, " + (Number(t.rondasTotales) || 0) + " rondas");
+  const sistemaCorto = (t) => (t.sistema === "simultanea" ? "Simultánea" : t.sistema === "todos" ? "Todos c. todos" : t.sistema === "scheveningen" ? "Scheveningen" : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "doble eliminación" : "eliminación directa") : t.sistema === "keizer" ? "Keizer, " + (Number(t.rondasTotales) || 0) + " rondas" : "Suizo, " + (Number(t.rondasTotales) || 0) + " rondas");
   const nombreTorneo = (t) => t.grupo || t.nombre;
   const linea = (s) => "______________________________   " + s;
 
@@ -197,7 +197,7 @@
   }
   function textoConfiguracion(c) {
     const p = c.puntos || {};
-    return [c.ritmo ? "ritmo " + c.ritmo : "sin ritmo", c.sistema === "todos" ? "todos contra todos" : c.sistema === "scheveningen" ? "Scheveningen" : c.sistema === "eliminacion" ? (c.dobleEliminacion ? "doble eliminación" : "eliminación directa") : c.sistema === "keizer" ? "Keizer de " + (Number(c.rondasTotales) || 0) + " rondas" : "suizo de " + (Number(c.rondasTotales) || 0) + " rondas",
+    return [c.ritmo ? "ritmo " + c.ritmo : "sin ritmo", c.sistema === "simultanea" ? "simultánea" : c.sistema === "todos" ? "todos contra todos" : c.sistema === "scheveningen" ? "Scheveningen" : c.sistema === "eliminacion" ? (c.dobleEliminacion ? "doble eliminación" : "eliminación directa") : c.sistema === "keizer" ? "Keizer de " + (Number(c.rondasTotales) || 0) + " rondas" : "suizo de " + (Number(c.rondasTotales) || 0) + " rondas",
       "puntos " + [p.victoria, p.tablas, p.derrota].map(puntosTexto).join(" · ") + ", bye " + puntosTexto(p.bye || 0),
       "desempates " + ((c.desempates || []).join(", ") || "ninguno")].join("; ");
   }
@@ -566,6 +566,12 @@
     return P.asignar(t, clasificacionDe(t), (id) => participante(t, id)).especiales;
   }
 
+  // El dinero de la clasificación general (js/pareo/premios.js), con la misma clasificación.
+  function dineroDe(t) {
+    if (E.esDeEquipos(t) || !t.premiosDinero || !rondasCompletas(t)) return [];
+    return P.repartirDinero(t, clasificacionDe(t));
+  }
+
   const porcentajeTexto = (x) => Math.round(x * 100) + " %";
 
   function premiacion(evento, torneos) {
@@ -588,6 +594,12 @@
         filas: esp.flatMap((x) => (x.ganadores.length
           ? x.ganadores.map((g) => { const j = participante(t, g.id) || {}; return [P.etiqueta(x.premio, "es"), String(g.lugar), j.nombre, j.institucion || "—", puntosTexto(g.puntos)]; })
           : [[P.etiqueta(x.premio, "es"), "", "Desierto", "", ""]])) });
+      const din = dineroDe(t);
+      const moneda = (P.normalizarDinero(t.premiosDinero) || {}).moneda;
+      if (din.length) b.push({ tipo: "tabla", encabezados: ["Premio en dinero", "Nombre", "Centro educativo", "Puntos", "Monto"], anchos: [1.2, 2.6, 2.4, 0.8, 1.4],
+        filas: din.map((x) => { const j = participante(t, x.id) || {}; return [LUGAR[x.puesto] || x.puesto + ".º lugar", j.nombre, j.institucion || "—", puntosTexto(x.puntos), P.textoMonto(x.monto, moneda)]; }) });
+      const conMonto = esp.flatMap((x) => x.ganadores.filter((g) => g.monto).map((g) => [P.etiqueta(x.premio, "es") + (x.premio.cuantos > 1 ? " (" + g.lugar + ")" : ""), (participante(t, g.id) || {}).nombre, P.textoMonto(g.monto, moneda)]));
+      if (conMonto.length) b.push({ tipo: "tabla", encabezados: ["Premio especial", "Nombre", "Monto"], anchos: [2.6, 3, 1.4], filas: conMonto });
       if (p.tableros.length) {
         b.push({ tipo: "tabla", encabezados: ["Mejor tablero", "Nombre", "Centro educativo", "Puntos", "%"], anchos: [1.2, 2.6, 2.6, 1, 0.8],
           filas: p.tableros.flatMap((x) => (x.filas.length
@@ -1182,7 +1194,7 @@
   // (incidencias, discrepancias, lo de las cámaras, lo confirmado) se corre
   // cuando una mesa se va. Devuelve { ok, repetidas, sinRival } o { error }.
   function sePuedeModificar(t, r) {
-    return !!t && !E.esDeEquipos(t) && t.sistema !== "todos" && t.sistema !== "scheveningen" && t.sistema !== "eliminacion" && t.sistema !== "keizer" &&
+    return !!t && !E.esDeEquipos(t) && t.sistema !== "todos" && t.sistema !== "scheveningen" && t.sistema !== "eliminacion" && t.sistema !== "keizer" && t.sistema !== "simultanea" &&
       r === t.rondas.length - 1 && r >= 0;
   }
   function dondeJuega(R, id) {

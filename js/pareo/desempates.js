@@ -480,16 +480,29 @@
   // Cómo se compara un desempate: más es mejor, salvo los marcados `menor`.
   const diferencia = (c, a, b) => (C[c] && C[c].menor ? a - b : b - a);
 
+  // Los puntos extra de la clasificación (`j.puntosExtra`, el «Pts. add.» de
+  // Swiss-Manager): un ajuste que el árbitro anota con su motivo, a favor o en
+  // contra, en medios puntos. Suman al ordenar y en la columna de puntos, pero
+  // NO en los desempates (el Buchholz de los rivales sigue siendo lo jugado)
+  // ni en el emparejamiento. Ver «Los puntos extra en la clasificación» en
+  // docs/decisiones/juegos-y-torneos.md.
+  function puntosExtra(j) {
+    const x = Math.round(Number(j && j.puntosExtra) * 2) / 2;
+    return Number.isFinite(x) && Math.abs(x) <= 100 ? x : 0;
+  }
+  const totalDe = (t, tb) => { const m = new Map(); for (const j of t.jugadores) m.set(j.id, tb.puntaje.get(j.id) + puntosExtra(j)); return m; };
+
   // Los grupos de empatados en puntos (lo que usa el encuentro directo, DE):
   // una sola vez, la usan clasificacion(), calcular() y explicar().
   function contextoDe(t, tb) {
     const grupos = new Map();
+    const total = totalDe(t, tb);
     for (const j of t.jugadores) {
-      const p = tb.puntaje.get(j.id);
+      const p = total.get(j.id);
       if (!grupos.has(p)) grupos.set(p, new Set());
       grupos.get(p).add(j.id);
     }
-    return { empatados: new Map(t.jugadores.map((j) => [j.id, grupos.get(tb.puntaje.get(j.id))])) };
+    return { empatados: new Map(t.jugadores.map((j) => [j.id, grupos.get(total.get(j.id))])) };
   }
 
   // Calcula todos los desempates pedidos y devuelve la clasificación:
@@ -515,7 +528,8 @@
     const filas = t.jugadores.map((j) => {
       const valores = {};
       for (const c of lista) valores[c] = c === "DE" ? 0 : extra[c] ? extra[c](j.id) : C[c].f(j.id, tb, t, contexto);
-      return { id: j.id, puntos: tb.puntaje.get(j.id), valores };
+      const ex = puntosExtra(j);
+      return Object.assign({ id: j.id, puntos: tb.puntaje.get(j.id) + ex, valores }, ex ? { extra: ex } : {});
     });
     const fila = new Map(filas.map((f) => [f.id, f]));
     // Dónde se aplicó el encuentro directo a cada uno (para explicar()).
