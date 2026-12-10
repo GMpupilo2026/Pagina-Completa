@@ -4451,6 +4451,24 @@ mapa sale de ahí.
   bloqueo) y, si una falla o alguien ya tiene habitación, no asigna a nadie.
   Lo aplicado queda **sin confirmar**: el dueño lo revisa y confirma como
   siempre.
+- **Las habitaciones que comparten baño** (9/12/2026). Pedido del dueño:
+  «marcar las habitaciones que comparten baño para tener una mejor guía de
+  cómo acomodar a la gente». Son pares: 301-302, 303-304, 305-306 y 307-308, y
+  en el 4.º piso las de 6 camas de dos en dos (402-403 … 426-427, sin las de
+  12). Sale del Excel del Estadio, que cuenta a las personas por par, y de la
+  lámina 9 de los planos de 2010 (un bloque de baño entre dos habitaciones);
+  **no se ha visto en el sitio**: si se ve otra cosa, se corrige la columna
+  `bano` de `metropolitano_albergue_cuartos` (ver abajo; al principio era la
+  lista `BANO_COMPARTIDO` en `js/metropolitano-albergue.js`). El mapa pone una línea
+  azul por fuera sobre cada par; si esa noche las dos habitaciones tienen gente
+  y entre las dos hay hombres y mujeres, la línea va **roja, punteada y con ⚠**
+  (una familia sola en su habitación, con la de al lado vacía, no cuenta). Lo
+  dice también el `aria-label` de la habitación, la habitación abierta («⚠
+  Comparte baño con la 302: 1 persona esa noche (hombres)…») y la lista para
+  elegir habitación («baño con la 302 (hombres)»). Es una guía: la base no lo
+  impide; la propuesta automática sí lo toma en cuenta (abajo). Las listas
+  para elegir llevan `max-w-full`: con el texto más largo se salían del ancho
+  del celular.
 - **Habitaciones reservadas para la organización** (8/12/2026). Pedido del
   dueño: «agregarme a mí a la habitación 321 y 322. Oscar Angulo Cubero,
   Organizador del evento». El albergue solo asigna a personas inscritas con
@@ -4464,26 +4482,19 @@ mapa sale de ahí.
   reserva o se quita la reserva desde la habitación abierta
   (`metropolitano_albergue_reservar`); no se reserva una habitación con
   gente asignada.
-- **Las habitaciones que comparten baño** (10/12/2026). El dueño mandó el
-  Excel del Estadio con la columna «Cantidad de personas» combinada de a dos
-  habitaciones: «Acá se ve cuáles comparten baño». En el 3.er piso, las de 4
-  individuales de a dos (301-302, 303-304, 305-306, 307-308); las king y las
-  matrimoniales tienen baño propio. En el 4.º, las de 6 de a dos (402-403,
-  404-405, 406-407, 410-411, 412-413, 414-415, 416-417, 418-419, 422-423,
-  424-425, 426-427); las de 12 tienen el suyo. Lo guarda
-  `metropolitano_albergue_cuartos.bano`: las que tienen el mismo valor lo
-  comparten (migración `20261210054227_metropolitano_albergue_banos`). El
-  mapa une cada par con una raya por dentro (y lo dice al lector de
-  pantalla), la habitación abierta dice «Baño compartido con la 302» o
-  «Baño propio» y **avisa si esa noche el baño lo usan hombres y mujeres, o
-  junta a un menor con adultos de otra inscripción**. La propuesta
-  automática trata el baño como si fuera la misma habitación para decidir
-  quién puede ir con quién (mismo grupo de sexo, los menores nunca con
-  adultos ajenos), aunque el cupo sigue siendo de cada habitación; y para
-  dar habitación propia prefiere la que tiene vacía la del baño de al lado.
-  Si la única libre comparte baño con alguien incompatible, el grupo queda
-  sin lugar antes que juntarlos. Las fotos por tipo de habitación quedaron
-  pendientes: hay que confirmar a qué tipo corresponde cada foto.
+- **El baño compartido, en la base y en la propuesta** (10/12/2026). El
+  dueño confirmó los pares con el Excel del Estadio (la columna «Cantidad de
+  personas» combinada de a dos: «Acá se ve cuáles comparten baño»). Desde la
+  migración `20261210054227_metropolitano_albergue_banos` el dato vive en
+  `metropolitano_albergue_cuartos.bano` (las que tienen el mismo valor lo
+  comparten; sin valor, baño propio), y de ahí lo leen el mapa y la
+  propuesta: una sola copia. La propuesta automática trata el baño como si
+  fuera la misma habitación para decidir quién puede ir con quién (mismo
+  grupo de sexo, los menores nunca con adultos ajenos), aunque el cupo sigue
+  siendo de cada habitación; para dar habitación propia prefiere la que tiene
+  vacía la del baño de al lado, y si la única libre comparte baño con alguien
+  incompatible, el grupo queda sin lugar antes que juntarlos. El porqué de
+  cada lugar lo dice («· baño compartido con la 301 (MET-0301)»).
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo
