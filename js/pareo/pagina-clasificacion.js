@@ -116,6 +116,7 @@
     }
     pintarMejoresTableros(k);
     pintarPremios(k);
+    if (Pagina.pintarNormas) Pagina.pintarNormas();
   }
 
   // En un torneo por equipos, el mejor de cada tablero (como en las

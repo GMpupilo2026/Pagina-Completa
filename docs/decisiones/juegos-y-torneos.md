@@ -10304,6 +10304,63 @@ abierto antes de que cargue la página (el de verdad no se pisa:
 `CANDADO_DE_VERDAD=1`. Por eso esos verificadores se corren con
 `verificar-todo.js`, no sueltos.
 
+### Las normas de título dentro de Pareo
+
+Lo que en Swiss-Manager es «Informes → información de títulos FIDE». El dueño
+pidió el 10/12/2026 todo lo que le faltaba a Pareo frente a su manual, y esto
+era una de esas cosas. Va al final de la ficha Clasificación de `pareo.html`,
+en un suizo o un todos contra todos individual:
+
+- **«Revisar las normas»** dice quién hizo norma de GM, IM, WGM o WIM, el
+  detalle artículo por artículo y, a quien tiene la última ronda emparejada y
+  sin resultado, qué norma saca si gana, empata o pierde. Evalúa solo a quien
+  tiene al menos 8 partidas jugadas, porque con menos no hay norma posible (1.4.1).
+- **Los datos del IT1** (uno por norma lograda) **y del IT3** salen como hoja
+  aparte para imprimir, con la marca de agua de la página. Son los datos que
+  pide el formulario, no el formulario: el oficial lo llena y lo firma el
+  árbitro principal, y así lo dice la hoja.
+- **Las normas de árbitro y la categoría C** salen de `js/normas-torneo.js`, el
+  mismo cálculo de la página de normas del torneo. El ritmo (minutos por
+  jugador y rondas por día) se pide en números, porque el ritmo del torneo es
+  texto libre y leerlo saldría mal sin avisar.
+
+**Una sola copia del juicio.** La norma la juzga `js/normas-titulo.js`, el
+B.01 de la herramienta «Normas de título». `js/pareo/normas.js` solo traduce el
+torneo a lo que esa función pide:
+- el Elo FIDE de cada rival (`T.elosDe(...).fide`), aunque el torneo
+  use el nacional;
+- 1, ½ o 0 por partida aunque el torneo dé 3 puntos por victoria;
+- el bye del pareo y la incomparecencia a favor como no jugadas, con su punto
+  para 1.4.1c;
+- el resto de lo no jugado con 0.
+
+**Es código con licencia y Pareo es abierta** (ver «El código de las
+herramientas con licencia, solo con la licencia»), así que no va en un
+`<script>` de la página:
+- Se pide recién al tocar «Revisar las normas», después de cargar
+  `supabase-client.js` (`PareoVer.cargarSupabase()`) y renovar la cookie
+  que mira el worker.
+- Sin la licencia, el worker contesta su aviso: la página lo nota porque
+  `window.NormasTitulo` no aparece. Entonces dice qué falta y enlaza
+  `normas-titulo.html`; no recarga la página, porque en Pareo un torneo a
+  medio anotar no se recarga.
+
+Los textos de `normas-titulo.js` y `normas-torneo.js` (el detalle de cada
+artículo, los motivos de las normas de árbitro) están solo en español. En
+inglés, la página lo dice en una nota.
+
+El aviso «los Elo que trae chess-results» de `NormasTitulo` se cambia por el de
+los Elo anotados en el torneo (`alElo` en `js/pareo/normas.js`).
+
+**Verificador:** `verificar-pareo-normas.js`. Sin navegador prueba con el
+cálculo de verdad: la traducción de las partidas, los tres escenarios de la
+última ronda y los datos del IT1 y el IT3. En la página prueba dos casos:
+- el aviso del worker, que da el mensaje de la licencia;
+- con el cálculo: la norma, el detalle por artículo, las dos hojas, las normas
+  de árbitro y que «exento del requisito de federaciones» se guarde en el torneo.
+
+Lo rompí a propósito (los rivales sin Elo) y dio 4 fallos.
+
 ### El código de las herramientas con licencia, solo con la licencia
 
 El candado de arriba tapa la pantalla, pero el código de la herramienta lo
