@@ -31,6 +31,10 @@
     // Una pieza en la mano dura segundos; más que esto sin coincidir con
     // ninguna jugada es una pieza mal puesta o una jugada ilegal.
     const TRABADA_MS = window.PAREO_DGT_TRABADA_MS || 30000;
+    // El reloj detenido sin jugadas después: tanto tiempo antes de preguntar
+    // si terminó (una pausa corta del árbitro no es un final). Con jugadas
+    // después de detenerlo, se pregunta enseguida: suelen ser de análisis.
+    const PARADO_MS = window.PAREO_DGT_PARADO_MS || 15000;
 
     function leer() {
         try {
@@ -540,6 +544,18 @@
             const b = p.resultado() === "*" ? p.bandera() : null;
             if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso",
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): cayó la bandera de " + (b.color === "w" ? "las blancas" : b.color === "b" ? "las negras" : "la " + b.lado) + ". El resultado lo decide el árbitro." });
+            // El reloj detenido: ¿terminó ahí? Lo que se movió después suele ser análisis.
+            const pa = p.parado();
+            if (pa && pa.jugadas && (pa.despues > 0 || (p.resultado() === "*" && Date.now() - pa.desde >= PARADO_MS))) {
+                const h = p.jugadas();
+                const ult = numeroDe(pa.jugadas) + espanol(h[pa.jugadas - 1]);
+                const otras = h.slice(pa.jugadas, pa.jugadas + 4).map(espanol).join(", ") + (pa.despues > 4 ? "…" : "");
+                out.push({ clave: "parado-" + t.dir + "-" + t.juego.ronda + "-" + pa.jugadas, tipo: "aviso", dir: t.dir,
+                    texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): el reloj se detuvo después de " + ult +
+                        (pa.despues ? " y desde entonces se movi" + (pa.despues === 1 ? "ó 1 jugada" : "eron " + pa.despues + " jugadas") + " (" + otras + "): ¿son de análisis?" : ".") +
+                        " ¿Terminó la partida ahí? Si terminó, lo que se mueva después no va a la transmisión.",
+                    acciones: [{ accion: "terminar", texto: "Terminó en " + ult }, { accion: "seguir", texto: "Siguen jugando" }] });
+            }
         }
         if (tableros.size) {
             for (const c of API() ? API().torneos() : []) {
@@ -570,6 +586,7 @@
         // El aviso de cada tablero, para su estado en la lista y en el panel.
         avisosDe = new Map();
         for (const a of xs) { const m = /^Tablero (\d+) /.exec(a.texto); if (m && a.tipo !== "info" && !avisosDe.has(Number(m[1]))) avisosDe.set(Number(m[1]), a); }
+        accionesDe = new Map(xs.filter((a) => a.acciones).map((a) => [a.dir, a]));
         for (const t of tableros.values()) pintarEstadoDe(t);
         pintarFiltros();
         pintarDetalle();
@@ -580,12 +597,58 @@
             li.className = "rounded-lg px-3 py-2 " + CLASE_ALERTA[a.tipo];
             li.textContent = PREFIJO[a.tipo] + a.texto;
             li.dataset.tipo = a.tipo;
+            if (a.acciones) li.append(botonesDe(a));
             ul.append(li);
         }
         $("directo-alertas-vacio").hidden = xs.length > 0;
         const nuevos = xs.filter((a) => a.tipo !== "info" && !avisados.has(a.clave));
         for (const a of nuevos) avisados.add(a.clave);
         if (nuevos.length && estado.sonido) sonar();
+    }
+
+    const CLASE_BOTON_AVISO = "bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";
+    function botonesDe(a) {
+        const div = document.createElement("div");
+        div.className = "mt-2 flex flex-wrap gap-2";
+        for (const x of a.acciones) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = CLASE_BOTON_AVISO;
+            b.dataset.accion = x.accion;
+            b.dataset.dir = String(a.dir);
+            b.textContent = x.texto;
+            div.append(b);
+        }
+        return div;
+    }
+
+    // «Terminó en …», «Siguen jugando» y «Volver a abrir la partida»: desde
+    // la lista de avisos o desde el panel de la mesa.
+    function accionDeAviso(ev) {
+        const b = ev.target.closest("button[data-accion]");
+        if (!b) return;
+        const t = tableros.get(Number(b.dataset.dir));
+        if (!t || !t.juego) return;
+        const p = t.juego.partida;
+        if (b.dataset.accion === "terminar") {
+            const pa = p.parado();
+            if (!pa) return;
+            const ult = numeroDe(pa.jugadas) + espanol(p.jugadas()[pa.jugadas - 1]);
+            p.terminarEn(pa.jugadas);
+            API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida terminó en " + ult + (pa.despues ? "; se quitaron " + pa.despues + " jugada" + (pa.despues === 1 ? "" : "s") + " de análisis" : "") + ". Lo que se mueva después no va a la transmisión.");
+        } else if (b.dataset.accion === "seguir") {
+            p.seguir();
+        } else if (b.dataset.accion === "reabrir") {
+            p.reabrir();
+            API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): la partida se volvió a abrir.");
+        } else return;
+        anotarJuego(t);
+        pintarFila(t);
+        pintarAlertas();
+        pintarDetalle();
+        empujar();
+        // El botón ya no está: el foco vuelve al tablero en la lista.
+        if (t.boton) t.boton.focus();
     }
 
     let audio = null;
@@ -681,7 +744,7 @@
                 relojB: seg("w"), relojN: seg("b"), fen: p.fen(), ultima: p.ultima(),
                 jugada: p.resultado() !== "*" ? "Resultado: " + p.resultado().replace("1/2-1/2", "½-½") :
                     h.length ? "Última: " + Math.ceil(h.length / 2) + (h.length % 2 ? ". " : "… ") + espanol(h[h.length - 1]) : "Por empezar",
-                aviso: t.fallas >= 3 ? "Sin señal del tablero" : av ? (/bandera/.test(av.texto) ? "Cayó la bandera" : "Revisando la posición") : ""
+                aviso: t.fallas >= 3 ? "Sin señal del tablero" : av ? (/bandera/.test(av.texto) ? "Cayó la bandera" : /el reloj se detuvo/.test(av.texto) ? "Reloj detenido" : "Revisando la posición") : ""
             };
         }).filter(Boolean).sort((x, y) => x.orden - y.orden || x.mesa - y.mesa);
     }
@@ -791,6 +854,7 @@
     let elegido = null;          // el número del tablero que está en el panel
     let filtro = "todos";
     let avisosDe = new Map();    // número → el aviso más urgente de ese tablero (de alertas())
+    let accionesDe = new Map();  // número → el aviso que lleva botones (el reloj detenido)
     // El estado de cada tablero, con su nombre escrito: el color nunca va solo.
     const ESTADOS = {
         "sin-senal": { texto: "Sin señal", clase: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200" },
@@ -805,7 +869,7 @@
         if (t.fallas >= 3) return "sin-senal";
         if (avisosDe.has(t.dir)) return "revisar";
         if (!asignacion(t.dir)) return "sin-mesa";
-        if (p && p.resultado() !== "*") return "terminada";
+        if (p && (p.resultado() !== "*" || p.cerrada())) return "terminada";
         if (!p || p.rotado() === null) return "esperando";
         return "en-juego";
     }
@@ -894,8 +958,14 @@
         const av = $("directo-detalle-aviso");
         av.hidden = !aviso;
         if (aviso) { av.className = "mt-3 rounded-lg px-3 py-2 text-sm " + CLASE_ALERTA[aviso.tipo]; av.textContent = PREFIJO[aviso.tipo] + aviso.texto.replace(/^Tablero \d+ \([^)]*\): /, ""); }
+        // Los botones del reloj detenido, o «Volver a abrir» si ya se cerró.
+        const acc = $("directo-detalle-acciones");
+        const conBotones = accionesDe.get(t.dir) || (p && p.cerrada() ? { dir: t.dir, acciones: [{ accion: "reabrir", texto: "Volver a abrir la partida" }] } : null);
+        const firmaAcc = conBotones ? t.dir + "|" + conBotones.acciones.map((x) => x.accion + x.texto).join("|") : "";
+        if (acc.dataset.firma !== firmaAcc) { acc.dataset.firma = firmaAcc; acc.textContent = ""; if (conBotones) acc.append(botonesDe(conBotones)); }
+        acc.hidden = !conBotones;
         const h = p ? p.jugadas() : [];
-        const fin = p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "";
+        const fin = (p && p.cerrada() ? " (terminó aquí: lo que se mueva después no cuenta)" : "") + (p && p.resultado() !== "*" ? " " + p.resultado().replace("1/2-1/2", "½-½") : "");
         $("directo-detalle-jugadas").textContent = h.length ? h.map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ") + fin : fin.trim() || "Todavía ninguna.";
     }
 
@@ -1153,6 +1223,7 @@
         pintarEstado();
     }
 
+    const numeroDe = (n) => Math.ceil(n / 2) + (n % 2 ? ". " : "… ");   // la jugada n (1 = la primera de las blancas): «12. » o «12… »
     const espanol = (san) => san.replace(/[NBRQK]/g, (l) => ({ N: "C", B: "A", R: "T", Q: "D", K: "R" })[l]);
     const reloj = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
@@ -1412,6 +1483,8 @@
             if (b) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
         });
         $("btn-directo-sala").addEventListener("click", abrirSala);
+        $("directo-alertas").addEventListener("click", accionDeAviso);
+        $("directo-detalle-acciones").addEventListener("click", accionDeAviso);
         // El reloj corre de segundo en segundo entre lectura y lectura.
         setInterval(() => {
             const t = elegido !== null ? tableros.get(elegido) : null;

@@ -21612,6 +21612,42 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### La partida termina donde se detuvo el reloj, no donde dejaron de mover piezas
+
+Al terminar, los jugadores paran el reloj y muchas veces siguen moviendo
+piezas para analizar. El tablero no distingue: esas jugadas entraban a la
+partida y a Lichess, y el resultado de chess-results (que llega después) las
+dejaba adentro. LiveChess lo resuelve con el operador («set last move» y
+«clear moves»); acá igual, pero con el aviso hecho:
+
+- **`crearPartida` anota dónde se detuvo el reloj** (`p.parado()`): con la
+  partida empezada, sin resultado y sin bandera, la primera lectura con el
+  reloj detenido guarda cuántas jugadas había. Si el reloj vuelve a correr,
+  era una pausa (un reclamo, una ilegal) y se olvida.
+- **El aviso sale enseguida si se movió algo después** (suele ser análisis),
+  o a los 15 s sin jugadas (`PAREO_DGT_PARADO_MS`: una pausa corta no es un
+  final). Dice la jugada y lo que se movió, con dos botones, en la lista y en
+  el panel de la mesa: «Terminó en 23. Te5» y «Siguen jugando».
+- **No se corta solo, ni cuando llega el resultado**: en una pausa del árbitro
+  los jugadores a veces siguen jugando con el reloj detenido, y cortar ahí
+  borraría jugadas de verdad. Decide quien mira.
+- **«Terminó en…» cierra la partida** (`terminarEn`): quita lo de después y
+  lo que se mueva luego ya no se anota ni avisa «no coincide». Se guarda
+  (`cerrada`), porque al recargar el tablero sigue con el análisis encima y,
+  sin eso, se volvería a sumar. El estado pasa a «Terminada»; el resultado
+  sigue llegando de chess-results o lo pone el árbitro. Si fue un error,
+  «Volver a abrir la partida» en el panel (`reabrir`).
+- **«Siguen jugando»** no vuelve a preguntar hasta que el reloj corra y se
+  detenga otra vez.
+
+Límite conocido: el reloj se lee cada 3 vueltas (varios segundos con una
+cadena larga). Si alguien mueve una pieza antes de que se lea el reloj
+detenido, esa jugada queda antes de la marca y el botón corta después de
+ella. En la sala pasan segundos entre parar el reloj y analizar, pero no
+siempre. Lo prueba `verificar-pareo-dgt-lector.js` (sin navegador, el lector;
+con navegador, el aviso, los botones, el foco y el «Volver a abrir»). Sacar el
+`cerrada` de `revisar` hace saltar cinco comprobaciones.
+
 #### El reloj se ve desde que lo ponen a correr, no desde la primera jugada
 
 El 9/12, en la prueba del Metropolitano, pusieron a correr el reloj de una

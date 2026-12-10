@@ -328,6 +328,13 @@
     let ultimoReloj = null;
     let resultado = "*";
     let trabadaDesde = null;        // desde cuándo el tablero no coincide con la partida
+    // Dónde se detuvo el reloj (con la partida empezada y sin bandera): al
+    // terminar, los jugadores paran el reloj y muchas veces siguen moviendo
+    // piezas para analizar. Esas jugadas no son de la partida: quien mira
+    // decide si terminó ahí (terminarEn) o si siguen jugando (seguir).
+    let parado = null;              // { jugadas, desde }
+    let seguirHastaQueCorra = false;   // «Siguen jugando»: no se vuelve a preguntar hasta que el reloj corra
+    let cerrada = false;            // terminada en una jugada: lo que se mueva después ya no cuenta
     const ahoraMs = o.ahora || (() => Date.now());
     const p = { cambios: 0 };
 
@@ -375,7 +382,7 @@
     }
 
     p.revisar = function () {
-      if (resultado !== "*") return { nuevas: [], atras: 0 };
+      if (resultado !== "*" || cerrada) return { nuevas: [], atras: 0 };
       if (rotado === null) {
         if (colocacion(casillas) === INICIAL) rotado = false;
         else if (colocacion(girar(casillas)) === INICIAL) rotado = true;
@@ -433,14 +440,14 @@
     // Una pieza en la mano dura segundos; una pieza mal puesta o una jugada
     // ilegal, mucho más: quien mira cuánto lleva así decide si avisar.
     function anotarTrabada() {
-      const d = resultado === "*" ? p.diferencias() : [];
+      const d = resultado === "*" && !cerrada ? p.diferencias() : [];
       if (d && d.length) { if (trabadaDesde === null) trabadaDesde = ahoraMs(); }
       else trabadaDesde = null;
     }
     p.trabadaDesde = () => trabadaDesde;
     // Qué se jugó según las piezas, cuando no coincide con ninguna jugada
     // legal (ver jugadaProbable). null si coincide o espera la posición inicial.
-    p.jugadaProbable = () => (rotado === null || resultado !== "*" ? null : jugadaProbable(Chess, chess.fen(), colocacion(fisico())));
+    p.jugadaProbable = () => (rotado === null || resultado !== "*" || cerrada ? null : jugadaProbable(Chess, chess.fen(), colocacion(fisico())));
 
     // Lo que trae el tablero.
     p.tablero = function (todas) { for (let i = 0; i < 64; i++) casillas[i] = todas[i] || 0; const r = p.revisar(); anotarTrabada(); return r; };
@@ -464,7 +471,7 @@
     // El reloj que quedó parado al apretar es el de quien acaba de jugar.
     p.relojParado = function (lado, segundos) {
       const n = sans.length;
-      if (!n) return;
+      if (!n || cerrada) return;
       const quien = n % 2 ? "w" : "b";
       if (!blancasA) blancasA = quien === "w" ? lado : lado === "izquierda" ? "derecha" : "izquierda";
       if (ladoDe(quien) === lado && relojes[n - 1] == null) { relojes[n - 1] = segundos; p.cambios += 1; }
@@ -475,6 +482,7 @@
       if (!r || r.sinReloj) return;
       ultimoReloj = r;
       const n = sans.length;
+      anotarParado(r, n);
       if (!n) { if (!blancasA && r.corriendo && r.turno) blancasAntes = r.turno; return; }
       // Después de la primera jugada de las blancas, corre el reloj de las negras.
       // Si ya se sabía qué reloj corría antes de empezar, se espera a que corra
@@ -489,6 +497,41 @@
       if (r.turno === ladoDe(contrario) && relojes[n - 1] == null) { relojes[n - 1] = r[ladoDe(quien)].segundos; p.cambios += 1; }
       if (r[ladoDe("w")].bandera || r[ladoDe("b")].bandera) p.cambios += 1;
     };
+
+    // El reloj detenido (no por bandera) con la partida andando marca dónde
+    // pudo terminar; si vuelve a correr, era una pausa (un reclamo, una
+    // ilegal) y se olvida.
+    function anotarParado(r, n) {
+      if (r.corriendo) {
+        seguirHastaQueCorra = false;
+        if (parado) { parado = null; p.cambios += 1; }
+        return;
+      }
+      if (!n || cerrada || resultado !== "*" || parado || seguirHastaQueCorra) return;
+      if (r.izquierda.bandera || r.derecha.bandera) return;
+      parado = { jugadas: n, desde: ahoraMs() };
+      p.cambios += 1;
+    }
+    // { jugadas: las que había al detenerse, despues: las que se hicieron
+    // desde entonces, desde: la hora } o null.
+    p.parado = () => (parado && !cerrada ? { jugadas: parado.jugadas, despues: Math.max(0, sans.length - parado.jugadas), desde: parado.desde } : null);
+    // «Siguen jugando»: era una pausa; no se pregunta otra vez hasta que el reloj corra.
+    p.seguir = function () { parado = null; seguirHastaQueCorra = true; p.cambios += 1; };
+    // «Terminó ahí»: la partida queda con sus primeras n jugadas, y lo que se
+    // mueva después en el tablero ya no se anota. El resultado sigue aparte
+    // (chess-results o el árbitro).
+    p.terminarEn = function (n) {
+      n = Math.max(0, Math.min(sans.length, Math.floor(n)));
+      while (sans.length > n) { chess.undo(); sans.pop(); relojes.pop(); }
+      cerrada = true;
+      parado = null;
+      trabadaDesde = null;
+      p.cambios += 1;
+    };
+    p.cerrada = () => cerrada;
+    // Si se cerró por error: se vuelven a anotar las jugadas (las que falten
+    // se buscan contra lo que tiene el tablero, como siempre).
+    p.reabrir = function () { if (!cerrada) return; cerrada = false; p.cambios += 1; const r = p.revisar(); anotarTrabada(); return r; };
 
     // La bandera que cayó, según la última lectura del reloj: de qué lado y,
     // si ya se sabe, de qué color.
@@ -517,7 +560,7 @@
 
     // Lo que se guarda para no perder la partida si se recarga la página
     // (y se le vuelve a pasar a crearPartida en opciones.guardada).
-    p.guardar = () => ({ jugadas: sans.slice(), tiempos: relojes.slice(), resultado, rotado, blancasA });
+    p.guardar = () => Object.assign({ jugadas: sans.slice(), tiempos: relojes.slice(), resultado, rotado, blancasA }, cerrada ? { cerrada: true } : {});
 
     if (o.guardada) {
       const g = o.guardada;
@@ -531,6 +574,7 @@
       if (g.resultado) resultado = g.resultado;
       if (typeof g.rotado === "boolean") rotado = g.rotado;
       if (g.blancasA) blancasA = g.blancasA;
+      if (g.cerrada) cerrada = true;
       // El tablero es el de la partida hasta que llegue el de verdad.
       const lugar = expandir(piezasDe(chess.fen())).map((c) => Math.max(0, LETRA.indexOf(c)));
       const fis = rotado ? girar(lugar) : lugar;

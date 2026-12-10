@@ -336,6 +336,57 @@ function pruebaDesorden() {
   igual("las blancas jugaron pero no apretaron: sigue corriendo su reloj, y no se toma como el de las negras", [antes.blancasA(), antes.tiempos()], ["izquierda", [null]]);
   antes.reloj(L.leerReloj(T.bwtime({ izquierda: 289, derecha: 299, turno: "derecha", corriendo: true })));
   igual("al apretar, corre el de las negras: las blancas quedan a la izquierda, con su tiempo en la jugada", [antes.blancasA(), antes.tiempos(), antes.guardar().blancasA], ["izquierda", [289], "izquierda"]);
+
+  // El reloj detenido: ¿terminó ahí? Lo que se mueve después (análisis) se puede quitar.
+  const fin = L.crearPartida(Chess);
+  const ch5 = new Chess();
+  const poner5 = (san) => { ch5.move(san); fin.tablero(T.volcado(ch5.fen()).slice(3)); };
+  fin.tablero(T.volcado(ch5.fen()).slice(3));
+  const corre5 = (corriendo, extra) => fin.reloj(L.leerReloj(T.bwtime(Object.assign({ izquierda: 280, derecha: 270, turno: corriendo ? "derecha" : null, corriendo }, extra || {}))));
+  corre5(true); poner5("e4"); poner5("e5");
+  corre5(true);
+  igual("con el reloj corriendo no hay parada", fin.parado(), null);
+  corre5(false);
+  const pa = fin.parado();
+  igual("al detener el reloj se anota en qué jugada (después de 1… e5), sin jugadas después", [pa && pa.jugadas, pa && pa.despues], [2, 0]);
+  poner5("Nf3"); poner5("Nc6");
+  igual("lo que se mueve con el reloj detenido se cuenta como «después» (posible análisis)", [fin.jugadas().length, fin.parado().despues], [4, 2]);
+  fin.terminarEn(fin.parado().jugadas);
+  igual("«Terminó ahí»: la partida queda en 1… e5, cerrada y sin parada pendiente", [fin.jugadas(), fin.cerrada(), fin.parado(), fin.fen().split(" ")[0]], [["e4", "e5"], true, null, "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR"]);
+  fin.tablero(T.volcado(ch5.fen()).slice(3));
+  igual("cerrada, al volver a leer el tablero con el análisis encima (Cf3 y Cc6) no se vuelve a sumar", fin.jugadas(), ["e4", "e5"]);
+  poner5("Bb5");
+  igual("cerrada, lo que se mueva después no se anota ni la deja «trabada»", [fin.jugadas().length, fin.trabadaDesde(), fin.jugadaProbable()], [2, null, null]);
+  igual("el PGN termina en la jugada donde se detuvo el reloj", fin.texto(), "1. e4 e5 *");
+  const g5 = fin.guardar();
+  igual("al guardar queda cerrada, y al recargar sigue cerrada (no vuelve a sumar el análisis del tablero)", [g5.cerrada, (() => { const r = L.crearPartida(Chess, { guardada: g5 }); r.tablero(T.volcado(ch5.fen()).slice(3)); return [r.cerrada(), r.jugadas()]; })()], [true, [true, ["e4", "e5"]]]);
+  const re5 = L.crearPartida(Chess, { guardada: g5 });
+  const ch6 = new Chess(); ["e4", "e5", "Nf3"].forEach((x) => ch6.move(x));
+  re5.tablero(T.volcado(ch6.fen()).slice(3));
+  re5.reabrir();
+  igual("«Volver a abrir»: se vuelve a anotar lo que tiene el tablero", [re5.cerrada(), re5.jugadas()], [false, ["e4", "e5", "Nf3"]]);
+
+  const pausa = L.crearPartida(Chess);
+  const ch7 = new Chess();
+  pausa.tablero(T.volcado(ch7.fen()).slice(3));
+  ch7.move("d4"); pausa.tablero(T.volcado(ch7.fen()).slice(3));
+  const r7 = (corriendo, extra) => pausa.reloj(L.leerReloj(T.bwtime(Object.assign({ izquierda: 290, derecha: 300, turno: corriendo ? "derecha" : null, corriendo }, extra || {}))));
+  r7(false);
+  igual("una pausa (el árbitro detiene el reloj) también se anota…", !!pausa.parado(), true);
+  r7(true);
+  igual("…y al volver a correr el reloj se olvida: era una pausa", pausa.parado(), null);
+  r7(false); pausa.seguir();
+  igual("«Siguen jugando» la quita", pausa.parado(), null);
+  r7(false);
+  igual("y no se vuelve a preguntar mientras el reloj siga detenido", pausa.parado(), null);
+  r7(true); r7(false);
+  igual("hasta que el reloj corre y se vuelve a detener", !!pausa.parado(), true);
+  const band = L.crearPartida(Chess);
+  const ch8 = new Chess();
+  band.tablero(T.volcado(ch8.fen()).slice(3));
+  ch8.move("c4"); band.tablero(T.volcado(ch8.fen()).slice(3));
+  band.reloj(L.leerReloj(T.bwtime({ izquierda: 0, derecha: 30, corriendo: false, bandera: "izquierda" })));
+  igual("el reloj detenido por la bandera no es una parada (eso es el aviso de la bandera)", [band.parado(), !!band.bandera()], [null, true]);
 }
 
 // ------------------------------------------------------------ la página
@@ -725,6 +776,35 @@ async function pruebaSala(browser) {
   await p.evaluate(() => { const t = window.__tabs[0]; t.ponerFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"); });
   await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "En juego", null, { timeout: 15000 });
   igual("al volver la pieza, el panel vuelve a la partida", [(await detalle()).vista, (await detalle()).aviso], ["La partida", ""]);
+
+  // El reloj detenido y una jugada de análisis después: ¿terminó ahí?
+  const DESPUES_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  const analizar = (san) => p.evaluate(([san]) => { const t = window.__tabs[0]; const c = new Chess(t.fen()); const mv = c.move(san); t.jugar(mv, c.fen()); }, [san]);
+  await p.evaluate(() => { const r = window.__tabs[0].reloj; r.corriendo = false; r.turno = null; });
+  await p.waitForTimeout(1500);   // el reloj se lee cada 3 vueltas: que se lea detenido antes de mover (en la sala pasan segundos)
+  await analizar("e5");
+  await esperarAviso("Tablero 10001 .*el reloj se detuvo después de 1\\. e4 y desde entonces se movió 1 jugada \\(e5\\)");
+  const botones = (sel) => p.$$eval(sel + " button", (l) => l.filter((b) => b.checkVisibility()).map((b) => b.textContent));
+  igual("el aviso dice dónde se detuvo el reloj y qué se movió después, con sus dos botones, también en el panel de la mesa",
+    [(await avisos()).find((x) => /se detuvo/.test(x)).replace(/Terminó en.*$/, ""), await botones("#directo-alertas"), await botones("#directo-detalle-acciones")],
+    ["Atención: Tablero 10001 (Sub-12, mesa 1): el reloj se detuvo después de 1. e4 y desde entonces se movió 1 jugada (e5): ¿son de análisis? ¿Terminó la partida ahí? Si terminó, lo que se mueva después no va a la transmisión.",
+      ["Terminó en 1. e4", "Siguen jugando"], ["Terminó en 1. e4", "Siguen jugando"]]);
+  igual("en la lista dice «Revisar»", (await estados())[0], "10001:Revisar");
+  await p.click("#directo-alertas button:has-text('Terminó en 1. e4')");
+  await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "Terminada", null, { timeout: 15000 });
+  const d3 = await detalle();
+  igual("«Terminó en 1. e4»: se quita la e5, la partida queda «Terminada» y el aviso se va; el foco vuelve al tablero",
+    [d3.jugadas, (await avisos()).some((x) => /se detuvo/.test(x)), await p.evaluate(() => document.activeElement === document.querySelector("#directo-tableros tr:nth-child(1) th button")), await botones("#directo-detalle-acciones")],
+    ["1. e4 (terminó aquí: lo que se mueva después no cuenta)", false, true, ["Volver a abrir la partida"]]);
+  await analizar("Nf3");
+  await p.waitForTimeout(2500);
+  igual("lo que se mueva después no se anota ni avisa «no coincide» (PAREO_DGT_TRABADA_MS es 1,5 s en la prueba)",
+    [(await detalle()).jugadas.startsWith("1. e4 ("), (await avisos()).some((x) => /10001/.test(x))], [true, false]);
+  // Se vuelve a abrir (para el resto de la prueba): el tablero otra vez en 1. e4 y el reloj corriendo.
+  await p.evaluate((fen) => { const t = window.__tabs[0]; t.ponerFen(fen); t.reloj.corriendo = true; t.reloj.turno = "derecha"; }, DESPUES_E4);
+  await p.click("#directo-detalle-acciones button:has-text('Volver a abrir la partida')");
+  await p.waitForFunction(() => document.getElementById("directo-detalle-estado").textContent === "En juego", null, { timeout: 15000 });
+  igual("«Volver a abrir la partida» la deja otra vez en juego", (await detalle()).jugadas, "1. e4");
 
   // La bandera de las negras del 10002 (las blancas jugaron 1. e4 a la izquierda).
   await p.evaluate(() => { window.__tabs[1].reloj.bandera = "derecha"; });
