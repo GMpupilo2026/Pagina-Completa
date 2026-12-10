@@ -181,6 +181,15 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     const caja = await p.locator("#cuarto").textContent();
     cierto("la habitación abierta dice quién está y su estado", /Beto Rojas/.test(caja) && /Caro Vega/.test(caja) && /✓ Confirmada/.test(caja) && /Sin confirmar/.test(caja) && /menor de edad \(15\)/.test(caja) && /pago por revisar/.test(caja), caja.slice(0, 400));
     igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
+    // Las fotos de su tipo (2 matrimoniales y el baño propio), cerradas hasta que se abren.
+    igual("las fotos del tipo, cerradas y diciendo cuántas", [await p.locator("#cuarto-fotos").evaluate((d) => d.open), (await p.textContent("#cuarto-fotos summary")).trim()], [false, "Fotos de este tipo de habitación (3)"]);
+    await p.click("#cuarto-fotos summary");
+    const fotos315 = p.locator("#cuarto-fotos img");
+    igual("las de la 315: las dos de matrimoniales y el baño con tina", await fotos315.evaluateAll((xs) => xs.map((x) => x.getAttribute("src"))),
+      ["img/albergue/matrimoniales-1.jpg", "img/albergue/matrimoniales-2.jpg", "img/albergue/bano-propio-1.jpg"]);
+    await p.waitForFunction(() => [...document.querySelectorAll("#cuarto-fotos img")].every((i) => i.complete), null, { timeout: 8000 }).catch(() => {});
+    cierto("las fotos cargan de verdad y dicen qué muestran", await fotos315.evaluateAll((xs) => xs.every((x) => x.naturalWidth > 300 && x.alt.length > 10)));
+    cierto("aclara que son de referencia, no de esa habitación", /no necesariamente de la 315/.test(await p.textContent("#cuarto-fotos")));
 
     // Abrir la 301 con un clic y asignar a Dani.
     await p.locator('[data-cuarto="301"] text').first().click();
@@ -268,6 +277,9 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.click('[data-noche="2026-12-27"]');
     await p.locator('[data-cuarto="402"] text').first().click();
     await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
+    cierto("la 402 (camarotes) trae las de camarotes y los baños con cubículos, y dice que falta saber cuál es cuál",
+      /\(6\)/.test(await p.textContent("#cuarto-fotos summary")) && /no se sabe cuáles son de 4, de 6 o de 12/.test(await p.textContent("#cuarto-fotos"))
+      && (await p.locator('#cuarto-fotos img[src="img/albergue/bano-cubiculos-1.jpg"]').count()) === 1);
     cierto("la 402 dice cuántas camas de cada lado hay ocupadas esa noche", /abajo 1 de 3 · arriba 1 de 3 · 1 sin cama decidida/.test(await p.locator("#cuarto-camas").textContent()),
       await p.locator("#cuarto-camas").textContent());
     const filaIvo = p.locator('#cuarto li[data-persona="i10:0"]');

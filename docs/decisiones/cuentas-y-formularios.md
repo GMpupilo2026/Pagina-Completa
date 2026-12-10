@@ -4495,6 +4495,18 @@ mapa sale de ahí.
   vacía la del baño de al lado, y si la única libre comparte baño con alguien
   incompatible, el grupo queda sin lugar antes que juntarlos. El porqué de
   cada lugar lo dice («· baño compartido con la 301 (MET-0301)»).
+- **Las fotos de cada tipo de habitación** (10/12/2026). El dueño mandó fotos
+  sacadas el 8/12 («Las fotos de cada tipo de habitación hay forma de
+  ponerlas… aunque no sea la del número sino por tipo»). Van en
+  `img/albergue/`, achicadas a 1280 px y **sin los datos EXIF** (las
+  originales traían la ubicación GPS); en la del espejo de la king se borroneó
+  el reflejo de la persona que sacó la foto. La ficha de cada habitación las
+  muestra en un desplegable cerrado («Fotos de este tipo de habitación (N)»),
+  elegidas por las camas (king, matrimoniales o camarotes) y con el baño que
+  le toca: baño propio con tina para las de dos camas, baños con cubículos
+  para las de camarotes. Dice que son de referencia, no de esa habitación, y
+  en las de camarotes que **todavía no se sabe cuáles fotos son de 4, de 6 o
+  de 12 camas**: no se adivina. Los espacios de colchonetas no traen fotos.
 - **El oficio del INS Estadio habla de 370 personas** (con 159 colchonetas):
   más que las 276 camas de las habitaciones; el resto duerme en colchonetas en
   otros espacios del Estadio. **Cuáles espacios y para cuántas personas no lo

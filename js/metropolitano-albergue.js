@@ -42,6 +42,7 @@
   let noche = NOCHES[2];
   let abierto = null; // el número de la habitación abierta
   let propuesta = null; // la última propuesta automática, sin aplicar
+  let fotosAbiertas = false; // el desplegable de las fotos del tipo de habitación
 
   const nochesDe = (p) => NOCHES.filter((n) => n >= p.desde && n < p.hasta);
   const duerme = (p, n) => n >= p.desde && n < p.hasta;
@@ -417,6 +418,46 @@
     return li;
   }
 
+  // ---------------------------------------------------------------- las fotos de cada tipo de habitación
+  // Las tomó el dueño el 8/12/2026 (img/albergue/, achicadas y sin los datos de la
+  // cámara ni la ubicación). Son de UNA habitación de cada tipo, no de cada número.
+  // De las de camarotes no se sabe todavía cuál es de 4, de 6 o de 12; el baño con
+  // tina se vio en una habitación de baño propio y el de cubículos en una de camarotes.
+  const FOTO = (archivo, alt) => ({ src: "img/albergue/" + archivo + ".jpg", alt });
+  const FOTOS = {
+    matrimoniales: [FOTO("matrimoniales-1", "Habitación de 2 matrimoniales: dos camas con mesitas de noche y ventana"), FOTO("matrimoniales-2", "Habitación de 2 matrimoniales vista desde la puerta")],
+    king: [FOTO("king-1", "Habitación con una cama grande, cómoda con espejo, escritorio y mesa redonda")],
+    camarotes: [FOTO("camarotes-1", "Habitación grande con camarotes junto a las ventanas"), FOTO("camarotes-2", "Habitación con varios camarotes de colchón azul"),
+      FOTO("camarotes-3", "Habitación con camarotes y cómoda con espejo"), FOTO("camarotes-4", "Habitación con camarotes, escritorio y la puerta al fondo")],
+    banoPropio: [FOTO("bano-propio-1", "Baño con tina, inodoro y lavatorio")],
+    banoCubiculos: [FOTO("bano-cubiculos-1", "Baño con varios lavatorios, espejo largo y cubículos"), FOTO("bano-cubiculos-2", "Baño con fila de cubículos")],
+  };
+  function fotosDelTipo(c) {
+    const tipo = /king/i.test(c.camas) ? "king" : /matrimonial/i.test(c.camas) ? "matrimoniales" : /individual/i.test(c.camas) ? "camarotes" : null;
+    const d = el("details", "mb-3 rounded-lg border border-brand-200 dark:border-brand-700 p-2");
+    d.id = "cuarto-fotos";
+    // Se vuelve a pintar con cada cambio: que no se cierre solo.
+    d.open = fotosAbiertas;
+    d.addEventListener("toggle", () => { fotosAbiertas = d.open; });
+    if (!tipo) return d;
+    const lista = FOTOS[tipo].concat(tipo === "camarotes" ? FOTOS.banoCubiculos : FOTOS.banoPropio);
+    const s = el("summary", "cursor-pointer text-sm font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", "Fotos de este tipo de habitación (" + lista.length + ")");
+    d.append(s);
+    d.append(el("p", "text-xs text-brand-600 dark:text-brand-300 my-2", "Fotos de referencia del 8/12/2026: son de una habitación de este tipo, no necesariamente de la " + c.numero + "."
+      + (tipo === "camarotes" ? " Todavía no se sabe cuáles son de 4, de 6 o de 12 camas." : "")));
+    const g = el("div", "grid grid-cols-2 sm:grid-cols-3 gap-2");
+    lista.forEach((f) => {
+      const a = el("a", "block rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400");
+      a.href = f.src; a.target = "_blank"; a.rel = "noopener";
+      const im = el("img", "w-full h-32 object-cover rounded");
+      im.src = f.src; im.alt = f.alt; im.loading = "lazy"; im.decoding = "async";
+      a.append(im);
+      g.append(a);
+    });
+    d.append(g);
+    return d;
+  }
+
   function pintarCuarto() {
     const caja = $("cuarto"); caja.textContent = "";
     const c = cuartos.find((x) => x.numero === abierto);
@@ -445,6 +486,7 @@
       pr.id = "cuarto-reservada";
       caja.append(pr);
     }
+    if (!zona) caja.append(fotosDelTipo(c));
 
     // Capacidad y si se presta.
     const f = el("form", "flex flex-wrap items-end gap-3 mb-3");
