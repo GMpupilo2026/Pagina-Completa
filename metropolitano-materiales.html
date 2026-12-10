@@ -62,12 +62,18 @@
                     <label class="mo-casilla"><input type="radio" name="mat-calculo" value="por_mesa" checked> Según las mesas (se pone al día con los inscritos)</label>
                     <label class="mo-casilla"><input type="radio" name="mat-calculo" value="fijo"> Una cantidad fija</label>
                 </fieldset>
-                <label class="mo-campo" for="mat-por-mesa" id="campo-por-mesa"><span>Cuántos por mesa</span>
+                <label class="mo-campo" for="mat-por-mesa" id="campo-por-mesa"><span>Cuántos por mesa (cada mesa: 4 jugadores, 2 partidas)</span>
                     <input id="mat-por-mesa" class="mo-caja" type="number" min="0.01" max="100" step="0.01" value="1" inputmode="decimal"></label>
                 <label class="mo-campo hidden" for="mat-cantidad" id="campo-cantidad"><span>Cuántos</span>
                     <input id="mat-cantidad" class="mo-caja" type="number" min="0" max="100000" step="1" value="1" inputmode="numeric"></label>
                 <label class="mo-campo" for="mat-repuesto"><span>De repuesto (porcentaje encima)</span>
                     <input id="mat-repuesto" class="mo-caja" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></label>
+                <fieldset class="mo-campo" aria-describedby="extras-ayuda">
+                    <legend>Además, a mano</legend>
+                    <p id="extras-ayuda" class="mo-det">Lo que hace falta encima de la cuenta, con su motivo: las sillas de la mesa de arbitraje, las del público, las de la prensa… Se suman tal cual, sin repuesto.</p>
+                    <ul id="extras" class="mo-extras"></ul>
+                    <button type="button" id="extra-nuevo" class="mo-enlace">+ Agregar una cantidad de más</button>
+                </fieldset>
                 <label class="mo-campo" for="mat-tenemos"><span>Cuántos hay ya</span>
                     <input id="mat-tenemos" class="mo-caja" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric"></label>
                 <p id="mat-msg" class="mo-det" role="alert"></p>

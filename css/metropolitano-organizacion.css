@@ -256,3 +256,6 @@ html.mo-widget .metro-org .mo-vistas, html.mo-widget .metro-org .mo-ritmo, html.
 .metro-org #form-material legend { font-weight: 600; padding: 0 .25rem; }
 .metro-org #compartir { padding: 1rem; }
 .metro-org #enlaces { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .8rem; }
+.metro-org .mo-extras { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.metro-org .mo-extra { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem auto; gap: .5rem; align-items: center; }
+.metro-org #form-material fieldset .mo-enlace { justify-self: start; }

@@ -6,9 +6,14 @@
  * verificador, en Node.
  *
  * La cuenta:
- *   · Mesas de cada torneo = jugadores / 2, redondeado hacia arriba (con un
- *     número impar, quien tiene el bye no ocupa mesa, pero la de más sirve de
- *     repuesto y no cambia de un día para otro).
+ *   · En cada mesa caben 4 jugadores: dos partidas, una al lado de la otra
+ *     (dato del dueño, 10/12/2026). Mesas de cada torneo = jugadores / 4,
+ *     redondeado hacia arriba: cada torneo en sus propias mesas, así que una
+ *     mesa con una sola partida cuenta entera. Con un número impar, quien
+ *     tiene el bye no juega, pero la partida de más sirve de repuesto y no
+ *     cambia de un día para otro.
+ *   · Por eso «por mesa» es por mesa de verdad: 2 juegos, 2 relojes, 4
+ *     sillas y 1 mantel por mesa.
  *   · Mesas a la vez = el momento en que más torneos se juegan juntos, sacado
  *     del horario de las bases (MetropolitanoReglas.rondas, con lo que dura
  *     cada ronda). Con el horario de 2026: el A, el B y el U14 coinciden
@@ -16,6 +21,9 @@
  *     cuenta por su lado y gana el que pida más.
  *   · Cada material «por mesa» = mesas a la vez × cuántas por mesa, más el
  *     repuesto, redondeado hacia arriba. «Fijo» es la cantidad escrita.
+ *   · Además, cada material puede llevar cantidades de más, a mano y con su
+ *     motivo (12 sillas para arbitraje, 50 para el público): se suman tal
+ *     cual, sin repuesto (pedido del dueño, 10/12/2026).
  *   · Faltan = lo que hace falta − las que ya hay (nunca negativo).
  *
  * Lo que hace falta no se guarda en la base: depende de los inscritos, y se
@@ -27,14 +35,17 @@
   "use strict";
   const ORDEN = ["A", "B", "U14", "BLITZ"];
 
-  const mesasDe = (jugadores) => Math.ceil(Math.max(0, Number(jugadores) || 0) / 2);
+  const JUGADORES_POR_MESA = 4;
+  const jugadoresDe = (n) => Math.max(0, Number(n) || 0);
+  const partidasDe = (jugadores) => Math.ceil(jugadoresDe(jugadores) / 2);
+  const mesasDe = (jugadores) => Math.ceil(jugadoresDe(jugadores) / JUGADORES_POR_MESA);
 
   /* inscritos: { A: 40, B: 61, U14: 22, BLITZ: 90 }. Devuelve las mesas de
      cada torneo, las que se juegan a la vez y cuándo pasa eso. */
   function mesas(inscritos, R) {
     const reglas = R || raiz.MetropolitanoReglas;
-    const porTorneo = {};
-    ORDEN.forEach((t) => { porTorneo[t] = mesasDe((inscritos || {})[t]); });
+    const porTorneo = {}, partidas = {};
+    ORDEN.forEach((t) => { porTorneo[t] = mesasDe((inscritos || {})[t]); partidas[t] = partidasDe((inscritos || {})[t]); });
     const rondas = ORDEN.flatMap((t) => reglas.rondas(t)).map((r) => ({ torneo: r.torneo, ini: Date.parse(r.inicio), fin: Date.parse(r.fin), inicio: r.inicio }));
     let max = 0, cuando = null, juntos = [];
     // El máximo de una suma de intervalos se da siempre al empezar alguno.
@@ -43,13 +54,16 @@
       const suma = ahi.reduce((s, t) => s + porTorneo[t], 0);
       if (suma > max) { max = suma; cuando = r.inicio; juntos = ORDEN.filter((t) => ahi.includes(t)); }
     });
-    return { porTorneo, aLaVez: max, cuando, juntos };
+    return { porTorneo, partidas, aLaVez: max, cuando, juntos };
   }
+
+  const extrasDe = (m) => (Array.isArray(m.extras) ? m.extras : []).filter((e) => e && Number(e.cantidad) > 0);
+  const sumaExtras = (m) => extrasDe(m).reduce((s, e) => s + Math.floor(Number(e.cantidad)), 0);
 
   function necesita(m, aLaVez) {
     const base = m.calculo === "por_mesa" ? aLaVez * Number(m.por_mesa || 0) : Number(m.cantidad || 0);
     // Se redondea con un margen para que 30 × 1,05 dé 32 y no 31,5000001 → 32 por error de coma flotante.
-    return Math.ceil(base * (1 + Number(m.repuesto || 0) / 100) - 1e-9);
+    return Math.ceil(base * (1 + Number(m.repuesto || 0) / 100) - 1e-9) + sumaExtras(m);
   }
 
   function filas(materiales, aLaVez) {
@@ -63,12 +77,13 @@
   /* Cómo se cuenta, dicho en palabras, para la tabla y para el lector de pantalla. */
   function comoSeCuenta(m) {
     const rep = Number(m.repuesto) ? " + " + m.repuesto + " % de repuesto" : "";
+    const mas = extrasDe(m).map((e) => " + " + Math.floor(Number(e.cantidad)) + " para " + String(e.para).trim()).join("");
     if (m.calculo === "por_mesa") {
       const x = Number(m.por_mesa);
       const num = String(x).replace(".", ",");
-      return (x === 1 ? "1 por mesa" : num + " por mesa") + rep;
+      return (x === 1 ? "1 por mesa" : num + " por mesa") + rep + mas;
     }
-    return "Cantidad fija" + rep;
+    return "Cantidad fija" + rep + mas;
   }
 
   /* ===================== Lo que pintan las dos páginas ===================== */
@@ -89,11 +104,11 @@
     caja.textContent = "";
     ORDEN.forEach((t) => {
       const d = el("div", "mo-cifra");
-      d.append(el("b", "", String(c.porTorneo[t])), el("span", "", mes(c.porTorneo[t]).replace(/^\d+ /, "") + " del " + NOMBRE[t] + " · " + jug(Number((datos.inscritos || {})[t] || 0))));
+      d.append(el("b", "", String(c.porTorneo[t])), el("span", "", mes(c.porTorneo[t]).replace(/^\d+ /, "") + " del " + NOMBRE[t] + " · " + jug(Number((datos.inscritos || {})[t] || 0)) + ", " + (c.partidas[t] === 1 ? "1 partida" : c.partidas[t] + " partidas")));
       caja.append(d);
     });
     const d = el("div", "mo-cifra mo-cifra-total");
-    d.append(el("b", "", String(c.aLaVez)), el("span", "", "mesas a la vez: lo que cuenta"));
+    d.append(el("b", "", String(c.aLaVez)), el("span", "", "mesas a la vez, de " + JUGADORES_POR_MESA + " jugadores cada una: lo que cuenta"));
     caja.append(d);
     let cuando = "Todavía no hay jugadores inscritos.";
     if (c.aLaVez && c.cuando) {
@@ -138,7 +153,7 @@
     return lista;
   }
 
-  const api = { ORDEN, mesasDe, mesas, necesita, filas, comoSeCuenta, pintarResumen, pintarTabla };
+  const api = { ORDEN, JUGADORES_POR_MESA, partidasDe, mesasDe, sumaExtras, mesas, necesita, filas, comoSeCuenta, pintarResumen, pintarTabla };
   raiz.MetroMateriales = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

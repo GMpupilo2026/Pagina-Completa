@@ -51,6 +51,39 @@
   }
 
   /* ===================== Agregar y cambiar ===================== */
+  /* «Además, a mano»: renglones de motivo y cantidad (12 para arbitraje). */
+  let nExtra = 0;
+  function renglonExtra(e) {
+    const n = ++nExtra;
+    const li = el("li", "mo-extra");
+    const para = el("input", "mo-caja mo-extra-para"); para.id = "extra-para-" + n; para.maxLength = 60;
+    para.placeholder = "Para qué (arbitraje, público…)"; para.value = e ? e.para : "";
+    const lp = el("label", "sr-only", "Para qué"); lp.htmlFor = para.id;
+    const cant = el("input", "mo-caja mo-extra-cantidad"); cant.id = "extra-cantidad-" + n; cant.type = "number";
+    cant.min = "0"; cant.max = "100000"; cant.step = "1"; cant.inputMode = "numeric"; cant.value = e ? e.cantidad : "";
+    const lc = el("label", "sr-only", "Cuántos"); lc.htmlFor = cant.id;
+    const quitarlo = boton("Quitar", "mo-enlace mo-peligro", () => {
+      const sig = li.nextElementSibling || li.previousElementSibling;
+      li.remove();
+      (sig ? sig.querySelector("input") : $("extra-nuevo")).focus();
+    }, "Quitar esta cantidad de más");
+    li.append(lp, para, lc, cant, quitarlo);
+    $("extras").append(li);
+    return para;
+  }
+  function leerExtras() {
+    const lista = [];
+    for (const li of $("extras").children) {
+      const para = li.querySelector(".mo-extra-para").value.trim();
+      const txt = li.querySelector(".mo-extra-cantidad").value.trim();
+      if (!para && !txt) continue;   // renglón vacío: no cuenta
+      const cantidad = Number(txt);
+      if (!para) return { error: "Escribe para qué son las " + (txt || "") + " de más.", foco: li.querySelector(".mo-extra-para") };
+      if (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > 100000) return { error: "«" + para + "»: la cantidad es un número entero, de 0 en adelante.", foco: li.querySelector(".mo-extra-cantidad") };
+      lista.push({ para, cantidad });
+    }
+    return lista.length > 20 ? { error: "Hasta 20 cantidades de más por material.", foco: $("extra-nuevo") } : { lista };
+  }
   const calculoElegido = () => (document.querySelector('input[name="mat-calculo"]:checked') || {}).value || "por_mesa";
   function mostrarCampos() {
     const porMesa = calculoElegido() === "por_mesa";
@@ -66,6 +99,8 @@
     $("mat-cantidad").value = m ? m.cantidad : 1;
     $("mat-repuesto").value = m ? m.repuesto : 0;
     $("mat-tenemos").value = m ? m.tenemos : 0;
+    $("extras").textContent = "";
+    ((m && Array.isArray(m.extras)) ? m.extras : []).forEach((e) => renglonExtra(e));
     $("form-titulo").textContent = m ? "Cambiar «" + m.nombre + "»" : "Agregar un material";
     $("mat-guardar").textContent = m ? "Guardar los cambios" : "Agregar";
     $("mat-msg").textContent = "";
@@ -98,10 +133,12 @@
     if (calculo === "fijo" && cantidad === null) { msg.textContent = "Cuántos: un número entero, de 0 en adelante."; $("mat-cantidad").focus(); return; }
     if (repuesto === null) { msg.textContent = "El repuesto es un porcentaje entero, de 0 a 100."; $("mat-repuesto").focus(); return; }
     if (tenemos === null) { msg.textContent = "Cuántos hay ya: un número entero, de 0 en adelante."; $("mat-tenemos").focus(); return; }
+    const ex = leerExtras();
+    if (ex.error) { msg.textContent = ex.error; ex.foco.focus(); return; }
     const fila = {
       nombre, detalle: $("mat-detalle").value.trim() || null, calculo,
       por_mesa: calculo === "por_mesa" ? Math.round(porMesa * 100) / 100 : 1,
-      cantidad: calculo === "fijo" ? cantidad : 0, repuesto, tenemos,
+      cantidad: calculo === "fijo" ? cantidad : 0, repuesto, tenemos, extras: ex.lista,
     };
     const id = $("mat-id").value;
     $("mat-guardar").disabled = true;
@@ -186,6 +223,7 @@
     pintar();
     $("nuevo").addEventListener("click", () => ($("form-material").classList.contains("hidden") ? abrirForm(null) : cerrarForm()));
     $("mat-cancelar").addEventListener("click", cerrarForm);
+    $("extra-nuevo").addEventListener("click", () => renglonExtra(null).focus());
     $("form-material").addEventListener("submit", guardar);
     document.querySelectorAll('input[name="mat-calculo"]').forEach((r) => r.addEventListener("change", mostrarCampos));
     if (datos.coordina) {
