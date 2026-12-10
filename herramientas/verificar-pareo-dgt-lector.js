@@ -320,6 +320,22 @@ function pruebaDesorden() {
   igual("las blancas jugaron y corre el reloj de la izquierda: las blancas están a la derecha, con 5:00", [rl.blancasA(), rl.tiempos()], ["derecha", [300]]);
   rl.ponerResultado("1-0");
   igual("el resultado que marca el árbitro va al final del PGN", rl.texto(), "1. e4 { [%clk 0:05:00] } 1-0");
+
+  // Antes de la primera jugada: el reloj que ponen a correr es el de las
+  // blancas, y se muestra (y se transmite) desde ese momento.
+  const antes = L.crearPartida(Chess);
+  const ch4 = new Chess();
+  antes.tablero(T.volcado(ch4.fen()).slice(3));
+  antes.reloj(L.leerReloj(T.bwtime({ izquierda: 300, derecha: 300, corriendo: false })));
+  igual("con el reloj parado antes de empezar, todavía no se sabe de qué lado juegan las blancas", antes.blancasA(), null);
+  antes.reloj(L.leerReloj(T.bwtime({ izquierda: 298, derecha: 300, turno: "izquierda", corriendo: true })));
+  igual("lo ponen a correr antes de la primera jugada: corre el de las blancas (izquierda), y ya se ve", [antes.blancasA(), antes.ultimoReloj().izquierda.segundos], ["izquierda", 298]);
+  ch4.move("d4");
+  antes.tablero(T.volcado(ch4.fen()).slice(3));
+  antes.reloj(L.leerReloj(T.bwtime({ izquierda: 290, derecha: 300, turno: "izquierda", corriendo: true })));
+  igual("las blancas jugaron pero no apretaron: sigue corriendo su reloj, y no se toma como el de las negras", [antes.blancasA(), antes.tiempos()], ["izquierda", [null]]);
+  antes.reloj(L.leerReloj(T.bwtime({ izquierda: 289, derecha: 299, turno: "derecha", corriendo: true })));
+  igual("al apretar, corre el de las negras: las blancas quedan a la izquierda, con su tiempo en la jugada", [antes.blancasA(), antes.tiempos(), antes.guardar().blancasA], ["izquierda", [289], "izquierda"]);
 }
 
 // ------------------------------------------------------------ la página

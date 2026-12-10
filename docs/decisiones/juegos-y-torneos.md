@@ -21573,6 +21573,32 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### El reloj se ve desde que lo ponen a correr, no desde la primera jugada
+
+El 9/12, en la prueba del Metropolitano, pusieron a correr el reloj de una
+mesa sin jugadas y en la Mesa (y en lo que ve el encargado) seguía «—». Eran
+dos cosas, las dos en silencio:
+
+- **Sin saber de qué lado juegan las blancas no hay reloj que dar**
+  (`DgtMesa.relojLc` devuelve null), y el lado solo se sacaba de la primera
+  jugada. Ahora `crearPartida` lo toma antes: con la partida sin jugadas, el
+  reloj que corre es el de las blancas (`blancasAntes`). Es provisional y no
+  se guarda: con la primera jugada se confirma, y se espera a que corra el
+  OTRO reloj (si las blancas jugaron y todavía no apretaron, sigue corriendo
+  el suyo; la regla vieja, «con una jugada, el que corre es el de las negras»,
+  ahí ponía las blancas al revés).
+- **El panel y la sala solo se repintaban con una jugada nueva**: leer el
+  reloj no sube `partida.cambios`. Ahora `leerUno` repinta si cambió la lectura
+  del reloj, y entre lectura y lectura (cada 3 vueltas) el reloj del lado que
+  tiene el turno se descuenta solo, de segundo en segundo (`relojAhora`). A la
+  Mesa se le manda `hora` = la hora de esa lectura, no la de publicar: quien lo
+  ve lo hace correr desde ahí, sin sumar el atraso de la lectura.
+
+En Lichess no cambia nada: el reloj solo viaja con cada jugada (`%clk`), así
+que antes de la primera jugada allá no hay reloj. Lo prueba
+`verificar-pareo-dgt-lector.js` (borrar la línea de `blancasAntes` hace saltar
+cuatro comprobaciones).
+
 ## La sala de arena entre equipos, aparte de la Academia
 
 Torneos «arena» como los de Lichess —se juega mientras dura, cada quien se

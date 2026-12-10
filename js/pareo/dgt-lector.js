@@ -318,6 +318,11 @@
     const casillas = new Array(64).fill(0);
     let rotado = null;              // ¿las blancas juegan del lado contrario al conector?
     let blancasA = o.blancasA || null;
+    // Antes de la primera jugada, el reloj que corre es el de las blancas: se
+    // sabe de qué lado juegan sin esperar a que alguien juegue (para mostrar y
+    // transmitir el reloj desde que lo ponen a correr). Es provisional: si
+    // tocaron el reloj antes de empezar, la primera jugada lo corrige.
+    let blancasAntes = null;
     const relojes = [];             // segundos que le quedaban a quien hizo cada jugada
     const sans = [];                // las jugadas en SAN: chess.history() las vuelve a armar todas cada vez (caro)
     let ultimoReloj = null;
@@ -470,8 +475,14 @@
       if (!r || r.sinReloj) return;
       ultimoReloj = r;
       const n = sans.length;
+      if (!n) { if (!blancasA && r.corriendo && r.turno) blancasAntes = r.turno; return; }
       // Después de la primera jugada de las blancas, corre el reloj de las negras.
-      if (!blancasA && n === 1 && r.turno) blancasA = r.turno === "izquierda" ? "derecha" : "izquierda";
+      // Si ya se sabía qué reloj corría antes de empezar, se espera a que corra
+      // el otro: con las blancas sin apretar todavía, sigue corriendo el suyo.
+      if (!blancasA && n === 1 && r.turno && r.corriendo) {
+        if (!blancasAntes) blancasA = r.turno === "izquierda" ? "derecha" : "izquierda";
+        else if (r.turno !== blancasAntes) blancasA = blancasAntes;
+      }
       if (!n || !blancasA) return;
       const quien = n % 2 ? "w" : "b";
       const contrario = quien === "w" ? "b" : "w";
@@ -497,7 +508,7 @@
     p.ultima = () => { const h = chess.history({ verbose: true }); const m = h[h.length - 1]; return m ? m.from + m.to : ""; };
     p.casillas = () => casillas.slice();     // el tablero de verdad, como está ahora
     p.rotado = () => rotado;
-    p.blancasA = () => blancasA;
+    p.blancasA = () => blancasA || blancasAntes;
     p.ultimoReloj = () => ultimoReloj;
     p.tiempos = () => relojes.slice();
 
