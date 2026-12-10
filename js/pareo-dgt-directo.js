@@ -771,7 +771,7 @@
         for (const c of cortes()) { out.push(c.aviso); c.dirs.forEach((d) => enCorte.add(d)); }
         for (const t of orden) {
             // Anotando a mano (el tablero se dañó), que no conteste ya se sabe.
-            if (caido(t) && !enCorte.has(t.dir)) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
+            if (caido(t) && !enCorte.has(t.dir)) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", donde: dondeEsta(t), texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
             const p = t.juego && t.juego.partida;
             if (!p) continue;
             const desde = p.trabadaDesde();
@@ -779,14 +779,14 @@
             if (desde !== null && !t.reyMostrado && Date.now() - desde >= TRABADA_MS) {
                 const d = p.diferencias() || [];
                 const jp = p.jugadaProbable ? p.jugadaProbable() : null;
-                out.push({ clave: "trabada-" + t.dir + "-" + p.jugadas().length, tipo: "aviso",
+                out.push({ clave: "trabada-" + t.dir + "-" + p.jugadas().length, tipo: "aviso", donde: dondeEsta(t),
                     texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): hace " + Math.round((Date.now() - desde) / 1000) + " s que no coincide con ninguna jugada. " +
                         (jp ? jp.texto + " " : "") +
                         d.slice(0, 6).map((x) => x.casilla + ": en el tablero " + NOMBRE_PIEZA[x.tablero] + ", en la partida " + NOMBRE_PIEZA[x.partida]).join("; ") + (d.length > 6 ? "…" : "") +
                         ". ¿Una pieza mal puesta o una jugada ilegal?" });
             }
             const b = p.resultado() === "*" ? p.bandera() : null;
-            if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso",
+            if (b) out.push({ clave: "bandera-" + t.dir + "-" + t.juego.ronda, tipo: "aviso", donde: dondeEsta(t),
                 texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): cayó la bandera de " + (b.color === "w" ? "las blancas" : b.color === "b" ? "las negras" : "la " + b.lado) + ". El resultado lo decide el árbitro." });
             const rl = p.ultimoReloj();
             if (rl && rl.bateriaBaja) out.push({ clave: "bateria-" + t.dir, tipo: "aviso",
@@ -863,6 +863,8 @@
         const nuevos = xs.filter((a) => a.tipo !== "info" && !avisados.has(a.clave));
         for (const a of nuevos) avisados.add(a.clave);
         if (nuevos.length && estado.sonido) sonar();
+        // Los que van al reloj del principal los elige js/pareo-dgt-reloj.js.
+        document.dispatchEvent(new CustomEvent("pareo-dgt:avisos", { detail: xs.map((a) => ({ clave: a.clave, tipo: a.tipo, texto: a.texto, donde: a.donde || "" })) }));
     }
 
     const CLASE_BOTON_AVISO = "bg-white dark:bg-brand-900 border border-brand-300 dark:border-brand-600 text-brand-900 dark:text-white text-sm font-semibold px-3 py-1 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400";

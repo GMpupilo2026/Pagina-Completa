@@ -68,12 +68,26 @@
 // página comprueba después con GET /api/broadcast/<8> (404 = borrado).
 //   { accion: "lichess", token, ruta: "/broadcast/<8>/delete" } → { status: 200, datos: { redirigido: true } }
 //
+// EL RELOJ DEL PRINCIPAL (body.accion = "reloj", lo pidió el dueño el 10/12/2026):
+// los avisos graves de los tableros («Transmitir sin LiveChess» dentro de la
+// Mesa del árbitro: cayó una bandera, un tablero o la cadena no contesta, una
+// pieza no cuadra) le llegan como notificación push al celular y, con él, al
+// Galaxy Watch. La misma pieza que las llamadas de los árbitros
+// (_compartido/llamar-principal.ts): solo a quien encendió «Recibir las
+// llamadas en este celular» y organiza ESE evento. Quien llama tiene que ser
+// del evento: se pregunta CON SU TOKEN a centroamericano_eventos, cuya RLS
+// solo deja ver los suyos (interno.ca_mis_eventos()). La página decide qué
+// avisos manda y los junta si llegan muchos a la vez; acá solo se acota el
+// largo.
+//   { accion: "reloj", evento, titulo, cuerpo, etiqueta } → { mandados }
+//
 // Body: { tnr: "1498221" | "https://…chess-results.com/tnr1498221.aspx…", rd?: 1..99 }
 // Respuesta: { tnr, url, torneo, ficha: { control, lugar, pais, rondas }, ronda, fecha, hora, mesas: [{ mesa,
 //   blancas: { no, titulo, nombre, elo, club, fide, fed }, negras: … | null,
 //   sinRival: "" | "bye" | "sin emparejar" | …, resultado }], leido_en, viejo? }
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { llamarAlPrincipal } from "./llamar-principal.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -309,6 +323,20 @@ async function aLichess(body: Record<string, unknown>) {
   }
 }
 
+// deno-lint-ignore no-explicit-any
+async function alReloj(comoQuienLlama: any, admin: any, body: Record<string, unknown>) {
+  const evento = typeof body.evento === "string" ? body.evento.trim().slice(0, 120) : "";
+  const titulo = typeof body.titulo === "string" ? body.titulo.trim() : "";
+  const cuerpo = typeof body.cuerpo === "string" ? body.cuerpo.trim() : "";
+  const etiqueta = typeof body.etiqueta === "string" ? body.etiqueta.replace(/[^\w.:-]/g, "").slice(0, 50) : "";
+  if (!evento || !titulo) return json({ error: "Falta el evento o el aviso." }, 400);
+  const { data: ev, error } = await comoQuienLlama.from("centroamericano_eventos").select("evento").eq("evento", evento).maybeSingle();
+  if (error) return json({ error: "No se pudo comprobar el evento: " + error.message }, 403);
+  if (!ev) return json({ error: "Ese evento no es tuyo ni de tu equipo." }, 403);
+  const r = await llamarAlPrincipal(admin, evento, { titulo, cuerpo, etiqueta: "dgt-" + (etiqueta || "aviso"), url: "/centroamericano-mesas.html" });
+  return json(r);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -331,6 +359,7 @@ Deno.serve(async (req) => {
     return json({ error: "Cuerpo JSON inválido" }, 400);
   }
   if (body.accion === "lichess") return await aLichess(body);
+  if (body.accion === "reloj") return await alReloj(comoQuienLlama, admin, body);
   const tnr = tnrDe(body.tnr);
   if (!tnr) return json({ error: "Eso no es un torneo de chess-results: pega su dirección (…chess-results.com/tnr123456.aspx) o su número." }, 400);
   const rd = body.rd === undefined || body.rd === null || body.rd === "" ? null : Number(body.rd);
