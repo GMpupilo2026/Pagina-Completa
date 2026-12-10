@@ -4085,6 +4085,15 @@ la migración `20261209162048_metropolitano_materiales.sql`.
   tableros 1…); al cambiar la regla se corrigió en la base la fila «Mesas»
   (de 2 a 1 por mesa), y lo demás ya lo había puesto el dueño a mano. El
   equipo cambia cuántas por mesa, agrega lo que quiera y quita lo que sobre.
+- **«Además, a mano»** (10/12/2026, pedido del dueño: «agregar más sillas
+  manual… para arbitraje, público»): cada material lleva una lista de
+  cantidades de más con su motivo, en la columna `extras` (jsonb, hasta 20,
+  motivo de 1 a 60 letras y cantidad entera; lo valida un CHECK con jsonpath,
+  porque un CHECK no admite subconsultas). Se suman tal cual a lo calculado,
+  sin repuesto, y la columna «Cómo se cuenta» las dice («4 por mesa + 12 para
+  Arbitraje + 50 para Público»). Es una columna y no filas aparte («Sillas de
+  arbitraje») para que el total de sillas, lo que hay y lo que falta se lean
+  en un renglón. Migración `*_metropolitano_materiales_extras.sql`.
 - **La escribe cualquiera del equipo**, con políticas sobre
   `interno.metropolitano_en_equipo()` (una vez por consulta). No reparte
   acceso ni dinero: no lleva auditoría. Quién la tocó y cuándo lo pone un

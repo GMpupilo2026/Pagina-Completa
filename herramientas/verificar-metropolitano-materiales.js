@@ -26,6 +26,8 @@ const RAIZ = path.join(__dirname, "..");
 const CHROME = process.env.CHROME_PATH || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const BASE = process.env.BASE_URL || process.env.BASE || "http://localhost:8777";
 const MIGRACION = "supabase/migraciones/20261209162048_metropolitano_materiales.sql";
+// La que le sumó las cantidades de más, a mano (y volvió a definir los datos).
+const MIGRACION_EXTRAS = fs.readdirSync(path.join(__dirname, "..", "supabase/migraciones")).find((f) => /_metropolitano_materiales_extras\.sql$/.test(f));
 const TOKEN = "ab".repeat(32);
 const KARINA = "00000000-0000-4000-8000-00000000000a";
 const ADMIN = "00000000-0000-4000-8000-00000000000b";
@@ -68,6 +70,12 @@ function laBase() {
   ok(!/full_name|correo|email|telefono|documento|nombre_completo|\btitulo\b/.test(datos) && /count\(\*\)/.test(datos), "los datos traen cuántos jugadores, sin un nombre ni un título (cuentan también los GM)");
   ok(/'BLITZ'/.test(datos) && /i\.estado = 'activa' and i\.rol = 'jugador'/.test(datos), "las inscripciones activas de jugadores de los cuatro torneos");
   ok(!/'token'/.test(cuerpo("public.metropolitano_materiales_ver")) && /visitas = visitas \+ 1/.test(sql), "la vista no devuelve el token y cuenta las visitas");
+  const sqlx = MIGRACION_EXTRAS ? fs.readFileSync(path.join(RAIZ, "supabase/migraciones", MIGRACION_EXTRAS), "utf8") : "";
+  ok(/add column extras jsonb not null default '\[\]'::jsonb/.test(sqlx) && /jsonb_array_length\(extras\) <= 20/.test(sqlx) && /@\.cantidad != @\.cantidad\.floor\(\)/.test(sqlx) && /like_regex "\^\.\{1,60\}\$"/.test(sqlx),
+    "las cantidades de más: una lista de hasta 20, cada una con su motivo (1 a 60 letras) y una cantidad entera", MIGRACION_EXTRAS);
+  const datosx = sqlx.slice(sqlx.indexOf("function interno.metropolitano_materiales_datos("));
+  ok(/'extras', m\.extras/.test(datosx) && !/full_name|correo|email|telefono/.test(datosx) && /revoke execute on function interno\.metropolitano_materiales_datos\(\) from public, anon, authenticated/.test(sqlx) && !/to anon/.test(sqlx),
+    "y los datos las traen, sin abrirle nada nuevo a nadie");
 }
 
 function laCuenta() {
@@ -87,6 +95,9 @@ function laCuenta() {
     && M.necesita({ calculo: "por_mesa", por_mesa: 0.5, repuesto: 0 }, 61) === 31 && M.necesita({ calculo: "por_mesa", por_mesa: 1, repuesto: 5 }, 20) === 21,
     "por mesa: con el repuesto y redondeado hacia arriba (62 × 1,05 → 66; 20 × 1,05 → 21, sin error de coma)");
   ok(M.necesita({ calculo: "fijo", cantidad: 12, repuesto: 0, por_mesa: 1 }, 500) === 12, "fijo: no depende de las mesas");
+  const sillas = { calculo: "por_mesa", por_mesa: 4, repuesto: 10, extras: [{ para: "Arbitraje", cantidad: 12 }, { para: "Público", cantidad: 50 }] };
+  ok(M.necesita(sillas, 27) === 181 && M.comoSeCuenta(sillas) === "4 por mesa + 10 % de repuesto + 12 para Arbitraje + 50 para Público",
+    "las cantidades de más se suman tal cual, sin repuesto (27 × 4 × 1,1 → 119, + 12 + 50 = 181), y se dicen", M.necesita(sillas, 27) + " / " + M.comoSeCuenta(sillas));
   const f = M.filas([{ calculo: "fijo", cantidad: 10, tenemos: 4, repuesto: 0 }, { calculo: "fijo", cantidad: 10, tenemos: 14, repuesto: 0 }], 0);
   ok(f[0].faltan === 6 && f[1].faltan === 0 && f[1].sobran === 4, "faltan nunca es negativo; lo de más se dice aparte");
 }
@@ -217,6 +228,30 @@ async function laPaginaDelEquipo(browser) {
   ok(/Completo \(2 de más\)/.test(t[1][4]), "con 130 sillas, completo con 2 de más", JSON.stringify(t[1]));
   const up = (await page.evaluate("window.__llamadas")).find((l) => l.op === "update");
   ok(up && JSON.stringify(up.filtros) === '[["id",2]]', "el cambio va solo a esa fila", JSON.stringify(up));
+
+  // Sillas de más, a mano: arbitraje y público.
+  await page.click('button[aria-label="Editar Sillas"]');
+  await page.click("#extra-nuevo");
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("mo-extra-para")), "«+ Agregar una cantidad de más» pone un renglón y lleva el foco al motivo");
+  await page.fill(".mo-extra:nth-child(1) .mo-extra-cantidad", "12");
+  await page.click("#mat-guardar");
+  ok(/Escribe para qué son las 12 de más/.test(await page.textContent("#mat-msg")), "una cantidad sin motivo no se guarda y se dice por qué");
+  await page.fill(".mo-extra:nth-child(1) .mo-extra-para", "Arbitraje");
+  await page.click("#extra-nuevo");
+  await page.fill(".mo-extra:nth-child(2) .mo-extra-para", "Público");
+  await page.fill(".mo-extra:nth-child(2) .mo-extra-cantidad", "50");
+  await page.click("#extra-nuevo");   // un renglón vacío no cuenta
+  await page.click("#mat-guardar");
+  await page.waitForTimeout(200);
+  t = await filas(page);
+  ok(t[1][2] === "190" && /4 por mesa \+ 12 para Arbitraje \+ 50 para Público/.test(t[1][1]) && /Faltan 60/.test(t[1][4]), "Sillas: 128 por las mesas + 12 de arbitraje + 50 del público = 190; hay 130, faltan 60", JSON.stringify(t[1]));
+  const up2 = (await page.evaluate("window.__llamadas")).filter((l) => l.op === "update").pop();
+  ok(up2 && JSON.stringify(up2.fila.extras) === JSON.stringify([{ para: "Arbitraje", cantidad: 12 }, { para: "Público", cantidad: 50 }]), "van a la tabla como lista, sin el renglón vacío", JSON.stringify(up2 && up2.fila.extras));
+  await page.click('button[aria-label="Editar Sillas"]');
+  ok((await page.$$eval(".mo-extra-para", (n) => n.map((e) => e.value))).join() === "Arbitraje,Público", "al volver a editar, las cantidades de más están ahí");
+  await page.click('.mo-extra:nth-child(2) button[aria-label="Quitar esta cantidad de más"]');
+  ok((await page.$$(".mo-extra")).length === 1, "y se quitan de a una");
+  await page.click("#mat-cancelar");
 
   // Quitar, con confirmación.
   await page.click('button[aria-label="Quitar Relojes"]');

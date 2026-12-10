@@ -21,6 +21,9 @@
  *     cuenta por su lado y gana el que pida más.
  *   · Cada material «por mesa» = mesas a la vez × cuántas por mesa, más el
  *     repuesto, redondeado hacia arriba. «Fijo» es la cantidad escrita.
+ *   · Además, cada material puede llevar cantidades de más, a mano y con su
+ *     motivo (12 sillas para arbitraje, 50 para el público): se suman tal
+ *     cual, sin repuesto (pedido del dueño, 10/12/2026).
  *   · Faltan = lo que hace falta − las que ya hay (nunca negativo).
  *
  * Lo que hace falta no se guarda en la base: depende de los inscritos, y se
@@ -54,10 +57,13 @@
     return { porTorneo, partidas, aLaVez: max, cuando, juntos };
   }
 
+  const extrasDe = (m) => (Array.isArray(m.extras) ? m.extras : []).filter((e) => e && Number(e.cantidad) > 0);
+  const sumaExtras = (m) => extrasDe(m).reduce((s, e) => s + Math.floor(Number(e.cantidad)), 0);
+
   function necesita(m, aLaVez) {
     const base = m.calculo === "por_mesa" ? aLaVez * Number(m.por_mesa || 0) : Number(m.cantidad || 0);
     // Se redondea con un margen para que 30 × 1,05 dé 32 y no 31,5000001 → 32 por error de coma flotante.
-    return Math.ceil(base * (1 + Number(m.repuesto || 0) / 100) - 1e-9);
+    return Math.ceil(base * (1 + Number(m.repuesto || 0) / 100) - 1e-9) + sumaExtras(m);
   }
 
   function filas(materiales, aLaVez) {
@@ -71,12 +77,13 @@
   /* Cómo se cuenta, dicho en palabras, para la tabla y para el lector de pantalla. */
   function comoSeCuenta(m) {
     const rep = Number(m.repuesto) ? " + " + m.repuesto + " % de repuesto" : "";
+    const mas = extrasDe(m).map((e) => " + " + Math.floor(Number(e.cantidad)) + " para " + String(e.para).trim()).join("");
     if (m.calculo === "por_mesa") {
       const x = Number(m.por_mesa);
       const num = String(x).replace(".", ",");
-      return (x === 1 ? "1 por mesa" : num + " por mesa") + rep;
+      return (x === 1 ? "1 por mesa" : num + " por mesa") + rep + mas;
     }
-    return "Cantidad fija" + rep;
+    return "Cantidad fija" + rep + mas;
   }
 
   /* ===================== Lo que pintan las dos páginas ===================== */
@@ -146,7 +153,7 @@
     return lista;
   }
 
-  const api = { ORDEN, JUGADORES_POR_MESA, partidasDe, mesasDe, mesas, necesita, filas, comoSeCuenta, pintarResumen, pintarTabla };
+  const api = { ORDEN, JUGADORES_POR_MESA, partidasDe, mesasDe, sumaExtras, mesas, necesita, filas, comoSeCuenta, pintarResumen, pintarTabla };
   raiz.MetroMateriales = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
