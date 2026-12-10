@@ -7346,6 +7346,41 @@ Al tocar esto, `node herramientas/verificar-pareo-premios.js`. Rompiendo a
 propósito la regla de los dos premios, la mesa de la sala del mensaje, el
 tamaño A3, los sorteos del acta o la mesa de la ronda atrasada, salta.
 
+### Los premios en dinero: por desempate, en partes iguales o Hort
+
+Lo pidió el dueño el 10/12/2026, junto con el resto de lo que le faltaba a
+Pareo frente a Swiss-Manager. Va en «Premios en dinero», arriba de los premios
+especiales de la ficha Clasificación:
+
+- `t.premiosDinero = { montos: [primero, segundo, …], moneda, modo, hort }`, y
+  cada premio especial puede llevar `montos: [lugar 1, …]`.
+  `PareoPremios.normalizarDinero` limpia lo que llega de un archivo.
+- **Los empatados se reparten lo de los puestos que ocupan juntos**
+  (`repartirPorGrupo`). Hay tres modos:
+  - `desempate`: el grupo es el mismo puesto, así que solo se reparte entre los
+    que los desempates no separaron.
+  - `iguales`: el grupo son todos los que tienen los mismos puntos.
+  - `hort`: `hort` % de cada premio va en partes iguales entre los empatados en
+    puntos y el resto por desempate, o sea `h·iguales + (1−h)·desempate`. Al 0 %
+    es `desempate` y al 100 % es `iguales`, y el verificador lo comprueba.
+- **No se pierde ni se inventa plata**: lo repartido suma los montos de los
+  puestos de quienes cobran, redondeado a céntimos. Con más montos que
+  jugadores, lo que sobra no se reparte.
+- **Nadie se lleva dos premios** sigue valiendo, y ahora cuenta también el
+  dinero: quien cobra de la clasificación general no entra en los premios
+  especiales (`asignar` lo agrega a `ya` antes de repartirlos). Sin
+  `premiosDinero`, todo queda como antes: el podio y después los especiales.
+- Los montos se escriben como los escribe una persona: separados por coma,
+  punto y coma o salto de línea. «60 000» y «40.000» son miles, y «12.5» lleva
+  céntimos (`leerMontos`). Se muestran como «₡62 500,50» (`textoMonto`).
+- El informe de premiación del evento (`V.premiacion`) trae una tabla «Premio
+  en dinero» y los montos de los premios especiales.
+
+**Verificador:** `verificar-pareo-premios-dinero.js` prueba los tres repartos,
+que la suma cuadre, la lectura de montos, que quien cobra no se lleve un
+especial, la pantalla y el informe de premiación. Lo rompí a propósito
+(los tres modos repartiendo como desempate) y saltó.
+
 ### Torneos en Pareo Integral: el espacio público
 
 Lo pidió el dueño del sitio: «un espacio público donde se vean todos los

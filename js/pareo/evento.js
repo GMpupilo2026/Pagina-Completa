@@ -566,6 +566,12 @@
     return P.asignar(t, clasificacionDe(t), (id) => participante(t, id)).especiales;
   }
 
+  // El dinero de la clasificación general (js/pareo/premios.js), con la misma clasificación.
+  function dineroDe(t) {
+    if (E.esDeEquipos(t) || !t.premiosDinero || !rondasCompletas(t)) return [];
+    return P.repartirDinero(t, clasificacionDe(t));
+  }
+
   const porcentajeTexto = (x) => Math.round(x * 100) + " %";
 
   function premiacion(evento, torneos) {
@@ -588,6 +594,12 @@
         filas: esp.flatMap((x) => (x.ganadores.length
           ? x.ganadores.map((g) => { const j = participante(t, g.id) || {}; return [P.etiqueta(x.premio, "es"), String(g.lugar), j.nombre, j.institucion || "—", puntosTexto(g.puntos)]; })
           : [[P.etiqueta(x.premio, "es"), "", "Desierto", "", ""]])) });
+      const din = dineroDe(t);
+      const moneda = (P.normalizarDinero(t.premiosDinero) || {}).moneda;
+      if (din.length) b.push({ tipo: "tabla", encabezados: ["Premio en dinero", "Nombre", "Centro educativo", "Puntos", "Monto"], anchos: [1.2, 2.6, 2.4, 0.8, 1.4],
+        filas: din.map((x) => { const j = participante(t, x.id) || {}; return [LUGAR[x.puesto] || x.puesto + ".º lugar", j.nombre, j.institucion || "—", puntosTexto(x.puntos), P.textoMonto(x.monto, moneda)]; }) });
+      const conMonto = esp.flatMap((x) => x.ganadores.filter((g) => g.monto).map((g) => [P.etiqueta(x.premio, "es") + (x.premio.cuantos > 1 ? " (" + g.lugar + ")" : ""), (participante(t, g.id) || {}).nombre, P.textoMonto(g.monto, moneda)]));
+      if (conMonto.length) b.push({ tipo: "tabla", encabezados: ["Premio especial", "Nombre", "Monto"], anchos: [2.6, 3, 1.4], filas: conMonto });
       if (p.tableros.length) {
         b.push({ tipo: "tabla", encabezados: ["Mejor tablero", "Nombre", "Centro educativo", "Puntos", "%"], anchos: [1.2, 2.6, 2.6, 1, 0.8],
           filas: p.tableros.flatMap((x) => (x.filas.length

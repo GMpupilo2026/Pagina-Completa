@@ -159,14 +159,16 @@
       el("h3", { id: "pi-premios-titulo", class: "font-serif text-lg font-bold mb-1", texto: tx("premiosTitulo") }),
       el("p", { class: C.nota + " mb-2", texto: tx("premiosAyuda") }));
     caja.append(sec);
+    const filas = k ? V.aplicarDesempate(v, E.clasificacion(hasta(k), v.desempates)) : [];
+    pintarDinero(sec, v, k, filas);
+    const moneda = (PareoPremios.normalizarDinero(v.premiosDinero) || { moneda: "₡" }).moneda;
     if (lista.length) {
-      const filas = k ? V.aplicarDesempate(v, E.clasificacion(hasta(k), v.desempates)) : [];
       const reparto = PareoPremios.asignar(Object.assign({}, v, { premiosEspeciales: lista }), filas, jugador);
       if (k && k < V.totalRondas(v)) sec.append(el("p", { class: "text-sm font-semibold mb-2", texto: tx("premiosProvisional", { r: k, t: V.totalRondas(v) }) }));
       const ul = el("ul", { id: "pi-premios-lista", class: "space-y-2" });
       reparto.especiales.forEach((x, i) => {
         const ganan = !k ? tx("premiosSinRondas")
-          : x.ganadores.length ? x.ganadores.map((g) => (x.premio.cuantos > 1 ? g.lugar + ". " : "") + nombreDe(g.id) + " (" + tx("puesto").toLowerCase() + " " + g.puesto + ", " + puntosTexto(g.puntos) + " " + tx("pts").toLowerCase() + ")").join(" · ")
+          : x.ganadores.length ? x.ganadores.map((g) => (x.premio.cuantos > 1 ? g.lugar + ". " : "") + nombreDe(g.id) + " (" + tx("puesto").toLowerCase() + " " + g.puesto + ", " + puntosTexto(g.puntos) + " " + tx("pts").toLowerCase() + ")" + (g.monto ? " · " + PareoPremios.textoMonto(g.monto, moneda) : "")).join(" · ")
           : x.candidatos ? tx("premiosYaPremiados") : tx("premiosNadie");
         ul.append(el("li", { class: "pi-revisar flex flex-wrap items-start justify-between gap-2", "data-premio": String(i) },
           el("div", {},
@@ -188,6 +190,7 @@
     const cats = PareoPremios.categorias(v);
     const categoria = el("select", { id: "pi-premio-categoria", class: C.campoChico }, cats.map((c) => el("option", { value: c, texto: c })));
     const cuantos = el("select", { id: "pi-premio-cuantos", class: C.campoChico }, [1, 2, 3].map((n) => el("option", { value: String(n), texto: String(n) })));
+    const montosEsp = el("input", { id: "pi-premio-montos", type: "text", inputmode: "decimal", class: C.campoChico + " w-40", placeholder: "25000, 15000" });
     const campo = (id, texto, control) => el("label", { for: id, class: "flex flex-col text-sm" }, el("span", { class: "font-semibold", texto }), control);
     const cElo = el("div", { class: "flex flex-wrap gap-2" }, campo("pi-premio-desde", tx("premioDesde"), desde), campo("pi-premio-hasta", tx("premioHasta"), hastaElo));
     const cCat = cats.length ? campo("pi-premio-categoria", tx("premioTipoCategoria"), categoria) : el("p", { class: C.nota, texto: tx("premiosSinCategorias") });
@@ -195,7 +198,9 @@
     tipo.addEventListener("change", mostrar);
     const agregar = el("button", { type: "button", id: "pi-premio-agregar", class: C.botonSec }, tx("premiosAgregar"));
     agregar.addEventListener("click", () => {
-      const p = PareoPremios.normalizar({ tipo: tipo.value, desde: desde.value, hasta: hastaElo.value, valor: tipo.value === "categoria" && cats.length ? categoria.value : "", cuantos: cuantos.value });
+      const m = PareoPremios.leerMontos(montosEsp.value);
+      if (!m) { Avisos.avisar(tx("dineroMal"), { tipo: "error" }); montosEsp.focus(); return; }
+      const p = PareoPremios.normalizar({ tipo: tipo.value, desde: desde.value, hasta: hastaElo.value, valor: tipo.value === "categoria" && cats.length ? categoria.value : "", cuantos: cuantos.value, montos: m });
       if (!p) { Avisos.avisar(tx(tipo.value === "elo" ? "premiosEloMal" : "premiosCategoriaMal"), { tipo: "error" }); return; }
       v.premiosEspeciales = lista.concat([p]);
       guardar(); pintarClasificacion();
@@ -203,8 +208,51 @@
       const b = $("pi-premio-tipo"); if (b) b.focus();
     });
     sec.append(el("div", { class: "mt-3 flex flex-wrap items-end gap-3" },
-      campo("pi-premio-tipo", tx("premioTipo"), tipo), cElo, cCat, campo("pi-premio-cuantos", tx("premioCuantosCampo"), cuantos), agregar));
+      campo("pi-premio-tipo", tx("premioTipo"), tipo), cElo, cCat, campo("pi-premio-cuantos", tx("premioCuantosCampo"), cuantos), campo("pi-premio-montos", tx("dineroMontosEsp"), montosEsp), agregar));
     mostrar();
+  }
+
+  // Los premios en dinero de la clasificación general (PareoPremios.repartirDinero):
+  // los montos por puesto, la moneda y qué se hace con los empatados.
+  const MODO_TEXTO = { desempate: "dineroModoDesempate", iguales: "dineroModoIguales", hort: "dineroModoHort" };
+  function pintarDinero(sec, v, k, filas) {
+    const d = PareoPremios.normalizarDinero(v.premiosDinero) || { montos: [], moneda: "₡", modo: "desempate", hort: 50 };
+    const caja = el("div", { id: "pi-dinero", class: "mb-4 rounded-xl border border-brand-200 dark:border-brand-700 p-4" },
+      el("h4", { class: "font-semibold mb-1", texto: tx("dineroTitulo") }), el("p", { class: C.nota + " mb-2", texto: tx("dineroAyuda") }));
+    const campo = (id, texto, control) => el("label", { for: id, class: "flex flex-col text-sm" }, el("span", { class: "font-semibold", texto }), control);
+    const montos = el("input", { id: "pi-dinero-montos", type: "text", inputmode: "decimal", class: C.campoChico + " w-72", value: d.montos.join(", "), placeholder: "100000, 60000, 40000" });
+    const moneda = el("input", { id: "pi-dinero-moneda", type: "text", maxlength: "5", class: C.campoChico + " w-16", value: d.moneda });
+    const modo = el("select", { id: "pi-dinero-modo", class: C.campoChico }, PareoPremios.MODOS.map((m) => el("option", { value: m, texto: tx(MODO_TEXTO[m]) })));
+    modo.value = d.modo;
+    const hort = el("input", { id: "pi-dinero-hort", type: "number", min: "0", max: "100", step: "1", inputmode: "numeric", class: C.campoChico + " w-20", value: String(d.hort) });
+    const cHort = campo("pi-dinero-hort", tx("dineroHort"), hort);
+    const mostrar = () => { cHort.hidden = modo.value !== "hort"; };
+    modo.addEventListener("change", mostrar);
+    const guardarBtn = el("button", { type: "button", id: "pi-dinero-guardar", class: C.botonSec }, tx("dineroGuardar"));
+    guardarBtn.addEventListener("click", () => {
+      const lista = PareoPremios.leerMontos(montos.value);
+      if (!lista) { Avisos.avisar(tx("dineroMal"), { tipo: "error" }); montos.focus(); return; }
+      v.premiosDinero = lista.length ? PareoPremios.normalizarDinero({ montos: lista, moneda: moneda.value, modo: modo.value, hort: hort.value }) : null;
+      guardar(); pintarClasificacion();
+      Avisos.avisar(tx(lista.length ? "dineroGuardado" : "dineroQuitado"));
+      const b = $("pi-dinero-montos"); if (b) b.focus();
+    });
+    caja.append(el("div", { class: "flex flex-wrap items-end gap-3" },
+      campo("pi-dinero-montos", tx("dineroMontos"), montos), campo("pi-dinero-moneda", tx("dineroMoneda"), moneda),
+      campo("pi-dinero-modo", tx("dineroModo"), modo), cHort, guardarBtn));
+    mostrar();
+    const reparto = k && d.montos.length ? PareoPremios.repartirDinero(v, filas) : [];
+    if (reparto.length) {
+      caja.append(el("div", { class: "overflow-x-auto mt-3" }, el("table", { id: "pi-dinero-tabla", class: "pi-tabla" },
+        el("thead", {}, el("tr", {}, el("th", { class: "num", scope: "col", texto: tx("puesto") }), el("th", { scope: "col", texto: tx("nombre") }),
+          el("th", { class: "num", scope: "col", texto: tx("pts") }), el("th", { class: "num", scope: "col", texto: tx("dineroMonto") }))),
+        el("tbody", {}, reparto.map((x) => el("tr", { "data-id": x.id },
+          el("td", { class: "num", texto: x.puesto }), el("td", { class: "font-semibold", texto: nombreDe(x.id) }),
+          el("td", { class: "num", texto: puntosTexto(x.puntos) }), el("td", { class: "num", "data-monto": String(x.monto), texto: PareoPremios.textoMonto(x.monto, d.moneda) })))))));
+    }
+    const total = PareoPremios.totalDinero(v);
+    if (total) caja.append(el("p", { id: "pi-dinero-total", class: "text-sm font-semibold mt-2", texto: tx("dineroTotal", { m: PareoPremios.textoMonto(total, d.moneda) }) }));
+    sec.append(caja);
   }
 
   // El Elo que gana o pierde cada uno: solo en individual y si alguien tiene Elo.
