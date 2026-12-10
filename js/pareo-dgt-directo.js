@@ -38,6 +38,8 @@
     // Sin coincidir tanto tiempo, se buscan jugadas que el tablero no vio (un
     // corte de luz o de señal): una vez por cada cosa distinta que tenga encima.
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
+    // Tableros que dejan de contestar con menos de esto entre uno y otro: un corte de la cadena.
+    const CORTE_JUNTOS_MS = window.PAREO_DGT_CORTE_MS || 20000;
     let memoriaLeida = null;   // las partidas leídas de la memoria del tablero elegido: { dir, partidas }
 
     function leer() {
@@ -270,8 +272,9 @@
     async function leerUno(p, t, n) {
         alDia(t);
         const c = await p.cadena.cambios(t.dir);
-        if (c.error) { t.fallas += 1; pintarFila(t); return; }
+        if (c.error) { t.fallas += 1; if (t.fallas === 3) t.caidoDesde = Date.now(); pintarFila(t); return; }
         t.fallas = 0;
+        t.caidoDesde = null;
         registrar(t, c.eventos);
         if (c.eventos.some((e) => e.tipo === "pieza")) refrescarVista(t);
         if (identificar && c.eventos.some((e) => e.tipo === "pieza")) marcarFila(t);
@@ -546,12 +549,130 @@
     const lista = (xs) => xs.slice(0, 12).join(", ") + (xs.length > 12 ? " y " + (xs.length - 12) + " más" : "");
 
     // Lo que el árbitro tiene que mirar, de lo más urgente a lo menos.
+    // En orden de sala: por categoría (la de la lista de torneos), por mesa y,
+    // sin mesa, al final por número.
+    function porMesa(x, y) {
+        const orden = new Map((API() ? API().torneos() : []).map((c, i) => [c.tnr, i]));
+        const ax = asignacion(x.dir), ay = asignacion(y.dir);
+        const k = (a) => a ? [orden.has(a.tnr) ? orden.get(a.tnr) : 999, Number(a.mesa) || 0] : [1000, 0];
+        const [cx, mx] = k(ax), [cy, my] = k(ay);
+        return cx - cy || mx - my || x.dir - y.dir;
+    }
+    const caido = (t) => t.fallas >= 3 && !(t.juego && t.juego.partida.aMano());
+
+    // Varios tableros de un mismo puerto que dejan de contestar casi a la vez
+    // no son cada uno: es la cadena, cortada en un punto. Los de después del
+    // corte se quedan sin señal (o sin corriente). Se dice dónde, en orden de
+    // mesa: la cadena suele ir mesa tras mesa, y así la arma «Recorrer la sala».
+    function cortes() {
+        const out = [];
+        const porPuerto = new Map();
+        for (const t of tableros.values()) if (t.puerto) porPuerto.set(t.puerto, (porPuerto.get(t.puerto) || []).concat([t]));
+        for (const [p, ts] of porPuerto) {
+            const caidos = ts.filter(caido);
+            if (caidos.length < 2) continue;
+            const dirs = caidos.map((t) => t.dir);
+            const nombre = p.nombre || "el puerto";
+            if (caidos.length === ts.length) {
+                out.push({ dirs, aviso: { clave: "corte-todo-" + nombre + "-" + dirs.join(","), tipo: "error",
+                    texto: "Ningún tablero de " + nombre + " contesta (" + caidos.length + "). Revisa el cable USB y el adaptador, que la cadena tenga corriente y, si todo está bien, el primer tablero de la cadena." } });
+                continue;
+            }
+            const horas = caidos.map((t) => t.caidoDesde || 0);
+            if (Math.max(...horas) - Math.min(...horas) > CORTE_JUNTOS_MS) continue;   // cayeron cada uno por su lado
+            const orden = ts.slice().sort(porMesa);
+            const marca = orden.map(caido);
+            const desde = marca.indexOf(true), hasta = marca.lastIndexOf(true);
+            if (!marca.slice(desde, hasta + 1).every(Boolean)) continue;            // salteados: no es un tramo
+            const de = (t) => "el tablero " + t.dir + " (" + dondeEsta(t) + ")";
+            const antes = orden[desde - 1], despues = orden[hasta + 1];
+            out.push({ dirs, aviso: { clave: "corte-" + nombre + "-" + dirs.join(","), tipo: "error",
+                texto: caidos.length + " tableros de " + nombre + " dejaron de contestar a la vez, desde " + de(orden[desde]) + " hasta " + de(orden[hasta]) + ": se cortó la cadena. " +
+                    (!despues
+                        ? "Si la cadena va en orden de mesa, el corte está entre " + de(antes) + ", que contesta, y " + de(orden[desde]) + ": revisa el cable entre esos dos y ese tablero."
+                        : "Revisa los cables de ese tramo: " + de(despues) + " sigue contestando" + (antes ? ", igual que " + de(antes) : "") + ", así que la cadena no va en orden de mesa o esos tableros están en una rama aparte.") } });
+        }
+        return out;
+    }
+
+    // «¿Está todo listo?»: antes de la ronda, cada mesa con tablero. El ritmo
+    // no se sabe (chess-results no lo dice): se compara con el tiempo que más
+    // se repite en los relojes de la misma categoría, y ese tiempo se escribe
+    // para que quien revisa vea si es el del torneo.
+    function masRepetido(xs) {
+        const n = new Map();
+        for (const x of xs) n.set(x, (n.get(x) || 0) + 1);
+        const orden = [...n.entries()].sort((a, b) => b[1] - a[1]);
+        return { valor: orden.length && (orden.length === 1 || orden[0][1] > orden[1][1]) ? orden[0][0] : null, cuentas: orden };
+    }
+    const tiempoDe = (t) => { const rl = t.juego && t.juego.partida.ultimoReloj(); return rl && !rl.sinReloj && t.fallas < 3 ? Math.max(rl.izquierda.segundos, rl.derecha.segundos) : null; };
+    function problemasDe(t, ritmo) {
+        if (t.fallas >= 3) return ["no contesta"];
+        const p = t.juego && t.juego.partida;
+        if (!p) return ["todavía no se leyó"];
+        const out = [];
+        const n = p.jugadas().length, obj = rondaObjetivo(t);
+        if (n) out.push(t.juego.ronda && obj.ronda && t.juego.ronda !== obj.ronda
+            ? "todavía tiene la partida de la ronda " + t.juego.ronda + " (" + n + " jugada" + (n === 1 ? "" : "s") + ")"
+            : "ya tiene " + n + " jugada" + (n === 1 ? "" : "s") + ": ¿empezaron?");
+        else {
+            const d = p.rotado() === null ? null : p.diferencias() || [];
+            if (!d || d.length) out.push("las piezas no están en la posición inicial" + (d ? " (revisa " + lista(d.map((x) => x.casilla)) + ")" : ""));
+        }
+        const rl = p.ultimoReloj();
+        if (!rl || rl.sinReloj) out.push("no se lee el reloj: ¿está conectado y encendido?");
+        else {
+            const iz = rl.izquierda.segundos, de = rl.derecha.segundos;
+            if (rl.corriendo && !n) out.push("el reloj ya está corriendo");
+            if (!n && ritmo != null && Math.max(iz, de) !== ritmo) out.push("el reloj tiene " + reloj(Math.max(iz, de)) + " y las demás mesas, " + reloj(ritmo));
+            else if (!n && iz !== de) out.push("los dos lados del reloj no tienen el mismo tiempo (" + reloj(iz) + " y " + reloj(de) + ")");
+            if (rl.bateriaBaja) out.push("el reloj avisa batería baja");
+        }
+        if (p.aMano()) out.push("se está anotando a mano");
+        return out;
+    }
+    function revisarListo() {
+        const porCat = new Map();
+        for (const t of tableros.values()) { const a = asignacion(t.dir); if (a) porCat.set(a.tnr, (porCat.get(a.tnr) || []).concat([t])); }
+        const resumen = [], filas = [];
+        let listas = 0, total = 0;
+        for (const c of (API() ? API().torneos() : []).filter((x) => porCat.has(x.tnr))) {
+            const ts = porCat.get(c.tnr).sort(porMesa);
+            const m = masRepetido(ts.filter((t) => !(t.juego && t.juego.partida.jugadas().length)).map(tiempoDe).filter((x) => x != null));
+            let bien = 0;
+            for (const t of ts) {
+                const ps = problemasDe(t, m.valor);
+                if (ps.length) filas.push("Mesa " + asignacion(t.dir).mesa + " de " + c.nombre + " (tablero " + t.dir + (notaDe(t) ? ", " + notaDe(t) : "") + "): " + ps.join("; ") + ".");
+                else bien += 1;
+            }
+            listas += bien; total += ts.length;
+            resumen.push(c.nombre + ": " + bien + " de " + ts.length + " lista" + (ts.length === 1 ? "" : "s") +
+                (m.valor != null ? ", relojes en " + reloj(m.valor) : m.cuentas.length ? ", los relojes no coinciden (" + m.cuentas.map(([v, k]) => reloj(v) + " en " + k).join(", ") + ")" : ""));
+            // Las mesas de la ronda que no tienen tablero.
+            const r = API().ronda(c.tnr);
+            const con = new Set(ts.map((t) => asignacion(t.dir).mesa));
+            const faltan = r ? PareoDGT.partidas(r.pareo, { mesas: r.mesas }).map((x) => x.mesa).filter((x) => !con.has(x)) : [];
+            if (faltan.length) resumen[resumen.length - 1] += "; sin tablero: " + (faltan.length === 1 ? "la mesa " : "las mesas ") + lista(faltan);
+        }
+        const hora = window.HoraCR ? HoraCR.hora(new Date(), { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+        $("directo-listo").hidden = false;
+        $("directo-listo-resumen").textContent = !total ? "Ningún tablero tiene categoría y mesa: asígnalas primero." :
+            (listas === total ? "Todo listo: " : "Listas " + listas + " de " + total + ". ") + resumen.join(". ") + "." + (hora ? " Revisado a las " + hora + "." : "");
+        const ul = $("directo-listo-lista");
+        ul.textContent = "";
+        for (const f of filas) { const li = document.createElement("li"); li.textContent = f; ul.append(li); }
+        $("t-directo-listo").focus();
+        API() && API().anotar("¿Está todo listo? " + $("directo-listo-resumen").textContent);
+    }
+
     function alertas() {
         const out = [];
         const orden = [...tableros.values()].sort((a, b) => a.dir - b.dir);
+        const enCorte = new Set();
+        for (const c of cortes()) { out.push(c.aviso); c.dirs.forEach((d) => enCorte.add(d)); }
         for (const t of orden) {
             // Anotando a mano (el tablero se dañó), que no conteste ya se sabe.
-            if (t.fallas >= 3 && !(t.juego && t.juego.partida.aMano())) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
+            if (caido(t) && !enCorte.has(t.dir)) out.push({ clave: "sin-respuesta-" + t.dir, tipo: "error", texto: "Tablero " + t.dir + " (" + dondeEsta(t) + "): no contesta. ¿Se soltó el cable o se apagó?" });
             const p = t.juego && t.juego.partida;
             if (!p) continue;
             const desde = p.trabadaDesde();
@@ -1656,6 +1777,7 @@
         $("directo-amano-quitar").addEventListener("click", quitarAMano);
         $("directo-detalle-nota").addEventListener("change", guardarNota);
         $("directo-memoria-leer").addEventListener("click", leerMemoria);
+        $("btn-directo-listo").addEventListener("click", revisarListo);
         $("directo-memoria-bajar").addEventListener("click", bajarMemoria);
         $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
