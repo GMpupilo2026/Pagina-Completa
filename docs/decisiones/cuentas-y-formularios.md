@@ -3523,6 +3523,38 @@ un Drive, ordenado por torneo y, si es una delegación, en su carpeta:
 
 Pedido del dueño: al inscribirse, un correo de confirmación.
 
+**Desde el 10/12/2026 ningún correo del Metropolitano sale solo.** Pedido del
+dueño: «bloquea a todos los correos, dame un botón de enviar correo y yo decido
+cuándo y a quién». Pasó con la delegación del CCDR Escazú: alguien marcó el
+pago como verificado sin tenerlo y el aviso del pago salió solo, y a veces
+conviene activar algo en el sistema (aceptar con un pendiente, una inscripción
+hecha a mano) sin que la persona se entere todavía.
+
+- `interno.metropolitano_correo_tocar()` mira primero el interruptor
+  `interno.metropolitano_correo_ajuste.automatico`, **apagado**: ni el trigger
+  de cada inscripción o pago ni el reloj de 10 minutos llaman a la función
+  (migración `20261210160000_metropolitano_correos_a_mano.sql`). Con él apagado
+  tampoco salen los avisos de pago, los enlaces pedidos con el código y el
+  correo, los recordatorios de lo pendiente, el correo del día antes, la
+  encuesta ni el aviso de la licencia. Volver a encenderlo es un `update` de esa
+  fila.
+- Los correos se mandan con **«✉️ Enviar correo»** en la ficha de cada
+  inscripción de la lista de inscritos (la acción `mandar` de
+  `metropolitano-correo`, con la sesión de quien administra): se elige cuál
+  (confirmación, pago verificado o rechazado, lo que falta, la licencia de la
+  FCA o el enlace para corregir) y a quién: solo quien mandó la inscripción,
+  además los integrantes con correo propio (solo la confirmación) o **una vista
+  previa a otro correo**, que lleva «[Vista previa]» en el asunto y no anota
+  nada. Lo que sale de verdad se anota igual que antes (`confirmacion_en`,
+  `pago_aviso_*`, `pendientes_aviso_en`, `enlace_enviado_en`).
+- Aceptar con algo pendiente ya no manda el aviso de lo que falta, y los
+  textos de la página («Guardado…», tesorería, la confirmación del formulario y
+  el pedido del enlace) ya no prometen que el correo «llega en un momento».
+- La lista suma dos cifras: «Sin el correo de confirmación» y «Pidieron su
+  enlace» (lo pidieron con el código y el correo y todavía no se les mandó).
+- `verificar-metropolitano.js` prueba el botón y que aceptar con un pendiente
+  no llama a la función.
+
 - **Quién lo recibe**: el correo del envío (la persona sola, o quien inscribe
   la delegación) recibe uno con todas las personas, el código MET-… de cada
   una y el total; cada integrante que dejó un correo suyo, distinto, recibe el

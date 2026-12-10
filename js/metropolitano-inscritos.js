@@ -146,7 +146,9 @@
       { k: "Piden alimentación", f: (x) => x.comidas.length > 0, det: (x) => x.comidas.join(", ") + (x.dieta ? " · dieta: " + x.dieta : "") },
       { k: "Aún no saben si comerán", f: (x) => x.alimentacion === "tal_vez" },
       { k: "Con parqueo", f: (x) => x.parqueo, det: (x) => "Placa " + x.placa + (x.placa2 ? " o " + x.placa2 : "") + " · " + diasParqueo(x) },
-      { k: "Correos que no salieron", f: (x) => !x.confirmacion_en && !!x.confirmacion_error, det: (x) => x.confirmacion_error },
+      { k: "Sin el correo de confirmación", f: (x) => !x.confirmacion_en, det: (x) => x.confirmacion_error || "Se manda con «✉️ Enviar correo»" },
+      // Pidieron su enlace con el código y el correo: desde el 10/12/2026 se manda a mano («El enlace para corregir»).
+      { k: "Pidieron su enlace", f: (x) => !!x.enlace_pedido_en && (!x.enlace_enviado_en || x.enlace_pedido_en > x.enlace_enviado_en), det: (x) => "Lo pidió " + window.HoraCR.fechaHora(x.enlace_pedido_en) },
       { k: "De otro país", f: (x) => !esCR(x), det: (x) => x.pais_residencia },
       { k: "Menores de edad", f: (x) => R.edad(x.nacimiento, R.INICIO) < 18, det: (x) => R.edad(x.nacimiento, R.INICIO) + " años" },
     ];
@@ -533,34 +535,60 @@
       });
       cajas.Contacto.append(pw);
     }
-    // Reenviar el correo de confirmación (a la persona, o a toda su delegación), junto a cómo va ese correo.
+    // Desde el 10/12/2026 no sale ningún correo solo: quien administra elige cuál, cuándo y a quién.
     const re = document.createElement("button"); re.type = "button";
-    re.className = "text-xs underline mt-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded";
-    re.textContent = "✉ Reenviar el correo de confirmación" + (x.grupo ? " (a la delegación)" : "");
-    re.addEventListener("click", () => reenviarCorreo(x, re));
+    re.className = "metro-boton mt-2 block";
+    re.textContent = "✉️ Enviar correo" + (x.grupo ? " (a la delegación)" : "");
+    re.addEventListener("click", () => enviarCorreo(x, re));
     cajas["Trámites"].append(re);
     return d;
   }
 
-  // El correo de confirmación: lo manda la base sola (metropolitano-correo).
+  // El correo de confirmación: desde el 10/12/2026 sale solo con «✉️ Enviar correo».
   function estadoCorreo(x) {
     if (x.confirmacion_en) return "Enviado el " + window.HoraCR.fechaHora(x.confirmacion_en) + (x.confirmacion_error ? " · " + x.confirmacion_error : "");
-    if (x.confirmacion_error) return "No salió (" + (x.confirmacion_intentos || 0) + " de 3 intentos): " + x.confirmacion_error;
-    return "Por mandar (sale solo en un momento)";
+    if (x.confirmacion_error) return "Sin mandar · " + x.confirmacion_error;
+    return "Sin mandar (se manda con «✉️ Enviar correo»)";
   }
-  async function reenviarCorreo(x, boton) {
-    if (!(await window.Avisos.confirmar("Se vuelve a mandar el correo de confirmación" + (x.grupo ? " a la delegación entera (al delegado y a cada integrante con su correo)" : " a " + x.correo) + ".", { titulo: "¿Reenviar el correo?", aceptar: "Reenviar el correo" }))) return;
+  // «✉️ Enviar correo» (pedido del dueño, 10/12/2026): la base ya no manda nada sola.
+  // Se elige qué correo y a quién; «Una vista previa» lo manda a otra dirección
+  // (la propia) sin anotar nada, para leerlo antes de mandarlo de verdad.
+  const TIPOS_CORREO = [
+    ["confirmacion", "Confirmación de la inscripción (el resumen)"],
+    ["pago", "El pago: verificado o rechazado"],
+    ["pendientes", "Lo que le falta (aceptada con pendientes)"],
+    ["licencia", "La licencia de la FCA que falta pagar"],
+    ["enlace", "El enlace para corregir la inscripción"],
+  ];
+  async function enviarCorreo(x, boton) {
+    const delEnvio = x.grupo ? filas.filter((y) => y.grupo === x.grupo && y.estado === "activa") : [x];
+    const principal = delEnvio.find((y) => y.es_delegado) || delEnvio.slice().sort((a, b) => a.numero - b.numero)[0] || x;
+    const propios = delEnvio.filter((y) => y !== principal && y.correo && String(y.correo).toLowerCase() !== String(principal.correo || "").toLowerCase()).length;
+    const opcionesA = [["envio", "Solo a " + (principal.correo || "quien mandó la inscripción") + (x.grupo ? " (" + (principal.es_delegado ? "delegado" : "quien la mandó") + ")" : "")]];
+    if (propios) opcionesA.push(["todos", "Además a " + (propios === 1 ? "1 integrante" : propios + " integrantes") + " con correo propio (solo en la confirmación)"]);
+    opcionesA.push(["otro", "Una vista previa a otro correo (no le llega a nadie más)"]);
+    const r = await window.Avisos.formulario({
+      titulo: "Enviar correo · " + (x.grupo && x.delegacion ? "delegación " + x.delegacion : codigo(x)),
+      texto: "No sale ningún correo solo: este se manda ahora, una vez, a quien elijas.",
+      campos: [
+        { nombre: "tipo", etiqueta: "Qué correo", tipo: "select", opciones: TIPOS_CORREO, valor: x.confirmacion_en ? "pago" : "confirmacion" },
+        { nombre: "a", etiqueta: "A quién", tipo: "select", opciones: opcionesA, valor: "envio" },
+        { nombre: "otro", etiqueta: "Correo de la vista previa (solo con «Una vista previa»)", tipo: "text", inputmode: "email", max: 120 },
+      ],
+      aceptar: "Enviar el correo",
+    });
+    if (!r) return;
     boton.disabled = true;
     try {
-      const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "reenviar", id: x.id } });
+      const { data, error } = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "mandar", id: x.id, tipo: r.tipo, a: r.a, otro: r.otro || "" } });
       if (error || !data || !data.ok) {
         let motivo = data && data.error;
         try { if (!motivo && error && error.context) motivo = (await error.context.json()).error; } catch (e) { /* sin detalle */ }
-        window.Avisos.avisar("No se pudo reenviar: " + (motivo || (error && error.message) || "error desconocido"), { tipo: "error" });
+        window.Avisos.avisar("No se mandó: " + (motivo || (error && error.message) || "error desconocido"), { tipo: "error" });
         return;
       }
-      window.Avisos.avisar("Listo: se reenvió a " + data.para.join(", ") + ".");
-      await cargar();
+      window.Avisos.avisar((data.prueba ? "Vista previa enviada a " : "Listo: le llegó a ") + data.para.join(", ") + ".");
+      if (!data.prueba) await cargar();
     } finally { boton.disabled = false; }
   }
 
@@ -720,18 +748,12 @@
       const r = await window.sb.rpc("metropolitano_aceptar", { p_id: x.id, p_aceptada: ac.aceptada, p_pendientes: ac.pendientes });
       if (r.error) { window.Avisos.avisar("Se guardó el pago, pero no la aceptación: " + r.error.message, { tipo: "error" }); return; }
       Object.assign(x, r.data);
-      // Aceptada con algo pendiente: se le avisa qué falta, con el enlace para completarlo (pedido del dueño, 28/11/2026).
-      if (x.aceptada && pendientesDe(x).length) {
-        const env = await window.sb.functions.invoke("metropolitano-correo", { body: { accion: "pendientes", id: x.id } });
-        const err = env.error || (env.data && env.data.ok === false);
-        x._avisoPendientes = err ? " El aviso de lo pendiente no salió: " + ((env.data && env.data.error) || (env.error && env.error.message) || "inténtalo otra vez") + "."
-          : " Le llegó a " + env.data.para + " el aviso de lo que falta.";
-      }
+      // Aceptada con algo pendiente: el aviso de lo que falta ya no sale solo (10/12/2026):
+      // se manda con «✉️ Enviar correo» → «Lo que le falta», cuando quien administra decida.
     }
-    const aviso = pago !== "por_revisar" && pago !== "no_aplica" && x.estado === "activa" ? " Le llega un correo a quien mandó la inscripción." : "";
+    const aviso = x.estado === "activa" ? " No se mandó ningún correo: si quieres avisarle, usa «✉️ Enviar correo»." : "";
     window.Avisos.avisar("Guardado: " + codigo(x) + ", pago " + PAGO[x.pago_estado].texto.toLowerCase() + (x.estado === "anulada" ? ", anulada" : "")
-      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso + (x._avisoPendientes || ""));
-    delete x._avisoPendientes;
+      + (x.aceptada ? ", aceptada" + (pendientesDe(x).length ? " con pendiente: " + textoPendientes(x) : "") : "") + (x.grupo ? " (para toda la delegación)" : "") + "." + aviso);
     // En una delegación cambió el pago de todos: se vuelve a leer.
     if (x.grupo) await cargar(); else pintar();
   }

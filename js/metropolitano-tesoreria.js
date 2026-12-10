@@ -404,7 +404,7 @@
       if (error) { window.Avisos.avisar("No se pudo cambiar el estado: " + error.message, { tipo: "error" }); return; }
       (data || []).forEach((d) => { const x = filas.find((y) => y.id === d.id); if (x) Object.assign(x, d); });
       window.Avisos.avisar("Pago " + PAGO[sel.value].texto.toLowerCase() + ": " + v.personas.map(codigo).join(", ") + "."
-        + (sel.value !== "por_revisar" && sel.value !== v.estado ? " Le llega un correo a quien mandó la inscripción." : ""));
+        + (sel.value !== "por_revisar" && sel.value !== v.estado ? " No se mandó ningún correo: el aviso lo manda administración desde la lista de inscritos." : ""));
       pintar();
     });
     caja.append(lab, motivo, b);

@@ -16,6 +16,13 @@
 // - Quien administra, con su sesión (aal2 e is_admin), para «reenviar» el
 //   correo de una inscripción (y de su delegación) desde la lista de inscritos.
 //
+// DESDE EL 10/12/2026, NADA SALE SOLO
+// La base solo llama si el interruptor interno.metropolitano_correo_ajuste está
+// encendido, y está apagado (pedido del dueño: a veces se activa algo en el
+// sistema sin que la persona deba enterarse todavía). Los correos los manda
+// quien administra con «mandar» (qué correo, a quién o una vista previa a otra
+// dirección) desde «✉️ Enviar correo» de la lista de inscritos.
+//
 // LO PENDIENTE
 // Una inscripción activa sin `confirmacion_en`, con menos de 3 intentos. Antes
 // de mandar, la función la «toma» (confirmacion_tomado, en un solo update): si
@@ -240,6 +247,64 @@ Deno.serve(async (req) => {
       // Desde este aviso se cuentan los 3 días del recordatorio (metropolitano_pendientes_tomar).
       await admin.from("metropolitano_inscripciones").update({ pendientes_aviso_en: new Date().toISOString(), pendientes_recordatorios: 0 }).eq("id", c.ids[0]);
       return json({ ok: true, para: c.para });
+    }
+    // Mandar un correo a mano (desde el 10/12/2026, pedido del dueño): la base ya no manda
+    // nada sola (interno.metropolitano_correo_ajuste) y quien administra decide qué correo,
+    // cuándo y a quién, con «✉️ Enviar correo» de la lista de inscritos. `a`: «envio» (solo
+    // quien mandó la inscripción), «todos» (además cada integrante con su correo propio, solo
+    // en la confirmación) u «otro» (una vista previa a otra dirección: no se anota nada).
+    if (accion === "mandar") {
+      const idm = String(body.id ?? "");
+      const tipo = String(body.tipo ?? "");
+      const a = String(body.a ?? "envio");
+      const otro = String(body.otro ?? "").trim().toLowerCase();
+      if (!/^[0-9a-f-]{36}$/.test(idm)) return json({ error: "Falta la inscripción." }, 400);
+      if (!["envio", "todos", "otro"].includes(a)) return json({ error: "¿A quién se manda?" }, 400);
+      if (a === "otro" && (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(otro) || otro.length > 120)) return json({ error: "Revisa el correo de la vista previa." }, 400);
+      const filasM = await conDelegado(admin, await filasDelEnvio(admin, idm));
+      if (!filasM.length) return json({ error: "Esa inscripción no existe." }, 404);
+      const token = await tokenDe(admin, filasM);
+      let correos: Correo[] = [];
+      let estadoPago: "verificado" | "rechazado" | null = null;
+      if (tipo === "confirmacion") correos = correosDeEnvio(filasM, token);
+      else if (tipo === "pago") {
+        const p = filasM.find((x) => x.pago_estado === "rechazado") || filasM.find((x) => x.pago_estado === "verificado");
+        if (!p || filasM.some((x) => x.pago_estado === "por_revisar")) return json({ ok: false, error: "El pago está por revisar: el correo del pago solo se manda verificado o rechazado." }, 400);
+        estadoPago = p.pago_estado as "verificado" | "rechazado";
+        const nota = estadoPago === "rechazado" ? ((p as Fila & { nota_organizacion?: string | null }).nota_organizacion ?? null) : null;
+        const c = correoPago(filasM, estadoPago, nota, token);
+        if (c) correos = [c];
+      } else if (tipo === "pendientes") { const c = correoPendientes(filasM, token); if (c) correos = [c]; }
+      else if (tipo === "enlace") { const c = token ? correoEnlace(filasM, token) : null; if (c) correos = [c]; }
+      else if (tipo === "licencia") {
+        const c = correoLicencia(filasM.map((x) => ({ ...x, licencia_avisar: Number(x.licencia_crc) > 0 })), token);
+        if (c) correos = [c];
+      } else return json({ error: "¿Qué correo se manda?" }, 400);
+      if (!correos.length) return json({ ok: false, error: "Ese correo no aplica a esta inscripción (no hay nada que avisar) o el envío no tiene un correo válido." }, 400);
+      if (a !== "todos") correos = correos.slice(0, 1);
+      if (a === "otro") {
+        const c = correos[0];
+        const problema = await mandar(apiKey, { ...c, para: otro, asunto: "[Vista previa] " + c.asunto });
+        if (problema) return json({ ok: false, error: problema }, 502);
+        return json({ ok: true, para: [otro], prueba: true });
+      }
+      const para: string[] = [];
+      for (let i = 0; i < correos.length; i++) {
+        const c = correos[i];
+        const problema = await mandar(apiKey, c);
+        if (problema && i === 0) return json({ ok: false, error: problema }, 502);
+        if (problema) continue;
+        para.push(c.para);
+      }
+      // Se anota lo que salió, para que la lista diga qué recibió cada envío.
+      const ahora = new Date().toISOString();
+      const ids = filasM.map((x) => x.id);
+      if (tipo === "confirmacion") await admin.from("metropolitano_inscripciones").update({ confirmacion_en: ahora, confirmacion_error: null }).in("id", ids);
+      if (tipo === "pago") await admin.from("metropolitano_inscripciones").update({ pago_aviso_estado: estadoPago, pago_aviso_en: ahora, pago_aviso_error: null }).in("id", correos[0].ids);
+      if (tipo === "pendientes") await admin.from("metropolitano_inscripciones").update({ pendientes_aviso_en: ahora, pendientes_recordatorios: 0 }).eq("id", correos[0].ids[0]);
+      if (tipo === "enlace") await admin.from("metropolitano_inscripciones").update({ enlace_enviado_en: ahora, enlace_error: null }).eq("id", correos[0].ids[0]);
+      if (tipo === "licencia") await admin.from("metropolitano_inscripciones").update({ licencia_avisar: false }).in("id", ids);
+      return json({ ok: true, para });
     }
     if (accion !== "reenviar") return json({ error: "Acción desconocida." }, 400);
     const id = String(body.id ?? "");
