@@ -41,6 +41,9 @@
  *     adultos de otra inscripción (queda sin lugar); avisa a quién le falta el
  *     sexo; «Aplicar» pregunta y manda todo en una sola llamada
  *     (metropolitano_albergue_asignar_varios); «Descartar» la quita;
+ *   - la propuesta con baños compartidos (el `bano` de cada habitación, que
+ *     también dibuja las rayas del mapa): no pone hombres en una y mujeres en
+ *     la otra, y para habitación propia prefiere la de al lado vacía;
  *   - lo escrito por la gente va como texto; en el celular, sin barra de lado.
  *
  * Ver «El albergue, habitación por habitación» en docs/decisiones/cuentas-y-formularios.md.
@@ -60,7 +63,12 @@ const GRANDES = [401, 408, 409, 420, 421, 428], KING = [309, 310, 321, 322];
 const CUARTOS = [];
 for (let n = 301; n <= 330; n++) CUARTOS.push({ numero: String(n), piso: 3, orden: n - 300, capacidad: n <= 308 ? 4 : 2, camas: n <= 308 ? "4 individuales" : KING.includes(n) ? "1 king" : "2 matrimoniales", area: n <= 308 ? "20-22" : KING.includes(n) ? "50" : "25", se_presta: n !== 312 && n !== 313 });
 for (let n = 401; n <= 428; n++) CUARTOS.push({ numero: String(n), piso: 4, orden: n - 400, capacidad: GRANDES.includes(n) ? 12 : 6, camas: GRANDES.includes(n) ? "12 individuales" : "6 individuales", area: GRANDES.includes(n) ? "44-52" : "24", se_presta: true });
-CUARTOS.forEach((c) => { c.tipo = "habitacion"; c.nombre = null; });
+CUARTOS.forEach((c) => { c.tipo = "habitacion"; c.nombre = null; c.bano = null; });
+// Los pares que comparten baño, como en la migración 20261210054227_metropolitano_albergue_banos.
+["301", "303", "305", "307", "402", "404", "406", "410", "412", "414", "416", "418", "422", "424", "426"].forEach((a) => {
+  const b = String(Number(a) + 1);
+  CUARTOS.filter((c) => c.numero === a || c.numero === b).forEach((c) => { c.bano = a + "-" + b; });
+});
 // Un espacio con colchonetas fuera de las habitaciones.
 CUARTOS.push({ numero: "C1", piso: null, orden: 1, capacidad: 3, camas: "colchonetas", area: null, se_presta: true, tipo: "colchonetas", nombre: "Salón de <i>prensa</i>" });
 
@@ -173,6 +181,15 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     const caja = await p.locator("#cuarto").textContent();
     cierto("la habitación abierta dice quién está y su estado", /Beto Rojas/.test(caja) && /Caro Vega/.test(caja) && /✓ Confirmada/.test(caja) && /Sin confirmar/.test(caja) && /menor de edad \(15\)/.test(caja) && /pago por revisar/.test(caja), caja.slice(0, 400));
     igual("la 315 llena el 27: a nadie por asignar se le ofrece", await p.locator("#cuarto-agregar option").allTextContents(), ["Nadie por asignar cabe aquí"]);
+    // Las fotos de su tipo (2 matrimoniales y el baño propio), cerradas hasta que se abren.
+    igual("las fotos del tipo, cerradas y diciendo cuántas", [await p.locator("#cuarto-fotos").evaluate((d) => d.open), (await p.textContent("#cuarto-fotos summary")).trim()], [false, "Fotos de este tipo de habitación (3)"]);
+    await p.click("#cuarto-fotos summary");
+    const fotos315 = p.locator("#cuarto-fotos img");
+    igual("las de la 315: las dos de matrimoniales y el baño con tina", await fotos315.evaluateAll((xs) => xs.map((x) => x.getAttribute("src"))),
+      ["img/albergue/matrimoniales-1.jpg", "img/albergue/matrimoniales-2.jpg", "img/albergue/bano-propio-1.jpg"]);
+    await p.waitForFunction(() => [...document.querySelectorAll("#cuarto-fotos img")].every((i) => i.complete), null, { timeout: 8000 }).catch(() => {});
+    cierto("las fotos cargan de verdad y dicen qué muestran", await fotos315.evaluateAll((xs) => xs.every((x) => x.naturalWidth > 300 && x.alt.length > 10)));
+    cierto("aclara que son de referencia, no de esa habitación", /no necesariamente de la 315/.test(await p.textContent("#cuarto-fotos")));
 
     // Abrir la 301 con un clic y asignar a Dani.
     await p.locator('[data-cuarto="301"] text').first().click();
@@ -260,6 +277,9 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.click('[data-noche="2026-12-27"]');
     await p.locator('[data-cuarto="402"] text').first().click();
     await p.locator("#cuarto-camas").waitFor({ timeout: 5000 });
+    cierto("la 402 (camarotes) trae las de camarotes y los baños con cubículos, y dice que falta saber cuál es cuál",
+      /\(6\)/.test(await p.textContent("#cuarto-fotos summary")) && /no se sabe cuáles son de 4, de 6 o de 12/.test(await p.textContent("#cuarto-fotos"))
+      && (await p.locator('#cuarto-fotos img[src="img/albergue/bano-cubiculos-1.jpg"]').count()) === 1);
     cierto("la 402 dice cuántas camas de cada lado hay ocupadas esa noche", /abajo 1 de 3 · arriba 1 de 3 · 1 sin cama decidida/.test(await p.locator("#cuarto-camas").textContent()),
       await p.locator("#cuarto-camas").textContent());
     const filaIvo = p.locator('#cuarto li[data-persona="i10:0"]');
@@ -353,7 +373,8 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     cierto("«Descartar» la quita", !(await p.locator("#propuesta").isVisible()));
 
     // Ya sin habitaciones vacías: comparten, con equidad, y el menor no va con adultos ajenos.
-    const DOS = CUARTOS.map((c) => Object.assign({}, c, { se_presta: c.numero === "301" || c.numero === "302" }));
+    // La 301 y la 303 (no comparten baño).
+    const DOS = CUARTOS.map((c) => Object.assign({}, c, { se_presta: c.numero === "301" || c.numero === "303" }));
     datos = { cuartos: DOS, sueltas: [], personas: [].concat(
       g("a", 201, { sexo: "f", preferencia: "individual" }, [{ parentesco: "madre" }]),
       g("b", 202, { sexo: "f", preferencia: "compartida" }, [{ parentesco: "Hermana" }]),
@@ -364,7 +385,7 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.click("#proponer");
     await p.locator("#propuesta-lista").waitFor({ timeout: 5000 });
     cierto("quien pidió «individual» tiene su habitación (la 301)", /Titular a · MET-0201.*Habitación propia/.test(await enProp("301")), await enProp("301"));
-    cierto("los dos hombres, la otra (la 302)", /Titular c/.test(await enProp("302")) && !/Titular b/.test(await enProp("302")), await enProp("302"));
+    cierto("los dos hombres, la otra (la 303)", /Titular c/.test(await enProp("303")) && !/Titular b/.test(await enProp("303")), await enProp("303"));
     cierto("las dos mujeres de «compartida» comparten con las otras dos (misma composición y delegación)", /Titular b.*Comparte con MET-0201 \(mujeres, misma composición, misma delegación\)/.test(await enProp("301")), await enProp("301"));
     cierto("el menor que viene solo no va con adultos de otra inscripción: sin lugar", /Titular d · MET-0204 · menor de edad/.test(await p.locator("#propuesta-sin-lugar").textContent()));
     llamadas.length = 0;
@@ -375,10 +396,33 @@ const SUELTAS = [{ inscripcion: "i9", persona: 0, cuarto: "401", codigo: "MET-00
     await p.waitForFunction(() => /Se asignaron 6 personas con la propuesta/.test(document.getElementById("estado").textContent));
     igual("«Aplicar» manda todo en una sola llamada", llamadas, [["varios", { p_lista: [
       { inscripcion: "a", persona: 0, cuarto: "301" }, { inscripcion: "a", persona: 1, cuarto: "301" },
-      { inscripcion: "c", persona: 0, cuarto: "302" }, { inscripcion: "c", persona: 1, cuarto: "302" },
+      { inscripcion: "c", persona: 0, cuarto: "303" }, { inscripcion: "c", persona: 1, cuarto: "303" },
       { inscripcion: "b", persona: 0, cuarto: "301" }, { inscripcion: "b", persona: 1, cuarto: "301" }] }]]);
     await p.locator("#propuesta").waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     cierto("aplicada, la propuesta se cierra", !(await p.locator("#propuesta").isVisible()));
+
+    // El baño compartido: la 301 y la 302 lo comparten; la 303 tiene el suyo con la 304, que no se presta.
+    const TRES = CUARTOS.map((c) => Object.assign({}, c, { se_presta: ["301", "302", "303"].includes(c.numero) }));
+    datos = { cuartos: TRES, sueltas: [], personas: [].concat(
+      g("a", 301, { sexo: "f", preferencia: "individual" }, [{ parentesco: "madre" }]),
+      g("c", 302, { sexo: "m" }, [{ parentesco: "Padre" }]),
+      g("e", 303, { sexo: "f" }, [{ parentesco: "Tía" }])) };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click("#proponer");
+    await p.locator("#propuesta-lista").waitFor({ timeout: 5000 });
+    cierto("las mujeres que pidieron «individual», en la 301", /Titular a/.test(await enProp("301")), await enProp("301"));
+    cierto("los hombres no van a la 302 (comparte baño con las mujeres de la 301): van a la 303", /Titular c/.test(await enProp("303")) && !/Titular c/.test(await enProp("302")), [await enProp("302"), await enProp("303")]);
+    cierto("las otras mujeres, a la 302, y dice con quién comparten el baño", /Titular e.*Habitación propia para su inscripción · baño compartido con la 301 \(MET-0301\)/.test(await enProp("302")), await enProp("302"));
+    await p.click("#propuesta-descartar");
+    // Solo la 301 y la 302: los hombres no tienen dónde (la única libre comparte baño con mujeres).
+    datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { se_presta: ["301", "302"].includes(c.numero) })), sueltas: [], personas: datos.personas.filter((x) => x.inscripcion !== "e") };
+    await p.reload();
+    await p.locator("[data-cuarto]").first().waitFor({ timeout: 8000 });
+    await p.click("#proponer");
+    await p.locator("#propuesta-lista").waitFor({ timeout: 5000 });
+    cierto("con solo la 301 y la 302, los hombres quedan sin lugar antes que compartir baño con mujeres", (await enProp("302")) === "" && /Titular c/.test(await p.locator("#propuesta-sin-lugar").textContent()), await enProp("302"));
+    await p.click("#propuesta-descartar");
 
     // Sin lugares suficientes: «Faltan lugares».
     datos = { cuartos: CUARTOS.map((c) => Object.assign({}, c, { capacidad: c.numero === "301" ? 2 : 0, se_presta: c.numero === "301" })), personas: PERSONAS.map((x) => Object.assign({}, x, { cuarto: null, confirmada_en: null })), sueltas: [] };

@@ -26,6 +26,9 @@
  *
  * En todo momento: un menor de edad nunca comparte con adultos de otra
  * inscripción (solo con otros menores del mismo sexo y la misma delegación);
+ * las habitaciones que comparten baño (las de 4 y las de 6, de a dos) solo
+ * juntan grupos que podrían compartir habitación, y para tener habitación
+ * propia se prefiere la que tiene vacía la del baño de al lado;
  * el cupo se cuenta noche por noche (dos personas que no coinciden ninguna
  * noche usan la misma cama); lo ya asignado no se toca, y una habitación
  * reservada (para la organización) no se usa.
@@ -159,6 +162,14 @@
       return g.todosMenores && v.todosMenores && g.categoria !== "mixto" && !!g.delegacion && g.delegacion === v.delegacion;
     }
     const vacia = (c, g) => vecinos(c, g).length === 0;
+    // Las habitaciones con las que comparte el baño (mismo `bano`), y quiénes duermen ahí con el grupo.
+    const deBano = (c) => (c.bano ? cuartos.filter((x) => x.numero !== c.numero && x.bano === c.bano) : []);
+    const vecinosDeBano = (c, g) => deBano(c).flatMap((x) => vecinos(x, g));
+    const banoOk = (c, g) => vecinosDeBano(c, g).every((v) => compatibles(g, v));
+    const conBano = (c, g) => {
+      const vs = vecinosDeBano(c, g);
+      return vs.length ? " · baño compartido con la " + deBano(c).map((x) => x.numero).join(", ") + " (" + [...new Set(vs.map((v) => v.codigo))].join(", ") + ")" : "";
+    };
 
     const propuesta = [];
     const sinLugar = [];
@@ -176,20 +187,20 @@
     // 0. Con quien de su inscripción ya tiene habitación.
     pendientes().forEach((g) => {
       const ya = personas.filter((p) => p.inscripcion === g.ins && p.cuarto && ocupa.has(p.cuarto)).map((p) => p.cuarto);
-      const c = cuartos.find((x) => ya.includes(x.numero) && cabeGrupo(x, g.miembros) && vecinos(x, g).every((v) => compatibles(g, v)));
+      const c = cuartos.find((x) => ya.includes(x.numero) && cabeGrupo(x, g.miembros) && vecinos(x, g).every((v) => compatibles(g, v)) && banoOk(x, g));
       if (c) poner(g, c, "Junto a quien de su inscripción ya está en " + (esZona(c) ? "«" + c.nombre + "»" : "la " + c.numero));
     });
 
     // 1. Titulados solos: una de 2 camas vacía para cada uno.
     pendientes().filter((g) => g.tituladoSolo).sort(porCodigo).forEach((g) => {
-      const c = habitaciones().find((x) => x.capacidad === 2 && !esKing(x) && vacia(x, g) && cabeGrupo(x, g.miembros));
+      const c = habitaciones().find((x) => x.capacidad === 2 && !esKing(x) && vacia(x, g) && banoOk(x, g) && cabeGrupo(x, g.miembros));
       if (c) poner(g, c, "Titulado (" + g.titulo + ") sin acompañantes: una habitación de 2 camas");
     });
 
     // 2. Las king, para las parejas (primero el titulado con su acompañante).
     pendientes().filter((g) => g.parejaTitulado || g.parejaDeclarada)
       .sort((a, b) => (b.parejaTitulado - a.parejaTitulado) || porCodigo(a, b)).forEach((g) => {
-        const c = habitaciones().find((x) => esKing(x) && vacia(x, g) && cabeGrupo(x, g.miembros));
+        const c = habitaciones().find((x) => esKing(x) && vacia(x, g) && banoOk(x, g) && cabeGrupo(x, g.miembros));
         if (c) poner(g, c, g.parejaTitulado ? g.titulo + " con su acompañante: la king" : "Pareja: la king");
       });
 
@@ -198,9 +209,11 @@
     // 3. Su propia habitación mientras haya vacías: la más pequeña en la que caben.
     pendientes().sort((a, b) => b.tamano - a.tamano
       || (ORDEN_PROPIA[a.preferencia] ?? 2) - (ORDEN_PROPIA[b.preferencia] ?? 2) || porCodigo(a, b)).forEach((g) => {
-      const c = habitaciones().filter((x) => (!esKing(x) || puedeKing(g)) && vacia(x, g) && cabeGrupo(x, g.miembros))
-        .sort((a, b) => a.capacidad - b.capacidad || esKing(a) - esKing(b))[0];
-      if (c) poner(g, c, "Habitación propia" + (g.miembros.length > 1 ? " para su inscripción" : ""));
+      const c = habitaciones().filter((x) => (!esKing(x) || puedeKing(g)) && vacia(x, g) && banoOk(x, g) && cabeGrupo(x, g.miembros))
+        // La más pequeña; entre iguales, la que tiene vacía la del baño de al lado.
+        .sort((a, b) => a.capacidad - b.capacidad || esKing(a) - esKing(b)
+          || (vecinosDeBano(a, g).length > 0) - (vecinosDeBano(b, g).length > 0))[0];
+      if (c) poner(g, c, "Habitación propia" + (g.miembros.length > 1 ? " para su inscripción" : "") + conBano(c, g));
     });
 
     // 4 y 5. Compartir, con las mismas reglas, primero en habitaciones y después en colchonetas.
@@ -210,7 +223,7 @@
         let mejor = null;
         cuartos.filter((x) => esZona(x) === enZonas && (!esKing(x) || puedeKing(g)) && cabeGrupo(x, g.miembros)).forEach((c) => {
           const vs = vecinos(c, g);
-          if (!vs.every((v) => compatibles(g, v))) return;
+          if (!vs.every((v) => compatibles(g, v)) || !banoOk(c, g)) return;
           const misma = vs.length > 0 && vs.every((v) => v.composicion === g.composicion);
           const deleg = vs.length > 0 && !!g.delegacion && vs.every((v) => v.delegacion === g.delegacion);
           const sobra = Math.min(...noches.map((_, i) => libresLaNoche(c, i)));
@@ -224,7 +237,7 @@
           : mejor.vs.length ? "Comparte con " + con + " (" + CATEGORIA_TEXTO[g.categoria]
             + (mejor.misma ? ", misma composición" : "") + (mejor.deleg ? ", misma delegación" : "") + ")"
           : "Habitación propia";
-        poner(g, mejor.c, razon);
+        poner(g, mejor.c, razon + (enZonas ? "" : conBano(mejor.c, g)));
       });
     }
     compartir(pendientes(), false);
