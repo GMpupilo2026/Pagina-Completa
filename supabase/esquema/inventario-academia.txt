@@ -1,6 +1,6 @@
 # Retrato del esquema de la Academia (bgtijpimpcokxatxxbki): public e interno.
 # Lo arma herramientas/inventario-esquema.sql; no se edita a mano.
-# al-dia-con: 20261210153212
+# al-dia-con: 20261210165825
 tabla  Ejercicios Lichess  rls=true
 tabla  academia_ia  rls=true
 tabla  academia_miembros  rls=true
@@ -2430,6 +2430,7 @@ columna  metropolitano_materiales.cantidad  integer
 columna  metropolitano_materiales.detalle  text
 columna  metropolitano_materiales.editado  timestamp with time zone
 columna  metropolitano_materiales.editado_por  uuid
+columna  metropolitano_materiales.extras  jsonb
 columna  metropolitano_materiales.id  bigint
 columna  metropolitano_materiales.nombre  text
 columna  metropolitano_materiales.orden  integer
