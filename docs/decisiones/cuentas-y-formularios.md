@@ -4451,6 +4451,23 @@ mapa sale de ahí.
   bloqueo) y, si una falla o alguien ya tiene habitación, no asigna a nadie.
   Lo aplicado queda **sin confirmar**: el dueño lo revisa y confirma como
   siempre.
+- **Las habitaciones que comparten baño** (9/12/2026). Pedido del dueño:
+  «marcar las habitaciones que comparten baño para tener una mejor guía de
+  cómo acomodar a la gente». Son pares: 301-302, 303-304, 305-306 y 307-308, y
+  en el 4.º piso las de 6 camas de dos en dos (402-403 … 426-427, sin las de
+  12). Sale del Excel del Estadio, que cuenta a las personas por par, y de la
+  lámina 9 de los planos de 2010 (un bloque de baño entre dos habitaciones);
+  **no se ha visto en el sitio**: si se ve otra cosa, se corrige
+  `BANO_COMPARTIDO` en `js/metropolitano-albergue.js`. El mapa pone una línea
+  azul por fuera sobre cada par; si esa noche las dos habitaciones tienen gente
+  y entre las dos hay hombres y mujeres, la línea va **roja, punteada y con ⚠**
+  (una familia sola en su habitación, con la de al lado vacía, no cuenta). Lo
+  dice también el `aria-label` de la habitación, la habitación abierta («⚠
+  Comparte baño con la 302: 1 persona esa noche (hombres)…») y la lista para
+  elegir habitación («baño con la 302 (hombres)»). Es una guía: la base no lo
+  impide, y la propuesta automática todavía no lo toma en cuenta. Las listas
+  para elegir llevan `max-w-full`: con el texto más largo se salían del ancho
+  del celular.
 - **Habitaciones reservadas para la organización** (8/12/2026). Pedido del
   dueño: «agregarme a mí a la habitación 321 y 322. Oscar Angulo Cubero,
   Organizador del evento». El albergue solo asigna a personas inscritas con
