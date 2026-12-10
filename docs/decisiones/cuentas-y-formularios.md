@@ -3149,6 +3149,36 @@ con el mensaje entero, copiar, las descargas servidas, el inglés con
 `?lang=en`, 360 px sin desbordar y la ficha escondida al cerrar todo. Se
 comprobó que salta si el mensaje promete el precio regular durante el recargo.
 
+### El balance del Metropolitano
+
+Pedido del dueño (10/12/2026), sobre las cifras de `metropolitano-inscritos.html`:
+«hacerme una suma total de los ingresos y de los gastos para saber cuándo las
+inscripciones van cubriendo todo y cuánto falta; poder agregar manual gastos e
+ingresos». Debajo de las cifras, la sección «Balance: ingresos y gastos»
+(`js/metropolitano-balance.js`): ingresos, gastos y el saldo, en rojo con
+«Faltan $X para cubrirlo todo» o en verde con «✓ Cubierto: sobran $X» (el
+color nunca va solo), la barra de cuánto de los gastos cubren los ingresos, el
+detalle línea por línea y el formulario para anotar.
+
+- **Lo que la página ya sabe se suma solo**: el ingreso de lo cobrado y
+  verificado de las inscripciones activas (la misma cuenta que la ficha
+  «Cobrado y verificado»), y como gastos los premios de los cuatro torneos
+  (`MetropolitanoReglas.PREMIOS`, de las bases) y el IVA de lo cobrado, que es
+  de Hacienda y no de la organización. Así nadie tiene que anotar los premios
+  a mano (y si los anota, se cuentan dos veces: no anotarlos).
+- **Los pagos por revisar no cuentan en el saldo** hasta verificarlos: se dice
+  aparte cuánto quedaría si se verifican (sin su IVA).
+- **Lo demás se anota a mano** en `public.metropolitano_movimientos`
+  (migración `20261210150815_metropolitano_movimientos`): tipo, concepto,
+  monto, moneda, fecha y nota. Solo administración la lee y la escribe (RLS con
+  `soy_admin()`), y como es dinero lleva su trigger `auditar` (está en
+  `VIGILADAS`). Borrar pide confirmación.
+- **Un monto en colones se guarda con el tipo de cambio de venta del día en
+  que se anota** (`metropolitano_tipo_cambio`, el mismo de la inscripción), y
+  la base exige que lo traiga: el balance no se mueve cuando cambia el dólar.
+
+Verificador: `metropolitano-balance`.
+
 ### Titulados y normas del Metropolitano
 
 Pedido del dueño (9/12/2026), sobre las cifras de `metropolitano-inscritos.html`:
