@@ -67,15 +67,23 @@
 
   /* Los árbitros: honorarios y comidas de Angie (ver la cabecera). */
   const HONORARIO_NACIONAL_CRC = 180000, HONORARIO_EXTRANJERO_USD = 250;
+  /* Los árbitros que entran sin cobrar (sí reciben las comidas), por el id de
+     su inscripción: Jean Carlo Quesada Arauz, n.º 155 (pedido del dueño,
+     10/12/2026). */
+  const SIN_HONORARIO = ["8a92d189-a688-41a8-846d-342fdf1131e4"];
   const deAfuera = (x) => (x.origen ? x.origen === "fuera" : !/^costa rica$/i.test(String(x.pais_residencia || "")));
   function arbitros() {
     const arb = act.filter((x) => x.rol === "arbitro");
-    const ext = arb.filter(deAfuera).length, nac = arb.length - ext;
+    const gratis = arb.filter((x) => SIN_HONORARIO.includes(x.id));
+    const cobran = arb.filter((x) => !SIN_HONORARIO.includes(x.id));
+    const ext = arb.filter(deAfuera).length;
+    const extCobran = cobran.filter(deAfuera).length, nacCobran = cobran.length - extCobran;
     const crcAUsd = (crc) => crc / R.TIPO_CAMBIO;
     const n = (k, uno, varios) => k + " " + (k === 1 ? uno : varios);
     const out = [];
-    if (nac) out.push({ concepto: n(nac, "árbitro nacional", "árbitros nacionales") + " × " + R.colones(HONORARIO_NACIONAL_CRC), usd: crcAUsd(nac * HONORARIO_NACIONAL_CRC) });
-    if (ext) out.push({ concepto: n(ext, "árbitro extranjero", "árbitros extranjeros") + " × " + R.dinero(HONORARIO_EXTRANJERO_USD), usd: ext * HONORARIO_EXTRANJERO_USD });
+    if (nacCobran) out.push({ concepto: n(nacCobran, "árbitro nacional", "árbitros nacionales") + " × " + R.colones(HONORARIO_NACIONAL_CRC), usd: crcAUsd(nacCobran * HONORARIO_NACIONAL_CRC) });
+    if (extCobran) out.push({ concepto: n(extCobran, "árbitro extranjero", "árbitros extranjeros") + " × " + R.dinero(HONORARIO_EXTRANJERO_USD), usd: extCobran * HONORARIO_EXTRANJERO_USD });
+    if (gratis.length) out.push({ concepto: "Sin cobrar (solo las comidas): " + gratis.map((x) => x.nombre + " " + x.apellidos).join(", "), usd: 0 });
     const A = window.MetropolitanoAlimentacion;
     if (!A || !arb.length) return out;
     const almuerzos = A.DIAS.filter((d) => d.almuerzo).length, cenas = A.DIAS.filter((d) => d.cena).length;

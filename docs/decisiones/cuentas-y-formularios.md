@@ -3174,7 +3174,10 @@ detalle línea por línea y el formulario para anotar.
   `MetropolitanoAlimentacion` (una sola copia del menú; del desayuno, la
   opción más cara, para no quedarse corto). Lo que va en colones se pasa a
   dólares al tipo de cambio de hoy y no se guarda: la cuenta cambia con cada
-  árbitro que se inscribe. Tampoco se anotan a mano.
+  árbitro que se inscribe. Tampoco se anotan a mano. Jean Carlo Quesada
+  (inscripción n.º 155) entra sin cobrar: está en `SIN_HONORARIO`, por el id
+  de su inscripción, y solo se le cuentan las comidas; la línea «Sin cobrar»
+  lo dice con su nombre.
 - **Los pagos por revisar no cuentan en el saldo** hasta verificarlos: se dice
   aparte cuánto quedaría si se verifican (sin su IVA).
 - **Lo demás se anota a mano** en `public.metropolitano_movimientos`
