@@ -134,11 +134,15 @@
         // Y en «Árbitros y mesas», lo que actúa sobre las tablets (códigos en papel, modo concentración, «¿Dónde juega?»).
         ["codigos-arbitros", "concentracion-todas", "todas-mesas-admin"].forEach((id) => { $(id).hidden = sin; });
         $("pestanas-nota").hidden = !sin;
-        const abierta = PANELES.find((p) => !$("panel-" + p).hidden);
+        // Solo si la página ya abrió una pestaña: al arrancar, la de la ronda viene abierta en el HTML, y saltar desde ahí
+        // reescribía el «#fairplay» de la dirección antes de que init() lo leyera (lo vio verificar-centroamericano-fair-play.js).
+        const abierta = panelAbierto && PANELES.find((p) => !$("panel-" + p).hidden);
         if (abierta && !pestanaVisible(abierta)) abrirPanel("arbitros");
     }
 
+    let panelAbierto = false;
     function abrirPanel(nombre, enfocar) {
+        panelAbierto = true;
         if (!PANELES.includes(nombre)) nombre = "ronda";
         if (!pestanaVisible(nombre)) nombre = "arbitros";
         for (const p of PANELES) {
