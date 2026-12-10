@@ -229,6 +229,7 @@ tabla  metropolitano_materiales  rls=true
 tabla  metropolitano_materiales_enlaces  rls=true
 tabla  metropolitano_menu  rls=true
 tabla  metropolitano_menu_cocinas  rls=true
+tabla  metropolitano_movimientos  rls=true
 tabla  metropolitano_org_enlaces  rls=true
 tabla  metropolitano_pareo_enlaces  rls=true
 tabla  metropolitano_parqueo  rls=true
@@ -2461,6 +2462,16 @@ columna  metropolitano_menu_cocinas.detalle  text
 columna  metropolitano_menu_cocinas.id  uuid
 columna  metropolitano_menu_cocinas.nombre  text
 columna  metropolitano_menu_cocinas.orden  integer
+columna  metropolitano_movimientos.concepto  text
+columna  metropolitano_movimientos.creado_en  timestamp with time zone
+columna  metropolitano_movimientos.creado_por  uuid
+columna  metropolitano_movimientos.fecha  date
+columna  metropolitano_movimientos.id  bigint
+columna  metropolitano_movimientos.moneda  text
+columna  metropolitano_movimientos.monto  numeric(14,2)
+columna  metropolitano_movimientos.nota  text
+columna  metropolitano_movimientos.tipo  text
+columna  metropolitano_movimientos.tipo_cambio  numeric(10,2)
 columna  metropolitano_org_enlaces.creado  timestamp with time zone
 columna  metropolitano_org_enlaces.creado_por  uuid
 columna  metropolitano_org_enlaces.para  text
@@ -5009,6 +5020,10 @@ politica  metropolitano_materiales  metropolitano_materiales_quitar  DELETE
 politica  metropolitano_materiales  metropolitano_materiales_ver  SELECT
 politica  metropolitano_menu  metropolitano_menu_ver  SELECT
 politica  metropolitano_menu_cocinas  metropolitano_menu_cocinas_ver  SELECT
+politica  metropolitano_movimientos  metropolitano_movimientos_agregar  INSERT
+politica  metropolitano_movimientos  metropolitano_movimientos_borrar  DELETE
+politica  metropolitano_movimientos  metropolitano_movimientos_cambiar  UPDATE
+politica  metropolitano_movimientos  metropolitano_movimientos_ver  SELECT
 politica  metropolitano_parqueo  metropolitano_parqueo_ver  SELECT
 politica  metropolitano_parqueo_entradas  metropolitano_parqueo_entradas_ver  SELECT
 politica  metropolitano_plantillas  metropolitano_plantillas_ver  SELECT
@@ -5420,6 +5435,7 @@ trigger  metropolitano_materiales  sellar
 trigger  metropolitano_materiales_enlaces  auditar
 trigger  metropolitano_menu  auditar
 trigger  metropolitano_menu_cocinas  auditar
+trigger  metropolitano_movimientos  auditar
 trigger  metropolitano_org_enlaces  auditar
 trigger  metropolitano_pareo_enlaces  auditar
 trigger  metropolitano_parqueo  auditar
@@ -6011,6 +6027,7 @@ indice  metropolitano_materiales_enlaces  metropolitano_materiales_enlaces_pkey
 indice  metropolitano_menu  metropolitano_menu_cocina
 indice  metropolitano_menu  metropolitano_menu_pkey
 indice  metropolitano_menu_cocinas  metropolitano_menu_cocinas_pkey
+indice  metropolitano_movimientos  metropolitano_movimientos_pkey
 indice  metropolitano_org_enlaces  metropolitano_org_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_pkey
 indice  metropolitano_pareo_enlaces  metropolitano_pareo_enlaces_token_key
@@ -7260,6 +7277,13 @@ grant  metropolitano_materiales  authenticated  SELECT
 grant  metropolitano_materiales  authenticated  UPDATE
 grant  metropolitano_menu  authenticated  SELECT
 grant  metropolitano_menu_cocinas  authenticated  SELECT
+grant  metropolitano_movimientos  authenticated  DELETE
+grant  metropolitano_movimientos  authenticated  INSERT
+grant  metropolitano_movimientos  authenticated  REFERENCES
+grant  metropolitano_movimientos  authenticated  SELECT
+grant  metropolitano_movimientos  authenticated  TRIGGER
+grant  metropolitano_movimientos  authenticated  TRUNCATE
+grant  metropolitano_movimientos  authenticated  UPDATE
 grant  metropolitano_parqueo  authenticated  SELECT
 grant  metropolitano_parqueo_entradas  authenticated  SELECT
 grant  metropolitano_plantillas  authenticated  SELECT

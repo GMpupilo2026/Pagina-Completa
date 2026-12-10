@@ -185,6 +185,7 @@
       caja.append(d);
     }
     normas(act, esCR);
+    if (window.MetropolitanoBalance) window.MetropolitanoBalance.inscripciones(act);
   }
 
   /* Titulados y normas (pedido del dueño, 9/12/2026: «la cantidad de titulados

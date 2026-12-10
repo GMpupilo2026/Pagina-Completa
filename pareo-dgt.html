@@ -150,6 +150,7 @@
                         <li>Dile a cada tablero su categoría y su mesa. Lo más fácil, con muchos tableros: «Empezar a recorrer» y camina la sala poniendo un rey en e4 en cada tablero, en orden de mesa. También se puede en su fila, o por el número de cada tablero. Se recuerda para todas las rondas.</li>
                         <li>Listo. Cuando sale una ronda, cada partida empieza sola al armar las piezas en la posición inicial, con los nombres de esa mesa, y va llegando a Lichess. Un tablero que todavía está en la ronda anterior la termina primero.</li>
                         <li>Para saber cuál tablero es cuál: «¿Cuál es este tablero?» y levanta una pieza del tablero; su fila se marca. O, sin tocar la computadora, pon un rey en e4 (o en la casilla que elijas): la pantalla muestra en grande qué tablero es, con un destello y un sonido, y ahí mismo le eliges la categoría y la mesa. Para armar la sala, recórrela poniendo el rey en cada tablero: la categoría queda elegida y la mesa sugerida es la siguiente libre. Si en la partida hay un rey en esa casilla, no avisa.</li>
+                        <li>Antes de cada ronda, «¿Está todo listo?» revisa cada mesa: que conteste, que las piezas estén en la posición inicial, que el reloj se lea, no corra y tenga el mismo tiempo que las demás mesas de su categoría (y de los dos lados), y la batería.</li>
                         <li>«Avisos de la sala» dice qué tablero no contesta, qué partida lleva un rato sin coincidir con ninguna jugada (una pieza mal puesta, una jugada ilegal) y en qué mesa cayó una bandera; si se marca, con un sonido.</li>
                         <li>«Proyectar la sala» abre una ventana con todos los tableros —nombres, reloj y última jugada—: llévala a la pantalla del proyector y ponla en pantalla completa (F11). Funciona sin internet.</li>
                         <li>El resultado llega solo: el que anota el árbitro en chess-results (para emparejar la ronda siguiente) pasa a Lichess. También se puede marcar a mano en la fila del tablero.</li>
@@ -159,6 +160,7 @@
                 <div class="flex flex-wrap items-center gap-3 text-sm">
                     <button id="btn-directo-puerto" type="button" class="bg-accent-500 hover:bg-accent-600 text-brand-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 focus-visible:ring-offset-2">Conectar un puerto</button>
                     <button id="btn-directo-cual" type="button" aria-pressed="false" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">¿Cuál es este tablero?</button>
+                    <button id="btn-directo-listo" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">¿Está todo listo?</button>
                     <button id="btn-directo-sala" type="button" class="bg-white dark:bg-brand-900 border border-brand-200 dark:border-brand-700 text-brand-800 dark:text-brand-100 font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">Proyectar la sala</button>
                     <label class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200 cursor-pointer"><input id="directo-sonido" type="checkbox" class="w-4 h-4 accent-brand-700"> Avisar con un sonido</label>
                     <span class="inline-flex items-center gap-2 text-brand-700 dark:text-brand-200"><label class="inline-flex items-center gap-2 cursor-pointer"><input id="directo-rey" type="checkbox" class="w-4 h-4 accent-brand-700"> Al poner un rey en</label> <input id="directo-casilla-rey" type="text" maxlength="2" autocomplete="off" aria-label="Casilla del rey que muestra qué tablero es" class="w-12 text-center bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-700 rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"> mostrar qué tablero es</span>
@@ -317,6 +319,11 @@
                                 </details>
                             </div>
                             <p id="directo-detalle-vacio" class="mt-1 text-sm text-brand-600 dark:text-brand-300">Toca el número de un tablero en la lista para ver aquí su partida, su reloj y lo que tiene encima.</p>
+                        </section>
+                        <section id="directo-listo" aria-labelledby="t-directo-listo" hidden>
+                            <h3 id="t-directo-listo" tabindex="-1" class="font-semibold text-brand-800 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded">¿Está todo listo?</h3>
+                            <p id="directo-listo-resumen" class="text-sm text-brand-700 dark:text-brand-200"></p>
+                            <ul id="directo-listo-lista" class="mt-1 space-y-1 text-sm"></ul>
                         </section>
                         <section aria-labelledby="t-directo-avisos">
                             <h3 id="t-directo-avisos" class="font-semibold text-brand-800 dark:text-white">Avisos de la sala</h3>

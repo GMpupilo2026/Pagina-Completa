@@ -21612,6 +21612,40 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### «¿Está todo listo?» antes de la ronda, y dónde se cortó la cadena
+
+El 10/12, para el Metropolitano, dos cosas que antes se descubrían a media
+ronda:
+
+- **«¿Está todo listo?»** (botón de la sección 5): revisa cada tablero con
+  categoría y mesa. Mira que conteste; que las piezas estén en la posición
+  inicial (con `diferencias()`, no solo `rotado`, que queda puesto desde la
+  primera vez y no ve una pieza que falta después); que no tenga jugadas (o
+  que no siga con la partida de la ronda anterior); y el reloj: que se lea,
+  que no corra, que los dos lados tengan lo mismo y la batería.
+  **El ritmo no se sabe** (chess-results no lo da): se compara con el tiempo
+  que más se repite en los relojes de la misma categoría, y ese tiempo se
+  escribe en el resumen («relojes en 25:00») para que quien revisa vea si es
+  el del torneo. Con empate («5:00 en 2, 15:00 en 2») no se acusa a ninguna
+  mesa: se dice que no coinciden. Es una foto con su hora, no se actualiza
+  sola; el foco va al resultado y queda en el registro del puerto.
+- **El corte de la cadena** (en «Avisos de la sala»): en una cadena DGT, si un
+  cable o un tablero del medio falla, los de después se quedan sin señal. Si
+  dos o más tableros de un mismo puerto dejan de contestar con menos de 20 s
+  entre uno y otro (`PAREO_DGT_CORTE_MS`; `t.caidoDesde` se anota a la 3.ª
+  falla), sale **un solo aviso** en vez de uno por tablero, que dice entre
+  qué mesas está el corte. El orden físico no se conoce: se supone el de las
+  mesas (categoría, mesa), que es como se arma con «Recorrer la sala», y el
+  aviso lo dice («si la cadena va en orden de mesa»). Si cae todo el puerto:
+  el cable USB, la corriente o el primer tablero. Si los caídos no son un
+  tramo seguido o cayeron por separado, cada uno lleva su aviso.
+
+Lo prueba `verificar-pareo-dgt-lector.js` (`pruebaListoYCorte`): todo listo;
+un reloj con otro tiempo, uno corriendo con la batería baja, y una pieza
+que falta; dos mudos a la vez (`window.__mudos` en el puerto falso), todos
+mudos y uno solo. Sacar el agrupado deja la prueba esperando el aviso del
+corte; sacar la comparación del reloj hace saltar la de las mesas.
+
 #### Lo demás que se trajo del manual de LiveChess (a mano, jugadas rehechas, línea de tiempo)
 
 El 10/12 se leyó el manual de LiveChess 2.1 (MAN_71006) buscando lo que nos
