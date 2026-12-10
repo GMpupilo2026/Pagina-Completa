@@ -38,6 +38,7 @@
     // Sin coincidir tanto tiempo, se buscan jugadas que el tablero no vio (un
     // corte de luz o de señal): una vez por cada cosa distinta que tenga encima.
     const REHACER_MS = window.PAREO_DGT_REHACER_MS || 5000;
+    let memoriaLeida = null;   // las partidas leídas de la memoria del tablero elegido: { dir, partidas }
 
     function leer() {
         try {
@@ -967,6 +968,7 @@
         const t = elegido !== null ? tableros.get(elegido) : null;
         $("directo-detalle-cuerpo").hidden = !t;
         $("directo-detalle-vacio").hidden = !!t;
+        if (!t) pintarMemoria(null);
         if (!t) { $("directo-detalle-titulo").textContent = "Ninguna mesa elegida"; $("directo-detalle-estado").textContent = ""; $("directo-detalle-estado").className = ""; $("directo-detalle-ronda").textContent = ""; return; }
         const a = asignacion(t.dir);
         const p = t.juego && t.juego.partida;
@@ -1015,6 +1017,7 @@
             if (am.dataset.dir !== String(t.dir)) { am.dataset.dir = String(t.dir); $("directo-amano-msg").textContent = ""; }
         }
         pintarLinea(t);
+        pintarMemoria(t);
     }
 
     // La línea de tiempo de la mesa elegida: solo si está abierta (y si cambió).
@@ -1036,6 +1039,56 @@
         ol.dataset.firma = firma;
         ol.textContent = "";
         for (const f of filas.length ? filas : ["Todavía ninguna jugada."]) { const li = document.createElement("li"); li.textContent = f; ol.append(li); }
+    }
+
+    // Las partidas que quedaron en la memoria del tablero elegido (0x86).
+    // Antes, en el mismo turno del puerto, se leen los cambios pendientes: si
+    // no, lo último que se movió no llegaría a la partida en vivo.
+    function pintarMemoria(t) {
+        const det = $("directo-memoria");
+        det.hidden = !t;
+        if (!t || (memoriaLeida && memoriaLeida.dir !== t.dir)) {
+            memoriaLeida = null;
+            $("directo-memoria-lista").textContent = "";
+            $("directo-memoria-msg").textContent = "";
+            $("directo-memoria-bajar").hidden = true;
+        }
+    }
+    async function leerMemoria() {
+        const t = elegido !== null ? tableros.get(elegido) : null;
+        if (!t || !t.puerto) return;
+        const boton = $("directo-memoria-leer"), msg = $("directo-memoria-msg"), lista = $("directo-memoria-lista");
+        boton.disabled = true;
+        msg.textContent = "Leyendo la memoria del tablero " + t.dir + "… (una memoria llena tarda unos segundos)";
+        const p = t.puerto;
+        const r = await enTurno(p, async () => { if (t.juego) await leerUno(p, t, 1); return p.cadena.memoria(t.dir); }).catch((e) => ({ error: String(e && e.message || e) }));
+        boton.disabled = false;
+        if (elegido !== t.dir) return;
+        lista.textContent = "";
+        if (r.error) { msg.textContent = "El tablero " + t.dir + " no mandó su memoria (" + r.error + "). Prueba otra vez."; $("directo-memoria-bajar").hidden = true; return; }
+        const partidas = DgtLector.partidasDeMemoria(Chess, r.eventos);
+        memoriaLeida = { dir: t.dir, partidas };
+        msg.textContent = partidas.length
+            ? "En la memoria hay " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ", de la más vieja a la más nueva."
+            : "En la memoria no hay ninguna partida (solo se armaron las piezas, o se borró al poner una marca de comienzo).";
+        for (const x of partidas) {
+            const li = document.createElement("li");
+            const ini = x.jugadas.slice(0, 6).map((s, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + espanol(s)).join(" ");
+            li.textContent = x.jugadas.length + " jugada" + (x.jugadas.length === 1 ? "" : "s") + (x.resultado !== "*" ? ", " + x.resultado : "") + ": " + ini + (x.jugadas.length > 6 ? " …" : "") +
+                (x.rehechas ? " (" + x.rehechas + " rehecha" + (x.rehechas === 1 ? "" : "s") + ": el tablero no las vio" + (x.dudoso ? "; el orden puede no ser ese, revísalo con la planilla" : "") + ")" : "");
+            lista.append(li);
+        }
+        $("directo-memoria-bajar").hidden = !partidas.length;
+        API() && API().anotar("Tablero " + t.dir + " (" + dondeEsta(t) + "): se leyó su memoria, con " + partidas.length + " partida" + (partidas.length === 1 ? "" : "s") + ".");
+    }
+    function bajarMemoria() {
+        if (!memoriaLeida || !memoriaLeida.partidas.length || !API()) return;
+        const fecha = window.HoraCR ? HoraCR.hoy() : new Date().toLocaleDateString("en-CA", { timeZone: "America/Costa_Rica" });
+        const texto = memoriaLeida.partidas.map((x, i) => [
+            '[Event "Memoria del tablero ' + memoriaLeida.dir + '"]', '[Site "?"]', '[Date "????.??.??"]', '[Round "' + (i + 1) + '"]',
+            '[White "?"]', '[Black "?"]', '[Result "' + x.resultado + '"]', '[Annotator "Ajedrez Integral: leída de la memoria el ' + fecha + '"]', "",
+            DgtLector.textoPgn(x.jugadas, x.tiempos, x.resultado), ""].join("\n")).join("\n");
+        API().bajar("memoria-tablero-" + memoriaLeida.dir + "-" + fecha + ".pgn", texto);
     }
 
     // A mano: el tablero no cuenta y las jugadas se escriben.
@@ -1602,6 +1655,8 @@
         $("directo-amano-form").addEventListener("submit", anotarAMano);
         $("directo-amano-quitar").addEventListener("click", quitarAMano);
         $("directo-detalle-nota").addEventListener("change", guardarNota);
+        $("directo-memoria-leer").addEventListener("click", leerMemoria);
+        $("directo-memoria-bajar").addEventListener("click", bajarMemoria);
         $("directo-linea").addEventListener("toggle", () => pintarLinea(elegido !== null ? tableros.get(elegido) : null));
         // El reloj corre de segundo en segundo entre lectura y lectura.
         setInterval(() => {

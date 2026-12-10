@@ -21656,17 +21656,45 @@ trajeron cuatro cosas, todas en `crearPartida` y en el panel de la mesa:
 
 **No se trajo**: Chess960 (no lo jugamos), Bluetooth e inalámbrico (el mismo
 manual los desaconseja para torneos), la nube propia (Lichess lo hace mejor y
-no borra a las 2 semanas), el registro de jugadores (lo trae chess-results) ni
-bajar las partidas viejas de la memoria del tablero sin torneo. Esto último
-se puede hacer, pero hay que probarlo con tableros de verdad, y el
-Metropolitano no lo necesita.
+no borra a las 2 semanas) ni el registro de jugadores (lo trae chess-results).
+
+**Las partidas de la memoria del tablero** (el 10/12, aparte): en el panel de
+la mesa, «Partidas de su memoria» pide 0x86 (todo desde la última marca de
+comienzo, que pone LiveChess con 0x85; nosotros nunca la ponemos) y
+`partidasDeMemoria` reproduce el tablero evento por evento con una
+`crearPartida` por partida. Sirve para recuperar la partida que se jugó con
+la computadora apagada o sin mesa asignada. Las reglas:
+
+- Una partida nueva empieza con la marca de posición inicial (0x6f, o 0x7a
+  con las blancas del otro lado) **o** al volver a armarse las piezas: no se
+  sabe si todos los tableros dejan la marca, y la prueba rompe una vía sin la
+  otra. La partida nueva recibe el tablero entero (con solo la última pieza
+  no reconocía nada: lo encontró esa prueba).
+- Al encender (0x6a) o con la marca de comienzo, el tablero se cuenta desde
+  vacío: lo que sigue en la memoria es lo que tiene encima. Así una partida
+  sigue después de un apagón.
+- Lo que el tablero vio de golpe se rehace (`rehacer`) al apoyar una pieza, si
+  difieren 12 casillas o menos, y al cerrar la partida. Cada partida dice
+  cuántas se rehicieron y si el orden puede ser otro.
+- Antes de pedir la memoria, en el mismo turno del puerto (`enTurno`), se
+  leen los cambios pendientes: si el tablero real mueve su puntero de 0x83
+  con 0x86 (el virtual sí), lo último no se pierde para la partida en vivo.
+- El PGN («Bajar el PGN») lleva `[Event "Memoria del tablero N"]`, los
+  jugadores en `?` y el `%clk` de lo que quedó al apretar.
+
+**Está probado solo con el tablero virtual**: el formato de 0x86 sale de
+`dgtbrd.h`, pero no se sabe si un tablero de verdad escribe la posición
+entera después de encender ni cuánto guarda antes de dar la vuelta. Antes de
+usarlo en un torneo, probarlo con un tablero real: jugar dos partidas cortas
+sin la página y leerlas.
 
 Lo prueba `verificar-pareo-dgt-lector.js`: sin navegador, el lector (a mano,
 rehacer con su tiempo, el freno del reloj, guardar y recargar); con
 navegador, el panel (la nota en los avisos, rehacer solo con su aviso y
 «Entendido», la línea de tiempo, anotar a mano con el foco y los mensajes, la
-batería). Sacar `aMano` de `revisar` hace saltar cinco comprobaciones;
-sacar el freno del reloj, dos.
+batería) y la memoria (leerla, la lista y el PGN). Sacar `aMano` de `revisar`
+hace saltar cinco comprobaciones; sacar el freno del reloj, dos; separar las
+partidas solo por la marca, una; pedir la memoria sin reintentos, tres.
 
 #### La partida termina donde se detuvo el reloj, no donde dejaron de mover piezas
 

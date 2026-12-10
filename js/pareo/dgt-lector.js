@@ -47,6 +47,8 @@
  *   DgtLector.crearPartida(Chess, opc)    → la partida de un tablero (ver abajo);
  *                                           opc.guardada: lo que dio p.guardar(), para seguirla
  *   DgtLector.textoPgn(jugadas, tiempos, resultado) → «1. e4 { [%clk 0:04:58] } … 1-0»
+ *   DgtLector.partidasDeMemoria(Chess, eventos) → [{ jugadas, tiempos, resultado, rehechas, dudoso }]: las partidas
+ *                                           que quedaron en la memoria del tablero (lo que trae 0x86)
  *   DgtLector.crearCadena(puerto, opc)    → encontrar y leer los tableros de un puerto
  *
  * Lógica pura (recibe la clase Chess y el puerto), para el navegador y Node:
@@ -56,8 +58,8 @@
   "use strict";
 
   const ESPERA_LARGA_MS = 15000;   // 8192 bytes, el mensaje más largo que se acepta, son unos 9 s a 9600 baudios
-  const CMD = { RELOJ: 0x81, TABLERO: 0x82, CAMBIOS: 0x83, REPETIR: 0x84, PING: 0x87, IGNORAR_PING: 0x8a, VERSION: 0x8b };
-  const MSG = { TABLERO: 0x83, RELOJ: 0x84, CAMBIOS: 0x85, PING: 0x87, VERSION: 0x89 };
+  const CMD = { RELOJ: 0x81, TABLERO: 0x82, CAMBIOS: 0x83, REPETIR: 0x84, MEMORIA: 0x86, PING: 0x87, IGNORAR_PING: 0x8a, VERSION: 0x8b };
+  const MSG = { TABLERO: 0x83, RELOJ: 0x84, CAMBIOS: 0x85, MEMORIA: 0x86, PING: 0x87, VERSION: 0x89 };
   const INICIAL = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
   const LETRA = ".PRNBKQprnbkq";
 
@@ -701,6 +703,58 @@
     return p;
   }
 
+  // ------------------------------------------------------------ la memoria del tablero
+
+  // Las partidas que quedaron en la memoria de un tablero (0x86: todo desde
+  // la última marca de comienzo), para bajarlas sin haber armado un torneo:
+  // la partida que se jugó con la computadora apagada, o la que se cortó.
+  // Se reproduce el tablero evento por evento y cada partida se arma igual
+  // que en vivo (crearPartida). Una partida nueva empieza al volver la
+  // posición inicial (la marca 0x6f / 0x7a, o las piezas armadas de nuevo);
+  // al encender o con la marca de comienzo, el tablero se vuelve a contar
+  // desde vacío (lo que sigue es lo que tiene encima).
+  function partidasDeMemoria(Chess, eventos) {
+    const tab = new Array(64).fill(0);
+    const salida = [];
+    let p = crearPartida(Chess), rehechas = 0, dudoso = false;
+    // Jugadas que el tablero vio de golpe (un corte a media partida): se
+    // rehacen al apoyar una pieza, si lo que no coincide es poco.
+    const rehacer = () => {
+      const d = p.trabadaDesde() !== null && p.diferencias();
+      const r = d && d.length && d.length <= 12 ? p.rehacer(6) : null;
+      if (r) { rehechas += r.jugadas.length; dudoso = dudoso || r.dudoso; }
+    };
+    const cerrar = () => {
+      rehacer();
+      if (p.jugadas().length) salida.push({ jugadas: p.jugadas(), tiempos: p.tiempos(), resultado: p.resultado(), rehechas, dudoso });
+      p = crearPartida(Chess); rehechas = 0; dudoso = false;
+    };
+    // Las piezas armadas para empezar, de cualquiera de los dos lados.
+    const armado = () => colocacion(tab) === INICIAL || colocacion(girar(tab)) === INICIAL;
+    const ini = expandir(INICIAL).map((l) => Math.max(0, LETRA.indexOf(l)));
+    for (const e of eventos || []) {
+      if (e.tipo === "marca") {
+        if (e.marca === "encendido" || e.marca === "comienzo" || e.marca === "reinicio") tab.fill(0);
+        else if (e.marca === "inicio" || e.marca === "inicio-rotado") {
+          const filas = e.marca === "inicio" ? ini : girar(ini);
+          for (let i = 0; i < 64; i++) tab[i] = filas[i];
+          cerrar();
+          p.tablero(tab);
+        }
+        continue;
+      }
+      if (e.tipo === "pieza") {
+        tab[e.casilla] = e.pieza;
+        // La partida nueva arranca con el tablero entero, no solo con esta pieza.
+        if (armado() && p.jugadas().length) { cerrar(); p.tablero(tab); continue; }
+      }
+      p.memoria([e]);
+      if (e.tipo === "pieza" && e.pieza) rehacer();
+    }
+    cerrar();
+    return salida;
+  }
+
   // Las jugadas en PGN, con el reloj de cada una ({ [%clk 0:04:58] }).
   function textoPgn(jugadas, tiempos, resultado) {
     const partes = [];
@@ -798,10 +852,15 @@
       const r = await otraVez(CMD.RELOJ, dir, MSG.RELOJ);
       return r.error ? r : { reloj: leerReloj(r.datos) };
     }
-    return { encontrar, cambios, tablero, reloj: relojDe, preguntar };
+    // Toda la memoria (0x86): miles de bytes, se esperan enteros.
+    async function memoria(dir) {
+      const r = await otraVez(CMD.MEMORIA, dir, MSG.MEMORIA);
+      return r.error ? r : { eventos: leerMemoria(r.datos) };
+    }
+    return { encontrar, cambios, tablero, reloj: relojDe, memoria, preguntar };
   }
 
-  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, crearCadena };
+  const api = { CMD, MSG, INICIAL, LETRA, suma, direccion, pedido, crearFlujo, leerBus, leerReloj, leerMemoria, colocacion, jugadaProbable, crearPartida, textoPgn, partidasDeMemoria, crearCadena };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.DgtLector = api;
 })(typeof self !== "undefined" ? self : this);
