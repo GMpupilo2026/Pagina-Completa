@@ -362,6 +362,10 @@
         ul.append(el("li", { class: "flex items-center justify-between gap-2" }, el("span", { class: "text-sm", texto: num.get(id) + ". " + j.nombre }), el("div", { class: "flex items-center gap-1" }, s, noViene)));
       }
       caja.append(ul);
+      if (v.sistema === "suizo" && !E.esDeEquipos(v)) {
+        pintarParejasFijas(caja, r, pedidas);
+        pintarProteger(caja);
+      }
     }
     if (r === 0 && !v.publicado && !v.practica) caja.append(el("p", { id: "pi-publico-ronda1", class: C.nota + " mb-3", texto: tx("publicarSoloRonda1") }));
     // «Revisar la ronda antes de publicarla»: se recuerda en el torneo.
@@ -414,7 +418,7 @@
       if (juegan >= 250) { msg.textContent = tx("emparejandoMucho", { n: juegan, s: Math.max(5, Math.round(20 * Math.pow(juegan / 800, 3))) }); msg.after(lleva); }
       const cuenta = juegan >= 250 ? setInterval(() => { lleva.textContent = tx("emparejandoLleva", { l: Math.round((Date.now() - desde) / 1000) }); }, 1000) : null;
       try {
-        await emparejar(r, pedidas);
+        const extra = await emparejar(r, pedidas);
         // Quienes quedaron fuera por no estar acreditados (van así al informe).
         const R0 = v.rondas[r];
         const sinAcreditar = R0 && R0.ausencias ? ausentes.filter((id) => R0.ausencias[id] === "Z") : [];
@@ -422,7 +426,11 @@
         estado.ronda = r;
         pintarRondas();
         const enRevision = T.enRevision(v);
-        Avisos.avisar(tx(enRevision ? "rondaListaRevision" : "rondaLista", { r: r + 1 }));
+        const avisos = [tx(enRevision ? "rondaListaRevision" : "rondaLista", { r: r + 1 })];
+        if (extra.protegidas) avisos.push(tx("protegerListo", { n: extra.protegidas }));
+        const quedan = extra.quedan || [];
+        if (quedan.length) avisos.push(tx("protegerQuedan", { l: quedan.map((x) => tx("mesa") + " " + V.mesaFisica(v, v.rondas[r].mesas.findIndex((m) => m.b === x.b && m.n === x.n))).join(", ") }));
+        Avisos.avisar(avisos.join(" "), { tipo: quedan.length ? "info" : undefined });
         const primero = enRevision ? $("pi-publicar-ronda") : document.querySelector("#pi-ronda select");
         if (primero) primero.focus();
       } catch (e) {
@@ -435,6 +443,73 @@
       }
     });
     caja.append(boton, msg);
+  }
+
+  // ---------- Fijar parejas antes de emparejar ----------
+  // El «Emparejamientos manuales» de Swiss-Manager: el árbitro fija unas
+  // parejas (con el color que sugiere la página, que se puede invertir) y el
+  // motor empareja al resto. Se guardan con lo pedido para esta ronda
+  // (v.pedidas.parejas), así que cerrar la página no las pierde.
+  function parejasFijasValidas(v, r, pedidas) {
+    const juegan = new Set(T.participantes(v, r, pedidas));
+    return ((v.pedidas && v.pedidas.r === r && v.pedidas.parejas) || []).filter((p) => juegan.has(p.b) && juegan.has(p.n));
+  }
+  function pintarParejasFijas(caja, r, pedidas) {
+    const v = t();
+    const lista = v.pedidas.parejas || (v.pedidas.parejas = []);
+    const usados = new Set(lista.flatMap((p) => [p.b, p.n]));
+    const libres = T.participantes(v, r, pedidas).filter((id) => !usados.has(id));
+    const det = el("details", { id: "pi-fijas", class: "mb-4 rounded-xl border border-brand-200 dark:border-brand-700 p-3", open: !!lista.length || !!estado.fijasAbierto });
+    det.addEventListener("toggle", () => { estado.fijasAbierto = det.open; });
+    det.append(el("summary", { class: "cursor-pointer font-semibold rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400", texto: tx("fijasTitulo") + (lista.length ? " (" + lista.length + ")" : "") }),
+      el("p", { class: C.nota + " mt-1", texto: tx("fijasTexto") }));
+    const repinta = (foco) => { estado.fijasAbierto = true; guardar(); pintarRondas(); const f = $(foco); if (f) f.focus(); };
+    if (lista.length) {
+      const ul = el("ul", { id: "pi-fijas-lista", class: "mt-2 space-y-1 text-sm" });
+      lista.forEach((p, k) => {
+        const valida = parejasFijasValidas(v, r, pedidas).includes(p);
+        ul.append(el("li", { class: "flex flex-wrap items-center gap-2" },
+          el("span", { class: "font-semibold", texto: tx("fijasPareja", { b: nombreDe(p.b), n: nombreDe(p.n) }) }),
+          valida ? null : el("span", { class: C.nota, texto: tx("fijasNoJuega") }),
+          el("button", { type: "button", class: C.mini, id: "pi-fija-colores-" + k, "aria-label": tx("fijasColoresA", { b: nombreDe(p.b), n: nombreDe(p.n) }),
+            onclick: () => { [p.b, p.n] = [p.n, p.b]; repinta("pi-fija-colores-" + k); } }, tx("modColores")),
+          el("button", { type: "button", class: C.mini, id: "pi-fija-quitar-" + k, "aria-label": tx("fijasQuitarA", { b: nombreDe(p.b), n: nombreDe(p.n) }),
+            onclick: () => { lista.splice(k, 1); repinta(lista.length ? "pi-fija-quitar-" + Math.min(k, lista.length - 1) : "pi-fija-a"); } }, tx("fijasQuitar"))));
+      });
+      det.append(ul);
+    }
+    if (libres.length >= 2) {
+      const opciones = () => libres.map((id) => el("option", { value: id, texto: nombreDe(id) + " (" + puntosTexto(T.puntosHasta(v, id, r)) + ")" }));
+      const selA = el("select", { id: "pi-fija-a", class: C.campoChico }, opciones());
+      const selB = el("select", { id: "pi-fija-b", class: C.campoChico }, opciones());
+      selB.value = libres[1];
+      const campo = (id, etiqueta, control) => el("div", {}, el("label", { for: id, class: "block text-xs font-semibold mb-0.5", texto: etiqueta }), control);
+      det.append(el("div", { class: "flex flex-wrap items-end gap-2 mt-2" },
+        campo("pi-fija-a", tx("modJugadorA"), selA), campo("pi-fija-b", tx("modJugadorB"), selB),
+        el("button", { type: "button", id: "pi-fija-agregar", class: C.mini, onclick: () => {
+          const a = selA.value, b = selB.value;
+          if (!a || !b || a === b) { Avisos.avisar(tx("modErr_mismo"), { tipo: "error" }); return; }
+          const blancasA = T.colorSugerido(v, r, a, b, lista.length) === "w";
+          lista.push(blancasA ? { b: a, n: b } : { b: b, n: a });
+          const avisos = [tx("fijasLista", { b: nombreDe(blancasA ? a : b), n: nombreDe(blancasA ? b : a) })];
+          for (let k = 0; k < r; k++) if (v.rondas[k].mesas.some((m) => (m.b === a && m.n === b) || (m.b === b && m.n === a))) avisos.push(tx("modRepetida", { b: nombreDe(a), n: nombreDe(b), r: k + 1 }));
+          repinta("pi-fija-agregar");
+          Avisos.avisar(avisos.join(" "), { tipo: avisos.length > 1 ? "info" : undefined });
+        } }, tx("fijasAgregar"))));
+    }
+    caja.append(det);
+  }
+
+  // «No emparejar a dos de la misma institución» (el «Proteger ronda» de
+  // Swiss-Manager): se recuerda en el torneo y se puede apagar en cualquier ronda.
+  function pintarProteger(caja) {
+    const v = t();
+    if (!v.jugadores.some((j) => String(j.institucion || "").trim())) return;
+    const c = el("input", { type: "checkbox", id: "pi-proteger-institucion", class: "mt-1", "aria-describedby": "pi-proteger-ayuda", checked: !!v.protegerInstitucion,
+      onchange: (e) => { if (e.target.checked) v.protegerInstitucion = true; else delete v.protegerInstitucion; guardar(); } });
+    caja.append(el("div", { class: "mb-3" },
+      el("label", { class: "flex items-start gap-2 text-sm font-semibold" }, c, el("span", { texto: tx("protegerInstitucion") })),
+      el("p", { id: "pi-proteger-ayuda", class: C.nota + " mt-1", texto: tx("protegerAyuda") })));
   }
 
   // Pasar lista antes de la ronda 1: quién llegó. Se prende con la casilla;
@@ -504,6 +579,7 @@
 
   async function emparejar(r, pedidas) {
     const v = t();
+    const extra = {};
     if (v.rondas.length !== r) throw new Error(tx("yaEmparejada"));
     if (T.enRevision(v)) throw new Error(tx("revisionPrimero", { r }));
     if (r === 0 && !Array.isArray(v.numeracion)) T.fijarNumeracion(v);
@@ -533,11 +609,30 @@
       if (T.participantes(v, r, pedidas).length < 2) throw new Error(tx("pocosJugadores"));
       ronda = { mesas: T.emparejarKeizer(v, r, pedidas), ausencias: Object.assign({}, pedidas) };
     } else {
-      const juegan = T.participantes(v, r, pedidas);
-      if (juegan.length < 2) throw new Error(tx("pocosJugadores"));
-      const trf = T.aTrf(v, { hasta: r, proxima: { ausencias: pedidas } });
-      const mesas = T.leerPareo(v, await motor.emparejar(trf));
+      // Las parejas fijadas a mano no pasan por el motor: para él, esos
+      // jugadores no juegan esta ronda. Después se meten donde les toca.
+      const fijas = v.sistema === "suizo" && !E.esDeEquipos(v) ? parejasFijasValidas(v, r, pedidas).map((p) => ({ b: p.b, n: p.n })) : [];
+      const paraMotor = Object.assign({}, pedidas);
+      for (const p of fijas) { paraMotor[p.b] = "Z"; paraMotor[p.n] = "Z"; }
+      const juegan = T.participantes(v, r, paraMotor);
+      if (juegan.length + fijas.length * 2 < 2) throw new Error(tx("pocosJugadores"));
+      let mesas = juegan.length >= 2 ? T.leerPareo(v, await motor.emparejar(T.aTrf(v, { hasta: r, proxima: { ausencias: paraMotor } })))
+        : juegan.length === 1 ? [{ b: juegan[0], n: null, r: "bye" }] : [];
+      const incidencias = [];
+      if (v.protegerInstitucion && v.sistema === "suizo" && !E.esDeEquipos(v)) {
+        const p = T.protegerInstitucion(v, r, mesas);
+        mesas = p.mesas;
+        extra.protegidas = p.cambiadas;
+        if (p.cambiadas) incidencias.push(tx("protegerInc", { n: p.cambiadas }));
+        extra.quedan = p.quedan;
+      }
+      if (fijas.length) {
+        mesas = T.juntarFijas(v, r, mesas, fijas);
+        for (const p of fijas) incidencias.push(tx("fijasInc", { b: nombreDe(p.b), n: nombreDe(p.n) }));
+      }
       ronda = { mesas, ausencias: Object.assign({}, pedidas) };
+      if (fijas.length) ronda.fijas = fijas;
+      if (incidencias.length) ronda.incidencias = incidencias.map((texto) => ({ hora: Date.now(), tipo: "decision", texto }));
     }
     if (t() !== v || v.rondas.length !== r) throw new Error(tx("yaEmparejada"));
     // En un torneo por equipos, cada encuentro trae su alineación (los cuatro
@@ -557,6 +652,7 @@
     delete v.pedidas;
     guardar();
     if (movidas.length) Avisos.avisar(tx("mesasFijasAplicadas", { l: movidas.map((x) => x.nombre + " → " + tx("mesa") + " " + x.mesa).join(", ") }), { tipo: "info" });
+    return extra;
   }
 
   // Publicar la ronda en revisión: desde acá la ven todos (lo publicado, el
@@ -590,6 +686,7 @@
     const sinAcreditar = new Set(deshecha.sinAcreditar || []);
     const marcadas = Object.fromEntries(Object.entries(deshecha.ausencias || {}).filter(([id]) => !sinAcreditar.has(id)));
     v.pedidas = { r, ausencias: marcadas };
+    if (deshecha.fijas && deshecha.fijas.length) v.pedidas.parejas = deshecha.fijas.map((p) => ({ b: p.b, n: p.n }));
     if (r === 0 && v.sistema !== "todos" && !v.numeracionDeArchivo) v.numeracion = null;
     // Sin la ronda 1, el orden de tableros se vuelve a poder cambiar.
     if (r === 0) delete v.ordenTableros;

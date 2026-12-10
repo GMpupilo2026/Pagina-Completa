@@ -86,13 +86,14 @@
         return;
       }
       lista.append(el("div", { class: "pi-plantilla-mesa" },
-        el("span", { class: "pi-plantilla-num", texto: V.mesaFisica(v, i) }),
+        el("span", { class: "pi-plantilla-num", texto: V.mesaFisica(v, i) + (m.aMano ? "*" : "") }),
         jugadorCelda(m.b),
         el("span", { class: "pi-plantilla-vs" }, "–"),
         jugadorCelda(m.n),
         el("span", { class: "pi-plantilla-resultado" })));
     });
     hoja.append(lista);
+    if (R.mesas.some((m) => m.aMano)) hoja.append(el("p", { class: "pi-plantilla-torneo", texto: tx("leyendaAMano") }));
     imprimirCon("pi-imprimiendo-plantilla");
   }
   // Los gafetes: nombre, categoría, centro educativo y un QR a «Mi jugador»

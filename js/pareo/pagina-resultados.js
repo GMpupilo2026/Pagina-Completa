@@ -329,7 +329,7 @@
     R.mesas.forEach((m, i) => {
       if (m.n === null) {
         cuerpo.append(el("tr", {},
-          el("td", { class: "num", texto: V.mesaFisica(v, i) }), el("td", { class: "num", texto: num.get(m.b) }),
+          el("td", { class: "num", texto: V.mesaFisica(v, i) + (m.aMano ? "*" : "") }), el("td", { class: "num", texto: num.get(m.b) }),
           el("td", { class: "font-semibold", texto: nombreDe(m.b) }), el("td", { class: "num", texto: puntosTexto(antes(m.b)) }),
           el("td", { class: "text-center", colspan: 4, texto: tx("byePareo", { p: puntosTexto(v.puntos.bye) }) })));
         return;
@@ -369,7 +369,7 @@
       const [mn, dn] = marcaDe(marcas, m.n, nombreDe(m.n), verDet);
       filaDet.append(el("td", { colspan: 8 }, db, dn));
       cuerpo.append(el("tr", { "data-nombres": normalizarBusqueda(nombreDe(m.b) + " " + nombreDe(m.n)) },
-        el("td", { class: "num", texto: V.mesaFisica(v, i) }), el("td", { class: "num", texto: num.get(m.b) }),
+        el("td", { class: "num", "data-a-mano": m.aMano ? "" : null, texto: V.mesaFisica(v, i) + (m.aMano ? "*" : "") }), el("td", { class: "num", texto: num.get(m.b) }),
         el("td", { class: "font-semibold" }, nombreDe(m.b), mb ? " " : null, mb), el("td", { class: "num", texto: puntosTexto(antes(m.b)) }),
         el("td", { class: "text-center" }, sel, el("span", { class: "pi-solo-imprimir", texto: m.r ? tx("corto_" + m.r) : "" }),
           m.ko && (m.llave || m.tercer) ? el("span", { class: "block text-xs " + C.nota, "data-llave": m.tercer ? "T" : m.llave + m.fase, texto: rotuloLlave(m) }) : null,
@@ -387,6 +387,8 @@
     });
     tabla.append(cuerpo);
     caja.append(el("div", { class: "overflow-x-auto" }, tabla));
+    // El asterisco de Swiss-Manager: la mesa no es la del motor.
+    if (R.mesas.some((m) => m.aMano)) caja.append(el("p", { id: "pi-leyenda-a-mano", class: C.nota + " mt-1", texto: tx("leyendaAMano") }));
   }
 
   // El nombre de la ronda en una eliminación directa: «Final», «Cuartos de final»…
@@ -494,7 +496,7 @@
   // V.modificarRonda (js/pareo/evento.js); cada cambio queda en las
   // incidencias y en el historial («Deshacer el último cambio»).
   const ERROR_MODIFICAR = { noSePuede: "modErr_noSePuede", sinRival: "modErr_sinRival", conResultado: "modErr_conResultado", mismo: "modErr_mismo", retirado: "modErr_retirado",
-    ningunoJuega: "modErr_ningunoJuega", noJuega: "modErr_noJuega", yaJuega: "modErr_yaJuega", yaHayBye: "modErr_yaHayBye" };
+    ningunoJuega: "modErr_ningunoJuega", noJuega: "modErr_noJuega", yaJuega: "modErr_yaJuega", yaHayBye: "modErr_yaHayBye", noSeMueve: "modErr_noSeMueve" };
   function pintarModificarRonda(caja, r) {
     const v = t();
     const R = v.rondas[r];
@@ -572,6 +574,25 @@
             const m = R.mesas[Number(selM.value)];
             hacer({ tipo: "colores", mesa: Number(selM.value) }, () => tx("modIncColores", { b: nombreDe(m.n), n: nombreDe(m.b) }), "pi-mod-invertir");
           } }, tx("modColores")))));
+    }
+
+    // Subir o bajar una mesa en la lista.
+    const movibles = R.mesas.map((m, i) => [m, i]).filter(([m]) => m.n != null);
+    if (movibles.length > 1) {
+      const selMv = el("select", { id: "pi-mod-mover-mesa", class: C.campoChico },
+        movibles.map(([m, i]) => el("option", { value: String(i), texto: tx("modMesaOpcion", { m: V.mesaFisica(v, i), b: nombreDe(m.b), n: nombreDe(m.n) }) })));
+      if (estado.modMover != null && movibles.some(([, i]) => i === estado.modMover)) selMv.value = String(estado.modMover);
+      const mover = (d, focoId) => {
+        const i = Number(selMv.value);
+        const m = R.mesas[i];
+        const a = V.mesaFisica(v, i), b = V.mesaFisica(v, i + d);
+        estado.modMover = i + d;
+        hacer({ tipo: "mover", mesa: i, d }, () => tx("modIncMover", { b: nombreDe(m.b), n: nombreDe(m.n), a, c: b }), focoId);
+      };
+      det.append(bloque("pi-mod-orden", tx("modMoverTitulo"), tx("modMoverAyuda"),
+        fila(campo("pi-mod-mover-mesa", tx("mesa"), selMv),
+          el("button", { type: "button", id: "pi-mod-subir", class: C.mini, onclick: () => mover(-1, "pi-mod-subir") }, tx("modSubir")),
+          el("button", { type: "button", id: "pi-mod-bajar", class: C.mini, onclick: () => mover(1, "pi-mod-bajar") }, tx("modBajar")))));
     }
 
     // Sacar a alguien de la ronda.

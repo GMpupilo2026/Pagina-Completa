@@ -782,6 +782,104 @@
   }
 
 
+  // ---------- Emparejar a mano antes del motor y no cruzar a la misma institución ----------
+  //
+  // Lo que en Swiss-Manager es «Emparejamientos manuales» (fijar unas parejas
+  // y que el programa empareje al resto) y «Proteger ronda (mismo número de
+  // club)». Ninguna de las dos cosas está en el Sistema Holandés: el
+  // comprobador de FIDE va a marcar esa ronda como distinta, y es lo esperado.
+  // Ver «Parejas fijadas y la misma institución» en docs/decisiones/juegos-y-torneos.md.
+
+  // Quién va «arriba» en una pareja: más puntos y, si empatan, el número
+  // menor (el que se busca el color, como en el C.04.3).
+  function deArriba(t, r, a, b) {
+    const num = numeros(t);
+    const pa = puntosHasta(t, a, r), pb = puntosHasta(t, b, r);
+    return pa !== pb ? (pa > pb ? a : b) : (num.get(a) <= num.get(b) ? a : b);
+  }
+  // El color que le toca a `a` contra `b` en la ronda r: el saldo de colores,
+  // después la última ronda en que llevaron colores distintos y, si nada
+  // decide, el color inicial alternado. Devuelve "w" o "b".
+  function colorSugerido(t, r, a, b, mesa) {
+    const h = historiaKeizer(t, r);
+    if (!h.has(a) || !h.has(b)) return "w";
+    const alto = deArriba(t, r, a, b);
+    const c = colorDeArriba(h, alto, alto === a ? b : a, mesa || 0, t.colorInicial);
+    return alto === a ? c : (c === "w" ? "b" : "w");
+  }
+
+  // Mete las parejas fijadas entre las mesas del motor, cada una donde le
+  // toca, con el orden de mesas del C.04.2: más puntos del de arriba, después
+  // más puntos entre los dos y después el número de emparejamiento más bajo.
+  // El bye del pareo sigue al final.
+  function juntarFijas(t, r, mesas, fijas) {
+    const pts = (id) => puntosHasta(t, id, r);
+    const num = numeros(t);
+    const peso = (m) => [Math.max(pts(m.b), pts(m.n)), pts(m.b) + pts(m.n), -Math.min(num.get(m.b), num.get(m.n))];
+    const antes = (x, y) => { const a = peso(x), b = peso(y); for (let k = 0; k < 3; k++) if (a[k] !== b[k]) return a[k] > b[k]; return false; };
+    const out = mesas.filter((m) => m.n != null);
+    const byes = mesas.filter((m) => m.n == null);
+    for (const f of fijas) {
+      const m = { b: f.b, n: f.n, r: null, aMano: true };
+      const k = out.findIndex((x) => antes(m, x));
+      if (k < 0) out.push(m); else out.splice(k, 0, m);
+    }
+    return out.concat(byes);
+  }
+
+  // Después del motor: si en una mesa juegan dos de la misma institución, la
+  // cambia con otra cercana (lo más parecida en puntos) para que no. Primero
+  // prueba cambiar a los dos de negras (cada uno conserva su color); si no
+  // alcanza, junta a los de blancas por un lado y a los de negras por otro,
+  // con el color que toque. Nunca arma una pareja que ya jugó ni toca una
+  // mesa fijada a mano ni el bye. Devuelve { mesas, cambiadas, quedan }:
+  // cuántas mesas se cambiaron y las que no tuvieron arreglo.
+  function protegerInstitucion(t, r, mesas, intocables) {
+    const porId = new Map(t.jugadores.map((j) => [j.id, j]));
+    const inst = (id) => claveEquipo((porId.get(id) || {}).institucion);
+    const choca = (a, b) => !!inst(a) && inst(a) === inst(b);
+    const jugaron = new Set();
+    for (let k = 0; k < Math.min(r, t.rondas.length); k++) for (const m of t.rondas[k].mesas) if (m.n != null) { jugaron.add(m.b + "|" + m.n); jugaron.add(m.n + "|" + m.b); }
+    const sirve = (a, b) => a !== b && !choca(a, b) && !jugaron.has(a + "|" + b);
+    const pts = (id) => puntosHasta(t, id, r);
+    const fijo = new Set(intocables || []);
+    const M = mesas.map((m) => Object.assign({}, m));
+    const libre = (i) => M[i].n != null && !fijo.has(i) && !M[i].r;
+    const conColor = (a, b, i) => (colorSugerido(t, r, a, b, i) === "w" ? { b: a, n: b } : { b: b, n: a });
+    const tocadas = new Set();
+    for (let vuelta = 0; vuelta < 3; vuelta++) {
+      let cambio = false;
+      for (let i = 0; i < M.length; i++) {
+        if (!libre(i) || !choca(M[i].b, M[i].n)) continue;
+        const pi = Math.max(pts(M[i].b), pts(M[i].n));
+        let mejor = null;
+        for (let j = 0; j < M.length; j++) {
+          if (j === i || !libre(j)) continue;
+          const d = Math.abs(pi - Math.max(pts(M[j].b), pts(M[j].n)));
+          const A = M[i], B = M[j];
+          // Opción 1: se cambian los de negras.
+          if (sirve(A.b, B.n) && sirve(B.b, A.n)) {
+            const costo = d * 10 + Math.abs(i - j) * 0.01;
+            if (!mejor || costo < mejor.costo) mejor = { costo, x: { b: A.b, n: B.n }, y: { b: B.b, n: A.n }, j };
+          }
+          // Opción 2: blancas con blancas y negras con negras, con su color.
+          if (sirve(A.b, B.b) && sirve(A.n, B.n)) {
+            const costo = d * 10 + 5 + Math.abs(i - j) * 0.01;
+            if (!mejor || costo < mejor.costo) mejor = { costo, x: conColor(A.b, B.b, i), y: conColor(A.n, B.n, j), j };
+          }
+        }
+        if (!mejor) continue;
+        Object.assign(M[i], mejor.x, { aMano: true });
+        Object.assign(M[mejor.j], mejor.y, { aMano: true });
+        tocadas.add(i); tocadas.add(mejor.j);
+        cambio = true;
+      }
+      if (!cambio) break;
+    }
+    const quedan = M.map((m, i) => [m, i]).filter(([m]) => m.n != null && choca(m.b, m.n)).map(([m, i]) => ({ mesa: i, b: m.b, n: m.n }));
+    return { mesas: M, cambiadas: tocadas.size, quedan };
+  }
+
   // Los sistemas con el calendario fijo de antemano (no se empareja ronda a
   // ronda con el motor): todos contra todos, Scheveningen y la eliminación
   // directa (que depende de quién pasó, pero no del motor).
@@ -1060,6 +1158,7 @@
 
   const api = {
     USOS_ELO, elosDe, eloElegido, aplicarElo, enRevision, publico,
+    colorSugerido, juntarFijas, protegerInstitucion,
     PUNTOS_FIDE, TITULOS, nuevo, ordenInicial, fijarNumeracion, sortearNumeracion, sortearColor, numeros, situacion, puntos, puntosHasta,
     rondaCompleta, participantes, retirosPorIncomparecencia, berger, rondaTodos, rondasTodos, aTrf,
     COLORES_SCHEVENINGEN, MAX_SCHEVENINGEN, equiposScheveningen, rondaScheveningen, rondasScheveningen, marcadorScheveningen,
