@@ -21659,6 +21659,63 @@ encargado mira desde su QR, no conecta.
   reloj, salta (el reloj al revés hace saltar además «el reloj y el tablero no
   coinciden» en una partida normal).
 
+#### La prueba de carga: 60 tableros
+
+Lo pidió el dueño el 10/12 (la mejora 6). Las otras pruebas de «Transmitir sin
+LiveChess» usan tres tableros, y con tres todo llega al instante. En el
+Metropolitano son unos 60, en tres cadenas de unos 20 (una por torneo y por
+puerto). Si algo de la página crece con el número de tableros, la transmisión
+se atrasa o la página se traba sin dar ningún error; por ejemplo, pintar la
+tabla entera en cada lectura o armar un PGN por cada jugada.
+
+`verificar-pareo-dgt-carga.js` pone 60 tableros virtuales
+(`js/pareo/dgt-tablero.js`) en tres puertos de mentira, **lentos como uno de
+verdad**:
+- cada byte, de ida y de vuelta, tarda lo que tarda a 9600 baudios (10 bits);
+- pasa un mensaje a la vez por cadena;
+- el tablero tarda 80 ms en contestar, lo más que dice DGT (con 8 ms la
+  prueba no medía nada: todo llegaba en medio segundo).
+
+Cada tablero juega una partida modelo a una jugada cada 2,4–5,6 s, más rápido
+que un blitz: 720 jugadas en menos de un minuto.
+
+Lo que midió el 10/12, en la computadora del dueño:
+- **Encontrar los tableros la primera vez: ~1 minuto** por cadena de 20, con
+  las tres cadenas a la vez. Son unos 3 s por tablero: el ping general, que
+  choca, el «ignora el próximo ping» y leer el tablero entero.
+- **Al reiniciar la página a media ronda, vuelven en unos 30 s**, la mitad
+  que la primera vez, y siguen con sus partidas. La página recuerda las
+  direcciones (`estado.conocidos`) y les pregunta directo. El resto del tiempo
+  se va en dos cosas:
+  - asegurarse de que no haya uno nuevo: tres pings generales sin respuesta,
+    con el «ignora el próximo» a cada uno antes de cada ping;
+  - leer cada tablero entero.
+
+  No se acortó a dos semanas del torneo: es la parte que encuentra los
+  tableros cuyas respuestas chocan.
+- **Cada jugada se ve en la página (y en la Mesa del árbitro) en 1,6 s de
+  mediana, el 95 % en menos de 3,6 s y la peor en 4,4 s.** Una vuelta por 20
+  tableros dura unos 2 s: una jugada espera, como mucho, casi una vuelta
+  entera.
+- **La página no se traba**: un reloj de 100 ms se atrasa unos 100 ms como
+  mucho.
+- **Lichess recibe una subida cada 3 s por ronda**, no una por jugada. Al
+  final tiene las 60 partidas enteras.
+
+Por eso conviene **una cadena por torneo**. Con los 60 en una sola cadena
+(medido aparte, no queda en la prueba) también funciona, pero más lento:
+- encontrarlos la primera vez tardó 4,7 minutos;
+- las jugadas llegaron en 4,8 s de mediana, el 95 % en 10,8 s y la peor en
+  13 s.
+
+Los topes de la prueba dan el doble de margen para las máquinas del CI:
+- la mediana, menos de 4 s;
+- el 95 %, menos de 8 s;
+- la traba, menos de 1 s;
+- al reiniciar, que vuelvan en menos de 60 s.
+
+Si cada lectura de un tablero se demora 400 ms más, la prueba falla.
+
 #### Pasar la partida a otro tablero, y la transmisión sin internet
 
 Lo pidió el dueño el 10/12 (las mejoras 4 y 5 de la lista sacada del manual de
