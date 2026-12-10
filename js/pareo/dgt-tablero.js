@@ -220,7 +220,8 @@
           const desde = memoria.lastIndexOf(EE.START_TAG);
           t.siguiendo = true;
           enviado = memoria.length;
-          return [mensajeBus(0x06, direccion, desde < 0 ? [] : memoria.slice(desde))];
+          // Sin ninguna marca de comienzo, toda la memoria.
+          return [mensajeBus(0x06, direccion, memoria.slice(Math.max(0, desde)))];
         }
         case 0x88: t.bus = false; return [];
         case 0x89: t.bus = false; t.modo = "quieto"; return [];

@@ -190,6 +190,63 @@ async function pruebaPartidas() {
   cierto("el PGN lleva el reloj de cada jugada como lo lee Lichess: { [%clk 0:04:57] }", /^1\. \S+ \{ \[%clk 0:0\d:\d\d\] \} \S+ \{ \[%clk 0:0\d:\d\d\] \}/.test(txt), txt.slice(0, 80));
 }
 
+// Bajar las partidas que quedaron en la memoria de un tablero (0x86), sin
+// haber armado ningún torneo.
+async function pruebaMemoria() {
+  console.log("\n=== Las partidas de la memoria del tablero ===");
+  const tab = T.crear({ serie: "10001", reloj: { izquierda: 300, derecha: 300, turno: null } });
+  const cad = L.crearCadena(cadenaVirtual([tab], { semilla: 4, rotas: 0.3 }), rapida);
+  await cad.encontrar();
+  tab.recibir([0x4a]); tab.recibir(L.pedido(0x85, 10001));   // la marca de comienzo (la pone LiveChess)
+  const a = new Chess();
+  const tiempos = [];
+  for (const [m, seg] of [["e4", 298], ["e5", 297], ["Bc4", 290], ["Nc6", 288], ["Qh5", 280], ["Nf6", 270], ["Qxf7#", 275]]) {
+    const mv = a.move(m), lado = mv.color === "w" ? "izquierda" : "derecha";
+    tab.reloj[lado] = seg; tiempos.push(seg);
+    tab.jugar(mv, a.fen()); tab.apretar(lado);
+  }
+  tab.ponerFen("8/8/8/8/8/8/8/8 w - - 0 1");                  // recogen las piezas
+  tab.ponerFen(new Chess().fen());                            // y arman la siguiente
+  const b = new Chess();
+  for (const m of ["d4", "d5", "c4"]) tab.jugar(b.move(m), b.fen());
+  const r = await cad.memoria(10001);
+  const ps = r.eventos ? L.partidasDeMemoria(Chess, r.eventos) : [];
+  igual("con respuestas rotas, se vuelve a pedir y salen las dos partidas, cada una con lo suyo",
+    ps.map((x) => [x.jugadas.join(" "), x.resultado, x.rehechas]), [[a.history().join(" "), "1-0", 0], [b.history().join(" "), "*", 0]]);
+  igual("la primera, con el reloj de cada jugada (lo que quedó al apretar)", ps[0] && ps[0].tiempos, tiempos);
+  igual("y en PGN, con %clk", ps[0] && L.textoPgn(ps[0].jugadas, ps[0].tiempos, ps[0].resultado).slice(0, 49), "1. e4 { [%clk 0:04:58] } e5 { [%clk 0:04:57] } 2.");
+
+  // Eventos a mano: las blancas del otro lado, y un apagón a media partida.
+  const piezas = (fen) => { const out = []; for (const ch of fen.split(" ")[0]) { if (ch === "/") continue; if (/\d/.test(ch)) for (let i = 0; i < +ch; i++) out.push(0); else out.push(".PRNBKQprnbkq".indexOf(ch)); } return out; };
+  const cambios = (fa, fb, giro) => {
+    const x = piezas(fa), y = piezas(fb), ev = [];
+    for (let i = 0; i < 64; i++) if (x[i] !== y[i] && !y[i]) ev.push({ tipo: "pieza", casilla: giro ? 63 - i : i, pieza: 0 });
+    for (let i = 0; i < 64; i++) if (x[i] !== y[i] && y[i]) ev.push({ tipo: "pieza", casilla: giro ? 63 - i : i, pieza: y[i] });
+    return ev;
+  };
+  const jugadas = (lista, giro, ch) => { const ev = []; for (const m of lista) { const antes = ch.fen(); ch.move(m); ev.push(...cambios(antes, ch.fen(), giro)); } return ev; };
+  const g = new Chess();
+  const girada = [{ tipo: "marca", marca: "inicio-rotado" }].concat(jugadas(["Nf3", "d5", "g3"], true, g));
+  igual("con las blancas del otro lado (la marca 0x7a)", L.partidasDeMemoria(Chess, girada).map((x) => x.jugadas.join(" ")), ["Nf3 d5 g3"]);
+  const h = new Chess();
+  const apagon = [{ tipo: "marca", marca: "inicio" }].concat(jugadas(["e4", "c5"], false, h), [{ tipo: "marca", marca: "encendido" }],
+    cambios("8/8/8/8/8/8/8/8 w - - 0 1", h.fen(), false), jugadas(["Nf3", "d6"], false, h));
+  igual("se apagó a media partida: al encender vuelve a contar lo que tiene encima y la partida sigue", L.partidasDeMemoria(Chess, apagon).map((x) => x.jugadas.join(" ")), ["e4 c5 Nf3 d6"]);
+  const k = new Chess();
+  const salto = [{ tipo: "marca", marca: "inicio" }].concat(jugadas(["e4", "e5"], false, k));
+  const antesDelSalto = k.fen();
+  ["Nf3", "Nc6", "Bb5"].forEach((m) => k.move(m));
+  salto.push(...cambios(antesDelSalto, k.fen(), false), ...jugadas(["a6"], false, k));
+  const rs = L.partidasDeMemoria(Chess, salto)[0];
+  const fin = new Chess(); (rs ? rs.jugadas : []).forEach((m) => fin.move(m));
+  igual("tres jugadas que el tablero vio de golpe se rehacen, la partida sigue, y dice que el orden puede no ser ese (Ab5 antes de Cf3 también llega)",
+    [fin.fen().split(" ")[0], rs && rs.jugadas.length, rs && rs.rehechas, rs && rs.dudoso], [k.fen().split(" ")[0], 6, 3, true]);
+  const m1 = new Chess(), m2 = new Chess();
+  const sinMarca = [{ tipo: "marca", marca: "inicio" }].concat(jugadas(["e4", "e5"], false, m1), cambios(m1.fen(), m2.fen(), false), jugadas(["d4"], false, m2));
+  igual("si el tablero no deja la marca de posición inicial, la partida nueva empieza igual al armar las piezas", L.partidasDeMemoria(Chess, sinMarca).map((x) => x.jugadas.join(" ")), ["e4 e5", "d4"]);
+  igual("sin jugadas (solo armaron las piezas), no hay partida", L.partidasDeMemoria(Chess, [{ tipo: "marca", marca: "inicio" }]), []);
+}
+
 // Las piezas como las ve un tablero de verdad (lo describe DGT): lo nuevo
 // antes que lo viejo, la dama que pasa por las casillas del medio, la pieza
 // comida que nunca se ve vacía, el enroque que empieza por la torre; y las
@@ -1046,6 +1103,18 @@ async function pruebaSala(browser) {
   await p.evaluate(() => { window.__tabs[2].reloj.bateriaBaja = true; });
   await esperarAviso("Tablero 10003 .*batería baja");
   cierto("el reloj con batería baja se avisa", (await avisos()).some((x) => x === "Atención: Tablero 10003 (Sub-12, mesa 3, Gimnasio): el reloj avisa batería baja. Cámbiale las pilas entre partidas: si se apaga, no llega el tiempo."), (await avisos()).join(" | "));
+  // Las partidas de la memoria del tablero (toda su historia en esta prueba).
+  await p.click("#directo-memoria summary");
+  await p.click("#directo-memoria-leer");
+  await p.waitForFunction(() => /^En la memoria hay/.test(document.getElementById("directo-memoria-msg").textContent), null, { timeout: 15000 });
+  const enMemoria = await p.$$eval("#directo-memoria-lista li", (l) => l.map((x) => x.textContent));
+  cierto("«Leer la memoria del tablero» las lista; la última es la de ahora, con las tres jugadas que no vio rehechas",
+    /^10 jugadas: 1\. d3 a6 2\. Rd2 a5 3\. Re3 a4 … \(3 rehechas: el tablero no las vio\)$/.test(enMemoria[enMemoria.length - 1]), enMemoria.join(" | "));
+  const [mem] = await Promise.all([p.waitForEvent("download"), p.click("#directo-memoria-bajar")]);
+  const pgnMem = fs.readFileSync(await mem.path(), "utf8");
+  cierto("«Bajar el PGN» baja todas, cada una con su encabezado, y con el reloj que quedó al apretar",
+    /^memoria-tablero-10003-\d{4}-\d\d-\d\d\.pgn$/.test(mem.suggestedFilename()) && (pgnMem.match(/\[Event "Memoria del tablero 10003"\]/g) || []).length === enMemoria.length &&
+      /\n1\. d3 \{ \[%clk 0:04:58\] \} a6 \{ \[%clk 0:04:58\] \} 2\. Kd2 [^\n]* 4\. Ke4 \{ \[%clk 0:04:52\] \} Nc6 5\. c3 Nf6\+ \*$/.test(pgnMem.trim()), mem.suggestedFilename() + " " + JSON.stringify(pgnMem.slice(-200)));
   cierto("sin errores en la página", errores.length === 0, errores.join(" | "));
   await ctx.close();
 }
@@ -1054,6 +1123,7 @@ async function pruebaSala(browser) {
   pruebaPiezas();
   await pruebaCadena();
   await pruebaPartidas();
+  await pruebaMemoria();
   pruebaDesorden();
   if (process.argv.includes("--sin-navegador")) return terminar();
   const browser = await chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined });
