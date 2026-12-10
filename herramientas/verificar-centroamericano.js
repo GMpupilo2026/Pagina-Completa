@@ -267,11 +267,11 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
   // tiene partidas de verdad, sin las filas «sin emparejar». Una página armada
   // como la de chess-results (los nombres, inventados).
   {
-    const fuente = fs.readFileSync(path.join(RAIZ, "supabase/functions/sala-jugadores/index.ts"), "utf8");
-    const modulo = "type Mesa = { mesa: number; blancas: { no: number; titulo: string; nombre: string }; negras: { no: number; titulo: string; nombre: string } | null; resultado: string };\nconst MAX_JUGADORES = 1500;\n"
-      + fuente.slice(fuente.indexOf("function texto("), fuente.indexOf("// El torneo (su número) a partir de un enlace")).replace(/export function /g, "function ") + "\nexport { leerRonda };\n";
+    // Los lectores de las tablas de chess-results están en una sola copia,
+    // _compartido/chess-results-tablas.ts (los usan sala-jugadores y
+    // metropolitano-chess-results): se prueban de ahí, tal cual.
     const tmp = path.join(require("os").tmpdir(), "sala-leer-ronda-" + process.pid + ".mts");
-    fs.writeFileSync(tmp, modulo);
+    fs.copyFileSync(path.join(RAIZ, "supabase/functions/_compartido/chess-results-tablas.ts"), tmp);
     const cab = '<tr class="CRg1b"><th class="CRc">M.</th><th class="CRc">No.</th><th class="CRc"></th><th class="CR"></th><td class="CR">White</td><th class="CRc">Elo</th><th class="CRc">Pts.</th><th class="CRc">Resultado</th><th class="CRc">Pts.</th><th class="CR"></th><td class="CR">Black</td><th class="CRc">Elo</th><th class="CRc">&nbsp;</th><th class="CRc">No.</th></tr>';
     const sinEmp = (m, no, n) => '<tr class="CRng2"><td class="CRc">' + m + '</td><td class="CRc">' + no + '</td><td class="CR"><div class="tn_CRC"></div></td><td class="CR"></td><td class="CRC"><a href="x">' + n + '</a></td><td class="CRc">1800</td><td class="CRc">0</td> <td class="CRc">0</td><td class="CRc"></td> <td class="CR"></td><td class="CR">sin emparejar</td><td class="CRc">&nbsp;</td><td class="CRc">&nbsp;</td><td></td></tr>';
     const mesa = (m, b, nb, n, nn, res) => '<tr class="CRg1"><td class="CRc">' + m + '</td><td class="CRc">' + b + '</td><td class="CR"></td><td class="CR"></td><td class="CR"><a href="x">' + nb + '</a></td><td class="CRc">1900</td><td class="CRc">0</td><td class="CRc">' + res + '</td><td class="CRc">0</td><td class="CR"></td><td class="CR"><a href="x">' + nn + '</a></td><td class="CRc">1800</td><td class="CR"></td><td class="CRc">' + n + '</td></tr>';
@@ -280,11 +280,18 @@ ok("la página carga el cliente de Supabase antes que su código en vivo", html.
       + '<h3>2. Ronda el 2026/11/02 a las 3:30pm</h3>' + tabla(sinEmp(1, 15, "Dos, Beto"))
       + '<h3>1. Ronda el 2026/11/02 a las 9:30am</h3>' + tabla(mesa(1, 1, "Tres, Carla", 21, "Cuatro, Dani", "") + mesa(2, 22, "Cinco, Eva", 2, "Seis, Fito", "") + sinEmp(3, 9, "Siete, Gabi"));
     const r = require("child_process").spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e",
-      `const { leerRonda } = await import(${JSON.stringify(tmp)}); process.stdout.write(JSON.stringify(leerRonda(process.argv[1])));`, html], { encoding: "utf8" });
+      `const { leerRonda } = await import(${JSON.stringify(require("url").pathToFileURL(tmp).href)}); process.stdout.write(JSON.stringify(leerRonda(process.argv[1])));`, html], { encoding: "utf8" });
     fs.rmSync(tmp, { force: true });
     const pr = r.status === 0 ? JSON.parse(r.stdout) : null;
     ok("el pareo de chess-results: la ronda «1. Ronda el …», la última con partidas de verdad, sin las filas «sin emparejar»",
        !!pr && pr.ronda === 1 && pr.mesas.length === 2 && pr.mesas[1].negras && pr.mesas[1].negras.nombre === "Seis, Fito" && pr.mesas[1].mesa === 2, r.stderr || JSON.stringify(pr));
+    // leerRondas (la página pública del Metropolitano): todas las rondas con partidas, de la primera a la última.
+    fs.copyFileSync(path.join(RAIZ, "supabase/functions/_compartido/chess-results-tablas.ts"), tmp);
+    const r2 = require("child_process").spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e",
+      `const { leerRondas } = await import(${JSON.stringify(require("url").pathToFileURL(tmp).href)}); process.stdout.write(JSON.stringify(leerRondas(process.argv[1]).map((x) => x.ronda + ":" + x.mesas.length)));`, html], { encoding: "utf8" });
+    fs.rmSync(tmp, { force: true });
+    ok("leerRondas trae solo las rondas con partidas de verdad, en orden", r2.status === 0 && r2.stdout === JSON.stringify(["1:2"]), r2.stderr || r2.stdout);
+    ok("sala-jugadores ya no tiene su propia copia de los lectores", !/^function tablaCRs1|^export function leerRonda\(/m.test(fs.readFileSync(path.join(RAIZ, "supabase/functions/sala-jugadores/index.ts"), "utf8")));
   }
   const fn = fs.readFileSync(path.join(RAIZ, "supabase/functions/sala-jugadores/index.ts"), "utf8");
   ok("la función manda un solo resumen por país, ronda y modalidad (tnr «0» el clásico, «1» Rápidas, «2» Blitz), no uno por torneo",

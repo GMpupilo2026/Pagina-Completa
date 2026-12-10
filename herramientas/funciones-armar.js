@@ -71,7 +71,11 @@ const FUNCIONES = {
   // «Busca a tu jugador», el medallero y los avisos de ronda del
   // Centroamericano (verify_jwt en false: la revisión la dispara pg_cron con
   // el secreto). Ver su cabecera.
-  "sala-jugadores": ["webpush.ts"],
+  "sala-jugadores": ["webpush.ts", "chess-results-tablas.ts"],
+  // La lista inicial de cada torneo del Metropolitano y, para el público, las
+  // rondas y la clasificación que administración publicó junto con las
+  // cámaras. Ver su cabecera.
+  "metropolitano-chess-results": ["chess-results-tablas.ts"],
   // La calculadora de la selección CODICADER: lee un torneo entero de
   // chess-results, solo con licencia. Ver su cabecera.
   "seleccion-chess-results": [],
