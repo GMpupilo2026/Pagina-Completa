@@ -1175,7 +1175,8 @@
   // El árbitro cambia la ronda en juego sin deshacerla: cambia a dos
   // jugadores de lugar (también a uno que no juega por uno que sí, que es
   // como entra quien llegó tarde), invierte los colores de una mesa, saca a
-  // alguien o arma una mesa con dos que no juegan. Solo la última ronda, solo
+  // alguien, arma una mesa con dos que no juegan o sube o baja una mesa en la
+  // lista. Cada mesa tocada queda con `aMano` (el asterisco de las listas). Solo la última ronda, solo
   // en un suizo individual y solo en mesas sin resultado ni partida anotada:
   // lo que ya se jugó no se toca. Lo que apunta a una mesa por su número
   // (incidencias, discrepancias, lo de las cámaras, lo confirmado) se corre
@@ -1240,6 +1241,7 @@
       if (!m || m.n == null) return { error: "sinRival" };
       if (mesaTocada(m)) return { error: "conResultado", mesa: op.mesa };
       [m.b, m.n] = [m.n, m.b];
+      m.aMano = true;
       return { ok: true, repetidas: [] };
     }
     if (op.tipo === "intercambiar") {
@@ -1250,8 +1252,8 @@
       if (!pa && !pb) return { error: "ningunoJuega" };
       for (const p of [pa, pb]) if (p && mesaTocada(R.mesas[p.i])) return { error: "conResultado", mesa: p.i };
       if (pa && pb && pa.i === pb.i) return modificarRonda(t, r, { tipo: "colores", mesa: pa.i });
-      if (pa) R.mesas[pa.i][pa.lado] = b;
-      if (pb) R.mesas[pb.i][pb.lado] = a;
+      if (pa) { R.mesas[pa.i][pa.lado] = b; R.mesas[pa.i].aMano = true; }
+      if (pb) { R.mesas[pb.i][pb.lado] = a; R.mesas[pb.i].aMano = true; }
       if (!pa) { entra(R, a); sale(R, b); }
       if (!pb) { entra(R, b); sale(R, a); }
       return { ok: true, repetidas: repetidasDe(t, r, [pa && R.mesas[pa.i], pb && R.mesas[pb.i]]) };
@@ -1276,13 +1278,38 @@
         if (dondeJuega(R, id)) return { error: "yaJuega" };
       }
       if (n === null && R.mesas.some((x) => x.n === null)) return { error: "yaHayBye" };
-      const nueva = { b, n, r: null };
+      const nueva = { b, n, r: null, aMano: true };
       entra(R, b);
       if (n) entra(R, n);
       const k = meterMesa(R, nueva);
       return { ok: true, mesa: k, repetidas: repetidasDe(t, r, [nueva]) };
     }
+    if (op.tipo === "mover") {
+      // Subir o bajar una mesa en la lista (el «fila −1 / fila +1» de
+      // Swiss-Manager). El bye del pareo no se mueve y nada pasa debajo de él.
+      const i = op.mesa, j = op.mesa + (op.d < 0 ? -1 : 1);
+      const a = R.mesas[i], b = R.mesas[j];
+      if (!a || !b || a.n == null || b.n == null) return { error: "noSeMueve" };
+      R.mesas[i] = b; R.mesas[j] = a;
+      cambiarMesasDeLugar(R, i, j);
+      a.aMano = true; b.aMano = true;
+      return { ok: true, mesa: j, repetidas: [] };
+    }
     return { error: "noSePuede" };
+  }
+  // Lo que apunta a las mesas i y j (de 0) se cambia de una a la otra, como
+  // las mesas mismas.
+  function cambiarMesasDeLugar(R, i, j) {
+    const cambia = (n1) => (n1 === i + 1 ? j + 1 : n1 === j + 1 ? i + 1 : n1);
+    const correr = (lista) => (lista || []).map((x) => (x.mesa === i + 1 || x.mesa === j + 1 ? Object.assign({}, x, { mesa: cambia(x.mesa) }) : x));
+    if (R.incidencias) R.incidencias = correr(R.incidencias);
+    if (R.discrepancias) R.discrepancias = correr(R.discrepancias);
+    if (R.deCamaras) R.deCamaras = correr(R.deCamaras);
+    if (R.confirmadas) R.confirmadas = R.confirmadas.map((k) => {
+      const [m, res] = String(k).split("|");
+      const n = Number(m);
+      return (n === i ? j : n === j ? i : n) + "|" + res;
+    });
   }
   // Quienes pueden entrar a la ronda: los que siguen en el torneo y no
   // tienen mesa.

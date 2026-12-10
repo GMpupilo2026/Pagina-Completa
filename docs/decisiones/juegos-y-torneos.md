@@ -3185,6 +3185,52 @@ emparejamiento entero, y con partidas ya empezadas eso no sirve.
   de punta a punta (agregar a alguien, meterlo, invertir, armar con el bye,
   una mesa con resultado que no se deja tocar y deshacer).
 
+### Parejas fijadas y la misma institución (lo que faltaba frente a Swiss-Manager)
+
+El 10/12/2026 el dueño pidió revisar el manual de Swiss-Manager (la guía de
+Tania Karali para FIDE, 2020) y hacer todo lo que Pareo Integral no tenía. De
+emparejar a mano ya estaba casi todo en «Modificar la ronda sin deshacerla»;
+faltaban tres cosas del capítulo 6 y el «Proteger ronda (mismo número de
+club)» del apéndice A:
+
+- **Fijar parejas antes de emparejar** (`pintarParejasFijas` en
+  `js/pareo/pagina-rondas.js`): solo en un suizo individual. Se guardan en
+  `v.pedidas.parejas` (lo pedido para la ronda, que ya sobrevive a cerrar la
+  página). Al emparejar, **para el motor esos jugadores no juegan** (van con
+  «Z» en la línea de la ronda siguiente del TRF, igual que un ausente) y
+  después `T.juntarFijas` mete cada pareja donde le toca con el orden de
+  mesas del C.04.2 (puntos del de arriba, suma, número más bajo; con todos
+  en cero, la pareja 1-2 va en la mesa 1: la primera versión la dejaba al
+  final y se vio en la captura). La ronda guarda `fijas`, y «Deshacer el
+  emparejamiento» las vuelve a dejar pedidas.
+- **El color de una pareja fijada lo sugiere `T.colorSugerido`**: reusa la
+  historia de colores del Keizer (saldo, después la última ronda con colores
+  distintos, después el color inicial). No es el C.04.3 completo, es una
+  sugerencia: el árbitro la puede invertir.
+- **«No emparejar a dos de la misma institución»** (`T.protegerInstitucion`):
+  bbpPairings no sabe de parejas prohibidas (no lee líneas XXP; se buscó en
+  el binario), así que va **después** del motor: cada mesa con dos de la
+  misma institución se cambia con la mesa más cercana en puntos, primero
+  cambiando a los de negras (nadie cambia de color) y si no, blancas con
+  blancas y negras con negras con el color sugerido. **Nunca arma una
+  pareja que ya jugó**, no toca una pareja fijada ni el bye, y lo que no tuvo
+  arreglo lo devuelve en `quedan` para que la página lo diga. La casilla se
+  recuerda en el torneo (`v.protegerInstitucion`) y se apaga en cualquier
+  ronda, como en Swiss-Manager. La institución se compara como en
+  Scheveningen (`claveEquipo`: sin tildes, mayúsculas ni espacios de más).
+- **El asterisco**: toda mesa que no salió del motor lleva `aMano` (las
+  fijadas, las cambiadas por institución y las que toca «Modificar la
+  ronda»), y el número de mesa sale con «*» y una leyenda en la ronda y en la
+  plantilla para la pared. No va al TRF (no tiene dónde) ni a lo publicado.
+- **Cambiar el orden de las mesas**: la op `mover` de `V.modificarRonda`
+  cambia una mesa con la de al lado; lo que apunta a las dos por número
+  (incidencias, discrepancias, cámaras, lo confirmado) se cambia con ellas
+  (`cambiarMesasDeLugar`). El bye no se mueve.
+- **El comprobador de FIDE marca esas rondas como distintas** del Sistema
+  Holandés. Es lo esperado y el texto de la página lo dice.
+- `verificar-pareo-fijas.js` lo prueba sin navegador (incluido el motor de
+  verdad, que no empareja a los fijados) y en la página.
+
 ### Los desempates: C.07:2026, traducido de chesspairing y comparado con él
 
 - `js/pareo/desempates.js` es la traducción de `chesspairing` (Gert Nutterts,
