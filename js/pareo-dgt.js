@@ -284,6 +284,7 @@
         estado.retraso = m;
         guardar();
         pintarRetraso();
+        document.dispatchEvent(new CustomEvent("pareo-dgt:retraso"));   // la sala con retraso usa el mismo
         const actuales = estado.torneos.map((t) => [t, t.ultima && t.rondas && t.rondas[String(t.ultima.ronda)]]).filter(([, r]) => r && r.lichess);
         if (!actuales.length || !token) return;
         const el = $("retraso-estado");
@@ -917,6 +918,7 @@
         vigilar: () => { if (!vigilando && estado.torneos.length) vigilar(true); },
         lichessListo: () => !!(token && usuarioLichess),
         empujar: (idRonda, pgn) => lichess("/api/broadcast/round/" + idRonda + "/push", { texto: pgn }),
+        retraso: () => estado.retraso,   // minutos del público de Lichess (la sala con retraso usa el mismo)
         opcionesPgn: () => ({ sinTildes: estado.sinTildes, sitio: estado.lugar || undefined }),
         bajar,
         anotar,

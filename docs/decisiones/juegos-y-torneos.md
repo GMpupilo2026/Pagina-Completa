@@ -21858,16 +21858,10 @@ Lo que midió el 10/12, en la computadora del dueño:
 - **Encontrar los tableros la primera vez: ~1 minuto** por cadena de 20, con
   las tres cadenas a la vez. Son unos 3 s por tablero: el ping general, que
   choca, el «ignora el próximo ping» y leer el tablero entero.
-- **Al reiniciar la página a media ronda, vuelven en unos 30 s**, la mitad
-  que la primera vez, y siguen con sus partidas. La página recuerda las
-  direcciones (`estado.conocidos`) y les pregunta directo. El resto del tiempo
-  se va en dos cosas:
-  - asegurarse de que no haya uno nuevo: tres pings generales sin respuesta,
-    con el «ignora el próximo» a cada uno antes de cada ping;
-  - leer cada tablero entero.
-
-  No se acortó a dos semanas del torneo: es la parte que encuentra los
-  tableros cuyas respuestas chocan.
+- **Al reiniciar la página a media ronda, vuelven en unos 13 s**, y siguen con
+  sus partidas. Al principio eran 30 s; se acortó en la tercera tanda (ver
+  «La tercera tanda: el ensayo, volver rápido, la pieza caída, la sala con
+  retraso y la salud»).
 - **Cada jugada se ve en la página (y en la Mesa del árbitro) en 1,6 s de
   mediana, el 95 % en menos de 3,6 s y la peor en 4,4 s.** Una vuelta por 20
   tableros dura unos 2 s: una jugada espera, como mucho, casi una vuelta
@@ -21932,6 +21926,111 @@ Lo prueba `verificar-pareo-dgt-lector.js` (`pruebaCambioYRed`): pasar la mesa
 sigue la partida), el aviso sin red, el PGN de respaldo con la jugada hecha
 sin red, y que al volver Lichess la recibe. Si no se mueve la partida
 guardada, o si se quita la detección de la falta de red, la prueba falla.
+
+#### La tercera tanda: el ensayo, volver rápido, la pieza caída, la sala con retraso y la salud
+
+El dueño la pidió el 10/12, después de la prueba de carga. Son las mejoras 2 a
+6 de la lista que se le propuso; la 1, los avisos al reloj del principal,
+quedó para después. Dos de las cinco ya existían en parte, y se agregó solo lo
+que faltaba:
+- la pieza caída ya tenía el aviso de la sala con las casillas;
+- la sala ya se podía proyectar, pero solo con todo junto y en vivo.
+
+**El guion del ensayo** (`js/pareo-dgt-ensayo.js`, «El ensayo con los
+tableros reales», plegado en la sección 5).
+- Casi todo se probó con tableros simulados. Lo que falta es verlo con los
+  tableros, los cables y la red de la sala, y un ensayo sin lista depende de
+  acordarse de todo.
+- Son quince pasos en orden, de conectar las cadenas a comparar el PGN con
+  las planillas. Cada paso dice qué hacer y cómo se ve que salió bien, y se
+  marca «Salió bien» o «Falló», con la hora y una nota. Tocar otra vez el
+  mismo botón lo desmarca: un paso marcado por error no se queda así.
+- Se guarda en `localStorage` (`pareo-dgt-ensayo`) y sobrevive a la recarga,
+  que es uno de los pasos. Cada resultado va también a la bitácora.
+- «Bajar el informe del ensayo» da un `.txt` con cada paso, su resultado, su
+  hora y su nota.
+- «Empezar otro ensayo» borra con `Avisos.confirmar`, en rojo, y pide bajar
+  antes el informe.
+- Los pasos se marcan a mano: la página no puede saber si Lichess mostró la
+  jugada 2 minutos después ni si una pieza tumbada se vio en el panel.
+
+**Volver rápido al recargar**: de 30 s a 13 s, con 60 tableros en tres
+cadenas (`verificar-pareo-dgt-carga.js`, que ahora exige menos de 25 s). Los
+30 s salían de tres cosas:
+- `reconectar()` abría los puertos **uno detrás de otro**, así que la tercera
+  cadena esperaba a las otras dos. Ahora se abren con `Promise.all`.
+- Cada puerto preguntaba por **todos** los tableros conocidos, también los de
+  las otras cadenas. Cada uno que no está cuesta la espera entera de 300 ms:
+  40 ajenos son 12 s. Ahora la página guarda qué tableros se encontraron
+  juntos (`estado.grupos`, uno por cadena). `encontrar(conocidos, { grupos })`
+  pregunta a dos de cada grupo; si ninguno contesta, el grupo es de otra
+  cadena y se salta.
+- Después venían siempre tres vueltas de ping general sin nadie nuevo, cada
+  una con el «ignora el próximo» a los 20. Si contestaron **todos** los del
+  grupo, es la misma cadena de antes y basta una vuelta. Un tablero nuevo
+  igual aparece en esa vuelta (probado). Si falta uno del grupo (se cambió de
+  cadena o se apagó), vuelven las tres.
+- La primera búsqueda, sin grupos guardados, no cambió (~1 minuto): es la
+  que tiene que desenredar los choques del ping general.
+
+**La pieza caída** (el panel de la mesa).
+- El aviso de la sala sale a los 30 s (`TRABADA_MS`), porque una pieza en la
+  mano dura segundos. Pero quien tiene la mesa abierta en el panel la quiere
+  ver antes.
+- A los 5 s sin coincidir (`REHACER_MS`, la misma espera que para buscar
+  jugadas que el tablero no vio), el panel muestra lo que tiene encima y, al
+  lado, **«Cómo debería estar (la partida)»**.
+- Las casillas que no cuadran van marcadas en los dos tableros
+  (`.cine-sq-revisar`) y escritas: «h2 (encima: nada; debería: un peón
+  blanco)». Si hay una, se agrega la explicación de `jugadaProbable`.
+- La marca son dos anillos por dentro, blanco y rojo (#b91c1c), que se ven
+  sobre cualquier color de casilla que haya elegido quien mira. El dato no va
+  solo en el color: también va escrito.
+- Al acomodar las piezas, la comparación se va y la partida sigue sola, como
+  siempre. El intervalo de un segundo repinta el panel mientras esté trabada,
+  para que aparezca sin esperar otra lectura.
+
+**La sala de una categoría, con el retraso de Lichess.** En el Metropolitano
+hay un televisor por torneo, y el público de la sala no debería ver antes que
+el de Lichess lo que el retraso esconde.
+- Junto a «Proyectar la sala» se elige la categoría (o todas) y «Con el
+  retraso de Lichess (N min)», el mismo número del paso 3. Cada combinación
+  es su propia ventana (`salas`, un `Map`), así que pueden quedar abiertas
+  tres, una por pantalla.
+- Con retraso, la ventana muestra cada partida **como estaba esos minutos
+  atrás**: las jugadas tienen su hora (`p.linea()`), se toman las que ya
+  tenían hora entonces y se rearman con chess.js. Se guarda en
+  `t.salaRetraso` para no rearmar cada segundo.
+- El reloj de cada lado es lo que le quedó en su última jugada de entonces,
+  sin correr. El resultado sale solo cuando ya se ven todas las jugadas.
+- No van los avisos («Cayó la bandera», «Reloj detenido»), porque dirían lo
+  que todavía no se ve, ni la nota de dónde está el tablero.
+- El retraso viene de `PareoDGTPagina.retraso()`. Al cambiarlo en el paso 3,
+  el evento `pareo-dgt:retraso` actualiza el texto de la casilla.
+- Sin categoría ni retraso, la ventana es la de antes: mismo título y mismo
+  texto en la página.
+- Lo prueba `verificar-pareo-dgt-lector.js` con dos ventanas: la de todas en
+  vivo con «1… e5», y la del Sub-12 con 2 min, «Por empezar». Después
+  adelanta `Date.now` de la página 3 minutos y la demorada muestra la jugada.
+  Rota a propósito (la sala sin el retraso), la comprobación falla.
+
+**La salud de cada tablero** («Salud de los tableros», plegada bajo los
+avisos).
+- Cada lectura cuenta: si contestó, cuánto tardó, y cuántas veces se cayó (3
+  lecturas seguidas sin respuesta).
+- Una tabla dice, por tablero: lecturas, sin respuesta (con %), caídas y
+  respuesta promedio y máxima. Arriba van los que hay que revisar.
+- Se marca «Revisar» con:
+  - **una sola caída**: un cable pateado es justo lo que hay que mirar entre
+    rondas. Se probó primero con dos y la prueba mostró que dejaba pasar ese
+    caso;
+  - o, con al menos 40 lecturas, 5 % sin respuesta o más de 400 ms de
+    promedio. A 9600 baudios un tablero sin jugadas nuevas contesta en
+    ~100 ms.
+- Lo mismo sale como aviso de la sala («Revisa su cable y sus conectores
+  entre partidas») y en «¿Está todo listo?».
+- Solo en memoria, desde que se abrió la página. «Empezar a contar de nuevo»
+  la deja en cero, por ejemplo después de cambiar el cable.
 
 #### El retraso de la transmisión pública lo elige quien transmite
 
