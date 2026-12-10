@@ -27,6 +27,11 @@
  *                                         o undefined (no se pudo preguntar)
  *   MetroDispositivo.vigilar()          → arranca la vigilancia (las tres
  *                                         páginas la arrancan solas)
+ *   MetroDispositivo.pantalla()         → { despierto, puede, fallo }: si la
+ *                                         pantalla se queda encendida y, si no,
+ *                                         por qué (el celular cámara lo muestra)
+ *   await MetroDispositivo.despertar()  → la pide otra vez (con un toque,
+ *                                         Chrome la da más fácil)
  *
  * Ver «Los celulares de la organización» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -43,6 +48,7 @@ window.MetroDispositivo = (function () {
 
   let bateria = null;      // BatteryManager de Chrome, si lo da
   let despierto = null;    // el WakeLockSentinel, mientras la pantalla se queda encendida
+  let fallo = null;        // por qué no se pudo (el nombre del error), o null
 
   if (navigator.getBattery) navigator.getBattery().then((b) => { bateria = b; }).catch(() => {});
 
@@ -68,8 +74,16 @@ window.MetroDispositivo = (function () {
       return;
     }
     if (!navigator.wakeLock || document.visibilityState !== "visible" || (despierto && !despierto.released)) return;
-    try { despierto = await navigator.wakeLock.request("screen"); } catch (e) { despierto = null; }
+    try {
+      despierto = await navigator.wakeLock.request("screen");
+      fallo = null;
+      // Android lo suelta solo (otra app adelante, el ahorro de batería): se pide otra vez.
+      if (despierto.addEventListener) despierto.addEventListener("release", () => { if (document.visibilityState === "visible" && ultimo && ultimo.activo) setTimeout(() => mantenerDespierto(true), 1000); });
+    } catch (e) { despierto = null; fallo = e && e.name || "Error"; }
   }
+
+  const pantalla = () => ({ despierto: !!(despierto && !despierto.released), puede: !!navigator.wakeLock, fallo });
+  async function despertar() { await mantenerDespierto(true); return pantalla(); }
 
   async function consultar() {
     if (!window.sb) return undefined;
@@ -177,7 +191,7 @@ window.MetroDispositivo = (function () {
     else vigilar();
   }
 
-  return { PAGINAS, NOMBRES, consultar, vigilar, aparato, ultimo: () => ultimo, _aplicar: aplicar };
+  return { PAGINAS, NOMBRES, consultar, vigilar, aparato, pantalla, despertar, ultimo: () => ultimo, _aplicar: aplicar };
 })();
 
 /*! rev bfb5bbb0d2d82f9f */

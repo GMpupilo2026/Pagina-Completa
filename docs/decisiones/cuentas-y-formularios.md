@@ -2969,6 +2969,39 @@ público.
   un Web Worker (`js/metropolitano-mosaico-reloj.js`): los relojes de la página
   se frenan con la pestaña detrás de otra, y la transmisión saldría congelada.
   Aun así, la página pide dejar esa pestaña a la vista.
+- **Sumar y sacar cámaras desde su tarjeta, y el marco del torneo** (pedido
+  del dueño, 10/12/2026: «solo me deja poner en vivo 1, la idea es poder
+  poner todas»; la pantalla dividida existía, pero con casillas en las
+  tarjetas y el botón que la ponía arriba, lejos: no se encontraba). Ahora
+  cada tarjeta tiene «📺 Poner al aire sola» (o «Dejar solo esta») y, si ya
+  hay otra al aire, «➕ Sumar al aire» / «➖ Sacar del aire», que cambian la
+  lista sin tocar las demás; arriba, «Poner todas al aire» (las primeras 9).
+  Las casillas se quitaron. Y **lo que se graba lleva siempre el marco del
+  Metropolitano, también con una sola cámara**: las hojas del torneo arriba
+  (`hojas-arriba.jpg`) y una franja `#1d134d` abajo con el logo blanco,
+  «XLVII Torneo Internacional 2026», las fechas y la sede, el día (en hora de
+  Costa Rica), qué cámaras se ven y la marca de agua de Ajedrez Integral (en
+  blanco, para que se lea sobre el azul). Va dentro del video, no alrededor
+  en la página pública: así lo lleva también la pantalla completa y la
+  grabación. Blanco sobre `#1d134d` da 16,8:1 y `#d6e2f5`, 12,8:1. Por eso
+  la grabadora graba siempre el lienzo, y con una sola cámara también pide
+  dejar la pestaña a la vista.
+- **La batería y el bloqueo de cada celular cámara** (pedido del mismo día:
+  «que muestre la batería y la opción de evitar que se bloquee el
+  dispositivo para que la cámara no se trabe»). Si el celular se bloquea,
+  Android pausa la página y la cámara se congela. El celular ya le contaba a
+  la base cada 10 s su batería y si la pantalla se queda encendida
+  (`aparato` de `metropolitano_dispositivos`): la sala de control lo lee
+  (solo administración, por la RLS de esa tabla) y lo dice en cada tarjeta,
+  en rojo y con palabras si la batería está en 20 % o menos sin cargar o si
+  se puede bloquear. En el celular, la página dice la batería y si la
+  pantalla se queda encendida y ofrece «🔆 Evitar que se bloquee» (vuelve a
+  pedir el Wake Lock, con el toque; también al tocar «Empezar a mandar
+  video», y otra vez si Android lo suelta). Si Chrome no lo deja —casi
+  siempre por el ahorro de batería—, lo dice con el nombre del error y
+  muestra los pasos: apagar el ahorro de batería y subir el tiempo de
+  pantalla. Una página no puede impedir que alguien apriete el botón de
+  encendido; la página lo advierte.
 - **Dónde queda la grabación**: solo lo que sale al aire, en la cubeta privada
   de R2, una carpeta por tramo (`metropolitano/<fecha>-<hora de Costa
   Rica>-<letras>/`) con pedazos de unos 4 segundos que se reproducen solos.

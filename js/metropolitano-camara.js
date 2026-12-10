@@ -13,7 +13,11 @@
  * Si se corta (el wifi de la sede, la conexión que se cae), vuelve a
  * publicar solo, cada vez un poco más espaciado. La pantalla se queda
  * encendida (js/metropolitano-dispositivo.js) y Android la deja fija
- * («Fijar apps»).
+ * («Fijar apps»). Si se bloqueara, Android pausa la página y la cámara se
+ * congela: por eso la página dice con palabras si la pantalla se queda
+ * encendida, ofrece «Evitar que se bloquee» y, si Chrome no lo deja (casi
+ * siempre el ahorro de batería), los pasos. Muestra también la batería, que
+ * la sala de control ve en la tarjeta de la cámara.
  *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -69,6 +73,47 @@
     const vertical = !!video && v.videoHeight > v.videoWidth;
     $("vertical").classList.toggle("hidden", !vertical);
     $("acostar").classList.toggle("hidden", !(PUEDE_FIJAR && video && (vertical || !document.fullscreenElement)));
+  }
+
+  // ------------------------------------------------------------- batería y bloqueo
+
+  const D = () => window.MetroDispositivo;
+
+  function pintarAparato() {
+    const md = D();
+    if (!md || !md.pantalla) return;
+    $("aparato").classList.remove("hidden");
+    const a = md.aparato();
+    const b = $("bateria");
+    if (typeof a.bateria === "number") {
+      const baja = a.bateria <= 20 && !a.cargando;
+      b.textContent = (a.cargando ? "🔌 Batería " : baja ? "🪫 Batería " : "🔋 Batería ") + a.bateria + " %" + (a.cargando ? ", cargando." : baja ? ", sin cargar: conéctalo al cargador ya." : ", sin cargar: conviene dejarlo enchufado.");
+      b.classList.toggle("text-red-800", baja);
+      b.classList.toggle("dark:text-red-300", baja);
+    } else {
+      b.textContent = "Este navegador no dice la batería: déjalo enchufado al cargador.";
+    }
+    const p = md.pantalla();
+    const l = $("bloqueo");
+    l.textContent = p.despierto
+      ? "🔆 La pantalla se queda encendida: el celular no se bloquea solo y la cámara no se congela. (Si alguien aprieta el botón de encendido, sí se bloquea.)"
+      : !p.puede
+        ? "⚠ Este navegador no puede dejar la pantalla encendida: si el celular se bloquea, la cámara se congela. Sube el tiempo de pantalla al máximo (los pasos, abajo)."
+        : "⚠ La pantalla se puede apagar sola: si el celular se bloquea, la cámara se congela. Toca «Evitar que se bloquee».";
+    l.classList.toggle("font-semibold", !p.despierto);
+    l.classList.toggle("text-red-800", !p.despierto);
+    l.classList.toggle("dark:text-red-300", !p.despierto);
+    $("evitar-bloqueo").classList.toggle("hidden", p.despierto || !p.puede);
+    $("bloqueo-pasos").classList.toggle("hidden", p.despierto && !p.fallo);
+  }
+
+  async function evitarBloqueo() {
+    const md = D();
+    if (!md || !md.despertar) return;
+    const p = await md.despertar();
+    pintarAparato();
+    if (!p.despierto) decir("Chrome no dejó mantener la pantalla encendida" + (p.fallo ? " (" + p.fallo + ")" : "") + ". Sigue los pasos de abajo: casi siempre es el ahorro de batería.", true);
+    else decir("Listo: la pantalla se queda encendida.");
   }
 
   function capturar() {
@@ -196,7 +241,11 @@
     if (!data.session) { window.location.href = "login.html?next=metropolitano-camara.html"; return; }
     const { data: q } = await window.sb.rpc("metropolitano_camaras_quien");
     if (q && q.rol === "camara") $("numero").textContent = "Cámara " + q.numero;
-    $("empezar").addEventListener("click", () => { fijarDeLado(); entrar(); });
+    $("empezar").addEventListener("click", () => { fijarDeLado(); entrar(); if (D() && D().despertar) D().despertar().then(pintarAparato); });
+    $("evitar-bloqueo").addEventListener("click", evitarBloqueo);
+    setInterval(pintarAparato, 5000);
+    setTimeout(pintarAparato, 1500);
+    document.addEventListener("visibilitychange", () => setTimeout(pintarAparato, 1500));
     $("acostar").addEventListener("click", fijarDeLado);
     $("vista").addEventListener("resize", revisarForma);
     $("vista").addEventListener("loadedmetadata", revisarForma);

@@ -36,8 +36,14 @@
  *     retraso 0 pregunta antes; si es la grabadora, graba y sube pedazos con
  *     la cabecera x-pedazo; si graba otra, no sube nada y ofrece tomarla; si
  *     la cámara al aire se cayó, avisa; el equipo mira sin los botones;
+ *     «➕ Sumar al aire» y «➖ Sacar del aire» cambian la lista sin tocar las
+ *     demás, «Poner todas» las pone; lo grabado lleva el marco del torneo
+ *     (las hojas arriba, la franja azul abajo), también con una sola cámara;
+ *     cada tarjeta dice la batería y si el celular se puede bloquear;
  *   - el celular cámara: con el permiso dado arranca solo, publica solo video
- *     y dice qué cámara es; la guarda de su tarea no lo saca de la página.
+ *     y dice qué cámara es; la guarda de su tarea no lo saca de la página;
+ *     dice la batería y, si la pantalla se puede apagar, ofrece «Evitar que
+ *     se bloquee» y los pasos si Chrome no lo deja.
  *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  *
@@ -471,7 +477,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.close();
     }
 
-    async function salaDeControl(rol, transmision, camaras) {
+    async function salaDeControl(rol, transmision, camaras, aparatos) {
       const p = await ctx.newPage();
       const errores = []; p.on("pageerror", (e) => errores.push(e.message));
       const pedidos = [], subidos = [];
@@ -481,6 +487,7 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.route("**/rest/v1/profiles**", (r) => json(r, { is_admin: rol === "organiza" }));
       await p.route("**/rest/v1/rpc/metropolitano_camaras_quien", (r) => json(r, { rol, yo: "u1" }));
       await p.route("**/rest/v1/metropolitano_transmision**", (r) => json(r, transmision));
+      await p.route("**/rest/v1/metropolitano_dispositivos**", (r) => { pedidos.push({ aparatos: r.request().url() }); return json(r, aparatos || []); });
       await p.route("**/rest/v1/rpc/metropolitano_transmision_poner", (r) => { pedidos.push({ rpc: JSON.parse(r.request().postData()) }); return json(r, { ok: true }); });
       await p.route("**/functions/v1/metropolitano-camaras", (r) => {
         const cab = r.request().headers()["x-pedazo"];
@@ -531,8 +538,21 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.close();
     }
     {
-      const { p, subidos, errores } = await salaDeControl("organiza", { camara: CAM, retraso_s: 900, grabador: MIO }, UNA);
+      const ahora = new Date().toISOString();
+      const { p, pedidos, subidos, errores } = await salaDeControl("organiza", { camara: CAM, retraso_s: 900, grabador: MIO }, UNA, [{ id: CAM, ultimo_uso: ahora, aparato: { app: true, despierto: false, bateria: 15, cargando: false } }]);
       await p.waitForFunction(() => /Al aire:/.test(document.getElementById("aire-texto").textContent));
+      await p.waitForFunction(() => /Batería 15 %/.test((document.querySelector("#camaras li p.aparato") || {}).textContent || ""), null, { timeout: 10000 }).catch(() => {});
+      const ap = await p.textContent("#camaras li p.aparato");
+      cierto("la tarjeta dice la batería con palabras y avisa si está baja y sin cargar", /🪫 Batería 15 %, sin cargar: conéctalo pronto/.test(ap), ap);
+      cierto("y avisa que el celular se puede bloquear", /se puede bloquear solo[\s\S]*Evitar que se bloquee/.test(ap) && await p.locator("#camaras li p.aparato").evaluate((e) => e.checkVisibility()), ap);
+      cierto("la batería la pide solo de los celulares cámara", pedidos.some((x) => x.aparatos && /funcion=eq\.camara/.test(x.aparatos)), pedidos.filter((x) => x.aparatos));
+      await p.locator("#mosaico canvas").waitFor({ state: "visible", timeout: 10000 });
+      const marco = await p.evaluate(() => new Promise((listo) => setTimeout(() => {
+        const x = document.querySelector("#mosaico canvas").getContext("2d");
+        const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
+        listo({ centro: px(640, 336), franja: px(640, 717), lado: px(40, 336) });
+      }, 1500)));
+      cierto("con una sola cámara también sale el marco: la cámara al centro, la franja azul abajo", marco.centro.some((v) => v > 40) && JSON.stringify(marco.franja) === "[29,19,77]", marco);
       cierto("lo que está al aire se dice con palabras", /Al aire: Cámara 3 · Mesa <b>1<\/b>, con 15 minutos de retraso\./.test(await p.textContent("#aire-texto")), await p.textContent("#aire-texto"));
       cierto("y la tarjeta lo dice escrito, no solo con el color", await p.locator("#camaras li span", { hasText: "AL AIRE" }).isVisible());
       cierto("si esta computadora es la grabadora, lo dice y pide no cerrarla", /Esta computadora está grabando[\s\S]*No la cierres/.test(await p.textContent("#grabacion-texto")) && !(await p.locator("#tomar").isVisible()));
@@ -565,12 +585,9 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
     {
       const { p, pedidos, errores } = await salaDeControl("organiza", { camara: null, camaras: null, retraso_s: 900, grabador: null }, DOS);
       await p.waitForFunction(() => document.querySelectorAll("#camaras li video").length === 2 && [...document.querySelectorAll("#camaras li video")].every((v) => v.srcObject), null, { timeout: 10000 });
-      cierto("con una sola marcada no deja poner la pantalla dividida", await p.locator("#poner-varias").isDisabled());
-      await p.locator("#camaras li").nth(0).getByLabel("En la pantalla dividida").check();
-      cierto("con una marcada sigue sin dejar", await p.locator("#poner-varias").isDisabled() && /dos o más/.test(await p.textContent("#varias-texto")));
-      await p.locator("#camaras li").nth(1).getByLabel("En la pantalla dividida").check();
-      cierto("con dos marcadas, sí, y lo dice", !(await p.locator("#poner-varias").isDisabled()) && /2 cámaras marcadas/.test(await p.textContent("#varias-texto")));
-      await p.click("#poner-varias");
+      cierto("sin nada al aire no ofrece «Sumar» (sería lo mismo que «Poner al aire sola»)", (await p.locator("button.sumar").filter({ visible: true }).count()) === 0);
+      cierto("«Poner todas al aire» está con dos cámaras conectadas", !(await p.locator("#poner-todas").isDisabled()));
+      await p.click("#poner-todas");
       await p.waitForFunction(() => /Listo/.test(document.getElementById("estado").textContent));
       const puesto = (pedidos.find((x) => x.rpc) || {}).rpc || {};
       igual("pone al aire la lista, en orden, con la primera también en p_camara", [puesto.p_camara, puesto.p_camaras, puesto.p_grabador], [CAM, [CAM, CAM2], MIO]);
@@ -578,20 +595,27 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.close();
     }
     {
-      const { p, subidos, errores } = await salaDeControl("organiza", { camara: CAM, camaras: [CAM, CAM2], retraso_s: 900, grabador: MIO }, DOS);
+      const { p, pedidos, subidos, errores } = await salaDeControl("organiza", { camara: CAM, camaras: [CAM, CAM2], retraso_s: 900, grabador: MIO }, DOS);
       await p.waitForFunction(() => /pantalla dividida/.test(document.getElementById("aire-texto").textContent));
       cierto("lo que está al aire dice las dos cámaras", /Al aire, en pantalla dividida \(2 cámaras\): Cámara 3 · Mesa <b>1<\/b>, Cámara 5 · Mesa 2; con 15 minutos de retraso\./.test(await p.textContent("#aire-texto")), await p.textContent("#aire-texto"));
       cierto("y las dos tarjetas dicen AL AIRE", (await p.locator("#camaras li span", { hasText: "AL AIRE" }).filter({ visible: true }).count()) === 2);
       await p.locator("#mosaico canvas").waitFor({ state: "visible", timeout: 10000 });
+      cierto("en pantalla dividida, cada tarjeta ofrece «Sacar del aire» y «Dejar solo esta»", (await p.locator("button.sumar", { hasText: "Sacar del aire" }).filter({ visible: true }).count()) === 2 && (await p.locator("button.poner", { hasText: "Dejar solo esta" }).count()) === 2);
+      cierto("«Poner todas» no hace falta: ya están todas", await p.locator("#poner-todas").isDisabled() && /Ya están todas/.test(await p.textContent("#varias-texto")));
       const t0 = Date.now();
       while (subidos.length < 2 && Date.now() - t0 < 20000) await p.waitForTimeout(300);
       cierto("la grabadora muestra la pantalla dividida y la graba en pedazos", subidos.length >= 2 && subidos.every((s) => s.cab.grabador === MIO && s.tam > 100), subidos.length);
       const colores = await p.evaluate(() => {
         const c = document.querySelector("#mosaico canvas"); const x = c.getContext("2d");
         const px = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data.slice(0, 3));
-        return { izq: px(320, 200), der: px(960, 200), medio: px(640, 200), w: c.width, h: c.height };
+        return { izq: px(320, 336), der: px(960, 336), medio: px(640, 336), franja: px(640, 717), w: c.width, h: c.height };
       });
       cierto("el lienzo es de 1280 × 720, con una cámara a cada lado y la raya en medio", colores.w === 1280 && colores.h === 720 && colores.izq.some((v) => v > 40) && colores.der.some((v) => v > 40) && colores.medio.every((v) => v < 20), colores);
+      igual("abajo, la franja azul del Metropolitano (#1d134d)", colores.franja, [29, 19, 77]);
+      await p.locator("#camaras li").nth(1).locator("button.sumar").click();
+      await p.waitForFunction(() => /Listo/.test(document.getElementById("estado").textContent));
+      const sacado = (pedidos.filter((x) => x.rpc).pop() || {}).rpc || {};
+      igual("«Sacar del aire» en la segunda deja solo la primera (sin lista: una sola)", [sacado.p_camara, sacado.p_camaras], [CAM, undefined]);
       cierto("sin errores en la página", !errores.length, errores);
       await p.close();
     }
@@ -615,6 +639,11 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       const errores = []; p.on("pageerror", (e) => errores.push(e.message));
       const pedidos = [];
       await p.addInitScript(RTC_DOBLE);
+      // Como con el ahorro de batería: Chrome no deja mantener la pantalla encendida.
+      await p.addInitScript(() => {
+        Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: () => Promise.reject(new DOMException("no", "NotAllowedError")) } });
+        navigator.getBattery = () => Promise.resolve({ level: 0.42, charging: false });
+      });
       await p.route("**/rest/v1/**", (r) => json(r, []));
       await p.route("**/rest/v1/rpc/metropolitano_dispositivo_yo", (r) => json(r, { numero: 3, nombre: "Mesa 1", funcion: "camara", activo: true, bloqueado: false, sesion: true }));
       await p.route("**/rest/v1/rpc/metropolitano_camaras_quien", (r) => json(r, { rol: "camara", yo: "u3", id: CAM, numero: 3, nombre: "Mesa 1" }));
@@ -638,7 +667,12 @@ const pedir = async (w, ruta, env) => w.fetch(new Request("https://ajedrez-integ
       await p.waitForFunction(() => document.getElementById("vista").videoHeight > document.getElementById("vista").videoWidth, null, { timeout: 10000 });
       await p.locator("#vertical").waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
       cierto("con el video parado avisa que sale vertical y cómo arreglarlo", await p.locator("#vertical").isVisible() && /vertical[\s\S]*Fijar de lado/.test(await p.textContent("#vertical")));
-      await p.waitForTimeout(1500);
+      await p.waitForFunction(() => /Batería/.test(document.getElementById("bateria").textContent), null, { timeout: 10000 }).catch(() => {});
+      cierto("dice la batería con palabras", /🔋 Batería 42 %, sin cargar/.test(await p.textContent("#bateria")), await p.textContent("#bateria"));
+      cierto("si la pantalla se puede apagar, lo avisa y ofrece «Evitar que se bloquee»", /se puede apagar sola[\s\S]*congela/.test(await p.textContent("#bloqueo")) && await p.locator("#evitar-bloqueo").isVisible());
+      await p.click("#evitar-bloqueo");
+      await p.waitForFunction(() => /no dejó mantener la pantalla/.test(document.getElementById("estado").textContent), null, { timeout: 5000 }).catch(() => {});
+      cierto("si Chrome no lo deja, lo dice y muestra los pasos (el ahorro de batería)", /NotAllowedError/.test(await p.textContent("#estado")) && await p.locator("#bloqueo-pasos").isVisible() && /ahorro de batería/.test(await p.textContent("#bloqueo-pasos")));
       cierto("la guarda de su tarea lo deja en su página", new URL(p.url()).pathname.endsWith("/metropolitano-camara.html"), p.url());
       cierto("sin errores en la página", !errores.length, errores);
       await c.close();

@@ -19,13 +19,17 @@
  * retraso, y eso lo recorta el worker, no esta página. El equipo de la
  * organización ve las cámaras y lo que está al aire, sin los botones.
  *
- * PANTALLA DIVIDIDA: con varias cámaras al aire (metropolitano_transmision.
- * camaras), la grabadora las dibuja en un lienzo de 1280 × 720 repartido en
- * cuadros (2: lado a lado; hasta 4: 2 × 2; hasta 6: 3 × 2; hasta 9: 3 × 3),
- * cada una con su nombre, y graba el lienzo. Lo demás (los pedazos, la Edge
- * Function, el worker, la página pública) no se entera: recibe un video. El
- * ritmo del dibujo lo marca un Web Worker (js/metropolitano-mosaico-reloj.js),
- * que no se frena con la pestaña detrás de otra.
+ * EL LIENZO Y EL MARCO: la grabadora no graba la cámara tal cual, sino un
+ * lienzo de 1280 × 720 con el marco del Metropolitano (las hojas arriba y,
+ * abajo, la franja azul con el logo, el nombre y las fechas del torneo, el día,
+ * qué cámaras se ven y la marca de agua de Ajedrez Integral), con una cámara o
+ * con varias en pantalla dividida (metropolitano_transmision.camaras), en
+ * cuadros (2: lado a lado; hasta 4: 2 × 2; hasta 6: 3 × 2; hasta 9: 3 × 3).
+ * Cada cámara se suma o se saca del aire desde su tarjeta, sin tocar las
+ * demás. Lo demás (los pedazos, la Edge Function, el worker, la página
+ * pública) no se entera: recibe un video. El ritmo del dibujo lo marca un Web
+ * Worker (js/metropolitano-mosaico-reloj.js), que no se frena con la pestaña
+ * detrás de otra.
  *
  * Ver «Las cámaras del torneo» en docs/decisiones/cuentas-y-formularios.md.
  */
@@ -44,7 +48,7 @@
 
   let rol = null;
   let transmision = { camara: null, camaras: null, retraso_s: 900, grabador: null };
-  const marcadas = new Set();       // las elegidas para la pantalla dividida (en esta pestaña)
+  const MAX = 9;                    // las que caben a la vez (lo mismo valida la base)
   // Las cámaras al aire, en orden: la lista, o la de antes (una sola).
   const alAire = () => (Array.isArray(transmision.camaras) && transmision.camaras.length
     ? transmision.camaras : (transmision.camara ? [transmision.camara] : []));
@@ -108,27 +112,27 @@
     fila.append(nombre, aire);
     const nota = document.createElement("p");
     nota.className = "nota hidden text-sm text-brand-600 dark:text-brand-300";
-    pie.append(fila, nota);
+    const aparato = document.createElement("p");
+    aparato.className = "aparato hidden text-sm";
+    pie.append(fila, aparato, nota);
     if (rol === "organiza") {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "poner bg-brand-800 hover:bg-brand-700 text-white text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60";
       b.addEventListener("click", () => ponerAlAire([c.id], b));
-      const marca = document.createElement("label");
-      marca.className = "flex items-center gap-2 text-sm font-semibold cursor-pointer";
-      const caja = document.createElement("input");
-      caja.type = "checkbox";
-      caja.className = "dividir w-4 h-4 accent-brand-800";
-      caja.addEventListener("change", () => { if (caja.checked) marcadas.add(c.id); else marcadas.delete(c.id); pintarMarcadas(); });
-      marca.append(caja, document.createTextNode("En la pantalla dividida"));
+      // Sumar o sacar ESTA cámara de lo que ya está al aire, sin tocar las demás.
+      const s = document.createElement("button");
+      s.type = "button";
+      s.className = "sumar hidden bg-white dark:bg-brand-900 border border-brand-800 dark:border-brand-300 text-brand-800 dark:text-brand-100 text-sm font-semibold px-3 py-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 disabled:opacity-60";
+      s.addEventListener("click", () => sumarOSacar(c.id, s));
       const botones = document.createElement("div");
       botones.className = "flex flex-wrap items-center gap-3";
-      botones.append(b, marca);
+      botones.append(b, s);
       pie.append(botones);
     }
     li.append(video, pie);
     $("camaras").append(li);
-    t = { li, video, nombre, aire, nota };
+    t = { li, video, nombre, aire, nota, aparato };
     tarjetas.set(c.id, t);
     return t;
   }
@@ -138,6 +142,7 @@
       const t = tarjeta(c);
       t.nombre.textContent = nombreDe(c);
       t.video.setAttribute("aria-label", "Lo que ve " + nombreDe(c));
+      pintarAparato(c.id, t);
       const ids = alAire();
       const esta = ids.includes(c.id);
       t.aire.classList.toggle("hidden", !esta);
@@ -146,31 +151,96 @@
       const b = t.li.querySelector("button.poner");
       if (b) {
         const sola = esta && ids.length === 1;
-        b.textContent = sola ? "Está al aire" : "📺 Poner al aire sola";
+        b.textContent = sola ? "Está al aire" : esta ? "📺 Dejar solo esta" : "📺 Poner al aire sola";
         b.disabled = sola;
+      }
+      // «Sumar» solo tiene sentido si ya hay otra al aire; «Sacar», si no es la única.
+      const s = t.li.querySelector("button.sumar");
+      if (s) {
+        const ver = esta ? ids.length > 1 : ids.length > 0;
+        s.classList.toggle("hidden", !ver);
+        s.textContent = esta ? "➖ Sacar del aire" : "➕ Sumar al aire";
+        s.disabled = !esta && ids.length >= MAX;
+        s.title = s.disabled ? "Caben hasta " + MAX + " cámaras a la vez" : "";
       }
     }
     for (const [id, t] of tarjetas) {
       if (!camaras.some((c) => c.id === id)) { t.li.remove(); tarjetas.delete(id); }
     }
-    for (const id of [...marcadas]) if (!camaras.some((c) => c.id === id)) marcadas.delete(id);
-    pintarMarcadas();
+    pintarVarias();
     const n = camaras.length;
     $("vacio").classList.toggle("hidden", n > 0);
     $("cuantas").textContent = n ? (n === 1 ? "1 cámara conectada" : n + " cámaras conectadas") : "";
     pintarAire();
   }
 
-  function pintarMarcadas() {
-    for (const [id, t] of tarjetas) { const caja = t.li.querySelector("input.dividir"); if (caja) caja.checked = marcadas.has(id); }
-    const b = $("poner-varias");
+  // Las que entrarían con «Poner todas al aire»: las conectadas, hasta MAX.
+  const todas = () => camaras.slice(0, MAX).map((c) => c.id);
+
+  function pintarVarias() {
+    const b = $("poner-todas");
     if (!b) return;
-    const n = marcadas.size;
-    b.disabled = n < 2 || n > 9;
+    const n = camaras.length;
+    const ids = alAire();
+    const lista = todas();
+    const yaEstan = lista.length > 0 && lista.length === ids.length && lista.every((id) => ids.includes(id));
+    b.disabled = n < 2 || yaEstan;
     $("varias-texto").textContent = n < 2
-      ? "Marca «En la pantalla dividida» en dos o más cámaras (hasta 9) para que el público las vea a la vez."
-      : n > 9 ? "Caben hasta 9 cámaras a la vez: desmarca " + (n - 9) + "."
-        : n + " cámaras marcadas: el público las ve a la vez, con la pantalla repartida.";
+      ? "Con dos o más cámaras conectadas, el público las puede ver a la vez, con la pantalla repartida."
+      : yaEstan ? "Ya están todas al aire" + (n > MAX ? " (las primeras " + MAX + ": caben " + MAX + " a la vez)" : "") + "."
+        : "Con una al aire, toca «➕ Sumar al aire» en otra para que el público las vea a la vez (hasta " + MAX + "). La pantalla se reparte sola."
+          + (n > MAX ? " «Poner todas» pone las primeras " + MAX + "." : "");
+  }
+
+  // Suma o saca una cámara de las que ya están al aire (el orden se mantiene).
+  async function sumarOSacar(id, boton) {
+    const ids = alAire();
+    const lista = ids.includes(id) ? ids.filter((x) => x !== id) : ids.concat(id);
+    if (!lista.length || lista.length > MAX) return;
+    await ponerAlAire(lista, boton);
+  }
+
+  // ------------------------------------------------------------- la batería de cada celular
+
+  // Lo que cada celular cámara le cuenta a la base cada 10 s (js/metropolitano-dispositivo.js):
+  // la batería, si está cargando y si la pantalla se queda encendida. Lo lee solo
+  // administración (la RLS de metropolitano_dispositivos); el equipo no lo ve.
+  const aparatos = new Map();   // id → { aparato, ultimo_uso }
+  const FRESCO_MS = 2 * 60 * 1000;
+
+  async function leerAparatos() {
+    if (rol !== "organiza") return;
+    const { data, error } = await window.sb.from("metropolitano_dispositivos").select("id, aparato, ultimo_uso").eq("funcion", "camara").range(0, 999);
+    if (error) return;
+    aparatos.clear();
+    for (const d of data || []) aparatos.set(d.id, d);
+    for (const c of camaras) { const t = tarjetas.get(c.id); if (t) pintarAparato(c.id, t); }
+  }
+
+  function pintarAparato(id, t) {
+    const d = aparatos.get(id);
+    const a = d && d.aparato;
+    const fresco = d && d.ultimo_uso && Date.now() - new Date(d.ultimo_uso).getTime() < FRESCO_MS;
+    const partes = [];
+    let alerta = false;
+    if (a && fresco) {
+      if (typeof a.bateria === "number") {
+        const baja = a.bateria <= 20 && !a.cargando;
+        alerta = alerta || baja;
+        partes.push((a.cargando ? "🔌 Batería " : baja ? "🪫 Batería " : "🔋 Batería ") + a.bateria + " %" + (a.cargando ? ", cargando" : baja ? ", sin cargar: conéctalo pronto" : ""));
+      } else {
+        partes.push("Batería: este celular no la dice");
+      }
+      if (a.despierto) partes.push("🔆 no se bloquea solo");
+      else { alerta = true; partes.push("⚠ se puede bloquear solo y congelar la cámara: en el celular, toca «Evitar que se bloquee»"); }
+    }
+    t.aparato.textContent = partes.join(" · ");
+    t.aparato.classList.toggle("hidden", !partes.length);
+    t.aparato.classList.toggle("font-semibold", alerta);
+    t.aparato.classList.toggle("text-red-800", alerta);
+    t.aparato.classList.toggle("dark:text-red-300", alerta);
+    t.aparato.classList.toggle("text-brand-700", !alerta);
+    t.aparato.classList.toggle("dark:text-brand-200", !alerta);
   }
 
   function notaDe(id, texto) {
@@ -433,17 +503,15 @@
   function revisarGrabacion() {
     const ids = soyGrabadora() ? alAire() : [];
     let id = null, track = null, viva = false;
-    if (ids.length > 1) {
-      // Pantalla dividida: se graba el lienzo, mientras alguna de las cámaras tenga video.
+    if (ids.length) {
+      // Siempre el lienzo con el marco del torneo (una cámara o varias), mientras
+      // alguna de las cámaras al aire tenga video.
       const m = mosaico(ids);
       id = "mosaico";
       track = m.track;
       viva = ids.some((x) => { const p = pistas.get(x); return p && p.readyState === "live"; });
     } else {
       pararMosaico();
-      id = ids[0] || null;
-      track = id ? pistas.get(id) : null;
-      viva = !!track && track.readyState === "live";
     }
     if (grabando && (!viva || grabando.id !== id || grabando.track !== track)) pararGrabacion();
     if (!grabando && viva) {
@@ -455,9 +523,54 @@
     }
   }
 
-  // ------------------------------------------------------------- la pantalla dividida
+  // ------------------------------------------------------------- el lienzo y su marco
 
   const LIENZO = { w: 1280, h: 720, cuadros: 24 };
+  // El marco: las hojas del Metropolitano arriba y la franja del torneo abajo.
+  // Los colores son los de la imagen del torneo (img/metropolitano-2026/compartir.jpg):
+  // blanco sobre #1d134d da 16,8:1 y #d6e2f5 sobre #1d134d, 12,8:1 (WCAG AA).
+  const MARCO = {
+    arriba: 56, abajo: 104,
+    azul: "#1d134d", fondo: "#100a2e", claro: "#d6e2f5",
+    titulo: "XLVII Torneo Internacional 2026",
+    lugar: "26 al 30 de diciembre · Estadio Nacional, La Sabana, Costa Rica",
+    letra: '"League Spartan", "Arial Narrow", system-ui, sans-serif',
+  };
+  const imagenes = {};
+  function cargarImagen(nombre, src, listo) {
+    const img = new Image();
+    img.onload = () => { imagenes[nombre] = listo ? listo(img) : img; };
+    img.src = src;
+  }
+  // La marca de agua es gris: se pasa a blanco para que se lea sobre el azul.
+  function enBlanco(img) {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext("2d");
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = "#fff";
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function prepararMarco() {
+    if (imagenes.pedidas) return;
+    imagenes.pedidas = true;
+    cargarImagen("hojas", "img/metropolitano-2026/hojas-arriba.jpg");
+    cargarImagen("logo", "img/metropolitano-2026/logo-blanco.png");
+    cargarImagen("marca", "img/marca-agua-ajedrez-integral.png", enBlanco);
+    if (window.FontFace && document.fonts) {
+      new FontFace("League Spartan", "url(fonts/gafetes/league-spartan-700.ttf)", { weight: "700" })
+        .load().then((f) => document.fonts.add(f)).catch(() => { /* queda la letra del sistema */ });
+    }
+  }
+  const hoyCR = () => new Intl.DateTimeFormat("es-CR", { timeZone: "America/Costa_Rica", weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  // «Cámara 3» o «Cámaras 1, 3 y 5».
+  function numerosDe(ids) {
+    const n = ids.map((id) => { const c = camaras.find((y) => y.id === id); return c ? String(c.numero) : "?"; });
+    if (n.length === 1) return "Cámara " + n[0];
+    return "Cámaras " + n.slice(0, -1).join(", ") + " y " + n[n.length - 1];
+  }
   let lienzo = null;   // { canvas, x, track, ids, reloj }
 
   // Cuántas columnas y filas para n cámaras.
@@ -470,6 +583,7 @@
   }
 
   function mosaico(ids) {
+    prepararMarco();
     if (!lienzo) {
       const canvas = document.createElement("canvas");
       canvas.width = LIENZO.w;
@@ -495,7 +609,7 @@
     }
     lienzo.ids = ids;
     const nombres = ids.map((x) => { const c = camaras.find((y) => y.id === x); return c ? nombreDe(c) : "sin señal"; });
-    lienzo.canvas.setAttribute("aria-label", "Lo que ve el público: la pantalla dividida con " + nombres.join(", "));
+    lienzo.canvas.setAttribute("aria-label", "Lo que ve el público, con el marco del Metropolitano: " + (ids.length > 1 ? "la pantalla dividida con " : "") + nombres.join(", "));
     $("mosaico").classList.remove("hidden");
     dibujar();
     return lienzo;
@@ -513,44 +627,103 @@
   function dibujar() {
     if (!lienzo) return;
     const { x, ids } = lienzo;
+    const W_ = LIENZO.w, H_ = LIENZO.h;
+    // El área de las cámaras, entre las hojas y la franja.
+    const ay = MARCO.arriba, ah = H_ - MARCO.arriba - MARCO.abajo;
+    x.fillStyle = MARCO.fondo;
+    x.fillRect(0, 0, W_, H_);
     const [cols, filas] = reparto(ids.length);
-    const cw = LIENZO.w / cols, ch = LIENZO.h / filas;
-    x.fillStyle = "#000";
-    x.fillRect(0, 0, LIENZO.w, LIENZO.h);
+    const cw = W_ / cols, ch = ah / filas;
     ids.forEach((id, i) => {
-      const cx = (i % cols) * cw, cy = Math.floor(i / cols) * ch;
+      const cx = (i % cols) * cw, cy = ay + Math.floor(i / cols) * ch;
       const c = camaras.find((y) => y.id === id);
       const t = tarjetas.get(id);
       const v = t && t.video;
       const conVideo = v && v.readyState >= 2 && v.videoWidth > 0;
+      let abajo = cy + ch;   // el borde de abajo de la imagen, para pegarle el rótulo
       if (conVideo) {
         // Entera dentro de su cuadro (sin recortar), centrada.
         const k = Math.min(cw / v.videoWidth, ch / v.videoHeight);
         const w = v.videoWidth * k, h = v.videoHeight * k;
         x.drawImage(v, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h);
+        abajo = cy + (ch + h) / 2;
       } else {
         x.fillStyle = "#1f2937";
         x.fillRect(cx + 2, cy + 2, cw - 4, ch - 4);
       }
-      const rotulo = (c ? "Cámara " + c.numero : "Cámara") + (conVideo ? "" : " · sin señal");
-      x.font = "bold 22px system-ui, sans-serif";
-      const ancho = x.measureText(rotulo).width;
-      x.fillStyle = "rgba(0,0,0,0.65)";
-      x.fillRect(cx + 10, cy + ch - 46, ancho + 20, 34);
-      x.fillStyle = "#fff";
-      x.fillText(rotulo, cx + 20, cy + ch - 21);
+      // Con una sola, el nombre ya va en la franja; el rótulo, solo si se cayó.
+      if (ids.length > 1 || !conVideo) {
+        const rotulo = (c ? "Cámara " + c.numero : "Cámara") + (conVideo ? "" : " · sin señal");
+        x.font = "bold 22px system-ui, sans-serif";
+        const ancho = x.measureText(rotulo).width;
+        x.fillStyle = "rgba(0,0,0,0.65)";
+        x.fillRect(cx + 10, abajo - 46, ancho + 20, 34);
+        x.fillStyle = "#fff";
+        x.fillText(rotulo, cx + 20, abajo - 21);
+      }
     });
     // Las rayas entre cuadros, para que se note dónde termina cada cámara.
     x.fillStyle = "#000";
-    for (let k = 1; k < cols; k++) x.fillRect(k * cw - 2, 0, 4, LIENZO.h);
-    for (let k = 1; k < filas; k++) x.fillRect(0, k * ch - 2, LIENZO.w, 4);
+    for (let k = 1; k < cols; k++) x.fillRect(k * cw - 2, ay, 4, ah);
+    for (let k = 1; k < filas; k++) x.fillRect(0, ay + k * ch - 2, W_, 4);
+    dibujarMarco(x, ids);
   }
 
-  async function ponerVarias() {
-    const lista = camaras.map((c) => c.id).filter((id) => marcadas.has(id));
-    if (lista.length < 2 || lista.length > 9) return;
-    await ponerAlAire(lista, $("poner-varias"));
-    pintarMarcadas();
+  function dibujarMarco(x, ids) {
+    const W_ = LIENZO.w, H_ = LIENZO.h;
+    // Arriba: la franja de hojas del torneo (la parte de arriba de la imagen, la más tupida).
+    const h = imagenes.hojas;
+    if (h) x.drawImage(h, 0, 0, h.naturalWidth, h.naturalWidth * MARCO.arriba / W_, 0, 0, W_, MARCO.arriba);
+    else { x.fillStyle = MARCO.azul; x.fillRect(0, 0, W_, MARCO.arriba); }
+    // Abajo: la franja azul con el logo, el torneo, el día, las cámaras y la marca de agua.
+    const y0 = H_ - MARCO.abajo;
+    x.fillStyle = MARCO.azul;
+    x.fillRect(0, y0, W_, MARCO.abajo);
+    let izq = 28;
+    const logo = imagenes.logo;
+    if (logo) {
+      const lh = 76, lw = logo.naturalWidth * lh / logo.naturalHeight;
+      x.drawImage(logo, izq, y0 + (MARCO.abajo - lh) / 2, lw, lh);
+      izq += lw + 26;
+    }
+    let der = W_ - 28;
+    const marca = imagenes.marca;
+    if (marca) {
+      const mh = 70, mw = marca.width * mh / marca.height;
+      x.globalAlpha = 0.9;
+      x.drawImage(marca, der - mw, y0 + (MARCO.abajo - mh) / 2, mw, mh);
+      x.globalAlpha = 1;
+      der -= mw + 24;
+    }
+    // A la derecha: el día y qué cámaras se ven.
+    const dia = hoyCR().replace(/^./, (l) => l.toUpperCase());
+    const cuales = numerosDe(ids);
+    x.textAlign = "right";
+    x.fillStyle = MARCO.claro;
+    x.font = "600 20px system-ui, sans-serif";
+    x.fillText(cuales, der, y0 + 76);
+    let anchoDer = x.measureText(cuales).width;
+    x.fillStyle = "#fff";
+    x.font = "700 24px " + MARCO.letra;
+    x.fillText(dia, der, y0 + 44);
+    anchoDer = Math.max(anchoDer, x.measureText(dia).width);
+    // Al centro: el torneo (se achica si no cabe).
+    x.textAlign = "left";
+    const cabe = der - anchoDer - 24 - izq;
+    x.fillStyle = "#fff";
+    let t = 34;
+    do { x.font = "700 " + t + "px " + MARCO.letra; t -= 2; } while (t > 18 && x.measureText(MARCO.titulo).width > cabe);
+    x.fillText(MARCO.titulo, izq, y0 + 48, cabe);
+    x.fillStyle = MARCO.claro;
+    t = 20;
+    do { x.font = "600 " + t + "px system-ui, sans-serif"; t -= 1; } while (t > 13 && x.measureText(MARCO.lugar).width > cabe);
+    x.fillText(MARCO.lugar, izq, y0 + 80, cabe);
+  }
+
+  async function ponerTodas() {
+    const lista = todas();
+    if (lista.length < 2) return;
+    await ponerAlAire(lista, $("poner-todas"));
   }
 
   function subir(p) {
@@ -593,12 +766,14 @@
       $("form-retraso").addEventListener("submit", guardarRetraso);
       $("quitar").addEventListener("click", quitarDelAire);
       $("tomar").addEventListener("click", tomarGrabacion);
-      $("poner-varias").addEventListener("click", ponerVarias);
+      $("poner-todas").addEventListener("click", ponerTodas);
     }
     await leerTransmision();
+    leerAparatos();
     enCola(revisarCamaras);
     setInterval(() => { if (!cerrando) enCola(revisarCamaras); }, 6000);
     setInterval(() => { if (!cerrando) leerTransmision(); }, 15000);
+    setInterval(() => { if (!cerrando) leerAparatos(); }, 15000);
     window.addEventListener("pagehide", () => { cerrando = true; pararGrabacion(); pararMosaico(); reiniciar(); });
   }
 
