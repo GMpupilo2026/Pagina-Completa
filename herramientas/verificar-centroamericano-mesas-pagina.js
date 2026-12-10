@@ -427,6 +427,21 @@ const CONTRASTE = `(sel) => {
     await p.click('#mensajes [data-accion="entendido"]');
     await p.waitForFunction(() => document.getElementById("mensajes").hidden);
     igual("«Entendido» le avisa a la función cuál aviso fue y lo quita", await p.evaluate(() => window.__llamadas.filter((l) => l.body.action === "leido").map((l) => l.body.id)), ["m1"]);
+    // Un aviso de UNA mesa (la transmisión, el reloj apagado): la ficha de esa mesa va en rojo, con su franja escrita, hasta el «Entendido».
+    await p.evaluate(() => { window.__avisos.mensajes = [{ id: "m2", creado: "2026-11-02T15:47:00Z", texto: "📡 Transmisión, mesa 2: el reloj y el tablero no coinciden.", mesa: 2 }]; });
+    await p.click("#actualizar");
+    await p.waitForSelector('.cam-mesa[data-mesa="2"][data-aviso="si"]');
+    igual("un aviso de la mesa 2 pone SOLO su ficha en rojo (borde y fondo medidos en pantalla), con la franja escrita y el aviso en su nombre", await p.evaluate(() => [...document.querySelectorAll(".cam-mesa")].map((m) => {
+        const cs = getComputedStyle(m), f = m.querySelector(".cam-aviso-mesa");
+        return [m.dataset.mesa, cs.borderTopColor === "rgb(206, 19, 40)", cs.backgroundColor, !!(f && f.checkVisibility()), f ? f.textContent : "", (m.getAttribute("aria-label") || "").includes("aviso del árbitro principal")];
+    })), [["1", false, "rgb(255, 255, 255)", false, "", false], ["2", true, "rgb(253, 236, 238)", true, "⚠️ Aviso del principal para esta mesa: léelo arriba", true], ["3", false, "rgb(255, 255, 255)", false, "", false]]);
+    igual("la franja se lee (4,5:1 o más, letra blanca sobre el rojo)", await p.evaluate(() => { const b = document.querySelector(".cam-aviso-mesa"); const luz = (c) => { const v = c.match(/\d+/g).slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        const [a, c] = [luz(getComputedStyle(b).color), luz(getComputedStyle(b).backgroundColor)].sort((x, y) => y - x); return (a + 0.05) / (c + 0.05) >= 4.5; }), true);
+    await p.click('.cam-mesa[data-mesa="2"] .cam-aviso-mesa');
+    igual("tocar la franja lleva al aviso: el foco queda en su «Entendido»", await p.evaluate(() => document.activeElement.closest(".cam-mensaje").dataset.id + "|" + document.activeElement.dataset.accion), "m2|entendido");
+    await p.click('#mensajes [data-accion="entendido"]');
+    await p.waitForFunction(() => !document.querySelector('.cam-mesa[data-aviso]'));
+    igual("con el «Entendido», la ficha deja de ir en rojo", await p.evaluate(() => [getComputedStyle(document.querySelector('.cam-mesa[data-mesa="2"]')).borderTopColor === "rgb(206, 19, 40)", !!document.querySelector(".cam-aviso-mesa")]), [false, false]);
     igual("a una tablet vertical (820 px) la página no se desplaza a lo ancho y las mesas van en dos columnas", await (async () => {
         await p.setViewportSize({ width: 820, height: 1180 });
         return p.evaluate(() => [document.documentElement.scrollWidth, getComputedStyle(document.querySelector(".cam-lista")).gridTemplateColumns.split(" ").length]);

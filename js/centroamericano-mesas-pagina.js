@@ -442,7 +442,7 @@
 
     async function mandarSugerencia(f, s) {
         const texto = C.textoSugerencia(s, nombreTorneo(s.tnr));
-        const { error } = await sb.from("centroamericano_avisos").insert([{ de: "organizacion", asignacion_id: f.asignacion_id, texto }]);
+        const { error } = await sb.from("centroamericano_avisos").insert([{ de: "organizacion", asignacion_id: f.asignacion_id, mesa: f.mesa, texto }]);
         if (error) { avisar("No se pudo enviar: " + error.message, true); return; }
         await sb.from("centroamericano_avisos").update({ estado: "atendido" }).eq("id", f.id);
         avisar("Sugerencia enviada a " + nombreAsig(f.asignacion_id) + ".");
@@ -1511,7 +1511,7 @@
                 if (!asig) { avisar("Esta mesa no tiene un árbitro con enlace activo.", true); return; }
                 const T = C.formatoTiempo;
                 const texto = ("Mesa " + f.mesa + " · El reloj se apagó: pon Blancas " + T(d.tB) + " y Negras " + T(d.tN) + " (le toca a las " + d.turno + "; van " + d.jB + " y " + d.jN + " jugadas). " + d.nota).slice(0, 500);
-                const { error: e } = await sb.from("centroamericano_avisos").insert({ de: "organizacion", asignacion_id: asig.id, texto });
+                const { error: e } = await sb.from("centroamericano_avisos").insert({ de: "organizacion", asignacion_id: asig.id, mesa: f.mesa, texto });
                 if (e) { avisar("No se pudo mandar: " + e.message, true); return; }
                 avisar("Mandado a " + (asig.arbitro || "el árbitro") + ": Blancas " + T(d.tB) + ", Negras " + T(d.tN) + ". Lo anota él al poner el reloj.");
                 await cargarAvisos();

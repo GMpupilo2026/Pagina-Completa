@@ -128,6 +128,13 @@ body:has(#control-tiempos:not([hidden])) .cam-fab { right: auto; left: 1rem; }
 .cam-mesa[data-estado="con-resultado"] { border-color: var(--cac-verde); }
 .cam-mesa[data-estado="sin-guardar"] { border-color: var(--cac-morado); border-style: dashed; }
 .cam-mesa[data-estado="pierde"] { border-color: var(--cac-rojo); }
+/* Un aviso del principal sin leer para esta mesa: la tarjeta entera en rojo (borde grueso y fondo rosado), con su franja escrita arriba. */
+.cam-mesa[data-aviso="si"] { border-color: var(--cac-rojo); border-width: 4px; border-style: solid; background: #fdecee; box-shadow: 0 0 0 3px rgb(206 19 40 / 0.35); }
+.dark .cam-mesa[data-aviso="si"] { border-color: #ff8a96; background: #3b1218; box-shadow: 0 0 0 3px rgb(255 138 150 / 0.35); }
+.cam-aviso-mesa { display: flex; align-items: center; gap: 0.25rem; width: calc(100% - 1rem); margin: 0.35rem 0.5rem; padding: 0.4rem 0.7rem; background: var(--cac-rojo); color: #fff; border: 0; border-radius: 0.6rem; font-weight: 800; font-size: 0.85rem; line-height: 1.25; text-align: left; cursor: pointer; }
+.cam-aviso-mesa:hover { background: #a80f20; }
+.cam-aviso-mesa:focus-visible { outline: 3px solid #1e2453; outline-offset: 2px; }
+.dark .cam-aviso-mesa:focus-visible { outline-color: #fff; }
 .dark .cam-mesa[data-estado="con-resultado"] { border-color: #9be0bb; }
 .dark .cam-mesa[data-estado="sin-guardar"] { border-color: #b8bbf2; }
 
