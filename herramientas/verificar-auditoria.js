@@ -104,6 +104,8 @@ const VIGILADAS = [
   "metropolitano_hospedaje",
   "metropolitano_menu",
   "metropolitano_menu_cocinas",
+  // Los gastos e ingresos del Metropolitano anotados a mano (el balance de metropolitano-inscritos.html).
+  "metropolitano_movimientos",
   // Lo que se vende suelto (quién compró qué material de pago) y el curso que
   // el profesor le abre a un alumno antes de tiempo: los dos abren contenido.
   "compras_tienda", "course_unlocks",
