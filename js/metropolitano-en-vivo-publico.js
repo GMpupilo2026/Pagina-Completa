@@ -4,8 +4,9 @@
  * (metropolitano-camaras.html, js/metropolitano-camaras-publico.js).
  *
  * - Qué se publicó lo dice la base: metropolitano_transmision_publico(), que
- *   puede llamar cualquiera, con la clave pública de js/supabase-client.js
- *   (sin cargar la librería entera).
+ *   puede llamar cualquiera, con la clave pública (la misma de
+ *   js/supabase-client.js, escrita acá como en js/arbitros-publico.js: ese
+ *   cliente obliga a cargar la librería entera para dos llamadas).
  * - Las partidas: la transmisión pública de Lichess de cada torneo, que ya
  *   lleva el retraso de Pareo para DGT (js/metropolitano-lichess.js). «Todas»
  *   es la ronda entera incrustada (Lichess trae su lista de partidas); si se
@@ -24,6 +25,8 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const CADA = 120000;
+  const BASE = "https://bgtijpimpcokxatxxbki.supabase.co";
+  const CLAVE = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJndGlqcGltcGNva3hhdHh4YmtpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg5ODczMjksImV4cCI6MjEwNDU2MzMyOX0.h-AcAEQNaYMVo5UVtdWqUCTYgiSLFKDgXsn3lnbAhmQ";
   const R = () => window.MetropolitanoReglas;
   const ORDEN = ["A", "B", "U14", "BLITZ"];
   let publico = {};
@@ -46,9 +49,9 @@
   const nombre = (t) => (R() && R().TORNEOS[t] ? R().TORNEOS[t].nombre : t);
 
   async function rpc(nombreFn) {
-    const r = await fetch(window.SUPABASE_URL + "/rest/v1/rpc/" + nombreFn, {
+    const r = await fetch(BASE + "/rest/v1/rpc/" + nombreFn, {
       method: "POST",
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: "Bearer " + window.SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+      headers: { apikey: CLAVE, Authorization: "Bearer " + CLAVE, "Content-Type": "application/json" },
       body: "{}",
     });
     if (!r.ok) throw new Error("La base respondió " + r.status);
@@ -58,9 +61,9 @@
   async function leerTablas() {
     const necesita = conAlgo().some((t) => (publico[t].rondas || []).length || publico[t].clasificacion === true);
     if (!necesita) { tablas = {}; return; }
-    const r = await fetch(window.SUPABASE_URL + "/functions/v1/metropolitano-chess-results", {
+    const r = await fetch(BASE + "/functions/v1/metropolitano-chess-results", {
       method: "POST",
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: "Bearer " + window.SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+      headers: { apikey: CLAVE, Authorization: "Bearer " + CLAVE, "Content-Type": "application/json" },
       body: JSON.stringify({ accion: "publico" }),
     });
     const j = await r.json().catch(() => null);
@@ -237,7 +240,7 @@
     pintar();
   }
 
-  if (!window.SUPABASE_URL || !window.MetroLichess) return;
+  if (!window.MetroLichess) return;
   actualizar();
   setInterval(() => { if (document.visibilityState === "visible") actualizar(); }, CADA);
 })();
