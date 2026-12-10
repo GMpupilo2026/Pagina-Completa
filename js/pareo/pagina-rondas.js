@@ -313,6 +313,9 @@
     } else if (v.sistema === "scheveningen") {
       caja.append(el("p", { class: C.nota + " mb-3", texto: tx("schevAyuda") }));
       if (r === 0) caja.append(Pagina.equiposSchevVista(v));
+    } else if (v.sistema === "simultanea") {
+      const s = T.simultaneadorDe(v);
+      caja.append(el("p", { class: C.nota + " mb-3", "data-simul": "", texto: tx("simulAyuda", { s: s ? nombreDe(s) : "—", n: Math.max(0, v.jugadores.length - 1) }) }));
     } else if (v.sistema === "todos") {
       caja.append(el("p", { class: C.nota + " mb-3", texto: tx("todosAyuda") }));
       if (r === 0) {

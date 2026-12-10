@@ -655,6 +655,13 @@
     puntosExtraSinMotivo: ["Anota el motivo de los puntos extra: queda a la vista en la clasificación.", "Write the reason for the extra points: it is shown in the standings."],
     puntosExtraColumna: ["Extra", "Extra"],
     puntosExtraLeyenda: ["puntos que anotó el árbitro, ya sumados en «Pts». Los desempates cuentan solo las partidas.", "points entered by the arbiter, already added to «Pts». The tie-breaks count only the games."],
+    // La simultánea (T.rondaSimultanea).
+    simultanea: ["Simultánea (una persona contra todos, en una sola ronda)", "Simultaneous exhibition (one player against everyone, in a single round)"],
+    simultaneador: ["Simultaneador", "Exhibitor"],
+    simulAlternar: ["Alternar los colores mesa por mesa", "Alternate colours board by board"],
+    simulAyuda: ["Simultánea: {s} juega contra los otros {n} a la vez, una mesa por rival. El color de {s} en la mesa 1 es el que elegiste en «Torneo».", "Simultaneous exhibition: {s} plays the other {n} at once, one board per opponent. {s}'s colour on board 1 is the one chosen under «Tournament»."],
+    simulResumen: ["{s}: {g} ganadas, {d} tablas y {p} perdidas, {pts} de {n}.", "{s}: {g} won, {d} drawn and {p} lost, {pts} out of {n}."],
+    simulResumenFaltan: ["{s} por ahora: {g} ganadas, {d} tablas y {p} perdidas, {pts} de {n}; faltan {f} partidas.", "{s} so far: {g} won, {d} drawn and {p} lost, {pts} out of {n}; {f} games to go."],
     premiosAgregado: ["Premio agregado: {p}.", "Prize added: {p}."],
     // Los premios en dinero (PareoPremios.repartirDinero).
     dineroTitulo: ["Premios en dinero", "Prize money"],

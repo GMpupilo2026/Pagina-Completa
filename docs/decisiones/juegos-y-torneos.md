@@ -7427,6 +7427,43 @@ extra sumen al ordenar, que no toquen el Buchholz ni el emparejamiento, el
 descuento, la ficha con su motivo, la columna y el motivo escrito. Lo rompí a
 propósito (sin sumar los extra) y dio 3 fallos.
 
+### La simultánea
+
+Swiss-Manager tiene un modo de simultánea, y el dueño lo pidió el 10/12/2026
+con el resto de lo que faltaba. En Pareo es un sistema más, `sistema:
+"simultanea"`, y va con los sistemas fijos (`T.fijo`), porque no pasa por el
+motor:
+
+- **Una sola ronda** (`rondasFijas` da 1): el simultaneador juega contra todos
+  a la vez, una mesa por rival en el orden de los números (`rondaSimultanea`).
+- El simultaneador se elige en la ficha Torneo (`t.simultaneador`). Sin
+  elegir, o si el elegido ya no está, es el n.º 1.
+- Lleva el color de «Color del n.º 1 en la ronda 1» en todas las mesas, o
+  alternado mesa por mesa con «Alternar los colores mesa por mesa»
+  (`t.simulAlternar`).
+- La clasificación dice cómo le fue al simultaneador (`resumenSimultanea`):
+  ganadas, tablas, perdidas y los puntos. Una incomparecencia del rival cuenta
+  como ganada.
+- El TRF dice `092 Individual: Simultaneous` y al leerlo vuelve a ser una
+  simultánea. «Modificar la ronda» no se ofrece (`V.sePuedeModificar`), porque
+  no es un suizo.
+- `torneo.js` va dentro del zip de la línea de comandos, así que se volvió a
+  armar.
+
+**Verificador:** `verificar-pareo-simultanea.js`. Comprueba la ronda, el
+simultaneador elegido, los colores, el resumen, el TRF, que «Modificar la
+ronda» no se ofrezca y la página entera. Lo rompí a propósito (que nunca
+alterne) y saltó.
+
+**Lo que sigue sin hacerse, a propósito:**
+- **Burstein.** Está compilado en bbpPairings, pero FIDE no avaló esa parte
+  (ver «Burstein queda compilado pero nunca se pide»). Ofrecerlo es una
+  decisión del dueño, no del código.
+- **Dubov y Lim.** bbpPairings no los tiene: hacen falta un motor nuevo y su
+  aval.
+- **Abrir los archivos `.TUN` de Swiss-Manager.** Es un formato binario sin
+  documentar. Swiss-Manager exporta TRF, y Pareo lo abre.
+
 ### Torneos en Pareo Integral: el espacio público
 
 Lo pidió el dueño del sitio: «un espacio público donde se vean todos los

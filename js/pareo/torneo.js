@@ -10,7 +10,7 @@
  *
  *   { formato: 1, nombre, ciudad, federacion, fechaInicio, fechaFin, arbitro,
  *     arbitroAdjunto, ritmo,
- *     sistema: "suizo" | "todos" | "scheveningen" | "eliminacion" | "keizer",
+ *     sistema: "suizo" | "todos" | "scheveningen" | "eliminacion" | "keizer" | "simultanea",
  *     dobleEliminacion, tercerPuesto (en la eliminación directa),
  *     dobleVuelta (en todos contra todos y en Scheveningen),
  *     rondasTotales, colorInicial: "w" | "b", baku (aceleración Baku),
@@ -883,12 +883,53 @@
   // Los sistemas con el calendario fijo de antemano (no se empareja ronda a
   // ronda con el motor): todos contra todos, Scheveningen y la eliminación
   // directa (que depende de quién pasó, pero no del motor).
-  const fijo = (t) => t.sistema === "todos" || t.sistema === "scheveningen" || t.sistema === "eliminacion";
+  const fijo = (t) => t.sistema === "todos" || t.sistema === "scheveningen" || t.sistema === "eliminacion" || t.sistema === "simultanea";
   function rondasFijas(t) {
+    if (t.sistema === "simultanea") return 1;
     return t.sistema === "scheveningen" ? rondasScheveningen(t) : t.sistema === "eliminacion" ? rondasEliminacion(t) : rondasTodos(t);
   }
   function rondaFija(t, r) {
+    if (t.sistema === "simultanea") return rondaSimultanea(t);
     return t.sistema === "scheveningen" ? rondaScheveningen(t, r) : t.sistema === "eliminacion" ? rondaEliminacion(t, r) : rondaTodos(t, r);
+  }
+
+  // ---------- La simultánea ----------
+  // Una sola ronda: el simultaneador (t.simultaneador, o el n.º 1) juega
+  // contra todos a la vez, una mesa por rival en el orden de los números.
+  // Lleva el color de `colorInicial` en todas las mesas, o mesa por mesa
+  // alternado si `simulAlternar`. Ver «La simultánea» en
+  // docs/decisiones/juegos-y-torneos.md.
+  function simultaneadorDe(t) {
+    if (t.simultaneador && t.jugadores.some((j) => j.id === t.simultaneador)) return t.simultaneador;
+    const orden = ordenInicial(t);
+    return orden.length ? orden[0] : null;
+  }
+  function rondaSimultanea(t) {
+    const s = simultaneadorDe(t);
+    const blancas = t.colorInicial !== "b";
+    const mesas = ordenInicial(t).filter((id) => id !== s).map((id, i) => {
+      const sBlancas = t.simulAlternar && i % 2 === 1 ? !blancas : blancas;
+      return sBlancas ? { b: s, n: id, r: null } : { b: id, n: s, r: null };
+    });
+    return { mesas, ausencias: {} };
+  }
+  // Cómo le fue al simultaneador: { id, ganadas, tablas, perdidas, puntos, jugadas, faltan }.
+  function resumenSimultanea(t) {
+    const id = simultaneadorDe(t);
+    const x = { id, ganadas: 0, tablas: 0, perdidas: 0, puntos: 0, jugadas: 0, faltan: 0 };
+    const R = t.rondas[0];
+    if (!R || !id) return x;
+    for (const m of R.mesas) {
+      if (m.b !== id && m.n !== id) continue;
+      if (!m.r) { x.faltan++; continue; }
+      const blancas = m.b === id;
+      const gana = m.r === (blancas ? "1-0" : "0-1") || m.r === (blancas ? "+-" : "-+");
+      const pierde = m.r === (blancas ? "0-1" : "1-0") || m.r === (blancas ? "-+" : "+-") || m.r === "--";
+      if (gana) x.ganadas++; else if (pierde) x.perdidas++; else x.tablas++;
+      x.jugadas++;
+    }
+    x.puntos = x.ganadas + x.tablas / 2;
+    return x;
   }
   // Cuántas rondas tiene el torneo, sea cual sea el sistema.
   function rondasDelTorneo(t) { return fijo(t) ? rondasFijas(t) : Number(t.rondasTotales) || 0; }
@@ -932,7 +973,7 @@
     cab("082", 0);
     cab("092", t.sistema === "todos" ? "Individual: Round-Robin" : t.sistema === "scheveningen" ? "Individual: Scheveningen"
       : t.sistema === "eliminacion" ? (t.dobleEliminacion ? "Individual: Double Knockout" : "Individual: Knockout")
-      : t.sistema === "keizer" ? "Individual: Keizer" : "Individual: Swiss-System");
+      : t.sistema === "keizer" ? "Individual: Keizer" : t.sistema === "simultanea" ? "Individual: Simultaneous" : "Individual: Swiss-System");
     cab("102", t.arbitro);
     cab("112", t.arbitroAdjunto);
     cab("122", t.ritmo);
@@ -1011,6 +1052,7 @@
       else if (c === "092" && /scheveningen/i.test(v)) t.sistema = "scheveningen";
       else if (c === "092" && /knock.?out/i.test(v)) { t.sistema = "eliminacion"; if (/double/i.test(v)) t.dobleEliminacion = true; }
       else if (c === "092" && /keizer/i.test(v)) t.sistema = "keizer";
+      else if (c === "092" && /simultan/i.test(v)) t.sistema = "simultanea";
       else if (c === "102") t.arbitro = v;
       else if (c === "112") t.arbitroAdjunto = v;
       else if (c === "122") t.ritmo = v;
@@ -1165,7 +1207,7 @@
     semillasCuadro, rondasEliminacion, rondaEliminacion, pasaDe, perdedorDe, alcanceEliminacion, nombreRondaEliminacion,
     planDoble, fasesDeRonda, campeonEliminacion, EN_CARRERA, CAMPEON,
     REGLAS_KEIZER, puntuarKeizer, emparejarKeizer,
-    fijo, rondasFijas, rondaFija, rondasDelTorneo, leerPareo, deTrf,
+    fijo, rondasFijas, rondaFija, rondasDelTorneo, simultaneadorDe, rondaSimultanea, resumenSimultanea, leerPareo, deTrf,
     // El formato de las columnas del TRF: lo usa también el TRF de equipos (js/pareo/equipos.js).
     formatoTrf: { izq, der, decimal, fechaTrf },
   };

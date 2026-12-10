@@ -74,6 +74,11 @@
     $("pi-clas-titulo").textContent = k ? tx("clasificacionTras", { r: k }) : tx("fClasificacion");
     $("pi-clas-nota").textContent = (k < v.rondas.length ? tx("clasSoloCompletas", { r: k }) : (v.nombre || ""))
       + (estado.filtroInstitucion ? tx("clasFiltroNota", { n: filas.length, total: todasFilas.length, inst: estado.filtroInstitucion }) : "");
+    // En una simultánea, lo que importa es cómo le fue al simultaneador.
+    if (v.sistema === "simultanea" && v.rondas.length) {
+      const s = T.resumenSimultanea(v);
+      if (s.id) $("pi-clas-nota").textContent += " " + tx(s.faltan ? "simulResumenFaltan" : "simulResumen", { s: nombreDe(s.id), g: s.ganadas, d: s.tablas, p: s.perdidas, pts: puntosTexto(s.puntos), n: s.jugadas, f: s.faltan });
+    }
     pintarSelectInstitucion($("pi-clas-institucion"));
     $("pi-clas-proyectar").hidden = E.esDeEquipos(v) || !v.jugadores.length;
     pintarMarcadorSchev(v);
