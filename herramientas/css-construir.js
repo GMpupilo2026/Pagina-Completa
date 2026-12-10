@@ -406,7 +406,7 @@ function contenido(excluir) {
             const p = path.join(dir, e.name);
             if (e.isDirectory()) { anda(p); continue; }
             if (!/\.(html|js)$/.test(e.name)) continue;
-            const rel = path.relative(RAIZ, p);
+            const rel = path.relative(RAIZ, p).split(path.sep).join("/");   // en Windows, con «\»: herramientas/ se colaba
             if (fuera.has(rel)) continue;
             if (rel.startsWith("herramientas/") && !rel.startsWith("herramientas/css")) continue;
             if (fs.statSync(p).size > 350_000) continue;

@@ -267,7 +267,7 @@
         if (identificar && c.eventos.some((e) => e.tipo === "pieza")) marcarFila(t);
         const partida = t.juego.partida;
         partida.memoria(c.eventos);
-        if (estado.rey) reyEnLaCasilla(t, c.eventos);
+        if (estado.rey || recorrido) reyEnLaCasilla(t, c.eventos);
         if (n % RELOJ_CADA === 0) {
             const r = await p.cadena.reloj(t.dir);
             if (!r.error) partida.reloj(r.reloj);
@@ -910,21 +910,28 @@
         }
         return ".";
     }
-    function reyEnLaCasilla(t, eventos) {
+    const casillaDelRey = () => (8 - Number(estado.casillaRey[1])) * 8 + (estado.casillaRey.charCodeAt(0) - 97);
+    // ¿Hay un rey puesto para avisar (no uno que llegó jugando)?
+    function reyPuesto(t) {
         // El tablero de verdad (t.fisico): el de la partida empieza de cero
         // cuando el tablero cambia de categoría o de mesa.
         const p = t.juego && t.juego.partida;
         const cas = t.fisico || (p ? p.casillas() : null);
-        if (!cas || cas.length !== 64) return;
-        const i = (8 - Number(estado.casillaRey[1])) * 8 + (estado.casillaRey.charCodeAt(0) - 97);
-        // Levantado y vuelto a poner entre dos lecturas: cuenta como otra vez.
-        if ((eventos || []).some((e) => e.tipo === "pieza" && e.casilla === i && !e.pieza)) t.reyMostrado = false;
+        if (!cas || cas.length !== 64) return false;
+        const i = casillaDelRey();
         const hayRey = "Kk".includes(DgtLector.LETRA[cas[i]] || ".");
         const enLaPartida = !!p && "Kk".includes(piezaEnFen(p.fen(), p.rotado() ? 63 - i : i));
-        if (!hayRey || enLaPartida) { t.reyMostrado = false; return; }
+        return hayRey && !enLaPartida;
+    }
+    function reyEnLaCasilla(t, eventos) {
+        const i = casillaDelRey();
+        // Levantado y vuelto a poner entre dos lecturas: cuenta como otra vez.
+        if ((eventos || []).some((e) => e.tipo === "pieza" && e.casilla === i && !e.pieza)) t.reyMostrado = false;
+        if (!reyPuesto(t)) { t.reyMostrado = false; return; }
         if (t.reyMostrado) return;
         t.reyMostrado = true;
-        mostrarTablero(t);
+        if (recorrido) anotarEnRecorrido(t);
+        else mostrarTablero(t);
     }
     // El panel del rey: qué tablero es y, ahí mismo, su categoría y su mesa.
     // Para armar la sala recorriéndola: la categoría queda elegida de un
@@ -983,6 +990,116 @@
         $("directo-rey-listo").textContent = "Guardado. Pon el rey en el siguiente tablero.";
         mostrarTablero.t = setTimeout(cerrarPanel, 2500);
     }
+
+    // ------------------------------------------------------------ recorrer la sala
+
+    // Para 50 tableros sin leer ningún número: el árbitro elige el torneo y la
+    // mesa donde empieza, y camina la sala poniendo un rey en e4 en cada
+    // tablero, en orden de mesa. Cada rey asigna ese tablero a la mesa que toca
+    // y la pantalla dice en grande cuál sigue. Ver «Recorrer la sala» en
+    // docs/decisiones/juegos-y-torneos.md.
+    let recorrido = null;   // { tnr, mesa, hechos: [{ dir, mesa, antes, desplazado }] }
+    const sinMesa = () => [...tableros.keys()].filter((d) => !asignacion(d)).length;
+    const plural = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+    function destellar(el) {
+        el.classList.remove("dgt-destello");
+        void el.offsetWidth;   // para que el destello vuelva a empezar
+        el.classList.add("dgt-destello");
+    }
+    function pintarRecorrido(ultimo) {
+        if (!recorrido) return;
+        const r = recorrido;
+        $("directo-recorrer-titulo").textContent = "Recorriendo la sala: " + nombreDe(r.tnr);
+        if (ultimo !== undefined) $("directo-recorrer-ultimo").textContent = ultimo;
+        $("directo-recorrer-siguiente").textContent = "Mesa " + r.mesa;
+        const faltan = sinMesa();
+        $("directo-recorrer-cuenta").textContent = "Van " + plural(r.hechos.length, "tablero", "tableros") + ". " +
+            (faltan ? (faltan === 1 ? "Falta 1 tablero conectado" : "Faltan " + faltan + " tableros conectados") + " sin mesa." : "Todos los tableros conectados tienen mesa.");
+        $("directo-recorrer-deshacer").disabled = !r.hechos.length;
+    }
+    function empezarRecorrido(ev) {
+        ev.preventDefault();
+        $("directo-recorrer-error").textContent = "";
+        $("directo-recorrer-texto").textContent = "";
+        const tnr = $("directo-recorrer-cat").value;
+        const mesa = Math.floor(Number($("directo-recorrer-mesa").value));
+        if (!tnr) { $("directo-recorrer-error").textContent = "Primero agrega el torneo en el paso 1."; return; }
+        if (!(mesa >= 1)) { $("directo-recorrer-error").textContent = "Escribe la mesa donde empiezas."; $("directo-recorrer-mesa").focus(); return; }
+        if (!tableros.size) { $("directo-recorrer-error").textContent = "Todavía no hay tableros: conecta un puerto arriba."; return; }
+        cerrarPanel();
+        // Un rey que ya estaba puesto antes de empezar no cuenta: hay que ponerlo.
+        for (const t of tableros.values()) t.reyMostrado = reyPuesto(t);
+        recorrido = { tnr, mesa, hechos: [] };
+        estado.ultimaCategoria = tnr;
+        guardar();
+        const panel = $("directo-recorrer-panel");
+        panel.hidden = false;
+        pintarRecorrido("Empieza en la mesa " + mesa + ".");
+        destellar(panel);
+        $("directo-recorrer-terminar").focus();
+    }
+    function anotarEnRecorrido(t) {
+        const r = recorrido;
+        const panel = $("directo-recorrer-panel");
+        const ya = r.hechos.find((h) => h.dir === t.dir);
+        if (ya) {
+            pintarRecorrido("Ese tablero (" + t.dir + ") ya quedó en la mesa " + ya.mesa + ". Para cambiarlo, «Deshacer el último».");
+            sonar();
+            return;
+        }
+        const antes = asignacion(t.dir);
+        const otro = Object.keys(estado.asignadas).map(Number).find((d) => d !== t.dir && estado.asignadas[d].tnr === r.tnr && estado.asignadas[d].mesa === r.mesa);
+        const desplazado = otro !== undefined ? { dir: otro, a: Object.assign({}, estado.asignadas[otro]) } : null;
+        r.hechos.push({ dir: t.dir, mesa: r.mesa, antes: antes ? Object.assign({}, antes) : null, desplazado });
+        asignar(t.dir, r.tnr, r.mesa);
+        despuesDeAsignar();
+        let texto = "✓ Tablero " + t.dir + " quedó en la mesa " + r.mesa + ".";
+        if (antes && !(antes.tnr === r.tnr && antes.mesa === r.mesa)) texto += " Antes estaba en " + nombreDe(antes.tnr) + ", mesa " + antes.mesa + ".";
+        if (desplazado) texto += " El tablero " + desplazado.dir + ", que tenía esa mesa, quedó sin mesa.";
+        r.mesa += 1;
+        pintarRecorrido(texto);
+        destellar(panel);
+        sonar();
+        setTimeout(sonar, 300);
+    }
+    function deshacerRecorrido() {
+        const r = recorrido;
+        const h = r && r.hechos.pop();
+        if (!h) return;
+        if (h.antes) asignar(h.dir, h.antes.tnr, h.antes.mesa);
+        else asignar(h.dir, "", 0);
+        if (h.desplazado) asignar(h.desplazado.dir, h.desplazado.a.tnr, h.desplazado.a.mesa);
+        estado.ultimaCategoria = r.tnr;
+        despuesDeAsignar();
+        r.mesa = h.mesa;
+        pintarRecorrido("Deshecho: el tablero " + h.dir + (h.antes ? " vuelve a " + nombreDe(h.antes.tnr) + ", mesa " + h.antes.mesa : " quedó sin mesa") + ". Vuelve a poner el rey en la mesa " + h.mesa + ".");
+        $("directo-recorrer-deshacer").focus();
+        if ($("directo-recorrer-deshacer").disabled) $("directo-recorrer-terminar").focus();
+    }
+    function saltarMesa() {
+        if (!recorrido) return;
+        const m = recorrido.mesa;
+        recorrido.mesa += 1;
+        pintarRecorrido("Mesa " + m + " saltada: queda como estaba.");
+    }
+    function terminarRecorrido() {
+        const r = recorrido;
+        if (!r) return;
+        recorrido = null;
+        $("directo-recorrer-panel").hidden = true;
+        const n = r.hechos.length;
+        const mesas = r.hechos.map((h) => h.mesa).sort((a, b) => a - b);
+        const resumen = n ? nombreDe(r.tnr) + ": " + plural(n, "tablero asignado", "tableros asignados") + " recorriendo la sala (" +
+            (n === 1 ? "mesa " + mesas[0] : "mesas " + mesas[0] + " a " + mesas[n - 1]) + ")." : "";
+        $("directo-recorrer-texto").textContent = n ? "Listo. " + resumen : "Recorrido terminado sin cambios.";
+        if (n && API()) API().anotar(resumen);
+        if (n) $("directo-recorrer-mesa").value = String(mesaLibre(r.tnr, -1));
+        for (const t of tableros.values()) t.reyMostrado = reyPuesto(t);
+        $("btn-directo-recorrer").focus();
+    }
+
+    // «Pon el rey en e4»: los textos dicen la casilla elegida.
+    function casillaEnTextos() { for (const el of document.querySelectorAll("[data-casilla-rey]")) el.textContent = estado.casillaRey; }
 
     let identificar = false;
     function marcarFila(t) {
@@ -1193,6 +1310,15 @@
         if (!lista.length) { const op = document.createElement("option"); op.value = ""; op.textContent = "Agrega las categorías en el paso 1"; sel.append(op); }
         sel.value = lista.some((c) => c.tnr === antes) ? antes : lista.length ? lista[0].tnr : "";
         $("btn-directo-asignar").disabled = !lista.length;
+        // El del recorrido: la misma lista; sin elegir, la última que se usó.
+        const rc = $("directo-recorrer-cat");
+        const antesR = rc.value;
+        rc.textContent = "";
+        for (const op of sel.options) rc.append(op.cloneNode(true));
+        const pref = lista.some((c) => c.tnr === antesR) ? antesR : lista.some((c) => c.tnr === estado.ultimaCategoria) ? estado.ultimaCategoria : sel.value;
+        rc.value = pref;
+        if (pref !== antesR && pref) $("directo-recorrer-mesa").value = String(mesaLibre(pref, -1));
+        $("btn-directo-recorrer").disabled = !lista.length;
     }
 
     // «Del tablero 10001 al 10020, a Sub-12, desde la mesa 1»: los tableros
@@ -1206,7 +1332,12 @@
         if (!desde || hasta < desde) { $("directo-asignar-error").textContent = "Escribe el número del primer tablero y del último (el que dice cada uno en la tabla)."; $("directo-desde").focus(); return; }
         if (!tnr) { $("directo-asignar-error").textContent = "Primero agrega la categoría en el paso 1."; return; }
         const dirs = [...tableros.keys()].filter((d) => d >= desde && d <= hasta).sort((a, b) => a - b);
-        if (!dirs.length) { $("directo-asignar-error").textContent = "No hay tableros conectados entre el " + desde + " y el " + hasta + "."; return; }
+        if (!dirs.length) {
+            const conectados = [...tableros.keys()].sort((a, b) => a - b);
+            $("directo-asignar-error").textContent = "No hay tableros conectados entre el " + desde + " y el " + hasta + ". " +
+                (conectados.length ? "Se usa el número de cada tablero, el de la columna «Tablero»: " + (conectados.length === 1 ? "el tuyo es el " : "los tuyos son ") + lista(conectados.map(String)) + ". Si no lo sabes, usa «Empezar a recorrer»." : "Todavía no hay tableros conectados.");
+            return;
+        }
         dirs.forEach((d, i) => asignar(d, tnr, primera + i));
         despuesDeAsignar();
         API().anotar(nombreDe(tnr) + ": " + dirs.length + " tablero" + (dirs.length === 1 ? "" : "s") + " (" + dirs[0] + (dirs.length > 1 ? "–" + dirs[dirs.length - 1] : "") + ") en las mesas " + primera + (dirs.length > 1 ? " a " + (primera + dirs.length - 1) : "") + ".");
@@ -1243,6 +1374,13 @@
         if (!$("btn-directo-puerto")) return;
         $("btn-directo-puerto").addEventListener("click", conectar);
         $("form-directo-asignar").addEventListener("submit", asignarVarios);
+        $("form-directo-recorrer").addEventListener("submit", empezarRecorrido);
+        $("directo-recorrer-cat").addEventListener("change", () => { const tnr = $("directo-recorrer-cat").value; if (tnr) $("directo-recorrer-mesa").value = String(mesaLibre(tnr, -1)); });
+        $("directo-recorrer-deshacer").addEventListener("click", deshacerRecorrido);
+        $("directo-recorrer-saltar").addEventListener("click", saltarMesa);
+        $("directo-recorrer-terminar").addEventListener("click", terminarRecorrido);
+        $("directo-recorrer-panel").addEventListener("keydown", (ev) => { if (ev.key === "Escape") terminarRecorrido(); });
+        casillaEnTextos();
         $("directo-categorias").addEventListener("click", (ev) => {
             const b = ev.target.closest("button[data-ronda]");
             if (b) bajarPgn(b.dataset.tnr, Number(b.dataset.ronda));
@@ -1256,6 +1394,7 @@
             const v = $("directo-casilla-rey").value.trim().toLowerCase();
             if (/^[a-h][1-8]$/.test(v)) { estado.casillaRey = v; guardar(); for (const x of tableros.values()) x.reyMostrado = false; }
             $("directo-casilla-rey").value = estado.casillaRey;
+            casillaEnTextos();
         });
         $("directo-rey-form").addEventListener("submit", guardarPanel);
         $("directo-rey-cat").addEventListener("change", sugerirMesa);

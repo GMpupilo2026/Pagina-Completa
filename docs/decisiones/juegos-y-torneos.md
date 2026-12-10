@@ -21363,6 +21363,36 @@ creó la página (`/api/broadcast/round/{id}/push`, directo, como el pareo).
     Escape o «Cerrar» lo cierran sin cambiar nada.
   - La casilla se elige (e4 por omisión) y se apaga; se guarda en la
     computadora. Suena aunque «Avisar con un sonido» esté apagado: es para eso.
+- **Recorrer la sala: 50 tableros sin leer ningún número** (lo pidió el dueño
+  el 9/12/2026, después de probar con dos: «que sea fácil de identificar,
+  ahorita son 2, pero cuando sean 50»; eligió esta entre tres propuestas
+  —recorrer la sala, tarjetas por mesa y la tabla mejorada—). El tramo «del
+  tablero … al …» pedía el número de serie de cada tablero (7362, 8204), y el
+  árbitro escribió 1 y 2, los de las mesas: «No hay tableros conectados entre
+  el 1 y el 2», sin decir por qué. Ahora lo primero de la sección es
+  «Asignar los tableros recorriendo la sala»: se elige el torneo y la mesa
+  donde se empieza (sugiere la primera libre de ese torneo), «Empezar a
+  recorrer», y cada rey que se pone en e4 asigna ESE tablero a la mesa que
+  toca y pasa a la siguiente. Un panel fijo, del mismo color que el del rey,
+  dice en grande «Mesa 4», lo que acaba de quedar («✓ Tablero 8204 quedó en
+  la mesa 3», con lo que tenía antes y el tablero que pierde esa mesa, si
+  alguno la tenía) y cuántos tableros conectados siguen sin mesa, con dos
+  pitidos y el destello. `js/pareo-dgt-directo.js`, «recorrer la sala».
+  - **Funciona con la opción del rey apagada**: el recorrido es para eso.
+    Mientras dura, el panel de un solo tablero no sale.
+  - **Un rey que ya estaba puesto al empezar no cuenta** (`reyMostrado` se
+    pone en lo que hay al empezar y al terminar): si no, el primer tablero
+    se asignaría solo sin que nadie fuera a la mesa.
+  - **El mismo tablero dos veces no gasta otra mesa**: avisa en qué mesa
+    quedó y que para cambiarlo está «Deshacer el último», que le devuelve lo
+    que tenía (y la mesa al tablero que la perdió) y retrocede la mesa.
+    «Saltar esta mesa» es para una mesa sin tablero electrónico. «Terminar»
+    (o Escape) cierra el panel y anota en la bitácora cuántos y qué mesas.
+  - El tramo por número sigue, plegado bajo «Otra forma: por el número de
+    cada tablero», con la explicación de qué número es; si el tramo no
+    encuentra tableros, el aviso dice cuáles son los conectados y sugiere
+    recorrer la sala. Los textos «pon el rey en e4» dicen la casilla elegida
+    (`[data-casilla-rey]`). Lo prueba `verificar-pareo-dgt-lector.js`.
   - **La luz es la de la pantalla**: estos tableros no tienen luces, y al
     DGT 3000 no se le puede escribir por el bus (ver abajo, los relojes).
   - **Un rey que llega a e4 jugando no avisa**: si en la PARTIDA hay un rey
